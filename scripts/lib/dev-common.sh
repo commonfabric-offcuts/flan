@@ -330,8 +330,8 @@ unset devUnrestricted devWantsHelp
 #   formula); the Rust workspace's crates.
 # * `wasm`: what `rust` has, and the `wasm32-wasip2` target, `wasm-tools`,
 #   and `wasmtime`.
-# * `editors`: Node and `npm`; the editor tooling's `npm` tree, and the
-#   Tree-sitter CLI (`tree-sitter`) in it.
+# * `editors`: Node, `npm`, and a C compiler (`cc`); the editor tooling's
+#   `npm` tree, and the Tree-sitter CLI (`tree-sitter`) in it.
 #
 # `scripts/dev-check-prerequisites` and `scripts/dev-install-deps` take the
 # scopes as options. Every other script states exactly what it needs, with
@@ -353,7 +353,7 @@ allScopes=(js sea browser rust wasm editors)
 
 # The system tools, in the order they are checked and installed: each may be
 # a precondition of those after it.
-allTools=(node rust wasm-target wasm-tools wasmtime)
+allTools=(node rust wasm-target wasm-tools wasmtime cc)
 
 # The versions of Node the project supports, as a pattern for what
 # `node --version` prints, and as words: line 26, which is the oldest that
@@ -478,7 +478,7 @@ function scope-needs {
             scopeItems='cargo'
             ;;
         editors)
-            scopeTools='node'
+            scopeTools='node cc'
             scopeItems='npm:editors tree-sitter'
             ;;
     esac
@@ -489,7 +489,7 @@ function scope-needs {
 # a means of installing).
 function need-scope {
     case "$1" in
-        npm:editors|tree-sitter)         needScope='editors' ;;
+        cc|npm:editors|tree-sitter)      needScope='editors' ;;
         node|npm:*)                      needScope='js' ;;
         sea-node)                        needScope='sea' ;;
         playwright)                      needScope='browser' ;;
@@ -594,6 +594,9 @@ function tool-is-present {
             use-dev-setup
             version-at-least "$(wasmtime --version 2>/dev/null)" \
                 "${wasmtimeMinVersion}"
+            ;;
+        cc)
+            cc-is-present
             ;;
     esac
 }
@@ -829,6 +832,7 @@ function tool-checks {
         wasm-target) toolChecks='check-wasm-target' ;;
         wasm-tools)  toolChecks='check-wasm-tools' ;;
         wasmtime)    toolChecks='check-wasmtime' ;;
+        cc)          toolChecks='check-cc' ;;
     esac
 }
 
@@ -1070,6 +1074,35 @@ function check-wasm-tools {
 function check-wasmtime {
     check-wasm-tool 'wasmtime' 'wasmtime' 'wasmtime-cli' \
         "${wasmtimeMinVersion}"
+}
+
+# Whether a C compiler is at hand as `cc`. On macOS, `/usr/bin/cc` is there
+# even without a developer directory, as a stub that offers to install
+# Xcode's command-line tools, so the developer directory must be there too.
+function cc-is-present {
+    if [[ ${platform} == 'mac' ]] && ! xcode-select -p > /dev/null 2>&1; then
+        return 1
+    fi
+
+    command -v cc > /dev/null
+}
+
+# The C compiler, which the Tree-sitter CLI compiles parsers with. Installed by
+# hand: on macOS, `xcode-select --install` only starts an installer that runs
+# on its own.
+function check-cc {
+    reset-item 'cc'
+    if cc-is-present; then
+        itemDetail="$(version-of cc --version)"
+    elif [[ ${platform} == 'mac' ]]; then
+        itemStatus='manual'
+        itemDetail=$'no C compiler; install Xcode\'s command-line tools'
+        itemDetail+=" (\`xcode-select --install\`); ${docPointer}"
+    else
+        itemStatus='manual'
+        itemDetail=$'no C compiler (`cc`); install your distribution\'s'
+        itemDetail+=" \`gcc\` or \`clang\` package; ${docPointer}"
+    fi
 }
 
 
@@ -1422,6 +1455,17 @@ function tree-sitter-cli-is-installed {
 
     [[ "$("${treeSitterCli}" --version 2>/dev/null)" \
         == "tree-sitter ${BASH_REMATCH[1]}"* ]]
+}
+
+# Notes what running the Tree-sitter CLI needs, other than the C compiler with
+# which its `test` and `parse` compile parsers: Node, and the editor tooling's
+# `npm` tree (writing its manifest first) and the CLI in it.
+function require-tree-sitter {
+    if require-tool node; then
+        write-npm-tree-manifest editors || exit "$?"
+    fi
+    require-npm-tree editors
+    require-tree-sitter-cli
 }
 
 # Notes Node as needed, and the Tree-sitter CLI as missing if it is not in

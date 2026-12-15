@@ -45,8 +45,11 @@ Building and testing the grammar needs:
   is missing, they say so and name that command.
 * Node.js, which that command needs, and with which the CLI evaluates
   `grammar.js`.
-* A C compiler (`cc`, `clang`, or `gcc`), with which the CLI compiles
-  `parser.c` and `scanner.c` for `tree-sitter test` and `tree-sitter parse`.
+* A C compiler, as `cc`, with which the CLI compiles `parser.c` and
+  `scanner.c` for `tree-sitter test` and `tree-sitter parse`. `check-repo-flan.sh`
+  checks for it, and if it is missing, says how to install one (on macOS,
+  Xcode's command-line tools); see
+  [Editor tooling](../../docs/development/building.md#editor-tooling).
 
 `build-grammar.sh` generates the parser with `--abi=14` for broad compatibility
 across Tree-sitter runtimes (including Zed, Neovim, and Helix).

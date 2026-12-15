@@ -27,7 +27,7 @@ for arg in "$@"; do
   esac
 done
 
-require-scope editors
+require-tree-sitter
 exit-if-missing-deps
 
 set -euo pipefail

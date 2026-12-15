@@ -13,9 +13,10 @@
 #     editors/tree-sitter-flan/check-repo-flan.sh
 #
 # Runs the Tree-sitter CLI (`tree-sitter`) that `scripts/dev-install-deps`
-# installs into `out/editors/` (with `--editors`, or with no scope); if it is
-# not installed, says so, names that command, and exits nonzero. Runs with
-# networking denied; `--unrestricted` opts out (see "No networking" in
+# installs into `out/editors/` (with `--editors`, or with no scope), which
+# compiles the parser with the C compiler (`cc`); if either is missing, says
+# so and how to install it, and exits nonzero. Runs with networking denied;
+# `--unrestricted` opts out (see "No networking" in
 # `docs/development/building.md`).
 
 . "$(dirname "$0")/../../scripts/lib/dev-common.sh" || exit "$?"

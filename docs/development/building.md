@@ -26,7 +26,8 @@ in order (on macOS through Homebrew; on Linux, what `rustup` and `cargo`
 install). It asks before anything destructive, and the one such step is
 removing Homebrew's `rust` formula, which conflicts with `rustup`; so run it
 from a terminal. What it does not install is installed by hand first:
-Homebrew itself on macOS, and Node and `rustup` on Linux.
+Homebrew itself on macOS, Node and `rustup` on Linux, and on both, the C
+compiler that the editor tooling needs.
 
 Without `--prerequisites`, `scripts/dev-install-deps` reports the system tools
 without installing any, then installs each project-local item whose own system
@@ -57,10 +58,10 @@ tooling, as options, and with none, act on every scope:
   crates.
 * `--wasm`: The system tools are those of `--rust`; the `wasm32-wasip2` target,
   `wasm-tools`, and `wasmtime`. The project-local items are those of `--rust`.
-* `--editors`: The system tools are Node and `npm`. The project-local items
-  are the editor tooling's `npm` tree (`out/editors`), which pins the
-  `tree-sitter-cli` package, and the Tree-sitter CLI (`tree-sitter`) that
-  the package downloads into it.
+* `--editors`: The system tools are Node, `npm`, and a C compiler (`cc`).
+  The project-local items are the editor tooling's `npm` tree
+  (`out/editors`), which pins the `tree-sitter-cli` package, and the
+  Tree-sitter CLI (`tree-sitter`) that the package downloads into it.
 
 `scripts/lib/dev-common.sh` defines the scopes and the checks, and each
 script states exactly what it needs of them:
@@ -84,8 +85,9 @@ script states exactly what it needs of them:
   `scripts/dev-render-png`).
 * The editor tooling's scripts (`editors/tree-sitter-flan/build-grammar.sh`
   and `check-repo-flan.sh`, their `tree-sitter-fval1/` counterparts, and
-  `editors/zed/prepare-dev-extension.sh`): everything of `--editors`. (They
-  also need a C compiler; see "Editor tooling" under "Prerequisites".)
+  `editors/zed/prepare-dev-extension.sh`): Node, `npm`, the editor tooling's
+  `npm` tree, and the Tree-sitter CLI; for the `check-repo-*.sh` scripts,
+  which compile the parsers, the C compiler too (everything of `--editors`).
 
 So `scripts/dev-build --js --sea` needs no Rust or WASM tools, and
 `scripts/dev-install-deps --sea` installs everything it needs on a machine
@@ -490,12 +492,19 @@ the two sections above.
 
 ### Editor tooling
 
-The editor tooling's scripts (see "Scopes" above) also need a C compiler
-(`cc`), with which the Tree-sitter CLI compiles the generated parsers to run
-the corpus tests and parse files. The scripts do not check for it.
+The editor tooling's `check-repo-*.sh` scripts (see "Scopes" above) need a C
+compiler, as `cc`, with which the Tree-sitter CLI compiles the generated parsers
+to run the corpus tests and parse files. `scripts/dev-check-prerequisites`
+checks for it (with `--editors`, or with no scope), as do those scripts, and
+reports it as one to install by hand:
 
-* macOS: Xcode's command-line tools (`xcode-select --install`).
-* Linux: your distribution's `gcc` or `clang` package.
+* macOS: Xcode's command-line tools (`xcode-select --install`, which starts
+  an installer of its own), or Xcode itself. The check is that a developer
+  directory is set (`xcode-select -p`), since without one `/usr/bin/cc` is
+  only a stub that offers to install the tools.
+* Linux: your distribution's `gcc` or `clang` package, which provides `cc`.
+
+Any version will do: the parsers are plain C, and the check asks for none.
 
 ### Verify
 
@@ -520,6 +529,7 @@ cargo --version
 rustup target list --installed   # expect a line: wasm32-wasip2
 wasm-tools --version
 wasmtime --version
+cc --version
 ```
 
 ## Philosophy
