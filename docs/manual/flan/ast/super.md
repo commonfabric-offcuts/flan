@@ -1,8 +1,8 @@
-Flan AST types: `Super`
-=======================
+Flan AST types: `SuperAst`
+==========================
 
-```json5
-#core.flan.ast.Super@1 {}
+```ts
+type SuperAst = #core.flan.ast.Super@1 {}
 ```
 
 `core.flan.ast.Super@1`, whose payload has no fields (but `span`): the

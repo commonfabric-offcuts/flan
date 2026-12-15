@@ -1,16 +1,18 @@
-Flan AST types: `Call`
-======================
+Flan AST types: `CallAst`
+=========================
 
-```json5
-#core.flan.ast.Call@1 { target :: Any, message :: Any }
+```ts
+type CallAst = #core.flan.ast.Call@1 {
+  target :: ExpressionAst, message :: ExpressionAst
+}
 ```
 
 `core.flan.ast.Call@1`: a call of a method of a value, which applies a
 [`message`](../../data-model/message.md) to the value: the method the message
 names is called, with the message's arguments.
 
-* `target`: an expression, whose value's method is called.
-* `message`: an expression, whose value is the message: a
+* `target`: the expression whose value's method is called.
+* `message`: the expression whose value is the message: a
   [`Message`](./message.md) node, for a call whose shape is known as
   written, or any other expression.
 

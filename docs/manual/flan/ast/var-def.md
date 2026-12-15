@@ -1,9 +1,9 @@
-Flan AST types: `VarDef`
-========================
+Flan AST types: `VarDefAst`
+===========================
 
-```json5
-#core.flan.ast.VarDef@1 {
-  name :: Symbol, expr :: Any, mutable? :: true, opt? :: true,
+```ts
+type VarDefAst = #core.flan.ast.VarDef@1 {
+  name :: Symbol, expr :: ExpressionAst, mutable? :: true, opt? :: true,
   unused? :: true, doc? :: String
 }
 ```
@@ -13,7 +13,7 @@ Flan AST types: `VarDef`
 [`let`](../declarations.md#let-declarations-and-assignments).
 
 * `name`: the name declared, which may be any string.
-* `expr`: an expression, whose value the name is bound to.
+* `expr`: the expression whose value the name is bound to.
 * `mutable`: `true` for a **mutable**
   declaration, a `let`, which binds the name to a new variable holding the
   value, each time it is evaluated: a [`VarSet`](./var-set.md) may later give

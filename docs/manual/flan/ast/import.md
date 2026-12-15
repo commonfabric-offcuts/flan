@@ -1,8 +1,8 @@
-Flan AST types: `Import`
-========================
+Flan AST types: `ImportAst`
+===========================
 
-```json5
-#core.flan.ast.Import@1 {
+```ts
+type ImportAst = #core.flan.ast.Import@1 {
   source :: String, namespace? :: Symbol,
   bindings? :: [...{ key :: Symbol, name :: Symbol }]
 }
@@ -14,7 +14,7 @@ name's key to. Which sources there are, and what each binds, is up to the
 context which prepares the program for evaluation (see
 [import sources](../../runtime/imports.md)); an `Import` of a source or a key
 which is not there is an error when the program is prepared, before anything
-is evaluated. It stands only in a [`Program`](./program.md)'s `imports`.
+is evaluated.
 
 * `source`: the source, <code><i>scheme</i>:<i>path</i></code>: the
   scheme, an identifier; a `:`; and the path, an identifier or nothing.

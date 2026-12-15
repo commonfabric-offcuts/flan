@@ -1,8 +1,8 @@
-Flan AST types: `VarRef`
-========================
+Flan AST types: `VarRefAst`
+===========================
 
-```json5
-#core.flan.ast.VarRef@1 { name :: Symbol }
+```ts
+type VarRefAst = #core.flan.ast.VarRef@1 { name :: Symbol }
 ```
 
 `core.flan.ast.VarRef@1`: a variable reference, written as a name or as

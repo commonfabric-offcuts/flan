@@ -1,8 +1,10 @@
-Flan AST types: `Throw`
-=======================
+Flan AST types: `ThrowAst`
+==========================
 
-```json5
-#core.flan.ast.Throw@1 { problem :: Any, keywords? :: Any }
+```ts
+type ThrowAst = #core.flan.ast.Throw@1 {
+  problem :: ExpressionAst, keywords? :: ExpressionAst
+}
 ```
 
 `core.flan.ast.Throw@1`: a
@@ -14,8 +16,8 @@ the `throw`; with them (the braced form), the problem must be a pickle, and
 the record's `cause` (an `Error`) and `stack` (an `array`) give the new
 `Error`'s, any other key being a runtime error.
 
-* `problem`: an expression, the problem, or the error to throw again.
-* `keywords`: an expression which produces the `record` of the keyword
+* `problem`: the problem, or the error to throw again.
+* `keywords`: the expression which produces the `record` of the keyword
   arguments, as a call's keyword arguments' expression does, its message
   made as it runs (see [`Call`](./call.md#calls-whose-message-is-made-as-they-run)). Not present for <code>throw
   <i>x</i></code>; present, and an empty record for none, for the braced form.

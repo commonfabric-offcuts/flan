@@ -1,10 +1,10 @@
-Flan AST types: `Function`
-==========================
+Flan AST types: `FunctionAst`
+=============================
 
-```json5
-#core.flan.ast.Function@1 {
-  name? :: Symbol, params :: [...Param], expr :: Any, doc? :: String,
-  resultOpt? :: true, unused? :: true
+```ts
+type FunctionAst = #core.flan.ast.Function@1 {
+  name? :: Symbol, params :: [...ParamAst], expr :: ExpressionAst,
+  doc? :: String, resultOpt? :: true, unused? :: true
 }
 ```
 
@@ -31,11 +31,11 @@ of no `key` among the parameters (with no `keywordRest` parameter), or
 without one which a `keyword` parameter takes.
 
 * `name`: the function's name.
-* `params`: the parameters, each a [`Param`](./param.md). The
-  `required` ones come first, then the `opt` ones, then at most one `rest`,
-  then the keyword ones in any order, then at most one `keywordRest`; no
-  two with the same `name`, and no two with the same `key`.
-* `expr`: an expression.
+* `params`: the [parameters](./param.md). The `required` ones come first,
+  then the `opt` ones, then at most one `rest`, then the keyword ones in any
+  order, then at most one `keywordRest`; no two with the same `name`, and no
+  two with the same `key`.
+* `expr`: the function's body.
 * `doc`: the text of a function statement's
   [doc comment](../doc-comments.md#doc-comments).
 * `resultOpt`: `true` where a call may produce `void`, as a function written

@@ -1,10 +1,12 @@
-Flan AST types: `Block`
-=======================
+Flan AST types: `BlockAst`
+==========================
 
-```json5
-#core.flan.ast.Block@1 {
-  breaker? :: Symbol, vars? :: [...Any], funcs? :: [...Any],
-  statements :: [...Any], result? :: Any, resultOpt? :: true
+```ts
+type BlockAst = #core.flan.ast.Block@1 {
+  breaker? :: Symbol, vars? :: [...VarDefAst],
+  funcs? :: [...(FunctionAst | ClassAst)],
+  statements :: [...(ExpressionAst | VarSetAst)], result? :: ExpressionAst,
+  resultOpt? :: true
 }
 ```
 
@@ -37,14 +39,15 @@ caught. A block with no breaker makes none.
 * `breaker`: the name the block's breaker is bound to, any name. Not present if
   the block has no breaker. The syntax binds it under the name <code>break
   <i>name</i></code>; the node itself binds whatever name it holds.
-* `vars`: `VarDef`s, in order. Not present if there are none.
-* `funcs`: `Function`s, each with a `name`, and `Class`es, in order. Not present
-  if there are none. No name is bound twice among the `VarDef`s, `Function`s,
-  and `Class`es. Making a class from a `Class` here is as making a function from
-  a `Function`: each closes over the block's scope with all of its names bound.
-* `statements`: expressions and `VarSet`s, in order, possibly none.
-* `result`: an expression, the expression of the block's `=>` statement. Not
-  present if the block has none.
+* `vars`: the declarations, in order. Not present if there are none.
+* `funcs`: the function and class statements, in order, each with a `name`.
+  Not present if there are none. No name is bound twice among the `VarDef`s,
+  `Function`s, and `Class`es. Making a class from a `Class` here is as making
+  a function from a `Function`: each closes over the block's scope with all of
+  its names bound.
+* `statements`: the statements, in order, possibly none.
+* `result`: the expression of the block's `=>` statement. Not present if the
+  block has none.
 * `resultOpt`: `true` where the result may produce `void`, as a result
   written <code>=> ?<i>operand</i></code> may. Only present with a `result`.
   Without it, a block with a result which would produce `void`, by its

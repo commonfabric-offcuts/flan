@@ -72,13 +72,13 @@ each argument must be a value. A call with another number of arguments is a
   :: Any) :: Boolean` -- The
   [inter-type equality comparisons](./comparison.md#the-inter-type-equality-comparisons),
   which `:==:` and `:!=:` call.
-* `."infix :<=>:"(a :: Any, b :: Any) :: Symbol`, `."infix :<:"(a :: Any, b
+* `."infix :<=>:"(a :: Any, b :: Any) :: Ordering`, `."infix :<:"(a :: Any, b
   :: Any) :: Boolean`, and likewise `."infix :<=:"`, `."infix :>:"`, and
   `."infix :>=:"`, each `:: Boolean` -- The
   [inter-type ordering comparisons](./comparison.md#the-inter-type-ordering-comparisons),
   which `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:` call.
 * `."infix =="(a :: Any, b :: Any) :: Boolean`, `."infix <=>"(a :: Any, b ::
-  Any) :: Symbol | void`, and likewise `."infix !="`, `."infix <"`, `."infix
+  Any) :: Ordering | void`, and likewise `."infix !="`, `."infix <"`, `."infix
   <="`, `."infix >"`, and `."infix >="`, each `:: Boolean` -- The
   [intra-type comparisons](./comparison.md#the-intra-type-comparisons),
   which `==`, `!=`, `<=>`, `<`, `<=`, `>`, and `>=` call.

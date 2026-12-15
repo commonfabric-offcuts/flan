@@ -1,8 +1,10 @@
-Flan AST types: `StaticRef`
-===========================
+Flan AST types: `StaticRefAst`
+==============================
 
-```json5
-#core.flan.ast.StaticRef@1 { target :: Any, name :: Symbol }
+```ts
+type StaticRefAst = #core.flan.ast.StaticRef@1 {
+  target :: VarRefAst, name :: Symbol
+}
 ```
 
 `core.flan.ast.StaticRef@1`: a read of a class's private static state in its
@@ -16,5 +18,5 @@ inside it (where `this` is that class's). It stands only in the code of the
 class it refers to; which class that is follows the scope (a class inside it
 which declares the same name refers to itself).
 
-* `target`: a `VarRef` of `class`, or of the class's name.
+* `target`: the reference to `class`, or to the class's name.
 * `name`: the static variable's or static helper function's name.

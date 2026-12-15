@@ -45,56 +45,64 @@ Every node may have a `span`, saying where its text is in its source: see
 
 ## Types
 
-Each type's payload has exactly the fields listed, and `span` if the node has
-one. Each type's entry starts with its **shape**: the node written as a pickle
-literal with each field given its type, as `field :: Type`, `?` after the name
-of a field which may be left out, and <code>[...<i>Type</i>]</code> for an
-array of <i>Type</i>s.
-`Any` in a shape stands for a node (and, in a `Literal`, for any value); which
-nodes a field may hold is in the field's description. The `span` field, which
-every node may have, is left out of the shapes. An **expression** is a
-`Block`, a `Call`, a `Function`, an `If`, an `Intrinsics`, an `IsVoid`, a
-`Literal`, a `Loop`, a `Message`, a `Throw`, a `Try`, a `VarRef`, or a
-`VoidWrangler`: a node
-which evaluates to a value (or, for some, to `void`, and for a `Throw`, to
-nothing). A `Class` is one too where an expression stands, and is a class
-statement among a block's `funcs`. A `StaticRef`, a `Super`, and a
-`SuperConstruct` are expressions too,
-which stand only in a class's code, where the rules of
-[classes](../classes.md) let them (see [`Class`](./class.md): a `Super` only as the
-`target` of a `Call`, and a `SuperConstruct` only as a statement
-of an `instanceConstructor`). The others are a `VarDef` and a `VarSet`, each of
-which stands only in a block; a `Param`, which stands only among a
-`Function`'s `params` and as a `Try`'s `catchParam`; a `ClassVar`, which
-stands only among a `Class`'s `instanceVars` and `staticVars`; an `Import`,
-which stands only in a `Program`; and a `Program`, which stands only at the
-root of a tree.
+Each type's page starts with its **shape**, a declaration,
+<code>type <i>Name</i> = <i>shape</i></code>, which names the type and writes
+the node as a pickle literal with each field given its type, as `field ::
+Type`, `?` after the name of a field which may be left out,
+<code>[...<i>Type</i>]</code> for an array of <i>Type</i>s, `X | Y` for
+either type, and `Any` for any value. The declarations, like `::`, are the
+documentation's notation, not Flan syntax. A type's name is its tag's name
+followed by `Ast`, and a node of it is called by its tag's name: a node of
+the type `IfAst` is an `If`. Each type's payload has exactly the fields its
+shape lists, and `span` if the node has one, which the shapes leave out:
+`span? :: Span` (see [spans](./spans.md)).
+
+These unions name the types of nodes which may stand in the same places:
+
+```ts
+type ExpressionAst =
+  BlockAst | CallAst | ClassAst | FunctionAst | IfAst | IntrinsicsAst
+  | IsVoidAst | LiteralAst | LoopAst | MessageAst | ThrowAst | TryAst
+  | VarRefAst | VoidWranglerAst | ClassCodeExpressionAst
+
+type ClassCodeExpressionAst = StaticRefAst | SuperAst | SuperConstructAst
+```
+
+An **expression**, an `ExpressionAst`, is a node which evaluates to a value
+(or, for some, to `void`, and for a `Throw`, to nothing). A `Class` where an
+expression stands is a class expression, and among a block's `funcs` a class
+statement. A `ClassCodeExpressionAst` stands only in a class's code, where
+the rules of [classes](../classes.md) let it (see [`Class`](./class.md)): a
+`Super` only as the `target` of a `Call`, and a `SuperConstruct` only as a
+statement of an `instanceConstructor`. Each of the other types stands only
+where a shape names it, and a `Program`, which none names, only at the root
+of a tree.
 
 The types, each on a page of its own:
 
-* [`Block`](./block.md)
-* [`Call`](./call.md)
-* [`Class`](./class.md)
-* [`ClassVar`](./class-var.md)
-* [`Function`](./function.md)
-* [`If`](./if.md)
-* [`Import`](./import.md)
-* [`Intrinsics`](./intrinsics.md)
-* [`IsVoid`](./is-void.md)
-* [`Literal`](./literal.md)
-* [`Loop`](./loop.md)
-* [`Message`](./message.md)
-* [`Param`](./param.md)
-* [`Program`](./program.md)
-* [`StaticRef`](./static-ref.md)
-* [`Super`](./super.md)
-* [`SuperConstruct`](./super-construct.md)
-* [`Throw`](./throw.md)
-* [`Try`](./try.md)
-* [`VarDef`](./var-def.md)
-* [`VarRef`](./var-ref.md)
-* [`VarSet`](./var-set.md)
-* [`VoidWrangler`](./void-wrangler.md)
+* [`BlockAst`](./block.md)
+* [`CallAst`](./call.md)
+* [`ClassAst`](./class.md)
+* [`ClassVarAst`](./class-var.md)
+* [`FunctionAst`](./function.md)
+* [`IfAst`](./if.md)
+* [`ImportAst`](./import.md)
+* [`IntrinsicsAst`](./intrinsics.md)
+* [`IsVoidAst`](./is-void.md)
+* [`LiteralAst`](./literal.md)
+* [`LoopAst`](./loop.md)
+* [`MessageAst`](./message.md)
+* [`ParamAst`](./param.md)
+* [`ProgramAst`](./program.md)
+* [`StaticRefAst`](./static-ref.md)
+* [`SuperAst`](./super.md)
+* [`SuperConstructAst`](./super-construct.md)
+* [`ThrowAst`](./throw.md)
+* [`TryAst`](./try.md)
+* [`VarDefAst`](./var-def.md)
+* [`VarRefAst`](./var-ref.md)
+* [`VarSetAst`](./var-set.md)
+* [`VoidWranglerAst`](./void-wrangler.md)
 
 ## More
 

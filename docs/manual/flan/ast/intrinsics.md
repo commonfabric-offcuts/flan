@@ -1,8 +1,8 @@
-Flan AST types: `Intrinsics`
-============================
+Flan AST types: `IntrinsicsAst`
+===============================
 
-```json5
-#core.flan.ast.Intrinsics@1(null)
+```ts
+type IntrinsicsAst = #core.flan.ast.Intrinsics@1(null)
 ```
 
 `core.flan.ast.Intrinsics@1`, whose payload is `null` (so it has no span):

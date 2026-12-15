@@ -114,9 +114,10 @@ face.run(5)
 
 Besides [an object's](./object.md#methods), `vats` has one:
 
-* `.make(program :: Pickle, grantNames: ?names :: [...(Symbol | String)])
-  :: Vat` -- Makes a vat of a program: its AST, a
-  `Program` (as [`dataFormats.flanCode`](./data-formats.md#reading-flan-code)'s
+* `.make(program :: ProgramAst, grantNames: ?names :: [...(Symbol |
+  String)]) :: Vat` -- Makes a vat of a program: its AST, a
+  [`ProgramAst`](../flan/ast/program.md)
+  (as [`dataFormats.flanCode`](./data-formats.md#reading-flan-code)'s
   `parse` or `read` gives one, or one from data, which is checked as text
   is). It is granted nothing yet: that is its `init`'s. With `grantNames`,
   the names the grant it will be initialized with is to have, a name the

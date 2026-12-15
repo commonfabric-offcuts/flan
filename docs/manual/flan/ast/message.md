@@ -1,9 +1,10 @@
-Flan AST types: `Message`
-=========================
+Flan AST types: `MessageAst`
+============================
 
-```json5
-#core.flan.ast.Message@1 {
-  name :: Symbol, args :: [...Any], keywords? :: [...Any]
+```ts
+type MessageAst = #core.flan.ast.Message@1 {
+  name :: Symbol, args :: [...ExpressionAst],
+  keywords? :: [...(Symbol | ExpressionAst)]
 }
 ```
 
@@ -12,7 +13,7 @@ shape is known as written, which evaluates to the message of its name and its
 arguments' values.
 
 * `name`: the method's name.
-* `args`: the positional arguments, in order, each an expression.
+* `args`: the positional arguments, in order.
 * `keywords`: the keyword arguments as pairs, in the order written: each
   keyword, a `symbol`, followed by its expression,
   as [`.with()`](../../data-model/record.md#methods) takes its arguments. An

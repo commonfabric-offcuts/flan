@@ -783,7 +783,7 @@ unbound variable:
   such as `stdout`, is never unbound in a program which takes its grant
   through its free names (see [vats](../runtime/vats.md)).
   Its problem is `core.problem.UnboundVariable@1 { reference :: String,
-  span? :: Record }`. A program can catch it where it arises as the program
+  span? :: Span }`. A program can catch it where it arises as the program
   runs (from an AST made otherwise than by parsing); one found before the
   program runs is not catchable by the program. One which
   [`vats.make()`](../runtime/vats.md#methods) finds in the program it is
@@ -1447,7 +1447,7 @@ defines. _name_ is that string, not the symbol's syntax: `.hash(@md5)` reports
 #### ImportNoName
 
 Problem: `core.problem.ImportNoName@1 { name :: Symbol, source :: String,
-span? :: Record }`.
+span? :: Span }`.
 
 * ``Cannot import `<name>` from `<source>`: it has no `<name>`.``
 
@@ -1460,7 +1460,7 @@ span in the program the vat is made of.
 #### ImportNoNamespaceName
 
 Problem: `core.problem.ImportNoNamespaceName@1 { namespace :: Symbol,
-name :: Symbol, source :: String, span? :: Record }`.
+name :: Symbol, source :: String, span? :: Span }`.
 
 * ``Cannot import `<namespace>.<name>`: `<source>` has no `<name>`.``
 
@@ -1472,7 +1472,7 @@ in the program the vat is made of.
 
 #### ImportNoSource
 
-Problem: `core.problem.ImportNoSource@1 { source :: String, span? :: Record }`.
+Problem: `core.problem.ImportNoSource@1 { source :: String, span? :: Span }`.
 
 * ``Cannot import from `<source>`: no such source.``
 
@@ -2230,7 +2230,7 @@ _type_ is `iota` or `object`.
 
 #### UnboundVariable
 
-Problem: `core.problem.UnboundVariable@1 { reference :: String, span? :: Record
+Problem: `core.problem.UnboundVariable@1 { reference :: String, span? :: Span
 }`.
 
 * ``Unbound variable: `<reference>`.``
@@ -2414,9 +2414,9 @@ is a `symbol`; a count, an index, a position, or a bound is an `int`; words or
 a phrase the message reads as is (what an argument must be, say), and a
 reference as a program writes it, are a `string`; a list of names is an
 `array` of `symbol`s; a yes or no is a `boolean`; and where in a program's
-text something is, a span, is a `record` of the shape of an [AST
-node's span](./ast/spans.md), `{ path?, start?, length? }`, as a stack
-frame's `span` is (written `Record`). A field written with a
+text something is, a span, is a [`Span`](./ast/spans.md), the record an
+AST node's span is, `{ path?, start?, length? }`, as a stack frame's `span`
+is. A field written with a
 `?` (`name?`) may be absent. A name is the bare name: a method's or a getter's
 name which is not an identifier is `@"get length"`, say, where its message
 writes it as a call in Flan does, `` `."get length"()` ``. A value the problem
