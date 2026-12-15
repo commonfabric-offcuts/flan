@@ -78,7 +78,8 @@ Defined in: [Values](../data-model/README.md#values),
 ### `int` and `float` are distinct types
 
 JavaScript has one number type, the IEEE 754 double, beside the separate
-`bigint`, and its arithmetic converts between types freely. In Flan, an
+`bigint`, and its arithmetic converts strings and booleans to numbers
+freely, though it does not mix a `bigint` with a number. In Flan, an
 [`int`](../data-model/int.md) is an integer of any size and a
 [`float`](../data-model/float.md) is a double: `1` and `1.0` are values of
 different types, and never equal. Arithmetic does not mix them: `1 + 1.0`
@@ -115,7 +116,8 @@ Defined in: [`symbol`](../data-model/symbol.md),
 
 ### A record's keys have no order
 
-A JavaScript object keeps its properties in the order they were added. A
+A JavaScript object keeps its properties in an order: integer-like keys
+first, ascending, then the others in the order they were added. A
 Flan [`record`](../data-model/record.md)'s properties have no order: two
 records with the same properties are equal, whatever order they were
 written in, and each format writes the properties sorted by key.
@@ -643,7 +645,8 @@ Defined in: [Errors as values](./try-and-throw.md#errors-as-values-try-and-throw
 
 ### Some errors cannot be caught
 
-In JavaScript, a `catch` catches everything, and a `finally` always runs.
+In JavaScript, a `catch` catches everything thrown, and a `finally` runs
+however its `try` is left.
 In Flan, an error past one of the implementation's [limits](../limits.md),
 and a use of an object before its construction is complete, end the run:
 no `catch` catches them, and no `finally` runs.
@@ -713,11 +716,14 @@ Defined in: [The constructor](./classes.md#the-constructor),
 
 ### Each class has its own copy of its superclasses' static variables
 
-In JavaScript and Java, a static variable belongs to the class that
-declares it, one variable shared with its subclasses. In Flan, a class is
-made as an object is, with a part for each class over it, and each class
-has its own copy of the static variables of the classes over it, made by
-their static initialization.
+In Java, a static variable belongs to the class that declares it, one
+variable shared with its subclasses. In JavaScript, a static field is a
+property of the class that declares it, which a subclass reaches through
+its prototype until an assignment through the subclass (`this.count++` in
+a static method, say) gives the subclass one of its own. In Flan, a class
+is made as an object is, with a part for each class over it, and each
+class has its own copy of the static variables of the classes over it,
+made by their static initialization.
 
 Why: a class's initialization is made parallel to an object's: a class is
 its metaclass's instance, made as any instance is. Each class having its
@@ -731,7 +737,9 @@ Defined in: [Class initialization](./initialization.md#class-initialization).
 In JavaScript, a constructor assigns each field from its parameters,
 `this.x = x`. In Flan, a constructor parameter named like an instance
 variable assigns it, so `constructor(x, y) {}` makes a `Point` of its
-arguments, a form CoffeeScript's `constructor: (@x, @y) ->` precedes.
+arguments, a form CoffeeScript's `constructor: (@x, @y) ->` and
+TypeScript's parameter properties, `constructor(public x: number)`,
+precede.
 
 Why: an instance variable's bare name then means the same thing everywhere
 in its class, never `this.x`, and the common case, a constructor which
