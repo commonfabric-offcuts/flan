@@ -8,9 +8,9 @@ value.fvj1:
 fvj1:[1,{"/hole":1}]
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.length' < \
-  value.fvj1
-"array"
+$ fvi --read-format=fvj1 --write-format=compact \
+  'it.class.name.string; it.length' < value.fvj1
+"Array"
 2
 --
 

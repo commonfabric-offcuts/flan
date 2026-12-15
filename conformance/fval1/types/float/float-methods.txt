@@ -10,8 +10,8 @@ value-1.fval:
 1.235
 --
 
-$ fvi --write-format=compact it.type < value-1.fval
-@float
+$ fvi --write-format=compact it.class.name < value-1.fval
+@Float
 --
 
 $ fvi it.size < value-1.fval
@@ -41,12 +41,12 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.size; it[0]; it[1]; it[1].type; it[2]; it[3]; it[4]; it[5]; it[6]; it[7]; it[8]; it[8].type; it[9]; it[10]' \
+  'it.size; it[0]; it[1]; it[1].class.name; it[2]; it[3]; it[4]; it[5]; it[6]; it[7]; it[8]; it[8].class.name; it[9]; it[10]' \
   < value-2.fval
 11
 1.5
 100000.0
-@float
+@Float
 infinity
 1000.5
 1500.0
@@ -54,7 +54,7 @@ infinity
 1.23
 -0.0
 1.0
-@float
+@Float
 123.45
 0.00001
 --
@@ -68,12 +68,12 @@ value-3.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.size; it[0]; it[1]; it[1].type; it[2]; it[3]; it[4]; it[5]; it[6]' \
+  'it.size; it[0]; it[1]; it[1].class.name; it[2]; it[3]; it[4]; it[5]; it[6]' \
   < value-3.fval
 7
 0.5
 5.0
-@float
+@Float
 -0.5
 0.5
 100000.0

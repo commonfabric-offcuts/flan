@@ -15,9 +15,9 @@ series.fval:
 #
 
 $ fvi --no-read --write-format=compact \
-  'stdin.type; stdin.iota.type; stdin.iota.name; stdin.iota.sequence'
-@object
-@iota
+  'stdin.class.name; stdin.iota.class.name; stdin.iota.name; stdin.iota.sequence'
+@InputStream
+@Iota
 "stdin"
 -5
 --
@@ -42,10 +42,10 @@ $ fvi --no-read --write-format=compact \
 5
 --
 
-$ fvi --no-read 'intrinsics.iota().name.type'
+$ fvi --no-read 'intrinsics.iota().name.class.name'
 --
 stderr:
-program:1:1-27: Cannot use an expression which produces `void` as the receiver of a getter call.
+program:1:1-28: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
@@ -63,8 +63,8 @@ exit 1
 #
 
 $ fvi --no-read --write-format=compact \
-  'intrinsics.iota().type; intrinsics.iota().sequence; [intrinsics.iota().sequence, intrinsics.iota().sequence]'
-@iota
+  'intrinsics.iota().class.name; intrinsics.iota().sequence; [intrinsics.iota().sequence, intrinsics.iota().sequence]'
+@Iota
 11
 [12,13]
 --
@@ -166,10 +166,10 @@ exit 1
 # and `args` beside it, with `it` bound to each value.
 #
 
-$ fvi --write-format=compact '[it, stdin.iota.name, args.type]' < series.fval
-["a","stdin",@array]
-["b","stdin",@array]
-["c","stdin",@array]
+$ fvi --write-format=compact '[it, stdin.iota.name, args.class.name]' < series.fval
+["a","stdin",@Array]
+["b","stdin",@Array]
+["c","stdin",@Array]
 --
 
 #

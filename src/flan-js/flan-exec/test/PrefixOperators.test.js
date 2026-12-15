@@ -176,21 +176,21 @@ describe('the prefix operators', () => {
       + '[(-0.0), 0.0, (-infinity), infinity]')).toBe(true);
 
     // So what follows applies to the literal, sign and all.
-    expect(value('-1 .type.string')).toBe('int');
-    expect(value('-1.type.string')).toBe('int');
-    expect(value('-1.5 .type.string')).toBe('float');
-    expect(value('-1.5.type.string')).toBe('float');
-    expect(value('-infinity.type.string')).toBe('float');
+    expect(value('-1 .class.name.string')).toBe('Int');
+    expect(value('-1.class.name.string')).toBe('Int');
+    expect(value('-1.5 .class.name.string')).toBe('Float');
+    expect(value('-1.5.class.name.string')).toBe('Float');
+    expect(value('-infinity.class.name.string')).toBe('Float');
     expect(value('[-1][0]')).toBe(-1n);
   });
 
   test('apply to what follows the operand, where the sign is no part of a number', () => {
-    expect(() => run('- 1 .type'))
-      .toThrow('`- 1 .type`: Cannot call `."op -"()` on a value of type `symbol`.');
-    expect(() => run('-n.type'))
-      .toThrow('`-n.type`: Cannot call `."op -"()` on a value of type `symbol`.');
+    expect(() => run('- 1 .class.name'))
+      .toThrow('`- 1 .class.name`: Cannot call `."op -"()` on a value of type `symbol`.');
+    expect(() => run('-n.class.name'))
+      .toThrow('`-n.class.name`: Cannot call `."op -"()` on a value of type `symbol`.');
     expect(run('-[1, 2].length')?.value).toBe(-2n);
-    expect(run('-(1).type.string.length')?.value).toBe(-3n);
+    expect(run('-(1).class.name.string.length')?.value).toBe(-3n);
   });
 
   test('refer to no variable of their own', () => {
@@ -205,7 +205,7 @@ describe('the prefix operators', () => {
     expect(run('!{ a: true }["a"]')?.value).toBe(false);
     expect(run('~"abc".length')?.value).toBe(-4n);
     expect(run('!(t)')?.value).toBe(false);
-    expect(run('~(n).type.string.length')?.value).toBe(-4n);
+    expect(run('~(n).class.name.string.length')?.value).toBe(-4n);
   });
 
   test('bind tighter than every binary operator', () => {
@@ -229,7 +229,7 @@ describe('the prefix operators', () => {
     expect(value('#T@1 [~n].payload[0]')).toBe(-6n);
     expect(value('[...[!t]][0]')).toBe(false);
     expect(value('[10, 20][~-2]')).toBe(20n);
-    expect(value('{ ((!t).type.string): 8 }["boolean"]')).toBe(8n);
+    expect(value('{ ((!t).class.name.string): 8 }["Boolean"]')).toBe(8n);
     expect(value('intrinsics."infix =="(~n, -6)')).toBe(true);
     expect(value('[-n, +n][0]')).toBe(-5n);
     expect(value('{ a: -n, b: +n }["b"]')).toBe(5n);
@@ -242,7 +242,7 @@ describe('the prefix operators', () => {
   });
 
   test('are expressions of a top-level program, on one line or in delimiters', () => {
-    expect(runProgram('const x = !true; x; ~x.type.string.length'))
+    expect(runProgram('const x = !true; x; ~x.class.name.string.length'))
       .toStrictEqual([false, -8n]);
     expect(runProgram('true\n!false\n~1')).toStrictEqual([true, true, -2n]);
     expect(runProgram('!(\ntrue)\n[~\n1][0]')).toStrictEqual([false, -2n]);

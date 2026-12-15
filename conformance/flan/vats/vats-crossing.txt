@@ -14,7 +14,7 @@
 
 child.flan:
 fn child(source, ?grant) {
-  const program = ((source.type == @string)
+  const program = ((source instanceof String)
     ? dataFormats.flanCode.parse(source)
     : source)
   const v = vats.make(program)
@@ -52,7 +52,7 @@ $ flan --eval "$(cat child.flan data.flan)"
 #
 
 forwarderChild.flan:
-=> [f(20), f.class.name, f.iota.name, f.iota :<: intrinsics.iota(), f.type]
+=> [f(20), f.class.name, f.iota.name, f.iota :<: intrinsics.iota(), f instanceof Object]
 --
 
 forwarder.flan:
@@ -66,7 +66,7 @@ $ flan --eval "$(cat child.flan read.flan forwarder.flan)"
   @Forwarder,
   "twice",
   true,
-  @object
+  true
 ]
 --
 
@@ -484,7 +484,7 @@ exit 7
 
 uniqueChild.flan:
 const all = [intrinsics.iota(),
-  ...xs.map(fn (-, x) => (x.type == @iota) ? x : x.iota)]
+  ...xs.map(fn (-, x) => (x instanceof Object) ? x.iota : x)]
 => all.map(fn (-, a) => all.filter(fn (-, b) => b.sequence == a.sequence)
   .length)
 --

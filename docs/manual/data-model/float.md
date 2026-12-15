@@ -49,7 +49,7 @@ A float is a token: no whitespace is allowed inside it.
 * The dot must have a digit on each side of it: `0.5` and `5.0` are floats,
   while `.5`, `5.`, and `1.e5` are not. A `.` which no digit directly
   follows is never part of a number, so `5.` is `5` and then a `.`, and
-  each of `1.type` and `1..2` is the number `1` and then what the dots
+  each of `1.class` and `1..2` is the number `1` and then what the dots
   begin: in Flan, a [getter
   call](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
   or the `..` of a slice form (`it[0..3]`), and in FVAL1, a syntax error.
@@ -148,14 +148,14 @@ So `-infinity` is a literal in a program as in FVAL1, and `-nan` is an
 invalid number in both, while `- nan` is `-` applied to `nan`.
 
 Since a number takes a `.` only where a digit directly follows it, a getter
-call can follow a float literal directly: `1.5.type` is a getter call on
-`1.5`, and `-0.0.type` one on `-0.0`.
+call can follow a float literal directly: `1.5.class` is a getter call on
+`1.5`, and `-0.0.class` one on `-0.0`.
 
 ```console
-$ flan --eval '[1.5.type, -0.0.type]'
+$ flan --eval '[1.5.class.name, -0.0.class.name]'
 [
-  @float,
-  @float
+  @Float,
+  @Float
 ]
 ```
 

@@ -9,8 +9,8 @@ fvj1:{"/Problematic@1":{"error":"e","state":{"/Undefined@1":null},"tag":"not a t
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string' < value.fvj1
-"pickle"
+  'it.class.name.string; it.tag.string' < value.fvj1
+"Pickle"
 "Problematic@1"
 --
 

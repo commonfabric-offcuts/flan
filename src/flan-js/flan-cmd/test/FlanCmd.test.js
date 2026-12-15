@@ -503,12 +503,12 @@ describe('FlanCmd: the terminal object', () => {
 describe('FlanCmd: the command-line prelude', () => {
   test('imports the `core:` namespaces with `--eval`, beside the grant\'s names', () => {
     const result = run(['--eval',
-      'dataFormats.fval1.write(stdout, [args, stdin.type, base.Class.name, '
+      'dataFormats.fval1.write(stdout, [args, stdin.class.name, base.Class.name, '
         + 'intrinsics.class.name], layout: @compact)',
       'a']);
 
     expect(result.stderr).toBe('');
-    expect(result.stdout).toBe('[["a"],@object,@Class,@Intrinsics]\n');
+    expect(result.stdout).toBe('[["a"],@InputStream,@Class,@Intrinsics]\n');
   });
 
   test('makes its names imports, which a program may not declare again', () => {

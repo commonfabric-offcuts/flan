@@ -21,7 +21,7 @@ dataFormats.json.name
 --
 
 granted.flan:
-stdout.type
+stdout.class.name
 --
 
 ast.fval1:
@@ -40,9 +40,9 @@ fval1:#core.flan.ast.Program@1 {
 # Each name of the vat's grant, in both tools: those of them the context
 # has (`fvi` has no `vats`).
 #
-$ fvi --no-read --write-format=compact '[stdin.type, stdout.type, stderr.type, fileSystem.type, terminal.type]; [args.type, argv.type, env.type]'
-[@object,@object,@object,@object,@object]
-[@array,@array,@record]
+$ fvi --no-read --write-format=compact '[stdin.class.name, stdout.class.name, stderr.class.name, fileSystem.class.name, terminal.class.name]; [args.class.name, argv.class.name, env.class.name]'
+[@InputStream,@OutputStream,@OutputStream,@FileSystem,@Terminal]
+[@Array,@Array,@Record]
 --
 
 $ fvi --no-read 'vats'
@@ -52,16 +52,16 @@ program:1:1-4: Unbound variable: `vats`.
 --
 exit 2
 
-$ flan --eval '[stdin.type, stdout.type, stderr.type, fileSystem.type, terminal.type, args.type, argv.type, env.type]' < granted.flan
+$ flan --eval '[stdin.class.name, stdout.class.name, stderr.class.name, fileSystem.class.name, terminal.class.name, args.class.name, argv.class.name, env.class.name]' < granted.flan
 [
-  @object,
-  @object,
-  @object,
-  @object,
-  @object,
-  @array,
-  @array,
-  @record
+  @InputStream,
+  @OutputStream,
+  @OutputStream,
+  @FileSystem,
+  @Terminal,
+  @Array,
+  @Array,
+  @Record
 ]
 --
 
@@ -265,7 +265,7 @@ stdin:1:1-11: Unbound variable: `dataFormats`.
 exit 1
 
 $ fvi --no-read --load-from=granted.flan
-@object
+@OutputStream
 --
 
 #

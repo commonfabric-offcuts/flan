@@ -60,19 +60,19 @@ two.fval:
 "abc"
 --
 
-$ fvi 'it.type; it.length' < two.fval
-@array
+$ fvi 'it.class.name; it.length' < two.fval
+@Array
 2
-@string
+@String
 3
 --
 
 #
 # A single trailing `;` is allowed.
 #
-$ fvi 'it.type;' < two.fval
-@array
-@string
+$ fvi 'it.class.name;' < two.fval
+@Array
+@String
 --
 
 #
@@ -87,21 +87,21 @@ $ fvi --read-value='{ "a;b": 5 }' 'it["a;b"]; it.size'
 # An evaluation error in the second expression: the first result is written,
 # then the error.
 #
-$ fvi 'it.type; it[0]' < value.fval
-@int
+$ fvi 'it.class.name; it[0]' < value.fval
+@Int
 --
 stderr:
-stdin: program:1:10-14: Cannot index a value of type `int`.
+stdin: program:1:16-20: Cannot index a value of type `int`.
 --
 exit 1
 
 #
 # A parse error in the second expression is a usage error.
 #
-$ fvi 'it.type; it[' < value.fval
+$ fvi 'it.class.name; it[' < value.fval
 --
 stderr:
-program:1:13: Expected an expression.
+program:1:19: Expected an expression.
 --
 exit 2
 

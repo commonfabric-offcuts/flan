@@ -209,8 +209,8 @@ stderr:
 --
 exit 1
 
-$ fvi --read-format=json --read-value='{"/BigInt@1":"AQ"}' 'it["/BigInt@1"].type'
-@string
+$ fvi --read-format=json --read-value='{"/BigInt@1":"AQ"}' 'it["/BigInt@1"].class.name'
+@String
 --
 
 $ fvi --read-format=json --read-value='#base64[x:AQID]'

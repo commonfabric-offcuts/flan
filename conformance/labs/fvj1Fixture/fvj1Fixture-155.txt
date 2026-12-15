@@ -9,8 +9,8 @@ fvj1:{"/KeyPair@1":{"algorithm":"ExampleAlgorithm","privateKey":{"/Bytes@1":"AwQ
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string' < value.fvj1
-"pickle"
+  'it.class.name.string; it.tag.string' < value.fvj1
+"Pickle"
 "KeyPair@1"
 --
 

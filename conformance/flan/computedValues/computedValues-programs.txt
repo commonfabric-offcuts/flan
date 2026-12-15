@@ -83,11 +83,11 @@ stdin:1:2: Unexpected token `(`; expected a tag.
 exit 1
 
 picklePayload.flan:
-#T@1(1 .type)
+#T@1(1 .class.name)
 -- no-newline
 
 $ fvi --no-read --write-format=compact --load-from=picklePayload.flan
-#T@1(@int)
+#T@1(@Int)
 --
 
 $ fvi --read-format=fval1:whole-file < picklePayload.flan

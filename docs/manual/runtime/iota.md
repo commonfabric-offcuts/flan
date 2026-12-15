@@ -78,9 +78,9 @@ object](./intrinsics.md#methods), which every program has as
 vat's intrinsics make the vat's `iota`s. It takes no arguments.
 
 ```console
-$ flan --eval '[intrinsics.iota().type, [intrinsics.iota().sequence, intrinsics.iota().sequence]]'
+$ flan --eval '[intrinsics.iota().class.name, [intrinsics.iota().sequence, intrinsics.iota().sequence]]'
 [
-  @iota,
+  @Iota,
   [
     1,
     2

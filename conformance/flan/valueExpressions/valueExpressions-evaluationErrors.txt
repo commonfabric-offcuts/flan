@@ -35,10 +35,10 @@ stdin: program:1:9-17: Argument 1 of `.emptyArray()` must be a value of type `in
 --
 exit 1
 
-$ fvi '[hole * it[@list][0].type]' < value.fval
+$ fvi '[hole * it[@list][0].class.name]' < value.fval
 --
 stderr:
-stdin: program:1:9-25: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.
+stdin: program:1:9-31: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.
 --
 exit 1
 
@@ -49,9 +49,9 @@ stdin: program:1:9-11: Argument 1 of `.emptyArray()` must be a value of type `in
 --
 exit 1
 
-$ fvi '[hole * (it[@list][0] .type)]' < value.fval
+$ fvi '[hole * (it[@list][0] .class.name)]' < value.fval
 --
 stderr:
-stdin: program:1:10-27: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.
+stdin: program:1:10-33: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.
 --
 exit 1

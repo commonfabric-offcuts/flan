@@ -8,9 +8,9 @@ value.fvj1:
 fvj1:{"/object":{"/a":{"/BigInt@1":"Cg"},"b":[{"/Undefined@1":null}]}}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.size' < \
-  value.fvj1
-"record"
+$ fvi --read-format=fvj1 --write-format=compact \
+  'it.class.name.string; it.size' < value.fvj1
+"Record"
 2
 --
 
@@ -19,8 +19,8 @@ fvj1:{"/BigInt@1":"Cg"}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it["b"].type.string; it["b"].length' < value.fvj1
-"array"
+  'it["b"].class.name.string; it["b"].length' < value.fvj1
+"Array"
 1
 --
 

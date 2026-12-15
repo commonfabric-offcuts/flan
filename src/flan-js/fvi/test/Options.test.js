@@ -72,14 +72,14 @@ describe('Options', () => {
       writeFormat: WriteFormat.DEFAULT,
       readFrom:    [],
       values:      null,
-      expression:  'it.type'
+      expression:  'it.class'
     };
     const inline = new Options(parts);
     const loaded = new Options({ ...parts, loadFrom: 'prog.flan' });
 
-    expect(inline.expression).toBe('it.type');
+    expect(inline.expression).toBe('it.class');
     expect(inline.loadFrom).toBeNull();
-    expect(loaded.expression).toBe('it.type');
+    expect(loaded.expression).toBe('it.class');
     expect(loaded.loadFrom).toBe('prog.flan');
   });
 

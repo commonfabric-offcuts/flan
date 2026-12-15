@@ -24,20 +24,20 @@ args
 #
 # In the prelude in every mode.
 #
-$ fvi --write-format=compact '[args.type, argv.type, env.type]' < value.fval
-[@array,@array,@record]
+$ fvi --write-format=compact '[args.class.name, argv.class.name, env.class.name]' < value.fval
+[@Array,@Array,@Record]
 --
 
-$ fvi --read-format=fval1:whole-file --write-format=compact 'args.type' < value.fval
-@array
+$ fvi --read-format=fval1:whole-file --write-format=compact 'args.class.name' < value.fval
+@Array
 --
 
-$ fvi --read-value=1 --write-format=compact 'args.type'
-@array
+$ fvi --read-value=1 --write-format=compact 'args.class.name'
+@Array
 --
 
-$ fvi --no-read --write-format=compact 'args.type'
-@array
+$ fvi --no-read --write-format=compact 'args.class.name'
+@Array
 --
 
 #
@@ -71,8 +71,8 @@ $ fvi --no-read --write-format=compact 'argv.length; argv[1]; argv[3]' a
 #
 # `env`: a record of the environment variables, string to string.
 #
-$ fvi --no-read 'env.type'
-@record
+$ fvi --no-read 'env.class.name'
+@Record
 --
 
 $ FOO=bar fvi --no-read 'env[@FOO]'

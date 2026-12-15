@@ -8,9 +8,9 @@ value.fvj1:
 fvj1:{}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.size' < \
-  value.fvj1
-"record"
+$ fvi --read-format=fvj1 --write-format=compact \
+  'it.class.name.string; it.size' < value.fvj1
+"Record"
 0
 --
 

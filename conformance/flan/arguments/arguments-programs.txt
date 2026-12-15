@@ -34,13 +34,13 @@ it[
 it[@items]."op []"(
   it[@n]
 )
-it.type
+it.class.name
 -- no-newline
 
 $ fvi --write-format=compact --load-from=lines.flan < input.fval
 8
 8
-@record
+@Record
 --
 
 broken.flan:

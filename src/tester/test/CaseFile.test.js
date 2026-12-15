@@ -144,7 +144,7 @@ describe('parse()', () => {
       '1',
       '--',
       '$ fvi --write-format=compact \\',
-      '  \'it.type\' \\',
+      '  \'it.class\' \\',
       '  < v.txt',
       '"int"',
       '--',
@@ -156,7 +156,7 @@ describe('parse()', () => {
 
     expect(first.line).toBe(4);
     expect(first.text).toBe(
-      'fvi --write-format=compact \\\n  \'it.type\' \\\n  < v.txt');
+      'fvi --write-format=compact \\\n  \'it.class\' \\\n  < v.txt');
     expect(text(first.stdout)).toBe('"int"\n');
     expect(first.span).toStrictEqual({ start: 6, end: 8 });
     expect(second.line).toBe(9);

@@ -26,9 +26,9 @@ ident.fval:
 # The same variable as the identifier names.
 #
 
-$ fvi --write-format=compact '#ident("it"); #ident("it").type; (#ident("it"))[1]' < array.fval
+$ fvi --write-format=compact '#ident("it"); #ident("it").class.name; (#ident("it"))[1]' < array.fval
 [10,20]
-@array
+@Array
 20
 --
 
@@ -147,7 +147,7 @@ program:1:1-15: Unbound variable: `#ident("const")`.
 --
 exit 2
 
-$ fvi --no-read '#ident("void").type'
+$ fvi --no-read '#ident("void").class.name'
 --
 stderr:
 program:1:1-14: Unbound variable: `#ident("void")`.

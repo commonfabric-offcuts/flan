@@ -99,7 +99,7 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   there may be followed by a getter call or any of the other forms, which
   applies to it: `[[1, 2][0]]` is `[1]`. A literal count by itself, as in
   `hole * 3`, is a hole run's count as in FVAL1; a number literal with
-  anything applied to it is not a count (`[hole * 3 .type]` is a syntax
+  anything applied to it is not a count (`[hole * 3 .class]` is a syntax
   error).
 * The **key positions** are a record key and a pickle's tag. A word there
   is the key or the tag itself, as in FVAL1 (`{ value: 1 }` has the key
@@ -245,7 +245,7 @@ backticks below are those of the [grammar](./grammar.md#grammar).
 * A **parenthesized expression** is `(` then a single expression (not a list of
   statements, so a `;` inside the parentheses is a syntax error, as is an empty
   `()`) then `)`. It evaluates to that expression's result, and what follows the
-  `)` applies to that: `(it[@a]).length`, `((1)).type`. Inside the parentheses,
+  `)` applies to that: `(it[@a]).length`, `((1)).class`. Inside the parentheses,
   a variable is the reference it is anywhere else. Where an expression may
   begin, a `(` always opens a parenthesized expression; a pickle and a
   `blob`, `hash`, or `quant` value begin with a `#`, so a lone `[` there always
@@ -261,8 +261,8 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   `@sym.string` is a single token, not a getter call on a literal.
   Parentheses, `(@sym).string`, set the literal apart from the getter call,
   as the [`symbol`](../data-model/symbol.md#flan-syntax) page describes. A
-  number takes a `.` only where a digit directly follows it, so `1.type`
-  and `1.5.type` are getter calls on `1` and `1.5`, as the
+  number takes a `.` only where a digit directly follows it, so `1.class`
+  and `1.5.class` are getter calls on `1` and `1.5`, as the
   [`int`](../data-model/int.md#flan-syntax) and
   [`float`](../data-model/float.md#flan-syntax) pages describe.
 
@@ -443,8 +443,8 @@ $ flan --eval '[null, { x: [0, 10, 20] }][1][@x][2]'
 $ flan --eval '#Donut@2 { filled: false, coated: true }.payload[@filled]'
 false
 
-$ fvi 'it.type; it.length' <<<'["a", "b"]'
-@array
+$ fvi 'it.class.name; it.length' <<<'["a", "b"]'
+@Array
 2
 ```
 
@@ -483,9 +483,9 @@ $ flan --eval '#0x[0102].hash(@fid1)'
 A getter call applies to a parenthesized expression:
 
 ```console
-$ fvi '(1).type; (-42).type' <<<'null'
-@int
-@int
+$ fvi '(1).class.name; (-42).class.name' <<<'null'
+@Int
+@Int
 
 $ fvi '(it[@a]).length
 ((it)[@a])[1]' <<<'{ a: [1, 2] }'

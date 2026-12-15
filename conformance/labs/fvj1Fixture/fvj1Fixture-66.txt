@@ -8,9 +8,9 @@ value.fvj1:
 fvj1:{"bytes":{"/Bytes@1":"_w"},"link":{"/Link@1":{"id":"of:x","path":["a","1"],"space":"did:x"}},"list":[1,[2,{"deep":[{"/Undefined@1":null},{"/BigInt@1":"Aw"},{"/Symbol@1":"s"}]}]]}
 --
 
-$ fvi --read-format=fvj1 --write-format=compact 'it.type.string; it.size' < \
-  value.fvj1
-"record"
+$ fvi --read-format=fvj1 --write-format=compact \
+  'it.class.name.string; it.size' < value.fvj1
+"Record"
 3
 --
 
@@ -19,11 +19,11 @@ fvj1:{"/Bytes@1":"_w"}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it["link"].type.string; it["link"].tag.string; it["link"].payload.type.string; it["link"].payload.size' \
+  'it["link"].class.name.string; it["link"].tag.string; it["link"].payload.class.name.string; it["link"].payload.size' \
   < value.fvj1
-"pickle"
+"Pickle"
 "Link@1"
-"record"
+"Record"
 3
 --
 
@@ -33,9 +33,9 @@ fvj1:"of:x"
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it["link"].payload["path"].type.string; it["link"].payload["path"].length' \
+  'it["link"].payload["path"].class.name.string; it["link"].payload["path"].length' \
   < value.fvj1
-"array"
+"Array"
 2
 --
 
@@ -48,8 +48,8 @@ fvj1:"did:x"
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it["list"].type.string; it["list"].length' < value.fvj1
-"array"
+  'it["list"].class.name.string; it["list"].length' < value.fvj1
+"Array"
 2
 --
 
@@ -58,8 +58,8 @@ fvj1:1
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it["list"][1].type.string; it["list"][1].length' < value.fvj1
-"array"
+  'it["list"][1].class.name.string; it["list"][1].length' < value.fvj1
+"Array"
 2
 --
 
@@ -68,11 +68,11 @@ fvj1:2
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it["list"][1][1].type.string; it["list"][1][1].size; it["list"][1][1]["deep"].type.string; it["list"][1][1]["deep"].length' \
+  'it["list"][1][1].class.name.string; it["list"][1][1].size; it["list"][1][1]["deep"].class.name.string; it["list"][1][1]["deep"].length' \
   < value.fvj1
-"record"
+"Record"
 1
-"array"
+"Array"
 3
 --
 

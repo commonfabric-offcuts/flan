@@ -18,8 +18,8 @@ $ fvi --no-read '[stdout.isTerminal, stdout.columns ?? @none, stderr.isTerminal,
 # `isTerminal` is a `boolean`; `columns` off a terminal produces `void`.
 #
 
-$ fvi --no-read 'stdout.isTerminal.type'
-@boolean
+$ fvi --no-read 'stdout.isTerminal.class.name'
+@Boolean
 --
 
 $ fvi --no-read '[stdout.columns]'

@@ -88,11 +88,11 @@ describe('ValueTokenizer', () => {
       'number:1@1:1', 'punctuation:.@1:2', 'number:2@1:4', 'punctuation:.@1:5',
       'word:e5@1:6', 'end:@1:8'
     ]);
-    expect(summarize(tokensOf('.5 1.type 1.5.type 1._5'))).toStrictEqual([
+    expect(summarize(tokensOf('.5 1.class 1.5.class 1._5'))).toStrictEqual([
       'punctuation:.@1:1', 'number:5@1:2', 'number:1@1:4', 'punctuation:.@1:5',
-      'word:type@1:6', 'number:1.5@1:11', 'punctuation:.@1:14',
-      'word:type@1:15', 'number:1@1:20', 'punctuation:.@1:21', 'word:_5@1:22',
-      'end:@1:24'
+      'word:class@1:6', 'number:1.5@1:12', 'punctuation:.@1:15',
+      'word:class@1:16', 'number:1@1:22', 'punctuation:.@1:23', 'word:_5@1:24',
+      'end:@1:26'
     ]);
     expect(summarize(tokensOf('1.2.3 -.5'))).toStrictEqual([
       'number:1.2.3@1:1', 'number:-.5@1:7', 'end:@1:10'

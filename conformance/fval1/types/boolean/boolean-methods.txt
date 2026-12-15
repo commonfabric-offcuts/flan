@@ -10,8 +10,8 @@ value-1.fval:
 true
 --
 
-$ fvi --write-format=compact it.type < value-1.fval
-@boolean
+$ fvi --write-format=compact it.class.name < value-1.fval
+@Boolean
 --
 
 $ fvi it.length < value-1.fval

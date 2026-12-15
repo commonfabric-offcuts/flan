@@ -50,9 +50,9 @@ vat has its own, an intrinsics object passed from one vat to another
 forwarder.
 
 ```console
-$ flan --eval '[intrinsics.type, intrinsics.class.name, intrinsics.iota.name, intrinsics :==: intrinsics]'
+$ flan --eval '[intrinsics instanceof Object, intrinsics.class.name, intrinsics.iota.name, intrinsics :==: intrinsics]'
 [
-  @object,
+  true,
   @Intrinsics,
   "intrinsics",
   true

@@ -9,11 +9,11 @@ fvj1:{"/Future@2":{"x":{"/Bytes@1":"AQ"}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string; it.payload.type.string; it.payload.size' < \
-  value.fvj1
-"pickle"
+  'it.class.name.string; it.tag.string; it.payload.class.name.string; it.payload.size' \
+  < value.fvj1
+"Pickle"
 "Future@2"
-"record"
+"Record"
 1
 --
 

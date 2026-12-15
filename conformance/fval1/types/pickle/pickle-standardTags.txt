@@ -119,15 +119,15 @@ $ fvi --write-format=compact < conversion-1.fval
 # The parts of such a pickle are a pickle's: its tag, and its payload.
 #
 
-$ fvi --write-format=compact 'it.type; it.tag; it.payload; it.payload.type' < compact-1.fval
-@pickle
+$ fvi --write-format=compact 'it.class.name; it.tag; it.payload; it.payload.class.name' < compact-1.fval
+@Pickle
 @EpochNsec@1
 1000
-@int
+@Int
 --
 
-$ fvi --write-format=compact 'it.type; it.payload' < compact-5.fval
-@pickle
+$ fvi --write-format=compact 'it.class.name; it.payload' < compact-5.fval
+@Pickle
 "x"
 --
 

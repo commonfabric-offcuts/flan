@@ -257,7 +257,7 @@ Defined in: [`string`](../data-model/string.md#fval1-syntax),
   which avoids any confusion with octal notation.
 * A float's dot has a digit on each side, so `.5` and `5.` are syntax
   errors. In return, a `.` after a number which no digit follows is never
-  part of it: `1.type` is a getter call on `1`, and `xs[0..3]` is a slice.
+  part of it: `1.class` is a getter call on `1`, and `xs[0..3]` is a slice.
 * `_` may space out the digits of a number (`1_000_000`), more loosely than
   in JavaScript or Python.
 * `infinity` and `nan` are literals.

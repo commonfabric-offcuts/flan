@@ -748,7 +748,7 @@ describe('what Flan reads as an expression at a value position', () => {
     ${'[value]'}             | ${'1:2: Unexpected word: `value`.'}
     ${'{ a: value }'}        | ${'1:6: Unexpected word: `value`.'}
     ${'#T@1 [value]'}        | ${'1:7: Unexpected word: `value`.'}
-    ${'[1 .type]'}           | ${'1:4: Unexpected token `.`; expected `,` or `]`.'}
+    ${'[1 .class]'}          | ${'1:4: Unexpected token `.`; expected `,` or `]`.'}
     ${'[[1][0]]'}            | ${'1:5: Unexpected token `[`; expected `,` or `]`.'}
     ${'{ a: "x".length }'}   | ${'1:9: Unexpected token `.`; expected `,` or `}`.'}
     ${'[hole * n]'}          | ${'1:9: Unexpected token `n`; expected a number.'}

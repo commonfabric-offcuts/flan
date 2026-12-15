@@ -8,11 +8,11 @@
 # row of a table of cases, one row to a line of output.
 #
 
-$ fvi --no-read --write-format=compact '(1)."op :<=>:"(2); (2)."op :<=>:"(1); (1)."op :<=>:"(1); (1)."op :<=>:"(2).type; (1)."op :<=>:"(2).string'
+$ fvi --no-read --write-format=compact '(1)."op :<=>:"(2); (2)."op :<=>:"(1); (1)."op :<=>:"(1); (1)."op :<=>:"(2).class.name; (1)."op :<=>:"(2).string'
 @"<"
 @">"
 @"=="
-@symbol
+@Symbol
 "<"
 --
 

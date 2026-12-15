@@ -232,7 +232,7 @@ describe('a top-level program', () => {
 
   test('parses expressions and declarations, in order', () => {
     const parsed  = FlanParser.parseTopLevelProgram(
-      'const a = x.type; a; const b = 2\nb', 'p');
+      'const a = x.class; a; const b = 2\nb', 'p');
     const program = /** @type {FunctionNode} */ (parsed.body);
     const body    = /** @type {*} */ (program.expr);
 
@@ -250,7 +250,7 @@ describe('a top-level program', () => {
     // The path is the program's alone, which its nodes inherit.
     expect(FlanParser.parseTopLevelProgram('a', 'p').span)
       .toStrictEqual({ path: 'p', start: 0, length: 1 });
-    expect(first.expr.span).toStrictEqual({ start: 10, length: 6 });
+    expect(first.expr.span).toStrictEqual({ start: 10, length: 7 });
     expect(first.expr.kind).toBe('call');
     expect(FlanAst.isExpression(program)).toBe(true);
     expect(FlanAst.isExpression(parsed)).toBe(false);
@@ -486,11 +486,11 @@ describe('VarDef', () => {
 
   test('evaluates its expression, and binds nothing itself', () => {
     const declaration =
-      new VarDef('a', FlanParser.parseExpression('x.type', 'p'));
+      new VarDef('a', FlanParser.parseExpression('x.class.name', 'p'));
     const environment = env();
 
     expect(/** @type {*} */ (evaluateDeclaration(declaration, environment))
-      .string).toBe('int');
+      .string).toBe('Int');
     expect(environment.has('a')).toBe(false);
     expect(FreeVariables.of(declaration)).toStrictEqual(['x']);
     expect(() => evaluateDeclaration(declaration, coreVat.globalEnvironment))

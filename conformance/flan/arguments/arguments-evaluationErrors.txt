@@ -58,7 +58,7 @@ stdin: program:1:1-10: Record key must be a `symbol` or `string`; got a value of
 --
 exit 1
 
-$ fvi 'it[it[@k].type] ?? @none' < value.fval
+$ fvi 'it[it[@k].class.name] ?? @none' < value.fval
 @none
 --
 
@@ -110,10 +110,10 @@ stdin: program:1:5-17: Cannot use an expression which produces `void` as a metho
 --
 exit 1
 
-$ fvi 'it.hash(it[@nope].type)' < value.fval
+$ fvi 'it.hash(it[@nope].class.name)' < value.fval
 --
 stderr:
-stdin: program:1:9-22: Cannot use an expression which produces `void` as the receiver of a getter call.
+stdin: program:1:9-23: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 

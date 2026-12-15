@@ -60,10 +60,10 @@ $ fvi --no-read --write-format=compact '(stdout.printStr("")); ((stdout.printStr
 # Where a value is required.
 #
 
-$ fvi --no-read 'stdout.printStr("").type'
+$ fvi --no-read 'stdout.printStr("").class.name'
 --
 stderr:
-program:1:1-24: Cannot use an expression which produces `void` as the receiver of a getter call.
+program:1:1-25: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
@@ -88,10 +88,10 @@ program:1:1-21: Cannot use an expression which produces `void` as the receiver o
 --
 exit 1
 
-$ fvi --no-read '(stdout.printStr("")).type'
+$ fvi --no-read '(stdout.printStr("")).class.name'
 --
 stderr:
-program:1:1-26: Cannot use an expression which produces `void` as the receiver of a getter call.
+program:1:1-27: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 

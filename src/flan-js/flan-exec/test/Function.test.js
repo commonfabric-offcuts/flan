@@ -454,7 +454,7 @@ describe('Function', () => {
         ['return 1', 'Cannot use `return` outside a function.'],
         ['fn () { return => 1 }',
           'Cannot use a `=>` after `return`: write `return <value>`.'],
-        ['fn () { return.type }',
+        ['fn () { return.class }',
           'Cannot use a `return` as an operand without parentheses.']
       ])('rejects `%s`', (text, message) => {
         expect(messageOf(() => FlanParser.parseExpression(`{ ${text} }`),

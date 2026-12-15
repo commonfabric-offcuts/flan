@@ -24,8 +24,8 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { OutputStream } from core:base; errors.messageOf.class.type; stdout."get class"() == OutputStream; errors.messageOf."get class"() == Function'
-@object
+  'import { OutputStream } from core:base; errors.messageOf.class.class.name; stdout."get class"() == OutputStream; errors.messageOf."get class"() == Function'
+@"metaclass Function"
 true
 true
 --
@@ -42,9 +42,9 @@ $ fvi --no-read --write-format=debug:compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  '[errors.messageOf.class :==: intrinsics.class, errors.messageOf.class :==: stdout.class, stdout.class :==: stderr.class]; [errors.messageOf.type, stdout.type]'
+  '[errors.messageOf.class :==: intrinsics.class, errors.messageOf.class :==: stdout.class, stdout.class :==: stderr.class]; [errors.messageOf.class.name, stdout.class.name]'
 [false,false,true]
-[@object,@object]
+[@Function,@OutputStream]
 --
 
 #
@@ -121,8 +121,8 @@ exit 1
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { base: classes } from core:; classes.type; [classes[@Function] == intrinsics.Function, classes[@Class] == intrinsics.Class, classes[@Any] == intrinsics.Any, classes[@OutputStream] == intrinsics.OutputStream, classes[@InputStream] == intrinsics.InputStream, classes[@Intrinsics] == intrinsics.Intrinsics]'
-@record
+  'import { base: classes } from core:; classes.class.name; [classes[@Function] == intrinsics.Function, classes[@Class] == intrinsics.Class, classes[@Any] == intrinsics.Any, classes[@OutputStream] == intrinsics.OutputStream, classes[@InputStream] == intrinsics.InputStream, classes[@Intrinsics] == intrinsics.Intrinsics]'
+@Record
 [true,true,true,true,true,true]
 --
 

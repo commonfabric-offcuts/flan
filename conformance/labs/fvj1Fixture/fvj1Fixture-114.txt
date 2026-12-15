@@ -9,10 +9,11 @@ fvj1:{"a":{"constructor":1}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.size; it["a"].type.string; it["a"].size' < value.fvj1
-"record"
+  'it.class.name.string; it.size; it["a"].class.name.string; it["a"].size' < \
+  value.fvj1
+"Record"
 1
-"record"
+"Record"
 1
 --
 

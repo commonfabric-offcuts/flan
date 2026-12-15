@@ -5,11 +5,11 @@
 # is not a function.
 #
 
-$ flan --eval '[debugger.class.name, debugger.class == base.Debugger, debugger.type, debugger.iota.name, debugger.iota.sequence < 0]'
+$ flan --eval '[debugger.class.name, debugger.class == base.Debugger, debugger instanceof Object, debugger.iota.name, debugger.iota.sequence < 0]'
 [
   @Debugger,
   true,
-  @object,
+  true,
   "debugger",
   true
 ]
@@ -192,11 +192,11 @@ exit 1
 # format's `write` and `debug`'s keywords, and no `read` or `parse`.
 #
 
-$ flan --eval '[debugger.format.class.name, debugger.format.class == base.DebuggerFormat, debugger.format.type, debugger.format.iota.name, debugger.format == debugger.format]'
+$ flan --eval '[debugger.format.class.name, debugger.format.class == base.DebuggerFormat, debugger.format instanceof Object, debugger.format.iota.name, debugger.format == debugger.format]'
 [
   @DebuggerFormat,
   true,
-  @object,
+  true,
   "debuggerFormat",
   true
 ]

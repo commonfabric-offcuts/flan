@@ -9,8 +9,8 @@ fvj1:{"/A.b_c.D_@2":1}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string' < value.fvj1
-"pickle"
+  'it.class.name.string; it.tag.string' < value.fvj1
+"Pickle"
 "A.b_c.D_@2"
 --
 

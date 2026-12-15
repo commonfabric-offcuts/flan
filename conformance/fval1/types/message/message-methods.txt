@@ -8,9 +8,8 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.type; it.class.name; it.name; it.args; it.keywords; it.name.string' \
+  'it.class.name; it.name; it.args; it.keywords; it.name.string' \
   < value-1.fval
-@message
 @Message
 @round
 [2]

@@ -128,9 +128,9 @@ describe('the comparison operators', () => {
 
   test('are the calls they are defined as', () => {
     const sugared = /** @type {Call} */ (
-      FlanParser.parseExpression('x.type :==: [1][0]'));
+      FlanParser.parseExpression('x.class :==: [1][0]'));
     const written = /** @type {Call} */ (
-      FlanParser.parseExpression('intrinsics."infix :==:"(x.type, [1][0])'));
+      FlanParser.parseExpression('intrinsics."infix :==:"(x.class, [1][0])'));
 
     expect(sugared.target).toBeInstanceOf(Intrinsics);
     expect(sugared.name).toBe('infix :==:');
@@ -155,8 +155,8 @@ describe('the comparison operators', () => {
   test('bind looser than what follows an expression', () => {
     expect(run('[1, 2].length :==: 2')?.value).toBe(true);
     expect(run('2 :==: [1, 2].length')?.value).toBe(true);
-    expect(run('x.type :==: (7).type')?.value).toBe(true);
-    expect(run('(1 :==: 1).type :==: @boolean')?.value).toBe(true);
+    expect(run('x.class :==: (7).class')?.value).toBe(true);
+    expect(run('(1 :==: 1).class.name :==: @Boolean')?.value).toBe(true);
     expect(run('stdout :==: stdout.iota.sequence')?.value).toBe(false);
     expect(run('intrinsics."infix :==:"(1, 1) :==: true')?.value).toBe(true);
   });
@@ -168,7 +168,7 @@ describe('the comparison operators', () => {
     expect(value('{ a: x :==: 7 }["a"]')).toBe(true);
     expect(value('#T@1(1 :==: 1).payload')).toBe(true);
     expect(value('[...[[1] :==: [1]], 3][0]')).toBe(true);
-    expect(value('{ ((x :==: 7).type.string): 8 }["boolean"]')).toBe(8n);
+    expect(value('{ ((x :==: 7).class.name.string): 8 }["Boolean"]')).toBe(8n);
     expect(value('[4, 5][[1 :==: 1].length]')).toBe(5n);
     expect(value('(fn () => 0)(...[]) :==: 0')).toBe(true);
     expect(value('((1 :==: 1))')).toBe(true);
@@ -255,7 +255,7 @@ describe('the comparison operators', () => {
   });
 
   test('read the same from text delivered a character at a time', () => {
-    const text   = 'x.type :==: [1, 2 :!=: 3]';
+    const text   = 'x.class :==: [1, 2 :!=: 3]';
     const chunks = [...text][Symbol.iterator]();
     const parsed = FlanParser.parseExpression(chunks);
 
@@ -312,9 +312,9 @@ describe('the ordering operators', () => {
     '`%s` is the call it is defined as', (operator) => {
       const name    = `infix ${operator}`;
       const sugared = /** @type {Call} */ (
-        FlanParser.parseExpression(`x.type ${operator} [1][0]`));
+        FlanParser.parseExpression(`x.class ${operator} [1][0]`));
       const written = /** @type {Call} */ (
-        FlanParser.parseExpression(`intrinsics."${name}"(x.type, [1][0])`));
+        FlanParser.parseExpression(`intrinsics."${name}"(x.class, [1][0])`));
 
       expect(sugared.target).toBeInstanceOf(Intrinsics);
       expect(sugared.name).toBe(name);
@@ -335,8 +335,8 @@ describe('the ordering operators', () => {
   test('bind looser than what follows an expression', () => {
     expect(run('[1, 2].length :<: 3')?.value).toBe(true);
     expect(run('3 :>: [1, 2].length')?.value).toBe(true);
-    expect(run('(1 :<=>: 2).type :==: @symbol')?.value).toBe(true);
-    expect(run('(1 :<: 2).type :==: @boolean')?.value).toBe(true);
+    expect(run('(1 :<=>: 2).class.name :==: @Symbol')?.value).toBe(true);
+    expect(run('(1 :<: 2).class.name :==: @Boolean')?.value).toBe(true);
     expect(run('(1 :<=>: 2) :==: @"<"')?.value).toBe(true);
     expect(run('1 :<: (intrinsics.iota().name ?? 2)')?.value).toBe(true);
     expect(run('intrinsics.iota().name ?? (1 :>: 2)')?.value).toBe(false);
@@ -444,9 +444,9 @@ describe('the intra-type equality operators', () => {
   test.each(['==', '!='])('`%s` is the call it is defined as', (operator) => {
     const name    = `infix ${operator}`;
     const sugared = /** @type {Call} */ (
-      FlanParser.parseExpression(`x.type ${operator} [@int][0]`));
+      FlanParser.parseExpression(`x.class.name ${operator} [@Int][0]`));
     const written = /** @type {Call} */ (
-      FlanParser.parseExpression(`intrinsics."${name}"(x.type, [@int][0])`));
+      FlanParser.parseExpression(`intrinsics."${name}"(x.class.name, [@Int][0])`));
 
     expect(sugared.target).toBeInstanceOf(Intrinsics);
     expect(sugared.name).toBe(name);
@@ -467,7 +467,7 @@ describe('the intra-type equality operators', () => {
   test('bind looser than what follows an expression', () => {
     expect(run('[1, 2].length == 2')?.value).toBe(true);
     expect(run('2 != [1, 2].length')?.value).toBe(false);
-    expect(run('(1 == 2).type == @boolean')?.value).toBe(true);
+    expect(run('(1 == 2).class.name == @Boolean')?.value).toBe(true);
     expect(run('(1 == 1) == true')?.value).toBe(true);
     expect(run('1 == (intrinsics.iota().name ?? 1)')?.value).toBe(true);
     expect(run('intrinsics.iota().name ?? (1 != 2)')?.value).toBe(true);
@@ -649,7 +649,7 @@ describe('the intra-type ordering operators', () => {
   test('bind looser than what follows an expression', () => {
     expect(run('[1, 2].length < 3')?.value).toBe(true);
     expect(run('3 <= [1, 2].length')?.value).toBe(false);
-    expect(run('(1 < 2).type == @boolean')?.value).toBe(true);
+    expect(run('(1 < 2).class.name == @Boolean')?.value).toBe(true);
     expect(run('(1 <=> 2).string')?.value).toBe('<');
     expect(run('(1 < 2) == (2 > 1)')?.value).toBe(true);
   });
