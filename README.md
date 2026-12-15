@@ -22,8 +22,10 @@ a number with a unit, a "message" type for a method call with its target
 taken away, and a general "pickle" type for type-tagged data. It has
 its own text syntax, the Fabric Value syntax (FVAL, files `.fval`), which
 resembles JSON and JavaScript where that is convenient and deliberately
-diverges where it isn't. The syntax, the canonical output forms, and the
-language, Flan, are all specified in the [manual](./docs/manual).
+diverges where it isn't (see [differences from JavaScript and
+TypeScript](./docs/manual/flan/differences-from-javascript.md)). The syntax,
+the canonical output forms, and the language, Flan, are all specified in the
+[manual](./docs/manual).
 
 The reference implementation is pure JavaScript (ECMAScript 2026). It provides
 the library, which runs on Node and in a browser, and the `fvi` and `flan` CLI

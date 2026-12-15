@@ -242,10 +242,13 @@ finds nothing.
 The manual specifies the syntaxes, the semantics, and `fvi`'s options (see
 "Where things are stated" in the
 [documentation guidelines](../documentation-guidelines.md#where-things-are-stated)).
-Its divergences from JSON, from JavaScript, and from the `labs` data model's
-`value-debug` rendering are deliberate, so resemblance to one of them is never
-by itself a reason for a change; and where the manual does not cover a
-point or contradicts itself, an implementer does not fill the gap with the
+Its divergences from JSON, from JavaScript (collected, with their reasons, in
+[differences from JavaScript and
+TypeScript](../../manual/flan/differences-from-javascript.md)), and from the
+`labs` data model's `value-debug` rendering are deliberate, so resemblance to
+one of them is never by itself a reason for a change; and where the manual
+does not cover a point or contradicts itself, an implementer does not fill
+the gap with the
 JSON or JavaScript answer: the question is settled on its own terms, and the
 answer goes into the manual. (When that settling designs something ordinary,
 JavaScript's behavior is the starting default; see the priority

@@ -100,12 +100,15 @@ The specification is in these pages, in this order:
   * [Productions](./grammar.md#productions)
 
 Beside the specification, these pages cover what Flan's programs are as
-data, its error messages, and how to write it:
+data, its error messages, how to write it, and how it differs from
+JavaScript and TypeScript:
 
 * [Flan AST types](./ast/README.md)
 * [Desugaring](./desugaring.md)
 * [Errors of the formats and Flan](./errors.md)
 * [Flan code style](./style.md)
+* [Differences from JavaScript and
+  TypeScript](./differences-from-javascript.md)
 
 ## References
 

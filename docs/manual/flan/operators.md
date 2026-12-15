@@ -444,7 +444,7 @@ evaluated only when it decides the result, and both operands must be `boolean`s:
 So the result is always a `boolean`, and an operand of another type, on either
 side, is the `if` test's error, located at that operand. Unlike
 JavaScript's, the operators do not produce an operand's value: Flan has no
-truthiness.
+[truthiness](./differences-from-javascript.md#no-truthiness).
 
 ```console
 $ flan --eval '[true && false, (1 == 1) && (2 < 3), false || !false, false && ((1 / 0) == 1)]'
