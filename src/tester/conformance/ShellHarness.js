@@ -111,7 +111,7 @@ export class ShellHarness {
       const words = cmd.map(
         (word) => (word.includes('/') && existsSync(word)) ? resolve(word) : word);
 
-      return `#!/bin/bash\nexec ${words.map(ShellHarness.#shellQuote).join(' ')} "$@"\n`;
+      return `#!/bin/bash\nexec ${words.map(ShellHarness.shellQuote).join(' ')} "$@"\n`;
     };
     const quote    = '#!/bin/bash\nexec fvi --read-format=string:whole-file it "$@"\n';
     const wrappers = [['fvi', wrapperOf(command)], ['quote', quote]];
@@ -159,7 +159,7 @@ export class ShellHarness {
    * @param {string} word The word.
    * @returns {string} The quoted word.
    */
-  static #shellQuote(word) {
+  static shellQuote(word) {
     return `'${word.replace(/'/g, '\'\\\'\'')}'`;
   }
 

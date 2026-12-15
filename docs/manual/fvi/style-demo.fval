@@ -9,6 +9,6 @@
   quants: [#quant[epochDay: 20000], #quant[durationNsec: -1500000000], #quant[si.meter@1: 1.5]],
   hashes: [#base64[fid1: AQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyA], #base64[x.y@1: AQID], #base64[sha512: ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_ABCDEFGHIJKLMNOPQRSTUQ]],
   blobs: [#0x[], #0x[01020304 05], #base64[AQID], #0x[00112233 44556677 8899aabb ccddeeff 00112233 44556677 8899aabb ccddeeff 00112233 4455]],
-  holes: [void, 1, void * 3, 2],
+  holes: [hole, 1, hole * 3, 2],
   nested: { "deeper still": { deepest: [[[]], {}] } }
 }

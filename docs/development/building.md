@@ -493,12 +493,19 @@ wasmtime --version
 ## Philosophy
 
 A build touches only files in the `out` subdirectory, which is _not_
-source-controlled. After building, `out` hermetically contains
+source-controlled. Nothing is built, generated, installed, or run inside the
+source tree, even when the built artifact is a plain copy of source files: all
+such output goes under `out/`. After building, `out` hermetically contains
 everything needed to run; that is, it does not refer back to the
 source-controlled directories of the project. The build itself never reaches
 the network; see "No networking" above. The two caches outside `out` that
 `scripts/dev-install-deps` fills (Playwright's and Cargo's) are shared by
 every checkout on the machine.
+
+The corollary governs `.gitignore`: it holds only `/out/` and `/.worktrees`.
+Needing another entry in `.gitignore` means something is writing into the
+source tree where it should not; fix the writer rather than adding to the
+ignore list.
 
 ## Checking a change
 
@@ -678,7 +685,8 @@ Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors, and the
 same check of each `TODO`.
 
 Docs: five checks over the project's Markdown files (every `*.md` outside
-`out/`), each a script in `src/tester/lint/`:
+`out/`) and the example files the manual ships beside them, each a script in
+`src/tester/lint/`:
 
 * `check-docs.js`: the manual quotes code exactly where it does so. The
   default palettes in `src/flan-js/std-tty/export/DefaultPalette.js` are the
@@ -695,8 +703,11 @@ Docs: five checks over the project's Markdown files (every `*.md` outside
   must exist; an anchor must be one the target's headings make, by GitHub's
   rules. Links inside code spans and fenced code are not links.
 * `check-examples.js`: the command examples show what the commands do (see
-  "Command examples" below). They run against the built JS CLI, so the docs
-  check needs `scripts/dev-build --js` first, and reports it if not built.
+  "Command examples" below), and `fvi` takes each example file under `docs/`:
+  a value (`*.fval`, such as the style demo `docs/manual/fvi/style-demo.fval`)
+  reads as FVAL1, and a program (`*.flan`) runs, its value written in `debug`
+  form. They run against the built JS CLI, so the docs check needs
+  `scripts/dev-build --js` first, and reports it if not built.
 * `problem-reference.js --check`: the manual's runtime error catalog, the
   generated part of `docs/manual/flan/errors.md`, is what the code makes of
   `ProblemCatalog` and `ProblemDocs` (in `src/flan-js/error/export/`): each
