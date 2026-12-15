@@ -1,15 +1,15 @@
-Flan AST types: `IsVoid`
-========================
+Flan AST types: `IsVoidAst`
+===========================
 
-```json5
-#core.flan.ast.IsVoid@1 { expr :: Any }
+```ts
+type IsVoidAst = #core.flan.ast.IsVoid@1 { expr :: ExpressionAst }
 ```
 
 `core.flan.ast.IsVoid@1`: a test of whether an expression produces `void`,
 which evaluates `expr`, fully, and produces `true` if it produced
 `void`, or `false` if it produced a value, which it discards.
 
-* `expr`: an expression.
+* `expr`: the expression tested.
 
 There is no syntax for an `IsVoid` alone: the
 [`?` operator](../operators.md#the--operator) is a `Call` of `op !` on one, as

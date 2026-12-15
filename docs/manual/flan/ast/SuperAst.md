@@ -1,8 +1,8 @@
-Flan AST types: `Super`
-=======================
+Flan AST types: `SuperAst`
+==========================
 
-```json5
-#core.flan.ast.Super@1 {}
+```ts
+type SuperAst = #core.flan.ast.Super@1 {}
 ```
 
 `core.flan.ast.Super@1`, whose payload has no fields (but `span`): the
@@ -11,4 +11,4 @@ target of a call of a superclass's method, `super.<name>` or
 code it is, seen through its class's superclass, so that a `Call` on it
 calls the superclass's method its message names with `this` unchanged. It
 stands only as the `target` of a `Call`, in a class's code (see
-[`Class`](./class.md)).
+[`Class`](./ClassAst.md)).

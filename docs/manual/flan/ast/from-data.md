@@ -9,12 +9,9 @@ other means. Before it is evaluated, the value is checked against the
 * Every node is a `pickle` of one of their [tags](./README.md#tags), whose payload is a
   `record` (`null` for an `Intrinsics`) with exactly the type's fields: each
   required one, any of the optional ones, and `span`, and no others.
-* Each field holds what its type says: a `symbol` for a name, an `array`
-  (with no holes) of the nodes it lists, a node of a kind which may stand
-  there (an expression where an expression must be, a `VarDef` in a block's
-  `vars`, a `Function` with a `name` or a `Class` in its `funcs`, an
-  `Import` in a program's `imports`, a `Param` in a function's `params`, a
-  `ClassVar` in a class's `instanceVars` and `staticVars`), and so on. A `Program` stands only at the root.
+* Each field holds what its type in the shape says, an `array` with no
+  holes where that is an array, and a `Function` or a `Class` in a block's
+  `funcs` with a `name`. A `Program` stands only at the root.
 * An optional field which says "absent, or `true`" (a `VarDef`'s `opt` and
   `mutable`, a `VarSet`'s `opt`, a `Class`'s `final` and its instance
   variables' `opt`) is absent or `true`, never `false`; and one
@@ -43,8 +40,8 @@ other means. Before it is evaluated, the value is checked against the
   result at its top level.``); a `VoidWrangler`'s two or more operands; and no `object` or `iota` in a `Literal`'s value, at any depth,
   since those have identity and are never data written as itself. A literal's
   value is otherwise not looked into: an AST held in one is data.
-* A span, where there is one, is a `record` of a `string` `path` and
-  non-negative `int`s `start` and `length`, each optional, and nothing else.
+* A span, where there is one, is a [`Span`](./spans.md), with nothing else
+  in it, and with a non-negative `start` and `length`.
 * Every reference to a loop's breaker (`break break` or `break continue`,
   which a `while` binds) is to one which a `Block` around it binds within
   its own `Function`, as an unnamed `break` or `continue` in text must be

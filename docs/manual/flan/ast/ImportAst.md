@@ -1,8 +1,8 @@
-Flan AST types: `Import`
-========================
+Flan AST types: `ImportAst`
+===========================
 
-```json5
-#core.flan.ast.Import@1 {
+```ts
+type ImportAst = #core.flan.ast.Import@1 {
   source :: String, namespace? :: Symbol,
   bindings? :: [...{ key :: Symbol, name :: Symbol }]
 }
@@ -14,7 +14,7 @@ name's key to. Which sources there are, and what each binds, is up to the
 context which prepares the program for evaluation (see
 [import sources](../../runtime/imports.md)); an `Import` of a source or a key
 which is not there is an error when the program is prepared, before anything
-is evaluated. It stands only in a [`Program`](./program.md)'s `imports`.
+is evaluated.
 
 * `source`: the source, <code><i>scheme</i>:<i>path</i></code>: the
   scheme, an identifier; a `:`; and the path, an identifier or nothing.
@@ -29,7 +29,7 @@ is evaluated. It stands only in a [`Program`](./program.md)'s `imports`.
 A namespace import's bindings are its references': for each name of the
 source a program refers to as <code><i>namespace</i>.<i>name</i></code>, one
 binding, of the name, under the name <code><i>namespace</i>.<i>name</i></code>,
-which is what each such reference parses to (a [`VarRef`](./var-ref.md) of that
+which is what each such reference parses to (a [`VarRef`](./VarRefAst.md) of that
 name), however many references there are to it. Nothing binds the namespace's
 name itself, which is no value: a `Program` whose body refers to it is an error
 (see [ASTs from data](./from-data.md)). An import of a name the source does not

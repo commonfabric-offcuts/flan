@@ -21,7 +21,7 @@ statement after it on, for the rest of the program, functions included, and
 they cannot be assigned to. No name may be bound twice: by two imports, or by
 an import and a declaration of the program's top; nor, in a top-level
 program which runs against a value, may an import bind that value's name
-(`fvi`'s `it`), which would hide it. (In the [AST](./ast/program.md), the
+(`fvi`'s `it`), which would hide it. (In the [AST](./ast/ProgramAst.md), the
 imports are the program's `Program` node's, around its body.)
 
 An import's braces are a list of the bindings it declares, not a record:
