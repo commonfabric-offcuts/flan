@@ -139,6 +139,23 @@ const ONE = new FabricInt(1n);
 /** An `int`, the greater of two. */
 const TWO = new FabricInt(2n);
 
+/**
+ * Makes a forwarder whose cross-vat calls are recorded and answered by a
+ * function, as the object it stands for would answer them.
+ *
+ * @param {Array<*>} calls Where each call goes, as its method's name, its
+ *   positional arguments, and its count of keyword arguments.
+ * @param {(name: string, args: ReadonlyArray<BaseFabricValue>) =>
+ *   ?BaseFabricValue} answer What answers each call.
+ * @returns {FabricForwarder} The forwarder.
+ */
+const forwarderOf = (calls, answer) => new FabricForwarder(
+  new IotaFactory().makeSystemIota('Far'), null,
+  (name, args, keywords) => {
+    calls.push([name, args, keywords.size]);
+    return answer(name, args);
+  });
+
 describe('FabricIntrinsics', () => {
   test('the intrinsics object is an object of class `Intrinsics`', () => {
     const object = FabricIntrinsics.INSTANCE;
@@ -239,6 +256,16 @@ describe('FabricIntrinsics', () => {
       expect(result.value).toBe(expected);
     });
 
+    test('sends the method to a forwarder, which forwards it', () => {
+      /** @type {Array<*>} */
+      const calls     = [];
+      const forwarder = forwarderOf(calls, () => TWO);
+
+      expect(methodOf('infix +')(forwarder, ONE)).toBe(TWO);
+      expect(methodOf('infix <<')(forwarder, TWO)).toBe(TWO);
+      expect(calls).toStrictEqual([['op +', [ONE], 0], ['op <<', [TWO], 0]]);
+    });
+
     test('a value with no such method is a runtime error, named as Flan writes it', () => {
       expect(() => methodOf('infix *')(FabricBoolean.TRUE, ONE))
         .toThrow('Cannot call `."op *"()` on a value of type `boolean`.');
@@ -286,6 +313,30 @@ describe('FabricIntrinsics', () => {
       expect(as(five, INT_CLASS)).toBe(five);
       expect(as(thing, THING_CLASS)).toBe(thing);
       expect(as(thing, FabricClass.ANY)).toBe(thing);
+    });
+
+    test('sends `op instanceof from` and `op as from` to a forwarder as the class', () => {
+      /** @type {Array<*>} */
+      const calls     = [];
+      const thing     = new Thing(new FabricIota(-903n, 'far'));
+      const forwarder = forwarderOf(calls, (name, args) =>
+        (name === 'op as from')
+          ? thing
+          : FabricBoolean.from(args[0] === thing));
+
+      expect(as(ONE, forwarder)).toBe(thing);
+      expect(calls.map((c) => c[0])).toStrictEqual(
+        ['op instanceof from', 'op as from', 'op instanceof from']);
+      expect(as(thing, forwarder)).toBe(thing);
+    });
+
+    test('sends `op as` to a forwarded value', () => {
+      /** @type {Array<*>} */
+      const calls     = [];
+      const forwarder = forwarderOf(calls, () => ONE);
+
+      expect(as(forwarder, INT_CLASS)).toBe(ONE);
+      expect(calls).toStrictEqual([['op as', [INT_CLASS], 0]]);
     });
 
     test('an inexact conversion is the value\'s side\'s error', () => {
@@ -929,12 +980,7 @@ describe('FabricIntrinsics', () => {
     test('sends `op instanceof from` to a forwarder, which forwards it', () => {
       /** @type {Array<*>} */
       const calls     = [];
-      const forwarder = new FabricForwarder(
-        new IotaFactory().makeSystemIota('C'), null,
-        (name, args, keywords) => {
-          calls.push([name, args, keywords.size]);
-          return FabricBoolean.TRUE;
-        });
+      const forwarder = forwarderOf(calls, () => FabricBoolean.TRUE);
 
       expect(instanceOf(ONE, forwarder)).toBe(FabricBoolean.TRUE);
       expect(calls).toStrictEqual([['op instanceof from', [ONE], 0]]);

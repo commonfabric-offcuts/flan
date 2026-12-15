@@ -576,8 +576,16 @@ call it is):
 4. With no answer from either side, it is a runtime error naming both
    (``Cannot convert a value of type `string` to class `Int`.``).
 
+`C` may also be a [forwarder](../runtime/vats.md#what-crosses) for a class
+of another vat, which answers for its class by cross-vat calls: its method
+`op instanceof from` for whether a value is an instance (the first step,
+and the check of an answer), and its method `op as from` for the target's
+side. A forwarder has every method, so a forwarded value's own side is its
+object's `op as`, and a forwarder whose object lacks the method sent to it
+gives that call's error rather than no answer.
+
 An answer which is not an instance of `C` is a runtime error, as is a `C`
-which is not a class. A `symbol` (`x as @float`, the form `as` took before
+which is neither a class nor a forwarder. A `symbol` (`x as @float`, the form `as` took before
 every value had a class) is a runtime error which names the class to write
 instead (``Cannot use `as` with the symbol `@float`: write `as Float`.``). A
 side which has a conversion but cannot make it for this value says why, in

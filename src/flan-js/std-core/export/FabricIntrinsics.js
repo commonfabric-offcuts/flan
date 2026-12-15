@@ -886,9 +886,10 @@ export class FabricIntrinsics extends FabricObject {
 
   /**
    * Calls a value's model method with one argument, as a method call of it
-   * in Flan would (an object of a user-defined class's method included): an
-   * error if the value has no such method, or if the method takes no
-   * argument (a value whose `op +` is only the prefix operator's, say).
+   * in Flan would (an object of a user-defined class's method included, and
+   * a forwarder's cross-vat call): an error if the value has no such method,
+   * or if the method takes no argument (a value whose `op +` is only the
+   * prefix operator's, say).
    *
    * @param {BaseFabricValue} target The value.
    * @param {string} name The method's name.
@@ -899,16 +900,21 @@ export class FabricIntrinsics extends FabricObject {
   static #callBinary(target, name, arg) {
     const method = /** @type {*} */ (target)[`_model_${name}`];
 
-    if ((typeof method !== 'function')
-        && ((target instanceof FabricUserObject)
-          || (target instanceof FabricUserClass))) {
-      // An object of a user-defined class (its class's method), or such a
-      // class (its static method), if it has one, which checks its own
-      // arguments.
-      const user = target.methodElseNull(name);
+    if (typeof method !== 'function') {
+      if ((target instanceof FabricUserObject)
+          || (target instanceof FabricUserClass)) {
+        // An object of a user-defined class (its class's method), or such a
+        // class (its static method), if it has one, which checks its own
+        // arguments.
+        const user = target.methodElseNull(name);
 
-      if (user !== null) {
-        return user.call([arg]);
+        if (user !== null) {
+          return user.call([arg]);
+        }
+      } else if (target instanceof FabricForwarder) {
+        // The method of the object it stands for, in that object's vat,
+        // which checks its own arguments.
+        return target.forward(name, [arg], FabricIntrinsics.#NO_KEYWORDS);
       }
     }
 

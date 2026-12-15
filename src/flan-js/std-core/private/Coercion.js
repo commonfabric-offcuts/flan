@@ -4,6 +4,10 @@ import {
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 
+import { FabricForwarder } from '#x/FabricForwarder';
+
+/** @typedef {import('@this/data-model').FabricBoolean} FabricBoolean */
+
 /**
  * The coercion protocol: the meaning of the intrinsics object's `infix as`,
  * which the coercion operator (`x as T`) and the spreads (`[...x]`,
@@ -16,16 +20,23 @@ export class Coercion {
   // Static members
   //
 
+  /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
+  static #NO_KEYWORDS = new Map();
+
   /**
    * Converts a value to a class, as `value as cls` does. The target is a
    * class (a `Class` object): a data type's class (`Float`, `Array`) means
-   * that type, and any other class its instances. The protocol, in order:
+   * that type, and any other class its instances. It may also be a
+   * forwarder, which answers for the class it stands for by cross-vat
+   * calls: of its `op instanceof from` for whether a value is an instance,
+   * and of its `op as from`. The protocol, in order:
    *
    * 1. A value which is already an instance of the class (of it or a class
    *    under it) is the result itself.
    * 2. The value's own side: its method `op as`, if its type has one, with
    *    the class. A result other than `void` is the answer; `void` is no
-   *    answer.
+   *    answer. A forwarder has every method, so a forwarded value's side is
+   *    the cross-vat call of its object's `op as`.
    * 3. The target's side: the class's method `op as from`, if it has one,
    *    with the value. Again, `void` is no answer.
    * 4. With no answer, an error naming both.
@@ -39,14 +50,14 @@ export class Coercion {
    * @param {BaseFabricValue} value The value to convert.
    * @param {BaseFabricValue} cls What to convert it to.
    * @returns {BaseFabricValue} The converted value.
-   * @throws {FlanRuntimeError} Thrown if `cls` is not a class, if neither
-   *   side converts the value, or if a side's answer is not an instance of
-   *   the class.
+   * @throws {FlanRuntimeError} Thrown if `cls` is neither a class nor a
+   *   forwarder, if neither side converts the value, or if a side's answer
+   *   is not an instance of the class.
    */
   static coerce(value, cls) {
     const target = Coercion.#targetOf(cls);
 
-    if (target.isInstance(value)) {
+    if (Coercion.#isInstance(value, target)) {
       return value;
     }
 
@@ -57,13 +68,13 @@ export class Coercion {
     if (answer === null) {
       throw FlanRuntimeError.cannotConvert(
         value.typeName, Coercion.#classNameElseNull(value),
-        target.classNameString);
+        Coercion.#targetNameOf(target));
     }
 
-    if (!target.isInstance(answer.result)) {
+    if (!Coercion.#isInstance(answer.result, target)) {
       throw FlanRuntimeError.coercionWrongResult(
-        answer.method, target.classNameString, answer.result.typeName,
-        Coercion.#classNameElseNull(answer.result));
+        answer.method, Coercion.#targetNameOf(target),
+        answer.result.typeName, Coercion.#classNameElseNull(answer.result));
     }
 
     return answer.result;
@@ -98,11 +109,47 @@ export class Coercion {
       }
 
       result = user.call([arg]);
+    } else if (target instanceof FabricForwarder) {
+      // The method of the object it stands for, in that object's vat.
+      result = target.forward(name, [arg], Coercion.#NO_KEYWORDS);
     } else {
       return null;
     }
 
     return (result === null) ? null : { method: name, result };
+  }
+
+  /**
+   * Tells whether a value is an instance of a coercion's target: by the
+   * class itself, or, for a forwarder, by the cross-vat call of its
+   * `op instanceof from`.
+   *
+   * @param {BaseFabricValue} value The value.
+   * @param {FabricClass|FabricForwarder} target The target.
+   * @returns {boolean} Whether it is.
+   */
+  static #isInstance(value, target) {
+    if (target instanceof FabricClass) {
+      return target.isInstance(value);
+    }
+
+    const answer = /** @type {FabricBoolean} */ (target.forward(
+      'op instanceof from', [value], Coercion.#NO_KEYWORDS));
+
+    return answer.value;
+  }
+
+  /**
+   * Gets the name of a coercion's target, for an error: a class's name, or
+   * a forwarder's (that of the object it stands for).
+   *
+   * @param {FabricClass|FabricForwarder} target The target.
+   * @returns {string} The name.
+   */
+  static #targetNameOf(target) {
+    return (target instanceof FabricClass)
+      ? target.classNameString
+      : (target.iota.name ?? target.className);
   }
 
   /**
@@ -117,16 +164,15 @@ export class Coercion {
 
   /**
    * Gets what a coercion converts to, from its right-hand side, which must
-   * be a class.
+   * be a class, or a forwarder (for a class of another vat).
    *
    * @param {BaseFabricValue} cls The right-hand side.
-   * @returns {FabricClass} The class.
-   * @throws {FlanRuntimeError} Thrown if `cls` is not a class: a `symbol`,
-   *   with the hint of the class of the type it names, if any, or anything
-   *   else.
+   * @returns {FabricClass|FabricForwarder} The class or forwarder.
+   * @throws {FlanRuntimeError} Thrown if `cls` is neither: a `symbol`, with
+   *   the hint of the class of the type it names, if any, or anything else.
    */
   static #targetOf(cls) {
-    if (cls instanceof FabricClass) {
+    if ((cls instanceof FabricClass) || (cls instanceof FabricForwarder)) {
       return cls;
     } else if (cls instanceof FabricSymbol) {
       const name = cls.string;

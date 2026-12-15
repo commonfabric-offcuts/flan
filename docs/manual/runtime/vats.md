@@ -261,10 +261,11 @@ stands for it there is the receiving vat's own:
   vat, of the class `Forwarder`, whose `iota` is a fresh one of that vat's
   own, named as the object's is. It answers the methods every object has
   itself (`iota`, `class`, `==`, and the rest), and every other method
-  call, a call of it included, is a **cross-vat call**: the object's method,
-  called in the object's own vat, synchronously, its arguments crossing
-  into that vat and its result back, as here. An `iota` the method makes is
-  of the object's vat.
+  call, a call of it included, is a **cross-vat call** (so is an
+  operator's call of one of its methods: `f + 1`, `x instanceof f`, and
+  `x as f`): the object's method, called in the object's own vat,
+  synchronously, its arguments crossing into that vat and its result back,
+  as here. An `iota` the method makes is of the object's vat.
 * **Any other `iota`** crosses as a stand-in: an `iota` of the receiving
   vat's own, named as the original is.
 

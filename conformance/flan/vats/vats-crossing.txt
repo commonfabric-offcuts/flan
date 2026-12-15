@@ -178,6 +178,57 @@ $ flan --eval "$(cat child.flan read.flan classes.flan)"
 --
 
 #
+# So does every operator defined as a call of a method of an operand: a
+# binary operator's `op` method of a forwarded object, as a prefix
+# operator's and the bracket form's are, and `as`, whose sides are sent to
+# a forwarded value (its object's `op as`) and to a forwarder for a class
+# (its `op instanceof from` and `op as from`), each a cross-vat call. A
+# forwarder has every method, so one whose object lacks the method sent to
+# it gives that call's error, not "no answer".
+#
+
+operatorsChild.flan:
+class Celsius {
+  const degrees
+  constructor(degrees) {}
+  static public "op as from"(value) => new Celsius(value)
+  public "op +"(more) => new Celsius(degrees + more)
+  public "op -"() => new Celsius(-degrees)
+  public "op as"(unused cls) => degrees
+  public "get degrees"() => degrees
+}
+class Plain {}
+fn main() => { Celsius: Celsius, Plain: Plain, warm: new Celsius(21) }
+--
+
+operators.flan:
+const r = child(read("operatorsChild.flan"))
+const remote = r[@Celsius]
+const warm = r[@warm]
+=> [
+  (warm + 2).degrees,
+  (-warm).degrees,
+  warm as Int,
+  (5 as remote).degrees,
+  (warm as remote) == warm,
+  (5 as remote) instanceof remote,
+  try { => 5 as r[@Plain] } catch (e) { => errors.messageOf(e) }
+]
+--
+
+$ flan --eval "$(cat child.flan read.flan operators.flan)"
+[
+  23,
+  -21,
+  21,
+  5,
+  true,
+  true,
+  "Cannot call `.\"op as from\"()` on `Plain`: it has no such method."
+]
+--
+
+#
 # A forwarder passed on to a third vat stands there for the object itself.
 #
 

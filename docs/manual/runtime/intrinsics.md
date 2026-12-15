@@ -92,7 +92,7 @@ each argument must be a value. A call with another number of arguments is a
   [bitwise operators](../flan/operators.md#bitwise-operators)' methods: each
   calls the first argument's method `op <<` (or `op >>`, `op &`, `op ^`,
   `op |`) with the second, so `intrinsics."infix &"(6, 3)` is `2`.
-* `."infix as"(value :: Any, class :: Class) :: Any` -- The
+* `."infix as"(value :: Any, class :: Class | Forwarder) :: Any` -- The
   [coercion operator](../flan/operators.md#the-coercion-operator-as)'s method,
   which `as` calls: its first argument converted to its second, a class (a
   data type's class standing for its type). A value which is already an
@@ -102,7 +102,8 @@ each argument must be a value. A call with another number of arguments is a
   side answers with the converted value, or `void` for no answer, so a side
   without the conversion leaves it to the other; with no answer from
   either, or an answer not an instance of the class, it is a runtime error,
-  as is a second argument which is not a class. So
+  as is a second argument which is neither a class nor a forwarder (for a
+  class of another vat). So
   `intrinsics."infix as"(4.0, Int)` is `4`.
 * `."infix instanceof"(value :: Any, class :: Any) :: Boolean` -- The
   [instance-test
