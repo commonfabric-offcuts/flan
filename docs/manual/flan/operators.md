@@ -206,7 +206,7 @@ of neither group. What follows holds for all fifteen:
 * A getter call, a method call, a bracket form, or a call applies to the
   operand it follows, and binds tighter than a comparison operator:
   `a.b :==: c[0]` is `(a.b) :==: (c[0])`. One which applies to the result
-  follows the comparison in parentheses: `(a :==: b).type`.
+  follows the comparison in parentheses: `(a :==: b).class`.
 * Each operator is one token, with nothing between its characters; the
   whitespace around it is optional, so `a:==:b` is `a :==: b`,
   `a:<=>:b` is `a :<=>: b`, `a==b` is `a == b`, and `a<b` is `a < b`. The
@@ -771,7 +771,7 @@ may the binary operators' methods.
   operator and its operand. So a prefix operator applies to what follows it
   up to a binary operator or the end of the expression: `!a.b` is `!(a.b)`,
   `~a[0]` is `~(a[0])`, and `!f(x)` is `!(f(x))`. One which applies to less
-  of it is written with that in parentheses: `(!a).type`.
+  of it is written with that in parentheses: `(!a).class`.
 * A prefix operator is part of an operand, not a binary operator, and binds
   tighter than every binary operator. So in an expression, the getter calls,
   method calls, bracket forms, and calls apply first, then the prefix
@@ -809,9 +809,9 @@ may the binary operators' methods.
   and `-(1)` is the operator, and so is the first `-` of `--1` and of
   `- -1`, applied to the literal `-1`, as `~` is in `~-1`. The sign and the
   operator make the same value (`- 1` is `-1`), but differ in what follows
-  them: in `-1.type`, the getter call applies to the literal `-1`, and is
-  `@int`, while in `-x.type` the operator applies to `x.type`, a `symbol`,
-  which has no `op -`.
+  them: in `-1.class.name`, the getter calls apply to the literal `-1`, and
+  give `@Int`, while in `-x.class.name` the operator applies to
+  `x.class.name`, a `symbol`, which has no `op -`.
 * A prefix operator's form is an expression like any other, wherever an
   expression is, as a [`void` wrangler](#the-void-wrangler) is.
 * An operand which [produces `void`](./evaluation.md#producing-void) is a
@@ -845,7 +845,7 @@ $ flan --eval '[-1, - 1, --1, +1, -+1, -~1, -0.5, - 0.0, -infinity, +infinity]'
   infinity
 ]
 
-$ flan --eval 'const x = 5; => [[-x, +x, - -x, -[x][0]], -1 .type]'
+$ flan --eval 'const x = 5; => [[-x, +x, - -x, -[x][0]], -1 .class.name]'
 [
   [
     -5,
@@ -853,11 +853,11 @@ $ flan --eval 'const x = 5; => [[-x, +x, - -x, -[x][0]], -1 .type]'
     5,
     -5
   ],
-  @int
+  @Int
 ]
 
-$ fvi -- '-it.type' <<<'5'
-stdin: program:1:1-8: Cannot call `."op -"()` on a value of type `symbol`.
+$ fvi -- '-it.class.name' <<<'5'
+stdin: program:1:1-14: Cannot call `."op -"()` on a value of type `symbol`.
 
 $ flan --eval '[(!true) == false, ~[1, 2].length, !(1 == 2), !(intrinsics.iota().name ?? false)]'
 [

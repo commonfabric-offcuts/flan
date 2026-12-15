@@ -10,14 +10,14 @@
 
 values.flan:
 { const n = [1, 2, 3].length; => [n, n] }
-{ => 1 }.type
+{ => 1 }.class.name
 { 1; 2 }
 { unused const x = 1 }
 --
 
 $ fvi --no-read --write-format=compact --load-from=values.flan
 [3,3]
-@int
+@Int
 --
 
 effects.flan:

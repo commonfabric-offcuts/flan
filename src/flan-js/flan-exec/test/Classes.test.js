@@ -751,7 +751,7 @@ class Q extends P { const z = 2; public both() => [this.get(), z] }
   });
 
   test('a class with no `extends` has `Object` as its superclass', () => {
-    expect(runJs(`class A { public m() => [super.type == @object,
+    expect(runJs(`class A { public m() => [super.iota.name == "A",
   super.class == A] }
 => new A().m()`)).toStrictEqual([true, true]);
     expect(runJs(`class A { const x; constructor(x) { super() }; public g() => x }

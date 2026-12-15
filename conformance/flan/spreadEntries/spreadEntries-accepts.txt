@@ -63,8 +63,8 @@ $ fvi --write-format=compact \
 --
 
 $ fvi --write-format=compact \
-  '{ ...it, (it[@a].type.string): 1 }' < record.fval
-{a:1,b:2,int:1}
+  '{ ...it, (it[@a].class.name.string): 1 }' < record.fval
+{Int:1,a:1,b:2}
 --
 
 #

@@ -48,7 +48,7 @@ alike.flan:
 [intrinsics."infix :==:"(#quant[epochDay: 7], #EpochDay@1(7)), intrinsics."infix :!=:"(#quant[epochDay: 7], #EpochDay@1(7)), intrinsics."infix :==:"(#EpochDay@1(7), #quant[epochDay: 7]), intrinsics."infix :!=:"(#EpochDay@1(7), #quant[epochDay: 7])]
 [intrinsics."infix :==:"(#quant[u: 7], 7), intrinsics."infix :!=:"(#quant[u: 7], 7), intrinsics."infix :==:"(7, #quant[u: 7]), intrinsics."infix :!=:"(7, #quant[u: 7])]
 [intrinsics."infix :==:"(#T@1(1), 1), intrinsics."infix :!=:"(#T@1(1), 1), intrinsics."infix :==:"(1, #T@1(1)), intrinsics."infix :!=:"(1, #T@1(1))]
-[intrinsics."infix :==:"(@int, (1).type.string), intrinsics."infix :!=:"(@int, (1).type.string), intrinsics."infix :==:"((1).type.string, @int), intrinsics."infix :!=:"((1).type.string, @int)]
+[intrinsics."infix :==:"(@Int, (1).class.name.string), intrinsics."infix :!=:"(@Int, (1).class.name.string), intrinsics."infix :==:"((1).class.name.string, @Int), intrinsics."infix :!=:"((1).class.name.string, @Int)]
 [intrinsics."infix :==:"(undefined, [undefined]), intrinsics."infix :!=:"(undefined, [undefined]), intrinsics."infix :==:"([undefined], undefined), intrinsics."infix :!=:"([undefined], undefined)]
 --
 

@@ -106,10 +106,10 @@ $ fvi --no-read --write-format=compact '{ a: [hole, 1], b: delete }'
 #
 
 $ fvi --no-read --write-format=compact \
-  '{ a: 1, a: delete }.size; { a: 1, b: 2, a: delete }[@b]; { a: delete }.type'
+  '{ a: 1, a: delete }.size; { a: 1, b: 2, a: delete }[@b]; { a: delete }.class.name'
 0
 2
-@record
+@Record
 --
 
 #

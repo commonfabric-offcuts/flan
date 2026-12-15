@@ -89,14 +89,14 @@ So in a program `+-1` is not a syntax error, but `+` applied to the literal
 `-1`.
 
 Since a number takes a `.` only where a digit directly follows it, a getter
-call can follow an `int` literal directly: `1.type` is a getter call on `1`,
-and `-42.type` one on `-42`.
+call can follow an `int` literal directly: `1.class` is a getter call on `1`,
+and `-42.class` one on `-42`.
 
 ```console
-$ flan --eval '[1.type, -42.type]'
+$ flan --eval '[1.class.name, -42.class.name]'
 [
-  @int,
-  @int
+  @Int,
+  @Int
 ]
 ```
 

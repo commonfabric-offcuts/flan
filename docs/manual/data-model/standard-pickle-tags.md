@@ -14,8 +14,8 @@ of an `Unavailable@1`. It [hashes](./hashing.md) as any pickle does, which
 is the hash `labs` gives the value.
 
 ```console
-$ fvi --write-format=compact 'it.type; it.tag; it.payload[@reason]' <<<'#Unavailable@1 { reason: "pending" }'
-@pickle
+$ fvi --write-format=compact 'it.class.name; it.tag; it.payload[@reason]' <<<'#Unavailable@1 { reason: "pending" }'
+@Pickle
 @Unavailable@1
 "pending"
 ```

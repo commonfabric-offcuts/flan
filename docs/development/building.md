@@ -1572,7 +1572,7 @@ Each item is run through both builds in each mode: `fval1`, `fval1-compact`,
 `fval1-prefixed`, `fvj1`, `json`, `json-compact`, `jsonc`, `jsonc-compact`,
 `debug`, and `debug-compact` (each write format and layout); `hash`
 (`it.hash(@fid1)`), `hash-sha256` (`it.hash(@sha256)`), `hash-flan`
-(`it.hash(@flan)`), and `type` (`it.type`), written compact; and one
+(`it.hash(@flan)`), and `class` (`it.class.name`), written compact; and one
 mode per program given, <code>program-<i>n</i></code>, written compact:
 <code>--program=<i>text</i></code>, which may be repeated, and
 <code>--programs=<i>file</i></code>, a file of programs separated by blank

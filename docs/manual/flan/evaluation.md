@@ -30,9 +30,9 @@ Evaluation
   produces a value, which is its result; the operands after that one are not
   evaluated. If none produces a value, it produces none.
 * The result of each of the four forms is itself an ordinary value: `.length`
-  yields an `int`, `.type` yields a symbol, `[index]` on a `blob` yields an
+  yields an `int`, `.class` yields a class, `[index]` on a `blob` yields an
   `int`, and so on. So any result can be the receiver of another:
-  `it.tag.type` on a pickle yields `@symbol`, and `it.blob.length`
+  `it.tag.string` on a pickle yields a `string`, and `it.blob.length`
   on a hash yields the payload length in bytes. (A method may instead produce
   [`void`](#producing-void).)
 * Which methods a value has depends only on its type, except for a value of

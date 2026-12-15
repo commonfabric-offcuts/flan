@@ -68,7 +68,7 @@ $ fvi --no-read --write-format=compact --load-from=identity.flan
 # is a `boolean`.
 #
 
-$ fvi --no-read --write-format=compact '[1, 2].length :==: 2; 2 :==: [1, 2].length; [1, 2][0] :!=: [3, 1][1]; (1).type :==: (2).type; intrinsics.iota().sequence :==: intrinsics.iota().sequence'
+$ fvi --no-read --write-format=compact '[1, 2].length :==: 2; 2 :==: [1, 2].length; [1, 2][0] :!=: [3, 1][1]; (1).class.name :==: (2).class.name; intrinsics.iota().sequence :==: intrinsics.iota().sequence'
 true
 true
 false
@@ -76,9 +76,9 @@ true
 false
 --
 
-$ fvi --no-read --write-format=compact '(1 :==: 1).type; (1 :!=: 1).type; (1 :==: 1)."op :==:"(true)'
-@boolean
-@boolean
+$ fvi --no-read --write-format=compact '(1 :==: 1).class.name; (1 :!=: 1).class.name; (1 :==: 1)."op :==:"(true)'
+@Boolean
+@Boolean
 true
 --
 

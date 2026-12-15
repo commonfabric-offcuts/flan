@@ -15,12 +15,12 @@
 
 object.flan:
 [intrinsics."infix :<=>:"(1, 2), intrinsics."infix :<=>:"(2, 2), intrinsics."infix :<=>:"(3, 2)]
-[intrinsics."infix :<=>:"(1, 2).type, intrinsics."infix :<=>:"(1, 2).string, intrinsics."infix :<=>:"(2, 2).string, intrinsics."infix :<=>:"(3, 2).string]
+[intrinsics."infix :<=>:"(1, 2).class.name, intrinsics."infix :<=>:"(1, 2).string, intrinsics."infix :<=>:"(2, 2).string, intrinsics."infix :<=>:"(3, 2).string]
 --
 
 $ fvi --no-read --write-format=compact --load-from=object.flan
 [@"<",@"==",@">"]
-[@symbol,"<","==",">"]
+[@Symbol,"<","==",">"]
 --
 
 #

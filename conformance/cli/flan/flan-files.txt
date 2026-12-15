@@ -30,10 +30,10 @@ earlier text
 # its path.
 #
 
-$ flan --eval 'import { FileSystem } from core:base; [fileSystem.type, fileSystem.class.name, fileSystem.class == FileSystem, fileSystem.iota.sequence, FileSystem.iota.sequence]'
+$ flan --eval 'import { FileSystem } from core:base; [fileSystem.class.name, fileSystem instanceof Object, fileSystem.class == FileSystem, fileSystem.iota.sequence, FileSystem.iota.sequence]'
 [
-  @object,
   @FileSystem,
+  true,
   true,
   -14,
   -13

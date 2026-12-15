@@ -76,10 +76,10 @@ program:1:2-49: Cannot use an expression which produces `void` as a method argum
 --
 exit 1
 
-$ fvi --no-read '(intrinsics.iota().name ?? intrinsics.iota().name).type'
+$ fvi --no-read '(intrinsics.iota().name ?? intrinsics.iota().name).class.name'
 --
 stderr:
-program:1:1-55: Cannot use an expression which produces `void` as the receiver of a getter call.
+program:1:1-56: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 
@@ -109,12 +109,12 @@ $ fvi --no-read --write-format=compact \
 #
 
 $ fvi --no-read --write-format=compact \
-  'stdout.iota.name ?? [1, 2].length; intrinsics.iota().name ?? [1, 2].length; (intrinsics.iota().name ?? [1, 2]).length; 1 ?? 2 .type; (1 ?? 2).type'
+  'stdout.iota.name ?? [1, 2].length; intrinsics.iota().name ?? [1, 2].length; (intrinsics.iota().name ?? [1, 2]).length; 1 ?? 2 .class.name; (1 ?? 2).class.name'
 "stdout"
 2
 2
 1
-@int
+@Int
 --
 
 $ fvi --no-read --write-format=compact \

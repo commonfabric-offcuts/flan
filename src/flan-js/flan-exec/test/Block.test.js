@@ -298,7 +298,7 @@ describe('Block', () => {
 
     test.each`
     text
-    ${'void.type'}
+    ${'void.class'}
     ${'[(void)]'}
     ${'{ a: (void) }'}
     ${'[1].f(void)'}

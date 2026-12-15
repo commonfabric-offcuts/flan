@@ -9,8 +9,9 @@ fvj1:[{"/hole":1000000},"x"]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.length; it[0] ?? @hole; it[999999] ?? @hole' < value.fvj1
-"array"
+  'it.class.name.string; it.length; it[0] ?? @hole; it[999999] ?? @hole' < \
+  value.fvj1
+"Array"
 1000001
 @hole
 @hole

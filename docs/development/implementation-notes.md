@@ -1118,8 +1118,8 @@ Lexical points worth knowing when writing another implementation:
   with a digit); and, where that much is a decimal number up to the `e` or
   `E` of an exponent and a sign follows, the sign and one more such scan. It
   is then classified, so `0x1e5` is a hex `int`, `1e5` is a float, and `1x`
-  or `1.5x` is one bad token rather than two tokens, while `1.type` is `1`,
-  `.`, and `type`. A sign is taken in those
+  or `1.5x` is one bad token rather than two tokens, while `1.class` is `1`,
+  `.`, and `class`. A sign is taken in those
   two places only, so any other ends the token: `1+1` and `1.5-3` are each
   two number tokens (two values, in a series), and `0x1e+5`, whose `e` is a
   digit, is `0x1e` and `+5`. In Flan, whose prefix operators include `+` and

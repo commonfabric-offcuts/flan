@@ -135,11 +135,11 @@ $ fvi --write-format=compact -- '-it[0]; -(it[0]); - it[0]; -it.length' \
 #
 
 $ fvi --no-read --write-format=compact \
-  -- '-1.type; (-1).type; -1.5.type; -infinity.type; [-1][0]; -[1, 2].length; -(1).type.string.length'
-@int
-@int
-@float
-@float
+  -- '-1.class.name; (-1).class.name; -1.5.class.name; -infinity.class.name; [-1][0]; -[1, 2].length; -(1).class.name.string.length'
+@Int
+@Int
+@Float
+@Float
 -1
 -2
 -3

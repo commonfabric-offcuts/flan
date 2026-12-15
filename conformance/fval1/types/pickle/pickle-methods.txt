@@ -14,16 +14,16 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.type; it.tag; it.payload; it.payload[@flavor]' < value-1.fval
-@pickle
+  'it.class.name; it.tag; it.payload; it.payload[@flavor]' < value-1.fval
+@Pickle
 @Biscuit@1
 {flaky:true,flavor:"butter"}
 "butter"
 --
 
 $ fvi --write-format=compact \
-  'it.tag.type; it.tag.string; it.tag.string.length' < value-1.fval
-@symbol
+  'it.tag.class.name; it.tag.string; it.tag.string.length' < value-1.fval
+@Symbol
 "Biscuit@1"
 9
 --
@@ -89,11 +89,11 @@ value-3.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.type; it.tag; it.payload.type; it.payload.length; it.payload[1]' \
+  'it.class.name; it.tag; it.payload.class.name; it.payload.length; it.payload[1]' \
   < value-3.fval
-@pickle
+@Pickle
 @Abc@1
-@array
+@Array
 2
 2
 --
@@ -107,10 +107,10 @@ value-4.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.tag; it.payload.type; it.payload.size; it.payload[1]; it.payload' \
+  'it.tag; it.payload.class.name; it.payload.size; it.payload[1]; it.payload' \
   < value-4.fval
 @Ver@10
-@blob
+@Blob
 2
 255
 #0x[00ff]
@@ -125,8 +125,8 @@ value-5.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.type; it.tag; it.hash(@fid1)' < value-5.fval
-@pickle
+  'it.class.name; it.tag; it.hash(@fid1)' < value-5.fval
+@Pickle
 @Bytes@1
 #base64[fid1:7RASHMrHTTb1ndRswq8CTXjCmIAUWhd8HhIP4VF8PXg]
 --

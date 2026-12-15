@@ -12,12 +12,12 @@ array.fval:
 [1]
 --
 
-$ fvi --write-format=compact '(1).type; (-42).type; (1.5).type; ((1)).type; (((1))).type' < record.fval
-@int
-@int
-@float
-@int
-@int
+$ fvi --write-format=compact '(1).class.name; (-42).class.name; (1.5).class.name; ((1)).class.name; (((1))).class.name' < record.fval
+@Int
+@Int
+@Float
+@Int
+@Int
 --
 
 $ fvi --write-format=compact '(1); ( 1 ); ( /* c */ [1, 2] /* d */ ).length' < record.fval
@@ -26,17 +26,17 @@ $ fvi --write-format=compact '(1); ( 1 ); ( /* c */ [1, 2] /* d */ ).length' < r
 2
 --
 
-$ fvi --write-format=compact '(it[@a]).length; ((it)[@a])[1]; (it[@a][0]).type; (it).type' < record.fval
+$ fvi --write-format=compact '(it[@a]).length; ((it)[@a])[1]; (it[@a][0]).class.name; (it).class.name' < record.fval
 2
 2
-@int
-@record
+@Int
+@Record
 --
 
-$ fvi --write-format=compact '([1, 2].length).type; ("x".displayWidth); (#T@1(2).payload).type' < record.fval
-@int
+$ fvi --write-format=compact '([1, 2].length).class.name; ("x".displayWidth); (#T@1(2).payload).class.name' < record.fval
+@Int
 1
-@int
+@Int
 --
 
 #
@@ -67,11 +67,11 @@ exit 1
 #
 # Under `--no-read`, `it` inside parentheses is still a reference.
 #
-$ fvi --no-read '((1)).type'
-@int
+$ fvi --no-read '((1)).class.name'
+@Int
 --
 
-$ fvi --no-read '(it).type'
+$ fvi --no-read '(it).class.name'
 --
 stderr:
 program:1:2-3: Unbound variable: `it` (there is no input with `--no-read`).
@@ -91,9 +91,9 @@ $ fvi --no-read --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  '(1).type; (1).type.string; (1).type.type; ("x").type.string.length'
-@int
-"int"
-@symbol
+  '(1).class.name; (1).class.name.string; (1).class.name.class.name; ("x").class.name.string.length'
+@Int
+"Int"
+@Symbol
 6
 --

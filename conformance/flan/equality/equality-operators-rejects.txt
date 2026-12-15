@@ -202,7 +202,7 @@ program:1:13: Unexpected token `:==:`; expected `:`.
 --
 exit 2
 
-$ fvi --no-read '{ z: 0, ("a" :==: "b").type.string: 1 }'
+$ fvi --no-read '{ z: 0, ("a" :==: "b").class.name.string: 1 }'
 --
 stderr:
 program:1:23: Unexpected token `.`; expected `:`.

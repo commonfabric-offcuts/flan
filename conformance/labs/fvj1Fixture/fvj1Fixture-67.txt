@@ -9,8 +9,8 @@ fvj1:{"/Error@1":{"cause":{"/BigInt@1":"BQ"},"code":7,"message":"boom","name":"C
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string' < value.fvj1
-"pickle"
+  'it.class.name.string; it.tag.string' < value.fvj1
+"Pickle"
 "Error@1"
 --
 
@@ -25,8 +25,8 @@ fvj1:{"/BigInt@1":"BQ"}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.payload.type.string; it.payload.size' < value.fvj1
-"record"
+  'it.payload.class.name.string; it.payload.size' < value.fvj1
+"Record"
 6
 --
 

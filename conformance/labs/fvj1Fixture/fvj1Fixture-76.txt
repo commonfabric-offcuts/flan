@@ -9,8 +9,8 @@ fvj1:{"/core.Thing@1":null}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string' < value.fvj1
-"pickle"
+  'it.class.name.string; it.tag.string' < value.fvj1
+"Pickle"
 "core.Thing@1"
 --
 

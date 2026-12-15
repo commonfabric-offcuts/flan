@@ -121,8 +121,8 @@ $ fvi --no-read --write-format=compact 'while (true) { [1, break @array, 3] }; w
 # an argument, a `const` value, a block's result, or an array element.
 #
 
-$ fvi --no-read --write-format=compact '(while (true) { break 5 }).type; const n = while (true) { break 7 }; [n, { => while (true) { break 8 } }, [1].concat([while (true) { break 9 }])]'
-@int
+$ fvi --no-read --write-format=compact '(while (true) { break 5 }).class.name; const n = while (true) { break 7 }; [n, { => while (true) { break 8 } }, [1].concat([while (true) { break 9 }])]'
+@Int
 [7,8,[1,9]]
 --
 

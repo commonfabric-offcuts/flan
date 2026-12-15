@@ -22,9 +22,9 @@ imported.flan:
 1
 --
 
-$ flan --eval 'import { Breaker } from core:base; [intrinsics.exit.type, intrinsics.exit.class == Breaker, intrinsics.exit.iota.sequence]'
+$ flan --eval 'import { Breaker } from core:base; [intrinsics.exit.class.name, intrinsics.exit.class == Breaker, intrinsics.exit.iota.sequence]'
 [
-  @object,
+  @Breaker,
   true,
   -15
 ]

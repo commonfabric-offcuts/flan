@@ -305,8 +305,8 @@ The name, a [`symbol`](symbol.md); `.name.string` gets it as a string.
 ### Examples
 
 ```console
-$ fvi --write-format=compact 'it.type; it.name; it.args; it.keywords' <<<'#.round(2, mode: @half)'
-@message
+$ fvi --write-format=compact 'it.class.name; it.name; it.args; it.keywords' <<<'#.round(2, mode: @half)'
+@Message
 @round
 [2]
 {mode:@half}

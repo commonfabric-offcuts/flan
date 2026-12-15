@@ -13,7 +13,7 @@ value-1.flan:
 --
 
 value-1-parts.flan:
-#quant ["abc def": -5].type
+#quant ["abc def": -5].class.name
 #quant ["abc def": -5].unit
 #quant ["abc def": -5].unit.string
 #quant ["abc def": -5].value
@@ -21,7 +21,7 @@ value-1-parts.flan:
 --
 
 $ fvi --no-read --write-format=compact --load-from=value-1-parts.flan
-@quant
+@Quant
 @"abc def"
 "abc def"
 -5
@@ -69,9 +69,9 @@ value-3.flan:
 --
 
 $ fvi --no-read --write-format=compact \
-  '#quant [a.b: nan].unit; #quant [a.b: nan].value.type'
+  '#quant [a.b: nan].unit; #quant [a.b: nan].value.class.name'
 @a.b
-@float
+@Float
 --
 
 $ fvi --read-format=fval1:whole-file < value-3.flan
@@ -87,10 +87,10 @@ exit 1
 #
 
 $ fvi --no-read --write-format=compact \
-  '#quant[epochDay: 7].value; #quant[epochDay: 7].unit.string; (#quant[x: 1]).type'
+  '#quant[epochDay: 7].value; #quant[epochDay: 7].unit.string; (#quant[x: 1]).class.name'
 7
 "epochDay"
-@quant
+@Quant
 --
 
 #

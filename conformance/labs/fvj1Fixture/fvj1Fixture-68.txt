@@ -9,11 +9,11 @@ fvj1:{"/Link@1":{"kind":"example","targets":[1,2]}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string; it.payload.type.string; it.payload.size' < \
-  value.fvj1
-"pickle"
+  'it.class.name.string; it.tag.string; it.payload.class.name.string; it.payload.size' \
+  < value.fvj1
+"Pickle"
 "Link@1"
-"record"
+"Record"
 2
 --
 
@@ -22,8 +22,9 @@ fvj1:"example"
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.payload["targets"].type.string; it.payload["targets"].length' < value.fvj1
-"array"
+  'it.payload["targets"].class.name.string; it.payload["targets"].length' < \
+  value.fvj1
+"Array"
 2
 --
 

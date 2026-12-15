@@ -144,7 +144,7 @@ describe('parsing', () => {
     ${'#(t)(1)'}
     ${'#Abc@1(x)'}
     ${'#Abc@1(x.length)'}
-    ${'#Abc@1(1 .type)'}
+    ${'#Abc@1(1 .class)'}
     ${'#Abc@1([(1)])'}
     ${'#EpochDay@1(x)'}
     ${'#Unavailable@1 { reason: (r) }'}
@@ -545,7 +545,7 @@ describe('expressions written as they stand at value positions', () => {
     ${'{ a: 1 .x }'}        | ${'`1 .x`: Cannot get `.x` of a value of type `int`.'}
     ${'[hole * s]'}         | ${'`s`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
     ${'[hole * "x"]'}       | ${'`"x"`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
-    ${'[hole * x[0].type]'} | ${'`x[0].type`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.'}
+    ${'[hole * x[0].class.name]'} | ${'`x[0].class.name`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `symbol`.'}
     ${'[hole * (n *)]'}    | ${null}
     ${'[[x[@x]]]'}           | ${'`x[@x]`: Index must be an `int`; got a value of type `symbol`.'}
   `('$text fails with: $message', ({ text, message }) => {
@@ -657,7 +657,7 @@ describe('spread entries', () => {
     ${'[...0.5]'}           | ${null}
     ${'[....5]'}            | ${'1:5: Unexpected token `.`; expected an expression.'}
     ${'[...(a)]'}           | ${null}
-    ${'[...a[0].type]'}     | ${null}
+    ${'[...a[0].class]'}    | ${null}
     ${'[...#Abc@1(1)]'}     | ${null}
   `('parses $text, or throws a syntax error for it', ({ text, message }) => {
     if (message === null) {
@@ -789,7 +789,7 @@ describe('spread entries', () => {
     ${'[...q]'}                              | ${'`q`: Unbound variable: `q`.'}
     ${'[...a[1]]'}                           | ${'`a[1]`: Cannot use an expression which produces `void` as a method argument.'}
     ${'{ ...r["x"] }'}                       | ${'`r["x"]`: Cannot use an expression which produces `void` as a method argument.'}
-    ${'{ ...v["items"][0].type }'}           | ${'`v["items"][0].type`: Cannot convert a value of type `symbol` to class `Record`.'}
+    ${'{ ...v["items"][0].class.name }'}     | ${'`v["items"][0].class.name`: Cannot convert a value of type `symbol` to class `Record`.'}
     ${'[...[(a[1])]]'}                       | ${'`a[1]`: Cannot use an expression which produces `void` as a method argument.'}
     ${'[[...n]]'}                            | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}
     ${'[1, ...n]'}                           | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}

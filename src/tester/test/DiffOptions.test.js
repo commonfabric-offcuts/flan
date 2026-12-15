@@ -105,9 +105,9 @@ describe('modesFrom()', () => {
 describe('programsOf()', () => {
   test('gets blocks separated by blank lines, leaving out comments', () => {
     expect(DiffOptions.programsOf(
-      '# Sizes.\nit.size\n\n\n# Two expressions.\nit.type\n'
+      '# Sizes.\nit.size\n\n\n# Two expressions.\nit.class\n'
       + '  # Inside.\nit.hash\n')).toStrictEqual([
-      'it.size', 'it.type\nit.hash'
+      'it.size', 'it.class\nit.hash'
     ]);
   });
 

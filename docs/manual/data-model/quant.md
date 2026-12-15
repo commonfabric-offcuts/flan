@@ -213,13 +213,13 @@ The value.
 ### Examples
 
 ```console
-$ fvi --write-format=compact 'it.type; it.unit; it.value' <<<'#quant[durationNsec: 123123456]'
-@quant
+$ fvi --write-format=compact 'it.class.name; it.unit; it.value' <<<'#quant[durationNsec: 123123456]'
+@Quant
 @durationNsec
 123123456
 
-$ flan --eval '#quant[epochDay: 7.0].value.type'
-@float
+$ flan --eval '#quant[epochDay: 7.0].value.class.name'
+@Float
 ```
 
 ## References

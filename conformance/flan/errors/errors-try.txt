@@ -23,8 +23,8 @@ $ fvi --no-read --write-format=compact 'try { throw #my.Oops@1(1) } catch { => @
 @caught
 --
 
-$ fvi --no-read --write-format=compact 'try { => [1][@x] } catch (e) { => [e.type, e.problem] }'
-[@object,#core.problem.IndexNotInt@1{type:@symbol}]
+$ fvi --no-read --write-format=compact 'try { => [1][@x] } catch (e) { => [e.class.name, e.problem] }'
+[@Error,#core.problem.IndexNotInt@1{type:@symbol}]
 --
 
 #

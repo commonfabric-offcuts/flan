@@ -23,8 +23,8 @@ fvi <version>
 #
 # `--` ends the options.
 #
-$ fvi -- it.type < value.fval
-@int
+$ fvi -- it.class.name < value.fval
+@Int
 --
 
 #

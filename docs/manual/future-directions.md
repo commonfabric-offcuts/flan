@@ -361,7 +361,7 @@ intermediate level (an error, or making one).
 Taking a value apart by its shape, in place of a run of lookups and tests.
 Much Flan code unpacks a record one key at a time, tests a caught error's
 problem by its tag and then reads the payload's fields, and branches on
-`.type == @record` and the like. Two forms would fit Flan's syntax:
+`instanceof Record` and the like. Two forms would fit Flan's syntax:
 
 * **Destructuring**, with record and array patterns which mirror the
   [record shorthand](./data-model/record.md#flan-syntax) and its `?`, in
@@ -372,7 +372,7 @@ problem by its tag and then reads the payload's fields, and branches on
   symbols, a pickle's tag with patterns for its payload
   (`#core.problem.UnboundVariable@1 { :reference }`), a class, as
   `instanceof` tests one, and `void`. It would replace chains of `if` and
-  `else` over `.type` and tag tests, and could be checked for covering
+  `else` over `instanceof` and tag tests, and could be checked for covering
   every case.
 
 The reason to consider it early: both change the

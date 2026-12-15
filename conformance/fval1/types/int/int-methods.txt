@@ -10,8 +10,8 @@ value-1.fval:
 -12345
 --
 
-$ fvi --write-format=compact it.type < value-1.fval
-@int
+$ fvi --write-format=compact it.class.name < value-1.fval
+@Int
 --
 
 $ fvi it.length < value-1.fval
@@ -55,7 +55,7 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.size; it[0]; it[1]; it[2]; it[3]; it[4]; it[5]; it[6]; it[7]; it[8]; it[9]; it[10]; it[10].type; it[11]; it[12]' \
+  'it.size; it[0]; it[1]; it[2]; it[3]; it[4]; it[5]; it[6]; it[7]; it[8]; it[9]; it[10]; it[10].class.name; it[11]; it[12]' \
   < value-2.fval
 13
 31
@@ -69,7 +69,7 @@ $ fvi --write-format=compact \
 10
 7
 485
-@int
+@Int
 18446744073709551616
 0
 --

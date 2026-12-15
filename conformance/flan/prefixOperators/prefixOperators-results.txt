@@ -93,7 +93,7 @@ true
 --
 
 $ fvi --no-read --write-format=compact \
-  '!(true == false); ~(1 :==: 1).type.string.length'
+  '!(true == false); ~(1 :==: 1).class.name.string.length'
 true
 -8
 --
@@ -150,7 +150,7 @@ $ fvi --no-read --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  '[...[!true]]; [10, 20][~-2]; [1].hash(...[@sha256]).type; [1, 2][~ -1]'
+  '[...[!true]]; [10, 20][~-2]; [1].hash(...[@sha256]).class.name; [1, 2][~ -1]'
 [false]
 20
 --
@@ -160,13 +160,13 @@ program:1:30-51: Cannot hash a value of type `array` with `sha256`.
 exit 1
 
 $ fvi --no-read --write-format=compact \
-  'const t = !false; const n = ~t.type.string.length; [t, n]'
+  'const t = !false; const n = ~t.class.name.string.length; [t, n]'
 [true,-8]
 --
 
 $ fvi --no-read --write-format=compact \
-  '{ (((~1) == -2).type.string): 1 }; #(@T@1)(~1)'
-{boolean:1}
+  '{ (((~1) == -2).class.name.string): 1 }; #(@T@1)(~1)'
+{Boolean:1}
 #T@1(-2)
 --
 

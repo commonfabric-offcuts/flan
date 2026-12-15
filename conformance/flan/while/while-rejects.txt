@@ -87,7 +87,7 @@ exit 2
 # A `while`, a `break`, and a `continue` are operands only in parentheses.
 #
 
-$ fvi --no-read 'while (false) {}.type'
+$ fvi --no-read 'while (false) {}.class.name'
 --
 stderr:
 program:1:17: Cannot use a `while` as an operand without parentheses.
@@ -101,7 +101,7 @@ program:1:6: Cannot use a `while` as an operand without parentheses.
 --
 exit 2
 
-$ fvi --no-read 'while (true) { break.type }'
+$ fvi --no-read 'while (true) { break.class.name }'
 --
 stderr:
 program:1:21: Cannot use a `break` as an operand without parentheses.

@@ -21,8 +21,8 @@ $ flan --eval '=> [terminal.isPresent, terminal.queryBackground() ?? @none]'
 # `queryBackground()` with no answer produces `void`.
 #
 
-$ fvi --no-read --write-format=compact '[terminal.isPresent.type, terminal.isPresent == terminal.isPresent]'
-[@boolean,true]
+$ fvi --no-read --write-format=compact '[terminal.isPresent.class.name, terminal.isPresent == terminal.isPresent]'
+[@Boolean,true]
 --
 
 $ fvi --no-read '[terminal.queryBackground()]'
@@ -46,8 +46,8 @@ $ fvi --no-read 'import { modeOf } from core:tty; modeOf(terminal.queryBackgroun
 # negative sequence number), named `terminal`.
 #
 
-$ fvi --no-read --write-format=compact 'import { Terminal } from core:base; [terminal.type, terminal.class == Terminal, Terminal.name, terminal.iota.name, terminal.iota.sequence]'
-[@object,true,@Terminal,"terminal",-18]
+$ fvi --no-read --write-format=compact 'import { Terminal } from core:base; [terminal.class.name, terminal.class == Terminal, Terminal.name, terminal.iota.name, terminal.iota.sequence]'
+[@Terminal,true,@Terminal,"terminal",-18]
 --
 
 $ fvi --no-read --write-format=compact 'import { Terminal } from core:base; [Terminal.iota.sequence, intrinsics.Terminal == Terminal, terminal == terminal]'

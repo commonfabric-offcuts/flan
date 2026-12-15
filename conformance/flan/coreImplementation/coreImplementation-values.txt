@@ -9,12 +9,12 @@
 # since it changes from build to build.
 #
 
-$ fvi --no-read --write-format=compact 'import { implementation: i } from core:; [i.type, i.keys()]'
-[@record,[@build,@limits]]
+$ fvi --no-read --write-format=compact 'import { implementation: i } from core:; [i.class.name, i.keys()]'
+[@Record,[@build,@limits]]
 --
 
-$ fvi --no-read --write-format=compact 'import { build } from core:implementation; [build.keys(), build[@name], build[@version].type]'
-[[@name,@version],"flan-js",@string]
+$ fvi --no-read --write-format=compact 'import { build } from core:implementation; [build.keys(), build[@name], build[@version].class.name]'
+[[@name,@version],"flan-js",@String]
 --
 
 $ fvi --no-read --write-format=compact 'import { limits } from core:implementation; limits'

@@ -37,6 +37,6 @@ value-2.fval:
 /* block */ 7 // no newline after this comment
 --
 
-$ fvi --write-format=compact it.type < value-2.fval
-@int
+$ fvi --write-format=compact it.class.name < value-2.fval
+@Int
 --

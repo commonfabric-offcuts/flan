@@ -63,7 +63,7 @@ checked.flan:
 const text = "c + a\nb + d"
 const program = dataFormats.flanCode.parse(text, path: "kid")
 fn made(names) => try {
-  => vats.make(program, grantNames: names).type
+  => vats.make(program, grantNames: names).class.name
 } catch (e) {
   => [errors.messageOf(e), errors.locationOf(e.problem.payload[@span], text)]
 }
@@ -76,7 +76,7 @@ dataFormats.fval1.write(stdout, made([]), layout: @compact)
 $ flan --eval "$(cat checked.flan)"
 ["Unbound variable: `c`.","kid:1:1"]
 ["Unbound variable: `d`.","kid:2:5"]
-@object
+@Vat
 ["Unbound variable: `c`.","kid:1:1"]
 --
 
@@ -85,7 +85,7 @@ const imports = dataFormats.flanCode.parse(
   "import { nope } from core:base\n=> [nope, x]")
 const main = dataFormats.flanCode.parse("fn main() => 1")
 fn messageOf(program) => try {
-  => vats.make(program, grantNames: []).type
+  => vats.make(program, grantNames: []).class.name
 } catch (e) {
   => errors.messageOf(e)
 }
@@ -95,7 +95,7 @@ dataFormats.fval1.write(stdout, messageOf(main), layout: @compact)
 
 $ flan --eval "$(cat kinds.flan)"
 "Unbound variable: `x`."
-@object
+@Vat
 --
 
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("1"), grantNames: @a)'

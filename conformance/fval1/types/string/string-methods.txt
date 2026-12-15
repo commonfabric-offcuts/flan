@@ -11,9 +11,9 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.type; it.length; it.size; it[0]; it[1]; it[2]; it[3]; it[4]' \
+  'it.class.name; it.length; it.size; it[0]; it[1]; it[2]; it[3]; it[4]' \
   < value-1.fval
-@string
+@String
 5
 5
 "f"
@@ -51,9 +51,9 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.type; it.length; it.size; it[1]; it[3]; it[5]; it[7]; it[9]; it[10]; it[10].length; it[11]; it[11].length' \
+  'it.class.name; it.length; it.size; it[1]; it[3]; it[5]; it[7]; it[9]; it[10]; it[10].length; it[11]; it[11].length' \
   < value-2.fval
-@string
+@String
 12
 12
 "\""

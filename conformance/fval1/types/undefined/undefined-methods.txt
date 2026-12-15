@@ -10,8 +10,8 @@ value-1.fval:
 undefined
 --
 
-$ fvi --write-format=compact it.type < value-1.fval
-@undefined
+$ fvi --write-format=compact it.class.name < value-1.fval
+@Undefined
 --
 
 $ fvi it.size < value-1.fval

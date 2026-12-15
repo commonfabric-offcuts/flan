@@ -11,21 +11,21 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.type; it.tag; it.tag.type; it.blob; it.blob.type; it.blob.length; it.blob[8]' \
+  'it.class.name; it.tag; it.tag.class.name; it.blob; it.blob.class.name; it.blob.length; it.blob[8]' \
   < value-1.fval
-@hash
+@Hash
 @goodHash7
-@symbol
+@Symbol
 #0x[000102030405060708]
-@blob
+@Blob
 9
 8
 --
 
-$ fvi --write-format=compact 'it.tag.string; it.tag.string.type' \
+$ fvi --write-format=compact 'it.tag.string; it.tag.string.class.name' \
   < value-1.fval
 "goodHash7"
-@string
+@String
 --
 
 $ fvi it.length < value-1.fval

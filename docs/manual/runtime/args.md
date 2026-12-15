@@ -47,6 +47,6 @@ $ FOO=bar fvi --no-read 'env[@FOO]'
 $ fvi --no-read 'argv[1]'
 "--no-read"
 
-$ fvi --no-read --write-format=compact '[args.type, argv.type, env.type]'
-[@array,@array,@record]
+$ fvi --no-read --write-format=compact '[args.class.name, argv.class.name, env.class.name]'
+[@Array,@Array,@Record]
 ```

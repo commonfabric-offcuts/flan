@@ -91,11 +91,11 @@ class A {
 const r = try { => new A() } catch { => @failed }
 const k = kept
 [r, during, k.objectReady, k == k, k :==: k, k <=> k, k.class.name,
-  k instanceof A, k.type, [k][0] == k]
+  k instanceof A, k.class.name, [k][0] == k]
 --
 
 $ fvi --no-read --load-from=failed.flan --write-format=compact
-[@failed,false,false,true,true,@"==",@A,true,@object,true]
+[@failed,false,false,true,true,@"==",@A,true,@A,true]
 --
 
 $ flan --eval 'let ?kept; class A { constructor() { kept = this; throw #my.Failed@1(1) }; public m() => 1 }; unused const r = try { => new A() } catch { => 0 }; kept.m()'

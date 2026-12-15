@@ -275,7 +275,7 @@ fn partsOf(
   ---
   fail
 ) {
-  if (value.type == @string) {
+  if (value instanceof String) {
     const color = colorOf(value)
 
     if (color.size == 0) {
@@ -283,14 +283,14 @@ fn partsOf(
     }
 
     return color
-  } else if (value.type != @record) {
+  } else if (!(value instanceof Record)) {
     fail(`a value of type $`${value.type.string}$` is not a color`)
   }
 
   let parts = {}
 
   value.forEach(fn (key, member) {
-    const color = (member.type == @string) ? colorOf(member) : {}
+    const color = (member instanceof String) ? colorOf(member) : {}
 
     if (key == @ansi16) {
       if (!color[@name]?) {
@@ -518,7 +518,7 @@ fn checkPalette(
   ---
   palette
 ) {
-  if (palette.type != @record) {
+  if (!(palette instanceof Record)) {
     raise(#core.problem.ArgWrongType@1 {
       ...facts,
       expected: [@record],
@@ -530,9 +530,9 @@ fn checkPalette(
   const fail = fn (why) => badPalette(facts, index, `Invalid color: ${why}.`)
 
   palette.forEach(fn (-, style) {
-    if (style.type == @record) {
+    if (style instanceof Record) {
       style.forEach(fn (key, member) {
-        if (COLOR_KEYS.locate(key)? && (member.type != @null)) {
+        if (COLOR_KEYS.locate(key)? && !(member instanceof Null)) {
           partsOf(member, fail)
         }
       })
@@ -540,15 +540,15 @@ fn checkPalette(
   })
 
   palette.forEach(fn (-, style) {
-    if (style.type == @null) {
+    if (style instanceof Null) {
       return
-    } else if (style.type != @record) {
+    } else if (!(style instanceof Record)) {
       badPalette(facts, index, "`style` must be of type `record` or `null`.")
     }
 
     style.forEach(fn (key, member) {
       if (FLAG_KEYS.locate(key)?) {
-        if ((member.type != @boolean) && (member.type != @null)) {
+        if (!(member instanceof Boolean) && !(member instanceof Null)) {
           badPalette(facts, index,
             `$`${key.string}$` must be of type $`boolean$` or $`null$`.`)
         }
@@ -583,7 +583,7 @@ export fn resolvePalette(
 ) {
   checkPalette(RESOLVE_FACTS, 1, palette)
 
-  if (depth.type != @symbol) {
+  if (!(depth instanceof Symbol)) {
     raise(#core.problem.ArgWrongType@1 {
       ...RESOLVE_FACTS,
       expected: [@symbol],
@@ -601,10 +601,10 @@ export fn resolvePalette(
 
   const fail = fn (why) => badPalette(RESOLVE_FACTS, 1, why)
 
-  => palette.map(fn (-, style) => ((style.type != @record)
+  => palette.map(fn (-, style) => (!(style instanceof Record)
     ? style
     : style.map(fn (key, member) =>
-      ((COLOR_KEYS.locate(key)? && (member.type != @null))
+      ((COLOR_KEYS.locate(key)? && !(member instanceof Null))
         ? atDepth(partsOf(member, fail), depth)
         : member))))
 }
@@ -633,16 +633,16 @@ export fn overlayPalette(
   let result = palette
 
   overrides.forEach(fn (name, style) {
-    if (style.type == @null) {
+    if (style instanceof Null) {
       result = result.without(name)
       return
     }
 
     const under = result[name] ?? {}
-    let   props = (under.type == @record) ? under : {}
+    let   props = (under instanceof Record) ? under : {}
 
     style.forEach(fn (key, value) {
-      props = ((value.type == @null)
+      props = ((value instanceof Null)
         ? props.without(key)
         : props.with(key, value))
     })

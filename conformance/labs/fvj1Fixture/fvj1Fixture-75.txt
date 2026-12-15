@@ -9,11 +9,11 @@ fvj1:{"/sys.beep.Boop@1":{"x":1}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string; it.payload.type.string; it.payload.size' < \
-  value.fvj1
-"pickle"
+  'it.class.name.string; it.tag.string; it.payload.class.name.string; it.payload.size' \
+  < value.fvj1
+"Pickle"
 "sys.beep.Boop@1"
-"record"
+"Record"
 1
 --
 

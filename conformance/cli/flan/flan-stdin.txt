@@ -29,10 +29,10 @@ debug.write(stdout, stdin.readAll(), layout: @compact)
 # built-in objects.
 #
 
-$ flan --eval '[stdin.type, stdin.class.name, stdin.iota.sequence, stdin.iota.name]' < empty.txt
+$ flan --eval '[stdin.class.name, stdin instanceof Object, stdin.iota.sequence, stdin.iota.name]' < empty.txt
 [
-  @object,
   @InputStream,
+  true,
   -5,
   "stdin"
 ]

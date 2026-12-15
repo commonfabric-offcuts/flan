@@ -96,11 +96,11 @@ $ fvi --write-format=compact '#0x [0102].hash(@fid1); [1].hash(@fid1); #base64 [
 # follows a number directly, as a bracket form does; whitespace before the
 # `.` is allowed too.
 #
-$ fvi --write-format=compact '1.type; 1.5.type; 1.0 .type; -42.type' < null.fval
-@int
-@float
-@float
-@int
+$ fvi --write-format=compact '1.class.name; 1.5.class.name; 1.0 .class.name; -42.class.name' < null.fval
+@Int
+@Float
+@Float
+@Int
 --
 
 #

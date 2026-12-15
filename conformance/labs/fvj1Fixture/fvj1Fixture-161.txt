@@ -9,8 +9,8 @@ fvj1:{"/Error@1":{"message":"not a donut","name":null,"type":"TypeError"}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string' < value.fvj1
-"pickle"
+  'it.class.name.string; it.tag.string' < value.fvj1
+"Pickle"
 "Error@1"
 --
 
@@ -21,8 +21,8 @@ fvj1:"not a donut"
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.payload.type.string; it.payload.size' < value.fvj1
-"record"
+  'it.payload.class.name.string; it.payload.size' < value.fvj1
+"Record"
 3
 --
 
