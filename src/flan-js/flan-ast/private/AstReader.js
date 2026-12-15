@@ -98,7 +98,7 @@ export class AstReader {
     ['Loop',         AstReader.#type('loop', 'expr')],
     ['Message',      AstReader.#type('message', 'name args keywords?')],
     ['Param',        AstReader.#type('param',
-      'name kind key? doc? unused?')],
+      'name? kind key? doc? unused?')],
     ['Program',      AstReader.#type('program',
       'imports? body exports? doc?')],
     ['StaticRef',    AstReader.#type('staticRef', 'target name')],
@@ -212,7 +212,11 @@ export class AstReader {
 
     if ((body instanceof Function)
         && (body.params[0]?.name === Function.EMIT_NAME)) {
-      result.push(...body.params.map((p) => p.name));
+      for (const { name } of body.params) {
+        if (name !== null) {
+          result.push(name);
+        }
+      }
       block = body.expr;
     }
 
@@ -493,7 +497,8 @@ export class AstReader {
 
   /**
    * Reads a `Function`'s `params`: `Param`s, in the order of their kinds, no
-   * name or keyword twice.
+   * name or keyword twice (a placeholder, with no name, any number of
+   * times).
    *
    * @param {BaseFabricValue} value The field's value.
    * @param {?Array<string|number>} path Where.
@@ -524,12 +529,14 @@ export class AstReader {
         }
       }
 
-      if (names.has(param.name)) {
-        throw FlanAstErrors.declaredTwice(FlanAstErrors.pathText(here),
-          param.name);
-      }
+      if (param.name !== null) {
+        if (names.has(param.name)) {
+          throw FlanAstErrors.declaredTwice(FlanAstErrors.pathText(here),
+            param.name);
+        }
 
-      names.add(param.name);
+        names.add(param.name);
+      }
 
       if (param.key !== null) {
         if (keys.has(param.key)) {
@@ -952,10 +959,20 @@ export class AstReader {
             AstReader.#got(req('key')));
         }
 
-        return Param.of(symbol('name'), /** @type {ParamKind} */ (kind), {
+        // A `Param` with no name is a placeholder, which takes an argument
+        // and binds nothing: none documented or marked unused.
+        const name = (get('name') === null) ? null : symbol('name');
+
+        if ((name === null) && (get('doc') !== null)) {
+          throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('doc')),
+            'no such field (only a named `Param` has a doc comment)',
+            AstReader.#got(req('doc')));
+        }
+
+        return Param.of(name, /** @type {ParamKind} */ (kind), {
           key:    isKeyword ? symbol('key') : null,
           doc:    doc(),
-          unused: flag('unused'),
+          unused: unusedFlag('unused', name !== null),
           span
         });
       }
@@ -1048,10 +1065,11 @@ export class AstReader {
 
         if ((catchParam !== null)
             && ((catchParam.paramKind !== 'required')
-              || (catchParam.doc !== null))) {
+              || (catchParam.name === null) || (catchParam.doc !== null))) {
           throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('catchParam')),
-            'a `Param` of kind `@required` with no `doc`',
+            'a `Param` of kind `@required` with a `name` and no `doc`',
             `one of kind \`@${catchParam.paramKind}\``
+              + ((catchParam.name === null) ? ' with no `name`' : '')
               + ((catchParam.doc === null) ? '' : ' with a `doc`'));
         }
 

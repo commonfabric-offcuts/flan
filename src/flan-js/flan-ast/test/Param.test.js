@@ -40,12 +40,29 @@ describe('Param', () => {
   });
 
   test.each`
+    kind             | key
+    ${'required'}    | ${null}
+    ${'opt'}         | ${null}
+    ${'rest'}        | ${null}
+    ${'keyword'}     | ${'k'}
+    ${'optKeyword'}  | ${'k'}
+    ${'keywordRest'} | ${null}
+  `('is a placeholder, with no name, of kind $kind', ({ kind, key }) => {
+    const p = Param.of(null, kind, { key });
+
+    expect([p.name, p.paramKind, p.key]).toStrictEqual([null, kind, key]);
+    expect(keysOf(p)).toEqual((key === null) ? ['kind'] : ['key', 'kind']);
+  });
+
+  test.each`
     what                             | make
     ${'a name which is no string'}   | ${() => Param.of(/** @type {*} */ (1), 'required')}
     ${'an unknown kind'}             | ${() => Param.of('x', /** @type {*} */ ('maybe'))}
     ${'a keyword one with no key'}   | ${() => Param.of('x', 'keyword')}
     ${'a positional one with a key'} | ${() => Param.of('x', 'opt', { key: 'k' })}
     ${'a doc which is no string'}    | ${() => Param.of('x', 'rest', { doc: /** @type {*} */ (1) })}
+    ${'a documented placeholder'}    | ${() => Param.of(null, 'required', { doc: 'D.\n' })}
+    ${'an unused placeholder'}       | ${() => Param.of(null, 'required', { unused: true })}
   `('rejects $what', ({ make }) => {
     expect(make).toThrow(FlanArgError);
   });

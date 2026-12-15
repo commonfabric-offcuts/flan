@@ -51,7 +51,8 @@ class EmitSignal {
  * environments: what `Vat#prepareTopLevelProgram()` returns. The
  * program's body is a function (see `FlanParser.parseTopLevelProgram()`) of
  * the function to emit its results with and, if it has a second parameter,
- * of the value it runs against; {@link #run} runs it as a call of it would,
+ * of the value it runs against (which a placeholder parameter takes and
+ * binds to no name); {@link #run} runs it as a call of it would,
  * given a handler for the results, without making a function of it (so
  * that it takes no `iota` sequence number), with the program's imports
  * bound around it.
@@ -69,8 +70,15 @@ export class PreparedTopLevelProgram {
   #imports;
 
   /**
+   * @type {boolean} Whether the program runs against a value: whether its
+   * function has a parameter for one, a placeholder included.
+   */
+  #takesItem;
+
+  /**
    * @type {?string} The name of the parameter for the value the program
-   * runs against, or `null` if it has none.
+   * runs against, or `null` if it has none or the parameter is a
+   * placeholder.
    */
   #item;
 
@@ -100,7 +108,8 @@ export class PreparedTopLevelProgram {
     const path    = program.span?.path ?? null;
 
     this.#imports = Object.freeze(translator.importBindingsOf(program));
-    this.#item    = (params.length === 2) ? params[1].name : null;
+    this.#takesItem = (params.length === 2);
+    this.#item      = this.#takesItem ? params[1].name : null;
     this.#body    = translator.translateExpression(theFunc.expr,
       theFunc.span?.path ?? path);
     Object.freeze(this);
@@ -112,10 +121,20 @@ export class PreparedTopLevelProgram {
 
   /**
    * @returns {?string} The name the value the program runs against is bound
-   * to, or `null` if it runs against none.
+   * to, or `null` if it runs against none or binds it to no name (see
+   * {@link #takesItem}).
    */
   get item() {
     return this.#item;
+  }
+
+  /**
+   * @returns {boolean} Whether the program runs against a value, which a
+   * run must then be given, whether it binds it to a name or, with a
+   * placeholder parameter, to none.
+   */
+  get takesItem() {
+    return this.#takesItem;
   }
 
   /**
@@ -129,7 +148,7 @@ export class PreparedTopLevelProgram {
    * @param {(value: BaseFabricValue) => void} onResult The handler of the
    *   results.
    * @param {?BaseFabricValue} [item] The value the program runs against, if
-   *   it has an item; `null` (the default) if it has none.
+   *   it takes one (see {@link #takesItem}); `null` (the default) if not.
    * @throws {FlanRuntimeError} Thrown if a statement fails.
    */
   run(env, onResult, item = null) {
@@ -153,8 +172,8 @@ export class PreparedTopLevelProgram {
    * @returns {(env: Environment, item?: ?BaseFabricValue) => void} The
    *   function, which takes the environment (which must bind every name
    *   which `FreeVariables.of()` gives for the program) and the value the
-   *   program runs against, if it has an item (`null`, the default, if it
-   *   has none), and throws `FlanRuntimeError` if a statement fails.
+   *   program runs against, if it takes one (`null`, the default, if not),
+   *   and throws `FlanRuntimeError` if a statement fails.
    */
   runnerFor(onResult) {
     if (typeof onResult !== 'function') {
@@ -174,9 +193,10 @@ export class PreparedTopLevelProgram {
 
       return null;
     };
-    const body     = this.#body;
-    const imports  = this.#imports;
-    const itemName = this.#item;
+    const body      = this.#body;
+    const imports   = this.#imports;
+    const itemName  = this.#item;
+    const takesItem = this.#takesItem;
 
     // The environment last run in, and it with the imports and then the
     // emit function bound (the imports around the program's function, its
@@ -192,9 +212,9 @@ export class PreparedTopLevelProgram {
     return (env, item = null) => {
       if (!(env instanceof Environment)) {
         throw FlanArgError.mustBe('env', 'Environment');
-      } else if ((item === null) !== (itemName === null)) {
+      } else if ((item === null) === takesItem) {
         throw FlanArgError.mustBe('item',
-          (itemName === null) ? 'null' : 'BaseFabricValue');
+          takesItem ? 'BaseFabricValue' : 'null');
       }
 
       if (env !== lastEnv) {

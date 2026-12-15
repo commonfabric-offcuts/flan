@@ -23,7 +23,7 @@ fn notIn(
   The path.
   ---
   path
-) => fn (unused i, frame) => (pathOf(frame) != path)
+) => fn (-, frame) => (pathOf(frame) != path)
 
 ---
 Throws a problem, located at the call into the module which calls this: the

@@ -57,6 +57,8 @@
 (keyword_rest_parameter
   name: (identifier) @variable.parameter)
 
+(placeholder) @punctuation.special
+
 (catch_clause
   parameter: (identifier) @variable.parameter)
 

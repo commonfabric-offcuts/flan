@@ -155,12 +155,13 @@ export class FreeVariables {
       }
 
       case 'function': {
-        // The parameters, and the function's own name (`(anonymous)` for an
-        // anonymous one), are bound in its expression only; a class's
-        // member, and a top-level program's function, bind no name of their
-        // own there.
+        // The parameters (but for a placeholder, which binds no name), and
+        // the function's own name (`(anonymous)` for an anonymous one), are
+        // bound in its expression only; a class's member, and a top-level
+        // program's function, bind no name of their own there.
         const inner = new FreeVariables();
-        const bound = new Set(node.params.map((p) => p.name));
+        const bound = new Set(node.params.flatMap((p) =>
+          (p.name === null) ? [] : [p.name]));
 
         if (node.bindsOwnName) {
           bound.add(node.ownName);

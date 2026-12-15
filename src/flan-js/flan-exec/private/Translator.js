@@ -1302,10 +1302,15 @@ export class Translator {
    *   either sort.
    */
   static #simpleConstructorElseNull(ctor, names) {
-    const params = ctor.params;
-    const pass   = (params.length === 2) && (params[0].paramKind === 'rest')
-      && (params[1].paramKind === 'keywordRest')
-      && !names.has(params[0].name) && !names.has(params[1].name);
+    const params       = ctor.params;
+    const twoRests     = (params.length === 2)
+      && (params[0].paramKind === 'rest')
+      && (params[1].paramKind === 'keywordRest');
+    // The names the arguments are passed on by (none for a placeholder).
+    const argsName     = twoRests ? params[0].name : null;
+    const keywordsName = twoRests ? params[1].name : null;
+    const pass         = (argsName !== null) && (keywordsName !== null)
+      && !names.has(argsName) && !names.has(keywordsName);
 
     if (!pass && (params.length !== 0)) {
       return null;
@@ -1328,7 +1333,8 @@ export class Translator {
         if ((st.kind === 'varSet') && names.has(st.name)) {
           ((calls === 0) ? inits : post).push(st);
         } else if (pass
-          ? Translator.#isPassCall(st, params[0].name, params[1].name)
+          ? Translator.#isPassCall(st, /** @type {string} */ (argsName),
+            /** @type {string} */ (keywordsName))
           : Translator.#isBareSuperCall(st)) {
           calls++;
           call = st;

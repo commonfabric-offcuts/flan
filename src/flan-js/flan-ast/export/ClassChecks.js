@@ -656,19 +656,24 @@ export class ClassChecks {
     const locals   = new Set();
 
     for (const [i, p] of ctor.params.entries()) {
-      if (ivars.has(p.name)) {
+      const { name } = p;
+
+      if (name === null) {
+        // A placeholder, which binds nothing.
+        continue;
+      } else if (ivars.has(name)) {
         // The parser renames a parameter named like an instance variable,
         // and assigns the variable from it (see the manual's desugaring).
         return {
-          message: `Cannot declare \`${p.name}\` in the constructor: it is `
+          message: `Cannot declare \`${name}\` in the constructor: it is `
             + `${ClassChecks.#varWordOf(
-              /** @type {ClassVar} */ (ivars.get(p.name)), true)}'s name.`,
+              /** @type {ClassVar} */ (ivars.get(name)), true)}'s name.`,
           span: p.span ?? ctor.span ?? node.span,
           path: AstWalk.step(ctorPath, 'params', i)
         };
       }
 
-      locals.add(p.name);
+      locals.add(name);
     }
 
     // The constructor calls `super(<args>)` exactly once on every path.

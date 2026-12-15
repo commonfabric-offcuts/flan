@@ -37,11 +37,11 @@ $ fvi --no-read --write-format=compact 'let seen = []; [10, hole, 30, hole * 3, 
 [[0,10],[2,30],[6,70]]
 --
 
-$ fvi --no-read --write-format=compact '[[1].forEach(fn (unused i, v) => v)?, {}.forEach(fn (unused k, v) => v)?, [hole].forEach(fn (unused i, v) => v)?]'
+$ fvi --no-read --write-format=compact '[[1].forEach(fn (-, v) => v)?, {}.forEach(fn (-, v) => v)?, [hole].forEach(fn (-, v) => v)?]'
 [false,false,false]
 --
 
-$ fvi --no-read --write-format=compact 'let calls = 0; [].forEach(fn (unused i, unused v) { calls = calls + 1 }); {}.forEach(fn (unused k, unused v) { calls = calls + 1 }); [hole * 3].forEach(fn (unused i, unused v) { calls = calls + 1 }); calls'
+$ fvi --no-read --write-format=compact 'let calls = 0; [].forEach(fn (-, -) { calls = calls + 1 }); {}.forEach(fn (-, -) { calls = calls + 1 }); [hole * 3].forEach(fn (-, -) { calls = calls + 1 }); calls'
 0
 --
 
@@ -63,19 +63,19 @@ $ fvi --no-read --write-format=compact 'let got = []; [@x].forEach(fn (...args) 
 # next element.
 #
 
-$ fvi --no-read --write-format=compact 'let n = 0; block out { [1, 2, 3].forEach(fn (unused i, v) { if (v == 3) { break out }; n = n + v }) }; n'
+$ fvi --no-read --write-format=compact 'let n = 0; block out { [1, 2, 3].forEach(fn (-, v) { if (v == 3) { break out }; n = n + v }) }; n'
 3
 --
 
-$ fvi --no-read --write-format=compact 'let n = 0; let rounds = 0; while (rounds < 2) { rounds = rounds + 1; block round { [1, 2, 3].forEach(fn (unused i, v) { if (v == 2) { break round }; n = n + v }) } }; [n, rounds]'
+$ fvi --no-read --write-format=compact 'let n = 0; let rounds = 0; while (rounds < 2) { rounds = rounds + 1; block round { [1, 2, 3].forEach(fn (-, v) { if (v == 2) { break round }; n = n + v }) } }; [n, rounds]'
 [2,2]
 --
 
-$ fvi --no-read --write-format=compact 'let n = 0; [1, 2, 3].forEach(fn (unused i, v) { if (v == 2) { return }; n = n + v }); n'
+$ fvi --no-read --write-format=compact 'let n = 0; [1, 2, 3].forEach(fn (-, v) { if (v == 2) { return }; n = n + v }); n'
 4
 --
 
-$ fvi --no-read --write-format=compact 'fn firstOver(xs, limit) { => (block found { xs.forEach(fn (unused i, v) { if (v > limit) { break found v } }); => @none }) }; [firstOver([1, 5, 9], 4), firstOver([1, 2], 4)]'
+$ fvi --no-read --write-format=compact 'fn firstOver(xs, limit) { => (block found { xs.forEach(fn (-, v) { if (v > limit) { break found v } }); => @none }) }; [firstOver([1, 5, 9], 4), firstOver([1, 2], 4)]'
 [5,@none]
 --
 
@@ -88,6 +88,6 @@ $ fvi --no-read --write-format=compact 'block found { { a: 1, b: 20, c: 3 }.forE
 # the recursion guarantee.
 #
 
-$ fvi --no-read --write-format=compact 'let xs = [1]; while (xs.length < 10000) { xs = xs.concat(xs) }; let sum = 0; xs.forEach(fn (unused i, v) { sum = sum + v }); [xs.length, sum, xs.keys().length]'
+$ fvi --no-read --write-format=compact 'let xs = [1]; while (xs.length < 10000) { xs = xs.concat(xs) }; let sum = 0; xs.forEach(fn (-, v) { sum = sum + v }); [xs.length, sum, xs.keys().length]'
 [16384,16384,16384]
 --
