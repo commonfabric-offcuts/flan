@@ -163,7 +163,8 @@ function main() {
   let commitName = ref;
 
   if (recorded) {
-    const { labs } = JSON.parse(readFileSync(provenancePath, 'utf-8'));
+    const { labs } =
+      LabsFixtures.parseProvenance(readFileSync(provenancePath, 'utf-8'));
 
     commitName = labs.commit;
     ref        = labs.ref;
