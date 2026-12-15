@@ -120,6 +120,15 @@ A class has what every object has, and:
   operator](../flan/operators.md#the-instance-test-operator-instanceof),
   <code><i>value</i> instanceof <i>class</i></code>, which calls it, and which
   is how it is usually written.
+* `.accepts(item :: Any) :: Boolean` -- Whether the class accepts the item
+  as a member of the type it stands for: for a class, whether the item is
+  an instance of it, as `op instanceof from` says, so that `C.accepts(x)`
+  and `x instanceof C` always agree.
+* `.assertAccepts(item :: Any) :: void` -- Produces `void` if the class
+  accepts the item, and is otherwise an error, ``The value must be accepted
+  by `<predicate>`; got <value>.``, the problem
+  [`NotAccepted`](../flan/errors.md#notaccepted), with _predicate_ the
+  class's name.
 
 ```console
 $ flan --eval 'import { Class } from core:base; => [errors.messageOf.class == Function, Function.name, Function.class.class == Class, Function.superclass == Object]'
@@ -145,6 +154,29 @@ $ flan --eval 'import { Class } from core:base; => [[stdout instanceof Any, stdo
     true,
     false
   ]
+]
+```
+
+`.accepts()` and `.assertAccepts()` are the **type-predicate protocol**. A
+class is a type predicate, the first kind there is: whatever stands for a
+type has these two methods, and a value is of the type where its predicate
+accepts it. The types the manual's [type
+notation](../../development/documentation-guidelines.md#form) writes after
+`::` are meant to become such predicates, which a declaration then checks
+its value against.
+
+```console
+$ flan --eval '[[Int.accepts(1), Value.accepts(stdout), Any.accepts(stdout)], try { => Int.assertAccepts("a") } catch (e) { => e.problem }]'
+[
+  [
+    true,
+    false,
+    true
+  ],
+  #core.problem.NotAccepted@1 {
+    predicate: @Int,
+    type: @string
+  }
 ]
 ```
 
@@ -228,9 +260,10 @@ $ flan --eval 'import { Class } from core:base; => [[Int.class.name, Int.class.s
 
 A class's own methods are the class object's methods, as `.name` and
 `op instanceof from` are: its metaclass's, as an object's methods are its
-class's. `Class` has `.name`, `.superclass`, and `op instanceof from`, which
-every class shares. Every class has `op new` too (its metaclass's own, for a
-class which makes instances, and otherwise `Class`'s), which
+class's. `Class` has `.name`, `.superclass`, `op instanceof from`,
+`.accepts()`, and `.assertAccepts()`, which every class shares. Every class
+has `op new` too (its metaclass's own, for a class which makes instances,
+and otherwise `Class`'s), which
 [<code>new
 <i>class</i>(<i>arguments</i>)</code>](../flan/expressions.md#construction-new)
 calls to make an instance: `new C(a)` is `C."op new"(a)`, a method call like any
@@ -275,9 +308,10 @@ Classes are compared as objects are, by identity, whatever their classes
 A class a program defines is **ready** once its static initialization is
 complete; every built-in class always is. Until then, its static methods
 may not be called, but the methods every class has (`op new`, `op
-instanceof from`, `.name`, and `.superclass`) and the methods every value
-has (`.objectReady` among them) work, so `new` of the class in its own
-static initialization makes an object. See [class
+instanceof from`, `.accepts()`, `.assertAccepts()`, `.name`, and
+`.superclass`) and the methods every value has (`.objectReady` among them)
+work, so `new` of the class in its own static initialization makes an
+object. See [class
 readiness](../flan/initialization.md#class-readiness).
 
 ## Output forms

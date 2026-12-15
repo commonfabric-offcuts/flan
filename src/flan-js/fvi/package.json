@@ -19,6 +19,15 @@
   "dependencies": {
     "@this/cli-common": "*",
     "@this/cli-node": "*",
-    "@this/flan": "*"
+    "@this/data-model": "*",
+    "@this/error": "*",
+    "@this/flan": "*",
+    "@this/flan-exec": "*",
+    "@this/flan-system": "*",
+    "@this/std-builtins": "*",
+    "@this/std-core": "*",
+    "@this/std-print": "*",
+    "@this/std-tty": "*",
+    "@this/util": "*"
   }
 }

@@ -32,6 +32,9 @@
 # * `conformance-update` (js, full): the whole suite against the JS build as
 #   an update, `scripts/dev-conformance --update --js`, which must change no
 #   file.
+# * `bench-smoke` (full): every in-process bench case, each run for a moment
+#   (`scripts/dev-bench --time=1`), after `scripts/dev-build --js`: not to
+#   measure anything, but so that a case which can no longer run fails here.
 #
 # Then `result` succeeds only if every job of the set did, which makes one
 # check to require.
@@ -274,6 +277,27 @@ jobs:
             exit 1
           fi
 
+  bench-smoke:
+    name: Bench smoke run
+    if: inputs.set == 'full'
+    runs-on: *runner
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          scopes: js
+      - name: Build
+        run: scripts/dev-build --js
+      # Each case runs at least once; the figures mean nothing.
+      - name: Run every bench case
+        run: scripts/dev-bench --time=1
+
   result:
     name: Result
     if: always()
@@ -285,6 +309,7 @@ jobs:
       - conformance-sea
       - conformance-update
       - labs-sync
+      - bench-smoke
     runs-on: *runner
     timeout-minutes: 5
     steps:

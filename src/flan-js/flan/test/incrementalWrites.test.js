@@ -24,8 +24,7 @@ import { SystemFlan } from '@this/flan-system';
 import { Fvi } from '@this/fvi';
 import { TextPassSink } from '@this/output';
 import {
-  AnsiPassSink, AnsiRenderer, Color, DefaultPalette, DepthColor, Palette,
-  Style
+  AnsiPassSink, AnsiRenderer, Color, DefaultPalette, DepthColor, Palette, Style
 } from '@this/std-tty';
 import { Utf8 } from '@this/util';
 import { CaseFile } from 'flan-tester/conformance/CaseFile.js';

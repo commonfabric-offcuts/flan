@@ -35,7 +35,11 @@
  * * A file imports its own package's entry point only from `test/` or
  *   `bench/`; code imports its siblings as `#x/` or `#p/`.
  * * A package's `index.js` re-exports only its own `export/` files, or (for
- *   an umbrella package such as `@this/flan`) other packages' entry points.
+ *   an umbrella package such as `@this/flan`) other packages' entry points,
+ *   and names what it re-exports: never `export *`.
+ * * A file of another package imports from an umbrella package only what the
+ *   umbrella's own `export/` files define (`Flan`, of `@this/flan`): a class
+ *   of another package is imported from that package.
  * * `private/` files are imported only from within their package (which the
  *   `#p/` form already guarantees; a file in another package cannot reach
  *   them).
@@ -273,6 +277,62 @@ function sectionProblemsOf(path, text) {
 }
 
 /**
+ * Finds the imports from an umbrella package (one whose entry point
+ * re-exports other packages' entry points) of a name it does not define
+ * itself, in the files of other packages: those import a class from the
+ * package which defines it, not through the umbrella.
+ *
+ * @param {string} treeDir The tree.
+ * @param {Array<string>} packages The tree's packages.
+ * @param {Array<string>} files The tree's files.
+ * @returns {Array<string>} The problems found.
+ */
+function umbrellaProblemsOf(treeDir, packages, files) {
+  const problems = [];
+  // Umbrella package -> the names its own `export/` files define.
+  const umbrellas = new Map();
+
+  for (const pkg of packages) {
+    const index = join(treeDir, pkg, 'index.js');
+    const text  = existsSync(index) ? readFileSync(index, 'utf-8') : '';
+
+    if (/\bfrom\s+'@this\//.test(text)) {
+      umbrellas.set(pkg, new Set([...text.matchAll(
+        /^export\s*\{\s*(\w+)\s*\}\s*from\s+'#x\//gm)].map((m) => m[1])));
+    }
+  }
+
+  for (const file of files) {
+    const rel   = relative(treeDir, file).split(sep).join('/');
+    const [pkg] = rel.split('/');
+    const text  = readFileSync(file, 'utf-8');
+
+    for (const [umbrella, own] of umbrellas) {
+      if (pkg === umbrella) {
+        continue;
+      }
+
+      const spec = `'@this/${umbrella}'`;
+
+      for (const match of text.matchAll(
+        new RegExp(`^import\\s*([^;]*?)\\s*from\\s+${spec};`, 'gms'))) {
+        const names = match[1].startsWith('{')
+          ? match[1].replace(/[{}]/g, '').split(',').map((n) => n.trim())
+            .filter((n) => n !== '')
+          : [match[1]];
+        const other = names.filter((n) => !own.has(n));
+
+        if (other.length !== 0) {
+          problems.push(`${rel}: imports \`${other.join('`, `')}\` through the umbrella \`@this/${umbrella}\`; import from the package which defines it.`);
+        }
+      }
+    }
+  }
+
+  return problems;
+}
+
+/**
  * Runs only the import-section check over the given paths.
  *
  * @param {Array<string>} paths Files and directories.
@@ -395,6 +455,10 @@ function main() {
       problems.push(`${rel}: a package entry point may only re-export its own \`export/\` files or other packages' entry points.`);
     }
 
+    if (isIndex && /^export\s*\*/m.test(readFileSync(file, 'utf-8'))) {
+      problems.push(`${rel}: a package entry point names what it re-exports, never \`export *\`.`);
+    }
+
     graph.set(rel, targets);
   }
 
@@ -422,6 +486,7 @@ function main() {
   }
 
   problems.push(
+    ...umbrellaProblemsOf(treeDir, packages, files),
     ...cycleProblemsOf(graph, 'Circular dependency'),
     ...cycleProblemsOf(runtimeDeps, 'Circular package dependency'));
 

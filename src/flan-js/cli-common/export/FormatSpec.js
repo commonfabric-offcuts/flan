@@ -1,4 +1,4 @@
-import { FlanArgError } from '@this/flan';
+import { FlanArgError } from '@this/error';
 
 /**
  * The shared grammar of the `--read-format` and `--write-format` option

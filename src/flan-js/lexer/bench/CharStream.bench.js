@@ -1,7 +1,8 @@
 /**
  * Benchmark cases for `CharStream` and the tokenizers over it, by memory: a
  * text that is one long token (a string literal, a run of hex or base64
- * digits, an `int` literal), read as `fvi` reads a file (in 64 KiB chunks,
+ * digits, an `int` literal, an FVJ1 state), each within the implementation's
+ * limits, read as `fvi` reads a file (in 64 KiB chunks,
  * decoded as UTF-8 as they arrive) by the FVAL1, JSON, and FVJ1 parsers,
  * reported as the heap's peak growth while it is read, in bytes per
  * character of the text. A token spans many chunks, so this is what shows
@@ -12,13 +13,35 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import { Fvj1Parser } from '@this/codec-fvj1';
 import { JsonParser } from '@this/codec-json';
+import { FabricInt } from '@this/data-model';
 import { Utf8, Utf8Decoder } from '@this/util';
 
 /** @type {number} How many bytes `fvi` reads at a time. */
 const CHUNK_SIZE = 64 * 1024;
 
-/** @type {number} About how many characters each text is. */
+/**
+ * @type {number} About how many characters each text is, but for an FVJ1
+ * `BigInt@1` state (see {@link BIGINT_UNITS}).
+ */
 const LENGTH = 8 * 1024 * 1024;
+
+/**
+ * @type {string} The hex digits of the largest `int` the implementation
+ * reads, `FabricInt.MAX_BITS` bits of ones, which follow the leading zeros
+ * of the hex `int` literal: zeros are not significant, so they make the
+ * token long without making the `int` too large.
+ */
+const HEX_INT_DIGITS = 'f'.repeat(FabricInt.MAX_BITS / 4);
+
+/**
+ * @type {number} How many times an FVJ1 `BigInt@1` state repeats its unit,
+ * `f39_`, which is the bytes `7f 7f 7f`: as many as keep the `int` within
+ * `FabricInt.MAX_BITS` bits, 23 bits for the first unit and 24 for each
+ * other. A state is minimal, so it cannot be made longer with leading
+ * zeros, as the hex `int` literal is: this text is about 87 thousand
+ * characters, not {@link LENGTH}.
+ */
+const BIGINT_UNITS = Math.floor((FabricInt.MAX_BITS + 1) / 24);
 
 /**
  * Decodes bytes in chunks, as `fvi` reads a file, calling a function as each
@@ -88,11 +111,12 @@ const INPUTS = Object.freeze([
   inputOf('fval1-base64',         Fval1Parser, () => textOf('#base64[', 'AQID', ']')),
   inputOf('fval1-base64-lines',   Fval1Parser, () => textOf('#base64 [', `\n  ${'AQID'.repeat(12)}`, '\n]')),
   inputOf('fval1-hash',           Fval1Parser, () => textOf('#base64[fid1:', 'AQID', ']')),
-  inputOf('fval1-int-hex',        Fval1Parser, () => textOf('0x', 'f', '')),
+  inputOf('fval1-int-hex',        Fval1Parser, () => textOf('0x', '0', HEX_INT_DIGITS)),
   inputOf('json-string',          JsonParser,  () => textOf('"', 'a', '"')),
   inputOf('json-string-escapes',  JsonParser,  () => textOf('"', '\\u00e9', '"')),
   inputOf('fvj1-bytes',           Fvj1Parser,  () => textOf('fvj1:{"/Bytes@1":"', 'AQID', '"}')),
-  inputOf('fvj1-bigint',          Fvj1Parser,  () => textOf('fvj1:{"/BigInt@1":"', 'f39_', '"}'))
+  inputOf('fvj1-bigint',          Fvj1Parser,
+    () => `fvj1:{"/BigInt@1":"${'f39_'.repeat(BIGINT_UNITS)}"}`)
 ]);
 
 /**

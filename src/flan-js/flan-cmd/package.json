@@ -19,6 +19,14 @@
   "dependencies": {
     "@this/cli-common": "*",
     "@this/cli-node": "*",
-    "@this/flan": "*"
+    "@this/codec-fval1": "*",
+    "@this/data-model": "*",
+    "@this/error": "*",
+    "@this/flan": "*",
+    "@this/flan-ast": "*",
+    "@this/flan-exec": "*",
+    "@this/flan-parse": "*",
+    "@this/std-core": "*",
+    "@this/std-print": "*"
   }
 }

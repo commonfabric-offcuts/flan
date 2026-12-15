@@ -1,7 +1,9 @@
-import {
-  FabricDataFormats, FlanArgError, FlanParser, Fval1Parser, ImportSources,
-  PrintFormat, StandardImports, TextPrintSink, ValueFormatter, Vat
-} from '@this/flan';
+import { Fval1Parser } from '@this/codec-fval1';
+import { FlanArgError } from '@this/error';
+import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
+import { FabricDataFormats } from '@this/std-builtins';
+import { PrintFormat, TextPrintSink, ValueFormatter } from '@this/std-print';
 
 /** The vat this file's code is prepared in and evaluated in. */
 const coreVat = new Vat(ImportSources.CORE);

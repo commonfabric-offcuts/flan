@@ -1,12 +1,16 @@
 import { Exit } from '@this/cli-common';
 import {
-  FabricArray, FabricBlob, FabricDataFormat, FabricOutputStream,
-  FabricRecord, FabricString, FabricSymbol, FlanInternalError, IotaFactory,
-  PrintFormat, Utf8
-} from '@this/flan';
+  FabricArray, FabricBlob, FabricRecord, FabricString, FabricSymbol,
+  IotaFactory
+} from '@this/data-model';
+import { FlanInternalError } from '@this/error';
+import { FabricDataFormat } from '@this/std-builtins';
+import { FabricOutputStream } from '@this/std-core';
+import { PrintFormat } from '@this/std-print';
+import { Utf8 } from '@this/util';
 
 import { CommandLine } from '#p/CommandLine';
-import { ResultsSink } from '#p/ResultsSink';
+import { ResultFileSink } from '#p/ResultFileSink';
 
 /**
  * Makes an I/O environment which logs what is done through it, in order:
@@ -53,13 +57,13 @@ function ioOf(events, options = {}) {
  *
  * @param {Array<string>} args The arguments.
  * @param {object} io The I/O environment.
- * @returns {ResultsSink} The sink.
+ * @returns {ResultFileSink} The sink.
  */
 function sinkOf(args, io) {
-  return new ResultsSink(io, CommandLine.parse(args, io), 1000, null);
+  return new ResultFileSink(io, CommandLine.parse(args, io), 1000, null);
 }
 
-describe('ResultsSink', () => {
+describe('ResultFileSink', () => {
   test('opens the output only when asked, and gives the resolved options record', () => {
     const events = [];
     const io     = ioOf(events, { outputs: ['out'] });
@@ -108,7 +112,7 @@ describe('ResultsSink', () => {
     sink.open();
 
     const stream = new FabricOutputStream(
-      new IotaFactory().makeIota('results'), sink);
+      new IotaFactory().makeIota('resultFile'), sink);
     const value  = new FabricArray([new FabricString('x')]);
 
     stream._model_printStr(new FabricString('a\n'));

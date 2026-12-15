@@ -317,11 +317,11 @@ ready. Before then:
   before its initialization is complete.``, problem
   [`ObjectNotReady`](./errors.md#objectnotready) with `static` `true`.
 * The methods every class has work: `op new` (so `new C(...)` in `C`'s own
-  static initialization makes an object), `op instanceof from`, `.name`,
-  and `.superclass`, and the methods every value has, `.objectReady`
-  among them. Anything these run which uses the class's static methods or
-  state, such as a constructor which calls a static method, is refused as
-  above.
+  static initialization makes an object), `op instanceof from`,
+  `.accepts()`, `.assertAccepts()`, `.name`, and `.superclass`, and the
+  methods every value has, `.objectReady` among them. Anything these run
+  which uses the class's static methods or state, such as a constructor
+  which calls a static method, is refused as above.
 * A class whose static initialization fails, by a `throw`, is never ready.
 
 ```console
