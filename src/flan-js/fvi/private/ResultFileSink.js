@@ -14,11 +14,11 @@ import { ResultsOutput } from '#p/ResultsOutput';
 
 /**
  * Where a run of `fvi` writes its results, as a host facility: the print
- * sink of the results stream. The stream itself is an ordinary output stream
+ * sink of the result file. The result file is an ordinary output stream
  * (`FabricOutputStream`, of the class `OutputStream`) made over an instance,
  * as a host's `stdout` is made over its print sink, so that any vat can have
- * a stream bound to the one output; the results are written to the stream as
- * a data format's `write` writes to any stream, through its internal writing
+ * a stream bound to the one output; the results are written to it as a data
+ * format's `write` writes to any stream, through its internal writing
  * interface (`FabricOutputStream#writeValue()`), which comes here.
  *
  * The output (stdout, or the file `--write-to` or `--append-to` names) is
@@ -29,7 +29,7 @@ import { ResultsOutput } from '#p/ResultsOutput';
  * written through ({@link #io}, {@link #output}). Nothing is written before
  * it is open.
  */
-export class ResultsSink {
+export class ResultFileSink {
   /** @type {object} The I/O environment. */
   #io;
 
@@ -112,7 +112,7 @@ export class ResultsSink {
   /**
    * @returns {?number} The terminal's column count, if the output is treated
    * as a terminal and it reports one, or `null` if not: the print sink's
-   * `columns`, which the results stream gives as its own. The output must be
+   * `columns`, which the result file gives as its own. The output must be
    * open.
    */
   get columns() {
@@ -144,7 +144,7 @@ export class ResultsSink {
   /**
    * @returns {boolean} Whether the output is treated as a terminal, by the
    * one determination of that (`TtyOptions#isTerminal()`): the print sink's
-   * `isTerminal`, which the results stream gives as its own. The output must
+   * `isTerminal`, which the result file gives as its own. The output must
    * be open.
    */
   get isTerminal() {
@@ -215,14 +215,14 @@ export class ResultsSink {
     // the program's streams.
     const queryBackground = StreamStyles.backgroundQueryOf(io);
     const toStdout        = (outputPath === '-');
-    const record          = ResultsSink.#printOptionsOf(options, io, output,
+    const record          = ResultFileSink.#printOptionsOf(options, io, output,
       toStdout ? queryBackground : () => output.queryBackground());
     const streamStyles    =
       StreamStyles.forIo(options.tty, io, queryBackground);
     const buffer          = new OutputBuffer(
       (text) => output.write(text), this.#outputBufferSize);
     const bufferedIo      =
-      ResultsSink.#bufferedIoOf(io, buffer, output, this.#stdin);
+      ResultFileSink.#bufferedIoOf(io, buffer, output, this.#stdin);
 
     this.#output     = output;
     this.#buffer     = buffer;
@@ -236,7 +236,7 @@ export class ResultsSink {
 
   /**
    * Writes a string's content as it is: the print sink's `printStr()`, for
-   * the results stream's `printStr()`, among the results.
+   * the result file's `printStr()`, among the results.
    *
    * @param {string} text The text.
    * @param {?PrintTextStyle} style The style, or `null` for plain text.
@@ -247,7 +247,7 @@ export class ResultsSink {
 
   /**
    * Writes a value in a format, followed by a newline: the print sink's
-   * `printValue()`, which a data format's `write()` to the results stream
+   * `printValue()`, which a data format's `write()` to the result file
    * comes to. The `debug` format shows an object's state here
    * (`PrintFormat#withState()`), the host's own rendering being tooling. The
    * value is printed by `ResultsOutput#printValue()` as a result, and so,
@@ -273,7 +273,7 @@ export class ResultsSink {
 
   /**
    * Writes bytes as they are: the print sink's `writeBytes()`, for the
-   * results stream's `writeBytes()`, among the results.
+   * result file's `writeBytes()`, among the results.
    *
    * @param {Uint8Array} bytes The bytes.
    */

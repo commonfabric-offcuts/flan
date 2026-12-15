@@ -111,16 +111,18 @@ ones, if it has any, under names of their own. Such a member is no
 built-in object: each vat makes its own of the module, the first time one of
 its programs imports the source, or imports the source's name from the
 naked `core:` (`import { options } from core:`, or a namespace import of
-`core:` with a reference to `options`), so that the module's functions are
-objects of the vat which calls them, and a vat which never imports them
-never makes them. What the module makes then takes the vat's next
-[sequence numbers](./iota.md#sequence-numbers), as anything made in the
-vat does. They are pure all the same, as
-every `core:` member is: a module imports only the built-in members of
-`core:` sources, and its functions are functions of their arguments,
-conveying no authority. Flan is evaluated only in a vat, so it is a vat
-which has such a member: an import resolution a host makes, to hand to a
-vat, holds the built-in members alone, and the vat adds the rest (see
+`core:` with a reference to `options`), or the first time another module
+which imports what it exports is made (see [Modules](#modules)), so that
+the module's functions are objects of the vat which calls them, and a vat
+which never imports them never makes them. What the module makes then
+takes the vat's next [sequence numbers](./iota.md#sequence-numbers), as
+anything made in the vat does. They are pure all the same, as every
+`core:` member is: a module imports only from the `core:` sources and the
+implementation's internal modules ([`sys:`](#sys)), and is granted nothing,
+so its functions are functions of their arguments, conveying no authority.
+Flan is evaluated only in a vat, so it is a vat which has such a member: an
+import resolution a host makes, to hand to a vat, holds the built-in
+members alone, and the vat adds the rest (see
 [Which context offers which sources](#which-context-offers-which-sources)).
 
 ```console
@@ -169,6 +171,12 @@ export fn isLight(color) => tty.modeOf(color) == LIGHT
 * An import of a module, by name or as a namespace, binds what it exports,
   each vat making its own of the module, as for any source written in Flan
   (above).
+* A module imports as a program does, and may import from another module:
+  the vat makes the other first, if it has not yet, and makes each once,
+  however many import it. A module importing its own source gets the
+  source's built-in members alone, not what it exports itself. Modules may
+  not import from each other in a cycle (`core:a` importing from `core:b`,
+  which imports from `core:a`): such a module fails to load.
 
 The modules so far are the system's ([system
 Flan](../../../src/flan-system/README.md)), each the text of a `core:` or
@@ -199,10 +207,11 @@ program:1:1: Cannot use `export` except at the top level of a module.
 The `sys:` sources are the implementation's **internal modules**, written
 in Flan ([system Flan](../../../src/flan-system/README.md)), each
 <code>sys:<i>module</i></code> a record of what the module exports: the
-implementation's own code, which its own Flan (the programs it runs in vats
-of system Flan, such as `fvi`'s) imports, as a vat of system Flan makes its
-own of each. No user program imports from `sys:`: in a vat of any other
-kind, there is no such source.
+implementation's own code, which its own Flan imports, as a vat makes its
+own of each: the programs it runs in vats of system Flan, such as `fvi`'s,
+and the system's modules, those of `core:` sources too, in any vat. No user
+program imports from `sys:`: in a vat of any kind but system Flan's, no
+program has such a source.
 
 ```console
 $ flan --eval 'import { parse } from sys:options; => parse'
@@ -261,11 +270,11 @@ object-capability model's (see the manual's
 
 * **`fvi` and `flan`** programs may import from every `core:` source.
 * A **system Flan** module (the implementation's own Flan code, a `sys:`
-  source or a `core:` one's module) may import from the built-in members of
-  the `core:` sources only, and is granted nothing: its functions are pure
-  functions of their arguments, and need no capabilities. A **system
-  program** (one the implementation runs in a vat of its own) may import
-  from every `core:` and `sys:` source.
+  source or a `core:` one's module) may import from every `core:` and
+  `sys:` source, in any vat (see [Modules](#modules)), and is granted
+  nothing: its functions are pure functions of their arguments, and need no
+  capabilities. A **system program** (one the implementation runs in a vat
+  of its own) may import from every `core:` and `sys:` source.
 * A program which a program embedding the library runs, in a vat, has the
   `core:` sources and whatever sources the embedder gives. (The resolution
   the embedder makes, to hand the vat, has the built-in `core:` members
