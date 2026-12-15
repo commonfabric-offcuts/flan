@@ -21,8 +21,9 @@ queries for Flan, following the
 * `test/corpus/`: Tree-sitter corpus tests covering Flan constructs.
 * `test/highlight/`: Tree-sitter highlight tests of `queries/highlights.scm`,
   in particular that a name written as a string (`x."op +"(1)`,
-  `{ "a b": 1 }`) or as `#ident("...")` is colored as the name written plainly
-  would be in its place, not as a string.
+  `{ "a b": 1 }`) or as `#ident("...")`, or a tag written as a string
+  (`#"Odd Tag"(1)`, `#quant["a b": 1]`), is colored as the name or tag written
+  plainly would be in its place, not as a string.
 * `build-grammar.sh`: copies the grammar sources into `out/tree-sitter-flan/`
   and runs `tree-sitter generate --abi=14` there.
 * `check-repo-flan.sh`: builds into `out/tree-sitter-flan/`, runs the corpus and

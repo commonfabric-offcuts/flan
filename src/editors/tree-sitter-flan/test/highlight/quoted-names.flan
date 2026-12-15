@@ -40,5 +40,3 @@ const e = p."a\tb" + "a\tb";
 //                     ^ string.escape
 const y = @"a b";
 //          ^ string.special.symbol
-const t = #"x.Y@1"(1);
-//          ^ string

@@ -207,3 +207,40 @@ Strings, symbols, blobs, hashes, quants, pickles, messages, and holes
             name: (quoted_name
               (string_content))
             value: (int_literal)))))))
+
+==================
+Tags written as strings
+==================
+
+[#0x["a b": 0102], #base64["Odd Tag": AQID], #quant["a b": 1], #"Odd Tag" [1], #""(null)]
+
+---
+
+(document
+  (top_value
+    (array_literal
+      (hex_literal
+        (byte_prefix)
+        tag: (quoted_tag
+          (string_content))
+        (hex_digits))
+      (base64_literal
+        (byte_prefix)
+        tag: (quoted_tag
+          (string_content))
+        (base64_digits))
+      (quant_literal
+        (quant_prefix)
+        unit: (quoted_tag
+          (string_content))
+        value: (int_literal))
+      (pickle_literal
+        tag: (quoted_tag
+          (string_content))
+        payload: (pickle_payload
+          (array_literal
+            (int_literal))))
+      (pickle_literal
+        tag: (quoted_tag)
+        payload: (pickle_payload
+          (null_literal))))))

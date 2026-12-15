@@ -19,8 +19,9 @@ files).
 * `test/corpus/`: Tree-sitter corpus tests covering FVAL1 syntax.
 * `test/highlight/`: Tree-sitter highlight tests of `queries/highlights.scm`,
   in particular that a name written as a string (`#."op +"(1)`,
-  `{ "a b": 1 }`) is colored as the name written plainly would be in its
-  place, not as a string.
+  `{ "a b": 1 }`) or a tag written as one (`#"Odd Tag"(1)`,
+  `#quant["a b": 1]`) is colored as the name or tag written plainly would be in
+  its place, not as a string.
 * `build-grammar.sh`: copies the grammar sources into `out/tree-sitter-fval1/`
   and runs `tree-sitter generate --abi=14` there.
 * `check-repo-fval1.sh`: builds into `out/tree-sitter-fval1/`, runs the corpus
