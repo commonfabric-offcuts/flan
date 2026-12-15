@@ -7,7 +7,8 @@ import {
   Block, Call, Class, ClassChecks, ClassRefs, ClassVar, FlanAst,
   FreeVariables, Function as FunctionNode, If, Import, Intrinsics, IsVoid,
   Literal, Loop, Message, Param, Program, StaticRef, Super, SuperConstruct,
-  Throw, Try, UniversalPrelude, VarDef, VarRef, VarSet, VoidWrangler
+  Throw, Try, UniversalPrelude, UnusedBindings, VarDef, VarRef, VarSet,
+  VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -3428,12 +3429,13 @@ export class LanguageParser extends LanguageValueParser {
    * (each an assignment), then the `constructor` the class's text has, if
    * any. A parameter named like an instance variable is renamed (see {@link
    * #PARAM_PREFIX} and {@link #freshName}), and the variable is assigned
-   * from it first thing; so
-   * the AST shows the assignment, and the parameter is an ordinary one. Where
-   * the text has no `constructor`, the constructor takes any arguments, and
-   * passes them all to `super(...)` after the initializers; where the text's
-   * `constructor` calls no `super(...)`, `super()` (with no arguments) is
-   * called after the initializers, before its body.
+   * from it first thing; so the AST shows the assignment, and the parameter
+   * is an ordinary one, which the assignment reads (and so which cannot be
+   * marked `unused`). Where the text has no `constructor`, the constructor
+   * takes any arguments, and passes them all to `super(...)` after the
+   * initializers; where the text's `constructor` calls no `super(...)`,
+   * `super()` (with no arguments) is called after the initializers, before
+   * its body.
    *
    * @param {?FlanFunction} construct The `constructor` the text has, or
    *   `null` if none.
@@ -3442,6 +3444,9 @@ export class LanguageParser extends LanguageValueParser {
    * @param {*} varSpan The span of the initializers, if any.
    * @param {*} classSpan The span of the class statement.
    * @returns {FlanFunction} The constructor.
+   * @throws {FlanSyntaxError} Thrown if a parameter named like an instance
+   *   variable cannot bind it: it is optional and the variable is not, or
+   *   it is marked `unused`.
    */
   #instanceConstructorOf(construct, vars, varInit, varSpan, classSpan) {
     const inits    = (/** @type {Array<*>} */ sets, /** @type {*} */ body,
@@ -3485,6 +3490,12 @@ export class LanguageParser extends LanguageValueParser {
         throw FlanSyntaxError.classRule(`Cannot bind instance variable `
           + `\`${p.name}\` to an optional parameter: declare it `
           + `\`const ?${p.name}\`.`, location(p));
+      } else if (p.unused) {
+        // The assignment of the variable reads the parameter.
+        throw FlanSyntaxError.unusedBinding(UnusedBindings.messageOf({
+          kind: 'markedUsed', what: 'parameter', name: p.name, path: [],
+          span: null
+        }), location(p));
       }
 
       const renamed = LanguageParser.#freshName(
@@ -3493,7 +3504,7 @@ export class LanguageParser extends LanguageValueParser {
       sets.push(VarSet.of(p.name, VarRef.of(renamed, null), null, opt));
 
       return Param.of(renamed, p.paramKind,
-        { key: p.key, doc: p.doc, unused: p.unused, span: p.span });
+        { key: p.key, doc: p.doc, span: p.span });
     });
 
     // Whether the constructor's own expression may produce `void` is checked
