@@ -335,8 +335,8 @@ changes no existing number or case:
 * Then the built-in objects `fileSystem` (`-14`) and `exit` (`-15`, each
   vat's own exit breaker, in its intrinsics).
 * `-16` is unused. It was the number of the function a top-level program
-  emits its results with, which is no built-in object, but a system-made
-  value (below).
+  emits its results with, which is no built-in object, but a value the
+  runtime makes in a vat (below).
 * Then the built-in class `Terminal` (`-17`) and the built-in object
   `terminal` (`-18`), which every host's grant has (a vat made by
   `vats.make` has it only where it is granted it).
@@ -380,8 +380,8 @@ changes no existing number or case:
 
 A built-in capability object made again in another vat, as values cross
 between vats (`VatSides`, in `@this/flan-exec`), keeps its fixed number
-there if that vat has no other object with it, and takes a fresh system-made
-number of that vat's otherwise; the standard streams cross as themselves.
+there if that vat has no other object with it, and takes that vat's next
+number otherwise; the standard streams cross as themselves.
 Each vat's side of crossing (`VatSide`) is found by its `IotaFactory`, and
 holds what stands in it for each object and `iota` of another vat which has
 crossed into it, so that `==` holds across crossings. It also holds, for
@@ -404,32 +404,29 @@ each object class's static `CLASS`, from `FabricClass.define()`. The `core:`
 sources are records, data, and have no numbers.
 
 Every built-in object's `iota` is made by `IotaFactory.builtIn()`, which
-refuses a number which another built-in object has, and a number in the
-system-made range (below), so that a built-in object, which every vat
-shares, never has a number which anything a vat makes has.
+refuses a number which another built-in object has, and one which is not
+negative, so that a built-in object, which every vat shares, never has a
+number which anything a vat makes has.
 
-### System-made values
+### Values the runtime makes
 
-Within a vat, no two `iota`s have the same number, without exception.
-Besides the program's numbers (from `0` up) and the built-in objects'
-(fixed, from `-1` down), a vat has a third range: the **system-made**
-values, which the runtime makes in a vat on its own account, not by
-running any program: a forwarder, an `iota`'s stand-in, or a re-made
-built-in capability, each made as a value crosses into the vat (see
-`VatSides`); `fvi`'s results stream, and the functions `FviRunner`
-grants `fviMain` (`openResultFile` and `noteCurrentSourceFile`); and the
-emit function `PreparedTopLevelProgram` makes, one for each environment it
-runs in.
-Each one made takes the next number of the vat's system-made sequence
-(`IotaFactory#makeSystemIota()`), which counts down from
-`IotaFactory.SYSTEM_FIRST` (`-2^32`), far below the built-in objects'
-numbers, so that the two ranges never meet. Which number a system-made
-value has is not part of the convention: only that it is its own. Making
-one takes none of the program's numbers, so values crossing in, which a
-program cannot foresee, do not shift what the program's own numbers are.
-What a desugaring makes is not system-made: its functions, and a top-level
-program's face and its class, are the program's, and take the program's
-numbers.
+Within a vat, no two `iota`s have the same number, without exception, and
+of two, the one made first has the smaller number, which is the order the
+manual's [sequence numbers](../manual/runtime/iota.md#sequence-numbers)
+promise. A vat has one sequence, from `0` up (`IotaFactory#makeIota()`),
+besides the built-in objects' fixed numbers, from `-1` down. What a
+program makes takes the next number of it, and so does what the runtime
+makes in a vat on its own account, not by running the program's text: a
+forwarder, an `iota`'s stand-in, or a re-made built-in capability, each
+made as a value crosses into the vat (see `VatSides`); `fvi`'s results
+stream, and the functions `FviRunner` grants `fviMain` (`openResultFile`
+and `noteCurrentSourceFile`); the emit function `PreparedTopLevelProgram`
+makes, one for each environment it runs in; what a desugaring makes (its
+functions, and a top-level program's face and its class); and what a
+`core:` module makes, when the vat evaluates it (see the next section).
+So a program's own numbers depend on what the runtime made in its vat
+before them, which is why the manual specifies their order and not the
+numbers themselves.
 
 ## System Flan
 
@@ -505,12 +502,16 @@ In JS:
   built-in members, the same in every vat; its `Intrinsics` nodes are the
   standard set, which behave as a vat's copy but for `iota()` and `exit`,
   which a module does not use; and what it makes as it runs (functions,
-  classes) takes its `iota` from the environment it runs in. A `Vat` adds
+  classes) takes its `iota` from the environment it runs in, the vat's
+  next numbers when it is evaluated. A `Vat` adds
   a `FlanModules` of `core:` to its import resolution
   (`ImportSources.withCoreModules()`), which serves
   <code>core:<i>name</i></code> from it, the module's record joined to the
   built-in one (a module may not export a built-in name), and the naked
-  `core:` with each such source; and, if the resolution it is handed is of
+  `core:` with each such source, each made only as its name is looked up
+  there (`FlanModules`' stand-in for the naked record), so that an import
+  from the naked `core:` evaluates only the modules of the names it
+  imports; and, if the resolution it is handed is of
   system Flan (`ImportSources.SYSTEM`), one of `sys:`
   (`ImportSources.withSysModules()`), which serves
   <code>sys:<i>name</i></code>. Flan is evaluated only in vats, so a

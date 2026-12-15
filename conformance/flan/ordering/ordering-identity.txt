@@ -7,8 +7,8 @@
 #
 
 #
-# Those a program makes count up from 0, so one made earlier is before one
-# made later.
+# A vat numbers the `iota`s it makes in the order it makes them, so one
+# made earlier is before one made later.
 #
 
 iotas.flan:
@@ -23,7 +23,7 @@ const c = intrinsics.iota()
 --
 
 $ fvi --no-read --write-format=compact --load-from=iotas.flan
-[9,10,11]
+[10,11,12]
 [true,true,false,false]
 [false,false,true,true]
 [false,true,false,true]

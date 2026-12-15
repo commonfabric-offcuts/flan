@@ -289,8 +289,10 @@ $ flan --eval '[
 ```
 
 An [identity-bearing object](./README.md#identity-bearing-objects) is
-ordered by sequence number, an object by that of its `iota`. Those made by a
-program count up from `0`, and the built-in ones have negative numbers:
+ordered by sequence number, an object by that of its `iota`: those a vat
+makes in the order it makes them, and the built-in ones, which have
+negative numbers, before them (see
+[sequence numbers](./iota.md#sequence-numbers)):
 
 ```console
 $ fvi --no-read --write-format=compact 'const one = intrinsics.iota()

@@ -71,6 +71,41 @@ describe('a vat\'s `core:` sources written in Flan', () => {
       .toBe(runIn(vat, 'import { parse } from core:options\n=> parse'));
   });
 
+  test('are evaluated from the naked `core:` only as their names are imported', () => {
+    // Each `iota` a module's evaluation makes takes the vat's next number,
+    // so the next one a program makes after its imports shows which
+    // modules they evaluated.
+    const nextAfter = (/** @type {string} */ imports,
+        /** @type {string} */ names) =>
+      runIn(new Vat(ImportSources.CORE),
+        `${imports}\n=> [${names}, intrinsics.iota().sequence]`)
+        .getElseNull(1).value;
+    const alone   = nextAfter('import { json } from core:dataFormats', 'json');
+    const options = nextAfter('import { parse } from core:options', 'parse');
+    const tty     =
+      nextAfter('import { resolvePalette } from core:tty', 'resolvePalette');
+
+    expect(nextAfter('import { dataFormats } from core:', 'dataFormats'))
+      .toBe(alone);
+    expect(nextAfter('import { options } from core:', 'options'))
+      .toBe(options);
+    expect(nextAfter('import { tty } from core:', 'tty')).toBe(tty);
+    expect(nextAfter('import c from core:', 'c.options')).toBe(options);
+    expect(nextAfter('import { options, tty } from core:', '[options, tty]'))
+      .toBe(options + tty - alone);
+  });
+
+  test('number what a module makes from the vat\'s sequence, when it is made', () => {
+    const vat    = new Vat(ImportSources.CORE);
+    const before = runIn(vat, '=> intrinsics.iota()');
+    const made   =
+      runIn(vat, 'import { options } from core:\n=> options[@parse]');
+    const after  = runIn(vat, '=> intrinsics.iota()');
+
+    expect(before.sequence < made.iota.sequence).toBe(true);
+    expect(made.iota.sequence < after.sequence).toBe(true);
+  });
+
   test.each`
     what                       | source
     ${'a module there is not'} | ${'core:nope'}

@@ -448,7 +448,7 @@ export class VatSides {
 
     const name      = /** @type {FabricObject} */ (origin).iota.name;
     const forwarder = new FabricForwarder(
-      to.iotaFactory.makeSystemIota(name), originSide,
+      to.iotaFactory.makeIota(name), originSide,
       (method, args, keywords) =>
         VatSides.call(forwarder, method, args, keywords, to));
 
@@ -482,7 +482,7 @@ export class VatSides {
 
     const sequence = iota.sequence;
 
-    if ((sequence < 0n) && (sequence > IotaFactory.SYSTEM_FIRST)) {
+    if (sequence < 0n) {
       if (!VatSides.isCapabilityNumber(sequence)) {
         // A built-in every vat shares.
         return iota;
@@ -495,7 +495,7 @@ export class VatSides {
       }
     }
 
-    const local = to.iotaFactory.makeSystemIota(iota.name);
+    const local = to.iotaFactory.makeIota(iota.name);
 
     VatSides.#STAND_INS.set(local, { origin: iota, side: from });
 
@@ -552,7 +552,7 @@ export class VatSides {
         return result;
       }
 
-      return to.iotaFactory.makeSystemIota(iota.name);
+      return to.iotaFactory.makeIota(iota.name);
     };
 
     /** @type {BaseFabricValue} */
@@ -609,8 +609,7 @@ export class VatSides {
         local = new FabricVats(newIota(), to.iotaFactory, object.maker);
         to.addExtra(/** @type {FabricVats} */ (local));
       }
-    } else if ((sequence < 0n) && (sequence > IotaFactory.SYSTEM_FIRST)
-        && !fixed) {
+    } else if ((sequence < 0n) && !fixed) {
       // A built-in every vat shares.
       return object;
     } else {

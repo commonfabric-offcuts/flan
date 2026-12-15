@@ -76,7 +76,7 @@ const second = make()
 const shown = first.name ?? "(unnamed)"
 shown'
 [3,3]
-[10,11]
+[11,12]
 "(unnamed)"
 
 $ fvi --write-format=compact 'const it = it[@a]; it; it.length' <<<'{ a: [1, 2] }'

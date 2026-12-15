@@ -150,7 +150,7 @@ const TWO = new FabricInt(2n);
  * @returns {FabricForwarder} The forwarder.
  */
 const forwarderOf = (calls, answer) => new FabricForwarder(
-  new IotaFactory().makeSystemIota('Far'), null,
+  new IotaFactory().makeIota('Far'), null,
   (name, args, keywords) => {
     calls.push([name, args, keywords.size]);
     return answer(name, args);

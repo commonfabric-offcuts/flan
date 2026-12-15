@@ -43,8 +43,8 @@ const e = #ident("emit result")
 --
 
 $ fvi --write-format=compact "$(cat emit.flan)" < values.fval
-[1,9,4,@unnamed]
-[2,10,4,@unnamed]
+[1,10,5,@unnamed]
+[2,11,5,@unnamed]
 --
 
 #

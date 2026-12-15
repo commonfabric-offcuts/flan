@@ -38,11 +38,11 @@ const newVat = () =>
   new Vat(StandardImports.of({ stdout: QUIET_SINK, stderr: QUIET_SINK }));
 
 describe('BuiltIns', () => {
-  test('every built-in object\'s number is its own, above the system-made range', () => {
+  test('every built-in object\'s number is its own, and negative', () => {
     // Make every built-in object and class there is, and every built-in
     // class's metaclass: each `iota` of one is made by
     // `IotaFactory.builtIn()`, which refuses a number of two of them, and one
-    // in the system-made range.
+    // which is not negative.
     BuiltIns.makeHostObjects({
       stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE,
       debugState: true
@@ -70,7 +70,6 @@ describe('BuiltIns', () => {
 
     for (const n of numbers) {
       expect(n).toBeLessThan(0n);
-      expect(n).toBeGreaterThan(IotaFactory.SYSTEM_FIRST);
     }
 
     // As the implementation notes number them: `-1` down to `-78`, but for

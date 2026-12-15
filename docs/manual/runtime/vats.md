@@ -94,7 +94,7 @@ writing a result is the writing's, located by none of the program's text.
 
 The face and its class are the program's, made by its
 [desugaring](../flan/desugaring.md#programs-and-imports), and take the
-program's sequence numbers, before any the program's own text takes. [`fvi`](../fvi/README.md#expressions) runs its program this way, in
+vat's sequence numbers, before any the program's own text takes. [`fvi`](../fvi/README.md#expressions) runs its program this way, in
 a vat of its own, granted the capabilities its page lists, its results
 stream, and the format `--write-format` names.
 

@@ -108,7 +108,7 @@ describe('ResultsSink', () => {
     sink.open();
 
     const stream = new FabricOutputStream(
-      new IotaFactory().makeSystemIota('results'), sink);
+      new IotaFactory().makeIota('results'), sink);
     const value  = new FabricArray([new FabricString('x')]);
 
     stream._model_printStr(new FabricString('a\n'));

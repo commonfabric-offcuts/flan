@@ -18,8 +18,8 @@ import { FlanArgError } from '@this/error';
  * A forwarder, per the manual's page on `vats`: the object which stands, in
  * one vat, for an object of another, which a value crossing between vats
  * holds in its place. It is an object of the vat holding it, with an `iota`
- * of that vat's own (a system-made one, named as the object it stands for
- * is), and of the class `Forwarder`. It answers the methods every object
+ * of that vat's own (named as the object it stands for is), and of the
+ * class `Forwarder`. It answers the methods every object
  * has itself (its `iota`, its class, equality, and the rest), but for the
  * defaults which a class a program defines may override (`op as`, and for
  * a class, `op as from`); every other method call, a call of it included,

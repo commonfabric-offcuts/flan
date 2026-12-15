@@ -44,14 +44,15 @@ $ flan --eval "$(cat child.flan data.flan)"
 
 #
 # A function crosses as a forwarder: an object of the vat it crosses into,
-# of class `Forwarder`, with an `iota` of that vat's own, named as the
+# of class `Forwarder`, with an `iota` of that vat's own, made as it
+# crosses (and so less than one the vat makes later), named as the
 # function is. A call of it, a cross-vat call, runs the function in its own
 # vat: its arguments and its result cross as values do, and the `iota`s it
 # makes are of its own vat's count.
 #
 
 forwarderChild.flan:
-=> [f(20), f.class.name, f.iota.name, f.iota.sequence < 0, f.type]
+=> [f(20), f.class.name, f.iota.name, f.iota :<: intrinsics.iota(), f.type]
 --
 
 forwarder.flan:
@@ -85,7 +86,7 @@ $ flan --eval "$(cat child.flan childFunction.flan)"
     4
   ],
   @Forwarder,
-  2
+  3
 ]
 --
 
@@ -273,13 +274,13 @@ $ flan --eval "$(cat child.flan callback.flan)"
 
 #
 # An `iota` crosses as a stand-in: an `iota` of the receiving vat's own,
-# named as the original is, which is the original again when it crosses
-# back.
+# made as it crosses, named as the original is, which is the original again
+# when it crosses back.
 #
 
 iotas.flan:
 const mine = intrinsics.iota()
-const f = child("fn main() => fn (i) => [i, i.sequence < 0, i == i]")
+const f = child("fn main() => fn (i) => [i, i :<: intrinsics.iota(), i == i]")
 const r = f(mine)
 => [r[0] == mine, r[1], r[2], f(stdout.iota)[0] == stdout.iota]
 --
@@ -302,7 +303,8 @@ $ flan --eval "$(cat child.flan iotas.flan)"
 
 messagesChild.flan:
 fn main() => fn (m) => [
-  m, m.args[0].class.name, m.keywords[@k].class.name, m.args[1].sequence < 0
+  m, m.args[0].class.name, m.keywords[@k].class.name,
+  m.args[1] :<: intrinsics.iota()
 ]
 --
 
@@ -349,7 +351,7 @@ from the vat
 
 fileStreamChild.flan:
 o.printStr("through a stream made again\n")
-=> [o, o.iota.sequence < 0, o.class.name]
+=> [o, o.iota :<: intrinsics.iota(), o.class.name]
 --
 
 fileStream.flan:
@@ -495,7 +497,7 @@ $ flan --eval "$(cat child.flan shared.flan)"
 #
 
 intrinsicsInChild.flan:
-=> [i.class.name, i :==: intrinsics, i.iota().sequence < 0,
+=> [i.class.name, i :==: intrinsics, i.iota() :<: intrinsics.iota(),
   intrinsics.iota().sequence]
 --
 
@@ -510,7 +512,7 @@ $ flan --eval "$(cat child.flan read.flan intrinsicsIn.flan)"
     @Forwarder,
     false,
     true,
-    2
+    5
   ],
   5
 ]
@@ -519,7 +521,8 @@ $ flan --eval "$(cat child.flan read.flan intrinsicsIn.flan)"
 intrinsicsOut.flan:
 const i = child("=> intrinsics")
 => [i.class.name, i :==: intrinsics,
-  i.iota.sequence :==: intrinsics.iota.sequence, i.iota().sequence < 0]
+  i.iota.sequence :==: intrinsics.iota.sequence,
+  i.iota() :<: intrinsics.iota()]
 --
 
 $ flan --eval "$(cat child.flan intrinsicsOut.flan)"

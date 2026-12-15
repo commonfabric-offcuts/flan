@@ -421,5 +421,5 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   uses: a number is added to one which is. What the desugaring adds is
   ordinary code of the program: each function it makes (such as the init
   function and the emit function), the face's class, and the face take
-  [`iota`s](../runtime/iota.md) of the program's sequence, as anything the
-  program makes does.
+  [`iota`s](../runtime/iota.md#sequence-numbers) of the vat's sequence, as
+  anything the program makes does.

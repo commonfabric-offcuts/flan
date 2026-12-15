@@ -21,18 +21,14 @@ describe('IotaFactory', () => {
     expect(two.makeIota().sequence).toBe(0n);
   });
 
-  test('`makeSystemIota()` counts down from `SYSTEM_FIRST`, apart from the program\'s', () => {
+  test('`makeIota()` gives a name, and counts on in one sequence', () => {
     const factory = new IotaFactory();
-    const first   = factory.makeSystemIota('emit');
-    const second  = factory.makeSystemIota();
+    const first   = factory.makeIota();
+    const named   = factory.makeIota('emit');
 
-    expect(first.sequence).toBe(IotaFactory.SYSTEM_FIRST);
-    expect(first.name).toBe('emit');
-    expect(second.sequence).toBe(IotaFactory.SYSTEM_FIRST - 1n);
-    expect(second.name).toBeNull();
-    expect(factory.makeIota().sequence).toBe(0n);
-    expect(first).not.toBe(second);
-    expect(first.equals(second)).toBe(false);
+    expect(named.name).toBe('emit');
+    expect(named.sequence).toBe(first.sequence + 1n);
+    expect(factory.makeIota().sequence).toBe(named.sequence + 1n);
   });
 
   describe('builtIn()', () => {
@@ -51,8 +47,6 @@ describe('IotaFactory', () => {
       sequence
       ${0n}
       ${5n}
-      ${IotaFactory.SYSTEM_FIRST}
-      ${IotaFactory.SYSTEM_FIRST - 1n}
     `('refuses $sequence, which is not a built-in number', ({ sequence }) => {
       expect(() => IotaFactory.builtIn(sequence, 'x')).toThrow();
     });

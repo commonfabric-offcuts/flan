@@ -203,9 +203,11 @@ export class SystemFlan {
    * @throws {FlanInternalError} Thrown if the module fails to load.
    */
   static module(name) {
+    // A `sys:` source's record is a `record`, as every source's but the
+    // naked `core:`'s is.
     const result = SystemFlan.NAMES.includes(name)
-      ? SystemFlan.#vatOf().importSources.recordElseNull(
-        `${ImportSources.SYS_SCHEME}:${name}`)
+      ? /** @type {?FabricRecord} */ (SystemFlan.#vatOf().importSources
+        .recordElseNull(`${ImportSources.SYS_SCHEME}:${name}`))
       : null;
 
     if (result === null) {
@@ -280,9 +282,11 @@ export class SystemFlan {
    * @throws {FlanArgError} Thrown if there is no such source.
    */
   static coreSource(name) {
+    // Not the naked `core:`, so the record is a `record`.
     const record = (name === '')
       ? null
-      : SystemFlan.#vatOf().importSources.recordElseNull(`core:${name}`);
+      : /** @type {?FabricRecord} */ (SystemFlan.#vatOf().importSources
+        .recordElseNull(`core:${name}`));
 
     if (record === null) {
       throw FlanArgError.mustBe('name', 'the name of a `core:` source');
