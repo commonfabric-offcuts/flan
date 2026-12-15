@@ -960,16 +960,10 @@ export class AstReader {
         }
 
         // A `Param` with no name is a placeholder, which takes an argument
-        // and binds nothing: no optional one, and none documented or marked
-        // unused.
+        // and binds nothing: none documented or marked unused.
         const name = (get('name') === null) ? null : symbol('name');
 
-        if ((name === null) && ((kind === 'opt') || (kind === 'optKeyword'))) {
-          throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('kind')),
-            'one of `@required`, `@rest`, `@keyword`, and `@keywordRest` '
-            + '(a `Param` with no `name` is no optional one)',
-            `\`@${kind}\``);
-        } else if ((name === null) && (get('doc') !== null)) {
+        if ((name === null) && (get('doc') !== null)) {
           throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('doc')),
             'no such field (only a named `Param` has a doc comment)',
             AstReader.#got(req('doc')));

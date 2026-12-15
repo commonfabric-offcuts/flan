@@ -31,8 +31,7 @@ other means. Before it is evaluated, the value is checked against the
   `Program`'s `body`, to one of its namespace imports' names, which are no
   values (``At `body`: Cannot use namespace `<name>` as a value; ...``); a
   function's parameters in their order, no name or keyword twice, and a
-  placeholder (a `Param` with no `name`) not `@opt` or `@optKeyword`, with
-  no `doc`; a `Try`'s `handler` or `finally`, and its `catchParam` (a
+  placeholder (a `Param` with no `name`) with no `doc`; a `Try`'s `handler` or `finally`, and its `catchParam` (a
   `@required` `Param` with a `name` and no `doc`) only with a `handler`; a
   `Message`'s `keywords` in pairs, no keyword twice; a `Program`'s
   `exports` each a `const`, function, or class its `body` defines at its top

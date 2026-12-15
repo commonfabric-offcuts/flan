@@ -107,10 +107,10 @@ keywordRest    ::= "unused"? "..." ":" name | "..." ":" "-"
 positionals    ::= param ("," param)* ("," restParam)?
                  | restParam
 restParam      ::= "unused"? "..." name | "..." "-"
-param          ::= "unused"? "?"? name | "-"
+param          ::= "unused"? "?"? name | "?"? "-"
 keywordParam   ::= "unused"? memberName ":" "?"? name
                  | "unused"? ":" "?"? name
-                 | memberName ":" "-"
+                 | memberName ":" "?"? "-"
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
 conjunct       ::= comparison | operand
@@ -278,8 +278,8 @@ ending its line; and a `docLine` is a content line, of any characters but a
 line break and a control character other than tab, with its line break. A
 `---` is always a `docComment`'s opening, never `prefixOp`s or a sign. A
 `docComment` may stand before a parameter (a `param`, a `restParam`, a
-`keywordParam`, or a `keywordRest`), but a placeholder (`-`); before a `member`, but a
-`constructor` or a `static block`; before a statement which is a
+`keywordParam`, or a `keywordRest`), but a placeholder (`-`); before a
+`member`, but a `constructor` or a `static block`; before a statement which is a
 `declaration`, a `functionStmt`, or a `classStmt`, `unused` or not, or a
 `moduleStmt` with `export`, at the top of a program or in a `block`; and
 first in a program, with a blank line after it. It

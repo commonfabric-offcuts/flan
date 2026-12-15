@@ -117,17 +117,18 @@ takes what a parameter of its form takes, and binds nothing, so nothing can
 read it:
 
 * `-`, a required parameter, any number of times (`fn (-, -, z) => z`);
+* `?-`, an optional parameter, which the call may give or leave out;
 * `...-`, the rest parameter, which takes and ignores the positional
   arguments after the others;
 * <code><i>keyword</i>: -</code>, a keyword parameter, whose keyword the call
-  must give;
+  must give, and <code><i>keyword</i>: ?-</code>, an optional one, whose
+  keyword the call may give or leave out;
 * `...: -` (or `...:-`), the keyword rest parameter, which takes and ignores
   the keywords no other keyword parameter takes.
 
-A placeholder is not optional (`?-` and <code><i>keyword</i>: ?-</code> are
-syntax errors), is not marked `unused` (it binds nothing to be unused), and
-has no doc comment; and the shorthand `:-` is no keyword parameter, since it
-names no keyword. `-` is a placeholder only in a list of parameters: a
+A placeholder is not marked `unused` (it binds nothing to be unused) and
+has no doc comment; and the shorthand `:-` (or `:?-`) is no keyword
+parameter, since it names no keyword. `-` is a placeholder only in a list of parameters: a
 `catch`, which binds a name or none (`catch { ... }`), has none, and an
 argument (`f(-, x)`) is no placeholder.
 
@@ -145,14 +146,17 @@ const firstOf = fn (x, ...-) => x
 firstOf(1, 2, 3)
 const sized = fn (size: s, ...: -) => s
 sized(size: 4, color: @red)
+const maybe = fn (x, ?-, size: ?-) => x
+[maybe(1), maybe(1, 2, size: 3)]
 const keyed = fn (-, key: -) => @ok
 keyed(1, key: 2)
 keyed(1)'
 [11,21]
 1
 4
+[1,1]
 @ok
-program:8:1-8: Function requires the keyword argument `key`.
+program:10:1-8: Function requires the keyword argument `key`.
 ```
 
 ## Keyword arguments
@@ -377,10 +381,10 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   as a name (a computed keyword is no error). Located at the second one; in
   FVAL1's [message](../data-model/message.md#fval1-syntax), whose arguments
   are a call's, at the message's `#`.
-* ``Cannot mark the placeholder parameter `-` optional, `unused`, or
-  documented: it binds nothing.`` -- A [placeholder
-  parameter](#placeholder-parameters) with a `?` (`?-`, `k: ?-`), the word
-  `unused`, or a doc comment before it. Located at the first of them.
+* ``Cannot mark the placeholder parameter `-` `unused` or document it: it
+  binds nothing.`` -- A [placeholder parameter](#placeholder-parameters)
+  with the word `unused` or a doc comment before it. Located at the first of
+  them.
 * ``Cannot put a positional argument after a keyword argument.`` -- A call
   with a positional argument (an expression, a spread, or an optional
   argument) after one of its [keyword

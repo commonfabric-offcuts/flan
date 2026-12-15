@@ -1535,15 +1535,14 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * A placeholder parameter, `-`, marked as only a parameter with a name may
-   * be: optional (`?-`, `k: ?-`), unused (`unused -`), or documented (a doc
-   * comment before it).
+   * be: unused (`unused -`), or documented (a doc comment before it).
    *
    * @param {object} location Where (the mark).
    * @returns {FlanSyntaxError} The error.
    */
   static placeholderParameterMarked(location) {
     return new FlanSyntaxError(
-      'Cannot mark the placeholder parameter `-` optional, `unused`, or documented: it binds nothing.',
+      'Cannot mark the placeholder parameter `-` `unused` or document it: it binds nothing.',
       location);
   }
 

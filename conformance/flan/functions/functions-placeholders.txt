@@ -1,10 +1,10 @@
 #
 # Placeholder parameters: `-` in place of a parameter's name takes what a
 # parameter of its form takes and binds nothing, so it is neither read nor
-# marked `unused`. Its forms: `-` (any number of times), `...-`, `k: -`, and
-# `...: -` (or `...:-`); in any function, a method and a constructor
-# included. A placeholder is never optional, `unused`, or documented; `-`
-# is no argument, no catch name, and no shorthand keyword parameter.
+# marked `unused`. Its forms: `-` (any number of times), `?-`, `...-`,
+# `k: -`, `k: ?-`, and `...: -` (or `...:-`); in any function, a method and
+# a constructor included. A placeholder is never `unused` or documented;
+# `-` is no argument, no catch name, and no shorthand keyword parameter.
 #
 # Style departure: a function is bound with `const` (`const f = fn ...`)
 # where a function expression is what a case shows, rather than written as a
@@ -35,6 +35,36 @@ $ fvi --no-read --write-format=compact 'const first = fn (x, ...-) => x; first(1
 1
 1
 @none
+--
+
+#
+# An optional placeholder takes its argument if the call gives one, and
+# binds nothing either way.
+#
+
+$ fvi --no-read --write-format=compact 'const f = fn (x, ?-) => x; f(1); f(1, 2); f(1, 2, 3)'
+1
+1
+--
+stderr:
+program:1:43-52: Function takes 1 or 2 arguments; got 3.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'const f = fn (x, size: ?-) => x; f(1); f(1, size: 2); f(1, color: 3)'
+1
+1
+--
+stderr:
+program:1:55-68: Function takes no keyword argument `color`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'const f = fn (?-, ?-, ...r) => r; f(); f(1, 2, 3); fn g(-, ?-, k: ?-, ...: -) => @ok; g(1); g(1, 2, k: 3, j: 4)'
+[]
+[3]
+@ok
+@ok
 --
 
 #
@@ -102,35 +132,21 @@ program:1:16: Unused parameter `i`: use it, or mark it `unused`.
 exit 2
 
 #
-# Errors: a placeholder marked optional, `unused`, or documented; the
+# Errors: a placeholder marked `unused` or documented; the
 # shorthand `:-`; `-` as an argument, and as a catch name.
 #
-
-$ fvi --no-read 'fn (?-) => 1'
---
-stderr:
-program:1:5: Cannot mark the placeholder parameter `-` optional, `unused`, or documented: it binds nothing.
---
-exit 2
-
-$ fvi --no-read 'fn (k: ?-) => 1'
---
-stderr:
-program:1:8: Cannot mark the placeholder parameter `-` optional, `unused`, or documented: it binds nothing.
---
-exit 2
 
 $ fvi --no-read 'fn (unused -) => 1'
 --
 stderr:
-program:1:5: Cannot mark the placeholder parameter `-` optional, `unused`, or documented: it binds nothing.
+program:1:5: Cannot mark the placeholder parameter `-` `unused` or document it: it binds nothing.
 --
 exit 2
 
 $ fvi --no-read 'fn (unused ...: -) => 1'
 --
 stderr:
-program:1:5: Cannot mark the placeholder parameter `-` optional, `unused`, or documented: it binds nothing.
+program:1:5: Cannot mark the placeholder parameter `-` `unused` or document it: it binds nothing.
 --
 exit 2
 
@@ -148,7 +164,7 @@ f(2)
 $ flan doc.flan
 --
 stderr:
-doc.flan:2:3: Cannot mark the placeholder parameter `-` optional, `unused`, or documented: it binds nothing.
+doc.flan:2:3: Cannot mark the placeholder parameter `-` `unused` or document it: it binds nothing.
 --
 exit 1
 
@@ -194,7 +210,7 @@ exit 2
 #
 # In the AST, a placeholder is a `Param` with no `name`. One read as data
 # takes its argument as one parsed does; one with no `name` may not be
-# optional, documented, or marked unused, nor a `Try`'s `catchParam`.
+# documented or marked unused, nor a `Try`'s `catchParam`.
 #
 
 $ flan --debug-ast --eval '(fn (-, ...-, k: -, ...: -) => 1)'
@@ -255,12 +271,9 @@ $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { t
 2
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 { kind: @opt }], expr: #core.flan.ast.Literal@1 { value: 1 } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 { kind: @opt }, #core.flan.ast.Param@1 { kind: @optKeyword, key: @k }], expr: #core.flan.ast.Literal@1 { value: 1 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 2 }], keywords: [@k, #core.flan.ast.Literal@1 { value: 3 }] } } }'
+1
 --
-stderr:
-program: At `body.params[0].kind`: Expected one of `@required`, `@rest`, `@keyword`, and `@keywordRest` (a `Param` with no `name` is no optional one); got `@opt`.
---
-exit 1
 
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 { kind: @required, doc: "x" }], expr: #core.flan.ast.Literal@1 { value: 1 } } }'
 --

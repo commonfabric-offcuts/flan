@@ -16,9 +16,8 @@ binds it to, by its `kind`, is on the `Function`'s page.
 
 * `name`: the name the parameter binds. Absent for a
   [placeholder](../functions.md#placeholder-parameters), `-`, which binds
-  nothing: a `Function`'s parameter of kind `@required`, `@rest`,
-  `@keyword`, or `@keywordRest`, with no `doc` and no `unused`. A `Try`'s
-  `catchParam` always has one.
+  nothing: a `Function`'s parameter of any kind, with no `doc` and no
+  `unused`. A `Try`'s `catchParam` always has one.
 * `kind`: the parameter's kind. A shorthand, `:k` or `:?k`, is a `@keyword` or
   `@optKeyword` whose `name` and `key` are the same.
 * `key`: for `@keyword` and `@optKeyword` only, the keyword.
@@ -30,5 +29,5 @@ binds it to, by its `kind`, is on the `Function`'s page.
   e)`), whose name nothing reads.
 
 Its [span](./spans.md) covers its whole form, `?x`, `...xs`, `k: ?v`, `:k`,
-`...: kws`, or a placeholder's (`-`, `...-`, `k: -`, `...: -`), but not the
-word `unused` or a doc comment before it.
+`...: kws`, or a placeholder's (`-`, `?-`, `...-`, `k: -`, `k: ?-`,
+`...: -`), but not the word `unused` or a doc comment before it.

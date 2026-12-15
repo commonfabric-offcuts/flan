@@ -41,9 +41,8 @@ import { AstPayload } from '#p/AstPayload';
  *
  * A parameter with no name is a placeholder, written `-`: it takes its
  * argument (or, as a rest one, its arguments) as a named one of its kind
- * does, and binds nothing. Only a function's parameter of kind `required`,
- * `rest`, `keyword`, or `keywordRest` may be one, with no doc comment and no
- * mark of being unused.
+ * does, and binds nothing. A function's parameter of any kind may be one,
+ * with no doc comment and no mark of being unused.
  *
  * As a value, it is the pickle `core.flan.ast.Param@1 { name?, kind, key?,
  * doc?, unused? }`, whose `name`, `kind`, and `key` are `symbol`s, whose
@@ -92,11 +91,9 @@ export class Param extends FabricPickle {
       throw FlanArgError.mustBe('name', 'string or null');
     } else if (!Param.#KINDS.has(paramKind)) {
       throw FlanArgError.mustBeOneOf('paramKind', [...Param.#KINDS]);
-    } else if ((name === null)
-        && ((paramKind === 'opt') || (paramKind === 'optKeyword')
-          || (doc !== null) || unused)) {
+    } else if ((name === null) && ((doc !== null) || unused)) {
       throw FlanArgError.mustBe('name',
-        'a string for an optional, documented, or unused parameter');
+        'a string for a documented or unused parameter');
     } else if (isKeyword ? (typeof key !== 'string') : (key !== null)) {
       throw FlanArgError.mustBe('options.key',
         'a string for a keyword parameter, and `null` for any other');

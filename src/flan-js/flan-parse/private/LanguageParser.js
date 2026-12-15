@@ -2761,8 +2761,7 @@ export class LanguageParser extends LanguageValueParser {
    * identifier for a required parameter, `?` and an identifier for an
    * optional one, which follows the required ones, or `...` and an
    * identifier for the rest parameter, which is last; and in place of the
-   * identifier of any but an optional one, the placeholder `-`, which binds
-   * nothing), and then either a
+   * identifier, the placeholder `-`, which binds nothing), and then either a
    * block or `=>` and an expression, on the same line as the `)` where a
    * line break ends a statement. A `{` there begins a block, never a record.
    * The function is marked as standing bare, which parentheses around it
@@ -2811,7 +2810,7 @@ export class LanguageParser extends LanguageValueParser {
       let token = this._prot_next();
 
       // A parameter's doc comment, which it carries if the text is kept, and
-      // its mark of being unused, if it has one; and the first such mark,
+      // its mark of being unused, if it has one; and the first of them,
       // which a placeholder may not have.
       /** @type {{ doc?: string, unused?: boolean }} */
       let docOf = {};
@@ -2935,10 +2934,6 @@ export class LanguageParser extends LanguageValueParser {
       const isRest     = token.isPunctuation('...');
       const isOpt      = !isRest && token.isPunctuation('?');
       const paramStart = token.position;
-
-      if (isOpt) {
-        mark ??= token;
-      }
 
       if (isRest || isOpt) {
         token = this._prot_next();
@@ -4163,8 +4158,8 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Parses a keyword parameter, if the given token begins one: `<key>:` (the
    * key a `memberName`, see {@link #memberNameFrom}) and then the name it
-   * binds, or `?` and the name for an optional one, or the placeholder `-`,
-   * which binds nothing (where
+   * binds (or the placeholder `-`, which binds nothing), or `?` and the
+   * name (or `-`) for an optional one (where
    * the `:` may be written right after the key, where it tokenizes as a
    * format prefix would); or one of the shorthands `:<name>` and `:?<name>`,
    * for `<name>: <name>` and `<name>: ?<name>`. If the token begins none,
@@ -4175,7 +4170,6 @@ export class LanguageParser extends LanguageValueParser {
    *   namePosition: number }} The keyword parameter (with where its name
    *   is; its name `null` for a placeholder), or `null` if the token begins
    *   none.
-   * @throws {FlanSyntaxError} Thrown if the placeholder is marked optional.
    */
   #keywordParameterFrom(token) {
     let key = null;
@@ -4195,17 +4189,17 @@ export class LanguageParser extends LanguageValueParser {
       key = this.#memberNameFrom(token);
     }
 
-    const optToken  = this._prot_consumePunctuation('?');
+    const opt       = (this._prot_consumePunctuation('?') !== null);
     const nameToken = this._prot_next();
     // A shorthand's name is its key, so it has no placeholder.
     const name      = (key === null)
       ? this.#bindingNameOf(nameToken)
-      : this.#paramNameOf(nameToken, optToken);
+      : this.#paramNameOf(nameToken, null);
 
     return {
       key:  key ?? /** @type {string} */ (name),
       name,
-      opt:  (optToken !== null),
+      opt,
       namePosition: nameToken.position
     };
   }
@@ -4231,12 +4225,11 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Gets the name a parameter binds, whose token has just been read, as
    * {@link #bindingNameOf} does; or `null` for the placeholder `-`, which
-   * binds nothing, and so has no mark of an optional, unused, or documented
-   * parameter.
+   * binds nothing, and so has no mark of an unused or documented parameter.
    *
    * @param {Token} token The name's first token.
-   * @param {?Token} mark The parameter's first mark (its doc comment, the
-   *   word `unused`, or its `?`), or `null` for none.
+   * @param {?Token} mark The parameter's first mark (its doc comment or the
+   *   word `unused`), or `null` for none.
    * @returns {?string} The name, or `null` for the placeholder.
    * @throws {FlanSyntaxError} Thrown if the placeholder is marked.
    */

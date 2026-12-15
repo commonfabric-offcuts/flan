@@ -46,7 +46,10 @@ export class FunctionExec {
    */
   #required;
 
-  /** @type {ReadonlyArray<string>} The optional parameters' names. */
+  /**
+   * @type {ReadonlyArray<?string>} The optional parameters' names, `null`
+   * for a placeholder.
+   */
   #opt;
 
   /** @type {boolean} Whether there is a rest parameter. */
@@ -113,10 +116,8 @@ export class FunctionExec {
     this.#name     = name;
     this.#required = Object.freeze(
       params.filter((p) => (p.paramKind === 'required')).map((p) => p.name));
-    // An optional parameter is never a placeholder.
     this.#opt = Object.freeze(
-      params.filter((p) => (p.paramKind === 'opt'))
-        .map((p) => /** @type {string} */ (p.name)));
+      params.filter((p) => (p.paramKind === 'opt')).map((p) => p.name));
     this.#hasRest  = (restParam !== undefined);
     this.#rest     = restParam?.name ?? null;
     this.#keywords = Object.freeze(params
@@ -225,11 +226,14 @@ export class FunctionExec {
       }
 
       for (let i = 0; i < opt.length; i++) {
-        const at = required.length + i;
+        const paramName = opt[i];
+        const at        = required.length + i;
 
-        callEnv = (at < args.length)
-          ? callEnv.with(opt[i], args[at])
-          : callEnv.withVoid(opt[i]);
+        if (paramName !== null) {
+          callEnv = (at < args.length)
+            ? callEnv.with(paramName, args[at])
+            : callEnv.withVoid(paramName);
+        }
       }
 
       if (rest !== null) {
