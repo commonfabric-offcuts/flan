@@ -31,7 +31,10 @@ export class VatSide {
   /** @type {IotaFactory} The vat's maker of `iota`s. */
   #iotaFactory;
 
-  /** @type {?Vat} The vat, once it says so; `null` before (or for none). */
+  /**
+   * @type {?Vat} The vat, once it says so; `null` before (or for none), and
+   * once it has ended.
+   */
   vat = null;
 
   /**
@@ -41,11 +44,13 @@ export class VatSide {
   handle = null;
 
   /**
-   * @type {Map<BaseFabricValue, BaseFabricValue>} What stands in this vat
-   * for each object or `iota` of another vat which has crossed into it: a
-   * forwarder, an object made again, or a stand-in `iota`.
+   * @type {WeakMap<BaseFabricValue, BaseFabricValue>} What stands in this
+   * vat for each object or `iota` of another vat which has crossed into it:
+   * a forwarder, an object made again, or a stand-in `iota`. Weak, so that
+   * an object nothing else holds, such as one of a vat which has ended, is
+   * not kept alive by having crossed.
    */
-  #locals = new Map();
+  #locals = new WeakMap();
 
   /**
    * @type {Map<bigint, FabricIota>} The `iota` this vat holds for each fixed
@@ -112,7 +117,7 @@ export class VatSide {
    * Forgets what this vat holds of other vats, as its ending does.
    */
   clear() {
-    this.#locals.clear();
+    this.#locals = new WeakMap();
     this.#extras.length = 0;
   }
 
