@@ -1100,8 +1100,9 @@ against each value and writing each result compact (`fvi-fval1-compact`) or
 indented (`fvi-fval1-indented`), each made whole and then written, and the
 same written as it is made (`--incremental-writes=on`; `fvi-incremental-compact`
 and `fvi-incremental-indented`, named apart so that a `--warm` or `--only` of
-`fval1-` does not run them beside the others), timing all of `fvi`'s work but
-the system calls.
+`fval1-` does not run them beside the others), and each written compact and
+styled, in color, as `fvi` writes to a terminal (`fvi-styled-compact`),
+timing all of `fvi`'s work but the system calls.
 Hashing with `.hash(@fid1)` (`@this/hash-fid1`, as `hash-fid1`) is another, timed
 over the values read back from compact FVAL1 (whose megabytes it reports),
 each value of a stream hashed on its own, as `fvi` hashes them; and hashing

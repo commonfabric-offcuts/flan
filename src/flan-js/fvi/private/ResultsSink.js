@@ -81,7 +81,9 @@ export class ResultsSink {
 
   /**
    * @type {?ValuePrinter} The printer for {@link #lastFormat}: one printer
-   * prints every value written in one format, as a `ValuePrinter` is made to.
+   * prints every value written in one format, as a `ValuePrinter` is made to,
+   * and in any format the same as that one (`PrintFormat#sameAs()`), as each
+   * write of a data format makes its format anew.
    */
   #lastPrinter = null;
 
@@ -260,7 +262,7 @@ export class ResultsSink {
   printValue(value, format) {
     const results = this.#openResults();
 
-    if (format !== this.#lastFormat) {
+    if (!this.#lastFormat?.sameAs(format)) {
       this.#lastPrinter = new ValuePrinter(format.withState());
       this.#lastFormat  = format;
     }
