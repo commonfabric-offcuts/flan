@@ -12,10 +12,12 @@ other means. Before it is evaluated, the value is checked against the
 * Each field holds what its type in the shape says, an `array` with no
   holes where that is an array, and a `Function` or a `Class` in a block's
   `funcs` with a `name`. A `Program` stands only at the root.
-* An optional field which says "absent, or `true`" (a `VarDef`'s `opt` and
-  `mutable`, a `VarSet`'s `opt`, a `Class`'s `final` and its instance
-  variables' `opt`) is absent or `true`, never `false`; and one
-  which is "not present if there are none" (a program's `imports`, a
+* An optional field which says "absent, or `true`" (a `VarDef`'s `opt`,
+  `mutable`, and `unused`, a `VarSet`'s `opt`, a `Block`'s `resultOpt`, a
+  `Function`'s `resultOpt` and `unused`, a `Param`'s `unused`, a `Class`'s
+  `final` and `unused`, and a `ClassVar`'s `opt`, `mutable`, `memberClass`,
+  and `unused`) is absent or `true`, never `false`; and one which is "not
+  present if there are none" (a program's `imports` and `exports`, a
   block's `vars` and `funcs`, a `Message`'s `keywords`, a namespace import's
   `bindings`, a `Class`'s `instanceVars`, `instanceMethods`,
   `instanceFuncs`, `staticVars`, `staticMethods`, and `staticFuncs`) is

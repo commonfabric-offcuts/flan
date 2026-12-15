@@ -55,7 +55,7 @@ binding        ::= name | memberName ":" name
 source         ::= identifier ":" identifier?
 statement      ::= declaration | assignment | functionStmt | classStmt
                  | "unused" (declaration | functionStmt | classStmt)
-                 | expression | "?" operand
+                 | expression
 declaration    ::= ("const" | "let") "?"? name "=" expression
                  | "let" "?" name
 assignment     ::= name "=" (expression | "?" operand)
@@ -194,12 +194,11 @@ form. A `?` after a `postfixed` is the conditional's when the token after
 it can begin an `operand`, and otherwise the presence test of
 `postfixed "?"`; `??` is one token, so a test of a test is written with a
 space or parentheses (`a? ?`, `(a?)?`). In each `"?" operand` (a
-`statement`, a `result`, an `arg`, an `element`, or a `property`'s
-value), the `operand` stands alone, so that a binary operator or a
-conditional there needs parentheses; it is in a position which
-[accepts `void`](./evaluation.md#producing-void), and which of `op []` and `op
-?[]` a
-`postfixed "[" key "]"` calls is as that section states. In a slice form,
+`result`, an `assignment`'s value, an `arg`, a `keywordArg`'s value, an
+`element`, an `indexed` entry's value, a `property`'s value, or a
+`templateHole`'s), the `operand` stands alone, so that a binary operator or
+a conditional there needs parentheses; it is in a position which
+[accepts `void`](./evaluation.md#producing-void). In a slice form,
 each `key` ends at the `..`, `..!`, or `]` after it; `..` and `..!` are
 each one token, and a number takes a `.` only where a digit directly
 follows it (see [the slice
@@ -276,9 +275,12 @@ three or more
 ending its line; and a `docLine` is a content line, of any characters but a
 line break and a control character other than tab, with its line break. A
 `---` is always a `docComment`'s opening, never `prefixOp`s or a sign. A
-`docComment` may stand before a `param`, a `keywordParam`, and a
-`keywordRest`; at the top of a program, before a `declaration` and a
-`functionStmt`; and first in a program, with a blank line after it. It
+`docComment` may stand before a parameter (a `param`, a rest parameter, a
+`keywordParam`, or a `keywordRest`); before a `member`, but a
+`constructor` or a `static block`; before a statement which is a
+`declaration`, a `functionStmt`, or a `classStmt`, `unused` or not, or a
+`moduleStmt` with `export`, at the top of a program or in a `block`; and
+first in a program, with a blank line after it. It
 stands with nothing but whitespace between it and what follows it, and no
 blank line but the one after a program's first.
 
@@ -307,13 +309,15 @@ plain ones, with no `identForm` or `string` in their place. A
 begins a `block` or a `record` is as the [blocks](./blocks.md#blocks) section
 states,
 except in the [keyword forms](./blocks.md#keyword-forms) (an `ifExpr`, a
-`namedBlock`, a `whileExpr`, a `functionExpr`), where each `{` begins a
-`block`; the line breaks which end a statement end those forms too, so their
-`{`s, a `functionExpr`'s `=>`, and an `else` are on the line of what comes
-before them. Each keyword form (those four, a `namedBreak`, and a
-`loopCall`) is a whole `expression`, not an `operand`: in parentheses, it is
-a `primary`. A `break` followed by a `name` that names a
-`namedBlock` around it (its `block`, or one further out, a `functionExpr`
+`namedBlock`, a `whileExpr`, a `functionExpr`, a `tryExpr`), where each `{`
+begins a `block`, and after `throw`, where a `{` begins the braced form; the
+line breaks which end a statement end those forms too, so their `{`s, a
+`functionExpr`'s `=>`, and an `else`, a `catch`, and a `finally` are on the
+line of what comes before them. Each keyword form (those five, a
+`classExpr`, a `throwExpr`, a `namedBreak`, and a `loopCall`) is a whole
+`expression`, not an `operand`: in parentheses, it is a `primary`. A
+`break` followed by a `name` that names a `namedBlock` around it (its
+`block`, or one further out, a `functionExpr`
 in between included) is a `namedBreak`, and otherwise a `loopCall`. No
 variable has the name of a `namedBlock` where both are in scope, so the
 reading is never in doubt. The `expression` of a
@@ -324,9 +328,10 @@ block `k`); a line break that ends a statement, or a `;`, `}`, `)`, `]`,
 there is an ordinary `expression`, which produces `void` (an error as a
 value, unless marked with `?`). A `loopCall`
 that is a `break` or `continue` is inside a `whileExpr`'s condition or
-block (a `functionExpr` in between included), one that is a `return` is
-inside a `functionExpr`'s body, and `continue` has no `expression`. No two of a
-`functionExpr`'s parameters bind the same name (a `keywordRest` included),
+block, with no `functionExpr` in between (its scope stops at a function's
+boundary), one that is a `return` is inside a `functionExpr`'s body, and
+`continue` has no `expression`. No two of a `functionExpr`'s parameters
+bind the same name (a `keywordRest` included),
 no two of its `keywordParam`s have the same keyword (the `memberName`, or
 the `name` in the shorthand), and its optional parameters (each a `param` with a `?`) come
 after its required ones; the same goes for a
@@ -366,7 +371,7 @@ bindings](./declarations.md#unused-bindings)). The rules of
 [classes](./classes.md) beyond these are checked of the parsed
 `classStmt`. A `tryExpr` has a `catch`, a `finally`, or both. In a
 `throwExpr`'s braced form, the `keywordArg`s are `cause` and `stack`, each at
-most once, and no keyword spread.
+most once, with no computed keyword (`part`) and no keyword spread.
 In an `identForm`, the `ident` directly follows the `#`, and the
 `string`'s text is the name, which may be any text, a reserved word
 included.

@@ -560,6 +560,12 @@ workflow `.github/workflows/ci.yml`:
   a notice saying so, when the last scheduled run that was not cancelled was
   on the same commit, so a day with no merge costs nothing.
 
+It runs on Linux only: macOS runners cost more than the project's budget
+allows. So the paths taken only on macOS are exercised only by local runs:
+`sandbox-exec` in the network check, the standalone binary's `codesign`,
+`/usr/bin/time -l` in the CLI benchmarks, and the download of the
+darwin-arm64 Node.
+
 The run left out after a merge, `scripts/dev-conformance --update --js`, is
 left for the daily run because it takes the longest of all the checks and
 finds the least: the JS build
@@ -671,13 +677,19 @@ coding guidelines), and that the package diagram's source,
 Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors, and the
 same check of each `TODO`.
 
-Docs: four checks over the project's Markdown files (every `*.md` outside
+Docs: five checks over the project's Markdown files (every `*.md` outside
 `out/`), each a script in `src/tester/lint/`:
 
 * `check-docs.js`: the manual quotes code exactly where it does so. The
   default palettes in `src/flan-js/std-tty/export/DefaultPalette.js` are the
   source, and the fenced records in `docs/manual/fvi/fvi-tty.md` must match
-  them byte for byte.
+  them byte for byte; and the reserved words of
+  `src/flan-js/flan-parse/export/ReservedWords.js` must be those of the
+  table in `docs/manual/flan/grammar.md`, in the same order.
+* `check-changelog.js`: every section of `CHANGELOG.md` is a release's,
+  <code>## <i>version</i> (<i>date</i>)</code>: it has no section for
+  unreleased changes (see "Historical records" in the
+  [documentation guidelines](./documentation-guidelines.md#historical-records)).
 * `check-links.js`: every relative link resolves. A link's target must exist,
   relative to the linking file; a directory stands for its `README.md`, which
   must exist; an anchor must be one the target's headings make, by GitHub's
@@ -760,17 +772,19 @@ literally, so a distribution that renames it is a mechanical rewrite.
 
 ### Dependencies
 
-The library has one external runtime dependency, `@noble/hashes`, which
-`@this/sha256` falls back on for SHA-256 where the host has no
+The library has two external runtime dependencies. One is `@noble/hashes`,
+which `@this/sha256` falls back on for SHA-256 where the host has no
 implementation of its own (under Node it uses `node:crypto`). It is allowed
 because cryptographic code should come from a well-tested, widely trusted
-source rather than be written here; the project otherwise keeps to the
-ECMAScript built-ins. A further cryptographic primitive takes the same shape,
-which is that of `base/content-hash` in the Common Fabric
+source rather than be written here. A further cryptographic primitive takes
+the same shape, which is that of `base/content-hash` in the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project: a module that picks
 the best implementation available as it loads (the host's, such as
 `node:crypto` under Node) and otherwise falls back on the matching Noble
-package (`@noble/hashes`, `@noble/ed25519`, and so on).
+package (`@noble/hashes`, `@noble/ed25519`, and so on). The other is
+`string-width`, which `@this/text-width` takes a grapheme cluster's display
+width from, as a terminal lays it out (that package's `README.md` states
+why that module). The project otherwise keeps to the ECMAScript built-ins.
 
 Each package's `package.json` declares its own external dependencies, the tree
 manifest collects them, and the typechecker's install in `out/typecheck/` has
@@ -1556,13 +1570,13 @@ inputs it was written for, shows there.
 
 ### Example expectation files
 
-The directory `src/tester/diff/examples/` holds the expectation files of
-recent changes, each with the `--programs` or `--map` file it was run with
-beside it. A file there is of use when its change is checked, and for a short
-while after as a pattern for the next one: it is removed (`git rm`) about a
-week after its change landed. Nothing reads the directory, and a file in it
-is left as it was written: a later change of syntax or wording does not
-update it.
+The expectation files of recent changes may be kept in the directory
+`src/tester/diff/examples/`, each with the `--programs` or `--map` file it
+was run with beside it; the directory is there only while it holds one. A
+file there is of use when its change is checked, and for a short while after
+as a pattern for the next one: it is removed (`git rm`) about a week after
+its change landed. Nothing reads the directory, and a file in it is left as
+it was written: a later change of syntax or wording does not update it.
 
 Each file states its own removal date on its first line, as a comment, which
 all three formats allow (each ignores lines whose first non-blank character
@@ -1576,7 +1590,8 @@ how it was run:
 
 An expectations file and the `--programs` or `--map` file beside it carry
 the same date, and are removed together. At the start of a work session, the
-files whose date has passed are removed; this lists each file with its date:
+files whose date has passed are removed; this lists each file with its date,
+where there are any:
 
 ```
 grep -r '^# Remove after' src/tester/diff/examples/
@@ -1637,7 +1652,3 @@ more `--jobs` makes it faster on an otherwise idle machine.
 
 The tool is `src/tester/diff/run-diff.js`; `src/tester/README.md` lists its
 classes.
-
-## Placeholder
-
-More to come!

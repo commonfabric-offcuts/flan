@@ -64,10 +64,13 @@ Decided so far:
   while a program holds the pickle.
 * For any syntactically valid encoded form, decoding and then re-encoding
   gives the same encoded form. The decoded value is a pickle only when no
-  better interpretation is defined. The reverse round trip, encoded value
-  decoded and re-encoded and decoded again, need not give an equal value:
-  a pickle made in Flan whose tag has a better interpretation decodes as
-  that interpretation.
+  better interpretation is defined. The encoder refuses a pickle whose tag
+  has a better interpretation, so that no two unequal values share an
+  encoded form: FVJ1's writer refuses `#Message@1 {}` and
+  `#EpochDay@1(7)`, for instance (see [FVJ1 encoding
+  errors](./flan/errors.md#fvj1-encoding-errors)). This may be revisited:
+  such a pickle could be written when its payload is a valid state for the
+  tag, so that it reads back as that interpretation.
 
 Open: how a codec learns of a better interpretation (registration, and by
 whom); whether and how a user-defined class takes part, an object giving
@@ -157,10 +160,10 @@ Open: whether there is a need.
 ## Sub-namespaces of `core:`
 
 `core:` holds only namespaces today (`base`, `dataFormats`, `errors`,
-`implementation`, `intrinsics`, `tty`), and `core:base` holds every base
-and core class (see [import sources](./runtime/imports.md)). As
-`core:base` grows, it may be split into sub-namespaces, such as an `io`
-namespace for the stream classes.
+`implementation`, `intrinsics`, `options`, `tty`), and `core:base` holds every
+base and core class (see [import sources](./runtime/imports.md)). As `core:base`
+grows, it may be split into sub-namespaces, such as an `io` namespace for the
+stream classes.
 
 Decided so far: `core:` may be split up later; the design waits until
 `core:base` has grown enough to want it.
@@ -333,3 +336,98 @@ such as `jq` writes a path assignment.
 Open: whether Flan should have a form for it (a path assignment, a method
 taking a path, or something else), and how it would treat a missing
 intermediate level (an error, or making one).
+
+## Destructuring and `match`
+
+Taking a value apart by its shape, in place of a run of lookups and tests.
+Much Flan code unpacks a record one key at a time, tests a caught error's
+problem by its tag and then reads the payload's fields, and branches on
+`.type == @record` and the like. Two forms would fit Flan's syntax:
+
+* **Destructuring**, with record and array patterns which mirror the
+  [record shorthand](./data-model/record.md#flan-syntax) and its `?`, in
+  declarations (`const { :program, ?prelude } = opts`, `const [first,
+  second] = pair`), and in `catch`, where a pattern would also choose
+  which errors are caught (`catch (#core.problem.Exited@1 { :status })`).
+* **A `match` expression**, choosing among cases by pattern: literals,
+  symbols, a pickle's tag with patterns for its payload
+  (`#core.problem.UnboundVariable@1 { :reference }`), a class, as
+  `instanceof` tests one, and `void`. It would replace chains of `if` and
+  `else` over `.type` and tag tests, and could be checked for covering
+  every case.
+
+The reason to consider it early: both change the
+[AST](./flan/ast/README.md), and so a [bytecode](#a-bytecode), and both
+change how system Flan and `core:` are written, which grow meanwhile.
+
+Decided so far: nothing beyond the direction. The examples are not settled
+spellings.
+
+Open: the spellings; which positions take a pattern (parameters among
+them); what a value which matches no pattern gives (an error, or `void`),
+and whether a `match` must cover every case; and which comparison a
+literal pattern uses, since `==` between values of two types is an error.
+
+## Deterministic per-vat metering
+
+Bounding what a [vat](./runtime/vats.md) may spend, in steps and in memory,
+the same way in every implementation. Today nothing bounds either, beyond
+the [limits](./limits.md) on single values: a loop which never ends runs
+until the process is stopped, and one which keeps more and more values runs
+until the host runs out of memory, ending the whole process, every vat in
+it. A wall-clock
+timeout would stop the first, but not deterministically: the same vat, on
+the same input, could finish or not, as the host's load allows.
+
+The shape is an optional budget given to a vat when it is made:
+
+* **Fuel**: a count of steps, charged at a loop's back-edges, at calls, and
+  by the built-in operations whose cost grows with their input.
+* **An allocation budget**: an approximate charge for each container,
+  string, `blob`, and object made, capping the vat's footprint well before
+  the host's.
+
+Spending either ends the vat, with a structured problem, which its
+controller sees as it sees any vat's ending (`VatEnded`), and identically
+in every implementation.
+
+The reason to consider it early: metering is cheap when it is designed into
+an evaluator's loop, or a [bytecode](#a-bytecode), and costly to add to
+several implementations afterward.
+
+Decided so far: nothing beyond the direction.
+
+Open: the units of fuel and of allocation, and what each operation costs;
+how a budget is given, and whether a vat's children share it; whether the
+host can also cancel a vat by the same path; and the problems' names and
+payloads.
+
+## Capability attenuation, revocation, and record/replay
+
+Making least-privilege delegation short to write, and using the vat
+boundary to record a run. Today a [capability](./runtime/imports.md#the-grant)
+is handed on whole: [`fileSystem`](./runtime/file-system.md) opens any file
+the process can, and a vat can give another one directory of it, or a
+read-only view, only by writing a class which forwards to it; and a
+capability once handed on is withdrawn only by ending a vat. Three pieces
+would change that:
+
+* **Attenuation**: methods which make a narrower capability from a wider
+  one, such as `fileSystem.subDirectory(path)` and `fileSystem.readOnly()`.
+* **Revocation**: a revocable forwarder, which stands for an object until
+  it is revoked, after which a call through it is an error: the caretaker
+  of the object-capability tradition, as in E.
+* **Record and replay**: every effect a vat has on the world goes through
+  a capability it was granted, and every value has a canonical form, so a
+  log of what crosses a vat's boundary (each call in and out, and each
+  result, as canonical values) would let a run be replayed offline,
+  deterministically and with no external I/O, for debugging and as a
+  harness for testing programs.
+
+Decided so far: nothing beyond the direction. All three rest on the
+boundary where values cross between vats (see [what
+crosses](./runtime/vats.md#what-crosses)), and are best designed with it.
+
+Open: which capabilities have narrowed forms, and which; what a revoked
+forwarder gives; and what a log records (a vat's children included or
+not), how it is written, and how a replay supplies a capability's results.
