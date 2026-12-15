@@ -1,0 +1,29 @@
+Editor Support
+==============
+
+Editor integrations for Flan and FVAL1. Every directory here follows the
+project's [build philosophy](../../docs/development/building.md#philosophy): the
+source tree holds only hand-written files, and everything generated, staged,
+tested, or installed into an editor lives under `out/`.
+
+* [`tree-sitter-flan/`](./tree-sitter-flan/): Tree-sitter grammar, C external
+  scanner, corpus and highlight tests, and queries (`highlights.scm`,
+  `brackets.scm`, `indents.scm`, `outline.scm`, `overrides.scm`) for Flan
+  (`.flan`), usable by Zed and other Tree-sitter editors such as Neovim and
+  Helix.
+* [`tree-sitter-fval1/`](./tree-sitter-fval1/): Tree-sitter grammar, C external
+  scanner, corpus and highlight tests, and queries (`highlights.scm`,
+  `brackets.scm`, `indents.scm`, `overrides.scm`) for FVAL1 (`.fval`) value
+  streams.
+* [`zed/`](./zed/): Zed language configurations and staging script for
+  installing both Flan and FVAL1 highlighting locally via "Install Dev
+  Extension".
+* `package.json` and `package-lock.json`: the tooling's one dependency, the
+  Tree-sitter CLI (`tree-sitter`), declared and pinned as the project's other
+  `npm` dependencies are (see [Dependency
+  versions](../../docs/development/building.md#dependency-versions)).
+
+The scripts here need that CLI. `scripts/dev-install-deps --editors` installs
+it under `out/editors/` (as does `scripts/dev-install-deps` with no options),
+and the scripts run that copy; if it is missing, they say so and name that
+command.

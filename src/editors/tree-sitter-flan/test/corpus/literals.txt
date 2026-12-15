@@ -1,0 +1,291 @@
+==================
+Primitive literals
+==================
+
+[null, undefined, void, true, false]
+[0, 42, 1_000_000, 0xFF, 0x_00ff, 0b1010_1010]
+[3.14, 0.5, 1e10, 1.5E-3, 1_000.2_5, infinity, nan]
+
+---
+
+(source_file
+  (expression_statement
+    (array_literal
+      (null_literal)
+      (undefined_literal)
+      (void_literal)
+      (boolean_literal)
+      (boolean_literal)))
+  (expression_statement
+    (array_literal
+      (int_literal)
+      (int_literal)
+      (int_literal)
+      (int_literal)
+      (int_literal)
+      (int_literal)))
+  (expression_statement
+    (array_literal
+      (float_literal)
+      (float_literal)
+      (float_literal)
+      (float_literal)
+      (float_literal)
+      (float_literal)
+      (float_literal))))
+
+==================
+Strings and multi-line strings
+==================
+
+"hello\n\t\e\u{1b, 5b}\""
+"""
+  line one
+  "quotes" and \n
+  -"""
+""""
+""" content
+""""
+
+---
+
+(source_file
+  (expression_statement
+    (string
+      (string_content)
+      (escape_sequence)
+      (escape_sequence)
+      (escape_sequence)
+      (escape_sequence)
+      (escape_sequence)))
+  (expression_statement
+    (string
+      (multiline_string_open)
+      (string_content)
+      (string_content)
+      (escape_sequence)
+      (string_content)
+      (multiline_string_close)))
+  (expression_statement
+    (string
+      (multiline_string_open)
+      (string_content)
+      (multiline_string_close))))
+
+==================
+Symbols, blobs, hashes, and quants
+==================
+
+[@sym, @a.b@1, @"two words", @""]
+[#0x[], #0x[01ab 9927], #base64[AQID]]
+[#0x[fid1: 0102], #base64[sha256: n4bQg-q_A], #base64[com.example.digest@2: AQ], #base64["Odd Tag": AQ]]
+[#quant[epochDay: 20000], #quant[si.meter@1: -1_000.5], #quant["square meter": nan]]
+
+---
+
+(source_file
+  (expression_statement
+    (array_literal
+      (symbol_literal)
+      (symbol_literal)
+      (symbol_literal
+        (string
+          (string_content)))
+      (symbol_literal
+        (string))))
+  (expression_statement
+    (array_literal
+      (hex_literal
+        (byte_prefix))
+      (hex_literal
+        (byte_prefix)
+        (hex_digits)
+        (hex_digits))
+      (base64_literal
+        (byte_prefix)
+        (base64_digits))))
+  (expression_statement
+    (array_literal
+      (hex_literal
+        (byte_prefix)
+        tag: (hash_tag)
+        (hex_digits))
+      (base64_literal
+        (byte_prefix)
+        tag: (hash_tag)
+        (base64_digits))
+      (base64_literal
+        (byte_prefix)
+        tag: (hash_tag)
+        (base64_digits))
+      (base64_literal
+        (byte_prefix)
+        tag: (quoted_tag
+          (string_content))
+        (base64_digits))))
+  (expression_statement
+    (array_literal
+      (quant_literal
+        (quant_prefix)
+        unit: (quant_unit)
+        value: (signed_number
+          (int_literal)))
+      (quant_literal
+        (quant_prefix)
+        unit: (quant_unit)
+        value: (signed_number
+          (float_literal)))
+      (quant_literal
+        (quant_prefix)
+        unit: (quoted_tag
+          (string_content))
+        value: (signed_number
+          (float_literal))))))
+
+==================
+Pickles and messages
+==================
+
+#Tag@1(123)
+#core.Widget { x: 1 }
+#"Odd Tag" [1, 2]
+#(tagExpr)(x)
+#.size()
+#.round(2, mode: @half)
+#."op +"(1)
+#.(nameExpr)(1, :k)
+
+---
+
+(source_file
+  (expression_statement
+    (pickle_literal
+      tag: (pickle_tag)
+      payload: (pickle_payload
+        (parenthesized_expression
+          (int_literal)))))
+  (expression_statement
+    (pickle_literal
+      tag: (pickle_tag)
+      payload: (pickle_payload
+        (record_literal
+          (record_property
+            key: (record_key
+              (property_identifier))
+            value: (int_literal))))))
+  (expression_statement
+    (pickle_literal
+      tag: (quoted_tag
+        (string_content))
+      payload: (pickle_payload
+        (array_literal
+          (int_literal)
+          (int_literal)))))
+  (expression_statement
+    (pickle_literal
+      tag: (parenthesized_expression
+        (identifier))
+      payload: (pickle_payload
+        (parenthesized_expression
+          (identifier)))))
+  (expression_statement
+    (message_literal
+      (message_prefix)
+      name: (member_identifier)
+      arguments: (arguments)))
+  (expression_statement
+    (message_literal
+      (message_prefix)
+      name: (member_identifier)
+      arguments: (arguments
+        (int_literal)
+        (keyword_argument
+          name: (member_name
+            (member_identifier))
+          value: (symbol_literal)))))
+  (expression_statement
+    (message_literal
+      (message_prefix)
+      name: (quoted_name
+        (string_content))
+      arguments: (arguments
+        (int_literal))))
+  (expression_statement
+    (message_literal
+      (message_prefix)
+      name: (parenthesized_expression
+        (identifier))
+      arguments: (arguments
+        (int_literal)
+        (keyword_argument
+          name: (identifier))))))
+
+==================
+Arrays and records with Flan extensions
+==================
+
+[hole, hole * 3, ...xs, ?opt, 0: first, (n - 1): hole]
+{ a: 1, "x y": 2, Tag@1: 3, 10: 4, (k): 5, :x, :?y, ...r, z: delete, w: ?v }
+
+---
+
+(source_file
+  (expression_statement
+    (array_literal
+      (hole_element)
+      (hole_element
+        count: (int_literal))
+      (spread_element
+        (identifier))
+      (optional_value
+        (optional_marker)
+        value: (identifier))
+      (indexed_element
+        index: (int_literal)
+        value: (identifier))
+      (indexed_element
+        index: (parenthesized_expression
+          (binary_expression
+            left: (identifier)
+            right: (int_literal))))))
+  (expression_statement
+    (record_literal
+      (record_property
+        key: (record_key
+          (property_identifier))
+        value: (int_literal))
+      (record_property
+        key: (record_key
+          (quoted_name
+            (string_content)))
+        value: (int_literal))
+      (record_property
+        key: (record_key
+          (versioned_tag))
+        value: (int_literal))
+      (record_property
+        key: (record_key
+          (int_literal))
+        value: (int_literal))
+      (record_property
+        key: (record_key
+          (parenthesized_expression
+            (identifier)))
+        value: (int_literal))
+      (shorthand_property
+        name: (identifier))
+      (shorthand_property
+        optional: (optional_marker)
+        name: (identifier))
+      (spread_element
+        (identifier))
+      (record_property
+        key: (record_key
+          (property_identifier))
+        value: (delete_value))
+      (record_property
+        key: (record_key
+          (property_identifier))
+        value: (optional_value
+          (optional_marker)
+          value: (identifier))))))

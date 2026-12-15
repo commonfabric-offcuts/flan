@@ -95,7 +95,9 @@ const p = new Point(1, 2) + new Point(10, 20)
   guidelines, and implementation notes.
 * [`conformance`](./conformance): the implementation-independent conformance
   suite, which every implementation of `fvi` must pass.
-* `src/*/README.md`: what each implementation tree delivers.
+* `src/*/README.md`: what each source tree delivers: the implementations, the
+  test tooling (`src/tester`), and the editor tooling (`src/editors`), with
+  Tree-sitter grammars for Flan and FVAL1 and a Zed extension.
 
 ## References
 

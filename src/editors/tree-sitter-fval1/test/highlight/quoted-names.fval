@@ -1,0 +1,15 @@
+// A name written as a string is colored as the name written plainly would
+// be in its place; a string that is a value is not.
+#."op +"(1, "k w": 2, plain: 3)
+// ^ function.method
+//           ^ property
+{ "a b": 1, plain: 2 }
+// ^ property
+{ "a\tb": 1 }
+//  ^ property
+[
+    "a b",
+//   ^ string
+    @"a b"
+//    ^ string.special.symbol
+]
