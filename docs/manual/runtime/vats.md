@@ -67,7 +67,7 @@ result, run against a value (bound under the name `item:` gives, when the
 program is parsed) or against none. In a vat, it writes its own results.
 Its grant has, besides the names the program uses free:
 
-* `results` -- The [output stream](./streams.md) the results are written
+* `resultFile` -- The [output stream](./streams.md) the results are written
   to.
 * `format` -- What they are written with: a
   [data format](./data-formats.md), or
@@ -75,12 +75,12 @@ Its grant has, besides the names the program uses free:
 * `print` (optional) -- A record of the keyword arguments of the writing,
   such as `layout`; none if it is left out.
 
-A grant which lacks `results` or `format` fails the initialization. The
+A grant which lacks `resultFile` or `format` fails the initialization. The
 face is an object with one method:
 
 * `.run(item?) :: void` -- Runs the program against `item`, which is given
   exactly when the program runs against a value, writing each result as it
-  is made, with <code><i>format</i>.write(<i>results</i>, <i>value</i>,
+  is made, with <code><i>format</i>.write(<i>resultFile</i>, <i>value</i>,
   ...: <i>print</i>)</code>. A statement which produces `void` writes
   nothing. Each run is the whole program again.
 
@@ -95,12 +95,12 @@ writing a result is the writing's, located by none of the program's text.
 The face and its class are the program's, made by its
 [desugaring](../flan/desugaring.md#programs-and-imports), and take the
 vat's sequence numbers, before any the program's own text takes. [`fvi`](../fvi/README.md#expressions) runs its program this way, in
-a vat of its own, granted the capabilities its page lists, its results
-stream, and the format `--write-format` names.
+a vat of its own, granted the capabilities its page lists, its result
+file, and the format `--write-format` names.
 
 ```console
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it + 1; void; it * 10", form: @topLevel, item: @it))
-const face = v.init({ results: stdout, format: dataFormats.fval1 })
+const face = v.init({ resultFile: stdout, format: dataFormats.fval1 })
 face.run(5)
 => face.run(7) ?? @void'
 6

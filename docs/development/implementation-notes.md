@@ -418,8 +418,8 @@ besides the built-in objects' fixed numbers, from `-1` down. What a
 program makes takes the next number of it, and so does what the runtime
 makes in a vat on its own account, not by running the program's text: a
 forwarder, an `iota`'s stand-in, or a re-made built-in capability, each
-made as a value crosses into the vat (see `VatSides`); `fvi`'s results
-stream, and the functions `FviRunner` grants `fviMain` (`openResultFile`
+made as a value crosses into the vat (see `VatSides`); `fvi`'s result
+file, and the functions `FviRunner` grants `fviMain` (`openResultFile`
 and `noteCurrentSourceFile`); the emit function `PreparedTopLevelProgram`
 makes, one for each environment it runs in; what a desugaring makes (its
 functions, and a top-level program's face and its class); and what a
@@ -556,15 +556,16 @@ In JS:
   `FviRunner` keeps what comes before it and around it:
   - the command line, through `core:options` with `sys:fviOptions`, up to
     the options record that `fviMain` takes as data;
-  - the tty and the rendering of the results (`ResultsSink`);
+  - the tty and the rendering of the results, to the result file
+    (`ResultFileSink`);
   - the grant.
 
   The grant is what the user's program is granted (the run's vat's), which
   `fviMain` passes on. Beside it are `fviMain`'s own capabilities:
   - `vats`;
-  - `openResultFile`, which opens the results' output once the user's program
+  - `openResultFile`, which opens the result file once the user's program
     has been checked (reporting an output it cannot open as a usage error
-    itself) and gives `{ results, format, print }`;
+    itself) and gives `{ resultFile, format, print }`;
   - `noteCurrentSourceFile(name)`, which `fviMain` calls with each source's
     name before reading it, and which remembers it.
 
