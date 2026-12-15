@@ -200,15 +200,16 @@ export class FviRunner {
     // stderr before then: the system program's messages about the user's
     // program come before it is opened). Stdin is the byte source `fvi`'s
     // reading and the user's program share, and it and the files the run's
-    // `fileSystem` opens write the output held before each read.
+    // `fileSystem` opens write the output held (once there is an output)
+    // before each read.
     /** @type {?ResultsSink} */
-    let   results  = null;
-    const flushing = FviRunner.#flushingIo(io, () => results?.flush());
-    const stdin    = HostGrants.stdinOf(flushing);
-    const imports  = RunEnvironment.importsOf(
+    let   results = null;
+    const flush   = () => results?.flush();
+    const stdin   = HostGrants.stdinOf(io, flush);
+    const imports = RunEnvironment.importsOf(
       () => (results?.isOpen ? results.output : null), io, runArgs, {
         stdin,
-        fileSystem: HostGrants.fileOpenerOf(flushing),
+        fileSystem: HostGrants.fileOpenerOf(io, flush),
         vats:       VatMaker.STANDARD
       });
 
@@ -270,38 +271,6 @@ export class FviRunner {
     const name = ProblemCatalog.nameOfTag(value.problem.tag.string);
 
     return (name === FviRunner.#VAT_ENDED) ? value.cause.carrier : error;
-  }
-
-  /**
-   * Gets the I/O environment stdin and the files a run reads are opened
-   * through, as the byte sources `fvi` and the program share: the given one,
-   * but whose sources write the output held before each read (once the
-   * output exists), so that whoever reads the output sees what came before.
-   *
-   * @param {object} io The I/O environment.
-   * @param {() => void} flush Function that writes the output held, if
-   *   there is an output.
-   * @returns {object} The I/O environment for `stdin` and `fileSystem`.
-   */
-  static #flushingIo(io, flush) {
-    return Object.freeze({
-      stdinIsTTY: io.stdinIsTTY,
-      openOutput: (typeof io.openOutput === 'function')
-        ? (/** @type {string} */ path, /** @type {boolean} */ append) =>
-          io.openOutput(path, append)
-        : undefined,
-      openSource: (/** @type {string} */ path) => {
-        const source = io.openSource(path);
-
-        return Object.freeze({
-          read: (/** @type {Uint8Array} */ bytes) => {
-            flush();
-            return source.read(bytes);
-          },
-          close: () => source.close?.()
-        });
-      }
-    });
   }
 
   /**

@@ -4,7 +4,10 @@ import { FlanRuntimeError } from '@this/flan';
  * What a command-line tool grants a program it runs from the host's I/O
  * environment, beyond its streams: the program's `stdin`, a byte source
  * which the tool shares, and the file opener of its `fileSystem`. Shared by
- * the tools, which grant them alike.
+ * the tools, which grant them alike. A tool holds back its output, to write
+ * it in batches, and each of these writes out what it holds before each
+ * read, so that whoever reads the output sees what came before the read: a
+ * prompt comes out before the program waits for an answer.
  */
 export class HostGrants {
   // @defaultConstructor
@@ -23,17 +26,28 @@ export class HostGrants {
    * stdin.
    *
    * @param {object} io The I/O environment.
+   * @param {() => void} flush Function that writes out the output the tool
+   *   holds, called before each read of a file opened to read.
    * @returns {?{ openSource: Function, openOutput: Function }} The opener,
    *   or `null` for none.
    */
-  static fileOpenerOf(io) {
+  static fileOpenerOf(io, flush) {
     if (typeof io.openOutput !== 'function') {
       return null;
     }
 
     return Object.freeze({
-      openSource: (/** @type {string} */ path) =>
-        io.openSource((path === '-') ? './-' : path),
+      openSource: (/** @type {string} */ path) => {
+        const source = io.openSource((path === '-') ? './-' : path);
+
+        return Object.freeze({
+          read: (/** @type {Uint8Array} */ buffer) => {
+            flush();
+            return source.read(buffer);
+          },
+          close: () => source.close?.()
+        });
+      },
       openOutput: (/** @type {string} */ path, /** @type {boolean} */ append) =>
         io.openOutput(path, append)
     });
@@ -51,11 +65,13 @@ export class HostGrants {
    *
    * @param {object} io The I/O environment, with its fact about stdin
    *   (`stdinIsTTY`), which the stream's `isTerminal` gives.
+   * @param {() => void} flush Function that writes out the output the tool
+   *   holds, called before each read.
    * @returns {?{ read: (buffer: Uint8Array) => number, close: () => void,
    *   closed: boolean, isTerminal: boolean }} The source, or `null` for
    *   none.
    */
-  static stdinOf(io) {
+  static stdinOf(io, flush) {
     let source;
 
     try {
@@ -72,6 +88,7 @@ export class HostGrants {
           throw FlanRuntimeError.streamClosed(HostGrants.#STDIN_NAME, true);
         }
 
+        flush();
         return source.read(buffer);
       },
       close: () => {
