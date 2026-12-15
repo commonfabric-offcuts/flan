@@ -43,7 +43,9 @@ import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
  *   defines only `['_model_get type']()`, `['_model_get class']()`,
  *   `['_model_get objectReady']()`, `_model_hash()`,
  *   `['_model_op :==:']()`, `['_model_op :<=>:']()`, `['_model_op ==']()`,
- *   and `['_model_op <=>']()`, the methods every value has. The runtime is
+ *   `['_model_op <=>']()`, and `['_model_op as']()`, the methods every value
+ *   has; the last is a default, which gives no answer, and which a type
+ *   (or a class a program defines) may override. The runtime is
  *   the one reader of these members on a value other than `this`, which the
  *   linter checks.
  * * The **implementation API** is everything else: `typeName`, `equals()`, and
@@ -594,6 +596,21 @@ export class BaseFabricValue {
   }
 
   /**
+   * The model method `op as`, this value's side of the coercion operator
+   * (`x as C`, by the coercion protocol, calls this on `x` with `C`): the
+   * value converted to the class, or `void` for no answer. Every value has
+   * the method, and this default gives no answer; a type with conversions
+   * overrides it, and so may a class a program defines for its objects
+   * (see {@link BaseFabricValue.isDefaultMethod}).
+   *
+   * @param {BaseFabricValue} cls_unused The class to convert to.
+   * @returns {?BaseFabricValue} `null`, which is to say `void`.
+   */
+  ['_model_op as'](cls_unused) {
+    return null;
+  }
+
+  /**
    * Converts a bracket-form key to a JS array index, for the indexable types
    * (array, bytes, string), or `null` if there is no such index (the key is
    * negative or not less than the length), for which the bracket form
@@ -808,6 +825,18 @@ export class BaseFabricValue {
   static #variadicMethods = new WeakSet();
 
   /**
+   * @type {WeakSet<Function>} The members of the model protocol which are a
+   * default, which a class a program defines may override.
+   */
+  static #defaultMethods = new WeakSet();
+
+  /**
+   * @type {Set<string>} The names of the members of the model protocol
+   * which are a default, on some class.
+   */
+  static #defaultMethodNames = new Set();
+
+  /**
    * @type {WeakMap<Function, ?ReadonlyArray<string>>} The members of the
    * model protocol which take keyword arguments: for each, the names of the
    * keywords it takes, or `null` for a member which checks them itself.
@@ -954,6 +983,34 @@ export class BaseFabricValue {
   }
 
   /**
+   * Indicates whether a member of the model protocol is a default, as its
+   * class said with {@link BaseFabricValue._prot_defaultMethod}: one which
+   * every value (or every class) has, and which a class a program defines
+   * may override, for its objects (`op as`) or for itself (`op as from`).
+   * The language runtime calls this, and calls such a class's own method in
+   * its place.
+   *
+   * @param {Function} method The member, a function.
+   * @returns {boolean} `true` iff it is a default.
+   */
+  static isDefaultMethod(method) {
+    return BaseFabricValue.#defaultMethods.has(method);
+  }
+
+  /**
+   * Indicates whether a method's name is that of a default on some class
+   * (see {@link BaseFabricValue.isDefaultMethod}), so that a caller of the
+   * method by that name need ask whether a member is a default only if it
+   * is.
+   *
+   * @param {string} name The method's name.
+   * @returns {boolean} `true` iff some class has a default of the name.
+   */
+  static isDefaultMethodName(name) {
+    return BaseFabricValue.#defaultMethodNames.has(name);
+  }
+
+  /**
    * Gets the type a class stands for, if it is the class of a type whose
    * values are not objects (as registered with `_prot_registerTypeClass()`):
    * so a data type's class (`Int`) gives its type's name (`int`). This is how
@@ -1038,6 +1095,26 @@ export class BaseFabricValue {
     }
 
     BaseFabricValue.#optCounts.set(method, count);
+  }
+
+  /**
+   * Declares that a method of the calling class (`this`) is a default,
+   * which a class a program defines may override (see
+   * {@link BaseFabricValue.isDefaultMethod}). Each class with such a method
+   * calls this from its static block.
+   *
+   * @param {string} name The method's name.
+   */
+  static _prot_defaultMethod(name) {
+    const member = `${BaseFabricValue.#MEMBER_PREFIX}${name}`;
+    const method = /** @type {*} */ (this.prototype)[member];
+
+    if (typeof method !== 'function') {
+      throw FlanArgError.mustBe('name', 'name of a model method');
+    }
+
+    BaseFabricValue.#defaultMethods.add(method);
+    BaseFabricValue.#defaultMethodNames.add(name);
   }
 
   /**
@@ -1168,6 +1245,7 @@ export class BaseFabricValue {
   }
 
   static {
+    this._prot_defaultMethod('op as');
     Object.freeze(this);
   }
 }

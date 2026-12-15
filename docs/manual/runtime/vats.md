@@ -95,8 +95,8 @@ writing a result is the writing's, located by none of the program's text.
 The face and its class are the program's, made by its
 [desugaring](../flan/desugaring.md#programs-and-imports), and take the
 program's sequence numbers, before any the program's own text takes. [`fvi`](../fvi/README.md#expressions) runs its program this way, in
-a vat of its own, granted what its own vat holds, its results stream, and
-the format `--write-format` names.
+a vat of its own, granted the capabilities its page lists, its results
+stream, and the format `--write-format` names.
 
 ```console
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it + 1; void; it * 10", form: @topLevel, item: @it))
@@ -261,12 +261,13 @@ stands for it there is the receiving vat's own:
   **forwarder**: an object of the receiving
   vat, of the class `Forwarder`, whose `iota` is a fresh one of that vat's
   own, named as the object's is. It answers the methods every object has
-  itself (`iota`, `class`, `==`, and the rest), and every other method
-  call, a call of it included, is a **cross-vat call** (so is an
-  operator's call of one of its methods: `f + 1`, `x instanceof f`, and
-  `x as f`): the object's method, called in the object's own vat,
-  synchronously, its arguments crossing into that vat and its result back,
-  as here. An `iota` the method makes is of the object's vat.
+  itself (`iota`, `class`, `==`, and the rest) but `op as`, which an
+  object may define as its own; and every other method call, a call of it
+  included, is a **cross-vat call** (so is an operator's call of one of
+  its methods: `f + 1`, `f as C`, `x as f`, and `x instanceof f`): the
+  object's method, called in the object's own vat, synchronously, its
+  arguments crossing into that vat and its result back, as here. An `iota`
+  the method makes is of the object's vat.
 * **Any other `iota`** crosses as a stand-in: an `iota` of the receiving
   vat's own, named as the original is.
 

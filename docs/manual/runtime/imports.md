@@ -67,9 +67,9 @@ import { fval1 } from core:dataFormats
 ```
 
 (These programs are given on the command line, so they have the
-[command-line prelude](#the-command-line-prelude), whose imports include
-`stdout`, and the namespaces `base`, `dataFormats`, and `tty`; the second
-binds the records under other names.)
+[command-line prelude](#the-command-line-prelude), whose namespace imports
+include `base`; `stdout` is from their [grant](#the-grant). The second binds
+the records under other names.)
 
 ## Namespace imports
 
@@ -95,9 +95,10 @@ A `.` after a namespace's name is part of the reference, so it is neither a
 record's property nor a method call: `formats.json.write(...)` calls the
 method `write` of the binding `formats.json`.
 
-The functions of `core:errors` and `core:tty` are
-[built-in objects](./README.md#vats) of their own, shared by every vat, as the
-classes are.
+The built-in functions of `core:errors` and `core:tty` (`locationOf`,
+`messageOf`, and `modeOf`) are [built-in objects](./README.md#vats) of their
+own, shared by every vat, as the classes are; `core:tty`'s functions written
+in Flan are each vat's own (see below).
 
 ### Sources written in Flan
 
@@ -308,14 +309,12 @@ import { Any, Value, Object, Array, Blob, Boolean, Float, Hash, Int,
   Function } from core:base
 ```
 
-and `intrinsics` is bound beside them, with no import: no `core:` source
-holds a vat's own intrinsics (`core:intrinsics` holds the standard set,
-the same in every vat).
-
 much as a Java program has the classes of `java.lang` without importing
 them. The other classes (`OutputStream`, `Class`, `Iota`, and the rest) a
 program imports from `core:base`, or names through a namespace
-(`base.OutputStream` in a one-liner).
+(`base.OutputStream` in a one-liner). `intrinsics` is bound beside the
+classes, with no import: no `core:` source holds a vat's own intrinsics
+(`core:intrinsics` holds the standard set, the same in every vat).
 
 ```console
 $ flan --eval '[1 as Float, [1] instanceof Array, "a".class == String]'

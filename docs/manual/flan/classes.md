@@ -329,10 +329,14 @@ defines the methods the other forms call, under the names those forms use:
   binary operators.
 
 The comparisons and the other methods every object has are fixed (they are
-found first), and a class's own methods (`op new`, `op instanceof from`,
+found first), but for `op as`, which every value has with no answer by
+default (see [universal
+methods](../data-model/README.md#universal-methods)), and which an object's
+own replaces. A class's own methods (`op new`, `op instanceof from`,
 `op as from`) are not an object's, so a class defines none of those for its
-objects (`op as from` it may define for itself, with a [static
-method](#static-methods)); nor an `op` name no operator calls.
+objects (`op as from`, which every class has with no answer by default, it
+may define for itself, with a [static method](#static-methods)); nor an
+`op` name no operator calls.
 
 ```console
 $ flan --eval 'class Vec {

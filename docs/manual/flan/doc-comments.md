@@ -114,8 +114,8 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
 * ``Unexpected doc comment; a doc comment documents a file, a `const`,
   `let`, function, or class statement, a class's member, or a function's
   parameter.`` -- A doc comment where none may be: within an expression;
-  before an import, a `=>` statement, a `?` statement, an expression
-  statement, or an assignment; before a class's constructor; or, at the top
+  before an import, a `=>` statement, an expression statement, or an
+  assignment; before a class's constructor; or, at the top
   of a program or in a block, before anything but a declaration, a function
   statement, or a class statement, unless it is first in the program with
   a blank line after it (the file's). Located at the doc comment.

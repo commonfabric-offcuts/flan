@@ -54,7 +54,7 @@
 # The report gives each entry's count, each block's count of runs in its
 # scope that were identical anyway, and the entries that explained nothing,
 # as unused. `docs/development/building.md` states the format in full, and
-# `src/tester/diff/examples/` holds an example.
+# says where the examples of recent changes are kept.
 #
 # When the two builds do not read the same text (a syntax change), the same
 # value reaches both by `--via=fvj1` (each item is written as FVJ1 by the

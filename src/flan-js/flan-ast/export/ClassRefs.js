@@ -1,4 +1,6 @@
-import { FabricUserClass, FabricUserObject } from '@this/data-model';
+import {
+  BaseFabricValue, FabricUserClass, FabricUserObject
+} from '@this/data-model';
 
 import { AstWalk } from '#p/AstWalk';
 import { Call } from '#x/Call';
@@ -356,7 +358,8 @@ export class ClassRefs {
 
   /**
    * Gets the names of the model protocol's methods of the values with a
-   * given JS prototype.
+   * given JS prototype, but for the defaults, which a class a program
+   * defines may override (see `BaseFabricValue.isDefaultMethod()`).
    *
    * @param {object} prototype The prototype.
    * @returns {Readonly<Set<string>>} The names.
@@ -368,7 +371,9 @@ export class ClassRefs {
 
     while (proto !== null) {
       for (const key of Object.getOwnPropertyNames(proto)) {
-        if (key.startsWith(ClassRefs.#MEMBER_PREFIX)) {
+        if (key.startsWith(ClassRefs.#MEMBER_PREFIX)
+            && !BaseFabricValue.isDefaultMethod(
+              /** @type {*} */ (proto)[key])) {
           // Both the member's own name (`get class`, which a method named by
           // the string `"get class"` would be) and, for a getter, its name
           // without `get ` (`class`, which `p.class` reads).

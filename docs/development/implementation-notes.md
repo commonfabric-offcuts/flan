@@ -224,17 +224,20 @@ program's free names (and whose keyword rest takes the rest) with the
 grant's entries as its keyword arguments, so a name the grant lacks fails
 the initialization. Both are ordinary functions, taking the program's
 sequence numbers as anything the program makes does. `fvi` runs its
-program in a vat made this way, granted what its own vat holds, checking
-the program's free names against that grant first, so a name it lacks is
-still a usage error before any input is read. It calls the vat as a Flan
-program which made it would: `VatHandle#init()` gives the face as a
-forwarder in `fvi`'s own vat, and each value read is run by the face's
-`run` through it (`FabricForwarder#forward()`), the value crossing in as
-values cross. An error the program raises comes back an `Error` of
-`fvi`'s vat, made again from the program's, and the vat's ending
-`VatEnded`, whose cause is an `Error` of the problem it ended with; `fvi`
-reports either by its problem and its stack's first frame, which is where
-in the program it arose, as the program's own run would have located it.
+program in a vat made this way, by Flan: its top level is the system
+program `fviMain` (see [System Flan](#system-flan)), which makes the vat
+with `vats.make(program, grantNames:)`, checking the program's free names
+against the grant first, so that a name it lacks is still a usage error
+before any input is read; initializes it, which gives the face as a
+forwarder in `fviMain`'s vat; and runs each value read through the face's
+`run`, the value crossing in as values cross. An error the program raises
+comes back an `Error` of `fviMain`'s vat, made again from the program's,
+and the vat's ending `VatEnded`, whose cause is an `Error` of the problem
+it ended with; `fviMain` reports either by its problem and its stack's
+first frame, which is where in the program it arose, as the program's own
+run would have located it. A host which calls a vat from JS does the same
+through `VatHandle#init()` and `FabricForwarder#forward()`, as
+`SystemFlan.runProgram()` does.
 
 The universal prelude (the imports every program has without writing them:
 `Any`, `Value`, `Object`, the data types' classes, `Error`, and
@@ -267,10 +270,11 @@ program's, in its AST.
 imports `base`, `dataFormats`, `errors`, `implementation`, and `tty`, with
 no spans, which `flan` parses a command-line program with as its `prelude`
 (`FlanParser.parseEvalProgram()`). `fvi` parses its program as a program
-would, with `core:dataFormats`' `flanCode.parse(text, form: @topLevel,
-item: @it, path:, prelude:)`, its prelude the same imports as text
-(`CommandLinePrelude.TEXT`), as the Flan `fvi` is to; its texts and
-locations of syntax errors are the same either way. The
+would: `fviMain` calls `core:dataFormats`' `flanCode.parse(text, form:
+@topLevel, item: @it, path:, prelude:)`, its prelude the same imports as
+text (`CommandLinePrelude.TEXT`, which `FviRunner` passes in `fviMain`'s
+options); its texts and locations of syntax errors are the same either
+way. The
 parser declares the prelude's names at the program's top before anything
 the program writes, so "declared twice" applies to them as to any import's;
 it resolves <code><i>namespace</i>.<i>name</i></code> (a prelude namespace's or
@@ -332,10 +336,10 @@ changes no existing number or case:
   vat's own exit breaker, in its intrinsics).
 * `-16` is unused. It was the number of the function a top-level program
   emits its results with, which is no built-in object, but a system-made
-  value (below), as are the other functions a top-level program's
-  desugaring makes.
+  value (below).
 * Then the built-in class `Terminal` (`-17`) and the built-in object
-  `terminal` (`-18`), which every vat has.
+  `terminal` (`-18`), which every host's grant has (a vat made by
+  `vats.make` has it only where it is granted it).
 * Then the built-in function of the import source `core:tty`, shared by
   every vat as the classes are: `modeOf` (`-19`). `-20` and `-21` are
   unused: they were `overlayPalette` and `resolvePalette`, which are now
@@ -412,8 +416,10 @@ Besides the program's numbers (from `0` up) and the built-in objects'
 values, which the runtime makes in a vat on its own account, not by
 running any program: a forwarder, an `iota`'s stand-in, or a re-made
 built-in capability, each made as a value crosses into the vat (see
-`VatSides`); `fvi`'s results stream; and the emit function
-`PreparedTopLevelProgram` makes, one for each environment it runs in.
+`VatSides`); `fvi`'s results stream, and the functions `FviRunner`
+grants `fviMain` (`openResultFile` and `noteCurrentSourceFile`); and the
+emit function `PreparedTopLevelProgram` makes, one for each environment it
+runs in.
 Each one made takes the next number of the vat's system-made sequence
 (`IotaFactory#makeSystemIota()`), which counts down from
 `IotaFactory.SYSTEM_FIRST` (`-2^32`), far below the built-in objects'
@@ -486,14 +492,15 @@ In JS:
   writes them into its copy of the source the same way, and `check-deps.js`
   takes a `#generated/` import as the build's.
 * **Loading.** `FlanModules` (private to `@this/flan-exec`) parses, checks,
-  and prepares a module once per process: it parses the text as a program,
-  as `flan` runs one (`FlanParser.parseProgram()`), with the path
-  `<scheme>:<name>` in its spans; checks that it names nothing from outside
+  and prepares a module once per process: it parses the text as a module
+  (`FlanParser.parseModule()`), with the path `<scheme>:<name>` in its
+  spans; checks that it names nothing from outside
   itself (`FreeVariables.of()`, which counts what it imports as bound); and
   prepares it (with the private `FlanRuntime`) against the built-in `core:`
   sources alone and the standard intrinsics (`ImportSources.CORE`). It
   evaluates it once per vat, in the vat's global environment, so that its
-  functions are the vat's own; its result must be a record of functions.
+  functions are the vat's own; its result is the record of its exports
+  (above).
   What it prepares holds nothing of any vat's: its imports' values are
   built-in members, the same in every vat; its `Intrinsics` nodes are the
   standard set, which behave as a vat's copy but for `iota()` and `exit`,
@@ -1121,7 +1128,3 @@ single-component alternative (`isTag`, `isUnquotedKey`) use the scanner only
 for texts of up to ten characters, a cutoff measured on V8 alone; the
 comment on `TagSyntax`'s `#MAX_FAST_TAG_LENGTH` gives the measurement, with
 the engine's version.
-
-## Placeholder
-
-More to come!

@@ -222,6 +222,21 @@ export class FabricClass extends FabricObject {
   }
 
   /**
+   * The model method `op as from`, the class's side of the coercion
+   * operator (`x as C`, by the coercion protocol, calls this on `C` with
+   * `x`): the value converted to this class, or `void` for no answer. Every
+   * class has the method, and this default gives no answer; a class a
+   * program defines may override it with a static method (see
+   * `BaseFabricValue.isDefaultMethod()`).
+   *
+   * @param {BaseFabricValue} value_unused The value to convert.
+   * @returns {?BaseFabricValue} `null`, which is to say `void`.
+   */
+  ['_model_op as from'](value_unused) {
+    return null;
+  }
+
+  /**
    * The model method `op instanceof from`, the class's side of the
    * instance-test operator (`x instanceof C` is
    * `intrinsics."infix instanceof"(x, C)`, which calls this on `C`): whether
@@ -465,6 +480,7 @@ export class FabricClass extends FabricObject {
 
     this._prot_variadic('op new');
     this._prot_keywordArgs('op new', null);
+    this._prot_defaultMethod('op as from');
     Object.freeze(this);
   }
 }

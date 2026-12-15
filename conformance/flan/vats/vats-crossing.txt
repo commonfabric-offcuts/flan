@@ -182,9 +182,10 @@ $ flan --eval "$(cat child.flan read.flan classes.flan)"
 # binary operator's `op` method of a forwarded object, as a prefix
 # operator's and the bracket form's are, and `as`, whose sides are sent to
 # a forwarded value (its object's `op as`) and to a forwarder for a class
-# (its `op instanceof from` and `op as from`), each a cross-vat call. A
-# forwarder has every method, so one whose object lacks the method sent to
-# it gives that call's error, not "no answer".
+# (its `op instanceof from` and `op as from`), each a cross-vat call. Every
+# value has `op as` and every class `op as from`, by default with no answer,
+# so the far side's default is no answer here too: the other side may then
+# answer, and with no answer from either, it is the usual error.
 #
 
 operatorsChild.flan:
@@ -198,10 +199,21 @@ class Celsius {
   public "get degrees"() => degrees
 }
 class Plain {}
-fn main() => { Celsius: Celsius, Plain: Plain, warm: new Celsius(21) }
+fn main() => {
+  Celsius: Celsius,
+  Plain: Plain,
+  plain: new Plain(),
+  warm: new Celsius(21)
+}
 --
 
 operators.flan:
+class Holder {
+  const held
+  constructor(held) {}
+  static public "op as from"(value) => new Holder(value)
+  public "get held"() => held
+}
 const r = child(read("operatorsChild.flan"))
 const remote = r[@Celsius]
 const warm = r[@warm]
@@ -212,6 +224,7 @@ const warm = r[@warm]
   (5 as remote).degrees,
   (warm as remote) == warm,
   (5 as remote) instanceof remote,
+  (r[@plain] as Holder).held == r[@plain],
   try { => 5 as r[@Plain] } catch (e) { => errors.messageOf(e) }
 ]
 --
@@ -224,7 +237,8 @@ $ flan --eval "$(cat child.flan read.flan operators.flan)"
   5,
   true,
   true,
-  "Cannot call `.\"op as from\"()` on `Plain`: it has no such method."
+  true,
+  "Cannot convert a value of type `int` to class `Plain`."
 ]
 --
 

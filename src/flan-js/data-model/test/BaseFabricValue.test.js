@@ -1,8 +1,9 @@
 import { Fval1Parser } from '@this/codec-fval1';
 import {
-  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
-  FabricFunction, FabricHash, FabricInt, FabricNull, FabricPickle, FabricQuant,
-  FabricRecord, FabricString, FabricSymbol, FabricUndefined
+  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricClass,
+  FabricFloat, FabricFunction, FabricHash, FabricInt, FabricNull,
+  FabricPickle, FabricQuant, FabricRecord, FabricString, FabricSymbol,
+  FabricUndefined
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { ImportSources, Vat } from '@this/flan-exec';
@@ -169,8 +170,20 @@ describe('BaseFabricValue', () => {
     expect(modelNames).toStrictEqual([
       '_model_get class', '_model_get objectReady', '_model_get type',
       '_model_hash', '_model_op :<=>:', '_model_op :==:', '_model_op <=>',
-      '_model_op =='
+      '_model_op ==', '_model_op as'
     ]);
+  });
+
+  test('`op as` and a class\'s `op as from` are defaults, giving no answer', () => {
+    const defaultAs = /** @type {*} */ (BaseFabricValue.prototype)['_model_op as'];
+    const asFrom    = /** @type {*} */ (FabricClass.prototype)['_model_op as from'];
+    const intAs     = /** @type {*} */ (new FabricInt(1n))['_model_op as'];
+
+    expect(BaseFabricValue.isDefaultMethod(defaultAs)).toBe(true);
+    expect(BaseFabricValue.isDefaultMethod(asFrom)).toBe(true);
+    expect(BaseFabricValue.isDefaultMethod(intAs)).toBe(false);
+    expect(defaultAs.call(FabricBoolean.TRUE, FabricClass.ANY)).toBeNull();
+    expect(asFrom.call(FabricClass.ANY, FabricBoolean.TRUE)).toBeNull();
   });
 
   test('the method `op :==:` says what `equals()` says, as a `boolean`', () => {

@@ -631,10 +631,10 @@ itself. Written with no start (`[..end]`), a slice starts at `0`.
 
 ### Universal methods
 
-Every type has these eight. The methods `op ==` and `op <=>` of an array, a
-record, or a pickle compare each pair of parts as the methods `op :==:` and
-`op :<=>:` do; those of a `quant` compare its value by the value's own method
-of the same name.
+Every type has these nine. The methods `op ==` and `op <=>` of an array, a
+record, a pickle, or a message compare each pair of parts as the methods
+`op :==:` and `op :<=>:` do; those of a `quant` compare its value by the
+value's own method of the same name.
 
 #### `.type`
 
@@ -642,13 +642,13 @@ of the same name.
 .type :: Symbol
 ```
 
-The method `get type`: the name of the value's type, as a
-[`symbol`](symbol.md), one of `@array`, `@blob`, `@boolean`, `@float`,
-`@hash`, `@pickle`, `@int`, `@null`, `@quant`, `@record`, `@string`,
-`@symbol`, or `@undefined`; or, for the [runtime](../runtime/README.md)'s
-values beyond the data model, `@iota` for an [`iota`](../runtime/iota.md)
-and `@object` for an [object](../runtime/object.md). `.type.string` gets the
-name as a string. The type of a pickle is `@pickle` and not its tag.
+The method `get type`: the name of the value's type, as a [`symbol`](symbol.md),
+one of `@array`, `@blob`, `@boolean`, `@float`, `@hash`, `@pickle`, `@int`,
+`@message`, `@null`, `@quant`, `@record`, `@string`, `@symbol`, or `@undefined`;
+or, for the [runtime](../runtime/README.md)'s values beyond the data model,
+`@iota` for an [`iota`](../runtime/iota.md) and `@object` for an
+[object](../runtime/object.md). `.type.string` gets the name as a string. The
+type of a pickle is `@pickle` and not its tag.
 
 #### `.class`
 
@@ -740,6 +740,21 @@ after it; and `void` if the two are unordered (which only `float`s and
 exactly when the method `op ==` yields `true`. The comparisons `<`, `<=`,
 `>`, `>=`, and `<=>` call this method. (There are no methods `op <`, `op
 <=`, `op >`, or `op >=`.)
+
+#### Coercion operator `x as C`
+
+```
+."op as"(class :: Class) :: Any | void
+```
+
+The value's side of the
+[coercion operator](../flan/operators.md#the-coercion-operator-as) `as`
+(<code><i>value</i> as <i>class</i></code>): the value converted to the
+class, or `void`, which is no answer. Every value has the method, and by
+default it gives no answer; a type with conversions (`int`, `float`,
+`string`, `blob`, `array`, and `record`) has its own, listed on its page,
+and a [class a program defines](../flan/classes.md#getters-and-operators)
+may define its objects' own.
 
 ### Methods of each type
 
