@@ -90,7 +90,7 @@ for reference. Where the two disagree, the format wins and this page is wrong.
 | `array`        | `10` | each element as a complete value, in order, then `00`        | 4.12    |
 | `record`       | `11` | each entry as the key as a string and then the value as a complete value, in key order, then `00` | 4.13 |
 | `pickle`       | `12` | `.tag.string` as a string, then `.payload` as a complete value | 4.14 |
-| `message`      | `13` | `.name.string` as a string, then `.args` and then `.keywords`, each as a complete value | none |
+| `message`      | `13` | `.name.string` as a string, then `.args` and then `.keywords`, each as a complete value | 4.23 |
 | `quant` of unit `epochNsec`, `int` value | `27` | the integer payload of `.value` | 4.9 |
 | `quant` of unit `epochDay`, `int` value | `28` | the integer payload of `.value` | 4.10 |
 | `quant` of unit `durationNsec`, `int` value | `2e` | the integer payload of `.value` | 4.20 |
@@ -189,15 +189,18 @@ of the data model gives another unit a type of its own, so that the hash of a
 
 ### Messages
 
-A [`message`](./message.md) is fed under the tag byte `13`, which the hash
-byte format does not assign: it is this implementation's pick for the format
-to reserve, in its range of compound tags, as the format reserves `30` for
-[other `quant`s](#other-quants). The tag byte is followed by the name as a
+A [`message`](./message.md) is fed under the tag byte `13`, `TAG_MESSAGE`,
+which the hash byte format reserves for a message (section 4.23, with the
+worked examples of section 7.25), as it reserves `30` for [other
+`quant`s](#other-quants). The tag byte is followed by the name as a
 [string](#stream-conventions), as a pickle's tag is, and then the positional
 arguments and the keyword arguments, each as the complete value it is (an
 array, with its end byte, and then a record, with its own), so that the
 message needs no end byte of its own. So `#.m(1)` is
-`13 24 01 6d 10 26 01 01 00 11 00`.
+`13 24 01 6d 10 26 01 01 00 11 00`. An implementation without messages reads
+a message's [FVJ1](../formats/fvj1.md) form, `Message@1`, as a value of a
+type it does not know, and hashes that as an instance (section 4.14), as
+this one does a pickle, so that its hash is not the message's.
 
 ```console
 $ flan --eval '#.m(1).hash(@fid1)'
@@ -320,8 +323,9 @@ stdin: program:1:1-16: Cannot hash a value of type `string` with `sha256`.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/2-hash-byte-format.md`: the byte stream
   `fid1` digests and its tag values, which this page maps the data model's
-  types onto, and section 2, whose compound tag bytes leave `0x13`
-  unassigned, the byte this page feeds a message under; section 6 of `1-fabric-values.md`, the hashing rules; and
+  types onto, and section 4.23, the tag byte `TAG_MESSAGE` (`0x13`) this
+  page feeds a message under; section 6 of `1-fabric-values.md`, the hashing
+  rules; and
   `base/content-hash`, the SHA-256 digest primitive.
 * [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final): SHA-256,
   the digest of both algorithms.

@@ -61,7 +61,8 @@ export class FlanCmd {
    *   to, as `{ write(text), writeBytes(bytes), close() }`, or throws as
    *   `openSource` does. With `openOutput`, the program has `fileSystem`,
    *   which opens files with these two; without it, it has none. The output
-   *   is written in batches, and all of it before `run()` returns or throws.
+   *   is written in batches: what is held is written before each read of
+   *   stdin or of a file, and all of it before `run()` returns or throws.
    * @returns {number} The exit status.
    */
   static run(args, io) {

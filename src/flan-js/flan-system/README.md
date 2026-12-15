@@ -20,5 +20,5 @@ file to get one; the modules' text it embeds in `@this/flan-exec`, which
 serves them. See "System Flan" in
 `docs/development/implementation-notes.md`.
 
-This is the interim loading of system Flan; `import` (the backlog's BL-102)
-is to bind the same modules' exports for programs.
+This is how JavaScript reaches system Flan; a system program reaches the same
+modules' exports with `import`, as the `sys:` sources.

@@ -32,9 +32,9 @@
 # in `out/` except what `scripts/dev-install-deps` installed there.
 #
 # Reaches no network. Before building, checks that what the requested sides
-# need is in place: for the JavaScript, Node and `npm`, the `npm` packages of
-# `out/tester` and `out/flan-js` (as their manifests and lockfiles stand),
-# and Playwright's Chromium; for the standalone binary, also its Node; for
+# need is in place: for the JavaScript, Node and `npm`, and the `npm`
+# packages of `out/tester` and `out/flan-js` (as their manifests and lockfiles
+# stand); for the standalone binary, also its Node; for
 # the Rust, the `rustup`-managed toolchain, the `wasm32-wasip2` target,
 # `wasm-tools`, and the Rust crates. If anything is missing, lists it, at
 # both layers, with the command that installs it, and exits nonzero (see "No
@@ -94,7 +94,6 @@ if (( doJs )); then
     fi
     require-npm-tree tester
     require-npm-tree flan-js
-    require-playwright-chromium
 fi
 
 if (( doSea )); then

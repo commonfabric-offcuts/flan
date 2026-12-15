@@ -8,7 +8,7 @@
 # "First-time setup" and "Dependency versions" in
 # `docs/development/building.md`.
 #
-#     scripts/dev-install-deps [--js] [--sea] [--rust] [--wasm] \
+#     scripts/dev-install-deps [--js] [--sea] [--browser] [--rust] [--wasm] \
 #         [--prerequisites] [--dry-run] [--reinstall] \
 #         [--update[=<lockfile>] | --upgrade[=<lockfile>]]
 #
@@ -16,18 +16,18 @@
 # `docs/development/building.md`), or every scope if none is given. Each of
 # these that the scopes have is installed, unless it is already in place:
 #
-# * The `npm` packages of each `npm` tree under `out/` (`--js`, `--sea`): the
-#   test tooling (`out/tester`), the library tree (`out/flan-js`), the
-#   linter (`out/lint`), and the typechecker (`out/typecheck`). Each is
-#   installed with `npm ci --ignore-scripts` (no package's install script is
-#   run), exactly as the tree's checked-in
+# * The `npm` packages of each `npm` tree under `out/` (`--js`, `--sea`,
+#   `--browser`): the test tooling (`out/tester`), the library tree
+#   (`out/flan-js`), the linter (`out/lint`), and the typechecker
+#   (`out/typecheck`). Each is installed with `npm ci --ignore-scripts` (no
+#   package's install script is run), exactly as the tree's checked-in
 #   `package-lock.json` pins it, against the same generated manifest that
 #   `scripts/dev-build`, `scripts/dev-lint`, and `scripts/dev-typecheck` check
 #   the install against. A lockfile that was not made from its manifest (a
 #   declared range changed without `--update`) is an error, and nothing is
 #   installed for that tree.
-# * Playwright's Chromium (`--js`, `--sea`), into Playwright's own cache, at
-#   the revision the installed Playwright names.
+# * Playwright's Chromium (`--browser`), into Playwright's own cache, at the
+#   revision the installed Playwright names.
 # * The official Node build that the standalone binary is built with
 #   (`--sea`), into `out/node-sea/node-dist/`, checked against the SHA-256
 #   in source (`src/tester/build/SeaNodeRelease.js`).

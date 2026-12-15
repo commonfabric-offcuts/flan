@@ -149,6 +149,62 @@ describe('spans as values', () => {
   });
 });
 
+describe('stacks as values', () => {
+  /**
+   * Makes a frame as a value.
+   *
+   * @param {Array<[string, *]>} fields The frame's fields.
+   * @returns {FabricRecord} The frame.
+   */
+  const frame = (fields) => new FabricRecord(fields);
+
+  const SPAN = FabricError.spanValueOf({ path: 'p', start: 3, length: 4 });
+
+  test('takes an `array` of frames, each of a span and, optionally, a name', () => {
+    expect(FabricError.stackProblemElseNull(new FabricArray([]))).toBeNull();
+    expect(FabricError.stackProblemElseNull(new FabricArray([
+      frame([['name', new FabricSymbol('f')], ['span', SPAN]]),
+      frame([['span', new FabricRecord([])]])
+    ]))).toBeNull();
+  });
+
+  test.each([
+    [[new FabricInt(1n)],
+      'Its element at index 0 must be a `record`; got `int`.'],
+    [[frame([['span', SPAN]]), frame([['name', new FabricSymbol('f')]])],
+      'Its element at index 1 has no `span`.'],
+    [[frame([['span', SPAN], ['name', FabricString.from('f')]])],
+      'The `name` of its element at index 0 must be a `symbol`; got `string`.'],
+    [[frame([['span', new FabricInt(1n)]])],
+      'The `span` of its element at index 0 must be a `record`; got `int`.'],
+    [[frame([['span', SPAN], ['thing', iotas.makeIota()]])],
+      'Its element at index 0 has an unknown key, `thing`.'],
+    [[frame([['span', new FabricRecord([['at', iotas.makeIota()]])]])],
+      'The `span` of its element at index 0 has an unknown key, `at`.'],
+    [[frame([['span', new FabricRecord([['start', iotas.makeIota()]])]])],
+      'The `start` of the `span` of its element at index 0 must be an `int`;'
+        + ' got `iota`.'],
+    [[frame([['span', new FabricRecord([['path', new FabricInt(1n)]])]])],
+      'The `path` of the `span` of its element at index 0 must be a'
+        + ' `string`; got `int`.']
+  ])('refuses any other stack (%#), saying why', (elements, why) => {
+    expect(FabricError.stackProblemElseNull(new FabricArray(elements)))
+      .toBe(why);
+  });
+
+  test('refuses a stack with a hole', () => {
+    const builder = new FabricArray.Builder();
+
+    builder.addElement(frame([['span', SPAN]]));
+    builder.addHoles(1);
+
+    const stack = builder.build();
+
+    expect(FabricError.stackProblemElseNull(stack))
+      .toBe('It has a hole at index 1.');
+  });
+});
+
 describe('FabricErrors', () => {
   const functionOf = (/** @type {string} */ name) =>
     /** @type {FabricFunction} */ (FabricErrors.RECORD.getElseNull(name));
