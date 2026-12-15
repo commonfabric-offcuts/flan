@@ -27,7 +27,7 @@ import { FlanRuntimeError } from '@this/error';
 /**
  * @typedef {import('#p/VoidWranglerExec').VoidWranglerExec} VoidWranglerExec
  */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * @typedef {{ path?: string, start?: number, length?: number }} FlanSpan A
@@ -61,7 +61,7 @@ export class Evaluation {
    * expression's span.
    *
    * @param {ExpressionExec} exec The expression, translated.
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} env The activation frame.
    * @param {string} use What the value is for, as the error says it, with
    *   its article (`a method argument`, `the receiver of a call`).
    * @returns {BaseFabricValue} The value.

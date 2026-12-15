@@ -7,7 +7,7 @@ import { LiteralExec } from '#p/LiteralExec';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * The executable form of a `Message` which stands by itself, as an
@@ -98,7 +98,7 @@ export class MessageExec {
    * Evaluates this message in the given environment: the message of its
    * name and its arguments' values.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} env The activation frame.
    * @returns {FabricMessage} The message.
    * @throws {FlanRuntimeError} Thrown if an argument fails or produces
    *   `void`.
@@ -110,7 +110,7 @@ export class MessageExec {
   /**
    * Makes the message, evaluating its arguments in order.
    *
-   * @param {?Environment} env The environment, or `null` for arguments
+   * @param {?ExecFrame} env The activation frame, or `null` for arguments
    *   which are all literals, which need none.
    * @returns {FabricMessage} The message.
    * @throws {FlanRuntimeError} Thrown if an argument fails or produces

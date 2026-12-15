@@ -1,7 +1,7 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import {
-  BreakPaths, Call, Class, ClassRefs, FreeVariables, TailBreaks,
-  UniversalPrelude
+  BreakPaths, Call, Class, ClassRefs, FreeVariables, Function as FunctionNode,
+  TailBreaks, UniversalPrelude
 } from '@this/flan-ast';
 
 import { ApplyExec } from '#p/ApplyExec';
@@ -13,11 +13,13 @@ import { BreakerExec } from '#p/BreakerExec';
 import { CallExec } from '#p/CallExec';
 import { ClassExec } from '#p/ClassExec';
 import { ClassStateExec } from '#p/ClassStateExec';
+import { ExecFrame } from '#p/ExecFrame';
 import { FuncsExec } from '#p/FuncsExec';
 import { FunctionExec } from '#p/FunctionExec';
 import { IfExec } from '#p/IfExec';
 import { IsVoidExec } from '#p/IsVoidExec';
 import { KeywordListExec } from '#p/KeywordListExec';
+import { LexicalScope } from '#p/LexicalScope';
 import { LiteralExec } from '#p/LiteralExec';
 import { LocalBreakExec } from '#p/LocalBreakExec';
 import { LoopExec } from '#p/LoopExec';
@@ -45,22 +47,20 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/flan-ast').If} If */
 /** @typedef {import('@this/flan-ast').Import} Import */
 /** @typedef {import('@this/flan-ast').Program} Program */
-/** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
-/** @typedef {import('@this/flan-ast').Literal} Literal */
-/** @typedef {import('@this/flan-ast').Loop} Loop */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
 /** @typedef {import('@this/flan-ast').IsVoid} IsVoid */
 /** @typedef {import('@this/flan-ast').Throw} Throw */
 /** @typedef {import('@this/flan-ast').Try} Try */
 /** @typedef {import('@this/flan-ast').VarDef} VarDef */
 /** @typedef {import('@this/flan-ast').VarRef} VarRef */
-/** @typedef {import('#p/ClassExec').SimpleConstructor} SimpleConstructor */
 /** @typedef {import('@this/flan-ast').VarSet} VarSet */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
-/** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
-/** @typedef {import('#p/BlockExec').BlockStatementExec} BlockStatementExec */
-/** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ArgListExec').ArgPiece} ArgPiece */
+/** @typedef {import('#p/BlockExec').BlockStatementExec} BlockStatementExec */
+/** @typedef {import('#p/ClassExec').SimpleConstructor} SimpleConstructor */
+/** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
+/** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
+/** @typedef {import('#p/FunctionExec').KeywordParamSpec} KeywordParamSpec */
 /** @typedef {import('#p/KeywordListExec').KeywordPiece} KeywordPiece */
 /** @typedef {import('#x/ImportSources').ImportSources} ImportSources */
 /**
@@ -69,34 +69,45 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
  *   FlanExpression
  * An expression node.
  */
-
+/** @typedef {import('@this/flan-ast').Intrinsics} Intrinsics */
+/** @typedef {import('@this/flan-ast').Literal} Literal */
+/** @typedef {import('@this/flan-ast').Loop} Loop */
+/** @typedef {FlanExpression|VarSet} FlanStatement */
 /**
- * @typedef {FlanExpression|VarSet} FlanStatement A block's statement: an
- * expression or an assignment.
+ * @typedef {{
+ *   exec: ExpressionExec,
+ *   frameSize: number,
+ *   externalNames: ReadonlyArray<string>
+ * }} TranslatedRoot
+ * A translated root expression or program, with the local slot count and
+ * external variable names needed to construct its root `ExecFrame`.
+ */
+/**
+ * @typedef {{
+ *   body: ExpressionExec,
+ *   emitSlot: number,
+ *   itemSlot: number,
+ *   frameSize: number,
+ *   externalNames: ReadonlyArray<string>
+ * }} TranslatedTopLevel
+ * A translated top-level program, with its root frame layout and the local
+ * slots for its emit function and optional item parameter.
  */
 
 /**
  * The translation of a parsed program or expression (an AST, whose nodes are
  * data and do nothing) into the internal objects which evaluate it: one for
  * each node, of a class for that node's kind (`CallExec` for a `Call`, and so
- * on), each of which evaluates its own part of the whole and holds what it
- * needs for that, made ready once. This is the one place which tells nodes
- * apart by their `kind`; what each kind does when it is evaluated is the
- * business of its internal object's class. The internal objects are
- * particular to this implementation, and the AST is not: it is what parsing a
- * program produces, whatever runs it.
+ * on), with every variable reference and assignment statically resolved to an
+ * integer slot in a flat `ExecFrame` (`locals` or `captures`) and every
+ * closure given a flat capture descriptor table.
  *
  * Translation depends on the AST and on two parameters of evaluation, which
  * an instance holds: the intrinsics, which every `Intrinsics` node becomes
  * (bound once, here, never looked up); and the import sources, which each of
- * a program's imports is bound from, here too, so that an import of a source
- * or a name there is not is an error before anything is evaluated. The same
- * translation serves any number of evaluations, in any environments. Some
- * forms are translated to do directly what the standard intrinsics' methods
- * would (the arguments and keyword arguments a call makes with `?`), and
- * only when the intrinsics are the standard set. A node's span may leave its
- * `path` to be inherited from the nearest enclosing node's; translation
- * fills each one in, so that what an error reports names its source.
+ * a program's imports is bound from as a compile-time constant in the root
+ * `LexicalScope`. The same translation serves any number of evaluations, in
+ * any environments.
  */
 export class Translator {
   /** @type {FabricIntrinsics} The intrinsics. */
@@ -138,10 +149,23 @@ export class Translator {
   /**
    * @type {WeakSet<object>} The nodes whose value may be a breaking value
    * (see `BreakPaths`), whose translations check for one, noted as each
-   * block with a breaker's translation begins (before any of these, which
-   * are inside it, are translated).
+   * block with a breaker's translation begins.
    */
   #onBreakPath = new WeakSet();
+
+  /**
+   * @type {WeakSet<VarDef>} Mutable `VarDef` nodes (`let`) that are
+   * referenced inside a nested `Function` or `Class`, and therefore require a
+   * boxed `Variable` cell rather than an unboxed local slot.
+   */
+  #capturedLets = new WeakSet();
+
+  /**
+   * @type {WeakSet<Block>} `Block` nodes whose subtrees have already been
+   * scanned for captured `let` declarations, ensuring each subtree is scanned
+   * at most once.
+   */
+  #scannedBlocks = new WeakSet();
 
   /**
    * Constructs an instance.
@@ -161,194 +185,39 @@ export class Translator {
   //
 
   /**
-   * Translates an expression node.
+   * Translates a root expression node with a fresh root {@link LexicalScope}.
    *
    * @param {FlanExpression} node The expression.
-   * @param {?string} [path] The path its span inherits, or `null` for
-   *   none.
-   * @returns {ExpressionExec} Its translation.
+   * @param {?string} [path] The path its span inherits, or `null` for none.
+   * @returns {TranslatedRoot} The translated expression and root frame layout.
    */
   translateExpression(node, path = null) {
-    const span  = Translator.#spanOf(node, path);
-    const inner = span?.path ?? path;
-
-    switch (node.kind) {
-      case 'block': {
-        if (node.breaker !== null) {
-          return this.#resultChecked(node,
-            this.#translateBreaker(node, span, inner), inner);
-        }
-
-        const result = (node.result === null)
-          ? null
-          : this.translateExpression(node.result, inner);
-        const vars   = this.#translateVars(node.vars, inner);
-
-        return this.#resultChecked(node, new BlockExec(vars,
-          this.#translateFuncs(node.funcs, span, inner),
-          this.#blockStatements(node.statements, inner),
-          result, span, this.#checksOf(node.statements)), inner);
-      }
-
-      case 'call': {
-        if (node.staticMessage === null) {
-          return this.#translateApplication(node, span, inner);
-        }
-
-        const target = this.#breakTargets.get(node);
-
-        if (target !== undefined) {
-          // A call of a block's breaker which gives a breaking value (see
-          // `BreakPaths`).
-          return new LocalBreakExec(
-            (/** @type {*} */ (node.args).length === 0)
-              ? null
-              : this.translateExpression(
-                /** @type {*} */ (node.args)[0], inner),
-            span, target);
-        }
-
-        const message      = /** @type {Message} */ (node.staticMessage);
-        const { keywords } = message;
-
-        return new CallExec(
-          this.translateExpression(node.target, inner), message.name,
-          message.args.map((arg) => this.translateExpression(arg, inner)),
-          span,
-          (keywords === null)
-            ? null
-            : keywords.map((k, i) => ((i % 2) === 0)
-              ? /** @type {string} */ (k)
-              : this.translateExpression(/** @type {*} */ (k), inner)));
-      }
-
-      case 'message': {
-        const { keywords } = node;
-
-        return new MessageExec(node.name,
-          node.args.map((arg) => this.translateExpression(arg, inner)),
-          span,
-          (keywords === null)
-            ? null
-            : keywords.map((k, i) => ((i % 2) === 0)
-              ? /** @type {string} */ (k)
-              : this.translateExpression(/** @type {*} */ (k), inner)));
-      }
-
-      case 'class': {
-        // A class expression (a class statement is among a block's `funcs`).
-        return this.#translateClass(/** @type {Class} */ (node), path);
-      }
-
-      case 'function': {
-        // A function expression's own name is bound around its expression
-        // where the expression refers to it; a block's function statement's
-        // is the block's (see `FuncsExec`), and a class's member binds none.
-        const selfName = (node.bindsOwnName
-            && Translator.#refersToOwnName(node))
-          ? node.ownName
-          : null;
-
-        return new FunctionExec(node.name, node.params,
-          this.translateExpression(node.expr, inner), span, selfName,
-          node.resultOpt);
-      }
-
-      case 'if': {
-        return new IfExec(
-          this.translateExpression(node.test, inner),
-          this.translateExpression(node.then, inner),
-          (node.else === null)
-            ? null
-            : this.translateExpression(node.else, inner),
-          span);
-      }
-
-      case 'intrinsics': {
-        // The intrinsics object itself, as a value: an `Intrinsics` node
-        // never consults the environment.
-        return new LiteralExec(this.#intrinsics, null);
-      }
-
-      case 'literal': {
-        return new LiteralExec(node.value, span);
-      }
-
-      case 'isVoid': {
-        return new IsVoidExec(
-          this.translateExpression(node.expr, inner), span);
-      }
-
-      case 'loop': {
-        return new LoopExec(
-          this.translateExpression(node.expr, inner), span,
-          this.#onBreakPath.has(node.expr));
-      }
-
-      case 'throw': {
-        return new ThrowExec(
-          this.translateExpression(node.problem, inner),
-          (node.keywords === null)
-            ? null
-            : this.translateExpression(node.keywords, inner),
-          span);
-      }
-
-      case 'try': {
-        const optExpr = (/** @type {*} */ n) =>
-          (n === null) ? null : this.translateExpression(n, inner);
-
-        return new TryExec(
-          this.translateExpression(node.body, inner), node.catchName,
-          optExpr(node.handler), optExpr(node.finally), span,
-          this.#checksFinally(node));
-      }
-
-      case 'staticRef': {
-        // A class's private static state: the static variable's value, or
-        // the static helper function, of the part of a class which is the
-        // referenced class's (see `ClassStateExec`). Where it stands was
-        // noted as the class it refers to was translated (`ClassChecks`
-        // guarantees there is one).
-        return new ClassStateExec(
-          this.translateExpression(node.target, inner), node.name,
-          this.#staticRefs.get(node) ?? 'nested', span);
-      }
-
-      case 'super': {
-        // Only the target of a call (see `ClassChecks`), whose receiver is
-        // `this` seen through the superclass.
-        return new SuperTargetExec(span);
-      }
-
-      case 'superConstruct': {
-        return this.#translateSuperConstruct(node, span, inner);
-      }
-
-      case 'varRef': {
-        return new VarRefExec(node, span);
-      }
-
-      case 'voidWrangler': {
-        return new VoidWranglerExec(
-          node.operands.map((operand) =>
-            this.translateExpression(operand, inner)),
-          span);
-      }
-
-      default: {
-        throw Translator.#unexpected(node);
-      }
+    if (node.kind === 'literal') {
+      return {
+        exec:          new LiteralExec(
+          /** @type {Literal} */ (node).value, Translator.#spanOf(node, path)),
+        frameSize:     0,
+        externalNames: ExecFrame.EMPTY
+      };
     }
+
+    const scope = new LexicalScope();
+    const exec  = this.#translateExpression(node, path, scope);
+
+    return {
+      exec,
+      frameSize:     scope.frameSize,
+      externalNames: scope.externalNames
+    };
   }
 
   /**
-   * Translates a program whose body is an expression: the body, in the
-   * scope of the program's imports (see {@link #importBindingsOf}), each
-   * bound as a `const` of its value would bind it.
+   * Translates a program whose body is an expression: resolves its imports as
+   * compile-time constants in the root {@link LexicalScope} and translates
+   * the body.
    *
    * @param {Program} program The program.
-   * @returns {ExpressionExec} Its translation.
+   * @returns {TranslatedRoot} The translated program and root frame layout.
    * @throws {FlanRuntimeError} Thrown if a source is not one of the import
    *   sources, or does not bind a key.
    */
@@ -356,16 +225,58 @@ export class Translator {
     const span     = Translator.#spanOf(program, null);
     const path     = span?.path ?? null;
     const bindings = this.importBindingsOf(program);
-    const body     = this.translateExpression(program.body, path);
+    const scope    = new LexicalScope();
 
-    if (bindings.length === 0) {
-      return body;
+    for (const [name, value] of bindings) {
+      scope.declareConstant(name, value);
     }
 
-    return new BlockExec(
-      bindings.map(([name, value]) => new VarDefExec(name,
-        new LiteralExec(value, span), span, false, false)),
-      null, [], body, span);
+    const exec = this.#translateExpression(program.body, path, scope);
+
+    return {
+      exec,
+      frameSize:     scope.frameSize,
+      externalNames: scope.externalNames
+    };
+  }
+
+  /**
+   * Translates a top-level program (whose body is a `Function` of the emit
+   * function and an optional item): binds its imports as root constants and
+   * allocates local slots for `emit` and the optional item parameter.
+   *
+   * @param {Program} program The program.
+   * @param {FlanFunction} func Its body function (already validated).
+   * @returns {TranslatedTopLevel} The translated body and root frame layout.
+   * @throws {FlanRuntimeError} Thrown if a source is not one of the import
+   *   sources, or does not bind a key.
+   */
+  translateTopLevelProgram(program, func) {
+    const path     = func.span?.path ?? program.span?.path ?? null;
+    const bindings = this.importBindingsOf(program);
+    const scope    = new LexicalScope();
+
+    for (const [name, value] of bindings) {
+      scope.declareConstant(name, value);
+    }
+
+    const params   = func.params;
+    const saved    = scope.enterBlock();
+    const emitSlot = scope.declareLocal(FunctionNode.EMIT_NAME);
+    const itemSlot = (params.length === 2)
+      ? scope.declareLocal(params[1].name)
+      : -1;
+    const body     = this.#translateExpression(func.expr, path, scope);
+
+    scope.leaveBlock(saved);
+
+    return {
+      body,
+      emitSlot,
+      itemSlot,
+      frameSize:     scope.frameSize,
+      externalNames: scope.externalNames
+    };
   }
 
   /**
@@ -383,7 +294,7 @@ export class Translator {
   importBindingsOf(program) {
     const path = program.span?.path ?? null;
     /** @type {Array<[string, BaseFabricValue]>} */
-    const result = [];
+    const result  = [];
     const ownName = UniversalPrelude.INTRINSICS_NAME;
 
     if (FreeVariables.of(program.body).includes(ownName)) {
@@ -421,30 +332,294 @@ export class Translator {
   }
 
   /**
+   * Translates an expression node in the given lexical scope.
+   *
+   * @param {FlanExpression} node The expression.
+   * @param {?string} path The path its span inherits, or `null` for none.
+   * @param {LexicalScope} scope The current lexical scope.
+   * @returns {ExpressionExec} Its translation.
+   */
+  #translateExpression(node, path, scope) {
+    const span  = Translator.#spanOf(node, path);
+    const inner = span?.path ?? path;
+
+    switch (node.kind) {
+      case 'block': {
+        if (node.breaker !== null) {
+          return this.#resultChecked(node,
+            this.#translateBreaker(node, span, inner, scope), inner);
+        }
+
+        const saved  = scope.enterBlock();
+        const vars   = this.#translateVars(node, node.vars, inner, scope);
+        const funcs  = this.#translateFuncs(node.funcs, span, inner, scope);
+        const stmts  = this.#blockStatements(node.statements, inner, scope);
+        const result = (node.result === null)
+          ? null
+          : this.#translateExpression(node.result, inner, scope);
+
+        scope.leaveBlock(saved);
+
+        return this.#resultChecked(node, new BlockExec(vars, funcs, stmts,
+          result, span, this.#checksOf(node.statements)), inner);
+      }
+
+      case 'call': {
+        if (node.staticMessage === null) {
+          return this.#translateApplication(node, span, inner, scope);
+        }
+
+        const target = this.#breakTargets.get(node);
+
+        if (target !== undefined) {
+          // A call of a block's breaker which gives a breaking value (see
+          // `BreakPaths`).
+          return new LocalBreakExec(
+            (/** @type {*} */ (node.args).length === 0)
+              ? null
+              : this.#translateExpression(
+                /** @type {*} */ (node.args)[0], inner, scope),
+            span, target);
+        }
+
+        const message      = /** @type {Message} */ (node.staticMessage);
+        const { keywords } = message;
+
+        return new CallExec(
+          this.#translateExpression(node.target, inner, scope), message.name,
+          message.args.map((arg) =>
+            this.#translateExpression(arg, inner, scope)),
+          span,
+          (keywords === null)
+            ? null
+            : keywords.map((k, i) => ((i % 2) === 0)
+              ? /** @type {string} */ (k)
+              : this.#translateExpression(/** @type {*} */ (k), inner, scope)));
+      }
+
+      case 'message': {
+        const { keywords } = node;
+
+        return new MessageExec(node.name,
+          node.args.map((arg) => this.#translateExpression(arg, inner, scope)),
+          span,
+          (keywords === null)
+            ? null
+            : keywords.map((k, i) => ((i % 2) === 0)
+              ? /** @type {string} */ (k)
+              : this.#translateExpression(/** @type {*} */ (k), inner, scope)));
+      }
+
+      case 'class': {
+        // A class expression (a class statement is among a block's `funcs`).
+        return this.#translateClass(/** @type {Class} */ (node), path, scope,
+          true);
+      }
+
+      case 'function': {
+        return this.#translateFunction(node, path, scope, true);
+      }
+
+      case 'if': {
+        return new IfExec(
+          this.#translateExpression(node.test, inner, scope),
+          this.#translateExpression(node.then, inner, scope),
+          (node.else === null)
+            ? null
+            : this.#translateExpression(node.else, inner, scope),
+          span);
+      }
+
+      case 'intrinsics': {
+        // The intrinsics object itself, as a value: an `Intrinsics` node
+        // never consults the environment.
+        return new LiteralExec(this.#intrinsics, null);
+      }
+
+      case 'literal': {
+        return new LiteralExec(node.value, span);
+      }
+
+      case 'isVoid': {
+        return new IsVoidExec(
+          this.#translateExpression(node.expr, inner, scope), span);
+      }
+
+      case 'loop': {
+        return new LoopExec(
+          this.#translateExpression(node.expr, inner, scope), span,
+          this.#onBreakPath.has(node.expr));
+      }
+
+      case 'throw': {
+        return new ThrowExec(
+          this.#translateExpression(node.problem, inner, scope),
+          (node.keywords === null)
+            ? null
+            : this.#translateExpression(node.keywords, inner, scope),
+          span);
+      }
+
+      case 'try': {
+        const bodyExec = this.#translateExpression(node.body, inner, scope);
+        let   catchSlot = -1;
+        let   handler   = null;
+
+        if (node.handler !== null) {
+          const saved = scope.enterBlock();
+
+          if (node.catchName !== null) {
+            catchSlot = scope.declareLocal(node.catchName);
+          }
+
+          handler = this.#translateExpression(node.handler, inner, scope);
+          scope.leaveBlock(saved);
+        }
+
+        const finallyExec = (node.finally === null)
+          ? null
+          : this.#translateExpression(node.finally, inner, scope);
+
+        return new TryExec(bodyExec, catchSlot, handler, finallyExec, span,
+          this.#checksFinally(node));
+      }
+
+      case 'staticRef': {
+        // A class's private static state: the static variable's value, or
+        // the static helper function, of the part of a class which is the
+        // referenced class's (see `ClassStateExec`).
+        const standsIn = this.#staticRefs.get(node) ?? 'nested';
+        const thisRef  = (standsIn === 'nested')
+          ? null
+          : scope.resolve(Class.THIS_NAME);
+
+        return new ClassStateExec(
+          this.#translateExpression(node.target, inner, scope), node.name,
+          standsIn, thisRef, span);
+      }
+
+      case 'super': {
+        // Only the target of a call (see `ClassChecks`), whose receiver is
+        // `this` seen through the superclass.
+        return new SuperTargetExec(scope.resolve(Class.THIS_NAME),
+          scope.resolve(Class.SUPER_NAME), span);
+      }
+
+      case 'superConstruct': {
+        return this.#translateSuperConstruct(node, span, inner, scope);
+      }
+
+      case 'varRef': {
+        const slotRef = scope.resolve(node.name);
+
+        if (slotRef.kind === 'constant') {
+          return new LiteralExec(
+            /** @type {BaseFabricValue} */ (slotRef.value), span);
+        }
+
+        return new VarRefExec(node, slotRef, span);
+      }
+
+      case 'voidWrangler': {
+        return new VoidWranglerExec(
+          node.operands.map((operand) =>
+            this.#translateExpression(operand, inner, scope)),
+          span);
+      }
+
+      default: {
+        throw Translator.#unexpected(node);
+      }
+    }
+  }
+
+  /**
+   * Translates a `Function` node in its own child {@link LexicalScope}.
+   *
+   * @param {FlanFunction} node The function.
+   * @param {?string} path The path its span inherits, or `null` for none.
+   * @param {LexicalScope} outerScope The enclosing lexical scope.
+   * @param {boolean} bindSelf Whether this is a standalone function expression
+   *   that lazily binds its own name (`node.ownName`) if referenced.
+   * @returns {FunctionExec} The translation.
+   */
+  #translateFunction(node, path, outerScope, bindSelf) {
+    const span    = Translator.#spanOf(node, path);
+    const inner   = span?.path ?? path;
+    const fnScope = new LexicalScope(
+      outerScope,
+      (bindSelf && node.bindsOwnName) ? node.ownName : null);
+
+    let requiredCount   = 0;
+    let optCount        = 0;
+    let restSlot        = -1;
+    /** @type {Array<KeywordParamSpec>} */
+    const keywords      = [];
+    let keywordRestSlot = -1;
+
+    for (const p of node.params) {
+      const slot = fnScope.declareLocal(p.name);
+
+      switch (p.paramKind) {
+        case 'required': {
+          requiredCount++;
+          break;
+        }
+
+        case 'opt': {
+          optCount++;
+          break;
+        }
+
+        case 'rest': {
+          restSlot = slot;
+          break;
+        }
+
+        case 'keyword':
+        case 'optKeyword': {
+          keywords.push({
+            key: /** @type {string} */ (p.key),
+            slot,
+            opt: (p.paramKind === 'optKeyword')
+          });
+          break;
+        }
+
+        case 'keywordRest': {
+          keywordRestSlot = slot;
+          break;
+        }
+      }
+    }
+
+    const expr = this.#translateExpression(node.expr, inner, fnScope);
+
+    return new FunctionExec(
+      node.name,
+      { requiredCount, optCount, restSlot, keywords, keywordRestSlot },
+      fnScope.frameSize,
+      fnScope.captureSpecs,
+      expr,
+      span,
+      fnScope.selfCaptureSlot,
+      node.resultOpt);
+  }
+
+  /**
    * Gets the arguments of a call given as one array (a message made as it
-   * runs) as a list to evaluate directly (see
-   * {@link ArgListExec}), if its arguments' expression is the parser's
-   * desugaring of plain and optional arguments only: an array literal with
-   * no holes or an `intrinsics.array(...)`, then calls of `append` (plain
-   * arguments) and `concat` (pieces of the same shape) on that, with each
-   * optional argument a block of the shape {@link #optOperandOf}
-   * recognizes. Each of those makes an array, and so has the arrays' own
-   * `append` and `concat` to call, which are what the list does, without
-   * making the arrays. Any other shape (a spread of a variable, say) is left
-   * to the expression.
+   * runs) as a list to evaluate directly (see {@link ArgListExec}).
    *
    * @param {FlanExpression} node The arguments' expression.
    * @param {?string} path The path its span inherits, or `null` for none.
-   * @returns {?ArgListExec} The arguments, or `null` if the expression is not
-   *   of that shape, or has no optional argument (which the parser does not
-   *   make such a call of in the first place), or the intrinsics are not the
-   *   standard set (whose `array` the shape starts from).
+   * @param {LexicalScope} scope The current lexical scope.
+   * @returns {?ArgListExec} The arguments, or `null`.
    */
-  #argListOf(node, path) {
+  #argListOf(node, path, scope) {
     /** @type {Array<ArgPiece>} */
     const pieces = [];
 
-    if (!this.#standard || !this.#addArgPieces(node, path, pieces)
+    if (!this.#standard || !this.#addArgPieces(node, path, scope, pieces)
         || !pieces.some((p) => p.opt)) {
       return null;
     }
@@ -454,22 +629,20 @@ export class Translator {
 
   /**
    * Adds the arguments an expression of the shape {@link #argListOf} takes
-   * makes, in the order evaluating it evaluates them, to a list.
+   * makes, in evaluation order, to a list.
    *
    * @param {FlanExpression} node The expression.
    * @param {?string} path The path its span inherits, or `null` for none.
+   * @param {LexicalScope} scope The current lexical scope.
    * @param {Array<ArgPiece>} pieces The list.
-   * @returns {boolean} Whether the expression was of that shape. If not, the
-   *   list may have had some arguments added.
+   * @returns {boolean} Whether the expression was of that shape.
    */
-  #addArgPieces(node, path, pieces) {
+  #addArgPieces(node, path, scope, pieces) {
     const span  = Translator.#spanOf(node, path);
     const inner = span?.path ?? path;
 
     switch (node.kind) {
       case 'literal': {
-        // An array literal: its elements, if it has no holes (one with any
-        // is left to the expression, whose arguments must have none).
         const { value } = node;
 
         if (value.typeName !== 'array') {
@@ -486,9 +659,9 @@ export class Translator {
 
         while (items.next()) {
           pieces.push({
-            exec: new LiteralExec(
+            exec:   new LiteralExec(
               /** @type {BaseFabricValue} */ (items.element), span),
-            opt:  false,
+            opt:    false,
             method: null,
             span
           });
@@ -505,8 +678,8 @@ export class Translator {
         }
 
         pieces.push({
-          exec: this.translateExpression(operand, inner),
-          opt:  true,
+          exec:   this.#translateExpression(operand, inner, scope),
+          opt:    true,
           method: null,
           span
         });
@@ -524,18 +697,18 @@ export class Translator {
           // The start of the chain.
         } else if ((name !== 'append') && (name !== 'concat')) {
           return false;
-        } else if (!this.#addArgPieces(target, inner, pieces)) {
+        } else if (!this.#addArgPieces(target, inner, scope, pieces)) {
           return false;
         }
 
         if (name === 'concat') {
           return args.every((arg) =>
-            this.#addArgPieces(arg, inner, pieces));
+            this.#addArgPieces(arg, inner, scope, pieces));
         }
 
         for (const arg of args) {
           pieces.push({
-            exec:   this.translateExpression(arg, inner),
+            exec:   this.#translateExpression(arg, inner, scope),
             opt:    false,
             method: name,
             span
@@ -553,45 +726,33 @@ export class Translator {
 
   /**
    * Gets the keyword arguments of a call given as one record (a message made
-   * as it runs) as a list to evaluate directly
-   * (see {@link KeywordListExec}), if its keywords' expression is the
-   * parser's desugaring of plain and optional keyword arguments only: a
-   * record literal or an `intrinsics.record(...)` of keyword-value pairs,
-   * then calls of `with` (plain pairs) and `overlay` (of record literals,
-   * which are plain keywords with literal values), and calls of `with`
-   * whose arguments are the shape {@link #argListOf} takes of one literal
-   * keyword and one optional value. Each of those makes a record, and so has
-   * the records' own `with` and `overlay` to call, which are what the list
-   * does, without making the records. Any other shape (a keyword spread, say)
-   * is left to the expression.
+   * as it runs) as a list to evaluate directly (see {@link KeywordListExec}).
    *
    * @param {FlanExpression} node The keywords' expression.
    * @param {?string} path The path its span inherits, or `null` for none.
-   * @returns {?KeywordListExec} The keyword arguments, or `null` if the
-   *   expression is not of that shape, or the intrinsics are not the
-   *   standard set (whose `record` the shape starts from).
+   * @param {LexicalScope} scope The current lexical scope.
+   * @returns {?KeywordListExec} The keyword arguments, or `null`.
    */
-  #keywordListOf(node, path) {
+  #keywordListOf(node, path, scope) {
     /** @type {Array<KeywordPiece>} */
     const pieces = [];
 
-    return (this.#standard && this.#addKeywordPieces(node, path, pieces))
+    return (this.#standard && this.#addKeywordPieces(node, path, scope, pieces))
       ? new KeywordListExec(pieces, Translator.#spanOf(node, path))
       : null;
   }
 
   /**
    * Adds the keyword arguments an expression of the shape
-   * {@link #keywordListOf} takes makes, in the order evaluating it evaluates
-   * them, to a list.
+   * {@link #keywordListOf} takes makes, in evaluation order, to a list.
    *
    * @param {FlanExpression} node The expression.
    * @param {?string} path The path its span inherits, or `null` for none.
+   * @param {LexicalScope} scope The current lexical scope.
    * @param {Array<KeywordPiece>} pieces The list.
-   * @returns {boolean} Whether the expression was of that shape. If not, the
-   *   list may have had some keyword arguments added.
+   * @returns {boolean} Whether the expression was of that shape.
    */
-  #addKeywordPieces(node, path, pieces) {
+  #addKeywordPieces(node, path, scope, pieces) {
     const span  = Translator.#spanOf(node, path);
     const inner = span?.path ?? path;
 
@@ -605,14 +766,14 @@ export class Translator {
         const args              = node.args;
 
         if (args === null) {
-          return this.#addOptKeywordPiece(node, inner, pieces);
+          return this.#addOptKeywordPiece(node, inner, scope, pieces);
         } else if (node.keywords !== null) {
           return false;
         } else if ((target.kind === 'intrinsics') && (name === 'record')) {
           // The start of the chain.
         } else if ((name !== 'with') && (name !== 'overlay')) {
           return false;
-        } else if (!this.#addKeywordPieces(target, inner, pieces)) {
+        } else if (!this.#addKeywordPieces(target, inner, scope, pieces)) {
           return false;
         }
 
@@ -635,7 +796,7 @@ export class Translator {
 
           pieces.push({
             key,
-            exec:   this.translateExpression(args[i + 1], inner),
+            exec:   this.#translateExpression(args[i + 1], inner, scope),
             opt:    false,
             method: name,
             span
@@ -653,31 +814,27 @@ export class Translator {
 
   /**
    * Adds the keyword argument an optional keyword makes, if the node is of
-   * its shape (see {@link #keywordListOf}): the call of `with` on the chain so
-   * far, its message made as it runs, whose arguments are of the shape
-   * {@link #argListOf} takes of one literal keyword and one optional value,
-   * `<record>.with(...[@k].concat(<optional>))`.
+   * its shape (see {@link #keywordListOf}).
    *
    * @param {Call} node The call.
-   * @param {?string} path The path its parts' spans inherit, or `null` for
-   *   none.
+   * @param {?string} path The path its parts' spans inherit, or `null`.
+   * @param {LexicalScope} scope The current lexical scope.
    * @param {Array<KeywordPiece>} pieces The list.
-   * @returns {boolean} Whether the node was of that shape. If not, the list
-   *   may have had some keyword arguments added.
+   * @returns {boolean} Whether the node was of that shape.
    */
-  #addOptKeywordPiece(node, path, pieces) {
+  #addOptKeywordPiece(node, path, scope, pieces) {
     const parts = this.#messagePartsOf(node.message);
 
     if ((parts === null) || (parts.name !== 'with')
         || (parts.keywords !== null)
-        || !this.#addKeywordPieces(node.target, path, pieces)) {
+        || !this.#addKeywordPieces(node.target, path, scope, pieces)) {
       return false;
     }
 
     /** @type {Array<ArgPiece>} */
     const args = [];
 
-    if (!this.#addArgPieces(parts.args, path, args)
+    if (!this.#addArgPieces(parts.args, path, scope, args)
         || (args.length !== 2) || args[0].opt || !args[1].opt
         || !(args[0].exec instanceof LiteralExec)
         || (args[0].exec.value.typeName !== 'symbol')) {
@@ -687,11 +844,11 @@ export class Translator {
     const { exec, span: valueSpan } = args[1];
 
     pieces.push({
-      key:  /** @type {FabricSymbol} */ (args[0].exec.value).string,
+      key:    /** @type {FabricSymbol} */ (args[0].exec.value).string,
       exec,
-      opt:  true,
+      opt:    true,
       method: null,
-      span: valueSpan
+      span:   valueSpan
     });
 
     return true;
@@ -700,14 +857,11 @@ export class Translator {
   /**
    * Gets the parts of a message made as it runs by the call of the intrinsics
    * object's method `message` with a literal name, if that is what the node
-   * is, and the intrinsics are the standard set (whose `message` the shape
-   * stands for): its name, and its arguments' and keyword arguments'
-   * expressions.
+   * is, and the intrinsics are the standard set.
    *
    * @param {FlanExpression} node The message's node.
    * @returns {?{ name: string, args: FlanExpression,
-   *   keywords: ?FlanExpression }} The parts, or `null` if the node is not
-   *   of that shape.
+   *   keywords: ?FlanExpression }} The parts, or `null`.
    */
   #messagePartsOf(node) {
     if (!this.#standard || (node.kind !== 'call')
@@ -733,23 +887,16 @@ export class Translator {
   }
 
   /**
-   * Translates a call whose message is not a `Message` node. Where the
-   * message is made by the call of the intrinsics object's method `message`
-   * with a literal name (as a call with a spread among its arguments is; see
-   * {@link #messagePartsOf}), the call calls the method with the parts
-   * directly, without making the message (see `ApplyExec`); where it is a
-   * literal message, the call is as one of its `Message` node would be;
-   * otherwise the message is evaluated as it runs, and applied (see
-   * `SendExec`).
+   * Translates a call whose message is not a `Message` node.
    *
    * @param {Call} node The call.
    * @param {?FlanSpan} span Its span, with its path filled in.
-   * @param {?string} path The path its parts' spans inherit, or `null` for
-   *   none.
+   * @param {?string} path The path its parts' spans inherit, or `null`.
+   * @param {LexicalScope} scope The current lexical scope.
    * @returns {ExpressionExec} The translation.
    */
-  #translateApplication(node, span, path) {
-    const target  = this.translateExpression(node.target, path);
+  #translateApplication(node, span, path, scope) {
+    const target  = this.#translateExpression(node.target, path, scope);
     const message = node.message;
     const parts   = this.#messagePartsOf(message);
 
@@ -757,12 +904,13 @@ export class Translator {
       const { args, keywords } = parts;
 
       return new ApplyExec(target, parts.name,
-        this.#argListOf(args, path) ?? this.translateExpression(args, path),
+        this.#argListOf(args, path, scope)
+          ?? this.#translateExpression(args, path, scope),
         span,
         (keywords === null)
           ? null
-          : (this.#keywordListOf(keywords, path)
-            ?? this.translateExpression(keywords, path)));
+          : (this.#keywordListOf(keywords, path, scope)
+            ?? this.#translateExpression(keywords, path, scope)));
     } else if ((message.kind === 'literal')
         && (message.value.typeName === 'message')) {
       const value       = /** @type {*} */ (message.value);
@@ -771,7 +919,6 @@ export class Translator {
         new LiteralExec(v, messageSpan);
       const args        = [];
       const keywords    = [];
-
       const items       = value.args.items();
 
       while (items.next()) {
@@ -787,60 +934,101 @@ export class Translator {
     }
 
     return new SendExec(target,
-      this.translateExpression(message, path), span);
+      this.#translateExpression(message, path, scope), span);
   }
 
   /**
-   * Translates a class, a statement or an expression. Its constructor is
-   * translated as a
-   * function. A constructor simple enough (see {@link
-   * #simpleConstructorElseNull}) is translated as its assignments and its
-   * call of the superclass's construction, which `ClassExec` runs with no
-   * function.
+   * Translates a class, a statement or an expression.
    *
    * @param {Class} node The class.
-   * @param {?string} outerPath The path its span inherits, or `null` for
-   *   none.
+   * @param {?string} outerPath The path its span inherits, or `null`.
+   * @param {LexicalScope} outerScope The enclosing lexical scope.
+   * @param {boolean} isExpression Whether this is a class expression (which
+   *   lazily binds its own name in `classCaptures`) rather than a statement
+   *   in a `FuncsExec` run.
    * @returns {ClassExec} The translation.
    */
-  #translateClass(node, outerPath) {
+  #translateClass(node, outerPath, outerScope, isExpression) {
     for (const [ref, standsIn] of ClassRefs.staticRefsOf(node)) {
       this.#staticRefs.set(ref, standsIn);
     }
 
-    return this.#translateClassParts(node, outerPath);
+    return this.#translateClassParts(node, outerPath, outerScope, isExpression);
   }
 
   /**
-   * Helps {@link #translateClass}: translates the class's parts.
+   * Helps {@link #translateClass}: translates the class's parts in a class
+   * capture boundary with shared instance-level and static-level scopes.
    *
    * @param {Class} node The class.
-   * @param {?string} outerPath The path its span inherits, or `null` for
-   *   none.
+   * @param {?string} outerPath The path its span inherits, or `null`.
+   * @param {LexicalScope} outerScope The enclosing lexical scope.
+   * @param {boolean} isExpression Whether this is a class expression.
    * @returns {ClassExec} The translation.
    */
-  #translateClassParts(node, outerPath) {
+  #translateClassParts(node, outerPath, outerScope, isExpression) {
     const span  = Translator.#spanOf(node, outerPath);
     const path  = span?.path ?? outerPath;
     const names = new Set(node.instanceVars.map((v) => v.name));
-    const vars  = node.instanceVars.map((v) => ({
+    const ctor  = node.instanceConstructor;
+
+    this.#noteMemberSets(ctor.expr, names, Translator.#INSTANCE_USE);
+    this.#noteMemberSets(node.staticConstructor.expr,
+      new Set(node.staticVars.map((v) => v.name)), Translator.#STATIC_USE);
+
+    const simple = Translator.#simpleConstructorElseNull(ctor, names);
+    // The names each part of its code refers to.
+    const parts = ClassRefs.partsOf(node, null).map(
+      ({ part, isStatic }) =>
+        ({ part, isStatic, refs: FreeVariables.of(part) }));
+    // Whether its objects' code makes class-side references (`class.<name>`).
+    const usesClass = parts.some(({ isStatic, refs }) =>
+      !isStatic && refs.includes(Class.KEYWORD));
+    // Whether its code refers to `super`.
+    const usesSuper = parts.some(({ part, refs }) =>
+      ((simple !== null) && (part === ctor))
+        ? [...simple.inits, ...simple.post].some((st) =>
+          FreeVariables.of(st.expr).includes(Class.SUPER_NAME))
+        : refs.includes(Class.SUPER_NAME));
+
+    // The superclass expression, evaluated in the enclosing scope (for a
+    // class statement, the `FuncsExec` run's block scope).
+    const superclass = this.#translateExpression(
+      /** @type {*} */ (node.superclass), path, outerScope);
+
+    // Outer capture boundary for the class; a class expression lazily binds
+    // its own name here if referenced.
+    const classScope = new LexicalScope(outerScope,
+      isExpression ? node.ownName : null);
+
+    // Instance level scope shares `classCaptures` with `classScope`.
+    const instanceScope     = new LexicalScope(classScope, null, true);
+    const instanceThisSlot  = instanceScope.declareLocal(Class.THIS_NAME);
+    const instanceClassSlot = usesClass
+      ? instanceScope.declareLocal(Class.KEYWORD)
+      : -1;
+    const instanceSuperSlot = usesSuper
+      ? instanceScope.declareLocal(Class.SUPER_NAME)
+      : -1;
+    const vars = node.instanceVars.map((v) => ({
       name:        v.name,
+      slot:        instanceScope.declareLocal(v.name,
+        { cell: true, mutable: true, opt: true }),
       opt:         v.opt ?? false,
       memberClass: v.memberClass ?? false
     }));
-    const ctor  = node.instanceConstructor;
+    const helpers = this.#translateFuncs(node.instanceFuncs, span, path,
+      instanceScope);
 
     let construct = null;
-
-    this.#noteMemberSets(ctor.expr, names, Translator.#INSTANCE_USE);
-
-    const simple = Translator.#simpleConstructorElseNull(ctor, names);
-    const setsOf = (/** @type {ReadonlyArray<*>} */ list) => list.map((st) =>
-      /** @type {VarSetExec} */ (this.#blockStatements([st], path)[0]));
     /** @type {?SimpleConstructor} */
     let simpleExec = null;
 
     if (simple !== null) {
+      const setsOf = (/** @type {ReadonlyArray<*>} */ list) => list.map((st) =>
+        /** @type {VarSetExec} */ (
+          this.#blockStatements([st], path, instanceScope)[0]));
+
       simpleExec = {
         inits:     setsOf(simple.inits),
         post:      setsOf(simple.post),
@@ -848,71 +1036,72 @@ export class Translator {
         superSpan: Translator.#spanOf(simple.call, path)
       };
     } else {
-      construct = /** @type {FunctionExec} */ (
-        this.translateExpression(ctor, path));
+      construct = this.#translateFunction(ctor, path, instanceScope, false);
     }
 
-    const functionsOf = (/** @type {ReadonlyArray<FlanFunction>} */ list) =>
-      list.map((f) =>
-        /** @type {FunctionExec} */ (this.translateExpression(f, path)));
-    const methods = functionsOf(node.instanceMethods);
-    const helpers = functionsOf(node.instanceFuncs);
+    const methods = node.instanceMethods.map((m) =>
+      this.#translateFunction(m, path, instanceScope, false));
 
-    this.#noteMemberSets(node.staticConstructor.expr,
-      new Set(node.staticVars.map((v) => v.name)), Translator.#STATIC_USE);
+    let statics = null;
 
-    const statics = node.hasStatics
-      ? {
-        vars: node.staticVars.map((v) => ({
-          name:        v.name,
-          opt:         v.opt ?? false,
-          memberClass: v.memberClass ?? false
-        })),
-        construct: Class.isEmptyFunction(node.staticConstructor)
-          ? null
-          : /** @type {FunctionExec} */ (this.translateExpression(
-            node.staticConstructor, path)),
-        methods: functionsOf(node.staticMethods),
-        helpers: functionsOf(node.staticFuncs)
-      }
-      : null;
-    // The names each part of its code refers to.
-    const parts     = ClassRefs.partsOf(node, null).map(
-      ({ part, isStatic }) =>
-        ({ part, isStatic, refs: FreeVariables.of(part) }));
-    // Whether its objects' code makes class-side references, for which
-    // `class` is bound in it.
-    const usesClass = parts.some(({ isStatic, refs }) =>
-      !isStatic && refs.includes(Class.KEYWORD));
-    // Whether its code refers to `super`, for which `super` is bound in it.
-    // Of a constructor run with no function (see `ClassExec`), only its
-    // assignments count, its call of the superclass's construction being
-    // run directly.
-    const usesSuper = parts.some(({ part, refs }) =>
-      ((simple !== null) && (part === ctor))
-        ? [...simple.inits, ...simple.post].some((st) =>
-          FreeVariables.of(st.expr).includes(Class.SUPER_NAME))
-        : refs.includes(Class.SUPER_NAME));
-    // Whether its code refers to its own name, which a class expression
-    // then binds around it.
-    const bindsSelf = parts.some(({ refs }) => refs.includes(node.ownName));
+    if (node.hasStatics) {
+      const staticScope     = new LexicalScope(classScope, null, true);
+      const staticThisSlot  = staticScope.declareLocal(Class.THIS_NAME);
+      const staticSuperSlot = usesSuper
+        ? staticScope.declareLocal(Class.SUPER_NAME)
+        : -1;
+      const staticVars = node.staticVars.map((v) => ({
+        name:        v.name,
+        slot:        staticScope.declareLocal(v.name,
+          { cell: true, mutable: true, opt: true }),
+        opt:         v.opt ?? false,
+        memberClass: v.memberClass ?? false
+      }));
+      const staticHelpers = this.#translateFuncs(node.staticFuncs, span, path,
+        staticScope);
+      const staticConstruct = Class.isEmptyFunction(node.staticConstructor)
+        ? null
+        : this.#translateFunction(node.staticConstructor, path, staticScope,
+          false);
+      const staticMethods = node.staticMethods.map((m) =>
+        this.#translateFunction(m, path, staticScope, false));
 
-    // The superclass expression, evaluated as the class statement is, in
-    // the code around the class.
-    const superclass =
-      this.translateExpression(/** @type {*} */ (node.superclass), path);
+      statics = {
+        frameSize: staticScope.frameSize,
+        thisSlot:  staticThisSlot,
+        superSlot: staticSuperSlot,
+        vars:      staticVars,
+        construct: staticConstruct,
+        methods:   staticMethods,
+        helpers:   staticHelpers
+      };
+    }
 
-    return new ClassExec(node.name, vars, simpleExec, construct, methods,
-      helpers, node.isFinal, span, superclass, statics, usesClass, usesSuper,
-      bindsSelf,
+    return new ClassExec(
+      node.name,
+      classScope.captureSpecs,
+      classScope.selfCaptureSlot,
+      {
+        frameSize: instanceScope.frameSize,
+        thisSlot:  instanceThisSlot,
+        classSlot: instanceClassSlot,
+        superSlot: instanceSuperSlot,
+        vars,
+        simple:    simpleExec,
+        construct,
+        methods,
+        helpers
+      },
+      node.isFinal,
+      span,
+      superclass,
+      statics,
       { instance: node.finalMethods, static: node.staticFinalMethods });
   }
 
   /**
    * Notes the assignments of a class's instance or static variables in its
-   * constructor's or static constructor's body, where `ClassChecks` lets
-   * them be: the statements of the body, of a block there, or of a block of
-   * an `if` there (and, as more of a block, its result if that is a block).
+   * constructor's or static constructor's body.
    *
    * @param {*} node The body, or a part of it.
    * @param {Readonly<Set<string>>} names The variables' names.
@@ -958,92 +1147,114 @@ export class Translator {
   }
 
   /**
-   * Translates the call of a superclass's construction, `super(<args>)` (a
-   * `SuperConstruct`). One whose arguments are a list of plain values (as the
-   * parser makes of positional arguments, with the standard intrinsics) runs
-   * the construction with them directly; any other passes its arguments and
-   * keyword arguments as a call given them as one array and one record does
-   * (see `ApplyExec`).
+   * Translates the call of a superclass's construction, `super(<args>)`.
    *
    * @param {SuperConstruct} node The call.
    * @param {?FlanSpan} span Its span, with its path filled in.
-   * @param {?string} path The path its parts' spans inherit, or `null` for
-   *   none.
+   * @param {?string} path The path its parts' spans inherit, or `null`.
+   * @param {LexicalScope} scope The current lexical scope.
    * @returns {ExpressionExec} The translation.
    */
-  #translateSuperConstruct(node, span, path) {
+  #translateSuperConstruct(node, span, path, scope) {
     const { args, keywords } = node;
+    const thisRef            = scope.resolve(Class.THIS_NAME);
+    const superRef           = scope.resolve(Class.SUPER_NAME);
 
     if ((keywords === null) && this.#standard) {
       /** @type {Array<ArgPiece>} */
       const pieces = [];
 
-      if (this.#addArgPieces(args, path, pieces)
+      if (this.#addArgPieces(args, path, scope, pieces)
           && !pieces.some((p) => p.opt)) {
-        return new SuperConstructExec(pieces.map((p) => p.exec), span);
+        return new SuperConstructExec(pieces.map((p) => p.exec), thisRef,
+          superRef, span);
       }
     }
 
-    return new ApplyExec(new SuperTargetExec(span),
+    return new ApplyExec(new SuperTargetExec(thisRef, superRef, span),
       Class.SUPER_CONSTRUCT_METHOD,
-      this.#argListOf(args, path) ?? this.translateExpression(args, path),
+      this.#argListOf(args, path, scope)
+        ?? this.#translateExpression(args, path, scope),
       span,
       (keywords === null)
         ? null
-        : (this.#keywordListOf(keywords, path)
-          ?? this.translateExpression(keywords, path)));
+        : (this.#keywordListOf(keywords, path, scope)
+          ?? this.#translateExpression(keywords, path, scope)));
   }
 
   /**
-   * Translates a block's `funcs`.
+   * Translates a block's `funcs` run (or a class's helper functions run),
+   * declaring all names in `scope` first so every definition sees the whole
+   * run.
    *
    * @param {ReadonlyArray<FlanFunction|Class>} funcs The functions and
    *   classes.
    * @param {?FlanSpan} span The block's span, to report errors with.
    * @param {?string} path The path their spans inherit, or `null` for none.
+   * @param {LexicalScope} scope The current lexical scope.
    * @returns {?FuncsExec} Their translation, or `null` if there are none.
    */
-  #translateFuncs(funcs, span, path) {
-    return (funcs.length === 0)
-      ? null
-      : new FuncsExec(funcs.map((f) => (f.kind === 'class')
-        ? this.#translateClass(f, path)
-        : /** @type {FunctionExec} */ (this.translateExpression(f, path))),
-      span);
+  #translateFuncs(funcs, span, path, scope) {
+    if (funcs.length === 0) {
+      return null;
+    }
+
+    const hasClasses = funcs.some((f) => (f.kind === 'class'));
+    const slots      = funcs.map((f) => scope.declareLocal(
+      /** @type {string} */ (f.name),
+      hasClasses
+        ? { cell: true, mutable: false, opt: true, mayBePending: true }
+        : { cell: false, mutable: false }));
+    const defs = funcs.map((f) => (f.kind === 'class')
+      ? this.#translateClass(f, path, scope, false)
+      : this.#translateFunction(f, path, scope, false));
+
+    return new FuncsExec(defs, slots, hasClasses, span);
   }
 
   /**
-   * Translates a block's `vars`.
+   * Translates a block's `vars`, evaluating each initializer before binding
+   * its name in `scope`. Mutable declarations (`let`) that are captured by a
+   * nested function or class are boxed in `Variable` cells; uncaptured `let`
+   * declarations and `const` declarations use direct local slots.
    *
+   * @param {Block} block The enclosing block (for captured-`let` scanning).
    * @param {ReadonlyArray<VarDef>} vars The variable definitions.
    * @param {?string} path The path their spans inherit, or `null` for none.
+   * @param {LexicalScope} scope The current lexical scope.
    * @returns {Array<VarDefExec>} Their translations.
    */
-  #translateVars(vars, path) {
+  #translateVars(block, vars, path, scope) {
+    if ((vars.length !== 0) && !this.#scannedBlocks.has(block)
+        && vars.some((v) => v.mutable)) {
+      this.#scanCapturedLets(block);
+    }
+
     return vars.map((v) => {
       const defSpan = Translator.#spanOf(v, path);
+      const expr    = this.#translateExpression(
+        v.expr, defSpan?.path ?? path, scope);
+      const boxed   = v.mutable && this.#capturedLets.has(v);
+      const slot    = scope.declareLocal(v.name, {
+        cell:    boxed,
+        mutable: v.mutable,
+        opt:     v.opt
+      });
 
-      return new VarDefExec(v.name,
-        this.translateExpression(v.expr, defSpan?.path ?? path),
-        defSpan, v.opt, v.mutable);
+      return new VarDefExec(slot, expr, defSpan, v.opt, v.mutable, boxed);
     });
   }
 
   /**
-   * Translates a block with a breaker. A call of the breaker in tail position
-   * (see `TailBreaks`) is evaluated as the block's result, and one on a path
-   * the block's breaking values can take (see `BreakPaths`) as a breaking
-   * value for the block (`LocalBreakExec` both), and the nodes on those
-   * paths are noted, before the block's contents are translated, as ones to
-   * check for breaking values. No breaker is made if nothing else refers to
-   * it.
+   * Translates a block with a breaker.
    *
    * @param {Block} node The block.
    * @param {?FlanSpan} span Its span.
    * @param {?string} inner The path its contents inherit.
+   * @param {LexicalScope} scope The current lexical scope.
    * @returns {ExpressionExec} Its translation.
    */
-  #translateBreaker(node, span, inner) {
+  #translateBreaker(node, span, inner, scope) {
     const breaker = /** @type {string} */ (node.breaker);
     const tail    = TailBreaks.of(node);
     const paths   = /** @type {BreakPaths} */ (
@@ -1062,27 +1273,32 @@ export class Translator {
       }
     }
 
-    let body;
+    const saved       = scope.enterBlock();
+    const breakerSlot = paths.needsBreaker ? scope.declareLocal(breaker) : -1;
+    let   body;
 
     if (tail !== null) {
-      body = this.#tailBlockBody(node, span, inner, tail, true);
-    } else {
-      const result = (node.result === null)
-        ? null
-        : this.translateExpression(node.result, inner);
-
+      body = this.#tailBlockBody(node, span, inner, tail, true, scope);
+    } else if ((node.vars.length === 0) && (node.funcs.length === 0)
+        && (node.statements.length === 0) && (node.result !== null)) {
       // A block with nothing but a result is only its result, in the scope
       // the breaker is bound in (the shape `while` and `return` give).
-      body = ((node.vars.length === 0) && (node.funcs.length === 0)
-          && (node.statements.length === 0) && (result !== null))
-        ? result
-        : new BlockExec(this.#translateVars(node.vars, inner),
-          this.#translateFuncs(node.funcs, span, inner),
-          this.#blockStatements(node.statements, inner),
-          result, span, this.#checksOf(node.statements));
+      body = this.#translateExpression(node.result, inner, scope);
+    } else {
+      const vars   = this.#translateVars(node, node.vars, inner, scope);
+      const funcs  = this.#translateFuncs(node.funcs, span, inner, scope);
+      const stmts  = this.#blockStatements(node.statements, inner, scope);
+      const result = (node.result === null)
+        ? null
+        : this.#translateExpression(node.result, inner, scope);
+
+      body = new BlockExec(vars, funcs, stmts, result, span,
+        this.#checksOf(node.statements));
     }
 
-    return new BreakerExec(breaker, body, span, paths.needsBreaker, target);
+    scope.leaveBlock(saved);
+
+    return new BreakerExec(breaker, body, span, breakerSlot, target);
   }
 
   /**
@@ -1111,62 +1327,68 @@ export class Translator {
 
   /**
    * Translates the contents of a block in tail position (or the contents of
-   * the block whose breaker's calls those are): its result, or its last
-   * statement if that is in tail position, translated as in tail position.
+   * the block whose breaker's calls those are). Assumes the caller has
+   * already entered the block's lexical scope.
    *
    * @param {Block} node The block.
    * @param {?FlanSpan} span Its span.
    * @param {?string} inner The path its contents inherit.
    * @param {TailBreaks} tail The calls in tail position.
-   * @param {boolean} hasBreaker Whether the block has a breaker (whose
-   *   contents may then be its result alone, as the general translation
-   *   makes them).
+   * @param {boolean} hasBreaker Whether the block has a breaker.
+   * @param {LexicalScope} scope The current lexical scope.
    * @returns {ExpressionExec} Its translation.
    */
-  #tailBlockBody(node, span, inner, tail, hasBreaker) {
+  #tailBlockBody(node, span, inner, tail, hasBreaker, scope) {
+    const vars  = this.#translateVars(node, node.vars, inner, scope);
+    const funcs = this.#translateFuncs(node.funcs, span, inner, scope);
     let statements = node.statements;
     let result     = null;
 
     if (tail.moved.has(node)) {
-      // The last statement, in tail position, is an expression (see
-      // `TailBreaks`).
-      result     = this.#translateTail(
-        /** @type {FlanExpression} */ (statements[statements.length - 1]),
-        inner, tail);
+      const last = /** @type {FlanExpression} */ (
+        statements[statements.length - 1]);
+
       statements = statements.slice(0, statements.length - 1);
-    } else if (node.result !== null) {
-      result = this.#translateTail(node.result, inner, tail);
+
+      const stmts = this.#blockStatements(statements, inner, scope);
+
+      result = this.#translateTail(last, inner, tail, scope);
+
+      if (hasBreaker && (vars.length === 0) && (funcs === null)
+          && (stmts.length === 0)) {
+        return result;
+      }
+
+      return new BlockExec(vars, funcs, stmts, result, span,
+        this.#checksOf(statements));
     }
 
-    if (hasBreaker && (node.vars.length === 0) && (node.funcs.length === 0)
-        && (statements.length === 0) && (result !== null)) {
-      // As in the general translation: a block with nothing but a result is
-      // only its result, in the scope the breaker is bound in.
+    const stmts = this.#blockStatements(statements, inner, scope);
+
+    if (node.result !== null) {
+      result = this.#translateTail(node.result, inner, tail, scope);
+    }
+
+    if (hasBreaker && (vars.length === 0) && (funcs === null)
+        && (stmts.length === 0) && (result !== null)) {
       return result;
     }
 
-    return new BlockExec(this.#translateVars(node.vars, inner),
-      this.#translateFuncs(node.funcs, span, inner),
-      this.#blockStatements(statements, inner),
-      result, span, this.#checksOf(statements));
+    return new BlockExec(vars, funcs, stmts, result, span,
+      this.#checksOf(statements));
   }
 
   /**
-   * Translates an expression in tail position in a block with a breaker
-   * (see `TailBreaks`): a call of the breaker in tail position as a
-   * `LocalBreakExec` giving the value itself; an `if`, a `try`, and a block
-   * with no breaker, with their own tail positions translated so; anything
-   * else as it is translated anywhere.
+   * Translates an expression in tail position in a block with a breaker.
    *
    * @param {FlanExpression} node The expression.
    * @param {?string} path The path its span inherits, or `null` for none.
    * @param {TailBreaks} tail The calls in tail position.
+   * @param {LexicalScope} scope The current lexical scope.
    * @returns {ExpressionExec} Its translation.
    */
-  #translateTail(node, path, tail) {
+  #translateTail(node, path, tail, scope) {
     if (tail.calls.has(/** @type {*} */ (node))) {
-      // A call of `break` whose message is a `Message` node (see
-      // `TailBreaks`).
       const call  = /** @type {Call} */ (node);
       const args  = /** @type {ReadonlyArray<FlanExpression>} */ (call.args);
       const span  = Translator.#spanOf(call, path);
@@ -1175,7 +1397,7 @@ export class Translator {
       return new LocalBreakExec(
         (args.length === 0)
           ? null
-          : this.translateExpression(args[0], inner),
+          : this.#translateExpression(args[0], inner, scope),
         span);
     }
 
@@ -1185,42 +1407,57 @@ export class Translator {
         const inner = span?.path ?? path;
 
         return new IfExec(
-          this.translateExpression(node.test, inner),
-          this.#translateTail(node.then, inner, tail),
+          this.#translateExpression(node.test, inner, scope),
+          this.#translateTail(node.then, inner, tail, scope),
           (node.else === null)
             ? null
-            : this.#translateTail(node.else, inner, tail),
+            : this.#translateTail(node.else, inner, tail, scope),
           span);
       }
 
       case 'try': {
-        const span  = Translator.#spanOf(node, path);
-        const inner = span?.path ?? path;
+        const span     = Translator.#spanOf(node, path);
+        const inner    = span?.path ?? path;
+        const bodyExec = this.#translateTail(node.body, inner, tail, scope);
+        let   catchSlot = -1;
+        let   handler   = null;
 
-        return new TryExec(
-          this.#translateTail(node.body, inner, tail), node.catchName,
-          (node.handler === null)
-            ? null
-            : this.#translateTail(node.handler, inner, tail),
-          (node.finally === null)
-            ? null
-            : this.translateExpression(node.finally, inner),
-          span, this.#checksFinally(node));
+        if (node.handler !== null) {
+          const saved = scope.enterBlock();
+
+          if (node.catchName !== null) {
+            catchSlot = scope.declareLocal(node.catchName);
+          }
+
+          handler = this.#translateTail(node.handler, inner, tail, scope);
+          scope.leaveBlock(saved);
+        }
+
+        const finallyExec = (node.finally === null)
+          ? null
+          : this.#translateExpression(node.finally, inner, scope);
+
+        return new TryExec(bodyExec, catchSlot, handler, finallyExec, span,
+          this.#checksFinally(node));
       }
 
       case 'block': {
         if (node.breaker === null) {
           const span  = Translator.#spanOf(node, path);
           const inner = span?.path ?? path;
+          const saved = scope.enterBlock();
+          const body  = this.#tailBlockBody(node, span, inner, tail, false,
+            scope);
 
-          return this.#resultChecked(node,
-            this.#tailBlockBody(node, span, inner, tail, false), inner);
+          scope.leaveBlock(saved);
+
+          return this.#resultChecked(node, body, inner);
         }
         break;
       }
     }
 
-    return this.translateExpression(node, path);
+    return this.#translateExpression(node, path, scope);
   }
 
   /**
@@ -1244,22 +1481,289 @@ export class Translator {
    *
    * @param {ReadonlyArray<FlanStatement>} statements The statements.
    * @param {?string} path The path their spans inherit, or `null` for none.
+   * @param {LexicalScope} scope The current lexical scope.
    * @returns {Array<BlockStatementExec>} Their translations.
    */
-  #blockStatements(statements, path) {
+  #blockStatements(statements, path, scope) {
     return statements.map((statement) => {
       if (statement.kind === 'varSet') {
         const setSpan = Translator.#spanOf(statement, path);
+        const slotRef = scope.resolve(statement.name);
 
-        return new VarSetExec(statement.name,
-          this.translateExpression(
-            statement.expr, setSpan?.path ?? path),
+        return new VarSetExec(statement.name, slotRef,
+          this.#translateExpression(
+            statement.expr, setSpan?.path ?? path, scope),
           setSpan, statement.opt,
           this.#memberSets.get(statement) ?? null);
       }
 
-      return this.translateExpression(statement, path);
+      return this.#translateExpression(statement, path, scope);
     });
+  }
+
+  /**
+   * Scans `rootBlock` and its entire subtree once to identify every mutable
+   * `VarDef` (`let`) that is referenced from inside a nested `Function` or
+   * `Class` boundary, recording each in {@link #capturedLets} and marking
+   * every visited `Block` in {@link #scannedBlocks}.
+   *
+   * @param {Block} rootBlock The outermost unscanned block containing a `let`.
+   */
+  #scanCapturedLets(rootBlock) {
+    /** @type {Array<Map<string, ?{ def: VarDef, depth: number }>>} */
+    const env = [];
+
+    const checkRef = (/** @type {string} */ name,
+        /** @type {number} */ depth) => {
+      for (let i = env.length - 1; i >= 0; i--) {
+        const entry = env[i].get(name);
+
+        if (entry !== undefined) {
+          if ((entry !== null) && (entry.depth < depth)) {
+            this.#capturedLets.add(entry.def);
+          }
+          return;
+        }
+      }
+    };
+
+    /**
+     * Walks a node at closure nesting depth `depth`.
+     *
+     * @param {*} node The AST node.
+     * @param {number} depth The current closure depth.
+     */
+    const walk = (node, depth) => {
+      switch (node.kind) {
+        case 'block': {
+          this.#scannedBlocks.add(node);
+
+          const frame = new Map();
+
+          env.push(frame);
+
+          if (node.breaker !== null) {
+            frame.set(node.breaker, null);
+          }
+
+          for (const v of node.vars) {
+            walk(v.expr, depth);
+            frame.set(v.name, v.mutable ? { def: v, depth } : null);
+          }
+
+          for (const f of node.funcs) {
+            frame.set(f.name, null);
+          }
+
+          for (const f of node.funcs) {
+            walk(f, depth);
+          }
+
+          for (const st of node.statements) {
+            walk(st, depth);
+          }
+
+          if (node.result !== null) {
+            walk(node.result, depth);
+          }
+
+          env.pop();
+          break;
+        }
+
+        case 'function': {
+          const frame = new Map();
+
+          env.push(frame);
+
+          if (node.bindsOwnName) {
+            frame.set(node.ownName, null);
+          }
+
+          for (const p of node.params) {
+            frame.set(p.name, null);
+          }
+
+          walk(node.expr, depth + 1);
+          env.pop();
+          break;
+        }
+
+        case 'class': {
+          walk(node.superclass, depth);
+
+          const instFrame = new Map([
+            [Class.THIS_NAME, null], [Class.KEYWORD, null],
+            [Class.SUPER_NAME, null], [node.ownName, null]
+          ]);
+
+          for (const v of node.instanceVars) {
+            instFrame.set(v.name, null);
+          }
+
+          for (const f of node.instanceFuncs) {
+            instFrame.set(f.name, null);
+          }
+
+          env.push(instFrame);
+          walk(node.instanceConstructor, depth + 1);
+
+          for (const m of node.instanceMethods) {
+            walk(m, depth + 1);
+          }
+
+          for (const f of node.instanceFuncs) {
+            walk(f, depth + 1);
+          }
+
+          env.pop();
+
+          const statFrame = new Map([
+            [Class.THIS_NAME, null], [Class.SUPER_NAME, null],
+            [node.ownName, null]
+          ]);
+
+          for (const v of node.staticVars) {
+            statFrame.set(v.name, null);
+          }
+
+          for (const f of node.staticFuncs) {
+            statFrame.set(f.name, null);
+          }
+
+          env.push(statFrame);
+          walk(node.staticConstructor, depth + 1);
+
+          for (const m of node.staticMethods) {
+            walk(m, depth + 1);
+          }
+
+          for (const f of node.staticFuncs) {
+            walk(f, depth + 1);
+          }
+
+          env.pop();
+          break;
+        }
+
+        case 'varRef': {
+          checkRef(node.name, depth);
+          break;
+        }
+
+        case 'varSet': {
+          walk(node.expr, depth);
+          checkRef(node.name, depth);
+          break;
+        }
+
+        case 'call': {
+          walk(node.target, depth);
+          walk(node.message, depth);
+          break;
+        }
+
+        case 'message': {
+          if (!node.argsAreLiterals) {
+            for (const arg of node.args) {
+              walk(arg, depth);
+            }
+          }
+
+          if (node.keywords !== null) {
+            for (let i = 1; i < node.keywords.length; i += 2) {
+              walk(node.keywords[i], depth);
+            }
+          }
+
+          break;
+        }
+
+        case 'if': {
+          walk(node.test, depth);
+          walk(node.then, depth);
+
+          if (node.else !== null) {
+            walk(node.else, depth);
+          }
+
+          break;
+        }
+
+        case 'isVoid':
+        case 'loop': {
+          walk(node.expr, depth);
+          break;
+        }
+
+        case 'throw': {
+          walk(node.problem, depth);
+
+          if (node.keywords !== null) {
+            walk(node.keywords, depth);
+          }
+
+          break;
+        }
+
+        case 'try': {
+          walk(node.body, depth);
+
+          if (node.handler !== null) {
+            const frame = new Map();
+
+            if (node.catchName !== null) {
+              frame.set(node.catchName, null);
+            }
+
+            env.push(frame);
+            walk(node.handler, depth);
+            env.pop();
+          }
+
+          if (node.finally !== null) {
+            walk(node.finally, depth);
+          }
+
+          break;
+        }
+
+        case 'staticRef': {
+          walk(node.target, depth);
+          break;
+        }
+
+        case 'superConstruct': {
+          walk(node.args, depth);
+
+          if (node.keywords !== null) {
+            walk(node.keywords, depth);
+          }
+
+          break;
+        }
+
+        case 'voidWrangler': {
+          for (const operand of node.operands) {
+            walk(operand, depth);
+          }
+
+          break;
+        }
+
+        case 'literal':
+        case 'intrinsics':
+        case 'super': {
+          break;
+        }
+
+        default: {
+          throw Translator.#unexpected(node);
+        }
+      }
+    };
+
+    walk(rootBlock, 0);
   }
 
   //
@@ -1282,24 +1786,12 @@ export class Translator {
 
   /**
    * Gets the parts of a constructor simple enough to run with no function
-   * made or called (see `ClassExec`): one which passes all its arguments to
-   * the superclass's construction after its instance variables'
-   * initializers, as the constructor the parser makes for a class whose
-   * text has no `constructor` does (a rest parameter and a keyword rest
-   * parameter, and the call `super(...<rest>, ...: <keyword rest>)` after
-   * nothing but assignments of instance variables); or one with no
-   * parameters which makes nothing but assignments of instance variables
-   * and the call `super()`, with no arguments, in plain blocks (as the
-   * parser makes of a `constructor()` whose body only assigns instance
-   * variables, with or without `super()` written).
+   * made or called (see `ClassExec`).
    *
    * @param {FlanFunction} ctor The constructor.
    * @param {Readonly<Set<string>>} names The instance variables' names.
    * @returns {?{ inits: ReadonlyArray<*>, post: ReadonlyArray<*>,
-   *   pass: boolean, call: * }} The assignments before the call (`inits`)
-   *   and after it (`post`), whether the call passes all the arguments
-   *   (`pass`), and the call (`call`); or `null` if the constructor is not of
-   *   either sort.
+   *   pass: boolean, call: * }} The parts, or `null`.
    */
   static #simpleConstructorElseNull(ctor, names) {
     const params = ctor.params;
@@ -1344,9 +1836,7 @@ export class Translator {
   }
 
   /**
-   * Indicates whether a node is the call `super()` of the superclass's
-   * construction, with no arguments: a `SuperConstruct` whose arguments are
-   * an empty array literal.
+   * Indicates whether a node is the call `super()` with no arguments.
    *
    * @param {*} node The node.
    * @returns {boolean} Whether it is.
@@ -1359,10 +1849,7 @@ export class Translator {
   }
 
   /**
-   * Indicates whether a node is the call `super(...<args>, ...: <keywords>)`
-   * of the superclass's construction, with all of a constructor's
-   * arguments: a `SuperConstruct` whose arguments and keyword arguments are
-   * references to the given names.
+   * Indicates whether a node is the call `super(...<args>, ...: <keywords>)`.
    *
    * @param {*} node The node.
    * @param {string} argsName The name of the rest parameter.
@@ -1378,7 +1865,7 @@ export class Translator {
 
   /**
    * Adds the entries of a record literal, as plain keyword arguments of
-   * constant values, to a list (see {@link #addKeywordPieces}).
+   * constant values, to a list.
    *
    * @param {BaseFabricValue} value The literal's value.
    * @param {?FlanSpan} span The literal's span.
@@ -1395,8 +1882,8 @@ export class Translator {
     for (const [key, entry] of record.entries()) {
       pieces.push({
         key,
-        exec: new LiteralExec(entry, span),
-        opt:  false,
+        exec:   new LiteralExec(entry, span),
+        opt:    false,
         method: null,
         span
       });
@@ -1409,8 +1896,7 @@ export class Translator {
    * Gets the keyword a node of a keyword pair names: a literal `symbol`.
    *
    * @param {FlanExpression} node The node.
-   * @returns {?string} The keyword, or `null` if the node is not a literal
-   *   `symbol`.
+   * @returns {?string} The keyword, or `null`.
    */
   static #keywordOf(node) {
     return ((node.kind === 'literal') && (node.value.typeName === 'symbol'))
@@ -1420,13 +1906,10 @@ export class Translator {
 
   /**
    * Gets the operand of an optional argument or element, as the parser
-   * desugars one: a block which binds the operand's value, which may be
-   * `void`, with an optional definition, and produces, by an `If` on an
-   * `IsVoid` of it, an empty array literal or an `intrinsics.array` of it.
+   * desugars one.
    *
    * @param {Block} block The block.
-   * @returns {?FlanExpression} The operand, or `null` if the block is not of
-   *   that shape.
+   * @returns {?FlanExpression} The operand, or `null`.
    */
   static #optOperandOf(block) {
     const { result, vars } = block;
@@ -1437,9 +1920,9 @@ export class Translator {
       return null;
     }
 
-    const def    = vars[0];
-    const name   = def.name;
-    const isRef  = (/** @type {FlanExpression} */ n) =>
+    const def     = vars[0];
+    const name    = def.name;
+    const isRef   = (/** @type {FlanExpression} */ n) =>
       (n.kind === 'varRef') && (n.name === name);
     const { test, then, else: elseNode } = result;
     const isEmpty = (then.kind === 'literal')
@@ -1462,16 +1945,12 @@ export class Translator {
 
   /**
    * Gets the span of the first reference, in a program's body, to a name
-   * one of its imports binds: for a namespace import's binding, where the
-   * program writes `<namespace>.<key>`, at which an error about it is best
-   * located.
+   * one of its imports binds.
    *
    * @param {Program} program The program.
    * @param {string} name The name.
-   * @param {?string} path The path the program's nodes inherit, or `null`
-   *   for none.
-   * @returns {?FlanSpan} The span, or `null` if there is no such reference
-   *   (or it has no span).
+   * @param {?string} path The path the program's nodes inherit, or `null`.
+   * @returns {?FlanSpan} The span, or `null`.
    */
   static #useSpanOf(program, name, path) {
     const use = FreeVariables.occurrencesOf(program.body)
@@ -1481,9 +1960,7 @@ export class Translator {
   }
 
   /**
-   * Gets a node's span with its path filled in: as it is if it has a path of
-   * its own (or there is none to inherit, or it has no span), and otherwise
-   * with the inherited one.
+   * Gets a node's span with its path filled in.
    *
    * @param {{ span: ?FlanSpan }} node The node.
    * @param {?string} path The path it inherits, or `null` for none.
@@ -1506,23 +1983,6 @@ export class Translator {
   static #unexpected(node) {
     return FlanInternalError.unexpectedNodeKind(
       /** @type {*} */ (node).kind);
-  }
-
-  /**
-   * Tells whether a function's expression refers to the function's own name
-   * (`(anonymous)` for an anonymous one), so that evaluating the `fn` must
-   * bind it: where a parameter of that name hides it, it does not. This is
-   * a fact of the function's text, its expression's free variables, and
-   * nothing about what is bound around it.
-   *
-   * @param {FlanFunction} node The function.
-   * @returns {boolean} Whether it refers to its own name.
-   */
-  static #refersToOwnName(node) {
-    const own = node.ownName;
-
-    return !node.params.some((p) => (p.name === own))
-      && FreeVariables.of(node.expr).includes(own);
   }
 
   static {

@@ -133,6 +133,204 @@ runtime error takes the span of the innermost of them, among those with one,
 that sees it (`FlanRuntimeError.withSpan()`, which an outer one does not
 override); a host that has the source turns the span into a line and column.
 
+### Lexical addressing and flat closures
+
+Flan's scoping is strictly lexical, with no dynamic scope or runtime `eval`, so
+`Translator` resolves every variable reference and assignment once, at
+translation time, to an integer slot rather than looking names up in a map at
+run time. Each closure is **flat**: when a function or class is created, it
+captures only the exact bindings its own body (and any functions or classes
+nested inside it) refers to, into a flat array of its own, keeping no chain of
+enclosing frames or environments alive.
+
+#### What the translator computes
+
+During translation, `Translator` maintains a stack of `LexicalScope` objects,
+one per closure boundary: the root program or expression, each `Function`, each
+`Class`'s capture boundary, and each `Class`'s instance and static levels.
+
+* **Local slots per closure boundary.** Every binding introduced inside a
+  closure boundary (parameters, block `const` and `let` declarations, `funcs`
+  runs, breakers, and `catch` names) receives an integer index in that
+  boundary's local array (`ExecFrame#locals`). Disjoint sibling blocks within
+  one function reuse local slot indices via a high-water mark, so a function
+  allocates one flat array of length `frameSize` on call (or shares a single
+  pre-allocated `ExecFrame` when `frameSize` is zero) and entering a block,
+  binding a `const` or uncaptured `let`, or iterating a `while` loop allocates
+  nothing and copies no map.
+* **Free variables and flat captures.** When a name is not bound in the current
+  `LexicalScope`, we resolve it in the enclosing `LexicalScope`, recursively
+  through any intervening boundaries. Each boundary records a `CaptureSpec`
+  (`{ fromLocal, index }`) describing whether to copy the binding from its
+  immediate parent's `locals` or `captures` array when the closure is created.
+  Because every intermediate closure captures only the variables its subtree
+  uses, a reference at any nesting depth is always an O(1) index into either
+  `frame.locals` or `frame.captures` — never a chain walk.
+* **Constant imports.** A program's resolved imports (including the universal
+  prelude's `intrinsics`) have fixed, immutable values known at translation
+  time (`Translator#importBindingsOf()`). We bind them as constants in the root
+  `LexicalScope`, so any unshadowed reference to an imported name translates
+  directly to a `LiteralExec` of that value, taking no local slot and no
+  closure capture anywhere in the program.
+
+#### Mutable bindings (`let` cells)
+
+A mutable declaration (`let`) is stored in one of two ways, decided at
+translation time by a single-pass scan over the outermost block containing a
+`let` (`Translator` marks visited blocks so each subtree is scanned at most
+once, and expressions without `let` pay nothing):
+
+* **Uncaptured `let`.** When no nested function or class refers to the
+  variable, it lives directly in `frame.locals[slot]` as a value (or `null` for
+  `void`), with no `Variable` box allocated. Reading is `frame.locals[slot]`,
+  and assigning writes `frame.locals[slot] = value`, checking optionality
+  against the `let`'s static `opt` flag.
+* **Captured `let`.** When any nested function or class refers to the variable,
+  `VarDefExec` stores `new Variable(value, opt)` in `frame.locals[slot]` each
+  time the declaration is evaluated (so a `let` inside a `while` loop still
+  mints a fresh `Variable` cell per iteration). Closures capture that
+  `Variable` reference into their flat `captures` array; reads and assignments
+  go through the cell's `.value`, so every closure sharing the variable sees
+  every assignment.
+
+#### Runs of functions and classes (`FuncsExec`)
+
+A block's `funcs` run binds all its names together (`letrec`):
+
+* **Function-only runs.** When a run has no classes, no user code runs while
+  its functions are created. Each function gets a direct local value slot (no
+  `Variable` cell). `FuncsExec` makes all functions first (allocating each
+  function's flat `captures` array and storing each `FabricFunction` into its
+  local slot), then populates every function's `captures` array from the now
+  complete frame. Recursive and mutually recursive calls read `captures[slot]`
+  directly with no indirection.
+* **Runs containing a class.** A class's `superclass` expression runs in the
+  run's scope while later definitions in the run have not yet been evaluated.
+  Each definition in such a run uses a `Variable` cell registered with
+  `PendingVariables` before the loop and settled (in a `finally` block) as its
+  definition is evaluated. Earlier functions and classes capture the cell, so a
+  reference evaluated before a later definition (directly or through an earlier
+  function) hits `PendingVariables.errorElseNull()` and throws
+  `DefinitionNotEvaluated`, while closures that survive past the run read the
+  settled value.
+
+A standalone function expression (`fn f(x) => ...` or an anonymous function
+referring to `#ident("(anonymous)")`) binds its own name lazily: if its body
+resolves its own name without a parameter shadowing it, the translator reserves
+a slot in the function's `captures` array and `FunctionExec` stores the newly
+constructed `FabricFunction` there once when the closure is created.
+
+#### `this` and class scopes
+
+A `Class` introduces a class capture boundary (`classCaptures`), captured once
+when the class is evaluated, and two level scopes that share `classCaptures` as
+their `captures` array without copying it:
+
+* **Instance level.** Each object constructed by `ClassExec#makeLevel()`
+  allocates one transient `ExecFrame` whose `captures` is `classCaptures` and
+  whose `locals` holds `this` (the object), `class` (when the object's code
+  makes class-side references), `super` (when the code uses `super`), each
+  instance variable's `Variable` cell (including member-class slots, kept as
+  `Variable` cells so `FabricUserObject`'s state table and methods share them),
+  and the object's helper functions (bound by the function-only `FuncsExec`
+  two-pass fill). Each method captures only the slots of this level frame it
+  actually uses into its own flat `captures` array. A `SimpleConstructor`'s
+  assignments run directly in this level frame; once construction completes,
+  the level frame is dropped and only each method's and helper's compact
+  capture array remains alive on the object.
+* **Static level.** `ClassExec#makeStaticLevel()` mirrors the instance level
+  for each class part: a transient `ExecFrame` holding `this` (the class
+  receiver), `super` (when used), static variables' `Variable` cells, and
+  static helper functions, from which static methods and the static constructor
+  capture only what they use.
+* **Implicit `this` and `super` references.** `SuperTargetExec`,
+  `SuperConstructExec`, and `ClassStateExec` (when standing in the referenced
+  class's own static or instance code) resolve `this` (and `super`, for the
+  first two) through `LexicalScope` at translation time, so nested closures
+  inside methods automatically capture them in their flat capture arrays.
+* **Class expressions.** A class expression evaluates its `superclass` in the
+  outer scope, then reserves a self-capture slot in `classCaptures` if its body
+  refers to its own name, filling it with the new `FabricUserClass` before
+  setting up its static side.
+
+#### Breakers
+
+When `TailBreaks` and `BreakPaths` determine that a block's breaker needs no
+runtime `FabricBreaker` object (`makesBreaker` is `false`), no local slot is
+allocated and `BreakerExec` evaluates the body directly. When a `FabricBreaker`
+is needed (for example, when a closure captures a named `break`, or a program
+uses `breaker k`), `BreakerExec` writes the fresh `FabricBreaker` into its
+assigned local slot in `frame.locals`, and any nested closure that refers to
+the breaker captures that immutable reference into its flat `captures` array.
+
+#### Modules and vats' environments
+
+External host callers (`Vat#globalEnvironment`, `Vat#environmentFor()`,
+`PreparedExpression#evaluate()`, `PreparedTopLevelProgram#run()`, and
+`FlanModules`) continue to construct and pass `Environment` instances holding
+name-to-binding maps and the vat's `IotaFactory`.
+
+* **External bindings.** Any variable not lexically bound inside the translated
+  AST is recorded in the root `LexicalScope`'s `externalNames` list and
+  addressed as a capture slot of the root frame with `external` storage. At
+  entry to `PreparedExpression#evaluateElseNull(env)` or
+  `PreparedTopLevelProgram`'s runner, `ExecFrame.fromEnvironment()` extracts
+  each external name's raw binding from `env` (value, `Variable`, `null` for
+  `void`, or `Environment.UNBOUND`) once into the root frame's `captures` array
+  and carries `env.iotaFactory` on the frame (`PreparedExpression` and
+  `ExecFrame` cache the extracted array or empty root frame per immutable
+  `Environment` in `WeakMap`s so repeated evaluations in the same environment
+  reuse them). Nested closures capture only the
+  external slots they use (preserving deferred `UnboundVariable` errors at call
+  time when a closure captures an `UNBOUND` slot, and preserving shared
+  `Variable` mutation when a host binds one via `withVariable()`), without
+  retaining the host `Environment`.
+* **Programs in vats.** A program prepared through `VatMaker` (`fviMain`,
+  user programs under `fvi`, and `vats.make`) has all imports resolved as
+  constants and its grant bound as parameters by `VatMains`, leaving zero
+  external names in its root frame.
+* **Top-level programs.** `PreparedTopLevelProgram` binds its imports as root
+  constants and assigns fixed local slots to its `emit` function and optional
+  item (`it`), so running against each value writes directly into a small
+  local array rather than copying an environment map.
+* **Modules.** `FlanModules` prepares each system or `core:` module once per
+  process with `ImportSources.CORE`. Built-in `core:` imports become
+  `LiteralExec` constants (vat-independent); cross-module imports remain in the
+  module's `externalNames` and are supplied per vat through the `Environment`
+  passed to `prepared.evaluate(env)`, from which the module's exported
+  functions capture only the cross-module bindings they actually use, alongside
+  that vat's `IotaFactory`.
+
+#### Carrying over to a bytecode
+
+This representation maps directly onto a future bytecode VM (see "A bytecode"
+in the manual's [future directions](../manual/future-directions.md#a-bytecode)):
+
+* `frameSize` is the fixed number of local registers (or stack-frame slots)
+  reserved on function entry (`LOAD_LOCAL i`, `STORE_LOCAL i`, `LOAD_CELL i`,
+  `STORE_CELL i`).
+* `captureSpecs` is the function prototype's upvalue/capture descriptor table
+  consumed by a `MAKE_CLOSURE proto` instruction, copying each entry from the
+  enclosing frame's locals or captures into the new closure's flat capture
+  vector (`LOAD_CAPTURE i`, `LOAD_CAPTURE_CELL i`, `STORE_CAPTURE_CELL i`).
+* Constant imports become entries in the chunk's constant pool (`LOAD_CONST k`).
+* `VarDefExec`'s static distinction between uncaptured and captured `let`
+  determines whether a `let` compiles to a plain local slot or a boxed cell
+  allocation, without needing runtime escape analysis or open-upvalue closing
+  lists.
+
+#### Expected effect
+
+Eliminating per-binding `Map` copies and per-reference `Map` lookups removes
+the main interpreter overhead in loops and short function calls: binding a
+local variable in a loop becomes a single array write, calling a closure
+allocates at most one small local array and `ExecFrame` (zero for zero-local
+functions and methods), and variable reads become single indexed loads. The
+measuring sticks are `fvi-*/stream` (where `fviMain`'s loop and `VatMains`'s
+per-value face calls execute per input value) and the `lang-*` evaluation
+benchmarks (`lang-return-eval`, `lang-break-eval`, `lang-fn-eval`,
+`lang-class-*`, and `lang-access-eval`).
+
 ### The parameters of evaluation
 
 What a program means depends on two things besides its AST, which whatever
@@ -165,14 +363,12 @@ prepare; underneath, the private `FlanRuntime` takes the resolution as its
   makes around the program's body when the body uses the name
   (`Translator#importBindingsOf()`), beside the imports' bindings.
 * **The import sources** (by default `ImportSources.CORE`, the `core:`
-  sources alone with the standard intrinsics). The translation binds
-  each of a program's imports once, to the value its source binds, around
-  the program's body: for a body which is an expression, as a `BlockExec`
-  whose definitions are `VarDefExec`s of constants and whose result is the
-  body; for a top-level program, as bindings the runner adds to each
-  environment it runs in (once per environment), outside the function's
-  parameters. An import of a source or a name which is not there throws
-  then, located at the import, before anything is evaluated. The `core:` sources are
+  sources alone with the standard intrinsics). The translation resolves
+  each of a program's imports once, to the value its source binds, and binds
+  it as a constant in the root `LexicalScope` (so every unshadowed reference
+  to an imported name becomes a `LiteralExec` of that value, taking no local
+  slot and no closure capture). An import of a source or a name which is not
+  there throws then, located at the import, before anything is evaluated. The `core:` sources are
   `@this/std-builtins`' `CoreSources`, the same records for every vat (but
   for those holding the intrinsics, made per set). A vat's capabilities are
   no source: they are its grant, a record made once with the vat (see

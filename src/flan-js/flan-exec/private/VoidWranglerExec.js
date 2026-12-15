@@ -3,7 +3,7 @@ import { FlanRuntimeError } from '@this/error';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * The executable form of a `VoidWrangler`: what evaluating a `void` wrangler
@@ -45,7 +45,7 @@ export class VoidWranglerExec {
    * the first which produces a value, which is the result. An error in any
    * of them is that expression's own.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} env The activation frame.
    * @returns {?BaseFabricValue} The result, or `null` if no expression
    *   produces a value.
    * @throws {FlanRuntimeError} Thrown if an expression which is evaluated

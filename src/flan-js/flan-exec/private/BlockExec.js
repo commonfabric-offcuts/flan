@@ -5,10 +5,10 @@ import { VarSetExec } from '#p/VarSetExec';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 /** @typedef {import('#p/FuncsExec').FuncsExec} FuncsExec */
 /** @typedef {import('#p/VarDefExec').VarDefExec} VarDefExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
 
 /**
  * @typedef {ExpressionExec|VarSetExec} BlockStatementExec A block's
@@ -16,13 +16,13 @@ import { VarSetExec } from '#p/VarSetExec';
  */
 
 /**
- * The executable form of a `Block`: what evaluating a block does, which is,
- * in a scope of its own, to evaluate its variable definitions in order, each
- * binding its name for what follows; then to make its functions, all bound
- * together (`letrec`); then to evaluate its statements in order, each
- * assignment giving its variable a value and the others' values discarded;
- * and then to produce its result's value, or `void` if it has no result. One
- * of the internal objects that `Translator` makes from a parsed expression.
+ * The executable form of a `Block`: what evaluating a block does, which is to
+ * evaluate its variable definitions in order, writing each into its local slot
+ * in `frame.locals`; then to make its functions and classes, bound together
+ * (`letrec`); then to evaluate its statements in order, each assignment
+ * updating its target slot or cell and the others' values discarded; and then
+ * to produce its result's value, or `void` if it has no result. One of the
+ * internal objects that `Translator` makes from a parsed expression.
  *
  * A statement whose value may be a breaking value (see `BreakSignal`) is
  * checked: a breaking value ends the block at once, as what it produces.
@@ -92,36 +92,37 @@ export class BlockExec {
   }
 
   /**
-   * Evaluates the variable definitions, functions, and statements in order,
-   * starting in the given environment, and then the result, in the
-   * environment as they leave it. One which fails throws its runtime error,
-   * and nothing after it is evaluated; the error carries the block's span if
-   * nothing nearer the problem had one to give it.
+   * Evaluates the variable definitions, functions, and statements in order in
+   * the given activation frame, and then the result. One which fails throws
+   * its runtime error, and nothing after it is evaluated; the error carries
+   * the block's span if nothing nearer the problem had one to give it.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} The result's value, or `null` if there is no
    *   result or it produces `void`; or a breaking value which a statement
    *   gave.
    * @throws {FlanRuntimeError} Thrown if a definition, statement, or the
    *   result fails.
    */
-  evaluateElseNull(env) {
+  evaluateElseNull(frame) {
     try {
       // The definitions are bound by a method of their own, whose frame is
       // gone by the time the statements and result run: see the manual's
       // limit on recursion depth.
-      const current = this.#hasDefs ? this.#bindDefs(env) : env;
+      if (this.#hasDefs) {
+        this.#bindDefs(frame);
+      }
 
       if (this.#checks === null) {
         for (const statement of this.#statements) {
           if (statement instanceof VarSetExec) {
-            statement.execute(current);
+            statement.execute(frame);
           } else {
-            statement.evaluateElseNull(current);
+            statement.evaluateElseNull(frame);
           }
         }
       } else {
-        const signal = this.#statementsChecking(current);
+        const signal = this.#statementsChecking(frame);
 
         if (signal !== null) {
           return /** @type {*} */ (signal);
@@ -130,7 +131,7 @@ export class BlockExec {
 
       return (this.#result === null)
         ? null
-        : this.#result.evaluateElseNull(current);
+        : this.#result.evaluateElseNull(frame);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#span);
     }
@@ -140,12 +141,11 @@ export class BlockExec {
    * Evaluates the statements, checking those whose value may be a breaking
    * value: one which is ends them.
    *
-   * @param {Environment} env The environment the statements are evaluated
-   *   in.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {?BreakSignal} The breaking value a statement gave, or `null`
    *   if none did.
    */
-  #statementsChecking(env) {
+  #statementsChecking(frame) {
     const statements = this.#statements;
     const checks     = /** @type {ReadonlyArray<boolean>} */ (this.#checks);
 
@@ -153,9 +153,9 @@ export class BlockExec {
       const statement = statements[i];
 
       if (statement instanceof VarSetExec) {
-        statement.execute(env);
+        statement.execute(frame);
       } else {
-        const value = statement.evaluateElseNull(env);
+        const value = statement.evaluateElseNull(frame);
 
         if (checks[i] && (value instanceof BreakSignal)) {
           return value;
@@ -167,19 +167,19 @@ export class BlockExec {
   }
 
   /**
-   * Binds the variable definitions, in order, and then the functions.
+   * Binds the variable definitions, in order, and then the functions, into
+   * `frame.locals`.
    *
-   * @param {Environment} env The environment the block is evaluated in.
-   * @returns {Environment} The environment with the block's names bound.
+   * @param {ExecFrame} frame The activation frame.
    */
-  #bindDefs(env) {
-    let current = env;
-
+  #bindDefs(frame) {
     for (const v of this.#vars) {
-      current = v.bind(current);
+      v.bind(frame);
     }
 
-    return (this.#funcs === null) ? current : this.#funcs.bind(current);
+    if (this.#funcs !== null) {
+      this.#funcs.bind(frame);
+    }
   }
 
   static {

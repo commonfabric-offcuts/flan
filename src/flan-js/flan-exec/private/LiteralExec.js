@@ -1,6 +1,6 @@
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * The executable form of a `Literal`: what evaluating a literal does, which
@@ -45,7 +45,7 @@ export class LiteralExec {
   /**
    * Evaluates the literal: its value, as a literal always produces one.
    *
-   * @param {Environment} env_unused The environment.
+   * @param {ExecFrame} env_unused The activation frame.
    * @returns {BaseFabricValue} The value.
    */
   evaluateElseNull(env_unused) {

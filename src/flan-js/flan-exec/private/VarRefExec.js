@@ -1,25 +1,38 @@
 import { FlanRuntimeError } from '@this/error';
 import { VarRef } from '@this/flan-ast';
 
-import { ClassExec } from '#p/ClassExec';
+import { Environment } from '#p/Environment';
+import { PendingVariables } from '#p/PendingVariables';
+import { Variable } from '#p/Variable';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('#p/Environment').Environment} Environment */
-
-/**
- * @typedef {{ path?: string, start?: number, length?: number }} FlanSpan A
- * node's span (see the manual's page on Flan AST types).
- */
+/** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
+/** @typedef {import('#p/LexicalScope').SlotKind} SlotKind */
+/** @typedef {import('#p/LexicalScope').SlotRef} SlotRef */
 
 /**
  * The executable form of a `VarRef`: what evaluating a variable reference
- * does, which is to produce the value its name is bound to in the
- * environment, or `void` for a name bound to none. One of the internal
- * objects that `Translator` makes from a parsed expression.
+ * does, which is to read its statically resolved slot in the activation frame
+ * (local value, local cell, captured value, captured cell, or external host
+ * binding) and produce the value it holds, or `null` for `void`. One of the
+ * internal objects that `Translator` makes from a parsed expression.
  */
 export class VarRefExec {
-  /** @type {string} The name. */
+  /** @type {string} The name (used for unbound errors and breaker arg use). */
   #name;
+
+  /** @type {SlotKind} Where and how the binding is stored. */
+  #kind;
+
+  /** @type {number} The slot index in `locals` or `captures`. */
+  #slot;
+
+  /**
+   * @type {boolean} Whether a `null` read from a cell may be a pending
+   * definition of a `FuncsExec` run containing a class.
+   */
+  #mayBePending;
 
   /** @type {?FlanSpan} The node's span, or `null` if it has none. */
   #span;
@@ -28,12 +41,16 @@ export class VarRefExec {
    * Constructs an instance.
    *
    * @param {VarRef} variable The variable reference.
+   * @param {SlotRef} slotRef Its statically resolved slot.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
    */
-  constructor(variable, span) {
-    this.#name = variable.name;
-    this.#span = span;
+  constructor(variable, slotRef, span) {
+    this.#name         = variable.name;
+    this.#kind         = slotRef.kind;
+    this.#slot         = slotRef.slot;
+    this.#mayBePending = slotRef.mayBePending;
+    this.#span         = span;
     Object.freeze(this);
   }
 
@@ -51,34 +68,87 @@ export class VarRefExec {
   }
 
   /**
-   * Evaluates the reference: the value its name is bound to, or `null` if
-   * it is bound to `void` (as an omitted optional parameter is).
+   * Evaluates the reference: the value its slot holds, or `null` if it is
+   * bound to `void` (as an omitted optional parameter is).
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} The value, or `null` for `void`.
-   * @throws {FlanRuntimeError} Thrown if the name is not bound.
+   * @throws {FlanRuntimeError} Thrown if an external name is not bound or a
+   *   class-run definition is read before it is evaluated.
    */
-  evaluateElseNull(env) {
-    const result = env.lookupElseNull(this.#name);
-
-    if (result === null) {
-      if (!env.has(this.#name)) {
-        throw FlanRuntimeError.withSpan(
-          FlanRuntimeError.unboundVariable(
-            VarRef.referenceTextOf(this.#name)),
-          this.#span);
+  evaluateElseNull(frame) {
+    switch (this.#kind) {
+      case 'localValue': {
+        return frame.locals[this.#slot];
       }
 
-      // A static variable whose initializer has not yet run holds `void`
-      // until it has; reading it before is an error.
-      const pending = ClassExec.pendingErrorElseNull(env, this.#name);
+      case 'captureValue': {
+        return frame.captures[this.#slot];
+      }
+
+      case 'localCell': {
+        return this.#readCell(frame.locals[this.#slot]);
+      }
+
+      case 'captureCell': {
+        return this.#readCell(frame.captures[this.#slot]);
+      }
+
+      default: {
+        return this.#readExternal(frame.captures[this.#slot]);
+      }
+    }
+  }
+
+  /**
+   * Reads a value from a {@link Variable} cell, checking for a pending
+   * definition if the cell holds `void` and may be pending.
+   *
+   * @param {Variable} cell The cell.
+   * @returns {?BaseFabricValue} The value, or `null` for `void`.
+   */
+  #readCell(cell) {
+    const value = cell.value;
+
+    if ((value === null) && this.#mayBePending) {
+      const pending = PendingVariables.errorElseNull(cell);
 
       if (pending !== null) {
         throw FlanRuntimeError.withSpan(pending, this.#span);
       }
     }
 
-    return result;
+    return value;
+  }
+
+  /**
+   * Reads a value from a raw binding extracted from a host `Environment`.
+   *
+   * @param {*} bound The raw binding.
+   * @returns {?BaseFabricValue} The value, or `null` for `void`.
+   */
+  #readExternal(bound) {
+    if (bound === Environment.UNBOUND) {
+      throw FlanRuntimeError.withSpan(
+        FlanRuntimeError.unboundVariable(VarRef.referenceTextOf(this.#name)),
+        this.#span);
+    }
+
+    if (bound instanceof Variable) {
+      const value = bound.value;
+
+      if (value === null) {
+        const pending = PendingVariables.errorElseNull(bound);
+
+        if (pending !== null) {
+          throw FlanRuntimeError.withSpan(pending, this.#span);
+        }
+      }
+
+      return value;
+    }
+
+    return /** @type {?BaseFabricValue} */ (bound);
   }
 
   static {

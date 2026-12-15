@@ -8,7 +8,7 @@ import { MethodCaller } from '#p/MethodCaller';
 /** @typedef {import('@this/data-model').FabricMessage} FabricMessage */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * @type {{ top: *, callSite: * }} The state of the chain of activations (see
@@ -71,7 +71,7 @@ export class SendExec {
    * those failed, or of the message if it is not a `message`; and otherwise
    * this call's.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} env The activation frame.
    * @returns {?BaseFabricValue} The result, or `null` if the method produces
    *   `void`.
    * @throws {FlanRuntimeError} Thrown if the target or the message fails,
@@ -106,7 +106,7 @@ export class SendExec {
   /**
    * Evaluates the message, which must be a `message`.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} env The activation frame.
    * @returns {FabricMessage} The message.
    * @throws {FlanRuntimeError} Thrown if the message's expression fails,
    *   produces `void`, or produces a value of another type.

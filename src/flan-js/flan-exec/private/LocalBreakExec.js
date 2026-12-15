@@ -7,7 +7,7 @@ import { MethodCaller } from '#p/MethodCaller';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * @type {{ top: *, callSite: * }} The state of the chain of activations (see
@@ -70,7 +70,7 @@ export class LocalBreakExec {
   /**
    * Evaluates this call: its argument, if any, as the call evaluates it.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} env The activation frame.
    * @returns {?BaseFabricValue} The argument's value, or `null` for `void`
    *   when there is no argument; for a call not in tail position, a breaking
    *   value holding that.

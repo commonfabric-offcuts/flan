@@ -8,7 +8,7 @@ import { ErrorValues } from '#p/ErrorValues';
 import { Evaluation } from '#p/Evaluation';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
@@ -59,7 +59,7 @@ export class ThrowExec {
   /**
    * Evaluates this, which never produces a value.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} env The activation frame.
    * @returns {never} Never: it throws.
    */
   evaluateElseNull(env) {
@@ -77,7 +77,7 @@ export class ThrowExec {
   /**
    * Gets the `Error` to throw.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} env The activation frame.
    * @returns {FabricError} The error.
    */
   #errorOf(env) {

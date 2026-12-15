@@ -6,16 +6,16 @@ import { BreakSignal } from '#p/BreakSignal';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * The executable form of the breaker of a `Block` which has one: what
- * evaluating such a block does, which is to make a new breaker, bind its name
- * to it, and evaluate the rest of the block, producing what the block
- * produces unless the breaker's `break` is called first, in which case it
- * produces what that call gives it. One of the internal objects that
- * `Translator` makes from a parsed expression; a block with no breaker is a
- * plain `BlockExec`, which makes none.
+ * evaluating such a block does, which is to make a new breaker, store it in
+ * its local slot in `frame.locals`, and evaluate the rest of the block,
+ * producing what the block produces unless the breaker's `break` is called
+ * first, in which case it produces what that call gives it. One of the
+ * internal objects that `Translator` makes from a parsed expression; a block
+ * with no breaker is a plain `BlockExec`, which makes none.
  *
  * A call of the breaker in tail position in the block (see `TailBreaks` in
  * `@this/flan-ast`) is evaluated as the block's result (`LocalBreakExec`);
@@ -23,22 +23,25 @@ import { BreakSignal } from '#p/BreakSignal';
  * gives a breaking value (`BreakSignal`) for this block's target, which
  * comes back as the expression's value and is taken as what the block
  * produces, a breaking value for another block being handed on. When every
- * reference to the breaker is such a call, no breaker is made: the block is
- * evaluated with nothing bound, and no `iota` sequence number is used (the
- * manual does not promise breakers' numbers).
+ * reference to the breaker is such a call, no breaker is made: no local slot
+ * is allocated, and no `iota` sequence number is used (the manual does not
+ * promise breakers' numbers).
  */
 export class BreakerExec {
-  /** @type {string} The name the breaker is bound to. */
+  /** @type {string} The name the breaker carries for errors. */
   #name;
+
+  /**
+   * @type {number} The local slot index in `frame.locals` where the breaker is
+   * stored, or `-1` when no breaker is made.
+   */
+  #slot;
 
   /** @type {ExpressionExec} The expression. */
   #expr;
 
   /** @type {?FlanSpan} The span to report errors with. */
   #span;
-
-  /** @type {boolean} Whether a breaker is made and bound. */
-  #makesBreaker;
 
   /**
    * @type {?object} The target which this block's breaking values carry, or
@@ -53,17 +56,17 @@ export class BreakerExec {
    * @param {ExpressionExec} expr The expression, translated.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
-   * @param {boolean} [makesBreaker] Whether a breaker is made and bound:
-   *   `false` if nothing refers to it but calls evaluated without it.
+   * @param {number} [slot] The local slot index in `frame.locals`, or `-1`
+   *   (the default) if no breaker is made.
    * @param {?object} [target] The target which this block's breaking values
    *   carry (see `BreakSignal.newTarget()`), or `null` if none are given.
    */
-  constructor(name, expr, span, makesBreaker = true, target = null) {
-    this.#name         = name;
-    this.#expr         = expr;
-    this.#span         = span;
-    this.#makesBreaker = makesBreaker;
-    this.#target       = target;
+  constructor(name, expr, span, slot = -1, target = null) {
+    this.#name   = name;
+    this.#slot   = slot;
+    this.#expr   = expr;
+    this.#span   = span;
+    this.#target = target;
     Object.freeze(this);
   }
 
@@ -76,24 +79,24 @@ export class BreakerExec {
   }
 
   /**
-   * Makes a new breaker, with the next `iota` of the environment's vat, and
-   * evaluates the expression with the name bound to it. An escape by this
-   * breaker, while the expression is being evaluated, ends that evaluation;
-   * anything else thrown, an error or an escape by another breaker, goes on
-   * out. A breaking value for this block is taken as what it produces.
-   * Once this returns, the breaker is finished.
+   * Makes a new breaker (when {@link #slot} is non-negative), with the next
+   * `iota` of the frame's vat, stores it in `frame.locals`, and evaluates the
+   * expression. An escape by this breaker, while the expression is being
+   * evaluated, ends that evaluation; anything else thrown, an error or an
+   * escape by another breaker, goes on out. A breaking value for this block
+   * is taken as what it produces. Once this returns, the breaker is finished.
    *
-   * @param {Environment} env The environment, which must be of a vat.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} What the escape or the breaking value gives,
    *   if the breaker's `break` is called; otherwise what the expression
    *   produces (a breaking value for another block included); `null` for
    *   `void`.
    * @throws {FlanRuntimeError} Thrown if the expression fails.
    */
-  evaluateElseNull(env) {
-    if (!this.#makesBreaker) {
+  evaluateElseNull(frame) {
+    if (this.#slot < 0) {
       try {
-        const value = this.#expr.evaluateElseNull(env);
+        const value = this.#expr.evaluateElseNull(frame);
 
         return (this.#target === null) ? value : this.#taken(value);
       } catch (e) {
@@ -101,7 +104,7 @@ export class BreakerExec {
       }
     }
 
-    const iotaFactory = env.iotaFactory;
+    const iotaFactory = frame.iotaFactory;
 
     if (iotaFactory === null) {
       throw FlanArgError.mustBe('env', 'an environment of a vat');
@@ -109,8 +112,10 @@ export class BreakerExec {
 
     const breaker = new FabricBreaker(iotaFactory.makeIota(), this.#name);
 
+    frame.locals[this.#slot] = breaker;
+
     try {
-      const value = this.#expr.evaluateElseNull(env.with(this.#name, breaker));
+      const value = this.#expr.evaluateElseNull(frame);
 
       return (this.#target === null) ? value : this.#taken(value);
     } catch (e) {

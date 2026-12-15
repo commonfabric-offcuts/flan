@@ -6,7 +6,7 @@ import { Evaluation } from '#p/Evaluation';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * The executable form of an `If`: what evaluating an `if` does, which is to
@@ -64,7 +64,7 @@ export class IfExec {
    * test which produces `void`, or a value other than a `boolean`, is an
    * error located at the test.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} env The activation frame.
    * @returns {?BaseFabricValue} What the chosen branch produces, or `null`
    *   if it produces `void` (or the test is `false` and there is no
    *   `else`).

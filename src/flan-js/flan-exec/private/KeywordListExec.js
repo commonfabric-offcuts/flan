@@ -6,7 +6,7 @@ import { MethodCaller } from '#p/MethodCaller';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * @typedef {{ key: string, exec: ExpressionExec, opt: boolean,
@@ -66,7 +66,7 @@ export class KeywordListExec {
   /**
    * Evaluates the keyword arguments, left to right.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} env The activation frame.
    * @returns {Map<string, BaseFabricValue>} Each keyword with its value, but
    *   for the optional ones which produced `void`, in the order of a
    *   record's keys (as the record the expression makes gives them, so that

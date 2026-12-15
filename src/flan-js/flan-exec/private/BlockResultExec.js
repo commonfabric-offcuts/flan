@@ -2,7 +2,7 @@ import { FlanRuntimeError } from '@this/error';
 
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * The executable form of a block whose result must produce a value (one
@@ -46,7 +46,7 @@ export class BlockResultExec {
   /**
    * Evaluates the block, which must produce a value.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} env The activation frame.
    * @returns {*} The block's value, or a breaking value it gives.
    * @throws {FlanRuntimeError} Thrown if the block produces `void`.
    */

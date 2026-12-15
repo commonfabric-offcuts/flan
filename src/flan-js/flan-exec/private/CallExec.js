@@ -10,7 +10,7 @@ import { VarRefExec } from '#p/VarRefExec';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * @type {{ top: *, callSite: * }} The state of the chain of activations (see
@@ -123,7 +123,7 @@ export class CallExec {
    * those failed; of the argument the method rejected, if the method's error
    * says which (`FlanRuntimeError#arg`); and otherwise this call's.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} env The activation frame.
    * @returns {?BaseFabricValue} The result, or `null` if the method produces
    *   `void`.
    * @throws {FlanRuntimeError} Thrown if the target or an argument fails,
@@ -200,7 +200,7 @@ export class CallExec {
    * Evaluates the keyword arguments' expressions, in the order written, after
    * the positional arguments (as written, they come after those).
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} env The activation frame.
    * @returns {Map<string, BaseFabricValue>} The keyword arguments, from each
    *   keyword to its value.
    * @throws {FlanRuntimeError} Thrown if an expression fails or produces

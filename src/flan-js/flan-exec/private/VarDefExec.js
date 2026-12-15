@@ -6,22 +6,21 @@ import { Variable } from '#p/Variable';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * The executable form of a `VarDef`: what evaluating a declaration (`const`
  * or `let`) does, which is to evaluate its expression, which must produce a
- * value (unless the declaration is optional, where `void` binds the name to
- * `void`), for the value its name is to be bound to; a mutable declaration
- * (`let`) binds the name to a new {@link Variable} holding the value, made
- * each time the declaration is evaluated. Binding the name is the work of
- * the block which holds it (`BlockExec`, by {@link #bind}), since the binding
- * is for what follows this definition and not for this one. One of the
+ * value (unless the declaration is optional, where `void` binds the slot to
+ * `null`), and store it into its local slot in `frame.locals`. A captured
+ * mutable declaration (`let` captured by a nested function or class) stores a
+ * fresh {@link Variable} cell each time it is evaluated; an uncaptured `let`
+ * or a `const` stores the value (or `null` for `void`) directly. One of the
  * internal objects that `Translator` makes from a parsed program.
  */
 export class VarDefExec {
-  /** @type {string} The name, which may be any string. */
-  #name;
+  /** @type {number} The local slot index in `frame.locals`. */
+  #slot;
 
   /** @type {?FlanSpan} The span to report errors with. */
   #span;
@@ -36,9 +35,15 @@ export class VarDefExec {
   #mutable;
 
   /**
+   * @type {boolean} Whether the declaration allocates a {@link Variable} cell
+   * (`true` only for a mutable `let` captured by a nested function or class).
+   */
+  #boxed;
+
+  /**
    * Constructs an instance.
    *
-   * @param {string} name The name declared.
+   * @param {number} slot The local slot index in `frame.locals`.
    * @param {ExpressionExec} expression The declaration's expression,
    *   translated.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
@@ -47,13 +52,17 @@ export class VarDefExec {
    *   (`false` by default).
    * @param {boolean} [mutable] Whether the declaration is mutable, a `let`
    *   (`false` by default).
+   * @param {boolean} [boxed] Whether to box the binding in a {@link Variable}
+   *   cell (`false` by default).
    */
-  constructor(name, expression, span, opt = false, mutable = false) {
-    this.#name       = name;
+  constructor(slot, expression, span, opt = false, mutable = false,
+      boxed = false) {
+    this.#slot       = slot;
     this.#span       = span;
     this.#expression = expression;
     this.#opt        = opt;
     this.#mutable    = mutable;
+    this.#boxed      = boxed;
     Object.freeze(this);
   }
 
@@ -61,63 +70,51 @@ export class VarDefExec {
   // Instance members
   //
 
-  /** @returns {string} The name. */
-  get name() {
-    return this.#name;
-  }
-
   /**
-   * Evaluates the expression in the given environment, and binds the name to
-   * its value (see {@link #evaluate}).
+   * Evaluates the expression in the given frame, and writes the bound value
+   * (or a fresh {@link Variable} cell, when boxed) into `frame.locals`.
    *
-   * @param {Environment} env The environment.
-   * @returns {Environment} That environment with the name bound, for the
-   *   statements after the declaration.
+   * @param {ExecFrame} frame The activation frame.
    * @throws {FlanRuntimeError} Thrown if the expression fails or, unless
    *   the declaration is optional, produces `void`.
    */
-  bind(env) {
+  bind(frame) {
     if (this.#opt) {
       let value;
 
       try {
-        value = this.#expression.evaluateElseNull(env);
+        value = this.#expression.evaluateElseNull(frame);
       } catch (e) {
         throw FlanRuntimeError.withSpan(e, this.#span);
       }
 
-      if (this.#mutable) {
-        return env.withVariable(this.#name, new Variable(value, true));
-      }
-
-      return (value === null)
-        ? env.withVoid(this.#name)
-        : env.with(this.#name, value);
+      frame.locals[this.#slot] = this.#boxed
+        ? new Variable(value, true)
+        : value;
+      return;
     }
 
-    const value = this.evaluate(env);
+    const value = this.evaluate(frame);
 
-    return this.#mutable
-      ? env.withVariable(this.#name, new Variable(value))
-      : env.with(this.#name, value);
+    frame.locals[this.#slot] = this.#boxed ? new Variable(value) : value;
   }
 
   /**
-   * Evaluates the expression in the given environment, for the value the name
-   * is to be bound to. An expression which produces `void` is an error
-   * located at the expression. A runtime error carries the declaration's
-   * span, if it does not have one already.
+   * Evaluates the expression in the given frame, for the value the slot is to
+   * hold. An expression which produces `void` is an error located at the
+   * expression. A runtime error carries the declaration's span, if it does not
+   * have one already.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {BaseFabricValue} The value.
    * @throws {FlanRuntimeError} Thrown if the expression fails or produces
    *   `void`.
    */
-  evaluate(env) {
+  evaluate(frame) {
     const use = this.#mutable ? VarDefExec.#LET_USE : VarDefExec.#VALUE_USE;
 
     try {
-      return Evaluation.valueOf(this.#expression, env, use);
+      return Evaluation.valueOf(this.#expression, frame, use);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#span);
     }
