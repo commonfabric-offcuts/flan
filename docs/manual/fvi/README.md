@@ -97,10 +97,11 @@ Terminal output (see [terminal output](./fvi-tty.md)):
   `width` (the output width that results are laid out to). See
   [the `--tty` option](./fvi-tty.md#the---tty-option).
 
-The first non-option argument is a top-level program (one or more statements,
-each an expression, a declaration, or an assignment,
-one per line or separated by `;`) to evaluate against each value, unless
-`--load-from` names a file holding it. Passing no expression is the same as passing `it`.
+The first non-option argument is a top-level program (statements, each an
+expression, a declaration, or an assignment, one per line or separated by
+`;`) to evaluate against each value, unless `--load-from` names a file
+holding it. Passing no expression is the same as passing `it`; an empty
+one is a program with no statements, which emits nothing.
 
 The options come before the program, and are read as
 [`core:options`](../runtime/options.md) reads a command line: each value is
@@ -479,8 +480,8 @@ $ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
 
 ## Expressions
 
-The first non-option command-line argument is a top-level program, one or
-more statements, one per line or separated by `;` (as the Flan page's
+The first non-option command-line argument is a top-level program, its
+statements one per line or separated by `;` (as the Flan page's
 [top-level programs](../flan/programs.md#top-level-programs) section
 describes), to run against each value that was read; the arguments after
 it are the program's [arguments](#arguments). (With `--load-from`, the

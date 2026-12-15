@@ -311,11 +311,18 @@ export class LanguageParser extends LanguageValueParser {
    * statement, which defines its name (see {@link #statementOf}); {@link
    * #blockOf} and {@link #topLevelProgramOf} give each statement its place.
    * An `import` is one too, at a program's top before its other statements
-   * (see {@link #openImports}), which a program's parse sets apart.
+   * (see {@link #openImports}), which a program's parse sets apart. Where
+   * the text ends instead, at a program's start or after the file's doc
+   * comment, there is no statement.
    *
-   * @returns {FlanStatement|Import} The statement.
+   * @returns {?(FlanStatement|Import)} The statement, or `null` if the text
+   *   ends where it would begin.
    */
   parseStatement() {
+    if (this._prot_peek().kind === 'end') {
+      return null;
+    }
+
     this._prot_endAtLineBreaks();
 
     // We read the statement's first token once, and hand an expression's
@@ -707,8 +714,7 @@ export class LanguageParser extends LanguageValueParser {
         if ((closer !== null) && next.isPunctuation(closer)) {
           this._prot_next();
           break;
-        } else if ((next.kind === 'end')
-            && ((closer !== null) || (statements.length !== 0))) {
+        } else if (next.kind === 'end') {
           if (closer !== null) {
             throw this._prot_mismatch(next, `\`${closer}\``);
           }
