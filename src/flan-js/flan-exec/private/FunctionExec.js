@@ -28,7 +28,9 @@ import { Frames } from '#p/Frames';
  * `void`), each keyword parameter to the keyword argument of its keyword
  * (an optional one the call does not give to `void`), a keyword rest
  * parameter to a record of the keyword arguments no keyword parameter takes,
- * in a scope inside that environment, and evaluates the expression there.
+ * in a scope inside that environment, and evaluates the expression there. A
+ * placeholder parameter (one with no name) takes its argument, or a rest
+ * one its arguments, and binds nothing.
  * Evaluating the `fn` binds its own name (`(anonymous)` for an anonymous
  * one) to the function around the expression, where the expression refers
  * to it (see {@link #evaluateElseNull}). One of the internal objects that
@@ -38,24 +40,40 @@ export class FunctionExec {
   /** @type {?string} The function's name, or `null` for none. */
   #name;
 
-  /** @type {ReadonlyArray<string>} The required parameters' names. */
+  /**
+   * @type {ReadonlyArray<?string>} The required parameters' names, `null`
+   * for a placeholder.
+   */
   #required;
 
-  /** @type {ReadonlyArray<string>} The optional parameters' names. */
+  /**
+   * @type {ReadonlyArray<?string>} The optional parameters' names, `null`
+   * for a placeholder.
+   */
   #opt;
 
-  /** @type {?string} The rest parameter's name, or `null` for none. */
+  /** @type {boolean} Whether there is a rest parameter. */
+  #hasRest;
+
+  /**
+   * @type {?string} The rest parameter's name, or `null` for none or a
+   * placeholder.
+   */
   #rest;
 
   /**
-   * @type {ReadonlyArray<{ key: string, name: string, opt: boolean }>}
-   * The keyword parameters: each one's keyword, the name it binds, and
-   * whether a call may leave it out.
+   * @type {ReadonlyArray<{ key: string, name: ?string, opt: boolean }>}
+   * The keyword parameters: each one's keyword, the name it binds (`null`
+   * for a placeholder), and whether a call may leave it out.
    */
   #keywords;
 
+  /** @type {boolean} Whether there is a keyword rest parameter. */
+  #hasKeywordRest;
+
   /**
-   * @type {?string} The keyword rest parameter's name, or `null` for none.
+   * @type {?string} The keyword rest parameter's name, or `null` for none
+   * or a placeholder.
    */
   #keywordRest;
 
@@ -100,6 +118,7 @@ export class FunctionExec {
       params.filter((p) => (p.paramKind === 'required')).map((p) => p.name));
     this.#opt = Object.freeze(
       params.filter((p) => (p.paramKind === 'opt')).map((p) => p.name));
+    this.#hasRest  = (restParam !== undefined);
     this.#rest     = restParam?.name ?? null;
     this.#keywords = Object.freeze(params
       .filter((p) => (p.key !== null))
@@ -108,7 +127,8 @@ export class FunctionExec {
         name:     p.name,
         opt: (p.paramKind === 'optKeyword')
       })));
-    this.#keywordRest = keywordRestParam?.name ?? null;
+    this.#hasKeywordRest = (keywordRestParam !== undefined);
+    this.#keywordRest    = keywordRestParam?.name ?? null;
     this.#expr     = expr;
     this.#span     = span;
     this.#selfName = selfName;
@@ -174,8 +194,10 @@ export class FunctionExec {
 
     const required = this.#required;
     const opt      = this.#opt;
+    const hasRest  = this.#hasRest;
     const rest     = this.#rest;
     const keywords    = this.#keywords;
+    const hasKeywordRest = this.#hasKeywordRest;
     const keywordRest = this.#keywordRest;
     const expr        = this.#expr;
     const name        = this.#name;
@@ -185,7 +207,7 @@ export class FunctionExec {
     const body = (/** @type {Array<*>} */ ...args) => {
       let callEnv = /** @type {Environment} */ (scope.env);
 
-      if ((keywords.length !== 0) || (keywordRest !== null)) {
+      if ((keywords.length !== 0) || hasKeywordRest) {
         // The keyword arguments, which the function has checked, come last
         // (see `FabricFunction`). They are bound by a function of their own,
         // which keeps this one's engine stack frame, which every level of a
@@ -196,15 +218,22 @@ export class FunctionExec {
       }
 
       for (let i = 0; i < required.length; i++) {
-        callEnv = callEnv.with(required[i], args[i]);
+        const paramName = required[i];
+
+        if (paramName !== null) {
+          callEnv = callEnv.with(paramName, args[i]);
+        }
       }
 
       for (let i = 0; i < opt.length; i++) {
-        const at = required.length + i;
+        const paramName = opt[i];
+        const at        = required.length + i;
 
-        callEnv = (at < args.length)
-          ? callEnv.with(opt[i], args[at])
-          : callEnv.withVoid(opt[i]);
+        if (paramName !== null) {
+          callEnv = (at < args.length)
+            ? callEnv.with(paramName, args[at])
+            : callEnv.withVoid(paramName);
+        }
       }
 
       if (rest !== null) {
@@ -243,9 +272,9 @@ export class FunctionExec {
 
     return new FabricFunction(iotaFactory.makeIota(this.#name),
       required.length,
-      body, rest !== null, opt.length,
+      body, hasRest, opt.length,
       keywords.map(({ key, opt: isOpt }) => ({ key, opt: isOpt })),
-      keywordRest !== null);
+      hasKeywordRest);
   }
 
   //
@@ -267,16 +296,20 @@ export class FunctionExec {
    * @param {Environment} env The environment to bind them in.
    * @param {ReadonlyMap<string, BaseFabricValue>} given The keyword
    *   arguments, which the function has checked.
-   * @param {ReadonlyArray<{ key: string, name: string, opt: boolean }>}
-   *   keywords The keyword parameters.
+   * @param {ReadonlyArray<{ key: string, name: ?string, opt: boolean }>}
+   *   keywords The keyword parameters (a placeholder's `name` `null`).
    * @param {?string} keywordRest The keyword rest parameter's name, or
-   *   `null` for none.
+   *   `null` for none or a placeholder.
    * @returns {Environment} The environment with them bound.
    */
   static #withKeywords(env, given, keywords, keywordRest) {
     let result = env;
 
     for (const k of keywords) {
+      if (k.name === null) {
+        continue;
+      }
+
       const value = given.get(k.key);
 
       result = (value === undefined)

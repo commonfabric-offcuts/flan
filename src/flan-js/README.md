@@ -185,7 +185,8 @@ order, each depending only on those before it:
   objects, which makes those a host makes and those a vat makes;
   `CoreSources`, the `core:` import sources' built-in members;
   `FabricDataFormats`, the data formats (`core:dataFormats`), each a
-  `FabricDataFormat`; `FabricDebugState`, `debugState`; and
+  `FabricDataFormat`; `FabricDebugger`, `debugger`, and
+  `FabricDebuggerFormat`, its `format`; and
   `FabricImplementation`, `core:implementation`.
 * `flan-exec/` (`@this/flan-exec`): Flan's evaluation, whose only way in
   is a vat. A `Vat` prepares an AST for evaluation in it (with the private

@@ -165,9 +165,9 @@ describe('imports in a top-level program', () => {
         + 'before its other statements.');
   });
 
-  test('rejects a program of imports alone, as an empty one', () => {
+  test('rejects a program of imports alone, whose imports are unused', () => {
     expect(() => FlanParser.parseTopLevelProgram('import { a } from cap:'))
-      .toThrow(FlanSyntaxError);
+      .toThrow('1:1: Unused import `a`');
   });
 });
 

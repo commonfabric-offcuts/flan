@@ -319,9 +319,12 @@ export class FabricClass extends FabricObject {
     /** @type {[bigint, bigint]} */ ([-72n, -73n]),
     // `Message`, right after `Forwarder`'s.
     /** @type {[bigint, bigint]} */ ([-74n, -75n]),
-    // `DebugState`, right after `Message`'s (and before the built-in object
-    // `debugState`, `-78`).
-    /** @type {[bigint, bigint]} */ ([-76n, -77n])
+    // `Debugger`, right after `Message`'s (and before the built-in object
+    // `debugger`, `-78`).
+    /** @type {[bigint, bigint]} */ ([-76n, -77n]),
+    // `DebuggerFormat`, right after `debugger` (and before the built-in
+    // object `debuggerFormat`, `-81`).
+    /** @type {[bigint, bigint]} */ ([-79n, -80n])
   ]);
 
   /** @type {FabricClass} The root class, `Any`. */

@@ -177,15 +177,44 @@ program:1:6: Cannot declare `import`: it is a reserved word.
 exit 1
 
 #
-# A program which only imports lacks a statement, as an empty one does.
+# A program of imports alone has no statements, so nothing reads what it
+# imports: each import is an unused binding, an error, for a top-level
+# program and for a program as `flan` runs one, from a file or from
+# `--eval`.
 #
+
+importsOnly.flan:
+import { Breaker } from core:base
+import formats from core:dataFormats
+--
 
 $ fvi --no-read 'import { Breaker } from core:base'
 --
 stderr:
-program:1:34: Expected an expression.
+program:1:1: Unused import `Breaker`: use it, or remove it.
 --
 exit 2
+
+$ fvi --no-read --load-from=importsOnly.flan
+--
+stderr:
+importsOnly.flan:1:1: Unused import `Breaker`: use it, or remove it.
+--
+exit 2
+
+$ flan importsOnly.flan
+--
+stderr:
+importsOnly.flan:1:1: Unused import `Breaker`: use it, or remove it.
+--
+exit 1
+
+$ flan --eval 'import { Breaker } from core:base'
+--
+stderr:
+program:1:1: Unused import `Breaker`: use it, or remove it.
+--
+exit 1
 
 #
 # `--debug-ast` shows the imports, on the program's `Program` node, around

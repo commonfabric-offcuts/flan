@@ -90,12 +90,13 @@ export class FlanParser {
 
   /**
    * Parses the text of a top-level program, as `fvi` runs one, per the
-   * manual's Flan page: its imports, if it has any, and then one or more
-   * statements, each an expression, a declaration, or an assignment, each
-   * ended by a `;` or by a line break outside every delimiter and comment,
-   * with a single `;` allowed at the end. Line breaks between statements are
-   * whitespace. An empty program, an empty element, a second declaration of
-   * a name, and a `=>` statement are syntax errors, and so is an import of
+   * manual's Flan page: its imports, if it has any, and then its
+   * statements, if it has any, each an expression, a declaration, or an
+   * assignment, each ended by a `;` or by a line break outside every
+   * delimiter and comment, with a single `;` allowed at the end of one. Line
+   * breaks between statements are whitespace. An empty element, a second
+   * declaration of a name, and a `=>` statement are syntax errors, and so is
+   * an import of
    * the name the value the program runs against is bound to. The program's
    * body is a function (see `LanguageParser#topLevelProgramOf`): of the
    * function to emit its results with, and of the value it runs against, if
@@ -132,7 +133,10 @@ export class FlanParser {
     for (;;) {
       const statement = parser.parseStatement();
 
-      if (statement.kind === 'import') {
+      if (statement === null) {
+        // The text ends: a program with no statements.
+        break;
+      } else if (statement.kind === 'import') {
         imports.push(/** @type {Import} */ (statement));
       } else {
         statements.push(statement);
@@ -141,12 +145,6 @@ export class FlanParser {
       if (!parser.consumeSeparator()) {
         break;
       }
-    }
-
-    if (statements.length === 0) {
-      // Imports and nothing else: the program lacks its statement, as an
-      // empty one does, and the parse of one reports it.
-      parser.parseStatement();
     }
 
     const span     = FlanParser.#spanCovering([...imports, ...statements]);
@@ -181,16 +179,13 @@ export class FlanParser {
    *   import statements alone.
    */
   static parseImports(source, path = null) {
-    // The imports, then a statement of our own after them, as a body must
-    // have one: a body of just that statement is a prelude.
-    const parser = FlanParser.#parserOf(`${source}\nnull`, path, {});
+    const parser = FlanParser.#parserOf(source, path, {});
 
     parser.openImports([], FlanParser.#preludeOf([]));
 
     const { imports, statements, result } = parser.parseBlockBody(null);
 
-    if ((result !== null) || (statements.length !== 1)
-        || (statements[0].kind !== 'literal')) {
+    if ((result !== null) || (statements.length !== 0)) {
       throw FlanSyntaxError.preludeNotImports(path);
     }
 
@@ -272,9 +267,10 @@ export class FlanParser {
    * page: statements, ended as a top-level program's are, and optionally a
    * final `=>` statement, whose expression is the block's result. A
    * program's body is one (see {@link #parseProgram}), but the text here is
-   * the block alone, so an `import` in it is a syntax error. An empty text,
-   * an empty element, a second declaration of a name, and a `=>` statement
-   * anywhere but last are syntax errors too.
+   * the block alone, so an `import` in it is a syntax error. An empty
+   * element, a second declaration of a name, and a `=>` statement anywhere
+   * but last are syntax errors too; an empty text is a block with no
+   * statements.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it (see `CharStream`).
@@ -360,8 +356,7 @@ export class FlanParser {
     }
 
     return parser.blockOf(statements, result,
-      (parts.length === 0) ? null : FlanParser.#spanCovering(parts), null,
-      resultOpt);
+      FlanParser.#spanCovering(parts), null, resultOpt);
   }
 
   /**
@@ -457,8 +452,7 @@ export class FlanParser {
   static #programOf(imports, written, body, doc, exports = []) {
     const parts = (body.span === null) ? written : [...written, body];
 
-    return Program.of(imports, body,
-      (parts.length === 0) ? null : FlanParser.#spanCovering(parts), doc,
+    return Program.of(imports, body, FlanParser.#spanCovering(parts), doc,
       exports);
   }
 
@@ -561,13 +555,16 @@ export class FlanParser {
 
   /**
    * Gets the span from the start of the first of some nodes through the end
-   * of the last.
+   * of the last, or none if there are no nodes.
    *
-   * @param {Array<*>} nodes The nodes, at least one, each
-   *   with a span from the parser.
-   * @returns {TextSpan} The span.
+   * @param {Array<*>} nodes The nodes, each with a span from the parser.
+   * @returns {?TextSpan} The span, or `null` if there are no nodes.
    */
   static #spanCovering(nodes) {
+    if (nodes.length === 0) {
+      return null;
+    }
+
     const first = /** @type {TextSpan} */ (nodes[0].span);
     const last  = /** @type {TextSpan} */ (nodes[nodes.length - 1].span);
 

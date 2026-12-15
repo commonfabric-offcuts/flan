@@ -331,9 +331,9 @@ const FN_EXPRESSIONS = Object.freeze([
   { name: 'named-fn', input: '(fn f(x) => x)' },
   {
     name:  'self-referring-fn',
-    input: '(fn (unused x) => #ident("(anonymous)"))'
+    input: '(fn (-) => #ident("(anonymous)"))'
   },
-  { name: 'map-anonymous-fn', input: 'xs.map(fn (x, unused i) => x)' }
+  { name: 'map-anonymous-fn', input: 'xs.map(fn (x, -) => x)' }
 ].map((i) => Object.freeze(i)));
 
 /**
