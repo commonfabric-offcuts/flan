@@ -47,13 +47,16 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   [readiness](./initialization.md#readiness)).
 * **`throw x`** throws: an `Error` again as it is (the same error, its stack
   unchanged); and a pickle as the problem of a new `Error`, whose stack is
-  captured at the `throw`. Anything else is a runtime error.
+  captured at the `throw`. Anything else is a runtime error which
+  [ends the run](./errors.md#errors-which-end-the-run), as is a braced
+  form's `cause` or `stack` of the wrong type.
 * **<code>throw { <i>problem</i>, ... }</code>**, the braced form (after
   `throw`, a `{` always begins it), makes a new `Error` from a problem, which
   must be a pickle, and the keyword arguments `cause` (an `Error`) and `stack`
   (an `array` of frames, `[]` for none, in place of the stack captured at the
   `throw`), each optional, in either order, in any form a call's keyword
-  arguments take (`:cause`, `cause: ?c`). They are evaluated in the order
+  arguments take but a computed keyword or a spread (`:cause`,
+  `cause: ?c`). They are evaluated in the order
   written, the problem first. A `cause` or a `stack` does not belong in a
   problem; these are where they go.
 * **Both are construction**, the same as
