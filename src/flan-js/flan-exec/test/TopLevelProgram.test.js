@@ -254,11 +254,8 @@ describe('a top-level program', () => {
 
   test('binds a name for the statements after its declaration only', () => {
     expect(run('x; const x = 1; x')).toStrictEqual([7n, 1n]);
-    expect(run('const x = [x, x].length; x')).toStrictEqual([2n]);
     expect(() => run('y; unused const y = 1'))
       .toThrow('Unbound variable: `y`.');
-    expect(() => run('unused const y = y')).toThrow(
-      '`y`: Unbound variable: `y`.');
   });
 
   test('declares a name of any kind written `#ident("<name>")`', () => {
@@ -353,7 +350,6 @@ describe('a top-level program', () => {
     expect(free('b; a; b')).toStrictEqual(['b', 'a']);
     expect(free('const a = 1; a; b')).toStrictEqual(['b']);
     expect(free('a; const a = 1; a')).toStrictEqual(['a']);
-    expect(free('unused const a = a')).toStrictEqual(['a']);
     expect(free('const a = b; const b = a; [a, b, c]'))
       .toStrictEqual(['b', 'c']);
     expect(free('const a = 1; #ident("a"); #ident("b c"); #ident("b c")'))
@@ -385,6 +381,8 @@ describe('a top-level program', () => {
     ${'const void = 1'}               | ${'1:7: Cannot declare `void`: it is a reserved word.'}
     ${'const const = 1'}              | ${'1:7: Cannot declare `const`: it is a reserved word.'}
     ${'const a = const'}              | ${'1:11: Cannot use `const` except to begin a statement.'}
+    ${'const x = [x, x].length; x'}   | ${'1:12: Cannot use `x` in its own declaration.'}
+    ${'unused const a = a'}           | ${'1:18: Cannot use `a` in its own declaration.'}
     ${'(const a = 1)'}                | ${'1:2: Cannot use `const` except to begin a statement.'}
     ${'[const a = 1]'}                | ${'1:2: Cannot use `const` except to begin a statement.'}
     ${'x.f(const a = 1)'}             | ${'1:5: Cannot use `const` except to begin a statement.'}

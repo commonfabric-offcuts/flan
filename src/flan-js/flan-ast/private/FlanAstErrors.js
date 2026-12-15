@@ -55,6 +55,20 @@ export class FlanAstErrors {
   }
 
   /**
+   * A use of a name in its own `VarDef`'s `expr`, as the analysis
+   * `OwnDeclarationUses` finds it (which composes the message), as the
+   * parser reports it of the text.
+   *
+   * @param {string} path Where: the use.
+   * @param {string} message The message, as `OwnDeclarationUses.messageOf()`
+   *   composes it.
+   * @returns {FlanAstError} The error.
+   */
+  static ownDeclarationUse(path, message) {
+    return FlanAstErrors.#error(path, message);
+  }
+
+  /**
    * A binding never used and not marked `unused`, or one marked so which is
    * used, as the analysis `UnusedBindings` finds it (which composes the
    * message).

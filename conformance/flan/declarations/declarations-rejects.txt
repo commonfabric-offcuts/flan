@@ -1,7 +1,7 @@
 #
 # `const` declarations that are errors: syntax errors of the declaration,
-# `const` where no statement begins, a name used where it is not in scope,
-# and an expression which produces `void`.
+# `const` where no statement begins, a name used where it is not in scope or
+# in its own declaration, and an expression which produces `void`.
 #
 
 record.fval:
@@ -269,21 +269,14 @@ value.flan:1:10: Expected an expression.
 exit 2
 
 #
-# Scope: a name is not in scope before its declaration, nor in its own
-# expression. `fvi` finds the unbound variable before evaluating anything.
+# Scope: a name is not in scope before its declaration. `fvi` finds the
+# unbound variable before evaluating anything.
 #
 
 $ fvi --no-read 'x; unused const x = 1'
 --
 stderr:
 program:1:1: Unbound variable: `x`.
---
-exit 2
-
-$ fvi --no-read 'unused const x = x'
---
-stderr:
-program:1:18: Unbound variable: `x`.
 --
 exit 2
 
@@ -300,6 +293,104 @@ stderr:
 program:1:35-38: Unbound variable: `late`.
 --
 exit 2
+
+#
+# A declaration's own expression may not use the name it declares: a syntax
+# error, located at the use, whether a binding around the declaration has
+# the name (the environment's `it`, a declaration in a block around) or none
+# does. That holds anywhere in the expression: in a function, or a class, made
+# in it, in a block in it and in a declaration's expression there, and for an
+# assignment of a `let`'s name, by either spelling of the name.
+#
+
+$ fvi --no-read 'unused const x = x'
+--
+stderr:
+program:1:18: Cannot use `x` in its own declaration.
+--
+exit 2
+
+$ fvi 'const it = it[@a]; it' < record.fval
+--
+stderr:
+program:1:12: Cannot use `it` in its own declaration.
+--
+exit 2
+
+$ fvi --no-read 'const x = 1; [x, { const x = x + 1; => x }]'
+--
+stderr:
+program:1:30: Cannot use `x` in its own declaration.
+--
+exit 2
+
+$ fvi --no-read 'let n = 0; [n, { let n = n + 1; => n }]'
+--
+stderr:
+program:1:26: Cannot use `n` in its own declaration.
+--
+exit 2
+
+$ fvi --no-read 'const f = fn (n) => (n == 0) ? 1 : n * f(n - 1); f(3)'
+--
+stderr:
+program:1:40: Cannot use `f` in its own declaration.
+--
+exit 2
+
+$ fvi --no-read 'const C = class { public me() => C }; new C().me()'
+--
+stderr:
+program:1:34: Cannot use `C` in its own declaration.
+--
+exit 2
+
+$ fvi --no-read 'const g = { fn h() => g; => h }; g'
+--
+stderr:
+program:1:23: Cannot use `g` in its own declaration.
+--
+exit 2
+
+$ fvi --no-read 'const a = { const b = [a]; => b }; a'
+--
+stderr:
+program:1:24: Cannot use `a` in its own declaration.
+--
+exit 2
+
+$ fvi --no-read 'let n = 0; [n, { let n = { n = 3; => 1 }; => n }]'
+--
+stderr:
+program:1:28: Cannot use `n` in its own declaration.
+--
+exit 2
+
+$ fvi --no-read 'unused const x = #ident("x")'
+--
+stderr:
+program:1:18: Cannot use `x` in its own declaration.
+--
+exit 2
+
+$ fvi --no-read 'unused const #ident("a b") = [#ident("a b")]'
+--
+stderr:
+program:1:31: Cannot use `#ident("a b")` in its own declaration.
+--
+exit 2
+
+#
+# A `VarDef` read from data whose `expr` uses its `name` is the same error,
+# located at the use.
+#
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [], vars: [#core.flan.ast.VarDef@1 { name: @a, expr: #core.flan.ast.VarRef@1 { name: @a } }], result: #core.flan.ast.VarRef@1 { name: @a } } }'
+--
+stderr:
+program: At `body.vars[0].expr`: Cannot use `a` in its own declaration.
+--
+exit 1
 
 #
 # The expression produces a value, or the declaration is a runtime error,

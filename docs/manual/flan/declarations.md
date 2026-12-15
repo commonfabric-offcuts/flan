@@ -43,18 +43,26 @@ one expression is wanted.
   expression produces a value, the declaration is like any other.
 * **Scope.** The name is in scope in the statements after the declaration,
   through the end of the sequence, and nowhere else. It is not in scope in the
-  declaration's own expression, nor in the statements before it: a variable
-  of that name there refers to whatever binding is in scope there, and with
-  none it is an unbound variable.
+  statements before it: a variable of that name there refers to whatever
+  binding is in scope there, and with none it is an unbound variable.
+* **Not in its own expression.** The declaration's own expression may not
+  use the name it declares, by a variable or by an
+  [assignment](#let-declarations-and-assignments), anywhere in it, a
+  function or class made in it included: that is a syntax error, whether or
+  not a binding around the declaration has the name. A binding inside the
+  expression which has the name hides it there, as anywhere: a parameter, a
+  declaration in a block, or a named function's own name, by which a
+  function bound by a declaration calls itself
+  (`const fact = fn fact(n) => ...`). A
+  [function statement](./functions.md#function-statements) calls itself by
+  the name it declares.
 * **One declaration of a name per sequence.** A second declaration of a name
   in the same sequence, by a `const`, a
   [`let`](#let-declarations-and-assignments), or a [function
   statement](./functions.md#function-statements), is a syntax error.
 * **Shadowing.** A declaration may give a name which the environment already
-  binds, such as `it` or `stdout`. From the next statement on, the name refers
-  to the declaration's value; the declaration's own expression still sees the
-  environment's binding, so `const it = it[@a]` narrows `it` for the rest
-  of the sequence.
+  binds, such as `it` or `stdout`: from the next statement on, the name
+  refers to the declaration's value.
 
 Flan's scoping is **lexical**: a variable refers to the binding which is in
 scope at the place in the text where the variable is written, which is the
@@ -79,12 +87,15 @@ shown'
 [10,11]
 "(unnamed)"
 
-$ fvi --write-format=compact 'const it = it[@a]; it; it.length' <<<'{ a: [1, 2] }'
-[1,2]
+$ fvi --write-format=compact 'it; const items = it[@a]; const it = items.length; it' <<<'{ a: [1, 2] }'
+{a:[1,2]}
 2
 
 $ flan --eval 'x; unused const x = 1'
 program:1:1: Unbound variable: `x`.
+
+$ flan --eval 'const x = 1; => { const x = x + 1; => x }'
+program:1:29: Cannot use `x` in its own declaration.
 
 $ flan --eval 'const x = 1; const x = 2'
 program:1:20: Cannot declare `x` twice.
@@ -306,6 +317,10 @@ are reported.
 * ``Cannot declare `<name>` without a value: only `let ?<name>` may omit
   it.`` -- A `let` declaration with no `=` and expression, of a name not
   marked with `?`. Located at the name.
+* ``Cannot use `<name>` in its own declaration.`` -- A use of the name a
+  `const` or `let` declaration declares in the declaration's own expression
+  (see [`const` declarations](#const-declarations)): a variable, or an
+  assignment. Located at the variable, or at the assignment's name.
 * ``Cannot use `<op>` in an expression.`` -- An `=`, or a compound
   assignment operator such as `+=` (_op_), inside an expression: an
   [assignment](#let-declarations-and-assignments) is a

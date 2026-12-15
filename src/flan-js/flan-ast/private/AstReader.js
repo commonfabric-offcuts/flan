@@ -22,6 +22,7 @@ import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
 import { LoopBreaks } from '#x/LoopBreaks';
 import { Message } from '#x/Message';
+import { OwnDeclarationUses } from '#x/OwnDeclarationUses';
 import { Param } from '#x/Param';
 import { Program } from '#x/Program';
 import { StaticRef } from '#x/StaticRef';
@@ -228,8 +229,10 @@ export class AstReader {
    * that every unnamed `break` and `continue` in it has a loop in its
    * function to refer to (see {@link LoopBreaks}), that no stated result in
    * it goes nowhere (see {@link IgnoredResults}), that its classes keep
-   * their rules (see {@link ClassChecks}), and that every binding in it is
-   * used, or marked `unused` and not used (see {@link UnusedBindings}).
+   * their rules (see {@link ClassChecks}), that no declaration in it uses
+   * its own name in its expression (see {@link OwnDeclarationUses}), and
+   * that every binding in it is used, or marked `unused` and not used (see
+   * {@link UnusedBindings}).
    *
    * @param {FlanNode} root The tree's root.
    * @returns {FlanNode} The root.
@@ -255,6 +258,14 @@ export class AstReader {
     if (classProblem !== null) {
       throw FlanAstErrors.classRule(
         FlanAstErrors.pathText(classProblem.path), classProblem.message);
+    }
+
+    const ownUse = OwnDeclarationUses.firstOf(root);
+
+    if (ownUse !== null) {
+      throw FlanAstErrors.ownDeclarationUse(
+        FlanAstErrors.pathText(ownUse.path),
+        OwnDeclarationUses.messageOf(ownUse));
     }
 
     const unused = UnusedBindings.firstOf(root);

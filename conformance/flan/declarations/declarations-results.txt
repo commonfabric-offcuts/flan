@@ -94,12 +94,12 @@ $ fvi --write-format=compact 'const size = it.size; const mine = intrinsics.iota
 
 #
 # Shadowing: a declaration may give a name which the environment binds (`it`;
-# a name of the command-line prelude; or an import, in an inner block). Its
-# own expression sees the environment's binding; the statements after it,
-# the declaration's.
+# a name of the command-line prelude; or an import, in an inner block). The
+# statements before it see the environment's binding; the statements after
+# it, the declaration's.
 #
 
-$ fvi --write-format=compact 'it; const it = it[@a]; it; it.length' < record.fval
+$ fvi --write-format=compact 'it; const a = it[@a]; const it = a; it; it.length' < record.fval
 {a:[1,2],b:"xy"}
 [1,2]
 2
@@ -114,6 +114,41 @@ $ fvi --no-read --write-format=debug:compact \
 
 $ fvi --write-format=compact 'const globals = 1; const it = 2; [globals, it]' < record.fval
 [1,2]
+--
+
+#
+# A binding inside a declaration's expression may have the declared name,
+# and hides it there: a function's own name (by which a function bound by a
+# declaration calls itself), a parameter, a declaration in a block. A
+# function statement calls itself by its name, and a class statement's code
+# refers to the class by its name.
+#
+# Style departure: `fact` is bound with `const` (`const fact = fn ...`),
+# since a function's own name in a declaration's expression is what this
+# shows.
+#
+
+$ fvi --no-read --write-format=compact \
+  'const fact = fn fact(n) => (n <= 1) ? 1 : n * fact(n - 1); fact(5)'
+120
+--
+
+$ fvi --no-read --write-format=compact 'const k = (fn (k) => k * 10)(2); k'
+20
+--
+
+$ fvi --no-read --write-format=compact 'const n = { const n = 4; => n + 1 }; n'
+5
+--
+
+$ fvi --no-read --write-format=compact \
+  'fn fact(n) => (n <= 1) ? 1 : n * fact(n - 1); fact(5)'
+120
+--
+
+$ fvi --no-read --write-format=compact \
+  'class Node { public kind() => Node }; new Node().kind() == Node'
+true
 --
 
 #
@@ -184,6 +219,6 @@ $ fvi --no-read --write-format=compact \
 --
 
 $ fvi --write-format=compact --read-value='[1, 2, 3]' \
-  'const #ident("it") = it.length; it'
+  'const n = it.length; const #ident("it") = n; it'
 3
 --

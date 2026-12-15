@@ -1597,6 +1597,20 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A use of a name in its own `const` or `let` declaration's expression,
+   * as the AST analysis `OwnDeclarationUses` finds it (which composes the
+   * message).
+   *
+   * @param {string} message The message, as `OwnDeclarationUses.messageOf()`
+   *   composes it.
+   * @param {object} location Where the use is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static ownDeclarationUse(message, location) {
+    return new FlanSyntaxError(message, location);
+  }
+
+  /**
    * A binding never used and not marked `unused`, or one marked so which is
    * used, as the AST analysis `UnusedBindings` finds it (which composes the
    * message).
