@@ -436,9 +436,9 @@ implementation: **system Flan**, in `src/flan-system/`, beside
 module, <code><i>name</i>.flan</code>: a Flan module (a program whose
 top-level `const`, function, and class statements written with `export` are
 what it gives, with no result of its own), which names nothing from outside
-itself but what it imports, from the built-in `core:` members only (and is granted
-nothing, so has no capabilities). Its functions are pure functions of their
-arguments. The directory's `README.md` states the format. Beside the
+itself but what it imports, from the `core:` and `sys:` sources (and is
+granted nothing, so has no capabilities). Its functions are pure functions
+of their arguments. The directory's `README.md` states the format. Beside the
 modules are the system programs (below). The first module is `ttyPolicy`, the tools' decisions about an output from the tty
 options and the facts about it (whether it is treated as a terminal, its
 width, what `--incremental-writes=auto` comes to, the color depth, and the
@@ -459,18 +459,21 @@ reading the input, by its problem, which `Vat.problemOf()` gives
 for an error of `fvi`'s own reading; where a span is in the program; and
 the `--no-read` hint for an unbound `it`. The system program `fviMain`
 (below) imports it, and `FviRunner` calls it for the one error it reports
-itself.
+itself. `moduleErrors` has `raise()`, with which a module throws an error
+for its caller, leaving the module's own frames out of the error's stack,
+so that, as a built-in function's, the error is located at the call; the
+`core:` modules import it.
 
 Those modules are internal: each is the import source
-<code>sys:<i>name</i></code>, which only a vat of system Flan has (the
-manual's "`sys:`" in `runtime/imports.md`), so that system programs may
-import them and no user program can. The modules in `src/flan-system/core/`
-are public: each gives the import source <code>core:<i>name</i></code> its
-exports (the manual's "Sources written in Flan" in `runtime/imports.md`),
-joining the source's built-in members, if it has any. The first is
-`core:options`, the parsing of a command's arguments against a
-description of its options, for programs and for `fvi`'s own command line
-(later, `flan`'s). `FlanModules` parses a module with
+<code>sys:<i>name</i></code>, which only a vat of system Flan serves to its
+programs (the manual's "`sys:`" in `runtime/imports.md`), so that system
+programs may import them and no user program can; any vat's modules may. The
+modules in `src/flan-system/core/` are public: each gives the import source
+<code>core:<i>name</i></code> its exports (the manual's "Sources written in
+Flan" in `runtime/imports.md`), joining the source's built-in members, if it
+has any. The first is `core:options`, the parsing of a command's arguments
+against a description of its options, for programs and for `fvi`'s own
+command line (later, `flan`'s). `FlanModules` parses a module with
 `FlanParser.parseModule()`, whose `Program` has the names exported as
 `exports`, and prepares it with a result added: the record of those names'
 values, made in the innermost of its top-level blocks
@@ -494,17 +497,26 @@ In JS:
   spans; checks that it names nothing from outside
   itself (`FreeVariables.of()`, which counts what it imports as bound); and
   prepares it (with the private `FlanRuntime`) against the built-in `core:`
-  sources alone and the standard intrinsics (`ImportSources.CORE`). It
-  evaluates it once per vat, in the vat's global environment, so that its
-  functions are the vat's own; its result is the record of its exports
-  (above).
-  What it prepares holds nothing of any vat's: its imports' values are
-  built-in members, the same in every vat; its `Intrinsics` nodes are the
-  standard set, which behave as a vat's copy but for `iota()` and `exit`,
-  which a module does not use; and what it makes as it runs (functions,
-  classes) takes its `iota` from the environment it runs in, the vat's
-  next numbers when it is evaluated. A `Vat` adds
-  a `FlanModules` of `core:` to its import resolution
+  sources alone and the standard intrinsics (`ImportSources.CORE`). What it
+  imports of what another module makes (a member which the other's source
+  has not built in, or, from the naked `core:`, the other's source's
+  record) is left out of the program it prepares, the name free, and the
+  other module is prepared first, with the chain of the modules whose
+  preparation is under way, so that an import from one of those, a cycle,
+  is found then. A module importing its own source is left with the
+  source's built-in members. It evaluates a module once per vat, in the
+  vat's global environment with the names left out bound to what the vat's
+  own of the other modules give (each made first, if it is not yet), so
+  that its functions are the vat's own; its result is the record of its
+  exports (above).
+  What it prepares holds nothing of any vat's: the values of the imports it
+  keeps are built-in members, the same in every vat; its `Intrinsics` nodes
+  are the standard set, which behave as a vat's copy but for `iota()` and
+  `exit`, which a module does not use; and what it makes as it runs
+  (functions, classes) takes its `iota` from the environment it runs in,
+  the vat's next numbers when it is evaluated. A `Vat` has one
+  `FlanModules`, of both schemes, whose modules import from both; it adds
+  the set of `core:` to its import resolution
   (`ImportSources.withCoreModules()`), which serves
   <code>core:<i>name</i></code> from it, the module's record joined to the
   built-in one (a module may not export a built-in name), and the naked
@@ -512,14 +524,12 @@ In JS:
   there (`FlanModules`' stand-in for the naked record), so that an import
   from the naked `core:` evaluates only the modules of the names it
   imports; and, if the resolution it is handed is of
-  system Flan (`ImportSources.SYSTEM`), one of `sys:`
+  system Flan (`ImportSources.SYSTEM`), the set of `sys:`
   (`ImportSources.withSysModules()`), which serves
   <code>sys:<i>name</i></code>. Flan is evaluated only in vats, so a
   resolution a host makes, which it hands a vat, has the built-in members
-  alone, and a module may import only those. A module's errors meant for
-  its caller (`core:options`' usage problems) leave out its own frames from
-  the error's stack, so that, as a built-in function's, they are located at
-  the call.
+  alone. A module's errors meant for its caller (`core:options`' usage
+  problems) are thrown with `sys:moduleErrors`' `raise()`.
 * **The implementation's use.** `SystemFlan.module(name)` gives an internal
   module's record, and `SystemFlan.coreSource(name)` a `core:` source's,
   read through one vat of system Flan of `SystemFlan`'s own, made the

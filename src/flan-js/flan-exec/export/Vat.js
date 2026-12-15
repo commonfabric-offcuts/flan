@@ -48,9 +48,11 @@ import { ImportSources } from '#x/ImportSources';
  * facility (here, the file opener) plus a vat-made wrapper. It adds the
  * `core:` sources written in Flan too, each source's system Flan module
  * evaluated in the vat the first time one of its programs imports the
- * source, so that what a module makes is the vat's own; and, in a vat of
- * system Flan (`ImportSources.SYSTEM`), the `sys:` sources, the
- * implementation's internal modules, likewise. And it makes its own
+ * source (or a module imports what the module makes), so that what a module
+ * makes is the vat's own; and, in a vat of system Flan
+ * (`ImportSources.SYSTEM`), the `sys:` sources, the implementation's
+ * internal modules, likewise (which any vat's modules may import). And it
+ * makes its own
  * copy of the host's intrinsics, whose `iota()` makes the vat's `iota`s and
  * whose `exit` is the vat's own exit breaker, which {@link #exitStatusOf} and
  * {@link #finish} are about.
@@ -127,16 +129,17 @@ export class Vat {
       Environment.fromBindings(new Map(), this.#iotaFactory);
     // Its own copy of the host's intrinsics, whose `iota()` makes this
     // vat's `iota`s and whose `exit` is its exit breaker.
-    // Its own of the sources written in Flan, `sys:` only in a vat of
-    // system Flan.
+    // Its own of the sources written in Flan, which its programs import
+    // from, `sys:` only in a vat of system Flan (the modules import from
+    // both, in any vat).
+    const modules     = new FlanModules(this.#globalEnvironment);
     const withModules = imports.withGrant(grant)
       .withIntrinsics(
         imports.intrinsics.forVat(this.#iotaFactory, this.#exit))
-      .withCoreModules(new FlanModules('core', this.#globalEnvironment));
+      .withCoreModules(modules.setOf('core'));
 
     this.#importSources = imports.isSystem
-      ? withModules.withSysModules(
-        new FlanModules('sys', this.#globalEnvironment))
+      ? withModules.withSysModules(modules.setOf('sys'))
       : withModules;
 
     // This vat as crossing between vats knows it, with the fixed numbers of
