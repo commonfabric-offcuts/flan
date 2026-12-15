@@ -21,7 +21,8 @@ to an array of the positional arguments after those; a `keyword` one to
 the keyword argument of its `key`; an `optKeyword` one to that if
 the call gives it, and otherwise to `void`; and a `keywordRest` one to a
 record of the keyword arguments of no `key` among the parameters, empty if
-there are none), and so is the function itself, under its `name`, or
+there are none; a placeholder, with no `name`, takes what one of its kind
+takes and is bound to nothing), and so is the function itself, under its `name`, or
 `(anonymous)` if it has none (but for a class's member, see
 [`Class`](./ClassAst.md), and for a top-level program's function, see
 [`Program`](./ProgramAst.md), which bind no name of their own); it produces what
@@ -33,8 +34,8 @@ without one which a `keyword` parameter takes.
 * `name`: the function's name.
 * `params`: the [parameters](./ParamAst.md). The `required` ones come first,
   then the `opt` ones, then at most one `rest`, then the keyword ones in any
-  order, then at most one `keywordRest`; no two with the same `name`, and no
-  two with the same `key`.
+  order, then at most one `keywordRest`; no two with the same `name` (but
+  any number with none, placeholders), and no two with the same `key`.
 * `expr`: the function's body.
 * `doc`: the text of a function statement's
   [doc comment](../doc-comments.md#doc-comments).

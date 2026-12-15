@@ -213,8 +213,8 @@ finds nothing.
   platform makes that infeasible: a class lives in
   <code><i>ClassName</i>.js</code>; a manual page about one such thing is
   named for it, <code><i>typeName</i>.md</code> for a data model type,
-  `IfAst.md` for the AST type `IfAst`, and `debugState.md` for the binding
-  `debugState`; and a conformance area is named in lowerCamel, a type's
+  `IfAst.md` for the AST type `IfAst`, and `debugger.md` for the binding
+  `debugger`; and a conformance area is named in lowerCamel, a type's
   area for the type (`conformance/fvj1/standardPickleTags/`, not
   `standard-pickle-tags`). A name for a topic rather than for something in code
   (`streams.md`, `from-text.md`) is not under this rule. Where one of

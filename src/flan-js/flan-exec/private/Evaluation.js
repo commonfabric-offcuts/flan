@@ -39,7 +39,7 @@ import { FlanRuntimeError } from '@this/error';
  *   |VoidWranglerExec|BlockExec|IfExec|BreakerExec|LoopExec|FunctionExec
  *   |IsVoidExec|TryExec|ThrowExec|ClassExec|ClassStateExec|SuperTargetExec
  *   |SuperConstructExec|LocalBreakExec|BlockResultExec} ExpressionExec
- * An expression node, translated: each has `evaluateElseNull(env)`, which
+ * An expression node, translated: each has `evaluateElseNull(frame)`, which
  * gives its value or `null` if it produces none, and `span`, the span an
  * error about it carries.
  */
@@ -61,15 +61,15 @@ export class Evaluation {
    * expression's span.
    *
    * @param {ExpressionExec} exec The expression, translated.
-   * @param {ExecFrame} env The activation frame.
+   * @param {ExecFrame} frame The activation frame.
    * @param {string} use What the value is for, as the error says it, with
    *   its article (`a method argument`, `the receiver of a call`).
    * @returns {BaseFabricValue} The value.
    * @throws {FlanRuntimeError} Thrown if the expression fails or
    *   produces `void`.
    */
-  static valueOf(exec, env, use) {
-    const value = exec.evaluateElseNull(env);
+  static valueOf(exec, frame, use) {
+    const value = exec.evaluateElseNull(frame);
 
     if (value === null) {
       throw FlanRuntimeError.withSpan(

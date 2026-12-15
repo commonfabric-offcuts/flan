@@ -1,6 +1,8 @@
 import { FabricIota, IotaFactory } from '@this/data-model';
 import { FlanError, FlanRuntimeError } from '@this/error';
-import { BuiltIns, FabricDebugState } from '@this/std-builtins';
+import {
+  BuiltIns, FabricDebugger, FabricDebuggerFormat
+} from '@this/std-builtins';
 import {
   FabricBreaker, FabricError, FabricFileSystem, FabricForwarder,
   FabricInputStream, FabricIntrinsics, FabricOutputStream, FabricTerminal,
@@ -589,8 +591,19 @@ export class VatSides {
         : new FabricInputStream(newIota(), VatSides.#sourceOf(object));
     } else if (object instanceof FabricTerminal) {
       local = new FabricTerminal(newIota(), object.facility);
-    } else if (object instanceof FabricDebugState) {
-      local = new FabricDebugState(newIota());
+    } else if (object instanceof FabricDebugger) {
+      // Its format's `iota` has its fixed number where the debugger's does.
+      const own      = newIota();
+      const ownFixed = (own.sequence === FabricDebugger.SEQUENCE);
+
+      local = new FabricDebugger(own, ownFixed
+        ? IotaFactory.builtIn(
+          FabricDebuggerFormat.SEQUENCE, FabricDebuggerFormat.NAME)
+        : to.iotaFactory.makeIota(FabricDebuggerFormat.NAME));
+    } else if (object instanceof FabricDebuggerFormat) {
+      // The format of its debugger made again.
+      local = /** @type {FabricDebugger} */ (
+        VatSides.#objectFor(object.debugger, from, to)).format;
     } else if (object instanceof FabricFileSystem) {
       const own = to.vat?.capabilityElseNull('fileSystem') ?? null;
 

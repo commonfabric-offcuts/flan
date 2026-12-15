@@ -66,7 +66,7 @@ export class KeywordListExec {
   /**
    * Evaluates the keyword arguments, left to right.
    *
-   * @param {ExecFrame} env The activation frame.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {Map<string, BaseFabricValue>} Each keyword with its value, but
    *   for the optional ones which produced `void`, in the order of a
    *   record's keys (as the record the expression makes gives them, so that
@@ -74,7 +74,7 @@ export class KeywordListExec {
    * @throws {FlanRuntimeError} Thrown if a value fails, or a plain one
    *   produces `void`.
    */
-  mapOf(env) {
+  mapOf(frame) {
     const pieces = this.#pieces;
     /** @type {Array<[string, BaseFabricValue]>} */
     const entries = [];
@@ -84,7 +84,7 @@ export class KeywordListExec {
     try {
       for (; i < pieces.length; i++) {
         const piece = pieces[i];
-        const value = piece.exec.evaluateElseNull(env);
+        const value = piece.exec.evaluateElseNull(frame);
 
         if (value !== null) {
           if (sorted && (entries.length !== 0)

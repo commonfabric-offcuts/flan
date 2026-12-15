@@ -41,22 +41,22 @@ export class VoidWranglerExec {
   }
 
   /**
-   * Evaluates the expressions in the given environment, left to right, up to
-   * the first which produces a value, which is the result. An error in any
-   * of them is that expression's own.
+   * Evaluates the expressions in the given frame, left to right, up to the
+   * first which produces a value, which is the result. An error in any of
+   * them is that expression's own.
    *
-   * @param {ExecFrame} env The activation frame.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} The result, or `null` if no expression
    *   produces a value.
    * @throws {FlanRuntimeError} Thrown if an expression which is evaluated
    *   fails.
    */
-  evaluateElseNull(env) {
+  evaluateElseNull(frame) {
     const operands = this.#operands;
-    let   result   = operands[0].evaluateElseNull(env);
+    let   result   = operands[0].evaluateElseNull(frame);
 
     for (let i = 1; (result === null) && (i < operands.length); i++) {
-      result = operands[i].evaluateElseNull(env);
+      result = operands[i].evaluateElseNull(frame);
     }
 
     return result;

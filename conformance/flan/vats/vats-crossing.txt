@@ -179,6 +179,40 @@ $ flan --eval "$(cat child.flan read.flan classes.flan)"
 --
 
 #
+# `accepts` and `assertAccepts`, which every class has, are ordinary
+# methods, so a forwarder for a class answers them by cross-vat calls,
+# tested against the class in its own vat as `instanceof` is; the error of
+# an `assertAccepts` which fails crosses back as an error does.
+#
+
+accepts.flan:
+const r = child(read("classesChild.flan"))
+const remote = r[@Point]
+=> [
+  remote.accepts(r[@point]),
+  remote.accepts(r[@make]()),
+  remote.accepts(1),
+  remote.assertAccepts(r[@point])?,
+  try { => remote.assertAccepts(1) } catch (e) { => e.problem },
+  try { => remote.assertAccepts(stdout) } catch (e) { => errors.messageOf(e) }
+]
+--
+
+$ flan --eval "$(cat child.flan read.flan accepts.flan)"
+[
+  true,
+  true,
+  false,
+  false,
+  #core.problem.NotAccepted@1 {
+    predicate: @Point,
+    type: @int
+  },
+  "The value must be accepted by `Point`; got an object of class `OutputStream`."
+]
+--
+
+#
 # So does every operator defined as a call of a method of an operand: a
 # binary operator's `op` method of a forwarded object, as a prefix
 # operator's and the bracket form's are, and `as`, whose sides are sent to
@@ -450,8 +484,8 @@ exit 7
 
 uniqueChild.flan:
 const all = [intrinsics.iota(),
-  ...xs.map(fn (unused i, x) => (x.type == @iota) ? x : x.iota)]
-=> all.map(fn (unused i, a) => all.filter(fn (unused j, b) => b.sequence == a.sequence)
+  ...xs.map(fn (-, x) => (x.type == @iota) ? x : x.iota)]
+=> all.map(fn (-, a) => all.filter(fn (-, b) => b.sequence == a.sequence)
   .length)
 --
 

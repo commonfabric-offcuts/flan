@@ -1,4 +1,4 @@
-import { FlanRuntimeError } from '@this/error';
+import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import { VarRef } from '@this/flan-ast';
 
 import { Evaluation } from '#p/Evaluation';
@@ -90,7 +90,9 @@ export class VarSetExec {
     } else if (slotRef.kind === 'captureCell') {
       this.#kind = 'captureCell';
     } else {
-      this.#kind = 'notMutable';
+      throw FlanInternalError.unexpectedState(
+        `mutable binding \`${name}\` resolved to slot kind `
+        + `\`${slotRef.kind}\``);
     }
 
     Object.freeze(this);
@@ -156,6 +158,20 @@ export class VarSetExec {
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#span);
     }
+  }
+
+  /**
+   * Promotes this assignment from an unboxed local value to a {@link Variable}
+   * cell, called by `LexicalScope` during translation when a nested closure
+   * captures the binding.
+   */
+  promoteToCell() {
+    if (this.#kind !== 'localValue') {
+      throw FlanInternalError.unexpectedState(
+        `cannot promote \`VarSetExec\` of kind \`${this.#kind}\` to a cell`);
+    }
+
+    this.#kind = 'localCell';
   }
 
   /**

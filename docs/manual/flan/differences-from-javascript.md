@@ -384,11 +384,15 @@ Defined in: [`const` declarations](./declarations.md#const-declarations).
 JavaScript tools may warn of a variable which is never read. In Flan, a
 binding which is never read is an error, found before the program runs; one
 unused on purpose is marked `unused`
-(`fn onClick(unused event) { count += 1 }`).
+(`fn onClick(unused event) { count += 1 }`). A parameter which binds
+nothing is the placeholder `-`, where JavaScript code conventionally names
+it `_`: `xs.forEach(fn (-, x) { show(x) })`.
 
 Why: a binding which is never read is almost always a mistake, so it is
 an error. The mark is a word rather than a change of name (such as a
-leading `_`) because names show in documentation.
+leading `_`) because names show in documentation. `_` is a name like any
+other in JavaScript, so a `_` which is read after all is a silent bug;
+Flan's `-` binds nothing, so nothing can read it.
 
 Defined in: [Unused bindings](./declarations.md#unused-bindings).
 
@@ -802,6 +806,20 @@ mock `stdout`, or nothing at all.
 
 Defined in: [The global environment](../runtime/README.md#the-global-environment),
 [Import sources](../runtime/imports.md), [The grant](../runtime/imports.md#the-grant).
+
+### `debugger` is a capability, not a statement
+
+In JavaScript, `debugger` is a reserved word, and the statement `debugger;`
+pauses the program there when a debugger is attached. In Flan, `debugger` is
+an ordinary name, which `fvi` and `flan` grant to the program they run, bound
+to an object that shows a value with its objects' private state:
+`debugger.inspect(value)`, named after Node.js's `util.inspect()`, gives it
+as a `string`.
+
+Why: object capabilities. An object's state is its own, so a value which
+reveals it is authority, which a program has only as it is granted it.
+
+Defined in: [`debugger`](../runtime/debugger.md).
 
 ### Imports are at the top of a program
 

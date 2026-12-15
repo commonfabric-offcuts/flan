@@ -250,6 +250,38 @@ export class FabricClass extends FabricObject {
     return FabricBoolean.from(this.isInstance(value));
   }
 
+  /**
+   * The model method `accepts`, of the type-predicate protocol: whether this
+   * class, as a type predicate, accepts the item as a member of the type it
+   * stands for. A class accepts its instances: the answer is that of its
+   * method `op instanceof from`, so that `C.accepts(x)` and `x instanceof C`
+   * always agree.
+   *
+   * @param {BaseFabricValue} item The item.
+   * @returns {FabricBoolean} The answer.
+   */
+  _model_accepts(item) {
+    return this['_model_op instanceof from'](item);
+  }
+
+  /**
+   * The model method `assertAccepts`, of the type-predicate protocol: throws
+   * an error if this class, as a type predicate, does not accept the item,
+   * as its method `accepts` says.
+   *
+   * @param {BaseFabricValue} item The item.
+   * @returns {null} `null`, which is to say `void`.
+   * @throws {FlanRuntimeError} Thrown if the item is not accepted.
+   */
+  _model_assertAccepts(item) {
+    if (this._model_accepts(item) !== FabricBoolean.TRUE) {
+      throw FlanRuntimeError.notAccepted(this.#className, item.typeName,
+        (item instanceof FabricObject) ? item.className : null);
+    }
+
+    return null;
+  }
+
   //
   // Static members
   //
@@ -287,9 +319,12 @@ export class FabricClass extends FabricObject {
     /** @type {[bigint, bigint]} */ ([-72n, -73n]),
     // `Message`, right after `Forwarder`'s.
     /** @type {[bigint, bigint]} */ ([-74n, -75n]),
-    // `DebugState`, right after `Message`'s (and before the built-in object
-    // `debugState`, `-78`).
-    /** @type {[bigint, bigint]} */ ([-76n, -77n])
+    // `Debugger`, right after `Message`'s (and before the built-in object
+    // `debugger`, `-78`).
+    /** @type {[bigint, bigint]} */ ([-76n, -77n]),
+    // `DebuggerFormat`, right after `debugger` (and before the built-in
+    // object `debuggerFormat`, `-81`).
+    /** @type {[bigint, bigint]} */ ([-79n, -80n])
   ]);
 
   /** @type {FabricClass} The root class, `Any`. */

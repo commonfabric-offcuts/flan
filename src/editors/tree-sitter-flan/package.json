@@ -1,18 +1,18 @@
 {
-  "name": "tree-sitter-fval1",
+  "name": "tree-sitter-flan",
   "version": "0.1.0",
-  "description": "FVAL1 grammar for tree-sitter",
+  "description": "Flan grammar for tree-sitter",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
     "url": "https://github.com/commonfabric-offcuts/flan",
-    "directory": "editors/tree-sitter-fval1"
+    "directory": "src/editors/tree-sitter-flan"
   },
   "tree-sitter": [
     {
-      "scope": "source.fval1",
+      "scope": "source.flan",
       "file-types": [
-        "fval"
+        "flan"
       ],
       "highlights": "queries/highlights.scm"
     }

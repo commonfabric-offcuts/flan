@@ -154,20 +154,6 @@ export class Translator {
   #onBreakPath = new WeakSet();
 
   /**
-   * @type {WeakSet<VarDef>} Mutable `VarDef` nodes (`let`) that are
-   * referenced inside a nested `Function` or `Class`, and therefore require a
-   * boxed `Variable` cell rather than an unboxed local slot.
-   */
-  #capturedLets = new WeakSet();
-
-  /**
-   * @type {WeakSet<Block>} `Block` nodes whose subtrees have already been
-   * scanned for captured `let` declarations, ensuring each subtree is scanned
-   * at most once.
-   */
-  #scannedBlocks = new WeakSet();
-
-  /**
    * Constructs an instance.
    *
    * @param {ImportSources} sources The import resolution, which gives the
@@ -263,9 +249,8 @@ export class Translator {
     const params   = func.params;
     const saved    = scope.enterBlock();
     const emitSlot = scope.declareLocal(FunctionNode.EMIT_NAME);
-    const itemSlot = (params.length === 2)
-      ? scope.declareLocal(params[1].name)
-      : -1;
+    const itemName = (params.length === 2) ? params[1].name : null;
+    const itemSlot = (itemName !== null) ? scope.declareLocal(itemName) : -1;
     const body     = this.#translateExpression(func.expr, path, scope);
 
     scope.leaveBlock(saved);
@@ -351,7 +336,7 @@ export class Translator {
         }
 
         const saved  = scope.enterBlock();
-        const vars   = this.#translateVars(node, node.vars, inner, scope);
+        const vars   = this.#translateVars(node.vars, inner, scope);
         const funcs  = this.#translateFuncs(node.funcs, span, inner, scope);
         const stmts  = this.#blockStatements(node.statements, inner, scope);
         const result = (node.result === null)
@@ -432,7 +417,7 @@ export class Translator {
 
       case 'intrinsics': {
         // The intrinsics object itself, as a value: an `Intrinsics` node
-        // never consults the environment.
+        // never reads a frame slot.
         return new LiteralExec(this.#intrinsics, null);
       }
 
@@ -517,7 +502,13 @@ export class Translator {
             /** @type {BaseFabricValue} */ (slotRef.value), span);
         }
 
-        return new VarRefExec(node, slotRef, span);
+        const exec = new VarRefExec(node, slotRef, span);
+
+        if (slotRef.promotables !== null) {
+          slotRef.promotables.push(exec);
+        }
+
+        return exec;
       }
 
       case 'voidWrangler': {
@@ -550,28 +541,46 @@ export class Translator {
       outerScope,
       (bindSelf && node.bindsOwnName) ? node.ownName : null);
 
-    let requiredCount   = 0;
-    let optCount        = 0;
-    let restSlot        = -1;
+    let requiredCount        = 0;
+    /** @type {Array<number>} */
+    const requiredSlotsList  = [];
+    let optCount             = 0;
+    /** @type {Array<number>} */
+    const optSlotsList       = [];
+    let contiguousPositional = true;
+    let hasRest              = false;
+    let restSlot             = -1;
     /** @type {Array<KeywordParamSpec>} */
-    const keywords      = [];
-    let keywordRestSlot = -1;
+    const keywords           = [];
+    let hasKeywordRest       = false;
+    let keywordRestSlot      = -1;
 
     for (const p of node.params) {
-      const slot = fnScope.declareLocal(p.name);
+      const slot = (p.name === null) ? -1 : fnScope.declareLocal(p.name);
 
       switch (p.paramKind) {
         case 'required': {
+          if (slot !== requiredCount) {
+            contiguousPositional = false;
+          }
+
           requiredCount++;
+          requiredSlotsList.push(slot);
           break;
         }
 
         case 'opt': {
+          if (slot !== (requiredCount + optCount)) {
+            contiguousPositional = false;
+          }
+
           optCount++;
+          optSlotsList.push(slot);
           break;
         }
 
         case 'rest': {
+          hasRest  = true;
           restSlot = slot;
           break;
         }
@@ -587,6 +596,7 @@ export class Translator {
         }
 
         case 'keywordRest': {
+          hasKeywordRest  = true;
           keywordRestSlot = slot;
           break;
         }
@@ -597,7 +607,17 @@ export class Translator {
 
     return new FunctionExec(
       node.name,
-      { requiredCount, optCount, restSlot, keywords, keywordRestSlot },
+      {
+        requiredCount,
+        requiredSlots: contiguousPositional ? null : requiredSlotsList,
+        optCount,
+        optSlots:      contiguousPositional ? null : optSlotsList,
+        hasRest,
+        restSlot,
+        keywords,
+        hasKeywordRest,
+        keywordRestSlot
+      },
       fnScope.frameSize,
       fnScope.captureSpecs,
       expr,
@@ -1214,34 +1234,33 @@ export class Translator {
 
   /**
    * Translates a block's `vars`, evaluating each initializer before binding
-   * its name in `scope`. Mutable declarations (`let`) that are captured by a
-   * nested function or class are boxed in `Variable` cells; uncaptured `let`
-   * declarations and `const` declarations use direct local slots.
+   * its name in `scope`. Mutable declarations (`let`) start as unboxed local
+   * slots and are registered in their `SlotRef#promotables` list so
+   * `LexicalScope` promotes them to `Variable` cells if a nested function or
+   * class captures them during the same translation pass.
    *
-   * @param {Block} block The enclosing block (for captured-`let` scanning).
    * @param {ReadonlyArray<VarDef>} vars The variable definitions.
    * @param {?string} path The path their spans inherit, or `null` for none.
    * @param {LexicalScope} scope The current lexical scope.
    * @returns {Array<VarDefExec>} Their translations.
    */
-  #translateVars(block, vars, path, scope) {
-    if ((vars.length !== 0) && !this.#scannedBlocks.has(block)
-        && vars.some((v) => v.mutable)) {
-      this.#scanCapturedLets(block);
-    }
-
+  #translateVars(vars, path, scope) {
     return vars.map((v) => {
       const defSpan = Translator.#spanOf(v, path);
       const expr    = this.#translateExpression(
         v.expr, defSpan?.path ?? path, scope);
-      const boxed   = v.mutable && this.#capturedLets.has(v);
-      const slot    = scope.declareLocal(v.name, {
-        cell:    boxed,
+      const slotRef = scope.declareLocalRef(v.name, {
         mutable: v.mutable,
         opt:     v.opt
       });
+      const exec    = new VarDefExec(
+        slotRef.slot, expr, defSpan, v.opt, v.mutable, false);
 
-      return new VarDefExec(slot, expr, defSpan, v.opt, v.mutable, boxed);
+      if (slotRef.promotables !== null) {
+        slotRef.promotables.push(exec);
+      }
+
+      return exec;
     });
   }
 
@@ -1285,7 +1304,7 @@ export class Translator {
       // the breaker is bound in (the shape `while` and `return` give).
       body = this.#translateExpression(node.result, inner, scope);
     } else {
-      const vars   = this.#translateVars(node, node.vars, inner, scope);
+      const vars   = this.#translateVars(node.vars, inner, scope);
       const funcs  = this.#translateFuncs(node.funcs, span, inner, scope);
       const stmts  = this.#blockStatements(node.statements, inner, scope);
       const result = (node.result === null)
@@ -1339,7 +1358,7 @@ export class Translator {
    * @returns {ExpressionExec} Its translation.
    */
   #tailBlockBody(node, span, inner, tail, hasBreaker, scope) {
-    const vars  = this.#translateVars(node, node.vars, inner, scope);
+    const vars  = this.#translateVars(node.vars, inner, scope);
     const funcs = this.#translateFuncs(node.funcs, span, inner, scope);
     let statements = node.statements;
     let result     = null;
@@ -1488,282 +1507,25 @@ export class Translator {
     return statements.map((statement) => {
       if (statement.kind === 'varSet') {
         const setSpan = Translator.#spanOf(statement, path);
+        // Translate the RHS before resolving the target so that if the RHS
+        // contains a closure capturing this `let`, the target is already
+        // promoted to a cell when `VarSetExec` is constructed.
+        const expr    = this.#translateExpression(
+          statement.expr, setSpan?.path ?? path, scope);
         const slotRef = scope.resolve(statement.name);
-
-        return new VarSetExec(statement.name, slotRef,
-          this.#translateExpression(
-            statement.expr, setSpan?.path ?? path, scope),
+        const exec    = new VarSetExec(statement.name, slotRef, expr,
           setSpan, statement.opt,
           this.#memberSets.get(statement) ?? null);
+
+        if (slotRef.promotables !== null) {
+          slotRef.promotables.push(exec);
+        }
+
+        return exec;
       }
 
       return this.#translateExpression(statement, path, scope);
     });
-  }
-
-  /**
-   * Scans `rootBlock` and its entire subtree once to identify every mutable
-   * `VarDef` (`let`) that is referenced from inside a nested `Function` or
-   * `Class` boundary, recording each in {@link #capturedLets} and marking
-   * every visited `Block` in {@link #scannedBlocks}.
-   *
-   * @param {Block} rootBlock The outermost unscanned block containing a `let`.
-   */
-  #scanCapturedLets(rootBlock) {
-    /** @type {Array<Map<string, ?{ def: VarDef, depth: number }>>} */
-    const env = [];
-
-    const checkRef = (/** @type {string} */ name,
-        /** @type {number} */ depth) => {
-      for (let i = env.length - 1; i >= 0; i--) {
-        const entry = env[i].get(name);
-
-        if (entry !== undefined) {
-          if ((entry !== null) && (entry.depth < depth)) {
-            this.#capturedLets.add(entry.def);
-          }
-          return;
-        }
-      }
-    };
-
-    /**
-     * Walks a node at closure nesting depth `depth`.
-     *
-     * @param {*} node The AST node.
-     * @param {number} depth The current closure depth.
-     */
-    const walk = (node, depth) => {
-      switch (node.kind) {
-        case 'block': {
-          this.#scannedBlocks.add(node);
-
-          const frame = new Map();
-
-          env.push(frame);
-
-          if (node.breaker !== null) {
-            frame.set(node.breaker, null);
-          }
-
-          for (const v of node.vars) {
-            walk(v.expr, depth);
-            frame.set(v.name, v.mutable ? { def: v, depth } : null);
-          }
-
-          for (const f of node.funcs) {
-            frame.set(f.name, null);
-          }
-
-          for (const f of node.funcs) {
-            walk(f, depth);
-          }
-
-          for (const st of node.statements) {
-            walk(st, depth);
-          }
-
-          if (node.result !== null) {
-            walk(node.result, depth);
-          }
-
-          env.pop();
-          break;
-        }
-
-        case 'function': {
-          const frame = new Map();
-
-          env.push(frame);
-
-          if (node.bindsOwnName) {
-            frame.set(node.ownName, null);
-          }
-
-          for (const p of node.params) {
-            frame.set(p.name, null);
-          }
-
-          walk(node.expr, depth + 1);
-          env.pop();
-          break;
-        }
-
-        case 'class': {
-          walk(node.superclass, depth);
-
-          const instFrame = new Map([
-            [Class.THIS_NAME, null], [Class.KEYWORD, null],
-            [Class.SUPER_NAME, null], [node.ownName, null]
-          ]);
-
-          for (const v of node.instanceVars) {
-            instFrame.set(v.name, null);
-          }
-
-          for (const f of node.instanceFuncs) {
-            instFrame.set(f.name, null);
-          }
-
-          env.push(instFrame);
-          walk(node.instanceConstructor, depth + 1);
-
-          for (const m of node.instanceMethods) {
-            walk(m, depth + 1);
-          }
-
-          for (const f of node.instanceFuncs) {
-            walk(f, depth + 1);
-          }
-
-          env.pop();
-
-          const statFrame = new Map([
-            [Class.THIS_NAME, null], [Class.SUPER_NAME, null],
-            [node.ownName, null]
-          ]);
-
-          for (const v of node.staticVars) {
-            statFrame.set(v.name, null);
-          }
-
-          for (const f of node.staticFuncs) {
-            statFrame.set(f.name, null);
-          }
-
-          env.push(statFrame);
-          walk(node.staticConstructor, depth + 1);
-
-          for (const m of node.staticMethods) {
-            walk(m, depth + 1);
-          }
-
-          for (const f of node.staticFuncs) {
-            walk(f, depth + 1);
-          }
-
-          env.pop();
-          break;
-        }
-
-        case 'varRef': {
-          checkRef(node.name, depth);
-          break;
-        }
-
-        case 'varSet': {
-          walk(node.expr, depth);
-          checkRef(node.name, depth);
-          break;
-        }
-
-        case 'call': {
-          walk(node.target, depth);
-          walk(node.message, depth);
-          break;
-        }
-
-        case 'message': {
-          if (!node.argsAreLiterals) {
-            for (const arg of node.args) {
-              walk(arg, depth);
-            }
-          }
-
-          if (node.keywords !== null) {
-            for (let i = 1; i < node.keywords.length; i += 2) {
-              walk(node.keywords[i], depth);
-            }
-          }
-
-          break;
-        }
-
-        case 'if': {
-          walk(node.test, depth);
-          walk(node.then, depth);
-
-          if (node.else !== null) {
-            walk(node.else, depth);
-          }
-
-          break;
-        }
-
-        case 'isVoid':
-        case 'loop': {
-          walk(node.expr, depth);
-          break;
-        }
-
-        case 'throw': {
-          walk(node.problem, depth);
-
-          if (node.keywords !== null) {
-            walk(node.keywords, depth);
-          }
-
-          break;
-        }
-
-        case 'try': {
-          walk(node.body, depth);
-
-          if (node.handler !== null) {
-            const frame = new Map();
-
-            if (node.catchName !== null) {
-              frame.set(node.catchName, null);
-            }
-
-            env.push(frame);
-            walk(node.handler, depth);
-            env.pop();
-          }
-
-          if (node.finally !== null) {
-            walk(node.finally, depth);
-          }
-
-          break;
-        }
-
-        case 'staticRef': {
-          walk(node.target, depth);
-          break;
-        }
-
-        case 'superConstruct': {
-          walk(node.args, depth);
-
-          if (node.keywords !== null) {
-            walk(node.keywords, depth);
-          }
-
-          break;
-        }
-
-        case 'voidWrangler': {
-          for (const operand of node.operands) {
-            walk(operand, depth);
-          }
-
-          break;
-        }
-
-        case 'literal':
-        case 'intrinsics':
-        case 'super': {
-          break;
-        }
-
-        default: {
-          throw Translator.#unexpected(node);
-        }
-      }
-    };
-
-    walk(rootBlock, 0);
   }
 
   //
@@ -1794,10 +1556,15 @@ export class Translator {
    *   pass: boolean, call: * }} The parts, or `null`.
    */
   static #simpleConstructorElseNull(ctor, names) {
-    const params = ctor.params;
-    const pass   = (params.length === 2) && (params[0].paramKind === 'rest')
-      && (params[1].paramKind === 'keywordRest')
-      && !names.has(params[0].name) && !names.has(params[1].name);
+    const params       = ctor.params;
+    const twoRests     = (params.length === 2)
+      && (params[0].paramKind === 'rest')
+      && (params[1].paramKind === 'keywordRest');
+    // The names the arguments are passed on by (none for a placeholder).
+    const argsName     = twoRests ? params[0].name : null;
+    const keywordsName = twoRests ? params[1].name : null;
+    const pass         = (argsName !== null) && (keywordsName !== null)
+      && !names.has(argsName) && !names.has(keywordsName);
 
     if (!pass && (params.length !== 0)) {
       return null;
@@ -1820,7 +1587,8 @@ export class Translator {
         if ((st.kind === 'varSet') && names.has(st.name)) {
           ((calls === 0) ? inits : post).push(st);
         } else if (pass
-          ? Translator.#isPassCall(st, params[0].name, params[1].name)
+          ? Translator.#isPassCall(st, /** @type {string} */ (argsName),
+            /** @type {string} */ (keywordsName))
           : Translator.#isBareSuperCall(st)) {
           calls++;
           call = st;

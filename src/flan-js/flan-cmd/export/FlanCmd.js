@@ -1,5 +1,5 @@
 import { Exit } from '@this/cli-common';
-import { FlanArgError } from '@this/flan';
+import { FlanArgError } from '@this/error';
 
 import { FlanRunner } from '#p/FlanRunner';
 

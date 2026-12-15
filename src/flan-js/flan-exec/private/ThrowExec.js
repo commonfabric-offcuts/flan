@@ -59,14 +59,14 @@ export class ThrowExec {
   /**
    * Evaluates this, which never produces a value.
    *
-   * @param {ExecFrame} env The activation frame.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {never} Never: it throws.
    */
-  evaluateElseNull(env) {
+  evaluateElseNull(frame) {
     let error;
 
     try {
-      error = this.#errorOf(env);
+      error = this.#errorOf(frame);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#span);
     }
@@ -77,11 +77,11 @@ export class ThrowExec {
   /**
    * Gets the `Error` to throw.
    *
-   * @param {ExecFrame} env The activation frame.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {FabricError} The error.
    */
-  #errorOf(env) {
-    const value  = Evaluation.valueOf(this.#problem, env,
+  #errorOf(frame) {
+    const value  = Evaluation.valueOf(this.#problem, frame,
       ThrowExec.#PROBLEM_USE);
     const braced = (this.#keywords !== null);
 
@@ -100,7 +100,7 @@ export class ThrowExec {
     if (braced) {
       const keywords = /** @type {ExpressionExec} */ (this.#keywords);
       const record   =
-        Evaluation.valueOf(keywords, env, ThrowExec.#KEYWORDS_USE);
+        Evaluation.valueOf(keywords, frame, ThrowExec.#KEYWORDS_USE);
 
       if (!(record instanceof FabricRecord)) {
         throw FlanArgError.mustBe('keywords', 'record');
@@ -131,10 +131,10 @@ export class ThrowExec {
       }
     }
 
-    const iotaFactory = env.iotaFactory;
+    const iotaFactory = frame.iotaFactory;
 
     if (iotaFactory === null) {
-      throw FlanArgError.mustBe('env', 'an environment of a vat');
+      throw FlanArgError.mustBe('frame', 'a frame of a vat');
     }
 
     return ErrorValues.makeError(value, cause, stack, this.#span, iotaFactory);

@@ -46,12 +46,12 @@ export class BlockResultExec {
   /**
    * Evaluates the block, which must produce a value.
    *
-   * @param {ExecFrame} env The activation frame.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {*} The block's value, or a breaking value it gives.
    * @throws {FlanRuntimeError} Thrown if the block produces `void`.
    */
-  evaluateElseNull(env) {
-    const result = this.#block.evaluateElseNull(env);
+  evaluateElseNull(frame) {
+    const result = this.#block.evaluateElseNull(frame);
 
     if (result === null) {
       throw FlanRuntimeError.withSpan(

@@ -1,4 +1,5 @@
-import { FlanRuntimeError, FreeVariables, VarRef } from '@this/flan';
+import { FlanRuntimeError } from '@this/error';
+import { FreeVariables, VarRef } from '@this/flan-ast';
 
 /**
  * What the command-line tools check of a program before running it: that

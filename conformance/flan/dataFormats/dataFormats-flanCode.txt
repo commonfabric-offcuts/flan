@@ -94,15 +94,20 @@ true
 --
 
 #
-# An empty program is a syntax error, as an empty `flan` program file is.
+# An empty input is a program with no statements, as an empty `flan`
+# program file is.
 #
 
 $ printf '' | flan --eval 'import { flanCode } from core:dataFormats; flanCode.read(stdin)'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    statements: []
+  },
+  span: {
+    path: "stdin"
+  }
+}
 --
-stderr:
-stdin:1:1: Expected an expression.
---
-exit 1
 
 #
 # A syntax error is located in the input as a whole, across earlier reads.

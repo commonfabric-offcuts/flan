@@ -1,4 +1,4 @@
-import { FlanArgError } from '@this/flan';
+import { FlanArgError } from '@this/error';
 
 /**
  * Synchronous reading and writing through a descriptor that may be

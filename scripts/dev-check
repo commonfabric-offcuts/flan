@@ -18,10 +18,12 @@
 # every case passes, and the updater has nothing to update), and regenerates
 # the cases made from the `labs` fixtures at the `labs` commit that
 # `conformance/labs/provenance.json` records (`dev-sync-labs-fixtures
-# --recorded`), which must change nothing either. That last step reads the
+# --recorded`), which must change nothing either. That step reads the
 # sibling `labs` checkout (`../labs` beside this project's top-level
 # repository), and is skipped, with a note saying so, if the checkout is not
-# there or lacks that commit.
+# there or lacks that commit. Last, it runs every in-process bench case for
+# a moment (`dev-bench --time=1`), so that a case which can no longer run
+# fails the check.
 #
 # Before the first step, checks that what all the steps need is in place,
 # at both layers (for the everyday set, the `sea`, `browser`, and `rust`
@@ -174,6 +176,10 @@ if (( doFull )); then
         echo "${labsCommit}; fetch it there to run this step."
         echo ''
     fi
+
+    # Every bench case, each run for a moment: the figures mean nothing, but
+    # a case which can no longer run fails here.
+    run-step dev-bench --time=1
 fi
 
 if (( doFull )); then

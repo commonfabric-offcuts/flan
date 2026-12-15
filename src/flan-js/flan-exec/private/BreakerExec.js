@@ -107,7 +107,7 @@ export class BreakerExec {
     const iotaFactory = frame.iotaFactory;
 
     if (iotaFactory === null) {
-      throw FlanArgError.mustBe('env', 'an environment of a vat');
+      throw FlanArgError.mustBe('frame', 'a frame of a vat');
     }
 
     const breaker = new FabricBreaker(iotaFactory.makeIota(), this.#name);

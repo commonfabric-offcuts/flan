@@ -346,16 +346,16 @@ stop early, name a `block` around the call and `break` it):
 
 ```console
 $ flan --eval 'let sum = 0
-[3, 1, 4, 1, 5, 9, 2, 6].forEach(fn (unused i, v) { sum = sum + v })
+[3, 1, 4, 1, 5, 9, 2, 6].forEach(fn (-, v) { sum = sum + v })
 => sum'
 31
 ```
 
 Its companion [`map`](../data-model/README.md#map) makes a value of the
 same type from the function's results, as in
-`[1, 2, 3].map(fn (unused i, v) => v * 2)`, and `filter` keeps the entries
+`[1, 2, 3].map(fn (-, v) => v * 2)`, and `filter` keeps the entries
 of a record or an array for which the function yields `true`, as in
-`[1, 2, 3].filter(fn (unused i, v) => v != 2)`.
+`[1, 2, 3].filter(fn (-, v) => v != 2)`.
 
 ## Errors
 

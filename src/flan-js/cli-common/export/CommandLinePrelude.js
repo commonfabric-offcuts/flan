@@ -1,4 +1,4 @@
-import { Import } from '@this/flan';
+import { Import } from '@this/flan-ast';
 
 /**
  * The command-line prelude: the imports a program given on a command line

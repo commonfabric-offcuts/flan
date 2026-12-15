@@ -86,8 +86,10 @@ name `@this`: one directory per package, named for the package
   packages its runtime code imports, each as `"*"`.
 * `index.js`: the entry point, one `export { Name } from '#x/Name';` line per
   exported class. An umbrella package such as `@this/flan` instead
-  re-exports other packages' entry points, <code>export &#42; from
-  '@this/<i>pkg</i>';</code>.
+  re-exports, by name, classes of other packages' entry points,
+  <code>export { <i>Name</i>, ... } from '@this/<i>pkg</i>';</code>, never
+  <code>export &#42;</code> (see [Public API and
+  internals](#public-api-and-internals)).
 * `export/`: the classes the package exports, one per file.
 * `private/`: classes used only within the package. Present only when there is
   something to put in it.
@@ -104,6 +106,13 @@ In JavaScript almost any safeguard can be worked around, so the aim is not to
 make internals unreachable but to make the intended API look right, and
 everything else plainly look and be marked as internal:
 
+* The library's public API is what the umbrella package, `@this/flan`,
+  exports, and it names each class it exports: what a host uses to set the
+  library up, read, write, and hash values, make and run vats, print values,
+  and catch errors. A class which its own package exports for the
+  implementation's other packages, and which the umbrella does not, is
+  internal, though a host can reach it. The umbrella's `README.md` lists the
+  public API, grouped.
 * A class used only within its package is in `private/`, not exported.
 * What has to stay exported though it is not for hosts or other packages in
   general (a member one other package of the implementation uses, or one only
@@ -116,13 +125,17 @@ everything else plainly look and be marked as internal:
 Imports name what they import by where it lives: a sibling in the same package
 as <code>#x/<i>Name</i></code> (exported) or <code>#p/<i>Name</i></code>
 (private), and another package only by its entry point,
-<code>@this/<i>pkg</i></code>. A test (or a benchmark, under `bench/`) may also
-import its own package's entry point and privates, and any other package's entry
-point. The dependency checker (`src/tester/lint/check-deps.js`, run by
+<code>@this/<i>pkg</i></code>. The implementation's packages import a class
+from the package which defines it, not through the umbrella, so that each
+package's dependencies are the ones it has; the one class they take from
+`@this/flan` is its own, `Flan`. A test (or a benchmark, under `bench/`) may
+also import its own package's entry point and privates, and any other package's
+entry point. The dependency checker (`src/tester/lint/check-deps.js`, run by
 `scripts/dev-lint`) enforces all of this: every import resolves; no circular
 dependencies between files, and none between packages; no reaching into another
 package's files; an entry point re-exports only its own `export/` files or other
-entry points; and each `package.json` declares exactly the `@this/*` packages
+entry points, by name; no package imports through the umbrella what the umbrella
+does not define; and each `package.json` declares exactly the `@this/*` packages
 that the package's runtime files import (test-only and benchmark-only imports
 need no entry, since the built tree makes every package available to every test
 and benchmark).

@@ -41,11 +41,11 @@ export class IsVoidExec {
   /**
    * Evaluates the expression, and tells whether it produced `void`.
    *
-   * @param {ExecFrame} env The activation frame.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {FabricBoolean} `true` if it produced `void`, else `false`.
    */
-  evaluateElseNull(env) {
-    return (this.#expr.evaluateElseNull(env) === null)
+  evaluateElseNull(frame) {
+    return (this.#expr.evaluateElseNull(frame) === null)
       ? FabricBoolean.TRUE
       : FabricBoolean.FALSE;
   }

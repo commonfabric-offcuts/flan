@@ -1,4 +1,4 @@
-import { FlanRuntimeError } from '@this/error';
+import { FlanInternalError, FlanRuntimeError } from '@this/error';
 
 import { Evaluation } from '#p/Evaluation';
 import { Variable } from '#p/Variable';
@@ -118,6 +118,20 @@ export class VarDefExec {
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#span);
     }
+  }
+
+  /**
+   * Promotes this mutable declaration from an unboxed local value to a
+   * {@link Variable} cell, called by `LexicalScope` during translation when a
+   * nested closure captures the binding.
+   */
+  promoteToCell() {
+    if (!this.#mutable) {
+      throw FlanInternalError.unexpectedState(
+        'cannot promote non-mutable `VarDefExec` to a cell');
+    }
+
+    this.#boxed = true;
   }
 
   //

@@ -62,13 +62,13 @@ export class ArgListExec {
   /**
    * Evaluates the arguments, left to right.
    *
-   * @param {ExecFrame} env The activation frame.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {Array<BaseFabricValue>} Their values, but for the optional ones
    *   which produced `void`.
    * @throws {FlanRuntimeError} Thrown if an argument fails, or a plain one
    *   produces `void`.
    */
-  valuesOf(env) {
+  valuesOf(frame) {
     const pieces = this.#pieces;
     const values = [];
     let   i      = 0;
@@ -76,7 +76,7 @@ export class ArgListExec {
     try {
       for (; i < pieces.length; i++) {
         const piece = pieces[i];
-        const value = piece.exec.evaluateElseNull(env);
+        const value = piece.exec.evaluateElseNull(frame);
 
         if (value !== null) {
           values.push(value);

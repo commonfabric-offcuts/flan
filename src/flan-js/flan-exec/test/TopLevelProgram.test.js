@@ -3,7 +3,8 @@ import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
 import {
-  Call, FlanAst, FreeVariables, Function as FunctionNode, Program, VarDef
+  Call, FlanAst, FreeVariables, Function as FunctionNode, Param, Program,
+  VarDef
 } from '@this/flan-ast';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -135,7 +136,9 @@ describe('a top-level program', () => {
       FlanParser.parseTopLevelProgram('it', null, 'it'));
 
     expect(prepared.item).toBeNull();
+    expect(prepared.takesItem).toBe(false);
     expect(withItem.item).toBe('it');
+    expect(withItem.takesItem).toBe(true);
     const ignore = () => null;
 
     expect(() => prepared.run(bad({}), ignore)).toThrow(FlanArgError);
@@ -146,6 +149,22 @@ describe('a top-level program', () => {
     expect(resultsOf(withItem, env(), new FabricInt(5n))
       .map((r) => r.value)).toStrictEqual([5n]);
     expect(Object.isFrozen(prepared)).toBe(true);
+  });
+
+  test('with a placeholder for its item takes one, binding no name', () => {
+    const parsed   = FlanParser.parseTopLevelProgram('7', null, 'it');
+    const func     = /** @type {FunctionNode} */ (parsed.body);
+    const [emit]   = func.params;
+    const placed   = Program.of([], FunctionNode.of(null,
+      [emit, Param.of(null, 'required')], func.expr));
+    const prepared = coreVat.prepareTopLevelProgram(placed);
+    const ignore   = () => null;
+
+    expect(prepared.takesItem).toBe(true);
+    expect(prepared.item).toBeNull();
+    expect(() => prepared.run(env(), ignore)).toThrow(FlanArgError);
+    expect(resultsOf(prepared, env(), new FabricInt(5n))
+      .map((r) => r.value)).toStrictEqual([7n]);
   });
 
   test('is a `Program` of a function of the emit function and item', () => {
@@ -398,11 +417,20 @@ describe('a top-level program', () => {
     ${'const a = 1 const b = 2'}      | ${'1:13: Unexpected token `const`; expected an expression operator or end of statement.'}
     ${'1 = 2'}                        | ${'1:3: Cannot assign to an expression; only to a variable.'}
     ${'1 =< 2'}                       | ${'1:3: Cannot assign to an expression; only to a variable.'}
-    ${''}                             | ${'1:1: Expected an expression.'}
+    ${';'}                            | ${'1:1: Unexpected token `;`; expected an expression.'}
   `('rejects $text', ({ text, message }) => {
     expect(() => FlanParser.parseTopLevelProgram(text)).toThrow(message);
     expect(() => FlanParser.parseTopLevelProgram(text))
       .toThrow(FlanSyntaxError);
+  });
+
+  test.each`
+    text
+    ${''}
+    ${'\n\n'}
+    ${'// c\n'}
+  `('runs `$text`, with no statements, emitting nothing', ({ text }) => {
+    expect(run(text)).toStrictEqual([]);
   });
 
   test('rejects a name which is a word but not an identifier', () => {

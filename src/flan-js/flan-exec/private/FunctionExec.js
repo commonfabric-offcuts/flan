@@ -11,8 +11,27 @@ import { Frames } from '#p/Frames';
 /** @typedef {import('#p/ExecFrame').CaptureSpec} CaptureSpec */
 /**
  * @typedef {{ key: string, slot: number, opt: boolean }} KeywordParamSpec
- * A keyword parameter: its keyword, the local slot index it writes into, and
- * whether a call may omit it.
+ * A keyword parameter: its keyword, the local slot index it writes into (`-1`
+ * for a placeholder), and whether a call may omit it.
+ */
+/**
+ * @typedef {{
+ *   requiredCount: number,
+ *   requiredSlots: ?ReadonlyArray<number>,
+ *   optCount: number,
+ *   optSlots: ?ReadonlyArray<number>,
+ *   hasRest: boolean,
+ *   restSlot: number,
+ *   keywords: ReadonlyArray<KeywordParamSpec>,
+ *   hasKeywordRest: boolean,
+ *   keywordRestSlot: number
+ * }} ParamLayout
+ * Parameter counts and local slot indices for a `FunctionExec`. When
+ * `requiredSlots` is `null`, required positional arguments map directly to
+ * slots `0..requiredCount-1` and optional positional arguments map directly to
+ * `requiredCount..requiredCount+optCount-1`; otherwise `requiredSlots` and
+ * `optSlots` give each positional parameter's slot index (`-1` for a
+ * placeholder).
  */
 
 /**
@@ -21,23 +40,44 @@ import { Frames } from '#p/Frames';
  * named after the function if it has a name) with a flat capture array holding
  * only the free bindings its body (and nested closures) actually refer to. A
  * call allocates one flat local array of length `frameSize` (or reuses a
- * pre-allocated `ExecFrame` when `frameSize` is zero), stores the arguments
- * into their parameter slots, and evaluates the body. One of the internal
- * objects that `Translator` makes from a parsed expression.
+ * pre-allocated `ExecFrame` when `frameSize` is zero), stores each named
+ * parameter's argument into its local slot (a placeholder parameter takes its
+ * argument, or a rest one its arguments, and binds nothing), and evaluates the
+ * body. One of the internal objects that `Translator` makes from a parsed
+ * expression.
  */
 export class FunctionExec {
   /** @type {?string} The function's name, or `null` for none. */
   #name;
 
-  /**
-   * @type {number} Number of required positional parameters (slots `0..n-1`).
-   */
+  /** @type {number} Number of required positional parameters. */
   #requiredCount;
+
+  /**
+   * @type {?ReadonlyArray<number>} Local slot index for each required
+   * positional parameter (`-1` for a placeholder), or `null` when all required
+   * and optional positional parameters are named and occupy contiguous slots
+   * starting at `0`.
+   */
+  #requiredSlots;
 
   /** @type {number} Number of optional positional parameters. */
   #optCount;
 
-  /** @type {number} Local slot index for the rest parameter, or `-1`. */
+  /**
+   * @type {?ReadonlyArray<number>} Local slot index for each optional
+   * positional parameter (`-1` for a placeholder), or `null` when
+   * {@link #requiredSlots} is `null`.
+   */
+  #optSlots;
+
+  /** @type {boolean} Whether there is a rest parameter (placeholder or not). */
+  #hasRest;
+
+  /**
+   * @type {number} Local slot index for the rest parameter, or `-1` for none
+   * or a placeholder.
+   */
   #restSlot;
 
   /** @type {ReadonlyArray<KeywordParamSpec>} The keyword parameters. */
@@ -50,7 +90,14 @@ export class FunctionExec {
   #keywordSpecs;
 
   /**
-   * @type {number} Local slot index for the keyword rest parameter, or `-1`.
+   * @type {boolean} Whether there is a keyword rest parameter (placeholder or
+   * not).
+   */
+  #hasKeywordRest;
+
+  /**
+   * @type {number} Local slot index for the keyword rest parameter, or `-1` for
+   * none or a placeholder.
    */
   #keywordRestSlot;
 
@@ -86,13 +133,7 @@ export class FunctionExec {
    * Constructs an instance.
    *
    * @param {?string} name The function's name, or `null` for none.
-   * @param {{
-   *   requiredCount: number,
-   *   optCount: number,
-   *   restSlot: number,
-   *   keywords: ReadonlyArray<KeywordParamSpec>,
-   *   keywordRestSlot: number
-   * }} paramLayout Parameter counts and local slot indices.
+   * @param {ParamLayout} paramLayout Parameter counts and local slot indices.
    * @param {number} frameSize Number of local slots an activation needs.
    * @param {ReadonlyArray<CaptureSpec>} captureSpecs Flat capture descriptors.
    * @param {ExpressionExec} expr The expression a call evaluates, translated.
@@ -107,7 +148,14 @@ export class FunctionExec {
       selfCaptureSlot = -1, resultOpt = true) {
     this.#name            = name;
     this.#requiredCount   = paramLayout.requiredCount;
+    this.#requiredSlots   = (paramLayout.requiredSlots === null)
+      ? null
+      : Object.freeze([...paramLayout.requiredSlots]);
     this.#optCount        = paramLayout.optCount;
+    this.#optSlots        = (paramLayout.optSlots === null)
+      ? null
+      : Object.freeze([...paramLayout.optSlots]);
+    this.#hasRest         = paramLayout.hasRest;
     this.#restSlot        = paramLayout.restSlot;
     this.#keywords        = Object.freeze(
       paramLayout.keywords.map((k) => Object.freeze({ ...k })));
@@ -115,9 +163,10 @@ export class FunctionExec {
       ? null
       : Object.freeze(
         this.#keywords.map(({ key, opt }) => Object.freeze({ key, opt })));
+    this.#hasKeywordRest  = paramLayout.hasKeywordRest;
     this.#keywordRestSlot = paramLayout.keywordRestSlot;
     this.#hasKeywords     = (this.#keywords.length !== 0)
-      || (this.#keywordRestSlot >= 0);
+      || this.#hasKeywordRest;
     this.#frameSize       = frameSize;
     this.#captureSpecs    = captureSpecs;
     this.#selfCaptureSlot = selfCaptureSlot;
@@ -177,7 +226,7 @@ export class FunctionExec {
     const iotaFactory = frame.iotaFactory;
 
     if (iotaFactory === null) {
-      throw FlanArgError.mustBe('env', 'an environment of a vat');
+      throw FlanArgError.mustBe('frame', 'a frame of a vat');
     }
 
     let captures;
@@ -236,17 +285,40 @@ export class FunctionExec {
         }
 
         const requiredCount = this.#requiredCount;
+        const requiredSlots = this.#requiredSlots;
+        const optCount      = this.#optCount;
 
-        for (let i = 0; i < requiredCount; i++) {
-          locals[i] = args[i];
-        }
+        if (requiredSlots === null) {
+          for (let i = 0; i < requiredCount; i++) {
+            locals[i] = args[i];
+          }
 
-        const optCount = this.#optCount;
+          for (let i = 0; i < optCount; i++) {
+            const at = requiredCount + i;
 
-        for (let i = 0; i < optCount; i++) {
-          const at = requiredCount + i;
+            locals[at] = (at < args.length) ? args[at] : null;
+          }
+        } else {
+          const optSlots = /** @type {ReadonlyArray<number>} */ (
+            this.#optSlots);
 
-          locals[at] = (at < args.length) ? args[at] : null;
+          for (let i = 0; i < requiredCount; i++) {
+            const slot = requiredSlots[i];
+
+            if (slot >= 0) {
+              locals[slot] = args[i];
+            }
+          }
+
+          for (let i = 0; i < optCount; i++) {
+            const slot = optSlots[i];
+
+            if (slot >= 0) {
+              const at = requiredCount + i;
+
+              locals[slot] = (at < args.length) ? args[at] : null;
+            }
+          }
         }
 
         if (this.#restSlot >= 0) {
@@ -288,8 +360,8 @@ export class FunctionExec {
     }
 
     const self = new FabricFunction(iotaFactory.makeIota(this.#name),
-      this.#requiredCount, body, this.#restSlot >= 0, this.#optCount,
-      this.#keywordSpecs, this.#keywordRestSlot >= 0);
+      this.#requiredCount, body, this.#hasRest, this.#optCount,
+      this.#keywordSpecs, this.#hasKeywordRest);
 
     if (this.#selfCaptureSlot >= 0) {
       captures[this.#selfCaptureSlot] = self;
@@ -309,24 +381,28 @@ export class FunctionExec {
   static #RESULT_USE = 'the result of this function';
 
   /**
-   * Stores a call's keyword arguments into `locals`: each keyword parameter
-   * to the keyword argument of its keyword (or `null` for an omitted optional
-   * one), and the keyword rest parameter, if any, to a record of the keyword
-   * arguments no keyword parameter takes.
+   * Stores a call's keyword arguments into `locals`: each named keyword
+   * parameter to the keyword argument of its keyword (or `null` for an omitted
+   * optional one), and the keyword rest parameter, if named, to a record of the
+   * keyword arguments no keyword parameter takes.
    *
    * @param {Array<*>} locals The activation's local slots.
    * @param {ReadonlyMap<string, BaseFabricValue>} given The keyword
    *   arguments, which the function has checked.
-   * @param {ReadonlyArray<KeywordParamSpec>} keywords The keyword parameters.
+   * @param {ReadonlyArray<KeywordParamSpec>} keywords The keyword parameters
+   *   (with `slot: -1` for placeholders).
    * @param {number} keywordRestSlot The keyword rest parameter's local slot,
-   *   or `-1` for none.
+   *   or `-1` for none or a placeholder.
    */
   static #bindKeywords(locals, given, keywords, keywordRestSlot) {
     for (let i = 0; i < keywords.length; i++) {
-      const k     = keywords[i];
-      const value = given.get(k.key);
+      const k = keywords[i];
 
-      locals[k.slot] = (value === undefined) ? null : value;
+      if (k.slot >= 0) {
+        const value = given.get(k.key);
+
+        locals[k.slot] = (value === undefined) ? null : value;
+      }
     }
 
     if (keywordRestSlot >= 0) {

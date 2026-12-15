@@ -1544,6 +1544,21 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * An item which a type predicate (such as a class) does not accept, where
+   * it must: a call of the predicate's method `assertAccepts`.
+   *
+   * @param {string} predicateName The predicate's name.
+   * @param {string} typeName The item's type name.
+   * @param {?string} className The item's class's name, if it is an object,
+   *   or `null` if not.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static notAccepted(predicateName, typeName, className) {
+    return FlanRuntimeError.ofProblem('NotAccepted',
+      { predicate: predicateName, type: typeName, class: className });
+  }
+
+  /**
    * A `new` (`new <class>(<args>)`, a call of the class's method `op new`)
    * of a class which makes no instances that way: an abstract class
    * (`Any`, `Value`, `Object`), the class of a data type, or a class of

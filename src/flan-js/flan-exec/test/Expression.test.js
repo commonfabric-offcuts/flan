@@ -127,7 +127,7 @@ describe('parse()', () => {
 });
 
 describe('a list of statements (`FlanParser.parseBlock()`)', () => {
-  test('parses one or more `;`-separated expressions, trailing `;` allowed', () => {
+  test('parses `;`-separated expressions, trailing `;` allowed', () => {
     expect(expressionsOf('value').map((e) => chainLength(e)))
       .toStrictEqual([0]);
     expect(expressionsOf('value.type; value[1]').map((e) => chainLength(e)))
@@ -145,9 +145,7 @@ describe('a list of statements (`FlanParser.parseBlock()`)', () => {
       .toBe(5n);
   });
 
-  test('throws a syntax error for an empty list or an empty element, with a location', () => {
-    expect(() => expressionsOf(''))
-      .toThrow('1:1: Expected an expression.');
+  test('throws a syntax error for an empty element, with a location', () => {
     expect(() => expressionsOf(';value'))
       .toThrow('1:1: Unexpected token `;`; expected an expression.');
     expect(() => expressionsOf('value;;value'))
@@ -255,10 +253,18 @@ describe('line breaks in a list of statements', () => {
     ${'value\n;value'}     | ${'2:1: Unexpected token `;`; expected an expression.'}
     ${'value\n;'}          | ${'2:1: Unexpected token `;`; expected an expression.'}
     ${';\nvalue'}          | ${'1:1: Unexpected token `;`; expected an expression.'}
-    ${'\n\n'}              | ${'3:1: Expected an expression.'}
-    ${'// c\n'}            | ${'2:1: Expected an expression.'}
+    ${';'}                 | ${'1:1: Unexpected token `;`; expected an expression.'}
   `('a `;` must follow an expression on its line: $text', ({ text, message }) => {
     expect(() => expressionsOf(text)).toThrow(message);
+  });
+
+  test.each`
+    text
+    ${''}
+    ${'\n\n'}
+    ${'// c\n'}
+  `('a list may have no statements: $text', ({ text }) => {
+    expect(expressionsOf(text)).toStrictEqual([]);
   });
 
   test.each`

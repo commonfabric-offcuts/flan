@@ -510,13 +510,13 @@ export class ProblemDocs {
           + '`void` ``, the result\'s type, a string\'s length, or an '
           + 'out-of-range `int` in plain decimal. A string\'s and a `blob`\'s '
           + '`.map()` need an element of their own: '
-          + '`"ab".map(fn (unused i, unused c) => 1)` is `` The result of the '
+          + '`"ab".map(fn (-, -) => 1)` is `` The result of the '
           + 'function given to `.map()` must be a one-code-point `string`; got '
-          + '`int`. ``, and `#0x[01].map(fn (unused i, unused b) => 256)` is '
+          + '`int`. ``, and `#0x[01].map(fn (-, -) => 256)` is '
           + '`` The result of the function given to `.map()` must be an `int` '
           + 'from 0 to 255; got `256`. `` (A record\'s and an array\'s '
           + '`.map()` take any result, `void` included.) A `.filter()` needs a '
-          + '`boolean`: `[1].filter(fn (unused i, unused v) => 1)` is `` '
+          + '`boolean`: `[1].filter(fn (-, -) => 1)` is `` '
           + 'The result of the function given to `.filter()` must be a '
           + '`boolean`; got `int`. ``'
       }],
@@ -632,6 +632,15 @@ export class ProblemDocs {
           + '`` or, for an object, ``an object of class `<class>` ``. (The '
           + 'same method calls written `."op new"(...)` and `."op instanceof '
           + 'from"(...)` report this too.)',
+        forms: [{ class: null }, {}]
+      }],
+
+      ['NotAccepted', {
+        doc:
+          'A type predicate\'s `assertAccepts()` given an item it does not '
+          + 'accept (see [classes](../runtime/class.md#methods)): '
+          + '_predicate_ is the predicate\'s name, for a class the class\'s '
+          + 'name.',
         forms: [{ class: null }, {}]
       }],
 

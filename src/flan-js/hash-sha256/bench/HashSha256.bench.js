@@ -10,7 +10,9 @@
  * see `src/tester/bench/`.
  */
 
-import { Flan, FabricBlob, HashSha256 } from '@this/flan';
+import { FabricBlob } from '@this/data-model';
+import { Flan } from '@this/flan';
+import { HashSha256 } from '@this/hash-sha256';
 
 // Hashing needs the algorithms registered, which `Flan.init()` does, as
 // `fvi` does at startup. (Registering is synchronous; the promise is only for
@@ -66,7 +68,7 @@ const LARGE = inputsOf([['1MiB', 1024 * 1024]]);
 function hashAll(value, count) {
   let result = 0;
   for (let i = 0; i < count; i++) {
-    const hash = /** @type {import('@this/flan').FabricHash} */
+    const hash = /** @type {import('@this/data-model').FabricHash} */
       (value.hash(HashSha256.NAME));
     result += hash.blob.value[0];
   }

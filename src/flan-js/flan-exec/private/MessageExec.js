@@ -95,31 +95,31 @@ export class MessageExec {
   }
 
   /**
-   * Evaluates this message in the given environment: the message of its
-   * name and its arguments' values.
+   * Evaluates this message in the given frame: the message of its name and
+   * its arguments' values.
    *
-   * @param {ExecFrame} env The activation frame.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {FabricMessage} The message.
    * @throws {FlanRuntimeError} Thrown if an argument fails or produces
    *   `void`.
    */
-  evaluateElseNull(env) {
-    return this.#constant ?? this.#make(env);
+  evaluateElseNull(frame) {
+    return this.#constant ?? this.#make(frame);
   }
 
   /**
    * Makes the message, evaluating its arguments in order.
    *
-   * @param {?ExecFrame} env The activation frame, or `null` for arguments
+   * @param {?ExecFrame} frame The activation frame, or `null` for arguments
    *   which are all literals, which need none.
    * @returns {FabricMessage} The message.
    * @throws {FlanRuntimeError} Thrown if an argument fails or produces
    *   `void`.
    */
-  #make(env) {
+  #make(frame) {
     const valueOf = (/** @type {ExpressionExec} */ exec,
         /** @type {string} */ use) => {
-      const value = exec.evaluateElseNull(/** @type {*} */ (env));
+      const value = exec.evaluateElseNull(/** @type {*} */ (frame));
 
       if (value === null) {
         throw FlanRuntimeError.withSpan(

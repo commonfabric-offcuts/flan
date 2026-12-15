@@ -70,14 +70,14 @@ export class LocalBreakExec {
   /**
    * Evaluates this call: its argument, if any, as the call evaluates it.
    *
-   * @param {ExecFrame} env The activation frame.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} The argument's value, or `null` for `void`
    *   when there is no argument; for a call not in tail position, a breaking
    *   value holding that.
    * @throws {FlanRuntimeError} Thrown if the argument fails or produces
    *   `void`.
    */
-  evaluateElseNull(env) {
+  evaluateElseNull(frame) {
     const arg = this.#arg;
 
     if (arg === null) {
@@ -86,7 +86,7 @@ export class LocalBreakExec {
     }
 
     try {
-      const value = arg.evaluateElseNull(env);
+      const value = arg.evaluateElseNull(frame);
 
       if (value === null) {
         throw FlanRuntimeError.withSpan(

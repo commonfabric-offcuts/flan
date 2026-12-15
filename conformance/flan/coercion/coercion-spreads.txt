@@ -23,7 +23,7 @@ $ fvi --no-read --write-format=compact '[("x\u{dc00}y" as Array).length, (("x\u{
 [3,true]
 --
 
-$ fvi --no-read --write-format=compact '["héllo", #0x[007f80], { a: 1, "b c": [2] }].map(fn (unused i, v) => ((v as Array) as v.class) == v)'
+$ fvi --no-read --write-format=compact '["héllo", #0x[007f80], { a: 1, "b c": [2] }].map(fn (-, v) => ((v as Array) as v.class) == v)'
 [true,true,true]
 --
 

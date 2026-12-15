@@ -146,7 +146,7 @@ const v = vats.make(dataFormats.flanCode.parse(text, path: "grower"))
 const go = v.init()
 const e = try { => go(4294967295) } catch (e) { => e }
 => [errors.messageOf(e.cause), e.cause.stack.map(
-  fn (unused i, f) => [errors.locationOf(f[@span], text), f[@name]])]
+  fn (-, f) => [errors.locationOf(f[@span], text), f[@name]])]
 --
 
 $ flan --eval "$(cat ended-stack.flan)"
@@ -245,7 +245,7 @@ const texts = [
   "import ns from core:base\nfn main() => ns.zip",
   "import { x } from nope:x\nfn main() => x"
 ]
-=> texts.map(fn (unused i, text) => try {
+=> texts.map(fn (-, text) => try {
   vats.make(dataFormats.flanCode.parse(text, path: "made"))
 } catch (e) {
   => [errors.messageOf(e), errors.locationOf(e.problem.payload[@span], text)]

@@ -149,15 +149,16 @@ During translation, `Translator` maintains a stack of `LexicalScope` objects,
 one per closure boundary: the root program or expression, each `Function`, each
 `Class`'s capture boundary, and each `Class`'s instance and static levels.
 
-* **Local slots per closure boundary.** Every binding introduced inside a
-  closure boundary (parameters, block `const` and `let` declarations, `funcs`
-  runs, breakers, and `catch` names) receives an integer index in that
-  boundary's local array (`ExecFrame#locals`). Disjoint sibling blocks within
-  one function reuse local slot indices via a high-water mark, so a function
-  allocates one flat array of length `frameSize` on call (or shares a single
-  pre-allocated `ExecFrame` when `frameSize` is zero) and entering a block,
-  binding a `const` or uncaptured `let`, or iterating a `while` loop allocates
-  nothing and copies no map.
+* **Local slots per closure boundary.** Every named binding introduced inside a
+  closure boundary (named parameters, block `const` and `let` declarations,
+  `funcs` runs, breakers, and `catch` names) receives an integer index in that
+  boundary's local array (`ExecFrame#locals`); placeholder parameters (`-`,
+  `?-`, `...-`, `k: -`, `k: ?-`, `...: -`) allocate no local slot and bind
+  nothing. Disjoint sibling blocks within one function reuse local slot indices
+  via a high-water mark, so a function allocates one flat array of length
+  `frameSize` on call (or shares a single pre-allocated `ExecFrame` when
+  `frameSize` is zero) and entering a block, binding a `const` or uncaptured
+  `let`, or iterating a `while` loop allocates nothing and copies no map.
 * **Free variables and flat captures.** When a name is not bound in the current
   `LexicalScope`, we resolve it in the enclosing `LexicalScope`, recursively
   through any intervening boundaries. Each boundary records a `CaptureSpec`
@@ -175,17 +176,20 @@ one per closure boundary: the root program or expression, each `Function`, each
 
 #### Mutable bindings (`let` cells)
 
-A mutable declaration (`let`) is stored in one of two ways, decided at
-translation time by a single-pass scan over the outermost block containing a
-`let` (`Translator` marks visited blocks so each subtree is scanned at most
-once, and expressions without `let` pay nothing):
+A mutable declaration (`let`) is stored in one of two ways, decided in the
+single translation pass by `LexicalScope` itself (with no separate AST scan):
+every block `let` starts as an unboxed local value whose `VarDefExec` and
+same-boundary `VarRefExec`/`VarSetExec` nodes are tracked in the binding's
+`promotables` list until the block closes. If any nested function or class
+resolves that binding across a closure boundary, `LexicalScope` immediately
+promotes the binding and all of its tracked nodes to `Variable` cells:
 
-* **Uncaptured `let`.** When no nested function or class refers to the
-  variable, it lives directly in `frame.locals[slot]` as a value (or `null` for
-  `void`), with no `Variable` box allocated. Reading is `frame.locals[slot]`,
-  and assigning writes `frame.locals[slot] = value`, checking optionality
-  against the `let`'s static `opt` flag.
-* **Captured `let`.** When any nested function or class refers to the variable,
+* **Uncaptured `let`.** When no nested function or class resolves the variable,
+  it lives directly in `frame.locals[slot]` as a value (or `null` for `void`),
+  with no `Variable` box allocated. Reading is `frame.locals[slot]`, and
+  assigning writes `frame.locals[slot] = value`, checking optionality against
+  the `let`'s static `opt` flag.
+* **Captured `let`.** When any nested function or class resolves the variable,
   `VarDefExec` stores `new Variable(value, opt)` in `frame.locals[slot]` each
   time the declaration is evaluated (so a `let` inside a `while` loop still
   mints a fresh `Variable` cell per iteration). Closures capture that
@@ -570,9 +574,14 @@ changes no existing number or case:
   Forwarder` (`-73`).
 * Then the built-in class `Message` (`-74`), the class of the data type
   `message`, and its metaclass, `metaclass Message` (`-75`).
-* Then the built-in class `DebugState` (`-76`), its metaclass,
-  `metaclass DebugState` (`-77`), and the built-in object `debugState`
-  (`-78`), the `debug` that shows object state, which a host grants.
+* Then the built-in class `Debugger` (`-76`), its metaclass,
+  `metaclass Debugger` (`-77`), and the built-in object `debugger`
+  (`-78`), the capability which shows objects' state, which a host grants.
+* Then the built-in class `DebuggerFormat` (`-79`), its metaclass,
+  `metaclass DebuggerFormat` (`-80`), and the format of the host's
+  `debugger`, `debuggerFormat` (`-81`), which has its number where its
+  `debugger` has `-78`: one made again with a fresh number has a format
+  with a fresh number too.
 
 A built-in capability object made again in another vat, as values cross
 between vats (`VatSides`, in `@this/flan-exec`), keeps its fixed number

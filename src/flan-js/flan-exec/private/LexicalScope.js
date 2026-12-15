@@ -16,13 +16,20 @@
  *   runtime slot or capture.
  */
 /**
+ * @typedef {{ promoteToCell: () => void }} CellPromotable
+ * An exec node (`VarDefExec`, `VarRefExec`, or `VarSetExec`) initially
+ * accessing an uncaptured local `let` directly, promoted to a `Variable` cell
+ * if a nested closure later resolves that binding across a closure boundary.
+ */
+/**
  * @typedef {{
  *   kind: SlotKind,
  *   slot: number,
  *   mutable: boolean,
  *   opt: boolean,
  *   mayBePending: boolean,
- *   value: ?BaseFabricValue
+ *   value: ?BaseFabricValue,
+ *   promotables: ?Array<CellPromotable>
  * }} SlotRef
  * A statically resolved variable reference or assignment target.
  */
@@ -155,7 +162,8 @@ export class LexicalScope {
       mutable:      false,
       opt:          false,
       mayBePending: false,
-      value
+      value,
+      promotables:  null
     }));
   }
 
@@ -169,6 +177,23 @@ export class LexicalScope {
    * @returns {number} The allocated local slot index.
    */
   declareLocal(name, options = {}) {
+    return this.declareLocalRef(name, options).slot;
+  }
+
+  /**
+   * Declares a local binding in the current block and returns its
+   * {@link SlotRef}. For an unboxed mutable `let` (`mutable: true`,
+   * `cell: false`), the returned `SlotRef` carries a `promotables` array into
+   * which the translator registers the declaration and same-boundary accesses
+   * so they are promoted to `Variable` cells if a nested closure later
+   * captures the binding.
+   *
+   * @param {string} name The name.
+   * @param {{ cell?: boolean, mutable?: boolean, opt?: boolean,
+   *   mayBePending?: boolean }} [options] Storage and mutability properties.
+   * @returns {SlotRef} The declared local binding's slot descriptor.
+   */
+  declareLocalRef(name, options = {}) {
     const {
       cell = false, mutable = false, opt = false, mayBePending = false
     } = options;
@@ -178,16 +203,19 @@ export class LexicalScope {
       this.#maxSlots = this.#nextSlot;
     }
 
-    this.#currentBlock().set(name, Object.freeze({
+    const ref = Object.freeze({
       kind:         cell ? 'localCell' : 'localValue',
       slot,
       mutable,
       opt,
       mayBePending,
-      value:        null
-    }));
+      value:        null,
+      promotables:  (mutable && !cell) ? [] : null
+    });
 
-    return slot;
+    this.#currentBlock().set(name, ref);
+
+    return ref;
   }
 
   /**
@@ -222,12 +250,49 @@ export class LexicalScope {
    * @returns {SlotRef} How to access the binding at run time.
    */
   resolve(name) {
+    return this.#resolve(name, false);
+  }
+
+  /**
+   * Resolves `name` lexically, promoting any unboxed mutable local `let` to a
+   * `Variable` cell when resolved across a closure boundary
+   * (`fromChildBoundary` is `true`).
+   *
+   * @param {string} name The name.
+   * @param {boolean} fromChildBoundary Whether a nested closure boundary is
+   *   capturing this binding.
+   * @returns {SlotRef} How to access the binding at run time.
+   */
+  #resolve(name, fromChildBoundary) {
     const blocks = this.#blocks;
 
     for (let i = blocks.length - 1; i >= 0; i--) {
       const local = blocks[i].get(name);
 
       if (local !== undefined) {
+        if (fromChildBoundary && (local.kind === 'localValue')
+            && local.mutable) {
+          const promoted = Object.freeze({
+            kind:         'localCell',
+            slot:         local.slot,
+            mutable:      true,
+            opt:          local.opt,
+            mayBePending: local.mayBePending,
+            value:        null,
+            promotables:  null
+          });
+
+          blocks[i].set(name, promoted);
+
+          if (local.promotables !== null) {
+            for (const exec of local.promotables) {
+              exec.promoteToCell();
+            }
+          }
+
+          return promoted;
+        }
+
         return local;
       }
     }
@@ -244,12 +309,14 @@ export class LexicalScope {
         mutable:      false,
         opt:          false,
         mayBePending: false,
-        value:        null
+        value:        null,
+        promotables:  null
       });
     }
 
     if (this.#sharesParentCaptures) {
-      return /** @type {LexicalScope} */ (this.#parent).resolve(name);
+      return /** @type {LexicalScope} */ (this.#parent).#resolve(
+        name, fromChildBoundary);
     }
 
     const captured = this.#captureMap.get(name);
@@ -273,11 +340,12 @@ export class LexicalScope {
         mutable:      true,
         opt:          true,
         mayBePending: false,
-        value:        null
+        value:        null,
+        promotables:  null
       });
     }
 
-    const outer = this.#parent.resolve(name);
+    const outer = this.#parent.#resolve(name, true);
 
     if (outer.kind === 'constant') {
       return outer;
@@ -306,7 +374,8 @@ export class LexicalScope {
       mutable:      outer.mutable,
       opt:          outer.opt,
       mayBePending: outer.mayBePending,
-      value:        null
+      value:        null,
+      promotables:  null
     });
 
     this.#captureMap.set(name, entry);

@@ -11,17 +11,20 @@
  * `scripts/dev-bench` runs them; see `src/tester/bench/`.
  */
 
-import {
-  Fid1, Flan, FlanParser, Fval1Parser, Fval1Stringifier, Fvj1Parser,
-  ImportSources, JsonParser, Vat
-} from '@this/flan';
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+import { Fvj1Parser } from '@this/codec-fvj1';
+import { JsonParser } from '@this/codec-json';
+import { Flan } from '@this/flan';
+import { ImportSources, Vat } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
+import { Fid1 } from '@this/hash-fid1';
 
 /** The vat this file's code is prepared in and evaluated in. */
 const coreVat = new Vat(ImportSources.CORE);
 
-/** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/flan').FabricRecord} FabricRecord */
-/** @typedef {import('@this/flan').FabricString} FabricString */
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').FabricRecord} FabricRecord */
+/** @typedef {import('@this/data-model').FabricString} FabricString */
 
 // The hash case needs `fid1` registered, which `Flan.init()` does.
 // (Registering is synchronous; the promise is only for a fallback hasher,

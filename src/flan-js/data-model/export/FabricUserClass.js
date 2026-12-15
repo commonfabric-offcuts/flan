@@ -100,9 +100,10 @@ class MetaclassOf {
  * `FabricUserObject`, so it holds that object's state, a `FabricUserObject`
  * which it alone sees, and finds its static methods and state there; no
  * program ever sees that object, only the class. The methods every class has
- * (`op new`, `op instanceof from`, `get name`, `get superclass`, and the
- * methods every value has) are the JS class's own members, found before the
- * static methods, so a class may not override them.
+ * (`op new`, `op instanceof from`, `accepts`, `assertAccepts`, `get name`,
+ * `get superclass`, and the methods every value has) are the JS class's own
+ * members, found before the static methods, so a class may not override
+ * them.
  *
  * Under a superclass, a class's table of its objects' methods is flat (see
  * {@link #methodTable}): the superclass's, which the class's own replace

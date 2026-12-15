@@ -21,6 +21,10 @@ stderr.printStr("err\n")
 stdout.printStr("out again\n")
 --
 
+empty.flan:
+// Nothing here.
+--
+
 #
 # Arguments after the program path go to the program as strings, even ones
 # that look like options; `--` ends the options before the path.
@@ -34,6 +38,17 @@ count: 3
 $ flan prog.flan
 []
 count: 0
+--
+
+#
+# A program with no statements, empty or of only comments, does nothing,
+# from a file or from `--eval`, and the run succeeds.
+#
+
+$ flan empty.flan
+--
+
+$ flan --eval ''
 --
 
 $ flan -- prog.flan -x

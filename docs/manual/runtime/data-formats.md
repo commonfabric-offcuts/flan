@@ -50,6 +50,11 @@ by name. A format is a [runtime value](./README.md#runtime-values) tagged
 `core.DataFormat`, whose payload is the record <code>{ name: <i>its name</i>
 }</code>. Being data, neither has an `iota`, and each is the same in every vat.
 
+One data format is not data: [`debugger.format`](./debugger.md#methods),
+which writes the `debug` form showing objects' state, a capability a vat is
+granted with `debugger`. It is an object, with the method `write` of a
+format here, and stands wherever a data format is wanted.
+
 ## Methods
 
 Besides [a pickle's](../data-model/pickle.md#methods):

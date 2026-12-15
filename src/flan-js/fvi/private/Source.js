@@ -1,4 +1,4 @@
-import { FlanArgError } from '@this/flan';
+import { FlanArgError } from '@this/error';
 
 /**
  * One input for `fvi` to process: either text given on the command line, or

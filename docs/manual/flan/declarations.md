@@ -251,10 +251,19 @@ The mark keeps the name, which documentation shows, and has no effect on
 evaluation; a binding marked `unused` which is read is an error, so that
 the mark stays true.
 
+A parameter may instead be the
+[placeholder](./functions.md#placeholder-parameters) `-`, which binds
+nothing, and so is neither read nor marked. By the [style
+guide](./style.md), a function expression's parameter which is not read is
+`-` (the index which `map` passes with each element, say), and a function
+statement's, a method's, or a constructor's is marked `unused`, keeping the
+name which documents it.
+
 ```scala
 unused const DEBUG = false
 unused fn helper() => 1
-[1, 2].map(fn (unused i, v) => v * 2)
+fn onClick(unused event) { clicks += 1 }
+[1, 2].map(fn (-, v) => v * 2)
 try { risky() } catch (unused e) { => @failed }
 
 class Point {

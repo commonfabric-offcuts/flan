@@ -52,7 +52,8 @@ class EmitSignal {
  * environments: what `Vat#prepareTopLevelProgram()` returns. The
  * program's body is a function (see `FlanParser.parseTopLevelProgram()`) of
  * the function to emit its results with and, if it has a second parameter,
- * of the value it runs against; {@link #run} runs it as a call of it would,
+ * of the value it runs against (which a placeholder parameter takes and
+ * binds to no name); {@link #run} runs it as a call of it would,
  * given a handler for the results, without making a function of it (so
  * that it takes no `iota` sequence number), with the program's imports
  * bound as constants around it.
@@ -79,8 +80,15 @@ export class PreparedTopLevelProgram {
   #externalNames;
 
   /**
+   * @type {boolean} Whether the program runs against a value: whether its
+   * function has a parameter for one, a placeholder included.
+   */
+  #takesItem;
+
+  /**
    * @type {?string} The name of the parameter for the value the program
-   * runs against, or `null` if it has none.
+   * runs against, or `null` if it has none or the parameter is a
+   * placeholder.
    */
   #item;
 
@@ -114,7 +122,8 @@ export class PreparedTopLevelProgram {
     this.#itemSlot      = translated.itemSlot;
     this.#frameSize     = translated.frameSize;
     this.#externalNames = translated.externalNames;
-    this.#item          = (params.length === 2) ? params[1].name : null;
+    this.#takesItem     = (params.length === 2);
+    this.#item          = this.#takesItem ? params[1].name : null;
     Object.freeze(this);
   }
 
@@ -124,10 +133,20 @@ export class PreparedTopLevelProgram {
 
   /**
    * @returns {?string} The name the value the program runs against is bound
-   * to, or `null` if it runs against none.
+   * to, or `null` if it runs against none or binds it to no name (see
+   * {@link #takesItem}).
    */
   get item() {
     return this.#item;
+  }
+
+  /**
+   * @returns {boolean} Whether the program runs against a value, which a
+   * run must then be given, whether it binds it to a name or, with a
+   * placeholder parameter, to none.
+   */
+  get takesItem() {
+    return this.#takesItem;
   }
 
   /**
@@ -141,7 +160,7 @@ export class PreparedTopLevelProgram {
    * @param {(value: BaseFabricValue) => void} onResult The handler of the
    *   results.
    * @param {?BaseFabricValue} [item] The value the program runs against, if
-   *   it has an item; `null` (the default) if it has none.
+   *   it takes one (see {@link #takesItem}); `null` (the default) if not.
    * @throws {FlanRuntimeError} Thrown if a statement fails.
    */
   run(env, onResult, item = null) {
@@ -151,12 +170,22 @@ export class PreparedTopLevelProgram {
   /**
    * Makes a function which runs the program, any number of times, with an
    * emit function (one for each environment it runs in, the vat's own)
-   * calling the given handler with each result as it is produced.
+   * calling the given handler with each result as it is produced. Each run
+   * binds the emit function and the item (if the program has one and it is
+   * not a placeholder) in a fresh activation frame and evaluates the
+   * program's body: a statement is evaluated when its turn comes and not
+   * before, so what a statement does (printing, say) happens between the
+   * results on either side of it. A statement which fails throws its runtime
+   * error, and the statements after it are not evaluated. What the handler
+   * throws is thrown as it was, and ends the run.
    *
    * @param {(value: BaseFabricValue) => void} onResult The handler of the
    *   results.
    * @returns {(env: Environment, item?: ?BaseFabricValue) => void} The
-   *   function, which takes the environment and optional item.
+   *   function, which takes the environment (which must bind every name
+   *   which `FreeVariables.of()` gives for the program) and the value the
+   *   program runs against, if it takes one (`null`, the default, if not),
+   *   and throws `FlanRuntimeError` if a statement fails.
    */
   runnerFor(onResult) {
     if (typeof onResult !== 'function') {
@@ -181,7 +210,7 @@ export class PreparedTopLevelProgram {
     const itemSlot      = this.#itemSlot;
     const frameSize     = this.#frameSize;
     const externalNames = this.#externalNames;
-    const itemName      = this.#item;
+    const takesItem     = this.#takesItem;
 
     /** @type {?Environment} */
     let lastEnv      = null;
@@ -193,9 +222,9 @@ export class PreparedTopLevelProgram {
     return (env, item = null) => {
       if (!(env instanceof Environment)) {
         throw FlanArgError.mustBe('env', 'Environment');
-      } else if ((item === null) !== (itemName === null)) {
+      } else if ((item === null) === takesItem) {
         throw FlanArgError.mustBe('item',
-          (itemName === null) ? 'null' : 'BaseFabricValue');
+          takesItem ? 'BaseFabricValue' : 'null');
       }
 
       if (env !== lastEnv) {

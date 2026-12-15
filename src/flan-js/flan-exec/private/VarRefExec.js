@@ -1,4 +1,4 @@
-import { FlanRuntimeError } from '@this/error';
+import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import { VarRef } from '@this/flan-ast';
 
 import { Environment } from '#p/Environment';
@@ -98,6 +98,20 @@ export class VarRefExec {
         return this.#readExternal(frame.captures[this.#slot]);
       }
     }
+  }
+
+  /**
+   * Promotes this reference from an unboxed local value to a {@link Variable}
+   * cell, called by `LexicalScope` during translation when a nested closure
+   * captures the binding.
+   */
+  promoteToCell() {
+    if (this.#kind !== 'localValue') {
+      throw FlanInternalError.unexpectedState(
+        `cannot promote \`VarRefExec\` of kind \`${this.#kind}\` to a cell`);
+    }
+
+    this.#kind = 'localCell';
   }
 
   /**

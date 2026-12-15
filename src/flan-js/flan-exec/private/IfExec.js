@@ -59,22 +59,22 @@ export class IfExec {
   }
 
   /**
-   * Evaluates the test in the given environment, then the branch it
-   * chooses. An error in the test or the branch is that expression's own; a
-   * test which produces `void`, or a value other than a `boolean`, is an
-   * error located at the test.
+   * Evaluates the test in the given frame, then the branch it chooses. An
+   * error in the test or the branch is that expression's own; a test which
+   * produces `void`, or a value other than a `boolean`, is an error located
+   * at the test.
    *
-   * @param {ExecFrame} env The activation frame.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} What the chosen branch produces, or `null`
    *   if it produces `void` (or the test is `false` and there is no
    *   `else`).
    * @throws {FlanRuntimeError} Thrown if the test or the chosen branch
    *   fails, or the test is not a `boolean`.
    */
-  evaluateElseNull(env) {
+  evaluateElseNull(frame) {
     try {
       const test  = this.#test;
-      const value = Evaluation.valueOf(test, env, IfExec.#TEST_USE);
+      const value = Evaluation.valueOf(test, frame, IfExec.#TEST_USE);
 
       if (!(value instanceof FabricBoolean)) {
         throw FlanRuntimeError.withSpan(
@@ -84,10 +84,12 @@ export class IfExec {
       }
 
       if (value.value) {
-        return this.#then.evaluateElseNull(env);
+        return this.#then.evaluateElseNull(frame);
       }
 
-      return (this.#else === null) ? null : this.#else.evaluateElseNull(env);
+      return (this.#else === null)
+        ? null
+        : this.#else.evaluateElseNull(frame);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#span);
     }

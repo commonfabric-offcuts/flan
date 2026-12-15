@@ -551,19 +551,19 @@ $ flan --eval '[@a, hole * 2, @b].keys()'
 ```
 
 ```console
-$ flan --eval 'let sum = 0; [10, hole, 30].forEach(fn (unused i, v) { sum = sum + v }); => sum'
+$ flan --eval 'let sum = 0; [10, hole, 30].forEach(fn (-, v) { sum = sum + v }); => sum'
 40
 ```
 
 ```console
-$ flan --eval '[1, hole, 3].map(fn (unused i, v) => v * 2)'
+$ flan --eval '[1, hole, 3].map(fn (-, v) => v * 2)'
 [
   2,
   hole,
   6
 ]
 
-$ flan --eval '[1, 2, 3, 4].map(fn (unused i, v) => ?(((v % 2) == 0) ? v : (void)))'
+$ flan --eval '[1, 2, 3, 4].map(fn (-, v) => ?(((v % 2) == 0) ? v : (void)))'
 [
   hole,
   2,
@@ -573,7 +573,7 @@ $ flan --eval '[1, 2, 3, 4].map(fn (unused i, v) => ?(((v % 2) == 0) ? v : (void
 ```
 
 ```console
-$ flan --eval '[1, hole, 2, 3, 4].filter(fn (unused i, v) => (v % 2) == 0)'
+$ flan --eval '[1, hole, 2, 3, 4].filter(fn (-, v) => (v % 2) == 0)'
 [
   2,
   4

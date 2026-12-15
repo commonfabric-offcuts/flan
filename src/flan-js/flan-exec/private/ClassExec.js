@@ -339,7 +339,7 @@ export class ClassExec {
     const iotaFactory = frame.iotaFactory;
 
     if (iotaFactory === null) {
-      throw FlanArgError.mustBe('env', 'an environment of a vat');
+      throw FlanArgError.mustBe('frame', 'a frame of a vat');
     }
 
     const superclass = this.#superclassOf(frame);

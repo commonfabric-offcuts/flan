@@ -170,9 +170,9 @@ fn walk(v) {
     if (v[@doc]?) {
       docs = [...docs, v[@doc]]
     }
-    v.forEach(fn (unused k, x) { walk(x) })
+    v.forEach(fn (-, x) { walk(x) })
   } else if (v.type == @array) {
-    v.forEach(fn (unused i, x) { walk(x) })
+    v.forEach(fn (-, x) { walk(x) })
   }
 }
 

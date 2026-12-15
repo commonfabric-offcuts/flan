@@ -637,8 +637,8 @@ rules as a method of an object's: those an object may define, and `op as from`,
 the class's side of the [coercion
 operator](./operators.md#the-coercion-operator-as), which takes one argument,
 the value to convert. A class's other methods, those every class has (`name`,
-`superclass`, `op new`, `op instanceof from`, and those every object has), are
-found first, and no static method has one's name. No two static methods have the
+`superclass`, `op new`, `op instanceof from`, `accepts`, `assertAccepts`, and
+those every object has), are found first, and no static method has one's name. No two static methods have the
 same name, and none is named like a static variable or a static helper function.
 A static method and a method of the class's objects may have the same name: they
 are methods of different objects.

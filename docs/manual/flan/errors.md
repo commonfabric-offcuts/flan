@@ -1432,14 +1432,13 @@ expected :: String, actual :: String }`.
 A result of the function given to a method, which is not what the method needs
 of it, located at the method's call. _what_ is `` `void` ``, the result's type,
 a string's length, or an out-of-range `int` in plain decimal. A string's and a
-`blob`'s `.map()` need an element of their own: `"ab".map(fn (unused i, unused
-c) => 1)` is `` The result of the function given to `.map()` must be a
-one-code-point `string`; got `int`. ``, and `#0x[01].map(fn (unused i, unused b)
-=> 256)` is `` The result of the function given to `.map()` must be an `int`
-from 0 to 255; got `256`. `` (A record's and an array's `.map()` take any
-result, `void` included.) A `.filter()` needs a `boolean`: `[1].filter(fn
-(unused i, unused v) => 1)` is `` The result of the function given to
-`.filter()` must be a `boolean`; got `int`. ``
+`blob`'s `.map()` need an element of their own: `"ab".map(fn (-, -) => 1)` is ``
+The result of the function given to `.map()` must be a one-code-point `string`;
+got `int`. ``, and `#0x[01].map(fn (-, -) => 256)` is `` The result of the
+function given to `.map()` must be an `int` from 0 to 255; got `256`. `` (A
+record's and an array's `.map()` take any result, `void` included.) A
+`.filter()` needs a `boolean`: `[1].filter(fn (-, -) => 1)` is `` The result of
+the function given to `.filter()` must be a `boolean`; got `int`. ``
 
 #### HashAlgorithmUnknown
 
@@ -1615,6 +1614,19 @@ variable, or not bound at all. _reference_ is as for an unbound variable. An
 optional `VarSet` whose expression produces `void`, assigned to a variable not
 declared optional, is ``Cannot use an expression which produces `void` as the
 value of a variable not declared with `?`.``
+
+#### NotAccepted
+
+Problem: `core.problem.NotAccepted@1 { predicate :: Symbol, type :: Symbol,
+class? :: Symbol }`.
+
+* ``The value must be accepted by `<predicate>`; got a value of type `<type>`.``
+* ``The value must be accepted by `<predicate>`; got an object of class
+  `<class>`.``
+
+A type predicate's `assertAccepts()` given an item it does not accept (see
+[classes](../runtime/class.md#methods)): _predicate_ is the predicate's name,
+for a class the class's name.
 
 #### NotCallable
 

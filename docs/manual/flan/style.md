@@ -145,6 +145,13 @@ while (i < xs.length) {
   binding the name of its keyword is `:unit` (and `:?unit`), not
   `unit: unit`; and an import binding a name under that name is `{ json }`,
   not `{ json: json }`.
+* **A parameter which is not read is `-` in a function expression, and
+  marked `unused` elsewhere.** A callback's index, say, is a
+  [placeholder](./functions.md#placeholder-parameters): `xs.map(fn (-, x)
+  => x * 2)`, and an optional one is `?-`. A function statement's, a
+  method's, or a constructor's keeps its name, which documents what the
+  function takes: `fn onClick(unused event) { ... }`, and `unused ?name`
+  for an optional one.
 
 ```console
 $ flan --eval 'fn half(n) => n / 2

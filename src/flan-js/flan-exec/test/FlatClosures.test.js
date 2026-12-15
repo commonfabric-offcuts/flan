@@ -5,11 +5,17 @@
  */
 
 import { FabricClass, FabricInt } from '@this/data-model';
-import { FlanRuntimeError } from '@this/error';
+import { FlanInternalError, FlanRuntimeError } from '@this/error';
+import {
+  Block, FreeVariables, Function as FunctionNode, Param, Program
+} from '@this/flan-ast';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 import { Environment } from '#p/Environment';
+import { LiteralExec } from '#p/LiteralExec';
+import { Translator } from '#p/Translator';
+import { VarSetExec } from '#p/VarSetExec';
 import { Variable } from '#p/Variable';
 
 /** The vat this file's code is prepared in. */
@@ -240,5 +246,101 @@ describe('flat closures', () => {
       FlanParser.parseExpression('x ?? 3')).evaluate(env)).value).toBe(3n);
     expect(/** @type {FabricInt} */ (
       /** @type {*} */ (fn).call([], null)).value).toBe(7n);
+  });
+
+  test('handles placeholder parameters without binding or shifting slots', () => {
+    const result = run(`
+      const f = fn (-, x, ...-) => fn () => x
+      const g = fn (-, ?-, ?y, ...-) => fn () => y ?? 99
+      const h = fn (a: -, b: x, c: ?-, d: ?y, ...: -) => [x, y ?? 0]
+      const k = fn (a: -, ...: rest) => rest
+      const z1 = fn (-) => 11
+      const z2 = fn (a: -) => 22
+      const z3 = fn (...: -) => 33
+      => [
+        f(1, 2, 3)(),
+        g(1, 2, 7, 8)(),
+        g(1)(),
+        ...h(a: 1, b: 5, extra: 9),
+        k(a: 1, b: 2)[@b],
+        k(a: 1, b: 2)[@a]?,
+        z1(0),
+        z2(a: 0),
+        z3(x: 1, y: 2)
+      ]
+    `);
+
+    expect(toJs(result))
+      .toStrictEqual([2n, 7n, 99n, 5n, 0n, 2n, false, 11n, 22n, 33n]);
+  });
+
+  test('handles a top-level program with a placeholder item parameter', () => {
+    const vat      = new Vat(ImportSources.CORE);
+    const program  = Program.of([],
+      FunctionNode.of(null,
+        [Param.of(FunctionNode.EMIT_NAME, 'required'),
+          Param.of(null, 'required')],
+        Block.of([], null)));
+    const prepared = vat.prepareTopLevelProgram(program);
+    const emitted  = [];
+
+    expect(prepared.takesItem).toBe(true);
+    expect(prepared.item).toBeNull();
+    prepared.run(
+      vat.globalEnvironment, (v) => { emitted.push(v); }, new FabricInt(1n));
+    expect(emitted).toStrictEqual([]);
+  });
+
+  test('promotes a `let` captured inside its own assignment RHS', () => {
+    const result = run(`
+      let x = 1
+      x = fn () => x
+      const f = x
+      x = 42
+      => f()
+    `);
+
+    expect(toJs(result)).toBe(42n);
+  });
+
+  test('fails loudly with `FlanInternalError` on a mutable `captureValue` slot', () => {
+    const badSlot = Object.freeze({
+      kind:         /** @type {'captureValue'} */ ('captureValue'),
+      slot:         0,
+      mutable:      true,
+      opt:          false,
+      mayBePending: false,
+      value:        null,
+      promotables:  null
+    });
+
+    expect(() => new VarSetExec(
+      'x', badSlot, new LiteralExec(new FabricInt(1n), null), null))
+      .toThrow(FlanInternalError);
+  });
+
+  test('agrees with `FreeVariables.of()` on external names across scoping forms', () => {
+    const translator = new Translator(ImportSources.CORE);
+    const samples    = [
+      'a + b',
+      'fn (-, x, ...-) => [x, y, z]',
+      'fn (a: -, b: x, c: ?-, ...: -) => [x, outer]',
+      '{ let x = a; const f = fn () => { x = b; => x }; => [f(), c] }',
+      '{ let x = 1; => { const y = fn () => [x, ext]; const x = 2; => [y(), x] } }',
+      '{ fn f(n) => g(n); fn g(n) => [f(n), ext]; => f(1) }',
+      'block done { const f = fn () { break done ext }; => f() }',
+      'try { => ext1 } catch (e) { => [e, ext2] } finally { unused const u = ext3 }',
+      '{ class C extends Base { const x; static const s = ext1; '
+        + 'constructor(x) {}; public m() => [this, super.m(), x, class.s, ext2] }; '
+        + '=> new C(1) }'
+    ];
+
+    for (const text of samples) {
+      const ast            = FlanParser.parseExpression(text, 'test');
+      const free           = FreeVariables.of(ast);
+      const { externalNames } = translator.translateExpression(ast);
+
+      expect([...externalNames].sort()).toStrictEqual([...free].sort());
+    }
   });
 });
