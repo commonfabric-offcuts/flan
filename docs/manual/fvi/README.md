@@ -547,7 +547,7 @@ it uses by name what its vat
 streams `stdin`, `stdout`, and `stderr`, the
 [file system](../runtime/file-system.md) `fileSystem`, the
 [terminal object](../runtime/terminal.md) `terminal`, which reaches the
-controlling terminal, and [`debugState`](../runtime/debugState.md)) and
+controlling terminal, and [`debugger`](../runtime/debugger.md)) and
 the run's [`args`, `argv`, and
 `env`](../runtime/args.md): `env` is a record of the environment variables,
 `argv` an array of the raw command-line arguments (the program as the host
@@ -787,10 +787,12 @@ another program line by line, or compared textually.
 form](../formats/debug.md), which never fails: FVAL1 for every value FVAL1 can
 write, and otherwise the same layout with the tags FVAL1 cannot carry written
 anyway. It takes `indented` (the default) and `compact`, but not
-`prefixed`. It writes as [`debugState`](../runtime/debugState.md) does,
-an object of a [class a program defines](../flan/classes.md#output-forms)
-with its instance variables, `#object(P) {x:1}`, which what a program writes
-with `core:dataFormats`' `debug` does not.
+`prefixed`. It writes with
+[`debugger.format`](../runtime/debugger.md#methods), in the program's own
+vat, so that an object of a [class a program
+defines](../flan/classes.md#output-forms) is written with its instance
+variables, `#object(P) {x:1}`; what a program writes with
+`core:dataFormats`' `debug` never shows them.
 
 ```console
 $ fvi --no-read --write-format=debug:compact '#"Odd Tag"(#base64["x-y": AA])'

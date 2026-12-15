@@ -10,7 +10,7 @@ gives: `2` for an error in the program found before any input is read,
 status the program gives with `exit`.
 
 Its grant holds what `fvi` grants the user's program (the streams,
-`fileSystem`, `terminal`, `debugState`, `args`, `argv`, and `env`), which it
+`fileSystem`, `terminal`, `debugger`, `args`, `argv`, and `env`), which it
 passes on, and, for itself alone:
 
 * `options`, the run's data: `program`, a record of the program's `text`,

@@ -349,7 +349,7 @@ failed as it ran; 2 for a usage error.`;
       fileSystem: HostGrants.fileOpenerOf(io, flush),
       vats:       VatMaker.STANDARD,
       terminal:   io.terminal ?? null,
-      debugState: true,
+      debugger:   true,
       args:       rest.slice(1).map((a) => new FabricString(a)),
       argv:       io.argv,
       env:        io.env ?? {}

@@ -16,7 +16,7 @@ import { ImportSources } from '#x/ImportSources';
 /**
  * @typedef {{ stdout?: ?PrintSink, stderr?: ?PrintSink, stdin?: ?ByteSource,
  * fileSystem?: ?FileOpener, vats?: ?VatFacility,
- * terminal?: ?TerminalFacility, debugState?: boolean,
+ * terminal?: ?TerminalFacility, debugger?: boolean,
  * args?: Array<BaseFabricValue>, argv?: Array<string>,
  * env?: object|Map<string, string>, intrinsics?: FabricIntrinsics }}
  * TypeStandardOptions What {@link StandardImports.of} is given, each
@@ -45,7 +45,7 @@ export class StandardImports {
    * the host has, and `args`, `argv`, and `env`, each if it is given.
    *
    * @param {object} [options] What the host supplies: `stdout`, `stderr`,
-   *   `stdin`, `terminal`, and `debugState`, as `BuiltIns.makeHostObjects()`
+   *   `stdin`, `terminal`, and `debugger`, as `BuiltIns.makeHostObjects()`
    *   takes them; `fileSystem`, the file opener a vat's file system opens
    *   files with (see `FabricFileSystem`), or `null` (the default) for no
    *   file system; `vats`, the vat maker a vat's `vats` makes vats with

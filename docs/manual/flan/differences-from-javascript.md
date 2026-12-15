@@ -803,6 +803,20 @@ mock `stdout`, or nothing at all.
 Defined in: [The global environment](../runtime/README.md#the-global-environment),
 [Import sources](../runtime/imports.md), [The grant](../runtime/imports.md#the-grant).
 
+### `debugger` is a capability, not a statement
+
+In JavaScript, `debugger` is a reserved word, and the statement `debugger;`
+pauses the program there when a debugger is attached. In Flan, `debugger` is
+an ordinary name, which `fvi` and `flan` grant to the program they run, bound
+to an object that shows a value with its objects' private state:
+`debugger.inspect(value)`, named after Node.js's `util.inspect()`, gives it
+as a `string`.
+
+Why: object capabilities. An object's state is its own, so a value which
+reveals it is authority, which a program has only as it is granted it.
+
+Defined in: [`debugger`](../runtime/debugger.md).
+
 ### Imports are at the top of a program
 
 A JavaScript `import` is hoisted, and `import()` loads a module as the

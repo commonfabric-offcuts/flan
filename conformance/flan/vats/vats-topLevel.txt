@@ -2,8 +2,8 @@
 # A vat made from a top-level program (`flanCode.parse(..., form:
 # @topLevel)`, a program as `fvi` runs one) writes its own results. Its
 # grant must have `resultFile`, the output stream they are written to, and
-# `format`, the format they are written in (a data format, or
-# `debugState`), and may have `print`, the keyword arguments `write` is
+# `format`, the format they are written in (a data format, such as
+# `debugger.format`), and may have `print`, the keyword arguments `write` is
 # given; the rest of it the program takes through the names it uses free.
 # Its face has one method, `run`, which runs the program against a value
 # (bound under the name `item:` gives) or against none, writing each result
@@ -182,13 +182,13 @@ $ flan --eval 'vats.make(dataFormats.flanCode.parse("[\"a\", true]", form: @topL
 ]
 --
 
-# The format may be `debugState`, which shows objects' state.
+# The format may be `debugger.format`, which shows objects' state.
 
 state.flan:
 const v = vats.make(dataFormats.flanCode.parse(
   "class P { unused const x = 3 }\nnew P()", form: @topLevel))
 const f = v.init(
-  { resultFile: stdout, format: debugState, print: { layout: @compact } })
+  { resultFile: stdout, format: debugger.format, print: { layout: @compact } })
 f.run()
 --
 
