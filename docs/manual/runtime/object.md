@@ -83,10 +83,10 @@ messages.
   name.
 
 ```console
-$ flan --eval '[stdout.type, stderr.type, stdout.iota.sequence < 0, stdout.iota.name]'
+$ flan --eval '[stdout instanceof Object, stderr instanceof Object, stdout.iota.sequence < 0, stdout.iota.name]'
 [
-  @object,
-  @object,
+  true,
+  true,
   true,
   "stdout"
 ]

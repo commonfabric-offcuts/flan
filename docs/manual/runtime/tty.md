@@ -48,9 +48,9 @@ Flan, are each vat's own, made the first time a program of the vat imports
 `resolvePalette`.
 
 ```console
-$ flan --eval 'import { tty: t } from core:; [t.type, t.keys(), tty.defaultPalettes.keys()]'
+$ flan --eval 'import { tty: t } from core:; [t.class.name, t.keys(), tty.defaultPalettes.keys()]'
 [
-  @record,
+  @Record,
   [
     @defaultPalettes,
     @modeOf,

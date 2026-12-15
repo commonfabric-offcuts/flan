@@ -9,10 +9,11 @@ fvj1:[{"/quote@1":1}]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.length; it[0].type.string; it[0].tag.string' < value.fvj1
-"array"
+  'it.class.name.string; it.length; it[0].class.name.string; it[0].tag.string' \
+  < value.fvj1
+"Array"
 1
-"pickle"
+"Pickle"
 "quote@1"
 --
 

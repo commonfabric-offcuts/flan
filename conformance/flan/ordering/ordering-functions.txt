@@ -20,7 +20,7 @@ four.flan:
 [intrinsics."infix :<:"(2, 2), intrinsics."infix :<=:"(2, 2), intrinsics."infix :>:"(2, 2), intrinsics."infix :>=:"(2, 2)]
 [intrinsics."infix :<:"("a", 1), intrinsics."infix :<=:"("a", 1), intrinsics."infix :>:"("a", 1), intrinsics."infix :>=:"("a", 1)]
 [intrinsics."infix :<:"(1, "a"), intrinsics."infix :<=:"(1, "a"), intrinsics."infix :>:"(1, "a"), intrinsics."infix :>=:"(1, "a")]
-intrinsics."infix :<:"(1, 2).type
+intrinsics."infix :<:"(1, 2).class.name
 --
 
 $ fvi --no-read --write-format=compact --load-from=four.flan
@@ -29,7 +29,7 @@ $ fvi --no-read --write-format=compact --load-from=four.flan
 [false,true,false,true]
 [false,false,true,true]
 [true,true,false,false]
-@boolean
+@Boolean
 --
 
 #

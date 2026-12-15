@@ -80,7 +80,7 @@ export class Mode {
 
   /**
    * @type {ReadonlyArray<Mode>} The standard modes: every write format and
-   * layout, and the hashes and the type.
+   * layout, and the hashes and the class's name.
    */
   static ALL = Object.freeze([
     new Mode('fval1', ['--write-format=fval1'], null,
@@ -108,8 +108,8 @@ export class Mode {
       'it.hash(@sha256)', '`it.hash(@sha256)`, compact'),
     new Mode('hash-flan', ['--write-format=compact'], 'it.hash(@flan)',
       '`it.hash(@flan)`, compact'),
-    new Mode('type', ['--write-format=compact'], 'it.type',
-      '`it.type`, compact')
+    new Mode('class', ['--write-format=compact'], 'it.class.name',
+      '`it.class.name`, compact')
   ]);
 
   /**

@@ -41,8 +41,8 @@ $ fvi --no-read --write-format=debug:compact 'fn zero() => 7; zero(...[], ...[])
 # calls apply to a call.
 #
 
-$ fvi --no-read --write-format=debug:compact 'fn zero() => 7; zero().type; zero() + 1'
-@int
+$ fvi --no-read --write-format=debug:compact 'fn zero() => 7; zero().class.name; zero() + 1'
+@Int
 8
 --
 
@@ -248,8 +248,8 @@ $ fvi --no-read --write-format=debug:compact 'fn zero() => 7; zero(...[])'
 7
 --
 
-$ fvi --no-read --write-format=debug:compact 'fn zero() => 7; zero(...[]).type; zero(...[[]][0])'
-@int
+$ fvi --no-read --write-format=debug:compact 'fn zero() => 7; zero(...[]).class.name; zero(...[[]][0])'
+@Int
 7
 --
 

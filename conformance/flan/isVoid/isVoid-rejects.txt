@@ -37,10 +37,10 @@ exit 2
 
 #
 # A test ends its operand's postfix forms: `.`, `[`, or `(` after it
-# needs parentheses (`(x?).type`).
+# needs parentheses (`(x?).class.name`).
 #
 
-$ fvi --no-read 'const x = 1; x?.type'
+$ fvi --no-read 'const x = 1; x?.class.name'
 --
 stderr:
 program:1:16: Cannot use `.` after a `?` test without parentheses.

@@ -299,10 +299,10 @@ describe('while', () => {
 
   test('a `while` is an operand only in parentheses', () => {
     expect(messageOf(
-      () => FlanParser.parseExpression('while (false) {}.type'),
+      () => FlanParser.parseExpression('while (false) {}.class'),
       FlanSyntaxError))
       .toBe('1:17: Cannot use a `while` as an operand without parentheses.');
-    expect(run('(while (true) { break 4 }).type == @int')).toBe(true);
+    expect(run('(while (true) { break 4 }).class.name == @Int')).toBe(true);
   });
 
   test('`while`, `break`, and `continue` are reserved', () => {

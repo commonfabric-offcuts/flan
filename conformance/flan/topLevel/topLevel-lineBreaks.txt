@@ -40,7 +40,7 @@ newExpressions.flan:
 it[@b]
 ["b"]
 it.size
-(1).type
+(1).class.name
 it.size
 --
 
@@ -48,7 +48,7 @@ $ fvi --write-format=compact --load-from=newExpressions.flan < value.fval
 "xy"
 ["b"]
 2
-@int
+@Int
 2
 --
 
@@ -145,7 +145,7 @@ it.size // The size.
 /* A block
    comment. */
 it /* spans
-lines */ .type
+lines */ .class.name
 it[@a] /* one line */ .length
 
 // Trailing comment.
@@ -153,7 +153,7 @@ it[@a] /* one line */ .length
 
 $ fvi --write-format=compact --load-from=comments.flan < value.fval
 2
-@record
+@Record
 2
 --
 
@@ -163,14 +163,14 @@ $ fvi --write-format=compact --load-from=comments.flan < value.fval
 #
 
 mixed.flan:
-it.size; it.type
+it.size; it.class.name
 it[@b];
 it[@a]; it[@b].length;
 --
 
 $ fvi --write-format=compact --load-from=mixed.flan < value.fval
 2
-@record
+@Record
 "xy"
 [1,2]
 2
@@ -181,12 +181,12 @@ $ fvi --write-format=compact --load-from=mixed.flan < value.fval
 #
 
 crlf.txt: values
-"it.size\r\nit.type\rit[\"b\"]\r\n"
+"it.size\r\nit.class.name\rit[\"b\"]\r\n"
 --
 
 $ fvi --write-format=compact --load-from=crlf.txt < value.fval
 2
-@record
+@Record
 "xy"
 --
 

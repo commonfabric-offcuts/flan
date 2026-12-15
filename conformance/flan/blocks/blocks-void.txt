@@ -42,10 +42,10 @@ $ fvi --no-read --write-format=compact '{ void }; { void; => 3 }'
 # produces `void` is.
 #
 
-$ fvi --no-read 'void.type'
+$ fvi --no-read 'void.class.name'
 --
 stderr:
-program:1:1-9: Cannot use an expression which produces `void` as the receiver of a getter call.
+program:1:1-10: Cannot use an expression which produces `void` as the receiver of a getter call.
 --
 exit 1
 

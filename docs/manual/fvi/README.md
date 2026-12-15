@@ -599,17 +599,17 @@ page): `[1, 2].length` yields `2` once per value read, and nothing at all when
 the input holds no values.
 
 ```console
-$ fvi 'it.type; it.length' <<<'[1, 2] "abc"'
-@array
+$ fvi 'it.class.name; it.length' <<<'[1, 2] "abc"'
+@Array
 2
-@string
+@String
 3
 ```
 
 An argument of `--` marks the end of options: whatever follows it is taken as
 the expression and then its arguments, even if it begins with `-`. So a
 program which begins with `-` follows `--` (see the
-[synopsis](#synopsis)); one which begins otherwise, such as `(-42).type`,
+[synopsis](#synopsis)); one which begins otherwise, such as `(-42).class`,
 needs none.
 
 An expression that fails on a value (a key of the wrong type, a `void` where a
@@ -640,12 +640,12 @@ suffix `.flan` by convention; `fvi` does not check it.
 <!-- examples: skip: reads files the page does not provide -->
 ```console
 $ cat prog.flan
-// The type of each value, then the arguments.
-it.type
+// The class of each value, then the arguments.
+it.class.name
 args
 
 $ fvi --write-format=compact --load-from=prog.flan a --b <<<'[1, 2]'
-@array
+@Array
 ["a","--b"]
 ```
 

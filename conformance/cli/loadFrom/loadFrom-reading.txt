@@ -12,7 +12,7 @@ prog.flan:
 // The type of each value, then the arguments.
 
 
-it.type
+it.class.name
 args
 --
 
@@ -26,23 +26,23 @@ literal.flan:
 #
 
 $ fvi --write-format=compact --load-from=prog.flan a --b < value.fval
-@array
+@Array
 ["a","--b"]
-@string
+@String
 ["a","--b"]
 --
 
 $ fvi --load-from=prog.flan --write-format=compact -- --a < value.fval
-@array
+@Array
 ["--a"]
-@string
+@String
 ["--a"]
 --
 
 $ fvi --load-from=prog.flan --write-format=compact < value.fval
-@array
+@Array
 []
-@string
+@String
 []
 --
 
@@ -63,7 +63,7 @@ $ fvi --no-read --arg-format=fval1 --write-format=compact \
 --
 
 $ fvi --read-value='{ a: 1 }' --write-format=compact --load-from=prog.flan z
-@record
+@Record
 ["z"]
 --
 
@@ -73,7 +73,7 @@ $ fvi --read-value='{ a: 1 }' --write-format=compact --load-from=prog.flan z
 #
 
 bad.flan:
-it.type
+it.class.name
 it[
 --
 

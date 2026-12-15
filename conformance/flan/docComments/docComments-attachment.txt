@@ -164,14 +164,14 @@ allDocs.flan:
 let docs = []
 
 fn walk(v) {
-  if (v.type == @pickle) {
+  if (v instanceof Pickle) {
     walk(v.payload)
-  } else if (v.type == @record) {
+  } else if (v instanceof Record) {
     if (v[@doc]?) {
       docs = [...docs, v[@doc]]
     }
     v.forEach(fn (-, x) { walk(x) })
-  } else if (v.type == @array) {
+  } else if (v instanceof Array) {
     v.forEach(fn (-, x) { walk(x) })
   }
 }

@@ -14,11 +14,11 @@ array.fval:
 #
 
 $ fvi --write-format=compact \
-  'it.length; it."get length"(); it.type; it."get type"()' \
+  'it.length; it."get length"(); it.class.name; it."get type"()' \
   < array.fval
 3
 3
-@array
+@Array
 @array
 --
 

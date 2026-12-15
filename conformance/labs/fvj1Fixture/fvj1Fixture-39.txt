@@ -9,9 +9,9 @@ fvj1:[{"/hole":3}]
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.length; it[0] ?? @hole; it[2] ?? @hole; it.size' < \
+  'it.class.name.string; it.length; it[0] ?? @hole; it[2] ?? @hole; it.size' < \
   value.fvj1
-"array"
+"Array"
 3
 @hole
 @hole

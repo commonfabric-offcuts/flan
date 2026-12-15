@@ -11,9 +11,9 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.type; it.length; it.size; it[0]; it[0]; it[0]; it[1]; it[2]' \
+  'it.class.name; it.length; it.size; it[0]; it[0]; it[0]; it[1]; it[2]' \
   < value-1.fval
-@blob
+@Blob
 9
 9
 16
@@ -51,9 +51,9 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.type; it.length; it.size; it[0]; it[1]; it[2]; it[3]' \
+  'it.class.name; it.length; it.size; it[0]; it[1]; it[2]; it[3]' \
   < value-2.fval
-@blob
+@Blob
 4
 4
 171

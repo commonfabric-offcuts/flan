@@ -213,7 +213,7 @@ program:1:11: Cannot use `const` except to begin a statement.
 --
 exit 2
 
-$ fvi --no-read 'const.type'
+$ fvi --no-read 'const.class.name'
 --
 stderr:
 program:1:6: Unexpected token `.`; expected an identifier.

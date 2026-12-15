@@ -17,7 +17,7 @@
  *   the same format joined into one command's top-level program. A fragment
  *   at a path becomes an expression writing the accessed node as FVJ1 and
  *   expecting the fragment's text (method 2 of `value-probes.md`); a special
- *   form becomes type, length, size, tag, and hole checks, as the
+ *   form becomes class, length, size, tag, and hole checks, as the
  *   translation table in `conformance/README.md` lays out, written compact.
  *   Last comes the re-encode
  *   step: a command writing the value as FVJ1 and expecting `canonical`
@@ -399,7 +399,7 @@ function probeChecksOf(entry, notes) {
 
     switch (kind) {
       case 'array': {
-        lines.push({ expr: `${expr}.type.string`, value: '"array"' });
+        lines.push({ expr: `${expr}.class.name.string`, value: '"Array"' });
         lines.push({ expr: `${expr}.length`, value: `${n}` });
         arrayLengths.set(expr, n);
         break;
@@ -413,7 +413,7 @@ function probeChecksOf(entry, notes) {
         const tagOwner = (path.length === 0)
           ? null
           : pickleTags.get(JSON.stringify(path.slice(0, -1))) ?? null;
-        lines.push({ expr: `${expr}.type.string`, value: '"record"' });
+        lines.push({ expr: `${expr}.class.name.string`, value: '"Record"' });
 
         if ((tagOwner === 'Error@1') && (field === 'extras')) {
           // The payload record holds the named fields as written on the wire
@@ -449,7 +449,7 @@ function probeChecksOf(entry, notes) {
       // `instance` is the fixture's own name for a pickle.
       case 'instance':
       case 'unknown': {
-        lines.push({ expr: `${expr}.type.string`, value: '"pickle"' });
+        lines.push({ expr: `${expr}.class.name.string`, value: '"Pickle"' });
         lines.push({ expr: `${expr}.tag.string`, value: stringLiteral(n) });
         break;
       }

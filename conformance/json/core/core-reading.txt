@@ -21,14 +21,14 @@ $ fvi --read-format=json < value-1.json
 --
 
 $ fvi --read-format=json --write-format=compact \
-  'it.type; it[@a][0].type; it[@a][1]; it[@a][2]; it[@b]; it[@c].type; it.size' \
+  'it.class.name; it[@a][0].class.name; it[@a][1]; it[@a][2]; it[@b]; it[@c].class.name; it.size' \
   < value-1.json
-@record
-@float
+@Record
+@Float
 2.5
 "xé"
 null
-@boolean
+@Boolean
 5
 --
 
@@ -45,10 +45,10 @@ $ fvi --read-format=json --write-format=compact < numbers.json
 [0.0,-0.0,1.0,-1.0,12345678901234567000.0,0.5,1000.0,1e-7,0.0]
 --
 
-$ fvi --read-format=json --write-format=compact 'it[0].type; it[4].type' \
+$ fvi --read-format=json --write-format=compact 'it[0].class.name; it[4].class.name' \
   < numbers.json
-@float
-@float
+@Float
+@Float
 --
 
 #

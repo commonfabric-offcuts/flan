@@ -123,14 +123,14 @@ it[@a]
 it[@b]
 ["c"]
 (it[@a]
-  .type)' <<<'{ a: 1, b: 2 }'
+  .class.name)' <<<'{ a: 1, b: 2 }'
 3
 1
 2
 [
   "c"
 ]
-@int
+@Int
 ```
 
 ## Programs in vats

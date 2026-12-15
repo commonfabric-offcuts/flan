@@ -47,8 +47,8 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < values.fval
 #
 
 $ fvi --no-read --write-format=compact \
-  '(1).hash(@flan).type; (1).hash(@flan).tag; (1).hash(@flan).blob.length'
-@hash
+  '(1).hash(@flan).class.name; (1).hash(@flan).tag; (1).hash(@flan).blob.length'
+@Hash
 @flan
 32
 --

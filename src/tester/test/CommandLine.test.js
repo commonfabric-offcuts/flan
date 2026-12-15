@@ -44,11 +44,11 @@ describe('recognize()', () => {
 
   test('joins a continued command as the shell does', () => {
     const c = recognized(
-      'fvi --write-format=compact \\\n  \'it.type; it.size\' \\\n'
+      'fvi --write-format=compact \\\n  \'it.class; it.size\' \\\n'
       + '  "x\\\ny" < va\\\nlue.txt \\\n  | quote');
 
     expect(c.args).toStrictEqual(
-      ['--write-format=compact', 'it.type; it.size', 'xy']);
+      ['--write-format=compact', 'it.class; it.size', 'xy']);
     expect(c.stdinFile).toBe('value.txt');
     expect(c.quoted).toBe(true);
   });

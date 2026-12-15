@@ -11,14 +11,14 @@ value-1.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.type; it.unit; it.unit.type; it.unit.string; it.value; it.value.type' \
+  'it.class.name; it.unit; it.unit.class.name; it.unit.string; it.value; it.value.class.name' \
   < value-1.fval
-@quant
+@Quant
 @durationNsec
-@symbol
+@Symbol
 "durationNsec"
 123123456
-@int
+@Int
 --
 
 $ fvi it.tag < value-1.fval
@@ -85,11 +85,11 @@ value-2.fval:
 #quant [a.b@2: -0.0]
 --
 
-$ fvi --write-format=compact 'it.unit; it.value; it.value.type' \
+$ fvi --write-format=compact 'it.unit; it.value; it.value.class.name' \
   < value-2.fval
 @a.b@2
 -0.0
-@float
+@Float
 --
 
 #
@@ -100,9 +100,9 @@ value-3.fval:
 #quant [x: nan]
 --
 
-$ fvi --write-format=compact 'it.unit; it.value; it.value.type' \
+$ fvi --write-format=compact 'it.unit; it.value; it.value.class.name' \
   < value-3.fval
 @x
 nan
-@float
+@Float
 --

@@ -28,7 +28,7 @@ chapter specifies them. The additions:
   evaluation binds its own names beside the imports, as `fvi` binds `it` to
   the value read.
 * **Parentheses.** `(` expression `)` is an expression, which a getter call
-  or any of the other forms may follow: `(1).type`, `(it[@a]).length`.
+  or any of the other forms may follow: `(1).class`, `(it[@a]).length`.
 * **Quoted member names.** The name after a `.` may be a quoted string, as a
   record key may: `it."length"` is `it.length`, and a name which is not an
   identifier is written this way.
@@ -125,7 +125,7 @@ chapter specifies them. The additions:
   binary operator. In FVAL1, `!` and `~` are not tokens, and a sign which is
   not directly before a number is an invalid number.
 * **Statements.** Several statements, one per line or separated by `;`,
-  are evaluated in order: `it.type; it.length`. A statement is an
+  are evaluated in order: `it.class; it.length`. A statement is an
   expression, a declaration, or a function statement. In a top-level
   program and in a block, a line break outside every delimiter and comment
   ends a statement, as the [top-level

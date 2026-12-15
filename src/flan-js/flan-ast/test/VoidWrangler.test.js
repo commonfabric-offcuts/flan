@@ -212,8 +212,8 @@ describe('`??` in an expression', () => {
   test('binds looser than what follows an expression', () => {
     expect(run('intrinsics.iota().name ?? [1, 2].length')?.value).toBe(2n);
     expect(run('(intrinsics.iota().name ?? [1, 2]).length')?.value).toBe(2n);
-    expect(run('1 ?? 2 .type')?.value).toBe(1n);
-    expect(run('(1 ?? 2).type')?.typeName).toBe('symbol');
+    expect(run('1 ?? 2 .class')?.value).toBe(1n);
+    expect(run('(1 ?? 2).class.name')?.typeName).toBe('symbol');
   });
 
   test('is allowed wherever an expression is', () => {

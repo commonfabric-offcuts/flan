@@ -19,7 +19,7 @@ import { WhitespaceTokenizer } from '#p/WhitespaceTokenizer';
  * A number token is scanned greedily and then classified (a `+` or `-`
  * being part of one only as its leading sign or its exponent's, so that any
  * other sign ends it, and a `.` being part of one only where a digit directly
- * follows it, so that `1.type` is `1`, `.`, and `type`, and `0..3` is `0`,
+ * follows it, so that `1.class` is `1`, `.`, and `class`, and `0..3` is `0`,
  * `..`, and `3`); one that is not a valid integer or float still comes back
  * as a `number` token, with a `null` value, so that the parser can report it
  * in whatever way fits the context (a bad number where a value is expected,
@@ -288,7 +288,7 @@ export class ValueTokenizer extends BaseTokenizer {
   /**
    * Scans a maximal run of the characters that can be in a number, other
    * than a sign: word characters, and each `.` which a digit directly
-   * follows. A `.` followed by anything else ends the run, so that `1.type`
+   * follows. A `.` followed by anything else ends the run, so that `1.class`
    * is `1` and then a getter call, and `0..3` is `0`, `..`, and `3`. The
    * `.` is checked by peeking rather than in a regex, since a run regex
    * resumes at the start of each chunk of input, with no sight of what

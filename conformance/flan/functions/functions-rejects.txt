@@ -247,7 +247,7 @@ program:1:16: Cannot use a `=>` after `return`: write `return <value>`.
 --
 exit 2
 
-$ fvi --no-read 'fn () { return.type }'
+$ fvi --no-read 'fn () { return.class.name }'
 --
 stderr:
 program:1:15: Cannot use a `return` as an operand without parentheses.

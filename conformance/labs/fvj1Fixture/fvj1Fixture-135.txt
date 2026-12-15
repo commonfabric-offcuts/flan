@@ -9,15 +9,15 @@ fvj1:{"/Link@1":{"/quote":{"/quote":{"/Link@1":{"id":"x"}}}}}
 --
 
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.type.string; it.tag.string; it.payload.type.string; it.payload.size; it.payload["/quote"].type.string; it.payload["/quote"].size; it.payload["/quote"]["/Link@1"].type.string; it.payload["/quote"]["/Link@1"].size' \
+  'it.class.name.string; it.tag.string; it.payload.class.name.string; it.payload.size; it.payload["/quote"].class.name.string; it.payload["/quote"].size; it.payload["/quote"]["/Link@1"].class.name.string; it.payload["/quote"]["/Link@1"].size' \
   < value.fvj1
-"pickle"
+"Pickle"
 "Link@1"
-"record"
+"Record"
 1
-"record"
+"Record"
 1
-"record"
+"Record"
 1
 --
 

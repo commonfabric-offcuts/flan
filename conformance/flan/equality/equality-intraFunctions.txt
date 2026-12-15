@@ -13,11 +13,11 @@
 # arguments.
 #
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix =="(1, 1); intrinsics."infix !="(1, 1); intrinsics."infix =="(1, 1).type; intrinsics."infix !="("a", "b").type'
+$ fvi --no-read --write-format=compact 'intrinsics."infix =="(1, 1); intrinsics."infix !="(1, 1); intrinsics."infix =="(1, 1).class.name; intrinsics."infix !="("a", "b").class.name'
 true
 false
-@boolean
-@boolean
+@Boolean
+@Boolean
 --
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix =="("a", "a"); intrinsics."infix =="(...[2, 2]); intrinsics."infix !="(...[2], 3)'
@@ -112,7 +112,7 @@ methods.flan:
 [nan."op =="(nan), (-0.0)."op =="(0.0), (0.0)."op =="(0.0)]
 [#0x[01]."op =="(#0x[01]), #0x[h: 01]."op =="(#0x[h: 01]), #quant[u: 1]."op =="(#quant[u: 2])]
 [stdin."op =="(stdin), stdin.iota."op =="(stdin.iota), stdout."op =="(stderr)]
-[(1)."op =="(1).type]
+[(1)."op =="(1).class.name]
 --
 
 $ fvi --no-read --write-format=compact --load-from=methods.flan
@@ -122,7 +122,7 @@ $ fvi --no-read --write-format=compact --load-from=methods.flan
 [false,true,true]
 [true,true,false]
 [true,true,false]
-[@boolean]
+[@Boolean]
 --
 
 #

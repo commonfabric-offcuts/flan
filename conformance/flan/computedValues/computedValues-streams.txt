@@ -9,19 +9,19 @@ values.fval:
 #T@1(null)
 --
 
-$ fvi --write-format=compact '{ n: (it.type), v: (it) }' < values.fval
-{n:@array,v:[1,2]}
-{n:@string,v:"abc"}
-{n:@pickle,v:#T@1(null)}
+$ fvi --write-format=compact '{ n: (it.class.name), v: (it) }' < values.fval
+{n:@Array,v:[1,2]}
+{n:@String,v:"abc"}
+{n:@Pickle,v:#T@1(null)}
 --
 
-$ fvi --write-format=compact '[(it), hole * (2)][0]; { (it.type.string): 1 }' < values.fval
+$ fvi --write-format=compact '[(it), hole * (2)][0]; { (it.class.name.string): 1 }' < values.fval
 [1,2]
-{array:1}
+{Array:1}
 "abc"
-{string:1}
+{String:1}
 #T@1(null)
-{pickle:1}
+{Pickle:1}
 --
 
 lengths.fval:

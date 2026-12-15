@@ -13,11 +13,11 @@
 # arguments.
 #
 
-$ fvi --no-read --write-format=compact 'intrinsics."infix :==:"(1, 1); intrinsics."infix :!=:"(1, 1); intrinsics."infix :==:"(1, 1).type; intrinsics."infix :!=:"("a", 1).type'
+$ fvi --no-read --write-format=compact 'intrinsics."infix :==:"(1, 1); intrinsics."infix :!=:"(1, 1); intrinsics."infix :==:"(1, 1).class.name; intrinsics."infix :!=:"("a", 1).class.name'
 true
 false
-@boolean
-@boolean
+@Boolean
+@Boolean
 --
 
 $ fvi --no-read --write-format=compact 'intrinsics."infix :==:"([1], [1]); intrinsics."infix :==:"(...[2, 2]); intrinsics."infix :!=:"(...[2], 3)'
@@ -128,7 +128,7 @@ method.flan:
 [#0x[01]."op :==:"(#0x[01]), #base64[h: AQ]."op :==:"(#base64[h: AQ]), #quant[u: 1]."op :==:"(#quant[u: 1.0]), #T@1(1)."op :==:"(#T@1(1))]
 [stdin."op :==:"(stdin), stdin."op :==:"(stdout), stdin.iota."op :==:"(stdin.iota), intrinsics.iota()."op :==:"(intrinsics.iota())]
 [(1)."op :==:"("x"), (1)."op :==:"(1.0), [1]."op :==:"({}), stdin."op :==:"(stdin.iota), intrinsics.iota()."op :==:"(1)]
-(1)."op :==:"(1).type
+(1)."op :==:"(1).class.name
 --
 
 $ fvi --no-read --write-format=compact --load-from=method.flan
@@ -138,7 +138,7 @@ $ fvi --no-read --write-format=compact --load-from=method.flan
 [true,true,false,true]
 [true,false,true,false]
 [false,false,false,false,false]
-@boolean
+@Boolean
 --
 
 #

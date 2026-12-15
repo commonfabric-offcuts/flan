@@ -162,9 +162,9 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
   details.
 
 ```console
-$ flan --eval '[1 .type, hole * [1, 2].length, "x"]'
+$ flan --eval '[1 .class.name, hole * [1, 2].length, "x"]'
 [
-  @int,
+  @Int,
   hole * 2,
   "x"
 ]

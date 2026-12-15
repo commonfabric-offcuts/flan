@@ -310,10 +310,10 @@ program:1:1-6: Cannot call `."op -"()` on a value of type `boolean`.
 --
 exit 1
 
-$ fvi --no-read -- '- 1 .type'
+$ fvi --no-read -- '- 1 .class.name'
 --
 stderr:
-program:1:1-9: Cannot call `."op -"()` on a value of type `symbol`.
+program:1:1-15: Cannot call `."op -"()` on a value of type `symbol`.
 --
 exit 1
 

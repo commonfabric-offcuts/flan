@@ -403,18 +403,20 @@ converter writes:
     (encode the node and compare texts), which relies on the FVJ1 unit tests
     under `src/flan-js/codec-fvj1/test/` validating the writer apart from
     these cases, by pinning the canonical text of every type.
-  * `{"array": n}` becomes `.type.string` expecting `"array"` and `.length`
-    expecting `n`; `{"record": n}` becomes `.type.string` expecting
-    `"record"` and `.size` expecting `n`; these are written compact.
+  * `{"array": n}` becomes `.class.name.string` expecting `"Array"` and
+    `.length` expecting `n`; `{"record": n}` becomes `.class.name.string`
+    expecting `"Record"` and `.size` expecting `n`; these are written
+    compact.
   * `{"holes": k}` at index `i` becomes
     <code>value<i>array</i>&#91;i&#93; ?? @hole</code> and
     <code>value<i>array</i>&#91;i + k - 1&#93; ?? @hole</code>, each
     expecting `@hole` (a bracket form gives `void` for a hole), written
     compact, and the array gets `.size` expecting its length minus its
     holes.
-  * `{"pickle": "T"}` and `{"unknown": "T"}` both become `.type.string`
-    expecting `"pickle"` and `.tag.string` expecting `"T"`, since a
-    pickle of a `labs` type and an unknown tag are the same thing here.
+  * `{"pickle": "T"}` and `{"unknown": "T"}` both become
+    `.class.name.string` expecting `"Pickle"` and `.tag.string` expecting
+    `"T"`, since a pickle of a `labs` type and an unknown tag are the same
+    thing here.
     The fields the fixture probes under a pickle map onto the pickle's
     payload: a `Link@1`'s `payload` is the payload; an unknown tag's `state`
     is the payload; a `Problematic@1`'s `tag`, `state`, and `error`, a

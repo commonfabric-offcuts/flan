@@ -40,7 +40,7 @@ program:1:1-2: Unbound variable: `it` (there is no input with `--no-read`).
 --
 exit 2
 
-$ fvi --no-read '[1].length; it.type'
+$ fvi --no-read '[1].length; it.class.name'
 --
 stderr:
 program:1:13-14: Unbound variable: `it` (there is no input with `--no-read`).

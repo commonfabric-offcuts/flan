@@ -67,12 +67,12 @@ $ fvi --write-format=jsonc < source.fval > out.jsonc; fvi --read-format=jsonc --
 # With no input.
 #
 
-$ fvi --no-read --write-format=json '[1.0, { a: "b" }]; "s".displayWidth.type.string'
+$ fvi --no-read --write-format=json '[1.0, { a: "b" }]; "s".displayWidth.class.name.string'
 [
   1,
   {
     "a": "b"
   }
 ]
-"int"
+"Int"
 --

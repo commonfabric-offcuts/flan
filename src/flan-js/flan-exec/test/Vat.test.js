@@ -382,7 +382,7 @@ describe('an expression which produces `void`', () => {
 
   test.each`
     text                               | message
-    ${'stdout.printStr("a").type'}     | ${'`stdout.printStr("a").type`: Cannot use an expression which produces `void` as the receiver of a getter call.'}
+    ${'stdout.printStr("a").class'}    | ${'`stdout.printStr("a").class`: Cannot use an expression which produces `void` as the receiver of a getter call.'}
     ${'(stdout.printStr("a"))[0]'}     | ${'`(stdout.printStr("a"))[0]`: Cannot use an expression which produces `void` as the receiver of a bracket form.'}
     ${'(fn f(x) => x)(stdout.printStr("a"))'} | ${'`stdout.printStr("a")`: Cannot use an expression which produces `void` as a call argument.'}
     ${'[stdout.printStr("a")]'}        | ${'`stdout.printStr("a")`: Cannot use an expression which produces `void` as a method argument.'}

@@ -351,7 +351,7 @@ describe('VatMaker', () => {
   test('grants an `iota` as a stand-in of the vat\'s own', () => {
     const iota       = new IotaFactory().makeIota();
     const { face }   =
-      make('=> [x.sequence < intrinsics.iota().sequence, x.type]',
+      make('=> [x.sequence < intrinsics.iota().sequence, x.class]',
         new FabricRecord([['x', iota]]));
     const result     = /** @type {FabricArray} */ (face);
 

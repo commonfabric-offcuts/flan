@@ -11,8 +11,8 @@ value-1.fval:
 [1, 2]
 --
 
-$ fvi --write-format=compact 'it.type; it.hash(@fid1)' < value-1.fval
-@array
+$ fvi --write-format=compact 'it.class.name; it.hash(@fid1)' < value-1.fval
+@Array
 #base64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY]
 --
 
@@ -65,21 +65,21 @@ stdin: program:1:1-11: Cannot call `.length()` on a value of type `array`.
 --
 exit 1
 
-$ fvi 'it.type()' < value-1.fval
+$ fvi 'it.class()' < value-1.fval
 --
 stderr:
-stdin: program:1:1-9: Cannot call `.type()` on a value of type `array`.
+stdin: program:1:1-10: Cannot call `.class()` on a value of type `array`.
 --
 exit 1
 
 $ fvi --write-format=compact \
-  'it[0].hash(@fid1); it . hash ( @fid1 ); it.hash(@fid1).tag; it.hash(@fid1).blob.length; it.hash(@fid1).type' \
+  'it[0].hash(@fid1); it . hash ( @fid1 ); it.hash(@fid1).tag; it.hash(@fid1).blob.length; it.hash(@fid1).class.name' \
   < value-1.fval
 #base64[fid1:Q0gOnpvIlZj2XX_nfwCzjpBD-hGK0Lh2ng3dvDoEX_c]
 #base64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY]
 @fid1
 32
-@hash
+@Hash
 --
 
 #

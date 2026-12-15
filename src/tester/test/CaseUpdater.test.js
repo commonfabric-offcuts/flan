@@ -99,7 +99,7 @@ describe('update()', () => {
       '--',
       '',
       '$ fvi --write-format=compact \\',
-      '  \'it.type; it.size\' \\',
+      '  \'it.class; it.size\' \\',
       '  < in.txt',
       '"array"',
       '2',

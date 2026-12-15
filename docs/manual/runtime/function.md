@@ -51,9 +51,9 @@ Besides [an object's](./object.md#methods):
   keyword spreads included (`f(1, ...: opts)`).
 
 ```console
-$ flan --eval '[errors.messageOf.type, errors.messageOf.iota.name, errors.messageOf.iota.sequence < 0]'
+$ flan --eval '[errors.messageOf.class.name, errors.messageOf.iota.name, errors.messageOf.iota.sequence < 0]'
 [
-  @object,
+  @Function,
   "messageOf",
   true
 ]

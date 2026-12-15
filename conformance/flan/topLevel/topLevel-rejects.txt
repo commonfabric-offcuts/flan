@@ -126,7 +126,7 @@ exit 2
 #
 
 sameLine.flan:
-it.size it.type
+it.size it.class.name
 --
 
 $ fvi --load-from=sameLine.flan < value.fval
@@ -137,7 +137,7 @@ sameLine.flan:1:9: Unexpected token `it`; expected an expression operator or end
 exit 2
 
 blockComment.flan:
-it.size /* c */ it.type
+it.size /* c */ it.class.name
 --
 
 $ fvi --load-from=blockComment.flan < value.fval
@@ -155,7 +155,7 @@ exit 2
 
 leadingSemicolon.flan:
 it.size
-; it.type
+; it.class.name
 --
 
 $ fvi --load-from=leadingSemicolon.flan < value.fval
@@ -168,7 +168,7 @@ exit 2
 emptyElement.flan:
 it.size;
 ;
-it.type
+it.class.name
 --
 
 $ fvi --load-from=emptyElement.flan < value.fval
@@ -208,7 +208,7 @@ exit 2
 
 parenList.flan:
 (it.size
-it.type)
+it.class.name)
 --
 
 $ fvi --load-from=parenList.flan < value.fval

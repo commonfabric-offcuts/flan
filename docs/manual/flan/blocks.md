@@ -118,8 +118,8 @@ rules together:
   of such a form may be on separate lines.
 * **Not an operand.** Such a form ends the expression it begins: nothing may
   follow it in the expression, and no operator may take it as an operand,
-  unless it is in parentheses. `if (c) { => 1 }.type` and
-  `1 == if (c) { => 1 }` are syntax errors; `(if (c) { => 1 }).type` is
+  unless it is in parentheses. `if (c) { => 1 }.class` and
+  `1 == if (c) { => 1 }` are syntax errors; `(if (c) { => 1 }).class` is
   not. It may stand wherever an expression may otherwise: as a statement, a
   `const` value, a block's result, an argument, an array element, or a
   record value.
@@ -155,10 +155,10 @@ $ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length
 if (n > 2) { => @long } else { => @short }
 if (n == 1) { => @one } else if (n == 3) { => @three } else { => @other }
 if (false) { => 1 }
-[if (true) { => 1 } else { => 2 }, (if (false) {} else { => 3 }).type]'
+[if (true) { => 1 } else { => 2 }, (if (false) {} else { => 3 }).class.name]'
 @long
 @three
-[1,@int]
+[1,@Int]
 
 $ flan --eval 'if (1) { => 2 }'
 program:1:5: If test must be a value of type `boolean`; got `int`.
@@ -395,10 +395,10 @@ The syntax errors of blocks and control flow, each with where it is located. See
   its statement) there. Located at the `else`.
 * ``Cannot use an `if` as an operand without parentheses.`` -- An
   [`if`](#if) with an access or a binary operator after it, or as
-  the operand of an operator (`if (c) { => 1 }.type`,
+  the operand of an operator (`if (c) { => 1 }.class`,
   `1 == if (c) { => 1 }`, `!if (c) { => true }`): an `if` ends the expression
   it begins, and is an operand only in parentheses,
-  `(if (c) { => 1 }).type`. Located at what follows the `if`, or, for an
+  `(if (c) { => 1 }).class`. Located at what follows the `if`, or, for an
   operator before it, at the `if`.
 * ``Cannot use a `block` as an operand without parentheses.`` -- The same,
   for a [`block`](#named-blocks-and-break), which likewise ends

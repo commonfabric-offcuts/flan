@@ -119,11 +119,11 @@ beforeAll(async () => {
 describe('variables', () => {
   test('binds `it` to each value read', () => {
     const result = run(
-      ['--read-from=in.fval', '--write-format=compact', 'it.type; it'],
+      ['--read-from=in.fval', '--write-format=compact', 'it.class.name; it'],
       { 'in.fval': '[1] "a"' });
 
     expect(result).toStrictEqual(
-      { status: 0, stdout: '@array\n[1]\n@string\n"a"\n', stderr: '' });
+      { status: 0, stdout: '@Array\n[1]\n@String\n"a"\n', stderr: '' });
   });
 
   test('is a usage error for an unbound variable, naming the first in source order', () => {
@@ -198,8 +198,8 @@ describe('variables', () => {
   });
 
   test('keeps the reserved words as literals', () => {
-    expect(run(['--no-read', '--write-format=compact', 'true.type; null.type; nan.type']))
-      .toStrictEqual({ status: 0, stdout: '@boolean\n@null\n@float\n', stderr: '' });
+    expect(run(['--no-read', '--write-format=compact', 'true.class.name; null.class.name; nan.class.name']))
+      .toStrictEqual({ status: 0, stdout: '@Boolean\n@Null\n@Float\n', stderr: '' });
   });
 });
 
@@ -213,7 +213,7 @@ describe('--no-read', () => {
 
   test('is a usage error for an expression which mentions `it`', () => {
     /** @type {Array<[string, number]>} */
-    const cases = [['it', 1], ['[1].length; it.type', 13], ['(it)', 2]];
+    const cases = [['it', 1], ['[1].length; it.class.name', 13], ['(it)', 2]];
 
     for (const [expression, column] of cases) {
       const result = run(['--no-read', expression]);
@@ -1380,17 +1380,17 @@ describe('--write-format', () => {
 });
 
 describe('`args`, `argv`, and `env`', () => {
-  const TYPES = '[args.type, argv.type, env.type]';
+  const CLASSES = '[args.class.name, argv.class.name, env.class.name]';
 
   test('are granted in every mode', () => {
     const files = { 'in.fval': '1 2' };
 
-    expect(run(['--read-from=in.fval', '--write-format=compact', TYPES], files).stdout)
-      .toBe('[@array,@array,@record]\n[@array,@array,@record]\n');
-    expect(run(['--read-from=in.fval', '--read-format=fval1:whole-file', '--write-format=compact', TYPES],
-      { 'in.fval': '1' }).stdout).toBe('[@array,@array,@record]\n');
-    expect(run(['--read-value=1', '--write-format=compact', TYPES]).stdout)
-      .toBe('[@array,@array,@record]\n');
+    expect(run(['--read-from=in.fval', '--write-format=compact', CLASSES], files).stdout)
+      .toBe('[@Array,@Array,@Record]\n[@Array,@Array,@Record]\n');
+    expect(run(['--read-from=in.fval', '--read-format=fval1:whole-file', '--write-format=compact', CLASSES],
+      { 'in.fval': '1' }).stdout).toBe('[@Array,@Array,@Record]\n');
+    expect(run(['--read-value=1', '--write-format=compact', CLASSES]).stdout)
+      .toBe('[@Array,@Array,@Record]\n');
     expect(run(['--no-read', '--write-format=compact', 'args', 'x']).stdout)
       .toBe('["x"]\n');
   });
@@ -1417,7 +1417,7 @@ describe('`args`, `argv`, and `env`', () => {
       { B: 'bee', A: 'ay' });
 
     expect(result.stdout).toBe('{A:"ay",B:"bee"}\n"bee"\n');
-    expect(run(['--no-read', 'env.type']).stdout).toBe('@record\n');
+    expect(run(['--no-read', 'env.class.name']).stdout).toBe('@Record\n');
   });
 
   test('has `args`: the arguments after the expression, options included', () => {
@@ -1565,18 +1565,18 @@ describe('--load-from', () => {
 
   test('loads the program from a file, every non-option argument an arg', () => {
     const files = {
-      'prog.flan': 'it.type\nargs\n',
+      'prog.flan': 'it.class.name\nargs\n',
       'in.fval':  '[1]'
     };
 
     expect(run(['--load-from=prog.flan', '--read-from=in.fval',
       '--write-format=compact', 'a', '--b'], files))
       .toStrictEqual(
-        { status: 0, stdout: '@array\n["a","--b"]\n', stderr: '' });
+        { status: 0, stdout: '@Array\n["a","--b"]\n', stderr: '' });
     expect(run(['--load-from=prog.flan', '--read-from=in.fval',
       '--write-format=compact', '--', '--a'], files))
       .toStrictEqual(
-        { status: 0, stdout: '@array\n["--a"]\n', stderr: '' });
+        { status: 0, stdout: '@Array\n["--a"]\n', stderr: '' });
   });
 
   test('takes options after it, up to the first non-option', () => {
@@ -2157,10 +2157,10 @@ describe('--write-to and --append-to', () => {
 
 describe('the streams `stdout` and `stderr`', () => {
   test('are bound, with `--no-read` as without', () => {
-    expect(run(['--no-read', '--write-format=compact', 'stdout.type']))
-      .toStrictEqual({ status: 0, stdout: '@object\n', stderr: '' });
-    expect(run(['--read-value=1', '--write-format=compact', 'stderr.type']))
-      .toStrictEqual({ status: 0, stdout: '@object\n', stderr: '' });
+    expect(run(['--no-read', '--write-format=compact', 'stdout.class.name']))
+      .toStrictEqual({ status: 0, stdout: '@OutputStream\n', stderr: '' });
+    expect(run(['--read-value=1', '--write-format=compact', 'stderr.class.name']))
+      .toStrictEqual({ status: 0, stdout: '@OutputStream\n', stderr: '' });
   });
 
   test('print among the results, and write nothing for the calls', () => {
@@ -2324,14 +2324,14 @@ describe('Fvi: the streams\' terminal facts', () => {
 describe('the command-line prelude', () => {
   test('imports the `core:` namespaces for a program given inline, beside the grant\'s names', () => {
     const result = run(['--no-read', '--write-format=compact',
-      '[args, stdout.class.name, terminal.isPresent, env.type, argv.length]; '
-        + '[base.Function.name, dataFormats.json.type, tty.modeOf("#ffffff"), '
+      '[args, stdout.class.name, terminal.isPresent, env.class.name, argv.length]; '
+        + '[base.Function.name, dataFormats.json.class.name, tty.modeOf("#ffffff"), '
         + 'intrinsics.class.name]',
       'x']);
 
     expect(result.stderr).toBe('');
-    expect(result.stdout).toBe('[["x"],@OutputStream,false,@record,5]\n'
-      + '[@Function,@pickle,@light,@Intrinsics]\n');
+    expect(result.stdout).toBe('[["x"],@OutputStream,false,@Record,5]\n'
+      + '[@Function,@Pickle,@light,@Intrinsics]\n');
   });
 
   test('makes its names imports, which a program may not declare again', () => {

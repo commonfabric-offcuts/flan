@@ -55,11 +55,11 @@ stdin:1:7: Unexpected token `.` after the value.
 exit 1
 
 text-4.flan:
-(1).type
+(1).class.name
 -- no-newline
 
 $ fvi --no-read --load-from=text-4.flan
-@int
+@Int
 --
 
 $ fvi --read-format=fval1:whole-file < text-4.flan

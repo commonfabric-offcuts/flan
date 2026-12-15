@@ -368,9 +368,9 @@ program uses free, from a command line or a file alike: see
 [the grant](#the-grant).)
 
 ```console
-$ flan --eval '[args.type, stdout.class.name, base.Intrinsics.name]'
+$ flan --eval '[args.class.name, stdout.class.name, base.Intrinsics.name]'
 [
-  @array,
+  @Array,
   @OutputStream,
   @Intrinsics
 ]

@@ -130,15 +130,15 @@ describe('a list of statements (`FlanParser.parseBlock()`)', () => {
   test('parses `;`-separated expressions, trailing `;` allowed', () => {
     expect(expressionsOf('value').map((e) => chainLength(e)))
       .toStrictEqual([0]);
-    expect(expressionsOf('value.type; value[1]').map((e) => chainLength(e)))
+    expect(expressionsOf('value.class; value[1]').map((e) => chainLength(e)))
       .toStrictEqual([1, 1]);
-    expect(expressionsOf('value.type;value[1][2];').map((e) => chainLength(e)))
+    expect(expressionsOf('value.class;value[1][2];').map((e) => chainLength(e)))
       .toStrictEqual([1, 2]);
     expect(expressionsOf(' value ; value ; ').length).toBe(2);
   });
 
   test('does not split on a `;` inside a string literal', () => {
-    const list = expressionsOf('value["a;b"]; value.type');
+    const list = expressionsOf('value["a;b"]; value.class');
 
     expect(list.length).toBe(2);
     expect(coreVat.prepareExpression(list[0]).evaluate(env('{ "a;b": 5 }')).value)
@@ -152,8 +152,8 @@ describe('a list of statements (`FlanParser.parseBlock()`)', () => {
       .toThrow('1:7: Unexpected token `;`; expected an expression.');
     expect(() => expressionsOf('value;;'))
       .toThrow('1:7: Unexpected token `;`; expected an expression.');
-    expect(() => expressionsOf('value.type; value['))
-      .toThrow('1:19: Expected an expression.');
+    expect(() => expressionsOf('value.class; value['))
+      .toThrow('1:20: Expected an expression.');
     expect(() => expressionsOf('value value'))
       .toThrow('1:7: Unexpected token `value`; expected an expression operator or end of statement.');
   });
@@ -184,9 +184,9 @@ describe('line breaks in a list of statements', () => {
     ${'value["a"]\rvalue["b"]'}             | ${['[1,2]', '"xy"']}
     ${'value["a"]\n\n\nvalue["b"]'}         | ${['[1,2]', '"xy"']}
     ${'\n// c\nvalue.size\n\n// d\n'}       | ${['2']}
-    ${'value.size; value.type\nvalue["b"]'} | ${['2', '@record', '"xy"']}
-    ${'value.size;\nvalue.type'}            | ${['2', '@record']}
-    ${'value.size // c\nvalue.type'}        | ${['2', '@record']}
+    ${'value.size; value.class.name\nvalue["b"]'} | ${['2', '@Record', '"xy"']}
+    ${'value.size;\nvalue.class.name'}            | ${['2', '@Record']}
+    ${'value.size // c\nvalue.class.name'}        | ${['2', '@Record']}
   `('a line break ends an expression: $text', ({ text, expected }) => {
     expect(results(text)).toStrictEqual(expected);
   });
@@ -279,10 +279,10 @@ describe('line breaks in a list of statements', () => {
   });
 
   test('reads the same from text delivered a character at a time', () => {
-    const text = 'value["a"]\r\n( value\n.size ) /* c\r */ .type\n["b"]\n(1);2';
+    const text = 'value["a"]\r\n( value\n.size ) /* c\r */ .class\n["b"]\n(1);2';
     const list = expressionsOf(text[Symbol.iterator]());
 
-    // The parentheses are syntax only: `( value.size ).type` is one chain.
+    // The parentheses are syntax only: `( value.size ).class` is one chain.
     expect(list.map((e) => chainLength(e))).toStrictEqual([1, 2, 0, 0, 0]);
   });
 
@@ -315,8 +315,8 @@ describe('literals', () => {
     ${'#T@1 { x: 2 }.payload["x"]'}    | ${'int'}     | ${2}
     ${'#0x [0102].hash(@fid1)'}     | ${'hash'}      | ${1}
     ${'[1].hash(@fid1)'}          | ${'hash'}      | ${1}
-    ${'1 .type'}                       | ${'symbol'}    | ${1}
-    ${'1.0 .type'}                      | ${'symbol'}    | ${1}
+    ${'1 .class'}                      | ${'object'}    | ${1}
+    ${'1.0 .class'}                     | ${'object'}    | ${1}
     ${' /* c */ [ 1 /* d */ ] .length '} | ${'int'}     | ${1}
   `('parses $text as a literal with $count form(s) applied', ({ text, typeName, count }) => {
     const expression = FlanParser.parseExpression(text);
@@ -328,19 +328,19 @@ describe('literals', () => {
 
   test.each`
     text                         | plain                    | result
-    ${'(1).type'}                | ${'1 .type'}             | ${'@int'}
-    ${'(-42).type'}              | ${'-42 .type'}           | ${'@int'}
-    ${'(1.5).type'}              | ${'1.5 .type'}           | ${'@float'}
-    ${'((1)).type'}              | ${'1 .type'}             | ${'@int'}
-    ${'(((1))).type'}            | ${'1 .type'}             | ${'@int'}
+    ${'(1).class.name'}          | ${'1 .class.name'}       | ${'@Int'}
+    ${'(-42).class.name'}        | ${'-42 .class.name'}     | ${'@Int'}
+    ${'(1.5).class.name'}        | ${'1.5 .class.name'}     | ${'@Float'}
+    ${'((1)).class.name'}        | ${'1 .class.name'}       | ${'@Int'}
+    ${'(((1))).class.name'}      | ${'1 .class.name'}       | ${'@Int'}
     ${'(1)'}                     | ${'1'}                   | ${'1'}
     ${'( 1 )'}                   | ${'1'}                   | ${'1'}
     ${'( /* c */ 1 /* d */ )'}   | ${'1'}                   | ${'1'}
     ${'(value["a"]).length'}     | ${'value["a"].length'}   | ${'2'}
     ${'((value)["a"])[1]'}       | ${'value["a"][1]'}       | ${'2'}
-    ${'(value["a"][0]).type'}    | ${'value["a"][0].type'}  | ${'@int'}
-    ${'([1, 2].length).type'}    | ${'[1, 2].length.type'}  | ${'@int'}
-    ${'(value).type'}            | ${'value.type'}          | ${'@record'}
+    ${'(value["a"][0]).class.name'} | ${'value["a"][0].class.name'} | ${'@Int'}
+    ${'([1, 2].length).class.name'} | ${'[1, 2].length.class.name'} | ${'@Int'}
+    ${'(value).class.name'}      | ${'value.class.name'}    | ${'@Record'}
     ${'("x".displayWidth)'}      | ${'"x".displayWidth'}    | ${'1'}
   `('parses $text as $plain: parentheses are syntax only',
     ({ text, plain, result }) => {
@@ -379,9 +379,9 @@ describe('literals', () => {
   });
 
   test('a parenthesized variable is a reference; a literal is not', () => {
-    expect(FreeVariables.of(FlanParser.parseExpression('(value).type'))).toStrictEqual(['value']);
+    expect(FreeVariables.of(FlanParser.parseExpression('(value).class'))).toStrictEqual(['value']);
     expect(FreeVariables.of(FlanParser.parseExpression('((x["a"]))'))).toStrictEqual(['x']);
-    expect(FreeVariables.of(FlanParser.parseExpression('(1).type'))).toStrictEqual([]);
+    expect(FreeVariables.of(FlanParser.parseExpression('(1).class'))).toStrictEqual([]);
     expect(FreeVariables.of(FlanParser.parseExpression('value'))).toStrictEqual(['value']);
     expect(FreeVariables.of(FlanParser.parseExpression('[1]'))).toStrictEqual([]);
     expect(prepare('((1))').evaluate(coreVat.globalEnvironment).value).toBe(1n);
@@ -400,12 +400,12 @@ describe('literals', () => {
 
   test('`value` is a variable like any other', () => {
     expect(variableName(FlanParser.parseExpression('value'))).toBe('value');
-    expect(variableName(FlanParser.parseExpression('value.type'))).toBe('value');
+    expect(variableName(FlanParser.parseExpression('value.class'))).toBe('value');
   });
 
   test('applies a getter call directly after a number literal to the number', () => {
-    expect(evaluate('1.type', 'null').string).toBe('int');
-    expect(evaluate('1.5.type', 'null').string).toBe('float');
+    expect(evaluate('1.class.name', 'null').string).toBe('Int');
+    expect(evaluate('1.5.class.name', 'null').string).toBe('Float');
     expect(evaluate('[1, 2, 3][0..1].length', 'null').value).toBe(2n);
   });
 
@@ -481,24 +481,24 @@ describe('variables', () => {
     ['a_b'], ['_'], ['__'], ['_x'], ['_1'], ['x_'], ['a__b'], ['_true'],
     ['true_'], ['__proto__']
   ])('parses %s as a variable', (name) => {
-    const expression = FlanParser.parseExpression(`${name}.type`);
+    const expression = FlanParser.parseExpression(`${name}.class.name`);
 
     expect(variableName(expression)).toBe(name);
     expect(FreeVariables.of(expression)).toStrictEqual([name]);
     expect(coreVat.prepareExpression(expression).evaluate(coreVat.globalEnvironment.with(name, Fval1Parser.parseOne('[1]')))
-      .string).toBe('array');
+      .string).toBe('Array');
   });
 
   test.each([
-    ['true', 'boolean'], ['false', 'boolean'], ['null', 'null'],
-    ['undefined', 'undefined'], ['infinity', 'float'], ['nan', 'float']
-  ])('keeps the reserved word %s a literal', (word, typeName) => {
-    const expression = FlanParser.parseExpression(`${word}.type`);
+    ['true', 'Boolean'], ['false', 'Boolean'], ['null', 'Null'],
+    ['undefined', 'Undefined'], ['infinity', 'Float'], ['nan', 'Float']
+  ])('keeps the reserved word %s a literal', (word, className) => {
+    const expression = FlanParser.parseExpression(`${word}.class.name`);
 
     expect(rootOf(expression).kind).toBe('literal');
     expect(FreeVariables.of(expression)).toStrictEqual([]);
     expect(coreVat.prepareExpression(expression)
-      .evaluate(coreVat.globalEnvironment).string).toBe(typeName);
+      .evaluate(coreVat.globalEnvironment).string).toBe(className);
   });
 
   test('`void` is reserved: an expression which produces `void`, not a variable', () => {
@@ -509,7 +509,7 @@ describe('variables', () => {
     expect(coreVat.prepareExpression(expression)
       .evaluateElseNull(coreVat.globalEnvironment)).toBeNull();
     expect(() => coreVat.prepareExpression(
-      FlanParser.parseExpression('void.type')).evaluate(coreVat.globalEnvironment))
+      FlanParser.parseExpression('void.class')).evaluate(coreVat.globalEnvironment))
       .toThrow(FlanRuntimeError);
   });
 
@@ -520,7 +520,7 @@ describe('variables', () => {
 
   test.each`
     text            | message
-    ${'a@.type'}    | ${'1:1: Not an identifier: `a@`.'}
+    ${'a@.class'}   | ${'1:1: Not an identifier: `a@`.'}
     ${'x@0'}        | ${'1:1: Not an identifier: `x@0`.'}
     ${'(_1@b)'}     | ${'1:2: Not an identifier: `_1@b`.'}
     ${'value; a@1'} | ${'1:8: Not an identifier: `a@1`.'}
@@ -534,15 +534,15 @@ describe('variables', () => {
     const environment = coreVat.globalEnvironment.with(name, value);
 
     expect(prepare(name).evaluate(environment)).toBe(value);
-    expect(FreeVariables.of(FlanParser.parseExpression(`${name}.type`))).toStrictEqual([name]);
-    expect(() => FlanParser.parseExpression(`${name}v.type`))
+    expect(FreeVariables.of(FlanParser.parseExpression(`${name}.class`))).toStrictEqual([name]);
+    expect(() => FlanParser.parseExpression(`${name}v.class`))
       .toThrow(`1:1: Not an identifier: \`${name}v\`.`);
     expect(() => FlanParser.parseExpression(`(${name}v)`))
       .toThrow(`1:2: Not an identifier: \`${name}v\`.`);
   });
 
   test('lists free variables once each, in order of first appearance', () => {
-    const list = expressionsOf('b; (a)[0]; b.type; [1]; ((c))');
+    const list = expressionsOf('b; (a)[0]; b.class; [1]; ((c))');
     const names = list.flatMap((e) => FreeVariables.of(e));
 
     expect(names).toStrictEqual(['b', 'a', 'b', 'c']);
@@ -614,7 +614,7 @@ describe('variables', () => {
       prepare(text).evaluate(coreVat.globalEnvironment);
 
     expect(() => run('#ident("b")')).toThrow('Unbound variable: `b`.');
-    expect(() => run('#ident("b").type')).toThrow('Unbound variable: `b`.');
+    expect(() => run('#ident("b").class')).toThrow('Unbound variable: `b`.');
     expect(() => run('#ident("op ==")(1, 2)'))
       .toThrow('Unbound variable: `#ident("op ==")`.');
     expect(() => run('[#ident("const")]'))
@@ -633,7 +633,7 @@ describe('variables', () => {
     ${'#ident(("x"))'}     | ${'1:8: Unexpected token `(`; expected a string.'}
     ${'#ident("x" "y")'}   | ${'1:12: Unexpected token `"y"`; expected `)`.'}
     ${'#ident("x", "y")'}  | ${'1:11: Unexpected token `,`; expected `)`.'}
-    ${'#ident("x".type)'}  | ${'1:11: Unexpected token `.`; expected `)`.'}
+    ${'#ident("x".class)'} | ${'1:11: Unexpected token `.`; expected `)`.'}
     ${'#ident("x"'}        | ${'1:11: Expected `)`.'}
     ${'[#ident(1)]'}       | ${'1:9: Unexpected token `1`; expected a string.'}
     ${'# ident("x")'}      | ${'1:2: Expected a tag.'}
@@ -657,9 +657,9 @@ describe('variables', () => {
 
     expect(() => prepare('b').evaluate(environment))
       .toThrow('Unbound variable: `b`.');
-    expect(() => prepare('b.type').evaluate(environment))
+    expect(() => prepare('b.class').evaluate(environment))
       .toThrow('Unbound variable: `b`.');
-    expect(() => prepare('(b).type').evaluate(environment))
+    expect(() => prepare('(b).class').evaluate(environment))
       .toThrow('Unbound variable: `b`.');
   });
 });
@@ -670,13 +670,13 @@ describe('evaluate()', () => {
   });
 
   test('yields ordinary values from getter calls', () => {
-    expect(evaluate('value.tag.type', '#Abc@1(1)').string).toBe('symbol');
+    expect(evaluate('value.tag.class.name', '#Abc@1(1)').string).toBe('Symbol');
     expect(evaluate('value.tag.string', '#Abc@1(1)').value).toBe('Abc@1');
     expect(evaluate('value.blob.length', '#base64 [x: AAEC]').value).toBe(3n);
     expect(evaluate('value.string', '@florp').value).toBe('florp');
-    expect(evaluate('value.type', '1').string).toBe('int');
-    expect(evaluate('value.type.string', '1').value).toBe('int');
-    expect(evaluate('value.type.type.type', '1').string).toBe('symbol');
+    expect(evaluate('value.class.name', '1').string).toBe('Int');
+    expect(evaluate('value.class.name.string', '1').value).toBe('Int');
+    expect(evaluate('value.class.name.class.name', '1').string).toBe('Symbol');
   });
 
   test('indexes strings by code point', () => {
@@ -773,7 +773,7 @@ describe('method calls', () => {
     expect(evaluate('value."op []"(1)', '[1, 2]').value).toBe(2n);
     expect(evaluate('value."op []"("a")', '{ a: 3 }').value).toBe(3n);
     expect(evaluate('value."hash"(@fid1).tag', '[1]').string).toBe('fid1');
-    expect(evaluate('value."hash"(@fid1).type', '[1]').string).toBe('hash');
+    expect(evaluate('value."hash"(@fid1).class.name', '[1]').string).toBe('Hash');
     expect(() => evaluate('value."constructor"', '[1]'))
       .toThrow('`value."constructor"`: Cannot get `.constructor` of a value of type `array`.');
     expect(() => evaluate('value."op []"', '[1]'))
@@ -839,7 +839,7 @@ describe('method calls', () => {
 
     expect(run('value.twice[0]')).toBe(both);
     expect(run('value."get twice"()[1]')).toBe(both);
-    expect(run('value.twice(value.sequence)[1].type').string).toBe('int');
+    expect(run('value.twice(value.sequence)[1].class.name').string).toBe('Int');
     expect(() => run('value.twice()'))
       .toThrow('`value.twice()`: Method `.twice()` takes 1 argument; got 0.');
   });
@@ -863,9 +863,9 @@ describe('method calls', () => {
     const bound = coreVat.globalEnvironment.with(name, value);
 
     expect(name.length).toBe(100);
-    expect(Fval1Stringifier.stringify(prepare(`${name}.type`).evaluate(bound),
+    expect(Fval1Stringifier.stringify(prepare(`${name}.class.name`).evaluate(bound),
       Fval1Stringifier.COMPACT))
-      .toBe('@array');
+      .toBe('@Array');
     expect(() => FlanParser.parseExpression(`_${name}`))
       .toThrow(`1:1: Not an identifier: \`_${name}\`.`);
     expect(() => FlanParser.parseExpression(`value._${name}`))
@@ -877,7 +877,7 @@ describe('method calls', () => {
     ${'value.a@b'}      | ${'1:7: Not an identifier: `a@b`.'}
     ${'value.Tag@1'}    | ${'1:7: Not an identifier: `Tag@1`.'}
     ${'value.x@0()'}    | ${'1:7: Not an identifier: `x@0`.'}
-    ${'value.type.a1@'} | ${'1:12: Not an identifier: `a1@`.'}
+    ${'value.class.a1@'} | ${'1:13: Not an identifier: `a1@`.'}
   `('a word almost an identifier after `.` is a syntax error: $text', ({ text, message }) => {
     expect(() => FlanParser.parseExpression(text)).toThrow(message);
   });
@@ -1022,7 +1022,7 @@ describe('calls', () => {
     ${'pair(pair(1, 2), note(3))'}    | ${'[[1,2],3]'}
     ${'[pair(1, 2), note(4)]'}        | ${'[[1,2],4]'}
     ${'{ a: pair(1, 2) }'}            | ${'{a:[1,2]}'}
-    ${'note(1).type'}                 | ${'@int'}
+    ${'note(1).class.name'}           | ${'@Int'}
   `('evaluates $text to $result', ({ text, result }) => {
     expect(run(text)).toBe(result);
   });
@@ -1126,19 +1126,19 @@ describe('arguments and keys', () => {
     ${'r."op []"((k))'}               | ${'[7,8]'}
     ${'arr."op []"([1, 0][i])'}       | ${'10'}
     ${'arr."op []"([i][0])'}          | ${'20'}
-    ${'[0, 1, 2, 3]."op []"(arr."op []"(0) .type.string.length)'} | ${'3'}
-    ${'[0, 1, 2, 3][arr[0] .type.string.length]'} | ${'3'}
+    ${'[0, 1, 2, 3]."op []"(arr."op []"(0) .class.name.string.length)'} | ${'3'}
+    ${'[0, 1, 2, 3][arr[0] .class.name.string.length]'} | ${'3'}
     ${'r[@a]'}                        | ${'[7,8]'}
     ${'r[@k]'}                        | ${'"no"'}
     ${'r."op []"(@a)'}                | ${'[7,8]'}
-    ${'{ int: 5 }[i.type]'}           | ${'5'}
+    ${'{ Int: 5 }[i.class.name]'}     | ${'5'}
   `('$text evaluates to $result', ({ text, result }) => {
     expect(run(text, bindings)).toBe(result);
   });
 
   test('a `symbol` and a `string` of one name are the same record key', () => {
     expect(run('r[@a]', bindings)).toBe(run('r["a"]', bindings));
-    expect(run('r[k.type] ?? @none', bindings)).toBe('@none');
+    expect(run('r[k.class.name] ?? @none', bindings)).toBe('@none');
   });
 
   test('a variable in brackets is a reference to a binding, not a literal key', () => {
@@ -1199,7 +1199,7 @@ describe('arguments and keys', () => {
     ${'r[i]'}       | ${'`r[i]`: Record key must be a `symbol` or `string`; got a value of type `int`.'}
     ${'r[[k]]'}     | ${'`r[[k]]`: Record key must be a `symbol` or `string`; got a value of type `array`.'}
     ${'r[null]'}    | ${'`r[null]`: Record key must be a `symbol` or `string`; got a value of type `null`.'}
-    ${'arr[i.type]'} | ${'`arr[i.type]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'arr[i.class.name]'} | ${'`arr[i.class.name]`: Index must be an `int`; got a value of type `symbol`.'}
   `('a key of the wrong type is a runtime error, literal or computed: $text', ({ text, message }) => {
     expect(() => run(text, bindings)).toThrow(FlanRuntimeError);
     expect(() => run(text, bindings)).toThrow(message);
@@ -1217,7 +1217,7 @@ describe('arguments and keys', () => {
     ${'arr[[arr[@x]]]'}           | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
     ${'arr[[arr[@x]][0]]'}        | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
     ${'arr[arr[arr[@x]]]'}        | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'arr[1 .type]'}            | ${'`arr[1 .type]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'arr[1 .class.name]'}      | ${'`arr[1 .class.name]`: Index must be an `int`; got a value of type `symbol`.'}
   `('an error in an argument names the argument: $text', ({ text, message }) => {
     expect(() => run(text, bindings)).toThrow(message);
   });

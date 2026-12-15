@@ -216,13 +216,13 @@ $ fvi --write-format=compact --incremental-writes=on 'stdout.printStr("<"); it; 
 >
 --
 
-$ fvi --write-format=compact 'import { fval1 } from core:dataFormats; fval1.write(stdout, it, layout: @compact); it.type' < series.fval
+$ fvi --write-format=compact 'import { fval1 } from core:dataFormats; fval1.write(stdout, it, layout: @compact); it.class.name' < series.fval
 1
-@int
+@Int
 "two"
-@string
+@String
 [3]
-@array
+@Array
 --
 
 $ fvi 'stdout.printStr("only this\n")' < series.fval
@@ -296,9 +296,9 @@ printed
 # it.
 #
 
-$ fvi --no-read --write-format=compact 'stdout.type; stderr.type; stdout.iota.sequence; stderr.iota.sequence'
-@object
-@object
+$ fvi --no-read --write-format=compact 'stdout.class.name; stderr.class.name; stdout.iota.sequence; stderr.iota.sequence'
+@OutputStream
+@OutputStream
 -2
 -3
 --

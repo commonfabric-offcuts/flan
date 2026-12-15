@@ -10,8 +10,8 @@ value-1.fval:
 @florp
 --
 
-$ fvi --write-format=compact 'it.type; it.string' < value-1.fval
-@symbol
+$ fvi --write-format=compact 'it.class.name; it.string' < value-1.fval
+@Symbol
 "florp"
 --
 
@@ -56,13 +56,13 @@ value-2.fval:
 --
 
 $ fvi --write-format=compact \
-  'it.size; it[0]; it[1]; it[1].string; it[1].type; it[2].string; it[3].string; it[4].string; it[4]' \
+  'it.size; it[0]; it[1]; it[1].string; it[1].class.name; it[2].string; it[3].string; it[4].string; it[4]' \
   < value-2.fval
 5
 @abc
 @abc
 "abc"
-@symbol
+@Symbol
 "with space"
 "a@b"
 ""
