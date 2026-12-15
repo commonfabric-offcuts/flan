@@ -53,6 +53,20 @@ $ fvi --write-format=compact --read-from=- '[it, stdin.readByte() ?? @end]' < va
 --
 
 #
+# What is held of the output is written out before each read of `stdin`, so
+# that a prompt comes out before the program waits for its answer. Here
+# stdin is a named pipe which the reader of the output writes the answer
+# to only once it has seen the prompt, giving up after five seconds.
+#
+
+$ mkfifo answer; fvi --no-read \
+  'stdout.printStr("Name? "); dataFormats.string.read(stdin)' 0<>answer \
+  | (read -r -t 5 -d ' ' prompt; echo "saw: $prompt"; echo Dan 1<>answer; cat)
+saw: Name?
+"Dan"
+--
+
+#
 # Once `fvi` has read stdin to its end, it closes it, for the program too:
 # a `whole-file` read has, before the program runs, and so has a `-`
 # before a file.
