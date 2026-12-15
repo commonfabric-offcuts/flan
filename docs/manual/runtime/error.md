@@ -70,6 +70,9 @@ vat it is made in, when it is made.
   problem). Its stack is captured as it leaves the function it arose in, or
   at the `try` it reaches first, so its first frame is where it arose (for a
   syntax error, the call which raised it).
+* By its crossing into another [vat](./vats.md#what-crosses): an `Error`
+  of one vat is made again in each vat it crosses into, once, of the same
+  problem and stack.
 * Never for an error past one of the implementation's limits: that ends the
   run, and no `Error` is made of it (see [errors past the
   limits](../flan/errors.md#errors-which-end-the-run)).

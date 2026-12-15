@@ -165,6 +165,8 @@ export class VatSide {
  * and the cross-vat call itself. A value crosses as follows:
  *
  * * Data crosses as it is, being immutable.
+ * * An `Error` is made again in the receiving vat, of the same problem and
+ *   stack (each crossing as a value does), with its cause made again too.
  * * A built-in capability object (an output or input stream, a terminal
  *   object, a `fileSystem`, or `vats`) is made again in the receiving vat,
  *   of the same class and bound to the same host facility (a stream made
@@ -210,8 +212,8 @@ export class VatSides {
 
   /**
    * @type {WeakMap<FabricObject, { origin: FabricObject, side: VatSide }>}
-   * Each built-in object made again in a vat's original, and the vat that is
-   * of.
+   * Each object made again in a vat (a built-in capability object or an
+   * `Error`): its original, and the vat that is of.
    */
   static #REMADE = new WeakMap();
 
@@ -378,22 +380,17 @@ export class VatSides {
   }
 
   /**
-   * Makes an `Error` of one vat again in another: of the same problem and
-   * stack (each crossing as a value does), with its cause made again too.
+   * Gets what an `Error` of one vat is in another, as it crosses as a value
+   * does (see the class comment): made again there, once, and that one
+   * each time it crosses.
    *
    * @param {FabricError} error The error.
    * @param {VatSide} from The vat it is of.
-   * @param {VatSide} to The vat to make it in.
-   * @returns {FabricError} The error made again.
+   * @param {VatSide} to The vat it crosses into.
+   * @returns {FabricError} The error in `to`.
    */
   static remade(error, from, to) {
-    const cause = (error.cause === null)
-      ? null
-      : VatSides.remade(error.cause, from, to);
-
-    return new FabricError(to.iotaFactory.makeIota(),
-      VatSides.cross(error.problem, from, to), cause,
-      /** @type {FabricArray} */ (VatSides.cross(error.stack, from, to)));
+    return /** @type {FabricError} */ (VatSides.#objectFor(error, from, to));
   }
 
   /**
@@ -603,7 +600,15 @@ export class VatSides {
     /** @type {BaseFabricValue} */
     let local;
 
-    if ((object instanceof FabricOutputStream)
+    if (object instanceof FabricError) {
+      const cause = (object.cause === null)
+        ? null
+        : VatSides.remade(object.cause, from, to);
+
+      local = new FabricError(to.iotaFactory.makeIota(),
+        VatSides.cross(object.problem, from, to), cause,
+        /** @type {FabricArray} */ (VatSides.cross(object.stack, from, to)));
+    } else if ((object instanceof FabricOutputStream)
         || (object instanceof FabricInputStream)) {
       if (VatSides.#STANDARD_STREAM_NUMBERS.has(sequence) && claimFree) {
         // A standard stream, the one object vats share.

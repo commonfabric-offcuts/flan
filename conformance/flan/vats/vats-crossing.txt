@@ -1,11 +1,11 @@
 #
 # What crosses between vats, in both directions (a vat's grant and its
-# face, and a cross-vat call's arguments and result): data as it is; a
-# built-in capability object made again in the receiving vat (the standard
-# streams, `stdin`, `stdout`, and `stderr`, cross as themselves); a
-# built-in every vat shares as itself; and any other object as a
-# forwarder, any other `iota` as a stand-in `iota`, each of the receiving
-# vat's own, which is the original again when it crosses back.
+# face, and a cross-vat call's arguments and result): data as it is; an
+# `Error` or a built-in capability object made again in the receiving vat
+# (the standard streams, `stdin`, `stdout`, and `stderr`, cross as
+# themselves); a built-in every vat shares as itself; and any other object
+# as a forwarder, any other `iota` as a stand-in `iota`, each of the
+# receiving vat's own, which is the original again when it crosses back.
 #
 # `child.flan` makes a vat of a program (or of its text) and initializes
 # it, giving its face; most of the programs below declare `main` to give a
@@ -480,6 +480,69 @@ $ flan --eval "$(cat child.flan error.flan)"
 [
   "Index must be an `int`; got a value of type `symbol`.",
   true
+]
+--
+
+#
+# An `Error` crosses by being made again in the receiving vat, as a thrown
+# one is: an `Error` of that vat, of the same problem and stack, its cause
+# made again too. So it is an `Error` there, and may be a new error's
+# cause. One crossing twice is the one `Error` there both times, and one
+# crossing back is the original again, as an argument, a result, a value
+# held in another, a cause, or thrown.
+#
+
+errorValuesChild.flan:
+let ?kept
+fn main() => {
+  echo: fn (x) => x,
+  keep: fn (x) { kept = x },
+  kept: fn () => kept,
+  isError: fn (x) => x instanceof Error,
+  make: fn () => new Error(#my.Outer@1(1), cause: new Error(#my.Inner@1(2))),
+  wrap: fn (x) => new Error(#my.Wrap@1(3), cause: x),
+  raise: fn (x) { throw x }
+}
+--
+
+errorValues.flan:
+const r = child(read("errorValuesChild.flan"))
+const mine = new Error(#my.Mine@1(0))
+r[@keep](mine)
+const made = r[@make]()
+=> [
+  [r[@echo](mine) == mine, r[@kept]() == mine, r[@isError](mine)],
+  [r[@echo]([mine])[0] == mine, r[@wrap](mine).cause == mine],
+  [made instanceof Error, made.problem, made.cause.problem],
+  [r[@echo](made) == made, new Error(#my.Here@1(4), cause: made).cause == made],
+  [made == r[@make](), try { r[@raise](mine) } catch (e) { => e == mine }]
+]
+--
+
+$ flan --eval "$(cat child.flan read.flan errorValues.flan)"
+[
+  [
+    true,
+    true,
+    true
+  ],
+  [
+    true,
+    true
+  ],
+  [
+    true,
+    #my.Outer@1(1),
+    #my.Inner@1(2)
+  ],
+  [
+    true,
+    true
+  ],
+  [
+    false,
+    true
+  ]
 ]
 --
 

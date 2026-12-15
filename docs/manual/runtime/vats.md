@@ -224,6 +224,11 @@ stands for it there is the receiving vat's own:
   an array's element, a record's value, a pickle's payload, or a message's
   argument, at any depth) crosses as a copy, in which each of those crosses
   as follows.
+* **An [`Error`](./error.md)** is made again in the receiving vat: an
+  `Error` of that vat, of the same problem and stack, which cross as data
+  does, with its cause made again too. So an error from another vat is an
+  `Error` like any other, which `instanceof Error` and `catch` take as one,
+  and which may be the `cause` of a new one.
 * **A built-in capability object** is made again in the receiving vat:
   an object of the same class, bound to the same thing outside the vats.
   A stream a file system opened is another stream of the same file, a
@@ -263,11 +268,11 @@ stands for it there is the receiving vat's own:
 * **Any other `iota`** crosses as a stand-in: an `iota` of the receiving
   vat's own, named as the original is.
 
-One object (or `iota`) crossing into a vat twice is the one forwarder (or
-stand-in) there both times, so `==` holds; one crossing back into its own
-vat is itself again; and one passed on to a third vat stands there for the
-original, not for the forwarder. Within a vat, no two `iota`s have the
-same number.
+One object (or `iota`) crossing into a vat twice is the same there both
+times (the one forwarder, stand-in, or object made again), so `==` holds;
+one crossing back into its own vat is itself again; and one passed on to a
+third vat stands there for the original, not for what stood for it in the
+second. Within a vat, no two `iota`s have the same number.
 
 ```console
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("=> [f(20), f.class.name]"))
@@ -290,10 +295,10 @@ there: a vat which passes its own `exit` lets the receiver end it, and a
 ## Errors
 
 * An error which the vat's program raises and does not catch ends the call:
-  it is made again as an `Error` of the calling vat, of the same problem
-  and stack (and cause), which the calling program can catch. The vat lives
-  on, unless the call was `init`: a vat whose initialization did not
-  complete ends, with the problem `VatInitFailed`.
+  it crosses into the calling vat as an `Error` does
+  ([above](#what-crosses)), made again there, and the calling program can
+  catch it. The vat lives on, unless the call was `init`: a vat whose
+  initialization did not complete ends, with the problem `VatInitFailed`.
 * The vat itself **ends** when its program calls `exit`, raises an error
   which [ends the run](../flan/errors.md#errors-which-end-the-run) (one past
   the implementation's limits, say), or meets a failure of the engine (such
