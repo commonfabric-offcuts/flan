@@ -1163,6 +1163,12 @@ last key's value (`record-equals`); and reading, writing, and hashing one
 record of 2^14, 2^16, and 2^20 properties, so that the scaling shows
 (`record-large-read-fval1`, `record-large-write-fval1`, and
 `record-large-hash`).
+Crossing a value from one vat into another (`@this/flan-exec`'s `VatSides`,
+as `vat-cross`) is another: an array of a thousand records, and arrays nested
+500 deep, each holding nothing identity-bearing (`data-wide`, `data-deep`) or
+an `iota` in each record or at the bottom (`identity-wide`,
+`identity-deep`), crossed again and again, as a value crossing into a vat
+more than once is.
 Hashing is another: SHA-256 by each implementation `@this/sha256` selects
 among (<code>sha256-node-<i>operation</i></code> and
 <code>sha256-noble-<i>operation</i></code>, skipped with the reason where it is

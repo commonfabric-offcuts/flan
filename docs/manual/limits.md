@@ -257,6 +257,9 @@ about 1,140 calls deep, by the shape of the function's body.
 * **Hashing values.** Hashing (`.hash()`) handles values of any depth,
   bounded only by memory: it keeps what it has still to visit in memory, not
   on the engine's call stack.
+* **Crossing between vats.** A value
+  [crosses](./runtime/vats.md#what-crosses) into another vat whatever its
+  depth, bounded only by memory, in the same way.
 * **Everything else.** Writing the `debug` form and evaluation are
   recursive, so the depth they handle is bounded by the engine's call stack
   (for calls of Flan functions, see [recursion depth](#recursion-depth));

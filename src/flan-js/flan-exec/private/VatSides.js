@@ -1,7 +1,4 @@
-import {
-  FabricArray, FabricIota, FabricMessage, FabricObject, FabricPickle,
-  FabricRecord, IotaFactory
-} from '@this/data-model';
+import { FabricIota, IotaFactory } from '@this/data-model';
 import { FlanError, FlanRuntimeError } from '@this/error';
 import { BuiltIns, FabricDebugState } from '@this/std-builtins';
 import {
@@ -12,9 +9,12 @@ import {
 
 import { ErrorValues } from '#p/ErrorValues';
 import { Frames } from '#p/Frames';
+import { IdentityWalk } from '#p/IdentityWalk';
 import { MethodCaller } from '#p/MethodCaller';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').FabricArray} FabricArray */
+/** @typedef {import('@this/data-model').FabricObject} FabricObject */
 /** @typedef {import('@this/std-core').ByteSource} ByteSource */
 /** @typedef {import('@this/std-core').PrintSink} PrintSink */
 /** @typedef {import('#x/Vat').Vat} Vat */
@@ -332,7 +332,9 @@ export class VatSides {
   }
 
   /**
-   * Crosses a value from one vat into another (see the class comment).
+   * Crosses a value from one vat into another (see the class comment): data
+   * as it is, and anything holding something identity-bearing with each such
+   * thing in it crossed, in one walk of the value (see `IdentityWalk`).
    *
    * @param {BaseFabricValue} value The value.
    * @param {VatSide} from The vat it is of.
@@ -340,54 +342,13 @@ export class VatSides {
    * @returns {BaseFabricValue} What it is in `to`.
    */
   static cross(value, from, to) {
-    if ((from === to) || (VatSides.identityInElseNull(value) === null)) {
+    if (from === to) {
       return value;
     }
 
-    return VatSides.#crossDeep(value, from, to);
-  }
-
-  /**
-   * Finds an identity-bearing value (an object or an `iota`) in a value, if
-   * there is one: the value itself, or one held by it (an element, a
-   * property, a pickle's payload, or a message's argument), at any depth.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @returns {?(FabricObject|FabricIota)} The first one found, or `null` if
-   *   the value is data.
-   */
-  static identityInElseNull(value) {
-    if ((value instanceof FabricObject) || (value instanceof FabricIota)) {
-      return value;
-    } else if (value instanceof FabricPickle) {
-      return VatSides.identityInElseNull(value.payload);
-    } else if (value instanceof FabricMessage) {
-      return VatSides.identityInElseNull(value.args)
-        ?? VatSides.identityInElseNull(value.keywords);
-    } else if (value instanceof FabricRecord) {
-      for (const v of value.values()) {
-        const found = VatSides.identityInElseNull(v);
-
-        if (found !== null) {
-          return found;
-        }
-      }
-    } else if (value instanceof FabricArray) {
-      // By item, so that a long run of holes is one step.
-      const items = value.items();
-
-      while (items.next()) {
-        const element = items.element;
-        const found   =
-          (element === null) ? null : VatSides.identityInElseNull(element);
-
-        if (found !== null) {
-          return found;
-        }
-      }
-    }
-
-    return null;
+    return IdentityWalk.mapped(value, (v) => (v instanceof FabricIota)
+      ? VatSides.#iotaFor(v, from, to)
+      : VatSides.#objectFor(v, from, to));
   }
 
   /**
@@ -430,53 +391,6 @@ export class VatSides {
    */
   static remade(error, from, to) {
     return /** @type {FabricError} */ (VatSides.#objectFor(error, from, to));
-  }
-
-  /**
-   * Crosses a value which holds something identity-bearing.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @param {VatSide} from The vat it is of.
-   * @param {VatSide} to The vat it crosses into.
-   * @returns {BaseFabricValue} What it is in `to`.
-   */
-  static #crossDeep(value, from, to) {
-    if (value instanceof FabricIota) {
-      return VatSides.#iotaFor(value, from, to);
-    } else if (value instanceof FabricObject) {
-      return VatSides.#objectFor(value, from, to);
-    } else if (VatSides.identityInElseNull(value) === null) {
-      return value;
-    } else if (value instanceof FabricPickle) {
-      return new FabricPickle(value.tag,
-        VatSides.#crossDeep(value.payload, from, to));
-    } else if (value instanceof FabricMessage) {
-      return new FabricMessage(value.name,
-        /** @type {FabricArray} */
-        (VatSides.#crossDeep(value.args, from, to)),
-        /** @type {FabricRecord} */
-        (VatSides.#crossDeep(value.keywords, from, to)));
-    } else if (value instanceof FabricRecord) {
-      return new FabricRecord([...value.entries()].map(([k, v]) =>
-        [k, VatSides.#crossDeep(v, from, to)]));
-    } else if (value instanceof FabricArray) {
-      const builder = new FabricArray.Builder();
-      const items   = value.items();
-
-      while (items.next()) {
-        const element = items.element;
-
-        if (element === null) {
-          builder.addHoles(items.holeCount);
-        } else {
-          builder.addElement(VatSides.#crossDeep(element, from, to));
-        }
-      }
-
-      return builder.build();
-    }
-
-    return value;
   }
 
   /**
