@@ -526,10 +526,15 @@ Before the first, it checks that what all of them need is in place (see
   included, and besides the steps of the everyday set it runs the whole
   conformance suite against the standalone binary and against the JS build,
   each as an update (`scripts/dev-conformance --update --sea` and `--update
-  --js`), and regenerates the cases made from the `labs` fixtures. An update
-  must change nothing under `conformance/`: one which exits 0 and changes
-  nothing is a run in which every case passed and the updater has nothing to
-  update, so it says all that a plain run does, and more.
+  --js`), and regenerates the cases made from the `labs` fixtures at the
+  `labs` commit the last import recorded (`scripts/dev-sync-labs-fixtures
+  --recorded`, as CI runs it; see "Syncing the labs fixtures" below). An
+  update must change nothing under `conformance/`: one which exits 0 and
+  changes nothing is a run in which every case passed and the updater has
+  nothing to update, so it says all that a plain run does, and more. The
+  fixture sync reads the sibling `labs` checkout, and is skipped, with a
+  note saying so, where that checkout is absent or lacks the recorded
+  commit.
 
 A change calls for a step of the full set by itself when that step is about
 what the change touches: the fixture sync after a change to the importers or
@@ -585,10 +590,10 @@ steps, with networking denied as it is locally:
   changes a file, so each merge also checks that the updater has nothing to
   update.
 * Labs fixture sync, after a merge and daily:
-  `scripts/dev-sync-labs-fixtures`, at the `labs` commit that
-  `conformance/labs/provenance.json` records. The job fails if the sync
-  changes a file. A new commit of `labs` does not change the result;
-  importing one is a change of its own.
+  `scripts/dev-sync-labs-fixtures --recorded`, at the `labs` commit that
+  `conformance/labs/provenance.json` records, which the job fetches. The job
+  fails if the sync changes a file. A new commit of `labs` does not change
+  the result; importing one is a change of its own.
 * Conformance update (JS build), daily: the whole suite as an update,
   `scripts/dev-conformance --update --js`. The job fails if the update
   changes a file.
@@ -982,7 +987,7 @@ for it, runs it through the library's `Fvi.run()`, and skips any other.
 ### Syncing the labs fixtures
 
 <pre>
-scripts/dev-sync-labs-fixtures [--labs=<i>dir</i>] [--ref=<i>git-ref</i>]
+scripts/dev-sync-labs-fixtures [--labs=<i>dir</i>] [--ref=<i>git-ref</i> | --recorded]
 </pre>
 
 The areas `conformance/labs/fvj1Fixture/` and `conformance/labs/hashFixture/`
@@ -996,10 +1001,13 @@ repository; `--ref`, by default `origin/main`, so fetch first to import the
 latest), writes the copies, writes `provenance.json` beside them (the `labs`
 commit and date, and each copy's path within `labs`, SHA-256, and case count),
 and regenerates both areas through the converters against a fresh `--js` build.
-It is idempotent at a given ref. The converters list what they skip and fail on
-a finding (an error or re-encoding of the reference implementation's that this
-project does not share and that is not among the known differences); see
-`conformance/README.md`.
+It is idempotent at a given ref. `--recorded`, in place of `--ref`, reads the
+commit that `provenance.json` already records, and records the ref it names
+again, so that it changes nothing unless the importers' output has changed:
+the check that `scripts/dev-check --full` and CI make of the importers. The
+converters list what they skip and fail on a finding (an error or re-encoding
+of the reference implementation's that this project does not share and that is
+not among the known differences); see `conformance/README.md`.
 
 ### Rendering colored output as an image
 

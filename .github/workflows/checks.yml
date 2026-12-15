@@ -26,9 +26,9 @@
 #   `--only=cli/` and with `--shell-only`; otherwise the whole suite as an
 #   update, `scripts/dev-conformance --update --sea`, which must change no
 #   file.
-# * `labs-sync` (main, full): `scripts/dev-sync-labs-fixtures` at the `labs`
-#   commit that `conformance/labs/provenance.json` records, which must change
-#   no file.
+# * `labs-sync` (main, full): `scripts/dev-sync-labs-fixtures --recorded`, at
+#   the `labs` commit that `conformance/labs/provenance.json` records, which
+#   must change no file.
 # * `conformance-update` (js, full): the whole suite against the JS build as
 #   an update, `scripts/dev-conformance --update --js`, which must change no
 #   file.
@@ -241,34 +241,30 @@ jobs:
         uses: ./.github/actions/setup
         with:
           scopes: js
-      # The sync runs at the commit that the last one recorded, so that it
-      # checks the importers against fixtures they have already been run
-      # on, and a later commit of `labs` cannot change the result. The
-      # sync records the ref it was given beside the commit, so the ref is
-      # recreated to name that commit. The checkout holds that one commit,
-      # with the contents of only the fixture files, which are fetched now:
-      # the sync reads them with networking denied.
+      # The sync runs at the commit that the last one recorded (`--recorded`),
+      # so that it checks the importers against fixtures they have already
+      # been run on, and a later commit of `labs` cannot change the result.
+      # The checkout holds that one commit, with the contents of only the
+      # fixture files, which are fetched now: the sync reads them with
+      # networking denied.
       - name: Fetch labs
         env:
           LABS_DIR: ${{ runner.temp }}/labs
         run: |
           provenance='conformance/labs/provenance.json'
           commit="$(jq -r '.labs.commit' "${provenance}")"
-          ref="$(jq -r '.labs.ref' "${provenance}")"
           git init --quiet "${LABS_DIR}"
           cd "${LABS_DIR}"
           git remote add origin https://github.com/commonfabric/labs.git
           git fetch --quiet --depth=1 --filter=blob:none origin "${commit}"
-          git update-ref "refs/remotes/${ref}" "${commit}"
           jq -r '.files[].from' "${GITHUB_WORKSPACE}/${provenance}" \
           | while read -r path; do
             git cat-file blob "${commit}:${path}" > /dev/null
           done
-          echo "LABS_REF=${ref}" >> "${GITHUB_ENV}"
       - name: Sync
         env:
           LABS_DIR: ${{ runner.temp }}/labs
-        run: scripts/dev-sync-labs-fixtures "--labs=${LABS_DIR}" "--ref=${LABS_REF}"
+        run: scripts/dev-sync-labs-fixtures "--labs=${LABS_DIR}" --recorded
       - name: Check that the sync changed nothing
         run: |
           if [[ -n "$(git status --porcelain)" ]]; then

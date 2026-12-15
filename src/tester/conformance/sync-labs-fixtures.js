@@ -3,8 +3,13 @@
  * of the sibling `labs` checkout into `conformance/labs/`, records where they
  * came from, and regenerates the case areas derived from them. Usage:
  *
- *     node sync-labs-fixtures.js --labs=<dir> --ref=<git-ref> --fvi=<path> \
- *         <conformance-dir>
+ *     node sync-labs-fixtures.js --labs=<dir> (--ref=<git-ref> | --recorded) \
+ *         --fvi=<path> <conformance-dir>
+ *
+ * `--recorded` takes the commit that `provenance.json` already records, and
+ * records the ref it already names, so that a run with it checks the
+ * importers against the fixtures they were last run on, and changes nothing
+ * unless the importers' output has changed.
  *
  * We read each fixture with `git show <ref>:<path>` from the `labs` checkout
  * (never from its working tree, so that what we import is a committed state)
@@ -122,16 +127,19 @@ function clearArea(areaDir) {
  * @returns {number} Exit status.
  */
 function main() {
-  let   labsDir = null;
-  let   ref     = null;
-  let   fvi     = null;
-  const rest    = [];
+  let   labsDir  = null;
+  let   ref      = null;
+  let   recorded = false;
+  let   fvi      = null;
+  const rest     = [];
 
   for (const arg of argv.slice(2)) {
     if (arg.startsWith('--labs=')) {
       labsDir = arg.slice('--labs='.length);
     } else if (arg.startsWith('--ref=')) {
       ref = arg.slice('--ref='.length);
+    } else if (arg === '--recorded') {
+      recorded = true;
     } else if (arg.startsWith('--fvi=')) {
       fvi = arg.slice('--fvi='.length);
     } else {
@@ -141,13 +149,29 @@ function main() {
 
   const [conformanceDir] = rest;
 
-  if (!(labsDir && ref && fvi && conformanceDir && (rest.length === 1))) {
-    console.error('Usage: node sync-labs-fixtures.js --labs=<dir> --ref=<git-ref> --fvi=<path> <conformance-dir>');
+  if (!(labsDir && ((ref === null) === recorded) && fvi && conformanceDir
+        && (rest.length === 1))) {
+    console.error('Usage: node sync-labs-fixtures.js --labs=<dir> (--ref=<git-ref> | --recorded) --fvi=<path> <conformance-dir>');
     return 2;
   }
 
+  const provenancePath = join(
+    conformanceDir, LabsFixtures.relativePathOf(LabsFixtures.PROVENANCE_NAME));
+
+  // The commit to read: the one named, or the one the last run recorded,
+  // with the ref the last run recorded.
+  let commitName = ref;
+
+  if (recorded) {
+    const { labs } = JSON.parse(readFileSync(provenancePath, 'utf-8'));
+
+    commitName = labs.commit;
+    ref        = labs.ref;
+  }
+
   // The commit, and its date.
-  const commit = git(labsDir, ['rev-parse', '--verify', `${ref}^{commit}`]).trim();
+  const commit =
+    git(labsDir, ['rev-parse', '--verify', `${commitName}^{commit}`]).trim();
   const date   = git(labsDir, ['log', '-1', '--format=%cI', commit]).trim();
 
   console.log(`labs: ${commit} (${ref}, ${date})`);
@@ -171,8 +195,6 @@ function main() {
 
   // The provenance.
   const provenance = { labs: { commit, ref, date }, files };
-  const provenancePath = join(
-    conformanceDir, LabsFixtures.relativePathOf(LabsFixtures.PROVENANCE_NAME));
   const provenanceChanged =
     writeIfChanged(provenancePath, `${JSON.stringify(provenance, null, 2)}\n`);
 
