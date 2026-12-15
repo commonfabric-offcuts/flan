@@ -21,8 +21,8 @@
  * given text; `--shell-only` restricts it to the command lines outside the
  * shape `CommandLine` recognizes, the ones the in-process run (the unit test
  * `flan/test/conformance.test.js`) skips; `--jobs` sets how many commands run
- * at once (default: `os.availableParallelism()`). As commands finish, it writes a progress line every
- * ten case files done (see `RunProgress`).
+ * at once (default: `os.availableParallelism()`). As commands finish, it
+ * writes a progress line every ten case files done (see `RunProgress`).
  * `--library` names the library's entry point, used to decode `values`
  * sections and to read `| quote` outputs (default: the built JS tree beside
  * this tooling). `--flan` names the implementation's `flan` (a `.js` file
