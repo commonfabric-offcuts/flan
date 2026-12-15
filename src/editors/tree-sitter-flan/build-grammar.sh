@@ -4,7 +4,7 @@
 # runs `tree-sitter generate --abi=14` there, leaving the source tree untouched.
 #
 # Usage:
-#     editors/tree-sitter-flan/build-grammar.sh
+#     src/editors/tree-sitter-flan/build-grammar.sh
 #
 # Runs the Tree-sitter CLI (`tree-sitter`) that `scripts/dev-install-deps`
 # installs into `out/editors/` (with `--editors`, or with no scope); if it is
@@ -12,7 +12,7 @@
 # networking denied; `--unrestricted` opts out (see "No networking" in
 # `docs/development/building.md`).
 
-. "$(dirname "$0")/../../scripts/lib/dev-common.sh" || exit "$?"
+. "$(dirname "$0")/../../../scripts/lib/dev-common.sh" || exit "$?"
 
 for arg in "$@"; do
   case "${arg}" in

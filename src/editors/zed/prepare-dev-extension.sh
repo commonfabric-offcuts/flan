@@ -5,7 +5,7 @@
 # of both built grammars under `out/`.
 #
 # Usage:
-#     editors/zed/prepare-dev-extension.sh
+#     src/editors/zed/prepare-dev-extension.sh
 #
 # Then in Zed: open the Command Palette, run `zed: install dev extension`,
 # and select `out/zed-flan`.
@@ -16,7 +16,7 @@
 # networking denied; `--unrestricted` opts out (see "No networking" in
 # `docs/development/building.md`).
 
-. "$(dirname "$0")/../../scripts/lib/dev-common.sh" || exit "$?"
+. "$(dirname "$0")/../../../scripts/lib/dev-common.sh" || exit "$?"
 
 for arg in "$@"; do
   case "${arg}" in
@@ -36,7 +36,7 @@ exit-if-missing-deps
 
 set -euo pipefail
 
-extSrc="${projectDir}/editors/zed"
+extSrc="${projectDir}/src/editors/zed"
 extDir="${outDir}/zed-flan"
 
 snapshot_grammar() {
@@ -44,7 +44,7 @@ snapshot_grammar() {
   local buildDir="${outDir}/tree-sitter-${name}"
   local repoDir="${outDir}/zed-${name}-grammar-repo"
 
-  "${projectDir}/editors/tree-sitter-${name}/build-grammar.sh"
+  "${projectDir}/src/editors/tree-sitter-${name}/build-grammar.sh"
 
   rm -rf "${repoDir}"
   mkdir -p "${repoDir}"

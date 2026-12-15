@@ -9,13 +9,13 @@ bracket matching, auto-indentation, and (for Flan) code outline navigation for
 
 ## Installing locally as a Dev Extension
 
-Do **not** install `editors/zed/` directly as a Zed dev extension. In keeping
-with the project's
-[build philosophy](../../docs/development/building.md#philosophy), the source
+Do **not** install `src/editors/zed/` directly as a Zed dev extension. In
+keeping with the project's
+[build philosophy](../../../docs/development/building.md#philosophy), the source
 tree contains only hand-written files (no generated parsers and no
-`extension.toml`), and pointing Zed at `editors/zed/` would also let Zed write
-its compiled `grammars/` cache into the source tree. Always stage and install
-from `out/zed-flan/` instead.
+`extension.toml`), and pointing Zed at `src/editors/zed/` would also let Zed
+write its compiled `grammars/` cache into the source tree. Always stage and
+install from `out/zed-flan/` instead.
 
 ### Prerequisites
 
@@ -24,7 +24,7 @@ from `out/zed-flan/` instead.
   `scripts/dev-install-deps --editors` installs it under `out/editors/` (as
   does `scripts/dev-install-deps` with no options, which installs every
   development dependency); see
-  [First-time setup](../../docs/development/building.md#first-time-setup).
+  [First-time setup](../../../docs/development/building.md#first-time-setup).
   The script runs that copy, never a `tree-sitter` on `PATH`, and if it is
   missing, it says so and names that command.
 * Node.js, which that command needs, and with which the CLI evaluates each
@@ -37,7 +37,7 @@ from `out/zed-flan/` instead.
 1. Build both grammars and stage the dev extension into `out/zed-flan/`:
 
    ```sh
-   editors/zed/prepare-dev-extension.sh
+   src/editors/zed/prepare-dev-extension.sh
    ```
 
    The script generates both parsers under `out/tree-sitter-flan/` and
@@ -54,7 +54,7 @@ from `out/zed-flan/` instead.
    WebAssembly and activates highlighting for `.flan` and `.fval` files.
 
 After editing either grammar or its query files, re-run
-`editors/zed/prepare-dev-extension.sh`, then click **Rebuild** on the Flan
+`src/editors/zed/prepare-dev-extension.sh`, then click **Rebuild** on the Flan
 extension in Zed's Extensions view.
 
 If compilation fails, open Zed's log (`zed: open log`) to inspect the builder

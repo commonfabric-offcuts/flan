@@ -2,7 +2,7 @@ Editor Support
 ==============
 
 Editor integrations for Flan and FVAL1. Every directory here follows the
-project's [build philosophy](../docs/development/building.md#philosophy): the
+project's [build philosophy](../../docs/development/building.md#philosophy): the
 source tree holds only hand-written files, and everything generated, staged,
 tested, or installed into an editor lives under `out/`.
 
@@ -18,8 +18,8 @@ tested, or installed into an editor lives under `out/`.
   Extension".
 * `package.json` and `package-lock.json`: the tooling's one dependency, the
   Tree-sitter CLI (`tree-sitter`), declared and pinned as the project's other
-  `npm` dependencies are (see
-  [Dependency versions](../docs/development/building.md#dependency-versions)).
+  `npm` dependencies are (see [Dependency
+  versions](../../docs/development/building.md#dependency-versions)).
 
 The scripts here need that CLI. `scripts/dev-install-deps --editors` installs
 it under `out/editors/` (as does `scripts/dev-install-deps` with no options),
