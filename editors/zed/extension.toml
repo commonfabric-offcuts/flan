@@ -1,0 +1,12 @@
+id = "flan"
+name = "Flan"
+version = "0.1.0"
+schema_version = 1
+authors = ["Common Fabric"]
+description = "Syntax highlighting for the Flan language."
+repository = "https://github.com/commonfabric-offcuts/flan"
+
+[grammars.flan]
+repository = "https://github.com/commonfabric-offcuts/flan"
+rev = "main"
+path = "editors/tree-sitter-flan"

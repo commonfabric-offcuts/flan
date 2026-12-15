@@ -1,0 +1,72 @@
+==================|||
+Imports, exports, and doc comments
+==================|||
+
+---
+File doc comment.
+---
+
+import { dataFormats } from core:
+import { messageOf, Function: F } from core:errors
+import errs from sys:fviErrors
+
+----
+Doc containing --- dashes.
+----
+export const ?ANSWER = 42
+
+---
+Adds two numbers.
+---
+export fn add(
+  ---
+  First number.
+  ---
+  a,
+  b
+) => a + b
+
+---|||
+
+(source_file
+  (doc_comment)
+  (import_statement
+    (import_binding
+      name: (identifier))
+    source: (import_source
+      scheme: (module_scheme)))
+  (import_statement
+    (import_binding
+      name: (identifier))
+    (import_binding
+      key: (member_name
+        (member_identifier))
+      name: (identifier))
+    source: (import_source
+      scheme: (module_scheme)
+      path: (module_path)))
+  (import_statement
+    namespace: (identifier)
+    source: (import_source
+      scheme: (module_scheme)
+      path: (module_path)))
+  (doc_comment)
+  (export_statement
+    (variable_declaration
+      optional: (optional_marker)
+      name: (identifier)
+      value: (int_literal)))
+  (doc_comment)
+  (export_statement
+    (function_declaration
+      name: (identifier)
+      parameters: (parameters
+        (doc_comment)
+        (positional_parameter
+          name: (identifier))
+        (positional_parameter
+          name: (identifier)))
+      body: (result
+        (binary_expression
+          left: (identifier)
+          right: (identifier))))))
