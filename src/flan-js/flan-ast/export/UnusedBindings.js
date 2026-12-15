@@ -53,14 +53,15 @@ import { VarRef } from '#x/VarRef';
  * `ns.name`), and a class's private members: its instance and static
  * variables, its member classes, and its helper functions (read by name in
  * its code, or a static one as `class.x` or `C.x`). The rest is no binding
- * of a program's own and does not count: a method, which a message reaches;
- * a function expression's or a class's own name inside its own code, so
- * that a function which only calls itself is unused; a top-level program's
- * parameters, which its run binds; and the universal prelude's
- * `intrinsics`. A module's exported definitions, and a program's top-level
- * function `main` (which its vat calls), are read by definition. A binding
- * the parser makes up in a desugaring (a constructor's renamed parameter,
- * say) counts as any other does, and is read by the code made with it.
+ * of a program's own and does not count: a placeholder parameter (`-`),
+ * which binds no name; a method, which a message reaches; a function
+ * expression's or a class's own name inside its own code, so that a function
+ * which only calls itself is unused; a top-level program's parameters, which
+ * its run binds; and the universal prelude's `intrinsics`. A module's
+ * exported definitions, and a program's top-level function `main` (which its
+ * vat calls), are read by definition. A binding the parser makes up in a
+ * desugaring (a constructor's renamed parameter, say) counts as any other
+ * does, and is read by the code made with it.
  */
 export class UnusedBindings {
   /**
@@ -218,7 +219,9 @@ export class UnusedBindings {
           const catchParam = node.catchParam;
 
           if (catchParam !== null) {
-            this.#declare(catchParam.name, 'variable', catchParam.unused,
+            // A catch name is never a placeholder.
+            this.#declare(/** @type {string} */ (catchParam.name), 'variable',
+              catchParam.unused,
               [...path, 'catchParam'], catchParam.span ?? span);
           }
 
@@ -414,8 +417,11 @@ export class UnusedBindings {
     }
 
     for (const [i, p] of node.params.entries()) {
-      this.#declare(p.name, paramsCount ? 'parameter' : null, p.unused,
-        [...path, 'params', i], p.span ?? span);
+      // A placeholder binds no name.
+      if (p.name !== null) {
+        this.#declare(p.name, paramsCount ? 'parameter' : null, p.unused,
+          [...path, 'params', i], p.span ?? span);
+      }
     }
 
     this.#walk(node.expr, [...path, 'expr'], span);

@@ -325,10 +325,10 @@ $ flan --eval '#0x[00ff10].keys()'
   2
 ]
 
-$ fvi 'let sum = 0; it.forEach(fn (unused i, b) { sum = sum + b }); sum' <<<'#0x[00ff10]'
+$ fvi 'let sum = 0; it.forEach(fn (-, b) { sum = sum + b }); sum' <<<'#0x[00ff10]'
 271
 
-$ flan --eval '#0x[00ff10].map(fn (unused i, b) => 255 - b)'
+$ flan --eval '#0x[00ff10].map(fn (-, b) => 255 - b)'
 #0x[ff00ef]
 
 $ flan --eval 'const x = #0x[00ff10]; => [x.locate(255), x.locateSeq(#0x[ff10]), x.locate(7) ?? -1]'

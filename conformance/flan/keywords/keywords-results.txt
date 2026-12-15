@@ -88,7 +88,7 @@ $ fvi --no-read --write-format=compact 'fn f(a) => a; f(1); f(1, k: ?void)'
 # (see the rejects).
 #
 
-$ fvi --no-read --write-format=compact 'fn g(k: v) => v; [1, 2].map(fn (unused i, x) => g(k: x * 10))'
+$ fvi --no-read --write-format=compact 'fn g(k: v) => v; [1, 2].map(fn (-, x) => g(k: x * 10))'
 [10,20]
 --
 

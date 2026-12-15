@@ -19,8 +19,9 @@ import { Param } from '#x/Param';
  * Make one with {@link Try.of}.
  *
  * Its catch name is a parameter of the handler, its `catchParam`, a `Param`
- * of kind `required` with no doc comment, which may be marked unused (`catch
- * (unused e)`): bound and, on purpose, never used (see `UnusedBindings`).
+ * of kind `required` with a name (no placeholder) and no doc comment, which
+ * may be marked unused (`catch (unused e)`): bound and, on purpose, never
+ * used (see `UnusedBindings`).
  *
  * As a value, it is the pickle `core.flan.ast.Try@1 { body, catchParam?,
  * handler?, finally? }`, each but `body` only if there is one (`catchParam`
@@ -50,8 +51,8 @@ export class Try extends FabricPickle {
    *
    * @param {FlanExpression} body The body.
    * @param {?Param} catchParam The parameter the caught error is bound to,
-   *   a `required` one with no doc comment, or `null` for none (always
-   *   `null` with no handler).
+   *   a `required` one with a name and no doc comment, or `null` for none
+   *   (always `null` with no handler).
    * @param {?FlanExpression} handler The handler, or `null` for none.
    * @param {?FlanExpression} [finallyExpr] The `finally` expression, or
    *   `null` (the default) for none.
@@ -71,9 +72,9 @@ export class Try extends FabricPickle {
     } else if ((catchParam !== null)
         && (!(catchParam instanceof Param) || (handler === null)
           || (catchParam.paramKind !== 'required')
-          || (catchParam.doc !== null))) {
-      throw FlanArgError.mustBe('catchParam',
-        'a `required` `Param` with no doc comment, with a handler, or `null`');
+          || (catchParam.name === null) || (catchParam.doc !== null))) {
+      throw FlanArgError.mustBe('catchParam', 'a `required` `Param` with a '
+        + 'name and no doc comment, with a handler, or `null`');
     }
 
     const theSpan = AstPayload.spanOf(span);

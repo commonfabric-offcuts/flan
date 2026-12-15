@@ -384,11 +384,15 @@ Defined in: [`const` declarations](./declarations.md#const-declarations).
 JavaScript tools may warn of a variable which is never read. In Flan, a
 binding which is never read is an error, found before the program runs; one
 unused on purpose is marked `unused`
-(`fn onClick(unused event) { count += 1 }`).
+(`fn onClick(unused event) { count += 1 }`). A parameter which binds
+nothing is the placeholder `-`, where JavaScript code conventionally names
+it `_`: `xs.forEach(fn (-, x) { show(x) })`.
 
 Why: a binding which is never read is almost always a mistake, so it is
 an error. The mark is a word rather than a change of name (such as a
-leading `_`) because names show in documentation.
+leading `_`) because names show in documentation. `_` is a name like any
+other in JavaScript, so a `_` which is read after all is a silent bug;
+Flan's `-` binds nothing, so nothing can read it.
 
 Defined in: [Unused bindings](./declarations.md#unused-bindings).
 

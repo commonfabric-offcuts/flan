@@ -128,7 +128,7 @@ fn raise(
   problem
 ) {
   const stack = new Error(problem).stack.filter(
-    fn (unused i, frame) => ((frame[@span][@path] ?? "") != MODULE_PATH))
+    fn (-, frame) => ((frame[@span][@path] ?? "") != MODULE_PATH))
 
   throw { problem, :stack }
 }
@@ -208,10 +208,10 @@ fn rgbOf(
   }
 
   const width = short ? 1 : 2
-  const rgb   = [0, 1, 2].map(fn (unused i, c) =>
+  const rgb   = [0, 1, 2].map(fn (-, c) =>
     hexValue(digits[(c * width)..!((c + 1) * width)]) * (short ? 17 : 1))
 
-  => (rgb.filter(fn (unused i, c) => (c < 0)).length == 0) ? rgb : []
+  => (rgb.filter(fn (-, c) => (c < 0)).length == 0) ? rgb : []
 }
 
 ---
@@ -437,7 +437,7 @@ fn nearestXterm(
   ---
   rgb
 ) {
-  const levels = rgb.map(fn (unused i, c) {
+  const levels = rgb.map(fn (-, c) {
     let best     = 0
     let bestDist = (c - CUBE_LEVELS[0]) * (c - CUBE_LEVELS[0])
     let at       = 1
@@ -550,7 +550,7 @@ fn checkPalette(
 
   const fail = fn (why) => badPalette(facts, index, `Invalid color: ${why}.`)
 
-  palette.forEach(fn (unused kind, style) {
+  palette.forEach(fn (-, style) {
     if (style.type == @record) {
       style.forEach(fn (key, member) {
         if (COLOR_KEYS.locate(key)? && (member.type != @null)) {
@@ -560,7 +560,7 @@ fn checkPalette(
     }
   })
 
-  palette.forEach(fn (unused kind, style) {
+  palette.forEach(fn (-, style) {
     if (style.type == @null) {
       return
     } else if (style.type != @record) {
@@ -580,7 +580,7 @@ fn checkPalette(
     })
   })
 
-  palette.keys().forEach(fn (unused i, kind) {
+  palette.keys().forEach(fn (-, kind) {
     if (!PALETTE_KEYS.locate(kind)?) {
       badPalette(facts, index, `Unknown span kind: $`${kind.string}$`.`)
     }
@@ -622,7 +622,7 @@ export fn resolvePalette(
 
   const fail = fn (why) => badPalette(RESOLVE_FACTS, 1, why)
 
-  => palette.map(fn (unused kind, style) => ((style.type != @record)
+  => palette.map(fn (-, style) => ((style.type != @record)
     ? style
     : style.map(fn (key, member) =>
       ((COLOR_KEYS.locate(key)? && (member.type != @null))

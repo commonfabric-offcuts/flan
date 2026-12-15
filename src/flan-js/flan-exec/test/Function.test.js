@@ -385,14 +385,14 @@ describe('Function', () => {
 
     test.each([
       ['(fn f(x) => x)(1, 2)', 'Function `f` takes 1 argument; got 2.'],
-      ['(fn (x, unused y) => x)(1)', 'Function takes 2 arguments; got 1.'],
-      ['(fn g(unused a, ...r) => r)()', 'Function `g` takes at least 1 argument; got 0.'],
+      ['(fn (x, -) => x)(1)', 'Function takes 2 arguments; got 1.'],
+      ['(fn g(-, ...r) => r)()', 'Function `g` takes at least 1 argument; got 0.'],
       ['(fn f(a, unused ?b) => a)()', 'Function `f` takes 1 or 2 arguments; got 0.'],
       ['(fn f(a, unused ?b) => a)(1, 2, 3)',
         'Function `f` takes 1 or 2 arguments; got 3.'],
       ['(fn (unused ?a, unused ?b, unused ?c) => 1)(1, 2, 3, 4)',
         'Function takes 0 through 3 arguments; got 4.'],
-      ['(fn g(unused a, unused ?b, ...r) => r)()',
+      ['(fn g(-, unused ?b, ...r) => r)()',
         'Function `g` takes at least 1 argument; got 0.']
     ])('rejects the wrong count: `%s`', (text, message) => {
       expect(messageOf(() => evaluate(text), FlanRuntimeError))
