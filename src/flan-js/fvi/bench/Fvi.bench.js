@@ -23,11 +23,14 @@
 
 /* global TextEncoder */
 
+import { Fval1Stringifier } from '@this/codec-fval1';
 import {
-  Flan, FabricArray, FabricRecord, FabricString, FabricSymbol,
-  Fval1Stringifier, IdentifierUtil, Utf8
-} from '@this/flan';
+  FabricArray, FabricRecord, FabricString, FabricSymbol
+} from '@this/data-model';
+import { Flan } from '@this/flan';
 import { Fvi } from '@this/fvi';
+import { IdentifierUtil } from '@this/text-syntax';
+import { Utf8 } from '@this/util';
 
 // `fvi` registers the hash algorithms at startup, and so does this module,
 // which plays its part. (Registering is synchronous; the promise is only for

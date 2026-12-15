@@ -1,5 +1,7 @@
-import { FlanArgError, Fval1Parser, Palette, SpanKind }
-  from '@this/flan';
+import { Fval1Parser } from '@this/codec-fval1';
+import { FlanArgError } from '@this/error';
+import { SpanKind } from '@this/output';
+import { Palette } from '@this/std-tty';
 
 import { PaletteOverride } from '#x/PaletteOverride';
 

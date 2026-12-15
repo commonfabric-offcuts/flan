@@ -635,6 +635,15 @@ export class ProblemDocs {
         forms: [{ class: null }, {}]
       }],
 
+      ['NotAccepted', {
+        doc:
+          'A type predicate\'s `assertAccepts()` given an item it does not '
+          + 'accept (see [classes](../runtime/class.md#methods)): '
+          + '_predicate_ is the predicate\'s name, for a class the class\'s '
+          + 'name.',
+        forms: [{ class: null }, {}]
+      }],
+
       ['NotAVariable', {
         doc:
           'A [`VarSet`](./ast/VarSetAst.md) whose name is bound to a value (or '

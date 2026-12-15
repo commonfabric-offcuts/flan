@@ -1,9 +1,9 @@
-import { ValueFormatter } from '@this/flan';
+import { ValueFormatter } from '@this/std-print';
 
-/** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/flan').PrintTextStyle} PrintTextStyle */
-/** @typedef {import('@this/flan').PrintFormat} PrintFormat */
-/** @typedef {import('@this/flan').ValuePrinter} ValuePrinter */
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/std-print').PrintTextStyle} PrintTextStyle */
+/** @typedef {import('@this/std-print').PrintFormat} PrintFormat */
+/** @typedef {import('@this/std-print').ValuePrinter} ValuePrinter */
 /** @typedef {import('@this/cli-common').StreamStyles} StreamStyles */
 
 /**

@@ -100,13 +100,14 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
 * `lint/check-deps.js`: checks a product tree's package structure: every
   import resolves; no circular dependencies; another package is imported only
   by its entry point; an entry point re-exports only its own `export/` files
-  or other entry points; each `package.json` declares exactly the `@this/*`
-  packages its runtime files import. It also checks that every file's
-  `import` statements come first and fall into the sections the coding
-  guidelines define (Node builtins, external, project packages,
-  intra-package), separated by single blank lines, with one after the last;
-  with `--sections` it runs only that check, which `scripts/dev-lint` does
-  over this tooling and the lint configuration. `scripts/dev-lint` runs it.
+  or other entry points, by name (never `export *`); each `package.json`
+  declares exactly the `@this/*` packages its runtime files import. It also
+  checks that every file's `import` statements come first and fall into the
+  sections the coding guidelines define (Node builtins, external, project
+  packages, intra-package), separated by single blank lines, with one after
+  the last; with `--sections` it runs only that check, which
+  `scripts/dev-lint` does over this tooling and the lint configuration.
+  `scripts/dev-lint` runs it.
 * `lint/package-graph.js`: writes the package dependency diagram's source,
   `docs/development/packages.dot`, from the package manifests, transitively
   reduced (`PackageGraph.js`, runtime-neutral); with `--check`, which

@@ -29,12 +29,20 @@ order, each depending only on those before it:
 * `error/` (`@this/error`): the error classes, `FlanError` and its
   subclasses `FlanSyntaxError` and `FlanRuntimeError` (the
   language-level errors, whose texts the manual specifies),
-  `FlanArgError` (misuse of this library's API), and
-  `FlanInternalError` (a bug in this library).
+  `FlanArgError` (misuse of this library's API),
+  `FlanInternalError` (a bug in this library), and `FlanAstError` (a value
+  given as a Flan AST which is not one); `ProblemCatalog`, the catalog of the
+  system's problems (each one's payload and the message it renders);
+  `SpanText`, the text of where a span is, as error messages give it; and
+  `StandardPayloadProblem`, what is wrong with the payload of a pickle under a
+  standard pickle tag.
 * `util/` (`@this/util`): general utilities with no `FabricValue` knowledge:
-  `Base64Url`, `Hex`, `IdentifierUtil`, `StringUtil`, `TagSyntax` (the
-  interchange tag syntax, which FVAL1 and FVJ1 share), `TwosComplement`,
-  `Utf8`.
+  `Base64Url`, `Hex`, `StringUtil`, `TagSyntax` (the interchange tag
+  syntax, which FVAL1 and FVJ1 share), `TwosComplement`, `Utf8`, and
+  `Utf8Decoder` (incremental strict UTF-8 decoding), with `Base64UrlProblem`
+  and `Utf8Problem`, what is wrong with a malformed input; and `FormatLimits`,
+  the limits this implementation sets on the interchange formats as it reads
+  them.
 * `text-width/` (`@this/text-width`): the display width of text, as a
   terminal lays it out: `TextWidth`, and `TextCell`, a grapheme cluster
   with its width, over the external `string-width`.
@@ -48,7 +56,9 @@ order, each depending only on those before it:
   calls).
 * `lexer/` (`@this/lexer`): lexing infrastructure with no knowledge of any
   grammar: `CharStream` (a bounded-lookahead character stream over a chunk
-  source, with marks), `Token`, and `BaseTokenizer`.
+  source, with marks), `Token`, `BaseTokenizer`, `PunctuationSet` (a
+  tokenizer's punctuation tokens), and `TextBuilder` (which builds a token's
+  text from its pieces).
 * `data-model/` (`@this/data-model`): the in-memory representation of values.
   `BaseFabricValue` is the abstract base of every value. Each class defines the
   manual's methods its type has as the model protocol,
@@ -57,9 +67,14 @@ order, each depending only on those before it:
   The implementation API is `typeName`,
   `equals()`, and each class's plain-named getters returning natural JS values.
   The fourteen datatypes are its concrete subclasses, `FabricArray` through
-  `FabricUndefined`.
-  The base also holds the registry of hash algorithms that `hash()`
-  looks up by name; `registerHashAlgorithm()` fills it.
+  `FabricUndefined`. Beside them are the identity-bearing objects:
+  `FabricObject`, their base; `FabricIota`; `FabricFunction`; `FabricClass`,
+  the class of classes, with `FabricUserClass` for a class a program defines
+  and `FabricUserObject` for its instances; and `IotaFactory`, the maker of a
+  vat's `iota`s. The base also holds the registry of hash algorithms that `hash()`
+  looks up by name; `registerHashAlgorithm()` fills it. `JsValueUtil`
+  converts between plain JS values and Fabric values, for the
+  implementation's JS code which hands data to Flan code and takes it back.
 * `fval-syntax/` (`@this/fval-syntax`): `BaseParser` (recursive descent over
   tokens) and `BaseValueParser`, the abstract base of the value grammars: every
   value production, with the tag check (`_impl_checkTag()`) left to a subclass.
@@ -93,19 +108,25 @@ order, each depending only on those before it:
 * `standard-pickles/` (`@this/standard-pickles`): `StandardPickleTag`,
   the one description of each of the two standard pickle tags
   (`KeyPair@1` and `Unavailable@1`), whose values are plain pickles but
-  which FVJ1 gives forms of its own, with the payload each tag takes; and
+  which FVJ1 gives forms of its own, with the payload each tag takes (each
+  of its properties a `StandardPickleField`); and
   `StandardQuantUnit`, the one description of each of the four standard
   quant units (`epochNsec` and the rest), with its FVJ1 tag and the tag byte
   of its hash stream. `@this/codec-fvj1` and `@this/hash-fid1` use them, and
   nothing else does.
 * `codec-fvj1/` (`@this/codec-fvj1`): the FVJ1 encoding, `Fvj1Parser` and
   `Fvj1Stringifier`, over `@this/codec-json`'s reader and a private decoder
-  (`Fvj1Decoder`) of the format's reserved forms.
+  (`Fvj1Decoder`) of the format's reserved forms; and `Fvj1Guarantees`, this
+  implementation's FVJ1 guarantees, as the manual's `fvj1.md` states them.
 * `std-tty/` (`@this/std-tty`): tty rendering, as the manual's
   `fvi/fvi-tty.md` specifies: `AnsiRenderer`, which lays spans out to a width
   and colors them with ANSI SGR sequences through a `Palette` of `Style`s
   (`Color`, each exactly one color written in its own form, plus bold or
   dim), and `AnsiPassSink`, the sink that renders the text as it is made.
+  Also the default palettes, which `fvi` colors output with and `core:tty`
+  serves as `defaultPalettes` (`DefaultPalette`), whose colors may be given
+  per depth (`DepthColor`), and the judgment of a terminal's background as
+  light or dark (`ColorLuma`).
 * `std-print/` (`@this/std-print`): printing, the one path by which a value
   becomes printed text, for a data format's `write()` and for a host which
   writes values of its own. `PrintFormat` is how a value is printed, as a data
@@ -144,7 +165,10 @@ order, each depending only on those before it:
   `Intrinsics`, `Try`, `Throw`, `Class`, `ClassVar`, `StaticRef`, `Super`,
   `SuperConstruct`, `Import`, and `Program`, each with a `kind` and a
   static factory; the checks of a parsed tree (`ClassChecks`,
-  `IgnoredResults`, `LoopBreaks`, `UnusedBindings`, and the like);
+  `IgnoredResults`, `LoopBreaks`, `OwnDeclarationUses`, `UnusedBindings`, and
+  the like) and its analyses (`BreakPaths`, `TailBreaks`, `ClassRefs`,
+  `TopLevelBlocks`); `UniversalPrelude`, the names every program has without
+  writing them;
   `FreeVariables.of()` lists the names a program or expression refers to (and
   `occurrencesOf()` where each first appears), and
   `FlanAst.withoutSpans()` takes the spans out of a tree.
@@ -155,6 +179,7 @@ order, each depending only on those before it:
   of into its init function. An expression's literals are read by the private
   `LanguageValueParser`, Flan's value grammar: FVAL1's, plus the broad tag forms
   (any quoted tag, and an unquoted tag with a prefix and no version).
+  `ReservedWords` is the one list of Flan's reserved words.
 * `std-builtins/` (`@this/std-builtins`): what a vat is made with, above the
   codecs and `@this/flan-parse`: `BuiltIns`, the table of the built-in
   objects, which makes those a host makes and those a vat makes;
@@ -177,7 +202,8 @@ order, each depending only on those before it:
   holds the bindings. An `ImportSources` is an import resolution, what each source a
   program imports from resolves to (with the intrinsics, and the host's file
   opener), depending on no vat; `StandardImports.of()` makes the standard
-  one from a host's facilities, which `fvi` and `flan` both use. A `Vat` is
+  one from a host's facilities, which `fvi` and `flan` both use, among them
+  a `VatMaker`, the host's facility for making vats. A `Vat` is
   handed only that, with the host's grant: it makes its own grant by adding
   what mints identities from its sequence (`fileSystem` around the file
   opener, and `vats`), its own intrinsics, and its own of the sources
@@ -214,32 +240,40 @@ order, each depending only on those before it:
   algorithm (the raw `Sha256` digest of a `blob` value, throwing a runtime
   error for any other type). Nothing registers it on import; `Flan.init()`
   does.
-* `flan/` (`@this/flan`): the library's public API; re-exports every
-  package above, plus `Flan`, whose `init()` a program calls once, and
-  whose promise it awaits, before hashing: it registers the hash algorithms,
-  `Fid1`, `FlanHash`, and `HashSha256` by default, or the list it is given, and makes sure
-  `Sha256` has its implementation. This is what a library distribution ships.
+* `flan/` (`@this/flan`): the library's public API, which its `README.md`
+  lists: `Flan`, whose `init()` a program calls once, and whose promise it
+  awaits, before hashing (it registers the hash algorithms, `Fid1`,
+  `FlanHash`, and `HashSha256` by default, or the list it is given, and makes
+  sure `Sha256` has its implementation), and, re-exported by name, the
+  classes of the packages above which a host uses. What else those packages
+  export is the implementation's own, which its packages import from one
+  another directly, never through this one (only `Flan` is taken from it).
+  This is what a library distribution ships.
 * `cli-common/` (`@this/cli-common`): what the command-line tools share. The
-  `--tty` option (`TtyOptions`), the default palettes (`DefaultPalette`) and
-  what `--tty`'s `paletteOverrides` give to lay over them
-  (`PaletteOverride`, `DepthColor`): which palette output is styled by is
-  the tools' business, and the library has no default one. Also the write
-  formats (`WriteFormat`), usage and located errors and option files
-  (`CliTool`), reading text (`TextInput`), the locations of spans
-  (`SpanLocations`), output batching (`OutputBuffer`), the terminal
+  `--tty` option (`TtyOptions`), what its `paletteOverrides` give to lay over
+  the default palettes (`PaletteOverride`; the palettes are
+  `@this/std-tty`'s), and the settings a program's `stdout` and `stderr` are
+  printed with (`StreamStyles`). Also the write formats (`WriteFormat`) and
+  the grammar of the format options (`FormatSpec`), usage and located errors
+  and option files (`CliTool`), the end of a run with a status (`Exit`), the
+  command-line prelude (`CommandLinePrelude`), what the tools check of a
+  program before running it (`ProgramChecks`) and grant it beyond its
+  streams (`HostGrants`), reading text (`TextInput`), the locations of spans
+  (`SpanLocations`), output batching (`OutputBuffer`), and the terminal
   background query's replies (`TerminalReply`, `ColorMode`).
   Runtime-neutral.
 * `cli-node/` (`@this/cli-node`): the Node side of the tools, `NodeIo` and
   `TerminalQuery`, which only the tools' `bin/` entries use. The one
   Node-only package; the browser test run leaves out its tests.
-* `fvi/` (`@this/fvi`): the CLI, `bin/fvi.js`, whose Node side is
+* `fvi/` (`@this/fvi`): the CLI, `Fvi`, run by `bin/fvi.js`, whose Node side is
   `@this/cli-node`'s `NodeIo`. `fvi` decides how the results are
   printed and does none of the printing: it resolves its options and what
   it finds out about the output into a format and the options its data
   format's `write()` takes, and prints each result with a `ValuePrinter` for
   them.
-* `flan-cmd/` (`@this/flan-cmd`): the `flan` CLI, `bin/flan.js`, which runs a Flan
-  program once with its arguments (or writes its AST, `--debug-ast`).
+* `flan-cmd/` (`@this/flan-cmd`): the `flan` CLI, `FlanCmd`, run by
+  `bin/flan.js`, which runs a Flan program once with its arguments (or writes
+  its AST, `--debug-ast`).
 
 Each package's `test/` holds its unit tests,
 <code><i>Subject</i>.test.js</code>, Jest-style; `flan/test/` holds the

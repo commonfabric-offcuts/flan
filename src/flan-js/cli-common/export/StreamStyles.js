@@ -1,6 +1,7 @@
-import {
-  FlanArgError, Palette, PrintFormat, PrintStyle, SpanKind
-} from '@this/flan';
+import { FlanArgError } from '@this/error';
+import { SpanKind } from '@this/output';
+import { PrintFormat, PrintStyle } from '@this/std-print';
+import { Palette } from '@this/std-tty';
 
 import { TtyOptions } from '#x/TtyOptions';
 

@@ -13,6 +13,14 @@
   },
 
   "dependencies": {
-    "@this/flan": "*"
+    "@this/data-model": "*",
+    "@this/error": "*",
+    "@this/flan-ast": "*",
+    "@this/flan-system": "*",
+    "@this/output": "*",
+    "@this/std-builtins": "*",
+    "@this/std-print": "*",
+    "@this/std-tty": "*",
+    "@this/util": "*"
   }
 }

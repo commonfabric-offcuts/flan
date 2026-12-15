@@ -1,9 +1,13 @@
 import { Exit } from '@this/cli-common';
 import {
-  FabricArray, FabricBlob, FabricDataFormat, FabricOutputStream,
-  FabricRecord, FabricString, FabricSymbol, FlanInternalError, IotaFactory,
-  PrintFormat, Utf8
-} from '@this/flan';
+  FabricArray, FabricBlob, FabricRecord, FabricString, FabricSymbol,
+  IotaFactory
+} from '@this/data-model';
+import { FlanInternalError } from '@this/error';
+import { FabricDataFormat } from '@this/std-builtins';
+import { FabricOutputStream } from '@this/std-core';
+import { PrintFormat } from '@this/std-print';
+import { Utf8 } from '@this/util';
 
 import { CommandLine } from '#p/CommandLine';
 import { ResultFileSink } from '#p/ResultFileSink';

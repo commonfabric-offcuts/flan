@@ -1,5 +1,6 @@
 import { TtyOptions, WriteFormat } from '@this/cli-common';
-import { FabricBoolean, FlanArgError } from '@this/flan';
+import { FabricBoolean } from '@this/data-model';
+import { FlanArgError } from '@this/error';
 
 import { IncrementalWrites } from '#p/IncrementalWrites';
 import { Options } from '#p/Options';
