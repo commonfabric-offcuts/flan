@@ -240,7 +240,8 @@ part of the class whose code it is in: in that class's static code, the part
 of the class the code runs for; in its objects' code, the part of the
 object's class.
 
-**This differs from JavaScript and Java,** where a static variable belongs
+**This [differs](./differences-from-javascript.md#each-class-has-its-own-copy-of-its-superclasses-static-variables)
+from JavaScript and Java,** where a static variable belongs
 to the class which declares it, one variable shared by its subclasses. In
 Flan each class has its own copy, made by the static constructors of the
 classes over it: a pattern which is useful in its own right, and anything

@@ -27,8 +27,10 @@ intentional. The differences are intentional too. This syntax is its own
 thing, and where it diverges (for example, `\u{...}` string escapes, `_`
 spacing in numbers, `hole` for an array's holes, `#`-tagged pickles, the
 `#0x[...]` and `#base64[...]` forms of blobs and hashes, or the `#quant[...]`
-form of a `quant`),
-the divergence is by design rather than by accident.
+form of a `quant`), the divergence is by design rather than by accident.
+The [differences from JavaScript and
+TypeScript](../../flan/differences-from-javascript.md) page collects the
+main ones, and Flan's own, with the reason for each.
 
 ## Documents
 
