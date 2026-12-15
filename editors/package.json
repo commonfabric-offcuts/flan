@@ -1,0 +1,8 @@
+{
+  "name": "flan-editors",
+  "version": "0.0.1",
+  "private": true,
+  "dependencies": {
+    "tree-sitter-cli": "^0.27.3"
+  }
+}

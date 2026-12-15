@@ -19,7 +19,16 @@ from `out/zed-flan/` instead.
 
 ### Prerequisites
 
-* `tree-sitter` CLI (and Node.js, to generate the parsers into `out/`).
+* The Tree-sitter CLI (`tree-sitter`), at the version the project pins, with
+  which the script generates both parsers into `out/`.
+  `scripts/dev-install-deps --editors` installs it under `out/editors/` (as
+  does `scripts/dev-install-deps` with no options, which installs every
+  development dependency); see
+  [First-time setup](../../docs/development/building.md#first-time-setup).
+  The script runs that copy, never a `tree-sitter` on `PATH`, and if it is
+  missing, it says so and names that command.
+* Node.js, which that command needs, and with which the CLI evaluates each
+  `grammar.js`.
 * `git` (for the local grammar snapshots that Zed fetches from).
 * Zed (which downloads `wasi-sdk` automatically on first build if needed).
 
@@ -31,13 +40,11 @@ from `out/zed-flan/` instead.
    editors/zed/prepare-dev-extension.sh
    ```
 
-   Pass a path to `tree-sitter` as the first argument (or set `TREE_SITTER`)
-   when the CLI is not on `PATH`. The script generates both parsers under
-   `out/tree-sitter-flan/` and `out/tree-sitter-fval1/`, creates local Git
-   snapshots under `out/zed-flan-grammar-repo/` and
-   `out/zed-fval1-grammar-repo/`, copies each language's `config.toml` and
-   `.scm` queries into `out/zed-flan/languages/`, and writes
-   `out/zed-flan/extension.toml`.
+   The script generates both parsers under `out/tree-sitter-flan/` and
+   `out/tree-sitter-fval1/`, creates local Git snapshots under
+   `out/zed-flan-grammar-repo/` and `out/zed-fval1-grammar-repo/`, copies each
+   language's `config.toml` and `.scm` queries into `out/zed-flan/languages/`,
+   and writes `out/zed-flan/extension.toml`.
 
 2. In Zed, open the Command Palette (`Cmd+Shift+P` on macOS) and run
    `zed: install dev extension` (or open the Extensions view and click

@@ -97,6 +97,14 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   official Node build and checks it against the checksum in
   `SeaNodeRelease.js`. Its `--check` reaches nothing, for the build's
   prerequisite check.
+* `build/TreeSitterCliRelease.js`: the version of the Tree-sitter CLI that
+  the editor tooling runs (the one `editors/package-lock.json` pins), and the
+  SHA-256 of its release asset for each supported platform.
+* `build/tree-sitter-cli.js`: with `--fetch`, from `scripts/dev-install-deps`
+  only, downloads the Tree-sitter CLI binary of the installed
+  `tree-sitter-cli` package's version and checks it against the checksum in
+  `TreeSitterCliRelease.js`; with `--digests`, gets the checksums of another
+  version, for changing it.
 * `lint/check-deps.js`: checks a product tree's package structure: every
   import resolves; no circular dependencies; another package is imported only
   by its entry point; an entry point re-exports only its own `export/` files
