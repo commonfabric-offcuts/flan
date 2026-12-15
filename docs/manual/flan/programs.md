@@ -24,9 +24,9 @@ describe along with the statements, ahead of the
 
 ## Top-level programs
 
-A `topLevelProgram` is one or more **statements**, each ended by a line break
-or by a `;`; it is what a context that runs a program against values (such
-as `fvi`'s command line) accepts, and its statements are evaluated in order.
+A `topLevelProgram` is **statements**, each ended by a line break or by a
+`;`; it is what a context that runs a program against values (such as
+`fvi`'s command line) accepts, and its statements are evaluated in order.
 A statement is an expression, a [`const`
 declaration](./declarations.md#const-declarations),
 a [`let` declaration or an
@@ -102,9 +102,17 @@ A `;` ends the statement before it, so that statements can share a line, and
 a single `;` may end the sequence. Line breaks between statements (before the
 first, after a `;`, and after the line break that ended a statement) are
 whitespace, as are blank lines and comments. A `;` must follow a statement
-on its line: an empty sequence, and an empty element (`;;`, a leading `;`, or a
-`;` that begins a line after a statement a line break ended, which is `;;`
-by the rule above), are syntax errors.
+on its line: an empty element (`;;`, a leading `;`, or a `;` that begins a
+line after a statement a line break ended, which is `;;` by the rule above)
+is a syntax error.
+
+A program may have no statements at all: an empty text, or one of only
+comments and line breaks, is a program which does nothing (a top-level
+program emits nothing, for each value it runs against, and a
+[module](../runtime/imports.md#modules) exports nothing). A program of
+imports alone has no statements either, and so reads none of the names it
+imports, which is the error of an [unused
+binding](./declarations.md#unused-bindings).
 
 Write a line break between statements, and `;` only between statements that
 share a line.

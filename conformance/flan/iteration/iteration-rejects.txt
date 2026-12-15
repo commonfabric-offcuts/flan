@@ -38,10 +38,10 @@ program:1:1-24: Function takes 1 argument; got 2.
 --
 exit 1
 
-$ fvi --no-read '[1, 2].forEach(fn (unused i, v) => v.length)'
+$ fvi --no-read '[1, 2].forEach(fn (-, v) => v.length)'
 --
 stderr:
-program:1:36-43: Cannot get `.length` of a value of type `int`.
+program:1:29-36: Cannot get `.length` of a value of type `int`.
 --
 exit 1
 
@@ -49,10 +49,10 @@ exit 1
 # `forEach` produces `void`, so its result can't be used as a value.
 #
 
-$ fvi --no-read '[[1].forEach(fn (unused i, v) => v)]'
+$ fvi --no-read '[[1].forEach(fn (-, v) => v)]'
 --
 stderr:
-program:1:2-35: Cannot use an expression which produces `void` as a method argument.
+program:1:2-28: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 

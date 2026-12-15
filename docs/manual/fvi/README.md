@@ -97,10 +97,11 @@ Terminal output (see [terminal output](./fvi-tty.md)):
   `width` (the output width that results are laid out to). See
   [the `--tty` option](./fvi-tty.md#the---tty-option).
 
-The first non-option argument is a top-level program (one or more statements,
-each an expression, a declaration, or an assignment,
-one per line or separated by `;`) to evaluate against each value, unless
-`--load-from` names a file holding it. Passing no expression is the same as passing `it`.
+The first non-option argument is a top-level program (statements, each an
+expression, a declaration, or an assignment, one per line or separated by
+`;`) to evaluate against each value, unless `--load-from` names a file
+holding it. Passing no expression is the same as passing `it`; an empty
+one is a program with no statements, which emits nothing.
 
 The options come before the program, and are read as
 [`core:options`](../runtime/options.md) reads a command line: each value is
@@ -479,8 +480,8 @@ $ fvi --read-format=jsonc --write-format=compact <<<'[1, /* two */ 2] // done'
 
 ## Expressions
 
-The first non-option command-line argument is a top-level program, one or
-more statements, one per line or separated by `;` (as the Flan page's
+The first non-option command-line argument is a top-level program, its
+statements one per line or separated by `;` (as the Flan page's
 [top-level programs](../flan/programs.md#top-level-programs) section
 describes), to run against each value that was read; the arguments after
 it are the program's [arguments](#arguments). (With `--load-from`, the
@@ -547,7 +548,7 @@ it uses by name what its vat
 streams `stdin`, `stdout`, and `stderr`, the
 [file system](../runtime/file-system.md) `fileSystem`, the
 [terminal object](../runtime/terminal.md) `terminal`, which reaches the
-controlling terminal, and [`debugState`](../runtime/debugState.md)) and
+controlling terminal, and [`debugger`](../runtime/debugger.md)) and
 the run's [`args`, `argv`, and
 `env`](../runtime/args.md): `env` is a record of the environment variables,
 `argv` an array of the raw command-line arguments (the program as the host
@@ -787,10 +788,12 @@ another program line by line, or compared textually.
 form](../formats/debug.md), which never fails: FVAL1 for every value FVAL1 can
 write, and otherwise the same layout with the tags FVAL1 cannot carry written
 anyway. It takes `indented` (the default) and `compact`, but not
-`prefixed`. It writes as [`debugState`](../runtime/debugState.md) does,
-an object of a [class a program defines](../flan/classes.md#output-forms)
-with its instance variables, `#object(P) {x:1}`, which what a program writes
-with `core:dataFormats`' `debug` does not.
+`prefixed`. It writes with
+[`debugger.format`](../runtime/debugger.md#methods), in the program's own
+vat, so that an object of a [class a program
+defines](../flan/classes.md#output-forms) is written with its instance
+variables, `#object(P) {x:1}`; what a program writes with
+`core:dataFormats`' `debug` never shows them.
 
 ```console
 $ fvi --no-read --write-format=debug:compact '#"Odd Tag"(#base64["x-y": AA])'

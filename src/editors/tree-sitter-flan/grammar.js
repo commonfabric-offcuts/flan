@@ -386,13 +386,13 @@ module.exports = grammar({
     positional_parameter: $ => seq(
       optional('unused'),
       optional(field('optional', $.optional_marker)),
-      field('name', $._name),
+      field('name', $._parameter_name),
     ),
 
     rest_parameter: $ => seq(
       optional('unused'),
       '...',
-      field('name', $._name),
+      field('name', $._parameter_name),
     ),
 
     keyword_parameter: $ => choice(
@@ -401,13 +401,13 @@ module.exports = grammar({
         field('keyword', $.member_name),
         ':',
         optional(field('optional', $.optional_marker)),
-        field('name', $._name),
+        field('name', $._parameter_name),
       ),
       prec(1, seq(
         optional('unused'),
         ':',
         optional(field('optional', $.optional_marker)),
-        field('name', $._name),
+        field('name', $._parameter_name),
       )),
     ),
 
@@ -415,8 +415,16 @@ module.exports = grammar({
       optional('unused'),
       '...',
       ':',
-      field('name', $._name),
+      field('name', $._parameter_name),
     ),
+
+    // A parameter's name, or the placeholder `-`, which binds nothing.
+    _parameter_name: $ => choice(
+      $._name,
+      $.placeholder,
+    ),
+
+    placeholder: _ => '-',
 
     //
     // Expressions

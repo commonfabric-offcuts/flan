@@ -36,9 +36,10 @@ export class FlanCodeDataFormat extends FabricDataFormat {
    * Applies the model method `parse`: parses a whole text as Flan and gives
    * its AST, with spans whose `path` is the text's designation (see
    * {@link FabricDataFormat.parseArgs}), as a `read` of the same text would
-   * (an empty text, for one, is a syntax error, as it is in a `flan` program
-   * file). The keyword `form` says what the text is: `@program` (the
-   * default), a program as a `flan` program file is, its body a `Block`;
+   * (an empty text, for one, is a program with no statements, as it is in a
+   * `flan` program file). The keyword `form` says what the text is:
+   * `@program` (the default), a program as a `flan` program file is, its
+   * body a `Block`;
    * `@topLevel`, a top-level program as `fvi` runs one; or `@expression`, a
    * program whose body is one expression. The keyword `prelude`, a string,
    * is import statements which the program is parsed after, as if it began

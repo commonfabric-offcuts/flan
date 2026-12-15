@@ -61,7 +61,9 @@ fn add(
   * In a class's body, before an instance or static variable, a method or
     static method, or a helper or static helper function (before its
     `static`; not before the constructor or a static block).
-  * Before a parameter of a function, in its parameter list.
+  * Before a parameter of a function, in its parameter list, but a
+    [placeholder](./functions.md#placeholder-parameters) (`-`), which binds
+    nothing to document.
 
   A doc comment anywhere else is a syntax error, and so is one with a blank
   line or a comment between it and what it documents, or with nothing after

@@ -87,7 +87,7 @@ of its own.
   `labs` alone does. The rule is for documentation files only: in a source
   file, its doc comments included, `labs` alone does throughout.
 * A documentation file which names something in code is named for it, in
-  that name's case and style (`IfAst.md`, `debugState.md`), as the coding
+  that name's case and style (`IfAst.md`, `debugger.md`), as the coding
   guidelines' [naming](./coding-guidelines/README.md#naming) rule states.
 * Flan, the language, is a proper noun, written plainly rather than in
   backticks (`flan` where a directory name is wanted). `fvi` is one tool that

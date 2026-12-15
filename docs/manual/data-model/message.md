@@ -253,7 +253,7 @@ $ flan --eval 'const m = #.with(@b, 2); => [{ a: 1 }(*m), [1, 2](*#."get size"()
   20
 ]
 
-$ flan --eval 'const ms = [#."get size"(), #."op []"(0)]; => ms.map(fn (unused i, m) => [7, 8](*m))'
+$ flan --eval 'const ms = [#."get size"(), #."op []"(0)]; => ms.map(fn (-, m) => [7, 8](*m))'
 [
   2,
   7

@@ -243,7 +243,8 @@ export class VatMains {
    * grant, optionally (a record; none is an empty one), which takes from it,
    * under fresh names, `resultFile`, the output stream the program's
    * results are written to, `format`, the format they are written in (a
-   * data format, or anything with such a `write`), and, optionally,
+   * data format, such as `debugger.format`, or anything with such a
+   * `write`), and, optionally,
    * `print`, a record of the keyword arguments `write` is given; and calls
    * a function of the rest of the grant which binds the program's free
    * names (see {@link #withGrantOf}) and gives the program's face (see

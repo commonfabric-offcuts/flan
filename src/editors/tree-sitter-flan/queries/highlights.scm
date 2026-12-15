@@ -68,6 +68,8 @@
 (keyword_rest_parameter
   name: [(identifier) (ident_form)] @variable.parameter)
 
+(placeholder) @punctuation.special
+
 (catch_clause
   parameter: [(identifier) (ident_form)] @variable.parameter)
 

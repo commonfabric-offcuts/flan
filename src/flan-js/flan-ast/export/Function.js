@@ -285,7 +285,7 @@ export class Function extends FabricPickle {
       const { name, paramKind: kind, key } = param;
       const kindOrder = /** @type {number} */ (Function.#KIND_RANKS.get(kind));
 
-      if (names.has(name) || (kindOrder < order)
+      if (((name !== null) && names.has(name)) || (kindOrder < order)
           || ((kind === 'rest') && (order === 2))
           || ((kind === 'keywordRest') && (order === 4))
           || ((key !== null) && keys.has(key))) {

@@ -69,7 +69,7 @@ fn f(a, ?b, unused ...rest, unit: u, :?label, unused ...: more) {
   return ?b
 }
 
-const g = fn (unused i, from) => from + 1
+const g = fn (-, from, ?-, ...-, k: -, j: ?-, ...: -) => from + 1
 const r = f(1, ...xs, unit: @cm, :?label, (key): 3, ...: opts)
 
 ---
@@ -106,9 +106,25 @@ const r = f(1, ...xs, unit: @cm, :?label, (key): 3, ...: opts)
     value: (function_expression
       parameters: (parameters
         (positional_parameter
-          name: (identifier))
+          name: (placeholder))
         (positional_parameter
-          name: (contextual_identifier)))
+          name: (contextual_identifier))
+        (positional_parameter
+          optional: (optional_marker)
+          name: (placeholder))
+        (rest_parameter
+          name: (placeholder))
+        (keyword_parameter
+          keyword: (member_name
+            (member_identifier))
+          name: (placeholder))
+        (keyword_parameter
+          keyword: (member_name
+            (member_identifier))
+          optional: (optional_marker)
+          name: (placeholder))
+        (keyword_rest_parameter
+          name: (placeholder)))
       body: (result
         (binary_expression
           left: (contextual_identifier)

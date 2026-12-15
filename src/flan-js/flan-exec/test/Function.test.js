@@ -305,9 +305,9 @@ describe('Function', () => {
     });
 
     test('gives a rest parameter the arguments after the optional ones', () => {
-      expect(run('const f = fn (unused ?a, ...r) => r.length; => f(1, 2, 3)'))
+      expect(run('const f = fn (?-, ...r) => r.length; => f(1, 2, 3)'))
         .toBe(2n);
-      expect(run('const f = fn (unused ?a, ...r) => r.length; => f()'))
+      expect(run('const f = fn (?-, ...r) => r.length; => f()'))
         .toBe(0n);
     });
 
@@ -385,14 +385,14 @@ describe('Function', () => {
 
     test.each([
       ['(fn f(x) => x)(1, 2)', 'Function `f` takes 1 argument; got 2.'],
-      ['(fn (x, unused y) => x)(1)', 'Function takes 2 arguments; got 1.'],
-      ['(fn g(unused a, ...r) => r)()', 'Function `g` takes at least 1 argument; got 0.'],
-      ['(fn f(a, unused ?b) => a)()', 'Function `f` takes 1 or 2 arguments; got 0.'],
-      ['(fn f(a, unused ?b) => a)(1, 2, 3)',
+      ['(fn (x, -) => x)(1)', 'Function takes 2 arguments; got 1.'],
+      ['(fn g(-, ...r) => r)()', 'Function `g` takes at least 1 argument; got 0.'],
+      ['(fn f(a, ?-) => a)()', 'Function `f` takes 1 or 2 arguments; got 0.'],
+      ['(fn f(a, ?-) => a)(1, 2, 3)',
         'Function `f` takes 1 or 2 arguments; got 3.'],
-      ['(fn (unused ?a, unused ?b, unused ?c) => 1)(1, 2, 3, 4)',
+      ['(fn (?-, ?-, ?-) => 1)(1, 2, 3, 4)',
         'Function takes 0 through 3 arguments; got 4.'],
-      ['(fn g(unused a, unused ?b, ...r) => r)()',
+      ['(fn g(-, ?-, ...r) => r)()',
         'Function `g` takes at least 1 argument; got 0.']
     ])('rejects the wrong count: `%s`', (text, message) => {
       expect(messageOf(() => evaluate(text), FlanRuntimeError))
