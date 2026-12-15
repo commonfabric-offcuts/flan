@@ -41,7 +41,7 @@ digraph packages {
   "text-width";
   "util";
 
-  "cli-common" -> "flan";
+  "cli-common" -> "flan-system";
   "cli-node" -> "cli-common";
   "codec-debug" -> "codec-fval1";
   "codec-fval1" -> "fval-syntax";
@@ -54,17 +54,19 @@ digraph packages {
   "data-model" -> "text-width";
   "data-model" -> "util";
   "error" -> "text-syntax";
-  "flan" -> "flan-system";
+  "flan" -> "flan-exec";
   "flan" -> "hash-flan";
   "flan" -> "hash-sha256";
   "flan-ast" -> "fval-syntax";
   "flan-cmd" -> "cli-node";
+  "flan-cmd" -> "flan";
   "flan-exec" -> "std-builtins";
   "flan-parse" -> "flan-ast";
   "flan-system" -> "flan-exec";
   "fval-syntax" -> "data-model";
   "fval-syntax" -> "lexer";
   "fvi" -> "cli-node";
+  "fvi" -> "flan";
   "hash-fid1" -> "data-model";
   "hash-fid1" -> "sha256";
   "hash-fid1" -> "standard-pickles";

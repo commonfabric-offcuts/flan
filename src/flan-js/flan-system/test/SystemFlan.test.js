@@ -1,6 +1,6 @@
 import {
-  FabricArray, FabricBoolean, FabricFunction, FabricInt, FabricRecord,
-  FabricString, FabricSymbol, IotaFactory
+  FabricArray, FabricFunction, FabricInt, FabricRecord, FabricString,
+  IotaFactory, JsValueUtil
 } from '@this/data-model';
 import {
   FlanArgError, FlanInternalError, FlanRuntimeError
@@ -50,8 +50,8 @@ describe('the module `fviOptions`', () => {
     const options = /** @type {FabricRecord} */ (result.getElseNull('options'));
 
     expect([...options.keys()]).toStrictEqual(['noRead', 'readFormat']);
-    expect(SystemFlan.fromFabric(result.getElseNull('args')))
-      .toBeInstanceOf(FabricArray);
+    expect(JsValueUtil.fromFabric(result.getElseNull('args')))
+      .toStrictEqual(['it', '--help']);
   });
 });
 
@@ -233,52 +233,5 @@ describe('SystemFlan._testing_runProgramText()', () => {
   test('rejects a program which does not parse', () => {
     expect(() => SystemFlan._testing_runProgramText('bad', 'fn main(\n', {}))
       .toThrow(FlanInternalError);
-  });
-});
-
-describe('SystemFlan.toFabric()', () => {
-  test.each`
-    value                       | expected
-    ${true}                     | ${FabricBoolean.TRUE}
-    ${12}                       | ${FabricInt.from(12)}
-    ${12n}                      | ${FabricInt.from(12)}
-    ${'x'}                      | ${new FabricString('x')}
-    ${Symbol.for('x')}          | ${new FabricSymbol('x')}
-    ${{ a: 1, b: undefined }}   | ${new FabricRecord([['a', FabricInt.from(1)]])}
-  `('converts $value', ({ value, expected }) => {
-    expect(SystemFlan.toFabric(value).equals(expected)).toBe(true);
-  });
-
-  test.each`
-    value
-    ${1.5}
-    ${null}
-    ${undefined}
-    ${Symbol('local')}
-    ${[1]}
-    ${new Map()}
-  `('rejects $value', ({ value }) => {
-    expect(() => SystemFlan.toFabric(value)).toThrow(FlanArgError);
-  });
-});
-
-describe('SystemFlan.fromFabric()', () => {
-  test('converts each kind', () => {
-    expect(SystemFlan.fromFabric(null)).toBeUndefined();
-    expect(SystemFlan.fromFabric(FabricBoolean.FALSE)).toBe(false);
-    expect(SystemFlan.fromFabric(FabricInt.from(7))).toBe(7);
-    expect(SystemFlan.fromFabric(FabricInt.from(2n ** 64n))).toBe(2n ** 64n);
-    expect(SystemFlan.fromFabric(new FabricString('s'))).toBe('s');
-    expect(SystemFlan.fromFabric(new FabricSymbol('s'))).toBe(Symbol.for('s'));
-    expect(SystemFlan.fromFabric(new FabricRecord([['a', FabricBoolean.TRUE]])))
-      .toStrictEqual({ a: true });
-  });
-
-  test('leaves other values as they are', () => {
-    const value = FabricInt.from(1);
-    const other = { typeName: 'x' };
-
-    expect(SystemFlan.fromFabric(value)).toBe(1);
-    expect(SystemFlan.fromFabric(/** @type {*} */ (other))).toBe(other);
   });
 });

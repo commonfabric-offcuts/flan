@@ -1,9 +1,13 @@
 import {
-  AnsiRenderer, BaseFabricValue, DefaultPalette, DepthColor, FabricBoolean,
-  FabricInt, FabricRecord, FabricSymbol, FlanArgError,
-  FlanInternalError, FlanRuntimeError, Palette, PrintFormat,
-  PrintStyle, SpanKind, SystemFlan
-} from '@this/flan';
+  BaseFabricValue, FabricBoolean, FabricInt, FabricRecord, FabricSymbol
+} from '@this/data-model';
+import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
+import { SystemFlan } from '@this/flan-system';
+import { SpanKind } from '@this/output';
+import { PrintFormat, PrintStyle } from '@this/std-print';
+import {
+  AnsiRenderer, DefaultPalette, DepthColor, Palette
+} from '@this/std-tty';
 
 import { ColorMode } from '#x/ColorMode';
 import { PaletteOverride } from '#x/PaletteOverride';
@@ -61,7 +65,7 @@ export class TtyOptions {
 
   /**
    * @type {object} These options as the `ttyPolicy` module takes them: its
-   * `tty` record, as plain JS (see `SystemFlan.toFabric()`).
+   * `tty` record, as plain JS (see `JsValueUtil.toFabric()`).
    */
   #policyOptions;
 

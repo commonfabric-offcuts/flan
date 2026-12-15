@@ -1,9 +1,15 @@
+import { Fval1Parser } from '@this/codec-fval1';
+import { FlanRuntimeError } from '@this/error';
+import { Import } from '@this/flan-ast';
+import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
+import { SpanKind } from '@this/output';
+import { FabricDataFormats } from '@this/std-builtins';
 import {
-  AnsiRenderer, FabricDataFormats, FlanParser, FlanRuntimeError,
-  Fval1Parser, Import, ImportSources, PrintFormat, PrintStyle, PrintTextStyle,
-  SpanKind, StandardImports, TextPrintSink, ValueFormatter, ValuePrinter,
-  Vat
-} from '@this/flan';
+  PrintFormat, PrintStyle, PrintTextStyle, TextPrintSink, ValueFormatter,
+  ValuePrinter
+} from '@this/std-print';
+import { AnsiRenderer } from '@this/std-tty';
 
 /** The vat this file's code is prepared in and evaluated in. */
 const coreVat = new Vat(ImportSources.CORE);
@@ -616,7 +622,7 @@ describe('a stream printing by a style', () => {
       StandardImports.of({ stdout: new TextPrintSink((t) => out.push(t)) }));
     const run = (text) =>
       prepare(text).evaluateElseNull(envOf(vat)
-        .with('debug', /** @type {import('@this/flan').FabricDataFormat} */ (
+        .with('debug', /** @type {import('@this/std-builtins').FabricDataFormat} */ (
           FabricDataFormats.forNameElseNull('debug'))));
 
     expect(() => run('debug.write(stdout, 1, color: @rgb, palette: {})'))

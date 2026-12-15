@@ -1,7 +1,7 @@
-import {
-  BaseFabricValue, DepthColor, FabricSymbol, FlanArgError, FlanRuntimeError,
-  Palette, SystemFlan
-} from '@this/flan';
+import { BaseFabricValue, FabricSymbol } from '@this/data-model';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { SystemFlan } from '@this/flan-system';
+import { DepthColor, Palette } from '@this/std-tty';
 
 /**
  * What the `paletteOverrides` of a `--tty` option give: a palette override

@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import process from 'node:process';
 import * as tty from 'node:tty';
 
-import { FlanRuntimeError } from '@this/flan';
+import { FlanRuntimeError } from '@this/error';
 
 import { SyncIoUtil } from '#p/SyncIoUtil';
 import { TerminalQuery } from '#x/TerminalQuery';

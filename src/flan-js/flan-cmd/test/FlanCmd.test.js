@@ -1,5 +1,7 @@
 import { TerminalReply } from '@this/cli-common';
-import { Flan, FlanArgError, Utf8 } from '@this/flan';
+import { FlanArgError } from '@this/error';
+import { Flan } from '@this/flan';
+import { Utf8 } from '@this/util';
 
 import { FlanCmd } from '#x/FlanCmd';
 

@@ -1,7 +1,8 @@
-import {
-  AnsiRenderer, Color, DefaultPalette, Flan, FlanArgError,
-  FlanRuntimeError, Fval1Parser, Fval1Stringifier, Palette, PrintFormat
-} from '@this/flan';
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { Flan } from '@this/flan';
+import { PrintFormat } from '@this/std-print';
+import { AnsiRenderer, Color, DefaultPalette, Palette } from '@this/std-tty';
 
 import { PaletteOverride } from '#x/PaletteOverride';
 import { TtyOptions } from '#x/TtyOptions';

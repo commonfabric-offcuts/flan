@@ -1,9 +1,13 @@
 import { CommandLinePrelude, Exit, HostGrants } from '@this/cli-common';
 import {
-  FabricArray, FabricDataFormats, FabricError,
-  FabricFunction, FabricOutputStream, FabricRecord, FabricString, FlanError,
-  FlanRuntimeError, PrintFormat, ProblemCatalog, SystemFlan, Vat, VatMaker
-} from '@this/flan';
+  FabricFunction, FabricRecord, FabricString, JsValueUtil
+} from '@this/data-model';
+import { FlanError, FlanRuntimeError, ProblemCatalog } from '@this/error';
+import { Vat, VatMaker } from '@this/flan-exec';
+import { SystemFlan } from '@this/flan-system';
+import { FabricDataFormats } from '@this/std-builtins';
+import { FabricError, FabricOutputStream } from '@this/std-core';
+import { PrintFormat } from '@this/std-print';
 
 import { CommandLine } from '#p/CommandLine';
 import { ReadFormat } from '#p/ReadFormat';
@@ -11,11 +15,11 @@ import { ResultFileSink } from '#p/ResultFileSink';
 import { RunEnvironment } from '#p/RunEnvironment';
 import { Source } from '#p/Source';
 
-/** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/flan').FabricForwarder} FabricForwarder */
-/** @typedef {import('@this/flan').IotaFactory} IotaFactory */
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/std-core').FabricForwarder} FabricForwarder */
+/** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /**
- * @typedef {ReturnType<import('@this/flan').VatMaker['make']>} VatHandle
+ * @typedef {ReturnType<import('@this/flan-exec').VatMaker['make']>} VatHandle
  * The host side of a vat.
  */
 /** @typedef {import('#p/Options').Options} Options */
@@ -349,8 +353,9 @@ export class FviRunner {
       sources =
         paths.map((path) => Source.forPath(path, readFormat.wholeFile));
     }
-    const split   = readFormat.separator;
-    const record  = SystemFlan.toFabric({
+    const split = readFormat.separator;
+
+    return JsValueUtil.toFabric({
       program: {
         text:    expression,
         path:    loadFrom ?? FviRunner.#PROGRAM_LABEL,
@@ -364,16 +369,11 @@ export class FviRunner {
         split:  (split === null)
           ? undefined
           : Symbol.for(ReadFormat.dataFormatNameOf(split))
-      }
+      },
+      sources: sources.map((source) => (source.hasText
+        ? { name: source.name, text: source.text }
+        : { name: source.name, path: source.path }))
     });
-
-    return new FabricRecord([
-      ...(/** @type {FabricRecord} */ (record).entries()),
-      ['sources', new FabricArray(sources.map((source) => SystemFlan.toFabric(
-        source.hasText
-          ? { name: source.name, text: source.text }
-          : { name: source.name, path: source.path })))]
-    ]);
   }
 
   static {

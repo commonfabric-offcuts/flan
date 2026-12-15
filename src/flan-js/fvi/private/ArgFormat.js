@@ -1,5 +1,5 @@
 import { FormatSpec } from '@this/cli-common';
-import { FlanArgError } from '@this/flan';
+import { FlanArgError } from '@this/error';
 
 import { ReadFormat } from '#p/ReadFormat';
 

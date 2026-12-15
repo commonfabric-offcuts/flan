@@ -1,4 +1,5 @@
-import { FlanArgError, StringUtil } from '@this/flan';
+import { FlanArgError } from '@this/error';
+import { StringUtil } from '@this/util';
 
 import { OutputBuffer } from '#x/OutputBuffer';
 

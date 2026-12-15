@@ -10,6 +10,13 @@ A package's full set of dependencies is its `package.json`'s.
 
 ![The package dependency graph](./packages.svg)
 
+`@this/flan`, the umbrella, is the library's public API: it depends on the
+packages whose classes it re-exports, by name. The other packages import what
+they use from the package which defines it, never through the umbrella (except
+the umbrella's own `Flan`), so the graph shows the dependencies each has. See
+"Public API and internals" in the
+[JavaScript coding guidelines](./coding-guidelines/javascript.md#public-api-and-internals).
+
 The diagram is generated. `src/tester/lint/package-graph.js` writes its
 source, [`packages.dot`](./packages.dot), from the manifests, and
 `scripts/dev-render-graph` regenerates that file and renders it to

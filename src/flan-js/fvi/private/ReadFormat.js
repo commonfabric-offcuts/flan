@@ -1,7 +1,8 @@
 import { FormatSpec } from '@this/cli-common';
-import { FabricDataFormats, FlanArgError } from '@this/flan';
+import { FlanArgError } from '@this/error';
+import { FabricDataFormats } from '@this/std-builtins';
 
-/** @typedef {import('@this/flan').FabricDataFormat} FabricDataFormat */
+/** @typedef {import('@this/std-builtins').FabricDataFormat} FabricDataFormat */
 
 /**
  * The `--read-format` option, parsed: `<format>[:<variants>]`, where

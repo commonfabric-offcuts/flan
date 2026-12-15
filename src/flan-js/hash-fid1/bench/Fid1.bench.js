@@ -20,12 +20,15 @@
  * them; see `src/tester/bench/`.
  */
 
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+import { Fvj1Parser } from '@this/codec-fvj1';
 import {
-  Base64Url, BaseFabricValue, FabricArray, FabricBlob, FabricBoolean,
-  FabricFloat, FabricHash, FabricInt, FabricNull, FabricPickle, FabricQuant,
-  FabricRecord, FabricString, FabricSymbol, FabricUndefined, Flan, Fval1Parser,
-  Fval1Stringifier, Fvj1Parser, TwosComplement
-} from '@this/flan';
+  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricFloat,
+  FabricHash, FabricInt, FabricNull, FabricPickle, FabricQuant, FabricRecord,
+  FabricString, FabricSymbol, FabricUndefined
+} from '@this/data-model';
+import { Flan } from '@this/flan';
+import { Base64Url, TwosComplement } from '@this/util';
 
 // Hashing needs the algorithms registered, which `Flan.init()` does, as
 // `fvi` does at startup. (Registering is synchronous; the promise is only for
@@ -43,7 +46,7 @@ const ALGORITHM = 'fid1';
  *   be optimized away.
  */
 function hashOf(value) {
-  const hash = /** @type {import('@this/flan').FabricHash} */
+  const hash = /** @type {import('@this/data-model').FabricHash} */
     (value.hash(ALGORITHM));
 
   return hash.blob.value[0];
