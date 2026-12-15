@@ -1,6 +1,6 @@
 import { CommandLinePrelude, Exit, HostGrants } from '@this/cli-common';
 import {
-  FabricArray, FabricDataFormats, FabricError,
+  FabricArray, FabricDataFormats, FabricDebugger, FabricError,
   FabricFunction, FabricOutputStream, FabricRecord, FabricString, FlanError,
   FlanRuntimeError, PrintFormat, ProblemCatalog, SystemFlan, Vat, VatMaker
 } from '@this/flan';
@@ -279,7 +279,7 @@ export class FviRunner {
    * is, and gives what the user's program's vat is initialized with besides
    * its grant: the result file, as an output stream (`resultFile`), the
    * format the results are written in (`format`: the data format the
-   * options name, but `debugger` for `debug`, so that objects' state
+   * options name, but `debugger.format` for `debug`, so that objects' state
    * shows), and the options they are written with (`print`: the options
    * record, but its `format`).
    *
@@ -312,7 +312,8 @@ export class FviRunner {
       iotas.makeIota('resultFile'), resultFile);
     const name   = PrintFormat.fromOptions(record, null, 'print').format;
     const format = (name === PrintFormat.DEBUG)
-      ? grant.getElseNull('debugger')
+      ? /** @type {FabricDebugger} */ (
+        grant.getElseNull(FabricDebugger.NAME)).format
       : FabricDataFormats.forNameElseNull(name);
     const print  = new FabricRecord(
       [...record.entries()].filter(([key]) => (key !== 'format')));

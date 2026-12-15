@@ -37,6 +37,21 @@ renders the value as [`debug`'s `write`](./data-formats.md) does, with the
 keyword arguments of that `write` which it takes, but showing the state of
 each object of a class a program defines. It has no `read` or `parse`.
 
+* `.format :: DebuggerFormat` -- The [data format](./data-formats.md)
+  which writes as `inspectTo` does: its `write(stream, value, ...keywords)`
+  is <code>debugger.inspectTo(<i>value</i>, <i>stream</i>,
+  ...<i>keywords</i>)</code>. It is how a value showing object state is
+  written where a data format is wanted: a host writes its results with
+  it, in the vat which made them, as `fvi` does with
+  [`--write-format=debug`](../fvi/README.md#debug) (see [top-level
+  programs](./vats.md#top-level-programs)). Like `debug`, it has `write`
+  and no `read` or `parse`. Being a capability, it is not data, as the
+  formats of `core:dataFormats` are: it is an object, of the class
+  `DebuggerFormat`, which `core:base` holds, and each `debugger` has its
+  own. It crosses into another vat by being made again there, as the
+  format of its `debugger` made again: that vat's own, showing that vat's
+  objects.
+
 * `.inspect(value :: Any, layout: ?layout :: Symbol, indent: ?indent ::
   Int, width: ?width :: Int | @none) :: String` -- The value's text in the
   `debug` form, with no newline after it. A string has no terminal, so the
@@ -61,8 +76,10 @@ $ flan --eval 'class Point { unused const x = 3; unused const y = 4 }
 const p = new Point()
 debugger.inspectTo([p, 1], stdout, layout: @compact)
 dataFormats.debug.write(stdout, [p, 1], layout: @compact)
-stdout.printStr(`${debugger.inspect(p, layout: @compact)}!\n`)'
+stdout.printStr(`${debugger.inspect(p, layout: @compact)}!\n`)
+debugger.format.write(stdout, p, layout: @compact)'
 [#object(Point) {x:3,y:4},1]
 [#object(Point),1]
 #object(Point) {x:3,y:4}!
+#object(Point) {x:3,y:4}
 ```

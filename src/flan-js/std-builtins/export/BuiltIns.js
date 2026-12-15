@@ -6,6 +6,7 @@ import {
 } from '@this/std-core';
 
 import { FabricDebugger } from '#x/FabricDebugger';
+import { FabricDebuggerFormat } from '#x/FabricDebuggerFormat';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
@@ -169,7 +170,10 @@ export class BuiltIns {
       make: (/** @type {?IotaFactory} */ iotaFactory_unused,
           /** @type {FabricIota} */ iota,
           /** @type {TypeFacilities} */ facilities) => {
-        return facilities.debugger ? new FabricDebugger(iota) : null;
+        return facilities.debugger
+          ? new FabricDebugger(iota, IotaFactory.builtIn(
+            FabricDebuggerFormat.SEQUENCE, FabricDebuggerFormat.NAME))
+          : null;
       }
     })
   ]);

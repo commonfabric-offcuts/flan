@@ -50,6 +50,8 @@ these, each by name in [`core:base`](./imports.md#core):
   [what crosses](./vats.md#what-crosses)).
 * `Debugger` -- [`debugger`](./debugger.md), the capability which shows
   objects' state.
+* `DebuggerFormat` -- [`debugger.format`](./debugger.md#methods), the data
+  format which writes showing objects' state.
 * `Class` -- A [class](./class.md).
 
 What an object does is a matter of its class, which is to say its methods.

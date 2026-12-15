@@ -4,7 +4,9 @@ import {
   ImportSources, StandardImports, Vat, VatMaker
 } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
-import { BuiltIns, FabricDebugger } from '@this/std-builtins';
+import {
+  BuiltIns, FabricDebugger, FabricDebuggerFormat
+} from '@this/std-builtins';
 import {
   FabricBreaker, FabricError, FabricErrors, FabricFileSystem, FabricForwarder,
   FabricInputStream, FabricIntrinsics, FabricOutputStream, FabricTerminal,
@@ -59,7 +61,8 @@ describe('BuiltIns', () => {
       FabricBreaker.CLASS, FabricError.CLASS, FabricFileSystem.CLASS,
       FabricFunction.CLASS, FabricInputStream.CLASS, FabricIntrinsics.CLASS,
       FabricOutputStream.CLASS, FabricTerminal.CLASS, FabricVat.CLASS,
-      FabricVats.CLASS, FabricForwarder.CLASS, FabricDebugger.CLASS
+      FabricVats.CLASS, FabricForwarder.CLASS, FabricDebugger.CLASS,
+      FabricDebuggerFormat.CLASS
     ];
 
     for (const cls of classes) {
@@ -72,13 +75,13 @@ describe('BuiltIns', () => {
       expect(n).toBeLessThan(0n);
     }
 
-    // As the implementation notes number them: `-1` down to `-78`, but for
+    // As the implementation notes number them: `-1` down to `-81`, but for
     // `-1`, `-16`, `-20`, and `-21`, which are no longer used. (Other tests
     // in the same run may make classes of their own, with numbers of their
     // own.)
     const unused = [-1n, -16n, -20n, -21n];
 
-    for (let n = -1n; n >= -78n; n--) {
+    for (let n = -1n; n >= -81n; n--) {
       expect(numbers.includes(n)).toBe(!unused.includes(n));
     }
   });
@@ -154,6 +157,8 @@ describe('BuiltIns', () => {
     expect(one).toBeInstanceOf(FabricDebugger);
     expect(one.iota.sequence).toBe(-78n);
     expect(one.iota.name).toBe('debugger');
+    expect(one.format.iota.sequence).toBe(-81n);
+    expect(one.format.iota.name).toBe('debuggerFormat');
     expect(() => BuiltIns.makeHostObjects(
       { debugger: /** @type {*} */ (1) })).toThrow(FlanArgError);
   });

@@ -21,9 +21,9 @@ says what it does. Each data type's values are of one class, `Int` for
 Any
 ├── Value     Array, Blob, Boolean, Float, Hash, Int, Message, Null,
 │             Pickle, Quant, Record, String, Symbol, Undefined
-└── Object    Breaker, Class, Debugger, Error, FileSystem, Forwarder,
-              Function, InputStream, Intrinsics, Iota, OutputStream,
-              Terminal, Vat, Vats
+└── Object    Breaker, Class, Debugger, DebuggerFormat, Error,
+              FileSystem, Forwarder, Function, InputStream, Intrinsics,
+              Iota, OutputStream, Terminal, Vat, Vats
 ```
 
 * `Any` -- The root: every class is under it, and it has no
@@ -80,6 +80,8 @@ The classes under `Object`:
   [what crosses](./vats.md#what-crosses)).
 * `Debugger` -- [`debugger`](./debugger.md), the capability which shows
   objects' state.
+* `DebuggerFormat` -- [`debugger.format`](./debugger.md#methods), the data
+  format which writes showing objects' state.
 
 Each class is reached by name in [`core:base`](./imports.md#core), one of
 the system's namespaces for general use. A program names some of them with

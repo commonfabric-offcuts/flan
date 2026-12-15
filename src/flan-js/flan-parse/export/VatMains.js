@@ -241,15 +241,15 @@ export class VatMains {
   /**
    * Makes the init function of a top-level program: a function of the
    * grant, optionally (a record; none is an empty one), which takes from it,
-   * under fresh names, `resultFile`, the output stream the program's results
-   * are written to, `format`, what they are written with (a data format, or
-   * an object with an `inspectTo`, as the `debugger` capability is), and,
-   * optionally, `print`, a record of the keyword arguments the writing is
-   * given; and calls a function of the
-   * rest of the grant which binds the program's free names (see {@link
-   * #withGrantOf}) and gives the program's face (see {@link #faceOf}). A
-   * grant which lacks `resultFile` or `format` is that call's missing keyword
-   * argument.
+   * under fresh names, `resultFile`, the output stream the program's
+   * results are written to, `format`, the format they are written in (a
+   * data format, such as `debugger.format`, or anything with such a
+   * `write`), and, optionally,
+   * `print`, a record of the keyword arguments `write` is given; and calls
+   * a function of the rest of the grant which binds the program's free
+   * names (see {@link #withGrantOf}) and gives the program's face (see
+   * {@link #faceOf}). A grant which lacks `resultFile` or `format` is that
+   * call's missing keyword argument.
    *
    * @param {Program} program The program.
    * @param {FunctionNode} topLevel The program's body: a function of the
@@ -288,11 +288,10 @@ export class VatMains {
    * its free names; see {@link #topLevelInitOf}), per the manual's page on
    * `vats`: a block which defines the program's body as a function, and the
    * emit function, which writes a result (unless it is `void`) with
-   * `format.write(resultFile, value, ...: print)`, or, for a `format` which is
-   * an object, `format.inspectTo(value, resultFile, ...: print)`; and a class,
-   * whose one method, `run`, takes the value the program runs against (if
-   * it runs against one), and calls the body with the emit function and it,
-   * so that each result is written as it is made; and which gives a new
+   * `format.write(resultFile, value, ...: print)`; and a class, whose one
+   * method, `run`, takes the value the program runs against (if it runs
+   * against one), and calls the body with the emit function and it, so
+   * that each result is written as it is made; and which gives a new
    * object of that class, the face.
    *
    * @param {FunctionNode} topLevel The program's body: a function of the
@@ -346,11 +345,7 @@ export class VatMains {
       const ${n.body} = ${n.mark}
       const ${n.emit} = fn (?${v}) {
         if (${v}?) {
-          if (${n.format}.type == @object) {
-            ${n.format}.inspectTo(${v}, ${n.resultFile}, ...: (${n.print} ?? {}))
-          } else {
-            ${n.format}.write(${n.resultFile}, ${v}, ...: (${n.print} ?? {}))
-          }
+          ${n.format}.write(${n.resultFile}, ${v}, ...: (${n.print} ?? {}))
         }
       }
       class ${n.face} {

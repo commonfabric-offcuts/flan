@@ -2,7 +2,7 @@ import { FabricClass, FabricIota } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
-import { FabricDebugger } from '@this/std-builtins';
+import { FabricDebugger, FabricDebuggerFormat } from '@this/std-builtins';
 import { TextPrintSink } from '@this/std-print';
 
 /**
@@ -26,7 +26,8 @@ const printed = (text) => {
 
 describe('FabricDebugger', () => {
   test('is an object of class `Debugger`', () => {
-    const one = new FabricDebugger(new FabricIota(-78n, 'debugger'));
+    const one = new FabricDebugger(new FabricIota(-78n, 'debugger'),
+      new FabricIota(-81n, 'debuggerFormat'));
 
     expect(one.className).toBe('Debugger');
     expect(FabricDebugger.CLASS).toBeInstanceOf(FabricClass);
@@ -81,6 +82,35 @@ describe('FabricDebugger', () => {
     expect(() => printed('debugger.inspectTo(stdout, 1)'))
       .toThrow(FlanRuntimeError);
   });
+
+  test('has a `format`, the same each time, which writes as `inspectTo`',
+    () => {
+      const one = new FabricDebugger(new FabricIota(-78n, 'debugger'),
+        new FabricIota(-81n, 'debuggerFormat'));
+
+      expect(one.format).toBeInstanceOf(FabricDebuggerFormat);
+      expect(one.format.className).toBe('DebuggerFormat');
+      expect(one.format.debugger).toBe(one);
+      expect(one.format.iota.sequence).toBe(-81n);
+      expect(FabricDebuggerFormat.CLASS.iota.sequence).toBe(-79n);
+      expect(FabricDebuggerFormat.CLASS.metaclass.iota.sequence).toBe(-80n);
+      expect(printed('class P { unused const x = 3 }\n'
+        + 'debugger.format.write(stdout, new P(), layout: @compact)'))
+        .toBe('#object(P) {x:3}\n');
+      expect(printed(
+        'debugger.inspectTo(debugger.format == debugger.format, stdout)'))
+        .toBe('true\n');
+    });
+
+  test('`format` has no `read` or `parse`, and only `debug`\'s keywords',
+    () => {
+      expect(() => printed('debugger.format.parse("1")'))
+        .toThrow(FlanRuntimeError);
+      expect(() => printed('debugger.format.read(stdout)'))
+        .toThrow(FlanRuntimeError);
+      expect(() => printed('debugger.format.write(stdout, 1, bogus: 1)'))
+        .toThrow(FlanRuntimeError);
+    });
 
   test('has no `write`, `read`, or `parse`, and is not a function', () => {
     expect(() => printed('debugger.write(stdout, 1)'))

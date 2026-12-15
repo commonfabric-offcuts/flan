@@ -1,11 +1,11 @@
 import {
-  BaseFabricValue, FabricClass, FabricObject, FabricString
+  BaseFabricValue, FabricClass, FabricIota, FabricObject, FabricString
 } from '@this/data-model';
+import { FlanArgError } from '@this/error';
 import { PrintFormat, ValuePrinter } from '@this/std-print';
 
 import { FabricDataFormat } from '#x/FabricDataFormat';
-
-/** @typedef {import('@this/data-model').FabricIota} FabricIota */
+import { FabricDebuggerFormat } from '#x/FabricDebuggerFormat';
 
 /**
  * The capability which shows objects' state (see the manual's page on
@@ -14,17 +14,51 @@ import { FabricDataFormat } from '#x/FabricDataFormat';
  * `core:dataFormats`' `debug` does, but an object of a class a program
  * defines with its state after it, a record of its instance variables
  * (`#object(Point) { x: 3, y: 4 }`): as a string (`inspect`), or written to
- * an output stream (`inspectTo`). Showing state is a powerful capability,
- * so this is an object a vat is granted, not a data format value (those are
- * data, which anyone could make). It crosses into another vat by being made
- * again there, so it renders that vat's own objects.
+ * an output stream (`inspectTo`); and whose getter `format` gives the data
+ * format which writes so (`FabricDebuggerFormat`), as a host writes its
+ * results with it. Showing state is a powerful capability, so this is an
+ * object a vat is granted, not a data format value (those are data, which
+ * anyone could make). It crosses into another vat by being made again
+ * there, so it renders that vat's own objects.
  */
 export class FabricDebugger extends FabricObject {
-  // @defaultConstructor
+  /** @type {FabricDebuggerFormat} The data format which writes so. */
+  #format;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {FabricIota} iota The `iota`.
+   * @param {FabricIota} formatIota The `iota` of its data format.
+   */
+  constructor(iota, formatIota) {
+    super(iota);
+
+    if (!(formatIota instanceof FabricIota)) {
+      throw FlanArgError.mustBe('formatIota', 'FabricIota');
+    }
+
+    this.#format = new FabricDebuggerFormat(formatIota, this);
+  }
 
   //
   // Instance members
   //
+
+  /** @returns {FabricDebuggerFormat} The data format which writes so. */
+  get format() {
+    return this.#format;
+  }
+
+  /**
+   * Applies the model method `get format`: the data format which writes a
+   * value as `inspectTo` does, with a data format's `write`.
+   *
+   * @returns {FabricDebuggerFormat} The format.
+   */
+  ['_model_get format']() {
+    return this.#format;
+  }
 
   /**
    * Applies the model method `inspect`: renders a value in the `debug`
@@ -60,14 +94,8 @@ export class FabricDebugger extends FabricObject {
    * @returns {null} `void`.
    */
   _model_inspectTo(value, stream, keywords = null) {
-    const output = FabricDataFormat.outputStreamArg('inspectTo', 2, stream);
-
-    BaseFabricValue.mustBeValue(value);
-
-    output.writeValue(value,
-      FabricDataFormat.printFormatOf(PrintFormat.DEBUG, keywords).withState());
-
-    return null;
+    return FabricDebuggerFormat.writeTo(
+      'inspectTo', 2, stream, value, keywords);
   }
 
   //
@@ -88,9 +116,7 @@ export class FabricDebugger extends FabricObject {
 
   static {
     this._prot_keywordArgs('inspect', ['layout', 'indent', 'width']);
-    this._prot_keywordArgs('inspectTo',
-      ['layout', 'indent', 'prefixed', 'incrementalWrites', 'palette',
-        'width']);
+    this._prot_keywordArgs('inspectTo', FabricDebuggerFormat.KEYWORDS);
     Object.freeze(this);
   }
 }

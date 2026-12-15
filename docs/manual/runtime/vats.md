@@ -69,9 +69,9 @@ Its grant has, besides the names the program uses free:
 
 * `resultFile` -- The [output stream](./streams.md) the results are written
   to.
-* `format` -- What they are written with: a
-  [data format](./data-formats.md), or
-  [`debugger`](./debugger.md).
+* `format` -- The [data format](./data-formats.md) they are written in,
+  such as [`debugger.format`](./debugger.md#methods), which shows objects'
+  state.
 * `print` (optional) -- A record of the keyword arguments of the writing,
   such as `layout`; none if it is left out.
 
@@ -81,11 +81,8 @@ face is an object with one method:
 * `.run(item?) :: void` -- Runs the program against `item`, which is given
   exactly when the program runs against a value, writing each result as it
   is made, with <code><i>format</i>.write(<i>resultFile</i>, <i>value</i>,
-  ...: <i>print</i>)</code> for a data format, and
-  <code><i>format</i>.inspectTo(<i>value</i>, <i>resultFile</i>, ...:
-  <i>print</i>)</code> for `debugger` (any `format` which is an `object`).
-  A statement which produces `void` writes nothing. Each run is the whole
-  program again.
+  ...: <i>print</i>)</code>. A statement which produces `void` writes
+  nothing. Each run is the whole program again.
 
 The emit function, `#ident("emit result")`, writes a result from anywhere,
 such as a nested function or a loop, at once: the results and what the
@@ -209,9 +206,8 @@ v.end()
 A vat is granted what its `init` is given, from what the making program
 holds, which crosses into the new vat as values cross between vats
 ([below](#what-crosses)): data as it is, a built-in capability (a stream,
-the terminal, `fileSystem`, `vats`, `debugger`) made again in the new
-vat, and any
-other object as a forwarder. A `fileSystem` made again opens files with
+the terminal, `fileSystem`, `vats`, `debugger` and its `format`) made
+again in the new vat, and any other object as a forwarder. A `fileSystem` made again opens files with
 the same host facility, the streams it opens being the new vat's objects;
 and a `vats` made again makes vats, the new vat's children. No grant is
 reachable any other way: there is no import source for one. A vat's exit
@@ -238,11 +234,12 @@ stands for it there is the receiving vat's own:
   A stream a file system opened is another stream of the same file, a
   `fileSystem` or `vats` the vat's own where it has one (else another,
   over the same host facility), and a terminal object another reaching the
-  same terminal. The one of each kind with a fixed sequence number (such
-  as `terminal`'s) keeps that number where the receiving vat has no other
-  with it, and any other takes a fresh number of the vat's own. An input
-  stream made again reads from the same source as the original, each with
-  a buffer of its own, so which bytes each one's reads get is not
+  same terminal, and a `debugger`'s `format` the `format` of its
+  `debugger` made again. The one of each kind with a fixed sequence number
+  (such as `terminal`'s) keeps that number where the receiving vat has no
+  other with it, and any other takes a fresh number of the vat's own. An
+  input stream made again reads from the same source as the original, each
+  with a buffer of its own, so which bytes each one's reads get is not
   specified. That sharing is for now, and meant to go: once cross-vat calls
   are messages, a stream made again is to read through the vat holding the
   original. A stream made again is closed with its original: closing

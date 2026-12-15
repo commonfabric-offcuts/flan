@@ -35,7 +35,7 @@ The `core:` sources, each a namespace:
 
 | Source             | What it binds |
 |:-------------------|:--------------|
-| `core:base`        | The built-in [classes](./class.md), each by name: `Any`, `Value`, `Object`; the data types' classes (`Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Message`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`); and `Breaker`, `Class`, `Debugger`, `Error`, `FileSystem`, `Forwarder`, `Function`, `InputStream`, `Intrinsics`, `Iota`, `OutputStream`, `Terminal`, `Vat`, and `Vats` |
+| `core:base`        | The built-in [classes](./class.md), each by name: `Any`, `Value`, `Object`; the data types' classes (`Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Message`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`); and `Breaker`, `Class`, `Debugger`, `DebuggerFormat`, `Error`, `FileSystem`, `Forwarder`, `Function`, `InputStream`, `Intrinsics`, `Iota`, `OutputStream`, `Terminal`, `Vat`, and `Vats` |
 | `core:dataFormats` | The [data formats](./data-formats.md), each by name: `debug`, `flanCode`, `fval1`, `fvj1`, `json`, `jsonc`, and `string` |
 | `core:errors`      | [Rendering errors](./errors.md): the functions `locationOf` and `messageOf` |
 | `core:implementation` | [The implementation](./implementation.md): `build` (its `name` and `version`) and `limits` |

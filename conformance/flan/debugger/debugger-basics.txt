@@ -187,6 +187,68 @@ program:1:1-20: Cannot call `.read()` on `debugger`: it has no such method.
 exit 1
 
 #
+# Its `format` is a data format which writes as `inspectTo` does: an object
+# of class `DebuggerFormat` (from `core:base`), the same each time, with a
+# format's `write` and `debug`'s keywords, and no `read` or `parse`.
+#
+
+$ flan --eval '[debugger.format.class.name, debugger.format.class == base.DebuggerFormat, debugger.format.type, debugger.format.iota.name, debugger.format == debugger.format]'
+[
+  @DebuggerFormat,
+  true,
+  @object,
+  "debuggerFormat",
+  true
+]
+--
+
+formatPoint.flan:
+class Point {
+  unused const x = 3
+  unused const y = 4
+}
+const p = new Point()
+debugger.format.write(stdout, [p, { q: p }], layout: @compact)
+debugger.format.write(stdout, p)
+--
+
+$ flan --eval "$(cat formatPoint.flan)"
+[#object(Point) {x:3,y:4},{q:#object(Point) {x:3,y:4}}]
+#object(Point) {
+  x: 3,
+  y: 4
+}
+--
+
+$ flan --eval 'debugger.format.write(stdout, 1, separator: ",")'
+--
+stderr:
+program:1:1-48: Method `.write()` takes no keyword argument `separator`.
+--
+exit 1
+
+$ flan --eval 'debugger.format.write(1, stdout)'
+--
+stderr:
+program:1:23: Argument 1 of `.write()` must be an object of class `OutputStream`; got a value of type `int`.
+--
+exit 1
+
+$ flan --eval 'debugger.format.parse("1")'
+--
+stderr:
+program:1:1-26: Cannot call `.parse()` on `debuggerFormat`: it has no such method.
+--
+exit 1
+
+$ flan --eval 'debugger.format.read(stdin)' < /dev/null
+--
+stderr:
+program:1:1-27: Cannot call `.read()` on `debuggerFormat`: it has no such method.
+--
+exit 1
+
+#
 # Granted to another vat, it is made again there, keeping its number, and
 # shows that vat's own objects' state.
 #
@@ -219,6 +281,55 @@ $ flan --eval "$(cat crossing.flan)"
   ],
   true
 ]
+--
+
+#
+# Its `format`, granted to another vat, is made again there as the format of
+# its `debugger` made again, and writes showing that vat's own objects'
+# state; crossing back, it is itself again.
+#
+
+childFormat.flan:
+class Q {
+  unused const z = 5
+}
+f.write(o, new Q(), layout: @compact)
+=> [f.class.name, f == d.format, f]
+--
+
+formatCrossing.flan:
+const v = vats.make(
+  dataFormats.flanCode.read(fileSystem.openRead("childFormat.flan")))
+const r = v.init({ f: debugger.format, d: debugger, o: stdout })
+=> [r[0], r[1], r[2] == debugger.format]
+--
+
+$ flan --eval "$(cat formatCrossing.flan)"
+#object(Q) {z:5}
+[
+  @DebuggerFormat,
+  true,
+  true
+]
+--
+
+# Granted alone, without its `debugger`, it is the same.
+
+childFormatOnly.flan:
+class Q {
+  unused const z = 5
+}
+f.write(o, new Q(), layout: @compact)
+--
+
+formatOnly.flan:
+const v = vats.make(
+  dataFormats.flanCode.read(fileSystem.openRead("childFormatOnly.flan")))
+v.init({ f: debugger.format, o: stdout })
+--
+
+$ flan --eval "$(cat formatOnly.flan)"
+#object(Q) {z:5}
 --
 
 #

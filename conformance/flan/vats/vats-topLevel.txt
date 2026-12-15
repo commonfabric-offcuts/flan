@@ -2,14 +2,13 @@
 # A vat made from a top-level program (`flanCode.parse(..., form:
 # @topLevel)`, a program as `fvi` runs one) writes its own results. Its
 # grant must have `resultFile`, the output stream they are written to, and
-# `format`, what they are written with (a data format, or `debugger`), and
-# may have `print`, the keyword arguments of the writing; the rest of it the
-# program takes through the names it uses free. Its face has one method,
-# `run`, which runs the program against a value (bound under the name
-# `item:` gives) or against none, writing each result as it is made, with
-# `format.write(resultFile, value, ...: print)` (for `debugger`,
-# `format.inspectTo(value, resultFile, ...: print)`), and gives `void`. A
-# statement which produces `void` writes nothing.
+# `format`, the format they are written in (a data format, such as
+# `debugger.format`), and may have `print`, the keyword arguments `write` is
+# given; the rest of it the program takes through the names it uses free.
+# Its face has one method, `run`, which runs the program against a value
+# (bound under the name `item:` gives) or against none, writing each result
+# as it is made, with `format.write(resultFile, value, ...: print)`, and gives
+# `void`. A statement which produces `void` writes nothing.
 #
 # `face.flan` makes such a vat of a program and initializes it, its results
 # written to `stdout` as compact FVAL1.
@@ -183,13 +182,13 @@ $ flan --eval 'vats.make(dataFormats.flanCode.parse("[\"a\", true]", form: @topL
 ]
 --
 
-# The format may be `debugger`, which shows objects' state.
+# The format may be `debugger.format`, which shows objects' state.
 
 state.flan:
 const v = vats.make(dataFormats.flanCode.parse(
   "class P { unused const x = 3 }\nnew P()", form: @topLevel))
 const f = v.init(
-  { resultFile: stdout, format: debugger, print: { layout: @compact } })
+  { resultFile: stdout, format: debugger.format, print: { layout: @compact } })
 f.run()
 --
 
