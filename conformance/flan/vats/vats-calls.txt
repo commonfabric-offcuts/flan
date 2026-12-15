@@ -130,9 +130,9 @@ nestedChild.flan:
 import dataFormats from core:dataFormats
 fn main(grant) {
   const v = grant[@vats].make(
-    dataFormats.flanCode.parse("=> intrinsics.iota().iota.sequence"))
-  const first = intrinsics.iota().iota.sequence
-  return [first, intrinsics.iota().iota.sequence, v.init()]
+    dataFormats.flanCode.parse("=> intrinsics.iota().sequence"))
+  const first = intrinsics.iota().sequence
+  return [first, intrinsics.iota().sequence, v.init()]
 }
 --
 
