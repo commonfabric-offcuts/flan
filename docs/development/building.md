@@ -10,8 +10,9 @@ machine (see "Prerequisites" below), and project-local items, which
 `scripts/dev-install-deps` installs at the versions the checked-in lockfiles
 pin (see "Dependency versions" below): the `npm` packages of each `npm` tree
 under `out/`, Playwright's Chromium (into Playwright's own cache), the
-official Node build that the standalone binary is built with, and the Rust
-workspace's crates (into Cargo's cache). On a fresh machine, one command
+official Node build that the standalone binary is built with, the Rust
+workspace's crates (into Cargo's cache), and the Tree-sitter CLI that the
+editor tooling under `editors/` runs. On a fresh machine, one command
 installs both layers, and a second builds:
 
 ```
@@ -25,28 +26,29 @@ in order (on macOS through Homebrew; on Linux, what `rustup` and `cargo`
 install). It asks before anything destructive, and the one such step is
 removing Homebrew's `rust` formula, which conflicts with `rustup`; so run it
 from a terminal. What it does not install is installed by hand first:
-Homebrew itself on macOS, and Node and `rustup` on Linux.
+Homebrew itself on macOS, Node and `rustup` on Linux, and on both, the C
+compiler that the editor tooling needs.
 
-Without `--prerequisites`, `scripts/dev-install-deps` reports the system
-tools without installing any, then installs each project-local item whose
-own system tools are present (Node and `npm` for the `npm` trees,
-Playwright's Chromium, and the standalone build's Node; the Rust toolchain
-for the crates) and skips the others. Either way, it ends with one list of
-what is still missing, at both layers, and the command that installs it,
-and exits nonzero if anything is. Each step runs only if what it installs is
-not already in place, so a second run only verifies; `--dry-run` shows the
-steps without running them (at both layers), and `--reinstall` reinstalls
-the `npm` trees from scratch.
+Without `--prerequisites`, `scripts/dev-install-deps` reports the system tools
+without installing any, then installs each project-local item whose own system
+tools are present (Node and `npm` for the `npm` trees, Playwright's Chromium,
+the standalone build's Node, and the Tree-sitter CLI; the Rust toolchain for the
+crates) and skips the others. Either way, it ends with one list of what is still
+missing, at both layers, and the command that installs it, and exits nonzero if
+anything is. Each step runs only if what it installs is not already in place, so
+a second run only verifies; `--dry-run` shows the steps without running them (at
+both layers), and `--reinstall` reinstalls the `npm` trees from scratch.
 
 ### Scopes
 
 `scripts/dev-install-deps` and `scripts/dev-check-prerequisites` take the
-scopes that `scripts/dev-build` and `scripts/dev-conformance` take, and the
-`--browser` that `scripts/dev-test` takes, as options, and with none, act on
-every scope:
+scopes that `scripts/dev-build` and `scripts/dev-conformance` take, the
+`--browser` that `scripts/dev-test` takes, and `--editors`, for the editor
+tooling, as options, and with none, act on every scope:
 
 * `--js`: The system tools are Node and `npm`. The project-local items are the
-  `npm` trees (test tooling, library, linter, typechecker).
+  `npm` trees of the JS build and its checks (test tooling, library, linter,
+  typechecker).
 * `--sea`: The system tools are those of `--js`. The project-local items are
   those of `--js`; the Node for the standalone build.
 * `--browser`: The system tools are those of `--js`. The project-local items
@@ -56,6 +58,11 @@ every scope:
   crates.
 * `--wasm`: The system tools are those of `--rust`; the `wasm32-wasip2` target,
   `wasm-tools`, and `wasmtime`. The project-local items are those of `--rust`.
+* `--editors`: The system tools are Node, `npm`, and a C compiler (`cc`).
+  The project-local items are the editor tooling's `npm` tree
+  (`out/editors`), which pins the `tree-sitter-cli` package, and the
+  Tree-sitter CLI (`tree-sitter`) of that package's version, which the
+  install step downloads into it and checks against the SHA-256 in source.
 
 `scripts/lib/dev-common.sh` defines the scopes and the checks, and each
 script states exactly what it needs of them:
@@ -77,6 +84,11 @@ script states exactly what it needs of them:
   `scripts/dev-diff`, `scripts/dev-render-png`): Node, `npm`, and the `npm`
   trees they run from (and Playwright's Chromium, for
   `scripts/dev-render-png`).
+* The editor tooling's scripts (`editors/tree-sitter-flan/build-grammar.sh`
+  and `check-repo-flan.sh`, their `tree-sitter-fval1/` counterparts, and
+  `editors/zed/prepare-dev-extension.sh`): Node, `npm`, the editor tooling's
+  `npm` tree, and the Tree-sitter CLI; for the `check-repo-*.sh` scripts,
+  which compile the parsers, the C compiler too (everything of `--editors`).
 
 So `scripts/dev-build --js --sea` needs no Rust or WASM tools, and
 `scripts/dev-install-deps --sea` installs everything it needs on a machine
@@ -115,14 +127,16 @@ standalone build's Node, and after `scripts/dev-clean`.
 ### No networking
 
 No dev script other than `scripts/dev-install-deps` and
-`scripts/dev-check-prerequisites --install` reaches the network. Each of the
-others checks, before doing its work, that what it needs is in place, by
-looking only: at whether each system tool it needs is on `PATH`, and at the
-project-local items' files (the `npm` trees' install stamps, Playwright's
-cache, the downloaded Node, and Cargo's cache, with `cargo` itself always run
-offline and with `Cargo.lock` as it stands). Those looks cost nothing that
-shows in a script's run time; the full checks of the system tools run only
-once something is found missing, to write the message described above.
+`scripts/dev-check-prerequisites --install` reaches the network; the editor
+tooling's scripts under `editors/` count as dev scripts here. Each of the others
+checks, before doing its work, that what it needs is in place, by looking only:
+at whether each system tool it needs is on `PATH`, and at the project-local
+items' files (the `npm` trees' install stamps, Playwright's cache, the
+downloaded Node, Cargo's cache, with `cargo` itself always run offline and with
+`Cargo.lock` as it stands, and the Tree-sitter CLI, which is asked its version).
+Those looks cost nothing that shows in a script's run time; the full checks of
+the system tools run only once something is found missing, to write the message
+described above.
 
 That makes the way of working a split one: the install step runs where the
 network is available, and everything else (build, test, conformance,
@@ -145,15 +159,16 @@ listens on or connects to a port), except under `bwrap`: it brings the
 loopback interface of its network namespace up, so there only networking
 beyond the machine is denied.
 
-On macOS, writing is denied too, everywhere but in these places: the
-project's directory; the temporary directories (`/tmp`, and the user's own
-under `/var/folders`, where `TMPDIR` points); `/dev`; and wherever the
-script's own <code>--out=<i>path</i></code> or <code>--dump=<i>dir</i></code>
-option names. Everything the scripts write is in one of those: the caches
-outside the project (Playwright's and Cargo's) are only read once the install
-step has run. So a script that would leave something in the home directory, or
-anywhere else it was not told to, fails there instead. Reading is not restricted
-anywhere.
+On macOS, writing is denied too, everywhere but in these places: the project's
+directory; the temporary directories (`/tmp`, and the user's own under
+`/var/folders`, where `TMPDIR` points); `/dev`; and wherever the script's own
+<code>--out=<i>path</i></code> or <code>--dump=<i>dir</i></code> option names.
+Everything the scripts write is in one of those: the caches outside the project
+(Playwright's and Cargo's) are only read once the install step has run, and the
+Tree-sitter CLI is run with its cache (the parsers it compiles) in
+`out/editors/cache/` in place of the user's cache directory. So a script that
+would leave something in the home directory, or anywhere else it was not told
+to, fails there instead. Reading is not restricted anywhere.
 
 A script that tries the network there fails rather than quietly fetching, so
 every run doubles as a check of the rule, and `scripts/dev-check-network`
@@ -218,6 +233,8 @@ lockfile sits beside where its ranges are declared:
   the trees it checks (the library's packages and the test tooling), which
   its generated manifest collects; lockfile
   `scripts/lib/typecheck/package-lock.json`.
+* `out/editors` (the Tree-sitter CLI, for the editor tooling): range in
+  `editors/package.json`; lockfile `editors/package-lock.json`.
 * The Rust workspace: requirements in its `Cargo.toml` files; lockfile
   `src/flan-rust/Cargo.lock`.
 
@@ -230,19 +247,23 @@ status 1, writing nothing.
 `scripts/dev-install-deps` installs each `npm` tree with `npm ci`, which
 installs exactly the lockfile's versions and checks each package against the
 lockfile's integrity hash. It runs no package's install script
-(`--ignore-scripts`, as `lactoserv` does), since those scripts are a way for
-a package to run code on the machine of whoever installs it. Two installed
-packages have one, and neither needs it: esbuild's checks its platform
-binary, and `@parcel/watcher`'s (a dependency of Jest's) builds a native
-module from source where no prebuilt one fits; each gets its binary as a
-platform-specific package that the lockfile pins. Playwright has none, and
-its browser is fetched by an explicit step. Before the install,
-`src/tester/build/check-lockfile.js`
-checks that the lockfile was made from the manifest (its root entry declares
-exactly the manifest's ranges), since `npm ci` accepts a lockfile whose
-versions merely satisfy the ranges; if not, the tree is not installed. The
-install fetches the Rust crates with `cargo --locked`, which fails rather than
-change `Cargo.lock`.
+(`--ignore-scripts`, as `lactoserv` does), since those scripts are a way for a
+package to run code on the machine of whoever installs it. Three installed
+packages have one. Two do not need it: esbuild's checks its platform binary, and
+`@parcel/watcher`'s (a dependency of Jest's) builds a native module from source
+where no prebuilt one fits; each gets its binary as a platform-specific package
+that the lockfile pins. The third, `tree-sitter-cli`'s, is how that package gets
+its binary at all: it downloads the one for the platform from the Tree-sitter
+project's GitHub release of the package's version, and checks nothing. In its
+place, the install step downloads the same binary itself, after installing the
+tree, and checks it against a SHA-256 in source (see "The Tree-sitter CLI"
+below), as an explicit step like the one that fetches Playwright's browser
+(Playwright has no install script). Before the install,
+`src/tester/build/check-lockfile.js` checks that the lockfile was made from the
+manifest (its root entry declares exactly the manifest's ranges), since `npm ci`
+accepts a lockfile whose versions merely satisfy the ranges; if not, the tree is
+not installed. The install fetches the Rust crates with `cargo --locked`, which
+fails rather than change `Cargo.lock`.
 
 The install leaves copies of the manifest and the lockfile it was made from
 in the tree's `node_modules/` (`.installed-package.json` and
@@ -265,14 +286,17 @@ Updating is the only operation that writes a checked-in lockfile:
   Rust workspace).
 
 Either takes the name of one lockfile to rewrite in place of all of them
-(`--upgrade=lint`, say): an `npm` tree's name, or `cargo`. Either checks
-first that its registry can be reached, and stops at once if it cannot.
-Either reports each lockfile as updated or unchanged and then installs as
-usual. An update resolves the `npm` lockfiles in a scratch directory,
+(`--upgrade=lint`, say): an `npm` tree's name, or `cargo`. Either checks first
+that its registry can be reached, and stops at once if it cannot. Either reports
+each lockfile as updated or unchanged and then installs as usual. An update that
+changes the version of `tree-sitter-cli` that the editor tooling's lockfile pins
+also needs that version's checksums in source; until they are there, the install
+stops at the Tree-sitter CLI with a message saying so (see "The Tree-sitter CLI"
+below). An update resolves the `npm` lockfiles in a scratch directory,
 `out/npm-update/`, with `npm install --package-lock-only`, so a failed update
-leaves the checked-in lockfiles as they were. Commit changed lockfiles with
-the change that needed them; to take only some of an `--upgrade`, restore the
-others with `git checkout`.
+leaves the checked-in lockfiles as they were. Commit changed lockfiles with the
+change that needed them; to take only some of an `--upgrade`, restore the others
+with `git checkout`.
 
 In short:
 
@@ -293,6 +317,10 @@ In short:
   and Linux.
 * Playwright's Chromium: the browser revision is the one the installed
   `playwright-core` names, so the test tooling's lockfile pins it.
+* The Tree-sitter CLI: the release whose binary is downloaded is the one of
+  the installed `tree-sitter-cli`'s version, so the editor tooling's lockfile
+  pins it, and the binary is checked against the SHA-256 in source for that
+  version and the platform (see "The Tree-sitter CLI" below).
 * Rust crates: their versions and checksums, in `Cargo.lock`.
 * The Node of the standalone binary: one version, named in source with the
   SHA-256 of its official archive for each platform (see "The Node of the
@@ -304,6 +332,37 @@ In short:
   `stable`), and the WASM tooling. `scripts/dev-check-prerequisites` checks
   that each is at least the oldest version the project supports (see
   "Prerequisites"), and so does every dev script that uses one.
+
+### The Tree-sitter CLI
+
+The `tree-sitter-cli` package that the editor tooling's lockfile pins holds no
+binary, and its install script, which would download one, is not run (see
+"Installing, checking, and updating" above). `scripts/dev-install-deps`
+downloads the binary for the host from the Tree-sitter project's GitHub release
+of the package's version (the gzipped `tree-sitter-<os>-<arch>.gz` that the
+package's script would fetch), checks it against the SHA-256 that
+`src/tester/build/TreeSitterCliRelease.js` holds for that platform (and against
+nothing fetched with it; a mismatch is an error, and nothing is kept), and puts
+it in the installed package, `out/editors/node_modules/tree-sitter-cli/`
+(`src/tester/build/tree-sitter-cli.js` does this). The checksums cover macOS
+and Linux, each on arm64 and x64, and are of one version, `VERSION` in that
+file, which must be the version the lockfile pins: if it is not, the install
+says so and stops.
+
+To change the version (after `scripts/dev-install-deps --update=editors` or
+`--upgrade=editors` has changed it in the lockfile, or with the range in
+`editors/package.json` changed first):
+
+* Run `node src/tester/build/tree-sitter-cli.js --digests <version>`, which
+  fetches each supported platform's asset of that release, checks that its
+  SHA-256 is the one GitHub lists for the asset in the release, and prints the
+  `VERSION` and `ASSETS` to put in `TreeSitterCliRelease.js`. (The Tree-sitter
+  project publishes no signed checksums, so this checks the download against
+  GitHub's own record of the asset, not against a second source; from then on,
+  as with the lockfiles' integrity hashes, the checked-in values are what every
+  install is held to.)
+* Run `scripts/dev-install-deps --editors`, then the editor tooling's scripts,
+  and commit the lockfile and `TreeSitterCliRelease.js` together.
 
 ## Prerequisites
 
@@ -352,7 +411,10 @@ untested. The checks last ran on 26.12.1.
   gets you a current Node and `npm` on `PATH`.
 
 Nothing global beyond that. `scripts/dev-install-deps` installs the JS tooling
-(Jest, Playwright, esbuild, ESLint, the TypeScript compiler) into `out/`.
+(Jest, Playwright, esbuild, ESLint, the TypeScript compiler) and the
+Tree-sitter CLI into `out/`. (A `tree-sitter` installed on the system is not
+used. Note that Homebrew's `tree-sitter` formula is only the library; its CLI
+is the `tree-sitter-cli` formula.)
 
 Playwright needs a Chromium build, which `scripts/dev-install-deps` downloads
 to Playwright's own cache outside this tree (`~/Library/Caches/ms-playwright`
@@ -465,6 +527,22 @@ the two sections above.
   first (`scripts/dev-check --full`), and only to a version its own project
   still supports.
 
+### Editor tooling
+
+The editor tooling's `check-repo-*.sh` scripts (see "Scopes" above) need a C
+compiler, as `cc`, with which the Tree-sitter CLI compiles the generated parsers
+to run the corpus tests and parse files. `scripts/dev-check-prerequisites`
+checks for it (with `--editors`, or with no scope), as do those scripts, and
+reports it as one to install by hand:
+
+* macOS: Xcode's command-line tools (`xcode-select --install`, which starts
+  an installer of its own), or Xcode itself. The check is that a developer
+  directory is set (`xcode-select -p`), since without one `/usr/bin/cc` is
+  only a stub that offers to install the tools.
+* Linux: your distribution's `gcc` or `clang` package, which provides `cc`.
+
+Any version will do: the parsers are plain C, and the check asks for none.
+
 ### Verify
 
 `scripts/dev-check-prerequisites` checks all of the above, or with scope
@@ -488,6 +566,7 @@ cargo --version
 rustup target list --installed   # expect a line: wasm32-wasip2
 wasm-tools --version
 wasmtime --version
+cc --version
 ```
 
 ## Philosophy
