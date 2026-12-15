@@ -445,17 +445,18 @@ carry its state from one time round to the next.
   MiB.
 * **Arrays.** An array holds at most 2^32 - 1 (4,294,967,295) elements, holes
   included, the most a JavaScript array holds. A longer array is a syntax error,
-  located at the hole count or element that would make it, or (for an
-  array literal with an expression in it, the intrinsics object's
-  `emptyArray()`, or an array's `.append()` or `.concat()`) a runtime error:
-  `Array too long: more than 4294967295 elements.` A run of holes costs the same
-  however long it is, so an array of 2^32 - 1 holes reads, writes, and hashes in
-  a fraction of a second; what an array costs is in proportion to its elements
-  and its runs of holes. A million integers (`0` through `999999`), read and
-  written compact, take about half a second and 245 MiB; the same after one run
-  of 2^30 holes, about 1.1 seconds and 360 MiB (the engine stores an array with a
-  run that long as a dictionary, which takes more time and memory per element);
-  and each after a run of three holes, about 1.2 seconds and 335 MiB.
+  located at the hole count or element that would make it, or (for an array
+  literal with an expression in it, the intrinsics object's `emptyArray()`, or
+  an array's `.append()` or `.concat()`) a runtime error: `Array too long: more
+  than 4294967295 elements.` A run of holes does not cost in proportion to its
+  length, so an array of 2^32 - 1 holes reads, writes, and hashes in a fraction
+  of a second; what an array costs is in proportion to its elements and its runs
+  of holes, though how long a run is still matters, as the figures that follow
+  show. A million integers (`0` through `999999`), read and written compact,
+  take about half a second and 245 MiB; the same after one run of 2^30 holes,
+  about 1.1 seconds and 360 MiB (the engine stores an array with a run that long
+  as a dictionary, which takes more time and memory per element); and each after
+  a run of three holes, about 1.2 seconds and 335 MiB.
 * **Integers.** Every integer's magnitude here is held to at most 2^19 bits
   (524,288), about 157,826 decimal digits: half the least of the major
   engines' bounds on a `bigint` (2^20 bits in SpiderMonkey and in

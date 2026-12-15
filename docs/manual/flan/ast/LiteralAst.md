@@ -14,4 +14,4 @@ type LiteralAst = #core.flan.ast.Literal@1 { value :: Any }
 Every value that stands in an AST as itself is in a `Literal`. So anywhere
 else, a `symbol` or an `array` in a field is never a value of the program, but
 plain data: one of the field values described for the node's type, such as a
-`Call`'s `name` or its `args`.
+`Message`'s `name` or its `args`.

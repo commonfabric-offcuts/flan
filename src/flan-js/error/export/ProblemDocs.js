@@ -499,8 +499,8 @@ export class ProblemDocs {
         doc:
           'Writing as FVJ1 a pickle whose tag is one of the standard types '
           + 'that stand for another type there (`BigInt@1`, `Bytes@1`, '
-          + '`Hash@1`, `SpecialNumber@1`, `Symbol@1`, and `Undefined@1`), '
-          + 'which read back as a value of that type.'
+          + '`Hash@1`, `Message@1`, `SpecialNumber@1`, `Symbol@1`, and '
+          + '`Undefined@1`), which read back as a value of that type.'
       }],
 
       ['GivenFunctionResult', {
@@ -509,13 +509,14 @@ export class ProblemDocs {
           + 'method needs of it, located at the method\'s call. _what_ is `` '
           + '`void` ``, the result\'s type, a string\'s length, or an '
           + 'out-of-range `int` in plain decimal. A string\'s and a `blob`\'s '
-          + '`.map()` need an element of their own: `"ab".map(fn (i, c) => 1)` '
-          + 'is `` The result of the function given to `.map()` must be a '
-          + 'one-code-point `string`; got `int`. ``, and `#0x[01].map(fn (i, '
-          + 'b) => 256)` is `` The result of the function given to `.map()` '
-          + 'must be an `int` from 0 to 255; got `256`. `` (A record\'s and an '
-          + 'array\'s `.map()` take any result, `void` included.) A '
-          + '`.filter()` needs a `boolean`: `[1].filter(fn (i, v) => 1)` is `` '
+          + '`.map()` need an element of their own: '
+          + '`"ab".map(fn (unused i, unused c) => 1)` is `` The result of the '
+          + 'function given to `.map()` must be a one-code-point `string`; got '
+          + '`int`. ``, and `#0x[01].map(fn (unused i, unused b) => 256)` is '
+          + '`` The result of the function given to `.map()` must be an `int` '
+          + 'from 0 to 255; got `256`. `` (A record\'s and an array\'s '
+          + '`.map()` take any result, `void` included.) A `.filter()` needs a '
+          + '`boolean`: `[1].filter(fn (unused i, unused v) => 1)` is `` '
           + 'The result of the function given to `.filter()` must be a '
           + '`boolean`; got `int`. ``'
       }],

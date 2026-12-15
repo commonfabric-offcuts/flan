@@ -21,7 +21,8 @@
 #
 # Docs: the checks in `src/tester/lint/` over the project's Markdown files:
 # `check-docs.js` (the manual restates code exactly where it quotes it),
-# `check-links.js` (every relative link and anchor resolves), and
+# `check-changelog.js` (`CHANGELOG.md` has no section for unreleased
+# changes), `check-links.js` (every relative link and anchor resolves),
 # `check-examples.js` (every command example not marked to skip shows what
 # the command does, run against the built JS CLI, `out/flan-js/bin/fvi.js`;
 # so build first, with `scripts/dev-build --js`), and `problem-reference.js
@@ -154,6 +155,9 @@ if (( doDocs )); then
     echo '=== Docs'
     # The manual must restate the code exactly where it quotes it.
     node "${srcDir}/tester/lint/check-docs.js" "${projectDir}" \
+    || (( errors++ ))
+    # The changelog has a section for released versions only.
+    node "${srcDir}/tester/lint/check-changelog.js" "${projectDir}" \
     || (( errors++ ))
     node "${srcDir}/tester/lint/check-links.js" "${projectDir}" \
     || (( errors++ ))
