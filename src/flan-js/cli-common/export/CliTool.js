@@ -1,12 +1,11 @@
-import {
-  FabricDataFormats, FlanError, FlanSyntaxError
-} from '@this/flan';
+import { FlanError, FlanSyntaxError } from '@this/error';
+import { FabricDataFormats } from '@this/std-builtins';
 
 import { Exit } from '#x/Exit';
 import { TextInput } from '#x/TextInput';
 import { TtyOptions } from '#x/TtyOptions';
 
-/** @typedef {import('@this/flan').FabricDataFormat} FabricDataFormat */
+/** @typedef {import('@this/std-builtins').FabricDataFormat} FabricDataFormat */
 
 /**
  * What the command-line tools share in reading their command lines: how a

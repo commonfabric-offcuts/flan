@@ -1,9 +1,13 @@
 import { CommandLinePrelude, Exit, HostGrants } from '@this/cli-common';
 import {
-  FabricArray, FabricDataFormats, FabricError,
-  FabricFunction, FabricOutputStream, FabricRecord, FabricString, FlanError,
-  FlanRuntimeError, PrintFormat, ProblemCatalog, SystemFlan, Vat, VatMaker
-} from '@this/flan';
+  FabricArray, FabricFunction, FabricRecord, FabricString
+} from '@this/data-model';
+import { FlanError, FlanRuntimeError, ProblemCatalog } from '@this/error';
+import { Vat, VatMaker } from '@this/flan-exec';
+import { SystemFlan } from '@this/flan-system';
+import { FabricDataFormats } from '@this/std-builtins';
+import { FabricError, FabricOutputStream } from '@this/std-core';
+import { PrintFormat } from '@this/std-print';
 
 import { CommandLine } from '#p/CommandLine';
 import { ReadFormat } from '#p/ReadFormat';
@@ -11,11 +15,11 @@ import { ResultsSink } from '#p/ResultsSink';
 import { RunEnvironment } from '#p/RunEnvironment';
 import { Source } from '#p/Source';
 
-/** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/flan').FabricForwarder} FabricForwarder */
-/** @typedef {import('@this/flan').IotaFactory} IotaFactory */
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/std-core').FabricForwarder} FabricForwarder */
+/** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /**
- * @typedef {ReturnType<import('@this/flan').VatMaker['make']>} VatHandle
+ * @typedef {ReturnType<import('@this/flan-exec').VatMaker['make']>} VatHandle
  * The host side of a vat.
  */
 /** @typedef {import('#p/Options').Options} Options */

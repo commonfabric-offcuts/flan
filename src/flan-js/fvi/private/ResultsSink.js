@@ -1,15 +1,15 @@
 import { OutputBuffer, StreamStyles } from '@this/cli-common';
-import {
-  FlanInternalError, FlanRuntimeError, PrintFormat, Utf8, ValuePrinter
-} from '@this/flan';
+import { FlanInternalError, FlanRuntimeError } from '@this/error';
+import { PrintFormat, ValuePrinter } from '@this/std-print';
+import { Utf8 } from '@this/util';
 
 import { CommandLine } from '#p/CommandLine';
 import { Destination } from '#p/Destination';
 import { ResultsOutput } from '#p/ResultsOutput';
 
-/** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/flan').FabricRecord} FabricRecord */
-/** @typedef {import('@this/flan').PrintTextStyle} PrintTextStyle */
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').FabricRecord} FabricRecord */
+/** @typedef {import('@this/std-print').PrintTextStyle} PrintTextStyle */
 /** @typedef {import('#p/Options').Options} Options */
 
 /**

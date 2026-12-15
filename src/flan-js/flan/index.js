@@ -1,25 +1,40 @@
 export { Flan } from '#x/Flan';
 
-export * from '@this/codec-debug';
-export * from '@this/codec-fval1';
-export * from '@this/codec-fvj1';
-export * from '@this/codec-json';
-export * from '@this/data-model';
-export * from '@this/error';
-export * from '@this/flan-ast';
-export * from '@this/flan-exec';
-export * from '@this/flan-parse';
-export * from '@this/flan-system';
-export * from '@this/fval-syntax';
-export * from '@this/hash-fid1';
-export * from '@this/hash-flan';
-export * from '@this/hash-sha256';
-export * from '@this/output';
-export * from '@this/sha256';
-export * from '@this/standard-pickles';
-export * from '@this/std-builtins';
-export * from '@this/std-core';
-export * from '@this/std-print';
-export * from '@this/std-tty';
-export * from '@this/text-syntax';
-export * from '@this/util';
+export { DebugStringifier } from '@this/codec-debug';
+export { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+export { Fvj1Guarantees, Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
+export { JsonParser, JsonStringifier, JsoncParser } from '@this/codec-json';
+export {
+  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricClass,
+  FabricFloat, FabricFunction, FabricHash, FabricInt, FabricIota, FabricMessage,
+  FabricNull, FabricObject, FabricPickle, FabricQuant, FabricRecord,
+  FabricString, FabricSymbol, FabricUndefined, IotaFactory
+} from '@this/data-model';
+export {
+  FlanArgError, FlanAstError, FlanError, FlanInternalError, FlanRuntimeError,
+  FlanSyntaxError, SpanText
+} from '@this/error';
+export {
+  Block, Call, Class, ClassVar, FlanAst, Function, If, Import, Intrinsics,
+  IsVoid, Literal, Loop, Message, Param, Program, StaticRef, Super,
+  SuperConstruct, Throw, Try, VarDef, VarRef, VarSet, VoidWrangler
+} from '@this/flan-ast';
+export {
+  ImportSources, PreparedExpression, PreparedTopLevelProgram, StandardImports,
+  Vat, VatMaker
+} from '@this/flan-exec';
+export { FlanParser } from '@this/flan-parse';
+export { Fid1, Fid1Stream } from '@this/hash-fid1';
+export { FlanHash } from '@this/hash-flan';
+export { HashSha256 } from '@this/hash-sha256';
+export {
+  IntfOutputSink, Span, SpanKind, SpanSink, TextSink
+} from '@this/output';
+export { Sha256 } from '@this/sha256';
+export { FabricDataFormat, FabricDataFormats } from '@this/std-builtins';
+export { FabricError, FabricForwarder } from '@this/std-core';
+export {
+  PrintFormat, PrintStyle, PrintTextStyle, TextPrintSink, ValueFormatter,
+  ValuePrinter
+} from '@this/std-print';
+export { FormatLimits, Utf8 } from '@this/util';

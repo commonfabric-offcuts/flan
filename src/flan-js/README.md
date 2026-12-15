@@ -214,11 +214,15 @@ order, each depending only on those before it:
   algorithm (the raw `Sha256` digest of a `blob` value, throwing a runtime
   error for any other type). Nothing registers it on import; `Flan.init()`
   does.
-* `flan/` (`@this/flan`): the library's public API; re-exports every
-  package above, plus `Flan`, whose `init()` a program calls once, and
-  whose promise it awaits, before hashing: it registers the hash algorithms,
-  `Fid1`, `FlanHash`, and `HashSha256` by default, or the list it is given, and makes sure
-  `Sha256` has its implementation. This is what a library distribution ships.
+* `flan/` (`@this/flan`): the library's public API, which its `README.md`
+  lists: `Flan`, whose `init()` a program calls once, and whose promise it
+  awaits, before hashing (it registers the hash algorithms, `Fid1`,
+  `FlanHash`, and `HashSha256` by default, or the list it is given, and makes
+  sure `Sha256` has its implementation), and, re-exported by name, the
+  classes of the packages above which a host uses. What else those packages
+  export is the implementation's own, which its packages import from one
+  another directly, never through this one (only `Flan` is taken from it).
+  This is what a library distribution ships.
 * `cli-common/` (`@this/cli-common`): what the command-line tools share. The
   `--tty` option (`TtyOptions`), the default palettes (`DefaultPalette`) and
   what `--tty`'s `paletteOverrides` give to lay over them

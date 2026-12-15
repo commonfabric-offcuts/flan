@@ -1,7 +1,7 @@
 import { TtyOptions, WriteFormat } from '@this/cli-common';
-import {
-  FabricBoolean, FabricRecord, FlanArgError, PrintFormat
-} from '@this/flan';
+import { FabricBoolean, FabricRecord } from '@this/data-model';
+import { FlanArgError } from '@this/error';
+import { PrintFormat } from '@this/std-print';
 
 import { ArgFormat } from '#p/ArgFormat';
 import { IncrementalWrites } from '#p/IncrementalWrites';
@@ -252,7 +252,7 @@ export class Options {
    *   queryBackground: () => ?{ r: number, g: number, b: number } }} facts
    *   The facts (see `TtyOptions#printOptions()`).
    * @returns {FabricRecord} The options record.
-   * @throws {import('@this/flan').FlanRuntimeError} Thrown as
+   * @throws {import('@this/error').FlanRuntimeError} Thrown as
    *   `TtyOptions#printOptions()` throws.
    */
   printOptions(facts) {

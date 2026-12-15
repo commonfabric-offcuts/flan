@@ -1,10 +1,12 @@
 import {
   CliTool, Exit, TextInput, TtyOptions, WriteFormat
 } from '@this/cli-common';
+import { FabricArray, FabricBoolean, FabricString } from '@this/data-model';
 import {
-  AnsiRenderer, FabricArray, FabricBoolean, FabricString, FlanArgError,
-  FlanError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog, SystemFlan
-} from '@this/flan';
+  FlanArgError, FlanError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
+} from '@this/error';
+import { SystemFlan } from '@this/flan-system';
+import { AnsiRenderer } from '@this/std-tty';
 
 import { ArgFormat } from '#p/ArgFormat';
 import { IncrementalWrites } from '#p/IncrementalWrites';
@@ -12,9 +14,9 @@ import { Options } from '#p/Options';
 import { ReadFormat } from '#p/ReadFormat';
 import { RunEnvironment } from '#p/RunEnvironment';
 
-/** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/flan').FabricFunction} FabricFunction */
-/** @typedef {import('@this/flan').FabricRecord} FabricRecord */
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
+/** @typedef {import('@this/data-model').FabricRecord} FabricRecord */
 
 /**
  * `fvi`'s command line: the usage text, the parsing of the arguments into
