@@ -639,8 +639,14 @@ gh workflow run bench.yml -f pr=<i>number</i> [-f only=<i>text</i>[,<i>text</i>.
 gh workflow run bench.yml -f ref=<i>ref</i> [-f base=<i>ref</i>] [-f only=...] [-f rounds=<i>n</i>]
 </pre>
 
-`only` is a list of `--only` filters (`fvi-,lang-` by default) and `rounds`
-the number of rounds (3 by default). Giving a pull request the label `bench`
+`only` is a list of `--only` filters, separated by commas, and `rounds` the
+number of rounds (3 by default). By default, `only` selects the reading and
+writing of the data formats, which matter most (see "Benchmarking" below),
+`fvi`'s per-value loop over FVAL1 among them, with the filters `fvj1/`,
+`fvj1-read`, `json-compact`, `json-indented`, `json-read`, `fval1-compact`,
+`fval1-indented`, `fval1-read`, and `fvi-incremental`, which leave out the
+memory cases of one long token. A change to how Flan is read or evaluated is
+benched with `only=lang-`. Giving a pull request the label `bench`
 starts it for that pull request too. The comparison table goes to the run's
 summary, and, for a pull request, to a comment on it, which a separate job
 posts, so that the job running the change's code has no write permission.
