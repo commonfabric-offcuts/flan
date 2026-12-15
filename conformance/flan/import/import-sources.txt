@@ -376,6 +376,41 @@ program:1:1-37: Cannot import from `core:ttyPolicy`: no such source.
 exit 1
 
 #
+# A module may import from another, which the vat makes first, once:
+# `core:options` and `core:tty` throw their problems with the internal
+# module `sys:moduleErrors`' `raise()`, which locates each at the call into
+# the module that throws it, as a built-in function's is, in a program
+# which imports both.
+#
+
+both.flan:
+import { fval1 } from core:dataFormats
+import { parse } from core:options
+import { resolvePalette } from core:tty
+
+---
+The span of the first frame of the error a function throws.
+---
+fn firstSpanOf(f) => try {
+  f()
+  => @none
+} catch (e) {
+  => e.stack[0][@span]
+}
+
+const spans = [
+  firstSpanOf(fn () => parse(1, [])),
+  firstSpanOf(fn () => resolvePalette({}, 1))
+]
+
+fval1.write(stdout, spans, layout: @compact)
+--
+
+$ flan both.flan
+[{length:12,path:"both.flan",start:306},{length:21,path:"both.flan",start:344}]
+--
+
+#
 # `sys:` holds the implementation's internal modules, which only its own
 # Flan imports: a user program imports nothing from it.
 #
@@ -384,6 +419,13 @@ $ flan --eval 'import { parse } from sys:options; => parse'
 --
 stderr:
 program:1:1-33: Cannot import from `sys:options`: no such source.
+--
+exit 1
+
+$ flan --eval 'import { raise } from sys:moduleErrors; => raise'
+--
+stderr:
+program:1:1-38: Cannot import from `sys:moduleErrors`: no such source.
 --
 exit 1
 

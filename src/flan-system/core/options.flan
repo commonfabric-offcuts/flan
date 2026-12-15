@@ -10,6 +10,8 @@ options end at `--` (which is dropped) or at the first word which is not
 an option word (`-` included), which begins the positional arguments.
 ---
 
+import { raise } from sys:moduleErrors
+
 ---
 The facts naming `parse()` in the problem of an argument to it which is
 not as it must be.
@@ -34,11 +36,6 @@ The values an option's `repeat` may have.
 const REPEAT_MODES = [@all, @error, @last]
 
 ---
-The path of this module's spans, as its frames give it.
----
-const MODULE_PATH = "core:options"
-
----
 Text in backticks, as a message quotes a name.
 ---
 fn code(
@@ -47,24 +44,6 @@ fn code(
   ---
   text
 ) => `$`${text}$``
-
----
-Throws a problem, located at the call into this module: the error's stack
-leaves out the frames of this module's own code, so that its first frame
-is the call of `parse()`, as a built-in function's error is located at
-its call.
----
-fn raise(
-  ---
-  The problem, a pickle.
-  ---
-  problem
-) {
-  const stack = new Error(problem).stack.filter(
-    fn (unused i, frame) => ((frame[@span][@path] ?? "") != MODULE_PATH))
-
-  throw { problem, :stack }
-}
 
 ---
 Throws the problem of a description which is not as it must be.

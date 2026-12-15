@@ -24,8 +24,8 @@ passes on, and, for itself alone:
   `sources`, an array of records, each a source's `name` and its `path` (a
   file, or `-` for stdin) or its `text` (a `--read-value`), empty with
   `--no-read`.
-* `openResultFile`, the host's function which opens the results' output, once
-  every check of the program has passed, and gives `{ results, format,
+* `openResultFile`, the host's function which opens the result file, once
+  every check of the program has passed, and gives `{ resultFile, format,
   print }`, what the program's vat is initialized with besides; or, having
   reported an output it cannot open as a usage error, nothing.
 * `noteCurrentSourceFile`, the host's function which is given the name of
@@ -141,7 +141,7 @@ fn main(
   }
 
   ---
-  Opens the results' output: `openResultFile()` reports an output which
+  Opens the result file: `openResultFile()` reports an output which
   cannot be opened (or a `--tty` palette which cannot be drawn on it) as
   the usage error it is, and gives nothing, for which `fvi` exits with
   the status `2`.

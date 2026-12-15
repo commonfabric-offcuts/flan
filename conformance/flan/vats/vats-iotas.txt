@@ -18,7 +18,7 @@ ids.flan:
 const program = dataFormats.flanCode.parse(
   dataFormats.string.read(fileSystem.openRead("idsChild.flan"), toEnd: true),
   form: @topLevel, item: @it)
-const face = vats.make(program).init({ results: stdout,
+const face = vats.make(program).init({ resultFile: stdout,
   format: dataFormats.fval1, print: { layout: @compact } })
 face.run(@a)
 => face.run(@b) ?? @done
