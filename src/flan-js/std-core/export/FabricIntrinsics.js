@@ -592,9 +592,10 @@ export class FabricIntrinsics extends FabricObject {
    * (`x instanceof C` is `intrinsics."infix instanceof"(x, C)`): whether the
    * value is an instance of the class, as the right-hand side's method
    * `op instanceof from` says: a class answers by its own model method, and
-   * a forwarder by a cross-vat call (no object's class may define a method
-   * of that name). Any value may be tested; a right-hand side which does
-   * not answer is an error, as for a `new` of it.
+   * a forwarder by a cross-vat call (see `FabricForwarder`); no object's
+   * class may define a method of that name. Any value may be tested; a
+   * right-hand side which does not answer is an error, as for a `new` of
+   * it.
    *
    * @param {BaseFabricValue} value The value to test.
    * @param {BaseFabricValue} cls The class.
@@ -608,9 +609,6 @@ export class FabricIntrinsics extends FabricObject {
 
     if (typeof method === 'function') {
       return method.call(cls, value);
-    } else if (cls instanceof FabricForwarder) {
-      return /** @type {FabricBoolean} */ (
-        cls.forward(name, [value], FabricIntrinsics.#NO_KEYWORDS));
     }
 
     throw FlanRuntimeError.forArg(

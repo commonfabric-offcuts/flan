@@ -20,25 +20,27 @@ export class Coercion {
   // Static members
   //
 
-  /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
-  static #NO_KEYWORDS = new Map();
+  /**
+   * @type {string} The name of a class's method which says whether a value
+   * is an instance of it.
+   */
+  static #INSTANCEOF_FROM = 'op instanceof from';
 
   /**
    * Converts a value to a class, as `value as cls` does. The target is a
    * class (a `Class` object): a data type's class (`Float`, `Array`) means
    * that type, and any other class its instances. It may also be a
-   * forwarder, which answers for the class it stands for by cross-vat
-   * calls: of its `op instanceof from` for whether a value is an instance,
-   * and of its `op as from`. The protocol, in order:
+   * forwarder, which answers for the class it stands for by cross-vat calls
+   * (see `FabricForwarder`). The protocol, in order:
    *
    * 1. A value which is already an instance of the class (of it or a class
-   *    under it) is the result itself.
-   * 2. The value's own side: its method `op as`, if its type has one, with
-   *    the class. A result other than `void` is the answer; `void` is no
-   *    answer. A forwarder has every method, so a forwarded value's side is
-   *    the cross-vat call of its object's `op as`.
-   * 3. The target's side: the class's method `op as from`, if it has one,
-   *    with the value. Again, `void` is no answer.
+   *    under it), as the class's method `op instanceof from` says, is the
+   *    result itself.
+   * 2. The value's own side: its method `op as`, which every value has,
+   *    with the class. A result other than `void` is the answer; `void` is
+   *    no answer, which is what the default method gives.
+   * 3. The target's side: the class's method `op as from`, which every
+   *    class has, with the value. Again, `void` is no answer.
    * 4. With no answer, an error naming both.
    *
    * An answer which is not an instance of the class is an error. A
@@ -82,37 +84,32 @@ export class Coercion {
 
   /**
    * Calls one side's converting method for a coercion (a value's `op as`, a
-   * class's `op as from`), if it has one, and gets its answer.
+   * class's `op as from`, which every value or class has), and gets its
+   * answer. Where the method is the default, a user-defined class's own
+   * method of the name takes its place: an object's class's method, or such
+   * a class's static method.
    *
    * @param {BaseFabricValue} target The value whose method it is.
    * @param {string} name The method's name.
    * @param {BaseFabricValue} arg The argument.
    * @returns {?{ method: string, result: BaseFabricValue }} The answer, with
-   *   the method's name, or `null` if the side has no such method or it
-   *   produced `void` (no answer).
+   *   the method's name, or `null` if it produced `void` (no answer).
    */
   static #answerElseNull(target, name, arg) {
     const method = /** @type {*} */ (target)[`_model_${name}`];
     let   result;
 
-    if (typeof method === 'function') {
+    if (!BaseFabricValue.isDefaultMethod(method)) {
       result = method.call(target, arg);
     } else if ((target instanceof FabricUserObject)
         || (target instanceof FabricUserClass)) {
-      // An object of a user-defined class (its class's method), or such a
-      // class (its static method), if it has one, which checks its own
+      // A user-defined class's method, if it has one, which checks its own
       // arguments.
       const user = target.methodElseNull(name);
 
-      if (user === null) {
-        return null;
-      }
-
-      result = user.call([arg]);
-    } else if (target instanceof FabricForwarder) {
-      // The method of the object it stands for, in that object's vat.
-      result = target.forward(name, [arg], Coercion.#NO_KEYWORDS);
+      result = (user === null) ? null : user.call([arg]);
     } else {
+      // The default, which gives no answer: we need not call it.
       return null;
     }
 
@@ -120,9 +117,8 @@ export class Coercion {
   }
 
   /**
-   * Tells whether a value is an instance of a coercion's target: by the
-   * class itself, or, for a forwarder, by the cross-vat call of its
-   * `op instanceof from`.
+   * Tells whether a value is an instance of a coercion's target, as the
+   * target's method `op instanceof from` says.
    *
    * @param {BaseFabricValue} value The value.
    * @param {FabricClass|FabricForwarder} target The target.
@@ -130,11 +126,13 @@ export class Coercion {
    */
   static #isInstance(value, target) {
     if (target instanceof FabricClass) {
+      // A class's own method, which no class overrides, asked directly.
       return target.isInstance(value);
     }
 
-    const answer = /** @type {FabricBoolean} */ (target.forward(
-      'op instanceof from', [value], Coercion.#NO_KEYWORDS));
+    const method = /** @type {*} */ (target)[
+      `_model_${Coercion.#INSTANCEOF_FROM}`];
+    const answer = /** @type {FabricBoolean} */ (method.call(target, value));
 
     return answer.value;
   }

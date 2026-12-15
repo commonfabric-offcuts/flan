@@ -3,7 +3,9 @@
 # object), a data type's class standing for its type (`Int`). It is
 # `intrinsics."infix as"(x, C)`, which yields a value already an instance of
 # `C` itself, and otherwise asks the value's method `op as`, then the class's
-# `op as from`.
+# `op as from`. Every value has `op as` and every class `op as from`, each
+# giving `void`, no answer, unless a type or a class a program defines
+# overrides it.
 #
 
 $ fvi --no-read --write-format=compact '[5 as Float, 4.0 as Int, -0.0 as Int, 2.5e3 as Int]'
@@ -42,6 +44,59 @@ $ fvi --no-read --write-format=compact '[(5 as Float) + 1.0, (4.0 as Int) as Flo
 
 $ fvi --no-read --write-format=compact '[(5)."op as"(Float), (5)."op as"(String) ?? @none, (4.0)."op as"(Int)]'
 [5.0,@none,4]
+--
+
+#
+# The defaults, called directly: a value's `op as` and a class's
+# `op as from`, each giving `void`.
+#
+
+$ fvi --no-read --write-format=compact '[true."op as"(Int) ?? @none, stdout."op as"(Int) ?? @none, Int."op as from"(1.0) ?? @none]'
+[@none,@none,@none]
+--
+
+#
+# A class a program defines may override either: an object's `op as`, and
+# the class's own `op as from`, as a static method. One which defines
+# neither has the defaults, and a call on `super` of one which its
+# superclass does not override is the default too.
+#
+
+classes.flan:
+class Temp {
+  const degrees
+  constructor(degrees) {}
+  static public "op as from"(value) => new Temp(value)
+  public "op as"(unused cls) => degrees
+  public "get degrees"() => degrees
+}
+class Plain {}
+class Sub extends Temp {
+  constructor() { super(5) }
+  public "op as"(cls) => super."op as"(cls) + 1
+}
+class Bare {
+  public "op as"(cls) => super."op as"(cls) ?? @none
+}
+=> [
+  (21 as Temp).degrees,
+  new Temp(3) as Int,
+  new Sub() as Int,
+  new Bare() as Symbol,
+  Plain."op as from"(1) ?? @none,
+  new Plain()."op as"(Int) ?? @none
+]
+--
+
+$ flan --eval "$(cat classes.flan)"
+[
+  21,
+  3,
+  6,
+  @none,
+  @none,
+  @none
+]
 --
 
 $ flan --debug-ast --eval 'x as Int'

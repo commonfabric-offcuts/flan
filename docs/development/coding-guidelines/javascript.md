@@ -436,8 +436,11 @@ outside could tell, and the code does neither.
   call calls, is `['_model_op ()'](...args)`, which alone takes rest
   parameters and checks the argument count itself. `BaseFabricValue` defines
   only `['_model_get type']()`, `_model_hash()`, `['_model_op :==:']()`,
-  `['_model_op :<=>:']()`, `['_model_op ==']()`, and `['_model_op <=>']()`,
-  which every value has.
+  `['_model_op :<=>:']()`, `['_model_op ==']()`, `['_model_op <=>']()`, and
+  `['_model_op as']()`, which every value has; the last is a default
+  (`BaseFabricValue.isDefaultMethod()`), which a type, or a class a program
+  defines, may override, as `FabricClass`'s `['_model_op as from']()` is
+  for every class.
   Every one of these members yields a `FabricValue`. There is no other list
   of the names anywhere: the language runtime finds a method by looking the
   like-named member up on the value, so a class's definitions _are_ the table

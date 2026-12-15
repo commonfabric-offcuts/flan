@@ -108,6 +108,12 @@ A class has what every object has, and:
 * `.name :: Symbol` -- The class's name, a [`symbol`](../data-model/symbol.md):
   `@Function`, `@Int`, and so on.
 * `.superclass :: Class | void` -- The class's superclass, or `void` for `Any`.
+* `."op as from"(value :: Any) :: Any | void` -- The value converted to
+  this class, or `void` for no answer: the class's side of the [coercion
+  operator](../flan/operators.md#the-coercion-operator-as), which calls it
+  when the value's own `op as` gives no answer. By default it gives none;
+  a [class a program defines](../flan/classes.md#getters-and-operators) may
+  define its own, as a static method.
 * `."op instanceof from"(value :: Any) :: Boolean` -- Whether the value's
   class is this class or a class under it: the class's side of the
   [instance-test
