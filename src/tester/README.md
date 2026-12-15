@@ -123,14 +123,17 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `check-links.js`: every relative link in the Markdown files resolves,
     anchors included.
   * `check-examples.js`: runs the command examples in the Markdown files
-    against an `fvi`, through `ShellHarness`, and compares what they show.
+    against an `fvi`, through `ShellHarness`, and compares what they show;
+    and checks that the `fvi` takes each example file under `docs/` (a
+    `.fval` value, a `.flan` program).
   * `MarkdownDoc.js`: a Markdown file read as far as those checks need: its
     fenced blocks (`FencedBlock`), the links in its prose (`MarkdownLink`),
     and its headings' anchors. Runtime-neutral.
   * `CommandExampleBlock.js`: the example blocks of a `MarkdownDoc`, and the
     skip marker; `CommandExample.js`: one example in a block, its command and
     expected output. Runtime-neutral.
-  * `DocFiles.js`: loads the project's Markdown files (Node).
+  * `DocFiles.js`: loads the project's Markdown files, and finds the
+    example files under `docs/` (Node).
 * `typecheck/filter-diagnostics.js`: filters the TypeScript compiler's output
   for `scripts/dev-typecheck`, suppressing (and ratcheting the count of) the
   diagnostic categories whose only fix would be an inline annotation; its

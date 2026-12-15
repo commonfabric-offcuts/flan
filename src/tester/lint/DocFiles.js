@@ -4,8 +4,9 @@ import { join, relative } from 'node:path';
 import { MarkdownDoc } from './MarkdownDoc.js';
 
 /**
- * The project's Markdown files, loaded for the documentation checks.
- * Node-only.
+ * The project's documentation files, loaded or found for the documentation
+ * checks: its Markdown files, and the example files the manual ships beside
+ * them. Node-only.
  */
 export class DocFiles {
   //
@@ -19,6 +20,26 @@ export class DocFiles {
   static #SKIPPED_DIRS = new Set(['.git', 'node_modules', 'out']);
 
   /**
+   * @type {Array<string>} The suffixes of the example files under `docs/`:
+   * FVAL1 values (`.fval`) and Flan programs (`.flan`).
+   */
+  static #EXAMPLE_SUFFIXES = ['.fval', '.flan'];
+
+  /**
+   * Finds the example files under the project's `docs/`: each file whose
+   * name ends in one of {@link DocFiles.#EXAMPLE_SUFFIXES}, outside the
+   * Markdown files' fenced blocks, which are the command examples' concern.
+   * Paths are as for {@link DocFiles.load}.
+   *
+   * @param {string} projectDir The project directory.
+   * @returns {Promise<Array<string>>} The files' paths.
+   */
+  static async examplePaths(projectDir) {
+    return DocFiles.#pathsUnder(projectDir, join(projectDir, 'docs'),
+      (name) => DocFiles.#EXAMPLE_SUFFIXES.some((s) => name.endsWith(s)));
+  }
+
+  /**
    * Loads every Markdown file (`*.md`) under the project directory, except
    * under the directories named in {@link DocFiles.#SKIPPED_DIRS}. Paths are
    * relative to the project directory, using `/` as the separator, and the
@@ -28,26 +49,8 @@ export class DocFiles {
    * @returns {Promise<Array<MarkdownDoc>>} The files.
    */
   static async load(projectDir) {
-    const paths = [];
-
-    const walk = async (dir) => {
-      const entries = await readdir(dir, { withFileTypes: true });
-
-      for (const entry of entries) {
-        const full = join(dir, entry.name);
-
-        if (entry.isDirectory()) {
-          if (!DocFiles.#SKIPPED_DIRS.has(entry.name)) {
-            await walk(full);
-          }
-        } else if (entry.isFile() && entry.name.endsWith('.md')) {
-          paths.push(relative(projectDir, full).split('\\').join('/'));
-        }
-      }
-    };
-
-    await walk(projectDir);
-    paths.sort();
+    const paths = await DocFiles.#pathsUnder(projectDir, projectDir,
+      (name) => name.endsWith('.md'));
 
     const result = [];
 
@@ -57,6 +60,41 @@ export class DocFiles {
     }
 
     return result;
+  }
+
+  /**
+   * Finds the files under a directory whose names pass a test, except under
+   * the directories named in {@link DocFiles.#SKIPPED_DIRS}.
+   *
+   * @param {string} projectDir The project directory, which the paths are
+   *   relative to, using `/` as the separator.
+   * @param {string} dir The directory to search.
+   * @param {(name: string) => boolean} test The test of a file's name.
+   * @returns {Promise<Array<string>>} The files' paths, sorted.
+   */
+  static async #pathsUnder(projectDir, dir, test) {
+    const paths = [];
+
+    const walk = async (current) => {
+      const entries = await readdir(current, { withFileTypes: true });
+
+      for (const entry of entries) {
+        const full = join(current, entry.name);
+
+        if (entry.isDirectory()) {
+          if (!DocFiles.#SKIPPED_DIRS.has(entry.name)) {
+            await walk(full);
+          }
+        } else if (entry.isFile() && test(entry.name)) {
+          paths.push(relative(projectDir, full).split('\\').join('/'));
+        }
+      }
+    };
+
+    await walk(dir);
+    paths.sort();
+
+    return paths;
   }
 
   static {
