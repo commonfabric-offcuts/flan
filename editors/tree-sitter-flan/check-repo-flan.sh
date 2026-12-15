@@ -10,36 +10,59 @@
 # source tree untouched.
 #
 # Usage:
-#     editors/tree-sitter-flan/check-repo-flan.sh [path-to-tree-sitter]
+#     editors/tree-sitter-flan/check-repo-flan.sh
+#
+# Runs the Tree-sitter CLI (`tree-sitter`) that `scripts/dev-install-deps`
+# installs into `out/editors/` (with `--editors`, or with no scope), which
+# compiles the parser with the C compiler (`cc`); if either is missing, says
+# so and how to install it, and exits nonzero. Runs with networking denied;
+# `--unrestricted` opts out (see "No networking" in
+# `docs/development/building.md`).
+
+. "$(dirname "$0")/../../scripts/lib/dev-common.sh" || exit "$?"
+
+for arg in "$@"; do
+  case "${arg}" in
+    --help|-h)
+      sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: ${arg}" 1>&2
+      exit 2
+      ;;
+  esac
+done
+
+require-scope editors
+exit-if-missing-deps
 
 set -euo pipefail
 
 scriptDir=$(cd "$(dirname "$0")" && pwd)
-repoRoot=$(cd "${scriptDir}/../.." && pwd)
-treeSitter="${1:-${TREE_SITTER:-tree-sitter}}"
-outDir="${repoRoot}/out/tree-sitter-flan"
+grammarDir="${outDir}/tree-sitter-flan"
 
 echo "==> Generating grammar in out/tree-sitter-flan/..."
-"${scriptDir}/build-grammar.sh" "${treeSitter}"
+"${scriptDir}/build-grammar.sh"
 
 echo "==> Running tree-sitter corpus tests..."
-(cd "${outDir}" && "${treeSitter}" test)
+(cd "${grammarDir}" && run-tree-sitter test)
 
 echo "==> Validating query files against fviMain.flan..."
 for q in highlights.scm brackets.scm indents.scm outline.scm; do
-  (cd "${outDir}" && "${treeSitter}" query "queries/${q}" "${repoRoot}/src/flan-system/programs/fviMain.flan" >/dev/null)
+  (cd "${grammarDir}" && run-tree-sitter query "queries/${q}" "${projectDir}/src/flan-system/programs/fviMain.flan" >/dev/null)
 done
 
 echo "==> Parsing all repo .flan files..."
 flanFiles=()
 while IFS= read -r file; do
   flanFiles+=("${file}")
-done < <(find "${repoRoot}/src/flan-system" "${repoRoot}/conformance/flan" "${repoRoot}/docs" -name '*.flan' 2>/dev/null | sort)
+done < <(find "${projectDir}/src/flan-system" "${projectDir}/conformance/flan" "${projectDir}/docs" -name '*.flan' 2>/dev/null | sort)
 
 if [[ ${#flanFiles[@]} -eq 0 ]]; then
   echo "No .flan files found." >&2
   exit 1
 fi
 
-(cd "${outDir}" && "${treeSitter}" parse --quiet --stat "${flanFiles[@]}")
+(cd "${grammarDir}" && run-tree-sitter parse --quiet --stat "${flanFiles[@]}")
 echo "All ${#flanFiles[@]} .flan files parsed cleanly."

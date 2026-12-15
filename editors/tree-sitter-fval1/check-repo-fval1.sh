@@ -13,27 +13,50 @@
 # source tree untouched.
 #
 # Usage:
-#     editors/tree-sitter-fval1/check-repo-fval1.sh [path-to-tree-sitter]
+#     editors/tree-sitter-fval1/check-repo-fval1.sh
+#
+# Runs the Tree-sitter CLI (`tree-sitter`) that `scripts/dev-install-deps`
+# installs into `out/editors/` (with `--editors`, or with no scope), which
+# compiles the parser with the C compiler (`cc`); if either is missing, says
+# so and how to install it, and exits nonzero. Runs with networking denied;
+# `--unrestricted` opts out (see "No networking" in
+# `docs/development/building.md`).
+
+. "$(dirname "$0")/../../scripts/lib/dev-common.sh" || exit "$?"
+
+for arg in "$@"; do
+  case "${arg}" in
+    --help|-h)
+      sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: ${arg}" 1>&2
+      exit 2
+      ;;
+  esac
+done
+
+require-scope editors
+exit-if-missing-deps
 
 set -euo pipefail
 
 scriptDir=$(cd "$(dirname "$0")" && pwd)
-repoRoot=$(cd "${scriptDir}/../.." && pwd)
-treeSitter="${1:-${TREE_SITTER:-tree-sitter}}"
-outDir="${repoRoot}/out/tree-sitter-fval1"
-fvalOutDir="${outDir}/conformance-fval"
+grammarDir="${outDir}/tree-sitter-fval1"
+fvalOutDir="${grammarDir}/conformance-fval"
 
 echo "==> Generating grammar in out/tree-sitter-fval1/..."
-"${scriptDir}/build-grammar.sh" "${treeSitter}"
+"${scriptDir}/build-grammar.sh"
 
 echo "==> Running tree-sitter corpus tests..."
-(cd "${outDir}" && "${treeSitter}" test)
+(cd "${grammarDir}" && run-tree-sitter test)
 
 echo "==> Extracting valid FVAL1 conformance fixtures into out/tree-sitter-fval1/conformance-fval/..."
 rm -rf "${fvalOutDir}"
 mkdir -p "${fvalOutDir}"
 
-node - "${repoRoot}/conformance/fval1" "${fvalOutDir}" << 'EOF'
+node - "${projectDir}/conformance/fval1" "${fvalOutDir}" << 'EOF'
 const fs = require('node:fs');
 const path = require('node:path');
 
@@ -128,9 +151,9 @@ fi
 
 echo "==> Validating query files..."
 for q in highlights.scm brackets.scm indents.scm; do
-  (cd "${outDir}" && "${treeSitter}" query "queries/${q}" "${fvalFiles[0]}" >/dev/null)
+  (cd "${grammarDir}" && run-tree-sitter query "queries/${q}" "${fvalFiles[0]}" >/dev/null)
 done
 
 echo "==> Parsing all extracted conformance/fval1/ fixtures..."
-(cd "${outDir}" && "${treeSitter}" parse --quiet --stat "${fvalFiles[@]}")
+(cd "${grammarDir}" && run-tree-sitter parse --quiet --stat "${fvalFiles[@]}")
 echo "All ${#fvalFiles[@]} FVAL1 conformance fixtures parsed cleanly."

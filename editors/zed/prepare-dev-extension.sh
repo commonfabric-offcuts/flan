@@ -5,25 +5,46 @@
 # of both built grammars under `out/`.
 #
 # Usage:
-#     editors/zed/prepare-dev-extension.sh [path-to-tree-sitter]
+#     editors/zed/prepare-dev-extension.sh
 #
 # Then in Zed: open the Command Palette, run `zed: install dev extension`,
 # and select `out/zed-flan`.
+#
+# Runs the Tree-sitter CLI (`tree-sitter`) that `scripts/dev-install-deps`
+# installs into `out/editors/` (with `--editors`, or with no scope); if it is
+# not installed, says so, names that command, and exits nonzero. Runs with
+# networking denied; `--unrestricted` opts out (see "No networking" in
+# `docs/development/building.md`).
+
+. "$(dirname "$0")/../../scripts/lib/dev-common.sh" || exit "$?"
+
+for arg in "$@"; do
+  case "${arg}" in
+    --help|-h)
+      sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+      exit 0
+      ;;
+    *)
+      echo "Unknown option: ${arg}" 1>&2
+      exit 2
+      ;;
+  esac
+done
+
+require-tree-sitter
+exit-if-missing-deps
 
 set -euo pipefail
 
-scriptDir=$(cd "$(dirname "$0")" && pwd)
-repoRoot=$(cd "${scriptDir}/../.." && pwd)
-treeSitter="${1:-${TREE_SITTER:-tree-sitter}}"
-extSrc="${repoRoot}/editors/zed"
-outDir="${repoRoot}/out/zed-flan"
+extSrc="${projectDir}/editors/zed"
+extDir="${outDir}/zed-flan"
 
 snapshot_grammar() {
   local name="$1"
-  local buildDir="${repoRoot}/out/tree-sitter-${name}"
-  local repoDir="${repoRoot}/out/zed-${name}-grammar-repo"
+  local buildDir="${outDir}/tree-sitter-${name}"
+  local repoDir="${outDir}/zed-${name}-grammar-repo"
 
-  "${repoRoot}/editors/tree-sitter-${name}/build-grammar.sh" "${treeSitter}"
+  "${projectDir}/editors/tree-sitter-${name}/build-grammar.sh"
 
   rm -rf "${repoDir}"
   mkdir -p "${repoDir}"
@@ -44,21 +65,21 @@ snapshot_grammar() {
 snapshot_grammar flan
 snapshot_grammar fval1
 
-flanRepo="${repoRoot}/out/zed-flan-grammar-repo"
-fval1Repo="${repoRoot}/out/zed-fval1-grammar-repo"
+flanRepo="${outDir}/zed-flan-grammar-repo"
+fval1Repo="${outDir}/zed-fval1-grammar-repo"
 flanRev=$(git -C "${flanRepo}" rev-parse HEAD)
 fval1Rev=$(git -C "${fval1Repo}" rev-parse HEAD)
 
-rm -rf "${outDir}"
-mkdir -p "${outDir}/languages/flan" "${outDir}/languages/fval1"
+rm -rf "${extDir}"
+mkdir -p "${extDir}/languages/flan" "${extDir}/languages/fval1"
 
-cp "${extSrc}/languages/flan/config.toml" "${outDir}/languages/flan/"
-cp "${repoRoot}/out/tree-sitter-flan/queries/"*.scm "${outDir}/languages/flan/"
+cp "${extSrc}/languages/flan/config.toml" "${extDir}/languages/flan/"
+cp "${outDir}/tree-sitter-flan/queries/"*.scm "${extDir}/languages/flan/"
 
-cp "${extSrc}/languages/fval1/config.toml" "${outDir}/languages/fval1/"
-cp "${repoRoot}/out/tree-sitter-fval1/queries/"*.scm "${outDir}/languages/fval1/"
+cp "${extSrc}/languages/fval1/config.toml" "${extDir}/languages/fval1/"
+cp "${outDir}/tree-sitter-fval1/queries/"*.scm "${extDir}/languages/fval1/"
 
-cat > "${outDir}/extension.toml" << EOF
+cat > "${extDir}/extension.toml" << EOF
 id = "flan"
 name = "Flan"
 version = "0.1.0"
@@ -76,5 +97,5 @@ repository = "file://${fval1Repo}"
 rev = "${fval1Rev}"
 EOF
 
-echo "Staged local Zed dev extension at: ${outDir}"
+echo "Staged local Zed dev extension at: ${extDir}"
 echo "In Zed, run 'zed: install dev extension' and select that directory."
