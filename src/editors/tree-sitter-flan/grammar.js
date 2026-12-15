@@ -913,7 +913,7 @@ module.exports = grammar({
             alias($.hex_digits, $.hash_tag),
             alias($.dotted_tag, $.hash_tag),
             alias($.unquoted_tag, $.hash_tag),
-            $.string,
+            $._quoted_tag,
           )),
           ':',
           repeat($.hex_digits),
@@ -931,7 +931,7 @@ module.exports = grammar({
           field('tag', choice(
             alias($.base64_digits, $.hash_tag),
             alias($.dotted_tag, $.hash_tag),
-            $.string,
+            $._quoted_tag,
           )),
           ':',
           repeat($.base64_digits),
@@ -947,7 +947,10 @@ module.exports = grammar({
     quant_literal: $ => seq(
       alias(token('#quant'), $.quant_prefix),
       '[',
-      field('unit', choice(alias($.unquoted_tag, $.quant_unit), $.string)),
+      field('unit', choice(
+        alias($.unquoted_tag, $.quant_unit),
+        $._quoted_tag,
+      )),
       ':',
       field('value', $.signed_number),
       ']',
@@ -964,10 +967,15 @@ module.exports = grammar({
 
     versioned_tag: _ => /[a-zA-Z_][a-zA-Z0-9_]*(\.[a-zA-Z_][a-zA-Z0-9_]*)*@[1-9][0-9]*/,
 
+    // A string that stands for a tag (a pickle's tag, a hash's, or a quant's
+    // unit): a node of its own, so that the highlight queries color it as the
+    // tag it is and not as a string.
+    _quoted_tag: $ => alias($.string, $.quoted_tag),
+
     pickle_literal: $ => seq(
       field('tag', choice(
         $.pickle_tag,
-        seq('#', $.string),
+        seq('#', $._quoted_tag),
         seq('#', $.parenthesized_expression),
       )),
       field('payload', $.pickle_payload),

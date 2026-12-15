@@ -120,7 +120,7 @@ Symbols, blobs, hashes, and quants
         (base64_digits))
       (base64_literal
         (byte_prefix)
-        tag: (string
+        tag: (quoted_tag
           (string_content))
         (base64_digits))))
   (expression_statement
@@ -137,7 +137,7 @@ Symbols, blobs, hashes, and quants
           (float_literal)))
       (quant_literal
         (quant_prefix)
-        unit: (string
+        unit: (quoted_tag
           (string_content))
         value: (signed_number
           (float_literal))))))
@@ -175,7 +175,7 @@ Pickles and messages
             value: (int_literal))))))
   (expression_statement
     (pickle_literal
-      tag: (string
+      tag: (quoted_tag
         (string_content))
       payload: (pickle_payload
         (array_literal

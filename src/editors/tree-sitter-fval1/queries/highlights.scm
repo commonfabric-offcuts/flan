@@ -35,14 +35,18 @@
 (string (escape_sequence) @string.escape)
 (string (line_continuation) @string.escape)
 
+; A tag. One written as a string (a `quoted_tag`: `#"Odd Tag"(1)`,
+; `#quant["a b": 1]`) is colored as the tag it is, rather than as a string, and
+; the `#` of a quoted pickle tag is colored with it, as an unquoted one's is.
 (pickle_tag) @type
 (hash_tag) @type
 (quant_unit) @type
+(quoted_tag) @type
+(pickle_literal "#" @type tag: (quoted_tag))
 
 (byte_prefix) @punctuation.special
 (quant_prefix) @punctuation.special
 (message_prefix) @punctuation.special
-(pickle_literal "#" @punctuation.special)
 
 ; Keywords and operators
 "hole" @keyword

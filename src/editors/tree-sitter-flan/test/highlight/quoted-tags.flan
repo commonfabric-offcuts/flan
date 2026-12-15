@@ -1,0 +1,29 @@
+// A tag written as a string is colored as the tag written plainly would be
+// in its place, `#` and all for a pickle's tag; a string that is a value is
+// not, nor is the `#` of a computed pickle tag.
+const a = #"widget"(@sym);
+//        ^ type
+//          ^ type
+const b = #"Odd Tag" [1, 2];
+//           ^ type
+const c = #""(null);
+//        ^ type
+//         ^ type
+const d = #x.Y@1(1);
+//        ^ type
+const e = #(@Tag@1)([1, 2].length);
+//        ^ punctuation.special
+const f = #base64["Odd Tag": AQID];
+//                 ^ type
+const g = #base64[x.Y@1: AQID];
+//                ^ type
+const h = #0x["a b": 0102];
+//             ^ type
+const i = #quant["a b": 1];
+//                ^ type
+const j = #quant[m: 1];
+//               ^ type
+const k = #"a\tb"(1);
+//            ^ type
+const s = "a b";
+//         ^ string

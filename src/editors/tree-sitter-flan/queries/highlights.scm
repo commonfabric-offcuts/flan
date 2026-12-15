@@ -177,16 +177,22 @@
 (template (line_continuation) @string.escape)
 (template_escape) @string.escape
 
+; A tag. One written as a string (a `quoted_tag`: `#"Odd Tag"(1)`,
+; `#quant["a b": 1]`) is colored as the tag it is, rather than as a string, and
+; the `#` of a quoted pickle tag is colored with it, as an unquoted one's is
+; (the `#` of a computed one, `#(...)`, is punctuation).
 (pickle_tag) @type
 (hash_tag) @type
 (quant_unit) @type
+(quoted_tag) @type
+(pickle_literal "#" @type tag: (quoted_tag))
 (template_directive) @attribute
 
 (byte_prefix) @punctuation.special
 (quant_prefix) @punctuation.special
 (message_prefix) @punctuation.special
 (ident_form "#ident" @punctuation.special)
-(pickle_literal "#" @punctuation.special)
+(pickle_literal "#" @punctuation.special tag: (parenthesized_expression))
 
 ; Keywords
 [
