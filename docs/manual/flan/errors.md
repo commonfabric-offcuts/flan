@@ -1616,6 +1616,19 @@ optional `VarSet` whose expression produces `void`, assigned to a variable not
 declared optional, is ``Cannot use an expression which produces `void` as the
 value of a variable not declared with `?`.``
 
+#### NotAccepted
+
+Problem: `core.problem.NotAccepted@1 { predicate :: Symbol, type :: Symbol,
+class? :: Symbol }`.
+
+* ``The value must be accepted by `<predicate>`; got a value of type `<type>`.``
+* ``The value must be accepted by `<predicate>`; got an object of class
+  `<class>`.``
+
+A type predicate's `assertAccepts()` given an item it does not accept (see
+[classes](../runtime/class.md#methods)): _predicate_ is the predicate's name,
+for a class the class's name.
+
 #### NotCallable
 
 Problem: `core.problem.NotCallable@1 { type :: Symbol }`.

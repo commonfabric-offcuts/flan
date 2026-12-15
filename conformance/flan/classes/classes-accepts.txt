@@ -1,0 +1,141 @@
+#
+# The type-predicate protocol of a class: `C.accepts(x)` says whether the
+# class accepts a value as a member of its type, which for a class is
+# whether the value is an instance of it, so it agrees with `x instanceof C`.
+# `C.assertAccepts(x)` produces `void` where `C.accepts(x)` is `true`, and is
+# otherwise an error. Every class has both, a class's own.
+#
+
+$ fvi --no-read --write-format=compact '[Int.accepts(1), Int.accepts("a"), Value.accepts(1), Value.accepts(stdout), Any.accepts(1), Any.accepts(stdout), Object.accepts(stdout), Object.accepts(1)]'
+[true,false,true,false,true,true,true,false]
+--
+
+$ fvi --no-read --write-format=compact 'import { Class, OutputStream } from core:base; [OutputStream.accepts(stdout), Class.accepts(Int), Int.class.accepts(Int), Value.accepts(Int)]'
+[true,true,true,false]
+--
+
+#
+# A class a program defines accepts the objects of it and of the classes
+# under it; its metaclass accepts it and the classes under it.
+#
+
+shapes.flan:
+class Shape {}
+class Circle extends Shape {}
+const c = new Circle()
+[
+  Shape.accepts(c),
+  Circle.accepts(c),
+  Circle.accepts(new Shape()),
+  Object.accepts(c),
+  Shape.class.accepts(Circle),
+  Circle.class.accepts(Shape)
+]
+--
+
+$ fvi --no-read --write-format=compact --load-from=shapes.flan
+[true,true,false,true,true,false]
+--
+
+#
+# `assertAccepts`: `void` for a value accepted, and otherwise the problem
+# `NotAccepted`, naming the predicate (here, the class) and the value by its
+# type, or by its class for an object.
+#
+
+$ fvi --no-read --write-format=compact '[Int.assertAccepts(1)?, try { => Int.assertAccepts("a") } catch (e) { => e.problem }, try { => Value.assertAccepts(stdout) } catch (e) { => e.problem }]'
+[false,#core.problem.NotAccepted@1{predicate:@Int,type:@string},#core.problem.NotAccepted@1{class:@OutputStream,predicate:@Value,type:@object}]
+--
+
+$ fvi --no-read 'Int.assertAccepts(1.5)'
+--
+stderr:
+program:1:1-22: The value must be accepted by `Int`; got a value of type `float`.
+--
+exit 1
+
+$ fvi --no-read 'class Point {}; Point.assertAccepts(stdout)'
+--
+stderr:
+program:1:17-43: The value must be accepted by `Point`; got an object of class `OutputStream`.
+--
+exit 1
+
+#
+# Each takes exactly one argument, which must be a value: `void` there is
+# the error for any argument which produces it.
+#
+
+$ fvi --no-read 'Int.accepts()'
+--
+stderr:
+program:1:1-13: Method `.accepts()` takes 1 argument; got 0.
+--
+exit 1
+
+$ fvi --no-read 'Int.assertAccepts(1, 2)'
+--
+stderr:
+program:1:1-23: Method `.assertAccepts()` takes 1 argument; got 2.
+--
+exit 1
+
+$ fvi --no-read 'Int.accepts(void)'
+--
+stderr:
+program:1:13-16: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+$ fvi --no-read 'Int.assertAccepts(void)'
+--
+stderr:
+program:1:19-22: Cannot use an expression which produces `void` as a method argument.
+--
+exit 1
+
+#
+# Only a class has them.
+#
+
+$ fvi --no-read '5.accepts(1)'
+--
+stderr:
+program:1:1-12: Cannot call `.accepts()` on a value of type `int`.
+--
+exit 1
+
+#
+# A class may not define either as a static method, as for every method
+# every class has; and both work before the class is ready, in its own
+# static initialization.
+#
+
+$ fvi --no-read 'class Point { static public accepts(x) => true }'
+--
+stderr:
+program:1:22: Cannot define static method `accepts`: every class has a method of that name.
+--
+exit 2
+
+$ fvi --no-read 'class Point { static public assertAccepts(x) => true }'
+--
+stderr:
+program:1:22: Cannot define static method `assertAccepts`: every class has a method of that name.
+--
+exit 2
+
+ready.flan:
+class Point {
+  static const early = [
+    Point.accepts(new Point()),
+    Point.assertAccepts(new Point())?
+  ]
+  public "get early"() => Point.early
+}
+new Point().early
+--
+
+$ fvi --no-read --write-format=compact --load-from=ready.flan
+[true,false]
+--
