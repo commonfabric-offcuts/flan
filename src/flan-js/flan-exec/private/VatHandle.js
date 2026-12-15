@@ -440,8 +440,9 @@ export class VatHandle {
     this.#side.clear();
 
     // Nothing of the vat's program is needed any more.
-    this.#vat  = null;
-    this.#init = null;
+    this.#vat      = null;
+    this.#side.vat = null;
+    this.#init     = null;
 
     const listeners = this.#endListeners;
 

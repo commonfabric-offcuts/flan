@@ -18,8 +18,8 @@ $ fvi --no-read --write-format=compact 'const c = new Error(#my.C@1(1)); const e
 [#my.P@1(2),#my.C@1(1),true]
 --
 
-$ fvi --no-read --write-format=compact '[new Error(#my.P@1(1), stack: []).stack, new Error(#my.P@1(1), stack: [{ name: @x }]).stack]'
-[[],[{name:@x}]]
+$ fvi --no-read --write-format=compact '[new Error(#my.P@1(1), stack: []).stack, new Error(#my.P@1(1), stack: [{ name: @x, span: { start: 1 } }]).stack]'
+[[],[{name:@x,span:{start:1}}]]
 --
 
 # The keyword arguments may be given with `?`, and the arguments spread.
@@ -90,6 +90,58 @@ $ fvi --no-read 'new Error(#p@1(1), stack: 3)'
 --
 stderr:
 program:1:1-28: Keyword argument `stack` must be a value of type `array`; got `int`.
+--
+exit 1
+
+# A stack is an `array` of frames, each a record of a `span` (holding only
+# a `path`, a `start`, and a `length`) and, optionally, a `name`, a
+# `symbol`, as an error's `stack` gives them: so it is data.
+$ fvi --no-read 'new Error(#p@1(1), stack: [1])'
+--
+stderr:
+program:1:1-30: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 must be a `record`; got `int`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), stack: [{ name: @f }])'
+--
+stderr:
+program:1:1-41: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has no `span`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), stack: [{ span: {}, name: "f" }])'
+--
+stderr:
+program:1:1-52: Keyword argument `stack` must be an `array` of stack frames: The `name` of its element at index 0 must be a `symbol`; got `string`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), stack: [{ span: {}, out: stdout }])'
+--
+stderr:
+program:1:1-54: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 has an unknown key, `out`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), stack: [{ span: { at: stdout } }])'
+--
+stderr:
+program:1:1-53: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 has an unknown key, `at`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), stack: [{ span: { start: "3" } }])'
+--
+stderr:
+program:1:1-53: Keyword argument `stack` must be an `array` of stack frames: The `start` of the `span` of its element at index 0 must be an `int`; got `string`.
+--
+exit 1
+
+$ fvi --no-read 'new Error(#p@1(1), stack: [{ span: 3 }])'
+--
+stderr:
+program:1:1-40: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 must be a `record`; got `int`.
 --
 exit 1
 

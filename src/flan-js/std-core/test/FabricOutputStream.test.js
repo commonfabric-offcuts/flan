@@ -265,6 +265,20 @@ describe('FabricOutputStream', () => {
       .toThrow(closed);
   });
 
+  test('is closed once its print sink comes to say it is `closed`', () => {
+    let   closes = 0;
+    const sink   = { ...QUIET_SINK, close: () => { closes++; }, closed: false };
+    const stream = new FabricOutputStream(new FabricIota(-7n, 'out'), sink);
+
+    expect(stream.closed).toBe(false);
+    sink.closed = true;
+    expect(stream.closed).toBe(true);
+    expect(() => stream._model_printStr(new FabricString('x')))
+      .toThrow(new FlanRuntimeError('Cannot write to `out`: it is closed.'));
+    expect(stream._model_close()).toBeNull();
+    expect(closes).toBe(0);
+  });
+
   test('`close` of a stream with no name, or a print sink with no `close`, is fine', () => {
     const stream = new FabricOutputStream(new FabricIota(-7n), QUIET_SINK);
 

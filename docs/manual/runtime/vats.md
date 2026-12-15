@@ -221,7 +221,10 @@ Values cross between vats in both directions: a vat's grant and its face,
 and the arguments of a call of a forwarder and its result. An object or `iota` of one vat is never one of another's; what
 stands for it there is the receiving vat's own:
 
-* **Data** crosses as it is.
+* **Data** crosses as it is. A value which holds an object or `iota` (as
+  an array's element, a record's value, a pickle's payload, or a message's
+  argument, at any depth) crosses as a copy, in which each of those crosses
+  as follows.
 * **A built-in capability object** is made again in the receiving vat:
   an object of the same class, bound to the same thing outside the vats.
   A stream a file system opened is another stream of the same file, a
@@ -234,7 +237,9 @@ stands for it there is the receiving vat's own:
   a buffer of its own, so which bytes each one's reads get is not
   specified. That sharing is for now, and meant to go: once cross-vat calls
   are messages, a stream made again is to read through the vat holding the
-  original.
+  original. A stream made again is closed with its original: closing
+  either one (or ending the vat which opened the file) closes both, and a
+  later read or write through the other is the error of a closed stream.
 * **The standard streams**, `stdin`, `stdout`, and `stderr`, cross as
   themselves: the one sharing of an object between vats, also for now, and
   meant to go in the same way. So `stdin`'s reads in either vat take from

@@ -441,6 +441,10 @@ describe('the errors past the limits', () => {
       'ThrowStackNotArray',
       'The `stack` of a `throw` must be an `array`; got an object of class'
         + ' `Point`.'],
+    [() => FlanRuntimeError.throwStackNotWellFormed('It has a hole.'),
+      'ThrowStackNotWellFormed',
+      'The `stack` of a `throw` must be an `array` of stack frames: It has a'
+        + ' hole.'],
     [() => FlanRuntimeError.throwKeyword('extra'), 'ThrowKeywordUnknown',
       'Cannot use keyword `extra` in a `throw`: it takes only `cause` and'
         + ' `stack`.']

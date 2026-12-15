@@ -2174,6 +2174,18 @@ the `throw`.
 
 It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
+#### ThrowStackNotWellFormed
+
+Problem: `core.problem.ThrowStackNotWellFormed@1 { why :: String }`.
+
+* ``The `stack` of a `throw` must be an `array` of stack frames: <why>``
+
+A braced `throw` whose keyword argument `stack` is an `array` which is not one
+of stack frames, as an `Error`'s [`stack`](../runtime/error.md) is. _why_ is
+what is wrong, a sentence of its own. Located at the `throw`.
+
+It ends the run (see [errors which end the run](#errors-which-end-the-run)).
+
 #### ThrowWrongValue
 
 Problem: `core.problem.ThrowWrongValue@1 { type :: Symbol, class? :: Symbol,
@@ -2365,9 +2377,10 @@ The runtime errors of [`try` and
 of something which is not an `Error` or a pickle
 ([`ThrowWrongValue`](#throwwrongvalue)), a braced `throw`'s keyword
 argument of the wrong kind ([`ThrowCauseNotError`](#throwcausenoterror),
-[`ThrowStackNotArray`](#throwstacknotarray)), or of a keyword it does not
-take ([`ThrowKeywordUnknown`](#throwkeywordunknown)), each of which [ends
-the run](#errors-which-end-the-run); and a problem which is `void`
+[`ThrowStackNotArray`](#throwstacknotarray),
+[`ThrowStackNotWellFormed`](#throwstacknotwellformed)), or of a keyword it
+does not take ([`ThrowKeywordUnknown`](#throwkeywordunknown)), each of which
+[ends the run](#errors-which-end-the-run); and a problem which is `void`
 ([`VoidUsed`](#voidused): ``Cannot use an expression which
 produces `void` as the problem of a `throw`.``, located at the problem).
 
@@ -2466,7 +2479,8 @@ a mistake in the program's text rather than a condition it could handle,
 so it is no `Error` a `catch` could mistake for the one meant: the problems
 [`ThrowWrongValue`](#throwwrongvalue),
 [`ThrowCauseNotError`](#throwcausenoterror),
-[`ThrowStackNotArray`](#throwstacknotarray), and
+[`ThrowStackNotArray`](#throwstacknotarray),
+[`ThrowStackNotWellFormed`](#throwstacknotwellformed), and
 [`ThrowKeywordUnknown`](#throwkeywordunknown) end the run. In a vat a
 program made, such a `throw` ends the vat, and its controller sees
 `VatEnded`, whose cause is an `Error` of that problem.
