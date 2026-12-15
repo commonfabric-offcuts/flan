@@ -1,0 +1,68 @@
+Runtime library: `debugger`
+===========================
+
+`debugger` is the [`object`](./object.md) through which a program renders
+a value in the [`debug` form](../formats/debug.md) **showing object state**:
+an object of a [class a program defines](../flan/classes.md) with its state
+after it, a record of its instance variables, `#object(Point) { x: 3, y: 4 }`.
+The `debug` [data format](./data-formats.md) of `core:dataFormats` never
+shows it: an object's state is its own, and a value which reveals it is a
+**capability**, one a vat is granted, not data anyone could make. So
+`debugger` is in a vat's [grant](./imports.md#the-grant) only where its
+host grants it, and is meant only for code the vat trusts.
+
+`fvi` and `flan` grant it to the program they run, as `debugger`: that
+program is the user's own. A program embedding the library grants it to a
+vat by asking for it when it makes the vat's grant.
+
+Its method `inspect` is named after Node.js's
+[`util.inspect()`](https://nodejs.org/api/util.html#utilinspectobject-options),
+which gives a string showing a value for debugging, as `inspect` does.
+
+## The value
+
+`debugger` is a value of type `object`, and has what every object has. Its
+[class](./class.md), which `.class` yields, is `Debugger`, which
+`core:base` holds. Its `iota` is named `debugger`. It is not a function: it
+has no method `op ()`, so calling it is an error.
+
+It crosses into another [vat](./vats.md#what-crosses) by being made again
+there, as the other built-in capability objects are: the `debugger`
+another vat receives shows that vat's own objects' state.
+
+## Methods
+
+Besides [an object's](./object.md#methods), `debugger` has these. Each
+renders the value as [`debug`'s `write`](./data-formats.md) does, with the
+keyword arguments of that `write` which it takes, but showing the state of
+each object of a class a program defines. It has no `read` or `parse`.
+
+* `.inspect(value :: Any, layout: ?layout :: Symbol, indent: ?indent ::
+  Int, width: ?width :: Int | @none) :: String` -- The value's text in the
+  `debug` form, with no newline after it. A string has no terminal, so the
+  text is plain: it takes the [print keyword
+  arguments](./data-formats.md#the-print-keyword-arguments) `layout` and
+  `indent`, and the [style keyword
+  argument](./data-formats.md#the-style-keyword-arguments) `width`, which
+  lays the text out to a width with nothing styled; without `width`, the
+  text is not laid out. It takes no `palette`, there being nothing to
+  style for; no `incrementalWrites`, the string being made whole; and no
+  `prefixed`, the `debug` form having no prefix.
+* `.inspectTo(value :: Any, stream :: OutputStream, layout: ?layout ::
+  Symbol, indent: ?indent :: Int, prefixed: ?prefixed :: Boolean,
+  incrementalWrites: ?incrementalWrites :: Boolean, palette: ?palette ::
+  Record, width: ?width :: Int | @none) :: void` -- Writes the value to the
+  stream in the `debug` form, followed by a newline, with all of `write`'s
+  keyword arguments, styled and laid out as the keyword arguments and the
+  stream's host say, as `write` is.
+
+```console
+$ flan --eval 'class Point { unused const x = 3; unused const y = 4 }
+const p = new Point()
+debugger.inspectTo([p, 1], stdout, layout: @compact)
+dataFormats.debug.write(stdout, [p, 1], layout: @compact)
+stdout.printStr(`${debugger.inspect(p, layout: @compact)}!\n`)'
+[#object(Point) {x:3,y:4},1]
+[#object(Point),1]
+#object(Point) {x:3,y:4}!
+```

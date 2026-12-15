@@ -23,7 +23,7 @@ describe('CoreSources.recordElseNull()', () => {
     const record = recordOf('base');
 
     expect([...record.keys()].sort()).toStrictEqual([
-      'Any', 'Array', 'Blob', 'Boolean', 'Breaker', 'Class', 'DebugState',
+      'Any', 'Array', 'Blob', 'Boolean', 'Breaker', 'Class', 'Debugger',
       'Error',
       'FileSystem', 'Float', 'Forwarder', 'Function', 'Hash', 'InputStream',
       'Int', 'Intrinsics', 'Iota', 'Message', 'Null', 'Object',

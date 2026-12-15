@@ -5,7 +5,7 @@ import {
   FabricVats
 } from '@this/std-core';
 
-import { FabricDebugState } from '#x/FabricDebugState';
+import { FabricDebugger } from '#x/FabricDebugger';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
@@ -19,17 +19,17 @@ import { FabricDebugState } from '#x/FabricDebugState';
 /**
  * @typedef {{ stdout: ?PrintSink, stderr: ?PrintSink, stdin: ?ByteSource,
  * terminal: ?TerminalFacility, fileSystem: ?FileOpener,
- * vats: ?VatFacility, debugState: boolean }}
+ * vats: ?VatFacility, debugger: boolean }}
  * TypeFacilities What the objects are made from, by name: the print sinks
  * of the output streams, the byte source of the input stream, the file
  * opener of the file system, and the vat maker of `vats`, each `null` if
  * there is no such object; the facility the terminal object reaches the
  * controlling terminal through, `null` for none (there is a terminal object
- * either way); and whether there is a `debugState`.
+ * either way); and whether there is a `debugger`.
  */
 /**
  * @typedef {{ stdout?: ?PrintSink, stderr?: ?PrintSink, stdin?: ?ByteSource,
- * terminal?: ?TerminalFacility, debugState?: boolean }} TypeHostOptions What
+ * terminal?: ?TerminalFacility, debugger?: boolean }} TypeHostOptions What
  * {@link BuiltIns.makeHostObjects} is given, each optional.
  */
 /**
@@ -47,9 +47,9 @@ import { FabricDebugState } from '#x/FabricDebugState';
  * grant holds: the output streams `stdout` and `stderr`, the
  * input stream `stdin`, the file system `fileSystem` (`FabricFileSystem`),
  * the terminal object `terminal` (`FabricTerminal`), `vats`
- * (`FabricVats`), and the `debug` that shows object state, `debugState`
- * (`FabricDebugState`). (A vat's exit breaker, `exit`, is not one of them: each
- * vat makes its own, in its intrinsics.)
+ * (`FabricVats`), and the capability which shows objects' state,
+ * `debugger` (`FabricDebugger`). (A vat's exit breaker, `exit`, is not one
+ * of them: each vat makes its own, in its intrinsics.)
  *
  * They are of two kinds. Most depend on no vat, and a host makes them
  * ({@link BuiltIns.makeHostObjects}) for the import resolution it hands a
@@ -68,7 +68,7 @@ import { FabricDebugState } from '#x/FabricDebugState';
  * vat's own; `-1`, once the function `iota`'s, is retired), then
  * `-14` for `fileSystem`, after the built-in classes' numbers, `-18` for
  * `terminal`, after the `Terminal` class's (`-15` is each vat's own exit
- * breaker's), `-69` for `vats`, and `-78` for `debugState`.
+ * breaker's), `-69` for `vats`, and `-78` for `debugger`.
  */
 export class BuiltIns {
   //
@@ -161,15 +161,15 @@ export class BuiltIns {
       }
     }),
     // After the built-in classes `Forwarder` (`-72`), `Message` (`-74`), and
-    // `DebugState` (`-76`), each with its metaclass.
+    // `Debugger` (`-76`), each with its metaclass.
     Object.freeze({
-      name:     FabricDebugState.NAME,
+      name:     FabricDebugger.NAME,
       ofVat:    false,
-      sequence: FabricDebugState.SEQUENCE,
+      sequence: FabricDebugger.SEQUENCE,
       make: (/** @type {?IotaFactory} */ iotaFactory_unused,
           /** @type {FabricIota} */ iota,
           /** @type {TypeFacilities} */ facilities) => {
-        return facilities.debugState ? new FabricDebugState(iota) : null;
+        return facilities.debugger ? new FabricDebugger(iota) : null;
       }
     })
   ]);
@@ -209,8 +209,8 @@ export class BuiltIns {
    *   each `null` (the default) for none; `terminal`, the facility the
    *   terminal object reaches the controlling terminal through (see
    *   `FabricTerminal`), `null` (the default) for none, in which case the
-   *   terminal object answers as "no terminal"; and `debugState`, whether
-   *   there is a `debugState` (see `FabricDebugState`), `false` by default.
+   *   terminal object answers as "no terminal"; and `debugger`, whether
+   *   there is a `debugger` (see `FabricDebugger`), `false` by default.
    * @returns {Map<string, BaseFabricValue>} The objects, by name.
    */
   static makeHostObjects(options = {}) {
@@ -220,19 +220,19 @@ export class BuiltIns {
 
     const {
       stdout = null, stderr = null, stdin = null, terminal = null,
-      debugState = false, ...rest
+      debugger: hasDebugger = false, ...rest
     } = /** @type {TypeHostOptions} */ (options);
     const unknown = Object.keys(rest);
 
     if (unknown.length !== 0) {
       throw FlanArgError.unknownOption('options', unknown[0]);
-    } else if (typeof debugState !== 'boolean') {
-      throw FlanArgError.mustBe('options.debugState', 'boolean');
+    } else if (typeof hasDebugger !== 'boolean') {
+      throw FlanArgError.mustBe('options.debugger', 'boolean');
     }
 
     return BuiltIns.#make(false, null, Object.freeze({
       stdout, stderr, stdin, terminal, fileSystem: null, vats: null,
-      debugState
+      debugger: hasDebugger
     }));
   }
 
@@ -255,7 +255,7 @@ export class BuiltIns {
   static makeVatObjects(iotaFactory, fileOpener = null, vatMaker = null) {
     return BuiltIns.#make(true, iotaFactory, Object.freeze({
       stdout: null, stderr: null, stdin: null, terminal: null,
-      fileSystem: fileOpener, vats: vatMaker, debugState: false
+      fileSystem: fileOpener, vats: vatMaker, debugger: false
     }));
   }
 

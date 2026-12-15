@@ -409,7 +409,9 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
     {})</code>. The face's block defines the program's body as a function
     (of the emit function and, if the program runs against a value, of
     it), and the emit function, <code>fn (?<i>v</i>) { if (<i>v</i>?) {
-    <i>f</i>.write(<i>r</i>, <i>v</i>, ...: (<i>p</i> ?? {})) } }</code>;
+    if (<i>f</i>.type == @object) { <i>f</i>.inspectTo(<i>v</i>, <i>r</i>,
+    ...: (<i>p</i> ?? {})) } else { <i>f</i>.write(<i>r</i>, <i>v</i>, ...:
+    (<i>p</i> ?? {})) } } }</code>;
     declares a class, `VatFace`, whose one method, `run`, calls the body
     with the emit function (and the value it is given); and gives a new
     object of that class, the face. The program gets an import of

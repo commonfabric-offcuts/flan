@@ -4,7 +4,7 @@ import {
   ImportSources, StandardImports, Vat, VatMaker
 } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
-import { BuiltIns, FabricDebugState } from '@this/std-builtins';
+import { BuiltIns, FabricDebugger } from '@this/std-builtins';
 import {
   FabricBreaker, FabricError, FabricErrors, FabricFileSystem, FabricForwarder,
   FabricInputStream, FabricIntrinsics, FabricOutputStream, FabricTerminal,
@@ -45,7 +45,7 @@ describe('BuiltIns', () => {
     // which is not negative.
     BuiltIns.makeHostObjects({
       stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE,
-      debugState: true
+      debugger: true
     });
     BuiltIns.makeVatObjects(new IotaFactory(), NO_FILES, VatMaker.STANDARD);
     FabricBreaker.makeVatExit();
@@ -59,7 +59,7 @@ describe('BuiltIns', () => {
       FabricBreaker.CLASS, FabricError.CLASS, FabricFileSystem.CLASS,
       FabricFunction.CLASS, FabricInputStream.CLASS, FabricIntrinsics.CLASS,
       FabricOutputStream.CLASS, FabricTerminal.CLASS, FabricVat.CLASS,
-      FabricVats.CLASS, FabricForwarder.CLASS, FabricDebugState.CLASS
+      FabricVats.CLASS, FabricForwarder.CLASS, FabricDebugger.CLASS
     ];
 
     for (const cls of classes) {
@@ -86,7 +86,7 @@ describe('BuiltIns', () => {
   test('`NAMES` lists the built-in objects in the order of their sequence numbers', () => {
     expect(BuiltIns.NAMES).toStrictEqual([
       'stdout', 'stderr', 'stdin', 'fileSystem', 'terminal', 'vats',
-      'debugState'
+      'debugger'
     ]);
     expect(Object.isFrozen(BuiltIns.NAMES)).toBe(true);
   });
@@ -146,16 +146,16 @@ describe('BuiltIns', () => {
     expect(outOnly.has('stdin')).toBe(false);
   });
 
-  test('`makeHostObjects()` makes `debugState` only if asked', () => {
-    const debugState = /** @type {*} */ (
-      BuiltIns.makeHostObjects({ debugState: true }).get('debugState'));
+  test('`makeHostObjects()` makes `debugger` only if asked', () => {
+    const one = /** @type {*} */ (
+      BuiltIns.makeHostObjects({ debugger: true }).get('debugger'));
 
-    expect(BuiltIns.makeHostObjects().has('debugState')).toBe(false);
-    expect(debugState).toBeInstanceOf(FabricDebugState);
-    expect(debugState.iota.sequence).toBe(-78n);
-    expect(debugState.iota.name).toBe('debugState');
+    expect(BuiltIns.makeHostObjects().has('debugger')).toBe(false);
+    expect(one).toBeInstanceOf(FabricDebugger);
+    expect(one.iota.sequence).toBe(-78n);
+    expect(one.iota.name).toBe('debugger');
     expect(() => BuiltIns.makeHostObjects(
-      { debugState: /** @type {*} */ (1) })).toThrow(FlanArgError);
+      { debugger: /** @type {*} */ (1) })).toThrow(FlanArgError);
   });
 
   test('`makeVatObjects()` makes a file system only given a file opener', () => {

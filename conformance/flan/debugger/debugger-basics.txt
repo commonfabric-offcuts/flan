@@ -1,0 +1,233 @@
+#
+# `debugger`: the capability which shows objects' state, which `flan` and
+# `fvi` grant their programs. An object of class `Debugger` (from
+# `core:base`), whose `iota` is named `debugger`, with a fixed number. It
+# is not a function.
+#
+
+$ flan --eval '[debugger.class.name, debugger.class == base.Debugger, debugger.type, debugger.iota.name, debugger.iota.sequence < 0]'
+[
+  @Debugger,
+  true,
+  @object,
+  "debugger",
+  true
+]
+--
+
+$ fvi --no-read --write-format=compact 'debugger.class.name'
+@Debugger
+--
+
+$ flan --eval 'debugger(1)'
+--
+stderr:
+program:1:1-11: Cannot call `debugger`: it has no method `op ()`.
+--
+exit 1
+
+#
+# Its `inspectTo` writes as `debug`'s `write` does, but showing the state of
+# an object of a class a program defines; `core:dataFormats`' `debug` never
+# shows it.
+#
+
+point.flan:
+class Point {
+  unused const x = 3
+  unused const y = 4
+}
+const p = new Point()
+debugger.inspectTo([p, { q: p }], stdout, layout: @compact)
+dataFormats.debug.write(stdout, [p, { q: p }], layout: @compact)
+debugger.inspectTo(p, stdout)
+--
+
+$ flan --eval "$(cat point.flan)"
+[#object(Point) {x:3,y:4},{q:#object(Point) {x:3,y:4}}]
+[#object(Point),{q:#object(Point)}]
+#object(Point) {
+  x: 3,
+  y: 4
+}
+--
+
+#
+# Its `inspect` gives the same text as a `string`, plain, with no newline
+# after it. (Here a `|` marks where each string printed ends.)
+#
+
+inspect.flan:
+class Point {
+  unused const x = 3
+  unused const y = 4
+}
+const p = new Point()
+stdout.printStr(`${debugger.inspect(p)}|\n`)
+stdout.printStr(`${debugger.inspect({ a: [1] }, indent: 4)}|\n`)
+=> [debugger.inspect([p, 1], layout: @compact), debugger.inspect("x").length]
+--
+
+$ flan --eval "$(cat inspect.flan)"
+#object(Point) {
+  x: 3,
+  y: 4
+}|
+{
+    a: [
+        1
+    ]
+}|
+[
+  "[#object(Point) {x:3,y:4},1]",
+  3
+]
+--
+
+#
+# `inspect`'s `width` lays the text out, wrapping each line there with a
+# `\` at the end of a piece which is continued, with nothing styled.
+#
+
+width.flan:
+const long = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+stdout.printStr(`${debugger.inspect(long, width: 50)}|\n`)
+--
+
+$ flan --eval "$(cat width.flan)"
+"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
+aaaaaaaaaaaa"|
+--
+
+#
+# `inspect` takes `layout`, `indent`, and `width`, and no other keyword:
+# not `palette` (a string has no terminal to style for), `incrementalWrites`
+# (a string is made whole), or `prefixed` (the `debug` form has none).
+# `inspectTo` takes `debug`'s `write`'s keywords, and no others.
+#
+
+$ flan --eval 'debugger.inspect(1, palette: {})'
+--
+stderr:
+program:1:1-32: Method `.inspect()` takes no keyword argument `palette`.
+--
+exit 1
+
+$ flan --eval 'debugger.inspect(1, incrementalWrites: true)'
+--
+stderr:
+program:1:1-44: Method `.inspect()` takes no keyword argument `incrementalWrites`.
+--
+exit 1
+
+$ flan --eval 'debugger.inspect(1, prefixed: false)'
+--
+stderr:
+program:1:1-36: Method `.inspect()` takes no keyword argument `prefixed`.
+--
+exit 1
+
+$ flan --eval 'debugger.inspect(1, layout: @compact, indent: 4)'
+--
+stderr:
+program:1:1-48: Cannot use the keyword argument `indent` with `layout: @compact`.
+--
+exit 1
+
+$ flan --eval 'debugger.inspectTo(1, stdout, separator: ",")'
+--
+stderr:
+program:1:1-45: Method `.inspectTo()` takes no keyword argument `separator`.
+--
+exit 1
+
+#
+# `inspectTo` takes the value first and then the stream; a stream first is
+# not one.
+#
+
+$ flan --eval 'debugger.inspectTo(stdout, 1)'
+--
+stderr:
+program:1:28: Argument 2 of `.inspectTo()` must be an object of class `OutputStream`; got a value of type `int`.
+--
+exit 1
+
+#
+# `inspectTo` styles as the keyword arguments say, as `write` does.
+#
+
+$ flan --eval 'debugger.inspectTo(1, stdout, palette: { int: { color: "red" } })' | cat -v
+^[[31m1^[[0m
+--
+
+#
+# It has no `write`, `read`, or `parse`.
+#
+
+$ flan --eval 'debugger.write(stdout, 1)'
+--
+stderr:
+program:1:1-25: Cannot call `.write()` on `debugger`: it has no such method.
+--
+exit 1
+
+$ flan --eval 'debugger.parse("1")'
+--
+stderr:
+program:1:1-19: Cannot call `.parse()` on `debugger`: it has no such method.
+--
+exit 1
+
+$ flan --eval 'debugger.read(stdin)' < /dev/null
+--
+stderr:
+program:1:1-20: Cannot call `.read()` on `debugger`: it has no such method.
+--
+exit 1
+
+#
+# Granted to another vat, it is made again there, keeping its number, and
+# shows that vat's own objects' state.
+#
+
+childPoint.flan:
+class Q {
+  unused const z = 5
+}
+d.inspectTo(new Q(), o, layout: @compact)
+=> [
+  d.class.name, d.iota.sequence, d == d, d.inspect(new Q(), layout: @compact)
+]
+--
+
+crossing.flan:
+const v = vats.make(
+  dataFormats.flanCode.read(fileSystem.openRead("childPoint.flan")))
+const r = v.init({ d: debugger, o: stdout })
+=> [r, r[1] == debugger.iota.sequence]
+--
+
+$ flan --eval "$(cat crossing.flan)"
+#object(Q) {z:5}
+[
+  [
+    @Debugger,
+    -78,
+    true,
+    "#object(Q) {z:5}"
+  ],
+  true
+]
+--
+
+#
+# A vat granted no `debugger` has none.
+#
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("=> debugger")).init({})'
+--
+stderr:
+Function requires the keyword argument `debugger`.
+--
+exit 1

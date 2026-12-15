@@ -71,7 +71,7 @@ Its grant has, besides the names the program uses free:
   to.
 * `format` -- What they are written with: a
   [data format](./data-formats.md), or
-  [`debugState`](./debugState.md).
+  [`debugger`](./debugger.md).
 * `print` (optional) -- A record of the keyword arguments of the writing,
   such as `layout`; none if it is left out.
 
@@ -81,8 +81,11 @@ face is an object with one method:
 * `.run(item?) :: void` -- Runs the program against `item`, which is given
   exactly when the program runs against a value, writing each result as it
   is made, with <code><i>format</i>.write(<i>results</i>, <i>value</i>,
-  ...: <i>print</i>)</code>. A statement which produces `void` writes
-  nothing. Each run is the whole program again.
+  ...: <i>print</i>)</code> for a data format, and
+  <code><i>format</i>.inspectTo(<i>value</i>, <i>results</i>, ...:
+  <i>print</i>)</code> for `debugger` (any `format` which is an `object`).
+  A statement which produces `void` writes nothing. Each run is the whole
+  program again.
 
 The emit function, `#ident("emit result")`, writes a result from anywhere,
 such as a nested function or a loop, at once: the results and what the
@@ -206,7 +209,7 @@ v.end()
 A vat is granted what its `init` is given, from what the making program
 holds, which crosses into the new vat as values cross between vats
 ([below](#what-crosses)): data as it is, a built-in capability (a stream,
-the terminal, `fileSystem`, `vats`, `debugState`) made again in the new
+the terminal, `fileSystem`, `vats`, `debugger`) made again in the new
 vat, and any
 other object as a forwarder. A `fileSystem` made again opens files with
 the same host facility, the streams it opens being the new vat's objects;

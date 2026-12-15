@@ -207,10 +207,33 @@ export class FabricDataFormat extends FabricPickle {
   }
 
   /**
+   * Makes the print format a value is written in, from a format's name and
+   * the keyword arguments of the method which writes it (each format's
+   * `write`, or `Debugger`'s `inspect` and `inspectTo`): with none, for the
+   * `debug` form, the default one, `PrintFormat.DEFAULT`.
+   *
+   * @param {string} name The format's name, one of `PrintFormat.FORMATS`.
+   * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments (see `BaseFabricValue.keywordArgsOf()`), or `null` for
+   *   none.
+   * @returns {PrintFormat} The print format.
+   * @throws {FlanRuntimeError} Thrown if a keyword argument is not as
+   *   needed.
+   */
+  static printFormatOf(name, keywords) {
+    const options = FabricDataFormat.keywordsRecord(keywords);
+
+    return ((options === null) && (name === PrintFormat.DEBUG))
+      ? PrintFormat.DEFAULT
+      : PrintFormat.fromOptions(
+        options ?? FabricDataFormat.#NO_OPTIONS, name, 'keyword');
+  }
+
+  /**
    * Writes a value to an output stream in a format, as each format's `write`
    * does: checks the arguments, makes the print format from the options and
-   * the format's name, and writes through the stream's internal writing
-   * interface.
+   * the format's name ({@link FabricDataFormat.printFormatOf}), and writes
+   * through the stream's internal writing interface.
    *
    * @param {string} name The format's name, one of `PrintFormat.FORMATS`.
    * @param {BaseFabricValue} stream The stream, an `OutputStream`.
@@ -218,25 +241,16 @@ export class FabricDataFormat extends FabricPickle {
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments (see `BaseFabricValue.keywordArgsOf()`), or `null` for
    *   none.
-   * @param {boolean} [showsState] Whether an object's state is shown (in
-   *   the `debug` form; see `PrintFormat#withState()`), as `DebugState`'s
-   *   `write` shows it; `false` by default.
    * @returns {null} `void`.
    * @throws {FlanRuntimeError} Thrown if an argument is not as needed,
    *   the stream is closed, or the value cannot be written in the format.
    */
-  static writeTo(name, stream, value, keywords, showsState = false) {
+  static writeTo(name, stream, value, keywords) {
     const output = FabricDataFormat.outputStreamArg('write', 1, stream);
 
     BaseFabricValue.mustBeValue(value);
 
-    const options = FabricDataFormat.keywordsRecord(keywords);
-    const format  = ((options === null) && (name === PrintFormat.DEBUG))
-      ? PrintFormat.DEFAULT
-      : PrintFormat.fromOptions(
-        options ?? FabricDataFormat.#NO_OPTIONS, name, 'keyword');
-
-    output.writeValue(value, showsState ? format.withState() : format);
+    output.writeValue(value, FabricDataFormat.printFormatOf(name, keywords));
 
     return null;
   }

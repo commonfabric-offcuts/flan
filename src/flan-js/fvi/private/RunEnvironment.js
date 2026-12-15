@@ -150,7 +150,7 @@ export class RunEnvironment {
       fileSystem: grants.fileSystem ?? null,
       vats:       grants.vats ?? null,
       terminal:   io.terminal ?? null,
-      debugState: true,
+      debugger:   true,
       ...(runArgs ?? {})
     });
   }

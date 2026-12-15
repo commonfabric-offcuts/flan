@@ -270,10 +270,11 @@ export class PrintFormat {
   /**
    * Gets this format showing, in the `debug` format, an object's state: the
    * instance variables of an object of a user-defined class, as
-   * `#object(<name>) { <name>: <value>, ... }`. Only a host's own rendering
-   * of results (the value `flan --eval` prints, what `fvi` writes) asks for
-   * this, as tooling; no option of a program's gives it, so what a program
-   * writes shows an object as `#object(<name>)` only.
+   * `#object(<name>) { <name>: <value>, ... }`. A host's own rendering of
+   * results (the value `flan --eval` prints, what `fvi` writes) asks for
+   * this, as tooling, and so does the capability a host may grant,
+   * `debugger`; no option of a data format's `write` gives it, so what a
+   * program writes with one shows an object as `#object(<name>)` only.
    *
    * @returns {PrintFormat} The format, showing state.
    */

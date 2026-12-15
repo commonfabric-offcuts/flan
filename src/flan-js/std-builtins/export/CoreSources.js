@@ -6,7 +6,7 @@ import {
 } from '@this/std-core';
 
 import { FabricDataFormats } from '#x/FabricDataFormats';
-import { FabricDebugState } from '#x/FabricDebugState';
+import { FabricDebugger } from '#x/FabricDebugger';
 import { FabricImplementation } from '#x/FabricImplementation';
 
 /**
@@ -46,7 +46,7 @@ export class CoreSources {
     ['Any',          FabricClass.ANY],
     ['Breaker',      FabricBreaker.CLASS],
     ['Class',        FabricClass.CLASS],
-    ['DebugState',   FabricDebugState.CLASS],
+    ['Debugger',     FabricDebugger.CLASS],
     ['Error',        FabricError.CLASS],
     ['FileSystem',   FabricFileSystem.CLASS],
     ['Forwarder',    FabricForwarder.CLASS],

@@ -374,9 +374,9 @@ changes no existing number or case:
   Forwarder` (`-73`).
 * Then the built-in class `Message` (`-74`), the class of the data type
   `message`, and its metaclass, `metaclass Message` (`-75`).
-* Then the built-in class `DebugState` (`-76`), its metaclass,
-  `metaclass DebugState` (`-77`), and the built-in object `debugState`
-  (`-78`), the `debug` that shows object state, which a host grants.
+* Then the built-in class `Debugger` (`-76`), its metaclass,
+  `metaclass Debugger` (`-77`), and the built-in object `debugger`
+  (`-78`), the capability which shows objects' state, which a host grants.
 
 A built-in capability object made again in another vat, as values cross
 between vats (`VatSides`, in `@this/flan-exec`), keeps its fixed number

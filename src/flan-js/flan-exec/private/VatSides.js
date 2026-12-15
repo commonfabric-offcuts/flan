@@ -1,6 +1,6 @@
 import { FabricIota, IotaFactory } from '@this/data-model';
 import { FlanError, FlanRuntimeError } from '@this/error';
-import { BuiltIns, FabricDebugState } from '@this/std-builtins';
+import { BuiltIns, FabricDebugger } from '@this/std-builtins';
 import {
   FabricBreaker, FabricError, FabricFileSystem, FabricForwarder,
   FabricInputStream, FabricIntrinsics, FabricOutputStream, FabricTerminal,
@@ -589,8 +589,8 @@ export class VatSides {
         : new FabricInputStream(newIota(), VatSides.#sourceOf(object));
     } else if (object instanceof FabricTerminal) {
       local = new FabricTerminal(newIota(), object.facility);
-    } else if (object instanceof FabricDebugState) {
-      local = new FabricDebugState(newIota());
+    } else if (object instanceof FabricDebugger) {
+      local = new FabricDebugger(newIota());
     } else if (object instanceof FabricFileSystem) {
       const own = to.vat?.capabilityElseNull('fileSystem') ?? null;
 

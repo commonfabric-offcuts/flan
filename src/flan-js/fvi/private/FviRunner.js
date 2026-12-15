@@ -279,7 +279,7 @@ export class FviRunner {
    * is, and gives what the user's program's vat is initialized with besides
    * its grant: the results stream (`results`), the format the results are
    * written in (`format`: the data format the options name, but
-   * `debugState` for `debug`, so that objects' state shows), and the
+   * `debugger` for `debug`, so that objects' state shows), and the
    * options they are written with (`print`: the options record, but its
    * `format`).
    *
@@ -311,7 +311,7 @@ export class FviRunner {
       iotas.makeIota('results'), results);
     const name   = PrintFormat.fromOptions(record, null, 'print').format;
     const format = (name === PrintFormat.DEBUG)
-      ? grant.getElseNull('debugState')
+      ? grant.getElseNull('debugger')
       : FabricDataFormats.forNameElseNull(name);
     const print  = new FabricRecord(
       [...record.entries()].filter(([key]) => (key !== 'format')));

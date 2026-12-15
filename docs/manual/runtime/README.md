@@ -26,7 +26,7 @@ Contents:
 * [Functions](./function.md): the objects that can be called.
 * [Streams](./streams.md): the objects `stdout` and `stderr`, which a program
   prints to, and `stdin`, which it reads from.
-* [`debugState`](./debugState.md): the object which writes a value in the
+* [`debugger`](./debugger.md): the object which renders a value in the
   `debug` form showing objects' state, a capability a host may grant.
 * [Data formats](./data-formats.md): `core:dataFormats`, the formats a
   program reads values from a stream in, and prints them to one in.
@@ -135,7 +135,7 @@ its name (beside `args`, `argv`, and `env`; see
 | `fileSystem` | An object: [the file system](./file-system.md), where the context gives one |
 | `terminal`   | An object: [the terminal](./terminal.md), always (answering as "no terminal" where the context gives none) |
 | `vats`       | An object: [the capability to make vats](./vats.md), where the context grants it |
-| `debugState` | An object: [the `debug` that shows object state](./debugState.md), where the context grants it |
+| `debugger`   | An object: [the capability which shows objects' state](./debugger.md), where the context grants it |
 
 The [intrinsics object](./intrinsics.md), which each vat has its own of, is
 what every program has as `intrinsics`. (`core:intrinsics` holds the

@@ -1,0 +1,92 @@
+import { FabricClass, FabricIota } from '@this/data-model';
+import { FlanRuntimeError } from '@this/error';
+import { StandardImports, Vat } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
+import { FabricDebugger } from '@this/std-builtins';
+import { TextPrintSink } from '@this/std-print';
+
+/**
+ * Runs a program in a vat granted `stdout`, which collects text, and
+ * `debugger`; gives what it printed.
+ *
+ * @param {string} text The program.
+ * @returns {string} What it printed.
+ */
+const printed = (text) => {
+  const out     = [];
+  const vat     = new Vat(StandardImports.of({
+    stdout: new TextPrintSink((t) => out.push(t)), debugger: true
+  }));
+  const program = FlanParser.parseEvalProgram(text);
+
+  vat.prepareProgram(program).evaluateElseNull(vat.environmentFor(program));
+
+  return out.join('');
+};
+
+describe('FabricDebugger', () => {
+  test('is an object of class `Debugger`', () => {
+    const one = new FabricDebugger(new FabricIota(-78n, 'debugger'));
+
+    expect(one.className).toBe('Debugger');
+    expect(FabricDebugger.CLASS).toBeInstanceOf(FabricClass);
+    expect(FabricDebugger.CLASS.iota.sequence).toBe(-76n);
+    expect(FabricDebugger.CLASS.metaclass.iota.sequence).toBe(-77n);
+    expect(FabricDebugger.NAME).toBe('debugger');
+    expect(FabricDebugger.SEQUENCE).toBe(-78n);
+  });
+
+  test('`inspectTo` shows an object\'s state, as `debug`\'s `write` does not',
+    () => {
+      const program   = 'class P { unused const x = 3 }\nconst p = new P()\n';
+      const importing = 'import { debug } from core:dataFormats\n';
+
+      expect(printed(`${program}`
+        + 'debugger.inspectTo([p, 1], stdout, layout: @compact)')).toBe(
+        '[#object(P) {x:3},1]\n');
+      expect(printed(`${importing}${program}`
+        + 'debug.write(stdout, [p, 1], layout: @compact)'))
+        .toBe('[#object(P),1]\n');
+    });
+
+  test('`inspect` gives the text as a plain string, with no newline', () => {
+    const program = 'class P { unused const x = 3 }\nconst p = new P()\n';
+
+    expect(printed(`${program}`
+      + 'stdout.printStr(debugger.inspect([p, 1], layout: @compact))'))
+      .toBe('[#object(P) {x:3},1]');
+    expect(printed(`${program}stdout.printStr(debugger.inspect(p))`))
+      .toBe('#object(P) {\n  x: 3\n}');
+  });
+
+  test('`inspectTo` takes `debug`\'s keywords, and no others', () => {
+    expect(() => printed('debugger.inspectTo(1, stdout, bogus: 1)'))
+      .toThrow(FlanRuntimeError);
+    expect(printed('debugger.inspectTo({ a: 1 }, stdout, layout: @compact)'))
+      .toBe('{a:1}\n');
+  });
+
+  test('`inspect` takes no style or writing keywords', () => {
+    for (const keyword of ['palette: {}', 'incrementalWrites: true',
+      'prefixed: false']) {
+      expect(() => printed(`debugger.inspect(1, ${keyword})`))
+        .toThrow(FlanRuntimeError);
+    }
+
+    expect(printed('stdout.printStr(debugger.inspect([1], layout: @compact))'))
+      .toBe('[1]');
+  });
+
+  test('`inspectTo` takes the value first, then the stream', () => {
+    expect(() => printed('debugger.inspectTo(stdout, 1)'))
+      .toThrow(FlanRuntimeError);
+  });
+
+  test('has no `write`, `read`, or `parse`, and is not a function', () => {
+    expect(() => printed('debugger.write(stdout, 1)'))
+      .toThrow(FlanRuntimeError);
+    expect(() => printed('debugger.parse("1")')).toThrow(FlanRuntimeError);
+    expect(() => printed('debugger.read(stdout)')).toThrow(FlanRuntimeError);
+    expect(() => printed('debugger(1)')).toThrow(FlanRuntimeError);
+  });
+});
