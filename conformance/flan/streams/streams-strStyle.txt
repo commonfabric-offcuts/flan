@@ -238,7 +238,7 @@ exit 1
 $ fvi --no-read 'stdout.printStr("x", style: { bold: "yes" })'
 --
 stderr:
-program:1:1-44: Print option `style` must be a style record: `bold` must be of type `boolean` or `null`.
+program:1:1-44: Print option `style` must be a style record: `bold` must be a `Boolean` or a `Null`.
 --
 exit 1
 

@@ -252,6 +252,23 @@ export class FlanArgError extends FlanError {
   }
 
   /**
+   * A part of a Flan value which is an instance of none of the classes it
+   * may be, named as a message names a value of a class (`a \`Record\``).
+   *
+   * @param {string} argName The part.
+   * @param {ReadonlyArray<string>} classNames The names of the classes it
+   *   may be of, joined by `or`.
+   * @returns {FlanArgError} The error.
+   */
+  static mustBeOfClasses(argName, classNames) {
+    const list = classNames
+      .map((c) => `${/^[AEIOU]/.test(c) ? 'an' : 'a'} \`${c}\``)
+      .join(' or ');
+
+    return new FlanArgError(`\`${argName}\` must be ${list}.`);
+  }
+
+  /**
    * A name which names none of the things of some kind.
    *
    * @param {string} what The kind, e.g. "system Flan program".

@@ -542,7 +542,7 @@ exit 1
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { string: 1 })'
 --
 stderr:
-program:1:41-86: Print option `palette` must be a palette record: `style` must be of type `record` or `null`.
+program:1:41-86: Print option `palette` must be a palette record: `style` must be a `Record` or a `Null`.
 --
 exit 1
 
