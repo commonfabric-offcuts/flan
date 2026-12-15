@@ -118,6 +118,12 @@ export class ThrowExec {
             throw FlanRuntimeError.throwStackNotArray(kwValue.typeName,
               ThrowExec.#classNameOf(kwValue));
           }
+
+          const why = FabricError.stackProblemElseNull(kwValue);
+
+          if (why !== null) {
+            throw FlanRuntimeError.throwStackNotWellFormed(why);
+          }
           stack = kwValue;
         } else {
           throw FlanRuntimeError.throwKeyword(key);
