@@ -272,12 +272,6 @@ describe('FabricClass', () => {
     });
   });
 
-  test('an `iota`\'s `iota` is itself', () => {
-    const iota = new FabricIota(5n);
-
-    expect(iota['_model_get iota']()).toBe(iota);
-  });
-
   test('a class is equal only to itself, and ordered by its `iota`', () => {
     const { ANY, CLASS } = FabricClass;
 

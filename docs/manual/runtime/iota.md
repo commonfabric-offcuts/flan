@@ -26,9 +26,9 @@ bearing on equality or on [hashing](../data-model/hashing.md#the-flan-algorithm)
 An `iota` is of the [class](./class.md) `Iota`, which is directly under
 `Any`, beside `Value` and `Object` (an `iota` is not an object), and has
 the [universal methods](../data-model/README.md#universal-methods) and
-these:
+these (but no `.iota`, which an object has: an `iota` is an identity,
+rather than having one):
 
-* `.iota :: Iota` -- The `iota` itself: an `iota` is its own identity.
 * `.sequence :: Int` -- The [sequence number](#sequence-numbers): `0` or
   more for an `iota` the [vat](./README.md#vats) made, and negative for the
   `iota` of a built-in object.
@@ -59,13 +59,6 @@ kept and used more than once:
 $ fvi --no-read --write-format=compact 'const mine = intrinsics.iota()
 [mine.sequence, mine.name ?? "(unnamed)", mine.sequence]'
 [10,"(unnamed)",10]
-```
-
-An `iota`'s `.iota` is itself: it is its own identity.
-
-```console
-$ fvi --no-read --write-format=compact 'const mine = intrinsics.iota(); [mine.iota == mine, stdout.iota.iota == stdout.iota]'
-[true,true]
 ```
 
 ## Making one
