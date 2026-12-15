@@ -177,6 +177,14 @@ export class FabricError extends FabricObject {
   static CLASS = FabricClass.define('Error', -22n);
 
   /**
+   * @type {ReadonlyMap<string, string>} The fields a span may have, each
+   * with the type it is of.
+   */
+  static #SPAN_FIELD_TYPES = new Map([
+    ['length', 'int'], ['path', 'string'], ['start', 'int']
+  ]);
+
+  /**
    * Gets a span back from its value (see {@link #spanValueOf}), as far as
    * it has one: its `start` and `length`, each a non-negative `int` (of a
    * size JS numbers hold exactly), and its `path`, a `string`. A field
@@ -231,6 +239,41 @@ export class FabricError extends FabricObject {
     }
 
     return new FabricRecord(fields);
+  }
+
+  /**
+   * Checks a stack given as a value, as `new Error(...)` and a braced
+   * `throw` take one, against what a stack holds: an `array` of frames,
+   * each a record of a `span` and, optionally, a `name`, a `symbol`; each
+   * span a record of a `path`, a `string`, and a `start` and a `length`,
+   * each an `int`, each of the three optional. So a stack is data, with
+   * nothing identity-bearing in it.
+   *
+   * @param {FabricArray} stack The stack.
+   * @returns {?string} What is wrong with it, as a sentence of its own, or
+   *   `null` if nothing is.
+   */
+  static stackProblemElseNull(stack) {
+    const items = stack.items();
+    let   index = 0;
+
+    while (items.next()) {
+      const frame = items.element;
+
+      if (frame === null) {
+        return `It has a hole at index ${index}.`;
+      }
+
+      const problem = FabricError.#frameProblemElseNull(frame, index);
+
+      if (problem !== null) {
+        return problem;
+      }
+
+      index++;
+    }
+
+    return null;
   }
 
   /**
@@ -364,6 +407,60 @@ export class FabricError extends FabricObject {
         return null;
       }
     }
+  }
+
+  /**
+   * Checks one frame of a stack given as a value (see
+   * {@link #stackProblemElseNull}).
+   *
+   * @param {BaseFabricValue} frame The frame.
+   * @param {number} index Its index in the stack.
+   * @returns {?string} What is wrong with it, as a sentence of its own, or
+   *   `null` if nothing is.
+   */
+  static #frameProblemElseNull(frame, index) {
+    const where = `its element at index ${index}`;
+    const Where = `Its element at index ${index}`;
+
+    if (!(frame instanceof FabricRecord)) {
+      return `${Where} must be a \`record\`; got \`${frame.typeName}\`.`;
+    }
+
+    let hasSpan = false;
+
+    for (const [key, value] of frame.entries()) {
+      if (key === 'name') {
+        if (!(value instanceof FabricSymbol)) {
+          return `The \`name\` of ${where} must be a \`symbol\`; got`
+            + ` \`${value.typeName}\`.`;
+        }
+      } else if (key === 'span') {
+        if (!(value instanceof FabricRecord)) {
+          return `The \`span\` of ${where} must be a \`record\`; got`
+            + ` \`${value.typeName}\`.`;
+        }
+
+        for (const [field, fieldValue] of value.entries()) {
+          const type = FabricError.#SPAN_FIELD_TYPES.get(field);
+
+          if (type === undefined) {
+            return `The \`span\` of ${where} has an unknown key,`
+              + ` \`${field}\`.`;
+          } else if (fieldValue.typeName !== type) {
+            const article = (type === 'int') ? 'an' : 'a';
+
+            return `The \`${field}\` of the \`span\` of ${where} must be`
+              + ` ${article} \`${type}\`; got \`${fieldValue.typeName}\`.`;
+          }
+        }
+
+        hasSpan = true;
+      } else {
+        return `${Where} has an unknown key, \`${key}\`.`;
+      }
+    }
+
+    return hasSpan ? null : `${Where} has no \`span\`.`;
   }
 
   /**

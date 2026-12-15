@@ -179,6 +179,36 @@ $ flan --eval "$(cat child.flan iotas.flan)"
 --
 
 #
+# A value which holds objects or `iota`s crosses as a copy, in which each
+# of them crosses as it would alone: a message's arguments and keyword
+# arguments as an array's elements do. The copy crossing back holds the
+# originals again.
+#
+
+messagesChild.flan:
+fn main() => fn (m) => [
+  m, m.args[0].class.name, m.keywords[@k].class.name, m.args[1].sequence < 0
+]
+--
+
+messages.flan:
+fn secret(x) => x
+const i = intrinsics.iota()
+const f = child(read("messagesChild.flan"))
+const r = f(#.foo(secret, i, k: secret))
+=> [r[0] == #.foo(secret, i, k: secret), r[1], r[2], r[3]]
+--
+
+$ flan --eval "$(cat child.flan read.flan messages.flan)"
+[
+  true,
+  @Forwarder,
+  @Forwarder,
+  true
+]
+--
+
+#
 # The standard streams cross as themselves: the one object vats share, so
 # that `stdin`'s reads, and its closing, are of the one stream (for now: the
 # sharing is meant to go). Every other built-in capability object is made
@@ -224,6 +254,59 @@ $ flan --eval "$(cat child.flan read.flan fileStream.flan)"
     through a stream made again
     """
 ]
+--
+
+#
+# A stream made again is closed with its original: closing either closes
+# both, and so does ending the vat which opened the file; a later write or
+# read through the other is the error of a closed stream.
+#
+
+closeChild.flan:
+fn main() => fn (s) { s.close() }
+--
+
+closeOutput.flan:
+const out = fileSystem.openWrite("closed.txt")
+child(read("closeChild.flan"))(out)
+=> try { out.printStr("late") } catch (e) { => errors.messageOf(e) }
+--
+
+$ flan --eval "$(cat child.flan read.flan closeOutput.flan)"
+"Cannot write to `closed.txt`: it is closed."
+--
+
+readChild.flan:
+fn main() => fn (s) => try { s.readAll() } catch (e) { => e.problem }
+--
+
+closeInput.flan:
+const in = fileSystem.openRead("closeChild.flan")
+const f = child(read("readChild.flan"))
+in.close()
+=> f(in)
+--
+
+$ flan --eval "$(cat child.flan read.flan closeInput.flan)"
+#core.problem.StreamClosed@1 {
+  kind: @input,
+  object: @closeChild.flan
+}
+--
+
+openerChild.flan:
+=> fn () => fileSystem.openWrite("opened.txt")
+--
+
+endOpener.flan:
+const v = vats.make(read("openerChild.flan"))
+const out = v.init({ :fileSystem })()
+v.end()
+=> try { out.printStr("late") } catch (e) { => errors.messageOf(e) }
+--
+
+$ flan --eval "$(cat read.flan endOpener.flan)"
+"Cannot write to `opened.txt`: it is closed."
 --
 
 #

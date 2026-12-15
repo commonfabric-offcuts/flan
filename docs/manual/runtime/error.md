@@ -46,9 +46,10 @@ vat it is made in, when it is made.
 * By [<code>new Error(<i>problem</i>, cause: <i>c</i>, stack:
   <i>s</i>)</code>](../flan/expressions.md#construction-new),
   the class's `op new`: `problem` a pickle, `cause` an `Error`, and `stack`
-  an `array` (`[]` for none), the keyword arguments each optional. It
-  captures the stack at the `new` unless given one, its first frame the
-  `new` itself. A wrong argument is a catchable error, as any method's is.
+  an `array` of frames, each a record `{ span, name? }` as above, its span
+  holding only the fields a span has (`[]` for none), the keyword arguments
+  each optional. It captures the stack at the `new` unless given one, its
+  first frame the `new` itself. A wrong argument is a catchable error, as any method's is.
 * By a `throw` of a pickle, or the braced <code>throw { <i>problem</i>, cause:
   <i>c</i>, stack: <i>s</i> }</code>, which is the same construction:
   <code>throw <i>pickle</i></code> makes what <code>throw new

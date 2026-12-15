@@ -13,7 +13,7 @@ defines, which is checked on reading and on writing; and a `quant` under one
 of the standard quant units with an `int` value is read from, and written as,
 its unit's tagged state, by the unit's description (`StandardQuantUnit`
 there). A `message` is read from, and written as, the state of `Message@1`,
-the standard type this implementation picks for it (`Fvj1Util.MESSAGE_TAG`),
+the standard type the format reserves for it (`Fvj1Util.MESSAGE_TAG`),
 its arguments decoded and encoded as any array and record are. The tag
 syntax is
 `@this/util`'s `TagSyntax`, which FVAL1 shares.

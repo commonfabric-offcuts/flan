@@ -1,6 +1,6 @@
 import {
-  FabricArray, FabricIota, FabricObject, FabricPickle, FabricRecord,
-  IotaFactory
+  FabricArray, FabricIota, FabricMessage, FabricObject, FabricPickle,
+  FabricRecord, IotaFactory
 } from '@this/data-model';
 import { FlanError, FlanRuntimeError } from '@this/error';
 import { BuiltIns, FabricDebugState } from '@this/std-builtins';
@@ -15,6 +15,8 @@ import { Frames } from '#p/Frames';
 import { MethodCaller } from '#p/MethodCaller';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/std-core').ByteSource} ByteSource */
+/** @typedef {import('@this/std-core').PrintSink} PrintSink */
 /** @typedef {import('#x/Vat').Vat} Vat */
 /** @typedef {import('#p/VatHandle').VatHandle} VatHandle */
 
@@ -29,7 +31,10 @@ export class VatSide {
   /** @type {IotaFactory} The vat's maker of `iota`s. */
   #iotaFactory;
 
-  /** @type {?Vat} The vat, once it says so; `null` before (or for none). */
+  /**
+   * @type {?Vat} The vat, once it says so; `null` before (or for none), and
+   * once it has ended.
+   */
   vat = null;
 
   /**
@@ -39,11 +44,13 @@ export class VatSide {
   handle = null;
 
   /**
-   * @type {Map<BaseFabricValue, BaseFabricValue>} What stands in this vat
-   * for each object or `iota` of another vat which has crossed into it: a
-   * forwarder, an object made again, or a stand-in `iota`.
+   * @type {WeakMap<BaseFabricValue, BaseFabricValue>} What stands in this
+   * vat for each object or `iota` of another vat which has crossed into it:
+   * a forwarder, an object made again, or a stand-in `iota`. Weak, so that
+   * an object nothing else holds, such as one of a vat which has ended, is
+   * not kept alive by having crossed.
    */
-  #locals = new Map();
+  #locals = new WeakMap();
 
   /**
    * @type {Map<bigint, FabricIota>} The `iota` this vat holds for each fixed
@@ -110,7 +117,7 @@ export class VatSide {
    * Forgets what this vat holds of other vats, as its ending does.
    */
   clear() {
-    this.#locals.clear();
+    this.#locals = new WeakMap();
     this.#extras.length = 0;
   }
 
@@ -160,7 +167,8 @@ export class VatSide {
  * * Data crosses as it is, being immutable.
  * * A built-in capability object (an output or input stream, a terminal
  *   object, a `fileSystem`, or `vats`) is made again in the receiving vat,
- *   of the same class and bound to the same host facility:
+ *   of the same class and bound to the same host facility (a stream made
+ *   again is closed with the original: closing either closes both):
  *   the one of each kind with a fixed number keeps it, where the receiving
  *   vat has no other with that number, and any other takes a fresh number
  *   of the vat's own. The exceptions are the standard streams (`stdin`,
@@ -301,7 +309,7 @@ export class VatSides {
   /**
    * Finds an identity-bearing value (an object or an `iota`) in a value, if
    * there is one: the value itself, or one held by it (an element, a
-   * property, or a pickle's payload), at any depth.
+   * property, a pickle's payload, or a message's argument), at any depth.
    *
    * @param {BaseFabricValue} value The value.
    * @returns {?(FabricObject|FabricIota)} The first one found, or `null` if
@@ -312,6 +320,9 @@ export class VatSides {
       return value;
     } else if (value instanceof FabricPickle) {
       return VatSides.identityInElseNull(value.payload);
+    } else if (value instanceof FabricMessage) {
+      return VatSides.identityInElseNull(value.args)
+        ?? VatSides.identityInElseNull(value.keywords);
     } else if (value instanceof FabricRecord) {
       for (const v of value.values()) {
         const found = VatSides.identityInElseNull(v);
@@ -367,8 +378,8 @@ export class VatSides {
   }
 
   /**
-   * Makes an `Error` of one vat again in another: of the same problem
-   * (crossing as a value does) and stack, with its cause made again too.
+   * Makes an `Error` of one vat again in another: of the same problem and
+   * stack (each crossing as a value does), with its cause made again too.
    *
    * @param {FabricError} error The error.
    * @param {VatSide} from The vat it is of.
@@ -381,7 +392,8 @@ export class VatSides {
       : VatSides.remade(error.cause, from, to);
 
     return new FabricError(to.iotaFactory.makeIota(),
-      VatSides.cross(error.problem, from, to), cause, error.stack);
+      VatSides.cross(error.problem, from, to), cause,
+      /** @type {FabricArray} */ (VatSides.cross(error.stack, from, to)));
   }
 
   /**
@@ -402,6 +414,12 @@ export class VatSides {
     } else if (value instanceof FabricPickle) {
       return new FabricPickle(value.tag,
         VatSides.#crossDeep(value.payload, from, to));
+    } else if (value instanceof FabricMessage) {
+      return new FabricMessage(value.name,
+        /** @type {FabricArray} */
+        (VatSides.#crossDeep(value.args, from, to)),
+        /** @type {FabricRecord} */
+        (VatSides.#crossDeep(value.keywords, from, to)));
     } else if (value instanceof FabricRecord) {
       return new FabricRecord([...value.entries()].map(([k, v]) =>
         [k, VatSides.#crossDeep(v, from, to)]));
@@ -599,13 +617,13 @@ export class VatSides {
 
       // An input stream made again reads from the same source, with a
       // buffer of its own, so that which bytes each stream's reads get is
-      // not specified.
+      // not specified. Either stream's closing is the other's too.
       // TODO(danfuzz): Route a stream made again's reads through the vat
       // holding the original, once cross-vat calls are messages, so that
       // the two share no source and lose no bytes to each other's buffers.
       local = (object instanceof FabricOutputStream)
-        ? new FabricOutputStream(newIota(), object.sink)
-        : new FabricInputStream(newIota(), object.source);
+        ? new FabricOutputStream(newIota(), VatSides.#sinkOf(object))
+        : new FabricInputStream(newIota(), VatSides.#sourceOf(object));
     } else if (object instanceof FabricTerminal) {
       local = new FabricTerminal(newIota(), object.facility);
     } else if (object instanceof FabricDebugState) {
@@ -642,6 +660,52 @@ export class VatSides {
     }
 
     return to.setLocal(object, local);
+  }
+
+  /**
+   * Makes the print sink of an output stream made again from another: the
+   * original's sink, but closed with the original, so that closing either
+   * stream closes both.
+   *
+   * @param {FabricOutputStream} original The original stream.
+   * @returns {PrintSink} The sink.
+   */
+  static #sinkOf(original) {
+    const sink = original.sink;
+
+    return Object.freeze({
+      printStr:   (/** @type {string} */ text, /** @type {*} */ style) =>
+        sink.printStr(text, style),
+      printValue: (/** @type {BaseFabricValue} */ value,
+          /** @type {*} */ format) =>
+        sink.printValue(value, format),
+      writeBytes: (typeof sink.writeBytes === 'function')
+        ? (/** @type {Uint8Array} */ bytes) => sink.writeBytes?.(bytes)
+        : undefined,
+      close:      () => original.close(),
+      get closed() { return original.closed; },
+      get isTerminal() { return sink.isTerminal; },
+      get columns() { return sink.columns; }
+    });
+  }
+
+  /**
+   * Makes the byte source of an input stream made again from another: the
+   * original's source, but closed with the original, so that closing either
+   * stream closes both.
+   *
+   * @param {FabricInputStream} original The original stream.
+   * @returns {ByteSource} The source.
+   */
+  static #sourceOf(original) {
+    const source = original.source;
+
+    return Object.freeze({
+      read:  (/** @type {Uint8Array} */ buffer) => source.read(buffer),
+      close: () => original.close(),
+      get closed() { return original.closed; },
+      get isTerminal() { return source.isTerminal; }
+    });
   }
 
   static {
