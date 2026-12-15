@@ -1,6 +1,5 @@
 import {
-  BaseFabricValue, FabricBoolean, FabricFunction, FabricInt, FabricRecord,
-  FabricString, FabricSymbol, IotaFactory
+  BaseFabricValue, FabricFunction, FabricRecord, IotaFactory, JsValueUtil
 } from '@this/data-model';
 import { FlanArgError, FlanInternalError } from '@this/error';
 import { ImportSources, Vat, VatMaker } from '@this/flan-exec';
@@ -85,7 +84,7 @@ export class SystemFlan {
   /**
    * Calls a function of a system module, converting plain JS values to
    * Fabric values on the way in, and the result back (see
-   * {@link SystemFlan.toFabric} and {@link SystemFlan.fromFabric}).
+   * `JsValueUtil.toFabric()` and `JsValueUtil.fromFabric()`).
    *
    * @param {string} moduleName The module's name.
    * @param {string} functionName The function's name, a key of the module's
@@ -107,12 +106,12 @@ export class SystemFlan {
         `It has no function \`${functionName}\`.`);
     }
 
-    const fabricArgs     = args.map((a) => SystemFlan.toFabric(a));
+    const fabricArgs     = args.map((a) => JsValueUtil.toFabric(a));
     const fabricKeywords = (keywords === null)
       ? null
       : new Map(Object.entries(keywords)
         .filter(([, v]) => (v !== undefined))
-        .map(([k, v]) => [k, SystemFlan.toFabric(v)]));
+        .map(([k, v]) => [k, JsValueUtil.toFabric(v)]));
     let result;
 
     try {
@@ -122,48 +121,7 @@ export class SystemFlan {
         `\`${functionName}()\` failed: ${SystemFlan.#messageOf(e)}`, e);
     }
 
-    return SystemFlan.fromFabric(result);
-  }
-
-  /**
-   * Converts a Fabric value to a plain JS value where there is one: a
-   * `boolean` to a JS boolean, an `int` to a JS number if it is a safe
-   * integer and a `bigint` otherwise, a `string` to a JS string, a `symbol`
-   * to the registered JS symbol of its name (`Symbol.for(...)`), and a
-   * `record` to a frozen JS object of its keys, its values converted
-   * likewise. Anything else is returned as it is. `null` (`void`) is
-   * `undefined`.
-   *
-   * @param {?BaseFabricValue} value The value, or `null` for `void`.
-   * @returns {*} The JS value.
-   */
-  static fromFabric(value) {
-    if (value === null) {
-      return undefined;
-    } else if (value instanceof FabricBoolean) {
-      return value.value;
-    } else if (value instanceof FabricInt) {
-      const n = value.value;
-
-      return ((n >= BigInt(Number.MIN_SAFE_INTEGER))
-          && (n <= BigInt(Number.MAX_SAFE_INTEGER)))
-        ? Number(n)
-        : n;
-    } else if (value instanceof FabricString) {
-      return value.value;
-    } else if (value instanceof FabricSymbol) {
-      return Symbol.for(value.string);
-    } else if (value instanceof FabricRecord) {
-      const result = {};
-
-      for (const [k, v] of value.entries()) {
-        result[k] = SystemFlan.fromFabric(v);
-      }
-
-      return Object.freeze(result);
-    }
-
-    return value;
+    return JsValueUtil.fromFabric(result);
   }
 
   /**
@@ -252,9 +210,9 @@ export class SystemFlan {
    * @param {string} name The program's name, one of {@link
    *   SystemFlan.PROGRAM_NAMES}.
    * @param {*} grant The grant: a plain JS object or a `record`, converted
-   *   as {@link SystemFlan.toFabric} converts a value (so its `options` may
+   *   as `JsValueUtil.toFabric()` converts a value (so its `options` may
    *   be plain JS data, and its capabilities Fabric values).
-   * @returns {*} What `run()` gives, as {@link SystemFlan.fromFabric}
+   * @returns {*} What `run()` gives, as `JsValueUtil.fromFabric()`
    *   converts it.
    * @throws {FlanInternalError} Thrown if the program cannot be made into a
    *   vat (see {@link #makeProgram}).
@@ -293,67 +251,6 @@ export class SystemFlan {
     }
 
     return record;
-  }
-
-  /**
-   * Converts a plain JS value to a Fabric value: a Fabric value is itself; a
-   * JS boolean is a `boolean`; an integer JS number or a `bigint` is an
-   * `int`; a JS string is a `string`; a registered JS symbol
-   * (`Symbol.for(...)`) is the `symbol` of its name; and a plain JS object
-   * is a `record` of its properties, each converted likewise, a property
-   * whose value is `undefined` left out.
-   *
-   * @param {*} value The JS value.
-   * @returns {BaseFabricValue} The Fabric value.
-   * @throws {FlanArgError} Thrown if the value is none of those.
-   */
-  static toFabric(value) {
-    switch (typeof value) {
-      case 'boolean': {
-        return FabricBoolean.from(value);
-      }
-
-      case 'bigint': {
-        return FabricInt.from(value);
-      }
-
-      case 'number': {
-        if (Number.isInteger(value)) {
-          return FabricInt.from(value);
-        }
-        break;
-      }
-
-      case 'string': {
-        return FabricString.from(value);
-      }
-
-      case 'symbol': {
-        const name = Symbol.keyFor(value);
-
-        if (name !== undefined) {
-          return new FabricSymbol(name);
-        }
-        break;
-      }
-
-      case 'object': {
-        if (value instanceof BaseFabricValue) {
-          return value;
-        } else if ((value !== null)
-            && (Object.getPrototypeOf(value) === Object.prototype)) {
-          return new FabricRecord(Object.entries(value)
-            .filter(([, v]) => (v !== undefined))
-            .map(([k, v]) => [k, SystemFlan.toFabric(v)]));
-        }
-        break;
-      }
-    }
-
-    throw FlanArgError.mustBeOneOf('value', [
-      'Fabric value', 'boolean', 'integer', 'bigint', 'string',
-      'registered symbol', 'plain object'
-    ]);
   }
 
   /**
@@ -428,9 +325,9 @@ export class SystemFlan {
    */
   static #run(vat, grant) {
     const face = /** @type {FabricForwarder} */
-      (vat.init([SystemFlan.toFabric(grant)], null));
+      (vat.init([JsValueUtil.toFabric(grant)], null));
 
-    return SystemFlan.fromFabric(
+    return JsValueUtil.fromFabric(
       face.forward(SystemFlan.#RUN_METHOD, [], SystemFlan.#NO_KEYWORDS));
   }
 

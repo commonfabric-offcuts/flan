@@ -1,11 +1,11 @@
 /* global TextEncoder */
 
 import { PaletteOverride, TtyOptions, WriteFormat } from '@this/cli-common';
-import {
-  FabricBoolean, Flan, Fval1Parser, Fval1Stringifier,
-  StringUtil
-} from '@this/flan';
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+import { FabricBoolean } from '@this/data-model';
+import { Flan } from '@this/flan';
 import { Fvi } from '@this/fvi';
+import { StringUtil } from '@this/util';
 
 import { IncrementalWrites } from '#p/IncrementalWrites';
 import { Options } from '#p/Options';
@@ -1125,7 +1125,7 @@ describe('the output width', () => {
  *
  * @param {string} stream The stream's name.
  * @param {string} value The value's text.
- * @param {import('@this/flan').FabricRecord} record The options.
+ * @param {import('@this/data-model').FabricRecord} record The options.
  * @returns {string} The program text, which imports what it uses.
  */
 const writeCall = (stream, value, record) => {
@@ -1163,7 +1163,7 @@ describe('results and a data format\'s `write()`', () => {
    * @param {string} mode The `--incremental-writes` mode, `on` or `off`.
    * @param {{ isTTY: boolean, columns: ?number }} terminal The terminal.
    * @returns {{ results: object, printed: object,
-   *   record: import('@this/flan').FabricRecord }} The two outcomes,
+   *   record: import('@this/data-model').FabricRecord }} The two outcomes,
    *   and the options the first run resolves.
    */
   function bothWays(writeFormat, options, ttyArg, mode, terminal) {
@@ -1196,7 +1196,7 @@ describe('results and a data format\'s `write()`', () => {
    * @param {TtyOptions} tty The `--tty` options.
    * @param {string} mode The `--incremental-writes` mode.
    * @param {{ isTTY: boolean, columns: ?number }} terminal The terminal.
-   * @returns {import('@this/flan').FabricRecord} The record.
+   * @returns {import('@this/data-model').FabricRecord} The record.
    */
   function resolved(writeFormat, tty, mode, terminal) {
     const options = new Options({

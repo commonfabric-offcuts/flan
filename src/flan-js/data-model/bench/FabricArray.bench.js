@@ -14,10 +14,11 @@
  * `src/tester/bench/`.
  */
 
-import {
-  Flan, FabricArray, Fid1, Fval1Parser, Fval1Stringifier, Fvj1Parser,
-  Fvj1Stringifier
-} from '@this/flan';
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+import { Fvj1Parser, Fvj1Stringifier } from '@this/codec-fvj1';
+import { FabricArray } from '@this/data-model';
+import { Flan } from '@this/flan';
+import { Fid1 } from '@this/hash-fid1';
 
 // The hash case needs `fid1` registered, which `Flan.init()` does.
 // (Registering is synchronous; the promise is only for a fallback hasher,

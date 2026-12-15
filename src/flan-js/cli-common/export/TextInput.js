@@ -1,5 +1,5 @@
-import { FlanError, FlanRuntimeError, StringUtil, Utf8Decoder }
-  from '@this/flan';
+import { FlanError, FlanRuntimeError } from '@this/error';
+import { StringUtil, Utf8Decoder } from '@this/util';
 
 /**
  * Text read by a command-line tool: an open input decoded as UTF-8 into

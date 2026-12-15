@@ -1,4 +1,5 @@
-import { FlanArgError, StringUtil } from '@this/flan';
+import { FlanArgError } from '@this/error';
+import { StringUtil } from '@this/util';
 
 /**
  * Output text held so that it is written in batches rather than piece by piece:

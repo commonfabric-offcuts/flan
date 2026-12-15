@@ -1,4 +1,5 @@
-import { ColorLuma, FlanArgError } from '@this/flan';
+import { FlanArgError } from '@this/error';
+import { ColorLuma } from '@this/std-tty';
 
 /**
  * The color mode, `light` or `dark`: which of the two default palettes `fvi`

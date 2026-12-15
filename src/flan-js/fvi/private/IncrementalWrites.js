@@ -1,5 +1,5 @@
 import { TtyOptions } from '@this/cli-common';
-import { FlanArgError } from '@this/flan';
+import { FlanArgError } from '@this/error';
 
 /**
  * The `--incremental-writes` option, as parsed. The decision it leads to,

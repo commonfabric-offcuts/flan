@@ -1,4 +1,4 @@
-import { FlanArgError } from '@this/flan';
+import { FlanArgError } from '@this/error';
 
 import { WriteFormat } from '#x/WriteFormat';
 

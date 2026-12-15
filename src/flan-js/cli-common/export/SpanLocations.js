@@ -1,4 +1,4 @@
-import { FlanRuntimeError, SpanText } from '@this/flan';
+import { FlanRuntimeError, SpanText } from '@this/error';
 
 /**
  * The locations a command-line tool gives for a span of a program's text, as

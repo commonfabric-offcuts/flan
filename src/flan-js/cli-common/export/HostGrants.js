@@ -1,4 +1,4 @@
-import { FlanRuntimeError } from '@this/flan';
+import { FlanRuntimeError } from '@this/error';
 
 /**
  * What a command-line tool grants a program it runs from the host's I/O

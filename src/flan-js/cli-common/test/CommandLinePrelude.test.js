@@ -1,4 +1,5 @@
-import { FlanParser, FreeVariables } from '@this/flan';
+import { FreeVariables } from '@this/flan-ast';
+import { FlanParser } from '@this/flan-parse';
 
 import { CommandLinePrelude } from '#x/CommandLinePrelude';
 

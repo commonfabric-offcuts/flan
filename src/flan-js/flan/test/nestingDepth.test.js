@@ -7,9 +7,8 @@
 
 import {
   FabricArray, FabricBlob, FabricFloat, FabricPickle, FabricRecord,
-  FabricSymbol, FlanRuntimeError, FlanSyntaxError, FormatLimits,
-  Fval1Parser, Fval1Stringifier, Fvj1Parser, Fvj1Stringifier, JsonParser,
-  JsonStringifier
+  FabricSymbol, FlanRuntimeError, FlanSyntaxError, FormatLimits, Fval1Parser,
+  Fval1Stringifier, Fvj1Parser, Fvj1Stringifier, JsonParser, JsonStringifier
 } from '@this/flan';
 
 const MAX = FormatLimits.MAX_DEPTH;

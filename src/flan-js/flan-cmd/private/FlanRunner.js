@@ -1,20 +1,24 @@
 import {
-  CliTool, CommandLinePrelude, Exit, HostGrants, OutputBuffer,
-  ProgramChecks, SpanLocations, StreamStyles, TextInput, TtyOptions,
-  WriteFormat
+  CliTool, CommandLinePrelude, Exit, HostGrants, OutputBuffer, ProgramChecks,
+  SpanLocations, StreamStyles, TextInput, TtyOptions, WriteFormat
 } from '@this/cli-common';
+import { Fval1Parser } from '@this/codec-fval1';
+import { FabricString } from '@this/data-model';
 import {
-  FabricFileSystem, FabricString, FabricVats, FlanAstError, FlanError,
-  FlanRuntimeError, FlanSyntaxError, FlanAst, FlanParser, Fval1Parser,
-  PrintFormat, StandardImports, TextPrintSink, ValuePrinter, Vat, VatMaker
-} from '@this/flan';
+  FlanAstError, FlanError, FlanRuntimeError, FlanSyntaxError
+} from '@this/error';
+import { FlanAst } from '@this/flan-ast';
+import { StandardImports, Vat, VatMaker } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
+import { FabricFileSystem, FabricVats } from '@this/std-core';
+import { PrintFormat, TextPrintSink, ValuePrinter } from '@this/std-print';
 
-/** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /**
- * @typedef {import('@this/flan').PreparedExpression} PreparedExpression
+ * @typedef {import('@this/flan-exec').PreparedExpression} PreparedExpression
  */
-/** @typedef {import('@this/flan').PrintTextStyle} PrintTextStyle */
-/** @typedef {import('@this/flan').Program} Program */
+/** @typedef {import('@this/std-print').PrintTextStyle} PrintTextStyle */
+/** @typedef {import('@this/flan-ast').Program} Program */
 
 /**
  * A run of `flan`: the command line read, the program read and parsed, and

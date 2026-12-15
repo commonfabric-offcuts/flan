@@ -1,12 +1,13 @@
-import { StandardImports, ValuePrinter } from '@this/flan';
+import { StandardImports } from '@this/flan-exec';
+import { ValuePrinter } from '@this/std-print';
 
-/** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/flan').Vat['globalEnvironment']} Environment */
-/** @typedef {import('@this/flan').ImportSources} ImportSources */
-/** @typedef {import('@this/flan').Vat} Vat */
-/** @typedef {import('@this/flan').PrintFormat} PrintFormat */
-/** @typedef {import('@this/flan').PrintTextStyle} PrintTextStyle */
-/** @typedef {import('@this/flan').Program} Program */
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/flan-exec').Vat['globalEnvironment']} Environment */
+/** @typedef {import('@this/flan-exec').ImportSources} ImportSources */
+/** @typedef {import('@this/flan-exec').Vat} Vat */
+/** @typedef {import('@this/std-print').PrintFormat} PrintFormat */
+/** @typedef {import('@this/std-print').PrintTextStyle} PrintTextStyle */
+/** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('#p/ResultsOutput').ResultsOutput} ResultsOutput */
 
 /**

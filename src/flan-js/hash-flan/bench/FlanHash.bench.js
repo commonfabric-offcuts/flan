@@ -10,11 +10,12 @@
  * afresh. `scripts/dev-bench` runs them; see `src/tester/bench/`.
  */
 
-import {
-  Flan, FabricBlob, FlanHash, Fval1Parser, Fval1Stringifier
-} from '@this/flan';
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+import { FabricBlob } from '@this/data-model';
+import { Flan } from '@this/flan';
+import { FlanHash } from '@this/hash-flan';
 
-/** @typedef {import('@this/flan').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 // Hashing needs the algorithms registered, which `Flan.init()` does, as
 // `fvi` does at startup. (Registering is synchronous; the promise is only for
@@ -29,7 +30,7 @@ Flan.init();
  *   be optimized away.
  */
 function hashOf(value) {
-  const hash = /** @type {import('@this/flan').FabricHash} */
+  const hash = /** @type {import('@this/data-model').FabricHash} */
     (value.hash(FlanHash.NAME));
 
   return hash.blob.value[0];
