@@ -499,8 +499,8 @@ export class ProblemDocs {
         doc:
           'Writing as FVJ1 a pickle whose tag is one of the standard types '
           + 'that stand for another type there (`BigInt@1`, `Bytes@1`, '
-          + '`Hash@1`, `SpecialNumber@1`, `Symbol@1`, and `Undefined@1`), '
-          + 'which read back as a value of that type.'
+          + '`Hash@1`, `Message@1`, `SpecialNumber@1`, `Symbol@1`, and '
+          + '`Undefined@1`), which read back as a value of that type.'
       }],
 
       ['GivenFunctionResult', {
