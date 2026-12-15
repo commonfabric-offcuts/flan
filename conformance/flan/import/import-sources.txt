@@ -328,6 +328,39 @@ $ flan --eval 'import { options } from core:; import { parse } from core:options
 true
 --
 
+#
+# A vat evaluates a module the first time one of its programs imports the
+# module's source, or the source's name from the naked `core:`; an import
+# of other names from the naked `core:` evaluates none. What the module
+# makes takes the vat's next sequence numbers then, so that an `iota` made
+# after the import is greater than the module's functions', and a program
+# which imports no module's name has the numbers it would have with no
+# import at all.
+#
+
+$ flan --eval 'import { options } from core:; => [options[@parse].iota :<: intrinsics.iota()]'
+[
+  true
+]
+--
+
+$ flan --eval 'import c from core:; => [c.options[@parse].iota :<: intrinsics.iota()]'
+[
+  true
+]
+--
+
+$ flan --eval 'import { dataFormats: d } from core:; => [d[@json] :==: d[@json], intrinsics.iota().sequence]'
+[
+  true,
+  0
+]
+--
+
+$ flan --eval '=> intrinsics.iota().sequence'
+0
+--
+
 $ flan --eval 'import { nope } from core:options; => nope'
 --
 stderr:

@@ -109,9 +109,13 @@ a module of the system's
 implementation) whose exports are the source's members, or join its built-in
 ones, if it has any, under names of their own. Such a member is no
 built-in object: each vat makes its own of the module, the first time one of
-its programs imports the source (or the naked `core:`), so that the
-module's functions are objects of the vat which calls them, and a vat which
-never imports the source never makes them. They are pure all the same, as
+its programs imports the source, or imports the source's name from the
+naked `core:` (`import { options } from core:`, or a namespace import of
+`core:` with a reference to `options`), so that the module's functions are
+objects of the vat which calls them, and a vat which never imports them
+never makes them. What the module makes then takes the vat's next
+[sequence numbers](./iota.md#sequence-numbers), as anything made in the
+vat does. They are pure all the same, as
 every `core:` member is: a module imports only the built-in members of
 `core:` sources, and its functions are functions of their arguments,
 conveying no authority. Flan is evaluated only in a vat, so it is a vat

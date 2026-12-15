@@ -13,6 +13,7 @@ import { FlanRuntime } from '#p/FlanRuntime';
 import { ImportSources } from '#x/ImportSources';
 
 /** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#x/ImportSources').SourceRecord} SourceRecord */
 /**
  * @typedef {import('#x/PreparedExpression').PreparedExpression}
  *   PreparedExpression
@@ -31,7 +32,8 @@ import { ImportSources } from '#x/ImportSources';
  *   module and a built-in record (`@this/std-builtins`' `CoreSources`),
  *   whose members are then the built-in record's and the module's
  *   together; and the naked `core:` holds each such source by name, as it
- *   holds the built-in ones.
+ *   holds the built-in ones, evaluating a module only when its source is
+ *   looked up there (see {@link #recordElseNull}).
  * * `sys:`, the internal modules of `src/flan-system/`, which only a vat of
  *   system Flan has (see `ImportSources.SYSTEM`): the implementation's own
  *   code, which no user program imports. There is no naked `sys:`.
@@ -45,9 +47,10 @@ import { ImportSources } from '#x/ImportSources';
  * values are the same in every vat, and what it makes as it runs (its
  * functions) takes its identity from the environment it runs in. It is
  * evaluated once per vat, the first time the vat asks for it, in the vat's
- * global environment, so that what it makes is the vat's own. A module is
- * the implementation's own code, so one which fails to load (or which
- * exports a name its source has built in) is a bug: a `FlanInternalError`.
+ * global environment, so that what it makes is the vat's own, taking the
+ * vat's next `iota` numbers then. A module is the implementation's own
+ * code, so one which fails to load (or which exports a name its source has
+ * built in) is a bug: a `FlanInternalError`.
  */
 export class FlanModules {
   /** @type {string} The scheme: `core` or `sys`. */
@@ -58,9 +61,15 @@ export class FlanModules {
 
   /**
    * @type {Map<string, FabricRecord>} The records of the sources with a
-   * module made so far, by path, the naked scheme's (`''`) included.
+   * module made so far, by path.
    */
   #records = new Map();
+
+  /**
+   * @type {?SourceRecord} The naked `core:`'s record, once made (see
+   * {@link #nakedRecord}).
+   */
+  #naked = null;
 
   /**
    * Constructs an instance.
@@ -85,35 +94,35 @@ export class FlanModules {
   //
 
   /**
-   * Gets the record of a source which has a module, or the naked `core:`'s,
-   * making it if this is the first time: the module's members, with those
-   * of the source's built-in record, if it has one; or, for the naked
-   * `core:`, the built-in one's, with each source which has a module as
-   * this gives it. Evaluates the modules it needs, the first time.
+   * Gets the record of a source which has a module, making it if this is
+   * the first time: the module's members, with those of the source's
+   * built-in record, if it has one. Evaluates the module, the first time.
+   * Or gets the naked `core:`'s record: the built-in one's members, with
+   * each source which has a module, as this gives it, under its name, each
+   * made only when it is looked up (see {@link #nakedRecord}).
    *
    * @param {string} path The source's path, or `''` for the naked scheme.
    * @param {?FabricRecord} builtIn The source's built-in record, or `null`
    *   if it has none.
-   * @returns {?FabricRecord} The record, or `null` if the source has no
+   * @returns {?SourceRecord} The record, or `null` if the source has no
    *   module (and so is the built-in record alone, if any), and is not the
    *   naked `core:`.
    * @throws {FlanInternalError} Thrown if a module fails to load.
    */
   recordElseNull(path, builtIn) {
     const scheme = this.#scheme;
-    const naked  = (path === '') && (builtIn !== null);
 
-    if (!(naked || FlanModules.#has(scheme, path))) {
+    if ((path === '') && (builtIn !== null)) {
+      return this.#naked ??= this.#nakedRecord(builtIn);
+    } else if (!FlanModules.#has(scheme, path)) {
       return null;
     }
 
     let result = this.#records.get(path);
 
     if (result === undefined) {
-      result = naked
-        ? this.#nakedRecord(builtIn)
-        : FlanModules.#merged(scheme, path, builtIn,
-          FlanModules.#evaluate(scheme, path, this.#environment));
+      result = FlanModules.#merged(scheme, path, builtIn,
+        FlanModules.#evaluate(scheme, path, this.#environment));
       this.#records.set(path, result);
     }
 
@@ -121,20 +130,27 @@ export class FlanModules {
   }
 
   /**
-   * Makes the naked scheme's record: the built-in one's, with each source
-   * which has a module as {@link #recordElseNull} gives it.
+   * Makes the naked scheme's record: one whose member of a name is the
+   * record {@link #recordElseNull} gives the source of that name, if the
+   * source has a module, and the built-in record's member of that name
+   * otherwise. A module is evaluated only when its source's name is looked
+   * up, so that an import from the naked `core:` evaluates only the modules
+   * of the names it imports.
    *
    * @param {FabricRecord} builtIn The built-in naked record.
-   * @returns {FabricRecord} The record.
+   * @returns {SourceRecord} The record.
    */
   #nakedRecord(builtIn) {
-    const scheme  = this.#scheme;
-    const sources = FlanModules.namesOf(scheme).map((name) => [name,
-      /** @type {FabricRecord} */ (this.recordElseNull(name,
-        FlanModules.#builtInOf(scheme, name)))]);
+    const scheme = this.#scheme;
 
-    // The later of two entries of a key wins.
-    return new FabricRecord([...builtIn.entries(), ...sources]);
+    // A source with a module, which is not the naked one, has a `record`.
+    return Object.freeze({
+      getElseNull: (/** @type {string} */ key) =>
+        FlanModules.#has(scheme, key)
+          ? /** @type {FabricRecord} */ (this.recordElseNull(key,
+            FlanModules.#builtInOf(scheme, key)))
+          : builtIn.getElseNull(key)
+    });
   }
 
   //

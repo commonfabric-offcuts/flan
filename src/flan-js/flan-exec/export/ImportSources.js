@@ -6,15 +6,22 @@ import { FabricIntrinsics } from '@this/std-core';
 
 import { SYS_FLAN_SOURCES } from '#generated/sys-sources';
 
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/std-core').FileOpener} FileOpener */
 /**
+ * @typedef {{ getElseNull: (key: string) => ?BaseFabricValue }} SourceRecord
+ * What a source binds, by name: its `record`, or, for the naked `core:` of
+ * a vat, a stand-in for its record, which makes each member written in Flan
+ * only when it is looked up (see `FlanModules`).
+ */
+/**
  * @typedef {{ recordElseNull: (path: string, builtIn: ?FabricRecord) =>
- *   ?FabricRecord }} ModuleSet
+ *   ?SourceRecord }} ModuleSet
  * The sources of a scheme written in Flan as one vat has them: the record
  * of each source which has a module, by its path, given its built-in record
- * if it has one (and of the naked `core:`, `''`, given the built-in one),
- * made the first time it is asked for; `null` for a source with no module
- * (see `FlanModules`).
+ * if it has one, made the first time it is asked for (and of the naked
+ * `core:`, `''`, given the built-in one, whose members are made as they
+ * are looked up); `null` for a source with no module (see `FlanModules`).
  */
 /**
  * @typedef {{
@@ -183,10 +190,14 @@ export class ImportSources {
 
   /**
    * Gets the record of a source: what an import from it binds names from.
+   * For every source but the naked `core:` of a vat, it is a `record`
+   * (`FabricRecord`); the naked `core:`'s makes each of its members written
+   * in Flan only when it is looked up, so that an import from it evaluates
+   * only the modules of the names it imports.
    *
    * @param {string} source The source, `<scheme>:<path>`.
-   * @returns {?FabricRecord} The record, or `null` if this resolution has no
-   *   such source.
+   * @returns {?SourceRecord} The record, or `null` if this resolution has
+   *   no such source.
    */
   recordElseNull(source) {
     const colonAt = source.indexOf(':');

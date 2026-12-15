@@ -157,11 +157,11 @@ describe('variables', () => {
   test('binds the standard global environment, with and without input', () => {
     expect(run(['--no-read', '--write-format=debug:compact', 'stdout; intrinsics.iota()']))
       .toStrictEqual({
-        status: 0, stdout: '#object(stdout)\n#iota(9)\n', stderr: ''
+        status: 0, stdout: '#object(stdout)\n#iota(10)\n', stderr: ''
       });
     expect(run(['--read-from=in.fval', '--write-format=compact',
       '[it, intrinsics.iota().sequence]'], { 'in.fval': '7' }))
-      .toStrictEqual({ status: 0, stdout: '[7,9]\n', stderr: '' });
+      .toStrictEqual({ status: 0, stdout: '[7,10]\n', stderr: '' });
   });
 
   test('is one vat for the whole run: the count goes on across input values', () => {
@@ -170,7 +170,7 @@ describe('variables', () => {
 
     expect(result).toStrictEqual({
       status: 0,
-      stdout: '["a",9]\n10\n["b",11]\n12\n["c",13]\n14\n',
+      stdout: '["a",10]\n11\n["b",12]\n13\n["c",14]\n15\n',
       stderr: ''
     });
   });

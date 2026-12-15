@@ -204,14 +204,13 @@ export class PreparedTopLevelProgram {
           outer = outer.with(name, value);
         }
 
-        // The emit function is the vat's own: it is system-made, with an
-        // `iota` of the vat's system-made sequence, which no other `iota`
-        // of the vat has. One is made for each environment, so each vat
+        // The emit function is the vat's own, with the next `iota` of the
+        // vat's sequence. One is made for each environment, so each vat
         // the runner runs in has its own. An environment of no vat (which
         // can make no function) gets one from a factory of its own.
         const iotas = env.iotaFactory ?? new IotaFactory();
         const emit  = new FabricFunction(
-          iotas.makeSystemIota(PreparedTopLevelProgram.#EMIT_IOTA_NAME), 0,
+          iotas.makeIota(PreparedTopLevelProgram.#EMIT_IOTA_NAME), 0,
           emitImpl, false, 1);
 
         lastEnv  = env;

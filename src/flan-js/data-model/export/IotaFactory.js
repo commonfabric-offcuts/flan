@@ -5,27 +5,19 @@ import { FabricIota } from '#x/FabricIota';
 /**
  * The maker of a vat's `iota`s, per the manual's runtime chapter. A vat has
  * one, which is what keeps the numbers of its `iota`s apart: two factories
- * in one vat would hand out the same numbers. It hands out two sequences:
- *
- * * The `iota`s a program makes ({@link #makeIota}): the first has the
- *   sequence number `0`, and each after it the next number up.
- * * The `iota`s of the values the runtime makes in a vat on its own
- *   account, not by running a program ({@link #makeSystemIota}), such as a
- *   forwarder of an object of another vat: from {@link
- *   IotaFactory.SYSTEM_FIRST} down, so that they take none of the program's
- *   numbers.
+ * in one vat would hand out the same numbers. It hands out one sequence,
+ * from `0` up, in the order the `iota`s are made ({@link #makeIota}): those
+ * a program makes, and those of the values the runtime makes in the vat on
+ * its own account (a forwarder of an object of another vat, say) alike, so
+ * that of two `iota`s of a vat, the one made first has the smaller number.
  *
  * The built-in objects' `iota`s are not made here; they have fixed negative
- * numbers, all greater than {@link IotaFactory.SYSTEM_FIRST}, each its own,
- * which {@link IotaFactory.builtIn} makes and checks, so that they conflict
- * with neither sequence.
+ * numbers, each its own, which {@link IotaFactory.builtIn} makes and checks,
+ * so that they are below every number of the sequence.
  */
 export class IotaFactory {
-  /** @type {bigint} The sequence number of the next `iota` a program makes. */
+  /** @type {bigint} The sequence number of the next `iota` made here. */
   #nextSequence = 0n;
-
-  /** @type {bigint} How many system-made `iota`s have been made here. */
-  #systemCount = 0n;
 
   // @defaultConstructor
 
@@ -34,7 +26,7 @@ export class IotaFactory {
   //
 
   /**
-   * Makes an `iota`, with the next sequence number of the program's.
+   * Makes an `iota`, with the next sequence number.
    *
    * @param {?string} [name] Its name, or `null` (the default) for none.
    * @returns {FabricIota} The `iota`.
@@ -47,36 +39,9 @@ export class IotaFactory {
     return result;
   }
 
-  /**
-   * Makes an `iota` of a value the implementation makes for a program, with
-   * the next number of the system-made sequence, down from {@link
-   * IotaFactory.SYSTEM_FIRST}. It is the vat's own, as every `iota` this
-   * makes is, and no other `iota` of the vat has its number.
-   *
-   * @param {?string} [name] Its name, or `null` (the default) for none.
-   * @returns {FabricIota} The `iota`.
-   */
-  makeSystemIota(name = null) {
-    const result =
-      new FabricIota(IotaFactory.SYSTEM_FIRST - this.#systemCount, name);
-
-    this.#systemCount++;
-
-    return result;
-  }
-
   //
   // Static members
   //
-
-  /**
-   * @type {bigint} The first number of the system-made sequence (see {@link
-   * #makeSystemIota}), which counts down from here: far below every built-in
-   * object's number, which counts down from `-1` one at a time as built-in
-   * objects are added, so that neither range can reach the other. Which
-   * number this is, is no part of the language.
-   */
-  static SYSTEM_FIRST = -(2n ** 32n);
 
   /**
    * @type {Map<bigint, string>} The built-in objects' sequence numbers made
@@ -95,9 +60,8 @@ export class IotaFactory {
   /**
    * Makes the `iota` of a built-in object, with its fixed sequence number.
    * Every built-in object's `iota` is made here, which checks the rules that
-   * keep a vat's `iota`s apart: the number is negative and greater than
-   * {@link IotaFactory.SYSTEM_FIRST}, so that no `iota` of either of a
-   * vat's sequences has it; and no two built-in objects have it, which is
+   * keep a vat's `iota`s apart: the number is negative, so that no `iota` a
+   * vat makes has it; and no two built-in objects have it, which is
    * to say that each time it is made, it is made with the same name (one
    * built-in object may be made more than once, such as a stream for each
    * host that makes one, and is the same built-in object each time).
@@ -108,8 +72,7 @@ export class IotaFactory {
    * @throws {FlanInternalError} Thrown if the rules are not kept.
    */
   static builtIn(sequence, name) {
-    if ((typeof sequence !== 'bigint') || (sequence >= 0n)
-        || (sequence <= IotaFactory.SYSTEM_FIRST)) {
+    if ((typeof sequence !== 'bigint') || (sequence >= 0n)) {
       throw FlanInternalError.unexpectedState(
         `not a built-in sequence number: ${sequence}`);
     }

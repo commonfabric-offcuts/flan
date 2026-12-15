@@ -180,25 +180,16 @@ of them:
   [class](./class.md); which of them an object is, is its class, which
   `.class` yields.
 
-Sequence numbers are given out by the vat. The first `iota` a program makes
-has the number `0` (the [desugaring](../flan/desugaring.md) of a program a
-vat runs makes the first ones, such as its init function), and each one
-after it the number one more than the one before, given at the moment it
-is made;
+Sequence numbers are given out by the vat, in the order it makes its
+`iota`s, the built-in objects' being negative (see [sequence
+numbers](./iota.md#sequence-numbers));
 [`intrinsics.iota()`](./iota.md#making-one) is the one method that makes
-one. The built-in objects are made with the vat,
-before any program runs, and their `iota`s have negative numbers, so that
-none has the number of an `iota` a program makes. So do the values which
-the runtime makes in a vat on its own account, such as the forwarder an
-object of another vat [arrives as](./vats.md#what-crosses): each
-has a negative number of its own, apart from the built-in objects'.
-Within a vat, no two `iota`s have the same number.
+an `iota` alone.
 
 ```console
-$ flan --eval '[intrinsics.iota().sequence, intrinsics.iota().sequence, stdout.iota.sequence < 0]'
+$ flan --eval '[intrinsics.iota().sequence < intrinsics.iota().sequence, stdout.iota.sequence < 0]'
 [
-  0,
-  1,
+  true,
   true
 ]
 ```

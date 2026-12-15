@@ -119,7 +119,7 @@ $ echo '3' | fvi --write-format=compact --load-from=loaded.flan
 # `core:intrinsics` holds, the same in every vat.
 #
 $ fvi --no-read --write-format=compact 'import { intrinsics: i } from core:intrinsics; [intrinsics :==: i, intrinsics.class.name, intrinsics.iota().sequence]'
-[false,@Intrinsics,9]
+[false,@Intrinsics,10]
 --
 
 $ flan intrinsics.flan

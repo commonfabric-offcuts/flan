@@ -17,7 +17,7 @@ const b = intrinsics.iota()
 $ fvi --no-read --write-format=compact --load-from=iotas.flan
 [true,false,false,true,false]
 [false,true]
-[9,10,true,false]
+[10,11,true,false]
 --
 
 #
@@ -72,6 +72,6 @@ const mine = intrinsics.iota()
 --
 
 $ fvi --write-format=compact --load-from=perValue.flan < pair.fval
-[1,9,true,false]
-[2,11,true,false]
+[1,10,true,false]
+[2,12,true,false]
 --

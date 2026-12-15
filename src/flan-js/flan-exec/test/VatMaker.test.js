@@ -164,13 +164,13 @@ describe('VatMaker', () => {
 
   test('crosses a message\'s arguments in and out, and back as themselves', () => {
     const { face, caller } = make(
-      'fn main() => fn (m) => [m, m.args[0].sequence < 0, m.keywords[@k].sequence < 0]');
+      'fn main() => fn (m) => [m, m.args[0] == m.keywords[@k], m.args[0].sequence < intrinsics.iota().sequence]');
     const iota    = caller.makeIota();
     const message = new FabricMessage(new FabricSymbol('m'),
       new FabricArray([iota]), new FabricRecord([['k', iota]]));
     const result  = /** @type {FabricArray} */ (call(face, message));
 
-    // In the vat, each argument is a stand-in.
+    // In the vat, each argument is the one stand-in, made as it crossed.
     expect(result.getElseNull(1)).toBe(FabricBoolean.TRUE);
     expect(result.getElseNull(2)).toBe(FabricBoolean.TRUE);
 
@@ -182,14 +182,15 @@ describe('VatMaker', () => {
   });
 
   test('crosses an object as a forwarder, whose calls run in its own vat', () => {
-    const { face }  =
+    const { caller, face } =
       make('fn main() => fn (x) => [x, intrinsics.iota().sequence]');
     const forwarder = /** @type {*} */ (face);
 
     expect(forwarder).toBeInstanceOf(FabricForwarder);
     expect(forwarder.className).toBe('Forwarder');
-    expect(forwarder.iota.sequence < IotaFactory.SYSTEM_FIRST + 1n)
-      .toBe(true);
+
+    // Its `iota` is the making vat's next, in the order made.
+    expect(forwarder.iota.sequence < caller.makeIota().sequence).toBe(true);
 
     const result = forwarder.forward('op ()', [new FabricInt(7n)], new Map());
 
@@ -221,7 +222,7 @@ describe('VatMaker', () => {
       .getElseNull('at');
 
     expect(held).not.toBe(iota);
-    expect(held.sequence < 0n).toBe(true);
+    expect(held.sequence < to.iotaFactory.makeIota().sequence).toBe(true);
   });
 
   test('makes an `Error` again once in each vat, and the original again back home', () => {
@@ -349,8 +350,9 @@ describe('VatMaker', () => {
 
   test('grants an `iota` as a stand-in of the vat\'s own', () => {
     const iota       = new IotaFactory().makeIota();
-    const { face }   = make('=> [x.sequence < 0, x.type]',
-      new FabricRecord([['x', iota]]));
+    const { face }   =
+      make('=> [x.sequence < intrinsics.iota().sequence, x.type]',
+        new FabricRecord([['x', iota]]));
     const result     = /** @type {FabricArray} */ (face);
 
     expect(/** @type {*} */ (result.getElseNull(0)).value).toBe(true);

@@ -230,10 +230,10 @@ export class FviRunner {
     // it is read, and remembers it. It opens the input files with the
     // grant's `fileSystem`.
     const openResultFile = new FabricFunction(
-      iotas.makeSystemIota('openResultFile'), 0,
+      iotas.makeIota('openResultFile'), 0,
       () => FviRunner.#openResultFile(runResults, grant, iotas));
     const noteCurrentSourceFile = new FabricFunction(
-      iotas.makeSystemIota('noteCurrentSourceFile'), 1,
+      iotas.makeIota('noteCurrentSourceFile'), 1,
       (/** @type {BaseFabricValue} */ name) => {
         current.name = /** @type {FabricString} */ (name).value;
         return null;
@@ -308,7 +308,7 @@ export class FviRunner {
     }
 
     const stream = new FabricOutputStream(
-      iotas.makeSystemIota('results'), results);
+      iotas.makeIota('results'), results);
     const name   = PrintFormat.fromOptions(record, null, 'print').format;
     const format = (name === PrintFormat.DEBUG)
       ? grant.getElseNull('debugState')

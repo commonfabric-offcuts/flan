@@ -1,8 +1,8 @@
 #
 # Identity-bearing objects: the built-in objects and the `iota`s
-# `intrinsics.iota()` makes. Each has a sequence number: an `iota` which
-# `intrinsics.iota()` makes counts up from 0 within the run, and a built-in
-# object's own `iota` is negative.
+# `intrinsics.iota()` makes. Each has a sequence number: the vat numbers
+# the `iota`s it makes from 0 up, in the order it makes them, and a
+# built-in object's own `iota` is negative.
 #
 
 series.fval:
@@ -33,7 +33,7 @@ $ fvi --no-read --write-format=compact \
   'stdout.iota.name; stderr.iota.name; intrinsics.iota().name; intrinsics.iota().sequence'
 "stdout"
 "stderr"
-10
+11
 --
 
 $ fvi --no-read --write-format=compact \
@@ -65,8 +65,8 @@ exit 1
 $ fvi --no-read --write-format=compact \
   'intrinsics.iota().type; intrinsics.iota().sequence; [intrinsics.iota().sequence, intrinsics.iota().sequence]'
 @iota
-10
-[11,12]
+11
+[12,13]
 --
 
 #
@@ -77,9 +77,9 @@ $ fvi --no-read --write-format=compact \
   'stdin.iota.name; stdin.iota.sequence; intrinsics.iota().sequence; stdin.iota.sequence; intrinsics.iota().sequence'
 "stdin"
 -5
-9
--5
 10
+-5
+11
 --
 
 #
@@ -88,20 +88,20 @@ $ fvi --no-read --write-format=compact \
 
 $ fvi --write-format=compact '[it, intrinsics.iota().sequence]; intrinsics.iota().sequence' \
   < series.fval
-["a",9]
-10
-["b",11]
-12
-["c",13]
-14
+["a",10]
+11
+["b",12]
+13
+["c",14]
+15
 --
 
 #
-# Each run counts from 0.
+# Each run is a vat of its own, which numbers its `iota`s the same way.
 #
 
 $ fvi --no-read --write-format=compact 'intrinsics.iota().sequence'
-9
+10
 --
 
 #
