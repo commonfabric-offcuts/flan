@@ -1,16 +1,17 @@
 import {
-  FabricArray, FabricInt, FabricRecord, FabricString, FabricSymbol,
-  IotaFactory
+  FabricArray, FabricBoolean, FabricInt, FabricMessage, FabricPickle,
+  FabricRecord, FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat, VatMaker } from '@this/flan-exec';
 import { FlanParser, VatMains } from '@this/flan-parse';
 import { FabricDataFormats } from '@this/std-builtins';
 import {
-  FabricForwarder, FabricOutputStream, FabricVat, FabricVats
+  FabricError, FabricForwarder, FabricOutputStream, FabricVat, FabricVats
 } from '@this/std-core';
 
 import { MethodCaller } from '#p/MethodCaller';
+import { VatSides } from '#p/VatSides';
 
 /**
  * Makes a vat of a program's text, as `vats.make()` does, and initializes
@@ -161,6 +162,25 @@ describe('VatMaker', () => {
     expect(/** @type {*} */ (again).getElseNull(1)).toBe(iota);
   });
 
+  test('crosses a message\'s arguments in and out, and back as themselves', () => {
+    const { face, caller } = make(
+      'fn main() => fn (m) => [m, m.args[0].sequence < 0, m.keywords[@k].sequence < 0]');
+    const iota    = caller.makeIota();
+    const message = new FabricMessage(new FabricSymbol('m'),
+      new FabricArray([iota]), new FabricRecord([['k', iota]]));
+    const result  = /** @type {FabricArray} */ (call(face, message));
+
+    // In the vat, each argument is a stand-in.
+    expect(result.getElseNull(1)).toBe(FabricBoolean.TRUE);
+    expect(result.getElseNull(2)).toBe(FabricBoolean.TRUE);
+
+    // Crossing back, the message holds the original again.
+    const back = /** @type {FabricMessage} */ (result.getElseNull(0));
+
+    expect(back.args.getElseNull(0)).toBe(iota);
+    expect(back.keywords.getElseNull('k')).toBe(iota);
+  });
+
   test('crosses an object as a forwarder, whose calls run in its own vat', () => {
     const { face }  =
       make('fn main() => fn (x) => [x, intrinsics.iota().sequence]');
@@ -187,6 +207,51 @@ describe('VatMaker', () => {
     // The vat lives on.
     expect(problemOf(() => call(face)))
       .toBe('core.problem.IndexNotInt@1');
+  });
+
+  test('crosses the stack of an error it makes again', () => {
+    const from  = VatSides.of(new IotaFactory());
+    const to    = VatSides.of(new IotaFactory());
+    const iota  = from.iotaFactory.makeIota();
+    const error = new FabricError(from.iotaFactory.makeIota(),
+      new FabricPickle(new FabricSymbol('my.Oops@1'), new FabricInt(1n)),
+      null, new FabricArray([new FabricRecord([['at', iota]])]));
+    const again = VatSides.remade(error, from, to);
+    const held  = /** @type {*} */ (again.stack.getElseNull(0))
+      .getElseNull('at');
+
+    expect(held).not.toBe(iota);
+    expect(held.sequence < 0n).toBe(true);
+  });
+
+  test('closes a stream made again with its original, either way', () => {
+    const from    = VatSides.of(new IotaFactory());
+    const to      = VatSides.of(new IotaFactory());
+    let   closes  = 0;
+    const made    = () => new FabricOutputStream(from.iotaFactory.makeIota(),
+      { printStr: () => null, printValue: () => null,
+        close: () => { closes++; } });
+    const write   = (/** @type {*} */ stream) =>
+      problemOf(() => stream._model_printStr(FabricString.from('x')));
+
+    const first = made();
+    const again = /** @type {*} */ (VatSides.cross(first, from, to));
+
+    expect(again).not.toBe(first);
+    again.close();
+    expect([first.closed, closes, write(first)])
+      .toStrictEqual([true, 1, 'StreamClosed']);
+    first.close();
+    expect(closes).toBe(1);
+
+    const second    = made();
+    const secondToo = /** @type {*} */ (VatSides.cross(second, from, to));
+
+    second.close();
+    expect([secondToo.closed, closes, write(secondToo)])
+      .toStrictEqual([true, 2, 'StreamClosed']);
+    secondToo.close();
+    expect(closes).toBe(2);
   });
 
   test('ends the vat on an error which ends the run', () => {

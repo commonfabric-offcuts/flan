@@ -1,6 +1,6 @@
 #
-# FVJ1 states of `Message@1`, the standard type this implementation picks for
-# a `message`, read as messages and written back: an object of exactly
+# FVJ1 states of `Message@1`, the standard type the format reserves for a
+# `message`, read as messages and written back: an object of exactly
 # `args`, an array, `keywords`, an object, each read normally, and `name`, a
 # string. Written as FVJ1, each message is its state again, in the canonical
 # text, its keys in order and its arguments written as any array and record

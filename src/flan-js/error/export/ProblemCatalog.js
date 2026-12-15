@@ -99,8 +99,8 @@ export class ProblemCatalog {
   static #ENDS_RUN = new Set([
     'ArrayTooLong', 'ComparedTooDeep', 'IntTooLarge', 'ObjectNotReady',
     'TextTooLong', 'ThrowCauseNotError', 'ThrowKeywordUnknown',
-    'ThrowStackNotArray', 'ThrowWrongValue', 'WrittenTooDeep',
-    'WrittenTooLong'
+    'ThrowStackNotArray', 'ThrowStackNotWellFormed', 'ThrowWrongValue',
+    'WrittenTooDeep', 'WrittenTooLong'
   ]);
 
   /**
@@ -870,6 +870,10 @@ export class ProblemCatalog {
       ['ThrowStackNotArray', 'type:symbol class?:symbol',
         (f) => `The \`stack\` of a \`throw\` must be an \`array\`; got`
           + ` ${value(f)}.`],
+
+      ['ThrowStackNotWellFormed', 'why:string',
+        (f) => 'The `stack` of a `throw` must be an `array` of stack frames:'
+          + ` ${f.why}`],
 
       ['ThrowWrongValue', 'type:symbol class?:symbol braced:boolean',
         (f) => `Cannot throw ${value(f)}: ` + (f.braced

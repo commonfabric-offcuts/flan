@@ -14,7 +14,7 @@ import { Utf8 } from '@this/util';
  * @typedef {{ printStr: (text: string, style: ?PrintTextStyle) => void,
  * printValue: (value: BaseFabricValue, format: PrintFormat) => void,
  * writeBytes?: (bytes: Uint8Array) => void, close?: () => void,
- * isTerminal?: boolean, columns?: ?number }}
+ * closed?: boolean, isTerminal?: boolean, columns?: ?number }}
  * PrintSink Where a stream's output goes, which whatever makes the stream
  * supplies: `printStr()` writes text as it is, and `printValue()` writes a
  * value in a format, followed by a newline. A `printStr()` style which is
@@ -24,9 +24,12 @@ import { Utf8 } from '@this/util';
  * `ValuePrinter` make the text either way, and report what they cannot
  * render by. (A print sink which takes only the text prints it plain.)
  * Optionally, `writeBytes()` writes bytes as they are (a sink without it
- * takes bytes which are UTF-8 as text, through `printStr()`), and `close()`
- * closes where the output goes, when the program closes the stream. And
- * optionally, the host's facts about where the output goes: `isTerminal`,
+ * takes bytes which are UTF-8 as text, through `printStr()`), `close()`
+ * closes where the output goes, when the program closes the stream, and
+ * `closed` says whether whatever made the sink has closed it, which may
+ * become `true` (and then stays so) as the program runs: from then on, the
+ * stream is closed, and a write to it is an error (absent meaning never).
+ * And optionally, the host's facts about where the output goes: `isTerminal`,
  * whether it is a terminal (absent meaning not), and `columns`, the
  * terminal's width, if it is one and the host knows it (absent or `null`
  * meaning none).
@@ -81,9 +84,13 @@ export class FabricOutputStream extends FabricObject {
     return this.#sink;
   }
 
-  /** @returns {boolean} Whether the stream is closed. */
+  /**
+   * @returns {boolean} Whether the stream is closed: by the program (or the
+   * host, at the end of a program), or by whatever made its sink, which
+   * says so through the sink's `closed`.
+   */
   get closed() {
-    return this.#closed;
+    return this.#closed || (this.#sink.closed === true);
   }
 
   /**
@@ -92,7 +99,7 @@ export class FabricOutputStream extends FabricObject {
    * nothing.
    */
   close() {
-    if (!this.#closed) {
+    if (!this.closed) {
       this.#closed = true;
       this.#sink.close?.();
     }
@@ -231,7 +238,7 @@ export class FabricOutputStream extends FabricObject {
    * @throws {FlanRuntimeError} Thrown if it is closed.
    */
   #checkOpen() {
-    if (this.#closed) {
+    if (this.closed) {
       throw FlanRuntimeError.streamClosed(this.name, false);
     }
   }

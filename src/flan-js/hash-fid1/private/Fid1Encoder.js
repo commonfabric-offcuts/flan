@@ -427,10 +427,8 @@ export class Fid1Encoder {
   static #TAG_QUANT       = 0x30;
   static #TAG_STRING_HASH = 0xf0;
 
-  // The tag byte of a message, which this project picks for the format to
-  // reserve, as it reserves `TAG_QUANT`: a value the format leaves
-  // unassigned, in its range of compound tags, which changes if the format
-  // assigns another.
+  // The tag byte of a message, which the format reserves as `TAG_MESSAGE`
+  // (section 4.23), as it reserves `TAG_QUANT`.
   static #TAG_MESSAGE = 0x13;
 
   // The tag bytes of the identity-bearing objects, which are this project's

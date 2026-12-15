@@ -320,6 +320,13 @@ export class ErrorValues {
           throw FlanRuntimeError.optionType(
             key, ['array'], value.typeName, 'keyword');
         }
+
+        const why = FabricError.stackProblemElseNull(value);
+
+        if (why !== null) {
+          throw FlanRuntimeError.optionNotWellFormed(
+            key, 'an `array` of stack frames', why, 'keyword');
+        }
         stack = value;
       } else {
         throw FlanRuntimeError.methodNoKeyword(method, key);

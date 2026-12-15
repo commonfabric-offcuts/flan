@@ -82,8 +82,8 @@ syntax error, since `/x.y` is not a type tag, while
 `/x.y`.
 
 The standard types and their states, exactly as the wire format defines them,
-and one, `Message@1`, which this implementation adds. Eleven of them stand for
-a type of this data model: four of those are the forms
+`Message@1` among them, which it reserves for a message. Eleven of them stand
+for a type of this data model: four of those are the forms
 of a [`quant`](../data-model/quant.md) under the [standard quant
 units](../data-model/quant.md#overview-and-semantics). The other two are the
 [standard pickle tags](../data-model/standard-pickle-tags.md), which read
@@ -110,8 +110,10 @@ as a pickle under the tag, its payload made from the state:
   another type, a tagged form, is a syntax error), and `name` a string of at
   most 1024 code points, as a `Symbol@1` state is. Read as
   [`message`](../data-model/message.md), of that name, positional arguments,
-  and keyword arguments. The wire format does not define this type: its tag
-  and state are this implementation's pick, for the format to reserve.
+  and keyword arguments. The wire format reserves this type and its state for
+  a message (section 3). An implementation without messages reads it as a
+  value of a type it does not know, which is an instance, with an instance's
+  hash and depth rather than a message's.
 * `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1`: The state is
   as `BigInt@1`. Read as `quant` of the unit `epochNsec`, `epochDay`,
   `durationNsec`, or `durationDay` respectively, with the `int` as its value.
@@ -131,7 +133,8 @@ The state of a standard type is no level of
 [nesting](../limits.md#nesting-depth), and neither is the value read from
 one, a `quant` included, but for a message: a `Message@1` is a level, and its
 `args` and `keywords` are levels within it, as a message and its arguments
-are in FVAL1. The state of a `KeyPair@1` or `Unavailable@1` is
+are in FVAL1 and as the wire format counts them (section 12).
+The state of a `KeyPair@1` or `Unavailable@1` is
 read as any pickle's payload is, so that the pickle and its record are two levels, in FVJ1 as in FVAL1,
 and each key of a key pair, a `Bytes@1`, is none.
 
@@ -286,7 +289,8 @@ can.
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
   `docs/specs/space-model-formal-spec/3-json-encoding.md`: the FVJ1 wire format,
   the authority this page maps onto `FabricValue`s, and in particular its
-  section 3, the standard types' states, and sections 2 and 9, the key
+  section 3, the standard types' states, `Message@1`'s among them; section 12,
+  the depth of a value, a message's included; and sections 2 and 9, the key
   convention and the reservation of keys beginning with `/`; and sections
   2.5.1 through 2.5.3 of `1-fabric-values.md`, the tag and type tag syntaxes
   the format shares with every other interchange format, and section 1.4.9

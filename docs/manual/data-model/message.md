@@ -40,10 +40,12 @@ arguments are another, as the elements of an array and the values of a record
 within it: `#.m([1])` is three levels deep, and so is its FVJ1 form.
 
 The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's data
-model has no message type. This implementation picks the forms a message takes
-in that model's interchange formats, for the model to reserve, as it reserves
-one for a [`quant`](quant.md): the [FVJ1](../formats/fvj1.md) standard type
-`Message@1`, and the [hash](hashing.md#the-fid1-algorithm) tag byte `13`.
+model reserves the forms a message takes in its interchange formats, as it
+reserves one for a [`quant`](quant.md), though `labs` itself makes no message:
+the [FVJ1](../formats/fvj1.md) standard type `Message@1`, and the
+[hash](hashing.md#messages) tag byte `13`. An implementation without messages
+reads a `Message@1` as a value of a type it does not know, which it hashes as
+an instance, so that its hash is not the message's.
 
 ## FVAL1 syntax
 
@@ -318,8 +320,9 @@ $ fvi --no-read --write-format=debug '#.write(stdout)'
 ## References
 
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/1-fabric-values.md` section 1: the data
-  model's types, among which there is no message; and `2-hash-byte-format.md`
-  section 2, whose compound tag bytes leave `0x13` unassigned, and
-  `3-json-encoding.md` section 3, whose standard types leave `Message@1`
-  unassigned: the forms this implementation picks for a message.
+  `docs/specs/space-model-formal-spec/1-fabric-values.md` section 1.2: the
+  reserved kinds of value, a message among them; `2-hash-byte-format.md`
+  section 4.23: the tag byte `TAG_MESSAGE` (`0x13`) and a message's stream,
+  with section 7.25's worked examples; and `3-json-encoding.md` section 3:
+  the FVJ1 standard type `Message@1` and its state, and section 12: a
+  message's depth.

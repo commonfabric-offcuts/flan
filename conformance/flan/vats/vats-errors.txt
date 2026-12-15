@@ -53,6 +53,62 @@ $ flan --eval "$(cat thrown.flan)"
 ]
 --
 
+#
+# An error's stack is data, frames of spans and names, so it crosses as it
+# is; a stack holding anything else, an object of the calling vat included,
+# is no stack, and the error is not made.
+#
+
+stackChild.flan:
+fn main() => fn (thing) {
+  throw new Error(#my.Oops@1(1),
+    stack: [{ name: @f, span: { path: "p", start: 3 } }, { span: {}, :thing }])
+}
+--
+
+stack.flan:
+const f = vats.make(
+  dataFormats.flanCode.read(fileSystem.openRead("stackChild.flan"))).init()
+=> try { f(stdout) } catch (e) { => [e.problem, errors.messageOf(e)] }
+--
+
+$ flan --eval "$(cat stack.flan)"
+[
+  #core.problem.OptionNotWellFormed@1 {
+    expected: "an `array` of stack frames",
+    key: @stack,
+    subject: @keyword,
+    why: "Its element at index 1 has an unknown key, `thing`."
+  },
+  "Keyword argument `stack` must be an `array` of stack frames: Its element at index 1 has an unknown key, `thing`."
+]
+--
+
+givenStackChild.flan:
+fn main() => fn () {
+  throw new Error(#my.Oops@1(1),
+    stack: [{ name: @f, span: { path: "p", start: 3 } }])
+}
+--
+
+givenStack.flan:
+const source = fileSystem.openRead("givenStackChild.flan")
+const f = vats.make(dataFormats.flanCode.read(source)).init()
+=> try { f() } catch (e) { => e.stack }
+--
+
+$ flan --eval "$(cat givenStack.flan)"
+[
+  {
+    name: @f,
+    span: {
+      path: "p",
+      start: 3
+    }
+  }
+]
+--
+
 # An error which ends the run in the vat ends the vat instead: the call
 # raises `VatEnded`, catchable in the calling vat, whose cause is an `Error`
 # of the problem which ended it; and so does every later call.

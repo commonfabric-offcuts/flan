@@ -263,6 +263,16 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A `throw` whose `stack` is an `array` which is not one of stack frames.
+   *
+   * @param {string} why What is wrong with it, as a sentence of its own.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static throwStackNotWellFormed(why) {
+    return FlanRuntimeError.ofProblem('ThrowStackNotWellFormed', { why });
+  }
+
+  /**
    * A `throw` of a value which is neither an `Error` nor a pickle, or a
    * braced `throw` (`throw { <problem>, ... }`) whose problem is not a
    * pickle.
