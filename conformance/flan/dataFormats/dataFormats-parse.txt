@@ -62,12 +62,20 @@ text:1:5: Unmatched `]`.
 --
 exit 1
 
+#
+# An empty text is a program with no statements, its body an empty `Block`.
+#
+
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.parse("")'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    statements: []
+  },
+  span: {
+    path: "text"
+  }
+}
 --
-stderr:
-text:1:1: Expected an expression.
---
-exit 1
 
 #
 # Text which isn't exactly one well-formed value.

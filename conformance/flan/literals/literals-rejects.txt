@@ -50,13 +50,6 @@ program:1:1: Unexpected token `.`; expected an expression.
 --
 exit 2
 
-$ fvi '' < null.fval
---
-stderr:
-program:1:1: Expected an expression.
---
-exit 2
-
 $ fvi ';it' < null.fval
 --
 stderr:

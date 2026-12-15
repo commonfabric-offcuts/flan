@@ -27,6 +27,22 @@ $ fvi --write-format=compact --read-from=ints.fval 'it; stdout.printStr("-\n"); 
 --
 
 #
+# A program with no statements, empty or of only comments and blank lines,
+# emits nothing, for each value.
+#
+
+empty.flan:
+// Nothing here.
+
+--
+
+$ fvi --read-from=ints.fval ''
+--
+
+$ fvi --read-from=ints.fval --load-from=empty.flan
+--
+
+#
 # A statement which produces `void` emits nothing; definitions and
 # assignments emit nothing either, and are in scope for what follows.
 #

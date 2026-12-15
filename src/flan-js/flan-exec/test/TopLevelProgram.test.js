@@ -394,11 +394,20 @@ describe('a top-level program', () => {
     ${'const a = 1 const b = 2'}      | ${'1:13: Unexpected token `const`; expected an expression operator or end of statement.'}
     ${'1 = 2'}                        | ${'1:3: Cannot assign to an expression; only to a variable.'}
     ${'1 =< 2'}                       | ${'1:3: Cannot assign to an expression; only to a variable.'}
-    ${''}                             | ${'1:1: Expected an expression.'}
+    ${';'}                            | ${'1:1: Unexpected token `;`; expected an expression.'}
   `('rejects $text', ({ text, message }) => {
     expect(() => FlanParser.parseTopLevelProgram(text)).toThrow(message);
     expect(() => FlanParser.parseTopLevelProgram(text))
       .toThrow(FlanSyntaxError);
+  });
+
+  test.each`
+    text
+    ${''}
+    ${'\n\n'}
+    ${'// c\n'}
+  `('runs `$text`, with no statements, emitting nothing', ({ text }) => {
+    expect(run(text)).toStrictEqual([]);
   });
 
   test('rejects a name which is a word but not an identifier', () => {

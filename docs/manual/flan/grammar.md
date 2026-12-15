@@ -45,7 +45,9 @@ one list of them; the implementation's list is checked against it.
 
 ```
 topLevelProgram ::= (import ";")* statement (";" statement)* ";"?
+                 | (import (";" import)* ";"?)?
 module         ::= (import ";")* moduleStmt (";" moduleStmt)* ";"?
+                 | (import (";" import)* ";"?)?
 moduleStmt     ::= statement
                  | "export" ("const" "?"? name "=" expression
                    | functionStmt | classStmt)
