@@ -4,7 +4,7 @@ import { BreakSignal } from '#p/BreakSignal';
 
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * The executable form of a `Loop`: what evaluating a loop does, which is to
@@ -50,23 +50,23 @@ export class LoopExec {
   }
 
   /**
-   * Evaluates the expression in the given environment, again and again. It
-   * returns only with a breaking value the expression gives, if it is
-   * checked for one; otherwise an escape thrown by the expression (or an
-   * error) is what ends it, and goes on out.
+   * Evaluates the expression in the given frame, again and again. It returns
+   * only with a breaking value the expression gives, if it is checked for one;
+   * otherwise an escape thrown by the expression (or an error) is what ends
+   * it, and goes on out.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {BreakSignal} The breaking value the expression gave.
    * @throws {*} Whatever the expression throws: an escape, or a
    *   {@link FlanRuntimeError}.
    */
-  evaluateElseNull(env) {
+  evaluateElseNull(frame) {
     const expr   = this.#expr;
     const checks = this.#checks;
 
     try {
       for (;;) {
-        const value = expr.evaluateElseNull(env);
+        const value = expr.evaluateElseNull(frame);
 
         if (checks && (value instanceof BreakSignal)) {
           return value;

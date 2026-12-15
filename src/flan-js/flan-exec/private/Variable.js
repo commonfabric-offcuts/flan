@@ -2,11 +2,11 @@ import { BaseFabricValue } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 /**
- * A variable: the mutable cell a mutable declaration (`let`) binds its name
- * to, which holds a value, or `void` if the variable may hold `void`. An
- * environment binds the name to the variable itself, not to its value, so
- * every environment made from that one (a closure's included) shares the
- * variable, and sees what an assignment gives it.
+ * A variable: the mutable cell a captured mutable declaration (`let`) or a
+ * class member variable binds its slot to, which holds a value, or `void` if
+ * the variable may hold `void`. Because the frame slot holds the cell itself,
+ * every closure that captures the slot shares the cell and sees every
+ * assignment.
  */
 export class Variable {
   /** @type {?BaseFabricValue} The value, or `null` for `void`. */

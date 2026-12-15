@@ -4,9 +4,10 @@ import { FlanAst, FreeVariables } from '@this/flan-ast';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
-import { Translator } from '#p/Translator';
-
 /** @typedef {import('#p/Environment').Environment} Environment */
+
+/** The vat this file's code is prepared in. */
+const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * Gets the environment the expressions here are evaluated in: a vat's
@@ -32,20 +33,16 @@ const envOf = (vat) => {
   return env;
 };
 
-/** @type {Translator} A translator with the standard parameters. */
-const TRANSLATOR =
-  new Translator(ImportSources.CORE);
-
 /**
  * Makes a function which evaluates the text of an expression, for a check
  * that it throws.
  *
  * @param {string} text The text.
- * @param {import('#p/Environment').Environment} env The environment.
+ * @param {Environment} env The environment.
  * @returns {() => *} The function.
  */
 const runner = (text, env) => () =>
-  TRANSLATOR.translateExpression(FlanParser.parseExpression(text))
+  coreVat.prepareExpression(FlanParser.parseExpression(text))
     .evaluateElseNull(env);
 
 /**
@@ -156,7 +153,7 @@ describe('spreads', () => {
     // There, a spread's array is an argument of the `concat` call the
     // literal desugars to, which keeps holes.
     const result = /** @type {FabricArray} */ (
-      TRANSLATOR.translateExpression(FlanParser.parseExpression('[...[hole]]'))
+      coreVat.prepareExpression(FlanParser.parseExpression('[...[hole]]'))
         .evaluateElseNull(envOf(new Vat(ImportSources.CORE))));
 
     expect(result).toBeInstanceOf(FabricArray);

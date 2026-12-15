@@ -7,11 +7,10 @@ import { MethodCaller } from '#p/MethodCaller';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricClass} FabricClass */
-
-/** @typedef {import('#p/Environment').Environment} Environment */
-
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
+/** @typedef {import('#p/LexicalScope').SlotRef} SlotRef */
 
 /**
  * @type {{ top: *, callSite: * }} The state of the chain of activations (see
@@ -20,18 +19,26 @@ import { MethodCaller } from '#p/MethodCaller';
 const FRAMES = Frames.state;
 
 /**
- * The executable form of `super(<args>)` with positional arguments only (a
- * `Call` of `op new` on a `VarRef` of `super`, with no keyword arguments),
- * as the constructor of every class makes: what evaluating it does, which
- * is what the same call made through `super` as a receiver does (see
- * `SuperTargetExec` and `MethodCaller`), the superclass's construction on
- * the object being made (see {@link ClassExec.superConstruct}), without
- * making a receiver or a method for it. Whatever the superclass is (the
- * value `super` is bound to) is what it runs.
+ * The executable form of `super(<args>)` with positional arguments only:
+ * runs the superclass's construction on the object being made (see
+ * {@link ClassExec.superConstruct}) using the resolved `this` and `super`
+ * slots in the activation frame, without making a receiver or a method for it.
  */
 export class SuperConstructExec {
   /** @type {ReadonlyArray<ExpressionExec>} The arguments. */
   #args;
+
+  /** @type {boolean} Whether `this` is in `frame.locals`. */
+  #thisFromLocal;
+
+  /** @type {number} The slot index of `this`. */
+  #thisSlot;
+
+  /** @type {boolean} Whether `super` is in `frame.locals`. */
+  #superFromLocal;
+
+  /** @type {number} The slot index of `super`. */
+  #superSlot;
 
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
@@ -40,11 +47,17 @@ export class SuperConstructExec {
    * Constructs an instance.
    *
    * @param {ReadonlyArray<ExpressionExec>} args The arguments.
+   * @param {SlotRef} thisRef Resolved slot of `this`.
+   * @param {SlotRef} superRef Resolved slot of `super`.
    * @param {?FlanSpan} span The span, or `null` for none.
    */
-  constructor(args, span) {
-    this.#args = Object.freeze([...args]);
-    this.#span = span;
+  constructor(args, thisRef, superRef, span) {
+    this.#args           = Object.freeze([...args]);
+    this.#thisFromLocal  = (thisRef.kind === 'localValue');
+    this.#thisSlot       = thisRef.slot;
+    this.#superFromLocal = (superRef.kind === 'localValue');
+    this.#superSlot      = superRef.slot;
+    this.#span           = span;
     Object.freeze(this);
   }
 
@@ -60,10 +73,10 @@ export class SuperConstructExec {
   /**
    * Evaluates this.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {null} Nothing: `void`.
    */
-  evaluateElseNull(env) {
+  evaluateElseNull(frame) {
     try {
       // The arguments' values, evaluated left to right, as `CallExec` does.
       const argExecs = this.#args;
@@ -72,7 +85,7 @@ export class SuperConstructExec {
 
       for (let i = 0; i < argExecs.length; i++) {
         const arg   = argExecs[i];
-        const value = arg.evaluateElseNull(env);
+        const value = arg.evaluateElseNull(frame);
 
         if (value === null) {
           throw FlanRuntimeError.withSpan(
@@ -86,9 +99,16 @@ export class SuperConstructExec {
 
       FRAMES.callSite = this.#span;
 
+      const receiver   = this.#thisFromLocal
+        ? frame.locals[this.#thisSlot]
+        : frame.captures[this.#thisSlot];
+      const superclass = this.#superFromLocal
+        ? frame.locals[this.#superSlot]
+        : frame.captures[this.#superSlot];
+
       return ClassExec.superConstruct(
-        /** @type {*} */ (env.lookup(Class.THIS_NAME)),
-        /** @type {FabricClass} */ (env.lookup(Class.SUPER_NAME)),
+        /** @type {*} */ (receiver),
+        /** @type {FabricClass} */ (superclass),
         values, SuperConstructExec.#NO_KEYWORDS);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#span);

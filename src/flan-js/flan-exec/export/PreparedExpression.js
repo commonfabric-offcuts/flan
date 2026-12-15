@@ -2,6 +2,7 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
 
 import { Environment } from '#p/Environment';
+import { ExecFrame } from '#p/ExecFrame';
 import { Frames } from '#p/Frames';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -38,6 +39,29 @@ export class PreparedExpression {
   /** @type {ExpressionExec} The expression, translated. */
   #exec;
 
+  /** @type {number} Number of local slots the root activation frame needs. */
+  #frameSize;
+
+  /**
+   * @type {ReadonlyArray<string>} Names of external variables read from the
+   * host `Environment`, in capture slot order.
+   */
+  #externalNames;
+
+  /**
+   * @type {?WeakMap<Environment, ExecFrame>} Cached root frames by immutable
+   * host `Environment` when this expression has external bindings and zero
+   * local slots (mutable `Variable` cells mutate in place).
+   */
+  #frameCache;
+
+  /**
+   * @type {?WeakMap<Environment, ReadonlyArray<*>>} Cached extracted external
+   * binding arrays by immutable host `Environment` when this expression has
+   * both external bindings and local slots.
+   */
+  #capturesCache;
+
   /**
    * Constructs an instance. Use `Vat#prepareExpression()` or
    * `Vat#prepareProgram()` rather than calling this directly.
@@ -51,14 +75,26 @@ export class PreparedExpression {
    *   of evaluation it is prepared with.
    */
   constructor(node, translator) {
+    let translated;
+
     if (node?.kind === 'program') {
-      this.#exec = translator.translateProgram(/** @type {Program} */ (node));
+      translated = translator.translateProgram(/** @type {Program} */ (node));
     } else if (FlanAst.isExpression(node)) {
-      this.#exec = translator.translateExpression(node);
+      translated = translator.translateExpression(node);
     } else {
       throw FlanArgError.mustBe('node', 'an expression node, or a `Program`');
     }
 
+    this.#exec          = translated.exec;
+    this.#frameSize     = translated.frameSize;
+    this.#externalNames = translated.externalNames;
+    const hasExternal   = (this.#externalNames.length > 0);
+    this.#frameCache    = (hasExternal && (this.#frameSize === 0))
+      ? new WeakMap()
+      : null;
+    this.#capturesCache = (hasExternal && (this.#frameSize > 0))
+      ? new WeakMap()
+      : null;
     Object.freeze(this);
   }
 
@@ -99,6 +135,31 @@ export class PreparedExpression {
    */
   evaluateElseNull(env) {
     const checked = PreparedExpression.#checkEnv(env);
+    let   frame;
+
+    if (this.#frameCache !== null) {
+      let cached = this.#frameCache.get(checked);
+
+      if (cached === undefined) {
+        cached = ExecFrame.fromEnvironment(checked, this.#externalNames, 0);
+        this.#frameCache.set(checked, cached);
+      }
+
+      frame = cached;
+    } else if (this.#capturesCache !== null) {
+      let captures = this.#capturesCache.get(checked);
+
+      if (captures === undefined) {
+        captures = ExecFrame.extractExternal(checked, this.#externalNames);
+        this.#capturesCache.set(checked, captures);
+      }
+
+      frame = new ExecFrame(
+        new Array(this.#frameSize), captures, checked.iotaFactory);
+    } else {
+      frame = ExecFrame.fromEnvironment(
+        checked, this.#externalNames, this.#frameSize);
+    }
 
     // The evaluation starts at the top of the program, as far as stack
     // traces go (see `Frames`), and leaves the state as it found it.
@@ -112,7 +173,7 @@ export class PreparedExpression {
     state.iotaFactory = checked.iotaFactory;
 
     try {
-      return this.#exec.evaluateElseNull(checked);
+      return this.#exec.evaluateElseNull(frame);
     } finally {
       state.top         = top;
       state.callSite    = callSite;

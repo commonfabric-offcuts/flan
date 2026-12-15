@@ -11,6 +11,7 @@ import { FlanParser } from '@this/flan-parse';
 import { withSpanText } from 'flan-tester/unit/spanText.js';
 
 import { Environment } from '#p/Environment';
+import { ExecFrame } from '#p/ExecFrame';
 import { Translator } from '#p/Translator';
 import { VarDefExec } from '#p/VarDefExec';
 
@@ -85,10 +86,13 @@ const resultsOf = (prepared, environment, item = null) => {
  * @param {Environment} env The environment.
  * @returns {*} The value.
  */
-const evaluateDeclaration = (declaration, env) =>
-  new VarDefExec(declaration.name,
-    TRANSLATOR.translateExpression(declaration.expr),
-    declaration.span).evaluate(env);
+const evaluateDeclaration = (declaration, env) => {
+  const translated = TRANSLATOR.translateExpression(declaration.expr);
+  const frame      = ExecFrame.fromEnvironment(env, translated.externalNames,
+    translated.frameSize);
+
+  return new VarDefExec(0, translated.exec, declaration.span).evaluate(frame);
+};
 
 /**
  * Makes an environment which binds `x` to `7`, over a vat's standard

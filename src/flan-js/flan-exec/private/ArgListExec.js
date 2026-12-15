@@ -5,7 +5,7 @@ import { MethodCaller } from '#p/MethodCaller';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * @typedef {{ exec: ExpressionExec, opt: boolean, method: ?string,
@@ -62,13 +62,13 @@ export class ArgListExec {
   /**
    * Evaluates the arguments, left to right.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {Array<BaseFabricValue>} Their values, but for the optional ones
    *   which produced `void`.
    * @throws {FlanRuntimeError} Thrown if an argument fails, or a plain one
    *   produces `void`.
    */
-  valuesOf(env) {
+  valuesOf(frame) {
     const pieces = this.#pieces;
     const values = [];
     let   i      = 0;
@@ -76,7 +76,7 @@ export class ArgListExec {
     try {
       for (; i < pieces.length; i++) {
         const piece = pieces[i];
-        const value = piece.exec.evaluateElseNull(env);
+        const value = piece.exec.evaluateElseNull(frame);
 
         if (value !== null) {
           values.push(value);
