@@ -205,8 +205,10 @@ entry, or result. `x?.y` is not optional chaining: it calls `y` on the
 `boolean` that `x?` produces, and is written `(x?).y`.
 
 Why: accepting `void` is an explicit act, written where it is done, as
-above. JavaScript's `?.` makes the rest of a chain lenient once one link
-is; Flan has no lookalike of it.
+above. JavaScript's `?.`, where the value before it is `null` or
+`undefined`, skips the whole rest of its chain, so that one mark decides
+what becomes of every link after it, out of sight of them; Flan has no
+lookalike of it.
 
 Defined in: [Producing `void`](./evaluation.md#producing-void), [the `?`
 operator](./operators.md#the--operator), [void
