@@ -1,0 +1,131 @@
+#
+# A forwarder as the callable a built-in method calls (an array's, a
+# record's, a string's, or a `blob`'s `map`, `filter`, or `forEach`, and a
+# template's `array` keyword's `map`): the method calls it as a call does,
+# by sending it `op ()`, so each call is a cross-vat call of the function it
+# stands for. A forwarder answers every method but those every object has,
+# so it is never refused as a callable: one for an object which cannot be
+# called is the error of that object's call, made again in the calling vat,
+# and only once the method calls it.
+#
+
+child.flan:
+fn child(source, ?grant) {
+  const program = ((source.type == @string)
+    ? dataFormats.flanCode.parse(source)
+    : source)
+  const v = vats.make(program)
+  => grant? ? v.init(grant) : v.init()
+}
+--
+
+read.flan:
+fn read(path) => dataFormats.flanCode.read(fileSystem.openRead(path))
+--
+
+callbacksChild.flan:
+class Plain {}
+let seen = []
+fn main() => {
+  note:  fn (i, x) { seen = seen.append([i, x]) },
+  odd:   fn (-, x) => (x % 2) == 1,
+  plain: new Plain(),
+  seen:  fn () => seen,
+  shout: fn (-, c) => (c == "a") ? "A" : c,
+  twice: fn (-, x) => x * 2
+}
+--
+
+callbacks.flan:
+const r = child(read("callbacksChild.flan"))
+const twice = r[@twice]
+const odd = r[@odd]
+const note = r[@note]
+[1, 2].forEach(note)
+{ a: 3 }.forEach(note)
+"b".forEach(note)
+#0x[04].forEach(note)
+=> {
+  arrayFilter:  [1, 2, 3].filter(odd),
+  arrayMap:     [1, 2].map(twice),
+  blobMap:      #0x[0102].map(twice),
+  class:        twice.class.name,
+  recordFilter: { a: 1, b: 2 }.filter(odd),
+  recordMap:    { a: 1, b: 2 }.map(twice),
+  seen:         r[@seen](),
+  stringMap:    "abc".map(r[@shout]),
+  template:     `${[1, 2], array: { map: twice, sep: ", " }}`
+}
+--
+
+$ flan --eval "$(cat child.flan read.flan callbacks.flan)"
+{
+  arrayFilter: [
+    1,
+    3
+  ],
+  arrayMap: [
+    2,
+    4
+  ],
+  blobMap: #0x[0204],
+  class: @Forwarder,
+  recordFilter: {
+    a: 1
+  },
+  recordMap: {
+    a: 2,
+    b: 4
+  },
+  seen: [
+    [
+      0,
+      1
+    ],
+    [
+      1,
+      2
+    ],
+    [
+      @a,
+      3
+    ],
+    [
+      0,
+      "b"
+    ],
+    [
+      0,
+      4
+    ]
+  ],
+  stringMap: "Abc",
+  template: "2, 4"
+}
+--
+
+notCallable.flan:
+const r = child(read("callbacksChild.flan"))
+const plain = r[@plain]
+=> [
+  plain.class.name,
+  [].map(plain),
+  try { => [1].map(plain) } catch (e) { => [e.problem, errors.messageOf(e)] },
+  try { => { a: 1 }.forEach(plain) } catch (e) { => e.problem.tag }
+]
+--
+
+$ flan --eval "$(cat child.flan read.flan notCallable.flan)"
+[
+  @Forwarder,
+  [],
+  [
+    #core.problem.ObjectLacksMethod@1 {
+      form: @call,
+      object: @Plain
+    },
+    "Cannot call `Plain`: it has no method `op ()`."
+  ],
+  @core.problem.ObjectLacksMethod@1
+]
+--

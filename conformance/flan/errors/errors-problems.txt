@@ -52,7 +52,7 @@ $ fvi --no-read --write-format=compact --load-from=values.flan
 [#core.problem.SliceStartNegative@1{start:-1},"Slice start must not be negative; got `-1`."]
 [#core.problem.SliceEndBeforeStart@1{end:0,start:1},"Slice end must not be less than its start (`1`); got `0`."]
 [#core.problem.ArgWrongType@1{callee:@method,expected:[@symbol],index:1,name:@hash,type:@string},"Argument 1 of `.hash()` must be a value of type `symbol`; got `string`."]
-[#core.problem.ArgWrongClass@1{callee:@method,expectedClass:@Function,index:1,name:@forEach,type:@int},"Argument 1 of `.forEach()` must be an object of class `Function`; got a value of type `int`."]
+[#core.problem.NotCallable@1{type:@int},"Cannot call a value of type `int`."]
 [#core.problem.ArgNegative@1{callee:@method,index:1,name:@emptyArray,value:-1},"Argument 1 of `.emptyArray()` must not be negative; got `-1`."]
 [#core.problem.ArgOutOfRange@1{callee:@method,index:1,max:255,min:0,name:@locate,value:256},"Argument 1 of `.locate()` must be from 0 to 255; got `256`."]
 [#core.problem.ArgWrongValue@1{actual:"a `string` of 2 code points",callee:@method,expected:"a one-code-point `string`",index:1,name:@startsWith},"Argument 1 of `.startsWith()` must be a one-code-point `string`; got a `string` of 2 code points."]
@@ -202,6 +202,7 @@ fn caught(thunk) {
 }
 
 caught(fn () => json.write(stdout, 1))
+caught(fn () => json.write(5, 1))
 caught(fn () => fval1.write(stdout, intrinsics.iota()))
 caught(fn () => fvj1.write(stdout, intrinsics.iota()))
 caught(fn () => fval1.write(stdout, json))
@@ -226,6 +227,7 @@ caught(fn () => stdout.printStr("\u{d800}"))
 
 $ fvi --no-read --write-format=compact --load-from=io.flan
 [#core.problem.TypeNotWritable@1{format:@json,type:@int},"Cannot write a value of type `int` as JSON."]
+[#core.problem.ArgWrongClass@1{callee:@method,expectedClass:@OutputStream,index:1,name:@write,type:@int},"Argument 1 of `.write()` must be an object of class `OutputStream`; got a value of type `int`."]
 [#core.problem.TypeNotWritable@1{format:@fval1,type:@iota},"Cannot write a value of type `iota` as FVAL1."]
 [#core.problem.TypeNotWritable@1{format:@fvj1,type:@iota},"Cannot write a value of type `iota` as FVJ1."]
 [#core.problem.TagNotWritable@1{format:@fval1,kind:@pickle,tag:@core.DataFormat},"Cannot write the pickle tag `core.DataFormat` as FVAL1."]

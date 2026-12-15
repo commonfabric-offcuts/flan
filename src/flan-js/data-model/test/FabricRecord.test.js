@@ -378,10 +378,9 @@ describe('`forEach`', () => {
     expect(calls).toStrictEqual([['a', 1n], ['b', 2n]]);
   });
 
-  test('throws a runtime error for an argument that is not a function', () => {
+  test('throws a runtime error for an argument that cannot be called', () => {
     expect(() => rec(['a', 1])._model_forEach(str('f'))).toThrow(
-      new FlanRuntimeError('Argument 1 of `.forEach()` must be an object'
-        + ' of class `Function`; got a value of type `string`.'));
+      'Cannot call a value of type `string`.');
   });
 });
 
@@ -440,10 +439,9 @@ describe('the model method `map`', () => {
       .toBe(record);
   });
 
-  test('rejects an argument that is not a function', () => {
+  test('rejects an argument that cannot be called', () => {
     expect(() => record._model_map(new FabricString('f'))).toThrow(
-      new FlanRuntimeError('Argument 1 of `.map()` must be an object'
-        + ' of class `Function`; got a value of type `string`.'));
+      'Cannot call a value of type `string`.');
   });
 });
 
@@ -500,9 +498,8 @@ describe('the model method `filter`', () => {
         + ' `.filter()` must be a `boolean`; got `void`.'));
   });
 
-  test('rejects an argument that is not a function', () => {
+  test('rejects an argument that cannot be called', () => {
     expect(() => record._model_filter(new FabricString('f'))).toThrow(
-      new FlanRuntimeError('Argument 1 of `.filter()` must be an object'
-        + ' of class `Function`; got a value of type `string`.'));
+      'Cannot call a value of type `string`.');
   });
 });

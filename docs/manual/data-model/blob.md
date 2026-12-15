@@ -210,7 +210,7 @@ Whether this blob ends with the bytes of the given blob. Every blob ends with
 ### `.forEach()`
 
 ```
-.forEach(function :: Function) :: void
+.forEach(function :: Callable) :: void
 ```
 
 Calls the function once for each byte, in order, with two arguments: the
@@ -273,7 +273,7 @@ starting at or before `from:`, or `void` where there is none.
 ### `.map()`
 
 ```
-.map(function :: Function) :: Blob
+.map(function :: Callable) :: Blob
 ```
 
 A blob of the results of calling the function as `forEach` does, each result

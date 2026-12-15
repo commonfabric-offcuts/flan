@@ -267,7 +267,10 @@ stands for it there is the receiving vat's own:
   its methods: `f + 1`, `f as C`, `x as f`, and `x instanceof f`): the
   object's method, called in the object's own vat, synchronously, its
   arguments crossing into that vat and its result back, as here. An `iota`
-  the method makes is of the object's vat.
+  the method makes is of the object's vat. So a forwarder for a function
+  is a [callable](./function.md#callables) like the function, which a
+  built-in method that calls what it is given (`[1, 2].map(f)`) calls
+  across the vats in the same way.
 * **Any other `iota`** crosses as a stand-in: an `iota` of the receiving
   vat's own, named as the original is.
 

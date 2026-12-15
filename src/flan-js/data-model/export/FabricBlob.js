@@ -3,8 +3,8 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
 import { FabricBoolean } from '#x/FabricBoolean';
-import { FabricFunction } from '#x/FabricFunction';
 import { FabricInt } from '#x/FabricInt';
+import { FabricObject } from '#x/FabricObject';
 
 /**
  * A `FabricValue` of type `blob`: an ordered sequence of bytes. The
@@ -150,23 +150,23 @@ export class FabricBlob extends BaseFabricValue {
   }
 
   /**
-   * The method `forEach`: calls the given function once for each byte, in
-   * order of index, with two arguments, the index and the byte (both
-   * `int`s). The function is called as any call is (see
-   * `FabricFunction.call()`), so it must take two arguments, and an escape
-   * from it (such as `break`) passes through. The result is `void`.
+   * The method `forEach`: calls the given function once for each byte, in order
+   * of index, with two arguments, the index and the byte (both `int`s). The
+   * function is called as any call is (see `FabricObject.callerForArg()`), so
+   * it must take two arguments, and an escape from it (such as `break`) passes
+   * through. The result is `void`.
    *
    * @param {BaseFabricValue} fn The function.
    * @returns {null} `null`, for `void`.
-   * @throws {FlanRuntimeError} Thrown if `fn` is not a function, or by a
+   * @throws {FlanRuntimeError} Thrown if `fn` cannot be called, or by a
    *   call of it.
    */
   _model_forEach(fn) {
-    const func  = FabricFunction.mustBeFunctionArg('forEach', 1, fn);
+    const call  = FabricObject.callerForArg('forEach', 1, fn);
     const bytes = this.#bytes;
 
     for (let i = 0; i < bytes.length; i++) {
-      func.call([FabricInt.from(i), FabricInt.from(bytes[i])]);
+      call([FabricInt.from(i), FabricInt.from(bytes[i])]);
     }
 
     return null;
@@ -190,28 +190,28 @@ export class FabricBlob extends BaseFabricValue {
   }
 
   /**
-   * The method `map`: makes a blob of the results of calling the given
-   * function once for each byte, in order of index, with two arguments, the
-   * index and the byte (both `int`s). Each result must be an `int` from 0 to
-   * 255, which takes its byte's place; `void` and anything else are errors.
-   * The function is called as any call is (see `FabricFunction.call()`), and
-   * an escape from it passes through. Where every result is the byte it was
-   * called with, the result is this blob, not a copy.
+   * The method `map`: makes a blob of the results of calling the given function
+   * once for each byte, in order of index, with two arguments, the index and
+   * the byte (both `int`s). Each result must be an `int` from 0 to 255, which
+   * takes its byte's place; `void` and anything else are errors. The function
+   * is called as any call is (see `FabricObject.callerForArg()`), and an escape
+   * from it passes through. Where every result is the byte it was called with,
+   * the result is this blob, not a copy.
    *
    * @param {BaseFabricValue} fn The function.
    * @returns {FabricBlob} The blob.
-   * @throws {FlanRuntimeError} Thrown if `fn` is not a function, if a
+   * @throws {FlanRuntimeError} Thrown if `fn` cannot be called, if a
    *   result is not an `int` from 0 to 255, or by a call of it.
    */
   _model_map(fn) {
-    const func    = FabricFunction.mustBeFunctionArg('map', 1, fn);
+    const call    = FabricObject.callerForArg('map', 1, fn);
     const bytes   = this.#bytes;
     const result  = new Uint8Array(bytes.length);
     let   changed = false;
 
     for (let i = 0; i < bytes.length; i++) {
       const byte = FabricBlob.#byteResult(
-        func.call([FabricInt.from(i), FabricInt.from(bytes[i])]));
+        call([FabricInt.from(i), FabricInt.from(bytes[i])]));
 
       result[i] = byte;
       changed ||= (byte !== bytes[i]);
