@@ -234,7 +234,7 @@ Defined in: [The search methods](../data-model/README.md#the-search-methods).
 * A string is written in double quotes, `"..."`, as in JSON. A code point
   is escaped as `\u{41}`, never `\u0041` or `\x41`, and `\e` is the escape
   character. A multi-line string is written between runs of three or more
-  quotes, as in Swift.
+  quotes, after Swift's multi-line strings.
 * A string is measured and indexed by code point: `.length` is its number
   of code points, and `[i]` its code point at index `i`, as a string,
   where JavaScript counts UTF-16 code units.
@@ -365,7 +365,8 @@ Defined in: [Declarations and assignments](./declarations.md).
 
 JavaScript tools may warn of a variable which is never read. In Flan, a
 binding which is never read is an error, found before the program runs; one
-unused on purpose is marked `unused` (`fn (unused i, v) => v`).
+unused on purpose is marked `unused`
+(`fn onClick(unused event) { count += 1 }`).
 
 Why: a binding which is never read is almost always a mistake, so it is
 an error. The mark is a word rather than a change of name (such as a
