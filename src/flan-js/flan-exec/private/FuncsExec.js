@@ -1,70 +1,67 @@
 import { FlanRuntimeError } from '@this/error';
 
+import { ExecFrame } from '#p/ExecFrame';
 import { PendingVariables } from '#p/PendingVariables';
 
+/** @typedef {import('#p/ClassExec').ClassExec} ClassExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/FunctionExec').FunctionExec} FunctionExec */
-
-/** @typedef {import('#p/ClassExec').ClassExec} ClassExec */
-
 /**
  * @typedef {FunctionExec|ClassExec} DefinitionExec
  * A definition of a block's `funcs`, translated: a function statement's, or
  * a class statement's.
  */
-/** @typedef {import('#p/FunctionExec').FunctionScope} FunctionScope */
-/** @typedef {import('#p/Environment').Environment} Environment */
 
 /**
  * The executable form of a block's `funcs`: what making them does, which is
- * to make each of its functions, in order, and then bind all their names
- * together, with `letrec` semantics: every function closes over the one
- * environment which binds them all (the environment they are made in, plus
- * those bindings), so that each can call any of them, itself included. One of
- * the internal objects that `Translator` makes from a parsed program or
- * expression; the block which holds one evaluates what follows in the
- * environment {@link #bind} gives.
+ * to make each definition in order and bind all their names together into
+ * `frame.locals` with `letrec` semantics.
  *
- * A class with a superclass evaluates its superclass expression as it is
- * made, in order: in the scope as it is then, which binds the names of the
- * definitions before it, and in which a name of the run's not yet made (the
- * class's own among them) is an error to read (see
- * `PendingVariables.definitions()`). So a class's superclass in the same
- * run comes before it.
- *
- * A class with a static side has it set up once all the names are bound,
- * so that its static code sees them all, the class's own included: first
- * every such class's static methods and helper functions, and then, class
- * by class in order, the static constructors (see `ClassExec`).
+ * * **Function-only runs** (no classes): no user code runs while the
+ *   functions are created. Each function gets a direct local slot in
+ *   `frame.locals` with no `Variable` cell. We create every `FabricFunction`
+ *   with its flat capture array first, store each into `frame.locals`, and
+ *   then populate every function's capture array from the complete frame.
+ * * **Runs containing a class**: a class evaluates its superclass expression
+ *   in the run's scope while later definitions have not yet been evaluated.
+ *   Each definition in the run uses a `Variable` cell registered with
+ *   `PendingVariables` before the loop and settled (in a `finally` block) as
+ *   each definition is evaluated. Once all definitions are bound, every
+ *   class's static side is set up and then its static constructors run in
+ *   order.
  */
 export class FuncsExec {
-  /** @type {ReadonlyArray<DefinitionExec>} The functions, translated. */
+  /** @type {ReadonlyArray<DefinitionExec>} The definitions, translated. */
   #functions;
+
+  /**
+   * @type {ReadonlyArray<number>} Local slot indices in `frame.locals`,
+   * parallel to {@link #functions}.
+   */
+  #slots;
+
+  /** @type {boolean} Whether any definition in this run is a class. */
+  #hasClasses;
 
   /** @type {?FlanSpan} The span to report errors with. */
   #span;
 
   /**
-   * @type {ReadonlyArray<number>} The indexes in {@link #functions} of the
-   * classes with a static side to set up.
-   */
-  #classSides;
-
-  /**
    * Constructs an instance.
    *
    * @param {ReadonlyArray<DefinitionExec>} functions The functions (and
-   *   classes), translated, each
-   *   with a name, no two with the same one.
+   *   classes), translated, each with a name, no two with the same one.
+   * @param {ReadonlyArray<number>} slots Their local slot indices in
+   *   `frame.locals`, parallel to `functions`.
+   * @param {boolean} hasClasses Whether any definition is a class.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
    */
-  constructor(functions, span) {
+  constructor(functions, slots, hasClasses, span) {
     this.#functions  = Object.freeze([...functions]);
+    this.#slots      = Object.freeze([...slots]);
+    this.#hasClasses = hasClasses;
     this.#span       = span;
-    this.#classSides = Object.freeze(this.#functions
-      .map((f, i) => ((/** @type {*} */ (f)).hasClassSide === true) ? i : -1)
-      .filter((i) => (i >= 0)));
     Object.freeze(this);
   }
 
@@ -73,98 +70,120 @@ export class FuncsExec {
     return this.#functions.map((f) => /** @type {string} */ (f.name));
   }
 
+  /** @returns {ReadonlyArray<number>} The local slot indices. */
+  get slots() {
+    return this.#slots;
+  }
+
   /**
-   * Makes the functions and binds their names.
+   * Makes the definitions and stores them into `frame.locals`.
    *
-   * @param {Environment} env The environment they are made in, which must be
-   *   of a vat.
-   * @returns {Environment} That environment with the functions' names
-   *   bound, for what follows them.
+   * @param {ExecFrame} frame The activation frame, which must be of a vat.
    */
-  bind(env) {
-    /** @type {FunctionScope} */
-    const scope  = { env: null };
-    let   result = env;
-
+  bind(frame) {
     try {
-      const functions = this.#functions;
-
-      for (let i = 0; i < functions.length; i++) {
-        const f = functions[i];
-
-        result = result.with(/** @type {string} */ (f.name),
-          ((/** @type {*} */ (f)).hasSuperclass === true)
-            ? this.#makeAfterSuperclass(f, i, env, result, scope)
-            : f.makeFunction(env, scope));
-      }
-
-      scope.env = result;
-
-      if (this.#classSides.length !== 0) {
-        this.#setUpClassSides(result);
+      if (!this.#hasClasses) {
+        this.#bindFunctionsOnly(frame);
+      } else {
+        this.#bindWithClasses(frame);
       }
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#span);
     }
-
-    return result;
   }
 
   /**
-   * Makes a class with a superclass (see the class's doc), whose superclass
-   * expression is evaluated as it is made: with the scope its run's code
-   * runs in being, for now, the names made so far, and the rest pending.
+   * Two-pass binding for a function-only run (no `Variable` cells).
    *
-   * @param {DefinitionExec} f The class.
-   * @param {number} index Its index in the run.
-   * @param {Environment} env The environment the run is made in.
-   * @param {Environment} made That environment, with the names made so far.
-   * @param {FunctionScope} scope The scope the run's code runs in.
-   * @returns {*} The class.
+   * @param {ExecFrame} frame The activation frame.
    */
-  #makeAfterSuperclass(f, index, env, made, scope) {
-    const names     = this.names.slice(index);
-    const variables = PendingVariables.definitions(names);
-    let   provision = made;
+  #bindFunctionsOnly(frame) {
+    const defs          = this.#functions;
+    const slots         = this.#slots;
+    const locals        = frame.locals;
+    const captureArrays = new Array(defs.length);
 
-    for (const [i, name] of names.entries()) {
-      provision = provision.withVariable(name, variables[i]);
+    for (let i = 0; i < defs.length; i++) {
+      const fn    = /** @type {FunctionExec} */ (defs[i]);
+      const specs = fn.captureSpecs;
+      const caps  = (specs.length === 0)
+        ? /** @type {Array<*>} */ (/** @type {*} */ (ExecFrame.EMPTY))
+        : new Array(specs.length);
+
+      captureArrays[i] = caps;
+      locals[slots[i]] = fn.makeFunction(frame, caps);
     }
 
-    scope.env = provision;
+    for (let i = 0; i < defs.length; i++) {
+      const specs = /** @type {FunctionExec} */ (defs[i]).captureSpecs;
+
+      if (specs.length !== 0) {
+        ExecFrame.fillCaptures(captureArrays[i], frame, specs);
+      }
+    }
+  }
+
+  /**
+   * Cell-based binding for a run containing one or more classes, enforcing
+   * `DefinitionNotEvaluated` during superclass evaluation and setting up
+   * static sides once all definitions in the run are bound.
+   *
+   * @param {ExecFrame} frame The activation frame.
+   */
+  #bindWithClasses(frame) {
+    const defs   = this.#functions;
+    const slots  = this.#slots;
+    const locals = frame.locals;
+    const cells  = PendingVariables.definitions(this.names);
+
+    for (let i = 0; i < defs.length; i++) {
+      locals[slots[i]] = cells[i];
+    }
+
+    /**
+     * @type {Array<{ cls: ClassExec, value: *, captures: Array<*> }>}
+     */
+    const classSides = [];
 
     try {
-      return f.makeFunction(env, scope);
+      for (let i = 0; i < defs.length; i++) {
+        const def = defs[i];
+        let   value;
+
+        if ((/** @type {*} */ (def)).hasClassSide === true) {
+          const clsExec = /** @type {ClassExec} */ (def);
+          const made    = clsExec.makeClass(frame);
+
+          value = made.cls;
+          classSides.push({ cls: clsExec, value, captures: made.captures });
+        } else {
+          value = /** @type {FunctionExec} */ (def).makeFunction(frame);
+        }
+
+        PendingVariables.settle(cells[i]);
+        cells[i].value = value;
+      }
+
+      if (classSides.length !== 0) {
+        /** @type {Array<() => void>} */
+        const inits = [];
+
+        for (const { cls, value, captures } of classSides) {
+          const init = cls.setUpClassSide(value, captures, frame.iotaFactory);
+
+          if (init !== null) {
+            inits.push(init);
+          }
+        }
+
+        for (const init of inits) {
+          init();
+        }
+      }
     } finally {
-      for (const variable of variables) {
-        PendingVariables.settle(variable);
+      for (const cell of cells) {
+        PendingVariables.settle(cell);
       }
-      scope.env = null;
-    }
-  }
-
-  /**
-   * Sets up the static sides of the classes which have them, once all the
-   * names are bound: each one's static methods and helper functions, and
-   * then each one's static constructor.
-   *
-   * @param {Environment} env The environment the names are bound in.
-   */
-  #setUpClassSides(env) {
-    /** @type {Array<() => void>} */
-    const inits = [];
-
-    for (const i of this.#classSides) {
-      const cls  = /** @type {ClassExec} */ (this.#functions[i]);
-      const init = cls.setUpClassSide(env.lookup(cls.name), env);
-
-      if (init !== null) {
-        inits.push(init);
-      }
-    }
-
-    for (const init of inits) {
-      init();
     }
   }
 

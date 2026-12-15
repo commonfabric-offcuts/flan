@@ -8,7 +8,7 @@ import { MethodCaller } from '#p/MethodCaller';
 /** @typedef {import('@this/data-model').FabricMessage} FabricMessage */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * @type {{ top: *, callSite: * }} The state of the chain of activations (see
@@ -65,28 +65,28 @@ export class SendExec {
   }
 
   /**
-   * Evaluates this call in the given environment. A runtime error carries the
+   * Evaluates this call in the given frame. A runtime error carries the
    * span of the innermost node which has one (see
    * `FlanRuntimeError.withSpan()`): of the target or the message if one of
    * those failed, or of the message if it is not a `message`; and otherwise
    * this call's.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} The result, or `null` if the method produces
    *   `void`.
    * @throws {FlanRuntimeError} Thrown if the target or the message fails,
    *   either produces `void`, the message is not a `message`, the receiver
    *   lacks the method, the count is wrong, or the method fails.
    */
-  evaluateElseNull(env) {
+  evaluateElseNull(frame) {
     try {
-      const receiver = this.#target.evaluateElseNull(env);
+      const receiver = this.#target.evaluateElseNull(frame);
 
       if (receiver === null) {
         throw FlanRuntimeError.voidFor(SendExec.#RECEIVER_USE);
       }
 
-      const message  = this.#messageOf(env);
+      const message  = this.#messageOf(frame);
       const caller   = new MethodCaller(message.name.string);
       const args     = [];
       const items    = message.args.items();
@@ -106,14 +106,14 @@ export class SendExec {
   /**
    * Evaluates the message, which must be a `message`.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {FabricMessage} The message.
    * @throws {FlanRuntimeError} Thrown if the message's expression fails,
    *   produces `void`, or produces a value of another type.
    */
-  #messageOf(env) {
+  #messageOf(frame) {
     const exec  = this.#message;
-    const value = exec.evaluateElseNull(env);
+    const value = exec.evaluateElseNull(frame);
 
     if (value === null) {
       throw FlanRuntimeError.withSpan(
