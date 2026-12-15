@@ -73,8 +73,8 @@ describe('Fid1', () => {
   test.each`
     section   | value                                                            | expected
     ${'7.1'}  | ${FabricNull.INSTANCE}                                           | ${'20'}
-    ${'7.2'}  | ${BaseFabricValue.classForTypeName('boolean').from(true)}        | ${'22 01'}
-    ${'7.3'}  | ${BaseFabricValue.classForTypeName('boolean').from(false)}       | ${'22 00'}
+    ${'7.2'}  | ${FabricBoolean.TRUE}                                            | ${'22 01'}
+    ${'7.3'}  | ${FabricBoolean.FALSE}                                           | ${'22 00'}
     ${'7.4'}  | ${float(42)}                                                     | ${'23 40 45 00 00 00 00 00 00'}
     ${'7.5'}  | ${float(0)}                                                      | ${'23 00 00 00 00 00 00 00 00'}
     ${'7.5'}  | ${float(-0)}                                                     | ${'23 80 00 00 00 00 00 00 00'}

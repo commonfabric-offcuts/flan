@@ -40,8 +40,8 @@ import { SYSTEM_FLAN_PROGRAMS } from '#generated/programs';
  * (`options`) included, and nothing else; a vat of system Flan, so that its
  * program may import the `sys:` sources.
  *
- * This is the interim loading of system Flan; `import` (the backlog's
- * BL-102) is to bind the same modules' exports for programs.
+ * This is how JavaScript reaches system Flan; a system program reaches the
+ * same modules' exports with `import`, as the `sys:` sources.
  */
 export class SystemFlan {
   // @defaultConstructor

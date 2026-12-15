@@ -10,6 +10,13 @@
 # * When a pull request into `main` is given the label `bench`: that pull
 #   request, as above.
 #
+# By default it benches the reading and writing of the data formats, FVJ1
+# and JSON, then FVAL1 (`fvi`'s per-value loop over FVAL1 included), which
+# "Benchmarking" in `docs/development/building.md` calls what matters most.
+# Each filter names its cases closely enough to leave out the memory cases
+# of one long token (`long-token/...`), whose names hold the formats' names
+# too.
+#
 # The comparison goes to the run's summary, and, for a pull request, to a
 # comment on it, which a job of its own posts, so that the job which builds
 # and runs the change's code holds no write permission.
@@ -41,7 +48,7 @@ on:
           Which cases, as `scripts/dev-bench --only` takes them, several
           separated by commas.
         type: string
-        default: fvi-,lang-
+        default: fvj1/,fvj1-read,json-compact,json-indented,json-read,fval1-compact,fval1-indented,fval1-read,fvi-incremental
       rounds:
         description: The number of rounds (`scripts/dev-bench --rounds`).
         type: string
@@ -172,7 +179,7 @@ jobs:
 
       - name: Bench
         env:
-          ONLY: ${{ inputs.only || 'fvi-,lang-' }}
+          ONLY: ${{ inputs.only || 'fvj1/,fvj1-read,json-compact,json-indented,json-read,fval1-compact,fval1-indented,fval1-read,fvi-incremental' }}
           ROUNDS: ${{ inputs.rounds || '3' }}
           HEAD_SHA: ${{ steps.base.outputs.head }}
           BASE_REF: ${{ steps.base.outputs.ref }}

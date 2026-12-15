@@ -166,7 +166,10 @@ export class BaseFabricValue {
    * of {@link BaseFabricValue.typeNames}.
    */
   get typeName() {
-    return this.constructor.TYPE_NAME;
+    const cls = /** @type {typeof BaseFabricValue} */ (this.constructor);
+
+    // Every instance is of a concrete subclass, whose `TYPE_NAME` is set.
+    return /** @type {string} */ (cls.TYPE_NAME);
   }
 
   /**

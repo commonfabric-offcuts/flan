@@ -90,6 +90,7 @@ describe('BaseFabricValue', () => {
   });
 
   test('unsupported model getters throw runtime errors', () => {
+    /** @type {Array<[BaseFabricValue, Array<string>]>} */
     const cases = [
       [int(1),   ['blob', 'displayWidth', 'length', 'payload', 'size', 'string', 'tag', 'value']],
       [str('x'), ['blob', 'payload', 'string', 'tag', 'value']],
