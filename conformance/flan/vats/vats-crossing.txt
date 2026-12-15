@@ -257,6 +257,59 @@ $ flan --eval "$(cat child.flan read.flan fileStream.flan)"
 --
 
 #
+# A stream made again is closed with its original: closing either closes
+# both, and so does ending the vat which opened the file; a later write or
+# read through the other is the error of a closed stream.
+#
+
+closeChild.flan:
+fn main() => fn (s) { s.close() }
+--
+
+closeOutput.flan:
+const out = fileSystem.openWrite("closed.txt")
+child(read("closeChild.flan"))(out)
+=> try { out.printStr("late") } catch (e) { => errors.messageOf(e) }
+--
+
+$ flan --eval "$(cat child.flan read.flan closeOutput.flan)"
+"Cannot write to `closed.txt`: it is closed."
+--
+
+readChild.flan:
+fn main() => fn (s) => try { s.readAll() } catch (e) { => e.problem }
+--
+
+closeInput.flan:
+const in = fileSystem.openRead("closeChild.flan")
+const f = child(read("readChild.flan"))
+in.close()
+=> f(in)
+--
+
+$ flan --eval "$(cat child.flan read.flan closeInput.flan)"
+#core.problem.StreamClosed@1 {
+  kind: @input,
+  object: @closeChild.flan
+}
+--
+
+openerChild.flan:
+=> fn () => fileSystem.openWrite("opened.txt")
+--
+
+endOpener.flan:
+const v = vats.make(read("openerChild.flan"))
+const out = v.init({ :fileSystem })()
+v.end()
+=> try { out.printStr("late") } catch (e) { => errors.messageOf(e) }
+--
+
+$ flan --eval "$(cat read.flan endOpener.flan)"
+"Cannot write to `opened.txt`: it is closed."
+--
+
+#
 # An exit breaker crosses as a forwarder, as any other object does: a vat
 # which passes its own `exit` lets the receiver end it, and a call of the
 # forwarder's `break` ends the vat whose `exit` it is (here, the whole run).

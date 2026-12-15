@@ -224,6 +224,36 @@ describe('VatMaker', () => {
     expect(held.sequence < 0n).toBe(true);
   });
 
+  test('closes a stream made again with its original, either way', () => {
+    const from    = VatSides.of(new IotaFactory());
+    const to      = VatSides.of(new IotaFactory());
+    let   closes  = 0;
+    const made    = () => new FabricOutputStream(from.iotaFactory.makeIota(),
+      { printStr: () => null, printValue: () => null,
+        close: () => { closes++; } });
+    const write   = (/** @type {*} */ stream) =>
+      problemOf(() => stream._model_printStr(FabricString.from('x')));
+
+    const first = made();
+    const again = /** @type {*} */ (VatSides.cross(first, from, to));
+
+    expect(again).not.toBe(first);
+    again.close();
+    expect([first.closed, closes, write(first)])
+      .toStrictEqual([true, 1, 'StreamClosed']);
+    first.close();
+    expect(closes).toBe(1);
+
+    const second    = made();
+    const secondToo = /** @type {*} */ (VatSides.cross(second, from, to));
+
+    second.close();
+    expect([secondToo.closed, closes, write(secondToo)])
+      .toStrictEqual([true, 2, 'StreamClosed']);
+    secondToo.close();
+    expect(closes).toBe(2);
+  });
+
   test('ends the vat on an error which ends the run', () => {
     const { face } = make('fn main() => fn () => 1 << 600000');
 

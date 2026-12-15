@@ -236,7 +236,9 @@ stands for it there is the receiving vat's own:
   a buffer of its own, so which bytes each one's reads get is not
   specified. That sharing is for now, and meant to go: once cross-vat calls
   are messages, a stream made again is to read through the vat holding the
-  original.
+  original. A stream made again is closed with its original: closing
+  either one (or ending the vat which opened the file) closes both, and a
+  later read or write through the other is the error of a closed stream.
 * **The standard streams**, `stdin`, `stdout`, and `stderr`, cross as
   themselves: the one sharing of an object between vats, also for now, and
   meant to go in the same way. So `stdin`'s reads in either vat take from
