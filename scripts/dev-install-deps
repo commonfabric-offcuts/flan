@@ -34,9 +34,10 @@
 # * The crates of the Rust workspace (`--rust`, `--wasm`), for every target,
 #   at the versions its `Cargo.lock` pins, into Cargo's cache.
 # * The editor tooling's `npm` tree (`--editors`), `out/editors`, installed
-#   as the others are; and the Tree-sitter CLI (`tree-sitter`) in it, which
-#   the pinned `tree-sitter-cli` package's own install script downloads, run
-#   explicitly.
+#   as the others are; and the Tree-sitter CLI (`tree-sitter`) in it: the
+#   binary of the pinned `tree-sitter-cli` package's version, downloaded from
+#   the Tree-sitter project's GitHub release and checked against the SHA-256
+#   in source (`src/tester/build/TreeSitterCliRelease.js`).
 #
 # First, it reports the system tools of the scopes, as
 # `scripts/dev-check-prerequisites` does. With `--prerequisites`, it installs
@@ -198,7 +199,8 @@ function item-command {
             echo 'cd src/flan-rust && cargo --locked fetch'
             ;;
         tree-sitter)
-            echo 'cd out/editors/node_modules/tree-sitter-cli && node install.js'
+            echo 'node src/tester/build/tree-sitter-cli.js --fetch' \
+                'out/editors/node_modules/tree-sitter-cli'
             ;;
     esac
 }

@@ -1417,15 +1417,18 @@ function install-playwright-chromium {
 # The Tree-sitter CLI
 #
 # The editor tooling's `npm` tree pins the `tree-sitter-cli` package, whose
-# version is the CLI's. The package holds no binary: its install script,
-# `install.js`, downloads the one for the platform from the Tree-sitter
-# project's release of that version, into the package's directory. Since no
-# install script runs during an `npm` install (`--ignore-scripts`), the
-# install step runs that one explicitly, as it fetches Playwright's browser.
+# version is the CLI's. The package holds no binary: its install script
+# downloads the one for the platform from the Tree-sitter project's release
+# of that version, and checks nothing. That script is not run (no install
+# script is; see "`npm` dependency trees" above); in its place, the install
+# step downloads the same asset with `src/tester/build/tree-sitter-cli.js`,
+# which checks it against the SHA-256 in source
+# (`src/tester/build/TreeSitterCliRelease.js`), as the standalone build's Node
+# is checked.
 #
 
-# The installed `tree-sitter-cli` package, and the CLI binary that its install
-# script puts there. The editor tooling runs the binary directly (not the
+# The installed `tree-sitter-cli` package, and the CLI binary that the install
+# step puts there. The editor tooling runs the binary directly (not the
 # package's `cli.js`, which only starts it).
 treeSitterCliDir="${outDir}/editors/node_modules/tree-sitter-cli"
 treeSitterCli="${treeSitterCliDir}/tree-sitter"
@@ -1477,15 +1480,16 @@ function require-tree-sitter-cli {
     fi
 }
 
-# Network: downloads the Tree-sitter CLI binary with the installed package's
-# own install script, unless it is in place already. The editor tooling's
-# `npm` tree must be installed.
+# Network: downloads the Tree-sitter CLI binary of the installed package's
+# version, and checks it against the SHA-256 in source, unless it is in place
+# already. The editor tooling's `npm` tree must be installed.
 function install-tree-sitter-cli {
     if tree-sitter-cli-is-installed; then
         return 0
     fi
 
-    (cd "${treeSitterCliDir}" && node install.js)
+    node "${srcDir}/tester/build/tree-sitter-cli.js" --fetch \
+        "${treeSitterCliDir}"
 }
 
 

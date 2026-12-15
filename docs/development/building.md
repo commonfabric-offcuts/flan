@@ -61,7 +61,8 @@ tooling, as options, and with none, act on every scope:
 * `--editors`: The system tools are Node, `npm`, and a C compiler (`cc`).
   The project-local items are the editor tooling's `npm` tree
   (`out/editors`), which pins the `tree-sitter-cli` package, and the
-  Tree-sitter CLI (`tree-sitter`) that the package downloads into it.
+  Tree-sitter CLI (`tree-sitter`) of that package's version, which the
+  install step downloads into it and checks against the SHA-256 in source.
 
 `scripts/lib/dev-common.sh` defines the scopes and the checks, and each
 script states exactly what it needs of them:
@@ -251,16 +252,18 @@ package to run code on the machine of whoever installs it. Three installed
 packages have one. Two do not need it: esbuild's checks its platform binary, and
 `@parcel/watcher`'s (a dependency of Jest's) builds a native module from source
 where no prebuilt one fits; each gets its binary as a platform-specific package
-that the lockfile pins. The third, `tree-sitter-cli`'s (`install.js`), is how
-that package gets its binary at all: it downloads the one for the platform from
-the Tree-sitter project's GitHub release of the package's version. The install
-step runs that one script itself, after installing the tree, as an explicit step
-like the one that fetches Playwright's browser (Playwright has no install
-script). Before the install, `src/tester/build/check-lockfile.js` checks that
-the lockfile was made from the manifest (its root entry declares exactly the
-manifest's ranges), since `npm ci` accepts a lockfile whose versions merely
-satisfy the ranges; if not, the tree is not installed. The install fetches the
-Rust crates with `cargo --locked`, which fails rather than change `Cargo.lock`.
+that the lockfile pins. The third, `tree-sitter-cli`'s, is how that package gets
+its binary at all: it downloads the one for the platform from the Tree-sitter
+project's GitHub release of the package's version, and checks nothing. In its
+place, the install step downloads the same binary itself, after installing the
+tree, and checks it against a SHA-256 in source (see "The Tree-sitter CLI"
+below), as an explicit step like the one that fetches Playwright's browser
+(Playwright has no install script). Before the install,
+`src/tester/build/check-lockfile.js` checks that the lockfile was made from the
+manifest (its root entry declares exactly the manifest's ranges), since `npm ci`
+accepts a lockfile whose versions merely satisfy the ranges; if not, the tree is
+not installed. The install fetches the Rust crates with `cargo --locked`, which
+fails rather than change `Cargo.lock`.
 
 The install leaves copies of the manifest and the lockfile it was made from
 in the tree's `node_modules/` (`.installed-package.json` and
@@ -283,14 +286,17 @@ Updating is the only operation that writes a checked-in lockfile:
   Rust workspace).
 
 Either takes the name of one lockfile to rewrite in place of all of them
-(`--upgrade=lint`, say): an `npm` tree's name, or `cargo`. Either checks
-first that its registry can be reached, and stops at once if it cannot.
-Either reports each lockfile as updated or unchanged and then installs as
-usual. An update resolves the `npm` lockfiles in a scratch directory,
+(`--upgrade=lint`, say): an `npm` tree's name, or `cargo`. Either checks first
+that its registry can be reached, and stops at once if it cannot. Either reports
+each lockfile as updated or unchanged and then installs as usual. An update that
+changes the version of `tree-sitter-cli` that the editor tooling's lockfile pins
+also needs that version's checksums in source; until they are there, the install
+stops at the Tree-sitter CLI with a message saying so (see "The Tree-sitter CLI"
+below). An update resolves the `npm` lockfiles in a scratch directory,
 `out/npm-update/`, with `npm install --package-lock-only`, so a failed update
-leaves the checked-in lockfiles as they were. Commit changed lockfiles with
-the change that needed them; to take only some of an `--upgrade`, restore the
-others with `git checkout`.
+leaves the checked-in lockfiles as they were. Commit changed lockfiles with the
+change that needed them; to take only some of an `--upgrade`, restore the others
+with `git checkout`.
 
 In short:
 
@@ -313,8 +319,8 @@ In short:
   `playwright-core` names, so the test tooling's lockfile pins it.
 * The Tree-sitter CLI: the release whose binary is downloaded is the one of
   the installed `tree-sitter-cli`'s version, so the editor tooling's lockfile
-  pins it. (As with Playwright's Chromium, the downloaded binary is not
-  checked against a checksum in source.)
+  pins it, and the binary is checked against the SHA-256 in source for that
+  version and the platform (see "The Tree-sitter CLI" below).
 * Rust crates: their versions and checksums, in `Cargo.lock`.
 * The Node of the standalone binary: one version, named in source with the
   SHA-256 of its official archive for each platform (see "The Node of the
@@ -326,6 +332,37 @@ In short:
   `stable`), and the WASM tooling. `scripts/dev-check-prerequisites` checks
   that each is at least the oldest version the project supports (see
   "Prerequisites"), and so does every dev script that uses one.
+
+### The Tree-sitter CLI
+
+The `tree-sitter-cli` package that the editor tooling's lockfile pins holds no
+binary, and its install script, which would download one, is not run (see
+"Installing, checking, and updating" above). `scripts/dev-install-deps`
+downloads the binary for the host from the Tree-sitter project's GitHub release
+of the package's version (the gzipped `tree-sitter-<os>-<arch>.gz` that the
+package's script would fetch), checks it against the SHA-256 that
+`src/tester/build/TreeSitterCliRelease.js` holds for that platform (and against
+nothing fetched with it; a mismatch is an error, and nothing is kept), and puts
+it in the installed package, `out/editors/node_modules/tree-sitter-cli/`
+(`src/tester/build/tree-sitter-cli.js` does this). The checksums cover macOS
+and Linux, each on arm64 and x64, and are of one version, `VERSION` in that
+file, which must be the version the lockfile pins: if it is not, the install
+says so and stops.
+
+To change the version (after `scripts/dev-install-deps --update=editors` or
+`--upgrade=editors` has changed it in the lockfile, or with the range in
+`editors/package.json` changed first):
+
+* Run `node src/tester/build/tree-sitter-cli.js --digests <version>`, which
+  fetches each supported platform's asset of that release, checks that its
+  SHA-256 is the one GitHub lists for the asset in the release, and prints the
+  `VERSION` and `ASSETS` to put in `TreeSitterCliRelease.js`. (The Tree-sitter
+  project publishes no signed checksums, so this checks the download against
+  GitHub's own record of the asset, not against a second source; from then on,
+  as with the lockfiles' integrity hashes, the checked-in values are what every
+  install is held to.)
+* Run `scripts/dev-install-deps --editors`, then the editor tooling's scripts,
+  and commit the lockfile and `TreeSitterCliRelease.js` together.
 
 ## Prerequisites
 
