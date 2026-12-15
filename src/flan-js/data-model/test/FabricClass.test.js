@@ -224,6 +224,53 @@ describe('FabricClass', () => {
       .toBe(FabricBoolean.FALSE);
   });
 
+  test('`accepts` agrees with `op instanceof from`', () => {
+    const { ANY, CLASS, OBJECT, VALUE } = FabricClass;
+    const one = new FabricInt(1n);
+
+    for (const cls of [ANY, CLASS, OBJECT, VALUE]) {
+      for (const item of [one, aFunction, ANY, CLASS.metaclass]) {
+        expect(cls._model_accepts(item))
+          .toBe(cls['_model_op instanceof from'](item));
+      }
+    }
+  });
+
+  test('`assertAccepts` gives `void` for an item it accepts', () => {
+    expect(FabricClass.ANY._model_assertAccepts(aFunction)).toBeNull();
+    expect(FabricClass.VALUE._model_assertAccepts(new FabricInt(1n)))
+      .toBeNull();
+  });
+
+  test('`assertAccepts` throws `NotAccepted` for an item it does not', () => {
+    /** @type {*} */
+    let error = null;
+
+    try {
+      FabricClass.VALUE._model_assertAccepts(aFunction);
+    } catch (e) {
+      error = e;
+    }
+
+    expect(error.problem).toEqual({
+      name:  'NotAccepted',
+      facts: { predicate: 'Value', type: 'object', class: 'Function' }
+    });
+
+    error = null;
+
+    try {
+      FabricClass.OBJECT._model_assertAccepts(new FabricInt(1n));
+    } catch (e) {
+      error = e;
+    }
+
+    expect(error.problem).toEqual({
+      name:  'NotAccepted',
+      facts: { predicate: 'Object', type: 'int', class: null }
+    });
+  });
+
   test('has no method `isInstance` (`op instanceof from` replaces it)', () => {
     expect(/** @type {*} */ (FabricClass.ANY)._model_isInstance)
       .toBeUndefined();
