@@ -115,7 +115,11 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   (`docs/development/building.md`, "Linting", states what each checks):
   * `check-docs.js`: the manual restates code exactly where it quotes it:
     the two default palette texts in `DefaultPalette.js` must appear verbatim
-    in `docs/manual/fvi/fvi-tty.md`.
+    in `docs/manual/fvi/fvi-tty.md`, and the reserved words of
+    `ReservedWords.js` must be those of `docs/manual/flan/grammar.md`'s
+    table.
+  * `check-changelog.js`: `CHANGELOG.md` has a section for released
+    versions only, none for unreleased changes.
   * `check-links.js`: every relative link in the Markdown files resolves,
     anchors included.
   * `check-examples.js`: runs the command examples in the Markdown files

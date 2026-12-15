@@ -656,13 +656,19 @@ coding guidelines), and that the package diagram's source,
 Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors, and the
 same check of each `TODO`.
 
-Docs: four checks over the project's Markdown files (every `*.md` outside
+Docs: five checks over the project's Markdown files (every `*.md` outside
 `out/`), each a script in `src/tester/lint/`:
 
 * `check-docs.js`: the manual quotes code exactly where it does so. The
   default palettes in `src/flan-js/std-tty/export/DefaultPalette.js` are the
   source, and the fenced records in `docs/manual/fvi/fvi-tty.md` must match
-  them byte for byte.
+  them byte for byte; and the reserved words of
+  `src/flan-js/flan-parse/export/ReservedWords.js` must be those of the
+  table in `docs/manual/flan/grammar.md`, in the same order.
+* `check-changelog.js`: every section of `CHANGELOG.md` is a release's,
+  <code>## <i>version</i> (<i>date</i>)</code>: it has no section for
+  unreleased changes (see "Historical records" in the
+  [documentation guidelines](./documentation-guidelines.md#historical-records)).
 * `check-links.js`: every relative link resolves. A link's target must exist,
   relative to the linking file; a directory stands for its `README.md`, which
   must exist; an anchor must be one the target's headings make, by GitHub's

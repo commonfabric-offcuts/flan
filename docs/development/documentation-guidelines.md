@@ -48,7 +48,8 @@ instead.
 The changelog gets an entry when the version number changes, and not before:
 it has no section for unreleased changes. The entry is written then, from the
 commit history since the release before, and lists the half-dozen or so most
-interesting changes, not every change.
+interesting changes, not every change. `scripts/dev-lint --docs` checks that
+every section of the changelog is a release's (`check-changelog.js`).
 
 ## One statement per rule
 
