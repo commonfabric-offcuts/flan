@@ -329,10 +329,12 @@ closed, and the vats it made (the vats it controls) end too, with the
 problem `EndedByController`, and so on at any depth; they stay listed as its
 `.children`, ended. A vat which never ends holds its files until the
 process ends; its controller can end it to release them. An ended vat keeps
-only what reporting it takes (why it ended, and its children), and stays
-listed among its maker's children until its controller reaps it
-(`.reap()`). Nothing reaps one by itself, so a long-lived controller making
-many short-lived vats keeps a growing list unless it reaps them.
+only what reporting it takes (why it ended, and its children), and a
+forwarder in another vat for one of its objects lets go of the object, as a
+call through it raises `VatEnded` anyway. An ended vat stays listed among
+its maker's children until its controller reaps it (`.reap()`). Nothing
+reaps one by itself, so a long-lived controller making many short-lived
+vats keeps a growing list unless it reaps them.
 
 What is uncatchable in a vat is catchable in the vat which made it: the
 erroring vat ends, and whatever has it observes that.

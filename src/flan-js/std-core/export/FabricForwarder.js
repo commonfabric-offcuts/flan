@@ -24,11 +24,12 @@ import { FlanArgError } from '@this/error';
  * method call, a call of it included, is a **cross-vat call**: the method
  * of the object it stands for, called in that object's vat (see
  * {@link #forward}).
+ *
+ * The object it stands for is held not here but by crossing (`VatSides`, in
+ * `@this/flan-exec`), which lets go of it once that object's vat has ended,
+ * so that a forwarder for an object of an ended vat holds nothing of it.
  */
 export class FabricForwarder extends FabricObject {
-  /** @type {BaseFabricValue} The object this stands for, in its own vat. */
-  #origin;
-
   /**
    * @type {*} The vat the object this stands for is of, as the vats' side
    * of crossing knows it; opaque here.
@@ -42,18 +43,17 @@ export class FabricForwarder extends FabricObject {
    * Constructs an instance.
    *
    * @param {FabricIota} iota The forwarder's `iota`, of the vat holding it.
-   * @param {BaseFabricValue} origin The object it stands for.
-   * @param {*} originSide The vat that object is of, as crossing knows it.
+   * @param {*} originSide The vat the object it stands for is of, as
+   *   crossing knows it.
    * @param {ForwardFunction} forward What makes a cross-vat call.
    */
-  constructor(iota, origin, originSide, forward) {
+  constructor(iota, originSide, forward) {
     super(iota);
 
     if (typeof forward !== 'function') {
       throw FlanArgError.mustBe('forward', 'function');
     }
 
-    this.#origin     = origin;
     this.#originSide = originSide;
     this.#forward    = forward;
   }
@@ -61,11 +61,6 @@ export class FabricForwarder extends FabricObject {
   //
   // Instance members
   //
-
-  /** @returns {BaseFabricValue} The object this stands for. */
-  get origin() {
-    return this.#origin;
-  }
 
   /** @returns {*} The vat the object this stands for is of. */
   get originSide() {

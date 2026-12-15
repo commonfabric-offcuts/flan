@@ -930,7 +930,7 @@ describe('FabricIntrinsics', () => {
       /** @type {Array<*>} */
       const calls     = [];
       const forwarder = new FabricForwarder(
-        new IotaFactory().makeSystemIota('C'), INT_CLASS, null,
+        new IotaFactory().makeSystemIota('C'), null,
         (name, args, keywords) => {
           calls.push([name, args, keywords.size]);
           return FabricBoolean.TRUE;
