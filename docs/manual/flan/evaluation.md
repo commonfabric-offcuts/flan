@@ -91,7 +91,8 @@ removes a key have forms of their own,
 [`delete`](../data-model/record.md#flan-syntax), and neither is `void`. Since it
 is never stored, a `void` cannot later be mistaken for a value, unlike
 JavaScript's `undefined`, which both means "no value here" and is a value which
-can be stored.
+can be stored (see [differences from
+JavaScript](./differences-from-javascript.md#void-is-not-a-value)).
 
 A method, and so a call of a function, may **produce `void`**, that is, no value
 at all: it is applied for what it does, as a [stream](../runtime/streams.md)'s

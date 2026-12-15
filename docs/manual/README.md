@@ -32,6 +32,9 @@ Contents:
   * [Flan AST types](./flan/ast/README.md): what parsing a program produces, as
     values of the data model.
   * [Code style](./flan/style.md): how to lay out and name Flan code.
+  * [Differences from JavaScript and
+    TypeScript](./flan/differences-from-javascript.md): where Flan and FVAL1
+    depart from those languages on purpose, and why.
 * [Runtime library](./runtime/README.md): what an evaluating context provides
   beyond Flan itself, such as the `core:` import sources, and what a vat is
   granted.

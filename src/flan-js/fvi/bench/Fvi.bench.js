@@ -11,7 +11,9 @@
  * not a terminal; the `fvi-incremental-` cases write it as it is made
  * (`--incremental-writes=on`), and are named apart so that `--warm=fval1-` does
  * not run them (which would make the writers' calls of their sink see two
- * kinds of sink). We write the input with every string that is an
+ * kinds of sink); and the `fvi-styled-compact` case writes each result
+ * styled, in color (`--tty={ color: @rgb }`), as `fvi` writes to a
+ * terminal. We write the input with every string that is an
  * identifier as a symbol instead, so that symbols are read too (the documents,
  * plain JS data, have none). `scripts/dev-bench` times them over its documents;
  * see `src/tester/bench/`. The CLI bench (`src/tester/bench/run-cli.js`) makes
@@ -184,5 +186,13 @@ export const CASES = Object.freeze([
     write:   inputOf,
     prepare: (text) => Utf8.encode(text),
     read:    (bytes) => runOver(['--incremental-writes=on'], bytes)
+  },
+  {
+    name:    'fvi-styled-compact',
+    kind:    'read',
+    write:   inputOf,
+    prepare: (text) => Utf8.encode(text),
+    read:    (bytes) =>
+      runOver(['--write-format=compact', '--tty={ color: @rgb }'], bytes)
   }
 ].map((c) => Object.freeze(c)));

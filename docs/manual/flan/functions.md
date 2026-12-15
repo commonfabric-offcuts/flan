@@ -261,8 +261,8 @@ It is not an expression, and yields no result of its own: like a
 to the
 function, for the statements after it in its list or block, the result of a
 block included. As for a `const`, a statement before it does not see the
-name (there is no hoisting, unlike JS's function declarations), a name is
-declared once per top-level program or block, by a function statement, a
+name (there is no [hoisting](./differences-from-javascript.md#no-hoisting),
+unlike JS's function declarations), a name is declared once per top-level program or block, by a function statement, a
 `const`, or a `let`, and a second declaration is a syntax error, and the name
 may hide a binding of the
 same name outside the block. A function statement is evaluated when its turn
