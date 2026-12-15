@@ -54,7 +54,7 @@ describe('TreeSitterCliRelease', () => {
   test('rejects another version, naming both and where to look', () => {
     expect(() => TreeSitterCliRelease.checkVersion('0.0.1')).toThrow(
       'Cannot check the Tree-sitter CLI 0.0.1 (the version that '
-      + 'editors/package-lock.json pins): '
+      + 'src/editors/package-lock.json pins): '
       + 'src/tester/build/TreeSitterCliRelease.js has the checksums of '
       + `${TreeSitterCliRelease.VERSION}. To change them, see "The `
       + 'Tree-sitter CLI" in docs/development/building.md.');

@@ -1,8 +1,8 @@
 /**
  * The release of the Tree-sitter CLI that the editor tooling runs: the
  * version that the editor tooling's lockfile pins (`tree-sitter-cli`, in
- * `editors/package-lock.json`), with the SHA-256 of the CLI's release asset
- * for each platform the tooling supports. This is the one place the
+ * `src/editors/package-lock.json`), with the SHA-256 of the CLI's release
+ * asset for each platform the tooling supports. This is the one place the
  * checksums are written; `tree-sitter-cli.js` downloads and checks by it.
  * "The Tree-sitter CLI" in `docs/development/building.md` says how to change
  * them when the pinned version changes.
@@ -89,7 +89,7 @@ export class TreeSitterCliRelease {
     if (installed !== TreeSitterCliRelease.VERSION) {
       throw new Error(
         `Cannot check the Tree-sitter CLI ${installed} (the version that `
-        + 'editors/package-lock.json pins): '
+        + 'src/editors/package-lock.json pins): '
         + 'src/tester/build/TreeSitterCliRelease.js has the checksums of '
         + `${TreeSitterCliRelease.VERSION}. To change them, see "The `
         + 'Tree-sitter CLI" in docs/development/building.md.');

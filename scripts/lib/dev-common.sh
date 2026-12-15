@@ -321,7 +321,7 @@ unset devUnrestricted devWantsHelp
 # and into Playwright's and Cargo's caches). Both layers are grouped into
 # scopes, named as `scripts/dev-build` names what it builds, as
 # `scripts/dev-test` names its browser run, and, for the editor tooling under
-# `editors/`, `editors`:
+# `src/editors/`, `editors`:
 #
 # * `js`: Node and `npm`; the `npm` trees of the JS build and its checks.
 # * `sea`: what `js` has, and the Node for the standalone build.
@@ -1140,15 +1140,14 @@ allNpmTrees=("${npmTrees[@]}" editors)
 # the test tooling, its own `package.json`; for the library tree, its
 # packages, each declaring its own external dependencies; for the linter and
 # the typechecker, a `package.json` of their own; for the editor tooling,
-# `editors/package.json`. The linter's follows the major versions that the
+# `src/editors/package.json`. The linter's follows the major versions that the
 # `lactoserv` project's linter uses. (It sets a variable rather than printing,
 # to spare the install checks that every dev script makes at startup a
 # subshell.)
 function npm-tree-home {
     case "$1" in
-        tester|flan-js) npmTreeHome="${srcDir}/$1" ;;
-        lint|typecheck)     npmTreeHome="${projectDir}/scripts/lib/$1" ;;
-        editors)            npmTreeHome="${projectDir}/editors" ;;
+        tester|flan-js|editors) npmTreeHome="${srcDir}/$1" ;;
+        lint|typecheck)         npmTreeHome="${projectDir}/scripts/lib/$1" ;;
         *)
             echo "Unknown npm tree: $1" 1>&2
             return 1

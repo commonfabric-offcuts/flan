@@ -12,7 +12,7 @@ pin (see "Dependency versions" below): the `npm` packages of each `npm` tree
 under `out/`, Playwright's Chromium (into Playwright's own cache), the
 official Node build that the standalone binary is built with, the Rust
 workspace's crates (into Cargo's cache), and the Tree-sitter CLI that the
-editor tooling under `editors/` runs. On a fresh machine, one command
+editor tooling under `src/editors/` runs. On a fresh machine, one command
 installs both layers, and a second builds:
 
 ```
@@ -84,11 +84,13 @@ script states exactly what it needs of them:
   `scripts/dev-diff`, `scripts/dev-render-png`): Node, `npm`, and the `npm`
   trees they run from (and Playwright's Chromium, for
   `scripts/dev-render-png`).
-* The editor tooling's scripts (`editors/tree-sitter-flan/build-grammar.sh`
-  and `check-repo-flan.sh`, their `tree-sitter-fval1/` counterparts, and
-  `editors/zed/prepare-dev-extension.sh`): Node, `npm`, the editor tooling's
-  `npm` tree, and the Tree-sitter CLI; for the `check-repo-*.sh` scripts,
-  which compile the parsers, the C compiler too (everything of `--editors`).
+* The editor tooling's scripts
+  (`src/editors/tree-sitter-flan/build-grammar.sh` and `check-repo-flan.sh`,
+  their `tree-sitter-fval1/` counterparts, and
+  `src/editors/zed/prepare-dev-extension.sh`): Node, `npm`, the editor
+  tooling's `npm` tree, and the Tree-sitter CLI; for the `check-repo-*.sh`
+  scripts, which compile the parsers, the C compiler too (everything of
+  `--editors`).
 
 So `scripts/dev-build --js --sea` needs no Rust or WASM tools, and
 `scripts/dev-install-deps --sea` installs everything it needs on a machine
@@ -128,15 +130,15 @@ standalone build's Node, and after `scripts/dev-clean`.
 
 No dev script other than `scripts/dev-install-deps` and
 `scripts/dev-check-prerequisites --install` reaches the network; the editor
-tooling's scripts under `editors/` count as dev scripts here. Each of the others
-checks, before doing its work, that what it needs is in place, by looking only:
-at whether each system tool it needs is on `PATH`, and at the project-local
-items' files (the `npm` trees' install stamps, Playwright's cache, the
-downloaded Node, Cargo's cache, with `cargo` itself always run offline and with
-`Cargo.lock` as it stands, and the Tree-sitter CLI, which is asked its version).
-Those looks cost nothing that shows in a script's run time; the full checks of
-the system tools run only once something is found missing, to write the message
-described above.
+tooling's scripts under `src/editors/` count as dev scripts here. Each of the
+others checks, before doing its work, that what it needs is in place, by looking
+only: at whether each system tool it needs is on `PATH`, and at the
+project-local items' files (the `npm` trees' install stamps, Playwright's cache,
+the downloaded Node, Cargo's cache, with `cargo` itself always run offline and
+with `Cargo.lock` as it stands, and the Tree-sitter CLI, which is asked its
+version). Those looks cost nothing that shows in a script's run time; the full
+checks of the system tools run only once something is found missing, to write
+the message described above.
 
 That makes the way of working a split one: the install step runs where the
 network is available, and everything else (build, test, conformance,
@@ -234,7 +236,7 @@ lockfile sits beside where its ranges are declared:
   its generated manifest collects; lockfile
   `scripts/lib/typecheck/package-lock.json`.
 * `out/editors` (the Tree-sitter CLI, for the editor tooling): range in
-  `editors/package.json`; lockfile `editors/package-lock.json`.
+  `src/editors/package.json`; lockfile `src/editors/package-lock.json`.
 * The Rust workspace: requirements in its `Cargo.toml` files; lockfile
   `src/flan-rust/Cargo.lock`.
 
@@ -351,7 +353,7 @@ says so and stops.
 
 To change the version (after `scripts/dev-install-deps --update=editors` or
 `--upgrade=editors` has changed it in the lockfile, or with the range in
-`editors/package.json` changed first):
+`src/editors/package.json` changed first):
 
 * Run `node src/tester/build/tree-sitter-cli.js --digests <version>`, which
   fetches each supported platform's asset of that release, checks that its
@@ -758,14 +760,15 @@ the run, where otherwise only a full bench run by hand would find it.
 scripts/dev-lint [--js] [--rust] [--docs] [--fix]
 ```
 
-JavaScript: ESLint over the trees under `src/`, with the configuration in
-`src/eslint.config.mjs`, run from its install in `out/lint/` (made by
-`scripts/dev-install-deps`, from `scripts/lib/lint/package.json` and its
-lockfile); nothing lands in `src/`. Paths (relative to `src/`) narrow the run.
-A warning fails the lint as an error does, whatever the rule's level. It also
-checks that each `TODO` in the shell scripts under `scripts/` names
-its person, as ESLint does in the JavaScript (see "`TODO` comments" in the
-coding guidelines), and that the package diagram's source,
+JavaScript: ESLint over the JavaScript trees under `src/` (`flan-js`,
+`flan-js-wasm`, and `tester`; not the editor tooling's grammars), with the
+configuration in `src/eslint.config.mjs`, run from its install in `out/lint/`
+(made by `scripts/dev-install-deps`, from `scripts/lib/lint/package.json` and
+its lockfile); nothing lands in `src/`. Paths (relative to `src/`) narrow the
+run. A warning fails the lint as an error does, whatever the rule's level. It
+also checks that each `TODO` in the shell scripts under `scripts/` names its
+person, as ESLint does in the JavaScript (see "`TODO` comments" in the coding
+guidelines), and that the package diagram's source,
 `docs/development/packages.dot`, is what the package manifests make (see
 "Rendering the package diagram" below).
 

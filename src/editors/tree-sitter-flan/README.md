@@ -2,8 +2,8 @@ Tree-sitter Grammar for Flan
 ============================
 
 Tree-sitter grammar, external scanner, corpus tests, and editor queries for
-Flan, following the [Flan grammar](../../docs/manual/flan/grammar.md) and the
-[FVAL1 syntax](../../docs/manual/formats/fval1/README.md).
+Flan, following the [Flan grammar](../../../docs/manual/flan/grammar.md) and the
+[FVAL1 syntax](../../../docs/manual/formats/fval1/README.md).
 
 ## Layout
 
@@ -40,7 +40,7 @@ Building and testing the grammar needs:
   `scripts/dev-install-deps --editors` installs it under `out/editors/` (as
   does `scripts/dev-install-deps` with no options, which installs every
   development dependency); see
-  [First-time setup](../../docs/development/building.md#first-time-setup).
+  [First-time setup](../../../docs/development/building.md#first-time-setup).
   The scripts here run that copy, never a `tree-sitter` on `PATH`, and if it
   is missing, they say so and name that command.
 * Node.js, which that command needs, and with which the CLI evaluates
@@ -49,7 +49,7 @@ Building and testing the grammar needs:
   `scanner.c` for `tree-sitter test` and `tree-sitter parse`. `check-repo-flan.sh`
   checks for it, and if it is missing, says how to install one (on macOS,
   Xcode's command-line tools); see
-  [Editor tooling](../../docs/development/building.md#editor-tooling).
+  [Editor tooling](../../../docs/development/building.md#editor-tooling).
 
 `build-grammar.sh` generates the parser with `--abi=14` for broad compatibility
 across Tree-sitter runtimes (including Zed, Neovim, and Helix).
@@ -57,14 +57,14 @@ across Tree-sitter runtimes (including Zed, Neovim, and Helix).
 ## Building and testing
 
 Following the project's
-[build philosophy](../../docs/development/building.md#philosophy), nothing is
-generated or run inside `editors/tree-sitter-flan/`; both scripts build and run
-under `out/tree-sitter-flan/`:
+[build philosophy](../../../docs/development/building.md#philosophy), nothing is
+generated or run inside `src/editors/tree-sitter-flan/`; both scripts build and
+run under `out/tree-sitter-flan/`:
 
 ```sh
-editors/tree-sitter-flan/build-grammar.sh
-editors/tree-sitter-flan/check-repo-flan.sh
+src/editors/tree-sitter-flan/build-grammar.sh
+src/editors/tree-sitter-flan/check-repo-flan.sh
 ```
 
 Like the project's other dev scripts, they run with networking denied (see
-[No networking](../../docs/development/building.md#no-networking)).
+[No networking](../../../docs/development/building.md#no-networking)).

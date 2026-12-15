@@ -13,7 +13,7 @@
 # source tree untouched.
 #
 # Usage:
-#     editors/tree-sitter-fval1/check-repo-fval1.sh
+#     src/editors/tree-sitter-fval1/check-repo-fval1.sh
 #
 # Runs the Tree-sitter CLI (`tree-sitter`) that `scripts/dev-install-deps`
 # installs into `out/editors/` (with `--editors`, or with no scope), which
@@ -22,7 +22,7 @@
 # `--unrestricted` opts out (see "No networking" in
 # `docs/development/building.md`).
 
-. "$(dirname "$0")/../../scripts/lib/dev-common.sh" || exit "$?"
+. "$(dirname "$0")/../../../scripts/lib/dev-common.sh" || exit "$?"
 
 for arg in "$@"; do
   case "${arg}" in
