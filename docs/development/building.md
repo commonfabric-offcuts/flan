@@ -535,13 +535,14 @@ Before the first, it checks that what all of them need is in place (see
   each as an update (`scripts/dev-conformance --update --sea` and `--update
   --js`), and regenerates the cases made from the `labs` fixtures at the
   `labs` commit the last import recorded (`scripts/dev-sync-labs-fixtures
-  --recorded`, as CI runs it; see "Syncing the labs fixtures" below). An
-  update must change nothing under `conformance/`: one which exits 0 and
-  changes nothing is a run in which every case passed and the updater has
-  nothing to update, so it says all that a plain run does, and more. The
-  fixture sync reads the sibling `labs` checkout, and is skipped, with a
-  note saying so, where that checkout is absent or lacks the recorded
-  commit.
+  --recorded`, as CI runs it; see "Syncing the labs fixtures" below), and
+  runs every in-process bench case for a moment (`scripts/dev-bench
+  --time=1`; see "Benchmarks in CI" below). An update must change nothing
+  under `conformance/`: one which exits 0 and changes nothing is a run in
+  which every case passed and the updater has nothing to update, so it says
+  all that a plain run does, and more. The fixture sync reads the sibling
+  `labs` checkout, and is skipped, with a note saying so, where that
+  checkout is absent or lacks the recorded commit.
 
 A change calls for a step of the full set by itself when that step is about
 what the change touches: the fixture sync after a change to the importers or
@@ -610,6 +611,8 @@ steps, with networking denied as it is locally:
 * Conformance update (JS build), daily: the whole suite as an update,
   `scripts/dev-conformance --update --js`. The job fails if the update
   changes a file.
+* Bench smoke run, daily: every in-process bench case, each run for a
+  moment, `scripts/dev-bench --time=1` (see "Benchmarks in CI" below).
 
 Each job runs on one of GitHub's standard Linux runners, except that the
 three longest jobs a pull request waits for (Lint, Unit tests (JS), and
@@ -663,6 +666,12 @@ benched with `only=lang-`. Giving a pull request the label `bench`
 starts it for that pull request too. The comparison table goes to the run's
 summary, and, for a pull request, to a comment on it, which a separate job
 posts, so that the job running the change's code has no write permission.
+
+Apart from that workflow, the daily run of the full set runs every
+in-process bench case for a moment, `scripts/dev-bench --time=1`, as
+`scripts/dev-check --full` does: its figures mean nothing, but a case that
+can no longer run (an input past a limit of the implementation, say) fails
+the run, where otherwise only a full bench run by hand would find it.
 
 ## Linting
 
@@ -1214,7 +1223,11 @@ input is measured on its own, after a garbage collection, and reported as
 the heap's peak growth while it was read, in bytes per character of its
 text. Those are texts of one long token, about 8 million characters (a
 string literal of each kind, runs of hex and base64 digits, a hex `int`
-literal, and FVJ1 states), read as `fvi` reads them, in 64 KiB chunks
+literal, and FVJ1 states), each within the implementation's
+[limits](../manual/limits.md): the `int` literal is mostly leading zeros,
+before the most digits the `int` limit allows, and the FVJ1 `BigInt@1`
+state, which is minimal and so has no leading zeros, is at that limit, about
+87 thousand characters. They are read as `fvi` reads them, in 64 KiB chunks
 through the UTF-8 decoder, by the FVAL1, JSON, and FVJ1 parsers
 (`@this/lexer`, as <code>long-token/<i>input</i></code>): a token spanning many
 chunks is where holding text across chunks costs memory, which no throughput
