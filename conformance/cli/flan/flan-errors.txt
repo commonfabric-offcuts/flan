@@ -23,6 +23,10 @@ import { debug } from core:dataFormats
 debug.write(stdout, zz)
 --
 
+empty.flan:
+// Nothing here.
+--
+
 $ flan syntax.flan
 --
 stderr:
@@ -42,6 +46,25 @@ $ flan unbound.flan
 --
 stderr:
 unbound.flan:3:21-22: Unbound variable: `zz`.
+--
+exit 1
+
+#
+# A program has at least one statement: an empty one, or one of only
+# comments, is a syntax error, from a file or from `--eval`.
+#
+
+$ flan empty.flan
+--
+stderr:
+empty.flan:2:1: Expected an expression.
+--
+exit 1
+
+$ flan --eval ''
+--
+stderr:
+program:1:1: Expected an expression.
 --
 exit 1
 

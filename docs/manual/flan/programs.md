@@ -102,9 +102,10 @@ A `;` ends the statement before it, so that statements can share a line, and
 a single `;` may end the sequence. Line breaks between statements (before the
 first, after a `;`, and after the line break that ended a statement) are
 whitespace, as are blank lines and comments. A `;` must follow a statement
-on its line: an empty sequence, and an empty element (`;;`, a leading `;`, or a
-`;` that begins a line after a statement a line break ended, which is `;;`
-by the rule above), are syntax errors.
+on its line: an empty sequence (in a program, no statement after its
+imports, so that a program of imports alone is one), and an empty element
+(`;;`, a leading `;`, or a `;` that begins a line after a statement a line
+break ended, which is `;;` by the rule above), are syntax errors.
 
 Write a line break between statements, and `;` only between statements that
 share a line.
