@@ -28,7 +28,7 @@ chunk at a time when it is long. A `quant` under one of the four standard
 quant units with an `int` value is fed in the stream form of its unit's value,
 from its description in `@this/standard-pickles`; any other `quant` is fed
 as the format's unit-and-number value. A `message` is fed under the tag
-byte `13`, which this implementation picks for the format to reserve: its
+byte `13`, which the format reserves for a message (section 4.23): its
 name as a string, then its arguments as an array and a record, which the walk
 feeds in turn. `Fid1.streamOf()` builds the whole
 stream, for

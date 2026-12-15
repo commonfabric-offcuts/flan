@@ -228,8 +228,10 @@ $ flan --eval '#quant[epochDay: 7.0].value.type'
   `docs/specs/space-model-formal-spec/1-fabric-values.md`, sections 1.4.7
   (`FabricEpochNsec`), 1.4.8 (`FabricEpochDay`), 1.4.13
   (`FabricDurationNsec`), and 1.4.14 (`FabricDurationDay`): the kinds of value
-  the standard quant units stand for; `3-json-encoding.md` section 3: the FVJ1
-  state of each; and `2-hash-byte-format.md` sections 4.9, 4.10, 4.20, and
+  the standard quant units stand for, and section 1.2: the reserved kinds of
+  value, a unit-and-number value among them; `3-json-encoding.md` section 3:
+  the FVJ1 state of each standard quant unit's kind; and
+  `2-hash-byte-format.md` sections 4.9, 4.10, 4.20, and
   4.21: the hash stream of each, and section 4.22: the tag byte `TAG_QUANT`
   (`0x30`) and the stream of every other `quant`, with section 7.24's worked
   examples.
