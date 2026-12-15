@@ -64,17 +64,16 @@ object of a class a program defines), which is equal only to itself.
 
 Why: values are data. A value means the same thing in every vat, in every
 implementation, and written out and read back, and its hash depends only
-on its content.
+on its content. Data which never changes is much easier to reason about
+than data which may ("death before confusion"), and it can be shared
+freely: code which keeps a value, to write it to a stream later, say, never
+has to check whether it is frozen, or make a private copy of it just in
+case. In JavaScript, such defensive copies are common, and cost both time
+and clarity about what the code does.
 
 Defined in: [Values](../data-model/README.md#values),
 [Equality](../data-model/README.md#equality),
 [identity-bearing objects](../runtime/README.md#identity-bearing-objects).
-
-<!--
-Question for Dan: is "values are data" the whole reason for immutability,
-or is there more (sharing across vats, hashing)? And should a sentence say
-why Flan has no prototypes (objects come only from classes)?
--->
 
 ### `int` and `float` are distinct types
 
@@ -238,15 +237,12 @@ Defined in: [The search methods](../data-model/README.md#the-search-methods).
 * A double-quoted string has no interpolation; a
   [template](#templates), in backticks, does.
 
-Why: double-quoted strings have no interpolation so that they are the
-same in FVAL1 and in Flan, and interpolation is in backticks, as in
-JavaScript, for familiarity.
-
-<!--
-Questions for Dan: why no single-quoted strings, and why only the `\u{...}`
-escape form (no `\uXXXX`, no `\xXX`)? Why are strings measured and indexed
-by code point rather than by UTF-16 code unit?
--->
+Why: there is one way to write a string, as in JSON, and one escape for a
+code point, which covers every code point. A string is a sequence of code
+points, independent of any one encoding of text, UTF-16 included.
+Double-quoted strings have no interpolation so that they are the same in
+FVAL1 and in Flan, and interpolation is in backticks, as in JavaScript, for
+familiarity.
 
 Defined in: [`string`](../data-model/string.md#fval1-syntax),
 [Multi-line strings](../data-model/string.md#multi-line-strings).
@@ -265,10 +261,18 @@ Defined in: [`string`](../data-model/string.md#fval1-syntax),
 Defined in: [`int`](../data-model/int.md#fval1-syntax),
 [`float`](../data-model/float.md#fval1-syntax).
 
-<!--
-Question for Dan: why are trailing commas (`[1, 2,]`, `f(a, b,)`) a syntax
-error, where JavaScript and TypeScript allow them?
--->
+### No trailing commas
+
+JavaScript and TypeScript allow a comma after the last element of an
+array, the last property of an object, and the last argument of a call. In
+Flan and in FVAL1, a trailing comma is a syntax error, everywhere.
+
+Why: one rule, the same in Flan, FVAL1, and JSON. A trailing comma does not
+read naturally, and its benefit, a smaller diff when an item is added, is
+not worth less readable code: a diff is soon gone, and the code stays.
+
+Defined in: [Tokens, whitespace, and
+comments](../formats/fval1/README.md#tokens-whitespace-and-comments).
 
 ### Any name can be written
 
@@ -337,24 +341,21 @@ Defined in: [Function statements](./functions.md#function-statements),
 
 * A name is declared once per block or program, by `const`, `let`, or a
   function or class statement; an inner block may hide it.
-* A declaration's own expression sees the binding from outside, so
-  `const it = it[@a]` narrows `it` (JavaScript's temporal dead zone has no
-  counterpart).
 * Only a `let` variable may be assigned: not a `const`, a parameter, an
   import, or a function's name.
 * An assignment is a statement, not an expression, so `if (x = 1)` and
   `a = b = c` are syntax errors; and there is no `??=`, `&&=`, or `||=`.
 
 Why: scoping is lexical, decided by the text, and `let` follows modern
-JavaScript practice.
+JavaScript practice. A name declared twice in one block is a confusion, and
+since some of Flan's parsing depends on what a name is bound to, it would
+also make some texts ambiguous. An assignment inside an expression is easy
+to miss and easy to mistake for a comparison, so assignment is a statement
+of its own. The compound assignments are those of the operators which are
+method calls; `&&` and `||` are each an `if`, and `??` is core syntax, so
+none of them has one.
 
 Defined in: [Declarations and assignments](./declarations.md).
-
-<!--
-Questions for Dan: why is an assignment a statement rather than an
-expression? Why no `??=`, `&&=`, `||=`? Why may a name be declared only
-once per block?
--->
 
 ### An unused binding is an error
 
@@ -374,7 +375,8 @@ JavaScript labels a statement to `break` out of it. Flan's named
 [block](./blocks.md#named-blocks-and-break), `block k { ... }`, is ended
 early by `break k value`, with a value, from anywhere inside it, a function
 called inside it included. `return`, `break`, and `continue` are made from
-the same one primitive. The only loop is `while`.
+the same one primitive. The only loop is `while`: `for` loops are a
+[direction under consideration](../future-directions.md#familiar-syntax).
 
 Why: the named block is E's escape expression (see the
 [references](./README.md#references) of the Flan chapter): one primitive
@@ -383,10 +385,6 @@ block can use to end it.
 
 Defined in: [Named blocks and `break`](./blocks.md#named-blocks-and-break),
 [`while`](./blocks.md#while).
-
-<!--
-Question for Dan: why is there no `for` loop (C-style or `for...of`)?
--->
 
 ## Operators and comparisons
 
@@ -412,12 +410,9 @@ their operands. In Flan, the test of an `if`, a `while`, and a conditional,
 and both operands of `&&` and `||`, must be `boolean`s, and `&&` and `||`
 produce a `boolean`.
 
-<!--
-Recorded as an intentional divergence from JavaScript; no reason is
-recorded beyond that. Question for Dan: is the reason "death before
-confusion" (a non-`boolean` test is a mistake to report, not a value to
-interpret)?
--->
+Why: "death before confusion." A test which is not a `boolean` is a
+mistake, which is reported where it is made, rather than a value to be
+read as true or false by a rule the reader has to remember.
 
 Defined in: [Boolean operators](./operators.md#boolean-operators),
 [`if`](./blocks.md#if).
@@ -572,12 +567,43 @@ more and no less.
 Defined in: [Functions](../runtime/function.md),
 [`object`](../runtime/object.md).
 
-<!--
-Questions for Dan: why does `forEach` (and `map`, `filter`) call its
-function with `(index, value)`, where JavaScript passes `(value, index)`?
-(Guess: one signature for records, `(key, value)`, and array-likes.) Why
-the keyword `fn`, and no `function` or arrow form?
--->
+### `fn` makes every function
+
+JavaScript makes a function with `function` or with an arrow,
+`(x) => x * 2`. Flan has one word for both, `fn`: `fn double(x) => x * 2`,
+`fn (x) { ... }`, as a statement or as an expression, named or not.
+
+Why: it is short, and one form serves every function.
+
+Defined in: [Functions](./functions.md).
+
+### `forEach` passes the index first
+
+JavaScript's `forEach()`, `map()`, and `filter()` call their function with
+the element first, `(value, index)`. Flan's call it with the index or key
+first, `(index, value)`, on an array as on a record, a string, or a
+`blob`.
+
+Why: one order, the same for a record's `(key, value)` and an array's
+elements. These methods are used a great deal, and an order which differed
+from one type to another would make for friction and mistakes.
+
+Defined in: [`.forEach()`](../data-model/README.md#foreach),
+[`.map()`](../data-model/README.md#map),
+[`.filter()`](../data-model/README.md#filter).
+
+### Slices are written with brackets
+
+JavaScript takes part of an array or a string with a method,
+`s.slice(1, 3)`. Flan writes a slice in brackets: `s[1..2]` includes its
+end, and `s[1..!3]` does not.
+
+Why: values are immutable, so a modified copy of a value is made often,
+and the operations that make one are written to be compact and readable.
+
+Defined in: [Getter calls, method calls, bracket forms, and
+calls](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
+[Slices](../data-model/README.md#slices).
 
 ### A method call can be held as a value
 
@@ -711,12 +737,21 @@ stores its arguments, is short.
 
 Defined in: [The constructor](./classes.md#the-constructor).
 
-<!--
-Question for Dan: why `final` classes and methods, and every built-in
-class final or sealed? (Recorded: the data types' classes are closed
-because the data model fixes their meaning; nothing on `final` for a
-program's own classes, or for the built-in classes which are not data.)
--->
+### `final` classes and methods
+
+JavaScript has no way to keep a class from being extended, or a method from
+being replaced. Flan's `final` does both: no class extends a `final` class,
+and no subclass defines a `final` method. Every built-in class but `Object`
+is final, or, for `Value` and `Any`, sealed.
+
+Why: a class closed to extension, or a method closed to replacement, does
+what its own text says, so code holding one of its objects can rely on it,
+as object capabilities want. `final` is Java's, and JavaScript's classes
+are themselves patterned after Java's, so this departure from JavaScript is
+also a return to its classes' roots.
+
+Defined in: [Final methods](./classes.md#final-methods),
+[Subclasses](./classes.md#subclasses).
 
 ## Imports, capabilities, and vats
 
@@ -749,7 +784,8 @@ with `as`; and a source is written <code><i>scheme</i>:<i>path</i></code>,
 such as `core:base`.
 
 Why: every import is known before anything runs, written where a reader
-sees it, with no hoisting.
+sees it, with no hoisting. `as` is Flan's [coercion
+operator](#as-converts), which has no meaning in an import.
 
 Defined in: [Imports](./imports.md).
 
