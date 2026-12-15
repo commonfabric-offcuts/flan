@@ -129,7 +129,7 @@ exit 2
 $ fvi --write-format=compact --tty=@not-a-style.fval < one.fval
 --
 stderr:
-fvi: --tty: not-a-style.fval: The tty option `paletteOverrides` must be a palette record or a per-mode record: `style` must be of type `record` or `null`.
+fvi: --tty: not-a-style.fval: The tty option `paletteOverrides` must be a palette record or a per-mode record: `style` must be a `Record` or a `Null`.
 Try `fvi --help`.
 --
 exit 2
@@ -137,7 +137,7 @@ exit 2
 $ fvi --write-format=compact --tty=@not-a-record.fval < one.fval
 --
 stderr:
-fvi: --tty: not-a-record.fval: The tty options must be a value of type `record`; got `array`.
+fvi: --tty: not-a-record.fval: The tty options must be a `Record`; got a value of class `Array`.
 Try `fvi --help`.
 --
 exit 2
@@ -170,7 +170,7 @@ exit 2
 $ fvi --tty=@int-color.fval < one.fval
 --
 stderr:
-fvi: --tty: int-color.fval: The tty option `paletteOverrides` must be a palette record or a per-mode record: Invalid color: a value of type `int` is not a color.
+fvi: --tty: int-color.fval: The tty option `paletteOverrides` must be a palette record or a per-mode record: Invalid color: a value of class `Int` is not a color.
 Try `fvi --help`.
 --
 exit 2

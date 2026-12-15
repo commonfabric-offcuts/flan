@@ -1324,7 +1324,7 @@ exit 1
 $ flan staticParams.fval1
 --
 stderr:
-staticParams.fval1: At `body.funcs[0].staticConstructor.params`: Expected an empty `array` (a static constructor has no parameters); got a value of type `array`.
+staticParams.fval1: At `body.funcs[0].staticConstructor.params`: Expected an empty `array` (a static constructor has no parameters); got a value of class `Array`.
 --
 exit 1
 

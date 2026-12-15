@@ -118,14 +118,14 @@ $ flan --eval 'let #ident("a b") = 1; #ident("a b") += 41; => #ident("a b")'
 $ flan --eval 'let x = 1; x += 1.5'
 --
 stderr:
-program:1:12-19: Cannot add values of different types: `int`, `float`.
+program:1:12-19: Cannot add a value of class `Int` and one of class `Float`.
 --
 exit 1
 
 $ flan --eval 'let s = "ab"; s += "cd"'
 --
 stderr:
-program:1:15-23: Cannot call `."op +"()` on a value of type `string`.
+program:1:15-23: Cannot call `."op +"()` on a value of class `String`.
 --
 exit 1
 

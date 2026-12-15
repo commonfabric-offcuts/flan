@@ -189,12 +189,12 @@ describe('variables', () => {
     expect(run(['--no-read', 'intrinsics.iota()'])).toStrictEqual({
       status: 1,
       stdout: '',
-      stderr: 'Cannot write a value of type `iota` as FVAL1.\n'
+      stderr: 'Cannot write a value of class `Iota` as FVAL1.\n'
     });
     expect(run(['--no-read', '--write-format=fvj1', '[stdout]']).stderr)
-      .toBe('Cannot write a value of type `object` as FVJ1.\n');
+      .toBe('Cannot write a value of class `OutputStream` as FVJ1.\n');
     expect(run(['--no-read', '--write-format=json', 'stdout']).stderr)
-      .toBe('Cannot write a value of type `object` as JSON.\n');
+      .toBe('Cannot write a value of class `OutputStream` as JSON.\n');
   });
 
   test('keeps the reserved words as literals', () => {
@@ -289,7 +289,7 @@ describe('--no-read', () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('1\n');
     expect(result.stderr).toBe(
-      'program:1:4-10: Index must be an `int`; got a value of type `symbol`.\n');
+      'program:1:4-10: Index must be an `Int`; got a value of class `Symbol`.\n');
   });
 });
 
@@ -464,7 +464,7 @@ describe('writing output', () => {
         status: 1,
         events: [
           '1: 1\n2\n',
-          '2: program:1:7-13: Index must be an `int`; got a value of type `symbol`.\n'
+          '2: program:1:7-13: Index must be an `Int`; got a value of class `Symbol`.\n'
         ]
       });
   });
@@ -819,22 +819,22 @@ describe('--tty', () => {
 
   test.each`
     record                                 | message
-    ${'[1]'}                               | ${'The tty options must be a value of type `record`; got `array`.'}
-    ${'"none"'}                            | ${'The tty options must be a value of type `record`; got `string`.'}
+    ${'[1]'}                               | ${'The tty options must be a `Record`; got a value of class `Array`.'}
+    ${'"none"'}                            | ${'The tty options must be a `Record`; got a value of class `String`.'}
     ${'{ colour: @ansi16 }'}               | ${'Unknown tty option: `colour`.'}
     ${'{ palette: {} }'}                   | ${'Unknown tty option: `palette`.'}
-    ${'{ color: "ansi16" }'}               | ${'The tty option `color` must be a value of type `symbol`; got `string`.'}
-    ${'{ color: null }'}                   | ${'The tty option `color` must be a value of type `symbol`; got `null`.'}
+    ${'{ color: "ansi16" }'}               | ${'The tty option `color` must be a `Symbol`; got a value of class `String`.'}
+    ${'{ color: null }'}                   | ${'The tty option `color` must be a `Symbol`; got a value of class `Null`.'}
     ${'{ color: @on }'}                    | ${'Unknown tty color: `on`.'}
     ${'{ color: @off }'}                   | ${'Unknown tty color: `off`.'}
     ${'{ color: @ANSI16 }'}                | ${'Unknown tty color: `ANSI16`.'}
-    ${'{ colorMode: "dark" }'}             | ${'The tty option `colorMode` must be a value of type `symbol`; got `string`.'}
+    ${'{ colorMode: "dark" }'}             | ${'The tty option `colorMode` must be a `Symbol`; got a value of class `String`.'}
     ${'{ colorMode: @dim }'}               | ${'Unknown tty color mode: `dim`.'}
-    ${'{ width: "80" }'}                   | ${'The tty option `width` must be a value of type `int` or `symbol`; got `string`.'}
-    ${'{ width: 80.0 }'}                    | ${'The tty option `width` must be a value of type `int` or `symbol`; got `float`.'}
+    ${'{ width: "80" }'}                   | ${'The tty option `width` must be an `Int` or a `Symbol`; got a value of class `String`.'}
+    ${'{ width: 80.0 }'}                    | ${'The tty option `width` must be an `Int` or a `Symbol`; got a value of class `Float`.'}
     ${'{ width: @unlimited }'}             | ${'Unknown tty width: `unlimited`.'}
     ${'{ width: @None }'}                  | ${'Unknown tty width: `None`.'}
-    ${'{ paletteOverrides: [] }'}          | ${'The tty option `paletteOverrides` must be a value of type `record`; got `array`.'}
+    ${'{ paletteOverrides: [] }'}          | ${'The tty option `paletteOverrides` must be a `Record`; got a value of class `Array`.'}
     ${'{ paletteOverrides: { florp: {} } }'} | ${'The tty option `paletteOverrides` must be a palette record or a per-mode record: Unknown span kind: `florp`.'}
   `('is a usage error for `--tty=$record`', ({ record, message }) => {
     expect(run([...ARGS, `--tty=${record}`, '1'])).toStrictEqual({
@@ -1495,8 +1495,8 @@ describe('`args`, `argv`, and `env`', () => {
     for (const [format, message] of [
       ['fval1', 'Cannot write the pickle tag `core.DataFormat` as FVAL1.'],
       ['fvj1', 'Cannot write the pickle tag `core.DataFormat` as FVJ1.'],
-      ['json', 'Cannot write a value of type `pickle` as JSON.'],
-      ['jsonc', 'Cannot write a value of type `pickle` as JSON.']
+      ['json', 'Cannot write a value of class `Pickle` as JSON.'],
+      ['jsonc', 'Cannot write a value of class `Pickle` as JSON.']
     ]) {
       const result = run(['--no-read', `--write-format=${format}`,
         'import { json } from core:dataFormats; 1.0; json']);
@@ -1859,14 +1859,14 @@ describe('--incremental-writes', () => {
     expect(run(['--incremental-writes=on', '--write-format=json', '--read-from=in'],
       { in: '1.5 2' })).toStrictEqual({
       status: 1, stdout: '1.5\n',
-      stderr: 'in: Cannot write a value of type `int` as JSON.\n'
+      stderr: 'in: Cannot write a value of class `Int` as JSON.\n'
     });
 
     // Colored output goes out a line at a time, each line with its end.
     expect(run(['--incremental-writes=on', '--tty={ color: @ansi16 }', '--write-format=json', '--read-from=in'],
       { in: '[1.5, 2]' })).toStrictEqual({
       status: 1, stdout: '[\n  \x1b[34m1.5\x1b[0m,\n',
-      stderr: 'in: Cannot write a value of type `int` as JSON.\n'
+      stderr: 'in: Cannot write a value of class `Int` as JSON.\n'
     });
   });
 
@@ -1874,7 +1874,7 @@ describe('--incremental-writes', () => {
     expect(run(['--incremental-writes=on', '--write-format=json:compact', '--read-from=in'],
       { in: '[1.5, 2]' })).toStrictEqual({
       status: 1, stdout: '[1.5,',
-      stderr: 'in: Cannot write a value of type `int` as JSON.\n'
+      stderr: 'in: Cannot write a value of class `Int` as JSON.\n'
     });
   });
 

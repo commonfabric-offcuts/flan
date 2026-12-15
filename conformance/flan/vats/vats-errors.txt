@@ -22,7 +22,7 @@ const e = try { => f(@x) } catch (e) { => e }
 $ flan --eval "$(cat child.flan caught.flan)"
 [
   #core.problem.IndexNotInt@1 {
-    type: @symbol
+    class: @Symbol
   },
   @Error,
   [
@@ -209,7 +209,7 @@ $ flan --eval "$(cat child.flan exit.flan)"
 $ flan --eval 'vats.make(1)'
 --
 stderr:
-program:1:1-12: Argument 1 of `.make()` must be a `Program`: At the root: Expected a Flan AST node; got a value of type `int`.
+program:1:1-12: Argument 1 of `.make()` must be a `Program`: At the root: Expected a Flan AST node; got a value of class `Int`.
 --
 exit 1
 

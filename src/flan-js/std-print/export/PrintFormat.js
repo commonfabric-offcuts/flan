@@ -420,7 +420,7 @@ export class PrintFormat {
    *   which the options then may not name; or `null` for the options to name
    *   it.
    * @param {string} subject What the options are of, for errors (see
-   *   `FlanRuntimeError.optionType()`): `print`, or `keyword` for a data
+   *   `FlanRuntimeError.optionClass()`): `print`, or `keyword` for a data
    *   format's `write()`'s keyword arguments.
    * @returns {PrintFormat} The format.
    * @throws {FlanRuntimeError} Thrown if the record has a key which is
@@ -481,8 +481,8 @@ export class PrintFormat {
 
         case PrintFormat.KEY_PREFIXED: {
           if (value.typeName !== 'boolean') {
-            throw FlanRuntimeError.optionType(
-              key, ['boolean'], value.typeName, subject);
+            throw FlanRuntimeError.optionClass(
+              key, ['Boolean'], value.className, subject);
           }
 
           prefixed = value.value;
@@ -496,8 +496,8 @@ export class PrintFormat {
 
         case PrintFormat.KEY_INCREMENTAL_WRITES: {
           if (value.typeName !== 'boolean') {
-            throw FlanRuntimeError.optionType(
-              key, ['boolean'], value.typeName, subject);
+            throw FlanRuntimeError.optionClass(
+              key, ['Boolean'], value.className, subject);
           }
 
           incrementalWrites = value.value;
@@ -506,8 +506,8 @@ export class PrintFormat {
 
         case PrintStyle.KEY_PALETTE: {
           if (value.typeName !== 'record') {
-            throw FlanRuntimeError.optionType(
-              key, ['record'], value.typeName, subject);
+            throw FlanRuntimeError.optionClass(
+              key, ['Record'], value.className, subject);
           }
 
           palette = value;
@@ -562,14 +562,14 @@ export class PrintFormat {
    * @param {string} key The option's key.
    * @param {*} value The option's value.
    * @param {string} subject What the options are of, for the error (see
-   *   `FlanRuntimeError.optionType()`).
+   *   `FlanRuntimeError.optionClass()`).
    * @returns {string} The symbol's string.
    * @throws {FlanRuntimeError} Thrown if the value is not a symbol.
    */
   static symbolOption(key, value, subject) {
     if (value.typeName !== 'symbol') {
-      throw FlanRuntimeError.optionType(
-        key, ['symbol'], value.typeName, subject);
+      throw FlanRuntimeError.optionClass(
+        key, ['Symbol'], value.className, subject);
     }
 
     return value.string;
@@ -584,7 +584,7 @@ export class PrintFormat {
    * @param {string} key The option's key.
    * @param {*} value The option's value.
    * @param {string} subject What the options are of, for the error (see
-   *   `FlanRuntimeError.optionType()`).
+   *   `FlanRuntimeError.optionClass()`).
    * @returns {number} The width.
    * @throws {FlanRuntimeError} Thrown if the value is neither.
    */
@@ -608,8 +608,8 @@ export class PrintFormat {
       }
 
       default: {
-        throw FlanRuntimeError.optionType(
-          key, ['int', 'symbol'], value.typeName, subject);
+        throw FlanRuntimeError.optionClass(
+          key, ['Int', 'Symbol'], value.className, subject);
       }
     }
   }
@@ -621,14 +621,14 @@ export class PrintFormat {
    * @param {string} key The option's key.
    * @param {*} value The option's value.
    * @param {string} subject What the options are of, for the error (see
-   *   `FlanRuntimeError.optionType()`).
+   *   `FlanRuntimeError.optionClass()`).
    * @returns {number} The number.
    * @throws {FlanRuntimeError} Thrown if the value is not such an `int`.
    */
   static #indentOption(key, value, subject) {
     if (value.typeName !== 'int') {
-      throw FlanRuntimeError.optionType(
-        key, ['int'], value.typeName, subject);
+      throw FlanRuntimeError.optionClass(
+        key, ['Int'], value.className, subject);
     }
 
     const indent = value.value;

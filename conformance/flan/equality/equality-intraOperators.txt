@@ -217,35 +217,35 @@ $ fvi --no-read --write-format=compact '"before"; 1 == 1.0; "after"'
 "before"
 --
 stderr:
-program:1:11-18: Cannot compare values of different types: `int`, `float`.
+program:1:11-18: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read '1.0 != 1'
 --
 stderr:
-program:1:1-8: Cannot compare values of different types: `float`, `int`.
+program:1:1-8: Cannot compare a value of class `Float` with one of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '"1" == 1'
 --
 stderr:
-program:1:1-8: Cannot compare values of different types: `string`, `int`.
+program:1:1-8: Cannot compare a value of class `String` with one of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'null != undefined'
 --
 stderr:
-program:1:1-17: Cannot compare values of different types: `null`, `undefined`.
+program:1:1-17: Cannot compare a value of class `Null` with one of class `Undefined`.
 --
 exit 1
 
 $ fvi --no-read 'stdin == stdin.iota'
 --
 stderr:
-program:1:1-19: Cannot compare values of different types: `object`, `iota`.
+program:1:1-19: Cannot compare a value of class `InputStream` with one of class `Iota`.
 --
 exit 1
 
@@ -259,7 +259,7 @@ exit 1
 $ fvi --no-read '#quant[m: 1] != #quant[m: 1.0]'
 --
 stderr:
-program:1:1-30: Cannot compare values of different types: `int`, `float`.
+program:1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1
 
@@ -286,7 +286,7 @@ false
 $ fvi --no-read '[1] == 1'
 --
 stderr:
-program:1:1-8: Cannot compare values of different types: `array`, `int`.
+program:1:1-8: Cannot compare a value of class `Array` with one of class `Int`.
 --
 exit 1
 
@@ -336,7 +336,7 @@ false
 $ fvi --no-read '(1)."op !="(2)'
 --
 stderr:
-program:1:1-14: Cannot call `."op !="()` on a value of type `int`.
+program:1:1-14: Cannot call `."op !="()` on a value of class `Int`.
 --
 exit 1
 
@@ -364,6 +364,6 @@ $ fvi --no-read --write-format=compact 'const xs = [1]; [[1, 2] == [1, 2, 3], xs
 $ fvi --no-read '#quant[m: 1] == #quant[m: 1.0]'
 --
 stderr:
-program:1:1-30: Cannot compare values of different types: `int`, `float`.
+program:1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1

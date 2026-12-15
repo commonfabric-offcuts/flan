@@ -58,14 +58,14 @@ exit 1
 $ flan --eval 'fn f(...: r) => r; f(...: 5)'
 --
 stderr:
-program:1:27: Cannot convert a value of type `int` to class `Record`.
+program:1:27: Cannot convert a value of class `Int` to class `Record`.
 --
 exit 1
 
 $ flan --eval 'fn f(...: r) => r; f(...: [1])'
 --
 stderr:
-program:1:27-29: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
+program:1:27-29: Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.
 --
 exit 1
 

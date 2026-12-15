@@ -12,7 +12,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="("abc", @
 "before"
 --
 stderr:
-program:1:11-44: Cannot compare values of different types: `string`, `symbol`.
+program:1:11-44: Cannot compare a value of class `String` with one of class `Symbol`.
 --
 exit 1
 
@@ -20,7 +20,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(@abc, "a
 "before"
 --
 stderr:
-program:1:11-44: Cannot compare values of different types: `symbol`, `string`.
+program:1:11-44: Cannot compare a value of class `Symbol` with one of class `String`.
 --
 exit 1
 
@@ -28,7 +28,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="("1", 1);
 "before"
 --
 stderr:
-program:1:11-39: Cannot compare values of different types: `string`, `int`.
+program:1:11-39: Cannot compare a value of class `String` with one of class `Int`.
 --
 exit 1
 
@@ -36,7 +36,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(null, un
 "before"
 --
 stderr:
-program:1:11-48: Cannot compare values of different types: `null`, `undefined`.
+program:1:11-48: Cannot compare a value of class `Null` with one of class `Undefined`.
 --
 exit 1
 
@@ -44,7 +44,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(null, fa
 "before"
 --
 stderr:
-program:1:11-44: Cannot compare values of different types: `null`, `boolean`.
+program:1:11-44: Cannot compare a value of class `Null` with one of class `Boolean`.
 --
 exit 1
 
@@ -52,7 +52,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(0, false
 "before"
 --
 stderr:
-program:1:11-41: Cannot compare values of different types: `int`, `boolean`.
+program:1:11-41: Cannot compare a value of class `Int` with one of class `Boolean`.
 --
 exit 1
 
@@ -60,7 +60,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="("", []);
 "before"
 --
 stderr:
-program:1:11-39: Cannot compare values of different types: `string`, `array`.
+program:1:11-39: Cannot compare a value of class `String` with one of class `Array`.
 --
 exit 1
 
@@ -68,7 +68,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="([], {});
 "before"
 --
 stderr:
-program:1:11-39: Cannot compare values of different types: `array`, `record`.
+program:1:11-39: Cannot compare a value of class `Array` with one of class `Record`.
 --
 exit 1
 
@@ -76,7 +76,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="({ a: 1 }
 "before"
 --
 stderr:
-program:1:11-56: Cannot compare values of different types: `record`, `pickle`.
+program:1:11-56: Cannot compare a value of class `Record` with one of class `Pickle`.
 --
 exit 1
 
@@ -84,7 +84,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(#quant[u
 "before"
 --
 stderr:
-program:1:11-48: Cannot compare values of different types: `quant`, `int`.
+program:1:11-48: Cannot compare a value of class `Quant` with one of class `Int`.
 --
 exit 1
 
@@ -92,7 +92,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(#0x[01],
 "before"
 --
 stderr:
-program:1:11-57: Cannot compare values of different types: `blob`, `hash`.
+program:1:11-57: Cannot compare a value of class `Blob` with one of class `Hash`.
 --
 exit 1
 
@@ -100,7 +100,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(#quant[e
 "before"
 --
 stderr:
-program:1:11-68: Cannot compare values of different types: `quant`, `pickle`.
+program:1:11-68: Cannot compare a value of class `Quant` with one of class `Pickle`.
 --
 exit 1
 
@@ -108,7 +108,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(intrinsi
 "before"
 --
 stderr:
-program:1:11-53: Cannot compare values of different types: `iota`, `int`.
+program:1:11-53: Cannot compare a value of class `Iota` with one of class `Int`.
 --
 exit 1
 
@@ -116,7 +116,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix !="(stdout, 
 "before"
 --
 stderr:
-program:1:11-49: Cannot compare values of different types: `object`, `string`.
+program:1:11-49: Cannot compare a value of class `OutputStream` with one of class `String`.
 --
 exit 1
 
@@ -124,7 +124,7 @@ $ fvi --no-read --write-format=compact '"before"; intrinsics."infix =="(stdin, s
 "before"
 --
 stderr:
-program:1:11-50: Cannot compare values of different types: `object`, `iota`.
+program:1:11-50: Cannot compare a value of class `InputStream` with one of class `Iota`.
 --
 exit 1
 

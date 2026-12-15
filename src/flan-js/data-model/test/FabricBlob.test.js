@@ -224,7 +224,7 @@ describe('the model method `op []`', () => {
   test('throws for a key that is not an `int`', () => {
     expect(() => blob['_model_op []'](new FabricSymbol('a')))
       .toThrow(new FlanRuntimeError(
-        'Index must be an `int`; got a value of type `symbol`.'));
+        'Index must be an `Int`; got a value of class `Symbol`.'));
   });
 });
 
@@ -272,8 +272,8 @@ describe('the model methods `keys` and `forEach`', () => {
     const blob = new FabricBlob(new Uint8Array([1]));
 
     expect(() => blob._model_forEach(new FabricSymbol('f'))).toThrow(
-      new FlanRuntimeError('Argument 1 of `.forEach()` must be an object'
-        + ' of class `Function`; got a value of type `symbol`.'));
+      new FlanRuntimeError('Argument 1 of `.forEach()` must be a `Function`;'
+        + ' got a value of class `Symbol`.'));
   });
 
   test('`forEach` throws the function\'s count error for one not taking two',
@@ -323,7 +323,7 @@ describe('the model method `map`', () => {
   test.each`
     label           | result                     | got
     ${'`void`'}     | ${null}                    | ${'`void`'}
-    ${'a string'}   | ${new FabricString('x')}   | ${'`string`'}
+    ${'a string'}   | ${new FabricString('x')}   | ${'a value of class `String`'}
     ${'256'}        | ${FabricInt.from(256)}     | ${'`256`'}
     ${'-1'}         | ${FabricInt.from(-1)}      | ${'`-1`'}
   `('rejects a result of $label', ({ result, got }) => {

@@ -46,10 +46,10 @@ export class FabricErrors {
     BaseFabricValue.mustBeValue(span);
 
     if (!(span instanceof FabricRecord)) {
-      throw FlanRuntimeError.methodArgType(name, 1, 'record', span.typeName);
+      throw FlanRuntimeError.methodArgClass(name, 1, 'Record', span.className);
     } else if ((text !== undefined) && !(text instanceof FabricString)) {
       BaseFabricValue.mustBeValue(text);
-      throw FlanRuntimeError.methodArgType(name, 2, 'string', text.typeName);
+      throw FlanRuntimeError.methodArgClass(name, 2, 'String', text.className);
     }
 
     /** @type {{ path?: string, start?: number, length?: number }} */
@@ -98,8 +98,8 @@ export class FabricErrors {
     if (problem instanceof FabricError) {
       return FabricString.from(FabricError.messageOf(problem.problem));
     } else if (!(problem instanceof FabricPickle)) {
-      throw FlanRuntimeError.methodArgType('messageOf', 1,
-        'pickle', problem.typeName);
+      throw FlanRuntimeError.methodArgClass('messageOf', 1,
+        'Pickle', problem.className);
     }
 
     return FabricString.from(FabricError.messageOf(problem));

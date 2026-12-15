@@ -155,14 +155,14 @@ exit 1
 $ flan --eval 'fileSystem.openRead(@notes)'
 --
 stderr:
-program:1:21-26: Argument 1 of `.openRead()` must be a value of type `string`; got `symbol`.
+program:1:21-26: Argument 1 of `.openRead()` must be a `String`; got a value of class `Symbol`.
 --
 exit 1
 
 $ flan --eval 'fileSystem.openWrite("w.txt", append: 1)'
 --
 stderr:
-program:1:1-40: Keyword argument `append` must be a value of type `boolean`; got `int`.
+program:1:1-40: Keyword argument `append` must be a `Boolean`; got a value of class `Int`.
 --
 exit 1
 

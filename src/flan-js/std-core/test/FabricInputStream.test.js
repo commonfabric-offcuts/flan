@@ -157,7 +157,7 @@ describe('FabricInputStream', () => {
     expect(() => stream._model_readBytes(new FabricString('1')))
       .toThrow(FlanRuntimeError);
     expect(() => stream._model_readBytes(new FabricString('1')))
-      .toThrow('Argument 1 of `.readBytes()` must be a value of type `int`; got `string`.');
+      .toThrow('Argument 1 of `.readBytes()` must be an `Int`; got a value of class `String`.');
     expect(() => readBytes(stream, -1))
       .toThrow('Argument 1 of `.readBytes()` must not be negative; got `-1`.');
   });
@@ -557,7 +557,7 @@ describe('reading values through a data format', () => {
     ${'{ split: @nullSeparated }'}             | ${'Cannot use the keyword argument `split` with the format `fval1`.'}
     ${'{ format: @json, split: @nullTerminated }'} | ${'Cannot use the keyword argument `split` with the format `json`.'}
     ${'{ formats: @json }'}                    | ${'Unknown keyword argument: `formats`.'}
-    ${'{ toEnd: @yes }'}                       | ${'Keyword argument `toEnd` must be a value of type `boolean`; got `symbol`.'}
+    ${'{ toEnd: @yes }'}                       | ${'Keyword argument `toEnd` must be a `Boolean`; got a value of class `Symbol`.'}
     ${'{ format: @string, split: @nullTerminated, toEnd: true }'} | ${'Cannot use the keyword argument `split` with `toEnd: true`.'}
   `('checks its keyword arguments: $options', ({ options, message }) => {
     const stream = streamOfText('1');

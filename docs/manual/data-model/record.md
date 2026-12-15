@@ -128,8 +128,8 @@ spread   ::= "..." expression
   or, for familiarity, a `string`, whose content names the key: `{ (@a): 1 }`
   and `{ ("a"): 1 }` are both `{ a: 1 }`. Nothing else is converted to a key:
   `{ (1): 1 }` is a runtime error (``Argument 1 of `.record()` must be a
-  value of type `symbol` or `string`; got `int`.``, as the literal is a call
-  of `record`; see below), not `{ 1: 1 }`.
+  `Symbol` or a `String`; got a value of class `Int`.``, as the literal is a
+  call of `record`; see below), not `{ 1: 1 }`.
 * A value may be any expression, `{ n: it.length, first: it[0] }`,
   which takes a value of any type.
 * A value may be the reserved word `delete`, `{ a: delete }`, a **`delete`
@@ -165,7 +165,7 @@ spread   ::= "..." expression
   conversion (`intrinsics."infix as"(x, intrinsics.Record)`), so a spread of an array
   of `{ key, value }` pairs places their properties; one which does not
   convert (a pickle with a record payload included) is that runtime
-  error: ``Cannot convert a value of type `int` to class `Record`.``
+  error: ``Cannot convert a value of class `Int` to class `Record`.``
 * A record built this way may name a key more than once, by a literal key, a
   part, or a spread entry, and its entries apply in order, so the last one
   for a key wins: a property sets it, a `delete` entry removes it, if it is

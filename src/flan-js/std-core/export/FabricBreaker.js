@@ -159,8 +159,8 @@ export class FabricBreaker extends FabricObject {
 
     if (this.#exit && (value !== null)) {
       if (!(value instanceof FabricInt)) {
-        throw FlanRuntimeError.methodArgType(
-          'break', 1, 'int', value.typeName);
+        throw FlanRuntimeError.methodArgClass(
+          'break', 1, 'Int', value.className);
       }
 
       const status = value.value;

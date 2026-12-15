@@ -7,90 +7,90 @@
 $ fvi --no-read 'intrinsics.iota()'
 --
 stderr:
-Cannot write a value of type `iota` as FVAL1.
+Cannot write a value of class `Iota` as FVAL1.
 --
 exit 1
 
 $ fvi --no-read 'stdout'
 --
 stderr:
-Cannot write a value of type `object` as FVAL1.
+Cannot write a value of class `OutputStream` as FVAL1.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '[1, { a: intrinsics.iota() }]'
 --
 stderr:
-Cannot write a value of type `iota` as FVAL1.
+Cannot write a value of class `Iota` as FVAL1.
 --
 exit 1
 
 $ fvi --no-read --write-format=prefixed '#T@1(stdout)'
 --
 stderr:
-Cannot write a value of type `object` as FVAL1.
+Cannot write a value of class `OutputStream` as FVAL1.
 --
 exit 1
 
 $ fvi --no-read --write-format=fvj1 'intrinsics.iota()'
 --
 stderr:
-Cannot write a value of type `iota` as FVJ1.
+Cannot write a value of class `Iota` as FVJ1.
 --
 exit 1
 
 $ fvi --no-read --write-format=fvj1 '[stdout]'
 --
 stderr:
-Cannot write a value of type `object` as FVJ1.
+Cannot write a value of class `OutputStream` as FVJ1.
 --
 exit 1
 
 $ fvi --no-read --write-format=json 'intrinsics.iota()'
 --
 stderr:
-Cannot write a value of type `iota` as JSON.
+Cannot write a value of class `Iota` as JSON.
 --
 exit 1
 
 $ fvi --no-read --write-format=json '{ a: stdout }'
 --
 stderr:
-Cannot write a value of type `object` as JSON.
+Cannot write a value of class `OutputStream` as JSON.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.iota().hash(@fid1)'
 --
 stderr:
-program:1:1-29: Cannot hash a value of type `iota` with `fid1`.
+program:1:1-29: Cannot hash a value of class `Iota` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read 'stdout.hash(@fid1)'
 --
 stderr:
-program:1:1-18: Cannot hash a value of type `object` with `fid1`.
+program:1:1-18: Cannot hash a value of class `OutputStream` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read '[1, { a: [intrinsics.iota()] }].hash(@fid1)'
 --
 stderr:
-program:1:1-43: Cannot hash a value of type `iota` with `fid1`.
+program:1:1-43: Cannot hash a value of class `Iota` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read '#T@1(stdout).hash(@fid1)'
 --
 stderr:
-program:1:1-24: Cannot hash a value of type `object` with `fid1`.
+program:1:1-24: Cannot hash a value of class `OutputStream` with `fid1`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.iota().hash(@sha256)'
 --
 stderr:
-program:1:1-31: Cannot hash a value of type `iota` with `sha256`.
+program:1:1-31: Cannot hash a value of class `Iota` with `sha256`.
 --
 exit 1

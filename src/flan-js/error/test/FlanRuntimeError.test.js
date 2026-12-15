@@ -28,10 +28,10 @@ describe('FlanRuntimeError', () => {
 
   test('`withSpan()` gives a span to an error which has none', () => {
     const span  = { path: 'p', start: 3, length: 4 };
-    const cause = FlanRuntimeError.unsupportedGetter('length', 'int');
+    const cause = FlanRuntimeError.unsupportedGetter('length', 'Int');
     const error = FlanRuntimeError.withSpan(cause, span);
 
-    expect(error.message).toBe('p@3+4: Cannot get `.length` of a value of type `int`.');
+    expect(error.message).toBe('p@3+4: Cannot get `.length` of a value of class `Int`.');
     expect(error.catalogMessage).toBe(cause.message);
     expect(error.span).toStrictEqual(span);
     expect(error.cause).toBe(cause);
@@ -83,19 +83,19 @@ describe('FlanRuntimeError', () => {
     expect(messageOf({ path: 'p' })).toBe(`p: ${cause.message}`);
   });
 
-  test('`partWrongType()` names the part, capitalized', () => {
-    expect(FlanRuntimeError.partWrongType('hole count', 'int', 'string').message)
-      .toBe('Hole count must be a value of type `int`; got `string`.');
+  test('`partWrongClass()` names the part, capitalized', () => {
+    expect(FlanRuntimeError.partWrongClass('hole count', 'Int', 'String').message)
+      .toBe('Hole count must be an `Int`; got a value of class `String`.');
   });
 
-  test('`partWrongType()` names each type a part may have', () => {
-    expect(FlanRuntimeError.partWrongType('record key', ['symbol', 'string'], 'int').message)
-      .toBe('Record key must be a value of type `symbol` or `string`; got `int`.');
+  test('`partWrongClass()` names each class a part may be of', () => {
+    expect(FlanRuntimeError.partWrongClass('record key', ['Symbol', 'String'], 'Int').message)
+      .toBe('Record key must be a `Symbol` or a `String`; got a value of class `Int`.');
   });
 
-  test('`recordKeyWrongType()` names both key types', () => {
-    expect(FlanRuntimeError.recordKeyWrongType('int').message)
-      .toBe('Record key must be a `symbol` or `string`; got a value of type `int`.');
+  test('`recordKeyWrongClass()` names both key classes', () => {
+    expect(FlanRuntimeError.recordKeyWrongClass('Int').message)
+      .toBe('Record key must be a `Symbol` or a `String`; got a value of class `Int`.');
   });
 
   test('`cannotOpenFile()` gives the host\'s code, or none', () => {
@@ -139,7 +139,7 @@ describe('FlanRuntimeError', () => {
     expect(caught).toBeInstanceOf(FlanRuntimeError);
     expect(caught.cause).toBeInstanceOf(FlanRuntimeError);
     // The call's span is all its text, `value[1]`.
-    expect(caught.message).toBe('p@0+8: Cannot index a value of type `int`.');
+    expect(caught.message).toBe('p@0+8: Cannot index a value of class `Int`.');
   });
 });
 

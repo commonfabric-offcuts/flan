@@ -24,13 +24,13 @@ describe('StandardPayloadProblem', () => {
     ${StandardPayloadProblem.emptyProperty('KeyPair@1', 'algorithm')}                       | ${'`algorithm` must be non-empty.'}
     ${StandardPayloadProblem.extraProperty('KeyPair@1', 'x')}                               | ${'unexpected property `x`.'}
     ${StandardPayloadProblem.missingProperty('KeyPair@1', 'publicKey')}                     | ${'missing property `publicKey`.'}
-    ${StandardPayloadProblem.propertyWrongType('KeyPair@1', 'algorithm', 'string', 'null')} | ${'`algorithm` must be a value of type `string`; got `null`.'}
+    ${StandardPayloadProblem.propertyWrongClass('KeyPair@1', 'algorithm', 'String', 'Null')} | ${'`algorithm` must be a `String`; got a value of class `Null`.'}
     ${StandardPayloadProblem.unavailableErrorNeedsKind('Unavailable@1')}                    | ${'Unavailable reason `error` requires an error kind.'}
     ${StandardPayloadProblem.unavailableReasonTakesNoKind('Unavailable@1', 'pending')}      | ${'Unavailable reason `pending` does not take an error kind.'}
     ${StandardPayloadProblem.unavailableReasonTakesNoMessage('Unavailable@1', 'pending')}   | ${'Unavailable reason `pending` does not take a message.'}
     ${StandardPayloadProblem.unavailableUnknownErrorKind('Unavailable@1', 'x')}             | ${'Unknown unavailable error kind: `x`.'}
     ${StandardPayloadProblem.unavailableUnknownReason('Unavailable@1', 'x')}                | ${'Unknown unavailable reason: `x`.'}
-    ${StandardPayloadProblem.wrongType('KeyPair@1', 'record', 'string')}                    | ${'expected a value of type `record`; got `string`.'}
+    ${StandardPayloadProblem.wrongClass('KeyPair@1', 'Record', 'String')}                    | ${'expected a `Record`; got a value of class `String`.'}
   `('has the detail $detail', ({ problem, detail }) => {
     expect(problem.detail).toBe(detail);
   });
@@ -40,11 +40,11 @@ describe('StandardPayloadProblem', () => {
       .toBe('algorithm');
     expect(StandardPayloadProblem.extraProperty('KeyPair@1', 'x').key)
       .toBe('x');
-    expect(StandardPayloadProblem.propertyWrongType('KeyPair@1', 'publicKey', 'blob', 'string').key)
+    expect(StandardPayloadProblem.propertyWrongClass('KeyPair@1', 'publicKey', 'Blob', 'String').key)
       .toBe('publicKey');
     expect(StandardPayloadProblem.missingProperty('KeyPair@1', 'publicKey').key)
       .toBeNull();
-    expect(StandardPayloadProblem.wrongType('KeyPair@1', 'record', 'string').key)
+    expect(StandardPayloadProblem.wrongClass('KeyPair@1', 'Record', 'String').key)
       .toBeNull();
   });
 });

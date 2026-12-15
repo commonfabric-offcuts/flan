@@ -255,7 +255,7 @@ describe('FabricClass', () => {
 
     expect(error.problem).toEqual({
       name:  'NotAccepted',
-      facts: { predicate: 'Value', type: 'object', class: 'Function' }
+      facts: { predicate: 'Value', class: 'Function' }
     });
 
     error = null;
@@ -268,7 +268,7 @@ describe('FabricClass', () => {
 
     expect(error.problem).toEqual({
       name:  'NotAccepted',
-      facts: { predicate: 'Object', type: 'int', class: null }
+      facts: { predicate: 'Object', class: 'Int' }
     });
   });
 

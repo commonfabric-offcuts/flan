@@ -93,27 +93,27 @@ describe('JsonStringifier.stringify()', () => {
         expect(() => JsonStringifier.stringify(value, form))
           .toThrow(FlanRuntimeError);
         expect(() => JsonStringifier.stringify(value, form))
-          .toThrow('Cannot write a value of type `pickle` as JSON.');
+          .toThrow('Cannot write a value of class `Pickle` as JSON.');
       }
     }
   });
 
   test.each`
     literal                      | message
-    ${'1'}                       | ${'Cannot write a value of type `int` as JSON.'}
-    ${'-1'}                      | ${'Cannot write a value of type `int` as JSON.'}
-    ${'undefined'}               | ${'Cannot write a value of type `undefined` as JSON.'}
-    ${'@sym'}                    | ${'Cannot write a value of type `symbol` as JSON.'}
-    ${'#0x [01]'}                | ${'Cannot write a value of type `blob` as JSON.'}
-    ${'#base64 [fid1: AQID]'}    | ${'Cannot write a value of type `hash` as JSON.'}
-    ${'#T@1(null)'}              | ${'Cannot write a value of type `pickle` as JSON.'}
-    ${'#EpochDay@1(7)'}          | ${'Cannot write a value of type `pickle` as JSON.'}
+    ${'1'}                       | ${'Cannot write a value of class `Int` as JSON.'}
+    ${'-1'}                      | ${'Cannot write a value of class `Int` as JSON.'}
+    ${'undefined'}               | ${'Cannot write a value of class `Undefined` as JSON.'}
+    ${'@sym'}                    | ${'Cannot write a value of class `Symbol` as JSON.'}
+    ${'#0x [01]'}                | ${'Cannot write a value of class `Blob` as JSON.'}
+    ${'#base64 [fid1: AQID]'}    | ${'Cannot write a value of class `Hash` as JSON.'}
+    ${'#T@1(null)'}              | ${'Cannot write a value of class `Pickle` as JSON.'}
+    ${'#EpochDay@1(7)'}          | ${'Cannot write a value of class `Pickle` as JSON.'}
     ${'nan'}                     | ${'Cannot write the float `nan` as JSON.'}
     ${'infinity'}                | ${'Cannot write the float `infinity` as JSON.'}
     ${'-infinity'}               | ${'Cannot write the float `-infinity` as JSON.'}
     ${'[hole, 1.0]'}              | ${'Cannot write an array with holes as JSON.'}
     ${'[1.0, hole * 2]'}          | ${'Cannot write an array with holes as JSON.'}
-    ${'{ a: [null, { b: 1 }] }'} | ${'Cannot write a value of type `int` as JSON.'}
+    ${'{ a: [null, { b: 1 }] }'} | ${'Cannot write a value of class `Int` as JSON.'}
     ${'{ a: [nan] }'}            | ${'Cannot write the float `nan` as JSON.'}
   `('throws a runtime error for $literal', ({ literal, message }) => {
     expect(() => write(literal)).toThrow(FlanRuntimeError);
@@ -368,19 +368,19 @@ describe('JsonStringifier.write()', () => {
   });
 
   test.each`
-    text                 | type
-    ${'intrinsics.iota()'}          | ${'iota'}
-    ${'fn () => 1'}      | ${'object'}
-    ${'[1.0, intrinsics.iota()]'}    | ${'iota'}
-    ${'{ a: [fn () => 1] }'} | ${'object'}
-  `('writing $text is a runtime error, for the type `$type`', ({ text, type }) => {
+    text                 | className
+    ${'intrinsics.iota()'}          | ${'Iota'}
+    ${'fn () => 1'}      | ${'Function'}
+    ${'[1.0, intrinsics.iota()]'}    | ${'Iota'}
+    ${'{ a: [fn () => 1] }'} | ${'Function'}
+  `('writing $text is a runtime error, for the class `$className`', ({ text, className }) => {
     const value =
       prepare(text).evaluate(envOf(new Vat(ImportSources.CORE)));
 
     expect(() => JsonStringifier.stringify(value))
       .toThrow(FlanRuntimeError);
     expect(() => JsonStringifier.stringify(value))
-      .toThrow(`Cannot write a value of type \`${type}\` as JSON.`);
+      .toThrow(`Cannot write a value of class \`${className}\` as JSON.`);
   });
 
   describe('indent', () => {

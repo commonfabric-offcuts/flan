@@ -64,7 +64,7 @@ $ fvi --write-format=compact \
 $ fvi --write-format=compact '#T@1 [1, 2][0]' < null.fval
 --
 stderr:
-stdin: program:1:1-14: Cannot index a value of type `pickle`.
+stdin: program:1:1-14: Cannot index a value of class `Pickle`.
 --
 exit 1
 
@@ -115,7 +115,7 @@ $ fvi --write-format=compact '1.7976931348623157e308; 5e-324; 0.000e-400' < null
 $ fvi --write-format=compact '1[0]' < null.fval
 --
 stderr:
-stdin: program:1:1-4: Cannot index a value of type `int`.
+stdin: program:1:1-4: Cannot index a value of class `Int`.
 --
 exit 1
 
@@ -161,7 +161,7 @@ $ fvi --write-format=compact '[1, 2].length' < empty.fval
 $ fvi '[1][@x]' < null.fval
 --
 stderr:
-stdin: program:1:1-7: Index must be an `int`; got a value of type `symbol`.
+stdin: program:1:1-7: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 

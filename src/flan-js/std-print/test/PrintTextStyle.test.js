@@ -53,9 +53,9 @@ describe('PrintTextStyle', () => {
 
   test.each`
     text                                  | message
-    ${'{ style: [] }'}                    | ${'Print option `style` must be a value of type `record`; got `array`.'}
-    ${'{ style: null }'}                  | ${'Print option `style` must be a value of type `record`; got `null`.'}
-    ${'{ style: 1 }'}                     | ${'Print option `style` must be a value of type `record`; got `int`.'}
+    ${'{ style: [] }'}                    | ${'Print option `style` must be a `Record`; got a value of class `Array`.'}
+    ${'{ style: null }'}                  | ${'Print option `style` must be a `Record`; got a value of class `Null`.'}
+    ${'{ style: 1 }'}                     | ${'Print option `style` must be a `Record`; got a value of class `Int`.'}
     ${'{ color: @rgb, style: {} }'}       | ${'Unknown print option: `color`.'}
     ${'{ color: @none }'}                 | ${'Unknown print option: `color`.'}
     ${'{ width: 80 }'}                    | ${'Unknown print option: `width`.'}

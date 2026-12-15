@@ -17,14 +17,14 @@ $ fvi --write-format=compact it.class.name < value-1.fval
 $ fvi it.length < value-1.fval
 --
 stderr:
-stdin: program:1:1-9: Cannot get `.length` of a value of type `boolean`.
+stdin: program:1:1-9: Cannot get `.length` of a value of class `Boolean`.
 --
 exit 1
 
 $ fvi 'it[0]' < value-1.fval
 --
 stderr:
-stdin: program:1:1-5: Cannot index a value of type `boolean`.
+stdin: program:1:1-5: Cannot index a value of class `Boolean`.
 --
 exit 1
 

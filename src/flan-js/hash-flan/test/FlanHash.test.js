@@ -147,7 +147,7 @@ describe('Fid1Stream', () => {
 
   test('without identity, an identity-bearing object is the `fid1` runtime error', () => {
     expect(() => Fid1Stream.digestOf(iota(0n), new Uint8Array(0), false))
-      .toThrow('Cannot hash a value of type `iota` with `fid1`.');
+      .toThrow('Cannot hash a value of class `Iota` with `fid1`.');
   });
 
   test('checks its arguments', () => {

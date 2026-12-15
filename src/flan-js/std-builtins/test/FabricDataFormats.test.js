@@ -134,8 +134,8 @@ describe('FabricDataFormats', () => {
 
     test('a text which is neither a `string` nor a `blob` is an error', () => {
       expect(() => parse('fval1', new FabricInt(5n))).toThrow(
-        FlanRuntimeError.methodArgType(
-          'parse', 1, ['string', 'blob'], 'int'));
+        FlanRuntimeError.methodArgClass(
+          'parse', 1, ['String', 'Blob'], 'Int'));
     });
 
     test('a `path` which is not a `string` is an error', () => {
@@ -143,8 +143,8 @@ describe('FabricDataFormats', () => {
 
       expect(() => getter('fval1')._model_parse(
         new FabricString('1'), keywords)).toThrow(
-        FlanRuntimeError.optionType(
-          'path', ['string'], 'symbol', 'keyword'));
+        FlanRuntimeError.optionClass(
+          'path', ['String'], 'Symbol', 'keyword'));
     });
   });
 });

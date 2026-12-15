@@ -182,26 +182,18 @@ export class ProblemDocs {
 
       ['ArgWrongClass', {
         doc:
-          'A method argument which must be an object of a class, but is not: '
-          + '_what_ is `` a value of type `<type>` `` or, for an object of '
-          + 'another class, `` an object of class `<other>` ``. The function '
-          + 'given to `.forEach()` is such an argument: `[1].forEach(5)` is `` '
-          + 'Argument 1 of `.forEach()` must be an object of class `Function`; '
-          + 'got a value of type `int`. `` (A function which does not take two '
-          + 'arguments is the function\'s own count error, `Function takes '
-          + '...`, at the call of `forEach`.)',
-        forms: [{ class: null }, {}]
-      }],
-
-      ['ArgWrongType', {
-        doc:
-          'A method argument of the wrong type. _index_ is the argument\'s '
-          + 'position, counting from 1. `.hash()` expects a `symbol`, so '
-          + '`.hash("fid1")` is `` Argument 1 of `.hash()` must be a value of '
-          + 'type `symbol`; got `string`. `` Where an argument may be of more '
-          + 'than one type, _expected_ lists them, joined by `or`: a record '
-          + 'key given to `.with()` is ``must be a value of type `symbol` or '
-          + '`string` ``.'
+          'A method argument of a class the method does not take. _index_ '
+          + 'is the argument\'s position, counting from 1. `.hash()` takes a '
+          + '`Symbol`, so `.hash("fid1")` is `` Argument 1 of `.hash()` must '
+          + 'be a `Symbol`; got a value of class `String`. `` Where an '
+          + 'argument may be of more than one class, _expected_ lists them, '
+          + 'joined by `or`: a record key given to `.with()` is ``must be a '
+          + '`Symbol` or a `String` ``. The function given to `.forEach()` is '
+          + 'such an argument: `[1].forEach(5)` is `` Argument 1 of '
+          + '`.forEach()` must be a `Function`; got a value of class `Int`. `` '
+          + '(A function which does not take two arguments is the function\'s '
+          + 'own count error, `Function takes ...`, at the call of '
+          + '`forEach`.)'
       }],
 
       ['ArgWrongValue', {
@@ -264,16 +256,14 @@ export class ProblemDocs {
       ['AsTargetNotClass', {
         doc:
           'A coercion whose right-hand side is not a class (nor a `symbol`): '
-          + '`5 as 7`. Located at the right-hand side.',
-        forms: [{ class: null }, {}]
+          + '`5 as 7`. Located at the right-hand side.'
       }],
 
       ['AsWrongResult', {
         doc:
           'A coercion whose converting method (a value\'s `op as`, a '
           + 'class\'s `op as from`) answered with a value not an instance of '
-          + 'the target.',
-        forms: [{ class: null }, {}]
+          + 'the target.'
       }],
 
       ['BorderWithoutWidth', {
@@ -300,6 +290,36 @@ export class ProblemDocs {
           { breaker: 'exit' },
           { breaker: null }
         ]
+      }],
+
+      ['ClassLacksGetter', {
+        doc:
+          'A getter call on a value whose class has no getter of that _name_: '
+          + 'the method <code>get <i>name</i></code> is not one of its '
+          + 'methods, reported in words for a getter call. (There is no '
+          + 'separate notion of a name being "not a getter at all": a getter '
+          + 'exists only as a class\'s method, so `.bogus` and `.length` on an '
+          + '`int` are the same error. The same method call written '
+          + '<code>."get <i>name</i>"()</code> reports '
+          + '[`ClassLacksMethod`](#classlacksmethod) instead.) In this and the '
+          + 'method entries, _name_ is written as an identifier when it is one '
+          + 'and as a string literal otherwise: `."op []"`.'
+      }],
+
+      ['ClassLacksMethod', {
+        doc:
+          'A method call whose _name_ is not a method the value\'s class has. '
+          + '(A method exists only as a class\'s method, under its whole name: '
+          + 'a method call with the name from a getter call, such as '
+          + '`.length()`, is this error, since the class\'s method is `get '
+          + 'length`.)'
+      }],
+
+      ['ClassNotWritable', {
+        doc:
+          'Writing an [identity-bearing '
+          + 'object](../runtime/README.md#identity-bearing-objects), which is '
+          + 'not data. _class_ is `Iota` or the class of an object.'
       }],
 
       ['ColorUnknown', {
@@ -376,7 +396,7 @@ export class ProblemDocs {
           + 'it): an implementation [limit](../limits.md#nesting-depth).'
       }],
 
-      ['ComparedTypesDiffer', {
+      ['ComparedClassesDiffer', {
         doc:
           'An [intra-type '
           + 'comparison](../runtime/comparison.md#the-intra-type-comparisons) '
@@ -384,12 +404,12 @@ export class ProblemDocs {
           + 'intrinsics object\'s methods of those names with `infix ` before '
           + 'them, or the method `op ==` or `op <=>` of a value) of two values '
           + 'of different types, the first value\'s (the method\'s '
-          + 'receiver\'s) type named first: those compare only two values of '
-          + 'one type. So `1 == 1.0` reports `` Cannot compare values of '
-          + 'different types: `int`, `float`. `` Only the two values compared, '
-          + 'or the values of two `quant`s of one unit, can be of different '
-          + 'types this way: the parts of arrays, records, pickles, and '
-          + 'messages are '
+          + 'receiver\'s) class named first: those compare only two values of '
+          + 'one type. So `1 == 1.0` reports `` Cannot compare a value of '
+          + 'class `Int` with one of class `Float`. `` Only the two values '
+          + 'compared, or the values of two `quant`s of one unit, can be of '
+          + 'different types this way: the parts of arrays, records, pickles, '
+          + 'and messages are '
           + 'compared as the inter-type comparisons compare them, so `[1, "x"] '
           + '== [2, 5]` is `false`. (The inter-type comparisons compare values '
           + 'of any two types.) The method `op :<=>:` reports the same for an '
@@ -405,7 +425,7 @@ export class ProblemDocs {
           + 'value\'s unit named first. So `#quant[m: 1.0] == #quant[s: 1.0]` '
           + 'reports ``Cannot compare quants of different units: `m`, `s`.`` '
           + 'Two of one unit whose values are an `int` and a `float` report '
-          + '[`ComparedTypesDiffer`](#comparedtypesdiffer) for those values.'
+          + '[`ComparedClassesDiffer`](#comparedclassesdiffer) for those values.'
       }],
 
       ['DefinitionNotEvaluated', {
@@ -507,18 +527,18 @@ export class ProblemDocs {
         doc:
           'A result of the function given to a method, which is not what the '
           + 'method needs of it, located at the method\'s call. _what_ is `` '
-          + '`void` ``, the result\'s type, a string\'s length, or an '
-          + 'out-of-range `int` in plain decimal. A string\'s and a `blob`\'s '
-          + '`.map()` need an element of their own: '
+          + '`void` ``, ``a value of class `<class>` ``, a string\'s length, '
+          + 'or an out-of-range `int` in plain decimal. A string\'s and a '
+          + '`blob`\'s `.map()` need an element of their own: '
           + '`"ab".map(fn (-, -) => 1)` is `` The result of the '
           + 'function given to `.map()` must be a one-code-point `string`; got '
-          + '`int`. ``, and `#0x[01].map(fn (-, -) => 256)` is '
-          + '`` The result of the function given to `.map()` must be an `int` '
-          + 'from 0 to 255; got `256`. `` (A record\'s and an array\'s '
+          + 'a value of class `Int`. ``, and `#0x[01].map(fn (-, -) => 256)` '
+          + 'is `` The result of the function given to `.map()` must be an '
+          + '`int` from 0 to 255; got `256`. `` (A record\'s and an array\'s '
           + '`.map()` take any result, `void` included.) A `.filter()` needs a '
-          + '`boolean`: `[1].filter(fn (-, -) => 1)` is `` '
+          + '`Boolean`: `[1].filter(fn (-, -) => 1)` is `` '
           + 'The result of the function given to `.filter()` must be a '
-          + '`boolean`; got `int`. ``'
+          + '`Boolean`; got a value of class `Int`. ``'
       }],
 
       ['HashAlgorithmUnknown', {
@@ -628,11 +648,9 @@ export class ProblemDocs {
           + 'instanceof from` (located there); or a class statement\'s '
           + '`extends` which gives no class (see '
           + '[subclasses](./classes.md#subclasses)): _operator_ is `new`, '
-          + '`instanceof`, or `extends`, and _value_ is ``a value of type `<type>` '
-          + '`` or, for an object, ``an object of class `<class>` ``. (The '
-          + 'same method calls written `."op new"(...)` and `."op instanceof '
-          + 'from"(...)` report this too.)',
-        forms: [{ class: null }, {}]
+          + '`instanceof`, or `extends`. (The same method calls written '
+          + '`."op new"(...)` and `."op instanceof from"(...)` report this '
+          + 'too.)'
       }],
 
       ['NotAccepted', {
@@ -640,8 +658,7 @@ export class ProblemDocs {
           'A type predicate\'s `assertAccepts()` given an item it does not '
           + 'accept (see [classes](../runtime/class.md#methods)): '
           + '_predicate_ is the predicate\'s name, for a class the class\'s '
-          + 'name.',
-        forms: [{ class: null }, {}]
+          + 'name.'
       }],
 
       ['NotAVariable', {
@@ -658,10 +675,10 @@ export class ProblemDocs {
 
       ['NotCallable', {
         doc:
-          'A call of a value whose type cannot be called: the method `op ()` '
+          'A call of a value whose class cannot be called: the method `op ()` '
           + 'is not one of its methods, reported in words for a call. (The '
           + 'same method call written `."op ()"(...)` reports '
-          + '[`TypeLacksMethod`](#typelacksmethod) instead.)'
+          + '[`ClassLacksMethod`](#classlacksmethod) instead.)'
       }],
 
       ['NotConstructable', {
@@ -680,11 +697,8 @@ export class ProblemDocs {
           + 'method `op as from` converts the value; and a spread of a value '
           + 'which does not convert to an `array` (or, for a record or keyword '
           + 'spread, a `record`), located at the spread\'s expression (see '
-          + '[spreads and `as`](./operators.md#spreads-and-as)). _value_ is '
-          + '``a value of type `<type>` `` or ``an object of class `<class>` '
-          + '``, and _target_ is ``class `<class>` ``: ``Cannot convert a '
-          + 'value of type `string` to class `Int`.``',
-        forms: [{ class: null }, {}]
+          + '[spreads and `as`](./operators.md#spreads-and-as)): ``Cannot '
+          + 'convert a value of class `String` to class `Int`.``'
       }],
 
       ['NotConvertibleExactly', {
@@ -716,17 +730,17 @@ export class ProblemDocs {
         doc:
           '`.hash()` on a value the algorithm is not defined for, as '
           + '`sha256` is defined only for `blob`, and `fid1` only for data: '
-          + '_type_ is then the type of the [identity-bearing '
+          + '_class_ is then the class of the [identity-bearing '
           + 'object](../runtime/README.md#identity-bearing-objects) the walk '
           + 'reached, which may be inside the value hashed.'
       }],
 
       ['NotIndexable', {
         doc:
-          'A bracket form on a value whose type does not take one: the '
+          'A bracket form on a value whose class does not take one: the '
           + 'method `op []` is not one of its methods, reported in words for '
           + 'the bracket form. (The same method call written `."op []"(key)` '
-          + 'reports [`TypeLacksMethod`](#typelacksmethod) instead.)'
+          + 'reports [`ClassLacksMethod`](#classlacksmethod) instead.)'
       }],
 
       ['NotSliceable', {
@@ -734,8 +748,8 @@ export class ProblemDocs {
           'A [slice '
           + 'form](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls), '
           + 'or a call of the method `op [..]` or `op [..!]`, on a value whose '
-          + 'type has no such method (one which is not an array, a string, or '
-          + 'a `blob`).'
+          + 'class has no such method (one which is not an array, a string, '
+          + 'or a `blob`).'
       }],
 
       ['NotWellFormed', {
@@ -782,23 +796,23 @@ export class ProblemDocs {
         forms: [{}, { static: true }]
       }],
 
-      ['OperandTypesDiffer', {
+      ['OperandClassesDiffer', {
         doc:
           'An [arithmetic operator](./operators.md#arithmetic-operators) '
           + '(`+`, `-`, `*`, `/`, `%`, or `**`, which call the intrinsics '
           + 'object\'s methods of those names with `infix ` before them, and '
           + 'so the first operand\'s method `op +`, `op -`, `op *`, `op /`, '
           + '`op %`, or `op **`) of two values of different types, the first '
-          + 'operand\'s type named first: _verb_ is `add`, `subtract`, '
+          + 'operand\'s class named first: _verb_ is `add`, `subtract`, '
           + '`multiply`, `divide`, `take the remainder of`, or `exponentiate`. '
           + 'A [bitwise operator](./operators.md#bitwise-operators) (`<<`, '
           + '`>>`, `&`, `^`, or `|`) reports the same way, _verb_ being '
           + '`shift` (for `<<` and `>>`), `bitwise-and`, `bitwise-xor`, or '
-          + '`bitwise-or`. So `1 + 1.5` reports ``Cannot add values of '
-          + 'different types: `int`, `float`.`` A first operand whose type has '
+          + '`bitwise-or`. So `1 + 1.5` reports ``Cannot add a value of class '
+          + '`Int` and one of class `Float`.`` A first operand whose class has '
           + 'no such method reports the error of a method call of a method its '
-          + 'type does not have: `"a" + 1` reports ``Cannot call `."op +"()` '
-          + 'on a value of type `string`.``'
+          + 'class does not have: `"a" + 1` reports ``Cannot call `."op +"()` '
+          + 'on a value of class `String`.``'
       }],
 
       ['OptionExcluded', {
@@ -833,10 +847,10 @@ export class ProblemDocs {
         forms: [{ subject: 'print' }, { subject: 'keyword' }]
       }],
 
-      ['OptionWrongType', {
+      ['OptionWrongClass', {
         doc:
-          'An option of the wrong type. _subject_ is what the options are '
-          + 'of; _expected_ lists the types the option takes.',
+          'An option of a class it does not take. _subject_ is what the '
+          + 'options are of; _expected_ lists the classes the option takes.',
         forms: [{ subject: 'print' }, { subject: 'keyword' }]
       }],
 
@@ -847,42 +861,43 @@ export class ProblemDocs {
         forms: [{ subject: 'print' }, { subject: 'keyword' }]
       }],
 
-      ['PartWrongType', {
+      ['PartWrongClass', {
         doc:
-          'A part of a construct whose result is of the wrong type. A call '
-          + 'whose message is made as it runs, and the [method '
+          'A part of a construct whose result is of a class it does not '
+          + 'take. A call whose message is made as it runs, and the [method '
           + '`message`](../data-model/message.md#the-method-message), report '
           + 'positional arguments which are not an `array` as `Arguments`, '
           + 'and keyword arguments which are not a `record` as `Keyword '
           + 'arguments`, at that expression (or the call); and an application '
           + 'of a message reports a message which is not a `message` as '
           + '`Message to apply`, at the message: `[1](*1)` reports `` Message '
-          + 'to apply must be a value of type `message`; got `int`. `` (A '
+          + 'to apply must be a `Message`; got a value of class `Int`. `` (A '
           + 'spread is not such a part: an argument spread, an array or record '
           + 'literal\'s spread, and a keyword spread convert a value of '
-          + 'another type with the intrinsics object\'s `infix as` first, so '
+          + 'another class with the intrinsics object\'s `infix as` first, so '
           + '`f(...1)`, `[...1]`, and `{ ...1 }` report the conversion\'s '
-          + 'error, ``Cannot convert a value of type `int` to class `Array`.`` '
-          + 'or ``…to class `Record`.``, at the spread\'s expression; see '
-          + '[spreads and `as`](./operators.md#spreads-and-as). Called '
-          + 'directly, `concat` and `overlay` convert nothing: `[1].concat(2)` '
-          + 'reports `` Argument 1 of `.concat()` must be a value of type '
-          + '`array`; got `int`. `` at the argument. An array or record '
-          + 'literal\'s computed keys and hole counts are arguments of the '
-          + 'methods the literal desugars to, whose own messages report them: '
-          + '`{ (1): 1 }` reports `` Argument 1 of `.record()` must be a value '
-          + 'of type `symbol` or `string`; got `int`. ``, at the argument.) '
-          + 'The [method `pickle`](../data-model/pickle.md#the-method-pickle) '
-          + 'reports a tag which is not a `symbol` the same way, as `Pickle '
-          + 'tag`, at the call: `#(1)(2)` reports `` Pickle tag must be a '
-          + 'value of type `symbol`; got `int`. `` So does the [method '
+          + 'error, ``Cannot convert a value of class `Int` to class '
+          + '`Array`.`` or ``…to class `Record`.``, at the spread\'s '
+          + 'expression; see [spreads and `as`](./operators.md#spreads-and-as). '
+          + 'Called directly, `concat` and `overlay` convert nothing: '
+          + '`[1].concat(2)` reports `` Argument 1 of `.concat()` must be an '
+          + '`Array`; got a value of class `Int`. `` at the argument. An array '
+          + 'or record literal\'s computed keys and hole counts are arguments '
+          + 'of the methods the literal desugars to, whose own messages report '
+          + 'them: `{ (1): 1 }` reports `` Argument 1 of `.record()` must be a '
+          + '`Symbol` or a `String`; got a value of class `Int`. ``, at the '
+          + 'argument.) The [method '
+          + '`pickle`](../data-model/pickle.md#the-method-pickle) reports a '
+          + 'tag which is not a `symbol` the same way, as `Pickle tag`, at the '
+          + 'call: `#(1)(2)` reports `` Pickle tag must be a `Symbol`; got a '
+          + 'value of class `Int`. `` So does the [method '
           + '`message`](../data-model/message.md#the-method-message) a name '
           + 'which is not a `symbol`, as `Message name`: `#.(1)()` reports `` '
-          + 'Message name must be a value of type `symbol`; got `int`. `` An '
-          + '[`if`](./blocks.md#if)\'s test which produces a value other than '
-          + 'a `boolean` reports `If test`, at the test: `if (1) { => 2 }` '
-          + 'reports `` If test must be a value of type `boolean`; got `int`. '
-          + '``'
+          + 'Message name must be a `Symbol`; got a value of class `Int`. `` '
+          + 'An [`if`](./blocks.md#if)\'s test which produces a value other '
+          + 'than a `boolean` reports `If test`, at the test: `if (1) { => 2 '
+          + '}` reports `` If test must be a `Boolean`; got a value of class '
+          + '`Int`. ``'
       }],
 
       ['PrintFormatUnknown', {
@@ -912,7 +927,7 @@ export class ProblemDocs {
           'A read split name which names none.'
       }],
 
-      ['RecordKeyWrongType', {
+      ['RecordKeyWrongClass', {
         doc:
           'A bracket form on a record whose key is neither a symbol nor a '
           + 'string. (A record\'s keys are symbols; a string names the key of '
@@ -1030,8 +1045,7 @@ export class ProblemDocs {
         doc:
           'A [template](./templates.md#rendering-an-array) hole with the '
           + 'keyword `array` whose value is not an `array`. Located at the '
-          + 'hole.',
-        forms: [{ class: null }, {}]
+          + 'hole.'
       }],
 
       ['TemplateEscapeNotWellFormed', {
@@ -1047,8 +1061,7 @@ export class ProblemDocs {
       ['TemplateQuoteNotString', {
         doc:
           'A template hole with the directive `quote` whose value is not a '
-          + '`string`. Located at the hole.',
-        forms: [{ class: null }, {}]
+          + '`string`. Located at the hole.'
       }],
 
       ['TemplateUnknownDirective', {
@@ -1066,8 +1079,7 @@ export class ProblemDocs {
       ['ThrowCauseNotError', {
         doc:
           'A braced `throw` whose keyword argument `cause` is not an `Error`. '
-          + 'Located at the `throw`.',
-        forms: [{ class: null }, {}]
+          + 'Located at the `throw`.'
       }],
 
       ['ThrowKeywordUnknown', {
@@ -1080,8 +1092,7 @@ export class ProblemDocs {
       ['ThrowStackNotArray', {
         doc:
           'A braced `throw` whose keyword argument `stack` is not an '
-          + '`array`. Located at the `throw`.',
-        forms: [{ class: null }, {}]
+          + '`array`. Located at the `throw`.'
       }],
 
       ['ThrowStackNotWellFormed', {
@@ -1098,41 +1109,7 @@ export class ProblemDocs {
           + 'nor a pickle (_braced_ `false`), located at the value; or a '
           + 'braced `throw` whose problem is not a pickle (an `Error` '
           + 'included; _braced_ `true`), located at the problem.',
-        forms: [
-          { class: null, braced: false },
-          { braced: false },
-          { class: null, braced: true }
-        ]
-      }],
-
-      ['TypeLacksGetter', {
-        doc:
-          'A getter call on a value whose type has no getter of that _name_: '
-          + 'the method <code>get <i>name</i></code> is not one of its '
-          + 'methods, reported in words for a getter call. (There is no '
-          + 'separate notion of a name being "not a getter at all": a getter '
-          + 'exists only as a type\'s method, so `.bogus` and `.length` on an '
-          + '`int` are the same error. The same method call written '
-          + '<code>."get <i>name</i>"()</code> reports '
-          + '[`TypeLacksMethod`](#typelacksmethod) instead.) In this and the '
-          + 'method entries, _name_ is written as an identifier when it is one '
-          + 'and as a string literal otherwise: `."op []"`.'
-      }],
-
-      ['TypeLacksMethod', {
-        doc:
-          'A method call whose _name_ is not a method the value\'s type has. '
-          + '(A method exists only as a type\'s method, under its whole name: '
-          + 'a method call with the name from a getter call, such as '
-          + '`.length()`, is this error, since the type\'s method is `get '
-          + 'length`.)'
-      }],
-
-      ['TypeNotWritable', {
-        doc:
-          'Writing an [identity-bearing '
-          + 'object](../runtime/README.md#identity-bearing-objects), which is '
-          + 'not data. _type_ is `iota` or `object`.'
+        forms: [{ braced: false }, { braced: true }]
       }],
 
       ['UnboundVariable', {

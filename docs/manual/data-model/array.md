@@ -124,7 +124,7 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
   [`as`](../flan/operators.md#spreads-and-as) first, the spread's own
   conversion (`intrinsics."infix as"(x, intrinsics.Array)`), so `[..."ab"]` is
   `["a", "b"]`; one which does not convert is that runtime error, located at
-  the spread's expression: ``Cannot convert a value of type `int` to
+  the spread's expression: ``Cannot convert a value of class `Int` to
   class `Array`.``
 * An element may be an optional element, `[1, ?x]`, which is the element
   where its operand produces a value, and no element at all, not a hole,

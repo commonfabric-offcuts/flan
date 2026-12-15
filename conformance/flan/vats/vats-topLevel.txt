@@ -136,7 +136,7 @@ $ flan --eval "$(cat face.flan errors.flan)"
 0
 1
 2
-#core.problem.IndexNotInt@1{type:@symbol}
+#core.problem.IndexNotInt@1{class:@Symbol}
 7
 1
 2

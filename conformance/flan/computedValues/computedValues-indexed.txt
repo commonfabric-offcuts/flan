@@ -71,7 +71,7 @@ exit 1
 $ fvi --no-read '[1, ("a"): hole]'
 --
 stderr:
-program:1:6-8: Argument 1 of `.without()` must be a value of type `int`; got `string`.
+program:1:6-8: Argument 1 of `.without()` must be an `Int`; got a value of class `String`.
 --
 exit 1
 

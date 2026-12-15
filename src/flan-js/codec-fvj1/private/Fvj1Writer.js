@@ -191,7 +191,7 @@ export class Fvj1Writer {
 
       case 'iota':
       case 'object': {
-        throw FlanRuntimeError.fvj1CannotWriteType(type);
+        throw FlanRuntimeError.fvj1CannotWriteClass(value.className);
       }
     }
 
@@ -423,7 +423,7 @@ export class Fvj1Writer {
       throw FlanRuntimeError.fvj1QuantUnitNotEncodable(
         unit, StandardQuantUnit.ALL.map((d) => d.unit));
     } else if (value.typeName !== 'int') {
-      throw FlanRuntimeError.fvj1QuantValueNotInt(unit, value.typeName);
+      throw FlanRuntimeError.fvj1QuantValueNotInt(unit, value.className);
     }
 
     this.#integer(standard.fvj1Tag, /** @type {FabricInt} */ (value).value);

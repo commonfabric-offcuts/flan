@@ -631,7 +631,7 @@ export class Fval1Writer {
     const name = iota.name;
 
     if (!this.#writesIdentity) {
-      throw FlanRuntimeError.fval1CannotWriteType(value.typeName);
+      throw FlanRuntimeError.fval1CannotWriteClass(value.className);
     }
 
     out.emit(SpanKind.TYPE, `#${value.typeName}`);

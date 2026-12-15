@@ -326,14 +326,15 @@ kind of problem it reports:
 
 * **Something done which may not be done.** The message says what cannot be
   done, beginning with "Cannot": ``Cannot use `-` to end a multi-line string
-  with no lines.``, ``Cannot write a value of type `object` as FVAL1.``,
-  ``Cannot call a value of type `int`.`` It names the act, and does not
-  describe the offending text and leave the reader to work out what is wrong
-  with it (not ``A multi-line string with no lines closes with `-`.``).
+  with no lines.``, ``Cannot write a value of class `OutputStream` as
+  FVAL1.``, ``Cannot call a value of class `Int`.`` It names the act, and
+  does not describe the offending text and leave the reader to work out what
+  is wrong with it (not ``A multi-line string with no lines closes with
+  `-`.``).
 * **Something not done which had to be done.** The message says what must be
   so, with "must": `A line of a multi-line string must match the indentation
   of its closing quotes.`, ``The pickle tag `widget` must be quoted: write
-  `#"widget"`.`` Where the requirement is on a value's type or on a count,
+  `#"widget"`.`` Where the requirement is on a value's class or on a count,
   it also says what it got: "<what> must be ...; got ...", or "... takes <n>
   arguments; got <m>."
 * **Something other than what the reader was looking for,** at a point in

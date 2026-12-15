@@ -333,7 +333,7 @@ $ fvi --no-read --load-from=subState.flan --write-format=debug:compact
 $ flan --eval 'unused class B extends 5 {}'
 --
 stderr:
-program:1:24: Cannot use `extends` with a value of type `int`: it is not a class.
+program:1:24: Cannot use `extends` with a value of class `Int`: it is not a class.
 --
 exit 1
 

@@ -155,7 +155,7 @@ $ fvi --no-read --write-format=compact \
 20
 --
 stderr:
-program:1:30-51: Cannot hash a value of type `array` with `sha256`.
+program:1:30-51: Cannot hash a value of class `Array` with `sha256`.
 --
 exit 1
 

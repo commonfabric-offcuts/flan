@@ -225,7 +225,7 @@ describe('run()', () => {
     expect(run(['--eval', 'stdout.printStr("x\\n"); [1][@x]'])).toEqual({
       status: 1,
       stdout: 'x\n',
-      stderr: 'program:1:25-31: Index must be an `int`; got a value of type `symbol`.\n'
+      stderr: 'program:1:25-31: Index must be an `Int`; got a value of class `Symbol`.\n'
     });
   });
 
@@ -370,7 +370,7 @@ describe('run()', () => {
 
       expect(run(['b.fval1'], { files: bad })).toEqual({
         status: 1, stdout: '',
-        stderr: 'b.flan@17+5: Index must be an `int`; got a value of type `symbol`.\n'
+        stderr: 'b.flan@17+5: Index must be an `Int`; got a value of class `Symbol`.\n'
       });
       expect(run(['u.fval1'], { files: unbound })).toEqual({
         status: 1, stdout: '', stderr: 'u.flan@0+2: Unbound variable: `zz`.\n'
@@ -386,7 +386,7 @@ describe('run()', () => {
     test('reports a value which is not a program\'s AST as an AST error', () => {
       expect(run(['p.fval1'], { files: { 'p.fval1': 'fval1: [1]' } })).toEqual({
         status: 1, stdout: '',
-        stderr: 'p.fval1: At the root: Expected a Flan AST node; got a value of type `array`.\n'
+        stderr: 'p.fval1: At the root: Expected a Flan AST node; got a value of class `Array`.\n'
       });
       expect(run(['--eval', 'fval1: #core.flan.ast.VarSet@1 { name: @x, expr: '
         + '#core.flan.ast.Literal@1 { value: 1 } }'])).toEqual({

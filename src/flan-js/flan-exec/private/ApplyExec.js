@@ -166,7 +166,7 @@ export class ApplyExec {
   #argsList(value, exec) {
     if (value.typeName !== 'array') {
       throw FlanRuntimeError.withSpan(
-        FlanRuntimeError.partWrongType('arguments', 'array', value.typeName),
+        FlanRuntimeError.partWrongClass('arguments', 'Array', value.className),
         exec.span);
     }
 
@@ -198,8 +198,8 @@ export class ApplyExec {
   #keywordsMap(value, exec) {
     if (value.typeName !== 'record') {
       throw FlanRuntimeError.withSpan(
-        FlanRuntimeError.partWrongType(
-          'keyword arguments', 'record', value.typeName),
+        FlanRuntimeError.partWrongClass(
+          'keyword arguments', 'Record', value.className),
         exec.span);
     }
 

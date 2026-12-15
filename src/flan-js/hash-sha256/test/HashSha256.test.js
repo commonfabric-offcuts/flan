@@ -45,16 +45,16 @@ describe('HashSha256', () => {
   });
 
   test.each`
-    value                                                   | typeName
-    ${new FabricString('abc')}                              | ${'string'}
-    ${new FabricInt(1n)}                                    | ${'int'}
-    ${FabricNull.INSTANCE}                                  | ${'null'}
-    ${new FabricArray([blob(1)])}                           | ${'array'}
-    ${new FabricHash(new FabricSymbol('sha256'), blob(1))}  | ${'hash'}
-  `('throws a runtime error for a value of type `$typeName`', ({ value, typeName }) => {
+    value                                                   | className
+    ${new FabricString('abc')}                              | ${'String'}
+    ${new FabricInt(1n)}                                    | ${'Int'}
+    ${FabricNull.INSTANCE}                                  | ${'Null'}
+    ${new FabricArray([blob(1)])}                           | ${'Array'}
+    ${new FabricHash(new FabricSymbol('sha256'), blob(1))}  | ${'Hash'}
+  `('throws a runtime error for a value of class `$className`', ({ value, className }) => {
     expect(() => HashSha256.hash(value)).toThrow(FlanRuntimeError);
     expect(() => value.hash('sha256')).toThrow(
-      `Cannot hash a value of type \`${typeName}\` with \`sha256\`.`);
+      `Cannot hash a value of class \`${className}\` with \`sha256\`.`);
   });
 
   test('throws an argument error for a non-value', () => {

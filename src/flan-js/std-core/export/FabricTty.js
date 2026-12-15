@@ -58,8 +58,8 @@ export class FabricTty {
     const name = 'modeOf';
 
     if ((color.typeName !== 'string') && (color.typeName !== 'record')) {
-      throw FlanRuntimeError.methodArgType(
-        name, 1, ['string', 'record'], color.typeName);
+      throw FlanRuntimeError.methodArgClass(
+        name, 1, ['String', 'Record'], color.className);
     }
 
     const mode = FabricTty.#withArgProblems(name, 1, 'a color',

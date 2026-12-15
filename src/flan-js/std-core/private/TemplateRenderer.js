@@ -1,6 +1,6 @@
 import {
-  BaseFabricValue, FabricArray, FabricFunction, FabricInt, FabricObject,
-  FabricRecord, FabricString, FabricSymbol
+  BaseFabricValue, FabricArray, FabricFunction, FabricInt, FabricRecord,
+  FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { PrintFormat, ValuePrinter } from '@this/std-print';
@@ -137,8 +137,8 @@ export class TemplateRenderer {
     BaseFabricValue.mustBeValue(pieces);
 
     if (!(pieces instanceof FabricArray)) {
-      throw FlanRuntimeError.methodArgType(
-        TemplateRenderer.#METHOD, 1, 'array', pieces.typeName);
+      throw FlanRuntimeError.methodArgClass(
+        TemplateRenderer.#METHOD, 1, 'Array', pieces.className);
     }
 
     const result = [];
@@ -151,7 +151,7 @@ export class TemplateRenderer {
           'an array of `string`s',
           (piece === null)
             ? `a hole at index ${i}`
-            : `a value of type \`${piece.typeName}\` at index ${i}`);
+            : `a value of class \`${piece.className}\` at index ${i}`);
       }
 
       const cooked = StringEscapes.cook(piece.value);
@@ -287,7 +287,7 @@ export class TemplateRenderer {
 
     if (!(value instanceof FabricRecord)) {
       throw FlanRuntimeError.forArg(
-        FlanRuntimeError.optionType(key, ['record'], value.typeName,
+        FlanRuntimeError.optionClass(key, ['Record'], value.className,
           'keyword'),
         TemplateRenderer.#METHOD, index);
     }
@@ -300,17 +300,15 @@ export class TemplateRenderer {
       if (TemplateRenderer.#ARRAY_TEXT_KEYS.includes(k)) {
         if (!(v instanceof FabricString)) {
           throw bad(
-            `Its \`${k}\` must be a \`string\`; got \`${v.typeName}\`.`);
+            `Its \`${k}\` must be a \`String\`; got a value of class`
+            + ` \`${v.className}\`.`);
         }
 
         texts.set(k, v.value);
       } else if (k === 'map') {
         if (!(v instanceof FabricFunction)) {
-          const what = (v instanceof FabricObject)
-            ? `an object of class \`${v.className}\``
-            : `a value of type \`${v.typeName}\``;
-
-          throw bad(`Its \`map\` must be a function; got ${what}.`);
+          throw bad('Its `map` must be a function; got a value of class'
+            + ` \`${v.className}\`.`);
         }
 
         map = v;
@@ -362,8 +360,7 @@ export class TemplateRenderer {
     if (value === null) {
       return '';
     } else if (!(value instanceof FabricArray)) {
-      throw FlanRuntimeError.templateArrayNotArray(value.typeName,
-        (value instanceof FabricObject) ? value.className : null, index);
+      throw FlanRuntimeError.templateArrayNotArray(value.className, index);
     }
 
     const count = value.length;
@@ -483,8 +480,8 @@ export class TemplateRenderer {
     const expected = 'a record of a hole\'s `value`, `name`, and `keywords`';
 
     if (!(hole instanceof FabricRecord)) {
-      throw FlanRuntimeError.methodArgType(
-        TemplateRenderer.#METHOD, index, 'record', hole.typeName);
+      throw FlanRuntimeError.methodArgClass(
+        TemplateRenderer.#METHOD, index, 'Record', hole.className);
     }
 
     for (const key of hole.keys()) {
@@ -499,12 +496,12 @@ export class TemplateRenderer {
 
     if ((nameValue !== null) && !(nameValue instanceof FabricSymbol)) {
       throw FlanRuntimeError.methodArgValue(TemplateRenderer.#METHOD,
-        index, expected, `a \`name\` of type \`${nameValue.typeName}\``);
+        index, expected, `a \`name\` of class \`${nameValue.className}\``);
     } else if ((keywordsValue !== null)
         && !(keywordsValue instanceof FabricRecord)) {
       throw FlanRuntimeError.methodArgValue(TemplateRenderer.#METHOD,
         index, expected,
-        `\`keywords\` of type \`${keywordsValue.typeName}\``);
+        `\`keywords\` of class \`${keywordsValue.className}\``);
     }
 
     return {
@@ -539,11 +536,8 @@ export class TemplateRenderer {
         : TemplateRenderer.#print(value, PrintFormat.DEBUG, [], index);
     } else if (name === TemplateRenderer.#QUOTE) {
       if (!(value instanceof FabricString)) {
-        const className =
-          (value instanceof FabricObject) ? value.className : null;
-
         throw FlanRuntimeError.templateQuoteNotString(
-          value.typeName, className, index);
+          value.className, index);
       }
 
       return TemplateRenderer.#print(value, PrintFormat.FVAL1, [], index);
@@ -645,7 +639,7 @@ export class TemplateRenderer {
   static #widthOf(key, value, index) {
     if (!(value instanceof FabricInt)) {
       throw FlanRuntimeError.forArg(
-        FlanRuntimeError.optionType(key, ['int'], value.typeName, 'keyword'),
+        FlanRuntimeError.optionClass(key, ['Int'], value.className, 'keyword'),
         TemplateRenderer.#METHOD, index);
     } else if (value.value < 0n) {
       throw FlanRuntimeError.forArg(

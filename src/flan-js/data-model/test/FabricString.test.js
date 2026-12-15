@@ -37,7 +37,7 @@ describe('FabricString', () => {
   test('`op []` throws for a key that is not an `int`', () => {
     expect(() => new FabricString('abc')['_model_op []'](new FabricString('a')))
       .toThrow(new FlanRuntimeError(
-        'Index must be an `int`; got a value of type `string`.'));
+        'Index must be an `Int`; got a value of class `String`.'));
   });
 
   // `null` is not found; an index counts code points.
@@ -93,7 +93,7 @@ describe('FabricString', () => {
     expect(() => new FabricString('ab')._model_locate(
       new FabricString('a'), keywords))
       .toThrow(new FlanRuntimeError(
-        'Keyword argument `from` must be a value of type `int`; got `string`.'));
+        'Keyword argument `from` must be an `Int`; got a value of class `String`.'));
   });
 
   test('`from` must not be negative', () => {
@@ -276,8 +276,8 @@ describe('FabricString `keys` and `forEach`', () => {
 
   test('`forEach` rejects an argument that is not a function', () => {
     expect(() => new FabricString('a')._model_forEach(FabricInt.from(5)))
-      .toThrow(new FlanRuntimeError('Argument 1 of `.forEach()` must be an'
-        + ' object of class `Function`; got a value of type `int`.'));
+      .toThrow(new FlanRuntimeError('Argument 1 of `.forEach()` must be a'
+        + ' `Function`; got a value of class `Int`.'));
   });
 
   test('`forEach` throws the function\'s count error for one not taking two',
@@ -337,7 +337,7 @@ describe('the model method `map`', () => {
   test.each`
     label                    | result                        | got
     ${'`void`'}              | ${null}                       | ${'`void`'}
-    ${'an `int`'}            | ${FabricInt.from(1)}          | ${'`int`'}
+    ${'an `int`'}            | ${FabricInt.from(1)}          | ${'a value of class `Int`'}
     ${'an empty string'}     | ${new FabricString('')}       | ${'a `string` of 0 code points'}
     ${'two code points'}     | ${new FabricString('xy')}     | ${'a `string` of 2 code points'}
   `('rejects a result of $label', ({ result, got }) => {

@@ -179,7 +179,7 @@ $ flan --eval '#.m(?void, k: ?void)'
 #.m()
 
 $ flan --eval '#.(1)()'
-program:1:1-7: Message name must be a value of type `symbol`; got `int`.
+program:1:1-7: Message name must be a `Symbol`; got a value of class `Int`.
 ```
 
 ### The method `message`
@@ -189,11 +189,11 @@ two or three arguments, a name, positional arguments, and keyword arguments,
 which makes the message of those parts. The name must be a `symbol`, any
 symbol; the positional arguments an `array` with no holes; and the keyword
 arguments, if given, a `record`, the empty record if left out. A name of
-another type is the runtime error ``Message name must be a value of type
-`symbol`; got `<type>`.``, and the other parts are reported as a call's
-arguments given as one array and one record are: ``Arguments must be a value
-of type `array`; got `<type>`.``, ``Keyword arguments must be a value of type
-`record`; got `<type>`.``, and ``Arguments must not have holes; index
+another type is the runtime error ``Message name must be a `Symbol`; got a
+value of class `<class>`.``, and the other parts are reported as a call's
+arguments given as one array and one record are: ``Arguments must be an
+`Array`; got a value of class `<class>`.``, ``Keyword arguments must be a
+`Record`; got a value of class `<class>`.``, and ``Arguments must not have holes; index
 <index> is a hole.``
 
 ```console
@@ -260,10 +260,10 @@ $ flan --eval 'const ms = [#."get size"(), #."op []"(0)]; => ms.map(fn (-, m) =>
 ]
 
 $ flan --eval '[1](*1)'
-program:1:6: Message to apply must be a value of type `message`; got `int`.
+program:1:6: Message to apply must be a `Message`; got a value of class `Int`.
 
 $ flan --eval '[1](*#.nope())'
-program:1:1-14: Cannot call `.nope()` on a value of type `array`.
+program:1:1-14: Cannot call `.nope()` on a value of class `Array`.
 
 $ flan --eval '[1].concat(*#.nope())'
 program:1:12: Cannot apply a message in a method call: to apply one to the value of a getter, write `(<target>.<name>)(*<message>)`.

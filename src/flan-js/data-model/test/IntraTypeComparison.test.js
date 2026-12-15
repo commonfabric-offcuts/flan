@@ -144,13 +144,13 @@ describe('compareIntraType()', () => {
 
   test.each`
     one                     | two                     | message
-    ${'1'}                  | ${'1.0'}                 | ${'Cannot compare values of different types: `int`, `float`.'}
-    ${'"1"'}                | ${'@"1"'}               | ${'Cannot compare values of different types: `string`, `symbol`.'}
-    ${'null'}               | ${'undefined'}          | ${'Cannot compare values of different types: `null`, `undefined`.'}
-    ${'[1]'}                | ${'{ a: 1 }'}           | ${'Cannot compare values of different types: `array`, `record`.'}
-    ${'#T@1(1)'}            | ${'[1]'}                | ${'Cannot compare values of different types: `pickle`, `array`.'}
+    ${'1'}                  | ${'1.0'}                 | ${'Cannot compare a value of class `Int` with one of class `Float`.'}
+    ${'"1"'}                | ${'@"1"'}               | ${'Cannot compare a value of class `String` with one of class `Symbol`.'}
+    ${'null'}               | ${'undefined'}          | ${'Cannot compare a value of class `Null` with one of class `Undefined`.'}
+    ${'[1]'}                | ${'{ a: 1 }'}           | ${'Cannot compare a value of class `Array` with one of class `Record`.'}
+    ${'#T@1(1)'}            | ${'[1]'}                | ${'Cannot compare a value of class `Pickle` with one of class `Array`.'}
     ${'#quant[m: 1]'}       | ${'#quant[s: 1]'}       | ${'Cannot compare quants of different units: `m`, `s`.'}
-    ${'#quant[m: 1]'}       | ${'#quant[m: 1.0]'}      | ${'Cannot compare values of different types: `int`, `float`.'}
+    ${'#quant[m: 1]'}       | ${'#quant[m: 1.0]'}      | ${'Cannot compare a value of class `Int` with one of class `Float`.'}
   `('of $one and $two is the error $message', ({ one, two, message }) => {
     const a = parse(one);
     const b = parse(two);
@@ -194,7 +194,7 @@ describe('compareIntraType()', () => {
     expect(print.equalsIntraType(one)).toBe(false);
     expect(answers(print, one)).toStrictEqual(answersFor(1));
     expect(() => one.compareIntraType(one.iota)).toThrow(
-      'Cannot compare values of different types: `object`, `iota`.');
+      'Cannot compare a value of class `Function` with one of class `Iota`.');
     expect(one.iota.compareIntraType(two.iota)).toBe(-1);
     expect(one.iota.compareIntraType(one.iota)).toBe(0);
   });

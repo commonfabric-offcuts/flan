@@ -161,7 +161,7 @@ if (false) { => 1 }
 [1,@Int]
 
 $ flan --eval 'if (1) { => 2 }'
-program:1:5: If test must be a value of type `boolean`; got `int`.
+program:1:5: If test must be a `Boolean`; got a value of class `Int`.
 ```
 
 ## Named blocks and `break`

@@ -102,7 +102,7 @@ $ flan --eval "$(cat keywords.flan)"
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("=> 1")).init(1)'
 --
 stderr:
-Keyword arguments must be a value of type `record`; got `int`.
+Keyword arguments must be a `Record`; got a value of class `Int`.
 --
 exit 1
 

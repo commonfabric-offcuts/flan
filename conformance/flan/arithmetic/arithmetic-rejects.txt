@@ -67,63 +67,63 @@ exit 1
 $ fvi --no-read '1 + 1.5'
 --
 stderr:
-program:1:1-7: Cannot add values of different types: `int`, `float`.
+program:1:1-7: Cannot add a value of class `Int` and one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read '1 * "2"'
 --
 stderr:
-program:1:1-7: Cannot multiply values of different types: `int`, `string`.
+program:1:1-7: Cannot multiply a value of class `Int` and one of class `String`.
 --
 exit 1
 
 $ fvi --no-read '"a" + 1'
 --
 stderr:
-program:1:1-7: Cannot call `."op +"()` on a value of type `string`.
+program:1:1-7: Cannot call `."op +"()` on a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'true - 1'
 --
 stderr:
-program:1:1-8: Cannot call `."op -"()` on a value of type `boolean`.
+program:1:1-8: Cannot call `."op -"()` on a value of class `Boolean`.
 --
 exit 1
 
 $ fvi --no-read '1.5 * 2'
 --
 stderr:
-program:1:1-7: Cannot multiply values of different types: `float`, `int`.
+program:1:1-7: Cannot multiply a value of class `Float` and one of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '1.5 - 2'
 --
 stderr:
-program:1:1-7: Cannot subtract values of different types: `float`, `int`.
+program:1:1-7: Cannot subtract a value of class `Float` and one of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '1.5 / 2'
 --
 stderr:
-program:1:1-7: Cannot divide values of different types: `float`, `int`.
+program:1:1-7: Cannot divide a value of class `Float` and one of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '1.5 ** 2'
 --
 stderr:
-program:1:1-8: Cannot exponentiate values of different types: `float`, `int`.
+program:1:1-8: Cannot exponentiate a value of class `Float` and one of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '1.5 + "2"'
 --
 stderr:
-program:1:1-9: Cannot add values of different types: `float`, `string`.
+program:1:1-9: Cannot add a value of class `Float` and one of class `String`.
 --
 exit 1
 
@@ -226,7 +226,7 @@ exit 1
 $ fvi --no-read '2 ** 1.5'
 --
 stderr:
-program:1:1-8: Cannot exponentiate values of different types: `int`, `float`.
+program:1:1-8: Cannot exponentiate a value of class `Int` and one of class `Float`.
 --
 exit 1
 
@@ -247,14 +247,14 @@ exit 1
 $ fvi --no-read '7 % 2.0'
 --
 stderr:
-program:1:1-7: Cannot take the remainder of values of different types: `int`, `float`.
+program:1:1-7: Cannot take the remainder of a value of class `Int` and one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read '7.0 % 2'
 --
 stderr:
-program:1:1-7: Cannot take the remainder of values of different types: `float`, `int`.
+program:1:1-7: Cannot take the remainder of a value of class `Float` and one of class `Int`.
 --
 exit 1
 
@@ -268,6 +268,6 @@ exit 2
 $ fvi --no-read '"a" % 2'
 --
 stderr:
-program:1:1-7: Cannot call `."op %"()` on a value of type `string`.
+program:1:1-7: Cannot call `."op %"()` on a value of class `String`.
 --
 exit 1

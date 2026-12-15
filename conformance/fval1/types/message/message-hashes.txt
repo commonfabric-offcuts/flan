@@ -63,7 +63,7 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < names.fval
 $ fvi --no-read --write-format=compact '#.write(stdout).hash(@fid1)'
 --
 stderr:
-program:1:1-27: Cannot hash a value of type `object` with `fid1`.
+program:1:1-27: Cannot hash a value of class `OutputStream` with `fid1`.
 --
 exit 1
 

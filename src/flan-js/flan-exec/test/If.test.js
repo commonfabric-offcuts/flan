@@ -253,7 +253,7 @@ describe('If', () => {
         FlanRuntimeError);
 
       expect(message).toContain(
-        'If test must be a value of type `boolean`; got `int`.');
+        'If test must be a `Boolean`; got a value of class `Int`.');
     });
 
     test('rejects a test which produces `void`', () => {

@@ -101,7 +101,7 @@ exit 1
 $ flan --eval 'dataFormats.fval1.write(stdout, 1, indent: 4.0)'
 --
 stderr:
-program:1:1-47: Keyword argument `indent` must be a value of type `int`; got `float`.
+program:1:1-47: Keyword argument `indent` must be an `Int`; got a value of class `Float`.
 --
 exit 1
 

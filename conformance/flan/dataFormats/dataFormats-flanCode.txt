@@ -219,7 +219,7 @@ $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.read(stdin)' 
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.read(stdout)'
 --
 stderr:
-program:1:58-63: Argument 1 of `.read()` must be an object of class `InputStream`; got an object of class `OutputStream`.
+program:1:58-63: Argument 1 of `.read()` must be an `InputStream`; got a value of class `OutputStream`.
 --
 exit 1
 

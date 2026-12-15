@@ -8,77 +8,77 @@
 $ fvi --no-read '1.5 as Int'
 --
 stderr:
-program:1:1-10: Cannot convert a `float` to `int`: it is not integral.
+program:1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral.
 --
 exit 1
 
 $ fvi --no-read 'nan as Int'
 --
 stderr:
-program:1:1-10: Cannot convert a `float` to `int`: it is not finite.
+program:1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not finite.
 --
 exit 1
 
 $ fvi --no-read -- '-infinity as Int'
 --
 stderr:
-program:1:1-16: Cannot convert a `float` to `int`: it is not finite.
+program:1:1-16: Cannot convert a value of class `Float` to class `Int`: it is not finite.
 --
 exit 1
 
 $ fvi --no-read '9007199254740993 as Float'
 --
 stderr:
-program:1:1-25: Cannot convert an `int` to `float`: it is too large to be exact.
+program:1:1-25: Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.
 --
 exit 1
 
 $ fvi --no-read '(2 ** 2000) as Float'
 --
 stderr:
-program:1:1-20: Cannot convert an `int` to `float`: it is too large to be exact.
+program:1:1-20: Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.
 --
 exit 1
 
 $ fvi --no-read '"5" as Int'
 --
 stderr:
-program:1:1-10: Cannot convert a value of type `string` to class `Int`.
+program:1:1-10: Cannot convert a value of class `String` to class `Int`.
 --
 exit 1
 
 $ fvi --no-read '5 as String'
 --
 stderr:
-program:1:1-11: Cannot convert a value of type `int` to class `String`.
+program:1:1-11: Cannot convert a value of class `Int` to class `String`.
 --
 exit 1
 
 $ fvi --no-read '5 as Function'
 --
 stderr:
-program:1:1-13: Cannot convert a value of type `int` to class `Function`.
+program:1:1-13: Cannot convert a value of class `Int` to class `Function`.
 --
 exit 1
 
 $ fvi --no-read 'stdout as Int'
 --
 stderr:
-program:1:1-13: Cannot convert an object of class `OutputStream` to class `Int`.
+program:1:1-13: Cannot convert a value of class `OutputStream` to class `Int`.
 --
 exit 1
 
 $ fvi --no-read '5 as 7'
 --
 stderr:
-program:1:6: The target of an `as` must be a class; got a value of type `int`.
+program:1:6: The target of an `as` must be a class; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '5 as stdout'
 --
 stderr:
-program:1:6-11: The target of an `as` must be a class; got an object of class `OutputStream`.
+program:1:6-11: The target of an `as` must be a class; got a value of class `OutputStream`.
 --
 exit 1
 

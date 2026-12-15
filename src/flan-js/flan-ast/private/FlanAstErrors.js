@@ -200,12 +200,12 @@ export class FlanAstErrors {
    * `iota`, which have identity, and so are never data written as itself.
    *
    * @param {string} path Where: the `value` field, or the value inside it.
-   * @param {string} typeName The value's type.
+   * @param {string} className The name of the value's class.
    * @returns {FlanAstError} The error.
    */
-  static literalHolds(path, typeName) {
+  static literalHolds(path, className) {
     return FlanAstErrors.#error(path,
-      `A \`Literal\` cannot hold a value of type \`${typeName}\`.`);
+      `A \`Literal\` cannot hold a value of class \`${className}\`.`);
   }
 
   /**
@@ -360,7 +360,7 @@ export class FlanAstErrors {
    * @returns {string} The description.
    */
   static describe(value) {
-    return `a value of type \`${value.typeName}\``;
+    return `a value of class \`${value.className}\``;
   }
 
   /**

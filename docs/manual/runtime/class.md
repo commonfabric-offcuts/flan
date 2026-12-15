@@ -179,8 +179,8 @@ $ flan --eval '[[Int.accepts(1), Value.accepts(stdout), Any.accepts(stdout)], tr
     true
   ],
   #core.problem.NotAccepted@1 {
-    predicate: @Int,
-    type: @string
+    class: @String,
+    predicate: @Int
   }
 ]
 ```
@@ -291,7 +291,7 @@ other, which may be written out.
 
 Each is a catchable [problem](../flan/errors.md#runtime-errors),
 `core.problem.NotConstructable@1 { class }` and
-`core.problem.NotAClass@1 { type, class?, operator }`.
+`core.problem.NotAClass@1 { class, operator }`.
 
 ```console
 $ flan --eval '[[new Error(#my.P@1(1)).problem, Error."op new"(#my.P@1(2)).problem], try { new Int(1) } catch (e) { => e.problem }]'

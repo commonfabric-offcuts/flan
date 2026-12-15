@@ -179,8 +179,8 @@ describe('Fvj1Stringifier.stringify()', () => {
 
   test.each`
     text                               | message
-    ${'#quant[epochDay: 7.0]'}          | ${'Cannot write a `quant` with the unit `epochDay` as FVJ1: expected a value of type `int`; got `float`.'}
-    ${'#quant[durationNsec: nan]'}     | ${'Cannot write a `quant` with the unit `durationNsec` as FVJ1: expected a value of type `int`; got `float`.'}
+    ${'#quant[epochDay: 7.0]'}          | ${'Cannot write a `quant` with the unit `epochDay` as FVJ1: expected an `Int`; got a value of class `Float`.'}
+    ${'#quant[durationNsec: nan]'}     | ${'Cannot write a `quant` with the unit `durationNsec` as FVJ1: expected an `Int`; got a value of class `Float`.'}
     ${'#quant[epochDay@1: 7]'}         | ${'Cannot write a `quant` with the unit `epochDay@1` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.'}
     ${'#quant[EpochDay: 7]'}           | ${'Cannot write a `quant` with the unit `EpochDay` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.'}
     ${'#quant[x: 1.5]'}                | ${'Cannot write a `quant` with the unit `x` as FVJ1: FVJ1 has a form only for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`.'}
@@ -197,10 +197,10 @@ describe('Fvj1Stringifier.stringify()', () => {
 
   test.each`
     text                          | detail
-    ${'#KeyPair@1(#0x[01])'}      | ${'expected a value of type `record`; got `blob`.'}
+    ${'#KeyPair@1(#0x[01])'}      | ${'expected a `Record`; got a value of class `Blob`.'}
     ${'#KeyPair@1 { algorithm: "A", publicKey: #0x[] }'} | ${'missing property `privateKey`.'}
     ${'#KeyPair@1 { algorithm: "", publicKey: #0x[], privateKey: #0x[] }'} | ${'`algorithm` must be non-empty.'}
-    ${'#KeyPair@1 { algorithm: "A", publicKey: "AQ", privateKey: #0x[] }'} | ${'`publicKey` must be a value of type `blob`; got `string`.'}
+    ${'#KeyPair@1 { algorithm: "A", publicKey: "AQ", privateKey: #0x[] }'} | ${'`publicKey` must be a `Blob`; got a value of class `String`.'}
     ${'#Unavailable@1 { reason: "bogus" }'} | ${'Unknown unavailable reason: `bogus`.'}
     ${'#Unavailable@1 { reason: "error" }'} | ${'Unavailable reason `error` requires an error kind.'}
     ${'#Unavailable@1 { reason: "pending", message: "m" }'} | ${'Unavailable reason `pending` does not take a message.'}
@@ -456,19 +456,19 @@ describe('Fvj1Stringifier.write()', () => {
   });
 
   test.each`
-    text                 | type
-    ${'intrinsics.iota()'}          | ${'iota'}
-    ${'fn () => 1'}      | ${'object'}
-    ${'[1, intrinsics.iota()]'}     | ${'iota'}
-    ${'{ a: [fn () => 1] }'} | ${'object'}
-    ${'#T@1(intrinsics.iota())'}    | ${'iota'}
-  `('writing $text is a runtime error, for the type `$type`', ({ text, type }) => {
+    text                 | className
+    ${'intrinsics.iota()'}          | ${'Iota'}
+    ${'fn () => 1'}      | ${'Function'}
+    ${'[1, intrinsics.iota()]'}     | ${'Iota'}
+    ${'{ a: [fn () => 1] }'} | ${'Function'}
+    ${'#T@1(intrinsics.iota())'}    | ${'Iota'}
+  `('writing $text is a runtime error, for the class `$className`', ({ text, className }) => {
     const value =
       prepare(text).evaluate(envOf(new Vat(ImportSources.CORE)));
 
     expect(() => Fvj1Stringifier.stringify(value))
       .toThrow(FlanRuntimeError);
     expect(() => Fvj1Stringifier.stringify(value))
-      .toThrow(`Cannot write a value of type \`${type}\` as FVJ1.`);
+      .toThrow(`Cannot write a value of class \`${className}\` as FVJ1.`);
   });
 });

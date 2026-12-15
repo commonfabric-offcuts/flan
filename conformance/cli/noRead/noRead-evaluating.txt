@@ -92,6 +92,6 @@ $ fvi --no-read '1; [1][@x]; 2'
 1
 --
 stderr:
-program:1:4-10: Index must be an `int`; got a value of type `symbol`.
+program:1:4-10: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1

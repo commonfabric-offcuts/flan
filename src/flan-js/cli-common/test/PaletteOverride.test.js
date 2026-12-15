@@ -80,7 +80,7 @@ describe('PaletteOverride', () => {
     expect(() => read('{ string: { color: { rgb: 1 } } }'))
       .toThrow('Invalid color: `rgb` must be an RGB value');
     expect(() => read('{ string: { color: 1 } }'))
-      .toThrow('Invalid color: a value of type `int` is not a color.');
+      .toThrow('Invalid color: a value of class `Int` is not a color.');
     expect(() => read('{ florp: {} }')).toThrow('Unknown span kind: `florp`.');
   });
 

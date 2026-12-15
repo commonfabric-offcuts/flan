@@ -34,7 +34,7 @@ $ flan check.flan '{ conflicts: [[@a, @b]], options: { a: { choices: ["x"], empt
 #
 
 $ flan check.flan '1'
-"Argument 1 of `parse()` must be an options description: The description must be of type `record`."
+"Argument 1 of `parse()` must be an options description: The description must be a `Record`."
 --
 
 $ flan check.flan '{}'
@@ -46,7 +46,7 @@ $ flan check.flan '{ options: {}, extra: 1 }'
 --
 
 $ flan check.flan '{ options: [] }'
-"Argument 1 of `parse()` must be an options description: The description's `options` must be of type `record`."
+"Argument 1 of `parse()` must be an options description: The description's `options` must be a `Record`."
 --
 
 #
@@ -54,7 +54,7 @@ $ flan check.flan '{ options: [] }'
 #
 
 $ flan check.flan '{ options: { a: "a" } }'
-"Argument 1 of `parse()` must be an options description: Option `a` must be of type `record`."
+"Argument 1 of `parse()` must be an options description: Option `a` must be a `Record`."
 --
 
 $ flan check.flan '{ options: { a: {} } }'
@@ -66,7 +66,7 @@ $ flan check.flan '{ options: { a: { long: "a", size: 1 } } }'
 --
 
 $ flan check.flan '{ options: { a: { long: @a } } }'
-"Argument 1 of `parse()` must be an options description: Option `a`'s `long` must be of type `string`."
+"Argument 1 of `parse()` must be an options description: Option `a`'s `long` must be a `String`."
 --
 
 $ flan check.flan '{ options: { a: { long: "" } } }'
@@ -90,7 +90,7 @@ $ flan check.flan '{ options: { a: { short: "-" } } }'
 --
 
 $ flan check.flan '{ options: { a: { long: "a", takes: 1 } } }'
-"Argument 1 of `parse()` must be an options description: Option `a`'s `takes` must be of type `string`."
+"Argument 1 of `parse()` must be an options description: Option `a`'s `takes` must be a `String`."
 --
 
 $ flan check.flan '{ options: { a: { long: "a", optional: true } } }'
@@ -98,11 +98,11 @@ $ flan check.flan '{ options: { a: { long: "a", optional: true } } }'
 --
 
 $ flan check.flan '{ options: { a: { empty: 1, long: "a", takes: "x" } } }'
-"Argument 1 of `parse()` must be an options description: Option `a`'s `empty` must be of type `boolean`."
+"Argument 1 of `parse()` must be an options description: Option `a`'s `empty` must be a `Boolean`."
 --
 
 $ flan check.flan '{ options: { a: { long: "a", stops: 1 } } }'
-"Argument 1 of `parse()` must be an options description: Option `a`'s `stops` must be of type `boolean`."
+"Argument 1 of `parse()` must be an options description: Option `a`'s `stops` must be a `Boolean`."
 --
 
 $ flan check.flan '{ options: { a: { choices: ["x"], long: "a" } } }'
@@ -142,7 +142,7 @@ $ flan check.flan '{ conflicts: [[@a, @b]], options: { a: { long: "a" } } }'
 --
 
 $ flan check.flan '{ conflicts: @a, options: {} }'
-"Argument 1 of `parse()` must be an options description: The description's `conflicts` must be of type `array`."
+"Argument 1 of `parse()` must be an options description: The description's `conflicts` must be an `Array`."
 --
 
 #
@@ -159,6 +159,6 @@ exit 1
 $ flan --eval 'import { parse } from core:options; parse({ options: {} }, "a")'
 --
 stderr:
-program:1:37-63: Argument 2 of `parse()` must be a value of type `array`; got `string`.
+program:1:37-63: Argument 2 of `parse()` must be an `Array`; got a value of class `String`.
 --
 exit 1

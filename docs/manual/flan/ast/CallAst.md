@@ -20,7 +20,7 @@ The target is evaluated, then the message; then the method the message names
 is looked up on the target's value and called with the message's arguments,
 the keywords checked against those the method takes. A message which is not a
 `message` is a runtime error, located at `message`: ``Message to apply must be
-a value of type `message`; got `<type>`.`` This is what
+a `Message`; got a value of class `<class>`.`` This is what
 [applying a message](../../data-model/message.md#applying-a-message),
 <code><i>target</i>(&#42;<i>message</i>)</code>, is, with the message's own
 node as `message`.
@@ -122,11 +122,11 @@ the keyword arguments of `{ ...r, k: x }`.
 
 Such a call is what making its message and applying it is, and reports what
 the method `message` reports: positional arguments which are not an `array`,
-or have a hole, are a runtime error (``Arguments must be a value of type
-`array`; got `<type>`.``, ``Arguments must not have holes; index <index> is
+or have a hole, are a runtime error (``Arguments must be an `Array`; got a
+value of class `<class>`.``, ``Arguments must not have holes; index <index> is
 a hole.``), located at the positional arguments' expression, as are keyword
-arguments which are not a `record` (``Keyword arguments must be a value of
-type `record`; got `<type>`.``), located at the keyword arguments'
+arguments which are not a `record` (``Keyword arguments must be a `Record`;
+got a value of class `<class>`.``), located at the keyword arguments'
 expression. An empty record of keyword arguments is as none. For a function,
 a message of the name `op ()` calls it with the spread arguments: `f(...xs)`
 calls `f` with the elements of `xs`.

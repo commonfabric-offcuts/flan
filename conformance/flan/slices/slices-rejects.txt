@@ -36,21 +36,21 @@ exit 1
 $ fvi --no-read '[1, 2, 3]["a"..2]'
 --
 stderr:
-program:1:11-13: Slice start must be an `int`; got a value of type `string`.
+program:1:11-13: Slice start must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read '[1, 2, 3][0..1.5]'
 --
 stderr:
-program:1:14-16: Slice end must be an `int`; got a value of type `float`.
+program:1:14-16: Slice end must be an `Int`; got a value of class `Float`.
 --
 exit 1
 
 $ fvi --no-read '[1, 2, 3][0..(!true)]'
 --
 stderr:
-program:1:15-19: Slice end must be an `int`; got a value of type `boolean`.
+program:1:15-19: Slice end must be an `Int`; got a value of class `Boolean`.
 --
 exit 1
 
@@ -71,14 +71,14 @@ exit 2
 $ fvi --no-read '5[1..2]'
 --
 stderr:
-program:1:1-7: Cannot slice a value of type `int`.
+program:1:1-7: Cannot slice a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '{ a: 1 }[0..1]'
 --
 stderr:
-program:1:1-14: Cannot slice a value of type `record`.
+program:1:1-14: Cannot slice a value of class `Record`.
 --
 exit 1
 

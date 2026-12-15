@@ -177,7 +177,7 @@ describe('stdout a terminal or a pipe', () => {
 
     expect(result.status).toBe(1);
     expect(result.output).toBe('[\n  \x1b[38;5;4m1.5\x1b[0m,\n'
-      + '--read-value #1: Cannot write a value of type `int` as JSON.\n');
+      + '--read-value #1: Cannot write a value of class `Int` as JSON.\n');
   });
 
   test('lays out plain results at the terminal\'s width, and not with `--tty=none`', () => {

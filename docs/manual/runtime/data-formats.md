@@ -187,7 +187,7 @@ $ printf '1 2' | flan --eval 'import { fval1 } from core:dataFormats; fval1.read
 stdin:1:3: Unexpected token `2` after the value.
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdout)'
-program:1:52-57: Argument 1 of `.read()` must be an object of class `InputStream`; got an object of class `OutputStream`.
+program:1:52-57: Argument 1 of `.read()` must be an `InputStream`; got a value of class `OutputStream`.
 ```
 
 A program reads the values of an input to its end with a loop, stopping at
@@ -397,10 +397,10 @@ $ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdout, 1, la
 program:1:41-91: Cannot use the keyword argument `indent` with `layout: @compact`.
 
 $ flan --eval 'import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact)' 2>&1
-program:1:40-85: Cannot write a value of type `int` as JSON.
+program:1:40-85: Cannot write a value of class `Int` as JSON.
 
 $ flan --eval 'import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact, incrementalWrites: true)' 2>&1
-[1.5,program:1:40-110: Cannot write a value of type `int` as JSON.
+[1.5,program:1:40-110: Cannot write a value of class `Int` as JSON.
 ```
 
 ### The style keyword arguments
@@ -508,7 +508,7 @@ $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, [1000
 7000000,8000000]
 
 $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { int: { color: { ansi16: "blue", rgb: "#5454b4" } } })'
-program:1:41-127: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
+program:1:41-127: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of class `Record`.
 ```
 
 A style keyword argument of the wrong type, a symbol which names no width,

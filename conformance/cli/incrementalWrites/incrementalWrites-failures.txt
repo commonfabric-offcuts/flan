@@ -91,13 +91,13 @@ exit 1
 #
 $ fvi --incremental-writes=on --write-format=json:compact < series.fval 2>&1
 [1.5]
-[2.5,stdin: Cannot write a value of type `int` as JSON.
+[2.5,stdin: Cannot write a value of class `Int` as JSON.
 --
 exit 1
 
 $ fvi --incremental-writes=off --write-format=json:compact < series.fval 2>&1
 [1.5]
-stdin: Cannot write a value of type `int` as JSON.
+stdin: Cannot write a value of class `Int` as JSON.
 --
 exit 1
 
@@ -107,7 +107,7 @@ exit 1
 $ fvi --incremental-writes=on --write-format=json --read-value='1.5' \
   --read-value='2' 2>&1
 1.5
---read-value #2: Cannot write a value of type `int` as JSON.
+--read-value #2: Cannot write a value of class `Int` as JSON.
 --
 exit 1
 
@@ -120,7 +120,7 @@ $ fvi --incremental-writes=on --tty='{ color: @ansi16 }' --write-format=json \
 """
 [
   \e[34m1.5\e[0m,
---read-value #1: Cannot write a value of type `int` as JSON.
+--read-value #1: Cannot write a value of class `Int` as JSON.
 """
 --
 exit 1
@@ -133,7 +133,7 @@ $ fvi --incremental-writes=on --tty='{ color: @ansi16 }' \
   --write-format=json:compact --read-value='[1.5, 2]'
 --
 stderr:
---read-value #1: Cannot write a value of type `int` as JSON.
+--read-value #1: Cannot write a value of class `Int` as JSON.
 --
 exit 1
 
@@ -156,13 +156,13 @@ exit 1
 $ fvi --no-read --incremental-writes=on --write-format=json:compact \
   '[1.5]; [2.5, 3]; [4.5]' 2>&1
 [1.5]
-[2.5,Cannot write a value of type `int` as JSON.
+[2.5,Cannot write a value of class `Int` as JSON.
 --
 exit 1
 
 $ fvi --no-read --incremental-writes=off --write-format=json:compact \
   '[1.5]; [2.5, 3]; [4.5]' 2>&1
 [1.5]
-Cannot write a value of type `int` as JSON.
+Cannot write a value of class `Int` as JSON.
 --
 exit 1

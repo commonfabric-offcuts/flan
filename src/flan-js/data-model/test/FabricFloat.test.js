@@ -95,7 +95,7 @@ describe('FabricFloat', () => {
         new FabricFloat(1)[`_model_${method}`](new FabricInt(1n));
 
       expect(call).toThrow(
-        `Cannot ${verb} values of different types: \`float\`, \`int\`.`);
+        `Cannot ${verb} a value of class \`Float\` and one of class \`Int\`.`);
     });
   });
 
@@ -157,7 +157,7 @@ describe('FabricFloat', () => {
     ${-Infinity} | ${'it is not finite'}
     `('refuses `$value`', ({ value, why }) => {
       expect(() => /** @type {*} */ (new FabricFloat(value))['_model_op as'](INT))
-        .toThrow(`Cannot convert a \`float\` to \`int\`: ${why}.`);
+        .toThrow(`Cannot convert a value of class \`Float\` to class \`Int\`: ${why}.`);
     });
 
     test('gives no answer (`null`) for any other type', () => {

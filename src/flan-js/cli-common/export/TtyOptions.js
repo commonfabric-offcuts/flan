@@ -477,7 +477,7 @@ export class TtyOptions {
 
   /**
    * @type {string} What the options are of, as the errors for an option
-   * name it (see `FlanRuntimeError.optionType()`).
+   * name it (see `FlanRuntimeError.optionClass()`).
    */
   static SUBJECT = 'tty';
 
@@ -546,8 +546,8 @@ export class TtyOptions {
 
     if (value.typeName !== 'record') {
       throw new FlanRuntimeError(
-        `The ${subject} options must be a value of type \`record\`; got`
-        + ` \`${value.typeName}\`.`);
+        `The ${subject} options must be a \`Record\`; got a value of class`
+        + ` \`${value.className}\`.`);
     }
 
     const parts   = {};
@@ -586,8 +586,8 @@ export class TtyOptions {
 
         case TtyOptions.KEY_PALETTE_OVERRIDES: {
           if (member.typeName !== 'record') {
-            throw FlanRuntimeError.optionType(
-              key, ['record'], member.typeName, subject);
+            throw FlanRuntimeError.optionClass(
+              key, ['Record'], member.className, subject);
           }
 
           try {

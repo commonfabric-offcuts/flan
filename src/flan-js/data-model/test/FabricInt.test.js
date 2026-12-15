@@ -150,9 +150,9 @@ describe('FabricInt', () => {
       const int = new FabricInt(1n);
 
       expect(() => int[`_model_${method}`](new FabricFloat(1.5))).toThrow(
-        `Cannot ${verb} values of different types: \`int\`, \`float\`.`);
+        `Cannot ${verb} a value of class \`Int\` and one of class \`Float\`.`);
       expect(() => int[`_model_${method}`](new FabricString('1'))).toThrow(
-        `Cannot ${verb} values of different types: \`int\`, \`string\`.`);
+        `Cannot ${verb} a value of class \`Int\` and one of class \`String\`.`);
     });
 
     test('a result past `MAX_BITS` is a runtime error', () => {
@@ -230,7 +230,8 @@ describe('FabricInt', () => {
     `('`$method` of a value of another type is a runtime error', ({ method, verb }) => {
       expect(() => new FabricInt(1n)[`_model_${method}`](new FabricFloat(1.5)))
         .toThrow(
-          `Cannot ${verb} values of different types: \`int\`, \`float\`.`);
+          `Cannot ${verb} a value of class \`Int\` and one of class`
+            + ' `Float`.');
     });
 
     test('a shift past `MAX_BITS` is refused without computing it', () => {
@@ -354,7 +355,7 @@ describe('FabricInt', () => {
     ${2n ** 1024n}
     `('refuses `$value`, which a `float` does not hold exactly', ({ value }) => {
       expect(() => /** @type {*} */ (new FabricInt(value))['_model_op as'](FLOAT))
-        .toThrow('Cannot convert an `int` to `float`: it is too large to be exact.');
+        .toThrow('Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.');
     });
 
     test('gives no answer (`null`) for any other type', () => {

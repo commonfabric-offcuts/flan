@@ -74,7 +74,7 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
 ```console
 $ flan --eval 'try { => [1][@x] } catch (e) { => e.problem }'
 #core.problem.IndexNotInt@1 {
-  type: @symbol
+  class: @Symbol
 }
 
 $ flan --eval 'try { throw #my.Oops@1 { x: 1 } } catch (e) { => [e.problem, e.cause ?? @none] }'
@@ -132,13 +132,13 @@ program:1:1-25: #my.Oops@1{x:1}
 **What a `catch` catches:** a `catch` catches every `Error` a `throw`
 throws, and of the system's own errors those converted to problems so far: the
 errors of values and calls, such as an index of the wrong type
-(`core.problem.IndexNotInt@1 { type }`), a method or getter a value lacks, a wrong argument or count of arguments, and `void`
+(`core.problem.IndexNotInt@1 { class }`), a method or getter a value lacks, a wrong argument or count of arguments, and `void`
 where a value is needed; and the errors of arithmetic, comparison, conversion
 and coercion, and templates, such as division by zero
 (`core.problem.DivisionByZero@1 {}`) and operands of different types; and
 the errors of options, streams and files, the data formats' writing, and
 hashing, such as a value JSON cannot write
-(`core.problem.TypeNotWritable@1 { format, type }`); and a syntax error which
+(`core.problem.ClassNotWritable@1 { format, class }`); and a syntax error which
 a call raises as the program runs, as a data format's `parse` or `read` does
 (`core.problem.NotWellFormed@1 { format?, message, path?, line?, column? }`)
 (the [errors catalog](./errors.md#runtime-errors) names each one's problem).

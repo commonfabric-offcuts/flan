@@ -221,8 +221,8 @@ export class Color {
 
     if (value.typeName !== 'string') {
       throw FlanArgError.invalidColor(
-        `must be one color, as a string; got a value of type`
-        + ` \`${value.typeName}\``);
+        `must be one color, as a string; got a value of class`
+        + ` \`${value.className}\``);
     }
 
     const text  = /** @type {*} */ (value).value;

@@ -275,8 +275,7 @@ export class FabricClass extends FabricObject {
    */
   _model_assertAccepts(item) {
     if (this._model_accepts(item) !== FabricBoolean.TRUE) {
-      throw FlanRuntimeError.notAccepted(this.#className, item.typeName,
-        (item instanceof FabricObject) ? item.className : null);
+      throw FlanRuntimeError.notAccepted(this.#className, item.className);
     }
 
     return null;

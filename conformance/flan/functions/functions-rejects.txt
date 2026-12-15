@@ -41,7 +41,7 @@ exit 1
 $ fvi --no-read '(fn (xs) => xs[@x])([1])'
 --
 stderr:
-program:1:13-18: Index must be an `int`; got a value of type `symbol`.
+program:1:13-18: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 

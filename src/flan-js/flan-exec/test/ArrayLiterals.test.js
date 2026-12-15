@@ -80,10 +80,10 @@ describe('array literals with expressions in them', () => {
 
   test.each`
     text                         | message
-    ${'[...n]'}                  | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}
-    ${'[1, ...n]'}               | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}
-    ${'[(n), ...x, ...n]'}       | ${'`n`: Cannot convert a value of type `int` to class `Array`.'}
-    ${'[hole * (s)]'}            | ${'`s`: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.'}
+    ${'[...n]'}                  | ${'`n`: Cannot convert a value of class `Int` to class `Array`.'}
+    ${'[1, ...n]'}               | ${'`n`: Cannot convert a value of class `Int` to class `Array`.'}
+    ${'[(n), ...x, ...n]'}       | ${'`n`: Cannot convert a value of class `Int` to class `Array`.'}
+    ${'[hole * (s)]'}            | ${'`s`: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.'}
     ${'[1, hole * ([-1][0])]'}   | ${'`[-1][0]`: Argument 1 of `.emptyArray()` must not be negative; got `-1`.'}
   `('$text fails with: $message', ({ text, message }) => {
     expect(() => run(text, bindings)).toThrow(FlanRuntimeError);
@@ -97,8 +97,8 @@ describe('array literals with expressions in them', () => {
 
 describe('errors about a method argument', () => {
   test('say which argument they are about', () => {
-    const error = FlanRuntimeError.methodArgType(
-      'concat', 2, 'array', 'int');
+    const error = FlanRuntimeError.methodArgClass(
+      'concat', 2, 'Array', 'Int');
 
     expect(error.arg).toStrictEqual({ method: 'concat', index: 2 });
     expect(Object.isFrozen(error.arg)).toBe(true);
@@ -107,25 +107,25 @@ describe('errors about a method argument', () => {
 
   test('are located at the argument, inside any parentheses', () => {
     expect(() => run('[1].concat([2], (3))'))
-      .toThrow('`3`: Argument 2 of `.concat()` must be a value of type `array`; got `int`.');
+      .toThrow('`3`: Argument 2 of `.concat()` must be an `Array`; got a value of class `Int`.');
     expect(() => run('[1].hash(("x"))'))
-      .toThrow('`"x"`: Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.');
+      .toThrow('`"x"`: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `String`.');
   });
 
   test('with a spread among the arguments, are located at the arguments', () => {
     // The call's message is made as it runs, its arguments one expression.
     expect(() => run('[1].concat([2], ...[[3], 4])'))
-      .toThrow('`([2], ...[[3], 4])`: Argument 3 of `.concat()` must be a value of type `array`; got `int`.');
+      .toThrow('`([2], ...[[3], 4])`: Argument 3 of `.concat()` must be an `Array`; got a value of class `Int`.');
     expect(() => run('[1].concat(...[[2]], 5)'))
-      .toThrow('`(...[[2]], 5)`: Argument 2 of `.concat()` must be a value of type `array`; got `int`.');
+      .toThrow('`(...[[2]], 5)`: Argument 2 of `.concat()` must be an `Array`; got a value of class `Int`.');
     expect(() => run('[1].concat(...[5])'))
-      .toThrow('`[5]`: Argument 1 of `.concat()` must be a value of type `array`; got `int`.');
+      .toThrow('`[5]`: Argument 1 of `.concat()` must be an `Array`; got a value of class `Int`.');
   });
 
   test('from another method are not this call\'s argument\'s', () => {
     // The inner call's error has its span already, which no outer call
     // replaces.
     expect(() => run('[1].concat([2].concat(3))'))
-      .toThrow('`3`: Argument 1 of `.concat()` must be a value of type `array`; got `int`.');
+      .toThrow('`3`: Argument 1 of `.concat()` must be an `Array`; got a value of class `Int`.');
   });
 });

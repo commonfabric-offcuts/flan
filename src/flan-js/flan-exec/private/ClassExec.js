@@ -573,8 +573,7 @@ export class ClassExec {
       if (value === null) {
         throw FlanRuntimeError.voidFor('a class\'s superclass');
       } else if (!(value instanceof FabricClass)) {
-        throw FlanRuntimeError.notAClass(value.typeName,
-          (value instanceof FabricObject) ? value.className : null,
+        throw FlanRuntimeError.notAClass(value.className,
           Class.EXTENDS_KEYWORD);
       } else if ((value !== FabricClass.OBJECT)
           && (!(value instanceof FabricUserClass) || value.isFinal

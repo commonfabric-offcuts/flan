@@ -300,7 +300,7 @@ describe('the model method `op []`', () => {
 
   test('throws for a key that is not an `int`', () => {
     expect(() => array['_model_op []'](str('0'))).toThrow(new FlanRuntimeError(
-      'Index must be an `int`; got a value of type `string`.'));
+      'Index must be an `Int`; got a value of class `String`.'));
   });
 });
 
@@ -393,7 +393,7 @@ describe('`concat`', () => {
 
     expect(() => array._model_concat(build(int(2)), int(3))).toThrow(
       new FlanRuntimeError(
-        'Argument 2 of `.concat()` must be a value of type `array`; got `int`.'));
+        'Argument 2 of `.concat()` must be an `Array`; got a value of class `Int`.'));
   });
 
   test('throws a runtime error for a result past the bound', () => {
@@ -462,8 +462,8 @@ describe('`with`', () => {
       new FlanRuntimeError(
         'Argument 1 of `.with()` must not be negative; got `-1`.'));
     expect(() => array._model_with(int(0), int(1), str('x'), int(1))).toThrow(
-      new FlanRuntimeError('Argument 3 of `.with()` must be a value of'
-        + ' type `int`; got `string`.'));
+      new FlanRuntimeError('Argument 3 of `.with()` must be an `Int`; got a'
+        + ' value of class `String`.'));
     expect(() => array._model_with(int(MAX), int(1))).toThrow(
       new FlanRuntimeError(`Array too long: more than ${MAX} elements.`));
   });
@@ -493,8 +493,8 @@ describe('`without`', () => {
 
   test('throws a runtime error for an index of the wrong type', () => {
     expect(() => build()._model_without(str('x'))).toThrow(
-      new FlanRuntimeError('Argument 1 of `.without()` must be a value of'
-        + ' type `int`; got `string`.'));
+      new FlanRuntimeError('Argument 1 of `.without()` must be an `Int`; got a'
+        + ' value of class `String`.'));
   });
 });
 
@@ -526,8 +526,8 @@ describe('`overlay`', () => {
 
   test('throws a runtime error for an argument that is not an array', () => {
     expect(() => build()._model_overlay(build(), int(3))).toThrow(
-      new FlanRuntimeError('Argument 2 of `.overlay()` must be a value of'
-        + ' type `array`; got `int`.'));
+      new FlanRuntimeError('Argument 2 of `.overlay()` must be an `Array`; got'
+        + ' a value of class `Int`.'));
   });
 });
 
@@ -857,8 +857,8 @@ describe('`forEach`', () => {
 
   test('throws a runtime error for an argument that is not a function', () => {
     expect(() => build(int(1))._model_forEach(int(5))).toThrow(
-      new FlanRuntimeError('Argument 1 of `.forEach()` must be an object'
-        + ' of class `Function`; got a value of type `int`.'));
+      new FlanRuntimeError('Argument 1 of `.forEach()` must be a `Function`;'
+        + ' got a value of class `Int`.'));
   });
 
   test('throws the function\'s count error for one not taking two', () => {
@@ -967,8 +967,8 @@ describe('the model method `map`', () => {
 
   test('rejects an argument that is not a function', () => {
     expect(() => ints([1])._model_map(FabricInt.from(1))).toThrow(
-      new FlanRuntimeError('Argument 1 of `.map()` must be an object'
-        + ' of class `Function`; got a value of type `int`.'));
+      new FlanRuntimeError('Argument 1 of `.map()` must be a `Function`; got a'
+        + ' value of class `Int`.'));
   });
 });
 
@@ -1063,18 +1063,18 @@ describe('the model method `filter`', () => {
   test.each`
     result                    | got
     ${null}                   | ${'`void`'}
-    ${FabricInt.from(1)}      | ${'`int`'}
-    ${new FabricString('x')}  | ${'`string`'}
+    ${FabricInt.from(1)}      | ${'a value of class `Int`'}
+    ${new FabricString('x')}  | ${'a value of class `String`'}
   `('rejects a result of $got', ({ result, got }) => {
     expect(() => ints([1])._model_filter(fn(() => result))).toThrow(
       new FlanRuntimeError('The result of the function given to'
-        + ` \`.filter()\` must be a \`boolean\`; got ${got}.`));
+        + ` \`.filter()\` must be a \`Boolean\`; got ${got}.`));
   });
 
   test('rejects an argument that is not a function', () => {
     expect(() => ints([1])._model_filter(FabricInt.from(1))).toThrow(
-      new FlanRuntimeError('Argument 1 of `.filter()` must be an object'
-        + ' of class `Function`; got a value of type `int`.'));
+      new FlanRuntimeError('Argument 1 of `.filter()` must be a `Function`;'
+        + ' got a value of class `Int`.'));
   });
 });
 

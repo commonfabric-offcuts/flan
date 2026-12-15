@@ -137,7 +137,7 @@ one anywhere inside it, is a runtime error naming the object's type; [the
 
 ```console
 $ flan --eval '[1, { a: intrinsics.iota() }].hash(@fid1)'
-program:1:1-41: Cannot hash a value of type `iota` with `fid1`.
+program:1:1-41: Cannot hash a value of class `Iota` with `fid1`.
 ```
 
 ### FVAL1 forms and the stream
@@ -304,15 +304,15 @@ $ flan --eval '#0x[616263].hash(@sha256)'
 #base64[sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
 
 $ fvi 'it.hash(@sha256)' <<<'"abc"'
-stdin: program:1:1-16: Cannot hash a value of type `string` with `sha256`.
+stdin: program:1:1-16: Cannot hash a value of class `String` with `sha256`.
 ```
 
 ## Errors
 
 * `` Unknown hash algorithm: `<name>`. `` -- `.hash()` was given a
   symbol whose string names no algorithm.
-* `` Cannot hash a value of type `<type>` with `<name>`. `` -- The algorithm
-  is not defined for the value's type, as `sha256` is defined only for
+* `` Cannot hash a value of class `<class>` with `<name>`. `` -- The
+  algorithm is not defined for the value's class, as `sha256` is defined only for
   `blob`, and `fid1` only for data.
 * The [general method errors](../flan/errors.md#runtime-error-catalog) apply to
   `.hash()`: the wrong argument count or an argument that is not a

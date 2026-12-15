@@ -332,11 +332,8 @@ export class FabricFunction extends FabricObject {
       return value;
     }
 
-    const actualClass =
-      (value instanceof FabricObject) ? value.className : null;
-
     throw FlanRuntimeError.methodArgClass(
-      method, index, 'Function', value.typeName, actualClass);
+      method, index, 'Function', value.className);
   }
 
   /**

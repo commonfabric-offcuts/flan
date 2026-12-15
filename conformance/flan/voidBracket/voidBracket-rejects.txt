@@ -79,14 +79,14 @@ exit 1
 $ fvi --no-read '{ a: 1 }[1]'
 --
 stderr:
-program:1:1-11: Record key must be a `symbol` or `string`; got a value of type `int`.
+program:1:1-11: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '5[0]'
 --
 stderr:
-program:1:1-4: Cannot index a value of type `int`.
+program:1:1-4: Cannot index a value of class `Int`.
 --
 exit 1
 

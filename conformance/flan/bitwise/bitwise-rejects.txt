@@ -70,21 +70,21 @@ exit 2
 $ fvi --no-read '1 & 2.5'
 --
 stderr:
-program:1:1-7: Cannot bitwise-and values of different types: `int`, `float`.
+program:1:1-7: Cannot bitwise-and a value of class `Int` and one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read '1 << "2"'
 --
 stderr:
-program:1:1-8: Cannot shift values of different types: `int`, `string`.
+program:1:1-8: Cannot shift a value of class `Int` and one of class `String`.
 --
 exit 1
 
 $ fvi --no-read '1.5 | 2'
 --
 stderr:
-program:1:1-7: Cannot call `."op |"()` on a value of type `float`.
+program:1:1-7: Cannot call `."op |"()` on a value of class `Float`.
 --
 exit 1
 

@@ -256,14 +256,14 @@ true
 $ fvi --no-read '1 < 1.0'
 --
 stderr:
-program:1:1-7: Cannot compare values of different types: `int`, `float`.
+program:1:1-7: Cannot compare a value of class `Int` with one of class `Float`.
 --
 exit 1
 
 $ fvi --no-read '1 <=> "a"'
 --
 stderr:
-program:1:1-9: Cannot compare values of different types: `int`, `string`.
+program:1:1-9: Cannot compare a value of class `Int` with one of class `String`.
 --
 exit 1
 

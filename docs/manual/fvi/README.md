@@ -844,7 +844,7 @@ $ fvi --write-format=json <<<'{ a: 1.0, b: [true, "x"] }'
 }
 
 $ fvi --write-format=json <<<'{ a: 1 }'
-stdin: Cannot write a value of type `int` as JSON.
+stdin: Cannot write a value of class `Int` as JSON.
 ```
 
 ### Writing to a file
@@ -939,10 +939,10 @@ text before the `int`:
 
 ```console
 $ fvi --incremental-writes=on --write-format=json:compact --read-value='[1.5, 2]' 2>&1
-[1.5,--read-value #1: Cannot write a value of type `int` as JSON.
+[1.5,--read-value #1: Cannot write a value of class `Int` as JSON.
 
 $ fvi --incremental-writes=off --write-format=json:compact --read-value='[1.5, 2]' 2>&1
---read-value #1: Cannot write a value of type `int` as JSON.
+--read-value #1: Cannot write a value of class `Int` as JSON.
 ```
 
 With `on`, `fvi` never holds a result's whole text, so the text of a result

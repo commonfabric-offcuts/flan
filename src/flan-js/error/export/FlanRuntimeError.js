@@ -196,11 +196,11 @@ export class FlanRuntimeError extends FlanError {
   /**
    * A bracket-form key on an indexable value which is not an `int`.
    *
-   * @param {string} keyTypeName Type name of the key that was given.
+   * @param {string} keyClassName The name of the key's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static indexNotInt(keyTypeName) {
-    return FlanRuntimeError.ofProblem('IndexNotInt', { type: keyTypeName });
+  static indexNotInt(keyClassName) {
+    return FlanRuntimeError.ofProblem('IndexNotInt', { class: keyClassName });
   }
 
   /**
@@ -228,14 +228,11 @@ export class FlanRuntimeError extends FlanError {
   /**
    * A `throw` whose `cause` is not an `Error`.
    *
-   * @param {string} typeName The value's type name.
-   * @param {?string} className The name of its class, if it is an object,
-   *   else `null`.
+   * @param {string} className The name of the value's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static throwCauseNotError(typeName, className) {
-    return FlanRuntimeError.ofProblem('ThrowCauseNotError',
-      { type: typeName, class: className });
+  static throwCauseNotError(className) {
+    return FlanRuntimeError.ofProblem('ThrowCauseNotError', { class: className });
   }
 
   /**
@@ -252,14 +249,11 @@ export class FlanRuntimeError extends FlanError {
   /**
    * A `throw` whose `stack` is not an `array`.
    *
-   * @param {string} typeName The value's type name.
-   * @param {?string} className The name of its class, if it is an object,
-   *   else `null`.
+   * @param {string} className The name of the value's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static throwStackNotArray(typeName, className) {
-    return FlanRuntimeError.ofProblem('ThrowStackNotArray',
-      { type: typeName, class: className });
+  static throwStackNotArray(className) {
+    return FlanRuntimeError.ofProblem('ThrowStackNotArray', { class: className });
   }
 
   /**
@@ -277,15 +271,13 @@ export class FlanRuntimeError extends FlanError {
    * braced `throw` (`throw { <problem>, ... }`) whose problem is not a
    * pickle.
    *
-   * @param {string} typeName The value's type name.
-   * @param {?string} className The name of its class, if it is an object,
-   *   else `null`.
+   * @param {string} className The name of the value's class.
    * @param {boolean} braced Whether the `throw` is the braced form.
    * @returns {FlanRuntimeError} The error.
    */
-  static throwWrongValue(typeName, className, braced) {
+  static throwWrongValue(className, braced) {
     return FlanRuntimeError.ofProblem('ThrowWrongValue',
-      { type: typeName, class: className, braced });
+      { class: className, braced });
   }
 
   /**
@@ -325,16 +317,16 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * An arithmetic operation on values of two types.
+   * An arithmetic operation on values of two classes.
    *
    * @param {string} verb What the operation does, as a verb: `add`,
    *   `subtract`, `multiply`, `divide`, `take the remainder of`, and so on.
-   * @param {string} first The type name of the first value.
-   * @param {string} second The type name of the second value.
+   * @param {string} first The name of the first value's class.
+   * @param {string} second The name of the second value's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static cannotCombineTypes(verb, first, second) {
-    return FlanRuntimeError.ofProblem('OperandTypesDiffer',
+  static cannotCombineClasses(verb, first, second) {
+    return FlanRuntimeError.ofProblem('OperandClassesDiffer',
       { verb, first, second });
   }
 
@@ -342,32 +334,30 @@ export class FlanRuntimeError extends FlanError {
    * A coercion, `x as C`, of a value to a class which neither the value's
    * side nor the target's side converts it to.
    *
-   * @param {string} typeName The value's type name.
-   * @param {?string} className The name of the value's class, if it is an
-   *   object, else `null`.
+   * @param {string} className The name of the value's class.
    * @param {string} toClass The name of the class it was to be converted to.
    * @returns {FlanRuntimeError} The error.
    */
-  static cannotConvert(typeName, className, toClass) {
+  static cannotConvert(className, toClass) {
     return FlanRuntimeError.ofProblem('NotConvertible',
-      { type: typeName, class: className, toClass });
+      { class: className, toClass });
   }
 
   /**
-   * A coercion, `x as T`, which the value's type has but which this value
+   * A coercion, `x as C`, which the value's class has but which this value
    * cannot be converted by exactly (as a `float` which is not integral cannot
    * be an `int`).
    *
-   * @param {string} typeName The value's type name. (The value itself is
-   *   not shown, since an `int` may be enormous.)
-   * @param {string} target The type it was to be converted to.
+   * @param {string} className The name of the value's class. (The value
+   *   itself is not shown, since an `int` may be enormous.)
+   * @param {string} toClass The name of the class it was to be converted to.
    * @param {string} why Why not, as a clause: `it is not integral`, and so
    *   on.
    * @returns {FlanRuntimeError} The error.
    */
-  static cannotConvertExactly(typeName, target, why) {
+  static cannotConvertExactly(className, toClass, why) {
     return FlanRuntimeError.ofProblem('NotConvertibleExactly',
-      { type: typeName, toType: target, why });
+      { class: className, toClass, why });
   }
 
   /**
@@ -391,15 +381,13 @@ export class FlanRuntimeError extends FlanError {
    * The right-hand side of a coercion, `x as C`, which is not a class (nor
    * a `symbol`, which has its own error).
    *
-   * @param {string} typeName The type name of what was given.
-   * @param {?string} className The name of its class, if it is an object,
-   *   else `null`.
+   * @param {string} className The name of the class of what was given.
    * @returns {FlanRuntimeError} The error, about the coercion method's
    *   second argument.
    */
-  static coercionTargetNotClass(typeName, className) {
+  static coercionTargetNotClass(className) {
     return FlanRuntimeError.ofProblem('AsTargetNotClass',
-      { type: typeName, class: className },
+      { class: className },
       { method: 'infix as', index: 2 });
   }
 
@@ -514,15 +502,13 @@ export class FlanRuntimeError extends FlanError {
   /**
    * A template hole with the keyword `array` whose value is not an `array`.
    *
-   * @param {string} typeName The value's type name.
-   * @param {?string} className The name of its class, if it is an object,
-   *   else `null`.
+   * @param {string} className The name of the value's class.
    * @param {number} index Which argument of `interpolate` the hole is.
    * @returns {FlanRuntimeError} The error, about that argument.
    */
-  static templateArrayNotArray(typeName, className, index) {
+  static templateArrayNotArray(className, index) {
     return FlanRuntimeError.ofProblem('TemplateArrayNotArray',
-      { type: typeName, class: className },
+      { class: className },
       { method: FlanRuntimeError.#INTERPOLATE, index });
   }
 
@@ -572,15 +558,13 @@ export class FlanRuntimeError extends FlanError {
    * A template hole with the directive `quote` whose value is not a
    * `string`.
    *
-   * @param {string} typeName The value's type name.
-   * @param {?string} className The name of its class, if it is an object,
-   *   else `null`.
+   * @param {string} className The name of the value's class.
    * @param {number} index Which argument of `interpolate` the hole is.
    * @returns {FlanRuntimeError} The error, about that argument.
    */
-  static templateQuoteNotString(typeName, className, index) {
+  static templateQuoteNotString(className, index) {
     return FlanRuntimeError.ofProblem('TemplateQuoteNotString',
-      { type: typeName, class: className },
+      { class: className },
       { method: FlanRuntimeError.#INTERPOLATE, index });
   }
 
@@ -604,15 +588,13 @@ export class FlanRuntimeError extends FlanError {
    * @param {string} methodName The method's bare name (`op as` or
    *   `op as from`).
    * @param {string} toClass The name of the class it was to convert to.
-   * @param {string} typeName The type name of what the method produced.
-   * @param {?string} className The name of its class, if it is an object,
-   *   else `null`.
+   * @param {string} className The name of the class of what the method
+   *   produced.
    * @returns {FlanRuntimeError} The error.
    */
-  static coercionWrongResult(methodName, toClass, typeName, className) {
-    return FlanRuntimeError.ofProblem('AsWrongResult', {
-      method: methodName, toClass, type: typeName, class: className
-    });
+  static coercionWrongResult(methodName, toClass, className) {
+    return FlanRuntimeError.ofProblem('AsWrongResult',
+      { method: methodName, toClass, class: className });
   }
 
   /**
@@ -667,14 +649,15 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * An intra-type comparison of values of two types.
+   * An intra-type comparison of values of two classes.
    *
-   * @param {string} first The type name of the first value.
-   * @param {string} second The type name of the second value.
+   * @param {string} first The name of the first value's class.
+   * @param {string} second The name of the second value's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static cannotCompareTypes(first, second) {
-    return FlanRuntimeError.ofProblem('ComparedTypesDiffer', { first, second });
+  static cannotCompareClasses(first, second) {
+    return FlanRuntimeError.ofProblem('ComparedClassesDiffer',
+      { first, second });
   }
 
   /**
@@ -745,24 +728,24 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A part of a computed value whose value is of a type its position does not
-   * take, such as a record key which is neither a symbol nor a string.
+   * A part of a computed value whose value is of a class its position does
+   * not take, such as a record key which is neither a symbol nor a string.
    *
    * @param {string} partName What the part is, in words, such as `record
    *   key`; its first letter is capitalized in the message.
-   * @param {string|ReadonlyArray<string>} expectedTypeNames The type the part
-   *   must have, or the types it may have, named in the message joined by
-   *   `or`.
-   * @param {string} actualTypeName The type it has.
+   * @param {string|ReadonlyArray<string>} expectedClassNames The name of the
+   *   class the part must be of, or the names of the classes it may be of,
+   *   named in the message joined by `or`.
+   * @param {string} actualClassName The name of its class.
    * @returns {FlanRuntimeError} The error.
    */
-  static partWrongType(partName, expectedTypeNames, actualTypeName) {
-    const expected = (typeof expectedTypeNames === 'string')
-      ? [expectedTypeNames]
-      : expectedTypeNames;
+  static partWrongClass(partName, expectedClassNames, actualClassName) {
+    const expected = (typeof expectedClassNames === 'string')
+      ? [expectedClassNames]
+      : expectedClassNames;
 
-    return FlanRuntimeError.ofProblem('PartWrongType',
-      { part: partName, expected, type: actualTypeName });
+    return FlanRuntimeError.ofProblem('PartWrongClass',
+      { part: partName, expected, class: actualClassName });
   }
 
   /**
@@ -820,12 +803,12 @@ export class FlanRuntimeError extends FlanError {
    * `int`, and so has no FVJ1 form.
    *
    * @param {string} unit The unit.
-   * @param {string} typeName The type of the value.
+   * @param {string} className The name of the value's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static fvj1QuantValueNotInt(unit, typeName) {
+  static fvj1QuantValueNotInt(unit, className) {
     return FlanRuntimeError.ofProblem('Fvj1QuantValueNotInt',
-      { unit, type: typeName });
+      { unit, class: className });
   }
 
   /**
@@ -894,51 +877,52 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A value of a type FVAL1 has no form for.
+   * A value of a class FVAL1 has no form for.
    *
-   * @param {string} typeName The type name.
+   * @param {string} className The name of the value's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static fval1CannotWriteType(typeName) {
-    return FlanRuntimeError.ofProblem('TypeNotWritable',
-      { format: 'fval1', type: typeName });
+  static fval1CannotWriteClass(className) {
+    return FlanRuntimeError.ofProblem('ClassNotWritable',
+      { format: 'fval1', class: className });
   }
 
   /**
-   * A value of a type FVJ1 has no form for.
+   * A value of a class FVJ1 has no form for.
    *
-   * @param {string} typeName The type name.
+   * @param {string} className The name of the value's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static fvj1CannotWriteType(typeName) {
-    return FlanRuntimeError.ofProblem('TypeNotWritable',
-      { format: 'fvj1', type: typeName });
+  static fvj1CannotWriteClass(className) {
+    return FlanRuntimeError.ofProblem('ClassNotWritable',
+      { format: 'fvj1', class: className });
   }
 
   /**
    * A value which a hash algorithm does not hash, because the algorithm is
-   * not defined for values of its type (as `sha256` is defined only for
+   * not defined for values of its class (as `sha256` is defined only for
    * `blob`).
    *
-   * @param {string} typeName The type of the value given.
+   * @param {string} className The name of the value's class.
    * @param {string} name The algorithm name.
    * @returns {FlanRuntimeError} The error.
    */
-  static cannotHashType(typeName, name) {
+  static cannotHashClass(className, name) {
     return FlanRuntimeError.ofProblem('NotHashable',
-      { type: typeName, algorithm: name });
+      { class: className, algorithm: name });
   }
 
   /**
-   * A value of a type JSON has no form for, for which the JSON writer therefore
-   * throws this error rather than converting the value. Death before confusion!
+   * A value of a class JSON has no form for, for which the JSON writer
+   * therefore throws this error rather than converting the value. Death
+   * before confusion!
    *
-   * @param {string} typeName The type name.
+   * @param {string} className The name of the value's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static jsonCannotWriteType(typeName) {
-    return FlanRuntimeError.ofProblem('TypeNotWritable',
-      { format: 'json', type: typeName });
+  static jsonCannotWriteClass(className) {
+    return FlanRuntimeError.ofProblem('ClassNotWritable',
+      { format: 'json', class: className });
   }
 
   /**
@@ -1168,7 +1152,7 @@ export class FlanRuntimeError extends FlanError {
    * @param {string} key The option's key.
    * @param {string} format The format's name.
    * @param {string} subject What the options are of (see
-   *   {@link FlanRuntimeError.optionType}).
+   *   {@link FlanRuntimeError.optionClass}).
    * @returns {FlanRuntimeError} The error.
    */
   static optionNotForFormat(key, format, subject) {
@@ -1184,7 +1168,7 @@ export class FlanRuntimeError extends FlanError {
    * @param {string} other The other option, as written in the message (a
    *   key, or a key and its value, such as `toEnd: true`).
    * @param {string} subject What the options are of (see
-   *   {@link FlanRuntimeError.optionType}).
+   *   {@link FlanRuntimeError.optionClass}).
    * @returns {FlanRuntimeError} The error.
    */
   static optionWithOption(key, other, subject) {
@@ -1197,9 +1181,9 @@ export class FlanRuntimeError extends FlanError {
    * wrong type.
    *
    * @param {string} key The option's key.
-   * @param {Array<string>} expectedTypeNames The types the value may have,
-   *   one or two.
-   * @param {string} actualTypeName The type it has.
+   * @param {Array<string>} expectedClassNames The names of the classes the
+   *   value may be of, one or two.
+   * @param {string} actualClassName The name of its class.
    * @param {string} subject What the options are of, which every caller
    *   states: `print` for print options (`fvi`'s and `flan`'s own, and those
    *   checked as a value is printed), `keyword` for a method's keyword
@@ -1208,9 +1192,9 @@ export class FlanRuntimeError extends FlanError {
    *   it starts a sentence.
    * @returns {FlanRuntimeError} The error.
    */
-  static optionType(key, expectedTypeNames, actualTypeName, subject) {
-    return FlanRuntimeError.ofProblem('OptionWrongType',
-      { subject, key, expected: expectedTypeNames, type: actualTypeName });
+  static optionClass(key, expectedClassNames, actualClassName, subject) {
+    return FlanRuntimeError.ofProblem('OptionWrongClass',
+      { subject, key, expected: expectedClassNames, class: actualClassName });
   }
 
   /**
@@ -1223,7 +1207,7 @@ export class FlanRuntimeError extends FlanError {
    *   "must be".
    * @param {string} actual What it is, as it reads after "got".
    * @param {string} subject What the options are of (see
-   *   {@link FlanRuntimeError.optionType}).
+   *   {@link FlanRuntimeError.optionClass}).
    * @returns {FlanRuntimeError} The error.
    */
   static optionWrongValue(key, expected, actual, subject) {
@@ -1242,7 +1226,7 @@ export class FlanRuntimeError extends FlanError {
    *   "must be".
    * @param {string} why What is wrong with it, as a sentence of its own.
    * @param {string} subject What the options are of (see
-   *   {@link FlanRuntimeError.optionType}).
+   *   {@link FlanRuntimeError.optionClass}).
    * @returns {FlanRuntimeError} The error.
    */
   static optionNotWellFormed(key, expected, why, subject) {
@@ -1259,7 +1243,7 @@ export class FlanRuntimeError extends FlanError {
    * @param {string} key The option's key.
    * @param {bigint} value The value given.
    * @param {string} subject What the options are of (see
-   *   {@link FlanRuntimeError.optionType}).
+   *   {@link FlanRuntimeError.optionClass}).
    * @returns {FlanRuntimeError} The error.
    */
   static optionNegative(key, value, subject) {
@@ -1283,7 +1267,7 @@ export class FlanRuntimeError extends FlanError {
    *
    * @param {string} name The name given.
    * @param {string} subject What the options are of (see
-   *   {@link FlanRuntimeError.optionType}).
+   *   {@link FlanRuntimeError.optionClass}).
    * @returns {FlanRuntimeError} The error.
    */
   static unknownPrintColor(name, subject) {
@@ -1295,7 +1279,7 @@ export class FlanRuntimeError extends FlanError {
    *
    * @param {string} name The name given.
    * @param {string} subject What the options are of (see
-   *   {@link FlanRuntimeError.optionType}).
+   *   {@link FlanRuntimeError.optionClass}).
    * @returns {FlanRuntimeError} The error.
    */
   static unknownPrintWidth(name, subject) {
@@ -1328,7 +1312,7 @@ export class FlanRuntimeError extends FlanError {
    *
    * @param {string} key The key given.
    * @param {string} subject What the options are of (see
-   *   {@link FlanRuntimeError.optionType}).
+   *   {@link FlanRuntimeError.optionClass}).
    * @returns {FlanRuntimeError} The error.
    */
   static unknownOption(key, subject) {
@@ -1363,24 +1347,25 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A method argument which is not an object of the class the method needs
-   * (as a data format's `read` and `write` need a stream).
+   * A method argument of a class the method does not take.
    *
    * @param {string} name The method's bare name, without the dot (the
    *   message quotes it if it is not an identifier).
    * @param {number} index Which argument (1-based).
-   * @param {string} className The name of the class it must be of.
-   * @param {string} actualTypeName The type the argument has.
-   * @param {?string} actualClassName The name of its class, if it is an
-   *   object, else `null`.
+   * @param {string|Array<string>} expectedClassNames The name of the class
+   *   the argument must be of, or the names of the classes it may be of,
+   *   given joined by `or`.
+   * @param {string} actualClassName The name of its class.
    * @returns {FlanRuntimeError} The error.
    */
-  static methodArgClass(
-      name, index, className, actualTypeName, actualClassName) {
-    return FlanRuntimeError.ofProblem('ArgWrongClass', {
-      callee: 'method', name, index, expectedClass: className,
-      type: actualTypeName, class: actualClassName
-    }, { method: name, index });
+  static methodArgClass(name, index, expectedClassNames, actualClassName) {
+    const expected = (typeof expectedClassNames === 'string')
+      ? [expectedClassNames]
+      : expectedClassNames;
+
+    return FlanRuntimeError.ofProblem('ArgWrongClass',
+      { callee: 'method', name, index, expected, class: actualClassName },
+      { method: name, index });
   }
 
   /**
@@ -1392,7 +1377,7 @@ export class FlanRuntimeError extends FlanError {
    * @param {string} expected What the result must be, in words with their
    *   article, such as ``an `int` from 0 to 255``.
    * @param {string} got What it was instead, in words, such as `` `void` ``
-   *   or `` `string` ``.
+   *   or ``a value of class `String` ``.
    * @returns {FlanRuntimeError} The error.
    */
   static methodFunctionResult(name, expected, got) {
@@ -1491,27 +1476,6 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A method argument of the wrong type.
-   *
-   * @param {string} name The method's bare name, without the dot (the
-   *   message quotes it if it is not an identifier).
-   * @param {number} index The argument's position, 1-based.
-   * @param {string|Array<string>} expectedTypeNames The type the argument
-   *   must have, or the types it may have, given joined by `or`.
-   * @param {string} actualTypeName The type it has.
-   * @returns {FlanRuntimeError} The error.
-   */
-  static methodArgType(name, index, expectedTypeNames, actualTypeName) {
-    const expected = (typeof expectedTypeNames === 'string')
-      ? [expectedTypeNames]
-      : expectedTypeNames;
-
-    return FlanRuntimeError.ofProblem('ArgWrongType',
-      { callee: 'method', name, index, expected, type: actualTypeName },
-      { method: name, index });
-  }
-
-  /**
    * A method which takes its arguments in pairs, called with an odd number of
    * them (other than one, for a method which also takes one alone).
    *
@@ -1532,15 +1496,13 @@ export class FlanRuntimeError extends FlanError {
    * (`new <class>(<args>)`, a call of the method `op new`) of it, or the
    * right of an `instanceof`.
    *
-   * @param {string} typeName The value's type name.
-   * @param {?string} className The value's class's name, if it is an
-   *   object, or `null` if not.
+   * @param {string} className The name of the value's class.
    * @param {string} operator The operator: `new` or `instanceof`.
    * @returns {FlanRuntimeError} The error.
    */
-  static notAClass(typeName, className, operator) {
+  static notAClass(className, operator) {
     return FlanRuntimeError.ofProblem('NotAClass',
-      { type: typeName, class: className, operator });
+      { class: className, operator });
   }
 
   /**
@@ -1548,14 +1510,12 @@ export class FlanRuntimeError extends FlanError {
    * it must: a call of the predicate's method `assertAccepts`.
    *
    * @param {string} predicateName The predicate's name.
-   * @param {string} typeName The item's type name.
-   * @param {?string} className The item's class's name, if it is an object,
-   *   or `null` if not.
+   * @param {string} className The name of the item's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static notAccepted(predicateName, typeName, className) {
+  static notAccepted(predicateName, className) {
     return FlanRuntimeError.ofProblem('NotAccepted',
-      { predicate: predicateName, type: typeName, class: className });
+      { predicate: predicateName, class: className });
   }
 
   /**
@@ -1640,13 +1600,13 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A call of a value whose type does not have the method `op ()`.
+   * A call of a value whose class does not have the method `op ()`.
    *
-   * @param {string} typeName The value's type name.
+   * @param {string} className The name of the value's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static notCallable(typeName) {
-    return FlanRuntimeError.ofProblem('NotCallable', { type: typeName });
+  static notCallable(className) {
+    return FlanRuntimeError.ofProblem('NotCallable', { class: className });
   }
 
   /**
@@ -1671,13 +1631,13 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A slice form on a value whose type has no slice form.
+   * A slice form on a value whose class has no slice form.
    *
-   * @param {string} typeName The value's type name.
+   * @param {string} className The name of the value's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static notSliceable(typeName) {
-    return FlanRuntimeError.ofProblem('NotSliceable', { type: typeName });
+  static notSliceable(className) {
+    return FlanRuntimeError.ofProblem('NotSliceable', { class: className });
   }
 
   /**
@@ -1698,14 +1658,14 @@ export class FlanRuntimeError extends FlanError {
    *
    * @param {string} name The method name (`op [..]` or `op [..!]`).
    * @param {number} index Which bound: 1 for the start, 2 for the end.
-   * @param {string} typeName The bound's type name.
+   * @param {string} className The name of the bound's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static sliceNotInt(name, index, typeName) {
+  static sliceNotInt(name, index, className) {
     const bound = (index === 1) ? 'start' : 'end';
 
     return FlanRuntimeError.ofProblem('SliceBoundNotInt',
-      { bound, type: typeName }, { method: name, index });
+      { bound, class: className }, { method: name, index });
   }
 
   /**
@@ -1721,24 +1681,24 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A bracket-form access on a value whose type has no bracket form.
+   * A bracket-form access on a value whose class has no bracket form.
    *
-   * @param {string} typeName The value's type name.
+   * @param {string} className The name of the value's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static notIndexable(typeName) {
-    return FlanRuntimeError.ofProblem('NotIndexable', { type: typeName });
+  static notIndexable(className) {
+    return FlanRuntimeError.ofProblem('NotIndexable', { class: className });
   }
 
   /**
    * A bracket-form key on a record which is neither a symbol nor a string.
    *
-   * @param {string} keyTypeName Type name of the key that was given.
+   * @param {string} keyClassName The name of the key's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static recordKeyWrongType(keyTypeName) {
-    return FlanRuntimeError.ofProblem('RecordKeyWrongType',
-      { type: keyTypeName });
+  static recordKeyWrongClass(keyClassName) {
+    return FlanRuntimeError.ofProblem('RecordKeyWrongClass',
+      { class: keyClassName });
   }
 
   /**
@@ -1802,29 +1762,29 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A getter call whose getter the value's type does not have.
+   * A getter call whose getter the value's class does not have.
    *
    * @param {string} name The bare name in the getter call, without the dot
    *   (the message quotes it if it is not an identifier).
-   * @param {string} typeName The value's type name.
+   * @param {string} className The name of the value's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static unsupportedGetter(name, typeName) {
-    return FlanRuntimeError.ofProblem('TypeLacksGetter',
-      { name, type: typeName });
+  static unsupportedGetter(name, className) {
+    return FlanRuntimeError.ofProblem('ClassLacksGetter',
+      { name, class: className });
   }
 
   /**
-   * A method which the value's type does not have.
+   * A method which the value's class does not have.
    *
    * @param {string} name The method's bare name, without the dot (the
    *   message quotes it if it is not an identifier).
-   * @param {string} typeName The value's type name.
+   * @param {string} className The name of the value's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static unsupportedMethod(name, typeName) {
-    return FlanRuntimeError.ofProblem('TypeLacksMethod',
-      { name, type: typeName });
+  static unsupportedMethod(name, className) {
+    return FlanRuntimeError.ofProblem('ClassLacksMethod',
+      { name, class: className });
   }
 
   /**

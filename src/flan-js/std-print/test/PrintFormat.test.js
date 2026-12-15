@@ -80,7 +80,7 @@ describe('PrintFormat', () => {
     expect(from('{ incrementalWrites: false }').incrementalWrites).toBe(false);
     expect(from('{ incrementalWrites: true }').incrementalWrites).toBe(true);
     expect(() => from('{ incrementalWrites: 1 }')).toThrow(
-      'Print option `incrementalWrites` must be a value of type `boolean`; got `int`.');
+      'Print option `incrementalWrites` must be a `Boolean`; got a value of class `Int`.');
   });
 
   test.each`
@@ -183,12 +183,12 @@ describe('PrintFormat', () => {
     ${'{ color: @rgb, palette: {} }'}            | ${'Unknown print option: `color`.'}
     ${'{ color: @none }'}                        | ${'Unknown print option: `color`.'}
     ${'{ color: @rgb }'}                         | ${'Unknown print option: `color`.'}
-    ${'{ palette: [] }'}                         | ${'Print option `palette` must be a value of type `record`; got `array`.'}
-    ${'{ palette: null }'}                       | ${'Print option `palette` must be a value of type `record`; got `null`.'}
-    ${'{ palette: 1 }'}                          | ${'Print option `palette` must be a value of type `record`; got `int`.'}
-    ${'{ width: "80" }'}                         | ${'Print option `width` must be a value of type `int` or `symbol`; got `string`.'}
-    ${'{ width: 80.0 }'}                          | ${'Print option `width` must be a value of type `int` or `symbol`; got `float`.'}
-    ${'{ width: null }'}                         | ${'Print option `width` must be a value of type `int` or `symbol`; got `null`.'}
+    ${'{ palette: [] }'}                         | ${'Print option `palette` must be a `Record`; got a value of class `Array`.'}
+    ${'{ palette: null }'}                       | ${'Print option `palette` must be a `Record`; got a value of class `Null`.'}
+    ${'{ palette: 1 }'}                          | ${'Print option `palette` must be a `Record`; got a value of class `Int`.'}
+    ${'{ width: "80" }'}                         | ${'Print option `width` must be an `Int` or a `Symbol`; got a value of class `String`.'}
+    ${'{ width: 80.0 }'}                          | ${'Print option `width` must be an `Int` or a `Symbol`; got a value of class `Float`.'}
+    ${'{ width: null }'}                         | ${'Print option `width` must be an `Int` or a `Symbol`; got a value of class `Null`.'}
     ${'{ width: @wide }'}                        | ${'Unknown print width: `wide`.'}
     ${'{ palette: {}, width: @wide }'}           | ${'Unknown print width: `wide`.'}
     ${'{ palette: {}, colorMode: @dark }'}       | ${'Unknown print option: `colorMode`.'}
@@ -201,9 +201,9 @@ describe('PrintFormat', () => {
   test.each`
     text                                         | message
     ${'{ florp: 1 }'}                            | ${'Unknown print option: `florp`.'}
-    ${'{ format: "json" }'}                      | ${'Print option `format` must be a value of type `symbol`; got `string`.'}
-    ${'{ layout: 1 }'}                           | ${'Print option `layout` must be a value of type `symbol`; got `int`.'}
-    ${'{ prefixed: @yes }'}                      | ${'Print option `prefixed` must be a value of type `boolean`; got `symbol`.'}
+    ${'{ format: "json" }'}                      | ${'Print option `format` must be a `Symbol`; got a value of class `String`.'}
+    ${'{ layout: 1 }'}                           | ${'Print option `layout` must be a `Symbol`; got a value of class `Int`.'}
+    ${'{ prefixed: @yes }'}                      | ${'Print option `prefixed` must be a `Boolean`; got a value of class `Symbol`.'}
     ${'{ format: @yaml }'}                       | ${'Unknown print format: `yaml`.'}
     ${'{ format: @JSON }'}                       | ${'Unknown print format: `JSON`.'}
     ${'{ layout: @wide }'}                       | ${'Unknown print layout: `wide`.'}
@@ -249,7 +249,7 @@ describe('PrintFormat', () => {
     text                                          | message
     ${'{ indent: 0 }'}                            | ${'Print option `indent` must be an integer from 1 through 16; got 0.'}
     ${'{ indent: 17 }'}                           | ${'Print option `indent` must be an integer from 1 through 16; got 17.'}
-    ${'{ indent: 4.0 }'}                           | ${'Print option `indent` must be a value of type `int`; got `float`.'}
+    ${'{ indent: 4.0 }'}                           | ${'Print option `indent` must be an `Int`; got a value of class `Float`.'}
     ${'{ indent: 4, layout: @compact }'}          | ${'Cannot use the print option `indent` with `layout: @compact`.'}
     ${'{ format: @fvj1, indent: 4 }'}             | ${'Cannot use the print option `indent` with the format `fvj1`.'}
   `('refuses $text', ({ text, message }) => {

@@ -158,11 +158,8 @@ export class FabricVat extends FabricObject {
    */
   _model_reap(child) {
     if (!(child instanceof FabricVat)) {
-      const actualClass =
-        (child instanceof FabricObject) ? child.className : null;
-
       throw FlanRuntimeError.methodArgClass(
-        'reap', 1, 'Vat', child.typeName, actualClass);
+        'reap', 1, 'Vat', child.className);
     }
 
     const handle = child.#handle;

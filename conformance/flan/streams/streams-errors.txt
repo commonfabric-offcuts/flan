@@ -10,7 +10,7 @@
 $ fvi --no-read 'stdout.printStr(1)'
 --
 stderr:
-program:1:17: Argument 1 of `.printStr()` must be a value of type `string`; got `int`.
+program:1:17: Argument 1 of `.printStr()` must be a `String`; got a value of class `Int`.
 --
 exit 1
 
@@ -105,7 +105,7 @@ exit 2
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, layout: "compact")'
 --
 stderr:
-program:1:41-81: Keyword argument `layout` must be a value of type `symbol`; got `string`.
+program:1:41-81: Keyword argument `layout` must be a `Symbol`; got a value of class `String`.
 --
 exit 1
 
@@ -126,7 +126,7 @@ exit 1
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, prefixed: 1)'
 --
 stderr:
-program:1:41-75: Keyword argument `prefixed` must be a value of type `boolean`; got `int`.
+program:1:41-75: Keyword argument `prefixed` must be a `Boolean`; got a value of class `Int`.
 --
 exit 1
 
@@ -185,14 +185,14 @@ exit 1
 
 $ fvi --no-read 'import { fval1 } from core:dataFormats; stdout.printStr("before\n"); fval1.write(stdout, [1, stdin])' 2>&1
 before
-program:1:70-100: Cannot write a value of type `object` as FVAL1.
+program:1:70-100: Cannot write a value of class `InputStream` as FVAL1.
 --
 exit 1
 
 $ fvi --no-read 'import { json } from core:dataFormats; json.write(stdout, 1)'
 --
 stderr:
-program:1:40-60: Cannot write a value of type `int` as JSON.
+program:1:40-60: Cannot write a value of class `Int` as JSON.
 --
 exit 1
 
@@ -235,27 +235,27 @@ exit 1
 $ fvi --no-read 'stdout'
 --
 stderr:
-Cannot write a value of type `object` as FVAL1.
+Cannot write a value of class `OutputStream` as FVAL1.
 --
 exit 1
 
 $ fvi --no-read --write-format=fvj1 '[stderr]'
 --
 stderr:
-Cannot write a value of type `object` as FVJ1.
+Cannot write a value of class `OutputStream` as FVJ1.
 --
 exit 1
 
 $ fvi --no-read --write-format=json 'stdout'
 --
 stderr:
-Cannot write a value of type `object` as JSON.
+Cannot write a value of class `OutputStream` as JSON.
 --
 exit 1
 
 $ fvi --no-read 'stdout.hash(@fid1)'
 --
 stderr:
-program:1:1-18: Cannot hash a value of type `object` with `fid1`.
+program:1:1-18: Cannot hash a value of class `OutputStream` with `fid1`.
 --
 exit 1

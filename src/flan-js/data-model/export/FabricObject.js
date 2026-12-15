@@ -47,6 +47,7 @@ export class FabricObject extends BaseFabricValue {
   //
 
   /**
+   * @override
    * @returns {string} The name of this object's class, as a plain JS string:
    * its class's `CLASS_NAME`.
    */

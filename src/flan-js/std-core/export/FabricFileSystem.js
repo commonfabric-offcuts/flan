@@ -201,8 +201,8 @@ export class FabricFileSystem extends FabricObject {
     if (value === undefined) {
       return false;
     } else if (value.typeName !== 'boolean') {
-      throw FlanRuntimeError.optionType(
-        FabricFileSystem.#KEY_APPEND, ['boolean'], value.typeName, 'keyword');
+      throw FlanRuntimeError.optionClass(
+        FabricFileSystem.#KEY_APPEND, ['Boolean'], value.className, 'keyword');
     }
 
     return /** @type {*} */ (value).value;
@@ -247,8 +247,8 @@ export class FabricFileSystem extends FabricObject {
 
     // A program's value, so checked: what it is is not known by construction.
     if (!(path instanceof FabricString)) {
-      throw FlanRuntimeError.methodArgType(
-        methodName, 1, 'string', path.typeName);
+      throw FlanRuntimeError.methodArgClass(
+        methodName, 1, 'String', path.className);
     }
 
     return path.value;

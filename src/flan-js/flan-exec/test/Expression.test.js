@@ -203,7 +203,7 @@ describe('line breaks in a list of statements', () => {
   test('a `(` on the line after a method name is not its call', () => {
     expect(expressionsOf('value.hash\n(@fid1)').length).toBe(2);
     expect(() => results('value.hash // c\n(@fid1)'))
-      .toThrow('`value.hash`: Cannot get `.hash` of a value of type `record`.');
+      .toThrow('`value.hash`: Cannot get `.hash` of a value of class `Record`.');
   });
 
   test.each`
@@ -391,11 +391,11 @@ describe('literals', () => {
 
   test('reports a runtime error inside parentheses once, naming where', () => {
     expect(() => evaluate('(value[@x])[0]', '[1]'))
-      .toThrow('`value[@x]`: Index must be an `int`; got a value of type `symbol`.');
+      .toThrow('`value[@x]`: Index must be an `Int`; got a value of class `Symbol`.');
     expect(() => evaluate('(value)[@x]', '[1]'))
-      .toThrow('`(value)[@x]`: Index must be an `int`; got a value of type `symbol`.');
+      .toThrow('`(value)[@x]`: Index must be an `Int`; got a value of class `Symbol`.');
     expect(() => evaluate('("x".displayWidth)[0]', '[1]'))
-      .toThrow('`("x".displayWidth)[0]`: Cannot index a value of type `int`.');
+      .toThrow('`("x".displayWidth)[0]`: Cannot index a value of class `Int`.');
   });
 
   test('`value` is a variable like any other', () => {
@@ -433,7 +433,7 @@ describe('literals', () => {
     expect(() => evaluate('[1][@x]', '1'))
       .toThrow('`[1][@x]`:');
     expect(() => evaluate('1[0]', '1'))
-      .toThrow('`1[0]`: Cannot index a value of type `int`.');
+      .toThrow('`1[0]`: Cannot index a value of class `Int`.');
   });
 
   test('lists mix literals and variables', () => {
@@ -691,7 +691,7 @@ describe('evaluate()', () => {
     expect(() => evaluate('value[0].florp', '[1]'))
       .toThrow(/`value\[0\]\.florp`: /);
     expect(() => evaluate('value [ @x ]', '[1]'))
-      .toThrow('`value [ @x ]`: Index must be an `int`; got a value of type `symbol`.');
+      .toThrow('`value [ @x ]`: Index must be an `Int`; got a value of class `Symbol`.');
   });
 
   test('throws an argument error for a non-value', () => {
@@ -763,9 +763,9 @@ describe('method calls', () => {
     expect(() => evaluate('value.hash(@md5)', '1'))
       .toThrow('`value.hash(@md5)`: Unknown hash algorithm: `md5`.');
     expect(() => evaluate('value.hash(1)', '"x"'))
-      .toThrow('Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.');
+      .toThrow('Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.');
     expect(() => evaluate('value.hash("fid1")', '"x"'))
-      .toThrow('`"fid1"`: Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.');
+      .toThrow('`"fid1"`: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `String`.');
   });
 
   test('a name after `.` may be a string, standing for any name', () => {
@@ -775,19 +775,19 @@ describe('method calls', () => {
     expect(evaluate('value."hash"(@fid1).tag', '[1]').string).toBe('fid1');
     expect(evaluate('value."hash"(@fid1).class.name', '[1]').string).toBe('Hash');
     expect(() => evaluate('value."constructor"', '[1]'))
-      .toThrow('`value."constructor"`: Cannot get `.constructor` of a value of type `array`.');
+      .toThrow('`value."constructor"`: Cannot get `.constructor` of a value of class `Array`.');
     expect(() => evaluate('value."op []"', '[1]'))
-      .toThrow('`value."op []"`: Cannot get `."op []"` of a value of type `array`.');
+      .toThrow('`value."op []"`: Cannot get `."op []"` of a value of class `Array`.');
     expect(() => evaluate('value."no such"', '[1]'))
-      .toThrow('`value."no such"`: Cannot get `."no such"` of a value of type `array`.');
+      .toThrow('`value."no such"`: Cannot get `."no such"` of a value of class `Array`.');
     // The spelled-out bracket form is the bracket form, and reports as it
     // does.
     expect(() => evaluate('value."op []"(1)', '1'))
-      .toThrow('`value."op []"(1)`: Cannot index a value of type `int`.');
+      .toThrow('`value."op []"(1)`: Cannot index a value of class `Int`.');
     expect(() => evaluate('value."op []"(1, 2)', '[1]'))
       .toThrow('`value."op []"(1, 2)`: Method `."op []"()` takes 1 argument; got 2.');
     expect(() => evaluate('value[1]', '1'))
-      .toThrow('`value[1]`: Cannot index a value of type `int`.');
+      .toThrow('`value[1]`: Cannot index a value of class `Int`.');
     expect(() => FlanParser.parseExpression('value.('))
       .toThrow('Unexpected token `(`; expected an identifier or a string.');
     expect(() => FlanParser.parseExpression('value."x'))
@@ -800,22 +800,22 @@ describe('method calls', () => {
     expect(evaluate('value."get length"()."get type"()', '"x"').string)
       .toBe('int');
     expect(() => evaluate('value."get length"', '[1]'))
-      .toThrow('`value."get length"`: Cannot get `."get length"` of a value of type `array`.');
+      .toThrow('`value."get length"`: Cannot get `."get length"` of a value of class `Array`.');
     expect(() => evaluate('value."get length"(1)', '[1]'))
       .toThrow('`value."get length"(1)`: Method `."get length"()` takes 0 arguments; got 1.');
     // The spelled-out getter is the getter itself, and reports as it does.
     expect(() => evaluate('value."get bogus"()', '[1]'))
-      .toThrow('`value."get bogus"()`: Cannot get `.bogus` of a value of type `array`.');
+      .toThrow('`value."get bogus"()`: Cannot get `.bogus` of a value of class `Array`.');
   });
 
   test('a method and a `get` method of the same name are different methods', () => {
     expect(() => evaluate('value.hash', '[1]'))
-      .toThrow('`value.hash`: Cannot get `.hash` of a value of type `array`.');
+      .toThrow('`value.hash`: Cannot get `.hash` of a value of class `Array`.');
     // The spelled-out getter is the getter itself.
     expect(() => evaluate('value."get hash"()', '[1]'))
-      .toThrow('`value."get hash"()`: Cannot get `.hash` of a value of type `array`.');
+      .toThrow('`value."get hash"()`: Cannot get `.hash` of a value of class `Array`.');
     expect(() => evaluate('value.length()', '[1]'))
-      .toThrow('`value.length()`: Cannot call `.length()` on a value of type `array`.');
+      .toThrow('`value.length()`: Cannot call `.length()` on a value of class `Array`.');
   });
 
   test('a getter and a method of the same name are both reached, each by its form', () => {
@@ -848,9 +848,9 @@ describe('method calls', () => {
     const name = 'n'.repeat(100);
 
     expect(() => evaluate(`value.${name}`, '[1]'))
-      .toThrow(`\`value.${name}\`: Cannot get \`.${name}\` of a value of type \`array\`.`);
+      .toThrow(`\`value.${name}\`: Cannot get \`.${name}\` of a value of class \`Array\`.`);
     expect(() => evaluate(`value.${name}()`, '[1]'))
-      .toThrow(`\`value.${name}()\`: Cannot call \`.${name}()\` on a value of type \`array\`.`);
+      .toThrow(`\`value.${name}()\`: Cannot call \`.${name}()\` on a value of class \`Array\`.`);
     expect(() => FlanParser.parseExpression(`value.${name}n`))
       .toThrow(`1:7: Not an identifier: \`${name}n\`.`);
     expect(() => FlanParser.parseExpression(`value.${name}n()`))
@@ -884,21 +884,21 @@ describe('method calls', () => {
 
   test.each`
     text              | message
-    ${'value.a_b'}    | ${'`value.a_b`: Cannot get `.a_b` of a value of type `array`.'}
-    ${'value._'}      | ${'`value._`: Cannot get `._` of a value of type `array`.'}
-    ${'value._x()'}   | ${'`value._x()`: Cannot call `._x()` on a value of type `array`.'}
-    ${'value.__proto__'} | ${'`value.__proto__`: Cannot get `.__proto__` of a value of type `array`.'}
+    ${'value.a_b'}    | ${'`value.a_b`: Cannot get `.a_b` of a value of class `Array`.'}
+    ${'value._'}      | ${'`value._`: Cannot get `._` of a value of class `Array`.'}
+    ${'value._x()'}   | ${'`value._x()`: Cannot call `._x()` on a value of class `Array`.'}
+    ${'value.__proto__'} | ${'`value.__proto__`: Cannot get `.__proto__` of a value of class `Array`.'}
   `('a name with `_` in it, in a getter call or a method call, is a name like any other: $text', ({ text, message }) => {
     expect(() => evaluate(text, '[1]')).toThrow(message);
   });
 
   test('resolves a method on the value, then checks the arity', () => {
     expect(() => evaluate('value.length()', '[1]'))
-      .toThrow('`value.length()`: Cannot call `.length()` on a value of type `array`.');
+      .toThrow('`value.length()`: Cannot call `.length()` on a value of class `Array`.');
     expect(() => evaluate('value.hash', '[1]'))
-      .toThrow('`value.hash`: Cannot get `.hash` of a value of type `array`.');
+      .toThrow('`value.hash`: Cannot get `.hash` of a value of class `Array`.');
     expect(() => evaluate('value.bogus()', '1'))
-      .toThrow('`value.bogus()`: Cannot call `.bogus()` on a value of type `int`.');
+      .toThrow('`value.bogus()`: Cannot call `.bogus()` on a value of class `Int`.');
     expect(() => evaluate('value.hash()', '[1]'))
       .toThrow('Method `.hash()` takes 1 argument; got 0.');
     expect(() => evaluate('value.hash(@a, @b, @c)', '[1]'))
@@ -911,9 +911,9 @@ describe('method calls', () => {
     expect(() => evaluate('value . hash ( @md5 )', 'null'))
       .toThrow('`value . hash ( @md5 )`: Unknown hash algorithm: `md5`.');
     expect(() => evaluate('value . hash ( 1 )', 'null'))
-      .toThrow('`1`: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.');
+      .toThrow('`1`: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.');
     expect(() => evaluate('value . hash ( [1][0] )', 'null'))
-      .toThrow('`[1][0]`: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.');
+      .toThrow('`[1][0]`: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.');
   });
 });
 
@@ -1034,7 +1034,7 @@ describe('calls', () => {
 
   test('evaluates the arguments before checking what is called', () => {
     expect(() => run('value(note(1))'))
-      .toThrow('`value(note(1))`: Cannot call a value of type `array`.');
+      .toThrow('`value(note(1))`: Cannot call a value of class `Array`.');
     expect(() => run('pair(note(2))'))
       .toThrow('`pair(note(2))`: Function `pair` takes 2 arguments; got 1.');
     expect(calls).toStrictEqual(['1', '2']);
@@ -1042,11 +1042,11 @@ describe('calls', () => {
 
   test.each`
     text                    | message
-    ${'value()'}            | ${'`value()`: Cannot call a value of type `array`.'}
-    ${'value[0](1)'}        | ${'`value[0](1)`: Cannot call a value of type `int`.'}
-    ${'pair(1, 2)(3)'}      | ${'`pair(1, 2)(3)`: Cannot call a value of type `array`.'}
-    ${'#T@1(1)(2)'}         | ${'`#T@1(1)(2)`: Cannot call a value of type `pickle`.'}
-    ${'value."op ()"()'}    | ${'`value."op ()"()`: Cannot call a value of type `array`.'}
+    ${'value()'}            | ${'`value()`: Cannot call a value of class `Array`.'}
+    ${'value[0](1)'}        | ${'`value[0](1)`: Cannot call a value of class `Int`.'}
+    ${'pair(1, 2)(3)'}      | ${'`pair(1, 2)(3)`: Cannot call a value of class `Array`.'}
+    ${'#T@1(1)(2)'}         | ${'`#T@1(1)(2)`: Cannot call a value of class `Pickle`.'}
+    ${'value."op ()"()'}    | ${'`value."op ()"()`: Cannot call a value of class `Array`.'}
     ${'pair()'}             | ${'`pair()`: Function `pair` takes 2 arguments; got 0.'}
     ${'pair(1)'}            | ${'`pair(1)`: Function `pair` takes 2 arguments; got 1.'}
     ${'pair( 1, 2, 3 )'}    | ${'`pair( 1, 2, 3 )`: Function `pair` takes 2 arguments; got 3.'}
@@ -1054,13 +1054,13 @@ describe('calls', () => {
     ${'pair."op ()"(1)'}    | ${'`pair."op ()"(1)`: Function `pair` takes 2 arguments; got 1.'}
     ${'self(1)'}            | ${'`self(1)`: Function `self` takes 0 arguments; got 1.'}
     ${'note()'}             | ${'`note()`: Function `note` takes 1 argument; got 0.'}
-    ${'pair(value[@x], 1)'}  | ${'`value[@x]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'pair(1, (value[@x]))'} | ${'`value[@x]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'pair(value[@x], 1)'}  | ${'`value[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
+    ${'pair(1, (value[@x]))'} | ${'`value[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
     ${'pair(q, 1)'}         | ${'`q`: Unbound variable: `q`.'}
-    ${'pair([value[@x]], 1)'} | ${'`value[@x]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'pair(...1)'}         | ${'`1`: Cannot convert a value of type `int` to class `Array`.'}
+    ${'pair([value[@x]], 1)'} | ${'`value[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
+    ${'pair(...1)'}         | ${'`1`: Cannot convert a value of class `Int` to class `Array`.'}
     ${'pair(...[1, hole])'} | ${'`[1, hole]`: Arguments must not have holes; index 1 is a hole.'}
-    ${'pair(1, 2).pair'}    | ${'`pair(1, 2).pair`: Cannot get `.pair` of a value of type `array`.'}
+    ${'pair(1, 2).pair'}    | ${'`pair(1, 2).pair`: Cannot get `.pair` of a value of class `Array`.'}
     ${'pair.length'}        | ${'`pair.length`: Cannot get `.length` of `pair`: it has no such getter.'}
     ${'pair[0]'}            | ${'`pair[0]`: Cannot index `pair`: it has no method `op []`.'}
   `('reports $message for $text', ({ text, message }) => {
@@ -1185,21 +1185,21 @@ describe('arguments and keys', () => {
     }
 
     expect(() => run('arr[k]', bindings))
-      .toThrow('`arr[k]`: Index must be an `int`; got a value of type `string`.');
+      .toThrow('`arr[k]`: Index must be an `Int`; got a value of class `String`.');
     expect(() => run('arr."op []"(k)', bindings))
-      .toThrow('`arr."op []"(k)`: Index must be an `int`; got a value of type `string`.');
+      .toThrow('`arr."op []"(k)`: Index must be an `Int`; got a value of class `String`.');
   });
 
   test.each`
     text            | message
-    ${'arr[1.5]'}   | ${'`arr[1.5]`: Index must be an `int`; got a value of type `float`.'}
-    ${'arr[null]'}  | ${'`arr[null]`: Index must be an `int`; got a value of type `null`.'}
-    ${'arr[s]'}     | ${'`arr[s]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'r[1]'}       | ${'`r[1]`: Record key must be a `symbol` or `string`; got a value of type `int`.'}
-    ${'r[i]'}       | ${'`r[i]`: Record key must be a `symbol` or `string`; got a value of type `int`.'}
-    ${'r[[k]]'}     | ${'`r[[k]]`: Record key must be a `symbol` or `string`; got a value of type `array`.'}
-    ${'r[null]'}    | ${'`r[null]`: Record key must be a `symbol` or `string`; got a value of type `null`.'}
-    ${'arr[i.class.name]'} | ${'`arr[i.class.name]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'arr[1.5]'}   | ${'`arr[1.5]`: Index must be an `Int`; got a value of class `Float`.'}
+    ${'arr[null]'}  | ${'`arr[null]`: Index must be an `Int`; got a value of class `Null`.'}
+    ${'arr[s]'}     | ${'`arr[s]`: Index must be an `Int`; got a value of class `Symbol`.'}
+    ${'r[1]'}       | ${'`r[1]`: Record key must be a `Symbol` or a `String`; got a value of class `Int`.'}
+    ${'r[i]'}       | ${'`r[i]`: Record key must be a `Symbol` or a `String`; got a value of class `Int`.'}
+    ${'r[[k]]'}     | ${'`r[[k]]`: Record key must be a `Symbol` or a `String`; got a value of class `Array`.'}
+    ${'r[null]'}    | ${'`r[null]`: Record key must be a `Symbol` or a `String`; got a value of class `Null`.'}
+    ${'arr[i.class.name]'} | ${'`arr[i.class.name]`: Index must be an `Int`; got a value of class `Symbol`.'}
   `('a key of the wrong type is a runtime error, literal or computed: $text', ({ text, message }) => {
     expect(() => run(text, bindings)).toThrow(FlanRuntimeError);
     expect(() => run(text, bindings)).toThrow(message);
@@ -1207,17 +1207,17 @@ describe('arguments and keys', () => {
 
   test.each`
     text                         | message
-    ${'arr[arr[@x]]'}             | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'arr.hash(arr[@x])'}   | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'arr.hash(s, arr[@x])'} | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'arr.hash((arr[@x]))'} | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'arr.hash( arr /* c */ [@x] )'} | ${'`arr /* c */ [@x]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'arr[arr[@x]]'}             | ${'`arr[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
+    ${'arr.hash(arr[@x])'}   | ${'`arr[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
+    ${'arr.hash(s, arr[@x])'} | ${'`arr[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
+    ${'arr.hash((arr[@x]))'} | ${'`arr[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
+    ${'arr.hash( arr /* c */ [@x] )'} | ${'`arr /* c */ [@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
     ${'arr[q]'}                  | ${'`q`: Unbound variable: `q`.'}
     ${'arr.f(q)'}                | ${'`q`: Unbound variable: `q`.'}
-    ${'arr[[arr[@x]]]'}           | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'arr[[arr[@x]][0]]'}        | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'arr[arr[arr[@x]]]'}        | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'arr[1 .class.name]'}      | ${'`arr[1 .class.name]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'arr[[arr[@x]]]'}           | ${'`arr[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
+    ${'arr[[arr[@x]][0]]'}        | ${'`arr[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
+    ${'arr[arr[arr[@x]]]'}        | ${'`arr[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
+    ${'arr[1 .class.name]'}      | ${'`arr[1 .class.name]`: Index must be an `Int`; got a value of class `Symbol`.'}
   `('an error in an argument names the argument: $text', ({ text, message }) => {
     expect(() => run(text, bindings)).toThrow(message);
   });
@@ -1226,14 +1226,14 @@ describe('arguments and keys', () => {
     text                         | message
     ${'q.f(z)'}                  | ${'Unbound variable: `q`.'}
     ${'q[z]'}                    | ${'Unbound variable: `q`.'}
-    ${'arr[@x].f(arr[@y])'}        | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'arr.f(arr[@x], arr[@y])'}   | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'arr.f(1, arr[@y])'}        | ${'`arr[@y]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'arr.f(arr[@x])'}           | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'arr.hash(s, arr[@x])'} | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'(1)[arr[@x]]'}             | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
-    ${'arr.f(arr[0])'}           | ${'`arr.f(arr[0])`: Cannot call `.f()` on a value of type `array`.'}
-    ${'(1)[i]'}                  | ${'`(1)[i]`: Cannot index a value of type `int`.'}
+    ${'arr[@x].f(arr[@y])'}        | ${'`arr[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
+    ${'arr.f(arr[@x], arr[@y])'}   | ${'`arr[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
+    ${'arr.f(1, arr[@y])'}        | ${'`arr[@y]`: Index must be an `Int`; got a value of class `Symbol`.'}
+    ${'arr.f(arr[@x])'}           | ${'`arr[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
+    ${'arr.hash(s, arr[@x])'} | ${'`arr[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
+    ${'(1)[arr[@x]]'}             | ${'`arr[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
+    ${'arr.f(arr[0])'}           | ${'`arr.f(arr[0])`: Cannot call `.f()` on a value of class `Array`.'}
+    ${'(1)[i]'}                  | ${'`(1)[i]`: Cannot index a value of class `Int`.'}
     ${'arr.hash(s, s)'}     | ${'`arr.hash(s, s)`: Method `.hash()` takes 1 argument; got 2.'}
   `('the receiver, then the arguments left to right, then the call: $text', ({ text, message }) => {
     expect(() => run(text, bindings)).toThrow(message);
@@ -1268,18 +1268,18 @@ describe('arguments and keys', () => {
 
     test.each`
       text                              | message
-      ${'arr.f(...s)'}                  | ${'`s`: Cannot convert a value of type `symbol` to class `Array`.'}
+      ${'arr.f(...s)'}                  | ${'`s`: Cannot convert a value of class `Symbol` to class `Array`.'}
       ${'arr.hash(...r)'}               | ${'`arr.hash(...r)`: Method `.hash()` takes 1 argument; got 2.'}
-      ${'arr.f(...i)'}                  | ${'`i`: Cannot convert a value of type `int` to class `Array`.'}
+      ${'arr.f(...i)'}                  | ${'`i`: Cannot convert a value of class `Int` to class `Array`.'}
       ${'arr.f(...[hole])'}             | ${'`[hole]`: Arguments must not have holes; index 0 is a hole.'}
       ${'arr.f(1, ...[1, hole * 9])'}   | ${'`(1, ...[1, hole * 9])`: Arguments must not have holes; index 2 is a hole.'}
       ${'arr.f(...[...arr, hole])'}     | ${'`[...arr, hole]`: Arguments must not have holes; index 3 is a hole.'}
-      ${'arr.f(...arr[@x])'}             | ${'`arr[@x]`: Index must be an `int`; got a value of type `symbol`.'}
+      ${'arr.f(...arr[@x])'}             | ${'`arr[@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
       ${'arr.f(...q)'}                  | ${'`q`: Unbound variable: `q`.'}
       ${'arr.hash(...[])'}         | ${'`arr.hash(...[])`: Method `.hash()` takes 1 argument; got 0.'}
       ${'arr.hash(...arr)'}        | ${'`arr.hash(...arr)`: Method `.hash()` takes 1 argument; got 3.'}
       ${'arr.hash(s, ...[s])'}     | ${'`arr.hash(s, ...[s])`: Method `.hash()` takes 1 argument; got 2.'}
-      ${'arr.hash(...[1])'}        | ${'`[1]`: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.'}
+      ${'arr.hash(...[1])'}        | ${'`[1]`: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.'}
     `('reports $message for $text', ({ text, message }) => {
       expect(() => run(text, bindings)).toThrow(message);
     });
@@ -1288,9 +1288,9 @@ describe('arguments and keys', () => {
       text                                | message
       ${'arr.f(...arr[@x], arr[@y])'}       | ${'`arr[@x]`:'}
       ${'arr.f(arr[@x], ...arr[@y])'}       | ${'`arr[@x]`:'}
-      ${'arr.f(1, ...[hole], arr[@y])'}    | ${'`arr[@y]`: Index must be an `int`; got a value of type `symbol`.'}
-      ${'arr.f(...i, ...[hole])'}         | ${'`i`: Cannot convert a value of type `int` to class `Array`.'}
-      ${'arr.f(...arr)'}                  | ${'Cannot call `.f()` on a value of type `array`.'}
+      ${'arr.f(1, ...[hole], arr[@y])'}    | ${'`arr[@y]`: Index must be an `Int`; got a value of class `Symbol`.'}
+      ${'arr.f(...i, ...[hole])'}         | ${'`i`: Cannot convert a value of class `Int` to class `Array`.'}
+      ${'arr.f(...arr)'}                  | ${'Cannot call `.f()` on a value of class `Array`.'}
       ${'(1).hash(...[1, hole])'}    | ${'`[1, hole]`: Arguments must not have holes; index 1 is a hole.'}
     `('arguments are evaluated in order, then checked, before the call: $text', ({ text, message }) => {
       expect(() => run(text, bindings)).toThrow(message);
@@ -1336,7 +1336,7 @@ describe('`.hash`', () => {
     expect(evaluate('value.hash(@fid1).hash(@fid1)', '1')
       .equals(Fval1Parser.parseOne('1').hash('fid1').hash('fid1'))).toBe(true);
     expect(() => evaluate('value.hash', '[1]'))
-      .toThrow('`value.hash`: Cannot get `.hash` of a value of type `array`.');
+      .toThrow('`value.hash`: Cannot get `.hash` of a value of class `Array`.');
     expect(() => evaluate('value.hash()', '[1]'))
       .toThrow('`value.hash()`: Method `.hash()` takes 1 argument; got 0.');
   });
@@ -1409,7 +1409,7 @@ describe('bracket forms and `void`', () => {
     text                                     | message
     ${'=> value[@x][@b] ?? 0'}               | ${'Cannot use an expression which produces `void` as the receiver of a bracket form.'}
     ${'const v = value[@b]; => v'}           | ${'Cannot use an expression which produces `void` as the value of a `const`.'}
-    ${'=> ?value[1]'}                        | ${'Record key must be a `symbol` or `string`; got a value of type `int`.'}
+    ${'=> ?value[1]'}                        | ${'Record key must be a `Symbol` or a `String`; got a value of class `Int`.'}
   `('reports $message for `$text`', ({ text, message }) => {
     expect(() => evaluateBlock(text, '{ a: 1 }')).toThrow(message);
   });

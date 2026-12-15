@@ -315,8 +315,8 @@ describe('the exit breaker', () => {
   test.each([
     ['intrinsics.exit.break(256)', 'Argument 1 of `.break()` must be from 0 to 255; got `256`.'],
     ['intrinsics.exit.break(-1)', 'Argument 1 of `.break()` must be from 0 to 255; got `-1`.'],
-    ['intrinsics.exit.break("x")', 'Argument 1 of `.break()` must be a value of type `int`; got `string`.'],
-    ['intrinsics.exit.break(1.0)', 'Argument 1 of `.break()` must be a value of type `int`; got `float`.']
+    ['intrinsics.exit.break("x")', 'Argument 1 of `.break()` must be an `Int`; got a value of class `String`.'],
+    ['intrinsics.exit.break(1.0)', 'Argument 1 of `.break()` must be an `Int`; got a value of class `Float`.']
   ])('`%s` is an error', (text, message) => {
     expect(() => run(text)).toThrow(message);
   });
@@ -436,7 +436,7 @@ describe('a method an object lacks', () => {
     ${'stdout[0]'}     | ${'`stdout[0]`: Cannot index `stdout`: it has no method `op []`.'}
     ${'stdout()'}      | ${'`stdout()`: Cannot call `stdout`: it has no method `op ()`.'}
     ${'stdout.sequence'} | ${'`stdout.sequence`: Cannot get `.sequence` of `stdout`: it has no such getter.'}
-    ${'(1)()'}         | ${'`(1)()`: Cannot call a value of type `int`.'}
+    ${'(1)()'}         | ${'`(1)()`: Cannot call a value of class `Int`.'}
   `('is reported of the object: $text', ({ text, message }) => {
     expect(() => run(text)).toThrow(message);
   });

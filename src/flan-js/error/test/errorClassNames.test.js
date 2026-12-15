@@ -20,7 +20,7 @@ describe('error class names', () => {
     expect(FlanInternalError.abstractMethod('x').name).toBe('FlanInternalError');
     expect(new FlanError('x').name).toBe('FlanError');
     expect(new FlanAstError('x').name).toBe('FlanAstError');
-    expect(FlanRuntimeError.unsupportedGetter('x', 'null').name).toBe('FlanRuntimeError');
+    expect(FlanRuntimeError.unsupportedGetter('x', 'Null').name).toBe('FlanRuntimeError');
     expect(FlanSyntaxError.unterminatedString({ line: 1, column: 1 }).name).toBe('FlanSyntaxError');
   });
 });

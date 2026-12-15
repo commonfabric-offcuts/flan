@@ -201,18 +201,18 @@ describe('FlanAst.fromValue()', () => {
   });
 
   test.each([
-    ['not a pickle', lit(1), (x) => x.payload, 'At the root: Expected a Flan AST node; got a value of type `record`.'],
+    ['not a pickle', lit(1), (x) => x.payload, 'At the root: Expected a Flan AST node; got a value of class `Record`.'],
     ['a pickle of another namespace', node('Literal', { value: 1 }), () => new FabricPickle(new FabricSymbol('foo.Bar@1'), FabricNull.INSTANCE), 'At the root: Expected a Flan AST node; got a pickle tagged `foo.Bar@1`.'],
     ['an unknown type', null, () => node('Nope', {}), 'At the root: Unknown Flan AST type `core.flan.ast.Nope@1`.'],
     ['an unknown version', null, () => new FabricPickle(new FabricSymbol('core.flan.ast.Literal@2'), v({ value: 1 })), 'At the root: Unknown Flan AST type `core.flan.ast.Literal@2`.'],
-    ['a payload that is not a record', null, () => new FabricPickle(new FabricSymbol('core.flan.ast.VarRef@1'), v([1])), 'At the root: Expected the payload of a `VarRef` to be a `record`; got a value of type `array`.'],
-    ['an `Intrinsics` payload that is not `null`', null, () => node('Intrinsics', {}), 'At the root: Expected the payload of an `Intrinsics` to be `null`; got a value of type `record`.'],
+    ['a payload that is not a record', null, () => new FabricPickle(new FabricSymbol('core.flan.ast.VarRef@1'), v([1])), 'At the root: Expected the payload of a `VarRef` to be a `record`; got a value of class `Array`.'],
+    ['an `Intrinsics` payload that is not `null`', null, () => node('Intrinsics', {}), 'At the root: Expected the payload of an `Intrinsics` to be `null`; got a value of class `Record`.'],
     ['a missing field', null, () => node('VarRef', {}), 'At the root: Missing field `name` of a `VarRef`.'],
     ['an unexpected field', null, () => node('VarRef', { name: '@x', nope: 1 }), 'At the root: Unexpected field `nope` in a `VarRef`.'],
-    ['a field of the wrong form', null, () => node('VarRef', { name: 'x' }), 'At `name`: Expected a `symbol`; got a value of type `string`.'],
+    ['a field of the wrong form', null, () => node('VarRef', { name: 'x' }), 'At `name`: Expected a `symbol`; got a value of class `String`.'],
     ['a flag that is not `true`', null, () => node('VarDef', { name: '@x', expr: lit(1), opt: false }), 'At `opt`: Expected `true` (or no such field); got `false`.'],
     ['a statement where an expression must be', null, () => node('If', { test: node('VarSet', { name: '@x', expr: lit(1) }), then: lit(1) }), 'At `test`: Expected an expression; got a `VarSet`.'],
-    ['a deep path', null, () => node('Block', { statements: [lit(1), call(ref('f'), '@m', [lit(1), node('VarRef', { name: 1 })])] }), 'At `statements[1].message.args[1].name`: Expected a `symbol`; got a value of type `int`.'],
+    ['a deep path', null, () => node('Block', { statements: [lit(1), call(ref('f'), '@m', [lit(1), node('VarRef', { name: 1 })])] }), 'At `statements[1].message.args[1].name`: Expected a `symbol`; got a value of class `Int`.'],
     ['a hole in a node array', null, () => node('Block', { statements: withHole() }), 'At `statements[1]`: Expected an element (no hole); got a hole.'],
     ['an empty `vars`', null, () => node('Block', { vars: [], statements: [] }), 'At `vars`: Expected a non-empty `array` of `VarDef`s (or no such field); got an empty `array`.'],
     ['a non-`VarDef` in `vars`', null, () => node('Block', { vars: [ref('x')], statements: [] }), 'At `vars[0]`: Expected a `VarDef`; got a `VarRef`.'],
@@ -221,11 +221,11 @@ describe('FlanAst.fromValue()', () => {
     ['two parameters of one name', null, () => node('Function', { params: [node('Param', { name: '@a', kind: '@required' }), node('Param', { name: '@a', kind: '@opt' })], expr: lit(1) }), 'At `params[1]`: Cannot declare `a` twice.'],
     ['parameters out of order', null, () => node('Function', { params: [node('Param', { name: '@a', kind: '@opt' }), node('Param', { name: '@b', kind: '@required' })], expr: lit(1) }), 'At `params[1]`: Cannot put a parameter of kind `@required` after one of kind `@opt`.'],
     ['two rest parameters', null, () => node('Function', { params: [node('Param', { name: '@a', kind: '@rest' }), node('Param', { name: '@b', kind: '@rest' })], expr: lit(1) }), 'At `params[1]`: Cannot put a parameter of kind `@rest` after one of kind `@rest`.'],
-    ['an unknown parameter kind', null, () => node('Function', { params: [node('Param', { name: '@a', kind: '@nope' })], expr: lit(1) }), 'At `params[0].kind`: Expected one of `@required`, `@opt`, `@rest`, `@keyword`, `@optKeyword`, and `@keywordRest`; got a value of type `symbol`.'],
+    ['an unknown parameter kind', null, () => node('Function', { params: [node('Param', { name: '@a', kind: '@nope' })], expr: lit(1) }), 'At `params[0].kind`: Expected one of `@required`, `@opt`, `@rest`, `@keyword`, `@optKeyword`, and `@keywordRest`; got a value of class `Symbol`.'],
     ['a keyword parameter without a key', null, () => node('Function', { params: [node('Param', { name: '@a', kind: '@keyword' })], expr: lit(1) }), 'At `params[0]`: Missing field `key` of a `Param`.'],
-    ['a key on a positional parameter', null, () => node('Function', { params: [node('Param', { name: '@a', kind: '@required', key: '@k' })], expr: lit(1) }), 'At `params[0].key`: Expected no `key` (only a keyword parameter has one); got a value of type `symbol`.'],
+    ['a key on a positional parameter', null, () => node('Function', { params: [node('Param', { name: '@a', kind: '@required', key: '@k' })], expr: lit(1) }), 'At `params[0].key`: Expected no `key` (only a keyword parameter has one); got a value of class `Symbol`.'],
     ['two keyword parameters of one key', null, () => node('Function', { params: [node('Param', { name: '@a', kind: '@keyword', key: '@k' }), node('Param', { name: '@b', kind: '@optKeyword', key: '@k' })], expr: lit(1) }), 'At `params[1]`: Cannot declare the keyword parameter `k` twice.'],
-    ['a record for a parameter', null, () => node('Function', { params: [{ name: '@a', kind: '@required' }], expr: lit(1) }), 'At `params[0]`: Expected a Flan AST node; got a value of type `record`.'],
+    ['a record for a parameter', null, () => node('Function', { params: [{ name: '@a', kind: '@required' }], expr: lit(1) }), 'At `params[0]`: Expected a Flan AST node; got a value of class `Record`.'],
     ['a `VarDef` for a parameter', null, () => node('Function', { params: [node('VarDef', { name: '@a', expr: lit(1) })], expr: lit(1) }), 'At `params[0]`: Expected a `Param`; got a `VarDef`.'],
     ['a catch name of another kind', null, () => node('Try', { body: lit(1), catchParam: node('Param', { name: '@e', kind: '@opt' }), handler: lit(1) }), 'At `catchParam`: Expected a `Param` of kind `@required` with a `name` and no `doc`; got one of kind `@opt`.'],
     ['a catch name with no handler', null, () => node('Try', { body: lit(1), catchParam: node('Param', { name: '@e', kind: '@required' }), finally: lit(1) }), 'At the root: Missing field `handler` of a `Try`.'],
@@ -233,20 +233,20 @@ describe('FlanAst.fromValue()', () => {
     ['unpaired keywords', null, () => node('Message', { name: '@op ()', args: [], keywords: ['@k'] }), 'At `keywords`: Expected keyword pairs (an even number of elements); got 1.'],
     ['a keyword given twice', null, () => node('Message', { name: '@op ()', args: [], keywords: ['@k', lit(1), '@k', lit(2)] }), 'At `keywords[2]`: Cannot give the keyword argument `k` twice.'],
     ['too few operands', null, () => node('VoidWrangler', { operands: [lit(1)] }), 'At `operands`: Expected at least two operands; got 1.'],
-    ['a bad span', null, () => node('VarRef', { name: '@x', span: { start: -1 } }), 'At `span.start`: Expected a non-negative `int`; got a value of type `int`.'],
+    ['a bad span', null, () => node('VarRef', { name: '@x', span: { start: -1 } }), 'At `span.start`: Expected a non-negative `int`; got a value of class `Int`.'],
     ['a span with an unknown field', null, () => node('VarRef', { name: '@x', span: { line: 1 } }), 'At `span`: Unexpected field `line` in a span.'],
     ['a class-side reference outside a class', null, () => node('Program', { body: call(ref('class'), '@"get k"', []) }), 'At `body`: Cannot use `class.<name>` outside a class\'s body.'],
     ['an instance variable with an `expr`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceVars: [node('ClassVar', { name: '@x', expr: lit(1) })], instanceConstructor: ctorNode(), staticConstructor: staticNode() }), 'At `instanceVars[0]`: Unexpected field `expr` in a `ClassVar`.'],
     ['a static variable with an `expr`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode(), staticVars: [node('ClassVar', { name: '@k', expr: lit(1) })], staticConstructor: staticNode() }), 'At `staticVars[0]`: Unexpected field `expr` in a `ClassVar`.'],
     ['an unnamed class in `funcs`', null, () => node('Block', { funcs: [node('Class', { superclass: ref('Object'), instanceConstructor: ctorNode(), staticConstructor: staticNode() })], statements: [] }), 'At `funcs[0]`: Expected a `Class` with a `name`; got one without.'],
-    ['a `final` method name of no method', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode(), finalMethods: ['@m'], staticConstructor: staticNode() }), 'At `finalMethods[0]`: Expected a non-empty `array` of `symbol`s, each the name of one of the class\'s methods of that side, no name twice (or no such field); got a value of type `symbol`.'],
+    ['a `final` method name of no method', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode(), finalMethods: ['@m'], staticConstructor: staticNode() }), 'At `finalMethods[0]`: Expected a non-empty `array` of `symbol`s, each the name of one of the class\'s methods of that side, no name twice (or no such field); got a value of class `Symbol`.'],
     ['a member class among the helper functions', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode(), instanceFuncs: [node('Class', { name: '@I', superclass: ref('Object'), instanceConstructor: ctorNode(), staticConstructor: staticNode() })], staticConstructor: staticNode() }), 'At `instanceFuncs[0]`: Expected a `Function` with a `name`; got a `Class`.'],
     ['a member class\'s slot which may hold `void`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceVars: [node('ClassVar', { name: '@I', memberClass: true, opt: true })], instanceConstructor: ctorNode(), staticConstructor: staticNode() }), 'At `instanceVars[0].memberClass`: Expected no such field with `opt` or `mutable` (a member class\'s slot is neither); got `true`.'],
     ['a class with no `superclass`', null, () => node('Class', { name: '@P', instanceConstructor: ctorNode(), staticConstructor: staticNode() }), 'At the root: Missing field `superclass` of a `Class`.'],
     ['a class with no `instanceConstructor`', null, () => node('Class', { name: '@P', superclass: ref('Object'), staticConstructor: staticNode() }), 'At the root: Missing field `instanceConstructor` of a `Class`.'],
     ['a class with no `staticConstructor`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode() }), 'At the root: Missing field `staticConstructor` of a `Class`.'],
-    ['a static constructor with parameters', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode(), staticConstructor: node('Function', { params: [node('Param', { name: '@a', kind: '@required' })], expr: lit(1) }) }), 'At `staticConstructor.params`: Expected an empty `array` (a static constructor has no parameters); got a value of type `array`.'],
-    ['a literal holding an `iota`', null, () => node('Literal', { value: [1, new IotaFactory().makeIota()] }), 'At `value[1]`: A `Literal` cannot hold a value of type `iota`.']
+    ['a static constructor with parameters', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode(), staticConstructor: node('Function', { params: [node('Param', { name: '@a', kind: '@required' })], expr: lit(1) }) }), 'At `staticConstructor.params`: Expected an empty `array` (a static constructor has no parameters); got a value of class `Array`.'],
+    ['a literal holding an `iota`', null, () => node('Literal', { value: [1, new IotaFactory().makeIota()] }), 'At `value[1]`: A `Literal` cannot hold a value of class `Iota`.']
   ])('reports %s', (label_unused, base, make, message) => {
     const value = (base === null) ? make() : make(base);
 
@@ -262,7 +262,7 @@ describe('FlanAst.fromValue()', () => {
       [node('VarRef', { name: 2 })]);
 
     expect(errorOf(tree)).toBe(
-      'At `target.name`: Expected a `symbol`; got a value of type `int`.');
+      'At `target.name`: Expected a `symbol`; got a value of class `Int`.');
   });
 
   test('holds a literal\'s value as data, AST or not', () => {
@@ -370,10 +370,10 @@ describe('doc comments\' text, as `doc` fields', () => {
 
   test.each`
     label               | value                                                                  | message
-    ${'a `Program`\'s'} | ${node('Program', { body: lit(1), doc: '@x' })}                        | ${'At `doc`: Expected a `string`; got a value of type `symbol`.'}
-    ${'a `VarDef`\'s'}  | ${node('VarDef', { name: '@a', expr: lit(1), doc: 1 })}                 | ${'At `doc`: Expected a `string`; got a value of type `int`.'}
+    ${'a `Program`\'s'} | ${node('Program', { body: lit(1), doc: '@x' })}                        | ${'At `doc`: Expected a `string`; got a value of class `Symbol`.'}
+    ${'a `VarDef`\'s'}  | ${node('VarDef', { name: '@a', expr: lit(1), doc: 1 })}                 | ${'At `doc`: Expected a `string`; got a value of class `Int`.'}
     ${'a `Function`\'s'} | ${node('Function', { params: [], expr: lit(1), doc: true })}          | ${'At `doc`: Expected a `string`; got `true`.'}
-    ${'a parameter\'s'} | ${node('Function', { params: [node('Param', { kind: '@required', name: '@a', doc: '@d' })], expr: lit(1) })} | ${'At `params[0].doc`: Expected a `string`; got a value of type `symbol`.'}
+    ${'a parameter\'s'} | ${node('Function', { params: [node('Param', { kind: '@required', name: '@a', doc: '@d' })], expr: lit(1) })} | ${'At `params[0].doc`: Expected a `string`; got a value of class `Symbol`.'}
   `('rejects $label which is not a `string`', ({ value, message }) => {
     expect(errorOf(value)).toBe(message);
   });

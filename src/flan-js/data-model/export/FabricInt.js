@@ -299,8 +299,7 @@ export class FabricInt extends BaseFabricValue {
 
     if (!(Number.isFinite(result) && (BigInt(result) === value))) {
       throw FlanRuntimeError.cannotConvertExactly(
-        FabricInt.TYPE_NAME, FabricFloat.TYPE_NAME,
-        'it is too large to be exact');
+        this.className, 'Float', 'it is too large to be exact');
     }
 
     return new FabricFloat(result);
@@ -514,8 +513,8 @@ export class FabricInt extends BaseFabricValue {
       return other.#value;
     }
 
-    throw FlanRuntimeError.cannotCombineTypes(
-      verb, FabricInt.TYPE_NAME, other.typeName);
+    throw FlanRuntimeError.cannotCombineClasses(
+      verb, 'Int', other.className);
   }
 
   /**

@@ -85,6 +85,6 @@ $ fvi --no-read --write-format=debug:compact '[Value, Object, (1).class, 1]'
 $ fvi --no-read '(1).class'
 --
 stderr:
-Cannot write a value of type `object` as FVAL1.
+Cannot write a value of class `metaclass Int` as FVAL1.
 --
 exit 1

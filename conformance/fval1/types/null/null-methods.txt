@@ -17,21 +17,21 @@ $ fvi --write-format=compact it.class.name < value-1.fval
 $ fvi it.size < value-1.fval
 --
 stderr:
-stdin: program:1:1-7: Cannot get `.size` of a value of type `null`.
+stdin: program:1:1-7: Cannot get `.size` of a value of class `Null`.
 --
 exit 1
 
 $ fvi 'it[0]' < value-1.fval
 --
 stderr:
-stdin: program:1:1-5: Cannot index a value of type `null`.
+stdin: program:1:1-5: Cannot index a value of class `Null`.
 --
 exit 1
 
 $ fvi it.payload < value-1.fval
 --
 stderr:
-stdin: program:1:1-10: Cannot get `.payload` of a value of type `null`.
+stdin: program:1:1-10: Cannot get `.payload` of a value of class `Null`.
 --
 exit 1
 

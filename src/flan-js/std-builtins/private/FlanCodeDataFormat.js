@@ -139,8 +139,8 @@ export class FlanCodeDataFormat extends FabricDataFormat {
     if (value === null) {
       return 'program';
     } else if (!(value instanceof FabricSymbol)) {
-      throw FlanRuntimeError.optionType(
-        'form', ['symbol'], value.typeName, 'keyword');
+      throw FlanRuntimeError.optionClass(
+        'form', ['Symbol'], value.className, 'keyword');
     } else if (!FlanCodeDataFormat.#FORMS.includes(value.string)) {
       throw FlanRuntimeError.optionWrongValue('form',
         '`@program`, `@topLevel`, or `@expression`',
@@ -164,8 +164,8 @@ export class FlanCodeDataFormat extends FabricDataFormat {
     if (value === null) {
       return [];
     } else if (!(value instanceof FabricString)) {
-      throw FlanRuntimeError.optionType(
-        'prelude', ['string'], value.typeName, 'keyword');
+      throw FlanRuntimeError.optionClass(
+        'prelude', ['String'], value.className, 'keyword');
     }
 
     return FlanParser.parseImports(value.value, 'prelude');
@@ -187,8 +187,8 @@ export class FlanCodeDataFormat extends FabricDataFormat {
     if (value === null) {
       return null;
     } else if (!(value instanceof FabricSymbol)) {
-      throw FlanRuntimeError.optionType(
-        'item', ['symbol'], value.typeName, 'keyword');
+      throw FlanRuntimeError.optionClass(
+        'item', ['Symbol'], value.className, 'keyword');
     } else if (form !== 'topLevel') {
       throw FlanRuntimeError.optionWrongValue('form',
         '`@topLevel` with `item`', `\`@${form}\``, 'keyword');

@@ -471,7 +471,7 @@ $ flan --debug-ast --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.as
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 1 }, doc: @nope }'
 --
 stderr:
-program: At `doc`: Expected a `string`; got a value of type `symbol`.
+program: At `doc`: Expected a `string`; got a value of class `Symbol`.
 --
 exit 1
 

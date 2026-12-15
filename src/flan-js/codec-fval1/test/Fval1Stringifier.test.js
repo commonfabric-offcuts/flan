@@ -968,13 +968,13 @@ describe('write()', () => {
   });
 
   test.each`
-    text                 | type
-    ${'intrinsics.iota()'}          | ${'iota'}
-    ${'fn () => 1'}      | ${'object'}
-    ${'[1, intrinsics.iota()]'}     | ${'iota'}
-    ${'{ a: [fn () => 1] }'} | ${'object'}
-    ${'#T@1(intrinsics.iota())'}    | ${'iota'}
-  `('writing $text is a runtime error, for the type `$type`', ({ text, type }) => {
+    text                 | className
+    ${'intrinsics.iota()'}          | ${'Iota'}
+    ${'fn () => 1'}      | ${'Function'}
+    ${'[1, intrinsics.iota()]'}     | ${'Iota'}
+    ${'{ a: [fn () => 1] }'} | ${'Function'}
+    ${'#T@1(intrinsics.iota())'}    | ${'Iota'}
+  `('writing $text is a runtime error, for the class `$className`', ({ text, className }) => {
     const value =
       prepare(text).evaluate(envOf(new Vat(ImportSources.CORE)));
 
@@ -982,7 +982,7 @@ describe('write()', () => {
       expect(() => Fval1Stringifier.stringify(value, format))
         .toThrow(FlanRuntimeError);
       expect(() => Fval1Stringifier.stringify(value, format))
-        .toThrow(`Cannot write a value of type \`${type}\` as FVAL1.`);
+        .toThrow(`Cannot write a value of class \`${className}\` as FVAL1.`);
     }
   });
 

@@ -452,16 +452,16 @@ describe('TtyOptions', () => {
 
     test.each`
       text                              | message
-      ${'[]'}                           | ${'The tty options must be a value of type `record`; got `array`.'}
+      ${'[]'}                           | ${'The tty options must be a `Record`; got a value of class `Array`.'}
       ${'{ depth: @rgb }'}              | ${'Unknown tty option: `depth`.'}
-      ${'{ color: true }'}              | ${'The tty option `color` must be a value of type `symbol`; got `boolean`.'}
+      ${'{ color: true }'}              | ${'The tty option `color` must be a `Symbol`; got a value of class `Boolean`.'}
       ${'{ color: @on }'}               | ${'Unknown tty color: `on`.'}
       ${'{ colorMode: @none }'}         | ${'Unknown tty color mode: `none`.'}
       ${'{ width: 49 }'}                | ${'The tty option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 49.'}
       ${'{ width: 10001 }'}             | ${'The tty option `width` must be an integer from 50 through 10000, `@none`, or `@auto`; got 10001.'}
       ${'{ width: @wide }'}             | ${'Unknown tty width: `wide`.'}
-      ${'{ width: null }'}              | ${'The tty option `width` must be a value of type `int` or `symbol`; got `null`.'}
-      ${'{ paletteOverrides: 1 }'}      | ${'The tty option `paletteOverrides` must be a value of type `record`; got `int`.'}
+      ${'{ width: null }'}              | ${'The tty option `width` must be an `Int` or a `Symbol`; got a value of class `Null`.'}
+      ${'{ paletteOverrides: 1 }'}      | ${'The tty option `paletteOverrides` must be a `Record`; got a value of class `Int`.'}
       ${'{ paletteOverrides: { light: {}, int: {} } }'} | ${'The tty option `paletteOverrides` must be a palette record or a per-mode record: A per-mode palette record may only have the keys `light` and `dark`; got `int`.'}
     `('refuses $text', ({ text, message }) => {
       expect(() => fromText(text)).toThrow(new FlanRuntimeError(message));

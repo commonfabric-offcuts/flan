@@ -63,24 +63,41 @@ fn badDescription(
 }
 
 ---
-Checks that a part of the description is of the given type.
+A class's name in backticks after its article, as a message names a value
+of the class: an `Array`, a `Record`.
 ---
-fn checkType(
+fn aClass(
+  ---
+  The class.
+  ---
+  cls
+) {
+  const name  = cls.name.string
+  const vowel = (["A", "E", "I", "O", "U"]
+    .filter(fn (-, v) => name.startsWith(v)).length != 0)
+
+  => `${vowel ? "an" : "a"} ${code(name)}`
+}
+
+---
+Checks that a part of the description is of the given class.
+---
+fn checkClass(
   ---
   The value.
   ---
   value,
   ---
-  Its type, as `.type` gives it.
+  The class it must be an instance of.
   ---
-  type,
+  cls,
   ---
   What it is, as the message names it.
   ---
   what
 ) {
-  if (value.type != type) {
-    badDescription(`${what} must be of type ${code(type.string)}.`)
+  if (!(value instanceof cls)) {
+    badDescription(`${what} must be ${aClass(cls)}.`)
   }
 }
 
@@ -123,7 +140,7 @@ fn checkOption(
 ) {
   const what = `Option ${code(key.string)}`
 
-  checkType(option, @record, what)
+  checkClass(option, Record, what)
   checkKeys(option, OPTION_KEYS, what)
 
   const ?long    = option[@long]
@@ -139,7 +156,7 @@ fn checkOption(
   }
 
   if (long?) {
-    checkType(long, @string, `${what}'s $`long$``)
+    checkClass(long, String, `${what}'s $`long$``)
 
     if ((long == "") || long.startsWith("-") || long.locate("=")?) {
       badDescription(`${what}'s $`long$` is not a name.`)
@@ -147,7 +164,7 @@ fn checkOption(
   }
 
   if (short?) {
-    checkType(short, @string, `${what}'s $`short$``)
+    checkClass(short, String, `${what}'s $`short$``)
 
     if ((short.length != 1) || (short == "-") || (short == "=")) {
       badDescription(`${what}'s $`short$` is not one character.`)
@@ -155,11 +172,11 @@ fn checkOption(
   }
 
   if (takes?) {
-    checkType(takes, @string, `${what}'s $`takes$``)
+    checkClass(takes, String, `${what}'s $`takes$``)
   }
 
   if (stops?) {
-    checkType(stops, @boolean, `${what}'s $`stops$``)
+    checkClass(stops, Boolean, `${what}'s $`stops$``)
   }
 
   [@empty, @optional].forEach(fn (-, flag) {
@@ -167,7 +184,7 @@ fn checkOption(
     const name   = code(flag.string)
 
     if (value?) {
-      checkType(value, @boolean, `${what}'s ${name}`)
+      checkClass(value, Boolean, `${what}'s ${name}`)
 
       if (!takes?) {
         badDescription(`${what} has ${name} ${noTakes}.`)
@@ -176,7 +193,7 @@ fn checkOption(
   })
 
   if (choices?) {
-    checkType(choices, @array, `${what}'s $`choices$``)
+    checkClass(choices, Array, `${what}'s $`choices$``)
 
     if (!takes?) {
       badDescription(`${what} has $`choices$` ${noTakes}.`)
@@ -212,7 +229,7 @@ fn indexOf(
 ) {
   const what = "The description"
 
-  checkType(description, @record, what)
+  checkClass(description, Record, what)
   checkKeys(description, DESCRIPTION_KEYS, what)
 
   const ?options = description[@options]
@@ -221,7 +238,7 @@ fn indexOf(
     badDescription(`${what} has no $`options$`.`)
   }
 
-  checkType(options, @record, `${what}'s $`options$``)
+  checkClass(options, Record, `${what}'s $`options$``)
 
   let longs  = {}
   let shorts = {}
@@ -244,7 +261,7 @@ fn indexOf(
 
   const conflicts = description[@conflicts] ?? []
 
-  checkType(conflicts, @array, `${what}'s $`conflicts$``)
+  checkClass(conflicts, Array, `${what}'s $`conflicts$``)
   conflicts.forEach(fn (-, pair) {
     const isPair = ((pair instanceof Array)
       && (pair.length == 2)
@@ -299,11 +316,11 @@ export fn parse(
   const options = index[@options]
 
   if (!(args instanceof Array)) {
-    raise(#core.problem.ArgWrongType@1 {
+    raise(#core.problem.ArgWrongClass@1 {
       ...PARSE_FACTS,
-      expected: [@array],
+      expected: [@Array],
       index:    2,
-      type:     args.type
+      class:    args.class.name
     })
   } else if (
     args.filter(fn (-, arg) => !(arg instanceof String)).length != 0

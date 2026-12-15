@@ -131,7 +131,7 @@ describe('calls with optional arguments', () => {
     ${'f(1, v(), ?1)'}      | ${'@38+3: Cannot use an expression which produces `void` as a method argument.'}
     ${'f(?1, v())'}         | ${'@39+3: Cannot use an expression which produces `void` as a method argument.'}
     ${'f(?{}[@a].class)'}   | ${'@43+12: Cannot use an expression which produces `void` as the receiver of a getter call.'}
-    ${'f(1, ?(1 + "a"))'}   | ${'@47+7: Cannot add values of different types: `int`, `string`.'}
+    ${'f(1, ?(1 + "a"))'}   | ${'@47+7: Cannot add a value of class `Int` and one of class `String`.'}
   `('locates errors as before: $text', ({ text, message }) => {
     expect(messageOf(`${errorPreludeFor(text)}${text}`))
       .toBe(`program${message}`);

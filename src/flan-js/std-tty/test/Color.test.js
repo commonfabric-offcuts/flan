@@ -91,13 +91,13 @@ describe('Color', () => {
     bad('"xterm256"', 'Invalid color: `"xterm256"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
     bad('"xterm028"', 'Invalid color: `"xterm028"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
     bad('"xterm"', 'Invalid color: `"xterm"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
-    bad('28', 'Invalid color: must be one color, as a string; got a value of type `int`.');
-    bad('1.5', 'Invalid color: must be one color, as a string; got a value of type `float`.');
+    bad('28', 'Invalid color: must be one color, as a string; got a value of class `Int`.');
+    bad('1.5', 'Invalid color: must be one color, as a string; got a value of class `Float`.');
   });
 
   test('does not take a color given per depth', () => {
     const message =
-      'Invalid color: must be one color, as a string; got a value of type `record`.';
+      'Invalid color: must be one color, as a string; got a value of class `Record`.';
 
     expect(() => Color.fromValue(parse('{ ansi16: "red", rgb: "#123456" }')))
       .toThrow(message);

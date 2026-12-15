@@ -180,8 +180,8 @@ export class FabricOutputStream extends FabricObject {
     this.#checkOpen();
 
     if (string.typeName !== 'string') {
-      throw FlanRuntimeError.methodArgType(
-        'printStr', 1, 'string', string.typeName);
+      throw FlanRuntimeError.methodArgClass(
+        'printStr', 1, 'String', string.className);
     }
 
     const text = /** @type {FabricString} */ (string).value;
@@ -215,8 +215,8 @@ export class FabricOutputStream extends FabricObject {
 
     // A program's value, so checked: what it is is not known by construction.
     if (!(blob instanceof FabricBlob)) {
-      throw FlanRuntimeError.methodArgType(
-        'writeBytes', 1, 'blob', blob.typeName);
+      throw FlanRuntimeError.methodArgClass(
+        'writeBytes', 1, 'Blob', blob.className);
     }
 
     this.#checkOpen();

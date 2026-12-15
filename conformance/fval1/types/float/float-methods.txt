@@ -17,14 +17,14 @@ $ fvi --write-format=compact it.class.name < value-1.fval
 $ fvi it.size < value-1.fval
 --
 stderr:
-stdin: program:1:1-7: Cannot get `.size` of a value of type `float`.
+stdin: program:1:1-7: Cannot get `.size` of a value of class `Float`.
 --
 exit 1
 
 $ fvi 'it[0]' < value-1.fval
 --
 stderr:
-stdin: program:1:1-5: Cannot index a value of type `float`.
+stdin: program:1:1-5: Cannot index a value of class `Float`.
 --
 exit 1
 
