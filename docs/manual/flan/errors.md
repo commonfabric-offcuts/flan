@@ -1449,15 +1449,16 @@ expected :: String, actual :: String }`.
   <actual>.``
 
 A result of the function given to a method, which is not what the method needs
-of it, located at the method's call. _what_ is `` `void` ``, the result's type,
-a string's length, or an out-of-range `int` in plain decimal. A string's and a
-`blob`'s `.map()` need an element of their own: `"ab".map(fn (-, -) => 1)` is ``
-The result of the function given to `.map()` must be a one-code-point `string`;
-got `int`. ``, and `#0x[01].map(fn (-, -) => 256)` is `` The result of the
-function given to `.map()` must be an `int` from 0 to 255; got `256`. `` (A
-record's and an array's `.map()` take any result, `void` included.) A
-`.filter()` needs a `boolean`: `[1].filter(fn (-, -) => 1)` is `` The result of
-the function given to `.filter()` must be a `boolean`; got `int`. ``
+of it, located at the method's call. _what_ is `` `void` ``, ``a value of class
+`<class>` ``, a string's length, or an out-of-range `int` in plain decimal. A
+string's and a `blob`'s `.map()` need an element of their own: `"ab".map(fn (-,
+-) => 1)` is `` The result of the function given to `.map()` must be a
+one-code-point `string`; got a value of class `Int`. ``, and `#0x[01].map(fn (-,
+-) => 256)` is `` The result of the function given to `.map()` must be an `int`
+from 0 to 255; got `256`. `` (A record's and an array's `.map()` take any
+result, `void` included.) A `.filter()` needs a `Boolean`: `[1].filter(fn (-, -)
+=> 1)` is `` The result of the function given to `.filter()` must be a
+`Boolean`; got a value of class `Int`. ``
 
 #### HashAlgorithmUnknown
 
