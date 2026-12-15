@@ -161,7 +161,52 @@ $ fvi --no-read '1'
 --
 
 #
-# Errors: a mark on what is used, and on what defines no name.
+# A name written with `#ident(...)` counts as any other, whatever its form:
+# one with a space in it, like the names the parser makes up, included.
+#
+
+$ flan --eval 'const #ident("a b") = 1; => 2'
+--
+stderr:
+program:1:1: Unused variable `#ident("a b")`: use it, or mark it `unused`.
+--
+exit 1
+
+$ flan --eval 'unused const #ident("a b") = 1; => #ident("a b")'
+--
+stderr:
+program:1:8: Cannot mark `#ident("a b")` unused: it is used.
+--
+exit 1
+
+$ flan --eval 'fn f(#ident("param x")) => 1; => f(1)'
+--
+stderr:
+program:1:6: Unused parameter `#ident("param x")`: use it, or mark it `unused`.
+--
+exit 1
+
+#
+# The bindings the parser makes up are read by the code made with them: a
+# class's constructor's rest parameters, a renamed constructor parameter,
+# and an optional argument's value.
+#
+
+$ flan --eval 'class P { const x; const y = 2; constructor(x) {}; public get() => [x, y, ?x] }; class Q extends P { public z() => 1 }; => [new P(1).get(), new Q(3).z()]'
+[
+  [
+    1,
+    2,
+    1
+  ],
+  1
+]
+--
+
+#
+# Errors: a mark on what is used, and on what defines no name. A
+# constructor's parameter named like an instance variable is read by the
+# assignment of the variable.
 #
 
 $ flan --eval 'unused const a = 1; => a'
@@ -175,6 +220,20 @@ $ flan --eval 'fn f(unused x) => x; => f(1)'
 --
 stderr:
 program:1:13: Cannot mark `x` unused: it is used.
+--
+exit 1
+
+$ flan --eval 'class C { const x; constructor(unused x) {}; public get() => x }; => new C(1).get()'
+--
+stderr:
+program:1:39: Cannot mark `x` unused: it is used.
+--
+exit 1
+
+$ flan --eval 'class C { const x; constructor(unused :x) {}; public get() => x }; => new C(x: 1).get()'
+--
+stderr:
+program:1:39: Cannot mark `x` unused: it is used.
 --
 exit 1
 
@@ -194,13 +253,21 @@ exit 1
 
 #
 # A `VarDef` read from data, marked `unused` (`unused: true`) and read, is
-# the same error; an unnamed `Function` has nothing to mark.
+# the same error, as is one with a space in its name which nothing reads;
+# an unnamed `Function` has nothing to mark.
 #
 
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [], vars: [#core.flan.ast.VarDef@1 { name: @a, expr: #core.flan.ast.Literal@1 { value: 1 }, unused: true }], result: #core.flan.ast.VarRef@1 { name: @a } } }'
 --
 stderr:
 program: At `body.vars[0]`: Cannot mark `a` unused: it is used.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [], vars: [#core.flan.ast.VarDef@1 { name: @"a b", expr: #core.flan.ast.Literal@1 { value: 1 } }], result: #core.flan.ast.Literal@1 { value: 2 } } }'
+--
+stderr:
+program: At `body.vars[0]`: Unused variable `#ident("a b")`: use it, or mark it `unused`.
 --
 exit 1
 

@@ -755,6 +755,14 @@ then `param x 2`; see [desugaring](../manual/flan/desugaring.md#classes)). A
 desugaring that makes up a name has a conformance case whose text writes the
 made-up name with `#ident`.
 
+A binding a desugaring makes is held to the rules a program's own bindings
+are: the check of
+[unused bindings](../manual/flan/declarations.md#unused-bindings), for one,
+counts it as any other, so the desugaring makes sure the code it writes reads
+it. No analysis tells a made-up name apart, by its form or by a mark, since a
+name the text writes can have any form, and an AST read as data is checked as
+the parse it came from was, with no record of which names were made up.
+
 The fixed names of a desugaring's own bindings (`break return`, `break
 break`, and the like) are internals: the manual states the desugaring
 plainly, and the names are such that no ordinary declaration can collide with
