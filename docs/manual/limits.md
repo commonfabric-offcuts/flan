@@ -448,10 +448,11 @@ carry its state from one time round to the next.
   located at the hole count or element that would make it, or (for an
   array literal with an expression in it, the intrinsics object's
   `emptyArray()`, or an array's `.append()` or `.concat()`) a runtime error:
-  `Array too long: more than 4294967295 elements.` A run of holes costs the same
-  however long it is, so an array of 2^32 - 1 holes reads, writes, and hashes in
-  a fraction of a second; what an array costs is in proportion to its elements
-  and its runs of holes. A million integers (`0` through `999999`), read and
+  `Array too long: more than 4294967295 elements.` A run of holes does not cost
+  in proportion to its length, so an array of 2^32 - 1 holes reads, writes, and
+  hashes in a fraction of a second; what an array costs is in proportion to its
+  elements and its runs of holes, though how long a run is still matters, as
+  the figures that follow show. A million integers (`0` through `999999`), read and
   written compact, take about half a second and 245 MiB; the same after one run
   of 2^30 holes, about 1.1 seconds and 360 MiB (the engine stores an array with a
   run that long as a dictionary, which takes more time and memory per element);
