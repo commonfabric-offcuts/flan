@@ -560,6 +560,12 @@ workflow `.github/workflows/ci.yml`:
   a notice saying so, when the last scheduled run that was not cancelled was
   on the same commit, so a day with no merge costs nothing.
 
+It runs on Linux only: macOS runners cost more than the project's budget
+allows. So the paths taken only on macOS are exercised only by local runs:
+`sandbox-exec` in the network check, the standalone binary's `codesign`,
+`/usr/bin/time -l` in the CLI benchmarks, and the download of the
+darwin-arm64 Node.
+
 The run left out after a merge, `scripts/dev-conformance --update --js`, is
 left for the daily run because it takes the longest of all the checks and
 finds the least: the JS build
