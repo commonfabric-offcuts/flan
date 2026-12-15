@@ -55,11 +55,12 @@ import { VarRef } from '#x/VarRef';
  * its code, or a static one as `class.x` or `C.x`). The rest is no binding
  * of a program's own and does not count: a method, which a message reaches;
  * a function expression's or a class's own name inside its own code, so
- * that a function which only calls itself is unused; the names the parser
- * makes (each with a space in it); a top-level program's parameters, which
- * its run binds; and the universal prelude's `intrinsics`. A module's
- * exported definitions, and a program's top-level function `main` (which
- * its vat calls), are read by definition.
+ * that a function which only calls itself is unused; a top-level program's
+ * parameters, which its run binds; and the universal prelude's
+ * `intrinsics`. A module's exported definitions, and a program's top-level
+ * function `main` (which its vat calls), are read by definition. A binding
+ * the parser makes up in a desugaring (a constructor's renamed parameter,
+ * say) counts as any other does, and is read by the code made with it.
  */
 export class UnusedBindings {
   /**
@@ -108,7 +109,7 @@ export class UnusedBindings {
     /** @type {?Binding} */
     let binding = null;
 
-    if ((what !== null) && !UnusedBindings.#isMadeName(name)) {
+    if (what !== null) {
       binding = {
         name, what, marked, path, span,
         used: (definition !== null) && this.#readAnyway.has(definition)
@@ -587,17 +588,6 @@ export class UnusedBindings {
     }
 
     return `Unused ${what} \`${text}\`: use it, or mark it \`unused\`.`;
-  }
-
-  /**
-   * Indicates whether a name is one the parser makes, which has a space in
-   * it, as no name the text writes plainly has.
-   *
-   * @param {string} name The name.
-   * @returns {boolean} Whether it is.
-   */
-  static #isMadeName(name) {
-    return name.includes(' ');
   }
 
   static {
