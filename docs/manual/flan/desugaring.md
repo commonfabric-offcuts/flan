@@ -401,9 +401,9 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
     program uses free, in the order they first appear. The body's result
     is the face.
   * For a top-level program, the init function first takes from the grant
-    the keyword arguments `results`, `format`, and, optionally, `print`,
+    the keyword arguments `resultFile`, `format`, and, optionally, `print`,
     and gives the rest of it to the function of the free names: it is
-    <code>fn (?<i>grant</i>) => (fn (:results <i>r</i>, :format <i>f</i>,
+    <code>fn (?<i>grant</i>) => (fn (:resultFile <i>r</i>, :format <i>f</i>,
     ?:print <i>p</i>, ...: <i>rest</i>) => (fn (:<i>a</i>, ...:
     <i>rest2</i>) { <i>face</i> })(...: <i>rest</i>))(...: <i>grant</i> ??
     {})</code>. The face's block defines the program's body as a function
@@ -417,7 +417,7 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
     unless it imports `Object` itself.
 
   The names it adds (such as `vat args`, `vat keywords`, and, for a
-  top-level program, `vatResults` and `VatFace`) are none the program
+  top-level program, `vatResultFile` and `VatFace`) are none the program
   uses: a number is added to one which is. What the desugaring adds is
   ordinary code of the program: each function it makes (such as the init
   function and the emit function), the face's class, and the face take

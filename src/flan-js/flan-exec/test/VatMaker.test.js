@@ -47,7 +47,7 @@ const make = (text, grant = null, init = true) => {
 const call = (face, ...args) => face.forward('op ()', args, new Map());
 
 /**
- * Makes a grant for a top-level program: an output stream as `results`,
+ * Makes a grant for a top-level program: an output stream as `resultFile`,
  * collecting the text of each value written to it, FVAL1 as `format`, and
  * `print`.
  *
@@ -65,7 +65,7 @@ const writingGrant = (printed = []) => {
     }));
 
   return new FabricRecord([
-    ['results', stream],
+    ['resultFile', stream],
     ['format', /** @type {*} */ (FabricDataFormats.forNameElseNull('fval1'))],
     ['print', new FabricRecord([])]
   ]);
@@ -725,13 +725,13 @@ describe('a top-level program\'s face', () => {
     expect(printed).toStrictEqual(['6', '50', '8', '70']);
   });
 
-  test('needs `results` and `format` in its grant', () => {
+  test('needs `resultFile` and `format` in its grant', () => {
     const vat     = new Vat(ImportSources.CORE);
     const program = VatMains.programOf(FlanParser.parseTopLevelProgram('1'));
     const init    = /** @type {*} */ (
       vat.prepareProgram(program).evaluateElseNull(vat.globalEnvironment));
 
     expect(() => init.call([new FabricRecord([])])).toThrow(
-      'Function requires the keyword argument `results`.');
+      'Function requires the keyword argument `resultFile`.');
   });
 });

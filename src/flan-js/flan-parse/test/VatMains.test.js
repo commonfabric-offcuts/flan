@@ -81,14 +81,14 @@ describe('VatMains.programOf()', () => {
       return { program, init, writing, bound, face: bound.expr };
     };
 
-    test('gives an init function of the grant, taking `results`, `format`, and `print`', () => {
+    test('gives an init function of the grant, taking `resultFile`, `format`, and `print`', () => {
       const { init, writing, bound } = partsOf('it; it + x', 'it');
 
       expect(init).toBeInstanceOf(FunctionNode);
       expect(init.params.map((p) => [p.paramKind, p.name]))
         .toStrictEqual([['opt', 'vat grant']]);
       expect(writing.params.map((p) => [p.paramKind, p.key ?? null]))
-        .toStrictEqual([['keyword', 'results'], ['keyword', 'format'],
+        .toStrictEqual([['keyword', 'resultFile'], ['keyword', 'format'],
           ['optKeyword', 'print'], ['keywordRest', null]]);
       expect(bound.params.map((p) => [p.paramKind, p.name])).toStrictEqual(
         [['keyword', 'x'], ['keywordRest', 'vat rest 2']]);
@@ -111,9 +111,9 @@ describe('VatMains.programOf()', () => {
     });
 
     test('its names avoid the program\'s', () => {
-      const { writing } = partsOf('vatResults', 'vatResults');
+      const { writing } = partsOf('vatResultFile', 'vatResultFile');
 
-      expect(writing.params[0].name).toBe('vatResults2');
+      expect(writing.params[0].name).toBe('vatResultFile2');
     });
 
     test('puts the program\'s own function in the face\'s block as it is', () => {

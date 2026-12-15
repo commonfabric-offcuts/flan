@@ -15,7 +15,7 @@ import { FlanParser } from '#x/FlanParser';
 
 /**
  * @typedef {{ body: string, emit: string, face: string, format: string,
- *   item: string, mark: string, print: string, results: string,
+ *   item: string, mark: string, print: string, resultFile: string,
  *   value: string }}
  *   FaceNames
  * The names the face of a top-level program binds (see
@@ -37,7 +37,7 @@ import { FlanParser } from '#x/FlanParser';
  *   `main` gives as the face.
  * * A top-level program, as `fvi` runs one (its body a function of the emit
  *   function and, optionally, the value it runs against): its init function
- *   takes `results`, `format`, and `print` from the grant, binds the
+ *   takes `resultFile`, `format`, and `print` from the grant, binds the
  *   program's free names from the rest of it (see {@link #withGrantOf}),
  *   and gives as the face an object whose one method, `run`, runs the
  *   program, writing each result as it is made (see {@link #faceOf}).
@@ -67,24 +67,24 @@ export class VatMains {
    * some are parameters, which text names only by an identifier.
    */
   static #FACE_NAMES = Object.freeze({
-    body:    'vatBody',
-    emit:    'vatEmit',
-    face:    'VatFace',
-    format:  'vatFormat',
-    item:    'vatItem',
-    mark:    'vatBodyMark',
-    print:   'vatPrint',
-    results: 'vatResults',
-    value:   'vatValue'
+    body:       'vatBody',
+    emit:       'vatEmit',
+    face:       'VatFace',
+    format:     'vatFormat',
+    item:       'vatItem',
+    mark:       'vatBodyMark',
+    print:      'vatPrint',
+    resultFile: 'vatResultFile',
+    value:      'vatValue'
   });
 
   /**
    * @type {ReadonlyArray<string>} The keys of the grant a top-level
    * program's init function takes for its writing of results (see {@link
-   * #faceOf}), in order: `results`, `format`, and `print` (which may be
+   * #faceOf}), in order: `resultFile`, `format`, and `print` (which may be
    * absent).
    */
-  static #WRITING_KEYS = Object.freeze(['results', 'format', 'print']);
+  static #WRITING_KEYS = Object.freeze(['resultFile', 'format', 'print']);
 
   /** @type {string} The name of the class the face's class extends. */
   static #OBJECT_NAME = 'Object';
@@ -241,14 +241,14 @@ export class VatMains {
   /**
    * Makes the init function of a top-level program: a function of the
    * grant, optionally (a record; none is an empty one), which takes from it,
-   * under fresh names, `results`, the output stream the program's results
-   * are written to, `format`, the format they are written in (a data format,
-   * or anything with such a `write`), and, optionally, `print`, a record of
-   * the keyword arguments `write` is given; and calls a function of the
-   * rest of the grant which binds the program's free names (see {@link
-   * #withGrantOf}) and gives the program's face (see {@link #faceOf}). A
-   * grant which lacks `results` or `format` is that call's missing keyword
-   * argument.
+   * under fresh names, `resultFile`, the output stream the program's
+   * results are written to, `format`, the format they are written in (a
+   * data format, or anything with such a `write`), and, optionally,
+   * `print`, a record of the keyword arguments `write` is given; and calls
+   * a function of the rest of the grant which binds the program's free
+   * names (see {@link #withGrantOf}) and gives the program's face (see
+   * {@link #faceOf}). A grant which lacks `resultFile` or `format` is that
+   * call's missing keyword argument.
    *
    * @param {Program} program The program.
    * @param {FunctionNode} topLevel The program's body: a function of the
@@ -260,15 +260,15 @@ export class VatMains {
     const n = /** @type {FaceNames} */ (Object.fromEntries(
       Object.entries(VatMains.#FACE_NAMES)
         .map(([key, name]) => [key, fresh(name)])));
-    const [resultsKey, formatKey, printKey] = VatMains.#WRITING_KEYS;
+    const [resultFileKey, formatKey, printKey] = VatMains.#WRITING_KEYS;
     const grant  = fresh('vat grant');
     const rest   = fresh('vat rest');
     /** @type {Array<*>} */
     const params = [
-      Param.of(n.results, 'keyword',     { key: resultsKey }),
-      Param.of(n.format,  'keyword',     { key: formatKey }),
-      Param.of(n.print,   'optKeyword',  { key: printKey }),
-      Param.of(rest,      'keywordRest')
+      Param.of(n.resultFile, 'keyword',    { key: resultFileKey }),
+      Param.of(n.format,     'keyword',    { key: formatKey }),
+      Param.of(n.print,      'optKeyword', { key: printKey }),
+      Param.of(rest,         'keywordRest')
     ];
     const bound  = VatMains.#boundOf(program, VatMains.#faceOf(topLevel, n),
       fresh);
@@ -287,7 +287,7 @@ export class VatMains {
    * its free names; see {@link #topLevelInitOf}), per the manual's page on
    * `vats`: a block which defines the program's body as a function, and the
    * emit function, which writes a result (unless it is `void`) with
-   * `format.write(results, value, ...: print)`; and a class, whose one
+   * `format.write(resultFile, value, ...: print)`; and a class, whose one
    * method, `run`, takes the value the program runs against (if it runs
    * against one), and calls the body with the emit function and it, so
    * that each result is written as it is made; and which gives a new
@@ -344,7 +344,7 @@ export class VatMains {
       const ${n.body} = ${n.mark}
       const ${n.emit} = fn (?${v}) {
         if (${v}?) {
-          ${n.format}.write(${n.results}, ${v}, ...: (${n.print} ?? {}))
+          ${n.format}.write(${n.resultFile}, ${v}, ...: (${n.print} ?? {}))
         }
       }
       class ${n.face} {
