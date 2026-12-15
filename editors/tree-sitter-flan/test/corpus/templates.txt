@@ -1,0 +1,100 @@
+==================
+Single-line templates
+==================
+
+``
+`n is ${n}, $5, $$5, $`code$`, \n`
+`$quote{s} $fval1{x, layout: @indented} ${?opt, minWidth: 4}`
+`outer ${`inner ${x}`}`
+
+---
+
+(source_file
+  (expression_statement
+    (template))
+  (expression_statement
+    (template
+      (template_content)
+      (template_hole
+        value: (identifier))
+      (template_content)
+      (template_content)
+      (template_content)
+      (template_escape)
+      (template_content)
+      (template_escape)
+      (template_content)
+      (template_escape)
+      (template_content)
+      (escape_sequence)))
+  (expression_statement
+    (template
+      (template_hole
+        directive: (template_directive)
+        value: (identifier))
+      (template_content)
+      (template_hole
+        directive: (template_directive)
+        value: (identifier)
+        (keyword_argument
+          name: (member_name
+            (member_identifier))
+          value: (symbol_literal)))
+      (template_content)
+      (template_hole
+        value: (optional_value
+          (optional_marker)
+          value: (identifier))
+        (keyword_argument
+          name: (member_name
+            (member_identifier))
+          value: (int_literal)))))
+  (expression_statement
+    (template
+      (template_content)
+      (template_hole
+        value: (template
+          (template_content)
+          (template_hole
+            value: (identifier)))))))
+
+==================
+Multi-line templates with declared hole marker
+==================
+
+const greeting = ```
+  Hello, ${name}!
+  -```
+
+const price = ```$$
+  ${literal} costs $5; total is $$${total}, tick is $$`.
+  -```
+
+---
+
+(source_file
+  (variable_declaration
+    name: (identifier)
+    value: (template
+      (multiline_template_open)
+      (template_content)
+      (template_hole
+        value: (identifier))
+      (template_content)
+      (multiline_template_close)))
+  (variable_declaration
+    name: (identifier)
+    value: (template
+      (multiline_template_open)
+      (template_content)
+      (template_content)
+      (template_content)
+      (template_content)
+      (template_content)
+      (template_content)
+      (template_hole
+        value: (identifier))
+      (template_content)
+      (template_escape)
+      (template_content)
+      (multiline_template_close))))

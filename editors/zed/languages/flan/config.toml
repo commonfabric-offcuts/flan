@@ -1,0 +1,13 @@
+name = "Flan"
+grammar = "flan"
+path_suffixes = ["flan"]
+line_comments = ["// "]
+block_comment = ["/*", "*/"]
+tab_size = 2
+brackets = [
+  { start = "{", end = "}", close = true, newline = true },
+  { start = "[", end = "]", close = true, newline = true },
+  { start = "(", end = ")", close = true, newline = true },
+  { start = "\"", end = "\"", close = true, newline = false, not_in = ["comment", "string"] },
+  { start = "`", end = "`", close = true, newline = false, not_in = ["comment", "string"] },
+]

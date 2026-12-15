@@ -1,0 +1,172 @@
+==================
+Operators, presence test, and conditional
+==================
+
+a ?? b ?? c
+(a + b * c ** 2) == d && e :!=: f
+x as Int
+x instanceof Class
+!a? ? b? : c
+(void)? ?
+
+---
+
+(source_file
+  (expression_statement
+    (binary_expression
+      left: (identifier)
+      right: (binary_expression
+        left: (identifier)
+        right: (identifier))))
+  (expression_statement
+    (binary_expression
+      left: (binary_expression
+        left: (parenthesized_expression
+          (binary_expression
+            left: (identifier)
+            right: (binary_expression
+              left: (identifier)
+              right: (binary_expression
+                left: (identifier)
+                right: (int_literal)))))
+        right: (identifier))
+      right: (binary_expression
+        left: (identifier)
+        right: (identifier))))
+  (expression_statement
+    (binary_expression
+      left: (identifier)
+      right: (identifier)))
+  (expression_statement
+    (binary_expression
+      left: (identifier)
+      right: (identifier)))
+  (expression_statement
+    (conditional_expression
+      condition: (unary_expression
+        argument: (presence_expression
+          operand: (identifier)))
+      consequence: (presence_expression
+        operand: (identifier))
+      alternative: (identifier)))
+  (expression_statement
+    (presence_expression
+      operand: (presence_expression
+        operand: (parenthesized_expression
+          (void_literal))))))
+
+==================
+Slices, message application, and ident form
+==================
+
+xs[0..3]
+xs[..!2]
+xs[1..]
+target(*msg)
+#ident("two words").length
+
+---
+
+(source_file
+  (expression_statement
+    (slice_expression
+      object: (identifier)
+      start: (int_literal)
+      end: (int_literal)))
+  (expression_statement
+    (slice_expression
+      object: (identifier)
+      end: (int_literal)))
+  (expression_statement
+    (slice_expression
+      object: (identifier)
+      start: (int_literal)))
+  (expression_statement
+    (message_application
+      target: (identifier)
+      message: (identifier)))
+  (expression_statement
+    (member_expression
+      object: (ident_form
+        name: (string
+          (string_content)))
+      property: (member_name
+        (member_identifier)))))
+
+==================
+Control flow, named blocks, try, and throw
+==================
+
+if (a) {
+  block done {
+    while (b) {
+      if (c) { break done 1 } else { continue }
+    }
+    => breaker done
+  }
+}
+
+try {
+  throw { problem, cause: e, :stack }
+} catch (unused err) {
+  throw err
+} finally {
+  cleanup()
+}
+
+---
+
+(source_file
+  (expression_statement
+    (if_expression
+      condition: (identifier)
+      consequence: (block
+        (expression_statement
+          (named_block_expression
+            label: (identifier)
+            body: (block
+              (expression_statement
+                (while_expression
+                  condition: (identifier)
+                  body: (block
+                    (expression_statement
+                      (if_expression
+                        condition: (identifier)
+                        consequence: (block
+                          (expression_statement
+                            (break_expression
+                              label: (identifier)
+                              value: (result
+                                (int_literal)))))
+                        alternative: (block
+                          (expression_statement
+                            (continue_expression))))))))
+              (result_statement
+                (result
+                  (breaker_expression
+                    label: (identifier))))))))))
+  (expression_statement
+    (try_expression
+      body: (block
+        (expression_statement
+          (throw_expression
+            (throw_record
+              problem: (identifier)
+              (keyword_argument
+                name: (member_name
+                  (member_identifier))
+                value: (identifier))
+              (keyword_argument
+                name: (identifier))))))
+      (catch_clause
+        parameter: (identifier)
+        body: (block
+          (expression_statement
+            (throw_expression
+              value: (identifier)))))
+      (finally_clause
+        body: (block
+          (expression_statement
+            (call_expression
+              function: (identifier)
+              arguments: (arguments))))))))

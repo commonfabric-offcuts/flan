@@ -1,0 +1,136 @@
+==================
+Declarations, assignments, and statement endings
+==================
+
+const a = 1
+const ?b = maybe()
+let ?c
+unused const DEBUG = false
+c = ?other()
+a += 2
+?maybe()
+
+const x = foo
+(y + 1).bar()
+
+---
+
+(source_file
+  (variable_declaration
+    name: (identifier)
+    value: (int_literal))
+  (variable_declaration
+    optional: (optional_marker)
+    name: (identifier)
+    value: (call_expression
+      function: (identifier)
+      arguments: (arguments)))
+  (variable_declaration
+    optional: (optional_marker)
+    name: (identifier))
+  (variable_declaration
+    name: (identifier)
+    value: (boolean_literal))
+  (assignment_statement
+    left: (identifier)
+    right: (optional_value
+      (optional_marker)
+      value: (call_expression
+        function: (identifier)
+        arguments: (arguments))))
+  (assignment_statement
+    left: (identifier)
+    right: (int_literal))
+  (optional_statement
+    (optional_value
+      (optional_marker)
+      value: (call_expression
+        function: (identifier)
+        arguments: (arguments))))
+  (variable_declaration
+    name: (identifier)
+    value: (identifier))
+  (expression_statement
+    (call_expression
+      function: (member_expression
+        object: (parenthesized_expression
+          (binary_expression
+            left: (identifier)
+            right: (int_literal)))
+        property: (member_name
+          (member_identifier)))
+      arguments: (arguments))))
+
+==================
+Functions and parameter forms
+==================
+
+fn f(a, ?b, unused ...rest, unit: u, :?label, unused ...: more) {
+  return ?b
+}
+
+const g = fn (unused i, from) => from + 1
+const r = f(1, ...xs, unit: @cm, :?label, (key): 3, ...: opts)
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    parameters: (parameters
+      (positional_parameter
+        name: (identifier))
+      (positional_parameter
+        optional: (optional_marker)
+        name: (identifier))
+      (rest_parameter
+        name: (identifier))
+      (keyword_parameter
+        keyword: (member_name
+          (member_identifier))
+        name: (identifier))
+      (keyword_parameter
+        optional: (optional_marker)
+        name: (identifier))
+      (keyword_rest_parameter
+        name: (identifier)))
+    body: (block
+      (expression_statement
+        (return_expression
+          value: (result
+            (optional_value
+              (optional_marker)
+              value: (identifier)))))))
+  (variable_declaration
+    name: (identifier)
+    value: (function_expression
+      parameters: (parameters
+        (positional_parameter
+          name: (identifier))
+        (positional_parameter
+          name: (contextual_identifier)))
+      body: (result
+        (binary_expression
+          left: (contextual_identifier)
+          right: (int_literal)))))
+  (variable_declaration
+    name: (identifier)
+    value: (call_expression
+      function: (identifier)
+      arguments: (arguments
+        (int_literal)
+        (spread_element
+          (identifier))
+        (keyword_argument
+          name: (member_name
+            (member_identifier))
+          value: (symbol_literal))
+        (keyword_argument
+          optional: (optional_marker)
+          name: (identifier))
+        (keyword_argument
+          name: (parenthesized_expression
+            (identifier))
+          value: (int_literal))
+        (keyword_spread
+          (identifier))))))
