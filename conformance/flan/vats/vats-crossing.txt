@@ -128,6 +128,56 @@ $ flan --eval "$(cat child.flan read.flan objects.flan)"
 --
 
 #
+# A class a program defines crosses as a forwarder too. `instanceof` with
+# the forwarder sends it `op instanceof from`, a cross-vat call, so it tests
+# against the class in its own vat. A forwarder for something which is not
+# a class does not answer: the call raises the error `instanceof` reports
+# for a right-hand side which is not a class.
+#
+
+classesChild.flan:
+class Point {}
+fn main() => {
+  Point: Point,
+  point: new Point(),
+  make: fn () => new Point(),
+  check: fn (x) => x instanceof Point
+}
+--
+
+classes.flan:
+const r = child(read("classesChild.flan"))
+const remote = r[@Point]
+=> [
+  remote.class.name,
+  r[@point] instanceof remote,
+  r[@make]() instanceof remote,
+  r[@check](r[@point]),
+  r[@point] instanceof Object,
+  remote instanceof Object,
+  1 instanceof remote,
+  try { => 1 instanceof r[@make] } catch (e) { => e.problem }
+]
+--
+
+$ flan --eval "$(cat child.flan read.flan classes.flan)"
+[
+  @Forwarder,
+  true,
+  true,
+  true,
+  true,
+  true,
+  false,
+  #core.problem.NotAClass@1 {
+    class: @Function,
+    operator: @instanceof,
+    type: @object
+  }
+]
+--
+
+#
 # A forwarder passed on to a third vat stands there for the object itself.
 #
 

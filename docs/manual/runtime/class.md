@@ -237,7 +237,7 @@ other, which may be written out.
   `OutputStream`, `Iota`, `Class`, and the rest); and the metaclasses.
 * A `new` of a value which is not a class is an error too, ``Cannot use
   `new` with <value>: it is not a class.``, as is an `instanceof` whose
-  right-hand side is not a class (``Cannot use `instanceof` with …``).
+  right-hand side does not answer it (``Cannot use `instanceof` with …``).
 
 Each is a catchable [problem](../flan/errors.md#runtime-errors),
 `core.problem.NotConstructable@1 { class }` and

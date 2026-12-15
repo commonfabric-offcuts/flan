@@ -5,7 +5,7 @@ import {
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
-import { FabricBreaker, FabricIntrinsics } from '@this/std-core';
+import { FabricBreaker, FabricForwarder, FabricIntrinsics } from '@this/std-core';
 import { StringUtil } from '@this/util';
 
 /** The vat this file's code is prepared in and evaluated in. */
@@ -926,7 +926,21 @@ describe('FabricIntrinsics', () => {
       expect(instanceOf(INT_CLASS, FabricClass.CLASS)).toBe(FabricBoolean.TRUE);
     });
 
-    test('the right-hand side must be a class', () => {
+    test('sends `op instanceof from` to a forwarder, which forwards it', () => {
+      /** @type {Array<*>} */
+      const calls     = [];
+      const forwarder = new FabricForwarder(
+        new IotaFactory().makeSystemIota('C'), INT_CLASS, null,
+        (name, args, keywords) => {
+          calls.push([name, args, keywords.size]);
+          return FabricBoolean.TRUE;
+        });
+
+      expect(instanceOf(ONE, forwarder)).toBe(FabricBoolean.TRUE);
+      expect(calls).toStrictEqual([['op instanceof from', [ONE], 0]]);
+    });
+
+    test('the right-hand side must answer `op instanceof from`', () => {
       expect(() => instanceOf(ONE, TWO)).toThrow(
         'Cannot use `instanceof` with a value of type `int`: it is not a'
           + ' class.');

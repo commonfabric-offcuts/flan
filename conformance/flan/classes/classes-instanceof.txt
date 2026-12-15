@@ -1,9 +1,9 @@
 #
 # The instance-test operator: `x instanceof C` says whether a value is an
 # instance of a class (its class is `C` or a class under it). It is
-# `intrinsics."infix instanceof"(x, C)`, which calls the class's own method
-# `op instanceof from` with the value. Every value has a class, so any value
-# may be tested.
+# `intrinsics."infix instanceof"(x, C)`, which calls `C`'s method
+# `op instanceof from` with the value, a class's own. Every value has a
+# class, so any value may be tested.
 #
 
 $ fvi --no-read --write-format=compact '[1 instanceof Int, 1 instanceof Value, 1 instanceof Any, 1 instanceof Object]'
@@ -67,7 +67,9 @@ $ fvi --no-read --write-format=compact '[(!true) instanceof Boolean, !(1 instanc
 --
 
 #
-# The right-hand side must be a class.
+# The right-hand side must answer `op instanceof from`, as only a class
+# does (or a forwarder for one; see `vats/vats-crossing.txt`). A call of the
+# method of something else is the same error.
 #
 
 $ fvi --no-read '1 instanceof 2'
@@ -87,6 +89,13 @@ exit 1
 $ fvi --no-read --write-format=compact 'try { => 1 instanceof @Int } catch (e) { => e.problem }'
 #core.problem.NotAClass@1{operator:@instanceof,type:@symbol}
 --
+
+$ fvi --no-read '5."op instanceof from"(1)'
+--
+stderr:
+program:1:1-25: Cannot use `instanceof` with a value of type `int`: it is not a class.
+--
+exit 1
 
 #
 # `instanceof` is a reserved word, and no operand.

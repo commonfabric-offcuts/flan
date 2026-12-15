@@ -668,7 +668,9 @@ manual's `try` and `throw`).
   top of the program (`Frames.state.iotaFactory`, restored after), so
   `Frames.iotaFactoryElseNull()` gives the one a native method constructs
   with. A `new` of a value which is not a class reaches `MethodCaller`'s
-  report of a missing method, which words it for `new` (the form `new`).
+  report of a missing method, which words it for `new` (the form `new`); so
+  does a call of `op instanceof from` of one (which a forwarder's
+  `instanceof` sends), worded for `instanceof`.
 * **A system problem** is a `FlanRuntimeError` made by
   `FlanRuntimeError.ofProblem(name, facts)`, whose message the problem
   catalog (`error`'s `ProblemCatalog`) renders: the one place its wording

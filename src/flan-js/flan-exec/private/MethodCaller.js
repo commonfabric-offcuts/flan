@@ -292,11 +292,13 @@ export class MethodCaller {
     const typeName = value.typeName;
     const form     = MethodCaller.#formOf(this.#name);
 
-    if (form === 'new') {
-      // Only a class has `op new` (see `FabricClass`), so this is a `new`
-      // of something which is not a class.
+    if ((form === 'new') || (this.#name === MethodCaller.#INSTANCEOF_FROM)) {
+      // Only a class has `op new` and `op instanceof from` (see
+      // `FabricClass`), so this is a `new` of something which is not a
+      // class, or an `instanceof` with it (sent here by a forwarder).
       return FlanRuntimeError.notAClass(typeName,
-        (value instanceof FabricObject) ? value.className : null, 'new');
+        (value instanceof FabricObject) ? value.className : null,
+        (form === 'new') ? 'new' : 'instanceof');
     }
     const name     = (form === 'getter')
       ? this.#name.slice(Call.GETTER_PREFIX.length)
@@ -371,6 +373,12 @@ export class MethodCaller {
     call:    'call',
     method:  'method call'
   });
+
+  /**
+   * @type {string} The name of a class's method which `instanceof` calls
+   * (through the intrinsics), which only a class has.
+   */
+  static #INSTANCEOF_FROM = 'op instanceof from';
 
   /**
    * @type {string} What the name of a member of a value's model protocol
