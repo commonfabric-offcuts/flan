@@ -23,15 +23,15 @@ the call gives it, and otherwise to `void`; and a `keywordRest` one to a
 record of the keyword arguments of no `key` among the parameters, empty if
 there are none), and so is the function itself, under its `name`, or
 `(anonymous)` if it has none (but for a class's member, see
-[`Class`](./class.md), and for a top-level program's function, see
-[`Program`](./program.md), which bind no name of their own); it produces what
+[`Class`](./ClassAst.md), and for a top-level program's function, see
+[`Program`](./ProgramAst.md), which bind no name of their own); it produces what
 `expr` produces, a value or, with `resultOpt`, `void`. A call with too few positional arguments, or with too many and
 no `rest` parameter, is a runtime error, as is one with a keyword argument
 of no `key` among the parameters (with no `keywordRest` parameter), or
 without one which a `keyword` parameter takes.
 
 * `name`: the function's name.
-* `params`: the [parameters](./param.md). The `required` ones come first,
+* `params`: the [parameters](./ParamAst.md). The `required` ones come first,
   then the `opt` ones, then at most one `rest`, then the keyword ones in any
   order, then at most one `keywordRest`; no two with the same `name`, and no
   two with the same `key`.

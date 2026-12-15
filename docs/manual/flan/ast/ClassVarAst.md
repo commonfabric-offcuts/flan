@@ -9,7 +9,7 @@ type ClassVarAst = #core.flan.ast.ClassVar@1 {
 ```
 
 `core.flan.ast.ClassVar@1`: an instance variable or a static variable of a
-[`Class`](./class.md) (among its `instanceVars` or its `staticVars`), a
+[`Class`](./ClassAst.md) (among its `instanceVars` or its `staticVars`), a
 member class's slot included. Its initializer, if it has one, is no part of
 it: it is a
 `VarSet` of it in the class's `instanceConstructor` or `staticConstructor`

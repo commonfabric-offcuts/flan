@@ -15,7 +15,7 @@ type ClassAst = #core.flan.ast.Class@1 {
 ```
 
 `core.flan.ast.Class@1`: a [class](../classes.md). Among a block's `funcs`
-(see [`Block`](./block.md)) it is a class statement, and must have a `name`;
+(see [`Block`](./BlockAst.md)) it is a class statement, and must have a `name`;
 anywhere an expression stands it is a [class
 expression](../classes.md#class-expressions), whose `name` is absent for an
 anonymous class (whose name is `(anonymous)`). A class expression is
@@ -87,7 +87,7 @@ it, and for a class, the superclass's static method bound to the class.
 * `final`: `true`, for a class declared `final`; not present otherwise.
 * `superclass`: the superclass: for a class with no `extends`, a `VarRef` of
   `Object`.
-* `instanceVars`: the [instance variables](./class-var.md), in order, among
+* `instanceVars`: the [instance variables](./ClassVarAst.md), in order, among
   them (marked `memberClass`) the member
   classes' slots, which `instanceConstructor` assigns. Not present if there
   are none. (A `let ?x` without an initializer has the
@@ -151,7 +151,7 @@ class's `name` where that refers to this class (no node between declares the
 name anew), is a [class-side
 reference](../classes.md#class-side-references) to a method of the class
 object, called as any call is. A read of the class's private static state is
-a [`StaticRef`](./static-ref.md) whose `target` is such a `VarRef`, and a call of
+a [`StaticRef`](./StaticRefAst.md) whose `target` is such a `VarRef`, and a call of
 a static helper function is a `Call` of `op ()` on one: the
 parser writes these where its resolution of the text (see the
 [classes](../classes.md#class-side-references) page) reaches the class's

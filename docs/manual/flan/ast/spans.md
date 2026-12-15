@@ -26,7 +26,7 @@ the nearest node enclosing it whose span has one: the path is **inherited**.
 So a tree from one source needs the path at its root alone, which is how a
 parse gives it. A node's span may also give a `path` which another one
 encloses, the same or not; nothing requires that a path be written only where
-it differs from the inherited one. Inheritance stops at a [literal](./literal.md):
+it differs from the inherited one. Inheritance stops at a [literal](./LiteralAst.md):
 an AST held as a literal's value is data, not part of the tree around it, and
 its spans are its own.
 
@@ -37,15 +37,15 @@ operator, the operator and its operands (all of `a == b`, and all of `!a`).
 An `Intrinsics` node, which has no text of its own, has no span, and nor has
 a call's `Message`, nor the message of a call whose message is made as it
 runs and the parts of that message which the call's text has no stretch of
-(see [`Call`](./call.md)); a message written alone, `#.m(...)`, covers its
+(see [`Call`](./CallAst.md)); a message written alone, `#.m(...)`, covers its
 text. An
 expression in parentheses is its inner expression's node, whose span is the
 inner text, without the parentheses; a `Call` applied to it starts at its
-`(`. A [declaration](./var-def.md) starts at the word `const` or `let`, and an
-[assignment](./var-set.md) at its variable's name. A
-[parameter](./param.md) covers its whole form (`?x`, `...xs`, `k: ?v`, `:k`,
+`(`. A [declaration](./VarDefAst.md) starts at the word `const` or `let`, and an
+[assignment](./VarSetAst.md) at its variable's name. A
+[parameter](./ParamAst.md) covers its whole form (`?x`, `...xs`, `k: ?v`, `:k`,
 `...: kws`), and a catch name its name; a class's
-[variable](./class-var.md) covers its declaration (`static let ?n = 0`),
+[variable](./ClassVarAst.md) covers its declaration (`static let ?n = 0`),
 as its initializer's assignment does, and a member class's slot the member
 class statement. None of these covers the word `unused` before it, nor does
 any span cover a doc comment. The `Call` a

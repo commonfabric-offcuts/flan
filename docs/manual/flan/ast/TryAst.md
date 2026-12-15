@@ -17,7 +17,7 @@ handler produces. The `finally` expression, if there is one, is evaluated on
 every way out, and what it produces goes nowhere. Breakers pass through.
 
 * `body`: the body.
-* `catchParam`: the catch name, a [parameter](./param.md) of kind `@required`
+* `catchParam`: the catch name, a [parameter](./ParamAst.md) of kind `@required`
   with no `doc`, which the caught error is bound to in the handler, and
   which may be marked `unused` (`catch (unused e)`). Not present for a
   `catch` with no name, or with no `handler`.

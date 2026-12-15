@@ -71,7 +71,7 @@ Its grant has, besides the names the program uses free:
   to.
 * `format` -- What they are written with: a
   [data format](./data-formats.md), or
-  [`debugState`](./debug-state.md).
+  [`debugState`](./debugState.md).
 * `print` (optional) -- A record of the keyword arguments of the writing,
   such as `layout`; none if it is left out.
 
@@ -116,7 +116,7 @@ Besides [an object's](./object.md#methods), `vats` has one:
 
 * `.make(program :: ProgramAst, grantNames: ?names :: [...(Symbol |
   String)]) :: Vat` -- Makes a vat of a program: its AST, a
-  [`ProgramAst`](../flan/ast/program.md)
+  [`ProgramAst`](../flan/ast/ProgramAst.md)
   (as [`dataFormats.flanCode`](./data-formats.md#reading-flan-code)'s
   `parse` or `read` gives one, or one from data, which is checked as text
   is). It is granted nothing yet: that is its `init`'s. With `grantNames`,

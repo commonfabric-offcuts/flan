@@ -224,7 +224,7 @@ export class ProblemDocs {
         doc:
           'The arguments of a call with an argument spread, made into one '
           + 'array (see [Flan AST types]'
-          + '(./ast/call.md#calls-whose-message-is-made-as-they-run)), or a '
+          + '(./ast/CallAst.md#calls-whose-message-is-made-as-they-run)), or a '
           + 'message\'s positional arguments, where that array has a hole, '
           + 'which no argument can be. _index_ is that of the '
           + 'array\'s first hole among all the arguments, in plain decimal: so '
@@ -634,7 +634,7 @@ export class ProblemDocs {
 
       ['NotAVariable', {
         doc:
-          'A [`VarSet`](./ast/var-set.md) whose name is bound to a value (or '
+          'A [`VarSet`](./ast/VarSetAst.md) whose name is bound to a value (or '
           + 'to `void`) rather than to a '
           + '[`let`](./declarations.md#let-declarations-and-assignments)\'s '
           + 'variable, or not bound at all. _reference_ is as for an unbound '

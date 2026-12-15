@@ -29,7 +29,7 @@ is evaluated.
 A namespace import's bindings are its references': for each name of the
 source a program refers to as <code><i>namespace</i>.<i>name</i></code>, one
 binding, of the name, under the name <code><i>namespace</i>.<i>name</i></code>,
-which is what each such reference parses to (a [`VarRef`](./var-ref.md) of that
+which is what each such reference parses to (a [`VarRef`](./VarRefAst.md) of that
 name), however many references there are to it. Nothing binds the namespace's
 name itself, which is no value: a `Program` whose body refers to it is an error
 (see [ASTs from data](./from-data.md)). An import of a name the source does not

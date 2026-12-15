@@ -178,10 +178,10 @@ evaluated, and an operand which is not a `boolean` is the `if` test's error.
 * The presence test `a?` is `IsVoid(a)."op !"()`: a call of `op !` on what an
   `IsVoid` of the operand produces, an AST node which has no syntax of its own
   and produces `true` when its expression produces `void` (see
-  [`IsVoid`](./ast/is-void.md)).
+  [`IsVoid`](./ast/IsVoidAst.md)).
 * A call with an optional argument, `f(?x)`, passes its positional
   arguments as one array, made as an array literal of the same items would
-  be (see [`Call`](./ast/call.md#calls-whose-message-is-made-as-they-run)). An optional element, `[?x]`, is a
+  be (see [`Call`](./ast/CallAst.md#calls-whose-message-is-made-as-they-run)). An optional element, `[?x]`, is a
   spread of an array of its operand's value or of none; an optional entry,
   `{ k: ?x }`, is a `with` of its key and of its operand as an optional
   argument, which is `with` of the key alone where `x` produces `void`; and
@@ -189,8 +189,8 @@ evaluated, and an operand which is not a `boolean` is the `if` test's error.
   arrays' `with` (see [arrays](./ast/from-text.md#arrays) and
   [records](./ast/from-text.md#records)).
 * A marked result (`=> ?x`) is its operand itself, with the block's or the
-  function's `resultOpt` set (see [`Block`](./ast/block.md) and
-  [`Function`](./ast/function.md)). A marked escape
+  function's `resultOpt` set (see [`Block`](./ast/BlockAst.md) and
+  [`Function`](./ast/FunctionAst.md)). A marked escape
   (`return ?x`, `break ?x`, `break k ?x`) calls the breaker's `break` with
   `x` as an optional argument.
 
@@ -273,11 +273,11 @@ the error that a [`new`](#access-forms) of `Error` would, at the `throw`.
 Error(<i>pickle</i>)</code> makes, and the braced form, <code>throw {
 <i>problem</i>, <i>keyword arguments</i> }</code>, what <code>new
 Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
-[`Throw`](./ast/throw.md)).
+[`Throw`](./ast/ThrowAst.md)).
 
 ## Classes
 
-* A [class statement](./classes.md) is a [`Class`](./ast/class.md) node,
+* A [class statement](./classes.md) is a [`Class`](./ast/ClassAst.md) node,
   among its block's function statements, and `this` is a reference to the
   variable `this`. A [class expression](./classes.md#class-expressions) is
   a `Class` node where it stands, with no `name` for an anonymous class.
@@ -331,7 +331,7 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   object's code, to the class), as is `C.x` or `C.m(...)` on the class's
   name inside its body. Where the class object has no such method, the
   call is resolved, from the class's body, to its private state instead:
-  `class.x` is a [`StaticRef`](./ast/static-ref.md) of the static variable
+  `class.x` is a [`StaticRef`](./ast/StaticRefAst.md) of the static variable
   or static helper function `x`, and `class.m(...)` the call of `op ()` on a
   `StaticRef` of the static helper function `m`. The parser resolves these
   once the class's body is complete (a getter which wins may come later in
@@ -339,10 +339,10 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
 * A class with no `extends` is one with `extends Object`: its
   superclass is the reference `Object`, found as any name is.
 * In a class's code, `super(args)` is a node of its own, a
-  [`SuperConstruct`](./ast/super-construct.md), which runs the superclass's
+  [`SuperConstruct`](./ast/SuperConstructAst.md), which runs the superclass's
   construction on the object being made, rather than making a new one, with
   its arguments passed as a call's are. `super.x` and `super.m(...)` are the
-  getter call and method call on a [`Super`](./ast/super.md), which call
+  getter call and method call on a [`Super`](./ast/SuperAst.md), which call
   the superclass's method with `this` unchanged.
 * Every class has a constructor, which calls `super(...)` exactly once on
   every path. A `constructor` which calls no `super(...)` has `super()`

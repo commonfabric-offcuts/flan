@@ -13,7 +13,7 @@ names is called, with the message's arguments.
 
 * `target`: the expression whose value's method is called.
 * `message`: the expression whose value is the message: a
-  [`Message`](./message.md) node, for a call whose shape is known as
+  [`Message`](./MessageAst.md) node, for a call whose shape is known as
   written, or any other expression.
 
 The target is evaluated, then the message; then the method the message names
@@ -97,7 +97,7 @@ the same items is, with the argument list's span, from its `(` through its
 An [optional argument](../expressions.md#expressions), `?` and an operand,
 is, as an item, the spread of an array of the operand's value, or of no
 elements, which is a `Block` that binds the operand's value with an optional
-[`VarDef`](./var-def.md) of the name `opt value` (or, if the text writes that
+[`VarDef`](./VarDefAst.md) of the name `opt value` (or, if the text writes that
 name as `#ident("opt value")`, `opt value 2`, and so on) and produces, by an
 `If` on an `IsVoid` of it, an empty array or an array of it. So `f(a, ?b)`
 has the positional arguments

@@ -219,7 +219,7 @@ looking up any variable, so what a program binds the name `intrinsics` to
 in an inner scope (or any other name) has no bearing on what the operator
 does. (At a program's top, `intrinsics` is the prelude's, and may not be
 declared again.) In a program's
-[AST](../flan/ast/intrinsics.md), the target of such a call is an
+[AST](../flan/ast/IntrinsicsAst.md), the target of such a call is an
 `Intrinsics` node, which stands for the object itself.
 
 ```console

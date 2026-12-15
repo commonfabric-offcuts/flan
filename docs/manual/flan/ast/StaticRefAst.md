@@ -11,7 +11,7 @@ type StaticRefAst = #core.flan.ast.StaticRef@1 {
 own code, as the parser writes `class.<name>` or `C.<name>` where it reaches
 that state rather than a method of the class object: the value of the static
 variable, or the static helper function, `name`, of the part (see
-[`Class`](./class.md)) of the class `target` evaluates to: the part of the class
+[`Class`](./ClassAst.md)) of the class `target` evaluates to: the part of the class
 `this` is, in that class's static code; the part of the class of the object
 `this` is, in its instance code; and the class's own, in the code of a class
 inside it (where `this` is that class's). It stands only in the code of the

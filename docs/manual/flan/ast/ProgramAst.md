@@ -12,13 +12,13 @@ type ProgramAst = #core.flan.ast.Program@1 {
 the AST a program parses to, and never inside another node. Its `imports`
 bind their names
 around its `body` (each, as a `const` would, to what its source binds; see
-[`Import`](./import.md)), found once, when the program is prepared for
+[`Import`](./ImportAst.md)), found once, when the program is prepared for
 evaluation, before anything is evaluated; the body is a scope inside
 theirs, so a name the body binds hides an import of the same name.
 
 What the body is depends on how the program is run: the
-[`Block`](./block.md) a program `flan` runs is, without its braces (or, for
-`flan --eval`, a lone expression); or the [`Function`](./function.md) a
+[`Block`](./BlockAst.md) a program `flan` runs is, without its braces (or, for
+`flan --eval`, a lone expression); or the [`Function`](./FunctionAst.md) a
 [top-level program](../programs.md#top-level-programs), as `fvi` runs one, is,
 which is called with each value the program runs against (so its imports are
 around the function, found once for all of the values). That function binds

@@ -13,7 +13,7 @@ type BlockAst = #core.flan.ast.Block@1 {
 `core.flan.ast.Block@1`: a [block](../blocks.md#blocks), an expression made of
 definitions and statements, evaluated in a scope of its own, which produces
 its result's value, or `void` if it has none. The body of a program that
-`flan` runs is one, without its braces (see [`Program`](./program.md)).
+`flan` runs is one, without its braces (see [`Program`](./ProgramAst.md)).
 
 A block states its bindings up front, in sections evaluated before its
 statements: first its `vars`, in order, each seeing only those before it;

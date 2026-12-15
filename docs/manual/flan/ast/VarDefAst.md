@@ -16,7 +16,7 @@ type VarDefAst = #core.flan.ast.VarDef@1 {
 * `expr`: the expression whose value the name is bound to.
 * `mutable`: `true` for a **mutable**
   declaration, a `let`, which binds the name to a new variable holding the
-  value, each time it is evaluated: a [`VarSet`](./var-set.md) may later give
+  value, each time it is evaluated: a [`VarSet`](./VarSetAst.md) may later give
   the variable another value, which every reference to the name in its
   scope then produces, a function's included. Without it (a `const`), the
   binding never changes.
@@ -33,6 +33,6 @@ type VarDefAst = #core.flan.ast.VarDef@1 {
   written
   <code>const ?<i>name</i> = <i>expression</i></code> or <code>let ?<i>name</i>
   = <i>expression</i></code>, and an [optional
-  argument](../expressions.md#expressions) desugars to one, as in [calls whose message is made as they run](./call.md#calls-whose-message-is-made-as-they-run). A
+  argument](../expressions.md#expressions) desugars to one, as in [calls whose message is made as they run](./CallAst.md#calls-whose-message-is-made-as-they-run). A
   mutable optional declaration's variable may hold `void`, and may be given it
   by an optional `VarSet`.

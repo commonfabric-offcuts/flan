@@ -820,7 +820,7 @@ hold an assignment the parser would reject, which fails when it is
 evaluated:
 
 * ``Cannot assign to `<reference>`: it is not a `let` variable.`` -- A
-  [`VarSet`](./ast/var-set.md) whose name is bound to a value (or to `void`)
+  [`VarSet`](./ast/VarSetAst.md) whose name is bound to a value (or to `void`)
   rather than to a [`let`](./declarations.md#let-declarations-and-assignments)'s
   variable, or not bound at all. _reference_ is as for an unbound
   variable. An optional `VarSet` whose expression produces `void`, assigned
@@ -1071,7 +1071,7 @@ Problem: `core.problem.ArgsHaveHole@1 { index :: Int }`.
 * `Arguments must not have holes; index <index> is a hole.`
 
 The arguments of a call with an argument spread, made into one array (see [Flan
-AST types](./ast/call.md#calls-whose-message-is-made-as-they-run)), or a
+AST types](./ast/CallAst.md#calls-whose-message-is-made-as-they-run)), or a
 message's positional arguments, where that array has a hole, which no argument
 can be. _index_ is that of the array's first hole among all the arguments, in
 plain decimal: so `it.f(...[1, hole * 3])` reports `Arguments must not have
@@ -1601,7 +1601,7 @@ Problem: `core.problem.NotAVariable@1 { reference :: String }`.
 
 * ``Cannot assign to `<reference>`: it is not a `let` variable.``
 
-A [`VarSet`](./ast/var-set.md) whose name is bound to a value (or to `void`)
+A [`VarSet`](./ast/VarSetAst.md) whose name is bound to a value (or to `void`)
 rather than to a [`let`](./declarations.md#let-declarations-and-assignments)'s
 variable, or not bound at all. _reference_ is as for an unbound variable. An
 optional `VarSet` whose expression produces `void`, assigned to a variable not

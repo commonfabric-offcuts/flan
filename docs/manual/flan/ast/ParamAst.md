@@ -9,8 +9,8 @@ type ParamAst = #core.flan.ast.Param@1 {
 }
 ```
 
-`core.flan.ast.Param@1`: a parameter, of a [`Function`](./function.md)
-(among its `params`), or the name a [`Try`](./try.md)'s handler binds the
+`core.flan.ast.Param@1`: a parameter, of a [`Function`](./FunctionAst.md)
+(among its `params`), or the name a [`Try`](./TryAst.md)'s handler binds the
 caught error to (its `catchParam`), which is a `required` one. What a call
 binds it to, by its `kind`, is on the `Function`'s page.
 

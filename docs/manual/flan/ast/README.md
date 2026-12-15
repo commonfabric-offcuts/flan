@@ -72,7 +72,7 @@ An **expression**, an `ExpressionAst`, is a node which evaluates to a value
 (or, for some, to `void`, and for a `Throw`, to nothing). A `Class` where an
 expression stands is a class expression, and among a block's `funcs` a class
 statement. A `ClassCodeExpressionAst` stands only in a class's code, where
-the rules of [classes](../classes.md) let it (see [`Class`](./class.md)): a
+the rules of [classes](../classes.md) let it (see [`Class`](./ClassAst.md)): a
 `Super` only as the `target` of a `Call`, and a `SuperConstruct` only as a
 statement of an `instanceConstructor`. Each of the other types stands only
 where a shape names it, and a `Program`, which none names, only at the root
@@ -80,29 +80,29 @@ of a tree.
 
 The types, each on a page of its own:
 
-* [`BlockAst`](./block.md)
-* [`CallAst`](./call.md)
-* [`ClassAst`](./class.md)
-* [`ClassVarAst`](./class-var.md)
-* [`FunctionAst`](./function.md)
-* [`IfAst`](./if.md)
-* [`ImportAst`](./import.md)
-* [`IntrinsicsAst`](./intrinsics.md)
-* [`IsVoidAst`](./is-void.md)
-* [`LiteralAst`](./literal.md)
-* [`LoopAst`](./loop.md)
-* [`MessageAst`](./message.md)
-* [`ParamAst`](./param.md)
-* [`ProgramAst`](./program.md)
-* [`StaticRefAst`](./static-ref.md)
-* [`SuperAst`](./super.md)
-* [`SuperConstructAst`](./super-construct.md)
-* [`ThrowAst`](./throw.md)
-* [`TryAst`](./try.md)
-* [`VarDefAst`](./var-def.md)
-* [`VarRefAst`](./var-ref.md)
-* [`VarSetAst`](./var-set.md)
-* [`VoidWranglerAst`](./void-wrangler.md)
+* [`BlockAst`](./BlockAst.md)
+* [`CallAst`](./CallAst.md)
+* [`ClassAst`](./ClassAst.md)
+* [`ClassVarAst`](./ClassVarAst.md)
+* [`FunctionAst`](./FunctionAst.md)
+* [`IfAst`](./IfAst.md)
+* [`ImportAst`](./ImportAst.md)
+* [`IntrinsicsAst`](./IntrinsicsAst.md)
+* [`IsVoidAst`](./IsVoidAst.md)
+* [`LiteralAst`](./LiteralAst.md)
+* [`LoopAst`](./LoopAst.md)
+* [`MessageAst`](./MessageAst.md)
+* [`ParamAst`](./ParamAst.md)
+* [`ProgramAst`](./ProgramAst.md)
+* [`StaticRefAst`](./StaticRefAst.md)
+* [`SuperAst`](./SuperAst.md)
+* [`SuperConstructAst`](./SuperConstructAst.md)
+* [`ThrowAst`](./ThrowAst.md)
+* [`TryAst`](./TryAst.md)
+* [`VarDefAst`](./VarDefAst.md)
+* [`VarRefAst`](./VarRefAst.md)
+* [`VarSetAst`](./VarSetAst.md)
+* [`VoidWranglerAst`](./VoidWranglerAst.md)
 
 ## More
 

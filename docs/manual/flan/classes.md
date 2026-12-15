@@ -1038,7 +1038,7 @@ class Point {
 
 ## The AST
 
-A class statement is a [`Class`](./ast/class.md) node, among its block's `funcs`
+A class statement is a [`Class`](./ast/ClassAst.md) node, among its block's `funcs`
 as a function statement is. On each side, initializers are sugar for assignments
 in that side's constructor. The making of an object is one function in it, its
 `instanceConstructor`, whose body is each instance variable's initializer, as an

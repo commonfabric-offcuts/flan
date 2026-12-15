@@ -208,13 +208,18 @@ finds nothing.
 
 ## Naming
 
-* File and directory names match the code names they correspond to, unless a
-  tool or platform makes that infeasible: a class lives in
-  <code><i>ClassName</i>.js</code>, a type's manual page is
-  <code><i>typeName</i>.md</code>, and a conformance area is named in lowerCamel
-  (`conformance/fvj1/standardPickleTags/`, not `standard-pickle-tags`), a type's
-  for the type. Where one of the project's own tools restricts names, the tool
-  is loosened rather than the name mangled.
+* A file or directory name which names something in code (a class, a type,
+  a binding, a method) matches that name's case and style, unless a tool or
+  platform makes that infeasible: a class lives in
+  <code><i>ClassName</i>.js</code>; a manual page about one such thing is
+  named for it, <code><i>typeName</i>.md</code> for a data model type,
+  `IfAst.md` for the AST type `IfAst`, and `debugState.md` for the binding
+  `debugState`; and a conformance area is named in lowerCamel, a type's
+  area for the type (`conformance/fvj1/standardPickleTags/`, not
+  `standard-pickle-tags`). A name for a topic rather than for something in code
+  (`streams.md`, `from-text.md`) is not under this rule. Where one of
+  the project's own tools restricts names, the tool is loosened rather than
+  the name mangled.
 * Units are named in the singular, in every name that bears one: `day`, not
   `days`; `sec`, not `secs`.
 * A data model type that wraps a single value exposes it through the getter
