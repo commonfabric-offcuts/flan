@@ -1031,11 +1031,9 @@ index :: Int, expectedClass :: Symbol, type :: Symbol, class? :: Symbol }`.
 
 A method argument which must be an object of a class, but is not: _what_ is `` a
 value of type `<type>` `` or, for an object of another class, `` an object of
-class `<other>` ``. The function given to `.forEach()` is such an argument:
-`[1].forEach(5)` is `` Argument 1 of `.forEach()` must be an object of class
-`Function`; got a value of type `int`. `` (A function which does not take two
-arguments is the function's own count error, `Function takes ...`, at the call
-of `forEach`.)
+class `<other>` ``. The stream a data format's `write` writes to is such an
+argument: `json.write(5, x)` is `` Argument 1 of `.write()` must be an object of
+class `OutputStream`; got a value of type `int`. ``
 
 #### ArgWrongType
 
@@ -1636,7 +1634,11 @@ Problem: `core.problem.NotCallable@1 { type :: Symbol }`.
 
 A call of a value whose type cannot be called: the method `op ()` is not one of
 its methods, reported in words for a call. (The same method call written `."op
-()"(...)` reports [`TypeLacksMethod`](#typelacksmethod) instead.)
+()"(...)` reports [`TypeLacksMethod`](#typelacksmethod) instead.) An argument
+which a built-in method calls, as `forEach` calls its function, is reported so
+too if it cannot be called, located at the argument (see
+[callables](../runtime/function.md#callables)): `[1].forEach(5)` is `` Cannot
+call a value of type `int`. ``
 
 #### NotConstructable
 

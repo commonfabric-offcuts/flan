@@ -313,7 +313,7 @@ ends with `[]`.
 ### `.filter()`
 
 ```
-.filter(function :: Function) :: Array
+.filter(function :: Callable) :: Array
 ```
 
 An array of the elements for which the function yields `true`, in order and
@@ -324,7 +324,7 @@ out and there are no holes, the result is this array itself.
 ### `.forEach()`
 
 ```
-.forEach(function :: Function) :: void
+.forEach(function :: Callable) :: void
 ```
 
 Calls the function once for each element, in order of index, with two
@@ -392,7 +392,7 @@ one, in order and with no hole among them, starting at or before `from:`, or
 ### `.map()`
 
 ```
-.map(function :: Function) :: Array
+.map(function :: Callable) :: Array
 ```
 
 An array of the results of calling the function, each result at its

@@ -67,7 +67,7 @@ exit 1
 $ fvi --no-read '"a".forEach(5)'
 --
 stderr:
-program:1:13: Argument 1 of `.forEach()` must be an object of class `Function`; got a value of type `int`.
+program:1:13: Cannot call a value of type `int`.
 --
 exit 1
 

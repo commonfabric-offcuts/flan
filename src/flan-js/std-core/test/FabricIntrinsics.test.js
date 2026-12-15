@@ -1148,7 +1148,7 @@ describe('FabricIntrinsics', () => {
       expect(() => evaluate(vat, '`${[1], array: { open: 1, sep: "," }}`'))
         .toThrow(`${must}Its \`open\` must be a \`string\`; got \`int\`.`);
       expect(() => evaluate(vat, '`${[1], array: { map: 1, sep: "," }}`'))
-        .toThrow(`${must}Its \`map\` must be a function; got a value of type`
+        .toThrow(`${must}Its \`map\` must be callable; got a value of type`
           + ' `int`.');
       expect(() => evaluate(vat, '`${[1], array: { x: 1, sep: "," }}`'))
         .toThrow(`${must}It has an unknown key, \`x\`.`);

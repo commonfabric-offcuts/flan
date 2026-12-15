@@ -2,6 +2,7 @@ import { FabricClass, FabricObject } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/data-model').Caller} Caller */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 
 /**
@@ -27,7 +28,9 @@ import { FlanArgError } from '@this/error';
  * in that object's vat (see {@link #forward}). Its own members for `op as`,
  * `op as from`, and `op instanceof from` make that call, so that the
  * coercion and instance-test operators send those methods to it as they do
- * to any value.
+ * to any value, and so does its {@link #callerElseNull}, for `op ()`, so
+ * that a built-in method calls one it is given (as `map` calls its
+ * function) as it calls any value.
  *
  * The object it stands for is held not here but by crossing (`VatSides`, in
  * `@this/flan-exec`), which lets go of it once that object's vat has ended,
@@ -69,6 +72,18 @@ export class FabricForwarder extends FabricObject {
   /** @returns {*} The vat the object this stands for is of. */
   get originSide() {
     return this.#originSide;
+  }
+
+  /**
+   * Gets what calls this forwarder, as a call of it does: a cross-vat call
+   * of the method `op ()` of the object it stands for (see {@link #forward}),
+   * which that object answers or not in its own vat.
+   *
+   * @override
+   * @returns {Caller} What calls it.
+   */
+  callerElseNull() {
+    return (args) => this.#forward('op ()', args, FabricForwarder.#NO_KEYWORDS);
   }
 
   /**

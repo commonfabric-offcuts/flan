@@ -155,7 +155,7 @@ exit 1
 $ flan --eval '`${[1], array: { map: "f", sep: "," }}`'
 --
 stderr:
-program:1:2-38: Keyword argument `array` must be a record of how to render an array: Its `map` must be a function; got a value of type `string`.
+program:1:2-38: Keyword argument `array` must be a record of how to render an array: Its `map` must be callable; got a value of type `string`.
 --
 exit 1
 

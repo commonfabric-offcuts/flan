@@ -1,7 +1,14 @@
-import { FlanArgError } from '@this/error';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricIota } from '#x/FabricIota';
+
+/**
+ * @typedef {(args: ReadonlyArray<BaseFabricValue>) => ?BaseFabricValue} Caller
+ * What calls an object as a call `f(...)` does, by its method `op ()`: given
+ * the positional arguments, it makes the call and gives the result, or
+ * `null` for `void`.
+ */
 
 /**
  * A value of type `object`, per the manual's runtime chapter: a thing
@@ -70,6 +77,23 @@ export class FabricObject extends BaseFabricValue {
   }
 
   /**
+   * Gets what calls this object as a call `f(...)` of it does, by its method
+   * `op ()`, or `null` if it has no such method. This class's objects have
+   * none; a subclass whose objects may have one overrides this, so that it
+   * says what the runtime's call does: a function has one, an object or a
+   * class a program defines has one if its class defines it, and a forwarder
+   * has every method but those every object has. A built-in method which
+   * calls a value it is given (as `map` does) calls it through this (see
+   * {@link #callerForArg}).
+   *
+   * @returns {?Caller} What calls this object, or `null` if it cannot be
+   *   called.
+   */
+  callerElseNull() {
+    return null;
+  }
+
+  /**
    * Compares this value with another `object` which is not this one: never
    * equal, since an object is equal only to itself.
    *
@@ -124,6 +148,35 @@ export class FabricObject extends BaseFabricValue {
    * `iota` has no name, so that its written form shows its sequence number.
    */
   static ANONYMOUS_NAME = '(anonymous)';
+
+  /**
+   * Gets what calls a method argument which the method calls (as `map` calls
+   * the function it is given), as a call `f(...)` of it does: any value
+   * which can be called, which is an object with the method `op ()` (see
+   * {@link #callerElseNull}). One which cannot is the error a call of it
+   * raises, about the argument, so that the method's call places it there.
+   *
+   * @param {string} method The method name, without the dot.
+   * @param {number} index Which argument (1-based).
+   * @param {BaseFabricValue} value The argument.
+   * @returns {Caller} What calls it.
+   * @throws {FlanRuntimeError} Thrown if it cannot be called.
+   */
+  static callerForArg(method, index, value) {
+    // A program's value, so checked: what it is is not known by construction.
+    const isObject = (value instanceof FabricObject);
+    const caller   = isObject ? value.callerElseNull() : null;
+
+    if (caller !== null) {
+      return caller;
+    }
+
+    const error = isObject
+      ? FlanRuntimeError.objectLacksMethod('call', value.name, null)
+      : FlanRuntimeError.notCallable(value.typeName);
+
+    throw FlanRuntimeError.forArg(error, method, index);
+  }
 
   static {
     this._prot_register();

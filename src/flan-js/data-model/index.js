@@ -21,3 +21,5 @@ export { FabricUserClass } from '#x/FabricUserClass';
 export { FabricUserObject } from '#x/FabricUserObject';
 export { IotaFactory } from '#x/IotaFactory';
 export { JsValueUtil } from '#x/JsValueUtil';
+
+/** @typedef {import('#x/FabricObject').Caller} Caller */

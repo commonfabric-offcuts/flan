@@ -1,5 +1,5 @@
 #
-# `keys()` and `forEach(f)` misused: the argument counts, a non-function, a
+# `keys()` and `forEach(f)` misused: the argument counts, a non-callable, a
 # function which does not take two arguments, and an error from the function.
 #
 
@@ -20,14 +20,14 @@ exit 1
 $ fvi --no-read '[1].forEach(5)'
 --
 stderr:
-program:1:13: Argument 1 of `.forEach()` must be an object of class `Function`; got a value of type `int`.
+program:1:13: Cannot call a value of type `int`.
 --
 exit 1
 
 $ fvi --no-read '{ a: 1 }.forEach(stdout)'
 --
 stderr:
-program:1:18-23: Argument 1 of `.forEach()` must be an object of class `Function`; got an object of class `OutputStream`.
+program:1:18-23: Cannot call `stdout`: it has no method `op ()`.
 --
 exit 1
 
