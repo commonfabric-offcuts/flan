@@ -1,0 +1,406 @@
+/** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('#p/ExecFrame').CaptureSpec} CaptureSpec */
+/**
+ * @typedef {'localValue'|'localCell'|'captureValue'|'captureCell'|'external'
+ *   |'constant'} SlotKind
+ * How a resolved name is accessed at run time:
+ * * `localValue`: direct value (or `null` for `void`) in `frame.locals[slot]`.
+ * * `localCell`: `Variable` cell in `frame.locals[slot]`.
+ * * `captureValue`: direct value (or `null` for `void`) in
+ *   `frame.captures[slot]`.
+ * * `captureCell`: `Variable` cell in `frame.captures[slot]`.
+ * * `external`: raw binding from the host `Environment` in
+ *   `frame.captures[slot]` (value, `Variable`, `null`, or
+ *   `Environment.UNBOUND`).
+ * * `constant`: compile-time constant `value` (resolved import), needing no
+ *   runtime slot or capture.
+ */
+/**
+ * @typedef {{ promoteToCell: () => void }} CellPromotable
+ * An exec node (`VarDefExec`, `VarRefExec`, or `VarSetExec`) initially
+ * accessing an uncaptured local `let` directly, promoted to a `Variable` cell
+ * if a nested closure later resolves that binding across a closure boundary.
+ */
+/**
+ * @typedef {{
+ *   kind: SlotKind,
+ *   slot: number,
+ *   mutable: boolean,
+ *   opt: boolean,
+ *   mayBePending: boolean,
+ *   value: ?BaseFabricValue,
+ *   promotables: ?Array<CellPromotable>
+ * }} SlotRef
+ * A statically resolved variable reference or assignment target.
+ */
+
+/**
+ * Compile-time lexical scope for one closure boundary (a root expression or
+ * program, a `Function`, a `Class`'s capture boundary, or a `Class`'s instance
+ * or static level) during translation. Tracks block-scoped bindings, assigns
+ * flat local slot indices with reuse across disjoint sibling blocks, and
+ * records flat capture descriptors (`CaptureSpec`) for every free variable
+ * resolved in an enclosing boundary.
+ */
+export class LexicalScope {
+  /**
+   * @type {?LexicalScope} The enclosing closure boundary, or `null` at root.
+   */
+  #parent;
+
+  /**
+   * @type {?string} The closure's own name for lazy self-binding (a standalone
+   * function or class expression), or `null` for none.
+   */
+  #selfName;
+
+  /**
+   * @type {number} The slot in {@link #captures} reserved for {@link #selfName}
+   * once referenced, or `-1` if never referenced.
+   */
+  #selfCaptureSlot = -1;
+
+  /**
+   * @type {boolean} Whether this scope's runtime `ExecFrame#captures` is the
+   * enclosing scope's capture array directly (a class's instance or static
+   * level sharing its class's `classCaptures`), so unresolved names delegate
+   * straight to {@link #parent} without copying.
+   */
+  #sharesParentCaptures;
+
+  /**
+   * @type {Array<Map<string, SlotRef>>} Stack of block scopes inside this
+   * closure boundary, from outermost to innermost.
+   */
+  #blocks = [new Map()];
+
+  /** @type {number} Next available local slot index. */
+  #nextSlot = 0;
+
+  /** @type {number} High-water mark of local slots needed by this boundary. */
+  #maxSlots = 0;
+
+  /** @type {Array<CaptureSpec>} Flat capture descriptors, in slot order. */
+  #captures = [];
+
+  /** @type {Map<string, SlotRef>} Already-captured names in this boundary. */
+  #captureMap = new Map();
+
+  /**
+   * @type {Array<string>} External (free-in-root) variable names, in slot
+   * order. Used only when {@link #parent} is `null`.
+   */
+  #externalNames = [];
+
+  /**
+   * @type {Map<string, number>} External variable names to their capture slot
+   * indices. Used only when {@link #parent} is `null`.
+   */
+  #externalMap = new Map();
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {?LexicalScope} [parent] The enclosing closure boundary, or `null`
+   *   (the default) for the root boundary.
+   * @param {?string} [selfName] The closure's own name for lazy self-binding,
+   *   or `null` (the default) for none.
+   * @param {boolean} [sharesParentCaptures] Whether this boundary shares its
+   *   parent's runtime capture array (`false` by default).
+   */
+  constructor(parent = null, selfName = null, sharesParentCaptures = false) {
+    this.#parent               = parent;
+    this.#selfName             = selfName;
+    this.#sharesParentCaptures = sharesParentCaptures;
+  }
+
+  //
+  // Instance members
+  //
+
+  /** @returns {ReadonlyArray<CaptureSpec>} The flat capture descriptors. */
+  get captureSpecs() {
+    return (this.#captures.length === 0)
+      ? LexicalScope.#NO_CAPTURES
+      : Object.freeze([...this.#captures]);
+  }
+
+  /**
+   * @returns {ReadonlyArray<string>} The external variable names (root scope
+   * only), in slot order.
+   */
+  get externalNames() {
+    return (this.#externalNames.length === 0)
+      ? LexicalScope.#NO_NAMES
+      : Object.freeze([...this.#externalNames]);
+  }
+
+  /** @returns {number} The number of local slots this boundary needs. */
+  get frameSize() {
+    return this.#maxSlots;
+  }
+
+  /**
+   * @returns {number} The capture slot index reserved for this closure's own
+   * name, or `-1` if its body never referred to it.
+   */
+  get selfCaptureSlot() {
+    return this.#selfCaptureSlot;
+  }
+
+  /**
+   * Declares a compile-time constant binding (such as a resolved import) in
+   * the current block. Takes no local slot and no closure capture.
+   *
+   * @param {string} name The name.
+   * @param {BaseFabricValue} value Its constant value.
+   */
+  declareConstant(name, value) {
+    this.#currentBlock().set(name, Object.freeze({
+      kind:         'constant',
+      slot:         -1,
+      mutable:      false,
+      opt:          false,
+      mayBePending: false,
+      value,
+      promotables:  null
+    }));
+  }
+
+  /**
+   * Declares a local binding in the current block, allocating the next local
+   * slot index and updating the high-water mark.
+   *
+   * @param {string} name The name.
+   * @param {{ cell?: boolean, mutable?: boolean, opt?: boolean,
+   *   mayBePending?: boolean }} [options] Storage and mutability properties.
+   * @returns {number} The allocated local slot index.
+   */
+  declareLocal(name, options = {}) {
+    return this.declareLocalRef(name, options).slot;
+  }
+
+  /**
+   * Declares a local binding in the current block and returns its
+   * {@link SlotRef}. For an unboxed mutable `let` (`mutable: true`,
+   * `cell: false`), the returned `SlotRef` carries a `promotables` array into
+   * which the translator registers the declaration and same-boundary accesses
+   * so they are promoted to `Variable` cells if a nested closure later
+   * captures the binding.
+   *
+   * @param {string} name The name.
+   * @param {{ cell?: boolean, mutable?: boolean, opt?: boolean,
+   *   mayBePending?: boolean }} [options] Storage and mutability properties.
+   * @returns {SlotRef} The declared local binding's slot descriptor.
+   */
+  declareLocalRef(name, options = {}) {
+    const {
+      cell = false, mutable = false, opt = false, mayBePending = false
+    } = options;
+    const slot = this.#nextSlot++;
+
+    if (this.#nextSlot > this.#maxSlots) {
+      this.#maxSlots = this.#nextSlot;
+    }
+
+    const ref = Object.freeze({
+      kind:         cell ? 'localCell' : 'localValue',
+      slot,
+      mutable,
+      opt,
+      mayBePending,
+      value:        null,
+      promotables:  (mutable && !cell) ? [] : null
+    });
+
+    this.#currentBlock().set(name, ref);
+
+    return ref;
+  }
+
+  /**
+   * Enters a nested lexical block within this closure boundary, returning the
+   * saved slot watermark to pass to {@link #leaveBlock}.
+   *
+   * @returns {number} The saved local slot index.
+   */
+  enterBlock() {
+    this.#blocks.push(new Map());
+    return this.#nextSlot;
+  }
+
+  /**
+   * Leaves the innermost nested lexical block, releasing its local slot
+   * indices for reuse by subsequent sibling blocks.
+   *
+   * @param {number} savedSlot The watermark returned by {@link #enterBlock}.
+   */
+  leaveBlock(savedSlot) {
+    this.#blocks.pop();
+    this.#nextSlot = savedSlot;
+  }
+
+  /**
+   * Resolves `name` lexically from this scope: in this boundary's block stack,
+   * its lazy self-name, its captures (recursively capturing from enclosing
+   * boundaries), or (at root) as an external binding from the host
+   * environment.
+   *
+   * @param {string} name The name.
+   * @returns {SlotRef} How to access the binding at run time.
+   */
+  resolve(name) {
+    return this.#resolve(name, false);
+  }
+
+  /**
+   * Resolves `name` lexically, promoting any unboxed mutable local `let` to a
+   * `Variable` cell when resolved across a closure boundary
+   * (`fromChildBoundary` is `true`).
+   *
+   * @param {string} name The name.
+   * @param {boolean} fromChildBoundary Whether a nested closure boundary is
+   *   capturing this binding.
+   * @returns {SlotRef} How to access the binding at run time.
+   */
+  #resolve(name, fromChildBoundary) {
+    const blocks = this.#blocks;
+
+    for (let i = blocks.length - 1; i >= 0; i--) {
+      const local = blocks[i].get(name);
+
+      if (local !== undefined) {
+        if (fromChildBoundary && (local.kind === 'localValue')
+            && local.mutable) {
+          const promoted = Object.freeze({
+            kind:         'localCell',
+            slot:         local.slot,
+            mutable:      true,
+            opt:          local.opt,
+            mayBePending: local.mayBePending,
+            value:        null,
+            promotables:  null
+          });
+
+          blocks[i].set(name, promoted);
+
+          if (local.promotables !== null) {
+            for (const exec of local.promotables) {
+              exec.promoteToCell();
+            }
+          }
+
+          return promoted;
+        }
+
+        return local;
+      }
+    }
+
+    if (this.#selfName === name) {
+      if (this.#selfCaptureSlot === -1) {
+        this.#selfCaptureSlot = this.#captures.length;
+        this.#captures.push(LexicalScope.#SELF_CAPTURE);
+      }
+
+      return Object.freeze({
+        kind:         'captureValue',
+        slot:         this.#selfCaptureSlot,
+        mutable:      false,
+        opt:          false,
+        mayBePending: false,
+        value:        null,
+        promotables:  null
+      });
+    }
+
+    if (this.#sharesParentCaptures) {
+      return /** @type {LexicalScope} */ (this.#parent).#resolve(
+        name, fromChildBoundary);
+    }
+
+    const captured = this.#captureMap.get(name);
+
+    if (captured !== undefined) {
+      return captured;
+    }
+
+    if (this.#parent === null) {
+      let slot = this.#externalMap.get(name);
+
+      if (slot === undefined) {
+        slot = this.#externalNames.length;
+        this.#externalNames.push(name);
+        this.#externalMap.set(name, slot);
+      }
+
+      return Object.freeze({
+        kind:         'external',
+        slot,
+        mutable:      true,
+        opt:          true,
+        mayBePending: false,
+        value:        null,
+        promotables:  null
+      });
+    }
+
+    const outer = this.#parent.#resolve(name, true);
+
+    if (outer.kind === 'constant') {
+      return outer;
+    }
+
+    const fromLocal = (outer.kind === 'localValue')
+      || (outer.kind === 'localCell');
+    const slot      = this.#captures.length;
+
+    this.#captures.push(Object.freeze({ fromLocal, index: outer.slot }));
+
+    /** @type {SlotKind} */
+    let kind;
+
+    if (outer.kind === 'external') {
+      kind = 'external';
+    } else if ((outer.kind === 'localCell') || (outer.kind === 'captureCell')) {
+      kind = 'captureCell';
+    } else {
+      kind = 'captureValue';
+    }
+
+    const entry = Object.freeze({
+      kind,
+      slot,
+      mutable:      outer.mutable,
+      opt:          outer.opt,
+      mayBePending: outer.mayBePending,
+      value:        null,
+      promotables:  null
+    });
+
+    this.#captureMap.set(name, entry);
+    return entry;
+  }
+
+  /** @returns {Map<string, SlotRef>} The innermost block map. */
+  #currentBlock() {
+    return this.#blocks[this.#blocks.length - 1];
+  }
+
+  //
+  // Static members
+  //
+
+  /** @type {ReadonlyArray<never>} Shared empty capture list. */
+  static #NO_CAPTURES = Object.freeze([]);
+
+  /** @type {ReadonlyArray<never>} Shared empty external-names list. */
+  static #NO_NAMES = Object.freeze([]);
+
+  /** @type {CaptureSpec} Placeholder capture spec for a closure's own name. */
+  static #SELF_CAPTURE = Object.freeze({ fromLocal: false, index: -1 });
+
+  static {
+    Object.freeze(this);
+  }
+}

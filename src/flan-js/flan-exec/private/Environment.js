@@ -128,6 +128,22 @@ export class Environment {
   }
 
   /**
+   * Gets the raw entry bound to the given name: a `BaseFabricValue`, a
+   * `Variable`, `null` for a name bound to `void`, or
+   * {@link Environment.UNBOUND} if the name is not bound. Used when building
+   * a root `ExecFrame` from a host environment.
+   *
+   * @param {string} name The name.
+   * @returns {?(BaseFabricValue|Variable|symbol)} The raw binding, or
+   *   {@link Environment.UNBOUND} if the name is not bound.
+   */
+  rawBindingOf(name) {
+    const bound = this.#bindings.get(name);
+
+    return (bound === undefined) ? Environment.UNBOUND : bound;
+  }
+
+  /**
    * Gets the variable the given name is bound to, or else `null` if it is
    * not bound to a variable (if it is bound to a value, or to `void`, or not
    * bound at all).
@@ -205,6 +221,12 @@ export class Environment {
 
   /** @type {Environment} The environment with no bindings. */
   static EMPTY = new Environment(new Map());
+
+  /**
+   * @type {symbol} Sentinel returned by {@link #rawBindingOf} for a name that
+   * is not bound in this environment.
+   */
+  static UNBOUND = Symbol('unbound');
 
   /**
    * Makes an environment with the given bindings, as a list of bindings

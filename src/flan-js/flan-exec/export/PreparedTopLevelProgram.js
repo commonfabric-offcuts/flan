@@ -3,6 +3,7 @@ import { FlanArgError } from '@this/error';
 import { Function as FunctionNode } from '@this/flan-ast';
 
 import { Environment } from '#p/Environment';
+import { ExecFrame } from '#p/ExecFrame';
 import { Frames } from '#p/Frames';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -55,7 +56,7 @@ class EmitSignal {
  * binds to no name); {@link #run} runs it as a call of it would,
  * given a handler for the results, without making a function of it (so
  * that it takes no `iota` sequence number), with the program's imports
- * bound around it.
+ * bound as constants around it.
  */
 export class PreparedTopLevelProgram {
   /**
@@ -63,11 +64,20 @@ export class PreparedTopLevelProgram {
    */
   #body;
 
+  /** @type {number} Local slot index for the emit function. */
+  #emitSlot;
+
+  /** @type {number} Local slot index for the item, or `-1` if it has none. */
+  #itemSlot;
+
+  /** @type {number} Number of local slots the root activation frame needs. */
+  #frameSize;
+
   /**
-   * @type {ReadonlyArray<[string, BaseFabricValue]>} The bindings of the
-   * program's imports, in order.
+   * @type {ReadonlyArray<string>} Names of external variables read from the
+   * host `Environment`, in capture slot order.
    */
-  #imports;
+  #externalNames;
 
   /**
    * @type {boolean} Whether the program runs against a value: whether its
@@ -104,14 +114,16 @@ export class PreparedTopLevelProgram {
         + 'emit function and an optional item)');
     }
 
-    const theFunc = /** @type {FlanFunction} */ (func);
-    const path    = program.span?.path ?? null;
+    const theFunc    = /** @type {FlanFunction} */ (func);
+    const translated = translator.translateTopLevelProgram(program, theFunc);
 
-    this.#imports = Object.freeze(translator.importBindingsOf(program));
-    this.#takesItem = (params.length === 2);
-    this.#item      = this.#takesItem ? params[1].name : null;
-    this.#body    = translator.translateExpression(theFunc.expr,
-      theFunc.span?.path ?? path);
+    this.#body          = translated.body;
+    this.#emitSlot      = translated.emitSlot;
+    this.#itemSlot      = translated.itemSlot;
+    this.#frameSize     = translated.frameSize;
+    this.#externalNames = translated.externalNames;
+    this.#takesItem     = (params.length === 2);
+    this.#item          = this.#takesItem ? params[1].name : null;
     Object.freeze(this);
   }
 
@@ -159,13 +171,13 @@ export class PreparedTopLevelProgram {
    * Makes a function which runs the program, any number of times, with an
    * emit function (one for each environment it runs in, the vat's own)
    * calling the given handler with each result as it is produced. Each run
-   * binds the emit function and the item (if the program
-   * has one) and evaluates the program's body: a statement is evaluated when
-   * its turn comes and not before, so what a statement does (printing, say)
-   * happens between the results on either side of it. A statement which
-   * fails throws its runtime error, and the statements after it are not
-   * evaluated. What the handler throws is thrown as it was, and ends the
-   * run.
+   * binds the emit function and the item (if the program has one and it is
+   * not a placeholder) in a fresh activation frame and evaluates the
+   * program's body: a statement is evaluated when its turn comes and not
+   * before, so what a statement does (printing, say) happens between the
+   * results on either side of it. A statement which fails throws its runtime
+   * error, and the statements after it are not evaluated. What the handler
+   * throws is thrown as it was, and ends the run.
    *
    * @param {(value: BaseFabricValue) => void} onResult The handler of the
    *   results.
@@ -193,21 +205,19 @@ export class PreparedTopLevelProgram {
 
       return null;
     };
-    const body      = this.#body;
-    const imports   = this.#imports;
-    const itemName  = this.#item;
-    const takesItem = this.#takesItem;
+    const body          = this.#body;
+    const emitSlot      = this.#emitSlot;
+    const itemSlot      = this.#itemSlot;
+    const frameSize     = this.#frameSize;
+    const externalNames = this.#externalNames;
+    const takesItem     = this.#takesItem;
 
-    // The environment last run in, and it with the imports and then the
-    // emit function bound (the imports around the program's function, its
-    // parameters inside them): a runner is usually run many times in one
-    // environment (once per value read, by `fvi`), and binding a name copies
-    // the environment's bindings, so those bindings are made once per
-    // environment, not once per run.
     /** @type {?Environment} */
-    let lastEnv  = null;
-    /** @type {?Environment} */
-    let withEmit = null;
+    let lastEnv      = null;
+    /** @type {?FabricFunction} */
+    let emit         = null;
+    /** @type {ReadonlyArray<*>} */
+    let rootCaptures = ExecFrame.EMPTY;
 
     return (env, item = null) => {
       if (!(env instanceof Environment)) {
@@ -218,30 +228,40 @@ export class PreparedTopLevelProgram {
       }
 
       if (env !== lastEnv) {
-        let outer = env;
-
-        for (const [name, value] of imports) {
-          outer = outer.with(name, value);
-        }
-
         // The emit function is the vat's own, with the next `iota` of the
         // vat's sequence. One is made for each environment, so each vat
         // the runner runs in has its own. An environment of no vat (which
         // can make no function) gets one from a factory of its own.
         const iotas = env.iotaFactory ?? new IotaFactory();
-        const emit  = new FabricFunction(
+
+        emit = new FabricFunction(
           iotas.makeIota(PreparedTopLevelProgram.#EMIT_IOTA_NAME), 0,
           emitImpl, false, 1);
 
-        lastEnv  = env;
-        withEmit = outer.with(FunctionNode.EMIT_NAME, emit);
+        if (externalNames.length === 0) {
+          rootCaptures = ExecFrame.EMPTY;
+        } else {
+          const caps = new Array(externalNames.length);
+
+          for (let i = 0; i < externalNames.length; i++) {
+            caps[i] = env.rawBindingOf(externalNames[i]);
+          }
+
+          rootCaptures = caps;
+        }
+
+        lastEnv = env;
       }
 
-      let inner = /** @type {Environment} */ (withEmit);
+      const locals = new Array(frameSize);
 
-      if (itemName !== null) {
-        inner = inner.with(itemName, /** @type {BaseFabricValue} */ (item));
+      locals[emitSlot] = emit;
+
+      if (itemSlot >= 0) {
+        locals[itemSlot] = item;
       }
+
+      const frame = new ExecFrame(locals, rootCaptures, env.iotaFactory);
 
       // The run starts at the top of the program, as far as stack traces
       // go (see `Frames`), and leaves the state as it found it.
@@ -252,10 +272,10 @@ export class PreparedTopLevelProgram {
 
       state.top         = null;
       state.callSite    = null;
-      state.iotaFactory = inner.iotaFactory;
+      state.iotaFactory = env.iotaFactory;
 
       try {
-        body.evaluateElseNull(inner);
+        body.evaluateElseNull(frame);
       } catch (e) {
         throw (e instanceof EmitSignal) ? e.thrown : e;
       } finally {

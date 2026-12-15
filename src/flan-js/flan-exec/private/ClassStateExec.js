@@ -1,19 +1,14 @@
 import { FabricUserClass } from '@this/data-model';
 import { FlanInternalError } from '@this/error';
-import { Class } from '@this/flan-ast';
 
 import { Variable } from '#p/Variable';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-
 /** @typedef {import('@this/data-model').FabricUserObject} FabricUserObject */
-
-/** @typedef {import('#p/Environment').Environment} Environment */
-
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
-
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
+/** @typedef {import('#p/LexicalScope').SlotRef} SlotRef */
 /**
  * @typedef {'static'|'instance'|'nested'} StandsIn Where a `StaticRef`
  * stands (see `ClassRefs.staticRefsOf()`): in the static code of the class
@@ -39,10 +34,6 @@ import { Variable } from '#p/Variable';
  *   refuses it, with the error which ends the run, until the class is ready.
  * * In the code of a class inside the referenced one, it is the referenced
  *   class itself, guarded likewise.
- *
- * The parser makes one only where the class has that member, and
- * `ClassChecks` checks one given as data likewise, so that what the target
- * evaluates to is the class, and the member is one it has.
  */
 export class ClassStateExec {
   /** @type {ExpressionExec} The target, which evaluates to the class. */
@@ -54,6 +45,18 @@ export class ClassStateExec {
   /** @type {StandsIn} Where the reference stands (see the class's doc). */
   #standsIn;
 
+  /**
+   * @type {boolean} Whether `this` is in `frame.locals` (rather than
+   * `frame.captures`), used when {@link #standsIn} is not `'nested'`.
+   */
+  #thisFromLocal;
+
+  /**
+   * @type {number} The slot index of `this`, or `-1` when {@link #standsIn}
+   * is `'nested'`.
+   */
+  #thisSlot;
+
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
@@ -64,13 +67,17 @@ export class ClassStateExec {
    * @param {string} member The member's name.
    * @param {StandsIn} standsIn Where the reference stands (see the class's
    *   doc).
+   * @param {?SlotRef} thisRef Resolved slot of `this`, or `null` when
+   *   `standsIn === 'nested'`.
    * @param {?FlanSpan} span The span, or `null` for none.
    */
-  constructor(target, member, standsIn, span) {
-    this.#target   = target;
-    this.#member   = member;
-    this.#standsIn = standsIn;
-    this.#span     = span;
+  constructor(target, member, standsIn, thisRef, span) {
+    this.#target        = target;
+    this.#member        = member;
+    this.#standsIn      = standsIn;
+    this.#thisFromLocal = (thisRef !== null) && (thisRef.kind === 'localValue');
+    this.#thisSlot      = (thisRef === null) ? -1 : thisRef.slot;
+    this.#span          = span;
     Object.freeze(this);
   }
 
@@ -83,13 +90,13 @@ export class ClassStateExec {
    * Evaluates this: the static variable's value (or `null` for `void`, which
    * an optional one may hold), or the static helper function.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} The value, or `null` for `void`.
    * @throws {Error} Thrown if the reference is guarded and the class is not
    *   ready (the error which ends the run).
    */
-  evaluateElseNull(env) {
-    const level = this.#target.evaluateElseNull(env);
+  evaluateElseNull(frame) {
+    const level = this.#target.evaluateElseNull(frame);
 
     if (!(level instanceof FabricUserClass)) {
       throw FlanInternalError.unexpectedState('class reference not a class');
@@ -100,7 +107,9 @@ export class ClassStateExec {
 
     switch (this.#standsIn) {
       case 'static': {
-        const receiver = env.lookup(Class.THIS_NAME);
+        const receiver = this.#thisFromLocal
+          ? frame.locals[this.#thisSlot]
+          : frame.captures[this.#thisSlot];
 
         found = /** @type {FabricUserClass} */ (receiver)
           .partStateElseNull(level, this.#member);
@@ -108,8 +117,9 @@ export class ClassStateExec {
       }
 
       case 'instance': {
-        const obj = /** @type {FabricUserObject} */ (
-          env.lookup(Class.THIS_NAME));
+        const obj = /** @type {FabricUserObject} */ (this.#thisFromLocal
+          ? frame.locals[this.#thisSlot]
+          : frame.captures[this.#thisSlot]);
 
         found = obj.userClass.guardedStateElseNull(level, this.#member);
         break;
