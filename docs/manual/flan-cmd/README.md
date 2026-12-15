@@ -76,7 +76,7 @@ the prelude's imports included, and what its vat
 [global environment](../runtime/README.md#the-global-environment) binds
 nothing, and there is no `it`): the vat's capabilities (its streams,
 `fileSystem`, `terminal`, `vats`, and
-[`debugState`](../runtime/debug-state.md)) and the run's
+[`debugState`](../runtime/debugState.md)) and the run's
 [`args`, `argv`, and `env`](../runtime/args.md):
 
 * `args` is the arguments after the program, each a `string`.
@@ -91,7 +91,7 @@ program's value. What the program prints to `stdout` and `stderr` (see
 prints nothing more. With `--eval`, the program's value, if it has one, is
 printed to `stdout` as the program's own <code>debugState.write(stdout,
 <i>value</i>)</code> would print it with no options (see
-[`debugState`](../runtime/debug-state.md)): an object of a [class the program
+[`debugState`](../runtime/debugState.md)): an object of a [class the program
 defines](../flan/classes.md#output-forms) is printed with its instance
 variables (`#object(P) { x: 1 }`). It is the value of the one expression, or
 of the block's `=>` statement. A block with no `=>` statement, or whose result
@@ -109,7 +109,10 @@ likes. For a program given as `-`, `flan` reads stdin to its end for the
 program's text and then closes it, so `stdin` is
 [closed](../runtime/streams.md#input-streams) from the start: a read of it is
 the error ``Cannot read from `stdin`: it is closed.``, not the end of the
-input.
+input. `flan` writes the program's output in batches, and before each read
+of `stdin`, or of a file the program opens, writes out what it has held
+back, so that a prompt the program writes comes out before the program
+waits for input.
 
 The program opens files through `fileSystem`, the
 [file system](../runtime/file-system.md), which `flan` binds always: to read
@@ -122,6 +125,9 @@ however it ends.
 The program makes vats through `vats`, the [capability to make
 vats](../runtime/vats.md), which `flan` binds always: each runs another
 program in a vat of its own, with only the capabilities it is granted.
+`flan` ends the vats the program made when the program ends, however it
+ends, as the vats a vat made end with it (see
+[ending](../runtime/vats.md#ending)).
 
 The program reaches the controlling terminal through `terminal`, the
 [terminal object](../runtime/terminal.md): whether there is one
@@ -229,7 +235,7 @@ stdin:2:3: Trailing comma not allowed.
 A program given as its AST (text which begins `fval1:`, from a file, stdin,
 or `--eval`) is read as one FVAL1 value, which must be a
 [Flan AST](../flan/ast/from-data.md) whose root is a
-[`Program`](../flan/ast/program.md), as a parse's is, and then runs as the
+[`Program`](../flan/ast/ProgramAst.md), as a parse's is, and then runs as the
 program it was parsed from would,
 `--debug-ast` included. So a program can be parsed once, by any
 implementation, and run by another: `fvi` writes a program's AST with
@@ -266,7 +272,7 @@ stdin@3+7: Index must be an `int`; got a value of type `symbol`.
 
 With `--debug-ast`, `flan` parses the program and writes its AST, the
 [Flan AST types](../flan/ast/README.md) value parsing produces (a
-[`Program`](../flan/ast/program.md)), as one FVAL1 value in the
+[`Program`](../flan/ast/ProgramAst.md)), as one FVAL1 value in the
 [indented form](../formats/fval1/README.md#output-forms), with spans (the
 root's naming the program), and runs nothing. A program that does not parse
 is reported as when running it. The AST leaves out the text of the program's

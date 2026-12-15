@@ -244,9 +244,11 @@ constructor does. `constructor(x, y) {}` makes a `Point` of its arguments.
 @y) ->`, which assigns a parameter straight to an instance variable.) A
 parameter named like an instance variable with an initializer assigns it twice,
 which is an error; an optional one (`?x`, or a keyword parameter `:?x`) is
-that only for an instance variable declared `const ?x`. Any other parameter is
-the constructor's own, as a function's is, and no other declaration in the
-constructor has an instance variable's name.
+that only for an instance variable declared `const ?x`. Since the argument
+assigns the variable, the parameter is read, and is not marked
+[`unused`](./declarations.md#unused-bindings) (the variable may be: `unused
+const x`). Any other parameter is the constructor's own, as a function's is,
+and no other declaration in the constructor has an instance variable's name.
 
 The constructor's body assigns each other instance variable without an
 initializer, <code><i>name</i> = <i>expression</i></code>, exactly once on
@@ -1038,7 +1040,7 @@ class Point {
 
 ## The AST
 
-A class statement is a [`Class`](./ast/class.md) node, among its block's `funcs`
+A class statement is a [`Class`](./ast/ClassAst.md) node, among its block's `funcs`
 as a function statement is. On each side, initializers are sugar for assignments
 in that side's constructor. The making of an object is one function in it, its
 `instanceConstructor`, whose body is each instance variable's initializer, as an

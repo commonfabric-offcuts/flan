@@ -164,6 +164,15 @@ compare), `:<:`, `:<=:`, `:>:`, and `:>=:` say how two values are ordered,
 and so does the universal method
 [`op :<=>:`](#universal-methods) for two values of one type.
 
+A method or comparison which says where one value stands against another,
+in this order or in the [intra-type](#the-intra-type-comparisons) one,
+returns one of three symbols, `@"<"` (before), `@"=="` (equal), or `@">"`
+(after):
+
+```ts
+type Ordering = @"<" | @"==" | @">"
+```
+
 ## The intra-type comparisons
 
 There is a second way to compare two values, for equality and for order,
@@ -692,7 +701,7 @@ does.
 #### Trinary compare operator `x :<=>: y`
 
 ```
-."op :<=>:"(other :: Any) :: Symbol
+."op :<=>:"(other :: Any) :: Ordering
 ```
 
 How the value and _other_ stand in the [order](#order), as a
@@ -720,7 +729,7 @@ of what it yields. (There is no method `op !=`.)
 #### Quaternary compare operators `x <=> y`, `x < y`, and the like
 
 ```
-."op <=>"(other :: Any) :: Symbol | void
+."op <=>"(other :: Any) :: Ordering | void
 ```
 
 How the value and _other_ stand in the [intra-type

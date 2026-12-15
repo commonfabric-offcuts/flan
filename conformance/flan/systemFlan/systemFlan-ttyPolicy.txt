@@ -2,9 +2,9 @@
 # The system Flan module `ttyPolicy` (`src/flan-system/ttyPolicy.flan`):
 # what `fvi` and `flan` decide about an output from the tty options and the
 # facts about the output, as pure functions of two records, run directly
-# through `flan`. The harness puts a copy of the system modules in each
-# case's working directory, as `flan-system/` (see "The harness" in the
-# conformance README). Each command runs, with `flan --eval`, the program
+# through `flan`. The harness puts a copy of the system modules in the
+# working directory of each case file of this area, as `flan-system/` (see
+# "The harness" in the conformance README). Each command runs, with `flan --eval`, the program
 # `compose.txt` makes of the module and a driver: the imports of both
 # first, as a program's imports must be, then the module's text wrapped in a
 # function, `ttyPolicy()`, without its `export`s and with the record of what

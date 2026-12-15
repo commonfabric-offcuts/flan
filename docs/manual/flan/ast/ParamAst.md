@@ -1,0 +1,29 @@
+Flan AST types: `ParamAst`
+==========================
+
+```ts
+type ParamAst = #core.flan.ast.Param@1 {
+  name :: Symbol,
+  kind :: @required | @opt | @rest | @keyword | @optKeyword | @keywordRest,
+  key? :: Symbol, doc? :: String, unused? :: true
+}
+```
+
+`core.flan.ast.Param@1`: a parameter, of a [`Function`](./FunctionAst.md)
+(among its `params`), or the name a [`Try`](./TryAst.md)'s handler binds the
+caught error to (its `catchParam`), which is a `required` one. What a call
+binds it to, by its `kind`, is on the `Function`'s page.
+
+* `name`: the name the parameter binds.
+* `kind`: the parameter's kind. A shorthand, `:k` or `:?k`, is a `@keyword` or
+  `@optKeyword` whose `name` and `key` are the same.
+* `key`: for `@keyword` and `@optKeyword` only, the keyword.
+* `doc`: the text of the parameter's
+  [doc comment](../doc-comments.md#doc-comments). Never on a `Try`'s
+  `catchParam`.
+* `unused`: `true` for a parameter marked
+  [unused](../declarations.md#unused-bindings) (`unused ?x`, `catch (unused
+  e)`), whose name nothing reads.
+
+Its [span](./spans.md) covers its whole form, `?x`, `...xs`, `k: ?v`, `:k`,
+or `...: kws`, but not the word `unused` or a doc comment before it.

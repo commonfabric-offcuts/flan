@@ -18,7 +18,7 @@ inputs:
   scopes:
     description: >-
       The scopes of `scripts/dev-install-deps`, separated by spaces: any of
-      `js`, `sea`, and `rust`.
+      `js`, `sea`, `browser`, and `rust`.
     required: true
   wasm-build:
     description: >-
@@ -65,11 +65,14 @@ runs:
         node-version: ${{ steps.node.outputs.line }}
 
     # What `scripts/dev-install-deps` puts in `out/` (the `npm` trees and the
-    # standalone build's Node) and in Playwright's cache, saved before
-    # anything is built. Keyed on what the installs are made from.
+    # standalone build's Node) and, for the `browser` scope alone, in
+    # Playwright's cache, saved before anything is built. Keyed on what the
+    # installs are made from, and on the scopes.
     - name: Restore the JS dependencies
       id: js-cache
-      if: contains(inputs.scopes, 'js') || contains(inputs.scopes, 'sea')
+      if: >-
+        contains(inputs.scopes, 'js') || contains(inputs.scopes, 'sea')
+        || contains(inputs.scopes, 'browser')
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
@@ -77,7 +80,7 @@ runs:
           out/*/package-lock.json
           out/*/node_modules
           out/node-sea/node-dist
-          ~/.cache/ms-playwright
+          ${{ contains(inputs.scopes, 'browser') && '~/.cache/ms-playwright' || '' }}
         key: js-deps-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.line }}-${{ inputs.scopes }}-${{ hashFiles('src/**/package.json', 'src/**/package-lock.json', 'scripts/lib/*/package.json', 'scripts/lib/*/package-lock.json', 'src/tester/build/make-tree-manifest.js', 'src/tester/build/sea-node.js', 'src/tester/build/SeaNodeRelease.js') }}
         restore-keys: |
           js-deps-${{ runner.os }}-${{ runner.arch }}-node${{ steps.node.outputs.line }}-${{ inputs.scopes }}-
@@ -172,7 +175,8 @@ runs:
 
     - name: Save the JS dependencies
       if: >-
-        (contains(inputs.scopes, 'js') || contains(inputs.scopes, 'sea'))
+        (contains(inputs.scopes, 'js') || contains(inputs.scopes, 'sea')
+          || contains(inputs.scopes, 'browser'))
         && steps.js-cache.outputs.cache-hit != 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
@@ -181,7 +185,7 @@ runs:
           out/*/package-lock.json
           out/*/node_modules
           out/node-sea/node-dist
-          ~/.cache/ms-playwright
+          ${{ contains(inputs.scopes, 'browser') && '~/.cache/ms-playwright' || '' }}
         key: ${{ steps.js-cache.outputs.cache-primary-key }}
 
     - name: Check that networking is denied

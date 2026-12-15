@@ -19,15 +19,15 @@
  * the line has no error, which this script keeps.) Each suppressed category:
  *
  * * `dispatch`: TS2339/TS2551 "Property 'X' does not exist on type 'T'" where
- *   `X` is a member (getter, method, field, or static) of some value class
- *   in one of the {@link VALUE_CLASS_DIRS}, or where `T` is a union or
- *   object type that has an `X` property on some member. This is the
- *   `typeName`-dispatch pattern: the code has checked the type by name and
- *   then uses the subclass's members, which the compiler cannot follow; its
- *   only fix would be a cast. A property that exists on no value class is a
- *   misnamed property and is kept. Also TS2345 where an argument of a
- *   `BaseFabricValue` type is passed where a specific value class is
- *   expected, for the same reason.
+ *   `T` is exactly `BaseFabricValue` and `X` is a member (getter, method,
+ *   field, or static) of some value class in one of the
+ *   {@link VALUE_CLASS_DIRS}. This is the `typeName`-dispatch pattern: the
+ *   code has checked the type by name and then uses the subclass's members,
+ *   which the compiler cannot follow; its only fix would be a cast. A
+ *   property that exists on no value class is a misnamed property and is
+ *   kept, and so is any property on any other type, whatever its name. Also
+ *   TS2345 where an argument of type `BaseFabricValue` (exactly) is passed
+ *   where a specific value class is expected, for the same reason.
  * * `nullability`: TS18046, TS18048, TS2531, TS2532, and TS2488, where a value
  *   is possibly `undefined` or `null` by the compiler's reckoning (a `catch`
  *   binding, `codePointAt()`, a regex `exec()` that always matches) but not by
@@ -159,9 +159,8 @@ function categoryOf(d, valueClasses) {
 
     if (match) {
       const [, name, type] = match;
-      const onUnionMember  = new RegExp(`\\b${name}\\??:`).test(type);
 
-      if (valueClasses.members.has(name) || onUnionMember) {
+      if ((type === 'BaseFabricValue') && valueClasses.members.has(name)) {
         return 'dispatch';
       }
     }
@@ -171,7 +170,7 @@ function categoryOf(d, valueClasses) {
     const match = ARG_REGEX.exec(d.message);
 
     if (match
-        && /\bBaseFabricValue\b/.test(match[1])
+        && (match[1] === 'BaseFabricValue')
         && valueClasses.classes.has(match[2])) {
       return 'dispatch';
     }

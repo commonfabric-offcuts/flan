@@ -3,12 +3,12 @@
 # Checks the system tools described under "Prerequisites" in
 # `docs/development/building.md`, and optionally installs what is missing.
 #
-#     scripts/dev-check-prerequisites [--js] [--sea] [--rust] [--wasm] \
-#         [--install] [--dry-run] [--help]
+#     scripts/dev-check-prerequisites [--js] [--sea] [--browser] [--rust] \
+#         [--wasm] [--install] [--dry-run] [--help]
 #
 # Checks the tools of the given scopes (see "First-time setup" in
 # `docs/development/building.md`), or of every scope if none is given: for
-# `--js` and `--sea`, Node and `npm`; for `--rust`, the `rustup`-managed Rust
+# `--js`, `--sea`, and `--browser`, Node and `npm`; for `--rust`, the `rustup`-managed Rust
 # toolchain, with no Homebrew `rust` formula; for `--wasm`, the Rust toolchain
 # and the `wasm32-wasip2` target, `wasm-tools`, and `wasmtime`. Each tool must
 # be at least the oldest version the project supports (a supported release

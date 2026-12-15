@@ -72,13 +72,13 @@ each argument must be a value. A call with another number of arguments is a
   :: Any) :: Boolean` -- The
   [inter-type equality comparisons](./comparison.md#the-inter-type-equality-comparisons),
   which `:==:` and `:!=:` call.
-* `."infix :<=>:"(a :: Any, b :: Any) :: Symbol`, `."infix :<:"(a :: Any, b
+* `."infix :<=>:"(a :: Any, b :: Any) :: Ordering`, `."infix :<:"(a :: Any, b
   :: Any) :: Boolean`, and likewise `."infix :<=:"`, `."infix :>:"`, and
   `."infix :>=:"`, each `:: Boolean` -- The
   [inter-type ordering comparisons](./comparison.md#the-inter-type-ordering-comparisons),
   which `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:` call.
 * `."infix =="(a :: Any, b :: Any) :: Boolean`, `."infix <=>"(a :: Any, b ::
-  Any) :: Symbol | void`, and likewise `."infix !="`, `."infix <"`, `."infix
+  Any) :: Ordering | void`, and likewise `."infix !="`, `."infix <"`, `."infix
   <="`, `."infix >"`, and `."infix >="`, each `:: Boolean` -- The
   [intra-type comparisons](./comparison.md#the-intra-type-comparisons),
   which `==`, `!=`, `<=>`, `<`, `<=`, `>`, and `>=` call.
@@ -220,7 +220,7 @@ looking up any variable, so what a program binds the name `intrinsics` to
 in an inner scope (or any other name) has no bearing on what the operator
 does. (At a program's top, `intrinsics` is the prelude's, and may not be
 declared again.) In a program's
-[AST](../flan/ast/intrinsics.md), the target of such a call is an
+[AST](../flan/ast/IntrinsicsAst.md), the target of such a call is an
 `Intrinsics` node, which stands for the object itself.
 
 ```console

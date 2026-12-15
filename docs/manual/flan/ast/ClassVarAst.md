@@ -1,17 +1,17 @@
-Flan AST types: `ClassVar`
-==========================
+Flan AST types: `ClassVarAst`
+=============================
 
-```json5
-#core.flan.ast.ClassVar@1 {
+```ts
+type ClassVarAst = #core.flan.ast.ClassVar@1 {
   name :: Symbol, opt? :: true, mutable? :: true, memberClass? :: true,
   unused? :: true, doc? :: String
 }
 ```
 
 `core.flan.ast.ClassVar@1`: an instance variable or a static variable of a
-[`Class`](./class.md) (among its `instanceVars` or its `staticVars`), a
-member class's slot included. It is no expression: it stands only in those
-two fields. Its initializer, if it has one, is no part of it: it is a
+[`Class`](./ClassAst.md) (among its `instanceVars` or its `staticVars`), a
+member class's slot included. Its initializer, if it has one, is no part of
+it: it is a
 `VarSet` of it in the class's `instanceConstructor` or `staticConstructor`
 (see `Class`).
 

@@ -258,7 +258,10 @@ class Point {
 statement, a parameter of any form (`unused ?x`, `unused ...xs`, `unused
 k: v`, `unused :k`, `unused ...: kws`), a catch name, or a class's
 variable, helper function, or member class (`unused static let n`). An
-import has no such mark: one which is not used is removed. `unused` is a
+import has no such mark: one which is not used is removed. A constructor's
+parameter named like an instance variable is read by the assignment it makes
+of the variable (see [classes](./classes.md)), so it has no such mark either;
+the variable may have one. `unused` is a
 [reserved word](./grammar.md#reserved-words).
 
 ## Errors
@@ -322,7 +325,8 @@ are reported.
 * ``Unused import `<name>`: use it, or remove it.`` -- An import which
   nothing reads. Located at the import.
 * ``Cannot mark `<name>` unused: it is used.`` -- A binding marked
-  `unused` which something reads. Located as for an unused one.
+  `unused` which something reads, a constructor's parameter named like an
+  instance variable included. Located as for an unused one.
 * ``Cannot mark anything unused but a definition: a `const`, `let`,
   function, or class statement, a parameter, a catch name, or a class's
   variable, helper function, or member class.`` -- The word `unused` before

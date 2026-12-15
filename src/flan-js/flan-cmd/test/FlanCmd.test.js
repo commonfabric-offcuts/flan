@@ -538,3 +538,101 @@ describe('FlanCmd: the command-line prelude', () => {
     expect(result.stderr).toMatch(/Unbound variable: `dataFormats`\./);
   });
 });
+
+describe('FlanCmd: writing output', () => {
+  /**
+   * Runs, with stdin and the file `in.txt` each giving the bytes of their
+   * text in one read and then none, logging each read and each write in
+   * the order made, and each file opened to write and each close of one.
+   *
+   * @param {Array<string>} args The arguments.
+   * @returns {{ status: number, events: Array<string> }} The status, and the
+   *   log: `read <path> <byte count>` for each read, `<fd>: <text>` for each
+   *   write, and `open <path>` and `close <path>` for each file opened to
+   *   write and each close of one.
+   */
+  function runLogged(args) {
+    const events = [];
+    const status = FlanCmd.run(args, {
+      version:         'test',
+      argv:            ['flan', ...args],
+      isTTY:           false,
+      columns:         null,
+      env:             {},
+      queryBackground: () => null,
+      write:           (fd, text) => events.push(`${fd}: ${text}`),
+      openSource:      (path) => {
+        let bytes = Utf8.encode(`${path} text\n`);
+
+        return {
+          read: (buffer) => {
+            const count = bytes.length;
+
+            buffer.set(bytes);
+            bytes = bytes.subarray(count);
+            events.push(`read ${path} ${count}`);
+            return count;
+          },
+          close: () => null
+        };
+      },
+      openOutput: (path) => {
+        events.push(`open ${path}`);
+
+        return {
+          write:      () => null,
+          writeBytes: () => null,
+          close:      () => events.push(`close ${path}`)
+        };
+      }
+    });
+
+    return { status, events };
+  }
+
+  test('writes what it holds before each read of `stdin`, so that a prompt comes first', () => {
+    expect(runLogged(['--eval', ''
+      + 'stdout.printStr("Name? "); '
+      + 'const name = dataFormats.string.read(stdin); '
+      + 'stdout.printStr(`Hi, ${name}.\\n`); '
+      + 'stdout.printStr("Next? "); '
+      + 'stdin.readAll(); '
+      + 'stdout.printStr("Done.\\n")']))
+      .toStrictEqual({
+        status: 0,
+        events: [
+          '1: Name? ', 'read - 7',
+          '1: Hi, - text.\nNext? ', 'read - 0',
+          '1: Done.\n'
+        ]
+      });
+  });
+
+  test('writes what it holds before each read of a file the program opens', () => {
+    expect(runLogged(['--eval', ''
+      + 'stdout.printStr("Reading. "); '
+      + 'fileSystem.openRead("in.txt").readAll(); '
+      + 'stdout.printStr("Read.\\n")']))
+      .toStrictEqual({
+        status: 0,
+        events: [
+          '1: Reading. ', 'read in.txt 12',
+          'read in.txt 0',
+          '1: Read.\n'
+        ]
+      });
+  });
+
+  test('ends the vats the program made, closing their files, when it ends', () => {
+    const make = 'const v = vats.make(dataFormats.flanCode.parse('
+      + '"fileSystem.openWrite(\\"out.txt\\"); => 1")); '
+      + 'v.init({ :fileSystem }); ';
+
+    for (const end of ['', 'intrinsics.exit.break(3)', '[1][@x]']) {
+      const { events } = runLogged(['--eval', `${make}${end}`]);
+
+      expect(events.filter((e) => /^(open|close) /.test(e)))
+        .toStrictEqual(['open out.txt', 'close out.txt']);
+    }
+  });
+});

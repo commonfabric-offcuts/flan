@@ -1,21 +1,21 @@
-Flan AST types: `Class`
-=======================
+Flan AST types: `ClassAst`
+==========================
 
-```json5
-#core.flan.ast.Class@1 {
-  name? :: Symbol, doc? :: String, final? :: true, superclass :: Any,
-  instanceVars? :: [...ClassVar],
-  instanceConstructor :: Any, instanceMethods? :: [...Any],
-  finalMethods? :: [...Symbol], instanceFuncs? :: [...Any],
-  staticVars? :: [...ClassVar],
-  staticConstructor :: Any, staticMethods? :: [...Any],
-  staticFinalMethods? :: [...Symbol], staticFuncs? :: [...Any],
+```ts
+type ClassAst = #core.flan.ast.Class@1 {
+  name? :: Symbol, doc? :: String, final? :: true, superclass :: ExpressionAst,
+  instanceVars? :: [...ClassVarAst],
+  instanceConstructor :: FunctionAst, instanceMethods? :: [...FunctionAst],
+  finalMethods? :: [...Symbol], instanceFuncs? :: [...FunctionAst],
+  staticVars? :: [...ClassVarAst],
+  staticConstructor :: FunctionAst, staticMethods? :: [...FunctionAst],
+  staticFinalMethods? :: [...Symbol], staticFuncs? :: [...FunctionAst],
   unused? :: true
 }
 ```
 
 `core.flan.ast.Class@1`: a [class](../classes.md). Among a block's `funcs`
-(see [`Block`](./block.md)) it is a class statement, and must have a `name`;
+(see [`Block`](./BlockAst.md)) it is a class statement, and must have a `name`;
 anywhere an expression stands it is a [class
 expression](../classes.md#class-expressions), whose `name` is absent for an
 anonymous class (whose name is `(anonymous)`). A class expression is
@@ -85,14 +85,14 @@ it, and for a class, the superclass's static method bound to the class.
 * `doc`: the text of the class statement's
   [doc comment](../doc-comments.md#doc-comments).
 * `final`: `true`, for a class declared `final`; not present otherwise.
-* `superclass`: an expression, the superclass: for a class with no
-  `extends`, a `VarRef` of `Object`.
-* `instanceVars`: the instance variables, in order, each a
-  [`ClassVar`](./class-var.md), among them (marked `memberClass`) the member
+* `superclass`: the superclass: for a class with no `extends`, a `VarRef` of
+  `Object`.
+* `instanceVars`: the [instance variables](./ClassVarAst.md), in order, among
+  them (marked `memberClass`) the member
   classes' slots, which `instanceConstructor` assigns. Not present if there
   are none. (A `let ?x` without an initializer has the
   initializer `void`, an empty `Block`, as a local `let ?x` does.)
-* `instanceConstructor`: a `Function` with no `name`, the constructor, which
+* `instanceConstructor`: the constructor, with no `name`, which
   assigns each of `instanceVars` (an instance variable's initializer is a
   `VarSet` of it there, as is the assignment a parameter named like it makes
   in the text, and a member class's making is a `VarSet` of its slot whose
@@ -103,28 +103,28 @@ it, and for a class, the superclass's static method bound to the class.
   `staticConstructor`) is under the constructor's rules, its own static
   helper functions, `this`, and name included among what it may not use.
   Every class has one.
-* `instanceMethods`: `Function`s, each with a `name`, the public methods. Not
-  present if there are none.
+* `instanceMethods`: the public methods, each with a `name`. Not present if
+  there are none.
 * `finalMethods`: the names of the `instanceMethods` declared `final`, which
   no class under it may define. Not present if there are none.
-* `instanceFuncs`: `Function`s, each with a `name`, the helper functions. Not
-  present if there are none.
+* `instanceFuncs`: the helper functions, each with a `name`. Not present if
+  there are none.
 * `staticVars`: the static variables, in order, each as in `instanceVars`,
   among them (marked `memberClass`) the static member classes' slots. Not
   present if there are none.
-* `staticConstructor`: a `Function` with no `name` and no `params`, the
-  class's static initialization, which assigns each of `staticVars` (a
+* `staticConstructor`: the class's static initialization, with no `name` and
+  no `params`, which assigns each of `staticVars` (a
   static variable's initializer is a `VarSet` of it there, and a static
   member class's making a `VarSet` of its slot whose `expr` is the `Class`,
   under the same rules as a member class's in `instanceConstructor`). Every
   class has one; its `expr` is an empty `Block` if there is nothing to
   run.
-* `staticMethods`: `Function`s, each with a `name`, the static methods. Not
-  present if there are none.
+* `staticMethods`: the static methods, each with a `name`. Not present if
+  there are none.
 * `staticFinalMethods`: the names of the `staticMethods` declared `final`.
   Not present if there are none.
-* `staticFuncs`: `Function`s, each with a `name`, the static helper
-  functions. Not present if there are none.
+* `staticFuncs`: the static helper functions, each with a `name`. Not present
+  if there are none.
 * `unused`: `true` for a class statement marked
   [unused](../declarations.md#unused-bindings), whose name nothing reads.
   Only a `Class` with a `name` may have it.
@@ -151,7 +151,7 @@ class's `name` where that refers to this class (no node between declares the
 name anew), is a [class-side
 reference](../classes.md#class-side-references) to a method of the class
 object, called as any call is. A read of the class's private static state is
-a [`StaticRef`](./static-ref.md) whose `target` is such a `VarRef`, and a call of
+a [`StaticRef`](./StaticRefAst.md) whose `target` is such a `VarRef`, and a call of
 a static helper function is a `Call` of `op ()` on one: the
 parser writes these where its resolution of the text (see the
 [classes](../classes.md#class-side-references) page) reaches the class's

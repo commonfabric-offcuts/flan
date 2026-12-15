@@ -24,7 +24,9 @@ its I/O as arguments, so the tools run in the browser tests too.
   locations of a program's spans and a runtime error's located message
   (`SpanLocations`); the check that every variable a program mentions is
   bound (`ProgramChecks`); and an exit with a status (`Exit`).
-* Output batching (`OutputBuffer`).
+* Output batching (`OutputBuffer`), and what a tool grants a program beyond
+  its streams (`HostGrants`): its `stdin`, and the file opener of its
+  `fileSystem`, each writing out the output the tool holds before each read.
 * The terminal background query's replies (`TerminalReply`, which says what
   to send and parses what comes back) and `ColorMode`, which parses the
   reply and judges a background light or dark (by `@this/std-tty`'s

@@ -105,14 +105,14 @@ function codeSpan(text) {
 }
 
 /**
- * The type a payload field's kind is written as in the docs: the class
- * name of its values, after `::` (see the documentation guidelines' type
- * requirements).
+ * The type a payload field's kind is written as in the docs, after `::`:
+ * the class name of its values, or for a span the type `Span` the manual
+ * declares (see the documentation guidelines' type requirements).
  */
 const TYPE_NAMES = Object.freeze(new Map([
   ['boolean', 'Boolean'],
   ['int',     'Int'],
-  ['span',    'Record'],
+  ['span',    'Span'],
   ['string',  'String'],
   ['symbol',  'Symbol'],
   ['symbols', '[...Symbol]'],

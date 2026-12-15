@@ -93,6 +93,27 @@ $ flan prog.flan < bytes.txt
 --
 
 #
+# What the program has printed is written out before each read of `stdin`,
+# so that a prompt comes out before the program waits for its answer. Here
+# stdin is a named pipe which the reader of the output writes the answer
+# to only once it has seen the prompt, giving up after five seconds.
+#
+
+prompt.flan:
+import { string } from core:dataFormats
+
+stdout.printStr("Name? ")
+const name = string.read(stdin)
+stdout.printStr(`Hi, ${name}.\n`)
+--
+
+$ mkfifo answer; flan prompt.flan 0<>answer \
+  | (read -r -t 5 -d ' ' prompt; echo "saw: $prompt"; echo Dan 1<>answer; cat)
+saw: Name?
+Hi, Dan.
+--
+
+#
 # A program read from stdin (`-`) has read it to its end, and closed it, so
 # `stdin` is closed from the start: a read of it is an error, not the end of
 # the input. Its `isTerminal` still answers, and closing it again is fine.

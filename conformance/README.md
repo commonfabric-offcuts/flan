@@ -282,10 +282,10 @@ language must implement alike:
 
 * Each case file gets a fresh temporary directory as the working directory,
   holding its file sections by name, so that `< value.fval` and
-  `--read-from=value.fval` find them, and a copy of the system Flan modules
+  `--read-from=value.fval` find them. A case file of the area
+  `flan/systemFlan/` also gets a copy of the system Flan modules there
   (`src/flan-system/`, the same for every implementation), as
-  `flan-system/`, so that a case can run a module's functions through
-  `flan` (`flan/systemFlan/`).
+  `flan-system/`, so that it can run a module's functions through `flan`.
 * The command line runs as `bash -c`, with `set -o pipefail` in effect, so
   that a pipeline such as `fvi ... | quote` reports `fvi`'s failure rather
   than `quote`'s success.

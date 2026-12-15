@@ -4,7 +4,7 @@ import {
   WriteFormat
 } from '@this/cli-common';
 import {
-  FabricFileSystem, FabricString, FlanAstError, FlanError,
+  FabricFileSystem, FabricString, FabricVats, FlanAstError, FlanError,
   FlanRuntimeError, FlanSyntaxError, FlanAst, FlanParser, Fval1Parser,
   PrintFormat, StandardImports, TextPrintSink, ValuePrinter, Vat, VatMaker
 } from '@this/flan';
@@ -89,7 +89,8 @@ failed as it ran; 2 for a usage error.`;
 
   /**
    * Runs the tool, writing through a buffer which holds stdout's text until
-   * it is full or something else is written, and is flushed at the end.
+   * it is full, something else is written, or stdin or a file is read, and
+   * is flushed at the end.
    *
    * @param {Array<string>} args The command-line arguments.
    * @param {object} io The I/O environment (see `FlanCmd.run()`).
@@ -118,7 +119,8 @@ failed as it ran; 2 for a usage error.`;
       : undefined;
 
     try {
-      return FlanRunner.#run(args, Object.freeze({ ...io, write, writeBytes }));
+      return FlanRunner.#run(args, Object.freeze({ ...io, write, writeBytes }),
+        () => buffer.flush());
     } finally {
       buffer.flush();
     }
@@ -307,11 +309,14 @@ failed as it ran; 2 for a usage error.`;
    *
    * @param {Array<string>} args The command-line arguments.
    * @param {object} io The I/O environment, writing through the buffer.
+   * @param {() => void} flush Function that writes out what the buffer
+   *   holds, which the program's `stdin` and the files its `fileSystem`
+   *   opens call before each read.
    * @returns {number} The exit status: `0`, or what the program gave
    *   `exit.break(...)`.
    * @throws {Exit} Thrown to end the run with any other status.
    */
-  static #run(args, io) {
+  static #run(args, io, flush) {
     const { debugAst, docs, evaluate, tty, rest } =
       FlanRunner.#parseArgs(args, io);
 
@@ -321,7 +326,7 @@ failed as it ran; 2 for a usage error.`;
     const streamStyles    = debugAst
       ? null
       : StreamStyles.forIo(tty, io, queryBackground);
-    const stdin           = HostGrants.stdinOf(io);
+    const stdin           = HostGrants.stdinOf(io, flush);
     const { text, name }  =
       FlanRunner.#programOf(rest[0], evaluate, io, stdin);
     const isAst           = FlanRunner.#AST_REGEX.test(text);
@@ -337,7 +342,7 @@ failed as it ran; 2 for a usage error.`;
       stdout,
       stderr:     FlanRunner.#sinkFor(2, io, styles),
       stdin,
-      fileSystem: HostGrants.fileOpenerOf(io),
+      fileSystem: HostGrants.fileOpenerOf(io, flush),
       vats:       VatMaker.STANDARD,
       terminal:   io.terminal ?? null,
       debugState: true,
@@ -424,10 +429,12 @@ failed as it ran; 2 for a usage error.`;
     // shows its state (the host's own rendering, as tooling, may): the
     // expression's, or the block's (its `=>` result). A program run from a
     // file prints only what it prints itself.
-    // The files the program opened and left open are closed when it ends,
-    // however it ends. A call of `exit.break(...)` ends it at once, with the
-    // status given (and prints no value).
+    // The vat releases what it holds when the program ends, however it
+    // ends, as any vat does: the files the program opened and left open are
+    // closed, and the vats it made end. A call of `exit.break(...)` ends it
+    // at once, with the status given (and prints no value).
     const fileSystem = vat.capabilityElseNull('fileSystem');
+    const vats       = vat.capabilityElseNull('vats');
 
     try {
       const value = FlanRunner.#evaluate(prepared, vat, program);
@@ -450,6 +457,10 @@ failed as it ran; 2 for a usage error.`;
 
       if (fileSystem instanceof FabricFileSystem) {
         fileSystem.closeAll();
+      }
+
+      if (vats instanceof FabricVats) {
+        vats.endAll();
       }
     }
 

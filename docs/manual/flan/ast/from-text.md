@@ -5,7 +5,7 @@ Each form of the [grammar](../grammar.md#grammar) parses to nodes as follows.
 The [desugaring](../desugaring.md) page collects the same transformations by the
 methods and intrinsics each form calls. In the shapes written out below,
 <code>Call { target: <i>t</i>, name: <i>n</i>, args: <i>a</i> }</code> stands
-for the `Call` whose `message` is the [`Message`](./message.md)
+for the `Call` whose `message` is the [`Message`](./MessageAst.md)
 <code>{ name: <i>n</i>, args: <i>a</i> }</code>, as the form of a call whose
 shape is known as written has it, and a call written
 <code><i>t</i>.<i>n</i>(<i>a</i>)</code> for the same.
@@ -182,7 +182,7 @@ shape is known as written has it, and a call written
   <code>super(<i>args</i>)</code> is a `SuperConstruct` (spanning from the
   word), whose `args` and `keywords` are the expressions a call of the same
   arguments, its message made as it runs, would have (see
-  [`Call`](./call.md#calls-whose-message-is-made-as-they-run)), and <code>super.<i>name</i></code> and
+  [`Call`](./CallAst.md#calls-whose-message-is-made-as-they-run)), and <code>super.<i>name</i></code> and
   <code>super.<i>name</i>(<i>args</i>)</code> the getter call and method
   call on a `Super` (spanning the word).
 * An `if` is an `If`, its test the parenthesized expression, `then` its
@@ -251,18 +251,18 @@ shape is known as written has it, and a call written
 * A literal with no expression, spread, `delete` entry, or run of holes counted
   by an expression anywhere in it is a `Literal` holding its value, even if it
   is a compound literal. A pickle literal with any of them is a `Call` of the
-  intrinsics object's method `pickle`, as in [`Call`](./call.md); and an array or record
+  intrinsics object's method `pickle`, as in [`Call`](./CallAst.md); and an array or record
   literal with any of them is the calls it desugars to, as [below](#arrays).
 * A [message](../../data-model/message.md#flan-syntax) is never a `Literal`.
   One whose name is a `memberName` and whose arguments are plain is a
-  [`Message`](./message.md), with the message's span, from its `#` through
+  [`Message`](./MessageAst.md), with the message's span, from its `#` through
   its `)`: `#.m(1, k: x)` is `Message { name: @m, args: [Literal 1],
   keywords: [@k, VarRef x] }`. Any other is a `Call` of the intrinsics
   object's method `message`, with the message's span: its `args` are its
   name (a `Literal` of the `symbol`, or the expression in parentheses), then
   the node of its positional arguments, and then, if it has keyword
   arguments, the node of those, each made from the arguments as a call's
-  message made as it runs has them (see [calls whose message is made as they run](./call.md#calls-whose-message-is-made-as-they-run)), with the
+  message made as it runs has them (see [calls whose message is made as they run](./CallAst.md#calls-whose-message-is-made-as-they-run)), with the
   argument list's span. So `#.m(...xs)` is `intrinsics.message(@m,
   intrinsics."infix as"(xs, intrinsics.Array))`.
 * <code><i>target</i>(&#42;<i>message</i>)</code> is a `Call` whose
@@ -297,13 +297,13 @@ shape is known as written has it, and a call written
 * Each getter call, method call, bracket form, and call, each prefix
   operator, and each comparison, arithmetic, bitwise, and coercion
   operator,
-  is a `Call`, as in [`Call`](./call.md), whose message is a `Message` with its
+  is a `Call`, as in [`Call`](./CallAst.md), whose message is a `Message` with its
   plain keyword arguments, if any, as its `keywords`; except that a method
   call or a call with an argument written with `...` or `?`, or with a
   keyword argument written with `?` (`k: ?e`, `:?k`), a computed keyword
   (`(k): e`), or a keyword spread (`...: e`), has a message made as it
   runs, as in [calls whose message is made as they
-  run](./call.md#calls-whose-message-is-made-as-they-run). A bracket form's
+  run](./CallAst.md#calls-whose-message-is-made-as-they-run). A bracket form's
   `Call` names `op []`, wherever the form stands. A slice
   form's `Call` names `op [..]` (`..`) or `op [..!]` (`..!`), with the start
   and the end as its `args`, the start alone where no end is written, and a
@@ -334,7 +334,7 @@ text:
 | literal elements and runs of holes counted by a number | a `Literal` of the array they make       |
 | other elements, `e1, e2`                             | the elements                               |
 | a spread, `...e`                                     | `intrinsics."infix as"(e, intrinsics.Array)` |
-| an optional element, `?e`                            | the `Block` of an [optional argument](./call.md#calls-whose-message-is-made-as-they-run) of `e` |
+| an optional element, `?e`                            | the `Block` of an [optional argument](./CallAst.md#calls-whose-message-is-made-as-they-run) of `e` |
 | a run of holes counted by an expression, `hole * e`  | `intrinsics.emptyArray(e)`                 |
 | indexed entries with values, `i1: v1, (i2): v2`      | the indices and values, `i1, v1, i2, v2`   |
 | indexed entries of `hole`, `i1: hole, (i2): hole`    | the indices, `i1, i2`                      |
@@ -350,7 +350,7 @@ indexed entries with values a `Call` of `with` with their indices and
 values, each stretch of indexed `hole` entries a `Call` of `without` with
 their indices, and each indexed entry with an optional value a `Call` of
 `with` of its own, its message made as it runs, whose arguments are its index and its value as an
-[optional argument](./call.md#calls-whose-message-is-made-as-they-run) (so `with` of the index alone, which sets
+[optional argument](./CallAst.md#calls-whose-message-is-made-as-they-run) (so `with` of the index alone, which sets
 nothing, where the value produces `void`), on the chain so far, left to right. A
 literal whose first piece is an indexed entry starts from the empty array,
 `[]`. One piece which is neither a spread nor an indexed entry is the
@@ -426,7 +426,7 @@ itself.
 An optional entry, `k: ?e`, is a `Call` of `with` of its own, its message
 made as it runs, on the
 chain so far, whose arguments are the key and `e` as an
-[optional argument](./call.md#calls-whose-message-is-made-as-they-run): <code>with(@k, <i>the value</i>)</code> where `e`
+[optional argument](./CallAst.md#calls-whose-message-is-made-as-they-run): <code>with(@k, <i>the value</i>)</code> where `e`
 produces a value, and `with(@k)`, the key alone, where it produces `void`, which
 records' `with` takes as laying nothing. So an omitted entry removes
 nothing: an earlier entry or spread's property of the same key stays. The

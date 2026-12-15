@@ -3,7 +3,8 @@
 # Imports the `labs` conformance fixtures and regenerates the case areas
 # derived from them. See `docs/development/building.md`.
 #
-#     scripts/dev-sync-labs-fixtures [--labs=<dir>] [--ref=<git-ref>]
+#     scripts/dev-sync-labs-fixtures [--labs=<dir>] \
+#         [--ref=<git-ref> | --recorded]
 #
 # Copies the FVJ1 and hash conformance fixtures from a committed state of the
 # sibling `labs` checkout (by default `../labs` beside this project's top-level
@@ -14,6 +15,11 @@
 # the converters, against a fresh `--js` build. Fetch `labs` first if the
 # intent is to import its latest. A second run at the same ref changes
 # nothing. `src/tester/conformance/sync-labs-fixtures.js` does the work.
+#
+# `--recorded` reads the `labs` commit that `provenance.json` records (which
+# the checkout must have), and records the ref that it names again: a run
+# that changes nothing unless the importers' output has changed, as
+# `scripts/dev-check --full` and CI run it.
 #
 # Reaches no network: it reads `labs` with local `git` commands only (never a
 # fetch), and the build checks its own dependencies.
@@ -29,12 +35,14 @@
 #
 
 labsDir=''
-ref='origin/main'
+refArg=''
+doRecorded=0
 
 for arg in "$@"; do
     case "${arg}" in
-        --labs=*) labsDir="${arg#--labs=}" ;;
-        --ref=*)  ref="${arg#--ref=}" ;;
+        --labs=*)   labsDir="${arg#--labs=}" ;;
+        --ref=*)    refArg="${arg}" ;;
+        --recorded) doRecorded=1 ;;
         --help|-h)
             sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
@@ -45,6 +53,16 @@ for arg in "$@"; do
             ;;
     esac
 done
+
+if (( doRecorded )); then
+    if [[ ${refArg} != '' ]]; then
+        echo 'Only one of `--ref` and `--recorded` at a time.' 1>&2
+        exit 2
+    fi
+    refArg='--recorded'
+elif [[ ${refArg} == '' ]]; then
+    refArg='--ref=origin/main'
+fi
 
 if [[ ${labsDir} == '' ]]; then
     labsDir="$(default-labs-dir)"
@@ -66,7 +84,7 @@ labsDir="$(cd "${labsDir}" && pwd)"
 
 echo '=== Syncing labs fixtures'
 node "${outDir}/tester/conformance/sync-labs-fixtures.js" \
-    "--labs=${labsDir}" "--ref=${ref}" \
+    "--labs=${labsDir}" "${refArg}" \
     "--fvi=${outDir}/flan-js/bin/fvi.js" \
     "${projectDir}/conformance" \
 || exit "$?"
