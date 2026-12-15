@@ -1125,8 +1125,9 @@ against each value and writing each result compact (`fvi-fval1-compact`) or
 indented (`fvi-fval1-indented`), each made whole and then written, and the
 same written as it is made (`--incremental-writes=on`; `fvi-incremental-compact`
 and `fvi-incremental-indented`, named apart so that a `--warm` or `--only` of
-`fval1-` does not run them beside the others), timing all of `fvi`'s work but
-the system calls.
+`fval1-` does not run them beside the others), and each written compact and
+styled, in color, as `fvi` writes to a terminal (`fvi-styled-compact`),
+timing all of `fvi`'s work but the system calls.
 Hashing with `.hash(@fid1)` (`@this/hash-fid1`, as `hash-fid1`) is another, timed
 over the values read back from compact FVAL1 (whose megabytes it reports),
 each value of a stream hashed on its own, as `fvi` hashes them; and hashing
@@ -1187,6 +1188,12 @@ last key's value (`record-equals`); and reading, writing, and hashing one
 record of 2^14, 2^16, and 2^20 properties, so that the scaling shows
 (`record-large-read-fval1`, `record-large-write-fval1`, and
 `record-large-hash`).
+Crossing a value from one vat into another (`@this/flan-exec`'s `VatSides`,
+as `vat-cross`) is another: an array of a thousand records, and arrays nested
+500 deep, each holding nothing identity-bearing (`data-wide`, `data-deep`) or
+an `iota` in each record or at the bottom (`identity-wide`,
+`identity-deep`), crossed again and again, as a value crossing into a vat
+more than once is.
 Hashing is another: SHA-256 by each implementation `@this/sha256` selects
 among (<code>sha256-node-<i>operation</i></code> and
 <code>sha256-noble-<i>operation</i></code>, skipped with the reason where it is

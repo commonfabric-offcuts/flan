@@ -303,3 +303,66 @@ describe('PrintFormat#withState()', () => {
       /** @type {*} */ ('yes'))).toThrow(FlanArgError);
   });
 });
+
+describe('PrintFormat#sameAs()', () => {
+  test('is `true` for two formats made from the same options', () => {
+    const options = Fval1Parser.parseOne(
+      '{ format: @fval1, layout: @compact, width: 40 }');
+    const one = PrintFormat.fromOptions(options, null, 'print');
+    const two = PrintFormat.fromOptions(options, null, 'print');
+
+    expect(one).not.toBe(two);
+    expect(one.sameAs(two)).toBe(true);
+    expect(one.sameAs(one)).toBe(true);
+  });
+
+  test('is `true` for two formats styled by the very same palette', () => {
+    const palette = Fval1Parser.parseOne('{ string: @red }');
+    const one     = new PrintFormat(PrintFormat.FVAL1, true, false,
+      new PrintStyle(palette));
+    const two     = new PrintFormat(PrintFormat.FVAL1, true, false,
+      new PrintStyle(palette));
+
+    expect(one.sameAs(two)).toBe(true);
+  });
+
+  test('is `false` for two formats styled by palettes which are only equal', () => {
+    const text = '{ string: @red }';
+    const one  = new PrintFormat(PrintFormat.FVAL1, true, false,
+      new PrintStyle(Fval1Parser.parseOne(text)));
+    const two  = new PrintFormat(PrintFormat.FVAL1, true, false,
+      new PrintStyle(Fval1Parser.parseOne(text)));
+
+    expect(one.sameAs(two)).toBe(false);
+  });
+
+  test.each`
+    text
+    ${'{ format: @json }'}
+    ${'{ layout: @compact }'}
+    ${'{ indent: 4 }'}
+    ${'{ format: @fval1, prefixed: true }'}
+    ${'{ width: 40 }'}
+    ${'{ incrementalWrites: true }'}
+    ${'{ palette: {} }'}
+  `('is `false` against the default for $text', ({ text }) => {
+    const base = from('{}');
+
+    expect(from(text).sameAs(base)).toBe(false);
+    expect(base.sameAs(from(text))).toBe(false);
+  });
+
+  test('is `false` for a format and itself showing state', () => {
+    const format = from('{}');
+
+    expect(format.sameAs(format.withState())).toBe(false);
+  });
+
+  test('is `false` for formats which differ in the style options given', () => {
+    const given = from('{ width: @none }');
+    const not   = from('{}');
+
+    expect(given.width).toBe(not.width);
+    expect(given.sameAs(not)).toBe(false);
+  });
+});

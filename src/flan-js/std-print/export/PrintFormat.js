@@ -203,6 +203,42 @@ export class PrintFormat {
   }
 
   /**
+   * Tells whether this format is the same as another in every part: the
+   * format, the layout and its indentation, the prefix, the width, the
+   * writing as made, the state shown, and the style options not given, and
+   * either no style for both or a style of the very same palette record
+   * for both (two palettes which are only equal count as different). Two
+   * such formats print alike, so that a printer made for one serves the
+   * other.
+   *
+   * @param {PrintFormat} other The other format.
+   * @returns {boolean} `true` iff the two are the same.
+   */
+  sameAs(other) {
+    if (this === other) {
+      return true;
+    }
+
+    const style            = this.#style;
+    const otherStyle       = other.#style;
+    const unspecified      = this.#unspecified;
+    const otherUnspecified = other.#unspecified;
+
+    return (this.#format === other.#format)
+      && (this.#indented === other.#indented)
+      && (this.#prefixed === other.#prefixed)
+      && (this.#indent === other.#indent)
+      && (this.#width === other.#width)
+      && (this.#incrementalWrites === other.#incrementalWrites)
+      && (this.#showsState === other.#showsState)
+      && ((style === otherStyle)
+        || ((style !== null) && (otherStyle !== null)
+          && (style.palette === otherStyle.palette)))
+      && (unspecified.length === otherUnspecified.length)
+      && unspecified.every((k, i) => k === otherUnspecified[i]);
+  }
+
+  /**
    * Gets this format with a host's defaults filled in for the style options
    * the options did not give: the palette's style, and the width. What the
    * options gave stays as it is. This is how a host prints what a program

@@ -36,7 +36,7 @@ passes on, and, for itself alone:
   program is not granted.
 ---
 
-import { dataFormats } from core:
+import { flanCode, fval1, fvj1, json, jsonc, string } from core:dataFormats
 import { messageOf } from core:errors
 import {
   inputErrorLine, programLocationOf, runErrorLine, unboundHintOf
@@ -49,6 +49,14 @@ user's program.
 const OWN_KEYS = [
   @options, @openResultFile, @noteCurrentSourceFile, @vats
 ]
+
+---
+The data formats a source may be read in (those `--read-format` names), by
+name. They are imported from `core:dataFormats` by name, and not as the
+naked `core:`'s `dataFormats`, since an import from the naked `core:` makes
+every `core:` module in this vat, of which this program uses none.
+---
+const READ_FORMATS = { :flanCode, :fval1, :fvj1, :json, :jsonc, :string }
 
 ---
 The tag of the problem of a call of a vat which has ended.
@@ -105,7 +113,7 @@ fn main(
   error, which is located in it.
   ---
   fn parse() => try {
-    => dataFormats[@flanCode].parse(source[@text], form: @topLevel,
+    => flanCode.parse(source[@text], form: @topLevel,
       path: source[@path], item: ?(noRead ? void : item),
       prelude: ?source[@prelude])
   } catch (e) {
@@ -219,7 +227,7 @@ fn main(
   ) {
     const name       = src[@name]
     const readFormat = options[@readFormat]
-    const format     = dataFormats[readFormat[@format]]
+    const format     = READ_FORMATS[readFormat[@format]]
     const ?split     = readFormat[@split]
 
     grant[@noteCurrentSourceFile](name)
