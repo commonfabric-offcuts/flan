@@ -14,6 +14,10 @@ rather than in either. Each file is one **module**,
 * `fviOptions.flan` -- `fvi`'s command line as data: the description of its
   options which `core:options`' `parse()` takes, which `fvi` parses its
   arguments by.
+* `moduleErrors.flan` -- The errors a module throws for its caller:
+  `raise()`, which throws a problem located at the call into the module
+  which calls it, as a built-in function's error is located at its call;
+  the modules in `core/` throw their problems with it.
 * `ttyPolicy.flan` -- What `fvi` and `flan` decide about an output from the
   tty options and the facts about the output: whether it is treated as a
   terminal, its width, whether results are written as they are made, the
@@ -21,9 +25,10 @@ rather than in either. Each file is one **module**,
   terminal's background color, which the caller asks for).
 
 The modules here are internal: each, <code><i>name</i>.flan</code>, is the
-import source <code>sys:<i>name</i></code>, which only system Flan (the
-programs here, which the implementation runs in vats of system Flan, and
-the implementation itself) imports; no user program can (see "`sys:`" in
+import source <code>sys:<i>name</i></code>, which only system Flan imports
+(the modules here, those in `core/` included; the programs, which the
+implementation runs in vats of system Flan; and the implementation
+itself); no user program can (see "`sys:`" in
 [`docs/manual/runtime/imports.md`](../../docs/manual/runtime/imports.md#sys)).
 Those in `core/` are public: each,
 <code>core/<i>name</i>.flan</code>, gives the import source
@@ -71,18 +76,22 @@ Whether a color is light.
 export fn isLight(color) => tty.modeOf(color) == @light
 ```
 
-A module names nothing from
-outside itself but what it imports (a program's global environment binds
-no names), and may import only from the built-in members of the `core:`
-sources (`import { tty } from core:`, say; a module of a source with
-built-in members reaches them by importing its own source), never from a
-module in `core/` or from `sys:`, and is granted nothing, so its functions
-are pure functions of their arguments, and a module needs no capabilities.
-Loading a module which names anything else, or imports from another
-source, is an error. A module does not use its intrinsics' `iota()` or
-`exit`: it is prepared once for every vat, with the standard intrinsics,
-which have neither. (What it makes as it runs, its functions and classes,
-is the vat's own all the same.)
+A module names nothing from outside itself but what it imports (a
+program's global environment binds no names), and is granted nothing, so
+its functions are pure functions of their arguments, and a module needs no
+capabilities. It may import from every `core:` source and every `sys:`
+one, in any vat: their built-in members, and what the other modules
+export. A module of a source with built-in members reaches them by
+importing its own source (`import { tty } from core:`, say), which gives it
+those alone, not its own exports. A module whose import names what another
+module exports is evaluated after that one, which a vat evaluates once, the
+first time a program or a module needs it; the imports of modules may not
+form a cycle (a module importing from one which imports from it, say).
+Loading a module which names anything else, imports from another source,
+or is in a cycle of imports, is an error. A module does not use its
+intrinsics' `iota()` or `exit`: it is prepared once for every vat, with
+the standard intrinsics, which have neither. (What it makes as it runs,
+its functions and classes, is the vat's own all the same.)
 
 
 ## Programs
