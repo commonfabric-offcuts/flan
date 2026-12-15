@@ -14,6 +14,11 @@ $ fvi --no-read --write-format=compact 'import { Iota, OutputStream } from core:
 [true,true,false,true,true,true,true]
 --
 
+# An `iota` is not an object: `Iota` is directly under `Any`.
+$ fvi --no-read --write-format=compact 'import { Iota } from core:base; [intrinsics.iota() instanceof Any, intrinsics.iota() instanceof Object, stdout.iota instanceof Value, stdout.iota instanceof Iota]'
+[true,false,false,true]
+--
+
 #
 # A class is an object, and an instance of `Class`.
 #

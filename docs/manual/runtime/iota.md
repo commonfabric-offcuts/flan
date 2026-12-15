@@ -23,9 +23,10 @@ bearing on equality or on [hashing](../data-model/hashing.md#the-flan-algorithm)
 
 ## Methods
 
-An `iota` is of the [class](./class.md) `Iota`, which is under `Object`,
-and has the [universal methods](../data-model/README.md#universal-methods)
-and these:
+An `iota` is of the [class](./class.md) `Iota`, which is directly under
+`Any`, beside `Value` and `Object` (an `iota` is not an object), and has
+the [universal methods](../data-model/README.md#universal-methods) and
+these:
 
 * `.iota :: Iota` -- The `iota` itself: an `iota` is its own identity.
 * `.sequence :: Int` -- The [sequence number](#sequence-numbers): `0` or

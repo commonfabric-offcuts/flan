@@ -33,7 +33,9 @@ Every object is of a **class**, as every value is, and an object's class is
 not its type: a [function](./function.md) and a [stream](./streams.md) are
 both of type `object`, and `.type` does not tell them apart;
 [`.class`](#methods) does. A class is itself an object (see
-[classes](./class.md)). The classes of objects are under `Object`, and are
+[classes](./class.md)). The classes of objects, and only they, are under
+`Object`, so <code><i>x</i> instanceof Object</code> holds of every object
+and of nothing else (not of an `iota`: `Iota` is beside `Object`). They are
 these, each by name in [`core:base`](./imports.md#core):
 
 * `Function` -- A [function](./function.md).
