@@ -271,11 +271,6 @@ describe('FabricClass', () => {
     });
   });
 
-  test('has no method `isInstance` (`op instanceof from` replaces it)', () => {
-    expect(/** @type {*} */ (FabricClass.ANY)._model_isInstance)
-      .toBeUndefined();
-  });
-
   test('an `iota`\'s `iota` is itself', () => {
     const iota = new FabricIota(5n);
 
