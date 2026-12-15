@@ -7,46 +7,53 @@ files, powered by [`../tree-sitter-flan/`](../tree-sitter-flan/).
 
 ## Installing locally as a Dev Extension
 
-Zed fetches and compiles Tree-sitter grammars via Git from the `repository` and
-`rev` fields in `extension.toml`. To install from a local checkout (including
-unmerged branches or local grammar edits) without dirtying the source tree:
+Do **not** install `editors/zed/` directly as a Zed dev extension. In keeping
+with the project's
+[build philosophy](../../docs/development/building.md#philosophy), the source
+tree contains only hand-written files (no generated parser and no
+`extension.toml`), and pointing Zed at `editors/zed/` would also let Zed write
+its compiled `grammars/` cache into the source tree. Always stage and install
+from `out/zed-flan/` instead.
 
-1. Stage the dev extension into `out/zed-flan/`:
+### Prerequisites
+
+* `tree-sitter` CLI (and Node.js, to generate the parser into `out/`).
+* `git` (for the local grammar snapshot that Zed fetches from).
+* Zed (which downloads `wasi-sdk` automatically on first build if needed).
+
+### Steps
+
+1. Build the grammar and stage the dev extension into `out/zed-flan/`:
 
    ```sh
    editors/zed/prepare-dev-extension.sh
    ```
 
-   This creates a local Git snapshot of `editors/tree-sitter-flan/` under
-   `out/zed-flan-grammar-repo/` and writes `out/zed-flan/extension.toml`
-   pointing to it with a `file://` URL.
+   Pass a path to `tree-sitter` as the first argument (or set `TREE_SITTER`)
+   when the CLI is not on `PATH`. The script generates the parser under
+   `out/tree-sitter-flan/`, creates a local Git snapshot under
+   `out/zed-flan-grammar-repo/`, copies `config.toml` and the `.scm` queries
+   from `editors/tree-sitter-flan/queries/` into `out/zed-flan/languages/flan/`,
+   and writes `out/zed-flan/extension.toml`.
 
 2. In Zed, open the Command Palette (`Cmd+Shift+P` on macOS) and run
    `zed: install dev extension` (or open the Extensions view and click
    **Install Dev Extension**).
 
 3. Select the staged `out/zed-flan/` directory. Zed compiles the grammar to
-   WebAssembly (downloading `wasi-sdk` automatically on first use if needed)
-   and activates highlighting for `.flan` files.
+   WebAssembly and activates highlighting for `.flan` files.
 
 After editing the grammar or query files, re-run
-`editors/zed/prepare-dev-extension.sh` (after `tree-sitter generate --abi=14`
-when `grammar.js` changed), then click **Rebuild** on the Flan extension in
-Zed's Extensions view.
+`editors/zed/prepare-dev-extension.sh`, then click **Rebuild** on the Flan
+extension in Zed's Extensions view.
 
 If compilation fails, open Zed's log (`zed: open log`) to inspect the builder
 output.
 
 ## Layout
 
-* `extension.toml`: Zed extension manifest (`schema_version = 1`).
 * `languages/flan/config.toml`: file suffix (`flan`), comment tokens (`// `,
   `/* */`), 2-space `tab_size`, and auto-closing bracket definitions.
-* `languages/flan/highlights.scm`: syntax highlighting queries.
-* `languages/flan/brackets.scm`: bracket matching and rainbow-bracket exclusions
-  for strings and templates.
-* `languages/flan/indents.scm`: auto-indentation queries.
-* `languages/flan/outline.scm`: symbol outline queries (classes, methods,
-  constructors, functions, fields, top-level constants, and doc comments).
-* `prepare-dev-extension.sh`: stages a self-contained local dev extension under
-  `out/zed-flan/`.
+* `prepare-dev-extension.sh`: builds the grammar and stages a self-contained
+  local dev extension (including `extension.toml` and the queries from
+  `../tree-sitter-flan/queries/`) under `out/zed-flan/`.
