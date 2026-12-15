@@ -11,7 +11,7 @@
 
 child.flan:
 fn child(source, ?grant) {
-  const program = ((source.type == @string)
+  const program = ((source instanceof String)
     ? dataFormats.flanCode.parse(source)
     : source)
   const v = vats.make(program)
