@@ -268,12 +268,11 @@ describe('the model methods `keys` and `forEach`', () => {
       bytes.map((b, i) => [BigInt(i), BigInt(b)]));
   });
 
-  test('`forEach` rejects an argument that is not a function', () => {
+  test('`forEach` rejects an argument that cannot be called', () => {
     const blob = new FabricBlob(new Uint8Array([1]));
 
     expect(() => blob._model_forEach(new FabricSymbol('f'))).toThrow(
-      new FlanRuntimeError('Argument 1 of `.forEach()` must be a `Function`;'
-        + ' got a value of class `Symbol`.'));
+      'Cannot call a value of class `Symbol`.');
   });
 
   test('`forEach` throws the function\'s count error for one not taking two',

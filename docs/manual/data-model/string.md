@@ -401,7 +401,7 @@ Whether this string ends with the given string. Every string ends with `""`.
 ### `.forEach()`
 
 ```
-.forEach(function :: Function) :: void
+.forEach(function :: Callable) :: void
 ```
 
 Calls the function once for each code point, in order, with two arguments:
@@ -465,7 +465,7 @@ or before `from:`, or `void` where there is none.
 ### `.map()`
 
 ```
-.map(function :: Function) :: String
+.map(function :: Callable) :: String
 ```
 
 A string of the results of calling the function as `forEach` does, each

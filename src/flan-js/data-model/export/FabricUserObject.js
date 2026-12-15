@@ -8,6 +8,8 @@ import { FabricObject } from '#x/FabricObject';
 
 /** @typedef {import('#x/FabricFunction').FabricFunction} FabricFunction */
 
+/** @typedef {import('#x/FabricObject').Caller} Caller */
+
 /** @typedef {import('#x/FabricIota').FabricIota} FabricIota */
 
 /** @typedef {import('#x/FabricUserClass').FabricUserClass} FabricUserClass */
@@ -302,6 +304,21 @@ export class FabricUserObject extends FabricObject {
    */
   get objectReady() {
     return this.#table === this.#ownTable;
+  }
+
+  /**
+   * Gets what calls the object, as a call of it does: its method `op ()`,
+   * if its class has one. Raises the error which ends the run if the object
+   * is not ready.
+   *
+   * @override
+   * @returns {?Caller} What calls it, or `null` if its class has no method
+   *   `op ()`.
+   */
+  callerElseNull() {
+    const method = this.methodElseNull('op ()');
+
+    return (method === null) ? null : (args) => method.call(args);
   }
 
   /**

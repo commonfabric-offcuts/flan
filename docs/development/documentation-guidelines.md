@@ -172,7 +172,7 @@ of its own.
     @none`. A result which may be `void` is written `:: T | void`, as in
     `.locate(item :: Any, from: ?from :: Int) :: Int | void`, and one which
     always produces `void`, a method called for its effect, is written `::
-    void`: `.forEach(function :: Function) :: void`. Every signature states
+    void`: `.forEach(function :: Callable) :: void`. Every signature states
     its result. Parentheses group a union within an array: `[...(Symbol |
     String)]`.
   * A type may be given a name, capitalized as a class is, by a declaration
@@ -183,6 +183,10 @@ of its own.
     Span`. A name is worth declaring where it makes a recurring type, or a
     long union, legible: `type Ordering = @"<" | @"==" | @">"`. Like `::`, a
     declaration is documentation's notation, not Flan syntax.
+  * `Callable` is a type named by a description rather than a declaration:
+    any [callable](../manual/runtime/function.md#callables), a value which
+    has the method `op ()`, which no class or union states. It is the type
+    of a parameter which a method calls: `.map(function :: Callable)`.
   * The type of an AST node is named for its tag's name with `Ast` after it,
     `IfAst` for `core.flan.ast.If@1` and `ClassVarAst` for
     `core.flan.ast.ClassVar@1` (which keeps it apart from a class, as

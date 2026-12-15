@@ -554,18 +554,19 @@ array-like types), in order, an array's skipping holes.
 #### `.forEach()`
 
 ```
-.forEach(function :: Function) :: void
+.forEach(function :: Callable) :: void
 ```
 
 Visits a record's properties, in order of their keys' names, or the elements
 of an array-like value, in order of index, an array's skipping holes, calling
-the function with two arguments, each key or index and its value (what
+the function (any [callable](../runtime/function.md#callables)) with two
+arguments, each key or index and its value (what
 `[key]` gives for it). It produces `void`.
 
 #### `.map()`
 
 ```
-.map(function :: Function) :: Record | Array | String | Blob
+.map(function :: Callable) :: Record | Array | String | Blob
 ```
 
 Calls the function as `forEach` does, and makes a value of the same type of
@@ -579,7 +580,7 @@ result is the value itself.
 #### `.filter()`
 
 ```
-.filter(function :: Function) :: Record | Array
+.filter(function :: Callable) :: Record | Array
 ```
 
 On a record or an array only: calls the function as `forEach` does and keeps

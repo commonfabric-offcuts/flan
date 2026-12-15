@@ -855,10 +855,9 @@ describe('`forEach`', () => {
     expect(calls).toStrictEqual([]);
   });
 
-  test('throws a runtime error for an argument that is not a function', () => {
+  test('throws a runtime error for an argument that cannot be called', () => {
     expect(() => build(int(1))._model_forEach(int(5))).toThrow(
-      new FlanRuntimeError('Argument 1 of `.forEach()` must be a `Function`;'
-        + ' got a value of class `Int`.'));
+      'Cannot call a value of class `Int`.');
   });
 
   test('throws the function\'s count error for one not taking two', () => {
@@ -965,10 +964,9 @@ describe('the model method `map`', () => {
     expect(array._model_map(fn(() => null))).toBe(array);
   });
 
-  test('rejects an argument that is not a function', () => {
+  test('rejects an argument that cannot be called', () => {
     expect(() => ints([1])._model_map(FabricInt.from(1))).toThrow(
-      new FlanRuntimeError('Argument 1 of `.map()` must be a `Function`; got a'
-        + ' value of class `Int`.'));
+      'Cannot call a value of class `Int`.');
   });
 });
 
@@ -1071,10 +1069,9 @@ describe('the model method `filter`', () => {
         + ` \`.filter()\` must be a \`Boolean\`; got ${got}.`));
   });
 
-  test('rejects an argument that is not a function', () => {
+  test('rejects an argument that cannot be called', () => {
     expect(() => ints([1])._model_filter(FabricInt.from(1))).toThrow(
-      new FlanRuntimeError('Argument 1 of `.filter()` must be a `Function`;'
-        + ' got a value of class `Int`.'));
+      'Cannot call a value of class `Int`.');
   });
 });
 

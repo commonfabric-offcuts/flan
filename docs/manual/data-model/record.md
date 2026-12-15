@@ -274,7 +274,7 @@ Record`; see [`array`](./array.md#methods).)
 ### `.filter()`
 
 ```
-.filter(function :: Function) :: Record
+.filter(function :: Callable) :: Record
 ```
 
 A record of the properties for which the function, called as `forEach` calls
@@ -285,7 +285,7 @@ result is this record itself.
 ### `.forEach()`
 
 ```
-.forEach(function :: Function) :: void
+.forEach(function :: Callable) :: void
 ```
 
 Calls the function once for each property, in key order, with two arguments:
@@ -307,7 +307,7 @@ An array of this record's keys, in key order, as `.forEach()` visits them.
 ### `.map()`
 
 ```
-.map(function :: Function) :: Record
+.map(function :: Callable) :: Record
 ```
 
 A record of the results of calling the function as `forEach` does, each

@@ -63,3 +63,39 @@ $ flan --eval '[errors.messageOf.class.name, errors.messageOf.iota.name, errors.
 $ fvi --no-read --write-format=debug:compact '(fn (a, b) => [a, b])(...[1, 2])'
 [1,2]
 ```
+
+## Callables
+
+A **callable** is a value which can be called: one which has the method
+`op ()`. A function is one; so is an object of a class which defines
+`op ()`, or a class with a static `op ()` (see
+[getters and operators](../flan/classes.md#getters-and-operators)); and so is
+a [forwarder](./vats.md#what-crosses), whose call is a cross-vat call, as
+its other methods' are. No value of a data type is one.
+
+A built-in method which takes something to call (an array's
+[`map`](../data-model/array.md#map), say) takes any callable, and calls it
+as a call does, by its method `op ()`: so a forwarder for a function of
+another vat serves as well as the function itself. Its parameter's type is
+written `Callable`, which names this description, not a class. An argument
+which is not a callable is the error a call of it raises,
+[`NotCallable`](../flan/errors.md#notcallable), or
+[`ObjectLacksMethod`](../flan/errors.md#objectlacksmethod) for an object,
+located at the argument, before anything is called.
+
+```console
+$ flan --eval 'class Scaler {
+  const factor
+  constructor(factor) {}
+  public "op ()"(-, x) => x * factor
+}
+
+=> [1, 2].map(new Scaler(10))'
+[
+  10,
+  20
+]
+
+$ flan --eval '[].forEach(5)'
+program:1:12: Cannot call a value of class `Int`.
+```

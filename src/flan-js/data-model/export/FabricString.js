@@ -5,8 +5,8 @@ import { StringUtil } from '@this/util';
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
 import { FabricBoolean } from '#x/FabricBoolean';
-import { FabricFunction } from '#x/FabricFunction';
 import { FabricInt } from '#x/FabricInt';
+import { FabricObject } from '#x/FabricObject';
 
 /**
  * A `FabricValue` of type `string`: a sequence of Unicode code points, held
@@ -104,27 +104,27 @@ export class FabricString extends BaseFabricValue {
   }
 
   /**
-   * The method `forEach`: calls the given function once for each code
-   * point, in order of index, with two arguments, the code-point index (an
-   * `int`) and the code point (a one-code-point `string`, as `[index]` gives
-   * it). The function is called as any call is (see `FabricFunction.call()`),
-   * so it must take two arguments, and an escape from it (such as `break`)
-   * passes through. The string is walked once. The result is `void`.
+   * The method `forEach`: calls the given function once for each code point, in
+   * order of index, with two arguments, the code-point index (an `int`) and the
+   * code point (a one-code-point `string`, as `[index]` gives it). The function
+   * is called as any call is (see `FabricObject.callerForArg()`), so it must
+   * take two arguments, and an escape from it (such as `break`) passes through.
+   * The string is walked once. The result is `void`.
    *
    * @param {BaseFabricValue} fn The function.
    * @returns {null} `null`, for `void`.
-   * @throws {FlanRuntimeError} Thrown if `fn` is not a function, or by a
+   * @throws {FlanRuntimeError} Thrown if `fn` cannot be called, or by a
    *   call of it.
    */
   _model_forEach(fn) {
-    const func  = FabricFunction.mustBeFunctionArg('forEach', 1, fn);
+    const call  = FabricObject.callerForArg('forEach', 1, fn);
     const value = this.#value;
     let   index = 0;
 
     for (let at = 0; at < value.length; index++) {
       const size = FabricString.#isPairAt(value, at) ? 2 : 1;
 
-      func.call([
+      call([
         FabricInt.from(index),
         new FabricString(value.slice(at, at + size))
       ]);
@@ -142,23 +142,22 @@ export class FabricString extends BaseFabricValue {
 
   /**
    * The method `map`: makes a string of the results of calling the given
-   * function once for each code point, in order of index, with two
-   * arguments, the code-point index (an `int`) and the code point (a
-   * one-code-point `string`, as `[index]` gives it). Each result must be a
-   * one-code-point `string` (a lone surrogate counting as one), which takes
-   * its code point's place; `void` and anything else are errors. The
-   * function is called as any call is (see `FabricFunction.call()`), and an
-   * escape from it passes through. The string is walked once; where every
-   * result is the code point it was called with, the result is this string,
-   * not a copy.
+   * function once for each code point, in order of index, with two arguments,
+   * the code-point index (an `int`) and the code point (a one-code-point
+   * `string`, as `[index]` gives it). Each result must be a one-code-point
+   * `string` (a lone surrogate counting as one), which takes its code point's
+   * place; `void` and anything else are errors. The function is called as any
+   * call is (see `FabricObject.callerForArg()`), and an escape from it passes
+   * through. The string is walked once; where every result is the code point it
+   * was called with, the result is this string, not a copy.
    *
    * @param {BaseFabricValue} fn The function.
    * @returns {FabricString} The string.
-   * @throws {FlanRuntimeError} Thrown if `fn` is not a function, if a
+   * @throws {FlanRuntimeError} Thrown if `fn` cannot be called, if a
    *   result is not a one-code-point `string`, or by a call of it.
    */
   _model_map(fn) {
-    const func    = FabricFunction.mustBeFunctionArg('map', 1, fn);
+    const call    = FabricObject.callerForArg('map', 1, fn);
     const value   = this.#value;
     const parts   = [];
     let   changed = false;
@@ -168,7 +167,7 @@ export class FabricString extends BaseFabricValue {
       const size   = FabricString.#isPairAt(value, at) ? 2 : 1;
       const point  = value.slice(at, at + size);
       const result =
-        func.call([FabricInt.from(index), new FabricString(point)]);
+        call([FabricInt.from(index), new FabricString(point)]);
       const text   = FabricString.#codePointResult(result);
 
       parts.push(text);

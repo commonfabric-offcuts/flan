@@ -7,6 +7,8 @@ import { FabricSymbol } from '#x/FabricSymbol';
 
 /** @typedef {import('#x/FabricIota').FabricIota} FabricIota */
 
+/** @typedef {import('#x/FabricObject').Caller} Caller */
+
 /**
  * @typedef {(...args: Array<*>) => ?BaseFabricValue}
  * FunctionBody The JS function which a function calls: it takes the
@@ -178,6 +180,17 @@ export class FabricFunction extends FabricObject {
   }
 
   /**
+   * Gets what calls this function, as a call of it does: {@link #call},
+   * with no keyword arguments.
+   *
+   * @override
+   * @returns {Caller} What calls it.
+   */
+  callerElseNull() {
+    return (args) => this.call(args);
+  }
+
+  /**
    * Applies the model method `op ()`, which a call `f(...)` calls: calls
    * this function with the arguments. It takes any number of arguments
    * (see `BaseFabricValue._prot_variadic()`), since how many a call takes is
@@ -315,26 +328,6 @@ export class FabricFunction extends FabricObject {
 
   /** @type {ReadonlyArray<KeywordParam>} No keyword parameters. */
   static #NO_KEYWORDS = Object.freeze([]);
-
-  /**
-   * Checks that a method argument is a function, for a method which calls
-   * the function it is given (such as `forEach`).
-   *
-   * @param {string} method The method name, without the dot.
-   * @param {number} index Which argument (1-based).
-   * @param {BaseFabricValue} value The argument.
-   * @returns {FabricFunction} The argument, as a function.
-   * @throws {FlanRuntimeError} Thrown if it is not a function.
-   */
-  static mustBeFunctionArg(method, index, value) {
-    // A program's value, so checked: what it is is not known by construction.
-    if (value instanceof FabricFunction) {
-      return value;
-    }
-
-    throw FlanRuntimeError.methodArgClass(
-      method, index, 'Function', value.className);
-  }
 
   /**
    * Checks the keyword parameters given to the constructor, and makes the

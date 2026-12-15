@@ -253,10 +253,11 @@ and `~-1` is `0`.
 What the [coercion operator](../flan/operators.md#the-coercion-operator-as)
 `as` calls (<code><i>value</i> as Float</code>): given the class `Float`, the
 value as a `float`, exactly, so `5 as Float` is `5.0`. A value which a `float`
-cannot hold exactly is a runtime error (``Cannot convert an `int` to `float`:
-it is too large to be exact.``): every `int` from `-(2 ** 53)` through
-`2 ** 53` converts, and beyond them only some do. Given anything else, it
-produces `void`, which is no answer (see the coercion operator).
+cannot hold exactly is a runtime error (``Cannot convert a value of class
+`Int` to class `Float`: it is too large to be exact.``): every `int` from
+`-(2 ** 53)` through `2 ** 53` converts, and beyond them only some do. Given
+anything else, it produces `void`, which is no answer (see the coercion
+operator).
 
 ### Examples
 

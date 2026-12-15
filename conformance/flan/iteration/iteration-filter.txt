@@ -60,28 +60,28 @@ $ printf '#0x[%032768d]' 0 | fvi --write-format=compact 'const a = it.keys().map
 $ fvi --no-read '[1].filter(fn (-, -) => 1)'
 --
 stderr:
-program:1:1-26: The result of the function given to `.filter()` must be a `Boolean`; got a value of class `Int`.
+program:1:1-26: The result of the function given to `.filter()` must be a `boolean`; got `int`.
 --
 exit 1
 
 $ fvi --no-read '[1].filter(fn (-, -) => ?{}[@x])'
 --
 stderr:
-program:1:1-32: The result of the function given to `.filter()` must be a `Boolean`; got `void`.
+program:1:1-32: The result of the function given to `.filter()` must be a `boolean`; got `void`.
 --
 exit 1
 
 $ fvi --no-read '{ a: 1 }.filter(fn (-, -) => "x")'
 --
 stderr:
-program:1:1-33: The result of the function given to `.filter()` must be a `Boolean`; got a value of class `String`.
+program:1:1-33: The result of the function given to `.filter()` must be a `boolean`; got `string`.
 --
 exit 1
 
 $ fvi --no-read '[1].filter(3)'
 --
 stderr:
-program:1:12: Argument 1 of `.filter()` must be a `Function`; got a value of class `Int`.
+program:1:12: Cannot call a value of type `int`.
 --
 exit 1
 
@@ -95,6 +95,6 @@ exit 1
 $ fvi --no-read '"ab".filter(fn (-, -) => true)'
 --
 stderr:
-program:1:1-30: Cannot call `.filter()` on a value of class `String`.
+program:1:1-30: Cannot call `.filter()` on a value of type `string`.
 --
 exit 1

@@ -4,8 +4,8 @@ import { StringUtil } from '@this/util';
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricArray } from '#x/FabricArray';
 import { FabricBoolean } from '#x/FabricBoolean';
-import { FabricFunction } from '#x/FabricFunction';
 import { FabricInt } from '#x/FabricInt';
+import { FabricObject } from '#x/FabricObject';
 import { FabricSymbol } from '#x/FabricSymbol';
 
 /** @typedef {import('#x/FabricString').FabricString} FabricString */
@@ -295,27 +295,27 @@ export class FabricRecord extends BaseFabricValue {
   }
 
   /**
-   * The method `filter`: makes a record of the properties for which the
-   * given function, called once for each property in key order (that of
-   * {@link #keys}) with two arguments, the key (a `symbol`) and the value,
-   * yields `true`; each kept property keeps its key. The function must yield
-   * a `boolean`, anything else (`void` included) being an error. The
-   * function is called as any call is (see `FabricFunction.call()`), and an
-   * escape from it passes through. Where nothing is left out, the result is
-   * this record, not a copy.
+   * The method `filter`: makes a record of the properties for which the given
+   * function, called once for each property in key order (that of {@link
+   * #keys}) with two arguments, the key (a `symbol`) and the value, yields
+   * `true`; each kept property keeps its key. The function must yield a
+   * `boolean`, anything else (`void` included) being an error. The function is
+   * called as any call is (see `FabricObject.callerForArg()`), and an escape
+   * from it passes through. Where nothing is left out, the result is this
+   * record, not a copy.
    *
    * @param {BaseFabricValue} fn The function.
    * @returns {FabricRecord} The record.
-   * @throws {FlanRuntimeError} Thrown if `fn` is not a function, if a
+   * @throws {FlanRuntimeError} Thrown if `fn` cannot be called, if a
    *   result is not a `boolean`, or by a call of it.
    */
   _model_filter(fn) {
-    const func    = FabricFunction.mustBeFunctionArg('filter', 1, fn);
+    const call    = FabricObject.callerForArg('filter', 1, fn);
     const entries = [];
     let   changed = false;
 
     for (const [key, value] of this.#properties) {
-      const result = func.call([new FabricSymbol(key), value]);
+      const result = call([new FabricSymbol(key), value]);
 
       if (FabricBoolean.valueOfFunctionResult('filter', result)) {
         entries.push([key, value]);
@@ -330,23 +330,23 @@ export class FabricRecord extends BaseFabricValue {
   }
 
   /**
-   * The method `forEach`: calls the given function once for each property,
-   * in key order (that of {@link #keys}), with two arguments, the key (a
-   * `symbol`) and the value. The function is called as any call is (see
-   * `FabricFunction.call()`), so it must take two arguments, and an escape
-   * from it (such as `break` or `return`) passes through. The result is
+   * The method `forEach`: calls the given function once for each property, in
+   * key order (that of {@link #keys}), with two arguments, the key (a `symbol`)
+   * and the value. The function is called as any call is (see
+   * `FabricObject.callerForArg()`), so it must take two arguments, and an
+   * escape from it (such as `break` or `return`) passes through. The result is
    * `void`.
    *
    * @param {BaseFabricValue} fn The function.
    * @returns {null} `null`, for `void`.
-   * @throws {FlanRuntimeError} Thrown if `fn` is not a function, or by a
+   * @throws {FlanRuntimeError} Thrown if `fn` cannot be called, or by a
    *   call of it.
    */
   _model_forEach(fn) {
-    const func = FabricFunction.mustBeFunctionArg('forEach', 1, fn);
+    const call = FabricObject.callerForArg('forEach', 1, fn);
 
     for (const [key, value] of this.#properties) {
-      func.call([new FabricSymbol(key), value]);
+      call([new FabricSymbol(key), value]);
     }
 
     return null;
@@ -370,25 +370,25 @@ export class FabricRecord extends BaseFabricValue {
 
   /**
    * The method `map`: makes a record of the results of calling the given
-   * function once for each property, in key order (that of {@link #keys}),
-   * with two arguments, the key (a `symbol`) and the value, each result the
-   * value of its property's key. A result of `void` leaves the key out. The
-   * function is called as any call is (see `FabricFunction.call()`), and an
-   * escape from it passes through. Where every result is the very value it
-   * was called with, the result is this record, not a copy.
+   * function once for each property, in key order (that of {@link #keys}), with
+   * two arguments, the key (a `symbol`) and the value, each result the value of
+   * its property's key. A result of `void` leaves the key out. The function is
+   * called as any call is (see `FabricObject.callerForArg()`), and an escape
+   * from it passes through. Where every result is the very value it was called
+   * with, the result is this record, not a copy.
    *
    * @param {BaseFabricValue} fn The function.
    * @returns {FabricRecord} The record.
-   * @throws {FlanRuntimeError} Thrown if `fn` is not a function, or by a
+   * @throws {FlanRuntimeError} Thrown if `fn` cannot be called, or by a
    *   call of it.
    */
   _model_map(fn) {
-    const func    = FabricFunction.mustBeFunctionArg('map', 1, fn);
+    const call    = FabricObject.callerForArg('map', 1, fn);
     const entries = [];
     let   changed = false;
 
     for (const [key, value] of this.#properties) {
-      const result = func.call([new FabricSymbol(key), value]);
+      const result = call([new FabricSymbol(key), value]);
 
       if (result === null) {
         changed = true;

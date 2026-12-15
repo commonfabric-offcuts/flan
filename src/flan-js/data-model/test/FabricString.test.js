@@ -274,10 +274,9 @@ describe('FabricString `keys` and `forEach`', () => {
     }
   });
 
-  test('`forEach` rejects an argument that is not a function', () => {
+  test('`forEach` rejects an argument that cannot be called', () => {
     expect(() => new FabricString('a')._model_forEach(FabricInt.from(5)))
-      .toThrow(new FlanRuntimeError('Argument 1 of `.forEach()` must be a'
-        + ' `Function`; got a value of class `Int`.'));
+      .toThrow('Cannot call a value of class `Int`.');
   });
 
   test('`forEach` throws the function\'s count error for one not taking two',

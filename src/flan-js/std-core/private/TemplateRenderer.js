@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricArray, FabricFunction, FabricInt, FabricRecord,
+  BaseFabricValue, FabricArray, FabricInt, FabricObject, FabricRecord,
   FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
@@ -7,6 +7,8 @@ import { PrintFormat, ValuePrinter } from '@this/std-print';
 import { StringEscapes } from '@this/text-syntax';
 import { TextWidth } from '@this/text-width';
 import { StringUtil } from '@this/util';
+
+/** @typedef {import('@this/data-model').Caller} Caller */
 
 /**
  * The built-in interpolator: what the intrinsics object's method
@@ -24,11 +26,11 @@ import { StringUtil } from '@this/util';
 /**
  * @typedef {{
  *   sep: string, lastSep: string, pairSep: string, open: string,
- *   close: string, empty: string, map: ?FabricFunction
+ *   close: string, empty: string, map: ?Caller
  * }} ArraySpec
  * How a hole's `array` keyword says to render an array, with each fallback
  * resolved: the separators, the delimiters, the rendering of an empty
- * array, and the function to map each element with, if any.
+ * array, and what calls the function to map each element with, if any.
  */
 export class TemplateRenderer {
   // @defaultConstructor
@@ -269,7 +271,7 @@ export class TemplateRenderer {
   /**
    * Gets how a hole's `array` keyword says to render an array: from its
    * value, a record of `sep` (required), `lastSep`, `pairSep`, `open`,
-   * `close`, and `empty`, each a `string`, and `map`, a function, each but
+   * `close`, and `empty`, each a `string`, and `map`, a callable, each but
    * `sep` optional. A missing one falls back: `pairSep` to `lastSep`, and
    * both to `sep`; `open` and `close` to nothing; and `empty` to `open` and
    * `close` together.
@@ -306,12 +308,13 @@ export class TemplateRenderer {
 
         texts.set(k, v.value);
       } else if (k === 'map') {
-        if (!(v instanceof FabricFunction)) {
-          throw bad('Its `map` must be a function; got a value of class'
+        // Anything which can be called, as a call of it calls it.
+        map = (v instanceof FabricObject) ? v.callerElseNull() : null;
+
+        if (map === null) {
+          throw bad('Its `map` must be callable; got a value of class'
             + ` \`${v.className}\`.`);
         }
-
-        map = v;
       } else {
         throw bad(`It has an unknown key, \`${k}\`.`);
       }
@@ -383,7 +386,7 @@ export class TemplateRenderer {
       let   item    = element;
 
       if (spec.map !== null) {
-        const mapped = spec.map.call([FabricInt.from(i), element]);
+        const mapped = spec.map([FabricInt.from(i), element]);
 
         if (mapped === null) {
           throw FlanRuntimeError.templateArrayMapVoid(i, index);

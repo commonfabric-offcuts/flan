@@ -1032,10 +1032,9 @@ position, counting from 1. `.hash()` takes a `Symbol`, so `.hash("fid1")` is ``
 Argument 1 of `.hash()` must be a `Symbol`; got a value of class `String`. ``
 Where an argument may be of more than one class, _expected_ lists them, joined
 by `or`: a record key given to `.with()` is ``must be a `Symbol` or a `String`
-``. The function given to `.forEach()` is such an argument: `[1].forEach(5)` is
-`` Argument 1 of `.forEach()` must be a `Function`; got a value of class `Int`.
-`` (A function which does not take two arguments is the function's own count
-error, `Function takes ...`, at the call of `forEach`.)
+``. The stream a data format's `write` writes to is such an argument:
+`json.write(5, x)` is `` Argument 1 of `.write()` must be an `OutputStream`; got
+a value of class `Int`. ``
 
 #### ArgWrongValue
 
@@ -1651,7 +1650,11 @@ Problem: `core.problem.NotCallable@1 { class :: Symbol }`.
 
 A call of a value whose class cannot be called: the method `op ()` is not one of
 its methods, reported in words for a call. (The same method call written `."op
-()"(...)` reports [`ClassLacksMethod`](#classlacksmethod) instead.)
+()"(...)` reports [`ClassLacksMethod`](#classlacksmethod) instead.) An argument
+which a built-in method calls, as `forEach` calls its function, is reported so
+too if it cannot be called, located at the argument (see
+[callables](../runtime/function.md#callables)): `[1].forEach(5)` is `` Cannot
+call a value of class `Int`. ``
 
 #### NotConstructable
 
