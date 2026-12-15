@@ -21,7 +21,7 @@
  * given text; `--shell-only` restricts it to the command lines outside the
  * shape `CommandLine` recognizes, the ones the in-process run (the unit test
  * `flan/test/conformance.test.js`) skips; `--jobs` sets how many commands run
- * at once (default 8). As commands finish, it writes a progress line every
+ * at once (default: `os.availableParallelism()`). As commands finish, it writes a progress line every
  * ten case files done (see `RunProgress`).
  * `--library` names the library's entry point, used to decode `values`
  * sections and to read `| quote` outputs (default: the built JS tree beside
@@ -29,9 +29,9 @@
  * runs under Node), for which the runner puts a `flan` wrapper beside the
  * others; without it, a command that runs `flan` is skipped, and counted as
  * skipped. `--flan-system` names the directory of system Flan modules, of
- * which each case's working directory gets a copy, as `flan-system/`
- * (default: `src/flan-system`, beside the conformance directory's parent's
- * `src/`).
+ * which the working directory of each case file in {@link SYSTEM_FLAN_AREA}
+ * gets a copy, as `flan-system/` (default: `src/flan-system`, beside the
+ * conformance directory's parent's `src/`).
  *
  * With `--update`, instead of judging, the runner rewrites each case file's
  * expectations to what the commands produced, as `conformance/README.md`
@@ -45,7 +45,7 @@
  */
 
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { argv, exit, hrtime } from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -60,10 +60,19 @@ import { ValuesDecoder } from './ValuesDecoder.js';
 import { loadFiles } from './loadFiles.js';
 
 /**
- * @type {RegExp} Matcher for a command line that runs `flan`: its first
- * command, after any environment assignments, is `flan`.
+ * @type {RegExp} Matcher for a command line that runs `flan`: one of its
+ * commands (the first, or one after a `|`, `;`, `&`, `(`, `{`, `!`, a
+ * backquote, or a line break, as in `echo 1 | flan -` or `cd d && flan p`),
+ * after any environment assignments, is `flan`.
  */
-const FLAN_COMMAND_REGEX = /^(?:\s*[A-Za-z_]\w*=\S*)*\s*flan(?:\s|$)/;
+const FLAN_COMMAND_REGEX =
+  /(?:^|[|;&({!`\n])(?:\s*[A-Za-z_]\w*=\S*)*\s*flan(?:\s|$)/;
+
+/**
+ * @type {string} The area whose case files run the system Flan modules, and
+ * so get a copy of them in their working directories.
+ */
+const SYSTEM_FLAN_AREA = 'flan/systemFlan/';
 
 /** @type {string} The directory this script is in. */
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
@@ -246,7 +255,7 @@ async function updateFiles(dir, sources, results, quoted) {
 }
 
 async function main() {
-  let   jobs       = 8;
+  let   jobs       = availableParallelism();
   let   only       = null;
   let   shellOnly  = false;
   let   library    = DEFAULT_LIBRARY;
@@ -338,7 +347,9 @@ async function main() {
       const workDir = join(runDir, `case-${i}`);
 
       await mkdir(workDir);
-      await cp(systemDir, join(workDir, 'flan-system'), { recursive: true });
+      if (file.path.startsWith(SYSTEM_FLAN_AREA)) {
+        await cp(systemDir, join(workDir, 'flan-system'), { recursive: true });
+      }
       for (const section of file.files) {
         await writeFile(join(workDir, section.name), section.bytes);
       }

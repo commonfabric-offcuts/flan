@@ -954,7 +954,8 @@ the run to case files whose path contains the text (an area path such as
 `fval1/types/float/` or a group such as `fvj1/` is the usual choice);
 `--shell-only` restricts it to the command lines that the in-process run (see
 below) skips, which only a real shell checks; and
-<code>--jobs=<i>n</i></code> sets how many `fvi` processes run at once.
+<code>--jobs=<i>n</i></code> sets how many `fvi` processes run at once (by
+default, as many as Node's `os.availableParallelism()` reports).
 `--build` runs `scripts/dev-build` first, with `--js` (the runner is part of the
 JS build), and `--rust` and `--sea` as the chosen implementations need.
 
