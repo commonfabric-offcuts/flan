@@ -202,7 +202,7 @@ module.exports = grammar({
       alias(token('#.'), $.message_prefix),
       field('name', choice(
         alias(token.immediate(/[a-zA-Z_][a-zA-Z0-9_]*/), $.member_identifier),
-        $.string,
+        $._quoted_name,
       )),
       field('arguments', $.message_arguments),
     ),
@@ -214,7 +214,7 @@ module.exports = grammar({
     ),
 
     keyword_argument: $ => seq(
-      field('name', choice($._member_identifier, $.string)),
+      field('name', choice($._member_identifier, $._quoted_name)),
       ':',
       field('value', $._value),
     ),
@@ -246,8 +246,13 @@ module.exports = grammar({
       $._property_identifier,
       $.versioned_tag,
       $.whole_number,
-      $.string,
+      $._quoted_name,
     ),
+
+    // A string that stands for a name (a message's name, a keyword
+    // argument's, or a record key): a node of its own, so that the highlight
+    // queries color it as the name it is and not as a string.
+    _quoted_name: $ => alias($.string, $.quoted_name),
 
     whole_number: _ => token(/0|[1-9][0-9]*/),
 

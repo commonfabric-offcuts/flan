@@ -7,12 +7,12 @@ source tree holds only hand-written files, and everything generated, staged,
 tested, or installed into an editor lives under `out/`.
 
 * [`tree-sitter-flan/`](./tree-sitter-flan/): Tree-sitter grammar, C external
-  scanner, corpus tests, and queries (`highlights.scm`, `brackets.scm`,
-  `indents.scm`, `outline.scm`) for Flan (`.flan`), usable by Zed and other
-  Tree-sitter editors such as Neovim and Helix.
+  scanner, corpus and highlight tests, and queries (`highlights.scm`,
+  `brackets.scm`, `indents.scm`, `outline.scm`) for Flan (`.flan`), usable by
+  Zed and other Tree-sitter editors such as Neovim and Helix.
 * [`tree-sitter-fval1/`](./tree-sitter-fval1/): Tree-sitter grammar, C external
-  scanner, corpus tests, and queries (`highlights.scm`, `brackets.scm`,
-  `indents.scm`) for FVAL1 (`.fval`) value streams.
+  scanner, corpus and highlight tests, and queries (`highlights.scm`,
+  `brackets.scm`, `indents.scm`) for FVAL1 (`.fval`) value streams.
 * [`zed/`](./zed/): Zed language configurations and staging script for
   installing both Flan and FVAL1 highlighting locally via "Install Dev
   Extension".

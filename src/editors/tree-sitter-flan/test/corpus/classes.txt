@@ -62,7 +62,7 @@ const q = new (Point)(2)
               arguments: (arguments)))))
       (method_declaration
         name: (member_name
-          (string
+          (quoted_name
             (string_content)))
         parameters: (parameters
           (positional_parameter

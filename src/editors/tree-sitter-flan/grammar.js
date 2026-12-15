@@ -979,7 +979,7 @@ module.exports = grammar({
       alias(token('#.'), $.message_prefix),
       field('name', choice(
         alias(token.immediate(/[a-zA-Z_][a-zA-Z0-9_]*/), $.member_identifier),
-        $.string,
+        $._quoted_name,
         $.parenthesized_expression,
       )),
       field('arguments', $.arguments),
@@ -1040,7 +1040,7 @@ module.exports = grammar({
       $._property_identifier,
       $.versioned_tag,
       $.int_literal,
-      $.string,
+      $._quoted_name,
       $.parenthesized_expression,
     ),
 
@@ -1059,14 +1059,19 @@ module.exports = grammar({
     ident_form: $ => seq(
       alias(token('#ident'), '#ident'),
       '(',
-      field('name', $.string),
+      field('name', $._quoted_name),
       ')',
     ),
 
     member_name: $ => choice(
       $._member_identifier,
-      $.string,
+      $._quoted_name,
     ),
+
+    // A string that stands for a name (a member name, a record key, or the
+    // name in an `#ident(...)`): a node of its own, so that the highlight
+    // queries color it as the name it is and not as a string.
+    _quoted_name: $ => alias($.string, $.quoted_name),
 
     _member_identifier: $ => choice(
       alias($.identifier, $.member_identifier),

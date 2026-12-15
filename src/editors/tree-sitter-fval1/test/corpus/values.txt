@@ -92,7 +92,7 @@ fval1: { fval1: 1, true: 2, 10: "ten", Tag@1: 3, "a b": 4 } // trailing
         value: (int_literal))
       (record_property
         key: (record_key
-          (string
+          (quoted_name
             (string_content)))
         value: (int_literal))))
   (line_comment))
@@ -199,11 +199,11 @@ Strings, symbols, blobs, hashes, quants, pickles, messages, and holes
             value: (boolean_literal))))
       (message_literal
         (message_prefix)
-        name: (string
+        name: (quoted_name
           (string_content))
         arguments: (message_arguments
           (int_literal)
           (keyword_argument
-            name: (string
+            name: (quoted_name
               (string_content))
             value: (int_literal)))))))

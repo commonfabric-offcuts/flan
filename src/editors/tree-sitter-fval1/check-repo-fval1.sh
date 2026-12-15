@@ -2,7 +2,7 @@
 #
 # Builds the FVAL1 Tree-sitter grammar into `out/tree-sitter-fval1/` and checks
 # it:
-# 1. Runs Tree-sitter corpus tests (`tree-sitter test`).
+# 1. Runs the Tree-sitter corpus and highlight tests (`tree-sitter test`).
 # 2. Validates all query files (`highlights.scm`, `brackets.scm`, `indents.scm`).
 # 3. Extracts valid FVAL1 inputs from `conformance/fval1/` into
 #    `out/tree-sitter-fval1/conformance-fval/` (skipping `-rejects.txt` and
@@ -49,7 +49,7 @@ fvalOutDir="${grammarDir}/conformance-fval"
 echo "==> Generating grammar in out/tree-sitter-fval1/..."
 "${scriptDir}/build-grammar.sh"
 
-echo "==> Running tree-sitter corpus tests..."
+echo "==> Running tree-sitter corpus and highlight tests..."
 (cd "${grammarDir}" && run-tree-sitter test)
 
 echo "==> Extracting valid FVAL1 conformance fixtures into out/tree-sitter-fval1/conformance-fval/..."

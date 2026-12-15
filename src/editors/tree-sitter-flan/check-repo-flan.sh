@@ -1,7 +1,7 @@
 #!/bin/bash
 #
 # Builds the Flan Tree-sitter grammar into `out/tree-sitter-flan/` and checks it:
-# 1. Runs Tree-sitter corpus tests (`tree-sitter test`).
+# 1. Runs the Tree-sitter corpus and highlight tests (`tree-sitter test`).
 # 2. Validates all four query files against `fviMain.flan`.
 # 3. Parses every `.flan` file under `src/flan-system/`, `conformance/flan/`,
 #    and `docs/` and exits nonzero if any file has an `ERROR` or `MISSING` node.
@@ -45,7 +45,7 @@ grammarDir="${outDir}/tree-sitter-flan"
 echo "==> Generating grammar in out/tree-sitter-flan/..."
 "${scriptDir}/build-grammar.sh"
 
-echo "==> Running tree-sitter corpus tests..."
+echo "==> Running tree-sitter corpus and highlight tests..."
 (cd "${grammarDir}" && run-tree-sitter test)
 
 echo "==> Validating query files against fviMain.flan..."

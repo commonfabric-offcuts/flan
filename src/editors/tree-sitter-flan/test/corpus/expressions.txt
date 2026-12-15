@@ -88,7 +88,7 @@ target(*msg)
   (expression_statement
     (member_expression
       object: (ident_form
-        name: (string
+        name: (quoted_name
           (string_content)))
       property: (member_name
         (member_identifier)))))

@@ -1,8 +1,9 @@
 Tree-sitter Grammar for Flan
 ============================
 
-Tree-sitter grammar, external scanner, corpus tests, and editor queries for
-Flan, following the [Flan grammar](../../../docs/manual/flan/grammar.md) and the
+Tree-sitter grammar, external scanner, corpus and highlight tests, and editor
+queries for Flan, following the
+[Flan grammar](../../../docs/manual/flan/grammar.md) and the
 [FVAL1 syntax](../../../docs/manual/formats/fval1/README.md).
 
 ## Layout
@@ -16,11 +17,15 @@ Flan, following the [Flan grammar](../../../docs/manual/flan/grammar.md) and the
   `outline.scm` (the single copy of the queries, shared with
   [`../zed/`](../zed/) when staging).
 * `test/corpus/`: Tree-sitter corpus tests covering Flan constructs.
+* `test/highlight/`: Tree-sitter highlight tests of `queries/highlights.scm`,
+  in particular that a name written as a string (`x."op +"(1)`,
+  `{ "a b": 1 }`) or as `#ident("...")` is colored as the name written plainly
+  would be in its place, not as a string.
 * `build-grammar.sh`: copies the grammar sources into `out/tree-sitter-flan/`
   and runs `tree-sitter generate --abi=14` there.
-* `check-repo-flan.sh`: builds into `out/tree-sitter-flan/`, runs the corpus
-  tests, validates all four query files, and parses every `.flan` file in
-  `src/flan-system/`, `conformance/flan/`, and `docs/`.
+* `check-repo-flan.sh`: builds into `out/tree-sitter-flan/`, runs the corpus and
+  highlight tests, validates all four query files, and parses every `.flan` file
+  in `src/flan-system/`, `conformance/flan/`, and `docs/`.
 
 ## Grammar scope
 

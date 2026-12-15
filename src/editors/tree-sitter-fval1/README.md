@@ -1,8 +1,9 @@
 Tree-sitter Grammar for FVAL1
 =============================
 
-Tree-sitter grammar, external scanner, corpus tests, and editor queries for
-[FVAL1](../../../docs/manual/formats/fval1/README.md) (`.fval` files).
+Tree-sitter grammar, external scanner, corpus and highlight tests, and editor
+queries for [FVAL1](../../../docs/manual/formats/fval1/README.md) (`.fval`
+files).
 
 ## Layout
 
@@ -13,11 +14,15 @@ Tree-sitter grammar, external scanner, corpus tests, and editor queries for
 * `queries/`: `highlights.scm`, `brackets.scm`, and `indents.scm` (the single
   copy of the queries, shared with [`../zed/`](../zed/) when staging).
 * `test/corpus/`: Tree-sitter corpus tests covering FVAL1 syntax.
+* `test/highlight/`: Tree-sitter highlight tests of `queries/highlights.scm`,
+  in particular that a name written as a string (`#."op +"(1)`,
+  `{ "a b": 1 }`) is colored as the name written plainly would be in its
+  place, not as a string.
 * `build-grammar.sh`: copies the grammar sources into `out/tree-sitter-fval1/`
   and runs `tree-sitter generate --abi=14` there.
 * `check-repo-fval1.sh`: builds into `out/tree-sitter-fval1/`, runs the corpus
-  tests, validates the query files, and parses the valid FVAL1 fixtures in
-  `conformance/fval1/`.
+  and highlight tests, validates the query files, and parses the valid FVAL1
+  fixtures in `conformance/fval1/`.
 
 ## Prerequisites
 

@@ -3,134 +3,145 @@
 (block_comment) @comment
 (doc_comment) @comment.doc
 
-; Identifiers (general first; more specific captures override below)
+; Identifiers (general first; more specific captures override below). A
+; name written `#ident("...")` (an `ident_form`) is colored as the identifier
+; would be in its place, as is a string that stands for a member name or a
+; record key (a `quoted_name`), rather than as a string.
 (identifier) @variable
 (contextual_identifier) @variable
+(ident_form) @variable
 
 ((identifier) @type
   (#match? @type "^[A-Z][a-zA-Z0-9_]*$"))
 
+((ident_form) @type
+  (#match? @type "^#ident[ \t]*[(][ \t]*\"[A-Z][a-zA-Z0-9_]*\"[ \t]*[)]$"))
+
 ((identifier) @constant
   (#match? @constant "^[A-Z][A-Z0-9_]+$"))
+
+((ident_form) @constant
+  (#match? @constant "^#ident[ \t]*[(][ \t]*\"[A-Z][A-Z0-9_]+\"[ \t]*[)]$"))
 
 ; Properties, keys, and fields
 (property_identifier) @property
 (versioned_tag) @property
+(record_key (quoted_name) @property)
 
 (member_expression
   property: (member_name
-    (member_identifier) @property))
+    [(member_identifier) (quoted_name)] @property))
 
 (class_side_expression
   property: (member_name
-    (member_identifier) @property))
+    [(member_identifier) (quoted_name)] @property))
 
 (super_expression
   property: (member_name
-    (member_identifier) @property))
+    [(member_identifier) (quoted_name)] @property))
 
 (keyword_argument
   name: (member_name
-    (member_identifier) @property))
+    [(member_identifier) (quoted_name)] @property))
 
 (keyword_parameter
   keyword: (member_name
-    (member_identifier) @property))
+    [(member_identifier) (quoted_name)] @property))
 
 (import_binding
   key: (member_name
-    (member_identifier) @property))
+    [(member_identifier) (quoted_name)] @property))
 
 (field_declaration
-  name: (identifier) @property)
+  name: [(identifier) (ident_form)] @property)
 
 ; Parameters
 (positional_parameter
-  name: (identifier) @variable.parameter)
+  name: [(identifier) (ident_form)] @variable.parameter)
 
 (rest_parameter
-  name: (identifier) @variable.parameter)
+  name: [(identifier) (ident_form)] @variable.parameter)
 
 (keyword_parameter
-  name: (identifier) @variable.parameter)
+  name: [(identifier) (ident_form)] @variable.parameter)
 
 (keyword_rest_parameter
-  name: (identifier) @variable.parameter)
+  name: [(identifier) (ident_form)] @variable.parameter)
 
 (catch_clause
-  parameter: (identifier) @variable.parameter)
+  parameter: [(identifier) (ident_form)] @variable.parameter)
 
 ; Functions and methods
 (function_declaration
-  name: (identifier) @function)
+  name: [(identifier) (ident_form)] @function)
 
 (function_expression
-  name: (identifier) @function)
+  name: [(identifier) (ident_form)] @function)
 
 (helper_function_declaration
-  name: (identifier) @function)
+  name: [(identifier) (ident_form)] @function)
 
 (method_declaration
   name: (member_name
-    (member_identifier) @function.method))
+    [(member_identifier) (quoted_name)] @function.method))
 
 (call_expression
-  function: (identifier) @function)
+  function: [(identifier) (ident_form)] @function)
 
 (call_expression
   function: (member_expression
     property: (member_name
-      (member_identifier) @function.method)))
+      [(member_identifier) (quoted_name)] @function.method)))
 
 (call_expression
   function: (class_side_expression
     property: (member_name
-      (member_identifier) @function.method)))
+      [(member_identifier) (quoted_name)] @function.method)))
 
 (call_expression
   function: (super_expression
     property: (member_name
-      (member_identifier) @function.method)))
+      [(member_identifier) (quoted_name)] @function.method)))
 
 (message_literal
-  name: (member_identifier) @function.method)
+  name: [(member_identifier) (quoted_name)] @function.method)
 
 ; Classes and constructors
 (class_declaration
-  name: (identifier) @type)
+  name: [(identifier) (ident_form)] @type)
 
 (class_expression
-  name: (identifier) @type)
+  name: [(identifier) (ident_form)] @type)
 
 (member_class_declaration
-  name: (identifier) @type)
+  name: [(identifier) (ident_form)] @type)
 
 (class_declaration
-  superclass: (identifier) @type)
+  superclass: [(identifier) (ident_form)] @type)
 
 (class_expression
-  superclass: (identifier) @type)
+  superclass: [(identifier) (ident_form)] @type)
 
 (member_class_declaration
-  superclass: (identifier) @type)
+  superclass: [(identifier) (ident_form)] @type)
 
 (new_expression
-  constructor: (identifier) @constructor)
+  constructor: [(identifier) (ident_form)] @constructor)
 
 (new_expression
   constructor: (namespace_ref
     name: (member_name
-      (member_identifier) @constructor)))
+      [(member_identifier) (quoted_name)] @constructor)))
 
 ; Labels, modules, and special variables
 (named_block_expression
-  label: (identifier) @label)
+  label: [(identifier) (ident_form)] @label)
 
 (break_expression
-  label: (identifier) @label)
+  label: [(identifier) (ident_form)] @label)
 
 (breaker_expression
-  label: (identifier) @label)
+  label: [(identifier) (ident_form)] @label)
 
 (module_scheme) @string.special
 (module_path) @string.special
@@ -158,9 +169,11 @@
 (symbol_literal) @string.special.symbol
 (symbol_literal (string) @string.special.symbol)
 
-(escape_sequence) @string.escape
+(string (escape_sequence) @string.escape)
+(string (line_continuation) @string.escape)
+(template (escape_sequence) @string.escape)
+(template (line_continuation) @string.escape)
 (template_escape) @string.escape
-(line_continuation) @string.escape
 
 (pickle_tag) @type
 (hash_tag) @type
