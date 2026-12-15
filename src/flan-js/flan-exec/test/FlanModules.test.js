@@ -76,14 +76,18 @@ describe('a vat\'s `core:` sources written in Flan', () => {
     // so the next one a program makes after its imports shows which
     // modules they evaluated.
     const nextAfter = (/** @type {string} */ imports,
-        /** @type {string} */ names) =>
-      runIn(new Vat(ImportSources.CORE),
+        /** @type {string} */ names, sources = ImportSources.CORE) =>
+      runIn(new Vat(sources),
         `${imports}\n=> [${names}, intrinsics.iota().sequence]`)
         .getElseNull(1).value;
     const alone   = nextAfter('import { json } from core:dataFormats', 'json');
     const options = nextAfter('import { parse } from core:options', 'parse');
     const tty     =
       nextAfter('import { resolvePalette } from core:tty', 'resolvePalette');
+
+    // Both import `sys:moduleErrors`, which the vat evaluates once.
+    const shared  = nextAfter('import { raise } from sys:moduleErrors',
+      'raise', ImportSources.SYSTEM) - alone;
 
     expect(nextAfter('import { dataFormats } from core:', 'dataFormats'))
       .toBe(alone);
@@ -92,7 +96,7 @@ describe('a vat\'s `core:` sources written in Flan', () => {
     expect(nextAfter('import { tty } from core:', 'tty')).toBe(tty);
     expect(nextAfter('import c from core:', 'c.options')).toBe(options);
     expect(nextAfter('import { options, tty } from core:', '[options, tty]'))
-      .toBe(options + tty - alone);
+      .toBe(options + tty - alone - shared);
   });
 
   test('number what a module makes from the vat\'s sequence, when it is made', () => {
@@ -256,8 +260,8 @@ describe('FlanModules', () => {
     expect(FlanModules.pathOf('sys', 'ttyPolicy')).toBe('sys:ttyPolicy');
   });
 
-  test('takes only a scheme it has', () => {
-    expect(() => new FlanModules('cap', freshEnvironment()))
+  test('has a set of only a scheme it has', () => {
+    expect(() => new FlanModules(freshEnvironment()).setOf('cap'))
       .toThrow(FlanArgError);
   });
 
@@ -333,8 +337,9 @@ describe('FlanModules', () => {
     ${'a failure as it runs'}       | ${'unused const a = 1 / 0\n'}
     ${'an import from `cap:`'}      | ${'import { stdout } from cap:\nexport fn f() => stdout\n'}
     ${'an import of nothing there'} | ${'import { nope } from core:base\nexport fn f() => nope\n'}
-    ${'an import from `sys:`'}      | ${'import { decide } from sys:ttyPolicy\nexport fn f() => decide\n'}
-    ${'an import of a Flan source'} | ${'import { parse } from core:options\nexport fn f() => parse\n'}
+    ${'an import from no module'}   | ${'import { x } from sys:nope\nexport fn f() => x\n'}
+    ${'an import of no export'}     | ${'import { nope } from core:options\nexport fn f() => nope\n'}
+    ${'an import of naked `sys:`'}  | ${'import { x } from sys:\nexport fn f() => x\n'}
   `('reports $what as a bug, naming the module', ({ text }) => {
     for (const scheme of ['core', 'sys']) {
       const load = () => FlanModules._testing_loadText(scheme, 'bad', text,
@@ -344,5 +349,100 @@ describe('FlanModules', () => {
       expect(load).toThrow(
         new RegExp(`^System Flan module \`${scheme}:bad\`: `));
     }
+  });
+});
+
+describe('a module\'s imports of other modules', () => {
+  /**
+   * Gets a module's record, from a set of modules of the embedded ones and
+   * the given ones, in an environment of a vat of its own.
+   *
+   * @param {string} scheme The module's scheme.
+   * @param {string} name Its name.
+   * @param {{ [scheme: string]: { [name: string]: string } }} texts The
+   *   given modules' texts, by scheme and by name.
+   * @returns {{ modules: FlanModules, record: FabricRecord }} The set, and
+   *   the module's record.
+   */
+  const load = (scheme, name, texts) => {
+    const modules = new FlanModules(freshEnvironment(), texts);
+    const record  = /** @type {FabricRecord} */ (
+      modules.setOf(scheme).recordElseNull(name, null));
+
+    return { modules, record };
+  };
+
+  /**
+   * Gets a module's member, which is a function.
+   *
+   * @param {?import('#x/ImportSources').SourceRecord} record The module's
+   *   record.
+   * @param {string} name The member's name.
+   * @returns {FabricFunction} The member.
+   */
+  const fnOf = (record, name) =>
+    /** @type {FabricFunction} */ (record?.getElseNull(name));
+
+  test('bind what the other module exports, evaluating it first, once', () => {
+    const { modules, record } = load('core', 'a', {
+      core: {
+        a: 'import { f } from core:b\nimport { b } from core:\n'
+          + 'export fn g() => f\nexport const B = b\n',
+        b: 'export fn f() => 1\n'
+      }
+    });
+    const b = modules.setOf('core').recordElseNull('b', null);
+
+    expect(record.getElseNull('B')).toBe(b);
+    expect(fnOf(b, 'f').iota.sequence < fnOf(record, 'g').iota.sequence)
+      .toBe(true);
+  });
+
+  test('take a module\'s own source\'s built-in members alone', () => {
+    const { record } = load('core', 'tty', {
+      core: { tty: 'import { tty } from core:\nexport const N = tty.size\n' }
+    });
+    const builtIn = /** @type {FabricRecord} */ (
+      ImportSources.CORE.recordElseNull('core:tty'));
+
+    expect(record.getElseNull('N')).toStrictEqual(
+      new FabricInt(BigInt(builtIn.size)));
+  });
+
+  test('evaluate no module for an import of built-in members', () => {
+    const alone = load('core', 'a', { core: { a: 'export fn g() => 1\n' } });
+    const { record } = load('core', 'a', {
+      core: { a: 'import { modeOf } from core:tty\nexport fn g() => modeOf\n' }
+    });
+
+    expect(fnOf(record, 'g').iota.sequence)
+      .toBe(fnOf(alone.record, 'g').iota.sequence);
+  });
+
+  test('of either scheme, from a module of either', () => {
+    const { modules, record } = load('core', 'a', {
+      core: { a: 'import { h } from sys:c\nexport fn g() => h\n' },
+      sys:  {
+        c: 'import { f } from sys:d\nimport { parse } from core:options\n'
+          + 'export fn h() => [f, parse]\n',
+        d: 'export fn f() => 1\n'
+      }
+    });
+
+    expect(fnOf(record, 'g')).toBeInstanceOf(FabricFunction);
+    expect(fnOf(modules.setOf('sys').recordElseNull('d', null), 'f'))
+      .toBeInstanceOf(FabricFunction);
+  });
+
+  test.each`
+    what                       | texts                                                                        | cycle
+    ${'two modules'}           | ${{ core: { a: 'import { b } from core:\nunused const x = b\n', b: 'import { g } from core:a\nexport fn f() => g\n' } }} | ${['core:a', 'core:b', 'core:a']}
+    ${'three, of each scheme'} | ${{ core: { a: 'import { f } from sys:b\nexport fn g() => f\n' }, sys: { b: 'import { h } from sys:c\nexport fn f() => h\n', c: 'import { g } from core:a\nexport fn h() => g\n' } }} | ${['core:a', 'sys:b', 'sys:c', 'core:a']}
+  `('report a cycle of $what as a bug, naming the cycle', ({ texts, cycle }) => {
+    const named = cycle.map((/** @type {string} */ s) => `\`${s}\``);
+
+    expect(() => load('core', 'a', texts)).toThrow(new FlanInternalError(
+      'System Flan module `core:a`: It imports itself, through a cycle of '
+      + `imports: ${named[0]} imports ${named.slice(1).join(', which imports ')}.`));
   });
 });
