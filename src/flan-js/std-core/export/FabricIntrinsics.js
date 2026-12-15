@@ -9,6 +9,7 @@ import { Coercion } from '#p/Coercion';
 import { TemplateRenderer } from '#p/TemplateRenderer';
 import { FabricBreaker } from '#x/FabricBreaker';
 import { FabricFileSystem } from '#x/FabricFileSystem';
+import { FabricForwarder } from '#x/FabricForwarder';
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricOutputStream } from '#x/FabricOutputStream';
 import { FabricTerminal } from '#x/FabricTerminal';
@@ -589,29 +590,32 @@ export class FabricIntrinsics extends FabricObject {
   /**
    * The method `infix instanceof`, which the instance-test operator calls
    * (`x instanceof C` is `intrinsics."infix instanceof"(x, C)`): whether the
-   * value is an instance of the class, as the class's own method
-   * `op instanceof from` says. Any value may be tested; the right-hand side
-   * must be a class.
+   * value is an instance of the class, as the right-hand side's method
+   * `op instanceof from` says: a class answers by its own model method, and
+   * a forwarder by a cross-vat call (see `FabricForwarder`); no object's
+   * class may define a method of that name. Any value may be tested; a
+   * right-hand side which does not answer is an error, as for a `new` of
+   * it.
    *
    * @param {BaseFabricValue} value The value to test.
    * @param {BaseFabricValue} cls The class.
    * @returns {FabricBoolean} The answer.
-   * @throws {FlanRuntimeError} Thrown if `cls` is not a class.
+   * @throws {FlanRuntimeError} Thrown if `cls` has no method
+   *   `op instanceof from`.
    */
   ['_model_infix instanceof'](value, cls) {
-    if (!(cls instanceof FabricClass)) {
-      throw FlanRuntimeError.forArg(
-        FlanRuntimeError.notAClass(cls.typeName,
-          (cls instanceof FabricObject) ? cls.className : null,
-          'instanceof'),
-        'infix instanceof', 2);
+    const name   = FabricIntrinsics.#INSTANCEOF_FROM;
+    const method = /** @type {*} */ (cls)[`_model_${name}`];
+
+    if (typeof method === 'function') {
+      return method.call(cls, value);
     }
 
-    // The class's side, by its model method (as `Coercion` reaches a
-    // class's `op as from`).
-    const method = `_model_${FabricIntrinsics.#INSTANCEOF_FROM}`;
-
-    return /** @type {*} */ (cls)[method](value);
+    throw FlanRuntimeError.forArg(
+      FlanRuntimeError.notAClass(cls.typeName,
+        (cls instanceof FabricObject) ? cls.className : null,
+        'instanceof'),
+      'infix instanceof', 2);
   }
 
   /**
@@ -875,11 +879,15 @@ export class FabricIntrinsics extends FabricObject {
   /** @type {FabricRecord} An empty record, which `record()` builds on. */
   static #EMPTY_RECORD = new FabricRecord([]);
 
+  /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
+  static #NO_KEYWORDS = new Map();
+
   /**
    * Calls a value's model method with one argument, as a method call of it
-   * in Flan would (an object of a user-defined class's method included): an
-   * error if the value has no such method, or if the method takes no
-   * argument (a value whose `op +` is only the prefix operator's, say).
+   * in Flan would (an object of a user-defined class's method included, and
+   * a forwarder's cross-vat call): an error if the value has no such method,
+   * or if the method takes no argument (a value whose `op +` is only the
+   * prefix operator's, say).
    *
    * @param {BaseFabricValue} target The value.
    * @param {string} name The method's name.
@@ -890,16 +898,21 @@ export class FabricIntrinsics extends FabricObject {
   static #callBinary(target, name, arg) {
     const method = /** @type {*} */ (target)[`_model_${name}`];
 
-    if ((typeof method !== 'function')
-        && ((target instanceof FabricUserObject)
-          || (target instanceof FabricUserClass))) {
-      // An object of a user-defined class (its class's method), or such a
-      // class (its static method), if it has one, which checks its own
-      // arguments.
-      const user = target.methodElseNull(name);
+    if (typeof method !== 'function') {
+      if ((target instanceof FabricUserObject)
+          || (target instanceof FabricUserClass)) {
+        // An object of a user-defined class (its class's method), or such a
+        // class (its static method), if it has one, which checks its own
+        // arguments.
+        const user = target.methodElseNull(name);
 
-      if (user !== null) {
-        return user.call([arg]);
+        if (user !== null) {
+          return user.call([arg]);
+        }
+      } else if (target instanceof FabricForwarder) {
+        // The method of the object it stands for, in that object's vat,
+        // which checks its own arguments.
+        return target.forward(name, [arg], FabricIntrinsics.#NO_KEYWORDS);
       }
     }
 

@@ -624,12 +624,14 @@ export class ProblemDocs {
           'A [`new`](./expressions.md#construction-new) of a value which is '
           + 'not a [class](../runtime/class.md), so has no method `op new`; an '
           + '[`instanceof`](./operators.md#the-instance-test-operator-instanceof) '
-          + 'whose right-hand side is not one (located there); or a class '
-          + 'statement\'s `extends` which gives no class (see '
+          + 'whose right-hand side is not one, so does not answer `op '
+          + 'instanceof from` (located there); or a class statement\'s '
+          + '`extends` which gives no class (see '
           + '[subclasses](./classes.md#subclasses)): _operator_ is `new`, '
           + '`instanceof`, or `extends`, and _value_ is ``a value of type `<type>` '
           + '`` or, for an object, ``an object of class `<class>` ``. (The '
-          + 'same method call written `."op new"(...)` reports this too.)',
+          + 'same method calls written `."op new"(...)` and `."op instanceof '
+          + 'from"(...)` report this too.)',
         forms: [{ class: null }, {}]
       }],
 

@@ -568,17 +568,31 @@ call it is):
 
 1. A value which is already an instance of `C` (of it or a class under it)
    is the result itself: `5 as Int` is `5`.
-2. Otherwise the value's own side converts it: its method `op as`, if its
-   type has one, called with `C`. A result other than `void` is the answer;
-   `void` is no answer.
-3. Otherwise the target's side: the class's method `op as from`, if it has
-   one, called with the value. Again, `void` is no answer.
+2. Otherwise the value's own side converts it: its method `op as`, called
+   with `C`. A result other than `void` is the answer; `void` is no answer.
+3. Otherwise the target's side: the class's method `op as from`, called
+   with the value. Again, `void` is no answer.
 4. With no answer from either side, it is a runtime error naming both
    (``Cannot convert a value of type `string` to class `Int`.``).
 
+Every value has the method `op as` (see [universal
+methods](../data-model/README.md#universal-methods)), and every class the
+method `op as from` (see [classes](../runtime/class.md)), each giving no
+answer unless a type, or a [class a program
+defines](./classes.md#getters-and-operators), has its own. So both are
+always called, as any method is, and a side without a conversion leaves it
+to the other.
+
+`C` may also be a [forwarder](../runtime/vats.md#what-crosses) for a class
+of another vat, which answers for its class by cross-vat calls: its method
+`op instanceof from` for whether a value is an instance (the first step,
+and the check of an answer), and its method `op as from` for the target's
+side. A forwarded value's own side is likewise its object's `op as`, by a
+cross-vat call.
+
 An answer which is not an instance of `C` is a runtime error, as is a `C`
-which is not a class. A `symbol` (`x as @float`, the form `as` took before
-every value had a class) is a runtime error which names the class to write
+which is neither a class nor a forwarder. A `symbol` (`x as @float`, the
+form `as` took before every value had a class) is a runtime error which names the class to write
 instead (``Cannot use `as` with the symbol `@float`: write `as Float`.``). A
 side which has a conversion but cannot make it for this value says why, in
 its own error. The built-in conversions are between `int` and `float`, both
@@ -681,10 +695,13 @@ The **instance-test operator** `instanceof`, written between two expressions as
 [class](../runtime/class.md): whether its class is `C` or a class under it, a
 [`boolean`](../data-model/boolean.md). Every value has a class, so any value may
 be tested: `1 instanceof Int`, `1 instanceof Value`, and `1 instanceof Any` are
-`true`, and `1 instanceof Object` is `false`. The class answers the test (see
-[desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object)). A `C`
-which is not a class is a runtime error (``Cannot use `instanceof` with a value
-of type `int`: it is not a class.``), located at `C`.
+`true`, and `1 instanceof Object` is `false`. `C` answers the test, by its
+method `op instanceof from` (see
+[desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object)): a
+class by its own, and a [forwarder](../runtime/vats.md#what-crosses) for a
+class of another vat by a cross-vat call to it. A `C` which does not answer is
+a runtime error (``Cannot use `instanceof` with a value of type `int`: it is
+not a class.``), located at `C`.
 
 `instanceof` is a [comparison operator](#comparison-operators), for the
 syntax, and is written as one is: it does not chain, so

@@ -152,7 +152,8 @@ no bearing on what an operator does (see
   every type has.
 * `as` asks the value's side first and the class's side second, by
   [the coercion protocol](./operators.md#the-coercion-operator-as).
-* `instanceof` is answered by the class.
+* `instanceof` is answered by `C`'s method `op instanceof from`, a class's
+  own.
 
 A [compound assignment](./declarations.md#let-declarations-and-assignments),
 <code><i>name</i> <i>op</i>= <i>expr</i></code>, is the assignment of the

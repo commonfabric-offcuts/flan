@@ -384,7 +384,11 @@ there if that vat has no other object with it, and takes a fresh system-made
 number of that vat's otherwise; the standard streams cross as themselves.
 Each vat's side of crossing (`VatSide`) is found by its `IotaFactory`, and
 holds what stands in it for each object and `iota` of another vat which has
-crossed into it, so that `==` holds across crossings.
+crossed into it, so that `==` holds across crossings. It also holds, for
+each forwarder or object made again in another vat, the object of its own
+which that stands for (a forwarder holds none itself), and lets go of them
+when the vat ends, so that what stands for an ended vat's objects elsewhere
+keeps none of them alive. Each map is weak in the object it is keyed by.
 
 A stream or file system which a vat has no print sink, byte source, or
 file opener for keeps its number, unused, so that the others do not move.
@@ -675,7 +679,9 @@ manual's `try` and `throw`).
   top of the program (`Frames.state.iotaFactory`, restored after), so
   `Frames.iotaFactoryElseNull()` gives the one a native method constructs
   with. A `new` of a value which is not a class reaches `MethodCaller`'s
-  report of a missing method, which words it for `new` (the form `new`).
+  report of a missing method, which words it for `new` (the form `new`); so
+  does a call of `op instanceof from` of one (which a forwarder's
+  `instanceof` sends), worded for `instanceof`.
 * **A system problem** is a `FlanRuntimeError` made by
   `FlanRuntimeError.ofProblem(name, facts)`, whose message the problem
   catalog (`error`'s `ProblemCatalog`) renders: the one place its wording

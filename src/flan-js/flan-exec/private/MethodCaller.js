@@ -38,13 +38,22 @@ export class MethodCaller {
   #member;
 
   /**
+   * @type {boolean} Whether the method's member may be a default, which a
+   * user-defined class's method takes the place of (see
+   * `BaseFabricValue.isDefaultMethod()`), as only that of a default's name
+   * may be.
+   */
+  #mayBeDefault;
+
+  /**
    * Constructs an instance.
    *
    * @param {string} name The name of the method.
    */
   constructor(name) {
-    this.#name   = name;
-    this.#member = `${MethodCaller.#MEMBER_PREFIX}${name}`;
+    this.#name         = name;
+    this.#member       = `${MethodCaller.#MEMBER_PREFIX}${name}`;
+    this.#mayBeDefault = BaseFabricValue.isDefaultMethodName(name);
     Object.freeze(this);
   }
 
@@ -62,7 +71,9 @@ export class MethodCaller {
    * that it takes a count of arguments: the member's declared arity (or
    * within it and the optional arguments its class declares for it), except
    * for a method which takes any number of arguments
-   * (`BaseFabricValue.isVariadic()`).
+   * (`BaseFabricValue.isVariadic()`). Where the member is a default
+   * (`BaseFabricValue.isDefaultMethod()`), a user-defined class's method of
+   * the name takes its place.
    *
    * @param {BaseFabricValue} receiver The receiver.
    * @param {number} count How many arguments it is to be called with.
@@ -74,12 +85,17 @@ export class MethodCaller {
     const method = /** @type {*} */ (receiver)[this.#member];
 
     // Every member of the model protocol is a method.
-    if (typeof method !== 'function') {
+    if ((typeof method !== 'function')
+        || (this.#mayBeDefault && BaseFabricValue.isDefaultMethod(method))) {
       const user = this.#userMethodElseNull(receiver);
 
       if (user !== null) {
         // A user-defined class's method, which checks its own arguments.
         return (/** @type {Array<*>} */ ...args) => user.call(args);
+      } else if (typeof method === 'function') {
+        // The default itself.
+        this.#checkCount(method, count);
+        return method;
       } else if (receiver instanceof SuperReceiver) {
         throw FlanRuntimeError.superLacksMethod(
           receiver.superclass.classNameString, this.#name);
@@ -88,19 +104,7 @@ export class MethodCaller {
       throw this.#missingMethod(receiver);
     }
 
-    if (!BaseFabricValue.isVariadic(method)) {
-      const arity = method.length;
-      const opt   = BaseFabricValue.optArgsOf(method);
-
-      if ((count < arity) || (count > (arity + opt))) {
-        const name = this.#name;
-
-        throw (opt === 0)
-          ? FlanRuntimeError.methodArgCount(name, arity, count)
-          : FlanRuntimeError.methodArgCountRange(
-            name, arity, arity + opt, count);
-      }
-    }
+    this.#checkCount(method, count);
 
     return method;
   }
@@ -123,7 +127,10 @@ export class MethodCaller {
    *   those given, or by the method.
    */
   invoke(receiver, args, keywords) {
-    if (typeof (/** @type {*} */ (receiver)[this.#member]) !== 'function') {
+    const member = /** @type {*} */ (receiver)[this.#member];
+
+    if ((typeof member !== 'function')
+        || (this.#mayBeDefault && BaseFabricValue.isDefaultMethod(member))) {
       const user = this.#userMethodElseNull(receiver);
 
       if (user !== null) {
@@ -131,8 +138,41 @@ export class MethodCaller {
       }
     }
 
-    const method = this.methodFor(receiver, args.length);
+    return this.#apply(receiver, this.methodFor(receiver, args.length), args,
+      keywords);
+  }
 
+  /**
+   * Checks that the target produced a value, which is then the receiver.
+   *
+   * @param {?BaseFabricValue} value The target's value, or `null` if it
+   *   produced none.
+   * @returns {BaseFabricValue} The receiver.
+   * @throws {FlanRuntimeError} Thrown if the target produced `void`.
+   */
+  receiverOf(value) {
+    if (value === null) {
+      // The target produced `void`, so there is no receiver.
+      throw FlanRuntimeError.voidFor(
+        `the receiver of a ${MethodCaller.#formNameOf(this.#name)}`);
+    }
+
+    return value;
+  }
+
+  /**
+   * Calls a member of the model protocol, its positional arguments' count
+   * checked, with positional and keyword arguments: checks that the member
+   * takes keyword arguments and each keyword given, and calls it.
+   *
+   * @param {BaseFabricValue} receiver The receiver.
+   * @param {Function} method The member.
+   * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
+   * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments.
+   * @returns {?BaseFabricValue} What the method returns.
+   */
+  #apply(receiver, method, args, keywords) {
     if (keywords.size === 0) {
       return method.apply(receiver, args);
     }
@@ -169,21 +209,26 @@ export class MethodCaller {
   }
 
   /**
-   * Checks that the target produced a value, which is then the receiver.
+   * Checks that a member of the model protocol takes a count of arguments.
    *
-   * @param {?BaseFabricValue} value The target's value, or `null` if it
-   *   produced none.
-   * @returns {BaseFabricValue} The receiver.
-   * @throws {FlanRuntimeError} Thrown if the target produced `void`.
+   * @param {Function} method The member.
+   * @param {number} count How many arguments it is to be called with.
+   * @throws {FlanRuntimeError} Thrown if the count is wrong.
    */
-  receiverOf(value) {
-    if (value === null) {
-      // The target produced `void`, so there is no receiver.
-      throw FlanRuntimeError.voidFor(
-        `the receiver of a ${MethodCaller.#formNameOf(this.#name)}`);
-    }
+  #checkCount(method, count) {
+    if (!BaseFabricValue.isVariadic(method)) {
+      const arity = method.length;
+      const opt   = BaseFabricValue.optArgsOf(method);
 
-    return value;
+      if ((count < arity) || (count > (arity + opt))) {
+        const name = this.#name;
+
+        throw (opt === 0)
+          ? FlanRuntimeError.methodArgCount(name, arity, count)
+          : FlanRuntimeError.methodArgCountRange(
+            name, arity, arity + opt, count);
+      }
+    }
   }
 
   /**
@@ -225,8 +270,9 @@ export class MethodCaller {
   /**
    * Gets the method a call on `super` calls (see `SuperReceiver`), by this
    * caller's name: the superclass's construction, for `super(<args>)` (the
-   * method `op new`) in an object's code; one of the methods every value
-   * has, called on `this` itself; or the superclass's method for `this`.
+   * method `op new`) in an object's code; the superclass's method for
+   * `this`; or one of the methods every value has, called on `this` itself
+   * (a default as it is, which `this`'s own class may override).
    *
    * @param {SuperReceiver} receiver The receiver.
    * @returns {?import('@this/data-model').FabricFunction} The method (or
@@ -245,16 +291,35 @@ export class MethodCaller {
           ClassExec.superConstruct(self, receiver.superclass, args,
             keywords ?? none)
       });
-    } else if (typeof (/** @type {*} */ (self))[this.#member]
-        === 'function') {
+    }
+
+    const user = receiver.methodElseNull(this.#name);
+
+    if (user !== null) {
+      return user;
+    }
+
+    const method = /** @type {*} */ (self)[this.#member];
+
+    if (typeof method !== 'function') {
+      return null;
+    } else if (BaseFabricValue.isDefaultMethod(method)) {
+      // A default, which no superclass overrides: itself, not `this`'s own
+      // class's override.
       return /** @type {*} */ ({
         call: (/** @type {Array<BaseFabricValue>} */ args,
-            /** @type {?ReadonlyMap<string, BaseFabricValue>} */ keywords) =>
-          this.invoke(self, args, keywords ?? none)
+            /** @type {?ReadonlyMap<string, BaseFabricValue>} */ keywords) => {
+          this.#checkCount(method, args.length);
+          return this.#apply(self, method, args, keywords ?? none);
+        }
       });
     }
 
-    return receiver.methodElseNull(this.#name);
+    return /** @type {*} */ ({
+      call: (/** @type {Array<BaseFabricValue>} */ args,
+          /** @type {?ReadonlyMap<string, BaseFabricValue>} */ keywords) =>
+        this.invoke(self, args, keywords ?? none)
+    });
   }
 
   /**
@@ -292,11 +357,13 @@ export class MethodCaller {
     const typeName = value.typeName;
     const form     = MethodCaller.#formOf(this.#name);
 
-    if (form === 'new') {
-      // Only a class has `op new` (see `FabricClass`), so this is a `new`
-      // of something which is not a class.
+    if ((form === 'new') || (this.#name === MethodCaller.#INSTANCEOF_FROM)) {
+      // Only a class has `op new` and `op instanceof from` (see
+      // `FabricClass`), so this is a `new` of something which is not a
+      // class, or an `instanceof` with it (sent here by a forwarder).
       return FlanRuntimeError.notAClass(typeName,
-        (value instanceof FabricObject) ? value.className : null, 'new');
+        (value instanceof FabricObject) ? value.className : null,
+        (form === 'new') ? 'new' : 'instanceof');
     }
     const name     = (form === 'getter')
       ? this.#name.slice(Call.GETTER_PREFIX.length)
@@ -371,6 +438,12 @@ export class MethodCaller {
     call:    'call',
     method:  'method call'
   });
+
+  /**
+   * @type {string} The name of a class's method which `instanceof` calls
+   * (through the intrinsics), which only a class has.
+   */
+  static #INSTANCEOF_FROM = 'op instanceof from';
 
   /**
    * @type {string} What the name of a member of a value's model protocol

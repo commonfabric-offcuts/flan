@@ -224,6 +224,28 @@ describe('VatMaker', () => {
     expect(held.sequence < 0n).toBe(true);
   });
 
+  test('makes an `Error` again once in each vat, and the original again back home', () => {
+    const from  = VatSides.of(new IotaFactory());
+    const to    = VatSides.of(new IotaFactory());
+    const cause = new FabricError(from.iotaFactory.makeIota(),
+      new FabricPickle(new FabricSymbol('my.Why@1'), new FabricInt(2n)),
+      null, new FabricArray([]));
+    const error = new FabricError(from.iotaFactory.makeIota(),
+      new FabricPickle(new FabricSymbol('my.Oops@1'), new FabricInt(1n)),
+      cause, new FabricArray([]));
+    const again = /** @type {*} */ (VatSides.cross(error, from, to));
+
+    expect(again).toBeInstanceOf(FabricError);
+    expect(again).not.toBe(error);
+    expect(again.problem).toBe(error.problem);
+    expect(again.cause).toBe(VatSides.cross(cause, from, to));
+    expect(VatSides.cross(error, from, to)).toBe(again);
+    expect(VatSides.remade(error, from, to)).toBe(again);
+    expect(VatSides.cross(again, to, from)).toBe(error);
+    expect(VatSides.cross(new FabricArray([error]), from, to))
+      .toStrictEqual(new FabricArray([again]));
+  });
+
   test('closes a stream made again with its original, either way', () => {
     const from    = VatSides.of(new IotaFactory());
     const to      = VatSides.of(new IotaFactory());
@@ -446,6 +468,30 @@ describe('ending a vat', () => {
     expect(handle.endReasonElseNull().tag.string)
       .toBe('core.problem.EndedByController@1');
     expect(problemOf(() => call(face, new FabricInt(1n))))
+      .toBe('core.problem.VatEnded@1');
+  });
+
+  test('a forwarder for an object of an ended vat lets go of it, and its calls raise `VatEnded`', () => {
+    const { handle, caller, face } = make('fn main() => fn (x) => x');
+    const forwarder                = /** @type {*} */ (face);
+    const originSide               = forwarder.originSide;
+
+    expect(originSide.originElseNull(forwarder)).not.toBeNull();
+
+    handle.end();
+    expect(originSide.originElseNull(forwarder)).toBeNull();
+    expect(problemOf(() => call(face, new FabricInt(1n))))
+      .toBe('core.problem.VatEnded@1');
+
+    // Passed on to another vat, it crosses as an object of the vat holding
+    // it, and a call through what stands for it there raises `VatEnded` too.
+    const other  = VatSides.of(new IotaFactory());
+    const passed =
+      /** @type {*} */ (VatSides.cross(face, VatSides.of(caller), other));
+
+    expect(passed).toBeInstanceOf(FabricForwarder);
+    expect(passed).not.toBe(face);
+    expect(problemOf(() => call(passed, new FabricInt(1n))))
       .toBe('core.problem.VatEnded@1');
   });
 

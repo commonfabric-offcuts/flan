@@ -225,6 +225,11 @@ stands for it there is the receiving vat's own:
   an array's element, a record's value, a pickle's payload, or a message's
   argument, at any depth) crosses as a copy, in which each of those crosses
   as follows.
+* **An [`Error`](./error.md)** is made again in the receiving vat: an
+  `Error` of that vat, of the same problem and stack, which cross as data
+  does, with its cause made again too. So an error from another vat is an
+  `Error` like any other, which `instanceof Error` and `catch` take as one,
+  and which may be the `cause` of a new one.
 * **A built-in capability object** is made again in the receiving vat:
   an object of the same class, bound to the same thing outside the vats.
   A stream a file system opened is another stream of the same file, a
@@ -256,19 +261,21 @@ stands for it there is the receiving vat's own:
   **forwarder**: an object of the receiving
   vat, of the class `Forwarder`, whose `iota` is a fresh one of that vat's
   own, named as the object's is. It answers the methods every object has
-  itself (`iota`, `class`, `==`, and the rest), and every other method
-  call, a call of it included, is a **cross-vat call**: the object's method,
-  called in the object's own vat, synchronously, its arguments crossing
-  into that vat and its result back, as here. An `iota` the method makes is
-  of the object's vat.
+  itself (`iota`, `class`, `==`, and the rest) but `op as`, which an
+  object may define as its own; and every other method call, a call of it
+  included, is a **cross-vat call** (so is an operator's call of one of
+  its methods: `f + 1`, `f as C`, `x as f`, and `x instanceof f`): the
+  object's method, called in the object's own vat, synchronously, its
+  arguments crossing into that vat and its result back, as here. An `iota`
+  the method makes is of the object's vat.
 * **Any other `iota`** crosses as a stand-in: an `iota` of the receiving
   vat's own, named as the original is.
 
-One object (or `iota`) crossing into a vat twice is the one forwarder (or
-stand-in) there both times, so `==` holds; one crossing back into its own
-vat is itself again; and one passed on to a third vat stands there for the
-original, not for the forwarder. Within a vat, no two `iota`s have the
-same number.
+One object (or `iota`) crossing into a vat twice is the same there both
+times (the one forwarder, stand-in, or object made again), so `==` holds;
+one crossing back into its own vat is itself again; and one passed on to a
+third vat stands there for the original, not for what stood for it in the
+second. Within a vat, no two `iota`s have the same number.
 
 ```console
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("=> [f(20), f.class.name]"))
@@ -291,10 +298,10 @@ there: a vat which passes its own `exit` lets the receiver end it, and a
 ## Errors
 
 * An error which the vat's program raises and does not catch ends the call:
-  it is made again as an `Error` of the calling vat, of the same problem
-  and stack (and cause), which the calling program can catch. The vat lives
-  on, unless the call was `init`: a vat whose initialization did not
-  complete ends, with the problem `VatInitFailed`.
+  it crosses into the calling vat as an `Error` does
+  ([above](#what-crosses)), made again there, and the calling program can
+  catch it. The vat lives on, unless the call was `init`: a vat whose
+  initialization did not complete ends, with the problem `VatInitFailed`.
 * The vat itself **ends** when its program calls `exit`, raises an error
   which [ends the run](../flan/errors.md#errors-which-end-the-run) (one past
   the implementation's limits, say), or meets a failure of the engine (such
@@ -325,10 +332,12 @@ closed, and the vats it made (the vats it controls) end too, with the
 problem `EndedByController`, and so on at any depth; they stay listed as its
 `.children`, ended. A vat which never ends holds its files until the
 process ends; its controller can end it to release them. An ended vat keeps
-only what reporting it takes (why it ended, and its children), and stays
-listed among its maker's children until its controller reaps it
-(`.reap()`). Nothing reaps one by itself, so a long-lived controller making
-many short-lived vats keeps a growing list unless it reaps them.
+only what reporting it takes (why it ended, and its children), and a
+forwarder in another vat for one of its objects lets go of the object, as a
+call through it raises `VatEnded` anyway. An ended vat stays listed among
+its maker's children until its controller reaps it (`.reap()`). Nothing
+reaps one by itself, so a long-lived controller making many short-lived
+vats keeps a growing list unless it reaps them.
 
 What is uncatchable in a vat is catchable in the vat which made it: the
 erroring vat ends, and whatever has it observes that.

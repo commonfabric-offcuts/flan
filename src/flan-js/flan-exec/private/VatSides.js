@@ -22,10 +22,12 @@ import { MethodCaller } from '#p/MethodCaller';
 
 /**
  * One vat, as crossing between vats sees it: its maker of `iota`s (by which
- * it is known), the vat itself and its host side where there are such, and
- * what of other vats it holds in their place (its forwarders, the objects
- * made again in it, and its stand-in `iota`s), so that a value crossing into
- * it twice is the same thing in it both times.
+ * it is known), the vat itself and its host side where there are such, what
+ * of other vats it holds in their place (its forwarders, the objects made
+ * again in it, and its stand-in `iota`s), so that a value crossing into it
+ * twice is the same thing in it both times, and which of its own objects
+ * each forwarder or object made again in another vat stands for, until it
+ * ends.
  */
 export class VatSide {
   /** @type {IotaFactory} The vat's maker of `iota`s. */
@@ -51,6 +53,15 @@ export class VatSide {
    * not kept alive by having crossed.
    */
   #locals = new WeakMap();
+
+  /**
+   * @type {WeakMap<FabricObject, BaseFabricValue>} What each object of
+   * another vat which stands for an object of this one (a forwarder, or an
+   * object made again) stands for. Weak, so that an entry lives as long as
+   * what stands for the object; and let go of at this vat's ending, so that
+   * what stands for an object of an ended vat holds nothing of it.
+   */
+  #origins = new WeakMap();
 
   /**
    * @type {Map<bigint, FabricIota>} The `iota` this vat holds for each fixed
@@ -114,10 +125,12 @@ export class VatSide {
   }
 
   /**
-   * Forgets what this vat holds of other vats, as its ending does.
+   * Forgets what this vat holds of other vats, and what stands in other
+   * vats for its own objects holds of them, as its ending does.
    */
   clear() {
-    this.#locals = new WeakMap();
+    this.#locals  = new WeakMap();
+    this.#origins = new WeakMap();
     this.#extras.length = 0;
   }
 
@@ -130,6 +143,28 @@ export class VatSide {
    */
   localElseNull(origin) {
     return this.#locals.get(origin) ?? null;
+  }
+
+  /**
+   * Gets the object of this vat which an object of another stands for, if
+   * this vat has not ended.
+   *
+   * @param {FabricObject} standIn What stands for it: a forwarder, or an
+   *   object made again.
+   * @returns {?BaseFabricValue} The object, or `null`.
+   */
+  originElseNull(standIn) {
+    return this.#origins.get(standIn) ?? null;
+  }
+
+  /**
+   * Records the object of this vat which an object of another stands for.
+   *
+   * @param {FabricObject} standIn What stands for it.
+   * @param {BaseFabricValue} origin The object.
+   */
+  setOrigin(standIn, origin) {
+    this.#origins.set(standIn, origin);
   }
 
   /**
@@ -165,6 +200,8 @@ export class VatSide {
  * and the cross-vat call itself. A value crosses as follows:
  *
  * * Data crosses as it is, being immutable.
+ * * An `Error` is made again in the receiving vat, of the same problem and
+ *   stack (each crossing as a value does), with its cause made again too.
  * * A built-in capability object (an output or input stream, a terminal
  *   object, a `fileSystem`, or `vats`) is made again in the receiving vat,
  *   of the same class and bound to the same host facility (a stream made
@@ -209,9 +246,9 @@ export class VatSides {
   static #STAND_INS = new WeakMap();
 
   /**
-   * @type {WeakMap<FabricObject, { origin: FabricObject, side: VatSide }>}
-   * Each built-in object made again in a vat's original, and the vat that is
-   * of.
+   * @type {WeakMap<FabricObject, VatSide>} Each object made again in a vat
+   * (a built-in capability object or an `Error`): the vat its original is
+   * of, which holds the original (see `VatSide.originElseNull()`).
    */
   static #REMADE = new WeakMap();
 
@@ -236,8 +273,7 @@ export class VatSides {
    * made again in the calling vat, as a call of a vat's is, and one which
    * ends the object's vat ends it, the call then raising `VatEnded`.
    *
-   * @param {VatSide} originSide The object's vat.
-   * @param {BaseFabricValue} origin The object.
+   * @param {FabricForwarder} forwarder The forwarder for the object.
    * @param {string} name The method's name.
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
@@ -245,12 +281,17 @@ export class VatSides {
    * @param {VatSide} callerSide The calling vat.
    * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
-  static call(originSide, origin, name, args, keywords, callerSide) {
-    const handle = originSide.handle;
+  static call(forwarder, name, args, keywords, callerSide) {
+    const originSide = /** @type {VatSide} */ (forwarder.originSide);
+    const handle     = originSide.handle;
 
     if (handle?.ended) {
       throw handle.endedErrorFor(callerSide.iotaFactory);
     }
+
+    // The object's vat has not ended, so it still holds the object.
+    const origin = /** @type {BaseFabricValue} */
+      (originSide.originElseNull(forwarder));
 
     const inArgs     =
       args.map((a) => VatSides.cross(a, callerSide, originSide));
@@ -378,22 +419,17 @@ export class VatSides {
   }
 
   /**
-   * Makes an `Error` of one vat again in another: of the same problem and
-   * stack (each crossing as a value does), with its cause made again too.
+   * Gets what an `Error` of one vat is in another, as it crosses as a value
+   * does (see the class comment): made again there, once, and that one
+   * each time it crosses.
    *
    * @param {FabricError} error The error.
    * @param {VatSide} from The vat it is of.
-   * @param {VatSide} to The vat to make it in.
-   * @returns {FabricError} The error made again.
+   * @param {VatSide} to The vat it crosses into.
+   * @returns {FabricError} The error in `to`.
    */
   static remade(error, from, to) {
-    const cause = (error.cause === null)
-      ? null
-      : VatSides.remade(error.cause, from, to);
-
-    return new FabricError(to.iotaFactory.makeIota(),
-      VatSides.cross(error.problem, from, to), cause,
-      /** @type {FabricArray} */ (VatSides.cross(error.stack, from, to)));
+    return /** @type {FabricError} */ (VatSides.#objectFor(error, from, to));
   }
 
   /**
@@ -498,9 +534,11 @@ export class VatSides {
 
     const name      = /** @type {FabricObject} */ (origin).iota.name;
     const forwarder = new FabricForwarder(
-      to.iotaFactory.makeSystemIota(name), origin, originSide,
+      to.iotaFactory.makeSystemIota(name), originSide,
       (method, args, keywords) =>
-        VatSides.call(originSide, origin, method, args, keywords, to));
+        VatSides.call(forwarder, method, args, keywords, to));
+
+    originSide.setOrigin(forwarder, origin);
 
     return /** @type {FabricForwarder} */ (to.setLocal(origin, forwarder));
   }
@@ -559,28 +597,31 @@ export class VatSides {
    * @returns {BaseFabricValue} What it is in `to`.
    */
   static #objectFor(object, from, to) {
-    if (object instanceof FabricForwarder) {
-      const originSide = /** @type {VatSide} */ (object.originSide);
+    // What stands for an object of another vat (a forwarder, or an object
+    // made again) is that object again in its own vat, and stands for it in
+    // any other. Once that vat has ended, it stands for nothing, and crosses
+    // as any other object of its own vat does.
+    const originSide = (object instanceof FabricForwarder)
+      ? /** @type {VatSide} */ (object.originSide)
+      : (VatSides.#REMADE.get(object) ?? null);
+    const origin     = originSide?.originElseNull(object) ?? null;
 
-      return (originSide === to)
-        ? object.origin
-        : VatSides.#forwarderFor(object.origin, originSide, to);
+    if (origin !== null) {
+      const side = /** @type {VatSide} */ (originSide);
+
+      if (side === to) {
+        return origin;
+      }
+
+      return (object instanceof FabricForwarder)
+        ? VatSides.#forwarderFor(origin, side, to)
+        : VatSides.#objectFor(/** @type {FabricObject} */ (origin), side, to);
     }
 
     const already = to.localElseNull(object);
 
     if (already !== null) {
       return already;
-    }
-
-    const remade = VatSides.#REMADE.get(object);
-
-    if (remade !== undefined) {
-      // One made again from another vat's: that one again in its own vat,
-      // and made again from it in any other.
-      return (remade.side === to)
-        ? remade.origin
-        : VatSides.#objectFor(remade.origin, remade.side, to);
     }
 
     const { iota }   = object;
@@ -603,7 +644,15 @@ export class VatSides {
     /** @type {BaseFabricValue} */
     let local;
 
-    if ((object instanceof FabricOutputStream)
+    if (object instanceof FabricError) {
+      const cause = (object.cause === null)
+        ? null
+        : VatSides.remade(object.cause, from, to);
+
+      local = new FabricError(to.iotaFactory.makeIota(),
+        VatSides.cross(object.problem, from, to), cause,
+        /** @type {FabricArray} */ (VatSides.cross(object.stack, from, to)));
+    } else if ((object instanceof FabricOutputStream)
         || (object instanceof FabricInputStream)) {
       if (VatSides.#STANDARD_STREAM_NUMBERS.has(sequence) && claimFree) {
         // A standard stream, the one object vats share.
@@ -655,8 +704,8 @@ export class VatSides {
     }
 
     if (local !== object) {
-      VatSides.#REMADE.set(/** @type {FabricObject} */ (local),
-        { origin: object, side: from });
+      VatSides.#REMADE.set(/** @type {FabricObject} */ (local), from);
+      from.setOrigin(/** @type {FabricObject} */ (local), object);
     }
 
     return to.setLocal(object, local);

@@ -92,25 +92,26 @@ each argument must be a value. A call with another number of arguments is a
   [bitwise operators](../flan/operators.md#bitwise-operators)' methods: each
   calls the first argument's method `op <<` (or `op >>`, `op &`, `op ^`,
   `op |`) with the second, so `intrinsics."infix &"(6, 3)` is `2`.
-* `."infix as"(value :: Any, class :: Class) :: Any` -- The
+* `."infix as"(value :: Any, class :: Class | Forwarder) :: Any` -- The
   [coercion operator](../flan/operators.md#the-coercion-operator-as)'s method,
   which `as` calls: its first argument converted to its second, a class (a
   data type's class standing for its type). A value which is already an
   instance of the class (of it or a class under it) is itself; otherwise the
-  value's method `op as`, if its type has one, is called with the class, and
-  then the class's method `op as from`, if it has one, with the value. Each
-  side answers with the converted value, or `void` for no answer, so a side
-  without the conversion leaves it to the other; with no answer from
-  either, or an answer not an instance of the class, it is a runtime error,
-  as is a second argument which is not a class. So
+  value's method `op as` is called with the class, and then the class's
+  method `op as from` with the value, each of which every value or class
+  has. Each side answers with the converted value, or `void` for no
+  answer, so a side without the conversion leaves it to the other; with no
+  answer from either, or an answer not an instance of the class, it is a
+  runtime error, as is a second argument which is neither a class nor a
+  forwarder (for a class of another vat). So
   `intrinsics."infix as"(4.0, Int)` is `4`.
-* `."infix instanceof"(value :: Any, class :: Class) :: Boolean` -- The
+* `."infix instanceof"(value :: Any, class :: Any) :: Boolean` -- The
   [instance-test
   operator](../flan/operators.md#the-instance-test-operator-instanceof)'s
   method, which `instanceof` calls: whether its first argument is an
-  instance of its second, a class, as the class's method
-  `op instanceof from` says, given the first. A second argument which is
-  not a class is a runtime error. So
+  instance of its second, a class, as the second's method
+  `op instanceof from` says, given the first. A second argument which does
+  not answer that method is a runtime error. So
   `intrinsics."infix instanceof"(1, Value)` is `true`.
 * `.interpolate(pieces :: [...String], ...holes :: [...Record]) :: String` --
   The text of a
