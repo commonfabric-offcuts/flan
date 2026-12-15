@@ -41,14 +41,16 @@ the `npm` trees from scratch.
 ### Scopes
 
 `scripts/dev-install-deps` and `scripts/dev-check-prerequisites` take the
-scopes that `scripts/dev-build` and `scripts/dev-conformance` take, as
-options, and with none, act on every scope:
+scopes that `scripts/dev-build` and `scripts/dev-conformance` take, and the
+`--browser` that `scripts/dev-test` takes, as options, and with none, act on
+every scope:
 
 * `--js`: The system tools are Node and `npm`. The project-local items are the
-  `npm` trees (test tooling, library, linter, typechecker); Playwright's
-  Chromium.
+  `npm` trees (test tooling, library, linter, typechecker).
 * `--sea`: The system tools are those of `--js`. The project-local items are
   those of `--js`; the Node for the standalone build.
+* `--browser`: The system tools are those of `--js`. The project-local items
+  are those of `--js`; Playwright's Chromium.
 * `--rust`: The system tools are the `rustup`-managed Rust toolchain, and no
   Homebrew `rust` formula. The project-local items are the Rust workspace's
   crates.
@@ -68,11 +70,13 @@ script states exactly what it needs of them:
   the library tree); for the Rust, the Rust toolchain and the crates.
 * `scripts/dev-conformance`: Node, for the runner; the library tree with
   `--js`; `wasmtime` with `--wasm`.
-* `scripts/dev-check`: everything of `--sea` and `--rust`, checked before its
-  first step; `--full` adds the `wasm32-wasip2` target and `wasm-tools`.
+* `scripts/dev-check`: everything of `--sea`, `--browser`, and `--rust`,
+  checked before its first step; `--full` adds the `wasm32-wasip2` target and
+  `wasm-tools`.
 * The others (`scripts/dev-typecheck`, `scripts/dev-bench`,
   `scripts/dev-diff`, `scripts/dev-render-png`): Node, `npm`, and the `npm`
-  trees they run from.
+  trees they run from (and Playwright's Chromium, for
+  `scripts/dev-render-png`).
 
 So `scripts/dev-build --js --sea` needs no Rust or WASM tools, and
 `scripts/dev-install-deps --sea` installs everything it needs on a machine
@@ -522,10 +526,15 @@ Before the first, it checks that what all of them need is in place (see
   included, and besides the steps of the everyday set it runs the whole
   conformance suite against the standalone binary and against the JS build,
   each as an update (`scripts/dev-conformance --update --sea` and `--update
-  --js`), and regenerates the cases made from the `labs` fixtures. An update
-  must change nothing under `conformance/`: one which exits 0 and changes
-  nothing is a run in which every case passed and the updater has nothing to
-  update, so it says all that a plain run does, and more.
+  --js`), and regenerates the cases made from the `labs` fixtures at the
+  `labs` commit the last import recorded (`scripts/dev-sync-labs-fixtures
+  --recorded`, as CI runs it; see "Syncing the labs fixtures" below). An
+  update must change nothing under `conformance/`: one which exits 0 and
+  changes nothing is a run in which every case passed and the updater has
+  nothing to update, so it says all that a plain run does, and more. The
+  fixture sync reads the sibling `labs` checkout, and is skipped, with a
+  note saying so, where that checkout is absent or lacks the recorded
+  commit.
 
 A change calls for a step of the full set by itself when that step is about
 what the change touches: the fixture sync after a change to the importers or
@@ -581,10 +590,10 @@ steps, with networking denied as it is locally:
   changes a file, so each merge also checks that the updater has nothing to
   update.
 * Labs fixture sync, after a merge and daily:
-  `scripts/dev-sync-labs-fixtures`, at the `labs` commit that
-  `conformance/labs/provenance.json` records. The job fails if the sync
-  changes a file. A new commit of `labs` does not change the result;
-  importing one is a change of its own.
+  `scripts/dev-sync-labs-fixtures --recorded`, at the `labs` commit that
+  `conformance/labs/provenance.json` records, which the job fetches. The job
+  fails if the sync changes a file. A new commit of `labs` does not change
+  the result; importing one is a change of its own.
 * Conformance update (JS build), daily: the whole suite as an update,
   `scripts/dev-conformance --update --js`. The job fails if the update
   changes a file.
@@ -630,8 +639,14 @@ gh workflow run bench.yml -f pr=<i>number</i> [-f only=<i>text</i>[,<i>text</i>.
 gh workflow run bench.yml -f ref=<i>ref</i> [-f base=<i>ref</i>] [-f only=...] [-f rounds=<i>n</i>]
 </pre>
 
-`only` is a list of `--only` filters (`fvi-,lang-` by default) and `rounds`
-the number of rounds (3 by default). Giving a pull request the label `bench`
+`only` is a list of `--only` filters, separated by commas, and `rounds` the
+number of rounds (3 by default). By default, `only` selects the reading and
+writing of the data formats, which matter most (see "Benchmarking" below),
+`fvi`'s per-value loop over FVAL1 among them, with the filters `fvj1/`,
+`fvj1-read`, `json-compact`, `json-indented`, `json-read`, `fval1-compact`,
+`fval1-indented`, `fval1-read`, and `fvi-incremental`, which leave out the
+memory cases of one long token. A change to how Flan is read or evaluated is
+benched with `only=lang-`. Giving a pull request the label `bench`
 starts it for that pull request too. The comparison table goes to the run's
 summary, and, for a pull request, to a comment on it, which a separate job
 posts, so that the job running the change's code has no write permission.
@@ -733,8 +748,7 @@ points back at `src/`. `scripts/dev-install-deps` installs the `npm`
 dependencies of both, not the build: before building, the build writes each
 tree's manifest and checks the install against it and the lockfile (see
 "Dependency versions"; a changed dependency is a prerequisite failure, not a
-stale tree), and checks that Playwright's Chromium is present (see "Scopes"
-for what each side needs).
+stale tree; see "Scopes" for what each side needs).
 
 ### Package layout
 
@@ -918,10 +932,12 @@ diagnostic is kept, and fails the check, unless it is in a suppressed category:
 a pattern each instance of which only a cast or a redundant guard in the source
 would fix, suppressed as a whole rather than annotated at each instance. The
 suppressed categories, each explained in that script's header, are: the
-`typeName`-dispatch pattern (a member of a specific value class used after the
-type has been checked by name), and nullability the compiler cannot see past (a
-`catch` binding, `codePointAt()`). A property that exists on no value class, a
-wrong argument in library code, and a wrong JSDoc annotation are all kept.
+`typeName`-dispatch pattern (a member of a specific value class used, on a value
+typed `BaseFabricValue`, after the type has been checked by name), and
+nullability the compiler cannot see past (a `catch` binding, `codePointAt()`).
+A property that exists on no value class, a missing property on any type other
+than `BaseFabricValue`, a wrong argument in library code, and a wrong JSDoc
+annotation are all kept.
 
 A deliberate type error in a test (a wrong argument passed to assert that the
 library rejects it) is marked where it is, with <code>// @ts-expect-error:
@@ -952,7 +968,8 @@ the run to case files whose path contains the text (an area path such as
 `fval1/types/float/` or a group such as `fvj1/` is the usual choice);
 `--shell-only` restricts it to the command lines that the in-process run (see
 below) skips, which only a real shell checks; and
-<code>--jobs=<i>n</i></code> sets how many `fvi` processes run at once.
+<code>--jobs=<i>n</i></code> sets how many `fvi` processes run at once (by
+default, as many as Node's `os.availableParallelism()` reports).
 `--build` runs `scripts/dev-build` first, with `--js` (the runner is part of the
 JS build), and `--rust` and `--sea` as the chosen implementations need.
 
@@ -985,7 +1002,7 @@ for it, runs it through the library's `Fvi.run()`, and skips any other.
 ### Syncing the labs fixtures
 
 <pre>
-scripts/dev-sync-labs-fixtures [--labs=<i>dir</i>] [--ref=<i>git-ref</i>]
+scripts/dev-sync-labs-fixtures [--labs=<i>dir</i>] [--ref=<i>git-ref</i> | --recorded]
 </pre>
 
 The areas `conformance/labs/fvj1Fixture/` and `conformance/labs/hashFixture/`
@@ -999,10 +1016,13 @@ repository; `--ref`, by default `origin/main`, so fetch first to import the
 latest), writes the copies, writes `provenance.json` beside them (the `labs`
 commit and date, and each copy's path within `labs`, SHA-256, and case count),
 and regenerates both areas through the converters against a fresh `--js` build.
-It is idempotent at a given ref. The converters list what they skip and fail on
-a finding (an error or re-encoding of the reference implementation's that this
-project does not share and that is not among the known differences); see
-`conformance/README.md`.
+It is idempotent at a given ref. `--recorded`, in place of `--ref`, reads the
+commit that `provenance.json` already records, and records the ref it names
+again, so that it changes nothing unless the importers' output has changed:
+the check that `scripts/dev-check --full` and CI make of the importers. The
+converters list what they skip and fail on a finding (an error or re-encoding
+of the reference implementation's that this project does not share and that is
+not among the known differences); see `conformance/README.md`.
 
 ### Rendering colored output as an image
 

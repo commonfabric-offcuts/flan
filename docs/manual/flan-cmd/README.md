@@ -109,7 +109,10 @@ likes. For a program given as `-`, `flan` reads stdin to its end for the
 program's text and then closes it, so `stdin` is
 [closed](../runtime/streams.md#input-streams) from the start: a read of it is
 the error ``Cannot read from `stdin`: it is closed.``, not the end of the
-input.
+input. `flan` writes the program's output in batches, and before each read
+of `stdin`, or of a file the program opens, writes out what it has held
+back, so that a prompt the program writes comes out before the program
+waits for input.
 
 The program opens files through `fileSystem`, the
 [file system](../runtime/file-system.md), which `flan` binds always: to read
@@ -122,6 +125,9 @@ however it ends.
 The program makes vats through `vats`, the [capability to make
 vats](../runtime/vats.md), which `flan` binds always: each runs another
 program in a vat of its own, with only the capabilities it is granted.
+`flan` ends the vats the program made when the program ends, however it
+ends, as the vats a vat made end with it (see
+[ending](../runtime/vats.md#ending)).
 
 The program reaches the controlling terminal through `terminal`, the
 [terminal object](../runtime/terminal.md): whether there is one

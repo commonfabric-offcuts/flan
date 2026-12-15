@@ -4,7 +4,7 @@
 # branch, or of a block, at the end), and elsewhere (in a loop, in a `try`,
 # in a nested function). Each produces the same results, `void`s, and errors
 # wherever it is; an implementation may evaluate a `return` at the end of
-# the body without making its breaker (bl-147), so these pin the boundaries.
+# the body without making its breaker, so these pin the boundaries.
 #
 # Style departure: each function is one line, so a case fits a command.
 #

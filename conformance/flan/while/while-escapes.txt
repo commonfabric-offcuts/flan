@@ -1,6 +1,6 @@
 #
 # Escapes out of loops and `try`s, in the positions an implementation may
-# evaluate without throwing and catching an escape (bl-148): `return` from
+# evaluate without throwing and catching an escape: `return` from
 # inside loops and `try`s nested several deep, a named block's `break` out
 # of nested loops, `continue`, a `break` with a value, and the cases which
 # must still behave as escapes (a breaker taken as a value and called after
