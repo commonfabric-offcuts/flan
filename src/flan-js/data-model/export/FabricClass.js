@@ -338,8 +338,8 @@ export class FabricClass extends FabricObject {
     IotaFactory.builtIn(-25n, 'Value'), 'Value', FabricClass.ANY);
 
   /**
-   * @type {FabricClass} The abstract class of the identity-bearing values,
-   * `Object`.
+   * @type {FabricClass} The abstract class of the objects (the
+   * identity-bearing values which have an `iota` of their own), `Object`.
    */
   static OBJECT = new FabricClass(
     IotaFactory.builtIn(-26n, 'Object'), 'Object', FabricClass.ANY);
@@ -352,7 +352,7 @@ export class FabricClass extends FabricObject {
    * @type {ReadonlyArray<[string, string, bigint]>} The classes of the
    * values which are not objects: for each, the type name, the class's name,
    * and its sequence number. All but `Iota` are under `Value`; `Iota` is
-   * under `Object`.
+   * directly under `Any`, beside `Value` and `Object`.
    */
   static #TYPE_CLASSES = Object.freeze([
     ['array',     'Array',     -27n],
@@ -505,7 +505,7 @@ export class FabricClass extends FabricObject {
   static {
     for (const [typeName, className, sequence] of FabricClass.#TYPE_CLASSES) {
       const superclass =
-        (typeName === 'iota') ? FabricClass.OBJECT : FabricClass.VALUE;
+        (typeName === 'iota') ? FabricClass.ANY : FabricClass.VALUE;
       const cls = new FabricClass(
         IotaFactory.builtIn(sequence, className), className, superclass);
 

@@ -105,13 +105,20 @@ $ fvi --no-read --write-format=compact 'intrinsics.iota().sequence'
 --
 
 #
-# An `iota`'s `iota` is itself: an `iota` is its own identity.
+# An `iota` has no `.iota`: it is an identity, rather than having one.
 #
 
-$ fvi --no-read --write-format=compact 'const i = intrinsics.iota(); [i.iota == i, stdin.stdin.iota == stdin.iota]'
+$ fvi --no-read 'intrinsics.iota().iota'
 --
 stderr:
-program:1:44-54: Cannot get `.stdin` of `stdin`: it has no such getter.
+program:1:1-22: Cannot get `.iota` of a value of type `iota`.
+--
+exit 1
+
+$ fvi --no-read 'stdin.iota.iota'
+--
+stderr:
+program:1:1-15: Cannot get `.iota` of a value of type `iota`.
 --
 exit 1
 

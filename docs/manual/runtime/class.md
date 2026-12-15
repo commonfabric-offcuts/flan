@@ -21,9 +21,10 @@ says what it does. Each data type's values are of one class, `Int` for
 Any
 ├── Value     Array, Blob, Boolean, Float, Hash, Int, Message, Null,
 │             Pickle, Quant, Record, String, Symbol, Undefined
+├── Iota
 └── Object    Breaker, Class, Debugger, DebuggerFormat, Error,
               FileSystem, Forwarder, Function, InputStream, Intrinsics,
-              Iota, OutputStream, Terminal, Vat, Vats
+              OutputStream, Terminal, Vat, Vats
 ```
 
 * `Any` -- The root: every class is under it, and it has no
@@ -35,8 +36,11 @@ Any
   class `Record`, though it contains an identity-bearing object. (A test for
   a value with no identity anywhere in it is to come with the evaluator of
   programs in a vat of their own.)
-* `Object` -- The [identity-bearing](./README.md#identity-bearing-objects)
-  values: `Iota`, and the classes of objects.
+* `Iota` -- [`iota`s](./iota.md), the
+  [identity-bearing](./README.md#identity-bearing-objects) values which are
+  identities and nothing more.
+* `Object` -- [Objects](./object.md), the identity-bearing values which
+  have an `iota` of their own: the classes of objects are under it.
 
 `Value` and `Object` are abstract: no value's class is either of them.
 `Any` and `Value` are **sealed**: their subclasses are the built-in classes
@@ -65,7 +69,6 @@ The classes under `Object`:
   time. Its objects' `iota`s are named after it too.
 * `Class` -- The class of classes: every class is an instance of it, a
   metaclass directly and any other class through its metaclass.
-* `Iota` -- [`iota`s](./iota.md).
 * `Function` -- [Functions](./function.md).
 * `OutputStream` -- [Output streams](./streams.md).
 * `InputStream` -- [Input streams](./streams.md#input-streams).
@@ -198,6 +201,7 @@ of the class `Class`, and has no metaclass of its own: so `Class.class` is
 Class
 └── metaclass Any
     ├── metaclass Value     metaclass Array, metaclass Int, and the rest
+    ├── metaclass Iota
     └── metaclass Object    metaclass Class, metaclass Function, ..., and
                             those of the classes a program defines
 ```

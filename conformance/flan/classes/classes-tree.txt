@@ -1,8 +1,9 @@
 #
 # Every value has a class, which `.class` yields: the class tree under
 # `Any`. `Value` holds the classes of the data types, one each, its type's
-# name capitalized; `Object` holds `Iota` and the classes of objects. A
-# value's `.type` is unchanged: it and `.class` answer different questions.
+# name capitalized; `Object` holds the classes of objects; `Iota` is beside
+# them. A value's `.type` is unchanged: it and `.class` answer different
+# questions.
 #
 
 #
@@ -31,9 +32,8 @@ $ fvi --no-read --write-format=compact '[#a@1(1).class == Pickle, #b.c@2{ x: 1 }
 --
 
 #
-# The tree: `Any` at the root; `Value` and `Object` under it; the data
-# types' classes under `Value`; `Iota` and the classes of objects under
-# `Object`.
+# The tree: `Any` at the root; `Value`, `Iota`, and `Object` under it; the
+# data types' classes under `Value`; the classes of objects under `Object`.
 #
 
 $ fvi --no-read --write-format=compact '[Array, Blob, Boolean, Float, Hash, Int, Null, Pickle, Quant, Record, String, Symbol, Undefined].map(fn (-, c) => c.superclass == Value); [Value.superclass == Any, Any.superclass ?? @none]'
@@ -41,19 +41,20 @@ $ fvi --no-read --write-format=compact '[Array, Blob, Boolean, Float, Hash, Int,
 [true,@none]
 --
 
-$ fvi --no-read --write-format=compact 'import { Breaker, Class, FileSystem, InputStream, Intrinsics, Iota, OutputStream, Terminal } from core:base; [Breaker, Class, Error, FileSystem, Function, InputStream, Intrinsics, Iota, OutputStream, Terminal].map(fn (-, c) => c.superclass == Object); Object.superclass == Any'
-[true,true,true,true,true,true,true,true,true,true]
-true
+$ fvi --no-read --write-format=compact 'import { Breaker, Class, FileSystem, InputStream, Intrinsics, Iota, OutputStream, Terminal } from core:base; [Breaker, Class, Error, FileSystem, Function, InputStream, Intrinsics, OutputStream, Terminal].map(fn (-, c) => c.superclass == Object); [Object.superclass == Any, Iota.superclass == Any, Iota.class.superclass == Any.class]'
+[true,true,true,true,true,true,true,true,true]
+[true,true,true]
 --
 
 #
 # `instanceof` across kinds: a data value is an instance of its class,
-# `Value`, and `Any`, and not of `Object`; an `iota` and an object are
-# instances of `Object`, and not of `Value`.
+# `Value`, and `Any`, and not of `Object`; an `iota` is an instance of
+# `Iota` and `Any`, and of neither `Value` nor `Object`; an object is an
+# instance of `Object`, and not of `Value`.
 #
 
 $ fvi --no-read --write-format=compact 'import { Iota } from core:base; const vals = [1, "a", {}, intrinsics.iota(), errors.messageOf]; [Int, String, Record, Iota, Function, Value, Object, Any].map(fn (-, c) => vals.map(fn (-, v) => v instanceof c))'
-[[true,false,false,false,false],[false,true,false,false,false],[false,false,true,false,false],[false,false,false,true,false],[false,false,false,false,true],[true,true,true,false,false],[false,false,false,true,true],[true,true,true,true,true]]
+[[true,false,false,false,false],[false,true,false,false,false],[false,false,true,false,false],[false,false,false,true,false],[false,false,false,false,true],[true,true,true,false,false],[false,false,false,false,true],[true,true,true,true,true]]
 --
 
 # A class is an object, an instance of `Class` (through its metaclass), so an

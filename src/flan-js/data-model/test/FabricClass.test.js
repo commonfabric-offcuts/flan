@@ -128,7 +128,7 @@ describe('FabricClass', () => {
     expect(cls.classNameString).toBe(className);
     expect(cls.iota.sequence).toBe(sequence);
     expect(cls.superclass).toBe(
-      (typeName === 'iota') ? FabricClass.OBJECT : FabricClass.VALUE);
+      (typeName === 'iota') ? FabricClass.ANY : FabricClass.VALUE);
     expect(BaseFabricValue.typeClassOf(typeName)).toBe(cls);
   });
 
@@ -211,7 +211,8 @@ describe('FabricClass', () => {
     expect(FabricFunction.CLASS.isInstance(new FabricSymbol('Function')))
       .toBe(false);
     expect(iotaClass?.isInstance(iota)).toBe(true);
-    expect(OBJECT.isInstance(iota)).toBe(true);
+    expect(ANY.isInstance(iota)).toBe(true);
+    expect(OBJECT.isInstance(iota)).toBe(false);
     expect(VALUE.isInstance(iota)).toBe(false);
     expect(OBJECT.isInstance(aFunction)).toBe(true);
     expect(VALUE.isInstance(aFunction)).toBe(false);
@@ -269,12 +270,6 @@ describe('FabricClass', () => {
       name:  'NotAccepted',
       facts: { predicate: 'Object', type: 'int', class: null }
     });
-  });
-
-  test('an `iota`\'s `iota` is itself', () => {
-    const iota = new FabricIota(5n);
-
-    expect(iota['_model_get iota']()).toBe(iota);
   });
 
   test('a class is equal only to itself, and ordered by its `iota`', () => {
