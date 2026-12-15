@@ -3,15 +3,15 @@ import { FlanRuntimeError } from '@this/error';
 import { BreakSignal } from '#p/BreakSignal';
 import { ErrorValues } from '#p/ErrorValues';
 
-/** @typedef {import('#p/Environment').Environment} Environment */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * The executable form of a `Try`: what evaluating one does, which is to
  * evaluate its body, and if the body throws an `Error` (or a problem which
  * becomes one here) and there is a handler, to evaluate the handler with the
- * error bound to the catch name, if any; and on every way out, to evaluate
+ * error stored in the catch slot, if any; and on every way out, to evaluate
  * the `finally` expression, if any, its value going nowhere. Anything else
  * thrown (a breaker's signal, an error which is no `Error`) passes through.
  *
@@ -30,8 +30,11 @@ export class TryExec {
   /** @type {ExpressionExec} The body. */
   #body;
 
-  /** @type {?string} The catch name, or `null`. */
-  #catchName;
+  /**
+   * @type {number} The local slot index in `frame.locals` for the caught
+   * error, or `-1` if there is no catch name.
+   */
+  #catchSlot;
 
   /** @type {?ExpressionExec} The handler, or `null`. */
   #handler;
@@ -52,17 +55,18 @@ export class TryExec {
    * Constructs an instance.
    *
    * @param {ExpressionExec} body The body.
-   * @param {?string} catchName The catch name, or `null`.
+   * @param {number} catchSlot The local slot index for the catch name, or
+   *   `-1` if there is none.
    * @param {?ExpressionExec} handler The handler, or `null`.
    * @param {?ExpressionExec} finallyExec The `finally` expression, or `null`.
    * @param {?FlanSpan} span The span, or `null` for none.
    * @param {boolean} [checksFinally] Whether the `finally` expression's value
    *   may be a breaking value.
    */
-  constructor(body, catchName, handler, finallyExec, span,
+  constructor(body, catchSlot, handler, finallyExec, span,
       checksFinally = false) {
     this.#body          = body;
-    this.#catchName     = catchName;
+    this.#catchSlot     = catchSlot;
     this.#handler       = handler;
     this.#finally       = finallyExec;
     this.#span          = span;
@@ -78,17 +82,17 @@ export class TryExec {
   /**
    * Evaluates this.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {*} What the body or the handler produces, or `null` for
    *   `void`; or a breaking value which one of them, or the `finally`
    *   expression, gives.
    */
-  evaluateElseNull(env) {
+  evaluateElseNull(frame) {
     let result = null;
     let thrown = null;
 
     try {
-      result = this.#evaluateBody(env);
+      result = this.#evaluateBody(frame);
     } catch (e) {
       thrown = { error: e };
     }
@@ -101,7 +105,7 @@ export class TryExec {
         throw thrown.error;
       }
 
-      const finallyValue = finallyExec.evaluateElseNull(env);
+      const finallyValue = finallyExec.evaluateElseNull(frame);
 
       if (this.#checksFinally && (finallyValue instanceof BreakSignal)) {
         // Ends the `try` as an escape thrown here would, whatever the body
@@ -121,13 +125,13 @@ export class TryExec {
    * Evaluates the body, and the handler if the body throws an `Error` (or a
    * problem which becomes one here) and there is one.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {*} What the body or the handler produces, or `null` for
    *   `void`.
    */
-  #evaluateBody(env) {
+  #evaluateBody(frame) {
     try {
-      return this.#body.evaluateElseNull(env);
+      return this.#body.evaluateElseNull(frame);
     } catch (e) {
       const handler = this.#handler;
 
@@ -135,7 +139,7 @@ export class TryExec {
         throw e;
       }
 
-      const carrier = ErrorValues.carrierOf(e, env.iotaFactory);
+      const carrier = ErrorValues.carrierOf(e, frame.iotaFactory);
       const error   = (carrier instanceof FlanRuntimeError)
         ? carrier.value
         : null;
@@ -144,10 +148,11 @@ export class TryExec {
         throw carrier;
       }
 
-      const name = this.#catchName;
+      if (this.#catchSlot >= 0) {
+        frame.locals[this.#catchSlot] = error;
+      }
 
-      return handler.evaluateElseNull(
-        (name === null) ? env : env.with(name, error));
+      return handler.evaluateElseNull(frame);
     }
   }
 

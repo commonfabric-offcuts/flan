@@ -10,7 +10,7 @@ import { MethodCaller } from '#p/MethodCaller';
 /** @typedef {import('@this/data-model').FabricRecord} FabricRecord */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * @type {{ top: *, callSite: * }} The state of the chain of activations (see
@@ -98,14 +98,14 @@ export class ApplyExec {
   }
 
   /**
-   * Evaluates this call in the given environment. A runtime error carries the
+   * Evaluates this call in the given frame. A runtime error carries the
    * span of the innermost node which has one (see
    * `FlanRuntimeError.withSpan()`): of the target or the arguments'
    * expression if one of those failed, or the arguments were not an array
    * with no holes, or the method rejected one of them (which the method's
    * error says, `FlanRuntimeError#arg`); and otherwise this call's.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} The result, or `null` if the method produces
    *   `void`.
    * @throws {FlanRuntimeError} Thrown if the target or the arguments'
@@ -113,22 +113,22 @@ export class ApplyExec {
    *   arguments are not an array with no holes, the receiver lacks the
    *   method, the count is wrong, or the method fails.
    */
-  evaluateElseNull(env) {
+  evaluateElseNull(frame) {
     const caller = this.#caller;
 
     try {
-      const receiver = caller.receiverOf(this.#target.evaluateElseNull(env));
+      const receiver = caller.receiverOf(this.#target.evaluateElseNull(frame));
       const argsExec = this.#args;
       const kwExec   = this.#keywords;
       const argsPart = (argsExec instanceof ArgListExec)
-        ? argsExec.valuesOf(env)
-        : this.#partValue(argsExec, env, false);
+        ? argsExec.valuesOf(frame)
+        : this.#partValue(argsExec, frame, false);
       let   keywords = null;
 
       if (kwExec instanceof KeywordListExec) {
-        keywords = kwExec.mapOf(env);
+        keywords = kwExec.mapOf(frame);
       } else if (kwExec !== null) {
-        keywords = this.#keywordsMap(this.#partValue(kwExec, env, true),
+        keywords = this.#keywordsMap(this.#partValue(kwExec, frame, true),
           kwExec);
       }
 
@@ -211,14 +211,14 @@ export class ApplyExec {
    * must produce a value.
    *
    * @param {ExpressionExec} exec The expression.
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} frame The activation frame.
    * @param {boolean} keywords Whether it is the keyword arguments'.
    * @returns {BaseFabricValue} The value.
    * @throws {FlanRuntimeError} Thrown if the expression fails or produces
    *   `void`.
    */
-  #partValue(exec, env, keywords) {
-    const value = exec.evaluateElseNull(env);
+  #partValue(exec, frame, keywords) {
+    const value = exec.evaluateElseNull(frame);
 
     if (value === null) {
       throw FlanRuntimeError.withSpan(

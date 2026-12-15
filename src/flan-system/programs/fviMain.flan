@@ -255,12 +255,8 @@ fn main(
         return
       }
 
-      // TODO(danfuzz): Declare `value` in the loop's body, once binding a
-      // name no longer copies the environment it is bound in.
-      let ?value
-
       while (true) {
-        value = ?format.read(stream, split: ?split)
+        const ?value = format.read(stream, split: ?split)
 
         if (!value?) {
           break

@@ -10,7 +10,7 @@ import { VarRefExec } from '#p/VarRefExec';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * @type {{ top: *, callSite: * }} The state of the chain of activations (see
@@ -117,24 +117,24 @@ export class CallExec {
   }
 
   /**
-   * Evaluates this call in the given environment. A runtime error carries the
+   * Evaluates this call in the given frame. A runtime error carries the
    * span of the innermost node which has one (see
    * `FlanRuntimeError.withSpan()`): of the target or an argument if one of
    * those failed; of the argument the method rejected, if the method's error
    * says which (`FlanRuntimeError#arg`); and otherwise this call's.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} The result, or `null` if the method produces
    *   `void`.
    * @throws {FlanRuntimeError} Thrown if the target or an argument fails,
    *   the target produces `void`, the receiver lacks the method, the count
    *   is wrong, or the method fails.
    */
-  evaluateElseNull(env) {
+  evaluateElseNull(frame) {
     const caller = this.#caller;
 
     try {
-      const receiver = caller.receiverOf(this.#target.evaluateElseNull(env));
+      const receiver = caller.receiverOf(this.#target.evaluateElseNull(frame));
       let   args     = this.#literalValues;
 
       if (args === null) {
@@ -148,7 +148,7 @@ export class CallExec {
 
         for (let i = 0; i < argExecs.length; i++) {
           const arg   = argExecs[i];
-          const value = arg.evaluateElseNull(env);
+          const value = arg.evaluateElseNull(frame);
 
           if (value === null) {
             throw FlanRuntimeError.withSpan(
@@ -162,7 +162,7 @@ export class CallExec {
       }
 
       if (this.#keywordExecs !== null) {
-        const keywords = this.#keywordsMap(env);
+        const keywords = this.#keywordsMap(frame);
 
         FRAMES.callSite = this.#span;
         return caller.invoke(receiver, args, keywords);
@@ -200,13 +200,13 @@ export class CallExec {
    * Evaluates the keyword arguments' expressions, in the order written, after
    * the positional arguments (as written, they come after those).
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {Map<string, BaseFabricValue>} The keyword arguments, from each
    *   keyword to its value.
    * @throws {FlanRuntimeError} Thrown if an expression fails or produces
    *   `void`.
    */
-  #keywordsMap(env) {
+  #keywordsMap(frame) {
     const names = /** @type {ReadonlyArray<string>} */ (this.#keywordNames);
     const execs =
       /** @type {ReadonlyArray<ExpressionExec>} */ (this.#keywordExecs);
@@ -214,7 +214,7 @@ export class CallExec {
 
     for (let i = 0; i < execs.length; i++) {
       const exec  = execs[i];
-      const value = exec.evaluateElseNull(env);
+      const value = exec.evaluateElseNull(frame);
 
       if (value === null) {
         throw FlanRuntimeError.withSpan(

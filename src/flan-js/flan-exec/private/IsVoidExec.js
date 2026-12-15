@@ -2,7 +2,7 @@ import { FabricBoolean } from '@this/data-model';
 
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
  * The executable form of an `IsVoid`: what evaluating one does, which is to
@@ -41,11 +41,11 @@ export class IsVoidExec {
   /**
    * Evaluates the expression, and tells whether it produced `void`.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} frame The activation frame.
    * @returns {FabricBoolean} `true` if it produced `void`, else `false`.
    */
-  evaluateElseNull(env) {
-    return (this.#expr.evaluateElseNull(env) === null)
+  evaluateElseNull(frame) {
+    return (this.#expr.evaluateElseNull(frame) === null)
       ? FabricBoolean.TRUE
       : FabricBoolean.FALSE;
   }

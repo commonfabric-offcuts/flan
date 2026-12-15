@@ -1,24 +1,45 @@
-import { FlanRuntimeError } from '@this/error';
+import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import { VarRef } from '@this/flan-ast';
 
 import { Evaluation } from '#p/Evaluation';
+import { Variable } from '#p/Variable';
 
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/Environment').Environment} Environment */
+/** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
+/** @typedef {import('#p/LexicalScope').SlotRef} SlotRef */
 
 /**
  * The executable form of a `VarSet`: what evaluating an assignment does,
  * which is to evaluate its expression, which must produce a value (unless the
  * assignment is optional, where `void` may be given to a variable declared
- * optional), and give it to the variable its name is bound to. The variable
- * is shared by every environment which binds the name to it (a closure's
- * included), so all of them see the new value. One of the internal objects
- * that `Translator` makes from a parsed program.
+ * optional), and store it into its statically resolved slot (directly in
+ * `frame.locals` for an uncaptured local `let`, or through a shared
+ * {@link Variable} cell for a captured `let`, instance/static variable, or
+ * external variable). One of the internal objects that `Translator` makes from
+ * a parsed program.
  */
 export class VarSetExec {
   /** @type {string} The name, which may be any string. */
   #name;
+
+  /**
+   * @type {'localValue'|'localCell'|'captureCell'|'external'|'notMutable'}
+   * How the target binding is written.
+   */
+  #kind;
+
+  /**
+   * @type {number} The slot index in `locals` or `captures` (`-1` if not
+   * mutable).
+   */
+  #slot;
+
+  /**
+   * @type {boolean} For an uncaptured local `let` (`localValue`), whether the
+   * variable was declared optional (`let ?<name>`).
+   */
+  #varOpt;
 
   /** @type {ExpressionExec} The expression. */
   #expr;
@@ -39,6 +60,7 @@ export class VarSetExec {
    * Constructs an instance.
    *
    * @param {string} name The name assigned.
+   * @param {SlotRef} slotRef The target binding's resolved slot.
    * @param {ExpressionExec} expr The assignment's expression, translated.
    * @param {?FlanSpan} span The span to report errors with: the node's own,
    *   with any path it inherits filled in, or `null` if it has none.
@@ -48,12 +70,31 @@ export class VarSetExec {
    *   error for an expression which produces none, or `null` (the default)
    *   for an assignment's.
    */
-  constructor(name, expr, span, opt = false, use = null) {
-    this.#name = name;
-    this.#expr = expr;
-    this.#span = span;
-    this.#opt  = opt;
-    this.#use  = use ?? VarSetExec.#VALUE_USE;
+  constructor(name, slotRef, expr, span, opt = false, use = null) {
+    this.#name   = name;
+    this.#slot   = slotRef.slot;
+    this.#varOpt = slotRef.opt;
+    this.#expr   = expr;
+    this.#span   = span;
+    this.#opt    = opt;
+    this.#use    = use ?? VarSetExec.#VALUE_USE;
+
+    if (!slotRef.mutable) {
+      this.#kind = 'notMutable';
+    } else if (slotRef.kind === 'external') {
+      this.#kind = 'external';
+    } else if (slotRef.kind === 'localValue') {
+      this.#kind = 'localValue';
+    } else if (slotRef.kind === 'localCell') {
+      this.#kind = 'localCell';
+    } else if (slotRef.kind === 'captureCell') {
+      this.#kind = 'captureCell';
+    } else {
+      throw FlanInternalError.unexpectedState(
+        `mutable binding \`${name}\` resolved to slot kind `
+        + `\`${slotRef.kind}\``);
+    }
+
     Object.freeze(this);
   }
 
@@ -62,36 +103,90 @@ export class VarSetExec {
   //
 
   /**
-   * Evaluates the expression in the given environment, and gives its value
-   * to the variable the name is bound to there. A runtime error carries the
-   * assignment's span, if it does not have one already.
+   * Evaluates the expression in the given frame, and stores its value in the
+   * target slot or variable cell. A runtime error carries the assignment's
+   * span, if it does not have one already.
    *
-   * @param {Environment} env The environment.
+   * @param {ExecFrame} frame The activation frame.
    * @throws {FlanRuntimeError} Thrown if the name is not bound to a
    *   variable, or the expression fails, or it produces `void` where that is
    *   not allowed: unless the assignment is optional, or the variable is
    *   not declared optional.
    */
-  execute(env) {
+  execute(frame) {
     try {
-      const variable = env.variableElseNull(this.#name);
+      switch (this.#kind) {
+        case 'localValue': {
+          if (this.#opt && this.#varOpt) {
+            frame.locals[this.#slot] = this.#expr.evaluateElseNull(frame);
+          } else {
+            const use = this.#opt ? VarSetExec.#NOT_OPT_USE : this.#use;
 
-      if (variable === null) {
-        throw FlanRuntimeError.notAVariable(
-          VarRef.referenceTextOf(this.#name));
-      }
+            frame.locals[this.#slot] =
+              Evaluation.valueOf(this.#expr, frame, use);
+          }
+          break;
+        }
 
-      if (this.#opt && variable.opt) {
-        variable.value = this.#expr.evaluateElseNull(env);
-      } else {
-        const use = this.#opt
-          ? VarSetExec.#NOT_OPT_USE
-          : this.#use;
+        case 'localCell': {
+          this.#assignCell(frame.locals[this.#slot], frame);
+          break;
+        }
 
-        variable.value = Evaluation.valueOf(this.#expr, env, use);
+        case 'captureCell': {
+          this.#assignCell(frame.captures[this.#slot], frame);
+          break;
+        }
+
+        case 'external': {
+          const bound = frame.captures[this.#slot];
+
+          if (!(bound instanceof Variable)) {
+            throw FlanRuntimeError.notAVariable(
+              VarRef.referenceTextOf(this.#name));
+          }
+
+          this.#assignCell(bound, frame);
+          break;
+        }
+
+        default: {
+          throw FlanRuntimeError.notAVariable(
+            VarRef.referenceTextOf(this.#name));
+        }
       }
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, this.#span);
+    }
+  }
+
+  /**
+   * Promotes this assignment from an unboxed local value to a {@link Variable}
+   * cell, called by `LexicalScope` during translation when a nested closure
+   * captures the binding.
+   */
+  promoteToCell() {
+    if (this.#kind !== 'localValue') {
+      throw FlanInternalError.unexpectedState(
+        `cannot promote \`VarSetExec\` of kind \`${this.#kind}\` to a cell`);
+    }
+
+    this.#kind = 'localCell';
+  }
+
+  /**
+   * Evaluates the expression and assigns it to a {@link Variable} cell.
+   *
+   * @param {Variable} variable The cell.
+   * @param {ExecFrame} frame The activation frame.
+   */
+  #assignCell(variable, frame) {
+    if (this.#opt && variable.opt) {
+      variable.value = this.#expr.evaluateElseNull(frame);
+    } else {
+      const use = this.#opt ? VarSetExec.#NOT_OPT_USE : this.#use;
+
+      variable.value = Evaluation.valueOf(this.#expr, frame, use);
     }
   }
 
