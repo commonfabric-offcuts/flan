@@ -361,6 +361,24 @@ none of them has one.
 
 Defined in: [Declarations and assignments](./declarations.md).
 
+### A declaration's expression may not use its name
+
+In JavaScript, `const x = x` is a `ReferenceError` when it runs (the
+temporal dead zone), while `const f = (n) => f(n - 1)` is allowed, since the
+use inside the function waits until it is called. In Flan, any use of the
+name in its own `const` or `let` declaration's expression is a syntax error,
+found when the program is parsed, a function's body in the expression
+included. A function which calls itself is a function statement
+(`fn f(n) => ...`), or a named function expression
+(`const f = fn f(n) => ...`), whose own name is bound in its body.
+
+Why: "death before confusion." A declaration's expression which sees
+another binding of the same name, or one not yet made, does not show which
+it is where it is written, so it is an error. A function that calls itself
+gives itself a proper name.
+
+Defined in: [`const` declarations](./declarations.md#const-declarations).
+
 ### An unused binding is an error
 
 JavaScript tools may warn of a variable which is never read. In Flan, a

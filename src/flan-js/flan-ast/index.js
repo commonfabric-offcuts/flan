@@ -17,6 +17,7 @@ export { Literal } from '#x/Literal';
 export { Loop } from '#x/Loop';
 export { LoopBreaks } from '#x/LoopBreaks';
 export { Message } from '#x/Message';
+export { OwnDeclarationUses } from '#x/OwnDeclarationUses';
 export { Param } from '#x/Param';
 export { Program } from '#x/Program';
 export { StaticRef } from '#x/StaticRef';

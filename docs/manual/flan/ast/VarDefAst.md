@@ -13,7 +13,11 @@ type VarDefAst = #core.flan.ast.VarDef@1 {
 [`let`](../declarations.md#let-declarations-and-assignments).
 
 * `name`: the name declared, which may be any string.
-* `expr`: the expression whose value the name is bound to.
+* `expr`: the expression whose value the name is bound to, which may not
+  use `name`, as a declaration's text
+  [may not](../declarations.md#const-declarations): a `VarRef` or a `VarSet`
+  of it there, which no binding inside `expr` hides, is an
+  [AST error](../errors.md#flan-ast-errors).
 * `mutable`: `true` for a **mutable**
   declaration, a `let`, which binds the name to a new variable holding the
   value, each time it is evaluated: a [`VarSet`](./VarSetAst.md) may later give

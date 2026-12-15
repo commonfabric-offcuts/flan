@@ -114,7 +114,7 @@ $ fvi --write-format=compact 'const n = it.length; #ident("n"); const m = #ident
 [2,2]
 --
 
-$ fvi --write-format=compact 'const it = #ident("it")[0]; it; #ident("it")' < array.fval
+$ fvi --write-format=compact 'const first = #ident("it")[0]; const it = first; it; #ident("it")' < array.fval
 10
 10
 --

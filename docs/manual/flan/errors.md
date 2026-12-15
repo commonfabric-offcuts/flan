@@ -608,6 +608,11 @@ keyword:
   `Function`, the `Class` itself), or the nearest one with a path.
 * ``Cannot declare `<name>` twice.`` -- also two of a `Class`'s instance
   variables and helper functions of one name.
+* ``Cannot use `<name>` in its own declaration.`` -- a `VarRef` or a
+  `VarSet` of a `VarDef`'s `name` in its `expr`, which no binding inside the
+  `expr` hides, as the syntax error for the same declaration's text (see
+  [declarations](./declarations.md#errors)); located at the `VarRef` or
+  `VarSet`.
 * ``Cannot use `<word>` outside a loop.`` and ``Cannot use `<word>` here:
   no loop encloses it in this function.`` -- a reference to a loop's
   breaker (`break break` or `break continue`, which a `while` binds) which
