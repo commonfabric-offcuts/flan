@@ -11,7 +11,7 @@ $ fvi --no-read --write-format=compact 'import { errors: errs } from core:; errs
 [@locationOf,@messageOf]
 --
 
-$ fvi --no-read --write-format=compact 'import { messageOf } from core:errors; [messageOf(#core.problem.IndexNotInt@1 { class: @Symbol }), messageOf(#my.Oops@1 { x: 1 })]'
+$ fvi --no-read --write-format=compact 'import { messageOf } from core:errors; [messageOf(#core.problem.IndexNotInt@1 { className: @Symbol }), messageOf(#my.Oops@1 { x: 1 })]'
 ["Index must be an `Int`; got a value of class `Symbol`.","#my.Oops@1{x:1}"]
 --
 

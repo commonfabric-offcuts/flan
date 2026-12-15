@@ -318,9 +318,9 @@ export fn parse(
   if (!(args instanceof Array)) {
     raise(#core.problem.ArgWrongClass@1 {
       ...PARSE_FACTS,
-      expected: [@Array],
-      index:    2,
-      class:    args.class.name
+      expected:  [@Array],
+      index:     2,
+      className: args.class.name
     })
   } else if (
     args.filter(fn (-, arg) => !(arg instanceof String)).length != 0

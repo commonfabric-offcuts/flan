@@ -521,9 +521,9 @@ fn checkPalette(
   if (!(palette instanceof Record)) {
     raise(#core.problem.ArgWrongClass@1 {
       ...facts,
-      expected: [@Record],
+      expected:  [@Record],
       :index,
-      class:    palette.class.name
+      className: palette.class.name
     })
   }
 
@@ -586,9 +586,9 @@ export fn resolvePalette(
   if (!(depth instanceof Symbol)) {
     raise(#core.problem.ArgWrongClass@1 {
       ...RESOLVE_FACTS,
-      expected: [@Symbol],
-      index:    2,
-      class:    depth.class.name
+      expected:  [@Symbol],
+      index:     2,
+      className: depth.class.name
     })
   } else if (!DEPTHS.locate(depth)?) {
     raise(#core.problem.ArgWrongValue@1 {

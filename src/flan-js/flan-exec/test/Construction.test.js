@@ -174,7 +174,7 @@ describe('a `new` of what makes no instance', () => {
       const error = thrown(() => run(`new ${cls}()`));
 
       expect(error.problem).toEqual(
-        { name: 'NotConstructable', facts: { class: cls } });
+        { name: 'NotConstructable', facts: { className: cls } });
     }
   });
 
@@ -184,10 +184,10 @@ describe('a `new` of what makes no instance', () => {
 
     expect(data.problem).toEqual(
       { name: 'NotAClass',
-        facts: { class: 'Int', operator: 'new' } });
+        facts: { className: 'Int', operator: 'new' } });
     expect(object.problem).toEqual(
       { name: 'NotAClass',
-        facts: { class: 'Function', operator: 'new' } });
+        facts: { className: 'Function', operator: 'new' } });
     expect(object.message).toMatch(
       /Cannot use `new` with a value of class `Function`/);
   });

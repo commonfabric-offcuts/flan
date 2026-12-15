@@ -1022,10 +1022,10 @@ is a byte to search a `blob` for: `#0x[01].locate(256)` is `` Argument 1 of
 #### ArgWrongClass
 
 Problem: `core.problem.ArgWrongClass@1 { callee :: Symbol, name :: Symbol,
-index :: Int, expected :: [...Symbol], class :: Symbol }`.
+index :: Int, expected :: [...Symbol], className :: Symbol }`.
 
 * ``Argument <index> of `.<name>()` must be a `<expected>`; got a value of class
-  `<class>`.``
+  `<className>`.``
 
 A method argument of a class the method does not take. _index_ is the argument's
 position, counting from 1. `.hash()` takes a `Symbol`, so `.hash("fid1")` is ``
@@ -1097,9 +1097,10 @@ It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 #### AsSymbolTarget
 
-Problem: `core.problem.AsSymbolTarget@1 { symbol :: Symbol, class? :: Symbol }`.
+Problem: `core.problem.AsSymbolTarget@1 { symbol :: Symbol, className? :: Symbol
+}`.
 
-* ``Cannot use `as` with the symbol `@<symbol>`: write `as <class>`.``
+* ``Cannot use `as` with the symbol `@<symbol>`: write `as <className>`.``
 * ``Cannot use `as` with the symbol `@<symbol>`: `as` takes a class.``
 
 A coercion whose right-hand side is a `symbol`, as `as` took before every value
@@ -1109,20 +1110,20 @@ right-hand side.
 
 #### AsTargetNotClass
 
-Problem: `core.problem.AsTargetNotClass@1 { class :: Symbol }`.
+Problem: `core.problem.AsTargetNotClass@1 { className :: Symbol }`.
 
-* ``The target of an `as` must be a class; got a value of class `<class>`.``
+* ``The target of an `as` must be a class; got a value of class `<className>`.``
 
 A coercion whose right-hand side is not a class (nor a `symbol`): `5 as 7`.
 Located at the right-hand side.
 
 #### AsWrongResult
 
-Problem: `core.problem.AsWrongResult@1 { method :: Symbol, toClass :: Symbol,
-class :: Symbol }`.
+Problem: `core.problem.AsWrongResult@1 { method :: Symbol,
+toClassName :: Symbol, className :: Symbol }`.
 
-* ``The method `<method>` converting to class `<toClass>` produced a value of
-  class `<class>`.``
+* ``The method `<method>` converting to class `<toClassName>` produced a value
+  of class `<className>`.``
 
 A coercion whose converting method (a value's `op as`, a class's `op as from`)
 answered with a value not an instance of the target.
@@ -1158,9 +1159,10 @@ program has finished.``
 
 #### ClassLacksGetter
 
-Problem: `core.problem.ClassLacksGetter@1 { name :: Symbol, class :: Symbol }`.
+Problem: `core.problem.ClassLacksGetter@1 { name :: Symbol, className :: Symbol
+}`.
 
-* ``Cannot get `.<name>` of a value of class `<class>`.``
+* ``Cannot get `.<name>` of a value of class `<className>`.``
 
 A getter call on a value whose class has no getter of that _name_: the method
 <code>get <i>name</i></code> is not one of its methods, reported in words for a
@@ -1173,9 +1175,10 @@ one and as a string literal otherwise: `."op []"`.
 
 #### ClassLacksMethod
 
-Problem: `core.problem.ClassLacksMethod@1 { name :: Symbol, class :: Symbol }`.
+Problem: `core.problem.ClassLacksMethod@1 { name :: Symbol, className :: Symbol
+}`.
 
-* ``Cannot call `.<name>()` on a value of class `<class>`.``
+* ``Cannot call `.<name>()` on a value of class `<className>`.``
 
 A method call whose _name_ is not a method the value's class has. (A method
 exists only as a class's method, under its whole name: a method call with the
@@ -1184,14 +1187,14 @@ method is `get length`.)
 
 #### ClassNotWritable
 
-Problem: `core.problem.ClassNotWritable@1 { format :: Symbol, class :: Symbol
-}`.
+Problem: `core.problem.ClassNotWritable@1 { format :: Symbol,
+className :: Symbol }`.
 
-* ``Cannot write a value of class `<class>` as <format>.``
+* ``Cannot write a value of class `<className>` as <format>.``
 
 Writing an [identity-bearing
 object](../runtime/README.md#identity-bearing-objects), which is not data.
-_class_ is `Iota` or the class of an object.
+_className_ is `Iota` or the class of an object.
 
 #### ColorUnknown
 
@@ -1406,11 +1409,11 @@ _units_ lists those.
 
 #### Fvj1QuantValueNotInt
 
-Problem: `core.problem.Fvj1QuantValueNotInt@1 { unit :: Symbol, class :: Symbol
-}`.
+Problem: `core.problem.Fvj1QuantValueNotInt@1 { unit :: Symbol,
+className :: Symbol }`.
 
 * ``Cannot write a `quant` with the unit `<unit>` as FVJ1: expected an `Int`;
-  got a value of class `<class>`.``
+  got a value of class `<className>`.``
 
 Writing as FVJ1 a `quant` under one of the standard quant units whose value is a
 `float`.
@@ -1509,9 +1512,9 @@ the import's span in the program the vat is made of.
 
 #### IndexNotInt
 
-Problem: `core.problem.IndexNotInt@1 { class :: Symbol }`.
+Problem: `core.problem.IndexNotInt@1 { className :: Symbol }`.
 
-* ``Index must be an `Int`; got a value of class `<class>`.``
+* ``Index must be an `Int`; got a value of class `<className>`.``
 
 A bracket form on an array, string, or `blob` whose key is not an `int`.
 
@@ -1571,13 +1574,13 @@ Located at the call.
 
 #### MethodNotOverridable
 
-Problem: `core.problem.MethodNotOverridable@1 { class :: Symbol, name :: Symbol,
-superclass :: Symbol, static? :: Boolean }`.
+Problem: `core.problem.MethodNotOverridable@1 { className :: Symbol,
+name :: Symbol, superclass :: Symbol, static? :: Boolean }`.
 
 * ``Cannot override final method `<name>` of class `<superclass>` in class
-  `<class>`.``
+  `<className>`.``
 * ``Cannot override final static method `<name>` of class `<superclass>` in
-  class `<class>`.``
+  class `<className>`.``
 
 A class which defines a method, or a static method (for which _static_ is
 `true`), that a class over it (_superclass_) declares
@@ -1604,9 +1607,9 @@ A [vat](../runtime/vats.md)'s `reap()` given a vat which is not one of its
 
 #### NotAClass
 
-Problem: `core.problem.NotAClass@1 { class :: Symbol, operator :: Symbol }`.
+Problem: `core.problem.NotAClass@1 { className :: Symbol, operator :: Symbol }`.
 
-* ``Cannot use `<operator>` with a value of class `<class>`: it is not a
+* ``Cannot use `<operator>` with a value of class `<className>`: it is not a
   class.``
 
 A [`new`](./expressions.md#construction-new) of a value which is not a
@@ -1633,10 +1636,11 @@ value of a variable not declared with `?`.``
 
 #### NotAccepted
 
-Problem: `core.problem.NotAccepted@1 { predicate :: Symbol, class :: Symbol }`.
+Problem: `core.problem.NotAccepted@1 { predicate :: Symbol, className :: Symbol
+}`.
 
 * ``The value must be accepted by `<predicate>`; got a value of class
-  `<class>`.``
+  `<className>`.``
 
 A type predicate's `assertAccepts()` given an item it does not accept (see
 [classes](../runtime/class.md#methods)): _predicate_ is the predicate's name,
@@ -1644,9 +1648,9 @@ for a class the class's name.
 
 #### NotCallable
 
-Problem: `core.problem.NotCallable@1 { class :: Symbol }`.
+Problem: `core.problem.NotCallable@1 { className :: Symbol }`.
 
-* ``Cannot call a value of class `<class>`.``
+* ``Cannot call a value of class `<className>`.``
 
 A call of a value whose class cannot be called: the method `op ()` is not one of
 its methods, reported in words for a call. (The same method call written `."op
@@ -1658,9 +1662,9 @@ call a value of class `Int`. ``
 
 #### NotConstructable
 
-Problem: `core.problem.NotConstructable@1 { class :: Symbol }`.
+Problem: `core.problem.NotConstructable@1 { className :: Symbol }`.
 
-* ``Cannot make an instance of class `<class>` with `new`.``
+* ``Cannot make an instance of class `<className>` with `new`.``
 
 A `new` of a class which makes no instances that way (see
 [construction](../runtime/class.md#construction)): an abstract class (`Any`,
@@ -1669,9 +1673,10 @@ makes, or a metaclass.
 
 #### NotConvertible
 
-Problem: `core.problem.NotConvertible@1 { class :: Symbol, toClass :: Symbol }`.
+Problem: `core.problem.NotConvertible@1 { className :: Symbol,
+toClassName :: Symbol }`.
 
-* ``Cannot convert a value of class `<class>` to class `<toClass>`.``
+* ``Cannot convert a value of class `<className>` to class `<toClassName>`.``
 
 The [coercion operator](./operators.md#the-coercion-operator-as) `as` (or the
 intrinsics object's method `infix as`), when neither the value's method `op as`
@@ -1683,10 +1688,11 @@ a `record`), located at the spread's expression (see [spreads and
 
 #### NotConvertibleExactly
 
-Problem: `core.problem.NotConvertibleExactly@1 { class :: Symbol,
-toClass :: Symbol, why :: String }`.
+Problem: `core.problem.NotConvertibleExactly@1 { className :: Symbol,
+toClassName :: Symbol, why :: String }`.
 
-* ``Cannot convert a value of class `<class>` to class `<toClass>`: <why>.``
+* ``Cannot convert a value of class `<className>` to class `<toClassName>`:
+  <why>.``
 
 A coercion between `int` and `float` which is not exact: a `float` which is not
 integral, or is `nan` or an infinity, to `int`; or an `int` which a `float` does
@@ -1694,10 +1700,11 @@ not hold exactly, to `float`.
 
 #### NotExtendable
 
-Problem: `core.problem.NotExtendable@1 { class :: Symbol, sealed? :: Boolean }`.
+Problem: `core.problem.NotExtendable@1 { className :: Symbol, sealed? :: Boolean
+}`.
 
-* ``Cannot extend class `<class>`: it is final.``
-* ``Cannot extend class `<class>`: it is sealed.``
+* ``Cannot extend class `<className>`: it is final.``
+* ``Cannot extend class `<className>`: it is sealed.``
 
 A class statement's `extends` which gives a class no class may extend (see
 [subclasses](./classes.md#subclasses)): one declared `final`, a built-in class
@@ -1707,20 +1714,21 @@ sealed (their subclasses are the built-in ones alone), for which _sealed_ is
 
 #### NotHashable
 
-Problem: `core.problem.NotHashable@1 { class :: Symbol, algorithm :: Symbol }`.
+Problem: `core.problem.NotHashable@1 { className :: Symbol, algorithm :: Symbol
+}`.
 
-* ``Cannot hash a value of class `<class>` with `<algorithm>`.``
+* ``Cannot hash a value of class `<className>` with `<algorithm>`.``
 
 `.hash()` on a value the algorithm is not defined for, as `sha256` is defined
-only for `blob`, and `fid1` only for data: _class_ is then the class of the
+only for `blob`, and `fid1` only for data: _className_ is then the class of the
 [identity-bearing object](../runtime/README.md#identity-bearing-objects) the
 walk reached, which may be inside the value hashed.
 
 #### NotIndexable
 
-Problem: `core.problem.NotIndexable@1 { class :: Symbol }`.
+Problem: `core.problem.NotIndexable@1 { className :: Symbol }`.
 
-* ``Cannot index a value of class `<class>`.``
+* ``Cannot index a value of class `<className>`.``
 
 A bracket form on a value whose class does not take one: the method `op []` is
 not one of its methods, reported in words for the bracket form. (The same method
@@ -1729,9 +1737,9 @@ instead.)
 
 #### NotSliceable
 
-Problem: `core.problem.NotSliceable@1 { class :: Symbol }`.
+Problem: `core.problem.NotSliceable@1 { className :: Symbol }`.
 
-* ``Cannot slice a value of class `<class>`.``
+* ``Cannot slice a value of class `<className>`.``
 
 A [slice
 form](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls), or a
@@ -1774,12 +1782,12 @@ object which has no method `op ()`. ``, and likewise for the others.
 
 #### ObjectNotReady
 
-Problem: `core.problem.ObjectNotReady@1 { class :: Symbol, static? :: Boolean
-}`.
+Problem: `core.problem.ObjectNotReady@1 { className :: Symbol,
+static? :: Boolean }`.
 
-* ``Cannot use an object of class `<class>` before its construction is
+* ``Cannot use an object of class `<className>` before its construction is
   complete.``
-* ``Cannot use class `<class>` before its initialization is complete.``
+* ``Cannot use class `<className>` before its initialization is complete.``
 
 A use of an object of a user-defined class before it is
 [ready](./initialization.md#readiness), before `new` returns it: a call of one
@@ -1865,12 +1873,12 @@ An option key which is not one of the options.
 #### OptionWrongClass
 
 Problem: `core.problem.OptionWrongClass@1 { subject :: Symbol, key :: Symbol,
-expected :: [...Symbol], class :: Symbol }`.
+expected :: [...Symbol], className :: Symbol }`.
 
 * ``Print option `<key>` must be a `<expected>`; got a value of class
-  `<class>`.``
+  `<className>`.``
 * ``Keyword argument `<key>` must be a `<expected>`; got a value of class
-  `<class>`.``
+  `<className>`.``
 
 An option of a class it does not take. _subject_ is what the options are of;
 _expected_ lists the classes the option takes.
@@ -1889,9 +1897,9 @@ _actual_ are the phrases the message reads.
 #### PartWrongClass
 
 Problem: `core.problem.PartWrongClass@1 { part :: String,
-expected :: [...Symbol], class :: Symbol }`.
+expected :: [...Symbol], className :: Symbol }`.
 
-* ``<part> must be a `<expected>`; got a value of class `<class>`.``
+* ``<part> must be a `<expected>`; got a value of class `<className>`.``
 
 A part of a construct whose result is of a class it does not take. A call whose
 message is made as it runs, and the [method
@@ -1967,19 +1975,20 @@ A read split name which names none.
 
 #### RecordKeyWrongClass
 
-Problem: `core.problem.RecordKeyWrongClass@1 { class :: Symbol }`.
+Problem: `core.problem.RecordKeyWrongClass@1 { className :: Symbol }`.
 
 * ``Record key must be a `Symbol` or a `String`; got a value of class
-  `<class>`.``
+  `<className>`.``
 
 A bracket form on a record whose key is neither a symbol nor a string. (A
 record's keys are symbols; a string names the key of the same name.)
 
 #### SliceBoundNotInt
 
-Problem: `core.problem.SliceBoundNotInt@1 { bound :: Symbol, class :: Symbol }`.
+Problem: `core.problem.SliceBoundNotInt@1 { bound :: Symbol, className :: Symbol
+}`.
 
-* ``Slice <bound> must be an `Int`; got a value of class `<class>`.``
+* ``Slice <bound> must be an `Int`; got a value of class `<className>`.``
 
 A slice of an array, string, or `blob` whose start or end is not an `int`.
 Located at that bound.
@@ -2028,10 +2037,11 @@ the host's error code.
 
 #### SuperLacksMethod
 
-Problem: `core.problem.SuperLacksMethod@1 { class :: Symbol, name :: Symbol }`.
+Problem: `core.problem.SuperLacksMethod@1 { className :: Symbol, name :: Symbol
+}`.
 
-* ``Cannot call `super.<name>`: class `<class>` has no such method.``
-* ``Cannot call `super.<name>()`: class `<class>` has no such method.``
+* ``Cannot call `super.<name>`: class `<className>` has no such method.``
+* ``Cannot call `super.<name>()`: class `<className>` has no such method.``
 
 A call on `super`, in a class's code (see
 [subclasses](./classes.md#subclasses)), of a method the superclass has none of
@@ -2082,9 +2092,10 @@ whose `map` produced `void` for the element at _index_. Located at the hole.
 
 #### TemplateArrayNotArray
 
-Problem: `core.problem.TemplateArrayNotArray@1 { class :: Symbol }`.
+Problem: `core.problem.TemplateArrayNotArray@1 { className :: Symbol }`.
 
-* ``Template keyword `array` needs an `Array`; got a value of class `<class>`.``
+* ``Template keyword `array` needs an `Array`; got a value of class
+  `<className>`.``
 
 A [template](./templates.md#rendering-an-array) hole with the keyword `array`
 whose value is not an `array`. Located at the hole.
@@ -2138,10 +2149,10 @@ hole.
 
 #### TemplateQuoteNotString
 
-Problem: `core.problem.TemplateQuoteNotString@1 { class :: Symbol }`.
+Problem: `core.problem.TemplateQuoteNotString@1 { className :: Symbol }`.
 
 * ``Template directive `quote` needs a `String`; got a value of class
-  `<class>`.``
+  `<className>`.``
 
 A template hole with the directive `quote` whose value is not a `string`.
 Located at the hole.
@@ -2168,10 +2179,10 @@ It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 #### ThrowCauseNotError
 
-Problem: `core.problem.ThrowCauseNotError@1 { class :: Symbol }`.
+Problem: `core.problem.ThrowCauseNotError@1 { className :: Symbol }`.
 
 * ``The `cause` of a `throw` must be an `Error`; got a value of class
-  `<class>`.``
+  `<className>`.``
 
 A braced `throw` whose keyword argument `cause` is not an `Error`. Located at
 the `throw`.
@@ -2193,10 +2204,10 @@ It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 #### ThrowStackNotArray
 
-Problem: `core.problem.ThrowStackNotArray@1 { class :: Symbol }`.
+Problem: `core.problem.ThrowStackNotArray@1 { className :: Symbol }`.
 
 * ``The `stack` of a `throw` must be an `Array`; got a value of class
-  `<class>`.``
+  `<className>`.``
 
 A braced `throw` whose keyword argument `stack` is not an `array`. Located at
 the `throw`.
@@ -2217,12 +2228,12 @@ It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 #### ThrowWrongValue
 
-Problem: `core.problem.ThrowWrongValue@1 { class :: Symbol, braced :: Boolean
-}`.
+Problem: `core.problem.ThrowWrongValue@1 { className :: Symbol,
+braced :: Boolean }`.
 
-* ``Cannot throw a value of class `<class>`: a `throw` takes an `Error` or a
+* ``Cannot throw a value of class `<className>`: a `throw` takes an `Error` or a
   pickle.``
-* ``Cannot throw a value of class `<class>`: the problem of a braced `throw`
+* ``Cannot throw a value of class `<className>`: the problem of a braced `throw`
   must be a pickle.``
 
 A <code>throw <i>x</i></code> whose value is neither an `Error` nor a pickle
@@ -2424,13 +2435,13 @@ is. A field written with a
 `?` (`name?`) may be absent. A name is the bare name: a method's or a getter's
 name which is not an identifier is `@"get length"`, say, where its message
 writes it as a call in Flan does, `` `."get length"()` ``. A value the problem
-is about is described by its `type` and, for an object, its `class` (absent
-otherwise); what was wanted instead is `expected` (or `expectedClass` for a
-class), and a phrase saying what was given instead, where the message reads
-one, is `actual`. A conversion's target, being neither, is `toType` and
-`toClass`. A data format is named by its name as a `symbol` (`format:
-@fval1`), a pickle's or a hash's tag and a `quant`'s unit are `symbol`s, and a
-host's error code is a `string` (`why`), its wording the host's. The problems
+is about is described by the name of its class, `className`; what was wanted
+instead is `expected` (a list of class names, where classes were wanted), and
+a phrase saying what was given instead, where the message reads one, is
+`actual`. A conversion's target, being neither, is `toClassName`. A data
+format is named by its name as a `symbol` (`format: @fval1`), a pickle's or a
+hash's tag and a `quant`'s unit are `symbol`s, and a host's error code is a
+`string` (`why`), its wording the host's. The problems
 about one argument of a call share their first fields, `{ callee, name, index,
 ... }`: `callee` is `@method` for a method call and `@function` for a call of
 a built-in function (whose messages word the call as `` `<name>()` `` rather
@@ -2534,7 +2545,7 @@ when it comes from a method call, such as a data format's `write`:
 * `` Cannot write a value of class `<class>` as FVAL1. `` -- An
   [identity-bearing object](../runtime/README.md#identity-bearing-objects),
   which is not data: _class_ is `Iota` or the class of an object. Its problem
-  is `core.problem.ClassNotWritable@1 { format :: Symbol, class :: Symbol }`,
+  is `core.problem.ClassNotWritable@1 { format :: Symbol, className :: Symbol }`,
   with `format: @fval1`.
 
 ### FVJ1 encoding errors
@@ -2552,7 +2563,7 @@ message has a location only when it comes from a method call:
 * `` Cannot write a value of class `<class>` as FVJ1. `` -- An
   [identity-bearing object](../runtime/README.md#identity-bearing-objects), as
   for FVAL1 above. Its problem is `core.problem.ClassNotWritable@1 { format ::
-  Symbol, class :: Symbol }`, with `format: @fvj1`.
+  Symbol, className :: Symbol }`, with `format: @fvj1`.
 * ``Cannot write a pickle tagged `<tag>` as FVJ1: the tag conflicts with
   an FVJ1 standard type.`` -- The tag is one of
   the standard types that stand for another type here (`BigInt@1`,
@@ -2586,7 +2597,7 @@ message has a location only when it comes from a method call:
 * `` Cannot write a `quant` with the unit `<unit>` as FVJ1: expected an `Int`;
   got a value of class `Float`. `` -- A `quant` under one of the standard
   quant units whose value is a `float`.
-  Its problem is `core.problem.Fvj1QuantValueNotInt@1 { unit, class }`.
+  Its problem is `core.problem.Fvj1QuantValueNotInt@1 { unit, className }`.
 
 #### Payload problems
 
@@ -2623,7 +2634,7 @@ has a location only when it comes from a method call:
   have no JSON form: `Int` (JSON has only floats), `Undefined`, `Symbol`,
   `Blob`, `Hash`, `Pickle` (the [runtime library](../runtime)'s values
   included), `Iota`, and the classes of objects. Its problem is
-  `core.problem.ClassNotWritable@1 { format :: Symbol, class :: Symbol }`,
+  `core.problem.ClassNotWritable@1 { format :: Symbol, className :: Symbol }`,
   with `format: @json`.
 * `` Cannot write the float `<text>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.

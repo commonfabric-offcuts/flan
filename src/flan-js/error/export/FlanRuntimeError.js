@@ -200,7 +200,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static indexNotInt(keyClassName) {
-    return FlanRuntimeError.ofProblem('IndexNotInt', { class: keyClassName });
+    return FlanRuntimeError.ofProblem('IndexNotInt',
+      { className: keyClassName });
   }
 
   /**
@@ -232,7 +233,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static throwCauseNotError(className) {
-    return FlanRuntimeError.ofProblem('ThrowCauseNotError', { class: className });
+    return FlanRuntimeError.ofProblem('ThrowCauseNotError', { className });
   }
 
   /**
@@ -253,7 +254,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static throwStackNotArray(className) {
-    return FlanRuntimeError.ofProblem('ThrowStackNotArray', { class: className });
+    return FlanRuntimeError.ofProblem('ThrowStackNotArray', { className });
   }
 
   /**
@@ -277,7 +278,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static throwWrongValue(className, braced) {
     return FlanRuntimeError.ofProblem('ThrowWrongValue',
-      { class: className, braced });
+      { className, braced });
   }
 
   /**
@@ -335,12 +336,13 @@ export class FlanRuntimeError extends FlanError {
    * side nor the target's side converts it to.
    *
    * @param {string} className The name of the value's class.
-   * @param {string} toClass The name of the class it was to be converted to.
+   * @param {string} toClassName The name of the class it was to be
+   *   converted to.
    * @returns {FlanRuntimeError} The error.
    */
-  static cannotConvert(className, toClass) {
+  static cannotConvert(className, toClassName) {
     return FlanRuntimeError.ofProblem('NotConvertible',
-      { class: className, toClass });
+      { className, toClassName });
   }
 
   /**
@@ -350,14 +352,15 @@ export class FlanRuntimeError extends FlanError {
    *
    * @param {string} className The name of the value's class. (The value
    *   itself is not shown, since an `int` may be enormous.)
-   * @param {string} toClass The name of the class it was to be converted to.
+   * @param {string} toClassName The name of the class it was to be
+   *   converted to.
    * @param {string} why Why not, as a clause: `it is not integral`, and so
    *   on.
    * @returns {FlanRuntimeError} The error.
    */
-  static cannotConvertExactly(className, toClass, why) {
+  static cannotConvertExactly(className, toClassName, why) {
     return FlanRuntimeError.ofProblem('NotConvertibleExactly',
-      { class: className, toClass, why });
+      { className, toClassName, why });
   }
 
   /**
@@ -373,7 +376,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static coercionSymbolTarget(name, className) {
     return FlanRuntimeError.ofProblem('AsSymbolTarget',
-      { symbol: name, class: className },
+      { symbol: name, className },
       { method: 'infix as', index: 2 });
   }
 
@@ -387,7 +390,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static coercionTargetNotClass(className) {
     return FlanRuntimeError.ofProblem('AsTargetNotClass',
-      { class: className },
+      { className },
       { method: 'infix as', index: 2 });
   }
 
@@ -508,7 +511,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static templateArrayNotArray(className, index) {
     return FlanRuntimeError.ofProblem('TemplateArrayNotArray',
-      { class: className },
+      { className },
       { method: FlanRuntimeError.#INTERPOLATE, index });
   }
 
@@ -564,7 +567,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static templateQuoteNotString(className, index) {
     return FlanRuntimeError.ofProblem('TemplateQuoteNotString',
-      { class: className },
+      { className },
       { method: FlanRuntimeError.#INTERPOLATE, index });
   }
 
@@ -587,14 +590,14 @@ export class FlanRuntimeError extends FlanError {
    *
    * @param {string} methodName The method's bare name (`op as` or
    *   `op as from`).
-   * @param {string} toClass The name of the class it was to convert to.
+   * @param {string} toClassName The name of the class it was to convert to.
    * @param {string} className The name of the class of what the method
    *   produced.
    * @returns {FlanRuntimeError} The error.
    */
-  static coercionWrongResult(methodName, toClass, className) {
+  static coercionWrongResult(methodName, toClassName, className) {
     return FlanRuntimeError.ofProblem('AsWrongResult',
-      { method: methodName, toClass, class: className });
+      { method: methodName, toClassName, className });
   }
 
   /**
@@ -745,7 +748,7 @@ export class FlanRuntimeError extends FlanError {
       : expectedClassNames;
 
     return FlanRuntimeError.ofProblem('PartWrongClass',
-      { part: partName, expected, class: actualClassName });
+      { part: partName, expected, className: actualClassName });
   }
 
   /**
@@ -808,7 +811,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static fvj1QuantValueNotInt(unit, className) {
     return FlanRuntimeError.ofProblem('Fvj1QuantValueNotInt',
-      { unit, class: className });
+      { unit, className });
   }
 
   /**
@@ -884,7 +887,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static fval1CannotWriteClass(className) {
     return FlanRuntimeError.ofProblem('ClassNotWritable',
-      { format: 'fval1', class: className });
+      { format: 'fval1', className });
   }
 
   /**
@@ -895,7 +898,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static fvj1CannotWriteClass(className) {
     return FlanRuntimeError.ofProblem('ClassNotWritable',
-      { format: 'fvj1', class: className });
+      { format: 'fvj1', className });
   }
 
   /**
@@ -909,7 +912,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static cannotHashClass(className, name) {
     return FlanRuntimeError.ofProblem('NotHashable',
-      { class: className, algorithm: name });
+      { className, algorithm: name });
   }
 
   /**
@@ -922,7 +925,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static jsonCannotWriteClass(className) {
     return FlanRuntimeError.ofProblem('ClassNotWritable',
-      { format: 'json', class: className });
+      { format: 'json', className });
   }
 
   /**
@@ -1194,7 +1197,9 @@ export class FlanRuntimeError extends FlanError {
    */
   static optionClass(key, expectedClassNames, actualClassName, subject) {
     return FlanRuntimeError.ofProblem('OptionWrongClass',
-      { subject, key, expected: expectedClassNames, class: actualClassName });
+      {
+        subject, key, expected: expectedClassNames, className: actualClassName
+      });
   }
 
   /**
@@ -1364,7 +1369,7 @@ export class FlanRuntimeError extends FlanError {
       : expectedClassNames;
 
     return FlanRuntimeError.ofProblem('ArgWrongClass',
-      { callee: 'method', name, index, expected, class: actualClassName },
+      { callee: 'method', name, index, expected, className: actualClassName },
       { method: name, index });
   }
 
@@ -1502,7 +1507,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static notAClass(className, operator) {
     return FlanRuntimeError.ofProblem('NotAClass',
-      { class: className, operator });
+      { className, operator });
   }
 
   /**
@@ -1515,7 +1520,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static notAccepted(predicateName, className) {
     return FlanRuntimeError.ofProblem('NotAccepted',
-      { predicate: predicateName, class: className });
+      { predicate: predicateName, className });
   }
 
   /**
@@ -1529,7 +1534,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static notConstructable(className) {
     return FlanRuntimeError.ofProblem('NotConstructable',
-      { class: className });
+      { className });
   }
 
   /**
@@ -1548,7 +1553,7 @@ export class FlanRuntimeError extends FlanError {
   static methodNotOverridable(className, name, superclassName,
       isStatic = false) {
     /** @type {Record<string, *>} */
-    const facts = { class: className, name, superclass: superclassName };
+    const facts = { className, name, superclass: superclassName };
 
     if (isStatic) {
       facts.static = true;
@@ -1570,7 +1575,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static notExtendable(className, sealed = false) {
     return FlanRuntimeError.ofProblem('NotExtendable',
-      sealed ? { class: className, sealed: true } : { class: className });
+      sealed ? { className, sealed: true } : { className });
   }
 
   /**
@@ -1596,7 +1601,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static superLacksMethod(className, name) {
     return FlanRuntimeError.ofProblem('SuperLacksMethod',
-      { class: className, name });
+      { className, name });
   }
 
   /**
@@ -1606,7 +1611,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static notCallable(className) {
-    return FlanRuntimeError.ofProblem('NotCallable', { class: className });
+    return FlanRuntimeError.ofProblem('NotCallable', { className });
   }
 
   /**
@@ -1637,7 +1642,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static notSliceable(className) {
-    return FlanRuntimeError.ofProblem('NotSliceable', { class: className });
+    return FlanRuntimeError.ofProblem('NotSliceable', { className });
   }
 
   /**
@@ -1665,7 +1670,7 @@ export class FlanRuntimeError extends FlanError {
     const bound = (index === 1) ? 'start' : 'end';
 
     return FlanRuntimeError.ofProblem('SliceBoundNotInt',
-      { bound, class: className }, { method: name, index });
+      { bound, className }, { method: name, index });
   }
 
   /**
@@ -1687,7 +1692,7 @@ export class FlanRuntimeError extends FlanError {
    * @returns {FlanRuntimeError} The error.
    */
   static notIndexable(className) {
-    return FlanRuntimeError.ofProblem('NotIndexable', { class: className });
+    return FlanRuntimeError.ofProblem('NotIndexable', { className });
   }
 
   /**
@@ -1698,7 +1703,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static recordKeyWrongClass(keyClassName) {
     return FlanRuntimeError.ofProblem('RecordKeyWrongClass',
-      { class: keyClassName });
+      { className: keyClassName });
   }
 
   /**
@@ -1729,7 +1734,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static objectNotReady(className, isClass = false) {
     return FlanRuntimeError.ofProblem('ObjectNotReady',
-      isClass ? { class: className, static: true } : { class: className });
+      isClass ? { className, static: true } : { className });
   }
 
   /**
@@ -1771,7 +1776,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static unsupportedGetter(name, className) {
     return FlanRuntimeError.ofProblem('ClassLacksGetter',
-      { name, class: className });
+      { name, className });
   }
 
   /**
@@ -1784,7 +1789,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static unsupportedMethod(name, className) {
     return FlanRuntimeError.ofProblem('ClassLacksMethod',
-      { name, class: className });
+      { name, className });
   }
 
   /**

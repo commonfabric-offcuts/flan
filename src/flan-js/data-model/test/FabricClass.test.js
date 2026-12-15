@@ -90,7 +90,7 @@ describe('FabricClass', () => {
     }
 
     expect(error.problem).toEqual(
-      { name: 'NotConstructable', facts: { class: 'metaclass Any' } });
+      { name: 'NotConstructable', facts: { className: 'metaclass Any' } });
   });
 
   test('`Value` and `Object` are under `Any`, numbered -25 and -26', () => {
@@ -255,7 +255,7 @@ describe('FabricClass', () => {
 
     expect(error.problem).toEqual({
       name:  'NotAccepted',
-      facts: { predicate: 'Value', class: 'Function' }
+      facts: { predicate: 'Value', className: 'Function' }
     });
 
     error = null;
@@ -268,7 +268,7 @@ describe('FabricClass', () => {
 
     expect(error.problem).toEqual({
       name:  'NotAccepted',
-      facts: { predicate: 'Object', class: 'Int' }
+      facts: { predicate: 'Object', className: 'Int' }
     });
   });
 
@@ -294,7 +294,7 @@ describe('FabricClass', () => {
     }
 
     expect(error.problem).toEqual(
-      { name: 'NotConstructable', facts: { class: 'Int' } });
+      { name: 'NotConstructable', facts: { className: 'Int' } });
     expect(BaseFabricValue.isVariadic(int['_model_op new'])).toBe(true);
     expect(BaseFabricValue.keywordArgsOf(int['_model_op new'])).toBeNull();
   });

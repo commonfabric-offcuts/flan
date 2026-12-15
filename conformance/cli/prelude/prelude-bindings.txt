@@ -91,7 +91,7 @@ $ fvi --no-read --write-format=compact 'try { [1][@x] } catch (e) { => [errors.m
 ["Index must be an `Int`; got a value of class `Symbol`.","program@6+7"]
 --
 
-$ flan --eval 'import { errors: e } from core:; => [errors.locationOf :==: e[@locationOf], errors.messageOf(#core.problem.IndexNotInt@1 { class: @Symbol })]'
+$ flan --eval 'import { errors: e } from core:; => [errors.locationOf :==: e[@locationOf], errors.messageOf(#core.problem.IndexNotInt@1 { className: @Symbol })]'
 [
   true,
   "Index must be an `Int`; got a value of class `Symbol`."

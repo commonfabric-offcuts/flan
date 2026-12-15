@@ -26,10 +26,10 @@ describe('ProblemCatalog', () => {
       callee: 'method', name: 'get length', min: 0, max: 0, actual: 1
     })).toBe('Method `."get length"()` takes 0 arguments; got 1.');
     expect(ProblemCatalog.messageOf('ClassLacksGetter',
-      { name: 'a b', class: 'Int' }))
+      { name: 'a b', className: 'Int' }))
       .toBe('Cannot get `."a b"` of a value of class `Int`.');
     expect(ProblemCatalog.messageOf('ClassLacksMethod',
-      { name: 'a\tb', class: 'Int' }))
+      { name: 'a\tb', className: 'Int' }))
       .toBe('Cannot call `."a\\tb"()` on a value of class `Int`.');
     expect(ProblemCatalog.messageOf('ObjectLacksMethod',
       { form: 'method', object: 'stdout', name: 'op +' }))
@@ -39,7 +39,7 @@ describe('ProblemCatalog', () => {
       .toBe('Cannot slice `stdout`: it has no method `op [..]`.');
     expect(ProblemCatalog.messageOf('ArgWrongClass', {
       callee: 'method', name: 'op +', index: 1, expected: ['Int'],
-      class: 'String'
+      className: 'String'
     })).toBe('Argument 1 of `."op +"()` must be an `Int`; got a value of'
       + ' class `String`.');
     expect(ProblemCatalog.messageOf('KeywordUnknown',

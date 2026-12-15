@@ -318,7 +318,7 @@ export class ProblemCatalog {
     const method  = (n) => IdentifierUtil.nameTextOf(n);
 
     // A value a message names but does not show, by its class.
-    const value  = (f) => `a value of class \`${f.class}\``;
+    const value  = (f) => `a value of class \`${f.className}\``;
 
     // A class named with its article, as a message names a value of it
     // (`an \`Int\``); and a list of them joined by `or`.
@@ -386,7 +386,7 @@ export class ProblemCatalog {
         (f) => `Argument ${f.index} of ${call(f)} must be from ${f.min} to`
           + ` ${f.max}; got \`${f.value}\`.`],
 
-      ['ArgWrongClass', `${argFields} expected:symbols class:symbol`,
+      ['ArgWrongClass', `${argFields} expected:symbols className:symbol`,
         (f) => `Argument ${f.index} of ${call(f)} must be`
           + ` ${classes(f.expected)}; got ${value(f)}.`],
 
@@ -409,19 +409,19 @@ export class ProblemCatalog {
       ['ArrayTooLong', 'max:int',
         (f) => `Array too long: more than ${f.max} elements.`],
 
-      ['AsSymbolTarget', 'symbol:symbol class?:symbol',
+      ['AsSymbolTarget', 'symbol:symbol className?:symbol',
         (f) => `Cannot use \`as\` with the symbol \`@${method(f.symbol)}\`: `
-          + ((f.class === null)
+          + ((f.className === null)
             ? '`as` takes a class.'
-            : `write \`as ${f.class}\`.`)],
+            : `write \`as ${f.className}\`.`)],
 
-      ['AsTargetNotClass', 'class:symbol',
+      ['AsTargetNotClass', 'className:symbol',
         (f) => `The target of an \`as\` must be a class; got ${value(f)}.`],
 
       ['AsWrongResult',
-        'method:symbol toClass:symbol class:symbol',
+        'method:symbol toClassName:symbol className:symbol',
         (f) => `The method \`${method(f.method)}\` converting to class`
-          + ` \`${f.toClass}\` produced ${value(f)}.`],
+          + ` \`${f.toClassName}\` produced ${value(f)}.`],
 
       ['BorderWithoutWidth', '',
         () => 'Cannot use a `border` palette entry without a print option'
@@ -452,20 +452,20 @@ export class ProblemCatalog {
           }
         }],
 
-      ['ObjectNotReady', 'class:symbol static?:boolean',
+      ['ObjectNotReady', 'className:symbol static?:boolean',
         (f) => (f.static === true)
-          ? `Cannot use class \`${f.class}\` before its initialization is`
+          ? `Cannot use class \`${f.className}\` before its initialization is`
             + ' complete.'
-          : `Cannot use an object of class \`${f.class}\` before its`
+          : `Cannot use an object of class \`${f.className}\` before its`
             + ' construction is complete.'],
 
-      ['ClassLacksGetter', 'name:symbol class:symbol',
+      ['ClassLacksGetter', 'name:symbol className:symbol',
         (f) => `Cannot get \`.${method(f.name)}\` of ${value(f)}.`],
 
-      ['ClassLacksMethod', 'name:symbol class:symbol',
+      ['ClassLacksMethod', 'name:symbol className:symbol',
         (f) => `Cannot call \`.${method(f.name)}()\` on ${value(f)}.`],
 
-      ['ClassNotWritable', 'format:symbol class:symbol',
+      ['ClassNotWritable', 'format:symbol className:symbol',
         (f) => `Cannot write ${value(f)} as ${fmt(f)}.`],
 
       ['ColorUnknown', 'subject:symbol name:symbol',
@@ -565,7 +565,7 @@ export class ProblemCatalog {
             + ` FVJ1: FVJ1 has a form only for ${list}.`;
         }],
 
-      ['Fvj1QuantValueNotInt', 'unit:symbol class:symbol',
+      ['Fvj1QuantValueNotInt', 'unit:symbol className:symbol',
         (f) => `Cannot write a \`quant\` with the unit \`${f.unit}\` as FVJ1:`
           + ` expected an \`Int\`; got ${value(f)}.`],
 
@@ -605,7 +605,7 @@ export class ProblemCatalog {
       ['IntTooLarge', 'max:int',
         (f) => `\`int\` too large: more than ${f.max} bits.`],
 
-      ['IndexNotInt', 'class:symbol',
+      ['IndexNotInt', 'className:symbol',
         (f) => `Index must be an \`Int\`; got ${value(f)}.`],
 
       ['JsonFloatNotWritable', 'text:string',
@@ -627,49 +627,50 @@ export class ProblemCatalog {
         (f) => `Cannot assign to \`${f.reference}\`: it is not a \`let\``
           + ' variable.'],
 
-      ['NotAClass', 'class:symbol operator:symbol',
+      ['NotAClass', 'className:symbol operator:symbol',
         (f) => `Cannot use \`${f.operator}\` with ${value(f)}: it is not a`
           + ' class.'],
 
-      ['NotAccepted', 'predicate:symbol class:symbol',
+      ['NotAccepted', 'predicate:symbol className:symbol',
         (f) => `The value must be accepted by \`${f.predicate}\`; got`
           + ` ${value(f)}.`],
 
-      ['NotCallable', 'class:symbol',
+      ['NotCallable', 'className:symbol',
         (f) => `Cannot call ${value(f)}.`],
 
-      ['NotConstructable', 'class:symbol',
-        (f) => `Cannot make an instance of class \`${f.class}\` with`
+      ['NotConstructable', 'className:symbol',
+        (f) => `Cannot make an instance of class \`${f.className}\` with`
           + ' `new`.'],
 
-      ['NotConvertible', 'class:symbol toClass:symbol',
-        (f) => `Cannot convert ${value(f)} to class \`${f.toClass}\`.`],
+      ['NotConvertible', 'className:symbol toClassName:symbol',
+        (f) => `Cannot convert ${value(f)} to class \`${f.toClassName}\`.`],
 
-      ['NotConvertibleExactly', 'class:symbol toClass:symbol why:string',
-        (f) => `Cannot convert ${value(f)} to class \`${f.toClass}\`:`
+      ['NotConvertibleExactly',
+        'className:symbol toClassName:symbol why:string',
+        (f) => `Cannot convert ${value(f)} to class \`${f.toClassName}\`:`
           + ` ${f.why}.`],
 
       ['MethodNotOverridable',
-        'class:symbol name:symbol superclass:symbol static?:boolean',
+        'className:symbol name:symbol superclass:symbol static?:boolean',
         (f) => `Cannot override final ${(f.static === true) ? 'static ' : ''}`
           + `method \`${method(f.name)}\` of class \`${f.superclass}\` in `
-          + `class \`${f.class}\`.`],
+          + `class \`${f.className}\`.`],
 
       ['NotAChildVat', '',
         () => 'Cannot reap a vat which is not one of this vat\'s children.'],
 
-      ['NotExtendable', 'class:symbol sealed?:boolean',
-        (f) => `Cannot extend class \`${f.class}\`: it is `
+      ['NotExtendable', 'className:symbol sealed?:boolean',
+        (f) => `Cannot extend class \`${f.className}\`: it is `
           + `${(f.sealed === true) ? 'sealed' : 'final'}.`],
 
-      ['NotHashable', 'class:symbol algorithm:symbol',
+      ['NotHashable', 'className:symbol algorithm:symbol',
         (f) => `Cannot hash ${value(f)} with`
           + ` \`${f.algorithm}\`.`],
 
-      ['NotIndexable', 'class:symbol',
+      ['NotIndexable', 'className:symbol',
         (f) => `Cannot index ${value(f)}.`],
 
-      ['NotSliceable', 'class:symbol',
+      ['NotSliceable', 'className:symbol',
         (f) => `Cannot slice ${value(f)}.`],
 
       // A syntax error a data format raised: its message carries its own
@@ -740,7 +741,7 @@ export class ProblemCatalog {
         (f) => `Unknown ${optNoun(f)}: \`${f.key}\`.`],
 
       ['OptionWrongClass',
-        'subject:symbol key:symbol expected:symbols class:symbol',
+        'subject:symbol key:symbol expected:symbols className:symbol',
         (f) => `${optStart(f)} \`${f.key}\` must be ${classes(f.expected)};`
           + ` got ${value(f)}.`],
 
@@ -749,7 +750,7 @@ export class ProblemCatalog {
         (f) => `${optStart(f)} \`${f.key}\` must be ${f.expected}; got`
           + ` ${f.actual}.`],
 
-      ['PartWrongClass', 'part:string expected:symbols class:symbol',
+      ['PartWrongClass', 'part:string expected:symbols className:symbol',
         (f) => {
           const part = f.part[0].toUpperCase() + f.part.slice(1);
 
@@ -771,11 +772,11 @@ export class ProblemCatalog {
       ['ReadSplitUnknown', 'name:symbol',
         (f) => `Unknown read split: \`${f.name}\`.`],
 
-      ['RecordKeyWrongClass', 'class:symbol',
+      ['RecordKeyWrongClass', 'className:symbol',
         (f) => 'Record key must be a `Symbol` or a `String`; got'
           + ` ${value(f)}.`],
 
-      ['SliceBoundNotInt', 'bound:symbol class:symbol',
+      ['SliceBoundNotInt', 'bound:symbol className:symbol',
         (f) => `Slice ${f.bound} must be an \`Int\`; got ${value(f)}.`],
 
       ['SliceEndBeforeStart', 'start:int end:int',
@@ -804,14 +805,14 @@ export class ProblemCatalog {
           return `Cannot read from ${stream}: ${f.why}.`;
         }],
 
-      ['SuperLacksMethod', 'class:symbol name:symbol',
+      ['SuperLacksMethod', 'className:symbol name:symbol',
         (f) => {
           // As a getter call or a method call writes the name.
           const shown = f.name.startsWith('get ')
             ? method(f.name.slice(4))
             : `${method(f.name)}()`;
 
-          return `Cannot call \`super.${shown}\`: class \`${f.class}\` has`
+          return `Cannot call \`super.${shown}\`: class \`${f.className}\` has`
             + ' no such method.';
         }],
 
@@ -833,7 +834,7 @@ export class ProblemCatalog {
         (f) => 'Template keyword `array`\'s `map` must give a value; got'
           + ` \`void\` for index ${f.index}.`],
 
-      ['TemplateArrayNotArray', 'class:symbol',
+      ['TemplateArrayNotArray', 'className:symbol',
         (f) => 'Template keyword `array` needs an `Array`; got'
           + ` ${value(f)}.`],
 
@@ -853,7 +854,7 @@ export class ProblemCatalog {
         (f) => 'Keyword argument `maxWidth` must not be less than `minWidth`'
           + ` (\`${f.min}\`); got \`${f.max}\`.`],
 
-      ['TemplateQuoteNotString', 'class:symbol',
+      ['TemplateQuoteNotString', 'className:symbol',
         (f) => `Template directive \`quote\` needs a \`String\`; got`
           + ` ${value(f)}.`],
 
@@ -863,7 +864,7 @@ export class ProblemCatalog {
       ['TextTooLong', 'max:int',
         (f) => `Text too long: more than ${f.max} UTF-16 code units.`],
 
-      ['ThrowCauseNotError', 'class:symbol',
+      ['ThrowCauseNotError', 'className:symbol',
         (f) => `The \`cause\` of a \`throw\` must be an \`Error\`; got`
           + ` ${value(f)}.`],
 
@@ -871,7 +872,7 @@ export class ProblemCatalog {
         (f) => `Cannot use keyword \`${f.key}\` in a \`throw\`: it takes`
           + ' only `cause` and `stack`.'],
 
-      ['ThrowStackNotArray', 'class:symbol',
+      ['ThrowStackNotArray', 'className:symbol',
         (f) => `The \`stack\` of a \`throw\` must be an \`Array\`; got`
           + ` ${value(f)}.`],
 
@@ -879,7 +880,7 @@ export class ProblemCatalog {
         (f) => 'The `stack` of a `throw` must be an `array` of stack frames:'
           + ` ${f.why}`],
 
-      ['ThrowWrongValue', 'class:symbol braced:boolean',
+      ['ThrowWrongValue', 'className:symbol braced:boolean',
         (f) => `Cannot throw ${value(f)}: ` + (f.braced
           ? 'the problem of a braced `throw` must be a pickle.'
           : 'a `throw` takes an `Error` or a pickle.')],

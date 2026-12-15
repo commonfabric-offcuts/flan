@@ -248,7 +248,7 @@ export class ProblemDocs {
           + 'before every value had a class: `5 as @float`. The first names '
           + 'the class of the type the symbol names (`Float`); the second is '
           + 'for a symbol naming no type. Located at the right-hand side.',
-        forms: [{}, { class: null }]
+        forms: [{}, { className: null }]
       }],
 
       ['AsTargetNotClass', {
@@ -317,7 +317,7 @@ export class ProblemDocs {
         doc:
           'Writing an [identity-bearing '
           + 'object](../runtime/README.md#identity-bearing-objects), which is '
-          + 'not data. _class_ is `Iota` or the class of an object.'
+          + 'not data. _className_ is `Iota` or the class of an object.'
       }],
 
       ['ColorUnknown', {
@@ -732,7 +732,7 @@ export class ProblemDocs {
         doc:
           '`.hash()` on a value the algorithm is not defined for, as '
           + '`sha256` is defined only for `blob`, and `fid1` only for data: '
-          + '_class_ is then the class of the [identity-bearing '
+          + '_className_ is then the class of the [identity-bearing '
           + 'object](../runtime/README.md#identity-bearing-objects) the walk '
           + 'reached, which may be inside the value hashed.'
       }],
