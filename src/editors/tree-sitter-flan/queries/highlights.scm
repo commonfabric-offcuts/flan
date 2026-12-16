@@ -197,7 +197,6 @@
 ; Keywords
 [
   "import"
-  "from"
   "export"
   "unused"
   "const"
@@ -208,7 +207,6 @@
   "public"
   "static"
   "extends"
-  "constructor"
   "if"
   "else"
   "block"
@@ -227,7 +225,14 @@
   "hole"
 ] @keyword
 
+(import_statement "from" @keyword)
+(constructor_declaration "constructor" @keyword)
+
 (delete_value) @keyword
+
+; Parameter type annotations
+(type_annotation
+  type: [(identifier) (contextual_identifier) (ident_form)] @type)
 
 ; Punctuation
 [
@@ -244,6 +249,7 @@
   ";"
   "."
   ":"
+  "::"
 ] @punctuation.delimiter
 
 ; Operators (after punctuation so ternary `:` and template delimiters override)

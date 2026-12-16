@@ -2862,6 +2862,7 @@ export class LanguageParser extends LanguageValueParser {
 
         const nameToken = this._prot_next();
         const restName  = this.#paramNameOf(nameToken, mark);
+        const type      = this.#parseParamTypeElseNull();
         const restSpan  = this.#spanOf(token.position);
 
         if (restName !== null) {
@@ -2874,7 +2875,7 @@ export class LanguageParser extends LanguageValueParser {
         }
 
         params.push(Param.of(restName, 'keywordRest',
-          { ...docOf, span: restSpan }));
+          { ...docOf, type, span: restSpan }));
         hadKeywordRest = true;
 
         const after = this._prot_next();
@@ -2896,6 +2897,7 @@ export class LanguageParser extends LanguageValueParser {
 
       if (keywordParam !== null) {
         const { key, name: binding, opt, namePosition } = keywordParam;
+        const type      = this.#parseParamTypeElseNull();
         const paramSpan = this.#spanOf(token.position);
 
         if ((binding === null) && (mark !== null)) {
@@ -2915,7 +2917,7 @@ export class LanguageParser extends LanguageValueParser {
         }
 
         params.push(Param.of(binding, opt ? 'optKeyword' : 'keyword',
-          { ...docOf, key, span: paramSpan }));
+          { ...docOf, key, type, span: paramSpan }));
 
         const after = this._prot_next();
 
@@ -2946,6 +2948,7 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       const paramName = this.#paramNameOf(token, mark);
+      const type      = this.#parseParamTypeElseNull();
       const paramSpan = this.#spanOf(paramStart);
       const shownName = (paramName === null)
         ? Param.PLACEHOLDER
@@ -2978,7 +2981,8 @@ export class LanguageParser extends LanguageValueParser {
           shownName, token.location);
       }
 
-      params.push(Param.of(paramName, kind, { ...docOf, span: paramSpan }));
+      params.push(Param.of(paramName, kind,
+        { ...docOf, type, span: paramSpan }));
 
       if (after.isPunctuation(')')) {
         break;
@@ -3537,7 +3541,7 @@ export class LanguageParser extends LanguageValueParser {
       sets.push(VarSet.of(p.name, VarRef.of(renamed, null), null, opt));
 
       return Param.of(renamed, p.paramKind,
-        { key: p.key, doc: p.doc, span: p.span });
+        { key: p.key, type: p.type, doc: p.doc, span: p.span });
     });
 
     // Whether the constructor's own expression may produce `void` is checked
@@ -4250,6 +4254,33 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
+   * Parses a parameter's optional type annotation, `:: <name>`, if `::` is
+   * next. The type is a bare `name` (an identifier or `#ident("<name>")`),
+   * never a namespace reference or another expression; it becomes a `VarRef`
+   * spanning the name.
+   *
+   * @returns {?VarRef} The type predicate reference, or `null` if no `::`
+   *   follows.
+   */
+  #parseParamTypeElseNull() {
+    if (this._prot_consumePunctuation('::') === null) {
+      return null;
+    }
+
+    const token = this._prot_next();
+    const name  = this.#nameFrom(token, false);
+
+    if (this.#namespaces.has(name)
+        && (this.#declarationOf(name)
+          === LanguageParser.#NAMESPACE_DECLARATION)
+        && !this._prot_peek().isPunctuation('.')) {
+      throw FlanSyntaxError.namespaceAsValue(name, token.location);
+    }
+
+    return VarRef.of(name, this.#spanOf(token.position));
+  }
+
+  /**
    * Parses the rest of an `if`, after the word `if`, per the manual's Flan
    * page: the test in parentheses, then a block, then, if the word `else`
    * follows on the same line, either another block or another `if`. After
@@ -4736,16 +4767,21 @@ export class LanguageParser extends LanguageValueParser {
    * `breaker`), reads its name here, and nowhere else.
    *
    * @param {Token} token The name's first token.
+   * @param {boolean} [isDeclaration] Whether this position declares a name
+   *   (`true`, the default) or refers to one (`false`), for reserved-word
+   *   error wording.
    * @returns {string} The name.
    */
-  #nameFrom(token) {
+  #nameFrom(token, isDeclaration = true) {
     if (token.isPunctuation('#')
         && this._prot_wordFormAhead(VarRef.FORM_WORD)) {
       return this.#parseIdentFormRest();
     } else if (token.kind !== 'word') {
       throw this._prot_mismatch(token, 'an identifier');
     } else if (LanguageParser.#isReservedWord(token.text)) {
-      throw FlanSyntaxError.reservedName(token.text, token.location);
+      throw isDeclaration
+        ? FlanSyntaxError.reservedName(token.text, token.location)
+        : FlanSyntaxError.reservedNameUse(token.text, token.location);
     } else if (!LanguageParser.#isIdentifier(token)) {
       throw FlanSyntaxError.notIdentifier(token.text, token.location);
     }

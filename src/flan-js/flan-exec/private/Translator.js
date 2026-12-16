@@ -554,9 +554,28 @@ export class Translator {
     const keywords           = [];
     let hasKeywordRest       = false;
     let keywordRestSlot      = -1;
+    /** @type {Array<import('#p/FunctionExec').ParamTypeCheck>} */
+    const paramChecks        = [];
 
     for (const p of node.params) {
-      const slot = (p.name === null) ? -1 : fnScope.declareLocal(p.name);
+      let slot = -1;
+
+      if (p.name !== null) {
+        slot = fnScope.declareLocal(p.name);
+      } else if (p.type !== null) {
+        slot = fnScope.allocateAnonymousSlot();
+      }
+
+      if (p.type !== null) {
+        const typeSpan = Translator.#spanOf(p.type, inner);
+        const slotRef  = fnScope.resolveOuter(p.type.name);
+        const typeExec = (slotRef.kind === 'constant')
+          ? new LiteralExec(
+            /** @type {BaseFabricValue} */ (slotRef.value), typeSpan)
+          : new VarRefExec(p.type, slotRef, typeSpan);
+
+        paramChecks.push({ slot, type: typeExec });
+      }
 
       switch (p.paramKind) {
         case 'required': {
@@ -623,7 +642,8 @@ export class Translator {
       expr,
       span,
       fnScope.selfCaptureSlot,
-      node.resultOpt);
+      node.resultOpt,
+      (paramChecks.length === 0) ? null : paramChecks);
   }
 
   /**
@@ -1558,8 +1578,8 @@ export class Translator {
   static #simpleConstructorElseNull(ctor, names) {
     const params       = ctor.params;
     const twoRests     = (params.length === 2)
-      && (params[0].paramKind === 'rest')
-      && (params[1].paramKind === 'keywordRest');
+      && (params[0].paramKind === 'rest') && (params[0].type === null)
+      && (params[1].paramKind === 'keywordRest') && (params[1].type === null);
     // The names the arguments are passed on by (none for a placeholder).
     const argsName     = twoRests ? params[0].name : null;
     const keywordsName = twoRests ? params[1].name : null;

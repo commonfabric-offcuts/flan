@@ -35,7 +35,9 @@ identifier which is not a [reserved word](./grammar.md#reserved-words), or
 may be any name. A keyword is a `memberName`, as after a `.`: an
 identifier, a reserved word included, or a string, which may be any name
 (`fn f("a b": x) => x`). In place of a name, a parameter may have the
-**placeholder** `-` (see [placeholder parameters](#placeholder-parameters)).
+**placeholder** `-` (see [placeholder parameters](#placeholder-parameters)). Any
+parameter (a placeholder included) may be followed by a
+[parameter type](#parameter-types), <code>:: <i>name</i></code>.
 A function is a [keyword
 form](./blocks.md#keyword-forms), and its block, or its `=>`, must be on the
 line of its `)` where a line break ends a statement. A body marked with a `?`,
@@ -126,9 +128,11 @@ read it:
 * `...: -` (or `...:-`), the keyword rest parameter, which takes and ignores
   the keywords no other keyword parameter takes.
 
-A placeholder is not marked `unused` (it binds nothing to be unused) and
-has no doc comment; and the shorthand `:-` (or `:?-`) is no keyword
-parameter, since it names no keyword. `-` is a placeholder only in a list of parameters: a
+A placeholder is not marked `unused` (it binds nothing to be unused) and has no
+doc comment; it may still carry a [parameter type](#parameter-types) (`- ::
+Int`, `k: ?- :: String`), checking the argument without binding it. The
+shorthand `:-` (or `:?-`) is no keyword parameter, since it names no keyword.
+`-` is a placeholder only in a list of parameters: a
 `catch`, which binds a name or none (`catch { ... }`), has none, and an
 argument (`f(-, x)`) is no placeholder.
 
@@ -296,6 +300,76 @@ $ flan --eval 'while (true) { const stop = fn () { break @done }; stop() }'
 program:1:37: Cannot use `break` here: no loop encloses it in this function.
 ```
 
+## Parameter types
+
+Any parameter of a function, method, or constructor (a
+[placeholder](#placeholder-parameters) included) may carry a **parameter
+type**: `::` followed by a `name`, which names a
+[type predicate](../runtime/class.md#methods) (any class, or any value
+with an `.assertAccepts()` method).
+
+<pre>
+fn f(x :: Int, ?y :: String, ...xs :: Array) { ... }
+fn g(from: ?start :: Int, :?label :: String, ...: opts :: Record) { ... }
+fn h(- :: Int, ?- :: String, k: - :: Int) { ... }
+</pre>
+
+Each parameter kind takes a parameter type after its name or placeholder:
+positional (`x :: Int`, `?x :: Int`, `unused x :: Int`, `- :: Int`, `?- ::
+Int`), rest (`...xs :: Array`, `...- :: Array`), keyword (`from: start :: Int`,
+`from: ?start :: Int`, `:from :: Int`, `:?from :: Int`, `from: - :: Int`,
+`from: ?- :: Int`), and keyword rest (`...: opts :: Record`, `...: - ::
+Record`). `catch` parameters do not take parameter types.
+
+On each call, after arguments are bound to parameters and before the body runs,
+each argument for an annotated parameter is checked in parameter order by
+calling <code><i>Type</i>.assertAccepts(<i>value</i>)</code>. An omitted
+optional argument (`?y`, `?-`, `from: ?start`, `from: ?-`, `:?label`) is
+skipped. A failed check throws whatever `.assertAccepts()` throws (for a class,
+`NotAccepted`, located at the call like an argument-count or missing-keyword
+error). An argument for a parameter marked `unused` or for a placeholder is
+still checked when it has a type.
+
+The type's name is resolved in the scope around the function, not among the
+function's own parameters or a function expression's own name: in
+`fn f(T, x :: T) { ... }`, `T` after `::` refers to the outer `T`, not the
+parameter `T`, and a mutable outer binding is read on each call. (A function
+statement's name is bound in the scope around it.)
+
+```console
+$ fvi --no-read --write-format=compact 'fn double(n :: Int) => n * 2
+double(21)
+double("x")'
+42
+program:3:1-11: The value must be accepted by `Int`; got a value of class `String`.
+
+$ fvi --no-read --write-format=compact 'fn greet(name :: String, ?prefix :: String) => `${prefix ?? "hi"} ${name}`
+greet("Flan")
+greet("Flan", "hello")
+greet("Flan", 1)'
+"hi Flan"
+"hello Flan"
+program:4:1-16: The value must be accepted by `String`; got a value of class `Int`.
+
+$ fvi --no-read --write-format=compact 'class Positive {
+  public accepts(x) => (x instanceof Int) && (x > 0)
+  public assertAccepts(x) {
+    if (!this.accepts(x)) {
+      throw #core.problem.NotAccepted@1 {
+        className: x.class.name,
+        predicate: @Positive
+      }
+    }
+  }
+}
+const positive = new Positive()
+fn take(count: n :: positive) => n
+take(count: 3)
+take(count: -1)'
+3
+program:5:7-8:7: The value must be accepted by `Positive`; got a value of class `Int`.
+```
+
 # Function statements
 
 A statement which is a named function expression and nothing else (nothing
@@ -398,6 +472,10 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   A [function](#functions)'s required parameter after one of its
   optional parameters: the optional ones come after all the required ones.
   Located at the required parameter's name.
+* ``Cannot use `<word>` as a name: it is a reserved word.`` -- A
+  [parameter type](#parameter-types) whose type name is a
+  [reserved word](./grammar.md#reserved-words) (`fn f(x :: this)`). Located at
+  the word.
 * ``Cannot use `return` outside a function.`` -- A `return` with no
   [function](#functions) around it, in its body. Located at the
   word.

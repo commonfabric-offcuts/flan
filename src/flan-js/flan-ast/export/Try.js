@@ -72,9 +72,10 @@ export class Try extends FabricPickle {
     } else if ((catchParam !== null)
         && (!(catchParam instanceof Param) || (handler === null)
           || (catchParam.paramKind !== 'required')
-          || (catchParam.name === null) || (catchParam.doc !== null))) {
+          || (catchParam.name === null) || (catchParam.type !== null)
+          || (catchParam.doc !== null))) {
       throw FlanArgError.mustBe('catchParam', 'a `required` `Param` with a '
-        + 'name and no doc comment, with a handler, or `null`');
+        + 'name and no type or doc comment, with a handler, or `null`');
     }
 
     const theSpan = AstPayload.spanOf(span);

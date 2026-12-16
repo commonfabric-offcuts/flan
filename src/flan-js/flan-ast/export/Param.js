@@ -4,6 +4,7 @@ import { FlanArgError } from '@this/error';
 import { AstPayload } from '#p/AstPayload';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
+/** @typedef {import('#x/VarRef').VarRef} VarRef */
 
 /**
  * @typedef {'required'|'opt'|'rest'|'keyword'|'optKeyword'|'keywordRest'}
@@ -21,12 +22,13 @@ import { AstPayload } from '#p/AstPayload';
  */
 
 /**
- * @typedef {{ key?: ?string, doc?: ?string, unused?: boolean,
+ * @typedef {{ key?: ?string, type?: ?VarRef, doc?: ?string, unused?: boolean,
  *   span?: ?FlanSpan }} ParamOptions
  * What a parameter has besides its name and kind, each optional: its keyword
- * (`key`, for a keyword parameter, and only for one), its doc comment's text
- * (`doc`, which the parser keeps only when asked to), whether it is marked
- * unused, and its span.
+ * (`key`, for a keyword parameter, and only for one), its type predicate
+ * (`type`, a `VarRef`, for a named function parameter only), its doc comment's
+ * text (`doc`, which the parser keeps only when asked to), whether it is
+ * marked unused, and its span.
  */
 
 /**
@@ -45,10 +47,11 @@ import { AstPayload } from '#p/AstPayload';
  * with no doc comment and no mark of being unused.
  *
  * As a value, it is the pickle `core.flan.ast.Param@1 { name?, kind, key?,
- * doc?, unused? }`, whose `name`, `kind`, and `key` are `symbol`s, whose
- * `doc` is a `string`, and whose `unused` is `true`, each optional one only
- * if there is one. The getter {@link #paramKind} gives the parameter's kind
- * (since {@link #kind}, as for every node, gives the node's).
+ * type?, doc?, unused? }`, whose `name`, `kind`, and `key` are `symbol`s,
+ * whose `type` is a `VarRef`, whose `doc` is a `string`, and whose `unused`
+ * is `true`, each optional one only if there is one. The getter {@link
+ * #paramKind} gives the parameter's kind (since {@link #kind}, as for every
+ * node, gives the node's).
  */
 export class Param extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -66,6 +69,11 @@ export class Param extends FabricPickle {
   /** @type {?string} Its keyword, or `null` if it is no keyword one. */
   #key;
 
+  /**
+   * @type {?VarRef} Its type predicate (`VarRef`), or `null` for none.
+   */
+  #type;
+
   /** @type {?string} The doc comment's text, or `null` for none. */
   #doc;
 
@@ -82,7 +90,7 @@ export class Param extends FabricPickle {
    */
   constructor(name, paramKind, options = {}) {
     const {
-      key = null, doc = null, unused = false, span = null
+      key = null, type = null, doc = null, unused = false, span = null
     } = options ?? {};
     const isKeyword =
       (paramKind === 'keyword') || (paramKind === 'optKeyword');
@@ -97,6 +105,10 @@ export class Param extends FabricPickle {
     } else if (isKeyword ? (typeof key !== 'string') : (key !== null)) {
       throw FlanArgError.mustBe('options.key',
         'a string for a keyword parameter, and `null` for any other');
+    } else if ((type !== null)
+        && (!(type instanceof FabricPickle)
+          || (/** @type {*} */ (type).kind !== 'varRef'))) {
+      throw FlanArgError.mustBe('options.type', 'VarRef|null');
     } else if ((doc !== null) && (typeof doc !== 'string')) {
       throw FlanArgError.mustBe('options.doc', 'string|null');
     } else if (typeof unused !== 'boolean') {
@@ -121,6 +133,10 @@ export class Param extends FabricPickle {
       fields.push(['name', AstPayload.symbol(name)]);
     }
 
+    if (type !== null) {
+      fields.push(['type', type]);
+    }
+
     if (unused) {
       fields.push(['unused', FabricBoolean.TRUE]);
     }
@@ -130,6 +146,7 @@ export class Param extends FabricPickle {
     this.#name      = name;
     this.#paramKind = paramKind;
     this.#key       = key;
+    this.#type      = type;
     this.#doc       = doc;
     this.#unused    = unused;
     this.#span      = theSpan;
@@ -172,6 +189,11 @@ export class Param extends FabricPickle {
     return this.#span;
   }
 
+  /** @returns {?VarRef} The parameter's type predicate, or `null` for none. */
+  get type() {
+    return this.#type;
+  }
+
   /**
    * @returns {boolean} Whether it is marked unused: its name bound and, on
    * purpose, never used.
@@ -188,7 +210,8 @@ export class Param extends FabricPickle {
    */
   withSpan(span) {
     return new Param(this.#name, this.#paramKind, {
-      key: this.#key, doc: this.#doc, unused: this.#unused, span
+      key: this.#key, type: this.#type, doc: this.#doc, unused: this.#unused,
+      span
     });
   }
 

@@ -48,6 +48,11 @@
  * declaration's value (where it is still an escape), each looping ten times
  * a call where it loops, in a program of its own. It reports nanoseconds
  * per call.
+ *
+ * `lang-param-type-eval` calls (without parsing) a function which calls a
+ * function with no parameter types, with a class parameter type (`x :: Int`),
+ * with an omitted optional typed parameter, or with a user-defined type
+ * predicate, each in a program of its own. It reports nanoseconds per call.
  */
 
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
@@ -401,6 +406,32 @@ const BREAK_PROGRAMS = Object.freeze([
 ].map((i) => Object.freeze(i)));
 
 /**
+ * @type {ReadonlyArray<{ name: string, input: string }>} The programs which
+ *   `lang-param-type-eval` evaluates, each with its name for the report:
+ *   unannotated, class-typed, omitted-optional typed, and user-defined type
+ *   predicate.
+ */
+const PARAM_TYPE_PROGRAMS = Object.freeze([
+  {
+    name:  'unannotated',
+    input: 'fn f(n) => n\n=> fn () => f(1)'
+  },
+  {
+    name:  'class-type',
+    input: 'fn f(n :: Int) => n\n=> fn () => f(1)'
+  },
+  {
+    name:  'opt-omitted',
+    input: 'fn f(n, unused ?s :: String) => n\n=> fn () => f(1)'
+  },
+  {
+    name:  'predicate-type',
+    input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
+      + 'const pos = new Pos()\nfn f(n :: pos) => n\n=> fn () => f(1)'
+  }
+].map((i) => Object.freeze(i)));
+
+/**
  * @type {ReadonlyArray<{ name: string, kind: string,
  *   write?: (value: *) => string, read?: (text: string) => number,
  *   inputs?: ReadonlyArray<{ name: string, input: string }>,
@@ -584,6 +615,22 @@ export const CASES = Object.freeze([
       const env  = vat.globalEnvironment.with('Object', FabricClass.OBJECT);
       const func = /** @type {*} */ (vat.prepareExpression(
         FlanParser.parseBlock(text)).evaluate(env));
+      let   result = 0;
+
+      for (let i = 0; i < count; i++) {
+        result += func.call([], null).typeName.length;
+      }
+      return result;
+    }
+  },
+  {
+    name:   'lang-param-type-eval',
+    kind:   'call',
+    inputs: PARAM_TYPE_PROGRAMS,
+    run:    (text, count) => {
+      const vat  = new Vat(ImportSources.CORE);
+      const func = /** @type {*} */ (vat.prepareProgram(
+        FlanParser.parseProgram(text)).evaluate(vat.globalEnvironment));
       let   result = 0;
 
       for (let i = 0; i < count; i++) {

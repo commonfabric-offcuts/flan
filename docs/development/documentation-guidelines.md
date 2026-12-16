@@ -159,7 +159,10 @@ of its own.
     `#core.flan.ast.If@1 { test :: ExpressionAst, then :: ExpressionAst,
     else? :: ExpressionAst }`. `::` reads as "such that", and is distinct
     from the `:` of TypeScript and of Flan's own records and keyword
-    arguments.
+    arguments. On function parameters, `::` with a single type name is Flan
+    syntax (see [parameter types](../manual/flan/functions.md#parameter-types));
+    compound types, result types, and shape fields remain documentation
+    notation.
   * A method's or function's result is written after its parameters, `) ::
     Type`, and a rest parameter as an array: `.append(...items :: [...Any])
     :: Array`. A getter is `.length :: Int`. A keyword parameter is written
@@ -181,7 +184,7 @@ of its own.
     start? :: Int, length? :: Int }`. The name then stands for the type
     wherever a type is written, and in prose about the type: `span? ::
     Span`. A name is worth declaring where it makes a recurring type, or a
-    long union, legible: `type Ordering = @"<" | @"==" | @">"`. Like `::`, a
+    long union, legible: `type Ordering = @"<" | @"==" | @">"`. A `type`
     declaration is documentation's notation, not Flan syntax.
   * `Callable` is a type named by a description rather than a declaration:
     any [callable](../manual/runtime/function.md#callables), a value which

@@ -650,13 +650,28 @@ export class ClassChecks {
       ...ClassChecks.#varPlaceOf(node, path, 'instanceVars', name)
     });
 
-    const ctorPath = AstWalk.step(path, 'instanceConstructor');
+    const ctorPath     = AstWalk.step(path, 'instanceConstructor');
     /** @type {AssignState} */
-    const state    = { assigned: new Set(), maybe: new Set(), done: false };
-    const locals   = new Set();
+    const state        = { assigned: new Set(), maybe: new Set(), done: false };
+    const locals       = new Set();
+    /** @type {AssignContext} */
+    const paramContext = {
+      ivars, helpers, all, shadow: new Set(), isStatic: false, targetOf: null,
+      hasSuper: true
+    };
 
     for (const [i, p] of ctor.params.entries()) {
-      const { name } = p;
+      const { name, type } = p;
+
+      if (type !== null) {
+        const typeFound = ClassChecks.#uses(type,
+          AstWalk.step(ctorPath, 'params', i, 'type'), state, paramContext,
+          p.span ?? ctor.span ?? node.span, true);
+
+        if (typeFound !== null) {
+          return typeFound;
+        }
+      }
 
       if (name === null) {
         // A placeholder, which binds nothing.

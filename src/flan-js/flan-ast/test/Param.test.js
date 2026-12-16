@@ -2,7 +2,9 @@ import { FlanArgError } from '@this/error';
 
 import { ClassVar } from '#x/ClassVar';
 import { FlanAst } from '#x/FlanAst';
+import { Literal } from '#x/Literal';
 import { Param } from '#x/Param';
+import { VarRef } from '#x/VarRef';
 
 /**
  * Gets the keys of a node's payload.
@@ -15,26 +17,28 @@ const keysOf = (node) => [...node.payload.keys()];
 describe('Param', () => {
   test('holds a parameter, and is its pickle', () => {
     const span = { start: 3, length: 4 };
+    const type = VarRef.of('Int');
     const p    = Param.of('v', 'optKeyword',
-      { key: 'k', doc: 'D.\n', unused: true, span });
+      { key: 'k', type, doc: 'D.\n', unused: true, span });
 
     expect(p.kind).toBe('param');
     expect(p.name).toBe('v');
     expect(p.paramKind).toBe('optKeyword');
     expect(p.key).toBe('k');
+    expect(p.type).toBe(type);
     expect(p.doc).toBe('D.\n');
     expect(p.unused).toBe(true);
     expect(p.span).toStrictEqual(span);
     expect(p.tag.string).toBe('core.flan.ast.Param@1');
     expect(keysOf(p))
-      .toEqual(['doc', 'key', 'kind', 'name', 'span', 'unused']);
+      .toEqual(['doc', 'key', 'kind', 'name', 'span', 'type', 'unused']);
   });
 
   test('has only what it is given', () => {
     const p = Param.of('x', 'required');
 
-    expect([p.key, p.doc, p.unused, p.span]).toStrictEqual(
-      [null, null, false, null]);
+    expect([p.key, p.type, p.doc, p.unused, p.span]).toStrictEqual(
+      [null, null, null, false, null]);
     expect(keysOf(p))
       .toEqual(['kind', 'name']);
   });
@@ -52,6 +56,12 @@ describe('Param', () => {
 
     expect([p.name, p.paramKind, p.key]).toStrictEqual([null, kind, key]);
     expect(keysOf(p)).toEqual((key === null) ? ['kind'] : ['key', 'kind']);
+
+    const typed = Param.of(null, kind, { key, type: VarRef.of('Int') });
+
+    expect(typed.type).toBeInstanceOf(VarRef);
+    expect(keysOf(typed)).toEqual(
+      (key === null) ? ['kind', 'type'] : ['key', 'kind', 'type']);
   });
 
   test.each`
@@ -61,20 +71,28 @@ describe('Param', () => {
     ${'a keyword one with no key'}   | ${() => Param.of('x', 'keyword')}
     ${'a positional one with a key'} | ${() => Param.of('x', 'opt', { key: 'k' })}
     ${'a doc which is no string'}    | ${() => Param.of('x', 'rest', { doc: /** @type {*} */ (1) })}
+    ${'a type which is no VarRef'}   | ${() => Param.of('x', 'required', { type: /** @type {*} */ (Literal.of(/** @type {*} */ (null))) })}
     ${'a documented placeholder'}    | ${() => Param.of(null, 'required', { doc: 'D.\n' })}
     ${'an unused placeholder'}       | ${() => Param.of(null, 'required', { unused: true })}
   `('rejects $what', ({ make }) => {
     expect(make).toThrow(FlanArgError);
   });
 
-  test('survives `withoutSpans()`, losing its span', () => {
-    const p    = Param.of('k', 'keyword', { key: 'k', span: { start: 0 } });
+  test('survives `withoutSpans()`, losing its span and its type\'s span', () => {
+    const p    = Param.of('k', 'keyword', {
+      key:  'k',
+      type: VarRef.of('Int', { start: 4, length: 3 }),
+      span: { start: 0, length: 7 }
+    });
     const bare = /** @type {Param} */ (FlanAst.withoutSpans(p));
 
     expect(bare).toBeInstanceOf(Param);
     expect(bare.span).toBeNull();
     expect([bare.name, bare.paramKind, bare.key])
       .toStrictEqual(['k', 'keyword', 'k']);
+    expect(bare.type).toBeInstanceOf(VarRef);
+    expect(/** @type {VarRef} */ (bare.type).name).toBe('Int');
+    expect(/** @type {VarRef} */ (bare.type).span).toBeNull();
   });
 });
 

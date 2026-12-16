@@ -24,6 +24,19 @@ describe('the spans of a parse\'s bindings', () => {
       .toStrictEqual(['a', '?b', '...c', 'k: ?v', ':w', '...: r']);
   });
 
+  test('a typed parameter\'s span includes its type, and the type\'s covers the name', () => {
+    const source = 'fn (a :: Int, unused ?b :: String, ...c :: Any, k: ?v :: Int, :w :: Int, ...: r :: Rec) => [a, c, v, w, r]';
+    const node   = /** @type {*} */ (FlanParser.parseExpression(source));
+
+    expect(node.params.map((/** @type {*} */ p) => textOf(source, p)))
+      .toStrictEqual([
+        'a :: Int', '?b :: String', '...c :: Any', 'k: ?v :: Int',
+        ':w :: Int', '...: r :: Rec'
+      ]);
+    expect(node.params.map((/** @type {*} */ p) => textOf(source, p.type)))
+      .toStrictEqual(['Int', 'String', 'Any', 'Int', 'Int', 'Rec']);
+  });
+
   test('a catch name\'s covers its name', () => {
     const source = 'try { 1 } catch (unused e) { 2 }';
     const node   = /** @type {*} */ (FlanParser.parseExpression(source));

@@ -149,6 +149,23 @@ export class LexicalScope {
   }
 
   /**
+   * Allocates an unnamed local slot in this boundary without binding any name
+   * in scope (used for a typed placeholder parameter whose argument is checked
+   * on entry but never readable by the body).
+   *
+   * @returns {number} The allocated local slot index.
+   */
+  allocateAnonymousSlot() {
+    const slot = this.#nextSlot++;
+
+    if (this.#nextSlot > this.#maxSlots) {
+      this.#maxSlots = this.#nextSlot;
+    }
+
+    return slot;
+  }
+
+  /**
    * Declares a compile-time constant binding (such as a resolved import) in
    * the current block. Takes no local slot and no closure capture.
    *
@@ -254,6 +271,35 @@ export class LexicalScope {
   }
 
   /**
+   * Resolves `name` in the scope enclosing this closure boundary (bypassing
+   * this boundary's own locals and lazy self-name), recording a flat capture
+   * in this boundary if needed. Used for parameter type annotations, which
+   * resolve in the scope around the function rather than among its
+   * parameters.
+   *
+   * @param {string} name The name.
+   * @returns {SlotRef} How to access the binding at run time from this
+   *   boundary's frame.
+   */
+  resolveOuter(name) {
+    if (this.#sharesParentCaptures) {
+      return /** @type {LexicalScope} */ (this.#parent).resolveOuter(name);
+    }
+
+    const captured = this.#captureMap.get(name);
+
+    if (captured !== undefined) {
+      return captured;
+    }
+
+    if (this.#parent === null) {
+      return this.#resolveExternal(name);
+    }
+
+    return this.#captureFromParent(name);
+  }
+
+  /**
    * Resolves `name` lexically, promoting any unboxed mutable local `let` to a
    * `Variable` cell when resolved across a closure boundary
    * (`fromChildBoundary` is `true`).
@@ -326,26 +372,22 @@ export class LexicalScope {
     }
 
     if (this.#parent === null) {
-      let slot = this.#externalMap.get(name);
-
-      if (slot === undefined) {
-        slot = this.#externalNames.length;
-        this.#externalNames.push(name);
-        this.#externalMap.set(name, slot);
-      }
-
-      return Object.freeze({
-        kind:         'external',
-        slot,
-        mutable:      true,
-        opt:          true,
-        mayBePending: false,
-        value:        null,
-        promotables:  null
-      });
+      return this.#resolveExternal(name);
     }
 
-    const outer = this.#parent.#resolve(name, true);
+    return this.#captureFromParent(name);
+  }
+
+  /**
+   * Captures `name` from {@link #parent} into this boundary's flat capture
+   * list, or returns a compile-time constant directly.
+   *
+   * @param {string} name The name.
+   * @returns {SlotRef} The captured or constant binding descriptor.
+   */
+  #captureFromParent(name) {
+    const outer = /** @type {LexicalScope} */ (this.#parent).#resolve(
+      name, true);
 
     if (outer.kind === 'constant') {
       return outer;
@@ -380,6 +422,33 @@ export class LexicalScope {
 
     this.#captureMap.set(name, entry);
     return entry;
+  }
+
+  /**
+   * Resolves `name` as an external (free-in-root) binding from the host
+   * environment.
+   *
+   * @param {string} name The name.
+   * @returns {SlotRef} The external binding descriptor.
+   */
+  #resolveExternal(name) {
+    let slot = this.#externalMap.get(name);
+
+    if (slot === undefined) {
+      slot = this.#externalNames.length;
+      this.#externalNames.push(name);
+      this.#externalMap.set(name, slot);
+    }
+
+    return Object.freeze({
+      kind:         'external',
+      slot,
+      mutable:      true,
+      opt:          true,
+      mayBePending: false,
+      value:        null,
+      promotables:  null
+    });
   }
 
   /** @returns {Map<string, SlotRef>} The innermost block map. */

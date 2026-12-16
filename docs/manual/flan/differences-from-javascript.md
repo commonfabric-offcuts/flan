@@ -873,13 +873,15 @@ Defined in: [Templates](./templates.md).
 
 ## Type notation
 
-TypeScript writes a type after a `:`, `index: number`. This manual writes
-one after `::`, `index :: Int`. The notation is the manual's, not Flan
-syntax.
+TypeScript writes a type after a `:`, `index: number`. Flan and this manual
+write one after `::`, `index :: Int`. On function, method, and constructor
+parameters, `::` followed by a type predicate name is Flan syntax, checked on
+each call; compound types (`|`, `[...Type]`), result types, field types, and
+`type` declarations remain the manual's notation.
 
 Why: `:` is taken. It separates a keyword from its argument and a record
 key from its value, `f(x, unit: @cm)`, so a type written with `:` would
 read as one of those.
 
-Defined in: [Documentation
-guidelines](../../development/documentation-guidelines.md#form).
+Defined in: [Parameter types](./functions.md#parameter-types) and
+[Documentation guidelines](../../development/documentation-guidelines.md#form).

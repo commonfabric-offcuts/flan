@@ -105,14 +105,15 @@ throwExpr      ::= "throw" (expression | "{" expression ("," keywordArg)* "}")
 params         ::= positionals ("," keywordParam)* ("," keywordRest)?
                  | keywordParam ("," keywordParam)* ("," keywordRest)?
                  | keywordRest
-keywordRest    ::= "unused"? "..." ":" name | "..." ":" "-"
+keywordRest    ::= ("unused"? "..." ":" name | "..." ":" "-") paramType?
 positionals    ::= param ("," param)* ("," restParam)?
                  | restParam
-restParam      ::= "unused"? "..." name | "..." "-"
-param          ::= "unused"? "?"? name | "?"? "-"
-keywordParam   ::= "unused"? memberName ":" "?"? name
+restParam      ::= ("unused"? "..." name | "..." "-") paramType?
+param          ::= ("unused"? "?"? name | "?"? "-") paramType?
+keywordParam   ::= ("unused"? memberName ":" "?"? name
                  | "unused"? ":" "?"? name
-                 | memberName ":" "?"? "-"
+                 | memberName ":" "?"? "-") paramType?
+paramType      ::= "::" name
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
 conjunct       ::= comparison | operand
@@ -252,6 +253,10 @@ Which `literal`s are values
 and which are
 computed values is as the [expressions](./expressions.md#expressions) section
 states.
+
+A `paramType` gives a parameter its
+[parameter type](./functions.md#parameter-types); `::` is one token, tried
+ahead of `:`.
 
 A `template` is one form, its text read character by character as
 [templates](./templates.md#templates) states, not as tokens: a `templateText` is
