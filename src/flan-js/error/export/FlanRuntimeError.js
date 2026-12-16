@@ -1069,6 +1069,15 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A function with a result type whose body produced `void`.
+   *
+   * @returns {FlanRuntimeError} The error.
+   */
+  static voidResult() {
+    return FlanRuntimeError.ofProblem('VoidResult', {});
+  }
+
+  /**
    * A method which takes a range of argument counts, called with a count
    * outside it.
    *

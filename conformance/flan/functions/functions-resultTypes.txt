@@ -165,37 +165,41 @@ $ fvi --no-read --write-format=compact --load-from=class-results.flan
 $ fvi --no-read 'fn f(x) :: Int { if (x) { return 1 } }; f(false)'
 --
 stderr:
-program:1:12-14: Cannot use an expression which produces `void` as the result of this function.
+program:1:12-14: Cannot return `void` from this function.
 --
 exit 1
 
 $ fvi --no-read 'fn f(?x) :: Int => ?x; f()'
 --
 stderr:
-program:1:13-15: Cannot use an expression which produces `void` as the result of this function.
+program:1:13-15: Cannot return `void` from this function.
 --
 exit 1
 
 $ fvi --no-read 'fn f(?x) :: Int { return ?x }; f()'
 --
 stderr:
-program:1:13-15: Cannot use an expression which produces `void` as the result of this function.
+program:1:13-15: Cannot return `void` from this function.
 --
 exit 1
 
 $ fvi --no-read 'fn f() :: Int => void; f()'
 --
 stderr:
-program:1:11-13: Cannot use an expression which produces `void` as the result of this function.
+program:1:11-13: Cannot return `void` from this function.
 --
 exit 1
 
 $ fvi --no-read 'fn f() :: Int { => ?void }; f()'
 --
 stderr:
-program:1:11-13: Cannot use an expression which produces `void` as the result of this function.
+program:1:11-13: Cannot return `void` from this function.
 --
 exit 1
+
+$ fvi --no-read --write-format=compact 'fn f(?x) :: Int => ?x; try { => f() } catch (e) { => e.problem }'
+#core.problem.VoidResult@1{}
+--
 
 #
 # `void` results at parse time: bare `return` and a block body with no result
@@ -225,6 +229,27 @@ program:1:16: Cannot give a result type to a function whose body has no result.
 exit 2
 
 $ fvi --no-read 'fn f() :: Int { while (true) { throw #test.X@1 {} } }'
+--
+stderr:
+program:1:15: Cannot give a result type to a function whose body has no result.
+--
+exit 2
+
+$ fvi --no-read 'fn f(c) :: Int { if (c) { throw #test.X@1 {} } }'
+--
+stderr:
+program:1:16: Cannot give a result type to a function whose body has no result.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: Int { try { throw #test.X@1 {} } catch { unused const x = 1 } }'
+--
+stderr:
+program:1:15: Cannot give a result type to a function whose body has no result.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: Int { const g = fn () { throw #test.X@1 {} }; g() }'
 --
 stderr:
 program:1:15: Cannot give a result type to a function whose body has no result.
@@ -508,7 +533,7 @@ exit 1
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Block@1 { statements: [] } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }'
 --
 stderr:
-Cannot use an expression which produces `void` as the result of this function.
+Cannot return `void` from this function.
 --
 exit 1
 

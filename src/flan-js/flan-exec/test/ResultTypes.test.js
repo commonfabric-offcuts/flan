@@ -205,8 +205,7 @@ describe('result type annotations', () => {
   });
 
   test('rejects `void` results at runtime', () => {
-    const voidMsg = 'Cannot use an expression which produces `void` as the '
-      + 'result of this function.';
+    const voidMsg = 'Cannot return `void` from this function.';
 
     expect(errorOf('fn f(x) :: Int { if (x) { return 1 } }\n=> f(false)')
       .catalogMessage).toBe(voidMsg);
@@ -219,21 +218,30 @@ describe('result type annotations', () => {
     expect(errorOf('fn f() :: Int { => ?void }\n=> f()').catalogMessage)
       .toBe(voidMsg);
 
-    // Location of `void` result error is the result type annotation.
+    // Untyped `=> void` still uses `VoidUsed` wording.
+    expect(errorOf('fn f() => void\n=> f()').catalogMessage).toBe(
+      'Cannot use an expression which produces `void` as the result of this '
+      + 'function.');
+
+    // Problem is `core.problem.VoidResult@1 {}` and location is the result
+    // type annotation.
     const err = errorOf('fn f(?x) :: Int => ?x\n=> f()');
 
     expect(err.span).toStrictEqual({ path: 'p', start: 12, length: 3 });
+
+    const caught = runProgram(`
+      fn f(?x) :: Int => ?x
+      => try { => f() } catch (e) { => e.problem }
+    `);
+
+    expect(Fval1Stringifier.stringify(caught, Fval1Stringifier.COMPACT))
+      .toBe('#core.problem.VoidResult@1{}');
   });
 
-  test('rejects parse-time `void` bodies and bare `return`, allowing plainly-throwing bodies', () => {
+  test('rejects parse-time `void` bodies and bare `return`, allowing only definite throws', () => {
     const noResultMsg = 'Cannot give a result type to a function whose body '
       + 'has no result.';
 
-    expect(() => FlanParser.parseProgram('fn f() :: Int {}'))
-      .toThrow(noResultMsg);
-    expect(() => FlanParser.parseProgram(
-      'fn f() :: Int { unused const x = 1 }'
-    )).toThrow(noResultMsg);
     expect(() => FlanParser.parseProgram(
       'fn f() :: Int { return }'
     )).toThrow(
@@ -243,43 +251,49 @@ describe('result type annotations', () => {
     )).toThrow(
       'Cannot use `return` without a value in a function with a result type.');
 
-    // A named block (which a `break` can leave early), a `while` loop, a
-    // throwing helper call, or a cross-function `break` is not exempt.
-    expect(() => FlanParser.parseProgram(
-      'fn f(c) :: Int { block b { if (c) { break b }; throw #my.X@1 {} } }\n=> f'
-    )).toThrow(noResultMsg);
-    expect(() => FlanParser.parseProgram(
-      'fn f() :: Int { while (true) { throw #my.X@1 {} } }\n=> f'
-    )).toThrow(noResultMsg);
-    expect(() => FlanParser.parseProgram(
-      'fn fail() { throw #my.X@1 {} }\nfn f() :: Int { fail() }\n=> f'
-    )).toThrow(noResultMsg);
-    expect(() => FlanParser.parseProgram(
-      'block k { fn f() :: Int { break k 1 }; f() }'
-    )).toThrow(noResultMsg);
-
-    // Bodies that plainly throw (`throw`, `if`/`else`, `try`) are allowed.
-    expect(() => FlanParser.parseProgram(
-      'fn f() :: Int { throw #my.Abstract@1 {} }\n=> f'
-    )).not.toThrow();
-    expect(() => FlanParser.parseProgram(
-      'fn f(x) :: Int { if (x) { throw #a@1 {} } else { throw #b@1 {} } }\n=> f'
-    )).not.toThrow();
-    expect(() => FlanParser.parseProgram(
-      'fn f() :: Int { try { throw #a@1 {} } catch { throw #b@1 {} } }\n=> f'
-    )).not.toThrow();
-    expect(() => FlanParser.parseProgram(
-      'fn f() :: Int { try { unused const x = 1 } finally { throw #b@1 {} } }\n=> f'
-    )).not.toThrow();
-
-    // A nested untyped function may use bare `return`, and does not satisfy
-    // the enclosing typed function's result requirement.
-    expect(() => FlanParser.parseProgram(
-      'fn f() :: Int { const g = fn () { return }; g(); => 1 }\n=> f'
-    )).not.toThrow();
-    expect(() => FlanParser.parseProgram(
+    // Rejected: bodies that cannot be proven to always throw.
+    const rejected = [
+      'fn f() :: Int {}',
+      'fn f() :: Int { unused const x = 1 }',
+      'fn f(c) :: Int { block b { if (c) { break b }; throw #my.X@1 {} } }',
+      'fn f() :: Int { block b { throw #my.X@1 {} } }',
+      'fn f() :: Int { while (true) { throw #my.X@1 {} } }',
+      'fn f(c) :: Int { if (c) { throw #a@1 {} } }',
+      'fn f(c) :: Int { if (c) { throw #a@1 {} } else { unused const x = 1 } }',
+      'fn f() :: Int { try { throw #a@1 {} } catch { unused const x = 1 } }',
+      'fn f() :: Int { try { unused const x = 1 } catch { throw #b@1 {} } }',
+      'fn f() :: Int { try { unused const x = 1 } finally { unused const y = 2 } }',
+      'fn f() :: Int { const g = fn () { throw #a@1 {} }; g() }',
+      'fn fail() { throw #my.X@1 {} }\nfn f() :: Int { fail() }',
+      'block k { fn f() :: Int { break k 1 }; f() }',
       'fn f() :: Int { const g = fn () { return 1 }; g() }'
-    )).toThrow(noResultMsg);
+    ];
+
+    for (const src of rejected) {
+      expect(() => FlanParser.parseProgram(`${src}\n=> 1`))
+        .toThrow(noResultMsg);
+    }
+
+    // Accepted: bodies that definitely throw (each verified sound).
+    const accepted = [
+      'fn f() :: Int { throw #my.Abstract@1 {} }\n=> f',
+      'fn f() :: Int { const a = 1; a.toString(); const b = 2; throw #my.Err@1([a, b]) }\n=> f',
+      'fn f() :: Int { { throw #a@1 {} } }\n=> f',
+      'fn f() :: Int { unused const x = throw #a@1 {} }\n=> f',
+      'fn f() :: Int { let x = 1; x = throw #a@1 {}; x.toString() }\n=> f',
+      'fn f(x) :: Int { if (x) { throw #a@1 {} } else { throw #b@1 {} } }\n=> f',
+      'fn f(x) :: Int { if (x == 1) { throw #a@1 {} } else if (x == 2) { throw #b@1 {} } else { throw #c@1 {} } }\n=> f',
+      'fn f() :: Int { try { throw #a@1 {} } catch { throw #b@1 {} } }\n=> f',
+      'fn f() :: Int { try { throw #a@1 {} } finally { unused const x = 1 } }\n=> f',
+      'fn f() :: Int { try { unused const x = 1 } finally { throw #b@1 {} } }\n=> f',
+      'fn f() :: Int { try { throw #a@1 {} } catch { throw #b@1 {} } finally { unused const x = 1 } }\n=> f',
+      // A nested untyped function may use bare `return` inside a typed one.
+      'fn f() :: Int { const g = fn () { return }; g(); => 1 }\n=> f'
+    ];
+
+    for (const src of accepted) {
+      expect(() => FlanParser.parseProgram(src)).not.toThrow();
+    }
   });
 
   test('checks exactly once per call, ignores inner returns, and skips outer breaks', () => {
@@ -376,8 +390,7 @@ describe('result type annotations', () => {
     expect(notAccErr.catalogMessage).toBe(
       'The value must be accepted by `Int`; got a value of class `String`.');
     expect(voidErr.catalogMessage).toBe(
-      'Cannot use an expression which produces `void` as the result of this '
-      + 'function.');
+      'Cannot return `void` from this function.');
     expect(notAccErr.span).toStrictEqual(exprSpan);
     expect(voidErr.span).toStrictEqual(exprSpan);
   });

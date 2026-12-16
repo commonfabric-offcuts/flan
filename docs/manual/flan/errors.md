@@ -2320,6 +2320,20 @@ Problem: `core.problem.VatNotEnded@1 {}`.
 A [vat](../runtime/vats.md)'s `reap()` given a child which has not ended: its
 controller ends it first (`end()`), so that ending and reaping stay two acts.
 
+#### VoidResult
+
+Problem: `core.problem.VoidResult@1 {}`.
+
+* ``Cannot return `void` from this function.``
+
+A function with a [result type](./functions.md#result-types) whose body produced
+`void` at run time (for example, by falling off the end of a block, or via `=>
+?x`, `return ?x`, or `=> void`). Where the parse sees a bare `return` or a block
+body with no `=>` result and no `return`, it is a syntax error instead unless
+the body plainly throws -- a `throw`, an unnamed block containing one, or an
+`if`/`else` or `try` each of whose ways throws, with other non-finishing bodies
+not exempt (see [function errors](./functions.md#errors)).
+
 #### VoidUsed
 
 Problem: `core.problem.VoidUsed@1 { use :: String }`.
@@ -2334,17 +2348,12 @@ call` (or of `a method call`, `a bracket form`, `a call`); `a method argument`,
 with an argument spread); ``the value of a `const` ``, ``the value of a `let`
 ``, and `the value of an assignment`; ``the value of a `break` or `return` ``;
 `the result of this block` (a block's unmarked `=>`) and `the result of this
-function` (including a function with a [result
-type](./functions.md#result-types), where a bare `return` or a block body with
-no `=>` result and no `return` is a syntax error at parse time unless the body
-plainly throws -- a `throw`, or an `if`/`else` or `try` each of whose ways
-throws, with other non-finishing bodies not exempt; see [function
-errors](./functions.md#errors)); `an if test`; and, from the library's
-`evaluate()`, `a result`. (The operands of a comparison operator, a pickle's tag
-and payload, an array literal's elements, spreads' operands, and hole counts,
-and a record literal's computed keys and values and spreads' operands are method
-arguments: see [`intrinsics`](../runtime/intrinsics.md),
-[arrays](./ast/from-text.md#arrays), and [records](./ast/from-text.md#records).)
+function`; `an if test`; and, from the library's `evaluate()`, `a result`. (The
+operands of a comparison operator, a pickle's tag and payload, an array
+literal's elements, spreads' operands, and hole counts, and a record literal's
+computed keys and values and spreads' operands are method arguments: see
+[`intrinsics`](../runtime/intrinsics.md), [arrays](./ast/from-text.md#arrays),
+and [records](./ast/from-text.md#records).)
 
 #### WidthUnknown
 

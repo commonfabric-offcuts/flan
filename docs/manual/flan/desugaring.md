@@ -311,11 +311,11 @@ fn f(x) {
 Every normal exit -- an `=>` body, a block's final `=>`, any `return x`, or
 falling off the end -- passes through the one check, with _Type_ looked up in
 the scope around the function rather than among the function's arguments or a
-function expression's own name. Producing `void` fails with ``Cannot use an
-expression which produces `void` as the result of this function.``, and a failed
-check throws whatever <code><i>Type</i>.assertAccepts(<i>r</i>)</code> throws,
-located at the result type annotation inside the function (nothing wraps or
-relabels it). Throws and outer named `break`s bypass the check.
+function expression's own name. Producing `void` fails with ``Cannot return
+`void` from this function.`` ([`VoidResult`](./errors.md#voidresult)), and a
+failed check throws whatever <code><i>Type</i>.assertAccepts(<i>r</i>)</code>
+throws, located at the result type annotation inside the function (nothing
+wraps or relabels it). Throws and outer named `break`s bypass the check.
 
 ## Errors
 

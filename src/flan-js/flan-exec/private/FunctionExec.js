@@ -587,9 +587,7 @@ export class FunctionExec {
     const span = type.span ?? this.#expr.span;
 
     if (result === null) {
-      throw FlanRuntimeError.withSpan(
-        FlanRuntimeError.voidFor(FunctionExec.#RESULT_USE),
-        span);
+      throw FlanRuntimeError.withSpan(FlanRuntimeError.voidResult(), span);
     }
 
     const predicate = type.evaluateElseNull(callFrame);

@@ -408,8 +408,8 @@ from a result-typed function is an error:
   throws, or a named `break` out of the function) are not exempt.
 * Otherwise -- for example, falling off the end of a block that only returns
   in an `if`, or returning `void` via `=> ?x`, `return ?x`, or `=> void` --
-  producing `void` is a runtime error, ``Cannot use an expression which
-  produces `void` as the result of this function.``, located at the result
+  producing `void` is a runtime error, ``Cannot return `void` from this
+  function.`` ([`VoidResult`](./errors.md#voidresult)), located at the result
   type annotation.
 
 ```console
@@ -426,7 +426,7 @@ $ fvi --no-read --write-format=compact 'fn maybe(flag) :: Int {
 maybe(true)
 maybe(false)'
 7
-program:1:19-21: Cannot use an expression which produces `void` as the result of this function.
+program:1:19-21: Cannot return `void` from this function.
 
 $ flan --eval 'fn f() :: Int { return }'
 program:1:17: Cannot use `return` without a value in a function with a result type.

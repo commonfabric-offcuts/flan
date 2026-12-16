@@ -121,6 +121,7 @@ const VALUES_AND_CALLS = [
   [() => FlanRuntimeError.methodFunctionResult('map', 'an `int`', '`void`'),
     'GivenFunctionResult'],
   [() => FlanRuntimeError.voidFor('a method argument'), 'VoidUsed'],
+  [() => FlanRuntimeError.voidResult(), 'VoidResult'],
   [() => FlanRuntimeError.notCallable('Int'), 'NotCallable'],
   [() => FlanRuntimeError.objectLacksMethod('getter', 'stdout', 'x'),
     'ObjectLacksMethod'],

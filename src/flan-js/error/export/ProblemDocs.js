@@ -1179,6 +1179,19 @@ export class ProblemDocs {
           + 'and reaping stay two acts.'
       }],
 
+      ['VoidResult', {
+        doc:
+          'A function with a [result type](./functions.md#result-types) '
+          + 'whose body produced `void` at run time (for example, by falling '
+          + 'off the end of a block, or via `=> ?x`, `return ?x`, or `=> '
+          + 'void`). Where the parse sees a bare `return` or a block body '
+          + 'with no `=>` result and no `return`, it is a syntax error '
+          + 'instead unless the body plainly throws -- a `throw`, an unnamed '
+          + 'block containing one, or an `if`/`else` or `try` each of whose '
+          + 'ways throws, with other non-finishing bodies not exempt (see '
+          + '[function errors](./functions.md#errors)).'
+      }],
+
       ['VoidUsed', {
         doc:
           'An expression which [produces '
@@ -1191,13 +1204,7 @@ export class ProblemDocs {
           + 'argument spread); ``the value of a `const` ``, ``the value of a '
           + '`let` ``, and `the value of an assignment`; ``the value of a '
           + '`break` or `return` ``; `the result of this block` (a block\'s '
-          + 'unmarked `=>`) and `the result of this function` (including a '
-          + 'function with a [result type](./functions.md#result-types), '
-          + 'where a bare `return` or a block body with no `=>` result and no '
-          + '`return` is a syntax error at parse time unless the body plainly '
-          + 'throws -- a `throw`, or an `if`/`else` or `try` each of whose '
-          + 'ways throws, with other non-finishing bodies not exempt; see '
-          + '[function errors](./functions.md#errors)); `an if test`; '
+          + 'unmarked `=>`) and `the result of this function`; `an if test`; '
           + 'and, from the library\'s '
           + '`evaluate()`, `a result`. (The operands of a '
           + 'comparison operator, a pickle\'s tag and payload, an array '
