@@ -1,23 +1,32 @@
 import { BaseFabricValue } from '@this/data-model';
-import { FlanInternalError } from '@this/error';
+import { FlanArgError, FlanInternalError } from '@this/error';
 
 import { TypeCheck } from '#p/TypeCheck';
-import { Variable } from '#p/Variable';
 
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
 /**
- * A typed variable cell: a {@link Variable} holding an evaluated, non-`void`
- * type predicate alongside its mutable value. Every typed `let` declaration
- * allocates one (even when uncaptured), evaluating its type once just before
- * the initializer; every write -- the initial value and every later assignment
+ * A typed variable cell: a mutable cell holding an evaluated, non-`void`
+ * type predicate alongside its value. Every typed `let` declaration allocates
+ * one (even when uncaptured), evaluating its type once just before the
+ * initializer; every write -- the initial value and every later assignment
  * (including from closures that capture the cell) -- goes through its checking
  * store. Direct unchecked writes via {@link #value} are rejected so the cell
  * enforces its own invariant.
+ *
+ * Kept separate from {@link import('#p/Variable').Variable} so untyped cells
+ * stay monomorphic and typed reads/writes touch `#value` directly with no
+ * `super` accessor dispatch.
  */
-export class TypedVariable extends Variable {
+export class TypedVariable {
   /** @type {BaseFabricValue} The evaluated type predicate. */
   #predicate;
+
+  /** @type {?BaseFabricValue} The value, or `null` for `void`. */
+  #value;
+
+  /** @type {boolean} Whether the variable may hold `void`. */
+  #opt;
 
   /**
    * Constructs an instance, checking any non-`void` initial value against
@@ -34,12 +43,26 @@ export class TypedVariable extends Variable {
   constructor(predicate, value, opt = false, span = null) {
     BaseFabricValue.mustBeValue(predicate);
 
-    if (value !== null) {
+    if (value === null) {
+      if (!opt) {
+        throw FlanArgError.mustBe('value', 'a value');
+      }
+    } else {
+      BaseFabricValue.mustBeValue(value);
       TypeCheck.check(predicate, value, span);
     }
 
-    super(value, opt);
     this.#predicate = predicate;
+    this.#opt       = opt;
+    this.#value     = value;
+  }
+
+  /**
+   * @returns {boolean} Whether the variable may hold `void` (whether it was
+   * declared `let ?<name>`).
+   */
+  get opt() {
+    return this.#opt;
   }
 
   /** @returns {BaseFabricValue} The evaluated type predicate. */
@@ -49,7 +72,7 @@ export class TypedVariable extends Variable {
 
   /** @returns {?BaseFabricValue} The value, or `null` for `void`. */
   get value() {
-    return super.value;
+    return this.#value;
   }
 
   /**
@@ -74,11 +97,16 @@ export class TypedVariable extends Variable {
    *   the call site for `assertAccepts`.
    */
   setChecked(value, span) {
-    if (value !== null) {
+    if (value === null) {
+      if (!this.#opt) {
+        throw FlanArgError.mustBe('value', 'a value');
+      }
+    } else {
+      BaseFabricValue.mustBeValue(value);
       TypeCheck.check(this.#predicate, value, span);
     }
 
-    super.value = value;
+    this.#value = value;
   }
 
   static {

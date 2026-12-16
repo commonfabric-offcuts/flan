@@ -538,7 +538,7 @@ describe('`let` type annotations', () => {
       .toThrow(/The value must be accepted by `Int`/);
   });
 
-  test('`TypedVariable` checks writes, extends `Variable`, seals `value`, and keeps prior value on failure', () => {
+  test('`TypedVariable` checks writes, is distinct from `Variable`, seals `value`, and keeps prior value on failure', () => {
     const intClass = /** @type {FabricClass} */ (
       FabricClass.typeClassForNameElseNull('Int'));
     const one      = new FabricInt(1n);
@@ -546,7 +546,7 @@ describe('`let` type annotations', () => {
     const str      = new FabricString('bad');
     const cell     = new TypedVariable(intClass, one, false, null);
 
-    expect(cell).toBeInstanceOf(Variable);
+    expect(cell).not.toBeInstanceOf(Variable);
     expect(cell.predicate).toBe(intClass);
     expect(cell.value).toBe(one);
 
