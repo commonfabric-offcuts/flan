@@ -26,6 +26,7 @@
  *   kind: SlotKind,
  *   slot: number,
  *   mutable: boolean,
+ *   isLet: boolean,
  *   opt: boolean,
  *   mayBePending: boolean,
  *   value: ?BaseFabricValue,
@@ -177,6 +178,7 @@ export class LexicalScope {
       kind:         'constant',
       slot:         -1,
       mutable:      false,
+      isLet:        false,
       opt:          false,
       mayBePending: false,
       value,
@@ -189,8 +191,9 @@ export class LexicalScope {
    * slot index and updating the high-water mark.
    *
    * @param {string} name The name.
-   * @param {{ cell?: boolean, mutable?: boolean, opt?: boolean,
-   *   mayBePending?: boolean }} [options] Storage and mutability properties.
+   * @param {{ cell?: boolean, mutable?: boolean, isLet?: boolean,
+   *   opt?: boolean, mayBePending?: boolean }} [options] Storage and
+   *   mutability properties.
    * @returns {number} The allocated local slot index.
    */
   declareLocal(name, options = {}) {
@@ -206,13 +209,15 @@ export class LexicalScope {
    * captures the binding.
    *
    * @param {string} name The name.
-   * @param {{ cell?: boolean, mutable?: boolean, opt?: boolean,
-   *   mayBePending?: boolean }} [options] Storage and mutability properties.
+   * @param {{ cell?: boolean, mutable?: boolean, isLet?: boolean,
+   *   opt?: boolean, mayBePending?: boolean }} [options] Storage and
+   *   mutability properties.
    * @returns {SlotRef} The declared local binding's slot descriptor.
    */
   declareLocalRef(name, options = {}) {
     const {
-      cell = false, mutable = false, opt = false, mayBePending = false
+      cell = false, mutable = false, isLet = false, opt = false,
+      mayBePending = false
     } = options;
     const slot = this.#nextSlot++;
 
@@ -224,6 +229,7 @@ export class LexicalScope {
       kind:         cell ? 'localCell' : 'localValue',
       slot,
       mutable,
+      isLet,
       opt,
       mayBePending,
       value:        null,
@@ -322,6 +328,7 @@ export class LexicalScope {
             kind:         'localCell',
             slot:         local.slot,
             mutable:      true,
+            isLet:        local.isLet,
             opt:          local.opt,
             mayBePending: local.mayBePending,
             value:        null,
@@ -353,6 +360,7 @@ export class LexicalScope {
         kind:         'captureValue',
         slot:         this.#selfCaptureSlot,
         mutable:      false,
+        isLet:        false,
         opt:          false,
         mayBePending: false,
         value:        null,
@@ -414,6 +422,7 @@ export class LexicalScope {
       kind,
       slot,
       mutable:      outer.mutable,
+      isLet:        outer.isLet,
       opt:          outer.opt,
       mayBePending: outer.mayBePending,
       value:        null,
@@ -444,6 +453,7 @@ export class LexicalScope {
       kind:         'external',
       slot,
       mutable:      true,
+      isLet:        false,
       opt:          true,
       mayBePending: false,
       value:        null,

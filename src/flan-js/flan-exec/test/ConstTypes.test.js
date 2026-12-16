@@ -97,7 +97,7 @@ describe('`const` type annotations', () => {
 
     // Even when the predicate would fail or throw, `void` skips the check.
     expect(runProgram(
-      'let ?T\nconst ?x :: T = void\n=> x?'
+      'const ?T = void\nconst ?x :: T = void\n=> x?'
     ).value).toBe(false);
     expect(runProgram(
       'const bad = 42\nconst ?x :: bad = void\n=> x?'
@@ -175,10 +175,10 @@ describe('`const` type annotations', () => {
     expect(nonPred.message).toMatch(/assertAccepts/);
     expect(nonPred.span).toEqual({ path: 'p', start: 24, length: 1 });
 
-    const voidPred = errorOf('let ?T\nconst x :: T = 1\n=> x');
+    const voidPred = errorOf('const ?T = void\nconst x :: T = 1\n=> x');
 
     expect(voidPred.message).toMatch(/produces `void`/);
-    expect(voidPred.span).toEqual({ path: 'p', start: 18, length: 1 });
+    expect(voidPred.span).toEqual({ path: 'p', start: 27, length: 1 });
   });
 
   test('evaluates initializer before checking and resolves type in the initializer scope', () => {
@@ -189,18 +189,14 @@ describe('`const` type annotations', () => {
 
     expect(initTag.string).toBe('my.Boom@1');
 
-    // `let` type binding reassigned before declaration runs.
-    expect(runProgram(
-      'let T = Int\nT = String\nconst x :: T = "ok"\n=> x'
-    ).value).toBe('ok');
+    // A `let` variable is rejected as a type at translation time.
+    const letErr = errorOf(
+      'let T = Int\nT = String\nconst x :: T = "ok"\n=> x');
 
-    // `let` type binding mutated during the initializer itself: checked after
-    // initializer finishes, before binding.
-    const mutatedErr = errorOf(
-      'let T = Int\nfn flip() { T = String; => 1 }\nconst x :: T = flip()\n=> x');
-
-    expect(mutatedErr.message).toContain(
-      'The value must be accepted by `String`; got a value of class `Int`.');
+    expect(letErr.catalogMessage)
+      .toBe('Cannot use `T` as a type: it is a `let` variable.');
+    expect(letErr.problem?.name).toBe('MutableType');
+    expect(letErr.span).toEqual({ path: 'p', start: 34, length: 1 });
 
     // Outer `T` works in nested block when declaring another name.
     expect(runProgram(

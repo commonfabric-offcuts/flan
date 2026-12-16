@@ -76,7 +76,7 @@ describe('argument type annotations', () => {
 
   test('omitted optional arguments are not checked', () => {
     const result = runProgram(`
-      let ?Unset
+      const ?Unset = void
       fn f(?x :: Unset, k: ?v :: Unset) => [x?, v?]
       => [f(), f(k: ?void)]
     `);
@@ -156,24 +156,22 @@ describe('argument type annotations', () => {
       .toBe('[@T,5]');
   });
 
-  test('reads mutable outer bindings and forward class declarations at call time', () => {
+  test('sees forward class declarations and rejects `let` bindings as argument types', () => {
     const result = runProgram(`
-      let T = Int
-      fn f(x :: T) => x
-      const a = f(1)
-      T = String
-      const b = f("ok")
       fn g(p :: Point) => p.x
       class Point {
         const x
         constructor(x :: Int) {}
         public "get x"() => x
       }
-      => [a, b, g(new Point(7))]
+      => g(new Point(7))
     `);
 
     expect(Fval1Stringifier.stringify(result, Fval1Stringifier.COMPACT))
-      .toBe('[1,"ok",7]');
+      .toBe('7');
+
+    expect(errorOf('let T = Int\nfn f(x :: T) => x\n=> f(1)').catalogMessage)
+      .toBe('Cannot use `T` as a type: it is a `let` variable.');
   });
 
   test('works with user-defined predicates throwing `NotAccepted` or custom errors', () => {

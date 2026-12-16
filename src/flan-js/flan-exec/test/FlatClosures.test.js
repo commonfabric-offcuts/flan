@@ -308,6 +308,7 @@ describe('flat closures', () => {
       kind:         /** @type {'captureValue'} */ ('captureValue'),
       slot:         0,
       mutable:      true,
+      isLet:        false,
       opt:          false,
       mayBePending: false,
       value:        null,

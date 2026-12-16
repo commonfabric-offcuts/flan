@@ -620,6 +620,10 @@ export class ProblemCatalog {
       ['KeywordUnknown', 'callee:symbol name?:symbol key:symbol',
         (f) => `${subject(f)} takes no keyword argument \`${f.key}\`.`],
 
+      ['MutableType', 'reference:string span?:span',
+        (f) => `Cannot use \`${f.reference}\` as a type: it is a \`let\` `
+          + 'variable.'],
+
       ['NegativeExponent', 'exponent:int',
         (f) => `Exponent must not be negative; got \`${f.exponent}\`.`],
 
