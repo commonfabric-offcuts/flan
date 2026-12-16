@@ -159,7 +159,7 @@ try {
               (keyword_argument
                 name: (identifier))))))
       (catch_clause
-        parameter: (identifier)
+        arg: (identifier)
         body: (block
           (expression_statement
             (throw_expression

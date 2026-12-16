@@ -2,7 +2,7 @@
 # Doc comments on a class statement, and in its body on its instance
 # variables, methods, helper functions, and the parameters of each: kept
 # in the AST (`flan --debug-ast=docs`), as a `Class`'s `doc`, an instance
-# variable's `ClassVar`'s `doc`, a parameter's `Param`'s, and a member
+# variable's `ClassVar`'s `doc`, a parameter's `Arg`'s, and a member
 # `Function`'s.
 #
 
@@ -50,7 +50,7 @@ const c = it.payload[@body].payload[@funcs][0].payload
 [
   c[@doc],
   c[@instanceVars][0].payload[@doc],
-  c[@instanceConstructor].payload[@params][0].payload[@doc]
+  c[@instanceConstructor].payload[@args][0].payload[@doc]
 ]
 [c[@instanceMethods][0].payload[@doc], c[@instanceFuncs][0].payload[@doc]]
 --

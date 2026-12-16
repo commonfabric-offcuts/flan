@@ -60,11 +60,11 @@ export fn add(
   (export_statement
     (function_declaration
       name: (identifier)
-      parameters: (parameters
+      args: (arg_decls
         (doc_comment)
-        (positional_parameter
+        (positional_arg_decl
           name: (identifier))
-        (positional_parameter
+        (positional_arg_decl
           name: (identifier)))
       body: (result
         (binary_expression

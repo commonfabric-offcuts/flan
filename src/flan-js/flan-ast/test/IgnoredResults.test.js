@@ -1,5 +1,6 @@
 import { FlanArgError } from '@this/error';
 
+import { Arg } from '#x/Arg';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Function as FunctionNode } from '#x/Function';
@@ -7,7 +8,6 @@ import { If } from '#x/If';
 import { IgnoredResults } from '#x/IgnoredResults';
 import { Import } from '#x/Import';
 import { Loop } from '#x/Loop';
-import { Param } from '#x/Param';
 import { Program } from '#x/Program';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
@@ -30,8 +30,8 @@ function block(statements, result = null, breaker = null, vars = []) {
 }
 const brk = (/** @type {string} */ breaker, /** @type {Array<*>} */ args) =>
   Call.of(ref(breaker), 'break', args);
-const fn = (/** @type {*} */ expr, params = [], name = null) =>
-  FunctionNode.of(name, params, expr);
+const fn = (/** @type {*} */ expr, argDecls = [], name = null) =>
+  FunctionNode.of(name, argDecls, expr);
 
 /**
  * The `while` the parser makes: `block break { loop { block continue {
@@ -266,7 +266,7 @@ describe('firstOf()', () => {
     test('but not past a nearer parameter of the name', () => {
       const node = block([
         block([fn(block([brk('break k', [ref('v')])]),
-          [Param.of('break k', 'required')])], null, 'break k')
+          [Arg.of('break k', 'required')])], null, 'break k')
       ]);
 
       expect(find(node)).toBeNull();

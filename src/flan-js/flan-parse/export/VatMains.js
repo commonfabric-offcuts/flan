@@ -3,9 +3,8 @@ import {
 } from '@this/data-model';
 import { FlanAstError } from '@this/error';
 import {
-  Block, Call, FlanAst, FreeVariables, Function as FunctionNode, Import,
-  Literal, Param, Program, TopLevelBlocks, UniversalPrelude, VarRef,
-  VoidWrangler
+  Arg, Block, Call, FlanAst, FreeVariables, Function as FunctionNode, Import,
+  Literal, Program, TopLevelBlocks, UniversalPrelude, VarRef, VoidWrangler
 } from '@this/flan-ast';
 
 import { FlanParser } from '#x/FlanParser';
@@ -182,10 +181,10 @@ export class VatMains {
       VarRef.of(args, null), null, VarRef.of(keywords, null));
 
     /** @type {Array<*>} */
-    const params =
-      [Param.of(args, 'rest'), Param.of(keywords, 'keywordRest')];
+    const argDecls =
+      [Arg.of(args, 'rest'), Arg.of(keywords, 'keywordRest')];
 
-    return FunctionNode.of(null, params,
+    return FunctionNode.of(null, argDecls,
       TopLevelBlocks.withResult(body, ending, true), null, null, true);
   }
 
@@ -214,7 +213,7 @@ export class VatMains {
       VoidWrangler.of([VarRef.of(grant, null),
         Literal.of(new FabricRecord([]))]));
 
-    return VatMains.#fnOf([Param.of(grant, 'opt')], call);
+    return VatMains.#fnOf([Arg.of(grant, 'opt')], call);
   }
 
   /**
@@ -230,12 +229,12 @@ export class VatMains {
    */
   static #boundOf(program, inner, fresh) {
     /** @type {Array<*>} */
-    const params = FreeVariables.of(program).map(
-      (name) => Param.of(name, 'keyword', { key: name }));
+    const argDecls = FreeVariables.of(program).map(
+      (name) => Arg.of(name, 'keyword', { key: name }));
 
-    params.push(Param.of(fresh('vat rest'), 'keywordRest'));
+    argDecls.push(Arg.of(fresh('vat rest'), 'keywordRest'));
 
-    return VatMains.#fnOf(params, inner);
+    return VatMains.#fnOf(argDecls, inner);
   }
 
   /**
@@ -265,22 +264,22 @@ export class VatMains {
     const grant  = fresh('vat grant');
     const rest   = fresh('vat rest');
     /** @type {Array<*>} */
-    const params = [
-      Param.of(n.resultFile, 'keyword',    { key: resultFileKey }),
-      Param.of(n.format,     'keyword',    { key: formatKey }),
-      Param.of(n.print,      'optKeyword', { key: printKey }),
-      Param.of(rest,         'keywordRest')
+    const argDecls = [
+      Arg.of(n.resultFile, 'keyword',    { key: resultFileKey }),
+      Arg.of(n.format,     'keyword',    { key: formatKey }),
+      Arg.of(n.print,      'optKeyword', { key: printKey }),
+      Arg.of(rest,         'keywordRest')
     ];
     const bound  = VatMains.#boundOf(program, VatMains.#faceOf(topLevel, n),
       fresh);
     const take   = Call.applyOf(bound, 'op ()', Literal.of(new FabricArray([])),
       null, VarRef.of(rest, null));
-    const call   = Call.applyOf(VatMains.#fnOf(params, take), 'op ()',
+    const call   = Call.applyOf(VatMains.#fnOf(argDecls, take), 'op ()',
       Literal.of(new FabricArray([])), null,
       VoidWrangler.of([VarRef.of(grant, null),
         Literal.of(new FabricRecord([]))]));
 
-    return VatMains.#fnOf([Param.of(grant, 'opt')], call);
+    return VatMains.#fnOf([Arg.of(grant, 'opt')], call);
   }
 
   /**
@@ -300,7 +299,7 @@ export class VatMains {
    * @returns {Block} The block.
    */
   static #faceOf(topLevel, n) {
-    const hasItem = (topLevel.params.length === 2);
+    const hasItem = (topLevel.args.length === 2);
     const base    = VatMains.#FACE_NAMES;
     // The template, as parsed once with the base names, unless the program
     // uses one of them.
@@ -358,12 +357,12 @@ export class VatMains {
    * Makes an anonymous function of the desugaring, with no span (being none
    * of the program's text).
    *
-   * @param {ReadonlyArray<Param>} params The parameters.
+   * @param {ReadonlyArray<Arg>} argDecls The parameters.
    * @param {FlanExpression} expr The expression a call evaluates.
    * @returns {FunctionNode} The function.
    */
-  static #fnOf(params, expr) {
-    return FunctionNode.of(null, params, expr, null, null, true);
+  static #fnOf(argDecls, expr) {
+    return FunctionNode.of(null, argDecls, expr, null, null, true);
   }
 
   /**
@@ -378,11 +377,11 @@ export class VatMains {
       return false;
     }
 
-    const params = /** @type {FunctionNode} */ (body).params;
+    const argDecls = /** @type {FunctionNode} */ (body).args;
 
-    return (params.length >= 1) && (params.length <= 2)
-      && (params[0].name === FunctionNode.EMIT_NAME)
-      && params.every((p) => (p.paramKind === 'required') && (p.type === null))
+    return (argDecls.length >= 1) && (argDecls.length <= 2)
+      && (argDecls[0].name === FunctionNode.EMIT_NAME)
+      && argDecls.every((a) => (a.argKind === 'required') && (a.type === null))
       && (/** @type {FunctionNode} */ (body).expr instanceof Block);
   }
 

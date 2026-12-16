@@ -3,7 +3,7 @@ Flan AST types: `TryAst`
 
 ```ts
 type TryAst = #core.flan.ast.Try@1 {
-  body :: ExpressionAst, catchParam? :: ParamAst, handler? :: ExpressionAst,
+  body :: ExpressionAst, catchArg? :: ArgAst, handler? :: ExpressionAst,
   finally? :: ExpressionAst
 }
 ```
@@ -12,12 +12,12 @@ type TryAst = #core.flan.ast.Try@1 {
 [`try`](../try-and-throw.md#errors-as-values-try-and-throw),
 which evaluates its `body` and produces what it produces; if the body throws
 an `Error` and there is a `handler`, which evaluates the handler instead,
-with the error bound to `catchParam`'s name, if there is one, and produces what the
+with the error bound to `catchArg`'s name, if there is one, and produces what the
 handler produces. The `finally` expression, if there is one, is evaluated on
 every way out, and what it produces goes nowhere. Breakers pass through.
 
 * `body`: the body.
-* `catchParam`: the catch name, a [parameter](./ParamAst.md) of kind `@required`
+* `catchArg`: the catch name, a [parameter](./ArgAst.md) of kind `@required`
   with a `name` (no placeholder), no `doc`, and no `type`, which the caught
   error is bound to in the handler, and which may be marked `unused` (`catch
   (unused e)`). Not present for a

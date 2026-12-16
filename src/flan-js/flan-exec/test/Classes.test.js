@@ -300,12 +300,12 @@ describe('class statements, parsed', () => {
     expect(body.statements.map((/** @type {*} */ st) =>
       [st.kind, st.name, st.expr.name ?? null]))
       .toStrictEqual([
-        ['varSet', 'x', 'param x'], ['varSet', 'y', 'param y'],
-        ['varSet', 'label', 'param label'], ['varSet', 'size', null]
+        ['varSet', 'x', 'arg x'], ['varSet', 'y', 'arg y'],
+        ['varSet', 'label', 'arg label'], ['varSet', 'size', null]
       ]);
     expect(body.result.kind).toBe('block');
-    expect(node.instanceConstructor.params.map((/** @type {*} */ p) => p.name))
-      .toStrictEqual(['param x', 'param y', 'param label']);
+    expect(node.instanceConstructor.args.map((/** @type {*} */ a) => a.name))
+      .toStrictEqual(['arg x', 'arg y', 'arg label']);
     expect(node.instanceMethods.map((/** @type {*} */ m) => m.name))
       .toStrictEqual(['getX', 'getY', 'plus', 'me', 'scaler']);
     expect(node.instanceFuncs.map((/** @type {*} */ f) => f.name))
@@ -614,7 +614,7 @@ describe('static members', () => {
       .toStrictEqual(['start', 'twice']);
     expect(node.staticVars.every((/** @type {*} */ v) => v.expr === undefined))
       .toBe(true);
-    expect(node.staticConstructor.params).toStrictEqual([]);
+    expect(node.staticConstructor.args).toStrictEqual([]);
     expect(node.staticConstructor.expr.statements.map(
       (/** @type {*} */ st) => [st.kind, st.name]))
       .toStrictEqual([['varSet', 'start'], ['varSet', 'twice']]);

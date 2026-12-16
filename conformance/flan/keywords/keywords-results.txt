@@ -315,16 +315,8 @@ $ flan --debug-ast --eval 'unused fn f(a, unused k: b, unused :?c) => a'
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Function@1 {
-        expr: #core.flan.ast.VarRef@1 {
-          name: @a,
-          span: {
-            length: 1,
-            start: 43
-          }
-        },
-        name: @f,
-        params: [
-          #core.flan.ast.Param@1 {
+        args: [
+          #core.flan.ast.Arg@1 {
             kind: @required,
             name: @a,
             span: {
@@ -332,7 +324,7 @@ $ flan --debug-ast --eval 'unused fn f(a, unused k: b, unused :?c) => a'
               start: 12
             }
           },
-          #core.flan.ast.Param@1 {
+          #core.flan.ast.Arg@1 {
             key: @k,
             kind: @keyword,
             name: @b,
@@ -342,7 +334,7 @@ $ flan --debug-ast --eval 'unused fn f(a, unused k: b, unused :?c) => a'
             },
             unused: true
           },
-          #core.flan.ast.Param@1 {
+          #core.flan.ast.Arg@1 {
             key: @c,
             kind: @optKeyword,
             name: @c,
@@ -353,6 +345,14 @@ $ flan --debug-ast --eval 'unused fn f(a, unused k: b, unused :?c) => a'
             unused: true
           }
         ],
+        expr: #core.flan.ast.VarRef@1 {
+          name: @a,
+          span: {
+            length: 1,
+            start: 43
+          }
+        },
+        name: @f,
         span: {
           length: 37,
           start: 7

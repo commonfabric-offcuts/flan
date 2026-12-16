@@ -2,6 +2,7 @@ import { FlanArgError, FlanInternalError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 import { AstReader } from '#p/AstReader';
+import { Arg } from '#x/Arg';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Class } from '#x/Class';
@@ -12,7 +13,6 @@ import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
 import { Message } from '#x/Message';
-import { Param } from '#x/Param';
 import { Program } from '#x/Program';
 import { StaticRef } from '#x/StaticRef';
 import { Super } from '#x/Super';
@@ -193,7 +193,7 @@ export class FlanAst {
       }
 
       case 'function': {
-        return /** @type {T} */ (Function.of(n.name, n.params, n.expr,
+        return /** @type {T} */ (Function.of(n.name, n.args, n.expr,
           n.span, n.doc, n.resultOpt, true));
       }
 
@@ -265,7 +265,7 @@ export class FlanAst {
 
       case 'function': {
         return Function.of(node.name,
-          /** @type {*} */ (mapAll(node.params)),
+          /** @type {*} */ (mapAll(node.args)),
           /** @type {*} */ (map(node.expr)), span, node.doc, node.resultOpt,
           node.unused);
       }
@@ -291,9 +291,9 @@ export class FlanAst {
 
       case 'try': {
         return Try.of(/** @type {*} */ (map(node.body)),
-          (node.catchParam === null)
+          (node.catchArg === null)
             ? null
-            : /** @type {*} */ (map(node.catchParam)),
+            : /** @type {*} */ (map(node.catchArg)),
           (node.handler === null) ? null : /** @type {*} */ (map(node.handler)),
           (node.finally === null) ? null : /** @type {*} */ (map(node.finally)),
           span);
@@ -315,8 +315,8 @@ export class FlanAst {
         return Loop.of(/** @type {*} */ (map(node.expr)), span);
       }
 
-      case 'param': {
-        return Param.of(node.name, node.paramKind, {
+      case 'arg': {
+        return Arg.of(node.name, node.argKind, {
           key:    node.key,
           type:   (node.type === null)
             ? null

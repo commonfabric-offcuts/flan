@@ -170,7 +170,7 @@ const r = {
 [new Outer().inner(), r]
 --
 
-params.flan:
+args.flan:
 class K {
   const a
   const ?b
@@ -326,7 +326,7 @@ exit 1
 # `const ?`.
 #
 
-$ fvi --no-read --load-from=params.flan --write-format=compact
+$ fvi --no-read --load-from=args.flan --write-format=compact
 [1,@none,[],9]
 [1,2,[3,4],0]
 --
@@ -362,7 +362,7 @@ $ flan --eval 'const #ident("new args") = 10; class P { const x = #ident("new ar
 10
 --
 
-$ flan --eval 'const #ident("param x") = 10; class P { const x; const y; constructor(x) { y = #ident("param x") }; public get() => [x, y] }; => new P(1).get()'
+$ flan --eval 'const #ident("arg x") = 10; class P { const x; const y; constructor(x) { y = #ident("arg x") }; public get() => [x, y] }; => new P(1).get()'
 [
   1,
   10

@@ -43,9 +43,9 @@ hashing: it is already fulfilled under Node, and elsewhere fulfills once
 * Running Flan: `FlanParser`, which makes the AST from Flan text; `Vat`, with
   `PreparedExpression` and `PreparedTopLevelProgram`, what it prepares;
   `ImportSources`, `StandardImports`, and `VatMaker`, what a host makes a vat
-  with; and the AST, `FlanAst` and the node classes (`Program`, `Block`,
+  with; and the AST, `FlanAst` and the node classes (`Program`, `Arg`, `Block`,
   `Call`, `Class`, `ClassVar`, `Function`, `If`, `Import`, `Intrinsics`,
-  `IsVoid`, `Literal`, `Loop`, `Message`, `Param`, `StaticRef`, `Super`,
+  `IsVoid`, `Literal`, `Loop`, `Message`, `StaticRef`, `Super`,
   `SuperConstruct`, `Throw`, `Try`, `VarDef`, `VarRef`, `VarSet`, and
   `VoidWrangler`).
 * Printing: `PrintFormat`, `PrintStyle`, and `PrintTextStyle`, how a value or

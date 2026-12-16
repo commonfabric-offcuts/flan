@@ -77,22 +77,22 @@ const r = f(1, ...xs, unit: @cm, :?label, (key): 3, ...: opts)
 (source_file
   (function_declaration
     name: (identifier)
-    parameters: (parameters
-      (positional_parameter
+    args: (arg_decls
+      (positional_arg_decl
         name: (identifier))
-      (positional_parameter
+      (positional_arg_decl
         optional: (optional_marker)
         name: (identifier))
-      (rest_parameter
+      (rest_arg_decl
         name: (identifier))
-      (keyword_parameter
+      (keyword_arg_decl
         keyword: (member_name
           (member_identifier))
         name: (identifier))
-      (keyword_parameter
+      (keyword_arg_decl
         optional: (optional_marker)
         name: (identifier))
-      (keyword_rest_parameter
+      (keyword_rest_arg_decl
         name: (identifier)))
     body: (block
       (expression_statement
@@ -104,26 +104,26 @@ const r = f(1, ...xs, unit: @cm, :?label, (key): 3, ...: opts)
   (variable_declaration
     name: (identifier)
     value: (function_expression
-      parameters: (parameters
-        (positional_parameter
+      args: (arg_decls
+        (positional_arg_decl
           name: (placeholder))
-        (positional_parameter
+        (positional_arg_decl
           name: (contextual_identifier))
-        (positional_parameter
+        (positional_arg_decl
           optional: (optional_marker)
           name: (placeholder))
-        (rest_parameter
+        (rest_arg_decl
           name: (placeholder))
-        (keyword_parameter
+        (keyword_arg_decl
           keyword: (member_name
             (member_identifier))
           name: (placeholder))
-        (keyword_parameter
+        (keyword_arg_decl
           keyword: (member_name
             (member_identifier))
           optional: (optional_marker)
           name: (placeholder))
-        (keyword_rest_parameter
+        (keyword_rest_arg_decl
           name: (placeholder)))
       body: (result
         (binary_expression
@@ -163,33 +163,33 @@ fn g(- :: Int, ?- :: String, ...- :: Array, k: - :: Int, m: ?- :: String, ...: -
 (source_file
   (function_declaration
     name: (identifier)
-    parameters: (parameters
-      (positional_parameter
+    args: (arg_decls
+      (positional_arg_decl
         name: (identifier)
         type: (type_annotation
           type: (identifier)))
-      (positional_parameter
+      (positional_arg_decl
         optional: (optional_marker)
         name: (identifier)
         type: (type_annotation
           type: (identifier)))
-      (rest_parameter
+      (rest_arg_decl
         name: (identifier)
         type: (type_annotation
           type: (identifier)))
-      (keyword_parameter
+      (keyword_arg_decl
         keyword: (member_name
           (member_identifier))
         optional: (optional_marker)
         name: (identifier)
         type: (type_annotation
           type: (identifier)))
-      (keyword_parameter
+      (keyword_arg_decl
         optional: (optional_marker)
         name: (identifier)
         type: (type_annotation
           type: (identifier)))
-      (keyword_rest_parameter
+      (keyword_rest_arg_decl
         name: (identifier)
         type: (type_annotation
           type: (ident_form
@@ -199,34 +199,34 @@ fn g(- :: Int, ?- :: String, ...- :: Array, k: - :: Int, m: ?- :: String, ...: -
       (identifier)))
   (function_declaration
     name: (identifier)
-    parameters: (parameters
-      (positional_parameter
+    args: (arg_decls
+      (positional_arg_decl
         name: (placeholder)
         type: (type_annotation
           type: (identifier)))
-      (positional_parameter
+      (positional_arg_decl
         optional: (optional_marker)
         name: (placeholder)
         type: (type_annotation
           type: (identifier)))
-      (rest_parameter
+      (rest_arg_decl
         name: (placeholder)
         type: (type_annotation
           type: (identifier)))
-      (keyword_parameter
+      (keyword_arg_decl
         keyword: (member_name
           (member_identifier))
         name: (placeholder)
         type: (type_annotation
           type: (identifier)))
-      (keyword_parameter
+      (keyword_arg_decl
         keyword: (member_name
           (member_identifier))
         optional: (optional_marker)
         name: (placeholder)
         type: (type_annotation
           type: (identifier)))
-      (keyword_rest_parameter
+      (keyword_rest_arg_decl
         name: (placeholder)
         type: (type_annotation
           type: (identifier))))

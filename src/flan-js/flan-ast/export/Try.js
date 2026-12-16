@@ -2,7 +2,7 @@ import { FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
-import { Param } from '#x/Param';
+import { Arg } from '#x/Arg';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
@@ -18,13 +18,13 @@ import { Param } from '#x/Param';
  * through a `try` uncaught. There is a handler or a `finally`, or both.
  * Make one with {@link Try.of}.
  *
- * Its catch name is a parameter of the handler, its `catchParam`, a `Param`
+ * Its catch name is a parameter of the handler, its `catchArg`, an `Arg`
  * of kind `required` with a name (no placeholder) and no doc comment, which
  * may be marked unused (`catch (unused e)`): bound and, on purpose, never
  * used (see `UnusedBindings`).
  *
- * As a value, it is the pickle `core.flan.ast.Try@1 { body, catchParam?,
- * handler?, finally? }`, each but `body` only if there is one (`catchParam`
+ * As a value, it is the pickle `core.flan.ast.Try@1 { body, catchArg?,
+ * handler?, finally? }`, each but `body` only if there is one (`catchArg`
  * only with `handler`).
  */
 export class Try extends FabricPickle {
@@ -35,9 +35,9 @@ export class Try extends FabricPickle {
   #body;
 
   /**
-   * @type {?Param} The parameter the caught error is bound to, or `null`.
+   * @type {?Arg} The parameter the caught error is bound to, or `null`.
    */
-  #catchParam;
+  #catchArg;
 
   /** @type {?FlanExpression} The handler, or `null` for none. */
   #handler;
@@ -50,7 +50,7 @@ export class Try extends FabricPickle {
    * directly.
    *
    * @param {FlanExpression} body The body.
-   * @param {?Param} catchParam The parameter the caught error is bound to,
+   * @param {?Arg} catchArg The parameter the caught error is bound to,
    *   a `required` one with a name and no doc comment, or `null` for none
    *   (always `null` with no handler).
    * @param {?FlanExpression} handler The handler, or `null` for none.
@@ -58,7 +58,7 @@ export class Try extends FabricPickle {
    *   `null` (the default) for none.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    */
-  constructor(body, catchParam, handler, finallyExpr = null, span = null) {
+  constructor(body, catchArg, handler, finallyExpr = null, span = null) {
     if (!AstPayload.isExpression(body)) {
       throw FlanArgError.mustBe('body', Try.#EXPRESSION);
     } else if ((handler !== null) && !AstPayload.isExpression(handler)) {
@@ -69,12 +69,12 @@ export class Try extends FabricPickle {
     } else if ((handler === null) && (finallyExpr === null)) {
       throw FlanArgError.mustBe('handler', 'an expression when there is no '
         + '`finally`');
-    } else if ((catchParam !== null)
-        && (!(catchParam instanceof Param) || (handler === null)
-          || (catchParam.paramKind !== 'required')
-          || (catchParam.name === null) || (catchParam.type !== null)
-          || (catchParam.doc !== null))) {
-      throw FlanArgError.mustBe('catchParam', 'a `required` `Param` with a '
+    } else if ((catchArg !== null)
+        && (!(catchArg instanceof Arg) || (handler === null)
+          || (catchArg.argKind !== 'required')
+          || (catchArg.name === null) || (catchArg.type !== null)
+          || (catchArg.doc !== null))) {
+      throw FlanArgError.mustBe('catchArg', 'a `required` `Arg` with a '
         + 'name and no type or doc comment, with a handler, or `null`');
     }
 
@@ -83,8 +83,8 @@ export class Try extends FabricPickle {
     /** @type {Array<[string, *]>} */
     const fields = [['body', body]];
 
-    if (catchParam !== null) {
-      fields.push(['catchParam', catchParam]);
+    if (catchArg !== null) {
+      fields.push(['catchArg', catchArg]);
     }
 
     if (handler !== null) {
@@ -97,11 +97,11 @@ export class Try extends FabricPickle {
 
     super(Try.TAG, AstPayload.payload(fields, theSpan));
 
-    this.#body      = body;
-    this.#catchParam = catchParam;
-    this.#handler    = handler;
-    this.#finally   = finallyExpr;
-    this.#span      = theSpan;
+    this.#body     = body;
+    this.#catchArg = catchArg;
+    this.#handler  = handler;
+    this.#finally  = finallyExpr;
+    this.#span     = theSpan;
   }
 
   //
@@ -114,19 +114,19 @@ export class Try extends FabricPickle {
   }
 
   /**
-   * @returns {?string} The name the caught error is bound to, its
-   * `catchParam`'s, or `null` for none.
+   * @returns {?Arg} The parameter the caught error is bound to, or `null`
+   * for none.
    */
-  get catchName() {
-    return this.#catchParam?.name ?? null;
+  get catchArg() {
+    return this.#catchArg;
   }
 
   /**
-   * @returns {?Param} The parameter the caught error is bound to, or `null`
-   * for none.
+   * @returns {?string} The name the caught error is bound to, its
+   * `catchArg`'s, or `null` for none.
    */
-  get catchParam() {
-    return this.#catchParam;
+  get catchName() {
+    return this.#catchArg?.name ?? null;
   }
 
   /** @returns {?FlanExpression} The `finally` expression, or `null`. */
@@ -172,7 +172,7 @@ export class Try extends FabricPickle {
    * Makes a pickle.
    *
    * @param {FlanExpression} body The body.
-   * @param {?Param} catchParam The parameter the caught error is bound to,
+   * @param {?Arg} catchArg The parameter the caught error is bound to,
    *   or `null` for none.
    * @param {?FlanExpression} handler The handler, or `null` for none.
    * @param {?FlanExpression} [finallyExpr] The `finally` expression, or
@@ -180,8 +180,8 @@ export class Try extends FabricPickle {
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @returns {Try} The instance.
    */
-  static of(body, catchParam, handler, finallyExpr = null, span = null) {
-    return new Try(body, catchParam, handler, finallyExpr, span);
+  static of(body, catchArg, handler, finallyExpr = null, span = null) {
+    return new Try(body, catchArg, handler, finallyExpr, span);
   }
 
   static {

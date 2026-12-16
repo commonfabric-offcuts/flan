@@ -1516,7 +1516,7 @@ export class FlanSyntaxError extends FlanError {
    * @param {object} location Where the second one is.
    * @returns {FlanSyntaxError} The error.
    */
-  static keywordParameterTwice(key, location) {
+  static keywordArgDeclTwice(key, location) {
     return new FlanSyntaxError(
       `Cannot declare the keyword parameter \`${key}\` twice.`, location);
   }
@@ -1540,7 +1540,7 @@ export class FlanSyntaxError extends FlanError {
    * @param {object} location Where (the mark).
    * @returns {FlanSyntaxError} The error.
    */
-  static placeholderParameterMarked(location) {
+  static placeholderArgMarked(location) {
     return new FlanSyntaxError(
       'Cannot mark the placeholder parameter `-` `unused` or document it: it binds nothing.',
       location);
@@ -1554,7 +1554,7 @@ export class FlanSyntaxError extends FlanError {
    * @param {object} location Where it is.
    * @returns {FlanSyntaxError} The error.
    */
-  static positionalParameterAfterKeyword(name, location) {
+  static positionalArgAfterKeyword(name, location) {
     return new FlanSyntaxError(
       `Cannot put the positional parameter \`${name}\` after a keyword parameter.`,
       location);

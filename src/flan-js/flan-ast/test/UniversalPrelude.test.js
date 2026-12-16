@@ -145,7 +145,7 @@ describe('the universal prelude in a program read from data', () => {
 
   test('allows a function body (not a top-level program\'s) to bind one', () => {
     const program = readProgram('#core.flan.ast.Program@1 { '
-      + 'body: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 '
+      + 'body: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 '
       + '{ name: @Int, kind: @required }], '
       + 'expr: #core.flan.ast.VarRef@1 { name: @Int } } }');
 

@@ -113,7 +113,7 @@ it, and for a class, the superclass's static method bound to the class.
   among them (marked `memberClass`) the static member classes' slots. Not
   present if there are none.
 * `staticConstructor`: the class's static initialization, with no `name` and
-  no `params`, which assigns each of `staticVars` (a
+  no `args`, which assigns each of `staticVars` (a
   static variable's initializer is a `VarSet` of it there, and a static
   member class's making a `VarSet` of its slot whose `expr` is the `Class`,
   under the same rules as a member class's in `instanceConstructor`). Every

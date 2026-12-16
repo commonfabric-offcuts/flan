@@ -70,7 +70,7 @@ describe('where a doc comment is kept', () => {
     expect(prog.doc).toBe('The file.\n');
     expect(vars.map((v) => v.doc)).toEqual(['One.\n', 'A variable.\n']);
     expect(funcs[0].doc).toBe('Adds.\n');
-    expect(funcs[0].params.map((p) => p.doc))
+    expect(funcs[0].args.map((a) => a.doc))
       .toEqual(['First.\n', 'Second.\n', 'Key.\n', 'Rest.\n']);
   });
 
@@ -103,7 +103,7 @@ describe('where a doc comment is kept', () => {
     const node = /** @type {*} */ (FlanParser.parseExpression(
       'fn (\n---\nThe x.\n---\nx) => x', null, { docs: true }));
 
-    expect(node.params[0].doc).toBe('The x.\n');
+    expect(node.args[0].doc).toBe('The x.\n');
   });
 
   test('`docs` must be a boolean', () => {

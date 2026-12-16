@@ -3,7 +3,7 @@ import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 import { OwnlessFunctions } from '#p/OwnlessFunctions';
-import { Param } from '#x/Param';
+import { Arg } from '#x/Arg';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
@@ -28,13 +28,13 @@ import { Param } from '#x/Param';
  *
  * A function statement may carry its doc comment's text, its `doc` (see
  * the manual's Flan page), which the parser keeps only when asked to; so may
- * each parameter (a `Param`). A function statement (or a class's helper
+ * each parameter (an `Arg`). A function statement (or a class's helper
  * function) may be marked `unused`, as may each parameter (see
  * `UnusedBindings`).
  *
- * As a value, it is the pickle `core.flan.ast.Function@1 { name?, params,
+ * As a value, it is the pickle `core.flan.ast.Function@1 { name?, args,
  * expr, doc?, resultOpt?, unused? }`, `resultOpt` and `unused` (`true`) only
- * if so, whose `name` is a `symbol`, whose `params` is an array of `Param`s,
+ * if so, whose `name` is a `symbol`, whose `args` is an array of `Arg`s,
  * and whose `doc` is a `string` (see the manual's page on Flan AST types);
  * the getters give the names as strings.
  */
@@ -48,8 +48,8 @@ export class Function extends FabricPickle {
   /** @type {boolean} Whether the function is marked unused. */
   #unused;
 
-  /** @type {ReadonlyArray<Param>} The parameters, in order. */
-  #params;
+  /** @type {ReadonlyArray<Arg>} The parameters, in order. */
+  #args;
 
   /** @type {FlanExpression} The expression a call evaluates. */
   #expr;
@@ -65,7 +65,7 @@ export class Function extends FabricPickle {
    * directly.
    *
    * @param {?string} name The function's name, or `null` for none.
-   * @param {ReadonlyArray<Param>} params The parameters, in order:
+   * @param {ReadonlyArray<Arg>} args The parameters, in order:
    *   the `required` ones, then the `opt` ones, then at most one
    *   `rest`, then the `keyword` and `optKeyword` ones in any order, then
    *   at most one `keywordRest`; no two with the same name, and no two
@@ -81,7 +81,7 @@ export class Function extends FabricPickle {
    * @param {boolean} [unused] Whether the function is marked unused (default
    *   `false`); only a named one may be.
    */
-  constructor(name, params, expr, span = null, doc = null,
+  constructor(name, args, expr, span = null, doc = null,
       resultOpt = false, unused = false) {
     if ((name !== null) && (typeof name !== 'string')) {
       throw FlanArgError.mustBe('name', 'string or null');
@@ -95,8 +95,8 @@ export class Function extends FabricPickle {
       throw FlanArgError.mustBe('unused', 'boolean, `false` without a name');
     }
 
-    const theParams = Function.#checkParams(params);
-    const theSpan   = AstPayload.spanOf(span);
+    const theArgs = Function.#checkArgs(args);
+    const theSpan = AstPayload.spanOf(span);
 
     /** @type {Array<[string, import('@this/data-model').BaseFabricValue]>} */
     const fields = [];
@@ -105,7 +105,7 @@ export class Function extends FabricPickle {
       fields.push(['name', AstPayload.symbol(name)]);
     }
 
-    fields.push(['params', AstPayload.array(theParams)]);
+    fields.push(['args', AstPayload.array(theArgs)]);
     fields.push(['expr', expr]);
 
     if (doc !== null) {
@@ -122,9 +122,9 @@ export class Function extends FabricPickle {
 
     super(Function.TAG, AstPayload.payload(fields, theSpan));
 
-    this.#name   = name;
-    this.#params = theParams;
-    this.#expr   = expr;
+    this.#name      = name;
+    this.#args      = theArgs;
+    this.#expr      = expr;
     this.#doc       = doc;
     this.#resultOpt = resultOpt;
     this.#unused    = unused;
@@ -134,6 +134,11 @@ export class Function extends FabricPickle {
   //
   // Instance members
   //
+
+  /** @returns {ReadonlyArray<Arg>} The parameters, in order. */
+  get args() {
+    return this.#args;
+  }
 
   /** @returns {?string} The doc comment's text, or `null` for none. */
   get doc() {
@@ -191,11 +196,6 @@ export class Function extends FabricPickle {
     return this.#name ?? FabricObject.ANONYMOUS_NAME;
   }
 
-  /** @returns {ReadonlyArray<Param>} The parameters, in order. */
-  get params() {
-    return this.#params;
-  }
-
   /** @returns {?FlanSpan} The span, or `null` for none. */
   get span() {
     return this.#span;
@@ -242,7 +242,7 @@ export class Function extends FabricPickle {
    * Makes a pickle.
    *
    * @param {?string} name The function's name, or `null` for none.
-   * @param {ReadonlyArray<Param>} params The parameters, in order.
+   * @param {ReadonlyArray<Arg>} args The parameters, in order.
    * @param {FlanExpression} expr The expression a call evaluates.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {?string} [doc] The doc comment's text, or `null` (the default)
@@ -253,43 +253,43 @@ export class Function extends FabricPickle {
    *   `false`); only a named one may be.
    * @returns {FlanFunction} The instance.
    */
-  static of(name, params, expr, span = null, doc = null, resultOpt = false,
+  static of(name, args, expr, span = null, doc = null, resultOpt = false,
       unused = false) {
-    return new Function(name, params, expr, span, doc, resultOpt, unused);
+    return new Function(name, args, expr, span, doc, resultOpt, unused);
   }
 
   /**
    * Checks the parameters given to the constructor, and makes the frozen
    * copy an instance keeps.
    *
-   * @param {*} params The parameters.
-   * @returns {ReadonlyArray<Param>} The copy.
+   * @param {*} args The parameters.
+   * @returns {ReadonlyArray<Arg>} The copy.
    */
-  static #checkParams(params) {
-    const what = 'array of `Param`, in order of kind (keyword kinds mixed), '
+  static #checkArgs(args) {
+    const what = 'array of `Arg`, in order of kind (keyword kinds mixed), '
       + 'at most one `rest` and one `keywordRest`, no name or key twice';
 
-    if (!Array.isArray(params)) {
-      throw FlanArgError.mustBe('params', what);
+    if (!Array.isArray(args)) {
+      throw FlanArgError.mustBe('args', what);
     }
 
     const names = new Set();
     const keys  = new Set();
     let   order = 0;
 
-    for (const param of params) {
-      if (!(param instanceof Param)) {
-        throw FlanArgError.mustBe('params', what);
+    for (const arg of args) {
+      if (!(arg instanceof Arg)) {
+        throw FlanArgError.mustBe('args', what);
       }
 
-      const { name, paramKind: kind, key } = param;
+      const { name, argKind: kind, key } = arg;
       const kindOrder = /** @type {number} */ (Function.#KIND_RANKS.get(kind));
 
       if (((name !== null) && names.has(name)) || (kindOrder < order)
           || ((kind === 'rest') && (order === 2))
           || ((kind === 'keywordRest') && (order === 4))
           || ((key !== null) && keys.has(key))) {
-        throw FlanArgError.mustBe('params', what);
+        throw FlanArgError.mustBe('args', what);
       }
 
       names.add(name);
@@ -300,7 +300,7 @@ export class Function extends FabricPickle {
       }
     }
 
-    return Object.freeze([...params]);
+    return Object.freeze([...args]);
   }
 
   static {

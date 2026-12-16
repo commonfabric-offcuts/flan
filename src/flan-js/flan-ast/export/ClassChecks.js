@@ -655,18 +655,18 @@ export class ClassChecks {
     const state        = { assigned: new Set(), maybe: new Set(), done: false };
     const locals       = new Set();
     /** @type {AssignContext} */
-    const paramContext = {
+    const argContext = {
       ivars, helpers, all, shadow: new Set(), isStatic: false, targetOf: null,
       hasSuper: true
     };
 
-    for (const [i, p] of ctor.params.entries()) {
-      const { name, type } = p;
+    for (const [i, a] of ctor.args.entries()) {
+      const { name, type } = a;
 
       if (type !== null) {
         const typeFound = ClassChecks.#uses(type,
-          AstWalk.step(ctorPath, 'params', i, 'type'), state, paramContext,
-          p.span ?? ctor.span ?? node.span, true);
+          AstWalk.step(ctorPath, 'args', i, 'type'), state, argContext,
+          a.span ?? ctor.span ?? node.span, true);
 
         if (typeFound !== null) {
           return typeFound;
@@ -683,8 +683,8 @@ export class ClassChecks {
           message: `Cannot declare \`${name}\` in the constructor: it is `
             + `${ClassChecks.#varWordOf(
               /** @type {ClassVar} */ (ivars.get(name)), true)}'s name.`,
-          span: p.span ?? ctor.span ?? node.span,
-          path: AstWalk.step(ctorPath, 'params', i)
+          span: a.span ?? ctor.span ?? node.span,
+          path: AstWalk.step(ctorPath, 'args', i)
         };
       }
 
@@ -1378,12 +1378,12 @@ export class ClassChecks {
    * @returns {?string} The message, or `null` if it breaks no such rule.
    */
   static #methodKindProblemOf(method, shown, isStatic) {
-    const name   = /** @type {string} */ (method.name);
-    const params = method.params;
-    const what   = isStatic ? 'static method' : 'method';
+    const name     = /** @type {string} */ (method.name);
+    const argDecls = method.args;
+    const what     = isStatic ? 'static method' : 'method';
 
     if (name.startsWith(ClassChecks.#GETTER_PREFIX)) {
-      return (params.length === 0)
+      return (argDecls.length === 0)
         ? null
         : `Cannot define getter \`${shown}\` with parameters: a getter call `
           + 'passes none.';
@@ -1410,10 +1410,10 @@ export class ClassChecks {
     }
 
     const { min, max } = /** @type {{ min: number, max: number }} */ (arity);
-    const positional   = params.every((p) =>
-      (p.paramKind === 'required') || (p.paramKind === 'opt'));
+    const positional   = argDecls.every((a) =>
+      (a.argKind === 'required') || (a.argKind === 'opt'));
 
-    if (positional && (params.length >= min) && (params.length <= max)) {
+    if (positional && (argDecls.length >= min) && (argDecls.length <= max)) {
       return null;
     }
 

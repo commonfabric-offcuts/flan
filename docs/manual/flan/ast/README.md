@@ -83,6 +83,7 @@ of a tree.
 
 The types, each on a page of its own:
 
+* [`ArgAst`](./ArgAst.md)
 * [`BlockAst`](./BlockAst.md)
 * [`CallAst`](./CallAst.md)
 * [`ClassAst`](./ClassAst.md)
@@ -95,7 +96,6 @@ The types, each on a page of its own:
 * [`LiteralAst`](./LiteralAst.md)
 * [`LoopAst`](./LoopAst.md)
 * [`MessageAst`](./MessageAst.md)
-* [`ParamAst`](./ParamAst.md)
 * [`ProgramAst`](./ProgramAst.md)
 * [`StaticRefAst`](./StaticRefAst.md)
 * [`SuperAst`](./SuperAst.md)

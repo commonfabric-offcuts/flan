@@ -262,14 +262,46 @@ program:1:48-51: Cannot call `.assertAccepts()` on a value of class `Int`.
 exit 1
 
 #
-# AST representation: `Param` keeps `type` as a `VarRef` (on placeholders too),
+# AST representation: `Arg` keeps `type` as a `VarRef` (on placeholders too),
 # and `fval1:` ASTs execute and validate `type` (rejecting non-`VarRef` and
-# typed `catchParam`).
+# typed `catchArg`).
 #
 
 $ flan --debug-ast --eval '(fn (x :: Int, ?y :: String) => [x, y?])'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Function@1 {
+    args: [
+      #core.flan.ast.Arg@1 {
+        kind: @required,
+        name: @x,
+        span: {
+          length: 8,
+          start: 5
+        },
+        type: #core.flan.ast.VarRef@1 {
+          name: @Int,
+          span: {
+            length: 3,
+            start: 10
+          }
+        }
+      },
+      #core.flan.ast.Arg@1 {
+        kind: @opt,
+        name: @y,
+        span: {
+          length: 12,
+          start: 15
+        },
+        type: #core.flan.ast.VarRef@1 {
+          name: @String,
+          span: {
+            length: 6,
+            start: 21
+          }
+        }
+      }
+    ],
     expr: #core.flan.ast.Call@1 {
       message: #core.flan.ast.Message@1 {
         args: [
@@ -312,38 +344,6 @@ $ flan --debug-ast --eval '(fn (x :: Int, ?y :: String) => [x, y?])'
       },
       target: #core.flan.ast.Intrinsics@1(null)
     },
-    params: [
-      #core.flan.ast.Param@1 {
-        kind: @required,
-        name: @x,
-        span: {
-          length: 8,
-          start: 5
-        },
-        type: #core.flan.ast.VarRef@1 {
-          name: @Int,
-          span: {
-            length: 3,
-            start: 10
-          }
-        }
-      },
-      #core.flan.ast.Param@1 {
-        kind: @opt,
-        name: @y,
-        span: {
-          length: 12,
-          start: 15
-        },
-        type: #core.flan.ast.VarRef@1 {
-          name: @String,
-          span: {
-            length: 6,
-            start: 21
-          }
-        }
-      }
-    ],
     span: {
       length: 38,
       start: 1
@@ -372,39 +372,39 @@ $ flan --debug-ast --eval '(fn (x :: Int, ?y :: String) => [x, y?])'
 }
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 { kind: @required, name: @x, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.VarRef@1 { name: @x } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 7 }] } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.VarRef@1 { name: @x } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 7 }] } } }'
 7
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 { kind: @required, name: @x, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.VarRef@1 { name: @x } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: "no" }] } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.VarRef@1 { name: @x } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: "no" }] } } }'
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 { kind: @required, name: @x, type: #core.flan.ast.Literal@1 { value: 1 } }], expr: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, type: #core.flan.ast.Literal@1 { value: 1 } }], expr: #core.flan.ast.VarRef@1 { name: @x } } }'
 --
 stderr:
-program: At `body.params[0].type`: Expected a `VarRef`; got a `Literal`.
+program: At `body.args[0].type`: Expected a `VarRef`; got a `Literal`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 { kind: @required, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.Literal@1 { value: 1 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 7 }] } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.Literal@1 { value: 1 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 7 }] } } }'
 1
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 { kind: @required, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.Literal@1 { value: 1 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: "no" }] } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.Literal@1 { value: 1 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: "no" }] } } }'
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Try@1 { body: #core.flan.ast.Literal@1 { value: 1 }, catchParam: #core.flan.ast.Param@1 { kind: @required, name: @e, type: #core.flan.ast.VarRef@1 { name: @Error } }, handler: #core.flan.ast.VarRef@1 { name: @e } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Try@1 { body: #core.flan.ast.Literal@1 { value: 1 }, catchArg: #core.flan.ast.Arg@1 { kind: @required, name: @e, type: #core.flan.ast.VarRef@1 { name: @Error } }, handler: #core.flan.ast.VarRef@1 { name: @e } } }'
 --
 stderr:
-program: At `body.catchParam.type`: Expected no such field (a `catch` parameter has no type); got a value of class `Pickle`.
+program: At `body.catchArg.type`: Expected no such field (a `catch` parameter has no type); got a value of class `Pickle`.
 --
 exit 1
 

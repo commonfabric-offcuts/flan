@@ -192,16 +192,8 @@ $ flan --debug-ast=docs small.flan
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Function@1 {
-        expr: #core.flan.ast.VarRef@1 {
-          name: @x,
-          span: {
-            length: 1,
-            start: 101
-          }
-        },
-        name: @id,
-        params: [
-          #core.flan.ast.Param@1 {
+        args: [
+          #core.flan.ast.Arg@1 {
             doc: """
               The value.
               """,
@@ -213,6 +205,14 @@ $ flan --debug-ast=docs small.flan
             }
           }
         ],
+        expr: #core.flan.ast.VarRef@1 {
+          name: @x,
+          span: {
+            length: 1,
+            start: 101
+          }
+        },
+        name: @id,
         span: {
           length: 42,
           start: 60
@@ -262,16 +262,8 @@ $ flan --debug-ast small.flan
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Function@1 {
-        expr: #core.flan.ast.VarRef@1 {
-          name: @x,
-          span: {
-            length: 1,
-            start: 101
-          }
-        },
-        name: @id,
-        params: [
-          #core.flan.ast.Param@1 {
+        args: [
+          #core.flan.ast.Arg@1 {
             kind: @required,
             name: @x,
             span: {
@@ -280,6 +272,14 @@ $ flan --debug-ast small.flan
             }
           }
         ],
+        expr: #core.flan.ast.VarRef@1 {
+          name: @x,
+          span: {
+            length: 1,
+            start: 101
+          }
+        },
+        name: @id,
         span: {
           length: 42,
           start: 60

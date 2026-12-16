@@ -269,7 +269,7 @@ escapes (see [escaping](./templates.md#escaping)), so that `` `a\n` `` is
 ## Parameter types
 
 A [parameter type](./functions.md#parameter-types) stays on its
-[`Param`](./ast/ParamAst.md) node in the AST (it is not rewritten away at parse
+[`Arg`](./ast/ArgAst.md) node in the AST (it is not rewritten away at parse
 time), and defines what happens on each call after arguments are bound and
 before the body runs: for each annotated parameter in parameter order,
 <code><i>Type</i>.assertAccepts(<i>param</i>)</code> is called, skipping an
@@ -324,12 +324,12 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   initializer an empty block, which produces `void`, so it starts out holding
   `void`, as a local `let ?x` does; so does a `static let ?k`.
 * A parameter of `constructor` named like an instance variable is renamed,
-  to a name the text does not write (`param x` for `x`, or `param x 2` if
-  the text writes `#ident("param x")`, and so on; a keyword parameter keeps its
+  to a name the text does not write (`arg x` for `x`, or `arg x 2` if
+  the text writes `#ident("arg x")`, and so on; a keyword parameter keeps its
   keyword), and the instance variable is assigned from it at
   the start of the constructor's body, before the initializers. So
   `class P { const x; const y = 1; constructor(x) { <i>body</i> } }` has the
-  constructor that this would have, with _p_ standing for `param x`:
+  constructor that this would have, with _p_ standing for `arg x`:
 
   <pre>
   constructor(<i>p</i>) { x = <i>p</i>; y = 1; super(); <i>body</i> }

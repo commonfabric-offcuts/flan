@@ -3,11 +3,11 @@ import { FabricInt } from '@this/data-model';
 import { FlanArgError, FlanAstError } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
 
+import { Arg } from '#x/Arg';
 import { Block } from '#x/Block';
 import { Function as FunctionNode } from '#x/Function';
 import { Literal } from '#x/Literal';
 import { OwnDeclarationUses } from '#x/OwnDeclarationUses';
-import { Param } from '#x/Param';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
@@ -20,9 +20,9 @@ const def = (/** @type {string} */ name, /** @type {*} */ expr) =>
 const block = (/** @type {Array<*>} */ vars, /** @type {*} */ result,
     /** @type {Array<*>} */ funcs = []) =>
   Block.of([], result, null, null, vars, funcs);
-const fn = (/** @type {?string} */ name, /** @type {Array<string>} */ params,
+const fn = (/** @type {?string} */ name, /** @type {Array<string>} */ argDecls,
     /** @type {*} */ body) =>
-  FunctionNode.of(name, params.map((p) => Param.of(p, 'required')), body);
+  FunctionNode.of(name, argDecls.map((a) => Arg.of(a, 'required')), body);
 
 describe('OwnDeclarationUses.firstOf()', () => {
   test('finds a use of a name in its own declaration\'s expression', () => {

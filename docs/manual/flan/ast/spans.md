@@ -43,7 +43,7 @@ expression in parentheses is its inner expression's node, whose span is the
 inner text, without the parentheses; a `Call` applied to it starts at its
 `(`. A [declaration](./VarDefAst.md) starts at the word `const` or `let`, and an
 [assignment](./VarSetAst.md) at its variable's name. A
-[parameter](./ParamAst.md) covers its whole form (`?x`, `...xs`, `k: ?v`, `:k`,
+[parameter](./ArgAst.md) covers its whole form (`?x`, `...xs`, `k: ?v`, `:k`,
 `...: kws`), and a catch name its name; a class's
 [variable](./ClassVarAst.md) covers its declaration (`static let ?n = 0`),
 as its initializer's assignment does, and a member class's slot the member

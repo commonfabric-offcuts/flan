@@ -24,17 +24,17 @@ shape is known as written has it, and a call written
 * The word [`unused`](../declarations.md#unused-bindings) is no node: it
   is the `unused` of the definition it marks (a `VarDef`, a function
   statement's `Function`, a class statement's `Class`, a class's variable's
-  `ClassVar` or helper function's `Function`, or a parameter's `Param`, a
+  `ClassVar` or helper function's `Function`, or a parameter's `Arg`, a
   catch name's included).
 * A [doc comment](../doc-comments.md#doc-comments) is no node: its text is the
   `doc` of what it documents (the `Program` for the file's, the `VarDef` or
   function statement's `Function`, the `Class`, a class's instance or static
   variable's `ClassVar` or method's, static method's, helper function's, or
   static helper function's `Function`, or the
-  parameter's `Param`), and only
+  parameter's `Arg`), and only
   when the parse is asked to keep it; otherwise it is left out.
 * A [top-level program](../programs.md#top-level-programs)'s body is a
-  `Function` with no `name`, whose `params` are the `required` parameter
+  `Function` with no `name`, whose `args` are the `required` parameter
   `emit result`, the function it emits its results with, and, when it runs
   against a value (`fvi`'s `it`), a `required` parameter of that value's
   name; and whose `expr` is the `Block` of its statements, made as a
@@ -111,9 +111,9 @@ shape is known as written has it, and a call written
   <code><i>name</i> = <i>expression</i></code> is a `VarSet`, and
   <code><i>name</i> = ?<i>operand</i></code> one with `opt`.
 * <code>fn <i>name</i>(<i>params</i>) <i>block</i></code> is a `Function`, its
-  `name` the name if there is one, its `params` the parameters in order (`?`
+  `name` the name if there is one, its `args` the parameters in order (`?`
   marking the `opt` ones, `...` the `rest` one, and <code>:: <i>name</i></code>
-  as the `Param`'s `type`, a `VarRef`), and its `expr` the block;
+  as the `Arg`'s `type`, a `VarRef`), and its `expr` the block;
   with <code>=> <i>expression</i></code> in place of the block, its `expr` is
   the expression. If the body uses `return` (not counting the bodies of
   functions inside it), the `expr` is instead a `Block` whose `breaker` is
@@ -157,17 +157,17 @@ shape is known as written has it, and a call written
   of the variable, from a `VarRef` of the new name (with `opt` for an
   optional parameter), in the order of the parameters; a keyword parameter
   keeps its keyword, as `key`, and a parameter with a type annotation keeps its
-  `type`. With no `constructor`, its `params`
+  `type`. With no `constructor`, its `args`
   are a rest parameter and a keyword rest parameter, and its `expr` (after the
   initializers' `VarSet`s, as above) is a `Block` whose one statement is the
   `SuperConstruct` with references to those as its `args` and `keywords`: it passes all of `new`'s arguments to `super(...)`. The
   parser makes up the names of these parameters, and of a renamed one:
-  `new args`, `new keywords`, and <code>param <i>name</i></code>. Each has a
+  `new args`, `new keywords`, and <code>arg <i>name</i></code>. Each has a
   space in it, so only `#ident(...)` can write it; where the text writes one
   that way, the made-up name is the same followed by a space and the first
   number from 2 which the text does not write (`new args 2`), so that none
   hides or is hidden by a name of the text. Its
-  `staticConstructor` is a `Function` with no `name` and no `params` whose
+  `staticConstructor` is a `Function` with no `name` and no `args` whose
   `expr` is a `Block` of, in the order of the text, a `VarSet` of each static
   variable with an initializer (with `opt` for <code>static const
   ?<i>name</i></code>), and the `Block` of each static block,
@@ -190,7 +190,7 @@ shape is known as written has it, and a call written
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
 * A `try` is a `Try`, its `body` its first block, its `handler` the
-  `catch`'s block, with `catchParam` the name in its parentheses, and its
+  `catch`'s block, with `catchArg` the name in its parentheses, and its
   `finally` the `finally`'s block. <code>throw <i>x</i></code> is a `Throw`
   whose `problem` is _x_; <code>throw { <i>problem</i>, <i>keyword arguments</i>
   }</code> is one whose `problem` is _problem_ and whose `keywords` is the

@@ -75,6 +75,7 @@ $ flan --debug-ast --eval 'const a = 1; f(a); fn g() => a; => g()'
     result: #core.flan.ast.Block@1 {
       funcs: [
         #core.flan.ast.Function@1 {
+          args: [],
           expr: #core.flan.ast.VarRef@1 {
             name: @a,
             span: {
@@ -83,7 +84,6 @@ $ flan --debug-ast --eval 'const a = 1; f(a); fn g() => a; => g()'
             }
           },
           name: @g,
-          params: [],
           span: {
             length: 11,
             start: 19

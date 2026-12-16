@@ -166,11 +166,11 @@ export class AstWalk {
         // Each parameter's type annotation resolves in the scope around the
         // function, not among its parameters or a function expression's own
         // name.
-        for (let i = 0; i < node.params.length; i++) {
-          const type = node.params[i].type;
+        for (let i = 0; i < node.args.length; i++) {
+          const type = node.args[i].type;
 
           if (type !== null) {
-            const got = walk(type, shadow, 'params', i, 'type');
+            const got = walk(type, shadow, 'args', i, 'type');
 
             if (got !== null) {
               return got;
@@ -183,8 +183,8 @@ export class AstWalk {
         // are declared in its expression; a class's member, and a top-level
         // program's function, declare no name of their own there.
         const inner = plus(() => {
-          const names = node.params.flatMap((/** @type {*} */ p) =>
-            (p.name === null) ? [] : [p.name]);
+          const names = node.args.flatMap((/** @type {*} */ a) =>
+            (a.name === null) ? [] : [a.name]);
 
           if (node.bindsOwnName) {
             names.push(node.ownName);
@@ -196,7 +196,7 @@ export class AstWalk {
         return walk(node.expr, inner, 'expr');
       }
 
-      case 'param': {
+      case 'arg': {
         return (node.type === null) ? null : walk(node.type, shadow, 'type');
       }
 

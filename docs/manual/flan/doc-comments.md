@@ -84,7 +84,7 @@ declaration or function statement is, of the [`Class`](./ast/ClassAst.md) a
 class statement is, of a class's instance or static variable's
 [`ClassVar`](./ast/ClassVarAst.md) or its method's, static method's, helper
 function's, or static helper function's `Function`, and of the parameter's
-[`Param`](./ast/ParamAst.md).
+[`Arg`](./ast/ArgAst.md).
 
 ```console
 $ printf 'const a = 1\n---\nDoc.\n---\n\nconst b = 2\n' | flan -

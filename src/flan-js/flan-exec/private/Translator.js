@@ -60,7 +60,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('#p/ClassExec').SimpleConstructor} SimpleConstructor */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
-/** @typedef {import('#p/FunctionExec').KeywordParamSpec} KeywordParamSpec */
+/** @typedef {import('#p/FunctionExec').KeywordArgSpec} KeywordArgSpec */
 /** @typedef {import('#p/KeywordListExec').KeywordPiece} KeywordPiece */
 /** @typedef {import('#x/ImportSources').ImportSources} ImportSources */
 /**
@@ -246,10 +246,10 @@ export class Translator {
       scope.declareConstant(name, value);
     }
 
-    const params   = func.params;
+    const argDecls = func.args;
     const saved    = scope.enterBlock();
     const emitSlot = scope.declareLocal(FunctionNode.EMIT_NAME);
-    const itemName = (params.length === 2) ? params[1].name : null;
+    const itemName = (argDecls.length === 2) ? argDecls[1].name : null;
     const itemSlot = (itemName !== null) ? scope.declareLocal(itemName) : -1;
     const body     = this.#translateExpression(func.expr, path, scope);
 
@@ -550,34 +550,34 @@ export class Translator {
     let contiguousPositional = true;
     let hasRest              = false;
     let restSlot             = -1;
-    /** @type {Array<KeywordParamSpec>} */
+    /** @type {Array<KeywordArgSpec>} */
     const keywords           = [];
     let hasKeywordRest       = false;
     let keywordRestSlot      = -1;
-    /** @type {Array<import('#p/FunctionExec').ParamTypeCheck>} */
-    const paramChecks        = [];
+    /** @type {Array<import('#p/FunctionExec').ArgTypeCheck>} */
+    const argChecks          = [];
 
-    for (const p of node.params) {
+    for (const a of node.args) {
       let slot = -1;
 
-      if (p.name !== null) {
-        slot = fnScope.declareLocal(p.name);
-      } else if (p.type !== null) {
+      if (a.name !== null) {
+        slot = fnScope.declareLocal(a.name);
+      } else if (a.type !== null) {
         slot = fnScope.allocateAnonymousSlot();
       }
 
-      if (p.type !== null) {
-        const typeSpan = Translator.#spanOf(p.type, inner);
-        const slotRef  = fnScope.resolveOuter(p.type.name);
+      if (a.type !== null) {
+        const typeSpan = Translator.#spanOf(a.type, inner);
+        const slotRef  = fnScope.resolveOuter(a.type.name);
         const typeExec = (slotRef.kind === 'constant')
           ? new LiteralExec(
             /** @type {BaseFabricValue} */ (slotRef.value), typeSpan)
-          : new VarRefExec(p.type, slotRef, typeSpan);
+          : new VarRefExec(a.type, slotRef, typeSpan);
 
-        paramChecks.push({ slot, type: typeExec });
+        argChecks.push({ slot, type: typeExec });
       }
 
-      switch (p.paramKind) {
+      switch (a.argKind) {
         case 'required': {
           if (slot !== requiredCount) {
             contiguousPositional = false;
@@ -607,9 +607,9 @@ export class Translator {
         case 'keyword':
         case 'optKeyword': {
           keywords.push({
-            key: /** @type {string} */ (p.key),
+            key: /** @type {string} */ (a.key),
             slot,
-            opt: (p.paramKind === 'optKeyword')
+            opt: (a.argKind === 'optKeyword')
           });
           break;
         }
@@ -643,7 +643,7 @@ export class Translator {
       span,
       fnScope.selfCaptureSlot,
       node.resultOpt,
-      (paramChecks.length === 0) ? null : paramChecks);
+      (argChecks.length === 0) ? null : argChecks);
   }
 
   /**
@@ -1576,17 +1576,17 @@ export class Translator {
    *   pass: boolean, call: * }} The parts, or `null`.
    */
   static #simpleConstructorElseNull(ctor, names) {
-    const params       = ctor.params;
-    const twoRests     = (params.length === 2)
-      && (params[0].paramKind === 'rest') && (params[0].type === null)
-      && (params[1].paramKind === 'keywordRest') && (params[1].type === null);
+    const argDecls     = ctor.args;
+    const twoRests     = (argDecls.length === 2)
+      && (argDecls[0].argKind === 'rest') && (argDecls[0].type === null)
+      && (argDecls[1].argKind === 'keywordRest') && (argDecls[1].type === null);
     // The names the arguments are passed on by (none for a placeholder).
-    const argsName     = twoRests ? params[0].name : null;
-    const keywordsName = twoRests ? params[1].name : null;
+    const argsName     = twoRests ? argDecls[0].name : null;
+    const keywordsName = twoRests ? argDecls[1].name : null;
     const pass         = (argsName !== null) && (keywordsName !== null)
       && !names.has(argsName) && !names.has(keywordsName);
 
-    if (!pass && (params.length !== 0)) {
+    if (!pass && (argDecls.length !== 0)) {
       return null;
     }
 
