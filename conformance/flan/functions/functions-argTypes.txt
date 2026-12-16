@@ -155,13 +155,11 @@ program:1:61-68: The value must be accepted by `Int`; got a value of class `Stri
 exit 1
 
 $ fvi --no-read --write-format=compact 'let T = Int; fn f(x :: T) => x; f(1); T = String; f("ok"); f(1)'
-1
-"ok"
 --
 stderr:
-program:1:60-63: The value must be accepted by `String`; got a value of class `Int`.
+program:1:24: Cannot use `T` as a type: it is a `let` variable.
 --
-exit 1
+exit 2
 
 $ fvi --no-read 'fn T(x :: T) => x; T(1)'
 --
@@ -171,12 +169,11 @@ program:1:20-23: Cannot call `.assertAccepts()` on `T`: it has no such method.
 exit 1
 
 $ fvi --no-read --write-format=compact 'fn make() { let T = Int; fn f(x :: T) => x; T = String; => f }; const f = make(); f("ok"); f(1)'
-"ok"
 --
 stderr:
-program:1:92-95: The value must be accepted by `String`; got a value of class `Int`.
+program:1:36: Cannot use `T` as a type: it is a `let` variable.
 --
-exit 1
+exit 2
 
 box.flan:
 fn wrap(b :: Box) => b.value

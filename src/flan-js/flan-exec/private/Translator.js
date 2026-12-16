@@ -1,7 +1,7 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import {
   BreakPaths, Call, Class, ClassRefs, FreeVariables, Function as FunctionNode,
-  TailBreaks, UniversalPrelude
+  TailBreaks, UniversalPrelude, VarRef
 } from '@this/flan-ast';
 
 import { ApplyExec } from '#p/ApplyExec';
@@ -52,7 +52,6 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/flan-ast').Throw} Throw */
 /** @typedef {import('@this/flan-ast').Try} Try */
 /** @typedef {import('@this/flan-ast').VarDef} VarDef */
-/** @typedef {import('@this/flan-ast').VarRef} VarRef */
 /** @typedef {import('@this/flan-ast').VarSet} VarSet */
 /** @typedef {import('@this/flan-ast').VoidWrangler} VoidWrangler */
 /** @typedef {import('#p/ArgListExec').ArgPiece} ArgPiece */
@@ -567,12 +566,7 @@ export class Translator {
       }
 
       if (a.type !== null) {
-        const typeSpan = Translator.#spanOf(a.type, inner);
-        const slotRef  = fnScope.resolveOuter(a.type.name);
-        const typeExec = (slotRef.kind === 'constant')
-          ? new LiteralExec(
-            /** @type {BaseFabricValue} */ (slotRef.value), typeSpan)
-          : new VarRefExec(a.type, slotRef, typeSpan);
+        const typeExec = this.#translateTypeRef(a.type, inner, fnScope, true);
 
         argChecks.push({ slot, type: typeExec });
       }
@@ -625,13 +619,8 @@ export class Translator {
     let resultType = null;
 
     if ((node.resultType !== null) && (node.resultType.kind === 'varRef')) {
-      const typeSpan = Translator.#spanOf(node.resultType, inner);
-      const slotRef  = fnScope.resolveOuter(node.resultType.name);
-
-      resultType = (slotRef.kind === 'constant')
-        ? new LiteralExec(
-          /** @type {BaseFabricValue} */ (slotRef.value), typeSpan)
-        : new VarRefExec(node.resultType, slotRef, typeSpan);
+      resultType = this.#translateTypeRef(node.resultType, inner, fnScope,
+        true);
     }
 
     const expr = this.#translateExpression(node.expr, inner, fnScope);
@@ -1066,7 +1055,7 @@ export class Translator {
     const vars = node.instanceVars.map((v) => ({
       name:        v.name,
       slot:        instanceScope.declareLocal(v.name,
-        { cell: true, mutable: true, opt: true }),
+        { cell: true, mutable: true, isLet: Boolean(v.mutable), opt: true }),
       opt:         v.opt ?? false,
       memberClass: v.memberClass ?? false
     }));
@@ -1106,7 +1095,7 @@ export class Translator {
       const staticVars = node.staticVars.map((v) => ({
         name:        v.name,
         slot:        staticScope.declareLocal(v.name,
-          { cell: true, mutable: true, opt: true }),
+          { cell: true, mutable: true, isLet: Boolean(v.mutable), opt: true }),
         opt:         v.opt ?? false,
         memberClass: v.memberClass ?? false
       }));
@@ -1284,9 +1273,10 @@ export class Translator {
       const expr    = this.#translateExpression(v.expr, inner, scope);
       const type    = (v.type === null)
         ? null
-        : this.#translateExpression(v.type, inner, scope);
+        : this.#translateTypeRef(v.type, inner, scope, false);
       const slotRef = scope.declareLocalRef(v.name, {
         mutable: v.mutable,
+        isLet:   v.mutable,
         opt:     v.opt
       });
       const exec    = new VarDefExec(
@@ -1298,6 +1288,39 @@ export class Translator {
 
       return exec;
     });
+  }
+
+  /**
+   * Translates a type annotation's `VarRef`, rejecting any reference to a
+   * mutable `let` variable (block, top-level, instance, or static) at
+   * translation time.
+   *
+   * @param {VarRef} varRef The type name reference.
+   * @param {?string} path The path its span inherits, or `null` for none.
+   * @param {LexicalScope} scope The lexical scope.
+   * @param {boolean} outer Whether to resolve in the enclosing scope
+   *   (`resolveOuter`, for function argument and result types) or in `scope`
+   *   directly (for declaration types).
+   * @returns {ExpressionExec} The translated type predicate expression.
+   * @throws {FlanRuntimeError} Thrown if `varRef` resolves to a `let`
+   *   variable (`MutableType`).
+   */
+  #translateTypeRef(varRef, path, scope, outer) {
+    const typeSpan = Translator.#spanOf(varRef, path);
+    const slotRef  = outer
+      ? scope.resolveOuter(varRef.name)
+      : scope.resolve(varRef.name);
+
+    if (slotRef.isLet) {
+      throw FlanRuntimeError.withSpan(
+        FlanRuntimeError.mutableType(VarRef.referenceTextOf(varRef.name)),
+        typeSpan);
+    }
+
+    return (slotRef.kind === 'constant')
+      ? new LiteralExec(
+        /** @type {BaseFabricValue} */ (slotRef.value), typeSpan)
+      : new VarRefExec(varRef, slotRef, typeSpan);
   }
 
   /**

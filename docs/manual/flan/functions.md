@@ -332,8 +332,9 @@ checked when it has a type.
 The type's name is resolved in the scope around the function, not among the
 function's own arguments or a function expression's own name: in
 `fn f(T, x :: T) { ... }`, `T` after `::` refers to the outer `T`, not the
-argument `T`, and a mutable outer binding is read on each call. (A function
-statement's name is bound in the scope around it.)
+argument `T`. (A function statement's name is bound in the scope around it.)
+As in every [type annotation](./declarations.md#type-annotations), the name
+must refer to an immutable binding, never a `let` variable.
 
 ```console
 $ fvi --no-read --write-format=compact 'fn double(n :: Int) => n * 2
@@ -397,7 +398,9 @@ inside the function (since a bad result is the function's own mistake).
 The type's name resolves in the scope around the function, just as an
 [argument type](#argument-types)'s does: not among the function's own
 arguments or a function expression's own name. (A function statement's name is
-bound in the scope around it.) A mutable outer binding is read on each call.
+bound in the scope around it.) As in every
+[type annotation](./declarations.md#type-annotations), the name must refer to
+an immutable binding, never a `let` variable.
 
 Because a named result type states that the call produces a value, producing
 `void` from such a function is an error:

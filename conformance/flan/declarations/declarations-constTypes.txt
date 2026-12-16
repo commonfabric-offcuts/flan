@@ -29,7 +29,7 @@ $ flan --eval 'const ?x :: Int = 5; => x ?? 0'
 5
 --
 
-$ flan --eval 'let ?T; const ?x :: T = void; => x?'
+$ flan --eval 'const ?T = void; const ?x :: T = void; => x?'
 false
 --
 
@@ -138,15 +138,15 @@ program:1:26: Cannot call `.assertAccepts()` on a value of class `Int`.
 --
 exit 1
 
-$ flan --eval 'let ?T; const x :: T = 1; => x'
+$ flan --eval 'const ?T = void; const x :: T = 1; => x'
 --
 stderr:
-program:1:20: Cannot use an expression which produces `void` as the receiver of a method call.
+program:1:29: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
 #
-# Scope: outer `T`, `let` type binding reassigned before declaration runs,
+# Scope: outer `T`, `let` type binding rejected at translation time,
 # declared name itself rejected (same error as using it in its initializer).
 #
 
@@ -155,13 +155,16 @@ $ flan --eval 'const T = Int; => { const x :: T = 8; => x }'
 --
 
 $ flan --eval 'let T = Int; T = String; const x :: T = "ok"; => x'
-"ok"
 --
+stderr:
+program:1:37: Cannot use `T` as a type: it is a `let` variable.
+--
+exit 1
 
 $ flan --eval 'let T = Int; fn flip() { T = String; => 1 }; const x :: T = flip(); => x'
 --
 stderr:
-program:1:57: The value must be accepted by `String`; got a value of class `Int`.
+program:1:57: Cannot use `T` as a type: it is a `let` variable.
 --
 exit 1
 

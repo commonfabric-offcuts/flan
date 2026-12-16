@@ -48,7 +48,8 @@ one expression is wanted.
   statements before it: a variable of that name there refers to whatever
   binding is in scope there, and with none it is an unbound variable.
 * **Type annotation.** A `const` declaration (including `const ?x`, `unused
-  const`, and `export const` in a module) may carry a type after its name:
+  const`, and `export const` in a module) may carry a
+  [type annotation](#type-annotations) after its name:
   <code>:: <i>name</i></code>, naming a
   [type predicate](../runtime/class.md#methods) (any class, or any value with
   an `.assertAccepts()` method). After the expression is evaluated and before
@@ -134,7 +135,32 @@ program:1:12-14: The value must be accepted by `Int`; got a value of class `Stri
 
 $ flan --eval 'const T :: T = 1; => T'
 program:1:12: Cannot use `T` in its own declaration.
+
+$ flan --eval 'let T = Int; const x :: T = 1; => x'
+program:1:25: Cannot use `T` as a type: it is a `let` variable.
 ```
+
+### Type annotations
+
+Every name written in a type annotation (`:: Name` -- on a `const`
+declaration, a function or method [argument](./functions.md#argument-types),
+or a function or method [result](./functions.md#result-types)) must refer to
+an **immutable binding**:
+
+* a `const` (in a block, at the top level, or in a module);
+* an import's name;
+* a function statement's or class statement's name;
+* an argument or a `catch` name;
+* a name the environment binds (`Int`, `String`, ...);
+* inside a class, a `const` instance or static variable, a helper function, or
+  a member class.
+
+It may not refer to a mutable [`let`](#let-declarations-and-assignments)
+variable of any kind (in a block, at the top level, or as a class's instance
+or static variable): that is a preparation-time error, ``Cannot use `<name>`
+as a type: it is a `let` variable.`` ([`MutableType`](./errors.md#mutabletype)),
+reported before any of the program runs. Because a type's binding can never
+change, when a type annotation is evaluated never changes its value.
 
 ## `let` declarations and assignments
 

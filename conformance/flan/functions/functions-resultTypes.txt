@@ -318,12 +318,15 @@ $ fvi --no-read --write-format=compact --load-from=once.flan
 --
 
 #
-# A locally captured mutable type binding is read on each call.
+# A locally captured `let` variable cannot be used as a result type.
 #
 
-$ fvi --no-read --write-format=compact 'fn mk(T0) { let T = T0; const f = fn (x) :: T => x; T = String; => f }; const f = mk(Int); [f("ok"), try { => f(1) } catch (e) { => e.problem }]'
-["ok",#core.problem.NotAccepted@1{className:@Int,predicate:@String}]
+$ fvi --no-read --write-format=compact 'fn mk(T0) { let T = T0; const f = fn (x) :: T => x; T = String; => f }; const f = mk(Int); f("ok")'
 --
+stderr:
+program:1:45: Cannot use `T` as a type: it is a `let` variable.
+--
+exit 2
 
 #
 # A nested untyped function may use bare `return`.
@@ -399,18 +402,18 @@ program:1:32-39: Cannot call `.assertAccepts()` on a value of class `Int`.
 --
 exit 1
 
-$ fvi --no-read 'let ?T; fn f() :: T => 1; f()'
+$ fvi --no-read 'const ?T = void; fn f() :: T => 1; f()'
 --
 stderr:
-program:1:19: Cannot use an expression which produces `void` as the receiver of a method call.
+program:1:28: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
 #
 # Scope resolution: resolves in the scope around the function (not among its
 # own arguments or a function expression's own name; a function statement's own
-# name is in that outer scope; mutable outer bindings are read per call;
-# forward classes in a run are visible).
+# name is in that outer scope; `let` bindings are rejected; forward classes in
+# a run are visible).
 #
 
 $ fvi --no-read --write-format=compact 'const T = Int; fn f(T) :: T => T.length; f("abc")'
@@ -429,13 +432,11 @@ program:1:11: Cannot call `.assertAccepts()` on `T`: it has no such method.
 exit 1
 
 $ fvi --no-read --write-format=compact 'let T = Int; fn f(x) :: T => x; f(1); T = String; f("ok"); f(1)'
-1
-"ok"
 --
 stderr:
-program:1:25: The value must be accepted by `String`; got a value of class `Int`.
+program:1:25: Cannot use `T` as a type: it is a `let` variable.
 --
-exit 1
+exit 2
 
 $ fvi --no-read --write-format=compact 'const #ident("my int") = Int; const from = String; fn f() :: #ident("my int") => 1; fn g() :: from => "ok"; [f(), g()]'
 [1,"ok"]

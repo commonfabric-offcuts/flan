@@ -809,11 +809,12 @@ unbound variable:
   given is an error of that call, which the making program can catch, with
   the variable's span in the given program as `span`.
 
-Three runtime errors are found when a program is prepared, before any of it
-is evaluated: an [import](./imports.md#imports) of what is not there. Each is
-located at the import (or at the reference, for a namespace import's
-binding), and `fvi` and `flan` report them as they report an unbound
-variable, before reading any input:
+Four runtime errors are found when a program is prepared, before any of it
+is evaluated: an [import](./imports.md#imports) of what is not there, or a
+[type annotation](./declarations.md#type-annotations) naming a `let` variable.
+Each is located at the import (or at the reference, for a namespace import's
+binding or a type name), and `fvi` and `flan` report them as they report an
+unbound variable, before reading any input:
 
 * ``Cannot import from `<source>`: no such source.`` -- An import from a
   source which the context the program is prepared in does not offer (see
@@ -825,14 +826,19 @@ variable, before reading any input:
 * ``Cannot import `<namespace>.<name>`: `<source>` has no `<name>`.`` -- A
   reference to a namespace import's binding of a name its source does not
   bind. Located at the first such reference.
+* ``Cannot use `<reference>` as a type: it is a `let` variable.`` -- A
+  [type annotation](./declarations.md#type-annotations) whose name refers to
+  a mutable [`let`](./declarations.md#let-declarations-and-assignments)
+  variable (in a block, at the top level, or as a class's instance or static
+  variable). _reference_ is as for an unbound variable.
 
 Their problems are [`ImportNoSource`](#importnosource),
-[`ImportNoName`](#importnoname), and
-[`ImportNoNamespaceName`](#importnonamespacename). As with an unbound
-variable, one which [`vats.make()`](../runtime/vats.md#methods) finds in the
-program it is given is an error of that call, which the making program can
-catch, with the import's (or the reference's) span in the given program as
-`span`.
+[`ImportNoName`](#importnoname),
+[`ImportNoNamespaceName`](#importnonamespacename), and
+[`MutableType`](#mutabletype). As with an unbound variable, one which
+[`vats.make()`](../runtime/vats.md#methods) finds in the program it is given
+is an error of that call, which the making program can catch, with the
+import's (or the reference's) span in the given program as `span`.
 
 An AST made otherwise than by parsing (see [Flan AST types](./ast/README.md)) may
 hold an assignment the parser would reject, which fails when it is
@@ -1599,6 +1605,19 @@ A class which defines a method, or a static method (for which _static_ is
 `true`), that a class over it (_superclass_) declares
 [`final`](./classes.md#final-methods): found as the class is made. Located at
 the class.
+
+#### MutableType
+
+Problem: `core.problem.MutableType@1 { reference :: String, span? :: Span }`.
+
+* ``Cannot use `<reference>` as a type: it is a `let` variable.``
+
+A [type annotation](./declarations.md#type-annotations) whose name refers to a
+mutable [`let`](./declarations.md#let-declarations-and-assignments) variable (in
+a block, at the top level, or as a class's instance or static variable). Found
+when the program is prepared, before any of it is evaluated. Located at the type
+name. _span_, present where [`vats.make()`](../runtime/vats.md#methods) raises
+it, is that reference's span in the program the vat is made of.
 
 #### NegativeExponent
 

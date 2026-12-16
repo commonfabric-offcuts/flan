@@ -630,6 +630,19 @@ export class ProblemDocs {
         forms: [{}, { static: true }]
       }],
 
+      ['MutableType', {
+        doc:
+          'A [type annotation](./declarations.md#type-annotations) whose name '
+          + 'refers to a mutable '
+          + '[`let`](./declarations.md#let-declarations-and-assignments) '
+          + 'variable (in a block, at the top level, or as a class\'s '
+          + 'instance or static variable). Found when the program is '
+          + 'prepared, before any of it is evaluated. Located at the type '
+          + 'name. _span_, present where '
+          + '[`vats.make()`](../runtime/vats.md#methods) raises it, is that '
+          + 'reference\'s span in the program the vat is made of.'
+      }],
+
       ['NegativeExponent', {
         doc:
           'The arithmetic operator `**`, or the method `op **`, of an `int` '

@@ -276,7 +276,10 @@ before the body runs: for each annotated argument in declaration order,
 optional argument when the call omits it (as `if (arg?) {
 Type.assertAccepts(arg) }` does), with _Type_ looked up in the scope around
 the function rather than among the function's arguments or a function
-expression's own name.
+expression's own name. As in every
+[type annotation](./declarations.md#type-annotations), _Type_ must refer to an
+immutable binding (`let` variables are rejected at translation time with
+[`MutableType`](./errors.md#mutabletype)).
 
 ```scala
 fn f(x :: Int, ?y :: String) { body }   means
@@ -314,7 +317,8 @@ fn f(x) {
 Every normal exit -- an `=>` body, a block's final `=>`, any `return x`, or
 falling off the end -- passes through the one check, with _Type_ looked up in
 the scope around the function rather than among the function's arguments or a
-function expression's own name. Producing `void` fails with ``Cannot return
+function expression's own name (and required to name an
+[immutable binding](./declarations.md#type-annotations), never a `let`). Producing `void` fails with ``Cannot return
 `void` from this function.`` ([`VoidResult`](./errors.md#voidresult)), and a
 failed check throws whatever <code><i>Type</i>.assertAccepts(<i>r</i>)</code>
 throws, located at the result type annotation inside the function (nothing
@@ -343,7 +347,9 @@ const ?y = { const ?v = expr; if (v?) { String.assertAccepts(v) }; => ?v }
 ```
 
 The type name resolves in the same scope as the initializer (so the declared
-name itself is not in scope there). A failed check throws whatever
+name itself is not in scope there) and must refer to an
+[immutable binding](./declarations.md#type-annotations), never a `let`. A
+failed check throws whatever
 <code><i>Type</i>.assertAccepts(<i>v</i>)</code> throws, located at the type
 annotation (nothing wraps or relabels it). An unannotated `const` incurs no
 check and no extra cost.

@@ -1044,6 +1044,19 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A type annotation whose name refers to a mutable `let` variable (block,
+   * top-level, instance, or static). Found when the program is prepared,
+   * before anything is evaluated.
+   *
+   * @param {string} reference The name as Flan writes it (an identifier or
+   *   `#ident("...")`).
+   * @returns {FlanRuntimeError} The error.
+   */
+  static mutableType(reference) {
+    return FlanRuntimeError.ofProblem('MutableType', { reference });
+  }
+
+  /**
    * An assignment to a name which is not bound to a variable (the binding a
    * mutable declaration, `let`, makes): one which is bound to a value, or to
    * `void`, or not bound at all. A parsed program never makes one (the

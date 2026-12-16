@@ -341,8 +341,8 @@ describe('result type annotations', () => {
       .toBe('[1,2,13,10,@escaped,[1,2,13,10]]');
   });
 
-  test('reads a locally captured mutable type binding at call time', () => {
-    const result = runProgram(`
+  test('rejects a locally captured `let` binding as a result type', () => {
+    const err = errorOf(`
       fn mk(T0) {
         let T = T0
         const f = fn (x) :: T => x
@@ -350,11 +350,12 @@ describe('result type annotations', () => {
         => f
       }
       const f = mk(Int)
-      => [f("ok"), try { => f(1) } catch (e) { => e.problem }]
+      => f("ok")
     `);
 
-    expect(Fval1Stringifier.stringify(result, Fval1Stringifier.COMPACT)).toBe(
-      '["ok",#core.problem.NotAccepted@1{className:@Int,predicate:@String}]');
+    expect(err.catalogMessage)
+      .toBe('Cannot use `T` as a type: it is a `let` variable.');
+    expect(err.problem?.name).toBe('MutableType');
   });
 
   test('falls back to `expr` span uniformly when `resultType` is unspanned', () => {
@@ -447,24 +448,22 @@ describe('result type annotations', () => {
     expect(errorOf('fn T() :: T => 1\n=> T()').catalogMessage).toBe(
       'Cannot call `.assertAccepts()` on `T`: it has no such method.');
 
-    // Mutable outer binding read on each call + forward class reference.
-    const dynamic = runProgram(`
-      let T = Int
-      fn f(x) :: T => x
-      const a = f(1)
-      T = String
-      const b = f("ok")
+    // Forward class reference works; mutable outer `let` is rejected.
+    const forward = runProgram(`
       fn make() :: Box => new Box(9)
       class Box {
         const v
         constructor(v) {}
         public "get v"() => v
       }
-      => [a, b, make().v]
+      => make().v
     `);
 
-    expect(Fval1Stringifier.stringify(dynamic, Fval1Stringifier.COMPACT))
-      .toBe('[1,"ok",9]');
+    expect(Fval1Stringifier.stringify(forward, Fval1Stringifier.COMPACT))
+      .toBe('9');
+
+    expect(errorOf('let T = Int\nfn f(x) :: T => x\n=> f(1)').catalogMessage)
+      .toBe('Cannot use `T` as a type: it is a `let` variable.');
 
     // Instance variable referenced in a static method's result type is caught.
     expect(() => FlanParser.parseProgram(`
@@ -499,9 +498,9 @@ describe('result type annotations', () => {
     expect(errorOf('const N = 42\nfn f() :: N => 1\n=> f()').catalogMessage)
       .toBe('Cannot call `.assertAccepts()` on a value of class `Int`.');
 
-    expect(errorOf('let ?T\nfn f() :: T => 1\n=> f()').catalogMessage).toBe(
-      'Cannot use an expression which produces `void` as the receiver of a '
-      + 'method call.');
+    expect(errorOf('const ?T = void\nfn f() :: T => 1\n=> f()').catalogMessage)
+      .toBe('Cannot use an expression which produces `void` as the receiver '
+        + 'of a method call.');
   });
 
   test('preserves `resultType` across FVAL1 round-trip, docs, `unused`, and AST analyses', () => {
