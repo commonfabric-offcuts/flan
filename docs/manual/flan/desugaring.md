@@ -326,6 +326,28 @@ an expression. Because no value can ever leave the function, translation adds
 nothing -- a `:: void` function translates exactly as one with no result type,
 with no runtime check and no extra cost.
 
+## Declaration types
+
+A type annotation on a [`const` declaration](./declarations.md#const-declarations)
+stays on its [`VarDef`](./ast/VarDefAst.md) node as `type` (a `VarRef`) rather
+than being rewritten away at parse time. When the declaration runs, it
+evaluates its initializer, checks the value against the type predicate
+(skipping `void` on `const ?x`), and then binds the name:
+
+```scala
+const x :: Int = expr          means
+const x = { const v = expr; Int.assertAccepts(v); => v }
+
+const ?y :: String = expr      means
+const ?y = { const ?v = expr; if (v?) { String.assertAccepts(v) }; => ?v }
+```
+
+The type name resolves in the same scope as the initializer (so the declared
+name itself is not in scope there). A failed check throws whatever
+<code><i>Type</i>.assertAccepts(<i>v</i>)</code> throws, located at the type
+annotation (nothing wraps or relabels it). An unannotated `const` incurs no
+check and no extra cost.
+
 ## Errors
 
 A [`throw`](./try-and-throw.md) is a node of its own, not a call: it makes

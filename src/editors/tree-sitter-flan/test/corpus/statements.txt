@@ -339,3 +339,51 @@ const r = fn self() :: void { return }
       body: (block
         (expression_statement
           (return_expression))))))
+
+==================
+Const type annotations
+==================
+
+const a :: Int = 1
+const ?b :: String = maybe()
+unused const c :: #ident("my int") = 2
+export const d :: from = 3
+
+---
+
+(source_file
+  (variable_declaration
+    name: (identifier)
+    type: (type_annotation
+      type: (identifier))
+    value: (int_literal))
+  (variable_declaration
+    optional: (optional_marker)
+    name: (identifier)
+    type: (type_annotation
+      type: (identifier))
+    value: (call_expression
+      function: (identifier)
+      arguments: (arguments)))
+  (variable_declaration
+    name: (identifier)
+    type: (type_annotation
+      type: (ident_form
+        name: (quoted_name
+          (string_content))))
+    value: (int_literal))
+  (export_statement
+    (variable_declaration
+      name: (identifier)
+      type: (type_annotation
+        type: (contextual_identifier))
+      value: (int_literal))))
+
+==================
+Let type annotation is an error
+:error
+==================
+
+let x :: Int = 1
+
+---

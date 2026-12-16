@@ -190,7 +190,7 @@ export class FlanAst {
     switch (n.kind) {
       case 'varDef': {
         return /** @type {T} */ (VarDef.of(n.name, n.expr, n.span, n.opt,
-          n.mutable, n.doc, true));
+          n.mutable, n.doc, true, n.type));
       }
 
       case 'function': {
@@ -337,7 +337,8 @@ export class FlanAst {
 
       case 'varDef': {
         return VarDef.of(node.name, /** @type {*} */ (map(node.expr)),
-          span, node.opt, node.mutable, node.doc, node.unused);
+          span, node.opt, node.mutable, node.doc, node.unused,
+          (node.type === null) ? null : /** @type {*} */ (map(node.type)));
       }
 
       case 'varSet': {

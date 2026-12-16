@@ -1,0 +1,365 @@
+#
+# `::` type annotations on `const` declarations: `const <name> :: <Type> = <expr>`
+# checks the expression's value with `<Type>.assertAccepts(value)` before
+# binding the name.
+#
+
+#
+# Accepted forms: block, top-level program, `const ?x`, `unused const`,
+# `export const` in a module, doc comments, `#ident(...)`, contextual names.
+#
+
+$ flan --eval 'const x :: Int = 42; => x'
+42
+--
+
+$ flan --eval 'const x :: String = "hi"; => x'
+"hi"
+--
+
+$ fvi --no-read --write-format=compact 'const x :: Int = 7; const y :: Int = x * 6; y'
+42
+--
+
+$ flan --eval 'const ?x :: Int = void; => x?'
+false
+--
+
+$ flan --eval 'const ?x :: Int = 5; => x ?? 0'
+5
+--
+
+$ flan --eval 'let ?T; const ?x :: T = void; => x?'
+false
+--
+
+$ flan --eval 'unused const x :: Int = 1; => 2'
+2
+--
+
+doc.flan:
+---
+Doc comment on typed const.
+---
+const x :: Int = 9
+x
+--
+
+$ fvi --no-read --write-format=compact --load-from=doc.flan
+9
+--
+
+$ flan --eval 'const from = Int; const x :: from = 3; const y :: #ident("Int") = 4; => x + y'
+7
+--
+
+#
+# Runtime failures: class fast path, `const ?x` with bad value, `unused const`
+# still checked, user-defined predicate, non-predicate, `void` predicate.
+#
+
+$ flan --eval 'const x :: Int = "no"; => x'
+--
+stderr:
+program:1:12-14: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'const x :: Int = "no"; x'
+--
+stderr:
+program:1:12-14: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'const ?x :: Int = "no"; => x?'
+--
+stderr:
+program:1:13-15: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'unused const x :: Int = "no"; => 1'
+--
+stderr:
+program:1:19-21: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+pos-ok.flan:
+class Pos {
+  public assertAccepts(x) {
+    Int.assertAccepts(x)
+    if (x <= 0) {
+      throw #core.problem.NotAccepted@1 {
+        className: x.class.name,
+        predicate: @Pos
+      }
+    }
+  }
+}
+const pos = new Pos()
+const ok :: pos = 5
+ok
+--
+
+$ fvi --no-read --write-format=compact --load-from=pos-ok.flan
+5
+--
+
+pos-bad.flan:
+class Pos {
+  public assertAccepts(x) {
+    Int.assertAccepts(x)
+    if (x <= 0) {
+      throw #core.problem.NotAccepted@1 {
+        className: x.class.name,
+        predicate: @Pos
+      }
+    }
+  }
+}
+const pos = new Pos()
+const bad :: pos = -1
+bad
+--
+
+$ fvi --no-read --write-format=compact --load-from=pos-bad.flan
+--
+stderr:
+pos-bad.flan:5:7-8:7: The value must be accepted by `Pos`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'const T = 42; const x :: T = 1; => x'
+--
+stderr:
+program:1:26: Cannot call `.assertAccepts()` on a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'let ?T; const x :: T = 1; => x'
+--
+stderr:
+program:1:20: Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1
+
+#
+# Scope: outer `T`, `let` type binding reassigned before declaration runs,
+# declared name itself rejected (same error as using it in its initializer).
+#
+
+$ flan --eval 'const T = Int; => { const x :: T = 8; => x }'
+8
+--
+
+$ flan --eval 'let T = Int; T = String; const x :: T = "ok"; => x'
+"ok"
+--
+
+$ flan --eval 'let T = Int; fn flip() { T = String; => 1 }; const x :: T = flip(); => x'
+--
+stderr:
+program:1:57: The value must be accepted by `String`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'const T :: T = 1; => T'
+--
+stderr:
+program:1:12: Cannot use `T` in its own declaration.
+--
+exit 1
+
+$ flan --eval '=> { const Int :: Int = 1; => Int }'
+--
+stderr:
+program:1:19: Cannot use `Int` in its own declaration.
+--
+exit 1
+
+$ flan --eval 'const T = Int; => { const T :: T = 1; => T }'
+--
+stderr:
+program:1:32: Cannot use `T` in its own declaration.
+--
+exit 1
+
+#
+# Syntax errors: `let`, class member variables, `:: void`, reserved words.
+#
+
+$ flan --eval 'let x :: Int = 1; => x'
+--
+stderr:
+program:1:7: Cannot put a type on a `let` declaration yet.
+--
+exit 1
+
+$ flan --eval 'let ?x :: Int; => x?'
+--
+stderr:
+program:1:8: Cannot put a type on a `let` declaration yet.
+--
+exit 1
+
+$ flan --eval 'class C { const x :: Int = 1 }; => C'
+--
+stderr:
+program:1:19: Cannot put a type on a class variable yet.
+--
+exit 1
+
+$ flan --eval 'class C { let x :: Int = 1 }; => C'
+--
+stderr:
+program:1:17: Cannot put a type on a class variable yet.
+--
+exit 1
+
+$ flan --eval 'class C { static const x :: Int = 1 }; => C'
+--
+stderr:
+program:1:26: Cannot put a type on a class variable yet.
+--
+exit 1
+
+$ flan --eval 'class C { static let ?x :: Int }; => C'
+--
+stderr:
+program:1:25: Cannot put a type on a class variable yet.
+--
+exit 1
+
+$ flan --eval 'const x :: void = 1; => x'
+--
+stderr:
+program:1:12: Cannot use `void` as a declaration type.
+--
+exit 1
+
+$ flan --eval 'const ?x :: void = void; => x?'
+--
+stderr:
+program:1:13: Cannot use `void` as a declaration type.
+--
+exit 1
+
+$ flan --eval 'const x :: this = 1; => x'
+--
+stderr:
+program:1:12: Cannot use `this` as a name: it is a reserved word.
+--
+exit 1
+
+#
+# AST representation and AST-from-data validation.
+#
+
+$ flan --debug-ast --eval 'const x :: Int = 1; => x'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    result: #core.flan.ast.VarRef@1 {
+      name: @x,
+      span: {
+        length: 1,
+        start: 23
+      }
+    },
+    span: {
+      length: 24,
+      start: 0
+    },
+    statements: [],
+    vars: [
+      #core.flan.ast.VarDef@1 {
+        expr: #core.flan.ast.Literal@1 {
+          span: {
+            length: 1,
+            start: 17
+          },
+          value: 1
+        },
+        name: @x,
+        span: {
+          length: 18,
+          start: 0
+        },
+        type: #core.flan.ast.VarRef@1 {
+          name: @Int,
+          span: {
+            length: 3,
+            start: 11
+          }
+        }
+      }
+    ]
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Int,
+          name: @Int
+        }
+      ],
+      source: "core:base"
+    }
+  ],
+  span: {
+    length: 24,
+    path: "program",
+    start: 0
+  }
+}
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 7 } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+7
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @a, type: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [] }, exports: [@a] }'
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @a, type: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: "no" } }], statements: [] }, exports: [@a] }'
+--
+stderr:
+The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: "no" } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+--
+stderr:
+The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.Literal@1 { value: 1 }, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+--
+stderr:
+program: At `body.vars[0].type`: Expected a `VarRef`; got a `Literal`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.VoidType@1 {}, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+--
+stderr:
+program: At `body.vars[0].type`: Expected a `VarRef`; got a `VoidType`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+--
+stderr:
+program: At `body.vars[0].type`: Expected no such field (type annotations on `let` are not supported yet); got a value of class `Pickle`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @T, type: #core.flan.ast.VarRef@1 { name: @T }, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @T } } }'
+--
+stderr:
+program: At `body.vars[0].type`: Cannot use `T` in its own declaration.
+--
+exit 1

@@ -53,6 +53,16 @@
  * function with no argument types, with a class argument type (`x :: Int`),
  * with an omitted optional typed argument, or with a user-defined type
  * predicate, each in a program of its own. It reports nanoseconds per call.
+ *
+ * `lang-result-type-eval` calls (without parsing) a function with no result
+ * type, with a class result type (`:: Int`), or with a user-defined type
+ * predicate.
+ *
+ * `lang-const-type-eval` calls (without parsing) a function whose body binds
+ * a `const` with no type, with a class type (`const x :: Int = n`), with an
+ * optional `void` or value (`const ?x :: Int = ...`), or with a user-defined
+ * type predicate, each in a program of its own. It reports nanoseconds per
+ * call.
  */
 
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
@@ -466,6 +476,37 @@ const RESULT_TYPE_PROGRAMS = Object.freeze([
 ].map((i) => Object.freeze(i)));
 
 /**
+ * @type {ReadonlyArray<{ name: string, input: string }>} The programs which
+ *   `lang-const-type-eval` evaluates, each with its name for the report:
+ *   unannotated `const`, class-typed `const`, optional `const` with `void` or
+ *   a value, and user-defined type predicate.
+ */
+const CONST_TYPE_PROGRAMS = Object.freeze([
+  {
+    name:  'unannotated',
+    input: 'fn f(n) { const x = n; => x }\n=> fn () => f(1)'
+  },
+  {
+    name:  'class-type',
+    input: 'fn f(n) { const x :: Int = n; => x }\n=> fn () => f(1)'
+  },
+  {
+    name:  'opt-void',
+    input: 'fn f() { const ?x :: Int = void; => x? }\n=> fn () => f()'
+  },
+  {
+    name:  'opt-value',
+    input: 'fn f(n) { const ?x :: Int = n; => x ?? 0 }\n=> fn () => f(1)'
+  },
+  {
+    name:  'predicate-type',
+    input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
+      + 'const pos = new Pos()\nfn f(n) { const x :: pos = n; => x }\n'
+      + '=> fn () => f(1)'
+  }
+].map((i) => Object.freeze(i)));
+
+/**
  * @type {ReadonlyArray<{ name: string, kind: string,
  *   write?: (value: *) => string, read?: (text: string) => number,
  *   inputs?: ReadonlyArray<{ name: string, input: string }>,
@@ -677,6 +718,22 @@ export const CASES = Object.freeze([
     name:   'lang-result-type-eval',
     kind:   'call',
     inputs: RESULT_TYPE_PROGRAMS,
+    run:    (text, count) => {
+      const vat  = new Vat(ImportSources.CORE);
+      const func = /** @type {*} */ (vat.prepareProgram(
+        FlanParser.parseProgram(text)).evaluate(vat.globalEnvironment));
+      let   result = 0;
+
+      for (let i = 0; i < count; i++) {
+        result += func.call([], null).typeName.length;
+      }
+      return result;
+    }
+  },
+  {
+    name:   'lang-const-type-eval',
+    kind:   'call',
+    inputs: CONST_TYPE_PROGRAMS,
     run:    (text, count) => {
       const vat  = new Vat(ImportSources.CORE);
       const func = /** @type {*} */ (vat.prepareProgram(

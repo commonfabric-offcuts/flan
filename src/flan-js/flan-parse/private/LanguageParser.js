@@ -1575,6 +1575,27 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_endAtLineBreaks();
 
+    /** @type {?VarRef} */
+    let   type      = null;
+    const typeColon = this._prot_consumePunctuation('::');
+
+    if (typeColon !== null) {
+      if (mutable) {
+        throw FlanSyntaxError.typeOnLet(typeColon.location);
+      }
+
+      this._prot_endAtLineBreaks();
+
+      const next = this._prot_peek();
+
+      if ((next.kind === 'word') && (next.text === LanguageParser.#VOID_WORD)) {
+        throw FlanSyntaxError.voidDeclType(next.location);
+      }
+
+      type = this.#parseTypeName();
+      this._prot_endAtLineBreaks();
+    }
+
     let kind = VarDef.KEYWORD;
 
     if (mutable) {
@@ -1614,7 +1635,7 @@ export class LanguageParser extends LanguageValueParser {
     const expr = this.expressionOf(parsed);
 
     return VarDef.of(name, expr,
-      this.#spanOf(keyword.position), opt, mutable, doc);
+      this.#spanOf(keyword.position), opt, mutable, doc, false, type);
   }
 
   /**
@@ -3924,6 +3945,12 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     this._prot_endAtLineBreaks();
+
+    const typeColon = this._prot_consumePunctuation('::');
+
+    if (typeColon !== null) {
+      throw FlanSyntaxError.typeOnClassVar(typeColon.location);
+    }
 
     if (this._prot_consumePunctuation('=') !== null) {
       this._prot_endAtLineBreaks();

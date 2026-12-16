@@ -8,7 +8,9 @@ A **`const` declaration** is a statement, not an expression: the word
 
 <pre>
 const <i>name</i> = <i>expression</i>
+const <i>name</i> :: <i>Type</i> = <i>expression</i>
 const ?<i>name</i> = <i>expression</i>
+const ?<i>name</i> :: <i>Type</i> = <i>expression</i>
 </pre>
 
 It evaluates the expression and binds the name to its value, and it yields no
@@ -45,8 +47,25 @@ one expression is wanted.
   through the end of the sequence, and nowhere else. It is not in scope in the
   statements before it: a variable of that name there refers to whatever
   binding is in scope there, and with none it is an unbound variable.
-* **Not in its own expression.** The declaration's own expression may not
-  use the name it declares, by a variable or by an
+* **Type annotation.** A `const` declaration (including `const ?x`, `unused
+  const`, and `export const` in a module) may carry a type after its name:
+  <code>:: <i>name</i></code>, naming a
+  [type predicate](../runtime/class.md#methods) (any class, or any value with
+  an `.assertAccepts()` method). After the expression is evaluated and before
+  the name is bound, the value is checked by calling
+  <code><i>Type</i>.assertAccepts(<i>value</i>)</code>. On an optional
+  declaration (`const ?x :: T = e`), a `void` result skips the check, as an
+  omitted [optional argument](./functions.md#argument-types) does. A failed
+  check throws whatever `.assertAccepts()` throws (for a class, `NotAccepted`),
+  located at the type annotation; a declaration marked `unused` is still
+  checked. The type's name resolves in the same scope as the expression, so
+  the declared name itself is not available there (`const T :: T = ...` is the
+  same own-declaration error as using `T` in its initializer). Writing
+  `:: void` on a declaration is a syntax error (a declaration binds a value),
+  and type annotations on `let` declarations and class member
+  variables are not yet supported.
+* **Not in its own expression or type.** The declaration's own type annotation
+  and expression may not use the name it declares, by a variable or by an
   [assignment](#let-declarations-and-assignments), anywhere in it, a
   function or class made in it included: that is a syntax error, whether or
   not a binding around the declaration has the name. A binding inside the
@@ -102,6 +121,19 @@ program:1:20: Cannot declare `x` twice.
 
 $ flan --eval '[const x = 1]'
 program:1:2: Cannot use `const` except to begin a statement.
+
+$ fvi --no-read --write-format=compact 'const n :: Int = 42
+const ?s :: String = void
+const ?t :: String = "hi"
+[n, s?, t]'
+[42,false,"hi"]
+
+$ fvi --no-read --write-format=compact 'const n :: Int = "no"
+n'
+program:1:12-14: The value must be accepted by `Int`; got a value of class `String`.
+
+$ flan --eval 'const T :: T = 1; => T'
+program:1:12: Cannot use `T` in its own declaration.
 ```
 
 ## `let` declarations and assignments
@@ -325,10 +357,17 @@ are reported.
 * ``Cannot declare `<name>` without a value: only `let ?<name>` may omit
   it.`` -- A `let` declaration with no `=` and expression, of a name not
   marked with `?`. Located at the name.
+* ``Cannot put a type on a `let` declaration yet.`` -- A `::` type annotation
+  on a `let` declaration (`let x :: Int = 1`, `let ?x :: Int`), which is not
+  yet supported. Located at `::`.
 * ``Cannot use `<name>` in its own declaration.`` -- A use of the name a
-  `const` or `let` declaration declares in the declaration's own expression
-  (see [`const` declarations](#const-declarations)): a variable, or an
-  assignment. Located at the variable, or at the assignment's name.
+  `const` or `let` declaration declares in the declaration's own type
+  annotation or expression (see [`const` declarations](#const-declarations)):
+  a variable, or an assignment. Located at the variable, or at the
+  assignment's name.
+* ``Cannot use `void` as a declaration type.`` -- `:: void` on a `const`
+  declaration (`const x :: void = 1`, `const ?x :: void = void`). Located at
+  `void`.
 * ``Cannot use `<op>` in an expression.`` -- An `=`, or a compound
   assignment operator such as `+=` (_op_), inside an expression: an
   [assignment](#let-declarations-and-assignments) is a

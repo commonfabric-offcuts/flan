@@ -75,8 +75,10 @@ ordinary syntax are:
 
 * Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`;
   and, in a program, `::` (for [argument
-  types](./functions.md#argument-types) and [result
-  types](./functions.md#result-types), tried ahead of `:`) and `...`, which
+  types](./functions.md#argument-types), [result
+  types](./functions.md#result-types), and [`const`
+  declarations](./declarations.md#const-declarations), tried ahead of `:`) and
+  `...`, which
   begins a [spread entry](./expressions.md#expressions): three dots in a row are
   one `...` token, tried ahead of a `.`, so `....x` is `...` and `.x`, and
   `....5` is `...`, `.`, and `5`. In FVAL1 text there is no `::` or `...`
@@ -548,9 +550,10 @@ keyword:
   `Program` stands only at the root, and a `VoidType` only as a `Function`'s
   `resultType`); also ``Expected an expression or a `VarSet`; ...`` for a
   block's statement, ``Expected a `VarDef`; ...`` for one of its `vars`,
-  ``Expected a `VarRef`; ...`` for an `Arg`'s `type`, ``Expected a `VarRef` or
-  a `VoidType`; ...`` for a `Function`'s `resultType`, and ``Expected an
-  `Import`; ...`` for one of a program's `imports`.
+  ``Expected a `VarRef`; ...`` for an `Arg`'s or a `VarDef`'s `type`,
+  ``Expected a `VarRef` or a `VoidType`; ...`` for a `Function`'s
+  `resultType`, and ``Expected an `Import`; ...`` for one of a program's
+  `imports`.
 * ``Expected a `Program`; got a `<type>`.`` -- a root which is not a
   `Program`, where a program to run must be one (a bare `Block`, say).
 * ``Expected a `Function` with a `name`; got one without.`` -- one of a
@@ -614,9 +617,9 @@ keyword:
 * ``Cannot declare `<name>` twice.`` -- also two of a `Class`'s instance
   variables and helper functions of one name.
 * ``Cannot use `<name>` in its own declaration.`` -- a `VarRef` or a
-  `VarSet` of a `VarDef`'s `name` in its `expr`, which no binding inside the
-  `expr` hides, as the syntax error for the same declaration's text (see
-  [declarations](./declarations.md#errors)); located at the `VarRef` or
+  `VarSet` of a `VarDef`'s `name` in its `type` or `expr`, which no binding
+  inside the `expr` hides, as the syntax error for the same declaration's text
+  (see [declarations](./declarations.md#errors)); located at the `VarRef` or
   `VarSet`.
 * ``Cannot give a result in this function.`` and ``Cannot return a value from
   this function.`` -- a `Function` whose `resultType` is a `VoidType` with a

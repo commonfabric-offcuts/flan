@@ -722,6 +722,41 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * `:: void` written on a `const` declaration, where only a type predicate
+   * name is allowed.
+   *
+   * @param {object} location Where `void` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static voidDeclType(location) {
+    return new FlanSyntaxError(
+      'Cannot use `void` as a declaration type.', location);
+  }
+
+  /**
+   * A type annotation on a `let` declaration, which is not yet supported.
+   *
+   * @param {object} location Where `::` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static typeOnLet(location) {
+    return new FlanSyntaxError(
+      'Cannot put a type on a `let` declaration yet.', location);
+  }
+
+  /**
+   * A type annotation on a class's instance or static variable, which is not
+   * yet supported.
+   *
+   * @param {object} location Where `::` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static typeOnClassVar(location) {
+    return new FlanSyntaxError(
+      'Cannot put a type on a class variable yet.', location);
+  }
+
+  /**
    * A `return` in a static block of a class's body, which would leave the
    * class's static constructor early.
    *

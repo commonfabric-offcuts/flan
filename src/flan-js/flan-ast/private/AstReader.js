@@ -112,7 +112,7 @@ export class AstReader {
     ['Try',          AstReader.#type('try',
       'body catchArg? handler? finally?')],
     ['VarDef',       AstReader.#type('varDef',
-      'name expr mutable? opt? unused? doc?')],
+      'name type? expr mutable? opt? unused? doc?')],
     ['VarRef',       AstReader.#type('varRef', 'name')],
     ['VarSet',       AstReader.#type('varSet', 'name expr opt?')],
     ['VoidType',     AstReader.#type('voidType', '')],
@@ -1259,12 +1259,22 @@ export class AstReader {
 
       case 'VarDef': {
         const name    = symbol('name');
+        const type    = (get('type') === null)
+          ? null
+          : /** @type {VarRef} */ (AstReader.#node(req('type'), at('type'),
+            'varRef'));
         const body    = expr('expr');
         const mutable = flag('mutable');
         const opt     = flag('opt');
 
+        if (mutable && (type !== null)) {
+          throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('type')),
+            'no such field (type annotations on `let` are not supported yet)',
+            AstReader.#got(req('type')));
+        }
+
         return VarDef.of(name, body, span, opt, mutable, doc(),
-          unusedFlag('unused'));
+          unusedFlag('unused'), type);
       }
 
       case 'VarRef': {
@@ -1598,9 +1608,19 @@ export class AstReader {
     let bad = null;
 
     for (let i = 0; (i < body.vars.length) && (bad === null); i++) {
-      bad = checkPart(body.vars[i].expr,
-        AstReader.#step(AstReader.#step(AstReader.#step(path, 'vars'), i),
-          'expr'));
+      const varType = body.vars[i].type;
+
+      if (varType !== null) {
+        bad = checkPart(varType,
+          AstReader.#step(AstReader.#step(AstReader.#step(path, 'vars'), i),
+            'type'));
+      }
+
+      if (bad === null) {
+        bad = checkPart(body.vars[i].expr,
+          AstReader.#step(AstReader.#step(AstReader.#step(path, 'vars'), i),
+            'expr'));
+      }
     }
 
     for (let i = 0; (i < body.funcs.length) && (bad === null); i++) {

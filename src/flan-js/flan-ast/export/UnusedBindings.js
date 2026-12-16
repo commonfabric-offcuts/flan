@@ -178,6 +178,9 @@ export class UnusedBindings {
         }
 
         for (const [i, v] of node.vars.entries()) {
+          if (v.type !== null) {
+            walk(v.type, 'vars', i, 'type');
+          }
           walk(v.expr, 'vars', i, 'expr');
           this.#declare(v.name, 'variable', v.unused,
             [...path, 'vars', i], v.span ?? span, v);
@@ -279,8 +282,15 @@ export class UnusedBindings {
       }
 
       case 'isVoid':
-      case 'loop':
+      case 'loop': {
+        walk(node.expr, 'expr');
+        break;
+      }
+
       case 'varDef': {
+        if (node.type !== null) {
+          walk(node.type, 'type');
+        }
         walk(node.expr, 'expr');
         break;
       }

@@ -856,8 +856,13 @@ export class ClassChecks {
           ...declared]) };
 
         for (const [i, v] of node.vars.entries()) {
-          const found = ClassChecks.#uses(v.expr,
-            AstWalk.step(path, 'vars', i, 'expr'), state, inner, here, true);
+          const found = ((v.type === null)
+            ? null
+            : ClassChecks.#uses(v.type,
+              AstWalk.step(path, 'vars', i, 'type'), state, inner, here,
+              true))
+            ?? ClassChecks.#uses(v.expr,
+              AstWalk.step(path, 'vars', i, 'expr'), state, inner, here, true);
 
           if (found !== null) {
             return found;

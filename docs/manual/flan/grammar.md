@@ -58,7 +58,8 @@ source         ::= identifier ":" identifier?
 statement      ::= declaration | assignment | functionStmt | classStmt
                  | "unused" (declaration | functionStmt | classStmt)
                  | expression
-declaration    ::= ("const" | "let") "?"? name "=" expression
+declaration    ::= "const" "?"? name declType? "=" expression
+                 | "let" "?"? name "=" expression
                  | "let" "?" name
 assignment     ::= name "=" (expression | "?" operand)
                  | name compoundOp expression
@@ -115,6 +116,7 @@ keywordArgDecl ::= ("unused"? memberName ":" "?"? name
                  | "unused"? ":" "?"? name
                  | memberName ":" "?"? "-") argType?
 argType        ::= "::" name
+declType       ::= "::" name
 resultType     ::= "::" (name | "void")
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
@@ -257,8 +259,11 @@ computed values is as the [expressions](./expressions.md#expressions) section
 states.
 
 An `argType` gives a declared argument its
-[argument type](./functions.md#argument-types) (a `name`, never `void`), and a
-`resultType` gives a function, method, or helper function its
+[argument type](./functions.md#argument-types) (a `name`, never `void`), a
+`declType` gives a [`const` declaration](./declarations.md#const-declarations)
+its type (a `name`, never `void`, on the same line as the name and `=`; `let`
+declarations and class variables do not yet take a type), and a `resultType`
+gives a function, method, or helper function its
 [result type](./functions.md#result-types) (a `constructor` takes none; a
 `:: void` function takes a `block` body with no result expression and no
 `return` with a value, not `=>`); `::` is one token, tried ahead of `:`.

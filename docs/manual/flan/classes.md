@@ -1120,6 +1120,9 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
 * ``Cannot put a result type on a constructor.`` -- a
   [result type](./functions.md#result-types) on a class's constructor.
   Located at `::`.
+* ``Cannot put a type on a class variable yet.`` -- a `::` type annotation on
+  an instance or static variable (`const x :: Int = 1`, `static let x :: Int`),
+  which is not yet supported. Located at `::`.
 * ``Cannot use `return` in a static block.`` -- a `return` in a [static
   block](#static-blocks) (not counting the functions inside
   it). Located at the block's `static`.
