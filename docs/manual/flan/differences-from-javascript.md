@@ -876,13 +876,15 @@ Defined in: [Templates](./templates.md).
 
 TypeScript writes a type after a `:`, `index: number`. Flan and this manual
 write one after `::`, `index :: Int`. On function, method, and constructor
-arguments, `::` followed by a type predicate name is Flan syntax, checked on
-each call; compound types (`|`, `[...Type]`), result types, field types, and
-`type` declarations remain the manual's notation.
+arguments, and on function and method results, `::` followed by a type
+predicate name is Flan syntax, checked on each call; compound types (`|`,
+`[...Type]`), field types, and `type` declarations remain the manual's
+notation.
 
 Why: `:` is taken. It separates a keyword from its argument and a record
 key from its value, `f(x, unit: @cm)`, so a type written with `:` would
 read as one of those.
 
-Defined in: [Argument types](./functions.md#argument-types) and
+Defined in: [Argument types](./functions.md#argument-types),
+[Result types](./functions.md#result-types), and
 [Documentation guidelines](../../development/documentation-guidelines.md#form).

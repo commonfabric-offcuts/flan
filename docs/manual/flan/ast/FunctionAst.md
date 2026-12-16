@@ -3,8 +3,8 @@ Flan AST types: `FunctionAst`
 
 ```ts
 type FunctionAst = #core.flan.ast.Function@1 {
-  name? :: Symbol, args :: [...ArgAst], expr :: ExpressionAst,
-  doc? :: String, resultOpt? :: true, unused? :: true
+  name? :: Symbol, args :: [...ArgAst], resultType? :: VarRefAst,
+  expr :: ExpressionAst, doc? :: String, resultOpt? :: true, unused? :: true
 }
 ```
 
@@ -38,6 +38,15 @@ without one which a `keyword` argument requires.
   then the `opt` ones, then at most one `rest`, then the keyword ones in any
   order, then at most one `keywordRest`; no two with the same `name` (but
   any number with none, placeholders), and no two with the same `key`.
+* `resultType`: the [result type](../functions.md#result-types) annotation's
+  name reference, a `VarRef`, resolved in the scope around the function (not
+  among its own `args` or a function expression's own name). When present,
+  every normal result a call produces is checked once against
+  <code><i>Type</i>.assertAccepts(<i>result</i>)</code> before returning, and
+  producing `void` is a runtime error, ``Cannot use an expression which
+  produces `void` as the result of this function.``, located at `resultType`
+  (or `expr` if `resultType` has no span); a failed check is located at
+  `resultType` inside this function.
 * `expr`: the function's body.
 * `doc`: the text of a function statement's
   [doc comment](../doc-comments.md#doc-comments).

@@ -417,13 +417,17 @@ export class UnusedBindings {
   #walkFunction(node, path, outerSpan, argsCount) {
     const span = node.span ?? outerSpan;
 
-    // Each argument's type annotation resolves in the scope around the
-    // function, so it reads bindings from that scope, not its declared
-    // arguments or a function expression's own name.
+    // Each argument's type annotation and the result type resolve in the
+    // scope around the function, so they read bindings from that scope, not
+    // its declared arguments or a function expression's own name.
     for (const [i, a] of node.args.entries()) {
       if (a.type !== null) {
         this.#walk(a.type, [...path, 'args', i, 'type'], a.span ?? span);
       }
+    }
+
+    if (node.resultType !== null) {
+      this.#walk(node.resultType, [...path, 'resultType'], span);
     }
 
     this.#scopes.push(new Map());

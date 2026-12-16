@@ -345,7 +345,6 @@ describe('argument type annotations', () => {
 
   test.each([
     ['catch name', 'try { 1 } catch (e :: Error) { 2 }'],
-    ['return type', 'fn f(x) :: Int => x'],
     ['const declaration', 'const x :: Int = 1'],
     ['let declaration', 'let x :: Int = 1'],
     ['union type', 'fn f(x :: Int | String) => x'],

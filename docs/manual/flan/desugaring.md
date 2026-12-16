@@ -291,6 +291,32 @@ A failed check throws whatever <code><i>Type</i>.assertAccepts(<i>arg</i>)</code
 throws (for a class, `NotAccepted`, located at the call site like an
 argument-count or missing-keyword error); nothing wraps or relabels it.
 
+## Result types
+
+A [result type](./functions.md#result-types) stays on its
+[`Function`](./ast/FunctionAst.md) node as `resultType` (a `VarRef`) rather
+than being rewritten away at parse time. On each call, it behaves as if the
+body (including the `return` breaker block, when the body uses `return`) were
+evaluated to a result and then checked once before returning:
+
+```scala
+fn f(x) :: Int { body }   means
+fn f(x) {
+  const r = block return { body }
+  Int.assertAccepts(r)
+  => r
+}
+```
+
+Every normal exit -- an `=>` body, a block's final `=>`, any `return x`, or
+falling off the end -- passes through the one check, with _Type_ looked up in
+the scope around the function rather than among the function's arguments or a
+function expression's own name. Producing `void` fails with ``Cannot use an
+expression which produces `void` as the result of this function.``, and a failed
+check throws whatever <code><i>Type</i>.assertAccepts(<i>r</i>)</code> throws,
+located at the result type annotation inside the function (nothing wraps or
+relabels it). Throws and outer named `break`s bypass the check.
+
 ## Errors
 
 A [`throw`](./try-and-throw.md) is a node of its own, not a call: it makes

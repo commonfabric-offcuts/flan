@@ -64,7 +64,7 @@ assignment     ::= name "=" (expression | "?" operand)
                  | name compoundOp expression
 compoundOp     ::= "+=" | "-=" | "*=" | "/=" | "%=" | "**=" | "<<=" | ">>="
                  | "&=" | "^=" | "|="
-functionStmt   ::= "fn" name "(" argDecls? ")" (block | "=>" result)
+functionStmt   ::= "fn" name "(" argDecls? ")" resultType? (block | "=>" result)
 result         ::= expression | "?" operand
 classStmt      ::= "final"? "class" name ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
@@ -72,16 +72,16 @@ classExpr      ::= "final"? "class" name? ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
 member         ::= ("const" | "let") "?"? name ("=" expression)?
                  | "constructor" "(" argDecls? ")" (block | "=>" result)
-                 | "final"? "public" memberName "(" argDecls? ")"
+                 | "final"? "public" memberName "(" argDecls? ")" resultType?
                    (block | "=>" result)
-                 | "fn" name "(" argDecls? ")" (block | "=>" result)
+                 | "fn" name "(" argDecls? ")" resultType? (block | "=>" result)
                  | "final"? "class" name ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
                  | "static" ("const" | "let") "?"? name
                    ("=" expression)?
                  | "static" "final"? "public" memberName "(" argDecls? ")"
-                   (block | "=>" result)
-                 | "static" "fn" name "(" argDecls? ")"
+                   resultType? (block | "=>" result)
+                 | "static" "fn" name "(" argDecls? ")" resultType?
                    (block | "=>" result)
                  | "static" "final"? "class" name
                    ("extends" postfixed)? "{" (member (";" member)* ";"?)? "}"
@@ -98,7 +98,7 @@ namedBreak     ::= "break" name result?
 whileExpr      ::= "while" "(" expression ")" block
 loopCall       ::= "break" result? | "continue"
                  | "return" result?
-functionExpr   ::= "fn" name? "(" argDecls? ")" (block | "=>" result)
+functionExpr   ::= "fn" name? "(" argDecls? ")" resultType? (block | "=>" result)
 tryExpr        ::= "try" block ("catch" ("(" "unused"? name ")")? block)?
                    ("finally" block)?
 throwExpr      ::= "throw" (expression | "{" expression ("," keywordArg)* "}")
@@ -115,6 +115,7 @@ keywordArgDecl ::= ("unused"? memberName ":" "?"? name
                  | "unused"? ":" "?"? name
                  | memberName ":" "?"? "-") argType?
 argType        ::= "::" name
+resultType     ::= "::" name
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
 conjunct       ::= comparison | operand
@@ -256,8 +257,10 @@ computed values is as the [expressions](./expressions.md#expressions) section
 states.
 
 An `argType` gives a declared argument its
-[argument type](./functions.md#argument-types); `::` is one token, tried
-ahead of `:`.
+[argument type](./functions.md#argument-types), and a `resultType` gives a
+function, method, or helper function its
+[result type](./functions.md#result-types) (a `constructor` takes none); `::`
+is one token, tried ahead of `:`.
 
 A `template` is one form, its text read character by character as
 [templates](./templates.md#templates) states, not as tokens: a `templateText` is
@@ -323,8 +326,9 @@ except in the [keyword forms](./blocks.md#keyword-forms) (an `ifExpr`, a
 `namedBlock`, a `whileExpr`, a `functionExpr`, a `tryExpr`), where each `{`
 begins a `block`, and after `throw`, where a `{` begins the braced form; the
 line breaks which end a statement end those forms too, so their `{`s, a
-`functionExpr`'s `=>`, and an `else`, a `catch`, and a `finally` are on the
-line of what comes before them. Each keyword form (those five, a
+`functionExpr`'s `resultType` and `=>`, and an `else`, a `catch`, and a
+`finally` are on the line of what comes before them. Each keyword form (those
+five, a
 `classExpr`, a `throwExpr`, a `namedBreak`, and a `loopCall`) is a whole
 `expression`, not an `operand`: in parentheses, it is a `primary`. A
 `break` followed by a `name` that names a `namedBlock` around it (its

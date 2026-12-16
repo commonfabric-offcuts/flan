@@ -622,6 +622,18 @@ export class Translator {
       }
     }
 
+    let resultType = null;
+
+    if (node.resultType !== null) {
+      const typeSpan = Translator.#spanOf(node.resultType, inner);
+      const slotRef  = fnScope.resolveOuter(node.resultType.name);
+
+      resultType = (slotRef.kind === 'constant')
+        ? new LiteralExec(
+          /** @type {BaseFabricValue} */ (slotRef.value), typeSpan)
+        : new VarRefExec(node.resultType, slotRef, typeSpan);
+    }
+
     const expr = this.#translateExpression(node.expr, inner, fnScope);
 
     return new FunctionExec(
@@ -643,7 +655,8 @@ export class Translator {
       span,
       fnScope.selfCaptureSlot,
       node.resultOpt,
-      (argChecks.length === 0) ? null : argChecks);
+      (argChecks.length === 0) ? null : argChecks,
+      resultType);
   }
 
   /**

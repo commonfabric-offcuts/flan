@@ -432,6 +432,40 @@ const ARG_TYPE_PROGRAMS = Object.freeze([
 ].map((i) => Object.freeze(i)));
 
 /**
+ * @type {ReadonlyArray<{ name: string, input: string }>} The programs which
+ *   `lang-result-type-eval` evaluates, each with its name for the report:
+ *   unannotated (0-local and 1-local), class-typed (0-local, 1-local, and
+ *   with `return`), and user-defined type predicate.
+ */
+const RESULT_TYPE_PROGRAMS = Object.freeze([
+  {
+    name:  'unannotated-0',
+    input: 'fn f() => 1\n=> fn () => f()'
+  },
+  {
+    name:  'class-type-0',
+    input: 'fn f() :: Int => 1\n=> fn () => f()'
+  },
+  {
+    name:  'unannotated-1',
+    input: 'fn f(n) => n\n=> fn () => f(1)'
+  },
+  {
+    name:  'class-type-1',
+    input: 'fn f(n) :: Int => n\n=> fn () => f(1)'
+  },
+  {
+    name:  'class-type-return',
+    input: 'fn f(n) :: Int { return n }\n=> fn () => f(1)'
+  },
+  {
+    name:  'predicate-type',
+    input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
+      + 'const pos = new Pos()\nfn f(n) :: pos => n\n=> fn () => f(1)'
+  }
+].map((i) => Object.freeze(i)));
+
+/**
  * @type {ReadonlyArray<{ name: string, kind: string,
  *   write?: (value: *) => string, read?: (text: string) => number,
  *   inputs?: ReadonlyArray<{ name: string, input: string }>,
@@ -627,6 +661,22 @@ export const CASES = Object.freeze([
     name:   'lang-arg-type-eval',
     kind:   'call',
     inputs: ARG_TYPE_PROGRAMS,
+    run:    (text, count) => {
+      const vat  = new Vat(ImportSources.CORE);
+      const func = /** @type {*} */ (vat.prepareProgram(
+        FlanParser.parseProgram(text)).evaluate(vat.globalEnvironment));
+      let   result = 0;
+
+      for (let i = 0; i < count; i++) {
+        result += func.call([], null).typeName.length;
+      }
+      return result;
+    }
+  },
+  {
+    name:   'lang-result-type-eval',
+    kind:   'call',
+    inputs: RESULT_TYPE_PROGRAMS,
     run:    (text, count) => {
       const vat  = new Vat(ImportSources.CORE);
       const func = /** @type {*} */ (vat.prepareProgram(

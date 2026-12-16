@@ -1,0 +1,22 @@
+// Result type annotations highlight the type name (whether capitalized,
+// lower-case, contextual, or written `#ident("...")`) as a type, and `::` as a
+// delimiter.
+fn f(x :: Int) :: String => x
+//             ^ punctuation.delimiter
+//                ^ type
+
+const g = fn (x) :: myPred => x
+//               ^ punctuation.delimiter
+//                  ^ type
+
+class Box {
+  public "get size"() :: #ident("my int") => 1
+  //                  ^ punctuation.delimiter
+  //                             ^ type
+  static public of(x) :: from => x
+  //                  ^ punctuation.delimiter
+  //                     ^ type
+  fn helper() :: ALL_CAPS => 1
+  //          ^ punctuation.delimiter
+  //             ^ type
+}

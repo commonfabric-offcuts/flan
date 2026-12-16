@@ -92,8 +92,8 @@ it, and for a class, the superclass's static method bound to the class.
   classes' slots, which `instanceConstructor` assigns. Not present if there
   are none. (A `let ?x` without an initializer has the
   initializer `void`, an empty `Block`, as a local `let ?x` does.)
-* `instanceConstructor`: the constructor, with no `name`, which
-  assigns each of `instanceVars` (an instance variable's initializer is a
+* `instanceConstructor`: the constructor, with no `name` and no `resultType`,
+  which assigns each of `instanceVars` (an instance variable's initializer is a
   `VarSet` of it there, as is the assignment an argument named like it makes
   in the text, and a member class's making is a `VarSet` of its slot whose
   `expr` is the `Class`), and calls `super(...)` exactly once on every path.
@@ -112,8 +112,8 @@ it, and for a class, the superclass's static method bound to the class.
 * `staticVars`: the static variables, in order, each as in `instanceVars`,
   among them (marked `memberClass`) the static member classes' slots. Not
   present if there are none.
-* `staticConstructor`: the class's static initialization, with no `name` and
-  no `args`, which assigns each of `staticVars` (a
+* `staticConstructor`: the class's static initialization, with no `name`, no
+  `args`, and no `resultType`, which assigns each of `staticVars` (a
   static variable's initializer is a `VarSet` of it there, and a static
   member class's making a `VarSet` of its slot whose `expr` is the `Class`,
   under the same rules as a member class's in `instanceConstructor`). Every

@@ -1,0 +1,504 @@
+#
+# Result type annotations: any function or method (except a constructor) may
+# write `:: Name` after its argument list and before its body, naming a type
+# predicate (any class, or any value with `.assertAccepts()`). Every normal
+# exit from the function (an `=>` body, a block's final `=>`, any `return x`,
+# or falling off the end) is checked once against the type predicate before
+# returning. A `void` result is an error (syntax error when certain at parse
+# time; runtime error otherwise). Type names resolve in the scope around the
+# function.
+#
+# Style departure: a function expression is bound with `const` where an
+# expression form is what a case shows.
+#
+
+#
+# Function statements and function expressions (`=>` and block bodies),
+# accepted and rejected.
+#
+
+$ fvi --no-read --write-format=compact 'fn add(a :: Int, b :: Int) :: Int => a + b; fn zero() :: Int => 0; fn blk(x) :: String { => x }; const anon = fn (x) :: Int => x + 1; const named = fn rec(n :: Int) :: Int { if (n <= 0) { return 0 }; => n + rec(n - 1) }; [add(2, 3), zero(), blk("hi"), anon(4), named(4)]'
+[5,0,"hi",5,10]
+--
+
+$ fvi --no-read 'fn f(x) :: Int => x; f("bad")'
+--
+stderr:
+program:1:12-14: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ fvi --no-read 'fn f() :: Int => "bad"; f()'
+--
+stderr:
+program:1:11-13: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ fvi --no-read 'const f = fn (x) :: Int => x; f("bad")'
+--
+stderr:
+program:1:21-23: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ fvi --no-read 'const f = fn g(x) :: Int { => x }; f("bad")'
+--
+stderr:
+program:1:22-24: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+#
+# `return` from nested blocks and from inside a `while` loop, accepted and
+# rejected.
+#
+
+returns.flan:
+fn find(xs, target) :: Int {
+  let i = 0
+  while (i < xs.length) {
+    if (xs[i] == target) {
+      block inner {
+        if (i == 0) { return 100 }
+        break inner
+      }
+      return i
+    }
+    i += 1
+  }
+  => -1
+}
+
+fn badLoop(x) :: Int {
+  while (true) {
+    return x
+  }
+}
+
+fn badNested(x) :: Int {
+  if (x) {
+    block k {
+      return "nope"
+    }
+  }
+  => 1
+}
+
+[
+  find(["a", "b", "c"], "a"),
+  find(["a", "b", "c"], "c"),
+  find(["a", "b", "c"], "z"),
+  badLoop(7),
+  try { => badLoop("no") } catch (e) { => e.problem },
+  try { => badNested(true) } catch (e) { => e.problem }
+]
+--
+
+$ fvi --no-read --write-format=compact --load-from=returns.flan
+[100,2,-1,7,#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int}]
+--
+
+#
+# Methods, final methods, static methods, helpers, static helpers, getters, and
+# operator methods: accepted and rejected.
+#
+
+class-results.flan:
+class Box {
+  const value
+  constructor(value) {}
+  fn bump(delta) :: Int => value + delta
+  static fn scale(n) :: Int => n * 2
+  public "get size"() :: Int => value
+  final public plus(n) :: Int => bump(n)
+  public "op +"(other :: Box) :: Box => new Box(value + other.size)
+  static public of(v) :: Box => new Box(v)
+  static final public doubled(n) :: Int => scale(n)
+}
+
+class Bad {
+  fn badH() :: Int => "no"
+  static fn badSH() :: Int => "no"
+  public m() :: Int => "no"
+  final public fm() :: Int => "no"
+  public "get size"() :: Int => "no"
+  public "op +"(unused x) :: Int => "no"
+  static public sm() :: Int => "no"
+  static final public sfm() :: Int => "no"
+  public badHelper() => badH()
+  static public badStaticHelper() => badSH()
+}
+
+const a = Box.of(3)
+const b = Box.of(4)
+const bad = new Bad()
+[
+  a.size,
+  a.plus(2),
+  (a + b).size,
+  Box.doubled(5),
+  try { => bad.m() } catch (e) { => e.problem },
+  try { => bad.fm() } catch (e) { => e.problem },
+  try { => bad.size } catch (e) { => e.problem },
+  try { => bad + 1 } catch (e) { => e.problem },
+  try { => Bad.sm() } catch (e) { => e.problem },
+  try { => Bad.sfm() } catch (e) { => e.problem },
+  try { => bad.badHelper() } catch (e) { => e.problem },
+  try { => Bad.badStaticHelper() } catch (e) { => e.problem }
+]
+--
+
+$ fvi --no-read --write-format=compact --load-from=class-results.flan
+[3,5,7,10,#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int}]
+--
+
+#
+# `void` results at runtime: falling off the end, `=> ?x`, `return ?x`, and
+# `=> void` all fail with a runtime error located at the result type.
+#
+
+$ fvi --no-read 'fn f(x) :: Int { if (x) { return 1 } }; f(false)'
+--
+stderr:
+program:1:12-14: Cannot use an expression which produces `void` as the result of this function.
+--
+exit 1
+
+$ fvi --no-read 'fn f(?x) :: Int => ?x; f()'
+--
+stderr:
+program:1:13-15: Cannot use an expression which produces `void` as the result of this function.
+--
+exit 1
+
+$ fvi --no-read 'fn f(?x) :: Int { return ?x }; f()'
+--
+stderr:
+program:1:13-15: Cannot use an expression which produces `void` as the result of this function.
+--
+exit 1
+
+$ fvi --no-read 'fn f() :: Int => void; f()'
+--
+stderr:
+program:1:11-13: Cannot use an expression which produces `void` as the result of this function.
+--
+exit 1
+
+$ fvi --no-read 'fn f() :: Int { => ?void }; f()'
+--
+stderr:
+program:1:11-13: Cannot use an expression which produces `void` as the result of this function.
+--
+exit 1
+
+#
+# `void` results at parse time: bare `return` and a block body with no result
+# and no `return` (unless it always throws) are syntax errors.
+#
+
+$ fvi --no-read 'fn f() :: Int {}'
+--
+stderr:
+program:1:15: Cannot omit a result in a function with a result type: its body produces `void`.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: Int { unused const x = 1 }'
+--
+stderr:
+program:1:15: Cannot omit a result in a function with a result type: its body produces `void`.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: Int { return }'
+--
+stderr:
+program:1:17: Cannot use `return` without a value in a function with a result type.
+--
+exit 2
+
+$ fvi --no-read 'fn f(x) :: Int { if (x) { return }; => 1 }'
+--
+stderr:
+program:1:27: Cannot use `return` without a value in a function with a result type.
+--
+exit 2
+
+$ fvi --no-read --write-format=compact 'fn stub() :: Int { throw #test.Unimplemented@1 {} }; try { => stub() } catch (e) { => e.problem }'
+#test.Unimplemented@1{}
+--
+
+#
+# A nested untyped function may use bare `return`.
+#
+
+$ fvi --no-read --write-format=compact 'fn outer() :: Int { fn inner() { return }; inner(); => 1 }; outer()'
+1
+--
+
+#
+# A constructor cannot have a result type.
+#
+
+$ fvi --no-read 'class C { constructor() :: Int {} }'
+--
+stderr:
+program:1:25: Cannot put a result type on a constructor: a constructor gives no value.
+--
+exit 2
+
+#
+# User-defined type predicates: errors pass through unchanged; stack includes
+# the function's frame at the result type annotation.
+#
+
+predicates.flan:
+class Positive {
+  public assertAccepts(x) {
+    Int.assertAccepts(x)
+    if (x <= 0) {
+      throw #core.problem.NotAccepted@1 {
+        className: x.class.name,
+        predicate: @Positive
+      }
+    }
+  }
+}
+
+class Odd {
+  public assertAccepts(x) {
+    if ((x % 2) == 0) {
+      throw #test.Even@1(x)
+    }
+  }
+}
+
+const positive = new Positive()
+const odd      = new Odd()
+
+fn makePos(n) :: positive => n
+fn makeOdd(n) :: odd => n
+
+[
+  makePos(3),
+  try { => makePos(-1) } catch (e) { => e.problem },
+  makeOdd(5),
+  try { => makeOdd(4) } catch (e) { => [e.problem, e.stack[1][@name]] }
+]
+--
+
+$ fvi --no-read --write-format=compact --load-from=predicates.flan
+[3,#core.problem.NotAccepted@1{className:@Int,predicate:@Positive},5,[#test.Even@1(4),@makeOdd]]
+--
+
+#
+# Non-predicate and `void` predicate errors report at the result type.
+#
+
+$ fvi --no-read 'const NotAType = 42; fn f() :: NotAType => 1; f()'
+--
+stderr:
+program:1:32-39: Cannot call `.assertAccepts()` on a value of class `Int`.
+--
+exit 1
+
+$ fvi --no-read 'let ?T; fn f() :: T => 1; f()'
+--
+stderr:
+program:1:19: Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1
+
+#
+# Scope resolution: resolves in the scope around the function (not among its
+# own arguments or a function expression's own name; a function statement's own
+# name is in that outer scope; mutable outer bindings are read per call;
+# forward classes in a run are visible).
+#
+
+$ fvi --no-read --write-format=compact 'const T = Int; fn f(T) :: T => T.length; f("abc")'
+3
+--
+
+$ fvi --no-read --write-format=compact 'const T = Int; const g = fn T() :: T => T.name.string.length; g()'
+1
+--
+
+$ fvi --no-read 'fn T() :: T => 1; T()'
+--
+stderr:
+program:1:11: Cannot call `.assertAccepts()` on `T`: it has no such method.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'let T = Int; fn f(x) :: T => x; f(1); T = String; f("ok"); f(1)'
+1
+"ok"
+--
+stderr:
+program:1:25: The value must be accepted by `String`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'const #ident("my int") = Int; const from = String; fn f() :: #ident("my int") => 1; fn g() :: from => "ok"; [f(), g()]'
+[1,"ok"]
+--
+
+#
+# AST representation: `Function` keeps `resultType` as a `VarRef`, and `fval1:`
+# ASTs execute and validate `resultType` (rejecting non-`VarRef` and typed
+# constructors).
+#
+
+$ flan --debug-ast --eval '(fn (x :: Int) :: String => x.toString())'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Function@1 {
+    args: [
+      #core.flan.ast.Arg@1 {
+        kind: @required,
+        name: @x,
+        span: {
+          length: 8,
+          start: 5
+        },
+        type: #core.flan.ast.VarRef@1 {
+          name: @Int,
+          span: {
+            length: 3,
+            start: 10
+          }
+        }
+      }
+    ],
+    expr: #core.flan.ast.Call@1 {
+      message: #core.flan.ast.Message@1 {
+        args: [],
+        name: @toString
+      },
+      span: {
+        length: 12,
+        start: 28
+      },
+      target: #core.flan.ast.VarRef@1 {
+        name: @x,
+        span: {
+          length: 1,
+          start: 28
+        }
+      }
+    },
+    resultType: #core.flan.ast.VarRef@1 {
+      name: @String,
+      span: {
+        length: 6,
+        start: 18
+      }
+    },
+    span: {
+      length: 39,
+      start: 1
+    }
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Int,
+          name: @Int
+        },
+        {
+          key: @String,
+          name: @String
+        }
+      ],
+      source: "core:base"
+    }
+  ],
+  span: {
+    length: 39,
+    path: "program",
+    start: 1
+  }
+}
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 7 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }'
+7
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: "no" } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }'
+--
+stderr:
+The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Block@1 { statements: [] } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }'
+--
+stderr:
+Cannot use an expression which produces `void` as the result of this function.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.Literal@1 { value: 1 }, expr: #core.flan.ast.Literal@1 { value: 1 } } }'
+--
+stderr:
+program: At `body.resultType`: Expected a `VarRef`; got a `Literal`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Block@1 { statements: [] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } } } }'
+--
+stderr:
+program: At `body.instanceConstructor.resultType`: Expected no such field (a constructor has no result type); got a value of class `Pickle`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Block@1 { statements: [] } } } }'
+--
+stderr:
+program: At `body.staticConstructor.resultType`: Expected no such field (a static constructor has no result type); got a value of class `Pickle`.
+--
+exit 1
+
+#
+# Syntax errors: compound types, namespace references, literals, reserved
+# words, and missing types.
+#
+
+$ fvi --no-read 'fn f() :: Int | String => 1'
+--
+stderr:
+program:1:15: Unexpected token `|`; expected `{` or `=>`.
+--
+exit 2
+
+$ flan --eval 'import b from core:base; fn f() :: b.Int => 1'
+--
+stderr:
+program:1:37: Unexpected token `.`; expected `{` or `=>`.
+--
+exit 1
+
+$ fvi --no-read 'fn f() :: 1 => 1'
+--
+stderr:
+program:1:11: Unexpected token `1`; expected an identifier.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: true => 1'
+--
+stderr:
+program:1:11: Cannot use `true` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: => 1'
+--
+stderr:
+program:1:11: Unexpected token `=>`; expected an identifier.
+--
+exit 2

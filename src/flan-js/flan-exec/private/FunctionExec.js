@@ -144,6 +144,13 @@ export class FunctionExec {
   #argChecks;
 
   /**
+   * @type {?ExpressionExec} The translated result type predicate reference
+   * (resolved in the scope around the function), or `null` when the function
+   * has no result type annotation.
+   */
+  #resultType;
+
+  /**
    * Constructs an instance.
    *
    * @param {?string} name The function's name, or `null` for none.
@@ -160,9 +167,12 @@ export class FunctionExec {
    * @param {?ReadonlyArray<ArgTypeCheck>} [argChecks] Argument type checks in
    *   declaration order, or `null` (the default) when no argument has a type
    *   annotation.
+   * @param {?ExpressionExec} [resultType] Translated result type predicate
+   *   reference, or `null` (the default) when the function has none.
    */
   constructor(name, argLayout, frameSize, captureSpecs, expr, span,
-      selfCaptureSlot = -1, resultOpt = true, argChecks = null) {
+      selfCaptureSlot = -1, resultOpt = true, argChecks = null,
+      resultType = null) {
     this.#name            = name;
     this.#requiredCount   = argLayout.requiredCount;
     this.#requiredSlots   = (argLayout.requiredSlots === null)
@@ -194,6 +204,7 @@ export class FunctionExec {
     this.#argChecks       = (argChecks === null)
       ? null
       : Object.freeze(argChecks.map((c) => Object.freeze({ ...c })));
+    this.#resultType      = resultType;
     Object.freeze(this);
   }
 
@@ -261,7 +272,7 @@ export class FunctionExec {
 
     let body;
 
-    if (this.#frameSize === 0) {
+    if ((this.#frameSize === 0) && (this.#resultType === null)) {
       const callFrame = new ExecFrame(
         /** @type {Array<*>} */ (/** @type {*} */ (ExecFrame.EMPTY)),
         captures, iotaFactory);
@@ -290,7 +301,7 @@ export class FunctionExec {
           state.callSite = callSite;
         }
       };
-    } else if (this.#argChecks === null) {
+    } else if ((this.#argChecks === null) && (this.#resultType === null)) {
       body = (/** @type {Array<*>} */ ...args) => {
         const locals = new Array(this.#frameSize);
 
@@ -380,6 +391,30 @@ export class FunctionExec {
           state.callSite = callSite;
         }
       };
+    } else if (this.#frameSize === 0) {
+      // Zero-local function with a result type (`#argChecks` is always `null`
+      // when `#frameSize === 0`).
+      const callFrame = new ExecFrame(
+        /** @type {Array<*>} */ (/** @type {*} */ (ExecFrame.EMPTY)),
+        captures, iotaFactory);
+
+      body = () => {
+        const state    = Frames.state;
+        const caller   = state.top;
+        const callSite = state.callSite;
+
+        state.top = { name: this.#name, callSite, caller, iotaFactory };
+
+        try {
+          return this.#checkResult(callFrame,
+            this.#expr.evaluateElseNull(callFrame));
+        } catch (e) {
+          throw ErrorValues.carrierOf(e, iotaFactory, this.#unlocated);
+        } finally {
+          state.top      = caller;
+          state.callSite = callSite;
+        }
+      };
     } else {
       body = (/** @type {Array<*>} */ ...args) => {
         const locals = new Array(this.#frameSize);
@@ -388,7 +423,9 @@ export class FunctionExec {
 
         const callFrame = new ExecFrame(locals, captures, iotaFactory);
 
-        this.#checkArgs(callFrame);
+        if (this.#argChecks !== null) {
+          this.#checkArgs(callFrame);
+        }
 
         const state    = Frames.state;
         const caller   = state.top;
@@ -398,6 +435,10 @@ export class FunctionExec {
 
         try {
           const result = this.#expr.evaluateElseNull(callFrame);
+
+          if (this.#resultType !== null) {
+            return this.#checkResult(callFrame, result);
+          }
 
           if ((result === null) && !this.#resultOpt) {
             throw FlanRuntimeError.withSpan(
@@ -528,6 +569,61 @@ export class FunctionExec {
 
       method.call(predicate, value);
     }
+  }
+
+  /**
+   * Checks a call's result against the function's result type predicate, and
+   * returns the result. Runs inside this function's activation frame so a
+   * failing check is located at the result type annotation inside this
+   * function.
+   *
+   * @param {ExecFrame} callFrame The activation frame.
+   * @param {?BaseFabricValue} result The value the body produced, or `null`
+   *   for `void`.
+   * @returns {BaseFabricValue} The accepted result.
+   */
+  #checkResult(callFrame, result) {
+    const type     = /** @type {ExpressionExec} */ (this.#resultType);
+    const typeSpan = type.span;
+
+    if (result === null) {
+      throw FlanRuntimeError.withSpan(
+        FlanRuntimeError.voidFor(FunctionExec.#RESULT_USE),
+        typeSpan ?? this.#expr.span);
+    }
+
+    const predicate = type.evaluateElseNull(callFrame);
+
+    if (predicate === null) {
+      throw FlanRuntimeError.withSpan(
+        FlanRuntimeError.voidFor(FunctionExec.#PREDICATE_USE),
+        typeSpan);
+    }
+
+    // Fast path for a class (built-in or user-defined): `Class.assertAccepts`
+    // cannot be overridden, so `isInstance` agrees with `assertAccepts` and
+    // throws the same `NotAccepted` error directly.
+    if (predicate instanceof FabricClass) {
+      if (!predicate.isInstance(result)) {
+        throw FlanRuntimeError.withSpan(
+          FlanRuntimeError.notAccepted(
+            predicate.classNameString, result.className),
+          typeSpan);
+      }
+
+      return result;
+    }
+
+    try {
+      const method = FunctionExec.#ASSERT_ACCEPTS.methodFor(predicate, 1);
+
+      Frames.state.callSite = typeSpan;
+      method.call(predicate, result);
+    } catch (e) {
+      throw FlanRuntimeError.withSpan(e, typeSpan);
+    }
+
+    return result;
   }
 
   //

@@ -546,8 +546,9 @@ keyword:
   an `Import`, or a `Program` where an expression must be (a `Program`
   stands only at the root); also ``Expected an expression or a `VarSet`;
   ...`` for a block's statement, ``Expected a `VarDef`; ...`` for one of its
-  `vars`, ``Expected a `VarRef`; ...`` for an `Arg`'s `type`, and ``Expected an
-  `Import`; ...`` for one of a program's `imports`.
+  `vars`, ``Expected a `VarRef`; ...`` for an `Arg`'s `type` or a
+  `Function`'s `resultType`, and ``Expected an `Import`; ...`` for one of a
+  program's `imports`.
 * ``Expected a `Program`; got a `<type>`.`` -- a root which is not a
   `Program`, where a program to run must be one (a bare `Block`, say).
 * ``Expected a `Function` with a `name`; got one without.`` -- one of a
