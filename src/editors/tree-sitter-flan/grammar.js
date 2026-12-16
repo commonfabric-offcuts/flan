@@ -206,6 +206,7 @@ module.exports = grammar({
           field('kind', 'let'),
           optional(field('optional', $.optional_marker)),
           field('name', $._name),
+          optional(field('type', $.type_annotation)),
           optional(seq(
             '=',
             field('value', $._expression),

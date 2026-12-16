@@ -29,7 +29,7 @@ import { AstPayload } from '#p/AstPayload';
  * As a value, it is the pickle
  * `core.flan.ast.VarDef@1 { name, type?, expr, opt?, mutable?, unused?, doc? }`
  * (see the manual's page on Flan AST types), whose `name` is a `symbol`,
- * whose `type`, a `VarRef`, is there only when a `const` carries a type
+ * whose `type`, a `VarRef`, is there only when the declaration carries a type
  * annotation, whose `opt`, `mutable`, and `unused`, each the `boolean` `true`,
  * are there only for an optional declaration, a mutable one, and one marked
  * unused, and whose `doc`, a `string`, is there only if it has one; the getter
@@ -77,7 +77,7 @@ export class VarDef extends FabricPickle {
    * @param {boolean} [unused] Whether the declaration is marked unused
    *   (`false` by default).
    * @param {?VarRef} [type] The type annotation (`VarRef`), or `null` (the
-   *   default) for none; not allowed on a mutable (`let`) declaration yet.
+   *   default) for none.
    */
   constructor(name, expr, span = null, opt = false, mutable = false,
       doc = null, unused = false, type = null) {
@@ -97,8 +97,6 @@ export class VarDef extends FabricPickle {
         && (!(type instanceof FabricPickle)
           || (/** @type {*} */ (type).kind !== 'varRef'))) {
       throw FlanArgError.mustBe('type', 'VarRef|null');
-    } else if (mutable && (type !== null)) {
-      throw FlanArgError.mustBe('type', 'null on a mutable `VarDef`');
     }
 
     const theSpan = AstPayload.spanOf(span);

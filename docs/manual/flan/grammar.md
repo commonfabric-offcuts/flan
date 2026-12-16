@@ -49,7 +49,7 @@ topLevelProgram ::= (import ";")* statement (";" statement)* ";"?
 module         ::= (import ";")* moduleStmt (";" moduleStmt)* ";"?
                  | (import (";" import)* ";"?)?
 moduleStmt     ::= statement
-                 | "export" ("const" "?"? name "=" expression
+                 | "export" ("const" "?"? name declType? "=" expression
                    | functionStmt | classStmt)
 import         ::= "import" "{" binding ("," binding)* "}" "from" source
                  | "import" name "from" source
@@ -59,8 +59,8 @@ statement      ::= declaration | assignment | functionStmt | classStmt
                  | "unused" (declaration | functionStmt | classStmt)
                  | expression
 declaration    ::= "const" "?"? name declType? "=" expression
-                 | "let" "?"? name "=" expression
-                 | "let" "?" name
+                 | "let" "?"? name declType? "=" expression
+                 | "let" "?" name declType?
 assignment     ::= name "=" (expression | "?" operand)
                  | name compoundOp expression
 compoundOp     ::= "+=" | "-=" | "*=" | "/=" | "%=" | "**=" | "<<=" | ">>="
@@ -260,9 +260,10 @@ states.
 
 An `argType` gives a declared argument its
 [argument type](./functions.md#argument-types) (a `name`, never `void`), a
-`declType` gives a [`const` declaration](./declarations.md#const-declarations)
-its type (a `name`, never `void`, on the same line as the name and `=`; `let`
-declarations and class variables do not yet take a type), and a `resultType`
+`declType` gives a [`const`](./declarations.md#const-declarations) or
+[`let`](./declarations.md#let-declarations-and-assignments) declaration its
+type (a `name`, never `void`, on the same line as the name and `=`; class
+variables do not yet take a type), and a `resultType`
 gives a function, method, or helper function its
 [result type](./functions.md#result-types) (a `constructor` takes none; a
 `:: void` function takes a `block` body with no result expression and no

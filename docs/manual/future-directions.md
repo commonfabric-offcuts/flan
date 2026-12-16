@@ -461,15 +461,16 @@ Open: which capabilities have narrowed forms, and which; what a revoked
 forwarder gives; and what a log records (a vat's children included or
 not), how it is written, and how a replay supplies a capability's results.
 
-## Type annotations beyond bare argument, result, and `const` names
+## Type annotations beyond bare argument, result, and declaration names
 
 Today [argument types](./flan/functions.md#argument-types) and
-[`const` declarations](./flan/declarations.md#const-declarations) take a bare
-type-predicate name after `::`, and
+[`const`](./flan/declarations.md#const-declarations) and
+[`let`](./flan/declarations.md#let-declarations-and-assignments) declarations
+take a bare type-predicate name after `::`, and
 [result types](./flan/functions.md#result-types) take a bare type-predicate
 name or `void` (`fn f(x :: Int, - :: String, from: ?start :: Int, ...xs ::
 Array, ...: opts :: Record) :: Int => x`, `fn log(x :: String) :: void { ... }`,
-`const n :: Int = 1`).
+`const n :: Int = 1`, `let ?s :: String`).
 The rest of the manual's [type
 notation](../development/documentation-guidelines.md#form) is documentation
 notation, not Flan syntax:
@@ -477,14 +478,14 @@ notation, not Flan syntax:
 * **Type expressions**: literal types (`true`, `@light`), unions (`Int |
   String`, `Int | void`), array element types (`[...Int]`), namespace
   references (`base.Int`), and other compound type-predicate expressions.
-* **Other positions**: `let` declarations (`let x :: Int = 1`), class member
-  variables (`const` and `let`, instance and static), and catch names.
+* **Other positions**: class member variables (`const` and `let`, instance
+  and static) and catch names.
 
 The reason to build this in steps: checking bare names on arguments, results,
-and `const` declarations (and `:: void` at parse time on results) exercises
-the [type-predicate protocol](./runtime/class.md#methods) and the AST and
-error design without committing yet to type-expression syntax or how compound
-predicates are constructed and cached.
+and `const`/`let` declarations (and `:: void` at parse time on results)
+exercises the [type-predicate protocol](./runtime/class.md#methods) and the
+AST and error design without committing yet to type-expression syntax or how
+compound predicates are constructed and cached.
 
 Decided so far: every value type annotation checks its value through the
 type-predicate protocol (`.accepts()` and `.assertAccepts()`), `:: void` on

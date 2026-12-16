@@ -8,6 +8,7 @@ import { Variable } from '#p/Variable';
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 /** @typedef {import('#p/LexicalScope').SlotRef} SlotRef */
+/** @typedef {import('#p/TypedVariable').TypedVariable} TypedVariable */
 
 /**
  * The executable form of a `VarSet`: what evaluating an assignment does,
@@ -24,7 +25,8 @@ export class VarSetExec {
   #name;
 
   /**
-   * @type {'localValue'|'localCell'|'captureCell'|'external'|'notMutable'}
+   * @type {'localValue'|'localCell'|'typedLocalCell'|'captureCell'
+   *   |'typedCaptureCell'|'external'|'notMutable'}
    * How the target binding is written.
    */
   #kind;
@@ -86,9 +88,9 @@ export class VarSetExec {
     } else if (slotRef.kind === 'localValue') {
       this.#kind = 'localValue';
     } else if (slotRef.kind === 'localCell') {
-      this.#kind = 'localCell';
+      this.#kind = slotRef.typed ? 'typedLocalCell' : 'localCell';
     } else if (slotRef.kind === 'captureCell') {
-      this.#kind = 'captureCell';
+      this.#kind = slotRef.typed ? 'typedCaptureCell' : 'captureCell';
     } else {
       throw FlanInternalError.unexpectedState(
         `mutable binding \`${name}\` resolved to slot kind `
@@ -133,8 +135,18 @@ export class VarSetExec {
           break;
         }
 
+        case 'typedLocalCell': {
+          this.#assignTypedCell(frame.locals[this.#slot], frame);
+          break;
+        }
+
         case 'captureCell': {
           this.#assignCell(frame.captures[this.#slot], frame);
+          break;
+        }
+
+        case 'typedCaptureCell': {
+          this.#assignTypedCell(frame.captures[this.#slot], frame);
           break;
         }
 
@@ -175,7 +187,8 @@ export class VarSetExec {
   }
 
   /**
-   * Evaluates the expression and assigns it to a {@link Variable} cell.
+   * Evaluates the expression and assigns it to an untyped {@link Variable}
+   * cell.
    *
    * @param {Variable} variable The cell.
    * @param {ExecFrame} frame The activation frame.
@@ -188,6 +201,27 @@ export class VarSetExec {
 
       variable.value = Evaluation.valueOf(this.#expr, frame, use);
     }
+  }
+
+  /**
+   * Evaluates the expression and assigns it through a {@link TypedVariable}
+   * cell's checking store.
+   *
+   * @param {TypedVariable} variable The typed cell.
+   * @param {ExecFrame} frame The activation frame.
+   */
+  #assignTypedCell(variable, frame) {
+    let value;
+
+    if (this.#opt && variable.opt) {
+      value = this.#expr.evaluateElseNull(frame);
+    } else {
+      const use = this.#opt ? VarSetExec.#NOT_OPT_USE : this.#use;
+
+      value = Evaluation.valueOf(this.#expr, frame, use);
+    }
+
+    variable.setChecked(value, this.#span);
   }
 
   //

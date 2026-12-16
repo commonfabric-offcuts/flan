@@ -52,19 +52,23 @@ one expression is wanted.
   [type annotation](#type-annotations) after its name:
   <code>:: <i>name</i></code>, naming a
   [type predicate](../runtime/class.md#methods) (any class, or any value with
-  an `.assertAccepts()` method). After the expression is evaluated and before
-  the name is bound, the value is checked by calling
-  <code><i>Type</i>.assertAccepts(<i>value</i>)</code>. On an optional
-  declaration (`const ?x :: T = e`), a `void` result skips the check, as an
-  omitted [optional argument](./functions.md#argument-types) does. A failed
+  an `.assertAccepts()` method). When the declaration runs, the type is
+  evaluated first, just before the initializer: an unbound name or a type
+  that produces `void` fails right there at the type annotation (even on
+  `const ?x :: T = void` and before the initializer runs). After the
+  initializer is evaluated and before the name is bound, its value is checked
+  by calling <code><i>Type</i>.assertAccepts(<i>value</i>)</code>. On an
+  optional declaration (`const ?x :: T = e`), a `void` initializer skips the
+  check, as an omitted [optional argument](./functions.md#argument-types)
+  does, so a type whose value is not a predicate (such as `const bad = 42;
+  const ?x :: bad = void`) is found only when a value is checked. A failed
   check throws whatever `.assertAccepts()` throws (for a class, `NotAccepted`),
   located at the type annotation; a declaration marked `unused` is still
   checked. The type's name resolves in the same scope as the expression, so
   the declared name itself is not available there (`const T :: T = ...` is the
   same own-declaration error as using `T` in its initializer). Writing
   `:: void` on a declaration is a syntax error (a declaration binds a value),
-  and type annotations on `let` declarations and class member
-  variables are not yet supported.
+  and type annotations on class member variables are not yet supported.
 * **Not in its own expression or type.** The declaration's own type annotation
   and expression may not use the name it declares, by a variable or by an
   [assignment](#let-declarations-and-assignments), anywhere in it, a
@@ -142,7 +146,7 @@ program:1:25: Cannot use `T` as a type: it is a `let` variable.
 
 ### Type annotations
 
-Every name written in a type annotation (`:: Name` -- on a `const`
+Every name written in a type annotation (`:: Name` -- on a `const` or `let`
 declaration, a function or method [argument](./functions.md#argument-types),
 or a function or method [result](./functions.md#result-types)) must refer to
 an **immutable binding**:
@@ -170,8 +174,11 @@ expressions.
 
 <pre>
 let <i>name</i> = <i>expression</i>
+let <i>name</i> :: <i>Type</i> = <i>expression</i>
 let ?<i>name</i> = <i>expression</i>
+let ?<i>name</i> :: <i>Type</i> = <i>expression</i>
 let ?<i>name</i>
+let ?<i>name</i> :: <i>Type</i>
 <i>name</i> = <i>expression</i>
 <i>name</i> = ?<i>operand</i>
 <i>name</i> <i>op</i>= <i>expression</i>
@@ -181,6 +188,27 @@ let ?<i>name</i>
   but for the word, with the same rules for its name, its expression, its
   scope, and declaring a name once per sequence or block. What it binds the
   name to is a variable holding the expression's value.
+* **Type annotation.** A `let` declaration (`let x :: T = e`,
+  `let ?x :: T = e`, or `let ?x :: T`, including `unused`) may carry a
+  [type annotation](#type-annotations) after its name:
+  <code>:: <i>name</i></code>, naming an immutable binding whose value is a
+  [type predicate](../runtime/class.md#methods). When the declaration runs,
+  the type is evaluated once, just before the initializer is evaluated (even
+  for `let ?x :: T` with no initializer): an unbound name or a type that
+  produces `void` fails right there, at the type annotation, whereas a type
+  that evaluates to a non-predicate value (such as `const five = 5;
+  let ?x :: five`) is found only when a value is first checked. Then the
+  initializer's value -- and every later assignment to the variable, whether
+  plain (`x = e`), compound (`x += e` and the rest, checking the new value),
+  optional (`x = ?operand`), or from inside a closure -- is checked by calling
+  <code><i>Type</i>.assertAccepts(<i>value</i>)</code>. On an optional
+  variable (`let ?x :: T`), `void` skips the check both at the declaration
+  and at an optional assignment (`x = ?operand`). A failed check throws
+  whatever `.assertAccepts()` throws (for a class, `NotAccepted`), located
+  at the type annotation for the declaration and at the assignment for an
+  assignment, leaving the variable's previous value unchanged. As for
+  `const`, `:: void` is a syntax error, and class member variables do not yet
+  take a type annotation.
 * **An assignment** is the variable's name (an identifier, or
   <code>#ident("<i>name</i>")</code>), an `=`, and an expression, to the end of
   the statement. It evaluates the expression and gives the variable its value,
@@ -278,6 +306,24 @@ while (i < xs.length) {
 
 $ flan --eval 'const c = 1; c = 2'
 program:1:14: Cannot bind `const c`.
+
+$ flan --eval 'let n :: Int = 1
+n += 4
+=> n'
+5
+
+$ flan --eval 'let ?s :: String
+s = "ok"
+const a = s
+s = ?void
+=> [a, s?]'
+[
+  "ok",
+  false
+]
+
+$ flan --eval 'let n :: Int = 1; n = "no"; => n'
+program:1:19-26: The value must be accepted by `Int`; got a value of class `String`.
 ```
 
 ## Unused bindings
@@ -383,16 +429,13 @@ are reported.
 * ``Cannot declare `<name>` without a value: only `let ?<name>` may omit
   it.`` -- A `let` declaration with no `=` and expression, of a name not
   marked with `?`. Located at the name.
-* ``Cannot put a type on a `let` declaration yet.`` -- A `::` type annotation
-  on a `let` declaration (`let x :: Int = 1`, `let ?x :: Int`), which is not
-  yet supported. Located at `::`.
 * ``Cannot use `<name>` in its own declaration.`` -- A use of the name a
   `const` or `let` declaration declares in the declaration's own type
   annotation or expression (see [`const` declarations](#const-declarations)):
   a variable, or an assignment. Located at the variable, or at the
   assignment's name.
-* ``Cannot use `void` as a declaration type.`` -- `:: void` on a `const`
-  declaration (`const x :: void = 1`, `const ?x :: void = void`). Located at
+* ``Cannot use `void` as a declaration type.`` -- `:: void` on a `const` or
+  `let` declaration (`const x :: void = 1`, `let ?x :: void`). Located at
   `void`.
 * ``Cannot use `<op>` in an expression.`` -- An `=`, or a compound
   assignment operator such as `+=` (_op_), inside an expression: an

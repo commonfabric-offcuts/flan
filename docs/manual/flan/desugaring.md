@@ -332,27 +332,38 @@ with no runtime check and no extra cost.
 
 ## Declaration types
 
-A type annotation on a [`const` declaration](./declarations.md#const-declarations)
-stays on its [`VarDef`](./ast/VarDefAst.md) node as `type` (a `VarRef`) rather
-than being rewritten away at parse time. When the declaration runs, it
-evaluates its initializer, checks the value against the type predicate
-(skipping `void` on `const ?x`), and then binds the name:
+A type annotation on a [`const`](./declarations.md#const-declarations) or
+[`let`](./declarations.md#let-declarations-and-assignments) declaration stays
+on its [`VarDef`](./ast/VarDefAst.md) node as `type` (a `VarRef`) rather than
+being rewritten away at parse time. When the declaration runs, it evaluates its type once just before its
+initializer (failing at the type annotation if the name is unbound or produces
+`void`), checks the initializer's value against the type predicate (skipping
+`void` on `const ?x` or `let ?x`), and then binds the name:
 
 ```scala
 const x :: Int = expr          means
-const x = { const v = expr; Int.assertAccepts(v); => v }
+const x = { const T = Int; const v = expr; T.assertAccepts(v); => v }
 
 const ?y :: String = expr      means
-const ?y = { const ?v = expr; if (v?) { String.assertAccepts(v) }; => ?v }
+const ?y = { const T = String; const ?v = expr; if (v?) { T.assertAccepts(v) }; => ?v }
 ```
+
+For a typed `let` declaration (`let x :: T = expr`, `let ?x :: T = expr`, or
+`let ?x :: T`, whose initializer is the empty block producing `void`), the type
+is evaluated once when the declaration runs, just before the initializer, and
+every write to the variable -- the initializer's value and every later
+[`VarSet`](./ast/VarSetAst.md) targeting that variable (plain, compound `+=`
+and the rest, optional `x = ?operand` when non-`void`, or inside a closure) --
+is checked against it before the variable is updated.
 
 The type name resolves in the same scope as the initializer (so the declared
 name itself is not in scope there) and must refer to an
 [immutable binding](./declarations.md#type-annotations), never a `let`. A
 failed check throws whatever
 <code><i>Type</i>.assertAccepts(<i>v</i>)</code> throws, located at the type
-annotation (nothing wraps or relabels it). An unannotated `const` incurs no
-check and no extra cost.
+annotation for a declaration and at the assignment for a `VarSet` (nothing
+wraps or relabels it). An unannotated `const` or `let` (and assignments to
+an unannotated `let`) incurs no check and no extra cost.
 
 ## Errors
 

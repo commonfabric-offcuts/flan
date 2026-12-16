@@ -1267,12 +1267,6 @@ export class AstReader {
         const mutable = flag('mutable');
         const opt     = flag('opt');
 
-        if (mutable && (type !== null)) {
-          throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('type')),
-            'no such field (type annotations on `let` are not supported yet)',
-            AstReader.#got(req('type')));
-        }
-
         return VarDef.of(name, body, span, opt, mutable, doc(),
           unusedFlag('unused'), type);
       }

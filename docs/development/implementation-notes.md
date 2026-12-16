@@ -176,26 +176,52 @@ one per closure boundary: the root program or expression, each `Function`, each
 
 #### Mutable bindings (`let` cells)
 
-A mutable declaration (`let`) is stored in one of two ways, decided in the
-single translation pass by `LexicalScope` itself (with no separate AST scan):
-every block `let` starts as an unboxed local value whose `VarDefExec` and
+A mutable declaration (`let`) is stored in one of three ways, decided in the
+single translation pass by `LexicalScope` itself (with no separate AST scan).
+An untyped block `let` starts as an unboxed local value whose `VarDefExec` and
 same-boundary `VarRefExec`/`VarSetExec` nodes are tracked in the binding's
-`promotables` list until the block closes. If any nested function or class
+`promotables` list until the block closes; if any nested function or class
 resolves that binding across a closure boundary, `LexicalScope` immediately
-promotes the binding and all of its tracked nodes to `Variable` cells:
+promotes the binding and all of its tracked nodes to `Variable` cells. A typed
+`let` (`let x :: T = e`, `let ?x :: T = e`, or `let ?x :: T`) is always boxed
+in a `TypedVariable` cell from the start:
 
-* **Uncaptured `let`.** When no nested function or class resolves the variable,
-  it lives directly in `frame.locals[slot]` as a value (or `null` for `void`),
-  with no `Variable` box allocated. Reading is `frame.locals[slot]`, and
-  assigning writes `frame.locals[slot] = value`, checking optionality against
-  the `let`'s static `opt` flag.
-* **Captured `let`.** When any nested function or class resolves the variable,
-  `VarDefExec` stores `new Variable(value, opt)` in `frame.locals[slot]` each
-  time the declaration is evaluated (so a `let` inside a `while` loop still
-  mints a fresh `Variable` cell per iteration). Closures capture that
-  `Variable` reference into their flat `captures` array; reads and assignments
-  go through the cell's `.value`, so every closure sharing the variable sees
-  every assignment.
+* **Uncaptured untyped `let`.** When no nested function or class resolves the
+  variable, it lives directly in `frame.locals[slot]` as a value (or `null` for
+  `void`), with no `Variable` box allocated. Reading is `frame.locals[slot]`,
+  and assigning writes `frame.locals[slot] = value`, checking optionality
+  against the `let`'s static `opt` flag.
+* **Captured untyped `let`.** When any nested function or class resolves the
+  variable, `VarDefExec` stores `new Variable(value, opt)` in
+  `frame.locals[slot]` each time the declaration is evaluated (so a `let`
+  inside a `while` loop still mints a fresh `Variable` cell per iteration).
+  Closures capture that `Variable` reference into their flat `captures` array;
+  reads and assignments go through the cell's `.value`, so every closure
+  sharing the variable sees every assignment.
+* **Typed `let` (`TypedVariable`).** A typed `let` is always allocated as a
+  `TypedVariable` cell holding the evaluated, non-`void` type predicate
+  alongside its value, even when no closure captures it. `TypedVariable` is
+  its own class (not a subclass of `Variable`) so untyped `Variable` cells
+  stay monomorphic, external `Variable` paths cannot accept a typed cell, and
+  typed reads and writes access `#value` directly with no `super` accessor
+  overhead. When the declaration runs, `VarDefExec` evaluates the type once
+  just before the initializer (failing at the type's span if unbound or `void`)
+  and stores `new TypedVariable(predicate, value, opt, typeSpan)` in
+  `frame.locals[slot]`, checking any non-`void` initial value through the
+  cell's checking store. Any closure that references or assigns the variable
+  captures the `TypedVariable` cell itself into its flat `captures` array --
+  carrying the predicate with the variable and needing no separate capture of
+  the type's binding. Reads go through `cell.value` unchanged (`VarRefExec`),
+  direct unchecked writes via `cell.value = ...` are rejected by `TypedVariable`
+  to enforce its invariant, and `LexicalScope` marks the `SlotRef` as `typed`
+  so `VarSetExec` chooses a dedicated `typedLocalCell`/`typedCaptureCell` write
+  path that calls `cell.setChecked(value, span)`; the untyped `localValue`,
+  `localCell`, and `captureCell` write paths remain untouched and incur no
+  extra test. Class member `let` slots in `ClassExec` can build on the same
+  cell kind (sharing the `value`/`opt`/`setChecked()` interface), though they
+  will additionally need a way to set the predicate when the member's
+  declaration runs (since member slots are allocated before initializers run)
+  and to keep "not yet set" apart from "declared optional".
 
 #### Runs of functions and classes (`FuncsExec`)
 

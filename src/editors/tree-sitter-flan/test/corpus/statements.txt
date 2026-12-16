@@ -380,10 +380,45 @@ export const d :: from = 3
       value: (int_literal))))
 
 ==================
-Let type annotation is an error
-:error
+Let type annotations
 ==================
 
-let x :: Int = 1
+let a :: Int = 1
+let ?b :: String = maybe()
+let ?c :: String
+unused let d :: #ident("my int") = 2
+let e :: from = 3
 
 ---
+
+(source_file
+  (variable_declaration
+    name: (identifier)
+    type: (type_annotation
+      type: (identifier))
+    value: (int_literal))
+  (variable_declaration
+    optional: (optional_marker)
+    name: (identifier)
+    type: (type_annotation
+      type: (identifier))
+    value: (call_expression
+      function: (identifier)
+      arguments: (arguments)))
+  (variable_declaration
+    optional: (optional_marker)
+    name: (identifier)
+    type: (type_annotation
+      type: (identifier)))
+  (variable_declaration
+    name: (identifier)
+    type: (type_annotation
+      type: (ident_form
+        name: (quoted_name
+          (string_content))))
+    value: (int_literal))
+  (variable_declaration
+    name: (identifier)
+    type: (type_annotation
+      type: (contextual_identifier))
+    value: (int_literal)))

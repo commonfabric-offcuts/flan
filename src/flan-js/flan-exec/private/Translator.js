@@ -1268,19 +1268,22 @@ export class Translator {
    */
   #translateVars(vars, path, scope) {
     return vars.map((v) => {
-      const defSpan = Translator.#spanOf(v, path);
-      const inner   = defSpan?.path ?? path;
-      const expr    = this.#translateExpression(v.expr, inner, scope);
-      const type    = (v.type === null)
+      const defSpan  = Translator.#spanOf(v, path);
+      const inner    = defSpan?.path ?? path;
+      const type     = (v.type === null)
         ? null
         : this.#translateTypeRef(v.type, inner, scope, false);
-      const slotRef = scope.declareLocalRef(v.name, {
+      const expr     = this.#translateExpression(v.expr, inner, scope);
+      const typedLet = v.mutable && (type !== null);
+      const slotRef  = scope.declareLocalRef(v.name, {
+        cell:    typedLet,
         mutable: v.mutable,
         isLet:   v.mutable,
-        opt:     v.opt
+        opt:     v.opt,
+        typed:   typedLet
       });
-      const exec    = new VarDefExec(
-        slotRef.slot, expr, defSpan, v.opt, v.mutable, false, type);
+      const exec     = new VarDefExec(
+        slotRef.slot, expr, defSpan, v.opt, v.mutable, typedLet, type);
 
       if (slotRef.promotables !== null) {
         slotRef.promotables.push(exec);

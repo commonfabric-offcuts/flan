@@ -28,6 +28,7 @@
  *   mutable: boolean,
  *   isLet: boolean,
  *   opt: boolean,
+ *   typed: boolean,
  *   mayBePending: boolean,
  *   value: ?BaseFabricValue,
  *   promotables: ?Array<CellPromotable>
@@ -180,6 +181,7 @@ export class LexicalScope {
       mutable:      false,
       isLet:        false,
       opt:          false,
+      typed:        false,
       mayBePending: false,
       value,
       promotables:  null
@@ -192,8 +194,8 @@ export class LexicalScope {
    *
    * @param {string} name The name.
    * @param {{ cell?: boolean, mutable?: boolean, isLet?: boolean,
-   *   opt?: boolean, mayBePending?: boolean }} [options] Storage and
-   *   mutability properties.
+   *   opt?: boolean, typed?: boolean, mayBePending?: boolean }} [options]
+   *   Storage and mutability properties.
    * @returns {number} The allocated local slot index.
    */
   declareLocal(name, options = {}) {
@@ -210,14 +212,14 @@ export class LexicalScope {
    *
    * @param {string} name The name.
    * @param {{ cell?: boolean, mutable?: boolean, isLet?: boolean,
-   *   opt?: boolean, mayBePending?: boolean }} [options] Storage and
-   *   mutability properties.
+   *   opt?: boolean, typed?: boolean, mayBePending?: boolean }} [options]
+   *   Storage and mutability properties.
    * @returns {SlotRef} The declared local binding's slot descriptor.
    */
   declareLocalRef(name, options = {}) {
     const {
       cell = false, mutable = false, isLet = false, opt = false,
-      mayBePending = false
+      typed = false, mayBePending = false
     } = options;
     const slot = this.#nextSlot++;
 
@@ -231,6 +233,7 @@ export class LexicalScope {
       mutable,
       isLet,
       opt,
+      typed,
       mayBePending,
       value:        null,
       promotables:  (mutable && !cell) ? [] : null
@@ -330,6 +333,7 @@ export class LexicalScope {
             mutable:      true,
             isLet:        local.isLet,
             opt:          local.opt,
+            typed:        local.typed,
             mayBePending: local.mayBePending,
             value:        null,
             promotables:  null
@@ -362,6 +366,7 @@ export class LexicalScope {
         mutable:      false,
         isLet:        false,
         opt:          false,
+        typed:        false,
         mayBePending: false,
         value:        null,
         promotables:  null
@@ -424,6 +429,7 @@ export class LexicalScope {
       mutable:      outer.mutable,
       isLet:        outer.isLet,
       opt:          outer.opt,
+      typed:        outer.typed,
       mayBePending: outer.mayBePending,
       value:        null,
       promotables:  null
@@ -455,6 +461,7 @@ export class LexicalScope {
       mutable:      true,
       isLet:        false,
       opt:          true,
+      typed:        false,
       mayBePending: false,
       value:        null,
       promotables:  null
