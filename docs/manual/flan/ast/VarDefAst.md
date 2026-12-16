@@ -26,7 +26,7 @@ type VarDefAst = #core.flan.ast.VarDef@1 {
   binding never changes.
 * `opt`: `true` for an **optional**
   declaration, where `expr` may produce `void`, which binds the name to
-  `void`, as an omitted [optional parameter](../functions.md#functions) is
+  `void`, as an omitted [optional argument](../functions.md#functions) is
   bound: a reference to it then produces `void`. Without it, an `expr` which
   produces `void` is a runtime error.
 * `unused`: `true` for a declaration marked

@@ -27,11 +27,11 @@ a member whose body is a block included (`public a() { ... } public b()
   ?<i>name</i></code>, with an optional initializer, <code>=
   <i>expression</i></code>; or a mutable one, the same with `let` in place
   of `const`.
-* The **constructor**, <code>constructor(<i>params</i>) <i>block</i></code>, at
+* The **constructor**, <code>constructor(<i>args</i>) <i>block</i></code>, at
   most one; or `=>` and an expression in place of the block, as for a
   method, which is rare: the expression is evaluated for its effect, and
   its value is not used.
-* A **public method**, <code>public <i>name</i>(<i>params</i>)
+* A **public method**, <code>public <i>name</i>(<i>args</i>)
   <i>block</i></code>, or `=>` and an expression in place of the block. Its name
   is a [`memberName`](./grammar.md#productions), as a method call's is: an
   identifier, a reserved word included, or a string literal for a name which
@@ -40,7 +40,7 @@ a member whose body is a block included (`public a() { ... } public b()
   A method may be declared `final`, <code>final public <i>name</i>(...)
   ...</code>, so that no subclass defines it (see [`final`
   methods](#final-methods)).
-* A **helper function**, <code>fn <i>name</i>(<i>params</i>)
+* A **helper function**, <code>fn <i>name</i>(<i>args</i>)
   <i>block</i></code>, or `=>` and an expression in place of the block.
 * A **member class**, <code>class <i>name</i> { ... }</code>, with an
   optional `extends`, and `final` before it if no class extends it (see
@@ -49,8 +49,8 @@ a member whose body is a block included (`public a() { ... } public b()
   forms above but the constructor, after the word `static`, or a static block. A
   **static variable** is <code>static const <i>name</i></code> or <code>static
   let <i>name</i></code>, with an optional initializer, a **static method**
-  <code>static public <i>name</i>(<i>params</i>) <i>block</i></code>, a **static
-  helper function** <code>static fn <i>name</i>(<i>params</i>)
+  <code>static public <i>name</i>(<i>args</i>) <i>block</i></code>, a **static
+  helper function** <code>static fn <i>name</i>(<i>args</i>)
   <i>block</i></code>, a **static member class** <code>static class
   <i>name</i> { ... }</code>, and a **static block** <code>static {
   <i>statements</i> }</code>, any number of them (see [static
@@ -164,7 +164,7 @@ objects has the same ones, in the order declared.
 In the class's code (its constructor, its methods, and its helper
 functions, and the functions inside them), an instance variable is named by
 its bare name, and is the object's own: a method of `p` reading `x` reads
-`p`'s `x`. A name declared nearer, such as a method's parameter, hides it,
+`p`'s `x`. A name declared nearer, such as a method's argument, hides it,
 as a nearer declaration hides any variable.
 
 An initializer is an assignment of its instance variable at the start of
@@ -237,18 +237,18 @@ them all to `super(...)` after the initializers. For a class with no
 `extends`, `Object`'s construction takes none, so `new` given arguments is
 an error.
 
-A parameter of the constructor named like an instance variable **is** that
-instance variable: the argument in its place assigns it, and nothing else in the
-constructor does. `constructor(x, y) {}` makes a `Point` of its arguments.
-(CoffeeScript's class constructors have a similar form, `constructor: (@x,
-@y) ->`, which assigns a parameter straight to an instance variable.) A
-parameter named like an instance variable with an initializer assigns it twice,
-which is an error; an optional one (`?x`, or a keyword parameter `:?x`) is
-that only for an instance variable declared `const ?x`. Since the argument
-assigns the variable, the parameter is read, and is not marked
-[`unused`](./declarations.md#unused-bindings) (the variable may be: `unused
-const x`). Any other parameter is the constructor's own, as a function's is,
-and no other declaration in the constructor has an instance variable's name.
+An argument of the constructor named like an instance variable **is** that
+instance variable: the value passed in its place binds it, and nothing else
+in the constructor does. `constructor(x, y) {}` makes a `Point` of its
+arguments. (CoffeeScript's class constructors have a similar form,
+`constructor: (@x, @y) ->`, which assigns an argument straight to an instance
+variable.) An argument named like an instance variable with an initializer
+binds it twice, which is an error; an optional one (`?x`, or a keyword
+argument `:?x`) is that only for an instance variable declared `const ?x`.
+Since the value passed binds the variable, the argument is read, and is not
+marked [`unused`](./declarations.md#unused-bindings) (the variable may be:
+`unused const x`). Any other argument is the constructor's own, as a function's
+is, and no other declaration in the constructor has an instance variable's name.
 
 The constructor's body assigns each other instance variable without an
 initializer, <code><i>name</i> = <i>expression</i></code>, exactly once on
@@ -288,9 +288,9 @@ value is ready. The rules, and why the error is not catchable, are on the
 
 ## Methods
 
-A public method, <code>public <i>name</i>(<i>params</i>) <i>body</i></code>, is
+A public method, <code>public <i>name</i>(<i>args</i>) <i>body</i></code>, is
 what the class's objects answer to by name: `p.plus(q)` calls `p`'s `plus`. Its
-parameters and body are a function's; in its body, the object's instance
+arguments and body are a function's; in its body, the object's instance
 variables and helper functions are in scope by name, and `this` is the object. A
 method's name is not a variable: inside the class, a method is called on `this`,
 `this.plus(q)`, or on another object.
@@ -314,7 +314,7 @@ A method may be named by a string literal, as a method call may name one
 defines the methods the other forms call, under the names those forms use:
 
 * A **getter**, a method named <code>get <i>name</i></code>: `p.size` calls
-  `p`'s method `get size`, as for any value. A getter takes no parameters, since
+  `p`'s method `get size`, as for any value. A getter takes no arguments, since
   a getter call passes none.
 * An **operator's method**, named <code>op <i>operator</i></code>, which the
   operator calls on its left (or only) operand, as for any value: `op +`, `op
@@ -323,8 +323,8 @@ defines the methods the other forms call, under the names those forms use:
   `op [..!]` for the slice forms, `op ()` for a call of the object, and
   `op as` for the value's side of
   [`as`](./operators.md#the-coercion-operator-as). Where the operator passes
-  a fixed number of arguments, the method takes that many positional
-  parameters: one for a binary operator and for `op as`, none for `op !` and
+  a fixed number of arguments, the method declares that many positional
+  arguments: one for a binary operator and for `op as`, none for `op !` and
   `op ~`, and none or one for `op +` and `op -`, which are both prefix and
   binary operators.
 
@@ -364,7 +364,7 @@ member class's.
 
 ### Final methods
 
-A method declared `final`, <code>final public <i>name</i>(<i>params</i>)
+A method declared `final`, <code>final public <i>name</i>(<i>args</i>)
 <i>body</i></code>, is one which no class under its class defines: a
 subclass inherits it, and may not replace it. A static method may be
 declared so too, <code>static final public <i>name</i>(...) ...</code>, and
@@ -387,7 +387,7 @@ class B extends A {}
 
 ## Helper functions
 
-A helper function, <code>fn <i>name</i>(<i>params</i>) <i>body</i></code>, is a
+A helper function, <code>fn <i>name</i>(<i>args</i>) <i>body</i></code>, is a
 function of the class's code: its constructor, methods, and helper functions
 call it by name. It is made for each object, as its methods are, with the
 object's instance variables, its other helper functions, and `this` in scope,
@@ -628,7 +628,7 @@ defined.
 
 ### Static methods
 
-A static method, <code>static public <i>name</i>(<i>params</i>)
+A static method, <code>static public <i>name</i>(<i>args</i>)
 <i>body</i></code>, is a method of the class: `Point.origin()` calls `Point`'s
 `origin`. Its name is an identifier or a string literal, as a method's is, so
 that a class defines a getter of its own (`static public "get count"()`, which
@@ -656,7 +656,7 @@ $ flan --eval 'class Celsius {
 
 ### Static helper functions
 
-A static helper function, <code>static fn <i>name</i>(<i>params</i>)
+A static helper function, <code>static fn <i>name</i>(<i>args</i>)
 <i>body</i></code>, is a function of the class's static code, made once, with
 the class as `this` and the static variables in scope, as a helper function is
 made for each object with the object's. It is a function like any other.
@@ -953,7 +953,7 @@ class P {}
 <code>new <i>class</i>(<i>args</i>)</code> calls the class's `op new` (its
 metaclass's method, which the class defines with its constructor), which makes a
 fresh object with an `iota` of its own named the class's name, assigns its
-instance variables (by the constructor's parameters, then the initializers, then
+instance variables (by the constructor's arguments, then the initializers, then
 the rest of the constructor), and gives it. A class with no constructor takes no
 arguments.
 
@@ -1019,8 +1019,8 @@ FVAL1 and FVJ1 write no object, and so none of a class's.
 A [doc comment](./doc-comments.md) may stand before a class statement where
 it may stand before a function statement, and in a class's body, before an
 instance or static variable, a method or static method, or a helper or static
-helper function (before its `static`), and before a parameter of the
-constructor, a method, or a function, as before any function's parameter.
+helper function (before its `static`), and before an argument of the
+constructor, a method, or a function, as before any function's argument.
 None stands before the constructor itself, or before a static block.
 
 ```scala
@@ -1062,7 +1062,7 @@ nothing to run. An AST read as data (with the `flanCode` format's [AST
 reading](./ast/from-data.md)) is checked for the rules above as a program's
 text is, each broken rule an error at its path, except the rule that an
 initializer uses no instance variable which the constructor assigns: the AST
-has no initializers as such, and its constructor's parameters are bound before
+has no initializers as such, and its constructor's arguments are bound before
 its body's statements.
 
 ## Errors
@@ -1119,9 +1119,9 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   instance variable and a helper function or member class, or two helper
   functions or member classes, of one name; or a class's name declared
   twice in its scope. Located at the second.
-* ``Cannot assign to parameter `<name>`.`` -- an assignment in the
-  constructor to a parameter which is an instance variable (which the
-  argument has assigned).
+* ``Cannot bind argument `<name>`.`` -- an assignment in the
+  constructor to an argument which is an instance variable (which the value
+  passed has bound).
 * ``Cannot define method `<name>` twice.``, ``Cannot name method `<name>`
   like an instance variable.``, ``Cannot define method `<name>`: every
   object has a method of that name.``, and ``Cannot name helper function
@@ -1129,29 +1129,29 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   method's, a helper function's, or a member class's name. Located at the method or function. A name which is not
   an identifier is written as the string literal that names it
   (``Cannot define method `"get class"`: …``).
-* ``Cannot define getter `<name>` with parameters: a getter call passes
+* ``Cannot define getter `<name>` with arguments: a getter call passes
   none.``, ``Cannot define method `<name>`: it is a class's own method, not
   an object's.`` (`op new`, `op instanceof from`, `op as from`), ``Cannot
   define method `<name>`: no operator a class may define for its objects
-  calls it.``, and ``Cannot define method `<name>` with these parameters:
+  calls it.``, and ``Cannot define method `<name>` with these arguments:
   its operator passes <count>.`` -- a method named for a getter or an
   operator (see [getters and
   operators](#getters-and-operators)) which breaks that kind's
   rules. Located at the method.
 * ``Cannot use `<name>` in an instance variable's initializer: the
-  constructor has a parameter of that name.`` (or ``in member class
+  constructor declares an argument of that name.`` (or ``in member class
   `<class>` ``) -- an initializer's use, or a use in a member class's code,
-  of a name which a parameter of the constructor declares and which is not
+  of a name which the constructor declares as an argument and which is not
   an instance variable (the initializer, or the member class's making, is an
   assignment at the start of the constructor's body, where the name would
-  refer to the parameter). Located at the use.
+  refer to the argument). Located at the use.
 * ``Cannot use instance variable `<name>` in an initializer: only the
   constructor assigns it.`` -- an initializer's use (directly, or in a
-  function inside it) of an instance variable which a parameter of the
+  function inside it) of an instance variable which an argument of the
   constructor assigns. An initializer uses only the instance variables
   whose initializers come before it in the text. A rule of the text alone:
   an AST read as data may have the assignment an initializer becomes use
-  such a variable, since the constructor's parameters are bound before its
+  such a variable, since the constructor's arguments are bound before its
   body's statements. Located at the use.
 * ``Cannot use instance variable `<name>` as member class `<class>` is
   made: only the constructor assigns it.`` -- the same, of what runs as a
@@ -1165,18 +1165,18 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   or a helper function. Located at the assignment.
 * ``Instance variable `<name>` has no initializer, and no constructor
   assigns it.`` -- an instance variable without an initializer which no
-  parameter or assignment of the constructor assigns, or a class with no
+  argument or assignment of the constructor assigns, or a class with no
   constructor. Located at the variable.
-* ``Cannot bind instance variable `<name>` to an optional parameter:
-  declare it `const ?<name>`.`` -- a constructor's optional parameter
+* ``Cannot bind instance variable `<name>` to an optional argument:
+  declare it `const ?<name>`.`` -- a constructor's optional argument
   named like an instance variable which may not hold `void`. Located at
-  the parameter.
+  the argument.
 * ``Cannot declare `<name>` in the constructor: it is an instance
   variable's name.`` -- a declaration in the constructor (a `const`, a
   `let`, or a function statement) of an instance variable's name.
 * ``Cannot assign instance variable `<name>` twice.`` -- an assignment in
   the constructor (an initializer included) of a `const` instance variable
-  which its parameter, its initializer, or an assignment before it (on some
+  which its argument, its initializer, or an assignment before it (on some
   path) has assigned. Located at the assignment.
 * ``Cannot assign instance variable `<name>` here: a constructor assigns
   one only in a statement of its body, or of a block of an `if` there.``
@@ -1187,7 +1187,7 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   constructor.`` -- a path through the constructor which reaches its end
   without assigning it. Located at the constructor.
 * ``Cannot declare `<name>` in the constructor: it is a member class's
-  name.`` -- a parameter or declaration of the constructor named like a
+  name.`` -- an argument or declaration of the constructor named like a
   member class. And, of an AST read as data only: ``Cannot assign member
   class `<name>` anything but a class.``, ``Cannot make member class
   `<name>` twice.``, ``Member class `<name>` is not made by the

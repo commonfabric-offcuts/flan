@@ -196,12 +196,12 @@ $ fvi --no-read --load-from=later.flan --write-format=compact
 --
 
 # A member class is made in the constructor's scope, so no name in its code
-# may be a parameter of the `constructor` (as for an initializer).
+# may be an argument of the `constructor` (as for an initializer).
 
 $ flan --eval 'class O { class I { public f() => y }; constructor(y) {} }'
 --
 stderr:
-program:1:35: Cannot use `y` in member class `I`: the constructor has a parameter of that name.
+program:1:35: Cannot use `y` in member class `I`: the constructor declares an argument of that name.
 --
 exit 1
 

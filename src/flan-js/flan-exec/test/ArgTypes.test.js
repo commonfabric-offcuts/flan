@@ -37,8 +37,8 @@ const errorOf = (text, errorClass = FlanRuntimeError) => {
   throw new Error('Did not throw.');
 };
 
-describe('parameter type annotations', () => {
-  test('checks positional, optional, rest, keyword, and keyword-rest parameters', () => {
+describe('argument type annotations', () => {
+  test('checks positional, optional, rest, keyword, and keyword-rest arguments', () => {
     const result = runProgram(`
       class OnlyInts {
         public assertAccepts(xs) {
@@ -74,7 +74,7 @@ describe('parameter type annotations', () => {
       '[[1,0,[],-1,true,"none",{}],[1,2,[3,4],5,false,"ok",{extra:"hi"}]]');
   });
 
-  test('omitted optional parameters are not checked', () => {
+  test('omitted optional arguments are not checked', () => {
     const result = runProgram(`
       let ?Unset
       fn f(?x :: Unset, k: ?v :: Unset) => [x?, v?]
@@ -101,7 +101,7 @@ describe('parameter type annotations', () => {
       '[#core.problem.NotAccepted@1{className:@String,predicate:@Int},1]');
   });
 
-  test('checks parameters in parameter order', () => {
+  test('checks arguments in declaration order', () => {
     const err = errorOf(`
       fn f(a :: Int, b :: String) => [a, b]
       => f("no", 1)
@@ -111,21 +111,21 @@ describe('parameter type annotations', () => {
       'The value must be accepted by `Int`; got a value of class `String`.');
   });
 
-  test('checks `unused` annotated parameters', () => {
+  test('checks `unused` annotated arguments', () => {
     const err = errorOf('fn f(unused x :: Int) => 1\n=> f("no")');
 
     expect(err.catalogMessage).toBe(
       'The value must be accepted by `Int`; got a value of class `String`.');
   });
 
-  test('checks keyword parameters', () => {
+  test('checks keyword arguments', () => {
     const err = errorOf('fn f(from: start :: Int) => start\n=> f(from: "no")');
 
     expect(err.catalogMessage).toBe(
       'The value must be accepted by `Int`; got a value of class `String`.');
   });
 
-  test('resolves type names in the scope around the function, not its parameters', () => {
+  test('resolves type names in the scope around the function, not its arguments', () => {
     const result = runProgram(`
       const T = Int
       fn f(T, x :: T) => [T, x]
@@ -235,7 +235,7 @@ describe('parameter type annotations', () => {
       .toBe('Cannot call `.assertAccepts()` on a value of class `Int`.');
   });
 
-  test('checks annotated constructor parameters named like instance variables', () => {
+  test('checks annotated constructor arguments named like instance variables', () => {
     const posErr = errorOf(`
       class C {
         const v
@@ -278,16 +278,16 @@ describe('parameter type annotations', () => {
 
     expect(round.equals(ast)).toBe(true);
 
-    // `FreeVariables` includes the outer `T` even when a parameter is named
+    // `FreeVariables` includes the outer `T` even when an argument is named
     // `T`.
     const fnExpr = FlanParser.parseExpression('fn (T, x :: T) => [T, x]');
 
     expect(FreeVariables.of(fnExpr)).toEqual(['T']);
 
-    // `UnusedBindings` sees outer `T` as used, and parameter `T` as unused.
+    // `UnusedBindings` sees outer `T` as used, and argument `T` as unused.
     expect(() => FlanParser.parseExpression(
       '{ const T = Int; => fn (T, x :: T) => x }'
-    )).toThrow(/Unused parameter `T`/);
+    )).toThrow(/Unused argument `T`/);
 
     expect(() => FlanParser.parseExpression(
       '{ const T = Int; => fn (unused T, x :: T) => x }'
@@ -344,7 +344,7 @@ describe('parameter type annotations', () => {
   });
 
   test.each([
-    ['catch parameter', 'try { 1 } catch (e :: Error) { 2 }'],
+    ['catch name', 'try { 1 } catch (e :: Error) { 2 }'],
     ['return type', 'fn f(x) :: Int => x'],
     ['const declaration', 'const x :: Int = 1'],
     ['let declaration', 'let x :: Int = 1'],

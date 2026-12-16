@@ -79,7 +79,7 @@ $ fvi --no-read --write-format=compact '#ident("emit result").class.name'
 --
 
 #
-# With `--no-read`, the program has no `it` parameter.
+# With `--no-read`, the program has no `it` argument.
 #
 
 $ fvi --no-read 'it'

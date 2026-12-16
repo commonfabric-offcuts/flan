@@ -30,7 +30,7 @@ other means. Before it is evaluated, the value is checked against the
   twice, and at least one unless it has a `namespace`; no reference, in a
   `Program`'s `body`, to one of its namespace imports' names, which are no
   values (``At `body`: Cannot use namespace `<name>` as a value; ...``); a
-  function's parameters in their order, no name or keyword twice, and a
+  function's arguments in their order, no name or keyword twice, and a
   placeholder (an `Arg` with no `name`) with no `doc`; a `Try`'s `handler` or `finally`, and its `catchArg` (a
   `@required` `Arg` with a `name` and no `doc`) only with a `handler`; a
   `Message`'s `keywords` in pairs, no keyword twice; a `Program`'s
@@ -61,7 +61,7 @@ other means. Before it is evaluated, the value is checked against the
   a `Loop`'s `expr`, and so are the values of an `If`'s `then` and `else`
   where the `If`'s is. A breaker's `VarRef` refers to the innermost `Block`
   around it which binds that `breaker`, through any `Function`s between them,
-  unless a declaration, a parameter, or an import of the name is nearer. This
+  unless a declaration, an argument, or an import of the name is nearer. This
   is checked after the references to loops' breakers, and the first such
   result found, depth first, is the error, at the innermost `result` where
   that `result` is a `Block` with a `result` of its own (as a nested block

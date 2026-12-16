@@ -319,12 +319,12 @@ describe('evaluation', () => {
 describe('syntax errors', () => {
   test.each`
     text                                        | message
-    ${'const c = 1; c = 2'}                     | ${'1:14: Cannot assign to `const c`.'}
-    ${'fn f(a) { a = 1 }'}                      | ${'1:11: Cannot assign to parameter `a`.'}
-    ${'fn f() { f = 1 }'}                       | ${'1:10: Cannot assign to function `f`.'}
+    ${'const c = 1; c = 2'}                     | ${'1:14: Cannot bind `const c`.'}
+    ${'fn f(a) { a = 1 }'}                      | ${'1:11: Cannot bind argument `a`.'}
+    ${'fn f() { f = 1 }'}                       | ${'1:10: Cannot bind function `f`.'}
     ${'y = 1'}                                  | ${'1:1: Cannot assign to undeclared variable `y`.'}
     ${'x = 1; let x = 2'}                       | ${'1:1: Cannot assign to undeclared variable `x`.'}
-    ${'let x = 1; { const x = 2; x = 3 }'}      | ${'1:27: Cannot assign to `const x`.'}
+    ${'let x = 1; { const x = 2; x = 3 }'}      | ${'1:27: Cannot bind `const x`.'}
     ${'let x'}                                  | ${'1:5: Cannot declare `x` without a value: only `let ?x` may omit it.'}
     ${'let x = 1; x = ?2'}                      | ${'1:16: Cannot assign with `?` to `x`: it is declared without `?`, so it may not hold `void`.'}
     ${'let ?x; x = ?1 ?? 2'}                    | ${'1:16: Cannot use `??` in an operand marked with `?` without parentheses.'}
@@ -345,8 +345,8 @@ describe('syntax errors', () => {
     ${'let a = 1; block k { break k a = 2 }'}   | ${'1:32: Cannot use `=` in an expression.'}
     ${'let a = 1; -a = 2'}                      | ${'1:15: Cannot use `=` in an expression.'}
     ${'let a = 1\n=> a = 2'}                    | ${'2:6: Cannot use `=` in an expression.'}
-    ${'const c = 1; c += 2'}                    | ${'1:14: Cannot assign to `const c`.'}
-    ${'fn f(a) { a *= 2 }'}                     | ${'1:11: Cannot assign to parameter `a`.'}
+    ${'const c = 1; c += 2'}                    | ${'1:14: Cannot bind `const c`.'}
+    ${'fn f(a) { a *= 2 }'}                     | ${'1:11: Cannot bind argument `a`.'}
     ${'y -= 1'}                                 | ${'1:1: Cannot assign to undeclared variable `y`.'}
     ${'let a = 1; let b = 2; a += b += 3'}      | ${'1:30: Cannot use `+=` in an expression.'}
     ${'let a = 1; if (a |= 1) { 2 }'}           | ${'1:18: Cannot use `|=` in an expression.'}

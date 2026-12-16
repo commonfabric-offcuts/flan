@@ -8,7 +8,7 @@ an expression in them, parse to calls of the methods of the
 node. That node stands for the intrinsics object itself: it is evaluated to it
 without any lookup, so what an environment binds, the name `intrinsics`
 included, has no bearing on what those forms do. Which intrinsics object it is
-is a parameter of evaluation, which whatever prepares the program gives (the
+is an option of evaluation, which whatever prepares the program gives (the
 standard set, for `fvi` and `flan`), bound once when the program is prepared.
 The methods the forms call are the AST's **intrinsics**:
 

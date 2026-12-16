@@ -32,7 +32,7 @@ import { FabricTerminal } from '#x/FabricTerminal';
  * universal prelude's `intrinsics`; the import source `core:intrinsics`
  * holds the standard set, as `intrinsics`.
  *
- * The intrinsics are a parameter of evaluation, which whatever prepares a
+ * The intrinsics are an option of evaluation, which whatever prepares a
  * program for evaluation gives (a vat, by default the standard set): the
  * standard set is {@link FabricIntrinsics.STANDARD}, and
  * {@link #withOverrides} derives another from it, with some methods
@@ -871,7 +871,7 @@ export class FabricIntrinsics extends FabricObject {
   /**
    * @type {FabricIntrinsics} The standard set of intrinsics: the one
    * intrinsics object, {@link FabricIntrinsics.INSTANCE}, by the name an
-   * evaluation's parameter is given.
+   * evaluation's option is given.
    */
   static STANDARD = FabricIntrinsics.INSTANCE;
 

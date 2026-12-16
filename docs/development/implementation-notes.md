@@ -150,9 +150,9 @@ one per closure boundary: the root program or expression, each `Function`, each
 `Class`'s capture boundary, and each `Class`'s instance and static levels.
 
 * **Local slots per closure boundary.** Every named binding introduced inside a
-  closure boundary (named parameters, block `const` and `let` declarations,
+  closure boundary (named arguments, block `const` and `let` declarations,
   `funcs` runs, breakers, and `catch` names) receives an integer index in that
-  boundary's local array (`ExecFrame#locals`); placeholder parameters (`-`,
+  boundary's local array (`ExecFrame#locals`); placeholder arguments (`-`,
   `?-`, `...-`, `k: -`, `k: ?-`, `...: -`) allocate no local slot and bind
   nothing. Disjoint sibling blocks within one function reuse local slot indices
   via a high-water mark, so a function allocates one flat array of length
@@ -220,7 +220,7 @@ A block's `funcs` run binds all its names together (`letrec`):
 
 A standalone function expression (`fn f(x) => ...` or an anonymous function
 referring to `#ident("(anonymous)")`) binds its own name lazily: if its body
-resolves its own name without a parameter shadowing it, the translator reserves
+resolves its own name without an argument shadowing it, the translator reserves
 a slot in the function's `captures` array and `FunctionExec` stores the newly
 constructed `FabricFunction` there once when the closure is created.
 
@@ -291,7 +291,7 @@ name-to-binding maps and the vat's `IotaFactory`.
   retaining the host `Environment`.
 * **Programs in vats.** A program prepared through `VatMaker` (`fviMain`,
   user programs under `fvi`, and `vats.make`) has all imports resolved as
-  constants and its grant bound as parameters by `VatMains`, leaving zero
+  constants and its grant bound as arguments by `VatMains`, leaving zero
   external names in its root frame.
 * **Top-level programs.** `PreparedTopLevelProgram` binds its imports as root
   constants and assigns fixed local slots to its `emit` function and optional
@@ -335,10 +335,10 @@ per-value face calls execute per input value) and the `lang-*` evaluation
 benchmarks (`lang-return-eval`, `lang-break-eval`, `lang-fn-eval`,
 `lang-class-*`, and `lang-access-eval`).
 
-### The parameters of evaluation
+### The options of evaluation
 
 What a program means depends on two things besides its AST, which whatever
-prepares it for evaluation gives, as **parameters of evaluation**, both in
+prepares it for evaluation gives, as **options of evaluation**, both in
 one **import resolution** (an `ImportSources`). A `Vat` holds its own,
 and preparing goes through it (`Vat#prepareExpression()` and the like),
 which is how `fvi`, `flan`, and the implementation's own system Flan
@@ -348,7 +348,7 @@ prepare; underneath, the private `FlanRuntime` takes the resolution as its
 * **The intrinsics** (the resolution's `intrinsics`, by default
   `FabricIntrinsics.STANDARD`; `ImportSources#withIntrinsics()` changes
   them, but not what `core:intrinsics` holds, the standard set always).
-  The translation (a `Translator`, made per preparation with the parameters)
+  The translation (a `Translator`, made per preparation with the options)
   binds them once: every `Intrinsics` node becomes a constant of the set
   given, never a lookup, so the language's meaning is not tied to scoping
   (they are not an unwritable binding in the environment, as the breakers
@@ -362,7 +362,7 @@ prepare; underneath, the private `FlanRuntime` takes the resolution as its
   standard one (`FabricIntrinsics#isStandard`), checked once per
   translation; otherwise the forms call the set's methods as written.
   Spreads and templates already go through the `Intrinsics` node, so they
-  follow the parameter with no shortcut to gate. The universal prelude's
+  follow the option with no shortcut to gate. The universal prelude's
   `intrinsics` is the set too: no import, but a binding the translation
   makes around the program's body when the body uses the name
   (`Translator#importBindingsOf()`), beside the imports' bindings.
@@ -419,7 +419,7 @@ which `vat.init(grant)` calls with the grant, crossing into the vat as
 values cross (see below), and which gives the vat's face, crossing back.
 For a program which declares `main`, the init function runs the top level
 and calls `main` with its arguments; for any other, it is a function of the
-grant, optionally, calling a function whose keyword parameters are the
+grant, optionally, calling a function whose keyword arguments are the
 program's free names (and whose keyword rest takes the rest) with the
 grant's entries as its keyword arguments, so a name the grant lacks fails
 the initialization. Both are ordinary functions, taking the program's
@@ -968,12 +968,12 @@ written before it.
 ## Names a desugaring makes
 
 A name that a desugaring makes up to sit beside the program's own names (a
-renamed parameter, a synthesized parameter, a temporary) is chosen so that it
+renamed argument, a synthesized argument, a temporary) is chosen so that it
 is not one the text uses. That it is no identifier is no guarantee, since
 <code>#ident("<i>text</i>")</code> can spell any name. The parser collects the
-names the relevant text uses (references, declarations, and parameters,
+names the relevant text uses (references, declarations, and arguments,
 nested functions included) and takes a base name plus the first suffix not
-among them, as the renaming of a constructor's parameters does (`arg x`,
+among them, as the renaming of a constructor's arguments does (`arg x`,
 then `arg x 2`; see [desugaring](../manual/flan/desugaring.md#classes)). A
 desugaring that makes up a name has a conformance case whose text writes the
 made-up name with `#ident`.

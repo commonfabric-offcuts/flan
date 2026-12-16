@@ -35,7 +35,7 @@ exit 1
 $ flan --eval 'fn f(x, y) => x; => f(1, 2)'
 --
 stderr:
-program:1:9: Unused parameter `y`: use it, or mark it `unused`.
+program:1:9: Unused argument `y`: use it, or mark it `unused`.
 --
 exit 1
 
@@ -116,7 +116,8 @@ exit 1
 
 #
 # Marked `unused`, each is no error: the mark comes first, before the
-# definition, a parameter of any form, a catch name, or a class's member.
+# definition, a declared argument of any form, a catch name, or a class's
+# member.
 #
 
 $ flan --eval 'unused const a = 1; unused let n = 0; n = 1; unused fn f() => 1; unused class C {}; => 2'
@@ -182,13 +183,13 @@ exit 1
 $ flan --eval 'fn f(#ident("arg x")) => 1; => f(1)'
 --
 stderr:
-program:1:6: Unused parameter `#ident("arg x")`: use it, or mark it `unused`.
+program:1:6: Unused argument `#ident("arg x")`: use it, or mark it `unused`.
 --
 exit 1
 
 #
 # The bindings the parser makes up are read by the code made with them: a
-# class's constructor's rest parameters, a renamed constructor parameter,
+# class's constructor's rest arguments, a renamed constructor argument,
 # and an optional argument's value.
 #
 
@@ -205,7 +206,7 @@ $ flan --eval 'class P { const x; const y = 2; constructor(x) {}; public get() =
 
 #
 # Errors: a mark on what is used, and on what defines no name. A
-# constructor's parameter named like an instance variable is read by the
+# constructor's argument named like an instance variable is read by the
 # assignment of the variable.
 #
 
@@ -240,14 +241,14 @@ exit 1
 $ flan --eval 'unused 1 + 2'
 --
 stderr:
-program:1:1: Cannot mark anything unused but a definition: a `const`, `let`, function, or class statement, a parameter, a catch name, or a class's variable, helper function, or member class.
+program:1:1: Cannot mark anything unused but a definition: a `const`, `let`, function, or class statement, an argument, a catch name, or a class's variable, helper function, or member class.
 --
 exit 1
 
 $ flan --eval 'class C { unused public m() => 1 }; => new C().m()'
 --
 stderr:
-program:1:11: Cannot mark anything unused but a definition: a `const`, `let`, function, or class statement, a parameter, a catch name, or a class's variable, helper function, or member class.
+program:1:11: Cannot mark anything unused but a definition: a `const`, `let`, function, or class statement, an argument, a catch name, or a class's variable, helper function, or member class.
 --
 exit 1
 

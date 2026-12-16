@@ -106,7 +106,7 @@ not exist, and a `.locate()` (or one of its kin) for an element it does not
 find. The
 expression `void` produces `void` and does nothing else, as does a
 [block](./blocks.md#blocks) without a result. A reference to a
-[function](./functions.md#functions)'s optional parameter which the call did not
+[function](./functions.md#functions)'s optional argument which the call did not
 give produces
 `void` too.
 
@@ -132,8 +132,9 @@ give produces
   Choosing to accept a possible `void` where a value is otherwise required is
   an explicit act, made where it is produced: a `?` before what may be `void`
   marks each place that takes one,
-  an [optional parameter](./functions.md#functions) (`fn (?x)`, `fn (k: ?x)`),
-  an [optional argument](./expressions.md#expressions) (`f(?x)`, `f(k: ?x)`), an
+  an [optional argument](./functions.md#functions) declared by a function
+  (`fn (?x)`, `fn (k: ?x)`) or [passed in a call](./expressions.md#expressions)
+  (`f(?x)`, `f(k: ?x)`), an
   [optional declaration](./declarations.md#const-declarations)
   (`const ?x = ...`, `let ?x = ...`, and `let ?x` alone), an [optional
   assignment](./declarations.md#let-declarations-and-assignments) (`x = ?y`), an

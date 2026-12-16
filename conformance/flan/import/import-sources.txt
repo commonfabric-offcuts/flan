@@ -199,7 +199,7 @@ $ flan --eval 'import { json } from core:dataFormats; fn show(x) { json.write(st
 $ flan --eval 'import { json } from core:dataFormats; json = 1'
 --
 stderr:
-program:1:40: Cannot assign to import `json`.
+program:1:40: Cannot bind import `json`.
 --
 exit 1
 

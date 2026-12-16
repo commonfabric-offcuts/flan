@@ -24,19 +24,19 @@ shape is known as written has it, and a call written
 * The word [`unused`](../declarations.md#unused-bindings) is no node: it
   is the `unused` of the definition it marks (a `VarDef`, a function
   statement's `Function`, a class statement's `Class`, a class's variable's
-  `ClassVar` or helper function's `Function`, or a parameter's `Arg`, a
+  `ClassVar` or helper function's `Function`, or an argument's `Arg`, a
   catch name's included).
 * A [doc comment](../doc-comments.md#doc-comments) is no node: its text is the
   `doc` of what it documents (the `Program` for the file's, the `VarDef` or
   function statement's `Function`, the `Class`, a class's instance or static
   variable's `ClassVar` or method's, static method's, helper function's, or
   static helper function's `Function`, or the
-  parameter's `Arg`), and only
+  argument's `Arg`), and only
   when the parse is asked to keep it; otherwise it is left out.
 * A [top-level program](../programs.md#top-level-programs)'s body is a
-  `Function` with no `name`, whose `args` are the `required` parameter
+  `Function` with no `name`, whose `args` are the `required` argument
   `emit result`, the function it emits its results with, and, when it runs
-  against a value (`fvi`'s `it`), a `required` parameter of that value's
+  against a value (`fvi`'s `it`), a `required` argument of that value's
   name; and whose `expr` is the `Block` of its statements, made as a
   block's are (below), but with each expression statement _expr_ made
   the call of the emit function with the optional argument
@@ -110,10 +110,11 @@ shape is known as written has it, and a call written
   mutable, optional `VarDef` whose `expr` is the empty `Block` (what `void` is).
   <code><i>name</i> = <i>expression</i></code> is a `VarSet`, and
   <code><i>name</i> = ?<i>operand</i></code> one with `opt`.
-* <code>fn <i>name</i>(<i>params</i>) <i>block</i></code> is a `Function`, its
-  `name` the name if there is one, its `args` the parameters in order (`?`
-  marking the `opt` ones, `...` the `rest` one, and <code>:: <i>name</i></code>
-  as the `Arg`'s `type`, a `VarRef`), and its `expr` the block;
+* <code>fn <i>name</i>(<i>args</i>) <i>block</i></code> is a `Function`, its
+  `name` the name if there is one, its `args` the declared arguments in order
+  (`?` marking the `opt` ones, `...` the `rest` one, and <code>::
+  <i>name</i></code> as the `Arg`'s `type`, a `VarRef`), and its `expr` the
+  block;
   with <code>=> <i>expression</i></code> in place of the block, its `expr` is
   the expression. If the body uses `return` (not counting the bodies of
   functions inside it), the `expr` is instead a `Block` whose `breaker` is
@@ -140,9 +141,9 @@ shape is known as written has it, and a call written
 
   Initializers are sugar for assignments in the constructor of their side,
   and every class has both constructors. Its `instanceConstructor` is the
-  `Function` of <code>constructor(<i>params</i>) <i>block</i></code>, made
-  as <code>fn(<i>params</i>) <i>block</i></code>'s is (with no `name`), when
-  no instance variable has an initializer, no parameter is named like an
+  `Function` of <code>constructor(<i>args</i>) <i>block</i></code>, made
+  as <code>fn(<i>args</i>) <i>block</i></code>'s is (with no `name`), when
+  no instance variable has an initializer, no argument is named like an
   instance variable, and _block_ calls `super(...)`.
   When _block_ calls no `super(...)`, the `expr` is a `Block` whose one
   statement is `super()`, a `SuperConstruct` whose `args` is an empty
@@ -152,16 +153,17 @@ shape is known as written has it, and a call written
   <i>expression</i></code> (for a member class, its slot `=` the `Class`), in
   the order of the text (with `opt` for <code>const ?<i>name</i></code>), and
   whose
-  `result` is the `expr` made as above. A parameter named like an instance
+  `result` is the `expr` made as above. An argument named like an instance
   variable is renamed, and that `Block`'s `statements` begin with a `VarSet`
   of the variable, from a `VarRef` of the new name (with `opt` for an
-  optional parameter), in the order of the parameters; a keyword parameter
-  keeps its keyword, as `key`, and a parameter with a type annotation keeps its
-  `type`. With no `constructor`, its `args`
-  are a rest parameter and a keyword rest parameter, and its `expr` (after the
+  optional argument), in the order of the argument declarations; a keyword
+  argument keeps its keyword, as `key`, and an argument with a type annotation
+  keeps its `type`. With no `constructor`, its `args`
+  are a rest argument and a keyword rest argument, and its `expr` (after the
   initializers' `VarSet`s, as above) is a `Block` whose one statement is the
-  `SuperConstruct` with references to those as its `args` and `keywords`: it passes all of `new`'s arguments to `super(...)`. The
-  parser makes up the names of these parameters, and of a renamed one:
+  `SuperConstruct` with references to those as its `args` and `keywords`: it
+  passes all of `new`'s arguments to `super(...)`. The
+  parser makes up the names of these arguments, and of a renamed one:
   `new args`, `new keywords`, and <code>arg <i>name</i></code>. Each has a
   space in it, so only `#ident(...)` can write it; where the text writes one
   that way, the made-up name is the same followed by a space and the first
@@ -244,7 +246,7 @@ shape is known as written has it, and a call written
   `Block`'s `breaker` binds: <code>break <i>name</i></code>, `break break`,
   `break continue`, or `break return`. None of these names is an
   identifier, so no declaration written with an identifier binds one; a
-  `VarDef`, a parameter, or a `Function` in a `Block`'s `funcs` may still bind
+  `VarDef`, an argument, or a `Function` in a `Block`'s `funcs` may still bind
   one (written with `#ident()`, or given in an AST), and then the escapes in
   its scope call `break` on whatever it binds, as any `Call` would.
 * `void` as an expression is the empty `Block`: no statements and no

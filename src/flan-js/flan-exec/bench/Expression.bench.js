@@ -50,8 +50,8 @@
  * per call.
  *
  * `lang-arg-type-eval` calls (without parsing) a function which calls a
- * function with no parameter types, with a class parameter type (`x :: Int`),
- * with an omitted optional typed parameter, or with a user-defined type
+ * function with no argument types, with a class argument type (`x :: Int`),
+ * with an omitted optional typed argument, or with a user-defined type
  * predicate, each in a program of its own. It reports nanoseconds per call.
  */
 

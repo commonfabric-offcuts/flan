@@ -840,7 +840,7 @@ $ flan --debug-ast --eval 'c ? a : b'
 --
 
 #
-# A function: a `Function` with its name, its parameters (each a record of
+# A function: a `Function` with its name, its argument declarations (each a
 # `name` and `kind`, `@required`, `@opt`, or `@rest`), and its
 # expression. In parentheses, since a named `fn` alone would be a function
 # statement.

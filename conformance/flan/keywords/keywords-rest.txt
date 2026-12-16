@@ -1,13 +1,14 @@
 #
-# Keyword rest parameters, `...: <name>`, and keyword spreads, `...: <expr>`
-# at a call: the rest binds a record of the keyword arguments no keyword
-# parameter takes; a spread gives a record's entries as keyword arguments.
+# Keyword rest arguments, `...: <name>`, and keyword spreads, `...: <expr>`
+# at a call: the rest binds a record of the keyword arguments passed whose
+# keywords the function does not declare; a spread gives a record's entries
+# as keyword arguments.
 #
 
 #
-# A keyword rest parameter binds the keyword arguments no keyword parameter
-# takes, as a record, empty when there are none, and lets the call give
-# keywords the function has no keyword parameter for.
+# A keyword rest argument binds the keyword arguments passed whose keywords
+# the function does not declare, as a record, empty when there are none, and
+# lets a call pass keywords the function does not declare.
 #
 
 $ fvi --no-read --write-format=compact 'fn f(a, k: x, ...: rest) => [a, x, rest]; f(1, k: 2); f(1, k: 2, z: 3, y: 4); f(1, y: 4, k: 2)'
@@ -17,7 +18,7 @@ $ fvi --no-read --write-format=compact 'fn f(a, k: x, ...: rest) => [a, x, rest]
 --
 
 #
-# A keyword rest parameter alone, and with a positional rest parameter.
+# A keyword rest argument alone, and with a positional rest argument.
 #
 
 $ fvi --no-read --write-format=compact 'fn f(...: r) => r; f(); f(a: 1); fn g(x, ...xs, k: ?v, ...: r) => [x, xs, v ?? @none, r]; g(1); g(1, 2, 3, k: 4, m: 5)'
@@ -43,8 +44,8 @@ $ fvi --no-read --write-format=compact 'fn f(...: r) => r; f(...: { a: 1 }); f(.
 --
 
 #
-# A spread's keywords meet the function's keyword parameters as written ones
-# do: each one taken, a required one which no spread or argument gives
+# A spread's keywords meet the function's keyword declarations as written
+# ones do: each one taken, a required one which no spread or argument gives
 # missing, and one the function does not take an error.
 #
 
@@ -55,8 +56,8 @@ $ fvi --no-read --write-format=compact 'fn f(k: x, j: ?y) => [x, y ?? @none]; f(
 --
 
 #
-# Forwarding: a keyword rest parameter and a keyword spread together pass on
-# the keyword arguments a function does not take itself.
+# Forwarding: a keyword rest argument and a keyword spread together pass on
+# the keyword arguments a function does not declare itself.
 #
 
 $ fvi --no-read --write-format=compact 'fn inner(x, k: kk, j: ?jj) => [x, kk, jj ?? @none]; fn wrap(x, ...: rest) => inner(x, k: 0, ...: rest); wrap(1); wrap(1, j: 3); wrap(1, k: 2)'
@@ -75,7 +76,7 @@ $ fvi --no-read 'import { fval1 } from core:dataFormats; fval1.write(stdout, [1,
 --
 
 #
-# The keyword rest parameter is a `Function` parameter of the kind
+# The keyword rest argument is a `Function` argument of the kind
 # `@keywordRest`; a call with a keyword spread has a message made as it
 # runs, the call of the intrinsic `message`, whose keyword arguments are the
 # record literal of the same entries.

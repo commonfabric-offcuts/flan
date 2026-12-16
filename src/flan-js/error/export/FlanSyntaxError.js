@@ -1296,7 +1296,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static docCommentNotExpected(location) {
     return new FlanSyntaxError(
-      'Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class\'s member, or a function\'s parameter.',
+      'Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class\'s member, or a function\'s argument.',
       location);
   }
 
@@ -1510,7 +1510,7 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A keyword parameter declared twice in one function's parameters.
+   * A keyword argument declared twice in one function's argument list.
    *
    * @param {string} key The keyword.
    * @param {object} location Where the second one is.
@@ -1518,7 +1518,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static keywordArgDeclTwice(key, location) {
     return new FlanSyntaxError(
-      `Cannot declare the keyword parameter \`${key}\` twice.`, location);
+      `Cannot declare the keyword argument \`${key}\` twice.`, location);
   }
 
   /**
@@ -1534,42 +1534,43 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A placeholder parameter, `-`, marked as only a parameter with a name may
-   * be: unused (`unused -`), or documented (a doc comment before it).
+   * A placeholder argument, `-`, marked as only a named argument may be:
+   * unused (`unused -`), or documented (a doc comment before it).
    *
    * @param {object} location Where (the mark).
    * @returns {FlanSyntaxError} The error.
    */
   static placeholderArgMarked(location) {
     return new FlanSyntaxError(
-      'Cannot mark the placeholder parameter `-` `unused` or document it: it binds nothing.',
+      'Cannot mark the placeholder argument `-` `unused` or document it: it binds nothing.',
       location);
   }
 
   /**
-   * A positional parameter after a keyword parameter, in a function's
-   * parameters.
+   * A positional argument declared after a keyword argument, in a function's
+   * argument list.
    *
-   * @param {string} name The positional parameter's name.
+   * @param {string} name The positional argument's name.
    * @param {object} location Where it is.
    * @returns {FlanSyntaxError} The error.
    */
   static positionalArgAfterKeyword(name, location) {
     return new FlanSyntaxError(
-      `Cannot put the positional parameter \`${name}\` after a keyword parameter.`,
+      `Cannot put the positional argument \`${name}\` after a keyword argument.`,
       location);
   }
 
   /**
-   * A required parameter after an optional one, in a function's parameters.
+   * A required argument declared after an optional one, in a function's
+   * argument list.
    *
-   * @param {string} name The required parameter's name.
+   * @param {string} name The required argument's name.
    * @param {object} location Where it is.
    * @returns {FlanSyntaxError} The error.
    */
   static requiredAfterOpt(name, location) {
     return new FlanSyntaxError(
-      `Cannot put the required parameter \`${name}\` after an optional one.`,
+      `Cannot put the required argument \`${name}\` after an optional one.`,
       location);
   }
 
@@ -1591,22 +1592,28 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * An assignment to a name which is no variable where the assignment is:
-   * a `const`, a parameter, a function's name, an import's name, or a name
-   * which no `let` visible there declares (one never declared, one a later
-   * `let` declares, and one the environment binds, such as `stdout`).
+   * a `const`, an argument, a catch name, a function's name, a class's name,
+   * an import's name, or a name which no `let` visible there declares (one
+   * never declared, one a later `let` declares, and one the environment
+   * binds, such as `stdout`).
    *
    * @param {string} name The name, as a program writes a reference to it.
-   * @param {string} kind What the name is: `const`, `parameter`,
-   *   `function`, `import`, or `undeclared`.
+   * @param {string} kind What the name is: `const`, `argument`, `catch name`,
+   *   `function`, `class`, `import`, or `undeclared`.
    * @param {object} location Where the name is.
    * @returns {FlanSyntaxError} The error.
    */
   static notAssignable(name, kind, location) {
+    if (kind === 'undeclared') {
+      return new FlanSyntaxError(
+        `Cannot assign to undeclared variable \`${name}\`.`, location);
+    }
+
     const subject = (kind === 'const')
       ? `\`const ${name}\``
-      : `${(kind === 'undeclared') ? 'undeclared variable' : kind} \`${name}\``;
+      : `${kind} \`${name}\``;
 
-    return new FlanSyntaxError(`Cannot assign to ${subject}.`, location);
+    return new FlanSyntaxError(`Cannot bind ${subject}.`, location);
   }
 
   /**
@@ -1648,7 +1655,7 @@ export class FlanSyntaxError extends FlanError {
   static unusedNotDefinition(location) {
     return new FlanSyntaxError(
       'Cannot mark anything unused but a definition: a `const`, `let`, '
-        + 'function, or class statement, a parameter, a catch name, or a '
+        + 'function, or class statement, an argument, a catch name, or a '
         + 'class\'s variable, helper function, or member class.',
       location);
   }
@@ -1779,7 +1786,7 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A reference position that requires a `name` (such as a parameter type
+   * A reference position that requires a `name` (such as an argument type
    * annotation) given a reserved word.
    *
    * @param {string} word The word.

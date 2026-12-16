@@ -8,7 +8,7 @@ import { Variable } from '#p/Variable';
 /**
  * An environment: the bindings of variable names to values that an
  * expression is evaluated in. A name may also be bound to `void` (see
- * {@link #withVoid}), as an omitted optional parameter is: it is bound, but
+ * {@link #withVoid}), as an omitted optional argument is: it is bound, but
  * referring to it produces `void`. And a name may be bound to a
  * {@link Variable} (see {@link #withVariable}), as a mutable declaration's
  * is: referring to it produces the variable's value at the time, or `void`

@@ -1,8 +1,8 @@
 #
 # Doc comments on a class statement, and in its body on its instance
-# variables, methods, helper functions, and the parameters of each: kept
+# variables, methods, helper functions, and the arguments of each: kept
 # in the AST (`flan --debug-ast=docs`), as a `Class`'s `doc`, an instance
-# variable's `ClassVar`'s `doc`, a parameter's `Arg`'s, and a member
+# variable's `ClassVar`'s `doc`, an argument's `Arg`'s, and a member
 # `Function`'s.
 #
 
@@ -80,6 +80,6 @@ $ flan --debug-ast documented.flan | fvi --write-format=compact --load-from=noDo
 $ flan doubled.flan
 --
 stderr:
-doubled.flan:4:3: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class's member, or a function's parameter.
+doubled.flan:4:3: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class's member, or a function's argument.
 --
 exit 1

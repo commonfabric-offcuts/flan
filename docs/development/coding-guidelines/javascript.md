@@ -32,7 +32,7 @@ TLDR of the enforced style, for orientation:
   on one line), and a comment about a case goes on the line above it, not
   on the `case` line. The linter checks.
 * Core Node modules are imported with the `node:` prefix.
-* Unused variables and parameters are errors unless suffixed `_unused`.
+* Unused variables and arguments are errors unless suffixed `_unused`.
 
 ### Imports
 
@@ -433,12 +433,12 @@ outside could tell, and the code does neither.
 * <code>&#95;model&#95;<i>name</i>()</code>: a type's table of Flan's methods,
   as the manual defines them. A value class defines one method member per method
   its type has, named `_model_` and then the method's name, and declaring
-  exactly the parameters Flan's method takes, since the runtime takes the arity
-  from the function's `length`. An optional argument is a parameter with a
-  default of `null`, declared to the base class with `_prot_optArgs()`;
+  exactly the arguments Flan's method takes, since the runtime takes the arity
+  from the function's `length`. A Flan optional argument is a JS argument with
+  a default of `null`, declared to the base class with `_prot_optArgs()`;
   keyword arguments, which the member receives as a `Map` after its
-  positional parameters, are declared with `_prot_keywordArgs()` and taken by
-  a last parameter with a default of `null`; and a member returns `null` when
+  positional arguments, are declared with `_prot_keywordArgs()` and taken by
+  a last argument with a default of `null`; and a member returns `null` when
   its method produces `void`. The kinds of
   `object` are subclasses of `FabricObject`, each defining its kind's
   methods, and all of the one type. A method's name is any text, so most of these members
@@ -446,8 +446,8 @@ outside could tell, and the code does neither.
   `.length` calls, is `['_model_get length']()`; the method `op []`, which the bracket
   form calls, is `['_model_op []'](key)`, on the types that have it; the
   method `hash` is `_model_hash(algorithm)`; and the method `op ()`, which a
-  call calls, is `['_model_op ()'](...args)`, which alone takes rest
-  parameters and checks the argument count itself. `BaseFabricValue` defines
+  call calls, is `['_model_op ()'](...args)`, which alone takes a rest
+  argument and checks the argument count itself. `BaseFabricValue` defines
   only `['_model_get type']()`, `_model_hash()`, `['_model_op :==:']()`,
   `['_model_op :<=>:']()`, `['_model_op ==']()`, `['_model_op <=>']()`, and
   `['_model_op as']()`, which every value has; the last is a default
@@ -495,7 +495,7 @@ outside could tell, and the code does neither.
   `ElseThrow` for one that throws; `ElseNone` would be right only if there
   were a literal `none` to return. Often paired with a same-named method
   without the suffix, which treats the case as an error.
-* `*OrNull*`: in a parameter's position, the method accepts a nullable value
+* `*OrNull*`: in an argument's position, the method accepts a nullable value
   without treating `null` as an error: `fooFromStringOrNull()` accepts `null`
   and always returns a `foo`.
 * <code>mustBe<i>thing</i>()</code>: a `static` method that checks its

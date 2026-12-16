@@ -13,26 +13,28 @@ whose value is a new function (an
 [identity-bearing object](../../runtime/function.md), so it takes the next
 `iota` sequence number, named after `name` if there is one) closing over the
 environment the node is evaluated in. A call of the function evaluates
-`expr` in a scope inside that environment, in which each parameter is bound
-(a `required` one to the positional argument in its place; an `opt`
-one to the positional argument in its place if the call gives one, and
+`expr` in a scope inside that environment, in which each declared argument is
+bound (a `required` one to the positional value passed in its place; an `opt`
+one to the positional value passed in its place if the call gives one, and
 otherwise to `void`, so that a `VarRef` of it produces `void`; a `rest` one
-to an array of the positional arguments after those; a `keyword` one to
-the keyword argument of its `key`; an `optKeyword` one to that if
+to an array of the positional values passed after those; a `keyword` one to
+the value passed under its `key`; an `optKeyword` one to that if
 the call gives it, and otherwise to `void`; and a `keywordRest` one to a
-record of the keyword arguments of no `key` among the parameters, empty if
+record of the keyword arguments of no `key` among its `args`, empty if
 there are none; a placeholder, with no `name`, takes what one of its kind
-takes and is bound to nothing), and so is the function itself, under its `name`, or
-`(anonymous)` if it has none (but for a class's member, see
+takes and is bound to nothing), and so is the function itself, under its
+`name`, or `(anonymous)` if it has none (but for a class's member, see
 [`Class`](./ClassAst.md), and for a top-level program's function, see
 [`Program`](./ProgramAst.md), which bind no name of their own); it produces what
-`expr` produces, a value or, with `resultOpt`, `void`. A call with too few positional arguments, or with too many and
-no `rest` parameter, is a runtime error, as is one with a keyword argument
-of no `key` among the parameters (with no `keywordRest` parameter), or
-without one which a `keyword` parameter takes.
+`expr` produces, a value or, with `resultOpt`, `void`. A call with too few
+positional arguments, or with too many and
+no `rest` argument, is a runtime error, as is one with a keyword argument
+of no `key` among its `args` (with no `keywordRest` argument), or
+without one which a `keyword` argument requires.
 
 * `name`: the function's name.
-* `args`: the [parameters](./ArgAst.md). The `required` ones come first,
+* `args`: the [argument declarations](./ArgAst.md). The `required` ones come
+  first,
   then the `opt` ones, then at most one `rest`, then the keyword ones in any
   order, then at most one `keywordRest`; no two with the same `name` (but
   any number with none, placeholders), and no two with the same `key`.

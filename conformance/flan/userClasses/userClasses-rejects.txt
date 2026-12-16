@@ -149,8 +149,8 @@ exit 1
 #
 # An initializer uses only the instance variables whose initializers come
 # before it in the text, and no helper function. It uses no instance
-# variable which the constructor assigns, by a parameter or in its body,
-# wherever the constructor is written. It names no parameter of the
+# variable which the constructor assigns, by an argument or in its body,
+# wherever the constructor is written. It names no argument of the
 # constructor which is not an instance variable.
 #
 
@@ -192,7 +192,7 @@ exit 1
 $ flan --eval 'const n = 1; class A { const y = n; constructor(n) {} }'
 --
 stderr:
-program:1:34: Cannot use `n` in an instance variable's initializer: the constructor has a parameter of that name.
+program:1:34: Cannot use `n` in an instance variable's initializer: the constructor declares an argument of that name.
 --
 exit 1
 
@@ -204,7 +204,7 @@ program:1:21: Cannot use helper function `h` before every instance variable is a
 exit 1
 
 #
-# The constructor: its parameters named like instance variables assign
+# The constructor: its arguments named like instance variables assign
 # them, an optional one only a `const ?` one's, so one named like a variable
 # with an initializer assigns it twice; nothing else in it declares an
 # instance variable's name.
@@ -220,7 +220,7 @@ exit 1
 $ flan --eval 'class A { const x; constructor(?x) {} }'
 --
 stderr:
-program:1:32: Cannot bind instance variable `x` to an optional parameter: declare it `const ?x`.
+program:1:32: Cannot bind instance variable `x` to an optional argument: declare it `const ?x`.
 --
 exit 1
 
@@ -282,7 +282,7 @@ exit 1
 $ flan --eval 'class A { const x; constructor(x) { x = 1 } }'
 --
 stderr:
-program:1:37: Cannot assign to parameter `x`.
+program:1:37: Cannot bind argument `x`.
 --
 exit 1
 

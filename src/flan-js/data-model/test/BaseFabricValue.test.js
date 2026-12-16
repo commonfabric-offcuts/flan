@@ -616,7 +616,7 @@ describe('singletons and constructors', () => {
 });
 
 describe('methods', () => {
-  test('declare their arity as their parameter count', () => {
+  test('declare their arity as their argument count', () => {
     expect(BaseFabricValue.prototype._model_hash.length).toBe(1);
     expect(BaseFabricValue.HASH_ALGORITHMS).toContain('fid1');
   });

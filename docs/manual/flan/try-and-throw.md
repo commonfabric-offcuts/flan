@@ -21,9 +21,9 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   a `catch`, the handler is evaluated instead, with the error bound to the
   name in parentheses (which may be left out, `catch { ... }`), and the `try`
   produces what the handler produces. The name is in scope in the handler
-  only, and, as a parameter is, cannot be assigned. A `try` passes `void`
-  through, as an `if` does, and a `=>` in its body or handler whose value
-  goes nowhere is an error, as in an `if`'s blocks.
+  only, and, as a function's argument is, cannot be assigned. A `try`
+  passes `void` through, as an `if` does, and a `=>` in its body or
+  handler whose value goes nowhere is an error, as in an `if`'s blocks.
 * **`finally`** is evaluated on every way out of the `try`: when the body
   (or the handler) finishes, when it throws, and when a breaker (`return`,
   `break`, `continue`, `exit`) leaves through it. Its value goes nowhere, so

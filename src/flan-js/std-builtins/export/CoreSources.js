@@ -25,7 +25,7 @@ import { FabricImplementation } from '#x/FabricImplementation';
  * `intrinsics`, `tty`), and nothing else.
  *
  * The records are made once, but for those which hold the intrinsics, which
- * are a parameter of evaluation: those are made for each set of intrinsics
+ * are an option of evaluation: those are made for each set of intrinsics
  * asked about (the standard set's once).
  */
 export class CoreSources {

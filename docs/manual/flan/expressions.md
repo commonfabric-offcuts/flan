@@ -46,7 +46,7 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   and stands wherever a name is declared or referred to by itself (a
   [`name`](./grammar.md#productions)): as a variable, and as the name of a
   [declaration](./declarations.md#const-declarations), a function, a class,
-  a parameter, a `catch`, a `block` (and after `break` and `breaker`), and
+  an argument, a `catch`, a `block` (and after `break` and `breaker`), and
   an import's binding. Where a method or a keyword is named (a
   `memberName`: after a `.`, a public method's name, and a keyword's), a
   string stands for a name of any text instead, as it does as a record key,
@@ -158,10 +158,10 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   all where it [produces `void`](./evaluation.md#producing-void), the arguments
   after it
   moving up: with `x` producing `void`, `f(?x, 1)` is `f(1)`, and `1` is the
-  first argument. So a function passes on an optional parameter it was given
-  or not: `fn g(a, ?b) => f(a, ?b)`. The `?` before the operand marks it as one
-  which may produce `void`, as the `?` before an
-  [optional parameter](./functions.md#functions)'s name marks one which may be
+  first argument. So a function passes on an optional argument it received or
+  not: `fn g(a, ?b) => f(a, ?b)`. The `?` before the operand marks it as one
+  which may produce `void`, as the `?` before a declared
+  [optional argument](./functions.md#functions)'s name marks one which may be
   omitted;
   `f(b)` with an omitted `b` is the error for a `void` argument. The operand
   is evaluated once, and it is a single operand, with what follows it (a

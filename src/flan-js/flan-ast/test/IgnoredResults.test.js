@@ -263,7 +263,7 @@ describe('firstOf()', () => {
       expect(find(node)).toBeNull();
     });
 
-    test('but not past a nearer parameter of the name', () => {
+    test('but not past a nearer declared argument of the name', () => {
       const node = block([
         block([fn(block([brk('break k', [ref('v')])]),
           [Arg.of('break k', 'required')])], null, 'break k')

@@ -66,7 +66,7 @@ describe('OwnDeclarationUses.firstOf()', () => {
   });
 
   test('finds none where a binding in the expression hides the name', () => {
-    // A parameter; a function's own name; an inner block's declaration,
+    // A declared argument; a function's own name; an inner block's declaration,
     // before a later one's expression and in the block's result; and an
     // inner block's function, in the block's result.
     for (const expr of [

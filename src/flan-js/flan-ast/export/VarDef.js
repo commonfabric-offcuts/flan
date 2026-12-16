@@ -12,7 +12,7 @@ import { AstPayload } from '#p/AstPayload';
  * which binds a name to the value of an expression, for the statements after
  * it. It holds the name and the expression. The expression must produce a
  * value, unless the declaration is optional, which binds the name to `void`
- * where the expression produces `void` (as an omitted optional parameter is
+ * where the expression produces `void` (as an omitted optional argument is
  * bound), which is what a call's `?`-marked argument desugars to; the binding
  * is for the statements which follow this one and not for this one. A
  * mutable declaration (`let`) binds the name to a variable, which an
@@ -186,7 +186,7 @@ export class VarDef extends FabricPickle {
   static TAG = AstPayload.tag('VarDef');
 
   /**
-   * @type {string} The word which marks a definition (or a parameter, or a
+   * @type {string} The word which marks a definition (or an argument, or a
    * catch name) as unused on purpose.
    */
   static UNUSED_KEYWORD = 'unused';

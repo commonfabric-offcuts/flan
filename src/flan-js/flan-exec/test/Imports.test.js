@@ -141,7 +141,7 @@ describe('imports of a top-level program', () => {
       .toStrictEqual([2, 2]);
   });
 
-  test('lets the function\'s parameter hide an import of its name', () => {
+  test('lets the function\'s declared argument hide an import of its name', () => {
     const program = Program.of(
       [Import.of('core:base', [{ key: 'Any', name: 'it' }])],
       /** @type {*} */ (FlanParser.parseTopLevelProgram('it', 'test', 'it')
@@ -336,7 +336,7 @@ describe('a vat\'s grant', () => {
 const withIntrinsics = (intrinsics) =>
   ({ sources: ImportSources.CORE.withIntrinsics(intrinsics) });
 
-describe('the intrinsics, as a parameter', () => {
+describe('the intrinsics, as an evaluation option', () => {
   /** @type {FabricIntrinsics} A set whose `+` subtracts. */
   const MINUS = FabricIntrinsics.STANDARD.withOverrides({
     'infix +': (/** @type {*} */ a, /** @type {*} */ b) =>

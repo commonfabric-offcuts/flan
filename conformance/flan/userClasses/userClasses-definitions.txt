@@ -220,7 +220,7 @@ new Q(4).both()
 --
 
 #
-# A class's instance variables are assigned once each: by a parameter of the
+# A class's instance variables are assigned once each: by an argument of the
 # constructor named like one, by an initializer (in order, each using only
 # the instance variables whose initializers come before it), or by an
 # assignment in the constructor, on every path through it. A path which
@@ -322,7 +322,7 @@ exit 1
 
 #
 # The constructor's arguments are a function's: optional, rest, and
-# keyword parameters, an optional one binding an instance variable declared
+# keyword arguments, an optional one binding an instance variable declared
 # `const ?`.
 #
 
@@ -353,7 +353,7 @@ $ fvi --no-read --load-from=shadow.flan --write-format=compact
 
 #
 # The names the parser makes up for a class's constructor (its renamed
-# parameters, and the rest parameters of a constructor the text has none
+# arguments, and the rest arguments of a constructor the text has none
 # of) are ones the class's text does not use, so `#ident(...)` naming the
 # same text neither hides nor is hidden by them.
 #

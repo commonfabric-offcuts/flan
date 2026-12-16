@@ -163,9 +163,9 @@ export class AstWalk {
       }
 
       case 'function': {
-        // Each parameter's type annotation resolves in the scope around the
-        // function, not among its parameters or a function expression's own
-        // name.
+        // Each argument's type annotation resolves in the scope around the
+        // function, not among its declared arguments or a function
+        // expression's own name.
         for (let i = 0; i < node.args.length; i++) {
           const type = node.args[i].type;
 
@@ -178,7 +178,8 @@ export class AstWalk {
           }
         }
 
-        // The parameters (but for a placeholder, which declares no name),
+        // The declared arguments (but for a placeholder, which declares no
+        // name),
         // and the function's own name (`(anonymous)` for an anonymous one),
         // are declared in its expression; a class's member, and a top-level
         // program's function, declare no name of their own there.

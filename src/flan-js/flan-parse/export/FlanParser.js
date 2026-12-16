@@ -43,7 +43,7 @@ import { LanguageParser } from '#p/LanguageParser';
  *
  * Each method takes the option `docs`: `true` to keep the text of the doc
  * comments in the result, as the `doc` of the `Program` (the file's), of a
- * file-level declaration or function statement, and of a parameter; or
+ * file-level declaration or function statement, and of an argument; or
  * `false` (the default) to leave it out. Either way, where each doc comment
  * is is checked.
  */

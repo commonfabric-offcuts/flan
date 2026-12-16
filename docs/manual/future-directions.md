@@ -382,7 +382,7 @@ change how system Flan and `core:` are written, which grow meanwhile.
 Decided so far: nothing beyond the direction. The examples are not settled
 spellings.
 
-Open: the spellings; which positions take a pattern (parameters among
+Open: the spellings; which positions take a pattern (arguments among
 them); what a value which matches no pattern gives (an error, or `void`),
 and whether a `match` must cover every case; and which comparison a
 literal pattern uses, since `==` between values of two types is an error.
@@ -451,10 +451,10 @@ Open: which capabilities have narrowed forms, and which; what a revoked
 forwarder gives; and what a log records (a vat's children included or
 not), how it is written, and how a replay supplies a capability's results.
 
-## Type annotations beyond bare parameter names
+## Type annotations beyond bare argument names
 
-Today [parameter types](./flan/functions.md#parameter-types) take a bare
-type-predicate name after `::` on a parameter (`x :: Int`, `- :: Int`, `from:
+Today [argument types](./flan/functions.md#argument-types) take a bare
+type-predicate name after `::` on an argument (`x :: Int`, `- :: Int`, `from:
 ?start :: Int`, `...xs :: Array`, `...: opts :: Record`). The rest of the
 manual's [type notation](../development/documentation-guidelines.md#form) is
 documentation notation, not Flan syntax:
@@ -464,9 +464,9 @@ documentation notation, not Flan syntax:
   (`base.Int`), and other compound type-predicate expressions.
 * **Other positions**: function, method, and getter result types (`fn f(x ::
   Int) :: Int => x`), `const` and `let` declarations (`const x :: Int = 1`),
-  and `catch` parameters.
+  and catch names.
 
-The reason to build this in steps: checking a bare name on parameters exercises
+The reason to build this in steps: checking a bare name on arguments exercises
 the [type-predicate protocol](./runtime/class.md#methods) and the AST
 and error design without committing yet to type-expression syntax or how
 compound predicates are constructed and cached.

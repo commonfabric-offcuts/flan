@@ -14,7 +14,7 @@ import { Environment } from '#p/Environment';
  * Makes `Arg`s of plain records of their fields.
  *
  * @param {*} records The records, each `{ name, kind, key? }`.
- * @returns {Array<Arg>} The parameters.
+ * @returns {Array<Arg>} The argument declarations.
  */
 const argsOf = (records) => records.map(
   (/** @type {*} */ r) => Arg.of(r.name, r.kind,
@@ -23,7 +23,7 @@ const argsOf = (records) => records.map(
 /**
  * Gets plain records of the fields of `Arg`s, for comparing.
  *
- * @param {ReadonlyArray<Arg>} argDecls The parameters.
+ * @param {ReadonlyArray<Arg>} argDecls The argument declarations.
  * @returns {Array<*>} The records, each `{ name, kind, key? }`.
  */
 const shapeOf = (argDecls) => argDecls.map((a) => ({
@@ -104,7 +104,7 @@ const messageOf = (fn, errorClass) => {
 
 describe('Function', () => {
   describe('constructor', () => {
-    test('makes a node with a name, parameters, and an expression', () => {
+    test('makes a node with a name, argument declarations, and an expression', () => {
       const expr     = VarRef.of('x');
       const argDecls = [Arg.of('x', 'required')];
       const node     = Function.of('f', argDecls, expr);
@@ -137,14 +137,14 @@ describe('Function', () => {
       ['not an array', 'x'],
       ['a duplicate name', [
         { name: 'a', kind: 'required' }, { name: 'a', kind: 'required' }]],
-      ['a rest parameter not last', [
+      ['a rest argument not last', [
         { name: 'a', kind: 'rest' }, { name: 'b', kind: 'required' }]],
-      ['a required parameter after an optional one', [
+      ['a required argument after an optional one', [
         { name: 'a', kind: 'opt' }, { name: 'b', kind: 'required' }]],
-      ['an optional parameter after a rest one', [
+      ['an optional argument after a rest one', [
         { name: 'a', kind: 'rest' }, { name: 'b', kind: 'opt' }]],
       ['an unknown kind', [{ name: 'a', kind: 'maybe' }]]
-    ])('rejects parameters that are %s', (label_unused, argDecls) => {
+    ])('rejects argument declarations that are %s', (label_unused, argDecls) => {
       expect(() => Function.of(null,
         Array.isArray(argDecls)
           ? argsOf(argDecls)
@@ -152,7 +152,7 @@ describe('Function', () => {
         Literal.of(new FabricInt(1n)))).toThrow(FlanArgError);
     });
 
-    test('takes required, then optional, then rest parameters', () => {
+    test('takes required, then optional, then rest arguments', () => {
       const argDecls = /** @type {*} */ ([
         { name: 'a', kind: 'required' }, { name: 'b', kind: 'opt' },
         { name: 'c', kind: 'opt' }, { name: 'd', kind: 'rest' }]);
@@ -176,13 +176,13 @@ describe('Function', () => {
   });
 
   describe('free variables', () => {
-    test('exclude its parameters and its own name', () => {
+    test('exclude its declared arguments and its own name', () => {
       const node = FlanParser.parseExpression('fn f(a, ...b) => [a, b, f, c]');
 
       expect([...FreeVariables.of(node)]).toEqual(['c']);
     });
 
-    test('exclude its optional parameters', () => {
+    test('exclude its optional arguments', () => {
       const node = FlanParser.parseExpression('fn (?a, ?b) => [a?, b ?? c]');
 
       expect([...FreeVariables.of(node)]).toEqual(['c']);
@@ -190,7 +190,7 @@ describe('Function', () => {
   });
 
   describe('parsing', () => {
-    test('gives a `Function` with the parameters in order', () => {
+    test('gives a `Function` with the argument declarations in order', () => {
       const node = /** @type {*} */ (
         FlanParser.parseExpression('fn (a, b, ...c) { => [a, b, c] }'));
 
@@ -203,7 +203,7 @@ describe('Function', () => {
       expect(node.expr.kind).toBe('block');
     });
 
-    test('marks optional parameters, with or without a space after `?`', () => {
+    test('marks optional arguments, with or without a space after `?`', () => {
       const node = /** @type {*} */ (
         FlanParser.parseExpression('fn (a, ?b, ? c, ...d) => [a, ?b, ?c, d]'));
 
@@ -217,9 +217,9 @@ describe('Function', () => {
       ['fn (x, x) => x', 'Cannot declare `x` twice.'],
       ['fn (if) => 1', 'Cannot declare `if`: it is a reserved word.'],
       ['fn (...a, b) => 1',
-        'Unexpected token `b`; expected a keyword parameter or `)`.'],
+        'Unexpected token `b`; expected a keyword argument or `)`.'],
       ['fn (?a, b) => 1',
-        'Cannot put the required parameter `b` after an optional one.'],
+        'Cannot put the required argument `b` after an optional one.'],
       ['fn (?a, a) => 1', 'Cannot declare `a` twice.'],
       ['fn (...?a) => 1', 'Unexpected token `?`; expected an identifier.'],
       ['fn (??a) => 1', 'Unexpected token `??`; expected an identifier.'],
@@ -274,7 +274,7 @@ describe('Function', () => {
       expect(result.getElseNull(0)).not.toBe(result.getElseNull(1));
     });
 
-    test('binds parameters, and a rest parameter to an array', () => {
+    test('binds declared arguments, and a rest argument to an array', () => {
       const result = evaluate('(fn (a, ...r) => [a, r])(1, 2, 3)');
 
       const rest = result.getElseNull(1);
@@ -287,7 +287,7 @@ describe('Function', () => {
         .toEqual([2n, 3n]);
     });
 
-    test('has the range of counts its optional parameters give', () => {
+    test('has the range of counts its optional arguments give', () => {
       const fn = evaluate('fn (a, ?b, ?c) => [a, ?b, ?c]');
 
       expect(fn.arity).toBe(1);
@@ -295,25 +295,25 @@ describe('Function', () => {
       expect(fn.hasRest).toBe(false);
     });
 
-    test('binds a given optional parameter to its argument', () => {
+    test('binds a passed optional argument to its value', () => {
       expect(run('const f = fn (a, ?b) => [a, b]; => f(1, 2)[1]')).toBe(2n);
     });
 
-    test('binds an omitted optional parameter to `void`', () => {
+    test('binds an omitted optional argument to `void`', () => {
       expect(evaluate('(fn (?a) => ?a)()')).toBeNull();
       expect(run('const f = fn (?a) => a ?? 5; => f()')).toBe(5n);
       expect(run('const f = fn (?a) => a?; => f()')).toBe(false);
       expect(run('const f = fn (?a) => a?; => f(1)')).toBe(true);
     });
 
-    test('gives a rest parameter the arguments after the optional ones', () => {
+    test('gives a rest argument the values passed after the optional ones', () => {
       expect(run('const f = fn (?-, ...r) => r.length; => f(1, 2, 3)'))
         .toBe(2n);
       expect(run('const f = fn (?-, ...r) => r.length; => f()'))
         .toBe(0n);
     });
 
-    test('lets a closure see an omitted optional parameter', () => {
+    test('lets a closure see an omitted optional argument', () => {
       expect(run('const f = fn (?a) => fn () => a?; => f()()')).toBe(false);
     });
 

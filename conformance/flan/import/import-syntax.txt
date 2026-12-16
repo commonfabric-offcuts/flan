@@ -116,7 +116,7 @@ program:1:10: Cannot use `import` except at the top of a program, before its oth
 exit 2
 
 #
-# A top-level program's imports are around its function, whose parameter
+# A top-level program's imports are around its function, whose argument
 # `it` would hide an import of that name, so binding `it` is an error, as a
 # second declaration is; with `--no-read` there is no `it`, and it is not.
 #
@@ -349,7 +349,7 @@ exit 1
 $ flan --eval 'import fmts from core:dataFormats; fmts.json = 1'
 --
 stderr:
-program:1:36: Cannot assign to import `fmts.json`.
+program:1:36: Cannot bind import `fmts.json`.
 --
 exit 1
 

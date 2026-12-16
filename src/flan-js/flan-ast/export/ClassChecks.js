@@ -58,13 +58,13 @@ import { ClassRefs } from '#x/ClassRefs';
  * * A method's name is no instance variable's, no other method's, and none
  *   of the methods every object has; a helper function's is no instance
  *   variable's.
- * * A method named for a getter (`get <name>`) takes no parameters; one
+ * * A method named for a getter (`get <name>`) declares no arguments; one
  *   named for an operator (`op <operator>`) is one of the operators a class
- *   may define for its objects, with the parameters that operator passes
+ *   may define for its objects, declaring the arguments that operator passes
  *   where it passes a fixed number; and none is a class's own method (`op
  *   new`, `op instanceof from`, `op as from`).
  * * Nothing in the constructor declares an instance variable's name, its
- *   parameters included (the parser renames a parameter named like one,
+ *   arguments included (the parser renames an argument named like one,
  *   and assigns the variable from it); an assignment with `?` assigns only
  *   an optional variable (`const ?x`).
  * * Every instance variable is assigned exactly once by the constructor
@@ -170,10 +170,10 @@ export class ClassChecks {
   /**
    * @type {ReadonlyMap<string, ?{ min: number, max: number }>} The
    * operators' methods a class may define for its objects, each with how
-   * many positional parameters it takes where its operator passes a fixed
-   * number of arguments (none of them a rest or keyword parameter), or
-   * `null` where it does not: the bracket and slice forms, which take what
-   * the class says, and a call, which takes anything.
+   * many positional arguments it declares where its operator passes a fixed
+   * number (none of them a rest or keyword argument), or `null` where it
+   * does not: the bracket and slice forms, which take what the class says,
+   * and a call, which takes anything.
    */
   static #OBJECT_OPERATORS = new Map([
     ['op ()',    null],
@@ -677,8 +677,9 @@ export class ClassChecks {
         // A placeholder, which binds nothing.
         continue;
       } else if (ivars.has(name)) {
-        // The parser renames a parameter named like an instance variable,
-        // and assigns the variable from it (see the manual's desugaring).
+        // The parser renames a constructor argument named like an instance
+        // variable, and assigns the variable from it (see the manual's
+        // desugaring).
         return {
           message: `Cannot declare \`${name}\` in the constructor: it is `
             + `${ClassChecks.#varWordOf(
@@ -1361,11 +1362,11 @@ export class ClassChecks {
   /**
    * Gets the message for a method whose name says what kind of method it
    * is, a getter's (`get <name>`) or an operator's (`op <operator>`), if it
-   * breaks that kind's rules: a getter takes no parameters; an operator's
+   * breaks that kind's rules: a getter declares no arguments; an operator's
    * method is one a class may define for its objects (not a class's own),
-   * with as many positional parameters as its operator passes, where that
-   * is a fixed number (`op +` and `op -`, both prefix and binary, one or
-   * none).
+   * declaring as many positional arguments as its operator passes, where
+   * that is a fixed number (`op +` and `op -`, both prefix and binary, one
+   * or none).
    *
    * A static method (one of the class's own) follows the same rules, but
    * for the class's own operators' methods: `op as from` is one a class may
@@ -1385,7 +1386,7 @@ export class ClassChecks {
     if (name.startsWith(ClassChecks.#GETTER_PREFIX)) {
       return (argDecls.length === 0)
         ? null
-        : `Cannot define getter \`${shown}\` with parameters: a getter call `
+        : `Cannot define getter \`${shown}\` with arguments: a getter call `
           + 'passes none.';
     } else if (!name.startsWith(ClassChecks.#OPERATOR_PREFIX)) {
       return null;
@@ -1425,7 +1426,7 @@ export class ClassChecks {
       : `${count(min)} or ${count(max)}`;
     const how    = (max === 0) ? '' : ', positionally';
 
-    return `Cannot define ${what} \`${shown}\` with these parameters: its `
+    return `Cannot define ${what} \`${shown}\` with these arguments: its `
       + `operator passes ${passes}${how}.`;
   }
 

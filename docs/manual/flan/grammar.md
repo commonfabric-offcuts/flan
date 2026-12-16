@@ -23,7 +23,7 @@ parentheses.
 ## Reserved words
 
 A reserved word names nothing a program names with an identifier: no
-variable, parameter, function, class, block, or import's binding, each of
+variable, argument, function, class, block, or import's binding, each of
 which is a `name` (below). Written where a `name` is wanted, one is a
 syntax error (``Cannot declare `<word>`: it is a reserved word.``, and the
 like); a name of any text at all, a reserved word included, can still be
@@ -64,24 +64,24 @@ assignment     ::= name "=" (expression | "?" operand)
                  | name compoundOp expression
 compoundOp     ::= "+=" | "-=" | "*=" | "/=" | "%=" | "**=" | "<<=" | ">>="
                  | "&=" | "^=" | "|="
-functionStmt   ::= "fn" name "(" params? ")" (block | "=>" result)
+functionStmt   ::= "fn" name "(" argDecls? ")" (block | "=>" result)
 result         ::= expression | "?" operand
 classStmt      ::= "final"? "class" name ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
 classExpr      ::= "final"? "class" name? ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
 member         ::= ("const" | "let") "?"? name ("=" expression)?
-                 | "constructor" "(" params? ")" (block | "=>" result)
-                 | "final"? "public" memberName "(" params? ")"
+                 | "constructor" "(" argDecls? ")" (block | "=>" result)
+                 | "final"? "public" memberName "(" argDecls? ")"
                    (block | "=>" result)
-                 | "fn" name "(" params? ")" (block | "=>" result)
+                 | "fn" name "(" argDecls? ")" (block | "=>" result)
                  | "final"? "class" name ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
                  | "static" ("const" | "let") "?"? name
                    ("=" expression)?
-                 | "static" "final"? "public" memberName "(" params? ")"
+                 | "static" "final"? "public" memberName "(" argDecls? ")"
                    (block | "=>" result)
-                 | "static" "fn" name "(" params? ")"
+                 | "static" "fn" name "(" argDecls? ")"
                    (block | "=>" result)
                  | "static" "final"? "class" name
                    ("extends" postfixed)? "{" (member (";" member)* ";"?)? "}"
@@ -98,22 +98,23 @@ namedBreak     ::= "break" name result?
 whileExpr      ::= "while" "(" expression ")" block
 loopCall       ::= "break" result? | "continue"
                  | "return" result?
-functionExpr   ::= "fn" name? "(" params? ")" (block | "=>" result)
+functionExpr   ::= "fn" name? "(" argDecls? ")" (block | "=>" result)
 tryExpr        ::= "try" block ("catch" ("(" "unused"? name ")")? block)?
                    ("finally" block)?
 throwExpr      ::= "throw" (expression | "{" expression ("," keywordArg)* "}")
-params         ::= positionals ("," keywordParam)* ("," keywordRest)?
-                 | keywordParam ("," keywordParam)* ("," keywordRest)?
-                 | keywordRest
-keywordRest    ::= ("unused"? "..." ":" name | "..." ":" "-") paramType?
-positionals    ::= param ("," param)* ("," restParam)?
-                 | restParam
-restParam      ::= ("unused"? "..." name | "..." "-") paramType?
-param          ::= ("unused"? "?"? name | "?"? "-") paramType?
-keywordParam   ::= ("unused"? memberName ":" "?"? name
+argDecls       ::= positionals ("," keywordArgDecl)* ("," keywordRestArgDecl)?
+                 | keywordArgDecl ("," keywordArgDecl)*
+                   ("," keywordRestArgDecl)?
+                 | keywordRestArgDecl
+keywordRestArgDecl ::= ("unused"? "..." ":" name | "..." ":" "-") argType?
+positionals    ::= argDecl ("," argDecl)* ("," restArgDecl)?
+                 | restArgDecl
+restArgDecl    ::= ("unused"? "..." name | "..." "-") argType?
+argDecl        ::= ("unused"? "?"? name | "?"? "-") argType?
+keywordArgDecl ::= ("unused"? memberName ":" "?"? name
                  | "unused"? ":" "?"? name
-                 | memberName ":" "?"? "-") paramType?
-paramType      ::= "::" name
+                 | memberName ":" "?"? "-") argType?
+argType        ::= "::" name
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
 conjunct       ::= comparison | operand
@@ -254,8 +255,8 @@ and which are
 computed values is as the [expressions](./expressions.md#expressions) section
 states.
 
-A `paramType` gives a parameter its
-[parameter type](./functions.md#parameter-types); `::` is one token, tried
+An `argType` gives a declared argument its
+[argument type](./functions.md#argument-types); `::` is one token, tried
 ahead of `:`.
 
 A `template` is one form, its text read character by character as
@@ -284,8 +285,9 @@ three or more
 ending its line; and a `docLine` is a content line, of any characters but a
 line break and a control character other than tab, with its line break. A
 `---` is always a `docComment`'s opening, never `prefixOp`s or a sign. A
-`docComment` may stand before a parameter (a `param`, a `restParam`, a
-`keywordParam`, or a `keywordRest`), but a placeholder (`-`); before a
+`docComment` may stand before an argument declaration (an `argDecl`, a
+`restArgDecl`, a `keywordArgDecl`, or a `keywordRestArgDecl`), but a
+placeholder (`-`); before a
 `member`, but a `constructor` or a `static block`; before a statement which is a
 `declaration`, a `functionStmt`, or a `classStmt`, `unused` or not, or a
 `moduleStmt` with `export`, at the top of a program or in a `block`; and
@@ -339,10 +341,10 @@ value, unless marked with `?`). A `loopCall`
 that is a `break` or `continue` is inside a `whileExpr`'s condition or
 block, with no `functionExpr` in between (its scope stops at a function's
 boundary), one that is a `return` is inside a `functionExpr`'s body, and
-`continue` has no `expression`. No two of a `functionExpr`'s parameters
-bind the same name (a `keywordRest` included),
-no two of its `keywordParam`s have the same keyword (the `memberName`, or
-the `name` in the shorthand), and its optional parameters (each a `param` with a `?`) come
+`continue` has no `expression`. No two of a `functionExpr`'s argument
+declarations bind the same name (a `keywordRestArgDecl` included), no two of
+its `keywordArgDecl`s have the same keyword (the `memberName`, or the `name` in
+the shorthand), and its optional arguments (each an `argDecl` with a `?`) come
 after its required ones; the same goes for a
 `functionStmt`, which is a statement that is a named `functionExpr` and
 nothing else (with nothing after it in the statement, and not in

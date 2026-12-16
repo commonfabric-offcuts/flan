@@ -32,14 +32,14 @@ one expression is wanted.
   declaration is optional (below).
 * **An optional declaration**, <code>const ?<i>name</i> =
   <i>expression</i></code>, binds the name to `void` where the expression
-  produces `void`, as an omitted [optional parameter](./functions.md#functions)
+  produces `void`, as an omitted [optional argument](./functions.md#functions)
   is bound: a reference to it then produces
   `void`, which is the usual error where a value is required, and takes
   `??` (`x ?? 0`), the [presence test](./operators.md#the--operator) (`x?`), or
   an
   [optional argument](./expressions.md#expressions) (`f(?x)`). The `?` before
   the name marks
-  it as one which may be `void`, as it does a parameter's. Where the
+  it as one which may be `void`, as it does an argument's. Where the
   expression produces a value, the declaration is like any other.
 * **Scope.** The name is in scope in the statements after the declaration,
   through the end of the sequence, and nowhere else. It is not in scope in the
@@ -50,7 +50,7 @@ one expression is wanted.
   [assignment](#let-declarations-and-assignments), anywhere in it, a
   function or class made in it included: that is a syntax error, whether or
   not a binding around the declaration has the name. A binding inside the
-  expression which has the name hides it there, as anywhere: a parameter, a
+  expression which has the name hides it there, as anywhere: an argument, a
   declaration in a block, or a named function's own name, by which a
   function bound by a declaration calls itself
   (`const fact = fn fact(n) => ...`). A
@@ -133,7 +133,7 @@ let ?<i>name</i>
   `let` declares where the assignment is: by a statement before it in its
   sequence or block, or in one around it, a function's body included, as
   [lexical scoping](#const-declarations) finds the binding of any name. A
-  name which is a `const`, a parameter, or a function's name there, or
+  name which is a `const`, an argument, or a function's name there, or
   which no `let` declares (a name the environment binds, such as `it`,
   included), is a syntax error, as is an assignment before the `let`
   which declares its name.
@@ -219,7 +219,7 @@ while (i < xs.length) {
 8
 
 $ flan --eval 'const c = 1; c = 2'
-program:1:14: Cannot assign to `const c`.
+program:1:14: Cannot bind `const c`.
 ```
 
 ## Unused bindings
@@ -230,7 +230,7 @@ before anything is evaluated. An assignment is no read, so a `let` which is
 only ever assigned is unused too. The names which count:
 
 * `const` and `let` declarations, and function and class statements;
-* a function's parameters, and a `catch`'s name;
+* a function's arguments, and a `catch`'s name;
 * imports (a [namespace import](../runtime/imports.md#namespace-imports) is
   read through any reference to it, `ns.name`);
 * a class's private members: its instance and static variables, its member
@@ -246,15 +246,15 @@ calls, are read by definition, as are the names a top-level program's run
 binds (`it`) and the prelude's.
 
 A binding which is unused on purpose is marked so, with the word `unused`
-before its definition: a parameter which a caller's shape requires, say.
+before its definition: an argument which a caller's shape requires, say.
 The mark keeps the name, which documentation shows, and has no effect on
 evaluation; a binding marked `unused` which is read is an error, so that
 the mark stays true.
 
-A parameter may instead be the
-[placeholder](./functions.md#placeholder-parameters) `-`, which binds
+An argument declaration may instead be the
+[placeholder](./functions.md#placeholder-arguments) `-`, which binds
 nothing, and so is neither read nor marked. By the [style
-guide](./style.md), a function expression's parameter which is not read is
+guide](./style.md), a function expression's argument which is not read is
 `-` (the index which `map` passes with each element, say), and a function
 statement's, a method's, or a constructor's is marked `unused`, keeping the
 name which documents it.
@@ -275,11 +275,11 @@ class Point {
 ```
 
 `unused` comes first, before a declaration, a function or class
-statement, a parameter of any form (`unused ?x`, `unused ...xs`, `unused
+statement, an argument of any form (`unused ?x`, `unused ...xs`, `unused
 k: v`, `unused :k`, `unused ...: kws`), a catch name, or a class's
 variable, helper function, or member class (`unused static let n`). An
 import has no such mark: one which is not used is removed. A constructor's
-parameter named like an instance variable is read by the assignment it makes
+argument named like an instance variable is read by the binding it makes
 of the variable (see [classes](./classes.md)), so it has no such mark either;
 the variable may have one. `unused` is a
 [reserved word](./grammar.md#reserved-words).
@@ -290,17 +290,16 @@ The syntax errors of declarations and assignments, each with where it is
 located. See [syntax errors](./errors.md#syntax-errors) for how syntax errors
 are reported.
 
-* ``Cannot assign to `const <name>`.``, ``Cannot assign to parameter
-  `<name>`.``, ``Cannot assign to function `<name>`.``, ``Cannot assign to
-  import `<name>`.``, and ``Cannot assign to undeclared variable
-  `<name>`.`` -- An
-  [assignment](#let-declarations-and-assignments) to a name
-  which
-  is no `let`'s variable where the assignment is: a `const`, a parameter, a
-  function's name, an [import](./imports.md#imports)'s name, or a name which
-  no `let` visible there declares (one never declared, one a later `let`
-  declares, and one the environment binds, such as `stdout`). Located at the
-  name.
+* ``Cannot bind `const <name>`.``, ``Cannot bind argument `<name>`.``,
+  ``Cannot bind catch name `<name>`.``, ``Cannot bind function `<name>`.``,
+  ``Cannot bind import `<name>`.``, and ``Cannot assign to undeclared
+  variable `<name>`.`` -- An
+  [assignment](#let-declarations-and-assignments) to a name which is no
+  `let`'s variable where the assignment is: a `const`, an argument, a catch
+  name, a function's name, an [import](./imports.md#imports)'s name, or a
+  name which no `let` visible there declares (one never declared, one a later
+  `let` declares, and one the environment binds, such as `stdout`). Located
+  at the name.
 * `Cannot assign to an expression; only to a variable.` -- An `=`, or a
   compound assignment operator such as `+=`, after an expression
   statement's whole expression when that expression is no variable's name
@@ -321,7 +320,7 @@ are reported.
   run of function statements or not, or which the same import binds
   already. Located at the second declaration's name.
 * ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration
-  (of a variable, a parameter, a function, or a class) whose name is a
+  (of a variable, an argument, a function, or a class) whose name is a
   [reserved word](./grammar.md#reserved-words). Located at the word.
 * ``Cannot declare `<name>` without a value: only `let ?<name>` may omit
   it.`` -- A `let` declaration with no `=` and expression, of a name not
@@ -340,19 +339,19 @@ are reported.
 * ``Unused variable `<name>`: use it, or mark it `unused`.`` -- A binding
   which nothing reads, and which is not marked `unused` (see [unused
   bindings](#unused-bindings)); in place of `variable` (a `const`, a `let`,
-  or a catch name), the message names the kind of binding: `parameter`,
+  or a catch name), the message names the kind of binding: `argument`,
   `function`, `class`, `instance variable`, `static variable`, `member
   class`, `static member class`, `helper function`, or `static helper
-  function`. Located at the definition: a parameter's, or a catch name's,
+  function`. Located at the definition: an argument's, or a catch name's,
   at its whole form (`?x`, `k: v`, `...: kws`), and a class's variable's at
   its declaration.
 * ``Unused import `<name>`: use it, or remove it.`` -- An import which
   nothing reads. Located at the import.
 * ``Cannot mark `<name>` unused: it is used.`` -- A binding marked
-  `unused` which something reads, a constructor's parameter named like an
+  `unused` which something reads, a constructor's argument named like an
   instance variable included. Located as for an unused one.
 * ``Cannot mark anything unused but a definition: a `const`, `let`,
-  function, or class statement, a parameter, a catch name, or a class's
+  function, or class statement, an argument, a catch name, or a class's
   variable, helper function, or member class.`` -- The word `unused` before
   anything else: an expression, or a class's method or constructor.
   Located at the `unused`.

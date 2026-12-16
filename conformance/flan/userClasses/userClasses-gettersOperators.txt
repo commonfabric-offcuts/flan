@@ -90,8 +90,8 @@ $ flan --eval 'class S { public size() => @method; public "get size"() => @gette
 --
 
 #
-# The rules: a getter takes no parameters; an operator's method is one a
-# class may define for its objects, with as many positional parameters as
+# The rules: a getter takes no arguments; an operator's method is one a
+# class may define for its objects, with as many positional arguments as
 # its operator passes (where that is fixed); and none is a class's own
 # method or one every object has.
 #
@@ -99,7 +99,7 @@ $ flan --eval 'class S { public size() => @method; public "get size"() => @gette
 $ flan --eval 'class C { public "get q"(z) => z }'
 --
 stderr:
-program:1:11: Cannot define getter `"get q"` with parameters: a getter call passes none.
+program:1:11: Cannot define getter `"get q"` with arguments: a getter call passes none.
 --
 exit 1
 
@@ -155,56 +155,56 @@ exit 1
 $ flan --eval 'class C { public "op *"() => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op *"` with these parameters: its operator passes 1 argument, positionally.
+program:1:11: Cannot define method `"op *"` with these arguments: its operator passes 1 argument, positionally.
 --
 exit 1
 
 $ flan --eval 'class C { public "op *"(a, b) => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op *"` with these parameters: its operator passes 1 argument, positionally.
+program:1:11: Cannot define method `"op *"` with these arguments: its operator passes 1 argument, positionally.
 --
 exit 1
 
 $ flan --eval 'class C { public "op *"(...r) => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op *"` with these parameters: its operator passes 1 argument, positionally.
+program:1:11: Cannot define method `"op *"` with these arguments: its operator passes 1 argument, positionally.
 --
 exit 1
 
 $ flan --eval 'class C { public "op *"(:k) => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op *"` with these parameters: its operator passes 1 argument, positionally.
+program:1:11: Cannot define method `"op *"` with these arguments: its operator passes 1 argument, positionally.
 --
 exit 1
 
 $ flan --eval 'class C { public "op ~"(a) => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op ~"` with these parameters: its operator passes none.
+program:1:11: Cannot define method `"op ~"` with these arguments: its operator passes none.
 --
 exit 1
 
 $ flan --eval 'class C { public "op !"(a) => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op !"` with these parameters: its operator passes none.
+program:1:11: Cannot define method `"op !"` with these arguments: its operator passes none.
 --
 exit 1
 
 $ flan --eval 'class C { public "op +"(a, b) => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op +"` with these parameters: its operator passes none or 1 argument, positionally.
+program:1:11: Cannot define method `"op +"` with these arguments: its operator passes none or 1 argument, positionally.
 --
 exit 1
 
 $ flan --eval 'class C { public "op as"() => 1 }'
 --
 stderr:
-program:1:11: Cannot define method `"op as"` with these parameters: its operator passes 1 argument, positionally.
+program:1:11: Cannot define method `"op as"` with these arguments: its operator passes 1 argument, positionally.
 --
 exit 1
 

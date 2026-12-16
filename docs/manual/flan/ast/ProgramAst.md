@@ -22,9 +22,9 @@ What the body is depends on how the program is run: the
 [top-level program](../programs.md#top-level-programs), as `fvi` runs one, is,
 which is called with each value the program runs against (so its imports are
 around the function, found once for all of the values). That function binds
-its parameters, and no name of its own. A [module](../../runtime/imports.md#modules)
-is a program too, whose body is a `Block` with no result at its top level,
-and which has `exports`.
+its arguments, and no name of its own. A
+[module](../../runtime/imports.md#modules) is a program too, whose body is
+a `Block` with no result at its top level, and which has `exports`.
 
 * `imports`: the imports, in order. Not present if there are none. No name
   is bound twice among them.

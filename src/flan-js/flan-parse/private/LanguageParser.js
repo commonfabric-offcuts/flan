@@ -81,10 +81,10 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * @type {Map<string, string>} The names declared so far by the statements
    * of the list or block being parsed (the innermost, for a block inside
-   * another), or the parameters of the function whose `=>` body is being
-   * parsed, each with what declares it: `const`, `let`, `let?` (a `let ?`),
-   * `function` (a function statement, or a named function in its own
-   * body), or `parameter`.
+   * another), or the arguments declared by the function whose `=>` body is
+   * being parsed, each with what declares it: `const`, `let`, `let?` (a
+   * `let ?`), `function` (a function statement, or a named function in its
+   * own body), or `argument`.
    */
   #declared = new Map();
 
@@ -295,7 +295,7 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Notes that the doc comments' text is to be kept in the nodes made: the
-   * file's (see {@link #fileDoc}), a declaration's, and a parameter's, as
+   * file's (see {@link #fileDoc}), a declaration's, and an argument's, as
    * their `doc`. Without this, where each doc comment is is still checked,
    * but its text goes nowhere.
    */
@@ -534,7 +534,7 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Makes the function a top-level program is, per the manual's Flan page,
    * from its statements as parsed one by one ({@link #parseStatement}): a
-   * function whose parameters are the function to call with each result to
+   * function whose arguments are the function to call with each result to
    * emit (bound under `Function.EMIT_NAME`), and then, if there is one, the
    * value the program runs against (bound under the given name, `it` for
    * `fvi`); and whose body is the block of the statements (see {@link
@@ -546,7 +546,7 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @param {Array<FlanStatement>} statements The statements, as parsed.
    * @param {?TextSpan} span The program's span, or `null` for none.
-   * @param {?string} item The name of the parameter for the value the
+   * @param {?string} item The name of the argument for the value the
    *   program runs against, or `null` for none.
    * @returns {FlanFunction} The function.
    */
@@ -1666,7 +1666,7 @@ export class LanguageParser extends LanguageValueParser {
    * around it; and for `?`, of a variable which may hold `void` (one a
    * `let ?` declares), or of a class's instance or static variable (which
    * `ClassChecks` says where may be assigned). Any other name is a syntax
-   * error: a `const`, a parameter, a function's name, or a name no `let`
+   * error: a `const`, an argument, a function's name, or a name no `let`
    * declares (as a name bound by the environment is not).
    *
    * @param {VarRef} target The variable's reference, as parsed.
@@ -2763,10 +2763,10 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses the rest of a function, after the word `fn`, per the manual's
-   * Flan page: an optional name, the parameters in parentheses (each an
-   * identifier for a required parameter, `?` and an identifier for an
-   * optional one, which follows the required ones, or `...` and an
-   * identifier for the rest parameter, which is last; and in place of the
+   * Flan page: an optional name, the argument declarations in parentheses
+   * (each an identifier for a required argument, `?` and an identifier for
+   * an optional one, which follows the required ones, or `...` and an
+   * identifier for the rest argument, which is last; and in place of the
    * identifier, the placeholder `-`, which binds nothing), and then either a
    * block or `=>` and an expression, on the same line as the `)` where a
    * line break ends a statement. A `{` there begins a block, never a record.
@@ -2815,9 +2815,9 @@ export class LanguageParser extends LanguageValueParser {
     for (;;) {
       let token = this._prot_next();
 
-      // A parameter's doc comment, which it carries if the text is kept, and
-      // its mark of being unused, if it has one; and the first of them,
-      // which a placeholder may not have.
+      // An argument declaration's doc comment, which it carries if the text
+      // is kept, and its mark of being unused, if it has one; and the first
+      // of them, which a placeholder may not have.
       /** @type {{ doc?: string, unused?: boolean }} */
       let docOf = {};
       /** @type {?Token} */
@@ -2845,11 +2845,11 @@ export class LanguageParser extends LanguageValueParser {
       if (token.isPunctuation(')')) {
         break;
       } else if (hadKeywordRest) {
-        // The keyword rest parameter is the last one.
+        // The keyword rest argument is the last one.
         throw this._prot_mismatch(token, '`)`');
       }
 
-      // A parameter marked unused, `unused <param>`, of any form.
+      // An argument marked unused, `unused <arg>`, of any form.
       if (LanguageParser.#isUnusedWord(token)) {
         docOf = { ...docOf, unused: true };
         mark  ??= token;
@@ -2857,7 +2857,7 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       if (token.isPunctuation('...') && this._prot_peek().isPunctuation(':')) {
-        // The keyword rest parameter, `...: <name>`, or `...: -`.
+        // The keyword rest argument, `...: <name>`, or `...: -`.
         this._prot_next();
 
         const nameToken = this._prot_next();
@@ -2935,8 +2935,8 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       if (hadRest) {
-        // Only keyword parameters may follow the rest parameter.
-        throw this._prot_mismatch(token, 'a keyword parameter or `)`');
+        // Only keyword arguments may follow the rest argument.
+        throw this._prot_mismatch(token, 'a keyword argument or `)`');
       }
 
       const isRest   = token.isPunctuation('...');
@@ -3007,9 +3007,10 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#returnUses.push(false);
 
-    // The parameters (but for a placeholder, which binds nothing), and the
-    // function's own name (`(anonymous)` for an anonymous one), are in scope
-    // in the body (and none of them is a variable an assignment may change).
+    // The declared arguments (but for a placeholder, which binds nothing),
+    // and the function's own name (`(anonymous)` for an anonymous one), are
+    // in scope in the body (and none of them is a variable an assignment may
+    // change).
     this.#outerScopes.push(this.#declared);
     this.#declared = new Map(argDecls.flatMap((a) => ((a.name === null)
       ? []
@@ -3084,9 +3085,9 @@ export class LanguageParser extends LanguageValueParser {
    * `;`): an instance variable, `const <name>` or `const ?<name>`, or a mutable
    * one, `let <name>` or `let ?<name>`, with an optional initializer `= <expr>`
    * (a `let ?<name>` without one has the initializer `void`, as a local `let ?`
-   * does); the constructor, `constructor(<params>) <body>`, at most one; a
-   * public method, `public <name>(<params>) <body>`; and a helper function, `fn
-   * <name>(<params>) <body>`; and the static members, each after the word
+   * does); the constructor, `constructor(<args>) <body>`, at most one; a
+   * public method, `public <name>(<args>) <body>`; and a helper function, `fn
+   * <name>(<args>) <body>`; and the static members, each after the word
    * `static`: a static variable, `static const <name>` or `static let <name>`
    * (and with `?`), with an optional initializer; a static method; a static
    * helper function; and a static block, `static { <statements> }`, any number
@@ -3100,7 +3101,7 @@ export class LanguageParser extends LanguageValueParser {
    * The instance variables' initializers, each an assignment of its
    * variable, in the order the text declares the variables, come first in
    * the class's constructor, before the body of its `constructor`, if it has
-   * one (whose parameters stay the constructor's); a class with initializers
+   * one (whose arguments stay the constructor's); a class with initializers
    * and no `constructor` has a constructor of them alone. The static
    * variables' initializers and the static blocks make the class's static
    * constructor, in the order the text has them: each initializer an
@@ -3456,12 +3457,12 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Makes a class's constructor (its `instanceConstructor`), which every
    * class has, and which calls the superclass's construction, `super(...)`,
-   * exactly once on every path: the assignments its parameters named like
+   * exactly once on every path: the assignments its arguments named like
    * instance variables make, then its instance variables' initializers
    * (each an assignment), then the `constructor` the class's text has, if
-   * any. A parameter named like an instance variable is renamed (see {@link
+   * any. An argument named like an instance variable is renamed (see {@link
    * #ARG_PREFIX} and {@link #freshName}), and the variable is assigned
-   * from it first thing; so the AST shows the assignment, and the parameter
+   * from it first thing; so the AST shows the assignment, and the argument
    * is an ordinary one, which the assignment reads (and so which cannot be
    * marked `unused`). Where the text has no `constructor`, the constructor
    * takes any arguments, and passes them all to `super(...)` after the
@@ -3476,7 +3477,7 @@ export class LanguageParser extends LanguageValueParser {
    * @param {*} varSpan The span of the initializers, if any.
    * @param {*} classSpan The span of the class statement.
    * @returns {FlanFunction} The constructor.
-   * @throws {FlanSyntaxError} Thrown if a parameter named like an instance
+   * @throws {FlanSyntaxError} Thrown if an argument named like an instance
    *   variable cannot bind it: it is optional and the variable is not, or
    *   it is marked `unused`.
    */
@@ -3502,7 +3503,7 @@ export class LanguageParser extends LanguageValueParser {
         inits([], body, varSpan ?? classSpan), classSpan, null, true);
     }
 
-    // A member class's slot is no parameter's to assign.
+    // A member class's slot is no argument's to assign.
     const ivars    = new Map(vars.filter((v) => !v.memberClass)
       .map((v) => [v.name, v]));
     const location = (/** @type {Arg} */ a) =>
@@ -3525,12 +3526,12 @@ export class LanguageParser extends LanguageValueParser {
 
       if (opt && !v.opt) {
         throw FlanSyntaxError.classRule(`Cannot bind instance variable `
-          + `\`${a.name}\` to an optional parameter: declare it `
+          + `\`${a.name}\` to an optional argument: declare it `
           + `\`const ?${a.name}\`.`, location(a));
       } else if (a.unused) {
-        // The assignment of the variable reads the parameter.
+        // The assignment of the variable reads the argument.
         throw FlanSyntaxError.unusedBinding(UnusedBindings.messageOf({
-          kind: 'markedUsed', what: 'parameter', name: a.name, path: [],
+          kind: 'markedUsed', what: 'argument', name: a.name, path: [],
           span: null
         }), location(a));
       }
@@ -3730,24 +3731,25 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Checks the names an instance variable's initializer uses which are
-   * parameters of the class's `constructor`. The initializers are the first
-   * statements of the constructor's body, so in the AST such a name means the
-   * parameter, or the instance variable the parameter assigns; in the text,
-   * neither is what the name means where the initializer is written.
+   * arguments declared by the class's `constructor`. The initializers are
+   * the first statements of the constructor's body, so in the AST such a
+   * name means the argument, or the instance variable the argument assigns;
+   * in the text, neither is what the name means where the initializer is
+   * written.
    *
-   * * A parameter which is not an instance variable may not be used: the
-   *   name would mean the parameter, not what it means where the initializer
+   * * An argument which is not an instance variable may not be used: the
+   *   name would mean the argument, not what it means where the initializer
    *   is written.
    * * An instance variable which the constructor assigns may not be used: in
    *   the text, an initializer uses only the instance variables whose
    *   initializers come before it. (Instance variables which the
    *   constructor's body assigns are already refused, by `ClassChecks`, as
-   *   used before they are assigned; one which a parameter assigns is
+   *   used before they are assigned; one which an argument assigns is
    *   assigned before the initializers run, and only the text refuses it.)
    *
    * A member class (not a static one) is made among the initializers, by an
    * assignment of its slot, so the same holds of it: no name in its code may
-   * be such a parameter, and no name in the code which runs as it is made
+   * be such an argument, and no name in the code which runs as it is made
    * (its superclass expression and its static constructor) may be such an
    * instance variable. (The rest of its code runs only once the object is
    * made.)
@@ -3761,7 +3763,7 @@ export class LanguageParser extends LanguageValueParser {
     const initNames = new Set(inits.map((v) => v.name));
     const ivarNames = new Set(vars.filter((v) => !v.memberClass)
       .map((v) => v.name));
-    // A parameter named like an instance variable with an initializer is
+    // An argument named like an instance variable with an initializer is
     // `ClassChecks`'s to refuse (as assigning it twice).
     const argDecls  = new Set(construct.args
       .flatMap((a) => (((a.name === null) || initNames.has(a.name))
@@ -3791,7 +3793,7 @@ export class LanguageParser extends LanguageValueParser {
             + (isMember
               ? `member class \`${init.name}\``
               : 'an instance variable\'s initializer')
-            + ': the constructor has a parameter of that name.');
+            + ': the constructor declares an argument of that name.');
         } else if (!isMember) {
           fail(ref, `Cannot use instance variable \`${name}\` in an `
             + 'initializer: only the constructor assigns it.');
@@ -3907,7 +3909,7 @@ export class LanguageParser extends LanguageValueParser {
    * {@link #memberNameFrom}): `public "get size"()` defines the getter
    * `size`, and `public "op +"(x)` the method the operator `+` calls), or a
    * helper function (from `fn`, then its name, a `name`, see
-   * {@link #nameFrom}); then its parameters and
+   * {@link #nameFrom}); then its argument declarations and
    * its body, as a function's are. `this` may be used in its body. A helper
    * function's name is declared for the members after it.
    *
@@ -4166,20 +4168,19 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses a keyword parameter, if the given token begins one: `<key>:` (the
-   * key a `memberName`, see {@link #memberNameFrom}) and then the name it
-   * binds (or the placeholder `-`, which binds nothing), or `?` and the
-   * name (or `-`) for an optional one (where
-   * the `:` may be written right after the key, where it tokenizes as a
-   * format prefix would); or one of the shorthands `:<name>` and `:?<name>`,
-   * for `<name>: <name>` and `<name>: ?<name>`. If the token begins none,
-   * nothing more is read.
+   * Parses a keyword argument declaration, if the given token begins one:
+   * `<key>:` (the key a `memberName`, see {@link #memberNameFrom}) and then
+   * the name it binds (or the placeholder `-`, which binds nothing), or `?`
+   * and the name (or `-`) for an optional one (where the `:` may be written
+   * right after the key, where it tokenizes as a format prefix would); or
+   * one of the shorthands `:<name>` and `:?<name>`, for `<name>: <name>` and
+   * `<name>: ?<name>`. If the token begins none, nothing more is read.
    *
-   * @param {Token} token The parameter's first token, just read.
+   * @param {Token} token The argument declaration's first token, just read.
    * @returns {?{ key: string, name: ?string, opt: boolean,
-   *   namePosition: number }} The keyword parameter (with where its name
-   *   is; its name `null` for a placeholder), or `null` if the token begins
-   *   none.
+   *   namePosition: number }} The keyword argument declaration (with where
+   *   its name is; its name `null` for a placeholder), or `null` if the
+   *   token begins none.
    */
   #keywordArgDeclFrom(token) {
     let key = null;
@@ -4216,7 +4217,7 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Gets the name a declaration binds as a variable (a function's, a
-   * class's, a parameter's, a catch name, or a class's member's), whose
+   * class's, an argument's, a catch name, or a class's member's), whose
    * first token has just been read, as {@link #nameFrom} does, checking too
    * that it is not the name of a `block` around it (see
    * {@link #checkNotBlockName}).
@@ -4233,13 +4234,14 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Gets the name a parameter binds, whose token has just been read, as
-   * {@link #bindingNameOf} does; or `null` for the placeholder `-`, which
-   * binds nothing, and so has no mark of an unused or documented parameter.
+   * Gets the name an argument declaration binds, whose token has just been
+   * read, as {@link #bindingNameOf} does; or `null` for the placeholder `-`,
+   * which binds nothing, and so has no mark of an unused or documented
+   * argument.
    *
    * @param {Token} token The name's first token.
-   * @param {?Token} mark The parameter's first mark (its doc comment or the
-   *   word `unused`), or `null` for none.
+   * @param {?Token} mark The argument declaration's first mark (its doc
+   *   comment or the word `unused`), or `null` for none.
    * @returns {?string} The name, or `null` for the placeholder.
    * @throws {FlanSyntaxError} Thrown if the placeholder is marked.
    */
@@ -4254,7 +4256,7 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses a parameter's optional type annotation, `:: <name>`, if `::` is
+   * Parses an argument's optional type annotation, `:: <name>`, if `::` is
    * next. The type is a bare `name` (an identifier or `#ident("<name>")`),
    * never a namespace reference or another expression; it becomes a `VarRef`
    * spanning the name.
@@ -4619,7 +4621,8 @@ export class LanguageParser extends LanguageValueParser {
    * Parses the rest of a `try`, after the word, per the manual's Flan page:
    * a block, then, if the word `catch` follows on the same line, the
    * handler (the catch name in parentheses, if any, then a block, in which
-   * the name is in scope, as a parameter is in a function's body), then, if
+   * the name is in scope, as a declared argument is in a function's body),
+   * then, if
    * the word `finally` follows on the same line, the `finally` block. At
    * least one of the two must follow. As after `if`, a `{` there begins a
    * block, never a record. The `try` is marked as standing bare (see
@@ -4684,7 +4687,7 @@ export class LanguageParser extends LanguageValueParser {
         // assignment may change).
         this.#outerScopes.push(this.#declared);
         this.#declared = new Map(
-          [[catchName, LanguageParser.#ARG_DECLARATION]]);
+          [[catchName, LanguageParser.#CATCH_DECLARATION]]);
 
         try {
           handler = this._impl_parseBlockRest(open);
@@ -4730,8 +4733,8 @@ export class LanguageParser extends LanguageValueParser {
    * quoted record keys, tags, and symbols), whose text is the name. Every
    * position that names a member or a keyword, and not a variable, reads its
    * name here: after a `.` (and after `class.` and `super.`), a public
-   * method's name, the key of a keyword argument and of a keyword
-   * parameter, and the key of an import's binding. No such name is a
+   * method's name, the key of a keyword argument (passed or declared), and
+   * the key of an import's binding. No such name is a
    * variable, so a reserved word is no matter there.
    *
    * @param {Token} token The token.
@@ -4761,7 +4764,7 @@ export class LanguageParser extends LanguageValueParser {
    * been read: an identifier which is not a reserved word, or
    * `#ident("<name>")`, which may be any name, a reserved word included.
    * Every position that declares a variable, a function, a class, a
-   * parameter, a catch name, a block's name, or an import's binding, or
+   * argument, a catch name, a block's name, or an import's binding, or
    * that refers to one by its name alone (a variable reference, `new`'s
    * class, a keyword or record entry shorthand, a named `break`,
    * `breaker`), reads its name here, and nowhere else.
@@ -6069,9 +6072,15 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * @type {string} What declares a name, as {@link #declared} notes it, for
-   * a function's parameter.
+   * a function's argument.
    */
-  static #ARG_DECLARATION = 'parameter';
+  static #ARG_DECLARATION = 'argument';
+
+  /**
+   * @type {string} What declares a name, as {@link #declared} notes it, for
+   * a `catch` handler's catch name.
+   */
+  static #CATCH_DECLARATION = 'catch';
 
   /**
    * @type {ReadonlyMap<?string, string>} For each kind of declaration
@@ -6084,7 +6093,8 @@ export class LanguageParser extends LanguageValueParser {
     [LanguageParser.#CLASS_DECLARATION,       'class'],
     [LanguageParser.#IMPORT_DECLARATION,      'import'],
     [LanguageParser.#NAMESPACE_DECLARATION,   'import'],
-    [LanguageParser.#ARG_DECLARATION,         'parameter'],
+    [LanguageParser.#ARG_DECLARATION,         'argument'],
+    [LanguageParser.#CATCH_DECLARATION,       'catch name'],
     [null,                                    'undeclared']
   ]);
 
@@ -6122,7 +6132,7 @@ export class LanguageParser extends LanguageValueParser {
   static #OPT_VALUE_NAME = 'opt value';
 
   /**
-   * @type {string} The base of the name of the rest parameter of the
+   * @type {string} The base of the name of the rest argument of the
    * constructor the parser makes for a class whose text has no `constructor`
    * (see {@link #instanceConstructorOf}), made into a name the class's text
    * does not use (see {@link #freshName}).
@@ -6131,15 +6141,15 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * @type {string} The prefix of the base of the name a constructor's
-   * parameter named like an instance variable is renamed to (see {@link
+   * argument named like an instance variable is renamed to (see {@link
    * #instanceConstructorOf}), made into a name the class's text does not use
    * (see {@link #freshName}).
    */
   static #ARG_PREFIX = 'arg ';
 
   /**
-   * @type {string} The base of the name of the keyword rest parameter of
-   * the constructor the parser makes for a class whose text has no
+   * @type {string} The base of the name of the keyword rest argument of the
+   * constructor the parser makes for a class whose text has no
    * `constructor`, as {@link #PASS_ARGS_NAME}.
    */
   static #PASS_KEYWORDS_NAME = 'new keywords';
@@ -6367,7 +6377,8 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Indicates whether a token is the word `unused`, which marks a
-   * definition (or a parameter, or a catch name) as unused on purpose.
+   * definition (or a declared argument, or a catch name) as unused on
+   * purpose.
    *
    * @param {Token} token The token.
    * @returns {boolean} Whether it is.
@@ -6520,8 +6531,9 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Makes up a name for a node the parser writes in (a renamed parameter, a
-   * constructor's rest parameters, an optional argument's value): the given
+   * Makes up a name for a node the parser writes in (a renamed constructor
+   * argument, a constructor's rest arguments, an optional argument's value):
+   * the given
    * base, or the base and a number (`new args 2`), the first which is not
    * among the names the text writes as `#ident("<name>")`. Every made-up
    * name has a space in it, so no identifier is one, and `#ident(...)` is

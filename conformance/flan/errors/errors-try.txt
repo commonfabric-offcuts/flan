@@ -201,7 +201,7 @@ $ fvi --no-read --write-format=compact 'const e1 = try { => [1][@x] } catch (e) 
 $ fvi --no-read 'try { throw #a@1(1) } catch (e) { e = 1 }'
 --
 stderr:
-program:1:35: Cannot assign to parameter `e`.
+program:1:35: Cannot bind catch name `e`.
 --
 exit 2
 

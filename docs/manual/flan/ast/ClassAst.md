@@ -94,10 +94,10 @@ it, and for a class, the superclass's static method bound to the class.
   initializer `void`, an empty `Block`, as a local `let ?x` does.)
 * `instanceConstructor`: the constructor, with no `name`, which
   assigns each of `instanceVars` (an instance variable's initializer is a
-  `VarSet` of it there, as is the assignment a parameter named like it makes
+  `VarSet` of it there, as is the assignment an argument named like it makes
   in the text, and a member class's making is a `VarSet` of its slot whose
   `expr` is the `Class`), and calls `super(...)` exactly once on every path.
-  No parameter of it, and nothing declared in it, has an instance variable's
+  No argument of it, and nothing declared in it, has an instance variable's
   name. What runs as a member class is made (its `superclass`, which may be
   the `VarRef` of a member class made before it and nothing more, and its
   `staticConstructor`) is under the constructor's rules, its own static

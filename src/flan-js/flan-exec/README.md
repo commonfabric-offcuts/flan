@@ -24,7 +24,7 @@ a method's name becomes the member of a value's model protocol that it calls.
 An `Environment` (private; a vat's `globalEnvironment` is one, as is each
 made from it with `with()` and the like) is an immutable set of bindings of
 names to values (or to
-`void`, as an omitted optional parameter is bound, or to a `Variable`, the
+`void`, as an omitted optional argument is bound, or to a `Variable`, the
 mutable cell a `let` makes, which every environment made from that one
 shares, closures included, so that each sees what an assignment, a
 `VarSetExec`, gives it), with nothing of Flan's syntax in it, and the

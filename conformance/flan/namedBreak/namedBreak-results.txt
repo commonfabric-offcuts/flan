@@ -208,7 +208,7 @@ $ fvi --no-read --write-format=compact 'block k { => (fn () { break k 3 })() }'
 
 #
 # A name may be a block's and a variable's where they are not both in
-# scope: a parameter of a function outside the block, a variable declared
+# scope: an argument of a function outside the block, a variable declared
 # after the block's statement or inside a function that the block does not
 # enclose.
 #

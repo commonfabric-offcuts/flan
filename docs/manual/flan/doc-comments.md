@@ -2,7 +2,7 @@ Doc comments
 ============
 
 A **doc comment** documents what it is attached to: a file, a declaration
-(at a file's top level or in any block), or a function's parameter. Unlike a
+(at a file's top level or in any block), or a function's argument. Unlike a
 comment, it is part of the
 syntax: where one may stand, and what it documents, are checked when the
 program is parsed, and its text can be kept in the program's
@@ -61,8 +61,8 @@ fn add(
   * In a class's body, before an instance or static variable, a method or
     static method, or a helper or static helper function (before its
     `static`; not before the constructor or a static block).
-  * Before a parameter of a function, in its parameter list, but a
-    [placeholder](./functions.md#placeholder-parameters) (`-`), which binds
+  * Before an argument of a function, in its argument list, but a
+    [placeholder](./functions.md#placeholder-arguments) (`-`), which binds
     nothing to document.
 
   A doc comment anywhere else is a syntax error, and so is one with a blank
@@ -83,7 +83,7 @@ the [`VarDef`](./ast/VarDefAst.md) or [`Function`](./ast/FunctionAst.md) a
 declaration or function statement is, of the [`Class`](./ast/ClassAst.md) a
 class statement is, of a class's instance or static variable's
 [`ClassVar`](./ast/ClassVarAst.md) or its method's, static method's, helper
-function's, or static helper function's `Function`, and of the parameter's
+function's, or static helper function's `Function`, and of the argument's
 [`Arg`](./ast/ArgAst.md).
 
 ```console
@@ -115,7 +115,7 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   escapes. Located at the character.
 * ``Unexpected doc comment; a doc comment documents a file, a `const`,
   `let`, function, or class statement, a class's member, or a function's
-  parameter.`` -- A doc comment where none may be: within an expression;
+  argument.`` -- A doc comment where none may be: within an expression;
   before an import, a `=>` statement, an expression statement, or an
   assignment; before a class's constructor; or, at the top
   of a program or in a block, before anything but a declaration, a function
@@ -128,5 +128,5 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   A doc comment with a comment between it and what follows it. Located at
   the doc comment.
 * `A doc comment must be followed by what it documents.` -- A doc comment
-  followed by nothing it can document: the end of the text, a `)` closing a
-  parameter list, or another doc comment. Located at the doc comment.
+  followed by nothing it can document: the end of the text, a `)` closing an
+  argument list, or another doc comment. Located at the doc comment.

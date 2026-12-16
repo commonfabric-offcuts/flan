@@ -4,7 +4,7 @@
 # closes it. One documents what directly follows it, with no blank line
 # and no comment between: the file (first in the program, with a blank line
 # after it), a `const`, `let`, function, or class statement (at the top of
-# the program or in any block), or a parameter. Anywhere else is a syntax
+# the program or in any block), or an argument. Anywhere else is a syntax
 # error. A doc comment changes nothing
 # about what the program does; its text is in the AST only on request
 # (`--debug-ast=docs`).

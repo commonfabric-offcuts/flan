@@ -98,7 +98,7 @@ const messageOf = (fn, errorClass) => {
 };
 
 /**
- * Makes a named function node with no parameters.
+ * Makes a named function node with no arguments.
  *
  * @param {?string} name The name.
  * @returns {FlanFunction} The node.

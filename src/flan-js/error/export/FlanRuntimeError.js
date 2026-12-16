@@ -963,8 +963,7 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A function called with a keyword argument which is not one of its
-   * keyword parameters.
+   * A function called with a keyword argument that it does not declare.
    *
    * @param {?string} name The function's name, or `null` if it has none.
    * @param {string} key The keyword.
@@ -976,8 +975,7 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A function called without a keyword argument which one of its keyword
-   * parameters requires.
+   * A function called without a required keyword argument that it declares.
    *
    * @param {?string} name The function's name, or `null` if it has none.
    * @param {string} key The keyword.
@@ -989,7 +987,7 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A function with a rest parameter called with fewer arguments than it
+   * A function with a rest argument called with fewer arguments than it
    * takes at least.
    *
    * @param {?string} name The function's name, or `null` if it has none.
@@ -1003,7 +1001,7 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A function with optional parameters called with a count of arguments
+   * A function with optional arguments called with a count of arguments
    * outside the range it takes.
    *
    * @param {?string} name The function's name, or `null` if it has none.

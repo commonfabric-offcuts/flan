@@ -179,7 +179,7 @@ describe('FreeVariables with imports', () => {
     expect(FreeVariables.of(program)).toStrictEqual(['b']);
   });
 
-  test('lets a function body\'s parameters hide an import', () => {
+  test('lets a function body\'s arguments hide an import', () => {
     const program = Program.of([importOf('cap:', 'it')],
       FunctionNode.of(null, [Arg.of('x', 'required')],
         Block.of([VarRef.of('it'), VarRef.of('x'), VarRef.of('y')])));

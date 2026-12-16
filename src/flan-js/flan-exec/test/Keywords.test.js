@@ -14,7 +14,7 @@ import { FlanParser } from '@this/flan-parse';
  * Makes `Arg`s of plain records of their fields.
  *
  * @param {*} records The records, each `{ name, kind, key? }`.
- * @returns {Array<Arg>} The parameters.
+ * @returns {Array<Arg>} The argument declarations.
  */
 const argsOf = (records) => records.map(
   (/** @type {*} */ r) => Arg.of(r.name, r.kind,
@@ -23,7 +23,7 @@ const argsOf = (records) => records.map(
 /**
  * Gets plain records of the fields of `Arg`s, for comparing.
  *
- * @param {ReadonlyArray<Arg>} argDecls The parameters.
+ * @param {ReadonlyArray<Arg>} argDecls The argument declarations.
  * @returns {Array<*>} The records, each `{ name, kind, key? }`.
  */
 const shapeOf = (argDecls) => argDecls.map((a) => ({
@@ -81,7 +81,7 @@ const elementsOf = (value) => {
   return result;
 };
 
-describe('keyword parameters and arguments', () => {
+describe('keyword arguments', () => {
   test.each([
     ['fn f(a, k: v) => [a, v]; => f(1, k: 2)',                    [1, 2]],
     ['fn f(a, k: ?v) => [a, v ?? 0]; => f(1)',                    [1, 0]],
@@ -126,8 +126,8 @@ describe('keyword parameters and arguments', () => {
     ['fn f(k: x) => x; f(k: 1, k: 2)',
       'Cannot give the keyword argument `k` twice.'],
     ['fn f(k: x, a) => x',
-      'Cannot put the positional parameter `a` after a keyword parameter.'],
-    ['fn f(k: x, k: y) => x', 'Cannot declare the keyword parameter `k` twice.'],
+      'Cannot put the positional argument `a` after a keyword argument.'],
+    ['fn f(k: x, k: y) => x', 'Cannot declare the keyword argument `k` twice.'],
     ['fn f(a, k: a) => a', 'Cannot declare `a` twice.']
   ])('`%s` is the syntax error %j', (text, message) => {
     expect(messageOf(() => FlanParser.parseExpression(`{ ${text} }`),
@@ -208,7 +208,7 @@ describe('keyword parameters and arguments', () => {
       .toThrow(FlanArgError);
   });
 
-  test('a `Function` node holds keyword parameters with their keys', () => {
+  test('a `Function` node holds declared keyword arguments with their keys', () => {
     const fn = Function.of(null, argsOf([
       { name: 'a', kind: 'required' },
       { name: 'v', kind: 'keyword', key: 'k' },
@@ -226,13 +226,13 @@ describe('keyword parameters and arguments', () => {
     [[{ name: 'v', kind: 'keyword', key: 'k' },
       { name: 'w', kind: 'keyword', key: 'k' }]],
     [[{ name: 'r', kind: 'rest' }, { name: 's', kind: 'rest' }]]
-  ])('a `Function` node rejects parameters %j', (argDecls) => {
+  ])('a `Function` node rejects argument declarations %j', (argDecls) => {
     expect(() => Function.of(null, argsOf(argDecls), VarRef.of('a')))
       .toThrow(FlanArgError);
   });
 });
 
-describe('`FabricFunction` keyword parameters', () => {
+describe('`FabricFunction` keyword arguments', () => {
   const iota = new FabricIota(-1n, 'f');
 
   test('passes the keywords to its body, last', () => {
@@ -252,7 +252,7 @@ describe('`FabricFunction` keyword parameters', () => {
     expect(got[1].size).toBe(0);
   });
 
-  test('a function without keyword parameters rejects keywords', () => {
+  test('a function declaring no keyword arguments rejects keywords', () => {
     const f = new FabricFunction(iota, 0, () => new FabricInt(0n));
 
     expect(f.keywords).toStrictEqual([]);
@@ -261,7 +261,7 @@ describe('`FabricFunction` keyword parameters', () => {
     expect(f.call([], new Map())).toStrictEqual(new FabricInt(0n));
   });
 
-  test('rejects bad keyword parameters', () => {
+  test('rejects bad keyword argument declarations', () => {
     expect(() => new FabricFunction(iota, 0, () => null, false, 0,
       /** @type {*} */ ([{ key: 'k' }]))).toThrow(FlanArgError);
     expect(() => new FabricFunction(iota, 0, () => null, false, 0,
@@ -276,7 +276,7 @@ describe('`FabricFunction` keyword parameters', () => {
   });
 });
 
-describe('keyword rest parameters and keyword spreads', () => {
+describe('keyword rest arguments and keyword spreads', () => {
   /**
    * Gets the keys and JS numbers of a record value of `int`s, in key order.
    *
@@ -318,7 +318,7 @@ describe('keyword rest parameters and keyword spreads', () => {
     }
   });
 
-  test('a `Function` node holds a keyword rest parameter', () => {
+  test('a `Function` node holds a keyword rest argument', () => {
     const fn = Function.of(null, argsOf([
       { name: 'a', kind: 'rest' },
       { name: 'v', kind: 'keyword', key: 'k' },
@@ -334,7 +334,7 @@ describe('keyword rest parameters and keyword spreads', () => {
     [[{ name: 'r', kind: 'keywordRest' }, { name: 's', kind: 'keywordRest' }]],
     [[{ name: 'r', kind: 'keywordRest', key: 'k' }]],
     [[{ name: 'r', kind: 'keywordRest' }, { name: 'a', kind: 'required' }]]
-  ])('a `Function` node rejects parameters %j', (argDecls) => {
+  ])('a `Function` node rejects argument declarations %j', (argDecls) => {
     expect(() => Function.of(null, argsOf(argDecls), VarRef.of('a')))
       .toThrow(FlanArgError);
   });

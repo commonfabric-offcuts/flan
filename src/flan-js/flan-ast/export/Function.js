@@ -17,20 +17,20 @@ import { Arg } from '#x/Arg';
 /**
  * A `Function`, per the manual's page on Flan AST types: an expression whose
  * value is a new function, which closes over the environment the expression
- * is evaluated in. A call of it binds the parameters to the arguments, in a
- * scope inside that environment, and produces what the function's expression
- * produces there, value or `void`. A named one also binds its own name to
- * itself, in that scope, so that it can call itself. The syntax is `fn
- * <name>?(<params>) <block>`, or with `=> <expression>` in place of the
- * block. A call must produce a value, unless the function may produce `void`
- * (`resultOpt`), as one written `=> ?<expression>`, or with a block (whose
- * own result says), may. Make one with {@link Function.of}.
+ * is evaluated in. A call of it binds each declared argument to the value
+ * passed for it, in a scope inside that environment, and produces what the
+ * function's expression produces there, value or `void`. A named one also
+ * binds its own name to itself, in that scope, so that it can call itself.
+ * The syntax is `fn <name>?(<args>) <block>`, or with `=> <expression>` in
+ * place of the block. A call must produce a value, unless the function may
+ * produce `void` (`resultOpt`), as one written `=> ?<expression>`, or with a
+ * block (whose own result says), may. Make one with {@link Function.of}.
  *
  * A function statement may carry its doc comment's text, its `doc` (see
  * the manual's Flan page), which the parser keeps only when asked to; so may
- * each parameter (an `Arg`). A function statement (or a class's helper
- * function) may be marked `unused`, as may each parameter (see
- * `UnusedBindings`).
+ * each argument declaration (an `Arg`). A function statement (or a class's
+ * helper function) may be marked `unused`, as may each argument declaration
+ * (see `UnusedBindings`).
  *
  * As a value, it is the pickle `core.flan.ast.Function@1 { name?, args,
  * expr, doc?, resultOpt?, unused? }`, `resultOpt` and `unused` (`true`) only
@@ -48,7 +48,7 @@ export class Function extends FabricPickle {
   /** @type {boolean} Whether the function is marked unused. */
   #unused;
 
-  /** @type {ReadonlyArray<Arg>} The parameters, in order. */
+  /** @type {ReadonlyArray<Arg>} The argument declarations, in order. */
   #args;
 
   /** @type {FlanExpression} The expression a call evaluates. */
@@ -65,7 +65,7 @@ export class Function extends FabricPickle {
    * directly.
    *
    * @param {?string} name The function's name, or `null` for none.
-   * @param {ReadonlyArray<Arg>} args The parameters, in order:
+   * @param {ReadonlyArray<Arg>} args The argument declarations, in order:
    *   the `required` ones, then the `opt` ones, then at most one
    *   `rest`, then the `keyword` and `optKeyword` ones in any order, then
    *   at most one `keywordRest`; no two with the same name, and no two
@@ -135,7 +135,7 @@ export class Function extends FabricPickle {
   // Instance members
   //
 
-  /** @returns {ReadonlyArray<Arg>} The parameters, in order. */
+  /** @returns {ReadonlyArray<Arg>} The argument declarations, in order. */
   get args() {
     return this.#args;
   }
@@ -206,7 +206,7 @@ export class Function extends FabricPickle {
   //
 
   /**
-   * @type {string} The name of a top-level program's first parameter, the
+   * @type {string} The name of a top-level program's first argument, the
    * function it calls with each result to emit (see
    * `FlanParser.parseTopLevelProgram()`): no identifier, so a program can
    * refer to it only by `#ident()`.
@@ -230,8 +230,9 @@ export class Function extends FabricPickle {
   static #EXPRESSION = AstPayload.EXPRESSION_TYPES;
 
   /**
-   * @type {ReadonlyMap<string, number>} The kinds of parameter, each with its
-   * rank in the order they come in (the two keyword kinds being of one rank).
+   * @type {ReadonlyMap<string, number>} The kinds of argument declaration,
+   * each with its rank in the order they come in (the two keyword kinds
+   * being of one rank).
    */
   static #KIND_RANKS = new Map([
     ['required', 0], ['opt', 1], ['rest', 2], ['keyword', 3],
@@ -242,7 +243,7 @@ export class Function extends FabricPickle {
    * Makes a pickle.
    *
    * @param {?string} name The function's name, or `null` for none.
-   * @param {ReadonlyArray<Arg>} args The parameters, in order.
+   * @param {ReadonlyArray<Arg>} args The argument declarations, in order.
    * @param {FlanExpression} expr The expression a call evaluates.
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
    * @param {?string} [doc] The doc comment's text, or `null` (the default)
@@ -259,10 +260,10 @@ export class Function extends FabricPickle {
   }
 
   /**
-   * Checks the parameters given to the constructor, and makes the frozen
-   * copy an instance keeps.
+   * Checks the argument declarations given to the constructor, and makes the
+   * frozen copy an instance keeps.
    *
-   * @param {*} args The parameters.
+   * @param {*} args The argument declarations.
    * @returns {ReadonlyArray<Arg>} The copy.
    */
   static #checkArgs(args) {

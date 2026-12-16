@@ -205,7 +205,7 @@ export class Vat {
    * name the program uses free bound to the member of this vat's grant of
    * that name, if it has one. That is how such a program takes its grant,
    * as a program a vat is made of takes it through its init function's
-   * keyword parameters (see `VatMains`). A free name the grant lacks stays
+   * keyword arguments (see `VatMains`). A free name the grant lacks stays
    * unbound.
    *
    * @param {Parameters<typeof FreeVariables.of>[0]} program The program.
@@ -272,7 +272,7 @@ export class Vat {
 
   /**
    * Prepares a parsed expression for evaluation in this vat, with its
-   * parameters of evaluation: `FlanRuntime.prepareExpression()`, with this
+   * options of evaluation: `FlanRuntime.prepareExpression()`, with this
    * vat's import resolution.
    *
    * @param {Parameters<typeof FlanRuntime.prepareExpression>[0]} expression
@@ -285,7 +285,7 @@ export class Vat {
 
   /**
    * Prepares a parsed program whose body is an expression for evaluation in
-   * this vat, with its parameters of evaluation:
+   * this vat, with its options of evaluation:
    * `FlanRuntime.prepareProgram()`, with this vat's import resolution.
    *
    * @param {Parameters<typeof FlanRuntime.prepareProgram>[0]} program The
@@ -298,7 +298,7 @@ export class Vat {
 
   /**
    * Prepares a parsed top-level program for running in this vat, with its
-   * parameters of evaluation: `FlanRuntime.prepareTopLevelProgram()`, with
+   * options of evaluation: `FlanRuntime.prepareTopLevelProgram()`, with
    * this vat's import resolution.
    *
    * @param {Parameters<typeof FlanRuntime.prepareTopLevelProgram>[0]}
@@ -311,7 +311,7 @@ export class Vat {
   }
 
   /**
-   * @returns {PrepareOptions} The parameters of evaluation this vat's
+   * @returns {PrepareOptions} The options of evaluation this vat's
    * programs are prepared with.
    */
   #prepareOptions() {

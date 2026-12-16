@@ -53,7 +53,7 @@ Type`, `?` after the name of a field which may be left out,
 either type, and `Any` for any value. The `type` declarations and compound type
 forms (`|`, `[...Type]`, field types, result types) are the documentation's
 notation, not Flan syntax (in Flan itself, `::` appears on
-[function parameters](../functions.md#parameter-types) with a single type
+[function arguments](../functions.md#argument-types) with a single type
 name). A type's name is its tag's name
 followed by `Ast`, and a node of it is called by its tag's name: a node of
 the type `IfAst` is an `If`. Each type's payload has exactly the fields its

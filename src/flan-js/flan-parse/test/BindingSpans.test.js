@@ -16,7 +16,7 @@ const textOf = (source, node) => {
 };
 
 describe('the spans of a parse\'s bindings', () => {
-  test('a parameter\'s covers its whole form, without `unused` or its doc', () => {
+  test('an argument\'s covers its whole form, without `unused` or its doc', () => {
     const source = 'fn (a, unused ?b, ...c, k: ?v, :w, ...: r) => [a, c, v, w, r]';
     const node   = /** @type {*} */ (FlanParser.parseExpression(source));
 
@@ -24,7 +24,7 @@ describe('the spans of a parse\'s bindings', () => {
       .toStrictEqual(['a', '?b', '...c', 'k: ?v', ':w', '...: r']);
   });
 
-  test('a typed parameter\'s span includes its type, and the type\'s covers the name', () => {
+  test('a typed argument\'s span includes its type, and the type\'s covers the name', () => {
     const source = 'fn (a :: Int, unused ?b :: String, ...c :: Any, k: ?v :: Int, :w :: Int, ...: r :: Rec) => [a, c, v, w, r]';
     const node   = /** @type {*} */ (FlanParser.parseExpression(source));
 
@@ -57,7 +57,7 @@ describe('the spans of a parse\'s bindings', () => {
       .toStrictEqual(['static let n = 0']);
   });
 
-  test('a constructor\'s parameter named like an instance variable keeps its text\'s', () => {
+  test('a constructor\'s argument named like an instance variable keeps its text\'s', () => {
     const source = 'class C { const x; constructor(x) {}; public m() => x }';
     const node   = /** @type {*} */ (FlanParser.parseExpression(source));
     const [a]    = node.instanceConstructor.args;

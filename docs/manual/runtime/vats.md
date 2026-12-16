@@ -40,7 +40,7 @@ What `init` does depends on the program's kind:
   program which declares `main` has no `=>` result of its own.
 * Any other program takes its grant through the names it uses **free**:
   each one is bound to the grant's entry of that name, as if the program's
-  body were a function whose keyword parameters are those names, called
+  body were a function declaring those names as keyword arguments, called
   with the grant's entries as its keyword arguments. The grant must then
   be a record (or nothing, which is an empty one); its other entries are no
   harm, and a free name it lacks is the error of a missing keyword

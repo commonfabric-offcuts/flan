@@ -316,7 +316,7 @@ JavaScript's behavior is the starting default; see the priority
   is `incrementalWrites`, which is `false` by default, and not one named for
   the text being made whole, which would be `true` by default. This holds
   for a key of an options record in Flan, for a property of an options
-  object and a parameter with a default in the implementation, and for a
+  object and an argument with a default in the implementation, and for a
   command-line option that is on or off.
 
 ## The form of an error message

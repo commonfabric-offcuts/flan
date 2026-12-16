@@ -91,7 +91,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
  *   externalNames: ReadonlyArray<string>
  * }} TranslatedTopLevel
  * A translated top-level program, with its root frame layout and the local
- * slots for its emit function and optional item parameter.
+ * slots for its emit function and optional item argument.
  */
 
 /**
@@ -102,7 +102,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
  * integer slot in a flat `ExecFrame` (`locals` or `captures`) and every
  * closure given a flat capture descriptor table.
  *
- * Translation depends on the AST and on two parameters of evaluation, which
+ * Translation depends on the AST and on two options of evaluation, which
  * an instance holds: the intrinsics, which every `Intrinsics` node becomes
  * (bound once, here, never looked up); and the import sources, which each of
  * a program's imports is bound from as a compile-time constant in the root
@@ -229,7 +229,7 @@ export class Translator {
   /**
    * Translates a top-level program (whose body is a `Function` of the emit
    * function and an optional item): binds its imports as root constants and
-   * allocates local slots for `emit` and the optional item parameter.
+   * allocates local slots for `emit` and the optional item argument.
    *
    * @param {Program} program The program.
    * @param {FlanFunction} func Its body function (already validated).
@@ -1640,8 +1640,8 @@ export class Translator {
    * Indicates whether a node is the call `super(...<args>, ...: <keywords>)`.
    *
    * @param {*} node The node.
-   * @param {string} argsName The name of the rest parameter.
-   * @param {string} keywordsName The name of the keyword rest parameter.
+   * @param {string} argsName The name of the rest argument.
+   * @param {string} keywordsName The name of the keyword rest argument.
    * @returns {boolean} Whether it is.
    */
   static #isPassCall(node, argsName, keywordsName) {

@@ -28,7 +28,7 @@ const evalProg = (/** @type {string} */ text, docs = false) =>
 
 const NOT_EXPECTED = 'Unexpected doc comment; a doc comment documents a '
   + 'file, a `const`, `let`, function, or class statement, a '
-  + 'class\'s member, or a function\'s parameter.';
+  + 'class\'s member, or a function\'s argument.';
 
 /**
  * Gets every `doc` in an AST, at any depth, but its root's own.
@@ -99,7 +99,7 @@ describe('where a doc comment is kept', () => {
     expect(/** @type {*} */ (prog.body).vars[0].doc).toBe('X.\n');
   });
 
-  test('on a parameter of a function expression', () => {
+  test('on an argument of a function expression', () => {
     const node = /** @type {*} */ (FlanParser.parseExpression(
       'fn (\n---\nThe x.\n---\nx) => x', null, { docs: true }));
 
@@ -185,8 +185,8 @@ describe('a misplaced or ill-formed doc comment is a syntax error', () => {
     ${'before a function expression'}       | ${'---\nD.\n---\n(fn f() => 1)'}                    | ${`p:1:1: ${NOT_EXPECTED}`}
     ${'within an expression'}               | ${'const a = [1,\n---\nD.\n---\n2]\n=> a'}          | ${`p:2:1: ${NOT_EXPECTED}`}
     ${'after an operand'}                   | ${'const a = 1 ---\nD.\n---\n=> a'}                 | ${`p:1:13: ${NOT_EXPECTED}`}
-    ${'before a parameter list\'s `)`'}     | ${'fn f(a,\n---\nD.\n---\n) => a\n=> f(1)'}        | ${'p:2:1: A doc comment must be followed by what it documents.'}
-    ${'a blank line before a parameter'}    | ${'fn f(\n---\nD.\n---\n\na) => a\n=> f(1)'}        | ${'p:2:1: Cannot have a blank line between a doc comment and what it documents.'}
+    ${'before an argument list\'s `)`'}     | ${'fn f(a,\n---\nD.\n---\n) => a\n=> f(1)'}        | ${'p:2:1: A doc comment must be followed by what it documents.'}
+    ${'a blank line before an argument'}    | ${'fn f(\n---\nD.\n---\n\na) => a\n=> f(1)'}        | ${'p:2:1: Cannot have a blank line between a doc comment and what it documents.'}
     ${'not ending its line'}                | ${'const a = 1 --- 2\n=> a'}                        | ${'p:1:16: Expected a line break after the opening dashes of a doc comment.'}
     ${'three minus signs'}                  | ${'const a = ---1\n=> a'}                           | ${'p:1:14: Expected a line break after the opening dashes of a doc comment.'}
     ${'unterminated'}                       | ${'---\nD.\n'}                                      | ${'p:3:1: Unterminated doc comment.'}
@@ -197,7 +197,7 @@ describe('a misplaced or ill-formed doc comment is a syntax error', () => {
     expect(errorOf(() => program(text))).toBe(message);
   });
 
-  test('in a lone expression, outside a parameter list', () => {
+  test('in a lone expression, outside an argument list', () => {
     expect(errorOf(() => FlanParser.parseExpression('[1,\n---\nD.\n---\n2]')))
       .toBe(`2:1: ${NOT_EXPECTED}`);
   });

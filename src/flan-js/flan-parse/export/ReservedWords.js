@@ -1,5 +1,5 @@
 /**
- * Flan's reserved words: the words that name no variable, parameter,
+ * Flan's reserved words: the words that name no variable, declared argument,
  * keyword, block, or anything else a program names with an identifier
  * (see "Reserved words" on the manual's grammar page). This is the one
  * list: the parser checks names against it, and the manual's table is
