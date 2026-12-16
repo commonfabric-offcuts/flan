@@ -9,7 +9,7 @@ import {
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
-import { Variable } from '#p/Variable';
+import { Cell } from '#p/Cell';
 
 /** The vat this file's code is prepared in and evaluated in. */
 const coreVat = new Vat(ImportSources.CORE);
@@ -74,68 +74,68 @@ const errorOf = (fn, errorClass) => {
   throw new Error('Did not throw.');
 };
 
-describe('Variable', () => {
+describe('Cell', () => {
   test('holds a value, which may change', () => {
-    const one = new FabricInt(1n);
-    const two = new FabricInt(2n);
-    const v   = new Variable(one);
+    const one  = new FabricInt(1n);
+    const two  = new FabricInt(2n);
+    const cell = new Cell(one);
 
-    expect(v.value).toBe(one);
-    expect(v.opt).toBe(false);
-    v.value = two;
-    expect(v.value).toBe(two);
+    expect(cell.value).toBe(one);
+    expect(cell.opt).toBe(false);
+    cell.value = two;
+    expect(cell.value).toBe(two);
   });
 
   test('holds `void` only if it is optional', () => {
-    expect(() => new Variable(null)).toThrow(FlanArgError);
+    expect(() => new Cell(null)).toThrow(FlanArgError);
     expect(() => {
-      new Variable(new FabricInt(1n)).value = null;
+      new Cell(new FabricInt(1n)).value = null;
     }).toThrow(FlanArgError);
 
-    const v = new Variable(null, true);
+    const cell = new Cell(null, true);
 
-    expect(v.value).toBeNull();
-    expect(v.opt).toBe(true);
-    v.value = new FabricInt(3n);
-    expect(textOf(v.value)).toBe('3');
+    expect(cell.value).toBeNull();
+    expect(cell.opt).toBe(true);
+    cell.value = new FabricInt(3n);
+    expect(textOf(cell.value)).toBe('3');
   });
 
   test('rejects what is no value', () => {
     // @ts-expect-error: a number for a value, on purpose
-    expect(() => new Variable(1)).toThrow(FlanArgError);
+    expect(() => new Cell(1)).toThrow(FlanArgError);
   });
 });
 
-describe('Environment and variables', () => {
-  test('`withVariable()` binds a name to a variable, seen by lookup', () => {
-    const v   = new Variable(new FabricInt(1n), true);
-    const env = coreVat.globalEnvironment.withVariable('x', v);
+describe('Environment and cells', () => {
+  test('`withCell()` binds a name to a cell, seen by lookup', () => {
+    const cell = new Cell(new FabricInt(1n), true);
+    const env  = coreVat.globalEnvironment.withCell('x', cell);
     const env2 = env.with('y', new FabricInt(9n));
 
     expect(env.has('x')).toBe(true);
-    expect(env.variableElseNull('x')).toBe(v);
-    expect(env2.variableElseNull('x')).toBe(v);
+    expect(env.cellElseNull('x')).toBe(cell);
+    expect(env2.cellElseNull('x')).toBe(cell);
     expect(textOf(env.lookup('x'))).toBe('1');
 
-    v.value = new FabricInt(2n);
+    cell.value = new FabricInt(2n);
     expect(textOf(env2.lookup('x'))).toBe('2');
 
-    v.value = null;
+    cell.value = null;
     expect(env.lookupElseNull('x')).toBeNull();
     expect(env.has('x')).toBe(true);
   });
 
-  test('`variableElseNull()` is `null` for a name bound otherwise', () => {
+  test('`cellElseNull()` is `null` for a name bound otherwise', () => {
     const env = coreVat.globalEnvironment.with('a', new FabricInt(1n)).withVoid('b');
 
-    expect(env.variableElseNull('a')).toBeNull();
-    expect(env.variableElseNull('b')).toBeNull();
-    expect(env.variableElseNull('c')).toBeNull();
+    expect(env.cellElseNull('a')).toBeNull();
+    expect(env.cellElseNull('b')).toBeNull();
+    expect(env.cellElseNull('c')).toBeNull();
   });
 
-  test('`withVariable()` rejects what is no variable', () => {
-    // @ts-expect-error: a value for a variable, on purpose
-    expect(() => coreVat.globalEnvironment.withVariable('x', new FabricInt(1n)))
+  test('`withCell()` rejects what is no cell', () => {
+    // @ts-expect-error: a value for a cell, on purpose
+    expect(() => coreVat.globalEnvironment.withCell('x', new FabricInt(1n)))
       .toThrow(FlanArgError);
   });
 });

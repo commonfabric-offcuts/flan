@@ -4,9 +4,9 @@ import {
 import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
 import { Class } from '@this/flan-ast';
 
+import { Cell } from '#p/Cell';
 import { ExecFrame } from '#p/ExecFrame';
 import { FuncsExec } from '#p/FuncsExec';
-import { Variable } from '#p/Variable';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
@@ -17,7 +17,7 @@ import { Variable } from '#p/Variable';
 /** @typedef {import('#p/FunctionExec').FunctionExec} FunctionExec */
 /** @typedef {import('#p/VarSetExec').VarSetExec} VarSetExec */
 /**
- * @typedef {{ cls: FabricUserClass, slots: ReadonlyMap<string, Variable>,
+ * @typedef {{ cls: FabricUserClass, slots: ReadonlyMap<string, Cell>,
  *   methods: ReadonlyMap<string, FabricFunction>,
  *   run: (args: Array<BaseFabricValue>,
  *     keywords: ReadonlyMap<string, BaseFabricValue>) => void,
@@ -28,8 +28,8 @@ import { Variable } from '#p/Variable';
  * once the object is made, that its instance variables are assigned.
  */
 /**
- * @typedef {{ cls: FabricUserClass, slots: ReadonlyMap<string, Variable>,
- *   helpers: ReadonlyMap<string, FabricFunction|Variable>,
+ * @typedef {{ cls: FabricUserClass, slots: ReadonlyMap<string, Cell>,
+ *   helpers: ReadonlyMap<string, FabricFunction|Cell>,
  *   methods: ReadonlyMap<string, FabricFunction>,
  *   run: ?(() => void) }} StaticLevel
  * A class's part of a class (of itself, or of a class under it), which is
@@ -95,7 +95,7 @@ import { Variable } from '#p/Variable';
  *
  * Each object part (`#makeLevel`) and class part (`#makeStaticLevel`) builds
  * one transient `ExecFrame` sharing `classCaptures` as its `captures` array
- * and holding `this`, optional `class`/`super`, the level's `Variable` cells,
+ * and holding `this`, optional `class`/`super`, the level's `Cell`s,
  * and its helper functions in `locals`. Each method and helper captures only
  * the exact slots it uses into its own flat capture array, after which the
  * transient level frame is dropped once construction completes.
@@ -438,7 +438,7 @@ export class ClassExec {
    * @returns {StaticLevel} The part.
    */
   #makeStaticLevel(cls, captures, iotaFactory, receiver) {
-    /** @type {Map<string, Variable>} */
+    /** @type {Map<string, Cell>} */
     const slots   = new Map();
     /** @type {Map<string, *>} */
     const helpers = new Map();
@@ -467,7 +467,7 @@ export class ClassExec {
     for (const v of this.#staticVars) {
       // A static member class's slot is bound, and found as the static
       // helpers are, but is no part of the class's state.
-      const slot = new Variable(null, true);
+      const slot = new Cell(null, true);
 
       (v.memberClass ? helpers : slots).set(v.name, slot);
       locals[v.slot] = slot;
@@ -546,7 +546,7 @@ export class ClassExec {
    * @returns {Level} The part.
    */
   #makeLevel(cls, captures, iotaFactory, obj) {
-    /** @type {Map<string, Variable>} */
+    /** @type {Map<string, Cell>} */
     const slots  = new Map();
     const locals = new Array(this.#instanceFrameSize);
     const frame  = new ExecFrame(locals, captures, iotaFactory);
@@ -566,7 +566,7 @@ export class ClassExec {
       // Each slot may hold `void` until assigned; the parser's checks keep
       // a slot that may not from being read or left so. A member class's
       // slot is bound, but is no part of the object's state.
-      const slot = new Variable(null, true);
+      const slot = new Cell(null, true);
 
       if (!v.memberClass) {
         slots.set(v.name, slot);
@@ -652,7 +652,7 @@ export class ClassExec {
    * Checks that a part of an object has each instance variable assigned,
    * once the object is made.
    *
-   * @param {ReadonlyMap<string, Variable>} slots The part's slots.
+   * @param {ReadonlyMap<string, Cell>} slots The part's slots.
    */
   #checkLevel(slots) {
     for (const v of this.#vars) {
@@ -660,7 +660,7 @@ export class ClassExec {
         continue;
       }
 
-      const slot = /** @type {Variable} */ (slots.get(v.name));
+      const slot = /** @type {Cell} */ (slots.get(v.name));
 
       if (!v.opt && (slot.value === null)) {
         // The parser's checks guarantee every slot is assigned.

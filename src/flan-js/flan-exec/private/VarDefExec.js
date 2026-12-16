@@ -1,9 +1,9 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 
+import { Cell } from '#p/Cell';
 import { Evaluation } from '#p/Evaluation';
 import { TypeCheck } from '#p/TypeCheck';
-import { TypedVariable } from '#p/TypedVariable';
-import { Variable } from '#p/Variable';
+import { TypedCell } from '#p/TypedCell';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
@@ -15,8 +15,8 @@ import { Variable } from '#p/Variable';
  * or `let`) does, which is to evaluate its expression, which must produce a
  * value (unless the declaration is optional, where `void` binds the slot to
  * `null`), and store it into its local slot in `frame.locals`. A typed `let`
- * always stores a fresh {@link TypedVariable} cell holding its evaluated type
- * predicate; an untyped captured `let` stores a fresh {@link Variable} cell;
+ * always stores a fresh {@link TypedCell} holding its evaluated type
+ * predicate; an untyped captured `let` stores a fresh {@link Cell};
  * an uncaptured untyped `let` or a `const` stores the value (or `null` for
  * `void`) directly. One of the internal objects that `Translator` makes from
  * a parsed program.
@@ -38,7 +38,7 @@ export class VarDefExec {
   #mutable;
 
   /**
-   * @type {boolean} Whether the declaration allocates a {@link Variable} cell
+   * @type {boolean} Whether the declaration allocates a {@link Cell}
    * (`true` only for a mutable `let` captured by a nested function or class).
    */
   #boxed;
@@ -84,7 +84,7 @@ export class VarDefExec {
 
   /**
    * Evaluates the declaration in the given frame and writes the bound value
-   * (or a fresh {@link Variable} / {@link TypedVariable} cell) into
+   * (or a fresh {@link Cell} / {@link TypedCell}) into
    * `frame.locals`. An untyped declaration tests `this.#type` once and takes
    * the fast path directly.
    *
@@ -108,14 +108,14 @@ export class VarDefExec {
       }
 
       frame.locals[this.#slot] = this.#boxed
-        ? new Variable(value, true)
+        ? new Cell(value, true)
         : value;
       return;
     }
 
     const value = this.evaluate(frame);
 
-    frame.locals[this.#slot] = this.#boxed ? new Variable(value) : value;
+    frame.locals[this.#slot] = this.#boxed ? new Cell(value) : value;
   }
 
   /**
@@ -141,7 +141,7 @@ export class VarDefExec {
 
   /**
    * Promotes this mutable declaration from an unboxed local value to a
-   * {@link Variable} cell, called by `LexicalScope` during translation when a
+   * {@link Cell}, called by `LexicalScope` during translation when a
    * nested closure captures the binding.
    */
   promoteToCell() {
@@ -157,7 +157,7 @@ export class VarDefExec {
    * Evaluates a typed declaration: evaluates the type first (failing at the
    * type's span if unbound or `void`), evaluates the initializer, checks any
    * non-`void` value, and binds the value (for `const`) or a fresh
-   * {@link TypedVariable} cell (for `let`).
+   * {@link TypedCell} (for `let`).
    *
    * @param {ExecFrame} frame The activation frame.
    */
@@ -183,7 +183,7 @@ export class VarDefExec {
 
       if (this.#mutable) {
         frame.locals[this.#slot] =
-          new TypedVariable(predicate, value, true, typeSpan);
+          new TypedCell(predicate, value, true, typeSpan);
         return;
       }
 
@@ -199,7 +199,7 @@ export class VarDefExec {
 
     if (this.#mutable) {
       frame.locals[this.#slot] =
-        new TypedVariable(predicate, value, false, typeSpan);
+        new TypedCell(predicate, value, false, typeSpan);
       return;
     }
 

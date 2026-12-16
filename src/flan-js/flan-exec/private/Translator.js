@@ -1258,7 +1258,7 @@ export class Translator {
    * Translates a block's `vars`, evaluating each initializer before binding
    * its name in `scope`. Mutable declarations (`let`) start as unboxed local
    * slots and are registered in their `SlotRef#promotables` list so
-   * `LexicalScope` promotes them to `Variable` cells if a nested function or
+   * `LexicalScope` promotes them to `Cell`s if a nested function or
    * class captures them during the same translation pass.
    *
    * @param {ReadonlyArray<VarDef>} vars The variable definitions.

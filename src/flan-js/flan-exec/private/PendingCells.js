@@ -1,0 +1,81 @@
+import { FlanRuntimeError } from '@this/error';
+
+import { Cell } from '#p/Cell';
+
+/**
+ * The cells which stand for the names of a run of definitions not yet
+ * evaluated, while a class's superclass expression is (see `FuncsExec`):
+ * each holds `void`, and is an error to read until it is settled. A
+ * reference which finds `void` asks here (see {@link #errorElseNull}),
+ * which costs nothing while none is pending.
+ */
+export class PendingCells {
+  // @defaultConstructor
+
+  //
+  // Static members
+  //
+
+  /** @type {WeakMap<Cell, string>} The pending cells' names. */
+  static #pending = new WeakMap();
+
+  /**
+   * @type {number} How many cells are pending (so that a reference which finds
+   * `void` need look no further while it is zero, as it is but while a class's
+   * superclass expression is evaluated).
+   */
+  static #count = 0;
+
+  /**
+   * Makes the cells which stand for the names of a run of definitions not yet
+   * evaluated, while a class's superclass expression is evaluated: each holds
+   * `void`, and reading it is an error until {@link #settle}.
+   *
+   * @param {ReadonlyArray<string>} names The names.
+   * @returns {Array<Cell>} The cells, one per name.
+   */
+  static definitions(names) {
+    return names.map((name) => {
+      const cell = new Cell(null, true);
+
+      PendingCells.#pending.set(cell, name);
+      PendingCells.#count++;
+
+      return cell;
+    });
+  }
+
+  /**
+   * Gets the error for a read of a cell which found `void`, if it is pending.
+   * Called only once a reference has found `void`.
+   *
+   * @param {?object} cell The cell, or `null` for none.
+   * @returns {?FlanRuntimeError} The error, or `null` if it is not pending.
+   */
+  static errorElseNull(cell) {
+    if ((PendingCells.#count === 0) || (cell === null)) {
+      return null;
+    }
+
+    const name = PendingCells.#pending.get(/** @type {Cell} */ (cell));
+
+    return (name === undefined)
+      ? null
+      : FlanRuntimeError.definitionNotEvaluated(name);
+  }
+
+  /**
+   * Ends a cell's pendency, if it is pending.
+   *
+   * @param {Cell} cell The cell.
+   */
+  static settle(cell) {
+    if (PendingCells.#pending.delete(cell)) {
+      PendingCells.#count--;
+    }
+  }
+
+  static {
+    Object.freeze(this);
+  }
+}

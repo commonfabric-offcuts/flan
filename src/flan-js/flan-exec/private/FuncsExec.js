@@ -1,7 +1,7 @@
 import { FlanRuntimeError } from '@this/error';
 
 import { ExecFrame } from '#p/ExecFrame';
-import { PendingVariables } from '#p/PendingVariables';
+import { PendingCells } from '#p/PendingCells';
 
 /** @typedef {import('#p/ClassExec').ClassExec} ClassExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
@@ -19,13 +19,13 @@ import { PendingVariables } from '#p/PendingVariables';
  *
  * * **Function-only runs** (no classes): no user code runs while the
  *   functions are created. Each function gets a direct local slot in
- *   `frame.locals` with no `Variable` cell. We create every `FabricFunction`
+ *   `frame.locals` with no `Cell`. We create every `FabricFunction`
  *   with its flat capture array first, store each into `frame.locals`, and
  *   then populate every function's capture array from the complete frame.
  * * **Runs containing a class**: a class evaluates its superclass expression
  *   in the run's scope while later definitions have not yet been evaluated.
- *   Each definition in the run uses a `Variable` cell registered with
- *   `PendingVariables` before the loop and settled (in a `finally` block) as
+ *   Each definition in the run uses a `Cell` registered with
+ *   `PendingCells` before the loop and settled (in a `finally` block) as
  *   each definition is evaluated. Once all definitions are bound, every
  *   class's static side is set up and then its static constructors run in
  *   order.
@@ -93,7 +93,7 @@ export class FuncsExec {
   }
 
   /**
-   * Two-pass binding for a function-only run (no `Variable` cells).
+   * Two-pass binding for a function-only run (no `Cell`s).
    *
    * @param {ExecFrame} frame The activation frame.
    */
@@ -134,7 +134,7 @@ export class FuncsExec {
     const defs   = this.#functions;
     const slots  = this.#slots;
     const locals = frame.locals;
-    const cells  = PendingVariables.definitions(this.names);
+    const cells  = PendingCells.definitions(this.names);
 
     for (let i = 0; i < defs.length; i++) {
       locals[slots[i]] = cells[i];
@@ -160,7 +160,7 @@ export class FuncsExec {
           value = /** @type {FunctionExec} */ (def).makeFunction(frame);
         }
 
-        PendingVariables.settle(cells[i]);
+        PendingCells.settle(cells[i]);
         cells[i].value = value;
       }
 
@@ -182,7 +182,7 @@ export class FuncsExec {
       }
     } finally {
       for (const cell of cells) {
-        PendingVariables.settle(cell);
+        PendingCells.settle(cell);
       }
     }
   }

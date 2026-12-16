@@ -9,8 +9,8 @@ import {
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
-import { TypedVariable } from '#p/TypedVariable';
-import { Variable } from '#p/Variable';
+import { Cell } from '#p/Cell';
+import { TypedCell } from '#p/TypedCell';
 
 /**
  * Parses and evaluates a Flan program in a fresh core vat, returning its
@@ -538,15 +538,15 @@ describe('`let` type annotations', () => {
       .toThrow(/The value must be accepted by `Int`/);
   });
 
-  test('`TypedVariable` checks writes, is distinct from `Variable`, seals `value`, and keeps prior value on failure', () => {
+  test('`TypedCell` checks writes, is distinct from `Cell`, seals `value`, and keeps prior value on failure', () => {
     const intClass = /** @type {FabricClass} */ (
       FabricClass.typeClassForNameElseNull('Int'));
     const one      = new FabricInt(1n);
     const two      = new FabricInt(2n);
     const str      = new FabricString('bad');
-    const cell     = new TypedVariable(intClass, one, false, null);
+    const cell     = new TypedCell(intClass, one, false, null);
 
-    expect(cell).not.toBeInstanceOf(Variable);
+    expect(cell).not.toBeInstanceOf(Cell);
     expect(cell.predicate).toBe(intClass);
     expect(cell.value).toBe(one);
 
@@ -562,12 +562,12 @@ describe('`let` type annotations', () => {
 
     // Rejects `null` predicate; non-optional rejects `null` value; optional
     // lets `null` through without checking.
-    expect(() => new TypedVariable(/** @type {*} */ (null), null, true, null))
+    expect(() => new TypedCell(/** @type {*} */ (null), null, true, null))
       .toThrow(FlanArgError);
-    expect(() => new TypedVariable(intClass, null, false, null))
+    expect(() => new TypedCell(intClass, null, false, null))
       .toThrow(FlanArgError);
 
-    const optCell = new TypedVariable(intClass, null, true, null);
+    const optCell = new TypedCell(intClass, null, true, null);
 
     expect(optCell.value).toBeNull();
     optCell.setChecked(null, null);
