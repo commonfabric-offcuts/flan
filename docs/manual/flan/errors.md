@@ -560,7 +560,8 @@ keyword:
 * ``Expected the payload of a `<type>` to be a `record`; got <what>.`` (or
   `` `null` `` for an `Intrinsics`).
 * ``Missing field `<field>` of a `<type>`.`` -- a required field absent,
-  and an `Arg`'s `key` for a keyword argument.
+  an `Arg`'s `key` for a keyword argument, or `resultOpt` on a `Function`
+  whose `resultType` is a `VoidType`.
 * ``Unexpected field `<field>` in a `<type>`.`` (or ``in a span.``) -- a
   field the type does not have.
 * <code>Expected <i>form</i>; got <i>what</i>.</code> -- a field whose value is

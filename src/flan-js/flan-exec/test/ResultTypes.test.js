@@ -1,6 +1,8 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabricInt } from '@this/data-model';
-import { FlanArgError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
+import {
+  FlanArgError, FlanAstError, FlanRuntimeError, FlanSyntaxError
+} from '@this/error';
 import {
   Block, Class, FlanAst, FreeVariables, Function as FunctionNode, Import,
   Literal, Program, VarRef, VoidType
@@ -695,7 +697,7 @@ describe('`:: void` result types', () => {
     }
   });
 
-  test('round-trips `VoidType` in AST, preserves docs/`unused`, and runs without `resultOpt`', () => {
+  test('round-trips `VoidType` in AST, preserves docs/`unused`, and requires `resultOpt`', () => {
     const ast = FlanParser.parseProgram(
       '---\nEffect.\n---\nunused fn f() :: void { return }\n=> 1',
       'p', { docs: true });
@@ -713,19 +715,21 @@ describe('`:: void` result types', () => {
     expect(fn.unused).toBe(true);
     expect(FreeVariables.of(fn)).toEqual([]);
 
-    // Hand-built `:: void` AST without `resultOpt: true` still executes and
-    // produces `void` without error.
-    const vat    = new Vat(ImportSources.CORE);
-    const bareFn = FunctionNode.of('f', [], Block.of([], null), null, null,
-      false, false, VoidType.of());
-    const prog   = Program.of([],
-      Block.of([], FlanParser.parseExpression('f()'), null, null, [],
-        [bareFn], true));
+    // A `:: void` `Function` AST without `resultOpt: true` is rejected both
+    // when read from data and when constructed directly.
+    const missingOpt = Fval1Parser.parseOne(
+      '#core.flan.ast.Function@1 { args: [], '
+      + 'resultType: #core.flan.ast.VoidType@1 {}, '
+      + 'expr: #core.flan.ast.Block@1 { statements: [] } }');
 
-    expect(vat.prepareProgram(prog).evaluateElseNull(vat.globalEnvironment))
-      .toBeNull();
+    expect(() => FlanAst.fromValue(missingOpt)).toThrow(FlanAstError);
+    expect(() => FlanAst.fromValue(missingOpt))
+      .toThrow('At the root: Missing field `resultOpt` of a `Function`.');
+    expect(() => FunctionNode.of('f', [], Block.of([], null), null, null,
+      false, false, VoidType.of())).toThrow(FlanArgError);
 
     // `VoidType` on a top-level program's `Function` is rejected.
+    const vat       = new Vat(ImportSources.CORE);
     const topParsed = FlanParser.parseTopLevelProgram('1', 'p');
     const topFunc   = /** @type {FunctionNode} */ (topParsed.body);
     const topTyped  = Program.of([], FunctionNode.of(null, topFunc.args,

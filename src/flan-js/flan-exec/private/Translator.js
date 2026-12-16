@@ -654,7 +654,7 @@ export class Translator {
       expr,
       span,
       fnScope.selfCaptureSlot,
-      node.resultOpt || (node.resultType?.kind === 'voidType'),
+      node.resultOpt,
       (argChecks.length === 0) ? null : argChecks,
       resultType);
   }

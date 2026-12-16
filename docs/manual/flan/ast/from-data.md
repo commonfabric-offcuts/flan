@@ -32,9 +32,10 @@ other means. Before it is evaluated, the value is checked against the
   values (``At `body`: Cannot use namespace `<name>` as a value; ...``); a
   function's arguments in their order, no name or keyword twice, and a
   placeholder (an `Arg` with no `name`) with no `doc`; a `Function` whose
-  `resultType` is a `VoidType` having a `Block` body with no `result` (either
-  directly or inside its `break return` wrapper block) and no unshadowed use
-  of `break return` other than a bare `break()` with no arguments; a `Try`'s `handler` or `finally`, and its `catchArg` (a
+  `resultType` is a `VoidType` having `resultOpt: true`, a `Block` body with
+  no `result` (either directly or inside its `break return` wrapper block),
+  and no unshadowed use of `break return` other than a bare `break()` with no
+  arguments; a `Try`'s `handler` or `finally`, and its `catchArg` (a
   `@required` `Arg` with a `name` and no `doc`) only with a `handler`; a
   `Message`'s `keywords` in pairs, no keyword twice; a `Program`'s
   `exports` each a `const`, function, or class its `body` defines at its top

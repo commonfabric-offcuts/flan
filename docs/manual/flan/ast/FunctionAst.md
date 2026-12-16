@@ -52,8 +52,8 @@ without one which a `keyword` argument requires.
     enforced when parsing text or reading AST data (`expr` must be a `Block`
     with no `result` -- directly, or inside its `break return` wrapper block
     -- and every unshadowed use of `break return` inside it must be a bare
-    `break()` call with no arguments). It adds no runtime check and no extra
-    cost, and a call may produce `void` even if `resultOpt` is omitted.
+    `break()` call with no arguments), and `resultOpt: true` is required. It
+    adds no runtime check and no extra cost.
 * `expr`: the function's body.
 * `doc`: the text of a function statement's
   [doc comment](../doc-comments.md#doc-comments).

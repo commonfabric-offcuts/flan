@@ -113,6 +113,10 @@ export class Function extends FabricPickle {
           || ((/** @type {*} */ (resultType).kind !== 'varRef')
             && (/** @type {*} */ (resultType).kind !== 'voidType')))) {
       throw FlanArgError.mustBe('resultType', 'VarRef|VoidType|null');
+    } else if ((resultType !== null)
+        && (/** @type {*} */ (resultType).kind === 'voidType') && !resultOpt) {
+      throw FlanArgError.mustBe('resultOpt',
+        'true for a `VoidType` result type');
     }
 
     const theArgs = Function.#checkArgs(args);

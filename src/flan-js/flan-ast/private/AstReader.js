@@ -980,8 +980,18 @@ export class AstReader {
           AstReader.#checkVoidFunction(body, at('expr'));
         }
 
-        return Function.of(name, args, body, span, doc(),
-          flag('resultOpt'), unusedFlag('unused', name !== null), resultType);
+        const docText   = doc();
+        const resultOpt = flag('resultOpt');
+
+        if ((resultType !== null) && (resultType.kind === 'voidType')
+            && !resultOpt) {
+          throw FlanAstErrors.missingField(
+            FlanAstErrors.pathText(AstReader.#parentOf(at('resultOpt'))),
+            'Function', 'resultOpt');
+        }
+
+        return Function.of(name, args, body, span, docText,
+          resultOpt, unusedFlag('unused', name !== null), resultType);
       }
 
       case 'Arg': {
