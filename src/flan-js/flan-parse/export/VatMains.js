@@ -378,12 +378,14 @@ export class VatMains {
       return false;
     }
 
-    const argDecls = /** @type {FunctionNode} */ (body).args;
+    const fn       = /** @type {FunctionNode} */ (body);
+    const argDecls = fn.args;
 
     return (argDecls.length >= 1) && (argDecls.length <= 2)
       && (argDecls[0].name === FunctionNode.EMIT_NAME)
+      && (fn.resultType === null)
       && argDecls.every((a) => (a.argKind === 'required') && (a.type === null))
-      && (/** @type {FunctionNode} */ (body).expr instanceof Block);
+      && (fn.expr instanceof Block);
   }
 
   /**

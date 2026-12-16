@@ -1,5 +1,7 @@
 import { FlanAstError } from '@this/error';
-import { Block, Call, Function as FunctionNode } from '@this/flan-ast';
+import {
+  Block, Call, Function as FunctionNode, Program, VarRef
+} from '@this/flan-ast';
 import { FlanParser, VatMains } from '@this/flan-parse';
 
 /**
@@ -114,6 +116,17 @@ describe('VatMains.programOf()', () => {
       const { writing } = partsOf('vatResultFile', 'vatResultFile');
 
       expect(writing.args[0].name).toBe('vatResultFile2');
+    });
+
+    test('does not treat a top-level `Function` with a `resultType` as top-level', () => {
+      const parsed = FlanParser.parseTopLevelProgram('1');
+      const func   = /** @type {FunctionNode} */ (parsed.body);
+      const typed  = Program.of([], FunctionNode.of(null, func.args, func.expr,
+        null, null, true, false, VarRef.of('Int')));
+      const out    = VatMains.programOf(typed);
+
+      // Not wrapped as a top-level `VatFace` program: no `Object` import added.
+      expect(out.imports).toStrictEqual([]);
     });
 
     test('puts the program\'s own function in the face\'s block as it is', () => {

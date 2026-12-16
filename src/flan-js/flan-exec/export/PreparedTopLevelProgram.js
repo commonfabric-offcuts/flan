@@ -107,6 +107,7 @@ export class PreparedTopLevelProgram {
 
     if ((argDecls.length < 1) || (argDecls.length > 2)
         || (argDecls[0].name !== FunctionNode.EMIT_NAME)
+        || (/** @type {FlanFunction} */ (func).resultType !== null)
         || argDecls.some((a) => (a.argKind !== 'required')
           || (a.type !== null))) {
       throw FlanArgError.mustBe('program',

@@ -44,9 +44,9 @@ without one which a `keyword` argument requires.
   every normal result a call produces is checked once against
   <code><i>Type</i>.assertAccepts(<i>result</i>)</code> before returning, and
   producing `void` is a runtime error, ``Cannot use an expression which
-  produces `void` as the result of this function.``, located at `resultType`
-  (or `expr` if `resultType` has no span); a failed check is located at
-  `resultType` inside this function.
+  produces `void` as the result of this function.``; both a `void` result and
+  a failed check are located at `resultType` inside this function (or at
+  `expr` if `resultType` has no span).
 * `expr`: the function's body.
 * `doc`: the text of a function statement's
   [doc comment](../doc-comments.md#doc-comments).

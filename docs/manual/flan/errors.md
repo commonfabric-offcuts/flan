@@ -75,7 +75,8 @@ ordinary syntax are:
 
 * Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`;
   and, in a program, `::` (for [argument
-  types](./functions.md#argument-types), tried ahead of `:`) and `...`, which
+  types](./functions.md#argument-types) and [result
+  types](./functions.md#result-types), tried ahead of `:`) and `...`, which
   begins a [spread entry](./expressions.md#expressions): three dots in a row are
   one `...` token, tried ahead of a `.`, so `....x` is `...` and `.x`, and
   `....5` is `...`, `.`, and `5`. In FVAL1 text there is no `::` or `...`
@@ -2333,12 +2334,17 @@ call` (or of `a method call`, `a bracket form`, `a call`); `a method argument`,
 with an argument spread); ``the value of a `const` ``, ``the value of a `let`
 ``, and `the value of an assignment`; ``the value of a `break` or `return` ``;
 `the result of this block` (a block's unmarked `=>`) and `the result of this
-function`; `an if test`; and, from the library's `evaluate()`, `a result`. (The
-operands of a comparison operator, a pickle's tag and payload, an array
-literal's elements, spreads' operands, and hole counts, and a record literal's
-computed keys and values and spreads' operands are method arguments: see
-[`intrinsics`](../runtime/intrinsics.md), [arrays](./ast/from-text.md#arrays),
-and [records](./ast/from-text.md#records).)
+function` (including a function with a [result
+type](./functions.md#result-types), where a bare `return` or a block body with
+no `=>` result and no `return` is a syntax error at parse time unless the body
+plainly throws -- a `throw`, or an `if`/`else` or `try` each of whose ways
+throws, with other non-finishing bodies not exempt; see [function
+errors](./functions.md#errors)); `an if test`; and, from the library's
+`evaluate()`, `a result`. (The operands of a comparison operator, a pickle's tag
+and payload, an array literal's elements, spreads' operands, and hole counts,
+and a record literal's computed keys and values and spreads' operands are method
+arguments: see [`intrinsics`](../runtime/intrinsics.md),
+[arrays](./ast/from-text.md#arrays), and [records](./ast/from-text.md#records).)
 
 #### WidthUnknown
 

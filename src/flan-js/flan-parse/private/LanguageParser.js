@@ -6735,13 +6735,16 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Whether an expression definitely exits by throwing without producing a
-   * normal result. Used to allow a result-typed function whose block body
-   * has no `=>` or `return` because every path throws (for instance, an
-   * abstract method stub).
+   * Whether an expression plainly throws without completing normally: a
+   * `throw`, an unnamed block (one with no `breaker`) that plainly throws in
+   * one of its `vars`, `statements`, or `result`, an `if`/`else` both of
+   * whose branches plainly throw, or a `try` whose `finally` plainly throws
+   * or whose `body` (and `handler`, if present) plainly throws. A named block
+   * (or loop, which desugars to one) is not counted, since a `break` can
+   * leave it early.
    *
    * @param {FlanExpression} node The expression.
-   * @returns {boolean} `true` if evaluating `node` never completes normally.
+   * @returns {boolean} `true` if `node` plainly throws.
    */
   static #alwaysExits(node) {
     switch (node.kind) {
@@ -6750,6 +6753,10 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       case 'block': {
+        if (node.breaker !== null) {
+          return false;
+        }
+
         return node.vars.some((v) => LanguageParser.#alwaysExits(v.expr))
           || node.statements.some((s) => LanguageParser.#alwaysExits(
             (s.kind === 'varSet') ? s.expr : s))

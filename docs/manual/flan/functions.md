@@ -399,10 +399,13 @@ bound in the scope around it.) A mutable outer binding is read on each call.
 Because a result type states that the call produces a value, producing `void`
 from a result-typed function is an error:
 
-* Where the parse can tell for certain that a result is `void` -- a bare
-  `return` (with no value) inside a result-typed function, or a block body
-  with no `=>` result and no `return` (unless every path throws) -- it is a
-  syntax error.
+* Where the parse can see the function has no result -- a bare `return` (with
+  no value) inside a result-typed function, or a block body with no `=>`
+  result and no `return` -- it is a syntax error, except for a body that
+  plainly throws: a `throw`, an unnamed block containing one, or an `if`/`else`
+  or `try` each of whose ways throws. Other bodies that never finish normally
+  (such as a `while` loop, a named `block`, a call to a helper that always
+  throws, or a named `break` out of the function) are not exempt.
 * Otherwise -- for example, falling off the end of a block that only returns
   in an `if`, or returning `void` via `=> ?x`, `return ?x`, or `=> void` --
   producing `void` is a runtime error, ``Cannot use an expression which
@@ -509,6 +512,13 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
 * ``Cannot declare the keyword argument `<keyword>` twice.`` -- A
   [function](#functions) declaring two keyword arguments of the same
   keyword. Located at the second one.
+* ``Cannot give a result type to a function whose body has no result.`` -- A
+  function with a [result type](#result-types) whose block body has no `=>`
+  result and no `return`, except for a body that plainly throws: a `throw`,
+  an unnamed block containing one, or an `if`/`else` or `try` each of whose
+  ways throws. (Other bodies that never finish normally -- a `while` loop, a
+  named `block`, a call to a throwing helper, or a named `break` out of the
+  function -- are not exempt.) Located at the block's `{`.
 * ``Cannot give the keyword argument `<keyword>` twice.`` -- A call with two
   [keyword arguments](#keyword-arguments) of the same keyword, each written
   as a name (a computed keyword is no error). Located at the second one; in
@@ -518,10 +528,6 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   binds nothing.`` -- A [placeholder argument](#placeholder-arguments)
   with the word `unused` or a doc comment before it. Located at the first of
   them.
-* ``Cannot omit a result in a function with a result type: its body produces
-  `void`.`` -- A function with a [result type](#result-types) whose block
-  body has no `=>` result and no `return` (and does not always exit by
-  throwing). Located at the block's `{`.
 * ``Cannot put a positional argument after a keyword argument.`` -- A call
   with a positional argument (an expression, a spread, or an optional
   argument) after one of its [keyword

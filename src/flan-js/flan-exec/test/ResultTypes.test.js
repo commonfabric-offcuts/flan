@@ -2,8 +2,8 @@ import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabricInt } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import {
-  Block, Class, FlanAst, FreeVariables, Function as FunctionNode, Literal,
-  VarRef
+  Block, Class, FlanAst, FreeVariables, Function as FunctionNode, Import,
+  Literal, Program, VarRef
 } from '@this/flan-ast';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -125,14 +125,23 @@ describe('result type annotations', () => {
         public "op +"(other :: Box) :: Box => new Box(value + other.size)
         static public of(v) :: Box => new Box(v)
         static final public doubled(n) :: Int => sHelper(n)
+        static public "op as from"(v) :: Box => new Box(v)
       }
       const a = Box.of(3)
       const b = Box.of(4)
-      => [a.size, a.get(), (a + b).size, Box.doubled(5)]
+      => [a.size, a.get(), (a + b).size, Box.doubled(5), (9 as Box).size]
     `);
 
     expect(Fval1Stringifier.stringify(result, Fval1Stringifier.COMPACT))
-      .toBe('[3,3,7,10]');
+      .toBe('[3,3,7,10,9]');
+
+    expect(errorOf(`
+      class BadAs {
+        static public "op as from"(unused v) :: Int => "nope"
+      }
+      => 1 as BadAs
+    `).catalogMessage).toBe(
+      'The value must be accepted by `Int`; got a value of class `String`.');
 
     expect(errorOf(`
       class Bad {
@@ -216,13 +225,15 @@ describe('result type annotations', () => {
     expect(err.span).toStrictEqual({ path: 'p', start: 12, length: 3 });
   });
 
-  test('rejects parse-time `void` bodies and bare `return`, allowing `throw`', () => {
-    expect(() => FlanParser.parseProgram('fn f() :: Int {}')).toThrow(
-      'Cannot omit a result in a function with a result type: its body '
-      + 'produces `void`.');
+  test('rejects parse-time `void` bodies and bare `return`, allowing plainly-throwing bodies', () => {
+    const noResultMsg = 'Cannot give a result type to a function whose body '
+      + 'has no result.';
+
+    expect(() => FlanParser.parseProgram('fn f() :: Int {}'))
+      .toThrow(noResultMsg);
     expect(() => FlanParser.parseProgram(
       'fn f() :: Int { unused const x = 1 }'
-    )).toThrow('Cannot omit a result in a function with a result type');
+    )).toThrow(noResultMsg);
     expect(() => FlanParser.parseProgram(
       'fn f() :: Int { return }'
     )).toThrow(
@@ -232,12 +243,33 @@ describe('result type annotations', () => {
     )).toThrow(
       'Cannot use `return` without a value in a function with a result type.');
 
-    // A block that always throws is allowed.
+    // A named block (which a `break` can leave early), a `while` loop, a
+    // throwing helper call, or a cross-function `break` is not exempt.
+    expect(() => FlanParser.parseProgram(
+      'fn f(c) :: Int { block b { if (c) { break b }; throw #my.X@1 {} } }\n=> f'
+    )).toThrow(noResultMsg);
+    expect(() => FlanParser.parseProgram(
+      'fn f() :: Int { while (true) { throw #my.X@1 {} } }\n=> f'
+    )).toThrow(noResultMsg);
+    expect(() => FlanParser.parseProgram(
+      'fn fail() { throw #my.X@1 {} }\nfn f() :: Int { fail() }\n=> f'
+    )).toThrow(noResultMsg);
+    expect(() => FlanParser.parseProgram(
+      'block k { fn f() :: Int { break k 1 }; f() }'
+    )).toThrow(noResultMsg);
+
+    // Bodies that plainly throw (`throw`, `if`/`else`, `try`) are allowed.
     expect(() => FlanParser.parseProgram(
       'fn f() :: Int { throw #my.Abstract@1 {} }\n=> f'
     )).not.toThrow();
     expect(() => FlanParser.parseProgram(
       'fn f(x) :: Int { if (x) { throw #a@1 {} } else { throw #b@1 {} } }\n=> f'
+    )).not.toThrow();
+    expect(() => FlanParser.parseProgram(
+      'fn f() :: Int { try { throw #a@1 {} } catch { throw #b@1 {} } }\n=> f'
+    )).not.toThrow();
+    expect(() => FlanParser.parseProgram(
+      'fn f() :: Int { try { unused const x = 1 } finally { throw #b@1 {} } }\n=> f'
     )).not.toThrow();
 
     // A nested untyped function may use bare `return`, and does not satisfy
@@ -247,7 +279,117 @@ describe('result type annotations', () => {
     )).not.toThrow();
     expect(() => FlanParser.parseProgram(
       'fn f() :: Int { const g = fn () { return 1 }; g() }'
-    )).toThrow('Cannot omit a result in a function with a result type');
+    )).toThrow(noResultMsg);
+  });
+
+  test('checks exactly once per call, ignores inner returns, and skips outer breaks', () => {
+    const result = runProgram(`
+      class Counter {
+        let seen = []
+        public assertAccepts(x) {
+          seen = [...seen, x]
+          Int.assertAccepts(x)
+        }
+        public "get seen"() => seen
+      }
+      const c = new Counter()
+      fn plain(x) :: c => x
+      fn withFinally(x) :: c {
+        let n = 0
+        try { return x } finally { n += 1 }
+      }
+      fn overrideFinally(x) :: c {
+        try { return x } finally { return x + 10 }
+      }
+      fn withInner() :: c {
+        fn inner() { return "not an int" }
+        const s = inner()
+        => s.length
+      }
+      const escaped = block outer {
+        fn leave(flag) :: c {
+          if (flag) { break outer @escaped }
+          => 99
+        }
+        => leave(true)
+      }
+      => [
+        plain(1),
+        withFinally(2),
+        overrideFinally(3),
+        withInner(),
+        escaped,
+        c.seen
+      ]
+    `);
+
+    expect(Fval1Stringifier.stringify(result, Fval1Stringifier.COMPACT))
+      .toBe('[1,2,13,10,@escaped,[1,2,13,10]]');
+  });
+
+  test('reads a locally captured mutable type binding at call time', () => {
+    const result = runProgram(`
+      fn mk(T0) {
+        let T = T0
+        const f = fn (x) :: T => x
+        T = String
+        => f
+      }
+      const f = mk(Int)
+      => [f("ok"), try { => f(1) } catch (e) { => e.problem }]
+    `);
+
+    expect(Fval1Stringifier.stringify(result, Fval1Stringifier.COMPACT)).toBe(
+      '["ok",#core.problem.NotAccepted@1{className:@Int,predicate:@String}]');
+  });
+
+  test('falls back to `expr` span uniformly when `resultType` is unspanned', () => {
+    const exprSpan = { path: 'p', start: 10, length: 4 };
+    const vat      = new Vat(ImportSources.CORE);
+
+    // Directly build a `Program` calling a function with unspanned `resultType`
+    // and spanned `expr`, checking both `NotAccepted` and `void` spans.
+    const checkSpan = (expr) => {
+      const fn   = FunctionNode.of('f', [], expr, null, null, true, false,
+        VarRef.of('Int'));
+      const prog = Program.of(
+        [Import.of('core:base', [{ key: 'Int', name: 'Int' }])],
+        Block.of([],
+          FlanParser.parseExpression('f()'),
+          null, null, [], [fn]));
+      const prepared = vat.prepareProgram(prog);
+
+      try {
+        prepared.evaluateElseNull(vat.globalEnvironment);
+      } catch (e) {
+        expect(e).toBeInstanceOf(FlanRuntimeError);
+        return /** @type {FlanRuntimeError} */ (e);
+      }
+
+      throw new Error('Did not throw.');
+    };
+
+    const notAccErr = checkSpan(
+      Literal.of(Fval1Parser.parseOne('"bad"'), exprSpan));
+    const voidErr   = checkSpan(Block.of([], null, exprSpan));
+
+    expect(notAccErr.catalogMessage).toBe(
+      'The value must be accepted by `Int`; got a value of class `String`.');
+    expect(voidErr.catalogMessage).toBe(
+      'Cannot use an expression which produces `void` as the result of this '
+      + 'function.');
+    expect(notAccErr.span).toStrictEqual(exprSpan);
+    expect(voidErr.span).toStrictEqual(exprSpan);
+  });
+
+  test('rejects a top-level program whose `Function` has a `resultType`', () => {
+    const vat    = new Vat(ImportSources.CORE);
+    const parsed = FlanParser.parseTopLevelProgram('1', 'p');
+    const func   = /** @type {FunctionNode} */ (parsed.body);
+    const typed  = Program.of([], FunctionNode.of(null, func.args, func.expr,
+      null, null, true, false, VarRef.of('Int')));
+
+    expect(() => vat.prepareTopLevelProgram(typed)).toThrow(FlanArgError);
   });
 
   test('rejects a result type on a constructor', () => {
@@ -383,11 +525,15 @@ describe('result type annotations', () => {
       '{ const T = fn () :: T => 1; => T }'
     )).toThrow(/Cannot use `T` in its own declaration/);
 
-    // `Function.of` validates `resultType`.
+    // `Function.of` validates `resultType` (requires `VarRef` pickle, not a
+    // plain object with `kind: 'varRef'`).
     const one = Literal.of(new FabricInt(1n));
 
     expect(() => FunctionNode.of(null, [], one, null, null, false,
       false, /** @type {*} */ (one))).toThrow(FlanArgError);
+    expect(() => FunctionNode.of(null, [], one, null, null, false,
+      false, /** @type {*} */ ({ kind: 'varRef', name: 'Int' })))
+      .toThrow(FlanArgError);
   });
 
   test.each([

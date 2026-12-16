@@ -106,7 +106,7 @@ export class Function extends FabricPickle {
     } else if ((typeof unused !== 'boolean') || (unused && (name === null))) {
       throw FlanArgError.mustBe('unused', 'boolean, `false` without a name');
     } else if ((resultType !== null)
-        && ((typeof resultType !== 'object')
+        && (!(resultType instanceof FabricPickle)
           || (/** @type {*} */ (resultType).kind !== 'varRef'))) {
       throw FlanArgError.mustBe('resultType', 'VarRef|null');
     }

@@ -674,15 +674,14 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * A function with a result type whose block body has no `=>` result and no
-   * `return` with a value (and does not always exit by throwing), so it
-   * always produces `void`.
+   * `return` with a value (and does not plainly throw).
    *
    * @param {object} location Where the block's `{` is.
    * @returns {FlanSyntaxError} The error.
    */
   static noResultWithResultType(location) {
     return new FlanSyntaxError(
-      'Cannot omit a result in a function with a result type: its body produces `void`.',
+      'Cannot give a result type to a function whose body has no result.',
       location);
   }
 

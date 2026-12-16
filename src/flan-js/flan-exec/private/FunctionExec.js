@@ -583,13 +583,13 @@ export class FunctionExec {
    * @returns {BaseFabricValue} The accepted result.
    */
   #checkResult(callFrame, result) {
-    const type     = /** @type {ExpressionExec} */ (this.#resultType);
-    const typeSpan = type.span;
+    const type = /** @type {ExpressionExec} */ (this.#resultType);
+    const span = type.span ?? this.#expr.span;
 
     if (result === null) {
       throw FlanRuntimeError.withSpan(
         FlanRuntimeError.voidFor(FunctionExec.#RESULT_USE),
-        typeSpan ?? this.#expr.span);
+        span);
     }
 
     const predicate = type.evaluateElseNull(callFrame);
@@ -597,7 +597,7 @@ export class FunctionExec {
     if (predicate === null) {
       throw FlanRuntimeError.withSpan(
         FlanRuntimeError.voidFor(FunctionExec.#PREDICATE_USE),
-        typeSpan);
+        span);
     }
 
     // Fast path for a class (built-in or user-defined): `Class.assertAccepts`
@@ -608,7 +608,7 @@ export class FunctionExec {
         throw FlanRuntimeError.withSpan(
           FlanRuntimeError.notAccepted(
             predicate.classNameString, result.className),
-          typeSpan);
+          span);
       }
 
       return result;
@@ -617,10 +617,10 @@ export class FunctionExec {
     try {
       const method = FunctionExec.#ASSERT_ACCEPTS.methodFor(predicate, 1);
 
-      Frames.state.callSite = typeSpan;
+      Frames.state.callSite = span;
       method.call(predicate, result);
     } catch (e) {
-      throw FlanRuntimeError.withSpan(e, typeSpan);
+      throw FlanRuntimeError.withSpan(e, span);
     }
 
     return result;

@@ -115,6 +115,7 @@ class Box {
   public "op +"(other :: Box) :: Box => new Box(value + other.size)
   static public of(v) :: Box => new Box(v)
   static final public doubled(n) :: Int => scale(n)
+  static public "op as from"(v) :: Box => new Box(v)
 }
 
 class Bad {
@@ -126,6 +127,7 @@ class Bad {
   public "op +"(unused x) :: Int => "no"
   static public sm() :: Int => "no"
   static final public sfm() :: Int => "no"
+  static public "op as from"(unused v) :: Int => "no"
   public badHelper() => badH()
   static public badStaticHelper() => badSH()
 }
@@ -138,19 +140,21 @@ const bad = new Bad()
   a.plus(2),
   (a + b).size,
   Box.doubled(5),
+  (9 as Box).size,
   try { => bad.m() } catch (e) { => e.problem },
   try { => bad.fm() } catch (e) { => e.problem },
   try { => bad.size } catch (e) { => e.problem },
   try { => bad + 1 } catch (e) { => e.problem },
   try { => Bad.sm() } catch (e) { => e.problem },
   try { => Bad.sfm() } catch (e) { => e.problem },
+  try { => 1 as Bad } catch (e) { => e.problem },
   try { => bad.badHelper() } catch (e) { => e.problem },
   try { => Bad.badStaticHelper() } catch (e) { => e.problem }
 ]
 --
 
 $ fvi --no-read --write-format=compact --load-from=class-results.flan
-[3,5,7,10,#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int}]
+[3,5,7,10,9,#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int}]
 --
 
 #
@@ -195,20 +199,35 @@ exit 1
 
 #
 # `void` results at parse time: bare `return` and a block body with no result
-# and no `return` (unless it always throws) are syntax errors.
+# and no `return` (unless it plainly throws) are syntax errors. A named block
+# or `while` loop is not exempt.
 #
 
 $ fvi --no-read 'fn f() :: Int {}'
 --
 stderr:
-program:1:15: Cannot omit a result in a function with a result type: its body produces `void`.
+program:1:15: Cannot give a result type to a function whose body has no result.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: Int { unused const x = 1 }'
 --
 stderr:
-program:1:15: Cannot omit a result in a function with a result type: its body produces `void`.
+program:1:15: Cannot give a result type to a function whose body has no result.
+--
+exit 2
+
+$ fvi --no-read 'fn f(c) :: Int { block b { if (c) { break b }; throw #test.X@1 {} } }'
+--
+stderr:
+program:1:16: Cannot give a result type to a function whose body has no result.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: Int { while (true) { throw #test.X@1 {} } }'
+--
+stderr:
+program:1:15: Cannot give a result type to a function whose body has no result.
 --
 exit 2
 
@@ -228,6 +247,57 @@ exit 2
 
 $ fvi --no-read --write-format=compact 'fn stub() :: Int { throw #test.Unimplemented@1 {} }; try { => stub() } catch (e) { => e.problem }'
 #test.Unimplemented@1{}
+--
+
+#
+# Exactly one check per call (including `try`/`finally` and an overriding
+# `return` in `finally`), inner function `return` unchecked by outer type, and
+# cross-function `break` skipping the check.
+#
+
+once.flan:
+class Counter {
+  let seen = []
+  public assertAccepts(x) {
+    seen = [...seen, x]
+    Int.assertAccepts(x)
+  }
+  public "get seen"() => seen
+}
+
+const c = new Counter()
+fn withFinally(x) :: c {
+  let n = 0
+  try { return x } finally { n += 1 }
+}
+fn overrideFinally(x) :: c {
+  try { return x } finally { return x + 10 }
+}
+fn withInner() :: c {
+  fn inner() { return "text" }
+  => inner().length
+}
+const escaped = block outer {
+  fn leave(flag) :: c {
+    if (flag) { break outer @escaped }
+    => 99
+  }
+  => leave(true)
+}
+
+[withFinally(2), overrideFinally(3), withInner(), escaped, c.seen]
+--
+
+$ fvi --no-read --write-format=compact --load-from=once.flan
+[2,13,4,@escaped,[2,13,4]]
+--
+
+#
+# A locally captured mutable type binding is read on each call.
+#
+
+$ fvi --no-read --write-format=compact 'fn mk(T0) { let T = T0; const f = fn (x) :: T => x; T = String; => f }; const f = mk(Int); [f("ok"), try { => f(1) } catch (e) { => e.problem }]'
+["ok",#core.problem.NotAccepted@1{className:@Int,predicate:@String}]
 --
 
 #
