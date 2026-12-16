@@ -1,0 +1,26 @@
+// `let` type annotations highlight the type name (whether capitalized,
+// lower-case, contextual, or written `#ident("...")`) as a type, and `::` as a
+// delimiter.
+let a :: Int = 1
+//    ^ punctuation.delimiter
+//       ^ type
+
+let ?b :: myPred = void
+//     ^ punctuation.delimiter
+//        ^ type
+
+let ?c :: String
+//     ^ punctuation.delimiter
+//        ^ type
+
+unused let d :: #ident("my int") = 2
+//           ^ punctuation.delimiter
+//                      ^ type
+
+let e :: from = 3
+//    ^ punctuation.delimiter
+//       ^ type
+
+let f :: ALL_CAPS = 4
+//    ^ punctuation.delimiter
+//       ^ type

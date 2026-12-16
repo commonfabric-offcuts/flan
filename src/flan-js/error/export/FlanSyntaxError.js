@@ -722,8 +722,8 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * `:: void` written on a `const` declaration, where only a type predicate
-   * name is allowed.
+   * `:: void` written on a declaration, where only a type predicate name is
+   * allowed.
    *
    * @param {object} location Where `void` is.
    * @returns {FlanSyntaxError} The error.
@@ -731,17 +731,6 @@ export class FlanSyntaxError extends FlanError {
   static voidDeclType(location) {
     return new FlanSyntaxError(
       'Cannot use `void` as a declaration type.', location);
-  }
-
-  /**
-   * A type annotation on a `let` declaration, which is not yet supported.
-   *
-   * @param {object} location Where `::` is.
-   * @returns {FlanSyntaxError} The error.
-   */
-  static typeOnLet(location) {
-    return new FlanSyntaxError(
-      'Cannot put a type on a `let` declaration yet.', location);
   }
 
   /**

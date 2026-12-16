@@ -23,6 +23,13 @@ no value.
   declared optional. Without it, an `expr` which produces `void` is a runtime
   error.
 
+If the target variable's [`VarDef`](./VarDefAst.md) carries a `type`, every
+non-`void` value produced by `expr` is checked with
+<code><i>Type</i>.assertAccepts(<i>value</i>)</code> before the variable is
+updated (skipping `void` when both the variable and the `VarSet` are optional).
+A failed check throws what `assertAccepts` throws, located at the `VarSet`,
+leaving the variable's previous value unchanged.
+
 A compound assignment, <code><i>name</i> <i>op</i>= <i>expr</i></code>, is a
 `VarSet` whose `expr` is the operator's `Call` (as for the operator anywhere),
 with a `VarRef` of the name as its first argument and the expression as its

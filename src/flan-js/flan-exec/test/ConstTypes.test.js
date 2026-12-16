@@ -1,7 +1,7 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabricInt, IotaFactory } from '@this/data-model';
 import {
-  FlanArgError, FlanAstError, FlanRuntimeError, FlanSyntaxError
+  FlanArgError, FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
 import {
   Block, FlanAst, FreeVariables, Literal, VarDef, VarRef
@@ -216,18 +216,7 @@ describe('`const` type annotations', () => {
     }
   });
 
-  test('rejects `let`, class member variables, `:: void`, reserved words, and line breaks', () => {
-    for (const src of [
-      'let x :: Int = 1\n=> x',
-      'let x :: Int\n=> x',
-      'let ?x :: Int\n=> x?',
-      'let ?x :: Int = 1\n=> x?'
-    ]) {
-      expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
-      expect(() => FlanParser.parseProgram(src, 'p'))
-        .toThrow('Cannot put a type on a `let` declaration yet.');
-    }
-
+  test('rejects class member variables, `:: void`, reserved words, and line breaks', () => {
     for (const src of [
       'class C { const x :: Int = 1 }\n=> C',
       'class C { let x :: Int = 1 }\n=> C',
@@ -299,20 +288,10 @@ describe('`const` type annotations', () => {
     expect(def.doc).toBe('Answer.\n');
     expect(def.unused).toBe(true);
 
-    // `VarDef.of` validates `type` and rejects `type` on `mutable: true`.
+    // `VarDef.of` validates `type`.
     const one = Literal.of(new FabricInt(1n));
 
     expect(() => VarDef.of('x', one, null, false, false, null, false,
       /** @type {*} */ (one))).toThrow(FlanArgError);
-    expect(() => VarDef.of('x', one, null, false, true, null, false,
-      VarRef.of('Int'))).toThrow(FlanArgError);
-
-    // `AstReader` rejects `type` on mutable `VarDef`.
-    const badAst = Fval1Parser.parseOne(
-      '#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.VarRef@1 { '
-      + 'name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, '
-      + 'mutable: true }');
-
-    expect(() => FlanAst.fromValue(badAst)).toThrow(FlanAstError);
   });
 });

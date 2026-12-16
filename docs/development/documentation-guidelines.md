@@ -159,11 +159,11 @@ of its own.
     String }`, `#core.flan.ast.If@1 { test :: ExpressionAst, then ::
     ExpressionAst, else? :: ExpressionAst }`. `::` reads as "such that", and
     is distinct from the `:` of TypeScript and of Flan's own records and
-    keyword arguments. On function arguments and `const` declarations, `::`
-    with a single type name is Flan syntax, and on function results, `::` with
-    a single type name or `:: void` is Flan syntax (see
+    keyword arguments. On function arguments and `const`/`let` declarations,
+    `::` with a single type name is Flan syntax, and on function results, `::`
+    with a single type name or `:: void` is Flan syntax (see
     [argument types](../manual/flan/functions.md#argument-types),
-    [`const` declarations](../manual/flan/declarations.md#const-declarations),
+    [declarations](../manual/flan/declarations.md#type-annotations),
     and [result types](../manual/flan/functions.md#result-types)); compound
     types (including `T | void`) and shape fields remain documentation
     notation.

@@ -190,22 +190,8 @@ program:1:32: Cannot use `T` in its own declaration.
 exit 1
 
 #
-# Syntax errors: `let`, class member variables, `:: void`, reserved words.
+# Syntax errors: class member variables, `:: void`, reserved words.
 #
-
-$ flan --eval 'let x :: Int = 1; => x'
---
-stderr:
-program:1:7: Cannot put a type on a `let` declaration yet.
---
-exit 1
-
-$ flan --eval 'let ?x :: Int; => x?'
---
-stderr:
-program:1:8: Cannot put a type on a `let` declaration yet.
---
-exit 1
 
 $ flan --eval 'class C { const x :: Int = 1 }; => C'
 --
@@ -350,13 +336,6 @@ $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { 
 --
 stderr:
 program: At `body.vars[0].type`: Expected a `VarRef`; got a `VoidType`.
---
-exit 1
-
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
---
-stderr:
-program: At `body.vars[0].type`: Expected no such field (type annotations on `let` are not supported yet); got a value of class `Pickle`.
 --
 exit 1
 

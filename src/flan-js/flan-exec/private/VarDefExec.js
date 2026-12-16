@@ -1,9 +1,8 @@
-import { FabricClass } from '@this/data-model';
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 
 import { Evaluation } from '#p/Evaluation';
-import { Frames } from '#p/Frames';
-import { MethodCaller } from '#p/MethodCaller';
+import { TypeCheck } from '#p/TypeCheck';
+import { TypedVariable } from '#p/TypedVariable';
 import { Variable } from '#p/Variable';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -15,11 +14,12 @@ import { Variable } from '#p/Variable';
  * The executable form of a `VarDef`: what evaluating a declaration (`const`
  * or `let`) does, which is to evaluate its expression, which must produce a
  * value (unless the declaration is optional, where `void` binds the slot to
- * `null`), and store it into its local slot in `frame.locals`. A captured
- * mutable declaration (`let` captured by a nested function or class) stores a
- * fresh {@link Variable} cell each time it is evaluated; an uncaptured `let`
- * or a `const` stores the value (or `null` for `void`) directly. One of the
- * internal objects that `Translator` makes from a parsed program.
+ * `null`), and store it into its local slot in `frame.locals`. A typed `let`
+ * always stores a fresh {@link TypedVariable} cell holding its evaluated type
+ * predicate; an untyped captured `let` stores a fresh {@link Variable} cell;
+ * an uncaptured untyped `let` or a `const` stores the value (or `null` for
+ * `void`) directly. One of the internal objects that `Translator` makes from
+ * a parsed program.
  */
 export class VarDefExec {
   /** @type {number} The local slot index in `frame.locals`. */
@@ -61,8 +61,8 @@ export class VarDefExec {
    *   (`false` by default).
    * @param {boolean} [mutable] Whether the declaration is mutable, a `let`
    *   (`false` by default).
-   * @param {boolean} [boxed] Whether to box the binding in a {@link Variable}
-   *   cell (`false` by default).
+   * @param {boolean} [boxed] Whether to box the binding in a cell
+   *   (`false` by default; always `true` for a typed `let`).
    * @param {?ExpressionExec} [type] The translated type predicate expression,
    *   or `null` (the default) for none.
    */
@@ -73,7 +73,7 @@ export class VarDefExec {
     this.#expression = expression;
     this.#opt        = opt;
     this.#mutable    = mutable;
-    this.#boxed      = boxed;
+    this.#boxed      = boxed || (mutable && (type !== null));
     this.#type       = type;
     Object.freeze(this);
   }
@@ -83,16 +83,27 @@ export class VarDefExec {
   //
 
   /**
-   * Evaluates the expression in the given frame, checks its value against the
-   * declaration's type predicate if one is present (skipping `void` on an
-   * optional declaration), and writes the bound value (or a fresh
-   * {@link Variable} cell, when boxed) into `frame.locals`.
+   * Evaluates the type (if annotated) and then the expression in the given
+   * frame, checks its value against the declaration's type predicate if one
+   * is present (skipping `void` on an optional declaration), and writes the
+   * bound value (or a fresh {@link TypedVariable} / {@link Variable} cell)
+   * into `frame.locals`.
    *
    * @param {ExecFrame} frame The activation frame.
-   * @throws {FlanRuntimeError} Thrown if the expression fails, produces `void`
-   *   when not optional, or fails the type check.
+   * @throws {FlanRuntimeError} Thrown if the type or expression fails,
+   *   produces `void` when not optional, or fails the type check.
    */
   bind(frame) {
+    let predicate = null;
+
+    if (this.#type !== null) {
+      try {
+        predicate = this.#type.evaluateElseNull(frame);
+      } catch (e) {
+        throw FlanRuntimeError.withSpan(e, this.#type.span ?? this.#span);
+      }
+    }
+
     if (this.#opt) {
       let value;
 
@@ -102,8 +113,18 @@ export class VarDefExec {
         throw FlanRuntimeError.withSpan(e, this.#span);
       }
 
-      if ((value !== null) && (this.#type !== null)) {
-        this.#checkType(frame, value);
+      if (this.#type !== null) {
+        const typeSpan = this.#type.span ?? this.#span;
+
+        if (this.#mutable) {
+          frame.locals[this.#slot] =
+            new TypedVariable(predicate, value, true, typeSpan);
+          return;
+        }
+
+        if (value !== null) {
+          TypeCheck.check(predicate, value, typeSpan);
+        }
       }
 
       frame.locals[this.#slot] = this.#boxed
@@ -115,7 +136,15 @@ export class VarDefExec {
     const value = this.evaluate(frame);
 
     if (this.#type !== null) {
-      this.#checkType(frame, value);
+      const typeSpan = this.#type.span ?? this.#span;
+
+      if (this.#mutable) {
+        frame.locals[this.#slot] =
+          new TypedVariable(predicate, value, false, typeSpan);
+        return;
+      }
+
+      TypeCheck.check(predicate, value, typeSpan);
     }
 
     frame.locals[this.#slot] = this.#boxed ? new Variable(value) : value;
@@ -156,61 +185,9 @@ export class VarDefExec {
     this.#boxed = true;
   }
 
-  /**
-   * Checks a declaration's value against its type predicate. Uses the
-   * `FabricClass` fast path for classes and calls `.assertAccepts(value)`
-   * otherwise; runtime errors are located at the type annotation's span.
-   *
-   * @param {ExecFrame} frame The activation frame.
-   * @param {BaseFabricValue} value The value to check.
-   */
-  #checkType(frame, value) {
-    const type      = /** @type {ExpressionExec} */ (this.#type);
-    const span      = type.span ?? this.#span;
-    const predicate = type.evaluateElseNull(frame);
-
-    if (predicate === null) {
-      throw FlanRuntimeError.withSpan(
-        FlanRuntimeError.voidFor(VarDefExec.#PREDICATE_USE),
-        span);
-    }
-
-    // Fast path for a class (built-in or user-defined): `Class.assertAccepts`
-    // cannot be overridden, so `isInstance` agrees with `assertAccepts` and
-    // throws the same `NotAccepted` error directly.
-    if (predicate instanceof FabricClass) {
-      if (!predicate.isInstance(value)) {
-        throw FlanRuntimeError.withSpan(
-          FlanRuntimeError.notAccepted(
-            predicate.classNameString, value.className),
-          span);
-      }
-
-      return;
-    }
-
-    try {
-      const method = VarDefExec.#ASSERT_ACCEPTS.methodFor(predicate, 1);
-
-      Frames.state.callSite = span;
-      method.call(predicate, value);
-    } catch (e) {
-      throw FlanRuntimeError.withSpan(e, span);
-    }
-  }
-
   //
   // Static members
   //
-
-  /** @type {MethodCaller} Caller for a type predicate's `assertAccepts`. */
-  static #ASSERT_ACCEPTS = new MethodCaller('assertAccepts');
-
-  /**
-   * @type {string} What a type predicate expression is for, in the error for
-   * one which produces `void`.
-   */
-  static #PREDICATE_USE = 'the receiver of a method call';
 
   /**
    * @type {string} What a declaration's value is for, with its article, in

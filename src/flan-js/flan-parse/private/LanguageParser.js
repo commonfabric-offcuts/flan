@@ -1580,10 +1580,6 @@ export class LanguageParser extends LanguageValueParser {
     const typeColon = this._prot_consumePunctuation('::');
 
     if (typeColon !== null) {
-      if (mutable) {
-        throw FlanSyntaxError.typeOnLet(typeColon.location);
-      }
-
       this._prot_endAtLineBreaks();
 
       const next = this._prot_peek();
@@ -1616,7 +1612,8 @@ export class LanguageParser extends LanguageValueParser {
 
       this.#declared.set(name, kind);
 
-      return VarDef.of(name, Block.of([], null, span), span, true, true, doc);
+      return VarDef.of(
+        name, Block.of([], null, span), span, true, true, doc, false, type);
     }
 
     this._prot_expectPunctuation('=');

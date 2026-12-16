@@ -76,8 +76,10 @@ ordinary syntax are:
 * Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`;
   and, in a program, `::` (for [argument
   types](./functions.md#argument-types), [result
-  types](./functions.md#result-types), and [`const`
-  declarations](./declarations.md#const-declarations), tried ahead of `:`) and
+  types](./functions.md#result-types), and
+  [`const`](./declarations.md#const-declarations) and
+  [`let`](./declarations.md#let-declarations-and-assignments) declarations,
+  tried ahead of `:`) and
   `...`, which
   begins a [spread entry](./expressions.md#expressions): three dots in a row are
   one `...` token, tried ahead of a `.`, so `....x` is `...` and `.x`, and
