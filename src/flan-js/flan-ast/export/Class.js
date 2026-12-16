@@ -488,6 +488,13 @@ export class Class extends FabricPickle {
   /** @type {string} The word which marks a class `final`. */
   static FINAL_KEYWORD = 'final';
 
+  /**
+   * @type {string} Prefix for the made-up name of a constructor parameter
+   * renamed because it shares a name with an instance variable (e.g.
+   * `param x`, or `param x 2` if `param x` is written in the text).
+   */
+  static PARAM_PREFIX = 'param ';
+
   /** @type {string} The word which begins a public method. */
   static PUBLIC_KEYWORD = 'public';
 
@@ -570,6 +577,70 @@ export class Class extends FabricPickle {
   }
 
   /**
+   * Finds the original written names of any constructor parameters renamed
+   * because they share a name with an instance variable (see
+   * {@link #PARAM_PREFIX}). Inspects the leading desugared `VarSet` statements
+   * in the constructor's body (`<ivar> = <renamedParam>`), returning a map from
+   * each renamed parameter's AST name to its original instance-variable name,
+   * or `null` if none were renamed.
+   *
+   * @param {FlanFunction} ctor The class's instance constructor.
+   * @param {ReadonlyArray<ClassVar>} instanceVars The class's instance
+   *   variables.
+   * @returns {?ReadonlyMap<string, string>} The map from renamed parameter
+   *   name to original name, or `null` if none.
+   */
+  static renamedParamOriginals(ctor, instanceVars) {
+    const body = /** @type {*} */ (ctor.expr);
+
+    if ((body.kind !== 'block') || (body.result === null)
+        || (body.statements.length === 0)) {
+      return null;
+    }
+
+    const ivars = new Set(instanceVars
+      .filter((v) => !v.memberClass)
+      .map((v) => v.name));
+
+    if (ivars.size === 0) {
+      return null;
+    }
+
+    const paramNames = new Set(ctor.params
+      .filter((p) => (p.name !== null) && (p.key === null))
+      .map((p) => /** @type {string} */ (p.name)));
+
+    if (paramNames.size === 0) {
+      return null;
+    }
+
+    const hasSpans  = (ctor.span !== null);
+    /** @type {?Map<string, string>} */
+    let   originals = null;
+
+    for (const st of body.statements) {
+      if ((st.kind !== 'varSet') || (st.expr.kind !== 'varRef')) {
+        break;
+      }
+
+      if (hasSpans && ((st.span !== null) || (st.expr.span !== null))) {
+        break;
+      }
+
+      const varName   = st.name;
+      const paramName = st.expr.name;
+
+      if (ivars.has(varName) && paramNames.has(paramName)
+          && Class.#isRenamedParamFor(paramName, varName)) {
+        originals ??= new Map();
+        originals.set(paramName, varName);
+      }
+    }
+
+    return originals;
+  }
+
+  /**
    * Checks the instance variables or the static variables, and gives them
    * frozen.
    *
@@ -617,6 +688,31 @@ export class Class extends FabricPickle {
     }
 
     return Object.freeze([...names]);
+  }
+
+  /**
+   * Tells whether `paramName` has the made-up form produced when renaming a
+   * constructor parameter named `varName`: `param <varName>` or
+   * `param <varName> <n>` with `n >= 2`.
+   *
+   * @param {string} paramName The parameter's AST name.
+   * @param {string} varName The instance variable's name.
+   * @returns {boolean} Whether `paramName` is a renamed form of `varName`.
+   */
+  static #isRenamedParamFor(paramName, varName) {
+    const base = `${Class.PARAM_PREFIX}${varName}`;
+
+    if (paramName === base) {
+      return true;
+    }
+
+    if (!paramName.startsWith(`${base} `)) {
+      return false;
+    }
+
+    const suffix = paramName.slice(base.length + 1);
+
+    return /^[1-9][0-9]*$/.test(suffix) && (Number(suffix) >= 2);
   }
 
   /**

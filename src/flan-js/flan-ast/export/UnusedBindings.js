@@ -418,7 +418,8 @@ export class UnusedBindings {
     const span = node.span ?? outerSpan;
 
     // Each parameter's type annotation resolves in the scope around the
-    // function, so it reads bindings from that scope, not its parameters.
+    // function, so it reads bindings from that scope, not its parameters or a
+    // function expression's own name.
     for (const [i, p] of node.params.entries()) {
       if (p.type !== null) {
         this.#walk(p.type, [...path, 'params', i, 'type'], p.span ?? span);

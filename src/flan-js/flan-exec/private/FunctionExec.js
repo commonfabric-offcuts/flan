@@ -1,8 +1,7 @@
 import {
-  FabricArray, FabricClass, FabricFunction, FabricRecord, FabricSymbol
+  FabricArray, FabricClass, FabricFunction, FabricRecord
 } from '@this/data-model';
-import { FlanArgError, FlanRuntimeError, ProblemCatalog } from '@this/error';
-import { FabricError } from '@this/std-core';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 
 import { ErrorValues } from '#p/ErrorValues';
 import { ExecFrame } from '#p/ExecFrame';
@@ -298,6 +297,9 @@ export class FunctionExec {
       body = (/** @type {Array<*>} */ ...args) => {
         const locals = new Array(this.#frameSize);
 
+        // Keep this inline argument binding in sync with `#bindArgs` below;
+        // it is inlined here to avoid an extra call frame on unannotated
+        // functions.
         if (this.#hasKeywords) {
           // The keyword arguments, which the function has checked, come last
           // (see `FabricFunction`). They are bound by a helper of their own,
@@ -429,7 +431,8 @@ export class FunctionExec {
 
   /**
    * Stores a call's positional, rest, and keyword arguments into `locals`.
-   * Used by the closure for functions with parameter type checks.
+   * Used by the closure for functions with parameter type checks. Keep in sync
+   * with the inlined binding in `makeFunction`'s unannotated closure above.
    *
    * @param {Array<*>} locals The activation's local slots.
    * @param {Array<*>} args The arguments passed to the body closure.
@@ -514,7 +517,9 @@ export class FunctionExec {
       }
 
       // Fast path for a class (built-in or user-defined): `Class.assertAccepts`
-      // cannot be overridden, so `isInstance` agrees with `assertAccepts`.
+      // cannot be overridden, so `isInstance` agrees with `assertAccepts`. Only
+      // the error this check creates itself carries `parameter`; errors thrown
+      // by any other predicate's `assertAccepts` pass through unchanged.
       if (predicate instanceof FabricClass) {
         if (!predicate.isInstance(value)) {
           throw FlanRuntimeError.notAccepted(
@@ -523,13 +528,9 @@ export class FunctionExec {
         continue;
       }
 
-      try {
-        const method = FunctionExec.#ASSERT_ACCEPTS.methodFor(predicate, 1);
+      const method = FunctionExec.#ASSERT_ACCEPTS.methodFor(predicate, 1);
 
-        method.call(predicate, value);
-      } catch (e) {
-        throw FunctionExec.#paramErrorOf(e, check.name);
-      }
+      method.call(predicate, value);
     }
   }
 
@@ -539,9 +540,6 @@ export class FunctionExec {
 
   /** @type {MethodCaller} Caller for a type predicate's `assertAccepts`. */
   static #ASSERT_ACCEPTS = new MethodCaller('assertAccepts');
-
-  /** @type {string} The pickle tag of `NotAccepted`. */
-  static #NOT_ACCEPTED_TAG = ProblemCatalog.tagOf('NotAccepted');
 
   /**
    * @type {string} What a type predicate expression is for, in the error for
@@ -554,51 +552,6 @@ export class FunctionExec {
    * which produces `void` where it may not.
    */
   static #RESULT_USE = 'the result of this function';
-
-  /**
-   * Enriches an unparameterized `NotAccepted` error thrown by a type
-   * predicate's `assertAccepts()` with the failing parameter's name, leaving
-   * any other error (or one that already names an inner parameter) unchanged.
-   *
-   * @param {*} error The thrown error.
-   * @param {string} paramName The parameter's name.
-   * @returns {*} The error to throw on.
-   */
-  static #paramErrorOf(error, paramName) {
-    if (!(error instanceof FlanRuntimeError)) {
-      return error;
-    }
-
-    if ((error.problem !== null) && (error.problem.name === 'NotAccepted')
-        && (error.problem.facts.parameter === undefined)) {
-      return FlanRuntimeError.notAccepted(
-        error.problem.facts.predicate, error.problem.facts.className,
-        paramName);
-    }
-
-    const errValue = error.value;
-
-    if (errValue instanceof FabricError) {
-      const problem = errValue.problem;
-
-      if ((problem.tag.string === FunctionExec.#NOT_ACCEPTED_TAG)
-          && (problem.payload instanceof FabricRecord)) {
-        const payload   = problem.payload;
-        const predicate = payload.getElseNull('predicate');
-        const className = payload.getElseNull('className');
-        const parameter = payload.getElseNull('parameter');
-
-        if ((predicate instanceof FabricSymbol)
-            && (className instanceof FabricSymbol)
-            && (parameter === null) && (payload.size === 2)) {
-          return FlanRuntimeError.notAccepted(
-            predicate.string, className.string, paramName);
-        }
-      }
-    }
-
-    return error;
-  }
 
   /**
    * Stores a call's keyword arguments into `locals`: each named keyword

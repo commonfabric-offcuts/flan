@@ -50,10 +50,11 @@ Each type's page starts with its **shape**, a declaration,
 the node as a pickle literal with each field given its type, as `field ::
 Type`, `?` after the name of a field which may be left out,
 <code>[...<i>Type</i>]</code> for an array of <i>Type</i>s, `X | Y` for
-either type, and `Any` for any value. The `type` declarations and compound type forms (`|`, `[...Type]`, field types,
-result types) are the documentation's notation, not Flan syntax (in Flan itself,
-`::` appears on [function parameters](../functions.md#parameter-types) with a
-single type name). A type's name is its tag's name
+either type, and `Any` for any value. The `type` declarations and compound type
+forms (`|`, `[...Type]`, field types, result types) are the documentation's
+notation, not Flan syntax (in Flan itself, `::` appears on
+[function parameters](../functions.md#parameter-types) with a single type
+name). A type's name is its tag's name
 followed by `Ast`, and a node of it is called by its tag's name: a node of
 the type `IfAst` is an `If`. Each type's payload has exactly the fields its
 shape lists, and `span` if the node has one, which the shapes leave out:

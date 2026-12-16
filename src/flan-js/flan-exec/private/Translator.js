@@ -532,9 +532,13 @@ export class Translator {
    * @param {LexicalScope} outerScope The enclosing lexical scope.
    * @param {boolean} bindSelf Whether this is a standalone function expression
    *   that lazily binds its own name (`node.ownName`) if referenced.
+   * @param {?ReadonlyMap<string, string>} [paramDisplayNames] Optional map from
+   *   a renamed constructor parameter's AST name to the written name it came
+   *   from (see {@link Class.renamedParamOriginals}).
    * @returns {FunctionExec} The translation.
    */
-  #translateFunction(node, path, outerScope, bindSelf) {
+  #translateFunction(node, path, outerScope, bindSelf,
+      paramDisplayNames = null) {
     const span    = Translator.#spanOf(node, path);
     const inner   = span?.path ?? path;
     const fnScope = new LexicalScope(
@@ -569,7 +573,10 @@ export class Translator {
           : new VarRefExec(p.type, slotRef, typeSpan);
 
         paramChecks.push({
-          name: /** @type {string} */ (p.key ?? p.name),
+          name: /** @type {string} */ (
+            p.key
+              ?? paramDisplayNames?.get(/** @type {string} */ (p.name))
+              ?? p.name),
           slot,
           type: typeExec
         });
@@ -1074,7 +1081,11 @@ export class Translator {
         superSpan: Translator.#spanOf(simple.call, path)
       };
     } else {
-      construct = this.#translateFunction(ctor, path, instanceScope, false);
+      const ctorDisplayNames = Class.renamedParamOriginals(
+        ctor, node.instanceVars);
+
+      construct = this.#translateFunction(ctor, path, instanceScope, false,
+        ctorDisplayNames);
     }
 
     const methods = node.instanceMethods.map((m) =>

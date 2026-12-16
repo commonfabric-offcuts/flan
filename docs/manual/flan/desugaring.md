@@ -275,7 +275,8 @@ before the body runs: for each annotated parameter in parameter order,
 <code><i>Type</i>.assertAccepts(<i>param</i>)</code> is called, skipping an
 optional parameter when the call omits it (as `if (param?) {
 Type.assertAccepts(param) }` does), with _Type_ looked up in the scope around
-the function rather than among the function's parameters or its own name.
+the function rather than among the function's parameters or a function
+expression's own name.
 
 ```scala
 fn f(x :: Int, ?y :: String) { body }   means
@@ -286,10 +287,11 @@ fn f(x, ?y) {
 }
 ```
 
-When `.assertAccepts()` throws a `NotAccepted` problem with no `parameter`
-field, the call fills in `parameter` (the parameter's name, or its keyword for
-a keyword parameter) and locates the error at the call site, like an
-argument-count or missing-keyword error.
+When _Type_ is a class and does not accept the value, the check itself throws a
+`NotAccepted` problem carrying `parameter` (the parameter's name, or its
+keyword for a keyword parameter) and located at the call site, like an
+argument-count or missing-keyword error. An error thrown by any other
+predicate's `.assertAccepts()` passes through unchanged.
 
 ## Errors
 

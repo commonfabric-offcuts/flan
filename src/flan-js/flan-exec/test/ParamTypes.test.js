@@ -197,8 +197,10 @@ describe('parameter type annotations', () => {
       => f(-3)
     `);
 
-    expect(err.catalogMessage).toBe(
-      'Parameter `n` must be accepted by `Positive`; got a value of class `Int`.');
+    expect(err.value.problem.tag.string).toBe('core.problem.NotAccepted@1');
+    expect(err.value.problem.payload.getElseNull('parameter')).toBeNull();
+    expect(err.value.problem.payload.getElseNull('predicate').string)
+      .toBe('Positive');
 
     // A nested typed function's `NotAccepted` keeps its own `parameter`.
     const nested = errorOf(`
@@ -235,6 +237,94 @@ describe('parameter type annotations', () => {
 
     expect(err.catalogMessage)
       .toBe('Cannot call `.assertAccepts()` on a value of class `Int`.');
+  });
+
+  test('reports written names for renamed constructor parameters', () => {
+    const posErr = errorOf(`
+      class C {
+        const v
+        constructor(v :: Int) {}
+        public get() => v
+      }
+      => new C("a")
+    `);
+
+    expect(posErr.catalogMessage).toBe(
+      'Parameter `v` must be accepted by `Int`; got a value of class `String`.');
+
+    // Rest and keyword-rest constructor parameters named like instance
+    // variables report their written names, and `#ident("param x")` /
+    // `#ident("x 2")` are not confused with renamed parameters.
+    const restErr = errorOf(`
+      class BadRest {
+        const xs
+        constructor(...xs :: Int) {}
+        public get() => xs
+      }
+      => new BadRest(1)
+    `);
+
+    expect(restErr.catalogMessage).toBe(
+      'Parameter `xs` must be accepted by `Int`; got a value of class `Array`.');
+
+    const kwRestErr = errorOf(`
+      class BadKwRest {
+        const opts
+        constructor(...: opts :: Int) {}
+        public get() => opts
+      }
+      => new BadKwRest(a: 1)
+    `);
+
+    expect(kwRestErr.catalogMessage).toBe(
+      'Parameter `opts` must be accepted by `Int`; '
+      + 'got a value of class `Record`.');
+
+    const collidingErr = errorOf(`
+      class Collide {
+        const x
+        constructor(unused #ident("param x") :: Int, x :: String) {}
+        public get() => x
+      }
+      => new Collide(1, 2)
+    `);
+
+    expect(collidingErr.catalogMessage).toBe(
+      'Parameter `x` must be accepted by `String`; '
+      + 'got a value of class `Int`.');
+
+    const literalParamNameErr = errorOf(`
+      class Collide {
+        const x
+        constructor(unused #ident("param x") :: Int, x :: String) {}
+        public get() => x
+      }
+      => new Collide("bad", "ok")
+    `);
+
+    expect(literalParamNameErr.catalogMessage).toBe(
+      'Parameter `param x` must be accepted by `Int`; '
+      + 'got a value of class `String`.');
+
+    const numberedIvarErr = errorOf(`
+      class Numbered {
+        const #ident("x 2")
+        constructor(#ident("x 2") :: Int) {}
+        public get() => #ident("x 2")
+      }
+      => new Numbered("bad")
+    `);
+
+    expect(numberedIvarErr.catalogMessage).toBe(
+      'Parameter `x 2` must be accepted by `Int`; '
+      + 'got a value of class `String`.');
+  });
+
+  test('uses reference wording for a reserved word in type position', () => {
+    expect(() => FlanParser.parseProgram('fn f(x :: this) => x'))
+      .toThrow('Cannot use `this` as a name: it is a reserved word.');
+    expect(() => FlanParser.parseProgram('fn f(x :: true) => x'))
+      .toThrow('Cannot use `true` as a name: it is a reserved word.');
   });
 
   test('supports `#ident("...")` type names and works on methods and constructors', () => {

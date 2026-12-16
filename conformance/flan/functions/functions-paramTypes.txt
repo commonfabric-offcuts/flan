@@ -4,8 +4,8 @@
 # `.assertAccepts()`). On each call, after arguments are bound and before the
 # body runs, each annotated parameter is checked in parameter order via
 # `T.assertAccepts(value)`, skipping omitted optional parameters. Type names
-# resolve in the scope around the function, not among its own parameters or its
-# own name.
+# resolve in the scope around the function, not among its own parameters or a
+# function expression's own name.
 #
 # Style departure: a function expression is bound with `const` where an
 # expression form is what a case shows.
@@ -49,6 +49,15 @@ program:1:37-44: Parameter `x` must be accepted by `Int`; got a value of class `
 exit 1
 
 #
+# An explicit `?void` passed to a typed optional parameter omits it, so its
+# type check is skipped.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(?x :: Int, k: ?y :: String) => [x ?? 0, y ?? "none"]; f(?void, k: ?void)'
+[0,"none"]
+--
+
+#
 # No spaces around `::`, and `::` does not interfere with `:` shorthands or
 # `:==:` comparison operators.
 #
@@ -70,8 +79,8 @@ $ fvi --no-read --write-format=compact 'fn f(a :: Int, b :: String) => [a, b]; t
 
 #
 # User-defined type predicates: on rest, keyword rest, and positional
-# parameters. An unparameterized `NotAccepted` is enriched with `parameter`;
-# a custom problem propagates unchanged.
+# parameters. Errors thrown by a user predicate's `.assertAccepts()` pass
+# through unchanged (without adding `parameter`).
 #
 
 predicates.flan:
@@ -120,13 +129,14 @@ fn takeOdd(n :: odd) => n
 --
 
 $ fvi --no-read --write-format=compact --load-from=predicates.flan
-[3,#core.problem.NotAccepted@1{className:@String,parameter:@xs,predicate:@Int},5,#core.problem.NotAccepted@1{className:@Record,parameter:@opts,predicate:@SizedRecord},3,#test.Even@1(4)]
+[3,#core.problem.NotAccepted@1{className:@String,predicate:@Int},5,#core.problem.NotAccepted@1{className:@Record,predicate:@SizedRecord},3,#test.Even@1(4)]
 --
 
 #
 # Scope resolution: a parameter type resolves in the scope around the function,
-# not among its own parameters or its own name; a mutable outer binding is read
-# on each call; a forward class in a run is visible at call time.
+# not among its own parameters or a function expression's own name; a function
+# statement's name is bound in the scope around it; a mutable outer binding is
+# read on each call; a forward class in a run is visible at call time.
 #
 
 $ fvi --no-read --write-format=compact 'const T = Int; fn f(T, x :: T) => [T, x]; f("param", 42); f("param", "bad")'
@@ -154,28 +164,84 @@ program:1:60-63: Parameter `x` must be accepted by `String`; got a value of clas
 --
 exit 1
 
+$ fvi --no-read 'fn T(x :: T) => x; T(1)'
+--
+stderr:
+program:1:20-23: Cannot call `.assertAccepts()` on `T`: it has no such method.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'fn make() { let T = Int; fn f(x :: T) => x; T = String; => f }; const f = make(); f("ok"); f(1)'
+"ok"
+--
+stderr:
+program:1:92-95: Parameter `x` must be accepted by `String`; got a value of class `Int`.
+--
+exit 1
+
 box.flan:
 fn wrap(b :: Box) => b.value
 
 class Box {
   const value
   constructor(value :: Int) {}
+  fn bump(delta :: Int) => value + delta
   public "get value"() => value
-  public add(n :: Int) => value + n
+  public add(n :: Int) => bump(n)
+  public addBad(n) => bump(n)
+  static public of(v :: Int) => new Box(v)
 }
 
-const b = new Box(3)
-[wrap(b), b.add(4)]
-new Box("bad")
+const b = Box.of(3)
+[
+  wrap(b),
+  b.add(4),
+  try { => new Box("bad") } catch (e) { => e.problem },
+  try { => b.add("bad") } catch (e) { => e.problem },
+  try { => Box.of("bad") } catch (e) { => e.problem },
+  try { => b.addBad("bad") } catch (e) { => e.problem }
+]
 --
 
 $ fvi --no-read --write-format=compact --load-from=box.flan
-[3,7]
+[3,7,#core.problem.NotAccepted@1{className:@String,parameter:@value,predicate:@Int},#core.problem.NotAccepted@1{className:@String,parameter:@n,predicate:@Int},#core.problem.NotAccepted@1{className:@String,parameter:@v,predicate:@Int},#core.problem.NotAccepted@1{className:@String,parameter:@delta,predicate:@Int}]
+--
+
+#
+# An instance variable used as a constructor parameter's type is an error:
+# instance variables are not yet assigned when constructor parameters are
+# checked.
+#
+
+$ fvi --no-read 'class Bad { const T = Int; constructor(x :: T) {}; public get() => T }; new Bad(1)'
 --
 stderr:
-box.flan:12:1-14: Parameter `param value` must be accepted by `Int`; got a value of class `String`.
+program:1:45: Cannot use instance variable `T` before it is assigned.
 --
-exit 1
+exit 2
+
+#
+# A class from another vat crosses as a forwarder and works as a parameter
+# type via `.assertAccepts()`.
+#
+
+remoteClass.flan:
+const prog = dataFormats.flanCode.parse("class Token { const n; constructor(n) {}; public get() => n }; => { Token: Token, make: fn (n) => new Token(n) }")
+const child = vats.make(prog).init()
+const RemoteToken = child[@Token]
+fn readToken(t :: RemoteToken) => t.get()
+=> [readToken(child[@make](7)), try { => readToken(7) } catch (e) { => e.problem }]
+--
+
+$ flan --eval "$(cat remoteClass.flan)"
+[
+  7,
+  #core.problem.NotAccepted@1 {
+    className: @Int,
+    predicate: @Token
+  }
+]
+--
 
 #
 # `#ident("...")` and contextual words (`from`) work as type names.
@@ -445,7 +511,14 @@ exit 2
 $ fvi --no-read 'fn f(x :: true) => x'
 --
 stderr:
-program:1:11: Cannot declare `true`: it is a reserved word.
+program:1:11: Cannot use `true` as a name: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'fn f(x :: this) => x'
+--
+stderr:
+program:1:11: Cannot use `this` as a name: it is a reserved word.
 --
 exit 2
 

@@ -3542,7 +3542,7 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       const renamed = LanguageParser.#freshName(
-        `${LanguageParser.#PARAM_PREFIX}${p.name}`, this.#identNames);
+        `${Class.PARAM_PREFIX}${p.name}`, this.#identNames);
 
       sets.push(VarSet.of(p.name, VarRef.of(renamed, null), null, opt));
 
@@ -4274,7 +4274,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const token = this._prot_next();
-    const name  = this.#nameFrom(token);
+    const name  = this.#nameFrom(token, false);
 
     if (this.#namespaces.has(name)
         && (this.#declarationOf(name)
@@ -4773,16 +4773,21 @@ export class LanguageParser extends LanguageValueParser {
    * `breaker`), reads its name here, and nowhere else.
    *
    * @param {Token} token The name's first token.
+   * @param {boolean} [isDeclaration] Whether this position declares a name
+   *   (`true`, the default) or refers to one (`false`), for reserved-word
+   *   error wording.
    * @returns {string} The name.
    */
-  #nameFrom(token) {
+  #nameFrom(token, isDeclaration = true) {
     if (token.isPunctuation('#')
         && this._prot_wordFormAhead(VarRef.FORM_WORD)) {
       return this.#parseIdentFormRest();
     } else if (token.kind !== 'word') {
       throw this._prot_mismatch(token, 'an identifier');
     } else if (LanguageParser.#isReservedWord(token.text)) {
-      throw FlanSyntaxError.reservedName(token.text, token.location);
+      throw isDeclaration
+        ? FlanSyntaxError.reservedName(token.text, token.location)
+        : FlanSyntaxError.reservedNameUse(token.text, token.location);
     } else if (!LanguageParser.#isIdentifier(token)) {
       throw FlanSyntaxError.notIdentifier(token.text, token.location);
     }
@@ -6129,14 +6134,6 @@ export class LanguageParser extends LanguageValueParser {
    * does not use (see {@link #freshName}).
    */
   static #PASS_ARGS_NAME = 'new args';
-
-  /**
-   * @type {string} The prefix of the base of the name a constructor's
-   * parameter named like an instance variable is renamed to (see {@link
-   * #instanceConstructorOf}), made into a name the class's text does not use
-   * (see {@link #freshName}).
-   */
-  static #PARAM_PREFIX = 'param ';
 
   /**
    * @type {string} The base of the name of the keyword rest parameter of

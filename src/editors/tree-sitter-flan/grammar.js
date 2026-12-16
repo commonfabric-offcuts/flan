@@ -383,18 +383,30 @@ module.exports = grammar({
       $.keyword_rest_parameter,
     ),
 
-    positional_parameter: $ => seq(
-      optional('unused'),
-      optional(field('optional', $.optional_marker)),
-      field('name', $._parameter_name),
-      optional(field('type', $.type_annotation)),
+    positional_parameter: $ => choice(
+      seq(
+        optional('unused'),
+        optional(field('optional', $.optional_marker)),
+        field('name', $._name),
+        optional(field('type', $.type_annotation)),
+      ),
+      seq(
+        optional(field('optional', $.optional_marker)),
+        field('name', $.placeholder),
+      ),
     ),
 
-    rest_parameter: $ => seq(
-      optional('unused'),
-      '...',
-      field('name', $._parameter_name),
-      optional(field('type', $.type_annotation)),
+    rest_parameter: $ => choice(
+      seq(
+        optional('unused'),
+        '...',
+        field('name', $._name),
+        optional(field('type', $.type_annotation)),
+      ),
+      seq(
+        '...',
+        field('name', $.placeholder),
+      ),
     ),
 
     keyword_parameter: $ => choice(
@@ -403,35 +415,42 @@ module.exports = grammar({
         field('keyword', $.member_name),
         ':',
         optional(field('optional', $.optional_marker)),
-        field('name', $._parameter_name),
+        field('name', $._name),
         optional(field('type', $.type_annotation)),
+      ),
+      seq(
+        field('keyword', $.member_name),
+        ':',
+        optional(field('optional', $.optional_marker)),
+        field('name', $.placeholder),
       ),
       prec(1, seq(
         optional('unused'),
         ':',
         optional(field('optional', $.optional_marker)),
-        field('name', $._parameter_name),
+        field('name', $._name),
         optional(field('type', $.type_annotation)),
       )),
     ),
 
-    keyword_rest_parameter: $ => seq(
-      optional('unused'),
-      '...',
-      ':',
-      field('name', $._parameter_name),
-      optional(field('type', $.type_annotation)),
+    keyword_rest_parameter: $ => choice(
+      seq(
+        optional('unused'),
+        '...',
+        ':',
+        field('name', $._name),
+        optional(field('type', $.type_annotation)),
+      ),
+      seq(
+        '...',
+        ':',
+        field('name', $.placeholder),
+      ),
     ),
 
     type_annotation: $ => seq(
       '::',
       field('type', $._name),
-    ),
-
-    // A parameter's name, or the placeholder `-`, which binds nothing.
-    _parameter_name: $ => choice(
-      $._name,
-      $.placeholder,
     ),
 
     placeholder: _ => '-',

@@ -320,16 +320,18 @@ parameters do not take parameter types.
 On each call, after arguments are bound to parameters and before the body runs,
 each annotated parameter is checked in parameter order by calling
 <code><i>Type</i>.assertAccepts(<i>value</i>)</code>. An optional parameter
-which the call omits (`?y`, `from: ?start`, `:?label`) is skipped. If a check
-fails with `NotAccepted` (the problem a class's `.assertAccepts()` throws), the
-error carries the parameter's name (the keyword for a keyword parameter) and is
-located at the call, like an argument-count or missing-keyword error. A
-parameter marked `unused` is still checked when it has a type.
+which the call omits (`?y`, `from: ?start`, `:?label`) is skipped. When the
+type is a class and does not accept the value, the error is `NotAccepted` with
+`parameter` set to the parameter's name (the keyword for a keyword parameter)
+and located at the call, like an argument-count or missing-keyword error. An
+error thrown by any other predicate's `.assertAccepts()` passes through
+unchanged. A parameter marked `unused` is still checked when it has a type.
 
 The type's name is resolved in the scope around the function, not among the
-function's own parameters or its own name: in `fn f(T, x :: T) { ... }`, `T`
-after `::` refers to the outer `T`, not the parameter `T`, and a mutable outer
-binding is read on each call.
+function's own parameters or a function expression's own name: in
+`fn f(T, x :: T) { ... }`, `T` after `::` refers to the outer `T`, not the
+parameter `T`, and a mutable outer binding is read on each call. (A function
+statement's name is bound in the scope around it.)
 
 ```console
 $ fvi --no-read --write-format=compact 'fn double(n :: Int) => n * 2
@@ -362,7 +364,7 @@ fn take(count: n :: positive) => n
 take(count: 3)
 take(count: -1)'
 3
-program:15:1-15: Parameter `count` must be accepted by `Positive`; got a value of class `Int`.
+program:5:7-8:7: The value must be accepted by `Positive`; got a value of class `Int`.
 ```
 
 # Function statements
@@ -467,6 +469,10 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   A [function](#functions)'s required parameter after one of its
   optional parameters: the optional ones come after all the required ones.
   Located at the required parameter's name.
+* ``Cannot use `<word>` as a name: it is a reserved word.`` -- A
+  [parameter type](#parameter-types) whose type name is a
+  [reserved word](./grammar.md#reserved-words) (`fn f(x :: this)`). Located at
+  the word.
 * ``Cannot use `return` outside a function.`` -- A `return` with no
   [function](#functions) around it, in its body. Located at the
   word.

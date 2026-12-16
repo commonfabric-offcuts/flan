@@ -1779,6 +1779,19 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A reference position that requires a `name` (such as a parameter type
+   * annotation) given a reserved word.
+   *
+   * @param {string} word The word.
+   * @param {object} location Where it is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static reservedNameUse(word, location) {
+    return new FlanSyntaxError(
+      `Cannot use \`${word}\` as a name: it is a reserved word.`, location);
+  }
+
+  /**
    * A word where an identifier was required, which is not one.
    *
    * @param {string} word The word as written.

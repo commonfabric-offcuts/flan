@@ -156,7 +156,8 @@ export class FreeVariables {
 
       case 'function': {
         // Each parameter's type annotation resolves in the scope around the
-        // function, not among its parameters or its own name.
+        // function, not among its parameters or a function expression's own
+        // name.
         for (const p of node.params) {
           if (p.type !== null) {
             this.#add(p.type);
