@@ -159,10 +159,10 @@ of its own.
     String }`, `#core.flan.ast.If@1 { test :: ExpressionAst, then ::
     ExpressionAst, else? :: ExpressionAst }`. `::` reads as "such that", and
     is distinct from the `:` of TypeScript and of Flan's own records and
-    keyword arguments. On function arguments, `::` with a single type name is
-    Flan syntax (see [argument types](../manual/flan/functions.md#argument-types));
-    compound types, result types, and shape fields remain documentation
-    notation.
+    keyword arguments. On function arguments, `::` with a single type name
+    is Flan syntax (see
+    [argument types](../manual/flan/functions.md#argument-types)); compound
+    types, result types, and shape fields remain documentation notation.
   * A method's or function's result is written after its arguments, `) ::
     Type`, and a rest argument as an array: `.append(...items :: [...Any])
     :: Array`. A getter is `.length :: Int`. A keyword argument is written

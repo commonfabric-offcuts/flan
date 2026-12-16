@@ -1081,7 +1081,7 @@ export class AstReader {
         if ((catchArg !== null) && (catchArg.type !== null)) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(AstReader.#step(at('catchArg'), 'type')),
-            'no such field (a `catch` argument has no type)',
+            'no such field (a `catchArg` has no type)',
             AstReader.#got(/** @type {*} */ (
               /** @type {*} */ (req('catchArg')).payload
                 .getElseNull('type'))));

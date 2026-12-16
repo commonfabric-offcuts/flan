@@ -55,16 +55,15 @@ has one. The function closes over the environment the expression is
 evaluated in: a call of it evaluates the block, or the expression after
 `=>`, in a scope inside that environment, in which each required argument
 is bound to the value passed in its place; each optional argument to the
-value passed in its place, if the call gives one, and otherwise to
+value passed in its place, if the call passes one, and otherwise to
 [`void`](./evaluation.md#producing-void); the rest argument, if there is one,
-to an array
-of the positional arguments passed after those (empty if there are none); each
-keyword argument to the value passed under its keyword, an optional one
-to `void` if the call gives none; and the keyword rest argument, if there
-is one, to a record of the keyword arguments not otherwise declared
-(empty if there are none). The call produces
-what the block produces (its `=>` value, or `void` without one), or what
-the expression produces. A call with fewer arguments than the function
+to an array of the positional arguments passed after those (empty if there
+are none); each keyword argument to the value passed under its keyword, an
+optional one to `void` if the call passes none; and the keyword rest
+argument, if there is one, to a record of the keyword arguments passed whose
+keywords the function does not declare (empty if there are none). The call
+produces what the block produces (its `=>` value, or `void` without one), or
+what the expression produces. A call with fewer arguments than the function
 requires, or, with no rest argument, more than its required and
 optional arguments together, is a runtime error, as is a call which passes a
 keyword argument the function does not declare (unless it has a
@@ -126,7 +125,7 @@ nothing can read it:
   must pass, and <code><i>keyword</i>: ?-</code>, an optional one, whose
   keyword a call may pass or leave out;
 * `...: -` (or `...:-`), the keyword rest argument, which takes and ignores
-  the keywords not otherwise declared.
+  any other keywords passed.
 
 A placeholder is not marked `unused` (it binds nothing to be unused) and has no
 doc comment; it may still carry an [argument type](#argument-types) (`- ::
@@ -170,11 +169,11 @@ positional arguments by place, then its **keyword** arguments, each named
 by a keyword and matched to the keyword argument declared for that keyword:
 <code><i>keyword</i>: <i>expression</i></code>, or <code><i>keyword</i>:
 ?<i>operand</i></code>, which leaves the keyword argument out where the operand
-produces `void` (as an [optional argument](./expressions.md#expressions) leaves
-out a positional one). A keyword is written as in a declaration, an
-identifier or a string (`f("a b": 1)`). <code>:<i>name</i></code> and
-<code>:?<i>name</i></code>
-are shorthands for <code><i>name</i>: <i>name</i></code> and <code><i>name</i>:
+produces `void` (as an [optional argument](./expressions.md#expressions)
+passed in a call leaves out a positional one). A keyword is written as where
+a function declares it: an identifier or a string (`f("a b": 1)`).
+<code>:<i>name</i></code> and <code>:?<i>name</i></code> are shorthands for
+<code><i>name</i>: <i>name</i></code> and <code><i>name</i>:
 ?<i>name</i></code>, passing a variable as the keyword argument of its own name.
 The keyword arguments come after all the positional ones (spreads included), in
 any order among themselves, and are evaluated in the order written, after the
@@ -318,17 +317,17 @@ Each kind of argument declaration takes an argument type after its name or
 placeholder: positional (`x :: Int`, `?x :: Int`, `unused x :: Int`, `- :: Int`,
 `?- :: Int`), rest (`...xs :: Array`, `...- :: Array`), keyword (`from: start ::
 Int`, `from: ?start :: Int`, `:from :: Int`, `:?from :: Int`, `from: - :: Int`,
-`from: ?- :: Int`), and keyword rest (`...: opts :: Record`, `...: - :: Record`).
-A `catch` variable does not take an argument type.
+`from: ?- :: Int`), and keyword rest (`...: opts :: Record`, `...: - ::
+Record`). A `catch`'s name does not take an argument type.
 
 On each call, after the passed values are bound and before the body runs,
-each annotated argument is checked in declaration order by
-calling <code><i>Type</i>.assertAccepts(<i>value</i>)</code>. An omitted
-optional argument (`?y`, `?-`, `from: ?start`, `from: ?-`, `:?label`) is
-skipped. A failed check throws whatever `.assertAccepts()` throws (for a class,
+each annotated argument is checked in declaration order by calling
+<code><i>Type</i>.assertAccepts(<i>value</i>)</code>. An omitted optional
+argument (`?y`, `?-`, `from: ?start`, `from: ?-`, `:?label`) is skipped.
+A failed check throws whatever `.assertAccepts()` throws (for a class,
 `NotAccepted`, located at the call like an argument-count or missing-keyword
-error). An argument marked `unused` or written as a placeholder is
-still checked when it has a type.
+error). An argument marked `unused` or written as a placeholder is still
+checked when it has a type.
 
 The type's name is resolved in the scope around the function, not among the
 function's own arguments or a function expression's own name: in

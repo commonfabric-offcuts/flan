@@ -42,9 +42,8 @@ $ fvi --no-read --write-format=compact 'const k = 10; const f = fn (x) => [x, k]
 --
 
 #
-# Rest arguments collect the positional arguments after the required ones into
-# an
-# array, possibly empty.
+# Rest arguments collect the positional arguments after the required ones
+# into an array, possibly empty.
 #
 
 $ fvi --no-read --write-format=compact 'const f = fn (first, ...rest) => [first, rest]; [f(1), f(1, 2, 3)]; (fn (...all) => all)(); (fn (...all) => all)(@a, "b", 3)'

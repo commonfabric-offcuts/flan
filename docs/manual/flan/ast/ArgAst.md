@@ -9,10 +9,11 @@ type ArgAst = #core.flan.ast.Arg@1 {
 }
 ```
 
-`core.flan.ast.Arg@1`: an argument declaration, of a [`Function`](./FunctionAst.md)
-(among its `args`), or the name a [`Try`](./TryAst.md)'s handler binds the
-caught error to (its `catchArg`), which is a `required` one. What a call
-binds it to, by its `kind`, is on the `Function`'s page.
+`core.flan.ast.Arg@1`: an argument declaration, of a
+[`Function`](./FunctionAst.md) (among its `args`), or the name a
+[`Try`](./TryAst.md)'s handler binds the caught error to (its `catchArg`),
+which is a `required` one. What a call binds it to, by its `kind`, is on
+the `Function`'s page.
 
 * `name`: the name the argument binds. Absent for a
   [placeholder](../functions.md#placeholder-arguments), `-`, which binds

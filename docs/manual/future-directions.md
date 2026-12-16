@@ -464,7 +464,7 @@ documentation notation, not Flan syntax:
   (`base.Int`), and other compound type-predicate expressions.
 * **Other positions**: function, method, and getter result types (`fn f(x ::
   Int) :: Int => x`), `const` and `let` declarations (`const x :: Int = 1`),
-  and `catch` variables.
+  and catch names.
 
 The reason to build this in steps: checking a bare name on arguments exercises
 the [type-predicate protocol](./runtime/class.md#methods) and the AST

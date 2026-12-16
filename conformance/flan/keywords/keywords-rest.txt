@@ -1,13 +1,14 @@
 #
 # Keyword rest arguments, `...: <name>`, and keyword spreads, `...: <expr>`
-# at a call: the rest binds a record of the keyword arguments not otherwise
-# declared; a spread gives a record's entries as keyword arguments.
+# at a call: the rest binds a record of the keyword arguments passed whose
+# keywords the function does not declare; a spread gives a record's entries
+# as keyword arguments.
 #
 
 #
-# A keyword rest argument binds the keyword arguments not otherwise
-# declared, as a record, empty when there are none, and lets a call pass
-# keywords the function does not declare.
+# A keyword rest argument binds the keyword arguments passed whose keywords
+# the function does not declare, as a record, empty when there are none, and
+# lets a call pass keywords the function does not declare.
 #
 
 $ fvi --no-read --write-format=compact 'fn f(a, k: x, ...: rest) => [a, x, rest]; f(1, k: 2); f(1, k: 2, z: 3, y: 4); f(1, y: 4, k: 2)'

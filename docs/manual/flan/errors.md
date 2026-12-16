@@ -1556,9 +1556,8 @@ key :: Symbol }`.
 * ``Method `.<name>()` requires the keyword argument `<key>`.``
 * ``Function `<name>` requires the keyword argument `<key>`.``
 
-A call of a function without a required keyword argument that the function
-declares (`Function requires ...` for a function with no name). Located at the
-call.
+A call of a function without a required keyword argument the function declares
+(`Function requires ...` for a function with no name). Located at the call.
 
 #### KeywordUnknown
 

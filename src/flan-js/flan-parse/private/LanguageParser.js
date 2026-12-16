@@ -4687,7 +4687,7 @@ export class LanguageParser extends LanguageValueParser {
         // assignment may change).
         this.#outerScopes.push(this.#declared);
         this.#declared = new Map(
-          [[catchName, LanguageParser.#ARG_DECLARATION]]);
+          [[catchName, LanguageParser.#CATCH_DECLARATION]]);
 
         try {
           handler = this._impl_parseBlockRest(open);
@@ -6077,6 +6077,12 @@ export class LanguageParser extends LanguageValueParser {
   static #ARG_DECLARATION = 'argument';
 
   /**
+   * @type {string} What declares a name, as {@link #declared} notes it, for
+   * a `catch` handler's catch name.
+   */
+  static #CATCH_DECLARATION = 'catch';
+
+  /**
    * @type {ReadonlyMap<?string, string>} For each kind of declaration
    * which declares no variable (and for none, `null`), the kind of name it
    * is, as `FlanSyntaxError.notAssignable()` takes it.
@@ -6088,6 +6094,7 @@ export class LanguageParser extends LanguageValueParser {
     [LanguageParser.#IMPORT_DECLARATION,      'import'],
     [LanguageParser.#NAMESPACE_DECLARATION,   'import'],
     [LanguageParser.#ARG_DECLARATION,         'argument'],
+    [LanguageParser.#CATCH_DECLARATION,       'the catch name'],
     [null,                                    'undeclared']
   ]);
 

@@ -434,8 +434,8 @@ outside could tell, and the code does neither.
   as the manual defines them. A value class defines one method member per method
   its type has, named `_model_` and then the method's name, and declaring
   exactly the arguments Flan's method takes, since the runtime takes the arity
-  from the function's `length`. An optional argument is an argument with a
-  default of `null`, declared to the base class with `_prot_optArgs()`;
+  from the function's `length`. A Flan optional argument is a JS argument with
+  a default of `null`, declared to the base class with `_prot_optArgs()`;
   keyword arguments, which the member receives as a `Map` after its
   positional arguments, are declared with `_prot_keywordArgs()` and taken by
   a last argument with a default of `null`; and a member returns `null` when

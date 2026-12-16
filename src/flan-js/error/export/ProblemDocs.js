@@ -606,7 +606,7 @@ export class ProblemDocs {
 
       ['KeywordMissing', {
         doc:
-          'A call of a function without a required keyword argument that the '
+          'A call of a function without a required keyword argument the '
           + 'function declares (`Function requires ...` for a function with '
           + 'no name). Located at the call.',
         forms: [{}, { callee: 'function' }]

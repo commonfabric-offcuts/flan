@@ -138,11 +138,11 @@ $ fvi --no-read --write-format=compact --load-from=predicates.flan
 # read on each call; a forward class in a run is visible at call time.
 #
 
-$ fvi --no-read --write-format=compact 'const T = Int; fn f(T, x :: T) => [T, x]; f("arg", 42); f("arg", "bad")'
-["arg",42]
+$ fvi --no-read --write-format=compact 'const T = Int; fn f(T, x :: T) => [T, x]; f("param", 42); f("param", "bad")'
+["param",42]
 --
 stderr:
-program:1:57-71: The value must be accepted by `Int`; got a value of class `String`.
+program:1:59-75: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -404,7 +404,7 @@ exit 1
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Try@1 { body: #core.flan.ast.Literal@1 { value: 1 }, catchArg: #core.flan.ast.Arg@1 { kind: @required, name: @e, type: #core.flan.ast.VarRef@1 { name: @Error } }, handler: #core.flan.ast.VarRef@1 { name: @e } } }'
 --
 stderr:
-program: At `body.catchArg.type`: Expected no such field (a `catch` argument has no type); got a value of class `Pickle`.
+program: At `body.catchArg.type`: Expected no such field (a `catchArg` has no type); got a value of class `Pickle`.
 --
 exit 1
 

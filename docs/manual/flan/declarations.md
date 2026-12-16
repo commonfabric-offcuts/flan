@@ -291,16 +291,15 @@ located. See [syntax errors](./errors.md#syntax-errors) for how syntax errors
 are reported.
 
 * ``Cannot assign to `const <name>`.``, ``Cannot assign to argument
-  `<name>`.``, ``Cannot assign to function `<name>`.``, ``Cannot assign to
-  import `<name>`.``, and ``Cannot assign to undeclared variable
-  `<name>`.`` -- An
-  [assignment](#let-declarations-and-assignments) to a name
-  which
-  is no `let`'s variable where the assignment is: a `const`, an argument, a
-  function's name, an [import](./imports.md#imports)'s name, or a name which
-  no `let` visible there declares (one never declared, one a later `let`
-  declares, and one the environment binds, such as `stdout`). Located at the
-  name.
+  `<name>`.``, ``Cannot assign to the catch name `<name>`.``, ``Cannot
+  assign to function `<name>`.``, ``Cannot assign to import `<name>`.``,
+  and ``Cannot assign to undeclared variable `<name>`.`` -- An
+  [assignment](#let-declarations-and-assignments) to a name which is no
+  `let`'s variable where the assignment is: a `const`, an argument, a catch
+  name, a function's name, an [import](./imports.md#imports)'s name, or a
+  name which no `let` visible there declares (one never declared, one a later
+  `let` declares, and one the environment binds, such as `stdout`). Located
+  at the name.
 * `Cannot assign to an expression; only to a variable.` -- An `=`, or a
   compound assignment operator such as `+=`, after an expression
   statement's whole expression when that expression is no variable's name

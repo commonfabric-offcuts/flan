@@ -553,7 +553,8 @@ export class FunctionExec {
    * Stores a call's keyword arguments into `locals`: each named keyword
    * argument declaration to the value passed under its keyword (or `null` for
    * an omitted optional one), and the keyword rest argument, if named, to a
-   * record of the keyword arguments not otherwise declared.
+   * record of the keyword arguments passed whose keywords the function does
+   * not declare.
    *
    * @param {Array<*>} locals The activation's local slots.
    * @param {ReadonlyMap<string, BaseFabricValue>} given The keyword

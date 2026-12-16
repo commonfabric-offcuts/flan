@@ -151,7 +151,7 @@ describe('parsing', () => {
     ${'throw { #a@1(1), #b@1(1) }'}              | ${/holds one problem/}
     ${'throw { #a@1(1), nope: 1 }'}              | ${/Cannot use `nope` in a `throw`/}
     ${'1 + throw #a@1(1)'}                       | ${/Cannot use a `throw` as an operand/}
-    ${'try { 1 } catch (e) { e = 2 }'}           | ${/Cannot assign to argument `e`/}
+    ${'try { 1 } catch (e) { e = 2 }'}           | ${/Cannot assign to the catch name `e`/}
   `('rejects $text', ({ text, message }) => {
     const error = thrown(() => FlanParser.parseEvalProgram(text, 'program'));
 

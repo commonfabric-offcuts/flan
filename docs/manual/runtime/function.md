@@ -25,10 +25,11 @@ a rest argument, at least the count of its required ones. A call with any
 other number is a runtime error naming the function (or not, for a function
 with no name). A function may also declare
 [keyword arguments](../flan/functions.md#keyword-arguments), required or
-optional, and a keyword rest argument, which takes the keyword arguments not
-otherwise declared, as a record; a call passing a keyword argument the
-function does not declare (with no keyword rest argument), or leaving out a
-required keyword argument, is a runtime error too. What a function accepts as
+optional, and a keyword rest argument, which takes the keyword arguments
+passed whose keywords the function does not declare, as a record; a call
+passing a keyword argument the function does not declare (with no keyword
+rest argument), or leaving out a required keyword argument, is a runtime
+error too. What a function accepts as
 each argument, and what it yields, is the function's own business, stated
 where the function is described. A call may produce
 [`void`](../flan/evaluation.md#producing-void).

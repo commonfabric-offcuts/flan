@@ -1592,13 +1592,14 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * An assignment to a name which is no variable where the assignment is:
-   * a `const`, an argument, a function's name, an import's name, or a name
-   * which no `let` visible there declares (one never declared, one a later
-   * `let` declares, and one the environment binds, such as `stdout`).
+   * a `const`, an argument, a catch name, a function's name, an import's
+   * name, or a name which no `let` visible there declares (one never
+   * declared, one a later `let` declares, and one the environment binds,
+   * such as `stdout`).
    *
    * @param {string} name The name, as a program writes a reference to it.
    * @param {string} kind What the name is: `const`, `argument`,
-   *   `function`, `import`, or `undeclared`.
+   *   `the catch name`, `function`, `import`, or `undeclared`.
    * @param {object} location Where the name is.
    * @returns {FlanSyntaxError} The error.
    */

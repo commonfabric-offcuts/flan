@@ -245,10 +245,10 @@ arguments. (CoffeeScript's class constructors have a similar form,
 variable.) An argument named like an instance variable with an initializer
 assigns it twice, which is an error; an optional one (`?x`, or a keyword
 argument `:?x`) is that only for an instance variable declared `const ?x`.
-Since the value assigns the variable, the argument is read, and is not marked
-[`unused`](./declarations.md#unused-bindings) (the variable may be: `unused
-const x`). Any other argument is the constructor's own, as a function's is,
-and no other declaration in the constructor has an instance variable's name.
+Since the value passed assigns the variable, the argument is read, and is not
+marked [`unused`](./declarations.md#unused-bindings) (the variable may be:
+`unused const x`). Any other argument is the constructor's own, as a function's
+is, and no other declaration in the constructor has an instance variable's name.
 
 The constructor's body assigns each other instance variable without an
 initializer, <code><i>name</i> = <i>expression</i></code>, exactly once on
