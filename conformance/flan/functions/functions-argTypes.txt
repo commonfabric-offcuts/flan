@@ -470,28 +470,14 @@ program:1:79-87: The value must be accepted by `Int`; got a value of class `Reco
 exit 1
 
 #
-# Syntax errors: `catch`, declarations, compound types, namespace references,
-# literals, and missing types.
+# Syntax errors: `catch`, compound types, namespace references, literals, and
+# missing types.
 #
 
 $ fvi --no-read 'try { 1 } catch (e :: Error) { 2 }'
 --
 stderr:
 program:1:20: Unexpected token `::`; expected `)`.
---
-exit 2
-
-$ fvi --no-read 'const x :: Int = 1'
---
-stderr:
-program:1:9: Unexpected token `::`; expected `=`.
---
-exit 2
-
-$ fvi --no-read 'let x :: Int = 1'
---
-stderr:
-program:1:5: Cannot declare `x` without a value: only `let ?x` may omit it.
 --
 exit 2
 

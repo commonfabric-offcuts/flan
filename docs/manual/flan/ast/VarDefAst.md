@@ -3,8 +3,8 @@ Flan AST types: `VarDefAst`
 
 ```ts
 type VarDefAst = #core.flan.ast.VarDef@1 {
-  name :: Symbol, expr :: ExpressionAst, mutable? :: true, opt? :: true,
-  unused? :: true, doc? :: String
+  name :: Symbol, type? :: VarRefAst, expr :: ExpressionAst, mutable? :: true,
+  opt? :: true, unused? :: true, doc? :: String
 }
 ```
 
@@ -13,6 +13,13 @@ type VarDefAst = #core.flan.ast.VarDef@1 {
 [`let`](../declarations.md#let-declarations-and-assignments).
 
 * `name`: the name declared, which may be any string.
+* `type`: the [type annotation](../declarations.md#const-declarations)'s name
+  reference, a `VarRef`, resolved in the same scope as `expr` (so it may not
+  use `name` either). After `expr` is evaluated and before `name` is bound,
+  the value is checked against <code><i>Type</i>.assertAccepts(<i>value</i>)</code>
+  (skipped when `opt` is `true` and `expr` produces `void`), with any failed
+  check located at `type` (or at the `VarDef` if `type` has no span). Not
+  allowed when `mutable` is `true` yet.
 * `expr`: the expression whose value the name is bound to, which may not
   use `name`, as a declaration's text
   [may not](../declarations.md#const-declarations): a `VarRef` or a `VarSet`

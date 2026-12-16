@@ -193,13 +193,25 @@ module.exports = grammar({
 
     variable_declaration: $ => seq(
       optional('unused'),
-      field('kind', choice('const', 'let')),
-      optional(field('optional', $.optional_marker)),
-      field('name', $._name),
-      optional(seq(
-        '=',
-        field('value', $._expression),
-      )),
+      choice(
+        seq(
+          field('kind', 'const'),
+          optional(field('optional', $.optional_marker)),
+          field('name', $._name),
+          optional(field('type', $.type_annotation)),
+          '=',
+          field('value', $._expression),
+        ),
+        seq(
+          field('kind', 'let'),
+          optional(field('optional', $.optional_marker)),
+          field('name', $._name),
+          optional(seq(
+            '=',
+            field('value', $._expression),
+          )),
+        ),
+      ),
       $._semicolon,
     ),
 

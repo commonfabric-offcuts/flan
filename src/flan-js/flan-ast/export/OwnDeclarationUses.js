@@ -149,17 +149,20 @@ export class OwnDeclarationUses {
     }
 
     for (let i = 0; i < block.vars.length; i++) {
-      const { name, expr } = block.vars[i];
+      const { name, type, expr } = block.vars[i];
 
-      // In its own expression, a declaration's name is pending, and so is
-      // each name pending around the block which nothing between hides.
+      // In its own type and expression, a declaration's name is pending, and
+      // so is each name pending around the block which nothing between hides.
       const inner = (before === null)
         ? new Set()
         : new Set([...pending].filter((n) => !before.has(n)));
 
       inner.add(name);
 
-      const got = walk(expr, new Set(), inner, 'vars', i, 'expr');
+      const got = ((type === null)
+        ? null
+        : walk(type, new Set(), inner, 'vars', i, 'type'))
+        ?? walk(expr, new Set(), inner, 'vars', i, 'expr');
 
       if (got !== null) {
         return got;

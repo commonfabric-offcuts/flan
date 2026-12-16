@@ -265,6 +265,9 @@ export class FreeVariables {
       }
 
       case 'varDef': {
+        if (node.type !== null) {
+          this.#add(node.type);
+        }
         this.#add(node.expr);
         break;
       }
@@ -362,6 +365,9 @@ export class FreeVariables {
     };
 
     for (const v of node.vars) {
+      if (v.type !== null) {
+        addPart(v.type);
+      }
       addPart(v.expr);
       declared.add(v.name);
     }

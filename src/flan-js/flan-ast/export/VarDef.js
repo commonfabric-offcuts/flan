@@ -6,6 +6,7 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
 /** @typedef {import('#x/Call').FlanExpression} FlanExpression */
+/** @typedef {import('#x/VarRef').VarRef} VarRef */
 
 /**
  * A declaration, `const` or `let`, per the manual's Flan page: a statement
@@ -26,11 +27,12 @@ import { AstPayload } from '#p/AstPayload';
  * purpose (see `UnusedBindings`).
  *
  * As a value, it is the pickle
- * `core.flan.ast.VarDef@1 { name, expr, opt?, mutable?, unused?, doc? }`
+ * `core.flan.ast.VarDef@1 { name, type?, expr, opt?, mutable?, unused?, doc? }`
  * (see the manual's page on Flan AST types), whose `name` is a `symbol`,
- * whose `opt`, `mutable`, and `unused`, each the `boolean` `true`, are there
- * only for an optional declaration, a mutable one, and one marked unused,
- * and whose `doc`, a `string`, is there only if it has one; the getter
+ * whose `type`, a `VarRef`, is there only when a `const` carries a type
+ * annotation, whose `opt`, `mutable`, and `unused`, each the `boolean` `true`,
+ * are there only for an optional declaration, a mutable one, and one marked
+ * unused, and whose `doc`, a `string`, is there only if it has one; the getter
  * {@link #name} gives the name as a plain JS string, as {@link VarDef.of}
  * takes it.
  */
@@ -56,6 +58,9 @@ export class VarDef extends FabricPickle {
   /** @type {boolean} Whether the declaration is marked unused. */
   #unused;
 
+  /** @type {?VarRef} The type annotation (`VarRef`), or `null` for none. */
+  #type;
+
   /**
    * Constructs an instance. Use {@link VarDef.of} rather than calling
    * this directly.
@@ -71,9 +76,11 @@ export class VarDef extends FabricPickle {
    *   for none.
    * @param {boolean} [unused] Whether the declaration is marked unused
    *   (`false` by default).
+   * @param {?VarRef} [type] The type annotation (`VarRef`), or `null` (the
+   *   default) for none; not allowed on a mutable (`let`) declaration yet.
    */
   constructor(name, expr, span = null, opt = false, mutable = false,
-      doc = null, unused = false) {
+      doc = null, unused = false, type = null) {
     if (typeof name !== 'string') {
       throw FlanArgError.mustBe('name', 'string');
     } else if (!AstPayload.isExpression(expr)) {
@@ -86,6 +93,12 @@ export class VarDef extends FabricPickle {
       throw FlanArgError.mustBe('doc', 'string|null');
     } else if (typeof unused !== 'boolean') {
       throw FlanArgError.mustBe('unused', 'boolean');
+    } else if ((type !== null)
+        && (!(type instanceof FabricPickle)
+          || (/** @type {*} */ (type).kind !== 'varRef'))) {
+      throw FlanArgError.mustBe('type', 'VarRef|null');
+    } else if (mutable && (type !== null)) {
+      throw FlanArgError.mustBe('type', 'null on a mutable `VarDef`');
     }
 
     const theSpan = AstPayload.spanOf(span);
@@ -104,6 +117,10 @@ export class VarDef extends FabricPickle {
       fields.push(['opt', FabricBoolean.TRUE]);
     }
 
+    if (type !== null) {
+      fields.push(['type', type]);
+    }
+
     if (unused) {
       fields.push(['unused', FabricBoolean.TRUE]);
     }
@@ -116,6 +133,7 @@ export class VarDef extends FabricPickle {
     this.#mutable = mutable;
     this.#doc     = doc;
     this.#unused  = unused;
+    this.#type    = type;
     this.#span    = theSpan;
   }
 
@@ -164,6 +182,11 @@ export class VarDef extends FabricPickle {
     return this.#span;
   }
 
+  /** @returns {?VarRef} The type annotation (`VarRef`), or `null` for none. */
+  get type() {
+    return this.#type;
+  }
+
   /**
    * @returns {boolean} Whether the declaration is marked unused: its name
    * bound and, on purpose, never used.
@@ -205,11 +228,13 @@ export class VarDef extends FabricPickle {
    *   for none.
    * @param {boolean} [unused] Whether the declaration is marked unused
    *   (`false` by default).
+   * @param {?VarRef} [type] The type annotation (`VarRef`), or `null` (the
+   *   default) for none.
    * @returns {VarDef} The instance.
    */
   static of(name, expr, span = null, opt = false, mutable = false,
-      doc = null, unused = false) {
-    return new VarDef(name, expr, span, opt, mutable, doc, unused);
+      doc = null, unused = false, type = null) {
+    return new VarDef(name, expr, span, opt, mutable, doc, unused, type);
   }
 
   static {

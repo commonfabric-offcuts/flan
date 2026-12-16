@@ -86,7 +86,11 @@ export class AstWalk {
           ...node.funcs.map((/** @type {*} */ f) => f.name)]);
 
         for (let i = 0; i < node.vars.length; i++) {
-          const got = walk(node.vars[i].expr, inner, 'vars', i, 'expr');
+          const v   = node.vars[i];
+          const got = ((v.type === null)
+            ? null
+            : walk(v.type, inner, 'vars', i, 'type'))
+            ?? walk(v.expr, inner, 'vars', i, 'expr');
 
           if (got !== null) {
             return got;
@@ -217,9 +221,13 @@ export class AstWalk {
 
       case 'isVoid':
       case 'loop':
-      case 'varDef':
       case 'varSet': {
         return walk(node.expr, shadow, 'expr');
+      }
+
+      case 'varDef': {
+        return ((node.type === null) ? null : walk(node.type, shadow, 'type'))
+          ?? walk(node.expr, shadow, 'expr');
       }
 
       case 'program': {

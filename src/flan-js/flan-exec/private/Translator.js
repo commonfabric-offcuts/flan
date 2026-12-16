@@ -1280,14 +1280,17 @@ export class Translator {
   #translateVars(vars, path, scope) {
     return vars.map((v) => {
       const defSpan = Translator.#spanOf(v, path);
-      const expr    = this.#translateExpression(
-        v.expr, defSpan?.path ?? path, scope);
+      const inner   = defSpan?.path ?? path;
+      const expr    = this.#translateExpression(v.expr, inner, scope);
+      const type    = (v.type === null)
+        ? null
+        : this.#translateExpression(v.type, inner, scope);
       const slotRef = scope.declareLocalRef(v.name, {
         mutable: v.mutable,
         opt:     v.opt
       });
       const exec    = new VarDefExec(
-        slotRef.slot, expr, defSpan, v.opt, v.mutable, false);
+        slotRef.slot, expr, defSpan, v.opt, v.mutable, false, type);
 
       if (slotRef.promotables !== null) {
         slotRef.promotables.push(exec);

@@ -1,0 +1,22 @@
+// `const` type annotations highlight the type name (whether capitalized,
+// lower-case, contextual, or written `#ident("...")`) as a type, and `::` as a
+// delimiter.
+const a :: Int = 1
+//      ^ punctuation.delimiter
+//         ^ type
+
+const ?b :: myPred = void
+//       ^ punctuation.delimiter
+//          ^ type
+
+unused const c :: #ident("my int") = 2
+//             ^ punctuation.delimiter
+//                        ^ type
+
+export const d :: from = 3
+//             ^ punctuation.delimiter
+//                ^ type
+
+export const e :: ALL_CAPS = 4
+//             ^ punctuation.delimiter
+//                ^ type

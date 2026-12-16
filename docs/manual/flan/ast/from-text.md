@@ -104,9 +104,11 @@ shape is known as written has it, and a call written
   ```
 
   A program that `flan` runs is a `Block` too, whose text has no braces.
-* <code>const <i>name</i> = <i>expression</i></code> is a `VarDef`, and
-  <code>let <i>name</i> = <i>expression</i></code> one with `mutable`; `?`
-  before the name gives it `opt`. <code>let ?<i>name</i></code> alone is a
+* <code>const <i>name</i> = <i>expression</i></code> (with an optional
+  <code>:: <i>name</i></code> after the name, becoming the `VarDef`'s `type`,
+  a `VarRef`) is a `VarDef`, and <code>let <i>name</i> =
+  <i>expression</i></code> one with `mutable`; `?` before the name gives it
+  `opt`. <code>let ?<i>name</i></code> alone is a
   mutable, optional `VarDef` whose `expr` is the empty `Block` (what `void` is).
   <code><i>name</i> = <i>expression</i></code> is a `VarSet`, and
   <code><i>name</i> = ?<i>operand</i></code> one with `opt`.
