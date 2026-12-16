@@ -13,12 +13,12 @@ import { MethodCaller } from '#p/MethodCaller';
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ExecFrame').CaptureSpec} CaptureSpec */
 /**
- * @typedef {{ key: string, slot: number, opt: boolean }} KeywordParamSpec
+ * @typedef {{ key: string, slot: number, opt: boolean }} KeywordArgSpec
  * A keyword parameter: its keyword, the local slot index it writes into (`-1`
  * for a placeholder), and whether a call may omit it.
  */
 /**
- * @typedef {{ slot: number, type: ExpressionExec }} ParamTypeCheck
+ * @typedef {{ slot: number, type: ExpressionExec }} ArgTypeCheck
  * A parameter's type annotation check: its local slot index in the activation
  * frame and the translated type predicate reference (resolved in the scope
  * around the function).
@@ -31,10 +31,10 @@ import { MethodCaller } from '#p/MethodCaller';
  *   optSlots: ?ReadonlyArray<number>,
  *   hasRest: boolean,
  *   restSlot: number,
- *   keywords: ReadonlyArray<KeywordParamSpec>,
+ *   keywords: ReadonlyArray<KeywordArgSpec>,
  *   hasKeywordRest: boolean,
  *   keywordRestSlot: number
- * }} ParamLayout
+ * }} ArgLayout
  * Parameter counts and local slot indices for a `FunctionExec`. When
  * `requiredSlots` is `null`, required positional arguments map directly to
  * slots `0..requiredCount-1` and optional positional arguments map directly to
@@ -89,7 +89,7 @@ export class FunctionExec {
    */
   #restSlot;
 
-  /** @type {ReadonlyArray<KeywordParamSpec>} The keyword parameters. */
+  /** @type {ReadonlyArray<KeywordArgSpec>} The keyword parameters. */
   #keywords;
 
   /**
@@ -139,16 +139,16 @@ export class FunctionExec {
   #resultOpt;
 
   /**
-   * @type {?ReadonlyArray<ParamTypeCheck>} The parameter type checks, in
+   * @type {?ReadonlyArray<ArgTypeCheck>} The parameter type checks, in
    * parameter order, or `null` when no parameter has a type annotation.
    */
-  #paramChecks;
+  #argChecks;
 
   /**
    * Constructs an instance.
    *
    * @param {?string} name The function's name, or `null` for none.
-   * @param {ParamLayout} paramLayout Parameter counts and local slot indices.
+   * @param {ArgLayout} argLayout Parameter counts and local slot indices.
    * @param {number} frameSize Number of local slots an activation needs.
    * @param {ReadonlyArray<CaptureSpec>} captureSpecs Flat capture descriptors.
    * @param {ExpressionExec} expr The expression a call evaluates, translated.
@@ -158,31 +158,31 @@ export class FunctionExec {
    *   own name, or `-1` (the default) for none.
    * @param {boolean} [resultOpt] Whether a call may produce `void` (the
    *   node's `resultOpt`); `true` (the default) for one which may.
-   * @param {?ReadonlyArray<ParamTypeCheck>} [paramChecks] Parameter type
+   * @param {?ReadonlyArray<ArgTypeCheck>} [argChecks] Parameter type
    *   checks in parameter order, or `null` (the default) when no parameter
    *   has a type annotation.
    */
-  constructor(name, paramLayout, frameSize, captureSpecs, expr, span,
-      selfCaptureSlot = -1, resultOpt = true, paramChecks = null) {
+  constructor(name, argLayout, frameSize, captureSpecs, expr, span,
+      selfCaptureSlot = -1, resultOpt = true, argChecks = null) {
     this.#name            = name;
-    this.#requiredCount   = paramLayout.requiredCount;
-    this.#requiredSlots   = (paramLayout.requiredSlots === null)
+    this.#requiredCount   = argLayout.requiredCount;
+    this.#requiredSlots   = (argLayout.requiredSlots === null)
       ? null
-      : Object.freeze([...paramLayout.requiredSlots]);
-    this.#optCount        = paramLayout.optCount;
-    this.#optSlots        = (paramLayout.optSlots === null)
+      : Object.freeze([...argLayout.requiredSlots]);
+    this.#optCount        = argLayout.optCount;
+    this.#optSlots        = (argLayout.optSlots === null)
       ? null
-      : Object.freeze([...paramLayout.optSlots]);
-    this.#hasRest         = paramLayout.hasRest;
-    this.#restSlot        = paramLayout.restSlot;
+      : Object.freeze([...argLayout.optSlots]);
+    this.#hasRest         = argLayout.hasRest;
+    this.#restSlot        = argLayout.restSlot;
     this.#keywords        = Object.freeze(
-      paramLayout.keywords.map((k) => Object.freeze({ ...k })));
+      argLayout.keywords.map((k) => Object.freeze({ ...k })));
     this.#keywordSpecs    = (this.#keywords.length === 0)
       ? null
       : Object.freeze(
         this.#keywords.map(({ key, opt }) => Object.freeze({ key, opt })));
-    this.#hasKeywordRest  = paramLayout.hasKeywordRest;
-    this.#keywordRestSlot = paramLayout.keywordRestSlot;
+    this.#hasKeywordRest  = argLayout.hasKeywordRest;
+    this.#keywordRestSlot = argLayout.keywordRestSlot;
     this.#hasKeywords     = (this.#keywords.length !== 0)
       || this.#hasKeywordRest;
     this.#frameSize       = frameSize;
@@ -192,9 +192,9 @@ export class FunctionExec {
     this.#span            = span;
     this.#unlocated       = (span === null);
     this.#resultOpt       = resultOpt;
-    this.#paramChecks     = (paramChecks === null)
+    this.#argChecks       = (argChecks === null)
       ? null
-      : Object.freeze(paramChecks.map((c) => Object.freeze({ ...c })));
+      : Object.freeze(argChecks.map((c) => Object.freeze({ ...c })));
     Object.freeze(this);
   }
 
@@ -291,7 +291,7 @@ export class FunctionExec {
           state.callSite = callSite;
         }
       };
-    } else if (this.#paramChecks === null) {
+    } else if (this.#argChecks === null) {
       body = (/** @type {Array<*>} */ ...args) => {
         const locals = new Array(this.#frameSize);
 
@@ -389,7 +389,7 @@ export class FunctionExec {
 
         const callFrame = new ExecFrame(locals, captures, iotaFactory);
 
-        this.#checkParams(callFrame);
+        this.#checkArgs(callFrame);
 
         const state    = Frames.state;
         const caller   = state.top;
@@ -492,9 +492,9 @@ export class FunctionExec {
    *
    * @param {ExecFrame} callFrame The activation frame with bound parameters.
    */
-  #checkParams(callFrame) {
-    const checks = /** @type {ReadonlyArray<ParamTypeCheck>} */ (
-      this.#paramChecks);
+  #checkArgs(callFrame) {
+    const checks = /** @type {ReadonlyArray<ArgTypeCheck>} */ (
+      this.#argChecks);
     const locals = callFrame.locals;
 
     for (let i = 0; i < checks.length; i++) {
@@ -559,7 +559,7 @@ export class FunctionExec {
    * @param {Array<*>} locals The activation's local slots.
    * @param {ReadonlyMap<string, BaseFabricValue>} given The keyword
    *   arguments, which the function has checked.
-   * @param {ReadonlyArray<KeywordParamSpec>} keywords The keyword parameters
+   * @param {ReadonlyArray<KeywordArgSpec>} keywords The keyword parameters
    *   (with `slot: -1` for placeholders).
    * @param {number} keywordRestSlot The keyword rest parameter's local slot,
    *   or `-1` for none or a placeholder.

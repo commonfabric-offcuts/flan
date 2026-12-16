@@ -3,7 +3,7 @@ Flan AST types: `FunctionAst`
 
 ```ts
 type FunctionAst = #core.flan.ast.Function@1 {
-  name? :: Symbol, params :: [...ParamAst], expr :: ExpressionAst,
+  name? :: Symbol, args :: [...ArgAst], expr :: ExpressionAst,
   doc? :: String, resultOpt? :: true, unused? :: true
 }
 ```
@@ -32,7 +32,7 @@ of no `key` among the parameters (with no `keywordRest` parameter), or
 without one which a `keyword` parameter takes.
 
 * `name`: the function's name.
-* `params`: the [parameters](./ParamAst.md). The `required` ones come first,
+* `args`: the [parameters](./ArgAst.md). The `required` ones come first,
   then the `opt` ones, then at most one `rest`, then the keyword ones in any
   order, then at most one `keywordRest`; no two with the same `name` (but
   any number with none, placeholders), and no two with the same `key`.

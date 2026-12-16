@@ -1,3 +1,4 @@
+export { Arg } from '#x/Arg';
 export { Block } from '#x/Block';
 export { BreakPaths } from '#x/BreakPaths';
 export { Call } from '#x/Call';
@@ -18,7 +19,6 @@ export { Loop } from '#x/Loop';
 export { LoopBreaks } from '#x/LoopBreaks';
 export { Message } from '#x/Message';
 export { OwnDeclarationUses } from '#x/OwnDeclarationUses';
-export { Param } from '#x/Param';
 export { Program } from '#x/Program';
 export { StaticRef } from '#x/StaticRef';
 export { Super } from '#x/Super';

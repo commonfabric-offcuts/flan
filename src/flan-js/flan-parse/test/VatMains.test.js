@@ -18,13 +18,13 @@ describe('VatMains.programOf()', () => {
     const bound   = boundOf(init);
 
     expect(init).toBeInstanceOf(FunctionNode);
-    expect(init.params.map((p) => [p.paramKind, p.name]))
+    expect(init.args.map((a) => [a.argKind, a.name]))
       .toStrictEqual([['opt', 'vat grant']]);
     expect(init.expr).toBeInstanceOf(Call);
     expect(init.expr.staticMessage).toBeNull();
     expect(init.expr.name).toBe('op ()');
     expect(bound).toBeInstanceOf(FunctionNode);
-    expect(bound.params.map((p) => [p.paramKind, p.name, p.key]))
+    expect(bound.args.map((a) => [a.argKind, a.name, a.key]))
       .toStrictEqual([
         ['keyword', 'a', 'a'], ['keyword', 'b', 'b'],
         ['keywordRest', 'vat rest', null]
@@ -37,7 +37,7 @@ describe('VatMains.programOf()', () => {
       FlanParser.parseProgram('const x = 1\nfn main(y) => x + y')).body);
 
     expect(init).toBeInstanceOf(FunctionNode);
-    expect(init.params.map((p) => [p.paramKind, p.name])).toStrictEqual(
+    expect(init.args.map((a) => [a.argKind, a.name])).toStrictEqual(
       [['rest', 'vat args'], ['keywordRest', 'vat keywords']]);
     expect(init.expr).toBeInstanceOf(Block);
     expect(init.expr.result).toBeInstanceOf(Call);
@@ -51,7 +51,7 @@ describe('VatMains.programOf()', () => {
       'const #ident("vat args") = 1\nfn main() => #ident("vat args")'))
       .body);
 
-    expect(init.params.map((p) => p.name))
+    expect(init.args.map((a) => a.name))
       .toStrictEqual(['vat args 2', 'vat keywords']);
   });
 
@@ -85,12 +85,12 @@ describe('VatMains.programOf()', () => {
       const { init, writing, bound } = partsOf('it; it + x', 'it');
 
       expect(init).toBeInstanceOf(FunctionNode);
-      expect(init.params.map((p) => [p.paramKind, p.name]))
+      expect(init.args.map((a) => [a.argKind, a.name]))
         .toStrictEqual([['opt', 'vat grant']]);
-      expect(writing.params.map((p) => [p.paramKind, p.key ?? null]))
+      expect(writing.args.map((a) => [a.argKind, a.key ?? null]))
         .toStrictEqual([['keyword', 'resultFile'], ['keyword', 'format'],
           ['optKeyword', 'print'], ['keywordRest', null]]);
-      expect(bound.params.map((p) => [p.paramKind, p.name])).toStrictEqual(
+      expect(bound.args.map((a) => [a.argKind, a.name])).toStrictEqual(
         [['keyword', 'x'], ['keywordRest', 'vat rest 2']]);
     });
 
@@ -113,7 +113,7 @@ describe('VatMains.programOf()', () => {
     test('its names avoid the program\'s', () => {
       const { writing } = partsOf('vatResultFile', 'vatResultFile');
 
-      expect(writing.params[0].name).toBe('vatResultFile2');
+      expect(writing.args[0].name).toBe('vatResultFile2');
     });
 
     test('puts the program\'s own function in the face\'s block as it is', () => {

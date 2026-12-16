@@ -45,8 +45,8 @@ const q = new (Point)(2)
             left: (identifier)
             right: (int_literal))))
       (constructor_declaration
-        parameters: (parameters
-          (positional_parameter
+        args: (arg_decls
+          (positional_arg_decl
             name: (identifier)))
         body: (block
           (expression_statement
@@ -64,8 +64,8 @@ const q = new (Point)(2)
         name: (member_name
           (quoted_name
             (string_content)))
-        parameters: (parameters
-          (positional_parameter
+        args: (arg_decls
+          (positional_arg_decl
             name: (identifier)))
         body: (result
           (new_expression
@@ -82,12 +82,12 @@ const q = new (Point)(2)
       (method_declaration
         name: (member_name
           (member_identifier))
-        parameters: (parameters)
+        args: (arg_decls)
         body: (result
           (int_literal)))
       (helper_function_declaration
         name: (identifier)
-        parameters: (parameters)
+        args: (arg_decls)
         body: (result
           (this)))
       (member_class_declaration

@@ -546,7 +546,7 @@ keyword:
   an `Import`, or a `Program` where an expression must be (a `Program`
   stands only at the root); also ``Expected an expression or a `VarSet`;
   ...`` for a block's statement, ``Expected a `VarDef`; ...`` for one of its
-  `vars`, ``Expected a `VarRef`; ...`` for a `Param`'s `type`, and ``Expected an
+  `vars`, ``Expected a `VarRef`; ...`` for an `Arg`'s `type`, and ``Expected an
   `Import`; ...`` for one of a program's `imports`.
 * ``Expected a `Program`; got a `<type>`.`` -- a root which is not a
   `Program`, where a program to run must be one (a bare `Block`, say).
@@ -557,7 +557,7 @@ keyword:
 * ``Expected the payload of a `<type>` to be a `record`; got <what>.`` (or
   `` `null` `` for an `Intrinsics`).
 * ``Missing field `<field>` of a `<type>`.`` -- a required field absent,
-  and a `Param`'s `key` for a keyword parameter.
+  and an `Arg`'s `key` for a keyword parameter.
 * ``Unexpected field `<field>` in a `<type>`.`` (or ``in a span.``) -- a
   field the type does not have.
 * <code>Expected <i>form</i>; got <i>what</i>.</code> -- a field whose value is
@@ -565,7 +565,7 @@ keyword:
   field) `` for a flag such as `opt`; an `array` of the nodes it holds;
   `an element (no hole); got a hole.` for a hole in one; a non-empty array
   for a block's `imports`, `vars`, or `funcs`, which are absent when empty;
-  one of the kinds of parameter for a `Param`'s `kind`; a
+  one of the kinds of parameter for an `Arg`'s `kind`; a
   `string` source, <code><i>scheme</i>:<i>path</i></code>, for an `Import`'s
   `source`, and a non-empty array of binding records `{ key, name }` for its
   `bindings` (which a namespace import, one with a `symbol` `namespace`, may

@@ -229,7 +229,7 @@ export class Class extends FabricPickle {
 
     if ((staticConstructor?.kind !== 'function')
         || (staticConstructor.name !== null)
-        || (staticConstructor.params.length !== 0)) {
+        || (staticConstructor.args.length !== 0)) {
       throw FlanArgError.mustBe('statics.staticConstructor',
         'Function with no name and no parameters');
     } else if (!Class.#isNamedFunctions(staticMethods)) {

@@ -242,7 +242,7 @@ export class FlanAstErrors {
    * @param {string} prevKind The kind of the one before it.
    * @returns {FlanAstError} The error.
    */
-  static paramOrder(path, kind, prevKind) {
+  static argOrder(path, kind, prevKind) {
     return FlanAstErrors.#error(path,
       `Cannot put a parameter of kind \`@${kind}\` after one of kind `
       + `\`@${prevKind}\`.`);
@@ -255,7 +255,7 @@ export class FlanAstErrors {
    * @param {string} key The keyword.
    * @returns {FlanAstError} The error.
    */
-  static paramKeyTwice(path, key) {
+  static argKeyTwice(path, key) {
     return FlanAstErrors.#error(path,
       `Cannot declare the keyword parameter \`${key}\` twice.`);
   }

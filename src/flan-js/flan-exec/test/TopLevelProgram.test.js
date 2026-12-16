@@ -3,7 +3,7 @@ import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
 import {
-  Call, FlanAst, FreeVariables, Function as FunctionNode, Param, Program,
+  Arg, Call, FlanAst, FreeVariables, Function as FunctionNode, Program,
   VarDef
 } from '@this/flan-ast';
 import { ImportSources, Vat } from '@this/flan-exec';
@@ -154,9 +154,9 @@ describe('a top-level program', () => {
   test('with a placeholder for its item takes one, binding no name', () => {
     const parsed   = FlanParser.parseTopLevelProgram('7', null, 'it');
     const func     = /** @type {FunctionNode} */ (parsed.body);
-    const [emit]   = func.params;
+    const [emit]   = func.args;
     const placed   = Program.of([], FunctionNode.of(null,
-      [emit, Param.of(null, 'required')], func.expr));
+      [emit, Arg.of(null, 'required')], func.expr));
     const prepared = coreVat.prepareTopLevelProgram(placed);
     const ignore   = () => null;
 
@@ -172,18 +172,18 @@ describe('a top-level program', () => {
     const program  = /** @type {FunctionNode} */ (parsed.body);
     const noItem   = /** @type {FunctionNode} */ (
       FlanParser.parseTopLevelProgram('1', 'p').body);
-    const [emit]   = program.params;
+    const [emit]   = program.args;
 
     expect(parsed).toBeInstanceOf(Program);
     expect(parsed.imports).toStrictEqual([]);
     expect(program).toBeInstanceOf(FunctionNode);
     expect(program.name).toBeNull();
     expect(emit.name).toBe(FunctionNode.EMIT_NAME);
-    expect(emit.paramKind).toBe('required');
+    expect(emit.argKind).toBe('required');
     expect(FunctionNode.EMIT_NAME).toBe('emit result');
-    expect(program.params[1].name).toBe('it');
-    expect(program.params[1].paramKind).toBe('required');
-    expect(noItem.params).toHaveLength(1);
+    expect(program.args[1].name).toBe('it');
+    expect(program.args[1].argKind).toBe('required');
+    expect(noItem.args).toHaveLength(1);
 
     // An expression statement is a call of the emit function, with its
     // value as an optional argument.

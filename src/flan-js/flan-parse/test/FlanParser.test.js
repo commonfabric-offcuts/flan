@@ -137,7 +137,7 @@ describe('FlanParser', () => {
 
       expect(parsed).toBeInstanceOf(Program);
       expect(program).toBeInstanceOf(FunctionNode);
-      expect(program.params.map((p) => p.name))
+      expect(program.args.map((a) => a.name))
         .toStrictEqual([FunctionNode.EMIT_NAME]);
       expect(body.vars).toHaveLength(1);
       expect(body.vars[0]).toBeInstanceOf(VarDef);
@@ -149,8 +149,8 @@ describe('FlanParser', () => {
     test('binds the item, if it is given a name for it', () => {
       const program = FlanParser.parseTopLevelProgram('it.length', null, 'it');
 
-      expect(/** @type {FunctionNode} */ (program.body).params
-        .map((p) => p.name))
+      expect(/** @type {FunctionNode} */ (program.body).args
+        .map((a) => a.name))
         .toStrictEqual([FunctionNode.EMIT_NAME, 'it']);
       expect(FreeVariables.of(program)).toStrictEqual([]);
       expect(FreeVariables.of(FlanParser.parseTopLevelProgram('it.length')))

@@ -403,9 +403,9 @@ export class IgnoredResults {
           inner = { name: node.name, entry: null, parent: inner };
         }
 
-        for (const p of node.params) {
-          if (p.name !== null) {
-            inner = { name: p.name, entry: null, parent: inner };
+        for (const a of node.args) {
+          if (a.name !== null) {
+            inner = { name: a.name, entry: null, parent: inner };
           }
         }
 

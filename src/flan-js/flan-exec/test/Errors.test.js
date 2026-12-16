@@ -6,7 +6,7 @@ import {
   FlanArgError, FlanAstError, FlanRuntimeError, FlanSyntaxError
 } from '@this/error';
 import {
-  Block, FlanAst, FreeVariables, IgnoredResults, Literal, Param, Throw, Try
+  Arg, Block, FlanAst, FreeVariables, IgnoredResults, Literal, Throw, Try
 } from '@this/flan-ast';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -64,7 +64,7 @@ const ONE = Literal.of(new FabricInt(1n));
 
 describe('the AST nodes', () => {
   test('`Try` holds its parts, and is its pickle', () => {
-    const node = Try.of(Block.of([], ONE), Param.of('e', 'required'),
+    const node = Try.of(Block.of([], ONE), Arg.of('e', 'required'),
       Block.of([], ONE),
       Block.of([ONE]));
 
@@ -74,16 +74,16 @@ describe('the AST nodes', () => {
     const keysOf = (/** @type {*} */ n) => [...n.payload.keys()];
 
     expect(keysOf(node))
-      .toEqual(['body', 'catchParam', 'finally', 'handler']);
+      .toEqual(['body', 'catchArg', 'finally', 'handler']);
     expect(FlanAst.isExpression(node)).toBe(true);
   });
 
   test('`Try` needs a handler or a `finally`, a name only with a handler',
     () => {
       expect(() => Try.of(ONE, null, null, null)).toThrow(FlanArgError);
-      expect(() => Try.of(ONE, Param.of('e', 'required'), null, ONE))
+      expect(() => Try.of(ONE, Arg.of('e', 'required'), null, ONE))
         .toThrow(FlanArgError);
-      expect(() => Try.of(ONE, Param.of('e', 'opt'), ONE, null))
+      expect(() => Try.of(ONE, Arg.of('e', 'opt'), ONE, null))
         .toThrow(FlanArgError);
       expect(Try.of(ONE, null, null, ONE).handler).toBeNull();
     });

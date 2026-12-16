@@ -49,7 +49,7 @@
  * a call where it loops, in a program of its own. It reports nanoseconds
  * per call.
  *
- * `lang-param-type-eval` calls (without parsing) a function which calls a
+ * `lang-arg-type-eval` calls (without parsing) a function which calls a
  * function with no parameter types, with a class parameter type (`x :: Int`),
  * with an omitted optional typed parameter, or with a user-defined type
  * predicate, each in a program of its own. It reports nanoseconds per call.
@@ -407,11 +407,11 @@ const BREAK_PROGRAMS = Object.freeze([
 
 /**
  * @type {ReadonlyArray<{ name: string, input: string }>} The programs which
- *   `lang-param-type-eval` evaluates, each with its name for the report:
+ *   `lang-arg-type-eval` evaluates, each with its name for the report:
  *   unannotated, class-typed, omitted-optional typed, and user-defined type
  *   predicate.
  */
-const PARAM_TYPE_PROGRAMS = Object.freeze([
+const ARG_TYPE_PROGRAMS = Object.freeze([
   {
     name:  'unannotated',
     input: 'fn f(n) => n\n=> fn () => f(1)'
@@ -624,9 +624,9 @@ export const CASES = Object.freeze([
     }
   },
   {
-    name:   'lang-param-type-eval',
+    name:   'lang-arg-type-eval',
     kind:   'call',
-    inputs: PARAM_TYPE_PROGRAMS,
+    inputs: ARG_TYPE_PROGRAMS,
     run:    (text, count) => {
       const vat  = new Vat(ImportSources.CORE);
       const func = /** @type {*} */ (vat.prepareProgram(

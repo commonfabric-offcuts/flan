@@ -103,13 +103,13 @@ export class PreparedTopLevelProgram {
    *   of evaluation it is prepared with.
    */
   constructor(program, translator) {
-    const func   = (program?.kind === 'program') ? program.body : null;
-    const params = (func?.kind === 'function') ? func.params : [];
+    const func     = (program?.kind === 'program') ? program.body : null;
+    const argDecls = (func?.kind === 'function') ? func.args : [];
 
-    if ((params.length < 1) || (params.length > 2)
-        || (params[0].name !== FunctionNode.EMIT_NAME)
-        || params.some((p) => (p.paramKind !== 'required')
-          || (p.type !== null))) {
+    if ((argDecls.length < 1) || (argDecls.length > 2)
+        || (argDecls[0].name !== FunctionNode.EMIT_NAME)
+        || argDecls.some((a) => (a.argKind !== 'required')
+          || (a.type !== null))) {
       throw FlanArgError.mustBe('program',
         'a top-level program (a `Program` whose body is a `Function` of the '
         + 'emit function and an optional item)');
@@ -123,8 +123,8 @@ export class PreparedTopLevelProgram {
     this.#itemSlot      = translated.itemSlot;
     this.#frameSize     = translated.frameSize;
     this.#externalNames = translated.externalNames;
-    this.#takesItem     = (params.length === 2);
-    this.#item          = this.#takesItem ? params[1].name : null;
+    this.#takesItem     = (argDecls.length === 2);
+    this.#item          = this.#takesItem ? argDecls[1].name : null;
     Object.freeze(this);
   }
 

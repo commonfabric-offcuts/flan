@@ -84,7 +84,7 @@ const a = [
 ]
 --
 
-afterParams.flan:
+afterArgs.flan:
 fn f(
   a,
   ---
@@ -176,10 +176,10 @@ inExpression.flan:3:3: Unexpected doc comment; a doc comment documents a file, a
 --
 exit 1
 
-$ flan afterParams.flan
+$ flan afterArgs.flan
 --
 stderr:
-afterParams.flan:3:3: A doc comment must be followed by what it documents.
+afterArgs.flan:3:3: A doc comment must be followed by what it documents.
 --
 exit 1
 

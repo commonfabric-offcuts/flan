@@ -849,16 +849,8 @@ $ flan --debug-ast --eval 'c ? a : b'
 $ flan --debug-ast --eval '(fn f(a, unused ?b, unused ...c) => a)'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Function@1 {
-    expr: #core.flan.ast.VarRef@1 {
-      name: @a,
-      span: {
-        length: 1,
-        start: 36
-      }
-    },
-    name: @f,
-    params: [
-      #core.flan.ast.Param@1 {
+    args: [
+      #core.flan.ast.Arg@1 {
         kind: @required,
         name: @a,
         span: {
@@ -866,7 +858,7 @@ $ flan --debug-ast --eval '(fn f(a, unused ?b, unused ...c) => a)'
           start: 6
         }
       },
-      #core.flan.ast.Param@1 {
+      #core.flan.ast.Arg@1 {
         kind: @opt,
         name: @b,
         span: {
@@ -875,7 +867,7 @@ $ flan --debug-ast --eval '(fn f(a, unused ?b, unused ...c) => a)'
         },
         unused: true
       },
-      #core.flan.ast.Param@1 {
+      #core.flan.ast.Arg@1 {
         kind: @rest,
         name: @c,
         span: {
@@ -885,6 +877,14 @@ $ flan --debug-ast --eval '(fn f(a, unused ?b, unused ...c) => a)'
         unused: true
       }
     ],
+    expr: #core.flan.ast.VarRef@1 {
+      name: @a,
+      span: {
+        length: 1,
+        start: 36
+      }
+    },
+    name: @f,
     span: {
       length: 36,
       start: 1
@@ -909,6 +909,7 @@ $ flan --debug-ast --eval 'unused fn a() => b(); fn b() => 1; const c = 2; unuse
   body: #core.flan.ast.Block@1 {
     funcs: [
       #core.flan.ast.Function@1 {
+        args: [],
         expr: #core.flan.ast.Call@1 {
           message: #core.flan.ast.Message@1 {
             args: [],
@@ -927,7 +928,6 @@ $ flan --debug-ast --eval 'unused fn a() => b(); fn b() => 1; const c = 2; unuse
           }
         },
         name: @a,
-        params: [],
         span: {
           length: 13,
           start: 7
@@ -935,6 +935,7 @@ $ flan --debug-ast --eval 'unused fn a() => b(); fn b() => 1; const c = 2; unuse
         unused: true
       },
       #core.flan.ast.Function@1 {
+        args: [],
         expr: #core.flan.ast.Literal@1 {
           span: {
             length: 1,
@@ -943,7 +944,6 @@ $ flan --debug-ast --eval 'unused fn a() => b(); fn b() => 1; const c = 2; unuse
           value: 1
         },
         name: @b,
-        params: [],
         span: {
           length: 11,
           start: 22
@@ -958,6 +958,7 @@ $ flan --debug-ast --eval 'unused fn a() => b(); fn b() => 1; const c = 2; unuse
       #core.flan.ast.Block@1 {
         funcs: [
           #core.flan.ast.Function@1 {
+            args: [],
             expr: #core.flan.ast.VarRef@1 {
               name: @c,
               span: {
@@ -966,7 +967,6 @@ $ flan --debug-ast --eval 'unused fn a() => b(); fn b() => 1; const c = 2; unuse
               }
             },
             name: @d,
-            params: [],
             span: {
               length: 11,
               start: 55
@@ -1092,6 +1092,16 @@ $ flan --debug-ast --eval 'a[k]'
 $ flan --debug-ast --eval 'fn (x) { return x }'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Function@1 {
+    args: [
+      #core.flan.ast.Arg@1 {
+        kind: @required,
+        name: @x,
+        span: {
+          length: 1,
+          start: 4
+        }
+      }
+    ],
     expr: #core.flan.ast.Block@1 {
       breaker: @"break return",
       result: #core.flan.ast.Block@1 {
@@ -1134,16 +1144,6 @@ $ flan --debug-ast --eval 'fn (x) { return x }'
       },
       statements: []
     },
-    params: [
-      #core.flan.ast.Param@1 {
-        kind: @required,
-        name: @x,
-        span: {
-          length: 1,
-          start: 4
-        }
-      }
-    ],
     resultOpt: true,
     span: {
       length: 19,

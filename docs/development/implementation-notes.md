@@ -973,8 +973,8 @@ is not one the text uses. That it is no identifier is no guarantee, since
 <code>#ident("<i>text</i>")</code> can spell any name. The parser collects the
 names the relevant text uses (references, declarations, and parameters,
 nested functions included) and takes a base name plus the first suffix not
-among them, as the renaming of a constructor's parameters does (`param x`,
-then `param x 2`; see [desugaring](../manual/flan/desugaring.md#classes)). A
+among them, as the renaming of a constructor's parameters does (`arg x`,
+then `arg x 2`; see [desugaring](../manual/flan/desugaring.md#classes)). A
 desugaring that makes up a name has a conformance case whose text writes the
 made-up name with `#ident`.
 

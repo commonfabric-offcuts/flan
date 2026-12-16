@@ -216,13 +216,13 @@ export class UnusedBindings {
         if (node.handler !== null) {
           this.#scopes.push(new Map());
 
-          const catchParam = node.catchParam;
+          const catchArg = node.catchArg;
 
-          if (catchParam !== null) {
+          if (catchArg !== null) {
             // A catch name is never a placeholder.
-            this.#declare(/** @type {string} */ (catchParam.name), 'variable',
-              catchParam.unused,
-              [...path, 'catchParam'], catchParam.span ?? span);
+            this.#declare(/** @type {string} */ (catchArg.name), 'variable',
+              catchArg.unused,
+              [...path, 'catchArg'], catchArg.span ?? span);
           }
 
           walk(node.handler, 'handler');
@@ -308,7 +308,7 @@ export class UnusedBindings {
         break;
       }
 
-      case 'param': {
+      case 'arg': {
         if (node.type !== null) {
           walk(node.type, 'type');
         }
@@ -394,7 +394,7 @@ export class UnusedBindings {
     }
 
     if ((body.kind === 'function')
-        && (body.params[0]?.name === Function.EMIT_NAME)) {
+        && (body.args[0]?.name === Function.EMIT_NAME)) {
       // A top-level program's function, whose parameters its run binds.
       this.#walkFunction(body, [...path, 'body'], span, false);
     } else {
@@ -411,18 +411,18 @@ export class UnusedBindings {
    * @param {*} node The function.
    * @param {ReadonlyArray<string|number>} path Its path.
    * @param {?FlanSpan} outerSpan The nearest span around it.
-   * @param {boolean} paramsCount Whether its parameters are bindings which
+   * @param {boolean} argsCount Whether its parameters are bindings which
    *   count (not a top-level program's, which its run binds).
    */
-  #walkFunction(node, path, outerSpan, paramsCount) {
+  #walkFunction(node, path, outerSpan, argsCount) {
     const span = node.span ?? outerSpan;
 
     // Each parameter's type annotation resolves in the scope around the
     // function, so it reads bindings from that scope, not its parameters or a
     // function expression's own name.
-    for (const [i, p] of node.params.entries()) {
-      if (p.type !== null) {
-        this.#walk(p.type, [...path, 'params', i, 'type'], p.span ?? span);
+    for (const [i, a] of node.args.entries()) {
+      if (a.type !== null) {
+        this.#walk(a.type, [...path, 'args', i, 'type'], a.span ?? span);
       }
     }
 
@@ -432,11 +432,11 @@ export class UnusedBindings {
       this.#declare(node.ownName, null, false, path, span);
     }
 
-    for (const [i, p] of node.params.entries()) {
+    for (const [i, a] of node.args.entries()) {
       // A placeholder binds no name.
-      if (p.name !== null) {
-        this.#declare(p.name, paramsCount ? 'parameter' : null, p.unused,
-          [...path, 'params', i], p.span ?? span);
+      if (a.name !== null) {
+        this.#declare(a.name, argsCount ? 'parameter' : null, a.unused,
+          [...path, 'args', i], a.span ?? span);
       }
     }
 

@@ -4,6 +4,7 @@ import { Class } from '#x/Class';
 import { UniversalPrelude } from '#x/UniversalPrelude';
 import { VarRef } from '#x/VarRef';
 
+/** @typedef {import('#x/Arg').Arg} Arg */
 /** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#x/Call').Call} Call */
 /** @typedef {import('#x/Function').Function} FlanFunction */
@@ -20,15 +21,14 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/SuperConstruct').SuperConstruct} SuperConstruct */
 /** @typedef {import('#x/Throw').Throw} Throw */
 /** @typedef {import('#x/Try').Try} Try */
-/** @typedef {import('#x/Param').Param} Param */
 /** @typedef {import('#x/ClassVar').ClassVar} ClassVar */
 /** @typedef {import('#x/VarDef').VarDef} VarDef */
 /** @typedef {import('#x/VarSet').VarSet} VarSet */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
- * @typedef {Block|Call|Class|ClassVar|FlanFunction|If|Import|Intrinsics
- *   |IsVoid|Literal|Loop|Message|Param|Program|StaticRef|Super
+ * @typedef {Arg|Block|Call|Class|ClassVar|FlanFunction|If|Import|Intrinsics
+ *   |IsVoid|Literal|Loop|Message|Program|StaticRef|Super
  *   |SuperConstruct|Throw|Try|VarDef|VarRef|VarSet|VoidWrangler}
  *   FlanNode
  * A node of a parsed program or expression.
@@ -158,9 +158,9 @@ export class FreeVariables {
         // Each parameter's type annotation resolves in the scope around the
         // function, not among its parameters or a function expression's own
         // name.
-        for (const p of node.params) {
-          if (p.type !== null) {
-            this.#add(p.type);
+        for (const a of node.args) {
+          if (a.type !== null) {
+            this.#add(a.type);
           }
         }
 
@@ -169,8 +169,8 @@ export class FreeVariables {
         // bound in its expression only; a class's member, and a top-level
         // program's function, bind no name of their own there.
         const inner = new FreeVariables();
-        const bound = new Set(node.params.flatMap((p) =>
-          (p.name === null) ? [] : [p.name]));
+        const bound = new Set(node.args.flatMap((a) =>
+          (a.name === null) ? [] : [a.name]));
 
         if (node.bindsOwnName) {
           bound.add(node.ownName);
@@ -186,7 +186,7 @@ export class FreeVariables {
         break;
       }
 
-      case 'param': {
+      case 'arg': {
         if (node.type !== null) {
           this.#add(node.type);
         }

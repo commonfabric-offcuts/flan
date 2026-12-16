@@ -20,7 +20,7 @@ import { FabricSymbol } from '#x/FabricSymbol';
  */
 
 /**
- * @typedef {{ key: string, opt: boolean }} KeywordParam
+ * @typedef {{ key: string, opt: boolean }} KeywordArg
  * A keyword parameter of a function: the keyword's name, and whether a call
  * may leave it out.
  */
@@ -54,7 +54,7 @@ export class FabricFunction extends FabricObject {
   #optCount;
 
   /**
-   * @type {?ReadonlyArray<KeywordParam>} The keyword parameters, or `null`
+   * @type {?ReadonlyArray<KeywordArg>} The keyword parameters, or `null`
    * for a function which has none and no keyword rest parameter.
    */
   #keywords;
@@ -77,7 +77,7 @@ export class FabricFunction extends FabricObject {
    * @param {number} [optCount] How many more arguments than `arity` a
    *   call may give, for a function with that many optional parameters, a
    *   non-negative integer; default `0`. Of no effect with `hasRest`.
-   * @param {?ReadonlyArray<KeywordParam>} [keywords] The keyword parameters,
+   * @param {?ReadonlyArray<KeywordArg>} [keywords] The keyword parameters,
    *   with no keyword twice; or `null` (the default) for none, as for an
    *   empty array.
    * @param {boolean} [hasKeywordRest] Whether a call may give keywords that
@@ -141,7 +141,7 @@ export class FabricFunction extends FabricObject {
   }
 
   /**
-   * @returns {ReadonlyArray<KeywordParam>} The keyword parameters, in order:
+   * @returns {ReadonlyArray<KeywordArg>} The keyword parameters, in order:
    * empty if the function has none.
    */
   get keywords() {
@@ -262,20 +262,20 @@ export class FabricFunction extends FabricObject {
    *   required one is missing.
    */
   #checkedKeywords(keywords) {
-    const params = /** @type {ReadonlyArray<KeywordParam>} */ (this.#keywords);
-    const given  = keywords ?? FabricFunction.#EMPTY_MAP;
+    const argDecls = /** @type {ReadonlyArray<KeywordArg>} */ (this.#keywords);
+    const given    = keywords ?? FabricFunction.#EMPTY_MAP;
 
     if (!this.#hasKeywordRest) {
       for (const key of given.keys()) {
-        if (!params.some((p) => (p.key === key))) {
+        if (!argDecls.some((a) => (a.key === key))) {
           throw FlanRuntimeError.functionNoKeyword(this.name, key);
         }
       }
     }
 
-    for (const p of params) {
-      if (!p.opt && !given.has(p.key)) {
-        throw FlanRuntimeError.functionMissingKeyword(this.name, p.key);
+    for (const a of argDecls) {
+      if (!a.opt && !given.has(a.key)) {
+        throw FlanRuntimeError.functionMissingKeyword(this.name, a.key);
       }
     }
 
@@ -326,7 +326,7 @@ export class FabricFunction extends FabricObject {
    */
   static #EMPTY_MAP = new Map();
 
-  /** @type {ReadonlyArray<KeywordParam>} No keyword parameters. */
+  /** @type {ReadonlyArray<KeywordArg>} No keyword parameters. */
   static #NO_KEYWORDS = Object.freeze([]);
 
   /**
@@ -334,7 +334,7 @@ export class FabricFunction extends FabricObject {
    * frozen copy an instance keeps.
    *
    * @param {*} keywords The keyword parameters, or `null`.
-   * @returns {?ReadonlyArray<KeywordParam>} The copy, or `null` for none.
+   * @returns {?ReadonlyArray<KeywordArg>} The copy, or `null` for none.
    */
   static #checkKeywords(keywords) {
     if ((keywords === null) || (Array.isArray(keywords)

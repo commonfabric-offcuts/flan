@@ -232,9 +232,9 @@ placeholderItem.flan:
 const emit    = #core.flan.ast.VarRef@1 { name: @"emit result" }
 const program = #core.flan.ast.Program@1 {
   body: #core.flan.ast.Function@1 {
-    params: [
-      #core.flan.ast.Param@1 { kind: @required, name: @"emit result" },
-      #core.flan.ast.Param@1 { kind: @required }
+    args: [
+      #core.flan.ast.Arg@1 { kind: @required, name: @"emit result" },
+      #core.flan.ast.Arg@1 { kind: @required }
     ],
     resultOpt: true,
     expr: #core.flan.ast.Block@1 {

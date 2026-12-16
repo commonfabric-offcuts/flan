@@ -179,10 +179,10 @@ program:1:8: Cannot mark `#ident("a b")` unused: it is used.
 --
 exit 1
 
-$ flan --eval 'fn f(#ident("param x")) => 1; => f(1)'
+$ flan --eval 'fn f(#ident("arg x")) => 1; => f(1)'
 --
 stderr:
-program:1:6: Unused parameter `#ident("param x")`: use it, or mark it `unused`.
+program:1:6: Unused parameter `#ident("arg x")`: use it, or mark it `unused`.
 --
 exit 1
 
@@ -271,7 +271,7 @@ program: At `body.vars[0]`: Unused variable `#ident("a b")`: use it, or mark it 
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { params: [], expr: #core.flan.ast.Literal@1 { value: 1 }, unused: true } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Literal@1 { value: 1 }, unused: true } }'
 --
 stderr:
 program: At `body.unused`: Expected no such field (only a name is marked unused); got `true`.

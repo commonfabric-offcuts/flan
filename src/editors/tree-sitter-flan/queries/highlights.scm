@@ -44,7 +44,7 @@
   name: (member_name
     [(member_identifier) (quoted_name)] @property))
 
-(keyword_parameter
+(keyword_arg_decl
   keyword: (member_name
     [(member_identifier) (quoted_name)] @property))
 
@@ -55,23 +55,23 @@
 (field_declaration
   name: [(identifier) (ident_form)] @property)
 
-; Parameters
-(positional_parameter
+; Argument declarations
+(positional_arg_decl
   name: [(identifier) (ident_form)] @variable.parameter)
 
-(rest_parameter
+(rest_arg_decl
   name: [(identifier) (ident_form)] @variable.parameter)
 
-(keyword_parameter
+(keyword_arg_decl
   name: [(identifier) (ident_form)] @variable.parameter)
 
-(keyword_rest_parameter
+(keyword_rest_arg_decl
   name: [(identifier) (ident_form)] @variable.parameter)
 
 (placeholder) @punctuation.special
 
 (catch_clause
-  parameter: [(identifier) (ident_form)] @variable.parameter)
+  arg: [(identifier) (ident_form)] @variable.parameter)
 
 ; Functions and methods
 (function_declaration

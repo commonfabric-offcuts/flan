@@ -20,7 +20,7 @@ describe('the spans of a parse\'s bindings', () => {
     const source = 'fn (a, unused ?b, ...c, k: ?v, :w, ...: r) => [a, c, v, w, r]';
     const node   = /** @type {*} */ (FlanParser.parseExpression(source));
 
-    expect(node.params.map((/** @type {*} */ p) => textOf(source, p)))
+    expect(node.args.map((/** @type {*} */ a) => textOf(source, a)))
       .toStrictEqual(['a', '?b', '...c', 'k: ?v', ':w', '...: r']);
   });
 
@@ -28,12 +28,12 @@ describe('the spans of a parse\'s bindings', () => {
     const source = 'fn (a :: Int, unused ?b :: String, ...c :: Any, k: ?v :: Int, :w :: Int, ...: r :: Rec) => [a, c, v, w, r]';
     const node   = /** @type {*} */ (FlanParser.parseExpression(source));
 
-    expect(node.params.map((/** @type {*} */ p) => textOf(source, p)))
+    expect(node.args.map((/** @type {*} */ a) => textOf(source, a)))
       .toStrictEqual([
         'a :: Int', '?b :: String', '...c :: Any', 'k: ?v :: Int',
         ':w :: Int', '...: r :: Rec'
       ]);
-    expect(node.params.map((/** @type {*} */ p) => textOf(source, p.type)))
+    expect(node.args.map((/** @type {*} */ a) => textOf(source, a.type)))
       .toStrictEqual(['Int', 'String', 'Any', 'Int', 'Int', 'Rec']);
   });
 
@@ -41,8 +41,8 @@ describe('the spans of a parse\'s bindings', () => {
     const source = 'try { 1 } catch (unused e) { 2 }';
     const node   = /** @type {*} */ (FlanParser.parseExpression(source));
 
-    expect(textOf(source, node.catchParam)).toBe('e');
-    expect(node.catchParam.unused).toBe(true);
+    expect(textOf(source, node.catchArg)).toBe('e');
+    expect(node.catchArg.unused).toBe(true);
   });
 
   test('a class\'s variable\'s covers its declaration', () => {
@@ -60,9 +60,9 @@ describe('the spans of a parse\'s bindings', () => {
   test('a constructor\'s parameter named like an instance variable keeps its text\'s', () => {
     const source = 'class C { const x; constructor(x) {}; public m() => x }';
     const node   = /** @type {*} */ (FlanParser.parseExpression(source));
-    const [p]    = node.instanceConstructor.params;
+    const [a]    = node.instanceConstructor.args;
 
-    expect(p.name).not.toBe('x');
-    expect(textOf(source, p)).toBe('x');
+    expect(a.name).not.toBe('x');
+    expect(textOf(source, a)).toBe('x');
   });
 });

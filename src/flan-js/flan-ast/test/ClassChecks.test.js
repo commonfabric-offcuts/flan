@@ -1,6 +1,7 @@
 import { FabricArray, FabricInt } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
+import { Arg } from '#x/Arg';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Class } from '#x/Class';
@@ -11,7 +12,6 @@ import { If } from '#x/If';
 import { Intrinsics } from '#x/Intrinsics';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
-import { Param } from '#x/Param';
 import { StaticRef } from '#x/StaticRef';
 import { Super } from '#x/Super';
 import { SuperConstruct } from '#x/SuperConstruct';
@@ -28,13 +28,13 @@ const set   = (/** @type {string} */ name, /** @type {*} */ expr) =>
   VarSet.of(name, expr);
 const block = (/** @type {Array<*>} */ statements, /** @type {*} */ result
   = null) => Block.of(statements, result);
-const param = (/** @type {string} */ name,
-    /** @type {import('#x/Param').ParamKind} */ kind = 'required') =>
-  Param.of(name, kind);
+const arg   = (/** @type {string} */ name,
+    /** @type {import('#x/Arg').ArgKind} */ kind = 'required') =>
+  Arg.of(name, kind);
 // A class's variable, from the fields of its `ClassVar`.
 const cvar  = (/** @type {*} */ v) => ClassVar.of(v.name, v);
-const ctor  = (/** @type {Array<*>} */ params, /** @type {*} */ body) =>
-  FunctionNode.of(null, params, body);
+const ctor  = (/** @type {Array<*>} */ argDecls, /** @type {*} */ body) =>
+  FunctionNode.of(null, argDecls, body);
 const named = (/** @type {string} */ name, /** @type {*} */ body) =>
   FunctionNode.of(name, [], body);
 // `super(<args>)`, its arguments an array: a literal one when they are
@@ -63,36 +63,36 @@ const desugared = (vars, construct) => {
   const sets  = vars.filter((v) => v.expr !== undefined)
     .map((v) => set(v.name, v.expr));
   const bare  = vars.map(({ expr: expr_unused, ...v }) => cvar(v));
-  const inits = (/** @type {Array<*>} */ params, /** @type {Array<*>} */ first,
-      /** @type {*} */ body) => {
+  const inits = (/** @type {Array<*>} */ argDecls,
+      /** @type {Array<*>} */ first, /** @type {*} */ body) => {
     const all = [...first, ...sets];
 
-    return ctor(params, (all.length === 0) ? body : block(all, body));
+    return ctor(argDecls, (all.length === 0) ? body : block(all, body));
   };
 
   if (construct === null) {
     const pass = SuperConstruct.of(ref('new args'), null, ref('new keywords'));
 
     return [bare, inits(
-      [param('new args', 'rest'), param('new keywords', 'keywordRest')], [],
+      [arg('new args', 'rest'), arg('new keywords', 'keywordRest')], [],
       block([pass]))];
   }
 
   /** @type {Array<*>} */
-  const first  = [];
-  const params = construct.params.map((/** @type {*} */ p) => {
-    if (!names.has(p.name)) {
-      return p;
+  const first    = [];
+  const argDecls = construct.args.map((/** @type {*} */ a) => {
+    if (!names.has(a.name)) {
+      return a;
     }
 
-    const opt = (p.paramKind === 'opt') || (p.paramKind === 'optKeyword');
+    const opt = (a.argKind === 'opt') || (a.argKind === 'optKeyword');
 
-    first.push(VarSet.of(p.name, ref(`param ${p.name}`), null, opt));
+    first.push(VarSet.of(a.name, ref(`arg ${a.name}`), null, opt));
 
-    return Param.of(`param ${p.name}`, p.paramKind, { key: p.key });
+    return Arg.of(`arg ${a.name}`, a.argKind, { key: a.key });
   });
 
-  return [bare, inits(params, first,
+  return [bare, inits(argDecls, first,
     ClassChecks.callsSuper(construct)
       ? construct.expr
       : block([superOf([])], construct.expr))];
@@ -122,12 +122,12 @@ describe('ClassChecks.firstOf()', () => {
     const body = block([If.of(ref('a'),
       block([set('x', lit(1))]), block([set('x', lit(2))]))]);
 
-    expect(messageOf(cls([{ name: 'x' }], ctor([param('a')], body))))
+    expect(messageOf(cls([{ name: 'x' }], ctor([arg('a')], body))))
       .toBeNull();
   });
 
   test('passes a parameter which is an instance variable', () => {
-    expect(messageOf(cls([{ name: 'x' }], ctor([param('x')], block([])))))
+    expect(messageOf(cls([{ name: 'x' }], ctor([arg('x')], block([])))))
       .toBeNull();
   });
 
@@ -137,13 +137,13 @@ describe('ClassChecks.firstOf()', () => {
         block([set('x', lit(1))]))
     ]);
 
-    expect(messageOf(cls([{ name: 'x' }], ctor([param('a')], body))))
+    expect(messageOf(cls([{ name: 'x' }], ctor([arg('a')], body))))
       .toBeNull();
   });
 
   test.each([
     ['a path not assigning',
-      cls([{ name: 'x' }], ctor([param('a')],
+      cls([{ name: 'x' }], ctor([arg('a')],
         block([If.of(ref('a'), block([set('x', lit(1))]), null)]))),
       /not assigned on every path/],
     ['no constructor', cls([{ name: 'x' }], null), /no constructor assigns/],
@@ -160,7 +160,7 @@ describe('ClassChecks.firstOf()', () => {
       cls([{ name: 'y', expr: ref('x') }, { name: 'x', expr: lit(1) }], null),
       /`x` before it is assigned/],
     ['an initializer and a parameter alike',
-      cls([{ name: 'x', expr: lit(1) }], ctor([param('x')], block([]))),
+      cls([{ name: 'x', expr: lit(1) }], ctor([arg('x')], block([]))),
       /`x` twice/],
     ['a variable no constructor assigns, with initializers',
       cls([{ name: 'x', expr: lit(1) }, { name: 'y' }], null),
@@ -174,10 +174,10 @@ describe('ClassChecks.firstOf()', () => {
     ['a universal method\'s name',
       cls([], null, [named('iota', lit(1))]), /every object has/],
     ['an optional parameter for a required variable (an assignment with `?`)',
-      cls([{ name: 'x' }], ctor([param('x', 'opt')], block([]))),
+      cls([{ name: 'x' }], ctor([arg('x', 'opt')], block([]))),
       /Cannot assign with `\?` to `x`/],
     ['a parameter named like an instance variable (as only an AST can have)',
-      Class.of('C', [cvar({ name: 'x' })], ctor([param('x')], block([
+      Class.of('C', [cvar({ name: 'x' })], ctor([arg('x')], block([
         superOf([])])),
       [], [], null, false, null, null, ref('Object')),
       /Cannot declare `x` in the constructor/],
@@ -189,63 +189,64 @@ describe('ClassChecks.firstOf()', () => {
   });
 
   // A method with parameters, for the getter and operator rules.
-  const method = (/** @type {string} */ name, /** @type {Array<*>} */ params) =>
-    FunctionNode.of(name, params, lit(1));
+  const method = (/** @type {string} */ name,
+      /** @type {Array<*>} */ argDecls) =>
+    FunctionNode.of(name, argDecls, lit(1));
 
   test.each([
     ['a getter', method('get size', [])],
-    ['a binary operator\'s method', method('op *', [param('k')])],
+    ['a binary operator\'s method', method('op *', [arg('k')])],
     ['an optional-parameter binary operator\'s method',
-      method('op *', [param('k', 'opt')])],
+      method('op *', [arg('k', 'opt')])],
     ['`op +` as a prefix operator', method('op +', [])],
-    ['`op -` as a binary operator', method('op -', [param('o')])],
+    ['`op -` as a binary operator', method('op -', [arg('o')])],
     ['`op ~`', method('op ~', [])],
     ['`op !`', method('op !', [])],
-    ['`op as`', method('op as', [param('c')])],
-    ['`op []` with two parameters', method('op []', [param('a'), param('b')])],
-    ['`op ()` with a rest parameter', method('op ()', [param('r', 'rest')])],
+    ['`op as`', method('op as', [arg('c')])],
+    ['`op []` with two parameters', method('op []', [arg('a'), arg('b')])],
+    ['`op ()` with a rest parameter', method('op ()', [arg('r', 'rest')])],
     ['a name which is no identifier', method('a b', [])]
   ])('passes %s', (label_unused, m) => {
     expect(messageOf(cls([], null, [m]))).toBeNull();
   });
 
   test.each([
-    ['a getter with a parameter', method('get size', [param('z')]),
+    ['a getter with a parameter', method('get size', [arg('z')]),
       'Cannot define getter `"get size"` with parameters: a getter call '
         + 'passes none.'],
     ['a class\'s own `op new`', method('op new', []),
       'Cannot define method `"op new"`: it is a class\'s own method, not an '
         + 'object\'s.'],
-    ['a class\'s own `op as from`', method('op as from', [param('v')]),
+    ['a class\'s own `op as from`', method('op as from', [arg('v')]),
       'Cannot define method `"op as from"`: it is a class\'s own method, not '
         + 'an object\'s.'],
     ['a class\'s own `op instanceof from`',
-      method('op instanceof from', [param('v')]),
+      method('op instanceof from', [arg('v')]),
       'Cannot define method `"op instanceof from"`: it is a class\'s own '
         + 'method, not an object\'s.'],
-    ['an `op` name no operator calls', method('op !=', [param('o')]),
+    ['an `op` name no operator calls', method('op !=', [arg('o')]),
       'Cannot define method `"op !="`: no operator a class may define for '
         + 'its objects calls it.'],
     ['a universal getter\'s full name', method('get class', []),
       'Cannot define method `"get class"`: every object has a method of '
         + 'that name.'],
-    ['a universal comparison', method('op ==', [param('o')]),
+    ['a universal comparison', method('op ==', [arg('o')]),
       'Cannot define method `"op =="`: every object has a method of that '
         + 'name.'],
     ['a binary operator with none', method('op *', []),
       'Cannot define method `"op *"` with these parameters: its operator '
         + 'passes 1 argument, positionally.'],
     ['a binary operator with a keyword',
-      method('op *', [Param.of('k', 'keyword', { key: 'k' })]),
+      method('op *', [Arg.of('k', 'keyword', { key: 'k' })]),
       'Cannot define method `"op *"` with these parameters: its operator '
         + 'passes 1 argument, positionally.'],
-    ['`op ~` with one', method('op ~', [param('a')]),
+    ['`op ~` with one', method('op ~', [arg('a')]),
       'Cannot define method `"op ~"` with these parameters: its operator '
         + 'passes none.'],
-    ['`op !` with one', method('op !', [param('a')]),
+    ['`op !` with one', method('op !', [arg('a')]),
       'Cannot define method `"op !"` with these parameters: its operator '
         + 'passes none.'],
-    ['`op +` with two', method('op +', [param('a'), param('b')]),
+    ['`op +` with two', method('op +', [arg('a'), arg('b')]),
       'Cannot define method `"op +"` with these parameters: its operator '
         + 'passes none or 1 argument, positionally.']
   ])('finds %s', (label_unused, m, message) => {
@@ -280,8 +281,8 @@ describe('ClassChecks.firstOf(), of static members', () => {
       null,
       { ...statics, staticVars: (statics.staticVars ?? []).map(cvar) },
       ref('Object'));
-  const sMethod = (/** @type {string} */ name, /** @type {Array<*>} */ params,
-      /** @type {*} */ body = lit(1)) => FunctionNode.of(name, params, body);
+  const sMethod = (/** @type {string} */ name, /** @type {Array<*>} */ argDecls,
+      /** @type {*} */ body = lit(1)) => FunctionNode.of(name, argDecls, body);
 
   /**
    * Makes the static members for static variables each with an initializer,
@@ -330,7 +331,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
       'Cannot define static method `"op as from"` with these parameters: '
         + 'its operator passes 1 argument, positionally.'],
     ['a getter with parameters',
-      { staticMethods: [sMethod('get g', [param('a')])] },
+      { staticMethods: [sMethod('get g', [arg('a')])] },
       'Cannot define getter `"get g"` with parameters: a getter call passes '
         + 'none.'],
     ['a static variable used before its initializer',
@@ -380,7 +381,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
 
   test('passes `op as from` with one parameter', () => {
     expect(messageOf(sCls({
-      staticMethods: [sMethod('op as from', [param('v')])]
+      staticMethods: [sMethod('op as from', [arg('v')])]
     }))).toBeNull();
   });
 
@@ -452,7 +453,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
     });
 
     test('passes a reference by a name a nearer declaration hides', () => {
-      const hides = sMethod('m', [param('C')], call('C', 'z'));
+      const hides = sMethod('m', [arg('C')], call('C', 'z'));
 
       expect(messageOf(sCls(statics, [], [hides]))).toBeNull();
     });
@@ -552,7 +553,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
   });
 
   test('passes a name a nearer declaration hides', () => {
-    const hides = sMethod('m', [param('x')], ref('x'));
+    const hides = sMethod('m', [arg('x')], ref('x'));
 
     expect(messageOf(sCls({ staticMethods: [hides] },
       [{ name: 'x', expr: lit(1) }]))).toBeNull();
@@ -577,12 +578,12 @@ describe('ClassChecks.firstOf(), of subclasses', () => {
 
   test('passes a constructor which calls `super(...)` on every path', () => {
     expect(messageOf(sub([{ name: 'x' }],
-      ctor([param('x')], block([superCall(), ref('x')]))))).toBeNull();
+      ctor([arg('x')], block([superCall(), ref('x')]))))).toBeNull();
   });
 
   test('passes an assignment after `super(...)`', () => {
     expect(messageOf(sub([{ name: 'x' }],
-      ctor([param('a')], block([superCall(), set('x', ref('a'))])))))
+      ctor([arg('a')], block([superCall(), set('x', ref('a'))])))))
       .toBeNull();
   });
 
@@ -598,7 +599,7 @@ describe('ClassChecks.firstOf(), of subclasses', () => {
 
   test.each([
     ['a constructor which calls none (as only an AST can have)',
-      () => Class.of('C', [], ctor([param('a')], block([])), [], [], null,
+      () => Class.of('C', [], ctor([arg('a')], block([])), [], [], null,
         false, null, null, ref('A')),
       'The constructor does not call `super(...)`.'],
     ['a constructor of a class extending `Object` which calls none',
@@ -606,7 +607,7 @@ describe('ClassChecks.firstOf(), of subclasses', () => {
         null, ref('Object')),
       'The constructor does not call `super(...)`.'],
     ['a call on one path only',
-      () => sub([], ctor([param('a')],
+      () => sub([], ctor([arg('a')],
         block([If.of(ref('a'), block([superCall()]), null)]))),
       'The constructor does not call `super(...)` on every path.'],
     ['two calls',

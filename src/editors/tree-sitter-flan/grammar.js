@@ -225,7 +225,7 @@ module.exports = grammar({
       optional('unused'),
       'fn',
       field('name', $._name),
-      field('parameters', $.parameters),
+      field('args', $.arg_decls),
       choice(
         field('body', $.block),
         seq('=>', field('body', $.result)),
@@ -315,7 +315,7 @@ module.exports = grammar({
 
     constructor_declaration: $ => seq(
       'constructor',
-      field('parameters', $.parameters),
+      field('args', $.arg_decls),
       choice(
         field('body', $.block),
         seq('=>', field('body', $.result)),
@@ -328,7 +328,7 @@ module.exports = grammar({
       optional('final'),
       'public',
       field('name', $.member_name),
-      field('parameters', $.parameters),
+      field('args', $.arg_decls),
       choice(
         field('body', $.block),
         seq('=>', field('body', $.result)),
@@ -341,7 +341,7 @@ module.exports = grammar({
       optional('static'),
       'fn',
       field('name', $._name),
-      field('parameters', $.parameters),
+      field('args', $.arg_decls),
       choice(
         field('body', $.block),
         seq('=>', field('body', $.result)),
@@ -367,23 +367,23 @@ module.exports = grammar({
     ),
 
     //
-    // Parameters
+    // Argument declarations
     //
 
-    parameters: $ => seq(
+    arg_decls: $ => seq(
       '(',
-      commaSep($._parameter),
+      commaSep($._arg_decl),
       ')',
     ),
 
-    _parameter: $ => choice(
-      $.positional_parameter,
-      $.rest_parameter,
-      $.keyword_parameter,
-      $.keyword_rest_parameter,
+    _arg_decl: $ => choice(
+      $.positional_arg_decl,
+      $.rest_arg_decl,
+      $.keyword_arg_decl,
+      $.keyword_rest_arg_decl,
     ),
 
-    positional_parameter: $ => choice(
+    positional_arg_decl: $ => choice(
       seq(
         optional('unused'),
         optional(field('optional', $.optional_marker)),
@@ -397,7 +397,7 @@ module.exports = grammar({
       ),
     ),
 
-    rest_parameter: $ => choice(
+    rest_arg_decl: $ => choice(
       seq(
         optional('unused'),
         '...',
@@ -411,7 +411,7 @@ module.exports = grammar({
       ),
     ),
 
-    keyword_parameter: $ => choice(
+    keyword_arg_decl: $ => choice(
       seq(
         optional('unused'),
         field('keyword', $.member_name),
@@ -436,7 +436,7 @@ module.exports = grammar({
       )),
     ),
 
-    keyword_rest_parameter: $ => choice(
+    keyword_rest_arg_decl: $ => choice(
       seq(
         optional('unused'),
         '...',
@@ -521,7 +521,7 @@ module.exports = grammar({
     function_expression: $ => seq(
       'fn',
       optional(field('name', $._name)),
-      field('parameters', $.parameters),
+      field('args', $.arg_decls),
       choice(
         field('body', $.block),
         seq('=>', field('body', $.result)),
@@ -548,7 +548,7 @@ module.exports = grammar({
       optional(seq(
         '(',
         optional('unused'),
-        field('parameter', $._name),
+        field('arg', $._name),
         ')',
       )),
       field('body', $.block),

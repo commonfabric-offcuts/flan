@@ -8,7 +8,7 @@ import { AstPayload } from '#p/AstPayload';
 
 /**
  * @typedef {'required'|'opt'|'rest'|'keyword'|'optKeyword'|'keywordRest'}
- *   ParamKind
+ *   ArgKind
  * The kind of a parameter: a `required` one binds one positional argument;
  * an `opt` one binds one if the call gives it, and otherwise binds its name
  * to `void`; a `rest` one, the last positional one if there is one, binds an
@@ -23,7 +23,7 @@ import { AstPayload } from '#p/AstPayload';
 
 /**
  * @typedef {{ key?: ?string, type?: ?VarRef, doc?: ?string, unused?: boolean,
- *   span?: ?FlanSpan }} ParamOptions
+ *   span?: ?FlanSpan }} ArgOptions
  * What a parameter has besides its name and kind, each optional: its keyword
  * (`key`, for a keyword parameter, and only for one), its type predicate
  * (`type`, a `VarRef`, for a named function parameter only), its doc comment's
@@ -32,28 +32,28 @@ import { AstPayload } from '#p/AstPayload';
  */
 
 /**
- * A `Param`, per the manual's page on Flan AST types: a parameter of a
+ * An `Arg`, per the manual's page on Flan AST types: a parameter of a
  * function (see `Function`), or the name a `catch` binds the caught error to
  * (see `Try`), which is a parameter of kind `required`. It holds the name it
- * binds, its kind (see {@link ParamKind}), its keyword if it is a keyword
+ * binds, its kind (see {@link ArgKind}), its keyword if it is a keyword
  * parameter, its doc comment's text if it has one, and whether it is marked
  * `unused` (see `UnusedBindings`). It is no expression: it stands only in a
- * `Function`'s `params` and a `Try`'s `catchParam`. Make one with {@link
- * Param.of}.
+ * `Function`'s `args` and a `Try`'s `catchArg`. Make one with {@link
+ * Arg.of}.
  *
  * A parameter with no name is a placeholder, written `-`: it takes its
  * argument (or, as a rest one, its arguments) as a named one of its kind
  * does, and binds nothing. A function's parameter of any kind may be one,
  * with no doc comment and no mark of being unused.
  *
- * As a value, it is the pickle `core.flan.ast.Param@1 { name?, kind, key?,
+ * As a value, it is the pickle `core.flan.ast.Arg@1 { name?, kind, key?,
  * type?, doc?, unused? }`, whose `name`, `kind`, and `key` are `symbol`s,
  * whose `type` is a `VarRef`, whose `doc` is a `string`, and whose `unused`
  * is `true`, each optional one only if there is one. The getter {@link
- * #paramKind} gives the parameter's kind (since {@link #kind}, as for every
+ * #argKind} gives the parameter's kind (since {@link #kind}, as for every
  * node, gives the node's).
  */
-export class Param extends FabricPickle {
+export class Arg extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
@@ -63,8 +63,8 @@ export class Param extends FabricPickle {
    */
   #name;
 
-  /** @type {ParamKind} Its kind. */
-  #paramKind;
+  /** @type {ArgKind} Its kind. */
+  #argKind;
 
   /** @type {?string} Its keyword, or `null` if it is no keyword one. */
   #key;
@@ -81,24 +81,24 @@ export class Param extends FabricPickle {
   #unused;
 
   /**
-   * Constructs an instance. Use {@link Param.of} rather than calling this
+   * Constructs an instance. Use {@link Arg.of} rather than calling this
    * directly.
    *
    * @param {?string} name The name it binds, or `null` for a placeholder.
-   * @param {ParamKind} paramKind Its kind.
-   * @param {ParamOptions} [options] What else it has.
+   * @param {ArgKind} argKind Its kind.
+   * @param {ArgOptions} [options] What else it has.
    */
-  constructor(name, paramKind, options = {}) {
+  constructor(name, argKind, options = {}) {
     const {
       key = null, type = null, doc = null, unused = false, span = null
     } = options ?? {};
     const isKeyword =
-      (paramKind === 'keyword') || (paramKind === 'optKeyword');
+      (argKind === 'keyword') || (argKind === 'optKeyword');
 
     if ((name !== null) && (typeof name !== 'string')) {
       throw FlanArgError.mustBe('name', 'string or null');
-    } else if (!Param.#KINDS.has(paramKind)) {
-      throw FlanArgError.mustBeOneOf('paramKind', [...Param.#KINDS]);
+    } else if (!Arg.#KINDS.has(argKind)) {
+      throw FlanArgError.mustBeOneOf('argKind', [...Arg.#KINDS]);
     } else if ((name === null) && ((doc !== null) || unused)) {
       throw FlanArgError.mustBe('name',
         'a string for a documented or unused parameter');
@@ -127,7 +127,7 @@ export class Param extends FabricPickle {
       fields.push(['key', AstPayload.symbol(key)]);
     }
 
-    fields.push(['kind', AstPayload.symbol(paramKind)]);
+    fields.push(['kind', AstPayload.symbol(argKind)]);
 
     if (name !== null) {
       fields.push(['name', AstPayload.symbol(name)]);
@@ -141,20 +141,25 @@ export class Param extends FabricPickle {
       fields.push(['unused', FabricBoolean.TRUE]);
     }
 
-    super(Param.TAG, AstPayload.payload(fields, theSpan));
+    super(Arg.TAG, AstPayload.payload(fields, theSpan));
 
-    this.#name      = name;
-    this.#paramKind = paramKind;
-    this.#key       = key;
-    this.#type      = type;
-    this.#doc       = doc;
-    this.#unused    = unused;
-    this.#span      = theSpan;
+    this.#name    = name;
+    this.#argKind = argKind;
+    this.#key     = key;
+    this.#type    = type;
+    this.#doc     = doc;
+    this.#unused  = unused;
+    this.#span    = theSpan;
   }
 
   //
   // Instance members
   //
+
+  /** @returns {ArgKind} The parameter's kind. */
+  get argKind() {
+    return this.#argKind;
+  }
 
   /** @returns {?string} The doc comment's text, or `null` for none. */
   get doc() {
@@ -166,9 +171,9 @@ export class Param extends FabricPickle {
     return this.#key;
   }
 
-  /** @returns {'param'} The kind of node this is. */
+  /** @returns {'arg'} The kind of node this is. */
   get kind() {
-    return 'param';
+    return 'arg';
   }
 
   /**
@@ -177,11 +182,6 @@ export class Param extends FabricPickle {
    */
   get name() {
     return this.#name;
-  }
-
-  /** @returns {ParamKind} The parameter's kind. */
-  get paramKind() {
-    return this.#paramKind;
   }
 
   /** @returns {?FlanSpan} The span, or `null` for none. */
@@ -206,10 +206,10 @@ export class Param extends FabricPickle {
    * Makes one like this one, but with the given span.
    *
    * @param {?FlanSpan} span The span, or `null` for none.
-   * @returns {Param} The parameter.
+   * @returns {Arg} The parameter.
    */
   withSpan(span) {
-    return new Param(this.#name, this.#paramKind, {
+    return new Arg(this.#name, this.#argKind, {
       key: this.#key, type: this.#type, doc: this.#doc, unused: this.#unused,
       span
     });
@@ -226,7 +226,7 @@ export class Param extends FabricPickle {
   static PLACEHOLDER = '-';
 
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
-  static TAG = AstPayload.tag('Param');
+  static TAG = AstPayload.tag('Arg');
 
   /** @type {Set<string>} The kinds of parameter. */
   static #KINDS = new Set([
@@ -237,12 +237,12 @@ export class Param extends FabricPickle {
    * Makes a pickle.
    *
    * @param {?string} name The name it binds, or `null` for a placeholder.
-   * @param {ParamKind} paramKind Its kind.
-   * @param {ParamOptions} [options] What else it has.
-   * @returns {Param} The instance.
+   * @param {ArgKind} argKind Its kind.
+   * @param {ArgOptions} [options] What else it has.
+   * @returns {Arg} The instance.
    */
-  static of(name, paramKind, options = {}) {
-    return new Param(name, paramKind, options);
+  static of(name, argKind, options = {}) {
+    return new Arg(name, argKind, options);
   }
 
   static {

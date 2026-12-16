@@ -6,6 +6,7 @@ import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
 import { FlanAstErrors } from '#p/FlanAstErrors';
+import { Arg } from '#x/Arg';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Class } from '#x/Class';
@@ -23,7 +24,6 @@ import { Loop } from '#x/Loop';
 import { LoopBreaks } from '#x/LoopBreaks';
 import { Message } from '#x/Message';
 import { OwnDeclarationUses } from '#x/OwnDeclarationUses';
-import { Param } from '#x/Param';
 import { Program } from '#x/Program';
 import { StaticRef } from '#x/StaticRef';
 import { Super } from '#x/Super';
@@ -39,12 +39,12 @@ import { VoidWrangler } from '#x/VoidWrangler';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
+/** @typedef {import('#x/Arg').ArgKind} ArgKind */
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
-/** @typedef {import('#x/Param').ParamKind} ParamKind */
 
 /**
  * @typedef {'any'|'expression'|'statement'|'varDef'|'varRef'|'namedFunction'
- *   |'unnamedFunction'|'definition'|'import'|'program'|'param'|'classVar'}
+ *   |'unnamedFunction'|'definition'|'import'|'program'|'arg'|'classVar'}
  *   Want
  * What may stand at a place in a tree: any node (at the root alone); an
  * expression; an expression or a `VarSet` (a block's statement); a
@@ -52,7 +52,7 @@ import { VoidWrangler } from '#x/VoidWrangler';
  * class's method or helper); a `Function` with no name (a class's
  * constructor); a named `Function` or a `Class` (a block's `funcs`); an
  * `Import` (a program's `imports`); a `Program` (the root of a program to
- * run); a `Param` (a function's `params`, a `Try`'s `catchParam`); or a
+ * run); an `Arg` (a function's `args`, a `Try`'s `catchArg`); or a
  * `ClassVar` (a class's `instanceVars` and `staticVars`).
  */
 
@@ -77,6 +77,8 @@ export class AstReader {
    * and which of them are required.
    */
   static #TYPES = new Map([
+    ['Arg',          AstReader.#type('arg',
+      'name? kind key? type? doc? unused?')],
     ['Block',        AstReader.#type('block',
       'breaker? vars? funcs? statements result? resultOpt?')],
     ['Call',         AstReader.#type('call', 'target message')],
@@ -88,7 +90,7 @@ export class AstReader {
       + 'instanceFuncs? staticVars? staticConstructor staticMethods? '
       + 'staticFinalMethods? staticFuncs? unused?')],
     ['Function',     AstReader.#type('function',
-      'name? params expr doc? resultOpt? unused?')],
+      'name? args expr doc? resultOpt? unused?')],
     ['If',           AstReader.#type('if', 'test then else?')],
     ['Import',       AstReader.#type('import',
       'source namespace? bindings?')],
@@ -97,8 +99,6 @@ export class AstReader {
     ['Literal',      AstReader.#type('literal', 'value')],
     ['Loop',         AstReader.#type('loop', 'expr')],
     ['Message',      AstReader.#type('message', 'name args keywords?')],
-    ['Param',        AstReader.#type('param',
-      'name? kind key? type? doc? unused?')],
     ['Program',      AstReader.#type('program',
       'imports? body exports? doc?')],
     ['StaticRef',    AstReader.#type('staticRef', 'target name')],
@@ -106,7 +106,7 @@ export class AstReader {
     ['SuperConstruct', AstReader.#type('superConstruct', 'args keywords?')],
     ['Throw',        AstReader.#type('throw', 'problem keywords?')],
     ['Try',          AstReader.#type('try',
-      'body catchParam? handler? finally?')],
+      'body catchArg? handler? finally?')],
     ['VarDef',       AstReader.#type('varDef',
       'name expr mutable? opt? unused? doc?')],
     ['VarRef',       AstReader.#type('varRef', 'name')],
@@ -211,8 +211,8 @@ export class AstReader {
     let   block  = body;
 
     if ((body instanceof Function)
-        && (body.params[0]?.name === Function.EMIT_NAME)) {
-      for (const { name } of body.params) {
+        && (body.args[0]?.name === Function.EMIT_NAME)) {
+      for (const { name } of body.args) {
         if (name !== null) {
           result.push(name);
         }
@@ -497,26 +497,26 @@ export class AstReader {
   }
 
   /**
-   * Reads a `Function`'s `params`: `Param`s, in the order of their kinds, no
+   * Reads a `Function`'s `args`: `Arg`s, in the order of their kinds, no
    * name or keyword twice (a placeholder, with no name, any number of
    * times).
    *
    * @param {BaseFabricValue} value The field's value.
    * @param {?Array<string|number>} path Where.
-   * @returns {Array<Param>} The parameters.
+   * @returns {Array<Arg>} The parameters.
    */
-  static #params(value, path) {
-    /** @type {Array<Param>} */
-    const result   = AstReader.#nodes(value, path, 'param',
-      'an `array` of `Param`s', false);
+  static #args(value, path) {
+    /** @type {Array<Arg>} */
+    const result   = AstReader.#nodes(value, path, 'arg',
+      'an `array` of `Arg`s', false);
     const names    = new Set();
     const keys     = new Set();
-    /** @type {?ParamKind} */
+    /** @type {?ArgKind} */
     let   prevKind = null;
 
-    for (const [i, param] of result.entries()) {
+    for (const [i, arg] of result.entries()) {
       const here = AstReader.#step(path, i);
-      const kind = param.paramKind;
+      const kind = arg.argKind;
 
       if (prevKind !== null) {
         const ranks    = AstReader.#KIND_RANKS;
@@ -525,27 +525,27 @@ export class AstReader {
 
         if ((rank < prevRank)
             || ((rank === prevRank) && AstReader.#ONE_ONLY_KINDS.has(kind))) {
-          throw FlanAstErrors.paramOrder(FlanAstErrors.pathText(here), kind,
+          throw FlanAstErrors.argOrder(FlanAstErrors.pathText(here), kind,
             prevKind);
         }
       }
 
-      if (param.name !== null) {
-        if (names.has(param.name)) {
+      if (arg.name !== null) {
+        if (names.has(arg.name)) {
           throw FlanAstErrors.declaredTwice(FlanAstErrors.pathText(here),
-            param.name);
+            arg.name);
         }
 
-        names.add(param.name);
+        names.add(arg.name);
       }
 
-      if (param.key !== null) {
-        if (keys.has(param.key)) {
-          throw FlanAstErrors.paramKeyTwice(FlanAstErrors.pathText(here),
-            param.key);
+      if (arg.key !== null) {
+        if (keys.has(arg.key)) {
+          throw FlanAstErrors.argKeyTwice(FlanAstErrors.pathText(here),
+            arg.key);
         }
 
-        keys.add(param.key);
+        keys.add(arg.key);
       }
 
       prevKind = kind;
@@ -679,10 +679,10 @@ export class AstReader {
         break;
       }
 
-      case 'param': {
-        if (kind !== 'param') {
+      case 'arg': {
+        if (kind !== 'arg') {
           throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
-            'a `Param`', typeName);
+            'an `Arg`', typeName);
         }
         break;
       }
@@ -886,14 +886,14 @@ export class AstReader {
           req('staticConstructor'), at('staticConstructor'),
           'unnamedFunction'));
 
-        if (staticCtor.params.length !== 0) {
+        if (staticCtor.args.length !== 0) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(
-              AstReader.#step(at('staticConstructor'), 'params')),
+              AstReader.#step(at('staticConstructor'), 'args')),
             'an empty `array` (a static constructor has no parameters)',
             AstReader.#got(/** @type {*} */ (
               /** @type {*} */ (req('staticConstructor'))
-                .payload.getElseNull('params'))));
+                .payload.getElseNull('args'))));
         }
         const staticMethods = AstReader.#nodes(get('staticMethods'),
           at('staticMethods'), 'namedFunction',
@@ -937,14 +937,14 @@ export class AstReader {
       }
 
       case 'Function': {
-        const name   = (get('name') === null) ? null : symbol('name');
-        const params = AstReader.#params(req('params'), at('params'));
+        const name = (get('name') === null) ? null : symbol('name');
+        const args = AstReader.#args(req('args'), at('args'));
 
-        return Function.of(name, params, expr('expr'), span, doc(),
+        return Function.of(name, args, expr('expr'), span, doc(),
           flag('resultOpt'), unusedFlag('unused', name !== null));
       }
 
-      case 'Param': {
+      case 'Arg': {
         const kindValue = req('kind');
         const kind      = (kindValue instanceof FabricSymbol)
           ? kindValue.string
@@ -960,7 +960,7 @@ export class AstReader {
 
         if (isKeyword && (get('key') === null)) {
           throw FlanAstErrors.missingField(
-            FlanAstErrors.pathText(AstReader.#parentOf(at('key'))), 'Param',
+            FlanAstErrors.pathText(AstReader.#parentOf(at('key'))), 'Arg',
             'key');
         } else if (!isKeyword && (get('key') !== null)) {
           throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('key')),
@@ -968,7 +968,7 @@ export class AstReader {
             AstReader.#got(req('key')));
         }
 
-        // A `Param` with no name is a placeholder, which takes an argument
+        // An `Arg` with no name is a placeholder, which takes an argument
         // and binds nothing: none documented or marked unused (it may still
         // carry a `type`).
         const name = (get('name') === null) ? null : symbol('name');
@@ -979,11 +979,11 @@ export class AstReader {
 
         if ((name === null) && (get('doc') !== null)) {
           throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('doc')),
-            'no such field (only a named `Param` has a doc comment)',
+            'no such field (only a named `Arg` has a doc comment)',
             AstReader.#got(req('doc')));
         }
 
-        return Param.of(name, /** @type {ParamKind} */ (kind), {
+        return Arg.of(name, /** @type {ArgKind} */ (kind), {
           key:    isKeyword ? symbol('key') : null,
           type,
           doc:    doc(),
@@ -1071,34 +1071,34 @@ export class AstReader {
 
       case 'Try': {
         const body       = expr('body');
-        const catchParam = (get('catchParam') === null)
+        const catchArg   = (get('catchArg') === null)
           ? null
-          : /** @type {Param} */ (AstReader.#node(req('catchParam'),
-            at('catchParam'), 'param'));
+          : /** @type {Arg} */ (AstReader.#node(req('catchArg'),
+            at('catchArg'), 'arg'));
         const handler    = optExpr('handler');
         const finallyExpr = optExpr('finally');
 
-        if ((catchParam !== null) && (catchParam.type !== null)) {
+        if ((catchArg !== null) && (catchArg.type !== null)) {
           throw FlanAstErrors.fieldForm(
-            FlanAstErrors.pathText(AstReader.#step(at('catchParam'), 'type')),
+            FlanAstErrors.pathText(AstReader.#step(at('catchArg'), 'type')),
             'no such field (a `catch` parameter has no type)',
             AstReader.#got(/** @type {*} */ (
-              /** @type {*} */ (req('catchParam')).payload
+              /** @type {*} */ (req('catchArg')).payload
                 .getElseNull('type'))));
         }
 
-        if ((catchParam !== null)
-            && ((catchParam.paramKind !== 'required')
-              || (catchParam.name === null) || (catchParam.doc !== null))) {
-          throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('catchParam')),
-            'a `Param` of kind `@required` with a `name` and no `doc`',
-            `one of kind \`@${catchParam.paramKind}\``
-              + ((catchParam.name === null) ? ' with no `name`' : '')
-              + ((catchParam.doc === null) ? '' : ' with a `doc`'));
+        if ((catchArg !== null)
+            && ((catchArg.argKind !== 'required')
+              || (catchArg.name === null) || (catchArg.doc !== null))) {
+          throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('catchArg')),
+            'an `Arg` of kind `@required` with a `name` and no `doc`',
+            `one of kind \`@${catchArg.argKind}\``
+              + ((catchArg.name === null) ? ' with no `name`' : '')
+              + ((catchArg.doc === null) ? '' : ' with a `doc`'));
         }
 
         if ((handler === null)
-            && ((finallyExpr === null) || (catchParam !== null))) {
+            && ((finallyExpr === null) || (catchArg !== null))) {
           // A `try` needs a handler or a `finally`, and a catch name needs a
           // handler to be bound in.
           throw FlanAstErrors.missingField(
@@ -1106,7 +1106,7 @@ export class AstReader {
             'handler');
         }
 
-        return Try.of(body, catchParam, handler, finallyExpr, span);
+        return Try.of(body, catchArg, handler, finallyExpr, span);
       }
 
       case 'Program': {
