@@ -8,7 +8,7 @@ import {
   FreeVariables, Function as FunctionNode, If, Import, Intrinsics, IsVoid,
   Literal, Loop, Message, Program, StaticRef, Super, SuperConstruct,
   Throw, Try, UniversalPrelude, UnusedBindings, VarDef, VarRef, VarSet,
-  VoidWrangler
+  VoidType, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -218,11 +218,12 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * For each function (or static block) being parsed, innermost last,
    * whether its body (not counting the bodies of functions inside it) uses
-   * `return`, and whether the function declares a result type (in which a
-   * bare `return` is a syntax error). Empty outside every function and
-   * static block, where a `return` is a syntax error.
+   * `return`, and the function's result type kind: `'none'` (no result type),
+   * `'type'` (`:: Name`, where a bare `return` is a syntax error), or `'void'`
+   * (`:: void`, where `return` with a value is a syntax error). Empty outside
+   * every function and static block, where a `return` is a syntax error.
    *
-   * @type {Array<{ used: boolean, hasResultType: boolean }>}
+   * @type {Array<{ used: boolean, resultKind: 'none'|'type'|'void' }>}
    */
   #returnUses = [];
 
@@ -680,10 +681,12 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @param {?string} closer The closing delimiter, `}`, or `null` for a
    *   block without braces, which the end of the text ends.
+   * @param {boolean} [noResult] Whether a `=>` result statement at the top of
+   *   this block is forbidden (as in a `:: void` function's body block).
    * @returns {ParsedBody} The statements, the result, and whether a `;`
    *   ended any statement.
    */
-  parseBlockBody(closer) {
+  parseBlockBody(closer, noResult = false) {
     this.#outerScopes.push(this.#declared);
     this.#declared = new Map();
     this.#nesting++;
@@ -783,6 +786,8 @@ export class LanguageParser extends LanguageValueParser {
             throw FlanSyntaxError.unusedNotDefinition(marked.location);
           } else if (atTop && this.#isModule) {
             throw FlanSyntaxError.moduleResult(first.location);
+          } else if (noResult) {
+            throw FlanSyntaxError.resultInVoidFunction(first.location);
           }
 
           this._prot_endAtLineBreaks();
@@ -939,11 +944,14 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @override
    * @param {Token} open The `{`.
+   * @param {boolean} [noResult] Whether a `=>` result statement at the top of
+   *   this block is forbidden (as in a `:: void` function's body block).
    * @returns {Block} The block.
    */
-  _impl_parseBlockRest(open) {
+  _impl_parseBlockRest(open, noResult = false) {
     const lineMode = this._prot_saveLineMode();
-    const { statements, result, resultOpt } = this.parseBlockBody('}');
+    const { statements, result, resultOpt } = this.parseBlockBody('}',
+      noResult);
 
     this._prot_restoreLineMode(lineMode, open.position);
 
@@ -3002,7 +3010,7 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_endAtLineBreaks();
     }
 
-    /** @type {?VarRef} */
+    /** @type {?(VarRef|VoidType)} */
     let   resultType = null;
     const typeColon  = this._prot_consumePunctuation('::');
 
@@ -3015,22 +3023,37 @@ export class LanguageParser extends LanguageValueParser {
         this._prot_endAtLineBreaks();
       }
 
-      resultType = this.#parseTypeName();
+      const next = this._prot_peek();
+
+      if ((next.kind === 'word') && (next.text === LanguageParser.#VOID_WORD)) {
+        const voidToken = this._prot_next();
+
+        resultType = VoidType.of(this.#spanOf(voidToken.position));
+      } else {
+        resultType = this.#parseTypeName();
+      }
 
       if (inList) {
         this._prot_endAtLineBreaks();
       }
     }
 
-    const token = this._prot_next();
+    const isVoidResult = (resultType !== null)
+      && (resultType.kind === 'voidType');
+    /** @type {'none'|'type'|'void'} */
+    let   resultKind   = 'none';
+
+    if (isVoidResult) {
+      resultKind = 'void';
+    } else if (resultType !== null) {
+      resultKind = 'type';
+    }
+    const token        = this._prot_next();
     let   expr;
 
     let usesReturn;
 
-    this.#returnUses.push({
-      used:          false,
-      hasResultType: (resultType !== null)
-    });
+    this.#returnUses.push({ used: false, resultKind });
 
     // The declared arguments (but for a placeholder, which binds nothing),
     // and the function's own name (`(anonymous)` for an anonymous one), are
@@ -3055,8 +3078,12 @@ export class LanguageParser extends LanguageValueParser {
 
     try {
       if (token.isPunctuation('{')) {
-        expr = this._impl_parseBlockRest(token);
+        expr = this._impl_parseBlockRest(token, isVoidResult);
       } else if (token.isPunctuation(LanguageParser.#RESULT_ARROW)) {
+        if (isVoidResult) {
+          throw FlanSyntaxError.resultInVoidFunction(token.location);
+        }
+
         if (inList) {
           this._prot_endAtLineBreaks();
         }
@@ -3071,13 +3098,13 @@ export class LanguageParser extends LanguageValueParser {
     } finally {
       this.#nesting--;
       usesReturn =
-        /** @type {{ used: boolean, hasResultType: boolean }} */ (
+        /** @type {{ used: boolean, resultKind: 'none'|'type'|'void' }} */ (
           this.#returnUses.pop()).used;
       this.#declared = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
     }
 
-    if ((resultType !== null) && token.isPunctuation('{')
+    if ((resultKind === 'type') && token.isPunctuation('{')
         && (/** @type {Block} */ (expr).result === null) && !usesReturn
         && !LanguageParser.#alwaysExits(expr)) {
       throw FlanSyntaxError.noResultWithResultType(token.location);
@@ -4106,7 +4133,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {FlanExpression} The block.
    */
   #parseStaticBlockRest(keyword, open) {
-    this.#returnUses.push({ used: false, hasResultType: false });
+    this.#returnUses.push({ used: false, resultKind: 'none' });
     this.#thisAllowed = true;
 
     let block;
@@ -4117,7 +4144,7 @@ export class LanguageParser extends LanguageValueParser {
     } finally {
       this.#thisAllowed = false;
       usesReturn        =
-        /** @type {{ used: boolean, hasResultType: boolean }} */ (
+        /** @type {{ used: boolean, resultKind: 'none'|'type'|'void' }} */ (
           this.#returnUses.pop()).used;
     }
 
@@ -4302,6 +4329,12 @@ export class LanguageParser extends LanguageValueParser {
   #parseArgTypeElseNull() {
     if (this._prot_consumePunctuation('::') === null) {
       return null;
+    }
+
+    const next = this._prot_peek();
+
+    if ((next.kind === 'word') && (next.text === LanguageParser.#VOID_WORD)) {
+      throw FlanSyntaxError.voidArgType(next.location);
     }
 
     return this.#parseTypeName();
@@ -4517,8 +4550,10 @@ export class LanguageParser extends LanguageValueParser {
 
     const value = this.#breakValueAfter(word, inList, closer, commaEnds);
 
-    if ((value === null) && entry.hasResultType) {
+    if ((value === null) && (entry.resultKind === 'type')) {
       throw FlanSyntaxError.bareReturnWithResultType(keyword.location);
+    } else if ((value !== null) && (entry.resultKind === 'void')) {
+      throw FlanSyntaxError.returnValueInVoidFunction(keyword.location);
     }
 
     const node  = this.#breakerInvocation(

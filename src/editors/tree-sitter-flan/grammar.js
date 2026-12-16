@@ -226,7 +226,7 @@ module.exports = grammar({
       'fn',
       field('name', $._name),
       field('args', $.arg_decls),
-      optional(field('result_type', $.type_annotation)),
+      optional(field('result_type', $.result_type_annotation)),
       choice(
         field('body', $.block),
         seq('=>', field('body', $.result)),
@@ -330,7 +330,7 @@ module.exports = grammar({
       'public',
       field('name', $.member_name),
       field('args', $.arg_decls),
-      optional(field('result_type', $.type_annotation)),
+      optional(field('result_type', $.result_type_annotation)),
       choice(
         field('body', $.block),
         seq('=>', field('body', $.result)),
@@ -344,7 +344,7 @@ module.exports = grammar({
       'fn',
       field('name', $._name),
       field('args', $.arg_decls),
-      optional(field('result_type', $.type_annotation)),
+      optional(field('result_type', $.result_type_annotation)),
       choice(
         field('body', $.block),
         seq('=>', field('body', $.result)),
@@ -460,6 +460,13 @@ module.exports = grammar({
       field('type', $._name),
     ),
 
+    result_type_annotation: $ => seq(
+      '::',
+      field('type', choice($._name, $.void_type)),
+    ),
+
+    void_type: _ => 'void',
+
     placeholder: _ => '-',
 
     //
@@ -525,7 +532,7 @@ module.exports = grammar({
       'fn',
       optional(field('name', $._name)),
       field('args', $.arg_decls),
-      optional(field('result_type', $.type_annotation)),
+      optional(field('result_type', $.result_type_annotation)),
       choice(
         field('body', $.block),
         seq('=>', field('body', $.result)),

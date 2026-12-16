@@ -234,6 +234,9 @@
 (type_annotation
   type: [(identifier) (contextual_identifier) (ident_form)] @type)
 
+(result_type_annotation
+  type: [(identifier) (contextual_identifier) (ident_form) (void_type)] @type)
+
 ; Punctuation
 [
   "("

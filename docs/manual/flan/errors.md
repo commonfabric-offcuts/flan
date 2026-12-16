@@ -544,12 +544,13 @@ keyword:
 * ``Unknown Flan AST type `<tag>`.`` -- a pickle of a tag in the
   namespace which names no type, or another version of one.
 * ``Expected an expression; got a `<type>`.`` -- a `VarDef`, a `VarSet`,
-  an `Import`, or a `Program` where an expression must be (a `Program`
-  stands only at the root); also ``Expected an expression or a `VarSet`;
-  ...`` for a block's statement, ``Expected a `VarDef`; ...`` for one of its
-  `vars`, ``Expected a `VarRef`; ...`` for an `Arg`'s `type` or a
-  `Function`'s `resultType`, and ``Expected an `Import`; ...`` for one of a
-  program's `imports`.
+  an `Import`, a `VoidType`, or a `Program` where an expression must be (a
+  `Program` stands only at the root, and a `VoidType` only as a `Function`'s
+  `resultType`); also ``Expected an expression or a `VarSet`; ...`` for a
+  block's statement, ``Expected a `VarDef`; ...`` for one of its `vars`,
+  ``Expected a `VarRef`; ...`` for an `Arg`'s `type`, ``Expected a `VarRef` or
+  a `VoidType`; ...`` for a `Function`'s `resultType`, and ``Expected an
+  `Import`; ...`` for one of a program's `imports`.
 * ``Expected a `Program`; got a `<type>`.`` -- a root which is not a
   `Program`, where a program to run must be one (a bare `Block`, say).
 * ``Expected a `Function` with a `name`; got one without.`` -- one of a
@@ -616,6 +617,12 @@ keyword:
   `expr` hides, as the syntax error for the same declaration's text (see
   [declarations](./declarations.md#errors)); located at the `VarRef` or
   `VarSet`.
+* ``Cannot give a result in this function.`` and ``Cannot return a value from
+  this function.`` -- a `Function` whose `resultType` is a `VoidType` with a
+  non-block `expr` or a `Block` `result`, or with an unshadowed use of `break
+  return` other than a bare `break()` call with no arguments (see
+  [`FunctionAst`](./ast/FunctionAst.md)); located at the offending expression
+  or call.
 * ``Cannot use `<word>` outside a loop.`` and ``Cannot use `<word>` here:
   no loop encloses it in this function.`` -- a reference to a loop's
   breaker (`break break` or `break continue`, which a `while` binds) which

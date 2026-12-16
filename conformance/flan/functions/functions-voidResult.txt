@@ -1,0 +1,370 @@
+#
+# `:: void` result types: a function, method, helper, getter, or operator may
+# declare `:: void` after its argument list to state that it always produces
+# `void`. This is a parse-time (and AST-validation) rule with no runtime check:
+# bare `return` and falling off the end are allowed; any result expression
+# (`=> ...`) or `return` with a value (`return x`, `return ?x`, `return ?void`)
+# is an error. Nested functions are unaffected. Constructors and arguments
+# reject `:: void`.
+#
+# Style departure: a function expression is bound with `const` where an
+# expression form is what a case shows.
+#
+
+#
+# Every accepted form: function statements and expressions, empty body,
+# statements falling off the end, bare `return` (including from nested blocks
+# and loops), `throw`, methods, final methods, static methods, helpers, static
+# helpers, getters, and operator methods.
+#
+
+void-forms.flan:
+let log = []
+
+fn record(v) :: void {
+  if (v == 0) { return }
+  log = [...log, v]
+}
+
+fn empty() :: void {}
+
+fn loopReturn(n) :: void {
+  let i = 0
+  while (i < n) {
+    i += 1
+    if (i == 2) { return }
+    log = [...log, i]
+  }
+}
+
+const anon = fn (v) :: void { log = [...log, v] }
+const named = fn rec(n :: Int) :: void {
+  if (n <= 0) { return }
+  log = [...log, n]
+  rec(n - 1)
+}
+
+class Sink {
+  let items = []
+  fn add(v) :: void { items = [...items, v] }
+  static fn sAdd(v) :: void { log = [...log, v] }
+  public push(v) :: void { add(v) }
+  final public push2(v) :: void {
+    if (v < 0) { return }
+    add(v)
+  }
+  public "get ping"() :: void { add(@ping) }
+  public "op !"() :: void { add(@bang) }
+  public "op +"(v) :: void { add(v) }
+  static public note(v) :: void { sAdd(v) }
+  static final public note2(v) :: void { sAdd(v) }
+  public "get items"() => items
+}
+
+fn stub() :: void { throw #test.Boom@1 {} }
+
+const s = new Sink()
+const r1 = record(0)?
+record(1)
+const r2 = empty()?
+loopReturn(5)
+anon(10)
+named(2)
+s.push(3)
+s.push2(-1)
+s.push2(4)
+const r3 = s.ping?
+const r4 = (!s)?
+const r5 = (s + 5)?
+Sink.note(20)
+Sink.note2(30)
+
+[r1, r2, r3, r4, r5, log, s.items, try { stub() } catch (e) { => e.problem }]
+--
+
+$ fvi --no-read --write-format=compact --load-from=void-forms.flan
+[false,false,false,false,false,[1,1,10,2,1,20,30],[3,4,@ping,@bang,5],#test.Boom@1{}]
+--
+
+#
+# Nested functions and local value-producing blocks are unaffected by an
+# enclosing `:: void`, and a nested `:: void` function may use bare `return`
+# inside a value-typed function.
+#
+
+nested.flan:
+let out = 0
+
+fn outer(flag) :: void {
+  const picked = if (flag) { => 10 } else { => 20 }
+  fn inner(x) {
+    if (x > 0) { return x * 2 }
+    => 0
+  }
+  const arrow = fn (x) => x + 1
+  out = inner(picked) + arrow(1)
+  return
+}
+
+fn typedOuter() :: Int {
+  fn innerVoid() :: void { return }
+  innerVoid()
+  => 7
+}
+
+outer(true)
+[out, typedOuter()]
+--
+
+$ fvi --no-read --write-format=compact --load-from=nested.flan
+[22,7]
+--
+
+#
+# Rejected arrow bodies (every expression, including `?x`, `void`, `?void`).
+#
+
+$ fvi --no-read 'fn f() :: void => 1'
+--
+stderr:
+program:1:16: Cannot give a result in this function.
+--
+exit 2
+
+$ fvi --no-read 'fn f(?x) :: void => ?x'
+--
+stderr:
+program:1:18: Cannot give a result in this function.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: void => void'
+--
+stderr:
+program:1:16: Cannot give a result in this function.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: void => ?void'
+--
+stderr:
+program:1:16: Cannot give a result in this function.
+--
+exit 2
+
+$ fvi --no-read 'const f = fn () :: void => 1'
+--
+stderr:
+program:1:25: Cannot give a result in this function.
+--
+exit 2
+
+#
+# Rejected final `=>` in the body block (including `?x`, `void`, `?void`).
+#
+
+$ fvi --no-read 'fn f() :: void { => 1 }'
+--
+stderr:
+program:1:18: Cannot give a result in this function.
+--
+exit 2
+
+$ fvi --no-read 'fn f(?x) :: void { => ?x }'
+--
+stderr:
+program:1:20: Cannot give a result in this function.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: void { => ?void }'
+--
+stderr:
+program:1:18: Cannot give a result in this function.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: void { const x = 1; => x }'
+--
+stderr:
+program:1:31: Cannot give a result in this function.
+--
+exit 2
+
+#
+# Rejected `return` with any expression (`return x`, `return ?x`, `return void`,
+# `return ?void`, and inside nested control flow).
+#
+
+$ fvi --no-read 'fn f() :: void { return 1 }'
+--
+stderr:
+program:1:18: Cannot return a value from this function.
+--
+exit 2
+
+$ fvi --no-read 'fn f(?x) :: void { return ?x }'
+--
+stderr:
+program:1:20: Cannot return a value from this function.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: void { return void }'
+--
+stderr:
+program:1:18: Cannot return a value from this function.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: void { return ?void }'
+--
+stderr:
+program:1:18: Cannot return a value from this function.
+--
+exit 2
+
+$ fvi --no-read 'fn f(c) :: void { if (c) { return 1 } }'
+--
+stderr:
+program:1:28: Cannot return a value from this function.
+--
+exit 2
+
+#
+# Rejected on a constructor and on an argument.
+#
+
+$ fvi --no-read 'class C { constructor() :: void {} }'
+--
+stderr:
+program:1:25: Cannot put a result type on a constructor.
+--
+exit 2
+
+$ fvi --no-read 'fn f(x :: void) {}'
+--
+stderr:
+program:1:11: Cannot use `void` as an argument type: write `?` for an optional argument.
+--
+exit 2
+
+$ fvi --no-read 'fn f(k: ?v :: void) {}'
+--
+stderr:
+program:1:15: Cannot use `void` as an argument type: write `?` for an optional argument.
+--
+exit 2
+
+$ fvi --no-read 'fn f(- :: void) {}'
+--
+stderr:
+program:1:11: Cannot use `void` as an argument type: write `?` for an optional argument.
+--
+exit 2
+
+#
+# AST representation: `Function` keeps `resultType` as `#core.flan.ast.VoidType@1`,
+# and `fval1:` ASTs execute and enforce the same rules.
+#
+
+$ flan --debug-ast --eval '(fn () :: void { return })'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Function@1 {
+    args: [],
+    expr: #core.flan.ast.Block@1 {
+      breaker: @"break return",
+      result: #core.flan.ast.Block@1 {
+        span: {
+          length: 10,
+          start: 15
+        },
+        statements: [
+          #core.flan.ast.Call@1 {
+            message: #core.flan.ast.Message@1 {
+              args: [],
+              name: @break
+            },
+            span: {
+              length: 6,
+              start: 17
+            },
+            target: #core.flan.ast.VarRef@1 {
+              name: @"break return",
+              span: {
+                length: 6,
+                start: 17
+              }
+            }
+          }
+        ]
+      },
+      resultOpt: true,
+      span: {
+        length: 10,
+        start: 15
+      },
+      statements: []
+    },
+    resultOpt: true,
+    resultType: #core.flan.ast.VoidType@1 {
+      span: {
+        length: 4,
+        start: 10
+      }
+    },
+    span: {
+      length: 24,
+      start: 1
+    }
+  },
+  span: {
+    length: 24,
+    path: "program",
+    start: 1
+  }
+}
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.IsVoid@1 { expr: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VoidType@1 {}, expr: #core.flan.ast.Block@1 { statements: [] } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }'
+true
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.IsVoid@1 { expr: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VoidType@1 {}, expr: #core.flan.ast.Block@1 { breaker: @"break return", resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [] } }] } } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }'
+true
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VoidType@1 {}, expr: #core.flan.ast.Literal@1 { value: 1 } } }'
+--
+stderr:
+program: At `body.expr`: Cannot give a result in this function.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VoidType@1 {}, expr: #core.flan.ast.Block@1 { statements: [], result: #core.flan.ast.Literal@1 { value: 1 } } } }'
+--
+stderr:
+program: At `body.expr.result`: Cannot give a result in this function.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VoidType@1 {}, expr: #core.flan.ast.Block@1 { breaker: @"break return", statements: [], result: #core.flan.ast.Block@1 { statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 1 }] } }] } } } }'
+--
+stderr:
+program: At `body.expr.result.statements[0]`: Cannot return a value from this function.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, type: #core.flan.ast.VoidType@1 {} }], expr: #core.flan.ast.VarRef@1 { name: @x } } }'
+--
+stderr:
+program: At `body.args[0].type`: Expected a `VarRef`; got a `VoidType`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VoidType@1 {}, expr: #core.flan.ast.Block@1 { statements: [] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } } } }'
+--
+stderr:
+program: At `body.instanceConstructor.resultType`: Expected no such field (a constructor has no result type); got a value of class `Pickle`.
+--
+exit 1

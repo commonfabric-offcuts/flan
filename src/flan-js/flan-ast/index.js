@@ -32,4 +32,5 @@ export { UnusedBindings } from '#x/UnusedBindings';
 export { VarDef } from '#x/VarDef';
 export { VarRef } from '#x/VarRef';
 export { VarSet } from '#x/VarSet';
+export { VoidType } from '#x/VoidType';
 export { VoidWrangler } from '#x/VoidWrangler';

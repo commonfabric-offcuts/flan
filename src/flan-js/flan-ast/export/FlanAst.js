@@ -22,6 +22,7 @@ import { Try } from '#x/Try';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
+import { VoidType } from '#x/VoidType';
 import { VoidWrangler } from '#x/VoidWrangler';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
@@ -381,6 +382,10 @@ export class FlanAst {
 
       case 'varRef': {
         return VarRef.of(node.name, span);
+      }
+
+      case 'voidType': {
+        return VoidType.of(span);
       }
 
       case 'voidWrangler': {

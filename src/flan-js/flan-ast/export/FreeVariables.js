@@ -24,12 +24,13 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/ClassVar').ClassVar} ClassVar */
 /** @typedef {import('#x/VarDef').VarDef} VarDef */
 /** @typedef {import('#x/VarSet').VarSet} VarSet */
+/** @typedef {import('#x/VoidType').VoidType} VoidType */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
  * @typedef {Arg|Block|Call|Class|ClassVar|FlanFunction|If|Import|Intrinsics
  *   |IsVoid|Literal|Loop|Message|Program|StaticRef|Super
- *   |SuperConstruct|Throw|Try|VarDef|VarRef|VarSet|VoidWrangler}
+ *   |SuperConstruct|Throw|Try|VarDef|VarRef|VarSet|VoidType|VoidWrangler}
  *   FlanNode
  * A node of a parsed program or expression.
  */
@@ -315,6 +316,10 @@ export class FreeVariables {
         if (!this.#variables.has(node.name)) {
           this.#variables.set(node.name, VarRef.of(node.name, node.span));
         }
+        break;
+      }
+
+      case 'voidType': {
         break;
       }
 

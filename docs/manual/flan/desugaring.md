@@ -294,10 +294,13 @@ argument-count or missing-keyword error); nothing wraps or relabels it.
 ## Result types
 
 A [result type](./functions.md#result-types) stays on its
-[`Function`](./ast/FunctionAst.md) node as `resultType` (a `VarRef`) rather
-than being rewritten away at parse time. On each call, it behaves as if the
-body (including the `return` breaker block, when the body uses `return`) were
-evaluated to a result and then checked once before returning:
+[`Function`](./ast/FunctionAst.md) node as `resultType` (a `VarRef` or a
+[`VoidType`](./ast/VoidTypeAst.md)) rather than being rewritten away at parse
+time.
+
+For a `VarRef` result type, each call behaves as if the body (including the
+`return` breaker block, when the body uses `return`) were evaluated to a
+result and then checked once before returning:
 
 ```scala
 fn f(x) :: Int { body }   means
@@ -316,6 +319,12 @@ function expression's own name. Producing `void` fails with ``Cannot return
 failed check throws whatever <code><i>Type</i>.assertAccepts(<i>r</i>)</code>
 throws, located at the result type annotation inside the function (nothing
 wraps or relabels it). Throws and outer named `break`s bypass the check.
+
+For `:: void` (`VoidType`), all rules are enforced at parse time (and when
+reading AST data): the body cannot have a result expression or a `return` with
+an expression. Because no value can ever leave the function, translation adds
+nothing -- a `:: void` function translates exactly as one with no result type,
+with no runtime check and no extra cost.
 
 ## Errors
 

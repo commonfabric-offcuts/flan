@@ -277,8 +277,8 @@ In what order the pieces of an object's initialization run, and what the
 constructor's code may use, are on the
 [initialization](./initialization.md#instance-initialization) page. The
 constructor has no `return`, takes no
-[result type](./functions.md#result-types), and gives no value: `new` gives
-the object.
+[result type](./functions.md#result-types) (including `:: void`), and gives no
+value: `new` gives the object.
 
 ### Readiness
 
@@ -291,8 +291,9 @@ value is ready. The rules, and why the error is not catchable, are on the
 ## Methods
 
 A public method, <code>public <i>name</i>(<i>args</i>) <i>body</i></code> (or
-with a [result type](./functions.md#result-types), <code>:: <i>Type</i></code>,
-before the body), is what the class's objects answer to by name: `p.plus(q)`
+with a [result type](./functions.md#result-types), <code>:: <i>Type</i></code>
+or `:: void`, before the body), is what the class's objects answer to by name:
+`p.plus(q)`
 calls `p`'s `plus`. Its arguments, result type, and body are a function's (as
 are those of getters, operator methods, `final` methods, static methods, and
 helper functions); in its body, the object's instance variables and helper

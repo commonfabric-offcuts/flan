@@ -159,11 +159,12 @@ of its own.
     String }`, `#core.flan.ast.If@1 { test :: ExpressionAst, then ::
     ExpressionAst, else? :: ExpressionAst }`. `::` reads as "such that", and
     is distinct from the `:` of TypeScript and of Flan's own records and
-    keyword arguments. On function arguments and results, `::` with a single
-    type name is Flan syntax (see
+    keyword arguments. On function arguments, `::` with a single type name is
+    Flan syntax, and on function results, `::` with a single type name or
+    `:: void` is Flan syntax (see
     [argument types](../manual/flan/functions.md#argument-types) and
     [result types](../manual/flan/functions.md#result-types)); compound types
-    and shape fields remain documentation notation.
+    (including `T | void`) and shape fields remain documentation notation.
   * A method's or function's result is written after its arguments, `) ::
     Type`, and a rest argument as an array: `.append(...items :: [...Any])
     :: Array`. A getter is `.length :: Int`. A keyword argument is written
@@ -174,9 +175,10 @@ of its own.
     `opt? :: true`, `@light | @dark`.
   * `x | y` is a union, either type, as in TypeScript: `width? :: Int |
     @none`. A result which may be `void` is written `:: T | void`, as in
-    `.locate(item :: Any, from: ?from :: Int) :: Int | void`, and one which
-    always produces `void`, a method called for its effect, is written `::
-    void`: `.forEach(function :: Callable) :: void`. Every signature states
+    `.locate(item :: Any, from: ?from :: Int) :: Int | void` (documentation
+    notation), and one which always produces `void`, a method called for its
+    effect, is written `:: void` (Flan syntax on results):
+    `.forEach(function :: Callable) :: void`. Every signature states
     its result. Parentheses group a union within an array: `[...(Symbol |
     String)]`.
   * A type may be given a name, capitalized as a class is, by a declaration

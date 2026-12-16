@@ -252,14 +252,14 @@ const r = fn self(x) :: from { return x }
         name: (identifier)
         type: (type_annotation
           type: (identifier))))
-    result_type: (type_annotation
+    result_type: (result_type_annotation
       type: (identifier))
     body: (result
       (identifier)))
   (function_declaration
     name: (identifier)
     args: (arg_decls)
-    result_type: (type_annotation
+    result_type: (result_type_annotation
       type: (ident_form
         name: (quoted_name
           (string_content))))
@@ -273,7 +273,7 @@ const r = fn self(x) :: from { return x }
       args: (arg_decls
         (positional_arg_decl
           name: (identifier)))
-      result_type: (type_annotation
+      result_type: (result_type_annotation
         type: (identifier))
       body: (result
         (identifier))))
@@ -284,10 +284,58 @@ const r = fn self(x) :: from { return x }
       args: (arg_decls
         (positional_arg_decl
           name: (identifier)))
-      result_type: (type_annotation
+      result_type: (result_type_annotation
         type: (contextual_identifier))
       body: (block
         (expression_statement
           (return_expression
             value: (result
               (identifier))))))))
+
+==================
+Void result type annotations
+==================
+
+fn f() :: void {}
+fn g(x :: Int) :: void { return }
+const h = fn () :: void {}
+const r = fn self() :: void { return }
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    args: (arg_decls)
+    result_type: (result_type_annotation
+      type: (void_type))
+    body: (block))
+  (function_declaration
+    name: (identifier)
+    args: (arg_decls
+      (positional_arg_decl
+        name: (identifier)
+        type: (type_annotation
+          type: (identifier))))
+    result_type: (result_type_annotation
+      type: (void_type))
+    body: (block
+      (expression_statement
+        (return_expression))))
+  (variable_declaration
+    name: (identifier)
+    value: (function_expression
+      args: (arg_decls)
+      result_type: (result_type_annotation
+        type: (void_type))
+      body: (block)))
+  (variable_declaration
+    name: (identifier)
+    value: (function_expression
+      name: (identifier)
+      args: (arg_decls)
+      result_type: (result_type_annotation
+        type: (void_type))
+      body: (block
+        (expression_statement
+          (return_expression))))))

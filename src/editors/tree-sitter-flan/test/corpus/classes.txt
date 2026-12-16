@@ -133,7 +133,7 @@ class Box {
           (quoted_name
             (string_content)))
         args: (arg_decls)
-        result_type: (type_annotation
+        result_type: (result_type_annotation
           type: (identifier))
         body: (result
           (int_literal)))
@@ -146,7 +146,7 @@ class Box {
             name: (identifier)
             type: (type_annotation
               type: (identifier))))
-        result_type: (type_annotation
+        result_type: (result_type_annotation
           type: (identifier))
         body: (result
           (identifier)))
@@ -158,22 +158,83 @@ class Box {
             name: (identifier)
             type: (type_annotation
               type: (identifier))))
-        result_type: (type_annotation
+        result_type: (result_type_annotation
           type: (identifier))
         body: (result
           (identifier)))
       (helper_function_declaration
         name: (identifier)
         args: (arg_decls)
-        result_type: (type_annotation
+        result_type: (result_type_annotation
           type: (identifier))
         body: (result
           (int_literal)))
       (helper_function_declaration
         name: (identifier)
         args: (arg_decls)
-        result_type: (type_annotation
+        result_type: (result_type_annotation
           type: (identifier))
         body: (result
           (string
             (string_content)))))))
+
+==================
+Class members with void result types
+==================
+
+class Sink {
+  public log(x :: String) :: void {}
+  final public "op !="() :: void { return }
+  static public reset() :: void {}
+  fn helper() :: void {}
+  static fn sHelper() :: void { return }
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (method_declaration
+        name: (member_name
+          (member_identifier))
+        args: (arg_decls
+          (positional_arg_decl
+            name: (identifier)
+            type: (type_annotation
+              type: (identifier))))
+        result_type: (result_type_annotation
+          type: (void_type))
+        body: (block))
+      (method_declaration
+        name: (member_name
+          (quoted_name
+            (string_content)))
+        args: (arg_decls)
+        result_type: (result_type_annotation
+          type: (void_type))
+        body: (block
+          (expression_statement
+            (return_expression))))
+      (method_declaration
+        name: (member_name
+          (member_identifier))
+        args: (arg_decls)
+        result_type: (result_type_annotation
+          type: (void_type))
+        body: (block))
+      (helper_function_declaration
+        name: (identifier)
+        args: (arg_decls)
+        result_type: (result_type_annotation
+          type: (void_type))
+        body: (block))
+      (helper_function_declaration
+        name: (identifier)
+        args: (arg_decls)
+        result_type: (result_type_annotation
+          type: (void_type))
+        body: (block
+          (expression_statement
+            (return_expression)))))))

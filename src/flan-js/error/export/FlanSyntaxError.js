@@ -684,6 +684,44 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A result expression (`=> ...`, either as the arrow body or as the body
+   * block's final `=>`) in a function declared `:: void`.
+   *
+   * @param {object} location Where the `=>` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static resultInVoidFunction(location) {
+    return new FlanSyntaxError(
+      'Cannot give a result in this function.', location);
+  }
+
+  /**
+   * A `return` with a value (including `return ?x` or `return ?void`) in a
+   * function declared `:: void`.
+   *
+   * @param {object} location Where the `return` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static returnValueInVoidFunction(location) {
+    return new FlanSyntaxError(
+      'Cannot return a value from this function.', location);
+  }
+
+  /**
+   * `:: void` written on an argument declaration, where only a type predicate
+   * name is allowed (`?` marks an optional argument).
+   *
+   * @param {object} location Where `void` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static voidArgType(location) {
+    return new FlanSyntaxError(
+      'Cannot use `void` as an argument type: write `?` for an optional '
+      + 'argument.',
+      location);
+  }
+
+  /**
    * A `return` in a static block of a class's body, which would leave the
    * class's static constructor early.
    *

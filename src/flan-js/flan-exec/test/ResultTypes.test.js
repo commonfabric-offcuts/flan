@@ -3,7 +3,7 @@ import { FabricInt } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import {
   Block, Class, FlanAst, FreeVariables, Function as FunctionNode, Import,
-  Literal, Program, VarRef
+  Literal, Program, VarRef, VoidType
 } from '@this/flan-ast';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -517,7 +517,8 @@ describe('result type annotations', () => {
     const body      = /** @type {Block} */ (unusedAst.body);
     const fn        = /** @type {FunctionNode} */ (body.funcs[0]);
 
-    expect(fn.resultType?.name).toBe('Int');
+    expect(fn.resultType?.kind).toBe('varRef');
+    expect(/** @type {VarRef} */ (fn.resultType).name).toBe('Int');
     expect(fn.unused).toBe(true);
 
     // `FreeVariables` includes outer `T` even when shadowed by an arg.
@@ -557,5 +558,179 @@ describe('result type annotations', () => {
     ['line break after `::`', 'fn f() ::\nInt => 1']
   ])('rejects invalid syntax: %s', (label_unused, text) => {
     expect(() => FlanParser.parseProgram(text)).toThrow(FlanSyntaxError);
+  });
+});
+
+describe('`:: void` result types', () => {
+  test('accepts every function, method, helper, getter, and operator form', () => {
+    const result = runProgram(`
+      let log = []
+      fn record(v) :: void {
+        if (v == 0) { return }
+        log = [...log, v]
+      }
+      const anon = fn (v) :: void { log = [...log, v] }
+      const named = fn rec(n :: Int) :: void {
+        if (n <= 0) { return }
+        log = [...log, n]
+        rec(n - 1)
+      }
+      fn empty() :: void {}
+      class Sink {
+        let items = []
+        fn add(v) :: void { items = [...items, v] }
+        static fn sAdd(v) :: void { log = [...log, v] }
+        public push(v) :: void { add(v) }
+        final public push2(v) :: void {
+          if (v < 0) { return }
+          add(v)
+        }
+        public "get ping"() :: void { add(@ping) }
+        public "op !"( ) :: void { add(@bang) }
+        static public note(v) :: void { sAdd(v) }
+        static final public note2(v) :: void { sAdd(v) }
+        public "get items"() => items
+      }
+      const s = new Sink()
+      const r1 = record(0)?
+      const r2 = record(1)?
+      const r3 = empty()?
+      anon(2)
+      named(2)
+      s.push(10)
+      s.push2(-1)
+      s.push2(20)
+      const r4 = s.ping?
+      const r5 = (!s)?
+      Sink.note(3)
+      Sink.note2(4)
+      => [r1, r2, r3, r4, r5, log, s.items]
+    `);
+
+    expect(Fval1Stringifier.stringify(result, Fval1Stringifier.COMPACT)).toBe(
+      '[false,false,false,false,false,[1,2,2,1,3,4],[10,20,@ping,@bang]]');
+  });
+
+  test('allows nested functions and local value blocks inside `:: void`', () => {
+    const result = runProgram(`
+      let out = 0
+      fn outer(flag) :: void {
+        const picked = if (flag) { => 10 } else { => 20 }
+        fn inner(x) {
+          if (x > 0) { return x * 2 }
+          => 0
+        }
+        const arrow = fn (x) => x + 1
+        out = inner(picked) + arrow(1)
+        return
+      }
+      fn typedOuter() :: Int {
+        fn innerVoid() :: void { return }
+        innerVoid()
+        => 7
+      }
+      outer(true)
+      => [out, typedOuter()]
+    `);
+
+    expect(Fval1Stringifier.stringify(result, Fval1Stringifier.COMPACT))
+      .toBe('[22,7]');
+  });
+
+  test('rejects arrow bodies and final `=>` in `:: void` functions', () => {
+    const msg = 'Cannot give a result in this function.';
+
+    for (const src of [
+      'fn f() :: void => 1',
+      'fn f(?x) :: void => ?x',
+      'fn f() :: void => void',
+      'fn f() :: void => ?void',
+      'const f = fn () :: void => 1',
+      'fn f() :: void { => 1 }',
+      'fn f(?x) :: void { => ?x }',
+      'fn f() :: void { => void }',
+      'fn f() :: void { => ?void }',
+      'fn f() :: void { const x = 1; => x }',
+      'fn f() :: void { const a = 1; a.toString(); const b = 2; => b }',
+      'class C { public m() :: void => 1 }',
+      'class C { public m() :: void { => 1 } }'
+    ]) {
+      expect(() => FlanParser.parseProgram(src)).toThrow(msg);
+    }
+  });
+
+  test('rejects `return` with any expression in `:: void` functions', () => {
+    const msg = 'Cannot return a value from this function.';
+
+    for (const src of [
+      'fn f() :: void { return 1 }',
+      'fn f(?x) :: void { return ?x }',
+      'fn f() :: void { return void }',
+      'fn f() :: void { return ?void }',
+      'fn f(c) :: void { if (c) { return 1 } }',
+      'fn f() :: void { while (true) { return 1 } }',
+      'class C { public m() :: void { return 1 } }'
+    ]) {
+      expect(() => FlanParser.parseProgram(src)).toThrow(msg);
+    }
+  });
+
+  test('rejects `:: void` on constructors and arguments', () => {
+    expect(() => FlanParser.parseProgram(
+      'class C { constructor() :: void {} }'
+    )).toThrow('Cannot put a result type on a constructor.');
+
+    const argMsg = 'Cannot use `void` as an argument type: write `?` for an '
+      + 'optional argument.';
+
+    for (const src of [
+      'fn f(x :: void) {}',
+      'fn f(?x :: void) {}',
+      'fn f(...xs :: void) {}',
+      'fn f(k: v :: void) {}',
+      'fn f(- :: void) {}',
+      'fn f(...: kws :: void) {}'
+    ]) {
+      expect(() => FlanParser.parseProgram(src)).toThrow(argMsg);
+    }
+  });
+
+  test('round-trips `VoidType` in AST, preserves docs/`unused`, and runs without `resultOpt`', () => {
+    const ast = FlanParser.parseProgram(
+      '---\nEffect.\n---\nunused fn f() :: void { return }\n=> 1',
+      'p', { docs: true });
+    const text  = Fval1Stringifier.stringify(ast, Fval1Stringifier.COMPACT);
+    const round = FlanAst.programFromValue(Fval1Parser.parseOne(text));
+
+    expect(round.equals(ast)).toBe(true);
+
+    const body = /** @type {Block} */ (round.body);
+    const fn   = /** @type {FunctionNode} */ (body.funcs[0]);
+
+    expect(fn.resultType).toBeInstanceOf(VoidType);
+    expect(fn.resultType?.kind).toBe('voidType');
+    expect(fn.doc).toBe('Effect.\n');
+    expect(fn.unused).toBe(true);
+    expect(FreeVariables.of(fn)).toEqual([]);
+
+    // Hand-built `:: void` AST without `resultOpt: true` still executes and
+    // produces `void` without error.
+    const vat    = new Vat(ImportSources.CORE);
+    const bareFn = FunctionNode.of('f', [], Block.of([], null), null, null,
+      false, false, VoidType.of());
+    const prog   = Program.of([],
+      Block.of([], FlanParser.parseExpression('f()'), null, null, [],
+        [bareFn], true));
+
+    expect(vat.prepareProgram(prog).evaluateElseNull(vat.globalEnvironment))
+      .toBeNull();
+
+    // `VoidType` on a top-level program's `Function` is rejected.
+    const topParsed = FlanParser.parseTopLevelProgram('1', 'p');
+    const topFunc   = /** @type {FunctionNode} */ (topParsed.body);
+    const topTyped  = Program.of([], FunctionNode.of(null, topFunc.args,
+      topFunc.expr, null, null, true, false, VoidType.of()));
+
+    expect(() => vat.prepareTopLevelProgram(topTyped)).toThrow(FlanArgError);
   });
 });
