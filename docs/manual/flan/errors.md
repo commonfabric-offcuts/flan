@@ -1637,19 +1637,15 @@ value of a variable not declared with `?`.``
 
 #### NotAccepted
 
-Problem: `core.problem.NotAccepted@1 { predicate :: Symbol, className :: Symbol,
-parameter? :: Symbol }`.
+Problem: `core.problem.NotAccepted@1 { predicate :: Symbol, className :: Symbol
+}`.
 
 * ``The value must be accepted by `<predicate>`; got a value of class
   `<className>`.``
-* ``Parameter `<parameter>` must be accepted by `<predicate>`; got a value of
-  class `<className>`.``
 
 A type predicate's `assertAccepts()` given an item it does not accept (see
-[classes](../runtime/class.md#methods)), or a [parameter
-type](./functions.md#parameter-types) check whose argument its predicate does
-not accept: _predicate_ is the predicate's name (for a class, the class's name),
-and _parameter_, when present, is the parameter's name.
+[classes](../runtime/class.md#methods)): _predicate_ is the predicate's name,
+for a class the class's name.
 
 #### NotCallable
 

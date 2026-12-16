@@ -532,13 +532,9 @@ export class Translator {
    * @param {LexicalScope} outerScope The enclosing lexical scope.
    * @param {boolean} bindSelf Whether this is a standalone function expression
    *   that lazily binds its own name (`node.ownName`) if referenced.
-   * @param {?ReadonlyMap<string, string>} [paramDisplayNames] Optional map from
-   *   a renamed constructor parameter's AST name to the written name it came
-   *   from (see {@link Class.renamedParamOriginals}).
    * @returns {FunctionExec} The translation.
    */
-  #translateFunction(node, path, outerScope, bindSelf,
-      paramDisplayNames = null) {
+  #translateFunction(node, path, outerScope, bindSelf) {
     const span    = Translator.#spanOf(node, path);
     const inner   = span?.path ?? path;
     const fnScope = new LexicalScope(
@@ -562,7 +558,13 @@ export class Translator {
     const paramChecks        = [];
 
     for (const p of node.params) {
-      const slot = (p.name === null) ? -1 : fnScope.declareLocal(p.name);
+      let slot = -1;
+
+      if (p.name !== null) {
+        slot = fnScope.declareLocal(p.name);
+      } else if (p.type !== null) {
+        slot = fnScope.allocateAnonymousSlot();
+      }
 
       if (p.type !== null) {
         const typeSpan = Translator.#spanOf(p.type, inner);
@@ -572,14 +574,7 @@ export class Translator {
             /** @type {BaseFabricValue} */ (slotRef.value), typeSpan)
           : new VarRefExec(p.type, slotRef, typeSpan);
 
-        paramChecks.push({
-          name: /** @type {string} */ (
-            p.key
-              ?? paramDisplayNames?.get(/** @type {string} */ (p.name))
-              ?? p.name),
-          slot,
-          type: typeExec
-        });
+        paramChecks.push({ slot, type: typeExec });
       }
 
       switch (p.paramKind) {
@@ -1081,11 +1076,7 @@ export class Translator {
         superSpan: Translator.#spanOf(simple.call, path)
       };
     } else {
-      const ctorDisplayNames = Class.renamedParamOriginals(
-        ctor, node.instanceVars);
-
-      construct = this.#translateFunction(ctor, path, instanceScope, false,
-        ctorDisplayNames);
+      construct = this.#translateFunction(ctor, path, instanceScope, false);
     }
 
     const methods = node.instanceMethods.map((m) =>

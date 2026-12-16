@@ -1,9 +1,9 @@
 #
-# Parameter type annotations: a named parameter of any kind may be followed by
-# `::` and a bare `name` naming a type predicate (any class, or any value with
-# `.assertAccepts()`). On each call, after arguments are bound and before the
-# body runs, each annotated parameter is checked in parameter order via
-# `T.assertAccepts(value)`, skipping omitted optional parameters. Type names
+# Parameter type annotations: any parameter (a placeholder included) may be
+# followed by `::` and a bare `name` naming a type predicate (any class, or any
+# value with `.assertAccepts()`). On each call, after arguments are bound and
+# before the body runs, each annotated parameter is checked in parameter order
+# via `T.assertAccepts(value)`, skipping omitted optional parameters. Type names
 # resolve in the scope around the function, not among its own parameters or a
 # function expression's own name.
 #
@@ -21,7 +21,7 @@ $ fvi --no-read --write-format=compact 'fn f(a :: Int, ?b :: String, ...xs :: Ar
 [1,"hi",[2,3],4,"ok",{extra:true}]
 --
 stderr:
-program:1:226-232: Parameter `b` must be accepted by `String`; got a value of class `Int`.
+program:1:226-232: The value must be accepted by `String`; got a value of class `Int`.
 --
 exit 1
 
@@ -29,14 +29,14 @@ $ fvi --no-read --write-format=compact 'fn f(a :: Int, :from :: Int, from2: v ::
 [1,2,"ok"]
 --
 stderr:
-program:1:95-123: Parameter `from` must be accepted by `Int`; got a value of class `String`.
+program:1:95-123: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact 'fn f(from: start :: Int) => start; f(from: "bad")'
 --
 stderr:
-program:1:36-49: Parameter `from` must be accepted by `Int`; got a value of class `String`.
+program:1:36-49: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -44,7 +44,7 @@ $ fvi --no-read --write-format=compact 'fn f(unused x :: Int) => @ok; f(1); f("b
 @ok
 --
 stderr:
-program:1:37-44: Parameter `x` must be accepted by `Int`; got a value of class `String`.
+program:1:37-44: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -67,20 +67,19 @@ $ fvi --no-read --write-format=compact 'fn f(x::Int, :y::String) => [x, y, x :==
 --
 
 #
-# Parameter order: the first failing annotated parameter is reported, and
-# `NotAccepted` carries the `parameter` field alongside `predicate` and
-# `className`.
+# Parameter order: the first failing annotated parameter is checked first,
+# throwing `NotAccepted` with `{ predicate, className }`.
 #
 
 $ fvi --no-read --write-format=compact 'fn f(a :: Int, b :: String) => [a, b]; try { => f("no", 1) } catch (e) { => e.problem }; try { => f(1, 2) } catch (e) { => e.problem }'
-#core.problem.NotAccepted@1{className:@String,parameter:@a,predicate:@Int}
-#core.problem.NotAccepted@1{className:@Int,parameter:@b,predicate:@String}
+#core.problem.NotAccepted@1{className:@String,predicate:@Int}
+#core.problem.NotAccepted@1{className:@Int,predicate:@String}
 --
 
 #
 # User-defined type predicates: on rest, keyword rest, and positional
 # parameters. Errors thrown by a user predicate's `.assertAccepts()` pass
-# through unchanged (without adding `parameter`).
+# through unchanged.
 #
 
 predicates.flan:
@@ -143,7 +142,7 @@ $ fvi --no-read --write-format=compact 'const T = Int; fn f(T, x :: T) => [T, x]
 ["param",42]
 --
 stderr:
-program:1:59-75: Parameter `x` must be accepted by `Int`; got a value of class `String`.
+program:1:59-75: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -151,7 +150,7 @@ $ fvi --no-read --write-format=compact 'const T = Int; const g = fn T(x :: T) =>
 [@T,7]
 --
 stderr:
-program:1:61-68: Parameter `x` must be accepted by `Int`; got a value of class `String`.
+program:1:61-68: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -160,7 +159,7 @@ $ fvi --no-read --write-format=compact 'let T = Int; fn f(x :: T) => x; f(1); T 
 "ok"
 --
 stderr:
-program:1:60-63: Parameter `x` must be accepted by `String`; got a value of class `Int`.
+program:1:60-63: The value must be accepted by `String`; got a value of class `Int`.
 --
 exit 1
 
@@ -175,7 +174,7 @@ $ fvi --no-read --write-format=compact 'fn make() { let T = Int; fn f(x :: T) =>
 "ok"
 --
 stderr:
-program:1:92-95: Parameter `x` must be accepted by `String`; got a value of class `Int`.
+program:1:92-95: The value must be accepted by `String`; got a value of class `Int`.
 --
 exit 1
 
@@ -204,7 +203,7 @@ const b = Box.of(3)
 --
 
 $ fvi --no-read --write-format=compact --load-from=box.flan
-[3,7,#core.problem.NotAccepted@1{className:@String,parameter:@value,predicate:@Int},#core.problem.NotAccepted@1{className:@String,parameter:@n,predicate:@Int},#core.problem.NotAccepted@1{className:@String,parameter:@v,predicate:@Int},#core.problem.NotAccepted@1{className:@String,parameter:@delta,predicate:@Int}]
+[3,7,#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int}]
 --
 
 #
@@ -263,8 +262,8 @@ program:1:48-51: Cannot call `.assertAccepts()` on a value of class `Int`.
 exit 1
 
 #
-# AST representation: `Param` keeps `type` as a `VarRef`, and `fval1:` ASTs
-# execute and validate `type` (rejecting non-`VarRef`, typed placeholders, and
+# AST representation: `Param` keeps `type` as a `VarRef` (on placeholders too),
+# and `fval1:` ASTs execute and validate `type` (rejecting non-`VarRef` and
 # typed `catchParam`).
 #
 
@@ -380,7 +379,7 @@ $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { t
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 { kind: @required, name: @x, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.VarRef@1 { name: @x } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: "no" }] } } }'
 --
 stderr:
-Parameter `x` must be accepted by `Int`; got a value of class `String`.
+The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -391,10 +390,14 @@ program: At `body.params[0].type`: Expected a `VarRef`; got a `Literal`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 { kind: @required, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.Literal@1 { value: 1 } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 { kind: @required, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.Literal@1 { value: 1 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 7 }] } } }'
+1
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 { kind: @required, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.Literal@1 { value: 1 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: "no" }] } } }'
 --
 stderr:
-program: At `body.params[0].type`: Expected no such field (only a named `Param` has a type); got a value of class `Pickle`.
+The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -406,51 +409,70 @@ program: At `body.catchParam.type`: Expected no such field (a `catch` parameter 
 exit 1
 
 #
-# Syntax errors: placeholders, `catch`, result types, declarations, compound
-# types, namespace references, literals, and missing types.
+# Typed placeholders: every placeholder form takes `:: Name`, checking the
+# argument without binding it.
 #
 
-$ fvi --no-read 'fn f(- :: Int) => 1'
+$ fvi --no-read --write-format=compact 'fn f(- :: Int) => @ok; f(1); try { => f("no") } catch (e) { => e.problem }; f("no")'
+@ok
+#core.problem.NotAccepted@1{className:@String,predicate:@Int}
 --
 stderr:
-program:1:8: Unexpected token `::`; expected `,` or `)`.
+program:1:77-83: The value must be accepted by `Int`; got a value of class `String`.
 --
-exit 2
+exit 1
 
-$ fvi --no-read 'fn f(?- :: Int) => 1'
+$ fvi --no-read --write-format=compact 'fn f(?- :: Int) => @ok; f(); f(?void); f(1); f("no")'
+@ok
+@ok
+@ok
 --
 stderr:
-program:1:9: Unexpected token `::`; expected `,` or `)`.
+program:1:46-52: The value must be accepted by `Int`; got a value of class `String`.
 --
-exit 2
+exit 1
 
-$ fvi --no-read 'fn f(...- :: Any) => 1'
+$ fvi --no-read --write-format=compact 'fn ok(...- :: Array) => @ok; ok(); ok(1, 2); fn bad(...- :: Int) => @ok; bad(1)'
+@ok
+@ok
 --
 stderr:
-program:1:11: Unexpected token `::`; expected `,` or `)`.
+program:1:74-79: The value must be accepted by `Int`; got a value of class `Array`.
 --
-exit 2
+exit 1
 
-$ fvi --no-read 'fn f(k: - :: Int) => 1'
+$ fvi --no-read --write-format=compact 'fn f(k: - :: Int) => @ok; f(k: 1); try { => f(k: "no") } catch (e) { => e.problem }; f(k: "no")'
+@ok
+#core.problem.NotAccepted@1{className:@String,predicate:@Int}
 --
 stderr:
-program:1:11: Unexpected token `::`; expected `,` or `)`.
+program:1:86-95: The value must be accepted by `Int`; got a value of class `String`.
 --
-exit 2
+exit 1
 
-$ fvi --no-read 'fn f(k: ?- :: Int) => 1'
+$ fvi --no-read --write-format=compact 'fn f(k: ?- :: Int) => @ok; f(); f(k: ?void); f(k: 1); f(k: "no")'
+@ok
+@ok
+@ok
 --
 stderr:
-program:1:12: Unexpected token `::`; expected `,` or `)`.
+program:1:55-64: The value must be accepted by `Int`; got a value of class `String`.
 --
-exit 2
+exit 1
 
-$ fvi --no-read 'fn f(...: - :: Any) => 1'
+$ fvi --no-read --write-format=compact 'fn ok(...: - :: Record) => @ok; ok(); ok(a: 1); fn bad(...: - :: Int) => @ok; bad(a: 1)'
+@ok
+@ok
 --
 stderr:
-program:1:13: Unexpected token `::`; expected `,` or `)`.
+program:1:79-87: The value must be accepted by `Int`; got a value of class `Record`.
 --
-exit 2
+exit 1
+
+#
+# Syntax errors: `catch`, result types, declarations, compound types, namespace
+# references, literals, and missing types.
+#
 
 $ fvi --no-read 'try { 1 } catch (e :: Error) { 2 }'
 --

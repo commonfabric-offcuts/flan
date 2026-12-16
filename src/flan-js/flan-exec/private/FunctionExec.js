@@ -18,12 +18,10 @@ import { MethodCaller } from '#p/MethodCaller';
  * for a placeholder), and whether a call may omit it.
  */
 /**
- * @typedef {{ name: string, slot: number, type: ExpressionExec }}
- *   ParamTypeCheck
- * A parameter's type annotation check: the parameter's name for `NotAccepted`
- * (its keyword for a keyword parameter, otherwise its binding name), its local
- * slot index in the activation frame, and the translated type predicate
- * reference (resolved in the scope around the function).
+ * @typedef {{ slot: number, type: ExpressionExec }} ParamTypeCheck
+ * A parameter's type annotation check: its local slot index in the activation
+ * frame and the translated type predicate reference (resolved in the scope
+ * around the function).
  */
 /**
  * @typedef {{
@@ -517,13 +515,12 @@ export class FunctionExec {
       }
 
       // Fast path for a class (built-in or user-defined): `Class.assertAccepts`
-      // cannot be overridden, so `isInstance` agrees with `assertAccepts`. Only
-      // the error this check creates itself carries `parameter`; errors thrown
-      // by any other predicate's `assertAccepts` pass through unchanged.
+      // cannot be overridden, so `isInstance` agrees with `assertAccepts` and
+      // throws the same `NotAccepted` error directly.
       if (predicate instanceof FabricClass) {
         if (!predicate.isInstance(value)) {
           throw FlanRuntimeError.notAccepted(
-            predicate.classNameString, value.className, check.name);
+            predicate.classNameString, value.className);
         }
         continue;
       }

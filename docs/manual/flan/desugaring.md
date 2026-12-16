@@ -287,11 +287,9 @@ fn f(x, ?y) {
 }
 ```
 
-When _Type_ is a class and does not accept the value, the check itself throws a
-`NotAccepted` problem carrying `parameter` (the parameter's name, or its
-keyword for a keyword parameter) and located at the call site, like an
-argument-count or missing-keyword error. An error thrown by any other
-predicate's `.assertAccepts()` passes through unchanged.
+A failed check throws whatever <code><i>Type</i>.assertAccepts(<i>param</i>)</code>
+throws (for a class, `NotAccepted`, located at the call site like an
+argument-count or missing-keyword error); nothing wraps or relabels it.
 
 ## Errors
 

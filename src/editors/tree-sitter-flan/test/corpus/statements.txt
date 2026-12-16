@@ -156,6 +156,7 @@ Parameter type annotations
 ==================
 
 fn f(a :: Int, unused ?b :: String, ...xs :: Any, from: ?start :: Int, :?label :: myPred, ...: kws :: #ident("My Rec")) => a
+fn g(- :: Int, ?- :: String, ...- :: Array, k: - :: Int, m: ?- :: String, ...: - :: Record) => 1
 
 ---
 
@@ -195,4 +196,39 @@ fn f(a :: Int, unused ?b :: String, ...xs :: Any, from: ?start :: Int, :?label :
             name: (quoted_name
               (string_content))))))
     body: (result
-      (identifier))))
+      (identifier)))
+  (function_declaration
+    name: (identifier)
+    parameters: (parameters
+      (positional_parameter
+        name: (placeholder)
+        type: (type_annotation
+          type: (identifier)))
+      (positional_parameter
+        optional: (optional_marker)
+        name: (placeholder)
+        type: (type_annotation
+          type: (identifier)))
+      (rest_parameter
+        name: (placeholder)
+        type: (type_annotation
+          type: (identifier)))
+      (keyword_parameter
+        keyword: (member_name
+          (member_identifier))
+        name: (placeholder)
+        type: (type_annotation
+          type: (identifier)))
+      (keyword_parameter
+        keyword: (member_name
+          (member_identifier))
+        optional: (optional_marker)
+        name: (placeholder)
+        type: (type_annotation
+          type: (identifier)))
+      (keyword_rest_parameter
+        name: (placeholder)
+        type: (type_annotation
+          type: (identifier))))
+    body: (result
+      (int_literal))))

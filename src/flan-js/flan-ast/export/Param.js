@@ -99,10 +99,9 @@ export class Param extends FabricPickle {
       throw FlanArgError.mustBe('name', 'string or null');
     } else if (!Param.#KINDS.has(paramKind)) {
       throw FlanArgError.mustBeOneOf('paramKind', [...Param.#KINDS]);
-    } else if ((name === null)
-        && ((type !== null) || (doc !== null) || unused)) {
+    } else if ((name === null) && ((doc !== null) || unused)) {
       throw FlanArgError.mustBe('name',
-        'a string for a typed, documented, or unused parameter');
+        'a string for a documented or unused parameter');
     } else if (isKeyword ? (typeof key !== 'string') : (key !== null)) {
       throw FlanArgError.mustBe('options.key',
         'a string for a keyword parameter, and `null` for any other');

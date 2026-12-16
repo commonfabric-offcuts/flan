@@ -56,6 +56,12 @@ describe('Param', () => {
 
     expect([p.name, p.paramKind, p.key]).toStrictEqual([null, kind, key]);
     expect(keysOf(p)).toEqual((key === null) ? ['kind'] : ['key', 'kind']);
+
+    const typed = Param.of(null, kind, { key, type: VarRef.of('Int') });
+
+    expect(typed.type).toBeInstanceOf(VarRef);
+    expect(keysOf(typed)).toEqual(
+      (key === null) ? ['kind', 'type'] : ['key', 'kind', 'type']);
   });
 
   test.each`
@@ -66,7 +72,6 @@ describe('Param', () => {
     ${'a positional one with a key'} | ${() => Param.of('x', 'opt', { key: 'k' })}
     ${'a doc which is no string'}    | ${() => Param.of('x', 'rest', { doc: /** @type {*} */ (1) })}
     ${'a type which is no VarRef'}   | ${() => Param.of('x', 'required', { type: /** @type {*} */ (Literal.of(/** @type {*} */ (null))) })}
-    ${'a typed placeholder'}         | ${() => Param.of(null, 'required', { type: VarRef.of('Int') })}
     ${'a documented placeholder'}    | ${() => Param.of(null, 'required', { doc: 'D.\n' })}
     ${'an unused placeholder'}       | ${() => Param.of(null, 'required', { unused: true })}
   `('rejects $what', ({ make }) => {

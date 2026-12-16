@@ -454,9 +454,9 @@ not), how it is written, and how a replay supplies a capability's results.
 ## Type annotations beyond bare parameter names
 
 Today [parameter types](./flan/functions.md#parameter-types) take a bare
-type-predicate name after `::` on a named parameter (`x :: Int`, `from: ?start
-:: Int`, `...xs :: Array`, `...: opts :: Record`). The rest of the manual's
-[type notation](../development/documentation-guidelines.md#form) is
+type-predicate name after `::` on a parameter (`x :: Int`, `- :: Int`, `from:
+?start :: Int`, `...xs :: Array`, `...: opts :: Record`). The rest of the
+manual's [type notation](../development/documentation-guidelines.md#form) is
 documentation notation, not Flan syntax:
 
 * **Type expressions**: literal types (`true`, `@light`), unions (`Int |
@@ -464,7 +464,7 @@ documentation notation, not Flan syntax:
   (`base.Int`), and other compound type-predicate expressions.
 * **Other positions**: function, method, and getter result types (`fn f(x ::
   Int) :: Int => x`), `const` and `let` declarations (`const x :: Int = 1`),
-  `catch` parameters, and placeholder parameters (`- :: Int`).
+  and `catch` parameters.
 
 The reason to build this in steps: checking a bare name on parameters exercises
 the [type-predicate protocol](./runtime/class.md#methods) and the AST

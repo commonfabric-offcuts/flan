@@ -969,15 +969,9 @@ export class AstReader {
         }
 
         // A `Param` with no name is a placeholder, which takes an argument
-        // and binds nothing: none typed, documented, or marked unused.
+        // and binds nothing: none documented or marked unused (it may still
+        // carry a `type`).
         const name = (get('name') === null) ? null : symbol('name');
-
-        if ((name === null) && (get('type') !== null)) {
-          throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('type')),
-            'no such field (only a named `Param` has a type)',
-            AstReader.#got(req('type')));
-        }
-
         const type = (get('type') === null)
           ? null
           : /** @type {VarRef} */ (AstReader.#node(req('type'), at('type'),

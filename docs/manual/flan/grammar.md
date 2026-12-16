@@ -105,14 +105,14 @@ throwExpr      ::= "throw" (expression | "{" expression ("," keywordArg)* "}")
 params         ::= positionals ("," keywordParam)* ("," keywordRest)?
                  | keywordParam ("," keywordParam)* ("," keywordRest)?
                  | keywordRest
-keywordRest    ::= "unused"? "..." ":" name paramType? | "..." ":" "-"
+keywordRest    ::= ("unused"? "..." ":" name | "..." ":" "-") paramType?
 positionals    ::= param ("," param)* ("," restParam)?
                  | restParam
-restParam      ::= "unused"? "..." name paramType? | "..." "-"
-param          ::= "unused"? "?"? name paramType? | "?"? "-"
-keywordParam   ::= "unused"? memberName ":" "?"? name paramType?
-                 | "unused"? ":" "?"? name paramType?
-                 | memberName ":" "?"? "-"
+restParam      ::= ("unused"? "..." name | "..." "-") paramType?
+param          ::= ("unused"? "?"? name | "?"? "-") paramType?
+keywordParam   ::= ("unused"? memberName ":" "?"? name
+                 | "unused"? ":" "?"? name
+                 | memberName ":" "?"? "-") paramType?
 paramType      ::= "::" name
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
@@ -254,7 +254,7 @@ and which are
 computed values is as the [expressions](./expressions.md#expressions) section
 states.
 
-A `paramType` gives a named parameter its
+A `paramType` gives a parameter its
 [parameter type](./functions.md#parameter-types); `::` is one token, tried
 ahead of `:`.
 

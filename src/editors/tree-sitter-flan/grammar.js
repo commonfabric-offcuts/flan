@@ -393,6 +393,7 @@ module.exports = grammar({
       seq(
         optional(field('optional', $.optional_marker)),
         field('name', $.placeholder),
+        optional(field('type', $.type_annotation)),
       ),
     ),
 
@@ -406,6 +407,7 @@ module.exports = grammar({
       seq(
         '...',
         field('name', $.placeholder),
+        optional(field('type', $.type_annotation)),
       ),
     ),
 
@@ -423,6 +425,7 @@ module.exports = grammar({
         ':',
         optional(field('optional', $.optional_marker)),
         field('name', $.placeholder),
+        optional(field('type', $.type_annotation)),
       ),
       prec(1, seq(
         optional('unused'),
@@ -445,6 +448,7 @@ module.exports = grammar({
         '...',
         ':',
         field('name', $.placeholder),
+        optional(field('type', $.type_annotation)),
       ),
     ),
 

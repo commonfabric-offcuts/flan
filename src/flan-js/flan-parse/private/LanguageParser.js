@@ -2862,9 +2862,7 @@ export class LanguageParser extends LanguageValueParser {
 
         const nameToken = this._prot_next();
         const restName  = this.#paramNameOf(nameToken, mark);
-        const type      = (restName === null)
-          ? null
-          : this.#parseParamTypeElseNull();
+        const type      = this.#parseParamTypeElseNull();
         const restSpan  = this.#spanOf(token.position);
 
         if (restName !== null) {
@@ -2899,9 +2897,7 @@ export class LanguageParser extends LanguageValueParser {
 
       if (keywordParam !== null) {
         const { key, name: binding, opt, namePosition } = keywordParam;
-        const type      = (binding === null)
-          ? null
-          : this.#parseParamTypeElseNull();
+        const type      = this.#parseParamTypeElseNull();
         const paramSpan = this.#spanOf(token.position);
 
         if ((binding === null) && (mark !== null)) {
@@ -2952,9 +2948,7 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       const paramName = this.#paramNameOf(token, mark);
-      const type      = (paramName === null)
-        ? null
-        : this.#parseParamTypeElseNull();
+      const type      = this.#parseParamTypeElseNull();
       const paramSpan = this.#spanOf(paramStart);
       const shownName = (paramName === null)
         ? Param.PLACEHOLDER
@@ -3542,7 +3536,7 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       const renamed = LanguageParser.#freshName(
-        `${Class.PARAM_PREFIX}${p.name}`, this.#identNames);
+        `${LanguageParser.#PARAM_PREFIX}${p.name}`, this.#identNames);
 
       sets.push(VarSet.of(p.name, VarRef.of(renamed, null), null, opt));
 
@@ -6134,6 +6128,14 @@ export class LanguageParser extends LanguageValueParser {
    * does not use (see {@link #freshName}).
    */
   static #PASS_ARGS_NAME = 'new args';
+
+  /**
+   * @type {string} The prefix of the base of the name a constructor's
+   * parameter named like an instance variable is renamed to (see {@link
+   * #instanceConstructorOf}), made into a name the class's text does not use
+   * (see {@link #freshName}).
+   */
+  static #PARAM_PREFIX = 'param ';
 
   /**
    * @type {string} The base of the name of the keyword rest parameter of

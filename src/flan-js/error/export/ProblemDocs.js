@@ -654,12 +654,9 @@ export class ProblemDocs {
       ['NotAccepted', {
         doc:
           'A type predicate\'s `assertAccepts()` given an item it does not '
-          + 'accept (see [classes](../runtime/class.md#methods)), or a '
-          + '[parameter type](./functions.md#parameter-types) check whose '
-          + 'argument its predicate does not accept: _predicate_ is the '
-          + 'predicate\'s name (for a class, the class\'s name), and '
-          + '_parameter_, when present, is the parameter\'s name.',
-        forms: [{ parameter: null }, {}]
+          + 'accept (see [classes](../runtime/class.md#methods)): '
+          + '_predicate_ is the predicate\'s name, for a class the class\'s '
+          + 'name.'
       }],
 
       ['NotAVariable', {

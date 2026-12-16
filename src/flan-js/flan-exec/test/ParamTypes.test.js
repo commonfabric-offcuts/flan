@@ -1,7 +1,4 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
-import {
-  FabricPickle, FabricRecord, FabricSymbol
-} from '@this/data-model';
 import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import { FlanAst, FreeVariables } from '@this/flan-ast';
 import { ImportSources, Vat } from '@this/flan-exec';
@@ -88,11 +85,11 @@ describe('parameter type annotations', () => {
       .toBe('[[false,false],[false,false]]');
   });
 
-  test('throws `NotAccepted` with `parameter`, placed at the call site', () => {
+  test('throws `NotAccepted` at the call site', () => {
     const err = errorOf('fn f(x :: Int) => x\n=> f("bad")');
 
     expect(err.catalogMessage).toBe(
-      'Parameter `x` must be accepted by `Int`; got a value of class `String`.');
+      'The value must be accepted by `Int`; got a value of class `String`.');
     expect(err.span).toStrictEqual({ path: 'p', start: 23, length: 8 });
 
     const caught = runProgram(`
@@ -101,7 +98,7 @@ describe('parameter type annotations', () => {
     `);
 
     expect(Fval1Stringifier.stringify(caught, Fval1Stringifier.COMPACT)).toBe(
-      '[#core.problem.NotAccepted@1{className:@String,parameter:@x,predicate:@Int},1]');
+      '[#core.problem.NotAccepted@1{className:@String,predicate:@Int},1]');
   });
 
   test('checks parameters in parameter order', () => {
@@ -111,21 +108,21 @@ describe('parameter type annotations', () => {
     `);
 
     expect(err.catalogMessage).toBe(
-      'Parameter `a` must be accepted by `Int`; got a value of class `String`.');
+      'The value must be accepted by `Int`; got a value of class `String`.');
   });
 
   test('checks `unused` annotated parameters', () => {
     const err = errorOf('fn f(unused x :: Int) => 1\n=> f("no")');
 
     expect(err.catalogMessage).toBe(
-      'Parameter `x` must be accepted by `Int`; got a value of class `String`.');
+      'The value must be accepted by `Int`; got a value of class `String`.');
   });
 
-  test('uses the keyword name for keyword parameters in `NotAccepted`', () => {
+  test('checks keyword parameters', () => {
     const err = errorOf('fn f(from: start :: Int) => start\n=> f(from: "no")');
 
     expect(err.catalogMessage).toBe(
-      'Parameter `from` must be accepted by `Int`; got a value of class `String`.');
+      'The value must be accepted by `Int`; got a value of class `String`.');
   });
 
   test('resolves type names in the scope around the function, not its parameters', () => {
@@ -145,7 +142,7 @@ describe('parameter type annotations', () => {
     `);
 
     expect(err.catalogMessage).toBe(
-      'Parameter `x` must be accepted by `Int`; got a value of class `String`.');
+      'The value must be accepted by `Int`; got a value of class `String`.');
   });
 
   test('resolves type names around a named function expression, not its own name', () => {
@@ -198,11 +195,10 @@ describe('parameter type annotations', () => {
     `);
 
     expect(err.value.problem.tag.string).toBe('core.problem.NotAccepted@1');
-    expect(err.value.problem.payload.getElseNull('parameter')).toBeNull();
     expect(err.value.problem.payload.getElseNull('predicate').string)
       .toBe('Positive');
 
-    // A nested typed function's `NotAccepted` keeps its own `parameter`.
+    // A nested typed function's `NotAccepted` passes through unchanged.
     const nested = errorOf(`
       fn inner(y :: String) => y
       class BadPred {
@@ -214,7 +210,7 @@ describe('parameter type annotations', () => {
     `);
 
     expect(nested.catalogMessage).toBe(
-      'Parameter `y` must be accepted by `String`; got a value of class `Int`.');
+      'The value must be accepted by `String`; got a value of class `Int`.');
 
     // A custom problem propagates unchanged.
     const custom = runProgram(`
@@ -239,7 +235,7 @@ describe('parameter type annotations', () => {
       .toBe('Cannot call `.assertAccepts()` on a value of class `Int`.');
   });
 
-  test('reports written names for renamed constructor parameters', () => {
+  test('checks annotated constructor parameters named like instance variables', () => {
     const posErr = errorOf(`
       class C {
         const v
@@ -250,74 +246,7 @@ describe('parameter type annotations', () => {
     `);
 
     expect(posErr.catalogMessage).toBe(
-      'Parameter `v` must be accepted by `Int`; got a value of class `String`.');
-
-    // Rest and keyword-rest constructor parameters named like instance
-    // variables report their written names, and `#ident("param x")` /
-    // `#ident("x 2")` are not confused with renamed parameters.
-    const restErr = errorOf(`
-      class BadRest {
-        const xs
-        constructor(...xs :: Int) {}
-        public get() => xs
-      }
-      => new BadRest(1)
-    `);
-
-    expect(restErr.catalogMessage).toBe(
-      'Parameter `xs` must be accepted by `Int`; got a value of class `Array`.');
-
-    const kwRestErr = errorOf(`
-      class BadKwRest {
-        const opts
-        constructor(...: opts :: Int) {}
-        public get() => opts
-      }
-      => new BadKwRest(a: 1)
-    `);
-
-    expect(kwRestErr.catalogMessage).toBe(
-      'Parameter `opts` must be accepted by `Int`; '
-      + 'got a value of class `Record`.');
-
-    const collidingErr = errorOf(`
-      class Collide {
-        const x
-        constructor(unused #ident("param x") :: Int, x :: String) {}
-        public get() => x
-      }
-      => new Collide(1, 2)
-    `);
-
-    expect(collidingErr.catalogMessage).toBe(
-      'Parameter `x` must be accepted by `String`; '
-      + 'got a value of class `Int`.');
-
-    const literalParamNameErr = errorOf(`
-      class Collide {
-        const x
-        constructor(unused #ident("param x") :: Int, x :: String) {}
-        public get() => x
-      }
-      => new Collide("bad", "ok")
-    `);
-
-    expect(literalParamNameErr.catalogMessage).toBe(
-      'Parameter `param x` must be accepted by `Int`; '
-      + 'got a value of class `String`.');
-
-    const numberedIvarErr = errorOf(`
-      class Numbered {
-        const #ident("x 2")
-        constructor(#ident("x 2") :: Int) {}
-        public get() => #ident("x 2")
-      }
-      => new Numbered("bad")
-    `);
-
-    expect(numberedIvarErr.catalogMessage).toBe(
-      'Parameter `x 2` must be accepted by `Int`; '
-      + 'got a value of class `String`.');
+      'The value must be accepted by `Int`; got a value of class `String`.');
   });
 
   test('uses reference wording for a reserved word in type position', () => {
@@ -370,12 +299,51 @@ describe('parameter type annotations', () => {
     )).toThrow(/Cannot use `T` in its own declaration/);
   });
 
+  test('checks typed placeholders without binding them', () => {
+    const ok = runProgram(`
+      fn all(- :: Int, ?- :: String, ...- :: Array, k: - :: Int, m: ?- :: String, ...: - :: Record) => @ok
+      => [
+        all(1, k: 2),
+        all(1, "s", 3, 4, k: 2, m: "t", extra: true),
+        all(1, ?void, k: 2, m: ?void)
+      ]
+    `);
+
+    expect(Fval1Stringifier.stringify(ok, Fval1Stringifier.COMPACT))
+      .toBe('[@ok,@ok,@ok]');
+
+    const posErr = errorOf('fn f(- :: Int) => 1\n=> f("no")');
+
+    expect(posErr.catalogMessage)
+      .toBe('The value must be accepted by `Int`; got a value of class `String`.');
+
+    const optErr = errorOf('fn f(?- :: Int) => 1\n=> f("no")');
+
+    expect(optErr.catalogMessage)
+      .toBe('The value must be accepted by `Int`; got a value of class `String`.');
+
+    const restErr = errorOf('fn f(...- :: Int) => 1\n=> f(1)');
+
+    expect(restErr.catalogMessage)
+      .toBe('The value must be accepted by `Int`; got a value of class `Array`.');
+
+    const kwRestErr = errorOf('fn f(...: - :: Int) => 1\n=> f(a: 1)');
+
+    expect(kwRestErr.catalogMessage)
+      .toBe('The value must be accepted by `Int`; got a value of class `Record`.');
+
+    const kwErr = errorOf('fn f(k: - :: Int) => 1\n=> f(k: "no")');
+
+    expect(kwErr.catalogMessage).toBe(
+      'The value must be accepted by `Int`; got a value of class `String`.');
+
+    const optKwErr = errorOf('fn f(k: ?- :: Int) => 1\n=> f(k: "no")');
+
+    expect(optKwErr.catalogMessage).toBe(
+      'The value must be accepted by `Int`; got a value of class `String`.');
+  });
+
   test.each([
-    ['placeholder', 'fn f(- :: Int) => 1'],
-    ['optional placeholder', 'fn f(?- :: Int) => 1'],
-    ['rest placeholder', 'fn f(...- :: Any) => 1'],
-    ['keyword placeholder', 'fn f(k: - :: Int) => 1'],
-    ['keyword rest placeholder', 'fn f(...: - :: Any) => 1'],
     ['catch parameter', 'try { 1 } catch (e :: Error) { 2 }'],
     ['return type', 'fn f(x) :: Int => x'],
     ['const declaration', 'const x :: Int = 1'],
@@ -387,18 +355,5 @@ describe('parameter type annotations', () => {
     ['missing type', 'fn f(x ::) => x']
   ])('rejects invalid syntax: %s', (label_unused, text) => {
     expect(() => FlanParser.parseProgram(text)).toThrow(FlanSyntaxError);
-  });
-
-  test('AST `NotAccepted` pickle with `parameter` round-trips through `FabricPickle`', () => {
-    const pickle = new FabricPickle(
-      new FabricSymbol('core.problem.NotAccepted@1'),
-      new FabricRecord([
-        ['className', new FabricSymbol('String')],
-        ['parameter', new FabricSymbol('x')],
-        ['predicate', new FabricSymbol('Int')]
-      ]));
-
-    expect(Fval1Stringifier.stringify(pickle, Fval1Stringifier.COMPACT)).toBe(
-      '#core.problem.NotAccepted@1{className:@String,parameter:@x,predicate:@Int}');
   });
 });

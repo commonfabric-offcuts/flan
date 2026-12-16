@@ -149,6 +149,23 @@ export class LexicalScope {
   }
 
   /**
+   * Allocates an unnamed local slot in this boundary without binding any name
+   * in scope (used for a typed placeholder parameter whose argument is checked
+   * on entry but never readable by the body).
+   *
+   * @returns {number} The allocated local slot index.
+   */
+  allocateAnonymousSlot() {
+    const slot = this.#nextSlot++;
+
+    if (this.#nextSlot > this.#maxSlots) {
+      this.#maxSlots = this.#nextSlot;
+    }
+
+    return slot;
+  }
+
+  /**
    * Declares a compile-time constant binding (such as a resolved import) in
    * the current block. Takes no local slot and no closure capture.
    *
