@@ -75,35 +75,35 @@ exit 2
 $ fvi --no-read '[1]._x'
 --
 stderr:
-program:1:1-6: Cannot get `._x` of a value of type `array`.
+program:1:1-6: Cannot get `._x` of a value of class `Array`.
 --
 exit 1
 
 $ fvi --no-read '[1].len_gth'
 --
 stderr:
-program:1:1-11: Cannot get `.len_gth` of a value of type `array`.
+program:1:1-11: Cannot get `.len_gth` of a value of class `Array`.
 --
 exit 1
 
 $ fvi --no-read '"x".a_b()'
 --
 stderr:
-program:1:1-9: Cannot call `.a_b()` on a value of type `string`.
+program:1:1-9: Cannot call `.a_b()` on a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read '[1].__proto__'
 --
 stderr:
-program:1:1-13: Cannot get `.__proto__` of a value of type `array`.
+program:1:1-13: Cannot get `.__proto__` of a value of class `Array`.
 --
 exit 1
 
 $ fvi --no-read '#t@1(1)._x'
 --
 stderr:
-program:1:1-10: Cannot get `._x` of a value of type `pickle`.
+program:1:1-10: Cannot get `._x` of a value of class `Pickle`.
 --
 exit 1
 
@@ -111,7 +111,7 @@ $ fvi --read-value='{ a_b: 1 }' --write-format=compact 'it[@a_b]; it._'
 1
 --
 stderr:
---read-value #1: program:1:11-14: Cannot get `._` of a value of type `record`.
+--read-value #1: program:1:11-14: Cannot get `._` of a value of class `Record`.
 --
 exit 1
 

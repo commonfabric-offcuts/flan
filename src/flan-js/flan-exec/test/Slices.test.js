@@ -97,9 +97,9 @@ describe('slice forms', () => {
     ${'[1, 2, 3][-1..2]'}      | ${'`-1`: Slice start must not be negative; got `-1`.'}
     ${'[1, 2, 3][2..1]'}       | ${'`1`: Slice end must not be less than its start (`2`); got `1`.'}
     ${'"abc"[1..!0]'}          | ${'`0`: Slice end must not be less than its start (`1`); got `0`.'}
-    ${'[1, 2, 3]["a"..2]'}     | ${'`"a"`: Slice start must be an `int`; got a value of type `string`.'}
-    ${'#0x[01][0..1.5]'}       | ${'`1.5`: Slice end must be an `int`; got a value of type `float`.'}
-    ${'(5)[1..2]'}             | ${'`(5)[1..2]`: Cannot slice a value of type `int`.'}
+    ${'[1, 2, 3]["a"..2]'}     | ${'`"a"`: Slice start must be an `Int`; got a value of class `String`.'}
+    ${'#0x[01][0..1.5]'}       | ${'`1.5`: Slice end must be an `Int`; got a value of class `Float`.'}
+    ${'(5)[1..2]'}             | ${'`(5)[1..2]`: Cannot slice a value of class `Int`.'}
   `('$expr is the runtime error: $message', ({ expr, message }) => {
     expect(() => run(expr)).toThrow(FlanRuntimeError);
     expect(() => run(expr)).toThrow(message);

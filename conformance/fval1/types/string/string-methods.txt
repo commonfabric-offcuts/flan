@@ -34,7 +34,7 @@ $ fvi 'it[-1] ?? @none' < value-1.fval
 $ fvi it.payload < value-1.fval
 --
 stderr:
-stdin: program:1:1-10: Cannot get `.payload` of a value of type `string`.
+stdin: program:1:1-10: Cannot get `.payload` of a value of class `String`.
 --
 exit 1
 
@@ -316,7 +316,7 @@ $ fvi --no-read --write-format=compact \
 $ fvi --no-read '"abc".locateSeq(1)'
 --
 stderr:
-program:1:17: Argument 1 of `.locateSeq()` must be a value of type `string`; got `int`.
+program:1:17: Argument 1 of `.locateSeq()` must be a `String`; got a value of class `Int`.
 --
 exit 1
 
@@ -359,6 +359,6 @@ false
 $ fvi --no-read '"abc"["a"]'
 --
 stderr:
-program:1:1-10: Index must be an `int`; got a value of type `string`.
+program:1:1-10: Index must be an `Int`; got a value of class `String`.
 --
 exit 1

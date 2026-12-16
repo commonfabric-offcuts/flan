@@ -20,7 +20,7 @@ exit 1
 $ fvi --read-from=one.fval 'it[0]'
 --
 stderr:
-one.fval: program:1:1-5: Cannot index a value of type `int`.
+one.fval: program:1:1-5: Cannot index a value of class `Int`.
 --
 exit 1
 
@@ -34,6 +34,6 @@ exit 1
 $ fvi --read-value=1 --read-value=2 'it[0]'
 --
 stderr:
---read-value #1: program:1:1-5: Cannot index a value of type `int`.
+--read-value #1: program:1:1-5: Cannot index a value of class `Int`.
 --
 exit 1

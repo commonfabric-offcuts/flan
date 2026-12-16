@@ -268,7 +268,7 @@ describe('FabricIntrinsics', () => {
 
     test('a value with no such method is a runtime error, named as Flan writes it', () => {
       expect(() => methodOf('infix *')(FabricBoolean.TRUE, ONE))
-        .toThrow('Cannot call `."op *"()` on a value of type `boolean`.');
+        .toThrow('Cannot call `."op *"()` on a value of class `Boolean`.');
     });
 
     test('works on `float`s, which follow IEEE 754', () => {
@@ -278,7 +278,7 @@ describe('FabricIntrinsics', () => {
 
     test('operands of two types are a runtime error', () => {
       expect(() => evaluate(newVat(), '1.5 + 1'))
-        .toThrow('Cannot add values of different types: `float`, `int`.');
+        .toThrow('Cannot add a value of class `Float` and one of class `Int`.');
     });
 
     test('the operators are calls of them, by precedence and from the left', () => {
@@ -341,11 +341,11 @@ describe('FabricIntrinsics', () => {
 
     test('an inexact conversion is the value\'s side\'s error', () => {
       expect(() => as(new FabricFloat(1.5), INT_CLASS))
-        .toThrow('Cannot convert a `float` to `int`: it is not integral.');
+        .toThrow('Cannot convert a value of class `Float` to class `Int`: it is not integral.');
       expect(() => as(new FabricFloat(NaN), INT_CLASS))
-        .toThrow('Cannot convert a `float` to `int`: it is not finite.');
+        .toThrow('Cannot convert a value of class `Float` to class `Int`: it is not finite.');
       expect(() => as(new FabricInt((2n ** 53n) + 1n), FLOAT_CLASS))
-        .toThrow('Cannot convert an `int` to `float`: it is too large to be exact.');
+        .toThrow('Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.');
     });
 
     test('with no answer from the value, the target class\'s `op as from` converts', () => {
@@ -357,22 +357,22 @@ describe('FabricIntrinsics', () => {
 
     test('with no answer from either side, it is an error naming both', () => {
       expect(() => as(FabricBoolean.TRUE, THING_CLASS))
-        .toThrow('Cannot convert a value of type `boolean` to class `Thing`.');
+        .toThrow('Cannot convert a value of class `Boolean` to class `Thing`.');
       expect(() => as(new FabricString('5'), INT_CLASS))
-        .toThrow('Cannot convert a value of type `string` to class `Int`.');
+        .toThrow('Cannot convert a value of class `String` to class `Int`.');
       expect(() => as(new Thing(new FabricIota(-903n, 'x')), INT_CLASS))
-        .toThrow('Cannot convert an object of class `Thing` to class `Int`.');
+        .toThrow('Cannot convert a value of class `Thing` to class `Int`.');
     });
 
     test('an answer not of the target is an error', () => {
       expect(() => as(new FabricString('x'), THING_CLASS)).toThrow(
         'The method `"op as from"` converting to class `Thing` produced'
-          + ' a value of type `string`.');
+          + ' a value of class `String`.');
     });
 
     test('the target must be a class, not a `symbol`', () => {
       expect(() => as(ONE, TWO)).toThrow(
-        'The target of an `as` must be a class; got a value of type `int`.');
+        'The target of an `as` must be a class; got a value of class `Int`.');
       expect(() => as(ONE, new FabricSymbol('float'))).toThrow(
         'Cannot use `as` with the symbol `@float`: write `as Float`.');
       expect(() => as(ONE, new FabricSymbol('object'))).toThrow(
@@ -490,7 +490,7 @@ describe('FabricIntrinsics', () => {
     expect(() => evaluate(newVat(), `intrinsics."${name}"(1)`)).toThrow(
       `Method \`."${name}"()\` takes 2 arguments; got 1.`);
     expect(() => evaluate(newVat(), `(1)."${name}"(2)`)).toThrow(
-      `Cannot call \`."${name}"()\` on a value of type \`int\`.`);
+      `Cannot call \`."${name}"()\` on a value of class \`Int\`.`);
   });
 
   test('the intra-type equality methods are methods of two arguments', () => {
@@ -559,17 +559,17 @@ describe('FabricIntrinsics', () => {
   });
 
   test.each([
-    ['1', '1.0', 'int', 'float'],
-    ['1.0', '1', 'float', 'int'],
-    ['"1"', '1', 'string', 'int'],
-    ['null', 'undefined', 'null', 'undefined'],
-    ['[1]', '{ a: 1 }', 'array', 'record'],
-    ['stdout', 'stdout.iota', 'object', 'iota'],
-    ['@a', '"a"', 'symbol', 'string']
+    ['1', '1.0', 'Int', 'Float'],
+    ['1.0', '1', 'Float', 'Int'],
+    ['"1"', '1', 'String', 'Int'],
+    ['null', 'undefined', 'Null', 'Undefined'],
+    ['[1]', '{ a: 1 }', 'Array', 'Record'],
+    ['stdout', 'stdout.iota', 'OutputStream', 'Iota'],
+    ['@a', '"a"', 'Symbol', 'String']
   ])('`infix ==` and `infix !=` of %s and %s are errors', (a, b, first, second) => {
     const vat     = newVat();
-    const message =
-      `Cannot compare values of different types: \`${first}\`, \`${second}\`.`;
+    const message = `Cannot compare a value of class \`${first}\` with one`
+      + ` of class \`${second}\`.`;
 
     expect(() => evaluate(vat, `intrinsics."infix =="(${a}, ${b})`))
       .toThrow(message);
@@ -579,11 +579,11 @@ describe('FabricIntrinsics', () => {
 
   test.each([
     ['[1]', '{ a: 1 }',
-      'Cannot compare values of different types: `array`, `record`.'],
+      'Cannot compare a value of class `Array` with one of class `Record`.'],
     ['#quant[m: 1.0]', '#quant[s: 1.0]',
       'Cannot compare quants of different units: `m`, `s`.'],
     ['#quant[m: 1]', '#quant[m: 1.0]',
-      'Cannot compare values of different types: `int`, `float`.']
+      'Cannot compare a value of class `Int` with one of class `Float`.']
   ])('the intra-type methods of %s and %s are the error %p', (a, b, message) => {
     const vat = newVat();
 
@@ -748,7 +748,7 @@ describe('FabricIntrinsics', () => {
 
   test.each(['<', '<=', '>', '>='])('`op %s` is not a method', (name) => {
     expect(() => evaluate(newVat(), `(1)."op ${name}"(2)`)).toThrow(
-      `Cannot call \`."op ${name}"()\` on a value of type \`int\`.`);
+      `Cannot call \`."op ${name}"()\` on a value of class \`Int\`.`);
   });
 
   test('the intra-type ordering methods call the method `op <=>` of the first argument', () => {
@@ -784,7 +784,7 @@ describe('FabricIntrinsics', () => {
 
   test('`op !=` is not a method', () => {
     expect(() => evaluate(newVat(), '(1)."op !="(2)')).toThrow(
-      'Cannot call `."op !="()` on a value of type `int`.');
+      'Cannot call `."op !="()` on a value of class `Int`.');
   });
 
   test('the method `infix :==:` calls the method `op :==:` of the first argument', () => {
@@ -837,7 +837,7 @@ describe('FabricIntrinsics', () => {
     expect(() => evaluate(vat, 'intrinsics.pickle(@Abc@1)')).toThrow(
       'Method `.pickle()` takes 2 arguments; got 1.');
     expect(() => evaluate(vat, 'intrinsics.pickle("Abc@1", 1)')).toThrow(
-      'Pickle tag must be a value of type `symbol`; got `string`.');
+      'Pickle tag must be a `Symbol`; got a value of class `String`.');
   });
 
   test('a pickle with an expression in it is a call of the method `pickle`', () => {
@@ -876,11 +876,11 @@ describe('FabricIntrinsics', () => {
     expect(() => evaluate(vat, 'intrinsics.message(@m)')).toThrow(
       'Method `.message()` takes 2 or 3 arguments; got 1.');
     expect(() => evaluate(vat, 'intrinsics.message("m", [])')).toThrow(
-      'Message name must be a value of type `symbol`; got `string`.');
+      'Message name must be a `Symbol`; got a value of class `String`.');
     expect(() => evaluate(vat, 'intrinsics.message(@m, {})')).toThrow(
-      'Arguments must be a value of type `array`; got `record`.');
+      'Arguments must be an `Array`; got a value of class `Record`.');
     expect(() => evaluate(vat, 'intrinsics.message(@m, [], [])')).toThrow(
-      'Keyword arguments must be a value of type `record`; got `array`.');
+      'Keyword arguments must be a `Record`; got a value of class `Array`.');
     expect(() => evaluate(vat, 'intrinsics.message(@m, [1, hole * 2, 3])'))
       .toThrow('Arguments must not have holes; index 1 is a hole.');
   });
@@ -936,7 +936,7 @@ describe('FabricIntrinsics', () => {
     const vat = newVat();
 
     expect(() => evaluate(vat, 'intrinsics.emptyArray("3")')).toThrow(
-      'Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.');
+      'Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.');
     expect(() => evaluate(vat, 'intrinsics.emptyArray(-1)')).toThrow(
       'Argument 1 of `.emptyArray()` must not be negative; got `-1`.');
     expect(() => evaluate(vat, 'intrinsics.emptyArray(4294967296)')).toThrow(
@@ -961,8 +961,8 @@ describe('FabricIntrinsics', () => {
     expect(() => evaluate(vat, 'intrinsics.record(@a)')).toThrow(
       'Method `.record()` takes an even number of arguments; got 1.');
     expect(() => evaluate(vat, 'intrinsics.record(1, 2)')).toThrow(
-      'Argument 1 of `.record()` must be a value of type `symbol` or `string`;'
-        + ' got `int`.');
+      'Argument 1 of `.record()` must be a `Symbol` or a `String`; got a'
+        + ' value of class `Int`.');
   });
 
   describe('the instance-test method `infix instanceof`', () => {
@@ -988,7 +988,7 @@ describe('FabricIntrinsics', () => {
 
     test('the right-hand side must answer `op instanceof from`', () => {
       expect(() => instanceOf(ONE, TWO)).toThrow(
-        'Cannot use `instanceof` with a value of type `int`: it is not a'
+        'Cannot use `instanceof` with a value of class `Int`: it is not a'
           + ' class.');
     });
 
@@ -1085,15 +1085,15 @@ describe('FabricIntrinsics', () => {
       expect(() => evaluate(vat, '`$nope{1}`')).toThrow(
         'Unknown template directive: `nope`.');
       expect(() => evaluate(vat, '`$quote{1}`')).toThrow(
-        'Template directive `quote` needs a `string`; got a value of type'
-          + ' `int`.');
+        'Template directive `quote` needs a `String`; got a value of class'
+          + ' `Int`.');
       expect(() => evaluate(vat, '`$quote{"x", layout: @compact}`')).toThrow(
         'Template directive `quote` takes no keyword argument `layout`.');
       expect(() => evaluate(vat, '`$fval1{1, incrementalWrites: true}`'))
         .toThrow('Template directive `fval1` takes no keyword argument'
           + ' `incrementalWrites`.');
       expect(() => evaluate(vat, '`$json{1}`')).toThrow(
-        'Cannot write a value of type `int` as JSON.');
+        'Cannot write a value of class `Int` as JSON.');
     });
 
     test('renders an array element by element, with `array`', () => {
@@ -1131,8 +1131,8 @@ describe('FabricIntrinsics', () => {
         + ' render an array: ';
 
       expect(() => evaluate(vat, '`${1, array: { sep: "," }}`')).toThrow(
-        'Template keyword `array` needs an `array`; got a value of type'
-          + ' `int`.');
+        'Template keyword `array` needs an `Array`; got a value of class'
+          + ' `Int`.');
       expect(() => evaluate(vat, '`${[1, hole], array: { sep: "," }}`'))
         .toThrow('Template keyword `array` needs an `array` with no holes;'
           + ' index 1 is a hole.');
@@ -1141,15 +1141,16 @@ describe('FabricIntrinsics', () => {
         'Template keyword `array`\'s `map` must give a value; got `void` for'
           + ' index 0.');
       expect(() => evaluate(vat, '`${[1], array: 1}`')).toThrow(
-        'Keyword argument `array` must be a value of type `record`; got'
-          + ' `int`.');
+        'Keyword argument `array` must be a `Record`; got a value of class'
+          + ' `Int`.');
       expect(() => evaluate(vat, '`${[1], array: {}}`'))
         .toThrow(`${must}It has no \`sep\`.`);
       expect(() => evaluate(vat, '`${[1], array: { open: 1, sep: "," }}`'))
-        .toThrow(`${must}Its \`open\` must be a \`string\`; got \`int\`.`);
+        .toThrow(`${must}Its \`open\` must be a \`String\`; got a value of`
+          + ' class `Int`.');
       expect(() => evaluate(vat, '`${[1], array: { map: 1, sep: "," }}`'))
-        .toThrow(`${must}Its \`map\` must be callable; got a value of type`
-          + ' `int`.');
+        .toThrow(`${must}Its \`map\` must be callable; got a value of class`
+          + ' `Int`.');
       expect(() => evaluate(vat, '`${[1], array: { x: 1, sep: "," }}`'))
         .toThrow(`${must}It has an unknown key, \`x\`.`);
     });
@@ -1193,10 +1194,10 @@ describe('FabricIntrinsics', () => {
           + ' got 1 and 1.');
       expect(() => evaluate(vat, 'intrinsics.interpolate([1])')).toThrow(
         'Argument 1 of `.interpolate()` must be an array of `string`s; got'
-          + ' a value of type `int` at index 0.');
+          + ' a value of class `Int` at index 0.');
       expect(() => evaluate(vat, 'intrinsics.interpolate(["", ""], 1)'))
-        .toThrow('Argument 2 of `.interpolate()` must be a value of type'
-          + ' `record`; got `int`.');
+        .toThrow('Argument 2 of `.interpolate()` must be a `Record`; got a'
+          + ' value of class `Int`.');
     });
   });
 });

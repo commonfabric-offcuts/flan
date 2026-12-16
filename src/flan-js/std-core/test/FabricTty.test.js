@@ -53,7 +53,7 @@ describe('FabricTty `modeOf`', () => {
 
   test.each`
     color                    | message
-    ${new FabricInt(1n)}     | ${'Argument 1 of `modeOf()` must be a value of type `string` or `record`; got `int`.'}
+    ${new FabricInt(1n)}     | ${'Argument 1 of `modeOf()` must be a `String` or a `Record`; got a value of class `Int`.'}
     ${new FabricString('x')} | ${/^Argument 1 of `modeOf\(\)` must be a color: Invalid color/}
   `('rejects $color', ({ color, message }) => {
     expect(() => call('modeOf', color)).toThrow(message);

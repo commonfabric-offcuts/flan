@@ -411,8 +411,8 @@ export class FabricInputStream extends FabricObject {
   _model_readBytes(count) {
     // A program's value, so checked: what it is is not known by construction.
     if (!(count instanceof FabricInt)) {
-      throw FlanRuntimeError.methodArgType(
-        'readBytes', 1, 'int', count.typeName);
+      throw FlanRuntimeError.methodArgClass(
+        'readBytes', 1, 'Int', count.className);
     }
 
     this.#checkOpen();

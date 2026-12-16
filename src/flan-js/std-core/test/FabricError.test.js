@@ -170,23 +170,25 @@ describe('stacks as values', () => {
 
   test.each([
     [[new FabricInt(1n)],
-      'Its element at index 0 must be a `record`; got `int`.'],
+      'Its element at index 0 must be a `Record`; got a value of class `Int`.'],
     [[frame([['span', SPAN]]), frame([['name', new FabricSymbol('f')]])],
       'Its element at index 1 has no `span`.'],
     [[frame([['span', SPAN], ['name', FabricString.from('f')]])],
-      'The `name` of its element at index 0 must be a `symbol`; got `string`.'],
+      'The `name` of its element at index 0 must be a `Symbol`; got a value of'
+        + ' class `String`.'],
     [[frame([['span', new FabricInt(1n)]])],
-      'The `span` of its element at index 0 must be a `record`; got `int`.'],
+      'The `span` of its element at index 0 must be a `Record`; got a value of'
+        + ' class `Int`.'],
     [[frame([['span', SPAN], ['thing', iotas.makeIota()]])],
       'Its element at index 0 has an unknown key, `thing`.'],
     [[frame([['span', new FabricRecord([['at', iotas.makeIota()]])]])],
       'The `span` of its element at index 0 has an unknown key, `at`.'],
     [[frame([['span', new FabricRecord([['start', iotas.makeIota()]])]])],
-      'The `start` of the `span` of its element at index 0 must be an `int`;'
-        + ' got `iota`.'],
+      'The `start` of the `span` of its element at index 0 must be an `Int`;'
+        + ' got a value of class `Iota`.'],
     [[frame([['span', new FabricRecord([['path', new FabricInt(1n)]])]])],
       'The `path` of the `span` of its element at index 0 must be a'
-        + ' `string`; got `int`.']
+        + ' `String`; got a value of class `Int`.']
   ])('refuses any other stack (%#), saying why', (elements, why) => {
     expect(FabricError.stackProblemElseNull(new FabricArray(elements)))
       .toBe(why);

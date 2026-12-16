@@ -78,8 +78,8 @@ export class IfExec {
 
       if (!(value instanceof FabricBoolean)) {
         throw FlanRuntimeError.withSpan(
-          FlanRuntimeError.partWrongType(
-            IfExec.#TEST_PART, 'boolean', value.typeName),
+          FlanRuntimeError.partWrongClass(
+            IfExec.#TEST_PART, 'Boolean', value.className),
           test.span);
       }
 

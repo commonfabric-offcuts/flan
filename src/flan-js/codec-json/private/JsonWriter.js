@@ -101,7 +101,7 @@ export class JsonWriter {
     }
 
     // Every other type: no JSON form, no conversion. Death before confusion!
-    throw FlanRuntimeError.jsonCannotWriteType(type);
+    throw FlanRuntimeError.jsonCannotWriteClass(value.className);
   }
 
   /**

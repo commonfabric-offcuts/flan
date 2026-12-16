@@ -14,7 +14,7 @@ refusal-1.fval:
 $ fvi --write-format=fvj1 < refusal-1.fval
 --
 stderr:
-stdin: Cannot write a `quant` with the unit `epochDay` as FVJ1: expected a value of type `int`; got `float`.
+stdin: Cannot write a `quant` with the unit `epochDay` as FVJ1: expected an `Int`; got a value of class `Float`.
 --
 exit 1
 
@@ -25,7 +25,7 @@ refusal-2.fval:
 $ fvi --write-format=fvj1 < refusal-2.fval
 --
 stderr:
-stdin: Cannot write a `quant` with the unit `durationNsec` as FVJ1: expected a value of type `int`; got `float`.
+stdin: Cannot write a `quant` with the unit `durationNsec` as FVJ1: expected an `Int`; got a value of class `Float`.
 --
 exit 1
 

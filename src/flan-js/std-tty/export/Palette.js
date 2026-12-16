@@ -201,7 +201,7 @@ export class Palette {
     BaseFabricValue.mustBeValue(value);
 
     if (value.typeName !== 'record') {
-      throw FlanArgError.mustBeOneOf('style', ['record', 'null']);
+      throw FlanArgError.mustBeOfClasses('style', ['Record', 'Null']);
     }
 
     const parts = {};
@@ -213,7 +213,7 @@ export class Palette {
           if (member.typeName === 'null') {
             parts[key] = null;
           } else if (member.typeName !== 'boolean') {
-            throw FlanArgError.mustBeOneOf(key, ['boolean', 'null']);
+            throw FlanArgError.mustBeOfClasses(key, ['Boolean', 'Null']);
           } else {
             parts[key] = member.value;
           }

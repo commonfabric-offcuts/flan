@@ -25,23 +25,23 @@ describe('ProblemCatalog', () => {
     expect(ProblemCatalog.messageOf('ArgCount', {
       callee: 'method', name: 'get length', min: 0, max: 0, actual: 1
     })).toBe('Method `."get length"()` takes 0 arguments; got 1.');
-    expect(ProblemCatalog.messageOf('TypeLacksGetter',
-      { name: 'a b', type: 'int' }))
-      .toBe('Cannot get `."a b"` of a value of type `int`.');
-    expect(ProblemCatalog.messageOf('TypeLacksMethod',
-      { name: 'a\tb', type: 'int' }))
-      .toBe('Cannot call `."a\\tb"()` on a value of type `int`.');
+    expect(ProblemCatalog.messageOf('ClassLacksGetter',
+      { name: 'a b', className: 'Int' }))
+      .toBe('Cannot get `."a b"` of a value of class `Int`.');
+    expect(ProblemCatalog.messageOf('ClassLacksMethod',
+      { name: 'a\tb', className: 'Int' }))
+      .toBe('Cannot call `."a\\tb"()` on a value of class `Int`.');
     expect(ProblemCatalog.messageOf('ObjectLacksMethod',
       { form: 'method', object: 'stdout', name: 'op +' }))
       .toBe('Cannot call `."op +"()` on `stdout`: it has no such method.');
     expect(ProblemCatalog.messageOf('ObjectLacksMethod',
       { form: 'slice', object: 'stdout', name: 'op [..]' }))
       .toBe('Cannot slice `stdout`: it has no method `op [..]`.');
-    expect(ProblemCatalog.messageOf('ArgWrongType', {
-      callee: 'method', name: 'op +', index: 1, expected: ['int'],
-      type: 'string'
-    })).toBe('Argument 1 of `."op +"()` must be a value of type `int`; got'
-      + ' `string`.');
+    expect(ProblemCatalog.messageOf('ArgWrongClass', {
+      callee: 'method', name: 'op +', index: 1, expected: ['Int'],
+      className: 'String'
+    })).toBe('Argument 1 of `."op +"()` must be an `Int`; got a value of'
+      + ' class `String`.');
     expect(ProblemCatalog.messageOf('KeywordUnknown',
       { callee: 'function', name: 'a b', key: 'k' }))
       .toBe('Function `a b` takes no keyword argument `k`.');
@@ -77,19 +77,19 @@ describe('ProblemCatalog', () => {
 // the problem each makes.
 /** @type {Array<[() => FlanRuntimeError, string]>} */
 const VALUES_AND_CALLS = [
-  [() => FlanRuntimeError.indexNotInt('string'), 'IndexNotInt'],
-  [() => FlanRuntimeError.notIndexable('int'), 'NotIndexable'],
-  [() => FlanRuntimeError.recordKeyWrongType('int'), 'RecordKeyWrongType'],
-  [() => FlanRuntimeError.notSliceable('int'), 'NotSliceable'],
-  [() => FlanRuntimeError.sliceNotInt('op [..]', 2, 'symbol'),
+  [() => FlanRuntimeError.indexNotInt('String'), 'IndexNotInt'],
+  [() => FlanRuntimeError.notIndexable('Int'), 'NotIndexable'],
+  [() => FlanRuntimeError.recordKeyWrongClass('Int'), 'RecordKeyWrongClass'],
+  [() => FlanRuntimeError.notSliceable('Int'), 'NotSliceable'],
+  [() => FlanRuntimeError.sliceNotInt('op [..]', 2, 'Symbol'),
     'SliceBoundNotInt'],
   [() => FlanRuntimeError.sliceStartNegative('op [..]', -1n),
     'SliceStartNegative'],
   [() => FlanRuntimeError.sliceEndBeforeStart('op [..]', 2n, 1n),
     'SliceEndBeforeStart'],
   [() => FlanRuntimeError.argsHaveHole(3), 'ArgsHaveHole'],
-  [() => FlanRuntimeError.partWrongType('arguments', 'array', 'int'),
-    'PartWrongType'],
+  [() => FlanRuntimeError.partWrongClass('arguments', 'Array', 'Int'),
+    'PartWrongClass'],
   [() => FlanRuntimeError.functionArgCount(null, 1, 2), 'ArgCount'],
   [() => FlanRuntimeError.functionArgCount('f', 2, 1), 'ArgCount'],
   [() => FlanRuntimeError.functionArgCountAtLeast('f', 1, 0), 'ArgCount'],
@@ -104,11 +104,11 @@ const VALUES_AND_CALLS = [
   [() => FlanRuntimeError.methodArgsUnpaired('with', 3, true),
     'ArgsUnpaired'],
   [() => FlanRuntimeError.methodArgsUnpaired('record', 1), 'ArgsUnpaired'],
-  [() => FlanRuntimeError.methodArgType('m', 1, ['symbol', 'string'], 'int'),
-    'ArgWrongType'],
-  [() => FlanRuntimeError.methodArgClass('m', 1, 'Function', 'int', null),
+  [() => FlanRuntimeError.methodArgClass('m', 1, ['Symbol', 'String'], 'Int'),
     'ArgWrongClass'],
-  [() => FlanRuntimeError.methodArgClass('m', 1, 'A', 'object', 'B'),
+  [() => FlanRuntimeError.methodArgClass('m', 1, 'Function', 'Int'),
+    'ArgWrongClass'],
+  [() => FlanRuntimeError.methodArgClass('m', 1, 'A', 'B'),
     'ArgWrongClass'],
   [() => FlanRuntimeError.methodArgNegative('m', 1, -1n), 'ArgNegative'],
   [() => FlanRuntimeError.methodArgRange('m', 1, 0n, 255n, 256n),
@@ -121,15 +121,15 @@ const VALUES_AND_CALLS = [
   [() => FlanRuntimeError.methodFunctionResult('map', 'an `int`', '`void`'),
     'GivenFunctionResult'],
   [() => FlanRuntimeError.voidFor('a method argument'), 'VoidUsed'],
-  [() => FlanRuntimeError.notCallable('int'), 'NotCallable'],
+  [() => FlanRuntimeError.notCallable('Int'), 'NotCallable'],
   [() => FlanRuntimeError.objectLacksMethod('getter', 'stdout', 'x'),
     'ObjectLacksMethod'],
   [() => FlanRuntimeError.objectLacksMethod('call', null, null),
     'ObjectLacksMethod'],
   [() => FlanRuntimeError.objectLacksMethod('slice', 'o', 'op [..]'),
     'ObjectLacksMethod'],
-  [() => FlanRuntimeError.unsupportedGetter('x', 'int'), 'TypeLacksGetter'],
-  [() => FlanRuntimeError.unsupportedMethod('x', 'int'), 'TypeLacksMethod'],
+  [() => FlanRuntimeError.unsupportedGetter('x', 'Int'), 'ClassLacksGetter'],
+  [() => FlanRuntimeError.unsupportedMethod('x', 'Int'), 'ClassLacksMethod'],
   [() => FlanRuntimeError.unboundVariable('stdout'), 'UnboundVariable'],
   [() => FlanRuntimeError.notAVariable('x'), 'NotAVariable'],
   [() => FlanRuntimeError.breakerFinished(), 'BreakerFinished'],
@@ -146,36 +146,36 @@ const ARITHMETIC_AND_CONVERSION = [
     'Division by zero.'],
   [() => FlanRuntimeError.negativeExponent(-2n), 'NegativeExponent',
     'Exponent must not be negative; got `-2`.'],
-  [() => FlanRuntimeError.cannotCombineTypes('add', 'int', 'string'),
-    'OperandTypesDiffer',
-    'Cannot add values of different types: `int`, `string`.'],
-  [() => FlanRuntimeError.cannotCompareTypes('int', 'float'),
-    'ComparedTypesDiffer',
-    'Cannot compare values of different types: `int`, `float`.'],
+  [() => FlanRuntimeError.cannotCombineClasses('add', 'Int', 'String'),
+    'OperandClassesDiffer',
+    'Cannot add a value of class `Int` and one of class `String`.'],
+  [() => FlanRuntimeError.cannotCompareClasses('Int', 'Float'),
+    'ComparedClassesDiffer',
+    'Cannot compare a value of class `Int` with one of class `Float`.'],
   [() => FlanRuntimeError.cannotCompareUnits('m', 's'),
     'ComparedUnitsDiffer',
     'Cannot compare quants of different units: `m`, `s`.'],
-  [() => FlanRuntimeError.cannotConvert('string', null, 'Int'),
+  [() => FlanRuntimeError.cannotConvert('String', 'Int'),
     'NotConvertible',
-    'Cannot convert a value of type `string` to class `Int`.'],
-  [() => FlanRuntimeError.cannotConvert('object', 'A', 'B'),
+    'Cannot convert a value of class `String` to class `Int`.'],
+  [() => FlanRuntimeError.cannotConvert('A', 'B'),
     'NotConvertible',
-    'Cannot convert an object of class `A` to class `B`.'],
+    'Cannot convert a value of class `A` to class `B`.'],
   [
-    () => FlanRuntimeError.cannotConvertExactly('float', 'int',
+    () => FlanRuntimeError.cannotConvertExactly('Float', 'Int',
       'it is not integral'),
     'NotConvertibleExactly',
-    'Cannot convert a `float` to `int`: it is not integral.'
+    'Cannot convert a value of class `Float` to class `Int`: it is not integral.'
   ],
   [
-    () => FlanRuntimeError.cannotConvertExactly('int', 'float',
+    () => FlanRuntimeError.cannotConvertExactly('Int', 'Float',
       'it is too large to be exact'),
     'NotConvertibleExactly',
-    'Cannot convert an `int` to `float`: it is too large to be exact.'
+    'Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.'
   ],
-  [() => FlanRuntimeError.coercionTargetNotClass('int', null),
+  [() => FlanRuntimeError.coercionTargetNotClass('Int'),
     'AsTargetNotClass',
-    'The target of an `as` must be a class; got a value of type `int`.'],
+    'The target of an `as` must be a class; got a value of class `Int`.'],
   [() => FlanRuntimeError.coercionSymbolTarget('float', 'Float'),
     'AsSymbolTarget',
     'Cannot use `as` with the symbol `@float`: write `as Float`.'],
@@ -186,17 +186,16 @@ const ARITHMETIC_AND_CONVERSION = [
     'AsSymbolTarget',
     'Cannot use `as` with the symbol `@"a b"`: `as` takes a class.'],
   [
-    () => FlanRuntimeError.coercionWrongResult('op as', 'Int', 'string',
-      null),
+    () => FlanRuntimeError.coercionWrongResult('op as', 'Int', 'String'),
     'AsWrongResult',
-    'The method `"op as"` converting to class `Int` produced a value of type'
-      + ' `string`.'
+    'The method `"op as"` converting to class `Int` produced a value of class'
+      + ' `String`.'
   ],
   [
     () => FlanRuntimeError.coercionWrongResult('op as from', 'A',
-      'object', 'B'),
+      'B'),
     'AsWrongResult',
-    'The method `"op as from"` converting to class `A` produced an object'
+    'The method `"op as from"` converting to class `A` produced a value'
       + ' of class `B`.'
   ],
   [() => FlanRuntimeError.templateHoleCount(1, 1), 'TemplateHoleCount',
@@ -211,10 +210,9 @@ const ARITHMETIC_AND_CONVERSION = [
     'TemplateMaxBelowMin',
     'Keyword argument `maxWidth` must not be less than `minWidth` (`5`);'
       + ' got `2`.'],
-  [() => FlanRuntimeError.templateQuoteNotString('object', 'C', 2),
+  [() => FlanRuntimeError.templateQuoteNotString('C', 2),
     'TemplateQuoteNotString',
-    'Template directive `quote` needs a `string`; got an object of class'
-      + ' `C`.'],
+    'Template directive `quote` needs a `String`; got a value of class `C`.'],
   [() => FlanRuntimeError.templateUnknownDirective('nope', 2),
     'TemplateUnknownDirective', 'Unknown template directive: `nope`.']
 ];
@@ -243,10 +241,10 @@ const IO_FORMATS_AND_OPTIONS = [
     'Fvj1QuantUnitUnsupported',
     'Cannot write a `quant` with the unit `m` as FVJ1: FVJ1 has a form only'
       + ' for `a`, `b`, and `c`.'],
-  [() => FlanRuntimeError.fvj1QuantValueNotInt('epochDay', 'float'),
+  [() => FlanRuntimeError.fvj1QuantValueNotInt('epochDay', 'Float'),
     'Fvj1QuantValueNotInt',
-    'Cannot write a `quant` with the unit `epochDay` as FVJ1: expected a'
-      + ' value of type `int`; got `float`.'],
+    'Cannot write a `quant` with the unit `epochDay` as FVJ1: expected an'
+      + ' `Int`; got a value of class `Float`.'],
   [() => FlanRuntimeError.fvj1TagNotEncodable('x'), 'TagNotWritable',
     'Cannot write the pickle tag `x` as FVJ1.'],
   [() => FlanRuntimeError.fvj1HashTagNotEncodable('x'), 'TagNotWritable',
@@ -257,18 +255,18 @@ const IO_FORMATS_AND_OPTIONS = [
     'Cannot write the pickle tag `x` as FVAL1.'],
   [() => FlanRuntimeError.fval1QuantUnitNotWritable('a b'),
     'QuantUnitNotWritable', 'Cannot write the quant unit `a b` as FVAL1.'],
-  [() => FlanRuntimeError.fval1CannotWriteType('iota'), 'TypeNotWritable',
-    'Cannot write a value of type `iota` as FVAL1.'],
-  [() => FlanRuntimeError.fvj1CannotWriteType('iota'), 'TypeNotWritable',
-    'Cannot write a value of type `iota` as FVJ1.'],
-  [() => FlanRuntimeError.jsonCannotWriteType('int'), 'TypeNotWritable',
-    'Cannot write a value of type `int` as JSON.'],
+  [() => FlanRuntimeError.fval1CannotWriteClass('Iota'), 'ClassNotWritable',
+    'Cannot write a value of class `Iota` as FVAL1.'],
+  [() => FlanRuntimeError.fvj1CannotWriteClass('Iota'), 'ClassNotWritable',
+    'Cannot write a value of class `Iota` as FVJ1.'],
+  [() => FlanRuntimeError.jsonCannotWriteClass('Int'), 'ClassNotWritable',
+    'Cannot write a value of class `Int` as JSON.'],
   [() => FlanRuntimeError.jsonCannotWriteFloat('nan'),
     'JsonFloatNotWritable', 'Cannot write the float `nan` as JSON.'],
   [() => FlanRuntimeError.jsonCannotWriteHoles(), 'JsonHolesNotWritable',
     'Cannot write an array with holes as JSON.'],
-  [() => FlanRuntimeError.cannotHashType('string', 'sha256'), 'NotHashable',
-    'Cannot hash a value of type `string` with `sha256`.'],
+  [() => FlanRuntimeError.cannotHashClass('String', 'sha256'), 'NotHashable',
+    'Cannot hash a value of class `String` with `sha256`.'],
   [() => FlanRuntimeError.unknownHashAlgorithm('md5'),
     'HashAlgorithmUnknown', 'Unknown hash algorithm: `md5`.'],
   [() => FlanRuntimeError.cannotPrintUnpairedSurrogate(),
@@ -297,11 +295,11 @@ const IO_FORMATS_AND_OPTIONS = [
   [() => FlanRuntimeError.optionWithOption('split', 'toEnd: true', 'keyword'),
     'OptionExcluded',
     'Cannot use the keyword argument `split` with `toEnd: true`.'],
-  [() => FlanRuntimeError.optionType('width', ['int', 'symbol'], 'string',
+  [() => FlanRuntimeError.optionClass('width', ['Int', 'Symbol'], 'String',
     'tty'),
-  'OptionWrongType',
-  'The tty option `width` must be a value of type `int` or `symbol`; got'
-    + ' `string`.'],
+  'OptionWrongClass',
+  'The tty option `width` must be an `Int` or a `Symbol`; got a value of'
+    + ' class `String`.'],
   [() => FlanRuntimeError.optionWrongValue('width', 'an integer', '5',
     'print'),
   'OptionWrongValue', 'Print option `width` must be an integer; got 5.'],
@@ -425,21 +423,20 @@ describe('the errors past the limits', () => {
     });
 
   test.each([
-    [() => FlanRuntimeError.throwWrongValue('int', null, false),
+    [() => FlanRuntimeError.throwWrongValue('Int', false),
       'ThrowWrongValue',
-      'Cannot throw a value of type `int`: a `throw` takes an `Error` or a'
+      'Cannot throw a value of class `Int`: a `throw` takes an `Error` or a'
         + ' pickle.'],
-    [() => FlanRuntimeError.throwWrongValue('object', 'Error', true),
+    [() => FlanRuntimeError.throwWrongValue('Error', true),
       'ThrowWrongValue',
-      'Cannot throw an object of class `Error`: the problem of a braced'
+      'Cannot throw a value of class `Error`: the problem of a braced'
         + ' `throw` must be a pickle.'],
-    [() => FlanRuntimeError.throwCauseNotError('int', null),
+    [() => FlanRuntimeError.throwCauseNotError('Int'),
       'ThrowCauseNotError',
-      'The `cause` of a `throw` must be an `Error`; got a value of type'
-        + ' `int`.'],
-    [() => FlanRuntimeError.throwStackNotArray('object', 'Point'),
+      'The `cause` of a `throw` must be an `Error`; got a value of class `Int`.'],
+    [() => FlanRuntimeError.throwStackNotArray('Point'),
       'ThrowStackNotArray',
-      'The `stack` of a `throw` must be an `array`; got an object of class'
+      'The `stack` of a `throw` must be an `Array`; got a value of class'
         + ' `Point`.'],
     [() => FlanRuntimeError.throwStackNotWellFormed('It has a hole.'),
       'ThrowStackNotWellFormed',
@@ -459,7 +456,7 @@ describe('the errors past the limits', () => {
 
   test('no other problem ends the run', () => {
     for (const name of ['SliceEndBeforeStart', 'DivisionByZero',
-      'NotWellFormed', 'RecordKeyWrongType', 'TypeNotWritable']) {
+      'NotWellFormed', 'RecordKeyWrongClass', 'ClassNotWritable']) {
       expect(ProblemCatalog.endsRun(name)).toBe(false);
     }
   });
@@ -541,17 +538,17 @@ describe('the errors of values and calls', () => {
 
   test('`forFunction()` makes the problem a function\'s', () => {
     const error = FlanRuntimeError.forFunction(
-      FlanRuntimeError.methodArgType('modeOf', 1, 'string', 'int'), 'modeOf');
+      FlanRuntimeError.methodArgClass('modeOf', 1, 'String', 'Int'), 'modeOf');
 
     expect(error.catalogMessage).toBe('Argument 1 of `modeOf()` must be a'
-      + ' value of type `string`; got `int`.');
+      + ' `String`; got a value of class `Int`.');
     expect(error.problem?.facts.callee).toBe('function');
-    expect(ProblemCatalog.messageOf('ArgWrongType', error.problem.facts))
+    expect(ProblemCatalog.messageOf('ArgWrongClass', error.problem.facts))
       .toBe(error.catalogMessage);
   });
 
   test('`forFunction()` leaves another method\'s error as is', () => {
-    const error = FlanRuntimeError.methodArgType('m', 1, 'string', 'int');
+    const error = FlanRuntimeError.methodArgClass('m', 1, 'String', 'Int');
 
     expect(FlanRuntimeError.forFunction(error, 'other')).toBe(error);
   });

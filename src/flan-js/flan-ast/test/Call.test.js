@@ -239,32 +239,32 @@ describe('a call, evaluated', () => {
   test('a bracket form calls its receiver\'s member `_model_op []`', () => {
     expect(evaluate('[5, 6][1]').value).toBe(6n);
     expect(() => evaluate('(1)[0]'))
-      .toThrow('Cannot index a value of type `int`.');
+      .toThrow('Cannot index a value of class `Int`.');
   });
 
   test('a getter call calls its receiver\'s member `_model_get <name>`', () => {
     expect(evaluate('[1, 2, 3].length').value).toBe(3n);
     expect(() => evaluate('(1)."get x"'))
-      .toThrow('Cannot get `."get x"` of a value of type `int`.');
+      .toThrow('Cannot get `."get x"` of a value of class `Int`.');
   });
 
   test('a method call calls its receiver\'s member `_model_` and its name', () => {
     expect(evaluate('(1)."op :==:"(1)').value).toBe(true);
     expect(() => evaluate('(1).f()'))
-      .toThrow('Cannot call `.f()` on a value of type `int`.');
+      .toThrow('Cannot call `.f()` on a value of class `Int`.');
   });
 
   test('a spelled-out form reports an error as its sugar does', () => {
     expect(() => evaluate('(1)."get x"()'))
-      .toThrow('Cannot get `.x` of a value of type `int`.');
+      .toThrow('Cannot get `.x` of a value of class `Int`.');
     expect(() => evaluate('(1)."op []"(0)'))
-      .toThrow('Cannot index a value of type `int`.');
+      .toThrow('Cannot index a value of class `Int`.');
   });
 
   test('a call calls its receiver\'s member `_model_op ()`, which checks its own count', () => {
     expect(evaluate('(fn f() => 1)."op ()"()').value).toBe(1n);
     expect(() => evaluate('(1)()'))
-      .toThrow('Cannot call a value of type `int`.');
+      .toThrow('Cannot call a value of class `Int`.');
     // Any count reaches the function, whose own check reports it.
     expect(() => evaluate('(fn f() => 1)(1)'))
       .toThrow('Function `f` takes 0 arguments; got 1.');

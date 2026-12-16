@@ -97,5 +97,5 @@ $ flan --eval 'class Scaler {
 ]
 
 $ flan --eval '[].forEach(5)'
-program:1:12: Cannot call a value of type `int`.
+program:1:12: Cannot call a value of class `Int`.
 ```

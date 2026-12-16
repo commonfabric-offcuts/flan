@@ -1,6 +1,4 @@
-import {
-  FabricArray, FabricObject, FabricPickle, FabricRecord
-} from '@this/data-model';
+import { FabricArray, FabricPickle, FabricRecord } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FabricError } from '@this/std-core';
 
@@ -89,8 +87,7 @@ export class ThrowExec {
       return value;
     } else if (!(value instanceof FabricPickle)) {
       throw FlanRuntimeError.withSpan(
-        FlanRuntimeError.throwWrongValue(value.typeName,
-          ThrowExec.#classNameOf(value), braced),
+        FlanRuntimeError.throwWrongValue(value.className, braced),
         this.#problem.span);
     }
 
@@ -109,14 +106,12 @@ export class ThrowExec {
       for (const [key, kwValue] of record.entries()) {
         if (key === 'cause') {
           if (!(kwValue instanceof FabricError)) {
-            throw FlanRuntimeError.throwCauseNotError(kwValue.typeName,
-              ThrowExec.#classNameOf(kwValue));
+            throw FlanRuntimeError.throwCauseNotError(kwValue.className);
           }
           cause = kwValue;
         } else if (key === 'stack') {
           if (!(kwValue instanceof FabricArray)) {
-            throw FlanRuntimeError.throwStackNotArray(kwValue.typeName,
-              ThrowExec.#classNameOf(kwValue));
+            throw FlanRuntimeError.throwStackNotArray(kwValue.className);
           }
 
           const why = FabricError.stackProblemElseNull(kwValue);
@@ -149,16 +144,6 @@ export class ThrowExec {
 
   /** @type {string} The use of a `throw`'s keyword arguments. */
   static #KEYWORDS_USE = 'the keyword arguments of a `throw`';
-
-  /**
-   * Gets the name of a value's class, if it is an object.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @returns {?string} The name, or `null` if it is not an object.
-   */
-  static #classNameOf(value) {
-    return (value instanceof FabricObject) ? value.className : null;
-  }
 
   static {
     Object.freeze(this);

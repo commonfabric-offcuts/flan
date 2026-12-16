@@ -31,21 +31,21 @@ exit 2
 $ flan --eval 'import { debug } from core:dataFormats; debug.read(stdin)' < /dev/null
 --
 stderr:
-program:1:41-57: Cannot call `.read()` on a value of type `pickle`.
+program:1:41-57: Cannot call `.read()` on a value of class `Pickle`.
 --
 exit 1
 
 $ flan --eval 'import { string } from core:dataFormats; string.write(stdout, "x")'
 --
 stderr:
-program:1:42-66: Cannot call `.write()` on a value of type `pickle`.
+program:1:42-66: Cannot call `.write()` on a value of class `Pickle`.
 --
 exit 1
 
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.write(stdout, 1)'
 --
 stderr:
-program:1:44-68: Cannot call `.write()` on a value of type `pickle`.
+program:1:44-68: Cannot call `.write()` on a value of class `Pickle`.
 --
 exit 1
 
@@ -56,28 +56,28 @@ exit 1
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdout)'
 --
 stderr:
-program:1:52-57: Argument 1 of `.read()` must be an object of class `InputStream`; got an object of class `OutputStream`.
+program:1:52-57: Argument 1 of `.read()` must be an `InputStream`; got a value of class `OutputStream`.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.read(1)'
 --
 stderr:
-program:1:52: Argument 1 of `.read()` must be an object of class `InputStream`; got a value of type `int`.
+program:1:52: Argument 1 of `.read()` must be an `InputStream`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdin, 1)' < /dev/null
 --
 stderr:
-program:1:53-57: Argument 1 of `.write()` must be an object of class `OutputStream`; got an object of class `InputStream`.
+program:1:53-57: Argument 1 of `.write()` must be an `OutputStream`; got a value of class `InputStream`.
 --
 exit 1
 
 $ flan --eval 'import { json } from core:dataFormats; json.write(errors.messageOf, 1)'
 --
 stderr:
-program:1:51-66: Argument 1 of `.write()` must be an object of class `OutputStream`; got an object of class `Function`.
+program:1:51-66: Argument 1 of `.write()` must be an `OutputStream`; got a value of class `Function`.
 --
 exit 1
 

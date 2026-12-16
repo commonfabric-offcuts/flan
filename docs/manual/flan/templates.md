@@ -136,7 +136,7 @@ $ fvi --no-read --write-format=compact '`$fval1{{ a: [1] }, layout: @indented}`'
 "{\n  a: [\n    1\n  ]\n}"
 
 $ flan --eval '`$quote{5}`'
-program:1:2-10: Template directive `quote` needs a `string`; got a value of type `int`.
+program:1:2-10: Template directive `quote` needs a `String`; got a value of class `Int`.
 
 $ flan --eval '`$nope{5}`'
 program:1:2-9: Unknown template directive: `nope`.

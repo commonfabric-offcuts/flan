@@ -500,14 +500,14 @@ exit 1
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: "{}")'
 --
 stderr:
-program:1:41-77: Keyword argument `palette` must be a value of type `record`; got `string`.
+program:1:41-77: Keyword argument `palette` must be a `Record`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: null)'
 --
 stderr:
-program:1:41-77: Keyword argument `palette` must be a value of type `record`; got `null`.
+program:1:41-77: Keyword argument `palette` must be a `Record`; got a value of class `Null`.
 --
 exit 1
 
@@ -542,7 +542,7 @@ exit 1
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { string: 1 })'
 --
 stderr:
-program:1:41-86: Print option `palette` must be a palette record: `style` must be of type `record` or `null`.
+program:1:41-86: Print option `palette` must be a palette record: `style` must be a `Record` or a `Null`.
 --
 exit 1
 
@@ -561,21 +561,21 @@ exit 1
 $ fvi 'import { debug } from core:dataFormats; debug.write(stdout, "x", palette: it)' < palette-per-depth.fval
 --
 stderr:
-stdin: program:1:41-77: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
+stdin: program:1:41-77: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of class `Record`.
 --
 exit 1
 
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, "x", palette: { string: { background: { rgb: "#5454b4" } } })'
 --
 stderr:
-program:1:41-121: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.
+program:1:41-121: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of class `Record`.
 --
 exit 1
 
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, "x", palette: { string: { color: 28 } })'
 --
 stderr:
-program:1:41-100: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `int`.
+program:1:41-100: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of class `Int`.
 --
 exit 1
 
@@ -603,14 +603,14 @@ exit 1
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: {}, width: "80")'
 --
 stderr:
-program:1:41-88: Keyword argument `width` must be a value of type `int` or `symbol`; got `string`.
+program:1:41-88: Keyword argument `width` must be an `Int` or a `Symbol`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: {}, width: 80.0)'
 --
 stderr:
-program:1:41-88: Keyword argument `width` must be a value of type `int` or `symbol`; got `float`.
+program:1:41-88: Keyword argument `width` must be an `Int` or a `Symbol`; got a value of class `Float`.
 --
 exit 1
 
@@ -679,6 +679,6 @@ exit 1
 $ fvi --no-read 'import { fval1 } from core:dataFormats; fval1.write(stdout, stderr, palette: {})'
 --
 stderr:
-program:1:41-80: Cannot write a value of type `object` as FVAL1.
+program:1:41-80: Cannot write a value of class `OutputStream` as FVAL1.
 --
 exit 1

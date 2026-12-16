@@ -20,7 +20,7 @@ exit 1
 $ fvi --no-read --write-format=compact '1; 2; [1][@x]; 3' 2>&1
 1
 2
-program:1:7-13: Index must be an `int`; got a value of type `symbol`.
+program:1:7-13: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 

@@ -255,8 +255,8 @@ export class FabricArray extends BaseFabricValue {
       const array = arrays[i];
 
       if (!(array instanceof FabricArray)) {
-        throw FlanRuntimeError.methodArgType(
-          'concat', i + 1, 'array', array.typeName);
+        throw FlanRuntimeError.methodArgClass(
+          'concat', i + 1, 'Array', array.className);
       } else if (array.length !== 0) {
         nonEmpty = array;
         count++;
@@ -603,8 +603,8 @@ export class FabricArray extends BaseFabricValue {
       const array = arrays[i];
 
       if (!(array instanceof FabricArray)) {
-        throw FlanRuntimeError.methodArgType(
-          'overlay', i + 1, 'array', array.typeName);
+        throw FlanRuntimeError.methodArgClass(
+          'overlay', i + 1, 'Array', array.className);
       } else if (array.size !== 0) {
         only = array;
         count++;
@@ -837,11 +837,11 @@ export class FabricArray extends BaseFabricValue {
 
     while (items.next()) {
       const index   = items.index;
-      const element = FabricArray.#elementForAs(items, 'blob');
+      const element = FabricArray.#elementForAs(items, 'Blob');
       const byte    = (element instanceof FabricInt) ? element.value : -1n;
 
       if ((byte < 0n) || (byte > 255n)) {
-        throw FabricArray.#notConvertible('blob',
+        throw FabricArray.#notConvertible('Blob',
           `element ${index} is not an \`int\` from 0 to 255`);
       }
 
@@ -869,7 +869,7 @@ export class FabricArray extends BaseFabricValue {
 
     while (items.next()) {
       const index   = items.index;
-      const element = FabricArray.#elementForAs(items, 'record');
+      const element = FabricArray.#elementForAs(items, 'Record');
       const pair    = /** @type {*} */ (element);
       const key     = (element.typeName === 'record') && (pair.size === 2)
         ? pair.getElseNull('key')
@@ -877,10 +877,10 @@ export class FabricArray extends BaseFabricValue {
       const value   = (key === null) ? null : pair.getElseNull('value');
 
       if (value === null) {
-        throw FabricArray.#notConvertible('record',
+        throw FabricArray.#notConvertible('Record',
           `element ${index} is not a \`{ key, value }\` record`);
       } else if (!(key instanceof FabricSymbol)) {
-        throw FabricArray.#notConvertible('record',
+        throw FabricArray.#notConvertible('Record',
           `the \`key\` of element ${index} is not a \`symbol\``);
       }
 
@@ -888,7 +888,7 @@ export class FabricArray extends BaseFabricValue {
       const first = indices.get(name);
 
       if (first !== undefined) {
-        throw FabricArray.#notConvertible('record',
+        throw FabricArray.#notConvertible('Record',
           `elements ${first} and ${index} have the same \`key\``);
       }
 
@@ -915,11 +915,11 @@ export class FabricArray extends BaseFabricValue {
 
     while (items.next()) {
       const index   = items.index;
-      const element = FabricArray.#elementForAs(items, 'string');
+      const element = FabricArray.#elementForAs(items, 'String');
       const string  = /** @type {*} */ (element);
 
       if ((element.typeName !== 'string') || (string.length !== 1)) {
-        throw FabricArray.#notConvertible('string',
+        throw FabricArray.#notConvertible('String',
           `element ${index} is not a one-code-point \`string\``);
       }
 
@@ -1198,8 +1198,8 @@ export class FabricArray extends BaseFabricValue {
     BaseFabricValue.mustBeValue(key);
 
     if (key.typeName !== 'int') {
-      throw FlanRuntimeError.methodArgType(
-        name, position, 'int', key.typeName);
+      throw FlanRuntimeError.methodArgClass(
+        name, position, 'Int', key.className);
     }
 
     const index = /** @type {bigint} */ (/** @type {*} */ (key).value);
@@ -1301,8 +1301,8 @@ export class FabricArray extends BaseFabricValue {
    */
   static #seqArg(name, arg) {
     if (!(arg instanceof FabricArray)) {
-      throw FlanRuntimeError.methodArgType(
-        name, 1, 'array', arg.typeName);
+      throw FlanRuntimeError.methodArgClass(
+        name, 1, 'Array', arg.className);
     } else if (arg.#size !== arg.#elements.length) {
       const items = arg.items();
 
@@ -1322,7 +1322,8 @@ export class FabricArray extends BaseFabricValue {
    *
    * @param {InstanceType<typeof FabricArray.ItemCursor>} items The items,
    *   at an item.
-   * @param {string} target The type converted to, for an error.
+   * @param {string} target The name of the class converted to, for an
+   *   error.
    * @returns {BaseFabricValue} The element.
    * @throws {FlanRuntimeError} Thrown if the item is a run of holes.
    */
@@ -1338,16 +1339,15 @@ export class FabricArray extends BaseFabricValue {
   }
 
   /**
-   * Makes the error for an array which cannot be converted to a type, for
+   * Makes the error for an array which cannot be converted to a class, for
    * `op as`.
    *
-   * @param {string} target The type.
+   * @param {string} target The class's name.
    * @param {string} why Why not.
    * @returns {FlanRuntimeError} The error.
    */
   static #notConvertible(target, why) {
-    return FlanRuntimeError.cannotConvertExactly(
-      FabricArray.TYPE_NAME, target, why);
+    return FlanRuntimeError.cannotConvertExactly('Array', target, why);
   }
 
   /**

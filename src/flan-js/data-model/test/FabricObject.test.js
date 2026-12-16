@@ -94,7 +94,7 @@ describe('callerForArg()', () => {
       () => FabricObject.callerForArg('map', 1, new FabricString('f')));
 
     expect(error).toBeInstanceOf(FlanRuntimeError);
-    expect(error.message).toBe('Cannot call a value of type `string`.');
+    expect(error.message).toBe('Cannot call a value of class `String`.');
     expect(error.problem.name).toBe('NotCallable');
     expect(error.arg).toStrictEqual({ method: 'map', index: 1 });
   });

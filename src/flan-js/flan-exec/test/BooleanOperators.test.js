@@ -176,9 +176,9 @@ describe('boolean operators', () => {
 
     test.each`
     text            | message
-    ${'true && 5'}  | ${'If test must be a value of type `boolean`; got `int`.'}
-    ${'5 || true'}  | ${'If test must be a value of type `boolean`; got `int`.'}
-    ${'false || x'} | ${'If test must be a value of type `boolean`; got `int`.'}
+    ${'true && 5'}  | ${'If test must be a `Boolean`; got a value of class `Int`.'}
+    ${'5 || true'}  | ${'If test must be a `Boolean`; got a value of class `Int`.'}
+    ${'false || x'} | ${'If test must be a `Boolean`; got a value of class `Int`.'}
     `('rejects a non-boolean operand in $text', ({ text, message }) => {
       expect(messageOf(() => run(text), FlanRuntimeError))
         .toContain(message);

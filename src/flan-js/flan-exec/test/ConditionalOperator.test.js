@@ -145,7 +145,7 @@ describe('conditional operator', () => {
 
     test('rejects a non-boolean test', () => {
       expect(messageOf(() => run('x ? 1 : 2'), FlanRuntimeError))
-        .toContain('If test must be a value of type `boolean`; got `int`.');
+        .toContain('If test must be a `Boolean`; got a value of class `Int`.');
     });
   });
 });

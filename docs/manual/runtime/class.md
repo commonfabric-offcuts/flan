@@ -179,8 +179,8 @@ $ flan --eval '[[Int.accepts(1), Value.accepts(stdout), Any.accepts(stdout)], tr
     true
   ],
   #core.problem.NotAccepted@1 {
-    predicate: @Int,
-    type: @string
+    className: @String,
+    predicate: @Int
   }
 ]
 ```
@@ -290,8 +290,8 @@ other, which may be written out.
   right-hand side does not answer it (``Cannot use `instanceof` with …``).
 
 Each is a catchable [problem](../flan/errors.md#runtime-errors),
-`core.problem.NotConstructable@1 { class }` and
-`core.problem.NotAClass@1 { type, class?, operator }`.
+`core.problem.NotConstructable@1 { className }` and
+`core.problem.NotAClass@1 { className, operator }`.
 
 ```console
 $ flan --eval '[[new Error(#my.P@1(1)).problem, Error."op new"(#my.P@1(2)).problem], try { new Int(1) } catch (e) { => e.problem }]'
@@ -301,7 +301,7 @@ $ flan --eval '[[new Error(#my.P@1(1)).problem, Error."op new"(#my.P@1(2)).probl
     #my.P@1(2)
   ],
   #core.problem.NotConstructable@1 {
-    class: @Int
+    className: @Int
   }
 ]
 ```

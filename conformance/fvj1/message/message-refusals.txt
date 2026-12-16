@@ -7,7 +7,7 @@
 $ fvi --no-read --write-format=fvj1 '#.write(stdout)'
 --
 stderr:
-Cannot write a value of type `object` as FVJ1.
+Cannot write a value of class `OutputStream` as FVJ1.
 --
 exit 1
 

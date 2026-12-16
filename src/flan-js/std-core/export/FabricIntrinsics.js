@@ -612,8 +612,7 @@ export class FabricIntrinsics extends FabricObject {
     }
 
     throw FlanRuntimeError.forArg(
-      FlanRuntimeError.notAClass(cls.typeName,
-        (cls instanceof FabricObject) ? cls.className : null,
+      FlanRuntimeError.notAClass(cls.className,
         'instanceof'),
       'infix instanceof', 2);
   }
@@ -659,8 +658,8 @@ export class FabricIntrinsics extends FabricObject {
   _model_emptyArray(length) {
     // A program's value, so checked: what it is is not known by construction.
     if (!(length instanceof FabricInt)) {
-      throw FlanRuntimeError.methodArgType(
-        'emptyArray', 1, 'int', length.typeName);
+      throw FlanRuntimeError.methodArgClass(
+        'emptyArray', 1, 'Int', length.className);
     }
 
     const count = length.value;
@@ -696,13 +695,13 @@ export class FabricIntrinsics extends FabricObject {
     // A program's values, so checked: what they are is not known by
     // construction.
     if (!(name instanceof FabricSymbol)) {
-      throw FlanRuntimeError.partWrongType(
-        'message name', ['symbol'], name.typeName);
+      throw FlanRuntimeError.partWrongClass(
+        'message name', ['Symbol'], name.className);
     } else if (!(args instanceof FabricArray)) {
-      throw FlanRuntimeError.partWrongType('arguments', 'array', args.typeName);
+      throw FlanRuntimeError.partWrongClass('arguments', 'Array', args.className);
     } else if ((keywords !== null) && !(keywords instanceof FabricRecord)) {
-      throw FlanRuntimeError.partWrongType(
-        'keyword arguments', 'record', keywords.typeName);
+      throw FlanRuntimeError.partWrongClass(
+        'keyword arguments', 'Record', keywords.className);
     }
 
     if (args.size !== args.length) {
@@ -733,8 +732,8 @@ export class FabricIntrinsics extends FabricObject {
   _model_pickle(tag, payload) {
     // A program's value, so checked: what it is is not known by construction.
     if (!(tag instanceof FabricSymbol)) {
-      throw FlanRuntimeError.partWrongType(
-        'pickle tag', ['symbol'], tag.typeName);
+      throw FlanRuntimeError.partWrongClass(
+        'pickle tag', ['Symbol'], tag.className);
     }
 
     return new FabricPickle(tag, payload);
@@ -921,7 +920,7 @@ export class FabricIntrinsics extends FabricObject {
     // call do): as the string literal that denotes it, since no `op ` name is
     // an identifier.
     if (typeof method !== 'function') {
-      throw FlanRuntimeError.unsupportedMethod(name, target.typeName);
+      throw FlanRuntimeError.unsupportedMethod(name, target.className);
     }
 
     const most = method.length + BaseFabricValue.optArgsOf(method);

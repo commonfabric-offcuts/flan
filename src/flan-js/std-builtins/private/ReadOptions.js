@@ -167,7 +167,7 @@ export class ReadOptions {
    *   for none.
    * @param {string} format The format, one of {@link ReadOptions.FORMATS}.
    * @param {string} subject What the options are of, for errors (see
-   *   `FlanRuntimeError.optionType()`): `keyword` for a data format's
+   *   `FlanRuntimeError.optionClass()`): `keyword` for a data format's
    *   `read()`'s keyword arguments.
    * @returns {ReadOptions} The instance.
    * @throws {FlanRuntimeError} Thrown if the options are not as
@@ -206,8 +206,8 @@ export class ReadOptions {
 
         case ReadOptions.KEY_TO_END: {
           if (value.typeName !== 'boolean') {
-            throw FlanRuntimeError.optionType(
-              key, ['boolean'], value.typeName, subject);
+            throw FlanRuntimeError.optionClass(
+              key, ['Boolean'], value.className, subject);
           }
 
           toEnd = value.value;

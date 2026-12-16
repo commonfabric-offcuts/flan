@@ -121,7 +121,7 @@ describe('FabricOutputStream', () => {
     const { stream, calls } = recording();
 
     expect(() => stream._model_printStr(new FabricInt(1n))).toThrow(
-      'Argument 1 of `.printStr()` must be a value of type `string`; got `int`.');
+      'Argument 1 of `.printStr()` must be a `String`; got a value of class `Int`.');
     expect(() => stream._model_printStr(new FabricString('a\ud800b')))
       .toThrow('Cannot print a string with an unpaired surrogate.');
     expect(() => stream._model_printStr(new FabricString('\udc00')))
@@ -161,11 +161,11 @@ describe('FabricOutputStream', () => {
 
     expect(() => debug._model_write(
       stream, value, new Map([['layout', new FabricInt(1n)]])))
-      .toThrow('Keyword argument `layout` must be a value of type '
-        + '`symbol`; got `int`.');
+      .toThrow('Keyword argument `layout` must be a `Symbol`; got a value of '
+        + 'class `Int`.');
     expect(() => debug._model_write(value, value))
-      .toThrow('Argument 1 of `.write()` must be an object of class '
-        + '`OutputStream`; got a value of type `int`.');
+      .toThrow('Argument 1 of `.write()` must be an `OutputStream`; got a '
+        + 'value of class `Int`.');
     expect(calls).toStrictEqual([]);
   });
 
@@ -208,7 +208,7 @@ describe('FabricOutputStream', () => {
     expect(calls[2][1].style.typeName).toBe('record');
     expect(() => stream._model_printStr(new FabricString('e'),
       new Map([['style', new FabricInt(1n)]]))).toThrow(
-      'Keyword argument `style` must be a value of type `record`; got `int`.');
+      'Keyword argument `style` must be a `Record`; got a value of class `Int`.');
     expect(calls).toHaveLength(3);
   });
 
@@ -238,8 +238,8 @@ describe('FabricOutputStream', () => {
 
     expect(() => stream._model_writeBytes(new FabricString('x')))
       .toThrow(new FlanRuntimeError(
-        'Argument 1 of `.writeBytes()` must be a value of type `blob`;'
-        + ' got `string`.'));
+        'Argument 1 of `.writeBytes()` must be a `Blob`; got a value of'
+        + ' class `String`.'));
   });
 
   test('`close` closes the print sink once, and after it every write is an error', () => {

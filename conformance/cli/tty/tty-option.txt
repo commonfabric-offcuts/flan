@@ -144,7 +144,7 @@ exit 2
 $ fvi --tty='[@ansi16]' < a-list.fval
 --
 stderr:
-fvi: --tty: The tty options must be a value of type `record`; got `array`.
+fvi: --tty: The tty options must be a `Record`; got a value of class `Array`.
 Try `fvi --help`.
 --
 exit 2
@@ -152,7 +152,7 @@ exit 2
 $ fvi --tty='"none"' < a-list.fval
 --
 stderr:
-fvi: --tty: The tty options must be a value of type `record`; got `string`.
+fvi: --tty: The tty options must be a `Record`; got a value of class `String`.
 Try `fvi --help`.
 --
 exit 2
@@ -176,7 +176,7 @@ exit 2
 $ fvi --tty='{ color: "ansi16" }' < a-list.fval
 --
 stderr:
-fvi: --tty: The tty option `color` must be a value of type `symbol`; got `string`.
+fvi: --tty: The tty option `color` must be a `Symbol`; got a value of class `String`.
 Try `fvi --help`.
 --
 exit 2
@@ -208,7 +208,7 @@ exit 2
 $ fvi --tty='{ colorMode: true }' < a-list.fval
 --
 stderr:
-fvi: --tty: The tty option `colorMode` must be a value of type `symbol`; got `boolean`.
+fvi: --tty: The tty option `colorMode` must be a `Symbol`; got a value of class `Boolean`.
 Try `fvi --help`.
 --
 exit 2
@@ -216,7 +216,7 @@ exit 2
 $ fvi --tty='{ width: "80" }' < a-list.fval
 --
 stderr:
-fvi: --tty: The tty option `width` must be a value of type `int` or `symbol`; got `string`.
+fvi: --tty: The tty option `width` must be an `Int` or a `Symbol`; got a value of class `String`.
 Try `fvi --help`.
 --
 exit 2
@@ -248,7 +248,7 @@ exit 2
 $ fvi --tty='{ paletteOverrides: [] }' < a-list.fval
 --
 stderr:
-fvi: --tty: The tty option `paletteOverrides` must be a value of type `record`; got `array`.
+fvi: --tty: The tty option `paletteOverrides` must be a `Record`; got a value of class `Array`.
 Try `fvi --help`.
 --
 exit 2

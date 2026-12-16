@@ -54,7 +54,7 @@ export class PrintTextStyle {
    *
    * @param {BaseFabricValue} options The options, a `record` value.
    * @param {string} subject What the options are of, for errors (see
-   *   `FlanRuntimeError.optionType()`): `print`, or `keyword` for
+   *   `FlanRuntimeError.optionClass()`): `print`, or `keyword` for
    *   `printStr()`'s keyword arguments.
    * @returns {?PrintTextStyle} The style, or `null` for plain text.
    * @throws {FlanRuntimeError} Thrown if the record has a key which is
@@ -77,8 +77,8 @@ export class PrintTextStyle {
       switch (key) {
         case PrintTextStyle.KEY_STYLE: {
           if (value.typeName !== 'record') {
-            throw FlanRuntimeError.optionType(
-              key, ['record'], value.typeName, subject);
+            throw FlanRuntimeError.optionClass(
+              key, ['Record'], value.className, subject);
           }
           style = value;
           break;

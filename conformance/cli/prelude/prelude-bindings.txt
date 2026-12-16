@@ -88,13 +88,13 @@ $ fvi --no-read --write-format=compact 'dataFormats.json.write(stdout, [1.5], la
 --
 
 $ fvi --no-read --write-format=compact 'try { [1][@x] } catch (e) { => [errors.messageOf(e), errors.locationOf(e.stack[0][@span])] }'
-["Index must be an `int`; got a value of type `symbol`.","program@6+7"]
+["Index must be an `Int`; got a value of class `Symbol`.","program@6+7"]
 --
 
-$ flan --eval 'import { errors: e } from core:; => [errors.locationOf :==: e[@locationOf], errors.messageOf(#core.problem.IndexNotInt@1 { type: @symbol })]'
+$ flan --eval 'import { errors: e } from core:; => [errors.locationOf :==: e[@locationOf], errors.messageOf(#core.problem.IndexNotInt@1 { className: @Symbol })]'
 [
   true,
-  "Index must be an `int`; got a value of type `symbol`."
+  "Index must be an `Int`; got a value of class `Symbol`."
 ]
 --
 
@@ -246,7 +246,7 @@ exit 2
 $ fvi --no-read --load-from=imported.flan
 --
 stderr:
-imported.flan:2:1-21: Cannot get `.name` of a value of type `pickle`.
+imported.flan:2:1-21: Cannot get `.name` of a value of class `Pickle`.
 --
 exit 1
 

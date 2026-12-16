@@ -157,7 +157,7 @@ describe('the model method `op []`', () => {
 
   test('throws for a key that is neither a symbol nor a string', () => {
     expect(() => record['_model_op []'](int(1))).toThrow(new FlanRuntimeError(
-      'Record key must be a `symbol` or `string`; got a value of type `int`.'));
+      'Record key must be a `Symbol` or a `String`; got a value of class `Int`.'));
   });
 });
 
@@ -259,8 +259,8 @@ describe('`with`', () => {
     expect(record._model_with(sym('a'))).toBe(record);
     expect(record._model_with(str('z'))).toBe(record);
     expect(() => record._model_with(int(1))).toThrow(
-      new FlanRuntimeError('Argument 1 of `.with()` must be a value of'
-        + ' type `symbol` or `string`; got `int`.'));
+      new FlanRuntimeError('Argument 1 of `.with()` must be a `Symbol` or a'
+        + ' `String`; got a value of class `Int`.'));
   });
 
   test('throws a runtime error for an odd number of arguments', () => {
@@ -278,8 +278,8 @@ describe('`with`', () => {
       error = /** @type {FlanRuntimeError} */ (e);
     }
 
-    expect(error?.message).toBe('Argument 3 of `.with()` must be a value of'
-      + ' type `symbol` or `string`; got `int`.');
+    expect(error?.message).toBe('Argument 3 of `.with()` must be a `Symbol` or'
+      + ' a `String`; got a value of class `Int`.');
     expect(error?.arg).toStrictEqual({ method: 'with', index: 3 });
   });
 });
@@ -307,8 +307,8 @@ describe('`without`', () => {
 
   test('throws a runtime error for a key of the wrong type', () => {
     expect(() => rec(['a', 1])._model_without(sym('a'), int(1))).toThrow(
-      new FlanRuntimeError('Argument 2 of `.without()` must be a value of'
-        + ' type `symbol` or `string`; got `int`.'));
+      new FlanRuntimeError('Argument 2 of `.without()` must be a `Symbol` or a'
+        + ' `String`; got a value of class `Int`.'));
   });
 });
 
@@ -341,8 +341,8 @@ describe('`overlay`', () => {
     const array = new FabricArray([]);
 
     expect(() => rec()._model_overlay(rec(), array)).toThrow(
-      new FlanRuntimeError('Argument 2 of `.overlay()` must be a value of'
-        + ' type `record`; got `array`.'));
+      new FlanRuntimeError('Argument 2 of `.overlay()` must be a `Record`; got'
+        + ' a value of class `Array`.'));
   });
 });
 
@@ -380,7 +380,7 @@ describe('`forEach`', () => {
 
   test('throws a runtime error for an argument that cannot be called', () => {
     expect(() => rec(['a', 1])._model_forEach(str('f'))).toThrow(
-      'Cannot call a value of type `string`.');
+      'Cannot call a value of class `String`.');
   });
 });
 
@@ -441,7 +441,7 @@ describe('the model method `map`', () => {
 
   test('rejects an argument that cannot be called', () => {
     expect(() => record._model_map(new FabricString('f'))).toThrow(
-      'Cannot call a value of type `string`.');
+      'Cannot call a value of class `String`.');
   });
 });
 
@@ -495,11 +495,11 @@ describe('the model method `filter`', () => {
   test('rejects a `void` result', () => {
     expect(() => record._model_filter(fn(() => null))).toThrow(
       new FlanRuntimeError('The result of the function given to'
-        + ' `.filter()` must be a `boolean`; got `void`.'));
+        + ' `.filter()` must be a `Boolean`; got `void`.'));
   });
 
   test('rejects an argument that cannot be called', () => {
     expect(() => record._model_filter(new FabricString('f'))).toThrow(
-      'Cannot call a value of type `string`.');
+      'Cannot call a value of class `String`.');
   });
 });

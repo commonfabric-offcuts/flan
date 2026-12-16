@@ -54,6 +54,7 @@ export class FabricObject extends BaseFabricValue {
   //
 
   /**
+   * @override
    * @returns {string} The name of this object's class, as a plain JS string:
    * its class's `CLASS_NAME`.
    */
@@ -173,7 +174,7 @@ export class FabricObject extends BaseFabricValue {
 
     const error = isObject
       ? FlanRuntimeError.objectLacksMethod('call', value.name, null)
-      : FlanRuntimeError.notCallable(value.typeName);
+      : FlanRuntimeError.notCallable(value.className);
 
     throw FlanRuntimeError.forArg(error, method, index);
   }

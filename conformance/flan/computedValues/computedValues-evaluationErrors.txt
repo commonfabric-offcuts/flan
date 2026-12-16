@@ -12,42 +12,42 @@ value.fval:
 $ fvi --no-read '{ (1): 1 }'
 --
 stderr:
-program:1:4: Argument 1 of `.record()` must be a value of type `symbol` or `string`; got `int`.
+program:1:4: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '{ ([]): 1 }'
 --
 stderr:
-program:1:4-5: Argument 1 of `.record()` must be a value of type `symbol` or `string`; got `array`.
+program:1:4-5: Argument 1 of `.record()` must be a `Symbol` or a `String`; got a value of class `Array`.
 --
 exit 1
 
 $ fvi --no-read '#("Abc@1")(1)'
 --
 stderr:
-program:1:1-13: Pickle tag must be a value of type `symbol`; got `string`.
+program:1:1-13: Pickle tag must be a `Symbol`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read '#(1)(1)'
 --
 stderr:
-program:1:1-7: Pickle tag must be a value of type `symbol`; got `int`.
+program:1:1-7: Pickle tag must be a `Symbol`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '[hole * ("2")]'
 --
 stderr:
-program:1:10-12: Argument 1 of `.emptyArray()` must be a value of type `int`; got `string`.
+program:1:10-12: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read '[hole * (2.0)]'
 --
 stderr:
-program:1:10-12: Argument 1 of `.emptyArray()` must be a value of type `int`; got `float`.
+program:1:10-12: Argument 1 of `.emptyArray()` must be an `Int`; got a value of class `Float`.
 --
 exit 1
 
@@ -72,7 +72,7 @@ exit 1
 $ fvi '{ a: (it.x) }' < value.fval
 --
 stderr:
-stdin: program:1:7-10: Cannot get `.x` of a value of type `array`.
+stdin: program:1:7-10: Cannot get `.x` of a value of class `Array`.
 --
 exit 1
 
@@ -84,7 +84,7 @@ exit 1
 $ fvi '#T@1(it["a"])' < value.fval
 --
 stderr:
-stdin: program:1:6-12: Index must be an `int`; got a value of type `string`.
+stdin: program:1:6-12: Index must be an `Int`; got a value of class `String`.
 --
 exit 1
 

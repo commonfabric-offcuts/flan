@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricObject, FabricUserClass, FabricUserObject
+  BaseFabricValue, FabricUserClass, FabricUserObject
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { Call } from '@this/flan-ast';
@@ -361,8 +361,7 @@ export class MethodCaller {
       // Only a class has `op new` and `op instanceof from` (see
       // `FabricClass`), so this is a `new` of something which is not a
       // class, or an `instanceof` with it (sent here by a forwarder).
-      return FlanRuntimeError.notAClass(typeName,
-        (value instanceof FabricObject) ? value.className : null,
+      return FlanRuntimeError.notAClass(value.className,
         (form === 'new') ? 'new' : 'instanceof');
     }
     const name     = (form === 'getter')
@@ -383,25 +382,23 @@ export class MethodCaller {
 
     switch (form) {
       case 'getter': {
-        return FlanRuntimeError.unsupportedGetter(
-          name, typeName);
+        return FlanRuntimeError.unsupportedGetter(name, value.className);
       }
 
       case 'bracket': {
-        return FlanRuntimeError.notIndexable(typeName);
+        return FlanRuntimeError.notIndexable(value.className);
       }
 
       case 'slice': {
-        return FlanRuntimeError.notSliceable(typeName);
+        return FlanRuntimeError.notSliceable(value.className);
       }
 
       case 'call': {
-        return FlanRuntimeError.notCallable(typeName);
+        return FlanRuntimeError.notCallable(value.className);
       }
 
       default: {
-        return FlanRuntimeError.unsupportedMethod(
-          name, typeName);
+        return FlanRuntimeError.unsupportedMethod(name, value.className);
       }
     }
   }

@@ -532,7 +532,7 @@ manual](../flan-cmd/README.md)).
 
 What follows <code>At <i>path</i>: </code>, as ``a `<type>` `` names a node's
 type with its article (``an `If` ``, ``a `Call` ``), _field_ a field, _what_ a
-value's description (``a value of type `<type>` ``, or `` `true` `` or
+value's description (``a value of class `<class>` ``, or `` `true` `` or
 `` `false` `` for a `boolean`), and _name_ and _key_ a name and a
 keyword:
 
@@ -593,7 +593,7 @@ keyword:
   `keywords` with one keyword twice; located at the second.
 * <code>Expected at least two operands; got <i>count</i>.</code> -- a
   `VoidWrangler` with fewer than two.
-* ``A `Literal` cannot hold a value of type `<type>`.`` -- a literal whose
+* ``A `Literal` cannot hold a value of class `<class>`.`` -- a literal whose
   value is, or holds at any depth, an `object` or an `iota`, which have
   identity and so are never data written as itself; located at that value.
 * A stated result which goes nowhere (see
@@ -759,7 +759,7 @@ located at itself. A part of a
 program with no span of its own is located by the nearest part around it
 which has one. So `[it[@x]]`, `it.hash(it[@x])`,
 `intrinsics.iota().name ?? it[@x]`, and `const x = it[@x]` against `[1]` each
-report ``Index must be an `int`; got a value of type `symbol`.`` located at
+report ``Index must be an `Int`; got a value of class `Symbol`.`` located at
 `it[@x]`: `program:1:2-7`, `program:1:9-14`, `program:1:27-32`, and
 `program:1:11-16`.
 
@@ -855,8 +855,9 @@ Some objects' methods raise several of these, as follows:
   for one they do not take (`format` included, since the format is the one
   whose `write` is called, and an unknown format is no getter of
   `core:dataFormats`),
-  `` Keyword argument `<key>` must be a value of type `<expected>`; got
-  `<actual>`. `` (_expected_ is one type, or two joined by "or"),
+  `` Keyword argument `<key>` must be <expected>; got a value of class
+  `<class>`. `` (_expected_ is a class with its article, ``a `Boolean` ``,
+  or two joined by "or"),
   `` Unknown print layout: `<name>`. ``,
   `` Cannot use the keyword argument `<key>` with the format `<format>`. ``
   (`layout` or `indent` with `fvj1`, which has no layout; `prefixed` with a
@@ -875,27 +876,26 @@ Some objects' methods raise several of these, as follows:
   `` Print option `style` must be a style record: <problem> ``
   (_problem_ is what is wrong with the record; for a color which is not
   one color, such as a record giving one per depth, `` Invalid color: must
-  be one color, as a string; got a value of type `<type>`. ``), and
+  be one color, as a string; got a value of class `<class>`. ``), and
   `` Cannot use a `border` palette entry without a print option `width` of
   a number of columns. `` A first argument of `write` which is not an output
-  stream is `` Argument 1 of `.write()` must be an object of class
-  `OutputStream`; got <what>. `` A value which the format cannot write is
+  stream is `` Argument 1 of `.write()` must be an `OutputStream`; got a
+  value of class `<class>`. `` A value which the format cannot write is
   that format's encoding error, below, located at the method call. Each of
   these has a problem, listed under [the problems of options and
   I/O](#the-problems-of-options-and-io).
 * The messages of a [data format](../runtime/data-formats.md)'s `read` and
   an [input stream](../runtime/streams.md#input-streams)'s methods: for a
   first argument of `read` which is not an input stream, `` Argument 1 of
-  `.read()` must be an object of class `InputStream`; got <what>. `` (where
-  _what_ is `` a value of type `<type>` `` or `` an object of class
-  `<class>` ``); for the keyword arguments of `read`
+  `.read()` must be an `InputStream`; got a value of class `<class>`. ``;
+  for the keyword arguments of `read`
   ([the read keyword arguments](../runtime/data-formats.md#the-read-keyword-arguments)),
   besides the runtime's `` Method `.read()` takes no keyword argument
   `<key>`. `` for one it does not take (`format` included, since the
   format is the one whose `read` is called, and `split` for any format but
   `string`),
-  `` Keyword argument `<key>` must be a value of type `<expected>`; got
-  `<actual>`. ``,
+  `` Keyword argument `<key>` must be <expected>; got a value of class
+  `<class>`. ``,
   `` Unknown read split: `<name>`. ``, and
   `` Cannot use the keyword argument `split` with `toEnd: true`. ``;
   and for a read which the stream's source of bytes fails, as a host's
@@ -913,10 +913,10 @@ Some objects' methods raise several of these, as follows:
   yet.
 * The messages of a [data format](../runtime/data-formats.md)'s `parse`:
   for a first argument which is neither a `string` nor a `blob`,
-  `` Argument 1 of `.parse()` must be a value of type `string` or `blob`;
-  got `<type>`. ``; for a keyword argument `path` which is not a `string`,
-  `` Keyword argument `path` must be a value of type `string`; got
-  `<actual>`. ``; and besides the runtime's `` Method `.parse()` takes no
+  `` Argument 1 of `.parse()` must be a `String` or a `Blob`; got a value of
+  class `<class>`. ``; for a keyword argument `path` which is not a
+  `string`, `` Keyword argument `path` must be a `String`; got a value of
+  class `<class>`. ``; and besides the runtime's `` Method `.parse()` takes no
   keyword argument `<key>`. `` for any other keyword. Each is located at
   the method call, or at the argument. Text which `parse` cannot parse in
   its format, a `blob` which is not well-formed UTF-8, and text holding no
@@ -930,13 +930,13 @@ Some objects' methods raise several of these, as follows:
   the host gives none); and for the keyword argument of `openWrite`, besides
   the runtime's `` Method `.openWrite()` takes no keyword argument
   `<key>`. `` for any other,
-  `` Keyword argument `append` must be a value of type `boolean`; got
-  `<actual>`. `` Each is located at the method call. Each has a problem,
+  `` Keyword argument `append` must be a `Boolean`; got a value of class
+  `<class>`. `` Each is located at the method call. Each has a problem,
   listed under [the problems of options and
   I/O](#the-problems-of-options-and-io).
 * For the keyword argument `from` of the search methods of the array-like
-  types (`locate` and its kin), `` Keyword argument `from` must be a value
-  of type `int`; got `<actual>`. `` and, for a negative one, `` Keyword
+  types (`locate` and its kin), `` Keyword argument `from` must be an `Int`;
+  got a value of class `<class>`. `` and, for a negative one, `` Keyword
   argument `from` must not be negative; got `<value>`. `` Each is located
   at the method call.
 
@@ -1022,33 +1022,19 @@ is a byte to search a `blob` for: `#0x[01].locate(256)` is `` Argument 1 of
 #### ArgWrongClass
 
 Problem: `core.problem.ArgWrongClass@1 { callee :: Symbol, name :: Symbol,
-index :: Int, expectedClass :: Symbol, type :: Symbol, class? :: Symbol }`.
+index :: Int, expected :: [...Symbol], className :: Symbol }`.
 
-* ``Argument <index> of `.<name>()` must be an object of class
-  `<expectedClass>`; got a value of type `<type>`.``
-* ``Argument <index> of `.<name>()` must be an object of class
-  `<expectedClass>`; got an object of class `<class>`.``
+* ``Argument <index> of `.<name>()` must be a `<expected>`; got a value of class
+  `<className>`.``
 
-A method argument which must be an object of a class, but is not: _what_ is `` a
-value of type `<type>` `` or, for an object of another class, `` an object of
-class `<other>` ``. The stream a data format's `write` writes to is such an
-argument: `json.write(5, x)` is `` Argument 1 of `.write()` must be an object of
-class `OutputStream`; got a value of type `int`. ``
-
-#### ArgWrongType
-
-Problem: `core.problem.ArgWrongType@1 { callee :: Symbol, name :: Symbol,
-index :: Int, expected :: [...Symbol], type :: Symbol }`.
-
-* ``Argument <index> of `.<name>()` must be a value of type `<expected>`; got
-  `<type>`.``
-
-A method argument of the wrong type. _index_ is the argument's position,
-counting from 1. `.hash()` expects a `symbol`, so `.hash("fid1")` is `` Argument
-1 of `.hash()` must be a value of type `symbol`; got `string`. `` Where an
-argument may be of more than one type, _expected_ lists them, joined by `or`: a
-record key given to `.with()` is ``must be a value of type `symbol` or `string`
-``.
+A method argument of a class the method does not take. _index_ is the argument's
+position, counting from 1. `.hash()` takes a `Symbol`, so `.hash("fid1")` is ``
+Argument 1 of `.hash()` must be a `Symbol`; got a value of class `String`. ``
+Where an argument may be of more than one class, _expected_ lists them, joined
+by `or`: a record key given to `.with()` is ``must be a `Symbol` or a `String`
+``. The stream a data format's `write` writes to is such an argument:
+`json.write(5, x)` is `` Argument 1 of `.write()` must be an `OutputStream`; got
+a value of class `Int`. ``
 
 #### ArgWrongValue
 
@@ -1111,9 +1097,10 @@ It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 #### AsSymbolTarget
 
-Problem: `core.problem.AsSymbolTarget@1 { symbol :: Symbol, class? :: Symbol }`.
+Problem: `core.problem.AsSymbolTarget@1 { symbol :: Symbol, className? :: Symbol
+}`.
 
-* ``Cannot use `as` with the symbol `@<symbol>`: write `as <class>`.``
+* ``Cannot use `as` with the symbol `@<symbol>`: write `as <className>`.``
 * ``Cannot use `as` with the symbol `@<symbol>`: `as` takes a class.``
 
 A coercion whose right-hand side is a `symbol`, as `as` took before every value
@@ -1123,23 +1110,20 @@ right-hand side.
 
 #### AsTargetNotClass
 
-Problem: `core.problem.AsTargetNotClass@1 { type :: Symbol, class? :: Symbol }`.
+Problem: `core.problem.AsTargetNotClass@1 { className :: Symbol }`.
 
-* ``The target of an `as` must be a class; got a value of type `<type>`.``
-* ``The target of an `as` must be a class; got an object of class `<class>`.``
+* ``The target of an `as` must be a class; got a value of class `<className>`.``
 
 A coercion whose right-hand side is not a class (nor a `symbol`): `5 as 7`.
 Located at the right-hand side.
 
 #### AsWrongResult
 
-Problem: `core.problem.AsWrongResult@1 { method :: Symbol, toClass :: Symbol,
-type :: Symbol, class? :: Symbol }`.
+Problem: `core.problem.AsWrongResult@1 { method :: Symbol,
+toClassName :: Symbol, className :: Symbol }`.
 
-* ``The method `<method>` converting to class `<toClass>` produced a value of
-  type `<type>`.``
-* ``The method `<method>` converting to class `<toClass>` produced an object of
-  class `<class>`.``
+* ``The method `<method>` converting to class `<toClassName>` produced a value
+  of class `<className>`.``
 
 A coercion whose converting method (a value's `op as`, a class's `op as from`)
 answered with a value not an instance of the target.
@@ -1172,6 +1156,45 @@ finished.`` and ``Cannot `continue`: its loop has finished.`` (whatever loop
 form made them); and for the [exit
 breaker](../runtime/breaker.md#the-exit-breaker)'s, `exit`, ``Cannot exit: the
 program has finished.``
+
+#### ClassLacksGetter
+
+Problem: `core.problem.ClassLacksGetter@1 { name :: Symbol, className :: Symbol
+}`.
+
+* ``Cannot get `.<name>` of a value of class `<className>`.``
+
+A getter call on a value whose class has no getter of that _name_: the method
+<code>get <i>name</i></code> is not one of its methods, reported in words for a
+getter call. (There is no separate notion of a name being "not a getter at all":
+a getter exists only as a class's method, so `.bogus` and `.length` on an `int`
+are the same error. The same method call written <code>."get
+<i>name</i>"()</code> reports [`ClassLacksMethod`](#classlacksmethod) instead.)
+In this and the method entries, _name_ is written as an identifier when it is
+one and as a string literal otherwise: `."op []"`.
+
+#### ClassLacksMethod
+
+Problem: `core.problem.ClassLacksMethod@1 { name :: Symbol, className :: Symbol
+}`.
+
+* ``Cannot call `.<name>()` on a value of class `<className>`.``
+
+A method call whose _name_ is not a method the value's class has. (A method
+exists only as a class's method, under its whole name: a method call with the
+name from a getter call, such as `.length()`, is this error, since the class's
+method is `get length`.)
+
+#### ClassNotWritable
+
+Problem: `core.problem.ClassNotWritable@1 { format :: Symbol,
+className :: Symbol }`.
+
+* ``Cannot write a value of class `<className>` as <format>.``
+
+Writing an [identity-bearing
+object](../runtime/README.md#identity-bearing-objects), which is not data.
+_className_ is `Iota` or the class of an object.
 
 #### ColorUnknown
 
@@ -1249,6 +1272,27 @@ Two command-line options given together which the description says conflict (see
 [`core:options`](../runtime/options.md#problems)), each named by its long name
 (`--write-to`), or its short name if it has no long one.
 
+#### ComparedClassesDiffer
+
+Problem: `core.problem.ComparedClassesDiffer@1 { first :: Symbol,
+second :: Symbol }`.
+
+* ``Cannot compare a value of class `<first>` with one of class `<second>`.``
+
+An [intra-type comparison](../runtime/comparison.md#the-intra-type-comparisons)
+(`==`, `!=`, `<`, `<=`, `>`, `>=`, or `<=>`, which call the intrinsics object's
+methods of those names with `infix ` before them, or the method `op ==` or `op
+<=>` of a value) of two values of different types, the first value's (the
+method's receiver's) class named first: those compare only two values of one
+type. So `1 == 1.0` reports `` Cannot compare a value of class `Int` with one of
+class `Float`. `` Only the two values compared, or the values of two `quant`s of
+one unit, can be of different types this way: the parts of arrays, records,
+pickles, and messages are compared as the inter-type comparisons compare them,
+so `[1, "x"] == [2, 5]` is `false`. (The inter-type comparisons compare values
+of any two types.) The method `op :<=>:` reports the same for an argument which
+is not of the receiver's type: `(1)."op :<=>:"(1.)`. (The ordering comparisons
+order values of any two types.)
+
 #### ComparedTooDeep
 
 Problem: `core.problem.ComparedTooDeep@1 { max :: Int }`.
@@ -1262,27 +1306,6 @@ and a record within it): an implementation [limit](../limits.md#nesting-depth).
 
 It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
-#### ComparedTypesDiffer
-
-Problem: `core.problem.ComparedTypesDiffer@1 { first :: Symbol, second :: Symbol
-}`.
-
-* ``Cannot compare values of different types: `<first>`, `<second>`.``
-
-An [intra-type comparison](../runtime/comparison.md#the-intra-type-comparisons)
-(`==`, `!=`, `<`, `<=`, `>`, `>=`, or `<=>`, which call the intrinsics object's
-methods of those names with `infix ` before them, or the method `op ==` or `op
-<=>` of a value) of two values of different types, the first value's (the
-method's receiver's) type named first: those compare only two values of one
-type. So `1 == 1.0` reports `` Cannot compare values of different types: `int`,
-`float`. `` Only the two values compared, or the values of two `quant`s of one
-unit, can be of different types this way: the parts of arrays, records, pickles,
-and messages are compared as the inter-type comparisons compare them, so `[1,
-"x"] == [2, 5]` is `false`. (The inter-type comparisons compare values of any
-two types.) The method `op :<=>:` reports the same for an argument which is not
-of the receiver's type: `(1)."op :<=>:"(1.)`. (The ordering comparisons order
-values of any two types.)
-
 #### ComparedUnitsDiffer
 
 Problem: `core.problem.ComparedUnitsDiffer@1 { first :: Symbol, second :: Symbol
@@ -1294,7 +1317,7 @@ An intra-type comparison of two [`quant`](../data-model/quant.md)s whose units
 differ, the first value's unit named first. So `#quant[m: 1.0] == #quant[s:
 1.0]` reports ``Cannot compare quants of different units: `m`, `s`.`` Two of one
 unit whose values are an `int` and a `float` report
-[`ComparedTypesDiffer`](#comparedtypesdiffer) for those values.
+[`ComparedClassesDiffer`](#comparedclassesdiffer) for those values.
 
 #### DefinitionNotEvaluated
 
@@ -1386,11 +1409,11 @@ _units_ lists those.
 
 #### Fvj1QuantValueNotInt
 
-Problem: `core.problem.Fvj1QuantValueNotInt@1 { unit :: Symbol, type :: Symbol
-}`.
+Problem: `core.problem.Fvj1QuantValueNotInt@1 { unit :: Symbol,
+className :: Symbol }`.
 
-* ``Cannot write a `quant` with the unit `<unit>` as FVJ1: expected a value of
-  type `int`; got `<type>`.``
+* ``Cannot write a `quant` with the unit `<unit>` as FVJ1: expected an `Int`;
+  got a value of class `<className>`.``
 
 Writing as FVJ1 a `quant` under one of the standard quant units whose value is a
 `float`.
@@ -1428,15 +1451,16 @@ expected :: String, actual :: String }`.
   <actual>.``
 
 A result of the function given to a method, which is not what the method needs
-of it, located at the method's call. _what_ is `` `void` ``, the result's type,
-a string's length, or an out-of-range `int` in plain decimal. A string's and a
-`blob`'s `.map()` need an element of their own: `"ab".map(fn (-, -) => 1)` is ``
-The result of the function given to `.map()` must be a one-code-point `string`;
-got `int`. ``, and `#0x[01].map(fn (-, -) => 256)` is `` The result of the
-function given to `.map()` must be an `int` from 0 to 255; got `256`. `` (A
-record's and an array's `.map()` take any result, `void` included.) A
-`.filter()` needs a `boolean`: `[1].filter(fn (-, -) => 1)` is `` The result of
-the function given to `.filter()` must be a `boolean`; got `int`. ``
+of it, located at the method's call. _what_ is `` `void` ``, ``a value of class
+`<class>` ``, a string's length, or an out-of-range `int` in plain decimal. A
+string's and a `blob`'s `.map()` need an element of their own: `"ab".map(fn (-,
+-) => 1)` is `` The result of the function given to `.map()` must be a
+one-code-point `string`; got a value of class `Int`. ``, and `#0x[01].map(fn (-,
+-) => 256)` is `` The result of the function given to `.map()` must be an `int`
+from 0 to 255; got `256`. `` (A record's and an array's `.map()` take any
+result, `void` included.) A `.filter()` needs a `Boolean`: `[1].filter(fn (-, -)
+=> 1)` is `` The result of the function given to `.filter()` must be a
+`Boolean`; got a value of class `Int`. ``
 
 #### HashAlgorithmUnknown
 
@@ -1488,9 +1512,9 @@ the import's span in the program the vat is made of.
 
 #### IndexNotInt
 
-Problem: `core.problem.IndexNotInt@1 { type :: Symbol }`.
+Problem: `core.problem.IndexNotInt@1 { className :: Symbol }`.
 
-* ``Index must be an `int`; got a value of type `<type>`.``
+* ``Index must be an `Int`; got a value of class `<className>`.``
 
 A bracket form on an array, string, or `blob` whose key is not an `int`.
 
@@ -1550,13 +1574,13 @@ Located at the call.
 
 #### MethodNotOverridable
 
-Problem: `core.problem.MethodNotOverridable@1 { class :: Symbol, name :: Symbol,
-superclass :: Symbol, static? :: Boolean }`.
+Problem: `core.problem.MethodNotOverridable@1 { className :: Symbol,
+name :: Symbol, superclass :: Symbol, static? :: Boolean }`.
 
 * ``Cannot override final method `<name>` of class `<superclass>` in class
-  `<class>`.``
+  `<className>`.``
 * ``Cannot override final static method `<name>` of class `<superclass>` in
-  class `<class>`.``
+  class `<className>`.``
 
 A class which defines a method, or a static method (for which _static_ is
 `true`), that a class over it (_superclass_) declares
@@ -1583,11 +1607,9 @@ A [vat](../runtime/vats.md)'s `reap()` given a vat which is not one of its
 
 #### NotAClass
 
-Problem: `core.problem.NotAClass@1 { type :: Symbol, class? :: Symbol,
-operator :: Symbol }`.
+Problem: `core.problem.NotAClass@1 { className :: Symbol, operator :: Symbol }`.
 
-* ``Cannot use `<operator>` with a value of type `<type>`: it is not a class.``
-* ``Cannot use `<operator>` with an object of class `<class>`: it is not a
+* ``Cannot use `<operator>` with a value of class `<className>`: it is not a
   class.``
 
 A [`new`](./expressions.md#construction-new) of a value which is not a
@@ -1596,9 +1618,8 @@ A [`new`](./expressions.md#construction-new) of a value which is not a
 right-hand side is not one, so does not answer `op instanceof from` (located
 there); or a class statement's `extends` which gives no class (see
 [subclasses](./classes.md#subclasses)): _operator_ is `new`, `instanceof`, or
-`extends`, and _value_ is ``a value of type `<type>` `` or, for an object, ``an
-object of class `<class>` ``. (The same method calls written `."op new"(...)`
-and `."op instanceof from"(...)` report this too.)
+`extends`. (The same method calls written `."op new"(...)` and `."op instanceof
+from"(...)` report this too.)
 
 #### NotAVariable
 
@@ -1615,12 +1636,11 @@ value of a variable not declared with `?`.``
 
 #### NotAccepted
 
-Problem: `core.problem.NotAccepted@1 { predicate :: Symbol, type :: Symbol,
-class? :: Symbol }`.
+Problem: `core.problem.NotAccepted@1 { predicate :: Symbol, className :: Symbol
+}`.
 
-* ``The value must be accepted by `<predicate>`; got a value of type `<type>`.``
-* ``The value must be accepted by `<predicate>`; got an object of class
-  `<class>`.``
+* ``The value must be accepted by `<predicate>`; got a value of class
+  `<className>`.``
 
 A type predicate's `assertAccepts()` given an item it does not accept (see
 [classes](../runtime/class.md#methods)): _predicate_ is the predicate's name,
@@ -1628,23 +1648,23 @@ for a class the class's name.
 
 #### NotCallable
 
-Problem: `core.problem.NotCallable@1 { type :: Symbol }`.
+Problem: `core.problem.NotCallable@1 { className :: Symbol }`.
 
-* ``Cannot call a value of type `<type>`.``
+* ``Cannot call a value of class `<className>`.``
 
-A call of a value whose type cannot be called: the method `op ()` is not one of
+A call of a value whose class cannot be called: the method `op ()` is not one of
 its methods, reported in words for a call. (The same method call written `."op
-()"(...)` reports [`TypeLacksMethod`](#typelacksmethod) instead.) An argument
+()"(...)` reports [`ClassLacksMethod`](#classlacksmethod) instead.) An argument
 which a built-in method calls, as `forEach` calls its function, is reported so
 too if it cannot be called, located at the argument (see
 [callables](../runtime/function.md#callables)): `[1].forEach(5)` is `` Cannot
-call a value of type `int`. ``
+call a value of class `Int`. ``
 
 #### NotConstructable
 
-Problem: `core.problem.NotConstructable@1 { class :: Symbol }`.
+Problem: `core.problem.NotConstructable@1 { className :: Symbol }`.
 
-* ``Cannot make an instance of class `<class>` with `new`.``
+* ``Cannot make an instance of class `<className>` with `new`.``
 
 A `new` of a class which makes no instances that way (see
 [construction](../runtime/class.md#construction)): an abstract class (`Any`,
@@ -1653,27 +1673,26 @@ makes, or a metaclass.
 
 #### NotConvertible
 
-Problem: `core.problem.NotConvertible@1 { type :: Symbol, class? :: Symbol,
-toClass :: Symbol }`.
+Problem: `core.problem.NotConvertible@1 { className :: Symbol,
+toClassName :: Symbol }`.
 
-* ``Cannot convert a value of type `<type>` to class `<toClass>`.``
-* ``Cannot convert an object of class `<class>` to class `<toClass>`.``
+* ``Cannot convert a value of class `<className>` to class `<toClassName>`.``
 
 The [coercion operator](./operators.md#the-coercion-operator-as) `as` (or the
 intrinsics object's method `infix as`), when neither the value's method `op as`
 nor the target class's method `op as from` converts the value; and a spread of a
 value which does not convert to an `array` (or, for a record or keyword spread,
 a `record`), located at the spread's expression (see [spreads and
-`as`](./operators.md#spreads-and-as)). _value_ is ``a value of type `<type>` ``
-or ``an object of class `<class>` ``, and _target_ is ``class `<class>` ``:
-``Cannot convert a value of type `string` to class `Int`.``
+`as`](./operators.md#spreads-and-as)): ``Cannot convert a value of class
+`String` to class `Int`.``
 
 #### NotConvertibleExactly
 
-Problem: `core.problem.NotConvertibleExactly@1 { type :: Symbol,
-toType :: Symbol, why :: String }`.
+Problem: `core.problem.NotConvertibleExactly@1 { className :: Symbol,
+toClassName :: Symbol, why :: String }`.
 
-* ``Cannot convert a `<type>` to `<toType>`: <why>.``
+* ``Cannot convert a value of class `<className>` to class `<toClassName>`:
+  <why>.``
 
 A coercion between `int` and `float` which is not exact: a `float` which is not
 integral, or is `nan` or an infinity, to `int`; or an `int` which a `float` does
@@ -1681,10 +1700,11 @@ not hold exactly, to `float`.
 
 #### NotExtendable
 
-Problem: `core.problem.NotExtendable@1 { class :: Symbol, sealed? :: Boolean }`.
+Problem: `core.problem.NotExtendable@1 { className :: Symbol, sealed? :: Boolean
+}`.
 
-* ``Cannot extend class `<class>`: it is final.``
-* ``Cannot extend class `<class>`: it is sealed.``
+* ``Cannot extend class `<className>`: it is final.``
+* ``Cannot extend class `<className>`: it is sealed.``
 
 A class statement's `extends` which gives a class no class may extend (see
 [subclasses](./classes.md#subclasses)): one declared `final`, a built-in class
@@ -1694,35 +1714,36 @@ sealed (their subclasses are the built-in ones alone), for which _sealed_ is
 
 #### NotHashable
 
-Problem: `core.problem.NotHashable@1 { type :: Symbol, algorithm :: Symbol }`.
+Problem: `core.problem.NotHashable@1 { className :: Symbol, algorithm :: Symbol
+}`.
 
-* ``Cannot hash a value of type `<type>` with `<algorithm>`.``
+* ``Cannot hash a value of class `<className>` with `<algorithm>`.``
 
 `.hash()` on a value the algorithm is not defined for, as `sha256` is defined
-only for `blob`, and `fid1` only for data: _type_ is then the type of the
+only for `blob`, and `fid1` only for data: _className_ is then the class of the
 [identity-bearing object](../runtime/README.md#identity-bearing-objects) the
 walk reached, which may be inside the value hashed.
 
 #### NotIndexable
 
-Problem: `core.problem.NotIndexable@1 { type :: Symbol }`.
+Problem: `core.problem.NotIndexable@1 { className :: Symbol }`.
 
-* ``Cannot index a value of type `<type>`.``
+* ``Cannot index a value of class `<className>`.``
 
-A bracket form on a value whose type does not take one: the method `op []` is
+A bracket form on a value whose class does not take one: the method `op []` is
 not one of its methods, reported in words for the bracket form. (The same method
-call written `."op []"(key)` reports [`TypeLacksMethod`](#typelacksmethod)
+call written `."op []"(key)` reports [`ClassLacksMethod`](#classlacksmethod)
 instead.)
 
 #### NotSliceable
 
-Problem: `core.problem.NotSliceable@1 { type :: Symbol }`.
+Problem: `core.problem.NotSliceable@1 { className :: Symbol }`.
 
-* ``Cannot slice a value of type `<type>`.``
+* ``Cannot slice a value of class `<className>`.``
 
 A [slice
 form](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls), or a
-call of the method `op [..]` or `op [..!]`, on a value whose type has no such
+call of the method `op [..]` or `op [..!]`, on a value whose class has no such
 method (one which is not an array, a string, or a `blob`).
 
 #### NotWellFormed
@@ -1761,12 +1782,12 @@ object which has no method `op ()`. ``, and likewise for the others.
 
 #### ObjectNotReady
 
-Problem: `core.problem.ObjectNotReady@1 { class :: Symbol, static? :: Boolean
-}`.
+Problem: `core.problem.ObjectNotReady@1 { className :: Symbol,
+static? :: Boolean }`.
 
-* ``Cannot use an object of class `<class>` before its construction is
+* ``Cannot use an object of class `<className>` before its construction is
   complete.``
-* ``Cannot use class `<class>` before its initialization is complete.``
+* ``Cannot use class `<className>` before its initialization is complete.``
 
 A use of an object of a user-defined class before it is
 [ready](./initialization.md#readiness), before `new` returns it: a call of one
@@ -1778,25 +1799,25 @@ class whose initialization failed is never ready. Located at the use.
 
 It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
-#### OperandTypesDiffer
+#### OperandClassesDiffer
 
-Problem: `core.problem.OperandTypesDiffer@1 { verb :: String, first :: Symbol,
+Problem: `core.problem.OperandClassesDiffer@1 { verb :: String, first :: Symbol,
 second :: Symbol }`.
 
-* ``Cannot <verb> values of different types: `<first>`, `<second>`.``
+* ``Cannot <verb> a value of class `<first>` and one of class `<second>`.``
 
 An [arithmetic operator](./operators.md#arithmetic-operators) (`+`, `-`, `*`,
 `/`, `%`, or `**`, which call the intrinsics object's methods of those names
 with `infix ` before them, and so the first operand's method `op +`, `op -`, `op
 *`, `op /`, `op %`, or `op **`) of two values of different types, the first
-operand's type named first: _verb_ is `add`, `subtract`, `multiply`, `divide`,
+operand's class named first: _verb_ is `add`, `subtract`, `multiply`, `divide`,
 `take the remainder of`, or `exponentiate`. A [bitwise
 operator](./operators.md#bitwise-operators) (`<<`, `>>`, `&`, `^`, or `|`)
 reports the same way, _verb_ being `shift` (for `<<` and `>>`), `bitwise-and`,
-`bitwise-xor`, or `bitwise-or`. So `1 + 1.5` reports ``Cannot add values of
-different types: `int`, `float`.`` A first operand whose type has no such method
-reports the error of a method call of a method its type does not have: `"a" + 1`
-reports ``Cannot call `."op +"()` on a value of type `string`.``
+`bitwise-xor`, or `bitwise-or`. So `1 + 1.5` reports ``Cannot add a value of
+class `Int` and one of class `Float`.`` A first operand whose class has no such
+method reports the error of a method call of a method its class does not have:
+`"a" + 1` reports ``Cannot call `."op +"()` on a value of class `String`.``
 
 #### OptionExcluded
 
@@ -1849,17 +1870,18 @@ Problem: `core.problem.OptionUnknown@1 { subject :: Symbol, key :: Symbol }`.
 
 An option key which is not one of the options.
 
-#### OptionWrongType
+#### OptionWrongClass
 
-Problem: `core.problem.OptionWrongType@1 { subject :: Symbol, key :: Symbol,
-expected :: [...Symbol], type :: Symbol }`.
+Problem: `core.problem.OptionWrongClass@1 { subject :: Symbol, key :: Symbol,
+expected :: [...Symbol], className :: Symbol }`.
 
-* ``Print option `<key>` must be a value of type `<expected>`; got `<type>`.``
-* ``Keyword argument `<key>` must be a value of type `<expected>`; got
-  `<type>`.``
+* ``Print option `<key>` must be a `<expected>`; got a value of class
+  `<className>`.``
+* ``Keyword argument `<key>` must be a `<expected>`; got a value of class
+  `<className>`.``
 
-An option of the wrong type. _subject_ is what the options are of; _expected_
-lists the types the option takes.
+An option of a class it does not take. _subject_ is what the options are of;
+_expected_ lists the classes the option takes.
 
 #### OptionWrongValue
 
@@ -1872,40 +1894,41 @@ expected :: String, actual :: String }`.
 An option of the right type which is not a value it takes. _expected_ and
 _actual_ are the phrases the message reads.
 
-#### PartWrongType
+#### PartWrongClass
 
-Problem: `core.problem.PartWrongType@1 { part :: String,
-expected :: [...Symbol], type :: Symbol }`.
+Problem: `core.problem.PartWrongClass@1 { part :: String,
+expected :: [...Symbol], className :: Symbol }`.
 
-* ``<part> must be a value of type `<expected>`; got `<type>`.``
+* ``<part> must be a `<expected>`; got a value of class `<className>`.``
 
-A part of a construct whose result is of the wrong type. A call whose message is
-made as it runs, and the [method
+A part of a construct whose result is of a class it does not take. A call whose
+message is made as it runs, and the [method
 `message`](../data-model/message.md#the-method-message), report positional
 arguments which are not an `array` as `Arguments`, and keyword arguments which
 are not a `record` as `Keyword arguments`, at that expression (or the call); and
 an application of a message reports a message which is not a `message` as
 `Message to apply`, at the message: `[1](*1)` reports `` Message to apply must
-be a value of type `message`; got `int`. `` (A spread is not such a part: an
+be a `Message`; got a value of class `Int`. `` (A spread is not such a part: an
 argument spread, an array or record literal's spread, and a keyword spread
-convert a value of another type with the intrinsics object's `infix as` first,
+convert a value of another class with the intrinsics object's `infix as` first,
 so `f(...1)`, `[...1]`, and `{ ...1 }` report the conversion's error, ``Cannot
-convert a value of type `int` to class `Array`.`` or ``…to class `Record`.``, at
-the spread's expression; see [spreads and `as`](./operators.md#spreads-and-as).
-Called directly, `concat` and `overlay` convert nothing: `[1].concat(2)` reports
-`` Argument 1 of `.concat()` must be a value of type `array`; got `int`. `` at
-the argument. An array or record literal's computed keys and hole counts are
-arguments of the methods the literal desugars to, whose own messages report
-them: `{ (1): 1 }` reports `` Argument 1 of `.record()` must be a value of type
-`symbol` or `string`; got `int`. ``, at the argument.) The [method
+convert a value of class `Int` to class `Array`.`` or ``…to class `Record`.``,
+at the spread's expression; see [spreads and
+`as`](./operators.md#spreads-and-as). Called directly, `concat` and `overlay`
+convert nothing: `[1].concat(2)` reports `` Argument 1 of `.concat()` must be an
+`Array`; got a value of class `Int`. `` at the argument. An array or record
+literal's computed keys and hole counts are arguments of the methods the literal
+desugars to, whose own messages report them: `{ (1): 1 }` reports `` Argument 1
+of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`. ``,
+at the argument.) The [method
 `pickle`](../data-model/pickle.md#the-method-pickle) reports a tag which is not
 a `symbol` the same way, as `Pickle tag`, at the call: `#(1)(2)` reports ``
-Pickle tag must be a value of type `symbol`; got `int`. `` So does the [method
-`message`](../data-model/message.md#the-method-message) a name which is not a
-`symbol`, as `Message name`: `#.(1)()` reports `` Message name must be a value
-of type `symbol`; got `int`. `` An [`if`](./blocks.md#if)'s test which produces
-a value other than a `boolean` reports `If test`, at the test: `if (1) { => 2 }`
-reports `` If test must be a value of type `boolean`; got `int`. ``
+Pickle tag must be a `Symbol`; got a value of class `Int`. `` So does the
+[method `message`](../data-model/message.md#the-method-message) a name which is
+not a `symbol`, as `Message name`: `#.(1)()` reports `` Message name must be a
+`Symbol`; got a value of class `Int`. `` An [`if`](./blocks.md#if)'s test which
+produces a value other than a `boolean` reports `If test`, at the test: `if (1)
+{ => 2 }` reports `` If test must be a `Boolean`; got a value of class `Int`. ``
 
 #### PrintFormatUnknown
 
@@ -1950,20 +1973,22 @@ Problem: `core.problem.ReadSplitUnknown@1 { name :: Symbol }`.
 
 A read split name which names none.
 
-#### RecordKeyWrongType
+#### RecordKeyWrongClass
 
-Problem: `core.problem.RecordKeyWrongType@1 { type :: Symbol }`.
+Problem: `core.problem.RecordKeyWrongClass@1 { className :: Symbol }`.
 
-* ``Record key must be a `symbol` or `string`; got a value of type `<type>`.``
+* ``Record key must be a `Symbol` or a `String`; got a value of class
+  `<className>`.``
 
 A bracket form on a record whose key is neither a symbol nor a string. (A
 record's keys are symbols; a string names the key of the same name.)
 
 #### SliceBoundNotInt
 
-Problem: `core.problem.SliceBoundNotInt@1 { bound :: Symbol, type :: Symbol }`.
+Problem: `core.problem.SliceBoundNotInt@1 { bound :: Symbol, className :: Symbol
+}`.
 
-* ``Slice <bound> must be an `int`; got a value of type `<type>`.``
+* ``Slice <bound> must be an `Int`; got a value of class `<className>`.``
 
 A slice of an array, string, or `blob` whose start or end is not an `int`.
 Located at that bound.
@@ -2012,10 +2037,11 @@ the host's error code.
 
 #### SuperLacksMethod
 
-Problem: `core.problem.SuperLacksMethod@1 { class :: Symbol, name :: Symbol }`.
+Problem: `core.problem.SuperLacksMethod@1 { className :: Symbol, name :: Symbol
+}`.
 
-* ``Cannot call `super.<name>`: class `<class>` has no such method.``
-* ``Cannot call `super.<name>()`: class `<class>` has no such method.``
+* ``Cannot call `super.<name>`: class `<className>` has no such method.``
+* ``Cannot call `super.<name>()`: class `<className>` has no such method.``
 
 A call on `super`, in a class's code (see
 [subclasses](./classes.md#subclasses)), of a method the superclass has none of
@@ -2066,12 +2092,10 @@ whose `map` produced `void` for the element at _index_. Located at the hole.
 
 #### TemplateArrayNotArray
 
-Problem: `core.problem.TemplateArrayNotArray@1 { type :: Symbol,
-class? :: Symbol }`.
+Problem: `core.problem.TemplateArrayNotArray@1 { className :: Symbol }`.
 
-* ``Template keyword `array` needs an `array`; got a value of type `<type>`.``
-* ``Template keyword `array` needs an `array`; got an object of class
-  `<class>`.``
+* ``Template keyword `array` needs an `Array`; got a value of class
+  `<className>`.``
 
 A [template](./templates.md#rendering-an-array) hole with the keyword `array`
 whose value is not an `array`. Located at the hole.
@@ -2125,12 +2149,10 @@ hole.
 
 #### TemplateQuoteNotString
 
-Problem: `core.problem.TemplateQuoteNotString@1 { type :: Symbol,
-class? :: Symbol }`.
+Problem: `core.problem.TemplateQuoteNotString@1 { className :: Symbol }`.
 
-* ``Template directive `quote` needs a `string`; got a value of type `<type>`.``
-* ``Template directive `quote` needs a `string`; got an object of class
-  `<class>`.``
+* ``Template directive `quote` needs a `String`; got a value of class
+  `<className>`.``
 
 A template hole with the directive `quote` whose value is not a `string`.
 Located at the hole.
@@ -2157,12 +2179,10 @@ It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 #### ThrowCauseNotError
 
-Problem: `core.problem.ThrowCauseNotError@1 { type :: Symbol, class? :: Symbol
-}`.
+Problem: `core.problem.ThrowCauseNotError@1 { className :: Symbol }`.
 
-* ``The `cause` of a `throw` must be an `Error`; got a value of type `<type>`.``
-* ``The `cause` of a `throw` must be an `Error`; got an object of class
-  `<class>`.``
+* ``The `cause` of a `throw` must be an `Error`; got a value of class
+  `<className>`.``
 
 A braced `throw` whose keyword argument `cause` is not an `Error`. Located at
 the `throw`.
@@ -2184,12 +2204,10 @@ It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 #### ThrowStackNotArray
 
-Problem: `core.problem.ThrowStackNotArray@1 { type :: Symbol, class? :: Symbol
-}`.
+Problem: `core.problem.ThrowStackNotArray@1 { className :: Symbol }`.
 
-* ``The `stack` of a `throw` must be an `array`; got a value of type `<type>`.``
-* ``The `stack` of a `throw` must be an `array`; got an object of class
-  `<class>`.``
+* ``The `stack` of a `throw` must be an `Array`; got a value of class
+  `<className>`.``
 
 A braced `throw` whose keyword argument `stack` is not an `array`. Located at
 the `throw`.
@@ -2210,57 +2228,19 @@ It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 #### ThrowWrongValue
 
-Problem: `core.problem.ThrowWrongValue@1 { type :: Symbol, class? :: Symbol,
+Problem: `core.problem.ThrowWrongValue@1 { className :: Symbol,
 braced :: Boolean }`.
 
-* ``Cannot throw a value of type `<type>`: a `throw` takes an `Error` or a
+* ``Cannot throw a value of class `<className>`: a `throw` takes an `Error` or a
   pickle.``
-* ``Cannot throw an object of class `<class>`: a `throw` takes an `Error` or a
-  pickle.``
-* ``Cannot throw a value of type `<type>`: the problem of a braced `throw` must
-  be a pickle.``
+* ``Cannot throw a value of class `<className>`: the problem of a braced `throw`
+  must be a pickle.``
 
 A <code>throw <i>x</i></code> whose value is neither an `Error` nor a pickle
 (_braced_ `false`), located at the value; or a braced `throw` whose problem is
 not a pickle (an `Error` included; _braced_ `true`), located at the problem.
 
 It ends the run (see [errors which end the run](#errors-which-end-the-run)).
-
-#### TypeLacksGetter
-
-Problem: `core.problem.TypeLacksGetter@1 { name :: Symbol, type :: Symbol }`.
-
-* ``Cannot get `.<name>` of a value of type `<type>`.``
-
-A getter call on a value whose type has no getter of that _name_: the method
-<code>get <i>name</i></code> is not one of its methods, reported in words for a
-getter call. (There is no separate notion of a name being "not a getter at all":
-a getter exists only as a type's method, so `.bogus` and `.length` on an `int`
-are the same error. The same method call written <code>."get
-<i>name</i>"()</code> reports [`TypeLacksMethod`](#typelacksmethod) instead.) In
-this and the method entries, _name_ is written as an identifier when it is one
-and as a string literal otherwise: `."op []"`.
-
-#### TypeLacksMethod
-
-Problem: `core.problem.TypeLacksMethod@1 { name :: Symbol, type :: Symbol }`.
-
-* ``Cannot call `.<name>()` on a value of type `<type>`.``
-
-A method call whose _name_ is not a method the value's type has. (A method
-exists only as a type's method, under its whole name: a method call with the
-name from a getter call, such as `.length()`, is this error, since the type's
-method is `get length`.)
-
-#### TypeNotWritable
-
-Problem: `core.problem.TypeNotWritable@1 { format :: Symbol, type :: Symbol }`.
-
-* ``Cannot write a value of type `<type>` as <format>.``
-
-Writing an [identity-bearing
-object](../runtime/README.md#identity-bearing-objects), which is not data.
-_type_ is `iota` or `object`.
 
 #### UnboundVariable
 
@@ -2455,13 +2435,13 @@ is. A field written with a
 `?` (`name?`) may be absent. A name is the bare name: a method's or a getter's
 name which is not an identifier is `@"get length"`, say, where its message
 writes it as a call in Flan does, `` `."get length"()` ``. A value the problem
-is about is described by its `type` and, for an object, its `class` (absent
-otherwise); what was wanted instead is `expected` (or `expectedClass` for a
-class), and a phrase saying what was given instead, where the message reads
-one, is `actual`. A conversion's target, being neither, is `toType` and
-`toClass`. A data format is named by its name as a `symbol` (`format:
-@fval1`), a pickle's or a hash's tag and a `quant`'s unit are `symbol`s, and a
-host's error code is a `string` (`why`), its wording the host's. The problems
+is about is described by the name of its class, `className`; what was wanted
+instead is `expected` (a list of class names, where classes were wanted), and
+a phrase saying what was given instead, where the message reads one, is
+`actual`. A conversion's target, being neither, is `toClassName`. A data
+format is named by its name as a `symbol` (`format: @fval1`), a pickle's or a
+hash's tag and a `quant`'s unit are `symbol`s, and a host's error code is a
+`string` (`why`), its wording the host's. The problems
 about one argument of a call share their first fields, `{ callee, name, index,
 ... }`: `callee` is `@method` for a method call and `@function` for a call of
 a built-in function (whose messages word the call as `` `<name>()` `` rather
@@ -2525,7 +2505,7 @@ argument`), or another name (`@tty`, `The tty option`). The field `why`
 holds what a host said went wrong, its error code alone (`EIO`, `ENOENT`):
 its wording is the host's, not the catalog's.
 
-Those problems are [`OptionWrongType`](#optionwrongtype),
+Those problems are [`OptionWrongClass`](#optionwrongclass),
 [`OptionWrongValue`](#optionwrongvalue),
 [`OptionNotWellFormed`](#optionnotwellformed),
 [`OptionNegative`](#optionnegative), [`OptionNotForFormat`](#optionnotforformat),
@@ -2562,10 +2542,11 @@ when it comes from a method call, such as a data format's `write`:
 * `` Cannot write the quant unit `<unit>` as FVAL1. `` -- A `quant`'s unit. Its
   problem is `core.problem.QuantUnitNotWritable@1 { format :: Symbol, unit ::
   Symbol }`, with `format: @fval1`.
-* `` Cannot write a value of type `<type>` as FVAL1. `` -- An [identity-bearing
-  object](../runtime/README.md#identity-bearing-objects), which is not data:
-  _type_ is `iota` or `object`. Its problem is `core.problem.TypeNotWritable@1 {
-  format :: Symbol, type :: Symbol }`, with `format: @fval1`.
+* `` Cannot write a value of class `<class>` as FVAL1. `` -- An
+  [identity-bearing object](../runtime/README.md#identity-bearing-objects),
+  which is not data: _class_ is `Iota` or the class of an object. Its problem
+  is `core.problem.ClassNotWritable@1 { format :: Symbol, className :: Symbol }`,
+  with `format: @fval1`.
 
 ### FVJ1 encoding errors
 
@@ -2579,10 +2560,10 @@ message has a location only when it comes from a method call:
   this way, and so are the [runtime library](../runtime)'s values. Its problem
   is `core.problem.TagNotWritable@1 { format :: Symbol, kind :: Symbol, tag ::
   Symbol }`, with `format: @fvj1` and `kind: @pickle`.
-* `` Cannot write a value of type `<type>` as FVJ1. `` -- An [identity-bearing
-  object](../runtime/README.md#identity-bearing-objects), as for FVAL1 above.
-  Its problem is `core.problem.TypeNotWritable@1 { format :: Symbol, type ::
-  Symbol }`, with `format: @fvj1`.
+* `` Cannot write a value of class `<class>` as FVJ1. `` -- An
+  [identity-bearing object](../runtime/README.md#identity-bearing-objects), as
+  for FVAL1 above. Its problem is `core.problem.ClassNotWritable@1 { format ::
+  Symbol, className :: Symbol }`, with `format: @fvj1`.
 * ``Cannot write a pickle tagged `<tag>` as FVJ1: the tag conflicts with
   an FVJ1 standard type.`` -- The tag is one of
   the standard types that stand for another type here (`BigInt@1`,
@@ -2613,10 +2594,10 @@ message has a location only when it comes from a method call:
   `quant` whose unit is not one of the standard quant units.
   Its problem is `core.problem.Fvj1QuantUnitUnsupported@1 { unit, units }`,
   `units` an array of the standard units.
-* `` Cannot write a `quant` with the unit `<unit>` as FVJ1: expected a value of
-  type `int`; got `float`. `` -- A `quant` under one of the standard quant
-  units whose value is a `float`.
-  Its problem is `core.problem.Fvj1QuantValueNotInt@1 { unit, type }`.
+* `` Cannot write a `quant` with the unit `<unit>` as FVJ1: expected an `Int`;
+  got a value of class `Float`. `` -- A `quant` under one of the standard
+  quant units whose value is a `float`.
+  Its problem is `core.problem.Fvj1QuantValueNotInt@1 { unit, className }`.
 
 #### Payload problems
 
@@ -2629,10 +2610,12 @@ its type; each required property, for its presence; `algorithm`, for being
 non-empty; and then, for `Unavailable@1`, the reason, the error kind, and
 which properties go with the reason. The problems:
 
-* `` expected a value of type `<expected>`; got `<actual>`. `` -- The payload
-  is not of the type the tag takes, a `record`.
+* `` expected a `Record`; got a value of class `<class>`. `` -- The payload
+  is not of the class the tag takes.
 * `` unexpected property `<key>`. ``
-* `` `<key>` must be a value of type `<expected>`; got `<actual>`. ``
+* `` `<key>` must be <expected>; got a value of class `<class>`. `` --
+  _expected_ is the class the property takes, with its article: ``a
+  `String` `` or ``a `Blob` ``.
 * `` missing property `<key>`. ``
 * `` `<key>` must be non-empty. `` -- An empty `KeyPair@1` algorithm.
 * `` Unknown unavailable reason: `<reason>`. ``
@@ -2647,11 +2630,12 @@ Writing a value as [JSON](../formats/json.md) is a runtime error for a value
 JSON has no form for; nothing is converted (death before confusion). The message
 has a location only when it comes from a method call:
 
-* `` Cannot write a value of type `<type>` as JSON. `` -- The type has no JSON
-  form: `int` (JSON has only floats), `undefined`, `symbol`, `blob`, `hash`,
-  `pickle` (the [runtime library](../runtime)'s values included), `iota`, and
-  `object`. Its problem is `core.problem.TypeNotWritable@1 { format :: Symbol,
-  type :: Symbol }`, with `format: @json`.
+* `` Cannot write a value of class `<class>` as JSON. `` -- The class's values
+  have no JSON form: `Int` (JSON has only floats), `Undefined`, `Symbol`,
+  `Blob`, `Hash`, `Pickle` (the [runtime library](../runtime)'s values
+  included), `Iota`, and the classes of objects. Its problem is
+  `core.problem.ClassNotWritable@1 { format :: Symbol, className :: Symbol }`,
+  with `format: @json`.
 * `` Cannot write the float `<text>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.
   Its problem is `core.problem.JsonFloatNotWritable@1 { text :: String }`,

@@ -353,7 +353,7 @@ describe('a top-level program', () => {
     expect(() => run('unused const a = intrinsics.iota().name'))
       .toThrow(FlanRuntimeError);
     expect(() => run('1; unused const a = [1][@x]; 2')).toThrow(
-      '`[1][@x]`: Index must be an `int`; got a value of type `symbol`.');
+      '`[1][@x]`: Index must be an `Int`; got a value of class `Symbol`.');
   });
 
   test('stops at the statement which fails', () => {

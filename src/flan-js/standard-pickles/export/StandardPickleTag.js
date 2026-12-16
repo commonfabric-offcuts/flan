@@ -100,10 +100,9 @@ export class StandardPickleTag {
   payloadProblemOf(payload) {
     const tag      = this.#tag;
     const fields   = this.#fieldsByKey;
-    const typeName = payload.typeName;
-
-    if (typeName !== 'record') {
-      return StandardPayloadProblem.wrongType(tag, 'record', typeName);
+    if (payload.typeName !== 'record') {
+      return StandardPayloadProblem.wrongClass(
+        tag, 'Record', payload.className);
     }
 
     const record       = /** @type {FabricRecord} */ (payload);
@@ -117,8 +116,8 @@ export class StandardPickleTag {
       if (field === undefined) {
         return StandardPayloadProblem.extraProperty(tag, key);
       } else if (value.typeName !== field.typeName) {
-        return StandardPayloadProblem.propertyWrongType(
-          tag, key, field.typeName, value.typeName);
+        return StandardPayloadProblem.propertyWrongClass(
+          tag, key, field.className, value.className);
       }
 
       if (!field.opt) {

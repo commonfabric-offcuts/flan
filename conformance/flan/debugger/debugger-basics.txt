@@ -149,7 +149,7 @@ exit 1
 $ flan --eval 'debugger.inspectTo(stdout, 1)'
 --
 stderr:
-program:1:28: Argument 2 of `.inspectTo()` must be an object of class `OutputStream`; got a value of type `int`.
+program:1:28: Argument 2 of `.inspectTo()` must be an `OutputStream`; got a value of class `Int`.
 --
 exit 1
 
@@ -230,7 +230,7 @@ exit 1
 $ flan --eval 'debugger.format.write(1, stdout)'
 --
 stderr:
-program:1:23: Argument 1 of `.write()` must be an object of class `OutputStream`; got a value of type `int`.
+program:1:23: Argument 1 of `.write()` must be an `OutputStream`; got a value of class `Int`.
 --
 exit 1
 

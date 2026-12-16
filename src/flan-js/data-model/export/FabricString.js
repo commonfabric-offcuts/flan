@@ -660,8 +660,8 @@ export class FabricString extends BaseFabricValue {
    */
   static #itemOf(name, arg) {
     if (!(arg instanceof FabricString)) {
-      throw FlanRuntimeError.methodArgType(
-        name, 1, 'string', arg.typeName);
+      throw FlanRuntimeError.methodArgClass(
+        name, 1, 'String', arg.className);
     }
 
     const text = arg.#value;
@@ -695,7 +695,7 @@ export class FabricString extends BaseFabricValue {
         'map', expected, '`void`');
     } else if (!(result instanceof FabricString)) {
       throw FlanRuntimeError.methodFunctionResult(
-        'map', expected, `\`${result.typeName}\``);
+        'map', expected, `a value of class \`${result.className}\``);
     }
 
     const text = result.#value;
@@ -741,8 +741,8 @@ export class FabricString extends BaseFabricValue {
    */
   static #searchOf(name, arg) {
     if (!(arg instanceof FabricString)) {
-      throw FlanRuntimeError.methodArgType(
-        name, 1, 'string', arg.typeName);
+      throw FlanRuntimeError.methodArgClass(
+        name, 1, 'String', arg.className);
     }
 
     return arg.#value;

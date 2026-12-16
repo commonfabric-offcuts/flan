@@ -11,7 +11,7 @@
 $ fvi --no-read 'while (1) {}'
 --
 stderr:
-program:1:8: If test must be a value of type `boolean`; got `int`.
+program:1:8: If test must be a `Boolean`; got a value of class `Int`.
 --
 exit 1
 
@@ -29,7 +29,7 @@ exit 1
 $ fvi --no-read 'while (true) { [1][@x] }'
 --
 stderr:
-program:1:16-22: Index must be an `int`; got a value of type `symbol`.
+program:1:16-22: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 

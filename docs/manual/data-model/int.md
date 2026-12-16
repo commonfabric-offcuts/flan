@@ -112,7 +112,7 @@ operators](../flan/operators.md#arithmetic-operators), the [bitwise
 operators](../flan/operators.md#bitwise-operators), and the [prefix
 operators](../flan/operators.md#prefix-operators) call. The argument of each
 binary one must be an `int`: one of another type is a runtime error
-(``Cannot multiply values of different types: `int`, `float`.``), as is a
+(``Cannot multiply a value of class `Int` and one of class `Float`.``), as is a
 result too large for an `int` (see [limits](../limits.md)). The bitwise ones
 read an `int` as an unbounded two's complement, as a JS `bigint` is: a
 non-negative value has infinitely many leading zero bits, and a negative one
@@ -253,10 +253,11 @@ and `~-1` is `0`.
 What the [coercion operator](../flan/operators.md#the-coercion-operator-as)
 `as` calls (<code><i>value</i> as Float</code>): given the class `Float`, the
 value as a `float`, exactly, so `5 as Float` is `5.0`. A value which a `float`
-cannot hold exactly is a runtime error (``Cannot convert an `int` to `float`:
-it is too large to be exact.``): every `int` from `-(2 ** 53)` through
-`2 ** 53` converts, and beyond them only some do. Given anything else, it
-produces `void`, which is no answer (see the coercion operator).
+cannot hold exactly is a runtime error (``Cannot convert a value of class
+`Int` to class `Float`: it is too large to be exact.``): every `int` from
+`-(2 ** 53)` through `2 ** 53` converts, and beyond them only some do. Given
+anything else, it produces `void`, which is no answer (see the coercion
+operator).
 
 ### Examples
 

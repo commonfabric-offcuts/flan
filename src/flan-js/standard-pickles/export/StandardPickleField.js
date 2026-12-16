@@ -43,6 +43,14 @@ export class StandardPickleField {
     return this.#nonEmpty;
   }
 
+  /**
+   * @returns {string} The name of the value's class, `String` or `Blob`: its
+   * type's name capitalized, as every data type's class's name is.
+   */
+  get className() {
+    return this.#typeName[0].toUpperCase() + this.#typeName.slice(1);
+  }
+
   /** @returns {boolean} Whether the property may be absent. */
   get opt() {
     return this.#opt;

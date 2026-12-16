@@ -155,6 +155,16 @@ export class BaseFabricValue {
   //
 
   /**
+   * @returns {string} The name of this value's class, as a plain JS string
+   * (`Int`, `OutputStream`): what a message names a value by. For a value
+   * which is not an object, its type's class's (see
+   * `_prot_registerTypeClass()`); `FabricObject` overrides this.
+   */
+  get className() {
+    return BaseFabricValue.classNameForType(this.typeName);
+  }
+
+  /**
    * @returns {boolean} Whether this value is ready for use: `true`, but for
    * an object of a user-defined class whose construction is not complete
    * (see `FabricUserObject`).
@@ -387,8 +397,8 @@ export class BaseFabricValue {
     BaseFabricValue.mustBeValue(algorithm);
 
     if (algorithm.typeName !== 'symbol') {
-      throw FlanRuntimeError.methodArgType(
-        'hash', 1, 'symbol', algorithm.typeName);
+      throw FlanRuntimeError.methodArgClass(
+        'hash', 1, 'Symbol', algorithm.className);
     }
 
     return this.hash(algorithm.string);
@@ -471,8 +481,8 @@ export class BaseFabricValue {
     if (other === this) {
       return symbols[1];
     } else if (other.typeName !== this.typeName) {
-      throw FlanRuntimeError.cannotCompareTypes(
-        this.typeName, other.typeName);
+      throw FlanRuntimeError.cannotCompareClasses(
+        this.className, other.className);
     }
 
     const cls = /** @type {typeof BaseFabricValue} */ (this.constructor);
@@ -518,8 +528,8 @@ export class BaseFabricValue {
     // is constructed, which on this class slowed the reading of numbers by 5
     // to 15 percent (measured on Node 26.12).
     if (other.typeName !== this.typeName) {
-      throw FlanRuntimeError.cannotCompareTypes(
-        this.typeName, other.typeName);
+      throw FlanRuntimeError.cannotCompareClasses(
+        this.className, other.className);
     }
 
     const cls = /** @type {typeof BaseFabricValue} */ (this.constructor);
@@ -566,8 +576,8 @@ export class BaseFabricValue {
     BaseFabricValue.mustBeValue(other);
 
     if (other.typeName !== this.typeName) {
-      throw FlanRuntimeError.cannotCompareTypes(
-        this.typeName, other.typeName);
+      throw FlanRuntimeError.cannotCompareClasses(
+        this.className, other.className);
     }
 
     const cls = /** @type {typeof BaseFabricValue} */ (this.constructor);
@@ -624,7 +634,7 @@ export class BaseFabricValue {
    */
   _prot_getIndexElseNull(key, length) {
     const index = BaseFabricValue.#intKeyValueOf(key,
-      () => FlanRuntimeError.indexNotInt(key.typeName));
+      () => FlanRuntimeError.indexNotInt(key.className));
 
     return ((index < 0n) || (index >= BigInt(length))) ? null : Number(index);
   }
@@ -650,7 +660,7 @@ export class BaseFabricValue {
    */
   _prot_sliceRange(name, start, end, length) {
     const startValue = BaseFabricValue.#intKeyValueOf(start,
-      () => FlanRuntimeError.sliceNotInt(name, 1, start.typeName));
+      () => FlanRuntimeError.sliceNotInt(name, 1, start.className));
 
     if (startValue < 0n) {
       throw FlanRuntimeError.sliceStartNegative(name, startValue);
@@ -664,7 +674,7 @@ export class BaseFabricValue {
     }
 
     const endValue = BaseFabricValue.#intKeyValueOf(end,
-      () => FlanRuntimeError.sliceNotInt(name, 2, end.typeName));
+      () => FlanRuntimeError.sliceNotInt(name, 2, end.className));
 
     if (endValue < startValue) {
       throw FlanRuntimeError.sliceEndBeforeStart(
@@ -718,8 +728,8 @@ export class BaseFabricValue {
     if (from === undefined) {
       return absent;
     } else if (from.typeName !== 'int') {
-      throw FlanRuntimeError.optionType(
-        'from', ['int'], from.typeName, 'keyword');
+      throw FlanRuntimeError.optionClass(
+        'from', ['Int'], from.className, 'keyword');
     }
 
     const value = /** @type {bigint} */ (/** @type {*} */ (from).value);
@@ -1021,6 +1031,22 @@ export class BaseFabricValue {
    */
   static typeNameOfClassElseNull(cls) {
     return BaseFabricValue.#typeNamesByClass.get(cls) ?? null;
+  }
+
+  /**
+   * Gets the name of the class of the values of a type which are not
+   * objects, as registered with `_prot_registerTypeClass()`: `Int` for
+   * `int`, and so on.
+   *
+   * @param {string} typeName The type name.
+   * @returns {string} The class's name.
+   * @throws {FlanInternalError} Thrown if no class is registered for the
+   *   type.
+   */
+  static classNameForType(typeName) {
+    const cls = /** @type {*} */ (BaseFabricValue.typeClassOf(typeName));
+
+    return /** @type {string} */ (cls.classNameString);
   }
 
   /**

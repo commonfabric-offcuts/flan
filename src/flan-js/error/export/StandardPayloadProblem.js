@@ -108,14 +108,16 @@ export class StandardPayloadProblem {
    *
    * @param {string} tag The tag.
    * @param {string} key The property.
-   * @param {string} expectedTypeName The type the value must have.
-   * @param {string} actualTypeName The type it has.
+   * @param {string} expectedClassName The name of the class the value must
+   *   be of.
+   * @param {string} actualClassName The name of its class.
    * @returns {StandardPayloadProblem} The problem.
    */
-  static propertyWrongType(tag, key, expectedTypeName, actualTypeName) {
+  static propertyWrongClass(tag, key, expectedClassName, actualClassName) {
     return new StandardPayloadProblem(tag, key,
-      `\`${key}\` must be a value of type \`${expectedTypeName}\`; `
-        + `got \`${actualTypeName}\`.`);
+      `\`${key}\` must be`
+        + ` ${StandardPayloadProblem.#aClass(expectedClassName)}; got a value`
+        + ` of class \`${actualClassName}\`.`);
   }
 
   /**
@@ -183,14 +185,26 @@ export class StandardPayloadProblem {
    * A payload of the wrong type: not the `record` the tag takes.
    *
    * @param {string} tag The tag.
-   * @param {string} expectedTypeName The type the payload must have.
-   * @param {string} actualTypeName The type it has.
+   * @param {string} expectedClassName The name of the class the payload
+   *   must be of.
+   * @param {string} actualClassName The name of its class.
    * @returns {StandardPayloadProblem} The problem.
    */
-  static wrongType(tag, expectedTypeName, actualTypeName) {
+  static wrongClass(tag, expectedClassName, actualClassName) {
     return new StandardPayloadProblem(tag, null,
-      `expected a value of type \`${expectedTypeName}\`; `
-        + `got \`${actualTypeName}\`.`);
+      `expected ${StandardPayloadProblem.#aClass(expectedClassName)}; `
+        + `got a value of class \`${actualClassName}\`.`);
+  }
+
+  /**
+   * Names a class with its article, as a message names a value of it (`an
+   * \`Int\``).
+   *
+   * @param {string} className The class's name.
+   * @returns {string} The name, in backticks, after its article.
+   */
+  static #aClass(className) {
+    return `${/^[AEIOU]/.test(className) ? 'an' : 'a'} \`${className}\``;
   }
 
   static {

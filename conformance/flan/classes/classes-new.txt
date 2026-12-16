@@ -68,7 +68,7 @@ $ fvi --no-read --write-format=compact 'const c = new Error(#my.C@1(0)); const a
 $ fvi --no-read 'new Error(1)'
 --
 stderr:
-program:1:11: Argument 1 of `."op new"()` must be a value of type `pickle`; got `int`.
+program:1:11: Argument 1 of `."op new"()` must be a `Pickle`; got a value of class `Int`.
 --
 exit 1
 
@@ -82,14 +82,14 @@ exit 1
 $ fvi --no-read 'new Error(#p@1(1), cause: 3)'
 --
 stderr:
-program:1:1-28: Keyword argument `cause` must be an `Error`; got a value of type `int`.
+program:1:1-28: Keyword argument `cause` must be an `Error`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: 3)'
 --
 stderr:
-program:1:1-28: Keyword argument `stack` must be a value of type `array`; got `int`.
+program:1:1-28: Keyword argument `stack` must be an `Array`; got a value of class `Int`.
 --
 exit 1
 
@@ -99,7 +99,7 @@ exit 1
 $ fvi --no-read 'new Error(#p@1(1), stack: [1])'
 --
 stderr:
-program:1:1-30: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 must be a `record`; got `int`.
+program:1:1-30: Keyword argument `stack` must be an `array` of stack frames: Its element at index 0 must be a `Record`; got a value of class `Int`.
 --
 exit 1
 
@@ -113,7 +113,7 @@ exit 1
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: {}, name: "f" }])'
 --
 stderr:
-program:1:1-52: Keyword argument `stack` must be an `array` of stack frames: The `name` of its element at index 0 must be a `symbol`; got `string`.
+program:1:1-52: Keyword argument `stack` must be an `array` of stack frames: The `name` of its element at index 0 must be a `Symbol`; got a value of class `String`.
 --
 exit 1
 
@@ -134,14 +134,14 @@ exit 1
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: { start: "3" } }])'
 --
 stderr:
-program:1:1-53: Keyword argument `stack` must be an `array` of stack frames: The `start` of the `span` of its element at index 0 must be an `int`; got `string`.
+program:1:1-53: Keyword argument `stack` must be an `array` of stack frames: The `start` of the `span` of its element at index 0 must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read 'new Error(#p@1(1), stack: [{ span: 3 }])'
 --
 stderr:
-program:1:1-40: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 must be a `record`; got `int`.
+program:1:1-40: Keyword argument `stack` must be an `array` of stack frames: The `span` of its element at index 0 must be a `Record`; got a value of class `Int`.
 --
 exit 1
 
@@ -153,7 +153,7 @@ program:1:1-27: Method `."op new"()` takes no keyword argument `what`.
 exit 1
 
 $ fvi --no-read --write-format=compact 'try { new Error(1) } catch (e) { => e.problem }'
-#core.problem.ArgWrongType@1{callee:@method,expected:[@pickle],index:1,name:@"op new",type:@int}
+#core.problem.ArgWrongClass@1{callee:@method,className:@Int,expected:[@Pickle],index:1,name:@"op new"}
 --
 
 #
@@ -163,7 +163,7 @@ $ fvi --no-read --write-format=compact 'try { new Error(1) } catch (e) { => e.pr
 #
 
 $ fvi --no-read --write-format=compact 'import { Class, Iota, OutputStream } from core:base; [Any, Value, Object, Int, Record, Pickle, Function, OutputStream, Iota, Class].map(fn (-, c) => try { new (c)() } catch (e) { => e.problem })'
-[#core.problem.NotConstructable@1{class:@Any},#core.problem.NotConstructable@1{class:@Value},#core.problem.NotConstructable@1{class:@Object},#core.problem.NotConstructable@1{class:@Int},#core.problem.NotConstructable@1{class:@Record},#core.problem.NotConstructable@1{class:@Pickle},#core.problem.NotConstructable@1{class:@Function},#core.problem.NotConstructable@1{class:@OutputStream},#core.problem.NotConstructable@1{class:@Iota},#core.problem.NotConstructable@1{class:@Class}]
+[#core.problem.NotConstructable@1{className:@Any},#core.problem.NotConstructable@1{className:@Value},#core.problem.NotConstructable@1{className:@Object},#core.problem.NotConstructable@1{className:@Int},#core.problem.NotConstructable@1{className:@Record},#core.problem.NotConstructable@1{className:@Pickle},#core.problem.NotConstructable@1{className:@Function},#core.problem.NotConstructable@1{className:@OutputStream},#core.problem.NotConstructable@1{className:@Iota},#core.problem.NotConstructable@1{className:@Class}]
 --
 
 $ fvi --no-read 'new Int(1)'
@@ -174,13 +174,13 @@ program:1:1-10: Cannot make an instance of class `Int` with `new`.
 exit 1
 
 $ fvi --no-read --write-format=compact '[(5), stdout, { a: 1 }].map(fn (-, v) => try { new (v)() } catch (e) { => e.problem })'
-[#core.problem.NotAClass@1{operator:@new,type:@int},#core.problem.NotAClass@1{class:@OutputStream,operator:@new,type:@object},#core.problem.NotAClass@1{operator:@new,type:@record}]
+[#core.problem.NotAClass@1{className:@Int,operator:@new},#core.problem.NotAClass@1{className:@OutputStream,operator:@new},#core.problem.NotAClass@1{className:@Record,operator:@new}]
 --
 
 $ fvi --no-read 'new stdout()'
 --
 stderr:
-program:1:1-12: Cannot use `new` with an object of class `OutputStream`: it is not a class.
+program:1:1-12: Cannot use `new` with a value of class `OutputStream`: it is not a class.
 --
 exit 1
 

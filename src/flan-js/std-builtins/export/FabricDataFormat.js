@@ -1,6 +1,6 @@
 import {
-  BaseFabricValue, FabricBlob, FabricObject, FabricPickle, FabricRecord,
-  FabricString, FabricSymbol
+  BaseFabricValue, FabricBlob, FabricPickle, FabricRecord, FabricString,
+  FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import { FabricInputStream, FabricOutputStream } from '@this/std-core';
@@ -165,8 +165,8 @@ export class FabricDataFormat extends FabricPickle {
     const pathValue = keywords?.get('path') ?? null;
 
     if ((pathValue !== null) && !(pathValue instanceof FabricString)) {
-      throw FlanRuntimeError.optionType(
-        'path', ['string'], pathValue.typeName, 'keyword');
+      throw FlanRuntimeError.optionClass(
+        'path', ['String'], pathValue.className, 'keyword');
     }
 
     const path = (pathValue === null)
@@ -181,8 +181,8 @@ export class FabricDataFormat extends FabricPickle {
       return { text: decoder.decode(text.value) + decoder.finish(), path };
     }
 
-    throw FlanRuntimeError.methodArgType(
-      'parse', 1, ['string', 'blob'], text.typeName);
+    throw FlanRuntimeError.methodArgClass(
+      'parse', 1, ['String', 'Blob'], text.className);
   }
 
   /**
@@ -282,11 +282,8 @@ export class FabricDataFormat extends FabricPickle {
    * @returns {FlanRuntimeError} The error.
    */
   static #wrongClass(method, index, className, value) {
-    const actualClass =
-      (value instanceof FabricObject) ? value.className : null;
-
     return FlanRuntimeError.methodArgClass(
-      method, index, className, value.typeName, actualClass);
+      method, index, className, value.className);
   }
 
   static {

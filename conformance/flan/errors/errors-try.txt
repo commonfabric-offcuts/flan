@@ -24,7 +24,7 @@ $ fvi --no-read --write-format=compact 'try { throw #my.Oops@1(1) } catch { => @
 --
 
 $ fvi --no-read --write-format=compact 'try { => [1][@x] } catch (e) { => [e.class.name, e.problem] }'
-[@Error,#core.problem.IndexNotInt@1{type:@symbol}]
+[@Error,#core.problem.IndexNotInt@1{className:@Symbol}]
 --
 
 #
@@ -77,7 +77,7 @@ $ fvi --no-read --write-format=compact 'fn say(x) { dataFormats.fval1.write(stdo
 @fin
 --
 stderr:
-program:1:101-107: Index must be an `int`; got a value of type `symbol`.
+program:1:101-107: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 
@@ -190,7 +190,7 @@ $ fvi --no-read --write-format=compact 'const e1 = try { throw #a@1(1) } catch (
 --
 
 $ fvi --no-read --write-format=compact 'const e1 = try { => [1][@x] } catch (e) { => e }; try { throw { #my.Wrapped@1(@outer), cause: e1 } } catch (e) { => [e.problem, e.cause.problem] }'
-[#my.Wrapped@1(@outer),#core.problem.IndexNotInt@1{type:@symbol}]
+[#my.Wrapped@1(@outer),#core.problem.IndexNotInt@1{className:@Symbol}]
 --
 
 #
@@ -213,7 +213,7 @@ program:1:47: Unbound variable: `e`.
 exit 2
 
 $ fvi --no-read --write-format=compact 'fn f(x) { try { return [x][@y] } catch (e) { return e.problem } }; f(@a)'
-#core.problem.IndexNotInt@1{type:@symbol}
+#core.problem.IndexNotInt@1{className:@Symbol}
 --
 
 #

@@ -54,7 +54,7 @@ $ flan --eval '"a" ?? stdout.printStr("not printed\n")'
 "a"
 
 $ flan --eval 'intrinsics.iota().name ?? [1][@x]'
-program:1:27-33: Index must be an `int`; got a value of type `symbol`.
+program:1:27-33: Index must be an `Int`; got a value of class `Symbol`.
 ```
 
 A `void` wrangler's result does not say which operand it came from: when the
@@ -310,7 +310,7 @@ $ flan --eval '[
 ]
 
 $ flan --eval '1 == 1.0'
-program:1:1-8: Cannot compare values of different types: `int`, `float`.
+program:1:1-8: Cannot compare a value of class `Int` with one of class `Float`.
 
 $ flan --eval '[[1] < [1, 2], [1, 2] == [], [nan] == [nan]]'
 [
@@ -329,7 +329,7 @@ $ flan --eval 'intrinsics.iota().name ?? 1 :==: 1'
 program:1:29: Cannot mix `??` with `:==:` without parentheses.
 
 $ flan --eval '1 :==: [1][@x]'
-program:1:8-14: Index must be an `int`; got a value of type `symbol`.
+program:1:8-14: Index must be an `Int`; got a value of class `Symbol`.
 ```
 
 An error from the function, or from the second operand, names the call by
@@ -455,7 +455,7 @@ $ flan --eval '[true && false, (1 == 1) && (2 < 3), false || !false, false && ((
   false
 ]
 $ flan --eval 'true && 5'
-program:1:9: If test must be a value of type `boolean`; got `int`.
+program:1:9: If test must be a `Boolean`; got a value of class `Int`.
 ```
 
 `&&` binds tighter than `||`, and each joins from the left: `a || b && c`
@@ -481,7 +481,7 @@ $ flan --eval '[true ? 1 : 2, false ? 1 : 2, false ? [][9] : @fine]'
   @fine
 ]
 $ flan --eval '1 ? 2 : 3'
-program:1:1: If test must be a value of type `boolean`; got `int`.
+program:1:1: If test must be a `Boolean`; got a value of class `Int`.
 ```
 
 It binds loosest of all the operators: the test is a whole expression of any
@@ -523,7 +523,7 @@ work as JS's on `bigint`s do: an `int` is read as an unbounded two's
 complement, so `-8 & 7` is `0` and `-1 ^ 5` is `-6`; a negative amount
 shifts the other way (`1 << -1` is `0`). There is no `>>>`, which has no
 meaning on unbounded numbers. A second operand of another type is a runtime
-error (``Cannot bitwise-and values of different types: `int`, `float`.``,
+error (``Cannot bitwise-and a value of class `Int` and one of class `Float`.``,
 and "shift", "bitwise-or", and "bitwise-xor" likewise), and a left shift
 whose result would be too large is the runtime error for an `int` too large,
 before anything is computed. The prefix operator `~`, the bitwise "not",
@@ -573,7 +573,7 @@ call it is):
 3. Otherwise the target's side: the class's method `op as from`, called
    with the value. Again, `void` is no answer.
 4. With no answer from either side, it is a runtime error naming both
-   (``Cannot convert a value of type `string` to class `Int`.``).
+   (``Cannot convert a value of class `String` to class `Int`.``).
 
 Every value has the method `op as` (see [universal
 methods](../data-model/README.md#universal-methods)), and every class the
@@ -623,10 +623,10 @@ $ flan --eval '[5 as Float, 4.0 as Int, 1.5 as Float, (2 as Float) / 4.0]'
 ]
 
 $ flan --eval '1.5 as Int'
-program:1:1-10: Cannot convert a `float` to `int`: it is not integral.
+program:1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral.
 
 $ flan --eval '"5" as Int'
-program:1:1-10: Cannot convert a value of type `string` to class `Int`.
+program:1:1-10: Cannot convert a value of class `String` to class `Int`.
 ```
 
 ### Spreads and `as`
@@ -685,7 +685,7 @@ $ flan --eval '[..."abc"].map(fn (i, c) => (i == 1) ? "B" : c) as String'
 "aBc"
 
 $ flan --eval '[...5]'
-program:1:5: Cannot convert a value of type `int` to class `Array`.
+program:1:5: Cannot convert a value of class `Int` to class `Array`.
 ```
 
 ## The instance-test operator `instanceof`
@@ -700,7 +700,7 @@ method `op instanceof from` (see
 [desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object)): a
 class by its own, and a [forwarder](../runtime/vats.md#what-crosses) for a
 class of another vat by a cross-vat call to it. A `C` which does not answer is
-a runtime error (``Cannot use `instanceof` with a value of type `int`: it is
+a runtime error (``Cannot use `instanceof` with a value of class `Int`: it is
 not a class.``), located at `C`.
 
 `instanceof` is a [comparison operator](#comparison-operators), for the
@@ -857,7 +857,7 @@ $ flan --eval 'const x = 5; => [[-x, +x, - -x, -[x][0]], -1 .class.name]'
 ]
 
 $ fvi -- '-it.class.name' <<<'5'
-stdin: program:1:1-14: Cannot call `."op -"()` on a value of type `symbol`.
+stdin: program:1:1-14: Cannot call `."op -"()` on a value of class `Symbol`.
 
 $ flan --eval '[(!true) == false, ~[1, 2].length, !(1 == 2), !(intrinsics.iota().name ?? false)]'
 [
@@ -868,7 +868,7 @@ $ flan --eval '[(!true) == false, ~[1, 2].length, !(1 == 2), !(intrinsics.iota()
 ]
 
 $ flan --eval '!1'
-program:1:1-2: Cannot call `."op !"()` on a value of type `int`.
+program:1:1-2: Cannot call `."op !"()` on a value of class `Int`.
 
 $ flan --eval '!intrinsics.iota().name'
 program:1:1-23: Cannot use an expression which produces `void` as the receiver of a method call.

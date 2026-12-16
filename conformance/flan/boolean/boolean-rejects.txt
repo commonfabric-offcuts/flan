@@ -7,14 +7,14 @@
 $ fvi --no-read 'true && 5'
 --
 stderr:
-program:1:9: If test must be a value of type `boolean`; got `int`.
+program:1:9: If test must be a `Boolean`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '5 || true'
 --
 stderr:
-program:1:1: If test must be a value of type `boolean`; got `int`.
+program:1:1: If test must be a `Boolean`; got a value of class `Int`.
 --
 exit 1
 

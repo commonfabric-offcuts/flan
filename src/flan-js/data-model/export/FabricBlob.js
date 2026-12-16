@@ -621,7 +621,7 @@ export class FabricBlob extends BaseFabricValue {
         'map', expected, '`void`');
     } else if (!(result instanceof FabricInt)) {
       throw FlanRuntimeError.methodFunctionResult(
-        'map', expected, `\`${result.typeName}\``);
+        'map', expected, `a value of class \`${result.className}\``);
     }
 
     const value = result.value;
@@ -645,7 +645,7 @@ export class FabricBlob extends BaseFabricValue {
    */
   static #byteArg(name, arg) {
     if (!(arg instanceof FabricInt)) {
-      throw FlanRuntimeError.methodArgType(name, 1, 'int', arg.typeName);
+      throw FlanRuntimeError.methodArgClass(name, 1, 'Int', arg.className);
     }
 
     const value = arg.value;
@@ -687,7 +687,7 @@ export class FabricBlob extends BaseFabricValue {
    */
   static #seqArg(name, arg) {
     if (!(arg instanceof FabricBlob)) {
-      throw FlanRuntimeError.methodArgType(name, 1, 'blob', arg.typeName);
+      throw FlanRuntimeError.methodArgClass(name, 1, 'Blob', arg.className);
     }
 
     return arg.#bytes;

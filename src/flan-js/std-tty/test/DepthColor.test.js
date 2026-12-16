@@ -117,8 +117,8 @@ describe('DepthColor', () => {
 
     bad('"florp"', 'Invalid color: `"florp"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
     bad('"xterm256"', 'Invalid color: `"xterm256"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).');
-    bad('28', 'Invalid color: a value of type `int` is not a color.');
-    bad('1.5', 'Invalid color: a value of type `float` is not a color.');
+    bad('28', 'Invalid color: a value of class `Int` is not a color.');
+    bad('1.5', 'Invalid color: a value of class `Float` is not a color.');
     bad('{}', 'Invalid color: no depth given.');
     bad('{ ansi16: 1 }', 'Invalid color: `ansi16` must be a standard color name.');
     bad('{ ansi16: "xterm1" }', 'Invalid color: `ansi16` must be a standard color name.');

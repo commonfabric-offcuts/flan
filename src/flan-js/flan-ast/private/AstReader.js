@@ -354,7 +354,8 @@ export class AstReader {
     const { typeName } = value;
 
     if ((typeName === 'object') || (typeName === 'iota')) {
-      throw FlanAstErrors.literalHolds(FlanAstErrors.pathText(path), typeName);
+      throw FlanAstErrors.literalHolds(
+        FlanAstErrors.pathText(path), value.className);
     } else if (value instanceof FabricArray) {
       const items = value.items();
       let   at    = 0;

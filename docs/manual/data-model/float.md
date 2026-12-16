@@ -286,10 +286,10 @@ What the [coercion operator](../flan/operators.md#the-coercion-operator-as)
 `as` calls (<code><i>value</i> as Int</code>): given the class `Int`, the
 value as an `int`, exactly, so `4.0 as Int` is `4` and `-0.0 as Int` is `0`. A
 value which is not finite (`nan` and the infinities), or not integral, is a
-runtime error (``Cannot convert a `float` to `int`: it is not integral.``),
-so a lossy conversion is spelled out: `(2.7).round() as Int` is `3`. Given
-anything else, it produces `void`, which is no answer (see the coercion
-operator).
+runtime error (``Cannot convert a value of class `Float` to class `Int`: it
+is not integral.``), so a lossy conversion is spelled out: `(2.7).round() as
+Int` is `3`. Given anything else, it produces `void`, which is no answer (see
+the coercion operator).
 
 ### Examples
 

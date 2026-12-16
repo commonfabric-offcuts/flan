@@ -11,14 +11,14 @@
 $ fvi --no-read 'if (1) { => 2 }'
 --
 stderr:
-program:1:5: If test must be a value of type `boolean`; got `int`.
+program:1:5: If test must be a `Boolean`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'if ("yes") { => 2 } else { => 3 }'
 --
 stderr:
-program:1:5-9: If test must be a value of type `boolean`; got `string`.
+program:1:5-9: If test must be a `Boolean`; got a value of class `String`.
 --
 exit 1
 
@@ -43,7 +43,7 @@ exit 1
 $ fvi --no-read 'if (true) { => [1][@x] }'
 --
 stderr:
-program:1:16-22: Index must be an `int`; got a value of type `symbol`.
+program:1:16-22: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 

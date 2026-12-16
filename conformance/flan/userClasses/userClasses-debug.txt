@@ -72,13 +72,13 @@ $ fvi --no-read \
 $ fvi --no-read 'class P { unused const x = 1 }; new P()'
 --
 stderr:
-Cannot write a value of type `object` as FVAL1.
+Cannot write a value of class `P` as FVAL1.
 --
 exit 1
 
 $ fvi --no-read --write-format=fvj1 'class P { unused const x = 1 }; new P()'
 --
 stderr:
-Cannot write a value of type `object` as FVJ1.
+Cannot write a value of class `P` as FVJ1.
 --
 exit 1

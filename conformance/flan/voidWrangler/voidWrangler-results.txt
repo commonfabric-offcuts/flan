@@ -211,14 +211,14 @@ exit 1
 $ fvi --no-read 'intrinsics.iota().name ?? intrinsics.iota().name ?? [1][@x]'
 --
 stderr:
-program:1:53-59: Index must be an `int`; got a value of type `symbol`.
+program:1:53-59: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read 'intrinsics.iota().name ?? (1).x ?? 2'
 --
 stderr:
-program:1:27-31: Cannot get `.x` of a value of type `int`.
+program:1:27-31: Cannot get `.x` of a value of class `Int`.
 --
 exit 1
 
@@ -242,7 +242,7 @@ exit 1
 $ fvi --no-read 'intrinsics.iota().name ??   /* why */   [1][@x]   '
 --
 stderr:
-program:1:41-47: Index must be an `int`; got a value of type `symbol`.
+program:1:41-47: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 

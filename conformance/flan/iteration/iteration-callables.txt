@@ -50,7 +50,7 @@ $ fvi --no-read --write-format=compact --load-from=callables.flan
 $ fvi --no-read '[].map(5)'
 --
 stderr:
-program:1:8: Cannot call a value of type `int`.
+program:1:8: Cannot call a value of class `Int`.
 --
 exit 1
 

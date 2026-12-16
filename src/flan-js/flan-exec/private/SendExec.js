@@ -120,8 +120,8 @@ export class SendExec {
         FlanRuntimeError.voidFor(SendExec.#MESSAGE_USE), exec.span);
     } else if (value.typeName !== 'message') {
       throw FlanRuntimeError.withSpan(
-        FlanRuntimeError.partWrongType(
-          'message to apply', 'message', value.typeName),
+        FlanRuntimeError.partWrongClass(
+          'message to apply', 'Message', value.className),
         exec.span);
     }
 

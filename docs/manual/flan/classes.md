@@ -800,8 +800,8 @@ problem is `core.problem.DefinitionNotEvaluated@1 { name }`. The value is
 `Object` or a class of a class statement which is not `final`: a value which
 is not a class is ``Cannot use `extends` with <value>: it is not a
 class.`` (`core.problem.NotAClass@1`), and a `final` class is ``Cannot extend
-class `<class>`: it is final.`` (`core.problem.NotExtendable@1 { class,
-sealed? }`). Every built-in class but `Object` is final, and so is every
+class `<class>`: it is final.`` (`core.problem.NotExtendable@1 {
+className, sealed? }`). Every built-in class but `Object` is final, and so is every
 metaclass, except `Value` and `Any`, which are **sealed**: their subclasses
 are the built-in classes alone, so no class statement extends them either,
 and the error says ``Cannot extend class `<class>`: it is sealed.``, with
@@ -857,7 +857,7 @@ too, as after any `.`) call the superclass's method of the name, with
 `this` unchanged; one which every object has is `this`'s own. One the
 superclass has none of is a runtime error, ``Cannot call `super.<name>()`:
 class `<class>` has no such method.``, whose problem is
-`core.problem.SuperLacksMethod@1 { class, name }`. Helper functions are no
+`core.problem.SuperLacksMethod@1 { className, name }`. Helper functions are no
 methods: a subclass neither has nor replaces its superclass's.
 
 **Construction.** `new` of a subclass makes one object, with the instance

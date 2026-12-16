@@ -123,14 +123,14 @@ exit 1
 $ fvi --no-read '"abc".locate(1)'
 --
 stderr:
-program:1:14: Argument 1 of `.locate()` must be a value of type `string`; got `int`.
+program:1:14: Argument 1 of `.locate()` must be a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read '"abc".locateSeq(@a)'
 --
 stderr:
-program:1:17-18: Argument 1 of `.locateSeq()` must be a value of type `string`; got `symbol`.
+program:1:17-18: Argument 1 of `.locateSeq()` must be a `String`; got a value of class `Symbol`.
 --
 exit 1
 
@@ -144,21 +144,21 @@ exit 1
 $ fvi --no-read '#0x[01].locateLast("a")'
 --
 stderr:
-program:1:20-22: Argument 1 of `.locateLast()` must be a value of type `int`; got `string`.
+program:1:20-22: Argument 1 of `.locateLast()` must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi --no-read '#0x[01].endsWithSeq([1])'
 --
 stderr:
-program:1:21-23: Argument 1 of `.endsWithSeq()` must be a value of type `blob`; got `array`.
+program:1:21-23: Argument 1 of `.endsWithSeq()` must be a `Blob`; got a value of class `Array`.
 --
 exit 1
 
 $ fvi --no-read '[1, 2].locateSeq("ab")'
 --
 stderr:
-program:1:18-21: Argument 1 of `.locateSeq()` must be a value of type `array`; got `string`.
+program:1:18-21: Argument 1 of `.locateSeq()` must be an `Array`; got a value of class `String`.
 --
 exit 1
 
@@ -172,7 +172,7 @@ exit 1
 $ fvi --no-read '"abc".locate("b", from: "x")'
 --
 stderr:
-program:1:1-28: Keyword argument `from` must be a value of type `int`; got `string`.
+program:1:1-28: Keyword argument `from` must be an `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -200,7 +200,7 @@ exit 1
 $ fvi --no-read '"abc".indexOf("b")'
 --
 stderr:
-program:1:1-18: Cannot call `.indexOf()` on a value of type `string`.
+program:1:1-18: Cannot call `.indexOf()` on a value of class `String`.
 --
 exit 1
 
@@ -220,7 +220,7 @@ $ fvi --no-read --write-format=compact '["a\u{1f600}b".split(""), "".split(""), 
 $ fvi --no-read '"a,b".split(1)'
 --
 stderr:
-program:1:13: Argument 1 of `.split()` must be a value of type `string`; got `int`.
+program:1:13: Argument 1 of `.split()` must be a `String`; got a value of class `Int`.
 --
 exit 1
 
@@ -234,7 +234,7 @@ exit 1
 $ fvi --no-read '[1].split(",")'
 --
 stderr:
-program:1:1-14: Cannot call `.split()` on a value of type `array`.
+program:1:1-14: Cannot call `.split()` on a value of class `Array`.
 --
 exit 1
 

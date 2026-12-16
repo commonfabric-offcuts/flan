@@ -213,10 +213,10 @@ export class FabricFloat extends BaseFabricValue {
 
     if (!Number.isFinite(value)) {
       throw FlanRuntimeError.cannotConvertExactly(
-        FabricFloat.TYPE_NAME, 'int', 'it is not finite');
+        this.className, 'Int', 'it is not finite');
     } else if (!Number.isInteger(value)) {
       throw FlanRuntimeError.cannotConvertExactly(
-        FabricFloat.TYPE_NAME, 'int', 'it is not integral');
+        this.className, 'Int', 'it is not integral');
     }
 
     // `FabricInt` imports this class, so this one makes its result by the
@@ -287,8 +287,8 @@ export class FabricFloat extends BaseFabricValue {
       return other.#value;
     }
 
-    throw FlanRuntimeError.cannotCombineTypes(
-      verb, FabricFloat.TYPE_NAME, other.typeName);
+    throw FlanRuntimeError.cannotCombineClasses(
+      verb, 'Float', other.className);
   }
 
   /**

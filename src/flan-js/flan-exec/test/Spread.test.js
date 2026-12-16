@@ -94,7 +94,7 @@ describe('spreads', () => {
       .toStrictEqual(['x']);
     expect(run('{ ...x }')).toThrow(FlanRuntimeError);
     expect(run('{ ...x }'))
-      .toThrow('Cannot convert a value of type `int` to class `Record`.');
+      .toThrow('Cannot convert a value of class `Int` to class `Record`.');
 
     const result = /** @type {FabricRecord} */ (run('{ ...r, b: 3 }')());
 
@@ -125,13 +125,13 @@ describe('spreads', () => {
     // In an array literal, a spread's array is an argument of the `concat`
     // call the literal desugars to, which converts a non-array by `as`.
     expect(run('[...x]'))
-      .toThrow('Cannot convert a value of type `int` to class `Array`.');
+      .toThrow('Cannot convert a value of class `Int` to class `Array`.');
     expect(run('{ ...x }'))
-      .toThrow('Cannot convert a value of type `int` to class `Record`.');
+      .toThrow('Cannot convert a value of class `Int` to class `Record`.');
     // Among a call's arguments, a spread's operand is the arguments of the
     // call's message made as it runs, converted the same way.
     expect(run('[1].f(...x)'))
-      .toThrow('Cannot convert a value of type `int` to class `Array`.');
+      .toThrow('Cannot convert a value of class `Int` to class `Array`.');
     expect(/** @type {FabricArray} */ (run('[..."ab"]')()).length).toBe(2);
   });
 

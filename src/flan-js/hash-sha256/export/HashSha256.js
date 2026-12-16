@@ -36,8 +36,8 @@ export class HashSha256 {
     BaseFabricValue.mustBeValue(value);
 
     if (!(value instanceof FabricBlob)) {
-      throw FlanRuntimeError.cannotHashType(
-        value.typeName, HashSha256.NAME);
+      throw FlanRuntimeError.cannotHashClass(
+        value.className, HashSha256.NAME);
     }
 
     // The digest only reads the buffer, and does not keep it.

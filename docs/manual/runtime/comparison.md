@@ -48,7 +48,7 @@ $ flan --eval '[[nan :==: nan, nan == nan], [-0.0 :==: 0.0, -0.0 == 0.0], [1.0 :
 
 $ fvi --no-read --write-format=compact '1 :==: 1.0; 1 == 1.0'
 false
-program:1:13-20: Cannot compare values of different types: `int`, `float`.
+program:1:13-20: Cannot compare a value of class `Int` with one of class `Float`.
 ```
 
 ## The inter-type equality comparisons
@@ -325,7 +325,7 @@ $ flan --eval '[(1)."op :<=>:"(2), "b"."op :<=>:"("a"), nan."op :<=>:"(nan), [1]
 ]
 
 $ flan --eval '(1)."op :<=>:"(2.0)'
-program:1:1-19: Cannot compare values of different types: `int`, `float`.
+program:1:1-19: Cannot compare a value of class `Int` with one of class `Float`.
 ```
 
 Of the comparisons, values have only the methods `op :==:` and `op :<=>:`,
@@ -333,7 +333,7 @@ and `op ==` and `op <=>`: the others are the intrinsics object's alone.
 
 ```console
 $ flan --eval '(1)."op :<:"(2)'
-program:1:1-15: Cannot call `."op :<:"()` on a value of type `int`.
+program:1:1-15: Cannot call `."op :<:"()` on a value of class `Int`.
 ```
 
 ## The intra-type comparisons
@@ -423,17 +423,17 @@ included. An error from the method is the error of the comparison.
 
 Two values of different types are a
 [runtime error](../flan/errors.md#runtime-error-catalog): ``Cannot compare
-values of different types: `<type>`, `<type>`.``, which names the type of
-the first value and then that of the second. So an `int` cannot be compared
+a value of class `<class>` with one of class `<class>`.``, which names the
+class of the first value and then that of the second. So an `int` cannot be compared
 with a `float`, a string with a symbol, or an [object](./object.md) with
 its own `iota`.
 
 ```console
 $ flan --eval '"abc" != @abc'
-program:1:1-13: Cannot compare values of different types: `string`, `symbol`.
+program:1:1-13: Cannot compare a value of class `String` with one of class `Symbol`.
 
 $ flan --eval '1 < 1.0'
-program:1:1-7: Cannot compare values of different types: `int`, `float`.
+program:1:1-7: Cannot compare a value of class `Int` with one of class `Float`.
 ```
 
 Two values of one type, type by type:
@@ -503,10 +503,10 @@ $ flan --eval '#quant[m: 1.0] == #quant[s: 1.0]'
 program:1:1-32: Cannot compare quants of different units: `m`, `s`.
 
 $ flan --eval '#quant[m: 1] == #quant[m: 1.0]'
-program:1:1-30: Cannot compare values of different types: `int`, `float`.
+program:1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
 
 $ flan --eval '[1] == { a: 1 }'
-program:1:1-15: Cannot compare values of different types: `array`, `record`.
+program:1:1-15: Cannot compare a value of class `Array` with one of class `Record`.
 ```
 
 `float`s, and `quant`s whose values are `float`s, beside what the inter-type
@@ -596,10 +596,10 @@ $ flan --eval '["a"."op =="("a"), "a"."op <=>"("b"), nan."op =="(nan), nan."op <
 ]
 
 $ flan --eval '"a"."op =="(1)'
-program:1:1-14: Cannot compare values of different types: `string`, `int`.
+program:1:1-14: Cannot compare a value of class `String` with one of class `Int`.
 
 $ flan --eval '[1]."op <=>"({ a: 1 })'
-program:1:1-22: Cannot compare values of different types: `array`, `record`.
+program:1:1-22: Cannot compare a value of class `Array` with one of class `Record`.
 ```
 
 No value has a method `op !=`, `op <`, `op <=`, `op >`, or `op >=`: those
@@ -607,10 +607,10 @@ are the intrinsics object's alone.
 
 ```console
 $ flan --eval '(1)."op !="(2)'
-program:1:1-14: Cannot call `."op !="()` on a value of type `int`.
+program:1:1-14: Cannot call `."op !="()` on a value of class `Int`.
 
 $ flan --eval '(1)."op <"(2)'
-program:1:1-13: Cannot call `."op <"()` on a value of type `int`.
+program:1:1-13: Cannot call `."op <"()` on a value of class `Int`.
 ```
 
 ## Errors

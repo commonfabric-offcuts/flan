@@ -150,9 +150,9 @@ describe('`new Error(...)`', () => {
     text                                   | message
     ${'new Error()'}                       | ${/takes 1 argument; got 0/}
     ${'new Error(#a@1(1), #b@1(1))'}       | ${/takes 1 argument; got 2/}
-    ${'new Error(1)'}                      | ${/must be a value of type `pickle`; got `int`/}
-    ${'new Error(#a@1(1), cause: 1)'}      | ${/`cause` must be an `Error`; got a value of type `int`/}
-    ${'new Error(#a@1(1), stack: 1)'}      | ${/`stack` must be a value of type `array`; got `int`/}
+    ${'new Error(1)'}                      | ${/must be a `Pickle`; got a value of class `Int`/}
+    ${'new Error(#a@1(1), cause: 1)'}      | ${/`cause` must be an `Error`; got a value of class `Int`/}
+    ${'new Error(#a@1(1), stack: 1)'}      | ${/`stack` must be an `Array`; got a value of class `Int`/}
     ${'new Error(#a@1(1), nope: 1)'}       | ${/takes no keyword argument `nope`/}
   `('rejects $text', ({ text, message }) => {
     const error = thrown(() => run(text));
@@ -164,7 +164,7 @@ describe('`new Error(...)`', () => {
   test('a wrong argument is catchable', () => {
     const result = run('try { new Error(1) } catch (e) { => e.problem.tag }');
 
-    expect(result).toEqual(new FabricSymbol('core.problem.ArgWrongType@1'));
+    expect(result).toEqual(new FabricSymbol('core.problem.ArgWrongClass@1'));
   });
 });
 
@@ -174,7 +174,7 @@ describe('a `new` of what makes no instance', () => {
       const error = thrown(() => run(`new ${cls}()`));
 
       expect(error.problem).toEqual(
-        { name: 'NotConstructable', facts: { class: cls } });
+        { name: 'NotConstructable', facts: { className: cls } });
     }
   });
 
@@ -184,12 +184,12 @@ describe('a `new` of what makes no instance', () => {
 
     expect(data.problem).toEqual(
       { name: 'NotAClass',
-        facts: { type: 'int', class: null, operator: 'new' } });
+        facts: { className: 'Int', operator: 'new' } });
     expect(object.problem).toEqual(
       { name: 'NotAClass',
-        facts: { type: 'object', class: 'Function', operator: 'new' } });
+        facts: { className: 'Function', operator: 'new' } });
     expect(object.message).toMatch(
-      /Cannot use `new` with an object of class `Function`/);
+      /Cannot use `new` with a value of class `Function`/);
   });
 });
 

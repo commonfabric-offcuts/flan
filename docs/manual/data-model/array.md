@@ -112,8 +112,8 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
   `int` of at least 0 (a literal count must be at least 1), up to the most an
   array holds. Any other result is a runtime error, that of the intrinsics
   object's `emptyArray()` (see below):
-  `` Argument 1 of `.emptyArray()` must be a value of type `int`; got
-  `string`. ``
+  `` Argument 1 of `.emptyArray()` must be an `Int`; got a value of class
+  `String`. ``
 * An element may be a spread entry, `[...it, 1]`, which takes an
   `array` and stands for its elements and its holes, in order, as they are:
   a hole stays a hole, and is neither dropped nor made a value. So
@@ -124,7 +124,7 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
   [`as`](../flan/operators.md#spreads-and-as) first, the spread's own
   conversion (`intrinsics."infix as"(x, intrinsics.Array)`), so `[..."ab"]` is
   `["a", "b"]`; one which does not convert is that runtime error, located at
-  the spread's expression: ``Cannot convert a value of type `int` to
+  the spread's expression: ``Cannot convert a value of class `Int` to
   class `Array`.``
 * An element may be an optional element, `[1, ?x]`, which is the element
   where its operand produces a value, and no element at all, not a hole,
@@ -243,8 +243,9 @@ elements' properties, every element a record of exactly the two properties
 `key`, a `symbol`, and `value`, no two with the same key (`[{ key: @a, value:
 1 }] as Record` is `{ a: 1 }`). The conversions are exact: an element which
 does not fit, a hole included, is a runtime error saying which and why
-(``Cannot convert an `array` to `blob`: element 1 is not an `int` from 0 to
-255.``). Given anything else, it produces `void`, which is no answer. A
+(``Cannot convert a value of class `Array` to class `Blob`: element 1 is
+not an `int` from 0 to 255.``). Given anything else, it produces `void`,
+which is no answer. A
 [record spread](../flan/operators.md#spreads-and-as) of an array uses `as
 Record`: `{ ...pairs }`. (The reverses are `string`'s, `blob`'s, and
 `record`'s `as Array`.)

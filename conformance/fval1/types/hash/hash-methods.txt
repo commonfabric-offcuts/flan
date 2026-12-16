@@ -31,49 +31,49 @@ $ fvi --write-format=compact 'it.tag.string; it.tag.string.class.name' \
 $ fvi it.length < value-1.fval
 --
 stderr:
-stdin: program:1:1-9: Cannot get `.length` of a value of type `hash`.
+stdin: program:1:1-9: Cannot get `.length` of a value of class `Hash`.
 --
 exit 1
 
 $ fvi it.size < value-1.fval
 --
 stderr:
-stdin: program:1:1-7: Cannot get `.size` of a value of type `hash`.
+stdin: program:1:1-7: Cannot get `.size` of a value of class `Hash`.
 --
 exit 1
 
 $ fvi it.payload < value-1.fval
 --
 stderr:
-stdin: program:1:1-10: Cannot get `.payload` of a value of type `hash`.
+stdin: program:1:1-10: Cannot get `.payload` of a value of class `Hash`.
 --
 exit 1
 
 $ fvi it.string < value-1.fval
 --
 stderr:
-stdin: program:1:1-9: Cannot get `.string` of a value of type `hash`.
+stdin: program:1:1-9: Cannot get `.string` of a value of class `Hash`.
 --
 exit 1
 
 $ fvi 'it[0]' < value-1.fval
 --
 stderr:
-stdin: program:1:1-5: Cannot index a value of type `hash`.
+stdin: program:1:1-5: Cannot index a value of class `Hash`.
 --
 exit 1
 
 $ fvi 'it[@tag]' < value-1.fval
 --
 stderr:
-stdin: program:1:1-8: Cannot index a value of type `hash`.
+stdin: program:1:1-8: Cannot index a value of class `Hash`.
 --
 exit 1
 
 $ fvi it.blob.tag < value-1.fval
 --
 stderr:
-stdin: program:1:1-11: Cannot get `.tag` of a value of type `blob`.
+stdin: program:1:1-11: Cannot get `.tag` of a value of class `Blob`.
 --
 exit 1
 

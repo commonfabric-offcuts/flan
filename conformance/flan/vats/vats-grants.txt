@@ -101,14 +101,14 @@ $ flan --eval "$(cat kinds.flan)"
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("1"), grantNames: @a)'
 --
 stderr:
-program:1:1-58: Keyword argument `grantNames` must be a value of type `array`; got `symbol`.
+program:1:1-58: Keyword argument `grantNames` must be an `Array`; got a value of class `Symbol`.
 --
 exit 1
 
 $ flan --eval 'vats.make(dataFormats.flanCode.parse("1"), grantNames: [@a, 1])'
 --
 stderr:
-program:1:1-63: Keyword argument `grantNames` must be an array of names, each a `symbol` or a `string`; got an element of type `int`.
+program:1:1-63: Keyword argument `grantNames` must be an array of names, each a `symbol` or a `string`; got an element of class `Int`.
 --
 exit 1
 

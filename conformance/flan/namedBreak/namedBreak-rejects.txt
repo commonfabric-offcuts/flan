@@ -21,7 +21,7 @@ exit 1
 $ fvi --no-read 'block k { => [1][@x] }'
 --
 stderr:
-program:1:14-20: Index must be an `int`; got a value of type `symbol`.
+program:1:14-20: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 

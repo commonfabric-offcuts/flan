@@ -107,7 +107,7 @@ describe('BaseFabricValue', () => {
     for (const [value, names] of cases) {
       for (const name of names) {
         expect(() => prepare(`value.${name}`).evaluate(env(value)))
-          .toThrow(`Cannot get \`.${name}\` of a value of type \`${value.typeName}\`.`);
+          .toThrow(`Cannot get \`.${name}\` of a value of class \`${value.className}\`.`);
       }
     }
   });
@@ -155,11 +155,11 @@ describe('BaseFabricValue', () => {
         continue; // An array does have `.length`.
       }
       expect(() => prepare(`value.${name}`).evaluate(env(value)))
-        .toThrow(`Cannot get \`.${name}\` of a value of type \`array\`.`);
+        .toThrow(`Cannot get \`.${name}\` of a value of class \`Array\`.`);
     }
     for (const name of ['constructor', 'toString', 'hasOwnProperty', 'get', 'equals', 'bracket']) {
       expect(() => prepare(`value.${name}()`).evaluate(env(value)))
-        .toThrow(`Cannot call \`.${name}()\` on a value of type \`array\`.`);
+        .toThrow(`Cannot call \`.${name}()\` on a value of class \`Array\`.`);
     }
   });
 
@@ -297,7 +297,7 @@ describe('BaseFabricValue', () => {
     expect(nan['_model_op =='](nan)).toBe(FabricBoolean.FALSE);
     expect(nan.equals(nan)).toBe(true);
     expect(() => quant('m: 1.0').compareIntraType(new FabricFloat(1))).toThrow(
-      'Cannot compare values of different types: `quant`, `float`.');
+      'Cannot compare a value of class `Quant` with one of class `Float`.');
   });
 
   test('two `quant`s of different units, or of an `int` and a `float`, cannot be compared by `op ==`', () => {
@@ -312,9 +312,9 @@ describe('BaseFabricValue', () => {
     }
 
     expect(() => quant('m: 1').compareIntraType(quant('m: 1.0'))).toThrow(
-      'Cannot compare values of different types: `int`, `float`.');
+      'Cannot compare a value of class `Int` with one of class `Float`.');
     expect(() => quant('m: nan').compareIntraType(quant('m: 1'))).toThrow(
-      'Cannot compare values of different types: `float`, `int`.');
+      'Cannot compare a value of class `Float` with one of class `Int`.');
     // The unit is checked first.
     expect(() => quant('m: 1').compareIntraType(quant('s: 1.0'))).toThrow(
       'Cannot compare quants of different units: `m`, `s`.');
@@ -322,16 +322,16 @@ describe('BaseFabricValue', () => {
 
   test('the method `op ==` takes one argument, of the receiver\'s type', () => {
     const message =
-      'Cannot compare values of different types: `int`, `string`.';
+      'Cannot compare a value of class `Int` with one of class `String`.';
 
     expect(int(1)['_model_op ==']).toHaveLength(1);
     expect(() => int(1)['_model_op =='](str('x'))).toThrow(message);
     expect(() => int(1)['_model_op =='](str('x')))
       .toThrow(FlanRuntimeError);
     expect(() => int(1).compareIntraType(new FabricFloat(1))).toThrow(
-      'Cannot compare values of different types: `int`, `float`.');
+      'Cannot compare a value of class `Int` with one of class `Float`.');
     expect(() => new FabricFloat(1).compareIntraType(int(1))).toThrow(
-      'Cannot compare values of different types: `float`, `int`.');
+      'Cannot compare a value of class `Float` with one of class `Int`.');
     expect(() => int(1)['_model_op =='](/** @type {*} */ (1n))).toThrow(
       FlanArgError);
   });
@@ -674,7 +674,7 @@ describe('methods', () => {
     expect(prepare('value.hash(@fid1)').evaluate(env(value))
       .equals(Fid1.hash(value))).toBe(true);
     expect(() => prepare('value.hash').evaluate(env(value)))
-      .toThrow('`value.hash`: Cannot get `.hash` of a value of type `int`.');
+      .toThrow('`value.hash`: Cannot get `.hash` of a value of class `Int`.');
   });
 
   test('`_model_hash()` checks its argument, then hashes', () => {
@@ -689,7 +689,7 @@ describe('methods', () => {
     expect(() => value._model_hash(sym('md5')))
       .toThrow('Unknown hash algorithm: `md5`.');
     expect(() => value._model_hash(str('fid1')))
-      .toThrow('Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.');
+      .toThrow('Argument 1 of `.hash()` must be a `Symbol`; got a value of class `String`.');
     expect(() => value._model_hash(str('fid1')))
       .toThrow(FlanRuntimeError);
     expect(() => value._model_hash(FabricNull.INSTANCE))

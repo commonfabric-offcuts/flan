@@ -85,7 +85,7 @@ exit 1
 $ fvi --no-read 'const e1 = try { => [1][@x] } catch (e) { => e }; throw e1'
 --
 stderr:
-program:1:21-27: Index must be an `int`; got a value of type `symbol`.
+program:1:21-27: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 
@@ -97,21 +97,21 @@ exit 1
 $ fvi --no-read 'throw 5'
 --
 stderr:
-program:1:7: Cannot throw a value of type `int`: a `throw` takes an `Error` or a pickle.
+program:1:7: Cannot throw a value of class `Int`: a `throw` takes an `Error` or a pickle.
 --
 exit 1
 
 $ fvi --no-read 'throw { 5 }'
 --
 stderr:
-program:1:9: Cannot throw a value of type `int`: the problem of a braced `throw` must be a pickle.
+program:1:9: Cannot throw a value of class `Int`: the problem of a braced `throw` must be a pickle.
 --
 exit 1
 
 $ fvi --no-read 'const e1 = try { throw #a@1(1) } catch (e) { => e }; throw { e1 }'
 --
 stderr:
-program:1:62-63: Cannot throw an object of class `Error`: the problem of a braced `throw` must be a pickle.
+program:1:62-63: Cannot throw a value of class `Error`: the problem of a braced `throw` must be a pickle.
 --
 exit 1
 
@@ -125,14 +125,14 @@ exit 1
 $ fvi --no-read 'throw { #a@1(1), cause: 5 }'
 --
 stderr:
-program:1:1-27: The `cause` of a `throw` must be an `Error`; got a value of type `int`.
+program:1:1-27: The `cause` of a `throw` must be an `Error`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read 'throw { #a@1(1), stack: 5 }'
 --
 stderr:
-program:1:1-27: The `stack` of a `throw` must be an `array`; got a value of type `int`.
+program:1:1-27: The `stack` of a `throw` must be an `Array`; got a value of class `Int`.
 --
 exit 1
 
@@ -141,14 +141,14 @@ exit 1
 $ fvi --no-read 'throw { #a@1(1), stack: [{ span: { path: @p } }] }'
 --
 stderr:
-program:1:1-50: The `stack` of a `throw` must be an `array` of stack frames: The `path` of the `span` of its element at index 0 must be a `string`; got `symbol`.
+program:1:1-50: The `stack` of a `throw` must be an `array` of stack frames: The `path` of the `span` of its element at index 0 must be a `String`; got a value of class `Symbol`.
 --
 exit 1
 
 $ fvi --no-read 'throw stdout'
 --
 stderr:
-program:1:7-12: Cannot throw an object of class `OutputStream`: a `throw` takes an `Error` or a pickle.
+program:1:7-12: Cannot throw a value of class `OutputStream`: a `throw` takes an `Error` or a pickle.
 --
 exit 1
 
@@ -157,7 +157,7 @@ exit 1
 $ flan --eval 'try { throw 5 } catch (unused e) { => @caught } finally { stdout.printStr("finally\n") }'
 --
 stderr:
-program:1:13: Cannot throw a value of type `int`: a `throw` takes an `Error` or a pickle.
+program:1:13: Cannot throw a value of class `Int`: a `throw` takes an `Error` or a pickle.
 --
 exit 1
 
@@ -180,13 +180,13 @@ const f = v.init()
 
 $ flan --eval "$(cat ended.flan)"
 [
-  "The vat has ended: The `cause` of a `throw` must be an `Error`; got a value of type `int`.",
+  "The vat has ended: The `cause` of a `throw` must be an `Error`; got a value of class `Int`.",
   #core.problem.ThrowCauseNotError@1 {
-    type: @int
+    className: @Int
   },
   true,
   #core.problem.ThrowCauseNotError@1 {
-    type: @int
+    className: @Int
   }
 ]
 --

@@ -178,10 +178,10 @@ export class FabricError extends FabricObject {
 
   /**
    * @type {ReadonlyMap<string, string>} The fields a span may have, each
-   * with the type it is of.
+   * with the name of the class it is of.
    */
-  static #SPAN_FIELD_TYPES = new Map([
-    ['length', 'int'], ['path', 'string'], ['start', 'int']
+  static #SPAN_FIELD_CLASSES = new Map([
+    ['length', 'Int'], ['path', 'String'], ['start', 'Int']
   ]);
 
   /**
@@ -423,7 +423,8 @@ export class FabricError extends FabricObject {
     const Where = `Its element at index ${index}`;
 
     if (!(frame instanceof FabricRecord)) {
-      return `${Where} must be a \`record\`; got \`${frame.typeName}\`.`;
+      return `${Where} must be a \`Record\`; got a value of class`
+        + ` \`${frame.className}\`.`;
     }
 
     let hasSpan = false;
@@ -431,26 +432,27 @@ export class FabricError extends FabricObject {
     for (const [key, value] of frame.entries()) {
       if (key === 'name') {
         if (!(value instanceof FabricSymbol)) {
-          return `The \`name\` of ${where} must be a \`symbol\`; got`
-            + ` \`${value.typeName}\`.`;
+          return `The \`name\` of ${where} must be a \`Symbol\`; got a`
+            + ` value of class \`${value.className}\`.`;
         }
       } else if (key === 'span') {
         if (!(value instanceof FabricRecord)) {
-          return `The \`span\` of ${where} must be a \`record\`; got`
-            + ` \`${value.typeName}\`.`;
+          return `The \`span\` of ${where} must be a \`Record\`; got a`
+            + ` value of class \`${value.className}\`.`;
         }
 
         for (const [field, fieldValue] of value.entries()) {
-          const type = FabricError.#SPAN_FIELD_TYPES.get(field);
+          const cls = FabricError.#SPAN_FIELD_CLASSES.get(field);
 
-          if (type === undefined) {
+          if (cls === undefined) {
             return `The \`span\` of ${where} has an unknown key,`
               + ` \`${field}\`.`;
-          } else if (fieldValue.typeName !== type) {
-            const article = (type === 'int') ? 'an' : 'a';
+          } else if (fieldValue.className !== cls) {
+            const article = (cls === 'Int') ? 'an' : 'a';
 
             return `The \`${field}\` of the \`span\` of ${where} must be`
-              + ` ${article} \`${type}\`; got \`${fieldValue.typeName}\`.`;
+              + ` ${article} \`${cls}\`; got a value of class`
+              + ` \`${fieldValue.className}\`.`;
           }
         }
 

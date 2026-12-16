@@ -1,6 +1,5 @@
 import {
-  BaseFabricValue, FabricClass, FabricObject, FabricSymbol, FabricUserClass,
-  FabricUserObject
+  BaseFabricValue, FabricClass, FabricSymbol, FabricUserClass, FabricUserObject
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 
@@ -69,14 +68,13 @@ export class Coercion {
 
     if (answer === null) {
       throw FlanRuntimeError.cannotConvert(
-        value.typeName, Coercion.#classNameElseNull(value),
-        Coercion.#targetNameOf(target));
+        value.className, Coercion.#targetNameOf(target));
     }
 
     if (!Coercion.#isInstance(answer.result, target)) {
       throw FlanRuntimeError.coercionWrongResult(
         answer.method, Coercion.#targetNameOf(target),
-        answer.result.typeName, Coercion.#classNameElseNull(answer.result));
+        answer.result.className);
     }
 
     return answer.result;
@@ -151,16 +149,6 @@ export class Coercion {
   }
 
   /**
-   * Gets the name of a value's class, if it is an object.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @returns {?string} The name, or `null` if the value is not an object.
-   */
-  static #classNameElseNull(value) {
-    return (value instanceof FabricObject) ? value.className : null;
-  }
-
-  /**
    * Gets what a coercion converts to, from its right-hand side, which must
    * be a class, or a forwarder (for a class of another vat).
    *
@@ -181,8 +169,7 @@ export class Coercion {
       throw FlanRuntimeError.coercionSymbolTarget(name, className);
     }
 
-    throw FlanRuntimeError.coercionTargetNotClass(
-      cls.typeName, Coercion.#classNameElseNull(cls));
+    throw FlanRuntimeError.coercionTargetNotClass(cls.className);
   }
 
   /**

@@ -144,7 +144,7 @@ false
 $ flan --eval 'stdin.readBytes("x")' < hey.txt
 --
 stderr:
-program:1:17-19: Argument 1 of `.readBytes()` must be a value of type `int`; got `string`.
+program:1:17-19: Argument 1 of `.readBytes()` must be an `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -558,7 +558,7 @@ exit 1
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdin, toEnd: @yes)' < empty.txt
 --
 stderr:
-program:1:41-70: Keyword argument `toEnd` must be a value of type `boolean`; got `symbol`.
+program:1:41-70: Keyword argument `toEnd` must be a `Boolean`; got a value of class `Symbol`.
 --
 exit 1
 

@@ -301,15 +301,16 @@ describe('the total order', () => {
     }
 
     expect(() => evaluate(vat, '(1)."op :<:"(2)')).toThrow(
-      'Cannot call `."op :<:"()` on a value of type `int`.');
+      'Cannot call `."op :<:"()` on a value of class `Int`.');
   });
 
   test('the method throws for an argument of another type', () => {
     for (const a of items) {
       for (const b of items) {
         if (a.value.typeName !== b.value.typeName) {
-          const message = 'Cannot compare values of different types: '
-            + `\`${a.value.typeName}\`, \`${b.value.typeName}\`.`;
+          const message = 'Cannot compare a value of class'
+            + ` \`${a.value.className}\` with one of class`
+            + ` \`${b.value.className}\`.`;
 
           expect(() => a.value['_model_op :<=>:'](b.value)).toThrow(message);
           expect(() => a.value['_model_op :<=>:'](b.value))

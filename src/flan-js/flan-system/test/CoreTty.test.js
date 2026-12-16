@@ -104,17 +104,17 @@ describe('resolvePalette()', () => {
 
   test.each`
     text                                           | message
-    ${'1'}                                         | ${'must be a value of type `record`; got `int`.'}
+    ${'1'}                                         | ${'must be a `Record`; got a value of class `Int`.'}
     ${'{ bogus: {} }'}                             | ${'Unknown span kind: `bogus`.'}
     ${'{ int: { color: "bogus" } }'}               | ${'Invalid color: `"bogus"` is not a standard color name'}
     ${'{ int: { color: { ansi16: "#123456" } } }'} | ${'`ansi16` must be a standard color name.'}
     ${'{ int: { color: { rgb: 1 } } }'}            | ${'`rgb` must be an RGB value'}
     ${'{ int: { color: {} } }'}                    | ${'Invalid color: no depth given.'}
     ${'{ int: { color: { "24": "red" } } }'}       | ${'Invalid color: unknown depth `24`.'}
-    ${'{ int: { color: 5 } }'}                     | ${'Invalid color: a value of type `int` is not a color.'}
-    ${'{ int: { bold: 1 } }'}                      | ${'`bold` must be of type `boolean` or `null`.'}
+    ${'{ int: { color: 5 } }'}                     | ${'Invalid color: a value of class `Int` is not a color.'}
+    ${'{ int: { bold: 1 } }'}                      | ${'`bold` must be a `Boolean` or a `Null`.'}
     ${'{ int: { florp: 1 } }'}                     | ${'`style` has unrecognized option `florp`.'}
-    ${'{ int: 5 }'}                                | ${'`style` must be of type `record` or `null`.'}
+    ${'{ int: 5 }'}                                | ${'`style` must be a `Record` or a `Null`.'}
   `('rejects $text', ({ text, message }) => {
     expect(() => resolve(parse(text), 'rgb')).toThrow(FlanRuntimeError);
     expect(() => resolve(parse(text), 'rgb')).toThrow(message);
@@ -122,7 +122,7 @@ describe('resolvePalette()', () => {
 
   test('rejects a depth which is not one', () => {
     expect(() => call('resolvePalette', [parse('{}'), parse('"rgb"')]))
-      .toThrow('Argument 2 of `resolvePalette()` must be a value of type `symbol`; got `string`.');
+      .toThrow('Argument 2 of `resolvePalette()` must be a `Symbol`; got a value of class `String`.');
     expect(() => resolve(parse('{}'), 'auto'))
       .toThrow('Argument 2 of `resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got `@auto`.');
   });
@@ -147,7 +147,7 @@ describe('overlayPalette()', () => {
 
   test('rejects an argument which is not a palette record', () => {
     expect(() => overlay(parse('[]'), parse('{}')))
-      .toThrow('Argument 1 of `overlayPalette()` must be a value of type `record`; got `array`.');
+      .toThrow('Argument 1 of `overlayPalette()` must be a `Record`; got a value of class `Array`.');
     expect(() => overlay(parse('{}'), parse('{ bogus: {} }')))
       .toThrow('Argument 2 of `overlayPalette()` must be a palette record: Unknown span kind: `bogus`.');
   });

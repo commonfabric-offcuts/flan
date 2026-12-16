@@ -261,7 +261,7 @@ describe('while', () => {
 
   test('a non-`boolean` condition is the `if` test error', () => {
     expect(messageOf(() => run('while (1) {}'), FlanRuntimeError))
-      .toBe('@7+1: If test must be a value of type `boolean`; got `int`.');
+      .toBe('@7+1: If test must be a `Boolean`; got a value of class `Int`.');
   });
 
   test('`break` and `continue` outside a loop are syntax errors', () => {

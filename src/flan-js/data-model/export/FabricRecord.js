@@ -164,8 +164,8 @@ export class FabricRecord extends BaseFabricValue {
       const name = FabricRecord.keyNameElseNull(key);
 
       if (name === null) {
-        throw FlanRuntimeError.methodArgType(
-          methodName, i + 1, ['symbol', 'string'], key.typeName);
+        throw FlanRuntimeError.methodArgClass(
+          methodName, i + 1, ['Symbol', 'String'], key.className);
       }
 
       pairs.set(name, BaseFabricValue.mustBeValue(args[i + 1]));
@@ -263,7 +263,7 @@ export class FabricRecord extends BaseFabricValue {
     const name = FabricRecord.keyNameElseNull(key);
 
     if (name === null) {
-      throw FlanRuntimeError.recordKeyWrongType(key.typeName);
+      throw FlanRuntimeError.recordKeyWrongClass(key.className);
     }
 
     return this.getElseNull(name);
@@ -429,8 +429,8 @@ export class FabricRecord extends BaseFabricValue {
       const record = records[i];
 
       if (!(record instanceof FabricRecord)) {
-        throw FlanRuntimeError.methodArgType(
-          'overlay', i + 1, 'record', record.typeName);
+        throw FlanRuntimeError.methodArgClass(
+          'overlay', i + 1, 'Record', record.className);
       } else if (record.size !== 0) {
         nonEmpty = record;
         count++;
@@ -474,8 +474,8 @@ export class FabricRecord extends BaseFabricValue {
       const [key] = args;
 
       if (FabricRecord.keyNameElseNull(key) === null) {
-        throw FlanRuntimeError.methodArgType(
-          'with', 1, ['symbol', 'string'], key.typeName);
+        throw FlanRuntimeError.methodArgClass(
+          'with', 1, ['Symbol', 'String'], key.className);
       }
 
       return this;
@@ -510,8 +510,8 @@ export class FabricRecord extends BaseFabricValue {
       const name = FabricRecord.keyNameElseNull(key);
 
       if (name === null) {
-        throw FlanRuntimeError.methodArgType(
-          'without', i + 1, ['symbol', 'string'], key.typeName);
+        throw FlanRuntimeError.methodArgClass(
+          'without', i + 1, ['Symbol', 'String'], key.className);
       } else if (this.#properties.has(name)) {
         names.add(name);
       }

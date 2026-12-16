@@ -193,12 +193,12 @@ describe('rendererFor()', () => {
     ${styleOf(PALETTE, 0)}                      | ${'Print option `width` must be an integer from 50 through 10000, or `@none`; got 0.'}
     ${styleOf(PALETTE, -80)}                    | ${'Print option `width` must be an integer from 50 through 10000, or `@none`; got -80.'}
     ${styleOf('{ florp: {} }')}                 | ${'Print option `palette` must be a palette record: Unknown span kind: `florp`.'}
-    ${styleOf('{ string: 1 }')}                 | ${'Print option `palette` must be a palette record: `style` must be of type `record` or `null`.'}
+    ${styleOf('{ string: 1 }')}                 | ${'Print option `palette` must be a palette record: `style` must be a `Record` or a `Null`.'}
     ${styleOf('{ light: { string: {} } }')}     | ${'Print option `palette` must be a palette record: `style` has unrecognized option `string`.'}
     ${styleOf('{ dark: {} }')}                  | ${'Print option `palette` must be a palette record: Unknown span kind: `dark`.'}
     ${styleOf('{ border: {} }')}                | ${'Cannot use a `border` palette entry without a print option `width` of a number of columns.'}
-    ${styleOf('{ string: { color: { ansi16: "red", rgb: "#c00" } } }')} | ${'Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.'}
-    ${styleOf('{ string: { background: { rgb: "#c00" } } }')} | ${'Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of type `record`.'}
+    ${styleOf('{ string: { color: { ansi16: "red", rgb: "#c00" } } }')} | ${'Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of class `Record`.'}
+    ${styleOf('{ string: { background: { rgb: "#c00" } } }')} | ${'Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of class `Record`.'}
     ${styleOf('{ string: { color: "reddish" } }')} | ${'Print option `palette` must be a palette record: Invalid color: `"reddish"` is not a standard color name'}
   `('refuses a style: $message', ({ style, message }) => {
     expect(() => ValueFormatter.rendererFor(style))
@@ -490,10 +490,10 @@ describe('ValueFormatter.printedStringOf()', () => {
   test.each`
     style                       | message
     ${'{ florp: 1 }'}           | ${'Print option `style` must be a style record: `style` has unrecognized option `florp`.'}
-    ${'{ bold: 1 }'}            | ${'Print option `style` must be a style record: `bold` must be of type `boolean` or `null`.'}
+    ${'{ bold: 1 }'}            | ${'Print option `style` must be a style record: `bold` must be a `Boolean` or a `Null`.'}
     ${'{ color: "reddish" }'}   | ${'Print option `style` must be a style record: Invalid color'}
-    ${'{ color: { ansi16: "red", rgb: "#c00" } }'} | ${'Print option `style` must be a style record: Invalid color: must be one color, as a string; got a value of type `record`.'}
-    ${'{ background: { rgb: "#c00" } }'} | ${'Print option `style` must be a style record: Invalid color: must be one color, as a string; got a value of type `record`.'}
+    ${'{ color: { ansi16: "red", rgb: "#c00" } }'} | ${'Print option `style` must be a style record: Invalid color: must be one color, as a string; got a value of class `Record`.'}
+    ${'{ background: { rgb: "#c00" } }'} | ${'Print option `style` must be a style record: Invalid color: must be one color, as a string; got a value of class `Record`.'}
   `('refuses the style $style', ({ style, message }) => {
     expect(() => ValueFormatter.printedStringOf('x', textStyle(style)))
       .toThrow(FlanRuntimeError);
@@ -533,7 +533,7 @@ describe('a stream printing a string in a style', () => {
       'stdout.printStr("x", style: { color: { rgb: "#c00" } })'))
       .toThrow('Invalid color: must be one color, as a string');
     expect(() => run('stdout.printStr("x", style: 1)')).toThrow(
-      'Keyword argument `style` must be a value of type `record`; got `int`.');
+      'Keyword argument `style` must be a `Record`; got a value of class `Int`.');
     expect(() => run('stdout.printStr("x", 3)'))
       .toThrow('Method `.printStr()` takes 1 argument; got 2.');
     expect(out).toStrictEqual([]);

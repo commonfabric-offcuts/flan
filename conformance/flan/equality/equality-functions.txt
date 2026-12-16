@@ -173,7 +173,7 @@ exit 1
 $ fvi --no-read '(1)."op :!=:"(2)'
 --
 stderr:
-program:1:1-16: Cannot call `."op :!=:"()` on a value of type `int`.
+program:1:1-16: Cannot call `."op :!=:"()` on a value of class `Int`.
 --
 exit 1
 
@@ -187,7 +187,7 @@ exit 1
 $ fvi --no-read '(1)."get op :==:"()'
 --
 stderr:
-program:1:1-19: Cannot get `."op :==:"` of a value of type `int`.
+program:1:1-19: Cannot get `."op :==:"` of a value of class `Int`.
 --
 exit 1
 

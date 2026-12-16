@@ -115,7 +115,7 @@ exit 1
 $ fvi --no-read '`a $quote{5} b`'
 --
 stderr:
-program:1:4-12: Template directive `quote` needs a `string`; got a value of type `int`.
+program:1:4-12: Template directive `quote` needs a `String`; got a value of class `Int`.
 --
 exit 1
 
@@ -150,7 +150,7 @@ exit 1
 $ fvi --no-read '`a $fval1{1, layout: "indented"} b`'
 --
 stderr:
-program:1:4-32: Keyword argument `layout` must be a value of type `symbol`; got `string`.
+program:1:4-32: Keyword argument `layout` must be a `Symbol`; got a value of class `String`.
 --
 exit 1
 
@@ -164,13 +164,13 @@ exit 1
 $ fvi --no-read '`a $json{1} b`'
 --
 stderr:
-program:1:4-11: Cannot write a value of type `int` as JSON.
+program:1:4-11: Cannot write a value of class `Int` as JSON.
 --
 exit 1
 
 $ fvi --no-read '`a $json{intrinsics.iota()} b`'
 --
 stderr:
-program:1:4-27: Cannot write a value of type `iota` as JSON.
+program:1:4-27: Cannot write a value of class `Iota` as JSON.
 --
 exit 1

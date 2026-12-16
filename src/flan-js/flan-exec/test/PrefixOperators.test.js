@@ -186,9 +186,9 @@ describe('the prefix operators', () => {
 
   test('apply to what follows the operand, where the sign is no part of a number', () => {
     expect(() => run('- 1 .class.name'))
-      .toThrow('`- 1 .class.name`: Cannot call `."op -"()` on a value of type `symbol`.');
+      .toThrow('`- 1 .class.name`: Cannot call `."op -"()` on a value of class `Symbol`.');
     expect(() => run('-n.class.name'))
-      .toThrow('`-n.class.name`: Cannot call `."op -"()` on a value of type `symbol`.');
+      .toThrow('`-n.class.name`: Cannot call `."op -"()` on a value of class `Symbol`.');
     expect(run('-[1, 2].length')?.value).toBe(-2n);
     expect(run('-(1).class.name.string.length')?.value).toBe(-3n);
   });
@@ -309,26 +309,26 @@ describe('the prefix operators', () => {
 
   test.each`
     source                     | message
-    ${'!1'}                    | ${'`!1`: Cannot call `."op !"()` on a value of type `int`.'}
-    ${'~t'}                    | ${'`~t`: Cannot call `."op ~"()` on a value of type `boolean`.'}
-    ${'!~n'}                   | ${'`!~n`: Cannot call `."op !"()` on a value of type `int`.'}
-    ${'! [1]'}                 | ${'`! [1]`: Cannot call `."op !"()` on a value of type `array`.'}
+    ${'!1'}                    | ${'`!1`: Cannot call `."op !"()` on a value of class `Int`.'}
+    ${'~t'}                    | ${'`~t`: Cannot call `."op ~"()` on a value of class `Boolean`.'}
+    ${'!~n'}                   | ${'`!~n`: Cannot call `."op !"()` on a value of class `Int`.'}
+    ${'! [1]'}                 | ${'`! [1]`: Cannot call `."op !"()` on a value of class `Array`.'}
     ${'!stdout'}               | ${'`!stdout`: Cannot call `."op !"()` on `stdout`: it has no such method.'}
-    ${'(!n) == t'}             | ${'`!n`: Cannot call `."op !"()` on a value of type `int`.'}
+    ${'(!n) == t'}             | ${'`!n`: Cannot call `."op !"()` on a value of class `Int`.'}
     ${'(~intrinsics.iota().name) ?? 1'}   | ${'`~intrinsics.iota().name`: Cannot use an expression which produces `void` as the receiver of a method call.'}
-    ${'![1][@x]'}               | ${'`[1][@x]`: Index must be an `int`; got a value of type `symbol`.'}
+    ${'![1][@x]'}               | ${'`[1][@x]`: Index must be an `Int`; got a value of class `Symbol`.'}
     ${'t."op !"(1)'}           | ${'`t."op !"(1)`: Method `."op !"()` takes 0 arguments; got 1.'}
-    ${'-t'}                    | ${'`-t`: Cannot call `."op -"()` on a value of type `boolean`.'}
-    ${'+t'}                    | ${'`+t`: Cannot call `."op +"()` on a value of type `boolean`.'}
-    ${'-"a"'}                  | ${'`-"a"`: Cannot call `."op -"()` on a value of type `string`.'}
-    ${'+@a'}                   | ${'`+@a`: Cannot call `."op +"()` on a value of type `symbol`.'}
-    ${'-null'}                 | ${'`-null`: Cannot call `."op -"()` on a value of type `null`.'}
-    ${'- [1]'}                 | ${'`- [1]`: Cannot call `."op -"()` on a value of type `array`.'}
-    ${'-#quant[m: 1]'}         | ${'`-#quant[m: 1]`: Cannot call `."op -"()` on a value of type `quant`.'}
-    ${'+#quant[m: 1.5]'}       | ${'`+#quant[m: 1.5]`: Cannot call `."op +"()` on a value of type `quant`.'}
+    ${'-t'}                    | ${'`-t`: Cannot call `."op -"()` on a value of class `Boolean`.'}
+    ${'+t'}                    | ${'`+t`: Cannot call `."op +"()` on a value of class `Boolean`.'}
+    ${'-"a"'}                  | ${'`-"a"`: Cannot call `."op -"()` on a value of class `String`.'}
+    ${'+@a'}                   | ${'`+@a`: Cannot call `."op +"()` on a value of class `Symbol`.'}
+    ${'-null'}                 | ${'`-null`: Cannot call `."op -"()` on a value of class `Null`.'}
+    ${'- [1]'}                 | ${'`- [1]`: Cannot call `."op -"()` on a value of class `Array`.'}
+    ${'-#quant[m: 1]'}         | ${'`-#quant[m: 1]`: Cannot call `."op -"()` on a value of class `Quant`.'}
+    ${'+#quant[m: 1.5]'}       | ${'`+#quant[m: 1.5]`: Cannot call `."op +"()` on a value of class `Quant`.'}
     ${'-stdout'}               | ${'`-stdout`: Cannot call `."op -"()` on `stdout`: it has no such method.'}
-    ${'!-n'}                   | ${'`!-n`: Cannot call `."op !"()` on a value of type `int`.'}
-    ${'-!t'}                   | ${'`-!t`: Cannot call `."op -"()` on a value of type `boolean`.'}
+    ${'!-n'}                   | ${'`!-n`: Cannot call `."op !"()` on a value of class `Int`.'}
+    ${'-!t'}                   | ${'`-!t`: Cannot call `."op -"()` on a value of class `Boolean`.'}
     ${'(-intrinsics.iota().name) ?? 1'}   | ${'`-intrinsics.iota().name`: Cannot use an expression which produces `void` as the receiver of a method call.'}
     ${'n."op -"(1, 2)'}        | ${'`n."op -"(1, 2)`: Method `."op -"()` takes 0 or 1 arguments; got 2.'}
   `('reports $message for $source', ({ source, message }) => {

@@ -169,12 +169,12 @@ describe('FabricFileSystem', () => {
 
     expect(() => fs._model_openRead(valueOf('@a')))
       .toThrow(new FlanRuntimeError(
-        'Argument 1 of `.openRead()` must be a value of type `string`;'
-        + ' got `symbol`.'));
+        'Argument 1 of `.openRead()` must be a `String`; got a value of'
+        + ' class `Symbol`.'));
     expect(() => fs._model_openWrite(valueOf('1')))
       .toThrow(new FlanRuntimeError(
-        'Argument 1 of `.openWrite()` must be a value of type `string`;'
-        + ' got `int`.'));
+        'Argument 1 of `.openWrite()` must be a `String`; got a value of'
+        + ' class `Int`.'));
   });
 
   test('`openWrite()`\'s keyword argument `append` is checked', () => {
@@ -183,8 +183,8 @@ describe('FabricFileSystem', () => {
 
     expect(() => fs._model_openWrite(path, new Map([['append', valueOf('1')]])))
       .toThrow(new FlanRuntimeError(
-        'Keyword argument `append` must be a value of type `boolean`;'
-        + ' got `int`.'));
+        'Keyword argument `append` must be a `Boolean`; got a value of'
+        + ' class `Int`.'));
     expect(BaseFabricValue.keywordArgsOf(
       /** @type {*} */ (fs)._model_openWrite)).toStrictEqual(['append']);
   });

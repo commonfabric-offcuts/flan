@@ -20,7 +20,7 @@ exit 1
 $ fvi --no-read '[1].forEach(5)'
 --
 stderr:
-program:1:13: Cannot call a value of type `int`.
+program:1:13: Cannot call a value of class `Int`.
 --
 exit 1
 
@@ -41,7 +41,7 @@ exit 1
 $ fvi --no-read '[1, 2].forEach(fn (-, v) => v.length)'
 --
 stderr:
-program:1:29-36: Cannot get `.length` of a value of type `int`.
+program:1:29-36: Cannot get `.length` of a value of class `Int`.
 --
 exit 1
 
@@ -63,6 +63,6 @@ exit 1
 $ fvi --no-read '{ a: 1 }.keys'
 --
 stderr:
-program:1:1-13: Cannot get `.keys` of a value of type `record`.
+program:1:1-13: Cannot get `.keys` of a value of class `Record`.
 --
 exit 1

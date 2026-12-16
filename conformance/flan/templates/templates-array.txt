@@ -85,14 +85,14 @@ $ fvi --no-read --write-format=compact '`[${?{}[@k], array: { sep: "," }}]`'
 $ flan --eval '`${1, array: { sep: "," }}`'
 --
 stderr:
-program:1:2-26: Template keyword `array` needs an `array`; got a value of type `int`.
+program:1:2-26: Template keyword `array` needs an `Array`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval '`${stdout, array: { sep: "," }}`'
 --
 stderr:
-program:1:2-31: Template keyword `array` needs an `array`; got an object of class `OutputStream`.
+program:1:2-31: Template keyword `array` needs an `Array`; got a value of class `OutputStream`.
 --
 exit 1
 
@@ -120,14 +120,14 @@ exit 1
 $ flan --eval '`$quote{["a", 1], array: { sep: "," }}`'
 --
 stderr:
-program:1:2-38: Template directive `quote` needs a `string`; got a value of type `int`.
+program:1:2-38: Template directive `quote` needs a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval '`${[1], array: 5}`'
 --
 stderr:
-program:1:2-17: Keyword argument `array` must be a value of type `record`; got `int`.
+program:1:2-17: Keyword argument `array` must be a `Record`; got a value of class `Int`.
 --
 exit 1
 
@@ -141,21 +141,21 @@ exit 1
 $ flan --eval '`${[1], array: { sep: 1 }}`'
 --
 stderr:
-program:1:2-26: Keyword argument `array` must be a record of how to render an array: Its `sep` must be a `string`; got `int`.
+program:1:2-26: Keyword argument `array` must be a record of how to render an array: Its `sep` must be a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ flan --eval '`${[1], array: { empty: @none, sep: "," }}`'
 --
 stderr:
-program:1:2-42: Keyword argument `array` must be a record of how to render an array: Its `empty` must be a `string`; got `symbol`.
+program:1:2-42: Keyword argument `array` must be a record of how to render an array: Its `empty` must be a `String`; got a value of class `Symbol`.
 --
 exit 1
 
 $ flan --eval '`${[1], array: { map: "f", sep: "," }}`'
 --
 stderr:
-program:1:2-38: Keyword argument `array` must be a record of how to render an array: Its `map` must be callable; got a value of type `string`.
+program:1:2-38: Keyword argument `array` must be a record of how to render an array: Its `map` must be callable; got a value of class `String`.
 --
 exit 1
 

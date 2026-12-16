@@ -12,7 +12,7 @@ refusal-1.fval:
 $ fvi --write-format=fvj1 < refusal-1.fval
 --
 stderr:
-stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: expected a value of type `record`; got `blob`.
+stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: expected a `Record`; got a value of class `Blob`.
 --
 exit 1
 
@@ -45,7 +45,7 @@ refusal-4.fval:
 $ fvi --write-format=fvj1 < refusal-4.fval
 --
 stderr:
-stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: `algorithm` must be a value of type `string`; got `symbol`.
+stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: `algorithm` must be a `String`; got a value of class `Symbol`.
 --
 exit 1
 
@@ -56,7 +56,7 @@ refusal-5.fval:
 $ fvi --write-format=fvj1 < refusal-5.fval
 --
 stderr:
-stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: `publicKey` must be a value of type `blob`; got `string`.
+stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: `publicKey` must be a `Blob`; got a value of class `String`.
 --
 exit 1
 
@@ -78,7 +78,7 @@ refusal-7.fval:
 $ fvi --write-format=fvj1 < refusal-7.fval
 --
 stderr:
-stdin: Cannot write a pickle tagged `Unavailable@1` as FVJ1: expected a value of type `record`; got `string`.
+stdin: Cannot write a pickle tagged `Unavailable@1` as FVJ1: expected a `Record`; got a value of class `String`.
 --
 exit 1
 
@@ -155,7 +155,7 @@ refusal-14.fval:
 $ fvi --write-format=fvj1 < refusal-14.fval
 --
 stderr:
-stdin: Cannot write a pickle tagged `Unavailable@1` as FVJ1: `message` must be a value of type `string`; got `null`.
+stdin: Cannot write a pickle tagged `Unavailable@1` as FVJ1: `message` must be a `String`; got a value of class `Null`.
 --
 exit 1
 
@@ -166,6 +166,6 @@ refusal-15.fval:
 $ fvi --write-format=fvj1 < refusal-15.fval
 --
 stderr:
-stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: expected a value of type `record`; got `undefined`.
+stdin: Cannot write a pickle tagged `KeyPair@1` as FVJ1: expected a `Record`; got a value of class `Undefined`.
 --
 exit 1

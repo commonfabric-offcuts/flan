@@ -99,6 +99,6 @@ exit 1
 $ fvi --no-read '(1).hash("flan")'
 --
 stderr:
-program:1:10-15: Argument 1 of `.hash()` must be a value of type `symbol`; got `string`.
+program:1:10-15: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `String`.
 --
 exit 1

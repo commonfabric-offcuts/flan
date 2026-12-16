@@ -19,42 +19,42 @@ value.fval:
 $ fvi 'it[@items][1.5]' < value.fval
 --
 stderr:
-stdin: program:1:1-15: Index must be an `int`; got a value of type `float`.
+stdin: program:1:1-15: Index must be an `Int`; got a value of class `Float`.
 --
 exit 1
 
 $ fvi 'it[@items][it[@x]]' < value.fval
 --
 stderr:
-stdin: program:1:1-18: Index must be an `int`; got a value of type `float`.
+stdin: program:1:1-18: Index must be an `Int`; got a value of class `Float`.
 --
 exit 1
 
 $ fvi 'it[@items][null]' < value.fval
 --
 stderr:
-stdin: program:1:1-16: Index must be an `int`; got a value of type `null`.
+stdin: program:1:1-16: Index must be an `Int`; got a value of class `Null`.
 --
 exit 1
 
 $ fvi 'it[@items][it[@k]]' < value.fval
 --
 stderr:
-stdin: program:1:1-18: Index must be an `int`; got a value of type `string`.
+stdin: program:1:1-18: Index must be an `Int`; got a value of class `String`.
 --
 exit 1
 
 $ fvi 'it[1]' < value.fval
 --
 stderr:
-stdin: program:1:1-5: Record key must be a `symbol` or `string`; got a value of type `int`.
+stdin: program:1:1-5: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
 $ fvi 'it[it[@n]]' < value.fval
 --
 stderr:
-stdin: program:1:1-10: Record key must be a `symbol` or `string`; got a value of type `int`.
+stdin: program:1:1-10: Record key must be a `Symbol` or a `String`; got a value of class `Int`.
 --
 exit 1
 
@@ -65,7 +65,7 @@ $ fvi 'it[it[@k].class.name] ?? @none' < value.fval
 $ fvi 'it[@items]."op []"(it[@k])' < value.fval
 --
 stderr:
-stdin: program:1:1-26: Index must be an `int`; got a value of type `string`.
+stdin: program:1:1-26: Index must be an `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -180,14 +180,14 @@ exit 1
 $ fvi 'it.f(it[@n])' < value.fval
 --
 stderr:
-stdin: program:1:1-12: Cannot call `.f()` on a value of type `record`.
+stdin: program:1:1-12: Cannot call `.f()` on a value of class `Record`.
 --
 exit 1
 
 $ fvi 'it[@n][it[@n]]' < value.fval
 --
 stderr:
-stdin: program:1:1-14: Cannot index a value of type `int`.
+stdin: program:1:1-14: Cannot index a value of class `Int`.
 --
 exit 1
 
@@ -219,7 +219,7 @@ exit 1
 $ fvi 'it[@items]."op []"(...it[@n])' < value.fval
 --
 stderr:
-stdin: program:1:23-28: Cannot convert a value of type `int` to class `Array`.
+stdin: program:1:23-28: Cannot convert a value of class `Int` to class `Array`.
 --
 exit 1
 
@@ -268,7 +268,7 @@ exit 1
 $ fvi 'it[@items].hash(...[1])' < value.fval
 --
 stderr:
-stdin: program:1:20-22: Argument 1 of `.hash()` must be a value of type `symbol`; got `int`.
+stdin: program:1:20-22: Argument 1 of `.hash()` must be a `Symbol`; got a value of class `Int`.
 --
 exit 1
 
@@ -309,6 +309,6 @@ exit 1
 $ fvi 'it.f(...it[@items])' < value.fval
 --
 stderr:
-stdin: program:1:1-19: Cannot call `.f()` on a value of type `record`.
+stdin: program:1:1-19: Cannot call `.f()` on a value of class `Record`.
 --
 exit 1

@@ -85,7 +85,7 @@ describe('TextPrintSink', () => {
       prepare(text).evaluateElseNull(envOf(vat));
 
     expect(() => run('fval1.write(stdout, stdout)')).toThrow(
-      'Cannot write a value of type `object` as FVAL1.');
+      'Cannot write a value of class `OutputStream` as FVAL1.');
     expect(out).toStrictEqual([]);
   });
 
@@ -101,12 +101,12 @@ describe('TextPrintSink', () => {
 
     out.length = 0;
     expect(() => run('fval1.write(stdout, [1, stdout], layout: @compact, incrementalWrites: true)'))
-      .toThrow('Cannot write a value of type `object` as FVAL1.');
+      .toThrow('Cannot write a value of class `OutputStream` as FVAL1.');
     expect(out.join('')).toBe('[1,');
 
     out.length = 0;
     expect(() => run('fval1.write(stdout, [1, stdout], layout: @compact, incrementalWrites: false)'))
-      .toThrow('Cannot write a value of type `object` as FVAL1.');
+      .toThrow('Cannot write a value of class `OutputStream` as FVAL1.');
     expect(out).toStrictEqual([]);
   });
 });

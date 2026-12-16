@@ -171,9 +171,8 @@ $ flan --eval "$(cat child.flan read.flan classes.flan)"
   true,
   false,
   #core.problem.NotAClass@1 {
-    class: @Function,
-    operator: @instanceof,
-    type: @object
+    className: @Function,
+    operator: @instanceof
   }
 ]
 --
@@ -205,10 +204,10 @@ $ flan --eval "$(cat child.flan read.flan accepts.flan)"
   false,
   false,
   #core.problem.NotAccepted@1 {
-    predicate: @Point,
-    type: @int
+    className: @Int,
+    predicate: @Point
   },
-  "The value must be accepted by `Point`; got an object of class `OutputStream`."
+  "The value must be accepted by `Point`; got a value of class `OutputStream`."
 ]
 --
 
@@ -273,7 +272,7 @@ $ flan --eval "$(cat child.flan read.flan operators.flan)"
   true,
   true,
   true,
-  "Cannot convert a value of type `int` to class `Plain`."
+  "Cannot convert a value of class `Int` to class `Plain`."
 ]
 --
 
@@ -580,7 +579,7 @@ const f = child("fn main() => fn () => [1][@x]")
 
 $ flan --eval "$(cat child.flan error.flan)"
 [
-  "Index must be an `int`; got a value of type `symbol`.",
+  "Index must be an `Int`; got a value of class `Symbol`.",
   true
 ]
 --

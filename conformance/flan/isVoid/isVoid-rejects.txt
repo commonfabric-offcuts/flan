@@ -139,6 +139,6 @@ exit 1
 $ fvi --no-read 'const x = 1; x.length?'
 --
 stderr:
-program:1:14-21: Cannot get `.length` of a value of type `int`.
+program:1:14-21: Cannot get `.length` of a value of class `Int`.
 --
 exit 1

@@ -185,18 +185,18 @@ describe('evaluation', () => {
     text                              | name
     ${'1[0]'}                         | ${'NotIndexable'}
     ${'[1][2..1]'}                    | ${'SliceEndBeforeStart'}
-    ${'(1).nope'}                     | ${'TypeLacksGetter'}
-    ${'(1).nope()'}                   | ${'TypeLacksMethod'}
+    ${'(1).nope'}                     | ${'ClassLacksGetter'}
+    ${'(1).nope()'}                   | ${'ClassLacksMethod'}
     ${'1()'}                          | ${'NotCallable'}
-    ${'"x".hash("fid1")'}             | ${'ArgWrongType'}
+    ${'"x".hash("fid1")'}             | ${'ArgWrongClass'}
     ${'[1]."get length"(1)'}          | ${'ArgCount'}
     ${'(fn (a) => a)()'}              | ${'ArgCount'}
     ${'(fn () => 1)(k: 1)'}           | ${'KeywordUnknown'}
     ${'[1].hash(intrinsics.iota().name)'} | ${'VoidUsed'}
     ${'1 / 0'}                        | ${'DivisionByZero'}
     ${'2 ** -1'}                      | ${'NegativeExponent'}
-    ${'1 + "a"'}                      | ${'OperandTypesDiffer'}
-    ${'1 < 1.0'}                       | ${'ComparedTypesDiffer'}
+    ${'1 + "a"'}                      | ${'OperandClassesDiffer'}
+    ${'1 < 1.0'}                       | ${'ComparedClassesDiffer'}
     ${'"a" as (0).class'}             | ${'NotConvertible'}
     ${'1.5 as (0).class'}             | ${'NotConvertibleExactly'}
     ${'1 as @int'}                    | ${'AsSymbolTarget'}
@@ -264,11 +264,11 @@ describe('evaluation', () => {
 
   test('a problem\'s value renders as its error\'s message', () => {
     const errors = [
-      FlanRuntimeError.methodArgType('m', 1, ['symbol', 'string'], 'int'),
+      FlanRuntimeError.methodArgClass('m', 1, ['Symbol', 'String'], 'Int'),
       FlanRuntimeError.methodArgsUnpaired('with', 3, true),
       FlanRuntimeError.functionArgCount(null, 1, 2),
       FlanRuntimeError.functionArgCountAtLeast('f', 1, 0),
-      FlanRuntimeError.methodArgClass('m', 1, 'Function', 'int', null),
+      FlanRuntimeError.methodArgClass('m', 1, 'Function', 'Int'),
       FlanRuntimeError.objectLacksMethod('call', null, null),
       FlanRuntimeError.breakerFinished('exit'),
       FlanRuntimeError.voidFor('a method argument'),
@@ -436,7 +436,7 @@ describe('evaluation', () => {
 
   test('a `throw` of neither an `Error` nor a pickle is an error', () => {
     expect(() => run('throw 5')).toThrow(
-      /Cannot throw a value of type `int`: a `throw` takes an `Error`/);
+      /Cannot throw a value of class `Int`: a `throw` takes an `Error`/);
     expect(() => run('throw { 5 }')).toThrow(
       /the problem of a braced `throw` must be a pickle/);
   });

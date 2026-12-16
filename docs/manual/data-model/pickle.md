@@ -230,7 +230,7 @@ tag         ::= (component ".")+ component ("@" version)?
 payload, which makes the pickle with that tag and that payload. The tag must be a [`symbol`](symbol.md), any symbol, whose
 string is the pickle's tag; the payload may be any value. A tag of another
 type is the runtime error
-`` Pickle tag must be a value of type `symbol`; got `<type>`. ``
+`` Pickle tag must be a `Symbol`; got a value of class `<class>`. ``
 
 ```console
 $ flan --eval 'intrinsics.pickle(@Tag@1, [1, 2])'

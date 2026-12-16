@@ -246,7 +246,7 @@ export class DepthColor {
 
       default: {
         throw FlanArgError.invalidColor(
-          `a value of type \`${value.typeName}\` is not a color`);
+          `a value of class \`${value.className}\` is not a color`);
       }
     }
   }

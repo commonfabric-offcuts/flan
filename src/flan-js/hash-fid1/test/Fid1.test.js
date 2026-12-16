@@ -907,14 +907,14 @@ describe('Fid1, against a reference built the plain way', () => {
   });
 
   test.each`
-    name                                | make                                         | type
-    ${'an `iota`'}                      | ${() => new FabricIota(0n)}                  | ${'iota'}
-    ${'a function'}                     | ${() => new FabricFunction(new FabricIota(-1n, 'f'), 0, () => int(0n))} | ${'object'}
-    ${'an array holding an `iota`'}     | ${() => arr(int(1n), new FabricIota(0n))}    | ${'iota'}
-    ${'a record holding one, deep'}     | ${() => rec({ a: arr(rec({ b: new FabricIota(3n) })) })} | ${'iota'}
-    ${'a pickle whose payload is one'}    | ${() => new FabricPickle(sym('T@1'), new FabricIota(0n))}   | ${'iota'}
-  `('hashing $name is a runtime error', ({ make, type }) => {
-    const message = `Cannot hash a value of type \`${type}\` with \`fid1\`.`;
+    name                                | make                                         | className
+    ${'an `iota`'}                      | ${() => new FabricIota(0n)}                  | ${'Iota'}
+    ${'a function'}                     | ${() => new FabricFunction(new FabricIota(-1n, 'f'), 0, () => int(0n))} | ${'Function'}
+    ${'an array holding an `iota`'}     | ${() => arr(int(1n), new FabricIota(0n))}    | ${'Iota'}
+    ${'a record holding one, deep'}     | ${() => rec({ a: arr(rec({ b: new FabricIota(3n) })) })} | ${'Iota'}
+    ${'a pickle whose payload is one'}    | ${() => new FabricPickle(sym('T@1'), new FabricIota(0n))}   | ${'Iota'}
+  `('hashing $name is a runtime error', ({ make, className }) => {
+    const message = `Cannot hash a value of class \`${className}\` with \`fid1\`.`;
 
     expect(() => Fid1.hash(make())).toThrow(FlanRuntimeError);
     expect(() => Fid1.hash(make())).toThrow(message);

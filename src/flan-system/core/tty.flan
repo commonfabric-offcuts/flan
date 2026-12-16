@@ -284,7 +284,7 @@ fn partsOf(
 
     return color
   } else if (!(value instanceof Record)) {
-    fail(`a value of type $`${value.type.string}$` is not a color`)
+    fail(`a value of class $`${value.class.name.string}$` is not a color`)
   }
 
   let parts = {}
@@ -519,11 +519,11 @@ fn checkPalette(
   palette
 ) {
   if (!(palette instanceof Record)) {
-    raise(#core.problem.ArgWrongType@1 {
+    raise(#core.problem.ArgWrongClass@1 {
       ...facts,
-      expected: [@record],
+      expected:  [@Record],
       :index,
-      type:     palette.type
+      className: palette.class.name
     })
   }
 
@@ -543,14 +543,14 @@ fn checkPalette(
     if (style instanceof Null) {
       return
     } else if (!(style instanceof Record)) {
-      badPalette(facts, index, "`style` must be of type `record` or `null`.")
+      badPalette(facts, index, "`style` must be a `Record` or a `Null`.")
     }
 
     style.forEach(fn (key, member) {
       if (FLAG_KEYS.locate(key)?) {
         if (!(member instanceof Boolean) && !(member instanceof Null)) {
           badPalette(facts, index,
-            `$`${key.string}$` must be of type $`boolean$` or $`null$`.`)
+            `$`${key.string}$` must be a $`Boolean$` or a $`Null$`.`)
         }
       } else if (!COLOR_KEYS.locate(key)?) {
         badPalette(facts, index,
@@ -584,11 +584,11 @@ export fn resolvePalette(
   checkPalette(RESOLVE_FACTS, 1, palette)
 
   if (!(depth instanceof Symbol)) {
-    raise(#core.problem.ArgWrongType@1 {
+    raise(#core.problem.ArgWrongClass@1 {
       ...RESOLVE_FACTS,
-      expected: [@symbol],
-      index:    2,
-      type:     depth.type
+      expected:  [@Symbol],
+      index:     2,
+      className: depth.class.name
     })
   } else if (!DEPTHS.locate(depth)?) {
     raise(#core.problem.ArgWrongValue@1 {

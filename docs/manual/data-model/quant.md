@@ -49,7 +49,7 @@ $ fvi --write-format=fvj1 <<<'[#quant[epochNsec: 1700000000000000000], #quant[du
 fvj1:[{"/EpochNsec@1":"F5ec_jYqAAA"},{"/DurationDay@1":"_w"}]
 
 $ fvi --write-format=fvj1 <<<'#quant[epochDay: 7.0]'
-stdin: Cannot write a `quant` with the unit `epochDay` as FVJ1: expected a value of type `int`; got `float`.
+stdin: Cannot write a `quant` with the unit `epochDay` as FVJ1: expected an `Int`; got a value of class `Float`.
 ```
 
 Two `quant`s are [equal](README.md#equality) when their units are equal and

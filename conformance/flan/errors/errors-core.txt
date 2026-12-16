@@ -11,12 +11,12 @@ $ fvi --no-read --write-format=compact 'import { errors: errs } from core:; errs
 [@locationOf,@messageOf]
 --
 
-$ fvi --no-read --write-format=compact 'import { messageOf } from core:errors; [messageOf(#core.problem.IndexNotInt@1 { type: @symbol }), messageOf(#my.Oops@1 { x: 1 })]'
-["Index must be an `int`; got a value of type `symbol`.","#my.Oops@1{x:1}"]
+$ fvi --no-read --write-format=compact 'import { messageOf } from core:errors; [messageOf(#core.problem.IndexNotInt@1 { className: @Symbol }), messageOf(#my.Oops@1 { x: 1 })]'
+["Index must be an `Int`; got a value of class `Symbol`.","#my.Oops@1{x:1}"]
 --
 
 $ fvi --no-read --write-format=compact 'import { messageOf } from core:errors; try { => [1][@x] } catch (e) { => messageOf(e) }'
-"Index must be an `int`; got a value of type `symbol`."
+"Index must be an `Int`; got a value of class `Symbol`."
 --
 
 $ fvi --no-read --write-format=compact 'import { messageOf } from core:errors; messageOf(#core.problem.SliceEndBeforeStart@1 { start: 5 })'
@@ -38,7 +38,7 @@ $ fvi --no-read --write-format=compact '[Error.name, try { throw #a@1(1) } catch
 $ fvi --no-read 'import { messageOf } from core:errors; messageOf(1)'
 --
 stderr:
-program:1:40-51: Argument 1 of `messageOf()` must be a value of type `pickle`; got `int`.
+program:1:40-51: Argument 1 of `messageOf()` must be a `Pickle`; got a value of class `Int`.
 --
 exit 1
 
@@ -52,6 +52,6 @@ exit 1
 $ fvi --no-read 'import { locationOf } from core:errors; locationOf({}, 1)'
 --
 stderr:
-program:1:41-57: Argument 2 of `locationOf()` must be a value of type `string`; got `int`.
+program:1:41-57: Argument 2 of `locationOf()` must be a `String`; got a value of class `Int`.
 --
 exit 1

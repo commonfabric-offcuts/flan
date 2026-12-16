@@ -299,7 +299,7 @@ export class Fid1Encoder {
    */
   #checkIdentity(value) {
     if (!this.#identity) {
-      throw FlanRuntimeError.cannotHashType(value.typeName, 'fid1');
+      throw FlanRuntimeError.cannotHashClass(value.className, 'fid1');
     }
   }
 

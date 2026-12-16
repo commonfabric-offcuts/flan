@@ -1,6 +1,6 @@
 import {
-  FabricArray, FabricBoolean, FabricClass, FabricInt, FabricObject,
-  FabricPickle, FabricRecord, FabricString, FabricSymbol
+  FabricArray, FabricBoolean, FabricClass, FabricInt, FabricPickle,
+  FabricRecord, FabricString, FabricSymbol
 } from '@this/data-model';
 import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
@@ -301,8 +301,8 @@ export class ErrorValues {
     const problem = args[0];
 
     if (!(problem instanceof FabricPickle)) {
-      throw FlanRuntimeError.methodArgType(
-        method, 1, 'pickle', problem.typeName);
+      throw FlanRuntimeError.methodArgClass(
+        method, 1, 'Pickle', problem.className);
     }
 
     let cause = null;
@@ -317,8 +317,8 @@ export class ErrorValues {
         cause = value;
       } else if (key === 'stack') {
         if (!(value instanceof FabricArray)) {
-          throw FlanRuntimeError.optionType(
-            key, ['array'], value.typeName, 'keyword');
+          throw FlanRuntimeError.optionClass(
+            key, ['Array'], value.className, 'keyword');
         }
 
         const why = FabricError.stackProblemElseNull(value);
@@ -351,9 +351,7 @@ export class ErrorValues {
    * @returns {string} The description.
    */
   static #describe(value) {
-    return (value instanceof FabricObject)
-      ? `an object of class \`${value.className}\``
-      : `a value of type \`${value.typeName}\``;
+    return `a value of class \`${value.className}\``;
   }
 
   static {

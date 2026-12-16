@@ -86,22 +86,22 @@ describe('coerce()', () => {
 
   test.each`
     from                                   | type        | message
-    ${'["ab"]'}                            | ${'string'} | ${'Cannot convert an `array` to `string`: element 0 is not a one-code-point `string`.'}
-    ${'["a", 1]'}                          | ${'string'} | ${'Cannot convert an `array` to `string`: element 1 is not a one-code-point `string`.'}
-    ${'["a", hole]'}                       | ${'string'} | ${'Cannot convert an `array` to `string`: element 1 is a hole.'}
-    ${'[1, 256]'}                          | ${'blob'}   | ${'Cannot convert an `array` to `blob`: element 1 is not an `int` from 0 to 255.'}
-    ${'[-1]'}                              | ${'blob'}   | ${'Cannot convert an `array` to `blob`: element 0 is not an `int` from 0 to 255.'}
-    ${'[1.0]'}                              | ${'blob'}   | ${'Cannot convert an `array` to `blob`: element 0 is not an `int` from 0 to 255.'}
-    ${'[hole * 2, 1]'}                     | ${'blob'}   | ${'Cannot convert an `array` to `blob`: element 0 is a hole.'}
-    ${'[1]'}                               | ${'record'} | ${'Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}
-    ${'[{ key: @a }]'}                     | ${'record'} | ${'Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}
-    ${'[{ key: @a, value: 1, x: 2 }]'}     | ${'record'} | ${'Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}
-    ${'[{ k: @a, value: 1 }]'}             | ${'record'} | ${'Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.'}
-    ${'[{ key: "a", value: 1 }]'}          | ${'record'} | ${'Cannot convert an `array` to `record`: the `key` of element 0 is not a `symbol`.'}
-    ${'[{ key: @a, value: 1 }, { key: @b, value: 2 }, { key: @a, value: 3 }]'} | ${'record'} | ${'Cannot convert an `array` to `record`: elements 0 and 2 have the same `key`.'}
-    ${'5'}                                 | ${'array'}  | ${'Cannot convert a value of type `int` to class `Array`.'}
-    ${'{ a: 1 }'}                          | ${'string'} | ${'Cannot convert a value of type `record` to class `String`.'}
-    ${'"ab"'}                              | ${'blob'}   | ${'Cannot convert a value of type `string` to class `Blob`.'}
+    ${'["ab"]'}                            | ${'string'} | ${'Cannot convert a value of class `Array` to class `String`: element 0 is not a one-code-point `string`.'}
+    ${'["a", 1]'}                          | ${'string'} | ${'Cannot convert a value of class `Array` to class `String`: element 1 is not a one-code-point `string`.'}
+    ${'["a", hole]'}                       | ${'string'} | ${'Cannot convert a value of class `Array` to class `String`: element 1 is a hole.'}
+    ${'[1, 256]'}                          | ${'blob'}   | ${'Cannot convert a value of class `Array` to class `Blob`: element 1 is not an `int` from 0 to 255.'}
+    ${'[-1]'}                              | ${'blob'}   | ${'Cannot convert a value of class `Array` to class `Blob`: element 0 is not an `int` from 0 to 255.'}
+    ${'[1.0]'}                              | ${'blob'}   | ${'Cannot convert a value of class `Array` to class `Blob`: element 0 is not an `int` from 0 to 255.'}
+    ${'[hole * 2, 1]'}                     | ${'blob'}   | ${'Cannot convert a value of class `Array` to class `Blob`: element 0 is a hole.'}
+    ${'[1]'}                               | ${'record'} | ${'Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.'}
+    ${'[{ key: @a }]'}                     | ${'record'} | ${'Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.'}
+    ${'[{ key: @a, value: 1, x: 2 }]'}     | ${'record'} | ${'Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.'}
+    ${'[{ k: @a, value: 1 }]'}             | ${'record'} | ${'Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.'}
+    ${'[{ key: "a", value: 1 }]'}          | ${'record'} | ${'Cannot convert a value of class `Array` to class `Record`: the `key` of element 0 is not a `symbol`.'}
+    ${'[{ key: @a, value: 1 }, { key: @b, value: 2 }, { key: @a, value: 3 }]'} | ${'record'} | ${'Cannot convert a value of class `Array` to class `Record`: elements 0 and 2 have the same `key`.'}
+    ${'5'}                                 | ${'array'}  | ${'Cannot convert a value of class `Int` to class `Array`.'}
+    ${'{ a: 1 }'}                          | ${'string'} | ${'Cannot convert a value of class `Record` to class `String`.'}
+    ${'"ab"'}                              | ${'blob'}   | ${'Cannot convert a value of class `String` to class `Blob`.'}
   `('$from as the class of $type fails with: $message', ({ from, type, message }) => {
     const error = thrownBy(() => Coercion.coerce(value(from), cls(type)));
 
@@ -126,8 +126,8 @@ describe('array `concat` and record `overlay` do not convert', () => {
 
     expectValue(array._model_concat(value('[1]')), '[0, 1]');
     expect(() => array._model_concat(value('"ab"')))
-      .toThrow('Argument 1 of `.concat()` must be a value of type `array`; '
-        + 'got `string`.');
+      .toThrow('Argument 1 of `.concat()` must be an `Array`; got a value of '
+        + 'class `String`.');
   });
 
   test('`overlay` takes records only', () => {
@@ -135,7 +135,7 @@ describe('array `concat` and record `overlay` do not convert', () => {
 
     expectValue(record._model_overlay(value('{ b: 2 }')), '{ a: 1, b: 2 }');
     expect(() => record._model_overlay(value('[{ key: @b, value: 2 }]')))
-      .toThrow('Argument 1 of `.overlay()` must be a value of type `record`; '
-        + 'got `array`.');
+      .toThrow('Argument 1 of `.overlay()` must be a `Record`; got a value of '
+        + 'class `Array`.');
   });
 });

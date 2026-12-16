@@ -174,8 +174,8 @@ export class FabricVats extends FabricObject {
     if (value === null) {
       return null;
     } else if (!(value instanceof FabricArray)) {
-      throw FlanRuntimeError.optionType(FabricVats.#GRANT_NAMES, ['array'],
-        value.typeName, 'keyword');
+      throw FlanRuntimeError.optionClass(FabricVats.#GRANT_NAMES, ['Array'],
+        value.className, 'keyword');
     }
 
     /** @type {Array<string>} */
@@ -195,7 +195,7 @@ export class FabricVats extends FabricObject {
           'an array of names, each a `symbol` or a `string`',
           (name === null)
             ? 'a hole'
-            : `an element of type \`${name.typeName}\``,
+            : `an element of class \`${name.className}\``,
           'keyword');
       }
     }

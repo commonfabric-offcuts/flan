@@ -206,7 +206,7 @@ located at the extent of the part of the program where they arose:
 
 ```console
 $ flan --eval '[1, 2][@x]'
-program:1:1-10: Index must be an `int`; got a value of type `symbol`.
+program:1:1-10: Index must be an `Int`; got a value of class `Symbol`.
 $ flan --eval 'it'
 program:1:1-2: Unbound variable: `it`.
 ```
@@ -265,7 +265,7 @@ the path being the source's as the AST names it (or else the program's name):
 
 ```console
 $ printf '=> [1][@x]' | fvi --read-format=flan-code --write-format=fval1:prefixed 'it' | flan -
-stdin@3+7: Index must be an `int`; got a value of type `symbol`.
+stdin@3+7: Index must be an `Int`; got a value of class `Symbol`.
 ```
 
 ## Writing the AST

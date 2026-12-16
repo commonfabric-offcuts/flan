@@ -144,35 +144,35 @@ exit 1
 $ fvi --no-read --write-format=compact '(1)."op <"(2)'
 --
 stderr:
-program:1:1-13: Cannot call `."op <"()` on a value of type `int`.
+program:1:1-13: Cannot call `."op <"()` on a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(1)."op <="(2)'
 --
 stderr:
-program:1:1-14: Cannot call `."op <="()` on a value of type `int`.
+program:1:1-14: Cannot call `."op <="()` on a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(1)."op >"(2)'
 --
 stderr:
-program:1:1-13: Cannot call `."op >"()` on a value of type `int`.
+program:1:1-13: Cannot call `."op >"()` on a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(1)."op >="(2)'
 --
 stderr:
-program:1:1-14: Cannot call `."op >="()` on a value of type `int`.
+program:1:1-14: Cannot call `."op >="()` on a value of class `Int`.
 --
 exit 1
 
 $ fvi --no-read --write-format=compact '(1)."op !="(2)'
 --
 stderr:
-program:1:1-14: Cannot call `."op !="()` on a value of type `int`.
+program:1:1-14: Cannot call `."op !="()` on a value of class `Int`.
 --
 exit 1
 

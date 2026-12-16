@@ -41,77 +41,77 @@ $ fvi '[...it[@b]]' < values.fval
 $ fvi '[...it[@i]]' < values.fval
 --
 stderr:
-stdin: program:1:5-10: Cannot convert a value of type `pickle` to class `Array`.
+stdin: program:1:5-10: Cannot convert a value of class `Pickle` to class `Array`.
 --
 exit 1
 
 $ fvi '[...it[@n]]' < values.fval
 --
 stderr:
-stdin: program:1:5-10: Cannot convert a value of type `null` to class `Array`.
+stdin: program:1:5-10: Cannot convert a value of class `Null` to class `Array`.
 --
 exit 1
 
 $ fvi '[...it[@u]]' < values.fval
 --
 stderr:
-stdin: program:1:5-10: Cannot convert a value of type `undefined` to class `Array`.
+stdin: program:1:5-10: Cannot convert a value of class `Undefined` to class `Array`.
 --
 exit 1
 
 $ fvi '[...it[@x]]' < values.fval
 --
 stderr:
-stdin: program:1:5-10: Cannot convert a value of type `int` to class `Array`.
+stdin: program:1:5-10: Cannot convert a value of class `Int` to class `Array`.
 --
 exit 1
 
 $ fvi '[...it[@y]]' < values.fval
 --
 stderr:
-stdin: program:1:5-10: Cannot convert a value of type `symbol` to class `Array`.
+stdin: program:1:5-10: Cannot convert a value of class `Symbol` to class `Array`.
 --
 exit 1
 
 $ fvi '{ ...it[@a] }' < values.fval
 --
 stderr:
-stdin: program:1:6-11: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
+stdin: program:1:6-11: Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.
 --
 exit 1
 
 $ fvi '{ ...it[@j] }' < values.fval
 --
 stderr:
-stdin: program:1:6-11: Cannot convert a value of type `pickle` to class `Record`.
+stdin: program:1:6-11: Cannot convert a value of class `Pickle` to class `Record`.
 --
 exit 1
 
 $ fvi '{ ...it[@s] }' < values.fval
 --
 stderr:
-stdin: program:1:6-11: Cannot convert a value of type `string` to class `Record`.
+stdin: program:1:6-11: Cannot convert a value of class `String` to class `Record`.
 --
 exit 1
 
 $ fvi '{ ...it[@n] }' < values.fval
 --
 stderr:
-stdin: program:1:6-11: Cannot convert a value of type `null` to class `Record`.
+stdin: program:1:6-11: Cannot convert a value of class `Null` to class `Record`.
 --
 exit 1
 
 $ fvi '{ ...it[@u] }' < values.fval
 --
 stderr:
-stdin: program:1:6-11: Cannot convert a value of type `undefined` to class `Record`.
+stdin: program:1:6-11: Cannot convert a value of class `Undefined` to class `Record`.
 --
 exit 1
 
 $ fvi '{ ...it[@f] }' < values.fval
 --
 stderr:
-stdin: program:1:6-11: Cannot convert a value of type `float` to class `Record`.
+stdin: program:1:6-11: Cannot convert a value of class `Float` to class `Record`.
 --
 exit 1
 
@@ -134,7 +134,7 @@ $ fvi --no-read '{ ...[] }'
 $ fvi --no-read '[...0.5]'
 --
 stderr:
-program:1:5-7: Cannot convert a value of type `float` to class `Array`.
+program:1:5-7: Cannot convert a value of class `Float` to class `Array`.
 --
 exit 1
 
@@ -161,7 +161,7 @@ exit 1
 $ fvi '{ ...it[@r].x }' < values.fval
 --
 stderr:
-stdin: program:1:6-13: Cannot get `.x` of a value of type `record`.
+stdin: program:1:6-13: Cannot get `.x` of a value of class `Record`.
 --
 exit 1
 
@@ -182,7 +182,7 @@ exit 1
 $ fvi '{ ...it[@a], a: (it[@q]) }' < values.fval
 --
 stderr:
-stdin: program:1:6-11: Cannot convert an `array` to `record`: element 0 is not a `{ key, value }` record.
+stdin: program:1:6-11: Cannot convert a value of class `Array` to class `Record`: element 0 is not a `{ key, value }` record.
 --
 exit 1
 

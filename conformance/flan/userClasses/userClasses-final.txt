@@ -56,7 +56,7 @@ exit 1
 # It is an error a program may catch, with a problem of its own.
 $ flan --eval 'class A { final public m() => 1 }; => try { => (class extends A { public m() => 2 }) } catch (e) { => e.problem }'
 #core.problem.MethodNotOverridable@1 {
-  class: @"(anonymous)",
+  className: @"(anonymous)",
   name: @m,
   superclass: @A
 }
@@ -181,6 +181,6 @@ fval1: #core.flan.ast.Program@1 {
 $ flan badFinal.fval1
 --
 stderr:
-badFinal.fval1: At `body.funcs[0].finalMethods[0]`: Expected a non-empty `array` of `symbol`s, each the name of one of the class's methods of that side, no name twice (or no such field); got a value of type `symbol`.
+badFinal.fval1: At `body.funcs[0].finalMethods[0]`: Expected a non-empty `array` of `symbol`s, each the name of one of the class's methods of that side, no name twice (or no such field); got a value of class `Symbol`.
 --
 exit 1

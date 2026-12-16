@@ -61,10 +61,10 @@ describe('StandardPickleTag', () => {
 
   test.each`
     tag                | payload                                                         | key            | detail
-    ${'KeyPair@1'}     | ${'[]'}                                                         | ${null}        | ${'expected a value of type `record`; got `array`.'}
+    ${'KeyPair@1'}     | ${'[]'}                                                         | ${null}        | ${'expected a `Record`; got a value of class `Array`.'}
     ${'KeyPair@1'}     | ${'{ algorithm: "", x: 1 }'}                                    | ${'x'}         | ${'unexpected property `x`.'}
-    ${'KeyPair@1'}     | ${'{ algorithm: 1, x: 1 }'}                                     | ${'algorithm'} | ${'`algorithm` must be a value of type `string`; got `int`.'}
-    ${'KeyPair@1'}     | ${'{ algorithm: "A", privateKey: "AQ", publicKey: #0x[] }'}     | ${'privateKey'} | ${'`privateKey` must be a value of type `blob`; got `string`.'}
+    ${'KeyPair@1'}     | ${'{ algorithm: 1, x: 1 }'}                                     | ${'algorithm'} | ${'`algorithm` must be a `String`; got a value of class `Int`.'}
+    ${'KeyPair@1'}     | ${'{ algorithm: "A", privateKey: "AQ", publicKey: #0x[] }'}     | ${'privateKey'} | ${'`privateKey` must be a `Blob`; got a value of class `String`.'}
     ${'KeyPair@1'}     | ${'{ algorithm: "" }'}                                          | ${null}        | ${'missing property `privateKey`.'}
     ${'KeyPair@1'}     | ${'{ algorithm: "", privateKey: #0x[], publicKey: #0x[] }'}    | ${'algorithm'} | ${'`algorithm` must be non-empty.'}
     ${'Unavailable@1'} | ${'{ errorKind: "bogus", reason: "bogus" }'}                    | ${null}        | ${'Unknown unavailable reason: `bogus`.'}

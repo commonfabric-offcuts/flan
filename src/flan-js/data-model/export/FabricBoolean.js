@@ -104,10 +104,11 @@ export class FabricBoolean extends BaseFabricValue {
       return result.value;
     }
 
-    const got = (result === null) ? '`void`' : `\`${result.typeName}\``;
+    const got = (result === null)
+      ? '`void`'
+      : `a value of class \`${result.className}\``;
 
-    throw FlanRuntimeError.methodFunctionResult(
-      name, 'a `boolean`', got);
+    throw FlanRuntimeError.methodFunctionResult(name, 'a `Boolean`', got);
   }
 
   static {
