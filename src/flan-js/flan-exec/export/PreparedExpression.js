@@ -51,7 +51,7 @@ export class PreparedExpression {
   /**
    * @type {?WeakMap<Environment, ExecFrame>} Cached root frames by immutable
    * host `Environment` when this expression has external bindings and zero
-   * local slots (mutable `Variable` cells mutate in place).
+   * local slots (mutable `Cell`s mutate in place).
    */
   #frameCache;
 

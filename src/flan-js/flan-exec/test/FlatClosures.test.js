@@ -12,11 +12,11 @@ import {
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
+import { Cell } from '#p/Cell';
 import { Environment } from '#p/Environment';
 import { LiteralExec } from '#p/LiteralExec';
 import { Translator } from '#p/Translator';
 import { VarSetExec } from '#p/VarSetExec';
-import { Variable } from '#p/Variable';
 
 /** The vat this file's code is prepared in. */
 const coreVat = new Vat(ImportSources.CORE);
@@ -220,10 +220,10 @@ describe('flat closures', () => {
       .toThrow('Unbound variable: `zork`.');
   });
 
-  test('captures external `Variable` cells and sees later host mutations', () => {
+  test('captures external `Cell`s and sees later host mutations', () => {
     const vat  = new Vat(ImportSources.CORE);
-    const cell = new Variable(new FabricInt(1n));
-    const env  = vat.globalEnvironment.withVariable('ext', cell);
+    const cell = new Cell(new FabricInt(1n));
+    const env  = vat.globalEnvironment.withCell('ext', cell);
     const fn   = coreVat.prepareExpression(
       FlanParser.parseExpression('fn () => ext'))
       .evaluate(env);

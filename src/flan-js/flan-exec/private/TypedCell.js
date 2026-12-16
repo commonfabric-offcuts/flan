@@ -6,26 +6,26 @@ import { TypeCheck } from '#p/TypeCheck';
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
 /**
- * A typed variable cell: a mutable cell holding an evaluated, non-`void`
- * type predicate alongside its value. Every typed `let` declaration allocates
- * one (even when uncaptured), evaluating its type once just before the
+ * A typed cell: a mutable cell holding an evaluated, non-`void` type
+ * predicate alongside its value. Every typed `let` declaration allocates one
+ * (even when uncaptured), evaluating its type once just before the
  * initializer; every write -- the initial value and every later assignment
  * (including from closures that capture the cell) -- goes through its checking
  * store. Direct unchecked writes via {@link #value} are rejected so the cell
  * enforces its own invariant.
  *
- * Kept separate from {@link import('#p/Variable').Variable} so untyped cells
- * stay monomorphic and typed reads/writes touch `#value` directly with no
- * `super` accessor dispatch.
+ * Kept separate from {@link import('#p/Cell').Cell} so untyped cells stay
+ * monomorphic and typed reads/writes touch `#value` directly with no `super`
+ * accessor dispatch.
  */
-export class TypedVariable {
+export class TypedCell {
   /** @type {BaseFabricValue} The evaluated type predicate. */
   #predicate;
 
   /** @type {?BaseFabricValue} The value, or `null` for `void`. */
   #value;
 
-  /** @type {boolean} Whether the variable may hold `void`. */
+  /** @type {boolean} Whether the cell may hold `void`. */
   #opt;
 
   /**
@@ -34,8 +34,8 @@ export class TypedVariable {
    *
    * @param {BaseFabricValue} predicate The evaluated type predicate.
    * @param {?BaseFabricValue} value The initial value, or `null` for `void`,
-   *   which only an optional variable may hold.
-   * @param {boolean} [opt] Whether the variable may hold `void`
+   *   which only an optional cell may hold.
+   * @param {boolean} [opt] Whether the cell may hold `void`
    *   (`false` by default).
    * @param {?FlanSpan} [span] The span to locate errors from checking the
    *   initial value, or `null` (the default) for none.
@@ -58,8 +58,8 @@ export class TypedVariable {
   }
 
   /**
-   * @returns {boolean} Whether the variable may hold `void` (whether it was
-   * declared `let ?<name>`).
+   * @returns {boolean} Whether the cell may hold `void` (whether its variable
+   * was declared `let ?<name>`).
    */
   get opt() {
     return this.#opt;
@@ -83,7 +83,7 @@ export class TypedVariable {
    */
   set value(value_unused) {
     throw FlanInternalError.unexpectedState(
-      'cannot write directly to a `TypedVariable`; use `setChecked()`');
+      'cannot write directly to a `TypedCell`; use `setChecked()`');
   }
 
   /**

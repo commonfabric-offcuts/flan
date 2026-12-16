@@ -1,14 +1,14 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import { VarRef } from '@this/flan-ast';
 
+import { Cell } from '#p/Cell';
 import { Evaluation } from '#p/Evaluation';
-import { Variable } from '#p/Variable';
 
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 /** @typedef {import('#p/LexicalScope').SlotRef} SlotRef */
-/** @typedef {import('#p/TypedVariable').TypedVariable} TypedVariable */
+/** @typedef {import('#p/TypedCell').TypedCell} TypedCell */
 
 /**
  * The executable form of a `VarSet`: what evaluating an assignment does,
@@ -16,9 +16,9 @@ import { Variable } from '#p/Variable';
  * assignment is optional, where `void` may be given to a variable declared
  * optional), and store it into its statically resolved slot (directly in
  * `frame.locals` for an uncaptured local `let`, or through a shared
- * {@link Variable} cell for a captured `let`, instance/static variable, or
- * external variable). One of the internal objects that `Translator` makes from
- * a parsed program.
+ * {@link Cell} or {@link TypedCell} for a captured or typed `let`,
+ * instance/static variable, or external cell). One of the internal objects
+ * that `Translator` makes from a parsed program.
  */
 export class VarSetExec {
   /** @type {string} The name, which may be any string. */
@@ -106,8 +106,8 @@ export class VarSetExec {
 
   /**
    * Evaluates the expression in the given frame, and stores its value in the
-   * target slot or variable cell. A runtime error carries the assignment's
-   * span, if it does not have one already.
+   * target slot or cell. A runtime error carries the assignment's span, if it
+   * does not have one already.
    *
    * @param {ExecFrame} frame The activation frame.
    * @throws {FlanRuntimeError} Thrown if the name is not bound to a
@@ -153,7 +153,7 @@ export class VarSetExec {
         case 'external': {
           const bound = frame.captures[this.#slot];
 
-          if (!(bound instanceof Variable)) {
+          if (!(bound instanceof Cell)) {
             throw FlanRuntimeError.notAVariable(
               VarRef.referenceTextOf(this.#name));
           }
@@ -173,8 +173,8 @@ export class VarSetExec {
   }
 
   /**
-   * Promotes this assignment from an unboxed local value to a {@link Variable}
-   * cell, called by `LexicalScope` during translation when a nested closure
+   * Promotes this assignment from an unboxed local value to a {@link Cell},
+   * called by `LexicalScope` during translation when a nested closure
    * captures the binding.
    */
   promoteToCell() {
@@ -187,33 +187,32 @@ export class VarSetExec {
   }
 
   /**
-   * Evaluates the expression and assigns it to an untyped {@link Variable}
-   * cell.
+   * Evaluates the expression and assigns it to an untyped {@link Cell}.
    *
-   * @param {Variable} variable The cell.
+   * @param {Cell} cell The cell.
    * @param {ExecFrame} frame The activation frame.
    */
-  #assignCell(variable, frame) {
-    if (this.#opt && variable.opt) {
-      variable.value = this.#expr.evaluateElseNull(frame);
+  #assignCell(cell, frame) {
+    if (this.#opt && cell.opt) {
+      cell.value = this.#expr.evaluateElseNull(frame);
     } else {
       const use = this.#opt ? VarSetExec.#NOT_OPT_USE : this.#use;
 
-      variable.value = Evaluation.valueOf(this.#expr, frame, use);
+      cell.value = Evaluation.valueOf(this.#expr, frame, use);
     }
   }
 
   /**
-   * Evaluates the expression and assigns it through a {@link TypedVariable}
-   * cell's checking store.
+   * Evaluates the expression and assigns it through a {@link TypedCell}'s
+   * checking store.
    *
-   * @param {TypedVariable} variable The typed cell.
+   * @param {TypedCell} cell The typed cell.
    * @param {ExecFrame} frame The activation frame.
    */
-  #assignTypedCell(variable, frame) {
+  #assignTypedCell(cell, frame) {
     let value;
 
-    if (this.#opt && variable.opt) {
+    if (this.#opt && cell.opt) {
       value = this.#expr.evaluateElseNull(frame);
     } else {
       const use = this.#opt ? VarSetExec.#NOT_OPT_USE : this.#use;
@@ -221,7 +220,7 @@ export class VarSetExec {
       value = Evaluation.valueOf(this.#expr, frame, use);
     }
 
-    variable.setChecked(value, this.#span);
+    cell.setChecked(value, this.#span);
   }
 
   //

@@ -5,12 +5,12 @@
  *   |'constant'} SlotKind
  * How a resolved name is accessed at run time:
  * * `localValue`: direct value (or `null` for `void`) in `frame.locals[slot]`.
- * * `localCell`: `Variable` cell in `frame.locals[slot]`.
+ * * `localCell`: `Cell` (or `TypedCell`) in `frame.locals[slot]`.
  * * `captureValue`: direct value (or `null` for `void`) in
  *   `frame.captures[slot]`.
- * * `captureCell`: `Variable` cell in `frame.captures[slot]`.
+ * * `captureCell`: `Cell` (or `TypedCell`) in `frame.captures[slot]`.
  * * `external`: raw binding from the host `Environment` in
- *   `frame.captures[slot]` (value, `Variable`, `null`, or
+ *   `frame.captures[slot]` (value, `Cell`, `null`, or
  *   `Environment.UNBOUND`).
  * * `constant`: compile-time constant `value` (resolved import), needing no
  *   runtime slot or capture.
@@ -18,7 +18,7 @@
 /**
  * @typedef {{ promoteToCell: () => void }} CellPromotable
  * An exec node (`VarDefExec`, `VarRefExec`, or `VarSetExec`) initially
- * accessing an uncaptured local `let` directly, promoted to a `Variable` cell
+ * accessing an uncaptured local `let` directly, promoted to a `Cell`
  * if a nested closure later resolves that binding across a closure boundary.
  */
 /**
@@ -207,7 +207,7 @@ export class LexicalScope {
    * {@link SlotRef}. For an unboxed mutable `let` (`mutable: true`,
    * `cell: false`), the returned `SlotRef` carries a `promotables` array into
    * which the translator registers the declaration and same-boundary accesses
-   * so they are promoted to `Variable` cells if a nested closure later
+   * so they are promoted to `Cell`s if a nested closure later
    * captures the binding.
    *
    * @param {string} name The name.
@@ -310,7 +310,7 @@ export class LexicalScope {
 
   /**
    * Resolves `name` lexically, promoting any unboxed mutable local `let` to a
-   * `Variable` cell when resolved across a closure boundary
+   * `Cell` when resolved across a closure boundary
    * (`fromChildBoundary` is `true`).
    *
    * @param {string} name The name.

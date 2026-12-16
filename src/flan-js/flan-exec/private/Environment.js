@@ -1,7 +1,7 @@
 import { BaseFabricValue } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
-import { Variable } from '#p/Variable';
+import { Cell } from '#p/Cell';
 
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 
@@ -10,10 +10,10 @@ import { Variable } from '#p/Variable';
  * expression is evaluated in. A name may also be bound to `void` (see
  * {@link #withVoid}), as an omitted optional argument is: it is bound, but
  * referring to it produces `void`. And a name may be bound to a
- * {@link Variable} (see {@link #withVariable}), as a mutable declaration's
- * is: referring to it produces the variable's value at the time, or `void`
- * for an optional variable which holds none. Instances are immutable (though
- * a variable bound in one is not); {@link #with} makes a new one from an
+ * {@link Cell} (see {@link #withCell}), as a mutable declaration's
+ * is: referring to it produces the cell's value at the time, or `void`
+ * for an optional cell which holds none. Instances are immutable (though
+ * a cell bound in one is not); {@link #with} makes a new one from an
  * existing one. The context that evaluates expressions
  * decides what is bound (`fvi` binds `it` to the value read, or does not bind
  * `it` at all with `--no-read`), and an expression that refers to an unbound
@@ -23,7 +23,7 @@ import { Variable } from '#p/Variable';
  */
 export class Environment {
   /**
-   * @type {Map<string, ?(BaseFabricValue|Variable)>} The bindings, `null`
+   * @type {Map<string, ?(BaseFabricValue|Cell)>} The bindings, `null`
    * for a name bound to `void`.
    */
   #bindings;
@@ -35,29 +35,29 @@ export class Environment {
   #iotaFactory;
 
   /**
-   * @type {boolean} Whether any binding may be to a variable, so that a
-   * lookup must check (with none, as in a program with no `let`, a lookup
-   * takes the bound value as it is).
+   * @type {boolean} Whether any binding may be to a cell, so that a lookup
+   * must check (with none, as in a program with no `let`, a lookup takes the
+   * bound value as it is).
    */
-  #hasVariables;
+  #hasCells;
 
   /**
    * Constructs an instance. Use {@link Environment.EMPTY},
    * {@link Environment.fromBindings}, and {@link #with} rather than calling
    * this directly.
    *
-   * @param {Map<string, ?(BaseFabricValue|Variable)>} bindings The
+   * @param {Map<string, ?(BaseFabricValue|Cell)>} bindings The
    *   bindings, `null` for a name bound to `void`, which this instance takes
    *   ownership of.
    * @param {?IotaFactory} [iotaFactory] The maker of the `iota`s of the vat
    *   this environment is of, or `null` (the default) if it is of none.
-   * @param {boolean} [hasVariables] Whether any binding may be to a
-   *   variable (`false` by default).
+   * @param {boolean} [hasCells] Whether any binding may be to a cell
+   *   (`false` by default).
    */
-  constructor(bindings, iotaFactory = null, hasVariables = false) {
-    this.#bindings     = bindings;
-    this.#iotaFactory  = iotaFactory;
-    this.#hasVariables = hasVariables;
+  constructor(bindings, iotaFactory = null, hasCells = false) {
+    this.#bindings    = bindings;
+    this.#iotaFactory = iotaFactory;
+    this.#hasCells    = hasCells;
     Object.freeze(this);
   }
 
@@ -78,6 +78,20 @@ export class Environment {
   /** @returns {ReadonlyArray<string>} The bound names, sorted. */
   get names() {
     return Object.freeze([...this.#bindings.keys()].sort());
+  }
+
+  /**
+   * Gets the cell the given name is bound to, or else `null` if it is not
+   * bound to a cell (if it is bound to a value, or to `void`, or not bound at
+   * all).
+   *
+   * @param {string} name The name.
+   * @returns {?Cell} The cell, or `null` if there is none.
+   */
+  cellElseNull(name) {
+    const bound = this.#bindings.get(Environment.#checkName(name));
+
+    return (bound instanceof Cell) ? bound : null;
   }
 
   /**
@@ -109,9 +123,9 @@ export class Environment {
   }
 
   /**
-   * Gets the value bound to the given name (for a name bound to a variable,
-   * the variable's value now), or else `null` if it is not bound or is bound
-   * to `void` ({@link #has} tells the two apart).
+   * Gets the value bound to the given name (for a name bound to a cell, the
+   * cell's value now), or else `null` if it is not bound or is bound to
+   * `void` ({@link #has} tells the two apart).
    *
    * @param {string} name The name.
    * @returns {?BaseFabricValue} Its value, or `null` if it has none.
@@ -119,7 +133,7 @@ export class Environment {
   lookupElseNull(name) {
     const bound = this.#bindings.get(Environment.#checkName(name)) ?? null;
 
-    if (this.#hasVariables && (bound instanceof Variable)) {
+    if (this.#hasCells && (bound instanceof Cell)) {
       return bound.value;
     }
 
@@ -129,32 +143,18 @@ export class Environment {
 
   /**
    * Gets the raw entry bound to the given name: a `BaseFabricValue`, a
-   * `Variable`, `null` for a name bound to `void`, or
+   * `Cell`, `null` for a name bound to `void`, or
    * {@link Environment.UNBOUND} if the name is not bound. Used when building
    * a root `ExecFrame` from a host environment.
    *
    * @param {string} name The name.
-   * @returns {?(BaseFabricValue|Variable|symbol)} The raw binding, or
+   * @returns {?(BaseFabricValue|Cell|symbol)} The raw binding, or
    *   {@link Environment.UNBOUND} if the name is not bound.
    */
   rawBindingOf(name) {
     const bound = this.#bindings.get(name);
 
     return (bound === undefined) ? Environment.UNBOUND : bound;
-  }
-
-  /**
-   * Gets the variable the given name is bound to, or else `null` if it is
-   * not bound to a variable (if it is bound to a value, or to `void`, or not
-   * bound at all).
-   *
-   * @param {string} name The name.
-   * @returns {?Variable} The variable, or `null` if there is none.
-   */
-  variableElseNull(name) {
-    const bound = this.#bindings.get(Environment.#checkName(name));
-
-    return (bound instanceof Variable) ? bound : null;
   }
 
   /**
@@ -172,29 +172,29 @@ export class Environment {
     const bindings = new Map(this.#bindings);
 
     bindings.set(name, value);
-    return new Environment(bindings, this.#iotaFactory, this.#hasVariables);
+    return new Environment(bindings, this.#iotaFactory, this.#hasCells);
   }
 
   /**
    * Makes an environment like this one, with the given name bound to the
-   * given variable (replacing any existing binding of that name): referring
-   * to the name produces the variable's value at the time, and every
-   * environment made from the new one shares the variable.
+   * given cell (replacing any existing binding of that name): referring to
+   * the name produces the cell's value at the time, and every environment
+   * made from the new one shares the cell.
    *
    * @param {string} name The name, any string.
-   * @param {Variable} variable The variable.
+   * @param {Cell} cell The cell.
    * @returns {Environment} The new environment.
    */
-  withVariable(name, variable) {
+  withCell(name, cell) {
     Environment.#checkName(name);
 
-    if (!(variable instanceof Variable)) {
-      throw FlanArgError.mustBe('variable', 'Variable');
+    if (!(cell instanceof Cell)) {
+      throw FlanArgError.mustBe('cell', 'Cell');
     }
 
     const bindings = new Map(this.#bindings);
 
-    bindings.set(name, variable);
+    bindings.set(name, cell);
     return new Environment(bindings, this.#iotaFactory, true);
   }
 
@@ -212,7 +212,7 @@ export class Environment {
     const bindings = new Map(this.#bindings);
 
     bindings.set(name, null);
-    return new Environment(bindings, this.#iotaFactory, this.#hasVariables);
+    return new Environment(bindings, this.#iotaFactory, this.#hasCells);
   }
 
   //

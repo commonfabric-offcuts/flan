@@ -1,9 +1,9 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import { VarRef } from '@this/flan-ast';
 
+import { Cell } from '#p/Cell';
 import { Environment } from '#p/Environment';
-import { PendingVariables } from '#p/PendingVariables';
-import { Variable } from '#p/Variable';
+import { PendingCells } from '#p/PendingCells';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
@@ -101,8 +101,8 @@ export class VarRefExec {
   }
 
   /**
-   * Promotes this reference from an unboxed local value to a {@link Variable}
-   * cell, called by `LexicalScope` during translation when a nested closure
+   * Promotes this reference from an unboxed local value to a {@link Cell},
+   * called by `LexicalScope` during translation when a nested closure
    * captures the binding.
    */
   promoteToCell() {
@@ -115,17 +115,17 @@ export class VarRefExec {
   }
 
   /**
-   * Reads a value from a {@link Variable} cell, checking for a pending
-   * definition if the cell holds `void` and may be pending.
+   * Reads a value from a {@link Cell} (or `TypedCell`), checking for a
+   * pending definition if the cell holds `void` and may be pending.
    *
-   * @param {Variable} cell The cell.
+   * @param {Cell} cell The cell.
    * @returns {?BaseFabricValue} The value, or `null` for `void`.
    */
   #readCell(cell) {
     const value = cell.value;
 
     if ((value === null) && this.#mayBePending) {
-      const pending = PendingVariables.errorElseNull(cell);
+      const pending = PendingCells.errorElseNull(cell);
 
       if (pending !== null) {
         throw FlanRuntimeError.withSpan(pending, this.#span);
@@ -148,11 +148,11 @@ export class VarRefExec {
         this.#span);
     }
 
-    if (bound instanceof Variable) {
+    if (bound instanceof Cell) {
       const value = bound.value;
 
       if (value === null) {
-        const pending = PendingVariables.errorElseNull(bound);
+        const pending = PendingCells.errorElseNull(bound);
 
         if (pending !== null) {
           throw FlanRuntimeError.withSpan(pending, this.#span);

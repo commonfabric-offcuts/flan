@@ -10,7 +10,7 @@ import { MethodCaller } from '#p/MethodCaller';
 /**
  * Checks a value against an already-evaluated, non-`void` type predicate (a
  * class or an object with an `assertAccepts` method). Shared by `VarDefExec`
- * (typed declarations) and `TypedVariable` (typed `let` cells).
+ * (typed declarations) and `TypedCell` (typed `let` cells).
  */
 export class TypeCheck {
   //

@@ -182,37 +182,37 @@ An untyped block `let` starts as an unboxed local value whose `VarDefExec` and
 same-boundary `VarRefExec`/`VarSetExec` nodes are tracked in the binding's
 `promotables` list until the block closes; if any nested function or class
 resolves that binding across a closure boundary, `LexicalScope` immediately
-promotes the binding and all of its tracked nodes to `Variable` cells. A typed
+promotes the binding and all of its tracked nodes to `Cell`s. A typed
 `let` (`let x :: T = e`, `let ?x :: T = e`, or `let ?x :: T`) is always boxed
-in a `TypedVariable` cell from the start:
+in a `TypedCell` from the start:
 
 * **Uncaptured untyped `let`.** When no nested function or class resolves the
   variable, it lives directly in `frame.locals[slot]` as a value (or `null` for
-  `void`), with no `Variable` box allocated. Reading is `frame.locals[slot]`,
+  `void`), with no `Cell` box allocated. Reading is `frame.locals[slot]`,
   and assigning writes `frame.locals[slot] = value`, checking optionality
   against the `let`'s static `opt` flag.
 * **Captured untyped `let`.** When any nested function or class resolves the
-  variable, `VarDefExec` stores `new Variable(value, opt)` in
+  variable, `VarDefExec` stores `new Cell(value, opt)` in
   `frame.locals[slot]` each time the declaration is evaluated (so a `let`
-  inside a `while` loop still mints a fresh `Variable` cell per iteration).
-  Closures capture that `Variable` reference into their flat `captures` array;
+  inside a `while` loop still mints a fresh `Cell` per iteration).
+  Closures capture that `Cell` reference into their flat `captures` array;
   reads and assignments go through the cell's `.value`, so every closure
   sharing the variable sees every assignment.
-* **Typed `let` (`TypedVariable`).** A typed `let` is always allocated as a
-  `TypedVariable` cell holding the evaluated, non-`void` type predicate
-  alongside its value, even when no closure captures it. `TypedVariable` is
-  its own class (not a subclass of `Variable`) so untyped `Variable` cells
-  stay monomorphic, external `Variable` paths cannot accept a typed cell, and
+* **Typed `let` (`TypedCell`).** A typed `let` is always allocated as a
+  `TypedCell` holding the evaluated, non-`void` type predicate
+  alongside its value, even when no closure captures it. `TypedCell` is
+  its own class (not a subclass of `Cell`) so untyped `Cell`s
+  stay monomorphic, external `Cell` paths cannot accept a typed cell, and
   typed reads and writes access `#value` directly with no `super` accessor
   overhead. When the declaration runs, `VarDefExec` evaluates the type once
   just before the initializer (failing at the type's span if unbound or `void`)
-  and stores `new TypedVariable(predicate, value, opt, typeSpan)` in
+  and stores `new TypedCell(predicate, value, opt, typeSpan)` in
   `frame.locals[slot]`, checking any non-`void` initial value through the
   cell's checking store. Any closure that references or assigns the variable
-  captures the `TypedVariable` cell itself into its flat `captures` array --
+  captures the `TypedCell` itself into its flat `captures` array --
   carrying the predicate with the variable and needing no separate capture of
   the type's binding. Reads go through `cell.value` unchanged (`VarRefExec`),
-  direct unchecked writes via `cell.value = ...` are rejected by `TypedVariable`
+  direct unchecked writes via `cell.value = ...` are rejected by `TypedCell`
   to enforce its invariant, and `LexicalScope` marks the `SlotRef` as `typed`
   so `VarSetExec` chooses a dedicated `typedLocalCell`/`typedCaptureCell` write
   path that calls `cell.setChecked(value, span)`; the untyped `localValue`,
@@ -229,18 +229,18 @@ A block's `funcs` run binds all its names together (`letrec`):
 
 * **Function-only runs.** When a run has no classes, no user code runs while
   its functions are created. Each function gets a direct local value slot (no
-  `Variable` cell). `FuncsExec` makes all functions first (allocating each
+  `Cell`). `FuncsExec` makes all functions first (allocating each
   function's flat `captures` array and storing each `FabricFunction` into its
   local slot), then populates every function's `captures` array from the now
   complete frame. Recursive and mutually recursive calls read `captures[slot]`
   directly with no indirection.
 * **Runs containing a class.** A class's `superclass` expression runs in the
   run's scope while later definitions in the run have not yet been evaluated.
-  Each definition in such a run uses a `Variable` cell registered with
-  `PendingVariables` before the loop and settled (in a `finally` block) as its
+  Each definition in such a run uses a `Cell` registered with
+  `PendingCells` before the loop and settled (in a `finally` block) as its
   definition is evaluated. Earlier functions and classes capture the cell, so a
   reference evaluated before a later definition (directly or through an earlier
-  function) hits `PendingVariables.errorElseNull()` and throws
+  function) hits `PendingCells.errorElseNull()` and throws
   `DefinitionNotEvaluated`, while closures that survive past the run read the
   settled value.
 
@@ -260,8 +260,8 @@ their `captures` array without copying it:
   allocates one transient `ExecFrame` whose `captures` is `classCaptures` and
   whose `locals` holds `this` (the object), `class` (when the object's code
   makes class-side references), `super` (when the code uses `super`), each
-  instance variable's `Variable` cell (including member-class slots, kept as
-  `Variable` cells so `FabricUserObject`'s state table and methods share them),
+  instance variable's `Cell` (including member-class slots, kept as
+  `Cell`s so `FabricUserObject`'s state table and methods share them),
   and the object's helper functions (bound by the function-only `FuncsExec`
   two-pass fill). Each method captures only the slots of this level frame it
   actually uses into its own flat `captures` array. A `SimpleConstructor`'s
@@ -270,7 +270,7 @@ their `captures` array without copying it:
   capture array remains alive on the object.
 * **Static level.** `ClassExec#makeStaticLevel()` mirrors the instance level
   for each class part: a transient `ExecFrame` holding `this` (the class
-  receiver), `super` (when used), static variables' `Variable` cells, and
+  receiver), `super` (when used), static variables' `Cell`s, and
   static helper functions, from which static methods and the static constructor
   capture only what they use.
 * **Implicit `this` and `super` references.** `SuperTargetExec`,
@@ -305,7 +305,7 @@ name-to-binding maps and the vat's `IotaFactory`.
   addressed as a capture slot of the root frame with `external` storage. At
   entry to `PreparedExpression#evaluateElseNull(env)` or
   `PreparedTopLevelProgram`'s runner, `ExecFrame.fromEnvironment()` extracts
-  each external name's raw binding from `env` (value, `Variable`, `null` for
+  each external name's raw binding from `env` (value, `Cell`, `null` for
   `void`, or `Environment.UNBOUND`) once into the root frame's `captures` array
   and carries `env.iotaFactory` on the frame (`PreparedExpression` and
   `ExecFrame` cache the extracted array or empty root frame per immutable
@@ -313,7 +313,7 @@ name-to-binding maps and the vat's `IotaFactory`.
   reuse them). Nested closures capture only the
   external slots they use (preserving deferred `UnboundVariable` errors at call
   time when a closure captures an `UNBOUND` slot, and preserving shared
-  `Variable` mutation when a host binds one via `withVariable()`), without
+  `Cell` mutation when a host binds one via `withCell()`), without
   retaining the host `Environment`.
 * **Programs in vats.** A program prepared through `VatMaker` (`fviMain`,
   user programs under `fvi`, and `vats.make`) has all imports resolved as
