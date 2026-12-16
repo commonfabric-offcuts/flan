@@ -12,6 +12,7 @@ import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
 import { Message } from '#x/Message';
+import { Param } from '#x/Param';
 import { Program } from '#x/Program';
 import { StaticRef } from '#x/StaticRef';
 import { Super } from '#x/Super';
@@ -314,7 +315,18 @@ export class FlanAst {
         return Loop.of(/** @type {*} */ (map(node.expr)), span);
       }
 
-      case 'param':
+      case 'param': {
+        return Param.of(node.name, node.paramKind, {
+          key:    node.key,
+          type:   (node.type === null)
+            ? null
+            : /** @type {*} */ (map(node.type)),
+          doc:    node.doc,
+          unused: node.unused,
+          span
+        });
+      }
+
       case 'classVar': {
         return node.withSpan(span);
       }

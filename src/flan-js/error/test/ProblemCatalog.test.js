@@ -132,6 +132,8 @@ const VALUES_AND_CALLS = [
   [() => FlanRuntimeError.unsupportedMethod('x', 'Int'), 'ClassLacksMethod'],
   [() => FlanRuntimeError.unboundVariable('stdout'), 'UnboundVariable'],
   [() => FlanRuntimeError.notAVariable('x'), 'NotAVariable'],
+  [() => FlanRuntimeError.notAccepted('Int', 'String'), 'NotAccepted'],
+  [() => FlanRuntimeError.notAccepted('Int', 'String', 'x'), 'NotAccepted'],
   [() => FlanRuntimeError.breakerFinished(), 'BreakerFinished'],
   [() => FlanRuntimeError.breakerFinished('break return'),
     'BreakerFinished']

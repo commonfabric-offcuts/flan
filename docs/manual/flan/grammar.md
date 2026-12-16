@@ -105,14 +105,15 @@ throwExpr      ::= "throw" (expression | "{" expression ("," keywordArg)* "}")
 params         ::= positionals ("," keywordParam)* ("," keywordRest)?
                  | keywordParam ("," keywordParam)* ("," keywordRest)?
                  | keywordRest
-keywordRest    ::= "unused"? "..." ":" name | "..." ":" "-"
+keywordRest    ::= "unused"? "..." ":" name paramType? | "..." ":" "-"
 positionals    ::= param ("," param)* ("," restParam)?
                  | restParam
-restParam      ::= "unused"? "..." name | "..." "-"
-param          ::= "unused"? "?"? name | "?"? "-"
-keywordParam   ::= "unused"? memberName ":" "?"? name
-                 | "unused"? ":" "?"? name
+restParam      ::= "unused"? "..." name paramType? | "..." "-"
+param          ::= "unused"? "?"? name paramType? | "?"? "-"
+keywordParam   ::= "unused"? memberName ":" "?"? name paramType?
+                 | "unused"? ":" "?"? name paramType?
                  | memberName ":" "?"? "-"
+paramType      ::= "::" name
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
 conjunct       ::= comparison | operand
@@ -226,8 +227,10 @@ one token. A `bitwise` has at least one
 `operand`),
 each level joining from the left; `<<`, `>>`, `&`, `^`, and `|` are each
 one token, the longest that matches (`&&` and `||` before `&` and `|`,
-`<<` before `<=` and `<`, `>>` before `>=` and `>`, and a `compoundOp`
-before the operator it begins with). A `coercion` has at
+`<<` before `<=` and `<`, `>>` before `>=` and `>`, `::` before `:`, and a
+`compoundOp` before the operator it begins with). A `paramType` gives a named
+parameter its [parameter type](./functions.md#parameter-types); `::` is one
+token, tried ahead of `:`. A `coercion` has at
 least one `as`, each joining from the left. `as` and `instanceof` are
 reserved words, and no `operand`. A `+` or `-` directly
 after the end of an `operand`

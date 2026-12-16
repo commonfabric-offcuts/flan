@@ -382,7 +382,7 @@ export class VatMains {
 
     return (params.length >= 1) && (params.length <= 2)
       && (params[0].name === FunctionNode.EMIT_NAME)
-      && params.every((p) => p.paramKind === 'required')
+      && params.every((p) => (p.paramKind === 'required') && (p.type === null))
       && (/** @type {FunctionNode} */ (body).expr instanceof Block);
   }
 

@@ -74,11 +74,12 @@ Text is read as a sequence of **tokens**, and a syntax error is about a token
 ordinary syntax are:
 
 * Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`;
-  and, in a program, `...`, which begins a [spread
-  entry](./expressions.md#expressions): three dots in a row are one `...` token,
-  tried ahead of a `.`, so `....x` is `...` and `.x`, and `....5` is `...`,
-  `.`, and `5`. In FVAL1 text there is no `...` token, and three dots are
-  three `.` tokens.
+  and, in a program, `::` (for [parameter
+  types](./functions.md#parameter-types), tried ahead of `:`) and `...`, which
+  begins a [spread entry](./expressions.md#expressions): three dots in a row are
+  one `...` token, tried ahead of a `.`, so `....x` is `...` and `.x`, and
+  `....5` is `...`, `.`, and `5`. In FVAL1 text there is no `::` or `...`
+  token: two colons are two `:` tokens, and three dots are three `.` tokens.
 * A number: a sign, if it begins with one, and the longest run of digits,
   letters, `_`, and each `.` which a digit directly follows, starting with a
   digit; plus, right after a decimal exponent's `e` or `E`, a sign and the run
@@ -545,8 +546,8 @@ keyword:
   an `Import`, or a `Program` where an expression must be (a `Program`
   stands only at the root); also ``Expected an expression or a `VarSet`;
   ...`` for a block's statement, ``Expected a `VarDef`; ...`` for one of its
-  `vars`, and ``Expected an `Import`; ...`` for one of a program's
-  `imports`.
+  `vars`, ``Expected a `VarRef`; ...`` for a `Param`'s `type`, and ``Expected an
+  `Import`; ...`` for one of a program's `imports`.
 * ``Expected a `Program`; got a `<type>`.`` -- a root which is not a
   `Program`, where a program to run must be one (a bare `Block`, say).
 * ``Expected a `Function` with a `name`; got one without.`` -- one of a
@@ -1636,15 +1637,19 @@ value of a variable not declared with `?`.``
 
 #### NotAccepted
 
-Problem: `core.problem.NotAccepted@1 { predicate :: Symbol, className :: Symbol
-}`.
+Problem: `core.problem.NotAccepted@1 { predicate :: Symbol, className :: Symbol,
+parameter? :: Symbol }`.
 
 * ``The value must be accepted by `<predicate>`; got a value of class
   `<className>`.``
+* ``Parameter `<parameter>` must be accepted by `<predicate>`; got a value of
+  class `<className>`.``
 
 A type predicate's `assertAccepts()` given an item it does not accept (see
-[classes](../runtime/class.md#methods)): _predicate_ is the predicate's name,
-for a class the class's name.
+[classes](../runtime/class.md#methods)), or a [parameter
+type](./functions.md#parameter-types) check whose argument its predicate does
+not accept: _predicate_ is the predicate's name (for a class, the class's name),
+and _parameter_, when present, is the parameter's name.
 
 #### NotCallable
 

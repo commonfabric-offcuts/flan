@@ -2862,6 +2862,9 @@ export class LanguageParser extends LanguageValueParser {
 
         const nameToken = this._prot_next();
         const restName  = this.#paramNameOf(nameToken, mark);
+        const type      = (restName === null)
+          ? null
+          : this.#parseParamTypeElseNull();
         const restSpan  = this.#spanOf(token.position);
 
         if (restName !== null) {
@@ -2874,7 +2877,7 @@ export class LanguageParser extends LanguageValueParser {
         }
 
         params.push(Param.of(restName, 'keywordRest',
-          { ...docOf, span: restSpan }));
+          { ...docOf, type, span: restSpan }));
         hadKeywordRest = true;
 
         const after = this._prot_next();
@@ -2896,6 +2899,9 @@ export class LanguageParser extends LanguageValueParser {
 
       if (keywordParam !== null) {
         const { key, name: binding, opt, namePosition } = keywordParam;
+        const type      = (binding === null)
+          ? null
+          : this.#parseParamTypeElseNull();
         const paramSpan = this.#spanOf(token.position);
 
         if ((binding === null) && (mark !== null)) {
@@ -2915,7 +2921,7 @@ export class LanguageParser extends LanguageValueParser {
         }
 
         params.push(Param.of(binding, opt ? 'optKeyword' : 'keyword',
-          { ...docOf, key, span: paramSpan }));
+          { ...docOf, key, type, span: paramSpan }));
 
         const after = this._prot_next();
 
@@ -2946,6 +2952,9 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       const paramName = this.#paramNameOf(token, mark);
+      const type      = (paramName === null)
+        ? null
+        : this.#parseParamTypeElseNull();
       const paramSpan = this.#spanOf(paramStart);
       const shownName = (paramName === null)
         ? Param.PLACEHOLDER
@@ -2978,7 +2987,8 @@ export class LanguageParser extends LanguageValueParser {
           shownName, token.location);
       }
 
-      params.push(Param.of(paramName, kind, { ...docOf, span: paramSpan }));
+      params.push(Param.of(paramName, kind,
+        { ...docOf, type, span: paramSpan }));
 
       if (after.isPunctuation(')')) {
         break;
@@ -3537,7 +3547,7 @@ export class LanguageParser extends LanguageValueParser {
       sets.push(VarSet.of(p.name, VarRef.of(renamed, null), null, opt));
 
       return Param.of(renamed, p.paramKind,
-        { key: p.key, doc: p.doc, span: p.span });
+        { key: p.key, type: p.type, doc: p.doc, span: p.span });
     });
 
     // Whether the constructor's own expression may produce `void` is checked
@@ -4247,6 +4257,33 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return null;
+  }
+
+  /**
+   * Parses a parameter's optional type annotation, `:: <name>`, if `::` is
+   * next. The type is a bare `name` (an identifier or `#ident("<name>")`),
+   * never a namespace reference or another expression; it becomes a `VarRef`
+   * spanning the name.
+   *
+   * @returns {?VarRef} The type predicate reference, or `null` if no `::`
+   *   follows.
+   */
+  #parseParamTypeElseNull() {
+    if (this._prot_consumePunctuation('::') === null) {
+      return null;
+    }
+
+    const token = this._prot_next();
+    const name  = this.#nameFrom(token);
+
+    if (this.#namespaces.has(name)
+        && (this.#declarationOf(name)
+          === LanguageParser.#NAMESPACE_DECLARATION)
+        && !this._prot_peek().isPunctuation('.')) {
+      throw FlanSyntaxError.namespaceAsValue(name, token.location);
+    }
+
+    return VarRef.of(name, this.#spanOf(token.position));
   }
 
   /**

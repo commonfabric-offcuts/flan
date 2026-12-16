@@ -1512,15 +1512,24 @@ export class FlanRuntimeError extends FlanError {
 
   /**
    * An item which a type predicate (such as a class) does not accept, where
-   * it must: a call of the predicate's method `assertAccepts`.
+   * it must: a call of the predicate's method `assertAccepts`, or a parameter
+   * type check on a call.
    *
    * @param {string} predicateName The predicate's name.
    * @param {string} className The name of the item's class.
+   * @param {?string} [parameter] The parameter's name, for a parameter type
+   *   check; or `null` (the default) for a direct `assertAccepts` call.
    * @returns {FlanRuntimeError} The error.
    */
-  static notAccepted(predicateName, className) {
-    return FlanRuntimeError.ofProblem('NotAccepted',
-      { predicate: predicateName, className });
+  static notAccepted(predicateName, className, parameter = null) {
+    /** @type {Record<string, *>} */
+    const facts = { predicate: predicateName, className };
+
+    if (parameter !== null) {
+      facts.parameter = parameter;
+    }
+
+    return FlanRuntimeError.ofProblem('NotAccepted', facts);
   }
 
   /**

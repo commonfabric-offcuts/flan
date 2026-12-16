@@ -35,7 +35,9 @@ identifier which is not a [reserved word](./grammar.md#reserved-words), or
 may be any name. A keyword is a `memberName`, as after a `.`: an
 identifier, a reserved word included, or a string, which may be any name
 (`fn f("a b": x) => x`). In place of a name, a parameter may have the
-**placeholder** `-` (see [placeholder parameters](#placeholder-parameters)).
+**placeholder** `-` (see [placeholder parameters](#placeholder-parameters)). Any
+named parameter may be followed by a [parameter type](#parameter-types),
+<code>:: <i>name</i></code>.
 A function is a [keyword
 form](./blocks.md#keyword-forms), and its block, or its `=>`, must be on the
 line of its `)` where a line break ends a statement. A body marked with a `?`,
@@ -126,9 +128,10 @@ read it:
 * `...: -` (or `...:-`), the keyword rest parameter, which takes and ignores
   the keywords no other keyword parameter takes.
 
-A placeholder is not marked `unused` (it binds nothing to be unused) and
-has no doc comment; and the shorthand `:-` (or `:?-`) is no keyword
-parameter, since it names no keyword. `-` is a placeholder only in a list of parameters: a
+A placeholder is not marked `unused` (it binds nothing to be unused), has no
+doc comment, and takes no parameter type; and the shorthand `:-` (or `:?-`) is
+no keyword parameter, since it names no keyword. `-` is a placeholder only in a
+list of parameters: a
 `catch`, which binds a name or none (`catch { ... }`), has none, and an
 argument (`f(-, x)`) is no placeholder.
 
@@ -294,6 +297,72 @@ program:2:35-43: Cannot `break`: its block has finished.
 
 $ flan --eval 'while (true) { const stop = fn () { break @done }; stop() }'
 program:1:37: Cannot use `break` here: no loop encloses it in this function.
+```
+
+## Parameter types
+
+Any named parameter of a function, method, or constructor may carry a
+**parameter type**: `::` followed by a `name`, which names a
+[type predicate](../runtime/class.md#methods) (any class, or any value
+with an `.assertAccepts()` method).
+
+<pre>
+fn f(x :: Int, ?y :: String, ...xs :: Array) { ... }
+fn g(from: ?start :: Int, :?label :: String, ...: opts :: Record) { ... }
+</pre>
+
+Each parameter kind takes a parameter type after its name: positional (`x ::
+Int`, `?x :: Int`, `unused x :: Int`), rest (`...xs :: Array`), keyword
+(`from: start :: Int`, `from: ?start :: Int`, `:from :: Int`, `:?from :: Int`),
+and keyword rest (`...: opts :: Record`). Placeholders (`-`) and `catch`
+parameters do not take parameter types.
+
+On each call, after arguments are bound to parameters and before the body runs,
+each annotated parameter is checked in parameter order by calling
+<code><i>Type</i>.assertAccepts(<i>value</i>)</code>. An optional parameter
+which the call omits (`?y`, `from: ?start`, `:?label`) is skipped. If a check
+fails with `NotAccepted` (the problem a class's `.assertAccepts()` throws), the
+error carries the parameter's name (the keyword for a keyword parameter) and is
+located at the call, like an argument-count or missing-keyword error. A
+parameter marked `unused` is still checked when it has a type.
+
+The type's name is resolved in the scope around the function, not among the
+function's own parameters or its own name: in `fn f(T, x :: T) { ... }`, `T`
+after `::` refers to the outer `T`, not the parameter `T`, and a mutable outer
+binding is read on each call.
+
+```console
+$ fvi --no-read --write-format=compact 'fn double(n :: Int) => n * 2
+double(21)
+double("x")'
+42
+program:3:1-11: Parameter `n` must be accepted by `Int`; got a value of class `String`.
+
+$ fvi --no-read --write-format=compact 'fn greet(name :: String, ?prefix :: String) => `${prefix ?? "hi"} ${name}`
+greet("Flan")
+greet("Flan", "hello")
+greet("Flan", 1)'
+"hi Flan"
+"hello Flan"
+program:4:1-16: Parameter `prefix` must be accepted by `String`; got a value of class `Int`.
+
+$ fvi --no-read --write-format=compact 'class Positive {
+  public accepts(x) => (x instanceof Int) && (x > 0)
+  public assertAccepts(x) {
+    if (!this.accepts(x)) {
+      throw #core.problem.NotAccepted@1 {
+        className: x.class.name,
+        predicate: @Positive
+      }
+    }
+  }
+}
+const positive = new Positive()
+fn take(count: n :: positive) => n
+take(count: 3)
+take(count: -1)'
+3
+program:15:1-15: Parameter `count` must be accepted by `Positive`; got a value of class `Int`.
 ```
 
 # Function statements

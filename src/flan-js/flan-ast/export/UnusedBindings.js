@@ -308,6 +308,13 @@ export class UnusedBindings {
         break;
       }
 
+      case 'param': {
+        if (node.type !== null) {
+          walk(node.type, 'type');
+        }
+        break;
+      }
+
       case 'import':
       case 'intrinsics':
       case 'literal':
@@ -409,6 +416,14 @@ export class UnusedBindings {
    */
   #walkFunction(node, path, outerSpan, paramsCount) {
     const span = node.span ?? outerSpan;
+
+    // Each parameter's type annotation resolves in the scope around the
+    // function, so it reads bindings from that scope, not its parameters.
+    for (const [i, p] of node.params.entries()) {
+      if (p.type !== null) {
+        this.#walk(p.type, [...path, 'params', i, 'type'], p.span ?? span);
+      }
+    }
 
     this.#scopes.push(new Map());
 

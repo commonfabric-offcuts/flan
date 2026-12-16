@@ -631,8 +631,10 @@ export class ProblemCatalog {
         (f) => `Cannot use \`${f.operator}\` with ${value(f)}: it is not a`
           + ' class.'],
 
-      ['NotAccepted', 'predicate:symbol className:symbol',
-        (f) => `The value must be accepted by \`${f.predicate}\`; got`
+      ['NotAccepted', 'predicate:symbol className:symbol parameter?:symbol',
+        (f) => `${((f.parameter !== undefined) && (f.parameter !== null))
+          ? `Parameter \`${f.parameter}\``
+          : 'The value'} must be accepted by \`${f.predicate}\`; got`
           + ` ${value(f)}.`],
 
       ['NotCallable', 'className:symbol',

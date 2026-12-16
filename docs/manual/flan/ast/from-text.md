@@ -112,7 +112,8 @@ shape is known as written has it, and a call written
   <code><i>name</i> = ?<i>operand</i></code> one with `opt`.
 * <code>fn <i>name</i>(<i>params</i>) <i>block</i></code> is a `Function`, its
   `name` the name if there is one, its `params` the parameters in order (`?`
-  marking the `opt` ones, and `...` the `rest` one), and its `expr` the block;
+  marking the `opt` ones, `...` the `rest` one, and <code>:: <i>name</i></code>
+  as the `Param`'s `type`, a `VarRef`), and its `expr` the block;
   with <code>=> <i>expression</i></code> in place of the block, its `expr` is
   the expression. If the body uses `return` (not counting the bodies of
   functions inside it), the `expr` is instead a `Block` whose `breaker` is
@@ -155,7 +156,8 @@ shape is known as written has it, and a call written
   variable is renamed, and that `Block`'s `statements` begin with a `VarSet`
   of the variable, from a `VarRef` of the new name (with `opt` for an
   optional parameter), in the order of the parameters; a keyword parameter
-  keeps its keyword, as `key`. With no `constructor`, its `params`
+  keeps its keyword, as `key`, and a parameter with a type annotation keeps its
+  `type`. With no `constructor`, its `params`
   are a rest parameter and a keyword rest parameter, and its `expr` (after the
   initializers' `VarSet`s, as above) is a `Block` whose one statement is the
   `SuperConstruct` with references to those as its `args` and `keywords`: it passes all of `new`'s arguments to `super(...)`. The

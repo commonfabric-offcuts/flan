@@ -450,3 +450,32 @@ crosses](./runtime/vats.md#what-crosses)), and are best designed with it.
 Open: which capabilities have narrowed forms, and which; what a revoked
 forwarder gives; and what a log records (a vat's children included or
 not), how it is written, and how a replay supplies a capability's results.
+
+## Type annotations beyond bare parameter names
+
+Today [parameter types](./flan/functions.md#parameter-types) take a bare
+type-predicate name after `::` on a named parameter (`x :: Int`, `from: ?start
+:: Int`, `...xs :: Array`, `...: opts :: Record`). The rest of the manual's
+[type notation](../development/documentation-guidelines.md#form) is
+documentation notation, not Flan syntax:
+
+* **Type expressions**: literal types (`true`, `@light`), unions (`Int |
+  String`), array element types (`[...Int]`), namespace references
+  (`base.Int`), and other compound type-predicate expressions.
+* **Other positions**: function, method, and getter result types (`fn f(x ::
+  Int) :: Int => x`), `const` and `let` declarations (`const x :: Int = 1`),
+  `catch` parameters, and placeholder parameters (`- :: Int`).
+
+The reason to build this in steps: checking a bare name on parameters exercises
+the [type-predicate protocol](./runtime/class.md#methods) and the AST
+and error design without committing yet to type-expression syntax or how
+compound predicates are constructed and cached.
+
+Decided so far: every type annotation checks its value through the
+type-predicate protocol (`.accepts()` and `.assertAccepts()`), and `::` is the
+delimiter everywhere a type is written.
+
+Open: the syntax and evaluation rules for compound type expressions (and how
+they distinguish `|` from bitwise OR and `[...T]` from an array spread);
+whether a type expression is evaluated when a function is defined or on each
+call; and how result-type and declaration failures are reported.

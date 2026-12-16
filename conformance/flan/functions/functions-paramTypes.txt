@@ -1,0 +1,457 @@
+#
+# Parameter type annotations: a named parameter of any kind may be followed by
+# `::` and a bare `name` naming a type predicate (any class, or any value with
+# `.assertAccepts()`). On each call, after arguments are bound and before the
+# body runs, each annotated parameter is checked in parameter order via
+# `T.assertAccepts(value)`, skipping omitted optional parameters. Type names
+# resolve in the scope around the function, not among its own parameters or its
+# own name.
+#
+# Style departure: a function expression is bound with `const` where an
+# expression form is what a case shows.
+#
+
+#
+# Positional (required, optional, unused, rest), keyword (full, optional,
+# shorthand), and keyword rest parameters.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(a :: Int, ?b :: String, ...xs :: Array, from: ?start :: Int, :?label :: String, ...: kws :: Record) => [a, b ?? @none, xs, start ?? @none, label ?? @none, kws]; f(1); f(1, "hi", 2, 3, from: 4, label: "ok", extra: true); f(1, 2)'
+[1,@none,[],@none,@none,{}]
+[1,"hi",[2,3],4,"ok",{extra:true}]
+--
+stderr:
+program:1:226-232: Parameter `b` must be accepted by `String`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'fn f(a :: Int, :from :: Int, from2: v :: String) => [a, from, v]; f(1, from: 2, from2: "ok"); f(1, from: "no", from2: "ok")'
+[1,2,"ok"]
+--
+stderr:
+program:1:95-123: Parameter `from` must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'fn f(from: start :: Int) => start; f(from: "bad")'
+--
+stderr:
+program:1:36-49: Parameter `from` must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'fn f(unused x :: Int) => @ok; f(1); f("bad")'
+@ok
+--
+stderr:
+program:1:37-44: Parameter `x` must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+#
+# No spaces around `::`, and `::` does not interfere with `:` shorthands or
+# `:==:` comparison operators.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(x::Int, :y::String) => [x, y, x :==: 1, { :x, :y }]; f(1, y: "a")'
+[1,"a",true,{x:1,y:"a"}]
+--
+
+#
+# Parameter order: the first failing annotated parameter is reported, and
+# `NotAccepted` carries the `parameter` field alongside `predicate` and
+# `className`.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(a :: Int, b :: String) => [a, b]; try { => f("no", 1) } catch (e) { => e.problem }; try { => f(1, 2) } catch (e) { => e.problem }'
+#core.problem.NotAccepted@1{className:@String,parameter:@a,predicate:@Int}
+#core.problem.NotAccepted@1{className:@Int,parameter:@b,predicate:@String}
+--
+
+#
+# User-defined type predicates: on rest, keyword rest, and positional
+# parameters. An unparameterized `NotAccepted` is enriched with `parameter`;
+# a custom problem propagates unchanged.
+#
+
+predicates.flan:
+class IntArray {
+  public assertAccepts(xs) {
+    Int.assertAccepts(xs[0] ?? 0)
+    xs.forEach(fn (-, v) { Int.assertAccepts(v) })
+  }
+}
+
+class SizedRecord {
+  public assertAccepts(rec) {
+    if (!rec[@size]?) {
+      throw #core.problem.NotAccepted@1 {
+        className: rec.class.name,
+        predicate: @SizedRecord
+      }
+    }
+  }
+}
+
+class Odd {
+  public assertAccepts(x) {
+    if ((x % 2) == 0) {
+      throw #test.Even@1(x)
+    }
+  }
+}
+
+const intArray    = new IntArray()
+const sizedRecord = new SizedRecord()
+const odd         = new Odd()
+
+fn sum(...xs :: intArray) => xs.length
+fn withOpts(...: opts :: sizedRecord) => opts[@size]
+fn takeOdd(n :: odd) => n
+
+[
+  sum(1, 2, 3),
+  try { => sum(1, "x") } catch (e) { => e.problem },
+  withOpts(size: 5, other: 1),
+  try { => withOpts(other: 1) } catch (e) { => e.problem },
+  takeOdd(3),
+  try { => takeOdd(4) } catch (e) { => e.problem }
+]
+--
+
+$ fvi --no-read --write-format=compact --load-from=predicates.flan
+[3,#core.problem.NotAccepted@1{className:@String,parameter:@xs,predicate:@Int},5,#core.problem.NotAccepted@1{className:@Record,parameter:@opts,predicate:@SizedRecord},3,#test.Even@1(4)]
+--
+
+#
+# Scope resolution: a parameter type resolves in the scope around the function,
+# not among its own parameters or its own name; a mutable outer binding is read
+# on each call; a forward class in a run is visible at call time.
+#
+
+$ fvi --no-read --write-format=compact 'const T = Int; fn f(T, x :: T) => [T, x]; f("param", 42); f("param", "bad")'
+["param",42]
+--
+stderr:
+program:1:59-75: Parameter `x` must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'const T = Int; const g = fn T(x :: T) => [T.name, x]; g(7); g("bad")'
+[@T,7]
+--
+stderr:
+program:1:61-68: Parameter `x` must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'let T = Int; fn f(x :: T) => x; f(1); T = String; f("ok"); f(1)'
+1
+"ok"
+--
+stderr:
+program:1:60-63: Parameter `x` must be accepted by `String`; got a value of class `Int`.
+--
+exit 1
+
+box.flan:
+fn wrap(b :: Box) => b.value
+
+class Box {
+  const value
+  constructor(value :: Int) {}
+  public "get value"() => value
+  public add(n :: Int) => value + n
+}
+
+const b = new Box(3)
+[wrap(b), b.add(4)]
+new Box("bad")
+--
+
+$ fvi --no-read --write-format=compact --load-from=box.flan
+[3,7]
+--
+stderr:
+box.flan:12:1-14: Parameter `param value` must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+#
+# `#ident("...")` and contextual words (`from`) work as type names.
+#
+
+$ fvi --no-read --write-format=compact 'const #ident("my int") = Int; const from = String; fn f(a :: #ident("my int"), b :: from) => [a, b]; f(1, "ok")'
+[1,"ok"]
+--
+
+#
+# A non-predicate type reports missing `.assertAccepts()`.
+#
+
+$ fvi --no-read 'const NotAType = 42; fn f(x :: NotAType) => x; f(1)'
+--
+stderr:
+program:1:48-51: Cannot call `.assertAccepts()` on a value of class `Int`.
+--
+exit 1
+
+#
+# AST representation: `Param` keeps `type` as a `VarRef`, and `fval1:` ASTs
+# execute and validate `type` (rejecting non-`VarRef`, typed placeholders, and
+# typed `catchParam`).
+#
+
+$ flan --debug-ast --eval '(fn (x :: Int, ?y :: String) => [x, y?])'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Function@1 {
+    expr: #core.flan.ast.Call@1 {
+      message: #core.flan.ast.Message@1 {
+        args: [
+          #core.flan.ast.VarRef@1 {
+            name: @x,
+            span: {
+              length: 1,
+              start: 33
+            }
+          },
+          #core.flan.ast.Call@1 {
+            message: #core.flan.ast.Message@1 {
+              args: [],
+              name: @"op !"
+            },
+            span: {
+              length: 2,
+              start: 36
+            },
+            target: #core.flan.ast.IsVoid@1 {
+              expr: #core.flan.ast.VarRef@1 {
+                name: @y,
+                span: {
+                  length: 1,
+                  start: 36
+                }
+              },
+              span: {
+                length: 2,
+                start: 36
+              }
+            }
+          }
+        ],
+        name: @array
+      },
+      span: {
+        length: 7,
+        start: 32
+      },
+      target: #core.flan.ast.Intrinsics@1(null)
+    },
+    params: [
+      #core.flan.ast.Param@1 {
+        kind: @required,
+        name: @x,
+        span: {
+          length: 8,
+          start: 5
+        },
+        type: #core.flan.ast.VarRef@1 {
+          name: @Int,
+          span: {
+            length: 3,
+            start: 10
+          }
+        }
+      },
+      #core.flan.ast.Param@1 {
+        kind: @opt,
+        name: @y,
+        span: {
+          length: 12,
+          start: 15
+        },
+        type: #core.flan.ast.VarRef@1 {
+          name: @String,
+          span: {
+            length: 6,
+            start: 21
+          }
+        }
+      }
+    ],
+    span: {
+      length: 38,
+      start: 1
+    }
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Int,
+          name: @Int
+        },
+        {
+          key: @String,
+          name: @String
+        }
+      ],
+      source: "core:base"
+    }
+  ],
+  span: {
+    length: 38,
+    path: "program",
+    start: 1
+  }
+}
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 { kind: @required, name: @x, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.VarRef@1 { name: @x } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 7 }] } } }'
+7
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 { kind: @required, name: @x, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.VarRef@1 { name: @x } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: "no" }] } } }'
+--
+stderr:
+Parameter `x` must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 { kind: @required, name: @x, type: #core.flan.ast.Literal@1 { value: 1 } }], expr: #core.flan.ast.VarRef@1 { name: @x } } }'
+--
+stderr:
+program: At `body.params[0].type`: Expected a `VarRef`; got a `Literal`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { params: [#core.flan.ast.Param@1 { kind: @required, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.Literal@1 { value: 1 } } }'
+--
+stderr:
+program: At `body.params[0].type`: Expected no such field (only a named `Param` has a type); got a value of class `Pickle`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Try@1 { body: #core.flan.ast.Literal@1 { value: 1 }, catchParam: #core.flan.ast.Param@1 { kind: @required, name: @e, type: #core.flan.ast.VarRef@1 { name: @Error } }, handler: #core.flan.ast.VarRef@1 { name: @e } } }'
+--
+stderr:
+program: At `body.catchParam.type`: Expected no such field (a `catch` parameter has no type); got a value of class `Pickle`.
+--
+exit 1
+
+#
+# Syntax errors: placeholders, `catch`, result types, declarations, compound
+# types, namespace references, literals, and missing types.
+#
+
+$ fvi --no-read 'fn f(- :: Int) => 1'
+--
+stderr:
+program:1:8: Unexpected token `::`; expected `,` or `)`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(?- :: Int) => 1'
+--
+stderr:
+program:1:9: Unexpected token `::`; expected `,` or `)`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(...- :: Any) => 1'
+--
+stderr:
+program:1:11: Unexpected token `::`; expected `,` or `)`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(k: - :: Int) => 1'
+--
+stderr:
+program:1:11: Unexpected token `::`; expected `,` or `)`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(k: ?- :: Int) => 1'
+--
+stderr:
+program:1:12: Unexpected token `::`; expected `,` or `)`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(...: - :: Any) => 1'
+--
+stderr:
+program:1:13: Unexpected token `::`; expected `,` or `)`.
+--
+exit 2
+
+$ fvi --no-read 'try { 1 } catch (e :: Error) { 2 }'
+--
+stderr:
+program:1:20: Unexpected token `::`; expected `)`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(x) :: Int => x'
+--
+stderr:
+program:1:9: Unexpected token `::`; expected `{` or `=>`.
+--
+exit 2
+
+$ fvi --no-read 'const x :: Int = 1'
+--
+stderr:
+program:1:9: Unexpected token `::`; expected `=`.
+--
+exit 2
+
+$ fvi --no-read 'let x :: Int = 1'
+--
+stderr:
+program:1:5: Cannot declare `x` without a value: only `let ?x` may omit it.
+--
+exit 2
+
+$ fvi --no-read 'fn f(x :: Int | String) => x'
+--
+stderr:
+program:1:15: Unexpected token `|`; expected `,` or `)`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(x :: [...Int]) => x'
+--
+stderr:
+program:1:11: Unexpected token `[`; expected an identifier.
+--
+exit 2
+
+$ flan --eval 'import b from core:base; fn f(x :: b.Int) => x'
+--
+stderr:
+program:1:37: Unexpected token `.`; expected `,` or `)`.
+--
+exit 1
+
+$ fvi --no-read 'fn f(x :: 1) => x'
+--
+stderr:
+program:1:11: Unexpected token `1`; expected an identifier.
+--
+exit 2
+
+$ fvi --no-read 'fn f(x :: true) => x'
+--
+stderr:
+program:1:11: Cannot declare `true`: it is a reserved word.
+--
+exit 2
+
+$ fvi --no-read 'fn f(x ::) => x'
+--
+stderr:
+program:1:10: Unexpected token `)`; expected an identifier.
+--
+exit 2

@@ -43,17 +43,17 @@ import { VoidWrangler } from '#x/VoidWrangler';
 /** @typedef {import('#x/Param').ParamKind} ParamKind */
 
 /**
- * @typedef {'any'|'expression'|'statement'|'varDef'|'namedFunction'
+ * @typedef {'any'|'expression'|'statement'|'varDef'|'varRef'|'namedFunction'
  *   |'unnamedFunction'|'definition'|'import'|'program'|'param'|'classVar'}
  *   Want
  * What may stand at a place in a tree: any node (at the root alone); an
  * expression; an expression or a `VarSet` (a block's statement); a
- * `VarDef`; a `Function` with a `name` (a class's method or helper); a
- * `Function` with no name (a class's constructor); a named `Function` or a
- * `Class` (a block's `funcs`); an `Import` (a program's `imports`); a
- * `Program` (the root of a program to run); a `Param` (a function's
- * `params`, a `Try`'s `catchParam`); or a `ClassVar` (a class's
- * `instanceVars` and `staticVars`).
+ * `VarDef`; a `VarRef` (a parameter's type); a `Function` with a `name` (a
+ * class's method or helper); a `Function` with no name (a class's
+ * constructor); a named `Function` or a `Class` (a block's `funcs`); an
+ * `Import` (a program's `imports`); a `Program` (the root of a program to
+ * run); a `Param` (a function's `params`, a `Try`'s `catchParam`); or a
+ * `ClassVar` (a class's `instanceVars` and `staticVars`).
  */
 
 /**
@@ -98,7 +98,7 @@ export class AstReader {
     ['Loop',         AstReader.#type('loop', 'expr')],
     ['Message',      AstReader.#type('message', 'name args keywords?')],
     ['Param',        AstReader.#type('param',
-      'name? kind key? doc? unused?')],
+      'name? kind key? type? doc? unused?')],
     ['Program',      AstReader.#type('program',
       'imports? body exports? doc?')],
     ['StaticRef',    AstReader.#type('staticRef', 'target name')],
@@ -671,6 +671,14 @@ export class AstReader {
         break;
       }
 
+      case 'varRef': {
+        if (kind !== 'varRef') {
+          throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
+            'a `VarRef`', typeName);
+        }
+        break;
+      }
+
       case 'param': {
         if (kind !== 'param') {
           throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
@@ -961,8 +969,19 @@ export class AstReader {
         }
 
         // A `Param` with no name is a placeholder, which takes an argument
-        // and binds nothing: none documented or marked unused.
+        // and binds nothing: none typed, documented, or marked unused.
         const name = (get('name') === null) ? null : symbol('name');
+
+        if ((name === null) && (get('type') !== null)) {
+          throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('type')),
+            'no such field (only a named `Param` has a type)',
+            AstReader.#got(req('type')));
+        }
+
+        const type = (get('type') === null)
+          ? null
+          : /** @type {VarRef} */ (AstReader.#node(req('type'), at('type'),
+            'varRef'));
 
         if ((name === null) && (get('doc') !== null)) {
           throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('doc')),
@@ -972,6 +991,7 @@ export class AstReader {
 
         return Param.of(name, /** @type {ParamKind} */ (kind), {
           key:    isKeyword ? symbol('key') : null,
+          type,
           doc:    doc(),
           unused: unusedFlag('unused', name !== null),
           span
@@ -1063,6 +1083,15 @@ export class AstReader {
             at('catchParam'), 'param'));
         const handler    = optExpr('handler');
         const finallyExpr = optExpr('finally');
+
+        if ((catchParam !== null) && (catchParam.type !== null)) {
+          throw FlanAstErrors.fieldForm(
+            FlanAstErrors.pathText(AstReader.#step(at('catchParam'), 'type')),
+            'no such field (a `catch` parameter has no type)',
+            AstReader.#got(/** @type {*} */ (
+              /** @type {*} */ (req('catchParam')).payload
+                .getElseNull('type'))));
+        }
 
         if ((catchParam !== null)
             && ((catchParam.paramKind !== 'required')

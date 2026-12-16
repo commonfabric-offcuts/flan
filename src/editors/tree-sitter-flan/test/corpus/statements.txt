@@ -150,3 +150,49 @@ const r = f(1, ...xs, unit: @cm, :?label, (key): 3, ...: opts)
           value: (int_literal))
         (keyword_spread
           (identifier))))))
+
+==================
+Parameter type annotations
+==================
+
+fn f(a :: Int, unused ?b :: String, ...xs :: Any, from: ?start :: Int, :?label :: myPred, ...: kws :: #ident("My Rec")) => a
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    parameters: (parameters
+      (positional_parameter
+        name: (identifier)
+        type: (type_annotation
+          type: (identifier)))
+      (positional_parameter
+        optional: (optional_marker)
+        name: (identifier)
+        type: (type_annotation
+          type: (identifier)))
+      (rest_parameter
+        name: (identifier)
+        type: (type_annotation
+          type: (identifier)))
+      (keyword_parameter
+        keyword: (member_name
+          (member_identifier))
+        optional: (optional_marker)
+        name: (identifier)
+        type: (type_annotation
+          type: (identifier)))
+      (keyword_parameter
+        optional: (optional_marker)
+        name: (identifier)
+        type: (type_annotation
+          type: (identifier)))
+      (keyword_rest_parameter
+        name: (identifier)
+        type: (type_annotation
+          type: (ident_form
+            name: (quoted_name
+              (string_content))))))
+    body: (result
+      (identifier))))

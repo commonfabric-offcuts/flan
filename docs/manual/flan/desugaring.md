@@ -266,6 +266,31 @@ escapes (see [escaping](./templates.md#escaping)), so that `` `a\n` `` is
   breaker under `break return` around its body, and `return v` is
   `#ident("break return").break(v)`.
 
+## Parameter types
+
+A [parameter type](./functions.md#parameter-types) stays on its
+[`Param`](./ast/ParamAst.md) node in the AST (it is not rewritten away at parse
+time), and defines what happens on each call after arguments are bound and
+before the body runs: for each annotated parameter in parameter order,
+<code><i>Type</i>.assertAccepts(<i>param</i>)</code> is called, skipping an
+optional parameter when the call omits it (as `if (param?) {
+Type.assertAccepts(param) }` does), with _Type_ looked up in the scope around
+the function rather than among the function's parameters or its own name.
+
+```scala
+fn f(x :: Int, ?y :: String) { body }   means
+fn f(x, ?y) {
+  Int.assertAccepts(x)
+  if (y?) { String.assertAccepts(y) }
+  body
+}
+```
+
+When `.assertAccepts()` throws a `NotAccepted` problem with no `parameter`
+field, the call fills in `parameter` (the parameter's name, or its keyword for
+a keyword parameter) and locates the error at the call site, like an
+argument-count or missing-keyword error.
+
 ## Errors
 
 A [`throw`](./try-and-throw.md) is a node of its own, not a call: it makes

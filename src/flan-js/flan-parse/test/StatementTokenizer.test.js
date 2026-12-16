@@ -87,6 +87,27 @@ describe('StatementTokenizer', () => {
     }
   });
 
+  test('reads two `:` together as one `::` token, keeping `:` and `:==:` distinct', () => {
+    for (const lineMode of [true, false]) {
+      expect(tokensOf('x :: Int', lineMode)).toStrictEqual([
+        'word:x@0', 'punctuation:::@2', 'word:Int@5', 'end:@8'
+      ]);
+      expect(tokensOf('x::Int', lineMode)).toStrictEqual([
+        'word:x@0', 'punctuation:::@1', 'word:Int@3', 'end:@6'
+      ]);
+      expect(tokensOf(':from::Int', lineMode)).toStrictEqual([
+        'punctuation::@0', 'word:from@1', 'punctuation:::@5', 'word:Int@7',
+        'end:@10'
+      ]);
+      expect(tokensOf('a :==: b', lineMode)).toStrictEqual([
+        'word:a@0', 'punctuation::==:@2', 'word:b@7', 'end:@8'
+      ]);
+      expect(tokensOf(':::', lineMode)).toStrictEqual([
+        'punctuation:::@0', 'punctuation::@2', 'end:@3'
+      ]);
+    }
+  });
+
   test('reads one `?` alone, and a third after `??`, as `?`', () => {
     for (const lineMode of [true, false]) {
       expect(tokensOf('a ? b', lineMode)).toStrictEqual(

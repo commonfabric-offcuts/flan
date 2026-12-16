@@ -155,6 +155,14 @@ export class FreeVariables {
       }
 
       case 'function': {
+        // Each parameter's type annotation resolves in the scope around the
+        // function, not among its parameters or its own name.
+        for (const p of node.params) {
+          if (p.type !== null) {
+            this.#add(p.type);
+          }
+        }
+
         // The parameters (but for a placeholder, which binds no name), and
         // the function's own name (`(anonymous)` for an anonymous one), are
         // bound in its expression only; a class's member, and a top-level
@@ -173,6 +181,13 @@ export class FreeVariables {
           if (!bound.has(name) && !this.#variables.has(name)) {
             this.#variables.set(name, variable);
           }
+        }
+        break;
+      }
+
+      case 'param': {
+        if (node.type !== null) {
+          this.#add(node.type);
         }
         break;
       }

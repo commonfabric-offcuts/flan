@@ -387,12 +387,14 @@ module.exports = grammar({
       optional('unused'),
       optional(field('optional', $.optional_marker)),
       field('name', $._parameter_name),
+      optional(field('type', $.type_annotation)),
     ),
 
     rest_parameter: $ => seq(
       optional('unused'),
       '...',
       field('name', $._parameter_name),
+      optional(field('type', $.type_annotation)),
     ),
 
     keyword_parameter: $ => choice(
@@ -402,12 +404,14 @@ module.exports = grammar({
         ':',
         optional(field('optional', $.optional_marker)),
         field('name', $._parameter_name),
+        optional(field('type', $.type_annotation)),
       ),
       prec(1, seq(
         optional('unused'),
         ':',
         optional(field('optional', $.optional_marker)),
         field('name', $._parameter_name),
+        optional(field('type', $.type_annotation)),
       )),
     ),
 
@@ -416,6 +420,12 @@ module.exports = grammar({
       '...',
       ':',
       field('name', $._parameter_name),
+      optional(field('type', $.type_annotation)),
+    ),
+
+    type_annotation: $ => seq(
+      '::',
+      field('type', $._name),
     ),
 
     // A parameter's name, or the placeholder `-`, which binds nothing.

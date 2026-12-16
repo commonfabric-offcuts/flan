@@ -1,9 +1,13 @@
-import { FabricArray, FabricFunction, FabricRecord } from '@this/data-model';
-import { FlanArgError, FlanRuntimeError } from '@this/error';
+import {
+  FabricArray, FabricClass, FabricFunction, FabricRecord, FabricSymbol
+} from '@this/data-model';
+import { FlanArgError, FlanRuntimeError, ProblemCatalog } from '@this/error';
+import { FabricError } from '@this/std-core';
 
 import { ErrorValues } from '#p/ErrorValues';
 import { ExecFrame } from '#p/ExecFrame';
 import { Frames } from '#p/Frames';
+import { MethodCaller } from '#p/MethodCaller';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
@@ -13,6 +17,14 @@ import { Frames } from '#p/Frames';
  * @typedef {{ key: string, slot: number, opt: boolean }} KeywordParamSpec
  * A keyword parameter: its keyword, the local slot index it writes into (`-1`
  * for a placeholder), and whether a call may omit it.
+ */
+/**
+ * @typedef {{ name: string, slot: number, type: ExpressionExec }}
+ *   ParamTypeCheck
+ * A parameter's type annotation check: the parameter's name for `NotAccepted`
+ * (its keyword for a keyword parameter, otherwise its binding name), its local
+ * slot index in the activation frame, and the translated type predicate
+ * reference (resolved in the scope around the function).
  */
 /**
  * @typedef {{
@@ -130,6 +142,12 @@ export class FunctionExec {
   #resultOpt;
 
   /**
+   * @type {?ReadonlyArray<ParamTypeCheck>} The parameter type checks, in
+   * parameter order, or `null` when no parameter has a type annotation.
+   */
+  #paramChecks;
+
+  /**
    * Constructs an instance.
    *
    * @param {?string} name The function's name, or `null` for none.
@@ -143,9 +161,12 @@ export class FunctionExec {
    *   own name, or `-1` (the default) for none.
    * @param {boolean} [resultOpt] Whether a call may produce `void` (the
    *   node's `resultOpt`); `true` (the default) for one which may.
+   * @param {?ReadonlyArray<ParamTypeCheck>} [paramChecks] Parameter type
+   *   checks in parameter order, or `null` (the default) when no parameter
+   *   has a type annotation.
    */
   constructor(name, paramLayout, frameSize, captureSpecs, expr, span,
-      selfCaptureSlot = -1, resultOpt = true) {
+      selfCaptureSlot = -1, resultOpt = true, paramChecks = null) {
     this.#name            = name;
     this.#requiredCount   = paramLayout.requiredCount;
     this.#requiredSlots   = (paramLayout.requiredSlots === null)
@@ -174,6 +195,9 @@ export class FunctionExec {
     this.#span            = span;
     this.#unlocated       = (span === null);
     this.#resultOpt       = resultOpt;
+    this.#paramChecks     = (paramChecks === null)
+      ? null
+      : Object.freeze(paramChecks.map((c) => Object.freeze({ ...c })));
     Object.freeze(this);
   }
 
@@ -270,7 +294,7 @@ export class FunctionExec {
           state.callSite = callSite;
         }
       };
-    } else {
+    } else if (this.#paramChecks === null) {
       body = (/** @type {Array<*>} */ ...args) => {
         const locals = new Array(this.#frameSize);
 
@@ -357,6 +381,39 @@ export class FunctionExec {
           state.callSite = callSite;
         }
       };
+    } else {
+      body = (/** @type {Array<*>} */ ...args) => {
+        const locals = new Array(this.#frameSize);
+
+        this.#bindArgs(locals, args);
+
+        const callFrame = new ExecFrame(locals, captures, iotaFactory);
+
+        this.#checkParams(callFrame);
+
+        const state    = Frames.state;
+        const caller   = state.top;
+        const callSite = state.callSite;
+
+        state.top = { name: this.#name, callSite, caller, iotaFactory };
+
+        try {
+          const result = this.#expr.evaluateElseNull(callFrame);
+
+          if ((result === null) && !this.#resultOpt) {
+            throw FlanRuntimeError.withSpan(
+              FlanRuntimeError.voidFor(FunctionExec.#RESULT_USE),
+              this.#expr.span);
+          }
+
+          return result;
+        } catch (e) {
+          throw ErrorValues.carrierOf(e, iotaFactory, this.#unlocated);
+        } finally {
+          state.top      = caller;
+          state.callSite = callSite;
+        }
+      };
     }
 
     const self = new FabricFunction(iotaFactory.makeIota(this.#name),
@@ -370,15 +427,178 @@ export class FunctionExec {
     return self;
   }
 
+  /**
+   * Stores a call's positional, rest, and keyword arguments into `locals`.
+   * Used by the closure for functions with parameter type checks.
+   *
+   * @param {Array<*>} locals The activation's local slots.
+   * @param {Array<*>} args The arguments passed to the body closure.
+   */
+  #bindArgs(locals, args) {
+    if (this.#hasKeywords) {
+      FunctionExec.#bindKeywords(locals,
+        /** @type {ReadonlyMap<string, BaseFabricValue>} */ (args.pop()),
+        this.#keywords, this.#keywordRestSlot);
+    }
+
+    const requiredCount = this.#requiredCount;
+    const requiredSlots = this.#requiredSlots;
+    const optCount      = this.#optCount;
+
+    if (requiredSlots === null) {
+      for (let i = 0; i < requiredCount; i++) {
+        locals[i] = args[i];
+      }
+
+      for (let i = 0; i < optCount; i++) {
+        const at = requiredCount + i;
+
+        locals[at] = (at < args.length) ? args[at] : null;
+      }
+    } else {
+      const optSlots = /** @type {ReadonlyArray<number>} */ (this.#optSlots);
+
+      for (let i = 0; i < requiredCount; i++) {
+        const slot = requiredSlots[i];
+
+        if (slot >= 0) {
+          locals[slot] = args[i];
+        }
+      }
+
+      for (let i = 0; i < optCount; i++) {
+        const slot = optSlots[i];
+
+        if (slot >= 0) {
+          const at = requiredCount + i;
+
+          locals[slot] = (at < args.length) ? args[at] : null;
+        }
+      }
+    }
+
+    if (this.#restSlot >= 0) {
+      locals[this.#restSlot] =
+        new FabricArray(args.slice(requiredCount + optCount));
+    }
+  }
+
+  /**
+   * Checks each annotated parameter's bound value against its type predicate,
+   * in parameter order, skipping omitted optional parameters (`null`). Runs
+   * before this function's activation frame is pushed so a failing check is
+   * located at the call site, like an argument-count or keyword error.
+   *
+   * @param {ExecFrame} callFrame The activation frame with bound parameters.
+   */
+  #checkParams(callFrame) {
+    const checks = /** @type {ReadonlyArray<ParamTypeCheck>} */ (
+      this.#paramChecks);
+    const locals = callFrame.locals;
+
+    for (let i = 0; i < checks.length; i++) {
+      const check = checks[i];
+      const value = locals[check.slot];
+
+      if (value === null) {
+        // An omitted optional parameter is not checked.
+        continue;
+      }
+
+      const predicate = check.type.evaluateElseNull(callFrame);
+
+      if (predicate === null) {
+        throw FlanRuntimeError.withSpan(
+          FlanRuntimeError.voidFor(FunctionExec.#PREDICATE_USE),
+          check.type.span);
+      }
+
+      // Fast path for a class (built-in or user-defined): `Class.assertAccepts`
+      // cannot be overridden, so `isInstance` agrees with `assertAccepts`.
+      if (predicate instanceof FabricClass) {
+        if (!predicate.isInstance(value)) {
+          throw FlanRuntimeError.notAccepted(
+            predicate.classNameString, value.className, check.name);
+        }
+        continue;
+      }
+
+      try {
+        const method = FunctionExec.#ASSERT_ACCEPTS.methodFor(predicate, 1);
+
+        method.call(predicate, value);
+      } catch (e) {
+        throw FunctionExec.#paramErrorOf(e, check.name);
+      }
+    }
+  }
+
   //
   // Static members
   //
+
+  /** @type {MethodCaller} Caller for a type predicate's `assertAccepts`. */
+  static #ASSERT_ACCEPTS = new MethodCaller('assertAccepts');
+
+  /** @type {string} The pickle tag of `NotAccepted`. */
+  static #NOT_ACCEPTED_TAG = ProblemCatalog.tagOf('NotAccepted');
+
+  /**
+   * @type {string} What a type predicate expression is for, in the error for
+   * one which produces `void`.
+   */
+  static #PREDICATE_USE = 'the receiver of a method call';
 
   /**
    * @type {string} What a function's result is for, in the error for one
    * which produces `void` where it may not.
    */
   static #RESULT_USE = 'the result of this function';
+
+  /**
+   * Enriches an unparameterized `NotAccepted` error thrown by a type
+   * predicate's `assertAccepts()` with the failing parameter's name, leaving
+   * any other error (or one that already names an inner parameter) unchanged.
+   *
+   * @param {*} error The thrown error.
+   * @param {string} paramName The parameter's name.
+   * @returns {*} The error to throw on.
+   */
+  static #paramErrorOf(error, paramName) {
+    if (!(error instanceof FlanRuntimeError)) {
+      return error;
+    }
+
+    if ((error.problem !== null) && (error.problem.name === 'NotAccepted')
+        && (error.problem.facts.parameter === undefined)) {
+      return FlanRuntimeError.notAccepted(
+        error.problem.facts.predicate, error.problem.facts.className,
+        paramName);
+    }
+
+    const errValue = error.value;
+
+    if (errValue instanceof FabricError) {
+      const problem = errValue.problem;
+
+      if ((problem.tag.string === FunctionExec.#NOT_ACCEPTED_TAG)
+          && (problem.payload instanceof FabricRecord)) {
+        const payload   = problem.payload;
+        const predicate = payload.getElseNull('predicate');
+        const className = payload.getElseNull('className');
+        const parameter = payload.getElseNull('parameter');
+
+        if ((predicate instanceof FabricSymbol)
+            && (className instanceof FabricSymbol)
+            && (parameter === null) && (payload.size === 2)) {
+          return FlanRuntimeError.notAccepted(
+            predicate.string, className.string, paramName);
+        }
+      }
+    }
+
+    return error;
+  }
 
   /**
    * Stores a call's keyword arguments into `locals`: each named keyword

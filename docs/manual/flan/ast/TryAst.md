@@ -18,8 +18,9 @@ every way out, and what it produces goes nowhere. Breakers pass through.
 
 * `body`: the body.
 * `catchParam`: the catch name, a [parameter](./ParamAst.md) of kind `@required`
-  with a `name` (no placeholder) and no `doc`, which the caught error is bound to in the handler, and
-  which may be marked `unused` (`catch (unused e)`). Not present for a
+  with a `name` (no placeholder), no `doc`, and no `type`, which the caught
+  error is bound to in the handler, and which may be marked `unused` (`catch
+  (unused e)`). Not present for a
   `catch` with no name, or with no `handler`.
 * `handler`: the handler. Not present if there is no `catch`.
 * `finally`: the `finally` expression. Not present if there is no

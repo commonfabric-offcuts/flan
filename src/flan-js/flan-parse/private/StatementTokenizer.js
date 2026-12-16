@@ -289,13 +289,14 @@ export class StatementTokenizer extends ValueTokenizer {
    * token of FVAL which begins tokens of Flan, those tokens.
    */
   static #LONGER_TOKENS = new Map([
-    [':', [':<=>:', ':==:', ':!=:', ':<=:', ':>=:', ':<:', ':>:']],
+    [':', [':<=>:', ':==:', ':!=:', ':<=:', ':>=:', ':<:', ':>:', '::']],
     ['.', ['...', '..!', '..']],
     ['*', ['**=', '**', '*=']]
   ]);
 
   /**
-   * @type {PunctuationSet} The punctuation tokens of Flan: FVAL's; `...`, which
+   * @type {PunctuationSet} The punctuation tokens of Flan: FVAL's; `::`,
+   * which introduces a parameter's type annotation; `...`, which
    * begins a spread entry; `..` and `..!`, which separate a slice form's
    * start from its end; `??`, the operator of a `void` wrangler; `?`, which
    * with FVAL's `:` makes the conditional operator; the boolean operators
