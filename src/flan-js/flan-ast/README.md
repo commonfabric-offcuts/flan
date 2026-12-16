@@ -51,7 +51,8 @@ with (`Function.EMIT_NAME`) and, if it runs against a value, that value. A
   evaluate; `&&`, `||`, and `?:` are `If`s too.
 * `Loop`: an expression evaluated forever, which only a breaker's `break`
   ends; a `while` is one, between two blocks with breakers.
-* `Function`: parameters (positional and keyword) and an expression, whose
+* `Function`: argument declarations (positional and keyword) and an expression,
+  whose
   value is a new function closing over the environment.
 * `IsVoid`: whether an expression produces `void`; the presence test `x?`
   is a call of `op !` on one.

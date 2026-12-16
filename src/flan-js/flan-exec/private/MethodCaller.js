@@ -195,7 +195,7 @@ export class MethodCaller {
 
     if (!BaseFabricValue.isVariadic(method)) {
       // The keyword arguments come right after the last positional
-      // parameter, with `undefined` for each optional one left out.
+      // argument, with `undefined` for each optional one left out.
       const slots = method.length + BaseFabricValue.optArgsOf(method);
 
       while (full.length < slots) {

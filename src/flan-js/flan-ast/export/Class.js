@@ -65,8 +65,8 @@ import { Function as FunctionNode } from '#x/Function';
  *   call in where the text does not (`super()`, after the initializers),
  *   and makes the constructor of a class whose text has none (which takes
  *   any arguments, and passes them all to `super(...)`). The parser
- *   renames a parameter of the text's `constructor` named like an instance
- *   variable, and assigns the variable from it first thing; no parameter of
+ *   renames an argument of the text's `constructor` named like an instance
+ *   variable, and assigns the variable from it first thing; no argument of
  *   this function has an instance variable's name.
  * * Its methods (`instanceMethods`), each a named `Function`: what its objects
  *   answer to, by name.
@@ -77,7 +77,7 @@ import { Function as FunctionNode } from '#x/Function';
  * * Its static members: its static variables (`staticVars`, the `static
  *   const` and `static let` declarations), among them, marked
  *   `memberClass`, its static member classes' slots; its static constructor
- *   (`staticConstructor`), a `Function` with no name and no parameters,
+ *   (`staticConstructor`), a `Function` with no name and no arguments,
  *   which every class has (its body empty if there is nothing to run):
  *   what runs as a class's part of it is made, which is its static
  *   variables' initializers (each an assignment of its variable), its
@@ -231,7 +231,7 @@ export class Class extends FabricPickle {
         || (staticConstructor.name !== null)
         || (staticConstructor.args.length !== 0)) {
       throw FlanArgError.mustBe('statics.staticConstructor',
-        'Function with no name and no parameters');
+        'Function with no name and no arguments');
     } else if (!Class.#isNamedFunctions(staticMethods)) {
       throw FlanArgError.mustBe('statics.staticMethods',
         'Array<Function>, each named');

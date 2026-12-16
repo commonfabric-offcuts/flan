@@ -123,13 +123,13 @@ export class ProblemDocs {
           + 'is as for a method: `` Function `f` takes 0 arguments; got 1. '
           + '`` For a function with no name (one a function expression made '
           + 'without one), it is `Function takes ...`, with no name. For a '
-          + 'function with a rest parameter, called with fewer arguments than '
-          + 'its required ones, it is ``Function `<name>` takes at least '
+          + 'function with a rest argument, called with fewer arguments than '
+          + 'it requires, it is ``Function `<name>` takes at least '
           + '<least> argument(s); got <actual>.`` For one with optional '
-          + 'parameters and no rest parameter, it is ``Function `<name>` takes '
-          + '<least> or <most> arguments; got <actual>.`` when it has one '
-          + 'optional parameter, and <code>... takes <i>least</i> through '
-          + '<i>most</i> arguments ...</code> when it has more, as `` Function '
+          + 'arguments and no rest argument, it is ``Function `<name>` takes '
+          + '<least> or <most> arguments; got <actual>.`` when it declares one '
+          + 'optional argument, and <code>... takes <i>least</i> through '
+          + '<i>most</i> arguments ...</code> when it declares more, as `` Function '
           + '`f` takes 1 through 3 arguments; got 4. ``',
         forms: [
           { max: null },
@@ -606,18 +606,18 @@ export class ProblemDocs {
 
       ['KeywordMissing', {
         doc:
-          'A call of a function without the keyword argument one of its '
-          + 'required keyword parameters takes (`Function requires ...` for a '
-          + 'function with no name). Located at the call.',
+          'A call of a function without a required keyword argument that the '
+          + 'function declares (`Function requires ...` for a function with '
+          + 'no name). Located at the call.',
         forms: [{}, { callee: 'function' }]
       }],
 
       ['KeywordUnknown', {
         doc:
           'A call of a [function](../runtime/function.md) with a [keyword '
-          + 'argument](./functions.md#keyword-arguments) it has no keyword '
-          + 'parameter for, and no keyword rest parameter (`Function takes '
-          + '...` for a function with no name). Located at the call.',
+          + 'argument](./functions.md#keyword-arguments) the function does '
+          + 'not declare, when it has no keyword rest argument (`Function '
+          + 'takes ...` for a function with no name). Located at the call.',
         forms: [{}, { callee: 'function' }]
       }],
 

@@ -13,26 +13,26 @@ import { FabricSymbol } from '#x/FabricSymbol';
  * @typedef {(...args: Array<*>) => ?BaseFabricValue}
  * FunctionBody The JS function which a function calls: it takes the
  * positional arguments, and returns the result, or `null` if the call
- * produces `void`. A function with keyword parameters, or with a keyword rest
- * parameter, calls it with one more argument after those: the keyword
+ * produces `void`. A function declaring keyword arguments, or a keyword rest
+ * argument, calls it with one more argument after those: the keyword
  * arguments the call gave, a `Map` from each keyword's name to its value
  * (empty if it gave none).
  */
 
 /**
  * @typedef {{ key: string, opt: boolean }} KeywordArg
- * A keyword parameter of a function: the keyword's name, and whether a call
- * may leave it out.
+ * A keyword argument declared by a function: the keyword's name, and whether
+ * a call may leave it out.
  */
 
 /**
  * A function, per the manual's runtime chapter: an object that can be
  * called, which is to say a value of type `object` of the class which has the
  * method `op ()`. Besides the `iota` every object has, it has an arity, the
- * number of arguments a call must give, or, for one with optional or rest
- * parameters, the fewest it may give; one with optional parameters and no
- * rest parameter may be given up to that many more. What a call does is a
- * JS function, the body.
+ * number of arguments a call must give, or, for one declaring optional or
+ * rest arguments, the fewest it may give; one declaring optional arguments
+ * and no rest argument may be given up to that many more. What a call does
+ * is a JS function, the body.
  */
 export class FabricFunction extends FabricObject {
   /** @type {number} How many arguments a call takes. */
@@ -43,25 +43,26 @@ export class FabricFunction extends FabricObject {
 
   /**
    * @type {boolean} Whether a call may give more arguments than the arity,
-   * for a function with a rest parameter.
+   * for a function with a rest argument.
    */
   #hasRest;
 
   /**
    * @type {number} How many more arguments than the arity a call may give,
-   * for a function with optional parameters (and no rest parameter).
+   * for a function with optional arguments (and no rest argument).
    */
   #optCount;
 
   /**
-   * @type {?ReadonlyArray<KeywordArg>} The keyword parameters, or `null`
-   * for a function which has none and no keyword rest parameter.
+   * @type {?ReadonlyArray<KeywordArg>} The declared keyword arguments, or
+   * `null` for a function which declares none and has no keyword rest
+   * argument.
    */
   #keywords;
 
   /**
    * @type {boolean} Whether a call may give keywords that are not among the
-   * keyword parameters, for a function with a keyword rest parameter.
+   * declared keyword arguments, for a function with a keyword rest argument.
    */
   #hasKeywordRest;
 
@@ -75,14 +76,14 @@ export class FabricFunction extends FabricObject {
    * @param {boolean} [hasRest] Whether a call may give more arguments than
    *   `arity`, which is then the fewest it may give; default `false`.
    * @param {number} [optCount] How many more arguments than `arity` a
-   *   call may give, for a function with that many optional parameters, a
-   *   non-negative integer; default `0`. Of no effect with `hasRest`.
-   * @param {?ReadonlyArray<KeywordArg>} [keywords] The keyword parameters,
-   *   with no keyword twice; or `null` (the default) for none, as for an
-   *   empty array.
+   *   call may give, for a function declaring that many optional arguments,
+   *   a non-negative integer; default `0`. Of no effect with `hasRest`.
+   * @param {?ReadonlyArray<KeywordArg>} [keywords] The declared keyword
+   *   arguments, with no keyword twice; or `null` (the default) for none, as
+   *   for an empty array.
    * @param {boolean} [hasKeywordRest] Whether a call may give keywords that
-   *   are not among `keywords`, for a function with a keyword rest
-   *   parameter; default `false`.
+   *   are not among `keywords`, for a function with a keyword rest argument;
+   *   default `false`.
    */
   constructor(iota, arity, body, hasRest = false, optCount = 0,
       keywords = null, hasKeywordRest = false) {
@@ -118,7 +119,7 @@ export class FabricFunction extends FabricObject {
 
   /**
    * @returns {number} How many arguments a call takes, or, for a function
-   * with a rest parameter, the fewest it may give.
+   * with a rest argument, the fewest it may give.
    */
   get arity() {
     return this.#arity;
@@ -126,7 +127,7 @@ export class FabricFunction extends FabricObject {
 
   /**
    * @returns {boolean} Whether a call may give more arguments than
-   * {@link #arity}: whether the function has a rest parameter.
+   * {@link #arity}: whether the function has a rest argument.
    */
   get hasRest() {
     return this.#hasRest;
@@ -134,15 +135,15 @@ export class FabricFunction extends FabricObject {
 
   /**
    * @returns {boolean} Whether a call may give keywords that are not among
-   * {@link #keywords}: whether the function has a keyword rest parameter.
+   * {@link #keywords}: whether the function has a keyword rest argument.
    */
   get hasKeywordRest() {
     return this.#hasKeywordRest;
   }
 
   /**
-   * @returns {ReadonlyArray<KeywordArg>} The keyword parameters, in order:
-   * empty if the function has none.
+   * @returns {ReadonlyArray<KeywordArg>} The declared keyword arguments, in
+   * order: empty if the function declares none.
    */
   get keywords() {
     return this.#keywords ?? FabricFunction.#NO_KEYWORDS;
@@ -150,7 +151,8 @@ export class FabricFunction extends FabricObject {
 
   /**
    * @returns {number} How many more arguments than {@link #arity} a call may
-   * give, for a function with optional parameters: `0` if it has none.
+   * give, for a function declaring optional arguments: `0` if it declares
+   * none.
    */
   get optCount() {
     return this.#optCount;
@@ -229,8 +231,9 @@ export class FabricFunction extends FabricObject {
   }
 
   /**
-   * Calls the body of this function, which has no keyword parameters, with
-   * positional arguments, checking that the call gave no keyword arguments.
+   * Calls the body of this function, which declares no keyword arguments,
+   * with positional arguments, checking that the call gave no keyword
+   * arguments.
    *
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
@@ -248,18 +251,18 @@ export class FabricFunction extends FabricObject {
   }
 
   /**
-   * Checks the keyword arguments of a call against this function's keyword
-   * parameters (or keyword rest parameter, which it has): each must be one of
-   * them, unless the function has a keyword rest parameter, and each one
-   * which is not optional must be given.
+   * Checks the keyword arguments of a call against the keyword arguments
+   * this function declares (or its keyword rest argument): each must be one
+   * it declares, unless the function has a keyword rest argument, and each
+   * required one must be given.
    *
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments, or `null` for none.
    * @returns {ReadonlyMap<string, BaseFabricValue>} The keyword arguments,
    *   as a map (empty for none).
-   * @throws {FlanRuntimeError} Thrown if a keyword is not one of the
-   *   parameters (for a function with no keyword rest parameter), or a
-   *   required one is missing.
+   * @throws {FlanRuntimeError} Thrown if a keyword is not one the function
+   *   declares (with no keyword rest argument), or a required one is
+   *   missing.
    */
   #checkedKeywords(keywords) {
     const argDecls = /** @type {ReadonlyArray<KeywordArg>} */ (this.#keywords);
@@ -321,19 +324,19 @@ export class FabricFunction extends FabricObject {
 
   /**
    * @type {ReadonlyMap<string, BaseFabricValue>} An empty map, for a call
-   * which gives no keyword arguments to a function with keyword parameters.
-   * Never changed.
+   * which gives no keyword arguments to a function declaring keyword
+   * arguments. Never changed.
    */
   static #EMPTY_MAP = new Map();
 
-  /** @type {ReadonlyArray<KeywordArg>} No keyword parameters. */
+  /** @type {ReadonlyArray<KeywordArg>} No declared keyword arguments. */
   static #NO_KEYWORDS = Object.freeze([]);
 
   /**
-   * Checks the keyword parameters given to the constructor, and makes the
-   * frozen copy an instance keeps.
+   * Checks the declared keyword arguments given to the constructor, and
+   * makes the frozen copy an instance keeps.
    *
-   * @param {*} keywords The keyword parameters, or `null`.
+   * @param {*} keywords The declared keyword arguments, or `null`.
    * @returns {?ReadonlyArray<KeywordArg>} The copy, or `null` for none.
    */
   static #checkKeywords(keywords) {

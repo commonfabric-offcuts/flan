@@ -30,12 +30,12 @@ import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
  *   member up on the value, so each class's definitions _are_ the table of
  *   the methods its type has, a subclass's with its superclass's, and a
  *   method whose member a value lacks is a runtime error. A member declares
- *   exactly the parameters Flan's method takes (no rest parameters), since
+ *   exactly the arguments Flan's method takes (no rest argument), since
  *   the runtime takes the method's arity from the function's own `length`; a
  *   method with optional arguments declares each with a default of `null`
  *   and says how many there are with `_prot_optArgs()`. A method
  *   which takes any number of arguments (a **variadic** method) takes them
- *   as rest parameters, checks their count itself if it cares, and says so
+ *   as a rest argument, checks their count itself if it cares, and says so
  *   with `_prot_variadic()`: the method `op ()` (the member
  *   `['_model_op ()']()`, which a call calls), since how many a call takes is
  *   a matter of the value called, and the intrinsics object's `array`. This
@@ -967,7 +967,7 @@ export class BaseFabricValue {
    * argument after the positional ones, a `Map` from each keyword's name to
    * its value (after `undefined` for each optional positional argument the
    * call leaves out, so that the map always comes right after the last
-   * positional parameter, except for a member taking any number of
+   * positional argument, except for a member taking any number of
    * arguments, after which it is last); a call which gives none passes no
    * such argument.
    *
@@ -1073,7 +1073,7 @@ export class BaseFabricValue {
    * arguments (see {@link BaseFabricValue.keywordArgsOf} for how they
    * are passed), all of them optional: the ones named, of which the runtime
    * rejects any other; or, with `null`, any, which the member then checks
-   * itself. The member declares the parameter which receives them with a
+   * itself. The member declares the argument which receives them with a
    * default of `null`. Each class with such a method calls this from its
    * static block.
    *
@@ -1101,7 +1101,7 @@ export class BaseFabricValue {
   /**
    * Declares that a method of the calling class (`this`) takes optional
    * arguments after its required ones. The member declares the required
-   * ones as plain parameters and each optional one with a default of `null`,
+   * ones as plain arguments and each optional one with a default of `null`,
    * so that the function's `length` is the count of the required ones; the
    * runtime passes only the arguments given. Each class with such a method
    * calls this from its static block.
@@ -1145,7 +1145,7 @@ export class BaseFabricValue {
 
   /**
    * Declares that a method of the calling class (`this`) takes any number of
-   * arguments. The member takes them as rest parameters, and checks their
+   * arguments. The member takes them as a rest argument, and checks their
    * count itself if it cares; the runtime checks none. Each class with such a
    * method calls this from its static block.
    *

@@ -1,8 +1,8 @@
 #
-# Function expressions: `fn <name>(<params>) <block>` and `fn <name>(<params>)
+# Function expressions: `fn <name>(<args>) <block>` and `fn <name>(<args>)
 # => <expression>`. Each evaluation makes a new function closing over the
-# environment; a call binds the parameters to the arguments (a rest
-# parameter to an array of the rest) and produces what the block or
+# environment; a call binds each declared argument to the value passed (a rest
+# argument to an array of the rest) and produces what the block or
 # expression produces.
 #
 # Style departure: function expressions and block results are what this file
@@ -42,7 +42,8 @@ $ fvi --no-read --write-format=compact 'const k = 10; const f = fn (x) => [x, k]
 --
 
 #
-# Rest parameters collect the arguments after the required ones into an
+# Rest arguments collect the positional arguments after the required ones into
+# an
 # array, possibly empty.
 #
 
@@ -138,7 +139,7 @@ $ flan --eval 'import { debug, fval1 } from core:dataFormats; while (true) { con
 --
 
 #
-# Optional parameters, `x?`, after the required ones: one the call does
+# Optional arguments, `?x`, after the required ones: one the call does
 # not give is bound to `void`, so `??` gives it a default and `?` tells
 # whether it was given.
 #
@@ -152,7 +153,7 @@ $ fvi --no-read --write-format=compact 'const f = fn (?a, ?b) => [a ?? 0, b ?? 0
 --
 
 #
-# Optional parameters before a rest parameter, which collects what is
+# Optional arguments before a rest argument, which collects what is
 # after them.
 #
 
@@ -169,7 +170,7 @@ $ fvi --no-read --write-format=compact 'const sum = fn s(n, ?acc) => (n == 0) ? 
 --
 
 #
-# A reference to an omitted optional parameter produces `void`, even
+# A reference to an omitted optional argument produces `void`, even
 # from a closure.
 #
 
@@ -189,7 +190,7 @@ $ fvi --no-read --write-format=compact 'const f = fn (a, ?b) => [a, b ?? @none];
 --
 
 #
-# Whitespace may stand between a parameter's `?` and its name.
+# Whitespace may stand between an argument's `?` and its name.
 #
 
 $ fvi --no-read --write-format=compact '(fn (? a, ?b) => [a, b?])(1)'

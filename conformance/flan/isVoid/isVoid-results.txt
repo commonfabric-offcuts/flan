@@ -75,7 +75,7 @@ true
 --
 
 #
-# Testing an optional parameter.
+# Testing an optional argument.
 #
 
 $ fvi --no-read --write-format=compact 'fn f(?x) { if (x?) { return [@given, x] }; return @omitted }; [f(), f(1)]'

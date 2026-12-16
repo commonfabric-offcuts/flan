@@ -87,7 +87,7 @@ $ flan --eval 'const totals = [
 
 ## Names
 
-* **camelCase** for variables, functions, parameters, keywords, record
+* **camelCase** for variables, functions, arguments, keywords, record
   keys, and symbols, and for a `const` inside a function or a block, or at
   a program's top level: `columnCount`, `@notTerminal`.
 * **UPPER_SNAKE_CASE** for a module's and a class's constants: a `const` at
@@ -141,13 +141,13 @@ while (i < xs.length) {
 * **A shorthand wherever there is one.** A keyword argument passing a
   variable of its own name is `:unit`, not `unit: unit` (and `:?unit`, not
   `unit: ?unit`), in a call, a template hole's keywords, and a braced
-  `throw`, and so is a record's entry, `{ :unit }`; a keyword parameter
-  binding the name of its keyword is `:unit` (and `:?unit`), not
+  `throw`, and so is a record's entry, `{ :unit }`; a keyword argument
+  declaration binding the name of its keyword is `:unit` (and `:?unit`), not
   `unit: unit`; and an import binding a name under that name is `{ json }`,
   not `{ json: json }`.
-* **A parameter which is not read is `-` in a function expression, and
+* **An argument which is not read is `-` in a function expression, and
   marked `unused` elsewhere.** A callback's index, say, is a
-  [placeholder](./functions.md#placeholder-parameters): `xs.map(fn (-, x)
+  [placeholder](./functions.md#placeholder-arguments): `xs.map(fn (-, x)
   => x * 2)`, and an optional one is `?-`. A function statement's, a
   method's, or a constructor's keeps its name, which documents what the
   function takes: `fn onClick(unused event) { ... }`, and `unused ?name`
@@ -179,9 +179,9 @@ const unit = @cm
   static block right after it,** rather than by a static method called from
   its initializer; and a static variable with a plain value has an
   initializer, rather than a static block.
-* **An instance variable a constructor's argument gives is named as its
-  parameter,** `constructor(x, y) {}`, rather than assigned from a
-  parameter of another name.
+* **An instance variable supplied by a constructor's argument is named like
+  that argument,** `constructor(x, y) {}`, rather than assigned from an
+  argument of another name.
 * **A class's name is capitalized** (`Point`), as the built-in classes'
   are; its members' names are as a variable's and a function's.
 * **Another object's state is read through its methods,** `other.getX()`:
@@ -380,7 +380,7 @@ $ flan --eval 'const name = "Flan"
   `/* ... */` only inside a line.
 * **A file-level definition has a [doc comment](./doc-comments.md#doc-comments)
   above it** saying what it is or does: each function, and each constant
-  whose meaning its name does not carry; and so does each parameter of a
+  whose meaning its name does not carry; and so does each argument of a
   file-level function whose name does not say all a caller needs. A
   function defined in a block, such as a helper nested in a function's
   body, has one too. Use `//` comments for what is about the code rather

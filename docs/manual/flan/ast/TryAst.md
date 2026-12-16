@@ -17,10 +17,10 @@ handler produces. The `finally` expression, if there is one, is evaluated on
 every way out, and what it produces goes nowhere. Breakers pass through.
 
 * `body`: the body.
-* `catchArg`: the catch name, a [parameter](./ArgAst.md) of kind `@required`
-  with a `name` (no placeholder), no `doc`, and no `type`, which the caught
-  error is bound to in the handler, and which may be marked `unused` (`catch
-  (unused e)`). Not present for a
+* `catchArg`: the catch name, an [argument declaration](./ArgAst.md) of kind
+  `@required` with a `name` (no placeholder), no `doc`, and no `type`, which
+  the caught error is bound to in the handler, and which may be marked `unused`
+  (`catch (unused e)`). Not present for a
   `catch` with no name, or with no `handler`.
 * `handler`: the handler. Not present if there is no `catch`.
 * `finally`: the `finally` expression. Not present if there is no

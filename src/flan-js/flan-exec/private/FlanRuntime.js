@@ -27,7 +27,7 @@ import { PreparedTopLevelProgram } from '#x/PreparedTopLevelProgram';
 
 /**
  * @typedef {{ sources?: ImportSources }} PrepareOptions
- * The parameters of evaluation a program or expression is prepared with:
+ * The options of evaluation a program or expression is prepared with:
  * `sources`, the import resolution its imports are bound from, whose
  * intrinsics every `Intrinsics` node is bound to (`ImportSources.CORE`,
  * the `core:` sources alone with the standard intrinsics, by default). A
@@ -40,7 +40,7 @@ import { PreparedTopLevelProgram } from '#x/PreparedTopLevelProgram';
  * expression (which is data, and does nothing) ready for evaluation. Preparing
  * one translates it, once, into internal objects which evaluate it; the
  * result evaluates it in any number of environments. Preparing binds what
- * the parameters of evaluation give: the intrinsics, and what each import
+ * the options of evaluation give: the intrinsics, and what each import
  * imports. An import whose source or name is not there is an error now,
  * before anything is evaluated.
  */
@@ -59,7 +59,7 @@ export class FlanRuntime {
    *   |Loop|FlanFunction|Class|IsVoid|Try|Throw|Super|SuperConstruct|StaticRef}
    *   expression The expression, an expression node, as
    *   `FlanParser.parseExpression()` gives it.
-   * @param {PrepareOptions} [options] The parameters of evaluation.
+   * @param {PrepareOptions} [options] The options of evaluation.
    * @returns {PreparedExpression} The expression, ready to evaluate.
    */
   static prepareExpression(expression, options = {}) {
@@ -80,7 +80,7 @@ export class FlanRuntime {
    *
    * @param {Program} program The program, as `FlanParser.parseProgram()`
    *   gives it.
-   * @param {PrepareOptions} [options] The parameters of evaluation.
+   * @param {PrepareOptions} [options] The options of evaluation.
    * @returns {PreparedExpression} The program, ready to evaluate.
    * @throws {import('@this/error').FlanRuntimeError} Thrown if an import's
    *   source or name is not there.
@@ -101,7 +101,7 @@ export class FlanRuntime {
    *
    * @param {Program} program The program, as
    *   `FlanParser.parseTopLevelProgram()` gives it.
-   * @param {PrepareOptions} [options] The parameters of evaluation.
+   * @param {PrepareOptions} [options] The options of evaluation.
    * @returns {PreparedTopLevelProgram} The program, ready to run.
    * @throws {import('@this/error').FlanRuntimeError} Thrown if an import's
    *   source or name is not there.

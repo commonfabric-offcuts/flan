@@ -320,7 +320,7 @@ describe('syntax errors', () => {
   test.each`
     text                                        | message
     ${'const c = 1; c = 2'}                     | ${'1:14: Cannot assign to `const c`.'}
-    ${'fn f(a) { a = 1 }'}                      | ${'1:11: Cannot assign to parameter `a`.'}
+    ${'fn f(a) { a = 1 }'}                      | ${'1:11: Cannot assign to argument `a`.'}
     ${'fn f() { f = 1 }'}                       | ${'1:10: Cannot assign to function `f`.'}
     ${'y = 1'}                                  | ${'1:1: Cannot assign to undeclared variable `y`.'}
     ${'x = 1; let x = 2'}                       | ${'1:1: Cannot assign to undeclared variable `x`.'}
@@ -346,7 +346,7 @@ describe('syntax errors', () => {
     ${'let a = 1; -a = 2'}                      | ${'1:15: Cannot use `=` in an expression.'}
     ${'let a = 1\n=> a = 2'}                    | ${'2:6: Cannot use `=` in an expression.'}
     ${'const c = 1; c += 2'}                    | ${'1:14: Cannot assign to `const c`.'}
-    ${'fn f(a) { a *= 2 }'}                     | ${'1:11: Cannot assign to parameter `a`.'}
+    ${'fn f(a) { a *= 2 }'}                     | ${'1:11: Cannot assign to argument `a`.'}
     ${'y -= 1'}                                 | ${'1:1: Cannot assign to undeclared variable `y`.'}
     ${'let a = 1; let b = 2; a += b += 3'}      | ${'1:30: Cannot use `+=` in an expression.'}
     ${'let a = 1; if (a |= 1) { 2 }'}           | ${'1:18: Cannot use `|=` in an expression.'}

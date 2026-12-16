@@ -69,7 +69,7 @@ export class VarRefExec {
 
   /**
    * Evaluates the reference: the value its slot holds, or `null` if it is
-   * bound to `void` (as an omitted optional parameter is).
+   * bound to `void` (as an omitted optional argument is).
    *
    * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} The value, or `null` for `void`.

@@ -153,19 +153,19 @@ of its own.
   array of <i>Type</i>s:
   * Wherever a name or key is given a type, it is written `name :: Type`,
     with `?` after the name for one which may be absent: `index :: Int`,
-    `why? :: String`. That covers parameters, and the fields of a record's,
-    a pickle's, or an AST node's shape, written as a literal of the value
-    with each field given its type: `{ name :: Symbol, version :: String }`,
-    `#core.flan.ast.If@1 { test :: ExpressionAst, then :: ExpressionAst,
-    else? :: ExpressionAst }`. `::` reads as "such that", and is distinct
-    from the `:` of TypeScript and of Flan's own records and keyword
-    arguments. On function parameters, `::` with a single type name is Flan
-    syntax (see [parameter types](../manual/flan/functions.md#parameter-types));
+    `why? :: String`. That covers function arguments, and the fields of a
+    record's, a pickle's, or an AST node's shape, written as a literal of the
+    value with each field given its type: `{ name :: Symbol, version ::
+    String }`, `#core.flan.ast.If@1 { test :: ExpressionAst, then ::
+    ExpressionAst, else? :: ExpressionAst }`. `::` reads as "such that", and
+    is distinct from the `:` of TypeScript and of Flan's own records and
+    keyword arguments. On function arguments, `::` with a single type name is
+    Flan syntax (see [argument types](../manual/flan/functions.md#argument-types));
     compound types, result types, and shape fields remain documentation
     notation.
-  * A method's or function's result is written after its parameters, `) ::
-    Type`, and a rest parameter as an array: `.append(...items :: [...Any])
-    :: Array`. A getter is `.length :: Int`. A keyword parameter is written
+  * A method's or function's result is written after its arguments, `) ::
+    Type`, and a rest argument as an array: `.append(...items :: [...Any])
+    :: Array`. A getter is `.length :: Int`. A keyword argument is written
     in Flan's own form, `from: ?from :: Int`. An operator or a bracket form
     is headed by the method it calls, `."op +"(other :: Int) :: Int`,
     `."op []"(index :: Int) :: Any`, with the form itself in the prose.
@@ -189,7 +189,7 @@ of its own.
   * `Callable` is a type named by a description rather than a declaration:
     any [callable](../manual/runtime/function.md#callables), a value which
     has the method `op ()`, which no class or union states. It is the type
-    of a parameter which a method calls: `.map(function :: Callable)`.
+    of an argument which a method calls: `.map(function :: Callable)`.
   * The type of an AST node is named for its tag's name with `Ast` after it,
     `IfAst` for `core.flan.ast.If@1` and `ClassVarAst` for
     `core.flan.ast.ClassVar@1` (which keeps it apart from a class, as

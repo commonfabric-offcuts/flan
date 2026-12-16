@@ -1,10 +1,10 @@
 #
-# Placeholder parameters: `-` in place of a parameter's name takes what a
-# parameter of its form takes and binds nothing, so it is neither read nor
+# Placeholder arguments: `-` in place of an argument's name takes what a named
+# argument of its form takes and binds nothing, so it is neither read nor
 # marked `unused`. Its forms: `-` (any number of times), `?-`, `...-`,
 # `k: -`, `k: ?-`, and `...: -` (or `...:-`); in any function, a method and
 # a constructor included. A placeholder is never `unused` or documented;
-# `-` is no argument, no catch name, and no shorthand keyword parameter.
+# `-` is no call argument, no catch name, and no shorthand keyword argument.
 #
 # Style departure: a function is bound with `const` (`const f = fn ...`)
 # where a function expression is what a case shows, rather than written as a
@@ -120,14 +120,14 @@ $ fvi --no-read --write-format=compact 'const x = 5; (fn (-) => x)(1)'
 --
 
 #
-# A named parameter which nothing reads is an error, in a function
+# A named argument which nothing reads is an error, in a function
 # expression as anywhere: the placeholder is what says it is not read.
 #
 
 $ fvi --no-read '[1, 2].map(fn (i, v) => v)'
 --
 stderr:
-program:1:16: Unused parameter `i`: use it, or mark it `unused`.
+program:1:16: Unused argument `i`: use it, or mark it `unused`.
 --
 exit 2
 
@@ -139,14 +139,14 @@ exit 2
 $ fvi --no-read 'fn (unused -) => 1'
 --
 stderr:
-program:1:5: Cannot mark the placeholder parameter `-` `unused` or document it: it binds nothing.
+program:1:5: Cannot mark the placeholder argument `-` `unused` or document it: it binds nothing.
 --
 exit 2
 
 $ fvi --no-read 'fn (unused ...: -) => 1'
 --
 stderr:
-program:1:5: Cannot mark the placeholder parameter `-` `unused` or document it: it binds nothing.
+program:1:5: Cannot mark the placeholder argument `-` `unused` or document it: it binds nothing.
 --
 exit 2
 
@@ -164,7 +164,7 @@ f(2)
 $ flan doc.flan
 --
 stderr:
-doc.flan:2:3: Cannot mark the placeholder parameter `-` `unused` or document it: it binds nothing.
+doc.flan:2:3: Cannot mark the placeholder argument `-` `unused` or document it: it binds nothing.
 --
 exit 1
 
@@ -190,20 +190,20 @@ program:1:18: Unexpected token `-`; expected an identifier.
 exit 2
 
 #
-# The order of parameters holds for placeholders too.
+# The order of argument declarations holds for placeholders too.
 #
 
 $ fvi --no-read 'fn (?a, -) => a'
 --
 stderr:
-program:1:9: Cannot put the required parameter `-` after an optional one.
+program:1:9: Cannot put the required argument `-` after an optional one.
 --
 exit 2
 
 $ fvi --no-read 'fn (k: v, -) => v'
 --
 stderr:
-program:1:11: Cannot put the positional parameter `-` after a keyword parameter.
+program:1:11: Cannot put the positional argument `-` after a keyword argument.
 --
 exit 2
 

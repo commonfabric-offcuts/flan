@@ -24,9 +24,9 @@ on half-made state.
 from the topmost one defined by a class statement down to `C`, each holding
 nothing yet, and then runs `C`'s construction on it:
 
-1. The constructor's parameters are bound to the arguments.
-2. The instance variables named like parameters are assigned from them
-   (see [the constructor](./classes.md#the-constructor)).
+1. The constructor's declared arguments are bound to the values passed.
+2. The instance variables named like constructor arguments are assigned from
+   them (see [the constructor](./classes.md#the-constructor)).
 3. The instance variables' initializers, and the [member
    classes](#member-classes), in the order of the class's text.
 4. The constructor's own body. Its <code>super(<i>args</i>)</code> runs the
@@ -92,13 +92,13 @@ checks this, as Java checks a `final` field:
 
 An initializer may use what is in scope around the class statement and the
 instance variables whose initializers come before it in the text. It may
-not use one which the constructor assigns, by a parameter or in its body,
-wherever the constructor is written; and it does not name a parameter of the
+not use one which the constructor assigns, by an argument or in its body,
+wherever the constructor is written; and it does not name an argument of the
 constructor which is not an instance variable, as in the constructor's body
-that name would refer to the parameter. These two rules are rules of the
-text: in an AST read as data, the parameters are bound before the
+that name would refer to the argument. These two rules are rules of the
+text: in an AST read as data, the arguments are bound before the
 assignments the initializers become, so an AST may have one of those
-assignments use an instance variable a parameter assigns.
+assignments use an instance variable an argument assigns.
 
 ### Helper functions and member classes
 
@@ -118,7 +118,7 @@ before it, and uses a helper function, a member class (itself included), or
 a static helper function of its own only once every other instance variable
 is assigned. Its superclass expression may name a member class made before
 it at any time, since making a subclass runs none of the superclass's code.
-No name in a member class's code is a parameter of the constructor, since
+No name in a member class's code is an argument of the constructor, since
 it is made in the constructor's scope. The rest of its code runs when it is
 called, and may use any of the object's instance variables and helper
 functions.

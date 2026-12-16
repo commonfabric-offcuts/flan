@@ -14,12 +14,12 @@ import { MethodCaller } from '#p/MethodCaller';
 /** @typedef {import('#p/ExecFrame').CaptureSpec} CaptureSpec */
 /**
  * @typedef {{ key: string, slot: number, opt: boolean }} KeywordArgSpec
- * A keyword parameter: its keyword, the local slot index it writes into (`-1`
- * for a placeholder), and whether a call may omit it.
+ * A declared keyword argument: its keyword, the local slot index it writes
+ * into (`-1` for a placeholder), and whether a call may omit it.
  */
 /**
  * @typedef {{ slot: number, type: ExpressionExec }} ArgTypeCheck
- * A parameter's type annotation check: its local slot index in the activation
+ * An argument's type annotation check: its local slot index in the activation
  * frame and the translated type predicate reference (resolved in the scope
  * around the function).
  */
@@ -35,12 +35,12 @@ import { MethodCaller } from '#p/MethodCaller';
  *   hasKeywordRest: boolean,
  *   keywordRestSlot: number
  * }} ArgLayout
- * Parameter counts and local slot indices for a `FunctionExec`. When
+ * Argument counts and local slot indices for a `FunctionExec`. When
  * `requiredSlots` is `null`, required positional arguments map directly to
  * slots `0..requiredCount-1` and optional positional arguments map directly to
  * `requiredCount..requiredCount+optCount-1`; otherwise `requiredSlots` and
- * `optSlots` give each positional parameter's slot index (`-1` for a
- * placeholder).
+ * `optSlots` give each positional argument declaration's slot index (`-1` for
+ * a placeholder).
  */
 
 /**
@@ -50,46 +50,45 @@ import { MethodCaller } from '#p/MethodCaller';
  * only the free bindings its body (and nested closures) actually refer to. A
  * call allocates one flat local array of length `frameSize` (or reuses a
  * pre-allocated `ExecFrame` when `frameSize` is zero), stores each named
- * parameter's argument into its local slot (a placeholder parameter takes its
- * argument, or a rest one its arguments, and binds nothing), and evaluates the
- * body. One of the internal objects that `Translator` makes from a parsed
- * expression.
+ * argument's value into its local slot (a placeholder argument takes what a
+ * named one of its kind takes and binds nothing), and evaluates the body. One
+ * of the internal objects that `Translator` makes from a parsed expression.
  */
 export class FunctionExec {
   /** @type {?string} The function's name, or `null` for none. */
   #name;
 
-  /** @type {number} Number of required positional parameters. */
+  /** @type {number} Number of required positional arguments. */
   #requiredCount;
 
   /**
    * @type {?ReadonlyArray<number>} Local slot index for each required
-   * positional parameter (`-1` for a placeholder), or `null` when all required
-   * and optional positional parameters are named and occupy contiguous slots
+   * positional argument (`-1` for a placeholder), or `null` when all required
+   * and optional positional arguments are named and occupy contiguous slots
    * starting at `0`.
    */
   #requiredSlots;
 
-  /** @type {number} Number of optional positional parameters. */
+  /** @type {number} Number of optional positional arguments. */
   #optCount;
 
   /**
    * @type {?ReadonlyArray<number>} Local slot index for each optional
-   * positional parameter (`-1` for a placeholder), or `null` when
+   * positional argument (`-1` for a placeholder), or `null` when
    * {@link #requiredSlots} is `null`.
    */
   #optSlots;
 
-  /** @type {boolean} Whether there is a rest parameter (placeholder or not). */
+  /** @type {boolean} Whether there is a rest argument (placeholder or not). */
   #hasRest;
 
   /**
-   * @type {number} Local slot index for the rest parameter, or `-1` for none
+   * @type {number} Local slot index for the rest argument, or `-1` for none
    * or a placeholder.
    */
   #restSlot;
 
-  /** @type {ReadonlyArray<KeywordArgSpec>} The keyword parameters. */
+  /** @type {ReadonlyArray<KeywordArgSpec>} The declared keyword arguments. */
   #keywords;
 
   /**
@@ -99,18 +98,18 @@ export class FunctionExec {
   #keywordSpecs;
 
   /**
-   * @type {boolean} Whether there is a keyword rest parameter (placeholder or
+   * @type {boolean} Whether there is a keyword rest argument (placeholder or
    * not).
    */
   #hasKeywordRest;
 
   /**
-   * @type {number} Local slot index for the keyword rest parameter, or `-1` for
+   * @type {number} Local slot index for the keyword rest argument, or `-1` for
    * none or a placeholder.
    */
   #keywordRestSlot;
 
-  /** @type {boolean} Whether the function takes any keyword parameters. */
+  /** @type {boolean} Whether the function takes any keyword arguments. */
   #hasKeywords;
 
   /** @type {number} Number of local slots an activation needs. */
@@ -139,8 +138,8 @@ export class FunctionExec {
   #resultOpt;
 
   /**
-   * @type {?ReadonlyArray<ArgTypeCheck>} The parameter type checks, in
-   * parameter order, or `null` when no parameter has a type annotation.
+   * @type {?ReadonlyArray<ArgTypeCheck>} The argument type checks, in
+   * declaration order, or `null` when no argument has a type annotation.
    */
   #argChecks;
 
@@ -148,7 +147,7 @@ export class FunctionExec {
    * Constructs an instance.
    *
    * @param {?string} name The function's name, or `null` for none.
-   * @param {ArgLayout} argLayout Parameter counts and local slot indices.
+   * @param {ArgLayout} argLayout Argument counts and local slot indices.
    * @param {number} frameSize Number of local slots an activation needs.
    * @param {ReadonlyArray<CaptureSpec>} captureSpecs Flat capture descriptors.
    * @param {ExpressionExec} expr The expression a call evaluates, translated.
@@ -158,9 +157,9 @@ export class FunctionExec {
    *   own name, or `-1` (the default) for none.
    * @param {boolean} [resultOpt] Whether a call may produce `void` (the
    *   node's `resultOpt`); `true` (the default) for one which may.
-   * @param {?ReadonlyArray<ArgTypeCheck>} [argChecks] Parameter type
-   *   checks in parameter order, or `null` (the default) when no parameter
-   *   has a type annotation.
+   * @param {?ReadonlyArray<ArgTypeCheck>} [argChecks] Argument type checks in
+   *   declaration order, or `null` (the default) when no argument has a type
+   *   annotation.
    */
   constructor(name, argLayout, frameSize, captureSpecs, expr, span,
       selfCaptureSlot = -1, resultOpt = true, argChecks = null) {
@@ -429,7 +428,7 @@ export class FunctionExec {
 
   /**
    * Stores a call's positional, rest, and keyword arguments into `locals`.
-   * Used by the closure for functions with parameter type checks. Keep in sync
+   * Used by the closure for functions with argument type checks. Keep in sync
    * with the inlined binding in `makeFunction`'s unannotated closure above.
    *
    * @param {Array<*>} locals The activation's local slots.
@@ -485,12 +484,12 @@ export class FunctionExec {
   }
 
   /**
-   * Checks each annotated parameter's bound value against its type predicate,
-   * in parameter order, skipping omitted optional parameters (`null`). Runs
+   * Checks each annotated argument's bound value against its type predicate,
+   * in declaration order, skipping omitted optional arguments (`null`). Runs
    * before this function's activation frame is pushed so a failing check is
    * located at the call site, like an argument-count or keyword error.
    *
-   * @param {ExecFrame} callFrame The activation frame with bound parameters.
+   * @param {ExecFrame} callFrame The activation frame with bound arguments.
    */
   #checkArgs(callFrame) {
     const checks = /** @type {ReadonlyArray<ArgTypeCheck>} */ (
@@ -502,7 +501,7 @@ export class FunctionExec {
       const value = locals[check.slot];
 
       if (value === null) {
-        // An omitted optional parameter is not checked.
+        // An omitted optional argument is not checked.
         continue;
       }
 
@@ -552,16 +551,16 @@ export class FunctionExec {
 
   /**
    * Stores a call's keyword arguments into `locals`: each named keyword
-   * parameter to the keyword argument of its keyword (or `null` for an omitted
-   * optional one), and the keyword rest parameter, if named, to a record of the
-   * keyword arguments no keyword parameter takes.
+   * argument declaration to the value passed under its keyword (or `null` for
+   * an omitted optional one), and the keyword rest argument, if named, to a
+   * record of the keyword arguments not otherwise declared.
    *
    * @param {Array<*>} locals The activation's local slots.
    * @param {ReadonlyMap<string, BaseFabricValue>} given The keyword
-   *   arguments, which the function has checked.
-   * @param {ReadonlyArray<KeywordArgSpec>} keywords The keyword parameters
-   *   (with `slot: -1` for placeholders).
-   * @param {number} keywordRestSlot The keyword rest parameter's local slot,
+   *   arguments passed, which the function has checked.
+   * @param {ReadonlyArray<KeywordArgSpec>} keywords The declared keyword
+   *   arguments (with `slot: -1` for placeholders).
+   * @param {number} keywordRestSlot The keyword rest argument's local slot,
    *   or `-1` for none or a placeholder.
    */
   static #bindKeywords(locals, given, keywords, keywordRestSlot) {
@@ -576,7 +575,7 @@ export class FunctionExec {
     }
 
     if (keywordRestSlot >= 0) {
-      // The keyword arguments no keyword parameter takes, as a record.
+      // The keyword arguments not declared individually, as a record.
       const others = [];
 
       for (const [key, value] of given) {

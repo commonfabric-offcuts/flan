@@ -86,10 +86,10 @@ and its result is `true` if `a` produced a value, or `false` if it
 produced [none](./evaluation.md#producing-void), the value itself being
 discarded. It is
 a test of presence where a [`void` wrangler](#the-void-wrangler) would not
-do, as for an optional parameter whose being given matters, not only its
+do, as for an optional argument whose being given matters, not only its
 value (`if (x?) { ... }`). The `?` asks its question after what it asks
 about; a `?` *before* a name marks one that may be `void`, as an
-[optional parameter](./functions.md#functions) (`fn (?x)`) is.
+[optional argument](./functions.md#functions) (`fn (?x)`) is.
 
 * What `a?` is made of is on [desugaring](./desugaring.md#forms-of-void).
 * An error in `a` is an error of the whole expression, as anywhere, and so

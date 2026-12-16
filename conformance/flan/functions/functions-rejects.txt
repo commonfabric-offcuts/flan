@@ -9,7 +9,7 @@
 
 #
 # A call with the wrong number of arguments names the function, if it has a
-# name. A function with a rest parameter takes at least as many as its
+# name. A function with a rest argument takes at least as many as its
 # required ones.
 #
 
@@ -46,7 +46,8 @@ program:1:13-18: Index must be an `Int`; got a value of class `Symbol`.
 exit 1
 
 #
-# Parameters: no two the same, none a reserved word, and a rest parameter
+# Argument declarations: no two the same, none a reserved word, and a rest
+# argument
 # only last.
 #
 
@@ -67,7 +68,7 @@ exit 2
 $ fvi --no-read 'fn (...a, b) => 1'
 --
 stderr:
-program:1:11: Unexpected token `b`; expected a keyword parameter or `)`.
+program:1:11: Unexpected token `b`; expected a keyword argument or `)`.
 --
 exit 2
 
@@ -135,9 +136,9 @@ program:1:65-79: Cannot return: its function call has finished.
 exit 1
 
 #
-# A function with optional parameters and no rest parameter takes a range
-# of counts: `<least> or <most>` with one optional parameter,
-# `<least> through <most>` with more. With a rest parameter, it takes at
+# A function with optional arguments and no rest argument takes a range
+# of counts: `<least> or <most>` with one optional argument,
+# `<least> through <most>` with more. With a rest argument, it takes at
 # least its required ones.
 #
 
@@ -170,7 +171,7 @@ program:1:1-26: Function `g` takes at least 1 argument; got 0.
 exit 1
 
 #
-# Using an omitted optional parameter where a value is required is the
+# Using an omitted optional argument where a value is required is the
 # `void` error, located at the reference.
 #
 
@@ -189,14 +190,14 @@ program:1:14: Cannot use an expression which produces `void` as a method argumen
 exit 1
 
 #
-# Optional parameters come after the required ones; no name twice; a rest
-# parameter is not optional; and `??` is one token.
+# Optional arguments come after the required ones; no name twice; a rest
+# argument is not optional; and `??` is one token.
 #
 
 $ fvi --no-read 'fn (?a, b) => 1'
 --
 stderr:
-program:1:9: Cannot put the required parameter `b` after an optional one.
+program:1:9: Cannot put the required argument `b` after an optional one.
 --
 exit 2
 

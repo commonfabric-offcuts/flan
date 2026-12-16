@@ -51,9 +51,9 @@ class EmitSignal {
  * A parsed top-level program made ready to run, in any number of
  * environments: what `Vat#prepareTopLevelProgram()` returns. The
  * program's body is a function (see `FlanParser.parseTopLevelProgram()`) of
- * the function to emit its results with and, if it has a second parameter,
- * of the value it runs against (which a placeholder parameter takes and
- * binds to no name); {@link #run} runs it as a call of it would,
+ * the function to emit its results with and, if it declares a second
+ * argument, of the value it runs against (which a placeholder argument takes
+ * and binds to no name); {@link #run} runs it as a call of it would,
  * given a handler for the results, without making a function of it (so
  * that it takes no `iota` sequence number), with the program's imports
  * bound as constants around it.
@@ -81,14 +81,13 @@ export class PreparedTopLevelProgram {
 
   /**
    * @type {boolean} Whether the program runs against a value: whether its
-   * function has a parameter for one, a placeholder included.
+   * function declares an argument for one, a placeholder included.
    */
   #takesItem;
 
   /**
-   * @type {?string} The name of the parameter for the value the program
-   * runs against, or `null` if it has none or the parameter is a
-   * placeholder.
+   * @type {?string} The name of the argument for the value the program runs
+   * against, or `null` if it has none or the argument is a placeholder.
    */
   #item;
 
@@ -97,10 +96,10 @@ export class PreparedTopLevelProgram {
    * calling this directly.
    *
    * @param {Program} program The program: a `Program` whose body is a
-   *   `Function` whose parameters are one or two `required` ones, the first
-   *   named `Function.EMIT_NAME`.
-   * @param {Translator} translator What translates it, with the parameters
-   *   of evaluation it is prepared with.
+   *   `Function` declaring one or two `required` arguments, the first named
+   *   `Function.EMIT_NAME`.
+   * @param {Translator} translator What translates it, with the options of
+   *   evaluation it is prepared with.
    */
   constructor(program, translator) {
     const func     = (program?.kind === 'program') ? program.body : null;
@@ -144,7 +143,7 @@ export class PreparedTopLevelProgram {
   /**
    * @returns {boolean} Whether the program runs against a value, which a
    * run must then be given, whether it binds it to a name or, with a
-   * placeholder parameter, to none.
+   * placeholder argument, to none.
    */
   get takesItem() {
     return this.#takesItem;

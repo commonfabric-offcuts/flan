@@ -266,10 +266,10 @@ describe('getters and operators\' methods, named by strings', () => {
   });
 
   test.each([
-    ['a getter with a parameter', 'public "get q"(z) => z', /getter/],
+    ['a getter with an argument', 'public "get q"(z) => z', /getter/],
     ['a class\'s own method', 'public "op new"() => 1', /class's own/],
     ['an unknown operator', 'public "op foo"() => 1', /no operator/],
-    ['a wrong count', 'public "op *"() => 1', /these parameters/],
+    ['a wrong count', 'public "op *"() => 1', /these arguments/],
     ['a quoted helper', 'fn "h"() => 1', /expected an identifier/]
   ])('rejects %s', (label_unused, member, message) => {
     expect(() => FlanParser.parseBlock(`class C { ${member} }`))
@@ -290,7 +290,7 @@ describe('class statements, parsed', () => {
     expect(node.instanceVars[2].opt).toBe(true);
     expect(node.instanceVars[3].expr).toBeUndefined();
 
-    // The parameters named like instance variables are renamed, and assign
+    // The arguments named like instance variables are renamed, and assign
     // them first; then the initializer assigns its variable; both at the
     // start of the constructor's body, before the body of the class's
     // `constructor`.
@@ -354,7 +354,7 @@ describe('initializers, in text', () => {
       .toStrictEqual([8n, 4n]);
   });
 
-  test('may use a name a nested function\'s parameter shadows', () => {
+  test('may use a name a nested function\'s argument shadows', () => {
     expect(runJs(
       'class P { const b; const a = (fn (b) => b)(5); constructor(b) {}; '
       + 'public both() => [a, b] }; => new P(1).both()'))
@@ -1026,7 +1026,7 @@ describe('functions\' names', () => {
       .toBe(true);
   });
 
-  test('a parameter of the same name hides', () => {
+  test('an argument of the same name hides', () => {
     expect(runJs('fn f(f) => f; => f(3)')).toBe(3n);
   });
 });
@@ -1296,7 +1296,7 @@ describe('member classes', () => {
     ['class O { class I { static const i = new I() }; const k = 1 }',
       /Cannot use member class `I` before every instance variable is assigned/],
     ['class O { class I { public f() => y }; constructor(y) {} }',
-      /Cannot use `y` in member class `I`: the constructor has a parameter/],
+      /Cannot use `y` in member class `I`: the constructor declares an argument/],
     ['class O { class I {}; constructor(I) {} }',
       /Cannot declare `I` in the constructor: it is a member class's name/]
   ])('reject `%s`', (text, message) => {

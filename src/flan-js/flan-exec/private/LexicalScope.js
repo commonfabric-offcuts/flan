@@ -150,7 +150,7 @@ export class LexicalScope {
 
   /**
    * Allocates an unnamed local slot in this boundary without binding any name
-   * in scope (used for a typed placeholder parameter whose argument is checked
+   * in scope (used for a typed placeholder argument whose value is checked
    * on entry but never readable by the body).
    *
    * @returns {number} The allocated local slot index.
@@ -273,9 +273,9 @@ export class LexicalScope {
   /**
    * Resolves `name` in the scope enclosing this closure boundary (bypassing
    * this boundary's own locals and lazy self-name), recording a flat capture
-   * in this boundary if needed. Used for parameter type annotations, which
-   * resolve in the scope around the function rather than among its
-   * parameters.
+   * in this boundary if needed. Used for argument type annotations, which
+   * resolve in the scope around the function rather than among its declared
+   * arguments.
    *
    * @param {string} name The name.
    * @returns {SlotRef} How to access the binding at run time from this

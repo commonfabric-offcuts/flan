@@ -102,7 +102,7 @@ rules together:
 * **A `{` is a block.** A `{` after the word and what goes with it
   (<code>if (<i>test</i>)</code>, `else`, <code>block <i>name</i></code>,
   <code>while (<i>condition</i>)</code>, <code>fn
-  <i>name</i>(<i>params</i>)</code>, `try`, <code>catch (<i>name</i>)</code>,
+  <i>name</i>(<i>args</i>)</code>, `try`, <code>catch (<i>name</i>)</code>,
   `finally`) always begins a block, never a record (and after `throw`, a `{`
   always begins the braced form of
   [`throw`](./try-and-throw.md#errors-as-values-try-and-throw)): `if (c) {}` is
@@ -207,7 +207,7 @@ parentheses; a `{` there begins a record or a block expression (`break k
 
 **Block names and variables.** So that a `break` followed by a name always
 reads one way, a name may not be both a `block`'s and a variable's (declared
-by a statement, or a parameter, function name, class name, or catch name)
+by a statement, or an argument, function name, class name, or catch name)
 where both are in scope: whichever is declared second is a syntax error
 (``Cannot use `<name>` as both a block's name and a variable's name where
 both are in scope.``). So a misspelled block name after `break` is a loop's
@@ -219,7 +219,7 @@ of the block's breaker, which is bound under the name <code>break
 is not an identifier, so the plain _name_ is not bound. `break`, `continue`, and
 `return` are made the same way, with breakers bound under `break break`, `break
 continue`, and `break return`. None of these names is an identifier, so no
-declaration or parameter written with an identifier can take one. A program can
+declaration or argument written with an identifier can take one. A program can
 still name one with `#ident()`, to refer to it or to declare it, and gets the
 result of what it wrote: in a function whose body declares `const #ident("break
 return") = 5`, a later `return` calls `break` on `5`, which is the runtime error
@@ -432,5 +432,5 @@ The syntax errors of blocks and control flow, each with where it is located. See
 * ``Cannot use `<name>` as both a block's name and a variable's name where
   both are in scope.`` -- A [`block`](#named-blocks-and-break) named as a
   variable in scope around it is, or a variable (declared by a statement,
-  or a parameter, function name, class name, class member, or catch name)
+  or an argument, function name, class name, class member, or catch name)
   named as a `block` around it is. Located at the second name.

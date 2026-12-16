@@ -6,7 +6,7 @@
 #
 
 #
-# Forwarding an optional parameter, omitted or given.
+# Forwarding an optional argument, omitted or given.
 #
 
 $ fvi --no-read --write-format=compact 'fn f(a, ?b) => [a, b ?? @none]; fn g(a, ?b) => f(a, ?b); [g(1), g(1, 2)]'

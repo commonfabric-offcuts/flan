@@ -17,7 +17,7 @@ export class FlanAstErrors {
 
   /**
    * A node definition which repeats a name its scope already has: a
-   * `Block`'s `vars` and `funcs`, or a `Function`'s parameters.
+   * `Block`'s `vars` and `funcs`, or a `Function`'s argument declarations.
    *
    * @param {string} path Where.
    * @param {string} name The name.
@@ -234,22 +234,22 @@ export class FlanAstErrors {
   }
 
   /**
-   * A `Function`'s parameter of a kind which may not come after the one
-   * before it.
+   * A `Function`'s argument declaration of a kind which may not come after
+   * the one before it.
    *
-   * @param {string} path Where: the parameter.
+   * @param {string} path Where: the argument declaration.
    * @param {string} kind Its kind.
    * @param {string} prevKind The kind of the one before it.
    * @returns {FlanAstError} The error.
    */
   static argOrder(path, kind, prevKind) {
     return FlanAstErrors.#error(path,
-      `Cannot put a parameter of kind \`@${kind}\` after one of kind `
+      `Cannot put an argument of kind \`@${kind}\` after one of kind `
       + `\`@${prevKind}\`.`);
   }
 
   /**
-   * A `Function` with two keyword parameters of one keyword.
+   * A `Function` declaring two keyword arguments of one keyword.
    *
    * @param {string} path Where: the second.
    * @param {string} key The keyword.
@@ -257,7 +257,7 @@ export class FlanAstErrors {
    */
   static argKeyTwice(path, key) {
     return FlanAstErrors.#error(path,
-      `Cannot declare the keyword parameter \`${key}\` twice.`);
+      `Cannot declare the keyword argument \`${key}\` twice.`);
   }
 
   /**

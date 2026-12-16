@@ -48,7 +48,7 @@ import { VoidWrangler } from '#x/VoidWrangler';
  *   Want
  * What may stand at a place in a tree: any node (at the root alone); an
  * expression; an expression or a `VarSet` (a block's statement); a
- * `VarDef`; a `VarRef` (a parameter's type); a `Function` with a `name` (a
+ * `VarDef`; a `VarRef` (an argument's type); a `Function` with a `name` (a
  * class's method or helper); a `Function` with no name (a class's
  * constructor); a named `Function` or a `Class` (a block's `funcs`); an
  * `Import` (a program's `imports`); a `Program` (the root of a program to
@@ -121,8 +121,8 @@ export class AstReader {
   static #TAG_REGEX = /^core[.]flan[.]ast[.]([^.@]*)@(.*)$/;
 
   /**
-   * @type {ReadonlyMap<string, number>} The kinds of a function's
-   * parameters, each with its rank in the order they must come in (the two
+   * @type {ReadonlyMap<string, number>} The kinds of a function's argument
+   * declarations, each with its rank in the order they must come in (the two
    * keyword kinds being of one rank). As `Function` has them.
    */
   static #KIND_RANKS = new Map([
@@ -131,8 +131,8 @@ export class AstReader {
   ]);
 
   /**
-   * @type {Set<string>} The kinds of parameter of which there may be at most
-   * one.
+   * @type {Set<string>} The kinds of argument declaration of which there may
+   * be at most one.
    */
   static #ONE_ONLY_KINDS = new Set(['rest', 'keywordRest']);
 
@@ -198,9 +198,9 @@ export class AstReader {
   /**
    * Gets the names a program's body declares at the program's top: a
    * block's own declarations (its `vars` and `funcs`); and for a top-level
-   * program's function (whose first parameter is the emit function,
-   * `Function.EMIT_NAME`), its parameters and its body block's. Any other
-   * function's parameters and body are a scope inside the program's.
+   * program's function (whose first argument is the emit function,
+   * `Function.EMIT_NAME`), its arguments and its body block's. Any other
+   * function's arguments and body are a scope inside the program's.
    *
    * @param {FlanNode} body The program's body.
    * @returns {Array<string>} The names.
@@ -503,7 +503,7 @@ export class AstReader {
    *
    * @param {BaseFabricValue} value The field's value.
    * @param {?Array<string|number>} path Where.
-   * @returns {Array<Arg>} The parameters.
+   * @returns {Array<Arg>} The argument declarations.
    */
   static #args(value, path) {
     /** @type {Array<Arg>} */
@@ -890,7 +890,7 @@ export class AstReader {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(
               AstReader.#step(at('staticConstructor'), 'args')),
-            'an empty `array` (a static constructor has no parameters)',
+            'an empty `array` (a static constructor has no arguments)',
             AstReader.#got(/** @type {*} */ (
               /** @type {*} */ (req('staticConstructor'))
                 .payload.getElseNull('args'))));
@@ -964,7 +964,7 @@ export class AstReader {
             'key');
         } else if (!isKeyword && (get('key') !== null)) {
           throw FlanAstErrors.fieldForm(FlanAstErrors.pathText(at('key')),
-            'no `key` (only a keyword parameter has one)',
+            'no `key` (only a keyword argument has one)',
             AstReader.#got(req('key')));
         }
 
@@ -1081,7 +1081,7 @@ export class AstReader {
         if ((catchArg !== null) && (catchArg.type !== null)) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(AstReader.#step(at('catchArg'), 'type')),
-            'no such field (a `catch` parameter has no type)',
+            'no such field (a `catch` argument has no type)',
             AstReader.#got(/** @type {*} */ (
               /** @type {*} */ (req('catchArg')).payload
                 .getElseNull('type'))));
@@ -1156,7 +1156,7 @@ export class AstReader {
         }
 
         // A name the program declares at its top (its body's own, or the
-        // parameters of a top-level program's function) may not be an
+        // arguments of a top-level program's function) may not be an
         // import's, its own or the universal prelude's, as in a program's
         // text: that is "declared twice", not a binding which hides the
         // import.
@@ -1355,7 +1355,7 @@ export class AstReader {
   }
 
   /**
-   * Gets a required field of a parameter record.
+   * Gets a required field of an argument record.
    *
    * @param {FabricRecord} record The record.
    * @param {string} field The field.

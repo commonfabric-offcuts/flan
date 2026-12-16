@@ -71,7 +71,7 @@ export class PreparedExpression {
    *   |Program}
    *   node The expression, an expression node; or the program, a `Program`
    *   whose body is an expression.
-   * @param {Translator} translator What translates it, with the parameters
+   * @param {Translator} translator What translates it, with the options
    *   of evaluation it is prepared with.
    */
   constructor(node, translator) {

@@ -119,7 +119,7 @@ $ fvi --write-format=compact 'const globals = 1; const it = 2; [globals, it]' < 
 #
 # A binding inside a declaration's expression may have the declared name,
 # and hides it there: a function's own name (by which a function bound by a
-# declaration calls itself), a parameter, a declaration in a block. A
+# declaration calls itself), a declared argument, a declaration in a block. A
 # function statement calls itself by its name, and a class statement's code
 # refers to the class by its name.
 #

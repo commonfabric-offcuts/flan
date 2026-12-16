@@ -35,7 +35,7 @@ queries for Flan, following the
 The grammar is aimed at accurate syntax highlighting, bracket matching,
 indentation, and code outlining rather than static validation. Where Flan's
 parser enforces semantic or context-dependent restrictions (such as disallowing
-mixed operator clusters without parentheses, strict parameter ordering, or
+mixed operator clusters without parentheses, strict argument ordering, or
 doc-comment placement rules), the Tree-sitter grammar is intentionally looser so
 valid Flan parses with zero `ERROR` nodes and incomplete code highlights cleanly
 while editing.

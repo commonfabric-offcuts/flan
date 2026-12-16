@@ -42,7 +42,7 @@ const envOf = (vat) => {
   return env;
 };
 
-/** @type {Translator} A translator with the standard parameters. */
+/** @type {Translator} A translator with the standard options. */
 const TRANSLATOR =
   new Translator(ImportSources.CORE);
 

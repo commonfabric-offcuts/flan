@@ -165,7 +165,7 @@ $ flan --eval 'import { Class } from core:base; => [[stdout instanceof Any, stdo
 `.accepts()` and `.assertAccepts()` are the **type-predicate protocol**. A
 class is a type predicate, the first kind there is: whatever stands for a
 type has these two methods, and a value is of the type where its predicate
-accepts it. [Parameter types](../flan/functions.md#parameter-types) check
+accepts it. [Argument types](../flan/functions.md#argument-types) check
 arguments with `.assertAccepts()`, and the manual's fuller [type
 notation](../../development/documentation-guidelines.md#form) is meant to
 grow into the same predicates.

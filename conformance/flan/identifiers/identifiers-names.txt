@@ -15,7 +15,7 @@ $ fvi --no-read --write-format=compact 'fn #ident("a b")() => 1; class #ident("P
 --
 
 #
-# `name`: each kind of parameter, the keyword shorthand among them.
+# `name`: each kind of argument declaration, the keyword shorthand among them.
 #
 
 $ fvi --no-read --write-format=compact 'fn f(#ident("a b"), ?#ident("c d"), ...#ident("r s")) => [#ident("a b"), #ident("c d") ?? @none, #ident("r s")]; f(1)'
@@ -94,7 +94,7 @@ program:1:16: Cannot declare `if`: it is a reserved word.
 exit 2
 
 #
-# `memberName`: a keyword (in a parameter and in an argument) and a public
+# `memberName`: a keyword (declared or passed) and a public
 # method's name, each an identifier, a reserved word included, or a string;
 # and an import's key.
 #

@@ -15,7 +15,7 @@ import { ValuePrinter } from '@this/std-print';
  * environment is its global environment, which binds no names: the program
  * imports what it uses (a program given on the command line, rather than
  * loaded with `--load-from`, has the command-line prelude's imports too,
- * `CommandLinePrelude`), and binds `it`, its parameter, to each value read
+ * `CommandLinePrelude`), and binds `it`, its argument, to each value read
  * (and has no `it` with `--no-read`). The vat's streams print through the
  * run's output, and its exit breaker (`exit`) ends the whole run.
  */
@@ -79,7 +79,7 @@ export class RunEnvironment {
 
   /**
    * @type {string} The name of the variable bound to each value read (the
-   * program's parameter for it), which is also the program when none is
+   * program's argument for it), which is also the program when none is
    * given.
    */
   static ITEM_VARIABLE = 'it';

@@ -78,9 +78,9 @@ exit 1
 
 #
 # The syntax errors: a positional argument after a keyword argument, a
-# keyword given twice, a positional parameter after a keyword parameter, a
-# keyword parameter twice, a name bound twice, a positional parameter after
-# the rest parameter, a reserved word as a keyword, and a compound operand
+# keyword given twice, a positional argument after a keyword argument, a
+# keyword argument declared twice, a name bound twice, a positional argument
+# after the rest argument, a reserved word as a keyword, and a compound operand
 # after `?`.
 #
 
@@ -115,14 +115,14 @@ exit 2
 $ fvi --no-read 'fn f(k: x, a) => x'
 --
 stderr:
-program:1:12: Cannot put the positional parameter `a` after a keyword parameter.
+program:1:12: Cannot put the positional argument `a` after a keyword argument.
 --
 exit 2
 
 $ fvi --no-read 'fn f(k: x, k: y) => x'
 --
 stderr:
-program:1:12: Cannot declare the keyword parameter `k` twice.
+program:1:12: Cannot declare the keyword argument `k` twice.
 --
 exit 2
 
@@ -136,7 +136,7 @@ exit 2
 $ fvi --no-read 'fn f(...xs, a) => a'
 --
 stderr:
-program:1:13: Unexpected token `a`; expected a keyword parameter or `)`.
+program:1:13: Unexpected token `a`; expected a keyword argument or `)`.
 --
 exit 2
 

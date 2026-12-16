@@ -9,35 +9,35 @@ section and the next bind functions with `const` and give some results with
 `return`.
 
 <pre>
-fn <i>name</i>(<i>params</i>) <i>block</i>
-fn <i>name</i>(<i>params</i>) => <i>expression</i>
-fn <i>name</i>(<i>params</i>) => ?<i>operand</i>
+fn <i>name</i>(<i>args</i>) <i>block</i>
+fn <i>name</i>(<i>args</i>) => <i>expression</i>
+fn <i>name</i>(<i>args</i>) => ?<i>operand</i>
 </pre>
 
-The name is optional. The parameters, in parentheses and separated by
-commas, are the **positional** ones: the required ones, each a name; then
-the optional ones, each `?` and a name (`?x`); and then at most one rest
-parameter, `...` and a name. After all of
-those come the **keyword** parameters (see [keyword
+The name is optional. The arguments a function declares, in parentheses and
+separated by commas, are the **positional** ones: the required ones, each a
+name; then the optional ones, each `?` and a name (`?x`); and then at most one
+rest argument, `...` and a name. After all of
+those come the **keyword** arguments (see [keyword
 arguments](#keyword-arguments)), in any order: a required one,
 <code><i>keyword</i>: <i>name</i></code>, and an optional one,
 <code><i>keyword</i>: ?<i>name</i></code>, with the shorthands
 <code>:<i>name</i></code> and <code>:?<i>name</i></code> for a keyword which is
 the same as the name it binds. Last of all may come a **keyword rest**
-parameter, <code>...: <i>name</i></code>. A `?` before a name marks what may be
-`void`, here a parameter the call may omit; a `?` after an operand asks whether
+argument, <code>...: <i>name</i></code>. A `?` before a name marks what may be
+`void`, here an argument a call may omit; a `?` after an operand asks whether
 it has a value (see [the `?` operator](./operators.md#the--operator)). No two
-parameters bind the same name, and no two keyword ones have the same
-keyword. The function's name and each name a parameter binds is a
+argument declarations bind the same name, and no two keyword ones have the same
+keyword. The function's name and each name an argument declaration binds is a
 [`name`](./grammar.md#productions), as everywhere a name is declared: an
 identifier which is not a [reserved word](./grammar.md#reserved-words), or
 [<code>#ident("<i>name</i>")</code>](./expressions.md#expressions), which
 may be any name. A keyword is a `memberName`, as after a `.`: an
 identifier, a reserved word included, or a string, which may be any name
-(`fn f("a b": x) => x`). In place of a name, a parameter may have the
-**placeholder** `-` (see [placeholder parameters](#placeholder-parameters)). Any
-parameter (a placeholder included) may be followed by a
-[parameter type](#parameter-types), <code>:: <i>name</i></code>.
+(`fn f("a b": x) => x`). In place of a name, an argument declaration may have
+the **placeholder** `-` (see [placeholder arguments](#placeholder-arguments)).
+Any argument declaration (a placeholder included) may be followed by an
+[argument type](#argument-types), <code>:: <i>name</i></code>.
 A function is a [keyword
 form](./blocks.md#keyword-forms), and its block, or its `=>`, must be on the
 line of its `)` where a line break ends a statement. A body marked with a `?`,
@@ -53,28 +53,28 @@ Evaluating a function expression makes a new
 (taking the next sequence number), whose name is the function's name, if it
 has one. The function closes over the environment the expression is
 evaluated in: a call of it evaluates the block, or the expression after
-`=>`, in a scope inside that environment, in which each required parameter
-is bound to the argument in its place; each optional parameter to the
-argument in its place, if the call gives one, and otherwise to
-[`void`](./evaluation.md#producing-void); the rest parameter, if there is one,
+`=>`, in a scope inside that environment, in which each required argument
+is bound to the value passed in its place; each optional argument to the
+value passed in its place, if the call gives one, and otherwise to
+[`void`](./evaluation.md#producing-void); the rest argument, if there is one,
 to an array
-of the positional arguments after those (empty if there are none); and each
-keyword parameter to the keyword argument of its keyword, an optional one
-to `void` if the call gives none; and the keyword rest parameter, if there
-is one, to a record of the keyword arguments no keyword parameter takes
+of the positional arguments passed after those (empty if there are none); each
+keyword argument to the value passed under its keyword, an optional one
+to `void` if the call gives none; and the keyword rest argument, if there
+is one, to a record of the keyword arguments not otherwise declared
 (empty if there are none). The call produces
 what the block produces (its `=>` value, or `void` without one), or what
-the expression produces. A call with fewer arguments than there are required
-parameters, or, with no rest parameter, more than there are required and
-optional ones together, is a runtime error, as is a call which gives a
-keyword argument the function has no parameter for (unless it has a
-keyword rest parameter, which takes any keyword), or leaves out one which
-a required keyword parameter takes. A named function is bound to its
+the expression produces. A call with fewer arguments than the function
+requires, or, with no rest argument, more than its required and
+optional arguments together, is a runtime error, as is a call which passes a
+keyword argument the function does not declare (unless it has a
+keyword rest argument, which takes any keyword), or leaves out a
+required keyword argument. A named function is bound to its
 own name in that scope too, so that it can call itself; the name is bound
 nowhere else, unless the function is a [function
 statement](#function-statements).
 
-An omitted optional parameter is bound, so referring to it is no unbound
+An omitted optional argument is bound, so referring to it is no unbound
 variable, but the reference produces `void`, which is an error where a
 value is required, as for any expression which produces `void`. A
 [`void` wrangler](./operators.md#the-void-wrangler) gives it a default (`x ??
@@ -112,36 +112,36 @@ greet()'
 program:7:1-7: Function takes 1 or 2 arguments; got 0.
 ```
 
-## Placeholder parameters
+## Placeholder arguments
 
-A parameter written with the **placeholder** `-` in place of its name
-takes what a parameter of its form takes, and binds nothing, so nothing can
-read it:
+An argument declared with the **placeholder** `-` in place of its name
+takes what an argument declaration of its form takes, and binds nothing, so
+nothing can read it:
 
-* `-`, a required parameter, any number of times (`fn (-, -, z) => z`);
-* `?-`, an optional parameter, which the call may give or leave out;
-* `...-`, the rest parameter, which takes and ignores the positional
-  arguments after the others;
-* <code><i>keyword</i>: -</code>, a keyword parameter, whose keyword the call
-  must give, and <code><i>keyword</i>: ?-</code>, an optional one, whose
-  keyword the call may give or leave out;
-* `...: -` (or `...:-`), the keyword rest parameter, which takes and ignores
-  the keywords no other keyword parameter takes.
+* `-`, a required argument, any number of times (`fn (-, -, z) => z`);
+* `?-`, an optional argument, which a call may pass or leave out;
+* `...-`, the rest argument, which takes and ignores the positional
+  arguments passed after the others;
+* <code><i>keyword</i>: -</code>, a keyword argument, whose keyword a call
+  must pass, and <code><i>keyword</i>: ?-</code>, an optional one, whose
+  keyword a call may pass or leave out;
+* `...: -` (or `...:-`), the keyword rest argument, which takes and ignores
+  the keywords not otherwise declared.
 
 A placeholder is not marked `unused` (it binds nothing to be unused) and has no
-doc comment; it may still carry a [parameter type](#parameter-types) (`- ::
-Int`, `k: ?- :: String`), checking the argument without binding it. The
-shorthand `:-` (or `:?-`) is no keyword parameter, since it names no keyword.
-`-` is a placeholder only in a list of parameters: a
+doc comment; it may still carry an [argument type](#argument-types) (`- ::
+Int`, `k: ?- :: String`), checking the value passed without binding it. The
+shorthand `:-` (or `:?-`) is no keyword argument declaration, since it names no
+keyword. `-` is a placeholder only in an argument list a function declares: a
 `catch`, which binds a name or none (`catch { ... }`), has none, and an
-argument (`f(-, x)`) is no placeholder.
+argument passed in a call (`f(-, x)`) is no placeholder.
 
-The placeholder is how a function expression says that it does not read a
-parameter its caller passes it, such as the index or key that `forEach`,
-`map`, and `filter` pass with each element; a named parameter which nothing
+The placeholder is how a function expression says that it does not read an
+argument its caller passes it, such as the index or key that `forEach`,
+`map`, and `filter` pass with each element; a named argument which nothing
 reads is an error (see [unused bindings](./declarations.md#unused-bindings)).
-A function statement, a method, or a constructor, whose parameters' names
-document what it takes, marks such a parameter `unused` instead (see the
+A function statement, a method, or a constructor, whose argument names
+document what it takes, marks such an argument `unused` instead (see the
 [style guide](./style.md)).
 
 ```console
@@ -165,13 +165,13 @@ program:10:1-8: Function requires the keyword argument `key`.
 
 ## Keyword arguments
 
-A call's arguments are its **positional** arguments, matched to the
-positional parameters by place, then its **keyword** arguments, each named
-by a keyword and matched to the keyword parameter of that keyword:
+A call passes its **positional** arguments, matched to the declared
+positional arguments by place, then its **keyword** arguments, each named
+by a keyword and matched to the keyword argument declared for that keyword:
 <code><i>keyword</i>: <i>expression</i></code>, or <code><i>keyword</i>:
 ?<i>operand</i></code>, which leaves the keyword argument out where the operand
 produces `void` (as an [optional argument](./expressions.md#expressions) leaves
-out a positional one). A keyword is written as a keyword parameter's is, an
+out a positional one). A keyword is written as in a declaration, an
 identifier or a string (`f("a b": 1)`). <code>:<i>name</i></code> and
 <code>:?<i>name</i></code>
 are shorthands for <code><i>name</i>: <i>name</i></code> and <code><i>name</i>:
@@ -221,9 +221,9 @@ once that way is no error: as in a [record literal](../data-model/record.md), a
 later one replaces an earlier one. A value which is not a record is converted to
 one by [`as`](./operators.md#spreads-and-as), as a record literal's spread is,
 and one
-which does not convert is a runtime error. A keyword rest parameter and
+which does not convert is a runtime error. A keyword rest argument and
 a keyword spread together let a function pass on the keyword arguments it
-does not take itself:
+does not declare itself:
 
 ```console
 $ fvi --no-read --write-format=compact 'const opts = fn (x, ...: more) => [x, more]
@@ -300,10 +300,10 @@ $ flan --eval 'while (true) { const stop = fn () { break @done }; stop() }'
 program:1:37: Cannot use `break` here: no loop encloses it in this function.
 ```
 
-## Parameter types
+## Argument types
 
-Any parameter of a function, method, or constructor (a
-[placeholder](#placeholder-parameters) included) may carry a **parameter
+Any argument a function, method, or constructor declares (a
+[placeholder](#placeholder-arguments) included) may carry an **argument
 type**: `::` followed by a `name`, which names a
 [type predicate](../runtime/class.md#methods) (any class, or any value
 with an `.assertAccepts()` method).
@@ -314,26 +314,26 @@ fn g(from: ?start :: Int, :?label :: String, ...: opts :: Record) { ... }
 fn h(- :: Int, ?- :: String, k: - :: Int) { ... }
 </pre>
 
-Each parameter kind takes a parameter type after its name or placeholder:
-positional (`x :: Int`, `?x :: Int`, `unused x :: Int`, `- :: Int`, `?- ::
-Int`), rest (`...xs :: Array`, `...- :: Array`), keyword (`from: start :: Int`,
-`from: ?start :: Int`, `:from :: Int`, `:?from :: Int`, `from: - :: Int`,
-`from: ?- :: Int`), and keyword rest (`...: opts :: Record`, `...: - ::
-Record`). `catch` parameters do not take parameter types.
+Each kind of argument declaration takes an argument type after its name or
+placeholder: positional (`x :: Int`, `?x :: Int`, `unused x :: Int`, `- :: Int`,
+`?- :: Int`), rest (`...xs :: Array`, `...- :: Array`), keyword (`from: start ::
+Int`, `from: ?start :: Int`, `:from :: Int`, `:?from :: Int`, `from: - :: Int`,
+`from: ?- :: Int`), and keyword rest (`...: opts :: Record`, `...: - :: Record`).
+A `catch` variable does not take an argument type.
 
-On each call, after arguments are bound to parameters and before the body runs,
-each argument for an annotated parameter is checked in parameter order by
+On each call, after the passed values are bound and before the body runs,
+each annotated argument is checked in declaration order by
 calling <code><i>Type</i>.assertAccepts(<i>value</i>)</code>. An omitted
 optional argument (`?y`, `?-`, `from: ?start`, `from: ?-`, `:?label`) is
 skipped. A failed check throws whatever `.assertAccepts()` throws (for a class,
 `NotAccepted`, located at the call like an argument-count or missing-keyword
-error). An argument for a parameter marked `unused` or for a placeholder is
+error). An argument marked `unused` or written as a placeholder is
 still checked when it has a type.
 
 The type's name is resolved in the scope around the function, not among the
-function's own parameters or a function expression's own name: in
+function's own arguments or a function expression's own name: in
 `fn f(T, x :: T) { ... }`, `T` after `::` refers to the outer `T`, not the
-parameter `T`, and a mutable outer binding is read on each call. (A function
+argument `T`, and a mutable outer binding is read on each call. (A function
 statement's name is bound in the scope around it.)
 
 ```console
@@ -377,8 +377,8 @@ after it in the statement, and not in parentheses) is a **function
 statement**:
 
 <pre>
-fn <i>name</i>(<i>params</i>) <i>block</i>
-fn <i>name</i>(<i>params</i>) => <i>expression</i>
+fn <i>name</i>(<i>args</i>) <i>block</i>
+fn <i>name</i>(<i>args</i>) => <i>expression</i>
 </pre>
 
 It is not an expression, and yields no result of its own: like a
@@ -447,16 +447,16 @@ program:1:17: Cannot declare `f` twice.
 The syntax errors of functions, each with where it is located. See [syntax
 errors](./errors.md#syntax-errors) for how syntax errors are reported.
 
-* ``Cannot declare the keyword parameter `<keyword>` twice.`` -- A
-  [function](#functions) with two keyword parameters of the same
+* ``Cannot declare the keyword argument `<keyword>` twice.`` -- A
+  [function](#functions) declaring two keyword arguments of the same
   keyword. Located at the second one.
 * ``Cannot give the keyword argument `<keyword>` twice.`` -- A call with two
   [keyword arguments](#keyword-arguments) of the same keyword, each written
   as a name (a computed keyword is no error). Located at the second one; in
   FVAL1's [message](../data-model/message.md#fval1-syntax), whose arguments
   are a call's, at the message's `#`.
-* ``Cannot mark the placeholder parameter `-` `unused` or document it: it
-  binds nothing.`` -- A [placeholder parameter](#placeholder-parameters)
+* ``Cannot mark the placeholder argument `-` `unused` or document it: it
+  binds nothing.`` -- A [placeholder argument](#placeholder-arguments)
   with the word `unused` or a doc comment before it. Located at the first of
   them.
 * ``Cannot put a positional argument after a keyword argument.`` -- A call
@@ -464,16 +464,16 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   argument) after one of its [keyword
   arguments](#keyword-arguments), which come after all the
   positional ones. Located at the positional argument.
-* ``Cannot put the positional parameter `<name>` after a keyword
-  parameter.`` -- A [function](#functions)'s positional
-  parameter after one of its keyword parameters, which come after all the
-  positional ones. Located at the positional parameter's name.
-* ``Cannot put the required parameter `<name>` after an optional one.`` --
-  A [function](#functions)'s required parameter after one of its
-  optional parameters: the optional ones come after all the required ones.
-  Located at the required parameter's name.
-* ``Cannot use `<word>` as a name: it is a reserved word.`` -- A
-  [parameter type](#parameter-types) whose type name is a
+* ``Cannot put the positional argument `<name>` after a keyword
+  argument.`` -- A [function](#functions)'s positional
+  argument declared after one of its keyword arguments, which come after all
+  the positional ones. Located at the positional argument's name.
+* ``Cannot put the required argument `<name>` after an optional one.`` --
+  A [function](#functions)'s required argument declared after one of its
+  optional arguments: the optional ones come after all the required ones.
+  Located at the required argument's name.
+* ``Cannot use `<word>` as a name: it is a reserved word.`` -- An
+  [argument type](#argument-types) whose type name is a
   [reserved word](./grammar.md#reserved-words) (`fn f(x :: this)`). Located at
   the word.
 * ``Cannot use `return` outside a function.`` -- A `return` with no

@@ -248,7 +248,7 @@ describe('flat closures', () => {
       /** @type {*} */ (fn).call([], null)).value).toBe(7n);
   });
 
-  test('handles placeholder parameters without binding or shifting slots', () => {
+  test('handles placeholder arguments without binding or shifting slots', () => {
     const result = run(`
       const f = fn (-, x, ...-) => fn () => x
       const g = fn (-, ?-, ?y, ...-) => fn () => y ?? 99
@@ -274,7 +274,7 @@ describe('flat closures', () => {
       .toStrictEqual([2n, 7n, 99n, 5n, 0n, 2n, false, 11n, 22n, 33n]);
   });
 
-  test('handles a top-level program with a placeholder item parameter', () => {
+  test('handles a top-level program with a placeholder item argument', () => {
     const vat      = new Vat(ImportSources.CORE);
     const program  = Program.of([],
       FunctionNode.of(null,

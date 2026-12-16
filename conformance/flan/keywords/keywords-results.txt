@@ -1,11 +1,11 @@
 #
-# Keyword arguments: a function's keyword parameters, after its positional
-# ones, and a call's keyword arguments, after its positional ones, matched by
-# keyword rather than by place.
+# Keyword arguments: the keyword arguments a function declares, after its
+# positional ones, and the keyword arguments a call passes, after its
+# positional ones, matched by keyword rather than by place.
 #
 
 #
-# A required keyword parameter, `<keyword>: <name>`, and an optional one,
+# A required keyword argument, `<keyword>: <name>`, and an optional one,
 # `<keyword>: ?<name>`, which binds `void` when the call leaves it out.
 # Keyword arguments come in any order among themselves.
 #
@@ -17,7 +17,7 @@ $ fvi --no-read --write-format=compact 'fn foo(a, ?b, ?c, reqKey: key1, optKey: 
 --
 
 #
-# The shorthands `:<name>` and `:?<name>`, in parameters and in arguments,
+# The shorthands `:<name>` and `:?<name>`, in both declarations and calls,
 # for a keyword which is the same as the name: `:a` is `a: a`, and `:?b` is
 # `b: ?b`.
 #
@@ -52,7 +52,7 @@ $ fvi --no-read --write-format=compact 'const r = { a: 1 }; fn f(k: ?v) => v ?? 
 --
 
 #
-# Keyword parameters may follow a rest parameter, which collects only the
+# Keyword arguments may follow a rest argument, which collects only the
 # positional arguments.
 #
 
@@ -73,9 +73,9 @@ $ fvi --no-read --write-format=compact 'let log = []; fn note(x) { log = [...log
 --
 
 #
-# A function with no keyword parameters, called with no keyword arguments,
-# is as before; a call with every keyword argument left out is one with
-# none.
+# A function declaring no keyword arguments, called with no keyword
+# arguments, is as before; a call with every keyword argument left out is
+# one with none.
 #
 
 $ fvi --no-read --write-format=compact 'fn f(a) => a; f(1); f(1, k: ?void)'

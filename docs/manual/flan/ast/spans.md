@@ -42,9 +42,9 @@ text. An
 expression in parentheses is its inner expression's node, whose span is the
 inner text, without the parentheses; a `Call` applied to it starts at its
 `(`. A [declaration](./VarDefAst.md) starts at the word `const` or `let`, and an
-[assignment](./VarSetAst.md) at its variable's name. A
-[parameter](./ArgAst.md) covers its whole form (`?x`, `...xs`, `k: ?v`, `:k`,
-`...: kws`), and a catch name its name; a class's
+[assignment](./VarSetAst.md) at its variable's name. An
+[argument declaration](./ArgAst.md) covers its whole form (`?x`, `...xs`,
+`k: ?v`, `:k`, `...: kws`), and a catch name its name; a class's
 [variable](./ClassVarAst.md) covers its declaration (`static let ?n = 0`),
 as its initializer's assignment does, and a member class's slot the member
 class statement. None of these covers the word `unused` before it, nor does
@@ -58,7 +58,7 @@ A span is optional, and so is each of its fields. Parsing gives every node a
 span with `start` and `length` (but for a node with no text of its own: an
 `Intrinsics` node, a call's message as above, and the call of `array` or
 `record` with no arguments that an array or record literal starting with a
-spread or a `delete` entry starts from, and the parameters a desugaring
+spread or a `delete` entry starts from, and the arguments a desugaring
 makes, such as those of a class's constructor when it has none written),
 and gives the root the source's path, if it has one. Two ASTs that differ only
 in their spans, or only in where their paths are written, are different values;

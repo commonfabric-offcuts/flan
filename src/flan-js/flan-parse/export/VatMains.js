@@ -63,7 +63,7 @@ export class VatMains {
   /**
    * @type {FaceNames} The names the face of a top-level program binds (see
    * {@link #faceOf}), before any is made fresh: identifier-shaped, since
-   * some are parameters, which text names only by an identifier.
+   * some are declared arguments, which text names only by an identifier.
    */
   static #FACE_NAMES = Object.freeze({
     body:       'vatBody',
@@ -192,7 +192,8 @@ export class VatMains {
    * Makes the init function of a program which takes its grant through its
    * free names (a top-level program, or a plain one): a function of the
    * grant, optionally (a record; none is an empty one), which calls a
-   * function whose keyword parameters are the program's free names, in the
+   * function whose declared keyword arguments are the program's free names,
+   * in the
    * order they first appear, and whose keyword rest takes the grant's other
    * keys, with the grant's entries as its keyword arguments. So each free
    * name is bound to the grant's entry of that key, and one the grant lacks
@@ -218,7 +219,7 @@ export class VatMains {
 
   /**
    * Makes the function which binds a program's free names (see {@link
-   * #withGrantOf}): a function whose keyword parameters are the
+   * #withGrantOf}): a function whose declared keyword arguments are the
    * names the program uses free, in the order they first appear, and whose
    * keyword rest takes any other keys, which evaluates what it is given.
    *
@@ -357,7 +358,7 @@ export class VatMains {
    * Makes an anonymous function of the desugaring, with no span (being none
    * of the program's text).
    *
-   * @param {ReadonlyArray<Arg>} argDecls The parameters.
+   * @param {ReadonlyArray<Arg>} argDecls The argument declarations.
    * @param {FlanExpression} expr The expression a call evaluates.
    * @returns {FunctionNode} The function.
    */

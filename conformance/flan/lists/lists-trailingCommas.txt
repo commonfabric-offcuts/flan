@@ -1,9 +1,9 @@
 #
-# No list ends with a `,`: an array, a record, arguments (keyword ones
-# included, in a call, a template hole, and a braced `throw`), parameters
-# (of each kind), and an import's names. Each is the one syntax error,
-# located at the `,`, also where a line break comes between it and the
-# closing delimiter.
+# No list ends with a `,`: an array, a record, arguments passed (keyword
+# ones included, in a call, a template hole, and a braced `throw`),
+# argument declarations (of each kind), and an import's names. Each is the
+# one syntax error, located at the `,`, also where a line break comes
+# between it and the closing delimiter.
 #
 
 $ fvi --no-read '[1, 2,]'

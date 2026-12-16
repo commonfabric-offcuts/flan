@@ -493,7 +493,7 @@ expression statement emits its result, which `fvi` writes as it is
 produced (an expression which produces `void` emits nothing), and a
 [declaration](../flan/declarations.md#const-declarations) or an
 [assignment](../flan/declarations.md#let-declarations-and-assignments) emits
-nothing. The program is a function of the value read, its parameter `it`,
+nothing. The program is a function of the value read, its argument `it`,
 and runs afresh for each value read, so a declaration is
 evaluated once per value and nothing it binds (a `let`'s variable
 included) carries over to the next. A top-level program has no result of
@@ -501,8 +501,8 @@ its own, so a `=>` statement, which ends a
 [block](../flan/blocks.md#blocks), is a syntax error in it.
 Expressions are evaluated in an environment of variable bindings. The
 [global environment](../runtime/README.md#the-global-environment) binds
-none; the program's parameter is `it`, the value that was read (not bound
-with `--no-read`, where the program has no such parameter; see
+none; the program's argument is `it`, the value that was read (not bound
+with `--no-read`, where the program has no such argument; see
 [Reading nothing](#reading-nothing)). One run of `fvi` runs the program
 in one [vat](../runtime/README.md#vats), whatever it reads.
 

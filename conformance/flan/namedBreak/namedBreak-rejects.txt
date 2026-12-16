@@ -123,7 +123,7 @@ exit 2
 #
 # A name may not be both a block's and a variable's where both are in
 # scope: whichever is declared second is the error, located at its name.
-# Declarations of every kind count: `const` and `let`, a parameter, a
+# Declarations of every kind count: `const` and `let`, an argument, a
 # function's or class's name, a catch name, and a variable declared further
 # out, across a function. Apart, the same name is fine (see the results).
 #

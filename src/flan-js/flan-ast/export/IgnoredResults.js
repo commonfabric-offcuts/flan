@@ -81,7 +81,8 @@ import { Loop } from '#x/Loop';
  * Breakers are found by Flan's scoping: a call `#ident("break <name>")
  * .break(...)` refers to the innermost block which binds the breaker
  * `break <name>` around it, in the text, through any functions between them,
- * unless a declaration, a parameter, or an import of that name is nearer.
+ * unless a declaration, a declared argument, or an import of that name is
+ * nearer.
  * A call with no argument (`break`, `continue`, `break <name>`)
  * states no result.
  */
@@ -395,7 +396,8 @@ export class IgnoredResults {
       }
 
       case 'function': {
-        // The parameters and the function's own name hide breakers of those
+        // The declared arguments and the function's own name hide breakers
+        // of those
         // names.
         let inner = scope;
 

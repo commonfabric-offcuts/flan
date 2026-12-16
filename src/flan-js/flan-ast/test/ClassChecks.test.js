@@ -46,7 +46,7 @@ const superOf = (/** @type {Array<*>} */ args) => SuperConstruct.of(
 
 /**
  * Makes a class's instance variables and constructor as the parser does
- * from text: a constructor's parameter named like an instance variable is
+ * from text: a constructor's argument named like an instance variable is
  * renamed, and assigns the variable first thing; then each variable given
  * with an initializer (`expr`) is assigned by it, in order; a constructor
  * which calls no `super(...)` calls `super()` after them; and with no
@@ -126,7 +126,7 @@ describe('ClassChecks.firstOf()', () => {
       .toBeNull();
   });
 
-  test('passes a parameter which is an instance variable', () => {
+  test('passes a constructor argument which is an instance variable', () => {
     expect(messageOf(cls([{ name: 'x' }], ctor([arg('x')], block([])))))
       .toBeNull();
   });
@@ -159,7 +159,7 @@ describe('ClassChecks.firstOf()', () => {
     ['an initializer using a later variable',
       cls([{ name: 'y', expr: ref('x') }, { name: 'x', expr: lit(1) }], null),
       /`x` before it is assigned/],
-    ['an initializer and a parameter alike',
+    ['an initializer and a constructor argument alike',
       cls([{ name: 'x', expr: lit(1) }], ctor([arg('x')], block([]))),
       /`x` twice/],
     ['a variable no constructor assigns, with initializers',
@@ -173,10 +173,10 @@ describe('ClassChecks.firstOf()', () => {
       /like an instance variable/],
     ['a universal method\'s name',
       cls([], null, [named('iota', lit(1))]), /every object has/],
-    ['an optional parameter for a required variable (an assignment with `?`)',
+    ['an optional argument for a required variable (an assignment with `?`)',
       cls([{ name: 'x' }], ctor([arg('x', 'opt')], block([]))),
       /Cannot assign with `\?` to `x`/],
-    ['a parameter named like an instance variable (as only an AST can have)',
+    ['an argument named like an instance variable (as only an AST can have)',
       Class.of('C', [cvar({ name: 'x' })], ctor([arg('x')], block([
         superOf([])])),
       [], [], null, false, null, null, ref('Object')),
@@ -188,7 +188,7 @@ describe('ClassChecks.firstOf()', () => {
     expect(messageOf(root)).toMatch(message);
   });
 
-  // A method with parameters, for the getter and operator rules.
+  // A method with arguments, for the getter and operator rules.
   const method = (/** @type {string} */ name,
       /** @type {Array<*>} */ argDecls) =>
     FunctionNode.of(name, argDecls, lit(1));
@@ -196,23 +196,23 @@ describe('ClassChecks.firstOf()', () => {
   test.each([
     ['a getter', method('get size', [])],
     ['a binary operator\'s method', method('op *', [arg('k')])],
-    ['an optional-parameter binary operator\'s method',
+    ['an optional-argument binary operator\'s method',
       method('op *', [arg('k', 'opt')])],
     ['`op +` as a prefix operator', method('op +', [])],
     ['`op -` as a binary operator', method('op -', [arg('o')])],
     ['`op ~`', method('op ~', [])],
     ['`op !`', method('op !', [])],
     ['`op as`', method('op as', [arg('c')])],
-    ['`op []` with two parameters', method('op []', [arg('a'), arg('b')])],
-    ['`op ()` with a rest parameter', method('op ()', [arg('r', 'rest')])],
+    ['`op []` with two arguments', method('op []', [arg('a'), arg('b')])],
+    ['`op ()` with a rest argument', method('op ()', [arg('r', 'rest')])],
     ['a name which is no identifier', method('a b', [])]
   ])('passes %s', (label_unused, m) => {
     expect(messageOf(cls([], null, [m]))).toBeNull();
   });
 
   test.each([
-    ['a getter with a parameter', method('get size', [arg('z')]),
-      'Cannot define getter `"get size"` with parameters: a getter call '
+    ['a getter with an argument', method('get size', [arg('z')]),
+      'Cannot define getter `"get size"` with arguments: a getter call '
         + 'passes none.'],
     ['a class\'s own `op new`', method('op new', []),
       'Cannot define method `"op new"`: it is a class\'s own method, not an '
@@ -234,20 +234,20 @@ describe('ClassChecks.firstOf()', () => {
       'Cannot define method `"op =="`: every object has a method of that '
         + 'name.'],
     ['a binary operator with none', method('op *', []),
-      'Cannot define method `"op *"` with these parameters: its operator '
+      'Cannot define method `"op *"` with these arguments: its operator '
         + 'passes 1 argument, positionally.'],
     ['a binary operator with a keyword',
       method('op *', [Arg.of('k', 'keyword', { key: 'k' })]),
-      'Cannot define method `"op *"` with these parameters: its operator '
+      'Cannot define method `"op *"` with these arguments: its operator '
         + 'passes 1 argument, positionally.'],
     ['`op ~` with one', method('op ~', [arg('a')]),
-      'Cannot define method `"op ~"` with these parameters: its operator '
+      'Cannot define method `"op ~"` with these arguments: its operator '
         + 'passes none.'],
     ['`op !` with one', method('op !', [arg('a')]),
-      'Cannot define method `"op !"` with these parameters: its operator '
+      'Cannot define method `"op !"` with these arguments: its operator '
         + 'passes none.'],
     ['`op +` with two', method('op +', [arg('a'), arg('b')]),
-      'Cannot define method `"op +"` with these parameters: its operator '
+      'Cannot define method `"op +"` with these arguments: its operator '
         + 'passes none or 1 argument, positionally.']
   ])('finds %s', (label_unused, m, message) => {
     expect(messageOf(cls([], null, [m]))).toBe(message);
@@ -328,11 +328,11 @@ describe('ClassChecks.firstOf(), of static members', () => {
         + 'define for itself calls it.'],
     ['`op as from` with none',
       { staticMethods: [sMethod('op as from', [])] },
-      'Cannot define static method `"op as from"` with these parameters: '
+      'Cannot define static method `"op as from"` with these arguments: '
         + 'its operator passes 1 argument, positionally.'],
-    ['a getter with parameters',
+    ['a getter with arguments',
       { staticMethods: [sMethod('get g', [arg('a')])] },
-      'Cannot define getter `"get g"` with parameters: a getter call passes '
+      'Cannot define getter `"get g"` with arguments: a getter call passes '
         + 'none.'],
     ['a static variable used before its initializer',
       withVars([['a', ref('b')], ['b', lit(1)]]),
@@ -379,7 +379,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
     expect(messageOf(sCls(statics))).toBe(message);
   });
 
-  test('passes `op as from` with one parameter', () => {
+  test('passes `op as from` with one argument', () => {
     expect(messageOf(sCls({
       staticMethods: [sMethod('op as from', [arg('v')])]
     }))).toBeNull();

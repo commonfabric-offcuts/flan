@@ -41,7 +41,8 @@ import { VarRef } from '#x/VarRef';
  * call's target or arguments, or in a `void` wrangler, but for those a block or
  * function inside it binds by Flan's scoping rule (a block's variable
  * definition sees those before it; its functions, and its statements and
- * result, see all of its names; a function's parameters, and its own name, are
+ * result, see all of its names; a function's declared arguments, and its own
+ * name, are
  * bound in its expression; a program's imports are bound in its body),
  * applied to the text alone. Get their names with
  * {@link FreeVariables.of}, or the first occurrence of each, as a variable node
@@ -155,16 +156,17 @@ export class FreeVariables {
       }
 
       case 'function': {
-        // Each parameter's type annotation resolves in the scope around the
-        // function, not among its parameters or a function expression's own
-        // name.
+        // Each argument's type annotation resolves in the scope around the
+        // function, not among its declared arguments or a function
+        // expression's own name.
         for (const a of node.args) {
           if (a.type !== null) {
             this.#add(a.type);
           }
         }
 
-        // The parameters (but for a placeholder, which binds no name), and
+        // The declared arguments (but for a placeholder, which binds no
+        // name), and
         // the function's own name (`(anonymous)` for an anonymous one), are
         // bound in its expression only; a class's member, and a top-level
         // program's function, bind no name of their own there.

@@ -15,7 +15,7 @@ import { VarRef } from '#x/VarRef';
 const keysOf = (node) => [...node.payload.keys()];
 
 describe('Arg', () => {
-  test('holds a parameter, and is its pickle', () => {
+  test('holds an argument declaration, and is its pickle', () => {
     const span = { start: 3, length: 4 };
     const type = VarRef.of('Int');
     const a    = Arg.of('v', 'optKeyword',

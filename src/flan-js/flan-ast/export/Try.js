@@ -18,7 +18,8 @@ import { Arg } from '#x/Arg';
  * through a `try` uncaught. There is a handler or a `finally`, or both.
  * Make one with {@link Try.of}.
  *
- * Its catch name is a parameter of the handler, its `catchArg`, an `Arg`
+ * Its catch name is an argument declaration of the handler, its `catchArg`,
+ * an `Arg`
  * of kind `required` with a name (no placeholder) and no doc comment, which
  * may be marked unused (`catch (unused e)`): bound and, on purpose, never
  * used (see `UnusedBindings`).
@@ -35,7 +36,8 @@ export class Try extends FabricPickle {
   #body;
 
   /**
-   * @type {?Arg} The parameter the caught error is bound to, or `null`.
+   * @type {?Arg} The argument declaration the caught error is bound to, or
+   *   `null`.
    */
   #catchArg;
 
@@ -50,7 +52,8 @@ export class Try extends FabricPickle {
    * directly.
    *
    * @param {FlanExpression} body The body.
-   * @param {?Arg} catchArg The parameter the caught error is bound to,
+   * @param {?Arg} catchArg The argument declaration the caught error is bound
+   *   to,
    *   a `required` one with a name and no doc comment, or `null` for none
    *   (always `null` with no handler).
    * @param {?FlanExpression} handler The handler, or `null` for none.
@@ -114,8 +117,8 @@ export class Try extends FabricPickle {
   }
 
   /**
-   * @returns {?Arg} The parameter the caught error is bound to, or `null`
-   * for none.
+   * @returns {?Arg} The argument declaration the caught error is bound to, or
+   *   `null` for none.
    */
   get catchArg() {
     return this.#catchArg;
@@ -172,7 +175,8 @@ export class Try extends FabricPickle {
    * Makes a pickle.
    *
    * @param {FlanExpression} body The body.
-   * @param {?Arg} catchArg The parameter the caught error is bound to,
+   * @param {?Arg} catchArg The argument declaration the caught error is bound
+   *   to,
    *   or `null` for none.
    * @param {?FlanExpression} handler The handler, or `null` for none.
    * @param {?FlanExpression} [finallyExpr] The `finally` expression, or

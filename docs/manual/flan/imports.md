@@ -29,9 +29,9 @@ a name alone there is the short form, `import { json } from
 core:dataFormats`, and `{ :json }` is a syntax error. Elsewhere, where a
 variable is passed or bound under a key of its own name, the short form is
 `:json` instead: a [record's shorthand
-entry](../data-model/record.md#flan-syntax) (`{ :json }`), a [keyword
-argument](./functions.md#keyword-arguments) (`f(:json)`), and a keyword
-parameter (`fn f(:json)`). And a name alone in a record, `{ json }`, is a
+entry](../data-model/record.md#flan-syntax) (`{ :json }`), and a [keyword
+argument](./functions.md#keyword-arguments), passed (`f(:json)`) or declared
+(`fn f(:json)`). And a name alone in a record, `{ json }`, is a
 syntax error.
 
 A **namespace import** declares its _namespace_, a `name`, as an import
@@ -43,7 +43,7 @@ part of the reference, not a property or a method call, so
 `formats.json.write(...)` calls the method `write` of the source's `json`. The
 namespace's name is written only before a `.` and a name; anywhere else it is no
 value, and a syntax error. A declaration of the same name in a scope inside the
-program's (a function's parameter, say) hides the namespace there, as it would
+program's (a function's argument, say) hides the namespace there, as it would
 any import. (What each reference is made of is on
 [desugaring](./desugaring.md#programs-and-imports).)
 

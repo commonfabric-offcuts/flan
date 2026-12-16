@@ -74,8 +74,8 @@ Text is read as a sequence of **tokens**, and a syntax error is about a token
 ordinary syntax are:
 
 * Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`;
-  and, in a program, `::` (for [parameter
-  types](./functions.md#parameter-types), tried ahead of `:`) and `...`, which
+  and, in a program, `::` (for [argument
+  types](./functions.md#argument-types), tried ahead of `:`) and `...`, which
   begins a [spread entry](./expressions.md#expressions): three dots in a row are
   one `...` token, tried ahead of a `.`, so `....x` is `...` and `.x`, and
   `....5` is `...`, `.`, and `5`. In FVAL1 text there is no `::` or `...`
@@ -264,7 +264,7 @@ _what_ is one of the following, each used in the situation it describes:
     symbol. Also where a [`name`](./grammar.md#productions) is required
     and what is there is neither a word nor `#ident(...)`: after `const`,
     where a [declaration](./declarations.md#const-declarations)'s name is
-    required, among a function's parameters, and in a
+    required, among a function's argument declarations, and in a
     [class](./classes.md)'s body after `fn`, where a helper function's name
     is required.
   * `` `=` `` -- after the name in a declaration.
@@ -333,7 +333,7 @@ _what_ is one of the following, each used in the situation it describes:
   program and in FVAL1 alike: an array (`[1, 2,]`), a record (`{ a: 1, }`),
   a call's arguments, keyword ones included (`f(1,)`,
   `f(k: 1,)`), a template hole's, a braced `throw`'s, a function's
-  parameters (`fn f(a,) => a`), and an import's names
+  argument declarations (`fn f(a,) => a`), and an import's names
   (`import { a, } from core:base`). No list takes a trailing `,`. Located at the
   `,`.
 * `Expected a value; found none.` -- When exactly one value is required and the
@@ -557,7 +557,7 @@ keyword:
 * ``Expected the payload of a `<type>` to be a `record`; got <what>.`` (or
   `` `null` `` for an `Intrinsics`).
 * ``Missing field `<field>` of a `<type>`.`` -- a required field absent,
-  and an `Arg`'s `key` for a keyword parameter.
+  and an `Arg`'s `key` for a keyword argument.
 * ``Unexpected field `<field>` in a `<type>`.`` (or ``in a span.``) -- a
   field the type does not have.
 * <code>Expected <i>form</i>; got <i>what</i>.</code> -- a field whose value is
@@ -565,7 +565,7 @@ keyword:
   field) `` for a flag such as `opt`; an `array` of the nodes it holds;
   `an element (no hole); got a hole.` for a hole in one; a non-empty array
   for a block's `imports`, `vars`, or `funcs`, which are absent when empty;
-  one of the kinds of parameter for an `Arg`'s `kind`; a
+  one of the kinds of argument for an `Arg`'s `kind`; a
   `string` source, <code><i>scheme</i>:<i>path</i></code>, for an `Import`'s
   `source`, and a non-empty array of binding records `{ key, name }` for its
   `bindings` (which a namespace import, one with a `symbol` `namespace`, may
@@ -575,17 +575,17 @@ keyword:
 * ``Cannot declare `<name>` twice.`` -- two of a block's `imports`' names
   (a namespace import's name among them), `vars`, and `funcs` with one
   name, two of an `Import`'s `bindings` with one `name`, or two of a
-  function's parameters; located at the second.
+  function's arguments; located at the second.
 * ``Cannot use namespace `<name>` as a value; name one of its bindings,
   `<name>.<name>`.`` -- a reference, in a `Program`'s `body`, to the name of
   one of its namespace imports, which nothing binds; located at the body.
 * ``Cannot use `class.<name>` outside a class's body.`` -- a class-side
   reference (a `VarRef` of `class`) in a `Program`'s `body` but not in a
   class's code; located at the body.
-* ``Cannot declare the keyword parameter `<key>` twice.`` -- two keyword
-  parameters of one keyword.
-* ``Cannot put a parameter of kind `@<kind>` after one of kind `@<kind>`.``
-  -- a function's parameters out of their order (`required`, `opt`, at most
+* ``Cannot declare the keyword argument `<key>` twice.`` -- two keyword
+  arguments of one keyword.
+* ``Cannot put an argument of kind `@<kind>` after one of kind `@<kind>`.``
+  -- a function's arguments out of their order (`required`, `opt`, at most
   one `rest`, the keyword ones, at most one `keywordRest`).
 * <code>Expected keyword pairs (an even number of elements); got
   <i>count</i>.</code> -- a `Message`'s `keywords` of an odd count of
@@ -959,13 +959,13 @@ A call of a [function](../runtime/function.md) with the wrong number of
 arguments. _name_ is the function's name, and the rest is as for a method: ``
 Function `f` takes 0 arguments; got 1. `` For a function with no name (one a
 function expression made without one), it is `Function takes ...`, with no name.
-For a function with a rest parameter, called with fewer arguments than its
-required ones, it is ``Function `<name>` takes at least <least> argument(s); got
-<actual>.`` For one with optional parameters and no rest parameter, it is
+For a function with a rest argument, called with fewer arguments than it
+requires, it is ``Function `<name>` takes at least <least> argument(s); got
+<actual>.`` For one with optional arguments and no rest argument, it is
 ``Function `<name>` takes <least> or <most> arguments; got <actual>.`` when it
-has one optional parameter, and <code>... takes <i>least</i> through <i>most</i>
-arguments ...</code> when it has more, as `` Function `f` takes 1 through 3
-arguments; got 4. ``
+declares one optional argument, and <code>... takes <i>least</i> through
+<i>most</i> arguments ...</code> when it declares more, as `` Function `f` takes
+1 through 3 arguments; got 4. ``
 
 #### ArgHasHole
 
@@ -1556,9 +1556,9 @@ key :: Symbol }`.
 * ``Method `.<name>()` requires the keyword argument `<key>`.``
 * ``Function `<name>` requires the keyword argument `<key>`.``
 
-A call of a function without the keyword argument one of its required keyword
-parameters takes (`Function requires ...` for a function with no name). Located
-at the call.
+A call of a function without a required keyword argument that the function
+declares (`Function requires ...` for a function with no name). Located at the
+call.
 
 #### KeywordUnknown
 
@@ -1569,9 +1569,9 @@ key :: Symbol }`.
 * ``Function `<name>` takes no keyword argument `<key>`.``
 
 A call of a [function](../runtime/function.md) with a [keyword
-argument](./functions.md#keyword-arguments) it has no keyword parameter for, and
-no keyword rest parameter (`Function takes ...` for a function with no name).
-Located at the call.
+argument](./functions.md#keyword-arguments) the function does not declare, when
+it has no keyword rest argument (`Function takes ...` for a function with no
+name). Located at the call.
 
 #### MethodNotOverridable
 

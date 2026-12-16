@@ -1,7 +1,7 @@
 #
 # Only a `let`'s variable may be assigned, and only where a `let` before
 # the assignment (in its block or one around it) declares it. Anything else
-# is a syntax error: a `const`, a parameter, a function's name, an import
+# is a syntax error: a `const`, an argument, a function's name, an import
 # (the command-line prelude's included), or a name no `let` declares.
 #
 
@@ -15,7 +15,7 @@ exit 1
 $ flan --eval 'fn f(a) { a = 1 }'
 --
 stderr:
-program:1:11: Cannot assign to parameter `a`.
+program:1:11: Cannot assign to argument `a`.
 --
 exit 1
 

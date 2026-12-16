@@ -41,11 +41,11 @@ Each expression statement's value is **emitted**, as the program's result for
 it: `fvi` writes it out. An expression which produces `void` emits nothing. A
 top-level program is a function: of the function it emits its results with, and,
 when it runs against a value (as `fvi` runs it against each value read), of that
-value, its parameter `it`, which the program refers to as it does any variable.
+value, its argument `it`, which the program refers to as it does any variable.
 The statements are its body, a block, and each expression statement in it is a
 call of the emit function (see
 [desugaring](./desugaring.md#programs-and-imports)). The emit function's
-parameter name is `emit result`, which no identifier can write, so a program
+argument name is `emit result`, which no identifier can write, so a program
 refers to it only as `#ident("emit result")`, and then gets the natural result
 of what it does with it: `#ident("emit result")(5)` emits `5`, as the statement
 `5` would. An expression statement which produces `void` emits nothing.

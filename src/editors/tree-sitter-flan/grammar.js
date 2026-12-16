@@ -4,7 +4,7 @@
  * Follows `docs/manual/flan/grammar.md` and `docs/manual/formats/fval1/` as
  * closely as practical for editor syntax highlighting, bracket matching,
  * indentation, and outlining. Where Flan's static grammar enforces semantic
- * restrictions (such as non-mixing operator clusters, parameter ordering, or
+ * restrictions (such as non-mixing operator clusters, argument ordering, or
  * doc-comment placement), this grammar is intentionally looser so valid Flan
  * always parses cleanly without `ERROR` nodes.
  */

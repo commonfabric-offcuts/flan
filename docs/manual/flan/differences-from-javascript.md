@@ -197,13 +197,13 @@ Defined in: [Producing `void`](./evaluation.md#producing-void).
 ### Accepting `void` is marked with `?`
 
 JavaScript's `??` gives a default for `null` and `undefined`, and its
-optional parameters default to `undefined`. In Flan, each place that
+optional arguments default to `undefined`. In Flan, each place that
 accepts `void` is marked: `a ?? b`, the [`void`
 wrangler](./operators.md#the-void-wrangler), yields `b` only where `a`
 produces `void` (so `null ?? 1` is `null`); `x?` tests whether `x` has a
-value; and a `?` before a name or an operand marks an optional parameter
-(`fn (?x)`), argument (`f(?x)`), declaration (`const ?x = ...`), element,
-entry, or result. `x?.y` is not optional chaining: it calls `y` on the
+value; and a `?` before a name or an operand marks an optional argument
+(`fn (?x)` or `f(?x)`), declaration (`const ?x = ...`), element, entry, or
+result. `x?.y` is not optional chaining: it calls `y` on the
 `boolean` that `x?` produces, and is written `(x?).y`.
 
 Why: accepting `void` is an explicit act, written where it is done, as
@@ -345,7 +345,7 @@ Defined in: [Function statements](./functions.md#function-statements),
 
 * A name is declared once per block or program, by `const`, `let`, or a
   function or class statement; an inner block may hide it.
-* Only a `let` variable may be assigned: not a `const`, a parameter, an
+* Only a `let` variable may be assigned: not a `const`, an argument, an
   import, or a function's name.
 * An assignment is a statement, not an expression, so `if (x = 1)` and
   `a = b = c` are syntax errors; and there is no `??=`, `&&=`, or `||=`.
@@ -384,7 +384,7 @@ Defined in: [`const` declarations](./declarations.md#const-declarations).
 JavaScript tools may warn of a variable which is never read. In Flan, a
 binding which is never read is an error, found before the program runs; one
 unused on purpose is marked `unused`
-(`fn onClick(unused event) { count += 1 }`). A parameter which binds
+(`fn onClick(unused event) { count += 1 }`). An argument which binds
 nothing is the placeholder `-`, where JavaScript code conventionally names
 it `_`: `xs.forEach(fn (-, x) { show(x) })`.
 
@@ -545,13 +545,13 @@ Defined in: [Classes](../runtime/class.md), [the instance-test operator
 
 JavaScript and TypeScript name a call's options by passing one plain
 object, `f(x, { unit: "cm" })`, which the function takes apart. Flan has
-keyword arguments and keyword parameters: `f(x, unit: @cm)`, received by
+keyword arguments: `f(x, unit: @cm)`, declared by
 `fn f(x, unit: u)`, with required and optional keywords, and a keyword
-rest parameter and spread for passing them on.
+rest argument and spread for passing them on.
 
 Why: a plain object of options, written out at every call, detracts from
 readability. A keyword argument is part of the call, not a hidden record:
-a call's keywords are checked against the function's parameters, and a
+a call's keywords are checked against the function's declared arguments, and a
 missing required keyword or an unknown one is an error at the call.
 
 Defined in: [Keyword arguments](./functions.md#keyword-arguments).
@@ -559,8 +559,9 @@ Defined in: [Keyword arguments](./functions.md#keyword-arguments).
 ### `:name` is the shorthand for `name: name`
 
 JavaScript's shorthand `{ a }` is `{ a: a }`. Flan's is `:a`, in a record
-(`{ :a, b: 1 }`), a keyword argument (`f(:a)`), and a keyword parameter
-(`fn f(:a)`); `{ a }` is a syntax error which says to write `:a`.
+(`{ :a, b: 1 }`), a keyword argument passed in a call (`f(:a)`), and a
+keyword argument declared by a function (`fn f(:a)`); `{ a }` is a syntax
+error which says to write `:a`.
 
 Why: one shorthand, the same for a record entry and a keyword argument,
 whose `:` shows what it stands for.
@@ -755,10 +756,10 @@ for a whole hierarchy goes in the scope outside the class.
 
 Defined in: [Class initialization](./initialization.md#class-initialization).
 
-### A constructor's parameter can be an instance variable
+### A constructor's argument can be an instance variable
 
-In JavaScript, a constructor assigns each field from its parameters,
-`this.x = x`. In Flan, a constructor parameter named like an instance
+In JavaScript, a constructor assigns each field from its arguments,
+`this.x = x`. In Flan, a constructor argument named like an instance
 variable assigns it, so `constructor(x, y) {}` makes a `Point` of its
 arguments, a form CoffeeScript's `constructor: (@x, @y) ->` and
 TypeScript's parameter properties, `constructor(public x: number)`,
@@ -875,7 +876,7 @@ Defined in: [Templates](./templates.md).
 
 TypeScript writes a type after a `:`, `index: number`. Flan and this manual
 write one after `::`, `index :: Int`. On function, method, and constructor
-parameters, `::` followed by a type predicate name is Flan syntax, checked on
+arguments, `::` followed by a type predicate name is Flan syntax, checked on
 each call; compound types (`|`, `[...Type]`), result types, field types, and
 `type` declarations remain the manual's notation.
 
@@ -883,5 +884,5 @@ Why: `:` is taken. It separates a keyword from its argument and a record
 key from its value, `f(x, unit: @cm)`, so a type written with `:` would
 read as one of those.
 
-Defined in: [Parameter types](./functions.md#parameter-types) and
+Defined in: [Argument types](./functions.md#argument-types) and
 [Documentation guidelines](../../development/documentation-guidelines.md#form).

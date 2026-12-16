@@ -4,7 +4,7 @@ import { FlanParser, VatMains } from '@this/flan-parse';
 
 /**
  * Gets the function an init function which binds a program's free names
- * calls: the one whose keyword parameters they are.
+ * calls: the one whose declared keyword arguments they are.
  *
  * @param {*} init The init function.
  * @returns {*} The function it calls.

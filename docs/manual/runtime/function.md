@@ -18,18 +18,17 @@ a function by having the method `op ()`, which is what a call calls: an
 object without that method cannot be called, and calling one is a
 [runtime error](../flan/errors.md#runtime-error-catalog).
 
-A function takes a fixed number of arguments; or, if it has optional
-parameters, a range of numbers of them, from the count of its required
-parameters through that plus the count of its optional ones; or, if it has a
-rest parameter, at least the count of its required ones. A call with any
+A function takes a fixed number of arguments; or, if it declares optional
+arguments, a range of numbers of them, from the count of its required
+arguments through that plus the count of its optional ones; or, if it declares
+a rest argument, at least the count of its required ones. A call with any
 other number is a runtime error naming the function (or not, for a function
-with no name). A function may also have
-[keyword parameters](../flan/functions.md#keyword-arguments), each taking the
-keyword argument of its keyword, required or optional, and a keyword rest
-parameter, which takes the keyword arguments no keyword parameter does, as a
-record; a call with a keyword argument the function has no keyword parameter
-for (and no keyword rest parameter), or without one a required keyword
-parameter takes, is a runtime error too. What a function accepts as
+with no name). A function may also declare
+[keyword arguments](../flan/functions.md#keyword-arguments), required or
+optional, and a keyword rest argument, which takes the keyword arguments not
+otherwise declared, as a record; a call passing a keyword argument the
+function does not declare (with no keyword rest argument), or leaving out a
+required keyword argument, is a runtime error too. What a function accepts as
 each argument, and what it yields, is the function's own business, stated
 where the function is described. A call may produce
 [`void`](../flan/evaluation.md#producing-void).
@@ -76,7 +75,7 @@ its other methods' are. No value of a data type is one.
 A built-in method which takes something to call (an array's
 [`map`](../data-model/array.md#map), say) takes any callable, and calls it
 as a call does, by its method `op ()`: so a forwarder for a function of
-another vat serves as well as the function itself. Its parameter's type is
+another vat serves as well as the function itself. Its argument's type is
 written `Callable`, which names this description, not a class. An argument
 which is not a callable is the error a call of it raises,
 [`NotCallable`](../flan/errors.md#notcallable), or

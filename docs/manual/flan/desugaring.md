@@ -266,16 +266,16 @@ escapes (see [escaping](./templates.md#escaping)), so that `` `a\n` `` is
   breaker under `break return` around its body, and `return v` is
   `#ident("break return").break(v)`.
 
-## Parameter types
+## Argument types
 
-A [parameter type](./functions.md#parameter-types) stays on its
+An [argument type](./functions.md#argument-types) stays on its
 [`Arg`](./ast/ArgAst.md) node in the AST (it is not rewritten away at parse
-time), and defines what happens on each call after arguments are bound and
-before the body runs: for each annotated parameter in parameter order,
-<code><i>Type</i>.assertAccepts(<i>param</i>)</code> is called, skipping an
-optional parameter when the call omits it (as `if (param?) {
-Type.assertAccepts(param) }` does), with _Type_ looked up in the scope around
-the function rather than among the function's parameters or a function
+time), and defines what happens on each call after passed values are bound and
+before the body runs: for each annotated argument in declaration order,
+<code><i>Type</i>.assertAccepts(<i>arg</i>)</code> is called, skipping an
+optional argument when the call omits it (as `if (arg?) {
+Type.assertAccepts(arg) }` does), with _Type_ looked up in the scope around
+the function rather than among the function's arguments or a function
 expression's own name.
 
 ```scala
@@ -287,7 +287,7 @@ fn f(x, ?y) {
 }
 ```
 
-A failed check throws whatever <code><i>Type</i>.assertAccepts(<i>param</i>)</code>
+A failed check throws whatever <code><i>Type</i>.assertAccepts(<i>arg</i>)</code>
 throws (for a class, `NotAccepted`, located at the call site like an
 argument-count or missing-keyword error); nothing wraps or relabels it.
 
@@ -323,16 +323,16 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   and likewise for `let`. A `let ?x` without an initializer has as its
   initializer an empty block, which produces `void`, so it starts out holding
   `void`, as a local `let ?x` does; so does a `static let ?k`.
-* A parameter of `constructor` named like an instance variable is renamed,
+* An argument of `constructor` named like an instance variable is renamed,
   to a name the text does not write (`arg x` for `x`, or `arg x 2` if
-  the text writes `#ident("arg x")`, and so on; a keyword parameter keeps its
+  the text writes `#ident("arg x")`, and so on; a keyword argument keeps its
   keyword), and the instance variable is assigned from it at
   the start of the constructor's body, before the initializers. So
   `class P { const x; const y = 1; constructor(x) { <i>body</i> } }` has the
-  constructor that this would have, with _p_ standing for `arg x`:
+  constructor that this would have, with _a_ standing for `arg x`:
 
   <pre>
-  constructor(<i>p</i>) { x = <i>p</i>; y = 1; super(); <i>body</i> }
+  constructor(<i>a</i>) { x = <i>a</i>; y = 1; super(); <i>body</i> }
   </pre>
 * A [member class](./classes.md#member-classes) is a slot of each object,
   an instance variable marked `memberClass`, and its making is an
@@ -406,7 +406,7 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
 * A program's [preludes](../runtime/imports.md#the-universal-prelude) are
   imports, the first of its imports.
 * A [top-level program](./programs.md#top-level-programs) is a function
-  whose parameters are the function it emits its results with and, when it
+  whose arguments are the function it emits its results with and, when it
   runs against a value, that value (`fvi`'s `it`), and in which each
   expression statement _expr_ is a call of the emit function with the
   optional argument <code>?<i>expr</i></code>. The [AST
@@ -417,12 +417,12 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   * With a top-level `fn main`, the init function is the body, ending, in
     place of a result, with a call of `main` with the init function's
     arguments, positional and keyword (a call of `op ()` with a rest and a
-    keyword-rest parameter's values, its message made as it runs), which
+    keyword-rest argument's values, its message made as it runs), which
     gives the face.
   * Without one, the init function takes the grant through the program's
     free names: it is <code>fn (?<i>grant</i>) => (fn (:<i>a</i>,
     :<i>b</i>, ...: <i>rest</i>) { <i>body</i> })(...:
-    <i>grant</i> ?? {})</code>, whose keyword parameters are the names the
+    <i>grant</i> ?? {})</code>, whose keyword arguments are the names the
     program uses free, in the order they first appear. The body's result
     is the face.
   * For a top-level program, the init function first takes from the grant

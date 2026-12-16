@@ -1,11 +1,11 @@
 #
-# Parameter type annotations: any parameter (a placeholder included) may be
-# followed by `::` and a bare `name` naming a type predicate (any class, or any
-# value with `.assertAccepts()`). On each call, after arguments are bound and
-# before the body runs, each annotated parameter is checked in parameter order
-# via `T.assertAccepts(value)`, skipping omitted optional parameters. Type names
-# resolve in the scope around the function, not among its own parameters or a
-# function expression's own name.
+# Argument type annotations: any declared argument (a placeholder included) may
+# be followed by `::` and a bare `name` naming a type predicate (any class, or
+# any value with `.assertAccepts()`). On each call, after arguments are bound
+# and before the body runs, each annotated argument is checked in declaration
+# order via `T.assertAccepts(value)`, skipping omitted optional arguments. Type
+# names resolve in the scope around the function, not among its own arguments
+# or a function expression's own name.
 #
 # Style departure: a function expression is bound with `const` where an
 # expression form is what a case shows.
@@ -13,7 +13,7 @@
 
 #
 # Positional (required, optional, unused, rest), keyword (full, optional,
-# shorthand), and keyword rest parameters.
+# shorthand), and keyword rest arguments.
 #
 
 $ fvi --no-read --write-format=compact 'fn f(a :: Int, ?b :: String, ...xs :: Array, from: ?start :: Int, :?label :: String, ...: kws :: Record) => [a, b ?? @none, xs, start ?? @none, label ?? @none, kws]; f(1); f(1, "hi", 2, 3, from: 4, label: "ok", extra: true); f(1, 2)'
@@ -49,7 +49,7 @@ program:1:37-44: The value must be accepted by `Int`; got a value of class `Stri
 exit 1
 
 #
-# An explicit `?void` passed to a typed optional parameter omits it, so its
+# An explicit `?void` passed to a typed optional argument omits it, so its
 # type check is skipped.
 #
 
@@ -67,7 +67,7 @@ $ fvi --no-read --write-format=compact 'fn f(x::Int, :y::String) => [x, y, x :==
 --
 
 #
-# Parameter order: the first failing annotated parameter is checked first,
+# Declaration order: the first failing annotated argument is checked first,
 # throwing `NotAccepted` with `{ predicate, className }`.
 #
 
@@ -78,7 +78,7 @@ $ fvi --no-read --write-format=compact 'fn f(a :: Int, b :: String) => [a, b]; t
 
 #
 # User-defined type predicates: on rest, keyword rest, and positional
-# parameters. Errors thrown by a user predicate's `.assertAccepts()` pass
+# arguments. Errors thrown by a user predicate's `.assertAccepts()` pass
 # through unchanged.
 #
 
@@ -132,17 +132,17 @@ $ fvi --no-read --write-format=compact --load-from=predicates.flan
 --
 
 #
-# Scope resolution: a parameter type resolves in the scope around the function,
-# not among its own parameters or a function expression's own name; a function
+# Scope resolution: an argument type resolves in the scope around the function,
+# not among its own arguments or a function expression's own name; a function
 # statement's name is bound in the scope around it; a mutable outer binding is
 # read on each call; a forward class in a run is visible at call time.
 #
 
-$ fvi --no-read --write-format=compact 'const T = Int; fn f(T, x :: T) => [T, x]; f("param", 42); f("param", "bad")'
-["param",42]
+$ fvi --no-read --write-format=compact 'const T = Int; fn f(T, x :: T) => [T, x]; f("arg", 42); f("arg", "bad")'
+["arg",42]
 --
 stderr:
-program:1:59-75: The value must be accepted by `Int`; got a value of class `String`.
+program:1:57-71: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
@@ -207,8 +207,8 @@ $ fvi --no-read --write-format=compact --load-from=box.flan
 --
 
 #
-# An instance variable used as a constructor parameter's type is an error:
-# instance variables are not yet assigned when constructor parameters are
+# An instance variable used as a constructor argument's type is an error:
+# instance variables are not yet assigned when constructor arguments are
 # checked.
 #
 
@@ -220,7 +220,7 @@ program:1:45: Cannot use instance variable `T` before it is assigned.
 exit 2
 
 #
-# A class from another vat crosses as a forwarder and works as a parameter
+# A class from another vat crosses as a forwarder and works as an argument
 # type via `.assertAccepts()`.
 #
 
@@ -404,7 +404,7 @@ exit 1
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Try@1 { body: #core.flan.ast.Literal@1 { value: 1 }, catchArg: #core.flan.ast.Arg@1 { kind: @required, name: @e, type: #core.flan.ast.VarRef@1 { name: @Error } }, handler: #core.flan.ast.VarRef@1 { name: @e } } }'
 --
 stderr:
-program: At `body.catchArg.type`: Expected no such field (a `catch` parameter has no type); got a value of class `Pickle`.
+program: At `body.catchArg.type`: Expected no such field (a `catch` argument has no type); got a value of class `Pickle`.
 --
 exit 1
 

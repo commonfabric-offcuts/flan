@@ -75,7 +75,7 @@ describe('FabricFunction', () => {
       .toThrow('Function `one` takes 1 argument; got 0.');
   });
 
-  test('with a rest parameter, takes at least its arity', () => {
+  test('with a rest argument, takes at least its arity', () => {
     const func = new FabricFunction(new FabricIota(0n, 'r'), 1,
       (...args) => ((args.length === 1) ? ONE : TWO), true);
 
@@ -86,7 +86,7 @@ describe('FabricFunction', () => {
       .toThrow('Function `r` takes at least 1 argument; got 0.');
   });
 
-  test('without a rest parameter, has `hasRest` false', () => {
+  test('without a rest argument, has `hasRest` false', () => {
     expect(second().hasRest).toBe(false);
   });
 
@@ -113,7 +113,7 @@ describe('FabricFunction', () => {
       .toThrow('Function takes 0 through 3 arguments; got 4.');
   });
 
-  test('with a rest parameter, ignores the optional count for the most', () => {
+  test('with a rest argument, ignores the optional count for the most', () => {
     const func = new FabricFunction(new FabricIota(0n, 'r'), 1, () => ONE,
       true, 1);
 

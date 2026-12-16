@@ -46,7 +46,7 @@ $ fvi --no-read --write-format=compact 'let calls = 0; [].forEach(fn (-, -) { ca
 --
 
 #
-# A function with optional or rest parameters takes the two arguments too.
+# A function with optional or rest arguments takes the two arguments too.
 #
 
 $ fvi --no-read --write-format=compact 'let got = []; [@x].forEach(fn (...args) { got = [...got, args] }); [@y].forEach(fn (i, v, ?extra) { got = [...got, [i, v, extra ?? @none]] }); got'

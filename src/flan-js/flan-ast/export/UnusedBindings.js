@@ -20,7 +20,7 @@ import { VarRef } from '#x/VarRef';
  * }} UnusedBinding
  * A binding which breaks the rule: one never used and not marked `unused`
  * (`unused`), or one marked `unused` which is used (`markedUsed`); `what`,
- * the kind of binding, as an error names it (`variable`, `parameter`,
+ * the kind of binding, as an error names it (`variable`, `argument`,
  * `function`, `class`, `import`, `instance variable`, `static variable`,
  * `member class`, `static member class`, `helper function`, or `static
  * helper function`); `name`, its name; `path`, the steps from the root to
@@ -48,19 +48,19 @@ import { VarRef } from '#x/VarRef';
  * program binds must be read somewhere in its scope, unless its definition
  * is marked `unused`, and a definition so marked must not be. An assignment
  * is no read. The bindings which count are the `const` and `let` declarations,
- * the function and class statements, the parameters, the catch names, the
- * imports (a namespace import counts as read through any reference to it,
+ * the function and class statements, the declared arguments, the catch names,
+ * the imports (a namespace import counts as read through any reference to it,
  * `ns.name`), and a class's private members: its instance and static
  * variables, its member classes, and its helper functions (read by name in
  * its code, or a static one as `class.x` or `C.x`). The rest is no binding
- * of a program's own and does not count: a placeholder parameter (`-`),
+ * of a program's own and does not count: a placeholder argument (`-`),
  * which binds no name; a method, which a message reaches; a function
  * expression's or a class's own name inside its own code, so that a function
- * which only calls itself is unused; a top-level program's parameters, which
+ * which only calls itself is unused; a top-level program's arguments, which
  * its run binds; and the universal prelude's `intrinsics`. A module's
  * exported definitions, and a program's top-level function `main` (which its
  * vat calls), are read by definition. A binding the parser makes up in a
- * desugaring (a constructor's renamed parameter, say) counts as any other
+ * desugaring (a constructor's renamed argument, say) counts as any other
  * does, and is read by the code made with it.
  */
 export class UnusedBindings {
@@ -395,7 +395,7 @@ export class UnusedBindings {
 
     if ((body.kind === 'function')
         && (body.args[0]?.name === Function.EMIT_NAME)) {
-      // A top-level program's function, whose parameters its run binds.
+      // A top-level program's function, whose arguments its run binds.
       this.#walkFunction(body, [...path, 'body'], span, false);
     } else {
       this.#walk(body, [...path, 'body'], span);
@@ -405,21 +405,21 @@ export class UnusedBindings {
   }
 
   /**
-   * Walks a function: its parameters, and its own name if it binds one, are
-   * bound in its expression.
+   * Walks a function: its declared arguments, and its own name if it binds
+   * one, are bound in its expression.
    *
    * @param {*} node The function.
    * @param {ReadonlyArray<string|number>} path Its path.
    * @param {?FlanSpan} outerSpan The nearest span around it.
-   * @param {boolean} argsCount Whether its parameters are bindings which
-   *   count (not a top-level program's, which its run binds).
+   * @param {boolean} argsCount Whether its declared arguments are bindings
+   *   which count (not a top-level program's, which its run binds).
    */
   #walkFunction(node, path, outerSpan, argsCount) {
     const span = node.span ?? outerSpan;
 
-    // Each parameter's type annotation resolves in the scope around the
-    // function, so it reads bindings from that scope, not its parameters or a
-    // function expression's own name.
+    // Each argument's type annotation resolves in the scope around the
+    // function, so it reads bindings from that scope, not its declared
+    // arguments or a function expression's own name.
     for (const [i, a] of node.args.entries()) {
       if (a.type !== null) {
         this.#walk(a.type, [...path, 'args', i, 'type'], a.span ?? span);
@@ -435,7 +435,7 @@ export class UnusedBindings {
     for (const [i, a] of node.args.entries()) {
       // A placeholder binds no name.
       if (a.name !== null) {
-        this.#declare(a.name, argsCount ? 'parameter' : null, a.unused,
+        this.#declare(a.name, argsCount ? 'argument' : null, a.unused,
           [...path, 'args', i], a.span ?? span);
       }
     }

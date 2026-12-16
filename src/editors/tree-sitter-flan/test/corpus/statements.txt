@@ -62,7 +62,7 @@ const x = foo
       arguments: (arguments))))
 
 ==================
-Functions and parameter forms
+Functions and argument declaration forms
 ==================
 
 fn f(a, ?b, unused ...rest, unit: u, :?label, unused ...: more) {
@@ -152,7 +152,7 @@ const r = f(1, ...xs, unit: @cm, :?label, (key): 3, ...: opts)
           (identifier))))))
 
 ==================
-Parameter type annotations
+Argument type annotations
 ==================
 
 fn f(a :: Int, unused ?b :: String, ...xs :: Any, from: ?start :: Int, :?label :: myPred, ...: kws :: #ident("My Rec")) => a

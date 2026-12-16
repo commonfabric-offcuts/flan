@@ -127,7 +127,7 @@ export class Program extends FabricPickle {
     this.#span    = theSpan;
 
     if (body.kind === 'function') {
-      // A top-level program's function, whose parameters its run binds,
+      // A top-level program's function, whose arguments its run binds,
       // binds no name of its own.
       OwnlessFunctions.note(/** @type {*} */ (body));
     }

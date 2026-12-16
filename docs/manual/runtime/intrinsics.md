@@ -22,7 +22,7 @@ has as `intrinsics` without importing it (see below); apart from `iota` and
 for general use. What is for general use is in the
 [`core:` sources](./imports.md#core).
 
-The intrinsics are a **parameter of evaluation**: whatever prepares a
+The intrinsics are an **option of evaluation**: whatever prepares a
 program for evaluation gives them, and every form above calls the ones it
 gives, bound when the program is prepared, never looked up by name. A vat
 which `fvi` or `flan` makes has the **standard set**, the one this page

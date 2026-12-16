@@ -132,7 +132,7 @@ chapter specifies them. The additions:
   programs](./programs.md#top-level-programs)
   section describes; everywhere else, it is whitespace, as in FVAL1.
 * **Doc comments.** A run of three or more `-`, ending its line, opens a
-  doc comment, which documents the file, a declaration, or a parameter, as
+  doc comment, which documents the file, a declaration, or an argument, as
   the [doc comments](./doc-comments.md#doc-comments) section describes. In
   FVAL1, a `-` not before a number is an invalid number.
 * **Declarations.** <code>const <i>name</i> = <i>expression</i></code> is a
@@ -167,10 +167,10 @@ chapter specifies them. The additions:
   [`while`](./blocks.md#while) section describes. The words `while`, `break`,
   and
   `continue` are reserved.
-* **Functions.** <code>fn <i>name</i>(<i>params</i>) <i>block</i></code>, or
+* **Functions.** <code>fn <i>name</i>(<i>args</i>) <i>block</i></code>, or
   <code>=> <i>expression</i></code> in place of the block, is an expression
   whose value is a new function, which a call evaluates the block or expression
-  of with the parameters bound to the arguments, as the
+  of with its declared arguments bound to the values passed, as the
   [functions](./functions.md#functions) section describes: `(fn (x, y) => x +
   y)(1, 2)`. A statement which is a named `fn` and nothing else is a function
   statement, which binds the name, as a `const` does. The word `fn` is reserved.
