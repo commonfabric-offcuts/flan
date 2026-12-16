@@ -22,7 +22,7 @@ const e = try { => f(@x) } catch (e) { => e }
 $ flan --eval "$(cat child.flan caught.flan)"
 [
   #core.problem.IndexNotInt@1 {
-    class: @Symbol
+    className: @Symbol
   },
   @Error,
   [

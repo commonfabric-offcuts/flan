@@ -182,11 +182,11 @@ $ flan --eval "$(cat ended.flan)"
 [
   "The vat has ended: The `cause` of a `throw` must be an `Error`; got a value of class `Int`.",
   #core.problem.ThrowCauseNotError@1 {
-    class: @Int
+    className: @Int
   },
   true,
   #core.problem.ThrowCauseNotError@1 {
-    class: @Int
+    className: @Int
   }
 ]
 --

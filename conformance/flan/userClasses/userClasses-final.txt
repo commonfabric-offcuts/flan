@@ -56,7 +56,7 @@ exit 1
 # It is an error a program may catch, with a problem of its own.
 $ flan --eval 'class A { final public m() => 1 }; => try { => (class extends A { public m() => 2 }) } catch (e) { => e.problem }'
 #core.problem.MethodNotOverridable@1 {
-  class: @"(anonymous)",
+  className: @"(anonymous)",
   name: @m,
   superclass: @A
 }

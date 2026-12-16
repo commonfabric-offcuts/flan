@@ -92,7 +92,7 @@ program:1:14-19: Cannot use `instanceof` with a value of class `OutputStream`: i
 exit 1
 
 $ fvi --no-read --write-format=compact 'try { => 1 instanceof @Int } catch (e) { => e.problem }'
-#core.problem.NotAClass@1{class:@Symbol,operator:@instanceof}
+#core.problem.NotAClass@1{className:@Symbol,operator:@instanceof}
 --
 
 $ fvi --no-read '5."op instanceof from"(1)'

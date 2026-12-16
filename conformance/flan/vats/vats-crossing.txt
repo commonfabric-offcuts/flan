@@ -171,7 +171,7 @@ $ flan --eval "$(cat child.flan read.flan classes.flan)"
   true,
   false,
   #core.problem.NotAClass@1 {
-    class: @Function,
+    className: @Function,
     operator: @instanceof
   }
 ]
@@ -204,7 +204,7 @@ $ flan --eval "$(cat child.flan read.flan accepts.flan)"
   false,
   false,
   #core.problem.NotAccepted@1 {
-    class: @Int,
+    className: @Int,
     predicate: @Point
   },
   "The value must be accepted by `Point`; got a value of class `OutputStream`."

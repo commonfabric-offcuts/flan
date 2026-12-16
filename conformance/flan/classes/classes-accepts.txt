@@ -44,7 +44,7 @@ $ fvi --no-read --write-format=compact --load-from=shapes.flan
 #
 
 $ fvi --no-read --write-format=compact '[Int.assertAccepts(1)?, try { => Int.assertAccepts("a") } catch (e) { => e.problem }, try { => Value.assertAccepts(stdout) } catch (e) { => e.problem }]'
-[false,#core.problem.NotAccepted@1{class:@String,predicate:@Int},#core.problem.NotAccepted@1{class:@OutputStream,predicate:@Value}]
+[false,#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@OutputStream,predicate:@Value}]
 --
 
 $ fvi --no-read 'Int.assertAccepts(1.5)'
