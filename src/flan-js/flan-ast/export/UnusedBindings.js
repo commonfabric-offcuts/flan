@@ -318,7 +318,8 @@ export class UnusedBindings {
       case 'import':
       case 'intrinsics':
       case 'literal':
-      case 'super': {
+      case 'super':
+      case 'voidType': {
         break;
       }
 

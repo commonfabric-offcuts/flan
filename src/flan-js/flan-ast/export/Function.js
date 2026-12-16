@@ -9,6 +9,7 @@ import { Arg } from '#x/Arg';
 
 /** @typedef {import('#x/Call').FlanExpression} FlanExpression */
 /** @typedef {import('#x/VarRef').VarRef} VarRef */
+/** @typedef {import('#x/VoidType').VoidType} VoidType */
 
 /**
  * @typedef {import('#x/Function').Function} FlanFunction This class, by a
@@ -22,12 +23,14 @@ import { Arg } from '#x/Arg';
  * passed for it, in a scope inside that environment, and produces what the
  * function's expression produces there, value or `void`. A named one also
  * binds its own name to itself, in that scope, so that it can call itself.
- * The syntax is `fn <name>?(<args>) (:: <type>)? <block>`, or with `=>
- * <expression>` in place of the block. A call must produce a value, unless
- * the function may produce `void` (`resultOpt`), as one written `=>
- * ?<expression>`, or with a block (whose own result says), may; a function
- * with a `resultType` checks every result against that type predicate and
- * rejects `void`. Make one with {@link Function.of}.
+ * The syntax is `fn <name>?(<args>) (:: (<type>|void))? <block>`, or with
+ * `=> <expression>` in place of the block (for a function without `:: void`).
+ * A call must produce a value, unless the function may produce `void`
+ * (`resultOpt`), as one written `=> ?<expression>`, or with a block (whose
+ * own result says), may; a function with a `VarRef` `resultType` checks every
+ * result against that type predicate and rejects `void`, and one with a
+ * `VoidType` `resultType` always produces `void` (enforced at parse and AST
+ * read time, with no runtime check). Make one with {@link Function.of}.
  *
  * A function statement may carry its doc comment's text, its `doc` (see
  * the manual's Flan page), which the parser keeps only when asked to; so may
@@ -38,9 +41,9 @@ import { Arg } from '#x/Arg';
  * As a value, it is the pickle `core.flan.ast.Function@1 { name?, args,
  * resultType?, expr, doc?, resultOpt?, unused? }`, `resultOpt` and `unused`
  * (`true`) only if so, whose `name` is a `symbol`, whose `args` is an array
- * of `Arg`s, whose `resultType` is a `VarRef`, and whose `doc` is a `string`
- * (see the manual's page on Flan AST types); the getters give the names as
- * strings.
+ * of `Arg`s, whose `resultType` is a `VarRef` or a `VoidType`, and whose `doc`
+ * is a `string` (see the manual's page on Flan AST types); the getters give
+ * the names as strings.
  */
 export class Function extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -56,8 +59,8 @@ export class Function extends FabricPickle {
   #args;
 
   /**
-   * @type {?VarRef} The result type annotation's name reference, or `null`
-   * for none.
+   * @type {?(VarRef|VoidType)} The result type annotation (`VarRef` or
+   * `VoidType`), or `null` for none.
    */
   #resultType;
 
@@ -90,8 +93,8 @@ export class Function extends FabricPickle {
    *   value.
    * @param {boolean} [unused] Whether the function is marked unused (default
    *   `false`); only a named one may be.
-   * @param {?VarRef} [resultType] The result type annotation's `VarRef`, or
-   *   `null` (the default) for none.
+   * @param {?(VarRef|VoidType)} [resultType] The result type annotation
+   *   (`VarRef` or `VoidType`), or `null` (the default) for none.
    */
   constructor(name, args, expr, span = null, doc = null,
       resultOpt = false, unused = false, resultType = null) {
@@ -107,8 +110,13 @@ export class Function extends FabricPickle {
       throw FlanArgError.mustBe('unused', 'boolean, `false` without a name');
     } else if ((resultType !== null)
         && (!(resultType instanceof FabricPickle)
-          || (/** @type {*} */ (resultType).kind !== 'varRef'))) {
-      throw FlanArgError.mustBe('resultType', 'VarRef|null');
+          || ((/** @type {*} */ (resultType).kind !== 'varRef')
+            && (/** @type {*} */ (resultType).kind !== 'voidType')))) {
+      throw FlanArgError.mustBe('resultType', 'VarRef|VoidType|null');
+    } else if ((resultType !== null)
+        && (/** @type {*} */ (resultType).kind === 'voidType') && !resultOpt) {
+      throw FlanArgError.mustBe('resultOpt',
+        'true for a `VoidType` result type');
     }
 
     const theArgs = Function.#checkArgs(args);
@@ -173,8 +181,8 @@ export class Function extends FabricPickle {
   }
 
   /**
-   * @returns {?VarRef} The result type annotation's name reference, or `null`
-   * if the function has none.
+   * @returns {?(VarRef|VoidType)} The result type annotation (`VarRef` or
+   * `VoidType`), or `null` if the function has none.
    */
   get resultType() {
     return this.#resultType;
@@ -282,8 +290,8 @@ export class Function extends FabricPickle {
    *   `false`).
    * @param {boolean} [unused] Whether the function is marked unused (default
    *   `false`); only a named one may be.
-   * @param {?VarRef} [resultType] The result type annotation's `VarRef`, or
-   *   `null` (the default) for none.
+   * @param {?(VarRef|VoidType)} [resultType] The result type annotation
+   *   (`VarRef` or `VoidType`), or `null` (the default) for none.
    * @returns {FlanFunction} The instance.
    */
   static of(name, args, expr, span = null, doc = null, resultOpt = false,

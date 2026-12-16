@@ -234,6 +234,12 @@
 (type_annotation
   type: [(identifier) (contextual_identifier) (ident_form)] @type)
 
+(result_type_annotation
+  type: [(identifier) (contextual_identifier) (ident_form)] @type)
+
+(result_type_annotation
+  type: (void_type) @type.builtin)
+
 ; Punctuation
 [
   "("

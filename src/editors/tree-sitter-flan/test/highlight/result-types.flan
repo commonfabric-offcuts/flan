@@ -1,13 +1,23 @@
 // Result type annotations highlight the type name (whether capitalized,
-// lower-case, contextual, or written `#ident("...")`) as a type, and `::` as a
-// delimiter.
+// lower-case, contextual, or written `#ident("...")`) as a type, `void` as a
+// built-in type (`@type.builtin`), and `::` as a delimiter.
 fn f(x :: Int) :: String => x
 //             ^ punctuation.delimiter
 //                ^ type
 
+fn sink(x :: Int) :: void {
+//                ^ punctuation.delimiter
+//                   ^ type.builtin
+  return
+}
+
 const g = fn (x) :: myPred => x
 //               ^ punctuation.delimiter
 //                  ^ type
+
+const noop = fn () :: void {}
+//                 ^ punctuation.delimiter
+//                    ^ type.builtin
 
 class Box {
   public "get size"() :: #ident("my int") => 1
@@ -16,7 +26,13 @@ class Box {
   static public of(x) :: from => x
   //                  ^ punctuation.delimiter
   //                     ^ type
+  public clear() :: void {}
+  //             ^ punctuation.delimiter
+  //                ^ type.builtin
   fn helper() :: ALL_CAPS => 1
   //          ^ punctuation.delimiter
   //             ^ type
+  static fn sHelper() :: void {}
+  //                  ^ punctuation.delimiter
+  //                     ^ type.builtin
 }

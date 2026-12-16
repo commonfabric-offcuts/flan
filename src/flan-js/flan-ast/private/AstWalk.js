@@ -266,7 +266,8 @@ export class AstWalk {
       case 'intrinsics':
       case 'literal':
       case 'super':
-      case 'varRef': {
+      case 'varRef':
+      case 'voidType': {
         return null;
       }
 

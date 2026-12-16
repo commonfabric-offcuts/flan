@@ -5,6 +5,7 @@ import {
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
+import { AstWalk } from '#p/AstWalk';
 import { FlanAstErrors } from '#p/FlanAstErrors';
 import { Arg } from '#x/Arg';
 import { Block } from '#x/Block';
@@ -35,6 +36,7 @@ import { UnusedBindings } from '#x/UnusedBindings';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
+import { VoidType } from '#x/VoidType';
 import { VoidWrangler } from '#x/VoidWrangler';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -43,13 +45,14 @@ import { VoidWrangler } from '#x/VoidWrangler';
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
 
 /**
- * @typedef {'any'|'expression'|'statement'|'varDef'|'varRef'|'namedFunction'
- *   |'unnamedFunction'|'definition'|'import'|'program'|'arg'|'classVar'}
+ * @typedef {'any'|'expression'|'statement'|'varDef'|'varRef'|'resultType'
+ *   |'namedFunction'|'unnamedFunction'|'definition'|'import'|'program'|'arg'
+ *   |'classVar'}
  *   Want
  * What may stand at a place in a tree: any node (at the root alone); an
  * expression; an expression or a `VarSet` (a block's statement); a
- * `VarDef`; a `VarRef` (an argument's type or a function's result type); a
- * `Function` with a `name` (a
+ * `VarDef`; a `VarRef` (an argument's type); a `VarRef` or a `VoidType` (a
+ * function's result type); a `Function` with a `name` (a
  * class's method or helper); a `Function` with no name (a class's
  * constructor); a named `Function` or a `Class` (a block's `funcs`); an
  * `Import` (a program's `imports`); a `Program` (the root of a program to
@@ -112,6 +115,7 @@ export class AstReader {
       'name expr mutable? opt? unused? doc?')],
     ['VarRef',       AstReader.#type('varRef', 'name')],
     ['VarSet',       AstReader.#type('varSet', 'name expr opt?')],
+    ['VoidType',     AstReader.#type('voidType', '')],
     ['VoidWrangler', AstReader.#type('voidWrangler', 'operands')]
   ]);
 
@@ -680,6 +684,14 @@ export class AstReader {
         break;
       }
 
+      case 'resultType': {
+        if ((kind !== 'varRef') && (kind !== 'voidType')) {
+          throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
+            'a `VarRef` or a `VoidType`', typeName);
+        }
+        break;
+      }
+
       case 'arg': {
         if (kind !== 'arg') {
           throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
@@ -960,11 +972,26 @@ export class AstReader {
         const args       = AstReader.#args(req('args'), at('args'));
         const resultType = (get('resultType') === null)
           ? null
-          : /** @type {VarRef} */ (AstReader.#node(req('resultType'),
-            at('resultType'), 'varRef'));
+          : /** @type {VarRef|VoidType} */ (AstReader.#node(req('resultType'),
+            at('resultType'), 'resultType'));
+        const body       = expr('expr');
 
-        return Function.of(name, args, expr('expr'), span, doc(),
-          flag('resultOpt'), unusedFlag('unused', name !== null), resultType);
+        if ((resultType !== null) && (resultType.kind === 'voidType')) {
+          AstReader.#checkVoidFunction(body, at('expr'));
+        }
+
+        const docText   = doc();
+        const resultOpt = flag('resultOpt');
+
+        if ((resultType !== null) && (resultType.kind === 'voidType')
+            && !resultOpt) {
+          throw FlanAstErrors.missingField(
+            FlanAstErrors.pathText(AstReader.#parentOf(at('resultOpt'))),
+            'Function', 'resultOpt');
+        }
+
+        return Function.of(name, args, body, span, docText,
+          resultOpt, unusedFlag('unused', name !== null), resultType);
       }
 
       case 'Arg': {
@@ -1079,6 +1106,10 @@ export class AstReader {
 
       case 'Super': {
         return Super.of(span);
+      }
+
+      case 'VoidType': {
+        return VoidType.of(span);
       }
 
       case 'SuperConstruct': {
@@ -1490,6 +1521,106 @@ export class AstReader {
       fields:   Object.freeze(all.map((f) => f.replace(/[?]$/, ''))),
       required: Object.freeze(all.filter((f) => !f.endsWith('?')))
     });
+  }
+
+  /**
+   * Checks a `Function` whose `resultType` is `VoidType`: its body must be a
+   * block with no result expression (directly, or inside its `break return`
+   * wrapper block) and must not invoke `break return` with a value or escape
+   * that breaker.
+   *
+   * @param {FlanNode} body The function's `expr`.
+   * @param {?ReadonlyArray<string|number>} path Where `body` is.
+   */
+  static #checkVoidFunction(body, path) {
+    if (body.kind !== 'block') {
+      throw FlanAstErrors.voidFunctionResult(FlanAstErrors.pathText(path));
+    }
+
+    const returnBreaker = Block.breakerNameOf(Function.RETURN_KEYWORD);
+
+    if (body.breaker === null) {
+      if (body.result !== null) {
+        throw FlanAstErrors.voidFunctionResult(
+          FlanAstErrors.pathText(AstReader.#step(path, 'result')));
+      }
+      return;
+    } else if (body.breaker !== returnBreaker) {
+      throw FlanAstErrors.voidFunctionResult(FlanAstErrors.pathText(path));
+    }
+
+    if (body.result !== null) {
+      const resultPath = AstReader.#step(path, 'result');
+
+      if ((body.result.kind !== 'block') || (body.result.breaker !== null)) {
+        throw FlanAstErrors.voidFunctionResult(
+          FlanAstErrors.pathText(resultPath));
+      } else if (body.result.result !== null) {
+        throw FlanAstErrors.voidFunctionResult(
+          FlanAstErrors.pathText(AstReader.#step(resultPath, 'result')));
+      }
+    }
+
+    const inner = new Set([
+      ...body.vars.map((v) => v.name),
+      ...body.funcs.map((f) => /** @type {string} */ (f.name))
+    ]);
+
+    /**
+     * Checks one subtree inside the `break return` block for any unshadowed
+     * use of `break return` other than a bare `return`.
+     *
+     * @param {FlanNode} node The subtree.
+     * @param {?ReadonlyArray<string|number>} at Its path.
+     * @returns {?{ path: ?ReadonlyArray<string|number> }} The first problem,
+     *   or `null`.
+     */
+    const checkPart = (node, at) => AstWalk.firstOf(node, at, inner, null,
+      (n, where, shadow) => {
+        if ((shadow !== null) && shadow.has(returnBreaker)) {
+          return null;
+        }
+
+        if ((n.kind === 'call') && (n.target.kind === 'varRef')
+            && (n.target.name === returnBreaker)) {
+          const isBareReturn = (n.name === Block.BREAK_METHOD)
+            && (n.args !== null) && (n.args.length === 0)
+            && (n.keywords === null);
+
+          return isBareReturn ? AstWalk.SKIP : { path: where };
+        } else if ((n.kind === 'varRef') && (n.name === returnBreaker)) {
+          return { path: where };
+        }
+
+        return null;
+      });
+
+    let bad = null;
+
+    for (let i = 0; (i < body.vars.length) && (bad === null); i++) {
+      bad = checkPart(body.vars[i].expr,
+        AstReader.#step(AstReader.#step(AstReader.#step(path, 'vars'), i),
+          'expr'));
+    }
+
+    for (let i = 0; (i < body.funcs.length) && (bad === null); i++) {
+      bad = checkPart(body.funcs[i],
+        AstReader.#step(AstReader.#step(path, 'funcs'), i));
+    }
+
+    for (let i = 0; (i < body.statements.length) && (bad === null); i++) {
+      bad = checkPart(body.statements[i],
+        AstReader.#step(AstReader.#step(path, 'statements'), i));
+    }
+
+    if ((bad === null) && (body.result !== null)) {
+      bad = checkPart(body.result, AstReader.#step(path, 'result'));
+    }
+
+    if (bad !== null) {
+      throw FlanAstErrors.voidFunctionReturnValue(
+        FlanAstErrors.pathText(bad.path));
+    }
   }
 
   /**

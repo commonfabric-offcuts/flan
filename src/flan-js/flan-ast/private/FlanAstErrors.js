@@ -55,6 +55,29 @@ export class FlanAstErrors {
   }
 
   /**
+   * A `Function` whose `resultType` is `VoidType` and whose body gives a
+   * result expression.
+   *
+   * @param {string} path Where: the body or its result.
+   * @returns {FlanAstError} The error.
+   */
+  static voidFunctionResult(path) {
+    return FlanAstErrors.#error(path, 'Cannot give a result in this function.');
+  }
+
+  /**
+   * A `Function` whose `resultType` is `VoidType` and whose body returns a
+   * value (or uses its `break return` breaker other than for a bare `return`).
+   *
+   * @param {string} path Where: the `return` call or breaker reference.
+   * @returns {FlanAstError} The error.
+   */
+  static voidFunctionReturnValue(path) {
+    return FlanAstErrors.#error(path,
+      'Cannot return a value from this function.');
+  }
+
+  /**
    * A use of a name in its own `VarDef`'s `expr`, as the analysis
    * `OwnDeclarationUses` finds it (which composes the message), as the
    * parser reports it of the text.

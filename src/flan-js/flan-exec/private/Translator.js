@@ -624,7 +624,7 @@ export class Translator {
 
     let resultType = null;
 
-    if (node.resultType !== null) {
+    if ((node.resultType !== null) && (node.resultType.kind === 'varRef')) {
       const typeSpan = Translator.#spanOf(node.resultType, inner);
       const slotRef  = fnScope.resolveOuter(node.resultType.name);
 

@@ -115,7 +115,7 @@ keywordArgDecl ::= ("unused"? memberName ":" "?"? name
                  | "unused"? ":" "?"? name
                  | memberName ":" "?"? "-") argType?
 argType        ::= "::" name
-resultType     ::= "::" name
+resultType     ::= "::" (name | "void")
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
 conjunct       ::= comparison | operand
@@ -257,10 +257,11 @@ computed values is as the [expressions](./expressions.md#expressions) section
 states.
 
 An `argType` gives a declared argument its
-[argument type](./functions.md#argument-types), and a `resultType` gives a
-function, method, or helper function its
-[result type](./functions.md#result-types) (a `constructor` takes none); `::`
-is one token, tried ahead of `:`.
+[argument type](./functions.md#argument-types) (a `name`, never `void`), and a
+`resultType` gives a function, method, or helper function its
+[result type](./functions.md#result-types) (a `constructor` takes none; a
+`:: void` function takes a `block` body with no result expression and no
+`return` with a value, not `=>`); `::` is one token, tried ahead of `:`.
 
 A `template` is one form, its text read character by character as
 [templates](./templates.md#templates) states, not as tokens: a `templateText` is

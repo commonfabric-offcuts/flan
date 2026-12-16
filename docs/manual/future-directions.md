@@ -463,26 +463,30 @@ not), how it is written, and how a replay supplies a capability's results.
 
 ## Type annotations beyond bare argument and result names
 
-Today [argument types](./flan/functions.md#argument-types) and
+Today [argument types](./flan/functions.md#argument-types) take a bare
+type-predicate name after `::`, and
 [result types](./flan/functions.md#result-types) take a bare type-predicate
-name after `::` (`fn f(x :: Int, - :: String, from: ?start :: Int, ...xs ::
-Array, ...: opts :: Record) :: Int => x`). The rest of the manual's [type
+name or `void` (`fn f(x :: Int, - :: String, from: ?start :: Int, ...xs ::
+Array, ...: opts :: Record) :: Int => x`, `fn log(x :: String) :: void { ... }`).
+The rest of the manual's [type
 notation](../development/documentation-guidelines.md#form) is documentation
 notation, not Flan syntax:
 
 * **Type expressions**: literal types (`true`, `@light`), unions (`Int |
-  String`), array element types (`[...Int]`), namespace references
-  (`base.Int`), and other compound type-predicate expressions.
+  String`, `Int | void`), array element types (`[...Int]`), namespace
+  references (`base.Int`), and other compound type-predicate expressions.
 * **Other positions**: `const` and `let` declarations (`const x :: Int = 1`),
   and catch names.
 
-The reason to build this in steps: checking a bare name on arguments and
-results exercises the [type-predicate protocol](./runtime/class.md#methods) and
-the AST and error design without committing yet to type-expression syntax or
-how compound predicates are constructed and cached.
+The reason to build this in steps: checking bare names on arguments and
+results (and `:: void` at parse time on results) exercises the
+[type-predicate protocol](./runtime/class.md#methods) and the AST and error
+design without committing yet to type-expression syntax or how compound
+predicates are constructed and cached.
 
-Decided so far: every type annotation checks its value through the
-type-predicate protocol (`.accepts()` and `.assertAccepts()`), and `::` is the
+Decided so far: every value type annotation checks its value through the
+type-predicate protocol (`.accepts()` and `.assertAccepts()`), `:: void` on
+results is enforced at parse time with no runtime check, and `::` is the
 delimiter everywhere a type is written.
 
 Open: the syntax and evaluation rules for compound type expressions (and how
