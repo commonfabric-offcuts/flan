@@ -244,12 +244,10 @@ describe('result type annotations', () => {
 
     expect(() => FlanParser.parseProgram(
       'fn f() :: Int { return }'
-    )).toThrow(
-      'Cannot use `return` without a value in a function with a result type.');
+    )).toThrow('Cannot use `return` without a value in this function.');
     expect(() => FlanParser.parseProgram(
       'fn f(x) :: Int { if (x) { return }; => 1 }'
-    )).toThrow(
-      'Cannot use `return` without a value in a function with a result type.');
+    )).toThrow('Cannot use `return` without a value in this function.');
 
     // Rejected: bodies that cannot be proven to always throw.
     const rejected = [
@@ -408,8 +406,7 @@ describe('result type annotations', () => {
   test('rejects a result type on a constructor', () => {
     expect(() => FlanParser.parseProgram(
       'class C { constructor() :: Int {} }'
-    )).toThrow(
-      'Cannot put a result type on a constructor: a constructor gives no value.');
+    )).toThrow('Cannot put a result type on a constructor.');
 
     const badCtor = FunctionNode.of(null, [], Block.of([], null), null, null,
       true, false, VarRef.of('Int'));

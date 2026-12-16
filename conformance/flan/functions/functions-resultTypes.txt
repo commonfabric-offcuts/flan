@@ -259,14 +259,14 @@ exit 2
 $ fvi --no-read 'fn f() :: Int { return }'
 --
 stderr:
-program:1:17: Cannot use `return` without a value in a function with a result type.
+program:1:17: Cannot use `return` without a value in this function.
 --
 exit 2
 
 $ fvi --no-read 'fn f(x) :: Int { if (x) { return }; => 1 }'
 --
 stderr:
-program:1:27: Cannot use `return` without a value in a function with a result type.
+program:1:27: Cannot use `return` without a value in this function.
 --
 exit 2
 
@@ -340,7 +340,7 @@ $ fvi --no-read --write-format=compact 'fn outer() :: Int { fn inner() { return 
 $ fvi --no-read 'class C { constructor() :: Int {} }'
 --
 stderr:
-program:1:25: Cannot put a result type on a constructor: a constructor gives no value.
+program:1:25: Cannot put a result type on a constructor.
 --
 exit 2
 

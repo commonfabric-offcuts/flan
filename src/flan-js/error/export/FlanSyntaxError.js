@@ -655,8 +655,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static resultTypeOnConstructor(location) {
     return new FlanSyntaxError(
-      'Cannot put a result type on a constructor: a constructor gives no value.',
-      location);
+      'Cannot put a result type on a constructor.', location);
   }
 
   /**
@@ -668,8 +667,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static bareReturnWithResultType(location) {
     return new FlanSyntaxError(
-      'Cannot use `return` without a value in a function with a result type.',
-      location);
+      'Cannot use `return` without a value in this function.', location);
   }
 
   /**

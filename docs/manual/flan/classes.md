@@ -1116,8 +1116,8 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
 * ``Cannot use `return` in a constructor.`` -- a `return` in the
   constructor's body (not counting the functions inside it). Located at
   the word `constructor`.
-* ``Cannot put a result type on a constructor: a constructor gives no value.``
-  -- a [result type](./functions.md#result-types) on a class's constructor.
+* ``Cannot put a result type on a constructor.`` -- a
+  [result type](./functions.md#result-types) on a class's constructor.
   Located at `::`.
 * ``Cannot use `return` in a static block.`` -- a `return` in a [static
   block](#static-blocks) (not counting the functions inside

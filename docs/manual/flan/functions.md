@@ -429,7 +429,7 @@ maybe(false)'
 program:1:19-21: Cannot return `void` from this function.
 
 $ flan --eval 'fn f() :: Int { return }'
-program:1:17: Cannot use `return` without a value in a function with a result type.
+program:1:17: Cannot use `return` without a value in this function.
 ```
 
 # Function statements
@@ -548,6 +548,6 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
 * ``Cannot use `return` outside a function.`` -- A `return` with no
   [function](#functions) around it, in its body. Located at the
   word.
-* ``Cannot use `return` without a value in a function with a result type.`` --
-  A bare `return` inside a function with a [result type](#result-types).
-  Located at `return`.
+* ``Cannot use `return` without a value in this function.`` -- A bare
+  `return` inside a function with a [result type](#result-types). Located at
+  `return`.
