@@ -248,9 +248,8 @@ describe('`const` type annotations', () => {
       'const ?x :: void = void\n=> x?'
     ]) {
       expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
-      expect(() => FlanParser.parseProgram(src, 'p')).toThrow(
-        'Cannot use `void` as a declaration type: write `?` for an optional '
-        + 'declaration.');
+      expect(() => FlanParser.parseProgram(src, 'p'))
+        .toThrow('Cannot use `void` as a declaration type.');
     }
 
     expect(() => FlanParser.parseProgram('const x :: this = 1\n=> x', 'p'))

@@ -723,16 +723,14 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * `:: void` written on a `const` declaration, where only a type predicate
-   * name is allowed (`?` marks an optional declaration).
+   * name is allowed.
    *
    * @param {object} location Where `void` is.
    * @returns {FlanSyntaxError} The error.
    */
   static voidDeclType(location) {
     return new FlanSyntaxError(
-      'Cannot use `void` as a declaration type: write `?` for an optional '
-      + 'declaration.',
-      location);
+      'Cannot use `void` as a declaration type.', location);
   }
 
   /**

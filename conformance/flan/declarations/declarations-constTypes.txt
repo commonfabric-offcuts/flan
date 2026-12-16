@@ -235,14 +235,14 @@ exit 1
 $ flan --eval 'const x :: void = 1; => x'
 --
 stderr:
-program:1:12: Cannot use `void` as a declaration type: write `?` for an optional declaration.
+program:1:12: Cannot use `void` as a declaration type.
 --
 exit 1
 
 $ flan --eval 'const ?x :: void = void; => x?'
 --
 stderr:
-program:1:13: Cannot use `void` as a declaration type: write `?` for an optional declaration.
+program:1:13: Cannot use `void` as a declaration type.
 --
 exit 1
 

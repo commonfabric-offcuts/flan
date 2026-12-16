@@ -61,8 +61,8 @@ one expression is wanted.
   checked. The type's name resolves in the same scope as the expression, so
   the declared name itself is not available there (`const T :: T = ...` is the
   same own-declaration error as using `T` in its initializer). Writing
-  `:: void` on a declaration is a syntax error (an optional declaration is
-  written `?x`), and type annotations on `let` declarations and class member
+  `:: void` on a declaration is a syntax error (a declaration binds a value),
+  and type annotations on `let` declarations and class member
   variables are not yet supported.
 * **Not in its own expression or type.** The declaration's own type annotation
   and expression may not use the name it declares, by a variable or by an
@@ -365,9 +365,9 @@ are reported.
   annotation or expression (see [`const` declarations](#const-declarations)):
   a variable, or an assignment. Located at the variable, or at the
   assignment's name.
-* ``Cannot use `void` as a declaration type: write `?` for an optional
-  declaration.`` -- `:: void` on a `const` declaration (`const x :: void = 1`).
-  Located at `void`.
+* ``Cannot use `void` as a declaration type.`` -- `:: void` on a `const`
+  declaration (`const x :: void = 1`, `const ?x :: void = void`). Located at
+  `void`.
 * ``Cannot use `<op>` in an expression.`` -- An `=`, or a compound
   assignment operator such as `+=` (_op_), inside an expression: an
   [assignment](#let-declarations-and-assignments) is a
