@@ -83,25 +83,19 @@ export class VarDefExec {
   //
 
   /**
-   * Evaluates the type (if annotated) and then the expression in the given
-   * frame, checks its value against the declaration's type predicate if one
-   * is present (skipping `void` on an optional declaration), and writes the
-   * bound value (or a fresh {@link TypedVariable} / {@link Variable} cell)
-   * into `frame.locals`.
+   * Evaluates the declaration in the given frame and writes the bound value
+   * (or a fresh {@link Variable} / {@link TypedVariable} cell) into
+   * `frame.locals`. An untyped declaration tests `this.#type` once and takes
+   * the fast path directly.
    *
    * @param {ExecFrame} frame The activation frame.
    * @throws {FlanRuntimeError} Thrown if the type or expression fails,
-   *   produces `void` when not optional, or fails the type check.
+   *   produces `void` where not allowed, or fails the type check.
    */
   bind(frame) {
-    let predicate = null;
-
     if (this.#type !== null) {
-      try {
-        predicate = this.#type.evaluateElseNull(frame);
-      } catch (e) {
-        throw FlanRuntimeError.withSpan(e, this.#type.span ?? this.#span);
-      }
+      this.#bindTyped(frame);
+      return;
     }
 
     if (this.#opt) {
@@ -113,20 +107,6 @@ export class VarDefExec {
         throw FlanRuntimeError.withSpan(e, this.#span);
       }
 
-      if (this.#type !== null) {
-        const typeSpan = this.#type.span ?? this.#span;
-
-        if (this.#mutable) {
-          frame.locals[this.#slot] =
-            new TypedVariable(predicate, value, true, typeSpan);
-          return;
-        }
-
-        if (value !== null) {
-          TypeCheck.check(predicate, value, typeSpan);
-        }
-      }
-
       frame.locals[this.#slot] = this.#boxed
         ? new Variable(value, true)
         : value;
@@ -134,18 +114,6 @@ export class VarDefExec {
     }
 
     const value = this.evaluate(frame);
-
-    if (this.#type !== null) {
-      const typeSpan = this.#type.span ?? this.#span;
-
-      if (this.#mutable) {
-        frame.locals[this.#slot] =
-          new TypedVariable(predicate, value, false, typeSpan);
-        return;
-      }
-
-      TypeCheck.check(predicate, value, typeSpan);
-    }
 
     frame.locals[this.#slot] = this.#boxed ? new Variable(value) : value;
   }
@@ -185,9 +153,69 @@ export class VarDefExec {
     this.#boxed = true;
   }
 
+  /**
+   * Evaluates a typed declaration: evaluates the type first (failing at the
+   * type's span if unbound or `void`), evaluates the initializer, checks any
+   * non-`void` value, and binds the value (for `const`) or a fresh
+   * {@link TypedVariable} cell (for `let`).
+   *
+   * @param {ExecFrame} frame The activation frame.
+   */
+  #bindTyped(frame) {
+    const type     = /** @type {ExpressionExec} */ (this.#type);
+    const typeSpan = type.span ?? this.#span;
+    let   predicate;
+
+    try {
+      predicate = Evaluation.valueOf(type, frame, VarDefExec.#PREDICATE_USE);
+    } catch (e) {
+      throw FlanRuntimeError.withSpan(e, typeSpan);
+    }
+
+    if (this.#opt) {
+      let value;
+
+      try {
+        value = this.#expression.evaluateElseNull(frame);
+      } catch (e) {
+        throw FlanRuntimeError.withSpan(e, this.#span);
+      }
+
+      if (this.#mutable) {
+        frame.locals[this.#slot] =
+          new TypedVariable(predicate, value, true, typeSpan);
+        return;
+      }
+
+      if (value !== null) {
+        TypeCheck.check(predicate, value, typeSpan);
+      }
+
+      frame.locals[this.#slot] = value;
+      return;
+    }
+
+    const value = this.evaluate(frame);
+
+    if (this.#mutable) {
+      frame.locals[this.#slot] =
+        new TypedVariable(predicate, value, false, typeSpan);
+      return;
+    }
+
+    TypeCheck.check(predicate, value, typeSpan);
+    frame.locals[this.#slot] = value;
+  }
+
   //
   // Static members
   //
+
+  /**
+   * @type {string} What a type predicate expression is for, in the error for
+   * one which produces `void`.
+   */
+  static #PREDICATE_USE = 'the receiver of a method call';
 
   /**
    * @type {string} What a declaration's value is for, with its article, in

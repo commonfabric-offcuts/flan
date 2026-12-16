@@ -8,9 +8,9 @@ import { MethodCaller } from '#p/MethodCaller';
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
 /**
- * Checks a value against an already-evaluated type predicate (a class or an
- * object with an `assertAccepts` method). Shared by `VarDefExec` (typed
- * declarations) and `VarSetExec` (assignments to typed `let` variables).
+ * Checks a value against an already-evaluated, non-`void` type predicate (a
+ * class or an object with an `assertAccepts` method). Shared by `VarDefExec`
+ * (typed declarations) and `TypedVariable` (typed `let` cells).
  */
 export class TypeCheck {
   //
@@ -21,19 +21,12 @@ export class TypeCheck {
   static #ASSERT_ACCEPTS = new MethodCaller('assertAccepts');
 
   /**
-   * @type {string} What a type predicate expression is for, in the error for
-   * one which produces `void`.
-   */
-  static #PREDICATE_USE = 'the receiver of a method call';
-
-  /**
    * Checks `value` against `predicate`. Uses the `FabricClass` fast path for
    * classes (built-in or user-defined, since `Class.assertAccepts` cannot be
    * overridden) and calls `.assertAccepts(value)` otherwise. Runtime errors
    * without a span are located at `span`.
    *
-   * @param {?BaseFabricValue} predicate The evaluated type predicate, or
-   *   `null` if the type expression produced `void`.
+   * @param {BaseFabricValue} predicate The evaluated type predicate.
    * @param {BaseFabricValue} value The value to check.
    * @param {?FlanSpan} span The span to locate errors and record as the call
    *   site for `assertAccepts`.
@@ -57,21 +50,14 @@ export class TypeCheck {
   }
 
   /**
-   * Slow path for non-class predicates (including a `void` predicate).
+   * Slow path for non-class predicates.
    *
-   * @param {?BaseFabricValue} predicate The evaluated type predicate, or
-   *   `null` for `void`.
+   * @param {BaseFabricValue} predicate The evaluated type predicate.
    * @param {BaseFabricValue} value The value to check.
    * @param {?FlanSpan} span The span to locate errors and record as the call
    *   site for `assertAccepts`.
    */
   static #checkOther(predicate, value, span) {
-    if (predicate === null) {
-      throw FlanRuntimeError.withSpan(
-        FlanRuntimeError.voidFor(TypeCheck.#PREDICATE_USE),
-        span);
-    }
-
     try {
       const method = TypeCheck.#ASSERT_ACCEPTS.methodFor(predicate, 1);
 

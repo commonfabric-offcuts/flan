@@ -26,7 +26,8 @@ no value.
 If the target variable's [`VarDef`](./VarDefAst.md) carries a `type`, every
 non-`void` value produced by `expr` is checked with
 <code><i>Type</i>.assertAccepts(<i>value</i>)</code> before the variable is
-updated (skipping `void` when both the variable and the `VarSet` are optional).
+updated (skipping `void` when both the variable and the `VarSet` are optional;
+the other combinations keep their existing `void` errors).
 A failed check throws what `assertAccepts` throws, located at the `VarSet`,
 leaving the variable's previous value unchanged.
 

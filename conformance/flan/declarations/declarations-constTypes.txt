@@ -29,9 +29,37 @@ $ flan --eval 'const ?x :: Int = 5; => x ?? 0'
 5
 --
 
-$ flan --eval 'const ?T = void; const ?x :: T = void; => x?'
+$ flan --eval 'const bad = 42; const ?x :: bad = void; => x?'
 false
 --
+
+$ flan --eval 'const ?T = void; const ?x :: T = void; => x?'
+--
+stderr:
+program:1:30: Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1
+
+$ flan --eval 'const ?x :: Missing = void; => x?'
+--
+stderr:
+program:1:13-19: Unbound variable: `Missing`.
+--
+exit 1
+
+$ flan --eval 'const x :: Missing = throw #my.Boom@1 {}; => x'
+--
+stderr:
+program:1:12-18: Unbound variable: `Missing`.
+--
+exit 1
+
+$ flan --eval 'const ?T = void; const x :: T = throw #my.Boom@1 {}; => x'
+--
+stderr:
+program:1:29: Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1
 
 $ flan --eval 'unused const x :: Int = 1; => 2'
 2

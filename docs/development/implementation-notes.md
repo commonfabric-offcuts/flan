@@ -199,22 +199,27 @@ in a `TypedVariable` cell from the start:
   reads and assignments go through the cell's `.value`, so every closure
   sharing the variable sees every assignment.
 * **Typed `let` (`TypedVariable`).** A typed `let` is always allocated as a
-  `TypedVariable` cell (`extends Variable`) holding the evaluated type
-  predicate alongside its value, even when no closure captures it. When the
-  declaration runs, `VarDefExec` evaluates the type once just before the
-  initializer and stores `new TypedVariable(predicate, value, opt, typeSpan)`
-  in `frame.locals[slot]`, checking any non-`void` initial value through the
+  `TypedVariable` cell (`extends Variable`) holding the evaluated, non-`void`
+  type predicate alongside its value, even when no closure captures it. When
+  the declaration runs, `VarDefExec` evaluates the type once just before the
+  initializer (failing at the type's span if unbound or `void`) and stores
+  `new TypedVariable(predicate, value, opt, typeSpan)` in
+  `frame.locals[slot]`, checking any non-`void` initial value through the
   cell's checking store. Any closure that references or assigns the variable
-  captures the `TypedVariable` cell itself into its flat `captures` array —
+  captures the `TypedVariable` cell itself into its flat `captures` array --
   carrying the predicate with the variable and needing no separate capture of
   the type's binding. Reads go through `cell.value` unchanged (`VarRefExec`),
-  while `LexicalScope` marks the `SlotRef` as `typed` so `VarSetExec` chooses
-  a dedicated `typedLocalCell`/`typedCaptureCell` write path that calls
-  `cell.setChecked(value, span)`; the untyped `localValue`, `localCell`, and
-  `captureCell` write paths remain untouched and incur no extra test. Because
-  `TypedVariable` extends `Variable` and exposes the same `value`/`opt`
-  interface plus `setChecked()`, class member `let` slots in `ClassExec` can
-  reuse `TypedVariable` directly.
+  direct unchecked writes via `cell.value = ...` are rejected by `TypedVariable`
+  to enforce its invariant, and `LexicalScope` marks the `SlotRef` as `typed`
+  so `VarSetExec` chooses a dedicated `typedLocalCell`/`typedCaptureCell` write
+  path that calls `cell.setChecked(value, span)`; the untyped `localValue`,
+  `localCell`, and `captureCell` write paths remain untouched and incur no
+  extra test. Because `TypedVariable` extends `Variable` and exposes the same
+  read interface plus `setChecked()`, class member `let` slots in `ClassExec`
+  can build on the same cell kind, though they will additionally need a way to
+  set the predicate when the member's declaration runs (since member slots are
+  allocated before initializers run) and to keep "not yet set" apart from
+  "declared optional".
 
 #### Runs of functions and classes (`FuncsExec`)
 

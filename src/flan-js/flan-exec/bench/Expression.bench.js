@@ -535,6 +535,20 @@ const LET_TYPE_PROGRAMS = Object.freeze([
       + '=> fn () => f(20)'
   },
   {
+    name:  'mixed-cells',
+    input: 'fn f(n) { let u = 0; let t :: Int = 0; '
+      + 'const step = fn (k) { u += k; t += k }; let i = 0; '
+      + 'while (i < n) { step(i); i += 1 }; => u + t }\n'
+      + '=> fn () => f(20)'
+  },
+  {
+    name:  'mixed-untyped-hot',
+    input: 'fn f(n) { let t :: Int = 1; let u = 0; '
+      + 'const add = fn (k) { u += k }; let i = 0; '
+      + 'while (i < n) { add(i); i += 1 }; => u + t }\n'
+      + '=> fn () => f(20)'
+  },
+  {
     name:  'predicate-typed-loop',
     input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
       + 'const pos = new Pos()\nfn f(n) { let i :: pos = 0; '

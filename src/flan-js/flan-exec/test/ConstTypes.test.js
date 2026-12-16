@@ -95,13 +95,22 @@ describe('`const` type annotations', () => {
       'const ?x :: Int = 5\n=> x ?? 0'
     )).toEqual(new FabricInt(5n));
 
-    // Even when the predicate would fail or throw, `void` skips the check.
-    expect(runProgram(
-      'const ?T = void\nconst ?x :: T = void\n=> x?'
-    ).value).toBe(false);
+    // Non-predicate value (`42`) is accepted at declaration when `void` skips
+    // the check, whereas a `void` or unbound type fails at the type's span.
     expect(runProgram(
       'const bad = 42\nconst ?x :: bad = void\n=> x?'
     ).value).toBe(false);
+
+    const voidTypeErr = errorOf(
+      'const ?T = void\nconst ?x :: T = void\n=> x?');
+
+    expect(voidTypeErr.message).toMatch(/produces `void`/);
+    expect(voidTypeErr.span).toEqual({ path: 'p', start: 28, length: 1 });
+
+    const missingOptErr = errorOf('const ?x :: Missing = void\n=> x?');
+
+    expect(missingOptErr.problem?.name).toBe('UnboundVariable');
+    expect(missingOptErr.span).toEqual({ path: 'p', start: 12, length: 7 });
 
     // Non-void bad value on `const ?x :: Int` fails at `Int`.
     const err = errorOf('const ?x :: Int = "nope"\n=> x?');
@@ -181,8 +190,22 @@ describe('`const` type annotations', () => {
     expect(voidPred.span).toEqual({ path: 'p', start: 27, length: 1 });
   });
 
-  test('evaluates initializer before checking and resolves type in the initializer scope', () => {
-    // Initializer error fires before type check.
+  test('evaluates type before initializer and resolves type in the initializer scope', () => {
+    // Missing or `void` type fails before the initializer runs.
+    const missingFirst = errorOf(
+      'const x :: Missing = throw #my.Boom@1 {}\n=> x');
+
+    expect(missingFirst.problem?.name).toBe('UnboundVariable');
+    expect(missingFirst.span).toEqual({ path: 'p', start: 11, length: 7 });
+
+    const voidFirst = errorOf(
+      'const ?T = void\nconst x :: T = throw #my.Boom@1 {}\n=> x');
+
+    expect(voidFirst.message).toMatch(/produces `void`/);
+    expect(voidFirst.span).toEqual({ path: 'p', start: 27, length: 1 });
+
+    // A non-predicate value (`42`) evaluates cleanly before the initializer,
+    // so an initializer error fires before `assertAccepts` is attempted.
     const initTag = runProgram(
       'const T = 42\n=> try { const x :: T = throw #my.Boom@1 {}; => x } '
       + 'catch (e) { => e.problem.tag }');

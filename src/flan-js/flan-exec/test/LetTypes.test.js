@@ -1,6 +1,8 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import { FabricClass, FabricInt, FabricString } from '@this/data-model';
-import { FlanArgError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
+import {
+  FlanArgError, FlanInternalError, FlanRuntimeError, FlanSyntaxError
+} from '@this/error';
 import {
   Block, FlanAst, FreeVariables, Literal, VarDef, VarRef
 } from '@this/flan-ast';
@@ -325,12 +327,21 @@ describe('`let` type annotations', () => {
     expect(Fval1Stringifier.stringify(counted, Fval1Stringifier.COMPACT))
       .toBe('[0,3,false]');
 
-    // `void` predicate and non-predicate: skipped when `let ?x` holds `void`,
-    // fails at assignment span when assigned a non-void value.
-    const voidPredErr = errorOf('const ?T = void\nlet ?x :: T\nx = 1\n=> x?');
+    // `void` type fails immediately at the declaration (even on `let ?x :: T`
+    // and before the initializer runs). A non-predicate value (`42`) is caught
+    // only when a non-`void` value is first checked.
+    const voidPredErr = errorOf('const ?T = void\nlet ?x :: T\n=> x?');
 
     expect(voidPredErr.message).toMatch(/produces `void`/);
-    expect(voidPredErr.span).toEqual({ path: 'p', start: 28, length: 5 });
+    expect(voidPredErr.span).toEqual({ path: 'p', start: 26, length: 1 });
+
+    const voidBeforeInit = errorOf(
+      'const ?T = void\nlet x :: T = throw #my.Boom@1 {}\n=> x');
+
+    expect(voidBeforeInit.message).toMatch(/produces `void`/);
+    expect(voidBeforeInit.span).toEqual({ path: 'p', start: 25, length: 1 });
+
+    expect(runProgram('const T = 42\nlet ?x :: T\n=> x?').value).toBe(false);
 
     const nonPredErr = errorOf('const T = 42\nlet ?x :: T\nx = 1\n=> x?');
 
@@ -420,7 +431,114 @@ describe('`let` type annotations', () => {
       /** @type {*} */ (one))).toThrow(FlanArgError);
   });
 
-  test('`TypedVariable` checks writes, extends `Variable`, and keeps prior value on failure', () => {
+  test('checks writes from class methods, static blocks, loops, try/catch/finally, deep closures, and hand-built ASTs', () => {
+    // Assignment from a class method and a static block.
+    const fromClass = runProgram(`
+      let x :: Int = 1
+      class C {
+        static { x = 2 }
+        public bump(v) { x = v }
+      }
+      const c = new C()
+      const afterStatic = x
+      c.bump(3)
+      const err = try { c.bump("no"); => @ok } catch (e) { => e.problem.tag }
+      => [afterStatic, x, err]
+    `);
+
+    expect(Fval1Stringifier.stringify(fromClass, Fval1Stringifier.COMPACT))
+      .toBe('[2,3,@core.problem.NotAccepted@1]');
+
+    const staticFail = errorOf(
+      'let x :: Int = 1\nclass C { static { x = "no" } }\n=> [C, x]');
+
+    expect(staticFail.message).toBe(
+      'p@36+8: The value must be accepted by `Int`; got a value of class `String`.');
+
+    // Typed `let` declared in a loop body and captured: a fresh cell (with its
+    // own predicate) per iteration.
+    const perIter = runProgram(`
+      const preds = [Int, String]
+      const inits = [1, "a"]
+      let setters = []
+      let getters = []
+      let i = 0
+      while (i < 2) {
+        const T = preds[i]
+        let x :: T = inits[i]
+        setters = setters.concat([fn (v) { x = v }])
+        getters = getters.concat([fn () => x])
+        i += 1
+      }
+      setters[0](10)
+      setters[1]("b")
+      const e0 = try { setters[0]("bad"); => @ok } catch (e) { => e.problem.tag }
+      const e1 = try { setters[1](99); => @ok } catch (e) { => e.problem.tag }
+      => [getters[0](), getters[1](), e0, e1]
+    `);
+
+    expect(Fval1Stringifier.stringify(perIter, Fval1Stringifier.COMPACT))
+      .toBe('[10,"b",@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]');
+
+    // Writes in `try`, `catch`, and `finally`.
+    const inTry = runProgram(`
+      let x :: Int = 1
+      try {
+        x = 2
+        x = "bad"
+      } catch (unused e) {
+        x = 3
+      } finally {
+        x += 4
+      }
+      => x
+    `);
+
+    expect(inTry.value).toBe(7n);
+
+    const finallyErr = errorOf(
+      'let x :: Int = 1\ntry { x = 2 } finally { x = "no" }\n=> x');
+
+    expect(finallyErr.problem?.name).toBe('NotAccepted');
+
+    // Closure three levels deep failing its check.
+    const deep = errorOf(
+      'let x :: Int = 1\nconst f = fn () => fn () => fn (v) { x = v }\n'
+      + 'f()()("no")\n=> x');
+
+    expect(deep.message).toBe(
+      'p@54+5: The value must be accepted by `Int`; got a value of class `String`.');
+
+    // `let ?x :: Int; x += 1` fails on `void` left operand.
+    const voidCompound = errorOf('let ?x :: Int\nx += 1\n=> x?');
+
+    expect(voidCompound.problem?.name).toBe('VoidUsed');
+
+    // Hand-written `VarSet` with `opt: true` on a typed non-optional `let`.
+    const vat = new Vat(ImportSources.CORE);
+    const runAst = (fval) => {
+      const prog = FlanAst.programFromValue(Fval1Parser.parseOne(fval));
+
+      return vat.prepareProgram(prog).evaluateElseNull(vat.globalEnvironment);
+    };
+    const astBase = (expr) =>
+      '#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { '
+      + 'vars: [#core.flan.ast.VarDef@1 { name: @x, '
+      + 'type: #core.flan.ast.VarRef@1 { name: @Int }, '
+      + 'expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], '
+      + `statements: [#core.flan.ast.VarSet@1 { name: @x, expr: ${expr}, `
+      + 'opt: true }], result: #core.flan.ast.VarRef@1 { name: @x } } }';
+
+    expect(/** @type {FabricInt} */ (
+      runAst(astBase('#core.flan.ast.Literal@1 { value: 9 }'))).value)
+      .toBe(9n);
+    expect(() => runAst(astBase('#core.flan.ast.Block@1 { statements: [] }')))
+      .toThrow(/variable not declared with `\?`/);
+    expect(() => runAst(astBase('#core.flan.ast.Literal@1 { value: "no" }')))
+      .toThrow(/The value must be accepted by `Int`/);
+  });
+
+  test('`TypedVariable` checks writes, extends `Variable`, seals `value`, and keeps prior value on failure', () => {
     const intClass = /** @type {FabricClass} */ (
       FabricClass.typeClassForNameElseNull('Int'));
     const one      = new FabricInt(1n);
@@ -432,23 +550,31 @@ describe('`let` type annotations', () => {
     expect(cell.predicate).toBe(intClass);
     expect(cell.value).toBe(one);
 
+    // Direct unchecked write via `value` setter is rejected.
+    expect(() => { cell.value = two; }).toThrow(FlanInternalError);
+    expect(cell.value).toBe(one);
+
     cell.setChecked(two, null);
     expect(cell.value).toBe(two);
 
     expect(() => cell.setChecked(str, null)).toThrow(FlanRuntimeError);
     expect(cell.value).toBe(two);
 
-    // Non-optional rejects `null`, optional lets `null` through without
-    // checking.
+    // Rejects `null` predicate; non-optional rejects `null` value; optional
+    // lets `null` through without checking.
+    expect(() => new TypedVariable(/** @type {*} */ (null), null, true, null))
+      .toThrow(FlanArgError);
     expect(() => new TypedVariable(intClass, null, false, null))
       .toThrow(FlanArgError);
 
-    const optCell = new TypedVariable(null, null, true, null);
+    const optCell = new TypedVariable(intClass, null, true, null);
 
     expect(optCell.value).toBeNull();
     optCell.setChecked(null, null);
     expect(optCell.value).toBeNull();
-    expect(() => optCell.setChecked(one, null)).toThrow(FlanRuntimeError);
+    optCell.setChecked(one, null);
+    expect(optCell.value).toBe(one);
+    optCell.setChecked(null, null);
     expect(optCell.value).toBeNull();
   });
 });

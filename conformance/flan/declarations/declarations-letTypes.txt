@@ -210,14 +210,58 @@ program:1:11-17: Unbound variable: `Missing`.
 --
 exit 1
 
-$ flan --eval 'const ?T = void; let ?x :: T; x = ?void; => x?'
+$ flan --eval 'const ?T = void; let ?x :: T; => x?'
+--
+stderr:
+program:1:28: Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1
+
+$ flan --eval 'const ?T = void; let x :: T = throw #my.Boom@1 {}; => x'
+--
+stderr:
+program:1:27: Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1
+
+$ flan --eval 'const five = 5; let ?x :: five; => x?'
 false
 --
 
-$ flan --eval 'const ?T = void; let ?x :: T; x = 1; => x?'
+$ flan --eval 'const five = 5; let ?x :: five; x = 1; => x?'
 --
 stderr:
-program:1:31-35: Cannot use an expression which produces `void` as the receiver of a method call.
+program:1:33-37: Cannot call `.assertAccepts()` on a value of class `Int`.
+--
+exit 1
+
+#
+# Writes from class methods, static blocks, loops, try/catch/finally, deep
+# closures, and `let ?x :: Int; x += 1`.
+#
+
+$ flan --eval 'let x :: Int = 1; class C { static { x = 2 }; public bump(v) { x = v } }; const c = new C(); c.bump(3); => x'
+3
+--
+
+$ flan --eval 'let x :: Int = 1; class C { static { x = "no" } }; => [C, x]'
+--
+stderr:
+program:1:38-45: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'let x :: Int = 1; const f = fn () => fn () => fn (v) { x = v }; f()()("no"); => x'
+--
+stderr:
+program:1:56-60: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'let ?x :: Int; x += 1; => x?'
+--
+stderr:
+program:1:16: Cannot use an expression which produces `void` as a method argument.
 --
 exit 1
 
@@ -353,6 +397,20 @@ $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { 
 --
 
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: "no" } }], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+--
+stderr:
+The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Block@1 { statements: [] }, opt: true }], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+--
+stderr:
+Cannot use an expression which produces `void` as the value of a variable not declared with `?`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: "no" }, opt: true }], result: #core.flan.ast.VarRef@1 { name: @x } } }'
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.

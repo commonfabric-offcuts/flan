@@ -52,11 +52,16 @@ one expression is wanted.
   [type annotation](#type-annotations) after its name:
   <code>:: <i>name</i></code>, naming a
   [type predicate](../runtime/class.md#methods) (any class, or any value with
-  an `.assertAccepts()` method). After the expression is evaluated and before
-  the name is bound, the value is checked by calling
-  <code><i>Type</i>.assertAccepts(<i>value</i>)</code>. On an optional
-  declaration (`const ?x :: T = e`), a `void` result skips the check, as an
-  omitted [optional argument](./functions.md#argument-types) does. A failed
+  an `.assertAccepts()` method). When the declaration runs, the type is
+  evaluated first, just before the initializer: an unbound name or a type
+  that produces `void` fails right there at the type annotation (even on
+  `const ?x :: T = void` and before the initializer runs). After the
+  initializer is evaluated and before the name is bound, its value is checked
+  by calling <code><i>Type</i>.assertAccepts(<i>value</i>)</code>. On an
+  optional declaration (`const ?x :: T = e`), a `void` initializer skips the
+  check, as an omitted [optional argument](./functions.md#argument-types)
+  does, so a type whose value is not a predicate (such as `const bad = 42;
+  const ?x :: bad = void`) is found only when a value is checked. A failed
   check throws whatever `.assertAccepts()` throws (for a class, `NotAccepted`),
   located at the type annotation; a declaration marked `unused` is still
   checked. The type's name resolves in the same scope as the expression, so
@@ -189,11 +194,13 @@ let ?<i>name</i> :: <i>Type</i>
   <code>:: <i>name</i></code>, naming an immutable binding whose value is a
   [type predicate](../runtime/class.md#methods). When the declaration runs,
   the type is evaluated once, just before the initializer is evaluated (even
-  for `let ?x :: T` with no initializer, where a missing binding fails at the
-  declaration). Then the initializer's value — and every later assignment to
-  the variable, whether plain (`x = e`), compound (`x += e` and the rest,
-  checking the new value), optional (`x = ?operand`), or from inside a
-  closure — is checked by calling
+  for `let ?x :: T` with no initializer): an unbound name or a type that
+  produces `void` fails right there, at the type annotation, whereas a type
+  that evaluates to a non-predicate value (such as `const five = 5;
+  let ?x :: five`) is found only when a value is first checked. Then the
+  initializer's value -- and every later assignment to the variable, whether
+  plain (`x = e`), compound (`x += e` and the rest, checking the new value),
+  optional (`x = ?operand`), or from inside a closure -- is checked by calling
   <code><i>Type</i>.assertAccepts(<i>value</i>)</code>. On an optional
   variable (`let ?x :: T`), `void` skips the check both at the declaration
   and at an optional assignment (`x = ?operand`). A failed check throws
