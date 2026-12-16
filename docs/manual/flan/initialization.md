@@ -25,7 +25,7 @@ from the topmost one defined by a class statement down to `C`, each holding
 nothing yet, and then runs `C`'s construction on it:
 
 1. The constructor's declared arguments are bound to the values passed.
-2. The instance variables named like constructor arguments are assigned from
+2. The instance variables named like constructor arguments are bound from
    them (see [the constructor](./classes.md#the-constructor)).
 3. The instance variables' initializers, and the [member
    classes](#member-classes), in the order of the class's text.

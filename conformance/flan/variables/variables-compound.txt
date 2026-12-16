@@ -162,14 +162,14 @@ exit 1
 $ flan --eval 'const c = 1; c += 2'
 --
 stderr:
-program:1:14: Cannot assign to `const c`.
+program:1:14: Cannot bind `const c`.
 --
 exit 1
 
 $ flan --eval 'fn f(a) { a *= 2 }'
 --
 stderr:
-program:1:11: Cannot assign to argument `a`.
+program:1:11: Cannot bind argument `a`.
 --
 exit 1
 

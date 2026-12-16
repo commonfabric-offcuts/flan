@@ -1592,23 +1592,28 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * An assignment to a name which is no variable where the assignment is:
-   * a `const`, an argument, a catch name, a function's name, an import's
-   * name, or a name which no `let` visible there declares (one never
-   * declared, one a later `let` declares, and one the environment binds,
-   * such as `stdout`).
+   * a `const`, an argument, a catch name, a function's name, a class's name,
+   * an import's name, or a name which no `let` visible there declares (one
+   * never declared, one a later `let` declares, and one the environment
+   * binds, such as `stdout`).
    *
    * @param {string} name The name, as a program writes a reference to it.
-   * @param {string} kind What the name is: `const`, `argument`,
-   *   `the catch name`, `function`, `import`, or `undeclared`.
+   * @param {string} kind What the name is: `const`, `argument`, `catch name`,
+   *   `function`, `class`, `import`, or `undeclared`.
    * @param {object} location Where the name is.
    * @returns {FlanSyntaxError} The error.
    */
   static notAssignable(name, kind, location) {
+    if (kind === 'undeclared') {
+      return new FlanSyntaxError(
+        `Cannot assign to undeclared variable \`${name}\`.`, location);
+    }
+
     const subject = (kind === 'const')
       ? `\`const ${name}\``
-      : `${(kind === 'undeclared') ? 'undeclared variable' : kind} \`${name}\``;
+      : `${kind} \`${name}\``;
 
-    return new FlanSyntaxError(`Cannot assign to ${subject}.`, location);
+    return new FlanSyntaxError(`Cannot bind ${subject}.`, location);
   }
 
   /**

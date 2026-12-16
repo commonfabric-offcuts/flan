@@ -6094,7 +6094,7 @@ export class LanguageParser extends LanguageValueParser {
     [LanguageParser.#IMPORT_DECLARATION,      'import'],
     [LanguageParser.#NAMESPACE_DECLARATION,   'import'],
     [LanguageParser.#ARG_DECLARATION,         'argument'],
-    [LanguageParser.#CATCH_DECLARATION,       'the catch name'],
+    [LanguageParser.#CATCH_DECLARATION,       'catch name'],
     [null,                                    'undeclared']
   ]);
 

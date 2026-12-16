@@ -349,7 +349,7 @@ exit 1
 $ flan --eval 'import fmts from core:dataFormats; fmts.json = 1'
 --
 stderr:
-program:1:36: Cannot assign to import `fmts.json`.
+program:1:36: Cannot bind import `fmts.json`.
 --
 exit 1
 

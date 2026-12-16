@@ -238,14 +238,14 @@ them all to `super(...)` after the initializers. For a class with no
 an error.
 
 An argument of the constructor named like an instance variable **is** that
-instance variable: the value passed in its place assigns it, and nothing else
+instance variable: the value passed in its place binds it, and nothing else
 in the constructor does. `constructor(x, y) {}` makes a `Point` of its
 arguments. (CoffeeScript's class constructors have a similar form,
 `constructor: (@x, @y) ->`, which assigns an argument straight to an instance
 variable.) An argument named like an instance variable with an initializer
-assigns it twice, which is an error; an optional one (`?x`, or a keyword
+binds it twice, which is an error; an optional one (`?x`, or a keyword
 argument `:?x`) is that only for an instance variable declared `const ?x`.
-Since the value passed assigns the variable, the argument is read, and is not
+Since the value passed binds the variable, the argument is read, and is not
 marked [`unused`](./declarations.md#unused-bindings) (the variable may be:
 `unused const x`). Any other argument is the constructor's own, as a function's
 is, and no other declaration in the constructor has an instance variable's name.
@@ -1119,9 +1119,9 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   instance variable and a helper function or member class, or two helper
   functions or member classes, of one name; or a class's name declared
   twice in its scope. Located at the second.
-* ``Cannot assign to argument `<name>`.`` -- an assignment in the
+* ``Cannot bind argument `<name>`.`` -- an assignment in the
   constructor to an argument which is an instance variable (which the value
-  passed has assigned).
+  passed has bound).
 * ``Cannot define method `<name>` twice.``, ``Cannot name method `<name>`
   like an instance variable.``, ``Cannot define method `<name>`: every
   object has a method of that name.``, and ``Cannot name helper function

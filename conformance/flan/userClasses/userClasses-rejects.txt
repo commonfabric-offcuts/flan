@@ -282,7 +282,7 @@ exit 1
 $ flan --eval 'class A { const x; constructor(x) { x = 1 } }'
 --
 stderr:
-program:1:37: Cannot assign to argument `x`.
+program:1:37: Cannot bind argument `x`.
 --
 exit 1
 

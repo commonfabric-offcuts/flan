@@ -105,7 +105,7 @@ $ flan --eval 'import { Function: F } from core:base; [errors.messageOf.class ==
 ]
 
 $ flan --eval 'import { json } from core:dataFormats; json = 1'
-program:1:40: Cannot assign to import `json`.
+program:1:40: Cannot bind import `json`.
 ```
 
 ## Errors

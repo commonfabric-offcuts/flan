@@ -219,7 +219,7 @@ while (i < xs.length) {
 8
 
 $ flan --eval 'const c = 1; c = 2'
-program:1:14: Cannot assign to `const c`.
+program:1:14: Cannot bind `const c`.
 ```
 
 ## Unused bindings
@@ -279,7 +279,7 @@ statement, an argument of any form (`unused ?x`, `unused ...xs`, `unused
 k: v`, `unused :k`, `unused ...: kws`), a catch name, or a class's
 variable, helper function, or member class (`unused static let n`). An
 import has no such mark: one which is not used is removed. A constructor's
-argument named like an instance variable is read by the assignment it makes
+argument named like an instance variable is read by the binding it makes
 of the variable (see [classes](./classes.md)), so it has no such mark either;
 the variable may have one. `unused` is a
 [reserved word](./grammar.md#reserved-words).
@@ -290,10 +290,10 @@ The syntax errors of declarations and assignments, each with where it is
 located. See [syntax errors](./errors.md#syntax-errors) for how syntax errors
 are reported.
 
-* ``Cannot assign to `const <name>`.``, ``Cannot assign to argument
-  `<name>`.``, ``Cannot assign to the catch name `<name>`.``, ``Cannot
-  assign to function `<name>`.``, ``Cannot assign to import `<name>`.``,
-  and ``Cannot assign to undeclared variable `<name>`.`` -- An
+* ``Cannot bind `const <name>`.``, ``Cannot bind argument `<name>`.``,
+  ``Cannot bind catch name `<name>`.``, ``Cannot bind function `<name>`.``,
+  ``Cannot bind import `<name>`.``, and ``Cannot assign to undeclared
+  variable `<name>`.`` -- An
   [assignment](#let-declarations-and-assignments) to a name which is no
   `let`'s variable where the assignment is: a `const`, an argument, a catch
   name, a function's name, an [import](./imports.md#imports)'s name, or a

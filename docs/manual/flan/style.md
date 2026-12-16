@@ -180,7 +180,7 @@ const unit = @cm
   its initializer; and a static variable with a plain value has an
   initializer, rather than a static block.
 * **An instance variable supplied by a constructor's argument is named like
-  that argument,** `constructor(x, y) {}`, rather than assigned from an
+  that argument,** `constructor(x, y) {}`, rather than bound from an
   argument of another name.
 * **A class's name is capitalized** (`Point`), as the built-in classes'
   are; its members' names are as a variable's and a function's.

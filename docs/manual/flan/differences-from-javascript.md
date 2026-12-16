@@ -760,7 +760,7 @@ Defined in: [Class initialization](./initialization.md#class-initialization).
 
 In JavaScript, a constructor assigns each field from its arguments,
 `this.x = x`. In Flan, a constructor argument named like an instance
-variable assigns it, so `constructor(x, y) {}` makes a `Point` of its
+variable binds it, so `constructor(x, y) {}` makes a `Point` of its
 arguments, a form CoffeeScript's `constructor: (@x, @y) ->` and
 TypeScript's parameter properties, `constructor(public x: number)`,
 precede.

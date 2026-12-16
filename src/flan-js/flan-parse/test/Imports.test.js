@@ -85,7 +85,7 @@ describe('imports in a program as `flan` runs one', () => {
     ${'import { a } from cap:\nimport { a } from core:\n=> a'} | ${'2:10: Cannot declare `a` twice.'}
     ${'import { a, a } from cap:\n=> a'}         | ${'1:13: Cannot declare `a` twice.'}
     ${'import { a } from cap:\nconst a = 1\n=> a'} | ${'2:7: Cannot declare `a` twice.'}
-    ${'import { a } from cap:\na = 1'}           | ${'2:1: Cannot assign to import `a`.'}
+    ${'import { a } from cap:\na = 1'}           | ${'2:1: Cannot bind import `a`.'}
     ${'import { if } from cap:\n=> 1'}           | ${'1:10: Cannot declare `if`: it is a reserved word.'}
     ${'import { a: if } from cap:\n=> 1'}        | ${'1:13: Cannot declare `if`: it is a reserved word.'}
     ${'import { } from cap:\n=> 1'}              | ${'1:10: Unexpected token `}`; expected an identifier.'}
@@ -257,7 +257,7 @@ describe('namespace imports', () => {
     ${'import ns from core:base\nfn f(k: v) => v\n=> f(:ns)'} | ${'3:7: Cannot use namespace `ns` as a value'}
     ${'import ns from core:base\n=> #ident("ns")'}   | ${'2:4: Cannot use namespace `ns` as a value'}
     ${'import ns from core:base\nns = 1'}             | ${'2:1: Cannot use namespace `ns` as a value'}
-    ${'import ns from core:base\nns.a = 1'}           | ${'2:1: Cannot assign to import `ns.a`.'}
+    ${'import ns from core:base\nns.a = 1'}           | ${'2:1: Cannot bind import `ns.a`.'}
     ${'import ns from core:base\nconst ns = 1\n=> 1'} | ${'2:7: Cannot declare `ns` twice.'}
     ${'import { ns } from cap:\nimport ns from core:base\n=> 1'} | ${'2:8: Cannot declare `ns` twice.'}
     ${'import if from core:base\n=> 1'}               | ${'1:8: Cannot declare `if`: it is a reserved word.'}
