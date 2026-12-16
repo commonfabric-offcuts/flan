@@ -124,13 +124,23 @@ Decided so far:
 * Elimination would be opt-in at the call site, with syntax yet to be
   designed, and an implementation would be required to honor it; there
   would be no implicit elimination.
+* A call in the tail position of a function with a
+  [result type](./flan/functions.md#result-types) is not a tail call on its
+  own, since the caller's result check follows it. A declared tail call there
+  could still be eliminated when the called function declares a compatible
+  result type so that its own check covers the caller's -- starting with the
+  exact same type predicate, by identity, checked at call time (since the
+  callee is known only then).
 * `while` stays as surface syntax either way. Its AST form might become
   a loop written in tail-call style, with the preparation of a program
   (or a bytecode compiler, see above) turning tail calls into loops.
 
 Open: the opt-in syntax, and what it may mark (a call only in tail
-position, an error elsewhere); and what a stack shows for an eliminated
-call, if anything.
+position, an error elsewhere); what a declared tail call in a result-typed
+function does when the caller's and callee's result types differ (an error,
+or carrying the caller's pending check with the eliminated frame,
+deduplicated by identity so that recursion stays in constant space); and what
+a stack shows for an eliminated call, if anything.
 
 ## Comparison chaining
 
@@ -451,25 +461,25 @@ Open: which capabilities have narrowed forms, and which; what a revoked
 forwarder gives; and what a log records (a vat's children included or
 not), how it is written, and how a replay supplies a capability's results.
 
-## Type annotations beyond bare argument names
+## Type annotations beyond bare argument and result names
 
-Today [argument types](./flan/functions.md#argument-types) take a bare
-type-predicate name after `::` on an argument (`x :: Int`, `- :: Int`, `from:
-?start :: Int`, `...xs :: Array`, `...: opts :: Record`). The rest of the
-manual's [type notation](../development/documentation-guidelines.md#form) is
-documentation notation, not Flan syntax:
+Today [argument types](./flan/functions.md#argument-types) and
+[result types](./flan/functions.md#result-types) take a bare type-predicate
+name after `::` (`fn f(x :: Int, - :: String, from: ?start :: Int, ...xs ::
+Array, ...: opts :: Record) :: Int => x`). The rest of the manual's [type
+notation](../development/documentation-guidelines.md#form) is documentation
+notation, not Flan syntax:
 
 * **Type expressions**: literal types (`true`, `@light`), unions (`Int |
   String`), array element types (`[...Int]`), namespace references
   (`base.Int`), and other compound type-predicate expressions.
-* **Other positions**: function, method, and getter result types (`fn f(x ::
-  Int) :: Int => x`), `const` and `let` declarations (`const x :: Int = 1`),
+* **Other positions**: `const` and `let` declarations (`const x :: Int = 1`),
   and catch names.
 
-The reason to build this in steps: checking a bare name on arguments exercises
-the [type-predicate protocol](./runtime/class.md#methods) and the AST
-and error design without committing yet to type-expression syntax or how
-compound predicates are constructed and cached.
+The reason to build this in steps: checking a bare name on arguments and
+results exercises the [type-predicate protocol](./runtime/class.md#methods) and
+the AST and error design without committing yet to type-expression syntax or
+how compound predicates are constructed and cached.
 
 Decided so far: every type annotation checks its value through the
 type-predicate protocol (`.accepts()` and `.assertAccepts()`), and `::` is the
@@ -478,4 +488,4 @@ delimiter everywhere a type is written.
 Open: the syntax and evaluation rules for compound type expressions (and how
 they distinguish `|` from bitwise OR and `[...T]` from an array spread);
 whether a type expression is evaluated when a function is defined or on each
-call; and how result-type and declaration failures are reported.
+call; and how declaration failures are reported.

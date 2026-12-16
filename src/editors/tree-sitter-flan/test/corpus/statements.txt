@@ -232,3 +232,62 @@ fn g(- :: Int, ?- :: String, ...- :: Array, k: - :: Int, m: ?- :: String, ...: -
           type: (identifier))))
     body: (result
       (int_literal))))
+
+==================
+Result type annotations
+==================
+
+fn f(x :: Int) :: String => x
+fn g() :: #ident("my int") { => 1 }
+const h = fn (x) :: Int => x
+const r = fn self(x) :: from { return x }
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    args: (arg_decls
+      (positional_arg_decl
+        name: (identifier)
+        type: (type_annotation
+          type: (identifier))))
+    result_type: (type_annotation
+      type: (identifier))
+    body: (result
+      (identifier)))
+  (function_declaration
+    name: (identifier)
+    args: (arg_decls)
+    result_type: (type_annotation
+      type: (ident_form
+        name: (quoted_name
+          (string_content))))
+    body: (block
+      (result_statement
+        (result
+          (int_literal)))))
+  (variable_declaration
+    name: (identifier)
+    value: (function_expression
+      args: (arg_decls
+        (positional_arg_decl
+          name: (identifier)))
+      result_type: (type_annotation
+        type: (identifier))
+      body: (result
+        (identifier))))
+  (variable_declaration
+    name: (identifier)
+    value: (function_expression
+      name: (identifier)
+      args: (arg_decls
+        (positional_arg_decl
+          name: (identifier)))
+      result_type: (type_annotation
+        type: (contextual_identifier))
+      body: (block
+        (expression_statement
+          (return_expression
+            value: (result
+              (identifier))))))))

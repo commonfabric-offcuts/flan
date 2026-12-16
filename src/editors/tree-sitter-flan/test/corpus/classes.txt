@@ -109,3 +109,71 @@ const q = new (Point)(2)
         (identifier))
       arguments: (arguments
         (int_literal)))))
+
+==================
+Class members with result types
+==================
+
+class Box {
+  public "get size"() :: Int => 1
+  final public "op +"(other :: Box) :: Box => other
+  static public of(v :: Int) :: Box => v
+  fn helper() :: Int => 1
+  static fn sHelper() :: String => "ok"
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (method_declaration
+        name: (member_name
+          (quoted_name
+            (string_content)))
+        args: (arg_decls)
+        result_type: (type_annotation
+          type: (identifier))
+        body: (result
+          (int_literal)))
+      (method_declaration
+        name: (member_name
+          (quoted_name
+            (string_content)))
+        args: (arg_decls
+          (positional_arg_decl
+            name: (identifier)
+            type: (type_annotation
+              type: (identifier))))
+        result_type: (type_annotation
+          type: (identifier))
+        body: (result
+          (identifier)))
+      (method_declaration
+        name: (member_name
+          (member_identifier))
+        args: (arg_decls
+          (positional_arg_decl
+            name: (identifier)
+            type: (type_annotation
+              type: (identifier))))
+        result_type: (type_annotation
+          type: (identifier))
+        body: (result
+          (identifier)))
+      (helper_function_declaration
+        name: (identifier)
+        args: (arg_decls)
+        result_type: (type_annotation
+          type: (identifier))
+        body: (result
+          (int_literal)))
+      (helper_function_declaration
+        name: (identifier)
+        args: (arg_decls)
+        result_type: (type_annotation
+          type: (identifier))
+        body: (result
+          (string
+            (string_content)))))))

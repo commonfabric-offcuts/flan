@@ -906,6 +906,9 @@ export class ProblemCatalog {
       ['VatNotEnded', '',
         () => 'Cannot reap a vat which has not ended.'],
 
+      ['VoidResult', '',
+        () => 'Cannot return `void` from this function.'],
+
       ['VoidUsed', 'use:string',
         (f) => `Cannot use an expression which produces \`void\` as`
           + ` ${f.use}.`],

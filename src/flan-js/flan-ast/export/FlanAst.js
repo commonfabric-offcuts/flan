@@ -194,7 +194,7 @@ export class FlanAst {
 
       case 'function': {
         return /** @type {T} */ (Function.of(n.name, n.args, n.expr,
-          n.span, n.doc, n.resultOpt, true));
+          n.span, n.doc, n.resultOpt, true, n.resultType));
       }
 
       case 'class': {
@@ -267,7 +267,10 @@ export class FlanAst {
         return Function.of(node.name,
           /** @type {*} */ (mapAll(node.args)),
           /** @type {*} */ (map(node.expr)), span, node.doc, node.resultOpt,
-          node.unused);
+          node.unused,
+          (node.resultType === null)
+            ? null
+            : /** @type {*} */ (map(node.resultType)));
       }
 
       case 'if': {

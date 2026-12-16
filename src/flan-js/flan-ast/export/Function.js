@@ -8,6 +8,7 @@ import { Arg } from '#x/Arg';
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
 /** @typedef {import('#x/Call').FlanExpression} FlanExpression */
+/** @typedef {import('#x/VarRef').VarRef} VarRef */
 
 /**
  * @typedef {import('#x/Function').Function} FlanFunction This class, by a
@@ -21,10 +22,12 @@ import { Arg } from '#x/Arg';
  * passed for it, in a scope inside that environment, and produces what the
  * function's expression produces there, value or `void`. A named one also
  * binds its own name to itself, in that scope, so that it can call itself.
- * The syntax is `fn <name>?(<args>) <block>`, or with `=> <expression>` in
- * place of the block. A call must produce a value, unless the function may
- * produce `void` (`resultOpt`), as one written `=> ?<expression>`, or with a
- * block (whose own result says), may. Make one with {@link Function.of}.
+ * The syntax is `fn <name>?(<args>) (:: <type>)? <block>`, or with `=>
+ * <expression>` in place of the block. A call must produce a value, unless
+ * the function may produce `void` (`resultOpt`), as one written `=>
+ * ?<expression>`, or with a block (whose own result says), may; a function
+ * with a `resultType` checks every result against that type predicate and
+ * rejects `void`. Make one with {@link Function.of}.
  *
  * A function statement may carry its doc comment's text, its `doc` (see
  * the manual's Flan page), which the parser keeps only when asked to; so may
@@ -33,10 +36,11 @@ import { Arg } from '#x/Arg';
  * (see `UnusedBindings`).
  *
  * As a value, it is the pickle `core.flan.ast.Function@1 { name?, args,
- * expr, doc?, resultOpt?, unused? }`, `resultOpt` and `unused` (`true`) only
- * if so, whose `name` is a `symbol`, whose `args` is an array of `Arg`s,
- * and whose `doc` is a `string` (see the manual's page on Flan AST types);
- * the getters give the names as strings.
+ * resultType?, expr, doc?, resultOpt?, unused? }`, `resultOpt` and `unused`
+ * (`true`) only if so, whose `name` is a `symbol`, whose `args` is an array
+ * of `Arg`s, whose `resultType` is a `VarRef`, and whose `doc` is a `string`
+ * (see the manual's page on Flan AST types); the getters give the names as
+ * strings.
  */
 export class Function extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -50,6 +54,12 @@ export class Function extends FabricPickle {
 
   /** @type {ReadonlyArray<Arg>} The argument declarations, in order. */
   #args;
+
+  /**
+   * @type {?VarRef} The result type annotation's name reference, or `null`
+   * for none.
+   */
+  #resultType;
 
   /** @type {FlanExpression} The expression a call evaluates. */
   #expr;
@@ -80,9 +90,11 @@ export class Function extends FabricPickle {
    *   value.
    * @param {boolean} [unused] Whether the function is marked unused (default
    *   `false`); only a named one may be.
+   * @param {?VarRef} [resultType] The result type annotation's `VarRef`, or
+   *   `null` (the default) for none.
    */
   constructor(name, args, expr, span = null, doc = null,
-      resultOpt = false, unused = false) {
+      resultOpt = false, unused = false, resultType = null) {
     if ((name !== null) && (typeof name !== 'string')) {
       throw FlanArgError.mustBe('name', 'string or null');
     } else if (!AstPayload.isExpression(expr)) {
@@ -93,6 +105,10 @@ export class Function extends FabricPickle {
       throw FlanArgError.mustBe('resultOpt', 'boolean');
     } else if ((typeof unused !== 'boolean') || (unused && (name === null))) {
       throw FlanArgError.mustBe('unused', 'boolean, `false` without a name');
+    } else if ((resultType !== null)
+        && (!(resultType instanceof FabricPickle)
+          || (/** @type {*} */ (resultType).kind !== 'varRef'))) {
+      throw FlanArgError.mustBe('resultType', 'VarRef|null');
     }
 
     const theArgs = Function.#checkArgs(args);
@@ -106,6 +122,11 @@ export class Function extends FabricPickle {
     }
 
     fields.push(['args', AstPayload.array(theArgs)]);
+
+    if (resultType !== null) {
+      fields.push(['resultType', resultType]);
+    }
+
     fields.push(['expr', expr]);
 
     if (doc !== null) {
@@ -122,13 +143,14 @@ export class Function extends FabricPickle {
 
     super(Function.TAG, AstPayload.payload(fields, theSpan));
 
-    this.#name      = name;
-    this.#args      = theArgs;
-    this.#expr      = expr;
-    this.#doc       = doc;
-    this.#resultOpt = resultOpt;
-    this.#unused    = unused;
-    this.#span      = theSpan;
+    this.#name       = name;
+    this.#args       = theArgs;
+    this.#resultType = resultType;
+    this.#expr       = expr;
+    this.#doc        = doc;
+    this.#resultOpt  = resultOpt;
+    this.#unused     = unused;
+    this.#span       = theSpan;
   }
 
   //
@@ -148,6 +170,14 @@ export class Function extends FabricPickle {
   /** @returns {FlanExpression} The expression a call evaluates. */
   get expr() {
     return this.#expr;
+  }
+
+  /**
+   * @returns {?VarRef} The result type annotation's name reference, or `null`
+   * if the function has none.
+   */
+  get resultType() {
+    return this.#resultType;
   }
 
   /**
@@ -252,11 +282,14 @@ export class Function extends FabricPickle {
    *   `false`).
    * @param {boolean} [unused] Whether the function is marked unused (default
    *   `false`); only a named one may be.
+   * @param {?VarRef} [resultType] The result type annotation's `VarRef`, or
+   *   `null` (the default) for none.
    * @returns {FlanFunction} The instance.
    */
   static of(name, args, expr, span = null, doc = null, resultOpt = false,
-      unused = false) {
-    return new Function(name, args, expr, span, doc, resultOpt, unused);
+      unused = false, resultType = null) {
+    return new Function(name, args, expr, span, doc, resultOpt, unused,
+      resultType);
   }
 
   /**

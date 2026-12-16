@@ -369,6 +369,69 @@ take(count: -1)'
 program:5:7-8:7: The value must be accepted by `Positive`; got a value of class `Int`.
 ```
 
+## Result types
+
+A function, method, getter, operator method, or helper function may carry a
+**result type** after its argument list and before its body: `::` followed by
+a `name`, naming a [type predicate](../runtime/class.md#methods) (any class,
+or any value with an `.assertAccepts()` method). A
+[constructor](./classes.md#the-constructor) takes no result type, because it
+gives no value.
+
+<pre>
+fn f(x :: Int) :: Int => x + 1
+fn g(x :: Int) :: String { ... }
+const h = fn (x) :: Int => x
+</pre>
+
+Every value the function returns -- whether from an `=>` body, a block's final
+`=>`, or a `return` anywhere in its body -- is checked once against
+<code><i>Type</i>.assertAccepts(<i>result</i>)</code> before the call returns
+it. A failed check throws whatever `.assertAccepts()` throws (for a class,
+`NotAccepted`), located at the result type annotation inside the function
+(since a bad result is the function's own mistake).
+
+The type's name resolves in the scope around the function, just as an
+[argument type](#argument-types)'s does: not among the function's own
+arguments or a function expression's own name. (A function statement's name is
+bound in the scope around it.) A mutable outer binding is read on each call.
+
+Because a result type states that the call produces a value, producing `void`
+from a result-typed function is an error:
+
+* Where the parse can see the function has no result -- a bare `return` (with
+  no value) inside a result-typed function, or a block body with no `=>`
+  result and no `return` -- it is a syntax error, except for a body that
+  plainly throws: a `throw`, an unnamed block containing one, or an `if`/`else`
+  or `try` each of whose ways throws. Other bodies that never finish normally
+  (such as a `while` loop, a named `block`, a call to a helper that always
+  throws, or a named `break` out of the function) are not exempt.
+* Otherwise -- for example, falling off the end of a block that only returns
+  in an `if`, or returning `void` via `=> ?x`, `return ?x`, or `=> void` --
+  producing `void` is a runtime error, ``Cannot return `void` from this
+  function.`` ([`VoidResult`](./errors.md#voidresult)), located at the result
+  type annotation.
+
+```console
+$ fvi --no-read --write-format=compact 'fn double(n :: Int) :: Int => n * 2
+fn bad(x) :: Int => x
+double(21)
+bad("oops")'
+42
+program:2:14-16: The value must be accepted by `Int`; got a value of class `String`.
+
+$ fvi --no-read --write-format=compact 'fn maybe(flag) :: Int {
+  if (flag) { return 7 }
+}
+maybe(true)
+maybe(false)'
+7
+program:1:19-21: Cannot return `void` from this function.
+
+$ flan --eval 'fn f() :: Int { return }'
+program:1:17: Cannot use `return` without a value in this function.
+```
+
 # Function statements
 
 A statement which is a named function expression and nothing else (nothing
@@ -449,6 +512,13 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
 * ``Cannot declare the keyword argument `<keyword>` twice.`` -- A
   [function](#functions) declaring two keyword arguments of the same
   keyword. Located at the second one.
+* ``Cannot give a result type to a function whose body has no result.`` -- A
+  function with a [result type](#result-types) whose block body has no `=>`
+  result and no `return`, except for a body that plainly throws: a `throw`,
+  an unnamed block containing one, or an `if`/`else` or `try` each of whose
+  ways throws. (Other bodies that never finish normally -- a `while` loop, a
+  named `block`, a call to a throwing helper, or a named `break` out of the
+  function -- are not exempt.) Located at the block's `{`.
 * ``Cannot give the keyword argument `<keyword>` twice.`` -- A call with two
   [keyword arguments](#keyword-arguments) of the same keyword, each written
   as a name (a computed keyword is no error). Located at the second one; in
@@ -472,9 +542,12 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   optional arguments: the optional ones come after all the required ones.
   Located at the required argument's name.
 * ``Cannot use `<word>` as a name: it is a reserved word.`` -- An
-  [argument type](#argument-types) whose type name is a
-  [reserved word](./grammar.md#reserved-words) (`fn f(x :: this)`). Located at
-  the word.
+  [argument type](#argument-types) or [result type](#result-types) whose type
+  name is a [reserved word](./grammar.md#reserved-words) (`fn f(x :: this)`,
+  `fn f() :: this => 1`). Located at the word.
 * ``Cannot use `return` outside a function.`` -- A `return` with no
   [function](#functions) around it, in its body. Located at the
   word.
+* ``Cannot use `return` without a value in this function.`` -- A bare
+  `return` inside a function with a [result type](#result-types). Located at
+  `return`.

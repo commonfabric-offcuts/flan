@@ -216,11 +216,13 @@ export class LanguageParser extends LanguageValueParser {
   #statementNesting = -1;
 
   /**
-   * For each function being parsed, innermost last, whether its body (not
-   * counting the bodies of functions inside it) uses `return`. Empty outside
-   * every function, where a `return` is a syntax error.
+   * For each function (or static block) being parsed, innermost last,
+   * whether its body (not counting the bodies of functions inside it) uses
+   * `return`, and whether the function declares a result type (in which a
+   * bare `return` is a syntax error). Empty outside every function and
+   * static block, where a `return` is a syntax error.
    *
-   * @type {Array<boolean>}
+   * @type {Array<{ used: boolean, hasResultType: boolean }>}
    */
   #returnUses = [];
 
@@ -1158,7 +1160,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const func   = /** @type {FlanFunction} */ (statement);
     const result = FunctionNode.of(func.name, func.args, func.expr,
-      func.span, doc, func.resultOpt);
+      func.span, doc, func.resultOpt, false, func.resultType);
 
     this.#functionStatements.add(result);
 
@@ -2996,8 +2998,28 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     if (inList) {
-      // The body must begin on the line of the `)`.
+      // A result type (if any) and the body must begin on the line of the `)`.
       this._prot_endAtLineBreaks();
+    }
+
+    /** @type {?VarRef} */
+    let   resultType = null;
+    const typeColon  = this._prot_consumePunctuation('::');
+
+    if (typeColon !== null) {
+      if (keyword.text === Class.CONSTRUCTOR_WORD) {
+        throw FlanSyntaxError.resultTypeOnConstructor(typeColon.location);
+      }
+
+      if (inList) {
+        this._prot_endAtLineBreaks();
+      }
+
+      resultType = this.#parseTypeName();
+
+      if (inList) {
+        this._prot_endAtLineBreaks();
+      }
     }
 
     const token = this._prot_next();
@@ -3005,7 +3027,10 @@ export class LanguageParser extends LanguageValueParser {
 
     let usesReturn;
 
-    this.#returnUses.push(false);
+    this.#returnUses.push({
+      used:          false,
+      hasResultType: (resultType !== null)
+    });
 
     // The declared arguments (but for a placeholder, which binds nothing),
     // and the function's own name (`(anonymous)` for an anonymous one), are
@@ -3045,9 +3070,17 @@ export class LanguageParser extends LanguageValueParser {
       }
     } finally {
       this.#nesting--;
-      usesReturn     = this.#returnUses.pop();
+      usesReturn =
+        /** @type {{ used: boolean, hasResultType: boolean }} */ (
+          this.#returnUses.pop()).used;
       this.#declared = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
+    }
+
+    if ((resultType !== null) && token.isPunctuation('{')
+        && (/** @type {Block} */ (expr).result === null) && !usesReturn
+        && !LanguageParser.#alwaysExits(expr)) {
+      throw FlanSyntaxError.noResultWithResultType(token.location);
     }
 
     if (usesReturn) {
@@ -3063,7 +3096,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const node = FunctionNode.of(name, argDecls, expr,
-      this.#spanOf(keyword.position), null, resultOpt);
+      this.#spanOf(keyword.position), null, resultOpt, false, resultType);
 
     this.#bareForms.set(node, keyword);
 
@@ -3978,7 +4011,7 @@ export class LanguageParser extends LanguageValueParser {
     return (doc === null)
       ? func
       : FunctionNode.of(name, func.args, func.expr, func.span, doc,
-        func.resultOpt);
+        func.resultOpt, false, func.resultType);
   }
 
   /**
@@ -4073,7 +4106,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {FlanExpression} The block.
    */
   #parseStaticBlockRest(keyword, open) {
-    this.#returnUses.push(false);
+    this.#returnUses.push({ used: false, hasResultType: false });
     this.#thisAllowed = true;
 
     let block;
@@ -4083,7 +4116,9 @@ export class LanguageParser extends LanguageValueParser {
       block = this._impl_parseBlockRest(open);
     } finally {
       this.#thisAllowed = false;
-      usesReturn        = this.#returnUses.pop();
+      usesReturn        =
+        /** @type {{ used: boolean, hasResultType: boolean }} */ (
+          this.#returnUses.pop()).used;
     }
 
     if (usesReturn) {
@@ -4269,6 +4304,16 @@ export class LanguageParser extends LanguageValueParser {
       return null;
     }
 
+    return this.#parseTypeName();
+  }
+
+  /**
+   * Parses the bare `name` of a type annotation (after `::` has been
+   * consumed), as a `VarRef` spanning the name.
+   *
+   * @returns {VarRef} The type predicate reference.
+   */
+  #parseTypeName() {
     const token = this._prot_next();
     const name  = this.#nameFrom(token, false);
 
@@ -4466,9 +4511,16 @@ export class LanguageParser extends LanguageValueParser {
       throw FlanSyntaxError.returnOutsideFunction(keyword.location);
     }
 
-    uses[uses.length - 1] = true;
+    const entry = uses[uses.length - 1];
+
+    entry.used = true;
 
     const value = this.#breakValueAfter(word, inList, closer, commaEnds);
+
+    if ((value === null) && entry.hasResultType) {
+      throw FlanSyntaxError.bareReturnWithResultType(keyword.location);
+    }
+
     const node  = this.#breakerInvocation(
       VarRef.of(Block.breakerNameOf(word), this.#spanOf(keyword.position)),
       value, this.#spanOf(keyword.position));
@@ -6680,6 +6732,60 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return name;
+  }
+
+  /**
+   * Whether an expression plainly throws without completing normally: a
+   * `throw`, an unnamed block (one with no `breaker`) that plainly throws in
+   * one of its `vars`, `statements`, or `result`, an `if`/`else` both of
+   * whose branches plainly throw, or a `try` whose `finally` plainly throws
+   * or whose `body` (and `handler`, if present) plainly throws. A named block
+   * (or loop, which desugars to one) is not counted, since a `break` can
+   * leave it early.
+   *
+   * @param {FlanExpression} node The expression.
+   * @returns {boolean} `true` if `node` plainly throws.
+   */
+  static #alwaysExits(node) {
+    switch (node.kind) {
+      case 'throw': {
+        return true;
+      }
+
+      case 'block': {
+        if (node.breaker !== null) {
+          return false;
+        }
+
+        return node.vars.some((v) => LanguageParser.#alwaysExits(v.expr))
+          || node.statements.some((s) => LanguageParser.#alwaysExits(
+            (s.kind === 'varSet') ? s.expr : s))
+          || ((node.result !== null)
+            && LanguageParser.#alwaysExits(node.result));
+      }
+
+      case 'if': {
+        return (node.else !== null)
+          && LanguageParser.#alwaysExits(node.then)
+          && LanguageParser.#alwaysExits(node.else);
+      }
+
+      case 'try': {
+        if ((node.finally !== null)
+            && LanguageParser.#alwaysExits(node.finally)) {
+          return true;
+        }
+
+        return (node.handler === null)
+          ? LanguageParser.#alwaysExits(node.body)
+          : (LanguageParser.#alwaysExits(node.body)
+            && LanguageParser.#alwaysExits(node.handler));
+      }
+
+      default: {
+        return false;
+      }
+    }
   }
 
   static {

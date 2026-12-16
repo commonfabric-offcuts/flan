@@ -110,11 +110,12 @@ shape is known as written has it, and a call written
   mutable, optional `VarDef` whose `expr` is the empty `Block` (what `void` is).
   <code><i>name</i> = <i>expression</i></code> is a `VarSet`, and
   <code><i>name</i> = ?<i>operand</i></code> one with `opt`.
-* <code>fn <i>name</i>(<i>args</i>) <i>block</i></code> is a `Function`, its
+* <code>fn <i>name</i>(<i>args</i>) <i>block</i></code> (with an optional
+  <code>:: <i>name</i></code> before the body) is a `Function`, its
   `name` the name if there is one, its `args` the declared arguments in order
   (`?` marking the `opt` ones, `...` the `rest` one, and <code>::
-  <i>name</i></code> as the `Arg`'s `type`, a `VarRef`), and its `expr` the
-  block;
+  <i>name</i></code> as the `Arg`'s `type`, a `VarRef`), its `resultType` the
+  result type's `VarRef` if there is one, and its `expr` the block;
   with <code>=> <i>expression</i></code> in place of the block, its `expr` is
   the expression. If the body uses `return` (not counting the bodies of
   functions inside it), the `expr` is instead a `Block` whose `breaker` is

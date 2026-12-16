@@ -75,7 +75,8 @@ ordinary syntax are:
 
 * Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`;
   and, in a program, `::` (for [argument
-  types](./functions.md#argument-types), tried ahead of `:`) and `...`, which
+  types](./functions.md#argument-types) and [result
+  types](./functions.md#result-types), tried ahead of `:`) and `...`, which
   begins a [spread entry](./expressions.md#expressions): three dots in a row are
   one `...` token, tried ahead of a `.`, so `....x` is `...` and `.x`, and
   `....5` is `...`, `.`, and `5`. In FVAL1 text there is no `::` or `...`
@@ -546,8 +547,9 @@ keyword:
   an `Import`, or a `Program` where an expression must be (a `Program`
   stands only at the root); also ``Expected an expression or a `VarSet`;
   ...`` for a block's statement, ``Expected a `VarDef`; ...`` for one of its
-  `vars`, ``Expected a `VarRef`; ...`` for an `Arg`'s `type`, and ``Expected an
-  `Import`; ...`` for one of a program's `imports`.
+  `vars`, ``Expected a `VarRef`; ...`` for an `Arg`'s `type` or a
+  `Function`'s `resultType`, and ``Expected an `Import`; ...`` for one of a
+  program's `imports`.
 * ``Expected a `Program`; got a `<type>`.`` -- a root which is not a
   `Program`, where a program to run must be one (a bare `Block`, say).
 * ``Expected a `Function` with a `name`; got one without.`` -- one of a
@@ -2317,6 +2319,20 @@ Problem: `core.problem.VatNotEnded@1 {}`.
 
 A [vat](../runtime/vats.md)'s `reap()` given a child which has not ended: its
 controller ends it first (`end()`), so that ending and reaping stay two acts.
+
+#### VoidResult
+
+Problem: `core.problem.VoidResult@1 {}`.
+
+* ``Cannot return `void` from this function.``
+
+A function with a [result type](./functions.md#result-types) whose body produced
+`void` at run time (for example, by falling off the end of a block, or via `=>
+?x`, `return ?x`, or `=> void`). Where the parse sees a bare `return` or a block
+body with no `=>` result and no `return`, it is a syntax error instead unless
+the body plainly throws -- a `throw`, an unnamed block containing one, or an
+`if`/`else` or `try` each of whose ways throws, with other non-finishing bodies
+not exempt (see [function errors](./functions.md#errors)).
 
 #### VoidUsed
 

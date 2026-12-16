@@ -156,13 +156,17 @@ export class FreeVariables {
       }
 
       case 'function': {
-        // Each argument's type annotation resolves in the scope around the
-        // function, not among its declared arguments or a function
-        // expression's own name.
+        // Each argument's type annotation and the result type resolve in the
+        // scope around the function, not among its declared arguments or a
+        // function expression's own name.
         for (const a of node.args) {
           if (a.type !== null) {
             this.#add(a.type);
           }
+        }
+
+        if (node.resultType !== null) {
+          this.#add(node.resultType);
         }
 
         // The declared arguments (but for a placeholder, which binds no

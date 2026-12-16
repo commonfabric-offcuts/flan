@@ -163,9 +163,9 @@ export class AstWalk {
       }
 
       case 'function': {
-        // Each argument's type annotation resolves in the scope around the
-        // function, not among its declared arguments or a function
-        // expression's own name.
+        // Each argument's type annotation and the result type resolve in the
+        // scope around the function, not among its declared arguments or a
+        // function expression's own name.
         for (let i = 0; i < node.args.length; i++) {
           const type = node.args[i].type;
 
@@ -175,6 +175,14 @@ export class AstWalk {
             if (got !== null) {
               return got;
             }
+          }
+        }
+
+        if (node.resultType !== null) {
+          const got = walk(node.resultType, shadow, 'resultType');
+
+          if (got !== null) {
+            return got;
           }
         }
 

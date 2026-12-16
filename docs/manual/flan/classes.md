@@ -276,7 +276,9 @@ class Range {
 In what order the pieces of an object's initialization run, and what the
 constructor's code may use, are on the
 [initialization](./initialization.md#instance-initialization) page. The
-constructor has no `return`, and gives no value: `new` gives the object.
+constructor has no `return`, takes no
+[result type](./functions.md#result-types), and gives no value: `new` gives
+the object.
 
 ### Readiness
 
@@ -288,11 +290,14 @@ value is ready. The rules, and why the error is not catchable, are on the
 
 ## Methods
 
-A public method, <code>public <i>name</i>(<i>args</i>) <i>body</i></code>, is
-what the class's objects answer to by name: `p.plus(q)` calls `p`'s `plus`. Its
-arguments and body are a function's; in its body, the object's instance
-variables and helper functions are in scope by name, and `this` is the object. A
-method's name is not a variable: inside the class, a method is called on `this`,
+A public method, <code>public <i>name</i>(<i>args</i>) <i>body</i></code> (or
+with a [result type](./functions.md#result-types), <code>:: <i>Type</i></code>,
+before the body), is what the class's objects answer to by name: `p.plus(q)`
+calls `p`'s `plus`. Its arguments, result type, and body are a function's (as
+are those of getters, operator methods, `final` methods, static methods, and
+helper functions); in its body, the object's instance variables and helper
+functions are in scope by name, and `this` is the object. A method's name is
+not a variable: inside the class, a method is called on `this`,
 `this.plus(q)`, or on another object.
 
 No two methods have the same name, and no method is named like an instance
@@ -1068,7 +1073,7 @@ its body's statements.
 ## Errors
 
 Each rule above which a class's text breaks is a syntax error, at where it
-is broken. The first sixteen below are found as the class is read; the rest
+is broken. The first seventeen below are found as the class is read; the rest
 are found of the whole parsed class, after the [results which go
 nowhere](./blocks.md#errors) are, and are what the [AST
 reader](./errors.md#flan-ast-errors) reports of a class given as data too.
@@ -1111,6 +1116,9 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
 * ``Cannot use `return` in a constructor.`` -- a `return` in the
   constructor's body (not counting the functions inside it). Located at
   the word `constructor`.
+* ``Cannot put a result type on a constructor.`` -- a
+  [result type](./functions.md#result-types) on a class's constructor.
+  Located at `::`.
 * ``Cannot use `return` in a static block.`` -- a `return` in a [static
   block](#static-blocks) (not counting the functions inside
   it). Located at the block's `static`.

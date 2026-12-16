@@ -648,6 +648,42 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A result type annotation on a class's constructor, which gives no value.
+   *
+   * @param {object} location Where the `::` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static resultTypeOnConstructor(location) {
+    return new FlanSyntaxError(
+      'Cannot put a result type on a constructor.', location);
+  }
+
+  /**
+   * A bare `return` (with no value) inside a function that declares a result
+   * type, which cannot produce `void`.
+   *
+   * @param {object} location Where the `return` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static bareReturnWithResultType(location) {
+    return new FlanSyntaxError(
+      'Cannot use `return` without a value in this function.', location);
+  }
+
+  /**
+   * A function with a result type whose block body has no `=>` result and no
+   * `return` with a value (and does not plainly throw).
+   *
+   * @param {object} location Where the block's `{` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static noResultWithResultType(location) {
+    return new FlanSyntaxError(
+      'Cannot give a result type to a function whose body has no result.',
+      location);
+  }
+
+  /**
    * A `return` in a static block of a class's body, which would leave the
    * class's static constructor early.
    *

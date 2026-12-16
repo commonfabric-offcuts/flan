@@ -48,7 +48,8 @@ import { VoidWrangler } from '#x/VoidWrangler';
  *   Want
  * What may stand at a place in a tree: any node (at the root alone); an
  * expression; an expression or a `VarSet` (a block's statement); a
- * `VarDef`; a `VarRef` (an argument's type); a `Function` with a `name` (a
+ * `VarDef`; a `VarRef` (an argument's type or a function's result type); a
+ * `Function` with a `name` (a
  * class's method or helper); a `Function` with no name (a class's
  * constructor); a named `Function` or a `Class` (a block's `funcs`); an
  * `Import` (a program's `imports`); a `Program` (the root of a program to
@@ -90,7 +91,7 @@ export class AstReader {
       + 'instanceFuncs? staticVars? staticConstructor staticMethods? '
       + 'staticFinalMethods? staticFuncs? unused?')],
     ['Function',     AstReader.#type('function',
-      'name? args expr doc? resultOpt? unused?')],
+      'name? args resultType? expr doc? resultOpt? unused?')],
     ['If',           AstReader.#type('if', 'test then else?')],
     ['Import',       AstReader.#type('import',
       'source namespace? bindings?')],
@@ -849,6 +850,16 @@ export class AstReader {
         const ctor      = /** @type {*} */ (AstReader.#node(
           req('instanceConstructor'), at('instanceConstructor'),
           'unnamedFunction'));
+
+        if (ctor.resultType !== null) {
+          throw FlanAstErrors.fieldForm(
+            FlanAstErrors.pathText(
+              AstReader.#step(at('instanceConstructor'), 'resultType')),
+            'no such field (a constructor has no result type)',
+            AstReader.#got(/** @type {*} */ (
+              /** @type {*} */ (req('instanceConstructor'))
+                .payload.getElseNull('resultType'))));
+        }
         const methods   = AstReader.#nodes(get('instanceMethods'),
           at('instanceMethods'),
           'namedFunction',
@@ -894,6 +905,14 @@ export class AstReader {
             AstReader.#got(/** @type {*} */ (
               /** @type {*} */ (req('staticConstructor'))
                 .payload.getElseNull('args'))));
+        } else if (staticCtor.resultType !== null) {
+          throw FlanAstErrors.fieldForm(
+            FlanAstErrors.pathText(
+              AstReader.#step(at('staticConstructor'), 'resultType')),
+            'no such field (a static constructor has no result type)',
+            AstReader.#got(/** @type {*} */ (
+              /** @type {*} */ (req('staticConstructor'))
+                .payload.getElseNull('resultType'))));
         }
         const staticMethods = AstReader.#nodes(get('staticMethods'),
           at('staticMethods'), 'namedFunction',
@@ -937,11 +956,15 @@ export class AstReader {
       }
 
       case 'Function': {
-        const name = (get('name') === null) ? null : symbol('name');
-        const args = AstReader.#args(req('args'), at('args'));
+        const name       = (get('name') === null) ? null : symbol('name');
+        const args       = AstReader.#args(req('args'), at('args'));
+        const resultType = (get('resultType') === null)
+          ? null
+          : /** @type {VarRef} */ (AstReader.#node(req('resultType'),
+            at('resultType'), 'varRef'));
 
         return Function.of(name, args, expr('expr'), span, doc(),
-          flag('resultOpt'), unusedFlag('unused', name !== null));
+          flag('resultOpt'), unusedFlag('unused', name !== null), resultType);
       }
 
       case 'Arg': {
