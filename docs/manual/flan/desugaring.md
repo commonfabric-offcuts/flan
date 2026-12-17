@@ -270,22 +270,25 @@ escapes (see [escaping](./templates.md#escaping)), so that `` `a\n` `` is
 
 An [argument type](./functions.md#argument-types) stays on its
 [`Arg`](./ast/ArgAst.md) node in the AST (it is not rewritten away at parse
-time), and defines what happens on each call after passed values are bound and
-before the body runs: for each annotated argument in declaration order,
-<code><i>Type</i>.assertAccepts(<i>arg</i>)</code> is called, skipping an
-optional argument when the call omits it (as `if (arg?) {
-Type.assertAccepts(arg) }` does), with _Type_ looked up in the scope around
-the function rather than among the function's arguments or a function
-expression's own name. As in every
-[type annotation](./declarations.md#type-annotations), _Type_ must refer to an
-immutable binding (`let` variables are rejected at translation time with
-[`MutableType`](./errors.md#mutabletype)).
+time). Each argument type is evaluated **once when the function is
+constructed** (in declaration order, before the result type; or once a
+[run](./functions.md#function-statements) settles, or at the end of the static
+declaration phase for a static-member-scoped type on a static method or static
+helper) in the scope around the function rather than among its arguments or a
+function expression's own name, and kept with the function (or class / class
+part). As in every [type annotation](./declarations.md#type-annotations),
+_Type_ must refer to an immutable binding (`let` variables are rejected at
+translation time with [`MutableType`](./errors.md#mutabletype)). On each call,
+after passed values are bound and before the body runs, each annotated
+argument is checked in declaration order against the stored predicate's
+<code>.assertAccepts(<i>arg</i>)</code>, skipping an optional argument when
+the call omits it:
 
 ```scala
-fn f(x :: Int, ?y :: String) { body }   means
+fn f(x :: Int, ?y :: String) { body }   means (with T1 = Int, T2 = String once)
 fn f(x, ?y) {
-  Int.assertAccepts(x)
-  if (y?) { String.assertAccepts(y) }
+  T1.assertAccepts(x)
+  if (y?) { T2.assertAccepts(y) }
   body
 }
 ```
@@ -301,28 +304,32 @@ A [result type](./functions.md#result-types) stays on its
 [`VoidType`](./ast/VoidTypeAst.md)) rather than being rewritten away at parse
 time.
 
-For a `VarRef` result type, each call behaves as if the body (including the
+For a `VarRef` result type, _Type_ is evaluated **once when the function is
+constructed** (after its argument types; or once its run settles, or at the
+end of the static declaration phase for a static-member-scoped type) in the
+scope around the function rather than among its arguments or a function
+expression's own name (and required to name an
+[immutable binding](./declarations.md#type-annotations), never a `let`), and
+kept with the function. Each call behaves as if the body (including the
 `return` breaker block, when the body uses `return`) were evaluated to a
-result and then checked once before returning:
+result and then checked once against the stored predicate before returning:
 
 ```scala
-fn f(x) :: Int { body }   means
+fn f(x) :: Int { body }   means (with R = Int once)
 fn f(x) {
   const r = block return { body }
-  Int.assertAccepts(r)
+  R.assertAccepts(r)
   => r
 }
 ```
 
 Every normal exit -- an `=>` body, a block's final `=>`, any `return x`, or
-falling off the end -- passes through the one check, with _Type_ looked up in
-the scope around the function rather than among the function's arguments or a
-function expression's own name (and required to name an
-[immutable binding](./declarations.md#type-annotations), never a `let`). Producing `void` fails with ``Cannot return
-`void` from this function.`` ([`VoidResult`](./errors.md#voidresult)), and a
-failed check throws whatever <code><i>Type</i>.assertAccepts(<i>r</i>)</code>
-throws, located at the result type annotation inside the function (nothing
-wraps or relabels it). Throws and outer named `break`s bypass the check.
+falling off the end -- passes through the one check. Producing `void` fails
+with ``Cannot return `void` from this function.``
+([`VoidResult`](./errors.md#voidresult)), and a failed check throws whatever
+<code><i>Type</i>.assertAccepts(<i>r</i>)</code> throws, located at the result
+type annotation inside the function (nothing wraps or relabels it). Throws and
+outer named `break`s bypass the check.
 
 For `:: void` (`VoidType`), all rules are enforced at parse time (and when
 reading AST data): the body cannot have a result expression or a `return` with

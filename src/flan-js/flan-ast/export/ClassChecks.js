@@ -383,6 +383,13 @@ export class ClassChecks {
       }
     }
 
+    const instanceTypeFound =
+      ClassChecks.#checkInstanceFnTypes(node, path, ivars, helpers);
+
+    if (instanceTypeFound !== null) {
+      return instanceTypeFound;
+    }
+
     return ClassChecks.#checkConstructor(node, path, ivars, helpers)
       ?? ClassChecks.#checkStaticConstructor(node, path);
   }
@@ -871,11 +878,15 @@ export class ClassChecks {
     const exprPath = AstWalk.step(ctorPath, 'expr');
     const here     = ctor.span ?? node.span;
 
-    if (!vars.some((v) => (v.type !== null))) {
+    const { isStatic, ivars } = context;
+    const hasVarTypes         = vars.some((v) => (v.type !== null));
+    const hasStaticFnTypes    = isStatic
+      && ClassChecks.#hasStaticMemberFnTypes(node, context);
+
+    if (!hasVarTypes && !hasStaticFnTypes) {
       return ClassChecks.#analyze(expr, exprPath, state, context, here);
     }
 
-    const { isStatic, ivars } = context;
     const typeContext         = { ...context, shadow: new Set() };
     const ctorArgNames        = isStatic
       ? null
@@ -892,6 +903,15 @@ export class ClassChecks {
           if (found !== null) {
             return found;
           }
+        }
+      }
+
+      if (hasStaticFnTypes) {
+        const found = ClassChecks.#checkStaticMemberFnTypes(node, path, state,
+          typeContext, here);
+
+        if (found !== null) {
+          return found;
         }
       }
 
@@ -949,10 +969,200 @@ export class ClassChecks {
       idx++;
     }
 
+    if (hasStaticFnTypes) {
+      const found = ClassChecks.#checkStaticMemberFnTypes(node, path, state,
+        typeContext, here);
+
+      if (found !== null) {
+        return found;
+      }
+    }
+
     return (expr.result === null)
       ? null
       : ClassChecks.#analyze(expr.result, AstWalk.step(exprPath, 'result'),
         state, context, here);
+  }
+
+  /**
+   * Visits each named type annotation (`VarRef`) on a function's arguments (in
+   * declaration order) and result type, returning the first non-null result.
+   *
+   * @param {FlanFunction} fn The function.
+   * @param {?ReadonlyArray<string|number>} fnPath Its path, or `null`.
+   * @param {(ref: *, refPath: ?ReadonlyArray<string|number>,
+   *   fallbackSpan: ?FlanSpan) => ?ClassProblem} visit Visitor callback.
+   * @param {?FlanSpan} here Nearest enclosing span.
+   * @returns {?ClassProblem} First problem found, or `null`.
+   */
+  static #visitFunctionTypes(fn, fnPath, visit, here) {
+    const fnSpan = fn.span ?? here;
+
+    for (const [i, a] of fn.args.entries()) {
+      if (a.type !== null) {
+        const found = visit(a.type, AstWalk.step(fnPath, 'args', i, 'type'),
+          a.span ?? fnSpan);
+
+        if (found !== null) {
+          return found;
+        }
+      }
+    }
+
+    if ((fn.resultType !== null) && (fn.resultType.kind === 'varRef')) {
+      return visit(fn.resultType, AstWalk.step(fnPath, 'resultType'), fnSpan);
+    }
+
+    return null;
+  }
+
+  /**
+   * Rejects instance member names (instance variables, member classes, and
+   * helper functions) in instance methods' and helper functions' argument and
+   * result types, since those types are evaluated when the class (or its run)
+   * settles rather than per object.
+   *
+   * @param {Class} node The class statement.
+   * @param {?ReadonlyArray<string|number>} path Its path, or `null`.
+   * @param {ReadonlyMap<string, ClassVar>} ivars Instance variables (including
+   *   member classes).
+   * @param {ReadonlyMap<string, string>} helpers Helper functions and member
+   *   classes.
+   * @returns {?ClassProblem} First problem found, or `null`.
+   */
+  static #checkInstanceFnTypes(node, path, ivars, helpers) {
+    /** @type {Array<[string, ReadonlyArray<FlanFunction>, string]>} */
+    const groups = [
+      ['instanceMethods', node.instanceMethods, 'a method\'s'],
+      ['instanceFuncs', node.instanceFuncs, 'a helper function\'s']
+    ];
+
+    for (const [field, list, owner] of groups) {
+      for (const [i, fn] of list.entries()) {
+        const fnPath = AstWalk.step(path, field, i);
+        const found  = ClassChecks.#visitFunctionTypes(fn, fnPath,
+          (ref, refPath, fallbackSpan) => {
+            const name = ref.name;
+
+            if (ivars.has(name)) {
+              const what = ivars.get(name)?.memberClass
+                ? 'member class'
+                : 'instance variable';
+
+              return {
+                message: `Cannot use ${what} \`${name}\` in ${owner} type.`,
+                span:    ref.span ?? fallbackSpan,
+                path:    refPath
+              };
+            } else if (helpers.has(name)) {
+              return {
+                message: `Cannot use helper function \`${name}\` in `
+                  + `${owner} type.`,
+                span: ref.span ?? fallbackSpan,
+                path: refPath
+              };
+            }
+
+            return null;
+          }, node.span);
+
+        if (found !== null) {
+          return found;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  /**
+   * Tells whether any static method or static helper function has a type
+   * annotation naming a static variable, static member class, or static helper
+   * function of this class.
+   *
+   * @param {Class} node The class statement.
+   * @param {AssignContext} context The static analysis context.
+   * @returns {boolean} Whether any such annotation exists.
+   */
+  static #hasStaticMemberFnTypes(node, context) {
+    const { ivars, helpers } = context;
+
+    for (const list of [node.staticMethods, node.staticFuncs]) {
+      for (const fn of list) {
+        for (const a of fn.args) {
+          if ((a.type !== null)
+              && (ivars.has(a.type.name) || helpers.has(a.type.name))) {
+            return true;
+          }
+        }
+
+        if ((fn.resultType !== null) && (fn.resultType.kind === 'varRef')
+            && (ivars.has(fn.resultType.name)
+              || helpers.has(fn.resultType.name))) {
+          return true;
+        }
+      }
+    }
+
+    return false;
+  }
+
+  /**
+   * Checks static-member-scoped type annotations on static methods and static
+   * helper functions against the static assignment state at the end of the
+   * static declaration phase (just before the static block).
+   *
+   * @param {Class} node The class statement.
+   * @param {?ReadonlyArray<string|number>} path Its path, or `null`.
+   * @param {AssignState} state Assigned static variables so far.
+   * @param {AssignContext} context The static type-check context.
+   * @param {?FlanSpan} here Nearest enclosing span.
+   * @returns {?ClassProblem} First problem found, or `null`.
+   */
+  static #checkStaticMemberFnTypes(node, path, state, context, here) {
+    const { ivars, helpers } = context;
+    const groups = /** @type {Array<[string, ReadonlyArray<FlanFunction>]>} */ (
+      [['staticMethods', node.staticMethods],
+        ['staticFuncs', node.staticFuncs]]);
+
+    for (const [field, list] of groups) {
+      for (const [i, fn] of list.entries()) {
+        const fnPath = AstWalk.step(path, field, i);
+        const found  = ClassChecks.#visitFunctionTypes(fn, fnPath,
+          (ref, refPath, fallbackSpan) => {
+            const name = ref.name;
+
+            if (ivars.has(name)) {
+              if (!state.assigned.has(name)) {
+                const isMember = ivars.get(name)?.memberClass ?? false;
+
+                return {
+                  message: isMember
+                    ? `Cannot use static member class \`${name}\` before it `
+                      + 'is made.'
+                    : `Cannot use static variable \`${name}\` before it is `
+                      + 'assigned.',
+                  span: ref.span ?? fallbackSpan,
+                  path: refPath
+                };
+              }
+
+              return null;
+            } else if (helpers.has(name)) {
+              return ClassChecks.#uses(ref, refPath, state, context,
+                ref.span ?? fallbackSpan, true);
+            }
+
+            return null;
+          }, here);
+
+        if (found !== null) {
+          return found;
+        }
+      }
+    }
+
+    return null;
   }
 
   /**
@@ -1250,6 +1460,65 @@ export class ClassChecks {
         .map((/** @type {*} */ v) =>
           /** @type {[string, string]} */ ([v.name, 'static member class']))
     ]);
+    // The member class's own constructor, method, and helper types run as
+    // the member class is made (after its own name is bound, before its
+    // static initialization).
+    const clsTypeCtx = {
+      ...context,
+      making: name,
+      shadow: new Set([...context.shadow, cls.ownName])
+    };
+    const clsStaticTypeCtx = {
+      ...context,
+      making:  name,
+      helpers: new Map([...context.helpers, ...own]),
+      shadow:  new Set([...context.shadow, cls.ownName,
+        ...cls.staticVars.map((/** @type {*} */ v) => v.name),
+        ...cls.staticFuncs.map((/** @type {*} */ f) => f.name)])
+    };
+    const memberFnChecks = [
+      {
+        fn:     cls.instanceConstructor,
+        fnPath: AstWalk.step(clsPath, 'instanceConstructor'),
+        ctx:    clsTypeCtx
+      },
+      ...cls.instanceMethods.map((/** @type {*} */ fn,
+          /** @type {number} */ i) => ({
+        fn,
+        fnPath: AstWalk.step(clsPath, 'instanceMethods', i),
+        ctx:    clsTypeCtx
+      })),
+      ...cls.instanceFuncs.map((/** @type {*} */ fn,
+          /** @type {number} */ i) => ({
+        fn,
+        fnPath: AstWalk.step(clsPath, 'instanceFuncs', i),
+        ctx:    clsTypeCtx
+      })),
+      ...cls.staticMethods.map((/** @type {*} */ fn,
+          /** @type {number} */ i) => ({
+        fn,
+        fnPath: AstWalk.step(clsPath, 'staticMethods', i),
+        ctx:    clsStaticTypeCtx
+      })),
+      ...cls.staticFuncs.map((/** @type {*} */ fn,
+          /** @type {number} */ i) => ({
+        fn,
+        fnPath: AstWalk.step(clsPath, 'staticFuncs', i),
+        ctx:    clsStaticTypeCtx
+      }))
+    ];
+
+    for (const { fn, fnPath, ctx } of memberFnChecks) {
+      const typeFound = ClassChecks.#visitFunctionTypes(fn, fnPath,
+        (ref, refPath, fallbackSpan) =>
+          ClassChecks.#uses(ref, refPath, state, ctx,
+            ref.span ?? fallbackSpan, true), here);
+
+      if (typeFound !== null) {
+        return typeFound;
+      }
+    }
+
     const inner   = {
       ...context,
       making:  name,

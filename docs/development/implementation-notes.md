@@ -242,7 +242,53 @@ A block's `funcs` run binds all its names together (`letrec`):
   reference evaluated before a later definition (directly or through an earlier
   function) hits `PendingCells.errorElseNull()` and throws
   `DefinitionNotEvaluated`, while closures that survive past the run read the
-  settled value.
+  settled value. Once Pass 1 settles every definition in the run, Pass 2
+  resolves all outer and run-scoped argument and result types (on functions
+  and on classes' constructors, methods, and helper functions) in run text
+  order before Pass 3 sets up static sides and runs static constructors.
+
+#### Where function and method type predicates live
+
+Argument and result types are evaluated once per function construction (or
+once per class / class part) rather than on every call, so a typed call never
+looks up a type binding or checks for `void` on the predicate:
+
+* **Compile-time constants (`LiteralExec`).** When every argument and result
+  type on a `FunctionExec` resolves to an immutable constant import (such as
+  `Int`, `String`, `Array`, or `Record`), `FunctionExec` pre-builds one frozen
+  `ResolvedTypes` record (`{ args, result, resolve: null }`) at translation
+  time. Constructing the function allocates nothing extra, and calls read the
+  stored predicates directly.
+* **Standalone functions and closures.** When any type is a non-constant
+  binding, `FunctionExec#makeFunction()` evaluates the argument types (in
+  declaration order) and result type once against the enclosing `ExecFrame`,
+  storing them in a `ResolvedTypes` object closed over by the function's body.
+  Because types are evaluated in the enclosing frame at construction time, the
+  function's own capture array does not need to capture type names that its
+  body does not use.
+* **Runs of functions and classes (`FuncsExec`).** Functions with dynamic
+  types receive a deferred `ResolvedTypes` holder whose `resolve` callback
+  runs in Pass 2/3 once every name in the run is bound (and is cleared in a
+  `finally` block so the enclosing frame is never retained). If a sibling
+  class's `extends` expression calls an earlier typed function before the run
+  settles, the function invokes `resolve()` on demand (hitting `PendingCells`
+  if it names an unsettled sibling).
+* **Classes (`ClassExec`).** Outer and run-scoped types on
+  `instanceConstructor`, `instanceMethods`, `instanceFuncs`, `staticMethods`,
+  and `staticFuncs` live in one per-class `ClassTypes` record allocated in `makeClass()` and filled in
+  `resolveClassTypes()` (once the run settles, before static initialization).
+  `#makeLevel()` passes those shared holders straight into each object's
+  methods, helpers, and constructor -- zero per-object predicate storage and
+  zero per-object evaluation.
+* **Static-member-scoped types on static methods and helpers.** When a static
+  method or static helper names a `static const` variable or `static class` of
+  its own class, `#makeStaticLevel()` clones that function's `ResolvedTypes`
+  per class part (once for the class and once for each subclass) and stores
+  target descriptors in an anonymous local slot of the static level frame.
+  `staticConstructor` captures that slot and executes
+  `MemberTypeExec.storeStaticType(...)` at the end of the static declaration
+  phase (just before the static block), populating the class part's holders in
+  place.
 
 A standalone function expression (`fn f(x) => ...` or an anonymous function
 referring to `#ident("(anonymous)")`) binds its own name lazily: if its body

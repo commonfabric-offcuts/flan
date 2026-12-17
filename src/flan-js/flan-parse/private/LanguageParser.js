@@ -3900,20 +3900,41 @@ export class LanguageParser extends LanguageValueParser {
 
       if (isMember) {
         // What runs as the member class is made, in which its own static
-        // members' names are its own.
+        // members' names (for static parts) and its own name are its own.
         const own = new Set([
           ...expr.staticVars.map((/** @type {*} */ v) => v.name),
           ...expr.staticFuncs.map((/** @type {*} */ f) => f.name)
         ]);
+        const fnTypeRefsOf = (/** @type {ReadonlyArray<*>} */ fns) =>
+          fns.flatMap((f) => [
+            ...f.args.flatMap((/** @type {*} */ a) =>
+              (a.type === null) ? [] : [a.type]),
+            ...(((f.resultType !== null) && (f.resultType.kind === 'varRef'))
+              ? [f.resultType]
+              : [])
+          ]);
 
-        const staticTypeRefs = expr.staticVars.flatMap((/** @type {*} */ v) =>
-          (v.type === null) ? [] : [v.type]);
+        for (const ref of fnTypeRefsOf([expr.instanceConstructor,
+          ...expr.instanceMethods, ...expr.instanceFuncs])) {
+          if (argDecls.has(ref.name) && ivarNames.has(ref.name)
+              && (ref.name !== expr.ownName)) {
+            fail(ref, `Cannot use instance variable \`${ref.name}\` as `
+              + `member class \`${init.name}\` is made: only the `
+              + 'constructor assigns it.');
+          }
+        }
+
+        const staticTypeRefs = [
+          ...expr.staticVars.flatMap((/** @type {*} */ v) =>
+            (v.type === null) ? [] : [v.type]),
+          ...fnTypeRefsOf([...expr.staticMethods, ...expr.staticFuncs])
+        ];
 
         for (const part of [expr.superclass, expr.staticConstructor,
           ...staticTypeRefs]) {
           for (const ref of FreeVariables.occurrencesOf(part)) {
             if (argDecls.has(ref.name) && ivarNames.has(ref.name)
-                && !own.has(ref.name)) {
+                && !own.has(ref.name) && (ref.name !== expr.ownName)) {
               fail(ref, `Cannot use instance variable \`${ref.name}\` as `
                 + `member class \`${init.name}\` is made: only the `
                 + 'constructor assigns it.');

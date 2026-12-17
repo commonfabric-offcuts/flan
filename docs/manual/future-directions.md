@@ -129,8 +129,10 @@ Decided so far:
   own, since the caller's result check follows it. A declared tail call there
   could still be eliminated when the called function declares a compatible
   result type so that its own check covers the caller's -- starting with the
-  exact same type predicate, by identity, checked at call time (since the
-  callee is known only then).
+  exact same predicate, by identity, checked at call time (since the callee is
+  known only then). Because argument and result predicates are now evaluated
+  once when each function is constructed and stored with it, that identity
+  check compares the two stored predicates directly with no extra lookup.
 * `while` stays as surface syntax either way. Its AST form might become
   a loop written in tail-call style, with the preparation of a program
   (or a bytecode compiler, see above) turning tail calls into loops.
@@ -492,10 +494,14 @@ compound predicates are constructed and cached.
 
 Decided so far: every value type annotation checks its value through the
 type-predicate protocol (`.accepts()` and `.assertAccepts()`), `:: void` on
-results is enforced at parse time with no runtime check, and `::` is the
-delimiter everywhere a type is written.
+results is enforced at parse time with no runtime check, `::` is the delimiter
+everywhere a type is written, and argument and result types are evaluated once
+per function construction (or once a run settles, or at the end of the static
+declaration phase for static-member-scoped static method/helper types).
 
 Open: the syntax and evaluation rules for compound type expressions (and how
 they distinguish `|` from bitwise OR and `[...T]` from an array spread);
-whether a type expression is evaluated when a function is defined or on each
-call; and how declaration failures are reported.
+recording the true interleaved member order in
+[`ClassAst`](./flan/ast/ClassAst.md) if guard expressions ever become effectful (today `ClassAst` groups members by
+kind and evaluates outer/run types in fixed field order, which only affects
+error order for pure name lookups); and how declaration failures are reported.

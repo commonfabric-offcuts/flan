@@ -324,7 +324,14 @@ or `:: void`, before the body), is what the class's objects answer to by name:
 calls `p`'s `plus`. Its arguments, result type, and body are a function's (as
 are those of getters, operator methods, `final` methods, static methods, and
 helper functions); in its body, the object's instance variables and helper
-functions are in scope by name, and `this` is the object. A method's name is
+functions are in scope by name, and `this` is the object. A method's or helper
+function's [argument types](./functions.md#argument-types) and
+[result type](./functions.md#result-types) are evaluated once when the class
+(or its [run](./functions.md#function-statements)) settles, before static
+initialization runs, and shared across all objects of the class (no per-object
+storage); because no object exists yet, instance variables, member classes,
+and helper functions cannot be named in a method's or helper function's types
+(use a static member or an outer binding instead). A method's name is
 not a variable: inside the class, a method is called on `this`,
 `this.plus(q)`, or on another object.
 
@@ -690,7 +697,13 @@ the value to convert. A class's other methods, those every class has (`name`,
 those every object has), are found first, and no static method has one's name. No two static methods have the
 same name, and none is named like a static variable or a static helper function.
 A static method and a method of the class's objects may have the same name: they
-are methods of different objects.
+are methods of different objects. On a static method or static helper function,
+argument and result types naming outer or run bindings are evaluated once when
+the class (or its run) settles, before static initialization; types naming a
+static `const` variable or static member class of the class are allowed and
+evaluated once per class part (once for the class and once for each subclass)
+at the end of the static declaration phase, just before the static block (so a
+static `const` assigned only in the static block cannot be used as a type).
 
 ```console
 $ flan --eval 'class Celsius {
@@ -1265,6 +1278,11 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   runs as a member class is made, the member class itself and its own
   static helper functions count, and its own slot does not. Located at the
   use.
+* ``Cannot use instance variable `<name>` in a method's type.`` (or ``member
+  class``, or ``helper function``, or ``in a helper function's type``) -- an
+  argument or result type on an instance method or instance helper function
+  naming an instance member of the class (those types are evaluated when the
+  class settles, before any object exists). Located at the type.
 * ``Cannot use instance variable `<name>` before it is assigned.`` -- a
   read in the constructor (a function inside it included) which comes
   before the variable is assigned, on some path. Located at the use.

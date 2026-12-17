@@ -1,0 +1,291 @@
+#
+# Construction-time evaluation of argument and result types:
+#
+# * Standalone functions (expressions and closures) evaluate their argument
+#   types in declaration order, then their result type, once when constructed.
+# * Runs of adjacent `fn` and `class` statements evaluate all outer/run-level
+#   types once the run is settled (in run text order), before any class's
+#   static initialization runs.
+# * Instance member names are not allowed in method or helper types; static
+#   `const` and static member classes are allowed in static method/helper types
+#   and evaluated per class part at the end of the static declaration phase,
+#   just before the static block.
+#
+
+#
+# Standalone functions: `void` or unbound types fail at construction time
+# (never called, omitted optional arg, or throwing body).
+#
+
+$ flan --eval 'const ?T = void; unused const f = fn (x :: T) => x; => 1'
+--
+stderr:
+program:1:44: Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1
+
+$ flan --eval 'const ?T = void; fn f(?x :: T) => x?; => f()'
+--
+stderr:
+program:1:29: Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1
+
+$ flan --eval 'const ?T = void; fn f() :: T => throw #my.Boom@1 {}; => f()'
+--
+stderr:
+program:1:28: Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1
+
+#
+# Non-predicate value (`42`) still succeeds at construction and when an
+# optional argument is omitted; fails when a value is checked.
+#
+
+$ fvi --no-read --write-format=compact 'const NotAType = 42; fn f(?x :: NotAType) => x?; f()'
+false
+--
+
+#
+# Text order of errors within a function: arg types left to right, then result.
+#
+
+$ flan --eval 'const ?A = void; const ?B = void; unused fn f(x :: A, y :: B) :: Int => [x, y]; => 1'
+--
+stderr:
+program:1:52: Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1
+
+$ flan --eval 'const A = Int; const ?B = void; unused fn f(x :: A, y :: B) :: Int => [x, y]; => 1'
+--
+stderr:
+program:1:58: Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1
+
+#
+# Closures made in a loop: each construction evaluates its own types.
+#
+
+loop-closures.flan:
+let fns = []
+let i = 0
+while (i < 2) {
+  const T = (i == 0) ? Int : String
+  const f = fn (x :: T) :: T => x
+  fns = fns.append(f)
+  i += 1
+}
+[
+  fns[0](7),
+  fns[1]("ok"),
+  try { => fns[0]("no") } catch (e) { => e.problem.tag },
+  try { => fns[1](7) } catch (e) { => e.problem.tag }
+]
+--
+
+$ fvi --no-read --load-from=loop-closures.flan --write-format=compact
+[7,"ok",@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]
+--
+
+loop-void.flan:
+let made = 0
+let i = 0
+const tag = try {
+  while (i < 2) {
+    const ?T = if (i == 0) { => Int } else { => ?void }
+    unused const f = fn (x :: T) => x
+    made += 1
+    i += 1
+  }
+  => @ok
+} catch (e) {
+  => e.problem.tag
+}
+[made, tag]
+--
+
+$ fvi --no-read --load-from=loop-void.flan --write-format=compact
+[1,@core.problem.VoidUsed@1]
+--
+
+#
+# Runs of definitions: mutually recursive classes, `fn f(x :: C)` before
+# `class C`, and a class naming itself (statement and expression).
+#
+
+mutual-run.flan:
+fn wrap(a :: A) :: B => a.toB()
+class A {
+  const n
+  constructor(n :: Int) {}
+  public toB() :: B => new B(this)
+  public id(other :: A) :: A => other
+  public "get n"() => n
+}
+class B {
+  const a
+  constructor(a :: A) {}
+  public get() :: Int => a.n
+}
+const Expr = (class Self {
+  public id(x :: Self) :: Self => x
+})
+const a = new A(9)
+const e = new Expr()
+[
+  wrap(a).get(),
+  a.id(a) == a,
+  e.id(e) == e,
+  try { => wrap(1) } catch (err) { => err.problem.tag },
+  try { => new B(1) } catch (err) { => err.problem.tag }
+]
+--
+
+$ fvi --no-read --load-from=mutual-run.flan --write-format=compact
+[9,true,true,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]
+--
+
+#
+# Outside a run (split by another statement, or before a `const`), forward
+# references are unbound.
+#
+
+$ flan --eval 'unused fn f(x :: C) => x; unused const k = 1; unused class C {}; => 1'
+--
+stderr:
+program:1:18: Unbound variable: `C`.
+--
+exit 1
+
+$ flan --eval 'unused fn f(x :: T) => x; unused const T = Int; => 1'
+--
+stderr:
+program:1:18: Unbound variable: `T`.
+--
+exit 1
+
+$ flan --eval 'unused const f = fn (x :: T) => x; unused const T = Int; => 1'
+--
+stderr:
+program:1:27: Unbound variable: `T`.
+--
+exit 1
+
+#
+# Run-level types resolve before any class's static initialization runs.
+#
+
+before-static.flan:
+let log = []
+fn note(x) { log = log.append(x); => x }
+const ?Bad = void
+const tag = try {
+  {
+    unused class A {
+      unused static const K = note(@a)
+    }
+    unused class B {
+      public m(x :: Bad) => x
+    }
+  }
+  => @ok
+} catch (e) {
+  => e.problem.tag
+}
+[tag, log]
+--
+
+$ fvi --no-read --load-from=before-static.flan --write-format=compact
+[@core.problem.VoidUsed@1,[]]
+--
+
+#
+# Instance member names are not allowed in method or helper types.
+#
+
+$ flan --eval 'class C { const T = Int; public f(x :: T) => x; public g() => T }; => C'
+--
+stderr:
+program:1:40: Cannot use instance variable `T` in a method's type.
+--
+exit 1
+
+$ flan --eval 'class C { class Inner {}; public make() :: Inner => new Inner() }; => C'
+--
+stderr:
+program:1:44: Cannot use member class `Inner` in a method's type.
+--
+exit 1
+
+$ flan --eval 'class C { const T = Int; fn h(x :: T) => x; public g() => [T, h(1)] }; => C'
+--
+stderr:
+program:1:36: Cannot use instance variable `T` in a helper function's type.
+--
+exit 1
+
+#
+# Static `const` and `static class` are allowed in static method and helper
+# types (per class part, evaluated at the end of the static declaration phase
+# just before the static block); static-block-assigned ones are rejected.
+#
+
+static-member-types.flan:
+class Base {
+  static const T = Int
+  static class Inner {}
+  static fn check(x :: T) :: T => x
+  static const V = 5
+  static { unused const r = check(V) }
+  static public make() :: Inner => new Inner()
+  static public take(x :: Inner) :: Inner => x
+  static public ok() => V
+}
+class Sub extends Base {}
+const bi = Base.make()
+const si = Sub.make()
+[
+  Base.ok(),
+  Base.take(bi) == bi,
+  Sub.take(si) == si,
+  try { => Base.take(si) } catch (e) { => e.problem.tag },
+  try { => Sub.take(bi) } catch (e) { => e.problem.tag }
+]
+--
+
+$ fvi --no-read --load-from=static-member-types.flan --write-format=compact
+[5,true,true,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]
+--
+
+static-phase-order.flan:
+let log = []
+fn note(x) { log = log.append(x); => x }
+const tag = try {
+  unused const c = (class D {
+    static const a = note(1)
+    static const ?T = void
+    static const b = note(2)
+    static public f(x :: T) => x
+    static { note(3) }
+    static public all() => [a, b]
+  })
+  => @ok
+} catch (e) {
+  => e.problem.tag
+}
+[tag, log]
+--
+
+$ fvi --no-read --load-from=static-phase-order.flan --write-format=compact
+[@core.problem.VoidUsed@1,[1,2]]
+--
+
+$ flan --eval 'class C { static const T; static { T = Int }; static public f(x :: T) => x }; => C'
+--
+stderr:
+program:1:68: Cannot use static variable `T` before it is assigned.
+--
+exit 1

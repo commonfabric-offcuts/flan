@@ -550,17 +550,46 @@ export class Translator {
    *   that lazily binds its own name (`node.ownName`) if referenced.
    * @param {?{ vars: ReadonlyArray<ClassVar>,
    *   ctorArgSpans: ?ReadonlyMap<string, ?FlanSpan>,
-   *   path: ?string }} [memberInit] For an instance or static constructor with
-   *   typed `const` members, the member metadata for text-order type
-   *   evaluation and checking.
+   *   path: ?string,
+   *   staticTypesSlot?: number,
+   *   staticMemberTypeRefs?: ReadonlyArray<{ ref: VarRef,
+   *     path: ?string }> }} [memberInit] For an instance or static constructor
+   *   with typed `const` members (or static-member-scoped method/helper
+   *   types), the metadata for text-order type evaluation and checking.
+   * @param {?{ classScope: LexicalScope,
+   *   staticScope: ?LexicalScope,
+   *   staticMemberNames: ?Readonly<Set<string>> }} [typeEnv] When translating
+   *   a class constructor, method, or helper function, the scopes in which
+   *   argument and result types resolve (outer/run types in `classScope`,
+   *   static-member types in `staticScope`). When `null`, types resolve in
+   *   `outerScope`.
    * @returns {FunctionExec} The translation.
    */
-  #translateFunction(node, path, outerScope, bindSelf, memberInit = null) {
+  #translateFunction(node, path, outerScope, bindSelf, memberInit = null,
+      typeEnv = null) {
     const span    = Translator.#spanOf(node, path);
     const inner   = span?.path ?? path;
     const fnScope = new LexicalScope(
       outerScope,
       (bindSelf && node.bindsOwnName) ? node.ownName : null);
+
+    const resolveFnType = (/** @type {VarRef} */ varRef) => {
+      if ((typeEnv !== null) && (typeEnv.staticMemberNames !== null)
+          && typeEnv.staticMemberNames.has(varRef.name)) {
+        return {
+          type:        this.#translateTypeRef(varRef, inner,
+            /** @type {LexicalScope} */ (typeEnv.staticScope), false),
+          deferStatic: true
+        };
+      }
+
+      const targetScope = (typeEnv === null) ? outerScope : typeEnv.classScope;
+
+      return {
+        type:        this.#translateTypeRef(varRef, inner, targetScope, false),
+        deferStatic: false
+      };
+    };
 
     let requiredCount        = 0;
     /** @type {Array<number>} */
@@ -588,9 +617,11 @@ export class Translator {
       }
 
       if (a.type !== null) {
-        const typeExec = this.#translateTypeRef(a.type, inner, fnScope, true);
+        const resolved = resolveFnType(a.type);
 
-        argChecks.push({ slot, type: typeExec });
+        argChecks.push(resolved.deferStatic
+          ? { slot, type: resolved.type, deferStatic: true }
+          : { slot, type: resolved.type });
       }
 
       switch (a.argKind) {
@@ -638,11 +669,14 @@ export class Translator {
       }
     }
 
-    let resultType = null;
+    let resultType        = null;
+    let resultDeferStatic = false;
 
     if ((node.resultType !== null) && (node.resultType.kind === 'varRef')) {
-      resultType = this.#translateTypeRef(node.resultType, inner, fnScope,
-        true);
+      const resolved = resolveFnType(node.resultType);
+
+      resultType        = resolved.type;
+      resultDeferStatic = resolved.deferStatic;
     }
 
     const expr = (memberInit === null)
@@ -670,7 +704,8 @@ export class Translator {
       fnScope.selfCaptureSlot,
       node.resultOpt,
       (argChecks.length === 0) ? null : argChecks,
-      resultType);
+      resultType,
+      resultDeferStatic);
   }
 
   /**
@@ -1110,8 +1145,11 @@ export class Translator {
         this.#translateTypeRef(v.type, path, instanceScope, false);
       }
     }
+    const instanceTypeEnv = {
+      classScope, staticScope: null, staticMemberNames: null
+    };
     const helpers = this.#translateFuncs(node.instanceFuncs, span, path,
-      instanceScope);
+      instanceScope, instanceTypeEnv);
 
     let construct = null;
     /** @type {?SimpleConstructor} */
@@ -1144,11 +1182,12 @@ export class Translator {
         : { vars: node.instanceVars, ctorArgSpans, path };
 
       construct = this.#translateFunction(ctor, path, instanceScope, false,
-        memberInit);
+        memberInit, instanceTypeEnv);
     }
 
     const methods = node.instanceMethods.map((m) =>
-      this.#translateFunction(m, path, instanceScope, false));
+      this.#translateFunction(m, path, instanceScope, false, null,
+        instanceTypeEnv));
 
     let statics = null;
 
@@ -1173,23 +1212,66 @@ export class Translator {
           this.#translateTypeRef(v.type, path, staticScope, false);
         }
       }
+
+      const staticMemberNames = new Set([
+        ...node.staticVars.map((v) => v.name),
+        ...node.staticFuncs.map((f) => /** @type {string} */ (f.name))
+      ]);
+      const staticTypeEnv = {
+        classScope, staticScope, staticMemberNames
+      };
       const staticHelpers = this.#translateFuncs(node.staticFuncs, span, path,
-        staticScope);
+        staticScope, staticTypeEnv);
+      const staticMethods = node.staticMethods.map((m) =>
+        this.#translateFunction(m, path, staticScope, false, null,
+          staticTypeEnv));
+
+      /** @type {Array<{ ref: VarRef, path: ?string }>} */
+      const staticMemberTypeRefs = [];
+
+      for (const list of [node.staticMethods, node.staticFuncs]) {
+        for (const fn of list) {
+          const fnPath = Translator.#spanOf(fn, path)?.path ?? path;
+
+          for (const a of fn.args) {
+            if ((a.type !== null) && staticMemberNames.has(a.type.name)) {
+              staticMemberTypeRefs.push({ ref: a.type, path: fnPath });
+            }
+          }
+
+          if ((fn.resultType !== null) && (fn.resultType.kind === 'varRef')
+              && staticMemberNames.has(fn.resultType.name)) {
+            staticMemberTypeRefs.push({ ref: fn.resultType, path: fnPath });
+          }
+        }
+      }
+
+      const emptyStaticCtor = Class.isEmptyFunction(node.staticConstructor);
+      const staticTypesSlot = (!emptyStaticCtor
+          && (staticMemberTypeRefs.length !== 0))
+        ? staticScope.allocateAnonymousSlot()
+        : -1;
       const staticHasTyped = node.staticVars.some((v) => (v.type !== null));
-      const staticInit     = staticHasTyped
-        ? { vars: node.staticVars, ctorArgSpans: null, path }
+      const staticInit     = (staticHasTyped
+          || (staticTypesSlot >= 0))
+        ? {
+          vars:                 node.staticVars,
+          ctorArgSpans:         null,
+          path,
+          staticTypesSlot,
+          staticMemberTypeRefs
+        }
         : null;
-      const staticConstruct = Class.isEmptyFunction(node.staticConstructor)
+      const staticConstruct = emptyStaticCtor
         ? null
         : this.#translateFunction(node.staticConstructor, path, staticScope,
           false, staticInit);
-      const staticMethods = node.staticMethods.map((m) =>
-        this.#translateFunction(m, path, staticScope, false));
 
       statics = {
         frameSize: staticScope.frameSize,
         thisSlot:  staticThisSlot,
         superSlot: staticSuperSlot,
+        typesSlot: staticTypesSlot,
         vars:      staticVars,
         construct: staticConstruct,
         methods:   staticMethods,
@@ -1239,16 +1321,43 @@ export class Translator {
    * @param {LexicalScope} fnScope The constructor's function scope.
    * @param {{ vars: ReadonlyArray<ClassVar>,
    *   ctorArgSpans: ?ReadonlyMap<string, ?FlanSpan>,
-   *   path: ?string }} memberInit The side's members and metadata.
+   *   path: ?string,
+   *   staticTypesSlot?: number,
+   *   staticMemberTypeRefs?: ReadonlyArray<{ ref: VarRef,
+   *     path: ?string }> }} memberInit The side's members and metadata.
    * @returns {ExpressionExec} The translated body.
    */
   #translateMemberConstructorBody(expr, path, fnScope, memberInit) {
-    const { vars, ctorArgSpans, path: classPath } = memberInit;
+    const {
+      vars, ctorArgSpans, path: classPath,
+      staticTypesSlot = -1, staticMemberTypeRefs = []
+    } = memberInit;
     const isStatic    = (ctorArgSpans === null);
     const memberNames = new Set(vars.map((v) => v.name));
     const exprSpan    = Translator.#spanOf(expr, path);
     const innerPath   = exprSpan?.path ?? path;
     const hasInitPhase = ClassRefs.hasInitPhase(expr, memberNames, isStatic);
+
+    const emitStaticMemberTypes = (
+        /** @type {Array<BlockStatementExec>} */ out,
+        /** @type {?Array<boolean>} */ breakChecks) => {
+      if ((staticTypesSlot < 0) || (staticMemberTypeRefs.length === 0)) {
+        return;
+      }
+
+      const capSlot = fnScope.captureParentLocal(staticTypesSlot);
+
+      for (let i = 0; i < staticMemberTypeRefs.length; i++) {
+        const { ref, path: refPath } = staticMemberTypeRefs[i];
+        const typeExec = this.#translateTypeRef(ref, refPath, fnScope, true);
+
+        out.push(MemberTypeExec.storeStaticType(typeExec, capSlot, i));
+
+        if (breakChecks !== null) {
+          breakChecks.push(false);
+        }
+      }
+    };
 
     const typeExecOf = (/** @type {ClassVar} */ v) => {
       const varSpan = Translator.#spanOf(v, classPath);
@@ -1286,6 +1395,8 @@ export class Translator {
           bodyTypeSlots.set(v.name, { slot, typeSpan: typeExec.span });
         }
       }
+
+      emitStaticMemberTypes(preamble, null);
 
       if (bodyTypeSlots.size !== 0) {
         this.#noteMemberTypeSlots(expr, bodyTypeSlots);
@@ -1364,6 +1475,8 @@ export class Translator {
       translated.push(this.#blockStatements([st], innerPath, fnScope)[0]);
       checks.push(this.#onBreakPath.has(st));
     }
+
+    emitStaticMemberTypes(translated, checks);
 
     let result = null;
 
@@ -1568,9 +1681,13 @@ export class Translator {
    * @param {?FlanSpan} span The block's span, to report errors with.
    * @param {?string} path The path their spans inherit, or `null` for none.
    * @param {LexicalScope} scope The current lexical scope.
+   * @param {?{ classScope: LexicalScope,
+   *   staticScope: ?LexicalScope,
+   *   staticMemberNames: ?Readonly<Set<string>> }} [typeEnv] Type resolution
+   *   scopes for a class's helper functions, or `null` for a block run.
    * @returns {?FuncsExec} Their translation, or `null` if there are none.
    */
-  #translateFuncs(funcs, span, path, scope) {
+  #translateFuncs(funcs, span, path, scope, typeEnv = null) {
     if (funcs.length === 0) {
       return null;
     }
@@ -1583,7 +1700,7 @@ export class Translator {
         : { cell: false, mutable: false }));
     const defs = funcs.map((f) => (f.kind === 'class')
       ? this.#translateClass(f, path, scope, false)
-      : this.#translateFunction(f, path, scope, false));
+      : this.#translateFunction(f, path, scope, false, null, typeEnv));
 
     return new FuncsExec(defs, slots, hasClasses, span);
   }

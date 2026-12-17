@@ -615,6 +615,30 @@ const CONST_MEMBER_TYPE_PROGRAMS = Object.freeze([
 ].map((i) => Object.freeze(i)));
 
 /**
+ * @type {ReadonlyArray<{ name: string, input: string }>} The programs which
+ *   `lang-closure-type-eval` evaluates, each with its name for the report:
+ *   making untyped, constant-typed, and dynamically typed closures.
+ */
+const CLOSURE_TYPE_PROGRAMS = Object.freeze([
+  {
+    name:  'untyped',
+    input: '=> fn () => fn (x) => x'
+  },
+  {
+    name:  'const-type',
+    input: '=> fn () => fn (x :: Int) :: Int => x'
+  },
+  {
+    name:  'dynamic-arg-type',
+    input: 'const T = Int\n=> fn () => fn (x :: T) => x'
+  },
+  {
+    name:  'dynamic-arg-result',
+    input: 'const T = Int\n=> fn () => fn (x :: T) :: T => x'
+  }
+].map((i) => Object.freeze(i)));
+
+/**
  * @type {ReadonlyArray<{ name: string, kind: string,
  *   write?: (value: *) => string, read?: (text: string) => number,
  *   inputs?: ReadonlyArray<{ name: string, input: string }>,
@@ -874,6 +898,22 @@ export const CASES = Object.freeze([
     name:   'lang-const-member-type-eval',
     kind:   'call',
     inputs: CONST_MEMBER_TYPE_PROGRAMS,
+    run:    (text, count) => {
+      const vat  = new Vat(ImportSources.CORE);
+      const func = /** @type {*} */ (vat.prepareProgram(
+        FlanParser.parseProgram(text)).evaluate(vat.globalEnvironment));
+      let   result = 0;
+
+      for (let i = 0; i < count; i++) {
+        result += func.call([], null).typeName.length;
+      }
+      return result;
+    }
+  },
+  {
+    name:   'lang-closure-type-eval',
+    kind:   'call',
+    inputs: CLOSURE_TYPE_PROGRAMS,
     run:    (text, count) => {
       const vat  = new Vat(ImportSources.CORE);
       const func = /** @type {*} */ (vat.prepareProgram(

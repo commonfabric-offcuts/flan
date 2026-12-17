@@ -168,6 +168,21 @@ export class LexicalScope {
   }
 
   /**
+   * Captures an anonymous local slot from {@link #parent} into this boundary's
+   * flat capture list and returns its capture slot index.
+   *
+   * @param {number} parentLocalSlot The local slot index in the parent scope.
+   * @returns {number} The capture slot index in this boundary.
+   */
+  captureParentLocal(parentLocalSlot) {
+    const slot = this.#captures.length;
+
+    this.#captures.push(
+      Object.freeze({ fromLocal: true, index: parentLocalSlot }));
+    return slot;
+  }
+
+  /**
    * Declares a compile-time constant binding (such as a resolved import) in
    * the current block. Takes no local slot and no closure capture.
    *
