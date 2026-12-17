@@ -187,14 +187,16 @@ is made when the value exists:
   [result](./functions.md#result-types), the types are evaluated once when the
   function is constructed (argument types in declaration order, then the result
   type) and kept with the function; each call checks against those stored
-  predicates.
+  predicates. On a standalone class expression, its outer argument and result
+  types (on its constructor, methods, and helper functions) are evaluated when
+  the class is made, before its static initialization runs.
 * In a [run](./functions.md#function-statements) of adjacent function and class
   statements, all outer and run-scoped argument and result types (on functions
   and on classes' constructors, methods, and helper functions) are resolved
   once the run is settled (in run text order, before any class's static
-  initialization runs). On a class's static methods and static helper
-  functions, types naming that class's own static variables or static member
-  classes are evaluated once per class part at the end of the static
+  initialization runs). On any class's static methods and static helper
+  functions, types naming that class's own `static const` variables or static
+  member classes are evaluated once per class part at the end of the static
   declaration phase, just before the static block.
 
 ## `let` declarations and assignments

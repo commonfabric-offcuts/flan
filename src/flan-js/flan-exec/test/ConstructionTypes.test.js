@@ -37,7 +37,7 @@ const errorOf = (text, errorClass = FlanRuntimeError) => {
 };
 
 describe('construction-time evaluation of argument and result types', () => {
-  test('evaluates standalone function types once on construction in text order',
+  test('evaluates standalone function argument and result types on construction',
     () => {
       // Never-called function with a `void` arg type fails at construction.
       const argSrc = 'const ?T = void\nunused const f = fn (x :: T) => x\n=> 1';
@@ -60,8 +60,10 @@ describe('construction-time evaluation of argument and result types', () => {
       expect(resErr.span).toEqual({
         path: 'p', start: resSrc.indexOf(':: T') + 3, length: 1
       });
+    });
 
-      // Text order within a function: arg types left to right, then result.
+  test('evaluates function argument types in declaration order before result',
+    () => {
       const orderSrc1 =
         'const ?A = void\nconst ?B = void\n'
         + 'unused fn f(x :: A, y :: B) :: Missing => [x, y]\n=> 1';
@@ -89,62 +91,64 @@ describe('construction-time evaluation of argument and result types', () => {
       expect(orderErr3.span).toEqual({
         path: 'p', start: orderSrc3.indexOf('Missing'), length: 7
       });
-
-      // Closures made in a loop each evaluate their own types on construction.
-      const loopOk = runProgram(`
-        let fns = []
-        let i = 0
-        while (i < 2) {
-          const T = (i == 0) ? Int : String
-          const f = fn (x :: T) :: T => x
-          fns = fns.append(f)
-          i += 1
-        }
-        => [
-          fns[0](42),
-          fns[1]("hi"),
-          try { => fns[0]("no") } catch (e) { => e.problem.tag },
-          try { => fns[1](99) } catch (e) { => e.problem.tag }
-        ]
-      `);
-
-      expect(Fval1Stringifier.stringify(loopOk, Fval1Stringifier.COMPACT)).toBe(
-        '[42,"hi",@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]');
-
-      // In a loop, iteration 1 fails at closure construction without calling f.
-      const loopFail = runProgram(`
-        let made = 0
-        let i = 0
-        const tag = try {
-          while (i < 2) {
-            const ?T = if (i == 0) { => Int } else { => ?void }
-            unused const f = fn (x :: T) => x
-            made += 1
-            i += 1
-          }
-          => @ok
-        } catch (e) {
-          => e.problem.tag
-        }
-        => [made, tag]
-      `);
-
-      expect(Fval1Stringifier.stringify(loopFail, Fval1Stringifier.COMPACT))
-        .toBe('[1,@core.problem.VoidUsed@1]');
-
-      // Outside a run, no forward references to a later `const` or split class.
-      for (const src of [
-        'unused const f = fn (x :: T) => x\nunused const T = Int\n=> 1',
-        'unused fn f(x :: T) => x\nunused const T = Int\n=> 1',
-        'unused fn f(x :: C) => x\nunused const k = 1\nunused class C {}\n=> 1'
-      ]) {
-        const err = errorOf(src);
-
-        expect(err.problem?.name).toBe('UnboundVariable');
-      }
     });
 
-  test('resolves runs once settled, before static initialization, in text order',
+  test('evaluates closure types on each loop iteration', () => {
+    const loopOk = runProgram(`
+      let fns = []
+      let i = 0
+      while (i < 2) {
+        const T = (i == 0) ? Int : String
+        const f = fn (x :: T) :: T => x
+        fns = fns.append(f)
+        i += 1
+      }
+      => [
+        fns[0](42),
+        fns[1]("hi"),
+        try { => fns[0]("no") } catch (e) { => e.problem.tag },
+        try { => fns[1](99) } catch (e) { => e.problem.tag }
+      ]
+    `);
+
+    expect(Fval1Stringifier.stringify(loopOk, Fval1Stringifier.COMPACT)).toBe(
+      '[42,"hi",@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]');
+
+    // Iteration 1 fails at closure construction without calling `f`.
+    const loopFail = runProgram(`
+      let made = 0
+      let i = 0
+      const tag = try {
+        while (i < 2) {
+          const ?T = if (i == 0) { => Int } else { => ?void }
+          unused const f = fn (x :: T) => x
+          made += 1
+          i += 1
+        }
+        => @ok
+      } catch (e) {
+        => e.problem.tag
+      }
+      => [made, tag]
+    `);
+
+    expect(Fval1Stringifier.stringify(loopFail, Fval1Stringifier.COMPACT))
+      .toBe('[1,@core.problem.VoidUsed@1]');
+  });
+
+  test('rejects forward type references outside a run', () => {
+    for (const src of [
+      'unused const f = fn (x :: T) => x\nunused const T = Int\n=> 1',
+      'unused fn f(x :: T) => x\nunused const T = Int\n=> 1',
+      'unused fn f(x :: C) => x\nunused const k = 1\nunused class C {}\n=> 1'
+    ]) {
+      const err = errorOf(src);
+
+      expect(err.problem?.name).toBe('UnboundVariable');
+    }
+  });
+
+  test('resolves mutually recursive runs of functions and classes once settled',
     () => {
       // Function-only run sees later functions in the same run.
       expect(runProgram(`
@@ -178,8 +182,10 @@ describe('construction-time evaluation of argument and result types', () => {
 
       expect(Fval1Stringifier.stringify(mutual, Fval1Stringifier.COMPACT)).toBe(
         '[7,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]');
+    });
 
-      // Run text order: earlier definition's type error fires first.
+  test('resolves run-level types in text order before static initialization',
+    () => {
       const runOrder1 =
         'unused fn f(x :: Missing1) => x\n'
         + 'unused class C { public m(x :: Missing2) => x }\n=> 1';
@@ -196,7 +202,6 @@ describe('construction-time evaluation of argument and result types', () => {
         path: 'p', start: runOrder2.indexOf('Missing1'), length: 8
       });
 
-      // Run-level types resolve BEFORE any class's static initialization runs.
       const beforeStatic = runProgram(`
         let log = []
         fn note(x) { log = log.append(x); => x }
@@ -218,9 +223,11 @@ describe('construction-time evaluation of argument and result types', () => {
 
       expect(Fval1Stringifier.stringify(beforeStatic, Fval1Stringifier.COMPACT))
         .toBe('[@core.problem.UnboundVariable@1,0]');
+    });
 
-      // Early call from `extends` before the run settles resolves on demand:
-      // naming an unsettled sibling throws `DefinitionNotEvaluated`.
+  test('resolves run function types on demand when called early from extends',
+    () => {
+      // Naming an unsettled sibling throws `DefinitionNotEvaluated`.
       const earlyPendingSrc =
         'fn make(unused x :: B) => Object\n'
         + 'unused class A extends make(1) {}\n'
@@ -232,7 +239,7 @@ describe('construction-time evaluation of argument and result types', () => {
         path: 'p', start: earlyPendingSrc.indexOf(':: B') + 3, length: 1
       });
 
-      // Same for a zero-arg function with a result type naming a pending class.
+      // Zero-arg function with a result type naming a pending class.
       const earlyResSrc =
         'fn make() :: B => Object\n'
         + 'unused class A extends make() {}\n'
@@ -253,7 +260,7 @@ describe('construction-time evaluation of argument and result types', () => {
       `).string).toBe('A');
 
       // If `extends` catches `DefinitionNotEvaluated`, Pass 2 still settles
-      // `make`'s type once `B` is bound, so calling `make` later works.
+      // `make`'s type once `B` is bound.
       expect(runProgram(`
         fn make(unused x :: B) => Object
         unused class A extends (try { => make(1) } catch (unused e) { => Object }) {}
@@ -262,7 +269,219 @@ describe('construction-time evaluation of argument and result types', () => {
       `).value).toBe(true);
     });
 
-  test('enforces B′ rules for class methods, helpers, and static members',
+  test('resolves run class types on demand when called early from extends',
+    () => {
+      // Constructor called from a later sibling's `extends` (`e3`).
+      expect(runProgram(`
+        class K {}
+        const k = new K()
+        fn pick(unused x) => Object
+        {
+          class A {
+            constructor(unused x :: K) {}
+          }
+          unused class B extends pick(new A(k)) {}
+        }
+        => 1
+      `).value).toBe(1n);
+
+      // Helper function called via a method from a sibling's `extends` (`e4`).
+      expect(runProgram(`
+        class K {}
+        const k = new K()
+        fn pick(unused x) => Object
+        {
+          class A {
+            fn h(x :: K) => x
+            public m(x) => h(x)
+          }
+          unused class B extends pick((new A()).m(k)) {}
+        }
+        => 1
+      `).value).toBe(1n);
+
+      // Method result type checked during a sibling's `extends` (`e5`).
+      const e5Tag = runProgram(`
+        class K {}
+        fn pick(unused x) => Object
+        => try {
+          {
+            class A {
+              public m(x) :: K => x
+            }
+            unused class B extends pick((new A()).m(1)) {}
+          }
+          => @ok
+        } catch (e) { => e.problem.tag }
+      `);
+
+      expect(Fval1Stringifier.stringify(e5Tag, Fval1Stringifier.COMPACT))
+        .toBe('@core.problem.NotAccepted@1');
+
+      // Method called from a sibling's `extends` and after (`c2`, `c3`).
+      expect(runProgram(`
+        class K {}
+        const k = new K()
+        let made = null
+        fn keep(x) { made = x; => Object }
+        fn use(x) => x.m(k)
+        {
+          class A {
+            public m(x :: K) => x
+          }
+          unused class B extends keep(new A()) {}
+          unused class C extends (use(new A()) == k ? Object : Object) {}
+        }
+        => made.m(k) == k
+      `).value).toBe(true);
+
+      // Early constructor call naming a still-unsettled sibling throws
+      // `DefinitionNotEvaluated`; if caught, Pass 2 still settles the class.
+      expect(runProgram(`
+        fn pick(unused x) => Object
+        class A {
+          constructor(unused x :: C) {}
+        }
+        unused class B extends (try { => pick(new A(1)) } catch (unused e) { => Object }) {}
+        class C {}
+        => (new A(new C())) instanceof A
+      `).value).toBe(true);
+    });
+
+  test('keeps unresolved types safe when a run throws after leaking a definition',
+    () => {
+      // Pass 2 fails on `f(x :: T)` after `extends` leaked `f` (`c1`).
+      const c1 = runProgram(`
+        let g = null
+        fn leak(h) { g = h; => Object }
+        const ?T = void
+        const r = try {
+          {
+            fn f(x :: T) => x
+            unused class A extends leak(f) {}
+          }
+          => @ok
+        } catch (e) { => e.problem.tag }
+        => [r, try { => g(1) } catch (e) { => [e.problem.tag] }]
+      `);
+
+      expect(Fval1Stringifier.stringify(c1, Fval1Stringifier.COMPACT)).toBe(
+        '[@core.problem.VoidUsed@1,[@core.problem.VoidUsed@1]]');
+
+      // Pass 1 aborts inside `extends` after leaking `f`: calling `g` later
+      // resolves on demand cleanly (both valid and `void` types).
+      const pass1Abort = runProgram(`
+        let g1 = null
+        let g2 = null
+        fn leak1(h) { g1 = h; throw #my.Boom@1 {} }
+        fn leak2(h) { g2 = h; throw #my.Boom@1 {} }
+        class K {}
+        const ?T = void
+        const r1 = try {
+          {
+            fn f(x :: K) => x
+            unused class A extends leak1(f) {}
+          }
+          => @ok
+        } catch (e) { => e.problem.tag }
+        const r2 = try {
+          {
+            fn f(x :: T) => x
+            unused class A extends leak2(f) {}
+          }
+          => @ok
+        } catch (e) { => e.problem.tag }
+        => [
+          r1,
+          g1(new K()) instanceof K,
+          try { => g1(1) } catch (e) { => e.problem.tag },
+          r2,
+          try { => g2(1) } catch (e) { => e.problem.tag }
+        ]
+      `);
+
+      expect(Fval1Stringifier.stringify(pass1Abort, Fval1Stringifier.COMPACT))
+        .toBe('[@my.Boom@1,true,@core.problem.NotAccepted@1,'
+          + '@my.Boom@1,@core.problem.VoidUsed@1]');
+
+      // Pass 2 fails on an earlier holder before reaching a leaked later
+      // function: calling the leaked function resolves it on demand.
+      const laterHolder = runProgram(`
+        let g = null
+        fn leak(h) { g = h; => Object }
+        const ?T = void
+        class K {}
+        const r = try {
+          {
+            unused fn bad(x :: T) => x
+            fn ok(x :: K) => x
+            unused class A extends leak(ok) {}
+          }
+          => @ok
+        } catch (e) { => e.problem.tag }
+        => [
+          r,
+          g(new K()) instanceof K,
+          try { => g(1) } catch (e) { => e.problem.tag }
+        ]
+      `);
+
+      expect(Fval1Stringifier.stringify(laterHolder, Fval1Stringifier.COMPACT))
+        .toBe('[@core.problem.VoidUsed@1,true,@core.problem.NotAccepted@1]');
+
+      // Escaped class instance when a later class fails in Pass 2 (`c5`), and
+      // when an earlier definition fails before the leaked class is resolved.
+      const c5 = runProgram(`
+        let g = null
+        let gLater = null
+        let gPartial = null
+        fn leak(h) { g = h; => Object }
+        fn leakLater(h) { gLater = h; => Object }
+        fn leakPartial(h) { gPartial = h; => Object }
+        const ?T = void
+        class K {}
+        const r1 = try {
+          {
+            class B { public m(x :: K) :: K => x }
+            unused class A extends leak(new B()) {}
+            unused class C { public n(x :: T) => x }
+          }
+          => @ok
+        } catch (e) { => e.problem.tag }
+        const r2 = try {
+          {
+            unused fn bad(x :: T) => x
+            class B { public m(x :: K) :: K => x }
+            unused class A extends leakLater(new B()) {}
+          }
+          => @ok
+        } catch (e) { => e.problem.tag }
+        const r3 = try {
+          {
+            class B {
+              public ok(x :: K) => x
+              public bad(x :: T) => x
+            }
+            unused class A extends leakPartial(new B()) {}
+          }
+          => @ok
+        } catch (e) { => e.problem.tag }
+        => [
+          r1,
+          g.m(new K()) instanceof K,
+          r2,
+          gLater.m(new K()) instanceof K,
+          r3,
+          try { => gPartial.ok(new K()) } catch (e) { => e.problem.tag }
+        ]
+      `);
+
+      expect(Fval1Stringifier.stringify(c5, Fval1Stringifier.COMPACT)).toBe(
+        '[@core.problem.VoidUsed@1,true,@core.problem.VoidUsed@1,true,'
+        + '@core.problem.VoidUsed@1,@core.problem.VoidUsed@1]');
+    });
+
+  test('resolves class expression self-types and fixed member type order',
     () => {
       // Class expression naming itself in method and static method types.
       expect(runProgram(`
@@ -312,9 +531,10 @@ describe('construction-time evaluation of argument and result types', () => {
       expect(errorOf(classOrder5).span).toEqual({
         path: 'p', start: classOrder5.indexOf('M5'), length: 2
       });
+    });
 
-      // Instance variables, member classes, and helper functions are rejected
-      // in method and helper types (C1, C2, C3, C7, `let`, even with outer T).
+  test('rejects instance members and static members in instance method and helper types',
+    () => {
       /** @type {ReadonlyArray<[string, RegExp]>} */
       const badInstanceTypes = [
         ['class C1 { const T = Int; public f(x :: T) :: T => x; public g() => T }\n=> C1',
@@ -334,31 +554,54 @@ describe('construction-time evaluation of argument and result types', () => {
         ['class C7h { fn g() => 1; public f(x :: g) => [x, g()] }\n=> C7h',
           /Cannot use helper function `g` in a method's type\./],
         ['class C7l { let T = Int; public f(x :: T) => x; public g() => T }\n=> C7l',
-          /Cannot use instance variable `T` in a method's type\./]
+          /Cannot use instance variable `T` in a method's type\./],
+        ['class G1 { static const T = Int; public m(x :: T) => x }\n=> G1',
+          /Cannot use static variable `T` outside the class's static code\./]
       ];
 
       for (const [src, pattern] of badInstanceTypes) {
         expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
         expect(() => FlanParser.parseProgram(src, 'p')).toThrow(pattern);
       }
+    });
 
-      // Static `const` and `static class` ARE allowed on static methods and
-      // static helpers (C4, C5, C6), evaluated per class part at the end of
-      // the static declaration phase just before the static block.
+  test('rejects static helper functions in static method and static helper types',
+    () => {
+      /** @type {ReadonlyArray<[string, RegExp]>} */
+      const badStaticHelperTypes = [
+        ['class B2 { static fn P(unused x) => true; static public take(x :: P) => x }\n=> B2',
+          /Cannot use static helper function `P` in a static method's type\./],
+        ['class B2r { static fn P(unused x) => true; static public make() :: P => 1 }\n=> B2r',
+          /Cannot use static helper function `P` in a static method's type\./],
+        ['class B3 { static const K = Int; static fn h(unused x) => true; static public take(x :: K) => x; static public take2(x :: h) => x }\n=> B3',
+          /Cannot use static helper function `h` in a static method's type\./],
+        ['class B4 { static fn P(unused x) => true; static fn h(x :: P) => x; static public g() => h(1) }\n=> B4',
+          /Cannot use static helper function `P` in a static helper function's type\./],
+        ['class B5 { static fn h(x :: h) => x; static public g() => h(1) }\n=> B5',
+          /Cannot use static helper function `h` in a static helper function's type\./]
+      ];
+
+      for (const [src, pattern] of badStaticHelperTypes) {
+        expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
+        expect(() => FlanParser.parseProgram(src, 'p')).toThrow(pattern);
+      }
+    });
+
+  test('evaluates static-member types per class part before the static block',
+    () => {
+      // Static `const` and `static class` (with and without a static block,
+      // and with subclass shadowing of `static const T`).
       const staticsOk = runProgram(`
         class C4 {
           static const T = Int
           static public f(x :: T) :: T => x
         }
-        class C5 {
+        class B1 {
           static class Inner {}
-          static const K
-          static { K = 1 }
           static public make() :: Inner => new Inner()
           static public take(x :: Inner) :: Inner => x
-          static public k() => K
         }
-        class Sub5 extends C5 {}
+        class SubB1 extends B1 {}
         class C6 {
           static const T = Int
           static fn h(x :: T) :: T => x
@@ -366,28 +609,39 @@ describe('construction-time evaluation of argument and result types', () => {
           static { unused const r = h(V) }
           static public ok() => V
         }
-        class EmptyCtorStatic {
-          static fn h() => 1
-          static public f(?x :: h) => [x?, h()]
+        class BaseF5 {
+          static const T = Int
+          static fn chk(x :: T) => x
+          static { unused const q = chk(1) }
+          static public go(x) => chk(x)
         }
-        const baseInner = C5.make()
-        const subInner  = Sub5.make()
+        class SubF5 extends BaseF5 {
+          static const T = String
+          static fn chk2(x :: T) => x
+          static { unused const q = chk2("a") }
+          static public go2(x) => chk2(x)
+        }
+        const bi = B1.make()
+        const si = SubB1.make()
         => [
           C4.f(4),
           try { => C4.f("no") } catch (e) { => e.problem.tag },
-          C5.take(baseInner) == baseInner,
-          Sub5.take(subInner) == subInner,
-          try { => C5.take(subInner) } catch (e) { => e.problem.tag },
-          try { => Sub5.take(baseInner) } catch (e) { => e.problem.tag },
+          B1.take(bi) == bi,
+          SubB1.take(si) == si,
+          try { => B1.take(si) } catch (e) { => e.problem.tag },
+          try { => SubB1.take(bi) } catch (e) { => e.problem.tag },
           C6.ok(),
-          EmptyCtorStatic.f()
+          SubF5.go(1),
+          SubF5.go2("z"),
+          try { => SubF5.go("z") } catch (e) { => e.problem.tag },
+          try { => SubF5.go2(1) } catch (e) { => e.problem.tag }
         ]
       `);
 
       expect(Fval1Stringifier.stringify(staticsOk, Fval1Stringifier.COMPACT))
         .toBe('[4,@core.problem.NotAccepted@1,true,true,'
           + '@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,5,'
-          + '[false,1]]');
+          + '1,"z",@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]');
 
       // Static-member-scoped types evaluate AFTER all static initializers and
       // BEFORE the static block runs.
@@ -429,10 +683,10 @@ describe('construction-time evaluation of argument and result types', () => {
         'class C { static let T = Int; static public f(x :: T) => [T, x] }\n=> C');
 
       expect(letErr.problem?.name).toBe('MutableType');
+    });
 
-      // Member class made in an outer class's constructor sees earlier outer
-      // instance variables as outer bindings, and rejects later or
-      // constructor-assigned ones.
+  test('evaluates member class method types as the member class is made',
+    () => {
       expect(runProgram(`
         class Outer {
           const T = Int

@@ -229,11 +229,12 @@ A block's `funcs` run binds all its names together (`letrec`):
 
 * **Function-only runs.** When a run has no classes, no user code runs while
   its functions are created. Each function gets a direct local value slot (no
-  `Cell`). `FuncsExec` makes all functions first (allocating each
-  function's flat `captures` array and storing each `FabricFunction` into its
-  local slot), then populates every function's `captures` array from the now
-  complete frame. Recursive and mutually recursive calls read `captures[slot]`
-  directly with no indirection.
+  `Cell`). `FuncsExec` runs three passes: Pass 1 makes all functions
+  (allocating each function's flat `captures` array and storing each
+  `FabricFunction` into its local slot), Pass 2 populates every function's
+  `captures` array from the now complete frame, and Pass 3 resolves any dynamic
+  argument and result types in text order. Recursive and mutually recursive
+  calls read `captures[slot]` directly with no indirection.
 * **Runs containing a class.** A class's `superclass` expression runs in the
   run's scope while later definitions in the run have not yet been evaluated.
   Each definition in such a run uses a `Cell` registered with
@@ -250,15 +251,16 @@ A block's `funcs` run binds all its names together (`letrec`):
 #### Where function and method type predicates live
 
 Argument and result types are evaluated once per function construction (or
-once per class / class part) rather than on every call, so a typed call never
-looks up a type binding or checks for `void` on the predicate:
+once per class or class part), so a typed call never looks up a type binding or
+checks for `void` on the predicate:
 
 * **Compile-time constants (`LiteralExec`).** When every argument and result
   type on a `FunctionExec` resolves to an immutable constant import (such as
-  `Int`, `String`, `Array`, or `Record`), `FunctionExec` pre-builds one frozen
-  `ResolvedTypes` record (`{ args, result, resolve: null }`) at translation
-  time. Constructing the function allocates nothing extra, and calls read the
-  stored predicates directly.
+  `Int`, `String`, `Array`, or `Record`), `FunctionExec` pre-builds one shared
+  `ResolvedTypes` record (`{ args, result, resolve: null }`, left non-frozen
+  so `#checkArgs` and `#checkResult` stay monomorphic with dynamic holders) at
+  translation time. Constructing the function allocates nothing extra, and
+  calls read the stored predicates directly.
 * **Standalone functions and closures.** When any type is a non-constant
   binding, `FunctionExec#makeFunction()` evaluates the argument types (in
   declaration order) and result type once against the enclosing `ExecFrame`,
@@ -268,15 +270,24 @@ looks up a type binding or checks for `void` on the predicate:
   body does not use.
 * **Runs of functions and classes (`FuncsExec`).** Functions with dynamic
   types receive a deferred `ResolvedTypes` holder whose `resolve` callback
-  runs in Pass 2/3 once every name in the run is bound (and is cleared in a
-  `finally` block so the enclosing frame is never retained). If a sibling
-  class's `extends` expression calls an earlier typed function before the run
-  settles, the function invokes `resolve()` on demand (hitting `PendingCells`
-  if it names an unsettled sibling).
+  runs once every name in the run is bound (Pass 3 for function-only runs,
+  Pass 2 for runs containing classes) and clears `resolve` once resolution
+  succeeds so the enclosing frame is not retained. If a sibling class's
+  `extends` expression calls an earlier typed function before the run settles,
+  the function invokes `resolve()` on demand (hitting `PendingCells` if it
+  names an unsettled sibling). If the run fails midway after a function has
+  escaped through `extends`, any unresolved holder keeps its `resolve` callback
+  so a later call re-evaluates and throws the proper error instead of reading
+  `null`.
 * **Classes (`ClassExec`).** Outer and run-scoped types on
   `instanceConstructor`, `instanceMethods`, `instanceFuncs`, `staticMethods`,
-  and `staticFuncs` live in one per-class `ClassTypes` record allocated in `makeClass()` and filled in
-  `resolveClassTypes()` (once the run settles, before static initialization).
+  and `staticFuncs` live in one per-class `ClassTypes` record allocated in
+  `makeClass()` and filled in `resolveClassTypes()` (once the class or its run
+  settles, before static initialization). All dynamic holders on a class share
+  one on-demand `resolve` closure calling `resolveClassTypes()` once and
+  clearing every holder on success, so a constructor, method, or helper called
+  early from a sibling's `extends` expression resolves the class's types before
+  checking (and any object that escaped a failed run re-evaluates cleanly).
   `#makeLevel()` passes those shared holders straight into each object's
   methods, helpers, and constructor -- zero per-object predicate storage and
   zero per-object evaluation.

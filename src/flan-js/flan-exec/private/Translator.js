@@ -1213,10 +1213,8 @@ export class Translator {
         }
       }
 
-      const staticMemberNames = new Set([
-        ...node.staticVars.map((v) => v.name),
-        ...node.staticFuncs.map((f) => /** @type {string} */ (f.name))
-      ]);
+      const staticMemberNames = new Set(
+        node.staticVars.map((v) => v.name));
       const staticTypeEnv = {
         classScope, staticScope, staticMemberNames
       };

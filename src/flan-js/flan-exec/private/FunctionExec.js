@@ -335,8 +335,8 @@ export class FunctionExec {
   }
 
   /**
-   * @returns {?ResolvedTypes} The frozen constant predicates when all types
-   * on this function are compile-time constants, or `null`.
+   * @returns {?ResolvedTypes} The pre-resolved constant predicates when all
+   * types on this function are compile-time constants, or `null`.
    */
   get staticTypes() {
     return this.#staticTypes;
@@ -441,33 +441,6 @@ export class FunctionExec {
     };
 
     return resolved;
-  }
-
-  /**
-   * Evaluates all static-member-scoped types (`deferStatic: true`) on this
-   * function against `staticFrame`, storing them directly into `target` (used
-   * when a class has no static constructor, e.g., a static method naming a
-   * static helper function with no static variables).
-   *
-   * @param {ResolvedTypes} target The class part's holder to populate.
-   * @param {ExecFrame} staticFrame The class part's static level frame.
-   */
-  fillStaticMemberTypes(target, staticFrame) {
-    if (this.#argChecks !== null) {
-      const args = /** @type {Array<?BaseFabricValue>} */ (target.args);
-
-      for (let i = 0; i < this.#argChecks.length; i++) {
-        const check = this.#argChecks[i];
-
-        if (check.deferStatic === true) {
-          args[i] = FunctionExec.#evalType(check.type, staticFrame);
-        }
-      }
-    }
-
-    if ((this.#resultType !== null) && this.#resultDeferStatic) {
-      target.result = FunctionExec.#evalType(this.#resultType, staticFrame);
-    }
   }
 
   /**

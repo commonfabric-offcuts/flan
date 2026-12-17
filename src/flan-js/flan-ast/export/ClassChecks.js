@@ -383,11 +383,12 @@ export class ClassChecks {
       }
     }
 
-    const instanceTypeFound =
-      ClassChecks.#checkInstanceFnTypes(node, path, ivars, helpers);
+    const memberTypeFound =
+      ClassChecks.#checkInstanceFnTypes(node, path, ivars, helpers)
+      ?? ClassChecks.#checkStaticHelperFnTypes(node, path);
 
-    if (instanceTypeFound !== null) {
-      return instanceTypeFound;
+    if (memberTypeFound !== null) {
+      return memberTypeFound;
     }
 
     return ClassChecks.#checkConstructor(node, path, ivars, helpers)
@@ -1076,29 +1077,70 @@ export class ClassChecks {
   }
 
   /**
+   * Rejects static helper function names in static methods' and static helper
+   * functions' argument and result types (only static `const` variables and
+   * static member classes may be named there).
+   *
+   * @param {Class} node The class statement.
+   * @param {?ReadonlyArray<string|number>} path Its path, or `null`.
+   * @returns {?ClassProblem} First problem found, or `null`.
+   */
+  static #checkStaticHelperFnTypes(node, path) {
+    if (node.staticFuncs.length === 0) {
+      return null;
+    }
+
+    const staticFuncs = new Set(node.staticFuncs.map((f) =>
+      /** @type {string} */ (f.name)));
+    /** @type {Array<[string, ReadonlyArray<FlanFunction>, string]>} */
+    const groups = [
+      ['staticMethods', node.staticMethods, 'a static method\'s'],
+      ['staticFuncs', node.staticFuncs, 'a static helper function\'s']
+    ];
+
+    for (const [field, list, owner] of groups) {
+      for (const [i, fn] of list.entries()) {
+        const fnPath = AstWalk.step(path, field, i);
+        const found  = ClassChecks.#visitFunctionTypes(fn, fnPath,
+          (ref, refPath, fallbackSpan) => (staticFuncs.has(ref.name)
+            ? {
+              message: `Cannot use static helper function \`${ref.name}\` in `
+                + `${owner} type.`,
+              span: ref.span ?? fallbackSpan,
+              path: refPath
+            }
+            : null), node.span);
+
+        if (found !== null) {
+          return found;
+        }
+      }
+    }
+
+    return null;
+  }
+
+  /**
    * Tells whether any static method or static helper function has a type
-   * annotation naming a static variable, static member class, or static helper
-   * function of this class.
+   * annotation naming a static variable or static member class of this class.
    *
    * @param {Class} node The class statement.
    * @param {AssignContext} context The static analysis context.
    * @returns {boolean} Whether any such annotation exists.
    */
   static #hasStaticMemberFnTypes(node, context) {
-    const { ivars, helpers } = context;
+    const { ivars } = context;
 
     for (const list of [node.staticMethods, node.staticFuncs]) {
       for (const fn of list) {
         for (const a of fn.args) {
-          if ((a.type !== null)
-              && (ivars.has(a.type.name) || helpers.has(a.type.name))) {
+          if ((a.type !== null) && ivars.has(a.type.name)) {
             return true;
           }
         }
 
         if ((fn.resultType !== null) && (fn.resultType.kind === 'varRef')
-            && (ivars.has(fn.resultType.name)
-              || helpers.has(fn.resultType.name))) {
+            && ivars.has(fn.resultType.name)) {
           return true;
         }
       }
@@ -1120,10 +1162,12 @@ export class ClassChecks {
    * @returns {?ClassProblem} First problem found, or `null`.
    */
   static #checkStaticMemberFnTypes(node, path, state, context, here) {
-    const { ivars, helpers } = context;
-    const groups = /** @type {Array<[string, ReadonlyArray<FlanFunction>]>} */ (
-      [['staticMethods', node.staticMethods],
-        ['staticFuncs', node.staticFuncs]]);
+    const { ivars } = context;
+    /** @type {Array<[string, ReadonlyArray<FlanFunction>]>} */
+    const groups    = [
+      ['staticMethods', node.staticMethods],
+      ['staticFuncs', node.staticFuncs]
+    ];
 
     for (const [field, list] of groups) {
       for (const [i, fn] of list.entries()) {
@@ -1132,25 +1176,18 @@ export class ClassChecks {
           (ref, refPath, fallbackSpan) => {
             const name = ref.name;
 
-            if (ivars.has(name)) {
-              if (!state.assigned.has(name)) {
-                const isMember = ivars.get(name)?.memberClass ?? false;
+            if (ivars.has(name) && !state.assigned.has(name)) {
+              const isMember = ivars.get(name)?.memberClass ?? false;
 
-                return {
-                  message: isMember
-                    ? `Cannot use static member class \`${name}\` before it `
-                      + 'is made.'
-                    : `Cannot use static variable \`${name}\` before it is `
-                      + 'assigned.',
-                  span: ref.span ?? fallbackSpan,
-                  path: refPath
-                };
-              }
-
-              return null;
-            } else if (helpers.has(name)) {
-              return ClassChecks.#uses(ref, refPath, state, context,
-                ref.span ?? fallbackSpan, true);
+              return {
+                message: isMember
+                  ? `Cannot use static member class \`${name}\` before it `
+                    + 'is made.'
+                  : `Cannot use static variable \`${name}\` before it is `
+                    + 'assigned.',
+                span: ref.span ?? fallbackSpan,
+                path: refPath
+              };
             }
 
             return null;

@@ -289,3 +289,43 @@ stderr:
 program:1:68: Cannot use static variable `T` before it is assigned.
 --
 exit 1
+
+$ flan --eval 'class C { static fn P(unused x) => true; static public f(x :: P) => x }; => C'
+--
+stderr:
+program:1:63: Cannot use static helper function `P` in a static method's type.
+--
+exit 1
+
+#
+# Calling a run's class constructor or method early from a sibling's `extends`,
+# and calling a function leaked before Pass 2 throws.
+#
+
+early-class-and-leak.flan:
+class K {}
+const k = new K()
+fn pick(unused x) => Object
+{
+  class A {
+    constructor(unused x :: K) {}
+    public m(x) :: K => x
+  }
+  unused class B extends pick(new A(k).m(k)) {}
+}
+let g = null
+fn leak(h) { g = h; => Object }
+const ?T = void
+const r = try {
+  {
+    fn f(x :: T) => x
+    unused class A extends leak(f) {}
+  }
+  => @ok
+} catch (e) { => e.problem.tag }
+[r, try { => g(1) } catch (e) { => [e.problem.tag] }]
+--
+
+$ fvi --no-read --load-from=early-class-and-leak.flan --write-format=compact
+[@core.problem.VoidUsed@1,[@core.problem.VoidUsed@1]]
+--

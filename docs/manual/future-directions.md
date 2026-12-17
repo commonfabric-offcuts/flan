@@ -130,9 +130,9 @@ Decided so far:
   could still be eliminated when the called function declares a compatible
   result type so that its own check covers the caller's -- starting with the
   exact same predicate, by identity, checked at call time (since the callee is
-  known only then). Because argument and result predicates are now evaluated
-  once when each function is constructed and stored with it, that identity
-  check compares the two stored predicates directly with no extra lookup.
+  known only then). Because argument and result predicates are evaluated once
+  when each function is constructed and stored with it, that identity check
+  compares the two stored predicates directly with no extra lookup.
 * `while` stays as surface syntax either way. Its AST form might become
   a loop written in tail-call style, with the preparation of a program
   (or a bytecode compiler, see above) turning tail calls into loops.

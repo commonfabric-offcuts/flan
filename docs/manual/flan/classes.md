@@ -331,9 +331,8 @@ function's [argument types](./functions.md#argument-types) and
 initialization runs, and shared across all objects of the class (no per-object
 storage); because no object exists yet, instance variables, member classes,
 and helper functions cannot be named in a method's or helper function's types
-(use a static member or an outer binding instead). A method's name is
-not a variable: inside the class, a method is called on `this`,
-`this.plus(q)`, or on another object.
+(use an outer binding instead). A method's name is not a variable: inside the
+class, a method is called on `this`, `this.plus(q)`, or on another object.
 
 No two methods have the same name, and no method is named like an instance
 variable, or like a method every object has (`class`, `iota`, `hash`, and
@@ -703,7 +702,8 @@ the class (or its run) settles, before static initialization; types naming a
 static `const` variable or static member class of the class are allowed and
 evaluated once per class part (once for the class and once for each subclass)
 at the end of the static declaration phase, just before the static block (so a
-static `const` assigned only in the static block cannot be used as a type).
+static `const` assigned only in the static block cannot be used as a type, and
+static helper functions cannot be named as types).
 
 ```console
 $ flan --eval 'class Celsius {
@@ -1312,8 +1312,19 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   inside it) of a static variable's name. Located at the block declaring it.
 * ``Cannot use static variable `<name>` before it is assigned.`` -- an
   initializer or a static block reading a static variable, by its name or
-  through a reference to the class, before the static initialization
-  assigns it. Located at the use.
+  through a reference to the class, before the static initialization assigns
+  it; or a static method's or static helper function's type annotation naming
+  a static variable that has no initializer (assigned only in the static
+  block). Located at the use.
+* ``Cannot use static member class `<name>` before it is made.`` -- a static
+  member class's superclass, or a static method's or static helper function's
+  type annotation (in an AST read as data), naming a static member class
+  before it is made. Located at the name.
+* ``Cannot use static helper function `<name>` in a static method's type.``
+  (or ``in a static helper function's type``) -- an argument or result type on
+  a static method or static helper function naming a static helper function of
+  the class (only `static const` variables and static member classes may be
+  named there). Located at the type.
 * ``Cannot use static helper function `<name>` before every static
   variable is assigned.`` (or ``static member class``) -- a use in the
   static constructor (the functions made in it included) of code which

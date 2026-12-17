@@ -23,7 +23,8 @@ import { FuncsExec } from '#p/FuncsExec';
  *   methods: Array<?ResolvedTypes>,
  *   helpers: ?Array<?ResolvedTypes>,
  *   staticMethods: Array<?ResolvedTypes>,
- *   staticHelpers: ?Array<?ResolvedTypes>
+ *   staticHelpers: ?Array<?ResolvedTypes>,
+ *   resolved: boolean
  * }} ClassTypes
  * Per-class resolved type holders for outer/run-scoped types on the class's
  * constructor, methods, helper functions, static methods, and static helper
@@ -406,7 +407,7 @@ export class ClassExec {
 
     const superclass = this.#superclassOf(frame);
     const captures   = ExecFrame.capture(frame, this.#captureSpecs);
-    const classTypes = this.#makeClassTypes();
+    const classTypes = this.#makeClassTypes(captures, iotaFactory);
     const self       = this;
     /** @type {?FabricUserClass} */
     let   cls        = null;
@@ -465,6 +466,10 @@ export class ClassExec {
    * @param {?IotaFactory} iotaFactory The vat's `iota` factory.
    */
   resolveClassTypes(captures, classTypes, iotaFactory) {
+    if (classTypes.resolved) {
+      return;
+    }
+
     const classFrame = new ExecFrame(
       /** @type {Array<*>} */ (/** @type {*} */ (ExecFrame.EMPTY)),
       captures, iotaFactory);
@@ -520,6 +525,43 @@ export class ClassExec {
         }
       }
     }
+
+    // Clear `resolve` on every holder only once the whole class has resolved
+    // cleanly, so any object or function that escaped before a failure still
+    // re-evaluates and throws the proper error rather than reading `null`.
+    classTypes.resolved = true;
+
+    if (classTypes.construct !== null) {
+      classTypes.construct.resolve = null;
+    }
+
+    for (const h of classTypes.methods) {
+      if (h !== null) {
+        h.resolve = null;
+      }
+    }
+
+    if (classTypes.helpers !== null) {
+      for (const h of classTypes.helpers) {
+        if (h !== null) {
+          h.resolve = null;
+        }
+      }
+    }
+
+    for (const h of classTypes.staticMethods) {
+      if (h !== null) {
+        h.resolve = null;
+      }
+    }
+
+    if (classTypes.staticHelpers !== null) {
+      for (const h of classTypes.staticHelpers) {
+        if (h !== null) {
+          h.resolve = null;
+        }
+      }
+    }
   }
 
   /**
@@ -562,34 +604,58 @@ export class ClassExec {
 
   /**
    * Allocates the per-class {@link ClassTypes} holder if this class has any
-   * dynamic argument or result types, or returns `null` otherwise.
+   * dynamic argument or result types, or returns `null` otherwise. Every
+   * dynamic holder shares one on-demand `resolve` closure so a constructor,
+   * method, or helper called early (for example, from a later sibling class's
+   * `extends` expression) resolves the class's types once before checking.
    *
+   * @param {ReadonlyArray<*>} captures The class's captured bindings.
+   * @param {?IotaFactory} iotaFactory The vat's `iota` factory.
    * @returns {?ClassTypes} The holder, or `null`.
    */
-  #makeClassTypes() {
+  #makeClassTypes(captures, iotaFactory) {
     if (!this.#hasClassLevelTypes) {
       return null;
     }
 
-    const holderOf = (/** @type {FunctionExec} */ fn) => (fn.hasDynamicTypes
-      ? fn.makeEmptyTypes()
-      : fn.staticTypes);
-
-    return {
-      construct:     (this.#construct === null)
-        ? null
-        : holderOf(this.#construct),
-      methods:       this.#methods.map(holderOf),
-      helpers:       (this.#helpers === null)
-        ? null
-        : /** @type {ReadonlyArray<FunctionExec>} */ (
-          this.#helpers.functions).map(holderOf),
-      staticMethods: this.#staticMethods.map(holderOf),
-      staticHelpers: (this.#staticHelpers === null)
-        ? null
-        : /** @type {ReadonlyArray<FunctionExec>} */ (
-          this.#staticHelpers.functions).map(holderOf)
+    /** @type {ClassTypes} */
+    const classTypes = {
+      construct:     null,
+      methods:       [],
+      helpers:       null,
+      staticMethods: [],
+      staticHelpers: null,
+      resolved:      false
     };
+    const resolveAll = () => {
+      this.resolveClassTypes(captures, classTypes, iotaFactory);
+    };
+    const holderOf = (/** @type {FunctionExec} */ fn) => {
+      if (!fn.hasDynamicTypes) {
+        return fn.staticTypes;
+      }
+
+      const holder = fn.makeEmptyTypes();
+
+      holder.resolve = resolveAll;
+      return holder;
+    };
+
+    classTypes.construct = (this.#construct === null)
+      ? null
+      : holderOf(this.#construct);
+    classTypes.methods = this.#methods.map(holderOf);
+    classTypes.helpers = (this.#helpers === null)
+      ? null
+      : /** @type {ReadonlyArray<FunctionExec>} */ (
+        this.#helpers.functions).map(holderOf);
+    classTypes.staticMethods = this.#staticMethods.map(holderOf);
+    classTypes.staticHelpers = (this.#staticHelpers === null)
+      ? null
+      : /** @type {ReadonlyArray<FunctionExec>} */ (
+        this.#staticHelpers.functions).map(holderOf);
+
+    return classTypes;
   }
 
   /**
@@ -707,35 +773,7 @@ export class ClassExec {
     }
 
     const construct = this.#staticConstruct;
-
-    if ((construct === null) && this.#hasStaticMemberTypes) {
-      // No static constructor (e.g., a static method naming a static helper
-      // with no static variables): resolve static-member types immediately.
-      for (let i = 0; i < this.#staticMethods.length; i++) {
-        if (this.#staticMethods[i].hasStaticMemberTypes) {
-          this.#staticMethods[i].fillStaticMemberTypes(
-            /** @type {ResolvedTypes} */ (
-              /** @type {Array<?ResolvedTypes>} */ (staticMethodTypes)[i]),
-            frame);
-        }
-      }
-
-      if (this.#staticHelpers !== null) {
-        const staticHelperFns = /** @type {ReadonlyArray<FunctionExec>} */ (
-          this.#staticHelpers.functions);
-
-        for (let i = 0; i < staticHelperFns.length; i++) {
-          if (staticHelperFns[i].hasStaticMemberTypes) {
-            staticHelperFns[i].fillStaticMemberTypes(
-              /** @type {ResolvedTypes} */ (
-                /** @type {Array<?ResolvedTypes>} */ (staticHelperTypes)[i]),
-              frame);
-          }
-        }
-      }
-    }
-
-    const run = (construct === null)
+    const run       = (construct === null)
       ? null
       : () => {
         construct.makeFunction(frame).call([], null);

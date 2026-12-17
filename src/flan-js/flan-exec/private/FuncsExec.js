@@ -21,20 +21,19 @@ import { PendingCells } from '#p/PendingCells';
  *
  * * **Function-only runs** (no classes): no user code runs while the
  *   functions are created. Each function gets a direct local slot in
- *   `frame.locals` with no `Cell`. We create every `FabricFunction`
- *   with its flat capture array first, store each into `frame.locals`,
- *   populate every function's capture array from the complete frame, and
- *   then resolve any dynamic argument/result types in text order once every
- *   name in the run is bound (unless pre-resolved `typesList` is supplied
- *   for a class's helper functions).
+ *   `frame.locals` with no `Cell`. Pass 1 creates every `FabricFunction` with
+ *   its flat capture array (and deferred type holder, if dynamic) and stores
+ *   each into `frame.locals`; Pass 2 populates every function's capture array
+ *   from the complete frame; Pass 3 resolves any dynamic argument/result
+ *   types in text order once every name in the run is bound (unless
+ *   pre-resolved `typesList` is supplied for a class's helper functions).
  * * **Runs containing a class**: a class evaluates its superclass expression
  *   in the run's scope while later definitions have not yet been evaluated.
- *   Each definition in the run uses a `Cell` registered with
- *   `PendingCells` before the loop and settled (in a `finally` block) as
- *   each definition is evaluated. Once all definitions in the run are bound,
- *   all run-level argument and result types (on functions and on classes'
- *   constructors, methods, and helpers) are resolved in run text order before
- *   any class's static side is set up and its static constructors run.
+ *   Pass 1 allocates `PendingCells`, makes each definition in text order, and
+ *   settles each cell as it completes; Pass 2 resolves all run-level argument
+ *   and result types (on functions and on classes' constructors, methods, and
+ *   helpers) in run text order; Pass 3 sets up each class's static side and
+ *   runs its static constructors in order.
  */
 export class FuncsExec {
   /** @type {ReadonlyArray<DefinitionExec>} The definitions, translated. */
@@ -107,8 +106,9 @@ export class FuncsExec {
   }
 
   /**
-   * Two-pass (plus type-resolution pass) binding for a function-only run
-   * (no `Cell`s).
+   * Three-pass binding for a function-only run (no `Cell`s): Pass 1 creates
+   * functions and capture arrays, Pass 2 fills capture arrays, and Pass 3
+   * resolves dynamic argument/result types in text order.
    *
    * @param {ExecFrame} frame The activation frame.
    * @param {?ReadonlyArray<?ResolvedTypes>} typesList Pre-resolved type
@@ -160,25 +160,20 @@ export class FuncsExec {
     }
 
     if (deferred !== null) {
-      try {
-        for (const holder of deferred) {
-          if (holder.resolve !== null) {
-            holder.resolve();
-          }
-        }
-      } finally {
-        for (const holder of deferred) {
-          holder.resolve = null;
+      for (const holder of deferred) {
+        if (holder.resolve !== null) {
+          holder.resolve();
         }
       }
     }
   }
 
   /**
-   * Cell-based binding for a run containing one or more classes, enforcing
-   * `DefinitionNotEvaluated` during superclass evaluation, resolving all
-   * run-level function/class types once every name is bound, and then setting
-   * up static sides and running static constructors in order.
+   * Three-pass cell-based binding for a run containing one or more classes:
+   * Pass 1 makes classes and functions with `PendingCells` enforcing
+   * `DefinitionNotEvaluated` during superclass evaluation; Pass 2 resolves
+   * all run-level function and class types in text order; Pass 3 sets up
+   * static sides and runs static constructors in order.
    *
    * @param {ExecFrame} frame The activation frame.
    */
@@ -205,10 +200,9 @@ export class FuncsExec {
      * >}
      */
     const typePass   = [];
-    /** @type {Array<ResolvedTypes>} */
-    const deferred   = [];
 
     try {
+      // Pass 1: make every definition and settle its cell.
       for (let i = 0; i < defs.length; i++) {
         const def = defs[i];
         let   value;
@@ -239,7 +233,6 @@ export class FuncsExec {
           if (fn.hasDynamicTypes) {
             const holder = fn.makeDeferredTypes(frame);
 
-            deferred.push(holder);
             typePass.push({ kind: 'fn', holder });
             value = fn.makeFunction(frame, null, holder);
           } else {
@@ -251,8 +244,8 @@ export class FuncsExec {
         cells[i].value = value;
       }
 
-      // The run is settled: resolve all outer/run-level types in text order
-      // before any class's static initialization runs.
+      // Pass 2: the run is settled -- resolve all outer/run-level types in
+      // text order before any class's static initialization runs.
       for (const entry of typePass) {
         if (entry.kind === 'fn') {
           if (entry.holder.resolve !== null) {
@@ -264,6 +257,7 @@ export class FuncsExec {
         }
       }
 
+      // Pass 3: set up static sides and run static constructors in order.
       if (classSides.length !== 0) {
         /** @type {Array<() => void>} */
         const inits = [];
@@ -284,10 +278,6 @@ export class FuncsExec {
     } finally {
       for (const cell of cells) {
         PendingCells.settle(cell);
-      }
-
-      for (const holder of deferred) {
-        holder.resolve = null;
       }
     }
   }
