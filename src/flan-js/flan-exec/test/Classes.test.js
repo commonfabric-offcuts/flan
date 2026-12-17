@@ -546,21 +546,19 @@ describe('static members', () => {
       .toStrictEqual(new FabricSymbol('none'));
   });
 
-  test('static blocks run in order with the initializers', () => {
+  test('static initializers run in text order, then the static block', () => {
     expect(runJs(`
       class P {
         static const a = 1
         static const b
         static const ?c
+        static const d
         static {
           const t = a + 1
           b = t * 10
           c = ?void
-        }
-        static const d = b + 1
-        static {
-          const t = d
-          noted(t)
+          d = b + 1
+          noted(d)
         }
         static fn noted(x) => x
         static public log(x) => noted(x)
@@ -568,6 +566,25 @@ describe('static members', () => {
       }
       => P.logged()`)).toStrictEqual([1n, 20n, new FabricSymbol('none'),
       21n, new FabricSymbol('P')]);
+
+    // Even when the static block is written before a static initializer or
+    // static member class, every initializer and static member class runs
+    // first in text order, then the static block.
+    expect(runJs(`
+      let log = []
+      fn note(x) { log = log.append(x); return x }
+      unused class P {
+        unused static const a = note(@a)
+        static { note(@block) }
+        unused static const b = note(@b)
+        unused static class S { static { note(@S) } }
+        unused static const c = note(@c)
+      }
+      => log`)).toStrictEqual([
+      new FabricSymbol('a'), new FabricSymbol('b'),
+      new FabricSymbol('S'), new FabricSymbol('c'),
+      new FabricSymbol('block')
+    ]);
   });
 
   test('a static block assigns on every path through its `if`', () => {
@@ -624,17 +641,44 @@ describe('static members', () => {
       .toStrictEqual(['double']);
     expect(node.hasStatics).toBe(true);
     expect(FlanAst.fromValue(block)).toStrictEqual(block);
+
+    // A class with only a static block uses that block directly as
+    // `staticConstructor.expr`; one with initializers and a static block puts
+    // the initializers in `statements` and the static block in `result`.
+    const onlyBlock = /** @type {*} */ (FlanParser.parseBlock(
+      'class P { static const k; static { k = 1 }; static public g() => k }\n=> P'
+    )).funcs[0];
+
+    expect(onlyBlock.staticConstructor.expr.statements.map((st) => st.kind))
+      .toStrictEqual(['varSet']);
+    expect(onlyBlock.staticConstructor.expr.result).toBeNull();
+
+    const both = /** @type {*} */ (FlanParser.parseBlock(
+      'class P { static const a = 1; static const b; static { b = a }; '
+      + 'static public g() => b }\n=> P'
+    )).funcs[0];
+
+    expect(both.staticConstructor.expr.statements.map((st) =>
+      [st.kind, st.name])).toStrictEqual([['varSet', 'a']]);
+    expect(both.staticConstructor.expr.result.kind).toBe('block');
+    expect(both.staticConstructor.expr.result.statements.map((st) =>
+      [st.kind, st.name])).toStrictEqual([['varSet', 'b']]);
+    expect(FlanAst.fromValue(both)).toStrictEqual(both);
   });
 
   test.each([
     ['class A { static const x }',
       /Static variable `x` has no initializer, and no static block assigns it/],
     ['class A { static const x; static { if (true) { x = 1 } } }',
-      /not assigned on every path through the static blocks/],
+      /not assigned on every path through the static block\./],
     ['class A { static const x = 1; static { x = 2 } }',
       /Cannot assign static variable `x` twice/],
-    ['class A { static const x; static { x = 1 }; static { x = 2 } }',
+    ['class A { static const x; static { x = 1; x = 2 } }',
       /Cannot assign static variable `x` twice/],
+    ['class A { static { }; static { } }',
+      /Cannot define a class's static block twice/],
+    ['class A { static const b; static { b = 1 }; static const d = b + 1 }',
+      /Cannot use static variable `b` before it is assigned/],
     ['class A { static const x; static { while (true) { x = 1 } } }',
       /Cannot assign static variable `x` here/],
     ['class A { static const x; static { const y = x; x = 1 } }',

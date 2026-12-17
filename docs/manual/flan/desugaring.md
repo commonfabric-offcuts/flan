@@ -414,17 +414,19 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   order: `class Inner { ... }` in the body is as `const Inner = class Inner
   { ... }` would be, but under a member class's rules. A static member
   class is likewise a slot among the static variables, and its making an
-  assignment in the static constructor, in the text's order. A method or static method declared `final` is an
+  assignment in the static constructor, in the text's order among the static
+  initializers, before the static block. A method or static method declared `final` is an
   ordinary method, whose name is in the class's `finalMethods` or
   `staticFinalMethods`.
 * A class's static initialization, its static variables' initializers and
-  its static blocks (`static { ... }`), is one function, the class's static
+  static member classes in the order of the class's text followed by its static
+  block (`static { ... }`) if it has one, is one function, the class's static
   constructor, called when the class is made, and when each class under it
   is, on that class's part (see [class
   initialization](./initialization.md#class-initialization)): each initializer,
   <code>static const K = <i>expression</i></code>, is the assignment <code>K =
-  <i>expression</i></code> there, and each static block the block it is, in the
-  order of the class's text (see [static blocks](./classes.md#static-blocks)).
+  <i>expression</i></code> there, and the static block is the block it is, run
+  after the initializers (see [static block](./classes.md#static-block)).
 * A [class-side reference](./classes.md#class-side-references),
   `class.x` or `class.m(...)`, is the getter call or method call `x.y` or
   `x.m(...)` would be, on a reference to the variable `class` (bound, in an
@@ -469,8 +471,8 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   </pre>
 
   A class's static constructor runs its static variables' initializers and
-  its static blocks, in the order of the text; every class has one, which
-  does nothing if the class has neither.
+  static member classes in text order, then its static block if it has one;
+  every class has one, which does nothing if the class has neither.
 
 ## Programs and imports
 

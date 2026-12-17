@@ -80,10 +80,10 @@ import { Function as FunctionNode } from '#x/Function';
  *   (`staticConstructor`), a `Function` with no name and no arguments,
  *   which every class has (its body empty if there is nothing to run):
  *   what runs as a class's part of it is made, which is its static
- *   variables' initializers (each an assignment of its variable), its
+ *   variables' initializers (each an assignment of its variable) and its
  *   static member classes' making (each an assignment of its slot whose
- *   value is the `Class`), and its static blocks (`static { ... }`, each a
- *   block), in the order the class's text has them; its static methods
+ *   value is the `Class`), in the order the class's text has them, followed
+ *   by its static block (`static { ... }`), if it has one; its static methods
  *   (`staticMethods`, methods of the class object), those declared `final`
  *   named in `staticFinalMethods`; and its static helper functions
  *   (`staticFuncs`). A class has a part of its own and of each class over

@@ -85,9 +85,9 @@ import { ClassRefs } from '#x/ClassRefs';
  *   but for `op as from`, which a class may define (and which takes one
  *   argument).
  * * Every static variable is assigned exactly once by the class's static
- *   constructor (its static variables' initializers, its static member
- *   classes' making, and its static blocks, in the order of the class's
- *   text), on every path through it, as an
+ *   constructor (its static variables' initializers and its static member
+ *   classes' making, in the order of the class's text, followed by its static
+ *   block if it has one), on every path through it, as an
  *   instance variable is by the constructor: by an assignment which is a
  *   statement of its body, of a block there, or of a block of an `if`
  *   there. A static variable is not read, by its name or by a reference to
@@ -792,7 +792,7 @@ export class ClassChecks {
             ? `Static member class \`${name}\` is not made on every path `
               + 'through the static constructor.'
             : `Static variable \`${name}\` is not assigned on every path `
-              + 'through the static blocks.',
+              + 'through the static block.',
           span: ctor.span ?? node.span,
           path: ctorPath
         };
