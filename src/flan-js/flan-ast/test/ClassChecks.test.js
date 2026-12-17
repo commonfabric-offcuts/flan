@@ -356,7 +356,7 @@ describe('ClassChecks.firstOf(), of static members', () => {
       withVars([], { staticVars: [{ name: 'a' }] },
         [If.of(ref('t'), block([set('a', lit(1))]), null)]),
       'Static variable `a` is not assigned on every path through the static '
-        + 'blocks.'],
+        + 'block.'],
     ['a static variable assigned twice',
       withVars([['a', lit(1)]], {}, [block([set('a', lit(2))])]),
       'Cannot assign static variable `a` twice.'],

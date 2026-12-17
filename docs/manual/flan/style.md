@@ -175,8 +175,8 @@ const unit = @cm
 * **A class's members come in this order:** its instance variables, its
   constructor, its public methods, and its helper functions, with a blank
   line between those groups.
-* **A static variable which needs more than an expression is assigned by a
-  static block right after it,** rather than by a static method called from
+* **A static variable which needs more than an expression is assigned by the
+  class's static block,** rather than by a static method called from
   its initializer; and a static variable with a plain value has an
   initializer, rather than a static block.
 * **An instance variable supplied by a constructor's argument is named like

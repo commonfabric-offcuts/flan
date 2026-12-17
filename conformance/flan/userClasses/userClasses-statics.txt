@@ -785,20 +785,29 @@ $ fvi --no-read --write-format=compact \
 --
 
 #
-# Static blocks, `static { ... }`: any number of them, run once, in the order
-# of the class's text together with the static variables' initializers, with
-# `this` the class. A static variable without an initializer is assigned by
-# the static blocks, exactly once on every path; each block's declarations
-# are its own.
+# Static block, `static { ... }`: at most one per class, run once after all
+# static variables' initializers and static member classes (in text order),
+# with `this` the class. A static variable without an initializer is assigned
+# by the static block, exactly once on every path.
 #
 
-$ flan --eval 'class P { static const A = 1; static const B; static const ?C; static { const t = A + 1; B = t * 10; C = ?void }; static const D = B + 1; static { const t = D; kept(t) }; static fn kept(x) => x; static public note(x) => kept(x); static public all() => [A, B, C ?? @none, D, this.name] }; => P.all()'
+$ flan --eval 'class P { static const A = 1; static const B; static const ?C; static const D; static { const t = A + 1; B = t * 10; C = ?void; D = B + 1; kept(D) }; static fn kept(x) => x; static public note(x) => kept(x); static public all() => [A, B, C ?? @none, D, this.name] }; => P.all()'
 [
   1,
   20,
   @none,
   21,
   @P
+]
+--
+
+$ flan --eval 'let log = []; fn note(x) { log = log.append(x); return x }; unused class P { unused static const A = note(@a); static { note(@block) }; unused static const B = note(@b); unused static class S { static { note(@s) } }; unused static const C = note(@c) }; => log'
+[
+  @a,
+  @b,
+  @s,
+  @c,
+  @block
 ]
 --
 
@@ -822,8 +831,10 @@ program:1:47-51: Cannot use class `A` before its initialization is complete.
 exit 1
 
 #
-# The static variables' initializers and the static blocks make the class's
-# `staticConstructor`, in order: an initializer is an assignment there.
+# The static variables' initializers (in order) followed by the static block
+# make the class's `staticConstructor`: an initializer is an assignment there,
+# and the static block is the body's result (or the body directly when there
+# are no initializers).
 #
 
 $ flan --debug-ast --eval 'unused class P { static const A = 1; unused static const B; static { B = A } }'
@@ -868,9 +879,32 @@ $ flan --debug-ast --eval 'unused class P { static const A = 1; unused static co
         staticConstructor: #core.flan.ast.Function@1 {
           args: [],
           expr: #core.flan.ast.Block@1 {
+            result: #core.flan.ast.Block@1 {
+              span: {
+                length: 9,
+                start: 67
+              },
+              statements: [
+                #core.flan.ast.VarSet@1 {
+                  expr: #core.flan.ast.VarRef@1 {
+                    name: @A,
+                    span: {
+                      length: 1,
+                      start: 73
+                    }
+                  },
+                  name: @B,
+                  span: {
+                    length: 5,
+                    start: 69
+                  }
+                }
+              ]
+            },
+            resultOpt: true,
             span: {
-              length: 59,
-              start: 17
+              length: 16,
+              start: 60
             },
             statements: [
               #core.flan.ast.VarSet@1 {
@@ -886,35 +920,13 @@ $ flan --debug-ast --eval 'unused class P { static const A = 1; unused static co
                   length: 18,
                   start: 17
                 }
-              },
-              #core.flan.ast.Block@1 {
-                span: {
-                  length: 9,
-                  start: 67
-                },
-                statements: [
-                  #core.flan.ast.VarSet@1 {
-                    expr: #core.flan.ast.VarRef@1 {
-                      name: @A,
-                      span: {
-                        length: 1,
-                        start: 73
-                      }
-                    },
-                    name: @B,
-                    span: {
-                      length: 5,
-                      start: 69
-                    }
-                  }
-                ]
               }
             ]
           },
           resultOpt: true,
           span: {
-            length: 59,
-            start: 17
+            length: 16,
+            start: 60
           }
         },
         staticVars: [
@@ -966,20 +978,41 @@ $ flan --debug-ast --eval 'unused class P { static const A = 1; unused static co
 --
 
 #
-# The errors of static blocks.
+# The errors of a static block.
 #
 
 $ flan --eval 'class A { static const X; static { if (true) { X = 1 } } }'
 --
 stderr:
-program:1:27: Static variable `X` is not assigned on every path through the static blocks.
+program:1:27: Static variable `X` is not assigned on every path through the static block.
 --
 exit 1
 
 $ flan --eval 'class A { static const X; static { X = 1 }; static { X = 2 } }'
 --
 stderr:
-program:1:54: Cannot assign static variable `X` twice.
+program:1:45: Cannot define a class's static block twice.
+--
+exit 1
+
+$ flan --eval 'class A { static const X; static { X = 1; X = 2 } }'
+--
+stderr:
+program:1:43: Cannot assign static variable `X` twice.
+--
+exit 1
+
+$ flan --eval 'class A { static const X = 1; static { X = 2 } }'
+--
+stderr:
+program:1:40: Cannot assign static variable `X` twice.
+--
+exit 1
+
+$ flan --eval 'class A { static const B; static { B = 1 }; static const D = B + 1 }'
+--
+stderr:
+program:1:62: Cannot use static variable `B` before it is assigned.
 --
 exit 1
 

@@ -198,9 +198,9 @@ then, class by class in the order of the run, each class's static
 initialization runs. A class expression is evaluated where it stands, its
 static initialization running at once.
 
-A class's **static constructor** is its static variables' initializers, its
-[static member classes](#static-member-classes), and its [static
-blocks](./classes.md#static-blocks), in the order of the class's text.
+A class's **static constructor** is its static variables' initializers and its
+[static member classes](#static-member-classes), in the order of the class's
+text, followed by its [static block](./classes.md#static-block) if it has one.
 Making a class `C` runs the static constructor of each class over it on its
 part of `C`, from the topmost down, then its own, each with `this` the class
 `C`, as `new` runs each class's constructor on its part of an object. When
@@ -268,12 +268,15 @@ new Square()
 
 Every `static const` variable is assigned exactly once by the static
 constructor, and every `static let` one at least once, by its initializer
-or by the static blocks, on every path through them, with the same rules as
-an instance variable's assignments in the constructor: the static blocks'
-paths run in order, as one, and a static block comes after the declaration
-of each static variable it assigns. The static constructor reads a static
-variable only once it is assigned, by its bare name or through the class's
-name (`Point.UNIT`).
+or on every path through the static block, with the same rules as
+an instance variable's assignments in the constructor: all static initializers
+and static member classes run first in text order, then the static block, and
+the static block comes after the declaration of each static variable it
+assigns. Because every static initializer runs before the static block, a
+static initializer cannot read a static variable that the static block assigns
+(move such an initializer into the static block). The static constructor reads
+a static variable only once it is assigned, by its bare name or through the
+class's name (`Point.UNIT`).
 
 The static code's own reads of the static variables are those definite
 assignment allows. A static helper function's code, and a static member
@@ -294,7 +297,7 @@ program:4:20: Cannot use static helper function `h` before every static variable
 
 The static constructor makes each [static member
 class](./classes.md#member-classes) where the text has it, among the static
-variables' initializers and the static blocks, in each class's part, so each
+variables' initializers, before the static block, in each class's part, so each
 class has its own. What runs as one is made, its superclass expression and
 its static initialization, is the static constructor's code, under the rules
 above: it reads only the static variables assigned before it, and uses a
@@ -361,7 +364,7 @@ These errors are ones the parser finds, given here as the
   classes](#helper-functions-and-member-classes).
 * ``Static variable `<name>` has no initializer, and no static block
   assigns it.``, ``Static variable `<name>` is not assigned on every path
-  through the static blocks.``, ``Cannot use static variable `<name>`
+  through the static block.``, ``Cannot use static variable `<name>`
   before it is assigned.``, and ``Cannot use static helper function
   `<name>` before every static variable is assigned.`` (or static member
   class): [static definite assignment](#static-definite-assignment).
