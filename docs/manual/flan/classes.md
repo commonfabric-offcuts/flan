@@ -278,7 +278,8 @@ also has an [argument type](./functions.md#argument-types) (`constructor(x ::
 Base)`), the argument's check runs first at the call. An argument named like
 an instance variable with an initializer
 binds it twice, which is an error; an optional one (`?x`, or a keyword
-argument `:?x`) is that only for an instance variable declared `const ?x`.
+argument `:?x`) is that only for an instance variable declared `const ?x` or
+`let ?x`.
 Since the value passed binds the variable, the argument is read, and is not
 marked [`unused`](./declarations.md#unused-bindings) (the variable may be:
 `unused const x`). Any other argument is the constructor's own, as a function's
@@ -1251,16 +1252,17 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   argument or assignment of the constructor assigns, or a class with no
   constructor. Located at the variable.
 * ``Cannot bind instance variable `<name>` to an optional argument:
-  declare it `const ?<name>`.`` -- a constructor's optional argument
-  named like an instance variable which may not hold `void`. Located at
-  the argument.
+  declare it `const ?<name>`.`` (or `` `let ?<name>` ``) -- a constructor's
+  optional argument named like an instance variable which may not hold
+  `void`. Located at the argument.
 * ``Cannot declare `<name>` in the constructor: it is an instance
   variable's name.`` -- a declaration in the constructor (a `const`, a
   `let`, or a function statement) of an instance variable's name.
 * ``Cannot assign instance variable `<name>` twice.`` -- an assignment in
   the constructor (an initializer included) of a `const` instance variable
   which its argument, its initializer, or an assignment before it (on some
-  path) has assigned. Located at the assignment.
+  path) has assigned; or a `let` instance variable with both an initializer
+  and a constructor argument of its name. Located at the assignment.
 * ``Cannot assign instance variable `<name>` here: a constructor assigns
   one only in a statement of its body, or of a block of an `if` there.``
   -- an assignment of an instance variable in the constructor anywhere

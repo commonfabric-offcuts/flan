@@ -177,15 +177,13 @@ describe('`::` types on `let` class members', () => {
     });
 
   test('checks constructor arguments and constructor-body assignments', () => {
-    // Constructor argument bound to typed `let`, and constructor-body
-    // assignment to typed `let ?`.
+    // Constructor argument bound to typed `let` and `let ?` (implicit `void`
+    // initializer dropped when constructor binds the member).
     const argOk = runProgram(`
       class Box {
         let x :: Int
         let ?y :: String
-        constructor(x, ?initY) {
-          y = ?initY
-        }
+        constructor(x, ?y) {}
         public setX(v) { x = v }
         public setY(v) { y = ?v }
         public get() => [x, ?y]
@@ -217,34 +215,31 @@ describe('`::` types on `let` class members', () => {
       path: 'p', start: argSrc.indexOf('(x)') + 1, length: 1
     });
 
-    // Both constructor argument AND initializer on a typed `let` check both
-    // without letting an invalid constructor argument slip past.
-    const bothSrc =
-      'class Both {\n'
-      + '  let x :: Int = 0\n'
-      + '  constructor(x) {}\n'
-      + '  public get() => x\n'
-      + '}\n'
-      + '=> new Both("no")';
-    const bothErr = errorOf(bothSrc);
-
-    expect(bothErr.span).toEqual({
-      path: 'p', start: bothSrc.indexOf('(x)') + 1, length: 1
-    });
-
-    // Same for `let ?x :: Int` (desugared to `x = ?{}`) + `constructor(?x)`.
-    const optBothSrc =
-      'class OptBoth {\n'
+    // Optional typed `let ?x :: Int` with `constructor(?x)` checks non-void
+    // argument and locates error at the argument.
+    const optArgSrc =
+      'class OptBox {\n'
       + '  let ?x :: Int\n'
       + '  constructor(?x) {}\n'
       + '  public get() => ?x\n'
       + '}\n'
-      + '=> new OptBoth("no")';
-    const optBothErr = errorOf(optBothSrc);
+      + '=> new OptBox("no")';
+    const optArgErr = errorOf(optArgSrc);
 
-    expect(optBothErr.span).toEqual({
-      path: 'p', start: optBothSrc.indexOf('(?x)') + 1, length: 2
+    expect(optArgErr.span).toEqual({
+      path: 'p', start: optArgSrc.indexOf('(?x)') + 1, length: 2
     });
+
+    // Explicit initializer + constructor argument of the same name is rejected
+    // as double assignment; optional argument on non-optional `let` advises
+    // `let ?`.
+    expect(() => FlanParser.parseProgram(
+      'class Both { let x :: Int = 0; constructor(x) {}; public get() => x }\n=> Both',
+      'p')).toThrow('Cannot assign instance variable `x` twice.');
+    expect(() => FlanParser.parseProgram(
+      'class OptBad { let x :: Int; constructor(?x) {}; public get() => x }\n=> OptBad',
+      'p')).toThrow(
+      'Cannot bind instance variable `x` to an optional argument: declare it `let ?x`.');
 
     // Constructor body assignments on each branch of `if` and multiple writes.
     const bodyOk = runProgram(`

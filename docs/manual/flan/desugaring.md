@@ -401,9 +401,10 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   <i>expression</i></code>, is the assignment <code>x = <i>expression</i></code>
   at the start of its body, in the order of the declarations, before the body of
   `constructor` (see [instance variables](./classes.md#instance-variables)),
-  and likewise for `let`. A `let ?x` without an initializer has as its
-  initializer an empty block, which produces `void`, so it starts out holding
-  `void`, as a local `let ?x` does; so does a `static let ?k`.
+  and likewise for `let`. A `let ?x` without an initializer (and not bound by
+  a constructor argument) has as its initializer an empty block, which
+  produces `void`, so it starts out holding `void`, as a local `let ?x` does;
+  so does a `static let ?k`.
 * An argument of `constructor` named like an instance variable is renamed,
   to a name the text does not write (`arg x` for `x`, or `arg x 2` if
   the text writes `#ident("arg x")`, and so on; a keyword argument keeps its

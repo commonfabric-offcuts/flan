@@ -78,14 +78,13 @@ class Box {
   let y :: Int
   let ?z :: String
 
-  constructor(x, flag, ?initZ) {
+  constructor(x, flag, ?z) {
     if (flag) {
       y = 1
     } else {
       y = 2
     }
     y += 10
-    z = ?initZ
   }
 
   public setX(v) { x = v }
@@ -109,6 +108,20 @@ a.setY(40)
 $ fvi --no-read --load-from=ctor-writes.flan --write-format=compact
 [[30,40],[4,12,"hi"],@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]
 --
+
+$ flan --eval 'class C { let x :: Int = 0; constructor(x) {}; public get() => x }'
+--
+stderr:
+program:1:11: Cannot assign instance variable `x` twice.
+--
+exit 1
+
+$ flan --eval 'class C { let x :: Int; constructor(?x) {}; public get() => x }'
+--
+stderr:
+program:1:37: Cannot bind instance variable `x` to an optional argument: declare it `let ?x`.
+--
+exit 1
 
 $ flan --eval 'class C { let x :: Int; constructor(x) {}; public get() => x }; => new C("no")'
 --
