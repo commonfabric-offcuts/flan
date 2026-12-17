@@ -642,15 +642,17 @@ scripts/dev-check-editors
 ```
 
 Runs the checks of the editor tooling's Tree-sitter grammars (see
-`src/editors/README.md`), `src/editors/tree-sitter-flan/check-repo-flan.sh`
-and `src/editors/tree-sitter-fval1/check-repo-fval1.sh`: each builds its
-grammar under `out/`, runs the grammar's corpus and highlight tests,
-validates its queries, and parses the repository's inputs in its syntax (the
-`.flan` files, and the FVAL1 inputs of the conformance suite), failing on
-any `ERROR` or `MISSING` node. So a change to the syntax of Flan or FVAL1
-fails the check until the grammars follow it.
+`src/editors/README.md`), `src/editors/tree-sitter-flan/check-repo-flan.sh`,
+`src/editors/tree-sitter-fval1/check-repo-fval1.sh`, and
+`src/editors/tree-sitter-flan-case/check-repo-flan-case.sh`: each builds its
+grammar under `out/`, runs the grammar's tests (corpus tests, and for Flan
+and FVAL1 highlight tests), validates its queries, and parses the
+repository's inputs in its syntax (the `.flan` files, the FVAL1 inputs of
+the conformance suite, and the suite's case files), failing on any `ERROR`
+or `MISSING` node. So a change to the syntax of Flan, of FVAL1, or of the
+case files fails the check until the grammars follow it.
 
-The two take a few seconds together, the parsers' compilation included, so
+The three take a few seconds together, the parsers' compilation included, so
 they are in the everyday set, and run locally as well as in CI. What they
 need (the `editors` scope: the Tree-sitter CLI, which
 `scripts/dev-install-deps` installs with no scope as with `--editors`, and a

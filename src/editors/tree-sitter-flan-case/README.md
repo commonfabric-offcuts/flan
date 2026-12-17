@@ -67,3 +67,7 @@ src/editors/tree-sitter-flan-case/check-repo-flan-case.sh
 
 Like the project's other dev scripts, they run with networking denied (see
 [No networking](../../../docs/development/building.md#no-networking)).
+
+`scripts/dev-check-editors` runs `check-repo-flan-case.sh` and the other
+grammars' checks, and `scripts/dev-check` and CI run it (see
+[Checks](../README.md#checks)).

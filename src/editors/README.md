@@ -37,14 +37,15 @@ command.
 ## Checks
 
 Each grammar has a check script, which builds the grammar under `out/`, runs
-its corpus and highlight tests, validates its queries, and parses the
-repository's inputs in its syntax:
-[`tree-sitter-flan/check-repo-flan.sh`](./tree-sitter-flan/check-repo-flan.sh)
+its tests (corpus tests, and for Flan and FVAL1 highlight tests), validates
+its queries, and parses the repository's inputs in its syntax:
+[`tree-sitter-flan/check-repo-flan.sh`](./tree-sitter-flan/check-repo-flan.sh),
+[`tree-sitter-fval1/check-repo-fval1.sh`](./tree-sitter-fval1/check-repo-fval1.sh),
 and
-[`tree-sitter-fval1/check-repo-fval1.sh`](./tree-sitter-fval1/check-repo-fval1.sh).
-`scripts/dev-check-editors` runs both, and `scripts/dev-check` and CI run it,
-so a change to the syntax of Flan or FVAL1 fails its checks until the grammars
-here follow it (see [Checking the editor
+[`tree-sitter-flan-case/check-repo-flan-case.sh`](./tree-sitter-flan-case/check-repo-flan-case.sh).
+`scripts/dev-check-editors` runs all three, and `scripts/dev-check` and CI run
+it, so a change to the syntax of Flan, of FVAL1, or of the case files fails
+its checks until the grammars here follow it (see [Checking the editor
 grammars](../../docs/development/building.md#checking-the-editor-grammars)).
 A change to a grammar or its queries is checked the same way:
 
