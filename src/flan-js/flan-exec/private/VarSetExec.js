@@ -2,6 +2,7 @@ import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import { VarRef } from '@this/flan-ast';
 
 import { Cell } from '#p/Cell';
+import { Environment } from '#p/Environment';
 import { Evaluation } from '#p/Evaluation';
 import { GuardCheck } from '#p/GuardCheck';
 
@@ -236,7 +237,10 @@ export class VarSetExec {
         case 'external': {
           const bound = frame.captures[this.#slot];
 
-          if (!(bound instanceof Cell)) {
+          if (bound === Environment.UNBOUND) {
+            throw FlanRuntimeError.unboundVariable(
+              VarRef.referenceTextOf(this.#name));
+          } else if (!(bound instanceof Cell)) {
             throw FlanRuntimeError.notAVariable(
               VarRef.referenceTextOf(this.#name));
           }

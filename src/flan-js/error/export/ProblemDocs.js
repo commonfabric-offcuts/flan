@@ -674,10 +674,12 @@ export class ProblemDocs {
       ['NotAVariable', {
         doc:
           'A [`VarSet`](./ast/VarSetAst.md) whose name is bound to a value (or '
-          + 'to `void`) rather than to a '
+          + 'to `void`), as a `const`, an argument, a catch name, a function\'s '
+          + 'name, an import, or the environment (`stdout`, say) binds one, '
+          + 'rather than to a '
           + '[`let`](./declarations.md#let-declarations-and-assignments)\'s '
-          + 'variable, or not bound at all. _reference_ is as for an unbound '
-          + 'variable. An optional `VarSet` whose expression produces `void`, '
+          + 'variable. _reference_ is as for an unbound variable. An optional '
+          + '`VarSet` whose expression produces `void`, '
           + 'assigned to a variable not declared optional, is ``Cannot use an '
           + 'expression which produces `void` as the value of a variable not '
           + 'declared with `?`.``'

@@ -16,12 +16,12 @@ by commas, with no comma after the last. Each name is a
 [`name`](./grammar.md#productions), as everywhere a name is declared: an
 identifier which is not a reserved word, or `#ident(...)`. Each key is a
 `memberName`, an identifier or a string literal; with no key, the key is the
-name's text. An import binds its names as a `const` would: from the
-statement after it on, for the rest of the program, functions included, and
-they cannot be assigned to. No name may be bound twice: by two imports, or by
-an import and a declaration of the program's top; nor, in a top-level
-program which runs against a value, may an import bind that value's name
-(`fvi`'s `it`), which would hide it. (In the [AST](./ast/ProgramAst.md), the
+name's text. An import binds its names as a `const` would: once, from the
+statement after it on, for the rest of the program, functions included, so
+an assignment to one is a syntax error. No name may be bound twice: by two
+imports, or by an import and a declaration of the program's top; nor, in a
+top-level program which runs against a value, may an import bind that
+value's name (`fvi`'s `it`), which would hide it. (In the [AST](./ast/ProgramAst.md), the
 imports are the program's `Program` node's, around its body.)
 
 An import's braces are a list of the bindings it declares, not a record:
@@ -117,7 +117,7 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   `<name>.<name>`.`` -- The name of a
   [namespace import](#imports) anywhere but before a `.` and the
   name of one of its source's bindings: alone, as a keyword argument's or a
-  record entry's shorthand, or assigned to. Located at the name.
+  record entry's shorthand, or as an assignment's name. Located at the name.
 * ``Cannot use `import` except at the top of a program, before its other
   statements.`` -- An [import](#imports) after another statement
   of a program, inside a block or a function, or in text which is not a
