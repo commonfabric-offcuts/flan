@@ -27,8 +27,8 @@ const evalProg = (/** @type {string} */ text, docs = false) =>
   FlanParser.parseEvalProgram(text, 'p', [], { docs });
 
 const NOT_EXPECTED = 'Unexpected doc comment; a doc comment documents a '
-  + 'file, a `const`, `let`, function, or class statement, a '
-  + 'class\'s member, or a function\'s argument.';
+  + 'file, a `const`, `let`, function, or class statement, or a '
+  + 'class\'s member.';
 
 /**
  * Gets every `doc` in an AST, at any depth, but its root's own.
@@ -57,10 +57,9 @@ describe('where a doc comment is kept', () => {
   const text = '---\nThe file.\n---\n\n'
     + '---\nOne.\n---\nconst one = 1\n'
     + '---\nA variable.\n---\nunused let ?v\n'
-    + '---\nAdds.\n---\n'
-    + 'fn add(\n  ---\n  First.\n  ---\n  a,\n  ---\n  Second.\n  ---\n'
-    + '  unused ?b,\n  ---\n  Key.\n  ---\n  unused k: kk,\n'
-    + '  ---\n  Rest.\n  ---\n  unused ...: rest) => a\n'
+    + '---\nAdds.\n\n* args:\n  * a: First.\n  * b: Second.\n'
+    + '  * kk: Key.\n  * rest: Rest.\n---\n'
+    + 'fn add(a, unused ?b, unused k: kk, unused ...: rest) => a\n'
     + '=> add(one)';
 
   test('with `docs: true`, as each node\'s `doc`', () => {
@@ -97,13 +96,6 @@ describe('where a doc comment is kept', () => {
 
     expect(prog.doc).toBeNull();
     expect(/** @type {*} */ (prog.body).vars[0].doc).toBe('X.\n');
-  });
-
-  test('on an argument of a function expression', () => {
-    const node = /** @type {*} */ (FlanParser.parseExpression(
-      'fn (\n---\nThe x.\n---\nx) => x', null, { docs: true }));
-
-    expect(node.args[0].doc).toBe('The x.\n');
   });
 
   test('`docs` must be a boolean', () => {
@@ -185,8 +177,9 @@ describe('a misplaced or ill-formed doc comment is a syntax error', () => {
     ${'before a function expression'}       | ${'---\nD.\n---\n(fn f() => 1)'}                    | ${`p:1:1: ${NOT_EXPECTED}`}
     ${'within an expression'}               | ${'const a = [1,\n---\nD.\n---\n2]\n=> a'}          | ${`p:2:1: ${NOT_EXPECTED}`}
     ${'after an operand'}                   | ${'const a = 1 ---\nD.\n---\n=> a'}                 | ${`p:1:13: ${NOT_EXPECTED}`}
-    ${'before an argument list\'s `)`'}     | ${'fn f(a,\n---\nD.\n---\n) => a\n=> f(1)'}        | ${'p:2:1: A doc comment must be followed by what it documents.'}
-    ${'a blank line before an argument'}    | ${'fn f(\n---\nD.\n---\n\na) => a\n=> f(1)'}        | ${'p:2:1: Cannot have a blank line between a doc comment and what it documents.'}
+    ${'before an argument'}                 | ${'fn f(\n---\nD.\n---\na) => a\n=> f(1)'}          | ${`p:2:1: ${NOT_EXPECTED}`}
+    ${'before an argument list\'s `)`'}     | ${'fn f(a,\n---\nD.\n---\n) => a\n=> f(1)'}        | ${`p:2:1: ${NOT_EXPECTED}`}
+    ${'before a static block'}              | ${'unused class C {\n---\nD.\n---\nstatic {}\n}'} | ${`p:2:1: ${NOT_EXPECTED}`}
     ${'not ending its line'}                | ${'const a = 1 --- 2\n=> a'}                        | ${'p:1:16: Expected a line break after the opening dashes of a doc comment.'}
     ${'three minus signs'}                  | ${'const a = ---1\n=> a'}                           | ${'p:1:14: Expected a line break after the opening dashes of a doc comment.'}
     ${'unterminated'}                       | ${'---\nD.\n'}                                      | ${'p:3:1: Unterminated doc comment.'}
@@ -234,5 +227,128 @@ describe('a file\'s doc comment', () => {
   test('with nothing after it, documents nothing', () => {
     expect(errorOf(() => program('---\nF.\n---\n\n')))
       .toBe('p:1:1: A doc comment must be followed by what it documents.');
+  });
+});
+
+describe('the `* args:` and `* returns:` section of a function\'s doc comment', () => {
+  const funcOf = (/** @type {string} */ text) =>
+    /** @type {*} */ (program(`${text}\n=> 1`, true).body).funcs[0];
+
+  test('gives each argument its entry\'s text, and the function the rest', () => {
+    const func = funcOf('---\nAdds.\n\n* args:\n  * a: The first,\n'
+      + '    on two lines.\n\n    And a second paragraph.\n  * b: The second.\n'
+      + '* returns: The sum,\n  on two lines.\n---\n'
+      + 'unused fn add(a, -, ?b, ...-) => a + (b ?? 0)');
+
+    expect(func.doc).toBe('Adds.\n');
+    expect(func.args.map((/** @type {*} */ a) => a.doc)).toEqual([
+      'The first,\non two lines.\n\nAnd a second paragraph.\n', null,
+      'The second.\n', null
+    ]);
+  });
+
+  test('names each argument by the name it binds', () => {
+    const func = funcOf('---\nF.\n\n* args:\n  * a: A.\n  * b: B.\n'
+      + '  * c: C.\n  * d: D.\n  * e: E.\n---\n'
+      + 'unused fn f(a :: Int, unused ?b, unused ...c, unused k: d,\n'
+      + '  unused ...: e) => a');
+
+    expect(func.args.map((/** @type {*} */ a) => a.doc))
+      .toEqual(['A.\n', 'B.\n', 'C.\n', 'D.\n', 'E.\n']);
+  });
+
+  test('names an argument as a reference to it is written', () => {
+    const func = funcOf('---\nF.\n\n* args:\n  * #ident("a: b"): Odd.\n---\n'
+      + 'unused fn f(unused #ident("a: b")) => 1');
+
+    expect(func.args[0].doc).toBe('Odd.\n');
+  });
+
+  test('a doc comment of nothing but the section gives the function no `doc`', () => {
+    const func = funcOf('---\n* args:\n  * a: A.\n---\nunused fn f(a) => a');
+
+    expect(func.doc).toBeNull();
+    expect(func.args[0].doc).toBe('A.\n');
+  });
+
+  test('`* returns:` alone, with no `* args:`, leaves the arguments as they are', () => {
+    const func = funcOf('---\nF.\n* returns: One.\n---\nunused fn f(a) => a');
+
+    expect(func.doc).toBe('F.\n');
+    expect(func.args[0].doc).toBeNull();
+  });
+
+  test('in a method, a helper function, and a constructor', () => {
+    const cls = /** @type {*} */ (program('unused class C {\n'
+      + '  ---\n  M.\n\n  * args:\n    * x: X.\n  * returns: Y.\n  ---\n'
+      + '  public m(x) => x\n'
+      + '  ---\n  H.\n\n  * args:\n    * y: Y.\n  ---\n'
+      + '  unused fn h(y) => y\n'
+      + '  ---\n  Makes one.\n\n  * args:\n    * z: Z.\n  ---\n'
+      + '  constructor(z) {}\n'
+      + '  unused const z\n'
+      + '}', true).body).funcs[0];
+
+    expect(cls.instanceMethods[0].doc).toBe('M.\n');
+    expect(cls.instanceMethods[0].args[0].doc).toBe('X.\n');
+    expect(cls.instanceFuncs[0].args[0].doc).toBe('Y.\n');
+    expect(cls.instanceConstructor.doc).toBe('Makes one.\n');
+    expect(cls.instanceConstructor.args[0].doc).toBe('Z.\n');
+  });
+
+  test('`* returns:` where the parse cannot tell the result is `void`', () => {
+    expect(funcOf('---\n* returns: One.\n---\n'
+      + 'unused fn f() { return 1 }').doc).toBeNull();
+    expect(funcOf('---\n* returns: One.\n---\n'
+      + 'unused fn f() :: Int => 1').doc).toBeNull();
+    expect(funcOf('---\n* returns: Maybe.\n---\n'
+      + 'unused fn f() => ?(block b { break b 1 })').doc).toBeNull();
+  });
+
+  test('a section is checked without `docs: true` too', () => {
+    expect(errorOf(() => program('---\n* args:\n  * b: B.\n---\n'
+      + 'unused fn f(a) => a\n=> 1')))
+      .toBe('p:3:5: Expected the argument `a` in `* args:`; got `b`.');
+  });
+
+  test('a `* args:` line in the doc comment of a declaration is text', () => {
+    const vars = /** @type {*} */ (program('---\n* args:\n---\n'
+      + 'const f = fn (a) => a\n=> f(1)', true).body).vars;
+
+    expect(vars[0].doc).toBe('* args:\n');
+  });
+
+  const fn  = (/** @type {string} */ section, decl = 'unused fn f(a, b) => a') =>
+    `---\nF.\n\n${section}---\n${decl}\n=> 1`;
+  const ctor = (/** @type {string} */ section) =>
+    `unused class C {\n  ---\n${section}  ---\n  constructor() {}\n}\n=> 1`;
+
+  test.each`
+    label                                  | text                                                                 | message
+    ${'an entry naming another argument'}  | ${fn('* args:\n  * a: A.\n  * c: C.\n')}                             | ${'p:6:5: Expected the argument `b` in `* args:`; got `c`.'}
+    ${'an entry with its `?`'}             | ${fn('* args:\n  * a: A.\n  * ?b: B.\n', 'unused fn f(a, ?b) => a')} | ${'p:6:5: Expected the argument `b` in `* args:`, by its name alone; got `?b`.'}
+    ${'an entry with its `...`'}           | ${fn('* args:\n  * ...a: A.\n', 'unused fn f(...a) => a')}            | ${'p:5:5: Expected the argument `a` in `* args:`, by its name alone; got `...a`.'}
+    ${'an entry by its keyword'}           | ${fn('* args:\n  * k: A.\n', 'unused fn f(k: a) => a')}               | ${'p:5:5: Expected the argument `a` in `* args:`, by the name it binds, not its keyword; got `k`.'}
+    ${'entries out of order'}              | ${fn('* args:\n  * b: B.\n  * a: A.\n')}                             | ${'p:5:5: Expected the argument `a` in `* args:`; got `b`, which comes after it.'}
+    ${'an entry twice'}                    | ${fn('* args:\n  * a: A.\n  * a: A.\n')}                             | ${'p:6:5: Expected the argument `b` in `* args:`; got `a`, which has an entry already.'}
+    ${'an entry for a placeholder'}        | ${fn('* args:\n  * a: A.\n  * -: B.\n', 'unused fn f(a, -) => a')}   | ${'p:6:5: Unexpected entry `-` in `* args:`; the function\'s last argument is `a`.'}
+    ${'an argument with no entry'}         | ${fn('* args:\n  * a: A.\n')}                                         | ${'p:4:3: A doc comment\'s `* args:` must list every argument; it has no entry for `b`.'}
+    ${'no argument to list'}               | ${fn('* args:\n', 'unused fn f(-) => 1')}                            | ${'p:4:3: Cannot use `* args:` in the doc comment of a function with no argument which binds a name.'}
+    ${'an entry with no text'}             | ${fn('* args:\n  * a:\n  * b: B.\n')}                                | ${'p:5:7: Expected text after `a:` in `* args:`.'}
+    ${'text after `* args:`'}              | ${fn('* args: a, b\n')}                                              | ${'p:4:9: Expected a line break after `* args:`; each argument\'s entry goes on a line of its own after it.'}
+    ${'`* args:` with no entry first'}     | ${fn('* args:\n    a: A.\n')}                                         | ${'p:5:5: Expected an entry of `* args:`, `* <name>: <text>` indented by two spaces.'}
+    ${'an entry\'s line short of four'}    | ${fn('* args:\n  * a: A,\n   more.\n  * b: B.\n')}                  | ${'p:6:4: Expected an entry of `* args:`, `* <name>: <text>` indented by two spaces, or a line of an entry\'s text, indented by four.'}
+    ${'`* args:` twice'}                   | ${fn('* args:\n  * a: A.\n  * b: B.\n* args:\n')}                   | ${'p:7:3: Unexpected `* args:`; a doc comment has at most one, before any `* returns:`.'}
+    ${'`* args:` after `* returns:`'}      | ${fn('* returns: R.\n* args:\n')}                                    | ${'p:5:3: Unexpected `* args:`; a doc comment has at most one, before any `* returns:`.'}
+    ${'`* returns:` twice'}                | ${fn('* returns: R.\n* returns: S.\n')}                              | ${'p:5:3: Unexpected `* returns:`; a doc comment has at most one.'}
+    ${'`* returns:` with no text'}         | ${fn('* returns:\n')}                                                | ${'p:4:11: Expected text after `* returns:`.'}
+    ${'a line of `* returns:` short of two'} | ${fn('* returns: R,\n more.\n')}                                   | ${'p:5:1: A line of the text of `* returns:` must be indented by at least two spaces.'}
+    ${'text after the section'}            | ${fn('* returns: R.\n\nMore.\n')}                                    | ${'p:6:1: Unexpected text after a doc comment\'s `* args:` or `* returns:` section, which ends the doc comment.'}
+    ${'`* returns:`, no result'}           | ${fn('* returns: R.\n', 'unused fn f() {}')}                         | ${'p:4:3: Cannot use `* returns:` in the doc comment of a function whose body has no result, which always produces `void`.'}
+    ${'`* returns:`, `:: void`'}           | ${fn('* returns: R.\n', 'unused fn f() :: void { return }')}         | ${'p:4:3: Cannot use `* returns:` in the doc comment of a function whose result type is `:: void`, which always produces `void`.'}
+    ${'`* returns:`, a constructor'}       | ${ctor('  * returns: R.\n')}                                         | ${'p:3:5: Cannot use `* returns:` in the doc comment of a constructor, which always produces `void`.'}
+    ${'located past an indentation'}       | ${'unused class C {\n  ---\n  C.\n\n  * args:\n    * b: B.\n  ---\n  public m(a) => a\n}\n=> 1'} | ${'p:6:7: Expected the argument `a` in `* args:`; got `b`.'}
+  `('$label', ({ text, message }) => {
+    expect(errorOf(() => program(text))).toBe(message);
   });
 });

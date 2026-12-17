@@ -363,7 +363,7 @@ describe('doc comments\' text, as `doc` fields', () => {
   test('reads back a parsed program\'s, with `docs: true`', () => {
     const ast  = FlanParser.parseProgram(
       '---\nF.\n---\n\n---\nX.\n---\nconst x = 1\n'
-      + '---\nG.\n---\nfn g(\n---\nA.\n---\na) => a\n=> g(x)', 'p',
+      + '---\nG.\n\n* args:\n  * a: A.\n---\nfn g(a) => a\n=> g(x)', 'p',
       { docs: true });
     const read = FlanAst.programFromValue(Fval1Parser.parseOne(
       Fval1Stringifier.stringify(ast)));

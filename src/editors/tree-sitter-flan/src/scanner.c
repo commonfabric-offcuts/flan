@@ -2,10 +2,15 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
+#include <string.h>
 
 enum TokenType {
   AUTOMATIC_SEMICOLON,
-  DOC_COMMENT,
+  DOC_COMMENT_OPEN,
+  DOC_COMMENT_TEXT,
+  DOC_SECTION_WORD,
+  DOC_ARG_NAME,
+  DOC_COMMENT_CLOSE,
   MULTILINE_STRING_OPEN,
   MULTILINE_STRING_CONTENT,
   MULTILINE_STRING_CLOSE,
@@ -24,6 +29,26 @@ enum DelimKind {
   DELIM_ML_STRING = 1,
   DELIM_SL_TEMPLATE = 2,
   DELIM_ML_TEMPLATE = 3,
+  DELIM_DOC = 4,
+};
+
+/*
+ * A doc comment's frame keeps, in `marker_count`, which part of a function's
+ * section of arguments and result the text is in (the low four bits:
+ * `DOC_SECTION_*`) and what the next token is, if the last one ended just
+ * before a word to mark (the high four bits: `DOC_PENDING_*`); and, in
+ * `indent`, the indentation of its `* args:` line.
+ */
+enum DocSection {
+  DOC_SECTION_NONE = 0,
+  DOC_SECTION_ARGS = 1,
+  DOC_SECTION_RETURNS = 2,
+};
+
+enum DocPending {
+  DOC_PENDING_NONE = 0,
+  DOC_PENDING_WORD = 1,
+  DOC_PENDING_ARG = 2,
 };
 
 #define MAX_DEPTH 64
@@ -32,6 +57,7 @@ typedef struct {
   uint8_t kind;
   uint8_t delim_count;
   uint8_t marker_count;
+  uint8_t indent;
 } DelimFrame;
 
 typedef struct {
@@ -82,6 +108,7 @@ static void push_frame(Scanner *scanner, uint8_t kind, uint8_t delim_count, uint
     scanner->stack[scanner->depth].kind = kind;
     scanner->stack[scanner->depth].delim_count = delim_count;
     scanner->stack[scanner->depth].marker_count = marker_count;
+    scanner->stack[scanner->depth].indent = 0;
     scanner->depth++;
   }
 }
@@ -115,6 +142,7 @@ unsigned tree_sitter_flan_external_scanner_serialize(void *payload, char *buffer
     buffer[size++] = (char)scanner->stack[i].kind;
     buffer[size++] = (char)scanner->stack[i].delim_count;
     buffer[size++] = (char)scanner->stack[i].marker_count;
+    buffer[size++] = (char)scanner->stack[i].indent;
   }
   return size;
 }
@@ -130,10 +158,11 @@ void tree_sitter_flan_external_scanner_deserialize(void *payload, const char *bu
     depth = MAX_DEPTH;
   }
   unsigned pos = 1;
-  for (uint8_t i = 0; i < depth && pos + 2 < length; i++) {
+  for (uint8_t i = 0; i < depth && pos + 3 < length; i++) {
     scanner->stack[i].kind = (uint8_t)buffer[pos++];
     scanner->stack[i].delim_count = (uint8_t)buffer[pos++];
     scanner->stack[i].marker_count = (uint8_t)buffer[pos++];
+    scanner->stack[i].indent = (uint8_t)buffer[pos++];
     scanner->depth++;
   }
 }
@@ -484,47 +513,136 @@ static bool scan_automatic_semicolon_after_slash(TSLexer *lexer) {
   }
 }
 
-static bool scan_doc_comment(TSLexer *lexer) {
-  if (lexer->lookahead != '-') {
-    return false;
-  }
+/*
+ * Scans a doc comment's opening run (three or more `-`, then a line break),
+ * and pushes the doc comment's frame.
+ */
+static bool scan_doc_comment_open(Scanner *scanner, TSLexer *lexer) {
   unsigned count = 0;
   while (lexer->lookahead == '-') {
     lexer->advance(lexer, false);
     count++;
   }
-  if (count < 3) {
-    return false;
-  }
-  if (!is_line_break(lexer->lookahead)) {
+  if (count < 3 || !is_line_break(lexer->lookahead)) {
     return false;
   }
   consume_line_break(lexer);
+  lexer->mark_end(lexer);
+  push_frame(scanner, DELIM_DOC, (uint8_t)(count > 255 ? 255 : count), 0);
+  lexer->result_symbol = DOC_COMMENT_OPEN;
+  return true;
+}
 
-  while (!lexer->eof(lexer)) {
-    while (is_horiz_ws(lexer->lookahead)) {
+/*
+ * Scans inside a doc comment: its closing run (DOC_COMMENT_CLOSE, with the
+ * spaces and tabs before it, or nothing at the end of the text); the word of
+ * a line `* args:` or `* returns:` of a function's section of arguments and
+ * result (DOC_SECTION_WORD), and the name of an entry of `* args:`, a line
+ * `* <name>:` indented past its `* args:` (DOC_ARG_NAME), each the token after
+ * the text before it; and otherwise text (DOC_COMMENT_TEXT), through the end
+ * of a line, so that the next call starts at the next line's start.
+ */
+static bool scan_doc_comment_inner(Scanner *scanner, TSLexer *lexer) {
+  DelimFrame *frame = top_frame(scanner);
+  uint8_t section = frame->marker_count & 0x0f;
+  uint8_t pending = frame->marker_count >> 4;
+
+  if (lexer->eof(lexer)) {
+    pop_frame(scanner);
+    lexer->mark_end(lexer);
+    lexer->result_symbol = DOC_COMMENT_CLOSE;
+    return true;
+  }
+
+  if (pending == DOC_PENDING_WORD) {
+    while (is_ident_continue(lexer->lookahead)) {
       lexer->advance(lexer, false);
     }
+    lexer->mark_end(lexer);
+    frame->marker_count = section;
+    lexer->result_symbol = DOC_SECTION_WORD;
+    return true;
+  }
+
+  if (pending == DOC_PENDING_ARG) {
+    while (!lexer->eof(lexer) && lexer->lookahead != ':' &&
+           !is_horiz_ws(lexer->lookahead) && !is_line_break(lexer->lookahead)) {
+      lexer->advance(lexer, false);
+    }
+    lexer->mark_end(lexer);
+    frame->marker_count = section;
+    lexer->result_symbol = DOC_ARG_NAME;
+    return true;
+  }
+
+  if (lexer->get_column(lexer) == 0) {
+    unsigned indent = 0;
+    while (is_horiz_ws(lexer->lookahead)) {
+      lexer->advance(lexer, false);
+      indent++;
+    }
+
     if (lexer->lookahead == '-') {
       unsigned dcount = 0;
       while (lexer->lookahead == '-') {
         lexer->advance(lexer, false);
         dcount++;
       }
-      if (dcount == count) {
+      if ((dcount > 255 ? 255 : dcount) == frame->delim_count) {
+        pop_frame(scanner);
         lexer->mark_end(lexer);
-        lexer->result_symbol = DOC_COMMENT;
+        lexer->result_symbol = DOC_COMMENT_CLOSE;
         return true;
       }
-    }
-    while (!lexer->eof(lexer) && !is_line_break(lexer->lookahead)) {
+    } else if (lexer->lookahead == '*') {
       lexer->advance(lexer, false);
+      if (lexer->lookahead == ' ') {
+        lexer->advance(lexer, false);
+        lexer->mark_end(lexer);
+
+        /* What follows `* ` up to a `:`, keeping enough to tell the words. */
+        char word[8];
+        unsigned wlen = 0;
+        while (!lexer->eof(lexer) && lexer->lookahead != ':' &&
+               !is_horiz_ws(lexer->lookahead) && !is_line_break(lexer->lookahead)) {
+          if (wlen < sizeof(word)) {
+            word[wlen] = (char)lexer->lookahead;
+          }
+          wlen++;
+          lexer->advance(lexer, false);
+        }
+
+        if (wlen > 0 && lexer->lookahead == ':') {
+          bool is_args = (wlen == 4 && memcmp(word, "args", 4) == 0);
+          bool is_returns = (wlen == 7 && memcmp(word, "returns", 7) == 0);
+
+          if (section == DOC_SECTION_ARGS && indent > frame->indent) {
+            frame->marker_count = section | (DOC_PENDING_ARG << 4);
+            lexer->result_symbol = DOC_COMMENT_TEXT;
+            return true;
+          }
+          if (is_args || is_returns) {
+            if (is_args) {
+              section = DOC_SECTION_ARGS;
+              frame->indent = (uint8_t)(indent > 255 ? 255 : indent);
+            } else {
+              section = DOC_SECTION_RETURNS;
+            }
+            frame->marker_count = section | (DOC_PENDING_WORD << 4);
+            lexer->result_symbol = DOC_COMMENT_TEXT;
+            return true;
+          }
+        }
+      }
     }
-    consume_line_break(lexer);
   }
 
+  while (!lexer->eof(lexer) && !is_line_break(lexer->lookahead)) {
+    lexer->advance(lexer, false);
+  }
+  consume_line_break(lexer);
   lexer->mark_end(lexer);
-  lexer->result_symbol = DOC_COMMENT;
+  lexer->result_symbol = DOC_COMMENT_TEXT;
   return true;
 }
 
@@ -537,6 +655,15 @@ bool tree_sitter_flan_external_scanner_scan(
 
   if (valid_symbols[ERROR_SENTINEL]) {
     return false;
+  }
+
+  /* 0. Inside a doc comment: never skip whitespace or extras. */
+  {
+    DelimFrame *frame = top_frame(scanner);
+    if (frame && frame->kind == DELIM_DOC &&
+        (valid_symbols[DOC_COMMENT_TEXT] || valid_symbols[DOC_COMMENT_CLOSE])) {
+      return scan_doc_comment_inner(scanner, lexer);
+    }
   }
 
   /* 1. Inside a multi-line string body: never skip whitespace or extras. */
@@ -574,7 +701,7 @@ bool tree_sitter_flan_external_scanner_scan(
       return scan_automatic_semicolon_after_slash(lexer);
     }
     /* Otherwise, lookahead is a non-ws, non-newline, non-`/` token on the SAME
-     * line, so fall through to check DOC_COMMENT / MULTILINE_STRING_OPEN /
+     * line, so fall through to check DOC_COMMENT_OPEN / MULTILINE_STRING_OPEN /
      * TEMPLATE_OPEN without consuming anything! */
   } else {
     /* Outside automatic-semicolon positions, skip line breaks too. */
@@ -588,8 +715,8 @@ bool tree_sitter_flan_external_scanner_scan(
   }
 
   /* 5. Doc comment (`---` + line break). */
-  if (valid_symbols[DOC_COMMENT] && lexer->lookahead == '-') {
-    return scan_doc_comment(lexer);
+  if (valid_symbols[DOC_COMMENT_OPEN] && lexer->lookahead == '-') {
+    return scan_doc_comment_open(scanner, lexer);
   }
 
   /* 6. Multi-line string opener (`"""` + line break). */

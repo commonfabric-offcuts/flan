@@ -6,37 +6,31 @@ exports `raise`.
 
 ---
 The path of a frame's span, or `""` for a span with none.
+
+* args:
+  * frame: The frame.
 ---
-fn pathOf(
-  ---
-  The frame.
-  ---
-  frame
-) => frame[@span][@path] ?? ""
+fn pathOf(frame) => frame[@span][@path] ?? ""
 
 ---
 A test of an array's elements, as `filter()` takes one, which keeps the
 frames whose span's path is not the given one.
+
+* args:
+  * path: The path.
 ---
-fn notIn(
-  ---
-  The path.
-  ---
-  path
-) => fn (-, frame) => (pathOf(frame) != path)
+fn notIn(path) => fn (-, frame) => (pathOf(frame) != path)
 
 ---
 Throws a problem, located at the call into the module which calls this: the
 error's stack leaves out the frames of this module's code and of the
 calling module's, so that its first frame is the call into the calling
 module, as a built-in function's error is located at its call.
+
+* args:
+  * problem: The problem, a pickle.
 ---
-export fn raise(
-  ---
-  The problem, a pickle.
-  ---
-  problem
-) {
+export fn raise(problem) {
   // The first frame is the `new`, in this module; the first of another
   // module's is the call of this function, in the calling module.
   const frames  = new Error(problem).stack

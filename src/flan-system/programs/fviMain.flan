@@ -75,13 +75,11 @@ const UNBOUND_VARIABLE = @"core.problem.UnboundVariable@1"
 
 ---
 Makes the run: the face, whose `run()` does it.
+
+* args:
+  * grant: The grant, as the module's doc comment describes it.
 ---
-fn main(
-  ---
-  The grant, as the module's doc comment describes it.
-  ---
-  grant
-) {
+fn main(grant) {
   const options   = grant[@options]
   const userGrant = grant.without(...OWN_KEYS)
   const stderr    = grant[@stderr]
@@ -93,17 +91,12 @@ fn main(
 
   ---
   Writes a line to `stderr`, and exits with a status.
+
+  * args:
+    * line: The line, without its newline.
+    * status: The status.
   ---
-  fn fail(
-    ---
-    The line, without its newline.
-    ---
-    line,
-    ---
-    The status.
-    ---
-    status
-  ) {
+  fn fail(line, status) {
     stderr.printStr(`${line}\n`)
     exit.break(status)
   }
@@ -160,18 +153,13 @@ fn main(
   Reports an error the user's program raised as it ran, which ends the run:
   the vat's ending by its `exit` as its status, and any other as the line
   for it, with the status `1`.
+
+  * args:
+    * error: The error, an `Error` of this vat, made again from the program's.
+    * name: The name of the source of the value it ran against, or nothing with
+      `--no-read`.
   ---
-  fn runFailed(
-    ---
-    The error, an `Error` of this vat, made again from the program's.
-    ---
-    error,
-    ---
-    The name of the source of the value it ran against, or nothing with
-    `--no-read`.
-    ---
-    ?name
-  ) {
+  fn runFailed(error, ?name) {
     const ended = (error.problem.tag == VAT_ENDED) && error.cause?
     const cause = ended ? error.cause : error
 
@@ -186,21 +174,13 @@ fn main(
   ---
   Runs the user's program against a value (or against none), reporting an
   error it raises.
+
+  * args:
+    * face: Its face.
+    * value: The value, or nothing with `--no-read`.
+    * name: The name of the value's source, or nothing with `--no-read`.
   ---
-  fn runOn(
-    ---
-    Its face.
-    ---
-    face,
-    ---
-    The value, or nothing with `--no-read`.
-    ---
-    ?value,
-    ---
-    The name of the value's source, or nothing with `--no-read`.
-    ---
-    ?name
-  ) {
+  fn runOn(face, ?value, ?name) {
     try {
       face.run(?value)
     } catch (e) {
@@ -214,17 +194,12 @@ fn main(
   source's name (or as it is, for one located in the source already), with
   the status `1`. Stdin, which the user's program shares, is closed once
   read to its end, as a file is.
+
+  * args:
+    * face: The user's program's face.
+    * src: The source, a record as `options`' `sources` gives it.
   ---
-  fn readAndRun(
-    ---
-    The user's program's face.
-    ---
-    face,
-    ---
-    The source, a record as `options`' `sources` gives it.
-    ---
-    src
-  ) {
+  fn readAndRun(face, src) {
     const name       = src[@name]
     const readFormat = options[@readFormat]
     const format     = READ_FORMATS[readFormat[@format]]

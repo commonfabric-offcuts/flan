@@ -3,6 +3,12 @@
 (block_comment) @comment
 (doc_comment) @comment.doc
 
+; In a function's doc comment, the words `args` and `returns` of its section
+; of arguments and result, and the name of each argument in its `* args:`,
+; colored as the name is in the argument list.
+(doc_section_word) @keyword
+(doc_arg_name) @variable.parameter
+
 ; Identifiers (general first; more specific captures override below). A
 ; name written `#ident("...")` (an `ident_form`) is colored as the identifier
 ; would be in its place, as is a string that stands for a member name or a

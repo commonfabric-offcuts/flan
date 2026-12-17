@@ -56,7 +56,9 @@ without one which a `keyword` argument requires.
     adds no runtime check and no extra cost.
 * `expr`: the function's body.
 * `doc`: the text of a function statement's
-  [doc comment](../doc-comments.md#doc-comments).
+  [doc comment](../doc-comments.md#doc-comments) (or a class member's, the
+  constructor's included), but for its
+  [arguments' and result's section](../doc-comments.md#arguments-and-result).
 * `resultOpt`: `true` where a call may produce `void`, as a function written
   <code>=> ?<i>operand</i></code> may, and as one with a block does (its
   block saying what it produces). Without it, a call whose `expr` produces

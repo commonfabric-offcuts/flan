@@ -1091,10 +1091,12 @@ FVAL1 and FVJ1 write no object, and so none of a class's.
 
 A [doc comment](./doc-comments.md) may stand before a class statement where
 it may stand before a function statement, and in a class's body, before an
-instance or static variable, a method or static method, or a helper or static
-helper function (before its `static`), and before an argument of the
-constructor, a method, or a function, as before any function's argument.
-None stands before the constructor itself, or before a static block.
+instance or static variable, the constructor, a method or static method, or a
+helper or static helper function (before its `static`), but not before a
+static block. The doc comment of the constructor, a method, or a helper
+function documents its arguments in its
+[`* args:`](./doc-comments.md#arguments-and-result) as a function's does; the
+constructor's has no `* returns:`, since it gives no value.
 
 ```scala
 ---
@@ -1111,6 +1113,13 @@ class Point {
   ---
   const y
 
+  ---
+  Makes a point.
+
+  * args:
+    * x: The horizontal coordinate.
+    * y: The vertical coordinate.
+  ---
   constructor(x, y) {}
 }
 ```

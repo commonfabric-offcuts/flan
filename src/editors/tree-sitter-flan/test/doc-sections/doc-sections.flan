@@ -1,0 +1,16 @@
+---
+Adds two numbers, scaled.
+
+* args:
+  * a: The first number.
+  * returns: An argument named like the word, indented as an entry.
+  * k: The scale,
+    on two lines.
+* returns: The scaled sum.
+---
+fn add(a, ?returns, scale: k) => (a + (returns ?? 0)) * k
+
+---
+Not a section: `* args:` here begins no line.
+---
+const args = 1

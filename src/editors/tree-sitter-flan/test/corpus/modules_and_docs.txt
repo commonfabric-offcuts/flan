@@ -17,14 +17,14 @@ export const ?ANSWER = 42
 
 ---
 Adds two numbers.
+
+* args:
+  * a: First number.
+  * b: Second number,
+    on two lines.
+* returns: The sum.
 ---
-export fn add(
-  ---
-  First number.
-  ---
-  a,
-  b
-) => a + b
+export fn add(a, b) => a + b
 
 ---|||
 
@@ -56,12 +56,15 @@ export fn add(
       optional: (optional_marker)
       name: (identifier)
       value: (int_literal)))
-  (doc_comment)
+  (doc_comment
+    (doc_section_word)
+    (doc_arg_name)
+    (doc_arg_name)
+    (doc_section_word))
   (export_statement
     (function_declaration
       name: (identifier)
       args: (arg_decls
-        (doc_comment)
         (positional_arg_decl
           name: (identifier))
         (positional_arg_decl

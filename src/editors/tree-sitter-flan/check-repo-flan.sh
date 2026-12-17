@@ -2,8 +2,10 @@
 #
 # Builds the Flan Tree-sitter grammar into `out/tree-sitter-flan/` and checks it:
 # 1. Runs the Tree-sitter corpus and highlight tests (`tree-sitter test`).
-# 2. Validates all five query files against `fviMain.flan`.
-# 3. Parses every `.flan` file under `src/flan-system/`, `conformance/flan/`,
+# 2. Checks the highlights of doc comments' sections of arguments and result
+#    (`test/doc-sections/`).
+# 3. Validates all five query files against `fviMain.flan`.
+# 4. Parses every `.flan` file under `src/flan-system/`, `conformance/flan/`,
 #    and `docs/` and exits nonzero if any file has an `ERROR` or `MISSING` node.
 #
 # Everything is generated and run under `out/tree-sitter-flan/`, leaving the
@@ -47,6 +49,18 @@ echo "==> Generating grammar in out/tree-sitter-flan/..."
 
 echo "==> Running tree-sitter corpus and highlight tests..."
 (cd "${grammarDir}" && run-tree-sitter test)
+
+# A doc comment's lines are its text, so `tree-sitter test`'s assertions (each
+# a comment on a line after the one it checks) cannot reach into one. The
+# keyword and parameter captures of the highlights query over a test file
+# are compared with the expected ones instead, each as
+# `<row>:<column>-<row>:<column> <capture> <text>`, from 0.
+echo "==> Checking doc comment section highlights..."
+docTestDir="${scriptDir}/test/doc-sections"
+(cd "${grammarDir}" && run-tree-sitter query --captures queries/highlights.scm "${docTestDir}/doc-sections.flan") \
+  | sed -nE 's/^ *pattern: *[0-9]+, capture: [0-9]+ - (keyword|variable\.parameter), start: \(([0-9]+), ([0-9]+)\), end: \(([0-9]+), ([0-9]+)\), text: `([^`]*)`$/\2:\3-\4:\5 \1 \6/p' \
+  | diff -u "${docTestDir}/doc-sections.expected" - \
+  || { echo "Doc comment section highlights differ from the expected ones." >&2; exit 1; }
 
 echo "==> Validating query files against fviMain.flan..."
 for q in highlights.scm brackets.scm indents.scm outline.scm overrides.scm; do

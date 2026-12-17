@@ -1,0 +1,10 @@
+3:2-3:6 keyword args
+4:4-4:5 variable.parameter a
+5:4-5:11 variable.parameter returns
+6:4-6:5 variable.parameter k
+8:2-8:9 keyword returns
+10:0-10:2 keyword fn
+10:7-10:8 variable.parameter a
+10:11-10:18 variable.parameter returns
+10:27-10:28 variable.parameter k
+15:0-15:5 keyword const
