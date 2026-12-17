@@ -85,6 +85,6 @@ src/editors/tree-sitter-flan/check-repo-flan.sh
 Like the project's other dev scripts, they run with networking denied (see
 [No networking](../../../docs/development/building.md#no-networking)).
 
-`scripts/dev-check-editors` runs `check-repo-flan.sh` and the FVAL1
-grammar's check, and `scripts/dev-check` and CI run it (see
+`scripts/dev-check-editors` runs `check-repo-flan.sh` and the other
+grammars' checks, and `scripts/dev-check` and CI run it (see
 [Checks](../README.md#checks)).
