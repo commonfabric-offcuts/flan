@@ -116,6 +116,7 @@ it, and for a class, the superclass's static method bound to the class.
   `args`, and no `resultType`, which assigns each of `staticVars` (a
   static variable's initializer is a `VarSet` of it there, and a static
   member class's making a `VarSet` of its slot whose `expr` is the `Class`,
+  in text order, followed by the class's static block if it has one,
   under the same rules as a member class's in `instanceConstructor`). Every
   class has one; its `expr` is an empty `Block` if there is nothing to
   run.

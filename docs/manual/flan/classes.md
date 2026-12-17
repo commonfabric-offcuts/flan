@@ -52,15 +52,15 @@ a member whose body is a block included (`public a() { ... } public b()
   <code>static public <i>name</i>(<i>args</i>) <i>block</i></code>, a **static
   helper function** <code>static fn <i>name</i>(<i>args</i>)
   <i>block</i></code>, a **static member class** <code>static class
-  <i>name</i> { ... }</code>, and a **static block** <code>static {
-  <i>statements</i> }</code>, any number of them (see [static
+  <i>name</i> { ... }</code>, and at most one **static block** <code>static {
+  <i>statements</i> }</code> (see [static
   members](#static-members)).
 
 The words before a member come in this order: `static`, then `final`, then
 `public` or `class` (`static final public`, not `final static public`).
 
 The manual calls a class's own members **static** throughout: static
-variables, static methods, static helper functions, and static blocks. This
+variables, static methods, static helper functions, and the static block. This
 is deliberate.
 The classic object-oriented term for a static variable is "class variable",
 but Flan follows JavaScript's `static`, in its prose as in its syntax.
@@ -514,7 +514,7 @@ A member class's name, like a helper function's, is not another member's.
 
 In the methods and the helper functions, and the functions inside them,
 `this` is the object whose code is running. In the class's [static
-code](#static-members), static blocks included, it is the class. It is
+code](#static-members), its static block included, it is the class. It is
 lexical, as any variable is: a function made inside a method, and called
 later, has the same `this`. In the constructor and the instance variables'
 initializers, it is the object being made, which may be referred to but
@@ -531,7 +531,7 @@ functions. Each is written as the member it parallels, after the word
 static`).
 
 The class's **static code** is its static methods, its static helper
-functions, its static variables' initializers, and its static blocks, and
+functions, its static variables' initializers, and its static block, and
 the functions inside them. In it, `this` is the class, and the static
 variables and static helper functions are named by their bare names. A class's other code (its
 constructor, methods, helper functions, and instance variables'
@@ -595,10 +595,10 @@ constructors; this differs, deliberately, from JavaScript and Java (see
 [class initialization](./initialization.md#class-initialization)).
 
 Every `static const` variable is assigned exactly once, when the class is
-made, by its initializer or by the [static blocks](#static-blocks), and
+made, by its initializer or by the [static block](#static-block), and
 never changes after; a static variable with neither is an error. A `static
 let` one is assigned at least once, and may be assigned again after, by
-the class's static code only (its static blocks, static methods, and
+the class's static code only (its static block, static methods, and
 static helper functions), by the rules for a local `let`. [Static definite
 assignment](./initialization.md#static-definite-assignment) has the rules.
 The objects' code reads a static variable through a reference to the class
@@ -608,18 +608,19 @@ one by calling a static method which does; it does not assign it, not even
 through `class.count`, which reads (see [class-side
 references](#class-side-references)).
 
-### Static blocks
+### Static block
 
 A static block, <code>static { <i>statements</i> }</code>, is code which runs
 when the class is made (and when each class under it is), as a block does,
-with `this` the class being made. A class
-has any number of them. Each is a block of its own: what it declares is its own,
-and the next one does not see it.
+with `this` the class being made. Like `constructor`, a class has **at most
+one** static block.
 
-A class's **static constructor** is its static variables' initializers, its
-static member classes, and its static blocks, in the order of the class's
-text, which runs when the class is made, and again for each class under it,
-on that class's own copies of the static variables. When it runs, and what it may use, are on the
+A class's **static constructor** is its static variables' initializers and its
+static member classes, in the order of the class's text, followed by its static
+block if it has one. It runs when the class is made, and again for each class
+under it, on that class's own copies of the static variables -- the same
+initializers-then-body shape as instance construction. When it runs, and what
+it may use, are on the
 [initialization](./initialization.md#class-initialization) page.
 
 ```console
@@ -648,20 +649,21 @@ $ flan --eval 'class Counter {
 ]
 ```
 
-A static block assigns a static variable without an initializer as the
-constructor assigns an instance variable, on every path through the static
-blocks, which run in order as one (see [static definite
-assignment](./initialization.md#static-definite-assignment)). A static
-block has no `return`, gives no value, and declares no name which is a
-static variable's. Until the static constructor returns, the class is not
+The static block assigns each static variable without an initializer as the
+constructor assigns an instance variable, on every path through the block (see
+[static definite assignment](./initialization.md#static-definite-assignment)).
+Because every static initializer runs before the static block, a static
+initializer cannot use a static variable that the static block assigns (move
+such an initializer into the static block). The static block has no `return`,
+gives no value, and declares no name which is a static variable's. Until the
+static constructor returns, the class is not
 [ready](./initialization.md#class-readiness): its static methods may not be
 called. An initializer or a static block which fails ends the evaluation of
 the run, as any statement's error does, and the class is never ready.
 
-JavaScript is the precedent for static blocks, as best we know: ECMAScript
-2022 added class static blocks, `static { ... }`, any number of which run
-in order with the class's static fields' initializers when the class is
-defined.
+The `static { ... }` syntax follows JavaScript (ECMAScript 2022), while the
+order -- all static initializers first, then the one static block -- follows
+C#'s static constructor model and mirrors Flan's own instance construction.
 
 ### Static methods
 
@@ -1091,10 +1093,11 @@ make the same node. Every class's node has one: the parser writes in the
 `super()` a `constructor` does not call, and makes the constructor of a
 class whose text has none (see [desugaring](./desugaring.md#classes)). Its
 static initialization is one function in it, its
-`staticConstructor`, in which each static variable's initializer is an
-assignment of the variable and each static block a block, in the order of the
-class's text; so `static const K = 1` and `static const K` with `static { K = 1
-}` make the same node. Every class's node has one too, empty if there is
+`staticConstructor`, whose body is each static variable's initializer (and each
+static member class's making), as an assignment of the variable, in the order
+of the class's text, then the body of the static block, if it has one; so
+`static const K = 1` and `static const K` with `static { K = 1 }` make the same
+node. Every class's node has one too, empty if there is
 nothing to run. An AST read as data (with the `flanCode` format's [AST
 reading](./ast/from-data.md)) is checked for the rules above as a program's
 text is, each broken rule an error at its path, except the rule that an
@@ -1105,7 +1108,7 @@ its body's statements.
 ## Errors
 
 Each rule above which a class's text breaks is a syntax error, at where it
-is broken. The first seventeen below are found as the class is read; the rest
+is broken. The first nineteen below are found as the class is read; the rest
 are found of the whole parsed class, after the [results which go
 nowhere](./blocks.md#errors) are, and are what the [AST
 reader](./errors.md#flan-ast-errors) reports of a class given as data too.
@@ -1155,8 +1158,10 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   a `let` instance or static variable (`let x :: Int = 1`,
   `static let x :: Int`), which is not yet supported (`const` instance and
   static variables do take one). Located at `::`.
+* ``Cannot define a class's static block twice.`` -- a second
+  [static block](#static-block). Located at its `static`.
 * ``Cannot use `return` in a static block.`` -- a `return` in a [static
-  block](#static-blocks) (not counting the functions inside
+  block](#static-block) (not counting the functions inside
   it). Located at the block's `static`.
 * ``Cannot declare `<name>` twice.`` (the
   [declaration](./declarations.md) error) -- two instance variables, or an
@@ -1260,10 +1265,8 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   assigns it.`` -- a static variable with no initializer which no static
   block assigns. Located at the variable.
 * ``Static variable `<name>` is not assigned on every path through the
-  static blocks.`` -- one which a static block assigns on some paths
-  through the class's static initialization but not all (see [static
-  blocks](#static-blocks)). Located at the static
-  initialization.
+  static block.`` -- one which the [static block](#static-block) assigns on
+  some paths through it but not all. Located at the static block.
 * ``Cannot assign static variable `<name>` twice.`` -- a second assignment
   of a `static const` variable on a path, which includes an assignment of
   one which has an initializer. Located at the assignment.

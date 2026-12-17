@@ -746,6 +746,17 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A second static block in a class's body: a class has at most one.
+   *
+   * @param {object} location Where the second is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static staticBlockTwice(location) {
+    return new FlanSyntaxError(
+      'Cannot define a class\'s static block twice.', location);
+  }
+
+  /**
    * A `return` in a static block of a class's body, which would leave the
    * class's static constructor early.
    *

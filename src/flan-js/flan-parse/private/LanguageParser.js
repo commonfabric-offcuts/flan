@@ -3168,8 +3168,8 @@ export class LanguageParser extends LanguageValueParser {
    * <name>(<args>) <body>`; and the static members, each after the word
    * `static`: a static variable, `static const <name>` or `static let <name>`
    * (and with `?`), with an optional initializer; a static method; a static
-   * helper function; and a static block, `static { <statements> }`, any number
-   * of them. Each member but the constructor and a static block may have a doc
+   * helper function; and at most one static block, `static { <statements> }`.
+   * Each member but the constructor and the static block may have a doc
    * comment. The class's name is declared as a function statement's is (in the
    * statement's own run, so the run may refer to it); the instance variables,
    * helper functions, static variables, and static helper functions are
@@ -3181,9 +3181,10 @@ export class LanguageParser extends LanguageValueParser {
    * the class's constructor, before the body of its `constructor`, if it has
    * one (whose arguments stay the constructor's); a class with initializers
    * and no `constructor` has a constructor of them alone. The static
-   * variables' initializers and the static blocks make the class's static
-   * constructor, in the order the text has them: each initializer an
-   * assignment of its variable, and each static block the block it is.
+   * variables' initializers and static member classes (in text order),
+   * followed by the static block if it has one, make the class's static
+   * constructor: each initializer an assignment of its variable, and the
+   * static block the block it is.
    * What the parser checks of a class beyond its syntax (that the
    * constructor assigns each instance variable exactly once, and the static
    * constructor each static variable, and the rest) is `ClassChecks`'s,
@@ -3269,6 +3270,10 @@ export class LanguageParser extends LanguageValueParser {
     let   staticFrom = null;
     /** @type {*} */
     let   staticSpan = null;
+    /** @type {?FlanExpression} */
+    let   staticBlock     = null;
+    /** @type {*} */
+    let   staticBlockSpan = null;
     /** @type {Array<FlanFunction>} */
     const staticMeth = [];
     /** @type {Array<FlanFunction>} */
@@ -3303,7 +3308,7 @@ export class LanguageParser extends LanguageValueParser {
     // A static member class is a slot of the class (of each class's part of
     // it, as for a static variable), which the static constructor assigns
     // the class, made in the text's order among the static variables'
-    // initializers and the static blocks.
+    // initializers, before the static block.
     const addStaticMemberClass = (/** @type {Class} */ cls,
         /** @type {number} */ position) => {
       const memberName = /** @type {string} */ (cls.name);
@@ -3417,11 +3422,12 @@ export class LanguageParser extends LanguageValueParser {
 
             if (docToken !== null) {
               throw FlanSyntaxError.docCommentNotExpected(docToken.location);
+            } else if (staticBlock !== null) {
+              throw FlanSyntaxError.staticBlockTwice(token.location);
             }
 
-            staticFrom ??= token.position;
-            staticInit.push(this.#parseStaticBlockRest(token, next));
-            staticSpan = this.#spanOf(staticFrom);
+            staticBlock     = this.#parseStaticBlockRest(token, next);
+            staticBlockSpan = this.#spanOf(token.position);
           } else if (nextWord === Class.PUBLIC_KEYWORD) {
             unmarked();
             staticMeth.push(this.#parseMemberRest(next, memberDoc, false));
@@ -3500,9 +3506,8 @@ export class LanguageParser extends LanguageValueParser {
     const classSpan    = this.#spanOf(first.position);
     const instanceCtor = this.#instanceConstructorOf(construct, vars,
       varInit, varSpan, classSpan);
-    const staticCtor   = FunctionNode.of(null, [],
-      Block.of(staticInit, null, (staticInit.length === 0) ? null : staticSpan),
-      (staticInit.length === 0) ? null : staticSpan, null, true);
+    const staticCtor   = LanguageParser.#staticConstructorOf(
+      staticBlock, staticBlockSpan, staticInit, staticSpan);
     const classVarOf   = (/** @type {*} */ v) => ClassVar.of(v.name, v);
     const parsed       = Class.of(name, vars.map(classVarOf), instanceCtor,
       methods, funcs, classSpan, isFinal, doc,
@@ -6676,6 +6681,38 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return name;
+  }
+
+  /**
+   * Makes a class's static constructor (its `staticConstructor`), which every
+   * class has: its static variables' initializers and static member classes
+   * (each an assignment), in the order of the class's text, followed by its
+   * static block (`static { ... }`), if it has one. When it has neither, the
+   * body is an empty block; when it has only a static block, the body is that
+   * block directly; when it has both, the body is a block whose statements are
+   * the initializers and whose result is the static block.
+   *
+   * @param {?FlanExpression} staticBlock The static block, or `null` if none.
+   * @param {*} staticBlockSpan The span of `static { ... }`, or `null`.
+   * @param {Array<*>} staticInit The initializers and static member
+   *   classes, each an assignment.
+   * @param {*} staticSpan The span of `staticInit`, if any.
+   * @returns {FlanFunction} The static constructor.
+   */
+  static #staticConstructorOf(staticBlock, staticBlockSpan, staticInit,
+      staticSpan) {
+    if (staticBlock === null) {
+      const span = (staticInit.length === 0) ? null : staticSpan;
+
+      return FunctionNode.of(null, [], Block.of(staticInit, null, span), span,
+        null, true);
+    }
+
+    const expr = (staticInit.length === 0)
+      ? staticBlock
+      : Block.of(staticInit, staticBlock, staticBlockSpan, null, [], [], true);
+
+    return FunctionNode.of(null, [], expr, staticBlockSpan, null, true);
   }
 
   /**

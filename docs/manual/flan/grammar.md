@@ -386,8 +386,8 @@ the rules checked of the parsed `classStmt`. A `classStmt` stands where a `funct
 may; its `member`s are each on a line of their own or ended by a `;`
 (their line breaks end them as a statement's do, a member whose body is a
 `block` included, so a `member` after a `}` on the same line, with no `;`,
-is a syntax error), at most one is a
-`constructor`, and a `constructor` member is the word `constructor`
+is a syntax error), at most one is a `constructor`, at most one is a
+`static block`, and a `constructor` member is the word `constructor`
 directly followed by its `(`, which is not otherwise a reserved word. A
 `member` after `unused` is a variable, a helper function (`fn`), or a
 member class, `static` or not (see [unused
