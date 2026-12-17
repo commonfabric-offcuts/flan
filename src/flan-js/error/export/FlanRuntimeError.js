@@ -1057,10 +1057,11 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * An assignment to a name which is not bound to a variable (the binding a
-   * mutable declaration, `let`, makes): one which is bound to a value, or to
-   * `void`, or not bound at all. A parsed program never makes one (the
-   * parser rejects such an assignment); an AST built by other means may.
+   * An assignment to a name which is bound to a value, or to `void` (as a
+   * `const`, an argument, or the environment binds one), rather than to a
+   * variable (the binding a mutable declaration, `let`, makes). A parsed
+   * program never makes one (the parser rejects such an assignment); an AST
+   * built by other means may.
    *
    * @param {string} name The name, as a program writes a reference to it.
    * @returns {FlanRuntimeError} The error.

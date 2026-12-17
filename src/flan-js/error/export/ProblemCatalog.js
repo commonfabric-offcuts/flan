@@ -628,7 +628,7 @@ export class ProblemCatalog {
         (f) => `Exponent must not be negative; got \`${f.exponent}\`.`],
 
       ['NotAVariable', 'reference:string',
-        (f) => `Cannot assign to \`${f.reference}\`: it is not a \`let\``
+        (f) => `Cannot bind \`${f.reference}\`: it is not a \`let\``
           + ' variable.'],
 
       ['NotAClass', 'className:symbol operator:symbol',
