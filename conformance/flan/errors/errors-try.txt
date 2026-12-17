@@ -194,7 +194,8 @@ $ fvi --no-read --write-format=compact 'const e1 = try { => [1][@x] } catch (e) 
 --
 
 #
-# The catch name is in scope in the handler only, and cannot be assigned.
+# The catch name is in scope in the handler only, and is bound once: an
+# assignment to it is an error.
 # A function's own `return` goes through a `try` in it.
 #
 
