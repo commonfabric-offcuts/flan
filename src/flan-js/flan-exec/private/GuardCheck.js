@@ -1,5 +1,6 @@
 import { FabricClass } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
+import { FabricGuard } from '@this/std-core';
 
 import { Frames } from '#p/Frames';
 import { MethodCaller } from '#p/MethodCaller';
@@ -41,6 +42,15 @@ export class GuardCheck {
           FlanRuntimeError.notAccepted(
             guard.classNameString, value.className),
           span);
+      }
+
+      return;
+    } else if (guard instanceof FabricGuard) {
+      try {
+        Frames.state.callSite = span;
+        guard.assertAccepts(value);
+      } catch (e) {
+        throw FlanRuntimeError.withSpan(e, span);
       }
 
       return;

@@ -152,7 +152,8 @@ order, each depending only on those before it:
   `FabricBreaker`, the breaker a `block`, a `while`, or a function using
   `return` makes; `FabricTerminal`, the terminal object; `FabricTty`,
   `core:tty`'s built-in members; `FabricError` and `FabricErrors`, the
-  class `Error` and `core:errors`; `FabricVats` and `FabricVat`, `vats` and
+  class `Error` and `core:errors`; `FabricGuard` and `FabricGuards`, the
+  class `Guard` and `core:guards`; `FabricVats` and `FabricVat`, `vats` and
   the vats it makes; and `FabricForwarder`, what stands in one vat for an
   object of another.
 * `flan-ast/` (`@this/flan-ast`): Flan's parsed form, the AST, data which

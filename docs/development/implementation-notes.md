@@ -687,6 +687,10 @@ changes no existing number or case:
   `debugger`, `debuggerFormat` (`-81`), which has its number where its
   `debugger` has `-78`: one made again with a fresh number has a format
   with a fresh number too.
+* Then the built-in class `Guard` (`-82`), its metaclass, `metaclass Guard`
+  (`-83`), and the built-in functions of the import source `core:guards`,
+  shared by every vat: `exact` (`-84`), `union` (`-85`), `oneOf` (`-86`),
+  `arrayOf` (`-87`), and `from` (`-88`).
 
 A built-in capability object made again in another vat, as values cross
 between vats (`VatSides`, in `@this/flan-exec`), keeps its fixed number

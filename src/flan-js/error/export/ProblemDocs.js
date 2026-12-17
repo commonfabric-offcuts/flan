@@ -523,20 +523,22 @@ export class ProblemDocs {
 
       ['GivenFunctionResult', {
         doc:
-          'A result of the function given to a method, which is not what the '
-          + 'method needs of it, located at the method\'s call. _what_ is `` '
-          + '`void` ``, ``a value of class `<class>` ``, a string\'s length, '
-          + 'or an out-of-range `int` in plain decimal. A string\'s and a '
-          + '`blob`\'s `.map()` need an element of their own: '
-          + '`"ab".map(fn (-, -) => 1)` is `` The result of the '
-          + 'function given to `.map()` must be a one-code-point `string`; got '
-          + 'a value of class `Int`. ``, and `#0x[01].map(fn (-, -) => 256)` '
-          + 'is `` The result of the function given to `.map()` must be an '
-          + '`int` from 0 to 255; got `256`. `` (A record\'s and an array\'s '
-          + '`.map()` take any result, `void` included.) A `.filter()` needs a '
-          + '`Boolean`: `[1].filter(fn (-, -) => 1)` is `` '
-          + 'The result of the function given to `.filter()` must be a '
-          + '`Boolean`; got a value of class `Int`. ``'
+          'A result of the function given to a method or function (such as '
+          + '`core:guards`\' `from()`), which is not what it needs of it, '
+          + 'located at the call. _what_ is `` `void` ``, ``a value of class '
+          + '`<class>` ``, a string\'s length, or an out-of-range `int` in '
+          + 'plain decimal. A string\'s and a `blob`\'s `.map()` need an '
+          + 'element of their own: `"ab".map(fn (-, -) => 1)` is `` The result '
+          + 'of the function given to `.map()` must be a one-code-point '
+          + '`string`; got a value of class `Int`. ``, and '
+          + '`#0x[01].map(fn (-, -) => 256)` is `` The result of the function '
+          + 'given to `.map()` must be an `int` from 0 to 255; got `256`. `` '
+          + '(A record\'s and an array\'s `.map()` take any result, `void` '
+          + 'included.) A `.filter()` or `from()` predicate needs a `Boolean`: '
+          + '`[1].filter(fn (-, -) => 1)` is `` The result of the function '
+          + 'given to `.filter()` must be a `Boolean`; got a value of class '
+          + '`Int`. ``',
+        forms: [{}, { callee: 'function' }]
       }],
 
       ['HashAlgorithmUnknown', {
@@ -628,6 +630,15 @@ export class ProblemDocs {
           + 'declares [`final`](./classes.md#final-methods): found as the '
           + 'class is made. Located at the class.',
         forms: [{}, { static: true }]
+      }],
+
+      ['MethodResult', {
+        doc:
+          'A result of a protocol method (such as a custom guard\'s '
+          + '`.accepts()` called by a built-in guard from '
+          + '[`core:guards`](../runtime/guards.md)), which is not what the '
+          + 'protocol requires. _actual_ is `` `void` `` or ``a value of class '
+          + '`<class>` ``.'
       }],
 
       ['MutableGuard', {

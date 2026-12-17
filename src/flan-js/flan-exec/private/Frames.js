@@ -1,3 +1,5 @@
+import { FabricGuards } from '@this/std-core';
+
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
@@ -88,6 +90,7 @@ export class Frames {
   }
 
   static {
+    FabricGuards.registerIotaFactory(() => Frames.iotaFactoryElseNull());
     Object.freeze(this);
   }
 }

@@ -4,8 +4,9 @@ Runtime library: functions
 A function is an [`object`](./object.md) that can be called: `f(1, 2)` calls
 the function `f` with two arguments (see
 [calls](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)).
-There are two sorts: the built-in functions, those of [`core:tty`](./tty.md)
-and [`core:errors`](./errors.md); and the functions a program makes, with a
+There are two sorts: the built-in functions, those of [`core:tty`](./tty.md),
+[`core:errors`](./errors.md), and [`core:guards`](./guards.md); and the
+functions a program makes, with a
 [function expression](../flan/functions.md#functions), each one new when the
 expression is evaluated, with an `iota` of its own named after the
 function if it has a name.
