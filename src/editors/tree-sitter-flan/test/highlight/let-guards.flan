@@ -1,5 +1,6 @@
-// `let` type annotations highlight the type name (whether capitalized,
-// lower-case, contextual, or written `#ident("...")`) as a type, and `::` as a
+// `let` guards highlight the guard name (whether capitalized, lower-case,
+// contextual, or written `#ident("...")`) with `@type` (editors' standard
+// theme vocabulary), and `::` as a
 // delimiter.
 let a :: Int = 1
 //    ^ punctuation.delimiter

@@ -118,12 +118,12 @@ describe('VatMains.programOf()', () => {
       expect(writing.args[0].name).toBe('vatResultFile2');
     });
 
-    test('does not treat a top-level `Function` with a `resultType` as top-level', () => {
-      const parsed = FlanParser.parseTopLevelProgram('1');
-      const func   = /** @type {FunctionNode} */ (parsed.body);
-      const typed  = Program.of([], FunctionNode.of(null, func.args, func.expr,
+    test('does not treat a top-level `Function` with a `resultGuard` as top-level', () => {
+      const parsed  = FlanParser.parseTopLevelProgram('1');
+      const func    = /** @type {FunctionNode} */ (parsed.body);
+      const guarded = Program.of([], FunctionNode.of(null, func.args, func.expr,
         null, null, true, false, VarRef.of('Int')));
-      const out    = VatMains.programOf(typed);
+      const out     = VatMains.programOf(guarded);
 
       // Not wrapped as a top-level `VatFace` program: no `Object` import added.
       expect(out.imports).toStrictEqual([]);

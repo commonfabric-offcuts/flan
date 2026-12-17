@@ -19,24 +19,24 @@ import { MethodCaller } from '#p/MethodCaller';
  * into (`-1` for a placeholder), and whether a call may omit it.
  */
 /**
- * @typedef {{ slot: number, type: ExpressionExec, deferStatic?: boolean }}
- *   ArgTypeCheck
- * An argument's type annotation check: its local slot index in the activation
- * frame, the translated type predicate expression (evaluated in the enclosing
- * scope or class scope, or the class's static scope when `deferStatic` is
- * `true`), and whether it names a static member of the enclosing class.
+ * @typedef {{ slot: number, guard: ExpressionExec, deferStatic?: boolean }}
+ *   ArgGuardCheck
+ * An argument's guard check: its local slot index in the activation frame, the
+ * translated guard expression (evaluated in the enclosing scope or class scope,
+ * or the class's static scope when `deferStatic` is `true`), and whether it
+ * names a static member of the enclosing class.
  */
 /**
  * @typedef {{
  *   args: ?Array<?BaseFabricValue>,
  *   result: ?BaseFabricValue,
  *   resolve: ?(() => void)
- * }} ResolvedTypes
- * Pre-evaluated type predicates for a constructed function (or shared across
- * a class's methods/helpers). When `resolve` is non-null, the function belongs
- * to a run whose settlement pass has not yet run (for example, when called
- * early from a sibling class's `extends` expression); calling `resolve()`
- * evaluates the predicates on demand and clears `resolve` on success.
+ * }} ResolvedGuards
+ * Pre-evaluated guards for a constructed function (or shared across a class's
+ * methods/helpers). When `resolve` is non-null, the function belongs to a run
+ * whose settlement pass has not yet run (for example, when called early from a
+ * sibling class's `extends` expression); calling `resolve()` evaluates the
+ * guards on demand and clears `resolve` on success.
  */
 /**
  * @typedef {{
@@ -153,45 +153,45 @@ export class FunctionExec {
   #resultOpt;
 
   /**
-   * @type {?ReadonlyArray<ArgTypeCheck>} The argument type checks, in
-   * declaration order, or `null` when no argument has a type annotation.
+   * @type {?ReadonlyArray<ArgGuardCheck>} The argument guard checks, in
+   * declaration order, or `null` when no argument has a guard.
    */
   #argChecks;
 
   /**
-   * @type {?ExpressionExec} The translated result type predicate expression,
-   * or `null` when the function has no result type annotation.
+   * @type {?ExpressionExec} The translated result guard expression, or `null`
+   * when the function has no result guard.
    */
-  #resultType;
+  #resultGuard;
 
   /**
-   * @type {boolean} Whether {@link #resultType} names a static member of the
+   * @type {boolean} Whether {@link #resultGuard} names a static member of the
    * enclosing class (evaluated at the end of the static declaration phase).
    */
   #resultDeferStatic;
 
   /**
-   * @type {?FlanSpan} The span for locating result-type errors, or `null`.
+   * @type {?FlanSpan} The span for locating result-guard errors, or `null`.
    */
   #resultSpan;
 
   /**
-   * @type {boolean} Whether any argument or result type requires runtime
+   * @type {boolean} Whether any argument or result guard requires runtime
    * evaluation (non-literal or static-member-scoped).
    */
-  #hasDynamicTypes;
+  #hasDynamicGuards;
 
   /**
-   * @type {boolean} Whether any argument or result type names a static member
+   * @type {boolean} Whether any argument or result guard names a static member
    * of the enclosing class.
    */
-  #hasStaticMemberTypes;
+  #hasStaticMemberGuards;
 
   /**
-   * @type {?ResolvedTypes} Pre-resolved constant predicates when all types on
+   * @type {?ResolvedGuards} Pre-resolved constant guards when all guards on
    * this function are compile-time constants (`LiteralExec`), or `null`.
    */
-  #staticTypes;
+  #staticGuards;
 
   /**
    * Constructs an instance.
@@ -207,17 +207,17 @@ export class FunctionExec {
    *   own name, or `-1` (the default) for none.
    * @param {boolean} [resultOpt] Whether a call may produce `void` (the
    *   node's `resultOpt`); `true` (the default) for one which may.
-   * @param {?ReadonlyArray<ArgTypeCheck>} [argChecks] Argument type checks in
-   *   declaration order, or `null` (the default) when no argument has a type
-   *   annotation.
-   * @param {?ExpressionExec} [resultType] Translated result type predicate
-   *   expression, or `null` (the default) when the function has none.
-   * @param {boolean} [resultDeferStatic] Whether `resultType` names a static
+   * @param {?ReadonlyArray<ArgGuardCheck>} [argChecks] Argument guard checks
+   *   in declaration order, or `null` (the default) when no argument has a
+   *   guard.
+   * @param {?ExpressionExec} [resultGuard] Translated result guard expression,
+   *   or `null` (the default) when the function has none.
+   * @param {boolean} [resultDeferStatic] Whether `resultGuard` names a static
    *   member of the enclosing class (default `false`).
    */
   constructor(name, argLayout, frameSize, captureSpecs, expr, span,
       selfCaptureSlot = -1, resultOpt = true, argChecks = null,
-      resultType = null, resultDeferStatic = false) {
+      resultGuard = null, resultDeferStatic = false) {
     this.#name              = name;
     this.#requiredCount     = argLayout.requiredCount;
     this.#requiredSlots     = (argLayout.requiredSlots === null)
@@ -249,41 +249,41 @@ export class FunctionExec {
     this.#argChecks         = (argChecks === null)
       ? null
       : Object.freeze(argChecks.map((c) => Object.freeze({ ...c })));
-    this.#resultType        = resultType;
+    this.#resultGuard       = resultGuard;
     this.#resultDeferStatic = resultDeferStatic;
-    this.#resultSpan        = (resultType === null)
+    this.#resultSpan        = (resultGuard === null)
       ? null
-      : (resultType.span ?? expr.span);
+      : (resultGuard.span ?? expr.span);
 
     const hasStaticMemberArg = (this.#argChecks !== null)
       && this.#argChecks.some((c) => c.deferStatic === true);
 
-    this.#hasStaticMemberTypes = hasStaticMemberArg || resultDeferStatic;
+    this.#hasStaticMemberGuards = hasStaticMemberArg || resultDeferStatic;
 
     const hasDynamicArg = (this.#argChecks !== null)
       && this.#argChecks.some((c) =>
-        (c.deferStatic === true) || !(c.type instanceof LiteralExec));
-    const hasDynamicRes = (resultType !== null)
-      && (resultDeferStatic || !(resultType instanceof LiteralExec));
+        (c.deferStatic === true) || !(c.guard instanceof LiteralExec));
+    const hasDynamicRes = (resultGuard !== null)
+      && (resultDeferStatic || !(resultGuard instanceof LiteralExec));
 
-    this.#hasDynamicTypes = hasDynamicArg || hasDynamicRes;
+    this.#hasDynamicGuards = hasDynamicArg || hasDynamicRes;
 
-    if (!this.#hasDynamicTypes
-        && ((this.#argChecks !== null) || (resultType !== null))) {
+    if (!this.#hasDynamicGuards
+        && ((this.#argChecks !== null) || (resultGuard !== null))) {
       // Keep the same non-frozen object and array shape as dynamic
-      // `ResolvedTypes` so `#checkArgs` and `#checkResult` stay monomorphic.
-      this.#staticTypes = {
+      // `ResolvedGuards` so `#checkArgs` and `#checkResult` stay monomorphic.
+      this.#staticGuards = {
         args: (this.#argChecks === null)
           ? null
           : this.#argChecks.map((c) =>
-            /** @type {LiteralExec} */ (c.type).value),
-        result: (resultType === null)
+            /** @type {LiteralExec} */ (c.guard).value),
+        result: (resultGuard === null)
           ? null
-          : /** @type {LiteralExec} */ (resultType).value,
+          : /** @type {LiteralExec} */ (resultGuard).value,
         resolve: null
       };
     } else {
-      this.#staticTypes = null;
+      this.#staticGuards = null;
     }
 
     Object.freeze(this);
@@ -299,26 +299,26 @@ export class FunctionExec {
   }
 
   /**
-   * @returns {boolean} Whether any argument or result type requires runtime
+   * @returns {boolean} Whether any argument or result guard requires runtime
    * evaluation (non-constant or static-member-scoped).
    */
-  get hasDynamicTypes() {
-    return this.#hasDynamicTypes;
+  get hasDynamicGuards() {
+    return this.#hasDynamicGuards;
   }
 
   /**
-   * @returns {boolean} Whether any argument or result type names a static
+   * @returns {boolean} Whether any argument or result guard names a static
    * member of the enclosing class.
    */
-  get hasStaticMemberTypes() {
-    return this.#hasStaticMemberTypes;
+  get hasStaticMemberGuards() {
+    return this.#hasStaticMemberGuards;
   }
 
   /**
-   * @returns {boolean} Whether this function has any argument or result type.
+   * @returns {boolean} Whether this function has any argument or result guard.
    */
-  get hasTypes() {
-    return (this.#argChecks !== null) || (this.#resultType !== null);
+  get hasGuards() {
+    return (this.#argChecks !== null) || (this.#resultGuard !== null);
   }
 
   /** @returns {?string} The function's name, or `null` for none. */
@@ -335,21 +335,21 @@ export class FunctionExec {
   }
 
   /**
-   * @returns {?ResolvedTypes} The pre-resolved constant predicates when all
-   * types on this function are compile-time constants, or `null`.
+   * @returns {?ResolvedGuards} The pre-resolved constant guards when all
+   * guards on this function are compile-time constants, or `null`.
    */
-  get staticTypes() {
-    return this.#staticTypes;
+  get staticGuards() {
+    return this.#staticGuards;
   }
 
   /**
-   * Allocates an unresolved {@link ResolvedTypes} holder whose predicates will
-   * be filled by {@link #fillTypes} (used by `ClassExec` so `makeClass` can
-   * share one holder per method/helper before `resolveClassTypes` runs).
+   * Allocates an unresolved {@link ResolvedGuards} holder whose guards will be
+   * filled by {@link #fillGuards} (used by `ClassExec` so `makeClass` can
+   * share one holder per method/helper before `resolveClassGuards` runs).
    *
-   * @returns {ResolvedTypes} The empty holder.
+   * @returns {ResolvedGuards} The empty holder.
    */
-  makeEmptyTypes() {
+  makeEmptyGuards() {
     return {
       args:    (this.#argChecks === null)
         ? null
@@ -360,14 +360,14 @@ export class FunctionExec {
   }
 
   /**
-   * Clones a {@link ResolvedTypes} holder (for a static method or static
-   * helper that has static-member-scoped types, so each class/subclass part
+   * Clones a {@link ResolvedGuards} holder (for a static method or static
+   * helper that has static-member-scoped guards, so each class/subclass part
    * gets its own copy).
    *
-   * @param {ResolvedTypes} base The class-level holder with outer/run types.
-   * @returns {ResolvedTypes} The cloned holder.
+   * @param {ResolvedGuards} base The class-level holder with outer/run guards.
+   * @returns {ResolvedGuards} The cloned holder.
    */
-  cloneTypes(base) {
+  cloneGuards(base) {
     return {
       args:    (base.args === null) ? null : [...base.args],
       result:  base.result,
@@ -376,14 +376,14 @@ export class FunctionExec {
   }
 
   /**
-   * Evaluates all non-static-member argument types (in declaration order) and
-   * the non-static-member result type against `typeFrame`, storing them into
+   * Evaluates all non-static-member argument guards (in declaration order) and
+   * the non-static-member result guard against `guardFrame`, storing them into
    * `target`.
    *
-   * @param {ResolvedTypes} target The holder to populate.
-   * @param {ExecFrame} typeFrame The enclosing or class frame.
+   * @param {ResolvedGuards} target The holder to populate.
+   * @param {ExecFrame} guardFrame The enclosing or class frame.
    */
-  fillTypes(target, typeFrame) {
+  fillGuards(target, guardFrame) {
     if (this.#argChecks !== null) {
       const args = target.args ?? new Array(this.#argChecks.length).fill(null);
 
@@ -394,49 +394,49 @@ export class FunctionExec {
           continue;
         }
 
-        args[i] = FunctionExec.#evalType(check.type, typeFrame);
+        args[i] = FunctionExec.#evalGuard(check.guard, guardFrame);
       }
 
       target.args = args;
     }
 
-    if ((this.#resultType !== null) && !this.#resultDeferStatic) {
-      target.result = FunctionExec.#evalType(this.#resultType, typeFrame);
+    if ((this.#resultGuard !== null) && !this.#resultDeferStatic) {
+      target.result = FunctionExec.#evalGuard(this.#resultGuard, guardFrame);
     }
   }
 
   /**
-   * Evaluates all non-static-member types against `typeFrame` and returns a
-   * fresh {@link ResolvedTypes} holder.
+   * Evaluates all non-static-member guards against `guardFrame` and returns a
+   * fresh {@link ResolvedGuards} holder.
    *
-   * @param {ExecFrame} typeFrame The enclosing or class frame.
-   * @returns {ResolvedTypes} The resolved predicates.
+   * @param {ExecFrame} guardFrame The enclosing or class frame.
+   * @returns {ResolvedGuards} The resolved guards.
    */
-  evaluateTypes(typeFrame) {
-    const resolved = this.makeEmptyTypes();
+  evaluateGuards(guardFrame) {
+    const resolved = this.makeEmptyGuards();
 
-    this.fillTypes(resolved, typeFrame);
+    this.fillGuards(resolved, guardFrame);
     return resolved;
   }
 
   /**
-   * Creates a deferred {@link ResolvedTypes} holder for a function in a
-   * `FuncsExec` run, evaluating against `typeFrame` once the run settles (or
+   * Creates a deferred {@link ResolvedGuards} holder for a function in a
+   * `FuncsExec` run, evaluating against `guardFrame` once the run settles (or
    * on demand if called early from a sibling class's `extends` expression).
    *
-   * @param {ExecFrame} typeFrame The enclosing block frame.
-   * @returns {ResolvedTypes} The deferred holder.
+   * @param {ExecFrame} guardFrame The enclosing block frame.
+   * @returns {ResolvedGuards} The deferred holder.
    */
-  makeDeferredTypes(typeFrame) {
-    /** @type {ResolvedTypes} */
-    const resolved = this.makeEmptyTypes();
+  makeDeferredGuards(guardFrame) {
+    /** @type {ResolvedGuards} */
+    const resolved = this.makeEmptyGuards();
 
     resolved.resolve = () => {
       if (resolved.resolve === null) {
         return;
       }
 
-      this.fillTypes(resolved, typeFrame);
+      this.fillGuards(resolved, guardFrame);
       resolved.resolve = null;
     };
 
@@ -444,27 +444,27 @@ export class FunctionExec {
   }
 
   /**
-   * Lists the static-member-scoped type entries on this function in text order
-   * (argument types in declaration order, then result type), for wiring
-   * `MemberTypeExec` at the end of the static declaration phase.
+   * Lists the static-member-scoped guard entries on this function in text
+   * order (argument guards in declaration order, then result guard), for
+   * wiring `MemberGuardExec` at the end of the static declaration phase.
    *
-   * @returns {Array<{ type: ExpressionExec, argIndex: number }>} The entries
-   *   (`argIndex >= 0` for an argument slot, `-1` for the result type).
+   * @returns {Array<{ guard: ExpressionExec, argIndex: number }>} The entries
+   *   (`argIndex >= 0` for an argument slot, `-1` for the result guard).
    */
-  staticMemberTypeEntries() {
-    /** @type {Array<{ type: ExpressionExec, argIndex: number }>} */
+  staticMemberGuardEntries() {
+    /** @type {Array<{ guard: ExpressionExec, argIndex: number }>} */
     const entries = [];
 
     if (this.#argChecks !== null) {
       for (let i = 0; i < this.#argChecks.length; i++) {
         if (this.#argChecks[i].deferStatic === true) {
-          entries.push({ type: this.#argChecks[i].type, argIndex: i });
+          entries.push({ guard: this.#argChecks[i].guard, argIndex: i });
         }
       }
     }
 
-    if ((this.#resultType !== null) && this.#resultDeferStatic) {
-      entries.push({ type: this.#resultType, argIndex: -1 });
+    if ((this.#resultGuard !== null) && this.#resultDeferStatic) {
+      entries.push({ guard: this.#resultGuard, argIndex: -1 });
     }
 
     return entries;
@@ -485,36 +485,36 @@ export class FunctionExec {
    * Makes a new function closing over `capturesOverride` if given (used by a
    * function-only `FuncsExec` run, which fills each function's captures in a
    * second pass once every function in the run is created), or over a newly
-   * captured array from `frame` otherwise. When `typesOverride` is omitted,
-   * any dynamic argument/result types are evaluated right now in `frame`.
+   * captured array from `frame` otherwise. When `guardsOverride` is omitted,
+   * any dynamic argument/result guards are evaluated right now in `frame`.
    *
    * @param {ExecFrame} frame The enclosing activation frame, which must be of
    *   a vat (which it takes its `iota` from).
    * @param {?Array<*>} [capturesOverride] Pre-allocated capture array to close
    *   over, or `null` (the default) to capture now from `frame`.
-   * @param {?ResolvedTypes} [typesOverride] Pre-resolved or deferred type
-   *   predicates (from `FuncsExec` or `ClassExec`), or `undefined` to resolve
-   *   now from `frame`.
+   * @param {?ResolvedGuards} [guardsOverride] Pre-resolved or deferred guards
+   *   (from `FuncsExec` or `ClassExec`), or `undefined` to resolve now from
+   *   `frame`.
    * @returns {FabricFunction} The function.
    */
-  makeFunction(frame, capturesOverride = null, typesOverride = undefined) {
+  makeFunction(frame, capturesOverride = null, guardsOverride = undefined) {
     const iotaFactory = frame.iotaFactory;
 
     if (iotaFactory === null) {
       throw FlanArgError.mustBe('frame', 'a frame of a vat');
     }
 
-    /** @type {?ResolvedTypes} */
+    /** @type {?ResolvedGuards} */
     let resolved;
 
-    if (typesOverride !== undefined) {
-      resolved = typesOverride;
-    } else if (!this.hasTypes) {
+    if (guardsOverride !== undefined) {
+      resolved = guardsOverride;
+    } else if (!this.hasGuards) {
       resolved = null;
-    } else if (!this.#hasDynamicTypes) {
-      resolved = this.#staticTypes;
+    } else if (!this.#hasDynamicGuards) {
+      resolved = this.#staticGuards;
     } else {
-      resolved = this.evaluateTypes(frame);
+      resolved = this.evaluateGuards(frame);
     }
 
     let captures;
@@ -529,7 +529,7 @@ export class FunctionExec {
 
     let body;
 
-    if ((this.#frameSize === 0) && (this.#resultType === null)) {
+    if ((this.#frameSize === 0) && (this.#resultGuard === null)) {
       const callFrame = new ExecFrame(
         /** @type {Array<*>} */ (/** @type {*} */ (ExecFrame.EMPTY)),
         captures, iotaFactory);
@@ -558,7 +558,7 @@ export class FunctionExec {
           state.callSite = callSite;
         }
       };
-    } else if ((this.#argChecks === null) && (this.#resultType === null)) {
+    } else if ((this.#argChecks === null) && (this.#resultGuard === null)) {
       body = (/** @type {Array<*>} */ ...args) => {
         const locals = new Array(this.#frameSize);
 
@@ -649,16 +649,16 @@ export class FunctionExec {
         }
       };
     } else if (this.#frameSize === 0) {
-      // Zero-local function with a result type (`#argChecks` is always `null`
+      // Zero-local function with a result guard (`#argChecks` is always `null`
       // when `#frameSize === 0`).
       const callFrame = new ExecFrame(
         /** @type {Array<*>} */ (/** @type {*} */ (ExecFrame.EMPTY)),
         captures, iotaFactory);
-      const types     = /** @type {ResolvedTypes} */ (resolved);
+      const guards    = /** @type {ResolvedGuards} */ (resolved);
 
       body = () => {
-        if (types.resolve !== null) {
-          types.resolve();
+        if (guards.resolve !== null) {
+          guards.resolve();
         }
 
         const state    = Frames.state;
@@ -669,7 +669,7 @@ export class FunctionExec {
 
         try {
           return this.#checkResult(
-            /** @type {BaseFabricValue} */ (types.result),
+            /** @type {BaseFabricValue} */ (guards.result),
             this.#expr.evaluateElseNull(callFrame));
         } catch (e) {
           throw ErrorValues.carrierOf(e, iotaFactory, this.#unlocated);
@@ -679,20 +679,20 @@ export class FunctionExec {
         }
       };
     } else {
-      const types    = /** @type {ResolvedTypes} */ (resolved);
-      const argPreds = types.args;
+      const guards    = /** @type {ResolvedGuards} */ (resolved);
+      const argGuards = guards.args;
 
       body = (/** @type {Array<*>} */ ...args) => {
-        if (types.resolve !== null) {
-          types.resolve();
+        if (guards.resolve !== null) {
+          guards.resolve();
         }
 
         const locals = new Array(this.#frameSize);
 
         this.#bindArgs(locals, args);
 
-        if (argPreds !== null) {
-          this.#checkArgs(locals, argPreds);
+        if (argGuards !== null) {
+          this.#checkArgs(locals, argGuards);
         }
 
         const callFrame = new ExecFrame(locals, captures, iotaFactory);
@@ -705,9 +705,9 @@ export class FunctionExec {
         try {
           const result = this.#expr.evaluateElseNull(callFrame);
 
-          if (this.#resultType !== null) {
+          if (this.#resultGuard !== null) {
             return this.#checkResult(
-              /** @type {BaseFabricValue} */ (types.result), result);
+              /** @type {BaseFabricValue} */ (guards.result), result);
           }
 
           if ((result === null) && !this.#resultOpt) {
@@ -739,8 +739,8 @@ export class FunctionExec {
 
   /**
    * Stores a call's positional, rest, and keyword arguments into `locals`.
-   * Used by the closure for functions with argument type checks. Keep in sync
-   * with the inlined binding in `makeFunction`'s unannotated closure above.
+   * Used by the closure for functions with argument guard checks. Keep in sync
+   * with the inlined binding in `makeFunction`'s unguarded closure above.
    *
    * @param {Array<*>} locals The activation's local slots.
    * @param {Array<*>} args The arguments passed to the body closure.
@@ -795,18 +795,17 @@ export class FunctionExec {
   }
 
   /**
-   * Checks each annotated argument's bound value against its pre-evaluated
-   * type predicate, in declaration order, skipping omitted optional arguments
-   * (`null`). Runs before this function's activation frame is pushed so a
-   * failing check is located at the call site, like an argument-count or
-   * keyword error.
+   * Checks each guarded argument's bound value against its pre-evaluated
+   * guard, in declaration order, skipping omitted optional arguments (`null`).
+   * Runs before this function's activation frame is pushed so a failing check
+   * is located at the call site, like an argument-count or keyword error.
    *
    * @param {Array<*>} locals The activation's local slots with bound arguments.
-   * @param {ReadonlyArray<?BaseFabricValue>} predicates Pre-evaluated
-   *   predicates, parallel to {@link #argChecks}.
+   * @param {ReadonlyArray<?BaseFabricValue>} guards Pre-evaluated guards,
+   *   parallel to {@link #argChecks}.
    */
-  #checkArgs(locals, predicates) {
-    const checks = /** @type {ReadonlyArray<ArgTypeCheck>} */ (
+  #checkArgs(locals, guards) {
+    const checks = /** @type {ReadonlyArray<ArgGuardCheck>} */ (
       this.#argChecks);
 
     for (let i = 0; i < checks.length; i++) {
@@ -817,37 +816,36 @@ export class FunctionExec {
         continue;
       }
 
-      const predicate = /** @type {BaseFabricValue} */ (predicates[i]);
+      const guard = /** @type {BaseFabricValue} */ (guards[i]);
 
       // Fast path for a class (built-in or user-defined): `Class.assertAccepts`
       // cannot be overridden, so `isInstance` agrees with `assertAccepts` and
       // throws the same `NotAccepted` error directly.
-      if (predicate instanceof FabricClass) {
-        if (!predicate.isInstance(value)) {
+      if (guard instanceof FabricClass) {
+        if (!guard.isInstance(value)) {
           throw FlanRuntimeError.notAccepted(
-            predicate.classNameString, value.className);
+            guard.classNameString, value.className);
         }
         continue;
       }
 
-      const method = FunctionExec.#ASSERT_ACCEPTS.methodFor(predicate, 1);
+      const method = FunctionExec.#ASSERT_ACCEPTS.methodFor(guard, 1);
 
-      method.call(predicate, value);
+      method.call(guard, value);
     }
   }
 
   /**
-   * Checks a call's result against the pre-evaluated result type predicate,
-   * and returns the result. Runs inside this function's activation frame so a
-   * failing check is located at the result type annotation inside this
-   * function.
+   * Checks a call's result against the pre-evaluated result guard, and returns
+   * the result. Runs inside this function's activation frame so a failing
+   * check is located at the result guard inside this function.
    *
-   * @param {BaseFabricValue} predicate The pre-evaluated result type predicate.
+   * @param {BaseFabricValue} guard The pre-evaluated result guard.
    * @param {?BaseFabricValue} result The value the body produced, or `null`
    *   for `void`.
    * @returns {BaseFabricValue} The accepted result.
    */
-  #checkResult(predicate, result) {
+  #checkResult(guard, result) {
     const span = this.#resultSpan;
 
     if (result === null) {
@@ -857,11 +855,11 @@ export class FunctionExec {
     // Fast path for a class (built-in or user-defined): `Class.assertAccepts`
     // cannot be overridden, so `isInstance` agrees with `assertAccepts` and
     // throws the same `NotAccepted` error directly.
-    if (predicate instanceof FabricClass) {
-      if (!predicate.isInstance(result)) {
+    if (guard instanceof FabricClass) {
+      if (!guard.isInstance(result)) {
         throw FlanRuntimeError.withSpan(
           FlanRuntimeError.notAccepted(
-            predicate.classNameString, result.className),
+            guard.classNameString, result.className),
           span);
       }
 
@@ -869,10 +867,10 @@ export class FunctionExec {
     }
 
     try {
-      const method = FunctionExec.#ASSERT_ACCEPTS.methodFor(predicate, 1);
+      const method = FunctionExec.#ASSERT_ACCEPTS.methodFor(guard, 1);
 
       Frames.state.callSite = span;
-      method.call(predicate, result);
+      method.call(guard, result);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, span);
     }
@@ -884,14 +882,14 @@ export class FunctionExec {
   // Static members
   //
 
-  /** @type {MethodCaller} Caller for a type predicate's `assertAccepts`. */
+  /** @type {MethodCaller} Caller for a guard's `assertAccepts`. */
   static #ASSERT_ACCEPTS = new MethodCaller('assertAccepts');
 
   /**
-   * @type {string} What a type predicate expression is for, in the error for
-   * one which produces `void`.
+   * @type {string} What a guard expression is for, in the error for one which
+   * produces `void`.
    */
-  static #PREDICATE_USE = 'the receiver of a method call';
+  static #GUARD_USE = 'the receiver of a method call';
 
   /**
    * @type {string} What a function's result is for, in the error for one
@@ -900,30 +898,30 @@ export class FunctionExec {
   static #RESULT_USE = 'the result of this function';
 
   /**
-   * Evaluates a type expression against `frame`, throwing a `VoidUsed` error
-   * located at the type's span if it produces `void` and attaching its span to
-   * any evaluation error (such as `UnboundVariable` or
+   * Evaluates a guard expression against `frame`, throwing a `VoidUsed` error
+   * located at the guard's span if it produces `void` and attaching its span
+   * to any evaluation error (such as `UnboundVariable` or
    * `DefinitionNotEvaluated`).
    *
-   * @param {ExpressionExec} typeExpr The translated type expression.
+   * @param {ExpressionExec} guardExpr The translated guard expression.
    * @param {ExecFrame} frame The frame in which to evaluate it.
-   * @returns {BaseFabricValue} The evaluated predicate value.
+   * @returns {BaseFabricValue} The evaluated guard value.
    */
-  static #evalType(typeExpr, frame) {
-    if (typeExpr instanceof LiteralExec) {
-      return typeExpr.value;
+  static #evalGuard(guardExpr, frame) {
+    if (guardExpr instanceof LiteralExec) {
+      return guardExpr.value;
     }
 
-    const span = typeExpr.span;
+    const span = guardExpr.span;
 
     try {
-      const predicate = typeExpr.evaluateElseNull(frame);
+      const guard = guardExpr.evaluateElseNull(frame);
 
-      if (predicate === null) {
-        throw FlanRuntimeError.voidFor(FunctionExec.#PREDICATE_USE);
+      if (guard === null) {
+        throw FlanRuntimeError.voidFor(FunctionExec.#GUARD_USE);
       }
 
-      return predicate;
+      return guard;
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, span);
     }

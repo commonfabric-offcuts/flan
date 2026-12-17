@@ -5,10 +5,10 @@
  *   |'constant'} SlotKind
  * How a resolved name is accessed at run time:
  * * `localValue`: direct value (or `null` for `void`) in `frame.locals[slot]`.
- * * `localCell`: `Cell` (or `TypedCell`) in `frame.locals[slot]`.
+ * * `localCell`: `Cell` (or `GuardedCell`) in `frame.locals[slot]`.
  * * `captureValue`: direct value (or `null` for `void`) in
  *   `frame.captures[slot]`.
- * * `captureCell`: `Cell` (or `TypedCell`) in `frame.captures[slot]`.
+ * * `captureCell`: `Cell` (or `GuardedCell`) in `frame.captures[slot]`.
  * * `external`: raw binding from the host `Environment` in
  *   `frame.captures[slot]` (value, `Cell`, `null`, or
  *   `Environment.UNBOUND`).
@@ -28,7 +28,7 @@
  *   mutable: boolean,
  *   isLet: boolean,
  *   opt: boolean,
- *   typed: boolean,
+ *   guarded: boolean,
  *   mayBePending: boolean,
  *   value: ?BaseFabricValue,
  *   promotables: ?Array<CellPromotable>
@@ -152,7 +152,7 @@ export class LexicalScope {
 
   /**
    * Allocates an unnamed local slot in this boundary without binding any name
-   * in scope (used for a typed placeholder argument whose value is checked
+   * in scope (used for a guarded placeholder argument whose value is checked
    * on entry but never readable by the body).
    *
    * @returns {number} The allocated local slot index.
@@ -196,7 +196,7 @@ export class LexicalScope {
       mutable:      false,
       isLet:        false,
       opt:          false,
-      typed:        false,
+      guarded:      false,
       mayBePending: false,
       value,
       promotables:  null
@@ -209,7 +209,7 @@ export class LexicalScope {
    *
    * @param {string} name The name.
    * @param {{ cell?: boolean, mutable?: boolean, isLet?: boolean,
-   *   opt?: boolean, typed?: boolean, mayBePending?: boolean }} [options]
+   *   opt?: boolean, guarded?: boolean, mayBePending?: boolean }} [options]
    *   Storage and mutability properties.
    * @returns {number} The allocated local slot index.
    */
@@ -227,14 +227,14 @@ export class LexicalScope {
    *
    * @param {string} name The name.
    * @param {{ cell?: boolean, mutable?: boolean, isLet?: boolean,
-   *   opt?: boolean, typed?: boolean, mayBePending?: boolean }} [options]
+   *   opt?: boolean, guarded?: boolean, mayBePending?: boolean }} [options]
    *   Storage and mutability properties.
    * @returns {SlotRef} The declared local binding's slot descriptor.
    */
   declareLocalRef(name, options = {}) {
     const {
       cell = false, mutable = false, isLet = false, opt = false,
-      typed = false, mayBePending = false
+      guarded = false, mayBePending = false
     } = options;
     const slot = this.#nextSlot++;
 
@@ -248,7 +248,7 @@ export class LexicalScope {
       mutable,
       isLet,
       opt,
-      typed,
+      guarded,
       mayBePending,
       value:        null,
       promotables:  (mutable && !cell) ? [] : null
@@ -297,9 +297,8 @@ export class LexicalScope {
   /**
    * Resolves `name` in the scope enclosing this closure boundary (bypassing
    * this boundary's own locals and lazy self-name), recording a flat capture
-   * in this boundary if needed. Used for argument type annotations, which
-   * resolve in the scope around the function rather than among its declared
-   * arguments.
+   * in this boundary if needed. Used for argument guards, which resolve in the
+   * scope around the function rather than among its declared arguments.
    *
    * @param {string} name The name.
    * @returns {SlotRef} How to access the binding at run time from this
@@ -348,7 +347,7 @@ export class LexicalScope {
             mutable:      true,
             isLet:        local.isLet,
             opt:          local.opt,
-            typed:        local.typed,
+            guarded:      local.guarded,
             mayBePending: local.mayBePending,
             value:        null,
             promotables:  null
@@ -381,7 +380,7 @@ export class LexicalScope {
         mutable:      false,
         isLet:        false,
         opt:          false,
-        typed:        false,
+        guarded:      false,
         mayBePending: false,
         value:        null,
         promotables:  null
@@ -444,7 +443,7 @@ export class LexicalScope {
       mutable:      outer.mutable,
       isLet:        outer.isLet,
       opt:          outer.opt,
-      typed:        outer.typed,
+      guarded:      outer.guarded,
       mayBePending: outer.mayBePending,
       value:        null,
       promotables:  null
@@ -476,7 +475,7 @@ export class LexicalScope {
       mutable:      true,
       isLet:        false,
       opt:          true,
-      typed:        false,
+      guarded:      false,
       mayBePending: false,
       value:        null,
       promotables:  null

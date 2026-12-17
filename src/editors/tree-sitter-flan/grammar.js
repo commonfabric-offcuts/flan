@@ -198,7 +198,7 @@ module.exports = grammar({
           field('kind', 'const'),
           optional(field('optional', $.optional_marker)),
           field('name', $._name),
-          optional(field('type', $.type_annotation)),
+          optional(field('guard', $.guard_annotation)),
           '=',
           field('value', $._expression),
         ),
@@ -206,7 +206,7 @@ module.exports = grammar({
           field('kind', 'let'),
           optional(field('optional', $.optional_marker)),
           field('name', $._name),
-          optional(field('type', $.type_annotation)),
+          optional(field('guard', $.guard_annotation)),
           optional(seq(
             '=',
             field('value', $._expression),
@@ -239,7 +239,7 @@ module.exports = grammar({
       'fn',
       field('name', $._name),
       field('args', $.arg_decls),
-      optional(field('result_type', $.result_type_annotation)),
+      optional(field('result_guard', $.result_guard_annotation)),
       choice(
         field('body', $.block),
         seq('=>', field('body', $.result)),
@@ -323,7 +323,7 @@ module.exports = grammar({
       field('kind', choice('const', 'let')),
       optional(field('optional', $.optional_marker)),
       field('name', $._name),
-      optional(field('type', $.type_annotation)),
+      optional(field('guard', $.guard_annotation)),
       optional(seq('=', field('value', $._expression))),
       $._semicolon,
     ),
@@ -344,7 +344,7 @@ module.exports = grammar({
       'public',
       field('name', $.member_name),
       field('args', $.arg_decls),
-      optional(field('result_type', $.result_type_annotation)),
+      optional(field('result_guard', $.result_guard_annotation)),
       choice(
         field('body', $.block),
         seq('=>', field('body', $.result)),
@@ -358,7 +358,7 @@ module.exports = grammar({
       'fn',
       field('name', $._name),
       field('args', $.arg_decls),
-      optional(field('result_type', $.result_type_annotation)),
+      optional(field('result_guard', $.result_guard_annotation)),
       choice(
         field('body', $.block),
         seq('=>', field('body', $.result)),
@@ -405,12 +405,12 @@ module.exports = grammar({
         optional('unused'),
         optional(field('optional', $.optional_marker)),
         field('name', $._name),
-        optional(field('type', $.type_annotation)),
+        optional(field('guard', $.guard_annotation)),
       ),
       seq(
         optional(field('optional', $.optional_marker)),
         field('name', $.placeholder),
-        optional(field('type', $.type_annotation)),
+        optional(field('guard', $.guard_annotation)),
       ),
     ),
 
@@ -419,12 +419,12 @@ module.exports = grammar({
         optional('unused'),
         '...',
         field('name', $._name),
-        optional(field('type', $.type_annotation)),
+        optional(field('guard', $.guard_annotation)),
       ),
       seq(
         '...',
         field('name', $.placeholder),
-        optional(field('type', $.type_annotation)),
+        optional(field('guard', $.guard_annotation)),
       ),
     ),
 
@@ -435,21 +435,21 @@ module.exports = grammar({
         ':',
         optional(field('optional', $.optional_marker)),
         field('name', $._name),
-        optional(field('type', $.type_annotation)),
+        optional(field('guard', $.guard_annotation)),
       ),
       seq(
         field('keyword', $.member_name),
         ':',
         optional(field('optional', $.optional_marker)),
         field('name', $.placeholder),
-        optional(field('type', $.type_annotation)),
+        optional(field('guard', $.guard_annotation)),
       ),
       prec(1, seq(
         optional('unused'),
         ':',
         optional(field('optional', $.optional_marker)),
         field('name', $._name),
-        optional(field('type', $.type_annotation)),
+        optional(field('guard', $.guard_annotation)),
       )),
     ),
 
@@ -459,27 +459,27 @@ module.exports = grammar({
         '...',
         ':',
         field('name', $._name),
-        optional(field('type', $.type_annotation)),
+        optional(field('guard', $.guard_annotation)),
       ),
       seq(
         '...',
         ':',
         field('name', $.placeholder),
-        optional(field('type', $.type_annotation)),
+        optional(field('guard', $.guard_annotation)),
       ),
     ),
 
-    type_annotation: $ => seq(
+    guard_annotation: $ => seq(
       '::',
-      field('type', $._name),
+      field('guard', $._name),
     ),
 
-    result_type_annotation: $ => seq(
+    result_guard_annotation: $ => seq(
       '::',
-      field('type', choice($._name, $.void_type)),
+      field('guard', choice($._name, $.void_guard)),
     ),
 
-    void_type: _ => 'void',
+    void_guard: _ => 'void',
 
     placeholder: _ => '-',
 
@@ -546,7 +546,7 @@ module.exports = grammar({
       'fn',
       optional(field('name', $._name)),
       field('args', $.arg_decls),
-      optional(field('result_type', $.result_type_annotation)),
+      optional(field('result_guard', $.result_guard_annotation)),
       choice(
         field('body', $.block),
         seq('=>', field('body', $.result)),

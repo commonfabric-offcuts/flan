@@ -178,8 +178,8 @@ export class UnusedBindings {
         }
 
         for (const [i, v] of node.vars.entries()) {
-          if (v.type !== null) {
-            walk(v.type, 'vars', i, 'type');
+          if (v.guard !== null) {
+            walk(v.guard, 'vars', i, 'guard');
           }
           walk(v.expr, 'vars', i, 'expr');
           this.#declare(v.name, 'variable', v.unused,
@@ -288,8 +288,8 @@ export class UnusedBindings {
       }
 
       case 'varDef': {
-        if (node.type !== null) {
-          walk(node.type, 'type');
+        if (node.guard !== null) {
+          walk(node.guard, 'guard');
         }
         walk(node.expr, 'expr');
         break;
@@ -319,8 +319,8 @@ export class UnusedBindings {
       }
 
       case 'arg': {
-        if (node.type !== null) {
-          walk(node.type, 'type');
+        if (node.guard !== null) {
+          walk(node.guard, 'guard');
         }
         break;
       }
@@ -329,7 +329,7 @@ export class UnusedBindings {
       case 'intrinsics':
       case 'literal':
       case 'super':
-      case 'voidType': {
+      case 'voidGuard': {
         break;
       }
 
@@ -428,17 +428,17 @@ export class UnusedBindings {
   #walkFunction(node, path, outerSpan, argsCount) {
     const span = node.span ?? outerSpan;
 
-    // Each argument's type annotation and the result type resolve in the
-    // scope around the function, so they read bindings from that scope, not
-    // its declared arguments or a function expression's own name.
+    // Each argument's guard and the result guard resolve in the scope around
+    // the function, so they read bindings from that scope, not its declared
+    // arguments or a function expression's own name.
     for (const [i, a] of node.args.entries()) {
-      if (a.type !== null) {
-        this.#walk(a.type, [...path, 'args', i, 'type'], a.span ?? span);
+      if (a.guard !== null) {
+        this.#walk(a.guard, [...path, 'args', i, 'guard'], a.span ?? span);
       }
     }
 
-    if (node.resultType !== null) {
-      this.#walk(node.resultType, [...path, 'resultType'], span);
+    if (node.resultGuard !== null) {
+      this.#walk(node.resultGuard, [...path, 'resultGuard'], span);
     }
 
     this.#scopes.push(new Map());
@@ -512,15 +512,16 @@ export class UnusedBindings {
     this.#classes.push({ ownName: node.ownName, statics });
 
     for (const [i, v] of node.instanceVars.entries()) {
-      if (v.type !== null) {
-        this.#walk(v.type, [...path, 'instanceVars', i, 'type'],
+      if (v.guard !== null) {
+        this.#walk(v.guard, [...path, 'instanceVars', i, 'guard'],
           v.span ?? span);
       }
     }
 
     for (const [i, v] of node.staticVars.entries()) {
-      if (v.type !== null) {
-        this.#walk(v.type, [...path, 'staticVars', i, 'type'], v.span ?? span);
+      if (v.guard !== null) {
+        this.#walk(v.guard, [...path, 'staticVars', i, 'guard'],
+          v.span ?? span);
       }
     }
 

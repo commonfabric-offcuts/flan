@@ -23,13 +23,13 @@ import { ClassRefs } from '#x/ClassRefs';
  */
 
 /**
- * @typedef {{ assigned: Set<string>, maybe: Set<string>, typed: Set<string>,
+ * @typedef {{ assigned: Set<string>, maybe: Set<string>, guarded: Set<string>,
  *   done: boolean }} AssignState
  * What a constructor (or the static constructor) has assigned at a point in
  * it: the instance (or static) variables assigned on every path to the
- * point; those assigned on some path; those typed variables whose type
- * annotation has already been evaluated; and whether no path reaches the point
- * (every one has thrown).
+ * point; those assigned on some path; those guarded variables whose guard has
+ * already been evaluated; and whether no path reaches the point (every one
+ * has thrown).
  */
 
 /**
@@ -384,12 +384,12 @@ export class ClassChecks {
       }
     }
 
-    const memberTypeFound =
-      ClassChecks.#checkInstanceFnTypes(node, path, ivars, helpers)
-      ?? ClassChecks.#checkStaticHelperFnTypes(node, path);
+    const memberGuardFound =
+      ClassChecks.#checkInstanceFnGuards(node, path, ivars, helpers)
+      ?? ClassChecks.#checkStaticHelperFnGuards(node, path);
 
-    if (memberTypeFound !== null) {
-      return memberTypeFound;
+    if (memberGuardFound !== null) {
+      return memberGuardFound;
     }
 
     return ClassChecks.#checkConstructor(node, path, ivars, helpers)
@@ -518,50 +518,50 @@ export class ClassChecks {
         + 'outside the class\'s static code.');
     }
 
-    const checkVarTypes = (/** @type {ReadonlyArray<ClassVar>} */ vars,
+    const checkVarGuards = (/** @type {ReadonlyArray<ClassVar>} */ vars,
         /** @type {'instanceVars'|'staticVars'} */ field,
         /** @type {boolean} */ isStatic) => {
       const others = isStatic ? ofObjects : ofClass;
       const side   = isStatic ? 'static' : 'instance';
 
       for (const [i, v] of vars.entries()) {
-        if (v.type === null) {
+        if (v.guard === null) {
           continue;
         }
 
-        const typeName = v.type.name;
-        const typeAt   = AstWalk.step(path, field, i, 'type');
-        const where    = v.type.span ?? v.span;
+        const guardName = v.guard.name;
+        const guardAt   = AstWalk.step(path, field, i, 'guard');
+        const where     = v.guard.span ?? v.span;
 
-        if (others.has(typeName)) {
-          return problem(/** @type {string} */ (others.get(typeName)),
-            where, typeAt);
-        } else if (typeName === v.name) {
+        if (others.has(guardName)) {
+          return problem(/** @type {string} */ (others.get(guardName)),
+            where, guardAt);
+        } else if (guardName === v.name) {
           return problem(`Cannot use ${side} variable \`${v.name}\` before `
-            + 'it is assigned.', where, typeAt);
-        } else if (typeName === Class.KEYWORD) {
+            + 'it is assigned.', where, guardAt);
+        } else if (guardName === Class.KEYWORD) {
           return problem('Cannot use `class` except to begin a class '
-            + 'statement or `class.<name>`.', where, typeAt);
+            + 'statement or `class.<name>`.', where, guardAt);
         }
       }
 
       return null;
     };
 
-    const instTypeFound = checkVarTypes(node.instanceVars, 'instanceVars',
+    const instGuardFound = checkVarGuards(node.instanceVars, 'instanceVars',
       false);
 
-    if (instTypeFound !== null) {
-      return instTypeFound;
+    if (instGuardFound !== null) {
+      return instGuardFound;
     }
 
     for (const { part, at, isStatic } of ClassRefs.partsOf(node, path)) {
       if (part === node.staticConstructor) {
-        const staticTypeFound = checkVarTypes(node.staticVars, 'staticVars',
+        const staticGuardFound = checkVarGuards(node.staticVars, 'staticVars',
           true);
 
-        if (staticTypeFound !== null) {
-          return staticTypeFound;
+        if (staticGuardFound !== null) {
+          return staticGuardFound;
         }
       }
 
@@ -708,7 +708,7 @@ export class ClassChecks {
     const ctorPath     = AstWalk.step(path, 'instanceConstructor');
     /** @type {AssignState} */
     const state        = {
-      assigned: new Set(), maybe: new Set(), typed: new Set(), done: false
+      assigned: new Set(), maybe: new Set(), guarded: new Set(), done: false
     };
     const locals       = new Set();
     /** @type {AssignContext} */
@@ -718,15 +718,15 @@ export class ClassChecks {
     };
 
     for (const [i, a] of ctor.args.entries()) {
-      const { name, type } = a;
+      const { name, guard } = a;
 
-      if (type !== null) {
-        const typeFound = ClassChecks.#uses(type,
-          AstWalk.step(ctorPath, 'args', i, 'type'), state, argContext,
+      if (guard !== null) {
+        const guardFound = ClassChecks.#uses(guard,
+          AstWalk.step(ctorPath, 'args', i, 'guard'), state, argContext,
           a.span ?? ctor.span ?? node.span, true);
 
-        if (typeFound !== null) {
-          return typeFound;
+        if (guardFound !== null) {
+          return guardFound;
         }
       }
 
@@ -818,7 +818,7 @@ export class ClassChecks {
     const ctorPath = AstWalk.step(path, 'staticConstructor');
     /** @type {AssignState} */
     const state    = {
-      assigned: new Set(), maybe: new Set(), typed: new Set(), done: false
+      assigned: new Set(), maybe: new Set(), guarded: new Set(), done: false
     };
     /** @type {AssignContext} */
     const context  = {
@@ -863,10 +863,10 @@ export class ClassChecks {
 
   /**
    * Analyzes an instance or static constructor's body together with its
-   * members' `::` type annotations in text order: each member's type is
-   * checked where its declaration stands in the initializer phase (before its
-   * initializer, if it has one, and before the constructor body or static
-   * block), never shadowed by constructor arguments or locals.
+   * members' `::` guards in text order: each member's guard is checked where
+   * its declaration stands in the initializer phase (before its initializer,
+   * if it has one, and before the constructor body or static block), never
+   * shadowed by constructor arguments or locals.
    *
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path The class's path, or `null`.
@@ -885,15 +885,15 @@ export class ClassChecks {
     const here     = ctor.span ?? node.span;
 
     const { isStatic, ivars } = context;
-    const hasVarTypes         = vars.some((v) => (v.type !== null));
-    const hasStaticFnTypes    = isStatic
-      && ClassChecks.#hasStaticMemberFnTypes(node, context);
+    const hasVarGuards        = vars.some((v) => (v.guard !== null));
+    const hasStaticFnGuards   = isStatic
+      && ClassChecks.#hasStaticMemberFnGuards(node, context);
 
-    if (!hasVarTypes && !hasStaticFnTypes) {
+    if (!hasVarGuards && !hasStaticFnGuards) {
       return ClassChecks.#analyze(expr, exprPath, state, context, here);
     }
 
-    const typeContext         = { ...context, shadow: new Set() };
+    const guardContext        = { ...context, shadow: new Set() };
     const ctorArgNames        = isStatic
       ? null
       : new Set(ctor.args.flatMap((a) => (a.name === null) ? [] : [a.name]));
@@ -901,22 +901,22 @@ export class ClassChecks {
 
     if (!hasInitPhase) {
       for (const [i, v] of vars.entries()) {
-        if (v.type !== null) {
-          const found = ClassChecks.#uses(v.type,
-            AstWalk.step(path, field, i, 'type'), state, typeContext,
-            v.type.span ?? v.span ?? here, true);
+        if (v.guard !== null) {
+          const found = ClassChecks.#uses(v.guard,
+            AstWalk.step(path, field, i, 'guard'), state, guardContext,
+            v.guard.span ?? v.span ?? here, true);
 
           if (found !== null) {
             return found;
           }
 
-          state.typed.add(v.name);
+          state.guarded.add(v.name);
         }
       }
 
-      if (hasStaticFnTypes) {
-        const found = ClassChecks.#checkStaticMemberFnTypes(node, path, state,
-          typeContext, here);
+      if (hasStaticFnGuards) {
+        const found = ClassChecks.#checkStaticMemberFnGuards(node, path, state,
+          guardContext, here);
 
         if (found !== null) {
           return found;
@@ -944,16 +944,16 @@ export class ClassChecks {
     }
 
     for (const [i, v] of vars.entries()) {
-      if (v.type !== null) {
-        const found = ClassChecks.#uses(v.type,
-          AstWalk.step(path, field, i, 'type'), state, typeContext,
-          v.type.span ?? v.span ?? here, true);
+      if (v.guard !== null) {
+        const found = ClassChecks.#uses(v.guard,
+          AstWalk.step(path, field, i, 'guard'), state, guardContext,
+          v.guard.span ?? v.span ?? here, true);
 
         if (found !== null) {
           return found;
         }
 
-        state.typed.add(v.name);
+        state.guarded.add(v.name);
       }
 
       if ((idx < stmts.length) && (stmts[idx].name === v.name)) {
@@ -979,9 +979,9 @@ export class ClassChecks {
       idx++;
     }
 
-    if (hasStaticFnTypes) {
-      const found = ClassChecks.#checkStaticMemberFnTypes(node, path, state,
-        typeContext, here);
+    if (hasStaticFnGuards) {
+      const found = ClassChecks.#checkStaticMemberFnGuards(node, path, state,
+        guardContext, here);
 
       if (found !== null) {
         return found;
@@ -995,8 +995,8 @@ export class ClassChecks {
   }
 
   /**
-   * Visits each named type annotation (`VarRef`) on a function's arguments (in
-   * declaration order) and result type, returning the first non-null result.
+   * Visits each named guard (`VarRef`) on a function's arguments (in
+   * declaration order) and result guard, returning the first non-null result.
    *
    * @param {FlanFunction} fn The function.
    * @param {?ReadonlyArray<string|number>} fnPath Its path, or `null`.
@@ -1005,12 +1005,12 @@ export class ClassChecks {
    * @param {?FlanSpan} here Nearest enclosing span.
    * @returns {?ClassProblem} First problem found, or `null`.
    */
-  static #visitFunctionTypes(fn, fnPath, visit, here) {
+  static #visitFunctionGuards(fn, fnPath, visit, here) {
     const fnSpan = fn.span ?? here;
 
     for (const [i, a] of fn.args.entries()) {
-      if (a.type !== null) {
-        const found = visit(a.type, AstWalk.step(fnPath, 'args', i, 'type'),
+      if (a.guard !== null) {
+        const found = visit(a.guard, AstWalk.step(fnPath, 'args', i, 'guard'),
           a.span ?? fnSpan);
 
         if (found !== null) {
@@ -1019,8 +1019,9 @@ export class ClassChecks {
       }
     }
 
-    if ((fn.resultType !== null) && (fn.resultType.kind === 'varRef')) {
-      return visit(fn.resultType, AstWalk.step(fnPath, 'resultType'), fnSpan);
+    if ((fn.resultGuard !== null) && (fn.resultGuard.kind === 'varRef')) {
+      return visit(fn.resultGuard, AstWalk.step(fnPath, 'resultGuard'),
+        fnSpan);
     }
 
     return null;
@@ -1029,8 +1030,8 @@ export class ClassChecks {
   /**
    * Rejects instance member names (instance variables, member classes, and
    * helper functions) in instance methods' and helper functions' argument and
-   * result types, since those types are evaluated when the class (or its run)
-   * settles rather than per object.
+   * result guards, since those guards are evaluated when the class (or its
+   * run) settles rather than per object.
    *
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null`.
@@ -1040,7 +1041,7 @@ export class ClassChecks {
    *   classes.
    * @returns {?ClassProblem} First problem found, or `null`.
    */
-  static #checkInstanceFnTypes(node, path, ivars, helpers) {
+  static #checkInstanceFnGuards(node, path, ivars, helpers) {
     /** @type {Array<[string, ReadonlyArray<FlanFunction>, string]>} */
     const groups = [
       ['instanceMethods', node.instanceMethods, 'a method\'s'],
@@ -1050,7 +1051,7 @@ export class ClassChecks {
     for (const [field, list, owner] of groups) {
       for (const [i, fn] of list.entries()) {
         const fnPath = AstWalk.step(path, field, i);
-        const found  = ClassChecks.#visitFunctionTypes(fn, fnPath,
+        const found  = ClassChecks.#visitFunctionGuards(fn, fnPath,
           (ref, refPath, fallbackSpan) => {
             const name = ref.name;
 
@@ -1060,14 +1061,14 @@ export class ClassChecks {
                 : 'instance variable';
 
               return {
-                message: `Cannot use ${what} \`${name}\` in ${owner} type.`,
+                message: `Cannot use ${what} \`${name}\` in ${owner} guard.`,
                 span:    ref.span ?? fallbackSpan,
                 path:    refPath
               };
             } else if (helpers.has(name)) {
               return {
                 message: `Cannot use helper function \`${name}\` in `
-                  + `${owner} type.`,
+                  + `${owner} guard.`,
                 span: ref.span ?? fallbackSpan,
                 path: refPath
               };
@@ -1087,14 +1088,14 @@ export class ClassChecks {
 
   /**
    * Rejects static helper function names in static methods' and static helper
-   * functions' argument and result types (only static `const` variables and
+   * functions' argument and result guards (only static `const` variables and
    * static member classes may be named there).
    *
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null`.
    * @returns {?ClassProblem} First problem found, or `null`.
    */
-  static #checkStaticHelperFnTypes(node, path) {
+  static #checkStaticHelperFnGuards(node, path) {
     if (node.staticFuncs.length === 0) {
       return null;
     }
@@ -1110,11 +1111,11 @@ export class ClassChecks {
     for (const [field, list, owner] of groups) {
       for (const [i, fn] of list.entries()) {
         const fnPath = AstWalk.step(path, field, i);
-        const found  = ClassChecks.#visitFunctionTypes(fn, fnPath,
+        const found  = ClassChecks.#visitFunctionGuards(fn, fnPath,
           (ref, refPath, fallbackSpan) => (staticFuncs.has(ref.name)
             ? {
               message: `Cannot use static helper function \`${ref.name}\` in `
-                + `${owner} type.`,
+                + `${owner} guard.`,
               span: ref.span ?? fallbackSpan,
               path: refPath
             }
@@ -1130,26 +1131,26 @@ export class ClassChecks {
   }
 
   /**
-   * Tells whether any static method or static helper function has a type
-   * annotation naming a static variable or static member class of this class.
+   * Tells whether any static method or static helper function has a guard
+   * naming a static variable or static member class of this class.
    *
    * @param {Class} node The class statement.
    * @param {AssignContext} context The static analysis context.
-   * @returns {boolean} Whether any such annotation exists.
+   * @returns {boolean} Whether any such guard exists.
    */
-  static #hasStaticMemberFnTypes(node, context) {
+  static #hasStaticMemberFnGuards(node, context) {
     const { ivars } = context;
 
     for (const list of [node.staticMethods, node.staticFuncs]) {
       for (const fn of list) {
         for (const a of fn.args) {
-          if ((a.type !== null) && ivars.has(a.type.name)) {
+          if ((a.guard !== null) && ivars.has(a.guard.name)) {
             return true;
           }
         }
 
-        if ((fn.resultType !== null) && (fn.resultType.kind === 'varRef')
-            && ivars.has(fn.resultType.name)) {
+        if ((fn.resultGuard !== null) && (fn.resultGuard.kind === 'varRef')
+            && ivars.has(fn.resultGuard.name)) {
           return true;
         }
       }
@@ -1159,18 +1160,18 @@ export class ClassChecks {
   }
 
   /**
-   * Checks static-member-scoped type annotations on static methods and static
-   * helper functions against the static assignment state at the end of the
-   * static declaration phase (just before the static block).
+   * Checks static-member-scoped guards on static methods and static helper
+   * functions against the static assignment state at the end of the static
+   * declaration phase (just before the static block).
    *
    * @param {Class} node The class statement.
    * @param {?ReadonlyArray<string|number>} path Its path, or `null`.
    * @param {AssignState} state Assigned static variables so far.
-   * @param {AssignContext} context The static type-check context.
+   * @param {AssignContext} context The static guard-check context.
    * @param {?FlanSpan} here Nearest enclosing span.
    * @returns {?ClassProblem} First problem found, or `null`.
    */
-  static #checkStaticMemberFnTypes(node, path, state, context, here) {
+  static #checkStaticMemberFnGuards(node, path, state, context, here) {
     const { ivars } = context;
     /** @type {Array<[string, ReadonlyArray<FlanFunction>]>} */
     const groups    = [
@@ -1181,7 +1182,7 @@ export class ClassChecks {
     for (const [field, list] of groups) {
       for (const [i, fn] of list.entries()) {
         const fnPath = AstWalk.step(path, field, i);
-        const found  = ClassChecks.#visitFunctionTypes(fn, fnPath,
+        const found  = ClassChecks.#visitFunctionGuards(fn, fnPath,
           (ref, refPath, fallbackSpan) => {
             const name = ref.name;
 
@@ -1265,10 +1266,10 @@ export class ClassChecks {
           ...declared]) };
 
         for (const [i, v] of node.vars.entries()) {
-          const found = ((v.type === null)
+          const found = ((v.guard === null)
             ? null
-            : ClassChecks.#uses(v.type,
-              AstWalk.step(path, 'vars', i, 'type'), state, inner, here,
+            : ClassChecks.#uses(v.guard,
+              AstWalk.step(path, 'vars', i, 'guard'), state, inner, here,
               true))
             ?? ClassChecks.#uses(v.expr,
               AstWalk.step(path, 'vars', i, 'expr'), state, inner, here, true);
@@ -1506,15 +1507,15 @@ export class ClassChecks {
         .map((/** @type {*} */ v) =>
           /** @type {[string, string]} */ ([v.name, 'static member class']))
     ]);
-    // The member class's own constructor, method, and helper types run as
+    // The member class's own constructor, method, and helper guards run as
     // the member class is made (after its own name is bound, before its
     // static initialization).
-    const clsTypeCtx = {
+    const clsGuardCtx = {
       ...context,
       making: name,
       shadow: new Set([...context.shadow, cls.ownName])
     };
-    const clsStaticTypeCtx = {
+    const clsStaticGuardCtx = {
       ...context,
       making:  name,
       helpers: new Map([...context.helpers, ...own]),
@@ -1526,42 +1527,42 @@ export class ClassChecks {
       {
         fn:     cls.instanceConstructor,
         fnPath: AstWalk.step(clsPath, 'instanceConstructor'),
-        ctx:    clsTypeCtx
+        ctx:    clsGuardCtx
       },
       ...cls.instanceMethods.map((/** @type {*} */ fn,
           /** @type {number} */ i) => ({
         fn,
         fnPath: AstWalk.step(clsPath, 'instanceMethods', i),
-        ctx:    clsTypeCtx
+        ctx:    clsGuardCtx
       })),
       ...cls.instanceFuncs.map((/** @type {*} */ fn,
           /** @type {number} */ i) => ({
         fn,
         fnPath: AstWalk.step(clsPath, 'instanceFuncs', i),
-        ctx:    clsTypeCtx
+        ctx:    clsGuardCtx
       })),
       ...cls.staticMethods.map((/** @type {*} */ fn,
           /** @type {number} */ i) => ({
         fn,
         fnPath: AstWalk.step(clsPath, 'staticMethods', i),
-        ctx:    clsStaticTypeCtx
+        ctx:    clsStaticGuardCtx
       })),
       ...cls.staticFuncs.map((/** @type {*} */ fn,
           /** @type {number} */ i) => ({
         fn,
         fnPath: AstWalk.step(clsPath, 'staticFuncs', i),
-        ctx:    clsStaticTypeCtx
+        ctx:    clsStaticGuardCtx
       }))
     ];
 
     for (const { fn, fnPath, ctx } of memberFnChecks) {
-      const typeFound = ClassChecks.#visitFunctionTypes(fn, fnPath,
+      const guardFound = ClassChecks.#visitFunctionGuards(fn, fnPath,
         (ref, refPath, fallbackSpan) =>
           ClassChecks.#uses(ref, refPath, state, ctx,
             ref.span ?? fallbackSpan, true), here);
 
-      if (typeFound !== null) {
-        return typeFound;
+      if (guardFound !== null) {
+        return guardFound;
       }
     }
 
@@ -1573,13 +1574,13 @@ export class ClassChecks {
         ...cls.staticVars.map((/** @type {*} */ v) => v.name)])
     };
     for (const [i, v] of cls.staticVars.entries()) {
-      if (v.type !== null) {
-        const typeFound = ClassChecks.#uses(v.type,
-          AstWalk.step(clsPath, 'staticVars', i, 'type'), state, inner,
-          v.type.span ?? v.span ?? here, true);
+      if (v.guard !== null) {
+        const guardFound = ClassChecks.#uses(v.guard,
+          AstWalk.step(clsPath, 'staticVars', i, 'guard'), state, inner,
+          v.guard.span ?? v.span ?? here, true);
 
-        if (typeFound !== null) {
-          return typeFound;
+        if (guardFound !== null) {
+          return guardFound;
         }
       }
     }
@@ -1674,8 +1675,8 @@ export class ClassChecks {
         if ((n.kind === 'varSet') && noAssigning && ivars.has(n.name)
             && !shadow.has(n.name)
             && !(ivars.get(n.name).mutable && state.assigned.has(n.name)
-              && ((ivars.get(n.name).type === null)
-                || state.typed.has(n.name)))) {
+              && ((ivars.get(n.name).guard === null)
+                || state.guarded.has(n.name)))) {
           // A `let` once assigned (on every path so far) may be assigned
           // again anywhere; any first assignment is a statement's.
           return {
@@ -1794,9 +1795,9 @@ export class ClassChecks {
     return {
       assigned: new Set(state.assigned),
       maybe:    new Set(state.maybe),
-      // Types are checked linearly in the declaration phase before any `if`,
-      // so `typed` never diverges across branches and can be shared.
-      typed:    state.typed,
+      // Guards are checked linearly in the declaration phase before any `if`,
+      // so `guarded` never diverges across branches and can be shared.
+      guarded:  state.guarded,
       done:     state.done
     };
   }

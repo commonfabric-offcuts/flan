@@ -1,6 +1,6 @@
 #
-# `::` type annotations on `const` declarations: `const <name> :: <Type> = <expr>`
-# checks the expression's value with `<Type>.assertAccepts(value)` before
+# `::` guards on `const` declarations: `const <name> :: <Guard> = <expr>`
+# checks the expression's value with `<Guard>.assertAccepts(value)` before
 # binding the name.
 #
 
@@ -83,7 +83,7 @@ $ flan --eval 'const from = Int; const x :: from = 3; const y :: #ident("Int") =
 
 #
 # Runtime failures: class fast path, `const ?x` with bad value, `unused const`
-# still checked, user-defined predicate, non-predicate, `void` predicate.
+# still checked, user-defined guard, non-guard, `void` guard.
 #
 
 $ flan --eval 'const x :: Int = "no"; => x'
@@ -121,7 +121,7 @@ class Pos {
     if (x <= 0) {
       throw #core.problem.NotAccepted@1 {
         className: x.class.name,
-        predicate: @Pos
+        guard: @Pos
       }
     }
   }
@@ -142,7 +142,7 @@ class Pos {
     if (x <= 0) {
       throw #core.problem.NotAccepted@1 {
         className: x.class.name,
-        predicate: @Pos
+        guard: @Pos
       }
     }
   }
@@ -174,32 +174,32 @@ program:1:29: Cannot use an expression which produces `void` as the receiver of 
 exit 1
 
 #
-# Scope: outer `T`, `let` type binding rejected at translation time,
+# Scope: outer `G`, `let` guard binding rejected at translation time,
 # declared name itself rejected (same error as using it in its initializer).
 #
 
-$ flan --eval 'const T = Int; => { const x :: T = 8; => x }'
+$ flan --eval 'const G = Int; => { const x :: G = 8; => x }'
 8
 --
 
-$ flan --eval 'let T = Int; T = String; const x :: T = "ok"; => x'
+$ flan --eval 'let G = Int; G = String; const x :: G = "ok"; => x'
 --
 stderr:
-program:1:37: Cannot use `T` as a type: it is a `let` variable.
+program:1:37: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 
-$ flan --eval 'let T = Int; fn flip() { T = String; => 1 }; const x :: T = flip(); => x'
+$ flan --eval 'let G = Int; fn flip() { G = String; => 1 }; const x :: G = flip(); => x'
 --
 stderr:
-program:1:57: Cannot use `T` as a type: it is a `let` variable.
+program:1:57: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 
-$ flan --eval 'const T :: T = 1; => T'
+$ flan --eval 'const G :: G = 1; => G'
 --
 stderr:
-program:1:12: Cannot use `T` in its own declaration.
+program:1:12: Cannot use `G` in its own declaration.
 --
 exit 1
 
@@ -210,10 +210,10 @@ program:1:19: Cannot use `Int` in its own declaration.
 --
 exit 1
 
-$ flan --eval 'const T = Int; => { const T :: T = 1; => T }'
+$ flan --eval 'const G = Int; => { const G :: G = 1; => G }'
 --
 stderr:
-program:1:32: Cannot use `T` in its own declaration.
+program:1:32: Cannot use `G` in its own declaration.
 --
 exit 1
 
@@ -224,14 +224,14 @@ exit 1
 $ flan --eval 'const x :: void = 1; => x'
 --
 stderr:
-program:1:12: Cannot use `void` as a declaration type.
+program:1:12: Cannot use `void` as a declaration guard.
 --
 exit 1
 
 $ flan --eval 'const ?x :: void = void; => x?'
 --
 stderr:
-program:1:13: Cannot use `void` as a declaration type.
+program:1:13: Cannot use `void` as a declaration guard.
 --
 exit 1
 
@@ -270,17 +270,17 @@ $ flan --debug-ast --eval 'const x :: Int = 1; => x'
           },
           value: 1
         },
-        name: @x,
-        span: {
-          length: 18,
-          start: 0
-        },
-        type: #core.flan.ast.VarRef@1 {
+        guard: #core.flan.ast.VarRef@1 {
           name: @Int,
           span: {
             length: 3,
             start: 11
           }
+        },
+        name: @x,
+        span: {
+          length: 18,
+          start: 0
         }
       }
     ]
@@ -304,44 +304,44 @@ $ flan --debug-ast --eval 'const x :: Int = 1; => x'
 }
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 7 } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 7 } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
 7
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @a, type: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [] }, exports: [@a] }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @a, guard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [] }, exports: [@a] }'
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @a, type: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: "no" } }], statements: [] }, exports: [@a] }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @a, guard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: "no" } }], statements: [] }, exports: [@a] }'
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: "no" } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: "no" } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.Literal@1 { value: 1 }, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, guard: #core.flan.ast.Literal@1 { value: 1 }, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
 --
 stderr:
-program: At `body.vars[0].type`: Expected a `VarRef`; got a `Literal`.
+program: At `body.vars[0].guard`: Expected a `VarRef`; got a `Literal`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.VoidType@1 {}, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, guard: #core.flan.ast.VoidGuard@1 {}, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @x } } }'
 --
 stderr:
-program: At `body.vars[0].type`: Expected a `VarRef`; got a `VoidType`.
+program: At `body.vars[0].guard`: Expected a `VarRef`; got a `VoidGuard`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @T, type: #core.flan.ast.VarRef@1 { name: @T }, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @T } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @G, guard: #core.flan.ast.VarRef@1 { name: @G }, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @G } } }'
 --
 stderr:
-program: At `body.vars[0].type`: Cannot use `T` in its own declaration.
+program: At `body.vars[0].guard`: Cannot use `G` in its own declaration.
 --
 exit 1

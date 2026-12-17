@@ -23,7 +23,7 @@ import { LexicalScope } from '#p/LexicalScope';
 import { LiteralExec } from '#p/LiteralExec';
 import { LocalBreakExec } from '#p/LocalBreakExec';
 import { LoopExec } from '#p/LoopExec';
-import { MemberTypeExec } from '#p/MemberTypeExec';
+import { MemberGuardExec } from '#p/MemberGuardExec';
 import { MessageExec } from '#p/MessageExec';
 import { SendExec } from '#p/SendExec';
 import { SuperConstructExec } from '#p/SuperConstructExec';
@@ -132,19 +132,19 @@ export class Translator {
   #memberSets = new WeakMap();
 
   /**
-   * @type {WeakMap<VarSet, { type: VarRef, varSpan: ?FlanSpan }>}
-   * Initializer assignments of typed `const` instance variables in a
-   * `SimpleConstructor`, each with the member's type reference and span.
+   * @type {WeakMap<VarSet, { guard: VarRef, varSpan: ?FlanSpan }>}
+   * Initializer assignments of guarded `const` instance variables in a
+   * `SimpleConstructor`, each with the member's guard reference and span.
    */
-  #simpleMemberTypes = new WeakMap();
+  #simpleMemberGuards = new WeakMap();
 
   /**
-   * @type {WeakMap<VarSet, { slot: number, typeSpan: ?FlanSpan }>}
-   * Assignments in a constructor body or static block targeting a typed
-   * `const` member whose type was pre-evaluated into a hidden local slot of
+   * @type {WeakMap<VarSet, { slot: number, guardSpan: ?FlanSpan }>}
+   * Assignments in a constructor body or static block targeting a guarded
+   * `const` member whose guard was pre-evaluated into a hidden local slot of
    * the constructor's frame.
    */
-  #memberTypeSlots = new WeakMap();
+  #memberGuardSlots = new WeakMap();
 
   /**
    * @type {WeakMap<object, 'static'|'instance'|'nested'>} The `StaticRef`s
@@ -551,42 +551,44 @@ export class Translator {
    * @param {?{ vars: ReadonlyArray<ClassVar>,
    *   ctorArgSpans: ?ReadonlyMap<string, ?FlanSpan>,
    *   path: ?string,
-   *   staticTypesSlot?: number,
-   *   staticMemberTypeRefs?: ReadonlyArray<{ ref: VarRef,
+   *   staticGuardsSlot?: number,
+   *   staticMemberGuardRefs?: ReadonlyArray<{ ref: VarRef,
    *     path: ?string }> }} [memberInit] For an instance or static constructor
-   *   with typed `const` members (or static-member-scoped method/helper
-   *   types), the metadata for text-order type evaluation and checking.
+   *   with guarded members (or static-member-scoped method/helper guards), the
+   *   metadata for text-order guard evaluation and checking.
    * @param {?{ classScope: LexicalScope,
    *   staticScope: ?LexicalScope,
-   *   staticMemberNames: ?Readonly<Set<string>> }} [typeEnv] When translating
+   *   staticMemberNames: ?Readonly<Set<string>> }} [guardEnv] When translating
    *   a class constructor, method, or helper function, the scopes in which
-   *   argument and result types resolve (outer/run types in `classScope`,
-   *   static-member types in `staticScope`). When `null`, types resolve in
+   *   argument and result guards resolve (outer/run guards in `classScope`,
+   *   static-member guards in `staticScope`). When `null`, guards resolve in
    *   `outerScope`.
    * @returns {FunctionExec} The translation.
    */
   #translateFunction(node, path, outerScope, bindSelf, memberInit = null,
-      typeEnv = null) {
+      guardEnv = null) {
     const span    = Translator.#spanOf(node, path);
     const inner   = span?.path ?? path;
     const fnScope = new LexicalScope(
       outerScope,
       (bindSelf && node.bindsOwnName) ? node.ownName : null);
 
-    const resolveFnType = (/** @type {VarRef} */ varRef) => {
-      if ((typeEnv !== null) && (typeEnv.staticMemberNames !== null)
-          && typeEnv.staticMemberNames.has(varRef.name)) {
+    const resolveFnGuard = (/** @type {VarRef} */ varRef) => {
+      if ((guardEnv !== null) && (guardEnv.staticMemberNames !== null)
+          && guardEnv.staticMemberNames.has(varRef.name)) {
         return {
-          type:        this.#translateTypeRef(varRef, inner,
-            /** @type {LexicalScope} */ (typeEnv.staticScope), false),
+          guard:       this.#translateGuardRef(varRef, inner,
+            /** @type {LexicalScope} */ (guardEnv.staticScope), false),
           deferStatic: true
         };
       }
 
-      const targetScope = (typeEnv === null) ? outerScope : typeEnv.classScope;
+      const targetScope = (guardEnv === null)
+        ? outerScope
+        : guardEnv.classScope;
 
       return {
-        type:        this.#translateTypeRef(varRef, inner, targetScope, false),
+        guard:       this.#translateGuardRef(varRef, inner, targetScope, false),
         deferStatic: false
       };
     };
@@ -604,7 +606,7 @@ export class Translator {
     const keywords           = [];
     let hasKeywordRest       = false;
     let keywordRestSlot      = -1;
-    /** @type {Array<import('#p/FunctionExec').ArgTypeCheck>} */
+    /** @type {Array<import('#p/FunctionExec').ArgGuardCheck>} */
     const argChecks          = [];
 
     for (const a of node.args) {
@@ -612,16 +614,16 @@ export class Translator {
 
       if (a.name !== null) {
         slot = fnScope.declareLocal(a.name);
-      } else if (a.type !== null) {
+      } else if (a.guard !== null) {
         slot = fnScope.allocateAnonymousSlot();
       }
 
-      if (a.type !== null) {
-        const resolved = resolveFnType(a.type);
+      if (a.guard !== null) {
+        const resolved = resolveFnGuard(a.guard);
 
         argChecks.push(resolved.deferStatic
-          ? { slot, type: resolved.type, deferStatic: true }
-          : { slot, type: resolved.type });
+          ? { slot, guard: resolved.guard, deferStatic: true }
+          : { slot, guard: resolved.guard });
       }
 
       switch (a.argKind) {
@@ -669,13 +671,13 @@ export class Translator {
       }
     }
 
-    let resultType        = null;
+    let resultGuard       = null;
     let resultDeferStatic = false;
 
-    if ((node.resultType !== null) && (node.resultType.kind === 'varRef')) {
-      const resolved = resolveFnType(node.resultType);
+    if ((node.resultGuard !== null) && (node.resultGuard.kind === 'varRef')) {
+      const resolved = resolveFnGuard(node.resultGuard);
 
-      resultType        = resolved.type;
+      resultGuard       = resolved.guard;
       resultDeferStatic = resolved.deferStatic;
     }
 
@@ -704,7 +706,7 @@ export class Translator {
       fnScope.selfCaptureSlot,
       node.resultOpt,
       (argChecks.length === 0) ? null : argChecks,
-      resultType,
+      resultGuard,
       resultDeferStatic);
   }
 
@@ -1074,17 +1076,17 @@ export class Translator {
     const names = new Set(node.instanceVars.map((v) => v.name));
     const ctor  = node.instanceConstructor;
 
-    const instanceTyped = new Map();
+    const instanceGuarded = new Map();
 
     for (const v of node.instanceVars) {
-      if (v.type !== null) {
-        instanceTyped.set(v.name,
-          { type: v.type, varSpan: Translator.#spanOf(v, path) });
+      if (v.guard !== null) {
+        instanceGuarded.set(v.name,
+          { guard: v.guard, varSpan: Translator.#spanOf(v, path) });
       }
     }
 
     const simple = Translator.#simpleConstructorElseNull(ctor, names,
-      instanceTyped);
+      instanceGuarded);
     const ctorArgSpans = new Map();
 
     for (const a of ctor.args) {
@@ -1130,7 +1132,7 @@ export class Translator {
       ? instanceScope.declareLocal(Class.SUPER_NAME)
       : -1;
     const vars = node.instanceVars.map((v) => {
-      const typedLet = Boolean(v.mutable && (v.type !== null));
+      const guardedLet = Boolean(v.mutable && (v.guard !== null));
 
       return {
         name:        v.name,
@@ -1138,40 +1140,40 @@ export class Translator {
           cell:    true,
           mutable: true,
           isLet:   Boolean(v.mutable),
-          opt:     typedLet ? Boolean(v.opt) : true,
-          typed:   typedLet
+          opt:     guardedLet ? Boolean(v.opt) : true,
+          guarded: guardedLet
         }),
         opt:         v.opt ?? false,
         memberClass: v.memberClass ?? false,
-        typed:       typedLet
+        guarded:     guardedLet
       };
     });
 
-    // Run `#translateTypeRef` up front solely for its preparation-time
-    // `MutableType` check (e.g., if the class is never instantiated or its
+    // Run `#translateGuardRef` up front solely for its preparation-time
+    // `MutableGuard` check (e.g., if the class is never instantiated or its
     // constructor throws unconditionally); the return value is discarded.
     for (const v of node.instanceVars) {
-      if (v.type !== null) {
-        this.#translateTypeRef(v.type, path, instanceScope, false);
+      if (v.guard !== null) {
+        this.#translateGuardRef(v.guard, path, instanceScope, false);
       }
     }
-    const instanceTypeEnv = {
+    const instanceGuardEnv = {
       classScope, staticScope: null, staticMemberNames: null
     };
     const helpers = this.#translateFuncs(node.instanceFuncs, span, path,
-      instanceScope, instanceTypeEnv);
+      instanceScope, instanceGuardEnv);
 
     let construct = null;
     /** @type {?SimpleConstructor} */
     let simpleExec = null;
 
     if (simple !== null) {
-      if (instanceTyped.size !== 0) {
+      if (instanceGuarded.size !== 0) {
         for (const st of simple.inits) {
-          const typed = instanceTyped.get(st.name);
+          const guarded = instanceGuarded.get(st.name);
 
-          if (typed !== undefined) {
-            this.#simpleMemberTypes.set(st, typed);
+          if (guarded !== undefined) {
+            this.#simpleMemberGuards.set(st, guarded);
           }
         }
       }
@@ -1187,17 +1189,17 @@ export class Translator {
         superSpan: Translator.#spanOf(simple.call, path)
       };
     } else {
-      const memberInit = (instanceTyped.size === 0)
+      const memberInit = (instanceGuarded.size === 0)
         ? null
         : { vars: node.instanceVars, ctorArgSpans, path };
 
       construct = this.#translateFunction(ctor, path, instanceScope, false,
-        memberInit, instanceTypeEnv);
+        memberInit, instanceGuardEnv);
     }
 
     const methods = node.instanceMethods.map((m) =>
       this.#translateFunction(m, path, instanceScope, false, null,
-        instanceTypeEnv));
+        instanceGuardEnv));
 
     let statics = null;
 
@@ -1208,7 +1210,7 @@ export class Translator {
         ? staticScope.declareLocal(Class.SUPER_NAME)
         : -1;
       const staticVars = node.staticVars.map((v) => {
-        const typedLet = Boolean(v.mutable && (v.type !== null));
+        const guardedLet = Boolean(v.mutable && (v.guard !== null));
 
         return {
           name:        v.name,
@@ -1216,68 +1218,68 @@ export class Translator {
             cell:    true,
             mutable: true,
             isLet:   Boolean(v.mutable),
-            opt:     typedLet ? Boolean(v.opt) : true,
-            typed:   typedLet
+            opt:     guardedLet ? Boolean(v.opt) : true,
+            guarded: guardedLet
           }),
           opt:         v.opt ?? false,
           memberClass: v.memberClass ?? false,
-          typed:       typedLet
+          guarded:     guardedLet
         };
       });
 
-      // Run `#translateTypeRef` up front solely for its preparation-time
-      // `MutableType` check; the return value is discarded.
+      // Run `#translateGuardRef` up front solely for its preparation-time
+      // `MutableGuard` check; the return value is discarded.
       for (const v of node.staticVars) {
-        if (v.type !== null) {
-          this.#translateTypeRef(v.type, path, staticScope, false);
+        if (v.guard !== null) {
+          this.#translateGuardRef(v.guard, path, staticScope, false);
         }
       }
 
       const staticMemberNames = new Set(
         node.staticVars.map((v) => v.name));
-      const staticTypeEnv = {
+      const staticGuardEnv = {
         classScope, staticScope, staticMemberNames
       };
       const staticHelpers = this.#translateFuncs(node.staticFuncs, span, path,
-        staticScope, staticTypeEnv);
+        staticScope, staticGuardEnv);
       const staticMethods = node.staticMethods.map((m) =>
         this.#translateFunction(m, path, staticScope, false, null,
-          staticTypeEnv));
+          staticGuardEnv));
 
       /** @type {Array<{ ref: VarRef, path: ?string }>} */
-      const staticMemberTypeRefs = [];
+      const staticMemberGuardRefs = [];
 
       for (const list of [node.staticMethods, node.staticFuncs]) {
         for (const fn of list) {
           const fnPath = Translator.#spanOf(fn, path)?.path ?? path;
 
           for (const a of fn.args) {
-            if ((a.type !== null) && staticMemberNames.has(a.type.name)) {
-              staticMemberTypeRefs.push({ ref: a.type, path: fnPath });
+            if ((a.guard !== null) && staticMemberNames.has(a.guard.name)) {
+              staticMemberGuardRefs.push({ ref: a.guard, path: fnPath });
             }
           }
 
-          if ((fn.resultType !== null) && (fn.resultType.kind === 'varRef')
-              && staticMemberNames.has(fn.resultType.name)) {
-            staticMemberTypeRefs.push({ ref: fn.resultType, path: fnPath });
+          if ((fn.resultGuard !== null) && (fn.resultGuard.kind === 'varRef')
+              && staticMemberNames.has(fn.resultGuard.name)) {
+            staticMemberGuardRefs.push({ ref: fn.resultGuard, path: fnPath });
           }
         }
       }
 
-      const emptyStaticCtor = Class.isEmptyFunction(node.staticConstructor);
-      const staticTypesSlot = (!emptyStaticCtor
-          && (staticMemberTypeRefs.length !== 0))
+      const emptyStaticCtor  = Class.isEmptyFunction(node.staticConstructor);
+      const staticGuardsSlot = (!emptyStaticCtor
+          && (staticMemberGuardRefs.length !== 0))
         ? staticScope.allocateAnonymousSlot()
         : -1;
-      const staticHasTyped = node.staticVars.some((v) => (v.type !== null));
-      const staticInit     = (staticHasTyped
-          || (staticTypesSlot >= 0))
+      const staticHasGuarded = node.staticVars.some((v) => (v.guard !== null));
+      const staticInit       = (staticHasGuarded
+          || (staticGuardsSlot >= 0))
         ? {
-          vars:                 node.staticVars,
-          ctorArgSpans:         null,
+          vars:                  node.staticVars,
+          ctorArgSpans:          null,
           path,
-          staticTypesSlot,
-          staticMemberTypeRefs
+          staticGuardsSlot,
+          staticMemberGuardRefs
         }
         : null;
       const staticConstruct = emptyStaticCtor
@@ -1286,14 +1288,14 @@ export class Translator {
           false, staticInit);
 
       statics = {
-        frameSize: staticScope.frameSize,
-        thisSlot:  staticThisSlot,
-        superSlot: staticSuperSlot,
-        typesSlot: staticTypesSlot,
-        vars:      staticVars,
-        construct: staticConstruct,
-        methods:   staticMethods,
-        helpers:   staticHelpers
+        frameSize:  staticScope.frameSize,
+        thisSlot:   staticThisSlot,
+        superSlot:  staticSuperSlot,
+        guardsSlot: staticGuardsSlot,
+        vars:       staticVars,
+        construct:  staticConstruct,
+        methods:    staticMethods,
+        helpers:    staticHelpers
       };
     }
 
@@ -1320,19 +1322,19 @@ export class Translator {
   }
 
   /**
-   * Translates the body of an instance or static constructor that has typed
-   * `const` members, evaluating each member's type in text order during the
+   * Translates the body of an instance or static constructor that has guarded
+   * members, evaluating each member's guard in text order during the
    * initializer phase:
    *
-   * * Initializer: evaluate the type before the initializer expression and
-   *   check right away (at the type's span).
+   * * Initializer: evaluate the guard before the initializer expression and
+   *   check right away (at the guard's span).
    * * Constructor argument bound to an instance variable: bind the cell on
-   *   entry without checking, then evaluate the type and check the cell at the
-   *   member's declaration position (at the argument's span).
-   * * Constructor-body or static-block assignment: evaluate the type at the
+   *   entry without checking, then evaluate the guard and check the cell at
+   *   the member's declaration position (at the argument's span).
+   * * Constructor-body or static-block assignment: evaluate the guard at the
    *   member's declaration position into a hidden local slot of the
-   *   constructor's frame, and check against that slot when the assignment runs
-   *   (at the assignment's span).
+   *   constructor's frame, and check against that slot when the assignment
+   *   runs (at the assignment's span).
    *
    * @param {FlanExpression} expr The constructor's body expression.
    * @param {?string} path The path spans inherit, or `null`.
@@ -1340,36 +1342,36 @@ export class Translator {
    * @param {{ vars: ReadonlyArray<ClassVar>,
    *   ctorArgSpans: ?ReadonlyMap<string, ?FlanSpan>,
    *   path: ?string,
-   *   staticTypesSlot?: number,
-   *   staticMemberTypeRefs?: ReadonlyArray<{ ref: VarRef,
+   *   staticGuardsSlot?: number,
+   *   staticMemberGuardRefs?: ReadonlyArray<{ ref: VarRef,
    *     path: ?string }> }} memberInit The side's members and metadata.
    * @returns {ExpressionExec} The translated body.
    */
   #translateMemberConstructorBody(expr, path, fnScope, memberInit) {
     const {
       vars, ctorArgSpans, path: classPath,
-      staticTypesSlot = -1, staticMemberTypeRefs = []
+      staticGuardsSlot = -1, staticMemberGuardRefs = []
     } = memberInit;
-    const isStatic    = (ctorArgSpans === null);
-    const memberNames = new Set(vars.map((v) => v.name));
-    const exprSpan    = Translator.#spanOf(expr, path);
-    const innerPath   = exprSpan?.path ?? path;
+    const isStatic     = (ctorArgSpans === null);
+    const memberNames  = new Set(vars.map((v) => v.name));
+    const exprSpan     = Translator.#spanOf(expr, path);
+    const innerPath    = exprSpan?.path ?? path;
     const hasInitPhase = ClassRefs.hasInitPhase(expr, memberNames, isStatic);
 
-    const emitStaticMemberTypes = (
+    const emitStaticMemberGuards = (
         /** @type {Array<BlockStatementExec>} */ out,
         /** @type {?Array<boolean>} */ breakChecks) => {
-      if ((staticTypesSlot < 0) || (staticMemberTypeRefs.length === 0)) {
+      if ((staticGuardsSlot < 0) || (staticMemberGuardRefs.length === 0)) {
         return;
       }
 
-      const capSlot = fnScope.captureParentLocal(staticTypesSlot);
+      const capSlot = fnScope.captureParentLocal(staticGuardsSlot);
 
-      for (let i = 0; i < staticMemberTypeRefs.length; i++) {
-        const { ref, path: refPath } = staticMemberTypeRefs[i];
-        const typeExec = this.#translateTypeRef(ref, refPath, fnScope, true);
+      for (let i = 0; i < staticMemberGuardRefs.length; i++) {
+        const { ref, path: refPath } = staticMemberGuardRefs[i];
+        const guardExec = this.#translateGuardRef(ref, refPath, fnScope, true);
 
-        out.push(MemberTypeExec.storeStaticType(typeExec, capSlot, i));
+        out.push(MemberGuardExec.storeStaticGuard(guardExec, capSlot, i));
 
         if (breakChecks !== null) {
           breakChecks.push(false);
@@ -1377,31 +1379,31 @@ export class Translator {
       }
     };
 
-    const typeExecOf = (/** @type {ClassVar} */ v) => {
+    const guardExecOf = (/** @type {ClassVar} */ v) => {
       const varSpan = Translator.#spanOf(v, classPath);
 
-      return this.#translateTypeRef(/** @type {VarRef} */ (v.type),
+      return this.#translateGuardRef(/** @type {VarRef} */ (v.guard),
         varSpan?.path ?? classPath, fnScope, true);
     };
 
     const translateInitSet = (/** @type {VarSet} */ st,
-        /** @type {?ExpressionExec} */ typeExec,
+        /** @type {?ExpressionExec} */ guardExec,
         /** @type {?FlanSpan} */ checkSpan = null,
-        pendingTypedArg = false) => {
+        pendingGuardedArg = false) => {
       const setSpan  = Translator.#spanOf(st, innerPath);
       const rhs      = this.#translateExpression(st.expr,
         setSpan?.path ?? innerPath, fnScope);
       const slotRef  = fnScope.resolve(st.name);
       const checkSpn = checkSpan
-        ?? ((typeExec === null) ? null : typeExec.span);
+        ?? ((guardExec === null) ? null : guardExec.span);
 
       return new VarSetExec(st.name, slotRef, rhs, setSpan, st.opt,
-        this.#memberSets.get(st) ?? null, typeExec, checkSpn, -1,
-        pendingTypedArg);
+        this.#memberSets.get(st) ?? null, guardExec, checkSpn, -1,
+        pendingGuardedArg);
     };
 
-    /** @type {Map<string, { slot: number, typeSpan: ?FlanSpan }>} */
-    const bodyTypeSlots = new Map();
+    /** @type {Map<string, { slot: number, guardSpan: ?FlanSpan }>} */
+    const bodyGuardSlots = new Map();
 
     if (!hasInitPhase) {
       const saved = fnScope.enterBlock();
@@ -1409,27 +1411,27 @@ export class Translator {
       const preamble = [];
 
       for (const v of vars) {
-        if (v.type !== null) {
-          const typeExec = typeExecOf(v);
+        if (v.guard !== null) {
+          const guardExec = guardExecOf(v);
 
           if (v.mutable) {
             const cellRef = fnScope.resolveOuter(v.name);
 
             preamble.push(
-              MemberTypeExec.initCell(typeExec, cellRef.slot, null));
+              MemberGuardExec.initCell(guardExec, cellRef.slot, null));
           } else {
             const slot = fnScope.allocateAnonymousSlot();
 
-            preamble.push(MemberTypeExec.store(typeExec, slot));
-            bodyTypeSlots.set(v.name, { slot, typeSpan: typeExec.span });
+            preamble.push(MemberGuardExec.store(guardExec, slot));
+            bodyGuardSlots.set(v.name, { slot, guardSpan: guardExec.span });
           }
         }
       }
 
-      emitStaticMemberTypes(preamble, null);
+      emitStaticMemberGuards(preamble, null);
 
-      if (bodyTypeSlots.size !== 0) {
-        this.#noteMemberTypeSlots(expr, bodyTypeSlots);
+      if (bodyGuardSlots.size !== 0) {
+        this.#noteMemberGuardSlots(expr, bodyGuardSlots);
       }
 
       const bodyExec = this.#translateExpression(expr, path, fnScope);
@@ -1468,47 +1470,47 @@ export class Translator {
     for (const v of vars) {
       if ((idx < stmts.length) && (stmts[idx].kind === 'varSet')
           && (/** @type {VarSet} */ (stmts[idx]).name === v.name)) {
-        const st       = /** @type {VarSet} */ (stmts[idx++]);
-        const typeExec = (v.type === null) ? null : typeExecOf(v);
+        const st        = /** @type {VarSet} */ (stmts[idx++]);
+        const guardExec = (v.guard === null) ? null : guardExecOf(v);
 
-        if ((typeExec !== null) && v.mutable && ctorArgBound.has(v.name)) {
+        if ((guardExec !== null) && v.mutable && ctorArgBound.has(v.name)) {
           const cellRef   = fnScope.resolveOuter(v.name);
-          const checkSpan = ctorArgBound.get(v.name) ?? typeExec.span;
+          const checkSpan = ctorArgBound.get(v.name) ?? guardExec.span;
 
           translated.push(
-            MemberTypeExec.initCell(typeExec, cellRef.slot, checkSpan));
+            MemberGuardExec.initCell(guardExec, cellRef.slot, checkSpan));
           checks.push(false);
-          translated.push(translateInitSet(st, null, typeExec.span));
+          translated.push(translateInitSet(st, null, guardExec.span));
           checks.push(this.#onBreakPath.has(st));
         } else {
-          translated.push(translateInitSet(st, typeExec));
+          translated.push(translateInitSet(st, guardExec));
           checks.push(this.#onBreakPath.has(st));
         }
-      } else if (v.type !== null) {
-        const typeExec = typeExecOf(v);
+      } else if (v.guard !== null) {
+        const guardExec = guardExecOf(v);
 
         if (v.mutable) {
           const cellRef   = fnScope.resolveOuter(v.name);
           const checkSpan = ctorArgBound.has(v.name)
-            ? (ctorArgBound.get(v.name) ?? typeExec.span)
+            ? (ctorArgBound.get(v.name) ?? guardExec.span)
             : null;
 
           translated.push(
-            MemberTypeExec.initCell(typeExec, cellRef.slot, checkSpan));
+            MemberGuardExec.initCell(guardExec, cellRef.slot, checkSpan));
           checks.push(false);
         } else if (ctorArgBound.has(v.name)) {
           const cellRef   = fnScope.resolveOuter(v.name);
-          const checkSpan = ctorArgBound.get(v.name) ?? typeExec.span;
+          const checkSpan = ctorArgBound.get(v.name) ?? guardExec.span;
 
           translated.push(
-            MemberTypeExec.checkCell(typeExec, cellRef.slot, checkSpan));
+            MemberGuardExec.checkCell(guardExec, cellRef.slot, checkSpan));
           checks.push(false);
         } else {
           const slot = fnScope.allocateAnonymousSlot();
 
-          translated.push(MemberTypeExec.store(typeExec, slot));
+          translated.push(MemberGuardExec.store(guardExec, slot));
           checks.push(false);
-          bodyTypeSlots.set(v.name, { slot, typeSpan: typeExec.span });
+          bodyGuardSlots.set(v.name, { slot, guardSpan: guardExec.span });
         }
       }
     }
@@ -1516,23 +1518,23 @@ export class Translator {
     while (idx < stmts.length) {
       const st = /** @type {VarSet} */ (stmts[idx++]);
 
-      if (bodyTypeSlots.has(st.name)) {
-        this.#memberTypeSlots.set(st,
-          /** @type {{ slot: number, typeSpan: ?FlanSpan }} */ (
-            bodyTypeSlots.get(st.name)));
+      if (bodyGuardSlots.has(st.name)) {
+        this.#memberGuardSlots.set(st,
+          /** @type {{ slot: number, guardSpan: ?FlanSpan }} */ (
+            bodyGuardSlots.get(st.name)));
       }
 
       translated.push(this.#blockStatements([st], innerPath, fnScope)[0]);
       checks.push(this.#onBreakPath.has(st));
     }
 
-    emitStaticMemberTypes(translated, checks);
+    emitStaticMemberGuards(translated, checks);
 
     let result = null;
 
     if (block.result !== null) {
-      if (bodyTypeSlots.size !== 0) {
-        this.#noteMemberTypeSlots(block.result, bodyTypeSlots);
+      if (bodyGuardSlots.size !== 0) {
+        this.#noteMemberGuardSlots(block.result, bodyGuardSlots);
       }
 
       result = this.#translateExpression(block.result, innerPath, fnScope);
@@ -1547,21 +1549,21 @@ export class Translator {
   }
 
   /**
-   * Notes assignments in a constructor body or static block targeting typed
-   * `const` members whose types were pre-evaluated into hidden local slots.
-   * The shadowing check is a defensive guard that `ClassChecks` makes
+   * Notes assignments in a constructor body or static block targeting guarded
+   * `const` members whose guards were pre-evaluated into hidden local slots.
+   * The shadowing check is a defensive check that `ClassChecks` makes
    * unreachable for valid classes (which forbid declaring a member's name in
    * a constructor or static block).
    *
    * @param {*} node The body or sub-node.
-   * @param {ReadonlyMap<string, { slot: number, typeSpan: ?FlanSpan }>}
-   *   typeSlots Hidden local slots by member name.
+   * @param {ReadonlyMap<string, { slot: number, guardSpan: ?FlanSpan }>}
+   *   guardSlots Hidden local slots by member name.
    */
-  #noteMemberTypeSlots(node, typeSlots) {
+  #noteMemberGuardSlots(node, guardSlots) {
     switch (node.kind) {
       case 'block': {
         const block = /** @type {Block} */ (node);
-        let   inner = typeSlots;
+        let   inner = guardSlots;
 
         if ((block.vars.length !== 0) || (block.funcs.length !== 0)) {
           const shadowed = [
@@ -1569,8 +1571,8 @@ export class Translator {
             ...block.funcs.map((f) => /** @type {string} */ (f.name))
           ];
 
-          if (shadowed.some((n) => typeSlots.has(n))) {
-            const next = new Map(typeSlots);
+          if (shadowed.some((n) => guardSlots.has(n))) {
+            const next = new Map(guardSlots);
 
             for (const n of shadowed) {
               next.delete(n);
@@ -1581,11 +1583,11 @@ export class Translator {
         }
 
         for (const st of block.statements) {
-          this.#noteMemberTypeSlots(st, inner);
+          this.#noteMemberGuardSlots(st, inner);
         }
 
         if (block.result?.kind === 'block') {
-          this.#noteMemberTypeSlots(block.result, inner);
+          this.#noteMemberGuardSlots(block.result, inner);
         }
 
         break;
@@ -1594,10 +1596,10 @@ export class Translator {
       case 'if': {
         const ifNode = /** @type {*} */ (node);
 
-        this.#noteMemberTypeSlots(ifNode.then, typeSlots);
+        this.#noteMemberGuardSlots(ifNode.then, guardSlots);
 
         if (ifNode.else !== null) {
-          this.#noteMemberTypeSlots(ifNode.else, typeSlots);
+          this.#noteMemberGuardSlots(ifNode.else, guardSlots);
         }
 
         break;
@@ -1605,10 +1607,10 @@ export class Translator {
 
       case 'varSet': {
         const st   = /** @type {VarSet} */ (node);
-        const info = typeSlots.get(st.name);
+        const info = guardSlots.get(st.name);
 
         if (info !== undefined) {
-          this.#memberTypeSlots.set(st, info);
+          this.#memberGuardSlots.set(st, info);
         }
 
         break;
@@ -1733,11 +1735,11 @@ export class Translator {
    * @param {LexicalScope} scope The current lexical scope.
    * @param {?{ classScope: LexicalScope,
    *   staticScope: ?LexicalScope,
-   *   staticMemberNames: ?Readonly<Set<string>> }} [typeEnv] Type resolution
+   *   staticMemberNames: ?Readonly<Set<string>> }} [guardEnv] Guard resolution
    *   scopes for a class's helper functions, or `null` for a block run.
    * @returns {?FuncsExec} Their translation, or `null` if there are none.
    */
-  #translateFuncs(funcs, span, path, scope, typeEnv = null) {
+  #translateFuncs(funcs, span, path, scope, guardEnv = null) {
     if (funcs.length === 0) {
       return null;
     }
@@ -1750,7 +1752,7 @@ export class Translator {
         : { cell: false, mutable: false }));
     const defs = funcs.map((f) => (f.kind === 'class')
       ? this.#translateClass(f, path, scope, false)
-      : this.#translateFunction(f, path, scope, false, null, typeEnv));
+      : this.#translateFunction(f, path, scope, false, null, guardEnv));
 
     return new FuncsExec(defs, slots, hasClasses, span);
   }
@@ -1769,22 +1771,22 @@ export class Translator {
    */
   #translateVars(vars, path, scope) {
     return vars.map((v) => {
-      const defSpan  = Translator.#spanOf(v, path);
-      const inner    = defSpan?.path ?? path;
-      const type     = (v.type === null)
+      const defSpan    = Translator.#spanOf(v, path);
+      const inner      = defSpan?.path ?? path;
+      const guard      = (v.guard === null)
         ? null
-        : this.#translateTypeRef(v.type, inner, scope, false);
-      const expr     = this.#translateExpression(v.expr, inner, scope);
-      const typedLet = v.mutable && (type !== null);
-      const slotRef  = scope.declareLocalRef(v.name, {
-        cell:    typedLet,
+        : this.#translateGuardRef(v.guard, inner, scope, false);
+      const expr       = this.#translateExpression(v.expr, inner, scope);
+      const guardedLet = v.mutable && (guard !== null);
+      const slotRef    = scope.declareLocalRef(v.name, {
+        cell:    guardedLet,
         mutable: v.mutable,
         isLet:   v.mutable,
         opt:     v.opt,
-        typed:   typedLet
+        guarded: guardedLet
       });
-      const exec     = new VarDefExec(
-        slotRef.slot, expr, defSpan, v.opt, v.mutable, typedLet, type);
+      const exec       = new VarDefExec(
+        slotRef.slot, expr, defSpan, v.opt, v.mutable, guardedLet, guard);
 
       if (slotRef.promotables !== null) {
         slotRef.promotables.push(exec);
@@ -1795,36 +1797,35 @@ export class Translator {
   }
 
   /**
-   * Translates a type annotation's `VarRef`, rejecting any reference to a
-   * mutable `let` variable (block, top-level, instance, or static) at
-   * translation time.
+   * Translates a guard's `VarRef`, rejecting any reference to a mutable `let`
+   * variable (block, top-level, instance, or static) at translation time.
    *
-   * @param {VarRef} varRef The type name reference.
+   * @param {VarRef} varRef The guard name reference.
    * @param {?string} path The path its span inherits, or `null` for none.
    * @param {LexicalScope} scope The lexical scope.
    * @param {boolean} outer Whether to resolve in the enclosing scope
-   *   (`resolveOuter`, for function argument and result types) or in `scope`
-   *   directly (for declaration types).
-   * @returns {ExpressionExec} The translated type predicate expression.
+   *   (`resolveOuter`, for function argument and result guards) or in `scope`
+   *   directly (for declaration guards).
+   * @returns {ExpressionExec} The translated guard expression.
    * @throws {FlanRuntimeError} Thrown if `varRef` resolves to a `let`
-   *   variable (`MutableType`).
+   *   variable (`MutableGuard`).
    */
-  #translateTypeRef(varRef, path, scope, outer) {
-    const typeSpan = Translator.#spanOf(varRef, path);
-    const slotRef  = outer
+  #translateGuardRef(varRef, path, scope, outer) {
+    const guardSpan = Translator.#spanOf(varRef, path);
+    const slotRef   = outer
       ? scope.resolveOuter(varRef.name)
       : scope.resolve(varRef.name);
 
     if (slotRef.isLet) {
       throw FlanRuntimeError.withSpan(
-        FlanRuntimeError.mutableType(VarRef.referenceTextOf(varRef.name)),
-        typeSpan);
+        FlanRuntimeError.mutableGuard(VarRef.referenceTextOf(varRef.name)),
+        guardSpan);
     }
 
     return (slotRef.kind === 'constant')
       ? new LiteralExec(
-        /** @type {BaseFabricValue} */ (slotRef.value), typeSpan)
-      : new VarRefExec(varRef, slotRef, typeSpan);
+        /** @type {BaseFabricValue} */ (slotRef.value), guardSpan)
+      : new VarRefExec(varRef, slotRef, guardSpan);
   }
 
   /**
@@ -2070,19 +2071,19 @@ export class Translator {
     return statements.map((statement) => {
       if (statement.kind === 'varSet') {
         const setSpan     = Translator.#spanOf(statement, path);
-        const simpleType  = this.#simpleMemberTypes.get(statement) ?? null;
-        const slotType    = this.#memberTypeSlots.get(statement) ?? null;
-        let   typeExec    = null;
+        const simpleGuard = this.#simpleMemberGuards.get(statement) ?? null;
+        const slotGuard   = this.#memberGuardSlots.get(statement) ?? null;
+        let   guardExec   = null;
         let   checkSpan   = null;
-        let   typeSlot    = -1;
+        let   guardSlot   = -1;
 
-        if (simpleType !== null) {
-          typeExec  = this.#translateTypeRef(simpleType.type,
-            simpleType.varSpan?.path ?? path, scope, false);
-          checkSpan = typeExec.span;
-        } else if (slotType !== null) {
-          typeSlot  = slotType.slot;
-          checkSpan = setSpan ?? slotType.typeSpan;
+        if (simpleGuard !== null) {
+          guardExec = this.#translateGuardRef(simpleGuard.guard,
+            simpleGuard.varSpan?.path ?? path, scope, false);
+          checkSpan = guardExec.span;
+        } else if (slotGuard !== null) {
+          guardSlot = slotGuard.slot;
+          checkSpan = setSpan ?? slotGuard.guardSpan;
         }
 
         // Translate the RHS before resolving the target so that if the RHS
@@ -2093,8 +2094,8 @@ export class Translator {
         const slotRef = scope.resolve(statement.name);
         const exec    = new VarSetExec(statement.name, slotRef, expr,
           setSpan, statement.opt,
-          this.#memberSets.get(statement) ?? null, typeExec, checkSpan,
-          typeSlot);
+          this.#memberSets.get(statement) ?? null, guardExec, checkSpan,
+          guardSlot);
 
         if (slotRef.promotables !== null) {
           slotRef.promotables.push(exec);
@@ -2131,16 +2132,17 @@ export class Translator {
    *
    * @param {FlanFunction} ctor The constructor.
    * @param {Readonly<Set<string>>} names The instance variables' names.
-   * @param {ReadonlyMap<string, *>} typed The typed `const` instance
+   * @param {ReadonlyMap<string, *>} guarded The guarded `const` instance
    *   variables, by name.
    * @returns {?{ inits: ReadonlyArray<*>, post: ReadonlyArray<*>,
    *   pass: boolean, call: * }} The parts, or `null`.
    */
-  static #simpleConstructorElseNull(ctor, names, typed) {
+  static #simpleConstructorElseNull(ctor, names, guarded) {
     const argDecls     = ctor.args;
     const twoRests     = (argDecls.length === 2)
-      && (argDecls[0].argKind === 'rest') && (argDecls[0].type === null)
-      && (argDecls[1].argKind === 'keywordRest') && (argDecls[1].type === null);
+      && (argDecls[0].argKind === 'rest') && (argDecls[0].guard === null)
+      && (argDecls[1].argKind === 'keywordRest')
+      && (argDecls[1].guard === null);
     // The names the arguments are passed on by (none for a placeholder).
     const argsName     = twoRests ? argDecls[0].name : null;
     const keywordsName = twoRests ? argDecls[1].name : null;
@@ -2183,8 +2185,8 @@ export class Translator {
       return null;
     }
 
-    if (typed.size !== 0) {
-      // A typed `const` member without an initializer in the outer
+    if (guarded.size !== 0) {
+      // A guarded `const` member without an initializer in the outer
       // initializer-phase `Block` (or out of `instanceVars` text order, or
       // with an outer `Block` lacking `resultOpt`) needs the full constructor
       // path for text-order evaluation, hidden local slots, and assignment
@@ -2201,7 +2203,7 @@ export class Translator {
       for (const name of names) {
         if ((idx < outerStmts.length) && (outerStmts[idx].name === name)) {
           idx++;
-        } else if (typed.has(name)) {
+        } else if (guarded.has(name)) {
           return null;
         }
       }

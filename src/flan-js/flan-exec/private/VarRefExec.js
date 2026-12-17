@@ -115,7 +115,7 @@ export class VarRefExec {
   }
 
   /**
-   * Reads a value from a {@link Cell} (or `TypedCell`), checking for a
+   * Reads a value from a {@link Cell} (or `GuardedCell`), checking for a
    * pending definition if the cell holds `void` and may be pending.
    *
    * @param {Cell} cell The cell.

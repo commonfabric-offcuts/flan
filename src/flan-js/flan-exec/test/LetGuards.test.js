@@ -10,7 +10,7 @@ import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
 import { Cell } from '#p/Cell';
-import { TypedCell } from '#p/TypedCell';
+import { GuardedCell } from '#p/GuardedCell';
 
 /**
  * Parses and evaluates a Flan program in a fresh core vat, returning its
@@ -45,7 +45,7 @@ const errorOf = (text, errorClass = FlanRuntimeError) => {
   throw new Error('Did not throw.');
 };
 
-describe('`let` type annotations', () => {
+describe('`let` guards', () => {
   test('checks `let` declarations and plain assignments in blocks and top-level programs', () => {
     expect(runProgram(
       'let x :: Int = 1\nx = 2\n=> x'
@@ -64,7 +64,7 @@ describe('`let` type annotations', () => {
       .run(vat.globalEnvironment, (v) => emitted.push(v), null);
     expect(emitted.map((v) => v.value)).toEqual([11n]);
 
-    // Declaration failure is located at the type annotation's span.
+    // Declaration failure is located at the guard's span.
     const declErr = errorOf('let x :: Int = "no"\n=> x');
 
     expect(declErr.message).toBe(
@@ -84,7 +84,7 @@ describe('`let` type annotations', () => {
     ).value).toBe(5n);
   });
 
-  test('supports `unused`, `#ident(...)`, and contextual words as type names', () => {
+  test('supports `unused`, `#ident(...)`, and contextual words as guard names', () => {
     expect(runProgram(
       'unused let a :: Int = 1\n'
       + 'unused let ?b :: Int\n'
@@ -103,7 +103,7 @@ describe('`let` type annotations', () => {
     expect(unusedErr.span).toEqual({ path: 'p', start: 16, length: 3 });
   });
 
-  test('checks every compound assignment against the declared type', () => {
+  test('checks every compound assignment against the declared guard', () => {
     expect(runProgram(`
       let n :: Int = 10
       n += 5
@@ -120,9 +120,9 @@ describe('`let` type annotations', () => {
       => n
     `).value).toBe(6n);
 
-    // Compound assignment rejected when the new value fails the predicate,
+    // Compound assignment rejected when the new value fails the guard,
     // leaving the old value intact and pointing at the compound assignment.
-    const pred = `
+    const guardDef = `
       class Positive {
         public assertAccepts(x) {
           Int.assertAccepts(x)
@@ -135,7 +135,7 @@ describe('`let` type annotations', () => {
     `;
 
     const res = runProgram(`
-      ${pred}
+      ${guardDef}
       let n :: positive = 5
       n += 3
       const tag = try {
@@ -150,7 +150,7 @@ describe('`let` type annotations', () => {
     expect(Fval1Stringifier.stringify(res, Fval1Stringifier.COMPACT))
       .toBe('[8,[@my.NotPositive@1,-2]]');
 
-    // Class predicate rejecting a compound assignment whose operator produces
+    // Class guard rejecting a compound assignment whose operator produces
     // a value of another class.
     const clsErr = errorOf(
       'class N { public "op +"(unused y) => "nope" }\nlet x :: N = new N()\nx += 1\n=> x');
@@ -160,7 +160,7 @@ describe('`let` type annotations', () => {
     expect(clsErr.span).toEqual({ path: 'p', start: 67, length: 6 });
   });
 
-  test('supports `let ?x :: T` with and without initializer and optional assignment', () => {
+  test('supports `let ?x :: G` with and without initializer and optional assignment', () => {
     // No initializer: starts as `void`, accepts value, resets to `void` via
     // `=?`.
     const res = runProgram(`
@@ -204,7 +204,7 @@ describe('`let` type annotations', () => {
 
   test('checks assignments from closures, nested closures, and pre-capture assignments', () => {
     // Assignment BEFORE capture (promoted `VarSetExec`) and INSIDE closure
-    // (`typedCaptureCell`), plus nested closure.
+    // (`guardedCaptureCell`), plus nested closure.
     const res = runProgram(`
       let x :: Int = 1
       x = 2
@@ -223,11 +223,11 @@ describe('`let` type annotations', () => {
     expect(Fval1Stringifier.stringify(res, Fval1Stringifier.COMPACT))
       .toBe('[20,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,20]');
 
-    // Multiple closures created from the same function with different `T`
-    // arguments each keep their own captured predicate.
+    // Multiple closures created from the same function with different `G`
+    // arguments each keep their own captured guard.
     const perCall = runProgram(`
-      fn makeBox(T, init) {
-        let x :: T = init
+      fn makeBox(G, init) {
+        let x :: G = init
         => {
           get: fn () => x,
           set: fn (v) { x = v }
@@ -261,7 +261,7 @@ describe('`let` type annotations', () => {
       .toBe('[4,false,@core.problem.NotAccepted@1,false]');
   });
 
-  test('evaluates the type once just before the initializer and ignores inner shadowing', () => {
+  test('evaluates the guard once just before the initializer and ignores inner shadowing', () => {
     // Missing binding fails at the declaration BEFORE the initializer runs.
     const beforeInit = errorOf(
       'let x :: Missing = throw #my.Boom@1 {}\n=> x');
@@ -276,32 +276,32 @@ describe('`let` type annotations', () => {
     expect(noInit.problem?.name).toBe('UnboundVariable');
     expect(noInit.span).toEqual({ path: 'p', start: 10, length: 7 });
 
-    // A `const T = 42` evaluates cleanly before the initializer, so an
+    // A `const G = 42` evaluates cleanly before the initializer, so an
     // initializer error fires before `assertAccepts` is attempted.
     const initTag = runProgram(
-      'const T = 42\n=> try { let x :: T = throw #my.Boom@1 {}; => x } '
+      'const G = 42\n=> try { let x :: G = throw #my.Boom@1 {}; => x } '
       + 'catch (e) { => e.problem.tag }');
 
     expect(initTag.string).toBe('my.Boom@1');
 
-    // Shadowing `T` in a nested block or closure does not affect `x`'s type.
+    // Shadowing `G` in a nested block or closure does not affect `x`'s guard.
     const shadowed = runProgram(`
-      const T = Int
-      let x :: T = 1
+      const G = Int
+      let x :: G = 1
       {
-        const T = String
+        const G = String
         x = 2
-        const inner :: T = "ok"
+        const inner :: G = "ok"
         unused const _ = inner
       }
-      const f = fn (unused T) { x = 3 }
+      const f = fn (unused G) { x = 3 }
       f(String)
       => x
     `);
 
     expect(shadowed.value).toBe(3n);
 
-    // Counting predicate: `assertAccepts` is invoked at non-void declaration
+    // Counting guard: `assertAccepts` is invoked at non-void declaration
     // and every non-void assignment (plain, compound, closure), and skipped
     // for `let ?x :: p` with `void` and `x = ?void`.
     const counted = runProgram(`
@@ -327,29 +327,29 @@ describe('`let` type annotations', () => {
     expect(Fval1Stringifier.stringify(counted, Fval1Stringifier.COMPACT))
       .toBe('[0,3,false]');
 
-    // `void` type fails immediately at the declaration (even on `let ?x :: T`
-    // and before the initializer runs). A non-predicate value (`42`) is caught
+    // `void` guard fails immediately at the declaration (even on `let ?x :: G`
+    // and before the initializer runs). A non-guard value (`42`) is caught
     // only when a non-`void` value is first checked.
-    const voidPredErr = errorOf('const ?T = void\nlet ?x :: T\n=> x?');
+    const voidGuardErr = errorOf('const ?G = void\nlet ?x :: G\n=> x?');
 
-    expect(voidPredErr.message).toMatch(/produces `void`/);
-    expect(voidPredErr.span).toEqual({ path: 'p', start: 26, length: 1 });
+    expect(voidGuardErr.message).toMatch(/produces `void`/);
+    expect(voidGuardErr.span).toEqual({ path: 'p', start: 26, length: 1 });
 
     const voidBeforeInit = errorOf(
-      'const ?T = void\nlet x :: T = throw #my.Boom@1 {}\n=> x');
+      'const ?G = void\nlet x :: G = throw #my.Boom@1 {}\n=> x');
 
     expect(voidBeforeInit.message).toMatch(/produces `void`/);
     expect(voidBeforeInit.span).toEqual({ path: 'p', start: 25, length: 1 });
 
-    expect(runProgram('const T = 42\nlet ?x :: T\n=> x?').value).toBe(false);
+    expect(runProgram('const G = 42\nlet ?x :: G\n=> x?').value).toBe(false);
 
-    const nonPredErr = errorOf('const T = 42\nlet ?x :: T\nx = 1\n=> x?');
+    const nonGuardErr = errorOf('const G = 42\nlet ?x :: G\nx = 1\n=> x?');
 
-    expect(nonPredErr.message).toMatch(/assertAccepts/);
-    expect(nonPredErr.span).toEqual({ path: 'p', start: 25, length: 5 });
+    expect(nonGuardErr.message).toMatch(/assertAccepts/);
+    expect(nonGuardErr.span).toEqual({ path: 'p', start: 25, length: 5 });
   });
 
-  test('rejects `:: void`, `let` type names, own-declaration use, missing initializer, and class member `let`', () => {
+  test('rejects `:: void`, `let` guard names, own-declaration use, and missing initializer', () => {
     for (const src of [
       'let x :: void = 1\n=> x',
       'let ?x :: void\n=> x?',
@@ -357,28 +357,28 @@ describe('`let` type annotations', () => {
     ]) {
       expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
       expect(() => FlanParser.parseProgram(src, 'p'))
-        .toThrow('Cannot use `void` as a declaration type.');
+        .toThrow('Cannot use `void` as a declaration guard.');
     }
 
     // Non-optional `let x :: Int` without initializer is still a syntax error.
     expect(() => FlanParser.parseProgram('let x :: Int\n=> x', 'p'))
       .toThrow(FlanSyntaxError);
 
-    // `let` as a type name is rejected at translation time (`MutableType`).
-    const mutErr = errorOf('let T = Int\nlet x :: T = 1\n=> [T, x]');
+    // `let` as a guard name is rejected at translation time (`MutableGuard`).
+    const mutErr = errorOf('let G = Int\nlet x :: G = 1\n=> [G, x]');
 
-    expect(mutErr.problem?.name).toBe('MutableType');
+    expect(mutErr.problem?.name).toBe('MutableGuard');
     expect(mutErr.catalogMessage)
-      .toBe('Cannot use `T` as a type: it is a `let` variable.');
+      .toBe('Cannot use `G` as a guard: it is a `let` variable.');
     expect(mutErr.span).toEqual({ path: 'p', start: 21, length: 1 });
 
-    // Own-declaration use in `let T :: T = 1`.
-    expect(() => FlanParser.parseProgram('let T :: T = 1\n=> T', 'p'))
-      .toThrow('Cannot use `T` in its own declaration.');
+    // Own-declaration use in `let G :: G = 1`.
+    expect(() => FlanParser.parseProgram('let G :: G = 1\n=> G', 'p'))
+      .toThrow('Cannot use `G` in its own declaration.');
   });
 
   test('supports AST construction, FVAL1 round-trip, docs, `FreeVariables`, and `UnusedBindings`', () => {
-    // Doc comment + `unused` + FVAL1 round-trip on typed `let` (with and
+    // Doc comment + `unused` + FVAL1 round-trip on guarded `let` (with and
     // without `=`).
     const ast = FlanParser.parseProgram(
       '---\nCounter.\n---\nunused let ?x :: Int\n=> 1',
@@ -393,28 +393,28 @@ describe('`let` type annotations', () => {
 
     expect(def.mutable).toBe(true);
     expect(def.opt).toBe(true);
-    expect(def.type).toBeInstanceOf(VarRef);
-    expect(def.type?.name).toBe('Int');
+    expect(def.guard).toBeInstanceOf(VarRef);
+    expect(def.guard?.name).toBe('Int');
     expect(def.doc).toBe('Counter.\n');
     expect(def.unused).toBe(true);
 
-    // `FreeVariables` includes `T` from mutable `VarDef.type`.
+    // `FreeVariables` includes `G` from mutable `VarDef.guard`.
     expect(FreeVariables.of(
-      FlanParser.parseExpression('{ let ?x :: T; => x? }')
-    )).toEqual(['T']);
+      FlanParser.parseExpression('{ let ?x :: G; => x? }')
+    )).toEqual(['G']);
 
-    // `UnusedBindings` treats `T` as used when referenced only in `let x :: T`.
+    // `UnusedBindings` treats `G` as used when referenced only in `let x :: G`.
     expect(() => FlanParser.parseProgram(
-      'const T = Int\nlet ?x :: T\n=> x?', 'p'
+      'const G = Int\nlet ?x :: G\n=> x?', 'p'
     )).not.toThrow();
 
-    // `VarDef.of` accepts `type` on `mutable: true`, still validates `type`.
+    // `VarDef.of` accepts `guard` on `mutable: true`, still validates `guard`.
     const one = Literal.of(new FabricInt(1n));
     const ok  = VarDef.of('x', one, null, false, true, null, false,
       VarRef.of('Int'));
 
     expect(ok.mutable).toBe(true);
-    expect(ok.type?.name).toBe('Int');
+    expect(ok.guard?.name).toBe('Int');
     expect(() => VarDef.of('x', one, null, false, true, null, false,
       /** @type {*} */ (one))).toThrow(FlanArgError);
   });
@@ -443,17 +443,17 @@ describe('`let` type annotations', () => {
     expect(staticFail.message).toBe(
       'p@36+8: The value must be accepted by `Int`; got a value of class `String`.');
 
-    // Typed `let` declared in a loop body and captured: a fresh cell (with its
-    // own predicate) per iteration.
+    // Guarded `let` declared in a loop body and captured: a fresh cell (with
+    // its own guard) per iteration.
     const perIter = runProgram(`
-      const preds = [Int, String]
+      const guards = [Int, String]
       const inits = [1, "a"]
       let setters = []
       let getters = []
       let i = 0
       while (i < 2) {
-        const T = preds[i]
-        let x :: T = inits[i]
+        const G = guards[i]
+        let x :: G = inits[i]
         setters = setters.concat([fn (v) { x = v }])
         getters = getters.concat([fn () => x])
         i += 1
@@ -502,7 +502,7 @@ describe('`let` type annotations', () => {
 
     expect(voidCompound.problem?.name).toBe('VoidUsed');
 
-    // Hand-written `VarSet` with `opt: true` on a typed non-optional `let`.
+    // Hand-written `VarSet` with `opt: true` on a guarded non-optional `let`.
     const vat = new Vat(ImportSources.CORE);
     const runAst = (fval) => {
       const prog = FlanAst.programFromValue(Fval1Parser.parseOne(fval));
@@ -512,7 +512,7 @@ describe('`let` type annotations', () => {
     const astBase = (expr) =>
       '#core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { '
       + 'vars: [#core.flan.ast.VarDef@1 { name: @x, '
-      + 'type: #core.flan.ast.VarRef@1 { name: @Int }, '
+      + 'guard: #core.flan.ast.VarRef@1 { name: @Int }, '
       + 'expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], '
       + `statements: [#core.flan.ast.VarSet@1 { name: @x, expr: ${expr}, `
       + 'opt: true }], result: #core.flan.ast.VarRef@1 { name: @x } } }';
@@ -526,16 +526,16 @@ describe('`let` type annotations', () => {
       .toThrow(/The value must be accepted by `Int`/);
   });
 
-  test('`TypedCell` checks writes, is distinct from `Cell`, seals `value`, and keeps prior value on failure', () => {
+  test('`GuardedCell` checks writes, is distinct from `Cell`, seals `value`, and keeps prior value on failure', () => {
     const intClass = /** @type {FabricClass} */ (
       FabricClass.typeClassForNameElseNull('Int'));
     const one      = new FabricInt(1n);
     const two      = new FabricInt(2n);
     const str      = new FabricString('bad');
-    const cell     = TypedCell.of(intClass, one, false, null);
+    const cell     = GuardedCell.of(intClass, one, false, null);
 
     expect(cell).not.toBeInstanceOf(Cell);
-    expect(cell.predicate).toBe(intClass);
+    expect(cell.guard).toBe(intClass);
     expect(cell.value).toBe(one);
 
     // Direct unchecked write via `value` setter is rejected.
@@ -548,14 +548,14 @@ describe('`let` type annotations', () => {
     expect(() => cell.setChecked(str, null)).toThrow(FlanRuntimeError);
     expect(cell.value).toBe(two);
 
-    // Rejects `null` predicate; non-optional rejects `null` value; optional
+    // Rejects `null` guard; non-optional rejects `null` value; optional
     // lets `null` through without checking.
-    expect(() => TypedCell.of(/** @type {*} */ (null), null, true, null))
+    expect(() => GuardedCell.of(/** @type {*} */ (null), null, true, null))
       .toThrow(FlanArgError);
-    expect(() => TypedCell.of(intClass, null, false, null))
+    expect(() => GuardedCell.of(intClass, null, false, null))
       .toThrow(FlanArgError);
 
-    const optCell = TypedCell.of(intClass, null, true, null);
+    const optCell = GuardedCell.of(intClass, null, true, null);
 
     expect(optCell.value).toBeNull();
     optCell.setChecked(null, null);

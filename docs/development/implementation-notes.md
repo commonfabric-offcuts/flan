@@ -178,70 +178,71 @@ one per closure boundary: the root program or expression, each `Function`, each
 
 A mutable declaration (`let`) is stored in one of three ways, decided in the
 single translation pass by `LexicalScope` itself (with no separate AST scan).
-An untyped block `let` starts as an unboxed local value whose `VarDefExec` and
-same-boundary `VarRefExec`/`VarSetExec` nodes are tracked in the binding's
+An unguarded block `let` starts as an unboxed local value whose `VarDefExec`
+and same-boundary `VarRefExec`/`VarSetExec` nodes are tracked in the binding's
 `promotables` list until the block closes; if any nested function or class
 resolves that binding across a closure boundary, `LexicalScope` immediately
-promotes the binding and all of its tracked nodes to `Cell`s. A typed
-`let` (`let x :: T = e`, `let ?x :: T = e`, or `let ?x :: T`) is always boxed
-in a `TypedCell` from the start:
+promotes the binding and all of its tracked nodes to `Cell`s. A guarded `let`
+(`let x :: G = e`, `let ?x :: G = e`, or `let ?x :: G`) is always boxed in a
+`GuardedCell` from the start:
 
-* **Uncaptured untyped `let`.** When no nested function or class resolves the
+* **Uncaptured unguarded `let`.** When no nested function or class resolves the
   variable, it lives directly in `frame.locals[slot]` as a value (or `null` for
   `void`), with no `Cell` box allocated. Reading is `frame.locals[slot]`,
   and assigning writes `frame.locals[slot] = value`, checking optionality
   against the `let`'s static `opt` flag.
-* **Captured untyped `let`.** When any nested function or class resolves the
+* **Captured unguarded `let`.** When any nested function or class resolves the
   variable, `VarDefExec` stores `new Cell(value, opt)` in
   `frame.locals[slot]` each time the declaration is evaluated (so a `let`
   inside a `while` loop still mints a fresh `Cell` per iteration).
   Closures capture that `Cell` reference into their flat `captures` array;
   reads and assignments go through the cell's `.value`, so every closure
   sharing the variable sees every assignment.
-* **Typed `let` (`TypedCell`).** A typed `let` is always allocated as a
-  `TypedCell` holding the evaluated, non-`void` type predicate
-  alongside its value, even when no closure captures it. `TypedCell` is
-  its own class (not a subclass of `Cell`) so untyped `Cell`s
-  stay monomorphic, external `Cell` paths cannot accept a typed cell, and
-  typed reads and writes access `#value` directly with no `super` accessor
-  overhead. When the declaration runs, `VarDefExec` evaluates the type once
-  just before the initializer (failing at the type's span if unbound or `void`)
-  and stores `TypedCell.of(predicate, value, opt, typeSpan)` in
-  `frame.locals[slot]`, checking any non-`void` initial value through the
-  cell's checking store. Any closure that references or assigns the variable
-  captures the `TypedCell` itself into its flat `captures` array --
-  carrying the predicate with the variable and needing no separate capture of
-  the type's binding. Reads go through `cell.value` unchanged (`VarRefExec`),
-  direct unchecked writes via `cell.value = ...` are rejected by `TypedCell`
-  to enforce its invariant, and `LexicalScope` marks the `SlotRef` as `typed`
-  so `VarSetExec` chooses a dedicated `typedLocalCell`/`typedCaptureCell` write
-  path that calls `cell.setChecked(value, span)`; the untyped `localValue`,
-  `localCell`, and `captureCell` write paths remain untouched and incur no
-  extra test.
-* **Typed `let` class members (`TypedCell.deferred`).** Because an object's (or
-  class part's) member slots are allocated in `ClassExec#makeLevel()` /
-  `#makeStaticLevel()` before initializers run, each typed `let` instance or
-  static variable allocates `TypedCell.deferred(v.opt)`, whose `#predicate`
+* **Guarded `let` (`GuardedCell`).** A guarded `let` is always allocated as a
+  `GuardedCell` holding the evaluated, non-`void` guard alongside its value,
+  even when no closure captures it. `GuardedCell` is its own class (not a
+  subclass of `Cell`) so unguarded `Cell`s stay monomorphic, external `Cell`
+  paths cannot accept a guarded cell, and guarded reads and writes access
+  `#value` directly with no `super` accessor overhead. When the declaration
+  runs, `VarDefExec` evaluates the guard once just before the initializer
+  (failing at the guard's span if unbound or `void`) and stores
+  `GuardedCell.of(guard, value, opt, guardSpan)` in `frame.locals[slot]`,
+  checking any non-`void` initial value through the cell's checking store. Any
+  closure that references or assigns the variable captures the `GuardedCell`
+  itself into its flat `captures` array -- carrying the guard with the variable
+  and needing no separate capture of the guard's binding. Reads go through
+  `cell.value` unchanged (`VarRefExec`), direct unchecked writes via
+  `cell.value = ...` are rejected by `GuardedCell` to enforce its invariant,
+  and `LexicalScope` marks the `SlotRef` as `guarded` so `VarSetExec` chooses a
+  dedicated `guardedLocalCell`/`guardedCaptureCell` write path that calls
+  `cell.setChecked(value, span)`; the unguarded `localValue`, `localCell`, and
+  `captureCell` write paths remain untouched and incur no extra test.
+* **Guarded `let` class members (`GuardedCell.deferred`).** Because an object's
+  (or class part's) member slots are allocated in `ClassExec#makeLevel()` /
+  `#makeStaticLevel()` before initializers run, each guarded `let` instance or
+  static variable allocates `GuardedCell.deferred(v.opt)`, whose `#guard`
   starts `null` while `#opt` records whether the member was declared `?` --
-  keeping "predicate not yet set" distinct from "declared optional". Any
-  `setChecked()` before the predicate is set fails as an internal error. When
-  the member's declaration runs in text order:
-  * **Initializer:** `VarSetExec` (`initTypedLocalCell` in `SimpleConstructor`
-    or `initTypedCaptureCell`) evaluates the type, evaluates the initializer,
-    and calls `cell.initWithValue(predicate, value, typeSpan)`.
+  keeping "guard not yet set" distinct from "declared optional". Any
+  `setChecked()` before the guard is set fails as an internal error. When the
+  member's declaration runs in text order:
+  * **Initializer:** `VarSetExec` (`initGuardedLocalCell` in
+    `SimpleConstructor` or `initGuardedCaptureCell`) evaluates the guard,
+    evaluates the initializer, and calls
+    `cell.initWithValue(guard, value, guardSpan)`.
   * **Constructor argument:** the leading argument-binding `VarSetExec`
-    (`bindPendingTypedCaptureCell`) stores the argument via
+    (`bindPendingGuardedCaptureCell`) stores the argument via
     `cell.bindPendingArg(value)`; when the member's declaration is reached,
-    `MemberTypeExec.initCell()` evaluates the type and calls
-    `cell.initPredicate(predicate, argSpan)`, checking the pending argument
-    and sealing the predicate into the cell.
-  * **Constructor body or static block assignment:** `MemberTypeExec.initCell()`
-    evaluates the type at the declaration's position and sets `#predicate` into
-    the cell; every subsequent write (constructor body, static block, methods,
-    helpers, static code, and closures) uses `typedCaptureCell` and checks
-    through `cell.setChecked(value, span)`.
-  * Untyped members and typed `const` members allocate plain `Cell`s, and
-    `ClassStateExec` unwraps both `Cell` and `TypedCell` for class-side reads
+    `MemberGuardExec.initCell()` evaluates the guard and calls
+    `cell.initGuard(guard, argSpan)`, checking the pending argument and sealing
+    the guard into the cell.
+  * **Constructor body or static block assignment:**
+    `MemberGuardExec.initCell()` evaluates the guard at the declaration's
+    position and sets `#guard` into the cell; every subsequent write
+    (constructor body, static block, methods, helpers, static code, and
+    closures) uses `guardedCaptureCell` and checks through
+    `cell.setChecked(value, span)`.
+  * Unguarded members and guarded `const` members allocate plain `Cell`s, and
+    `ClassStateExec` unwraps both `Cell` and `GuardedCell` for class-side reads
     (`class.x`, `C.x`).
 
 #### Runs of functions and classes (`FuncsExec`)
@@ -254,7 +255,7 @@ A block's `funcs` run binds all its names together (`letrec`):
   (allocating each function's flat `captures` array and storing each
   `FabricFunction` into its local slot), Pass 2 populates every function's
   `captures` array from the now complete frame, and Pass 3 resolves any dynamic
-  argument and result types in text order. Recursive and mutually recursive
+  argument and result guards in text order. Recursive and mutually recursive
   calls read `captures[slot]` directly with no indirection.
 * **Runs containing a class.** A class's `superclass` expression runs in the
   run's scope while later definitions in the run have not yet been evaluated.
@@ -265,60 +266,60 @@ A block's `funcs` run binds all its names together (`letrec`):
   function) hits `PendingCells.errorElseNull()` and throws
   `DefinitionNotEvaluated`, while closures that survive past the run read the
   settled value. Once Pass 1 settles every definition in the run, Pass 2
-  resolves all outer and run-scoped argument and result types (on functions
+  resolves all outer and run-scoped argument and result guards (on functions
   and on classes' constructors, methods, and helper functions) in run text
   order before Pass 3 sets up static sides and runs static constructors.
 
-#### Where function and method type predicates live
+#### Where function and method guards live
 
-Argument and result types are evaluated once per function construction (or
-once per class or class part), so a typed call never looks up a type binding or
-checks for `void` on the predicate:
+Argument and result guards are evaluated once per function construction (or
+once per class or class part), so a guarded call never looks up a guard binding
+or checks for `void` on the guard:
 
 * **Compile-time constants (`LiteralExec`).** When every argument and result
-  type on a `FunctionExec` resolves to an immutable constant import (such as
+  guard on a `FunctionExec` resolves to an immutable constant import (such as
   `Int`, `String`, `Array`, or `Record`), `FunctionExec` pre-builds one shared
-  `ResolvedTypes` record (`{ args, result, resolve: null }`, left non-frozen
+  `ResolvedGuards` record (`{ args, result, resolve: null }`, left non-frozen
   so `#checkArgs` and `#checkResult` stay monomorphic with dynamic holders) at
   translation time. Constructing the function allocates nothing extra, and
-  calls read the stored predicates directly.
-* **Standalone functions and closures.** When any type is a non-constant
-  binding, `FunctionExec#makeFunction()` evaluates the argument types (in
-  declaration order) and result type once against the enclosing `ExecFrame`,
-  storing them in a `ResolvedTypes` object closed over by the function's body.
-  Because types are evaluated in the enclosing frame at construction time, the
-  function's own capture array does not need to capture type names that its
+  calls read the stored guards directly.
+* **Standalone functions and closures.** When any guard is a non-constant
+  binding, `FunctionExec#makeFunction()` evaluates the argument guards (in
+  declaration order) and result guard once against the enclosing `ExecFrame`,
+  storing them in a `ResolvedGuards` object closed over by the function's body.
+  Because guards are evaluated in the enclosing frame at construction time, the
+  function's own capture array does not need to capture guard names that its
   body does not use.
 * **Runs of functions and classes (`FuncsExec`).** Functions with dynamic
-  types receive a deferred `ResolvedTypes` holder whose `resolve` callback
+  guards receive a deferred `ResolvedGuards` holder whose `resolve` callback
   runs once every name in the run is bound (Pass 3 for function-only runs,
   Pass 2 for runs containing classes) and clears `resolve` once resolution
   succeeds so the enclosing frame is not retained. If a sibling class's
-  `extends` expression calls an earlier typed function before the run settles,
-  the function invokes `resolve()` on demand (hitting `PendingCells` if it
-  names an unsettled sibling). If the run fails midway after a function has
-  escaped through `extends`, any unresolved holder keeps its `resolve` callback
-  so a later call re-evaluates and throws the proper error instead of reading
-  `null`.
-* **Classes (`ClassExec`).** Outer and run-scoped types on
+  `extends` expression calls an earlier guarded function before the run
+  settles, the function invokes `resolve()` on demand (hitting `PendingCells`
+  if it names an unsettled sibling). If the run fails midway after a function
+  has escaped through `extends`, any unresolved holder keeps its `resolve`
+  callback so a later call re-evaluates and throws the proper error instead of
+  reading `null`.
+* **Classes (`ClassExec`).** Outer and run-scoped guards on
   `instanceConstructor`, `instanceMethods`, `instanceFuncs`, `staticMethods`,
-  and `staticFuncs` live in one per-class `ClassTypes` record allocated in
-  `makeClass()` and filled in `resolveClassTypes()` (once the class or its run
+  and `staticFuncs` live in one per-class `ClassGuards` record allocated in
+  `makeClass()` and filled in `resolveClassGuards()` (once the class or its run
   settles, before static initialization). All dynamic holders on a class share
-  one on-demand `resolve` closure calling `resolveClassTypes()` once and
+  one on-demand `resolve` closure calling `resolveClassGuards()` once and
   clearing every holder on success, so a constructor, method, or helper called
-  early from a sibling's `extends` expression resolves the class's types before
-  checking (and any object that escaped a failed run re-evaluates cleanly).
-  `#makeLevel()` passes those shared holders straight into each object's
-  methods, helpers, and constructor -- zero per-object predicate storage and
-  zero per-object evaluation.
-* **Static-member-scoped types on static methods and helpers.** When a static
+  early from a sibling's `extends` expression resolves the class's guards
+  before checking (and any object that escaped a failed run re-evaluates
+  cleanly). `#makeLevel()` passes those shared holders straight into each
+  object's methods, helpers, and constructor -- zero per-object guard storage
+  and zero per-object evaluation.
+* **Static-member-scoped guards on static methods and helpers.** When a static
   method or static helper names a `static const` variable or `static class` of
-  its own class, `#makeStaticLevel()` clones that function's `ResolvedTypes`
+  its own class, `#makeStaticLevel()` clones that function's `ResolvedGuards`
   per class part (once for the class and once for each subclass) and stores
   target descriptors in an anonymous local slot of the static level frame.
   `staticConstructor` captures that slot and executes
-  `MemberTypeExec.storeStaticType(...)` at the end of the static declaration
+  `MemberGuardExec.storeStaticGuard(...)` at the end of the static declaration
   phase (just before the static block), populating the class part's holders in
   place.
 

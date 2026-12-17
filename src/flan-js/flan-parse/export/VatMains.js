@@ -383,8 +383,8 @@ export class VatMains {
 
     return (argDecls.length >= 1) && (argDecls.length <= 2)
       && (argDecls[0].name === FunctionNode.EMIT_NAME)
-      && (fn.resultType === null)
-      && argDecls.every((a) => (a.argKind === 'required') && (a.type === null))
+      && (fn.resultGuard === null)
+      && argDecls.every((a) => (a.argKind === 'required') && (a.guard === null))
       && (fn.expr instanceof Block);
   }
 

@@ -23,7 +23,7 @@ import { Try } from '#x/Try';
 import { VarDef } from '#x/VarDef';
 import { VarRef } from '#x/VarRef';
 import { VarSet } from '#x/VarSet';
-import { VoidType } from '#x/VoidType';
+import { VoidGuard } from '#x/VoidGuard';
 import { VoidWrangler } from '#x/VoidWrangler';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
@@ -191,12 +191,12 @@ export class FlanAst {
     switch (n.kind) {
       case 'varDef': {
         return /** @type {T} */ (VarDef.of(n.name, n.expr, n.span, n.opt,
-          n.mutable, n.doc, true, n.type));
+          n.mutable, n.doc, true, n.guard));
       }
 
       case 'function': {
         return /** @type {T} */ (Function.of(n.name, n.args, n.expr,
-          n.span, n.doc, n.resultOpt, true, n.resultType));
+          n.span, n.doc, n.resultOpt, true, n.resultGuard));
       }
 
       case 'class': {
@@ -270,9 +270,9 @@ export class FlanAst {
           /** @type {*} */ (mapAll(node.args)),
           /** @type {*} */ (map(node.expr)), span, node.doc, node.resultOpt,
           node.unused,
-          (node.resultType === null)
+          (node.resultGuard === null)
             ? null
-            : /** @type {*} */ (map(node.resultType)));
+            : /** @type {*} */ (map(node.resultGuard)));
       }
 
       case 'if': {
@@ -323,9 +323,9 @@ export class FlanAst {
       case 'arg': {
         return Arg.of(node.name, node.argKind, {
           key:    node.key,
-          type:   (node.type === null)
+          guard:  (node.guard === null)
             ? null
-            : /** @type {*} */ (map(node.type)),
+            : /** @type {*} */ (map(node.guard)),
           doc:    node.doc,
           unused: node.unused,
           span
@@ -334,9 +334,9 @@ export class FlanAst {
 
       case 'classVar': {
         return ClassVar.of(node.name, {
-          type:        (node.type === null)
+          guard:       (node.guard === null)
             ? null
-            : /** @type {*} */ (map(node.type)),
+            : /** @type {*} */ (map(node.guard)),
           opt:         node.opt,
           mutable:     node.mutable,
           memberClass: node.memberClass,
@@ -349,7 +349,7 @@ export class FlanAst {
       case 'varDef': {
         return VarDef.of(node.name, /** @type {*} */ (map(node.expr)),
           span, node.opt, node.mutable, node.doc, node.unused,
-          (node.type === null) ? null : /** @type {*} */ (map(node.type)));
+          (node.guard === null) ? null : /** @type {*} */ (map(node.guard)));
       }
 
       case 'varSet': {
@@ -396,8 +396,8 @@ export class FlanAst {
         return VarRef.of(node.name, span);
       }
 
-      case 'voidType': {
-        return VoidType.of(span);
+      case 'voidGuard': {
+        return VoidGuard.of(span);
       }
 
       case 'voidWrangler': {

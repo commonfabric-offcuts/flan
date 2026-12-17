@@ -1,19 +1,19 @@
 #
-# Construction-time evaluation of argument and result types:
+# Construction-time evaluation of argument and result guards:
 #
 # * Standalone functions (expressions and closures) evaluate their argument
-#   types in declaration order, then their result type, once when constructed.
+#   guards in declaration order, then their result guard, once when constructed.
 # * Runs of adjacent `fn` and `class` statements evaluate all outer/run-level
-#   types once the run is settled (in run text order), before any class's
+#   guards once the run is settled (in run text order), before any class's
 #   static initialization runs.
-# * Instance member names are not allowed in method or helper types; static
-#   `const` and static member classes are allowed in static method/helper types
+# * Instance member names are not allowed in method or helper guards; static
+#   `const` and static member classes are allowed in static method/helper guards
 #   and evaluated per class part at the end of the static declaration phase,
 #   just before the static block.
 #
 
 #
-# Standalone functions: `void` or unbound types fail at construction time
+# Standalone functions: `void` or unbound guards fail at construction time
 # (never called, omitted optional arg, or throwing body).
 #
 
@@ -39,16 +39,16 @@ program:1:28: Cannot use an expression which produces `void` as the receiver of 
 exit 1
 
 #
-# Non-predicate value (`42`) still succeeds at construction and when an
-# optional argument is omitted; fails when a value is checked.
+# Non-guard value (`42`) still succeeds at construction and when an optional
+# argument is omitted; fails when a value is checked.
 #
 
-$ fvi --no-read --write-format=compact 'const NotAType = 42; fn f(?x :: NotAType) => x?; f()'
+$ fvi --no-read --write-format=compact 'const NotAGuard = 42; fn f(?x :: NotAGuard) => x?; f()'
 false
 --
 
 #
-# Text order of errors within a function: arg types left to right, then result.
+# Text order of errors within a function: arg guards left to right, then result.
 #
 
 $ flan --eval 'const ?A = void; const ?B = void; unused fn f(x :: A, y :: B) :: Int => [x, y]; => 1'
@@ -66,7 +66,7 @@ program:1:58: Cannot use an expression which produces `void` as the receiver of 
 exit 1
 
 #
-# Closures made in a loop: each construction evaluates its own types.
+# Closures made in a loop: each construction evaluates its own guards.
 #
 
 loop-closures.flan:
@@ -175,7 +175,7 @@ program:1:27: Unbound variable: `T`.
 exit 1
 
 #
-# Run-level types resolve before any class's static initialization runs.
+# Run-level guards resolve before any class's static initialization runs.
 #
 
 before-static.flan:
@@ -203,41 +203,41 @@ $ fvi --no-read --load-from=before-static.flan --write-format=compact
 --
 
 #
-# Instance member names are not allowed in method or helper types.
+# Instance member names are not allowed in method or helper guards.
 #
 
-$ flan --eval 'class C { const T = Int; public f(x :: T) => x; public g() => T }; => C'
+$ flan --eval 'class C { const G = Int; public f(x :: G) => x; public g() => G }; => C'
 --
 stderr:
-program:1:40: Cannot use instance variable `T` in a method's type.
+program:1:40: Cannot use instance variable `G` in a method's guard.
 --
 exit 1
 
 $ flan --eval 'class C { class Inner {}; public make() :: Inner => new Inner() }; => C'
 --
 stderr:
-program:1:44: Cannot use member class `Inner` in a method's type.
+program:1:44: Cannot use member class `Inner` in a method's guard.
 --
 exit 1
 
-$ flan --eval 'class C { const T = Int; fn h(x :: T) => x; public g() => [T, h(1)] }; => C'
+$ flan --eval 'class C { const G = Int; fn h(x :: G) => x; public g() => [G, h(1)] }; => C'
 --
 stderr:
-program:1:36: Cannot use instance variable `T` in a helper function's type.
+program:1:36: Cannot use instance variable `G` in a helper function's guard.
 --
 exit 1
 
 #
 # Static `const` and `static class` are allowed in static method and helper
-# types (per class part, evaluated at the end of the static declaration phase
+# guards (per class part, evaluated at the end of the static declaration phase
 # just before the static block); static-block-assigned ones are rejected.
 #
 
-static-member-types.flan:
+static-member-guards.flan:
 class Base {
-  static const T = Int
+  static const G = Int
   static class Inner {}
-  static fn check(x :: T) :: T => x
+  static fn check(x :: G) :: G => x
   static const V = 5
   static { unused const r = check(V) }
   static public make() :: Inner => new Inner()
@@ -256,7 +256,7 @@ const si = Sub.make()
 ]
 --
 
-$ fvi --no-read --load-from=static-member-types.flan --write-format=compact
+$ fvi --no-read --load-from=static-member-guards.flan --write-format=compact
 [5,true,true,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]
 --
 
@@ -293,7 +293,7 @@ exit 1
 $ flan --eval 'class C { static fn P(unused x) => true; static public f(x :: P) => x }; => C'
 --
 stderr:
-program:1:63: Cannot use static helper function `P` in a static method's type.
+program:1:63: Cannot use static helper function `P` in a static method's guard.
 --
 exit 1
 

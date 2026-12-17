@@ -125,15 +125,15 @@ A class has what every object has, and:
   operator](../flan/operators.md#the-instance-test-operator-instanceof),
   <code><i>value</i> instanceof <i>class</i></code>, which calls it, and which
   is how it is usually written.
-* `.accepts(item :: Any) :: Boolean` -- Whether the class accepts the item
-  as a member of the type it stands for: for a class, whether the item is
-  an instance of it, as `op instanceof from` says, so that `C.accepts(x)`
-  and `x instanceof C` always agree.
+* `.accepts(item :: Any) :: Boolean` -- Whether the class, as a guard, accepts
+  the item: for a class, whether the item is an instance of it, as `op
+  instanceof from` says, so that `C.accepts(x)` and `x instanceof C` always
+  agree.
 * `.assertAccepts(item :: Any) :: void` -- Produces `void` if the class
   accepts the item, and is otherwise an error, ``The value must be accepted
-  by `<predicate>`; got <value>.``, the problem
-  [`NotAccepted`](../flan/errors.md#notaccepted), with _predicate_ the
-  class's name.
+  by `<guard>`; got <value>.``, the problem
+  [`NotAccepted`](../flan/errors.md#notaccepted), with _guard_ the class's
+  name.
 
 ```console
 $ flan --eval 'import { Class } from core:base; => [errors.messageOf.class == Function, Function.name, Function.class.class == Class, Function.superclass == Object]'
@@ -162,13 +162,20 @@ $ flan --eval 'import { Class } from core:base; => [[stdout instanceof Any, stdo
 ]
 ```
 
-`.accepts()` and `.assertAccepts()` are the **type-predicate protocol**. A
-class is a type predicate, the first kind there is: whatever stands for a
-type has these two methods, and a value is of the type where its predicate
-accepts it. [Argument types](../flan/functions.md#argument-types) check
-arguments with `.assertAccepts()`, and the manual's fuller [type
-notation](../../development/documentation-guidelines.md#form) is meant to
-grow into the same predicates.
+`.accepts()` and `.assertAccepts()` are the **guard protocol**. A **guard**
+is an object that decides what values may be bound, and a class is the first
+kind there is: anything with these two methods can stand after `::` as an
+[argument guard](../flan/functions.md#argument-guards),
+[result guard](../flan/functions.md#result-guards), or
+[declaration guard](../flan/declarations.md#guards). The word "guard" comes
+from the [E language](http://www.erights.org/elang/guarding/index.html)
+(erights.org, "Guarding"). Unlike E's guards, Flan's guards only accept or
+throw (`.accepts()` and `.assertAccepts()`) and never coerce values --
+conversion stays with the [coercion
+operator](../flan/operators.md#the-coercion-operator-as) `as`. The manual's
+fuller [type notation](../../development/documentation-guidelines.md#form)
+keeps the word "type" for programmer familiarity and precedent with
+TypeScript, though it is meant to grow into the same guards.
 
 ```console
 $ flan --eval '[[Int.accepts(1), Value.accepts(stdout), Any.accepts(stdout)], try { => Int.assertAccepts("a") } catch (e) { => e.problem }]'
@@ -180,7 +187,7 @@ $ flan --eval '[[Int.accepts(1), Value.accepts(stdout), Any.accepts(stdout)], tr
   ],
   #core.problem.NotAccepted@1 {
     className: @String,
-    predicate: @Int
+    guard: @Int
   }
 ]
 ```

@@ -1,4 +1,4 @@
-# Conformance cases for `::` type annotations on `let` declarations.
+# Conformance cases for `::` guards on `let` declarations.
 
 #
 # Declaration accepted and rejected (block, top-level, `unused`, `#ident`,
@@ -114,7 +114,7 @@ program:1:20-28: The value must be accepted by `Int`; got a value of class `Stri
 exit 1
 
 #
-# Assignments from closures (including nested closures and per-call types).
+# Assignments from closures (including nested closures and per-call guards).
 #
 
 $ flan --eval 'let x :: Int = 1; x = 2; const set = fn (v) { x = v }; const add = fn (k) { x += k }; const nest = fn () => fn (v) { x = v }; set(10); add(5); nest()(20); => x'
@@ -136,7 +136,7 @@ $ flan --eval 'fn box(T, v) { let x :: T = v; => { get: fn () => x, set: fn (n) 
 --
 
 #
-# User-defined predicate, compound rejection, and counting predicate checks.
+# User-defined guard, compound rejection, and counting guard checks.
 #
 
 positive.flan:
@@ -188,8 +188,8 @@ $ fvi --no-read --write-format=compact --load-from=counting.flan
 --
 
 #
-# Type evaluated once at declaration (before initializer, even without `=`,
-# and unaffected by inner shadowing of the type's name).
+# Guard evaluated once at declaration (before initializer, even without `=`,
+# and unaffected by inner shadowing of the guard's name).
 #
 
 $ flan --eval 'const T = Int; let x :: T = 1; { const T = String; x = 2; unused const s :: T = "ok" }; const f = fn (unused T) { x = 3 }; f(String); => x'
@@ -266,28 +266,28 @@ program:1:16: Cannot use an expression which produces `void` as a method argumen
 exit 1
 
 #
-# Rejected forms: `:: void`, `let` type name, non-optional without `=`,
-# own-declaration use, and class member `let`.
+# Rejected forms: `:: void`, `let` guard name, non-optional without `=`, and
+# own-declaration use.
 #
 
 $ flan --eval 'let x :: void = 1; => x'
 --
 stderr:
-program:1:10: Cannot use `void` as a declaration type.
+program:1:10: Cannot use `void` as a declaration guard.
 --
 exit 1
 
 $ flan --eval 'let ?x :: void; => x?'
 --
 stderr:
-program:1:11: Cannot use `void` as a declaration type.
+program:1:11: Cannot use `void` as a declaration guard.
 --
 exit 1
 
-$ flan --eval 'let T = Int; let x :: T = 1; => [T, x]'
+$ flan --eval 'let G = Int; let x :: G = 1; => [G, x]'
 --
 stderr:
-program:1:23: Cannot use `T` as a type: it is a `let` variable.
+program:1:23: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 
@@ -298,10 +298,10 @@ program:1:5: Cannot declare `x` without a value: only `let ?x` may omit it.
 --
 exit 1
 
-$ flan --eval 'let T :: T = 1; => T'
+$ flan --eval 'let G :: G = 1; => G'
 --
 stderr:
-program:1:10: Cannot use `T` in its own declaration.
+program:1:10: Cannot use `G` in its own declaration.
 --
 exit 1
 
@@ -349,19 +349,19 @@ $ flan --debug-ast --eval 'let ?x :: Int; => x?'
           },
           statements: []
         },
+        guard: #core.flan.ast.VarRef@1 {
+          name: @Int,
+          span: {
+            length: 3,
+            start: 10
+          }
+        },
         mutable: true,
         name: @x,
         opt: true,
         span: {
           length: 13,
           start: 0
-        },
-        type: #core.flan.ast.VarRef@1 {
-          name: @Int,
-          span: {
-            length: 3,
-            start: 10
-          }
         }
       }
     ]
@@ -385,25 +385,25 @@ $ flan --debug-ast --eval 'let ?x :: Int; => x?'
 }
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 9 } }], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 9 } }], result: #core.flan.ast.VarRef@1 { name: @x } } }'
 9
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: "no" } }], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: "no" } }], result: #core.flan.ast.VarRef@1 { name: @x } } }'
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Block@1 { statements: [] }, opt: true }], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Block@1 { statements: [] }, opt: true }], result: #core.flan.ast.VarRef@1 { name: @x } } }'
 --
 stderr:
 Cannot use an expression which produces `void` as the value of a variable not declared with `?`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, type: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: "no" }, opt: true }], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: "no" }, opt: true }], result: #core.flan.ast.VarRef@1 { name: @x } } }'
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.

@@ -266,53 +266,53 @@ escapes (see [escaping](./templates.md#escaping)), so that `` `a\n` `` is
   breaker under `break return` around its body, and `return v` is
   `#ident("break return").break(v)`.
 
-## Argument types
+## Argument guards
 
-An [argument type](./functions.md#argument-types) stays on its
+An [argument guard](./functions.md#argument-guards) stays on its
 [`Arg`](./ast/ArgAst.md) node in the AST (it is not rewritten away at parse
-time). Each argument type is evaluated **once when the function is
-constructed** (in declaration order, before the result type; or once a
+time). Each argument guard is evaluated **once when the function is
+constructed** (in declaration order, before the result guard; or once a
 [run](./functions.md#function-statements) settles, or at the end of the static
-declaration phase for a static-member-scoped type on a static method or static
+declaration phase for a static-member-scoped guard on a static method or static
 helper) in the scope around the function rather than among its arguments or a
 function expression's own name, and kept with the function (or class / class
-part). As in every [type annotation](./declarations.md#type-annotations),
-_Type_ must refer to an immutable binding (`let` variables are rejected at
-translation time with [`MutableType`](./errors.md#mutabletype)). On each call,
-after passed values are bound and before the body runs, each annotated
-argument is checked in declaration order against the stored predicate's
-<code>.assertAccepts(<i>arg</i>)</code>, skipping an optional argument when
-the call omits it:
+part). As in every [guard](./declarations.md#guards), _Guard_ must refer to an
+immutable binding (`let` variables are rejected at translation time with
+[`MutableGuard`](./errors.md#mutableguard)). On each call, after passed values
+are bound and before the body runs, each guarded argument is checked in
+declaration order against the stored guard's
+<code>.assertAccepts(<i>arg</i>)</code>, skipping an optional argument when the
+call omits it:
 
 ```scala
-fn f(x :: Int, ?y :: String) { body }   means (with T1 = Int, T2 = String once)
+fn f(x :: Int, ?y :: String) { body }   means (with G1 = Int, G2 = String once)
 fn f(x, ?y) {
-  T1.assertAccepts(x)
-  if (y?) { T2.assertAccepts(y) }
+  G1.assertAccepts(x)
+  if (y?) { G2.assertAccepts(y) }
   body
 }
 ```
 
-A failed check throws whatever <code><i>Type</i>.assertAccepts(<i>arg</i>)</code>
+A failed check throws whatever <code><i>Guard</i>.assertAccepts(<i>arg</i>)</code>
 throws (for a class, `NotAccepted`, located at the call site like an
 argument-count or missing-keyword error); nothing wraps or relabels it.
 
-## Result types
+## Result guards
 
-A [result type](./functions.md#result-types) stays on its
-[`Function`](./ast/FunctionAst.md) node as `resultType` (a `VarRef` or a
-[`VoidType`](./ast/VoidTypeAst.md)) rather than being rewritten away at parse
+A [result guard](./functions.md#result-guards) stays on its
+[`Function`](./ast/FunctionAst.md) node as `resultGuard` (a `VarRef` or a
+[`VoidGuard`](./ast/VoidGuardAst.md)) rather than being rewritten away at parse
 time.
 
-For a `VarRef` result type, _Type_ is evaluated **once when the function is
-constructed** (after its argument types; or once its run settles, or at the
-end of the static declaration phase for a static-member-scoped type) in the
+For a `VarRef` result guard, _Guard_ is evaluated **once when the function is
+constructed** (after its argument guards; or once its run settles, or at the
+end of the static declaration phase for a static-member-scoped guard) in the
 scope around the function rather than among its arguments or a function
 expression's own name (and required to name an
-[immutable binding](./declarations.md#type-annotations), never a `let`), and
-kept with the function. Each call behaves as if the body (including the
-`return` breaker block, when the body uses `return`) were evaluated to a
-result and then checked once against the stored predicate before returning:
+[immutable binding](./declarations.md#guards), never a `let`), and kept with
+the function. Each call behaves as if the body (including the `return` breaker
+block, when the body uses `return`) were evaluated to a result and then checked
+once against the stored guard before returning:
 
 ```scala
 fn f(x) :: Int { body }   means (with R = Int once)
@@ -327,50 +327,49 @@ Every normal exit -- an `=>` body, a block's final `=>`, any `return x`, or
 falling off the end -- passes through the one check. Producing `void` fails
 with ``Cannot return `void` from this function.``
 ([`VoidResult`](./errors.md#voidresult)), and a failed check throws whatever
-<code><i>Type</i>.assertAccepts(<i>r</i>)</code> throws, located at the result
-type annotation inside the function (nothing wraps or relabels it). Throws and
-outer named `break`s bypass the check.
+<code><i>Guard</i>.assertAccepts(<i>r</i>)</code> throws, located at the result
+guard inside the function (nothing wraps or relabels it). Throws and outer
+named `break`s bypass the check.
 
-For `:: void` (`VoidType`), all rules are enforced at parse time (and when
+For `:: void` (`VoidGuard`), all rules are enforced at parse time (and when
 reading AST data): the body cannot have a result expression or a `return` with
 an expression. Because no value can ever leave the function, translation adds
-nothing -- a `:: void` function translates exactly as one with no result type,
+nothing -- a `:: void` function translates exactly as one with no result guard,
 with no runtime check and no extra cost.
 
-## Declaration types
+## Declaration guards
 
-A type annotation on a [`const`](./declarations.md#const-declarations) or
+A guard on a [`const`](./declarations.md#const-declarations) or
 [`let`](./declarations.md#let-declarations-and-assignments) declaration stays
-on its [`VarDef`](./ast/VarDefAst.md) node as `type` (a `VarRef`) rather than
-being rewritten away at parse time. When the declaration runs, it evaluates its type once just before its
-initializer (failing at the type annotation if the name is unbound or produces
-`void`), checks the initializer's value against the type predicate (skipping
-`void` on `const ?x` or `let ?x`), and then binds the name:
+on its [`VarDef`](./ast/VarDefAst.md) node as `guard` (a `VarRef`) rather than
+being rewritten away at parse time. When the declaration runs, it evaluates its
+guard once just before its initializer (failing at the guard if the name is
+unbound or produces `void`), checks the initializer's value against the guard
+(skipping `void` on `const ?x` or `let ?x`), and then binds the name:
 
 ```scala
 const x :: Int = expr          means
-const x = { const T = Int; const v = expr; T.assertAccepts(v); => v }
+const x = { const G = Int; const v = expr; G.assertAccepts(v); => v }
 
 const ?y :: String = expr      means
-const ?y = { const T = String; const ?v = expr; if (v?) { T.assertAccepts(v) }; => ?v }
+const ?y = { const G = String; const ?v = expr; if (v?) { G.assertAccepts(v) }; => ?v }
 ```
 
-For a typed `let` declaration (`let x :: T = expr`, `let ?x :: T = expr`, or
-`let ?x :: T`, whose initializer is the empty block producing `void`), the type
+For a guarded `let` declaration (`let x :: G = expr`, `let ?x :: G = expr`, or
+`let ?x :: G`, whose initializer is the empty block producing `void`), the guard
 is evaluated once when the declaration runs, just before the initializer, and
 every write to the variable -- the initializer's value and every later
 [`VarSet`](./ast/VarSetAst.md) targeting that variable (plain, compound `+=`
 and the rest, optional `x = ?operand` when non-`void`, or inside a closure) --
 is checked against it before the variable is updated.
 
-The type name resolves in the same scope as the initializer (so the declared
+The guard name resolves in the same scope as the initializer (so the declared
 name itself is not in scope there) and must refer to an
-[immutable binding](./declarations.md#type-annotations), never a `let`. A
-failed check throws whatever
-<code><i>Type</i>.assertAccepts(<i>v</i>)</code> throws, located at the type
-annotation for a declaration and at the assignment for a `VarSet` (nothing
-wraps or relabels it). An unannotated `const` or `let` (and assignments to
-an unannotated `let`) incurs no check and no extra cost.
+[immutable binding](./declarations.md#guards), never a `let`. A failed check
+throws whatever <code><i>Guard</i>.assertAccepts(<i>v</i>)</code> throws,
+located at the guard for a declaration and at the assignment for a `VarSet`
+(nothing wraps or relabels it). An unguarded `const` or `let` (and assignments
+to an unguarded `let`) incurs no check and no extra cost.
 
 ## Errors
 
@@ -416,22 +415,22 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   <pre>
   constructor(<i>a</i>) { x = <i>a</i>; y = 1; super(); <i>body</i> }
   </pre>
-* A type annotation on a `const` or `let` instance or static variable stays on
-  its [`ClassVar`](./ast/ClassVarAst.md) node as `type` (a `VarRef`) rather
-  than being rewritten away at parse time. Following the general
-  [evaluation order](./declarations.md#type-annotations), each member's type is
+* A guard on a `const` or `let` instance or static variable stays on its
+  [`ClassVar`](./ast/ClassVarAst.md) node as `guard` (a `VarRef`) rather than
+  being rewritten away at parse time. Following the general
+  [evaluation order](./declarations.md#guards), each member's guard is
   evaluated where its declaration stands in the initializer phase (in the class
   body's scope, never shadowed by constructor arguments or locals in the AST
   and following the initializer's name rules in text, and required to name an
-  [immutable binding](./declarations.md#type-annotations)):
-  before its initializer if it has one (checking right away before storing),
-  at its declaration position against the already-bound slot for a constructor
-  argument named like it, or (for a `const` member assigned in the constructor
-  body or static block) into a hidden local of the constructor's frame checked
-  when the assignment runs (with no per-object or per-class storage). A typed
-  `let` member keeps its evaluated predicate in its slot so every assignment
-  checks against it. A `void` value skips the check for a `?` member.
-  Unannotated members incur no check and no extra cost.
+  [immutable binding](./declarations.md#guards)): before its initializer if it
+  has one (checking right away before storing), at its declaration position
+  against the already-bound slot for a constructor argument named like it, or
+  (for a `const` member assigned in the constructor body or static block) into
+  a hidden local of the constructor's frame checked when the assignment runs
+  (with no per-object or per-class storage). A guarded `let` member keeps its
+  evaluated guard in its slot so every assignment checks against it. A `void`
+  value skips the check for a `?` member. Unguarded members incur no check and
+  no extra cost.
 * A [member class](./classes.md#member-classes) is a slot of each object,
   an instance variable marked `memberClass`, and its making is an
   assignment in the constructor, among the initializers in the text's

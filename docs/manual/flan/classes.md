@@ -155,33 +155,33 @@ An instance variable is declared by a `const` or a `let` at the top level
 of the class's body: `const x`, or <code>const x = <i>expression</i></code>
 with an initializer. `const ?x` declares one which may hold `void`, as a
 `const ?` declaration's variable may. Any instance variable (`const` or `let`,
-including `?x` and `unused`) may carry a
-[type annotation](./declarations.md#type-annotations) after its name:
-<code>const x :: <i>Type</i></code>, <code>let ?x :: <i>Type</i></code>, or
-<code>let x :: <i>Type</i> = <i>expression</i></code>, where _Type_ is a
+including `?x` and `unused`) may carry a [guard](./declarations.md#guards)
+after its name: <code>const x :: <i>Guard</i></code>,
+<code>let ?x :: <i>Guard</i></code>, or
+<code>let x :: <i>Guard</i> = <i>expression</i></code>, where _Guard_ is a
 bare name referring to an immutable binding whose value is a
-[type predicate](../runtime/class.md#methods). Following the general
-[evaluation order](./declarations.md#type-annotations), the type is evaluated
-where the variable's declaration stands in the initializer phase (before its
-initializer, if it has one), and every non-`void` value is checked by calling
-<code><i>Type</i>.assertAccepts(<i>value</i>)</code> when it exists (skipping
+[guard](../runtime/class.md#methods). Following the general
+[evaluation order](./declarations.md#guards), the guard is evaluated where the
+variable's declaration stands in the initializer phase (before its initializer,
+if it has one), and every non-`void` value is checked by calling
+<code><i>Guard</i>.assertAccepts(<i>value</i>)</code> when it exists (skipping
 `void` on a `?` variable): right away for an initializer or a constructor
 argument named like the variable, when the constructor's body assigns it, and
 (for `let`) on every later assignment by the class's methods, helper functions,
-or closures inside them (a `const` member holds the evaluated predicate only
-for construction; a typed `let` member keeps the predicate in its slot). A
-failed check throws whatever `.assertAccepts()` throws, located at the type
-annotation for an initializer, at the argument for a constructor argument, or
-at the assignment for any other assignment (leaving a `let` member's previous
-value unchanged). The type name resolves as an initializer at that declaration
-would (in the class body's scope, under the rules for what an initializer may
-name, never shadowed by constructor locals, and never the variable's own name).
-`:: void` is a syntax error. A `let` declares a **mutable** one,
-which the class's methods and helper functions may assign after the object
-is made (see [mutable instance variables](#mutable-instance-variables)); a
-`const` one never changes after the constructor assigns it. The instance
-variables a class declares are its metadata, fixed by its text: each of its
-objects has the same ones, in the order declared.
+or closures inside them (a `const` member holds the evaluated guard only for
+construction; a guarded `let` member keeps the guard in its slot). A failed
+check throws whatever `.assertAccepts()` throws, located at the guard for an
+initializer, at the argument for a constructor argument, or at the assignment
+for any other assignment (leaving a `let` member's previous value unchanged).
+The guard name resolves as an initializer at that declaration would (in the
+class body's scope, under the rules for what an initializer may name, never
+shadowed by constructor locals, and never the variable's own name). `:: void`
+is a syntax error. A `let` declares a **mutable** one, which the class's
+methods and helper functions may assign after the object is made (see
+[mutable instance variables](#mutable-instance-variables)); a `const` one never
+changes after the constructor assigns it. The instance variables a class
+declares are its metadata, fixed by its text: each of its objects has the same
+ones, in the order declared.
 
 In the class's code (its constructor, its methods, and its helper
 functions, and the functions inside them), an instance variable is named by
@@ -200,17 +200,17 @@ assignments, are on the [initialization](./initialization.md) page.
 ### Mutable instance variables
 
 A `let` instance variable, `let x` or <code>let x = <i>expression</i></code>
-(with an optional [type annotation](#instance-variables), <code>let x ::
-<i>Type</i></code> or <code>let ?x :: <i>Type</i></code>),
-is assigned when the object is made, as a `const` one is, and may be
-assigned again after: `let x` is assigned by its initializer or by the
-constructor, on every path, and never holds `void`; `let ?x` may hold
-`void`, and without an initializer starts out holding it, as a local `let
-?x` does. When a `let` instance variable has a type annotation, the type is
-evaluated once at its declaration during construction and stored with the
-object's slot, so every write -- initializer, constructor argument, constructor
-body, method, helper function, compound assignment, or closure -- checks any
-non-`void` value against it (leaving the previous value unchanged on failure).
+(with an optional [guard](#instance-variables),
+<code>let x :: <i>Guard</i></code> or <code>let ?x :: <i>Guard</i></code>),
+is assigned when the object is made, as a `const` one is, and may be assigned
+again after: `let x` is assigned by its initializer or by the constructor, on
+every path, and never holds `void`; `let ?x` may hold `void`, and without an
+initializer starts out holding it, as a local `let ?x` does. When a `let`
+instance variable has a guard, the guard is evaluated once at its declaration
+during construction and stored with the object's slot, so every write --
+initializer, constructor argument, constructor body, method, helper function,
+compound assignment, or closure -- checks any non-`void` value against it
+(leaving the previous value unchanged on failure).
 
 * In the constructor, a `let` instance variable is assigned at least once
   on every path (see [definite
@@ -270,12 +270,12 @@ instance variable: the value passed in its place binds it, and nothing else
 in the constructor does. `constructor(x, y) {}` makes a `Point` of its
 arguments. (CoffeeScript's class constructors have a similar form,
 `constructor: (@x, @y) ->`, which assigns an argument straight to an instance
-variable.) If the instance variable has a `::` type annotation, its type is
-evaluated and the bound value is checked when the variable's declaration is
-reached in the initializer phase (located at the constructor argument, and
-skipping `void` when an optional `?x` argument is omitted); if the argument
-also has an [argument type](./functions.md#argument-types) (`constructor(x ::
-Base)`), the argument's check runs first at the call. An argument named like
+variable.) If the instance variable has a `::` guard, its guard is evaluated
+and the bound value is checked when the variable's declaration is reached in
+the initializer phase (located at the constructor argument, and skipping `void`
+when an optional `?x` argument is omitted); if the argument also has an
+[argument guard](./functions.md#argument-guards) (`constructor(x :: Base)`),
+the argument's check runs first at the call. An argument named like
 an instance variable with an initializer
 binds it twice, which is an error; an optional one (`?x`, or a keyword
 argument `:?x`) is that only for an instance variable declared `const ?x` or
@@ -312,8 +312,8 @@ In what order the pieces of an object's initialization run, and what the
 constructor's code may use, are on the
 [initialization](./initialization.md#instance-initialization) page. The
 constructor has no `return`, takes no
-[result type](./functions.md#result-types) (including `:: void`), and gives no
-value: `new` gives the object.
+[result guard](./functions.md#result-guards) (including `:: void`), and gives
+no value: `new` gives the object.
 
 ### Readiness
 
@@ -326,19 +326,19 @@ value is ready. The rules, and why the error is not catchable, are on the
 ## Methods
 
 A public method, <code>public <i>name</i>(<i>args</i>) <i>body</i></code> (or
-with a [result type](./functions.md#result-types), <code>:: <i>Type</i></code>
-or `:: void`, before the body), is what the class's objects answer to by name:
-`p.plus(q)`
-calls `p`'s `plus`. Its arguments, result type, and body are a function's (as
-are those of getters, operator methods, `final` methods, static methods, and
-helper functions); in its body, the object's instance variables and helper
-functions are in scope by name, and `this` is the object. A method's or helper
-function's [argument types](./functions.md#argument-types) and
-[result type](./functions.md#result-types) are evaluated once when the class
+with a [result guard](./functions.md#result-guards),
+<code>:: <i>Guard</i></code> or `:: void`, before the body), is what the
+class's objects answer to by name: `p.plus(q)` calls `p`'s `plus`. Its
+arguments, result guard, and body are a function's (as are those of getters,
+operator methods, `final` methods, static methods, and helper functions); in
+its body, the object's instance variables and helper functions are in scope by
+name, and `this` is the object. A method's or helper function's
+[argument guards](./functions.md#argument-guards) and
+[result guard](./functions.md#result-guards) are evaluated once when the class
 (or its [run](./functions.md#function-statements)) settles, before static
 initialization runs, and shared across all objects of the class (no per-object
 storage); because no object exists yet, instance variables, member classes,
-and helper functions cannot be named in a method's or helper function's types
+and helper functions cannot be named in a method's or helper function's guards
 (use an outer binding instead). A method's name is not a variable: inside the
 class, a method is called on `this`, `this.plus(q)`, or on another object.
 
@@ -598,22 +598,22 @@ A static variable is declared by a `static const` or a `static let` in the
 class's body, `static const x` or `static const ?x` (and likewise with
 `let`), with an optional initializer, <code>= <i>expression</i></code>. Any
 static variable (`static const` or `static let`, including `?x` and `unused`)
-may carry a [type annotation](./declarations.md#type-annotations) after its
-name, <code>static const x :: <i>Type</i></code> or
-<code>static let x :: <i>Type</i> = <i>expression</i></code>. Following the
-general [evaluation order](./declarations.md#type-annotations), the type is
-evaluated where the declaration stands in static initialization (before its
-initializer, if it has one) and every non-`void` value is checked when it
-exists: at the initializer, when the static block assigns it, and (for
-`static let`) on every later assignment by the class's static code (a `static
-const` holds the evaluated predicate only for class initialization; a typed
-`static let` keeps the predicate in its class-part slot, per class and
-subclass). The type resolves in the class body's static scope (as a static
-initializer at that declaration would, never shadowed by the static block's
-locals and never naming the variable itself), with check errors located at the
-type annotation for an initializer or at the assignment for any assignment in
-the static block or static code (leaving a `static let`'s previous value
-unchanged). `:: void` is a syntax error. Its
+may carry a [guard](./declarations.md#guards) after its name,
+<code>static const x :: <i>Guard</i></code> or
+<code>static let x :: <i>Guard</i> = <i>expression</i></code>. Following the
+general [evaluation order](./declarations.md#guards), the guard is evaluated
+where the declaration stands in static initialization (before its initializer,
+if it has one) and every non-`void` value is checked when it exists: at the
+initializer, when the static block assigns it, and (for `static let`) on every
+later assignment by the class's static code (a `static const` holds the
+evaluated guard only for class initialization; a guarded `static let` keeps the
+guard in its class-part slot, per class and subclass). The guard resolves in
+the class body's static scope (as a static initializer at that declaration
+would, never shadowed by the static block's locals and never naming the
+variable itself), with check errors located at the guard for an initializer or
+at the assignment for any assignment in the static block or static code
+(leaving a `static let`'s previous value unchanged). `:: void` is a syntax
+error. Its
 value is the class's, and only the class's own code reads it: its static code
 by its bare name, and any of its code through a reference to the class (see
 [class-side references](#class-side-references)). A subclass has its own copy
@@ -708,13 +708,13 @@ those every object has), are found first, and no static method has one's name. N
 same name, and none is named like a static variable or a static helper function.
 A static method and a method of the class's objects may have the same name: they
 are methods of different objects. On a static method or static helper function,
-argument and result types naming outer or run bindings are evaluated once when
-the class (or its run) settles, before static initialization; types naming a
+argument and result guards naming outer or run bindings are evaluated once when
+the class (or its run) settles, before static initialization; guards naming a
 static `const` variable or static member class of the class are allowed and
 evaluated once per class part (once for the class and once for each subclass)
 at the end of the static declaration phase, just before the static block (so a
-static `const` assigned only in the static block cannot be used as a type, and
-static helper functions cannot be named as types).
+static `const` assigned only in the static block cannot be used as a guard, and
+static helper functions cannot be named as guards).
 
 ```console
 $ flan --eval 'class Celsius {
@@ -1140,9 +1140,9 @@ distinct. Every class's node has one too, empty if there is nothing to run.
 An AST read as data (with the `flanCode` format's [AST
 reading](./ast/from-data.md)) is checked for the rules above as a program's
 text is, each broken rule an error at its path, except the rules of the text
-that an initializer or a `const` member's type annotation uses no constructor
-argument and no instance variable which the constructor assigns: in the AST,
-the constructor's arguments are bound before its body's statements.
+that an initializer or a member's guard uses no constructor argument and no
+instance variable which the constructor assigns: in the AST, the constructor's
+arguments are bound before its body's statements.
 
 ## Errors
 
@@ -1190,8 +1190,8 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
 * ``Cannot use `return` in a constructor.`` -- a `return` in the
   constructor's body (not counting the functions inside it). Located at
   the word `constructor`.
-* ``Cannot put a result type on a constructor.`` -- a
-  [result type](./functions.md#result-types) on a class's constructor.
+* ``Cannot put a result guard on a constructor.`` -- a
+  [result guard](./functions.md#result-guards) on a class's constructor.
   Located at `::`.
 * ``Cannot define a class's static block twice.`` -- a second
   [static block](#static-block). Located at its `static`.
@@ -1223,20 +1223,19 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   operators](#getters-and-operators)) which breaks that kind's
   rules. Located at the method.
 * ``Cannot use `<name>` in an instance variable's initializer: the
-  constructor declares an argument of that name.`` (or ``in a type
-  annotation``, or ``in member class `<class>` ``) -- an initializer's, a
-  `const` member's type annotation's, or a member class's use of a name which
-  the constructor declares as an argument and which is not an instance
-  variable. Located at the use.
+  constructor declares an argument of that name.`` (or ``in a guard``, or
+  ``in member class `<class>` ``) -- an initializer's, a member's guard's, or
+  a member class's use of a name which the constructor declares as an argument
+  and which is not an instance variable. Located at the use.
 * ``Cannot use instance variable `<name>` in an initializer: only the
-  constructor assigns it.`` (or ``in a type annotation``) -- an initializer's
-  or a `const` member's type annotation's use (directly, or in a
-  function inside an initializer) of an instance variable which an argument of
-  the constructor assigns. An initializer or type annotation uses only the
-  instance variables whose initializers come before it in the text. A rule of
-  the text alone: an AST read as data may have the assignment an initializer
-  becomes (or a member's type) use such a variable, since the constructor's
-  arguments are bound before its body's statements. Located at the use.
+  constructor assigns it.`` (or ``in a guard``) -- an initializer's or a
+  member's guard's use (directly, or in a function inside an initializer) of
+  an instance variable which an argument of the constructor assigns. An
+  initializer or guard uses only the instance variables whose initializers
+  come before it in the text. A rule of the text alone: an AST read as data
+  may have the assignment an initializer becomes (or a member's guard) use
+  such a variable, since the constructor's arguments are bound before its
+  body's statements. Located at the use.
 * ``Cannot use instance variable `<name>` as member class `<class>` is
   made: only the constructor assigns it.`` -- the same, of what runs as a
   member class is made (its superclass expression and its static
@@ -1286,11 +1285,11 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   runs as a member class is made, the member class itself and its own
   static helper functions count, and its own slot does not. Located at the
   use.
-* ``Cannot use instance variable `<name>` in a method's type.`` (or ``member
-  class``, or ``helper function``, or ``in a helper function's type``) -- an
-  argument or result type on an instance method or instance helper function
-  naming an instance member of the class (those types are evaluated when the
-  class settles, before any object exists). Located at the type.
+* ``Cannot use instance variable `<name>` in a method's guard.`` (or ``member
+  class``, or ``helper function``, or ``in a helper function's guard``) -- an
+  argument or result guard on an instance method or instance helper function
+  naming an instance member of the class (those guards are evaluated when the
+  class settles, before any object exists). Located at the guard.
 * ``Cannot use instance variable `<name>` before it is assigned.`` -- a
   read in the constructor (a function inside it included) which comes
   before the variable is assigned, on some path. Located at the use.
@@ -1321,18 +1320,18 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
 * ``Cannot use static variable `<name>` before it is assigned.`` -- an
   initializer or a static block reading a static variable, by its name or
   through a reference to the class, before the static initialization assigns
-  it; or a static method's or static helper function's type annotation naming
-  a static variable that has no initializer (assigned only in the static
-  block). Located at the use.
+  it; or a static method's or static helper function's guard naming a static
+  variable that has no initializer (assigned only in the static block). Located
+  at the use.
 * ``Cannot use static member class `<name>` before it is made.`` -- a static
   member class's superclass, or a static method's or static helper function's
-  type annotation (in an AST read as data), naming a static member class
-  before it is made. Located at the name.
-* ``Cannot use static helper function `<name>` in a static method's type.``
-  (or ``in a static helper function's type``) -- an argument or result type on
-  a static method or static helper function naming a static helper function of
-  the class (only `static const` variables and static member classes may be
-  named there). Located at the type.
+  guard (in an AST read as data), naming a static member class before it is
+  made. Located at the name.
+* ``Cannot use static helper function `<name>` in a static method's guard.``
+  (or ``in a static helper function's guard``) -- an argument or result guard
+  on a static method or static helper function naming a static helper function
+  of the class (only `static const` variables and static member classes may be
+  named there). Located at the guard.
 * ``Cannot use static helper function `<name>` before every static
   variable is assigned.`` (or ``static member class``) -- a use in the
   static constructor (the functions made in it included) of code which

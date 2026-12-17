@@ -1,5 +1,6 @@
-// Argument type annotations highlight the type name (whether capitalized,
-// lower-case, or written `#ident("...")`) as a type, and `::` as a delimiter.
+// Argument guards highlight the guard name (whether capitalized, lower-case,
+// or written `#ident("...")`) with `@type` (editors' standard theme
+// vocabulary), and `::` as a delimiter.
 fn f(a :: Int, ?b :: myPred, ...xs :: ALL_CAPS, from: ?start :: #ident("my type"), :?label :: from, ...: kws :: Record) => a;
 //   ^ variable.parameter
 //     ^ punctuation.delimiter

@@ -88,32 +88,30 @@ checks this, as Java checks a `final` field:
   assigned: not in its body, not in an initializer, and not in a function
   made in either, which could run later.
 * An instance variable (`const` or `let`) with a
-  [type annotation](./classes.md#instance-variables) (`const x :: Type`,
-  `let x :: Type`) evaluates its type where its declaration stands in the
+  [guard](./classes.md#instance-variables) (`const x :: Guard`,
+  `let x :: Guard`) evaluates its guard where its declaration stands in the
   initializer phase (before its initializer, if it has one) and checks every
   non-`void` value when it exists -- right away for an initializer or a
   constructor argument named like it, when the constructor's body assigns it,
-  and (for `let`) on every later assignment (a `const` member holds the
-  predicate only for construction; a typed `let` member keeps it in its slot).
-  The type name resolves as an initializer at that declaration would (in the
-  class body's scope, never shadowed by constructor locals, and never the
-  variable's own name), under the same availability rules (so it may name an
-  earlier instance variable with an initializer, never one assigned later or
-  only by the constructor, a helper function, or a member class).
+  and (for `let`) on every later assignment (a `const` member holds the guard
+  only for construction; a guarded `let` member keeps it in its slot). The
+  guard name resolves as an initializer at that declaration would (in the class
+  body's scope, never shadowed by constructor locals, and never the variable's
+  own name), under the same availability rules (so it may name an earlier
+  instance variable with an initializer, never one assigned later or only by
+  the constructor, a helper function, or a member class).
 
 ### Initializers
 
-An initializer (and, in the same way, a member's type annotation) may
-use what is in scope around the class statement and the
-instance variables whose initializers come before it in the text. It may
-not use one which the constructor assigns, by an argument or in its body,
-wherever the constructor is written; and it does not name an
-argument of the
-constructor which is not an instance variable, as in the constructor's body
-that name would refer to the argument. These two rules are rules of the
-text: in an AST read as data, the arguments are bound before the
-assignments the initializers become, so an AST may have one of those
-assignments (or a member's type) use an instance variable an argument assigns.
+An initializer (and, in the same way, a member's guard) may use what is in
+scope around the class statement and the instance variables whose initializers
+come before it in the text. It may not use one which the constructor assigns,
+by an argument or in its body, wherever the constructor is written; and it does
+not name an argument of the constructor which is not an instance variable, as
+in the constructor's body that name would refer to the argument. These two
+rules are rules of the text: in an AST read as data, the arguments are bound
+before the assignments the initializers become, so an AST may have one of those
+assignments (or a member's guard) use an instance variable an argument assigns.
 
 ### Helper functions and member classes
 
@@ -291,17 +289,16 @@ assigns. Because every static initializer runs before the static block, a
 static initializer cannot read a static variable that the static block assigns
 (move such an initializer into the static block). The static constructor reads
 a static variable only once it is assigned, by its bare name or through the
-class's name (`Point.UNIT`). A static variable (`static const` or
-`static let`) with a [type annotation](./classes.md#static-variables)
-(`static const x :: Type`, `static let x :: Type`) evaluates its type where
-its declaration stands in the static initialization phase (before its
-initializer if it has one) and checks every non-`void` value when it is
-assigned (at the initializer, when the static block assigns it, and for
-`static let` on every later assignment by the class's static code), under the
-same availability and scoping rules as a static initializer at that
-declaration (never shadowed by the static block's locals, and never naming the
-variable itself, a later or unassigned static variable, a static helper
-function, or a static member class).
+class's name (`Point.UNIT`). A static variable (`static const` or `static let`)
+with a [guard](./classes.md#static-variables) (`static const x :: Guard`,
+`static let x :: Guard`) evaluates its guard where its declaration stands in
+the static initialization phase (before its initializer if it has one) and
+checks every non-`void` value when it is assigned (at the initializer, when the
+static block assigns it, and for `static let` on every later assignment by the
+class's static code), under the same availability and scoping rules as a static
+initializer at that declaration (never shadowed by the static block's locals,
+and never naming the variable itself, a later or unassigned static variable, a
+static helper function, or a static member class).
 
 The static code's own reads of the static variables are those definite
 assignment allows. A static helper function's code, and a static member
@@ -382,7 +379,7 @@ These errors are ones the parser finds, given here as the
   `<name>` twice.``: [definite assignment](#definite-assignment).
 * ``Cannot use instance variable `<name>` before it is assigned.``, and
   ``Cannot use instance variable `<name>` in an initializer: only the
-  constructor assigns it.`` (or ``in a type annotation``):
+  constructor assigns it.`` (or ``in a guard``):
   [reads](#definite-assignment) and [initializers](#initializers).
 * ``Cannot use helper function `<name>` before every instance variable is
   assigned.``, and the same of a member class: [helper functions and member

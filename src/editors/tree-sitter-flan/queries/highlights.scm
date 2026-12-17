@@ -230,15 +230,17 @@
 
 (delete_value) @keyword
 
-; Type annotations (arguments, declarations, class members, and results)
-(type_annotation
-  type: [(identifier) (contextual_identifier) (ident_form)] @type)
+; Guards (arguments, declarations, class members, and results).
+; Uses `@type` and `@type.builtin` for compatibility with editors' standard
+; theme vocabulary.
+(guard_annotation
+  guard: [(identifier) (contextual_identifier) (ident_form)] @type)
 
-(result_type_annotation
-  type: [(identifier) (contextual_identifier) (ident_form)] @type)
+(result_guard_annotation
+  guard: [(identifier) (contextual_identifier) (ident_form)] @type)
 
-(result_type_annotation
-  type: (void_type) @type.builtin)
+(result_guard_annotation
+  guard: (void_guard) @type.builtin)
 
 ; Punctuation
 [
