@@ -75,12 +75,11 @@ ordinary syntax are:
 
 * Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`;
   and, in a program, `::` (for [argument
-  types](./functions.md#argument-types), [result
-  types](./functions.md#result-types),
+  guards](./functions.md#argument-guards), [result
+  guards](./functions.md#result-guards),
   [`const`](./declarations.md#const-declarations) and
   [`let`](./declarations.md#let-declarations-and-assignments) declarations, and
-  `const` [class members](./classes.md#instance-variables),
-  tried ahead of `:`) and
+  [class members](./classes.md#instance-variables), tried ahead of `:`) and
   `...`, which
   begins a [spread entry](./expressions.md#expressions): three dots in a row are
   one `...` token, tried ahead of a `.`, so `....x` is `...` and `.x`, and
@@ -549,14 +548,14 @@ keyword:
 * ``Unknown Flan AST type `<tag>`.`` -- a pickle of a tag in the
   namespace which names no type, or another version of one.
 * ``Expected an expression; got a `<type>`.`` -- a `VarDef`, a `VarSet`,
-  an `Import`, a `VoidType`, or a `Program` where an expression must be (a
-  `Program` stands only at the root, and a `VoidType` only as a `Function`'s
-  `resultType`); also ``Expected an expression or a `VarSet`; ...`` for a
+  an `Import`, a `VoidGuard`, or a `Program` where an expression must be (a
+  `Program` stands only at the root, and a `VoidGuard` only as a `Function`'s
+  `resultGuard`); also ``Expected an expression or a `VarSet`; ...`` for a
   block's statement, ``Expected a `VarDef`; ...`` for one of its `vars`,
   ``Expected a `VarRef`; ...`` for an `Arg`'s, a `VarDef`'s, or a
-  `ClassVar`'s `type`,
-  ``Expected a `VarRef` or a `VoidType`; ...`` for a `Function`'s
-  `resultType`, and ``Expected an `Import`; ...`` for one of a program's
+  `ClassVar`'s `guard`,
+  ``Expected a `VarRef` or a `VoidGuard`; ...`` for a `Function`'s
+  `resultGuard`, and ``Expected an `Import`; ...`` for one of a program's
   `imports`.
 * ``Expected a `Program`; got a `<type>`.`` -- a root which is not a
   `Program`, where a program to run must be one (a bare `Block`, say).
@@ -568,7 +567,7 @@ keyword:
   `` `null` `` for an `Intrinsics`).
 * ``Missing field `<field>` of a `<type>`.`` -- a required field absent,
   an `Arg`'s `key` for a keyword argument, or `resultOpt` on a `Function`
-  whose `resultType` is a `VoidType`.
+  whose `resultGuard` is a `VoidGuard`.
 * ``Unexpected field `<field>` in a `<type>`.`` (or ``in a span.``) -- a
   field the type does not have.
 * <code>Expected <i>form</i>; got <i>what</i>.</code> -- a field whose value is
@@ -621,12 +620,12 @@ keyword:
 * ``Cannot declare `<name>` twice.`` -- also two of a `Class`'s instance
   variables and helper functions of one name.
 * ``Cannot use `<name>` in its own declaration.`` -- a `VarRef` or a
-  `VarSet` of a `VarDef`'s `name` in its `type` or `expr`, which no binding
+  `VarSet` of a `VarDef`'s `name` in its `guard` or `expr`, which no binding
   inside the `expr` hides, as the syntax error for the same declaration's text
   (see [declarations](./declarations.md#errors)); located at the `VarRef` or
   `VarSet`.
 * ``Cannot give a result in this function.`` and ``Cannot return a value from
-  this function.`` -- a `Function` whose `resultType` is a `VoidType` with a
+  this function.`` -- a `Function` whose `resultGuard` is a `VoidGuard` with a
   non-block `expr` or a `Block` `result`, or with an unshadowed use of `break
   return` other than a bare `break()` call with no arguments (see
   [`FunctionAst`](./ast/FunctionAst.md)); located at the offending expression
@@ -815,10 +814,10 @@ unbound variable:
 
 Four runtime errors are found when a program is prepared, before any of it
 is evaluated: an [import](./imports.md#imports) of what is not there, or a
-[type annotation](./declarations.md#type-annotations) naming a `let` variable.
-Each is located at the import (or at the reference, for a namespace import's
-binding or a type name), and `fvi` and `flan` report them as they report an
-unbound variable, before reading any input:
+[guard](./declarations.md#guards) naming a `let` variable. Each is located at
+the import (or at the reference, for a namespace import's binding or a guard
+name), and `fvi` and `flan` report them as they report an unbound variable,
+before reading any input:
 
 * ``Cannot import from `<source>`: no such source.`` -- An import from a
   source which the context the program is prepared in does not offer (see
@@ -830,16 +829,16 @@ unbound variable, before reading any input:
 * ``Cannot import `<namespace>.<name>`: `<source>` has no `<name>`.`` -- A
   reference to a namespace import's binding of a name its source does not
   bind. Located at the first such reference.
-* ``Cannot use `<reference>` as a type: it is a `let` variable.`` -- A
-  [type annotation](./declarations.md#type-annotations) whose name refers to
-  a mutable [`let`](./declarations.md#let-declarations-and-assignments)
-  variable (in a block, at the top level, or as a class's instance or static
-  variable). _reference_ is as for an unbound variable.
+* ``Cannot use `<reference>` as a guard: it is a `let` variable.`` -- A
+  [guard](./declarations.md#guards) whose name refers to a mutable
+  [`let`](./declarations.md#let-declarations-and-assignments) variable (in a
+  block, at the top level, or as a class's instance or static variable).
+  _reference_ is as for an unbound variable.
 
 Their problems are [`ImportNoSource`](#importnosource),
 [`ImportNoName`](#importnoname),
 [`ImportNoNamespaceName`](#importnonamespacename), and
-[`MutableType`](#mutabletype). As with an unbound variable, one which
+[`MutableGuard`](#mutableguard). As with an unbound variable, one which
 [`vats.make()`](../runtime/vats.md#methods) finds in the program it is given
 is an error of that call, which the making program can catch, with the
 import's (or the reference's) span in the given program as `span`.
@@ -1610,18 +1609,18 @@ A class which defines a method, or a static method (for which _static_ is
 [`final`](./classes.md#final-methods): found as the class is made. Located at
 the class.
 
-#### MutableType
+#### MutableGuard
 
-Problem: `core.problem.MutableType@1 { reference :: String, span? :: Span }`.
+Problem: `core.problem.MutableGuard@1 { reference :: String, span? :: Span }`.
 
-* ``Cannot use `<reference>` as a type: it is a `let` variable.``
+* ``Cannot use `<reference>` as a guard: it is a `let` variable.``
 
-A [type annotation](./declarations.md#type-annotations) whose name refers to a
-mutable [`let`](./declarations.md#let-declarations-and-assignments) variable (in
-a block, at the top level, or as a class's instance or static variable). Found
-when the program is prepared, before any of it is evaluated. Located at the type
-name. _span_, present where [`vats.make()`](../runtime/vats.md#methods) raises
-it, is that reference's span in the program the vat is made of.
+A [guard](./declarations.md#guards) whose name refers to a mutable
+[`let`](./declarations.md#let-declarations-and-assignments) variable (in a
+block, at the top level, or as a class's instance or static variable). Found
+when the program is prepared, before any of it is evaluated. Located at the
+guard name. _span_, present where [`vats.make()`](../runtime/vats.md#methods)
+raises it, is that reference's span in the program the vat is made of.
 
 #### NegativeExponent
 
@@ -1672,15 +1671,14 @@ value of a variable not declared with `?`.``
 
 #### NotAccepted
 
-Problem: `core.problem.NotAccepted@1 { predicate :: Symbol, className :: Symbol
-}`.
+Problem: `core.problem.NotAccepted@1 { guard :: Symbol, className :: Symbol }`.
 
-* ``The value must be accepted by `<predicate>`; got a value of class
+* ``The value must be accepted by `<guard>`; got a value of class
   `<className>`.``
 
-A type predicate's `assertAccepts()` given an item it does not accept (see
-[classes](../runtime/class.md#methods)): _predicate_ is the predicate's name,
-for a class the class's name.
+A guard's `assertAccepts()` given an item it does not accept (see
+[classes](../runtime/class.md#methods)): _guard_ is the guard's name, for a
+class the class's name.
 
 #### NotCallable
 
@@ -2360,7 +2358,7 @@ Problem: `core.problem.VoidResult@1 {}`.
 
 * ``Cannot return `void` from this function.``
 
-A function with a [result type](./functions.md#result-types) whose body produced
+A function with a [result guard](./functions.md#result-guards) whose body produced
 `void` at run time (for example, by falling off the end of a block, or via `=>
 ?x`, `return ?x`, or `=> void`). Where the parse sees a bare `return` or a block
 body with no `=>` result and no `return`, it is a syntax error instead unless

@@ -1,5 +1,6 @@
-// `const` class member type annotations highlight the type name (whether
-// capitalized, lower-case, contextual, or written `#ident("...")`) as a type,
+// `const` class member guards highlight the guard name (whether capitalized,
+// lower-case, contextual, or written `#ident("...")`) with `@type` (editors'
+// standard theme vocabulary),
 // and `::` as a delimiter.
 class Typed {
   const a :: Int = 1

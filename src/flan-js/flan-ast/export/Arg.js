@@ -22,13 +22,13 @@ import { AstPayload } from '#p/AstPayload';
  */
 
 /**
- * @typedef {{ key?: ?string, type?: ?VarRef, doc?: ?string, unused?: boolean,
+ * @typedef {{ key?: ?string, guard?: ?VarRef, doc?: ?string, unused?: boolean,
  *   span?: ?FlanSpan }} ArgOptions
  * What an argument declaration has besides its name and kind, each optional:
- * its keyword (`key`, for a keyword argument, and only for one), its type
- * predicate (`type`, a `VarRef`, for a function argument only), its doc
- * comment's text (`doc`, which the parser keeps only when asked to), whether
- * it is marked unused, and its span.
+ * its keyword (`key`, for a keyword argument, and only for one), its guard
+ * (`guard`, a `VarRef`, for a function argument only), its doc comment's text
+ * (`doc`, which the parser keeps only when asked to), whether it is marked
+ * unused, and its span.
  */
 
 /**
@@ -46,8 +46,8 @@ import { AstPayload } from '#p/AstPayload';
  * unused.
  *
  * As a value, it is the pickle `core.flan.ast.Arg@1 { name?, kind, key?,
- * type?, doc?, unused? }`, whose `name`, `kind`, and `key` are `symbol`s,
- * whose `type` is a `VarRef`, whose `doc` is a `string`, and whose `unused`
+ * guard?, doc?, unused? }`, whose `name`, `kind`, and `key` are `symbol`s,
+ * whose `guard` is a `VarRef`, whose `doc` is a `string`, and whose `unused`
  * is `true`, each optional one only if there is one. The getter {@link
  * #argKind} gives the argument declaration's kind (since {@link #kind}, as for
  * every node, gives the node's).
@@ -69,9 +69,9 @@ export class Arg extends FabricPickle {
   #key;
 
   /**
-   * @type {?VarRef} Its type predicate (`VarRef`), or `null` for none.
+   * @type {?VarRef} Its guard (`VarRef`), or `null` for none.
    */
-  #type;
+  #guard;
 
   /** @type {?string} The doc comment's text, or `null` for none. */
   #doc;
@@ -89,7 +89,7 @@ export class Arg extends FabricPickle {
    */
   constructor(name, argKind, options = {}) {
     const {
-      key = null, type = null, doc = null, unused = false, span = null
+      key = null, guard = null, doc = null, unused = false, span = null
     } = options ?? {};
     const isKeyword =
       (argKind === 'keyword') || (argKind === 'optKeyword');
@@ -104,10 +104,10 @@ export class Arg extends FabricPickle {
     } else if (isKeyword ? (typeof key !== 'string') : (key !== null)) {
       throw FlanArgError.mustBe('options.key',
         'a string for a keyword argument, and `null` for any other');
-    } else if ((type !== null)
-        && (!(type instanceof FabricPickle)
-          || (/** @type {*} */ (type).kind !== 'varRef'))) {
-      throw FlanArgError.mustBe('options.type', 'VarRef|null');
+    } else if ((guard !== null)
+        && (!(guard instanceof FabricPickle)
+          || (/** @type {*} */ (guard).kind !== 'varRef'))) {
+      throw FlanArgError.mustBe('options.guard', 'VarRef|null');
     } else if ((doc !== null) && (typeof doc !== 'string')) {
       throw FlanArgError.mustBe('options.doc', 'string|null');
     } else if (typeof unused !== 'boolean') {
@@ -122,6 +122,10 @@ export class Arg extends FabricPickle {
       fields.push(['doc', AstPayload.string(doc)]);
     }
 
+    if (guard !== null) {
+      fields.push(['guard', guard]);
+    }
+
     if (key !== null) {
       fields.push(['key', AstPayload.symbol(key)]);
     }
@@ -130,10 +134,6 @@ export class Arg extends FabricPickle {
 
     if (name !== null) {
       fields.push(['name', AstPayload.symbol(name)]);
-    }
-
-    if (type !== null) {
-      fields.push(['type', type]);
     }
 
     if (unused) {
@@ -145,7 +145,7 @@ export class Arg extends FabricPickle {
     this.#name    = name;
     this.#argKind = argKind;
     this.#key     = key;
-    this.#type    = type;
+    this.#guard   = guard;
     this.#doc     = doc;
     this.#unused  = unused;
     this.#span    = theSpan;
@@ -163,6 +163,11 @@ export class Arg extends FabricPickle {
   /** @returns {?string} The doc comment's text, or `null` for none. */
   get doc() {
     return this.#doc;
+  }
+
+  /** @returns {?VarRef} The argument's guard, or `null` for none. */
+  get guard() {
+    return this.#guard;
   }
 
   /** @returns {?string} The keyword, or `null` if it is no keyword one. */
@@ -188,11 +193,6 @@ export class Arg extends FabricPickle {
     return this.#span;
   }
 
-  /** @returns {?VarRef} The argument's type predicate, or `null` for none. */
-  get type() {
-    return this.#type;
-  }
-
   /**
    * @returns {boolean} Whether it is marked unused: its name bound and, on
    * purpose, never used.
@@ -209,7 +209,7 @@ export class Arg extends FabricPickle {
    */
   withSpan(span) {
     return new Arg(this.#name, this.#argKind, {
-      key: this.#key, type: this.#type, doc: this.#doc, unused: this.#unused,
+      key: this.#key, guard: this.#guard, doc: this.#doc, unused: this.#unused,
       span
     });
   }

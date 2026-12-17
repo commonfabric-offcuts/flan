@@ -1,5 +1,6 @@
-// `let` class member type annotations highlight the type name (whether
-// capitalized, lower-case, contextual, or written `#ident("...")`) as a type,
+// `let` class member guards highlight the guard name (whether capitalized,
+// lower-case, contextual, or written `#ident("...")`) with `@type` (editors'
+// standard theme vocabulary),
 // and `::` as a delimiter.
 class MutableTyped {
   let a :: Int = 1

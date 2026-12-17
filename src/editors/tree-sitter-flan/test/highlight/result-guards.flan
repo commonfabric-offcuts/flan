@@ -1,6 +1,7 @@
-// Result type annotations highlight the type name (whether capitalized,
-// lower-case, contextual, or written `#ident("...")`) as a type, `void` as a
-// built-in type (`@type.builtin`), and `::` as a delimiter.
+// Result guards highlight the guard name (whether capitalized, lower-case,
+// contextual, or written `#ident("...")`) with `@type`, `void` with
+// `@type.builtin` (editors' standard theme vocabulary), and `::` as a
+// delimiter.
 fn f(x :: Int) :: String => x
 //             ^ punctuation.delimiter
 //                ^ type

@@ -620,8 +620,8 @@ export class ProblemCatalog {
       ['KeywordUnknown', 'callee:symbol name?:symbol key:symbol',
         (f) => `${subject(f)} takes no keyword argument \`${f.key}\`.`],
 
-      ['MutableType', 'reference:string span?:span',
-        (f) => `Cannot use \`${f.reference}\` as a type: it is a \`let\` `
+      ['MutableGuard', 'reference:string span?:span',
+        (f) => `Cannot use \`${f.reference}\` as a guard: it is a \`let\` `
           + 'variable.'],
 
       ['NegativeExponent', 'exponent:int',
@@ -635,8 +635,8 @@ export class ProblemCatalog {
         (f) => `Cannot use \`${f.operator}\` with ${value(f)}: it is not a`
           + ' class.'],
 
-      ['NotAccepted', 'predicate:symbol className:symbol',
-        (f) => `The value must be accepted by \`${f.predicate}\`; got`
+      ['NotAccepted', 'guard:symbol className:symbol',
+        (f) => `The value must be accepted by \`${f.guard}\`; got`
           + ` ${value(f)}.`],
 
       ['NotCallable', 'className:symbol',

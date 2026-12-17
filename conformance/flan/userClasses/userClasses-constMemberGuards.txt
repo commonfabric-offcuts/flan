@@ -1,9 +1,8 @@
 #
-# Type annotations (`:: <name>`) on `const` class members (instance and
-# static): checked wherever the member gets its value (initializer,
-# constructor argument named like an instance variable, constructor body
-# assignment, or static block assignment). A `void` value skips the check for
-# a `?` member.
+# Guards (`:: <name>`) on `const` class members (instance and static): checked
+# wherever the member gets its value (initializer, constructor argument named
+# like an instance variable, constructor body assignment, or static block
+# assignment). A `void` value skips the check for a `?` member.
 #
 
 #
@@ -68,10 +67,10 @@ $ fvi --no-read --load-from=static-ok.flan --write-format=compact
 
 #
 # Constructor argument named like an instance variable that also has an
-# argument type: both checks run, the argument's first.
+# argument guard: both checks run, the argument's first.
 #
 
-both-types.flan:
+both-guards.flan:
 class Base {}
 class Sub extends Base {}
 class Holder {
@@ -82,11 +81,11 @@ class Holder {
 new Holder(new Sub()).ok()
 --
 
-$ fvi --no-read --load-from=both-types.flan --write-format=compact
+$ fvi --no-read --load-from=both-guards.flan --write-format=compact
 true
 --
 
-both-types-arg-fail.flan:
+both-guards-arg-fail.flan:
 class Base {}
 class Sub extends Base {}
 class Holder {
@@ -97,14 +96,14 @@ class Holder {
 new Holder("no").ok()
 --
 
-$ fvi --no-read --load-from=both-types-arg-fail.flan --write-format=compact
+$ fvi --no-read --load-from=both-guards-arg-fail.flan --write-format=compact
 --
 stderr:
-both-types-arg-fail.flan:8:1-16: The value must be accepted by `Base`; got a value of class `String`.
+both-guards-arg-fail.flan:8:1-16: The value must be accepted by `Base`; got a value of class `String`.
 --
 exit 1
 
-both-types-member-fail.flan:
+both-guards-member-fail.flan:
 class Base {}
 class Sub extends Base {}
 class Holder {
@@ -115,10 +114,10 @@ class Holder {
 new Holder(new Base()).ok()
 --
 
-$ fvi --no-read --load-from=both-types-member-fail.flan --write-format=compact
+$ fvi --no-read --load-from=both-guards-member-fail.flan --write-format=compact
 --
 stderr:
-both-types-member-fail.flan:5:15-23: The value must be accepted by `Sub`; got a value of class `Base`.
+both-guards-member-fail.flan:5:15-23: The value must be accepted by `Sub`; got a value of class `Base`.
 --
 exit 1
 
@@ -172,17 +171,17 @@ program:1:23-25: The value must be accepted by `Int`; got a value of class `Stri
 exit 1
 
 #
-# User-defined predicate with `.assertAccepts()`.
+# User-defined guard with `.assertAccepts()`.
 #
 
-pred-ok.flan:
+guard-ok.flan:
 class Pos {
   public assertAccepts(x) {
     Int.assertAccepts(x)
     if (x <= 0) {
       throw #core.problem.NotAccepted@1 {
         className: x.class.name,
-        predicate: @Pos
+        guard: @Pos
       }
     }
   }
@@ -196,18 +195,18 @@ class Counter {
 new Counter(7).get()
 --
 
-$ fvi --no-read --load-from=pred-ok.flan --write-format=compact
+$ fvi --no-read --load-from=guard-ok.flan --write-format=compact
 7
 --
 
-pred-bad.flan:
+guard-bad.flan:
 class Pos {
   public assertAccepts(x) {
     Int.assertAccepts(x)
     if (x <= 0) {
       throw #core.problem.NotAccepted@1 {
         className: x.class.name,
-        predicate: @Pos
+        guard: @Pos
       }
     }
   }
@@ -221,10 +220,10 @@ class Counter {
 new Counter(-1).get()
 --
 
-$ fvi --no-read --load-from=pred-bad.flan --write-format=compact
+$ fvi --no-read --load-from=guard-bad.flan --write-format=compact
 --
 stderr:
-pred-bad.flan:5:7-8:7: The value must be accepted by `Pos`; got a value of class `Int`.
+guard-bad.flan:5:7-8:7: The value must be accepted by `Pos`; got a value of class `Int`.
 --
 exit 1
 
@@ -276,8 +275,8 @@ exit 1
 # Scope and availability: earlier member (including for a later constructor
 # argument or static block assignment) allowed; later member, own name,
 # constructor argument (ivar or non-ivar), static-block-assigned member,
-# helper, member class, wrong side, and `let` type name rejected; constructor
-# local does not shadow the type.
+# helper, member class, wrong side, and `let` guard name rejected; constructor
+# local does not shadow the guard.
 #
 
 scope-ok.flan:
@@ -310,17 +309,17 @@ $ fvi --no-read --load-from=scope-ok.flan --write-format=compact
 ["ok",12,"hi",9,10]
 --
 
-$ flan --eval 'const T = Int; class C { const x :: T; constructor(T) { x = T }; public get() => x }; => C'
+$ flan --eval 'const G = Int; class C { const x :: G; constructor(G) { x = G }; public get() => x }; => C'
 --
 stderr:
-program:1:37: Cannot use `T` in a type annotation: the constructor declares an argument of that name.
+program:1:37: Cannot use `G` in a guard: the constructor declares an argument of that name.
 --
 exit 1
 
-$ flan --eval 'class C { const x :: T = 1; const T = Int; public get() => x }; => C'
+$ flan --eval 'class C { const x :: G = 1; const G = Int; public get() => x }; => C'
 --
 stderr:
-program:1:22: Cannot use instance variable `T` before it is assigned.
+program:1:22: Cannot use instance variable `G` before it is assigned.
 --
 exit 1
 
@@ -331,17 +330,17 @@ program:1:22: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class C { const x :: T; const T = Int; constructor(x) {}; public get() => [T, x] }; => C'
+$ flan --eval 'class C { const x :: G; const G = Int; constructor(x) {}; public get() => [G, x] }; => C'
 --
 stderr:
-program:1:22: Cannot use instance variable `T` before it is assigned.
+program:1:22: Cannot use instance variable `G` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class C { const T; const x :: T; constructor(T) { x = 1 }; public get() => [T, x] }; => C'
+$ flan --eval 'class C { const G; const x :: G; constructor(G) { x = 1 }; public get() => [G, x] }; => C'
 --
 stderr:
-program:1:31: Cannot use instance variable `T` in a type annotation: only the constructor assigns it.
+program:1:31: Cannot use instance variable `G` in a guard: only the constructor assigns it.
 --
 exit 1
 
@@ -374,7 +373,7 @@ program:1:29: Cannot use static variable `x` before it is assigned.
 exit 1
 
 #
-# Text-order evaluation: each member's type is evaluated at its declaration
+# Text-order evaluation: each member's guard is evaluated at its declaration
 # position in text order, before later initializers and before the constructor
 # body or static block.
 #
@@ -382,11 +381,11 @@ exit 1
 text-order.flan:
 let log = []
 fn note(x) { log = log.append(x); => x }
-const ?NoType = void
+const ?NoGuard = void
 
 class InstBody {
   const a = note(@a)
-  const x :: NoType
+  const x :: NoGuard
   const b = note(@b)
   constructor() { note(@body); x = 1 }
   public all() => [a, x, b]
@@ -409,7 +408,7 @@ log = []
 const e3 = try {
   unused const c = (class StatBody {
     static const a = note(@sa)
-    static const x :: NoType
+    static const x :: NoGuard
     static const b = note(@sb)
     static { note(@sbody); x = 1 }
     static public all() => [a, x, b]
@@ -424,24 +423,24 @@ $ fvi --no-read --load-from=text-order.flan --write-format=compact
 [[@core.problem.VoidUsed@1,[@a]],[@core.problem.NotAccepted@1,[@a]],[@core.problem.VoidUsed@1,[@sa]]]
 --
 
-$ flan --eval 'let T = Int; class C { const x :: T = 1; public get() => x }; => C'
+$ flan --eval 'let G = Int; class C { const x :: G = 1; public get() => x }; => C'
 --
 stderr:
-program:1:35: Cannot use `T` as a type: it is a `let` variable.
+program:1:35: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 
-$ flan --eval 'class C { let T = Int; const x :: T = 1; public get() => [T, x] }; => C'
+$ flan --eval 'class C { let G = Int; const x :: G = 1; public get() => [G, x] }; => C'
 --
 stderr:
-program:1:35: Cannot use `T` as a type: it is a `let` variable.
+program:1:35: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 
-$ flan --eval 'class C { static let T = Int; static const x :: T = 1; static public get() => [T, x] }; => C'
+$ flan --eval 'class C { static let G = Int; static const x :: G = 1; static public get() => [G, x] }; => C'
 --
 stderr:
-program:1:49: Cannot use `T` as a type: it is a `let` variable.
+program:1:49: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 
@@ -452,14 +451,14 @@ exit 1
 $ flan --eval 'class C { const x :: void = 1 }; => C'
 --
 stderr:
-program:1:22: Cannot use `void` as a declaration type.
+program:1:22: Cannot use `void` as a declaration guard.
 --
 exit 1
 
 $ flan --eval 'class C { static const ?x :: void }; => C'
 --
 stderr:
-program:1:30: Cannot use `void` as a declaration type.
+program:1:30: Cannot use `void` as a declaration guard.
 --
 exit 1
 
@@ -533,17 +532,17 @@ $ flan --debug-ast --eval 'class C { unused const x :: Int = 1 }; => C'
         },
         instanceVars: [
           #core.flan.ast.ClassVar@1 {
-            name: @x,
-            span: {
-              length: 18,
-              start: 17
-            },
-            type: #core.flan.ast.VarRef@1 {
+            guard: #core.flan.ast.VarRef@1 {
               name: @Int,
               span: {
                 length: 3,
                 start: 28
               }
+            },
+            name: @x,
+            span: {
+              length: 18,
+              start: 17
             },
             unused: true
           }
@@ -601,20 +600,20 @@ $ flan --debug-ast --eval 'class C { unused const x :: Int = 1 }; => C'
 }
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceVars: [#core.flan.ast.ClassVar@1 { name: @x, type: #core.flan.ast.VarRef@1 { name: @Int } }], instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 7 } }, #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] }, resultOpt: true }, instanceMethods: [#core.flan.ast.Function@1 { name: @get, args: [], expr: #core.flan.ast.VarRef@1 { name: @x } }], staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @C }, message: #core.flan.ast.Message@1 { name: @"op new", args: [] } }, message: #core.flan.ast.Message@1 { name: @get, args: [] } } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceVars: [#core.flan.ast.ClassVar@1 { name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int } }], instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 7 } }, #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] }, resultOpt: true }, instanceMethods: [#core.flan.ast.Function@1 { name: @get, args: [], expr: #core.flan.ast.VarRef@1 { name: @x } }], staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @C }, message: #core.flan.ast.Message@1 { name: @"op new", args: [] } }, message: #core.flan.ast.Message@1 { name: @get, args: [] } } } }'
 7
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceVars: [#core.flan.ast.ClassVar@1 { name: @x, type: #core.flan.ast.VarRef@1 { name: @Int } }], instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: "no" } }, #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] }, resultOpt: true }, instanceMethods: [#core.flan.ast.Function@1 { name: @get, args: [], expr: #core.flan.ast.VarRef@1 { name: @x } }], staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @C }, message: #core.flan.ast.Message@1 { name: @"op new", args: [] } }, message: #core.flan.ast.Message@1 { name: @get, args: [] } } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceVars: [#core.flan.ast.ClassVar@1 { name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int } }], instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: "no" } }, #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] }, resultOpt: true }, instanceMethods: [#core.flan.ast.Function@1 { name: @get, args: [], expr: #core.flan.ast.VarRef@1 { name: @x } }], staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @C }, message: #core.flan.ast.Message@1 { name: @"op new", args: [] } }, message: #core.flan.ast.Message@1 { name: @get, args: [] } } } }'
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceVars: [#core.flan.ast.ClassVar@1 { name: @x, type: #core.flan.ast.Literal@1 { value: 1 } }], instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }, #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] }, resultOpt: true }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @C } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceVars: [#core.flan.ast.ClassVar@1 { name: @x, guard: #core.flan.ast.Literal@1 { value: 1 } }], instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }, #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] }, resultOpt: true }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @C } } }'
 --
 stderr:
-program: At `body.funcs[0].instanceVars[0].type`: Expected a `VarRef`; got a `Literal`.
+program: At `body.funcs[0].instanceVars[0].guard`: Expected a `VarRef`; got a `Literal`.
 --
 exit 1

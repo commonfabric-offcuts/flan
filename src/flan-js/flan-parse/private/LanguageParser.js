@@ -8,7 +8,7 @@ import {
   FreeVariables, Function as FunctionNode, If, Import, Intrinsics, IsVoid,
   Literal, Loop, Message, Program, StaticRef, Super, SuperConstruct,
   Throw, Try, UniversalPrelude, UnusedBindings, VarDef, VarRef, VarSet,
-  VoidType, VoidWrangler
+  VoidGuard, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -218,12 +218,13 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * For each function (or static block) being parsed, innermost last,
    * whether its body (not counting the bodies of functions inside it) uses
-   * `return`, and the function's result type kind: `'none'` (no result type),
-   * `'type'` (`:: Name`, where a bare `return` is a syntax error), or `'void'`
-   * (`:: void`, where `return` with a value is a syntax error). Empty outside
-   * every function and static block, where a `return` is a syntax error.
+   * `return`, and the function's result guard kind: `'none'` (no result
+   * guard), `'guard'` (`:: Name`, where a bare `return` is a syntax error), or
+   * `'void'` (`:: void`, where `return` with a value is a syntax error). Empty
+   * outside every function and static block, where a `return` is a syntax
+   * error.
    *
-   * @type {Array<{ used: boolean, resultKind: 'none'|'type'|'void' }>}
+   * @type {Array<{ used: boolean, resultKind: 'none'|'guard'|'void' }>}
    */
   #returnUses = [];
 
@@ -1168,7 +1169,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const func   = /** @type {FlanFunction} */ (statement);
     const result = FunctionNode.of(func.name, func.args, func.expr,
-      func.span, doc, func.resultOpt, false, func.resultType);
+      func.span, doc, func.resultOpt, false, func.resultGuard);
 
     this.#functionStatements.add(result);
 
@@ -1576,19 +1577,19 @@ export class LanguageParser extends LanguageValueParser {
     this._prot_endAtLineBreaks();
 
     /** @type {?VarRef} */
-    let   type      = null;
-    const typeColon = this._prot_consumePunctuation('::');
+    let   guard      = null;
+    const guardColon = this._prot_consumePunctuation('::');
 
-    if (typeColon !== null) {
+    if (guardColon !== null) {
       this._prot_endAtLineBreaks();
 
       const next = this._prot_peek();
 
       if ((next.kind === 'word') && (next.text === LanguageParser.#VOID_WORD)) {
-        throw FlanSyntaxError.voidDeclType(next.location);
+        throw FlanSyntaxError.voidDeclGuard(next.location);
       }
 
-      type = this.#parseTypeName();
+      guard = this.#parseGuardName();
       this._prot_endAtLineBreaks();
     }
 
@@ -1613,7 +1614,7 @@ export class LanguageParser extends LanguageValueParser {
       this.#declared.set(name, kind);
 
       return VarDef.of(
-        name, Block.of([], null, span), span, true, true, doc, false, type);
+        name, Block.of([], null, span), span, true, true, doc, false, guard);
     }
 
     this._prot_expectPunctuation('=');
@@ -1632,7 +1633,7 @@ export class LanguageParser extends LanguageValueParser {
     const expr = this.expressionOf(parsed);
 
     return VarDef.of(name, expr,
-      this.#spanOf(keyword.position), opt, mutable, doc, false, type);
+      this.#spanOf(keyword.position), opt, mutable, doc, false, guard);
   }
 
   /**
@@ -2890,7 +2891,7 @@ export class LanguageParser extends LanguageValueParser {
 
         const nameToken = this._prot_next();
         const restName  = this.#argNameOf(nameToken, mark);
-        const type      = this.#parseArgTypeElseNull();
+        const guard     = this.#parseArgGuardElseNull();
         const restSpan  = this.#spanOf(token.position);
 
         if (restName !== null) {
@@ -2903,7 +2904,7 @@ export class LanguageParser extends LanguageValueParser {
         }
 
         argDecls.push(Arg.of(restName, 'keywordRest',
-          { ...docOf, type, span: restSpan }));
+          { ...docOf, guard, span: restSpan }));
         hadKeywordRest = true;
 
         const after = this._prot_next();
@@ -2925,7 +2926,7 @@ export class LanguageParser extends LanguageValueParser {
 
       if (keywordArgDecl !== null) {
         const { key, name: binding, opt, namePosition } = keywordArgDecl;
-        const type    = this.#parseArgTypeElseNull();
+        const guard   = this.#parseArgGuardElseNull();
         const argSpan = this.#spanOf(token.position);
 
         if ((binding === null) && (mark !== null)) {
@@ -2945,7 +2946,7 @@ export class LanguageParser extends LanguageValueParser {
         }
 
         argDecls.push(Arg.of(binding, opt ? 'optKeyword' : 'keyword',
-          { ...docOf, key, type, span: argSpan }));
+          { ...docOf, key, guard, span: argSpan }));
 
         const after = this._prot_next();
 
@@ -2976,7 +2977,7 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       const argName   = this.#argNameOf(token, mark);
-      const type      = this.#parseArgTypeElseNull();
+      const guard     = this.#parseArgGuardElseNull();
       const argSpan   = this.#spanOf(argStart);
       const shownName = (argName === null)
         ? Arg.PLACEHOLDER
@@ -3010,7 +3011,7 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       argDecls.push(Arg.of(argName, kind,
-        { ...docOf, type, span: argSpan }));
+        { ...docOf, guard, span: argSpan }));
 
       if (after.isPunctuation(')')) {
         break;
@@ -3024,17 +3025,17 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     if (inList) {
-      // A result type (if any) and the body must begin on the line of the `)`.
+      // A result guard (if any) and the body must begin on the line of the `)`.
       this._prot_endAtLineBreaks();
     }
 
-    /** @type {?(VarRef|VoidType)} */
-    let   resultType = null;
-    const typeColon  = this._prot_consumePunctuation('::');
+    /** @type {?(VarRef|VoidGuard)} */
+    let   resultGuard = null;
+    const guardColon  = this._prot_consumePunctuation('::');
 
-    if (typeColon !== null) {
+    if (guardColon !== null) {
       if (keyword.text === Class.CONSTRUCTOR_WORD) {
-        throw FlanSyntaxError.resultTypeOnConstructor(typeColon.location);
+        throw FlanSyntaxError.resultGuardOnConstructor(guardColon.location);
       }
 
       if (inList) {
@@ -3046,9 +3047,9 @@ export class LanguageParser extends LanguageValueParser {
       if ((next.kind === 'word') && (next.text === LanguageParser.#VOID_WORD)) {
         const voidToken = this._prot_next();
 
-        resultType = VoidType.of(this.#spanOf(voidToken.position));
+        resultGuard = VoidGuard.of(this.#spanOf(voidToken.position));
       } else {
-        resultType = this.#parseTypeName();
+        resultGuard = this.#parseGuardName();
       }
 
       if (inList) {
@@ -3056,15 +3057,15 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    const isVoidResult = (resultType !== null)
-      && (resultType.kind === 'voidType');
-    /** @type {'none'|'type'|'void'} */
+    const isVoidResult = (resultGuard !== null)
+      && (resultGuard.kind === 'voidGuard');
+    /** @type {'none'|'guard'|'void'} */
     let   resultKind   = 'none';
 
     if (isVoidResult) {
       resultKind = 'void';
-    } else if (resultType !== null) {
-      resultKind = 'type';
+    } else if (resultGuard !== null) {
+      resultKind = 'guard';
     }
     const token        = this._prot_next();
     let   expr;
@@ -3116,16 +3117,16 @@ export class LanguageParser extends LanguageValueParser {
     } finally {
       this.#nesting--;
       usesReturn =
-        /** @type {{ used: boolean, resultKind: 'none'|'type'|'void' }} */ (
+        /** @type {{ used: boolean, resultKind: 'none'|'guard'|'void' }} */ (
           this.#returnUses.pop()).used;
       this.#declared = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
     }
 
-    if ((resultKind === 'type') && token.isPunctuation('{')
+    if ((resultKind === 'guard') && token.isPunctuation('{')
         && (/** @type {Block} */ (expr).result === null) && !usesReturn
         && !LanguageParser.#alwaysExits(expr)) {
-      throw FlanSyntaxError.noResultWithResultType(token.location);
+      throw FlanSyntaxError.noResultWithResultGuard(token.location);
     }
 
     if (usesReturn) {
@@ -3141,7 +3142,7 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     const node = FunctionNode.of(name, argDecls, expr,
-      this.#spanOf(keyword.position), null, resultOpt, false, resultType);
+      this.#spanOf(keyword.position), null, resultOpt, false, resultGuard);
 
     this.#bareForms.set(node, keyword);
 
@@ -3533,7 +3534,7 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    if (((varInit.length !== 0) || vars.some((v) => (v.type !== undefined)))
+    if (((varInit.length !== 0) || vars.some((v) => (v.guard !== undefined)))
         && (construct !== null)) {
       this.#checkInitializerNames(varInit, construct, vars);
     }
@@ -3669,7 +3670,7 @@ export class LanguageParser extends LanguageValueParser {
       sets.push(VarSet.of(a.name, VarRef.of(renamed, null), null, opt));
 
       return Arg.of(renamed, a.argKind,
-        { key: a.key, type: a.type, doc: a.doc, span: a.span });
+        { key: a.key, guard: a.guard, doc: a.doc, span: a.span });
     });
 
     // Whether the constructor's own expression may produce `void` is checked
@@ -3902,16 +3903,16 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     for (const v of vars) {
-      if ((v.type !== undefined) && argDecls.has(v.type.name)) {
-        const name = v.type.name;
+      if ((v.guard !== undefined) && argDecls.has(v.guard.name)) {
+        const name = v.guard.name;
 
         throw FlanSyntaxError.classRule(
           ivarNames.has(name)
-            ? `Cannot use instance variable \`${name}\` in a type annotation: `
+            ? `Cannot use instance variable \`${name}\` in a guard: `
               + 'only the constructor assigns it.'
-            : `Cannot use \`${name}\` in a type annotation: the constructor `
+            : `Cannot use \`${name}\` in a guard: the constructor `
               + 'declares an argument of that name.',
-          this.locationOfSpan(/** @type {*} */ (v.type.span ?? v.span)));
+          this.locationOfSpan(/** @type {*} */ (v.guard.span ?? v.span)));
       }
     }
 
@@ -3948,16 +3949,16 @@ export class LanguageParser extends LanguageValueParser {
           ...expr.staticVars.map((/** @type {*} */ v) => v.name),
           ...expr.staticFuncs.map((/** @type {*} */ f) => f.name)
         ]);
-        const fnTypeRefsOf = (/** @type {ReadonlyArray<*>} */ fns) =>
+        const fnGuardRefsOf = (/** @type {ReadonlyArray<*>} */ fns) =>
           fns.flatMap((f) => [
             ...f.args.flatMap((/** @type {*} */ a) =>
-              (a.type === null) ? [] : [a.type]),
-            ...(((f.resultType !== null) && (f.resultType.kind === 'varRef'))
-              ? [f.resultType]
+              (a.guard === null) ? [] : [a.guard]),
+            ...(((f.resultGuard !== null) && (f.resultGuard.kind === 'varRef'))
+              ? [f.resultGuard]
               : [])
           ]);
 
-        for (const ref of fnTypeRefsOf([expr.instanceConstructor,
+        for (const ref of fnGuardRefsOf([expr.instanceConstructor,
           ...expr.instanceMethods, ...expr.instanceFuncs])) {
           if (argDecls.has(ref.name) && ivarNames.has(ref.name)
               && (ref.name !== expr.ownName)) {
@@ -3967,14 +3968,14 @@ export class LanguageParser extends LanguageValueParser {
           }
         }
 
-        const staticTypeRefs = [
+        const staticGuardRefs = [
           ...expr.staticVars.flatMap((/** @type {*} */ v) =>
-            (v.type === null) ? [] : [v.type]),
-          ...fnTypeRefsOf([...expr.staticMethods, ...expr.staticFuncs])
+            (v.guard === null) ? [] : [v.guard]),
+          ...fnGuardRefsOf([...expr.staticMethods, ...expr.staticFuncs])
         ];
 
         for (const part of [expr.superclass, expr.staticConstructor,
-          ...staticTypeRefs]) {
+          ...staticGuardRefs]) {
           for (const ref of FreeVariables.occurrencesOf(part)) {
             if (argDecls.has(ref.name) && ivarNames.has(ref.name)
                 && !own.has(ref.name) && (ref.name !== expr.ownName)) {
@@ -4032,18 +4033,18 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_endAtLineBreaks();
 
-    const typeColon = this._prot_consumePunctuation('::');
+    const guardColon = this._prot_consumePunctuation('::');
 
-    if (typeColon !== null) {
+    if (guardColon !== null) {
       this._prot_endAtLineBreaks();
 
       const next = this._prot_peek();
 
       if ((next.kind === 'word') && (next.text === LanguageParser.#VOID_WORD)) {
-        throw FlanSyntaxError.voidDeclType(next.location);
+        throw FlanSyntaxError.voidDeclGuard(next.location);
       }
 
-      result.type = this.#parseTypeName();
+      result.guard = this.#parseGuardName();
       this._prot_endAtLineBreaks();
     }
 
@@ -4164,7 +4165,7 @@ export class LanguageParser extends LanguageValueParser {
     return (doc === null)
       ? func
       : FunctionNode.of(name, func.args, func.expr, func.span, doc,
-        func.resultOpt, false, func.resultType);
+        func.resultOpt, false, func.resultGuard);
   }
 
   /**
@@ -4270,7 +4271,7 @@ export class LanguageParser extends LanguageValueParser {
     } finally {
       this.#thisAllowed = false;
       usesReturn        =
-        /** @type {{ used: boolean, resultKind: 'none'|'type'|'void' }} */ (
+        /** @type {{ used: boolean, resultKind: 'none'|'guard'|'void' }} */ (
           this.#returnUses.pop()).used;
     }
 
@@ -4444,15 +4445,14 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses an argument's optional type annotation, `:: <name>`, if `::` is
-   * next. The type is a bare `name` (an identifier or `#ident("<name>")`),
-   * never a namespace reference or another expression; it becomes a `VarRef`
-   * spanning the name.
+   * Parses an argument's optional guard, `:: <name>`, if `::` is next. The
+   * guard is a bare `name` (an identifier or `#ident("<name>")`), never a
+   * namespace reference or another expression; it becomes a `VarRef` spanning
+   * the name.
    *
-   * @returns {?VarRef} The type predicate reference, or `null` if no `::`
-   *   follows.
+   * @returns {?VarRef} The guard reference, or `null` if no `::` follows.
    */
-  #parseArgTypeElseNull() {
+  #parseArgGuardElseNull() {
     if (this._prot_consumePunctuation('::') === null) {
       return null;
     }
@@ -4460,19 +4460,19 @@ export class LanguageParser extends LanguageValueParser {
     const next = this._prot_peek();
 
     if ((next.kind === 'word') && (next.text === LanguageParser.#VOID_WORD)) {
-      throw FlanSyntaxError.voidArgType(next.location);
+      throw FlanSyntaxError.voidArgGuard(next.location);
     }
 
-    return this.#parseTypeName();
+    return this.#parseGuardName();
   }
 
   /**
-   * Parses the bare `name` of a type annotation (after `::` has been
-   * consumed), as a `VarRef` spanning the name.
+   * Parses the bare `name` of a guard (after `::` has been consumed), as a
+   * `VarRef` spanning the name.
    *
-   * @returns {VarRef} The type predicate reference.
+   * @returns {VarRef} The guard reference.
    */
-  #parseTypeName() {
+  #parseGuardName() {
     const token = this._prot_next();
     const name  = this.#nameFrom(token, false);
 
@@ -4676,8 +4676,8 @@ export class LanguageParser extends LanguageValueParser {
 
     const value = this.#breakValueAfter(word, inList, closer, commaEnds);
 
-    if ((value === null) && (entry.resultKind === 'type')) {
-      throw FlanSyntaxError.bareReturnWithResultType(keyword.location);
+    if ((value === null) && (entry.resultKind === 'guard')) {
+      throw FlanSyntaxError.bareReturnWithResultGuard(keyword.location);
     } else if ((value !== null) && (entry.resultKind === 'void')) {
       throw FlanSyntaxError.returnValueInVoidFunction(keyword.location);
     }

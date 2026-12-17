@@ -8,9 +8,9 @@ A **`const` declaration** is a statement, not an expression: the word
 
 <pre>
 const <i>name</i> = <i>expression</i>
-const <i>name</i> :: <i>Type</i> = <i>expression</i>
+const <i>name</i> :: <i>Guard</i> = <i>expression</i>
 const ?<i>name</i> = <i>expression</i>
-const ?<i>name</i> :: <i>Type</i> = <i>expression</i>
+const ?<i>name</i> :: <i>Guard</i> = <i>expression</i>
 </pre>
 
 It evaluates the expression and binds the name to its value, and it yields no
@@ -47,33 +47,31 @@ one expression is wanted.
   through the end of the sequence, and nowhere else. It is not in scope in the
   statements before it: a variable of that name there refers to whatever
   binding is in scope there, and with none it is an unbound variable.
-* **Type annotation.** A `const` declaration (including `const ?x`, `unused
-  const`, and `export const` in a module) may carry a
-  [type annotation](#type-annotations) after its name:
-  <code>:: <i>name</i></code>, naming a
-  [type predicate](../runtime/class.md#methods) (any class, or any value with
-  an `.assertAccepts()` method). When the declaration runs, the type is
-  evaluated first, just before the initializer: an unbound name or a type
-  that produces `void` fails right there at the type annotation (even on
-  `const ?x :: T = void` and before the initializer runs). After the
-  initializer is evaluated and before the name is bound, its value is checked
-  by calling <code><i>Type</i>.assertAccepts(<i>value</i>)</code>. On an
-  optional declaration (`const ?x :: T = e`), a `void` initializer skips the
-  check, as an omitted [optional argument](./functions.md#argument-types)
-  does, so a type whose value is not a predicate (such as `const bad = 42;
+* **Guard.** A `const` declaration (including `const ?x`, `unused const`, and
+  `export const` in a module) may carry a [guard](#guards) after its name:
+  <code>:: <i>name</i></code>, naming a [guard](../runtime/class.md#methods)
+  (any class, or any value with an `.assertAccepts()` method). When the
+  declaration runs, the guard is evaluated first, just before the initializer:
+  an unbound name or a guard that produces `void` fails right there at the
+  guard (even on `const ?x :: G = void` and before the initializer runs).
+  After the initializer is evaluated and before the name is bound, its value is
+  checked by calling <code><i>Guard</i>.assertAccepts(<i>value</i>)</code>. On
+  an optional declaration (`const ?x :: G = e`), a `void` initializer skips the
+  check, as an omitted [optional argument](./functions.md#argument-guards)
+  does, so a guard whose value is not a guard (such as `const bad = 42;
   const ?x :: bad = void`) is found only when a value is checked. A failed
   check throws whatever `.assertAccepts()` throws (for a class, `NotAccepted`),
-  located at the type annotation; a declaration marked `unused` is still
-  checked. The type's name resolves in the same scope as the expression, so
-  the declared name itself is not available there (`const T :: T = ...` is the
-  same own-declaration error as using `T` in its initializer). Writing
-  `:: void` on a declaration is a syntax error (a declaration binds a value).
-  `const` class member variables (instance and static) also take a type
-  annotation, checked wherever the member is assigned (see
+  located at the guard; a declaration marked `unused` is still checked. The
+  guard's name resolves in the same scope as the expression, so the declared
+  name itself is not available there (`const G :: G = ...` is the same
+  own-declaration error as using `G` in its initializer). Writing `:: void` on
+  a declaration is a syntax error (a declaration binds a value). `const` class
+  member variables (instance and static) also take a guard, checked wherever
+  the member is assigned (see
   [instance variables](./classes.md#instance-variables) and
   [static variables](./classes.md#static-variables)).
-* **Not in its own expression or type.** The declaration's own type annotation
-  and expression may not use the name it declares, by a variable or by an
+* **Not in its own expression or guard.** The declaration's own guard and
+  expression may not use the name it declares, by a variable or by an
   [assignment](#let-declarations-and-assignments), anywhere in it, a
   function or class made in it included: that is a syntax error, whether or
   not a binding around the declaration has the name. A binding inside the
@@ -140,20 +138,19 @@ $ fvi --no-read --write-format=compact 'const n :: Int = "no"
 n'
 program:1:12-14: The value must be accepted by `Int`; got a value of class `String`.
 
-$ flan --eval 'const T :: T = 1; => T'
-program:1:12: Cannot use `T` in its own declaration.
+$ flan --eval 'const G :: G = 1; => G'
+program:1:12: Cannot use `G` in its own declaration.
 
-$ flan --eval 'let T = Int; const x :: T = 1; => x'
-program:1:25: Cannot use `T` as a type: it is a `let` variable.
+$ flan --eval 'let G = Int; const x :: G = 1; => x'
+program:1:25: Cannot use `G` as a guard: it is a `let` variable.
 ```
 
-### Type annotations
+### Guards
 
-Every name written in a type annotation (`:: Name` -- on a `const` or `let`
-declaration, a `const` [class member](./classes.md#instance-variables), a
-function or method [argument](./functions.md#argument-types),
-or a function or method [result](./functions.md#result-types)) must refer to
-an **immutable binding**:
+Every name written in a guard (`:: Name` -- on a `const` or `let` declaration,
+a `const` or `let` [class member](./classes.md#instance-variables), a function
+or method [argument](./functions.md#argument-guards), or a function or method
+[result](./functions.md#result-guards)) must refer to an **immutable binding**:
 
 * a `const` (in a block, at the top level, or in a module);
 * an import's name;
@@ -166,37 +163,37 @@ an **immutable binding**:
 It may not refer to a mutable [`let`](#let-declarations-and-assignments)
 variable of any kind (in a block, at the top level, or as a class's instance
 or static variable): that is a preparation-time error, ``Cannot use `<name>`
-as a type: it is a `let` variable.`` ([`MutableType`](./errors.md#mutabletype)),
-reported before any of the program runs. Because a type's binding can never
-change, when a type annotation is evaluated never changes its value.
+as a guard: it is a `let` variable.`` ([`MutableGuard`](./errors.md#mutableguard)),
+reported before any of the program runs. Because a guard's binding can never
+change, when a guard is evaluated never changes its value.
 
-Type annotations are evaluated in the program's **text order**, and each check
-is made when the value exists:
+Guards are evaluated in the program's **text order**, and each check is made
+when the value exists:
 
-* On a `const` or `let` declaration, the type is evaluated once just before the
-  initializer and checked against the initializer's value (and, for `let`,
+* On a `const` or `let` declaration, the guard is evaluated once just before
+  the initializer and checked against the initializer's value (and, for `let`,
   against every later assignment).
 * On a `const` or `let` [class member](./classes.md#instance-variables)
-  (instance or static), the type is evaluated where the declaration stands in
+  (instance or static), the guard is evaluated where the declaration stands in
   the initialization phase (before the member's initializer, if it has one),
   and checked when each value exists -- right away for an initializer or a
   constructor argument named like the member, at the assignment in the
   constructor body or static block, and (for `let` members) on every later
   assignment by the class's code.
 * On a standalone function expression's
-  [arguments](./functions.md#argument-types) and
-  [result](./functions.md#result-types), the types are evaluated once when the
-  function is constructed (argument types in declaration order, then the result
-  type) and kept with the function; each call checks against those stored
-  predicates. On a standalone class expression, its outer argument and result
-  types (on its constructor, methods, and helper functions) are evaluated when
-  the class is made, before its static initialization runs.
+  [arguments](./functions.md#argument-guards) and
+  [result](./functions.md#result-guards), the guards are evaluated once when
+  the function is constructed (argument guards in declaration order, then the
+  result guard) and kept with the function; each call checks against those
+  stored guards. On a standalone class expression, its outer argument and
+  result guards (on its constructor, methods, and helper functions) are
+  evaluated when the class is made, before its static initialization runs.
 * In a [run](./functions.md#function-statements) of adjacent function and class
-  statements, all outer and run-scoped argument and result types (on functions
+  statements, all outer and run-scoped argument and result guards (on functions
   and on classes' constructors, methods, and helper functions) are resolved
   once the run is settled (in run text order, before any class's static
   initialization runs). On any class's static methods and static helper
-  functions, types naming that class's own `static const` variables or static
+  functions, guards naming that class's own `static const` variables or static
   member classes are evaluated once per class part at the end of the static
   declaration phase, just before the static block.
 
@@ -208,11 +205,11 @@ expressions.
 
 <pre>
 let <i>name</i> = <i>expression</i>
-let <i>name</i> :: <i>Type</i> = <i>expression</i>
+let <i>name</i> :: <i>Guard</i> = <i>expression</i>
 let ?<i>name</i> = <i>expression</i>
-let ?<i>name</i> :: <i>Type</i> = <i>expression</i>
+let ?<i>name</i> :: <i>Guard</i> = <i>expression</i>
 let ?<i>name</i>
-let ?<i>name</i> :: <i>Type</i>
+let ?<i>name</i> :: <i>Guard</i>
 <i>name</i> = <i>expression</i>
 <i>name</i> = ?<i>operand</i>
 <i>name</i> <i>op</i>= <i>expression</i>
@@ -222,26 +219,25 @@ let ?<i>name</i> :: <i>Type</i>
   but for the word, with the same rules for its name, its expression, its
   scope, and declaring a name once per sequence or block. What it binds the
   name to is a variable holding the expression's value.
-* **Type annotation.** A `let` declaration (`let x :: T = e`,
-  `let ?x :: T = e`, or `let ?x :: T`, including `unused`) may carry a
-  [type annotation](#type-annotations) after its name:
-  <code>:: <i>name</i></code>, naming an immutable binding whose value is a
-  [type predicate](../runtime/class.md#methods). When the declaration runs,
-  the type is evaluated once, just before the initializer is evaluated (even
-  for `let ?x :: T` with no initializer): an unbound name or a type that
-  produces `void` fails right there, at the type annotation, whereas a type
-  that evaluates to a non-predicate value (such as `const five = 5;
-  let ?x :: five`) is found only when a value is first checked. Then the
-  initializer's value -- and every later assignment to the variable, whether
-  plain (`x = e`), compound (`x += e` and the rest, checking the new value),
-  optional (`x = ?operand`), or from inside a closure -- is checked by calling
-  <code><i>Type</i>.assertAccepts(<i>value</i>)</code>. On an optional
-  variable (`let ?x :: T`), `void` skips the check both at the declaration
-  and at an optional assignment (`x = ?operand`). A failed check throws
-  whatever `.assertAccepts()` throws (for a class, `NotAccepted`), located
-  at the type annotation for the declaration and at the assignment for an
-  assignment, leaving the variable's previous value unchanged. As for
-  `const`, `:: void` is a syntax error.
+* **Guard.** A `let` declaration (`let x :: G = e`, `let ?x :: G = e`, or
+  `let ?x :: G`, including `unused`) may carry a [guard](#guards) after its
+  name: <code>:: <i>name</i></code>, naming an immutable binding whose value is
+  a [guard](../runtime/class.md#methods). When the declaration runs, the guard
+  is evaluated once, just before the initializer is evaluated (even for
+  `let ?x :: G` with no initializer): an unbound name or a guard that produces
+  `void` fails right there, at the guard, whereas a guard that evaluates to a
+  non-guard value (such as `const five = 5; let ?x :: five`) is found only when
+  a value is first checked. Then the initializer's value -- and every later
+  assignment to the variable, whether plain (`x = e`), compound (`x += e` and
+  the rest, checking the new value), optional (`x = ?operand`), or from inside
+  a closure -- is checked by calling
+  <code><i>Guard</i>.assertAccepts(<i>value</i>)</code>. On an optional
+  variable (`let ?x :: G`), `void` skips the check both at the declaration and
+  at an optional assignment (`x = ?operand`). A failed check throws whatever
+  `.assertAccepts()` throws (for a class, `NotAccepted`), located at the guard
+  for the declaration and at the assignment for an assignment, leaving the
+  variable's previous value unchanged. As for `const`, `:: void` is a syntax
+  error.
 * **An assignment** is the variable's name (an identifier, or
   <code>#ident("<i>name</i>")</code>), an `=`, and an expression, to the end of
   the statement. It evaluates the expression and gives the variable its value,
@@ -463,11 +459,10 @@ are reported.
   it.`` -- A `let` declaration with no `=` and expression, of a name not
   marked with `?`. Located at the name.
 * ``Cannot use `<name>` in its own declaration.`` -- A use of the name a
-  `const` or `let` declaration declares in the declaration's own type
-  annotation or expression (see [`const` declarations](#const-declarations)):
-  a variable, or an assignment. Located at the variable, or at the
-  assignment's name.
-* ``Cannot use `void` as a declaration type.`` -- `:: void` on a `const` or
+  `const` or `let` declaration declares in the declaration's own guard or
+  expression (see [`const` declarations](#const-declarations)): a variable, or
+  an assignment. Located at the variable, or at the assignment's name.
+* ``Cannot use `void` as a declaration guard.`` -- `:: void` on a `const` or
   `let` declaration (`const x :: void = 1`, `let ?x :: void`). Located at
   `void`.
 * ``Cannot use `<op>` in an expression.`` -- An `=`, or a compound

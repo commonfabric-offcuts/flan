@@ -1,0 +1,228 @@
+#
+# Guard names must refer to immutable bindings (`const`, imports, functions,
+# classes, arguments, catch names, environment bindings, or `const`/helper/
+# member-class class members), never to a `let` variable (block, top-level,
+# captured, instance, or static).
+#
+
+#
+# Rejected: every kind of `let` variable in argument, result, and `const`
+# declaration guard positions.
+#
+
+$ flan --eval 'let G = Int; fn f(x :: G) => x; => f(1)'
+--
+stderr:
+program:1:24: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'let G = Int; fn f(x) :: G => x; => f(1)'
+--
+stderr:
+program:1:25: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'let G = Int; const x :: G = 1; => x'
+--
+stderr:
+program:1:25: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ fvi --no-read 'let G = Int; const x :: G = 1; x'
+--
+stderr:
+program:1:25: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 2
+
+$ flan --eval 'fn go() { let G = Int; fn f(x :: G) => x; => f(1) }; => go()'
+--
+stderr:
+program:1:34: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'fn go() { let G = Int; const x :: G = 1; => x }; => go()'
+--
+stderr:
+program:1:35: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'let G = Int; fn make() => fn (x :: G) => x; => make()(1)'
+--
+stderr:
+program:1:36: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'let G = Int; fn make() => fn (x) :: G => x; => make()(1)'
+--
+stderr:
+program:1:37: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'let G = Int; fn make() => fn () { const x :: G = 1; => x }; => make()()'
+--
+stderr:
+program:1:46: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'class C { let G = Int; public f() => fn (x :: G) => x }; => new C().f()(1)'
+--
+stderr:
+program:1:47: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'class C { let G = Int; public f() => fn (x) :: G => x }; => new C().f()(1)'
+--
+stderr:
+program:1:48: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'class C { let G = Int; public f() { const x :: G = 1; => x } }; => new C().f()'
+--
+stderr:
+program:1:48: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'class C { static let G = Int; static public f(x :: G) => x }; => C.f(1)'
+--
+stderr:
+program:1:52: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'class C { static let G = Int; static public f(x) :: G => x }; => C.f(1)'
+--
+stderr:
+program:1:53: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'class C { static let G = Int; static { const x :: G = 1; x } }; => C'
+--
+stderr:
+program:1:51: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'let #ident("my G") = Int; const x :: #ident("my G") = 1; => x'
+--
+stderr:
+program:1:38-51: Cannot use `#ident("my G")` as a guard: it is a `let` variable.
+--
+exit 1
+
+#
+# Shadowing and unbound variables.
+#
+
+$ flan --eval 'unused let G = Int; G = String; => { const G = Int; fn f(x :: G) :: G { const y :: G = x; => y }; => f(3) }'
+3
+--
+
+$ flan --eval 'unused const G = Int; => { let G = String; const x :: G = "a"; => [G, x] }'
+--
+stderr:
+program:1:55: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'let G = Int; fn f(G, x :: G) => [G, x]; => f(1, 2)'
+--
+stderr:
+program:1:27: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'fn f(x :: NoSuch) => x; => f(1)'
+--
+stderr:
+program:1:11-16: Unbound variable: `NoSuch`.
+--
+exit 1
+
+#
+# Accepted: every immutable binding kind (const, import, function, class,
+# argument, catch name, environment binding, and class const/helper/member
+# class).
+#
+
+accepted.flan:
+import { Int: I } from core:base
+
+const C = Int
+const ?OptC = String
+
+fn make(T) => fn (x :: T) :: T {
+  const y :: T = x
+  => y
+}
+
+fn fnPred() => 1
+const ?skipFn :: fnPred = void
+
+const catchOk = try {
+  throw #test.E@1 {}
+} catch (E) {
+  const ?skipCatch :: E = void
+  => !skipCatch?
+}
+
+class Box {
+  const IT = Int
+  static const ST = String
+  class Inner {
+    const v
+    constructor(v :: Int) {}
+    public "get v"() :: Int => v
+  }
+  static class SInner {
+    const s
+    constructor(s :: String) {}
+    public "get s"() :: String => s
+  }
+  fn helper() => 1
+  static fn sHelper() => 1
+
+  public inst(a, b) {
+    const check = fn (x :: IT, i :: Inner) :: IT {
+      const y :: IT = x + i.v
+      const ?h :: helper = void
+      => h ?? y
+    }
+    => check(a, b)
+  }
+
+  static public stat(s :: ST, i :: SInner) :: ST {
+    const y :: ST = s
+    const ?h :: sHelper = void
+    => h ?? `${y}:${i.s}`
+  }
+
+  public makeInner(n :: Int) {
+    const inner :: Inner = new Inner(n)
+    => inner
+  }
+  static public makeSInner(s :: String) :: SInner => new SInner(s)
+}
+
+const b = new Box()
+const c1 :: C = 4
+const c2 :: I = 5
+const c3 :: OptC = "ok"
+[c1 + c2, c3, make(Int)(6), !skipFn?, catchOk, b.inst(10, b.makeInner(2)), Box.stat("x", Box.makeSInner("y"))]
+--
+
+$ fvi --no-read --write-format=compact --load-from=accepted.flan
+[9,"ok",6,true,true,12,"x:y"]
+--

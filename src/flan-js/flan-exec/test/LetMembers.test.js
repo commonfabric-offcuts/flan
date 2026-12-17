@@ -11,7 +11,7 @@ import {
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 
-import { TypedCell } from '#p/TypedCell';
+import { GuardedCell } from '#p/GuardedCell';
 
 /**
  * Parses and evaluates a Flan program in a fresh core vat, returning its
@@ -46,8 +46,8 @@ const errorOf = (text, errorClass = FlanRuntimeError) => {
   throw new Error('Did not throw.');
 };
 
-describe('`::` types on `let` class members', () => {
-  test('`TypedCell.deferred()` distinguishes unset predicate from optionality',
+describe('`::` guards on `let` class members', () => {
+  test('`GuardedCell.deferred()` distinguishes unset guard from optionality',
     () => {
       const intClass = /** @type {FabricClass} */ (
         FabricClass.typeClassForNameElseNull('Int'));
@@ -55,27 +55,27 @@ describe('`::` types on `let` class members', () => {
       const two      = new FabricInt(2n);
       const bad      = new FabricString('no');
 
-      const reqCell = TypedCell.deferred(false);
+      const reqCell = GuardedCell.deferred(false);
 
       expect(reqCell.opt).toBe(false);
-      expect(reqCell.predicate).toBeNull();
+      expect(reqCell.guard).toBeNull();
       expect(reqCell.value).toBeNull();
       expect(() => reqCell.setChecked(one, null)).toThrow(FlanInternalError);
       expect(() => reqCell.bindPendingArg(null)).toThrow(FlanArgError);
       expect(() => { reqCell.value = one; }).toThrow(FlanInternalError);
 
-      // Pending arg checked when `initPredicate` runs.
+      // Pending arg checked when `initGuard` runs.
       reqCell.bindPendingArg(bad);
       expect(reqCell.value).toBe(bad);
-      expect(() => reqCell.initPredicate(intClass, null))
+      expect(() => reqCell.initGuard(intClass, null))
         .toThrow(FlanRuntimeError);
-      expect(reqCell.predicate).toBeNull();
+      expect(reqCell.guard).toBeNull();
 
       reqCell.bindPendingArg(one);
-      reqCell.initPredicate(intClass, null);
-      expect(reqCell.predicate).toBe(intClass);
+      reqCell.initGuard(intClass, null);
+      expect(reqCell.guard).toBe(intClass);
       expect(reqCell.value).toBe(one);
-      expect(() => reqCell.initPredicate(intClass, null))
+      expect(() => reqCell.initGuard(intClass, null))
         .toThrow(FlanInternalError);
       expect(() => reqCell.bindPendingArg(two)).toThrow(FlanInternalError);
 
@@ -85,12 +85,12 @@ describe('`::` types on `let` class members', () => {
       expect(reqCell.value).toBe(two);
 
       // Optional deferred cell accepts `null` and `initWithValue`.
-      const optCell = TypedCell.deferred(true);
+      const optCell = GuardedCell.deferred(true);
 
       expect(optCell.opt).toBe(true);
-      expect(optCell.predicate).toBeNull();
+      expect(optCell.guard).toBeNull();
       optCell.initWithValue(intClass, null, null);
-      expect(optCell.predicate).toBe(intClass);
+      expect(optCell.guard).toBe(intClass);
       expect(optCell.value).toBeNull();
       optCell.setChecked(one, null);
       expect(optCell.value).toBe(one);
@@ -150,7 +150,7 @@ describe('`::` types on `let` class members', () => {
         '[3,[3,"hi"],@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,'
         + '@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,[3,"hi"],[10]]');
 
-      // Initializer failure locates at the type annotation.
+      // Initializer failure locates at the guard.
       const initSrc =
         'class C { let x :: Int = "no"; public get() => x }\n=> new C()';
       const initErr = errorOf(initSrc);
@@ -419,7 +419,7 @@ describe('`::` types on `let` class members', () => {
         '[[0,15],[4,"v1",20],@core.problem.NotAccepted@1,'
         + '@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,[9,20]]');
 
-      // Static initializer error locates at the type annotation.
+      // Static initializer error locates at the guard.
       const sInitSrc =
         'class S { static let x :: Int = "no"; static public get() => x }\n=> S';
       const sInitErr = errorOf(sInitSrc);
@@ -501,9 +501,9 @@ describe('`::` types on `let` class members', () => {
         .toBe('[5,20,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]');
     });
 
-  test('evaluates types in text order and preserves custom predicate errors',
+  test('evaluates guards in text order and preserves custom guard errors',
     () => {
-      // Instance text order: earlier initializer runs, `void` type fails,
+      // Instance text order: earlier initializer runs, `void` guard fails,
       // later initializer does not run.
       const instOrder = runProgram(`
         let log = []
@@ -523,7 +523,7 @@ describe('`::` types on `let` class members', () => {
         .toBe('[@core.problem.VoidUsed@1,[1]]');
 
       // Instance text order for body-assigned `let`: earlier initializer runs,
-      // `void` type fails before later initializer and constructor body.
+      // `void` guard fails before later initializer and constructor body.
       const instBodyOrder = runProgram(`
         let log = []
         fn note(v) { log = log.append(v); => v }
@@ -542,7 +542,7 @@ describe('`::` types on `let` class members', () => {
       expect(Fval1Stringifier.stringify(instBodyOrder,
         Fval1Stringifier.COMPACT)).toBe('[@core.problem.VoidUsed@1,[1]]');
 
-      // Static text order: earlier static initializer runs, `void` type fails
+      // Static text order: earlier static initializer runs, `void` guard fails
       // before later initializer and static block.
       const staticOrder = runProgram(`
         let log = []
@@ -564,8 +564,8 @@ describe('`::` types on `let` class members', () => {
       expect(Fval1Stringifier.stringify(staticOrder, Fval1Stringifier.COMPACT))
         .toBe('[@core.problem.VoidUsed@1,[1]]');
 
-      // Custom predicate throws its own error unwrapped, and non-predicate
-      // values on `let ?x :: NotAType` fail only when a value is checked.
+      // Custom guard throws its own error unwrapped, and non-guard
+      // values on `let ?x :: NotAGuard` fail only when a value is checked.
       const custom = runProgram(`
         class Positive {
           public assertAccepts(v) {
@@ -575,10 +575,10 @@ describe('`::` types on `let` class members', () => {
           }
         }
         const Pos = new Positive()
-        const NotAType = 42
+        const NotAGuard = 42
         class Box {
           let n :: Pos = 1
-          let ?lazy :: NotAType
+          let ?lazy :: NotAGuard
           public setN(v) { n = v }
           public setLazy(v) { lazy = v }
           public get() => [n, ?lazy]
@@ -594,19 +594,19 @@ describe('`::` types on `let` class members', () => {
         '[[5],#my.NotPos@1{got:0},@core.problem.ClassLacksMethod@1]');
     });
 
-  test('isolates private typed `let` slots across subclasses (instance & static)',
+  test('isolates private guarded `let` slots across subclasses (instance & static)',
     () => {
       const res = runProgram(`
         class K1 {}
         class K2 {}
         let which = 0
-        fn pickType() {
+        fn pickGuard() {
           which += 1
           return (which == 1) ? K1 : K2
         }
         class Base {
-          static const T = pickType()
-          static let ?last :: T
+          static const G = pickGuard()
+          static let ?last :: G
           let x :: Int = 1
 
           static public setLast(v) { last = v }
@@ -665,21 +665,21 @@ describe('`::` types on `let` class members', () => {
     /** @type {ReadonlyArray<[string, RegExp]>} */
     const syntaxBad = [
       ['class C { let x :: void = 1; public get() => x }\n=> C',
-        /Cannot use `void` as a declaration type\./],
+        /Cannot use `void` as a declaration guard\./],
       ['class C { static let ?x :: void; static public get() => ?x }\n=> C',
-        /Cannot use `void` as a declaration type\./],
-      ['class C { let T :: T = 1; public get() => T }\n=> C',
-        /Cannot use instance variable `T` before it is assigned\./],
-      ['class C { static let T :: T = 1; static public get() => T }\n=> C',
-        /Cannot use static variable `T` before it is assigned\./],
-      ['class C { let x :: T = 1; const T = Int; public get() => [x, T] }\n=> C',
-        /Cannot use instance variable `T` before it is assigned\./],
-      ['class C { const T; let x :: T = 1; constructor(T) {}; public get() => [x, T] }\n=> C',
-        /Cannot use instance variable `T` in a type annotation: only the constructor assigns it\./],
-      ['class C { let x :: T = 1; constructor(unused T) {}; public get() => x }\n=> C',
-        /Cannot use `T` in a type annotation: the constructor declares an argument of that name\./],
-      ['class C { static let x :: T = 1; static const T = Int; static public get() => [x, T] }\n=> C',
-        /Cannot use static variable `T` before it is assigned\./]
+        /Cannot use `void` as a declaration guard\./],
+      ['class C { let G :: G = 1; public get() => G }\n=> C',
+        /Cannot use instance variable `G` before it is assigned\./],
+      ['class C { static let G :: G = 1; static public get() => G }\n=> C',
+        /Cannot use static variable `G` before it is assigned\./],
+      ['class C { let x :: G = 1; const G = Int; public get() => [x, G] }\n=> C',
+        /Cannot use instance variable `G` before it is assigned\./],
+      ['class C { const G; let x :: G = 1; constructor(G) {}; public get() => [x, G] }\n=> C',
+        /Cannot use instance variable `G` in a guard: only the constructor assigns it\./],
+      ['class C { let x :: G = 1; constructor(unused G) {}; public get() => x }\n=> C',
+        /Cannot use `G` in a guard: the constructor declares an argument of that name\./],
+      ['class C { static let x :: G = 1; static const G = Int; static public get() => [x, G] }\n=> C',
+        /Cannot use static variable `G` before it is assigned\./]
     ];
 
     for (const [src, pattern] of syntaxBad) {
@@ -687,15 +687,15 @@ describe('`::` types on `let` class members', () => {
       expect(() => FlanParser.parseProgram(src, 'p')).toThrow(pattern);
     }
 
-    // Mutable bindings rejected as types at preparation time.
+    // Mutable bindings rejected as guards at preparation time.
     for (const src of [
-      'let T = Int\nclass C { let x :: T = 1; public get() => x }\n=> [T, C]',
-      'class C { let T = Int; let x :: T = 1; public get() => [T, x] }\n=> C',
-      'class C { static let T = Int; static let x :: T = 1; static public get() => [T, x] }\n=> C'
+      'let G = Int\nclass C { let x :: G = 1; public get() => x }\n=> [G, C]',
+      'class C { let G = Int; let x :: G = 1; public get() => [G, x] }\n=> C',
+      'class C { static let G = Int; static let x :: G = 1; static public get() => [G, x] }\n=> C'
     ]) {
       const err = errorOf(src);
 
-      expect(err.problem?.name).toBe('MutableType');
+      expect(err.problem?.name).toBe('MutableGuard');
     }
   });
 
@@ -719,7 +719,7 @@ describe('`::` types on `let` class members', () => {
       const emptyStatic = FunctionNode.of(null, [], Block.of([], null),
         null, null, true);
       const directCls = Class.of('D',
-        [ClassVar.of('x', { mutable: true, type: VarRef.of('Int') })],
+        [ClassVar.of('x', { mutable: true, guard: VarRef.of('Int') })],
         FunctionNode.of(null, [], Block.of([
           SuperConstruct.of(Literal.of(Fval1Parser.parseOne('[]'))),
           VarSet.of('x', Literal.of(new FabricInt(7n)))
@@ -751,13 +751,13 @@ describe('`::` types on `let` class members', () => {
         .toBe('[7,12,@core.problem.NotAccepted@1,12]');
 
       // Adversarial hand-written AST: constructor arg binds `x` before `a`'s
-      // initializer tries to reassign `x` before `x`'s type is evaluated.
+      // initializer tries to reassign `x` before `x`'s guard is evaluated.
       const badAst = Program.of([], Block.of([], VarRef.of('Bad'), null, null,
         [], [
           Class.of('Bad',
             [
               ClassVar.of('a'),
-              ClassVar.of('x', { mutable: true, type: VarRef.of('Int') })
+              ClassVar.of('x', { mutable: true, guard: VarRef.of('Int') })
             ],
             FunctionNode.of(null, [Arg.of('arg', 'required')], Block.of([
               VarSet.of('x', VarRef.of('arg')),
@@ -778,12 +778,12 @@ describe('`::` types on `let` class members', () => {
         /Cannot assign instance variable `x` here/);
 
       // Hand-written AST with BOTH a leading constructor-argument `VarSet` and
-      // an initializer `VarSet` on a typed `let` checks both values while
-      // evaluating the type once.
+      // an initializer `VarSet` on a guarded `let` checks both values while
+      // evaluating the guard once.
       const bothAst = FlanAst.programFromValue(Program.of([], Block.of([],
         VarRef.of('Both'), null, null, [], [
           Class.of('Both',
-            [ClassVar.of('x', { mutable: true, type: VarRef.of('Int') })],
+            [ClassVar.of('x', { mutable: true, guard: VarRef.of('Int') })],
             FunctionNode.of(null, [Arg.of('arg', 'required')], Block.of([
               VarSet.of('x', VarRef.of('arg')),
               VarSet.of('x', Literal.of(new FabricInt(5n)))

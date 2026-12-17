@@ -251,11 +251,10 @@ export class FabricClass extends FabricObject {
   }
 
   /**
-   * The model method `accepts`, of the type-predicate protocol: whether this
-   * class, as a type predicate, accepts the item as a member of the type it
-   * stands for. A class accepts its instances: the answer is that of its
-   * method `op instanceof from`, so that `C.accepts(x)` and `x instanceof C`
-   * always agree.
+   * The model method `accepts`, of the guard protocol: whether this class, as
+   * a guard, accepts the item. A class accepts its instances: the answer is
+   * that of its method `op instanceof from`, so that `C.accepts(x)` and
+   * `x instanceof C` always agree.
    *
    * @param {BaseFabricValue} item The item.
    * @returns {FabricBoolean} The answer.
@@ -265,9 +264,9 @@ export class FabricClass extends FabricObject {
   }
 
   /**
-   * The model method `assertAccepts`, of the type-predicate protocol: throws
-   * an error if this class, as a type predicate, does not accept the item,
-   * as its method `accepts` says.
+   * The model method `assertAccepts`, of the guard protocol: throws an error
+   * if this class, as a guard, does not accept the item, as its method
+   * `accepts` says.
    *
    * @param {BaseFabricValue} item The item.
    * @returns {null} `null`, which is to say `void`.

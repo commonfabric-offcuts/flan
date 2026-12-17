@@ -199,9 +199,9 @@ export class Class extends FabricPickle {
       throw FlanArgError.mustBe('name', 'string or null');
     } else if ((instanceConstructor?.kind !== 'function')
         || (instanceConstructor.name !== null)
-        || (instanceConstructor.resultType !== null)) {
+        || (instanceConstructor.resultGuard !== null)) {
       throw FlanArgError.mustBe('instanceConstructor',
-        'Function with no name and no resultType');
+        'Function with no name and no resultGuard');
     } else if (!Class.#isNamedFunctions(instanceMethods)) {
       throw FlanArgError.mustBe('instanceMethods',
         'Array<Function>, each named');
@@ -231,9 +231,9 @@ export class Class extends FabricPickle {
     if ((staticConstructor?.kind !== 'function')
         || (staticConstructor.name !== null)
         || (staticConstructor.args.length !== 0)
-        || (staticConstructor.resultType !== null)) {
+        || (staticConstructor.resultGuard !== null)) {
       throw FlanArgError.mustBe('statics.staticConstructor',
-        'Function with no name, no arguments, and no resultType');
+        'Function with no name, no arguments, and no resultGuard');
     } else if (!Class.#isNamedFunctions(staticMethods)) {
       throw FlanArgError.mustBe('statics.staticMethods',
         'Array<Function>, each named');

@@ -45,7 +45,7 @@ const errorOf = (text, errorClass = FlanRuntimeError) => {
   throw new Error('Did not throw.');
 };
 
-describe('`const` type annotations', () => {
+describe('`const` guards', () => {
   test('checks `const` declarations in blocks and top-level programs', () => {
     expect(runProgram('const x :: Int = 42\n=> x')).toEqual(
       new FabricInt(42n));
@@ -61,7 +61,7 @@ describe('`const` type annotations', () => {
       .run(vat.globalEnvironment, (v) => emitted.push(v), null);
     expect(emitted).toEqual([new FabricInt(8n)]);
 
-    // Failure at top level is located at the type annotation.
+    // Failure at top level is located at the guard.
     const badTop = FlanParser.parseTopLevelProgram(
       'const n :: Int = "no"\nn', 'p');
     /** @type {*} */
@@ -80,14 +80,14 @@ describe('`const` type annotations', () => {
     expect(caught.span).toEqual({ path: 'p', start: 11, length: 3 });
   });
 
-  test('supports `#ident(...)` and contextual words as type names', () => {
+  test('supports `#ident(...)` and contextual words as guard names', () => {
     expect(runProgram(
       'const from = Int\nconst x :: from = 3\nconst y :: #ident("Int") = 4\n'
       + '=> x + y'
     )).toEqual(new FabricInt(7n));
   });
 
-  test('skips checking when `const ?x :: T = e` produces `void` and checks values', () => {
+  test('skips checking when `const ?x :: G = e` produces `void` and checks values', () => {
     expect(runProgram(
       'const ?x :: Int = void\n=> x?'
     ).value).toBe(false);
@@ -95,17 +95,17 @@ describe('`const` type annotations', () => {
       'const ?x :: Int = 5\n=> x ?? 0'
     )).toEqual(new FabricInt(5n));
 
-    // Non-predicate value (`42`) is accepted at declaration when `void` skips
-    // the check, whereas a `void` or unbound type fails at the type's span.
+    // Non-guard value (`42`) is accepted at declaration when `void` skips
+    // the check, whereas a `void` or unbound guard fails at the guard's span.
     expect(runProgram(
       'const bad = 42\nconst ?x :: bad = void\n=> x?'
     ).value).toBe(false);
 
-    const voidTypeErr = errorOf(
-      'const ?T = void\nconst ?x :: T = void\n=> x?');
+    const voidGuardErr = errorOf(
+      'const ?G = void\nconst ?x :: G = void\n=> x?');
 
-    expect(voidTypeErr.message).toMatch(/produces `void`/);
-    expect(voidTypeErr.span).toEqual({ path: 'p', start: 28, length: 1 });
+    expect(voidGuardErr.message).toMatch(/produces `void`/);
+    expect(voidGuardErr.span).toEqual({ path: 'p', start: 28, length: 1 });
 
     const missingOptErr = errorOf('const ?x :: Missing = void\n=> x?');
 
@@ -178,20 +178,20 @@ describe('`const` type annotations', () => {
     expect(caught.getElseNull(0).string).toBe('my.NotPositive@1');
     expect(caught.getElseNull(1)).toEqual(new FabricInt(-3n));
 
-    // Non-predicate and `void` predicate fail at the annotation span.
-    const nonPred = errorOf('const T = 42\nconst x :: T = 1\n=> x');
+    // Non-guard and `void` guard fail at the guard span.
+    const nonGuard = errorOf('const G = 42\nconst x :: G = 1\n=> x');
 
-    expect(nonPred.message).toMatch(/assertAccepts/);
-    expect(nonPred.span).toEqual({ path: 'p', start: 24, length: 1 });
+    expect(nonGuard.message).toMatch(/assertAccepts/);
+    expect(nonGuard.span).toEqual({ path: 'p', start: 24, length: 1 });
 
-    const voidPred = errorOf('const ?T = void\nconst x :: T = 1\n=> x');
+    const voidGuard = errorOf('const ?G = void\nconst x :: G = 1\n=> x');
 
-    expect(voidPred.message).toMatch(/produces `void`/);
-    expect(voidPred.span).toEqual({ path: 'p', start: 27, length: 1 });
+    expect(voidGuard.message).toMatch(/produces `void`/);
+    expect(voidGuard.span).toEqual({ path: 'p', start: 27, length: 1 });
   });
 
-  test('evaluates type before initializer and resolves type in the initializer scope', () => {
-    // Missing or `void` type fails before the initializer runs.
+  test('evaluates guard before initializer and resolves guard in the initializer scope', () => {
+    // Missing or `void` guard fails before the initializer runs.
     const missingFirst = errorOf(
       'const x :: Missing = throw #my.Boom@1 {}\n=> x');
 
@@ -199,43 +199,43 @@ describe('`const` type annotations', () => {
     expect(missingFirst.span).toEqual({ path: 'p', start: 11, length: 7 });
 
     const voidFirst = errorOf(
-      'const ?T = void\nconst x :: T = throw #my.Boom@1 {}\n=> x');
+      'const ?G = void\nconst x :: G = throw #my.Boom@1 {}\n=> x');
 
     expect(voidFirst.message).toMatch(/produces `void`/);
     expect(voidFirst.span).toEqual({ path: 'p', start: 27, length: 1 });
 
-    // A non-predicate value (`42`) evaluates cleanly before the initializer,
+    // A non-guard value (`42`) evaluates cleanly before the initializer,
     // so an initializer error fires before `assertAccepts` is attempted.
     const initTag = runProgram(
-      'const T = 42\n=> try { const x :: T = throw #my.Boom@1 {}; => x } '
+      'const G = 42\n=> try { const x :: G = throw #my.Boom@1 {}; => x } '
       + 'catch (e) { => e.problem.tag }');
 
     expect(initTag.string).toBe('my.Boom@1');
 
-    // A `let` variable is rejected as a type at translation time.
+    // A `let` variable is rejected as a guard at translation time.
     const letErr = errorOf(
-      'let T = Int\nT = String\nconst x :: T = "ok"\n=> x');
+      'let G = Int\nG = String\nconst x :: G = "ok"\n=> x');
 
     expect(letErr.catalogMessage)
-      .toBe('Cannot use `T` as a type: it is a `let` variable.');
-    expect(letErr.problem?.name).toBe('MutableType');
+      .toBe('Cannot use `G` as a guard: it is a `let` variable.');
+    expect(letErr.problem?.name).toBe('MutableGuard');
     expect(letErr.span).toEqual({ path: 'p', start: 34, length: 1 });
 
-    // Outer `T` works in nested block when declaring another name.
+    // Outer `G` works in nested block when declaring another name.
     expect(runProgram(
-      'const T = Int\n=> { const x :: T = 5; => x }'
+      'const G = Int\n=> { const x :: G = 5; => x }'
     )).toEqual(new FabricInt(5n));
 
-    // Declaring `T` itself is an own-declaration use (not an outer `T` ref).
+    // Declaring `G` itself is an own-declaration use (not an outer `G` ref).
     for (const src of [
-      'const T :: T = 1\n=> T',
+      'const G :: G = 1\n=> G',
       '=> { const Int :: Int = 1; => Int }',
-      'const T = Int\n=> { const T :: T = 1; => T }',
-      'const T = { const x :: T = 1; => x }\n=> T'
+      'const G = Int\n=> { const G :: G = 1; => G }',
+      'const G = { const x :: G = 1; => x }\n=> G'
     ]) {
       expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
       expect(() => FlanParser.parseProgram(src, 'p'))
-        .toThrow(/Cannot use `(T|Int)` in its own declaration\./);
+        .toThrow(/Cannot use `(G|Int)` in its own declaration\./);
     }
   });
 
@@ -246,7 +246,7 @@ describe('`const` type annotations', () => {
     ]) {
       expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
       expect(() => FlanParser.parseProgram(src, 'p'))
-        .toThrow('Cannot use `void` as a declaration type.');
+        .toThrow('Cannot use `void` as a declaration guard.');
     }
 
     expect(() => FlanParser.parseProgram('const x :: this = 1\n=> x', 'p'))
@@ -278,10 +278,10 @@ describe('`const` type annotations', () => {
       'const T = Int\nconst x :: T = 1\n=> x', 'p'
     )).not.toThrow();
 
-    // `FreeVariables` includes `T` from `VarDef.type`.
-    const blk = FlanParser.parseExpression('{ const x :: T = 1; => x }');
+    // `FreeVariables` includes `G` from `VarDef.guard`.
+    const blk = FlanParser.parseExpression('{ const x :: G = 1; => x }');
 
-    expect(FreeVariables.of(blk)).toEqual(['T']);
+    expect(FreeVariables.of(blk)).toEqual(['G']);
 
     // Doc comment + `unused` + FVAL1 round-trip.
     const ast = FlanParser.parseProgram(
@@ -295,12 +295,12 @@ describe('`const` type annotations', () => {
     const body = /** @type {Block} */ (round.body);
     const def  = /** @type {VarDef} */ (body.vars[0]);
 
-    expect(def.type).toBeInstanceOf(VarRef);
-    expect(def.type?.name).toBe('Int');
+    expect(def.guard).toBeInstanceOf(VarRef);
+    expect(def.guard?.name).toBe('Int');
     expect(def.doc).toBe('Answer.\n');
     expect(def.unused).toBe(true);
 
-    // `VarDef.of` validates `type`.
+    // `VarDef.of` validates `guard`.
     const one = Literal.of(new FabricInt(1n));
 
     expect(() => VarDef.of('x', one, null, false, false, null, false,

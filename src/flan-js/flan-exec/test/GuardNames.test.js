@@ -41,60 +41,60 @@ const prepareErrorOf = (text) => {
   throw new Error('Did not throw during prepareProgram.');
 };
 
-describe('immutable type-name rule (`MutableType`)', () => {
+describe('immutable guard-name rule (`MutableGuard`)', () => {
   test.each([
-    ['block `let` in arg type',
-      'fn go() { let T = Int; fn f(x :: T) => x; => f(1) }\n=> go()', 'T'],
-    ['block `let` in result type',
-      'fn go() { let T = Int; fn f(x) :: T => x; => f(1) }\n=> go()', 'T'],
-    ['block `let` in `const` type',
-      'fn go() { let T = Int; const x :: T = 1; => x }\n=> go()', 'T'],
-    ['top-level `let` in arg type',
-      'let T = Int\nfn f(x :: T) => x\n=> f(1)', 'T'],
-    ['top-level `let` in result type',
-      'let T = Int\nfn f(x) :: T => x\n=> f(1)', 'T'],
-    ['top-level `let` in `const` type',
-      'let T = Int\nconst x :: T = 1\n=> x', 'T'],
-    ['captured `let` in closure arg type',
-      'let T = Int\nfn make() => fn (x :: T) => x\n=> make()(1)', 'T'],
-    ['captured `let` in closure result type',
-      'let T = Int\nfn make() => fn (x) :: T => x\n=> make()(1)', 'T'],
-    ['captured `let` in closure `const` type',
-      'let T = Int\nfn make() => fn () { const x :: T = 1; => x }\n=> make()()', 'T'],
-    ['instance `let` in method closure arg type',
-      'class C { let T = Int; public f() => fn (x :: T) => x }\n=> new C().f()(1)', 'T'],
-    ['instance `let` in method closure result type',
-      'class C { let T = Int; public f() => fn (x) :: T => x }\n=> new C().f()(1)', 'T'],
-    ['instance `let` in method `const` type',
-      'class C { let T = Int; public f() { const x :: T = 1; => x } }\n=> new C().f()', 'T'],
-    ['instance `let` in helper closure arg type',
-      'class C { let T = Int; fn h() => fn (x :: T) => x; public f() => h() }\n=> new C().f()(1)', 'T'],
-    ['instance `let` in constructor `const` type',
-      'class C { let T = Int; constructor() { const x :: T = 1; x } }\n=> new C()', 'T'],
-    ['static `let` in static method arg type',
-      'class C { static let T = Int; static public f(x :: T) => x }\n=> C.f(1)', 'T'],
-    ['static `let` in static method result type',
-      'class C { static let T = Int; static public f(x) :: T => x }\n=> C.f(1)', 'T'],
-    ['static `let` in static method `const` type',
-      'class C { static let T = Int; static public f() { const x :: T = 1; => x } }\n=> C.f()', 'T'],
-    ['static `let` in static block `const` type',
-      'class C { static let T = Int; static { const x :: T = 1; x } }\n=> C', 'T'],
+    ['block `let` in arg guard',
+      'fn go() { let G = Int; fn f(x :: G) => x; => f(1) }\n=> go()', 'G'],
+    ['block `let` in result guard',
+      'fn go() { let G = Int; fn f(x) :: G => x; => f(1) }\n=> go()', 'G'],
+    ['block `let` in `const` guard',
+      'fn go() { let G = Int; const x :: G = 1; => x }\n=> go()', 'G'],
+    ['top-level `let` in arg guard',
+      'let G = Int\nfn f(x :: G) => x\n=> f(1)', 'G'],
+    ['top-level `let` in result guard',
+      'let G = Int\nfn f(x) :: G => x\n=> f(1)', 'G'],
+    ['top-level `let` in `const` guard',
+      'let G = Int\nconst x :: G = 1\n=> x', 'G'],
+    ['captured `let` in closure arg guard',
+      'let G = Int\nfn make() => fn (x :: G) => x\n=> make()(1)', 'G'],
+    ['captured `let` in closure result guard',
+      'let G = Int\nfn make() => fn (x) :: G => x\n=> make()(1)', 'G'],
+    ['captured `let` in closure `const` guard',
+      'let G = Int\nfn make() => fn () { const x :: G = 1; => x }\n=> make()()', 'G'],
+    ['instance `let` in method closure arg guard',
+      'class C { let G = Int; public f() => fn (x :: G) => x }\n=> new C().f()(1)', 'G'],
+    ['instance `let` in method closure result guard',
+      'class C { let G = Int; public f() => fn (x) :: G => x }\n=> new C().f()(1)', 'G'],
+    ['instance `let` in method `const` guard',
+      'class C { let G = Int; public f() { const x :: G = 1; => x } }\n=> new C().f()', 'G'],
+    ['instance `let` in helper closure arg guard',
+      'class C { let G = Int; fn h() => fn (x :: G) => x; public f() => h() }\n=> new C().f()(1)', 'G'],
+    ['instance `let` in constructor `const` guard',
+      'class C { let G = Int; constructor() { const x :: G = 1; x } }\n=> new C()', 'G'],
+    ['static `let` in static method arg guard',
+      'class C { static let G = Int; static public f(x :: G) => x }\n=> C.f(1)', 'G'],
+    ['static `let` in static method result guard',
+      'class C { static let G = Int; static public f(x) :: G => x }\n=> C.f(1)', 'G'],
+    ['static `let` in static method `const` guard',
+      'class C { static let G = Int; static public f() { const x :: G = 1; => x } }\n=> C.f()', 'G'],
+    ['static `let` in static block `const` guard',
+      'class C { static let G = Int; static { const x :: G = 1; x } }\n=> C', 'G'],
     ['`#ident(...)` `let` variable',
-      'let #ident("my T") = Int\nconst x :: #ident("my T") = 1\n=> x',
-      '#ident("my T")']
+      'let #ident("my G") = Int\nconst x :: #ident("my G") = 1\n=> x',
+      '#ident("my G")']
   ])('rejects %s at translation time', (label_unused, src, refText) => {
     const err = prepareErrorOf(src);
 
-    expect(err.problem?.name).toBe('MutableType');
+    expect(err.problem?.name).toBe('MutableGuard');
     expect(err.catalogMessage)
-      .toBe(`Cannot use \`${refText}\` as a type: it is a \`let\` variable.`);
+      .toBe(`Cannot use \`${refText}\` as a guard: it is a \`let\` variable.`);
     expect(err.span).not.toBeNull();
   });
 
   test('rejects top-level `let` in `fvi` top-level programs at prepare time', () => {
     const vat = new Vat(ImportSources.CORE);
     const top = FlanParser.parseTopLevelProgram(
-      'let T = Int\nfn f(x :: T) => x\nf(1)', 'p');
+      'let G = Int\nfn f(x :: G) => x\nf(1)', 'p');
 
     let caught = null;
 
@@ -106,12 +106,12 @@ describe('immutable type-name rule (`MutableType`)', () => {
 
     expect(caught).toBeInstanceOf(FlanRuntimeError);
     expect(/** @type {FlanRuntimeError} */ (caught).problem?.name)
-      .toBe('MutableType');
+      .toBe('MutableGuard');
     expect(/** @type {FlanRuntimeError} */ (caught).catalogMessage)
-      .toBe('Cannot use `T` as a type: it is a `let` variable.');
+      .toBe('Cannot use `G` as a guard: it is a `let` variable.');
   });
 
-  test('accepts every immutable binding kind in all three type positions', () => {
+  test('accepts every immutable binding kind in all guard positions', () => {
     const result = runProgram(`
       import { Int: ImportedInt } from core:base
 
@@ -145,7 +145,7 @@ describe('immutable type-name rule (`MutableType`)', () => {
         => g(e) instanceof Error
       }
 
-      // Catch name directly in a type position (tested via a const check
+      // Catch name directly in a guard position (tested via a const check
       // skipped on void, since an Error value has no assertAccepts method).
       const catchDirect = try {
         throw #test.Wrap@1 {}
@@ -154,7 +154,7 @@ describe('immutable type-name rule (`MutableType`)', () => {
         => !skipped?
       }
 
-      // Function statement name in a type position (passes translation).
+      // Function statement name in a guard position (passes translation).
       fn fnName() => 1
       const ?fnSkipped :: fnName = void
 
@@ -217,9 +217,9 @@ describe('immutable type-name rule (`MutableType`)', () => {
     expect(Fval1Stringifier.stringify(result, Fval1Stringifier.COMPACT))
       .toBe('[5,9,4,true,true,true,15,"a:b"]');
 
-    // Module `const` binding as a type.
+    // Module `const` binding as a guard.
     const mod = FlanModules._testing_loadText('core', 'ok',
-      'const T = Int\nexport const n :: T = 7\nexport fn f(x :: T) :: T => x\n',
+      'const G = Int\nexport const n :: G = 7\nexport fn f(x :: G) :: G => x\n',
       Environment.fromBindings(new Map(), new IotaFactory()));
 
     expect(mod.getElseNull('n')).toEqual(new FabricInt(7n));
@@ -228,20 +228,20 @@ describe('immutable type-name rule (`MutableType`)', () => {
   test('respects shadowing and leaves unbound variables as `UnboundVariable`', () => {
     // Outer `let` shadowed by inner `const` is allowed.
     expect(runProgram(
-      'unused let T = Int\nT = String\n=> { const T = Int; const x :: T = 3; fn f(y :: T) :: T => y; => f(x) }'
+      'unused let G = Int\nG = String\n=> { const G = Int; const x :: G = 3; fn f(y :: G) :: G => y; => f(x) }'
     )).toEqual(new FabricInt(3n));
 
     // Outer `const` shadowed by inner `let` is rejected.
     expect(prepareErrorOf(
-      'unused const T = Int\n=> { let T = String; const x :: T = "a"; => [T, x] }'
-    ).problem?.name).toBe('MutableType');
+      'unused const G = Int\n=> { let G = String; const x :: G = "a"; => [G, x] }'
+    ).problem?.name).toBe('MutableGuard');
 
-    // Outer `let T` is NOT shadowed by function's own arg `T` in `x :: T`.
+    // Outer `let G` is NOT shadowed by function's own arg `G` in `x :: G`.
     expect(prepareErrorOf(
-      'let T = Int\nfn f(T, x :: T) => [T, x]\n=> f(1, 2)'
-    ).problem?.name).toBe('MutableType');
+      'let G = Int\nfn f(G, x :: G) => [G, x]\n=> f(1, 2)'
+    ).problem?.name).toBe('MutableGuard');
 
-    // Unbound variable keeps `UnboundVariable`, not `MutableType`.
+    // Unbound variable keeps `UnboundVariable`, not `MutableGuard`.
     const vat     = new Vat(ImportSources.CORE);
     const program = FlanParser.parseProgram('fn f(x :: NoSuch) => x\n=> f(1)', 'p');
 
@@ -249,12 +249,12 @@ describe('immutable type-name rule (`MutableType`)', () => {
       .toThrow('Unbound variable: `NoSuch`.');
   });
 
-  test('`VatMaker.make()` reports `MutableType` with `span` fact', () => {
+  test('`VatMaker.make()` reports `MutableGuard` with `span` fact', () => {
     let caught = null;
 
     try {
       VatMaker.STANDARD.make(
-        FlanParser.parseProgram('let T = Int\nfn main(x :: T) => x', 'child'),
+        FlanParser.parseProgram('let G = Int\nfn main(x :: G) => x', 'child'),
         new IotaFactory());
     } catch (e) {
       caught = e;
@@ -262,9 +262,9 @@ describe('immutable type-name rule (`MutableType`)', () => {
 
     expect(caught).toBeInstanceOf(FlanRuntimeError);
     expect(/** @type {FlanRuntimeError} */ (caught).problem?.name)
-      .toBe('MutableType');
+      .toBe('MutableGuard');
     expect(/** @type {FlanRuntimeError} */ (caught).problem?.facts.reference)
-      .toBe('T');
+      .toBe('G');
     expect(/** @type {FlanRuntimeError} */ (caught).problem?.facts.span)
       .toEqual({ path: 'child', start: 25, length: 1 });
   });

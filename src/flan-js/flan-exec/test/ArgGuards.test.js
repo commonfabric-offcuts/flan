@@ -37,7 +37,7 @@ const errorOf = (text, errorClass = FlanRuntimeError) => {
   throw new Error('Did not throw.');
 };
 
-describe('argument type annotations', () => {
+describe('argument guards', () => {
   test('checks positional, optional, rest, keyword, and keyword-rest arguments', () => {
     const result = runProgram(`
       class OnlyInts {
@@ -84,7 +84,7 @@ describe('argument type annotations', () => {
     expect(Fval1Stringifier.stringify(result, Fval1Stringifier.COMPACT))
       .toBe('[[false,false],[false,false]]');
 
-    // A `void` type annotation still fails when the function is constructed,
+    // A `void` guard still fails when the function is constructed,
     // even if every call would omit the optional argument.
     const err = errorOf('const ?Unset = void\nfn f(?x :: Unset) => x?\n=> f()');
 
@@ -106,7 +106,7 @@ describe('argument type annotations', () => {
     `);
 
     expect(Fval1Stringifier.stringify(caught, Fval1Stringifier.COMPACT)).toBe(
-      '[#core.problem.NotAccepted@1{className:@String,predicate:@Int},1]');
+      '[#core.problem.NotAccepted@1{className:@String,guard:@Int},1]');
   });
 
   test('checks arguments in declaration order', () => {
@@ -133,19 +133,19 @@ describe('argument type annotations', () => {
       'The value must be accepted by `Int`; got a value of class `String`.');
   });
 
-  test('resolves type names in the scope around the function, not its arguments', () => {
+  test('resolves guard names in the scope around the function, not its arguments', () => {
     const result = runProgram(`
-      const T = Int
-      fn f(T, x :: T) => [T, x]
-      => f("not a type", 42)
+      const G = Int
+      fn f(G, x :: G) => [G, x]
+      => f("not a guard", 42)
     `);
 
     expect(Fval1Stringifier.stringify(result, Fval1Stringifier.COMPACT))
-      .toBe('["not a type",42]');
+      .toBe('["not a guard",42]');
 
     const err = errorOf(`
-      const T = Int
-      fn f(T, x :: T) => [T, x]
+      const G = Int
+      fn f(G, x :: G) => [G, x]
       => f(String, "bad")
     `);
 
@@ -153,18 +153,18 @@ describe('argument type annotations', () => {
       'The value must be accepted by `Int`; got a value of class `String`.');
   });
 
-  test('resolves type names around a named function expression, not its own name', () => {
+  test('resolves guard names around a named function expression, not its own name', () => {
     const result = runProgram(`
-      const T = Int
-      const g = fn T(x :: T) => [T.name, x]
+      const G = Int
+      const g = fn G(x :: G) => [G.name, x]
       => g(5)
     `);
 
     expect(Fval1Stringifier.stringify(result, Fval1Stringifier.COMPACT))
-      .toBe('[@T,5]');
+      .toBe('[@G,5]');
   });
 
-  test('sees forward class declarations and rejects `let` bindings as argument types', () => {
+  test('sees forward class declarations and rejects `let` bindings as argument guards', () => {
     const result = runProgram(`
       fn g(p :: Point) => p.x
       class Point {
@@ -178,18 +178,18 @@ describe('argument type annotations', () => {
     expect(Fval1Stringifier.stringify(result, Fval1Stringifier.COMPACT))
       .toBe('7');
 
-    expect(errorOf('let T = Int\nfn f(x :: T) => x\n=> f(1)').catalogMessage)
-      .toBe('Cannot use `T` as a type: it is a `let` variable.');
+    expect(errorOf('let G = Int\nfn f(x :: G) => x\n=> f(1)').catalogMessage)
+      .toBe('Cannot use `G` as a guard: it is a `let` variable.');
   });
 
-  test('works with user-defined predicates throwing `NotAccepted` or custom errors', () => {
+  test('works with user-defined guards throwing `NotAccepted` or custom errors', () => {
     const err = errorOf(`
       class Positive {
         public assertAccepts(x) {
           Int.assertAccepts(x)
           if (x <= 0) {
             throw #core.problem.NotAccepted@1 {
-              predicate: @Positive,
+              guard: @Positive,
               className: x.class.name
             }
           }
@@ -201,17 +201,17 @@ describe('argument type annotations', () => {
     `);
 
     expect(err.value.problem.tag.string).toBe('core.problem.NotAccepted@1');
-    expect(err.value.problem.payload.getElseNull('predicate').string)
+    expect(err.value.problem.payload.getElseNull('guard').string)
       .toBe('Positive');
 
-    // A nested typed function's `NotAccepted` passes through unchanged.
+    // A nested guarded function's `NotAccepted` passes through unchanged.
     const nested = errorOf(`
       fn inner(y :: String) => y
-      class BadPred {
+      class BadGuard {
         public assertAccepts(unused x) { inner(1) }
       }
-      const badPred = new BadPred()
-      fn outer(x :: badPred) => x
+      const badGuard = new BadGuard()
+      fn outer(x :: badGuard) => x
       => outer(1)
     `);
 
@@ -234,8 +234,8 @@ describe('argument type annotations', () => {
       .toBe('#my.Even@1(4)');
   });
 
-  test('reports missing `assertAccepts` on a non-predicate type', () => {
-    const err = errorOf('const NotAType = 42\nfn f(x :: NotAType) => x\n=> f(1)');
+  test('reports missing `assertAccepts` on a non-guard value', () => {
+    const err = errorOf('const NotAGuard = 42\nfn f(x :: NotAGuard) => x\n=> f(1)');
 
     expect(err.catalogMessage)
       .toBe('Cannot call `.assertAccepts()` on a value of class `Int`.');
@@ -255,14 +255,14 @@ describe('argument type annotations', () => {
       'The value must be accepted by `Int`; got a value of class `String`.');
   });
 
-  test('uses reference wording for a reserved word in type position', () => {
+  test('uses reference wording for a reserved word in guard position', () => {
     expect(() => FlanParser.parseProgram('fn f(x :: this) => x'))
       .toThrow('Cannot use `this` as a name: it is a reserved word.');
     expect(() => FlanParser.parseProgram('fn f(x :: true) => x'))
       .toThrow('Cannot use `true` as a name: it is a reserved word.');
   });
 
-  test('supports `#ident("...")` type names and works on methods and constructors', () => {
+  test('supports `#ident("...")` guard names and works on methods and constructors', () => {
     const result = runProgram(`
       const #ident("my int") = Int
       class Box {
@@ -277,35 +277,35 @@ describe('argument type annotations', () => {
     expect(result.value).toBe(7n);
   });
 
-  test('keeps `type` in the AST across FVAL1 round-trip and AST analyses', () => {
+  test('keeps `guard` in the AST across FVAL1 round-trip and AST analyses', () => {
     const ast   = FlanParser.parseProgram('fn f(x :: Int) => x\n=> f(1)');
     const text  = Fval1Stringifier.stringify(ast, Fval1Stringifier.COMPACT);
     const round = FlanAst.programFromValue(Fval1Parser.parseOne(text));
 
     expect(round.equals(ast)).toBe(true);
 
-    // `FreeVariables` includes the outer `T` even when an argument is named
-    // `T`.
-    const fnExpr = FlanParser.parseExpression('fn (T, x :: T) => [T, x]');
+    // `FreeVariables` includes the outer `G` even when an argument is named
+    // `G`.
+    const fnExpr = FlanParser.parseExpression('fn (G, x :: G) => [G, x]');
 
-    expect(FreeVariables.of(fnExpr)).toEqual(['T']);
+    expect(FreeVariables.of(fnExpr)).toEqual(['G']);
 
-    // `UnusedBindings` sees outer `T` as used, and argument `T` as unused.
+    // `UnusedBindings` sees outer `G` as used, and argument `G` as unused.
     expect(() => FlanParser.parseExpression(
-      '{ const T = Int; => fn (T, x :: T) => x }'
-    )).toThrow(/Unused argument `T`/);
+      '{ const G = Int; => fn (G, x :: G) => x }'
+    )).toThrow(/Unused argument `G`/);
 
     expect(() => FlanParser.parseExpression(
-      '{ const T = Int; => fn (unused T, x :: T) => x }'
+      '{ const G = Int; => fn (unused G, x :: G) => x }'
     )).not.toThrow();
 
-    // `OwnDeclarationUses` catches `const T = fn (x :: T) => x`.
+    // `OwnDeclarationUses` catches `const G = fn (x :: G) => x`.
     expect(() => FlanParser.parseExpression(
-      '{ const T = fn (x :: T) => x; => T }'
-    )).toThrow(/Cannot use `T` in its own declaration/);
+      '{ const G = fn (x :: G) => x; => G }'
+    )).toThrow(/Cannot use `G` in its own declaration/);
   });
 
-  test('checks typed placeholders without binding them', () => {
+  test('checks guarded placeholders without binding them', () => {
     const ok = runProgram(`
       fn all(- :: Int, ?- :: String, ...- :: Array, k: - :: Int, m: ?- :: String, ...: - :: Record) => @ok
       => [
@@ -351,11 +351,11 @@ describe('argument type annotations', () => {
 
   test.each([
     ['catch name', 'try { 1 } catch (e :: Error) { 2 }'],
-    ['union type', 'fn f(x :: Int | String) => x'],
-    ['array type', 'fn f(x :: [...Int]) => x'],
+    ['union guard', 'fn f(x :: Int | String) => x'],
+    ['array guard', 'fn f(x :: [...Int]) => x'],
     ['namespace ref', 'import base from core:base\nfn f(x :: base.Int) => x'],
-    ['literal type', 'fn f(x :: 1) => x'],
-    ['missing type', 'fn f(x ::) => x']
+    ['literal guard', 'fn f(x :: 1) => x'],
+    ['missing guard', 'fn f(x ::) => x']
   ])('rejects invalid syntax: %s', (label_unused, text) => {
     expect(() => FlanParser.parseProgram(text)).toThrow(FlanSyntaxError);
   });

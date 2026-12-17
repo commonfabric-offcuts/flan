@@ -53,11 +53,13 @@ Type`, `?` after the name of a field which may be left out,
 either type, and `Any` for any value. The `type` declarations and compound type
 forms (`|`, `[...Type]`, field types) are the documentation's notation, not
 Flan syntax (in Flan itself, `::` appears on
-[function arguments](../functions.md#argument-types) and
+[function arguments](../functions.md#argument-guards) and
 [`const`](../declarations.md#const-declarations) and
 [`let`](../declarations.md#let-declarations-and-assignments) declarations with
-a single type name, and on [function results](../functions.md#result-types)
-with a single type name or `void`). A type's name is its tag's name
+a single guard name, and on [function results](../functions.md#result-guards)
+with a single guard name or `void`; the documentation keeps `type Name = ...`
+and the word "type" here for programmer familiarity and precedent with
+TypeScript). A type's name is its tag's name
 followed by `Ast`, and a node of it is called by its tag's name: a node of
 the type `IfAst` is an `If`. Each type's payload has exactly the fields its
 shape lists, and `span` if the node has one, which the shapes leave out:
@@ -73,7 +75,7 @@ type ExpressionAst =
 
 type ClassCodeExpressionAst = StaticRefAst | SuperAst | SuperConstructAst
 
-type ResultTypeAst = VarRefAst | VoidTypeAst
+type ResultGuardAst = VarRefAst | VoidGuardAst
 ```
 
 An **expression**, an `ExpressionAst`, is a node which evaluates to a value
@@ -82,11 +84,11 @@ expression stands is a class expression, and among a block's `funcs` a class
 statement. A `ClassCodeExpressionAst` stands only in a class's code, where
 the rules of [classes](../classes.md) let it (see [`Class`](./ClassAst.md)): a
 `Super` only as the `target` of a `Call`, and a `SuperConstruct` only as a
-statement of an `instanceConstructor`. A `ResultTypeAst` stands as a
-[`Function`](./FunctionAst.md)'s `resultType` (and a [`VoidType`](./VoidTypeAst.md)
-nowhere else). Each of the other types stands only
-where a shape names it, and a `Program`, which none names, only at the root
-of a tree.
+statement of an `instanceConstructor`. A `ResultGuardAst` stands as a
+[`Function`](./FunctionAst.md)'s `resultGuard` (and a
+[`VoidGuard`](./VoidGuardAst.md) nowhere else). Each of the other types stands
+only where a shape names it, and a `Program`, which none names, only at the
+root of a tree.
 
 The types, each on a page of its own:
 
@@ -112,7 +114,7 @@ The types, each on a page of its own:
 * [`VarDefAst`](./VarDefAst.md)
 * [`VarRefAst`](./VarRefAst.md)
 * [`VarSetAst`](./VarSetAst.md)
-* [`VoidTypeAst`](./VoidTypeAst.md)
+* [`VoidGuardAst`](./VoidGuardAst.md)
 * [`VoidWranglerAst`](./VoidWranglerAst.md)
 
 ## More

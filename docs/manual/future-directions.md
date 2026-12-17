@@ -125,21 +125,21 @@ Decided so far:
   designed, and an implementation would be required to honor it; there
   would be no implicit elimination.
 * A call in the tail position of a function with a
-  [result type](./flan/functions.md#result-types) is not a tail call on its
+  [result guard](./flan/functions.md#result-guards) is not a tail call on its
   own, since the caller's result check follows it. A declared tail call there
   could still be eliminated when the called function declares a compatible
-  result type so that its own check covers the caller's -- starting with the
-  exact same predicate, by identity, checked at call time (since the callee is
-  known only then). Because argument and result predicates are evaluated once
+  result guard so that its own check covers the caller's -- starting with the
+  exact same guard, by identity, checked at call time (since the callee is
+  known only then). Because argument and result guards are evaluated once
   when each function is constructed and stored with it, that identity check
-  compares the two stored predicates directly with no extra lookup.
+  compares the two stored guards directly with no extra lookup.
 * `while` stays as surface syntax either way. Its AST form might become
   a loop written in tail-call style, with the preparation of a program
   (or a bytecode compiler, see above) turning tail calls into loops.
 
 Open: the opt-in syntax, and what it may mark (a call only in tail
-position, an error elsewhere); what a declared tail call in a result-typed
-function does when the caller's and callee's result types differ (an error,
+position, an error elsewhere); what a declared tail call in a result-guarded
+function does when the caller's and callee's result guards differ (an error,
 or carrying the caller's pending check with the eliminated frame,
 deduplicated by identity so that recursion stays in constant space); and what
 a stack shows for an eliminated call, if anything.
@@ -463,43 +463,45 @@ Open: which capabilities have narrowed forms, and which; what a revoked
 forwarder gives; and what a log records (a vat's children included or
 not), how it is written, and how a replay supplies a capability's results.
 
-## Type annotations beyond bare argument, result, and declaration names
+## Guards beyond bare argument, result, and declaration names
 
-Today [argument types](./flan/functions.md#argument-types),
+Today [argument guards](./flan/functions.md#argument-guards),
 [`const`](./flan/declarations.md#const-declarations) and
 [`let`](./flan/declarations.md#let-declarations-and-assignments) declarations,
 and [class members](./flan/classes.md#instance-variables) (`const` and `let`,
-instance and static) take a bare type-predicate name after `::`, and
-[result types](./flan/functions.md#result-types) take a bare type-predicate
-name or `void` (`fn f(x :: Int, - :: String, from: ?start :: Int, ...xs ::
-Array, ...: opts :: Record) :: Int => x`, `fn log(x :: String) :: void { ... }`,
-`const n :: Int = 1`, `let ?s :: String`, `const x :: Int`, `let n :: Int = 0`).
-The rest of the manual's [type
-notation](../development/documentation-guidelines.md#form) is documentation
-notation, not Flan syntax:
+instance and static) take a bare guard name after `::`, and
+[result guards](./flan/functions.md#result-guards) take a bare guard name or
+`void` (`fn f(x :: Int, - :: String, from: ?start :: Int, ...xs :: Array, ...:
+opts :: Record) :: Int => x`, `fn log(x :: String) :: void { ... }`,
+`const n :: Int = 1`, `let ?s :: String`, `const x :: Int`, `let n :: Int =
+0`). The rest of the manual's [type
+notation](../development/documentation-guidelines.md#form) (named "type" for
+programmer familiarity and precedent with TypeScript, even as it is meant to
+grow into Flan's guards) is documentation notation, not Flan syntax:
 
-* **Type expressions**: literal types (`true`, `@light`), unions (`Int |
-  String`, `Int | void`), array element types (`[...Int]`), namespace
-  references (`base.Int`), and other compound type-predicate expressions.
+* **Guard expressions**: literal guards (`true`, `@light`), unions (`Int |
+  String`, `Int | void`), array element guards (`[...Int]`), namespace
+  references (`base.Int`), and other compound guard expressions.
 * **Other positions**: catch names (every variable and member declaration form
-  takes a type annotation).
+  takes a guard).
 
 The reason to build this in steps: checking bare names on arguments, results,
 declarations, and class members (and `:: void` at parse time on results)
-exercises the [type-predicate protocol](./runtime/class.md#methods) and the
-AST and error design without committing yet to type-expression syntax or how
-compound predicates are constructed and cached.
+exercises the [guard protocol](./runtime/class.md#methods) and the AST and
+error design without committing yet to guard-expression syntax or how compound
+guards are constructed and cached.
 
-Decided so far: every value type annotation checks its value through the
-type-predicate protocol (`.accepts()` and `.assertAccepts()`), `:: void` on
-results is enforced at parse time with no runtime check, `::` is the delimiter
-everywhere a type is written, and argument and result types are evaluated once
-per function construction (or once a run settles, or at the end of the static
-declaration phase for static-member-scoped static method/helper types).
+Decided so far: every value guard checks its value through the guard protocol
+(`.accepts()` and `.assertAccepts()`), `:: void` on results is enforced at
+parse time with no runtime check, `::` is the delimiter everywhere a guard is
+written, and argument and result guards are evaluated once per function
+construction (or once a run settles, or at the end of the static declaration
+phase for static-member-scoped static method/helper guards).
 
-Open: the syntax and evaluation rules for compound type expressions (and how
-they distinguish `|` from bitwise OR and `[...T]` from an array spread);
+Open: the syntax and evaluation rules for compound guard expressions (and how
+they distinguish `|` from bitwise OR and `[...G]` from an array spread);
 recording the true interleaved member order in
-[`ClassAst`](./flan/ast/ClassAst.md) if guard expressions ever become effectful (today `ClassAst` groups members by
-kind and evaluates outer/run types in fixed field order, which only affects
-error order for pure name lookups); and how declaration failures are reported.
+[`ClassAst`](./flan/ast/ClassAst.md) if guard expressions ever become effectful
+(today `ClassAst` groups members by kind and evaluates outer/run guards in
+fixed field order, which only affects error order for pure name lookups); and
+how declaration failures are reported.

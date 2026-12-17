@@ -1,9 +1,9 @@
 #
-# The type-predicate protocol of a class: `C.accepts(x)` says whether the
-# class accepts a value as a member of its type, which for a class is
-# whether the value is an instance of it, so it agrees with `x instanceof C`.
-# `C.assertAccepts(x)` produces `void` where `C.accepts(x)` is `true`, and is
-# otherwise an error. Every class has both, a class's own.
+# The guard protocol of a class: `C.accepts(x)` says whether the class accepts
+# a value, which for a class is whether the value is an instance of it, so it
+# agrees with `x instanceof C`. `C.assertAccepts(x)` produces `void` where
+# `C.accepts(x)` is `true`, and is otherwise an error. Every class has both, a
+# class's own.
 #
 
 $ fvi --no-read --write-format=compact '[Int.accepts(1), Int.accepts("a"), Value.accepts(1), Value.accepts(stdout), Any.accepts(1), Any.accepts(stdout), Object.accepts(stdout), Object.accepts(1)]'
@@ -39,12 +39,12 @@ $ fvi --no-read --write-format=compact --load-from=shapes.flan
 
 #
 # `assertAccepts`: `void` for a value accepted, and otherwise the problem
-# `NotAccepted`, naming the predicate (here, the class) and the value by its
-# type, or by its class for an object.
+# `NotAccepted`, naming the guard (here, the class) and the value by its
+# class.
 #
 
 $ fvi --no-read --write-format=compact '[Int.assertAccepts(1)?, try { => Int.assertAccepts("a") } catch (e) { => e.problem }, try { => Value.assertAccepts(stdout) } catch (e) { => e.problem }]'
-[false,#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@OutputStream,predicate:@Value}]
+[false,#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@OutputStream,guard:@Value}]
 --
 
 $ fvi --no-read 'Int.assertAccepts(1.5)'

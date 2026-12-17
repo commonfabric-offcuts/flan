@@ -92,7 +92,7 @@ it, and for a class, the superclass's static method bound to the class.
   classes' slots, which `instanceConstructor` assigns. Not present if there
   are none. (A `let ?x` without an initializer has the
   initializer `void`, an empty `Block`, as a local `let ?x` does.)
-* `instanceConstructor`: the constructor, with no `name` and no `resultType`,
+* `instanceConstructor`: the constructor, with no `name` and no `resultGuard`,
   which assigns each of `instanceVars` (an instance variable's initializer is a
   `VarSet` of it there, as is the assignment an argument named like it makes
   in the text, and a member class's making is a `VarSet` of its slot whose
@@ -113,7 +113,7 @@ it, and for a class, the superclass's static method bound to the class.
   among them (marked `memberClass`) the static member classes' slots. Not
   present if there are none.
 * `staticConstructor`: the class's static initialization, with no `name`, no
-  `args`, and no `resultType`, which assigns each of `staticVars` (a
+  `args`, and no `resultGuard`, which assigns each of `staticVars` (a
   static variable's initializer is a `VarSet` of it there, and a static
   member class's making a `VarSet` of its slot whose `expr` is the `Class`,
   in text order, followed by the class's static block if it has one,
@@ -134,8 +134,8 @@ A name may appear in only one of `instanceVars`, `instanceFuncs`,
 `staticVars`, and `staticFuncs`, and a name in `staticMethods` may not also
 be in `staticFuncs`; a duplicate name is an error.
 
-When any `ClassVar` in `instanceVars` (or `staticVars`) has a `type`,
-checking and evaluation pair each member's `type` with `instanceConstructor`
+When any `ClassVar` in `instanceVars` (or `staticVars`) has a `guard`,
+checking and evaluation pair each member's `guard` with `instanceConstructor`
 (or `staticConstructor`) according to whether its `expr` has the
 **initializer-phase shape**: an unnamed `Block` (no `breaker`) with no `vars`
 and no `funcs`, whose `statements` are all `VarSet`s of that side's variables,
@@ -146,40 +146,40 @@ constructor's body):
   `VarSet`s in `statements` whose `expr` is a `VarRef` of one of the
   constructor's `args` run first to bind those cells (without checking yet).
   Then `instanceVars` (or `staticVars`) are walked in order: if the next
-  `VarSet` in `statements` assigns that variable, its `type` is evaluated just
-  before that `VarSet` and checked right away (at `type`'s span, also setting
-  the predicate on a `mutable` member's slot -- and in hand-written AST data
-  where a `mutable` member has both a leading constructor-argument `VarSet` and
-  a matching initializer `VarSet`, `type` is evaluated once, checks the pending
-  argument at the `Arg`'s span while setting the predicate, and then the
-  initializer `VarSet` checks its value through the slot at `type`'s span);
-  otherwise, if the variable was bound by a leading constructor-argument
-  `VarSet`, its `type` is evaluated at that position and checked immediately
-  against the cell (at the `Arg`'s span, also setting the predicate on a
-  `mutable` member's slot); otherwise, its `type` is evaluated at that position
-  (into a temporary slot of the constructor's frame for `const`, or into the
-  member's slot for `mutable`) and checked when a later `VarSet` assigns it (at
-  that `VarSet`'s span).
+  `VarSet` in `statements` assigns that variable, its `guard` is evaluated
+  just before that `VarSet` and checked right away (at `guard`'s span, also
+  setting the guard on a `mutable` member's slot -- and in hand-written AST
+  data where a `mutable` member has both a leading constructor-argument
+  `VarSet` and a matching initializer `VarSet`, `guard` is evaluated once,
+  checks the pending argument at the `Arg`'s span while setting the guard, and
+  then the initializer `VarSet` checks its value through the slot at `guard`'s
+  span); otherwise, if the variable was bound by a leading constructor-argument
+  `VarSet`, its `guard` is evaluated at that position and checked immediately
+  against the cell (at the `Arg`'s span, also setting the guard on a `mutable`
+  member's slot); otherwise, its `guard` is evaluated at that position (into a
+  temporary slot of the constructor's frame for `const`, or into the member's
+  slot for `mutable`) and checked when a later `VarSet` assigns it (at that
+  `VarSet`'s span).
 * **Without the initializer-phase shape** (for example, a hand-written
   `staticConstructor` whose `expr` is a plain static block containing local
   declarations or an `if`, or an `instanceConstructor` whose `expr` directly
-  contains `super()`): every typed member's `type` is evaluated in `vars` order
-  (into temporary slots for `const`, or into the member's slot for `mutable`)
-  before `expr` runs, and checked at each assignment in `expr` (at that
-  `VarSet`'s span).
+  contains `super()`): every guarded member's `guard` is evaluated in `vars`
+  order (into temporary slots for `const`, or into the member's slot for
+  `mutable`) before `expr` runs, and checked at each assignment in `expr` (at
+  that `VarSet`'s span).
 
-Outer and run-scoped argument and result types on a class's functions are
+Outer and run-scoped argument and result guards on a class's functions are
 evaluated once when the class (or its run) settles, before static
 initialization runs, in the fixed field order `instanceConstructor`,
 `instanceMethods`, `instanceFuncs`, `staticMethods`, `staticFuncs` (each list
-in order; within each function, argument types in order then `resultType`).
+in order; within each function, argument guards in order then `resultGuard`).
 `ClassAst` groups members by kind and does not record their interleaved order
 in source text; since bare immutable name lookups have no side effects, only
 error ordering depends on this fixed order. Static-member-scoped argument and
-result types on `staticMethods` and `staticFuncs` are evaluated per class part
-at the end of the static declaration phase (just before the static block), in
-`staticMethods`-then-`staticFuncs` order. Instance member names are not
-allowed in `instanceMethods` or `instanceFuncs` types.
+result guards on `staticMethods` and `staticFuncs` are evaluated per class
+part at the end of the static declaration phase (just before the static
+block), in `staticMethods`-then-`staticFuncs` order. Instance member names are
+not allowed in `instanceMethods` or `instanceFuncs` guards.
 
 In the code of `instanceConstructor`, `instanceMethods`, and
 `instanceFuncs`, these names are bound as described

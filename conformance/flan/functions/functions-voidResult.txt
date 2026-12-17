@@ -1,5 +1,5 @@
 #
-# `:: void` result types: a function, method, helper, getter, or operator may
+# `:: void` result guards: a function, method, helper, getter, or operator may
 # declare `:: void` after its argument list to state that it always produces
 # `void`. This is a parse-time (and AST-validation) rule with no runtime check:
 # bare `return` and falling off the end are allowed; any result expression
@@ -89,7 +89,7 @@ $ fvi --no-read --write-format=compact --load-from=void-forms.flan
 #
 # Nested functions and local value-producing blocks are unaffected by an
 # enclosing `:: void`, and a nested `:: void` function may use bare `return`
-# inside a value-typed function.
+# inside a value-guarded function.
 #
 
 nested.flan:
@@ -238,34 +238,35 @@ exit 2
 $ fvi --no-read 'class C { constructor() :: void {} }'
 --
 stderr:
-program:1:25: Cannot put a result type on a constructor.
+program:1:25: Cannot put a result guard on a constructor.
 --
 exit 2
 
 $ fvi --no-read 'fn f(x :: void) {}'
 --
 stderr:
-program:1:11: Cannot use `void` as an argument type: write `?` for an optional argument.
+program:1:11: Cannot use `void` as an argument guard: write `?` for an optional argument.
 --
 exit 2
 
 $ fvi --no-read 'fn f(k: ?v :: void) {}'
 --
 stderr:
-program:1:15: Cannot use `void` as an argument type: write `?` for an optional argument.
+program:1:15: Cannot use `void` as an argument guard: write `?` for an optional argument.
 --
 exit 2
 
 $ fvi --no-read 'fn f(- :: void) {}'
 --
 stderr:
-program:1:11: Cannot use `void` as an argument type: write `?` for an optional argument.
+program:1:11: Cannot use `void` as an argument guard: write `?` for an optional argument.
 --
 exit 2
 
 #
-# AST representation: `Function` keeps `resultType` as `#core.flan.ast.VoidType@1`,
-# and `fval1:` ASTs execute and enforce the same rules.
+# AST representation: `Function` keeps `resultGuard` as
+# `#core.flan.ast.VoidGuard@1`, and `fval1:` ASTs execute and enforce the same
+# rules.
 #
 
 $ flan --debug-ast --eval '(fn () :: void { return })'
@@ -306,13 +307,13 @@ $ flan --debug-ast --eval '(fn () :: void { return })'
       },
       statements: []
     },
-    resultOpt: true,
-    resultType: #core.flan.ast.VoidType@1 {
+    resultGuard: #core.flan.ast.VoidGuard@1 {
       span: {
         length: 4,
         start: 10
       }
     },
+    resultOpt: true,
     span: {
       length: 24,
       start: 1
@@ -326,52 +327,52 @@ $ flan --debug-ast --eval '(fn () :: void { return })'
 }
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.IsVoid@1 { expr: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VoidType@1 {}, expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.IsVoid@1 { expr: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VoidGuard@1 {}, expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }'
 true
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.IsVoid@1 { expr: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VoidType@1 {}, expr: #core.flan.ast.Block@1 { breaker: @"break return", resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [] } }] } }, resultOpt: true }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.IsVoid@1 { expr: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VoidGuard@1 {}, expr: #core.flan.ast.Block@1 { breaker: @"break return", resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [] } }] } }, resultOpt: true }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }'
 true
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VoidType@1 {}, expr: #core.flan.ast.Block@1 { statements: [] } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VoidGuard@1 {}, expr: #core.flan.ast.Block@1 { statements: [] } } }'
 --
 stderr:
 program: At `body`: Missing field `resultOpt` of a `Function`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VoidType@1 {}, expr: #core.flan.ast.Literal@1 { value: 1 } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VoidGuard@1 {}, expr: #core.flan.ast.Literal@1 { value: 1 } } }'
 --
 stderr:
 program: At `body.expr`: Cannot give a result in this function.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VoidType@1 {}, expr: #core.flan.ast.Block@1 { statements: [], result: #core.flan.ast.Literal@1 { value: 1 } } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VoidGuard@1 {}, expr: #core.flan.ast.Block@1 { statements: [], result: #core.flan.ast.Literal@1 { value: 1 } } } }'
 --
 stderr:
 program: At `body.expr.result`: Cannot give a result in this function.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VoidType@1 {}, expr: #core.flan.ast.Block@1 { breaker: @"break return", statements: [], result: #core.flan.ast.Block@1 { statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 1 }] } }] } } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VoidGuard@1 {}, expr: #core.flan.ast.Block@1 { breaker: @"break return", statements: [], result: #core.flan.ast.Block@1 { statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 1 }] } }] } } } }'
 --
 stderr:
 program: At `body.expr.result.statements[0]`: Cannot return a value from this function.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, type: #core.flan.ast.VoidType@1 {} }], expr: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, guard: #core.flan.ast.VoidGuard@1 {} }], expr: #core.flan.ast.VarRef@1 { name: @x } } }'
 --
 stderr:
-program: At `body.args[0].type`: Expected a `VarRef`; got a `VoidType`.
+program: At `body.args[0].guard`: Expected a `VarRef`; got a `VoidGuard`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VoidType@1 {}, expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VoidGuard@1 {}, expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } } } }'
 --
 stderr:
-program: At `body.instanceConstructor.resultType`: Expected no such field (a constructor has no result type); got a value of class `Pickle`.
+program: At `body.instanceConstructor.resultGuard`: Expected no such field (a constructor has no result guard); got a value of class `Pickle`.
 --
 exit 1

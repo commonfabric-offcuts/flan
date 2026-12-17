@@ -2,8 +2,8 @@ import { FlanInternalError, FlanRuntimeError } from '@this/error';
 
 import { Cell } from '#p/Cell';
 import { Evaluation } from '#p/Evaluation';
-import { TypeCheck } from '#p/TypeCheck';
-import { TypedCell } from '#p/TypedCell';
+import { GuardCheck } from '#p/GuardCheck';
+import { GuardedCell } from '#p/GuardedCell';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
@@ -14,12 +14,12 @@ import { TypedCell } from '#p/TypedCell';
  * The executable form of a `VarDef`: what evaluating a declaration (`const`
  * or `let`) does, which is to evaluate its expression, which must produce a
  * value (unless the declaration is optional, where `void` binds the slot to
- * `null`), and store it into its local slot in `frame.locals`. A typed `let`
- * always stores a fresh {@link TypedCell} holding its evaluated type
- * predicate; an untyped captured `let` stores a fresh {@link Cell};
- * an uncaptured untyped `let` or a `const` stores the value (or `null` for
- * `void`) directly. One of the internal objects that `Translator` makes from
- * a parsed program.
+ * `null`), and store it into its local slot in `frame.locals`. A guarded `let`
+ * always stores a fresh {@link GuardedCell} holding its evaluated guard; an
+ * unguarded captured `let` stores a fresh {@link Cell}; an uncaptured
+ * unguarded `let` or a `const` stores the value (or `null` for `void`)
+ * directly. One of the internal objects that `Translator` makes from a parsed
+ * program.
  */
 export class VarDefExec {
   /** @type {number} The local slot index in `frame.locals`. */
@@ -44,10 +44,10 @@ export class VarDefExec {
   #boxed;
 
   /**
-   * @type {?ExpressionExec} The type predicate expression, or `null` if the
-   * declaration has no type annotation.
+   * @type {?ExpressionExec} The guard expression, or `null` if the declaration
+   * has no guard.
    */
-  #type;
+  #guard;
 
   /**
    * Constructs an instance.
@@ -62,19 +62,19 @@ export class VarDefExec {
    * @param {boolean} [mutable] Whether the declaration is mutable, a `let`
    *   (`false` by default).
    * @param {boolean} [boxed] Whether to box the binding in a cell
-   *   (`false` by default; always `true` for a typed `let`).
-   * @param {?ExpressionExec} [type] The translated type predicate expression,
-   *   or `null` (the default) for none.
+   *   (`false` by default; always `true` for a guarded `let`).
+   * @param {?ExpressionExec} [guard] The translated guard expression, or
+   *   `null` (the default) for none.
    */
   constructor(slot, expression, span, opt = false, mutable = false,
-      boxed = false, type = null) {
+      boxed = false, guard = null) {
     this.#slot       = slot;
     this.#span       = span;
     this.#expression = expression;
     this.#opt        = opt;
     this.#mutable    = mutable;
-    this.#boxed      = boxed || (mutable && (type !== null));
-    this.#type       = type;
+    this.#boxed      = boxed || (mutable && (guard !== null));
+    this.#guard      = guard;
     Object.freeze(this);
   }
 
@@ -84,17 +84,17 @@ export class VarDefExec {
 
   /**
    * Evaluates the declaration in the given frame and writes the bound value
-   * (or a fresh {@link Cell} / {@link TypedCell}) into
-   * `frame.locals`. An untyped declaration tests `this.#type` once and takes
-   * the fast path directly.
+   * (or a fresh {@link Cell} / {@link GuardedCell}) into `frame.locals`. An
+   * unguarded declaration tests `this.#guard` once and takes the fast path
+   * directly.
    *
    * @param {ExecFrame} frame The activation frame.
-   * @throws {FlanRuntimeError} Thrown if the type or expression fails,
-   *   produces `void` where not allowed, or fails the type check.
+   * @throws {FlanRuntimeError} Thrown if the guard or expression fails,
+   *   produces `void` where not allowed, or fails the guard check.
    */
   bind(frame) {
-    if (this.#type !== null) {
-      this.#bindTyped(frame);
+    if (this.#guard !== null) {
+      this.#bindGuarded(frame);
       return;
     }
 
@@ -154,22 +154,22 @@ export class VarDefExec {
   }
 
   /**
-   * Evaluates a typed declaration: evaluates the type first (failing at the
-   * type's span if unbound or `void`), evaluates the initializer, checks any
+   * Evaluates a guarded declaration: evaluates the guard first (failing at the
+   * guard's span if unbound or `void`), evaluates the initializer, checks any
    * non-`void` value, and binds the value (for `const`) or a fresh
-   * {@link TypedCell} (for `let`).
+   * {@link GuardedCell} (for `let`).
    *
    * @param {ExecFrame} frame The activation frame.
    */
-  #bindTyped(frame) {
-    const type     = /** @type {ExpressionExec} */ (this.#type);
-    const typeSpan = type.span ?? this.#span;
-    let   predicate;
+  #bindGuarded(frame) {
+    const guardExpr = /** @type {ExpressionExec} */ (this.#guard);
+    const guardSpan = guardExpr.span ?? this.#span;
+    let   guard;
 
     try {
-      predicate = Evaluation.valueOf(type, frame, VarDefExec.#PREDICATE_USE);
+      guard = Evaluation.valueOf(guardExpr, frame, VarDefExec.#GUARD_USE);
     } catch (e) {
-      throw FlanRuntimeError.withSpan(e, typeSpan);
+      throw FlanRuntimeError.withSpan(e, guardSpan);
     }
 
     if (this.#opt) {
@@ -183,12 +183,12 @@ export class VarDefExec {
 
       if (this.#mutable) {
         frame.locals[this.#slot] =
-          TypedCell.of(predicate, value, true, typeSpan);
+          GuardedCell.of(guard, value, true, guardSpan);
         return;
       }
 
       if (value !== null) {
-        TypeCheck.check(predicate, value, typeSpan);
+        GuardCheck.check(guard, value, guardSpan);
       }
 
       frame.locals[this.#slot] = value;
@@ -199,11 +199,11 @@ export class VarDefExec {
 
     if (this.#mutable) {
       frame.locals[this.#slot] =
-        TypedCell.of(predicate, value, false, typeSpan);
+        GuardedCell.of(guard, value, false, guardSpan);
       return;
     }
 
-    TypeCheck.check(predicate, value, typeSpan);
+    GuardCheck.check(guard, value, guardSpan);
     frame.locals[this.#slot] = value;
   }
 
@@ -212,10 +212,10 @@ export class VarDefExec {
   //
 
   /**
-   * @type {string} What a type predicate expression is for, in the error for
-   * one which produces `void`.
+   * @type {string} What a guard expression is for, in the error for one which
+   * produces `void`.
    */
-  static #PREDICATE_USE = 'the receiver of a method call';
+  static #GUARD_USE = 'the receiver of a method call';
 
   /**
    * @type {string} What a declaration's value is for, with its article, in

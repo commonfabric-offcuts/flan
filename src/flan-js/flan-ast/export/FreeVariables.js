@@ -24,13 +24,13 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/ClassVar').ClassVar} ClassVar */
 /** @typedef {import('#x/VarDef').VarDef} VarDef */
 /** @typedef {import('#x/VarSet').VarSet} VarSet */
-/** @typedef {import('#x/VoidType').VoidType} VoidType */
+/** @typedef {import('#x/VoidGuard').VoidGuard} VoidGuard */
 /** @typedef {import('#x/VoidWrangler').VoidWrangler} VoidWrangler */
 
 /**
  * @typedef {Arg|Block|Call|Class|ClassVar|FlanFunction|If|Import|Intrinsics
  *   |IsVoid|Literal|Loop|Message|Program|StaticRef|Super
- *   |SuperConstruct|Throw|Try|VarDef|VarRef|VarSet|VoidType|VoidWrangler}
+ *   |SuperConstruct|Throw|Try|VarDef|VarRef|VarSet|VoidGuard|VoidWrangler}
  *   FlanNode
  * A node of a parsed program or expression.
  */
@@ -139,8 +139,8 @@ export class FreeVariables {
           ...node.staticFuncs.map((f) => /** @type {string} */ (f.name))]);
 
         for (const v of [...node.instanceVars, ...node.staticVars]) {
-          if (v.type !== null) {
-            inner.#add(v.type);
+          if (v.guard !== null) {
+            inner.#add(v.guard);
           }
         }
 
@@ -163,17 +163,17 @@ export class FreeVariables {
       }
 
       case 'function': {
-        // Each argument's type annotation and the result type resolve in the
-        // scope around the function, not among its declared arguments or a
-        // function expression's own name.
+        // Each argument's guard and the result guard resolve in the scope
+        // around the function, not among its declared arguments or a function
+        // expression's own name.
         for (const a of node.args) {
-          if (a.type !== null) {
-            this.#add(a.type);
+          if (a.guard !== null) {
+            this.#add(a.guard);
           }
         }
 
-        if (node.resultType !== null) {
-          this.#add(node.resultType);
+        if (node.resultGuard !== null) {
+          this.#add(node.resultGuard);
         }
 
         // The declared arguments (but for a placeholder, which binds no
@@ -200,8 +200,8 @@ export class FreeVariables {
       }
 
       case 'arg': {
-        if (node.type !== null) {
-          this.#add(node.type);
+        if (node.guard !== null) {
+          this.#add(node.guard);
         }
         break;
       }
@@ -271,8 +271,8 @@ export class FreeVariables {
       }
 
       case 'varDef': {
-        if (node.type !== null) {
-          this.#add(node.type);
+        if (node.guard !== null) {
+          this.#add(node.guard);
         }
         this.#add(node.expr);
         break;
@@ -328,7 +328,7 @@ export class FreeVariables {
         break;
       }
 
-      case 'voidType': {
+      case 'voidGuard': {
         break;
       }
 
@@ -371,8 +371,8 @@ export class FreeVariables {
     };
 
     for (const v of node.vars) {
-      if (v.type !== null) {
-        addPart(v.type);
+      if (v.guard !== null) {
+        addPart(v.guard);
       }
       addPart(v.expr);
       declared.add(v.name);

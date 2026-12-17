@@ -630,14 +630,13 @@ export class ProblemDocs {
         forms: [{}, { static: true }]
       }],
 
-      ['MutableType', {
+      ['MutableGuard', {
         doc:
-          'A [type annotation](./declarations.md#type-annotations) whose name '
-          + 'refers to a mutable '
+          'A [guard](./declarations.md#guards) whose name refers to a mutable '
           + '[`let`](./declarations.md#let-declarations-and-assignments) '
           + 'variable (in a block, at the top level, or as a class\'s '
           + 'instance or static variable). Found when the program is '
-          + 'prepared, before any of it is evaluated. Located at the type '
+          + 'prepared, before any of it is evaluated. Located at the guard '
           + 'name. _span_, present where '
           + '[`vats.make()`](../runtime/vats.md#methods) raises it, is that '
           + 'reference\'s span in the program the vat is made of.'
@@ -666,9 +665,9 @@ export class ProblemDocs {
 
       ['NotAccepted', {
         doc:
-          'A type predicate\'s `assertAccepts()` given an item it does not '
+          'A guard\'s `assertAccepts()` given an item it does not '
           + 'accept (see [classes](../runtime/class.md#methods)): '
-          + '_predicate_ is the predicate\'s name, for a class the class\'s '
+          + '_guard_ is the guard\'s name, for a class the class\'s '
           + 'name.'
       }],
 
@@ -1194,7 +1193,7 @@ export class ProblemDocs {
 
       ['VoidResult', {
         doc:
-          'A function with a [result type](./functions.md#result-types) '
+          'A function with a [result guard](./functions.md#result-guards) '
           + 'whose body produced `void` at run time (for example, by falling '
           + 'off the end of a block, or via `=> ?x`, `return ?x`, or `=> '
           + 'void`). Where the parse sees a bare `return` or a block body '

@@ -3,13 +3,13 @@ import { VarRef } from '@this/flan-ast';
 
 import { Cell } from '#p/Cell';
 import { Evaluation } from '#p/Evaluation';
-import { TypeCheck } from '#p/TypeCheck';
+import { GuardCheck } from '#p/GuardCheck';
 
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 /** @typedef {import('#p/LexicalScope').SlotRef} SlotRef */
-/** @typedef {import('#p/TypedCell').TypedCell} TypedCell */
+/** @typedef {import('#p/GuardedCell').GuardedCell} GuardedCell */
 
 /**
  * The executable form of a `VarSet`: what evaluating an assignment does,
@@ -17,7 +17,7 @@ import { TypeCheck } from '#p/TypeCheck';
  * assignment is optional, where `void` may be given to a variable declared
  * optional), and store it into its statically resolved slot (directly in
  * `frame.locals` for an uncaptured local `let`, or through a shared
- * {@link Cell} or {@link TypedCell} for a captured or typed `let`,
+ * {@link Cell} or {@link GuardedCell} for a captured or guarded `let`,
  * instance/static variable, or external cell). One of the internal objects
  * that `Translator` makes from a parsed program.
  */
@@ -26,10 +26,10 @@ export class VarSetExec {
   #name;
 
   /**
-   * @type {'localValue'|'localCell'|'typedLocalCell'|'checkedLocalCell'
-   *   |'initTypedLocalCell'|'captureCell'|'typedCaptureCell'
-   *   |'checkedCaptureCell'|'initTypedCaptureCell'
-   *   |'bindPendingTypedCaptureCell'|'slotCheckedCaptureCell'
+   * @type {'localValue'|'localCell'|'guardedLocalCell'|'checkedLocalCell'
+   *   |'initGuardedLocalCell'|'captureCell'|'guardedCaptureCell'
+   *   |'checkedCaptureCell'|'initGuardedCaptureCell'
+   *   |'bindPendingGuardedCaptureCell'|'slotCheckedCaptureCell'
    *   |'external'|'notMutable'}
    * How the target binding is written.
    */
@@ -63,21 +63,21 @@ export class VarSetExec {
   #use;
 
   /**
-   * @type {?ExpressionExec} The type expression to evaluate and check a `const`
-   * class member's initializer against, or `null` for none.
+   * @type {?ExpressionExec} The guard expression to evaluate and check a
+   * `const` class member's initializer against, or `null` for none.
    */
-  #type;
+  #guard;
 
   /**
    * @type {number} Hidden local slot holding a pre-evaluated `const` class
-   * member type (for constructor-body or static-block assignments), or `-1`
+   * member guard (for constructor-body or static-block assignments), or `-1`
    * for none.
    */
-  #typeSlot;
+  #guardSlot;
 
   /**
-   * @type {?FlanSpan} The span to report a type check error with (for
-   * `TypedCell` writes and `const` class member checks), or `null` for none.
+   * @type {?FlanSpan} The span to report a guard check error with (for
+   * `GuardedCell` writes and `const` class member checks), or `null` for none.
    */
   #checkSpan;
 
@@ -94,19 +94,19 @@ export class VarSetExec {
    * @param {?string} [use] What the value is for, with its article, in the
    *   error for an expression which produces none, or `null` (the default)
    *   for an assignment's.
-   * @param {?ExpressionExec} [type] The translated type expression for a typed
-   *   class member's initializer, or `null` (the default) for none.
-   * @param {?FlanSpan} [checkSpan] The span to report a type check error with
-   *   when `type` or `typeSlot` is given (or for a typed initializer), or
+   * @param {?ExpressionExec} [guard] The translated guard expression for a
+   *   guarded class member's initializer, or `null` (the default) for none.
+   * @param {?FlanSpan} [checkSpan] The span to report a guard check error with
+   *   when `guard` or `guardSlot` is given (or for a guarded initializer), or
    *   `null` (the default) to use `span`.
-   * @param {number} [typeSlot] Hidden local slot holding a pre-evaluated type
-   *   for a typed `const` class member, or `-1` (the default) for none.
-   * @param {boolean} [pendingTypedArg] Whether this is a constructor argument's
-   *   synthetic binding into a deferred typed `let` member cell before its
-   *   declaration runs (`false` by default).
+   * @param {number} [guardSlot] Hidden local slot holding a pre-evaluated
+   *   guard for a guarded `const` class member, or `-1` (the default) for none.
+   * @param {boolean} [pendingGuardedArg] Whether this is a constructor
+   *   argument's synthetic binding into a deferred guarded `let` member cell
+   *   before its declaration runs (`false` by default).
    */
-  constructor(name, slotRef, expr, span, opt = false, use = null, type = null,
-      checkSpan = null, typeSlot = -1, pendingTypedArg = false) {
+  constructor(name, slotRef, expr, span, opt = false, use = null, guard = null,
+      checkSpan = null, guardSlot = -1, pendingGuardedArg = false) {
     this.#name      = name;
     this.#slot      = slotRef.slot;
     this.#varOpt    = slotRef.opt;
@@ -114,8 +114,8 @@ export class VarSetExec {
     this.#span      = span;
     this.#opt       = opt;
     this.#use       = use ?? VarSetExec.#VALUE_USE;
-    this.#type      = type;
-    this.#typeSlot  = typeSlot;
+    this.#guard     = guard;
+    this.#guardSlot = guardSlot;
     this.#checkSpan = checkSpan ?? span;
 
     if (!slotRef.mutable) {
@@ -125,24 +125,24 @@ export class VarSetExec {
     } else if (slotRef.kind === 'localValue') {
       this.#kind = 'localValue';
     } else if (slotRef.kind === 'localCell') {
-      if (type !== null) {
-        this.#kind = slotRef.typed
-          ? 'initTypedLocalCell'
+      if (guard !== null) {
+        this.#kind = slotRef.guarded
+          ? 'initGuardedLocalCell'
           : 'checkedLocalCell';
       } else {
-        this.#kind = slotRef.typed ? 'typedLocalCell' : 'localCell';
+        this.#kind = slotRef.guarded ? 'guardedLocalCell' : 'localCell';
       }
     } else if (slotRef.kind === 'captureCell') {
-      if (typeSlot !== -1) {
+      if (guardSlot !== -1) {
         this.#kind = 'slotCheckedCaptureCell';
-      } else if (type !== null) {
-        this.#kind = slotRef.typed
-          ? 'initTypedCaptureCell'
+      } else if (guard !== null) {
+        this.#kind = slotRef.guarded
+          ? 'initGuardedCaptureCell'
           : 'checkedCaptureCell';
-      } else if (pendingTypedArg && slotRef.typed) {
-        this.#kind = 'bindPendingTypedCaptureCell';
+      } else if (pendingGuardedArg && slotRef.guarded) {
+        this.#kind = 'bindPendingGuardedCaptureCell';
       } else {
-        this.#kind = slotRef.typed ? 'typedCaptureCell' : 'captureCell';
+        this.#kind = slotRef.guarded ? 'guardedCaptureCell' : 'captureCell';
       }
     } else {
       throw FlanInternalError.unexpectedState(
@@ -188,8 +188,8 @@ export class VarSetExec {
           break;
         }
 
-        case 'typedLocalCell': {
-          this.#assignTypedCell(frame.locals[this.#slot], frame);
+        case 'guardedLocalCell': {
+          this.#assignGuardedCell(frame.locals[this.#slot], frame);
           break;
         }
 
@@ -198,8 +198,8 @@ export class VarSetExec {
           break;
         }
 
-        case 'initTypedLocalCell': {
-          this.#initTypedCell(frame.locals[this.#slot], frame);
+        case 'initGuardedLocalCell': {
+          this.#initGuardedCell(frame.locals[this.#slot], frame);
           break;
         }
 
@@ -208,8 +208,8 @@ export class VarSetExec {
           break;
         }
 
-        case 'typedCaptureCell': {
-          this.#assignTypedCell(frame.captures[this.#slot], frame);
+        case 'guardedCaptureCell': {
+          this.#assignGuardedCell(frame.captures[this.#slot], frame);
           break;
         }
 
@@ -218,13 +218,13 @@ export class VarSetExec {
           break;
         }
 
-        case 'initTypedCaptureCell': {
-          this.#initTypedCell(frame.captures[this.#slot], frame);
+        case 'initGuardedCaptureCell': {
+          this.#initGuardedCell(frame.captures[this.#slot], frame);
           break;
         }
 
-        case 'bindPendingTypedCaptureCell': {
-          this.#bindPendingTypedCell(frame.captures[this.#slot], frame);
+        case 'bindPendingGuardedCaptureCell': {
+          this.#bindPendingGuardedCell(frame.captures[this.#slot], frame);
           break;
         }
 
@@ -270,7 +270,7 @@ export class VarSetExec {
   }
 
   /**
-   * Evaluates the expression and assigns it to an untyped {@link Cell}.
+   * Evaluates the expression and assigns it to an unguarded {@link Cell}.
    *
    * @param {Cell} cell The cell.
    * @param {ExecFrame} frame The activation frame.
@@ -286,13 +286,13 @@ export class VarSetExec {
   }
 
   /**
-   * Evaluates the expression and assigns it through a {@link TypedCell}'s
+   * Evaluates the expression and assigns it through a {@link GuardedCell}'s
    * checking store.
    *
-   * @param {TypedCell} cell The typed cell.
+   * @param {GuardedCell} cell The guarded cell.
    * @param {ExecFrame} frame The activation frame.
    */
-  #assignTypedCell(cell, frame) {
+  #assignGuardedCell(cell, frame) {
     let value;
 
     if (this.#opt && cell.opt) {
@@ -307,23 +307,23 @@ export class VarSetExec {
   }
 
   /**
-   * Evaluates a typed `let` class member's type predicate first (failing at
-   * the type's span if unbound or `void`), evaluates the initializer
-   * expression, and initializes the deferred {@link TypedCell} with both
-   * predicate and value (checking any non-`void` value at `#checkSpan`).
+   * Evaluates a guarded `let` class member's guard first (failing at the
+   * guard's span if unbound or `void`), evaluates the initializer expression,
+   * and initializes the deferred {@link GuardedCell} with both guard and value
+   * (checking any non-`void` value at `#checkSpan`).
    *
-   * @param {TypedCell} cell The deferred typed cell.
+   * @param {GuardedCell} cell The deferred guarded cell.
    * @param {ExecFrame} frame The activation frame.
    */
-  #initTypedCell(cell, frame) {
-    const type     = /** @type {ExpressionExec} */ (this.#type);
-    const typeSpan = type.span ?? this.#span;
-    let   predicate;
+  #initGuardedCell(cell, frame) {
+    const guardExpr = /** @type {ExpressionExec} */ (this.#guard);
+    const guardSpan = guardExpr.span ?? this.#span;
+    let   guard;
 
     try {
-      predicate = Evaluation.valueOf(type, frame, VarSetExec.#PREDICATE_USE);
+      guard = Evaluation.valueOf(guardExpr, frame, VarSetExec.#GUARD_USE);
     } catch (e) {
-      throw FlanRuntimeError.withSpan(e, typeSpan);
+      throw FlanRuntimeError.withSpan(e, guardSpan);
     }
 
     let value;
@@ -336,18 +336,18 @@ export class VarSetExec {
       value = Evaluation.valueOf(this.#expr, frame, use);
     }
 
-    cell.initWithValue(predicate, value, this.#checkSpan);
+    cell.initWithValue(guard, value, this.#checkSpan);
   }
 
   /**
-   * Stores a constructor argument's value on a deferred {@link TypedCell}
-   * before its declaration runs (checked when `MemberTypeExec.initCell` sets
-   * the predicate).
+   * Stores a constructor argument's value on a deferred {@link GuardedCell}
+   * before its declaration runs (checked when `MemberGuardExec.initCell` sets
+   * the guard).
    *
-   * @param {TypedCell} cell The deferred typed cell.
+   * @param {GuardedCell} cell The deferred guarded cell.
    * @param {ExecFrame} frame The activation frame.
    */
-  #bindPendingTypedCell(cell, frame) {
+  #bindPendingGuardedCell(cell, frame) {
     let value;
 
     if (this.#opt && cell.opt) {
@@ -362,23 +362,23 @@ export class VarSetExec {
   }
 
   /**
-   * Evaluates a typed `const` class member's type predicate first (failing at
-   * the type's span if unbound or `void`), evaluates the assigned expression,
-   * checks any non-`void` value against the predicate at `#checkSpan`, and
-   * stores it into the member's {@link Cell}.
+   * Evaluates a guarded `const` class member's guard first (failing at the
+   * guard's span if unbound or `void`), evaluates the assigned expression,
+   * checks any non-`void` value against the guard at `#checkSpan`, and stores
+   * it into the member's {@link Cell}.
    *
    * @param {Cell} cell The cell.
    * @param {ExecFrame} frame The activation frame.
    */
   #assignCheckedCell(cell, frame) {
-    const type     = /** @type {ExpressionExec} */ (this.#type);
-    const typeSpan = type.span ?? this.#span;
-    let   predicate;
+    const guardExpr = /** @type {ExpressionExec} */ (this.#guard);
+    const guardSpan = guardExpr.span ?? this.#span;
+    let   guard;
 
     try {
-      predicate = Evaluation.valueOf(type, frame, VarSetExec.#PREDICATE_USE);
+      guard = Evaluation.valueOf(guardExpr, frame, VarSetExec.#GUARD_USE);
     } catch (e) {
-      throw FlanRuntimeError.withSpan(e, typeSpan);
+      throw FlanRuntimeError.withSpan(e, guardSpan);
     }
 
     let value;
@@ -392,7 +392,7 @@ export class VarSetExec {
     }
 
     if (value !== null) {
-      TypeCheck.check(predicate, value, this.#checkSpan);
+      GuardCheck.check(guard, value, this.#checkSpan);
     }
 
     cell.value = value;
@@ -400,14 +400,14 @@ export class VarSetExec {
 
   /**
    * Evaluates the assigned expression, checks any non-`void` value against the
-   * pre-evaluated type held in `frame.locals[#typeSlot]` at `#checkSpan`, and
-   * stores it into the member's {@link Cell}.
+   * pre-evaluated guard held in `frame.locals[#guardSlot]` at `#checkSpan`,
+   * and stores it into the member's {@link Cell}.
    *
    * @param {Cell} cell The cell.
    * @param {ExecFrame} frame The activation frame.
    */
   #assignSlotCheckedCell(cell, frame) {
-    const guard = frame.locals[this.#typeSlot];
+    const guard = frame.locals[this.#guardSlot];
     let   value;
 
     if (this.#opt && cell.opt) {
@@ -419,7 +419,7 @@ export class VarSetExec {
     }
 
     if (value !== null) {
-      TypeCheck.check(guard, value, this.#checkSpan);
+      GuardCheck.check(guard, value, this.#checkSpan);
     }
 
     cell.value = value;
@@ -430,10 +430,10 @@ export class VarSetExec {
   //
 
   /**
-   * @type {string} What a type predicate expression is for, in the error for
-   * one which produces `void`.
+   * @type {string} What a guard expression is for, in the error for one which
+   * produces `void`.
    */
-  static #PREDICATE_USE = 'the receiver of a method call';
+  static #GUARD_USE = 'the receiver of a method call';
 
   /**
    * @type {string} What an assignment's value is for, with its article, in
