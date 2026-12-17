@@ -21,6 +21,9 @@
 # * `rust` (everyday, main, full): `scripts/dev-lint --rust` and
 #   `scripts/dev-test --rust`, and outside the everyday set first
 #   `scripts/dev-build --rust`, together so that they share one Cargo build.
+# * `editors` (everyday, main, full): `scripts/dev-check-editors`, the editor
+#   tooling's grammars checked against the repository, so that a change to
+#   the syntax which leaves them behind fails.
 # * `conformance-sea` (everyday, main, full): `scripts/dev-build --js --sea`,
 #   then, in the everyday set, `scripts/dev-conformance --sea` with
 #   `--only=cli/` and with `--shell-only`; otherwise the whole suite as an
@@ -157,6 +160,26 @@ jobs:
         run: scripts/dev-lint --rust
       - name: Test
         run: scripts/dev-test --rust
+
+  editors:
+    name: Editor grammars
+    if: inputs.set != 'js'
+    runs-on: *runner
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      # The runner's C compiler, which the Tree-sitter CLI compiles the
+      # parsers with, is preinstalled.
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          scopes: editors
+      - name: Check the grammars
+        run: scripts/dev-check-editors
 
   conformance-sea:
     name: Conformance (standalone binary)
@@ -306,6 +329,7 @@ jobs:
       - typecheck
       - test
       - rust
+      - editors
       - conformance-sea
       - conformance-update
       - labs-sync
