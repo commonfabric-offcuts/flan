@@ -138,7 +138,7 @@ unused fn inputErrorLine(problem, source) => `${source}: ${problem.tag}`
   indented by two spaces or more after it goes on with its text. A function
   which the parse can tell always produces
   [`void`](./evaluation.md#producing-void) has no `* returns:`: a
-  constructor, a function whose [result type](./functions.md#result-types)
+  constructor, a function whose [result guard](./functions.md#result-guards)
   is `:: void`, one whose body is a block with no `=>` result and no
   `return` (a stub whose block only throws among them), and one whose body
   is `void` (`=> void`). Where the parse cannot tell, as for a body with a
@@ -149,7 +149,7 @@ comments' text is kept, in the text's order with the rest of the function:
 its form first, then its `* args:` against the argument list, as soon as
 that is read, and its `* returns:` as soon as what the function produces is
 known (for a constructor, after its argument list; for a function with the
-result type `:: void`, after that; otherwise after its body). A `const` or
+result guard `:: void`, after that; otherwise after its body). A `const` or
 `let` declaration's doc comment, even of one whose value is a function, and
 a class's, have no section: a line of theirs which begins with `* args:` is
 text.
@@ -276,6 +276,6 @@ the doc comment, at the place named:
 * ``Cannot use `* returns:` in the doc comment of <what>, which always
   produces `void`.`` -- `* returns:` in the doc comment of a function which
   the parse can tell always produces `void`, where _what_ is `a
-  constructor`, ``a function whose result type is `:: void` ``, `a function
+  constructor`, ``a function whose result guard is `:: void` ``, `a function
   whose body has no result`, or ``a function whose body is `void` ``.
   Located at `returns`.

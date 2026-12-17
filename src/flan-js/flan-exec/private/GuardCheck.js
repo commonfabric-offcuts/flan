@@ -8,61 +8,61 @@ import { MethodCaller } from '#p/MethodCaller';
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
 /**
- * Checks a value against an already-evaluated, non-`void` type predicate (a
- * class or an object with an `assertAccepts` method). Shared by `VarDefExec`
- * (typed declarations) and `TypedCell` (typed `let` cells).
+ * Checks a value against an already-evaluated, non-`void` guard (a class or an
+ * object with an `assertAccepts` method). Shared by `VarDefExec` (guarded
+ * declarations) and `GuardedCell` (guarded `let` cells).
  */
-export class TypeCheck {
+export class GuardCheck {
   //
   // Static members
   //
 
-  /** @type {MethodCaller} Caller for a type predicate's `assertAccepts`. */
+  /** @type {MethodCaller} Caller for a guard's `assertAccepts`. */
   static #ASSERT_ACCEPTS = new MethodCaller('assertAccepts');
 
   /**
-   * Checks `value` against `predicate`. Uses the `FabricClass` fast path for
+   * Checks `value` against `guard`. Uses the `FabricClass` fast path for
    * classes (built-in or user-defined, since `Class.assertAccepts` cannot be
    * overridden) and calls `.assertAccepts(value)` otherwise. Runtime errors
    * without a span are located at `span`.
    *
-   * @param {BaseFabricValue} predicate The evaluated type predicate.
+   * @param {BaseFabricValue} guard The evaluated guard.
    * @param {BaseFabricValue} value The value to check.
    * @param {?FlanSpan} span The span to locate errors and record as the call
    *   site for `assertAccepts`.
    */
-  static check(predicate, value, span) {
+  static check(guard, value, span) {
     // Fast path for a class (built-in or user-defined): `Class.assertAccepts`
     // cannot be overridden, so `isInstance` agrees with `assertAccepts` and
     // throws the same `NotAccepted` error directly.
-    if (predicate instanceof FabricClass) {
-      if (!predicate.isInstance(value)) {
+    if (guard instanceof FabricClass) {
+      if (!guard.isInstance(value)) {
         throw FlanRuntimeError.withSpan(
           FlanRuntimeError.notAccepted(
-            predicate.classNameString, value.className),
+            guard.classNameString, value.className),
           span);
       }
 
       return;
     }
 
-    TypeCheck.#checkOther(predicate, value, span);
+    GuardCheck.#checkOther(guard, value, span);
   }
 
   /**
-   * Slow path for non-class predicates.
+   * Slow path for non-class guards.
    *
-   * @param {BaseFabricValue} predicate The evaluated type predicate.
+   * @param {BaseFabricValue} guard The evaluated guard.
    * @param {BaseFabricValue} value The value to check.
    * @param {?FlanSpan} span The span to locate errors and record as the call
    *   site for `assertAccepts`.
    */
-  static #checkOther(predicate, value, span) {
+  static #checkOther(guard, value, span) {
     try {
-      const method = TypeCheck.#ASSERT_ACCEPTS.methodFor(predicate, 1);
+      const method = GuardCheck.#ASSERT_ACCEPTS.methodFor(guard, 1);
 
       Frames.state.callSite = span;
-      method.call(predicate, value);
+      method.call(guard, value);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, span);
     }

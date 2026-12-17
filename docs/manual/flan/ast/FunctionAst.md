@@ -3,7 +3,7 @@ Flan AST types: `FunctionAst`
 
 ```ts
 type FunctionAst = #core.flan.ast.Function@1 {
-  name? :: Symbol, args :: [...ArgAst], resultType? :: ResultTypeAst,
+  name? :: Symbol, args :: [...ArgAst], resultGuard? :: ResultGuardAst,
   expr :: ExpressionAst, doc? :: String, resultDoc? :: String,
   resultOpt? :: true, unused? :: true
 }
@@ -39,17 +39,17 @@ without one which a `keyword` argument requires.
   then the `opt` ones, then at most one `rest`, then the keyword ones in any
   order, then at most one `keywordRest`; no two with the same `name` (but
   any number with none, placeholders), and no two with the same `key`.
-* `resultType`: the [result type](../functions.md#result-types) annotation,
-  either a `VarRef` or a [`VoidType`](./VoidTypeAst.md):
-  * A `VarRef` names a type predicate, resolved in the scope around the
-    function (not among its own `args` or a function expression's own name).
-    Every normal result a call produces is checked once against
-    <code><i>Type</i>.assertAccepts(<i>result</i>)</code> before returning,
+* `resultGuard`: the [result guard](../functions.md#result-guards), either a
+  `VarRef` or a [`VoidGuard`](./VoidGuardAst.md):
+  * A `VarRef` names a guard, resolved in the scope around the function (not
+    among its own `args` or a function expression's own name). Every normal
+    result a call produces is checked once against
+    <code><i>Guard</i>.assertAccepts(<i>result</i>)</code> before returning,
     and producing `void` is a runtime error, ``Cannot return `void` from this
     function.`` ([`VoidResult`](../errors.md#voidresult)); both a `void`
-    result and a failed check are located at `resultType` inside this function
-    (or at `expr` if `resultType` has no span).
-  * A `VoidType` states `:: void`: calls always produce `void`. Its rules are
+    result and a failed check are located at `resultGuard` inside this
+    function (or at `expr` if `resultGuard` has no span).
+  * A `VoidGuard` states `:: void`: calls always produce `void`. Its rules are
     enforced when parsing text or reading AST data (`expr` must be a `Block`
     with no `result` -- directly, or inside its `break return` wrapper block
     -- and every unshadowed use of `break return` inside it must be a bare

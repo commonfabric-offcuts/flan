@@ -37,7 +37,7 @@ const errorOf = (text, errorClass = FlanRuntimeError) => {
   throw new Error('Did not throw.');
 };
 
-describe('`const` class member type annotations', () => {
+describe('`const` class member guards', () => {
   test('checks instance initializers (simple and explicit constructors)', () => {
     expect(runProgram(
       'class C { const x :: Int = 42; public get() => x }\n=> new C().get()'
@@ -99,7 +99,7 @@ describe('`const` class member type annotations', () => {
       + '=> new P(x: "no")'
     ).span).toEqual({ path: 'p', start: 38, length: 4 });
 
-    // Constructor argument that has both an argument type and a member type:
+    // Constructor argument that has both an argument guard and a member guard:
     // both checks run, the argument's first.
     const bothSrc =
       'class Base {}\n'
@@ -113,7 +113,7 @@ describe('`const` class member type annotations', () => {
     expect(runProgram(`${bothSrc}=> new P(new Sub()).get() instanceof Sub`).value)
       .toBe(true);
 
-    // Fails the argument type (`Base`) first, at the `new P("no")` call site.
+    // Fails the argument guard (`Base`) first, at the `new P("no")` call site.
     const argFirstSrc = `${bothSrc}=> new P("no")`;
     const argFirstErr = errorOf(argFirstSrc);
 
@@ -122,7 +122,7 @@ describe('`const` class member type annotations', () => {
       path: 'p', start: argFirstSrc.indexOf('new P("no")'), length: 'new P("no")'.length
     });
 
-    // Passes `Base`, fails the member type (`Sub`) second at the argument's
+    // Passes `Base`, fails the member guard (`Sub`) second at the argument's
     // span.
     const memberSecondErr = errorOf(`${bothSrc}=> new P(new Base())`);
 
@@ -152,7 +152,7 @@ describe('`const` class member type annotations', () => {
       'p@42+8: The value must be accepted by `Int`; got a value of class `String`.');
     expect(err.span).toEqual({ path: 'p', start: 42, length: 8 });
 
-    // `else if` chains assigning a typed instance member.
+    // `else if` chains assigning a guarded instance member.
     const elseIfSrc =
       'class C {\n'
       + '  const x :: Int\n'
@@ -174,7 +174,7 @@ describe('`const` class member type annotations', () => {
 
     // Body assignment before explicit `super()` alongside an initializer must
     // NOT be mistaken for an initializer by the simple-constructor fast path:
-    // the type still evaluates in text order and errors locate at the
+    // the guard still evaluates in text order and errors locate at the
     // assignment.
     const orderBeforeSuper = runProgram(
       'const ?T = void\n'
@@ -258,7 +258,7 @@ describe('`const` class member type annotations', () => {
     });
   });
 
-  test('skips checking `void` on `?` members and evaluates type before value', () => {
+  test('skips checking `void` on `?` members and evaluates guard before value', () => {
     expect(runProgram(
       'class C {\n'
       + '  const ?a :: Int = void\n'
@@ -272,8 +272,8 @@ describe('`const` class member type annotations', () => {
       + '=> new C().flags()'
     ).getElseNull(3).value).toBe(false);
 
-    // Non-predicate value (`42`) does not fail when `void` skips the check,
-    // but a `void` or unbound type fails at the type's span even when the
+    // Non-guard value (`42`) does not fail when `void` skips the check,
+    // but a `void` or unbound guard fails at the guard's span even when the
     // value is `void` or throws.
     expect(runProgram(
       'const bad = 42\n'
@@ -281,12 +281,12 @@ describe('`const` class member type annotations', () => {
       + '=> new C().has()'
     ).value).toBe(false);
 
-    const voidTypeSrc = 'const ?T = void\nclass C { const ?x :: T = void; public has() => x? }\n=> new C()';
-    const voidTypeErr = errorOf(voidTypeSrc);
+    const voidGuardSrc = 'const ?G = void\nclass C { const ?x :: G = void; public has() => x? }\n=> new C()';
+    const voidGuardErr = errorOf(voidGuardSrc);
 
-    expect(voidTypeErr.message).toMatch(/produces `void`/);
-    expect(voidTypeErr.span).toEqual({
-      path: 'p', start: voidTypeSrc.indexOf(':: T') + 3, length: 1
+    expect(voidGuardErr.message).toMatch(/produces `void`/);
+    expect(voidGuardErr.span).toEqual({
+      path: 'p', start: voidGuardSrc.indexOf(':: G') + 3, length: 1
     });
 
     const missingBeforeThrow = errorOf(
@@ -295,20 +295,21 @@ describe('`const` class member type annotations', () => {
     expect(missingBeforeThrow.problem?.name).toBe('UnboundVariable');
     expect(missingBeforeThrow.span).toEqual({ path: 'p', start: 21, length: 7 });
 
-    // Non-predicate value (`42`) evaluates cleanly before initializer, so
+    // Non-guard value (`42`) evaluates cleanly before initializer, so
     // an initializer error fires before `assertAccepts` is attempted.
     const initTag = runProgram(
-      'const T = 42\n'
-      + 'class C { const x :: T = throw #my.Boom@1 {}; public get() => x }\n'
+      'const G = 42\n'
+      + 'class C { const x :: G = throw #my.Boom@1 {}; public get() => x }\n'
       + '=> try { new C() } catch (e) { => e.problem.tag }'
     );
 
     expect(initTag.string).toBe('my.Boom@1');
 
-    // Text-order evaluation: an uninitialized typed member's type is evaluated
-    // where its declaration appears in text order (before later initializers
-    // and before the constructor body or static block), and a constructor-arg
-    // member's type is evaluated and checked at its declaration position.
+    // Text-order evaluation: an uninitialized guarded member's guard is
+    // evaluated where its declaration appears in text order (before later
+    // initializers and before the constructor body or static block), and a
+    // constructor-arg member's guard is evaluated and checked at its
+    // declaration position.
     expect(runProgram(
       'let log = []\n'
       + 'fn note(x) { log = log.append(x); => x }\n'
@@ -337,31 +338,31 @@ describe('`const` class member type annotations', () => {
       + '=> [err, log.size, log[0]]'
     ).getElseNull(1).value).toBe(1n);
 
-    // `void` type fails at the declaration position before the constructor
+    // `void` guard fails at the declaration position before the constructor
     // body (or static block) throws.
-    const ctorVoidTypeSrc =
-      'const ?T = void\n'
-      + 'class C { const x :: T; constructor() { throw #my.Boom@1 {} }; public get() => x }\n'
+    const ctorVoidGuardSrc =
+      'const ?G = void\n'
+      + 'class C { const x :: G; constructor() { throw #my.Boom@1 {} }; public get() => x }\n'
       + '=> new C()';
-    const ctorVoidTypeErr = errorOf(ctorVoidTypeSrc);
+    const ctorVoidGuardErr = errorOf(ctorVoidGuardSrc);
 
-    expect(ctorVoidTypeErr.message).toMatch(/produces `void`/);
-    expect(ctorVoidTypeErr.span).toEqual({
-      path: 'p', start: ctorVoidTypeSrc.indexOf(':: T') + 3, length: 1
+    expect(ctorVoidGuardErr.message).toMatch(/produces `void`/);
+    expect(ctorVoidGuardErr.span).toEqual({
+      path: 'p', start: ctorVoidGuardSrc.indexOf(':: G') + 3, length: 1
     });
 
-    const staticVoidTypeSrc =
-      'const ?T = void\n'
-      + 'class C { static const x :: T; static { throw #my.Boom@1 {} }; static public get() => x }\n'
+    const staticVoidGuardSrc =
+      'const ?G = void\n'
+      + 'class C { static const x :: G; static { throw #my.Boom@1 {} }; static public get() => x }\n'
       + '=> C';
-    const staticVoidTypeErr = errorOf(staticVoidTypeSrc);
+    const staticVoidGuardErr = errorOf(staticVoidGuardSrc);
 
-    expect(staticVoidTypeErr.message).toMatch(/produces `void`/);
-    expect(staticVoidTypeErr.span).toEqual({
-      path: 'p', start: staticVoidTypeSrc.indexOf(':: T') + 3, length: 1
+    expect(staticVoidGuardErr.message).toMatch(/produces `void`/);
+    expect(staticVoidGuardErr.span).toEqual({
+      path: 'p', start: staticVoidGuardSrc.indexOf(':: G') + 3, length: 1
     });
 
-    // All uninitialized members' types evaluate before the constructor body
+    // All uninitialized members' guards evaluate before the constructor body
     // or static block runs any statements.
     expect(runProgram(
       'let log = []\n'
@@ -391,7 +392,7 @@ describe('`const` class member type annotations', () => {
       + '=> [err, log.size, log[0]]'
     ).getElseNull(1).value).toBe(1n);
 
-    // Non-predicate value (`42`) stored in a static-block hidden slot does not
+    // Non-guard value (`42`) stored in a static-block hidden slot does not
     // fail when `void` skips the check on a `?` static member.
     expect(runProgram(
       'const bad = 42\n'
@@ -509,40 +510,40 @@ describe('`const` class member type annotations', () => {
     // wrong-side references are all rejected.
     /** @type {ReadonlyArray<[string, RegExp]>} */
     const badScopeCases = [
-      ['const T = Int\nclass C { const x :: T; constructor(T) { x = T }; public get() => x }\n=> C',
-        /Cannot use `T` in a type annotation: the constructor declares an argument of that name\./],
-      ['class C { const x :: T = 1; const T = Int; public get() => x }\n=> C',
-        /Cannot use instance variable `T` before it is assigned\./],
-      ['class C { const x :: T; const T = Int; constructor(x) {}; public get() => [T, x] }\n=> C',
-        /Cannot use instance variable `T` before it is assigned\./],
-      ['class C { const x :: T; const T = Int; constructor() { x = 1 }; public get() => [T, x] }\n=> C',
-        /Cannot use instance variable `T` before it is assigned\./],
-      ['class C { const T; const x :: T; constructor() { T = Int; x = 1 }; public get() => [T, x] }\n=> C',
-        /Cannot use instance variable `T` before it is assigned\./],
-      ['class C { const T; const x :: T; constructor(T) { x = 1 }; public get() => [T, x] }\n=> C',
-        /Cannot use instance variable `T` in a type annotation: only the constructor assigns it\./],
+      ['const G = Int\nclass C { const x :: G; constructor(G) { x = G }; public get() => x }\n=> C',
+        /Cannot use `G` in a guard: the constructor declares an argument of that name\./],
+      ['class C { const x :: G = 1; const G = Int; public get() => x }\n=> C',
+        /Cannot use instance variable `G` before it is assigned\./],
+      ['class C { const x :: G; const G = Int; constructor(x) {}; public get() => [G, x] }\n=> C',
+        /Cannot use instance variable `G` before it is assigned\./],
+      ['class C { const x :: G; const G = Int; constructor() { x = 1 }; public get() => [G, x] }\n=> C',
+        /Cannot use instance variable `G` before it is assigned\./],
+      ['class C { const G; const x :: G; constructor() { G = Int; x = 1 }; public get() => [G, x] }\n=> C',
+        /Cannot use instance variable `G` before it is assigned\./],
+      ['class C { const G; const x :: G; constructor(G) { x = 1 }; public get() => [G, x] }\n=> C',
+        /Cannot use instance variable `G` in a guard: only the constructor assigns it\./],
       ['class C { const x :: x = 1; public get() => x }\n=> C',
         /Cannot use instance variable `x` before it is assigned\./],
       ['class C { const x :: h = 1; fn h() => Int; public get() => x }\n=> C',
         /Cannot use helper function `h` before every instance variable is assigned\./],
       ['class C { class Inner {}; const x :: Inner = 1; public get() => [Inner, x] }\n=> C',
         /Cannot use member class `Inner` before every instance variable is assigned\./],
-      ['class C { static const T = Int; const x :: T = 1; public get() => [class.T, x] }\n=> C',
-        /Cannot use static variable `T` outside the class's static code\./],
-      ['class C { const T = Int; static const x :: T = 1; public get() => [T, class.x] }\n=> C',
-        /Cannot use instance variable `T` in the class's static code\./],
-      ['class C { static const x :: T = 1; static const T = Int; static public get() => x }\n=> C',
-        /Cannot use static variable `T` before it is assigned\./],
-      ['class C { static const x :: T; static const T = Int; static { x = 1 }; static public get() => [T, x] }\n=> C',
-        /Cannot use static variable `T` before it is assigned\./],
-      ['class C { static const T; static const x :: T; static { T = Int; x = 1 }; static public get() => [T, x] }\n=> C',
-        /Cannot use static variable `T` before it is assigned\./],
+      ['class C { static const G = Int; const x :: G = 1; public get() => [class.G, x] }\n=> C',
+        /Cannot use static variable `G` outside the class's static code\./],
+      ['class C { const G = Int; static const x :: G = 1; public get() => [G, class.x] }\n=> C',
+        /Cannot use instance variable `G` in the class's static code\./],
+      ['class C { static const x :: G = 1; static const G = Int; static public get() => x }\n=> C',
+        /Cannot use static variable `G` before it is assigned\./],
+      ['class C { static const x :: G; static const G = Int; static { x = 1 }; static public get() => [G, x] }\n=> C',
+        /Cannot use static variable `G` before it is assigned\./],
+      ['class C { static const G; static const x :: G; static { G = Int; x = 1 }; static public get() => [G, x] }\n=> C',
+        /Cannot use static variable `G` before it is assigned\./],
       ['class C { static const x :: x = 1; static public get() => x }\n=> C',
         /Cannot use static variable `x` before it is assigned\./],
       ['class Outer { class Inner { static const x :: a = 1; static public get() => x }; const a = Int; public get() => [Inner, a] }\n=> Outer',
         /Cannot use instance variable `a` before it is assigned\./],
-      ['const T = class C { const x :: T = 1; public get() => x }\n=> T',
-        /Cannot use `T` in its own declaration\./]
+      ['const G = class C { const x :: G = 1; public get() => x }\n=> G',
+        /Cannot use `G` in its own declaration\./]
     ];
 
     for (const [src, pattern] of badScopeCases) {
@@ -551,22 +552,22 @@ describe('`const` class member type annotations', () => {
     }
 
     // `let` bindings (outer, instance, static — including when constructor
-    // throws unconditionally) are rejected as `MutableType`.
+    // throws unconditionally) are rejected as `MutableGuard`.
     for (const src of [
-      'let T = Int\nclass C { const x :: T = 1; public get() => x }\n=> C',
-      'let T = Int\nclass C { const x :: T; constructor() { throw #my.Boom@1 {} }; public get() => x }\n=> C',
-      'class C { let T = Int; const x :: T = 1; public get() => [T, x] }\n=> C',
-      'class C { static let T = Int; static const x :: T = 1; static public get() => [T, x] }\n=> C'
+      'let G = Int\nclass C { const x :: G = 1; public get() => x }\n=> C',
+      'let G = Int\nclass C { const x :: G; constructor() { throw #my.Boom@1 {} }; public get() => x }\n=> C',
+      'class C { let G = Int; const x :: G = 1; public get() => [G, x] }\n=> C',
+      'class C { static let G = Int; static const x :: G = 1; static public get() => [G, x] }\n=> C'
     ]) {
       const err = errorOf(src);
 
-      expect(err.problem?.name).toBe('MutableType');
+      expect(err.problem?.name).toBe('MutableGuard');
       expect(err.catalogMessage)
-        .toBe('Cannot use `T` as a type: it is a `let` variable.');
+        .toBe('Cannot use `G` as a guard: it is a `let` variable.');
     }
   });
 
-  test('rejects `:: void`, `let` members, reserved words, and line breaks', () => {
+  test('rejects `:: void`, reserved words, and line breaks', () => {
     for (const src of [
       'class C { const x :: void = 1 }\n=> C',
       'class C { const ?x :: void = void }\n=> C',
@@ -575,7 +576,7 @@ describe('`const` class member type annotations', () => {
     ]) {
       expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
       expect(() => FlanParser.parseProgram(src, 'p'))
-        .toThrow('Cannot use `void` as a declaration type.');
+        .toThrow('Cannot use `void` as a declaration guard.');
     }
 
     expect(() => FlanParser.parseProgram('class C { const x :: this = 1 }\n=> C', 'p'))
@@ -594,11 +595,11 @@ describe('`const` class member type annotations', () => {
       'p'
     )).not.toThrow();
 
-    // `FreeVariables` includes `T` from `ClassVar.type`.
+    // `FreeVariables` includes `G` from `ClassVar.guard`.
     const cls = FlanParser.parseExpression(
-      '(class { unused const x :: T = 1; unused static const s :: ST = 2 })');
+      '(class { unused const x :: G = 1; unused static const s :: SG = 2 })');
 
-    expect(FreeVariables.of(cls)).toEqual(['Object', 'T', 'ST']);
+    expect(FreeVariables.of(cls)).toEqual(['Object', 'G', 'SG']);
 
     // Doc comment + `unused` + FVAL1 round-trip.
     const ast = FlanParser.parseProgram(
@@ -613,8 +614,8 @@ describe('`const` class member type annotations', () => {
     const node = /** @type {Class} */ (body.funcs[0]);
     const v    = /** @type {ClassVar} */ (node.instanceVars[0]);
 
-    expect(v.type).toBeInstanceOf(VarRef);
-    expect(v.type?.name).toBe('Int');
+    expect(v.guard).toBeInstanceOf(VarRef);
+    expect(v.guard?.name).toBe('Int');
     expect(v.doc).toBe('Count.\n');
     expect(v.unused).toBe(true);
   });
@@ -652,7 +653,7 @@ describe('`const` class member type annotations', () => {
     };
 
     // 1. Old unwrapped static block (with a local `VarDef`, so `hasInitPhase`
-    // is false): evaluates `type` before running the block and locates check
+    // is false): evaluates `guard` before running the block and locates check
     // errors at the `VarSet`'s span.
     const unwrappedStaticOf = (/** @type {string} */ rhsFval) => `
       #core.flan.ast.Program@1 {
@@ -675,7 +676,7 @@ describe('`const` class member type annotations', () => {
               staticVars: [
                 #core.flan.ast.ClassVar@1 {
                   name: @x,
-                  type: #core.flan.ast.VarRef@1 {
+                  guard: #core.flan.ast.VarRef@1 {
                     name: @Int,
                     span: { path: "f", start: 10, length: 3 }
                   },
@@ -725,15 +726,15 @@ describe('`const` class member type annotations', () => {
 
     // 2. Hand-written initializer `VarSet`s out of `instanceVars` order:
     // `a :: Int` and `b :: String`, with `statements: [b = "ok", a = ...]`.
-    // `a`'s type is evaluated before `b`, while `b` runs before `a`, and a
+    // `a`'s guard is evaluated before `b`, while `b` runs before `a`, and a
     // failing `a` locates at `a`'s `VarSet` span.
-    const outOfOrderOf = (/** @type {string} */ aType,
+    const outOfOrderOf = (/** @type {string} */ aGuard,
         /** @type {string} */ aVal) => `
       #core.flan.ast.Program@1 {
         body: #core.flan.ast.Block@1 {
           vars: [
             #core.flan.ast.VarDef@1 {
-              name: @NoType,
+              name: @NoGuard,
               opt: true,
               expr: #core.flan.ast.Block@1 { statements: [] },
               unused: true
@@ -746,15 +747,15 @@ describe('`const` class member type annotations', () => {
               instanceVars: [
                 #core.flan.ast.ClassVar@1 {
                   name: @a,
-                  type: #core.flan.ast.VarRef@1 {
-                    name: @${aType},
+                  guard: #core.flan.ast.VarRef@1 {
+                    name: @${aGuard},
                     span: { path: "f", start: 10, length: 3 }
                   },
                   unused: true
                 },
                 #core.flan.ast.ClassVar@1 {
                   name: @b,
-                  type: #core.flan.ast.VarRef@1 {
+                  guard: #core.flan.ast.VarRef@1 {
                     name: @String,
                     span: { path: "f", start: 20, length: 6 }
                   },
@@ -807,9 +808,9 @@ describe('`const` class member type annotations', () => {
     expect(astErrorOf(outOfOrderOf('Int', '"bad"')).span)
       .toEqual({ path: 'f', start: 40, length: 6 });
 
-    // Even when `b` is assigned first in `statements`, `a`'s void type fails
-    // first at `a`'s type span (text order).
-    const outOfOrderVoid = outOfOrderOf('NoType', '5')
+    // Even when `b` is assigned first in `statements`, `a`'s void guard fails
+    // first at `a`'s guard span (text order).
+    const outOfOrderVoid = outOfOrderOf('NoGuard', '5')
       .replace(',\n              unused: true', '')
       .replace('value: "ok"', 'value: 999');
     const voidAErr = astErrorOf(outOfOrderVoid);
@@ -829,7 +830,7 @@ describe('`const` class member type annotations', () => {
               instanceVars: [
                 #core.flan.ast.ClassVar@1 {
                   name: @x,
-                  type: #core.flan.ast.VarRef@1 { name: @Int },
+                  guard: #core.flan.ast.VarRef@1 { name: @Int },
                   unused: true
                 }
               ],

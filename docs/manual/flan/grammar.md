@@ -49,7 +49,7 @@ topLevelProgram ::= (import ";")* statement (";" statement)* ";"?
 module         ::= (import ";")* moduleStmt (";" moduleStmt)* ";"?
                  | (import (";" import)* ";"?)?
 moduleStmt     ::= statement
-                 | "export" ("const" "?"? name declType? "=" expression
+                 | "export" ("const" "?"? name declGuard? "=" expression
                    | functionStmt | classStmt)
 import         ::= "import" "{" binding ("," binding)* "}" "from" source
                  | "import" name "from" source
@@ -58,32 +58,32 @@ source         ::= identifier ":" identifier?
 statement      ::= declaration | assignment | functionStmt | classStmt
                  | "unused" (declaration | functionStmt | classStmt)
                  | expression
-declaration    ::= "const" "?"? name declType? "=" expression
-                 | "let" "?"? name declType? "=" expression
-                 | "let" "?" name declType?
+declaration    ::= "const" "?"? name declGuard? "=" expression
+                 | "let" "?"? name declGuard? "=" expression
+                 | "let" "?" name declGuard?
 assignment     ::= name "=" (expression | "?" operand)
                  | name compoundOp expression
 compoundOp     ::= "+=" | "-=" | "*=" | "/=" | "%=" | "**=" | "<<=" | ">>="
                  | "&=" | "^=" | "|="
-functionStmt   ::= "fn" name "(" argDecls? ")" resultType? (block | "=>" result)
+functionStmt   ::= "fn" name "(" argDecls? ")" resultGuard? (block | "=>" result)
 result         ::= expression | "?" operand
 classStmt      ::= "final"? "class" name ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
 classExpr      ::= "final"? "class" name? ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
-member         ::= "const" "?"? name declType? ("=" expression)?
-                 | "let" "?"? name declType? ("=" expression)?
+member         ::= "const" "?"? name declGuard? ("=" expression)?
+                 | "let" "?"? name declGuard? ("=" expression)?
                  | "constructor" "(" argDecls? ")" (block | "=>" result)
-                 | "final"? "public" memberName "(" argDecls? ")" resultType?
+                 | "final"? "public" memberName "(" argDecls? ")" resultGuard?
                    (block | "=>" result)
-                 | "fn" name "(" argDecls? ")" resultType? (block | "=>" result)
+                 | "fn" name "(" argDecls? ")" resultGuard? (block | "=>" result)
                  | "final"? "class" name ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
-                 | "static" "const" "?"? name declType? ("=" expression)?
-                 | "static" "let" "?"? name declType? ("=" expression)?
+                 | "static" "const" "?"? name declGuard? ("=" expression)?
+                 | "static" "let" "?"? name declGuard? ("=" expression)?
                  | "static" "final"? "public" memberName "(" argDecls? ")"
-                   resultType? (block | "=>" result)
-                 | "static" "fn" name "(" argDecls? ")" resultType?
+                   resultGuard? (block | "=>" result)
+                 | "static" "fn" name "(" argDecls? ")" resultGuard?
                    (block | "=>" result)
                  | "static" "final"? "class" name
                    ("extends" postfixed)? "{" (member (";" member)* ";"?)? "}"
@@ -100,7 +100,7 @@ namedBreak     ::= "break" name result?
 whileExpr      ::= "while" "(" expression ")" block
 loopCall       ::= "break" result? | "continue"
                  | "return" result?
-functionExpr   ::= "fn" name? "(" argDecls? ")" resultType? (block | "=>" result)
+functionExpr   ::= "fn" name? "(" argDecls? ")" resultGuard? (block | "=>" result)
 tryExpr        ::= "try" block ("catch" ("(" "unused"? name ")")? block)?
                    ("finally" block)?
 throwExpr      ::= "throw" (expression | "{" expression ("," keywordArg)* "}")
@@ -108,17 +108,17 @@ argDecls       ::= positionals ("," keywordArgDecl)* ("," keywordRestArgDecl)?
                  | keywordArgDecl ("," keywordArgDecl)*
                    ("," keywordRestArgDecl)?
                  | keywordRestArgDecl
-keywordRestArgDecl ::= ("unused"? "..." ":" name | "..." ":" "-") argType?
+keywordRestArgDecl ::= ("unused"? "..." ":" name | "..." ":" "-") argGuard?
 positionals    ::= argDecl ("," argDecl)* ("," restArgDecl)?
                  | restArgDecl
-restArgDecl    ::= ("unused"? "..." name | "..." "-") argType?
-argDecl        ::= ("unused"? "?"? name | "?"? "-") argType?
+restArgDecl    ::= ("unused"? "..." name | "..." "-") argGuard?
+argDecl        ::= ("unused"? "?"? name | "?"? "-") argGuard?
 keywordArgDecl ::= ("unused"? memberName ":" "?"? name
                  | "unused"? ":" "?"? name
-                 | memberName ":" "?"? "-") argType?
-argType        ::= "::" name
-declType       ::= "::" name
-resultType     ::= "::" (name | "void")
+                 | memberName ":" "?"? "-") argGuard?
+argGuard       ::= "::" name
+declGuard      ::= "::" name
+resultGuard    ::= "::" (name | "void")
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
 conjunct       ::= comparison | operand
@@ -259,15 +259,14 @@ and which are
 computed values is as the [expressions](./expressions.md#expressions) section
 states.
 
-An `argType` gives a declared argument its
-[argument type](./functions.md#argument-types) (a `name`, never `void`), a
-`declType` gives a [`const`](./declarations.md#const-declarations) or
+An `argGuard` gives a declared argument its
+[argument guard](./functions.md#argument-guards) (a `name`, never `void`), a
+`declGuard` gives a [`const`](./declarations.md#const-declarations) or
 [`let`](./declarations.md#let-declarations-and-assignments) declaration or a
 [class member](./classes.md#instance-variables) (`const` or `let`, instance or
-static) its type (a `name`, never `void`, on the same line as the name and any
-`=`), and a `resultType`
-gives a function, method, or helper function its
-[result type](./functions.md#result-types) (a `constructor` takes none; a
+static) its guard (a `name`, never `void`, on the same line as the name and any
+`=`), and a `resultGuard` gives a function, method, or helper function its
+[result guard](./functions.md#result-guards) (a `constructor` takes none; a
 `:: void` function takes a `block` body with no result expression and no
 `return` with a value, not `=>`); `::` is one token, tried ahead of `:`.
 
@@ -336,7 +335,7 @@ except in the [keyword forms](./blocks.md#keyword-forms) (an `ifExpr`, a
 `namedBlock`, a `whileExpr`, a `functionExpr`, a `tryExpr`), where each `{`
 begins a `block`, and after `throw`, where a `{` begins the braced form; the
 line breaks which end a statement end those forms too, so their `{`s, a
-`functionExpr`'s `resultType` and `=>`, and an `else`, a `catch`, and a
+`functionExpr`'s `resultGuard` and `=>`, and an `else`, a `catch`, and a
 `finally` are on the line of what comes before them. Each keyword form (those
 five, a
 `classExpr`, a `throwExpr`, a `namedBreak`, and a `loopCall`) is a whole

@@ -49,23 +49,21 @@
  * a call where it loops, in a program of its own. It reports nanoseconds
  * per call.
  *
- * `lang-arg-type-eval` calls (without parsing) a function which calls a
- * function with no argument types, with a class argument type (`x :: Int`),
- * with an omitted optional typed argument, or with a user-defined type
- * predicate, each in a program of its own. It reports nanoseconds per call.
+ * `lang-arg-guard-eval` calls (without parsing) a function which calls a
+ * function with no argument guards, with a class argument guard (`x :: Int`),
+ * with an omitted optional guarded argument, or with a user-defined guard,
+ * each in a program of its own. It reports nanoseconds per call.
  *
- * `lang-result-type-eval` calls (without parsing) a function with no result
- * type, with a class result type (`:: Int`), or with a user-defined type
- * predicate.
+ * `lang-result-guard-eval` calls (without parsing) a function with no result
+ * guard, with a class result guard (`:: Int`), or with a user-defined guard.
  *
- * `lang-const-type-eval` calls (without parsing) a function whose body binds
- * a `const` with no type, with a class type (`const x :: Int = n`), with an
+ * `lang-const-guard-eval` calls (without parsing) a function whose body binds
+ * a `const` with no guard, with a class guard (`const x :: Int = n`), with an
  * optional `void` or value (`const ?x :: Int = ...`), or with a user-defined
- * type predicate, each in a program of its own. It reports nanoseconds per
- * call.
+ * guard, each in a program of its own. It reports nanoseconds per call.
  *
- * `lang-const-member-type-eval` compares constructing objects of classes
- * with untyped, class-typed, and predicate-typed `const` instance members
+ * `lang-const-member-guard-eval` compares constructing objects of classes
+ * with unguarded, class-guarded, and custom-guarded `const` instance members
  * (both simple initializers and constructor arguments).
  */
 
@@ -421,17 +419,17 @@ const BREAK_PROGRAMS = Object.freeze([
 
 /**
  * @type {ReadonlyArray<{ name: string, input: string }>} The programs which
- *   `lang-arg-type-eval` evaluates, each with its name for the report:
- *   unannotated, class-typed, omitted-optional typed, and user-defined type
- *   predicate.
+ *   `lang-arg-guard-eval` evaluates, each with its name for the report:
+ *   unguarded, class-guarded, omitted-optional guarded, and user-defined
+ *   guard.
  */
-const ARG_TYPE_PROGRAMS = Object.freeze([
+const ARG_GUARD_PROGRAMS = Object.freeze([
   {
-    name:  'unannotated',
+    name:  'unguarded',
     input: 'fn f(n) => n\n=> fn () => f(1)'
   },
   {
-    name:  'class-type',
+    name:  'class-guard',
     input: 'fn f(n :: Int) => n\n=> fn () => f(1)'
   },
   {
@@ -439,7 +437,7 @@ const ARG_TYPE_PROGRAMS = Object.freeze([
     input: 'fn f(n, unused ?s :: String) => n\n=> fn () => f(1)'
   },
   {
-    name:  'predicate-type',
+    name:  'custom-guard',
     input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
       + 'const pos = new Pos()\nfn f(n :: pos) => n\n=> fn () => f(1)'
   }
@@ -447,33 +445,33 @@ const ARG_TYPE_PROGRAMS = Object.freeze([
 
 /**
  * @type {ReadonlyArray<{ name: string, input: string }>} The programs which
- *   `lang-result-type-eval` evaluates, each with its name for the report:
- *   unannotated (0-local and 1-local), class-typed (0-local, 1-local, and
- *   with `return`), and user-defined type predicate.
+ *   `lang-result-guard-eval` evaluates, each with its name for the report:
+ *   unguarded (0-local and 1-local), class-guarded (0-local, 1-local, and
+ *   with `return`), and user-defined guard.
  */
-const RESULT_TYPE_PROGRAMS = Object.freeze([
+const RESULT_GUARD_PROGRAMS = Object.freeze([
   {
-    name:  'unannotated-0',
+    name:  'unguarded-0',
     input: 'fn f() => 1\n=> fn () => f()'
   },
   {
-    name:  'class-type-0',
+    name:  'class-guard-0',
     input: 'fn f() :: Int => 1\n=> fn () => f()'
   },
   {
-    name:  'unannotated-1',
+    name:  'unguarded-1',
     input: 'fn f(n) => n\n=> fn () => f(1)'
   },
   {
-    name:  'class-type-1',
+    name:  'class-guard-1',
     input: 'fn f(n) :: Int => n\n=> fn () => f(1)'
   },
   {
-    name:  'class-type-return',
+    name:  'class-guard-return',
     input: 'fn f(n) :: Int { return n }\n=> fn () => f(1)'
   },
   {
-    name:  'predicate-type',
+    name:  'custom-guard',
     input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
       + 'const pos = new Pos()\nfn f(n) :: pos => n\n=> fn () => f(1)'
   }
@@ -481,17 +479,17 @@ const RESULT_TYPE_PROGRAMS = Object.freeze([
 
 /**
  * @type {ReadonlyArray<{ name: string, input: string }>} The programs which
- *   `lang-const-type-eval` evaluates, each with its name for the report:
- *   unannotated `const`, class-typed `const`, optional `const` with `void` or
- *   a value, and user-defined type predicate.
+ *   `lang-const-guard-eval` evaluates, each with its name for the report:
+ *   unguarded `const`, class-guarded `const`, optional `const` with `void` or
+ *   a value, and user-defined guard.
  */
-const CONST_TYPE_PROGRAMS = Object.freeze([
+const CONST_GUARD_PROGRAMS = Object.freeze([
   {
-    name:  'unannotated',
+    name:  'unguarded',
     input: 'fn f(n) { const x = n; => x }\n=> fn () => f(1)'
   },
   {
-    name:  'class-type',
+    name:  'class-guard',
     input: 'fn f(n) { const x :: Int = n; => x }\n=> fn () => f(1)'
   },
   {
@@ -503,7 +501,7 @@ const CONST_TYPE_PROGRAMS = Object.freeze([
     input: 'fn f(n) { const ?x :: Int = n; => x ?? 0 }\n=> fn () => f(1)'
   },
   {
-    name:  'predicate-type',
+    name:  'custom-guard',
     input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
       + 'const pos = new Pos()\nfn f(n) { const x :: pos = n; => x }\n'
       + '=> fn () => f(1)'
@@ -512,28 +510,28 @@ const CONST_TYPE_PROGRAMS = Object.freeze([
 
 /**
  * @type {ReadonlyArray<{ name: string, input: string }>} The programs which
- *   `lang-let-type-eval` evaluates, each with its name for the report:
- *   untyped versus class-typed and predicate-typed assignments in a loop,
+ *   `lang-let-guard-eval` evaluates, each with its name for the report:
+ *   unguarded versus class-guarded and custom-guarded assignments in a loop,
  *   both uncaptured and captured by a closure.
  */
-const LET_TYPE_PROGRAMS = Object.freeze([
+const LET_GUARD_PROGRAMS = Object.freeze([
   {
-    name:  'untyped-loop',
+    name:  'unguarded-loop',
     input: 'fn f(n) { let i = 0; let s = 0; while (i < n) { s += i; i += 1 }; '
       + '=> s }\n=> fn () => f(20)'
   },
   {
-    name:  'class-typed-loop',
+    name:  'class-guarded-loop',
     input: 'fn f(n) { let i :: Int = 0; let s :: Int = 0; while (i < n) { '
       + 's += i; i += 1 }; => s }\n=> fn () => f(20)'
   },
   {
-    name:  'closure-untyped',
+    name:  'closure-unguarded',
     input: 'fn f(n) { let s = 0; const add = fn (k) { s += k }; let i = 0; '
       + 'while (i < n) { add(i); i += 1 }; => s }\n=> fn () => f(20)'
   },
   {
-    name:  'closure-class-typed',
+    name:  'closure-class-guarded',
     input: 'fn f(n) { let s :: Int = 0; const add = fn (k) { s += k }; '
       + 'let i :: Int = 0; while (i < n) { add(i); i += 1 }; => s }\n'
       + '=> fn () => f(20)'
@@ -546,14 +544,14 @@ const LET_TYPE_PROGRAMS = Object.freeze([
       + '=> fn () => f(20)'
   },
   {
-    name:  'mixed-untyped-hot',
+    name:  'mixed-unguarded-hot',
     input: 'fn f(n) { let t :: Int = 1; let u = 0; '
       + 'const add = fn (k) { u += k }; let i = 0; '
       + 'while (i < n) { add(i); i += 1 }; => u + t }\n'
       + '=> fn () => f(20)'
   },
   {
-    name:  'predicate-typed-loop',
+    name:  'custom-guarded-loop',
     input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
       + 'const pos = new Pos()\nfn f(n) { let i :: pos = 0; '
       + 'let s :: pos = 0; while (i < n) { s += i; i += 1 }; => s }\n'
@@ -563,52 +561,52 @@ const LET_TYPE_PROGRAMS = Object.freeze([
 
 /**
  * @type {ReadonlyArray<{ name: string, input: string }>} The programs which
- *   `lang-const-member-type-eval` evaluates, each with its name for the
- *   report: constructing objects with untyped, class-typed, and
- *   predicate-typed `const` instance members (initializer and constructor
+ *   `lang-const-member-guard-eval` evaluates, each with its name for the
+ *   report: constructing objects with unguarded, class-guarded, and
+ *   custom-guarded `const` instance members (initializer and constructor
  *   argument).
  */
-const CONST_MEMBER_TYPE_PROGRAMS = Object.freeze([
+const CONST_MEMBER_GUARD_PROGRAMS = Object.freeze([
   {
-    name:  'init-untyped',
+    name:  'init-unguarded',
     input: 'class C { const x = 1; public get() => x }\n=> fn () => new C()'
   },
   {
-    name:  'init-class-typed',
+    name:  'init-class-guarded',
     input: 'class C { const x :: Int = 1; public get() => x }\n'
       + '=> fn () => new C()'
   },
   {
-    name:  'init-predicate-typed',
+    name:  'init-custom-guarded',
     input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
       + 'const pos = new Pos()\n'
       + 'class C { const x :: pos = 1; public get() => x }\n'
       + '=> fn () => new C()'
   },
   {
-    name:  'ctor-arg-untyped',
+    name:  'ctor-arg-unguarded',
     input: 'class C { const x; constructor(x) {}; public get() => x }\n'
       + '=> fn () => new C(1)'
   },
   {
-    name:  'ctor-arg-class-typed',
+    name:  'ctor-arg-class-guarded',
     input: 'class C { const x :: Int; constructor(x) {}; public get() => x }\n'
       + '=> fn () => new C(1)'
   },
   {
-    name:  'ctor-arg-predicate-typed',
+    name:  'ctor-arg-custom-guarded',
     input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
       + 'const pos = new Pos()\n'
       + 'class C { const x :: pos; constructor(x) {}; public get() => x }\n'
       + '=> fn () => new C(1)'
   },
   {
-    name:  'ctor-body-untyped',
+    name:  'ctor-body-unguarded',
     input: 'class C { const x; constructor(a) { x = a }; public get() => x }\n'
       + '=> fn () => new C(1)'
   },
   {
-    name:  'ctor-body-class-typed',
+    name:  'ctor-body-class-guarded',
     input: 'class C { const x :: Int; constructor(a) { x = a }; '
       + 'public get() => x }\n=> fn () => new C(1)'
   }
@@ -616,59 +614,59 @@ const CONST_MEMBER_TYPE_PROGRAMS = Object.freeze([
 
 /**
  * @type {ReadonlyArray<{ name: string, input: string }>} The programs which
- *   `lang-closure-type-eval` evaluates, each with its name for the report:
- *   making untyped, constant-typed, and dynamically typed closures.
+ *   `lang-closure-guard-eval` evaluates, each with its name for the report:
+ *   making unguarded, constant-guarded, and dynamically guarded closures.
  */
-const CLOSURE_TYPE_PROGRAMS = Object.freeze([
+const CLOSURE_GUARD_PROGRAMS = Object.freeze([
   {
-    name:  'untyped',
+    name:  'unguarded',
     input: '=> fn () => fn (x) => x'
   },
   {
-    name:  'const-type',
+    name:  'const-guard',
     input: '=> fn () => fn (x :: Int) :: Int => x'
   },
   {
-    name:  'dynamic-arg-type',
-    input: 'const T = Int\n=> fn () => fn (x :: T) => x'
+    name:  'dynamic-arg-guard',
+    input: 'const G = Int\n=> fn () => fn (x :: G) => x'
   },
   {
     name:  'dynamic-arg-result',
-    input: 'const T = Int\n=> fn () => fn (x :: T) :: T => x'
+    input: 'const G = Int\n=> fn () => fn (x :: G) :: G => x'
   }
 ].map((i) => Object.freeze(i)));
 
 /**
  * @type {ReadonlyArray<{ name: string, input: string }>} The programs which
- *   `lang-class-let-type-eval` evaluates, each with its name for the report:
- *   untyped versus class-typed and predicate-typed `let` instance member
+ *   `lang-class-let-guard-eval` evaluates, each with its name for the report:
+ *   unguarded versus class-guarded and custom-guarded `let` instance member
  *   assignments and object construction.
  */
-const LET_MEMBER_TYPE_PROGRAMS = Object.freeze([
+const LET_MEMBER_GUARD_PROGRAMS = Object.freeze([
   {
-    name:  'untyped-bump',
+    name:  'unguarded-bump',
     input: 'class Tally { let n = 0; public bump() { n += 1; return n } }\n'
       + 'const t = new Tally()\n=> fn () => t.bump()'
   },
   {
-    name:  'class-typed-bump',
+    name:  'class-guarded-bump',
     input: 'class Tally { let n :: Int = 0; public bump() { n += 1; '
       + 'return n } }\nconst t = new Tally()\n=> fn () => t.bump()'
   },
   {
-    name:  'predicate-typed-bump',
+    name:  'custom-guarded-bump',
     input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
       + 'const pos = new Pos()\n'
       + 'class Tally { let n :: pos = 0; public bump() { n += 1; '
       + 'return n } }\nconst t = new Tally()\n=> fn () => t.bump()'
   },
   {
-    name:  'new-untyped',
+    name:  'new-unguarded',
     input: 'class Tally { let n = 0; public get() => n }\n'
       + '=> fn () => new Tally()'
   },
   {
-    name:  'new-class-typed',
+    name:  'new-class-guarded',
     input: 'class Tally { let n :: Int = 0; public get() => n }\n'
       + '=> fn () => new Tally()'
   }
@@ -867,9 +865,9 @@ export const CASES = Object.freeze([
     }
   },
   {
-    name:   'lang-arg-type-eval',
+    name:   'lang-arg-guard-eval',
     kind:   'call',
-    inputs: ARG_TYPE_PROGRAMS,
+    inputs: ARG_GUARD_PROGRAMS,
     run:    (text, count) => {
       const vat  = new Vat(ImportSources.CORE);
       const func = /** @type {*} */ (vat.prepareProgram(
@@ -883,9 +881,9 @@ export const CASES = Object.freeze([
     }
   },
   {
-    name:   'lang-result-type-eval',
+    name:   'lang-result-guard-eval',
     kind:   'call',
-    inputs: RESULT_TYPE_PROGRAMS,
+    inputs: RESULT_GUARD_PROGRAMS,
     run:    (text, count) => {
       const vat  = new Vat(ImportSources.CORE);
       const func = /** @type {*} */ (vat.prepareProgram(
@@ -899,9 +897,9 @@ export const CASES = Object.freeze([
     }
   },
   {
-    name:   'lang-const-type-eval',
+    name:   'lang-const-guard-eval',
     kind:   'call',
-    inputs: CONST_TYPE_PROGRAMS,
+    inputs: CONST_GUARD_PROGRAMS,
     run:    (text, count) => {
       const vat  = new Vat(ImportSources.CORE);
       const func = /** @type {*} */ (vat.prepareProgram(
@@ -915,9 +913,9 @@ export const CASES = Object.freeze([
     }
   },
   {
-    name:   'lang-let-type-eval',
+    name:   'lang-let-guard-eval',
     kind:   'call',
-    inputs: LET_TYPE_PROGRAMS,
+    inputs: LET_GUARD_PROGRAMS,
     run:    (text, count) => {
       const vat  = new Vat(ImportSources.CORE);
       const func = /** @type {*} */ (vat.prepareProgram(
@@ -931,9 +929,9 @@ export const CASES = Object.freeze([
     }
   },
   {
-    name:   'lang-const-member-type-eval',
+    name:   'lang-const-member-guard-eval',
     kind:   'call',
-    inputs: CONST_MEMBER_TYPE_PROGRAMS,
+    inputs: CONST_MEMBER_GUARD_PROGRAMS,
     run:    (text, count) => {
       const vat  = new Vat(ImportSources.CORE);
       const func = /** @type {*} */ (vat.prepareProgram(
@@ -947,9 +945,9 @@ export const CASES = Object.freeze([
     }
   },
   {
-    name:   'lang-closure-type-eval',
+    name:   'lang-closure-guard-eval',
     kind:   'call',
-    inputs: CLOSURE_TYPE_PROGRAMS,
+    inputs: CLOSURE_GUARD_PROGRAMS,
     run:    (text, count) => {
       const vat  = new Vat(ImportSources.CORE);
       const func = /** @type {*} */ (vat.prepareProgram(
@@ -963,9 +961,9 @@ export const CASES = Object.freeze([
     }
   },
   {
-    name:   'lang-class-let-type-eval',
+    name:   'lang-class-let-guard-eval',
     kind:   'call',
-    inputs: LET_MEMBER_TYPE_PROGRAMS,
+    inputs: LET_MEMBER_GUARD_PROGRAMS,
     run:    (text, count) => {
       const vat  = new Vat(ImportSources.CORE);
       const func = /** @type {*} */ (vat.prepareProgram(

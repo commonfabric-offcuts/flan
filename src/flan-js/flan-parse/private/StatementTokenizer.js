@@ -296,7 +296,7 @@ export class StatementTokenizer extends ValueTokenizer {
 
   /**
    * @type {PunctuationSet} The punctuation tokens of Flan: FVAL's; `::`,
-   * which introduces an argument's type annotation; `...`, which
+   * which introduces a guard; `...`, which
    * begins a spread entry; `..` and `..!`, which separate a slice form's
    * start from its end; `??`, the operator of a `void` wrangler; `?`, which
    * with FVAL's `:` makes the conditional operator; the boolean operators

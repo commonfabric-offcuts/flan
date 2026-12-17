@@ -37,7 +37,7 @@ identifier, a reserved word included, or a string, which may be any name
 (`fn f("a b": x) => x`). In place of a name, an argument declaration may have
 the **placeholder** `-` (see [placeholder arguments](#placeholder-arguments)).
 Any argument declaration (a placeholder included) may be followed by an
-[argument type](#argument-types), <code>:: <i>name</i></code>.
+[argument guard](#argument-guards), <code>:: <i>name</i></code>.
 A function is a [keyword
 form](./blocks.md#keyword-forms), and its block, or its `=>`, must be on the
 line of its `)` where a line break ends a statement. A body marked with a `?`,
@@ -129,7 +129,7 @@ nothing can read it:
 
 A placeholder is not marked `unused` (it binds nothing to be unused) and has no
 entry in its function's [doc comment](./doc-comments.md#arguments-and-result);
-it may still carry an [argument type](#argument-types) (`- ::
+it may still carry an [argument guard](#argument-guards) (`- ::
 Int`, `k: ?- :: String`), checking the value passed without binding it. The
 shorthand `:-` (or `:?-`) is no keyword argument declaration, since it names no
 keyword. `-` is a placeholder only in an argument list a function declares: a
@@ -300,13 +300,13 @@ $ flan --eval 'while (true) { const stop = fn () { break @done }; stop() }'
 program:1:37: Cannot use `break` here: no loop encloses it in this function.
 ```
 
-## Argument types
+## Argument guards
 
 Any argument a function, method, or constructor declares (a
 [placeholder](#placeholder-arguments) included) may carry an **argument
-type**: `::` followed by a `name`, which names a
-[type predicate](../runtime/class.md#methods) (any class, or any value
-with an `.assertAccepts()` method).
+guard**: `::` followed by a `name`, which names a
+[guard](../runtime/class.md#methods) (any class, or any value with an
+`.assertAccepts()` method).
 
 <pre>
 fn f(x :: Int, ?y :: String, ...xs :: Array) { ... }
@@ -314,36 +314,36 @@ fn g(from: ?start :: Int, :?label :: String, ...: opts :: Record) { ... }
 fn h(- :: Int, ?- :: String, k: - :: Int) { ... }
 </pre>
 
-Each kind of argument declaration takes an argument type after its name or
+Each kind of argument declaration takes an argument guard after its name or
 placeholder: positional (`x :: Int`, `?x :: Int`, `unused x :: Int`, `- :: Int`,
 `?- :: Int`), rest (`...xs :: Array`, `...- :: Array`), keyword (`from: start ::
 Int`, `from: ?start :: Int`, `:from :: Int`, `:?from :: Int`, `from: - :: Int`,
 `from: ?- :: Int`), and keyword rest (`...: opts :: Record`, `...: - ::
-Record`). A `catch`'s name does not take an argument type.
+Record`). A `catch`'s name does not take an argument guard.
 
-Argument types are evaluated **once when the function is constructed**, in
-declaration order (followed by the [result type](#result-types), if any), and
-kept with the function; for a [run](#function-statements) of function and
-class statements, they are evaluated once the run is settled, when every name
-of the run is bound (or on demand if a class's `extends` expression calls an
-earlier function in the run). An unbound or `void` type fails right then,
-located at the type annotation, even if the function is never called or an
-optional argument is omitted; a non-predicate value fails only when a value is
-checked. On each call, after the passed values are bound and before the body
-runs, each annotated argument is checked in declaration order by calling
-<code><i>Type</i>.assertAccepts(<i>value</i>)</code> against the stored
-predicate. An omitted optional argument (`?y`, `?-`, `from: ?start`,
-`from: ?-`, `:?label`) is skipped. A failed check throws whatever
-`.assertAccepts()` throws (for a class, `NotAccepted`, located at the call
-like an argument-count or missing-keyword error). An argument marked `unused`
-or written as a placeholder is still checked when it has a type.
+Argument guards are evaluated **once when the function is constructed**, in
+declaration order (followed by the [result guard](#result-guards), if any), and
+kept with the function; for a [run](#function-statements) of function and class
+statements, they are evaluated once the run is settled, when every name of the
+run is bound (or on demand if a class's `extends` expression calls an earlier
+function in the run). An unbound or `void` guard fails right then, located at
+the guard, even if the function is never called or an optional argument is
+omitted; a non-guard value fails only when a value is checked. On each call,
+after the passed values are bound and before the body runs, each guarded
+argument is checked in declaration order by calling
+<code><i>Guard</i>.assertAccepts(<i>value</i>)</code> against the stored guard.
+An omitted optional argument (`?y`, `?-`, `from: ?start`, `from: ?-`,
+`:?label`) is skipped. A failed check throws whatever `.assertAccepts()` throws
+(for a class, `NotAccepted`, located at the call like an argument-count or
+missing-keyword error). An argument marked `unused` or written as a placeholder
+is still checked when it has a guard.
 
-The type's name is resolved in the scope around the function, not among the
+The guard's name is resolved in the scope around the function, not among the
 function's own arguments or a function expression's own name: in
-`fn f(T, x :: T) { ... }`, `T` after `::` refers to the outer `T`, not the
-argument `T`. (A function statement's name is bound in the scope around it.)
-As in every [type annotation](./declarations.md#type-annotations), the name
-must refer to an immutable binding, never a `let` variable.
+`fn f(G, x :: G) { ... }`, `G` after `::` refers to the outer `G`, not the
+argument `G`. (A function statement's name is bound in the scope around it.) As
+in every [guard](./declarations.md#guards), the name must refer to an immutable
+binding, never a `let` variable.
 
 ```console
 $ fvi --no-read --write-format=compact 'fn double(n :: Int) => n * 2
@@ -366,7 +366,7 @@ $ fvi --no-read --write-format=compact 'class Positive {
     if (!this.accepts(x)) {
       throw #core.problem.NotAccepted@1 {
         className: x.class.name,
-        predicate: @Positive
+        guard: @Positive
       }
     }
   }
@@ -379,13 +379,13 @@ take(count: -1)'
 program:5:7-8:7: The value must be accepted by `Positive`; got a value of class `Int`.
 ```
 
-## Result types
+## Result guards
 
 A function, method, getter, operator method, or helper function may carry a
-**result type** after its argument list and before its body: `::` followed by
-a `name` naming a [type predicate](../runtime/class.md#methods) (any class,
-or any value with an `.assertAccepts()` method), or `:: void`. A
-[constructor](./classes.md#the-constructor) takes no result type (including
+**result guard** after its argument list and before its body: `::` followed by
+a `name` naming a [guard](../runtime/class.md#methods) (any class, or any value
+with an `.assertAccepts()` method), or `:: void`. A
+[constructor](./classes.md#the-constructor) takes no result guard (including
 `:: void`), because it gives no value.
 
 <pre>
@@ -395,32 +395,31 @@ fn h(x :: Int) :: void { ... }
 const k = fn (x) :: Int => x
 </pre>
 
-### Named result types
+### Named result guards
 
-With a type-predicate name, the type is evaluated **once when the function is
-constructed** (after its [argument types](#argument-types), or once its
+With a guard name, the guard is evaluated **once when the function is
+constructed** (after its [argument guards](#argument-guards), or once its
 [run](#function-statements) is settled) and kept with the function; an unbound
-or `void` type fails right then at the result type annotation, even if the
-function is never called or throws. On each call, every value the function
-returns -- whether from an `=>` body, a block's final `=>`, or a `return`
-anywhere in its body -- is checked once against the stored predicate's
-<code>.assertAccepts(<i>result</i>)</code> before the call returns it. A
-failed check throws whatever `.assertAccepts()` throws (for a class,
-`NotAccepted`), located at the result type annotation inside the function
-(since a bad result is the function's own mistake).
+or `void` guard fails right then at the result guard, even if the function is
+never called or throws. On each call, every value the function returns --
+whether from an `=>` body, a block's final `=>`, or a `return` anywhere in its
+body -- is checked once against the stored guard's
+<code>.assertAccepts(<i>result</i>)</code> before the call returns it. A failed
+check throws whatever `.assertAccepts()` throws (for a class, `NotAccepted`),
+located at the result guard inside the function (since a bad result is the
+function's own mistake).
 
-The type's name resolves in the scope around the function, just as an
-[argument type](#argument-types)'s does: not among the function's own
+The guard's name resolves in the scope around the function, just as an
+[argument guard](#argument-guards)'s does: not among the function's own
 arguments or a function expression's own name. (A function statement's name is
-bound in the scope around it.) As in every
-[type annotation](./declarations.md#type-annotations), the name must refer to
-an immutable binding, never a `let` variable.
+bound in the scope around it.) As in every [guard](./declarations.md#guards),
+the name must refer to an immutable binding, never a `let` variable.
 
-Because a named result type states that the call produces a value, producing
+Because a named result guard states that the call produces a value, producing
 `void` from such a function is an error:
 
 * Where the parse can see the function has no result -- a bare `return` (with
-  no value) inside a function with a named result type, or a block body with
+  no value) inside a function with a named result guard, or a block body with
   no `=>` result and no `return` -- it is a syntax error, except for a body
   that plainly throws: a `throw`, an unnamed block containing one, or an
   `if`/`else` or `try` each of whose ways throws. Other bodies that never
@@ -430,7 +429,7 @@ Because a named result type states that the call produces a value, producing
   in an `if`, or returning `void` via `=> ?x`, `return ?x`, or `=> void` --
   producing `void` is a runtime error, ``Cannot return `void` from this
   function.`` ([`VoidResult`](./errors.md#voidresult)), located at the result
-  type annotation.
+  guard.
 
 ```console
 $ fvi --no-read --write-format=compact 'fn double(n :: Int) :: Int => n * 2
@@ -454,15 +453,15 @@ program:1:17: Cannot use `return` without a value in this function.
 
 ### `:: void` results
 
-A function or method may declare `:: void` as its result type to state that it
+A function or method may declare `:: void` as its result guard to state that it
 always produces `void` and is called for its effect. This is entirely a
 parse-time rule (and an [AST-validation](./ast/from-data.md) rule when reading
 AST data): because the parse rules out every value, a `:: void` function
-translates exactly as one with no result type, with **no runtime check and no
+translates exactly as one with no result guard, with **no runtime check and no
 extra cost**.
 
 * **Allowed:** falling off the end of the body block, a bare `return`, and
-  `throw`. The "has no result" rule for named result types does not apply to
+  `throw`. The "has no result" rule for named result guards does not apply to
   `:: void`: having no result is the point.
 * **Forbidden (syntax errors):** any result expression at the function's own
   level -- an arrow body (`fn f() :: void => ...`) or the body block's final
@@ -470,7 +469,7 @@ extra cost**.
   `return void`, `return ?void`). A `return` or `=>` inside a nested function
   (or a local value block such as `const x = if (c) { => 1 }`) belongs to
   that inner construct and is unaffected.
-* **Result position only:** `void` is not an argument type; writing
+* **Result position only:** `void` is not an argument guard; writing
   `x :: void` is a syntax error (an optional argument is written `?x`).
 
 ```console
@@ -492,7 +491,7 @@ $ flan --eval 'fn f() :: void { return 1 }'
 program:1:18: Cannot return a value from this function.
 
 $ flan --eval 'fn f(x :: void) {}'
-program:1:11: Cannot use `void` as an argument type: write `?` for an optional argument.
+program:1:11: Cannot use `void` as an argument guard: write `?` for an optional argument.
 ```
 
 # Function statements
@@ -524,11 +523,11 @@ bound together: each closes over an environment in which every name of the run
 is bound, so each can call any of them, in either order, and they can be
 mutually recursive (the semantics of `letrec`). A run of one is a function
 which can call itself by its name. Every outer and run-scoped
-[argument type](#argument-types) and [result type](#result-types) in the run
+[argument guard](#argument-guards) and [result guard](#result-guards) in the run
 (on functions and on classes' constructors, methods, and helper functions) is
 evaluated once the run is settled, in run text order, before any class's
 static initialization runs -- so `fn f(x :: C)` followed directly by
-`class C`, mutually recursive classes with typed methods, and a class whose
+`class C`, mutually recursive classes with guarded methods, and a class whose
 methods name the class itself all work. Anything else between two function or
 class statements (a declaration, an assignment, or an expression) ends the
 run: a definition in the earlier run does not see the names of the later one,
@@ -584,8 +583,8 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
 * ``Cannot give a result in this function.`` -- A `:: void` function with an
   `=>` body or a body block whose final statement is `=> ...` (including
   `=> ?x`, `=> void`, and `=> ?void`). Located at `=>`.
-* ``Cannot give a result type to a function whose body has no result.`` -- A
-  function with a named [result type](#result-types) whose block body has no
+* ``Cannot give a result guard to a function whose body has no result.`` -- A
+  function with a named [result guard](#result-guards) whose block body has no
   `=>` result and no `return`, except for a body that plainly throws: a
   `throw`, an unnamed block containing one, or an `if`/`else` or `try` each of
   whose ways throws. (Other bodies that never finish normally -- a `while`
@@ -616,16 +615,16 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   expression (including `return ?x`, `return void`, and `return ?void`) inside
   a `:: void` function. Located at `return`.
 * ``Cannot use `<word>` as a name: it is a reserved word.`` -- An
-  [argument type](#argument-types), [result type](#result-types), or
-  [`const` declaration type](./declarations.md#const-declarations) whose type
-  name is a [reserved word](./grammar.md#reserved-words) (`fn f(x :: this)`,
+  [argument guard](#argument-guards), [result guard](#result-guards), or
+  [declaration guard](./declarations.md#guards) whose guard name is a
+  [reserved word](./grammar.md#reserved-words) (`fn f(x :: this)`,
   `fn f() :: this => 1`, `const x :: this = 1`). Located at the word.
 * ``Cannot use `return` outside a function.`` -- A `return` with no
   [function](#functions) around it, in its body. Located at the
   word.
 * ``Cannot use `return` without a value in this function.`` -- A bare
-  `return` inside a function with a named [result type](#result-types).
+  `return` inside a function with a named [result guard](#result-guards).
   Located at `return`.
-* ``Cannot use `void` as an argument type: write `?` for an optional
+* ``Cannot use `void` as an argument guard: write `?` for an optional
   argument.`` -- `:: void` on a declared argument (`fn f(x :: void) {}`).
   Located at `void`.

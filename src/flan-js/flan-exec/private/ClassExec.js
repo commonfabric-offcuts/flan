@@ -7,8 +7,8 @@ import { Class } from '@this/flan-ast';
 import { Cell } from '#p/Cell';
 import { ExecFrame } from '#p/ExecFrame';
 import { FuncsExec } from '#p/FuncsExec';
+import { GuardedCell } from '#p/GuardedCell';
 import { SuperConstruction } from '#p/SuperConstruction';
-import { TypedCell } from '#p/TypedCell';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
@@ -17,25 +17,26 @@ import { TypedCell } from '#p/TypedCell';
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ExecFrame').CaptureSpec} CaptureSpec */
 /** @typedef {import('#p/FunctionExec').FunctionExec} FunctionExec */
-/** @typedef {import('#p/FunctionExec').ResolvedTypes} ResolvedTypes */
+/** @typedef {import('#p/FunctionExec').ResolvedGuards} ResolvedGuards */
 /** @typedef {import('#p/VarSetExec').VarSetExec} VarSetExec */
 /**
  * @typedef {{
- *   construct: ?ResolvedTypes,
- *   methods: Array<?ResolvedTypes>,
- *   helpers: ?Array<?ResolvedTypes>,
- *   staticMethods: Array<?ResolvedTypes>,
- *   staticHelpers: ?Array<?ResolvedTypes>,
+ *   construct: ?ResolvedGuards,
+ *   methods: Array<?ResolvedGuards>,
+ *   helpers: ?Array<?ResolvedGuards>,
+ *   staticMethods: Array<?ResolvedGuards>,
+ *   staticHelpers: ?Array<?ResolvedGuards>,
  *   resolved: boolean
- * }} ClassTypes
- * Per-class resolved type holders for outer/run-scoped types on the class's
+ * }} ClassGuards
+ * Per-class resolved guard holders for outer/run-scoped guards on the class's
  * constructor, methods, helper functions, static methods, and static helper
- * functions. Shared across all objects of the class (zero per-object type
- * storage). `null` on classes whose functions are all untyped or use only
- * compile-time constant types.
+ * functions. Shared across all objects of the class (zero per-object guard
+ * storage). `null` on classes whose functions are all unguarded or use only
+ * compile-time constant guards.
  */
 /**
- * @typedef {{ cls: FabricUserClass, slots: ReadonlyMap<string, Cell|TypedCell>,
+ * @typedef {{ cls: FabricUserClass,
+ *   slots: ReadonlyMap<string, Cell|GuardedCell>,
  *   methods: ReadonlyMap<string, FabricFunction>,
  *   run: (args: Array<BaseFabricValue>,
  *     keywords: ReadonlyMap<string, BaseFabricValue>) => void,
@@ -46,7 +47,8 @@ import { TypedCell } from '#p/TypedCell';
  * once the object is made, that its instance variables are assigned.
  */
 /**
- * @typedef {{ cls: FabricUserClass, slots: ReadonlyMap<string, Cell|TypedCell>,
+ * @typedef {{ cls: FabricUserClass,
+ *   slots: ReadonlyMap<string, Cell|GuardedCell>,
  *   helpers: ReadonlyMap<string, FabricFunction|Cell>,
  *   methods: ReadonlyMap<string, FabricFunction>,
  *   run: ?(() => void) }} StaticLevel
@@ -59,12 +61,12 @@ import { TypedCell } from '#p/TypedCell';
  */
 /**
  * @typedef {{ name: string, slot: number, opt: boolean,
- *   memberClass?: boolean, typed?: boolean }} VarExec
+ *   memberClass?: boolean, guarded?: boolean }} VarExec
  * An instance or static variable, translated: its name, its local slot index
  * in its level frame, whether it may hold `void`, whether it is a member
  * class's slot (which the constructor assigns the class it makes; it is no
- * part of the object's state), and whether it is a typed `let` member (whose
- * slot is a deferred {@link TypedCell}).
+ * part of the object's state), and whether it is a guarded `let` member (whose
+ * slot is a deferred {@link GuardedCell}).
  */
 /**
  * @typedef {{ inits: ReadonlyArray<VarSetExec>,
@@ -96,7 +98,7 @@ import { TypedCell } from '#p/TypedCell';
  *   frameSize: number,
  *   thisSlot: number,
  *   superSlot: number,
- *   typesSlot: number,
+ *   guardsSlot: number,
  *   vars: ReadonlyArray<VarExec>,
  *   construct: ?FunctionExec,
  *   methods: ReadonlyArray<FunctionExec>,
@@ -104,9 +106,9 @@ import { TypedCell } from '#p/TypedCell';
  * }} StaticsExec
  * A class's static members, translated: its level frame layout, static
  * variables, static constructor (or `null` for none), static methods, and
- * static helper functions. `typesSlot` is the anonymous local slot index in
- * the static level frame holding static-member-scoped predicate targets, or
- * `-1` if no static method or helper uses a static member as a type.
+ * static helper functions. `guardsSlot` is the anonymous local slot index in
+ * the static level frame holding static-member-scoped guard targets, or `-1`
+ * if no static method or helper uses a static member as a guard.
  */
 
 /**
@@ -226,21 +228,21 @@ export class ClassExec {
 
   /**
    * @type {number} Local slot index in a static level frame holding the target
-   * descriptors for static-member-scoped method/helper types, or `-1`.
+   * descriptors for static-member-scoped method/helper guards, or `-1`.
    */
-  #staticTypesSlot;
+  #staticGuardsSlot;
 
   /**
    * @type {boolean} Whether any constructor, method, or helper on this class
-   * has dynamic (non-constant) argument or result types.
+   * has dynamic (non-constant) argument or result guards.
    */
-  #hasClassLevelTypes;
+  #hasClassLevelGuards;
 
   /**
    * @type {boolean} Whether any static method or static helper on this class
-   * has a static-member-scoped argument or result type.
+   * has a static-member-scoped argument or result guard.
    */
-  #hasStaticMemberTypes;
+  #hasStaticMemberGuards;
 
   /** @type {ExpressionExec} The superclass expression. */
   #superclass;
@@ -295,15 +297,15 @@ export class ClassExec {
     this.#final             = isFinal;
     this.#span              = span;
 
-    this.#staticFrameSize = statics?.frameSize ?? 0;
-    this.#staticThisSlot  = statics?.thisSlot ?? -1;
-    this.#staticSuperSlot = statics?.superSlot ?? -1;
-    this.#staticTypesSlot = statics?.typesSlot ?? -1;
-    this.#staticVars      = Object.freeze([...(statics?.vars ?? [])]);
-    this.#staticMethods   = Object.freeze([...(statics?.methods ?? [])]);
-    this.#staticHelpers   = statics?.helpers ?? null;
-    this.#staticConstruct = statics?.construct ?? null;
-    this.#superclass      = superclass;
+    this.#staticFrameSize  = statics?.frameSize ?? 0;
+    this.#staticThisSlot   = statics?.thisSlot ?? -1;
+    this.#staticSuperSlot  = statics?.superSlot ?? -1;
+    this.#staticGuardsSlot = statics?.guardsSlot ?? -1;
+    this.#staticVars       = Object.freeze([...(statics?.vars ?? [])]);
+    this.#staticMethods    = Object.freeze([...(statics?.methods ?? [])]);
+    this.#staticHelpers    = statics?.helpers ?? null;
+    this.#staticConstruct  = statics?.construct ?? null;
+    this.#superclass       = superclass;
 
     const helperFns = (this.#helpers === null)
       ? []
@@ -313,15 +315,15 @@ export class ClassExec {
       : /** @type {ReadonlyArray<FunctionExec>} */ (
         this.#staticHelpers.functions);
 
-    this.#hasStaticMemberTypes =
-      this.#staticMethods.some((f) => f.hasStaticMemberTypes)
-      || staticHelperFns.some((f) => f.hasStaticMemberTypes);
-    this.#hasClassLevelTypes =
-      (this.#construct?.hasDynamicTypes ?? false)
-      || this.#methods.some((f) => f.hasDynamicTypes)
-      || helperFns.some((f) => f.hasDynamicTypes)
-      || this.#staticMethods.some((f) => f.hasDynamicTypes)
-      || staticHelperFns.some((f) => f.hasDynamicTypes);
+    this.#hasStaticMemberGuards =
+      this.#staticMethods.some((f) => f.hasStaticMemberGuards)
+      || staticHelperFns.some((f) => f.hasStaticMemberGuards);
+    this.#hasClassLevelGuards =
+      (this.#construct?.hasDynamicGuards ?? false)
+      || this.#methods.some((f) => f.hasDynamicGuards)
+      || helperFns.some((f) => f.hasDynamicGuards)
+      || this.#staticMethods.some((f) => f.hasDynamicGuards)
+      || staticHelperFns.some((f) => f.hasDynamicGuards);
 
     const varNames = (/** @type {ReadonlyArray<VarExec>} */ vs) =>
       Object.freeze(vs.filter((v) => !v.memberClass).map((v) => v.name));
@@ -371,13 +373,13 @@ export class ClassExec {
    */
   evaluateElseNull(frame) {
     try {
-      const { cls, captures, classTypes } = this.makeClass(frame);
+      const { cls, captures, classGuards } = this.makeClass(frame);
 
-      if (classTypes !== null) {
-        this.resolveClassTypes(captures, classTypes, frame.iotaFactory);
+      if (classGuards !== null) {
+        this.resolveClassGuards(captures, classGuards, frame.iotaFactory);
       }
 
-      const init = this.setUpClassSide(cls, captures, classTypes,
+      const init = this.setUpClassSide(cls, captures, classGuards,
         frame.iotaFactory);
 
       if (init !== null) {
@@ -397,9 +399,9 @@ export class ClassExec {
    * @param {ExecFrame} frame The enclosing activation frame, which must be of
    *   a vat.
    * @returns {{ cls: FabricUserClass, captures: Array<*>,
-   *   classTypes: ?ClassTypes }} The new class, its captured bindings, and its
-   *   per-class type holder (or `null` if all functions are untyped or use
-   *   only compile-time constants).
+   *   classGuards: ?ClassGuards }} The new class, its captured bindings, and
+   *   its per-class guard holder (or `null` if all functions are unguarded or
+   *   use only compile-time constants).
    */
   makeClass(frame) {
     const iotaFactory = frame.iotaFactory;
@@ -408,24 +410,24 @@ export class ClassExec {
       throw FlanArgError.mustBe('frame', 'a frame of a vat');
     }
 
-    const superclass = this.#superclassOf(frame);
-    const captures   = ExecFrame.capture(frame, this.#captureSpecs);
-    const classTypes = this.#makeClassTypes(captures, iotaFactory);
-    const self       = this;
+    const superclass  = this.#superclassOf(frame);
+    const captures    = ExecFrame.capture(frame, this.#captureSpecs);
+    const classGuards = this.#makeClassGuards(captures, iotaFactory);
+    const self        = this;
     /** @type {?FabricUserClass} */
-    let   cls        = null;
+    let   cls         = null;
 
     const construct = (
         /** @type {Array<BaseFabricValue>} */ args,
         /** @type {ReadonlyMap<string, BaseFabricValue>} */ keywords) =>
       self.#makeObject(/** @type {FabricUserClass} */ (cls), captures,
-        classTypes, iotaFactory, args, keywords);
+        classGuards, iotaFactory, args, keywords);
     const makeLevel = (/** @type {BaseFabricValue} */ obj) =>
       self.#makeLevel(/** @type {FabricUserClass} */ (cls), captures,
-        classTypes, iotaFactory, /** @type {FabricUserObject} */ (obj));
+        classGuards, iotaFactory, /** @type {FabricUserObject} */ (obj));
     const makeStaticLevel = (/** @type {BaseFabricValue} */ receiver) =>
       self.#makeStaticLevel(/** @type {FabricUserClass} */ (cls), captures,
-        classTypes, iotaFactory, /** @type {FabricUserClass} */ (receiver));
+        classGuards, iotaFactory, /** @type {FabricUserClass} */ (receiver));
 
     // The class's `iota`, then its metaclass's, each taking the next
     // sequence number.
@@ -455,21 +457,21 @@ export class ClassExec {
       captures[this.#selfCaptureSlot] = cls;
     }
 
-    return { cls, captures, classTypes };
+    return { cls, captures, classGuards };
   }
 
   /**
-   * Resolves all outer/run-scoped argument and result types on this class's
+   * Resolves all outer/run-scoped argument and result guards on this class's
    * constructor, methods, helper functions, static methods, and static helper
    * functions (in that fixed AST field order, each in declaration order) once
    * the class (or its run) has settled, before static initialization runs.
    *
    * @param {ReadonlyArray<*>} captures The class's captured bindings.
-   * @param {ClassTypes} classTypes The per-class type holder to populate.
+   * @param {ClassGuards} classGuards The per-class guard holder to populate.
    * @param {?IotaFactory} iotaFactory The vat's `iota` factory.
    */
-  resolveClassTypes(captures, classTypes, iotaFactory) {
-    if (classTypes.resolved) {
+  resolveClassGuards(captures, classGuards, iotaFactory) {
+    if (classGuards.resolved) {
       return;
     }
 
@@ -477,30 +479,30 @@ export class ClassExec {
       /** @type {Array<*>} */ (/** @type {*} */ (ExecFrame.EMPTY)),
       captures, iotaFactory);
 
-    if ((this.#construct !== null) && this.#construct.hasDynamicTypes) {
-      this.#construct.fillTypes(
-        /** @type {ResolvedTypes} */ (classTypes.construct), classFrame);
+    if ((this.#construct !== null) && this.#construct.hasDynamicGuards) {
+      this.#construct.fillGuards(
+        /** @type {ResolvedGuards} */ (classGuards.construct), classFrame);
     }
 
     for (let i = 0; i < this.#methods.length; i++) {
       const fn = this.#methods[i];
 
-      if (fn.hasDynamicTypes) {
-        fn.fillTypes(
-          /** @type {ResolvedTypes} */ (classTypes.methods[i]), classFrame);
+      if (fn.hasDynamicGuards) {
+        fn.fillGuards(
+          /** @type {ResolvedGuards} */ (classGuards.methods[i]), classFrame);
       }
     }
 
     if (this.#helpers !== null) {
-      const helperFns   = /** @type {ReadonlyArray<FunctionExec>} */ (
+      const helperFns    = /** @type {ReadonlyArray<FunctionExec>} */ (
         this.#helpers.functions);
-      const helperTypes = /** @type {Array<?ResolvedTypes>} */ (
-        classTypes.helpers);
+      const helperGuards = /** @type {Array<?ResolvedGuards>} */ (
+        classGuards.helpers);
 
       for (let i = 0; i < helperFns.length; i++) {
-        if (helperFns[i].hasDynamicTypes) {
-          helperFns[i].fillTypes(
-            /** @type {ResolvedTypes} */ (helperTypes[i]), classFrame);
+        if (helperFns[i].hasDynamicGuards) {
+          helperFns[i].fillGuards(
+            /** @type {ResolvedGuards} */ (helperGuards[i]), classFrame);
         }
       }
     }
@@ -508,23 +510,23 @@ export class ClassExec {
     for (let i = 0; i < this.#staticMethods.length; i++) {
       const fn = this.#staticMethods[i];
 
-      if (fn.hasDynamicTypes) {
-        fn.fillTypes(
-          /** @type {ResolvedTypes} */ (classTypes.staticMethods[i]),
+      if (fn.hasDynamicGuards) {
+        fn.fillGuards(
+          /** @type {ResolvedGuards} */ (classGuards.staticMethods[i]),
           classFrame);
       }
     }
 
     if (this.#staticHelpers !== null) {
-      const staticHelperFns   = /** @type {ReadonlyArray<FunctionExec>} */ (
+      const staticHelperFns    = /** @type {ReadonlyArray<FunctionExec>} */ (
         this.#staticHelpers.functions);
-      const staticHelperTypes = /** @type {Array<?ResolvedTypes>} */ (
-        classTypes.staticHelpers);
+      const staticHelperGuards = /** @type {Array<?ResolvedGuards>} */ (
+        classGuards.staticHelpers);
 
       for (let i = 0; i < staticHelperFns.length; i++) {
-        if (staticHelperFns[i].hasDynamicTypes) {
-          staticHelperFns[i].fillTypes(
-            /** @type {ResolvedTypes} */ (staticHelperTypes[i]), classFrame);
+        if (staticHelperFns[i].hasDynamicGuards) {
+          staticHelperFns[i].fillGuards(
+            /** @type {ResolvedGuards} */ (staticHelperGuards[i]), classFrame);
         }
       }
     }
@@ -532,34 +534,34 @@ export class ClassExec {
     // Clear `resolve` on every holder only once the whole class has resolved
     // cleanly, so any object or function that escaped before a failure still
     // re-evaluates and throws the proper error rather than reading `null`.
-    classTypes.resolved = true;
+    classGuards.resolved = true;
 
-    if (classTypes.construct !== null) {
-      classTypes.construct.resolve = null;
+    if (classGuards.construct !== null) {
+      classGuards.construct.resolve = null;
     }
 
-    for (const h of classTypes.methods) {
+    for (const h of classGuards.methods) {
       if (h !== null) {
         h.resolve = null;
       }
     }
 
-    if (classTypes.helpers !== null) {
-      for (const h of classTypes.helpers) {
+    if (classGuards.helpers !== null) {
+      for (const h of classGuards.helpers) {
         if (h !== null) {
           h.resolve = null;
         }
       }
     }
 
-    for (const h of classTypes.staticMethods) {
+    for (const h of classGuards.staticMethods) {
       if (h !== null) {
         h.resolve = null;
       }
     }
 
-    if (classTypes.staticHelpers !== null) {
-      for (const h of classTypes.staticHelpers) {
+    if (classGuards.staticHelpers !== null) {
+      for (const h of classGuards.staticHelpers) {
         if (h !== null) {
           h.resolve = null;
         }
@@ -574,15 +576,15 @@ export class ClassExec {
    *
    * @param {BaseFabricValue} value The class, as {@link #makeClass} made it.
    * @param {ReadonlyArray<*>} captures The class's captured bindings.
-   * @param {?ClassTypes} classTypes The class's resolved types, or `null`.
+   * @param {?ClassGuards} classGuards The class's resolved guards, or `null`.
    * @param {?IotaFactory} iotaFactory The vat's `iota` factory.
    * @returns {?() => void} What runs the static constructors, or `null`.
    */
-  setUpClassSide(value, captures, classTypes, iotaFactory) {
+  setUpClassSide(value, captures, classGuards, iotaFactory) {
     const cls    = /** @type {FabricUserClass} */ (value);
     const levels = ClassExec.#setUpParts(cls.metaclassObject,
       /** @type {FabricUserClass} */ (cls.metaclass), cls,
-      this.#makeStaticLevel(cls, captures, classTypes, iotaFactory, cls));
+      this.#makeStaticLevel(cls, captures, classGuards, iotaFactory, cls));
     const runs   = [...levels.values()]
       .map((p) => /** @type {StaticLevel} */ (/** @type {*} */ (p)).run)
       .filter((r) => r !== null);
@@ -606,23 +608,23 @@ export class ClassExec {
   }
 
   /**
-   * Allocates the per-class {@link ClassTypes} holder if this class has any
-   * dynamic argument or result types, or returns `null` otherwise. Every
+   * Allocates the per-class {@link ClassGuards} holder if this class has any
+   * dynamic argument or result guards, or returns `null` otherwise. Every
    * dynamic holder shares one on-demand `resolve` closure so a constructor,
    * method, or helper called early (for example, from a later sibling class's
-   * `extends` expression) resolves the class's types once before checking.
+   * `extends` expression) resolves the class's guards once before checking.
    *
    * @param {ReadonlyArray<*>} captures The class's captured bindings.
    * @param {?IotaFactory} iotaFactory The vat's `iota` factory.
-   * @returns {?ClassTypes} The holder, or `null`.
+   * @returns {?ClassGuards} The holder, or `null`.
    */
-  #makeClassTypes(captures, iotaFactory) {
-    if (!this.#hasClassLevelTypes) {
+  #makeClassGuards(captures, iotaFactory) {
+    if (!this.#hasClassLevelGuards) {
       return null;
     }
 
-    /** @type {ClassTypes} */
-    const classTypes = {
+    /** @type {ClassGuards} */
+    const classGuards = {
       construct:     null,
       methods:       [],
       helpers:       null,
@@ -631,34 +633,34 @@ export class ClassExec {
       resolved:      false
     };
     const resolveAll = () => {
-      this.resolveClassTypes(captures, classTypes, iotaFactory);
+      this.resolveClassGuards(captures, classGuards, iotaFactory);
     };
     const holderOf = (/** @type {FunctionExec} */ fn) => {
-      if (!fn.hasDynamicTypes) {
-        return fn.staticTypes;
+      if (!fn.hasDynamicGuards) {
+        return fn.staticGuards;
       }
 
-      const holder = fn.makeEmptyTypes();
+      const holder = fn.makeEmptyGuards();
 
       holder.resolve = resolveAll;
       return holder;
     };
 
-    classTypes.construct = (this.#construct === null)
+    classGuards.construct = (this.#construct === null)
       ? null
       : holderOf(this.#construct);
-    classTypes.methods = this.#methods.map(holderOf);
-    classTypes.helpers = (this.#helpers === null)
+    classGuards.methods = this.#methods.map(holderOf);
+    classGuards.helpers = (this.#helpers === null)
       ? null
       : /** @type {ReadonlyArray<FunctionExec>} */ (
         this.#helpers.functions).map(holderOf);
-    classTypes.staticMethods = this.#staticMethods.map(holderOf);
-    classTypes.staticHelpers = (this.#staticHelpers === null)
+    classGuards.staticMethods = this.#staticMethods.map(holderOf);
+    classGuards.staticHelpers = (this.#staticHelpers === null)
       ? null
       : /** @type {ReadonlyArray<FunctionExec>} */ (
         this.#staticHelpers.functions).map(holderOf);
 
-    return classTypes;
+    return classGuards;
   }
 
   /**
@@ -666,13 +668,13 @@ export class ClassExec {
    *
    * @param {FabricUserClass} cls This class.
    * @param {ReadonlyArray<*>} captures The class's captured bindings.
-   * @param {?ClassTypes} classTypes The class's resolved types, or `null`.
+   * @param {?ClassGuards} classGuards The class's resolved guards, or `null`.
    * @param {?IotaFactory} iotaFactory The vat's `iota` factory.
    * @param {FabricUserClass} receiver The class the part is of.
    * @returns {StaticLevel} The part.
    */
-  #makeStaticLevel(cls, captures, classTypes, iotaFactory, receiver) {
-    /** @type {Map<string, Cell|TypedCell>} */
+  #makeStaticLevel(cls, captures, classGuards, iotaFactory, receiver) {
+    /** @type {Map<string, Cell|GuardedCell>} */
     const slots   = new Map();
     /** @type {Map<string, *>} */
     const helpers = new Map();
@@ -700,31 +702,33 @@ export class ClassExec {
 
     for (const v of this.#staticVars) {
       // A static member class's slot is bound, and found as the static
-      // helpers are, but is no part of the class's state. A typed `let`
-      // static variable gets a deferred `TypedCell`.
-      const slot = v.typed ? TypedCell.deferred(v.opt) : new Cell(null, true);
+      // helpers are, but is no part of the class's state. A guarded `let`
+      // static variable gets a deferred `GuardedCell`.
+      const slot = v.guarded
+        ? GuardedCell.deferred(v.opt)
+        : new Cell(null, true);
 
       (v.memberClass ? helpers : slots).set(v.name, slot);
       locals[v.slot] = slot;
     }
 
-    let staticMethodTypes = classTypes?.staticMethods ?? null;
-    let staticHelperTypes = classTypes?.staticHelpers ?? null;
+    let staticMethodGuards = classGuards?.staticMethods ?? null;
+    let staticHelperGuards = classGuards?.staticHelpers ?? null;
 
-    if (this.#hasStaticMemberTypes) {
-      /** @type {Array<{ resolved: ResolvedTypes, argIndex: number }>} */
+    if (this.#hasStaticMemberGuards) {
+      /** @type {Array<{ resolved: ResolvedGuards, argIndex: number }>} */
       const targets = [];
 
-      staticMethodTypes = this.#staticMethods.map((fn, i) => {
-        const base = /** @type {ClassTypes} */ (classTypes).staticMethods[i];
+      staticMethodGuards = this.#staticMethods.map((fn, i) => {
+        const base = /** @type {ClassGuards} */ (classGuards).staticMethods[i];
 
-        if (!fn.hasStaticMemberTypes) {
+        if (!fn.hasStaticMemberGuards) {
           return base;
         }
 
-        const cloned = fn.cloneTypes(/** @type {ResolvedTypes} */ (base));
+        const cloned = fn.cloneGuards(/** @type {ResolvedGuards} */ (base));
 
-        for (const entry of fn.staticMemberTypeEntries()) {
+        for (const entry of fn.staticMemberGuardEntries()) {
           targets.push({ resolved: cloned, argIndex: entry.argIndex });
         }
 
@@ -735,17 +739,17 @@ export class ClassExec {
         const staticHelperFns = /** @type {ReadonlyArray<FunctionExec>} */ (
           this.#staticHelpers.functions);
 
-        staticHelperTypes = staticHelperFns.map((fn, i) => {
-          const base = /** @type {Array<?ResolvedTypes>} */ (
-            /** @type {ClassTypes} */ (classTypes).staticHelpers)[i];
+        staticHelperGuards = staticHelperFns.map((fn, i) => {
+          const base = /** @type {Array<?ResolvedGuards>} */ (
+            /** @type {ClassGuards} */ (classGuards).staticHelpers)[i];
 
-          if (!fn.hasStaticMemberTypes) {
+          if (!fn.hasStaticMemberGuards) {
             return base;
           }
 
-          const cloned = fn.cloneTypes(/** @type {ResolvedTypes} */ (base));
+          const cloned = fn.cloneGuards(/** @type {ResolvedGuards} */ (base));
 
-          for (const entry of fn.staticMemberTypeEntries()) {
+          for (const entry of fn.staticMemberGuardEntries()) {
             targets.push({ resolved: cloned, argIndex: entry.argIndex });
           }
 
@@ -753,13 +757,13 @@ export class ClassExec {
         });
       }
 
-      if (this.#staticTypesSlot >= 0) {
-        locals[this.#staticTypesSlot] = targets;
+      if (this.#staticGuardsSlot >= 0) {
+        locals[this.#staticGuardsSlot] = targets;
       }
     }
 
     if (this.#staticHelpers !== null) {
-      this.#staticHelpers.bind(frame, staticHelperTypes);
+      this.#staticHelpers.bind(frame, staticHelperGuards);
 
       const helperNames = this.#staticHelpers.names;
       const helperSlots = this.#staticHelpers.slots;
@@ -773,7 +777,7 @@ export class ClassExec {
       const m = this.#staticMethods[i];
 
       methods.set(/** @type {string} */ (m.name), m.makeFunction(frame, null,
-        (staticMethodTypes === null) ? undefined : staticMethodTypes[i]));
+        (staticMethodGuards === null) ? undefined : staticMethodGuards[i]));
     }
 
     const construct = this.#staticConstruct;
@@ -829,13 +833,13 @@ export class ClassExec {
    *
    * @param {FabricUserClass} cls The class.
    * @param {ReadonlyArray<*>} captures The class's captured bindings.
-   * @param {?ClassTypes} classTypes The class's resolved types, or `null`.
+   * @param {?ClassGuards} classGuards The class's resolved guards, or `null`.
    * @param {IotaFactory} iotaFactory The vat's `iota` factory.
    * @param {FabricUserObject} obj The object.
    * @returns {Level} The part.
    */
-  #makeLevel(cls, captures, classTypes, iotaFactory, obj) {
-    /** @type {Map<string, Cell|TypedCell>} */
+  #makeLevel(cls, captures, classGuards, iotaFactory, obj) {
+    /** @type {Map<string, Cell|GuardedCell>} */
     const slots  = new Map();
     const locals = new Array(this.#instanceFrameSize);
     const frame  = new ExecFrame(locals, captures, iotaFactory);
@@ -852,12 +856,14 @@ export class ClassExec {
     }
 
     for (const v of this.#vars) {
-      // Each untyped slot may hold `void` until assigned; the parser's checks
-      // keep a slot that may not from being read or left so. A typed `let`
-      // member gets a deferred `TypedCell` whose predicate is set when its
+      // Each unguarded slot may hold `void` until assigned; the parser's
+      // checks keep a slot that may not from being read or left so. A guarded
+      // `let` member gets a deferred `GuardedCell` whose guard is set when its
       // declaration runs. A member class's slot is bound, but is no part of
       // the object's state.
-      const slot = v.typed ? TypedCell.deferred(v.opt) : new Cell(null, true);
+      const slot = v.guarded
+        ? GuardedCell.deferred(v.opt)
+        : new Cell(null, true);
 
       if (!v.memberClass) {
         slots.set(v.name, slot);
@@ -867,7 +873,7 @@ export class ClassExec {
     }
 
     if (this.#helpers !== null) {
-      this.#helpers.bind(frame, classTypes?.helpers ?? null);
+      this.#helpers.bind(frame, classGuards?.helpers ?? null);
     }
 
     /** @type {Map<string, FabricFunction>} */
@@ -877,13 +883,13 @@ export class ClassExec {
       const m = this.#methods[i];
 
       methods.set(/** @type {string} */ (m.name), m.makeFunction(frame, null,
-        (classTypes === null) ? undefined : classTypes.methods[i]));
+        (classGuards === null) ? undefined : classGuards.methods[i]));
     }
 
     return {
       cls, slots, methods,
       run:   (args, keywords) =>
-        this.#runLevel(cls, frame, classTypes, obj, args, keywords),
+        this.#runLevel(cls, frame, classGuards, obj, args, keywords),
       check: () => this.#checkLevel(slots)
     };
   }
@@ -893,18 +899,18 @@ export class ClassExec {
    *
    * @param {FabricUserClass} cls The class.
    * @param {ExecFrame} frame The transient level frame of the class's part.
-   * @param {?ClassTypes} classTypes The class's resolved types, or `null`.
+   * @param {?ClassGuards} classGuards The class's resolved guards, or `null`.
    * @param {FabricUserObject} obj The object.
    * @param {Array<BaseFabricValue>} args The arguments.
    * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments.
    */
-  #runLevel(cls, frame, classTypes, obj, args, keywords) {
+  #runLevel(cls, frame, classGuards, obj, args, keywords) {
     const simple = this.#simple;
 
     if (simple === null) {
       /** @type {FunctionExec} */ (this.#construct).makeFunction(frame, null,
-        (classTypes === null) ? undefined : classTypes.construct)
+        (classGuards === null) ? undefined : classGuards.construct)
         .call(args, (keywords.size === 0) ? null : keywords);
       return;
     }
@@ -949,7 +955,7 @@ export class ClassExec {
    * Checks that a part of an object has each instance variable assigned,
    * once the object is made.
    *
-   * @param {ReadonlyMap<string, Cell|TypedCell>} slots The part's slots.
+   * @param {ReadonlyMap<string, Cell|GuardedCell>} slots The part's slots.
    */
   #checkLevel(slots) {
     for (const v of this.#vars) {
@@ -957,7 +963,7 @@ export class ClassExec {
         continue;
       }
 
-      const slot = /** @type {Cell|TypedCell} */ (slots.get(v.name));
+      const slot = /** @type {Cell|GuardedCell} */ (slots.get(v.name));
 
       if (!v.opt && (slot.value === null)) {
         // The parser's checks guarantee every slot is assigned.
@@ -972,14 +978,14 @@ export class ClassExec {
    *
    * @param {FabricUserClass} cls The class.
    * @param {ReadonlyArray<*>} captures The class's captured bindings.
-   * @param {?ClassTypes} classTypes The class's resolved types, or `null`.
+   * @param {?ClassGuards} classGuards The class's resolved guards, or `null`.
    * @param {IotaFactory} iotaFactory The vat's identities.
    * @param {Array<BaseFabricValue>} args The positional arguments of `new`.
    * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments of `new`.
    * @returns {FabricUserObject} The object.
    */
-  #makeObject(cls, captures, classTypes, iotaFactory, args, keywords) {
+  #makeObject(cls, captures, classGuards, iotaFactory, args, keywords) {
     // The object's `iota` is named after its class, which is what `debug`
     // writes of it: `#object(<class>)`.
     const obj     = new FabricUserObject(iotaFactory.makeIota(this.#iotaName),
@@ -988,7 +994,7 @@ export class ClassExec {
 
     if (classes.length === 1) {
       // No class of a class statement over this one: one part.
-      const level = this.#makeLevel(cls, captures, classTypes, iotaFactory,
+      const level = this.#makeLevel(cls, captures, classGuards, iotaFactory,
         obj);
 
       obj.setUp(level.slots, level.methods);
@@ -1000,7 +1006,7 @@ export class ClassExec {
 
     const levels = /** @type {Map<FabricUserClass, Level>} */ (
       ClassExec.#setUpParts(obj, cls, obj,
-        this.#makeLevel(cls, captures, classTypes, iotaFactory, obj)));
+        this.#makeLevel(cls, captures, classGuards, iotaFactory, obj)));
     const own    = /** @type {Level} */ (levels.get(cls));
 
     SuperConstruction.begin(obj, levels);

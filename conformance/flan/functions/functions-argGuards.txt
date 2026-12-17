@@ -1,11 +1,11 @@
 #
-# Argument type annotations: any declared argument (a placeholder included) may
-# be followed by `::` and a bare `name` naming a type predicate (any class, or
-# any value with `.assertAccepts()`). On each call, after arguments are bound
-# and before the body runs, each annotated argument is checked in declaration
-# order via `T.assertAccepts(value)`, skipping omitted optional arguments. Type
-# names resolve in the scope around the function, not among its own arguments
-# or a function expression's own name.
+# Argument guards: any declared argument (a placeholder included) may be
+# followed by `::` and a bare `name` naming a guard (any class, or any value
+# with `.assertAccepts()`). On each call, after arguments are bound and before
+# the body runs, each guarded argument is checked in declaration order via
+# `G.assertAccepts(value)`, skipping omitted optional arguments. Guard names
+# resolve in the scope around the function, not among its own arguments or a
+# function expression's own name.
 #
 # Style departure: a function expression is bound with `const` where an
 # expression form is what a case shows.
@@ -49,8 +49,8 @@ program:1:37-44: The value must be accepted by `Int`; got a value of class `Stri
 exit 1
 
 #
-# An explicit `?void` passed to a typed optional argument omits it, so its
-# type check is skipped.
+# An explicit `?void` passed to a guarded optional argument omits it, so its
+# guard check is skipped.
 #
 
 $ fvi --no-read --write-format=compact 'fn f(?x :: Int, k: ?y :: String) => [x ?? 0, y ?? "none"]; f(?void, k: ?void)'
@@ -67,22 +67,21 @@ $ fvi --no-read --write-format=compact 'fn f(x::Int, :y::String) => [x, y, x :==
 --
 
 #
-# Declaration order: the first failing annotated argument is checked first,
-# throwing `NotAccepted` with `{ predicate, className }`.
+# Declaration order: the first failing guarded argument is checked first,
+# throwing `NotAccepted` with `{ guard, className }`.
 #
 
 $ fvi --no-read --write-format=compact 'fn f(a :: Int, b :: String) => [a, b]; try { => f("no", 1) } catch (e) { => e.problem }; try { => f(1, 2) } catch (e) { => e.problem }'
-#core.problem.NotAccepted@1{className:@String,predicate:@Int}
-#core.problem.NotAccepted@1{className:@Int,predicate:@String}
+#core.problem.NotAccepted@1{className:@String,guard:@Int}
+#core.problem.NotAccepted@1{className:@Int,guard:@String}
 --
 
 #
-# User-defined type predicates: on rest, keyword rest, and positional
-# arguments. Errors thrown by a user predicate's `.assertAccepts()` pass
-# through unchanged.
+# User-defined guards: on rest, keyword rest, and positional arguments.
+# Errors thrown by a user guard's `.assertAccepts()` pass through unchanged.
 #
 
-predicates.flan:
+guards.flan:
 class IntArray {
   public assertAccepts(xs) {
     Int.assertAccepts(xs[0] ?? 0)
@@ -95,7 +94,7 @@ class SizedRecord {
     if (!rec[@size]?) {
       throw #core.problem.NotAccepted@1 {
         className: rec.class.name,
-        predicate: @SizedRecord
+        guard: @SizedRecord
       }
     }
   }
@@ -127,18 +126,18 @@ fn takeOdd(n :: odd) => n
 ]
 --
 
-$ fvi --no-read --write-format=compact --load-from=predicates.flan
-[3,#core.problem.NotAccepted@1{className:@String,predicate:@Int},5,#core.problem.NotAccepted@1{className:@Record,predicate:@SizedRecord},3,#test.Even@1(4)]
+$ fvi --no-read --write-format=compact --load-from=guards.flan
+[3,#core.problem.NotAccepted@1{className:@String,guard:@Int},5,#core.problem.NotAccepted@1{className:@Record,guard:@SizedRecord},3,#test.Even@1(4)]
 --
 
 #
-# Scope resolution: an argument type resolves in the scope around the function,
-# not among its own arguments or a function expression's own name; a function
-# statement's name is bound in the scope around it; a mutable outer binding is
-# read on each call; a forward class in a run is visible at call time.
+# Scope resolution: an argument guard resolves in the scope around the
+# function, not among its own arguments or a function expression's own name; a
+# function statement's name is bound in the scope around it; a mutable `let`
+# binding is rejected; a forward class in a run is visible once settled.
 #
 
-$ fvi --no-read --write-format=compact 'const T = Int; fn f(T, x :: T) => [T, x]; f("param", 42); f("param", "bad")'
+$ fvi --no-read --write-format=compact 'const G = Int; fn f(G, x :: G) => [G, x]; f("param", 42); f("param", "bad")'
 ["param",42]
 --
 stderr:
@@ -146,32 +145,32 @@ program:1:59-75: The value must be accepted by `Int`; got a value of class `Stri
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'const T = Int; const g = fn T(x :: T) => [T.name, x]; g(7); g("bad")'
-[@T,7]
+$ fvi --no-read --write-format=compact 'const G = Int; const g = fn G(x :: G) => [G.name, x]; g(7); g("bad")'
+[@G,7]
 --
 stderr:
 program:1:61-68: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'let T = Int; fn f(x :: T) => x; f(1); T = String; f("ok"); f(1)'
+$ fvi --no-read --write-format=compact 'let G = Int; fn f(x :: G) => x; f(1); G = String; f("ok"); f(1)'
 --
 stderr:
-program:1:24: Cannot use `T` as a type: it is a `let` variable.
+program:1:24: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 2
 
-$ fvi --no-read 'fn T(x :: T) => x; T(1)'
+$ fvi --no-read 'fn G(x :: G) => x; G(1)'
 --
 stderr:
-program:1:20-23: Cannot call `.assertAccepts()` on `T`: it has no such method.
+program:1:20-23: Cannot call `.assertAccepts()` on `G`: it has no such method.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'fn make() { let T = Int; fn f(x :: T) => x; T = String; => f }; const f = make(); f("ok"); f(1)'
+$ fvi --no-read --write-format=compact 'fn make() { let G = Int; fn f(x :: G) => x; G = String; => f }; const f = make(); f("ok"); f(1)'
 --
 stderr:
-program:1:36: Cannot use `T` as a type: it is a `let` variable.
+program:1:36: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 2
 
@@ -200,25 +199,25 @@ const b = Box.of(3)
 --
 
 $ fvi --no-read --write-format=compact --load-from=box.flan
-[3,7,#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int}]
+[3,7,#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int}]
 --
 
 #
-# An instance variable used as a constructor argument's type is an error:
+# An instance variable used as a constructor argument's guard is an error:
 # instance variables are not yet assigned when constructor arguments are
 # checked.
 #
 
-$ fvi --no-read 'class Bad { const T = Int; constructor(x :: T) {}; public get() => T }; new Bad(1)'
+$ fvi --no-read 'class Bad { const G = Int; constructor(x :: G) {}; public get() => G }; new Bad(1)'
 --
 stderr:
-program:1:45: Cannot use instance variable `T` before it is assigned.
+program:1:45: Cannot use instance variable `G` before it is assigned.
 --
 exit 2
 
 #
 # A class from another vat crosses as a forwarder and works as an argument
-# type via `.assertAccepts()`.
+# guard via `.assertAccepts()`.
 #
 
 remoteClass.flan:
@@ -234,13 +233,13 @@ $ flan --eval "$(cat remoteClass.flan)"
   7,
   #core.problem.NotAccepted@1 {
     className: @Int,
-    predicate: @Token
+    guard: @Token
   }
 ]
 --
 
 #
-# `#ident("...")` and contextual words (`from`) work as type names.
+# `#ident("...")` and contextual words (`from`) work as guard names.
 #
 
 $ fvi --no-read --write-format=compact 'const #ident("my int") = Int; const from = String; fn f(a :: #ident("my int"), b :: from) => [a, b]; f(1, "ok")'
@@ -248,20 +247,20 @@ $ fvi --no-read --write-format=compact 'const #ident("my int") = Int; const from
 --
 
 #
-# A non-predicate type reports missing `.assertAccepts()`.
+# A non-guard value reports missing `.assertAccepts()`.
 #
 
-$ fvi --no-read 'const NotAType = 42; fn f(x :: NotAType) => x; f(1)'
+$ fvi --no-read 'const NotAGuard = 42; fn f(x :: NotAGuard) => x; f(1)'
 --
 stderr:
-program:1:48-51: Cannot call `.assertAccepts()` on a value of class `Int`.
+program:1:50-53: Cannot call `.assertAccepts()` on a value of class `Int`.
 --
 exit 1
 
 #
-# AST representation: `Arg` keeps `type` as a `VarRef` (on placeholders too),
-# and `fval1:` ASTs execute and validate `type` (rejecting non-`VarRef` and
-# typed `catchArg`).
+# AST representation: `Arg` keeps `guard` as a `VarRef` (on placeholders too),
+# and `fval1:` ASTs execute and validate `guard` (rejecting non-`VarRef` and
+# guarded `catchArg`).
 #
 
 $ flan --debug-ast --eval '(fn (x :: Int, ?y :: String) => [x, y?])'
@@ -269,33 +268,33 @@ $ flan --debug-ast --eval '(fn (x :: Int, ?y :: String) => [x, y?])'
   body: #core.flan.ast.Function@1 {
     args: [
       #core.flan.ast.Arg@1 {
-        kind: @required,
-        name: @x,
-        span: {
-          length: 8,
-          start: 5
-        },
-        type: #core.flan.ast.VarRef@1 {
+        guard: #core.flan.ast.VarRef@1 {
           name: @Int,
           span: {
             length: 3,
             start: 10
           }
+        },
+        kind: @required,
+        name: @x,
+        span: {
+          length: 8,
+          start: 5
         }
       },
       #core.flan.ast.Arg@1 {
-        kind: @opt,
-        name: @y,
-        span: {
-          length: 12,
-          start: 15
-        },
-        type: #core.flan.ast.VarRef@1 {
+        guard: #core.flan.ast.VarRef@1 {
           name: @String,
           span: {
             length: 6,
             start: 21
           }
+        },
+        kind: @opt,
+        name: @y,
+        span: {
+          length: 12,
+          start: 15
         }
       }
     ],
@@ -369,50 +368,50 @@ $ flan --debug-ast --eval '(fn (x :: Int, ?y :: String) => [x, y?])'
 }
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.VarRef@1 { name: @x } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 7 }] } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.VarRef@1 { name: @x } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 7 }] } } }'
 7
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.VarRef@1 { name: @x } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: "no" }] } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, guard: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.VarRef@1 { name: @x } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: "no" }] } } }'
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, type: #core.flan.ast.Literal@1 { value: 1 } }], expr: #core.flan.ast.VarRef@1 { name: @x } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, guard: #core.flan.ast.Literal@1 { value: 1 } }], expr: #core.flan.ast.VarRef@1 { name: @x } } }'
 --
 stderr:
-program: At `body.args[0].type`: Expected a `VarRef`; got a `Literal`.
+program: At `body.args[0].guard`: Expected a `VarRef`; got a `Literal`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.Literal@1 { value: 1 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 7 }] } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, guard: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.Literal@1 { value: 1 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 7 }] } } }'
 1
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, type: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.Literal@1 { value: 1 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: "no" }] } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, guard: #core.flan.ast.VarRef@1 { name: @Int } }], expr: #core.flan.ast.Literal@1 { value: 1 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: "no" }] } } }'
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Try@1 { body: #core.flan.ast.Literal@1 { value: 1 }, catchArg: #core.flan.ast.Arg@1 { kind: @required, name: @e, type: #core.flan.ast.VarRef@1 { name: @Error } }, handler: #core.flan.ast.VarRef@1 { name: @e } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Try@1 { body: #core.flan.ast.Literal@1 { value: 1 }, catchArg: #core.flan.ast.Arg@1 { kind: @required, name: @e, guard: #core.flan.ast.VarRef@1 { name: @Error } }, handler: #core.flan.ast.VarRef@1 { name: @e } } }'
 --
 stderr:
-program: At `body.catchArg.type`: Expected no such field (a `catchArg` has no type); got a value of class `Pickle`.
+program: At `body.catchArg.guard`: Expected no such field (a `catchArg` has no guard); got a value of class `Pickle`.
 --
 exit 1
 
 #
-# Typed placeholders: every placeholder form takes `:: Name`, checking the
+# Guarded placeholders: every placeholder form takes `:: Name`, checking the
 # argument without binding it.
 #
 
 $ fvi --no-read --write-format=compact 'fn f(- :: Int) => @ok; f(1); try { => f("no") } catch (e) { => e.problem }; f("no")'
 @ok
-#core.problem.NotAccepted@1{className:@String,predicate:@Int}
+#core.problem.NotAccepted@1{className:@String,guard:@Int}
 --
 stderr:
 program:1:77-83: The value must be accepted by `Int`; got a value of class `String`.
@@ -440,7 +439,7 @@ exit 1
 
 $ fvi --no-read --write-format=compact 'fn f(k: - :: Int) => @ok; f(k: 1); try { => f(k: "no") } catch (e) { => e.problem }; f(k: "no")'
 @ok
-#core.problem.NotAccepted@1{className:@String,predicate:@Int}
+#core.problem.NotAccepted@1{className:@String,guard:@Int}
 --
 stderr:
 program:1:86-95: The value must be accepted by `Int`; got a value of class `String`.
@@ -467,8 +466,8 @@ program:1:79-87: The value must be accepted by `Int`; got a value of class `Reco
 exit 1
 
 #
-# Syntax errors: `catch`, compound types, namespace references, literals, and
-# missing types.
+# Syntax errors: `catch`, compound guards, namespace references, literals, and
+# missing guards.
 #
 
 $ fvi --no-read 'try { 1 } catch (e :: Error) { 2 }'

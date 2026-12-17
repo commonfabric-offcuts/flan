@@ -1044,16 +1044,16 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A type annotation whose name refers to a mutable `let` variable (block,
-   * top-level, instance, or static). Found when the program is prepared,
-   * before anything is evaluated.
+   * A guard whose name refers to a mutable `let` variable (block, top-level,
+   * instance, or static). Found when the program is prepared, before anything
+   * is evaluated.
    *
    * @param {string} reference The name as Flan writes it (an identifier or
    *   `#ident("...")`).
    * @returns {FlanRuntimeError} The error.
    */
-  static mutableType(reference) {
-    return FlanRuntimeError.ofProblem('MutableType', { reference });
+  static mutableGuard(reference) {
+    return FlanRuntimeError.ofProblem('MutableGuard', { reference });
   }
 
   /**
@@ -1083,7 +1083,7 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A function with a result type whose body produced `void`.
+   * A function with a result guard whose body produced `void`.
    *
    * @returns {FlanRuntimeError} The error.
    */
@@ -1532,16 +1532,16 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * An item which a type predicate (such as a class) does not accept, where
-   * it must: a call of the predicate's method `assertAccepts`.
+   * An item which a guard (such as a class) does not accept, where it must: a
+   * call of the guard's method `assertAccepts`.
    *
-   * @param {string} predicateName The predicate's name.
+   * @param {string} guardName The guard's name.
    * @param {string} className The name of the item's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static notAccepted(predicateName, className) {
+  static notAccepted(guardName, className) {
     return FlanRuntimeError.ofProblem('NotAccepted',
-      { predicate: predicateName, className });
+      { guard: guardName, className });
   }
 
   /**

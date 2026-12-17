@@ -32,8 +32,8 @@ other means. Before it is evaluated, the value is checked against the
   values (``At `body`: Cannot use namespace `<name>` as a value; ...``); a
   function's arguments in their order, no name or keyword twice, and a
   placeholder (an `Arg` with no `name`) with no `doc`; a `ClassVar` with
-  `memberClass: true` having no `type`; a `Function` whose
-  `resultType` is a `VoidType` having `resultOpt: true`, a `Block` body with
+  `memberClass: true` having no `guard`; a `Function` whose
+  `resultGuard` is a `VoidGuard` having `resultOpt: true`, a `Block` body with
   no `result` (either directly or inside its `break return` wrapper block),
   and no unshadowed use of `break return` other than a bare `break()` with no
   arguments; a `Try`'s `handler` or `finally`, and its `catchArg` (a
@@ -76,8 +76,8 @@ other means. Before it is evaluated, the value is checked against the
   in either.
 * The rules of [classes](../classes.md) hold of each `Class`: what its
   constructor and its static constructor assign and when (including how
-  [`ClassVar`](./ClassVarAst.md) `type` annotations pair with the initializer
-  phase and body of `instanceConstructor` and `staticConstructor`, see
+  [`ClassVar`](./ClassVarAst.md) `guard`s pair with the initializer phase and
+  body of `instanceConstructor` and `staticConstructor`, see
   [`Class`](./ClassAst.md)), what its
   static code and the rest of its code name of
   each other's, and its methods',

@@ -36,33 +36,33 @@ const errorOf = (text, errorClass = FlanRuntimeError) => {
   throw new Error('Did not throw.');
 };
 
-describe('construction-time evaluation of argument and result types', () => {
-  test('evaluates standalone function argument and result types on construction',
+describe('construction-time evaluation of argument and result guards', () => {
+  test('evaluates standalone function argument and result guards on construction',
     () => {
-      // Never-called function with a `void` arg type fails at construction.
-      const argSrc = 'const ?T = void\nunused const f = fn (x :: T) => x\n=> 1';
+      // Never-called function with a `void` arg guard fails at construction.
+      const argSrc = 'const ?G = void\nunused const f = fn (x :: G) => x\n=> 1';
       const argErr = errorOf(argSrc);
 
       expect(argErr.message).toMatch(/produces `void`/);
       expect(argErr.span).toEqual({
-        path: 'p', start: argSrc.indexOf(':: T') + 3, length: 1
+        path: 'p', start: argSrc.indexOf(':: G') + 3, length: 1
       });
 
-      // Never-called function with a `void` result type fails at construction
+      // Never-called function with a `void` result guard fails at construction
       // (before any call or throw inside its body).
       const resSrc =
-        'const ?T = void\n'
-        + 'const f = fn () :: T => throw #my.Boom@1 {}\n'
+        'const ?G = void\n'
+        + 'const f = fn () :: G => throw #my.Boom@1 {}\n'
         + '=> f()';
       const resErr = errorOf(resSrc);
 
       expect(resErr.message).toMatch(/produces `void`/);
       expect(resErr.span).toEqual({
-        path: 'p', start: resSrc.indexOf(':: T') + 3, length: 1
+        path: 'p', start: resSrc.indexOf(':: G') + 3, length: 1
       });
     });
 
-  test('evaluates function argument types in declaration order before result',
+  test('evaluates function argument guards in declaration order before result',
     () => {
       const orderSrc1 =
         'const ?A = void\nconst ?B = void\n'
@@ -93,7 +93,7 @@ describe('construction-time evaluation of argument and result types', () => {
       });
     });
 
-  test('evaluates closure types on each loop iteration', () => {
+  test('evaluates closure guards on each loop iteration', () => {
     const loopOk = runProgram(`
       let fns = []
       let i = 0
@@ -136,7 +136,7 @@ describe('construction-time evaluation of argument and result types', () => {
       .toBe('[1,@core.problem.VoidUsed@1]');
   });
 
-  test('rejects forward type references outside a run', () => {
+  test('rejects forward guard references outside a run', () => {
     for (const src of [
       'unused const f = fn (x :: T) => x\nunused const T = Int\n=> 1',
       'unused fn f(x :: T) => x\nunused const T = Int\n=> 1',
@@ -184,7 +184,7 @@ describe('construction-time evaluation of argument and result types', () => {
         '[7,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]');
     });
 
-  test('resolves run-level types in text order before static initialization',
+  test('resolves run-level guards in text order before static initialization',
     () => {
       const runOrder1 =
         'unused fn f(x :: Missing1) => x\n'
@@ -225,7 +225,7 @@ describe('construction-time evaluation of argument and result types', () => {
         .toBe('[@core.problem.UnboundVariable@1,0]');
     });
 
-  test('resolves run function types on demand when called early from extends',
+  test('resolves run function guards on demand when called early from extends',
     () => {
       // Naming an unsettled sibling throws `DefinitionNotEvaluated`.
       const earlyPendingSrc =
@@ -239,7 +239,7 @@ describe('construction-time evaluation of argument and result types', () => {
         path: 'p', start: earlyPendingSrc.indexOf(':: B') + 3, length: 1
       });
 
-      // Zero-arg function with a result type naming a pending class.
+      // Zero-arg function with a result guard naming a pending class.
       const earlyResSrc =
         'fn make() :: B => Object\n'
         + 'unused class A extends make() {}\n'
@@ -260,7 +260,7 @@ describe('construction-time evaluation of argument and result types', () => {
       `).string).toBe('A');
 
       // If `extends` catches `DefinitionNotEvaluated`, Pass 2 still settles
-      // `make`'s type once `B` is bound.
+      // `make`'s guard once `B` is bound.
       expect(runProgram(`
         fn make(unused x :: B) => Object
         unused class A extends (try { => make(1) } catch (unused e) { => Object }) {}
@@ -269,7 +269,7 @@ describe('construction-time evaluation of argument and result types', () => {
       `).value).toBe(true);
     });
 
-  test('resolves run class types on demand when called early from extends',
+  test('resolves run class guards on demand when called early from extends',
     () => {
       // Constructor called from a later sibling's `extends` (`e3`).
       expect(runProgram(`
@@ -300,7 +300,7 @@ describe('construction-time evaluation of argument and result types', () => {
         => 1
       `).value).toBe(1n);
 
-      // Method result type checked during a sibling's `extends` (`e5`).
+      // Method result guard checked during a sibling's `extends` (`e5`).
       const e5Tag = runProgram(`
         class K {}
         fn pick(unused x) => Object
@@ -348,7 +348,7 @@ describe('construction-time evaluation of argument and result types', () => {
       `).value).toBe(true);
     });
 
-  test('keeps unresolved types safe when a run throws after leaking a definition',
+  test('keeps unresolved guards safe when a run throws after leaking a definition',
     () => {
       // Pass 2 fails on `f(x :: T)` after `extends` leaked `f` (`c1`).
       const c1 = runProgram(`
@@ -369,7 +369,7 @@ describe('construction-time evaluation of argument and result types', () => {
         '[@core.problem.VoidUsed@1,[@core.problem.VoidUsed@1]]');
 
       // Pass 1 aborts inside `extends` after leaking `f`: calling `g` later
-      // resolves on demand cleanly (both valid and `void` types).
+      // resolves on demand cleanly (both valid and `void` guards).
       const pass1Abort = runProgram(`
         let g1 = null
         let g2 = null
@@ -481,9 +481,9 @@ describe('construction-time evaluation of argument and result types', () => {
         + '@core.problem.VoidUsed@1,@core.problem.VoidUsed@1]');
     });
 
-  test('resolves class expression self-types and fixed member type order',
+  test('resolves class expression self-guards and fixed member guard order',
     () => {
-      // Class expression naming itself in method and static method types.
+      // Class expression naming itself in method and static method guards.
       expect(runProgram(`
         const C = (class Self {
           public id(x :: Self) :: Self => x
@@ -533,61 +533,61 @@ describe('construction-time evaluation of argument and result types', () => {
       });
     });
 
-  test('rejects instance members and static members in instance method and helper types',
+  test('rejects instance members and static members in instance method and helper guards',
     () => {
       /** @type {ReadonlyArray<[string, RegExp]>} */
-      const badInstanceTypes = [
-        ['class C1 { const T = Int; public f(x :: T) :: T => x; public g() => T }\n=> C1',
-          /Cannot use instance variable `T` in a method's type\./],
-        ['const T = String\nclass C1o { const T = Int; public f(x :: T) => x; public g() => T }\n=> C1o',
-          /Cannot use instance variable `T` in a method's type\./],
-        ['class C2 { const T; constructor(T) {}; public f(x :: T) => x; public g() => T }\n=> C2',
-          /Cannot use instance variable `T` in a method's type\./],
+      const badInstanceGuards = [
+        ['class C1 { const G = Int; public f(x :: G) :: G => x; public g() => G }\n=> C1',
+          /Cannot use instance variable `G` in a method's guard\./],
+        ['const G = String\nclass C1o { const G = Int; public f(x :: G) => x; public g() => G }\n=> C1o',
+          /Cannot use instance variable `G` in a method's guard\./],
+        ['class C2 { const G; constructor(G) {}; public f(x :: G) => x; public g() => G }\n=> C2',
+          /Cannot use instance variable `G` in a method's guard\./],
         ['class C3 { class Inner {}; public id(x :: Inner) => x; public m() => Inner }\n=> C3',
-          /Cannot use member class `Inner` in a method's type\./],
+          /Cannot use member class `Inner` in a method's guard\./],
         ['class C3r { class Inner {}; public make() :: Inner => new Inner() }\n=> C3r',
-          /Cannot use member class `Inner` in a method's type\./],
-        ['class C7 { const T = Int; fn h(x :: T) :: T => x; public g() => [T, h(1)] }\n=> C7',
-          /Cannot use instance variable `T` in a helper function's type\./],
+          /Cannot use member class `Inner` in a method's guard\./],
+        ['class C7 { const G = Int; fn h(x :: G) :: G => x; public g() => [G, h(1)] }\n=> C7',
+          /Cannot use instance variable `G` in a helper function's guard\./],
         ['class C7m { class Inner {}; fn h(x :: Inner) => x; public g() => [Inner, h(new Inner())] }\n=> C7m',
-          /Cannot use member class `Inner` in a helper function's type\./],
+          /Cannot use member class `Inner` in a helper function's guard\./],
         ['class C7h { fn g() => 1; public f(x :: g) => [x, g()] }\n=> C7h',
-          /Cannot use helper function `g` in a method's type\./],
-        ['class C7l { let T = Int; public f(x :: T) => x; public g() => T }\n=> C7l',
-          /Cannot use instance variable `T` in a method's type\./],
-        ['class G1 { static const T = Int; public m(x :: T) => x }\n=> G1',
-          /Cannot use static variable `T` outside the class's static code\./]
+          /Cannot use helper function `g` in a method's guard\./],
+        ['class C7l { let G = Int; public f(x :: G) => x; public g() => G }\n=> C7l',
+          /Cannot use instance variable `G` in a method's guard\./],
+        ['class G1 { static const G = Int; public m(x :: G) => x }\n=> G1',
+          /Cannot use static variable `G` outside the class's static code\./]
       ];
 
-      for (const [src, pattern] of badInstanceTypes) {
+      for (const [src, pattern] of badInstanceGuards) {
         expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
         expect(() => FlanParser.parseProgram(src, 'p')).toThrow(pattern);
       }
     });
 
-  test('rejects static helper functions in static method and static helper types',
+  test('rejects static helper functions in static method and static helper guards',
     () => {
       /** @type {ReadonlyArray<[string, RegExp]>} */
-      const badStaticHelperTypes = [
+      const badStaticHelperGuards = [
         ['class B2 { static fn P(unused x) => true; static public take(x :: P) => x }\n=> B2',
-          /Cannot use static helper function `P` in a static method's type\./],
+          /Cannot use static helper function `P` in a static method's guard\./],
         ['class B2r { static fn P(unused x) => true; static public make() :: P => 1 }\n=> B2r',
-          /Cannot use static helper function `P` in a static method's type\./],
+          /Cannot use static helper function `P` in a static method's guard\./],
         ['class B3 { static const K = Int; static fn h(unused x) => true; static public take(x :: K) => x; static public take2(x :: h) => x }\n=> B3',
-          /Cannot use static helper function `h` in a static method's type\./],
+          /Cannot use static helper function `h` in a static method's guard\./],
         ['class B4 { static fn P(unused x) => true; static fn h(x :: P) => x; static public g() => h(1) }\n=> B4',
-          /Cannot use static helper function `P` in a static helper function's type\./],
+          /Cannot use static helper function `P` in a static helper function's guard\./],
         ['class B5 { static fn h(x :: h) => x; static public g() => h(1) }\n=> B5',
-          /Cannot use static helper function `h` in a static helper function's type\./]
+          /Cannot use static helper function `h` in a static helper function's guard\./]
       ];
 
-      for (const [src, pattern] of badStaticHelperTypes) {
+      for (const [src, pattern] of badStaticHelperGuards) {
         expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
         expect(() => FlanParser.parseProgram(src, 'p')).toThrow(pattern);
       }
     });
 
-  test('evaluates static-member types per class part before the static block',
+  test('evaluates static-member guards per class part before the static block',
     () => {
       // Static `const` and `static class` (with and without a static block,
       // and with subclass shadowing of `static const T`).
@@ -643,7 +643,7 @@ describe('construction-time evaluation of argument and result types', () => {
           + '@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,5,'
           + '1,"z",@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]');
 
-      // Static-member-scoped types evaluate AFTER all static initializers and
+      // Static-member-scoped guards evaluate AFTER all static initializers and
       // BEFORE the static block runs.
       const staticPhaseOrder = runProgram(`
         let log = []
@@ -668,24 +668,24 @@ describe('construction-time evaluation of argument and result types', () => {
         Fval1Stringifier.COMPACT)).toBe('[@core.problem.VoidUsed@1,[1,2]]');
 
       // A static `const` assigned only in the static block cannot be used as
-      // a static method or static helper type.
+      // a static method or static helper guard.
       for (const src of [
-        'class C { static const T; static { T = Int }; static public f(x :: T) => x }\n=> C',
-        'class C { static const T; static { T = Int }; static fn h() :: T => 1; static public g() => h() }\n=> C'
+        'class C { static const G; static { G = Int }; static public f(x :: G) => x }\n=> C',
+        'class C { static const G; static { G = Int }; static fn h() :: G => 1; static public g() => h() }\n=> C'
       ]) {
         expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
         expect(() => FlanParser.parseProgram(src, 'p'))
-          .toThrow(/Cannot use static variable `T` before it is assigned\./);
+          .toThrow(/Cannot use static variable `G` before it is assigned\./);
       }
 
-      // A `static let` used as a static method type is `MutableType`.
+      // A `static let` used as a static method guard is `MutableGuard`.
       const letErr = errorOf(
-        'class C { static let T = Int; static public f(x :: T) => [T, x] }\n=> C');
+        'class C { static let G = Int; static public f(x :: G) => [G, x] }\n=> C');
 
-      expect(letErr.problem?.name).toBe('MutableType');
+      expect(letErr.problem?.name).toBe('MutableGuard');
     });
 
-  test('evaluates member class method types as the member class is made',
+  test('evaluates member class method guards as the member class is made',
     () => {
       expect(runProgram(`
         class Outer {

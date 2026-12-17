@@ -16,8 +16,8 @@ The entries are grouped by topic: [values](#values-and-the-data-model),
 [functions and calls](#functions-and-calls), [errors](#errors),
 [classes and objects](#classes-and-objects),
 [imports, capabilities, and vats](#imports-capabilities-and-vats),
-[templates](#templates), and the [type notation](#type-notation) of this
-manual.
+[templates](#templates), and [guards and type
+notation](#guards-and-type-notation).
 
 ## Reasons that recur
 
@@ -872,22 +872,27 @@ double-quoted string is read.
 
 Defined in: [Templates](./templates.md).
 
-## Type notation
+## Guards and type notation
 
 TypeScript writes a type after a `:`, `index: number`. Flan and this manual
-write one after `::`, `index :: Int`. On function, method, and constructor
-arguments, and on `const` and `let` declarations, `::` followed by a
-type-predicate name is Flan syntax, checked on each call, declaration, or
-assignment; on function and method results, `::` followed by a type-predicate
-name (checked on each call) or `:: void` (enforced at parse time, with no
-runtime cost) is Flan syntax.
-Compound types (`|`, `[...Type]`, including `T | void`), field types, and
-`type` declarations remain the manual's notation.
+write a guard (or documentation type) after `::`, `index :: Int`. On function,
+method, and constructor arguments, on `const` and `let` declarations, and on
+`const` and `let` class members, `::` followed by a guard name is Flan syntax,
+checked on each call, declaration, or assignment; on function and method
+results, `::` followed by a guard name (checked on each call) or `:: void`
+(enforced at parse time, with no runtime cost) is Flan syntax. Compound forms
+(`|`, `[...Type]`, including `T | void`), field types, and `type` declarations
+remain the manual's notation; the manual keeps `type Name = ...` and the word
+"type" for that notation out of programmer familiarity and precedent with
+TypeScript, even as the syntax is meant to grow into Flan's guards.
 
-Why: `:` is taken. It separates a keyword from its argument and a record
-key from its value, `f(x, unit: @cm)`, so a type written with `:` would
-read as one of those.
+Why: `:` is taken. It separates a keyword from its argument and a record key
+from its value, `f(x, unit: @cm)`, so a guard written with `:` would read as
+one of those. And Flan calls its runtime-checked `::` annotations **guards**
+(after E) rather than types, because they are dynamic values checked through
+`.accepts()` / `.assertAccepts()` rather than a static type system.
 
-Defined in: [Argument types](./functions.md#argument-types),
-[Result types](./functions.md#result-types), and
+Defined in: [Argument guards](./functions.md#argument-guards),
+[Result guards](./functions.md#result-guards),
+[Guards](./declarations.md#guards), and
 [Documentation guidelines](../../development/documentation-guidelines.md#form).

@@ -648,38 +648,38 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A result type annotation on a class's constructor, which gives no value.
+   * A result guard on a class's constructor, which gives no value.
    *
    * @param {object} location Where the `::` is.
    * @returns {FlanSyntaxError} The error.
    */
-  static resultTypeOnConstructor(location) {
+  static resultGuardOnConstructor(location) {
     return new FlanSyntaxError(
-      'Cannot put a result type on a constructor.', location);
+      'Cannot put a result guard on a constructor.', location);
   }
 
   /**
    * A bare `return` (with no value) inside a function that declares a result
-   * type, which cannot produce `void`.
+   * guard, which cannot produce `void`.
    *
    * @param {object} location Where the `return` is.
    * @returns {FlanSyntaxError} The error.
    */
-  static bareReturnWithResultType(location) {
+  static bareReturnWithResultGuard(location) {
     return new FlanSyntaxError(
       'Cannot use `return` without a value in this function.', location);
   }
 
   /**
-   * A function with a result type whose block body has no `=>` result and no
+   * A function with a result guard whose block body has no `=>` result and no
    * `return` with a value (and does not plainly throw).
    *
    * @param {object} location Where the block's `{` is.
    * @returns {FlanSyntaxError} The error.
    */
-  static noResultWithResultType(location) {
+  static noResultWithResultGuard(location) {
     return new FlanSyntaxError(
-      'Cannot give a result type to a function whose body has no result.',
+      'Cannot give a result guard to a function whose body has no result.',
       location);
   }
 
@@ -708,29 +708,28 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * `:: void` written on an argument declaration, where only a type predicate
-   * name is allowed (`?` marks an optional argument).
+   * `:: void` written on an argument declaration, where only a guard name is
+   * allowed (`?` marks an optional argument).
    *
    * @param {object} location Where `void` is.
    * @returns {FlanSyntaxError} The error.
    */
-  static voidArgType(location) {
+  static voidArgGuard(location) {
     return new FlanSyntaxError(
-      'Cannot use `void` as an argument type: write `?` for an optional '
+      'Cannot use `void` as an argument guard: write `?` for an optional '
       + 'argument.',
       location);
   }
 
   /**
-   * `:: void` written on a declaration, where only a type predicate name is
-   * allowed.
+   * `:: void` written on a declaration, where only a guard name is allowed.
    *
    * @param {object} location Where `void` is.
    * @returns {FlanSyntaxError} The error.
    */
-  static voidDeclType(location) {
+  static voidDeclGuard(location) {
     return new FlanSyntaxError(
-      'Cannot use `void` as a declaration type.', location);
+      'Cannot use `void` as a declaration guard.', location);
   }
 
   /**
@@ -1573,8 +1572,8 @@ export class FlanSyntaxError extends FlanError {
    * `* returns:` in the doc comment of a function which the parse can tell
    * always produces `void`.
    *
-   * @param {'constructor'|'voidResultType'|'noResult'|'voidBody'} reason Why:
-   *   it is a constructor, its result type is `:: void`, its body is a block
+   * @param {'constructor'|'voidResultGuard'|'noResult'|'voidBody'} reason Why:
+   *   it is a constructor, its result guard is `:: void`, its body is a block
    *   with no result, or its body is `void`.
    * @param {object} location Where (`returns`).
    * @returns {FlanSyntaxError} The error.
@@ -1582,7 +1581,7 @@ export class FlanSyntaxError extends FlanError {
   static docSectionVoidReturns(reason, location) {
     const what = {
       constructor:    'a constructor',
-      voidResultType: 'a function whose result type is `:: void`',
+      voidResultGuard: 'a function whose result guard is `:: void`',
       noResult:       'a function whose body has no result',
       voidBody:       'a function whose body is `void`'
     }[reason];
@@ -2096,8 +2095,8 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A reference position that requires a `name` (such as an argument type
-   * annotation) given a reserved word.
+   * A reference position that requires a `name` (such as an argument guard)
+   * given a reserved word.
    *
    * @param {string} word The word.
    * @param {object} location Where it is.

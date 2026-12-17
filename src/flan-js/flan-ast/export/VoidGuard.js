@@ -5,21 +5,20 @@ import { AstPayload } from '#p/AstPayload';
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
 /**
- * A `VoidType`, per the manual's page on Flan AST types: the `:: void` result
- * type annotation on a `Function`, stating that the function always produces
- * `void` (a parse-time and AST-validation rule with no runtime check). It
- * stands only as a `Function`'s `resultType`. Make one with
- * {@link VoidType.of}.
+ * A `VoidGuard`, per the manual's page on Flan AST types: the `:: void` result
+ * guard on a `Function`, stating that the function always produces `void` (a
+ * parse-time and AST-validation rule with no runtime check). It stands only as
+ * a `Function`'s `resultGuard`. Make one with {@link VoidGuard.of}.
  *
- * As a value, it is the pickle `core.flan.ast.VoidType@1 { span? }` (see the
+ * As a value, it is the pickle `core.flan.ast.VoidGuard@1 { span? }` (see the
  * manual's page on Flan AST types).
  */
-export class VoidType extends FabricPickle {
+export class VoidGuard extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
   #span;
 
   /**
-   * Constructs an instance. Use {@link VoidType.of} rather than calling this
+   * Constructs an instance. Use {@link VoidGuard.of} rather than calling this
    * directly.
    *
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
@@ -27,7 +26,7 @@ export class VoidType extends FabricPickle {
   constructor(span = null) {
     const theSpan = AstPayload.spanOf(span);
 
-    super(VoidType.TAG, AstPayload.payload([], theSpan));
+    super(VoidGuard.TAG, AstPayload.payload([], theSpan));
 
     this.#span = theSpan;
   }
@@ -36,9 +35,9 @@ export class VoidType extends FabricPickle {
   // Instance members
   //
 
-  /** @returns {'voidType'} The kind of node this is. */
+  /** @returns {'voidGuard'} The kind of node this is. */
   get kind() {
-    return 'voidType';
+    return 'voidGuard';
   }
 
   /** @returns {?FlanSpan} The span, or `null` for none. */
@@ -51,16 +50,16 @@ export class VoidType extends FabricPickle {
   //
 
   /** @type {import('@this/data-model').FabricSymbol} The tag. */
-  static TAG = AstPayload.tag('VoidType');
+  static TAG = AstPayload.tag('VoidGuard');
 
   /**
    * Makes a pickle.
    *
    * @param {?FlanSpan} [span] The span, or `null` (the default) for none.
-   * @returns {VoidType} The instance.
+   * @returns {VoidGuard} The instance.
    */
   static of(span = null) {
-    return new VoidType(span);
+    return new VoidGuard(span);
   }
 
   static {

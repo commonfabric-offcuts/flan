@@ -87,9 +87,9 @@ export class AstWalk {
 
         for (let i = 0; i < node.vars.length; i++) {
           const v   = node.vars[i];
-          const got = ((v.type === null)
+          const got = ((v.guard === null)
             ? null
-            : walk(v.type, inner, 'vars', i, 'type'))
+            : walk(v.guard, inner, 'vars', i, 'guard'))
             ?? walk(v.expr, inner, 'vars', i, 'expr');
 
           if (got !== null) {
@@ -152,13 +152,13 @@ export class AstWalk {
           ...node.staticVars.map((/** @type {*} */ v) => v.name),
           ...node.staticFuncs.map((/** @type {*} */ f) => f.name)]);
 
-        const varTypes = (/** @type {ReadonlyArray<*>} */ vars,
+        const varGuards = (/** @type {ReadonlyArray<*>} */ vars,
             /** @type {string} */ field) => {
           for (let i = 0; i < vars.length; i++) {
-            const type = vars[i].type;
+            const guard = vars[i].guard;
 
-            if (type !== null) {
-              const hit = walk(type, inner, field, i, 'type');
+            if (guard !== null) {
+              const hit = walk(guard, inner, field, i, 'guard');
 
               if (hit !== null) {
                 return hit;
@@ -169,7 +169,7 @@ export class AstWalk {
           return null;
         };
 
-        const got = varTypes(node.instanceVars, 'instanceVars')
+        const got = varGuards(node.instanceVars, 'instanceVars')
           ?? walk(node.instanceConstructor, inner, 'instanceConstructor')
           ?? walkAll(node.instanceMethods, 'instanceMethods', inner)
           ?? walkAll(node.instanceFuncs, 'instanceFuncs', inner);
@@ -178,21 +178,21 @@ export class AstWalk {
           return got;
         }
 
-        return varTypes(node.staticVars, 'staticVars')
+        return varGuards(node.staticVars, 'staticVars')
           ?? walk(node.staticConstructor, inner, 'staticConstructor')
           ?? walkAll(node.staticMethods, 'staticMethods', inner)
           ?? walkAll(node.staticFuncs, 'staticFuncs', inner);
       }
 
       case 'function': {
-        // Each argument's type annotation and the result type resolve in the
-        // scope around the function, not among its declared arguments or a
-        // function expression's own name.
+        // Each argument's guard and the result guard resolve in the scope
+        // around the function, not among its declared arguments or a function
+        // expression's own name.
         for (let i = 0; i < node.args.length; i++) {
-          const type = node.args[i].type;
+          const guard = node.args[i].guard;
 
-          if (type !== null) {
-            const got = walk(type, shadow, 'args', i, 'type');
+          if (guard !== null) {
+            const got = walk(guard, shadow, 'args', i, 'guard');
 
             if (got !== null) {
               return got;
@@ -200,8 +200,8 @@ export class AstWalk {
           }
         }
 
-        if (node.resultType !== null) {
-          const got = walk(node.resultType, shadow, 'resultType');
+        if (node.resultGuard !== null) {
+          const got = walk(node.resultGuard, shadow, 'resultGuard');
 
           if (got !== null) {
             return got;
@@ -228,7 +228,7 @@ export class AstWalk {
       }
 
       case 'arg': {
-        return (node.type === null) ? null : walk(node.type, shadow, 'type');
+        return (node.guard === null) ? null : walk(node.guard, shadow, 'guard');
       }
 
       case 'if': {
@@ -244,7 +244,9 @@ export class AstWalk {
       }
 
       case 'varDef': {
-        return ((node.type === null) ? null : walk(node.type, shadow, 'type'))
+        return ((node.guard === null)
+          ? null
+          : walk(node.guard, shadow, 'guard'))
           ?? walk(node.expr, shadow, 'expr');
       }
 
@@ -293,7 +295,7 @@ export class AstWalk {
       case 'literal':
       case 'super':
       case 'varRef':
-      case 'voidType': {
+      case 'voidGuard': {
         return null;
       }
 

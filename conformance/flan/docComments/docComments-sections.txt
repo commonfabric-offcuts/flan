@@ -230,7 +230,7 @@ exit 1
 $ flan voidResult.flan
 --
 stderr:
-voidResult.flan:2:3: Cannot use `* returns:` in the doc comment of a function whose result type is `:: void`, which always produces `void`.
+voidResult.flan:2:3: Cannot use `* returns:` in the doc comment of a function whose result guard is `:: void`, which always produces `void`.
 --
 exit 1
 

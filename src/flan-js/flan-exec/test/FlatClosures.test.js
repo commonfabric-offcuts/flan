@@ -310,7 +310,7 @@ describe('flat closures', () => {
       mutable:      true,
       isLet:        false,
       opt:          false,
-      typed:        false,
+      guarded:      false,
       mayBePending: false,
       value:        null,
       promotables:  null

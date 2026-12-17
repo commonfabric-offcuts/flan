@@ -24,7 +24,7 @@ describe('the spans of a parse\'s bindings', () => {
       .toStrictEqual(['a', '?b', '...c', 'k: ?v', ':w', '...: r']);
   });
 
-  test('a typed argument\'s span includes its type, and the type\'s covers the name', () => {
+  test('a guarded argument\'s span includes its guard, and the guard\'s covers the name', () => {
     const source = 'fn (a :: Int, unused ?b :: String, ...c :: Any, k: ?v :: Int, :w :: Int, ...: r :: Rec) => [a, c, v, w, r]';
     const node   = /** @type {*} */ (FlanParser.parseExpression(source));
 
@@ -33,7 +33,7 @@ describe('the spans of a parse\'s bindings', () => {
         'a :: Int', '?b :: String', '...c :: Any', 'k: ?v :: Int',
         ':w :: Int', '...: r :: Rec'
       ]);
-    expect(node.args.map((/** @type {*} */ a) => textOf(source, a.type)))
+    expect(node.args.map((/** @type {*} */ a) => textOf(source, a.guard)))
       .toStrictEqual(['Int', 'String', 'Any', 'Int', 'Int', 'Rec']);
   });
 

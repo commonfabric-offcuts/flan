@@ -405,7 +405,7 @@ describe('the `* args:` and `* returns:` section of a function\'s doc comment', 
     expect(errorOf(() => program('---\n* returns: R.\n---\n'
       + 'unused fn f() :: void { 1 +* }\n=> 1')))
       .toBe('p:2:3: Cannot use `* returns:` in the doc comment of a function '
-        + 'whose result type is `:: void`, which always produces `void`.');
+        + 'whose result guard is `:: void`, which always produces `void`.');
     // The form of the section, before an error in the argument list.
     expect(errorOf(() => program('---\n* args: a\n---\n'
       + 'unused fn f(a,, b) => a\n=> 1')))
@@ -453,7 +453,7 @@ describe('the `* args:` and `* returns:` section of a function\'s doc comment', 
     ${'a line of `* returns:` short of two'} | ${fn('* returns: R,\n more.\n')}                                   | ${'p:5:1: A line of the text of `* returns:` must be indented by at least two spaces.'}
     ${'text after the section'}            | ${fn('* returns: R.\n\nMore.\n')}                                    | ${'p:6:1: Unexpected text after a doc comment\'s `* args:` or `* returns:` section, which ends the doc comment.'}
     ${'`* returns:`, no result'}           | ${fn('* returns: R.\n', 'unused fn f() {}')}                         | ${'p:4:3: Cannot use `* returns:` in the doc comment of a function whose body has no result, which always produces `void`.'}
-    ${'`* returns:`, `:: void`'}           | ${fn('* returns: R.\n', 'unused fn f() :: void { return }')}         | ${'p:4:3: Cannot use `* returns:` in the doc comment of a function whose result type is `:: void`, which always produces `void`.'}
+    ${'`* returns:`, `:: void`'}           | ${fn('* returns: R.\n', 'unused fn f() :: void { return }')}         | ${'p:4:3: Cannot use `* returns:` in the doc comment of a function whose result guard is `:: void`, which always produces `void`.'}
     ${'`* returns:`, a constructor'}       | ${ctor('  * returns: R.\n')}                                         | ${'p:3:5: Cannot use `* returns:` in the doc comment of a constructor, which always produces `void`.'}
     ${'an entry with no `:`'}              | ${fn('* args:\n  * a The a.\n')}                                     | ${'p:5:3: The entry of `a` in `* args:` must be written `* a: <text>`, with the name right after the `* ` and the `:` right after the name.'}
     ${'an entry with a space before `:`'}  | ${fn('* args:\n  * a : The a.\n')}                                   | ${'p:5:3: The entry of `a` in `* args:` must be written `* a: <text>`, with the name right after the `* ` and the `:` right after the name.'}

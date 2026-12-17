@@ -1,12 +1,11 @@
 #
-# Result type annotations: any function or method (except a constructor) may
-# write `:: Name` after its argument list and before its body, naming a type
-# predicate (any class, or any value with `.assertAccepts()`). Every normal
-# exit from the function (an `=>` body, a block's final `=>`, any `return x`,
-# or falling off the end) is checked once against the type predicate before
-# returning. A `void` result is an error (syntax error when certain at parse
-# time; runtime error otherwise). Type names resolve in the scope around the
-# function.
+# Result guards: any function or method (except a constructor) may write
+# `:: Name` after its argument list and before its body, naming a guard (any
+# class, or any value with `.assertAccepts()`). Every normal exit from the
+# function (an `=>` body, a block's final `=>`, any `return x`, or falling off
+# the end) is checked once against the guard before returning. A `void` result
+# is an error (syntax error when certain at parse time; runtime error
+# otherwise). Guard names resolve in the scope around the function.
 #
 # Style departure: a function expression is bound with `const` where an
 # expression form is what a case shows.
@@ -96,7 +95,7 @@ fn badNested(x) :: Int {
 --
 
 $ fvi --no-read --write-format=compact --load-from=returns.flan
-[100,2,-1,7,#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int}]
+[100,2,-1,7,#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int}]
 --
 
 #
@@ -154,12 +153,12 @@ const bad = new Bad()
 --
 
 $ fvi --no-read --write-format=compact --load-from=class-results.flan
-[3,5,7,10,9,#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int},#core.problem.NotAccepted@1{className:@String,predicate:@Int}]
+[3,5,7,10,9,#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int}]
 --
 
 #
 # `void` results at runtime: falling off the end, `=> ?x`, `return ?x`, and
-# `=> void` all fail with a runtime error located at the result type.
+# `=> void` all fail with a runtime error located at the result guard.
 #
 
 $ fvi --no-read 'fn f(x) :: Int { if (x) { return 1 } }; f(false)'
@@ -210,49 +209,49 @@ $ fvi --no-read --write-format=compact 'fn f(?x) :: Int => ?x; try { => f() } ca
 $ fvi --no-read 'fn f() :: Int {}'
 --
 stderr:
-program:1:15: Cannot give a result type to a function whose body has no result.
+program:1:15: Cannot give a result guard to a function whose body has no result.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: Int { unused const x = 1 }'
 --
 stderr:
-program:1:15: Cannot give a result type to a function whose body has no result.
+program:1:15: Cannot give a result guard to a function whose body has no result.
 --
 exit 2
 
 $ fvi --no-read 'fn f(c) :: Int { block b { if (c) { break b }; throw #test.X@1 {} } }'
 --
 stderr:
-program:1:16: Cannot give a result type to a function whose body has no result.
+program:1:16: Cannot give a result guard to a function whose body has no result.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: Int { while (true) { throw #test.X@1 {} } }'
 --
 stderr:
-program:1:15: Cannot give a result type to a function whose body has no result.
+program:1:15: Cannot give a result guard to a function whose body has no result.
 --
 exit 2
 
 $ fvi --no-read 'fn f(c) :: Int { if (c) { throw #test.X@1 {} } }'
 --
 stderr:
-program:1:16: Cannot give a result type to a function whose body has no result.
+program:1:16: Cannot give a result guard to a function whose body has no result.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: Int { try { throw #test.X@1 {} } catch { unused const x = 1 } }'
 --
 stderr:
-program:1:15: Cannot give a result type to a function whose body has no result.
+program:1:15: Cannot give a result guard to a function whose body has no result.
 --
 exit 2
 
 $ fvi --no-read 'fn f() :: Int { const g = fn () { throw #test.X@1 {} }; g() }'
 --
 stderr:
-program:1:15: Cannot give a result type to a function whose body has no result.
+program:1:15: Cannot give a result guard to a function whose body has no result.
 --
 exit 2
 
@@ -318,18 +317,18 @@ $ fvi --no-read --write-format=compact --load-from=once.flan
 --
 
 #
-# A locally captured `let` variable cannot be used as a result type.
+# A locally captured `let` variable cannot be used as a result guard.
 #
 
-$ fvi --no-read --write-format=compact 'fn mk(T0) { let T = T0; const f = fn (x) :: T => x; T = String; => f }; const f = mk(Int); f("ok")'
+$ fvi --no-read --write-format=compact 'fn mk(G0) { let G = G0; const f = fn (x) :: G => x; G = String; => f }; const f = mk(Int); f("ok")'
 --
 stderr:
-program:1:45: Cannot use `T` as a type: it is a `let` variable.
+program:1:45: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 2
 
 #
-# A nested untyped function may use bare `return`.
+# A nested unguarded function may use bare `return`.
 #
 
 $ fvi --no-read --write-format=compact 'fn outer() :: Int { fn inner() { return }; inner(); => 1 }; outer()'
@@ -337,29 +336,29 @@ $ fvi --no-read --write-format=compact 'fn outer() :: Int { fn inner() { return 
 --
 
 #
-# A constructor cannot have a result type.
+# A constructor cannot have a result guard.
 #
 
 $ fvi --no-read 'class C { constructor() :: Int {} }'
 --
 stderr:
-program:1:25: Cannot put a result type on a constructor.
+program:1:25: Cannot put a result guard on a constructor.
 --
 exit 2
 
 #
-# User-defined type predicates: errors pass through unchanged; stack includes
-# the function's frame at the result type annotation.
+# User-defined guards: errors pass through unchanged; stack includes the
+# function's frame at the result guard.
 #
 
-predicates.flan:
+guards.flan:
 class Positive {
   public assertAccepts(x) {
     Int.assertAccepts(x)
     if (x <= 0) {
       throw #core.problem.NotAccepted@1 {
         className: x.class.name,
-        predicate: @Positive
+        guard: @Positive
       }
     }
   }
@@ -387,22 +386,22 @@ fn makeOdd(n) :: odd => n
 ]
 --
 
-$ fvi --no-read --write-format=compact --load-from=predicates.flan
-[3,#core.problem.NotAccepted@1{className:@Int,predicate:@Positive},5,[#test.Even@1(4),@makeOdd]]
+$ fvi --no-read --write-format=compact --load-from=guards.flan
+[3,#core.problem.NotAccepted@1{className:@Int,guard:@Positive},5,[#test.Even@1(4),@makeOdd]]
 --
 
 #
-# Non-predicate and `void` predicate errors report at the result type.
+# Non-guard and `void` guard errors report at the result guard.
 #
 
-$ fvi --no-read 'const NotAType = 42; fn f() :: NotAType => 1; f()'
+$ fvi --no-read 'const NotAGuard = 42; fn f() :: NotAGuard => 1; f()'
 --
 stderr:
-program:1:32-39: Cannot call `.assertAccepts()` on a value of class `Int`.
+program:1:33-41: Cannot call `.assertAccepts()` on a value of class `Int`.
 --
 exit 1
 
-$ fvi --no-read 'const ?T = void; fn f() :: T => 1; f()'
+$ fvi --no-read 'const ?G = void; fn f() :: G => 1; f()'
 --
 stderr:
 program:1:28: Cannot use an expression which produces `void` as the receiver of a method call.
@@ -416,25 +415,25 @@ exit 1
 # a run are visible).
 #
 
-$ fvi --no-read --write-format=compact 'const T = Int; fn f(T) :: T => T.length; f("abc")'
+$ fvi --no-read --write-format=compact 'const G = Int; fn f(G) :: G => G.length; f("abc")'
 3
 --
 
-$ fvi --no-read --write-format=compact 'const T = Int; const g = fn T() :: T => T.name.string.length; g()'
+$ fvi --no-read --write-format=compact 'const G = Int; const g = fn G() :: G => G.name.string.length; g()'
 1
 --
 
-$ fvi --no-read 'fn T() :: T => 1; T()'
+$ fvi --no-read 'fn G() :: G => 1; G()'
 --
 stderr:
-program:1:11: Cannot call `.assertAccepts()` on `T`: it has no such method.
+program:1:11: Cannot call `.assertAccepts()` on `G`: it has no such method.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'let T = Int; fn f(x) :: T => x; f(1); T = String; f("ok"); f(1)'
+$ fvi --no-read --write-format=compact 'let G = Int; fn f(x) :: G => x; f(1); G = String; f("ok"); f(1)'
 --
 stderr:
-program:1:25: Cannot use `T` as a type: it is a `let` variable.
+program:1:25: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 2
 
@@ -443,8 +442,8 @@ $ fvi --no-read --write-format=compact 'const #ident("my int") = Int; const from
 --
 
 #
-# AST representation: `Function` keeps `resultType` as a `VarRef`, and `fval1:`
-# ASTs execute and validate `resultType` (rejecting non-`VarRef` and typed
+# AST representation: `Function` keeps `resultGuard` as a `VarRef`, and `fval1:`
+# ASTs execute and validate `resultGuard` (rejecting non-`VarRef` and guarded
 # constructors).
 #
 
@@ -453,18 +452,18 @@ $ flan --debug-ast --eval '(fn (x :: Int) :: String => x.toString())'
   body: #core.flan.ast.Function@1 {
     args: [
       #core.flan.ast.Arg@1 {
-        kind: @required,
-        name: @x,
-        span: {
-          length: 8,
-          start: 5
-        },
-        type: #core.flan.ast.VarRef@1 {
+        guard: #core.flan.ast.VarRef@1 {
           name: @Int,
           span: {
             length: 3,
             start: 10
           }
+        },
+        kind: @required,
+        name: @x,
+        span: {
+          length: 8,
+          start: 5
         }
       }
     ],
@@ -485,7 +484,7 @@ $ flan --debug-ast --eval '(fn (x :: Int) :: String => x.toString())'
         }
       }
     },
-    resultType: #core.flan.ast.VarRef@1 {
+    resultGuard: #core.flan.ast.VarRef@1 {
       name: @String,
       span: {
         length: 6,
@@ -520,48 +519,48 @@ $ flan --debug-ast --eval '(fn (x :: Int) :: String => x.toString())'
 }
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 7 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: 7 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }'
 7
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: "no" } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Literal@1 { value: "no" } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }'
 --
 stderr:
 The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Block@1 { statements: [] } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Block@1 { statements: [] } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }'
 --
 stderr:
 Cannot return `void` from this function.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.Literal@1 { value: 1 }, expr: #core.flan.ast.Literal@1 { value: 1 } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.Literal@1 { value: 1 }, expr: #core.flan.ast.Literal@1 { value: 1 } } }'
 --
 stderr:
-program: At `body.resultType`: Expected a `VarRef` or a `VoidType`; got a `Literal`.
+program: At `body.resultGuard`: Expected a `VarRef` or a `VoidGuard`; got a `Literal`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Block@1 { statements: [] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Block@1 { statements: [] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } } } }'
 --
 stderr:
-program: At `body.instanceConstructor.resultType`: Expected no such field (a constructor has no result type); got a value of class `Pickle`.
+program: At `body.instanceConstructor.resultGuard`: Expected no such field (a constructor has no result guard); got a value of class `Pickle`.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], resultType: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Block@1 { statements: [] } } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } }, staticConstructor: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VarRef@1 { name: @Int }, expr: #core.flan.ast.Block@1 { statements: [] } } } }'
 --
 stderr:
-program: At `body.staticConstructor.resultType`: Expected no such field (a static constructor has no result type); got a value of class `Pickle`.
+program: At `body.staticConstructor.resultGuard`: Expected no such field (a static constructor has no result guard); got a value of class `Pickle`.
 --
 exit 1
 
 #
-# Syntax errors: compound types, namespace references, literals, reserved
-# words, and missing types.
+# Syntax errors: compound guards, namespace references, literals, reserved
+# words, and missing guards.
 #
 
 $ fvi --no-read 'fn f() :: Int | String => 1'

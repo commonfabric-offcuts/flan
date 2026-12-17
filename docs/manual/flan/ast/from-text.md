@@ -110,7 +110,7 @@ shape is known as written has it, and a call written
 * <code>const <i>name</i> = <i>expression</i></code> is a `VarDef`, and
   <code>let <i>name</i> = <i>expression</i></code> one with `mutable`; either
   may carry <code>:: <i>name</i></code> after the name, becoming the
-  `VarDef`'s `type` (a `VarRef`), and `?` before the name gives it `opt`.
+  `VarDef`'s `guard` (a `VarRef`), and `?` before the name gives it `opt`.
   <code>let ?<i>name</i></code> alone (with or without
   <code>:: <i>name</i></code>) is a mutable, optional `VarDef` whose `expr`
   is the empty `Block` (what `void` is).
@@ -120,9 +120,9 @@ shape is known as written has it, and a call written
   <code>:: <i>name</i></code> or `:: void` before the body) is a `Function`,
   its `name` the name if there is one, its `args` the declared arguments in
   order (`?` marking the `opt` ones, `...` the `rest` one, and <code>::
-  <i>name</i></code> as the `Arg`'s `type`, a `VarRef`), its `resultType` the
-  result type's `VarRef` or `VoidType` if there is one, and its `expr` the
-  block; with <code>=> <i>expression</i></code> in place of the block (not
+  <i>name</i></code> as the `Arg`'s `guard`, a `VarRef`), its `resultGuard`
+  the result guard's `VarRef` or `VoidGuard` if there is one, and its `expr`
+  the block; with <code>=> <i>expression</i></code> in place of the block (not
   allowed with `:: void`), its `expr` is the expression. If the body uses `return` (not counting the bodies of
   functions inside it), the `expr` is instead a `Block` whose `breaker` is
   `break return`, with no statements, and whose `result` is the block or
@@ -135,8 +135,8 @@ shape is known as written has it, and a call written
   a function statement is (or, where an operand is wanted, and for a class
   with no name, in expression position, as a function expression is, with
   no `name` for an anonymous class), with `final` for `final class`: its
-  `instanceVars` its `const` and `let` members (each `const`'s `:: <name>`
-  giving `type`, a `VarRef`), and a slot (with
+  `instanceVars` its `const` and `let` members (each `:: <name>` giving
+  `guard`, a `VarRef`), and a slot (with
   `memberClass`) for each of its `class` members, in order, each `?` giving
   `opt`; its `instanceMethods` the `Function`s of its `public` members, each
   made as <code>fn <i>name</i>(...)</code>'s is; and its `instanceFuncs` those
@@ -165,8 +165,8 @@ shape is known as written has it, and a call written
   variable is renamed, and that `Block`'s `statements` begin with a `VarSet`
   of the variable, from a `VarRef` of the new name (with `opt` for an
   optional argument), in the order of the argument declarations; a keyword
-  argument keeps its keyword, as `key`, and an argument with a type annotation
-  keeps its `type`. With no `constructor`, its `args`
+  argument keeps its keyword, as `key`, and an argument with a guard keeps its
+  `guard`. With no `constructor`, its `args`
   are a rest argument and a keyword rest argument, and its `expr` (after the
   initializers' `VarSet`s, as above) is a `Block` whose one statement is the
   `SuperConstruct` with references to those as its `args` and `keywords`: it

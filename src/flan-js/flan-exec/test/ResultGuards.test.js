@@ -5,7 +5,7 @@ import {
 } from '@this/error';
 import {
   Block, Class, FlanAst, FreeVariables, Function as FunctionNode, Import,
-  Literal, Program, VarRef, VoidType
+  Literal, Program, VarRef, VoidGuard
 } from '@this/flan-ast';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -43,7 +43,7 @@ const errorOf = (text, errorClass = FlanRuntimeError) => {
   throw new Error('Did not throw.');
 };
 
-describe('result type annotations', () => {
+describe('result guards', () => {
   test('checks function statements, function expressions, `=>`, and block bodies', () => {
     const result = runProgram(`
       fn add(a :: Int, b :: Int) :: Int => a + b
@@ -188,7 +188,7 @@ describe('result type annotations', () => {
       'The value must be accepted by `Int`; got a value of class `String`.');
   });
 
-  test('locates runtime failures at the result type annotation inside the function', () => {
+  test('locates runtime failures at the result guard inside the function', () => {
     const src = 'fn f(x) :: Int => x\n=> f("bad")';
     const err = errorOf(src);
 
@@ -203,7 +203,7 @@ describe('result type annotations', () => {
     `);
 
     expect(Fval1Stringifier.stringify(caught, Fval1Stringifier.COMPACT)).toBe(
-      '[#core.problem.NotAccepted@1{className:@String,predicate:@Int},2,@f]');
+      '[#core.problem.NotAccepted@1{className:@String,guard:@Int},2,@f]');
   });
 
   test('rejects `void` results at runtime', () => {
@@ -220,13 +220,13 @@ describe('result type annotations', () => {
     expect(errorOf('fn f() :: Int { => ?void }\n=> f()').catalogMessage)
       .toBe(voidMsg);
 
-    // Untyped `=> void` still uses `VoidUsed` wording.
+    // Unguarded `=> void` still uses `VoidUsed` wording.
     expect(errorOf('fn f() => void\n=> f()').catalogMessage).toBe(
       'Cannot use an expression which produces `void` as the result of this '
       + 'function.');
 
     // Problem is `core.problem.VoidResult@1 {}` and location is the result
-    // type annotation.
+    // guard.
     const err = errorOf('fn f(?x) :: Int => ?x\n=> f()');
 
     expect(err.span).toStrictEqual({ path: 'p', start: 12, length: 3 });
@@ -241,7 +241,7 @@ describe('result type annotations', () => {
   });
 
   test('rejects parse-time `void` bodies and bare `return`, allowing only definite throws', () => {
-    const noResultMsg = 'Cannot give a result type to a function whose body '
+    const noResultMsg = 'Cannot give a result guard to a function whose body '
       + 'has no result.';
 
     expect(() => FlanParser.parseProgram(
@@ -341,12 +341,12 @@ describe('result type annotations', () => {
       .toBe('[1,2,13,10,@escaped,[1,2,13,10]]');
   });
 
-  test('rejects a locally captured `let` binding as a result type', () => {
+  test('rejects a locally captured `let` binding as a result guard', () => {
     const err = errorOf(`
-      fn mk(T0) {
-        let T = T0
-        const f = fn (x) :: T => x
-        T = String
+      fn mk(G0) {
+        let G = G0
+        const f = fn (x) :: G => x
+        G = String
         => f
       }
       const f = mk(Int)
@@ -354,16 +354,17 @@ describe('result type annotations', () => {
     `);
 
     expect(err.catalogMessage)
-      .toBe('Cannot use `T` as a type: it is a `let` variable.');
-    expect(err.problem?.name).toBe('MutableType');
+      .toBe('Cannot use `G` as a guard: it is a `let` variable.');
+    expect(err.problem?.name).toBe('MutableGuard');
   });
 
-  test('falls back to `expr` span uniformly when `resultType` is unspanned', () => {
+  test('falls back to `expr` span uniformly when `resultGuard` is unspanned', () => {
     const exprSpan = { path: 'p', start: 10, length: 4 };
     const vat      = new Vat(ImportSources.CORE);
 
-    // Directly build a `Program` calling a function with unspanned `resultType`
-    // and spanned `expr`, checking both `NotAccepted` and `void` spans.
+    // Directly build a `Program` calling a function with unspanned
+    // `resultGuard` and spanned `expr`, checking both `NotAccepted` and `void`
+    // spans.
     const checkSpan = (expr) => {
       const fn   = FunctionNode.of('f', [], expr, null, null, true, false,
         VarRef.of('Int'));
@@ -396,20 +397,20 @@ describe('result type annotations', () => {
     expect(voidErr.span).toStrictEqual(exprSpan);
   });
 
-  test('rejects a top-level program whose `Function` has a `resultType`', () => {
-    const vat    = new Vat(ImportSources.CORE);
-    const parsed = FlanParser.parseTopLevelProgram('1', 'p');
-    const func   = /** @type {FunctionNode} */ (parsed.body);
-    const typed  = Program.of([], FunctionNode.of(null, func.args, func.expr,
+  test('rejects a top-level program whose `Function` has a `resultGuard`', () => {
+    const vat     = new Vat(ImportSources.CORE);
+    const parsed  = FlanParser.parseTopLevelProgram('1', 'p');
+    const func    = /** @type {FunctionNode} */ (parsed.body);
+    const guarded = Program.of([], FunctionNode.of(null, func.args, func.expr,
       null, null, true, false, VarRef.of('Int')));
 
-    expect(() => vat.prepareTopLevelProgram(typed)).toThrow(FlanArgError);
+    expect(() => vat.prepareTopLevelProgram(guarded)).toThrow(FlanArgError);
   });
 
-  test('rejects a result type on a constructor', () => {
+  test('rejects a result guard on a constructor', () => {
     expect(() => FlanParser.parseProgram(
       'class C { constructor() :: Int {} }'
-    )).toThrow('Cannot put a result type on a constructor.');
+    )).toThrow('Cannot put a result guard on a constructor.');
 
     const badCtor = FunctionNode.of(null, [], Block.of([], null), null, null,
       true, false, VarRef.of('Int'));
@@ -425,11 +426,11 @@ describe('result type annotations', () => {
       .toThrow(FlanArgError);
   });
 
-  test('resolves result type names in the scope around the function', () => {
+  test('resolves result guard names in the scope around the function', () => {
     // Shadowed by an argument name.
     const argShadow = runProgram(`
-      const T = Int
-      fn f(T) :: T => T.length
+      const G = Int
+      fn f(G) :: G => G.length
       => f("abc")
     `);
 
@@ -437,16 +438,16 @@ describe('result type annotations', () => {
 
     // Shadowed by a function expression's own name.
     const exprShadow = runProgram(`
-      const T = Int
-      const g = fn T() :: T => T.name.string.length
+      const G = Int
+      const g = fn G() :: G => G.name.string.length
       => g()
     `);
 
     expect(exprShadow.value).toBe(1n);
 
     // Function statement's own name IS in the outer scope.
-    expect(errorOf('fn T() :: T => 1\n=> T()').catalogMessage).toBe(
-      'Cannot call `.assertAccepts()` on `T`: it has no such method.');
+    expect(errorOf('fn G() :: G => 1\n=> G()').catalogMessage).toBe(
+      'Cannot call `.assertAccepts()` on `G`: it has no such method.');
 
     // Forward class reference works; mutable outer `let` is rejected.
     const forward = runProgram(`
@@ -462,19 +463,19 @@ describe('result type annotations', () => {
     expect(Fval1Stringifier.stringify(forward, Fval1Stringifier.COMPACT))
       .toBe('9');
 
-    expect(errorOf('let T = Int\nfn f(x) :: T => x\n=> f(1)').catalogMessage)
-      .toBe('Cannot use `T` as a type: it is a `let` variable.');
+    expect(errorOf('let G = Int\nfn f(x) :: G => x\n=> f(1)').catalogMessage)
+      .toBe('Cannot use `G` as a guard: it is a `let` variable.');
 
-    // Instance variable referenced in a static method's result type is caught.
+    // Instance variable referenced in a static method's result guard is caught.
     expect(() => FlanParser.parseProgram(`
       class Bad {
-        const T = Int
-        static public m() :: T => 1
+        const G = Int
+        static public m() :: G => 1
       }
     `)).toThrow(FlanSyntaxError);
   });
 
-  test('works with user-defined predicates and reports non-predicate / void predicates', () => {
+  test('works with user-defined guards and reports non-guard / void guards', () => {
     const custom = runProgram(`
       class Positive {
         public assertAccepts(x) {
@@ -503,7 +504,7 @@ describe('result type annotations', () => {
         + 'of a method call.');
   });
 
-  test('preserves `resultType` across FVAL1 round-trip, docs, `unused`, and AST analyses', () => {
+  test('preserves `resultGuard` across FVAL1 round-trip, docs, `unused`, and AST analyses', () => {
     const ast = FlanParser.parseProgram(
       '---\nDoc.\n---\nfn f(x :: Int) :: Int => x\n=> f(1)',
       'p', { docs: true });
@@ -512,32 +513,32 @@ describe('result type annotations', () => {
 
     expect(round.equals(ast)).toBe(true);
 
-    // `unused` on a function statement preserves `resultType`.
+    // `unused` on a function statement preserves `resultGuard`.
     const unusedAst = FlanParser.parseProgram(
       'unused fn f() :: Int => 1\n=> 2');
     const body      = /** @type {Block} */ (unusedAst.body);
     const fn        = /** @type {FunctionNode} */ (body.funcs[0]);
 
-    expect(fn.resultType?.kind).toBe('varRef');
-    expect(/** @type {VarRef} */ (fn.resultType).name).toBe('Int');
+    expect(fn.resultGuard?.kind).toBe('varRef');
+    expect(/** @type {VarRef} */ (fn.resultGuard).name).toBe('Int');
     expect(fn.unused).toBe(true);
 
-    // `FreeVariables` includes outer `T` even when shadowed by an arg.
-    const fnExpr = FlanParser.parseExpression('fn (T) :: T => T');
+    // `FreeVariables` includes outer `G` even when shadowed by an arg.
+    const fnExpr = FlanParser.parseExpression('fn (G) :: G => G');
 
-    expect(FreeVariables.of(fnExpr)).toEqual(['T']);
+    expect(FreeVariables.of(fnExpr)).toEqual(['G']);
 
-    // `UnusedBindings` marks outer `T` used.
+    // `UnusedBindings` marks outer `G` used.
     expect(() => FlanParser.parseExpression(
-      '{ const T = Int; => fn () :: T => 1 }'
+      '{ const G = Int; => fn () :: G => 1 }'
     )).not.toThrow();
 
-    // `OwnDeclarationUses` catches `const T = fn () :: T => 1`.
+    // `OwnDeclarationUses` catches `const G = fn () :: G => 1`.
     expect(() => FlanParser.parseExpression(
-      '{ const T = fn () :: T => 1; => T }'
-    )).toThrow(/Cannot use `T` in its own declaration/);
+      '{ const G = fn () :: G => 1; => G }'
+    )).toThrow(/Cannot use `G` in its own declaration/);
 
-    // `Function.of` validates `resultType` (requires `VarRef` pickle, not a
+    // `Function.of` validates `resultGuard` (requires `VarRef` pickle, not a
     // plain object with `kind: 'varRef'`).
     const one = Literal.of(new FabricInt(1n));
 
@@ -549,9 +550,9 @@ describe('result type annotations', () => {
   });
 
   test.each([
-    ['missing type', 'fn f() :: => 1'],
-    ['compound type', 'fn f() :: Int | String => 1'],
-    ['literal type', 'fn f() :: 1 => 1'],
+    ['missing guard', 'fn f() :: => 1'],
+    ['compound guard', 'fn f() :: Int | String => 1'],
+    ['literal guard', 'fn f() :: 1 => 1'],
     ['reserved word `true`', 'fn f() :: true => 1'],
     ['reserved word `this`', 'fn f() :: this => 1'],
     ['namespace ref', 'import base from core:base\nfn f() :: base.Int => 1'],
@@ -562,7 +563,7 @@ describe('result type annotations', () => {
   });
 });
 
-describe('`:: void` result types', () => {
+describe('`:: void` result guards', () => {
   test('accepts every function, method, helper, getter, and operator form', () => {
     const result = runProgram(`
       let log = []
@@ -679,9 +680,9 @@ describe('`:: void` result types', () => {
   test('rejects `:: void` on constructors and arguments', () => {
     expect(() => FlanParser.parseProgram(
       'class C { constructor() :: void {} }'
-    )).toThrow('Cannot put a result type on a constructor.');
+    )).toThrow('Cannot put a result guard on a constructor.');
 
-    const argMsg = 'Cannot use `void` as an argument type: write `?` for an '
+    const argMsg = 'Cannot use `void` as an argument guard: write `?` for an '
       + 'optional argument.';
 
     for (const src of [
@@ -696,7 +697,7 @@ describe('`:: void` result types', () => {
     }
   });
 
-  test('round-trips `VoidType` in AST, preserves docs/`unused`, and requires `resultOpt`', () => {
+  test('round-trips `VoidGuard` in AST, preserves docs/`unused`, and requires `resultOpt`', () => {
     const ast = FlanParser.parseProgram(
       '---\nEffect.\n---\nunused fn f() :: void { return }\n=> 1',
       'p', { docs: true });
@@ -708,8 +709,8 @@ describe('`:: void` result types', () => {
     const body = /** @type {Block} */ (round.body);
     const fn   = /** @type {FunctionNode} */ (body.funcs[0]);
 
-    expect(fn.resultType).toBeInstanceOf(VoidType);
-    expect(fn.resultType?.kind).toBe('voidType');
+    expect(fn.resultGuard).toBeInstanceOf(VoidGuard);
+    expect(fn.resultGuard?.kind).toBe('voidGuard');
     expect(fn.doc).toBe('Effect.\n');
     expect(fn.unused).toBe(true);
     expect(FreeVariables.of(fn)).toEqual([]);
@@ -718,22 +719,22 @@ describe('`:: void` result types', () => {
     // when read from data and when constructed directly.
     const missingOpt = Fval1Parser.parseOne(
       '#core.flan.ast.Function@1 { args: [], '
-      + 'resultType: #core.flan.ast.VoidType@1 {}, '
+      + 'resultGuard: #core.flan.ast.VoidGuard@1 {}, '
       + 'expr: #core.flan.ast.Block@1 { statements: [] } }');
 
     expect(() => FlanAst.fromValue(missingOpt)).toThrow(FlanAstError);
     expect(() => FlanAst.fromValue(missingOpt))
       .toThrow('At the root: Missing field `resultOpt` of a `Function`.');
     expect(() => FunctionNode.of('f', [], Block.of([], null), null, null,
-      false, false, VoidType.of())).toThrow(FlanArgError);
+      false, false, VoidGuard.of())).toThrow(FlanArgError);
 
-    // `VoidType` on a top-level program's `Function` is rejected.
-    const vat       = new Vat(ImportSources.CORE);
-    const topParsed = FlanParser.parseTopLevelProgram('1', 'p');
-    const topFunc   = /** @type {FunctionNode} */ (topParsed.body);
-    const topTyped  = Program.of([], FunctionNode.of(null, topFunc.args,
-      topFunc.expr, null, null, true, false, VoidType.of()));
+    // `VoidGuard` on a top-level program's `Function` is rejected.
+    const vat        = new Vat(ImportSources.CORE);
+    const topParsed  = FlanParser.parseTopLevelProgram('1', 'p');
+    const topFunc    = /** @type {FunctionNode} */ (topParsed.body);
+    const topGuarded = Program.of([], FunctionNode.of(null, topFunc.args,
+      topFunc.expr, null, null, true, false, VoidGuard.of()));
 
-    expect(() => vat.prepareTopLevelProgram(topTyped)).toThrow(FlanArgError);
+    expect(() => vat.prepareTopLevelProgram(topGuarded)).toThrow(FlanArgError);
   });
 });

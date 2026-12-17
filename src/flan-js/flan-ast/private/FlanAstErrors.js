@@ -55,7 +55,7 @@ export class FlanAstErrors {
   }
 
   /**
-   * A `Function` whose `resultType` is `VoidType` and whose body gives a
+   * A `Function` whose `resultGuard` is `VoidGuard` and whose body gives a
    * result expression.
    *
    * @param {string} path Where: the body or its result.
@@ -66,7 +66,7 @@ export class FlanAstErrors {
   }
 
   /**
-   * A `Function` whose `resultType` is `VoidType` and whose body returns a
+   * A `Function` whose `resultGuard` is `VoidGuard` and whose body returns a
    * value (or uses its `break return` breaker other than for a bare `return`).
    *
    * @param {string} path Where: the `return` call or breaker reference.

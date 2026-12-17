@@ -160,13 +160,15 @@ of its own.
     ExpressionAst, else? :: ExpressionAst }`. `::` reads as "such that", and
     is distinct from the `:` of TypeScript and of Flan's own records and
     keyword arguments. On function arguments and `const`/`let` declarations,
-    `::` with a single type name is Flan syntax, and on function results, `::`
-    with a single type name or `:: void` is Flan syntax (see
-    [argument types](../manual/flan/functions.md#argument-types),
-    [declarations](../manual/flan/declarations.md#type-annotations),
-    and [result types](../manual/flan/functions.md#result-types)); compound
-    types (including `T | void`) and shape fields remain documentation
-    notation.
+    `::` with a single guard name is Flan syntax, and on function results, `::`
+    with a single guard name or `:: void` is Flan syntax (see
+    [argument guards](../manual/flan/functions.md#argument-guards),
+    [guards](../manual/flan/declarations.md#guards),
+    and [result guards](../manual/flan/functions.md#result-guards)); compound
+    forms (including `T | void`) and shape fields remain documentation
+    notation. The documentation keeps the word "type" (and `type Name = ...`
+    below) for programmer familiarity and precedent with TypeScript, even
+    though that syntax is meant to grow into Flan guards.
   * A method's or function's result is written after its arguments, `) ::
     Type`, and a rest argument as an array: `.append(...items :: [...Any])
     :: Array`. A getter is `.length :: Int`. A keyword argument is written
