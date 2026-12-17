@@ -84,6 +84,15 @@ const a = [
 ]
 --
 
+argument.flan:
+fn f(
+  ---
+  Before an argument, which its function's doc comment documents instead.
+  ---
+  a
+) => a
+--
+
 afterArgs.flan:
 fn f(
   a,
@@ -91,6 +100,15 @@ fn f(
   Before the `)`.
   ---
 ) => a
+--
+
+staticBlock.flan:
+unused class C {
+  ---
+  Before a static block.
+  ---
+  static {}
+}
 --
 
 dashes.flan:
@@ -144,42 +162,56 @@ exit 1
 $ flan inBlock.flan
 --
 stderr:
-inBlock.flan:4:3: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class's member, or a function's argument.
+inBlock.flan:4:3: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member.
 --
 exit 1
 
 $ flan inBlockResult.flan
 --
 stderr:
-inBlockResult.flan:3:3: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class's member, or a function's argument.
+inBlockResult.flan:3:3: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member.
 --
 exit 1
 
 $ flan expression.flan
 --
 stderr:
-expression.flan:1:1: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class's member, or a function's argument.
+expression.flan:1:1: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member.
 --
 exit 1
 
 $ flan import.flan
 --
 stderr:
-import.flan:1:1: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class's member, or a function's argument.
+import.flan:1:1: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member.
 --
 exit 1
 
 $ flan inExpression.flan
 --
 stderr:
-inExpression.flan:3:3: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class's member, or a function's argument.
+inExpression.flan:3:3: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member.
+--
+exit 1
+
+$ flan argument.flan
+--
+stderr:
+argument.flan:2:3: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member.
 --
 exit 1
 
 $ flan afterArgs.flan
 --
 stderr:
-afterArgs.flan:3:3: A doc comment must be followed by what it documents.
+afterArgs.flan:3:3: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member.
+--
+exit 1
+
+$ flan staticBlock.flan
+--
+stderr:
+staticBlock.flan:2:3: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class's member.
 --
 exit 1
 

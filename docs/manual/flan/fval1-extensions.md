@@ -132,7 +132,7 @@ chapter specifies them. The additions:
   programs](./programs.md#top-level-programs)
   section describes; everywhere else, it is whitespace, as in FVAL1.
 * **Doc comments.** A run of three or more `-`, ending its line, opens a
-  doc comment, which documents the file, a declaration, or an argument, as
+  doc comment, which documents the file or a declaration, as
   the [doc comments](./doc-comments.md#doc-comments) section describes. In
   FVAL1, a `-` not before a number is an invalid number.
 * **Declarations.** <code>const <i>name</i> = <i>expression</i></code> is a

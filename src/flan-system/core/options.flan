@@ -37,23 +37,19 @@ const REPEAT_MODES = [@all, @error, @last]
 
 ---
 Text in backticks, as a message quotes a name.
+
+* args:
+  * text: The text.
 ---
-fn code(
-  ---
-  The text.
-  ---
-  text
-) => `$`${text}$``
+fn code(text) => `$`${text}$``
 
 ---
 Throws the problem of a description which is not as it must be.
+
+* args:
+  * why: Why it is not, as a sentence.
 ---
-fn badDescription(
-  ---
-  Why it is not, as a sentence.
-  ---
-  why
-) {
+fn badDescription(why) {
   raise(#core.problem.ArgNotWellFormed@1 {
     ...PARSE_FACTS,
     expected: "an options description",
@@ -65,13 +61,11 @@ fn badDescription(
 ---
 A class's name in backticks after its article, as a message names a value
 of the class: an `Array`, a `Record`.
+
+* args:
+  * cls: The class.
 ---
-fn aClass(
-  ---
-  The class.
-  ---
-  cls
-) {
+fn aClass(cls) {
   const name  = cls.name.string
   const vowel = (["A", "E", "I", "O", "U"]
     .filter(fn (-, v) => name.startsWith(v)).length != 0)
@@ -81,21 +75,13 @@ fn aClass(
 
 ---
 Checks that a part of the description is of the given class.
+
+* args:
+  * value: The value.
+  * cls: The class it must be an instance of.
+  * what: What it is, as the message names it.
 ---
-fn checkClass(
-  ---
-  The value.
-  ---
-  value,
-  ---
-  The class it must be an instance of.
-  ---
-  cls,
-  ---
-  What it is, as the message names it.
-  ---
-  what
-) {
+fn checkClass(value, cls, what) {
   if (!(value instanceof cls)) {
     badDescription(`${what} must be ${aClass(cls)}.`)
   }
@@ -103,21 +89,13 @@ fn checkClass(
 
 ---
 Checks that a record of the description has only the keys it may have.
+
+* args:
+  * record: The record.
+  * allowed: The keys it may have, an array of symbols.
+  * what: What the record is, as the message names it.
 ---
-fn checkKeys(
-  ---
-  The record.
-  ---
-  record,
-  ---
-  The keys it may have, an array of symbols.
-  ---
-  allowed,
-  ---
-  What the record is, as the message names it.
-  ---
-  what
-) {
+fn checkKeys(record, allowed, what) {
   record.keys().forEach(fn (-, key) {
     if (!allowed.locate(key)?) {
       badDescription(`${what} has an unknown key, ${code(key.string)}.`)
@@ -127,17 +105,12 @@ fn checkKeys(
 
 ---
 Checks one option's description, as the manual gives it.
+
+* args:
+  * key: The option's key.
+  * option: The option's description.
 ---
-fn checkOption(
-  ---
-  The option's key.
-  ---
-  key,
-  ---
-  The option's description.
-  ---
-  option
-) {
+fn checkOption(key, option) {
   const what = `Option ${code(key.string)}`
 
   checkClass(option, Record, what)
@@ -220,13 +193,11 @@ Checks a description, as the manual gives it, and indexes its options by
 their long and short names: a record of `conflicts` (the pairs, `[]` when
 the description has none), `longs` and `shorts` (each option's key by its
 name), and `options` (the options' descriptions, by key).
+
+* args:
+  * description: The description.
 ---
-fn indexOf(
-  ---
-  The description.
-  ---
-  description
-) {
+fn indexOf(description) {
   const what = "The description"
 
   checkClass(description, Record, what)
@@ -284,13 +255,11 @@ fn indexOf(
 ---
 An option's name as a message gives it where no word spells it: `--long`,
 or `-x` for an option with no long name.
+
+* args:
+  * option: The option's description.
 ---
-fn nameOf(
-  ---
-  The option's description.
-  ---
-  option
-) {
+fn nameOf(option) {
   const ?long = option[@long]
 
   return long? ? `--${long}` : `-${option[@short]}`
@@ -300,18 +269,14 @@ fn nameOf(
 Parses an argument list against a description of a command's options. The
 manual's `core:options` page gives the description, the result, and the
 problems thrown.
+
+* args:
+  * description: The description: a record of `options`, each option's
+    description by its key, and optionally `conflicts`, an array of pairs of
+    option keys.
+  * args: The arguments, an array of strings.
 ---
-export fn parse(
-  ---
-  The description: a record of `options`, each option's description by its
-  key, and optionally `conflicts`, an array of pairs of option keys.
-  ---
-  description,
-  ---
-  The arguments, an array of strings.
-  ---
-  args
-) {
+export fn parse(description, args) {
   const index   = indexOf(description)
   const options = index[@options]
 

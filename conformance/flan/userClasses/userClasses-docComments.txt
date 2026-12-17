@@ -1,9 +1,9 @@
 #
 # Doc comments on a class statement, and in its body on its instance
-# variables, methods, helper functions, and the arguments of each: kept
-# in the AST (`flan --debug-ast=docs`), as a `Class`'s `doc`, an instance
-# variable's `ClassVar`'s `doc`, an argument's `Arg`'s, and a member
-# `Function`'s.
+# variables, constructor, methods, and helper functions, the arguments of
+# each in its `* args:`: kept in the AST (`flan --debug-ast=docs`), as a
+# `Class`'s `doc`, an instance variable's `ClassVar`'s `doc`, a member
+# `Function`'s (the constructor's too), and an argument's `Arg`'s.
 #
 
 documented.flan:
@@ -16,11 +16,13 @@ unused class P {
   ---
   const x
 
-  constructor(
-      ---
-      The x.
-      ---
-      x) {}
+  ---
+  Makes one.
+
+  * args:
+    * x: The x.
+  ---
+  constructor(x) {}
 
   ---
   Gets x.
@@ -34,12 +36,14 @@ unused class P {
 }
 --
 
-doubled.flan:
+returns.flan:
 class P {
   const x = 1
 
   ---
-  No constructor doc.
+  Makes one.
+
+  * returns: Nothing: a constructor gives no value.
   ---
   constructor() {}
 }
@@ -50,6 +54,7 @@ const c = it.payload[@body].payload[@funcs][0].payload
 [
   c[@doc],
   c[@instanceVars][0].payload[@doc],
+  c[@instanceConstructor].payload[@doc],
   c[@instanceConstructor].payload[@args][0].payload[@doc]
 ]
 [c[@instanceMethods][0].payload[@doc], c[@instanceFuncs][0].payload[@doc]]
@@ -61,7 +66,7 @@ const c = it.payload[@body].payload[@funcs][0].payload
 --
 
 $ flan --debug-ast=docs documented.flan | fvi --write-format=compact --load-from=docs.flan
-["A point.\n","Across.\n","The x.\n"]
+["A point.\n","Across.\n","Makes one.\n","The x.\n"]
 ["Gets x.\n","Helps.\n"]
 --
 
@@ -74,12 +79,13 @@ $ flan --debug-ast documented.flan | fvi --write-format=compact --load-from=noDo
 --
 
 #
-# The constructor itself takes none.
+# The constructor's doc comment has no `* returns:`: a constructor gives no
+# value.
 #
 
-$ flan doubled.flan
+$ flan returns.flan
 --
 stderr:
-doubled.flan:4:3: Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class's member, or a function's argument.
+returns.flan:7:5: Cannot use `* returns:` in the doc comment of a constructor, which always produces `void`.
 --
 exit 1

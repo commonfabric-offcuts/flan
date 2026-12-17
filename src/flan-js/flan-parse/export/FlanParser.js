@@ -43,9 +43,11 @@ import { LanguageParser } from '#p/LanguageParser';
  *
  * Each method takes the option `docs`: `true` to keep the text of the doc
  * comments in the result, as the `doc` of the `Program` (the file's), of a
- * file-level declaration or function statement, and of an argument; or
- * `false` (the default) to leave it out. Either way, where each doc comment
- * is is checked.
+ * declaration, a function statement, or a class or its member, and of an
+ * argument (its entry in its function's `* args:`), and the `resultDoc` of
+ * a function (its `* returns:`); or `false` (the
+ * default) to leave it out. Either way, where each doc comment is, and a
+ * function's section of arguments and result, are checked.
  */
 export class FlanParser {
   //

@@ -3,7 +3,7 @@
 # argument of its form takes and binds nothing, so it is neither read nor
 # marked `unused`. Its forms: `-` (any number of times), `?-`, `...-`,
 # `k: -`, `k: ?-`, and `...: -` (or `...:-`); in any function, a method and
-# a constructor included. A placeholder is never `unused` or documented;
+# a constructor included. A placeholder is never `unused`;
 # `-` is no call argument, no catch name, and no shorthand keyword argument.
 #
 # Style departure: a function is bound with `const` (`const f = fn ...`)
@@ -139,34 +139,16 @@ exit 2
 $ fvi --no-read 'fn (unused -) => 1'
 --
 stderr:
-program:1:5: Cannot mark the placeholder argument `-` `unused` or document it: it binds nothing.
+program:1:5: Cannot mark the placeholder argument `-` `unused`: it binds nothing.
 --
 exit 2
 
 $ fvi --no-read 'fn (unused ...: -) => 1'
 --
 stderr:
-program:1:5: Cannot mark the placeholder argument `-` `unused` or document it: it binds nothing.
+program:1:5: Cannot mark the placeholder argument `-` `unused`: it binds nothing.
 --
 exit 2
-
-doc.flan:
-fn f(
-  ---
-  Ignored.
-  ---
-  -
-) => 1
-
-f(2)
---
-
-$ flan doc.flan
---
-stderr:
-doc.flan:2:3: Cannot mark the placeholder argument `-` `unused` or document it: it binds nothing.
---
-exit 1
 
 $ fvi --no-read 'fn (:-) => 1'
 --

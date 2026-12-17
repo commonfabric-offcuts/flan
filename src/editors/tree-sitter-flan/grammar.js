@@ -95,7 +95,11 @@ module.exports = grammar({
 
   externals: $ => [
     $._automatic_semicolon,
-    $.doc_comment,
+    $._doc_comment_open,
+    $._doc_comment_text,
+    $.doc_section_word,
+    $.doc_arg_name,
+    $._doc_comment_close,
     $._multiline_string_open,
     $._multiline_string_content,
     $._multiline_string_close,
@@ -1178,6 +1182,20 @@ module.exports = grammar({
       /[^*]*\*+([^/*][^*]*\*+)*/,
       '/',
     )),
+
+    // A doc comment, whose text the external scanner reads a line at a time,
+    // so as to find a function's section of arguments and result: the word
+    // of each `* args:` and `* returns:` (a `doc_section_word`), and the name
+    // of each entry of `* args:` (a `doc_arg_name`).
+    doc_comment: $ => seq(
+      $._doc_comment_open,
+      repeat(choice(
+        $._doc_comment_text,
+        $.doc_section_word,
+        $.doc_arg_name,
+      )),
+      $._doc_comment_close,
+    ),
 
     _semicolon: $ => choice(';', $._automatic_semicolon),
   },

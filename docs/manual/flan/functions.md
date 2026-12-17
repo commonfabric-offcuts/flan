@@ -128,7 +128,8 @@ nothing can read it:
   any other keywords passed.
 
 A placeholder is not marked `unused` (it binds nothing to be unused) and has no
-doc comment; it may still carry an [argument guard](#argument-guards) (`- ::
+entry in its function's [doc comment](./doc-comments.md#arguments-and-result);
+it may still carry an [argument guard](#argument-guards) (`- ::
 Int`, `k: ?- :: String`), checking the value passed without binding it. The
 shorthand `:-` (or `:?-`) is no keyword argument declaration, since it names no
 keyword. `-` is a placeholder only in an argument list a function declares: a
@@ -594,10 +595,9 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   as a name (a computed keyword is no error). Located at the second one; in
   FVAL1's [message](../data-model/message.md#fval1-syntax), whose arguments
   are a call's, at the message's `#`.
-* ``Cannot mark the placeholder argument `-` `unused` or document it: it
-  binds nothing.`` -- A [placeholder argument](#placeholder-arguments)
-  with the word `unused` or a doc comment before it. Located at the first of
-  them.
+* ``Cannot mark the placeholder argument `-` `unused`: it binds nothing.``
+  -- A [placeholder argument](#placeholder-arguments) with the word `unused`
+  before it. Located at the word.
 * ``Cannot put a positional argument after a keyword argument.`` -- A call
   with a positional argument (an expression, a spread, or an optional
   argument) after one of its [keyword

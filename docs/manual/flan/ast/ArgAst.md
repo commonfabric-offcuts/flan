@@ -23,8 +23,8 @@ the `Function`'s page.
 * `kind`: the argument's kind. A shorthand, `:k` or `:?k`, is a `@keyword` or
   `@optKeyword` whose `name` and `key` are the same.
 * `key`: for `@keyword` and `@optKeyword` only, the keyword.
-* `doc`: the text of the argument's
-  [doc comment](../doc-comments.md#doc-comments). Never on a `Try`'s
+* `doc`: the text of the argument's entry in its function's
+  [`* args:`](../doc-comments.md#arguments-and-result). Never on a `Try`'s
   `catchArg`.
 * `unused`: `true` for an argument marked
   [unused](../declarations.md#unused-bindings) (`unused ?x`, `catch (unused
@@ -37,4 +37,4 @@ the `Function`'s page.
 Its [span](./spans.md) covers its whole form, `?x`, `...xs`, `k: ?v`, `:k`,
 `...: kws`, or a placeholder's (`-`, `?-`, `...-`, `k: -`, `k: ?-`,
 `...: -`), including its `:: Guard` when it has one, but not the word `unused`
-or a doc comment before it.
+before it.

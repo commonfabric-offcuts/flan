@@ -1392,7 +1392,7 @@ export class FlanSyntaxError extends FlanError {
    */
   static docCommentNotExpected(location) {
     return new FlanSyntaxError(
-      'Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, a class\'s member, or a function\'s argument.',
+      'Unexpected doc comment; a doc comment documents a file, a `const`, `let`, function, or class statement, or a class\'s member.',
       location);
   }
 
@@ -1405,6 +1405,219 @@ export class FlanSyntaxError extends FlanError {
    */
   static docCommentUnterminated(location) {
     return new FlanSyntaxError('Unterminated doc comment.', location);
+  }
+
+  /**
+   * A line of a doc comment's `* args:` and `* returns:` section of the form
+   * `* args:` with text after it, where each argument's entry is on a line
+   * of its own.
+   *
+   * @param {object} location Where (the text).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docSectionArgsText(location) {
+    return new FlanSyntaxError(
+      'Expected a line break after `* args:`; each argument\'s entry goes on a line of its own after it.',
+      location);
+  }
+
+  /**
+   * A line of a doc comment's `* args:` which is neither an entry of it nor,
+   * after one, a line of the entry's text.
+   *
+   * @param {boolean} afterEntry Whether the line follows an entry.
+   * @param {object} location Where (the line's text).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docSectionEntryExpected(afterEntry, location) {
+    const more = afterEntry
+      ? ', or a line of an entry\'s text, indented by four'
+      : '';
+
+    return new FlanSyntaxError(
+      `Expected an entry of \`* args:\`, \`* <name>: <text>\` indented by two spaces${more}.`,
+      location);
+  }
+
+  /**
+   * An entry of a doc comment's `* args:` which names the argument in its
+   * place, but not as `* <name>: `: with a space or tab before the name, or
+   * none or one between the name and its `:`.
+   *
+   * @param {string} name The argument's name, as a reference to it is
+   *   written.
+   * @param {object} location Where (the entry's `*`).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docSectionEntryForm(name, location) {
+    return new FlanSyntaxError(
+      `The entry of \`${name}\` in \`* args:\` must be written \`* ${name}: <text>\`, with the name right after the \`* \` and the \`:\` right after the name.`,
+      location);
+  }
+
+  /**
+   * An entry of a doc comment's `* args:` past the function's last argument
+   * which binds a name.
+   *
+   * @param {string} got The name the entry gives, as written.
+   * @param {string} last The name of the function's last argument which
+   *   binds one.
+   * @param {object} location Where (the entry's name).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docSectionExtraEntry(got, last, location) {
+    return new FlanSyntaxError(
+      `Unexpected entry \`${got}\` in \`* args:\`; the function's last argument is \`${last}\`.`,
+      location);
+  }
+
+  /**
+   * A doc comment's `* args:` which has no entry for an argument of the
+   * function it documents.
+   *
+   * @param {string} name The argument's name, as a reference to it is
+   *   written.
+   * @param {object} location Where (`args`).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docSectionMissingArg(name, location) {
+    return new FlanSyntaxError(
+      `A doc comment's \`* args:\` must list every argument; it has no entry for \`${name}\`.`,
+      location);
+  }
+
+  /**
+   * A doc comment's `* args:` for a function with no argument which binds
+   * a name.
+   *
+   * @param {object} location Where (`args`).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docSectionNoArgs(location) {
+    return new FlanSyntaxError(
+      'Cannot use `* args:` in the doc comment of a function with no argument which binds a name.',
+      location);
+  }
+
+  /**
+   * `* returns:`, or an entry of `* args:`, with no text on its line.
+   *
+   * @param {?string} name The name of the entry's argument, as a reference
+   *   to it is written, or `null` for `* returns:`.
+   * @param {object} location Where (the end of the line).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docSectionNoText(name, location) {
+    const what = (name === null) ? '`* returns:`' : `\`${name}:\` in \`* args:\``;
+
+    return new FlanSyntaxError(`Expected text after ${what}.`, location);
+  }
+
+  /**
+   * A line of a doc comment which follows its `* args:` and `* returns:`
+   * section and is not part of it.
+   *
+   * @param {object} location Where (the line's start).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docSectionNotLast(location) {
+    return new FlanSyntaxError(
+      'Unexpected text after a doc comment\'s `* args:` or `* returns:` section, which ends the doc comment.',
+      location);
+  }
+
+  /**
+   * `* args:` or `* returns:` in a doc comment where it may not be: a second
+   * of either, or `* args:` after `* returns:`.
+   *
+   * @param {string} word `args` or `returns`.
+   * @param {object} location Where (the word).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docSectionPartOrder(word, location) {
+    const more = (word === 'args') ? ', before any `* returns:`' : '';
+
+    return new FlanSyntaxError(
+      `Unexpected \`* ${word}:\`; a doc comment has at most one${more}.`,
+      location);
+  }
+
+  /**
+   * A line of the text of a doc comment's `* returns:` which is not indented
+   * by two spaces or more.
+   *
+   * @param {object} location Where (the line's start).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docSectionReturnsIndentation(location) {
+    return new FlanSyntaxError(
+      'A line of the text of `* returns:` must be indented by at least two spaces.',
+      location);
+  }
+
+  /**
+   * A line of a doc comment's `* args:` and `* returns:` section indented
+   * with a tab where its indentation says what the line is.
+   *
+   * @param {object} location Where (the tab).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docSectionTab(location) {
+    return new FlanSyntaxError(
+      'Cannot indent a line of a doc comment\'s `* args:` or `* returns:` section with a tab; indent it with spaces.',
+      location);
+  }
+
+  /**
+   * `* returns:` in the doc comment of a function which the parse can tell
+   * always produces `void`.
+   *
+   * @param {'constructor'|'voidResultGuard'|'noResult'|'voidBody'} reason Why:
+   *   it is a constructor, its result guard is `:: void`, its body is a block
+   *   with no result, or its body is `void`.
+   * @param {object} location Where (`returns`).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docSectionVoidReturns(reason, location) {
+    const what = {
+      constructor:    'a constructor',
+      voidResultGuard: 'a function whose result guard is `:: void`',
+      noResult:       'a function whose body has no result',
+      voidBody:       'a function whose body is `void`'
+    }[reason];
+
+    return new FlanSyntaxError(
+      `Cannot use \`* returns:\` in the doc comment of ${what}, which always produces \`void\`.`,
+      location);
+  }
+
+  /**
+   * An entry of a doc comment's `* args:` which names another argument than
+   * the one in its place, with what can be told of the mistake: the entry
+   * writes the argument with its `?` or `...` (`bare`) or by its keyword
+   * (`key`); or it names an argument which comes later (`later`) or which
+   * has an entry already (`again`).
+   *
+   * @param {string} name The name of the argument in the entry's place, as a
+   *   reference to it is written.
+   * @param {string} got The name the entry gives, as written.
+   * @param {?('bare'|'key'|'later'|'again')} why What can be told of the
+   *   mistake, or `null` for nothing.
+   * @param {object} location Where (the entry's name).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docSectionWrongArg(name, got, why, location) {
+    const head = `Expected the argument \`${name}\` in \`* args:\``;
+    const rest = (why === null)
+      ? `; got \`${got}\`.`
+      : {
+        bare:  `, by its name alone; got \`${got}\`.`,
+        key:   `, by the name it binds, not its keyword; got \`${got}\`.`,
+        later: `; got \`${got}\`, which comes after it.`,
+        again: `; got \`${got}\`, which has an entry already.`
+      }[why];
+
+    return new FlanSyntaxError(`${head}${rest}`, location);
   }
 
   /**
@@ -1630,15 +1843,15 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A placeholder argument, `-`, marked as only a named argument may be:
-   * unused (`unused -`), or documented (a doc comment before it).
+   * A placeholder argument, `-`, marked unused (`unused -`), as only a named
+   * argument may be.
    *
    * @param {object} location Where (the mark).
    * @returns {FlanSyntaxError} The error.
    */
   static placeholderArgMarked(location) {
     return new FlanSyntaxError(
-      'Cannot mark the placeholder argument `-` `unused` or document it: it binds nothing.',
+      'Cannot mark the placeholder argument `-` `unused`: it binds nothing.',
       location);
   }
 

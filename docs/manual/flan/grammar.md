@@ -296,15 +296,16 @@ three or more
 ending its line; and a `docLine` is a content line, of any characters but a
 line break and a control character other than tab, with its line break. A
 `---` is always a `docComment`'s opening, never `prefixOp`s or a sign. A
-`docComment` may stand before an argument declaration (an `argDecl`, a
-`restArgDecl`, a `keywordArgDecl`, or a `keywordRestArgDecl`), but a
-placeholder (`-`); before a
-`member`, but a `constructor` or a `static block`; before a statement which is a
+`docComment` may stand before a `member`, but a `static block`; before a
+statement which is a
 `declaration`, a `functionStmt`, or a `classStmt`, `unused` or not, or a
 `moduleStmt` with `export`, at the top of a program or in a `block`; and
 first in a program, with a blank line after it. It
 stands with nothing but whitespace between it and what follows it, and no
-blank line but the one after a program's first.
+blank line but the one after a program's first. A function's doc comment
+may end with its arguments' and result's section, which
+[doc comments](./doc-comments.md#arguments-and-result) states, and which the
+parse reads from the `docComment`'s text.
 
 In a `topLevelProgram` and in a `block`, a line break outside every unclosed
 delimiter and every comment ends the statement it follows and stands for a
