@@ -244,7 +244,7 @@ describe('evaluation', () => {
     ${'let s = 0; let i = 0; while (i < 10000) { s = s + i; i = i + 1 }; => s'}               | ${'49995000'}
     ${'let x = 0; const get = fn () => x; x = 5; => get()'}                                   | ${'5'}
     ${'let n = 0; const inc = fn () { n = n + 1 }; inc(); inc(); => n'}                       | ${'2'}
-    ${'fn mk() { let n = 0; => fn () { n = n + 1; => n } }; const a = mk(); a(); => a()'}      | ${'2'}
+    ${'fn mk() { let n = 0; return fn () { n = n + 1; return n } }; const a = mk(); a(); => a()'} | ${'2'}
     ${'let fs = []; let i = 0; while (i < 3) { let j = i; fs = [...fs, fn () => j]; i = i + 1 }; => fs[1]()'} | ${'1'}
     ${'let ?x; => x ?? 4'}                                                                    | ${'4'}
     ${'let ?x = 1; x = ?{ a: 1 }[@b]; => x ?? 5'}                                             | ${'5'}

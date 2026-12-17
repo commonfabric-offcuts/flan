@@ -380,7 +380,7 @@ exit 1
 
 text-order.flan:
 let log = []
-fn note(x) { log = log.append(x); => x }
+fn note(x) { log = log.append(x); return x }
 const ?NoGuard = void
 
 class InstBody {

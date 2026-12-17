@@ -260,7 +260,7 @@ whose body uses `return` makes the breaker `return` invokes (taking the next
 sequence number) on each call; one whose body does not makes none.
 
 ```console
-$ flan --eval 'const sign = fn (n) { if (n < 0) { return @negative }; if (n == 0) { return @zero }; => @positive }
+$ flan --eval 'const sign = fn (n) { if (n < 0) { return @negative }; if (n == 0) { return @zero }; return @positive }
 => [
   sign(-5),
   sign(0),

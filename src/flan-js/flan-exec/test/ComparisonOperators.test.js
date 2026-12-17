@@ -234,7 +234,7 @@ describe('the comparison operators', () => {
       + '(fn (unused intrinsics) => 1 :!=: 2)(6)'))
       .toStrictEqual([false, true]);
     expect(runProgram(
-      '1 :==: 1\n(fn () { unused const intrinsics = stdout; => 2 })()'))
+      '1 :==: 1\n(fn () { unused const intrinsics = stdout; return 2 })()'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 :==: 2; it :!=: 3')))
       .toStrictEqual(['it']);
@@ -375,7 +375,7 @@ describe('the ordering operators', () => {
       + '(fn (unused intrinsics) => 1 :>: 2)(6)'))
       .toStrictEqual([true, false]);
     expect(runProgram(
-      '1 :<: 2\n(fn () { unused const intrinsics = stdout; => 2 })()'))
+      '1 :<: 2\n(fn () { unused const intrinsics = stdout; return 2 })()'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 :<: 2; it :<=>: 3; 4 :>=: 5')))
       .toStrictEqual(['it']);
@@ -520,7 +520,7 @@ describe('the intra-type equality operators', () => {
       + '(fn (unused intrinsics) => 1 != 2)(6)'))
       .toStrictEqual([false, true]);
     expect(runProgram(
-      '1 == 1\n(fn () { unused const intrinsics = stdout; => 2 })()'))
+      '1 == 1\n(fn () { unused const intrinsics = stdout; return 2 })()'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 == 2; it != 3')))
       .toStrictEqual(['it']);
@@ -688,7 +688,7 @@ describe('the intra-type ordering operators', () => {
       + '(fn (unused intrinsics) => 1 > 2)(6)'))
       .toStrictEqual([true, false]);
     expect(runProgram(
-      '1 < 2\n(fn () { unused const intrinsics = stdout; => 2 })()'))
+      '1 < 2\n(fn () { unused const intrinsics = stdout; return 2 })()'))
       .toStrictEqual([true, 2n]);
     expect(FreeVariables.of(FlanParser.parseTopLevelProgram('1 < 2; it <=> 3; 4 >= 5; 6 <= 7; 8 > 9')))
       .toStrictEqual(['it']);

@@ -360,7 +360,7 @@ describe('evaluation', () => {
       + 'finally { stdout.printStr("fin") }')).toThrow(/nesting too deep/);
     expect(() => runOut(`${deep}fn g() { return try { => deep(600) :==: `
       + 'deep(600) } finally { stdout.printStr("inner") } }\n'
-      + '=> try { => [1].map(fn (-, -) { => g() }) } '
+      + '=> try { => [1].map(fn (-, -) { return g() }) } '
       + 'finally { stdout.printStr("outer") }')).toThrow(/nesting too deep/);
     expect(printed).toEqual([]);
 

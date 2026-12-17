@@ -166,7 +166,7 @@ fn chars(n) {
     s = `${s}a`
     i += 1
   }
-  => s
+  return s
 }
 
 fval1.write(stdout, [

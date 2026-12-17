@@ -135,7 +135,7 @@ fn outer(n) {
     }
   }
 
-  => twice(i)
+  return twice(i)
 }
 
 const total = {

@@ -117,7 +117,7 @@ fn main(grant) {
     public run() => options[@count] + 1
   }
 
-  => new Face()
+  return new Face()
 }
 ```
 

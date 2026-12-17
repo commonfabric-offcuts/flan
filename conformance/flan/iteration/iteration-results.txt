@@ -75,7 +75,7 @@ $ fvi --no-read --write-format=compact 'let n = 0; [1, 2, 3].forEach(fn (-, v) {
 4
 --
 
-$ fvi --no-read --write-format=compact 'fn firstOver(xs, limit) { => (block found { xs.forEach(fn (-, v) { if (v > limit) { break found v } }); => @none }) }; [firstOver([1, 5, 9], 4), firstOver([1, 2], 4)]'
+$ fvi --no-read --write-format=compact 'fn firstOver(xs, limit) { return (block found { xs.forEach(fn (-, v) { if (v > limit) { break found v } }); => @none }) }; [firstOver([1, 5, 9], 4), firstOver([1, 2], 4)]'
 [5,@none]
 --
 

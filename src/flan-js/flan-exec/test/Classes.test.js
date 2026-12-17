@@ -415,7 +415,7 @@ describe('static members', () => {
         const a = class.k
         public m() {
           fn g() => class.twice(a)
-          => [a, g(), class.k]
+          return [a, g(), class.k]
         }
       }
       => new P().m()`)).toStrictEqual([10n, 20n, 10n]);
@@ -442,7 +442,7 @@ describe('static members', () => {
             static const k = 2
             public n() => class.k
           }
-          => [class.k, new Q().n()]
+          return [class.k, new Q().n()]
         }
       }
       => new P().m()`)).toStrictEqual([1n, 2n]);
@@ -483,7 +483,7 @@ describe('static members', () => {
             static const count = 1
             public n() => [Outer.count, Inner.count, class.count]
           }
-          => new Inner().n()
+          return new Inner().n()
         }
       }
       => new Outer().m()`)).toStrictEqual([7n, 1n, 1n]);

@@ -127,6 +127,10 @@ program:1:35-43: Cannot `break`: its block has finished.
 --
 exit 1
 
+#
+# Style departure: `late` gives its own `return` breaker as its result with
+# `=>`, so that the call after it has finished is the breaker's only use.
+#
 
 $ fvi --no-read 'fn late() { if (false) { return }; => #ident("break return") }; late().break(1)'
 --

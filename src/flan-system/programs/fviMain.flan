@@ -146,7 +146,7 @@ fn main(grant) {
       exit.break(2)
     }
 
-    => opened
+    return opened
   }
 
   ---
@@ -267,5 +267,5 @@ fn main(grant) {
     }
   }
 
-  => new Face()
+  return new Face()
 }

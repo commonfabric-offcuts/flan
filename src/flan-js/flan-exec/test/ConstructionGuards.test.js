@@ -204,7 +204,7 @@ describe('construction-time evaluation of argument and result guards', () => {
 
       const beforeStatic = runProgram(`
         let log = []
-        fn note(x) { log = log.append(x); => x }
+        fn note(x) { log = log.append(x); return x }
         const tag = try {
           {
             unused class A {
@@ -323,7 +323,7 @@ describe('construction-time evaluation of argument and result guards', () => {
         class K {}
         const k = new K()
         let made = null
-        fn keep(x) { made = x; => Object }
+        fn keep(x) { made = x; return Object }
         fn use(x) => x.m(k)
         {
           class A {
@@ -353,7 +353,7 @@ describe('construction-time evaluation of argument and result guards', () => {
       // Pass 2 fails on `f(x :: T)` after `extends` leaked `f` (`c1`).
       const c1 = runProgram(`
         let g = null
-        fn leak(h) { g = h; => Object }
+        fn leak(h) { g = h; return Object }
         const ?T = void
         const r = try {
           {
@@ -408,7 +408,7 @@ describe('construction-time evaluation of argument and result guards', () => {
       // function: calling the leaked function resolves it on demand.
       const laterHolder = runProgram(`
         let g = null
-        fn leak(h) { g = h; => Object }
+        fn leak(h) { g = h; return Object }
         const ?T = void
         class K {}
         const r = try {
@@ -435,9 +435,9 @@ describe('construction-time evaluation of argument and result guards', () => {
         let g = null
         let gLater = null
         let gPartial = null
-        fn leak(h) { g = h; => Object }
-        fn leakLater(h) { gLater = h; => Object }
-        fn leakPartial(h) { gPartial = h; => Object }
+        fn leak(h) { g = h; return Object }
+        fn leakLater(h) { gLater = h; return Object }
+        fn leakPartial(h) { gPartial = h; return Object }
         const ?T = void
         class K {}
         const r1 = try {
@@ -647,7 +647,7 @@ describe('construction-time evaluation of argument and result guards', () => {
       // BEFORE the static block runs.
       const staticPhaseOrder = runProgram(`
         let log = []
-        fn note(x) { log = log.append(x); => x }
+        fn note(x) { log = log.append(x); return x }
         const tag = try {
           unused const c = (class D {
             static const a = note(1)

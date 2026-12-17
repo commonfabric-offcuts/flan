@@ -183,7 +183,7 @@ program:1:27: Cannot use `k` as both a block's name and a variable's name where 
 --
 exit 2
 
-$ fvi --no-read 'block k { => fn () { const k = 1; => k } }'
+$ fvi --no-read 'block k { => fn () { const k = 1; return k } }'
 --
 stderr:
 program:1:28: Cannot use `k` as both a block's name and a variable's name where both are in scope.

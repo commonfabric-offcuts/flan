@@ -180,7 +180,7 @@ exit 1
 
 before-static.flan:
 let log = []
-fn note(x) { log = log.append(x); => x }
+fn note(x) { log = log.append(x); return x }
 const ?Bad = void
 const tag = try {
   {
@@ -262,7 +262,7 @@ $ fvi --no-read --load-from=static-member-guards.flan --write-format=compact
 
 static-phase-order.flan:
 let log = []
-fn note(x) { log = log.append(x); => x }
+fn note(x) { log = log.append(x); return x }
 const tag = try {
   unused const c = (class D {
     static const a = note(1)
@@ -314,7 +314,7 @@ fn pick(unused x) => Object
   unused class B extends pick(new A(k).m(k)) {}
 }
 let g = null
-fn leak(h) { g = h; => Object }
+fn leak(h) { g = h; return Object }
 const ?T = void
 const r = try {
   {

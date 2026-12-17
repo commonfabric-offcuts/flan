@@ -56,7 +56,7 @@ let log = []
 
 fn note(x) {
   log = [...log, x]
-  => x
+  return x
 }
 
 class A {
@@ -163,7 +163,7 @@ class B extends A {
       public m() => super.m() + 10
     }
 
-    => [super.m(), new Inner().m()]
+    return [super.m(), new Inner().m()]
   }
 }
 
@@ -200,7 +200,7 @@ class A {
 
   static public made() {
     const a = new (this)()
-    => a.label()
+    return a.label()
   }
 
   public label() => tag

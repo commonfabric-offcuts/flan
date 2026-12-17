@@ -70,7 +70,7 @@ fn aClass(cls) {
   const vowel = (["A", "E", "I", "O", "U"]
     .filter(fn (-, v) => name.startsWith(v)).length != 0)
 
-  => `${vowel ? "an" : "a"} ${code(name)}`
+  return `${vowel ? "an" : "a"} ${code(name)}`
 }
 
 ---

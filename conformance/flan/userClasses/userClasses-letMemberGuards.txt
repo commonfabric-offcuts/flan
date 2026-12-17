@@ -373,7 +373,7 @@ $ fvi --no-read --load-from=subclasses.flan --write-format=compact
 
 text-order.flan:
 let log = []
-fn note(v) { log = log.append(v); => v }
+fn note(v) { log = log.append(v); return v }
 const ?VoidT = void
 class C {
   const a = note(1)

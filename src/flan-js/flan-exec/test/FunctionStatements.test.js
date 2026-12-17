@@ -252,7 +252,7 @@ describe('function statements', () => {
     });
 
     test('makes new functions each time the run is evaluated', () => {
-      const result = run('const make = fn (n) { fn get() => n; => get }; '
+      const result = run('const make = fn (n) { fn get() => n; return get }; '
         + 'const a = make(1); const b = make(2); => [a(), b(), a :==: b]');
 
       expect(valuesOf(result)).toEqual([1n, 2n, false]);
@@ -266,6 +266,8 @@ describe('function statements', () => {
     });
   });
 
+  // The shapes are those of the manual's table, as it writes them, `=>`
+  // results included.
   describe(`recursion to ${DEPTH} calls`, () => {
     test.each`
       label                    | text

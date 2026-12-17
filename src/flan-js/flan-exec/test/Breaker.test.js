@@ -220,7 +220,7 @@ describe('a block with a breaker', () => {
       ${'block k { => try { 1 } catch (k) { 2 } }'}    | ${'1:31'}
       ${'fn (k) => block k { => 1 }'}                  | ${'1:17'}
       ${'fn (k) => fn () => block k { => 1 }'}         | ${'1:26'}
-      ${'block k { => fn () { const k = 1; => k } }'}  | ${'1:28'}
+      ${'block k { => fn () { const k = 1; return k } }'}  | ${'1:28'}
     `('a name both a block\'s and a variable\'s in scope: $text', ({ text, at }) => {
       expect(messageOf(
         () => FlanParser.parseExpression(text), FlanSyntaxError))
@@ -232,7 +232,7 @@ describe('a block with a breaker', () => {
       expect(run('{ const f = fn (k) => k + 1; => block k { break k f(1) } }'))
         .toBe(2n);
       expect(run('{ block k { break k }; const k = 3; => k }')).toBe(3n);
-      expect(run('{ const f = fn () { const k = 1; => k }; '
+      expect(run('{ const f = fn () { const k = 1; return k }; '
         + '=> block k { break k f() } }')).toBe(1n);
     });
 

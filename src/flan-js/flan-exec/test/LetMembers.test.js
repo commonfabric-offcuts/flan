@@ -507,7 +507,7 @@ describe('`::` guards on `let` class members', () => {
       // later initializer does not run.
       const instOrder = runProgram(`
         let log = []
-        fn note(v) { log = log.append(v); => v }
+        fn note(v) { log = log.append(v); return v }
         const ?VoidT = void
         class C {
           const a = note(1)
@@ -526,7 +526,7 @@ describe('`::` guards on `let` class members', () => {
       // `void` guard fails before later initializer and constructor body.
       const instBodyOrder = runProgram(`
         let log = []
-        fn note(v) { log = log.append(v); => v }
+        fn note(v) { log = log.append(v); return v }
         const ?VoidT = void
         class C {
           const a = note(1)
@@ -546,7 +546,7 @@ describe('`::` guards on `let` class members', () => {
       // before later initializer and static block.
       const staticOrder = runProgram(`
         let log = []
-        fn note(v) { log = log.append(v); => v }
+        fn note(v) { log = log.append(v); return v }
         const ?VoidT = void
         const tag = try {
           unused const c = (class S {

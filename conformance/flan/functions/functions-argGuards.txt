@@ -167,7 +167,7 @@ program:1:20-23: Cannot call `.assertAccepts()` on `G`: it has no such method.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'fn make() { let G = Int; fn f(x :: G) => x; G = String; => f }; const f = make(); f("ok"); f(1)'
+$ fvi --no-read --write-format=compact 'fn make() { let G = Int; fn f(x :: G) => x; G = String; return f }; const f = make(); f("ok"); f(1)'
 --
 stderr:
 program:1:36: Cannot use `G` as a guard: it is a `let` variable.
