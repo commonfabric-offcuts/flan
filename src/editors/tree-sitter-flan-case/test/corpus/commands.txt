@@ -1,0 +1,439 @@
+==================
+fvi: options, the program, and its arguments
+==================
+
+$ fvi --no-read --write-format=compact --tty='{ color: @ansi16 }' 'args' a --b
+--
+
+---
+
+(source_file
+  (command
+    (command_line
+      (fvi_command
+        (command_name)
+        (option
+          (option_name))
+        (option
+          (option_name)
+          (option_value
+            (unquoted)))
+        (option
+          (option_name)
+          (option_value
+            (raw_string
+              (string_content))))
+        (program
+          (raw_string
+            (string_content)))
+        (word
+          (unquoted))
+        (option
+          (option_name))))
+    (output
+      (terminator))))
+
+==================
+fvi: the end of the options
+==================
+
+$ fvi -- -it < value.fval
+--
+
+---
+
+(source_file
+  (command
+    (command_line
+      (fvi_command
+        (command_name)
+        (end_of_options)
+        (program
+          (unquoted))
+        (redirect
+          (redirect_operator)
+          (word
+            (unquoted)))))
+    (output
+      (terminator))))
+
+==================
+fvi: no program with --load-from=
+==================
+
+$ fvi --load-from=prog.flan --arg-format=fval1 '[1]' it
+--
+
+---
+
+(source_file
+  (command
+    (command_line
+      (fvi_command
+        (command_name)
+        (option
+          (option_name)
+          (option_value
+            (unquoted)))
+        (option
+          (option_name)
+          (option_value
+            (unquoted)))
+        (word
+          (raw_string
+            (string_content)))
+        (word
+          (unquoted))))
+    (output
+      (terminator))))
+
+==================
+fvi: an unquoted program and a double-quoted one
+==================
+
+$ fvi it.length
+--
+$ fvi "it[0]"
+--
+
+---
+
+(source_file
+  (command
+    (command_line
+      (fvi_command
+        (command_name)
+        (program
+          (unquoted))))
+    (output
+      (terminator)))
+  (command
+    (command_line
+      (fvi_command
+        (command_name)
+        (program
+          (string
+            (string_content)))))
+    (output
+      (terminator))))
+
+==================
+fvi: --read-value= values
+==================
+
+$ fvi --read-value=+1.5 --read-value='[1, 2]'
+--
+
+---
+
+(source_file
+  (command
+    (command_line
+      (fvi_command
+        (command_name)
+        (option
+          (option_name)
+          (option_value
+            (unquoted)))
+        (option
+          (option_name)
+          (option_value
+            (raw_string
+              (string_content))))))
+    (output
+      (terminator))))
+
+==================
+flan: --eval and its program
+==================
+
+$ flan --tty='{ width: 50 }' --eval 'stdout.printStr("x")' a
+--
+
+---
+
+(source_file
+  (command
+    (command_line
+      (flan_command
+        (command_name)
+        (option
+          (option_name)
+          (option_value
+            (raw_string
+              (string_content))))
+        (option
+          (option_name))
+        (program
+          (raw_string
+            (string_content)))
+        (word
+          (unquoted))))
+    (output
+      (terminator))))
+
+==================
+flan: a program path
+==================
+
+$ flan - a b < prog.flan
+--
+
+---
+
+(source_file
+  (command
+    (command_line
+      (flan_command
+        (command_name)
+        (word
+          (unquoted))
+        (word
+          (unquoted))
+        (word
+          (unquoted))
+        (redirect
+          (redirect_operator)
+          (word
+            (unquoted)))))
+    (output
+      (terminator))))
+
+==================
+Pipes, lists, and redirects
+==================
+
+$ printf '1' | fvi 'it' 2>&1 >/dev/null | quote && cat out.txt; echo done
+--
+
+---
+
+(source_file
+  (command
+    (command_line
+      (simple_command
+        (command_name
+          (unquoted))
+        (word
+          (raw_string
+            (string_content))))
+      (fvi_command
+        (command_name)
+        (program
+          (raw_string
+            (string_content)))
+        (redirect
+          (redirect_operator)
+          (word
+            (unquoted)))
+        (redirect
+          (redirect_operator)
+          (word
+            (unquoted))))
+      (simple_command
+        (command_name
+          (unquoted)))
+      (simple_command
+        (command_name
+          (unquoted))
+        (word
+          (unquoted)))
+      (simple_command
+        (command_name
+          (unquoted))
+        (word
+          (unquoted))))
+    (output
+      (terminator))))
+
+==================
+Continued command lines
+==================
+
+$ fvi --write-format=compact \
+  'it' < value.fval \
+  | quote
+--
+
+---
+
+(source_file
+  (command
+    (command_line
+      (fvi_command
+        (command_name)
+        (option
+          (option_name)
+          (option_value
+            (unquoted)))
+        (line_continuation)
+        (program
+          (raw_string
+            (string_content)))
+        (redirect
+          (redirect_operator)
+          (word
+            (unquoted))))
+      (line_continuation)
+      (simple_command
+        (command_name
+          (unquoted))))
+    (output
+      (terminator))))
+
+==================
+Assignments, variables, and substitutions
+==================
+
+$ FOO='[1, 2]' NO_COLOR= fvi --no-read 'env[@FOO]'; status=$?; echo $(cat x) "$status"
+--
+
+---
+
+(source_file
+  (command
+    (command_line
+      (assignment
+        (variable_name)
+        (word
+          (raw_string
+            (string_content))))
+      (assignment
+        (variable_name))
+      (fvi_command
+        (command_name)
+        (option
+          (option_name))
+        (program
+          (raw_string
+            (string_content))))
+      (assignment
+        (variable_name)
+        (word
+          (variable)))
+      (simple_command
+        (command_name
+          (unquoted))
+        (word
+          (command_substitution
+            (simple_command
+              (command_name
+                (unquoted))
+              (word
+                (unquoted)))))
+        (word
+          (string
+            (string_content)))))
+    (output
+      (terminator))))
+
+==================
+Subshells and process substitutions
+==================
+
+$ cmp <(fvi 'it' < a.fval) <(fvi 'it' < b.fval) | (read -r line; echo $line)
+--
+
+---
+
+(source_file
+  (command
+    (command_line
+      (simple_command
+        (command_name
+          (unquoted))
+        (process_substitution
+          (fvi_command
+            (command_name)
+            (program
+              (raw_string
+                (string_content)))
+            (redirect
+              (redirect_operator)
+              (word
+                (unquoted)))))
+        (process_substitution
+          (fvi_command
+            (command_name)
+            (program
+              (raw_string
+                (string_content)))
+            (redirect
+              (redirect_operator)
+              (word
+                (unquoted))))))
+      (subshell
+        (simple_command
+          (command_name
+            (unquoted))
+          (option
+            (option_name))
+          (word
+            (unquoted)))
+        (simple_command
+          (command_name
+            (unquoted))
+          (word
+            (variable)))))
+    (output
+      (terminator))))
+
+==================
+A for loop
+==================
+
+$ for format in fval1 json; do fvi --write-format=$format < v.fval; done
+--
+
+---
+
+(source_file
+  (command
+    (command_line
+      (for_statement
+        (variable_name)
+        (word
+          (unquoted))
+        (word
+          (unquoted))
+        (fvi_command
+          (command_name)
+          (option
+            (option_name)
+            (option_value
+              (variable)))
+          (redirect
+            (redirect_operator)
+            (word
+              (unquoted))))))
+    (output
+      (terminator))))
+
+==================
+Strings and escapes
+==================
+
+$ printf $'a\'b' "c\"d" 'e' \x
+--
+
+---
+
+(source_file
+  (command
+    (command_line
+      (simple_command
+        (command_name
+          (unquoted))
+        (word
+          (ansi_c_string
+            (string_content)))
+        (word
+          (string
+            (string_content)))
+        (word
+          (raw_string
+            (string_content)))
+        (word
+          (escape))))
+    (output
+      (terminator))))

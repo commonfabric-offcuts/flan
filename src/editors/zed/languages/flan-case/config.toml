@@ -1,0 +1,11 @@
+# No `path_suffixes`: case files are `.txt` files, and are selected by their
+# path instead, through the `file_types` setting (see `../../README.md`).
+name = "Flan Case File"
+grammar = "flan_case"
+line_comments = ["# "]
+tab_size = 2
+brackets = [
+  { start = "(", end = ")", close = true, newline = false, not_in = ["comment"] },
+  { start = "'", end = "'", close = true, newline = false, not_in = ["comment", "string"] },
+  { start = "\"", end = "\"", close = true, newline = false, not_in = ["comment", "string"] },
+]
