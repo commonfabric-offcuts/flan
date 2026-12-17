@@ -3,11 +3,10 @@
 # a line beginning (after spaces and tabs) with a run of the same length
 # closes it. One documents what directly follows it, with no blank line
 # and no comment between: the file (first in the program, with a blank line
-# after it), a `const`, `let`, function, or class statement (at the top of
-# the program or in any block), or an argument. Anywhere else is a syntax
-# error. A doc comment changes nothing
-# about what the program does; its text is in the AST only on request
-# (`--debug-ast=docs`).
+# after it), or a `const`, `let`, function, or class statement (at the top
+# of the program or in any block). Anywhere else is a syntax error. A doc
+# comment changes nothing about what the program does; its text is in the
+# AST only on request (`--debug-ast=docs`).
 #
 
 docs.flan:
@@ -24,25 +23,15 @@ const count = 2
 
 ---
 The sum of two numbers.
+
+* args:
+  * a: The first.
+  * b: The second.
+  * k: A keyword.
+  * rest: The rest.
+* returns: The sum, scaled.
 ---
-fn add(
-  ---
-  The first.
-  ---
-  a,
-  ---
-  The second.
-  ---
-  ?b,
-  ---
-  A keyword.
-  ---
-  scale: k,
-  ---
-  The rest.
-  ---
-  unused ...: rest
-) => (a + (b ?? 0)) * k
+fn add(a, ?b, scale: k, unused ...: rest) => (a + (b ?? 0)) * k
 
 ---
 A variable.
@@ -73,12 +62,14 @@ The file.
 One.
 ---
 unused const one = 1
-unused fn id(
-  ---
-  The value.
-  ---
-  x
-) => x
+
+---
+The identity.
+
+* args:
+  * x: The value.
+---
+unused fn id(x) => x
 --
 
 layout.flan:
@@ -102,13 +93,11 @@ nested.flan:
 fn outer(n) {
   ---
   Twice a number.
+
+  * args:
+    * x: The number.
   ---
-  fn twice(
-    ---
-    The number.
-    ---
-    x
-  ) => x * 2
+  fn twice(x) => x * 2
 
   ---
   The step.
@@ -201,27 +190,30 @@ $ flan --debug-ast=docs small.flan
             name: @x,
             span: {
               length: 1,
-              start: 94
+              start: 116
             }
           }
         ],
+        doc: """
+          The identity.
+          """,
         expr: #core.flan.ast.VarRef@1 {
           name: @x,
           span: {
             length: 1,
-            start: 101
+            start: 122
           }
         },
         name: @id,
         span: {
-          length: 42,
-          start: 60
+          length: 13,
+          start: 110
         },
         unused: true
       }
     ],
     span: {
-      length: 63,
+      length: 84,
       start: 39
     },
     statements: [],
@@ -250,7 +242,7 @@ $ flan --debug-ast=docs small.flan
     The file.
     """,
   span: {
-    length: 63,
+    length: 84,
     path: "small.flan",
     start: 39
   }
@@ -268,7 +260,7 @@ $ flan --debug-ast small.flan
             name: @x,
             span: {
               length: 1,
-              start: 94
+              start: 116
             }
           }
         ],
@@ -276,19 +268,19 @@ $ flan --debug-ast small.flan
           name: @x,
           span: {
             length: 1,
-            start: 101
+            start: 122
           }
         },
         name: @id,
         span: {
-          length: 42,
-          start: 60
+          length: 13,
+          start: 110
         },
         unused: true
       }
     ],
     span: {
-      length: 63,
+      length: 84,
       start: 39
     },
     statements: [],
@@ -311,7 +303,7 @@ $ flan --debug-ast small.flan
     ]
   },
   span: {
-    length: 63,
+    length: 84,
     path: "small.flan",
     start: 39
   }
@@ -453,8 +445,8 @@ $ flan --debug-ast=docs --eval -- "$(cat commandLine.txt)"
 --
 
 #
-# An AST read from data keeps the `doc` fields it has, which must be
-# strings.
+# An AST read from data keeps the `doc` fields it has, and a `Function`'s
+# `resultDoc`, which must be strings.
 #
 
 $ flan --debug-ast --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 1 }, doc: "From data.\n" }'
@@ -472,6 +464,27 @@ $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 
 --
 stderr:
 program: At `doc`: Expected a `string`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan --debug-ast --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Literal@1 { value: 1 }, resultDoc: "One.\n" } }'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Function@1 {
+    args: [],
+    expr: #core.flan.ast.Literal@1 {
+      value: 1
+    },
+    resultDoc: """
+      One.
+      """
+  }
+}
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Literal@1 { value: 1 }, resultDoc: 1 } }'
+--
+stderr:
+program: At `body.resultDoc`: Expected a `string`; got a value of class `Int`.
 --
 exit 1
 

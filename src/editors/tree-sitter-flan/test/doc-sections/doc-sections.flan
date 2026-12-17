@@ -1,0 +1,47 @@
+---
+Adds two numbers, scaled.
+
+```
+* args: in a code block, no section.
+```
+
+* args:
+  * a: The first number.
+  * returns: An argument named like the word, indented as an entry.
+  * k: The scale, a record of:
+    * width: Not an entry, but a list in its text.
+* returns: The scaled sum.
+---
+fn add(a, ?returns, scale: k) => (a + (returns ?? 0)) * k[@n]
+
+unused class C {
+  ---
+  Makes one.
+
+  * args:
+    * x: The x.
+  ---
+  constructor(x) {}
+
+  unused const x
+}
+
+---
+* šŲŧų: Not a word of the section.
+
+The scanner cannot tell a `const`'s doc comment from a function's:
+
+* args:
+  * b: Marked, though the parser reads it as text.
+---
+const args = 1
+
+unused class D {
+	---
+	A doc comment indented by a tab.
+
+	* args:
+	  * y: The y.
+	---
+	public m(y) => y
+}

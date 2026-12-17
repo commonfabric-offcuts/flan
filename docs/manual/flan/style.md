@@ -380,11 +380,11 @@ $ flan --eval 'const name = "Flan"
   `/* ... */` only inside a line.
 * **A file-level definition has a [doc comment](./doc-comments.md#doc-comments)
   above it** saying what it is or does: each function, and each constant
-  whose meaning its name does not carry; and so does each argument of a
-  file-level function whose name does not say all a caller needs. A
-  function defined in a block, such as a helper nested in a function's
-  body, has one too. Use `//` comments for what is about the code rather
-  than what it defines. (Provisional.)
+  whose meaning its name does not carry; and a file-level function's has an
+  [`* args:`](./doc-comments.md#arguments-and-result) where an argument's
+  name does not say all a caller needs. A function defined in a block, such
+  as a helper nested in a function's body, has one too. Use `//` comments
+  for what is about the code rather than what it defines. (Provisional.)
 * **Full sentences, dry and literal:** what the code is and does, not its
   history and not a story about it.
 

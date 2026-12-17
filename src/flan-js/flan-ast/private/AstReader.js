@@ -94,7 +94,7 @@ export class AstReader {
       + 'instanceFuncs? staticVars? staticConstructor staticMethods? '
       + 'staticFinalMethods? staticFuncs? unused?')],
     ['Function',     AstReader.#type('function',
-      'name? args resultGuard? expr doc? resultOpt? unused?')],
+      'name? args resultGuard? expr doc? resultDoc? resultOpt? unused?')],
     ['If',           AstReader.#type('if', 'test then else?')],
     ['Import',       AstReader.#type('import',
       'source namespace? bindings?')],
@@ -990,8 +990,13 @@ export class AstReader {
             'Function', 'resultOpt');
         }
 
+        const resultDoc = (get('resultDoc') === null)
+          ? null
+          : AstReader.#string(req('resultDoc'), at('resultDoc'));
+
         return Function.of(name, args, body, span, docText,
-          resultOpt, unusedFlag('unused', name !== null), resultGuard);
+          resultOpt, unusedFlag('unused', name !== null), resultGuard,
+          resultDoc);
       }
 
       case 'Arg': {

@@ -10,7 +10,9 @@ queries for Flan, following the
 
 * `grammar.js`: grammar definition.
 * `src/scanner.c`: external scanner for automatic statement termination on line
-  breaks, `---` doc comments, multi-line strings (`"""`), and single-line and
+  breaks, `---` doc comments (and in one, a function's section of arguments
+  and result: the words `args` and `returns`, and the name of each entry of
+  `* args:`), multi-line strings (`"""`), and single-line and
   multi-line templates (including declared hole markers such as ```` ```$$ ````
   and nested interpolation).
 * `queries/`: `highlights.scm`, `brackets.scm`, `indents.scm`, `outline.scm`,
@@ -26,11 +28,18 @@ queries for Flan, following the
   `{ "a b": 1 }`) or as `#ident("...")`, or a tag written as a string
   (`#"Odd Tag"(1)`, `#quant["a b": 1]`), is colored as the name or tag written
   plainly would be in its place, not as a string.
+* `test/doc-sections/`: a test of `queries/highlights.scm` on a doc comment's
+  section of arguments and result, which `tree-sitter test`'s assertions
+  cannot reach (each is a comment on a line after the one it checks, which in
+  a doc comment would be its text): `check-repo-flan.sh` compares the
+  query's keyword and parameter captures over `doc-sections.flan` with
+  `doc-sections.expected`.
 * `build-grammar.sh`: copies the grammar sources into `out/tree-sitter-flan/`
   and runs `tree-sitter generate --abi=14` there.
 * `check-repo-flan.sh`: builds into `out/tree-sitter-flan/`, runs the corpus and
-  highlight tests, validates all five query files, and parses every `.flan` file
-  in `src/flan-system/`, `conformance/flan/`, and `docs/`.
+  highlight tests (`test/doc-sections/`'s too), validates all five query
+  files, and parses every `.flan` file in `src/flan-system/`,
+  `conformance/flan/`, and `docs/`.
 
 ## Grammar scope
 
@@ -41,6 +50,10 @@ mixed operator clusters without parentheses, strict argument ordering, or
 doc-comment placement rules), the Tree-sitter grammar is intentionally looser so
 valid Flan parses with zero `ERROR` nodes and incomplete code highlights cleanly
 while editing.
+
+So, for one, the scanner marks a section of arguments and result (`* args:`
+and `* returns:`) in any doc comment, since it cannot know what the doc
+comment documents, where Flan's parser reads one only in a function's.
 
 ## Prerequisites
 

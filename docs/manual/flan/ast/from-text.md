@@ -28,11 +28,14 @@ shape is known as written has it, and a call written
   catch name's included).
 * A [doc comment](../doc-comments.md#doc-comments) is no node: its text is the
   `doc` of what it documents (the `Program` for the file's, the `VarDef` or
-  function statement's `Function`, the `Class`, a class's instance or static
-  variable's `ClassVar` or method's, static method's, helper function's, or
-  static helper function's `Function`, or the
-  argument's `Arg`), and only
-  when the parse is asked to keep it; otherwise it is left out.
+  function statement's `Function`, the `Class`, or a class's instance or
+  static variable's `ClassVar` or constructor's, method's, static method's,
+  helper function's, or static helper function's `Function`), and the text of
+  each entry of a function's
+  [`* args:`](../doc-comments.md#arguments-and-result) the `doc` of its
+  argument's `Arg`, and the text of its `* returns:` the function's
+  `resultDoc`, without the section in its `doc`. The text is kept only when
+  the parse is asked to keep it; otherwise it is left out.
 * A [top-level program](../programs.md#top-level-programs)'s body is a
   `Function` with no `name`, whose `args` are the `required` argument
   `emit result`, the function it emits its results with, and, when it runs

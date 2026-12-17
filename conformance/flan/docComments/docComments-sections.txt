@@ -1,0 +1,247 @@
+#
+# The `* args:` and `* returns:` section at the end of a function's doc
+# comment: `* args:` has an entry for each argument which binds a name, in
+# order, by that name, and `* returns:` documents the result, except where
+# the parse can tell the function always produces `void`. Each entry's text
+# is its argument's doc comment's text in the AST (`--debug-ast=docs`), the
+# text of `* returns:` is the function's `resultDoc`, and the function's
+# `doc` is the text before the section. A section is checked whether or not
+# the docs are kept, and its errors come in the text's order.
+#
+
+sections.flan:
+---
+Scales a sum.
+
+* args:
+  * a: The first number.
+  * b: The second, which may be left out,
+    in which case it counts as `0`.
+
+    A second paragraph.
+  * k: The scale.
+* returns: The scaled sum.
+---
+fn sum(a, -, ?b, ...-, scale: k :: Int) => (a + (b ?? 0)) * k
+
+---
+* args:
+  * n: A number.
+* returns: Half of it: allowed, as the parse cannot tell what `return`
+  gives.
+---
+fn half(n) {
+  return n / 2
+}
+
+stdout.printStr(`${sum(1, 0, 2, scale: 3)} ${half(4)}\n`)
+--
+
+docs.flan:
+const funcs = it.payload[@body].payload[@funcs]
+
+funcs.map(fn (-, f) => [
+  f.payload[@doc] ?? @none,
+  f.payload[@args].map(fn (-, a) => a.payload[@doc] ?? @none),
+  f.payload[@resultDoc] ?? @none
+])
+--
+
+wrongName.flan:
+---
+Adds.
+
+* args:
+  * a: The first.
+  * c: The second.
+---
+fn add(a, b) => a + b
+--
+
+notBare.flan:
+---
+* args:
+  * ?a: Maybe a value.
+---
+fn f(?a) => a ?? 0
+--
+
+missing.flan:
+---
+* args:
+  * a: The first.
+---
+fn add(a, b) => a + b
+--
+
+extra.flan:
+---
+* args:
+  * a: The only one.
+  * b: Not an argument.
+---
+fn id(a) => a
+--
+
+notLast.flan:
+---
+* returns: The value.
+
+More text, after the section.
+---
+fn id(a) => a
+--
+
+noResult.flan:
+---
+* returns: Nothing at all.
+---
+fn noted(unused a) {}
+--
+
+unkept.flan:
+---
+* args:
+  * b: Not the argument.
+---
+fn f(a) => a
+
+f(1)
+--
+
+entryForm.flan:
+---
+* args:
+  * a : The value.
+---
+fn id(a) => a
+--
+
+tab.flan:
+---
+* args:
+	* a: Indented with a tab.
+---
+fn id(a) => a
+--
+
+voidBody.flan:
+---
+* returns: Nothing at all.
+---
+fn nothing() => void
+--
+
+textOrder.flan:
+---
+* args:
+  * b: Not the argument, which is reported before the body's error.
+---
+fn f(a) {
+  => a +
+}
+--
+
+voidResult.flan:
+---
+* returns: Nothing at all.
+---
+fn noted(unused a) :: void {}
+--
+
+$ flan sections.flan
+9 2
+--
+
+$ flan --debug-ast=docs sections.flan | fvi --write-format=compact --load-from=docs.flan
+[["Scales a sum.\n",["The first number.\n",@none,"The second, which may be left out,\nin which case it counts as `0`.\n\nA second paragraph.\n",@none,"The scale.\n"],"The scaled sum.\n"],[@none,["A number.\n"],"Half of it: allowed, as the parse cannot tell what `return`\ngives.\n"]]
+--
+
+$ flan wrongName.flan
+--
+stderr:
+wrongName.flan:6:5: Expected the argument `b` in `* args:`; got `c`.
+--
+exit 1
+
+$ flan notBare.flan
+--
+stderr:
+notBare.flan:3:5: Expected the argument `a` in `* args:`, by its name alone; got `?a`.
+--
+exit 1
+
+$ flan missing.flan
+--
+stderr:
+missing.flan:2:3: A doc comment's `* args:` must list every argument; it has no entry for `b`.
+--
+exit 1
+
+$ flan extra.flan
+--
+stderr:
+extra.flan:4:5: Unexpected entry `b` in `* args:`; the function's last argument is `a`.
+--
+exit 1
+
+$ flan notLast.flan
+--
+stderr:
+notLast.flan:4:1: Unexpected text after a doc comment's `* args:` or `* returns:` section, which ends the doc comment.
+--
+exit 1
+
+$ flan noResult.flan
+--
+stderr:
+noResult.flan:2:3: Cannot use `* returns:` in the doc comment of a function whose body has no result, which always produces `void`.
+--
+exit 1
+
+$ flan entryForm.flan
+--
+stderr:
+entryForm.flan:3:3: The entry of `a` in `* args:` must be written `* a: <text>`, with the name right after the `* ` and the `:` right after the name.
+--
+exit 1
+
+$ flan tab.flan
+--
+stderr:
+tab.flan:3:1: Cannot indent a line of a doc comment's `* args:` or `* returns:` section with a tab; indent it with spaces.
+--
+exit 1
+
+$ flan voidBody.flan
+--
+stderr:
+voidBody.flan:2:3: Cannot use `* returns:` in the doc comment of a function whose body is `void`, which always produces `void`.
+--
+exit 1
+
+$ flan textOrder.flan
+--
+stderr:
+textOrder.flan:3:5: Expected the argument `a` in `* args:`; got `b`.
+--
+exit 1
+
+$ flan voidResult.flan
+--
+stderr:
+voidResult.flan:2:3: Cannot use `* returns:` in the doc comment of a function whose result guard is `:: void`, which always produces `void`.
+--
+exit 1
+
+#
+# The section is checked without `--debug-ast=docs` too, as in a program
+# `fvi` runs.
+#
+
+$ fvi --no-read --load-from=unkept.flan
+--
+stderr:
+unkept.flan:3:5: Expected the argument `a` in `* args:`; got `b`.
+--
+exit 2
