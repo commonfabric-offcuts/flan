@@ -152,8 +152,25 @@ export class AstWalk {
           ...node.staticVars.map((/** @type {*} */ v) => v.name),
           ...node.staticFuncs.map((/** @type {*} */ f) => f.name)]);
 
-        const got = walk(node.instanceConstructor, inner,
-          'instanceConstructor')
+        const varTypes = (/** @type {ReadonlyArray<*>} */ vars,
+            /** @type {string} */ field) => {
+          for (let i = 0; i < vars.length; i++) {
+            const type = vars[i].type;
+
+            if (type !== null) {
+              const hit = walk(type, inner, field, i, 'type');
+
+              if (hit !== null) {
+                return hit;
+              }
+            }
+          }
+
+          return null;
+        };
+
+        const got = varTypes(node.instanceVars, 'instanceVars')
+          ?? walk(node.instanceConstructor, inner, 'instanceConstructor')
           ?? walkAll(node.instanceMethods, 'instanceMethods', inner)
           ?? walkAll(node.instanceFuncs, 'instanceFuncs', inner);
 
@@ -161,7 +178,8 @@ export class AstWalk {
           return got;
         }
 
-        return walk(node.staticConstructor, inner, 'staticConstructor')
+        return varTypes(node.staticVars, 'staticVars')
+          ?? walk(node.staticConstructor, inner, 'staticConstructor')
           ?? walkAll(node.staticMethods, 'staticMethods', inner)
           ?? walkAll(node.staticFuncs, 'staticFuncs', inner);
       }

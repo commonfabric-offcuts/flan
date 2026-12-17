@@ -132,7 +132,8 @@ shape is known as written has it, and a call written
   a function statement is (or, where an operand is wanted, and for a class
   with no name, in expression position, as a function expression is, with
   no `name` for an anonymous class), with `final` for `final class`: its
-  `instanceVars` its `const` and `let` members, and a slot (with
+  `instanceVars` its `const` and `let` members (each `const`'s `:: <name>`
+  giving `type`, a `VarRef`), and a slot (with
   `memberClass`) for each of its `class` members, in order, each `?` giving
   `opt`; its `instanceMethods` the `Function`s of its `public` members, each
   made as <code>fn <i>name</i>(...)</code>'s is; and its `instanceFuncs` those

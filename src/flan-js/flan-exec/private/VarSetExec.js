@@ -3,6 +3,7 @@ import { VarRef } from '@this/flan-ast';
 
 import { Cell } from '#p/Cell';
 import { Evaluation } from '#p/Evaluation';
+import { TypeCheck } from '#p/TypeCheck';
 
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
@@ -25,8 +26,9 @@ export class VarSetExec {
   #name;
 
   /**
-   * @type {'localValue'|'localCell'|'typedLocalCell'|'captureCell'
-   *   |'typedCaptureCell'|'external'|'notMutable'}
+   * @type {'localValue'|'localCell'|'typedLocalCell'|'checkedLocalCell'
+   *   |'captureCell'|'typedCaptureCell'|'checkedCaptureCell'|'external'
+   *   |'notMutable'}
    * How the target binding is written.
    */
   #kind;
@@ -59,6 +61,18 @@ export class VarSetExec {
   #use;
 
   /**
+   * @type {?ExpressionExec} The type predicate expression to check a `const`
+   * class member's value against on assignment, or `null` for none.
+   */
+  #type;
+
+  /**
+   * @type {?FlanSpan} The span to report a `const` class member's type check
+   * error with, or `null` for none.
+   */
+  #checkSpan;
+
+  /**
    * Constructs an instance.
    *
    * @param {string} name The name assigned.
@@ -71,15 +85,22 @@ export class VarSetExec {
    * @param {?string} [use] What the value is for, with its article, in the
    *   error for an expression which produces none, or `null` (the default)
    *   for an assignment's.
+   * @param {?ExpressionExec} [type] The translated type predicate expression
+   *   for a typed `const` class member, or `null` (the default) for none.
+   * @param {?FlanSpan} [checkSpan] The span to report a type check error with
+   *   when `type` is given, or `null` (the default) for none.
    */
-  constructor(name, slotRef, expr, span, opt = false, use = null) {
-    this.#name   = name;
-    this.#slot   = slotRef.slot;
-    this.#varOpt = slotRef.opt;
-    this.#expr   = expr;
-    this.#span   = span;
-    this.#opt    = opt;
-    this.#use    = use ?? VarSetExec.#VALUE_USE;
+  constructor(name, slotRef, expr, span, opt = false, use = null, type = null,
+      checkSpan = null) {
+    this.#name      = name;
+    this.#slot      = slotRef.slot;
+    this.#varOpt    = slotRef.opt;
+    this.#expr      = expr;
+    this.#span      = span;
+    this.#opt       = opt;
+    this.#use       = use ?? VarSetExec.#VALUE_USE;
+    this.#type      = type;
+    this.#checkSpan = checkSpan;
 
     if (!slotRef.mutable) {
       this.#kind = 'notMutable';
@@ -88,9 +109,17 @@ export class VarSetExec {
     } else if (slotRef.kind === 'localValue') {
       this.#kind = 'localValue';
     } else if (slotRef.kind === 'localCell') {
-      this.#kind = slotRef.typed ? 'typedLocalCell' : 'localCell';
+      if (type !== null) {
+        this.#kind = 'checkedLocalCell';
+      } else {
+        this.#kind = slotRef.typed ? 'typedLocalCell' : 'localCell';
+      }
     } else if (slotRef.kind === 'captureCell') {
-      this.#kind = slotRef.typed ? 'typedCaptureCell' : 'captureCell';
+      if (type !== null) {
+        this.#kind = 'checkedCaptureCell';
+      } else {
+        this.#kind = slotRef.typed ? 'typedCaptureCell' : 'captureCell';
+      }
     } else {
       throw FlanInternalError.unexpectedState(
         `mutable binding \`${name}\` resolved to slot kind `
@@ -140,6 +169,11 @@ export class VarSetExec {
           break;
         }
 
+        case 'checkedLocalCell': {
+          this.#assignCheckedCell(frame.locals[this.#slot], frame);
+          break;
+        }
+
         case 'captureCell': {
           this.#assignCell(frame.captures[this.#slot], frame);
           break;
@@ -147,6 +181,11 @@ export class VarSetExec {
 
         case 'typedCaptureCell': {
           this.#assignTypedCell(frame.captures[this.#slot], frame);
+          break;
+        }
+
+        case 'checkedCaptureCell': {
+          this.#assignCheckedCell(frame.captures[this.#slot], frame);
           break;
         }
 
@@ -223,9 +262,52 @@ export class VarSetExec {
     cell.setChecked(value, this.#span);
   }
 
+  /**
+   * Evaluates a typed `const` class member's type predicate first (failing at
+   * the type's span if unbound or `void`), evaluates the assigned expression,
+   * checks any non-`void` value against the predicate at `#checkSpan`, and
+   * stores it into the member's {@link Cell}.
+   *
+   * @param {Cell} cell The cell.
+   * @param {ExecFrame} frame The activation frame.
+   */
+  #assignCheckedCell(cell, frame) {
+    const type     = /** @type {ExpressionExec} */ (this.#type);
+    const typeSpan = type.span ?? this.#span;
+    let   predicate;
+
+    try {
+      predicate = Evaluation.valueOf(type, frame, VarSetExec.#PREDICATE_USE);
+    } catch (e) {
+      throw FlanRuntimeError.withSpan(e, typeSpan);
+    }
+
+    let value;
+
+    if (this.#opt && cell.opt) {
+      value = this.#expr.evaluateElseNull(frame);
+    } else {
+      const use = this.#opt ? VarSetExec.#NOT_OPT_USE : this.#use;
+
+      value = Evaluation.valueOf(this.#expr, frame, use);
+    }
+
+    if (value !== null) {
+      TypeCheck.check(predicate, value, this.#checkSpan);
+    }
+
+    cell.value = value;
+  }
+
   //
   // Static members
   //
+
+  /**
+   * @type {string} What a type predicate expression is for, in the error for
+   * one which produces `void`.
+   */
+  static #PREDICATE_USE = 'the receiver of a method call';
 
   /**
    * @type {string} What an assignment's value is for, with its article, in

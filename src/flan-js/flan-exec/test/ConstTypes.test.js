@@ -239,11 +239,9 @@ describe('`const` type annotations', () => {
     }
   });
 
-  test('rejects class member variables, `:: void`, reserved words, and line breaks', () => {
+  test('rejects `let` class member variables, `:: void`, reserved words, and line breaks', () => {
     for (const src of [
-      'class C { const x :: Int = 1 }\n=> C',
       'class C { let x :: Int = 1 }\n=> C',
-      'class C { static const x :: Int = 1 }\n=> C',
       'class C { static let ?x :: Int }\n=> C'
     ]) {
       expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);

@@ -130,6 +130,18 @@ export class Translator {
   #memberSets = new WeakMap();
 
   /**
+   * @type {WeakMap<VarSet, { type: VarRef, varSpan: ?FlanSpan,
+   *   outer: boolean, ctorArgSpan: ?FlanSpan }>}
+   * The assignments of typed `const` instance and static variables (in their
+   * constructors and static constructors), each with the member's type
+   * reference, the member's span (to recognize an initializer), whether the
+   * assignment runs in a child function scope (rather than directly in the
+   * instance scope), and the constructor argument's span if the assignment
+   * binds one.
+   */
+  #constMemberTypes = new WeakMap();
+
+  /**
    * @type {WeakMap<object, 'static'|'instance'|'nested'>} The `StaticRef`s
    * of the classes translated so far (and being translated), each with
    * where it stands relative to the class it refers to (see
@@ -1014,11 +1026,38 @@ export class Translator {
     const names = new Set(node.instanceVars.map((v) => v.name));
     const ctor  = node.instanceConstructor;
 
-    this.#noteMemberSets(ctor.expr, names, Translator.#INSTANCE_USE);
-    this.#noteMemberSets(node.staticConstructor.expr,
-      new Set(node.staticVars.map((v) => v.name)), Translator.#STATIC_USE);
-
     const simple = Translator.#simpleConstructorElseNull(ctor, names);
+    const instanceTyped = new Map();
+
+    for (const v of node.instanceVars) {
+      if (v.type !== null) {
+        instanceTyped.set(v.name,
+          { type: v.type, varSpan: Translator.#spanOf(v, path) });
+      }
+    }
+
+    const ctorArgSpans = new Map();
+
+    for (const a of ctor.args) {
+      if (a.name !== null) {
+        ctorArgSpans.set(a.name, Translator.#spanOf(a, path));
+      }
+    }
+
+    const staticTyped = new Map();
+
+    for (const v of node.staticVars) {
+      if (v.type !== null) {
+        staticTyped.set(v.name,
+          { type: v.type, varSpan: Translator.#spanOf(v, path) });
+      }
+    }
+
+    this.#noteMemberSets(ctor.expr, names, Translator.#INSTANCE_USE,
+      instanceTyped, simple === null, ctorArgSpans);
+    this.#noteMemberSets(node.staticConstructor.expr,
+      new Set(node.staticVars.map((v) => v.name)), Translator.#STATIC_USE,
+      staticTyped, true, null);
     // The names each part of its code refers to.
     const parts = ClassRefs.partsOf(node, null).map(
       ({ part, isStatic }) =>
@@ -1059,6 +1098,12 @@ export class Translator {
       opt:         v.opt ?? false,
       memberClass: v.memberClass ?? false
     }));
+
+    for (const v of node.instanceVars) {
+      if (v.type !== null) {
+        this.#translateTypeRef(v.type, path, instanceScope, false);
+      }
+    }
     const helpers = this.#translateFuncs(node.instanceFuncs, span, path,
       instanceScope);
 
@@ -1099,6 +1144,12 @@ export class Translator {
         opt:         v.opt ?? false,
         memberClass: v.memberClass ?? false
       }));
+
+      for (const v of node.staticVars) {
+        if (v.type !== null) {
+          this.#translateTypeRef(v.type, path, staticScope, false);
+        }
+      }
       const staticHelpers = this.#translateFuncs(node.staticFuncs, span, path,
         staticScope);
       const staticConstruct = Class.isEmptyFunction(node.staticConstructor)
@@ -1143,24 +1194,51 @@ export class Translator {
 
   /**
    * Notes the assignments of a class's instance or static variables in its
-   * constructor's or static constructor's body.
+   * constructor's or static constructor's body, skipping nested blocks that
+   * shadow a member's name.
    *
    * @param {*} node The body, or a part of it.
-   * @param {Readonly<Set<string>>} names The variables' names.
+   * @param {Readonly<Set<string>>} names The variables' names still in scope.
    * @param {string} use What their values are for, in the error for an
    *   expression which produces none.
+   * @param {ReadonlyMap<string, { type: VarRef, varSpan: ?FlanSpan }>}
+   *   typedVars The typed `const` members, by name.
+   * @param {boolean} outer Whether the assignments run in a child function
+   *   scope rather than directly in the instance scope.
+   * @param {?ReadonlyMap<string, ?FlanSpan>} ctorArgSpans Spans of the
+   *   constructor's renamed arguments, by argument name, or `null` for the
+   *   static constructor.
    */
-  #noteMemberSets(node, names, use) {
+  #noteMemberSets(node, names, use, typedVars, outer, ctorArgSpans) {
     switch (node.kind) {
       case 'block': {
         const block = /** @type {Block} */ (node);
+        let   inner = names;
+
+        if ((block.vars.length !== 0) || (block.funcs.length !== 0)) {
+          const shadowed = [
+            ...block.vars.map((v) => v.name),
+            ...block.funcs.map((f) => /** @type {string} */ (f.name))
+          ];
+
+          if (shadowed.some((n) => names.has(n))) {
+            const next = new Set(names);
+
+            for (const n of shadowed) {
+              next.delete(n);
+            }
+
+            inner = next;
+          }
+        }
 
         for (const st of block.statements) {
-          this.#noteMemberSets(st, names, use);
+          this.#noteMemberSets(st, inner, use, typedVars, outer, ctorArgSpans);
         }
 
         if (block.result?.kind === 'block') {
-          this.#noteMemberSets(block.result, names, use);
+          this.#noteMemberSets(block.result, inner, use, typedVars, outer,
+            ctorArgSpans);
         }
 
         break;
@@ -1169,18 +1247,38 @@ export class Translator {
       case 'if': {
         const ifNode = /** @type {*} */ (node);
 
-        this.#noteMemberSets(ifNode.then, names, use);
+        this.#noteMemberSets(ifNode.then, names, use, typedVars, outer,
+          ctorArgSpans);
 
         if (ifNode.else !== null) {
-          this.#noteMemberSets(ifNode.else, names, use);
+          this.#noteMemberSets(ifNode.else, names, use, typedVars, outer,
+            ctorArgSpans);
         }
 
         break;
       }
 
       case 'varSet': {
-        if (names.has(/** @type {VarSet} */ (node).name)) {
-          this.#memberSets.set(/** @type {VarSet} */ (node), use);
+        const st = /** @type {VarSet} */ (node);
+
+        if (names.has(st.name)) {
+          this.#memberSets.set(st, use);
+
+          const typed = typedVars.get(st.name);
+
+          if (typed !== undefined) {
+            const ctorArgSpan = ((ctorArgSpans !== null) && (st.span === null)
+                && (st.expr.kind === 'varRef'))
+              ? (ctorArgSpans.get(st.expr.name) ?? null)
+              : null;
+
+            this.#constMemberTypes.set(st, {
+              type:    typed.type,
+              varSpan: typed.varSpan,
+              outer,
+              ctorArgSpan
+            });
+          }
         }
 
         break;
@@ -1568,7 +1666,25 @@ export class Translator {
   #blockStatements(statements, path, scope) {
     return statements.map((statement) => {
       if (statement.kind === 'varSet') {
-        const setSpan = Translator.#spanOf(statement, path);
+        const setSpan    = Translator.#spanOf(statement, path);
+        const memberType = this.#constMemberTypes.get(statement) ?? null;
+        let   typeExec   = null;
+        let   checkSpan  = null;
+
+        if (memberType !== null) {
+          typeExec = this.#translateTypeRef(memberType.type,
+            memberType.varSpan?.path ?? path, scope, memberType.outer);
+
+          const isInit = (statement.span !== null)
+            && (memberType.varSpan !== null)
+            && (statement.span.start === memberType.varSpan.start)
+            && (statement.span.length === memberType.varSpan.length);
+
+          checkSpan = isInit
+            ? typeExec.span
+            : (memberType.ctorArgSpan ?? setSpan ?? typeExec.span);
+        }
+
         // Translate the RHS before resolving the target so that if the RHS
         // contains a closure capturing this `let`, the target is already
         // promoted to a cell when `VarSetExec` is constructed.
@@ -1577,7 +1693,7 @@ export class Translator {
         const slotRef = scope.resolve(statement.name);
         const exec    = new VarSetExec(statement.name, slotRef, expr,
           setSpan, statement.opt,
-          this.#memberSets.get(statement) ?? null);
+          this.#memberSets.get(statement) ?? null, typeExec, checkSpan);
 
         if (slotRef.promotables !== null) {
           slotRef.promotables.push(exec);

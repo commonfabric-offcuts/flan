@@ -63,6 +63,10 @@
  * optional `void` or value (`const ?x :: Int = ...`), or with a user-defined
  * type predicate, each in a program of its own. It reports nanoseconds per
  * call.
+ *
+ * `lang-const-member-type-eval` compares constructing objects of classes
+ * with untyped, class-typed, and predicate-typed `const` instance members
+ * (both simple initializers and constructor arguments).
  */
 
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
@@ -558,6 +562,49 @@ const LET_TYPE_PROGRAMS = Object.freeze([
 ].map((i) => Object.freeze(i)));
 
 /**
+ * @type {ReadonlyArray<{ name: string, input: string }>} The programs which
+ *   `lang-const-member-type-eval` evaluates, each with its name for the
+ *   report: constructing objects with untyped, class-typed, and
+ *   predicate-typed `const` instance members (initializer and constructor
+ *   argument).
+ */
+const CONST_MEMBER_TYPE_PROGRAMS = Object.freeze([
+  {
+    name:  'init-untyped',
+    input: 'class C { const x = 1; public get() => x }\n=> fn () => new C()'
+  },
+  {
+    name:  'init-class-typed',
+    input: 'class C { const x :: Int = 1; public get() => x }\n'
+      + '=> fn () => new C()'
+  },
+  {
+    name:  'init-predicate-typed',
+    input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
+      + 'const pos = new Pos()\n'
+      + 'class C { const x :: pos = 1; public get() => x }\n'
+      + '=> fn () => new C()'
+  },
+  {
+    name:  'ctor-arg-untyped',
+    input: 'class C { const x; constructor(x) {}; public get() => x }\n'
+      + '=> fn () => new C(1)'
+  },
+  {
+    name:  'ctor-arg-class-typed',
+    input: 'class C { const x :: Int; constructor(x) {}; public get() => x }\n'
+      + '=> fn () => new C(1)'
+  },
+  {
+    name:  'ctor-arg-predicate-typed',
+    input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
+      + 'const pos = new Pos()\n'
+      + 'class C { const x :: pos; constructor(x) {}; public get() => x }\n'
+      + '=> fn () => new C(1)'
+  }
+].map((i) => Object.freeze(i)));
+
+/**
  * @type {ReadonlyArray<{ name: string, kind: string,
  *   write?: (value: *) => string, read?: (text: string) => number,
  *   inputs?: ReadonlyArray<{ name: string, input: string }>,
@@ -801,6 +848,22 @@ export const CASES = Object.freeze([
     name:   'lang-let-type-eval',
     kind:   'call',
     inputs: LET_TYPE_PROGRAMS,
+    run:    (text, count) => {
+      const vat  = new Vat(ImportSources.CORE);
+      const func = /** @type {*} */ (vat.prepareProgram(
+        FlanParser.parseProgram(text)).evaluate(vat.globalEnvironment));
+      let   result = 0;
+
+      for (let i = 0; i < count; i++) {
+        result += func.call([], null).typeName.length;
+      }
+      return result;
+    }
+  },
+  {
+    name:   'lang-const-member-type-eval',
+    kind:   'call',
+    inputs: CONST_MEMBER_TYPE_PROGRAMS,
     run:    (text, count) => {
       const vat  = new Vat(ImportSources.CORE);
       const func = /** @type {*} */ (vat.prepareProgram(

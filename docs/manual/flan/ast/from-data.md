@@ -31,8 +31,8 @@ other means. Before it is evaluated, the value is checked against the
   `Program`'s `body`, to one of its namespace imports' names, which are no
   values (``At `body`: Cannot use namespace `<name>` as a value; ...``); a
   function's arguments in their order, no name or keyword twice, and a
-  placeholder (an `Arg` with no `name`) with no `doc`; a `VarDef` with
-  `mutable: true` having no `type`; a `Function` whose
+  placeholder (an `Arg` with no `name`) with no `doc`; a `ClassVar` with
+  `mutable: true` or `memberClass: true` having no `type`; a `Function` whose
   `resultType` is a `VoidType` having `resultOpt: true`, a `Block` body with
   no `result` (either directly or inside its `break return` wrapper block),
   and no unshadowed use of `break return` other than a bare `break()` with no

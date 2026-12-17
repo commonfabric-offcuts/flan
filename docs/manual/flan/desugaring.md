@@ -408,6 +408,17 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   <pre>
   constructor(<i>a</i>) { x = <i>a</i>; y = 1; super(); <i>body</i> }
   </pre>
+* A type annotation on a `const` instance or static variable stays on its
+  [`ClassVar`](./ast/ClassVarAst.md) node as `type` (a `VarRef`) rather than
+  being rewritten away at parse time. Wherever the member's constructor or
+  static constructor assigns it (its initializer, a constructor argument's
+  synthetic `VarSet`, or an assignment in the constructor body or a static
+  block), the type is evaluated just before the assigned expression in the
+  class body's scope (never shadowed by constructor arguments or locals, and
+  required to name an [immutable binding](./declarations.md#type-annotations)),
+  and any non-`void` value is checked by calling
+  <code><i>Type</i>.assertAccepts(<i>value</i>)</code> before storing it.
+  Unannotated members incur no check and no extra cost.
 * A [member class](./classes.md#member-classes) is a slot of each object,
   an instance variable marked `memberClass`, and its making is an
   assignment in the constructor, among the initializers in the text's

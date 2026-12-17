@@ -87,6 +87,17 @@ checks this, as Java checks a `final` field:
 * The constructor's code reads an instance variable only once it is
   assigned: not in its body, not in an initializer, and not in a function
   made in either, which could run later.
+* A `const` instance variable with a
+  [type annotation](./classes.md#instance-variables) (`const x :: Type`) checks
+  its value at the single point where it is assigned -- its initializer, a
+  constructor argument named like it, or an assignment in the constructor's
+  body (skipping `void` on a `?` variable). The type name resolves in the
+  class body's scope (never shadowed by constructor arguments or locals, and
+  never the variable's own name), and is evaluated just before the assigned
+  expression; it is subject to the same definite-assignment rules as an
+  expression at that point (so it may name an earlier instance variable that is
+  already assigned, never one assigned later, a helper function, or a member
+  class).
 
 ### Initializers
 
@@ -273,7 +284,13 @@ an instance variable's assignments in the constructor: the static blocks'
 paths run in order, as one, and a static block comes after the declaration
 of each static variable it assigns. The static constructor reads a static
 variable only once it is assigned, by its bare name or through the class's
-name (`Point.UNIT`).
+name (`Point.UNIT`). A `static const` variable with a
+[type annotation](./classes.md#static-variables) (`static const x :: Type`)
+evaluates its type just before the value at its initializer or static block
+assignment and checks any non-`void` value there, under the same availability
+and scoping rules as a static initializer at that point (never shadowed by a
+static block's locals, and never naming the variable itself, an unassigned
+static variable, a static helper function, or a static member class).
 
 The static code's own reads of the static variables are those definite
 assignment allows. A static helper function's code, and a static member

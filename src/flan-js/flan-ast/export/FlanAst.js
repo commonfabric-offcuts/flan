@@ -6,6 +6,7 @@ import { Arg } from '#x/Arg';
 import { Block } from '#x/Block';
 import { Call } from '#x/Call';
 import { Class } from '#x/Class';
+import { ClassVar } from '#x/ClassVar';
 import { Function } from '#x/Function';
 import { If } from '#x/If';
 import { Import } from '#x/Import';
@@ -332,7 +333,17 @@ export class FlanAst {
       }
 
       case 'classVar': {
-        return node.withSpan(span);
+        return ClassVar.of(node.name, {
+          type:        (node.type === null)
+            ? null
+            : /** @type {*} */ (map(node.type)),
+          opt:         node.opt,
+          mutable:     node.mutable,
+          memberClass: node.memberClass,
+          unused:      node.unused,
+          doc:         node.doc,
+          span
+        });
       }
 
       case 'varDef': {
