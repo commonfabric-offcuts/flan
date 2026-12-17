@@ -511,6 +511,19 @@ export class UnusedBindings {
 
     this.#classes.push({ ownName: node.ownName, statics });
 
+    for (const [i, v] of node.instanceVars.entries()) {
+      if (v.type !== null) {
+        this.#walk(v.type, [...path, 'instanceVars', i, 'type'],
+          v.span ?? span);
+      }
+    }
+
+    for (const [i, v] of node.staticVars.entries()) {
+      if (v.type !== null) {
+        this.#walk(v.type, [...path, 'staticVars', i, 'type'], v.span ?? span);
+      }
+    }
+
     const walkFn = (/** @type {*} */ f, /** @type {string} */ field,
         /** @type {?number} */ i = null) =>
       this.#walkFunction(f,

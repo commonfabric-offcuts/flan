@@ -76,9 +76,10 @@ ordinary syntax are:
 * Punctuation: `[`, `]`, `{`, `}`, `(`, `)`, `,`, `:`, `*`, `.`, and `#`;
   and, in a program, `::` (for [argument
   types](./functions.md#argument-types), [result
-  types](./functions.md#result-types), and
+  types](./functions.md#result-types),
   [`const`](./declarations.md#const-declarations) and
-  [`let`](./declarations.md#let-declarations-and-assignments) declarations,
+  [`let`](./declarations.md#let-declarations-and-assignments) declarations, and
+  `const` [class members](./classes.md#instance-variables),
   tried ahead of `:`) and
   `...`, which
   begins a [spread entry](./expressions.md#expressions): three dots in a row are
@@ -552,7 +553,8 @@ keyword:
   `Program` stands only at the root, and a `VoidType` only as a `Function`'s
   `resultType`); also ``Expected an expression or a `VarSet`; ...`` for a
   block's statement, ``Expected a `VarDef`; ...`` for one of its `vars`,
-  ``Expected a `VarRef`; ...`` for an `Arg`'s or a `VarDef`'s `type`,
+  ``Expected a `VarRef`; ...`` for an `Arg`'s, a `VarDef`'s, or a
+  `ClassVar`'s `type`,
   ``Expected a `VarRef` or a `VoidType`; ...`` for a `Function`'s
   `resultType`, and ``Expected an `Import`; ...`` for one of a program's
   `imports`.

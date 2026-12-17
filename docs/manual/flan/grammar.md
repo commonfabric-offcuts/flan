@@ -71,15 +71,16 @@ classStmt      ::= "final"? "class" name ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
 classExpr      ::= "final"? "class" name? ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
-member         ::= ("const" | "let") "?"? name ("=" expression)?
+member         ::= "const" "?"? name declType? ("=" expression)?
+                 | "let" "?"? name ("=" expression)?
                  | "constructor" "(" argDecls? ")" (block | "=>" result)
                  | "final"? "public" memberName "(" argDecls? ")" resultType?
                    (block | "=>" result)
                  | "fn" name "(" argDecls? ")" resultType? (block | "=>" result)
                  | "final"? "class" name ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
-                 | "static" ("const" | "let") "?"? name
-                   ("=" expression)?
+                 | "static" "const" "?"? name declType? ("=" expression)?
+                 | "static" "let" "?"? name ("=" expression)?
                  | "static" "final"? "public" memberName "(" argDecls? ")"
                    resultType? (block | "=>" result)
                  | "static" "fn" name "(" argDecls? ")" resultType?
@@ -261,9 +262,10 @@ states.
 An `argType` gives a declared argument its
 [argument type](./functions.md#argument-types) (a `name`, never `void`), a
 `declType` gives a [`const`](./declarations.md#const-declarations) or
-[`let`](./declarations.md#let-declarations-and-assignments) declaration its
-type (a `name`, never `void`, on the same line as the name and `=`; class
-variables do not yet take a type), and a `resultType`
+[`let`](./declarations.md#let-declarations-and-assignments) declaration or a
+`const` [class member](./classes.md#instance-variables) its
+type (a `name`, never `void`, on the same line as the name and any `=`; `let`
+class variables do not yet take a type), and a `resultType`
 gives a function, method, or helper function its
 [result type](./functions.md#result-types) (a `constructor` takes none; a
 `:: void` function takes a `block` body with no result expression and no

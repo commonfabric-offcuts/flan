@@ -7,12 +7,14 @@ import { VarSetExec } from '#p/VarSetExec';
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 /** @typedef {import('#p/FuncsExec').FuncsExec} FuncsExec */
+/** @typedef {import('#p/MemberTypeExec').MemberTypeExec} MemberTypeExec */
 /** @typedef {import('#p/VarDefExec').VarDefExec} VarDefExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 
 /**
- * @typedef {ExpressionExec|VarSetExec} BlockStatementExec A block's
- * statement, translated: an expression or an assignment.
+ * @typedef {ExpressionExec|MemberTypeExec|VarSetExec} BlockStatementExec A
+ * block's statement, translated: an expression, a member-type evaluator, or an
+ * assignment.
  */
 
 /**

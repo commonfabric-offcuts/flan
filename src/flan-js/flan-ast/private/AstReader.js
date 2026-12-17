@@ -87,7 +87,7 @@ export class AstReader {
       'breaker? vars? funcs? statements result? resultOpt?')],
     ['Call',         AstReader.#type('call', 'target message')],
     ['ClassVar',     AstReader.#type('classVar',
-      'name opt? mutable? memberClass? unused? doc?')],
+      'name type? opt? mutable? memberClass? unused? doc?')],
     ['Class',        AstReader.#type('class',
       'name? doc? final? superclass instanceVars? instanceConstructor '
       + 'instanceMethods? finalMethods? '
@@ -1043,19 +1043,35 @@ export class AstReader {
       }
 
       case 'ClassVar': {
-        const opt     = flag('opt');
-        const mutable = flag('mutable');
+        const name        = symbol('name');
+        const type        = (get('type') === null)
+          ? null
+          : /** @type {VarRef} */ (AstReader.#node(req('type'), at('type'),
+            'varRef'));
+        const opt         = flag('opt');
+        const mutable     = flag('mutable');
+        const memberClass = flag('memberClass');
 
-        if (flag('memberClass') && (opt || mutable)) {
+        if (memberClass && (opt || mutable)) {
           throw FlanAstErrors.fieldForm(
             FlanAstErrors.pathText(at('memberClass')),
             'no such field with `opt` or `mutable` (a member class\'s slot '
               + 'is neither)',
             AstReader.#got(req('memberClass')));
+        } else if ((type !== null) && memberClass) {
+          throw FlanAstErrors.fieldForm(
+            FlanAstErrors.pathText(at('type')),
+            'no such field (a member class\'s slot has no type)',
+            AstReader.#got(req('type')));
+        } else if ((type !== null) && mutable) {
+          throw FlanAstErrors.fieldForm(
+            FlanAstErrors.pathText(at('type')),
+            'no such field (a `let` class variable may not have a type yet)',
+            AstReader.#got(req('type')));
         }
 
-        return ClassVar.of(symbol('name'), {
-          opt, mutable, memberClass: flag('memberClass'),
+        return ClassVar.of(name, {
+          type, opt, mutable, memberClass,
           unused: flag('unused'), doc: doc(), span
         });
       }

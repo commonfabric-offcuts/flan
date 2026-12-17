@@ -1,0 +1,24 @@
+// `const` class member type annotations highlight the type name (whether
+// capitalized, lower-case, contextual, or written `#ident("...")`) as a type,
+// and `::` as a delimiter.
+class Typed {
+  const a :: Int = 1
+  //      ^ punctuation.delimiter
+  //         ^ type
+
+  const ?b :: myPred
+  //       ^ punctuation.delimiter
+  //          ^ type
+
+  unused const c :: #ident("my int") = 2
+  //             ^ punctuation.delimiter
+  //                        ^ type
+
+  static const d :: from = 3
+  //             ^ punctuation.delimiter
+  //                ^ type
+
+  static const ?e :: ALL_CAPS = void
+  //              ^ punctuation.delimiter
+  //                 ^ type
+}

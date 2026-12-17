@@ -3499,7 +3499,8 @@ export class LanguageParser extends LanguageValueParser {
         this.#outerScopes.pop());
     }
 
-    if ((varInit.length !== 0) && (construct !== null)) {
+    if (((varInit.length !== 0) || vars.some((v) => (v.type !== undefined)))
+        && (construct !== null)) {
       this.#checkInitializerNames(varInit, construct, vars);
     }
 
@@ -3857,6 +3858,20 @@ export class LanguageParser extends LanguageValueParser {
       return;
     }
 
+    for (const v of vars) {
+      if ((v.type !== undefined) && argDecls.has(v.type.name)) {
+        const name = v.type.name;
+
+        throw FlanSyntaxError.classRule(
+          ivarNames.has(name)
+            ? `Cannot use instance variable \`${name}\` in a type annotation: `
+              + 'only the constructor assigns it.'
+            : `Cannot use \`${name}\` in a type annotation: the constructor `
+              + 'declares an argument of that name.',
+          this.locationOfSpan(/** @type {*} */ (v.type.span ?? v.span)));
+      }
+    }
+
     for (const init of inits) {
       const expr     = /** @type {*} */ (init.expr);
       const isMember = (expr.kind === 'class');
@@ -3891,7 +3906,11 @@ export class LanguageParser extends LanguageValueParser {
           ...expr.staticFuncs.map((/** @type {*} */ f) => f.name)
         ]);
 
-        for (const part of [expr.superclass, expr.staticConstructor]) {
+        const staticTypeRefs = expr.staticVars.flatMap((/** @type {*} */ v) =>
+          (v.type === null) ? [] : [v.type]);
+
+        for (const part of [expr.superclass, expr.staticConstructor,
+          ...staticTypeRefs]) {
           for (const ref of FreeVariables.occurrencesOf(part)) {
             if (argDecls.has(ref.name) && ivarNames.has(ref.name)
                 && !own.has(ref.name)) {
@@ -3951,7 +3970,20 @@ export class LanguageParser extends LanguageValueParser {
     const typeColon = this._prot_consumePunctuation('::');
 
     if (typeColon !== null) {
-      throw FlanSyntaxError.typeOnClassVar(typeColon.location);
+      if (mutable) {
+        throw FlanSyntaxError.typeOnClassVar(typeColon.location);
+      }
+
+      this._prot_endAtLineBreaks();
+
+      const next = this._prot_peek();
+
+      if ((next.kind === 'word') && (next.text === LanguageParser.#VOID_WORD)) {
+        throw FlanSyntaxError.voidDeclType(next.location);
+      }
+
+      result.type = this.#parseTypeName();
+      this._prot_endAtLineBreaks();
     }
 
     if (this._prot_consumePunctuation('=') !== null) {
@@ -6675,9 +6707,10 @@ export class LanguageParser extends LanguageValueParser {
    * class has: its static variables' initializers and static member classes
    * (each an assignment), in the order of the class's text, followed by its
    * static block (`static { ... }`), if it has one. When it has neither, the
-   * body is an empty block; when it has only a static block, the body is that
-   * block directly; when it has both, the body is a block whose statements are
-   * the initializers and whose result is the static block.
+   * body is an empty block; when it has only initializers, the body is a block
+   * of them; when it has a static block (with or without initializers), the
+   * body is a block whose `statements` are the initializers (empty if none)
+   * and whose `result` is the static block (with `resultOpt` set).
    *
    * @param {?FlanExpression} staticBlock The static block, or `null` if none.
    * @param {*} staticBlockSpan The span of `static { ... }`, or `null`.
@@ -6695,9 +6728,8 @@ export class LanguageParser extends LanguageValueParser {
         null, true);
     }
 
-    const expr = (staticInit.length === 0)
-      ? staticBlock
-      : Block.of(staticInit, staticBlock, staticBlockSpan, null, [], [], true);
+    const expr = Block.of(staticInit, staticBlock, staticBlockSpan, null, [],
+      [], true);
 
     return FunctionNode.of(null, [], expr, staticBlockSpan, null, true);
   }

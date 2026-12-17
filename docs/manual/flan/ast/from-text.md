@@ -132,7 +132,8 @@ shape is known as written has it, and a call written
   a function statement is (or, where an operand is wanted, and for a class
   with no name, in expression position, as a function expression is, with
   no `name` for an anonymous class), with `final` for `final class`: its
-  `instanceVars` its `const` and `let` members, and a slot (with
+  `instanceVars` its `const` and `let` members (each `const`'s `:: <name>`
+  giving `type`, a `VarRef`), and a slot (with
   `memberClass`) for each of its `class` members, in order, each `?` giving
   `opt`; its `instanceMethods` the `Function`s of its `public` members, each
   made as <code>fn <i>name</i>(...)</code>'s is; and its `instanceFuncs` those
@@ -174,13 +175,14 @@ shape is known as written has it, and a call written
   number from 2 which the text does not write (`new args 2`), so that none
   hides or is hidden by a name of the text. Its
   `staticConstructor` is a `Function` with no `name` and no `args` whose
-  `expr` is the class's static block, <code>static { <i>statements</i> }</code>,
-  when it has one and no static variable has an initializer (nor static member
-  classes); a `Block` whose `statements` are a `VarSet` of each static variable
+  `expr` is a `Block` whose `statements` are a `VarSet` of each static variable
   with an initializer (with `opt` for <code>static const ?<i>name</i></code>)
   and each static member class, in the order of the text, and whose `result` is
-  the static block (with `resultOpt` set) when it has both, or with no `result`
-  when it has no static block; or an empty `Block` when it has neither. `this`
+  the class's static block, <code>static { <i>statements</i> }</code> (with
+  `resultOpt` set), when it has one -- even when `statements` is empty, so that
+  static initializers and the static block stay structurally distinct -- or
+  with no `result` when it has no static block (an empty `Block` when it has
+  neither). `this`
   is a `VarRef` of `this`, and a
   class-side reference, <code>class.<i>name</i></code> or
   <code>class.<i>name</i>(<i>args</i>)</code>, the getter call or method call on

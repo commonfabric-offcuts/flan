@@ -102,30 +102,51 @@ describe('ClassVar', () => {
     const v    = ClassVar.of('n', { opt: true, mutable: true, span });
 
     expect(v.kind).toBe('classVar');
-    expect([v.name, v.opt, v.mutable, v.memberClass, v.unused, v.doc])
-      .toStrictEqual(['n', true, true, false, false, null]);
+    expect([v.name, v.type, v.opt, v.mutable, v.memberClass, v.unused, v.doc])
+      .toStrictEqual(['n', null, true, true, false, false, null]);
     expect(v.span).toStrictEqual(span);
     expect(v.tag.string).toBe('core.flan.ast.ClassVar@1');
     expect(keysOf(v))
       .toEqual(['mutable', 'name', 'opt', 'span']);
+
+    const t = VarRef.of('Int', { start: 11, length: 3 });
+    const c = ClassVar.of('x', { type: t, opt: true, span });
+
+    expect(c.type).toBe(t);
+    expect(keysOf(c))
+      .toEqual(['name', 'opt', 'span', 'type']);
   });
 
   test.each`
-    what                             | make
-    ${'a name which is no string'}   | ${() => ClassVar.of(/** @type {*} */ (1))}
-    ${'a member class which is opt'} | ${() => ClassVar.of('I', { memberClass: true, opt: true })}
-    ${'a member class which is let'} | ${() => ClassVar.of('I', { memberClass: true, mutable: true })}
-    ${'a doc which is no string'}    | ${() => ClassVar.of('x', { doc: /** @type {*} */ (1) })}
+    what                                 | make
+    ${'a name which is no string'}       | ${() => ClassVar.of(/** @type {*} */ (1))}
+    ${'a member class which is opt'}     | ${() => ClassVar.of('I', { memberClass: true, opt: true })}
+    ${'a member class which is let'}     | ${() => ClassVar.of('I', { memberClass: true, mutable: true })}
+    ${'a type which is no VarRef'}       | ${() => ClassVar.of('x', { type: /** @type {*} */ ('Int') })}
+    ${'a type on a mutable variable'}    | ${() => ClassVar.of('x', { mutable: true, type: VarRef.of('Int') })}
+    ${'a type on a member class'}        | ${() => ClassVar.of('I', { memberClass: true, type: VarRef.of('Int') })}
+    ${'a doc which is no string'}        | ${() => ClassVar.of('x', { doc: /** @type {*} */ (1) })}
   `('rejects $what', ({ make }) => {
     expect(make).toThrow(FlanArgError);
   });
 
-  test('survives `withoutSpans()`, losing its span', () => {
+  test('survives `withoutSpans()`, losing its span and its type\'s span', () => {
     const v    = ClassVar.of('I', { memberClass: true, span: { start: 0 } });
     const bare = /** @type {ClassVar} */ (FlanAst.withoutSpans(v));
 
     expect(bare).toBeInstanceOf(ClassVar);
     expect(bare.span).toBeNull();
     expect(bare.memberClass).toBe(true);
+
+    const typed = ClassVar.of('x', {
+      type: VarRef.of('Int', { start: 10, length: 3 }),
+      span: { start: 0, length: 13 }
+    });
+    const bareTyped = /** @type {ClassVar} */ (FlanAst.withoutSpans(typed));
+
+    expect(bareTyped.span).toBeNull();
+    expect(bareTyped.type).toBeInstanceOf(VarRef);
+    expect(/** @type {VarRef} */ (bareTyped.type).name).toBe('Int');
+    expect(/** @type {VarRef} */ (bareTyped.type).span).toBeNull();
   });
 });

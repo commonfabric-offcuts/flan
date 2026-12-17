@@ -2,33 +2,36 @@ import { FabricBoolean, FabricPickle } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { AstPayload } from '#p/AstPayload';
+import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
 /**
- * @typedef {{ opt?: boolean, mutable?: boolean, memberClass?: boolean,
- *   unused?: boolean, doc?: ?string, span?: ?FlanSpan }} ClassVarOptions
- * What a class's variable has besides its name, each optional: whether it
- * may hold `void` (`const ?x`, `let ?x`); whether it is mutable (a `let`,
- * which the class's own code may assign after construction); whether it is
- * a member class's slot (and so neither of those); whether it is marked
+ * @typedef {{ type?: ?VarRef, opt?: boolean, mutable?: boolean,
+ *   memberClass?: boolean, unused?: boolean, doc?: ?string,
+ *   span?: ?FlanSpan }} ClassVarOptions
+ * What a class's variable has besides its name, each optional: its type
+ * annotation (`:: <name>`, as a `VarRef`, for a `const` variable only);
+ * whether it may hold `void` (`const ?x`, `let ?x`); whether it is mutable (a
+ * `let`, which the class's own code may assign after construction); whether it
+ * is a member class's slot (and so none of those); whether it is marked
  * unused; its doc comment's text, if the parser kept it; and its span.
  */
 
 /**
  * A `ClassVar`, per the manual's page on Flan AST types: one instance
- * variable or static variable of a class (see `Class`). It holds the name,
- * whether it may hold `void`, whether it is mutable, whether it is a member
- * class's slot, whether it is marked `unused` (see `UnusedBindings`), and its
- * doc comment's text. Its initializer, if it has one, is an assignment in the
- * class's constructor or static constructor. It is no expression: it stands
- * only in a `Class`'s `instanceVars` and `staticVars`. Make one with {@link
- * ClassVar.of}.
+ * variable or static variable of a class (see `Class`). It holds the name, its
+ * type annotation if it has one, whether it may hold `void`, whether it is
+ * mutable, whether it is a member class's slot, whether it is marked `unused`
+ * (see `UnusedBindings`), and its doc comment's text. Its initializer, if it
+ * has one, is an assignment in the class's constructor or static constructor.
+ * It is no expression: it stands only in a `Class`'s `instanceVars` and
+ * `staticVars`. Make one with {@link ClassVar.of}.
  *
- * As a value, it is the pickle `core.flan.ast.ClassVar@1 { name, opt?,
+ * As a value, it is the pickle `core.flan.ast.ClassVar@1 { name, type?, opt?,
  * mutable?, memberClass?, unused?, doc? }`, whose `name` is a `symbol`, whose
- * `doc` is a `string`, and whose others are `true`, each optional one only if
- * so.
+ * `type` is a `VarRef`, whose `doc` is a `string`, and whose others are
+ * `true`, each optional one only if so.
  */
 export class ClassVar extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -36,6 +39,9 @@ export class ClassVar extends FabricPickle {
 
   /** @type {string} The name, which may be any string. */
   #name;
+
+  /** @type {?VarRef} The type annotation, or `null` for none. */
+  #type;
 
   /** @type {boolean} Whether it may hold `void`. */
   #opt;
@@ -61,8 +67,8 @@ export class ClassVar extends FabricPickle {
    */
   constructor(name, options = {}) {
     const {
-      opt = false, mutable = false, memberClass = false, unused = false,
-      doc = null, span = null
+      type = null, opt = false, mutable = false, memberClass = false,
+      unused = false, doc = null, span = null
     } = options ?? {};
 
     if (typeof name !== 'string') {
@@ -75,6 +81,11 @@ export class ClassVar extends FabricPickle {
         || (memberClass && (opt || mutable))) {
       throw FlanArgError.mustBe('options.memberClass',
         'boolean, `true` only for one neither `opt` nor `mutable`');
+    } else if ((type !== null) && !(type instanceof VarRef)) {
+      throw FlanArgError.mustBe('options.type', 'VarRef|null');
+    } else if ((type !== null) && (mutable || memberClass)) {
+      throw FlanArgError.mustBe('options.type',
+        'null for a `mutable` or `memberClass` variable');
     } else if ((doc !== null) && (typeof doc !== 'string')) {
       throw FlanArgError.mustBe('options.doc', 'string|null');
     }
@@ -101,6 +112,10 @@ export class ClassVar extends FabricPickle {
       fields.push(['opt', FabricBoolean.TRUE]);
     }
 
+    if (type !== null) {
+      fields.push(['type', type]);
+    }
+
     if (unused) {
       fields.push(['unused', FabricBoolean.TRUE]);
     }
@@ -108,6 +123,7 @@ export class ClassVar extends FabricPickle {
     super(ClassVar.TAG, AstPayload.payload(fields, theSpan));
 
     this.#name        = name;
+    this.#type        = type;
     this.#opt         = opt;
     this.#mutable     = mutable;
     this.#memberClass = memberClass;
@@ -158,6 +174,11 @@ export class ClassVar extends FabricPickle {
     return this.#span;
   }
 
+  /** @returns {?VarRef} The type annotation, or `null` for none. */
+  get type() {
+    return this.#type;
+  }
+
   /**
    * @returns {boolean} Whether it is marked unused: its name bound and, on
    * purpose, never used.
@@ -174,8 +195,9 @@ export class ClassVar extends FabricPickle {
    */
   withSpan(span) {
     return new ClassVar(this.#name, {
-      opt: this.#opt, mutable: this.#mutable, memberClass: this.#memberClass,
-      unused: this.#unused, doc: this.#doc, span
+      type: this.#type, opt: this.#opt, mutable: this.#mutable,
+      memberClass: this.#memberClass, unused: this.#unused, doc: this.#doc,
+      span
     });
   }
 

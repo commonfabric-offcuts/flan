@@ -31,8 +31,8 @@ other means. Before it is evaluated, the value is checked against the
   `Program`'s `body`, to one of its namespace imports' names, which are no
   values (``At `body`: Cannot use namespace `<name>` as a value; ...``); a
   function's arguments in their order, no name or keyword twice, and a
-  placeholder (an `Arg` with no `name`) with no `doc`; a `VarDef` with
-  `mutable: true` having no `type`; a `Function` whose
+  placeholder (an `Arg` with no `name`) with no `doc`; a `ClassVar` with
+  `mutable: true` or `memberClass: true` having no `type`; a `Function` whose
   `resultType` is a `VoidType` having `resultOpt: true`, a `Block` body with
   no `result` (either directly or inside its `break return` wrapper block),
   and no unshadowed use of `break return` other than a bare `break()` with no
@@ -75,7 +75,10 @@ other means. Before it is evaluated, the value is checked against the
   be): what the function's error says of a result in an `If` there holds
   in either.
 * The rules of [classes](../classes.md) hold of each `Class`: what its
-  constructor and its static constructor assign and when, what its
+  constructor and its static constructor assign and when (including how
+  [`ClassVar`](./ClassVarAst.md) `type` annotations pair with the initializer
+  phase and body of `instanceConstructor` and `staticConstructor`, see
+  [`Class`](./ClassAst.md)), what its
   static code and the rest of its code name of
   each other's, and its methods',
   static methods', and helper functions' names, each broken one an error

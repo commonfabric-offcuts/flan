@@ -67,8 +67,11 @@ one expression is wanted.
   checked. The type's name resolves in the same scope as the expression, so
   the declared name itself is not available there (`const T :: T = ...` is the
   same own-declaration error as using `T` in its initializer). Writing
-  `:: void` on a declaration is a syntax error (a declaration binds a value),
-  and type annotations on class member variables are not yet supported.
+  `:: void` on a declaration is a syntax error (a declaration binds a value).
+  `const` class member variables (instance and static) also take a type
+  annotation, checked wherever the member is assigned (see
+  [instance variables](./classes.md#instance-variables) and
+  [static variables](./classes.md#static-variables)).
 * **Not in its own expression or type.** The declaration's own type annotation
   and expression may not use the name it declares, by a variable or by an
   [assignment](#let-declarations-and-assignments), anywhere in it, a
@@ -147,7 +150,8 @@ program:1:25: Cannot use `T` as a type: it is a `let` variable.
 ### Type annotations
 
 Every name written in a type annotation (`:: Name` -- on a `const` or `let`
-declaration, a function or method [argument](./functions.md#argument-types),
+declaration, a `const` [class member](./classes.md#instance-variables), a
+function or method [argument](./functions.md#argument-types),
 or a function or method [result](./functions.md#result-types)) must refer to
 an **immutable binding**:
 
@@ -165,6 +169,22 @@ or static variable): that is a preparation-time error, ``Cannot use `<name>`
 as a type: it is a `let` variable.`` ([`MutableType`](./errors.md#mutabletype)),
 reported before any of the program runs. Because a type's binding can never
 change, when a type annotation is evaluated never changes its value.
+
+Type annotations are evaluated in the program's **text order**, and each check
+is made when the value exists:
+
+* On a `const` or `let` declaration, the type is evaluated just before the
+  initializer and checked against the initializer's value (and, for `let`,
+  against every later assignment).
+* On a `const` [class member](./classes.md#instance-variables) (instance or
+  static), the type is evaluated where the declaration stands in the
+  initialization phase (before the member's initializer, if it has one), and
+  checked when the member's value exists -- right away for an initializer or a
+  constructor argument named like the member, or at the assignment in the
+  constructor body or static block.
+* On a function's [arguments](./functions.md#argument-types) and
+  [result](./functions.md#result-types), argument types are checked at the call
+  and a result type is checked as the function returns.
 
 ## `let` declarations and assignments
 
@@ -207,8 +227,8 @@ let ?<i>name</i> :: <i>Type</i>
   whatever `.assertAccepts()` throws (for a class, `NotAccepted`), located
   at the type annotation for the declaration and at the assignment for an
   assignment, leaving the variable's previous value unchanged. As for
-  `const`, `:: void` is a syntax error, and class member variables do not yet
-  take a type annotation.
+  `const`, `:: void` is a syntax error, and `let` class member variables do not
+  yet take a type annotation.
 * **An assignment** is the variable's name (an identifier, or
   <code>#ident("<i>name</i>")</code>), an `=`, and an expression, to the end of
   the statement. It evaluates the expression and gives the variable its value,

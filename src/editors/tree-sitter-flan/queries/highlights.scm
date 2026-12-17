@@ -230,7 +230,7 @@
 
 (delete_value) @keyword
 
-; Type annotations (arguments and results)
+; Type annotations (arguments, declarations, class members, and results)
 (type_annotation
   type: [(identifier) (contextual_identifier) (ident_form)] @type)
 
