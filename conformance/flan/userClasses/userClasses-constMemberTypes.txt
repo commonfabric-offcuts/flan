@@ -446,8 +446,7 @@ program:1:49: Cannot use `T` as a type: it is a `let` variable.
 exit 1
 
 #
-# Syntax errors: `:: void`, `let` class variables (instance and static), and
-# reserved words.
+# Syntax errors: `:: void` and reserved words.
 #
 
 $ flan --eval 'class C { const x :: void = 1 }; => C'

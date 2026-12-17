@@ -1794,6 +1794,8 @@ export class ClassChecks {
     return {
       assigned: new Set(state.assigned),
       maybe:    new Set(state.maybe),
+      // Types are checked linearly in the declaration phase before any `if`,
+      // so `typed` never diverges across branches and can be shared.
       typed:    state.typed,
       done:     state.done
     };

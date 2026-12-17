@@ -280,6 +280,96 @@ describe('`::` types on `let` class members', () => {
     expect(bodyErr.span).toEqual({
       path: 'p', start: bodySrc.indexOf('x = "no"'), length: 8
     });
+
+    // Keyword (`:x`, `:?y`) and rest (`...xs`) arguments into typed `let`s.
+    const kwRestOk = runProgram(`
+      class Bag {
+        let x :: Int
+        let ?y :: String
+        let xs :: Array
+        constructor(...xs, :x, :?y) {}
+        public state() => [x, ?y, xs]
+      }
+      const b1 = new Bag(1, 2, x: 10)
+      const b2 = new Bag(x: 20, y: "hi")
+      => [
+        b1.state(),
+        b2.state(),
+        try { => new Bag(x: "no") } catch (e) { => e.problem.tag },
+        try { => new Bag(x: 1, y: 9) } catch (e) { => e.problem.tag }
+      ]
+    `);
+
+    expect(Fval1Stringifier.stringify(kwRestOk, Fval1Stringifier.COMPACT)).toBe(
+      '[[10,[1,2]],[20,"hi",[]],@core.problem.NotAccepted@1,'
+      + '@core.problem.NotAccepted@1]');
+
+    // Rest argument into a non-Array typed `let` fails at the rest argument.
+    const restSrc =
+      'class BadRest {\n'
+      + '  let xs :: Int\n'
+      + '  constructor(...xs) {}\n'
+      + '  public get() => xs\n'
+      + '}\n'
+      + '=> new BadRest(1, 2)';
+    const restErr = errorOf(restSrc);
+
+    expect(restErr.span).toEqual({
+      path: 'p', start: restSrc.indexOf('...xs'), length: 5
+    });
+
+    // Simple-constructor `post` path (`super()` followed by reassignment).
+    expect(runProgram(`
+      class PostOk {
+        let x :: Int = 1
+        constructor() { super(); x = 2 }
+        public get() => x
+      }
+      => new PostOk().get()
+    `).value).toBe(2n);
+
+    const postBadSrc =
+      'class PostBad {\n'
+      + '  let x :: Int = 1\n'
+      + '  constructor() { super(); x = "s" }\n'
+      + '  public get() => x\n'
+      + '}\n'
+      + '=> new PostBad()';
+    const postBadErr = errorOf(postBadSrc);
+
+    expect(postBadErr.span).toEqual({
+      path: 'p', start: postBadSrc.indexOf('x = "s"'), length: 7
+    });
+
+    // Superclass typed `let` assigned through `super(a)` locates at the
+    // superclass constructor argument.
+    const superSrc =
+      'class Base {\n'
+      + '  let x :: Int\n'
+      + '  constructor(x) {}\n'
+      + '  public get() => x\n'
+      + '}\n'
+      + 'class Sub extends Base {\n'
+      + '  constructor(a) { super(a) }\n'
+      + '}\n'
+      + '=> new Sub("no")';
+    const superErr = errorOf(superSrc);
+
+    expect(superErr.span).toEqual({
+      path: 'p', start: superSrc.indexOf('constructor(x)') + 12, length: 1
+    });
+
+    expect(runProgram(`
+      class Base {
+        let x :: Int
+        constructor(x) {}
+        public get() => x
+      }
+      class Sub extends Base {
+        constructor(a) { super(a) }
+      }
+      => new Sub(7).get()
+    `).value).toBe(7n);
   });
 
   test('checks static `let` initializers, static block, static code, and class-side reads',
@@ -351,6 +441,64 @@ describe('`::` types on `let` class members', () => {
       expect(sBlockErr.span).toEqual({
         path: 'p', start: sBlockSrc.indexOf('x = "no"'), length: 8
       });
+
+      // Compound assignment in a static method checks the new value and keeps
+      // the previous value on failure.
+      const staticCompound = runProgram(`
+        class Positive {
+          public assertAccepts(v) {
+            if (!(v instanceof Int) || (v <= 0)) {
+              throw #my.NotPos@1 { got: v }
+            }
+          }
+        }
+        const Pos = new Positive()
+        class Counter {
+          static let n :: Pos = 5
+          static public add(d) { n += d; return n }
+          static public get() => n
+        }
+        const ok = Counter.add(3)
+        const err = try { => Counter.add(-10) } catch (e) { => e.problem }
+        => [ok, err, Counter.get()]
+      `);
+
+      expect(Fval1Stringifier.stringify(staticCompound,
+        Fval1Stringifier.COMPACT)).toBe('[8,#my.NotPos@1{got:-2},8]');
+
+      // Instance and static member classes writing outer typed `let`s declared
+      // before them.
+      const memberCls = runProgram(`
+        class Outer {
+          let n :: Int = 1
+          static let s :: Int = 10
+
+          class Inner {
+            public write(v) { n = v }
+          }
+
+          static class StaticInner {
+            public write(v) { s = v }
+          }
+
+          public makeInner() => new Inner()
+          public getN() => n
+          static public makeStaticInner() => new StaticInner()
+          static public getS() => s
+        }
+
+        const o = new Outer()
+        const inner = o.makeInner()
+        const sInner = Outer.makeStaticInner()
+        inner.write(5)
+        sInner.write(20)
+        const e1 = try { => inner.write("no") } catch (e) { => e.problem.tag }
+        const e2 = try { => sInner.write("no") } catch (e) { => e.problem.tag }
+        => [o.getN(), Outer.getS(), e1, e2]
+      `);
+
+      expect(Fval1Stringifier.stringify(memberCls, Fval1Stringifier.COMPACT))
+        .toBe('[5,20,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]');
     });
 
   test('evaluates types in text order and preserves custom predicate errors',
@@ -626,5 +774,34 @@ describe('`::` types on `let` class members', () => {
         ]));
 
       expect(() => FlanAst.programFromValue(badAst)).toThrow(FlanAstError);
+      expect(() => FlanAst.programFromValue(badAst)).toThrow(
+        /Cannot assign instance variable `x` here/);
+
+      // Hand-written AST with BOTH a leading constructor-argument `VarSet` and
+      // an initializer `VarSet` on a typed `let` checks both values while
+      // evaluating the type once.
+      const bothAst = FlanAst.programFromValue(Program.of([], Block.of([],
+        VarRef.of('Both'), null, null, [], [
+          Class.of('Both',
+            [ClassVar.of('x', { mutable: true, type: VarRef.of('Int') })],
+            FunctionNode.of(null, [Arg.of('arg', 'required')], Block.of([
+              VarSet.of('x', VarRef.of('arg')),
+              VarSet.of('x', Literal.of(new FabricInt(5n)))
+            ], Block.of([
+              SuperConstruct.of(Literal.of(Fval1Parser.parseOne('[]')))
+            ], null), null, null, [], [], true),
+            null, null, true),
+            [FunctionNode.of('get', [], VarRef.of('x'))],
+            [], null, false, null, { staticConstructor: emptyStatic },
+            VarRef.of('Object'))
+        ])));
+      const bothCls = /** @type {*} */ (vat.prepareProgram(bothAst)
+        .evaluateElseNull(vat.globalEnvironment));
+      const bothRes = vat.prepareExpression(FlanParser.parseBlock(
+        '=> [new Both(1).get(), try { => new Both("no") } catch (e) { => e.problem.tag }]'
+      )).evaluate(vat.globalEnvironment.with('Both', bothCls));
+
+      expect(Fval1Stringifier.stringify(bothRes, Fval1Stringifier.COMPACT))
+        .toBe('[5,@core.problem.NotAccepted@1]');
     });
 });

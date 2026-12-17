@@ -148,13 +148,18 @@ constructor's body):
   Then `instanceVars` (or `staticVars`) are walked in order: if the next
   `VarSet` in `statements` assigns that variable, its `type` is evaluated just
   before that `VarSet` and checked right away (at `type`'s span, also setting
-  the predicate on a `mutable` member's slot); otherwise, if the variable was
-  bound by a leading constructor-argument `VarSet`, its `type` is evaluated at
-  that position and checked immediately against the cell (at the `Arg`'s span,
-  also setting the predicate on a `mutable` member's slot); otherwise, its
-  `type` is evaluated at that position (into a temporary slot of the
-  constructor's frame for `const`, or into the member's slot for `mutable`)
-  and checked when a later `VarSet` assigns it (at that `VarSet`'s span).
+  the predicate on a `mutable` member's slot -- and in hand-written AST data
+  where a `mutable` member has both a leading constructor-argument `VarSet` and
+  a matching initializer `VarSet`, `type` is evaluated once, checks the pending
+  argument at the `Arg`'s span while setting the predicate, and then the
+  initializer `VarSet` checks its value through the slot at `type`'s span);
+  otherwise, if the variable was bound by a leading constructor-argument
+  `VarSet`, its `type` is evaluated at that position and checked immediately
+  against the cell (at the `Arg`'s span, also setting the predicate on a
+  `mutable` member's slot); otherwise, its `type` is evaluated at that position
+  (into a temporary slot of the constructor's frame for `const`, or into the
+  member's slot for `mutable`) and checked when a later `VarSet` assigns it (at
+  that `VarSet`'s span).
 * **Without the initializer-phase shape** (for example, a hand-written
   `staticConstructor` whose `expr` is a plain static block containing local
   declarations or an `if`, or an `instanceConstructor` whose `expr` directly

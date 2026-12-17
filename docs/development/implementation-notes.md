@@ -206,7 +206,7 @@ in a `TypedCell` from the start:
   typed reads and writes access `#value` directly with no `super` accessor
   overhead. When the declaration runs, `VarDefExec` evaluates the type once
   just before the initializer (failing at the type's span if unbound or `void`)
-  and stores `new TypedCell(predicate, value, opt, typeSpan)` in
+  and stores `TypedCell.of(predicate, value, opt, typeSpan)` in
   `frame.locals[slot]`, checking any non-`void` initial value through the
   cell's checking store. Any closure that references or assigns the variable
   captures the `TypedCell` itself into its flat `captures` array --
@@ -240,9 +240,9 @@ in a `TypedCell` from the start:
     the cell; every subsequent write (constructor body, static block, methods,
     helpers, static code, and closures) uses `typedCaptureCell` and checks
     through `cell.setChecked(value, span)`.
-  * Untyped members and typed `const` members continue to allocate plain
-    `Cell`s, and `ClassStateExec` unwraps both `Cell` and `TypedCell` for
-    class-side reads (`class.x`, `C.x`).
+  * Untyped members and typed `const` members allocate plain `Cell`s, and
+    `ClassStateExec` unwraps both `Cell` and `TypedCell` for class-side reads
+    (`class.x`, `C.x`).
 
 #### Runs of functions and classes (`FuncsExec`)
 

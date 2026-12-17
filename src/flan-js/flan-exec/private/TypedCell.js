@@ -40,37 +40,15 @@ export class TypedCell {
   #opt;
 
   /**
-   * Constructs an instance, checking any non-`void` initial value against
-   * `predicate` before storing it. For a deferred class member cell, use
-   * {@link TypedCell.deferred}.
+   * Constructs an instance. Use {@link TypedCell.of} or
+   * {@link TypedCell.deferred} rather than calling this directly.
    *
-   * @param {BaseFabricValue} predicate The evaluated type predicate.
-   * @param {?BaseFabricValue} value The initial value, or `null` for `void`,
-   *   which only an optional cell may hold.
-   * @param {boolean} [opt] Whether the cell may hold `void`
-   *   (`false` by default).
-   * @param {?FlanSpan} [span] The span to locate errors from checking the
-   *   initial value, or `null` (the default) for none.
+   * @param {?BaseFabricValue} predicate The evaluated type predicate, or
+   *   `null` for a deferred class member cell.
+   * @param {?BaseFabricValue} value The initial value, or `null` for `void`.
+   * @param {boolean} opt Whether the cell may hold `void`.
    */
-  constructor(predicate, value, opt = false, span = null) {
-    if (/** @type {*} */ (predicate) === TypedCell.#DEFERRED) {
-      this.#predicate = null;
-      this.#opt       = opt;
-      this.#value     = null;
-      return;
-    }
-
-    BaseFabricValue.mustBeValue(predicate);
-
-    if (value === null) {
-      if (!opt) {
-        throw FlanArgError.mustBe('value', 'a value');
-      }
-    } else {
-      BaseFabricValue.mustBeValue(value);
-      TypeCheck.check(predicate, value, span);
-    }
-
+  constructor(predicate, value, opt) {
     this.#predicate = predicate;
     this.#opt       = opt;
     this.#value     = value;
@@ -225,8 +203,34 @@ export class TypedCell {
   // Static members
   //
 
-  /** @type {symbol} Private sentinel for {@link TypedCell.deferred}. */
-  static #DEFERRED = Symbol('deferred');
+  /**
+   * Makes a typed cell with an evaluated type predicate and initial value,
+   * checking any non-`void` initial value against `predicate` before storing
+   * it.
+   *
+   * @param {BaseFabricValue} predicate The evaluated type predicate.
+   * @param {?BaseFabricValue} value The initial value, or `null` for `void`,
+   *   which only an optional cell may hold.
+   * @param {boolean} [opt] Whether the cell may hold `void`
+   *   (`false` by default).
+   * @param {?FlanSpan} [span] The span to locate errors from checking the
+   *   initial value, or `null` (the default) for none.
+   * @returns {TypedCell} The cell.
+   */
+  static of(predicate, value, opt = false, span = null) {
+    BaseFabricValue.mustBeValue(predicate);
+
+    if (value === null) {
+      if (!opt) {
+        throw FlanArgError.mustBe('value', 'a value');
+      }
+    } else {
+      BaseFabricValue.mustBeValue(value);
+      TypeCheck.check(predicate, value, span);
+    }
+
+    return new TypedCell(predicate, value, opt);
+  }
 
   /**
    * Makes a deferred typed cell for a typed `let` class member (instance or
@@ -238,7 +242,7 @@ export class TypedCell {
    * @returns {TypedCell} The deferred cell.
    */
   static deferred(opt = false) {
-    return new TypedCell(/** @type {*} */ (TypedCell.#DEFERRED), null, opt);
+    return new TypedCell(null, null, opt);
   }
 
   static {
