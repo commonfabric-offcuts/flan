@@ -62,6 +62,47 @@ program:1:27: Cannot bind `const x`.
 exit 1
 
 #
+# An AST made otherwise than by parsing may hold such an assignment, which
+# is a runtime error: a `const`, an argument, a catch name, an import, and a
+# name the environment binds are each bound once.
+#
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }], statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }], result: #core.flan.ast.VarRef@1 { name: @x } } }'
+--
+stderr:
+Cannot bind `x`: it is not a `let` variable.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { name: @a, kind: @required }], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @a, expr: #core.flan.ast.Literal@1 { value: 1 } }], result: #core.flan.ast.VarRef@1 { name: @a } } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [#core.flan.ast.Literal@1 { value: 1 }] } } }'
+--
+stderr:
+Cannot bind `a`: it is not a `let` variable.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Try@1 { body: #core.flan.ast.Throw@1 { problem: #core.flan.ast.Literal@1 { value: #my.problem@1 {} } }, catchArg: #core.flan.ast.Arg@1 { name: @e, kind: @required }, handler: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @e, expr: #core.flan.ast.Literal@1 { value: 1 } }], result: #core.flan.ast.VarRef@1 { name: @e } } } }'
+--
+stderr:
+Cannot bind `e`: it is not a `let` variable.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { imports: [#core.flan.ast.Import@1 { source: "core:dataFormats", bindings: [{ key: @json, name: @json }] }], body: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @json, expr: #core.flan.ast.Literal@1 { value: 1 } }], result: #core.flan.ast.VarRef@1 { name: @json } } }'
+--
+stderr:
+Cannot bind `json`: it is not a `let` variable.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @stdout, expr: #core.flan.ast.Literal@1 { value: 1 } }], result: #core.flan.ast.Literal@1 { value: 1 } } }'
+--
+stderr:
+Cannot bind `stdout`: it is not a `let` variable.
+--
+exit 1
+
+#
 # An assignment is a statement, not an expression, and only a variable is
 # assigned: an `=` anywhere else is an error.
 #

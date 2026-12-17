@@ -286,7 +286,7 @@ describe('evaluation', () => {
     expect(e.message).toBe(message);
   });
 
-  test('an AST assignment to a name with no variable fails at run time', () => {
+  test('an AST assignment to a name bound to a value fails at run time', () => {
     const vat = new Vat(ImportSources.CORE);
     const one = Literal.of(new FabricInt(1n));
     const env = vat.globalEnvironment.with('c', new FabricInt(0n));
@@ -296,7 +296,19 @@ describe('evaluation', () => {
         .evaluateElseNull(env),
     FlanRuntimeError);
 
-    expect(e.message).toBe('Cannot assign to `c`: it is not a `let` variable.');
+    expect(e.message).toBe('Cannot bind `c`: it is not a `let` variable.');
+  });
+
+  test('an AST assignment to an unbound name fails at run time', () => {
+    const vat = new Vat(ImportSources.CORE);
+    const one = Literal.of(new FabricInt(1n));
+
+    const e = errorOf(() =>
+      coreVat.prepareExpression(Block.of([VarSet.of('zz', one)]))
+        .evaluateElseNull(vat.globalEnvironment),
+    FlanRuntimeError);
+
+    expect(e.message).toBe('Unbound variable: `zz`.');
   });
 
   test('an AST optional assignment of `void` to a non-optional variable fails', () => {
