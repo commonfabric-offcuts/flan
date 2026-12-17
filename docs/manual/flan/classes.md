@@ -160,18 +160,21 @@ with an initializer. `const ?x` declares one which may hold `void`, as a
 <code>const x :: <i>Type</i></code>, <code>const ?x :: <i>Type</i></code>, or
 <code>const x :: <i>Type</i> = <i>expression</i></code>, where _Type_ is a
 bare name referring to an immutable binding whose value is a
-[type predicate](../runtime/class.md#methods). Wherever the variable gets its
-value -- its initializer, a constructor argument named like it, or an
-assignment in the constructor's body -- the type is evaluated just before the
-value and checked by calling
-<code><i>Type</i>.assertAccepts(<i>value</i>)</code> (skipping `void` on a `?`
-variable); a failed check throws whatever `.assertAccepts()` throws, located at
+[type predicate](../runtime/class.md#methods). Following the general
+[evaluation order](./declarations.md#type-annotations), the type is evaluated
+where the variable's declaration stands in the initializer phase (before its
+initializer, if it has one), and the value is checked by calling
+<code><i>Type</i>.assertAccepts(<i>value</i>)</code> when it exists (skipping
+`void` on a `?` variable): right away for an initializer or a constructor
+argument named like the variable, or when the constructor's body assigns it
+(holding the evaluated predicate only for that construction, not on the
+object). A failed check throws whatever `.assertAccepts()` throws, located at
 the type annotation for an initializer, at the argument for a constructor
 argument, or at the assignment for an assignment in the constructor's body. The
-type name resolves as an initializer for the variable would (in the class
-body's scope, under the rules for what an initializer may name, and never the
-variable's own name). `:: void` is a syntax error, and `let` instance variables
-do not yet take a type annotation. A `let` declares a **mutable** one,
+type name resolves in the class body's scope (never shadowed by constructor
+arguments or locals, under the rules for what an initializer at that
+declaration may name, and never the variable's own name). `:: void` is a syntax
+error, and `let` instance variables do not yet take a type annotation. A `let` declares a **mutable** one,
 which the class's methods and helper functions may assign after the object
 is made (see [mutable instance variables](#mutable-instance-variables)); a
 `const` one never changes after the constructor assigns it. The instance
@@ -259,11 +262,12 @@ instance variable: the value passed in its place binds it, and nothing else
 in the constructor does. `constructor(x, y) {}` makes a `Point` of its
 arguments. (CoffeeScript's class constructors have a similar form,
 `constructor: (@x, @y) ->`, which assigns an argument straight to an instance
-variable.) If the instance variable has a `::` type annotation, the bound value
-is checked against it (located at the constructor argument, and skipping `void`
+variable.) If the instance variable has a `::` type annotation, its type is evaluated and
+the bound value is checked when the variable's declaration is reached in the
+initializer phase (located at the constructor argument, and skipping `void`
 when an optional `?x` argument is omitted); if the argument also has an
-[argument type](./functions.md#argument-types) (`constructor(x :: Base)`), both
-checks run, the argument's first. An argument named like an instance variable
+[argument type](./functions.md#argument-types) (`constructor(x :: Base)`), the
+argument's check runs first at the call. An argument named like an instance variable
 with an initializer
 binds it twice, which is an error; an optional one (`?x`, or a keyword
 argument `:?x`) is that only for an instance variable declared `const ?x`.
@@ -581,12 +585,17 @@ class's body, `static const x` or `static const ?x` (and likewise with
 `static const` variable (including `static const ?x` and `unused static const`)
 may carry a [type annotation](./declarations.md#type-annotations) after its
 name, <code>static const x :: <i>Type</i></code> or
-<code>static const x :: <i>Type</i> = <i>expression</i></code>: checked wherever
-the variable gets its value (its initializer or a static block assignment,
-skipping `void` on a `?` variable), with the type resolving as a static
-initializer would and errors located at the type annotation for an initializer
-or at the assignment in a static block. `:: void` is a syntax error, and
-`static let` variables do not yet take a type annotation. Its
+<code>static const x :: <i>Type</i> = <i>expression</i></code>. Following the
+general [evaluation order](./declarations.md#type-annotations), the type is
+evaluated where the declaration stands in static initialization (before its
+initializer, if it has one) and any non-`void` value is checked when it exists
+(right away for an initializer, or when the static block assigns it, holding
+the evaluated predicate only for class initialization). The type resolves in
+the class body's static scope (as a static initializer at that declaration
+would, never shadowed by the static block's locals and never naming the
+variable itself), with check errors located at the type annotation for an
+initializer or at the assignment in the static block. `:: void` is a syntax
+error, and `static let` variables do not yet take a type annotation. Its
 value is the class's, and only the class's own code reads it: its static code
 by its bare name, and any of its code through a reference to the class (see
 [class-side references](#class-side-references)). A subclass has its own copy
@@ -1195,13 +1204,14 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   assignment at the start of the constructor's body, where the name would
   refer to the argument). Located at the use.
 * ``Cannot use instance variable `<name>` in an initializer: only the
-  constructor assigns it.`` -- an initializer's use (directly, or in a
-  function inside it) of an instance variable which an argument of the
-  constructor assigns. An initializer uses only the instance variables
-  whose initializers come before it in the text. A rule of the text alone:
-  an AST read as data may have the assignment an initializer becomes use
-  such a variable, since the constructor's arguments are bound before its
-  body's statements. Located at the use.
+  constructor assigns it.`` (or ``in a type annotation``) -- an initializer's
+  or a `const` member's type annotation's use (directly, or in a
+  function inside an initializer) of an instance variable which an argument of
+  the constructor assigns. An initializer or type annotation uses only the
+  instance variables whose initializers come before it in the text. A rule of
+  the text alone: an AST read as data may have the assignment an initializer
+  becomes (or a member's type) use such a variable, since the constructor's
+  arguments are bound before its body's statements. Located at the use.
 * ``Cannot use instance variable `<name>` as member class `<class>` is
   made: only the constructor assigns it.`` -- the same, of what runs as a
   member class is made (its superclass expression and its static

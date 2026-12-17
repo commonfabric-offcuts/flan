@@ -36,9 +36,7 @@ import { ClassRefs } from '#x/ClassRefs';
  *   helpers: ReadonlyMap<string, string>,
  *   all: ReadonlyArray<string>, shadow: Set<string>, isStatic: boolean,
  *   targetOf: ?((target: *, shadow: Readonly<Set<string>>) => *),
- *   hasSuper: boolean,
- *   typePathOf: (name: string) => ?ReadonlyArray<string|number> }}
- *   AssignContext
+ *   hasSuper: boolean }} AssignContext
  * What the analysis of a constructor (or the static constructor) knows: the
  * variables it assigns (`ivars`, the instance or the static variables, by
  * name); the helper functions, which the constructor does not use (none
@@ -702,13 +700,10 @@ export class ClassChecks {
     /** @type {AssignState} */
     const state        = { assigned: new Set(), maybe: new Set(), done: false };
     const locals       = new Set();
-    const typePathOf = (/** @type {string} */ name) => AstWalk.step(path,
-      'instanceVars', node.instanceVars.findIndex((v) => (v.name === name)),
-      'type');
     /** @type {AssignContext} */
     const argContext = {
       ivars, helpers, all, shadow: new Set(), isStatic: false, targetOf: null,
-      hasSuper: true, typePathOf
+      hasSuper: true
     };
 
     for (const [i, a] of ctor.args.entries()) {
@@ -747,10 +742,10 @@ export class ClassChecks {
     /** @type {AssignContext} */
     const context = {
       ivars, helpers, all, shadow: locals, isStatic: false, targetOf: null,
-      hasSuper: true, typePathOf
+      hasSuper: true
     };
-    const found   = ClassChecks.#analyze(ctor.expr,
-      AstWalk.step(ctorPath, 'expr'), state, context, ctor.span ?? node.span);
+    const found   = ClassChecks.#analyzeConstructor(node, path,
+      node.instanceVars, 'instanceVars', ctor, ctorPath, state, context);
 
     if ((found !== null) || state.done) {
       return found;
@@ -825,12 +820,10 @@ export class ClassChecks {
           /** @type {[string, string]} */ ([v.name, 'static member class']))
       ]),
       all, shadow: new Set(), isStatic: true,
-      targetOf: ClassRefs.targetResolverOf(node), hasSuper: false,
-      typePathOf: (name) => AstWalk.step(path, 'staticVars',
-        node.staticVars.findIndex((v) => (v.name === name)), 'type')
+      targetOf: ClassRefs.targetResolverOf(node), hasSuper: false
     };
-    const found    = ClassChecks.#analyze(ctor.expr,
-      AstWalk.step(ctorPath, 'expr'), state, context, ctor.span ?? node.span);
+    const found    = ClassChecks.#analyzeConstructor(node, path,
+      node.staticVars, 'staticVars', ctor, ctorPath, state, context);
 
     if ((found !== null) || state.done) {
       return found;
@@ -853,6 +846,119 @@ export class ClassChecks {
     }
 
     return null;
+  }
+
+  /**
+   * Analyzes an instance or static constructor's body together with its
+   * members' `::` type annotations in text order: each member's type is
+   * checked where its declaration stands in the initializer phase (before its
+   * initializer, if it has one, and before the constructor body or static
+   * block), never shadowed by constructor arguments or locals.
+   *
+   * @param {Class} node The class statement.
+   * @param {?ReadonlyArray<string|number>} path The class's path, or `null`.
+   * @param {ReadonlyArray<ClassVar>} vars The side's variables, in text order.
+   * @param {'instanceVars'|'staticVars'} field The class's field name.
+   * @param {FlanFunction} ctor The constructor or static constructor.
+   * @param {?ReadonlyArray<string|number>} ctorPath Its path, or `null`.
+   * @param {AssignState} state What is assigned, updated in place.
+   * @param {AssignContext} context The side's analysis context.
+   * @returns {?ClassProblem} The first rule broken, or `null` if none.
+   */
+  static #analyzeConstructor(node, path, vars, field, ctor, ctorPath, state,
+      context) {
+    const expr     = /** @type {*} */ (ctor.expr);
+    const exprPath = AstWalk.step(ctorPath, 'expr');
+    const here     = ctor.span ?? node.span;
+
+    if (!vars.some((v) => (v.type !== null))) {
+      return ClassChecks.#analyze(expr, exprPath, state, context, here);
+    }
+
+    const { isStatic, ivars } = context;
+    const typeContext         = { ...context, shadow: new Set() };
+    const ctorArgNames        = isStatic
+      ? null
+      : new Set(ctor.args.flatMap((a) => (a.name === null) ? [] : [a.name]));
+    const hasInitPhase        = (expr.kind === 'block')
+      && (expr.breaker === null)
+      && (expr.vars.length === 0)
+      && (expr.funcs.length === 0)
+      && (isStatic || (expr.result !== null))
+      && expr.statements.every((/** @type {*} */ st) =>
+        (st.kind === 'varSet') && ivars.has(st.name));
+
+    if (!hasInitPhase) {
+      for (const [i, v] of vars.entries()) {
+        if (v.type !== null) {
+          const found = ClassChecks.#uses(v.type,
+            AstWalk.step(path, field, i, 'type'), state, typeContext,
+            v.type.span ?? v.span ?? here, true);
+
+          if (found !== null) {
+            return found;
+          }
+        }
+      }
+
+      return ClassChecks.#analyze(expr, exprPath, state, context, here);
+    }
+
+    const stmts = expr.statements;
+    let   idx   = 0;
+
+    if (ctorArgNames !== null) {
+      while ((idx < stmts.length) && (stmts[idx].expr.kind === 'varRef')
+          && ctorArgNames.has(stmts[idx].expr.name)) {
+        const found = ClassChecks.#statement(stmts[idx],
+          AstWalk.step(exprPath, 'statements', idx), state, context, here);
+
+        if (found !== null) {
+          return found;
+        }
+
+        idx++;
+      }
+    }
+
+    for (const [i, v] of vars.entries()) {
+      if (v.type !== null) {
+        const found = ClassChecks.#uses(v.type,
+          AstWalk.step(path, field, i, 'type'), state, typeContext,
+          v.type.span ?? v.span ?? here, true);
+
+        if (found !== null) {
+          return found;
+        }
+      }
+
+      if ((idx < stmts.length) && (stmts[idx].name === v.name)) {
+        const found = ClassChecks.#statement(stmts[idx],
+          AstWalk.step(exprPath, 'statements', idx), state, context, here);
+
+        if (found !== null) {
+          return found;
+        }
+
+        idx++;
+      }
+    }
+
+    while (idx < stmts.length) {
+      const found = ClassChecks.#statement(stmts[idx],
+        AstWalk.step(exprPath, 'statements', idx), state, context, here);
+
+      if (found !== null) {
+        return found;
+      }
+
+      idx++;
+    }
+
+    return (expr.result === null)
+      ? null
+      : ClassChecks.#analyze(expr.result, AstWalk.step(exprPath, 'result'),
+        state, context, here);
   }
 
   /**
@@ -992,18 +1098,6 @@ export class ClassChecks {
         } else if (context.ivars.get(name).memberClass) {
           return ClassChecks.#memberClassMade(node, path, state, context,
             here);
-        }
-
-        const ivar = context.ivars.get(name);
-
-        if (ivar.type !== null) {
-          const typeFound = ClassChecks.#uses(ivar.type,
-            context.typePathOf(name), state, { ...context, shadow: new Set() },
-            ivar.type.span ?? ivar.span ?? here, true);
-
-          if (typeFound !== null) {
-            return typeFound;
-          }
         }
 
         const found = ClassChecks.#uses(node.expr, AstWalk.step(path, 'expr'),

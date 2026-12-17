@@ -175,13 +175,14 @@ shape is known as written has it, and a call written
   number from 2 which the text does not write (`new args 2`), so that none
   hides or is hidden by a name of the text. Its
   `staticConstructor` is a `Function` with no `name` and no `args` whose
-  `expr` is the class's static block, <code>static { <i>statements</i> }</code>,
-  when it has one and no static variable has an initializer (nor static member
-  classes); a `Block` whose `statements` are a `VarSet` of each static variable
+  `expr` is a `Block` whose `statements` are a `VarSet` of each static variable
   with an initializer (with `opt` for <code>static const ?<i>name</i></code>)
   and each static member class, in the order of the text, and whose `result` is
-  the static block (with `resultOpt` set) when it has both, or with no `result`
-  when it has no static block; or an empty `Block` when it has neither. `this`
+  the class's static block, <code>static { <i>statements</i> }</code> (with
+  `resultOpt` set), when it has one -- even when `statements` is empty, so that
+  static initializers and the static block stay structurally distinct -- or
+  with no `result` when it has no static block (an empty `Block` when it has
+  neither). `this`
   is a `VarRef` of `this`, and a
   class-side reference, <code>class.<i>name</i></code> or
   <code>class.<i>name</i>(<i>args</i>)</code>, the getter call or method call on

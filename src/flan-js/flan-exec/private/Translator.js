@@ -23,6 +23,7 @@ import { LexicalScope } from '#p/LexicalScope';
 import { LiteralExec } from '#p/LiteralExec';
 import { LocalBreakExec } from '#p/LocalBreakExec';
 import { LoopExec } from '#p/LoopExec';
+import { MemberTypeExec } from '#p/MemberTypeExec';
 import { MessageExec } from '#p/MessageExec';
 import { SendExec } from '#p/SendExec';
 import { SuperConstructExec } from '#p/SuperConstructExec';
@@ -41,6 +42,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('@this/std-core').FabricIntrinsics} FabricIntrinsics */
 /** @typedef {import('@this/flan-ast').Message} Message */
 /** @typedef {import('@this/flan-ast').Block} Block */
+/** @typedef {import('@this/flan-ast').ClassVar} ClassVar */
 /** @typedef {import('@this/flan-ast').StaticRef} StaticRef */
 /** @typedef {import('@this/flan-ast').Super} Super */
 /** @typedef {import('@this/flan-ast').SuperConstruct} SuperConstruct */
@@ -130,16 +132,19 @@ export class Translator {
   #memberSets = new WeakMap();
 
   /**
-   * @type {WeakMap<VarSet, { type: VarRef, varSpan: ?FlanSpan,
-   *   outer: boolean, ctorArgSpan: ?FlanSpan }>}
-   * The assignments of typed `const` instance and static variables (in their
-   * constructors and static constructors), each with the member's type
-   * reference, the member's span (to recognize an initializer), whether the
-   * assignment runs in a child function scope (rather than directly in the
-   * instance scope), and the constructor argument's span if the assignment
-   * binds one.
+   * @type {WeakMap<VarSet, { type: VarRef, varSpan: ?FlanSpan }>}
+   * Initializer assignments of typed `const` instance variables in a
+   * `SimpleConstructor`, each with the member's type reference and span.
    */
-  #constMemberTypes = new WeakMap();
+  #simpleMemberTypes = new WeakMap();
+
+  /**
+   * @type {WeakMap<VarSet, { slot: number, typeSpan: ?FlanSpan }>}
+   * Assignments in a constructor body or static block targeting a typed
+   * `const` member whose type was pre-evaluated into a hidden local slot of
+   * the constructor's frame.
+   */
+  #memberTypeSlots = new WeakMap();
 
   /**
    * @type {WeakMap<object, 'static'|'instance'|'nested'>} The `StaticRef`s
@@ -543,9 +548,14 @@ export class Translator {
    * @param {LexicalScope} outerScope The enclosing lexical scope.
    * @param {boolean} bindSelf Whether this is a standalone function expression
    *   that lazily binds its own name (`node.ownName`) if referenced.
+   * @param {?{ vars: ReadonlyArray<ClassVar>,
+   *   ctorArgSpans: ?ReadonlyMap<string, ?FlanSpan>,
+   *   path: ?string }} [memberInit] For an instance or static constructor with
+   *   typed `const` members, the member metadata for text-order type
+   *   evaluation and checking.
    * @returns {FunctionExec} The translation.
    */
-  #translateFunction(node, path, outerScope, bindSelf) {
+  #translateFunction(node, path, outerScope, bindSelf, memberInit = null) {
     const span    = Translator.#spanOf(node, path);
     const inner   = span?.path ?? path;
     const fnScope = new LexicalScope(
@@ -635,7 +645,10 @@ export class Translator {
         true);
     }
 
-    const expr = this.#translateExpression(node.expr, inner, fnScope);
+    const expr = (memberInit === null)
+      ? this.#translateExpression(node.expr, inner, fnScope)
+      : this.#translateMemberConstructorBody(
+        node.expr, inner, fnScope, memberInit);
 
     return new FunctionExec(
       node.name,
@@ -1026,7 +1039,6 @@ export class Translator {
     const names = new Set(node.instanceVars.map((v) => v.name));
     const ctor  = node.instanceConstructor;
 
-    const simple = Translator.#simpleConstructorElseNull(ctor, names);
     const instanceTyped = new Map();
 
     for (const v of node.instanceVars) {
@@ -1036,6 +1048,8 @@ export class Translator {
       }
     }
 
+    const simple = Translator.#simpleConstructorElseNull(ctor, names,
+      instanceTyped);
     const ctorArgSpans = new Map();
 
     for (const a of ctor.args) {
@@ -1044,20 +1058,9 @@ export class Translator {
       }
     }
 
-    const staticTyped = new Map();
-
-    for (const v of node.staticVars) {
-      if (v.type !== null) {
-        staticTyped.set(v.name,
-          { type: v.type, varSpan: Translator.#spanOf(v, path) });
-      }
-    }
-
-    this.#noteMemberSets(ctor.expr, names, Translator.#INSTANCE_USE,
-      instanceTyped, simple === null, ctorArgSpans);
+    this.#noteMemberSets(ctor.expr, names, Translator.#INSTANCE_USE);
     this.#noteMemberSets(node.staticConstructor.expr,
-      new Set(node.staticVars.map((v) => v.name)), Translator.#STATIC_USE,
-      staticTyped, true, null);
+      new Set(node.staticVars.map((v) => v.name)), Translator.#STATIC_USE);
     // The names each part of its code refers to.
     const parts = ClassRefs.partsOf(node, null).map(
       ({ part, isStatic }) =>
@@ -1112,6 +1115,16 @@ export class Translator {
     let simpleExec = null;
 
     if (simple !== null) {
+      if (instanceTyped.size !== 0) {
+        for (const st of simple.inits) {
+          const typed = instanceTyped.get(st.name);
+
+          if (typed !== undefined) {
+            this.#simpleMemberTypes.set(st, typed);
+          }
+        }
+      }
+
       const setsOf = (/** @type {ReadonlyArray<*>} */ list) => list.map((st) =>
         /** @type {VarSetExec} */ (
           this.#blockStatements([st], path, instanceScope)[0]));
@@ -1123,7 +1136,12 @@ export class Translator {
         superSpan: Translator.#spanOf(simple.call, path)
       };
     } else {
-      construct = this.#translateFunction(ctor, path, instanceScope, false);
+      const memberInit = (instanceTyped.size === 0)
+        ? null
+        : { vars: node.instanceVars, ctorArgSpans, path };
+
+      construct = this.#translateFunction(ctor, path, instanceScope, false,
+        memberInit);
     }
 
     const methods = node.instanceMethods.map((m) =>
@@ -1152,10 +1170,14 @@ export class Translator {
       }
       const staticHelpers = this.#translateFuncs(node.staticFuncs, span, path,
         staticScope);
+      const staticHasTyped = node.staticVars.some((v) => (v.type !== null));
+      const staticInit     = staticHasTyped
+        ? { vars: node.staticVars, ctorArgSpans: null, path }
+        : null;
       const staticConstruct = Class.isEmptyFunction(node.staticConstructor)
         ? null
         : this.#translateFunction(node.staticConstructor, path, staticScope,
-          false);
+          false, staticInit);
       const staticMethods = node.staticMethods.map((m) =>
         this.#translateFunction(m, path, staticScope, false));
 
@@ -1193,6 +1215,228 @@ export class Translator {
   }
 
   /**
+   * Translates the body of an instance or static constructor that has typed
+   * `const` members, evaluating each member's type in text order during the
+   * initializer phase:
+   *
+   * * Initializer: evaluate the type before the initializer expression and
+   *   check right away (at the type's span).
+   * * Constructor argument bound to an instance variable: bind the cell on
+   *   entry without checking, then evaluate the type and check the cell at the
+   *   member's declaration position (at the argument's span).
+   * * Constructor-body or static-block assignment: evaluate the type at the
+   *   member's declaration position into a hidden local slot of the
+   *   constructor's frame, and check against that slot when the assignment runs
+   *   (at the assignment's span).
+   *
+   * @param {FlanExpression} expr The constructor's body expression.
+   * @param {?string} path The path spans inherit, or `null`.
+   * @param {LexicalScope} fnScope The constructor's function scope.
+   * @param {{ vars: ReadonlyArray<ClassVar>,
+   *   ctorArgSpans: ?ReadonlyMap<string, ?FlanSpan>,
+   *   path: ?string }} memberInit The side's members and metadata.
+   * @returns {ExpressionExec} The translated body.
+   */
+  #translateMemberConstructorBody(expr, path, fnScope, memberInit) {
+    const { vars, ctorArgSpans, path: classPath } = memberInit;
+    const isStatic    = (ctorArgSpans === null);
+    const memberNames = new Set(vars.map((v) => v.name));
+    const exprSpan    = Translator.#spanOf(expr, path);
+    const innerPath   = exprSpan?.path ?? path;
+    const hasInitPhase = (expr.kind === 'block')
+      && (expr.breaker === null)
+      && (expr.vars.length === 0)
+      && (expr.funcs.length === 0)
+      && (isStatic || (expr.result !== null))
+      && expr.statements.every((st) =>
+        (st.kind === 'varSet') && memberNames.has(st.name));
+
+    const typeExecOf = (/** @type {ClassVar} */ v) => {
+      const varSpan = Translator.#spanOf(v, classPath);
+
+      return this.#translateTypeRef(/** @type {VarRef} */ (v.type),
+        varSpan?.path ?? classPath, fnScope, true);
+    };
+
+    const translateInitSet = (/** @type {VarSet} */ st,
+        /** @type {?ExpressionExec} */ typeExec) => {
+      const setSpan  = Translator.#spanOf(st, innerPath);
+      const rhs      = this.#translateExpression(st.expr,
+        setSpan?.path ?? innerPath, fnScope);
+      const slotRef  = fnScope.resolve(st.name);
+      const checkSpn = (typeExec === null) ? null : typeExec.span;
+
+      return new VarSetExec(st.name, slotRef, rhs, setSpan, st.opt,
+        this.#memberSets.get(st) ?? null, typeExec, checkSpn);
+    };
+
+    /** @type {Map<string, { slot: number, typeSpan: ?FlanSpan }>} */
+    const bodyTypeSlots = new Map();
+
+    if (!hasInitPhase) {
+      /** @type {Array<BlockStatementExec>} */
+      const preamble = [];
+
+      for (const v of vars) {
+        if (v.type !== null) {
+          const typeExec = typeExecOf(v);
+          const slot     = fnScope.allocateAnonymousSlot();
+
+          preamble.push(MemberTypeExec.store(typeExec, slot));
+          bodyTypeSlots.set(v.name, { slot, typeSpan: typeExec.span });
+        }
+      }
+
+      if (bodyTypeSlots.size !== 0) {
+        this.#noteMemberTypeSlots(expr, bodyTypeSlots);
+      }
+
+      const bodyExec = this.#translateExpression(expr, path, fnScope);
+
+      return new BlockExec([], null, preamble, bodyExec, exprSpan, null);
+    }
+
+    const block = /** @type {Block} */ (expr);
+    const stmts = block.statements;
+    /** @type {Array<BlockStatementExec>} */
+    const translated = [];
+    /** @type {Map<string, ?FlanSpan>} */
+    const ctorArgBound = new Map();
+    let   idx          = 0;
+
+    if (ctorArgSpans !== null) {
+      while ((idx < stmts.length) && (stmts[idx].kind === 'varSet')) {
+        const st = /** @type {VarSet} */ (stmts[idx]);
+
+        if ((st.expr.kind !== 'varRef') || !ctorArgSpans.has(st.expr.name)) {
+          break;
+        }
+
+        ctorArgBound.set(st.name, ctorArgSpans.get(st.expr.name) ?? null);
+        translated.push(translateInitSet(st, null));
+        idx++;
+      }
+    }
+
+    for (const v of vars) {
+      if ((idx < stmts.length) && (stmts[idx].kind === 'varSet')
+          && (/** @type {VarSet} */ (stmts[idx]).name === v.name)) {
+        const st       = /** @type {VarSet} */ (stmts[idx++]);
+        const typeExec = (v.type === null) ? null : typeExecOf(v);
+
+        translated.push(translateInitSet(st, typeExec));
+      } else if (v.type !== null) {
+        const typeExec = typeExecOf(v);
+
+        if (ctorArgBound.has(v.name)) {
+          const cellRef   = fnScope.resolveOuter(v.name);
+          const checkSpan = ctorArgBound.get(v.name) ?? typeExec.span;
+
+          translated.push(
+            MemberTypeExec.checkCell(typeExec, cellRef.slot, checkSpan));
+        } else {
+          const slot = fnScope.allocateAnonymousSlot();
+
+          translated.push(MemberTypeExec.store(typeExec, slot));
+          bodyTypeSlots.set(v.name, { slot, typeSpan: typeExec.span });
+        }
+      }
+    }
+
+    while (idx < stmts.length) {
+      const st = /** @type {VarSet} */ (stmts[idx++]);
+
+      if (bodyTypeSlots.has(st.name)) {
+        this.#memberTypeSlots.set(st,
+          /** @type {{ slot: number, typeSpan: ?FlanSpan }} */ (
+            bodyTypeSlots.get(st.name)));
+      }
+
+      translated.push(this.#blockStatements([st], innerPath, fnScope)[0]);
+    }
+
+    let result = null;
+
+    if (block.result !== null) {
+      if (bodyTypeSlots.size !== 0) {
+        this.#noteMemberTypeSlots(block.result, bodyTypeSlots);
+      }
+
+      result = this.#translateExpression(block.result, innerPath, fnScope);
+    }
+
+    return new BlockExec([], null, translated, result, exprSpan, null);
+  }
+
+  /**
+   * Notes assignments in a constructor body or static block targeting typed
+   * `const` members whose types were pre-evaluated into hidden local slots,
+   * skipping nested blocks that shadow a member's name.
+   *
+   * @param {*} node The body or sub-node.
+   * @param {ReadonlyMap<string, { slot: number, typeSpan: ?FlanSpan }>}
+   *   typeSlots Hidden local slots by member name.
+   */
+  #noteMemberTypeSlots(node, typeSlots) {
+    switch (node.kind) {
+      case 'block': {
+        const block = /** @type {Block} */ (node);
+        let   inner = typeSlots;
+
+        if ((block.vars.length !== 0) || (block.funcs.length !== 0)) {
+          const shadowed = [
+            ...block.vars.map((v) => v.name),
+            ...block.funcs.map((f) => /** @type {string} */ (f.name))
+          ];
+
+          if (shadowed.some((n) => typeSlots.has(n))) {
+            const next = new Map(typeSlots);
+
+            for (const n of shadowed) {
+              next.delete(n);
+            }
+
+            inner = next;
+          }
+        }
+
+        for (const st of block.statements) {
+          this.#noteMemberTypeSlots(st, inner);
+        }
+
+        if (block.result?.kind === 'block') {
+          this.#noteMemberTypeSlots(block.result, inner);
+        }
+
+        break;
+      }
+
+      case 'if': {
+        const ifNode = /** @type {*} */ (node);
+
+        this.#noteMemberTypeSlots(ifNode.then, typeSlots);
+
+        if (ifNode.else !== null) {
+          this.#noteMemberTypeSlots(ifNode.else, typeSlots);
+        }
+
+        break;
+      }
+
+      case 'varSet': {
+        const st   = /** @type {VarSet} */ (node);
+        const info = typeSlots.get(st.name);
+
+        if (info !== undefined) {
+          this.#memberTypeSlots.set(st, info);
+        }
+
+        break;
+      }
+    }
+  }
+
+  /**
    * Notes the assignments of a class's instance or static variables in its
    * constructor's or static constructor's body, skipping nested blocks that
    * shadow a member's name.
@@ -1201,15 +1445,8 @@ export class Translator {
    * @param {Readonly<Set<string>>} names The variables' names still in scope.
    * @param {string} use What their values are for, in the error for an
    *   expression which produces none.
-   * @param {ReadonlyMap<string, { type: VarRef, varSpan: ?FlanSpan }>}
-   *   typedVars The typed `const` members, by name.
-   * @param {boolean} outer Whether the assignments run in a child function
-   *   scope rather than directly in the instance scope.
-   * @param {?ReadonlyMap<string, ?FlanSpan>} ctorArgSpans Spans of the
-   *   constructor's renamed arguments, by argument name, or `null` for the
-   *   static constructor.
    */
-  #noteMemberSets(node, names, use, typedVars, outer, ctorArgSpans) {
+  #noteMemberSets(node, names, use) {
     switch (node.kind) {
       case 'block': {
         const block = /** @type {Block} */ (node);
@@ -1233,12 +1470,11 @@ export class Translator {
         }
 
         for (const st of block.statements) {
-          this.#noteMemberSets(st, inner, use, typedVars, outer, ctorArgSpans);
+          this.#noteMemberSets(st, inner, use);
         }
 
         if (block.result?.kind === 'block') {
-          this.#noteMemberSets(block.result, inner, use, typedVars, outer,
-            ctorArgSpans);
+          this.#noteMemberSets(block.result, inner, use);
         }
 
         break;
@@ -1247,12 +1483,10 @@ export class Translator {
       case 'if': {
         const ifNode = /** @type {*} */ (node);
 
-        this.#noteMemberSets(ifNode.then, names, use, typedVars, outer,
-          ctorArgSpans);
+        this.#noteMemberSets(ifNode.then, names, use);
 
         if (ifNode.else !== null) {
-          this.#noteMemberSets(ifNode.else, names, use, typedVars, outer,
-            ctorArgSpans);
+          this.#noteMemberSets(ifNode.else, names, use);
         }
 
         break;
@@ -1263,22 +1497,6 @@ export class Translator {
 
         if (names.has(st.name)) {
           this.#memberSets.set(st, use);
-
-          const typed = typedVars.get(st.name);
-
-          if (typed !== undefined) {
-            const ctorArgSpan = ((ctorArgSpans !== null) && (st.span === null)
-                && (st.expr.kind === 'varRef'))
-              ? (ctorArgSpans.get(st.expr.name) ?? null)
-              : null;
-
-            this.#constMemberTypes.set(st, {
-              type:    typed.type,
-              varSpan: typed.varSpan,
-              outer,
-              ctorArgSpan
-            });
-          }
         }
 
         break;
@@ -1666,23 +1884,20 @@ export class Translator {
   #blockStatements(statements, path, scope) {
     return statements.map((statement) => {
       if (statement.kind === 'varSet') {
-        const setSpan    = Translator.#spanOf(statement, path);
-        const memberType = this.#constMemberTypes.get(statement) ?? null;
-        let   typeExec   = null;
-        let   checkSpan  = null;
+        const setSpan     = Translator.#spanOf(statement, path);
+        const simpleType  = this.#simpleMemberTypes.get(statement) ?? null;
+        const slotType    = this.#memberTypeSlots.get(statement) ?? null;
+        let   typeExec    = null;
+        let   checkSpan   = null;
+        let   typeSlot    = -1;
 
-        if (memberType !== null) {
-          typeExec = this.#translateTypeRef(memberType.type,
-            memberType.varSpan?.path ?? path, scope, memberType.outer);
-
-          const isInit = (statement.span !== null)
-            && (memberType.varSpan !== null)
-            && (statement.span.start === memberType.varSpan.start)
-            && (statement.span.length === memberType.varSpan.length);
-
-          checkSpan = isInit
-            ? typeExec.span
-            : (memberType.ctorArgSpan ?? setSpan ?? typeExec.span);
+        if (simpleType !== null) {
+          typeExec  = this.#translateTypeRef(simpleType.type,
+            simpleType.varSpan?.path ?? path, scope, false);
+          checkSpan = typeExec.span;
+        } else if (slotType !== null) {
+          typeSlot  = slotType.slot;
+          checkSpan = setSpan ?? slotType.typeSpan;
         }
 
         // Translate the RHS before resolving the target so that if the RHS
@@ -1693,7 +1908,8 @@ export class Translator {
         const slotRef = scope.resolve(statement.name);
         const exec    = new VarSetExec(statement.name, slotRef, expr,
           setSpan, statement.opt,
-          this.#memberSets.get(statement) ?? null, typeExec, checkSpan);
+          this.#memberSets.get(statement) ?? null, typeExec, checkSpan,
+          typeSlot);
 
         if (slotRef.promotables !== null) {
           slotRef.promotables.push(exec);
@@ -1730,10 +1946,12 @@ export class Translator {
    *
    * @param {FlanFunction} ctor The constructor.
    * @param {Readonly<Set<string>>} names The instance variables' names.
+   * @param {ReadonlyMap<string, *>} typed The typed `const` instance
+   *   variables, by name.
    * @returns {?{ inits: ReadonlyArray<*>, post: ReadonlyArray<*>,
    *   pass: boolean, call: * }} The parts, or `null`.
    */
-  static #simpleConstructorElseNull(ctor, names) {
+  static #simpleConstructorElseNull(ctor, names, typed) {
     const argDecls     = ctor.args;
     const twoRests     = (argDecls.length === 2)
       && (argDecls[0].argKind === 'rest') && (argDecls[0].type === null)
@@ -1776,9 +1994,23 @@ export class Translator {
       }
     }
 
-    return ((calls !== 1) || (pass && (post.length !== 0)))
-      ? null
-      : { inits, post, pass, call };
+    if ((calls !== 1) || (pass && (post.length !== 0))) {
+      return null;
+    }
+
+    if (typed.size !== 0) {
+      // A typed `const` member without an initializer needs a temporary
+      // constructor frame for its hidden local slot; only typed members with
+      // initializers in the outer `inits` block use the simple constructor.
+      const initNames = new Set(inits.map((st) => st.name));
+
+      if ((/** @type {*} */ (ctor.expr).result === null)
+          || [...typed.keys()].some((n) => !initNames.has(n))) {
+        return null;
+      }
+    }
+
+    return { inits, post, pass, call };
   }
 
   /**

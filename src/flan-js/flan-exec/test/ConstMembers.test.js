@@ -122,7 +122,8 @@ describe('`const` class member type annotations', () => {
       path: 'p', start: argFirstSrc.indexOf('new P("no")'), length: 'new P("no")'.length
     });
 
-    // Passes `Base`, fails the member type (`Sub`) second at the argument's span.
+    // Passes `Base`, fails the member type (`Sub`) second at the argument's
+    // span.
     const memberSecondErr = errorOf(`${bothSrc}=> new P(new Base())`);
 
     expect(memberSecondErr.message).toMatch(/accepted by `Sub`/);
@@ -226,6 +227,100 @@ describe('`const` class member type annotations', () => {
     );
 
     expect(initTag.string).toBe('my.Boom@1');
+
+    // Text-order evaluation: an uninitialized typed member's type is evaluated
+    // where its declaration appears in text order (before later initializers
+    // and before the constructor body or static block), and a constructor-arg
+    // member's type is evaluated and checked at its declaration position.
+    expect(runProgram(
+      'let log = []\n'
+      + 'fn note(x) { log = log.append(x); => x }\n'
+      + 'class C {\n'
+      + '  const a = note(1)\n'
+      + '  const x :: Missing\n'
+      + '  const b = note(2)\n'
+      + '  constructor() { note(3); x = 1 }\n'
+      + '  public all() => [a, x, b]\n'
+      + '}\n'
+      + 'const err = try { new C() } catch (e) { => e.problem.tag }\n'
+      + '=> [err, log.size, log[0]]'
+    ).getElseNull(1).value).toBe(1n);
+
+    expect(runProgram(
+      'let log = []\n'
+      + 'fn note(x) { log = log.append(x); => x }\n'
+      + 'class C {\n'
+      + '  const a = note(1)\n'
+      + '  const x :: Int\n'
+      + '  const b = note(2)\n'
+      + '  constructor(x) { note(3) }\n'
+      + '  public all() => [a, x, b]\n'
+      + '}\n'
+      + 'const err = try { new C("bad") } catch (e) { => e.problem.tag }\n'
+      + '=> [err, log.size, log[0]]'
+    ).getElseNull(1).value).toBe(1n);
+
+    // `void` type fails at the declaration position before the constructor
+    // body (or static block) throws.
+    const ctorVoidTypeSrc =
+      'const ?T = void\n'
+      + 'class C { const x :: T; constructor() { throw #my.Boom@1 {} }; public get() => x }\n'
+      + '=> new C()';
+    const ctorVoidTypeErr = errorOf(ctorVoidTypeSrc);
+
+    expect(ctorVoidTypeErr.message).toMatch(/produces `void`/);
+    expect(ctorVoidTypeErr.span).toEqual({
+      path: 'p', start: ctorVoidTypeSrc.indexOf(':: T') + 3, length: 1
+    });
+
+    const staticVoidTypeSrc =
+      'const ?T = void\n'
+      + 'class C { static const x :: T; static { throw #my.Boom@1 {} }; static public get() => x }\n'
+      + '=> C';
+    const staticVoidTypeErr = errorOf(staticVoidTypeSrc);
+
+    expect(staticVoidTypeErr.message).toMatch(/produces `void`/);
+    expect(staticVoidTypeErr.span).toEqual({
+      path: 'p', start: staticVoidTypeSrc.indexOf(':: T') + 3, length: 1
+    });
+
+    // All uninitialized members' types evaluate before the constructor body
+    // or static block runs any statements.
+    expect(runProgram(
+      'let log = []\n'
+      + 'fn note(x) { log = log.append(x); => x }\n'
+      + 'class C {\n'
+      + '  const a :: Int\n'
+      + '  const b :: Missing\n'
+      + '  constructor() { a = note(1); b = note(2) }\n'
+      + '  public pair() => [a, b]\n'
+      + '}\n'
+      + 'const err = try { new C() } catch (e) { => e.problem.tag }\n'
+      + '=> [err, log.size]'
+    ).getElseNull(1).value).toBe(0n);
+
+    expect(runProgram(
+      'let log = []\n'
+      + 'fn note(x) { log = log.append(x); => x }\n'
+      + 'const err = try {\n'
+      + '  unused const c = (class D {\n'
+      + '    static const a = note(10)\n'
+      + '    static const x :: Missing\n'
+      + '    static const b = note(20)\n'
+      + '    static { note(30); x = 1 }\n'
+      + '    static public all() => [a, x, b]\n'
+      + '  })\n'
+      + '} catch (e) { => e.problem.tag }\n'
+      + '=> [err, log.size, log[0]]'
+    ).getElseNull(1).value).toBe(1n);
+
+    // Non-predicate value (`42`) stored in a static-block hidden slot does not
+    // fail when `void` skips the check on a `?` static member.
+    expect(runProgram(
+      'const bad = 42\n'
+      + 'class C { static const ?x :: bad; static { x = ?void }; static public has() => x? }\n'
+      + '=> C.has()'
+    ).value).toBe(false);
   });
 
   test('calls user-defined `.assertAccepts()` without wrapping', () => {
@@ -285,8 +380,7 @@ describe('`const` class member type annotations', () => {
     ).getElseNull(0).value).toBe(7n);
 
     // Earlier initializer available to a later constructor-body assignment,
-    // and earlier constructor arg available to a later constructor-body
-    // assignment.
+    // a later constructor-arg member, and a later static-block assignment.
     expect(runProgram(
       'class C {\n'
       + '  const T = Int\n'
@@ -299,13 +393,23 @@ describe('`const` class member type annotations', () => {
 
     expect(runProgram(
       'class C {\n'
-      + '  const T\n'
+      + '  const T = Int\n'
       + '  const x :: T\n'
-      + '  constructor(T) { x = 9 }\n'
-      + '  public get() => x\n'
+      + '  constructor(x) {}\n'
+      + '  public get() => [T, x]\n'
       + '}\n'
-      + '=> new C(Int).get()'
+      + '=> new C(9).get()[1]'
     ).value).toBe(9n);
+
+    expect(runProgram(
+      'class C {\n'
+      + '  static const T = Int\n'
+      + '  static const x :: T\n'
+      + '  static { x = 10 }\n'
+      + '  static public get() => [T, x]\n'
+      + '}\n'
+      + '=> C.get()[1]'
+    ).value).toBe(10n);
 
     // Constructor argument or constructor-local `const` does NOT shadow the
     // member's type in the enclosing scope.
@@ -335,15 +439,23 @@ describe('`const` class member type annotations', () => {
       + '=> new C()'
     ).message).toMatch(/accepted by `Int`/);
 
-    // Later member, own name, constructor arg before initializer, helper
-    // function, member class, and wrong-side references are all rejected.
+    // Later member, own name, constructor-assigned ivar, static-block-assigned
+    // static var, helper function, member class, and wrong-side references are
+    // all rejected.
+    /** @type {ReadonlyArray<[string, RegExp]>} */
     const badScopeCases = [
       ['class C { const x :: T = 1; const T = Int; public get() => x }\n=> C',
         /Cannot use instance variable `T` before it is assigned\./],
+      ['class C { const x :: T; const T = Int; constructor(x) {}; public get() => [T, x] }\n=> C',
+        /Cannot use instance variable `T` before it is assigned\./],
+      ['class C { const x :: T; const T = Int; constructor() { x = 1 }; public get() => [T, x] }\n=> C',
+        /Cannot use instance variable `T` before it is assigned\./],
+      ['class C { const T; const x :: T; constructor() { T = Int; x = 1 }; public get() => [T, x] }\n=> C',
+        /Cannot use instance variable `T` before it is assigned\./],
+      ['class C { const T; const x :: T; constructor(T) { x = 1 }; public get() => [T, x] }\n=> C',
+        /Cannot use instance variable `T` in a type annotation: only the constructor assigns it\./],
       ['class C { const x :: x = 1; public get() => x }\n=> C',
         /Cannot use instance variable `x` before it is assigned\./],
-      ['class C { const T = Int; const x :: T; constructor(x) {}; public get() => [T, x] }\n=> C',
-        /Cannot use instance variable `T` before it is assigned\./],
       ['class C { const x :: h = 1; fn h() => Int; public get() => x }\n=> C',
         /Cannot use helper function `h` before every instance variable is assigned\./],
       ['class C { class Inner {}; const x :: Inner = 1; public get() => [Inner, x] }\n=> C',
@@ -353,6 +465,10 @@ describe('`const` class member type annotations', () => {
       ['class C { const T = Int; static const x :: T = 1; public get() => [T, class.x] }\n=> C',
         /Cannot use instance variable `T` in the class's static code\./],
       ['class C { static const x :: T = 1; static const T = Int; static public get() => x }\n=> C',
+        /Cannot use static variable `T` before it is assigned\./],
+      ['class C { static const x :: T; static const T = Int; static { x = 1 }; static public get() => [T, x] }\n=> C',
+        /Cannot use static variable `T` before it is assigned\./],
+      ['class C { static const T; static const x :: T; static { T = Int; x = 1 }; static public get() => [T, x] }\n=> C',
         /Cannot use static variable `T` before it is assigned\./],
       ['class C { static const x :: x = 1; static public get() => x }\n=> C',
         /Cannot use static variable `x` before it is assigned\./],
@@ -415,7 +531,8 @@ describe('`const` class member type annotations', () => {
   });
 
   test('integrates with `UnusedBindings`, `FreeVariables`, docs, and AST round-trip', () => {
-    // `UnusedBindings` marks `T` used when referenced only in a member's `:: T`.
+    // `UnusedBindings` marks `T` used when referenced only in a member's
+    // `:: T`.
     expect(() => FlanParser.parseProgram(
       'const T = Int\nclass C { const x :: T = 1; public get() => x }\n=> C',
       'p'

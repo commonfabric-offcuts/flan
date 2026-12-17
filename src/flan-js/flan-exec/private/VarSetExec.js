@@ -27,8 +27,8 @@ export class VarSetExec {
 
   /**
    * @type {'localValue'|'localCell'|'typedLocalCell'|'checkedLocalCell'
-   *   |'captureCell'|'typedCaptureCell'|'checkedCaptureCell'|'external'
-   *   |'notMutable'}
+   *   |'captureCell'|'typedCaptureCell'|'checkedCaptureCell'
+   *   |'slotCheckedCaptureCell'|'external'|'notMutable'}
    * How the target binding is written.
    */
   #kind;
@@ -61,10 +61,17 @@ export class VarSetExec {
   #use;
 
   /**
-   * @type {?ExpressionExec} The type predicate expression to check a `const`
-   * class member's value against on assignment, or `null` for none.
+   * @type {?ExpressionExec} The type expression to evaluate and check a `const`
+   * class member's initializer against, or `null` for none.
    */
   #type;
+
+  /**
+   * @type {number} Hidden local slot holding a pre-evaluated `const` class
+   * member type (for constructor-body or static-block assignments), or `-1`
+   * for none.
+   */
+  #typeSlot;
 
   /**
    * @type {?FlanSpan} The span to report a `const` class member's type check
@@ -85,13 +92,15 @@ export class VarSetExec {
    * @param {?string} [use] What the value is for, with its article, in the
    *   error for an expression which produces none, or `null` (the default)
    *   for an assignment's.
-   * @param {?ExpressionExec} [type] The translated type predicate expression
-   *   for a typed `const` class member, or `null` (the default) for none.
+   * @param {?ExpressionExec} [type] The translated type expression for a typed
+   *   `const` class member's initializer, or `null` (the default) for none.
    * @param {?FlanSpan} [checkSpan] The span to report a type check error with
-   *   when `type` is given, or `null` (the default) for none.
+   *   when `type` or `typeSlot` is given, or `null` (the default) for none.
+   * @param {number} [typeSlot] Hidden local slot holding a pre-evaluated type
+   *   for a typed `const` class member, or `-1` (the default) for none.
    */
   constructor(name, slotRef, expr, span, opt = false, use = null, type = null,
-      checkSpan = null) {
+      checkSpan = null, typeSlot = -1) {
     this.#name      = name;
     this.#slot      = slotRef.slot;
     this.#varOpt    = slotRef.opt;
@@ -100,6 +109,7 @@ export class VarSetExec {
     this.#opt       = opt;
     this.#use       = use ?? VarSetExec.#VALUE_USE;
     this.#type      = type;
+    this.#typeSlot  = typeSlot;
     this.#checkSpan = checkSpan;
 
     if (!slotRef.mutable) {
@@ -115,7 +125,9 @@ export class VarSetExec {
         this.#kind = slotRef.typed ? 'typedLocalCell' : 'localCell';
       }
     } else if (slotRef.kind === 'captureCell') {
-      if (type !== null) {
+      if (typeSlot !== -1) {
+        this.#kind = 'slotCheckedCaptureCell';
+      } else if (type !== null) {
         this.#kind = 'checkedCaptureCell';
       } else {
         this.#kind = slotRef.typed ? 'typedCaptureCell' : 'captureCell';
@@ -186,6 +198,11 @@ export class VarSetExec {
 
         case 'checkedCaptureCell': {
           this.#assignCheckedCell(frame.captures[this.#slot], frame);
+          break;
+        }
+
+        case 'slotCheckedCaptureCell': {
+          this.#assignSlotCheckedCell(frame.captures[this.#slot], frame);
           break;
         }
 
@@ -294,6 +311,33 @@ export class VarSetExec {
 
     if (value !== null) {
       TypeCheck.check(predicate, value, this.#checkSpan);
+    }
+
+    cell.value = value;
+  }
+
+  /**
+   * Evaluates the assigned expression, checks any non-`void` value against the
+   * pre-evaluated type held in `frame.locals[#typeSlot]` at `#checkSpan`, and
+   * stores it into the member's {@link Cell}.
+   *
+   * @param {Cell} cell The cell.
+   * @param {ExecFrame} frame The activation frame.
+   */
+  #assignSlotCheckedCell(cell, frame) {
+    const guard = frame.locals[this.#typeSlot];
+    let   value;
+
+    if (this.#opt && cell.opt) {
+      value = this.#expr.evaluateElseNull(frame);
+    } else {
+      const use = this.#opt ? VarSetExec.#NOT_OPT_USE : this.#use;
+
+      value = Evaluation.valueOf(this.#expr, frame, use);
+    }
+
+    if (value !== null) {
+      TypeCheck.check(guard, value, this.#checkSpan);
     }
 
     cell.value = value;

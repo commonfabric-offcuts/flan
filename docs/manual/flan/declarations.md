@@ -170,6 +170,22 @@ as a type: it is a `let` variable.`` ([`MutableType`](./errors.md#mutabletype)),
 reported before any of the program runs. Because a type's binding can never
 change, when a type annotation is evaluated never changes its value.
 
+Type annotations are evaluated in the program's **text order**, and each check
+is made when the value exists:
+
+* On a `const` or `let` declaration, the type is evaluated just before the
+  initializer and checked against the initializer's value (and, for `let`,
+  against every later assignment).
+* On a `const` [class member](./classes.md#instance-variables) (instance or
+  static), the type is evaluated where the declaration stands in the
+  initialization phase (before the member's initializer, if it has one), and
+  checked when the member's value exists -- right away for an initializer or a
+  constructor argument named like the member, or at the assignment in the
+  constructor body or static block.
+* On a function's [arguments](./functions.md#argument-types) and
+  [result](./functions.md#result-types), argument types are checked at the call
+  and a result type is checked as the function returns.
+
 ## `let` declarations and assignments
 
 A **`let` declaration** declares a **variable**: a name bound to a value

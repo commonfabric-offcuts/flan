@@ -642,16 +642,18 @@ describe('static members', () => {
     expect(node.hasStatics).toBe(true);
     expect(FlanAst.fromValue(block)).toStrictEqual(block);
 
-    // A class with only a static block uses that block directly as
-    // `staticConstructor.expr`; one with initializers and a static block puts
-    // the initializers in `statements` and the static block in `result`.
+    // A class with a static block always puts any static initializers in
+    // `statements` (possibly empty) and the static block itself in `result`,
+    // keeping initializer-phase and static-block assignments structurally
+    // distinct even without spans.
     const onlyBlock = /** @type {*} */ (FlanParser.parseBlock(
       'class P { static const k; static { k = 1 }; static public g() => k }\n=> P'
     )).funcs[0];
 
-    expect(onlyBlock.staticConstructor.expr.statements.map((st) => st.kind))
-      .toStrictEqual(['varSet']);
-    expect(onlyBlock.staticConstructor.expr.result).toBeNull();
+    expect(onlyBlock.staticConstructor.expr.statements).toStrictEqual([]);
+    expect(onlyBlock.staticConstructor.expr.result.kind).toBe('block');
+    expect(onlyBlock.staticConstructor.expr.result.statements.map(
+      (st) => st.kind)).toStrictEqual(['varSet']);
 
     const both = /** @type {*} */ (FlanParser.parseBlock(
       'class P { static const a = 1; static const b; static { b = a }; '

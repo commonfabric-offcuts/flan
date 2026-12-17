@@ -601,6 +601,16 @@ const CONST_MEMBER_TYPE_PROGRAMS = Object.freeze([
       + 'const pos = new Pos()\n'
       + 'class C { const x :: pos; constructor(x) {}; public get() => x }\n'
       + '=> fn () => new C(1)'
+  },
+  {
+    name:  'ctor-body-untyped',
+    input: 'class C { const x; constructor(a) { x = a }; public get() => x }\n'
+      + '=> fn () => new C(1)'
+  },
+  {
+    name:  'ctor-body-class-typed',
+    input: 'class C { const x :: Int; constructor(a) { x = a }; '
+      + 'public get() => x }\n=> fn () => new C(1)'
   }
 ].map((i) => Object.freeze(i)));
 

@@ -273,9 +273,11 @@ subclass-fail.flan:3:15-16: The value must be accepted by `Int`; got a value of 
 exit 1
 
 #
-# Scope and availability: earlier member allowed; later member, own name,
-# constructor arg before initializer, helper, member class, wrong side, and
-# `let` type name rejected; constructor arg/local does not shadow the type.
+# Scope and availability: earlier member (including for a later constructor
+# argument or static block assignment) allowed; later member, own name,
+# constructor-assigned or static-block-assigned member, helper, member class,
+# wrong side, and `let` type name rejected; constructor arg/local does not
+# shadow the type.
 #
 
 scope-ok.flan:
@@ -284,20 +286,26 @@ class C {
   const U = String
   const a :: U = "ok"
   const b :: T
+  const c :: U
   static const ST = Int
   static const s :: ST = 9
+  static const s2 :: ST
 
-  constructor(T) {
+  static {
+    s2 = 10
+  }
+
+  constructor(T, c) {
     b = T
   }
 
-  public all() => [a, b, class.s]
+  public all() => [a, b, c, class.s, class.s2]
 }
-new C(12).all()
+new C(12, "hi").all()
 --
 
 $ fvi --no-read --load-from=scope-ok.flan --write-format=compact
-["ok",12,9]
+["ok",12,"hi",9,10]
 --
 
 $ flan --eval 'class C { const x :: T = 1; const T = Int; public get() => x }; => C'
@@ -314,10 +322,24 @@ program:1:22: Cannot use instance variable `x` before it is assigned.
 --
 exit 1
 
-$ flan --eval 'class C { const T = Int; const x :: T; constructor(x) {}; public get() => [T, x] }; => C'
+$ flan --eval 'class C { const x :: T; const T = Int; constructor(x) {}; public get() => [T, x] }; => C'
 --
 stderr:
-program:1:37: Cannot use instance variable `T` before it is assigned.
+program:1:22: Cannot use instance variable `T` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class C { const T; const x :: T; constructor(T) { x = 1 }; public get() => [T, x] }; => C'
+--
+stderr:
+program:1:31: Cannot use instance variable `T` in a type annotation: only the constructor assigns it.
+--
+exit 1
+
+$ flan --eval 'class C { static const T; static const x :: T; static { T = Int; x = 1 }; static public get() => [T, x] }; => C'
+--
+stderr:
+program:1:45: Cannot use static variable `T` before it is assigned.
 --
 exit 1
 
@@ -341,6 +363,57 @@ stderr:
 program:1:29: Cannot use static variable `x` before it is assigned.
 --
 exit 1
+
+#
+# Text-order evaluation: each member's type is evaluated at its declaration
+# position in text order, before later initializers and before the constructor
+# body or static block.
+#
+
+text-order.flan:
+let log = []
+fn note(x) { log = log.append(x); => x }
+const ?NoType = void
+
+class InstBody {
+  const a = note(@a)
+  const x :: NoType
+  const b = note(@b)
+  constructor() { note(@body); x = 1 }
+  public all() => [a, x, b]
+}
+const e1 = try { new InstBody() } catch (e) { => e.problem.tag }
+const log1 = log
+log = []
+
+class InstArg {
+  const a = note(@a)
+  const x :: Int
+  const b = note(@b)
+  constructor(x) { note(@body) }
+  public all() => [a, x, b]
+}
+const e2 = try { new InstArg("bad") } catch (e) { => e.problem.tag }
+const log2 = log
+log = []
+
+const e3 = try {
+  unused const c = (class StatBody {
+    static const a = note(@sa)
+    static const x :: NoType
+    static const b = note(@sb)
+    static { note(@sbody); x = 1 }
+    static public all() => [a, x, b]
+  })
+} catch (e) { => e.problem.tag }
+const log3 = log
+
+[[e1, log1], [e2, log2], [e3, log3]]
+--
+
+$ fvi --no-read --load-from=text-order.flan --write-format=compact
+[[@core.problem.VoidUsed@1,[@a]],[@core.problem.NotAccepted@1,[@a]],[@core.problem.VoidUsed@1,[@sa]]]
+--
 
 $ flan --eval 'let T = Int; class C { const x :: T = 1; public get() => x }; => C'
 --

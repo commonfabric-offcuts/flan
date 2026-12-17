@@ -88,28 +88,31 @@ checks this, as Java checks a `final` field:
   assigned: not in its body, not in an initializer, and not in a function
   made in either, which could run later.
 * A `const` instance variable with a
-  [type annotation](./classes.md#instance-variables) (`const x :: Type`) checks
-  its value at the single point where it is assigned -- its initializer, a
-  constructor argument named like it, or an assignment in the constructor's
-  body (skipping `void` on a `?` variable). The type name resolves in the
-  class body's scope (never shadowed by constructor arguments or locals, and
-  never the variable's own name), and is evaluated just before the assigned
-  expression; it is subject to the same definite-assignment rules as an
-  expression at that point (so it may name an earlier instance variable that is
-  already assigned, never one assigned later, a helper function, or a member
-  class).
+  [type annotation](./classes.md#instance-variables) (`const x :: Type`)
+  evaluates its type where its declaration stands in the initializer phase
+  (before its initializer, if it has one) and checks any non-`void` value when
+  it exists -- right away for an initializer or a constructor argument named
+  like it, or when the constructor's body assigns it (holding the evaluated
+  predicate for the duration of construction, not on the object). The type name
+  resolves in the class body's scope (never shadowed by constructor arguments
+  or locals, and never the variable's own name), under the same availability
+  rules as an initializer at that declaration (so it may name an earlier
+  instance variable with an initializer, never one assigned later or only by
+  the constructor, a helper function, or a member class).
 
 ### Initializers
 
-An initializer may use what is in scope around the class statement and the
+An initializer (and, in the same way, a `const` member's type annotation) may
+use what is in scope around the class statement and the
 instance variables whose initializers come before it in the text. It may
 not use one which the constructor assigns, by an argument or in its body,
-wherever the constructor is written; and it does not name an argument of the
+wherever the constructor is written; and an initializer does not name an
+argument of the
 constructor which is not an instance variable, as in the constructor's body
 that name would refer to the argument. These two rules are rules of the
 text: in an AST read as data, the arguments are bound before the
 assignments the initializers become, so an AST may have one of those
-assignments use an instance variable an argument assigns.
+assignments (or a member's type) use an instance variable an argument assigns.
 
 ### Helper functions and member classes
 
@@ -376,8 +379,8 @@ These errors are ones the parser finds, given here as the
   `<name>` twice.``: [definite assignment](#definite-assignment).
 * ``Cannot use instance variable `<name>` before it is assigned.``, and
   ``Cannot use instance variable `<name>` in an initializer: only the
-  constructor assigns it.``: [reads](#definite-assignment) and
-  [initializers](#initializers).
+  constructor assigns it.`` (or ``in a type annotation``):
+  [reads](#definite-assignment) and [initializers](#initializers).
 * ``Cannot use helper function `<name>` before every instance variable is
   assigned.``, and the same of a member class: [helper functions and member
   classes](#helper-functions-and-member-classes).
