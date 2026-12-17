@@ -249,13 +249,14 @@ the doc comment, at the place named:
   entry which names another argument than the one in its place, the next
   argument which binds a name; _written_ is the name the entry gives, with
   the `?`, `...`, `:`, or `...:` written before it, if any (up to a `:`, a
-  space, or a tab, or a whole `#ident("...")`). Where the message can say more of the mistake, it takes one of four
-  other forms: ``Expected the argument `<name>` in `* args:`, by its name
-  alone; got `<written>`.``, for an entry which writes the argument with its
-  `?`, `...`, or shorthand keyword argument's `:`; ``Expected the argument `<name>` in `* args:`, by the name
-  it binds, not its keyword; got `<written>`.``, for one which writes a
-  keyword argument's keyword; and ``Expected the argument `<name>` in
-  `* args:`; got `<written>`, which comes after it.`` or ``Expected the
+  space, or a tab, or a whole `#ident("...")`). Where the message can say
+  more of the mistake, it takes one of four other forms: ``Expected the
+  argument `<name>` in `* args:`, by its name alone; got `<written>`.``, for
+  an entry which writes the argument with its `?`, `...`, or shorthand
+  keyword argument's `:`; ``Expected the argument `<name>` in `* args:`, by
+  the name it binds, not its keyword; got `<written>`.``, for one which
+  writes a keyword argument's keyword; and ``Expected the argument `<name>`
+  in `* args:`; got `<written>`, which comes after it.`` or ``Expected the
   argument `<name>` in `* args:`; got `<written>`, which has an entry
   already.``, for one which names an argument whose place is later, or one
   which has an entry before it. Located at the entry's name.
