@@ -147,19 +147,21 @@ constructor's body):
   constructor's `args` run first to bind those cells (without checking yet).
   Then `instanceVars` (or `staticVars`) are walked in order: if the next
   `VarSet` in `statements` assigns that variable, its `type` is evaluated just
-  before that `VarSet` and checked right away (at `type`'s span); otherwise, if
-  the variable was bound by a leading constructor-argument `VarSet`, its `type`
-  is evaluated at that position and checked immediately against the cell (at
-  the `Arg`'s span); otherwise, its `type` is evaluated at that position into a
-  temporary slot of the constructor's frame and checked when a later `VarSet`
-  (either a remaining out-of-order `VarSet` in `statements` or an assignment in
-  `result`) assigns it (at that `VarSet`'s span).
+  before that `VarSet` and checked right away (at `type`'s span, also setting
+  the predicate on a `mutable` member's slot); otherwise, if the variable was
+  bound by a leading constructor-argument `VarSet`, its `type` is evaluated at
+  that position and checked immediately against the cell (at the `Arg`'s span,
+  also setting the predicate on a `mutable` member's slot); otherwise, its
+  `type` is evaluated at that position (into a temporary slot of the
+  constructor's frame for `const`, or into the member's slot for `mutable`)
+  and checked when a later `VarSet` assigns it (at that `VarSet`'s span).
 * **Without the initializer-phase shape** (for example, a hand-written
   `staticConstructor` whose `expr` is a plain static block containing local
   declarations or an `if`, or an `instanceConstructor` whose `expr` directly
   contains `super()`): every typed member's `type` is evaluated in `vars` order
-  into temporary slots of the constructor's frame before `expr` runs, and
-  checked at each assignment in `expr` (at that `VarSet`'s span).
+  (into temporary slots for `const`, or into the member's slot for `mutable`)
+  before `expr` runs, and checked at each assignment in `expr` (at that
+  `VarSet`'s span).
 
 Outer and run-scoped argument and result types on a class's functions are
 evaluated once when the class (or its run) settles, before static

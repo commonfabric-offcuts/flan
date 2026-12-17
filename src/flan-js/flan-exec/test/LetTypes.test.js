@@ -375,18 +375,6 @@ describe('`let` type annotations', () => {
     // Own-declaration use in `let T :: T = 1`.
     expect(() => FlanParser.parseProgram('let T :: T = 1\n=> T', 'p'))
       .toThrow('Cannot use `T` in its own declaration.');
-
-    // Class member `let` keeps its "not yet" syntax error.
-    for (const src of [
-      'class C { let x :: Int = 1 }\n=> C',
-      'class C { let ?x :: Int }\n=> C',
-      'class C { static let x :: Int = 1 }\n=> C',
-      'class C { static let ?x :: Int }\n=> C'
-    ]) {
-      expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
-      expect(() => FlanParser.parseProgram(src, 'p'))
-        .toThrow('Cannot put a type on a class variable yet.');
-    }
   });
 
   test('supports AST construction, FVAL1 round-trip, docs, `FreeVariables`, and `UnusedBindings`', () => {

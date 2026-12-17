@@ -1,0 +1,24 @@
+// `let` class member type annotations highlight the type name (whether
+// capitalized, lower-case, contextual, or written `#ident("...")`) as a type,
+// and `::` as a delimiter.
+class MutableTyped {
+  let a :: Int = 1
+  //    ^ punctuation.delimiter
+  //       ^ type
+
+  let ?b :: myPred
+  //     ^ punctuation.delimiter
+  //        ^ type
+
+  unused let c :: #ident("my int") = 2
+  //           ^ punctuation.delimiter
+  //                      ^ type
+
+  static let d :: from = 3
+  //           ^ punctuation.delimiter
+  //              ^ type
+
+  static let ?e :: ALL_CAPS = void
+  //            ^ punctuation.delimiter
+  //               ^ type
+}

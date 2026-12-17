@@ -415,9 +415,9 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   <pre>
   constructor(<i>a</i>) { x = <i>a</i>; y = 1; super(); <i>body</i> }
   </pre>
-* A type annotation on a `const` instance or static variable stays on its
-  [`ClassVar`](./ast/ClassVarAst.md) node as `type` (a `VarRef`) rather than
-  being rewritten away at parse time. Following the general
+* A type annotation on a `const` or `let` instance or static variable stays on
+  its [`ClassVar`](./ast/ClassVarAst.md) node as `type` (a `VarRef`) rather
+  than being rewritten away at parse time. Following the general
   [evaluation order](./declarations.md#type-annotations), each member's type is
   evaluated where its declaration stands in the initializer phase (in the class
   body's scope, never shadowed by constructor arguments or locals in the AST
@@ -425,10 +425,11 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   [immutable binding](./declarations.md#type-annotations)):
   before its initializer if it has one (checking right away before storing),
   at its declaration position against the already-bound slot for a constructor
-  argument named like it, or into a hidden local of the constructor's (or
-  static constructor's) frame for a member assigned in the constructor body or
-  static block (checked when the assignment runs, with no per-object or
-  per-class storage). A `void` value skips the check for a `?` member.
+  argument named like it, or (for a `const` member assigned in the constructor
+  body or static block) into a hidden local of the constructor's frame checked
+  when the assignment runs (with no per-object or per-class storage). A typed
+  `let` member keeps its evaluated predicate in its slot so every assignment
+  checks against it. A `void` value skips the check for a `?` member.
   Unannotated members incur no check and no extra cost.
 * A [member class](./classes.md#member-classes) is a slot of each object,
   an instance variable marked `memberClass`, and its making is an

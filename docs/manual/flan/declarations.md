@@ -176,12 +176,13 @@ is made when the value exists:
 * On a `const` or `let` declaration, the type is evaluated once just before the
   initializer and checked against the initializer's value (and, for `let`,
   against every later assignment).
-* On a `const` [class member](./classes.md#instance-variables) (instance or
-  static), the type is evaluated where the declaration stands in the
-  initialization phase (before the member's initializer, if it has one), and
-  checked when the member's value exists -- right away for an initializer or a
-  constructor argument named like the member, or at the assignment in the
-  constructor body or static block.
+* On a `const` or `let` [class member](./classes.md#instance-variables)
+  (instance or static), the type is evaluated where the declaration stands in
+  the initialization phase (before the member's initializer, if it has one),
+  and checked when each value exists -- right away for an initializer or a
+  constructor argument named like the member, at the assignment in the
+  constructor body or static block, and (for `let` members) on every later
+  assignment by the class's code.
 * On a standalone function expression's
   [arguments](./functions.md#argument-types) and
   [result](./functions.md#result-types), the types are evaluated once when the
@@ -240,8 +241,7 @@ let ?<i>name</i> :: <i>Type</i>
   whatever `.assertAccepts()` throws (for a class, `NotAccepted`), located
   at the type annotation for the declaration and at the assignment for an
   assignment, leaving the variable's previous value unchanged. As for
-  `const`, `:: void` is a syntax error, and `let` class member variables do not
-  yet take a type annotation.
+  `const`, `:: void` is a syntax error.
 * **An assignment** is the variable's name (an identifier, or
   <code>#ident("<i>name</i>")</code>), an `=`, and an expression, to the end of
   the statement. It evaluates the expression and gives the variable its value,

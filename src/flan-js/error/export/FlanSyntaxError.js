@@ -734,18 +734,6 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A type annotation on a class's instance or static variable, which is not
-   * yet supported.
-   *
-   * @param {object} location Where `::` is.
-   * @returns {FlanSyntaxError} The error.
-   */
-  static typeOnClassVar(location) {
-    return new FlanSyntaxError(
-      'Cannot put a type on a class variable yet.', location);
-  }
-
-  /**
    * A second static block in a class's body: a class has at most one.
    *
    * @param {object} location Where the second is.

@@ -1,0 +1,362 @@
+#
+# `::` type annotations on `let` class members (instance and static):
+#
+# * `let x :: T`, `let ?x :: T`, `let x :: T = e`, and `static let` forms.
+# * Evaluated once in text order where the declaration stands, stored in a
+#   `TypedCell` on the object (or class part) so every write checks against it:
+#   initializer, constructor argument, constructor body, methods, helpers,
+#   closures, static initializer, static block, static methods, static helpers.
+# * `void` passes on `?` members initially and on optional assignments.
+#
+
+#
+# Instance `let`: initializer, methods, helpers, compound assignment, closures,
+# and optional `?` members with `void`.
+#
+
+instance-writes.flan:
+class Counter {
+  let count :: Int = 0
+  let ?label :: String
+
+  public bump(n) {
+    count += n
+    return count
+  }
+
+  public setCount(v) { count = v }
+  public setLabel(v) { label = ?v }
+  public clearLabel() { label = ?void }
+  public viaHelper(v) { writeCount(v) }
+  public setter() => fn (v) { count = v }
+  public state() => [count, ?label]
+
+  fn writeCount(v) { count = v }
+}
+
+const c = new Counter()
+const set = c.setter()
+const b1 = c.bump(2)
+c.setLabel("ok")
+const mid = c.state()
+const e1 = try { => c.setCount("no") } catch (e) { => e.problem.tag }
+const e2 = try { => c.viaHelper("no") } catch (e) { => e.problem.tag }
+const e3 = try { => set("no") } catch (e) { => e.problem.tag }
+const e4 = try { => c.setLabel(7) } catch (e) { => e.problem.tag }
+const kept = c.state()
+c.clearLabel()
+set(9)
+[b1, mid, e1, e2, e3, e4, kept, c.state()]
+--
+
+$ fvi --no-read --load-from=instance-writes.flan --write-format=compact
+[2,[2,"ok"],@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,[2,"ok"],[9]]
+--
+
+$ flan --eval 'class C { let x :: Int = "no"; public get() => x }; => new C()'
+--
+stderr:
+program:1:20-22: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'class C { let x :: Int = 1; public set(v) { x = v }; public get() => x }; const c = new C(); c.set("no"); => c.get()'
+--
+stderr:
+program:1:45-49: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+#
+# Constructor argument and constructor body (both branches of `if`, compound
+# assignment, and later writes).
+#
+
+ctor-writes.flan:
+class Box {
+  let x :: Int
+  let y :: Int
+  let ?z :: String
+
+  constructor(x, flag, ?initZ) {
+    if (flag) {
+      y = 1
+    } else {
+      y = 2
+    }
+    y += 10
+    z = ?initZ
+  }
+
+  public setX(v) { x = v }
+  public setY(v) { y = v }
+  public state() => [x, y, ?z]
+}
+
+const a = new Box(3, true)
+const b = new Box(4, false, "hi")
+a.setX(30)
+a.setY(40)
+[
+  a.state(),
+  b.state(),
+  try { => new Box("no", true) } catch (e) { => e.problem.tag },
+  try { => new Box(1, true, 9) } catch (e) { => e.problem.tag },
+  try { => b.setY("no") } catch (e) { => e.problem.tag }
+]
+--
+
+$ fvi --no-read --load-from=ctor-writes.flan --write-format=compact
+[[30,40],[4,12,"hi"],@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]
+--
+
+$ flan --eval 'class C { let x :: Int; constructor(x) {}; public get() => x }; => new C("no")'
+--
+stderr:
+program:1:37: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'class C { let x :: Int; constructor(f) { if (f) { x = 1 } else { x = "no" } }; public get() => x }; => new C(false)'
+--
+stderr:
+program:1:66-73: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+#
+# Static `let`: initializer, static block, static methods, static helpers,
+# closures, and class-side reads (`class.x`).
+#
+
+static-writes.flan:
+class Store {
+  static let count :: Int = 0
+  static let ?note :: String
+  static let total :: Int
+
+  static {
+    total = 5
+    total += 5
+  }
+
+  static public bump(n) { count += n; return count }
+  static public setNote(v) { note = ?v }
+  static public clearNote() { note = ?void }
+  static public viaHelper(v) { writeTotal(v) }
+  static public mutator() => fn (v) { count = v }
+  static public state() => [count, ?note, total]
+
+  static fn writeTotal(v) { total = v }
+
+  public fromInstance() => [class.count, ?class.note, class.total]
+}
+
+const s0 = Store.state()
+const set = Store.mutator()
+unused const c1 = Store.bump(3)
+Store.setNote("go")
+Store.viaHelper(20)
+const inst = new Store().fromInstance()
+const e1 = try { => Store.setNote(1) } catch (e) { => e.problem.tag }
+const e2 = try { => Store.viaHelper("no") } catch (e) { => e.problem.tag }
+const e3 = try { => set("no") } catch (e) { => e.problem.tag }
+Store.clearNote()
+set(7)
+[s0, inst, e1, e2, e3, Store.state()]
+--
+
+$ fvi --no-read --load-from=static-writes.flan --write-format=compact
+[[0,10],[3,"go",20],@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,[7,20]]
+--
+
+$ flan --eval 'class S { static let x :: Int = "no"; static public get() => x }; => S'
+--
+stderr:
+program:1:27-29: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'class S { static let x :: Int; static { x = "no" }; static public get() => x }; => S'
+--
+stderr:
+program:1:41-48: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+#
+# Subclasses: private instance and per-class-part static typed `let` slots.
+#
+
+subclasses.flan:
+class K1 {}
+class K2 {}
+let which = 0
+fn pickType() {
+  which += 1
+  return (which == 1) ? K1 : K2
+}
+class Base {
+  static const T = pickType()
+  static let ?last :: T
+  let x :: Int = 1
+
+  static public setLast(v) { last = v }
+  static public getLast() => ?last
+
+  public setBase(v) { x = v }
+  public getBase() => x
+}
+
+class Sub extends Base {
+  let x :: String = "a"
+
+  public setSub(v) { x = v }
+  public getSub() => x
+}
+
+const s = new Sub()
+s.setBase(2)
+s.setSub("b")
+const k1 = new K1()
+const k2 = new K2()
+Base.setLast(k1)
+Sub.setLast(k2)
+[
+  s.getBase(),
+  s.getSub(),
+  try { => s.setBase("no") } catch (e) { => e.problem.tag },
+  try { => s.setSub(9) } catch (e) { => e.problem.tag },
+  Base.getLast() == k1,
+  Sub.getLast() == k2,
+  try { => Base.setLast(k2) } catch (e) { => e.problem.tag },
+  try { => Sub.setLast(k1) } catch (e) { => e.problem.tag }
+]
+--
+
+$ fvi --no-read --load-from=subclasses.flan --write-format=compact
+[2,"b",@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,true,true,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]
+--
+
+#
+# Text order: a failing type fails at the member's declaration position, after
+# earlier initializers and before later ones and the constructor/static block.
+#
+
+text-order.flan:
+let log = []
+fn note(v) { log = log.append(v); => v }
+const ?VoidT = void
+class C {
+  const a = note(1)
+  let x :: VoidT = note(2)
+  const b = note(3)
+  public all() => [a, x, b]
+}
+const t1 = try { => new C() } catch (e) { => e.problem.tag }
+const l1 = log
+log = []
+const t2 = try {
+  unused const s = (class S {
+    static const a = note(10)
+    static let x :: VoidT
+    static const b = note(20)
+    static { note(30); x = 1 }
+    static public all() => [a, x, b]
+  })
+  => @ok
+} catch (e) { => e.problem.tag }
+[t1, l1, t2, log]
+--
+
+$ fvi --no-read --load-from=text-order.flan --write-format=compact
+[@core.problem.VoidUsed@1,[1],@core.problem.VoidUsed@1,[10]]
+--
+
+#
+# Custom predicate: throws its own error unwrapped.
+#
+
+custom-predicate.flan:
+class Positive {
+  public assertAccepts(v) {
+    if (!(v instanceof Int) || (v <= 0)) {
+      throw #my.NotPos@1 { got: v }
+    }
+  }
+}
+const Pos = new Positive()
+class Box {
+  let n :: Pos = 1
+  public set(v) { n = v }
+  public get() => n
+}
+const b = new Box()
+b.set(4)
+[b.get(), try { => b.set(-1) } catch (e) { => e.problem }]
+--
+
+$ fvi --no-read --load-from=custom-predicate.flan --write-format=compact
+[4,#my.NotPos@1{got:-1}]
+--
+
+#
+# Scope, mutability, and syntax errors.
+#
+
+$ flan --eval 'class C { let x :: void = 1; public get() => x }; => C'
+--
+stderr:
+program:1:20: Cannot use `void` as a declaration type.
+--
+exit 1
+
+$ flan --eval 'class C { static let ?x :: void; static public get() => ?x }; => C'
+--
+stderr:
+program:1:28: Cannot use `void` as a declaration type.
+--
+exit 1
+
+$ flan --eval 'class C { let T :: T = 1; public get() => T }; => C'
+--
+stderr:
+program:1:20: Cannot use instance variable `T` before it is assigned.
+--
+exit 1
+
+$ flan --eval 'class C { let x :: T = 1; constructor(unused T) {}; public get() => x }; => C'
+--
+stderr:
+program:1:20: Cannot use `T` in a type annotation: the constructor declares an argument of that name.
+--
+exit 1
+
+$ flan --eval 'class C { let T = Int; let x :: T = 1; public get() => [T, x] }; => C'
+--
+stderr:
+program:1:33: Cannot use `T` as a type: it is a `let` variable.
+--
+exit 1
+
+$ flan --eval 'class C { static let T = Int; static let x :: T = 1; static public get() => [T, x] }; => C'
+--
+stderr:
+program:1:47: Cannot use `T` as a type: it is a `let` variable.
+--
+exit 1
+
+#
+# AST representation and AST-from-data execution.
+#
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceVars: [#core.flan.ast.ClassVar@1 { name: @x, mutable: true, type: #core.flan.ast.VarRef@1 { name: @Int } }], instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }, #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] }, resultOpt: true }, instanceMethods: [#core.flan.ast.Function@1 { name: @set, args: [#core.flan.ast.Arg@1 { name: @v, kind: @required }], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.VarRef@1 { name: @v } }], result: #core.flan.ast.VarRef@1 { name: @x } } }], staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @C }, message: #core.flan.ast.Message@1 { name: @"op new", args: [] } }, message: #core.flan.ast.Message@1 { name: @set, args: [#core.flan.ast.Literal@1 { value: 9 }] } } } }'
+9
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceVars: [#core.flan.ast.ClassVar@1 { name: @x, mutable: true, type: #core.flan.ast.VarRef@1 { name: @Int } }], instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }, #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] }, resultOpt: true }, instanceMethods: [#core.flan.ast.Function@1 { name: @set, args: [#core.flan.ast.Arg@1 { name: @v, kind: @required }], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.VarRef@1 { name: @v } }], result: #core.flan.ast.VarRef@1 { name: @x } } }], staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true } }], statements: [], result: #core.flan.ast.Call@1 { target: #core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @C }, message: #core.flan.ast.Message@1 { name: @"op new", args: [] } }, message: #core.flan.ast.Message@1 { name: @set, args: [#core.flan.ast.Literal@1 { value: "no" }] } } } }'
+--
+stderr:
+The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1

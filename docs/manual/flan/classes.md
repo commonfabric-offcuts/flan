@@ -154,28 +154,29 @@ its objects', has no name, so its written form shows its sequence number
 An instance variable is declared by a `const` or a `let` at the top level
 of the class's body: `const x`, or <code>const x = <i>expression</i></code>
 with an initializer. `const ?x` declares one which may hold `void`, as a
-`const ?` declaration's variable may. A `const` instance variable (including
-`const ?x` and `unused const`) may carry a
+`const ?` declaration's variable may. Any instance variable (`const` or `let`,
+including `?x` and `unused`) may carry a
 [type annotation](./declarations.md#type-annotations) after its name:
-<code>const x :: <i>Type</i></code>, <code>const ?x :: <i>Type</i></code>, or
-<code>const x :: <i>Type</i> = <i>expression</i></code>, where _Type_ is a
+<code>const x :: <i>Type</i></code>, <code>let ?x :: <i>Type</i></code>, or
+<code>let x :: <i>Type</i> = <i>expression</i></code>, where _Type_ is a
 bare name referring to an immutable binding whose value is a
 [type predicate](../runtime/class.md#methods). Following the general
 [evaluation order](./declarations.md#type-annotations), the type is evaluated
 where the variable's declaration stands in the initializer phase (before its
-initializer, if it has one), and the value is checked by calling
+initializer, if it has one), and every non-`void` value is checked by calling
 <code><i>Type</i>.assertAccepts(<i>value</i>)</code> when it exists (skipping
 `void` on a `?` variable): right away for an initializer or a constructor
-argument named like the variable, or when the constructor's body assigns it
-(holding the evaluated predicate only for that construction, not on the
-object). A failed check throws whatever `.assertAccepts()` throws, located at
-the type annotation for an initializer, at the argument for a constructor
-argument, or at the assignment for an assignment in the constructor's body.
-The type name resolves as an initializer at that declaration would (in the
-class body's scope, under the rules for what an initializer may name, never
-shadowed by constructor locals, and never the variable's own name). `:: void`
-is a syntax error, and `let` instance variables do not yet take a type
-annotation. A `let` declares a **mutable** one,
+argument named like the variable, when the constructor's body assigns it, and
+(for `let`) on every later assignment by the class's methods, helper functions,
+or closures inside them (a `const` member holds the evaluated predicate only
+for construction; a typed `let` member keeps the predicate in its slot). A
+failed check throws whatever `.assertAccepts()` throws, located at the type
+annotation for an initializer, at the argument for a constructor argument, or
+at the assignment for any other assignment (leaving a `let` member's previous
+value unchanged). The type name resolves as an initializer at that declaration
+would (in the class body's scope, under the rules for what an initializer may
+name, never shadowed by constructor locals, and never the variable's own name).
+`:: void` is a syntax error. A `let` declares a **mutable** one,
 which the class's methods and helper functions may assign after the object
 is made (see [mutable instance variables](#mutable-instance-variables)); a
 `const` one never changes after the constructor assigns it. The instance
@@ -198,12 +199,18 @@ assignments, are on the [initialization](./initialization.md) page.
 
 ### Mutable instance variables
 
-A `let` instance variable, `let x` or <code>let x = <i>expression</i></code>,
+A `let` instance variable, `let x` or <code>let x = <i>expression</i></code>
+(with an optional [type annotation](#instance-variables), <code>let x ::
+<i>Type</i></code> or <code>let ?x :: <i>Type</i></code>),
 is assigned when the object is made, as a `const` one is, and may be
 assigned again after: `let x` is assigned by its initializer or by the
 constructor, on every path, and never holds `void`; `let ?x` may hold
 `void`, and without an initializer starts out holding it, as a local `let
-?x` does.
+?x` does. When a `let` instance variable has a type annotation, the type is
+evaluated once at its declaration during construction and stored with the
+object's slot, so every write -- initializer, constructor argument, constructor
+body, method, helper function, compound assignment, or closure -- checks any
+non-`void` value against it (leaving the previous value unchanged on failure).
 
 * In the constructor, a `let` instance variable is assigned at least once
   on every path (see [definite
@@ -588,21 +595,24 @@ const o = Point.origin()
 
 A static variable is declared by a `static const` or a `static let` in the
 class's body, `static const x` or `static const ?x` (and likewise with
-`let`), with an optional initializer, <code>= <i>expression</i></code>. A
-`static const` variable (including `static const ?x` and `unused static const`)
+`let`), with an optional initializer, <code>= <i>expression</i></code>. Any
+static variable (`static const` or `static let`, including `?x` and `unused`)
 may carry a [type annotation](./declarations.md#type-annotations) after its
 name, <code>static const x :: <i>Type</i></code> or
-<code>static const x :: <i>Type</i> = <i>expression</i></code>. Following the
+<code>static let x :: <i>Type</i> = <i>expression</i></code>. Following the
 general [evaluation order](./declarations.md#type-annotations), the type is
 evaluated where the declaration stands in static initialization (before its
-initializer, if it has one) and any non-`void` value is checked when it exists
-(right away for an initializer, or when the static block assigns it, holding
-the evaluated predicate only for class initialization). The type resolves in
-the class body's static scope (as a static initializer at that declaration
-would, never shadowed by the static block's locals and never naming the
-variable itself), with check errors located at the type annotation for an
-initializer or at the assignment in the static block. `:: void` is a syntax
-error, and `static let` variables do not yet take a type annotation. Its
+initializer, if it has one) and every non-`void` value is checked when it
+exists: at the initializer, when the static block assigns it, and (for
+`static let`) on every later assignment by the class's static code (a `static
+const` holds the evaluated predicate only for class initialization; a typed
+`static let` keeps the predicate in its class-part slot, per class and
+subclass). The type resolves in the class body's static scope (as a static
+initializer at that declaration would, never shadowed by the static block's
+locals and never naming the variable itself), with check errors located at the
+type annotation for an initializer or at the assignment for any assignment in
+the static block or static code (leaving a `static let`'s previous value
+unchanged). `:: void` is a syntax error. Its
 value is the class's, and only the class's own code reads it: its static code
 by its bare name, and any of its code through a reference to the class (see
 [class-side references](#class-side-references)). A subclass has its own copy
@@ -1136,7 +1146,7 @@ the constructor's arguments are bound before its body's statements.
 ## Errors
 
 Each rule above which a class's text breaks is a syntax error, at where it
-is broken. The first nineteen below are found as the class is read; the rest
+is broken. The first eighteen below are found as the class is read; the rest
 are found of the whole parsed class, after the [results which go
 nowhere](./blocks.md#errors) are, and are what the [AST
 reader](./errors.md#flan-ast-errors) reports of a class given as data too.
@@ -1182,10 +1192,6 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
 * ``Cannot put a result type on a constructor.`` -- a
   [result type](./functions.md#result-types) on a class's constructor.
   Located at `::`.
-* ``Cannot put a type on a class variable yet.`` -- a `::` type annotation on
-  a `let` instance or static variable (`let x :: Int = 1`,
-  `static let x :: Int`), which is not yet supported (`const` instance and
-  static variables do take one). Located at `::`.
 * ``Cannot define a class's static block twice.`` -- a second
   [static block](#static-block). Located at its `static`.
 * ``Cannot use `return` in a static block.`` -- a `return` in a [static

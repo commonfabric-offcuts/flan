@@ -1129,13 +1129,23 @@ export class Translator {
     const instanceSuperSlot = usesSuper
       ? instanceScope.declareLocal(Class.SUPER_NAME)
       : -1;
-    const vars = node.instanceVars.map((v) => ({
-      name:        v.name,
-      slot:        instanceScope.declareLocal(v.name,
-        { cell: true, mutable: true, isLet: Boolean(v.mutable), opt: true }),
-      opt:         v.opt ?? false,
-      memberClass: v.memberClass ?? false
-    }));
+    const vars = node.instanceVars.map((v) => {
+      const typedLet = Boolean(v.mutable && (v.type !== null));
+
+      return {
+        name:        v.name,
+        slot:        instanceScope.declareLocal(v.name, {
+          cell:    true,
+          mutable: true,
+          isLet:   Boolean(v.mutable),
+          opt:     typedLet ? Boolean(v.opt) : true,
+          typed:   typedLet
+        }),
+        opt:         v.opt ?? false,
+        memberClass: v.memberClass ?? false,
+        typed:       typedLet
+      };
+    });
 
     // Run `#translateTypeRef` up front solely for its preparation-time
     // `MutableType` check (e.g., if the class is never instantiated or its
@@ -1197,13 +1207,23 @@ export class Translator {
       const staticSuperSlot = usesSuper
         ? staticScope.declareLocal(Class.SUPER_NAME)
         : -1;
-      const staticVars = node.staticVars.map((v) => ({
-        name:        v.name,
-        slot:        staticScope.declareLocal(v.name,
-          { cell: true, mutable: true, isLet: Boolean(v.mutable), opt: true }),
-        opt:         v.opt ?? false,
-        memberClass: v.memberClass ?? false
-      }));
+      const staticVars = node.staticVars.map((v) => {
+        const typedLet = Boolean(v.mutable && (v.type !== null));
+
+        return {
+          name:        v.name,
+          slot:        staticScope.declareLocal(v.name, {
+            cell:    true,
+            mutable: true,
+            isLet:   Boolean(v.mutable),
+            opt:     typedLet ? Boolean(v.opt) : true,
+            typed:   typedLet
+          }),
+          opt:         v.opt ?? false,
+          memberClass: v.memberClass ?? false,
+          typed:       typedLet
+        };
+      });
 
       // Run `#translateTypeRef` up front solely for its preparation-time
       // `MutableType` check; the return value is discarded.
@@ -1365,15 +1385,19 @@ export class Translator {
     };
 
     const translateInitSet = (/** @type {VarSet} */ st,
-        /** @type {?ExpressionExec} */ typeExec) => {
+        /** @type {?ExpressionExec} */ typeExec,
+        /** @type {?FlanSpan} */ checkSpan = null,
+        pendingTypedArg = false) => {
       const setSpan  = Translator.#spanOf(st, innerPath);
       const rhs      = this.#translateExpression(st.expr,
         setSpan?.path ?? innerPath, fnScope);
       const slotRef  = fnScope.resolve(st.name);
-      const checkSpn = (typeExec === null) ? null : typeExec.span;
+      const checkSpn = checkSpan
+        ?? ((typeExec === null) ? null : typeExec.span);
 
       return new VarSetExec(st.name, slotRef, rhs, setSpan, st.opt,
-        this.#memberSets.get(st) ?? null, typeExec, checkSpn);
+        this.#memberSets.get(st) ?? null, typeExec, checkSpn, -1,
+        pendingTypedArg);
     };
 
     /** @type {Map<string, { slot: number, typeSpan: ?FlanSpan }>} */
@@ -1387,10 +1411,18 @@ export class Translator {
       for (const v of vars) {
         if (v.type !== null) {
           const typeExec = typeExecOf(v);
-          const slot     = fnScope.allocateAnonymousSlot();
 
-          preamble.push(MemberTypeExec.store(typeExec, slot));
-          bodyTypeSlots.set(v.name, { slot, typeSpan: typeExec.span });
+          if (v.mutable) {
+            const cellRef = fnScope.resolveOuter(v.name);
+
+            preamble.push(
+              MemberTypeExec.initCell(typeExec, cellRef.slot, null));
+          } else {
+            const slot = fnScope.allocateAnonymousSlot();
+
+            preamble.push(MemberTypeExec.store(typeExec, slot));
+            bodyTypeSlots.set(v.name, { slot, typeSpan: typeExec.span });
+          }
         }
       }
 
@@ -1427,7 +1459,7 @@ export class Translator {
         }
 
         ctorArgBound.set(st.name, ctorArgSpans.get(st.expr.name) ?? null);
-        translated.push(translateInitSet(st, null));
+        translated.push(translateInitSet(st, null, null, true));
         checks.push(this.#onBreakPath.has(st));
         idx++;
       }
@@ -1439,12 +1471,32 @@ export class Translator {
         const st       = /** @type {VarSet} */ (stmts[idx++]);
         const typeExec = (v.type === null) ? null : typeExecOf(v);
 
-        translated.push(translateInitSet(st, typeExec));
-        checks.push(this.#onBreakPath.has(st));
+        if ((typeExec !== null) && v.mutable && ctorArgBound.has(v.name)) {
+          const cellRef   = fnScope.resolveOuter(v.name);
+          const checkSpan = ctorArgBound.get(v.name) ?? typeExec.span;
+
+          translated.push(
+            MemberTypeExec.initCell(typeExec, cellRef.slot, checkSpan));
+          checks.push(false);
+          translated.push(translateInitSet(st, null, typeExec.span));
+          checks.push(this.#onBreakPath.has(st));
+        } else {
+          translated.push(translateInitSet(st, typeExec));
+          checks.push(this.#onBreakPath.has(st));
+        }
       } else if (v.type !== null) {
         const typeExec = typeExecOf(v);
 
-        if (ctorArgBound.has(v.name)) {
+        if (v.mutable) {
+          const cellRef   = fnScope.resolveOuter(v.name);
+          const checkSpan = ctorArgBound.has(v.name)
+            ? (ctorArgBound.get(v.name) ?? typeExec.span)
+            : null;
+
+          translated.push(
+            MemberTypeExec.initCell(typeExec, cellRef.slot, checkSpan));
+          checks.push(false);
+        } else if (ctorArgBound.has(v.name)) {
           const cellRef   = fnScope.resolveOuter(v.name);
           const checkSpan = ctorArgBound.get(v.name) ?? typeExec.span;
 

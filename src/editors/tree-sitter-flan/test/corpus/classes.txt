@@ -298,23 +298,59 @@ class Typed {
         body: (block)))))
 
 ==================
-Class let member type annotation is an error
-:error
+Class let member type annotations
 ==================
 
-class Bad {
+class MutableTyped {
   let x :: Int = 1
+  let ?y :: String
+  unused let z :: #ident("my int") = 2
+  static let a :: Int = 3
+  static let ?b :: Number
+  unused static let c :: from = 4
+  constructor(y) {}
 }
 
 ---
 
-==================
-Static let member type annotation is an error
-:error
-==================
-
-class Bad {
-  static let x :: Int = 1
-}
-
----
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (field_declaration
+        name: (identifier)
+        type: (type_annotation
+          type: (identifier))
+        value: (int_literal))
+      (field_declaration
+        optional: (optional_marker)
+        name: (identifier)
+        type: (type_annotation
+          type: (identifier)))
+      (field_declaration
+        name: (identifier)
+        type: (type_annotation
+          type: (ident_form
+            name: (quoted_name
+              (string_content))))
+        value: (int_literal))
+      (field_declaration
+        name: (identifier)
+        type: (type_annotation
+          type: (identifier))
+        value: (int_literal))
+      (field_declaration
+        optional: (optional_marker)
+        name: (identifier)
+        type: (type_annotation
+          type: (identifier)))
+      (field_declaration
+        name: (identifier)
+        type: (type_annotation
+          type: (contextual_identifier))
+        value: (int_literal))
+      (constructor_declaration
+        args: (arg_decls
+          (positional_arg_decl
+            name: (identifier)))
+        body: (block)))))

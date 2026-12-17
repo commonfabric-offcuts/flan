@@ -72,7 +72,7 @@ classStmt      ::= "final"? "class" name ("extends" postfixed)?
 classExpr      ::= "final"? "class" name? ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
 member         ::= "const" "?"? name declType? ("=" expression)?
-                 | "let" "?"? name ("=" expression)?
+                 | "let" "?"? name declType? ("=" expression)?
                  | "constructor" "(" argDecls? ")" (block | "=>" result)
                  | "final"? "public" memberName "(" argDecls? ")" resultType?
                    (block | "=>" result)
@@ -80,7 +80,7 @@ member         ::= "const" "?"? name declType? ("=" expression)?
                  | "final"? "class" name ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
                  | "static" "const" "?"? name declType? ("=" expression)?
-                 | "static" "let" "?"? name ("=" expression)?
+                 | "static" "let" "?"? name declType? ("=" expression)?
                  | "static" "final"? "public" memberName "(" argDecls? ")"
                    resultType? (block | "=>" result)
                  | "static" "fn" name "(" argDecls? ")" resultType?
@@ -263,9 +263,9 @@ An `argType` gives a declared argument its
 [argument type](./functions.md#argument-types) (a `name`, never `void`), a
 `declType` gives a [`const`](./declarations.md#const-declarations) or
 [`let`](./declarations.md#let-declarations-and-assignments) declaration or a
-`const` [class member](./classes.md#instance-variables) its
-type (a `name`, never `void`, on the same line as the name and any `=`; `let`
-class variables do not yet take a type), and a `resultType`
+[class member](./classes.md#instance-variables) (`const` or `let`, instance or
+static) its type (a `name`, never `void`, on the same line as the name and any
+`=`), and a `resultType`
 gives a function, method, or helper function its
 [result type](./functions.md#result-types) (a `constructor` takes none; a
 `:: void` function takes a `block` body with no result expression and no

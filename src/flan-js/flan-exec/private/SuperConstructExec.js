@@ -1,9 +1,9 @@
 import { FlanRuntimeError } from '@this/error';
 import { Class } from '@this/flan-ast';
 
-import { ClassExec } from '#p/ClassExec';
 import { Frames } from '#p/Frames';
 import { MethodCaller } from '#p/MethodCaller';
+import { SuperConstruction } from '#p/SuperConstruction';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricClass} FabricClass */
@@ -21,8 +21,9 @@ const FRAMES = Frames.state;
 /**
  * The executable form of `super(<args>)` with positional arguments only:
  * runs the superclass's construction on the object being made (see
- * {@link ClassExec.superConstruct}) using the resolved `this` and `super`
- * slots in the activation frame, without making a receiver or a method for it.
+ * {@link SuperConstruction.superConstruct}) using the resolved `this` and
+ * `super` slots in the activation frame, without making a receiver or a method
+ * for it.
  */
 export class SuperConstructExec {
   /** @type {ReadonlyArray<ExpressionExec>} The arguments. */
@@ -106,7 +107,7 @@ export class SuperConstructExec {
         ? frame.locals[this.#superSlot]
         : frame.captures[this.#superSlot];
 
-      return ClassExec.superConstruct(
+      return SuperConstruction.superConstruct(
         /** @type {*} */ (receiver),
         /** @type {FabricClass} */ (superclass),
         values, SuperConstructExec.#NO_KEYWORDS);

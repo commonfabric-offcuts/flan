@@ -1,0 +1,635 @@
+import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
+import { FabricClass, FabricInt, FabricString } from '@this/data-model';
+import {
+  FlanArgError, FlanAstError, FlanInternalError, FlanRuntimeError,
+  FlanSyntaxError
+} from '@this/error';
+import {
+  Arg, Block, Class, ClassVar, FlanAst, Function as FunctionNode, Literal,
+  Program, SuperConstruct, VarRef, VarSet
+} from '@this/flan-ast';
+import { ImportSources, Vat } from '@this/flan-exec';
+import { FlanParser } from '@this/flan-parse';
+
+import { TypedCell } from '#p/TypedCell';
+
+/**
+ * Parses and evaluates a Flan program in a fresh core vat, returning its
+ * result value (or `null` for `void`).
+ *
+ * @param {string} text The program text.
+ * @returns {*} The result.
+ */
+const runProgram = (text) => {
+  const vat     = new Vat(ImportSources.CORE);
+  const program = FlanParser.parseProgram(text, 'p');
+
+  return vat.prepareProgram(program).evaluateElseNull(vat.globalEnvironment);
+};
+
+/**
+ * Runs a program and returns the thrown error, asserting it is of the given
+ * class.
+ *
+ * @param {string} text The program text.
+ * @param {*} errorClass The expected error class.
+ * @returns {*} The thrown error.
+ */
+const errorOf = (text, errorClass = FlanRuntimeError) => {
+  try {
+    runProgram(text);
+  } catch (e) {
+    expect(e).toBeInstanceOf(errorClass);
+    return e;
+  }
+
+  throw new Error('Did not throw.');
+};
+
+describe('`::` types on `let` class members', () => {
+  test('`TypedCell.deferred()` distinguishes unset predicate from optionality',
+    () => {
+      const intClass = /** @type {FabricClass} */ (
+        FabricClass.typeClassForNameElseNull('Int'));
+      const one      = new FabricInt(1n);
+      const two      = new FabricInt(2n);
+      const bad      = new FabricString('no');
+
+      const reqCell = TypedCell.deferred(false);
+
+      expect(reqCell.opt).toBe(false);
+      expect(reqCell.predicate).toBeNull();
+      expect(reqCell.value).toBeNull();
+      expect(() => reqCell.setChecked(one, null)).toThrow(FlanInternalError);
+      expect(() => reqCell.bindPendingArg(null)).toThrow(FlanArgError);
+      expect(() => { reqCell.value = one; }).toThrow(FlanInternalError);
+
+      // Pending arg checked when `initPredicate` runs.
+      reqCell.bindPendingArg(bad);
+      expect(reqCell.value).toBe(bad);
+      expect(() => reqCell.initPredicate(intClass, null))
+        .toThrow(FlanRuntimeError);
+      expect(reqCell.predicate).toBeNull();
+
+      reqCell.bindPendingArg(one);
+      reqCell.initPredicate(intClass, null);
+      expect(reqCell.predicate).toBe(intClass);
+      expect(reqCell.value).toBe(one);
+      expect(() => reqCell.initPredicate(intClass, null))
+        .toThrow(FlanInternalError);
+      expect(() => reqCell.bindPendingArg(two)).toThrow(FlanInternalError);
+
+      reqCell.setChecked(two, null);
+      expect(reqCell.value).toBe(two);
+      expect(() => reqCell.setChecked(bad, null)).toThrow(FlanRuntimeError);
+      expect(reqCell.value).toBe(two);
+
+      // Optional deferred cell accepts `null` and `initWithValue`.
+      const optCell = TypedCell.deferred(true);
+
+      expect(optCell.opt).toBe(true);
+      expect(optCell.predicate).toBeNull();
+      optCell.initWithValue(intClass, null, null);
+      expect(optCell.predicate).toBe(intClass);
+      expect(optCell.value).toBeNull();
+      optCell.setChecked(one, null);
+      expect(optCell.value).toBe(one);
+      optCell.setChecked(null, null);
+      expect(optCell.value).toBeNull();
+    });
+
+  test('checks instance `let` initializers, methods, helpers, and closures',
+    () => {
+      const res = runProgram(`
+        class Counter {
+          let count :: Int = 0
+          let ?label :: String
+
+          public bump(n) {
+            count += n
+            return count
+          }
+
+          public setCount(v) {
+            count = v
+          }
+
+          public setLabel(v) {
+            label = ?v
+          }
+
+          public clearLabel() {
+            label = ?void
+          }
+
+          public viaHelper(v) { store(v) }
+          public setter() => fn (v) { count = v }
+          public get() => [count, ?label]
+
+          fn store(v) {
+            count = v
+          }
+        }
+
+        const c = new Counter()
+        const set = c.setter()
+        const a = c.bump(3)
+        c.setLabel("hi")
+        const b = c.get()
+        const badMethod = try { => c.setCount("no") } catch (e) { => e.problem.tag }
+        const badHelper = try { => c.viaHelper("no") } catch (e) { => e.problem.tag }
+        const badClosure = try { => set("no") } catch (e) { => e.problem.tag }
+        const badLabel = try { => c.setLabel(99) } catch (e) { => e.problem.tag }
+        const afterFails = c.get()
+        c.clearLabel()
+        set(10)
+        => [a, b, badMethod, badHelper, badClosure, badLabel, afterFails, c.get()]
+      `);
+
+      expect(Fval1Stringifier.stringify(res, Fval1Stringifier.COMPACT)).toBe(
+        '[3,[3,"hi"],@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,'
+        + '@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,[3,"hi"],[10]]');
+
+      // Initializer failure locates at the type annotation.
+      const initSrc =
+        'class C { let x :: Int = "no"; public get() => x }\n=> new C()';
+      const initErr = errorOf(initSrc);
+
+      expect(initErr.span).toEqual({
+        path: 'p', start: initSrc.indexOf(':: Int') + 3, length: 3
+      });
+
+      // Later assignment failure locates at the assignment statement.
+      const assignSrc =
+        'class C {\n'
+        + '  let x :: Int = 1\n'
+        + '  public set(v) { x = v }\n'
+        + '  public get() => x\n'
+        + '}\n'
+        + 'const c = new C()\n'
+        + 'c.set("no")\n'
+        + '=> c.get()';
+      const assignErr = errorOf(assignSrc);
+
+      expect(assignErr.span).toEqual({
+        path: 'p', start: assignSrc.indexOf('x = v'), length: 5
+      });
+    });
+
+  test('checks constructor arguments and constructor-body assignments', () => {
+    // Constructor argument bound to typed `let`, and constructor-body
+    // assignment to typed `let ?`.
+    const argOk = runProgram(`
+      class Box {
+        let x :: Int
+        let ?y :: String
+        constructor(x, ?initY) {
+          y = ?initY
+        }
+        public setX(v) { x = v }
+        public setY(v) { y = ?v }
+        public get() => [x, ?y]
+      }
+      const b = new Box(5)
+      const r1 = b.get()
+      b.setX(8)
+      b.setY("ok")
+      const r2 = b.get()
+      const b2 = new Box(6, "init")
+      const bad = try { => b.setX("no") } catch (e) { => e.problem.tag }
+      => [r1, r2, b2.get(), bad, b.get()]
+    `);
+
+    expect(Fval1Stringifier.stringify(argOk, Fval1Stringifier.COMPACT)).toBe(
+      '[[5],[8,"ok"],[6,"init"],@core.problem.NotAccepted@1,[8,"ok"]]');
+
+    // Failed constructor argument check locates at the constructor argument.
+    const argSrc =
+      'class Box {\n'
+      + '  let x :: Int\n'
+      + '  constructor(x) {}\n'
+      + '  public get() => x\n'
+      + '}\n'
+      + '=> new Box("no")';
+    const argErr = errorOf(argSrc);
+
+    expect(argErr.span).toEqual({
+      path: 'p', start: argSrc.indexOf('(x)') + 1, length: 1
+    });
+
+    // Both constructor argument AND initializer on a typed `let` check both
+    // without letting an invalid constructor argument slip past.
+    const bothSrc =
+      'class Both {\n'
+      + '  let x :: Int = 0\n'
+      + '  constructor(x) {}\n'
+      + '  public get() => x\n'
+      + '}\n'
+      + '=> new Both("no")';
+    const bothErr = errorOf(bothSrc);
+
+    expect(bothErr.span).toEqual({
+      path: 'p', start: bothSrc.indexOf('(x)') + 1, length: 1
+    });
+
+    // Same for `let ?x :: Int` (desugared to `x = ?{}`) + `constructor(?x)`.
+    const optBothSrc =
+      'class OptBoth {\n'
+      + '  let ?x :: Int\n'
+      + '  constructor(?x) {}\n'
+      + '  public get() => ?x\n'
+      + '}\n'
+      + '=> new OptBoth("no")';
+    const optBothErr = errorOf(optBothSrc);
+
+    expect(optBothErr.span).toEqual({
+      path: 'p', start: optBothSrc.indexOf('(?x)') + 1, length: 2
+    });
+
+    // Constructor body assignments on each branch of `if` and multiple writes.
+    const bodyOk = runProgram(`
+      class Choice {
+        let x :: Int
+        constructor(flag) {
+          if (flag) {
+            x = 1
+          } else {
+            x = 2
+          }
+          x += 10
+        }
+        public set(v) { x = v }
+        public get() => x
+      }
+      const c1 = new Choice(true)
+      const c2 = new Choice(false)
+      c1.set(42)
+      => [c1.get(), c2.get(), try { => c1.set("no") } catch (e) { => e.problem.tag }]
+    `);
+
+    expect(Fval1Stringifier.stringify(bodyOk, Fval1Stringifier.COMPACT)).toBe(
+      '[42,12,@core.problem.NotAccepted@1]');
+
+    // Constructor body assignment failure locates at the assignment.
+    const bodySrc =
+      'class BadBody {\n'
+      + '  let x :: Int\n'
+      + '  constructor(flag) {\n'
+      + '    if (flag) { x = 1 } else { x = "no" }\n'
+      + '  }\n'
+      + '  public get() => x\n'
+      + '}\n'
+      + '=> new BadBody(false)';
+    const bodyErr = errorOf(bodySrc);
+
+    expect(bodyErr.span).toEqual({
+      path: 'p', start: bodySrc.indexOf('x = "no"'), length: 8
+    });
+  });
+
+  test('checks static `let` initializers, static block, static code, and class-side reads',
+    () => {
+      const res = runProgram(`
+        class Store {
+          static let count :: Int = 0
+          static let ?tag :: String
+          static let total :: Int
+
+          static {
+            total = 10
+            total += 5
+          }
+
+          static public bump(n) {
+            count += n
+            return count
+          }
+
+          static public setTag(v) { tag = ?v }
+          static public clearTag() { tag = ?void }
+          static public setTotal(v) { storeTotal(v) }
+          static public mutator() => fn (v) { count = v }
+          static public state() => [count, ?tag, total]
+
+          static fn storeTotal(v) { total = v }
+
+          public fromInstance() => [class.count, ?class.tag, class.total]
+        }
+
+        const before = Store.state()
+        const set = Store.mutator()
+        unused const n = Store.bump(4)
+        Store.setTag("v1")
+        Store.setTotal(20)
+        const mid = new Store().fromInstance()
+        const badMethod = try { => Store.setTag(1) } catch (e) { => e.problem.tag }
+        const badHelper = try { => Store.setTotal("no") } catch (e) { => e.problem.tag }
+        const badClosure = try { => set("no") } catch (e) { => e.problem.tag }
+        Store.clearTag()
+        set(9)
+        => [before, mid, badMethod, badHelper, badClosure, Store.state()]
+      `);
+
+      expect(Fval1Stringifier.stringify(res, Fval1Stringifier.COMPACT)).toBe(
+        '[[0,15],[4,"v1",20],@core.problem.NotAccepted@1,'
+        + '@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,[9,20]]');
+
+      // Static initializer error locates at the type annotation.
+      const sInitSrc =
+        'class S { static let x :: Int = "no"; static public get() => x }\n=> S';
+      const sInitErr = errorOf(sInitSrc);
+
+      expect(sInitErr.span).toEqual({
+        path: 'p', start: sInitSrc.indexOf(':: Int') + 3, length: 3
+      });
+
+      // Static block assignment error locates at the assignment.
+      const sBlockSrc =
+        'class S {\n'
+        + '  static let x :: Int\n'
+        + '  static { x = "no" }\n'
+        + '  static public get() => x\n'
+        + '}\n'
+        + '=> S';
+      const sBlockErr = errorOf(sBlockSrc);
+
+      expect(sBlockErr.span).toEqual({
+        path: 'p', start: sBlockSrc.indexOf('x = "no"'), length: 8
+      });
+    });
+
+  test('evaluates types in text order and preserves custom predicate errors',
+    () => {
+      // Instance text order: earlier initializer runs, `void` type fails,
+      // later initializer does not run.
+      const instOrder = runProgram(`
+        let log = []
+        fn note(v) { log = log.append(v); => v }
+        const ?VoidT = void
+        class C {
+          const a = note(1)
+          let x :: VoidT = note(2)
+          const b = note(3)
+          public all() => [a, x, b]
+        }
+        const tag = try { => new C() } catch (e) { => e.problem.tag }
+        => [tag, log]
+      `);
+
+      expect(Fval1Stringifier.stringify(instOrder, Fval1Stringifier.COMPACT))
+        .toBe('[@core.problem.VoidUsed@1,[1]]');
+
+      // Instance text order for body-assigned `let`: earlier initializer runs,
+      // `void` type fails before later initializer and constructor body.
+      const instBodyOrder = runProgram(`
+        let log = []
+        fn note(v) { log = log.append(v); => v }
+        const ?VoidT = void
+        class C {
+          const a = note(1)
+          let x :: VoidT
+          const b = note(2)
+          constructor() { note(3); x = 4 }
+          public all() => [a, x, b]
+        }
+        const tag = try { => new C() } catch (e) { => e.problem.tag }
+        => [tag, log]
+      `);
+
+      expect(Fval1Stringifier.stringify(instBodyOrder,
+        Fval1Stringifier.COMPACT)).toBe('[@core.problem.VoidUsed@1,[1]]');
+
+      // Static text order: earlier static initializer runs, `void` type fails
+      // before later initializer and static block.
+      const staticOrder = runProgram(`
+        let log = []
+        fn note(v) { log = log.append(v); => v }
+        const ?VoidT = void
+        const tag = try {
+          unused const c = (class S {
+            static const a = note(1)
+            static let x :: VoidT
+            static const b = note(2)
+            static { note(3); x = 4 }
+            static public all() => [a, x, b]
+          })
+          => @ok
+        } catch (e) { => e.problem.tag }
+        => [tag, log]
+      `);
+
+      expect(Fval1Stringifier.stringify(staticOrder, Fval1Stringifier.COMPACT))
+        .toBe('[@core.problem.VoidUsed@1,[1]]');
+
+      // Custom predicate throws its own error unwrapped, and non-predicate
+      // values on `let ?x :: NotAType` fail only when a value is checked.
+      const custom = runProgram(`
+        class Positive {
+          public assertAccepts(v) {
+            if (!(v instanceof Int) || (v <= 0)) {
+              throw #my.NotPos@1 { got: v }
+            }
+          }
+        }
+        const Pos = new Positive()
+        const NotAType = 42
+        class Box {
+          let n :: Pos = 1
+          let ?lazy :: NotAType
+          public setN(v) { n = v }
+          public setLazy(v) { lazy = v }
+          public get() => [n, ?lazy]
+        }
+        const b = new Box()
+        b.setN(5)
+        const e1 = try { => b.setN(0) } catch (e) { => e.problem }
+        const e2 = try { => b.setLazy(1) } catch (e) { => e.problem.tag }
+        => [b.get(), e1, e2]
+      `);
+
+      expect(Fval1Stringifier.stringify(custom, Fval1Stringifier.COMPACT)).toBe(
+        '[[5],#my.NotPos@1{got:0},@core.problem.ClassLacksMethod@1]');
+    });
+
+  test('isolates private typed `let` slots across subclasses (instance & static)',
+    () => {
+      const res = runProgram(`
+        class K1 {}
+        class K2 {}
+        let which = 0
+        fn pickType() {
+          which += 1
+          return (which == 1) ? K1 : K2
+        }
+        class Base {
+          static const T = pickType()
+          static let ?last :: T
+          let x :: Int = 1
+
+          static public setLast(v) { last = v }
+          static public getLast() => ?last
+
+          public setBase(v) { x = v }
+          public getBase() => x
+        }
+
+        class Sub extends Base {
+          let x :: String = "a"
+
+          public setSub(v) { x = v }
+          public getSub() => x
+        }
+
+        const s = new Sub()
+        s.setBase(2)
+        s.setSub("b")
+        const k1 = new K1()
+        const k2 = new K2()
+        Base.setLast(k1)
+        Sub.setLast(k2)
+        => [
+          s.getBase(),
+          s.getSub(),
+          try { => s.setBase("no") } catch (e) { => e.problem.tag },
+          try { => s.setSub(9) } catch (e) { => e.problem.tag },
+          Base.getLast() == k1,
+          Sub.getLast() == k2,
+          try { => Base.setLast(k2) } catch (e) { => e.problem.tag },
+          try { => Sub.setLast(k1) } catch (e) { => e.problem.tag }
+        ]
+      `);
+
+      expect(Fval1Stringifier.stringify(res, Fval1Stringifier.COMPACT)).toBe(
+        '[2,"b",@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,'
+        + 'true,true,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]');
+    });
+
+  test('enforces member scoping, immutability, and syntax rules', () => {
+    // Earlier `const` member in scope as type; own name and later member not.
+    expect(runProgram(`
+      class C {
+        const T = Int
+        let x :: T = 3
+        public set(v) { x = v }
+        public get() => [T, x]
+      }
+      const c = new C()
+      c.set(7)
+      => c.get()[1]
+    `).value).toBe(7n);
+
+    // Syntax rejections.
+    /** @type {ReadonlyArray<[string, RegExp]>} */
+    const syntaxBad = [
+      ['class C { let x :: void = 1; public get() => x }\n=> C',
+        /Cannot use `void` as a declaration type\./],
+      ['class C { static let ?x :: void; static public get() => ?x }\n=> C',
+        /Cannot use `void` as a declaration type\./],
+      ['class C { let T :: T = 1; public get() => T }\n=> C',
+        /Cannot use instance variable `T` before it is assigned\./],
+      ['class C { static let T :: T = 1; static public get() => T }\n=> C',
+        /Cannot use static variable `T` before it is assigned\./],
+      ['class C { let x :: T = 1; const T = Int; public get() => [x, T] }\n=> C',
+        /Cannot use instance variable `T` before it is assigned\./],
+      ['class C { const T; let x :: T = 1; constructor(T) {}; public get() => [x, T] }\n=> C',
+        /Cannot use instance variable `T` in a type annotation: only the constructor assigns it\./],
+      ['class C { let x :: T = 1; constructor(unused T) {}; public get() => x }\n=> C',
+        /Cannot use `T` in a type annotation: the constructor declares an argument of that name\./],
+      ['class C { static let x :: T = 1; static const T = Int; static public get() => [x, T] }\n=> C',
+        /Cannot use static variable `T` before it is assigned\./]
+    ];
+
+    for (const [src, pattern] of syntaxBad) {
+      expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
+      expect(() => FlanParser.parseProgram(src, 'p')).toThrow(pattern);
+    }
+
+    // Mutable bindings rejected as types at preparation time.
+    for (const src of [
+      'let T = Int\nclass C { let x :: T = 1; public get() => x }\n=> [T, C]',
+      'class C { let T = Int; let x :: T = 1; public get() => [T, x] }\n=> C',
+      'class C { static let T = Int; static let x :: T = 1; static public get() => [T, x] }\n=> C'
+    ]) {
+      const err = errorOf(src);
+
+      expect(err.problem?.name).toBe('MutableType');
+    }
+  });
+
+  test('supports AST round-trip, AST-from-data execution, and guards hand-written ASTs',
+    () => {
+      // Round-trip through FVAL1 with docs and `unused`.
+      const ast = FlanParser.parseProgram(
+        'class C {\n'
+        + '  ---\n  Count.\n  ---\n'
+        + '  unused let x :: Int = 1\n'
+        + '  unused static let ?s :: String\n'
+        + '}\n=> C',
+        'p', { docs: true });
+      const text  = Fval1Stringifier.stringify(ast, Fval1Stringifier.COMPACT);
+      const round = FlanAst.programFromValue(Fval1Parser.parseOne(text));
+
+      expect(round.equals(ast)).toBe(true);
+
+      // Hand-written AST without initializer-phase shape (direct `super()` +
+      // assignment in constructor body) executes and checks writes.
+      const emptyStatic = FunctionNode.of(null, [], Block.of([], null),
+        null, null, true);
+      const directCls = Class.of('D',
+        [ClassVar.of('x', { mutable: true, type: VarRef.of('Int') })],
+        FunctionNode.of(null, [], Block.of([
+          SuperConstruct.of(Literal.of(Fval1Parser.parseOne('[]'))),
+          VarSet.of('x', Literal.of(new FabricInt(7n)))
+        ], null), null, null, true),
+        [
+          FunctionNode.of('set', [Arg.of('v', 'required')],
+            Block.of([VarSet.of('x', VarRef.of('v'))], null),
+            null, null, true),
+          FunctionNode.of('get', [], VarRef.of('x'))
+        ],
+        [], null, false, null, { staticConstructor: emptyStatic },
+        VarRef.of('Object'));
+
+      const vat      = new Vat(ImportSources.CORE);
+      const checked  = FlanAst.programFromValue(Program.of([], Block.of([],
+        VarRef.of('D'), null, null, [], [directCls])));
+      const clsValue = /** @type {*} */ (vat.prepareProgram(checked)
+        .evaluateElseNull(vat.globalEnvironment));
+      const directRes = vat.prepareExpression(FlanParser.parseBlock(
+        'const o = new D()\n'
+        + 'const a = o.get()\n'
+        + 'o.set(12)\n'
+        + 'const b = o.get()\n'
+        + 'const bad = try { => o.set("no") } catch (e) { => e.problem.tag }\n'
+        + '=> [a, b, bad, o.get()]'
+      )).evaluate(vat.globalEnvironment.with('D', clsValue));
+
+      expect(Fval1Stringifier.stringify(directRes, Fval1Stringifier.COMPACT))
+        .toBe('[7,12,@core.problem.NotAccepted@1,12]');
+
+      // Adversarial hand-written AST: constructor arg binds `x` before `a`'s
+      // initializer tries to reassign `x` before `x`'s type is evaluated.
+      const badAst = Program.of([], Block.of([], VarRef.of('Bad'), null, null,
+        [], [
+          Class.of('Bad',
+            [
+              ClassVar.of('a'),
+              ClassVar.of('x', { mutable: true, type: VarRef.of('Int') })
+            ],
+            FunctionNode.of(null, [Arg.of('arg', 'required')], Block.of([
+              VarSet.of('x', VarRef.of('arg')),
+              VarSet.of('a', Block.of([
+                VarSet.of('x', Literal.of(new FabricInt(99n)))
+              ], Literal.of(new FabricInt(1n))))
+            ], Block.of([
+              SuperConstruct.of(Literal.of(Fval1Parser.parseOne('[]')))
+            ], null), null, null, [], [], true),
+            null, null, true),
+            [FunctionNode.of('get', [], VarRef.of('a'))],
+            [], null, false, null, { staticConstructor: emptyStatic },
+            VarRef.of('Object'))
+        ]));
+
+      expect(() => FlanAst.programFromValue(badAst)).toThrow(FlanAstError);
+    });
+});

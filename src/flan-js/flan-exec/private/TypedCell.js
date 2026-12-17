@@ -14,12 +14,23 @@ import { TypeCheck } from '#p/TypeCheck';
  * store. Direct unchecked writes via {@link #value} are rejected so the cell
  * enforces its own invariant.
  *
+ * A typed `let` class member (instance or static) starts as a deferred cell
+ * ({@link TypedCell.deferred}) whose predicate is `null` until its declaration
+ * runs in text order -- keeping "predicate not yet set" distinct from whether
+ * the member was declared optional (`#opt`). Any {@link #setChecked} call
+ * before the predicate is set fails as an internal error; a constructor
+ * argument bound before the initializer phase uses {@link #bindPendingArg} and
+ * is checked when {@link #initPredicate} sets the predicate.
+ *
  * Kept separate from {@link import('#p/Cell').Cell} so untyped cells stay
  * monomorphic and typed reads/writes touch `#value` directly with no `super`
  * accessor dispatch.
  */
 export class TypedCell {
-  /** @type {BaseFabricValue} The evaluated type predicate. */
+  /**
+   * @type {?BaseFabricValue} The evaluated type predicate, or `null` on a
+   * deferred class member cell before its declaration runs.
+   */
   #predicate;
 
   /** @type {?BaseFabricValue} The value, or `null` for `void`. */
@@ -30,7 +41,8 @@ export class TypedCell {
 
   /**
    * Constructs an instance, checking any non-`void` initial value against
-   * `predicate` before storing it.
+   * `predicate` before storing it. For a deferred class member cell, use
+   * {@link TypedCell.deferred}.
    *
    * @param {BaseFabricValue} predicate The evaluated type predicate.
    * @param {?BaseFabricValue} value The initial value, or `null` for `void`,
@@ -41,6 +53,13 @@ export class TypedCell {
    *   initial value, or `null` (the default) for none.
    */
   constructor(predicate, value, opt = false, span = null) {
+    if (/** @type {*} */ (predicate) === TypedCell.#DEFERRED) {
+      this.#predicate = null;
+      this.#opt       = opt;
+      this.#value     = null;
+      return;
+    }
+
     BaseFabricValue.mustBeValue(predicate);
 
     if (value === null) {
@@ -57,6 +76,10 @@ export class TypedCell {
     this.#value     = value;
   }
 
+  //
+  // Instance members
+  //
+
   /**
    * @returns {boolean} Whether the cell may hold `void` (whether its variable
    * was declared `let ?<name>`).
@@ -65,7 +88,10 @@ export class TypedCell {
     return this.#opt;
   }
 
-  /** @returns {BaseFabricValue} The evaluated type predicate. */
+  /**
+   * @returns {?BaseFabricValue} The evaluated type predicate, or `null` on a
+   * deferred member cell whose predicate has not been set yet.
+   */
   get predicate() {
     return this.#predicate;
   }
@@ -87,6 +113,87 @@ export class TypedCell {
   }
 
   /**
+   * Stores a constructor argument's value on a deferred member cell before its
+   * declaration runs and sets its predicate. The stored value is checked as
+   * soon as {@link #initPredicate} runs at the member's declaration position.
+   *
+   * @param {?BaseFabricValue} value The constructor argument's value, or
+   *   `null` for `void` (allowed only when this cell is optional).
+   */
+  bindPendingArg(value) {
+    if (this.#predicate !== null) {
+      throw FlanInternalError.unexpectedState(
+        'cannot bind pending argument on a `TypedCell` whose predicate is '
+        + 'already set');
+    }
+
+    if (value === null) {
+      if (!this.#opt) {
+        throw FlanArgError.mustBe('value', 'a value');
+      }
+    } else {
+      BaseFabricValue.mustBeValue(value);
+    }
+
+    this.#value = value;
+  }
+
+  /**
+   * Sets the predicate on a deferred member cell, checking any non-`void`
+   * pending constructor argument value already stored in it at `span`.
+   *
+   * @param {BaseFabricValue} predicate The evaluated type predicate.
+   * @param {?FlanSpan} [span] The span to locate any check error on a pending
+   *   constructor argument, or `null` (the default) for none.
+   */
+  initPredicate(predicate, span = null) {
+    if (this.#predicate !== null) {
+      throw FlanInternalError.unexpectedState(
+        'predicate already set on `TypedCell`');
+    }
+
+    BaseFabricValue.mustBeValue(predicate);
+
+    if (this.#value !== null) {
+      TypeCheck.check(predicate, this.#value, span);
+    }
+
+    this.#predicate = predicate;
+  }
+
+  /**
+   * Sets the predicate and initial value on a deferred member cell (for a
+   * typed `let` member with an initializer), checking any non-`void` value
+   * against `predicate` at `span` before updating the cell.
+   *
+   * @param {BaseFabricValue} predicate The evaluated type predicate.
+   * @param {?BaseFabricValue} value The initial value, or `null` for `void`
+   *   (allowed only when this cell is optional).
+   * @param {?FlanSpan} [span] The span to locate any check error, or `null`
+   *   (the default) for none.
+   */
+  initWithValue(predicate, value, span = null) {
+    if (this.#predicate !== null) {
+      throw FlanInternalError.unexpectedState(
+        'predicate already set on `TypedCell`');
+    }
+
+    BaseFabricValue.mustBeValue(predicate);
+
+    if (value === null) {
+      if (!this.#opt) {
+        throw FlanArgError.mustBe('value', 'a value');
+      }
+    } else {
+      BaseFabricValue.mustBeValue(value);
+      TypeCheck.check(predicate, value, span);
+    }
+
+    this.#predicate = predicate;
+    this.#value     = value;
+  }
+
+  /**
    * Checks any non-`void` value against the cell's type predicate and stores
    * it in the cell. If the check fails, the error is located at `span` and the
    * cell keeps its previous value.
@@ -97,6 +204,11 @@ export class TypedCell {
    *   the call site for `assertAccepts`.
    */
   setChecked(value, span) {
+    if (this.#predicate === null) {
+      throw FlanInternalError.unexpectedState(
+        'cannot write to a `TypedCell` before its predicate is set');
+    }
+
     if (value === null) {
       if (!this.#opt) {
         throw FlanArgError.mustBe('value', 'a value');
@@ -107,6 +219,26 @@ export class TypedCell {
     }
 
     this.#value = value;
+  }
+
+  //
+  // Static members
+  //
+
+  /** @type {symbol} Private sentinel for {@link TypedCell.deferred}. */
+  static #DEFERRED = Symbol('deferred');
+
+  /**
+   * Makes a deferred typed cell for a typed `let` class member (instance or
+   * static), whose predicate is unset (`null`) until its declaration runs in
+   * text order while preserving whether the member was declared optional.
+   *
+   * @param {boolean} [opt] Whether the member was declared `let ?<name>`
+   *   (`false` by default).
+   * @returns {TypedCell} The deferred cell.
+   */
+  static deferred(opt = false) {
+    return new TypedCell(/** @type {*} */ (TypedCell.#DEFERRED), null, opt);
   }
 
   static {

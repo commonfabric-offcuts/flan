@@ -320,21 +320,11 @@ module.exports = grammar({
     field_declaration: $ => seq(
       optional('unused'),
       optional('static'),
-      choice(
-        seq(
-          field('kind', 'const'),
-          optional(field('optional', $.optional_marker)),
-          field('name', $._name),
-          optional(field('type', $.type_annotation)),
-          optional(seq('=', field('value', $._expression))),
-        ),
-        seq(
-          field('kind', 'let'),
-          optional(field('optional', $.optional_marker)),
-          field('name', $._name),
-          optional(seq('=', field('value', $._expression))),
-        ),
-      ),
+      field('kind', choice('const', 'let')),
+      optional(field('optional', $.optional_marker)),
+      field('name', $._name),
+      optional(field('type', $.type_annotation)),
+      optional(seq('=', field('value', $._expression))),
       $._semicolon,
     ),
 

@@ -239,16 +239,7 @@ describe('`const` type annotations', () => {
     }
   });
 
-  test('rejects `let` class member variables, `:: void`, reserved words, and line breaks', () => {
-    for (const src of [
-      'class C { let x :: Int = 1 }\n=> C',
-      'class C { static let ?x :: Int }\n=> C'
-    ]) {
-      expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
-      expect(() => FlanParser.parseProgram(src, 'p'))
-        .toThrow('Cannot put a type on a class variable yet.');
-    }
-
+  test('rejects `:: void`, reserved words, and line breaks', () => {
     for (const src of [
       'const x :: void = 1\n=> x',
       'const ?x :: void = void\n=> x?'

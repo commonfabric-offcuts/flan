@@ -7,6 +7,8 @@ import { Class } from '@this/flan-ast';
 import { Cell } from '#p/Cell';
 import { ExecFrame } from '#p/ExecFrame';
 import { FuncsExec } from '#p/FuncsExec';
+import { SuperConstruction } from '#p/SuperConstruction';
+import { TypedCell } from '#p/TypedCell';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
@@ -33,7 +35,7 @@ import { FuncsExec } from '#p/FuncsExec';
  * compile-time constant types.
  */
 /**
- * @typedef {{ cls: FabricUserClass, slots: ReadonlyMap<string, Cell>,
+ * @typedef {{ cls: FabricUserClass, slots: ReadonlyMap<string, Cell|TypedCell>,
  *   methods: ReadonlyMap<string, FabricFunction>,
  *   run: (args: Array<BaseFabricValue>,
  *     keywords: ReadonlyMap<string, BaseFabricValue>) => void,
@@ -44,7 +46,7 @@ import { FuncsExec } from '#p/FuncsExec';
  * once the object is made, that its instance variables are assigned.
  */
 /**
- * @typedef {{ cls: FabricUserClass, slots: ReadonlyMap<string, Cell>,
+ * @typedef {{ cls: FabricUserClass, slots: ReadonlyMap<string, Cell|TypedCell>,
  *   helpers: ReadonlyMap<string, FabricFunction|Cell>,
  *   methods: ReadonlyMap<string, FabricFunction>,
  *   run: ?(() => void) }} StaticLevel
@@ -57,11 +59,12 @@ import { FuncsExec } from '#p/FuncsExec';
  */
 /**
  * @typedef {{ name: string, slot: number, opt: boolean,
- *   memberClass?: boolean }} VarExec
+ *   memberClass?: boolean, typed?: boolean }} VarExec
  * An instance or static variable, translated: its name, its local slot index
- * in its level frame, whether it may hold `void`, and whether it is a member
+ * in its level frame, whether it may hold `void`, whether it is a member
  * class's slot (which the constructor assigns the class it makes; it is no
- * part of the object's state).
+ * part of the object's state), and whether it is a typed `let` member (whose
+ * slot is a deferred {@link TypedCell}).
  */
 /**
  * @typedef {{ inits: ReadonlyArray<VarSetExec>,
@@ -669,7 +672,7 @@ export class ClassExec {
    * @returns {StaticLevel} The part.
    */
   #makeStaticLevel(cls, captures, classTypes, iotaFactory, receiver) {
-    /** @type {Map<string, Cell>} */
+    /** @type {Map<string, Cell|TypedCell>} */
     const slots   = new Map();
     /** @type {Map<string, *>} */
     const helpers = new Map();
@@ -697,8 +700,9 @@ export class ClassExec {
 
     for (const v of this.#staticVars) {
       // A static member class's slot is bound, and found as the static
-      // helpers are, but is no part of the class's state.
-      const slot = new Cell(null, true);
+      // helpers are, but is no part of the class's state. A typed `let`
+      // static variable gets a deferred `TypedCell`.
+      const slot = v.typed ? TypedCell.deferred(v.opt) : new Cell(null, true);
 
       (v.memberClass ? helpers : slots).set(v.name, slot);
       locals[v.slot] = slot;
@@ -831,7 +835,7 @@ export class ClassExec {
    * @returns {Level} The part.
    */
   #makeLevel(cls, captures, classTypes, iotaFactory, obj) {
-    /** @type {Map<string, Cell>} */
+    /** @type {Map<string, Cell|TypedCell>} */
     const slots  = new Map();
     const locals = new Array(this.#instanceFrameSize);
     const frame  = new ExecFrame(locals, captures, iotaFactory);
@@ -848,10 +852,12 @@ export class ClassExec {
     }
 
     for (const v of this.#vars) {
-      // Each slot may hold `void` until assigned; the parser's checks keep
-      // a slot that may not from being read or left so. A member class's
-      // slot is bound, but is no part of the object's state.
-      const slot = new Cell(null, true);
+      // Each untyped slot may hold `void` until assigned; the parser's checks
+      // keep a slot that may not from being read or left so. A typed `let`
+      // member gets a deferred `TypedCell` whose predicate is set when its
+      // declaration runs. A member class's slot is bound, but is no part of
+      // the object's state.
+      const slot = v.typed ? TypedCell.deferred(v.opt) : new Cell(null, true);
 
       if (!v.memberClass) {
         slots.set(v.name, slot);
@@ -910,16 +916,16 @@ export class ClassExec {
         init.execute(frame);
       }
 
-      ClassExec.superConstruct(obj, superclass, args, keywords);
+      SuperConstruction.superConstruct(obj, superclass, args, keywords);
       return;
     }
 
     // It takes no arguments, as `super()` gives none.
     if (keywords.size !== 0) {
-      throw FlanRuntimeError.methodNoKeyword(ClassExec.NEW_METHOD,
+      throw FlanRuntimeError.methodNoKeyword(SuperConstruction.NEW_METHOD,
         /** @type {string} */ (keywords.keys().next().value));
     } else if (args.length !== 0) {
-      throw FlanRuntimeError.methodArgCount(ClassExec.NEW_METHOD, 0,
+      throw FlanRuntimeError.methodArgCount(SuperConstruction.NEW_METHOD, 0,
         args.length);
     }
 
@@ -928,7 +934,8 @@ export class ClassExec {
     }
 
     try {
-      ClassExec.superConstruct(obj, superclass, [], ClassExec.#NO_KEYWORDS);
+      SuperConstruction.superConstruct(obj, superclass, [],
+        ClassExec.#NO_KEYWORDS);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, simple.superSpan);
     }
@@ -942,7 +949,7 @@ export class ClassExec {
    * Checks that a part of an object has each instance variable assigned,
    * once the object is made.
    *
-   * @param {ReadonlyMap<string, Cell>} slots The part's slots.
+   * @param {ReadonlyMap<string, Cell|TypedCell>} slots The part's slots.
    */
   #checkLevel(slots) {
     for (const v of this.#vars) {
@@ -950,7 +957,7 @@ export class ClassExec {
         continue;
       }
 
-      const slot = /** @type {Cell} */ (slots.get(v.name));
+      const slot = /** @type {Cell|TypedCell} */ (slots.get(v.name));
 
       if (!v.opt && (slot.value === null)) {
         // The parser's checks guarantee every slot is assigned.
@@ -996,12 +1003,12 @@ export class ClassExec {
         this.#makeLevel(cls, captures, classTypes, iotaFactory, obj)));
     const own    = /** @type {Level} */ (levels.get(cls));
 
-    ClassExec.#constructing.set(obj, levels);
+    SuperConstruction.begin(obj, levels);
 
     try {
       own.run(args, keywords);
     } finally {
-      ClassExec.#constructing.delete(obj);
+      SuperConstruction.end(obj);
     }
 
     for (const level of levels.values()) {
@@ -1016,57 +1023,8 @@ export class ClassExec {
   // Static members
   //
 
-  /**
-   * @type {string} The method `new` calls, as `super(<args>)` does (see
-   * {@link #superConstruct}).
-   */
-  static NEW_METHOD = 'op new';
-
-  /**
-   * @type {WeakMap<FabricUserObject, ReadonlyMap<FabricUserClass, Level>>}
-   * The parts of the objects being made, by object, while their
-   * construction runs, for `super(<args>)` to run a superclass's part's.
-   */
-  static #constructing = new WeakMap();
-
   /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
   static #NO_KEYWORDS = new Map();
-
-  /**
-   * Runs a superclass's construction on an object being made, as
-   * `super(<args>)` in a class's constructor does.
-   *
-   * @param {FabricUserObject} obj The object.
-   * @param {FabricClass} superclass The superclass.
-   * @param {Array<BaseFabricValue>} args The arguments.
-   * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
-   *   arguments.
-   * @returns {null} Nothing: `void`.
-   */
-  static superConstruct(obj, superclass, args, keywords) {
-    if (!(superclass instanceof FabricUserClass)) {
-      if (keywords.size !== 0) {
-        throw FlanRuntimeError.methodNoKeyword(ClassExec.NEW_METHOD,
-          /** @type {string} */ (keywords.keys().next().value));
-      } else if (args.length !== 0) {
-        throw FlanRuntimeError.methodArgCount(ClassExec.NEW_METHOD, 0,
-          args.length);
-      }
-
-      return null;
-    }
-
-    const level = ClassExec.#constructing.get(obj)?.get(superclass);
-
-    if (level === undefined) {
-      // The parser's checks guarantee `super(<args>)` is called only by a
-      // constructor, as the object is made.
-      throw FlanInternalError.unexpectedState('no construction under way');
-    }
-
-    level.run(args, keywords);
-    return null;
-  }
 
   /**
    * Makes an object's parts and methods, and gives them to it: a part of
