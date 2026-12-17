@@ -5,7 +5,8 @@ General utilities with no knowledge of `FabricValue`s: base64url and hex
 coding of bytes, minimal two's-complement coding of `bigint`s, tag syntax
 (over `@this/text-syntax`'s identifier syntax), string escaping (over its
 escapes, a slice at a time), code point string comparison, strict UTF-8
-(`Utf8`, and `Utf8Decoder` for input in chunks), and the limits this
+(`Utf8`, and `Utf8Decoder` for input in chunks), line and column counting over
+text (`LineTally`), and the limits this
 implementation sets on the formats it reads (`FormatLimits`). Where the host
 has `TextDecoder`, `Utf8Decoder` decodes with it, in its `fatal` mode, and
 runs its own scan only to locate a problem; without it, the scan does

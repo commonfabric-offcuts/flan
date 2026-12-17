@@ -82,6 +82,14 @@ export class BaseJsonParser {
   }
 
   /**
+   * @returns {number} The earliest position this parser can still rewind to,
+   * in UTF-16 code units from the text's start.
+   */
+  get rewindFloor() {
+    return this.#stream.rewindFloor;
+  }
+
+  /**
    * Parses the whole text as a series of zero or more values, one after
    * another with the grammar's whitespace (and comments, if it has them)
    * between, yielding each as it is parsed. The iterator throws a syntax

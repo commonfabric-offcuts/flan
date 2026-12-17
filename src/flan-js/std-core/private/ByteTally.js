@@ -1,3 +1,5 @@
+import { LineTally } from '@this/util';
+
 /**
  * A running count of lines and columns over bytes, for an input stream's
  * locations: the count a syntax error's location makes of text (see the
@@ -6,25 +8,29 @@
  * (`0x0a`) or of a carriage return (`0x0d`), or the pair of them (counted
  * once, even when two reads split it); a column is any byte but a UTF-8
  * continuation byte (`0x80` through `0xbf`), so a character counts once in
- * well-formed UTF-8. An instance is mutable, and is fed the bytes in order, in
- * pieces of any size.
+ * well-formed UTF-8. An instance is mutable, and is fed raw bytes
+ * ({@link #add}) or already-decoded well-formed UTF-16 text
+ * ({@link #addText}), in order, in pieces of any size.
  */
 export class ByteTally {
-  /** @type {number} The 1-based line just past the bytes so far. */
+  /** @type {number} The 1-based line just past the input so far. */
   #line = 1;
 
-  /** @type {number} The 1-based column just past the bytes so far. */
+  /** @type {number} The 1-based column just past the input so far. */
   #column = 1;
 
-  /** @type {boolean} Whether the last byte was a carriage return. */
+  /**
+   * @type {boolean} Whether the last byte or character was a carriage return.
+   */
   #afterCR = false;
 
   // @defaultConstructor
 
   /**
    * @returns {{ line: number, column: number, afterCR: boolean }} The point
-   * just past the bytes so far, as a parser's `origin` read option takes it:
-   * the line and column, and whether the last byte was a carriage return.
+   * just past the input so far, as a parser's `origin` read option takes it:
+   * the line and column, and whether the last byte or character was a carriage
+   * return.
    */
   get origin() {
     return { line: this.#line, column: this.#column, afterCR: this.#afterCR };
@@ -88,6 +94,21 @@ export class ByteTally {
     this.#afterCR = (view[length - 1] === 0x0d);
   }
 
+  /**
+   * Counts well-formed UTF-16 text whose bytes were well-formed UTF-8, as
+   * {@link #add} would count those bytes, delegating to {@link LineTally}.
+   *
+   * @param {string} text The text, well-formed UTF-16 (every surrogate is part
+   *   of a pair).
+   */
+  addText(text) {
+    const tally = LineTally.startingAt(this.origin);
+
+    tally.add(text);
+    this.#line    = tally.line;
+    this.#column  = tally.column;
+    this.#afterCR = tally.afterCR;
+  }
 
   /**
    * Makes a copy, to count on from here without disturbing this one.

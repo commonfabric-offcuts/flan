@@ -26,8 +26,9 @@ import { ByteTally } from '#p/ByteTally';
  * syntax error from the given `origin` option. {@link
  * FabricInputStream#readNext} also makes an instance, `new parser(source,
  * path, options)` over text given in chunks, whose `parseNext()` parses
- * the next value of the series, again and again, and whose
- * `consumedLength` says how much of the text it has consumed so far.
+ * the next value of the series, again and again, whose `consumedLength`
+ * says how much of the text it has consumed so far, and whose `rewindFloor`
+ * says the earliest position it can still rewind to.
  */
 
 /**
@@ -39,16 +40,18 @@ import { ByteTally } from '#p/ByteTally';
  */
 
 /**
- * @typedef {{ parser: StreamParser, reader: *, chunks: Array<SeriesChunk>,
- * chars: number, bytes: number, at: number }} Series
+ * @typedef {{ parser: ?StreamParser, reader: *, chunks: Array<SeriesChunk>,
+ * chars: number, bytes: number, at: number, originBytes: number }} Series
  * The state of consecutive value reads of a series with one parser, which
  * share one parser instance over one run of text (see
  * {@link FabricInputStream#readNext}): the parser class; its instance;
- * the chunks of text given it which reach past what it has consumed; how
- * much text it has consumed, in UTF-16 code units, and the bytes that took,
- * from the series' start; and where in the input as a whole the last of its
- * reads left off, which is where the next one must start for the series to
- * go on.
+ * the chunks of text given it which reach past what the stream has taken;
+ * how much text the stream has taken from the series' start so far, in UTF-16
+ * code units, and the bytes that took (including chunks released mid-value
+ * while a parse is in progress); where in the input as a whole the last
+ * completed read left off, which is where the next one must start for the
+ * series to go on; and where in the input as a whole the series started, in
+ * bytes.
  */
 
 /**
@@ -85,17 +88,21 @@ import { ByteTally } from '#p/ByteTally';
  * and {@link #readRestText}, which no program reaches.
  *
  * The stream reads from its source in blocks and keeps what it has read but
- * not yet handed out, so that every read starts where the last one stopped,
- * whichever method made it. A value read decodes the text of a value from
- * those bytes, a piece at a time as its parser peeks ahead, and takes the
- * bytes of what the parser consumed (the text before the value which the
- * format skips, and the value), counted from the length of that text as
- * UTF-8; the rest, which the parser peeked at, is left for the next read.
+ * not yet handed out, so that every read starts where the last successful one
+ * stopped, whichever method made it. A value read decodes the text of a value
+ * from those bytes, a piece at a time as its parser pulls ahead, releasing
+ * chunks whose text lies before the parser's `rewindFloor` as the parse goes
+ * so the buffer stays bounded during a large value. On success, the read has
+ * taken only the bytes of what the parser consumed (the text before the value
+ * which the format skips, and the value), counted from the length of that
+ * text as UTF-8, leaving the rest for the next read; on a syntax error, how
+ * much of the input it took is unspecified.
  *
- * The stream counts lines and columns over the bytes taken by every read,
- * so that a syntax error in a value read is located in the input as a whole
- * (see {@link ByteTally}). It counts lazily: bytes when they are let go of,
- * or when a value read starts, and not at every read.
+ * The stream counts lines and columns over the input taken by every read, so
+ * that a syntax error in a value read is located in the input as a whole (see
+ * {@link ByteTally}). Chunks released from a value read are tallied from
+ * their already-decoded text as they are dropped, and other bytes are counted
+ * lazily when the buffer lets go of them or when a value read starts.
  */
 export class FabricInputStream extends FabricObject {
   /** @type {ByteSource} Where the bytes come from. */
@@ -214,9 +221,11 @@ export class FabricInputStream extends FabricObject {
 
   /**
    * Reads the next value of a series in a value format, for a data format's
-   * `read`: the text the format skips before a value (whitespace, and
-   * comments where it has them) and the value, and nothing after it. This
-   * is part of the internal reading interface, not a model method.
+   * `read`: on success, takes the text the format skips before a value
+   * (whitespace, and comments where it has them) and the value, and nothing
+   * after it. On a syntax error (including invalid UTF-8), how much of the
+   * input was taken is unspecified, so what a later read gives is unspecified
+   * too. This is part of the internal reading interface, not a model method.
    *
    * @param {StreamParser} parser The format's parser.
    * @returns {?BaseFabricValue} The value, or `null` (`void`) if the input
@@ -237,10 +246,11 @@ export class FabricInputStream extends FabricObject {
     if ((series === null) || (series.parser !== parser)
         || (series.at !== this.#position)) {
       this.#settle();
-      series        = FabricInputStream.#newSeries(parser);
+      series        = this.#newSeries(parser);
       series.reader = new (/** @type {*} */ (parser))(
-        this.#textChunks(series), this.name, { origin: this.#tally.origin });
-      this.#series = series;
+        this.#textChunks(series, false), this.name,
+        { origin: this.#tally.origin });
+      this.#series  = series;
     }
 
     let value;
@@ -259,7 +269,7 @@ export class FabricInputStream extends FabricObject {
     series.chars = chars;
     series.bytes = bytes;
     series.at    = this.#position;
-    FabricInputStream.#dropConsumed(series);
+    this.#dropConsumed(series);
 
     return value;
   }
@@ -314,9 +324,12 @@ export class FabricInputStream extends FabricObject {
   /**
    * Reads the whole rest of the input as exactly one value in a value
    * format, for a data format's `read` (as `fvi`'s `whole-file` variant
-   * reads a whole input): none, or a second one, is an error. The input is
-   * then at its end. This is part of the internal reading interface, not a
-   * model method.
+   * reads a whole input): none, or a second one, is an error. Reads and
+   * parses incrementally as input arrives, so a syntax error may be reported
+   * before the end of the input (and before a later read error); on success
+   * the input is at its end, and on a syntax error how much of the input was
+   * taken is unspecified. This is part of the internal reading interface, not
+   * a model method.
    *
    * @param {StreamParser} parser The format's parser.
    * @returns {BaseFabricValue} The value.
@@ -327,17 +340,14 @@ export class FabricInputStream extends FabricObject {
    */
   readWhole(parser) {
     this.#checkOpen();
-    this.#fillAll();
-
-    const rest = this.#available;
-
     this.#settle();
 
-    const value = parser.parseOne(
-      this.#textChunks(FabricInputStream.#newSeries()), this.name,
+    const series = this.#newSeries();
+    const value  = parser.parseOne(
+      this.#textChunks(series, true), this.name,
       { origin: this.#tally.origin });
 
-    this.#consume(rest);
+    this.#consume(this.#available);
 
     return value;
   }
@@ -440,6 +450,16 @@ export class FabricInputStream extends FabricObject {
     return this.#take(Math.min(limit, this.#available));
   }
 
+  /**
+   * Gets the capacity of the stream's byte buffer, in bytes. For unit tests,
+   * which check that the buffer stays bounded while reading a large value.
+   *
+   * @returns {number} The buffer's length, in bytes.
+   */
+  _testing_bufferLength() {
+    return this.#buffer.length;
+  }
+
   /** @returns {number} How many bytes are read and not yet handed out. */
   get #available() {
     return this.#end - this.#start;
@@ -523,6 +543,43 @@ export class FabricInputStream extends FabricObject {
     }
 
     return pieces.join('');
+  }
+
+  /**
+   * Lets a series go of the chunks wholly before what its reads have taken,
+   * tallying each dropped chunk from its already-decoded text when the
+   * stream's tally has not yet passed it.
+   *
+   * @param {Series} series The series.
+   */
+  #dropConsumed(series) {
+    const chunks = series.chunks;
+    let   count  = 0;
+
+    while ((count < chunks.length)
+        && ((chunks[count].charStart + chunks[count].text.length)
+          <= series.chars)) {
+      const chunk      = chunks[count];
+      const chunkStart = series.originBytes + chunk.byteStart;
+      const chunkEnd   = series.originBytes + chunk.byteEnd;
+      const counted    = this.#discarded + this.#counted;
+
+      if (counted === chunkStart) {
+        this.#tally.addText(chunk.text);
+        this.#counted = chunkEnd - this.#discarded;
+      } else if (counted < chunkEnd) {
+        const end = chunkEnd - this.#discarded;
+
+        this.#tally.add(this.#buffer, this.#counted, end);
+        this.#counted = end;
+      }
+
+      count++;
+    }
+
+    if (count !== 0) {
+      chunks.splice(0, count);
+    }
   }
 
   /**
@@ -723,6 +780,59 @@ export class FabricInputStream extends FabricObject {
   }
 
   /**
+   * Makes a series, starting at the first byte not yet handed out (see
+   * {@link #textChunks}), its reader not yet made.
+   *
+   * @param {?StreamParser} [parser] The parser, or `null` (the default) for
+   *   a read which reads text once, and is no series.
+   * @returns {Series} The series.
+   */
+  #newSeries(parser = null) {
+    const at = this.#position;
+
+    return {
+      parser, reader: null, chunks: [], chars: 0, bytes: 0, at,
+      originBytes: at
+    };
+  }
+
+  /**
+   * Consumes, tallies, and drops the chunks of a series whose text lies before
+   * its parser's rewind floor, so that `#buffer` stays bounded while reading a
+   * large value.
+   *
+   * @param {Series} series The series.
+   * @param {number} floor The parser's rewind floor, in UTF-16 code units from
+   *   the series' start, or `Infinity` when every decoded chunk may be
+   *   released (as for {@link #readWhole}).
+   */
+  #releaseSeriesChunks(series, floor) {
+    const chunks = series.chunks;
+    let   last   = -1;
+
+    while (((last + 1) < chunks.length)
+        && ((chunks[last + 1].charStart + chunks[last + 1].text.length)
+          <= floor)) {
+      last++;
+    }
+
+    if (last < 0) {
+      return;
+    }
+
+    const chunk = chunks[last];
+    const delta = chunk.byteEnd - series.bytes;
+
+    if (delta > 0) {
+      this.#consume(delta);
+      series.bytes = chunk.byteEnd;
+    }
+
+    series.chars = chunk.charStart + chunk.text.length;
+    this.#dropConsumed(series);
+  }
+
+  /**
    * Counts the bytes handed out since the last count.
    */
   #settle() {
@@ -756,17 +866,29 @@ export class FabricInputStream extends FabricObject {
    *
    * @param {Series} series The series the chunks are for, where each chunk
    *   given out is recorded, for {@link #bytesThrough}.
+   * @param {boolean} releaseAll Whether every decoded chunk may be released
+   *   as soon as the parser asks for the next (as for {@link #readWhole}),
+   *   rather than only chunks before the parser's `rewindFloor`.
    * @yields {string} Each chunk, not empty.
    */
-  *#textChunks(series) {
+  *#textChunks(series, releaseAll) {
     const decoder = new Utf8Decoder(this.name);
     let   fed     = 0;
     let   chars   = 0;
     let   piece   = FabricInputStream.#FIRST_PIECE_SIZE;
 
     for (;;) {
+      // Release chunks the parser has already moved past before pulling more
+      // bytes, so `#buffer` stays bounded during a large value.
+      if (series.chunks.length !== 0) {
+        const floor = releaseAll ? Infinity : series.reader.rewindFloor;
+
+        this.#releaseSeriesChunks(series, floor);
+      }
+
       // The bytes fed, counting from the first byte not yet handed out:
-      // the series' reads have taken some of those it was fed.
+      // the series' reads (and mid-value releases) have taken some of those
+      // it was fed.
       const at = fed - series.bytes;
 
       if ((at === this.#available) && !this.#fill(at + 1)) {
@@ -912,41 +1034,6 @@ export class FabricInputStream extends FabricObject {
     }
 
     return bytes;
-  }
-
-  /**
-   * Lets a series go of the chunks wholly before what its reads have taken.
-   *
-   * @param {Series} series The series.
-   */
-  static #dropConsumed(series) {
-    const chunks = series.chunks;
-    let   count  = 0;
-
-    while ((count < chunks.length)
-        && ((chunks[count].charStart + chunks[count].text.length)
-          <= series.chars)) {
-      count++;
-    }
-
-    if (count !== 0) {
-      chunks.splice(0, count);
-    }
-  }
-
-  /**
-   * Makes a series, from the first byte not yet handed out (see
-   * {@link #textChunks}), its reader not yet made.
-   *
-   * @param {?StreamParser} [parser] The parser, or `null` (the default) for
-   *   a read which reads text once, and is no series.
-   * @returns {Series} The series.
-   */
-  static #newSeries(parser = null) {
-    return {
-      parser: /** @type {*} */ (parser), reader: null, chunks: [], chars: 0,
-      bytes: 0, at: 0
-    };
   }
 
   /**

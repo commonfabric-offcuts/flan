@@ -218,15 +218,20 @@ $ printf '[1, 2] "x"\nrest' | flan --eval 'import { fval1 } from core:dataFormat
 
 ### Mixing reads
 
-A value read (a [data format](./data-formats.md)'s `read`) takes only the
-bytes of the text it consumed: for a value format, the whitespace and
-comments before the value, and the value, and nothing after it; for `string`, the string's text and its separator or
+A value read (a [data format](./data-formats.md)'s `read`) that succeeds takes
+only the bytes of the text it consumed: for a value format, the whitespace and
+comments before the value, and the value, and nothing after it; for `string`,
+the string's text and its separator or
 terminator. The bytes after those are left for the next read of any kind,
 and need not be text. To see where a value ends, a value format may look at
 the character after it (as at the `\n` after a number), which must then be
 there to look at, or the input must end; it is not taken. A newline after a
 value is left for the next read: a value read skips it as whitespace, and a
 byte read gives it.
+
+When a value read fails with a [syntax error](../flan/errors.md#syntax-errors)
+(an invalid UTF-8 byte sequence included), how much of the input it took is
+unspecified, so what a later read of the stream gives is unspecified as well.
 
 The location of a syntax error counts lines and columns over all the bytes
 taken before it, by reads of either kind, as the [errors

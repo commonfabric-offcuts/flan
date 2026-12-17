@@ -224,16 +224,18 @@ export class Utf8Decoder {
    *   half of a pair).
    */
   #countThrough(text) {
-    let newlines = 0;
+    let newlines    = 0;
+    let lastNewline = -1;
 
     for (let at = text.indexOf('\n'); at >= 0; at = text.indexOf('\n', at + 1)) {
       newlines++;
+      lastNewline = at;
     }
 
     // The code points after the last newline: the code units, less one for
     // each pair, found by its high half.
     const highs     = Utf8Decoder.#HIGH_SURROGATE_REGEX;
-    const lineStart = text.lastIndexOf('\n') + 1;
+    const lineStart = lastNewline + 1;
     let   columns   = text.length - lineStart;
 
     for (highs.lastIndex = lineStart; highs.test(text); columns--) {

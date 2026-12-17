@@ -59,6 +59,14 @@ export class Fvj1Parser {
   }
 
   /**
+   * @returns {number} The earliest position this parser can still rewind to,
+   * in UTF-16 code units from the text's start.
+   */
+  get rewindFloor() {
+    return this.#stream.rewindFloor;
+  }
+
+  /**
    * Parses the whole text as a series of zero or more encoded values,
    * yielding each as it is parsed. The iterator throws a syntax error at the
    * point where it finds one, after yielding all earlier values.

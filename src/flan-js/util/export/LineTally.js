@@ -25,6 +25,11 @@ export class LineTally {
   // Instance members
   //
 
+  /** @returns {boolean} Whether the last character was a carriage return. */
+  get afterCR() {
+    return this.#afterCR;
+  }
+
   /** @returns {number} The column just past the text so far. */
   get column() {
     return this.#column;
@@ -36,33 +41,33 @@ export class LineTally {
   }
 
   /**
-   * Counts part of a string. We find the line breaks with `indexOf()`, and
-   * count only the text after the last of them for its column, since a line
-   * break resets every column before it; of that, we look at only the text from
-   * its first surrogate on character by character.
+   * Counts a string. We find the line breaks with `indexOf()`, and count only
+   * the text after the last of them for its column, since a line break resets
+   * every column before it; of that, we look at only the text from its first
+   * surrogate on character by character.
    *
    * @param {string} text The string.
-   * @param {number} start Index of the first character to count.
-   * @param {number} end Index just past the last character to count.
    */
-  add(text, start, end) {
-    if (start >= end) {
+  add(text) {
+    const end = text.length;
+
+    if (end === 0) {
       return;
     }
 
     let line      = this.#line;
     let column    = this.#column;
     let afterHigh = this.#afterHighSurrogate;
-    let lineStart = start;
+    let lineStart = 0;
 
     // The newline of a CRLF pair is part of the line break already counted
     // at the carriage return, which ended the text counted before.
-    if (this.#afterCR && (text.charCodeAt(start) === 0x0a)) {
-      lineStart++;
+    if (this.#afterCR && (text.charCodeAt(0) === 0x0a)) {
+      lineStart = 1;
     }
 
-    let nextNewline = LineTally.#indexOf(text, '\n', lineStart, end);
-    let nextReturn  = LineTally.#indexOf(text, '\r', lineStart, end);
+    let nextNewline = LineTally.#indexOf(text, '\n', lineStart);
+    let nextReturn  = LineTally.#indexOf(text, '\r', lineStart);
 
     for (;;) {
       const at = Math.min(nextNewline, nextReturn);
@@ -85,29 +90,26 @@ export class LineTally {
       // the last one found, so that we search the text once for each kind of
       // break.
       if (nextNewline < lineStart) {
-        nextNewline = LineTally.#indexOf(text, '\n', lineStart, end);
+        nextNewline = LineTally.#indexOf(text, '\n', lineStart);
       }
 
       if (nextReturn < lineStart) {
-        nextReturn = LineTally.#indexOf(text, '\r', lineStart, end);
+        nextReturn = LineTally.#indexOf(text, '\r', lineStart);
       }
     }
 
     // Every character before the first surrogate is a column of its own, so we
     // look at only the text from there on character by character, and at none
-    // of a text with no surrogate at all. The search is of a slice, so that it
-    // stops at `end` (see `#indexOf()`).
+    // of a text with no surrogate at all.
     const regex = LineTally.#SURROGATE_REGEX;
 
-    regex.lastIndex = 0;
+    regex.lastIndex = lineStart;
 
-    const plain = regex.test(text.slice(lineStart, end))
-      ? (lineStart + regex.lastIndex - 1)
-      : end;
+    const plain = regex.test(text) ? (regex.lastIndex - 1) : end;
 
     if (plain > lineStart) {
-      column    += plain - lineStart;
-      afterHigh  = false;
+      column   += plain - lineStart;
+      afterHigh = false;
     }
 
     for (let i = plain; i < end; i++) {
@@ -173,22 +175,18 @@ export class LineTally {
   }
 
   /**
-   * Finds a character in part of a string. The search is of a slice, so that
-   * it stops at `end`: counting a short piece of a long text must not look at
-   * the rest of the text, or counting a text piece by piece would take time
-   * quadratic in its length.
+   * Finds a character in a string from `from` onward.
    *
    * @param {string} text The string.
    * @param {string} char The character.
    * @param {number} from The position to search from.
-   * @param {number} end The position to search up to, exclusive.
    * @returns {number} The index of the character, or `Infinity` if the
-   *   string has none from `from` up to `end`.
+   *   string has none from `from` onward.
    */
-  static #indexOf(text, char, from, end) {
-    const result = text.slice(from, end).indexOf(char);
+  static #indexOf(text, char, from) {
+    const result = text.indexOf(char, from);
 
-    return (result === -1) ? Infinity : (from + result);
+    return (result === -1) ? Infinity : result;
   }
 
   static {
