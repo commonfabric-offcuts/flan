@@ -86,7 +86,7 @@ script states exactly what it needs of them:
   `scripts/dev-render-png`).
 * The editor tooling's scripts
   (`src/editors/tree-sitter-flan/build-grammar.sh` and `check-repo-flan.sh`,
-  their `tree-sitter-fval1/` counterparts, and
+  their `tree-sitter-fval1/` and `tree-sitter-flan-case/` counterparts, and
   `src/editors/zed/prepare-dev-extension.sh`): Node, `npm`, the editor
   tooling's `npm` tree, and the Tree-sitter CLI; for the `check-repo-*.sh`
   scripts, which compile the parsers, the C compiler too (everything of

@@ -1,0 +1,19 @@
+{
+  "name": "tree-sitter-flan-case",
+  "version": "0.1.0",
+  "description": "Conformance case file grammar for tree-sitter",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/commonfabric-offcuts/flan",
+    "directory": "src/editors/tree-sitter-flan-case"
+  },
+  "tree-sitter": [
+    {
+      "scope": "source.flan-case",
+      "file-types": [],
+      "highlights": "queries/highlights.scm",
+      "injections": "queries/injections.scm"
+    }
+  ]
+}

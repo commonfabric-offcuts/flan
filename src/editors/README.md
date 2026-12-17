@@ -1,10 +1,11 @@
 Editor Support
 ==============
 
-Editor integrations for Flan and FVAL1. Every directory here follows the
-project's [build philosophy](../../docs/development/building.md#philosophy): the
-source tree holds only hand-written files, and everything generated, staged,
-tested, or installed into an editor lives under `out/`.
+Editor integrations for Flan, FVAL1, and the conformance suite's case files.
+Every directory here follows the project's
+[build philosophy](../../docs/development/building.md#philosophy): the source
+tree holds only hand-written files, and everything generated, staged, tested,
+or installed into an editor lives under `out/`.
 
 * [`tree-sitter-flan/`](./tree-sitter-flan/): Tree-sitter grammar, C external
   scanner, corpus and highlight tests, and queries (`highlights.scm`,
@@ -15,8 +16,13 @@ tested, or installed into an editor lives under `out/`.
   scanner, corpus and highlight tests, and queries (`highlights.scm`,
   `brackets.scm`, `indents.scm`, `overrides.scm`) for FVAL1 (`.fval`) value
   streams.
+* [`tree-sitter-flan-case/`](./tree-sitter-flan-case/): Tree-sitter grammar, C
+  external scanner, corpus tests, and queries (`highlights.scm`,
+  `injections.scm`, `brackets.scm`, `overrides.scm`) for the case files of the
+  conformance suite (`conformance/**/*.txt`), with Flan and FVAL1 injected into
+  the programs, option values, and file sections that hold them.
 * [`zed/`](./zed/): Zed language configurations and staging script for
-  installing both Flan and FVAL1 highlighting locally via "Install Dev
+  installing Flan, FVAL1, and case file highlighting locally via "Install Dev
   Extension".
 * `package.json` and `package-lock.json`: the tooling's one dependency, the
   Tree-sitter CLI (`tree-sitter`), declared and pinned as the project's other

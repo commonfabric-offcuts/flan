@@ -1,0 +1,8 @@
+// Zed's settings for this project. The case files of the conformance suite are
+// `.txt` files, selected by their path for the language of the dev extension
+// staged by `src/editors/zed/prepare-dev-extension.sh`.
+{
+  "file_types": {
+    "Flan Case File": ["**/conformance/**/*.txt"]
+  }
+}
