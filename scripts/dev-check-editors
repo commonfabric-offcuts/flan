@@ -1,0 +1,65 @@
+#!/bin/bash
+#
+# Checks the editor tooling's Tree-sitter grammars against the repository, so
+# that a change to the syntax of Flan or FVAL1 which leaves the grammars
+# behind fails. See "Editor tooling" in `docs/development/building.md`.
+#
+#     scripts/dev-check-editors [--unrestricted]
+#
+# Runs each grammar's own check, stopping at the first that fails:
+#
+# * `src/editors/tree-sitter-flan/check-repo-flan.sh`: builds the Flan
+#   grammar, runs its corpus and highlight tests, validates its queries, and
+#   parses the repository's `.flan` files.
+# * `src/editors/tree-sitter-fval1/check-repo-fval1.sh`: builds the FVAL1
+#   grammar, runs its corpus and highlight tests, validates its queries, and
+#   parses the FVAL1 inputs of the conformance suite.
+#
+# Needs the `editors` scope: the Tree-sitter CLI that `scripts/dev-install-deps`
+# installs into `out/editors/`, and a C compiler (`cc`), with which the CLI
+# compiles the parsers; if either is missing, says so and how to install it,
+# and exits nonzero. Runs with networking denied; `--unrestricted` opts out
+# (see "No networking" in `docs/development/building.md`).
+
+. "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
+
+
+#
+# Argument parsing
+#
+
+for arg in "$@"; do
+    case "${arg}" in
+        --help|-h)
+            sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: ${arg}" 1>&2
+            exit 2
+            ;;
+    esac
+done
+
+
+#
+# Main script
+#
+
+require-scope editors
+exit-if-missing-deps
+
+for check in \
+    tree-sitter-flan/check-repo-flan.sh \
+    tree-sitter-fval1/check-repo-fval1.sh
+do
+    echo "=== src/editors/${check}"
+    "${srcDir}/editors/${check}" || {
+        status="$?"
+        echo "Failed: src/editors/${check}" 1>&2
+        exit "${status}"
+    }
+    echo ''
+done
+
+echo 'The editor grammars passed their checks.'
