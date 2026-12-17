@@ -76,13 +76,21 @@ describe('argument type annotations', () => {
 
   test('omitted optional arguments are not checked', () => {
     const result = runProgram(`
-      const ?Unset = void
-      fn f(?x :: Unset, k: ?v :: Unset) => [x?, v?]
+      const NotAType = 42
+      fn f(?x :: NotAType, k: ?v :: NotAType) => [x?, v?]
       => [f(), f(k: ?void)]
     `);
 
     expect(Fval1Stringifier.stringify(result, Fval1Stringifier.COMPACT))
       .toBe('[[false,false],[false,false]]');
+
+    // A `void` type annotation still fails when the function is constructed,
+    // even if every call would omit the optional argument.
+    const err = errorOf('const ?Unset = void\nfn f(?x :: Unset) => x?\n=> f()');
+
+    expect(err.catalogMessage).toBe(
+      'Cannot use an expression which produces `void` as the receiver of a '
+      + 'method call.');
   });
 
   test('throws `NotAccepted` at the call site', () => {

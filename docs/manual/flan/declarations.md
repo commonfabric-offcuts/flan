@@ -173,7 +173,7 @@ change, when a type annotation is evaluated never changes its value.
 Type annotations are evaluated in the program's **text order**, and each check
 is made when the value exists:
 
-* On a `const` or `let` declaration, the type is evaluated just before the
+* On a `const` or `let` declaration, the type is evaluated once just before the
   initializer and checked against the initializer's value (and, for `let`,
   against every later assignment).
 * On a `const` [class member](./classes.md#instance-variables) (instance or
@@ -182,9 +182,22 @@ is made when the value exists:
   checked when the member's value exists -- right away for an initializer or a
   constructor argument named like the member, or at the assignment in the
   constructor body or static block.
-* On a function's [arguments](./functions.md#argument-types) and
-  [result](./functions.md#result-types), argument types are checked at the call
-  and a result type is checked as the function returns.
+* On a standalone function expression's
+  [arguments](./functions.md#argument-types) and
+  [result](./functions.md#result-types), the types are evaluated once when the
+  function is constructed (argument types in declaration order, then the result
+  type) and kept with the function; each call checks against those stored
+  predicates. On a standalone class expression, its outer argument and result
+  types (on its constructor, methods, and helper functions) are evaluated when
+  the class is made, before its static initialization runs.
+* In a [run](./functions.md#function-statements) of adjacent function and class
+  statements, all outer and run-scoped argument and result types (on functions
+  and on classes' constructors, methods, and helper functions) are resolved
+  once the run is settled (in run text order, before any class's static
+  initialization runs). On any class's static methods and static helper
+  functions, types naming that class's own `static const` variables or static
+  member classes are evaluated once per class part at the end of the static
+  declaration phase, just before the static block.
 
 ## `let` declarations and assignments
 

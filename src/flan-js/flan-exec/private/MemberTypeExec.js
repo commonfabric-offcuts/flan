@@ -9,16 +9,20 @@ import { TypeCheck } from '#p/TypeCheck';
 /** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 
 /**
- * Evaluates a typed `const` class member's type annotation in text order during
- * instance construction or class static initialization. Two modes:
+ * Evaluates a type annotation in text order during instance construction or
+ * class static initialization. Three modes:
  *
- * * `store`: evaluates the type and saves it into a hidden local slot of the
- *   constructor's (or static constructor's) frame, for a member assigned later
- *   by the constructor body or static block (zero per-object or per-class
- *   storage).
- * * `checkCell`: evaluates the type and immediately checks the already-bound
- *   value in a captured member `Cell` (for an instance variable bound by a
- *   constructor argument), skipping `void` (`null`).
+ * * `store`: evaluates a `const` member's type and saves it into a hidden
+ *   local slot of the constructor's (or static constructor's) frame, for a
+ *   member assigned later by the constructor body or static block (zero
+ *   per-object or per-class storage).
+ * * `checkCell`: evaluates a `const` member's type and immediately checks the
+ *   already-bound value in a captured member `Cell` (for an instance variable
+ *   bound by a constructor argument), skipping `void` (`null`).
+ * * `storeStaticType`: evaluates a static-member-scoped argument or result
+ *   type on a static method or static helper function at the end of the static
+ *   declaration phase (just before the static block), writing the predicate
+ *   into that class part's target slot in `frame.captures[slot][targetIndex]`.
  *
  * Implements `evaluateElseNull` so `BlockExec` executes it directly alongside
  * statements without adding any branch to `BlockExec`'s statement loop.
@@ -28,8 +32,8 @@ export class MemberTypeExec {
   #type;
 
   /**
-   * @type {number} The local slot index (when `#check` is `false`) or capture
-   * slot index of the member's `Cell` (when `#check` is `true`).
+   * @type {number} The local slot index (`store`) or capture slot index
+   * (`checkCell` and `storeStaticType`).
    */
   #slot;
 
@@ -40,18 +44,27 @@ export class MemberTypeExec {
   #checkSpan;
 
   /**
-   * Constructs an instance. Use {@link #store} or {@link #checkCell}.
+   * @type {number} Target index into `frame.captures[#slot]` for
+   * `storeStaticType`, or `-1` otherwise.
+   */
+  #targetIndex;
+
+  /**
+   * Constructs an instance. Use {@link #store}, {@link #checkCell}, or
+   * {@link #storeStaticType}.
    *
    * @param {ExpressionExec} type The translated type expression.
    * @param {number} slot The local or capture slot index.
    * @param {boolean} check Whether to check the captured cell immediately.
    * @param {?FlanSpan} checkSpan The span for check errors, or `null`.
+   * @param {number} [targetIndex] Target index for `storeStaticType`, or `-1`.
    */
-  constructor(type, slot, check, checkSpan) {
-    this.#type      = type;
-    this.#slot      = slot;
-    this.#check     = check;
-    this.#checkSpan = checkSpan;
+  constructor(type, slot, check, checkSpan, targetIndex = -1) {
+    this.#type        = type;
+    this.#slot        = slot;
+    this.#check       = check;
+    this.#checkSpan   = checkSpan;
+    this.#targetIndex = targetIndex;
     Object.freeze(this);
   }
 
@@ -66,7 +79,9 @@ export class MemberTypeExec {
 
   /**
    * Evaluates the type (failing at its span if unbound or `void`), and either
-   * stores it into `frame.locals[slot]` or checks `frame.captures[slot].value`.
+   * stores it into `frame.locals[slot]`, checks `frame.captures[slot].value`,
+   * or stores it into the static-member predicate target at
+   * `frame.captures[slot][targetIndex]`.
    *
    * @param {ExecFrame} frame The constructor's activation frame.
    * @returns {?BaseFabricValue} Always `null` (`void`).
@@ -82,7 +97,15 @@ export class MemberTypeExec {
       throw FlanRuntimeError.withSpan(e, typeSpan);
     }
 
-    if (this.#check) {
+    if (this.#targetIndex >= 0) {
+      const target = frame.captures[this.#slot][this.#targetIndex];
+
+      if (target.argIndex >= 0) {
+        target.resolved.args[target.argIndex] = predicate;
+      } else {
+        target.resolved.result = predicate;
+      }
+    } else if (this.#check) {
       const value = frame.captures[this.#slot].value;
 
       if (value !== null) {
@@ -128,6 +151,20 @@ export class MemberTypeExec {
    */
   static checkCell(type, captureSlot, checkSpan) {
     return new MemberTypeExec(type, captureSlot, true, checkSpan);
+  }
+
+  /**
+   * Makes an executor that evaluates a static-member-scoped `type` at the end
+   * of the static declaration phase and writes it into the target descriptor
+   * at `frame.captures[captureSlot][targetIndex]`.
+   *
+   * @param {ExpressionExec} type The translated type expression.
+   * @param {number} captureSlot Capture slot of the static part's target list.
+   * @param {number} targetIndex Index into that target list.
+   * @returns {MemberTypeExec} The executor.
+   */
+  static storeStaticType(type, captureSlot, targetIndex) {
+    return new MemberTypeExec(type, captureSlot, false, null, targetIndex);
   }
 
   static {

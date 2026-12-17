@@ -73,17 +73,17 @@ program:1:46: Cannot use `T` as a type: it is a `let` variable.
 --
 exit 1
 
-$ flan --eval 'class C { let T = Int; public f(x :: T) => x }; => new C().f(1)'
+$ flan --eval 'class C { let T = Int; public f() => fn (x :: T) => x }; => new C().f()(1)'
 --
 stderr:
-program:1:38: Cannot use `T` as a type: it is a `let` variable.
+program:1:47: Cannot use `T` as a type: it is a `let` variable.
 --
 exit 1
 
-$ flan --eval 'class C { let T = Int; public f(x) :: T => x }; => new C().f(1)'
+$ flan --eval 'class C { let T = Int; public f() => fn (x) :: T => x }; => new C().f()(1)'
 --
 stderr:
-program:1:39: Cannot use `T` as a type: it is a `let` variable.
+program:1:48: Cannot use `T` as a type: it is a `let` variable.
 --
 exit 1
 
@@ -194,10 +194,13 @@ class Box {
   fn helper() => 1
   static fn sHelper() => 1
 
-  public inst(x :: IT, i :: Inner) :: IT {
-    const y :: IT = x + i.v
-    const ?h :: helper = void
-    => h ?? y
+  public inst(a, b) {
+    const check = fn (x :: IT, i :: Inner) :: IT {
+      const y :: IT = x + i.v
+      const ?h :: helper = void
+      => h ?? y
+    }
+    => check(a, b)
   }
 
   static public stat(s :: ST, i :: SInner) :: ST {
@@ -206,7 +209,10 @@ class Box {
     => h ?? `${y}:${i.s}`
   }
 
-  public makeInner(n :: Int) :: Inner => new Inner(n)
+  public makeInner(n :: Int) {
+    const inner :: Inner = new Inner(n)
+    => inner
+  }
   static public makeSInner(s :: String) :: SInner => new SInner(s)
 }
 

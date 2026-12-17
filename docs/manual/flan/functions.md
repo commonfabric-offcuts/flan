@@ -320,14 +320,22 @@ Int`, `from: ?start :: Int`, `:from :: Int`, `:?from :: Int`, `from: - :: Int`,
 `from: ?- :: Int`), and keyword rest (`...: opts :: Record`, `...: - ::
 Record`). A `catch`'s name does not take an argument type.
 
-On each call, after the passed values are bound and before the body runs,
-each annotated argument is checked in declaration order by calling
-<code><i>Type</i>.assertAccepts(<i>value</i>)</code>. An omitted optional
-argument (`?y`, `?-`, `from: ?start`, `from: ?-`, `:?label`) is skipped.
-A failed check throws whatever `.assertAccepts()` throws (for a class,
-`NotAccepted`, located at the call like an argument-count or missing-keyword
-error). An argument marked `unused` or written as a placeholder is still
-checked when it has a type.
+Argument types are evaluated **once when the function is constructed**, in
+declaration order (followed by the [result type](#result-types), if any), and
+kept with the function; for a [run](#function-statements) of function and
+class statements, they are evaluated once the run is settled, when every name
+of the run is bound (or on demand if a class's `extends` expression calls an
+earlier function in the run). An unbound or `void` type fails right then,
+located at the type annotation, even if the function is never called or an
+optional argument is omitted; a non-predicate value fails only when a value is
+checked. On each call, after the passed values are bound and before the body
+runs, each annotated argument is checked in declaration order by calling
+<code><i>Type</i>.assertAccepts(<i>value</i>)</code> against the stored
+predicate. An omitted optional argument (`?y`, `?-`, `from: ?start`,
+`from: ?-`, `:?label`) is skipped. A failed check throws whatever
+`.assertAccepts()` throws (for a class, `NotAccepted`, located at the call
+like an argument-count or missing-keyword error). An argument marked `unused`
+or written as a placeholder is still checked when it has a type.
 
 The type's name is resolved in the scope around the function, not among the
 function's own arguments or a function expression's own name: in
@@ -388,12 +396,17 @@ const k = fn (x) :: Int => x
 
 ### Named result types
 
-With a type-predicate name, every value the function returns -- whether from
-an `=>` body, a block's final `=>`, or a `return` anywhere in its body -- is
-checked once against <code><i>Type</i>.assertAccepts(<i>result</i>)</code>
-before the call returns it. A failed check throws whatever `.assertAccepts()`
-throws (for a class, `NotAccepted`), located at the result type annotation
-inside the function (since a bad result is the function's own mistake).
+With a type-predicate name, the type is evaluated **once when the function is
+constructed** (after its [argument types](#argument-types), or once its
+[run](#function-statements) is settled) and kept with the function; an unbound
+or `void` type fails right then at the result type annotation, even if the
+function is never called or throws. On each call, every value the function
+returns -- whether from an `=>` body, a block's final `=>`, or a `return`
+anywhere in its body -- is checked once against the stored predicate's
+<code>.assertAccepts(<i>result</i>)</code> before the call returns it. A
+failed check throws whatever `.assertAccepts()` throws (for a class,
+`NotAccepted`), located at the result type annotation inside the function
+(since a bad result is the function's own mistake).
 
 The type's name resolves in the scope around the function, just as an
 [argument type](#argument-types)'s does: not among the function's own
@@ -504,15 +517,21 @@ may hide a binding of the
 same name outside the block. A function statement is evaluated when its turn
 comes, making a new function each time, as a function expression does.
 
-Adjacent function statements, with no other statement between them, are a
-**run**, and a run's functions are defined together: each closes over an
-environment in which every name of the run is bound, so each can call any of
-them, in either order, and they can be mutually recursive (the semantics of
-`letrec`). A run of one is a function which can call itself by its name.
-Anything else between two function statements (a declaration, an
-assignment, or an expression) ends the run: a function in the earlier run does
-not see the
-names of the later one.
+Adjacent function statements (and [class statements](./classes.md)), with no
+other statement between them, are a **run**, and a run's definitions are
+bound together: each closes over an environment in which every name of the run
+is bound, so each can call any of them, in either order, and they can be
+mutually recursive (the semantics of `letrec`). A run of one is a function
+which can call itself by its name. Every outer and run-scoped
+[argument type](#argument-types) and [result type](#result-types) in the run
+(on functions and on classes' constructors, methods, and helper functions) is
+evaluated once the run is settled, in run text order, before any class's
+static initialization runs -- so `fn f(x :: C)` followed directly by
+`class C`, mutually recursive classes with typed methods, and a class whose
+methods name the class itself all work. Anything else between two function or
+class statements (a declaration, an assignment, or an expression) ends the
+run: a definition in the earlier run does not see the names of the later one,
+and outside a run there are no forward references.
 
 Any other `fn` is an expression: one in parentheses, one with something
 after it in the statement (as a call), and an anonymous one. `(fn f(x) =>

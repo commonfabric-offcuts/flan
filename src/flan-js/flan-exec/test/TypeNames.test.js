@@ -61,14 +61,14 @@ describe('immutable type-name rule (`MutableType`)', () => {
       'let T = Int\nfn make() => fn (x) :: T => x\n=> make()(1)', 'T'],
     ['captured `let` in closure `const` type',
       'let T = Int\nfn make() => fn () { const x :: T = 1; => x }\n=> make()()', 'T'],
-    ['instance `let` in method arg type',
-      'class C { let T = Int; public f(x :: T) => x }\n=> new C().f(1)', 'T'],
-    ['instance `let` in method result type',
-      'class C { let T = Int; public f(x) :: T => x }\n=> new C().f(1)', 'T'],
+    ['instance `let` in method closure arg type',
+      'class C { let T = Int; public f() => fn (x :: T) => x }\n=> new C().f()(1)', 'T'],
+    ['instance `let` in method closure result type',
+      'class C { let T = Int; public f() => fn (x) :: T => x }\n=> new C().f()(1)', 'T'],
     ['instance `let` in method `const` type',
       'class C { let T = Int; public f() { const x :: T = 1; => x } }\n=> new C().f()', 'T'],
-    ['instance `let` in helper arg type',
-      'class C { let T = Int; fn h(x :: T) => x; public f() => h(1) }\n=> new C().f()', 'T'],
+    ['instance `let` in helper closure arg type',
+      'class C { let T = Int; fn h() => fn (x :: T) => x; public f() => h() }\n=> new C().f()(1)', 'T'],
     ['instance `let` in constructor `const` type',
       'class C { let T = Int; constructor() { const x :: T = 1; x } }\n=> new C()', 'T'],
     ['static `let` in static method arg type',
@@ -176,10 +176,13 @@ describe('immutable type-name rule (`MutableType`)', () => {
         fn helper() => 1
         static fn sHelper() => 1
 
-        public useInstance(x :: IT, inner :: Inner) :: IT {
-          const y :: IT = x + inner.v
-          const ?h :: helper = void
-          => h ?? y
+        public useInstance(a, b) {
+          const check = fn (x :: IT, inner :: Inner) :: IT {
+            const y :: IT = x + inner.v
+            const ?h :: helper = void
+            => h ?? y
+          }
+          => check(a, b)
         }
 
         static public useStatic(s :: ST, inner :: SInner) :: ST {
@@ -188,7 +191,10 @@ describe('immutable type-name rule (`MutableType`)', () => {
           => h ?? \`\${y}:\${inner.s}\`
         }
 
-        public makeInner(n :: Int) :: Inner => new Inner(n)
+        public makeInner(n :: Int) {
+          const inner :: Inner = new Inner(n)
+          => inner
+        }
         static public makeSInner(s :: String) :: SInner => new SInner(s)
       }
 

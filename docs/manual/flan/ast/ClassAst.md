@@ -161,6 +161,19 @@ constructor's body):
   into temporary slots of the constructor's frame before `expr` runs, and
   checked at each assignment in `expr` (at that `VarSet`'s span).
 
+Outer and run-scoped argument and result types on a class's functions are
+evaluated once when the class (or its run) settles, before static
+initialization runs, in the fixed field order `instanceConstructor`,
+`instanceMethods`, `instanceFuncs`, `staticMethods`, `staticFuncs` (each list
+in order; within each function, argument types in order then `resultType`).
+`ClassAst` groups members by kind and does not record their interleaved order
+in source text; since bare immutable name lookups have no side effects, only
+error ordering depends on this fixed order. Static-member-scoped argument and
+result types on `staticMethods` and `staticFuncs` are evaluated per class part
+at the end of the static declaration phase (just before the static block), in
+`staticMethods`-then-`staticFuncs` order. Instance member names are not
+allowed in `instanceMethods` or `instanceFuncs` types.
+
 In the code of `instanceConstructor`, `instanceMethods`, and
 `instanceFuncs`, these names are bound as described
 above: `this`, `class`, the names in `instanceVars`, and the names in
