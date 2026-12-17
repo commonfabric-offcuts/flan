@@ -468,13 +468,12 @@ not), how it is written, and how a replay supplies a capability's results.
 Today [argument types](./flan/functions.md#argument-types),
 [`const`](./flan/declarations.md#const-declarations) and
 [`let`](./flan/declarations.md#let-declarations-and-assignments) declarations,
-and `const` [class members](./flan/classes.md#instance-variables) (instance and
-static)
-take a bare type-predicate name after `::`, and
+and [class members](./flan/classes.md#instance-variables) (`const` and `let`,
+instance and static) take a bare type-predicate name after `::`, and
 [result types](./flan/functions.md#result-types) take a bare type-predicate
 name or `void` (`fn f(x :: Int, - :: String, from: ?start :: Int, ...xs ::
 Array, ...: opts :: Record) :: Int => x`, `fn log(x :: String) :: void { ... }`,
-`const n :: Int = 1`, `let ?s :: String`, `const x :: Int`).
+`const n :: Int = 1`, `let ?s :: String`, `const x :: Int`, `let n :: Int = 0`).
 The rest of the manual's [type
 notation](../development/documentation-guidelines.md#form) is documentation
 notation, not Flan syntax:
@@ -482,12 +481,11 @@ notation, not Flan syntax:
 * **Type expressions**: literal types (`true`, `@light`), unions (`Int |
   String`, `Int | void`), array element types (`[...Int]`), namespace
   references (`base.Int`), and other compound type-predicate expressions.
-* **Other positions**: `let` class member variables (instance and static) and
-  catch names.
+* **Other positions**: catch names (every variable and member declaration form
+  takes a type annotation).
 
 The reason to build this in steps: checking bare names on arguments, results,
-`const`/`let` declarations, and `const` class members (and `:: void` at parse
-time on results)
+declarations, and class members (and `:: void` at parse time on results)
 exercises the [type-predicate protocol](./runtime/class.md#methods) and the
 AST and error design without committing yet to type-expression syntax or how
 compound predicates are constructed and cached.

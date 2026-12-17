@@ -116,6 +116,49 @@ program:1:40: Cannot assign with `?` to `x`: it is declared without `?`, so it m
 exit 1
 
 #
+# A constructor argument named like a `let ?` member without an initializer
+# binds it (the implicit `void` initializer is not applied); a `let` member
+# with an explicit initializer and a matching constructor argument assigns it
+# twice, and an optional argument for a non-optional `let` advises `let ?`.
+#
+
+ctor-let-arg.flan:
+class OptArg {
+  let ?x
+  let ?y
+  constructor(x, ?y) {}
+  public get() => [[?x], [?y]]
+}
+
+[new OptArg(3).get(), new OptArg(4, 5).get()]
+--
+
+$ fvi --no-read --load-from=ctor-let-arg.flan --write-format=compact
+[[[3],[]],[[4],[5]]]
+--
+
+$ flan --eval 'class A { let x = 0; constructor(x) {}; public get() => x }'
+--
+stderr:
+program:1:11: Cannot assign instance variable `x` twice.
+--
+exit 1
+
+$ flan --eval 'class A { let ?x = 0; constructor(?x) {}; public get() => ?x }'
+--
+stderr:
+program:1:11: Cannot assign instance variable `x` twice.
+--
+exit 1
+
+$ flan --eval 'class A { let x; constructor(?x) {}; public get() => x }'
+--
+stderr:
+program:1:30: Cannot bind instance variable `x` to an optional argument: declare it `let ?x`.
+--
+exit 1
+
+#
 # Nothing else assigns one: not a `const` one outside the constructor, not
 # the static code an instance variable, not the objects' code a static one,
 # not a subclass, and not through `class.<name>`.

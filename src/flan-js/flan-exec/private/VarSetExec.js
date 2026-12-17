@@ -27,8 +27,10 @@ export class VarSetExec {
 
   /**
    * @type {'localValue'|'localCell'|'typedLocalCell'|'checkedLocalCell'
-   *   |'captureCell'|'typedCaptureCell'|'checkedCaptureCell'
-   *   |'slotCheckedCaptureCell'|'external'|'notMutable'}
+   *   |'initTypedLocalCell'|'captureCell'|'typedCaptureCell'
+   *   |'checkedCaptureCell'|'initTypedCaptureCell'
+   *   |'bindPendingTypedCaptureCell'|'slotCheckedCaptureCell'
+   *   |'external'|'notMutable'}
    * How the target binding is written.
    */
   #kind;
@@ -74,8 +76,8 @@ export class VarSetExec {
   #typeSlot;
 
   /**
-   * @type {?FlanSpan} The span to report a `const` class member's type check
-   * error with, or `null` for none.
+   * @type {?FlanSpan} The span to report a type check error with (for
+   * `TypedCell` writes and `const` class member checks), or `null` for none.
    */
   #checkSpan;
 
@@ -93,14 +95,18 @@ export class VarSetExec {
    *   error for an expression which produces none, or `null` (the default)
    *   for an assignment's.
    * @param {?ExpressionExec} [type] The translated type expression for a typed
-   *   `const` class member's initializer, or `null` (the default) for none.
+   *   class member's initializer, or `null` (the default) for none.
    * @param {?FlanSpan} [checkSpan] The span to report a type check error with
-   *   when `type` or `typeSlot` is given, or `null` (the default) for none.
+   *   when `type` or `typeSlot` is given (or for a typed initializer), or
+   *   `null` (the default) to use `span`.
    * @param {number} [typeSlot] Hidden local slot holding a pre-evaluated type
    *   for a typed `const` class member, or `-1` (the default) for none.
+   * @param {boolean} [pendingTypedArg] Whether this is a constructor argument's
+   *   synthetic binding into a deferred typed `let` member cell before its
+   *   declaration runs (`false` by default).
    */
   constructor(name, slotRef, expr, span, opt = false, use = null, type = null,
-      checkSpan = null, typeSlot = -1) {
+      checkSpan = null, typeSlot = -1, pendingTypedArg = false) {
     this.#name      = name;
     this.#slot      = slotRef.slot;
     this.#varOpt    = slotRef.opt;
@@ -110,7 +116,7 @@ export class VarSetExec {
     this.#use       = use ?? VarSetExec.#VALUE_USE;
     this.#type      = type;
     this.#typeSlot  = typeSlot;
-    this.#checkSpan = checkSpan;
+    this.#checkSpan = checkSpan ?? span;
 
     if (!slotRef.mutable) {
       this.#kind = 'notMutable';
@@ -120,7 +126,9 @@ export class VarSetExec {
       this.#kind = 'localValue';
     } else if (slotRef.kind === 'localCell') {
       if (type !== null) {
-        this.#kind = 'checkedLocalCell';
+        this.#kind = slotRef.typed
+          ? 'initTypedLocalCell'
+          : 'checkedLocalCell';
       } else {
         this.#kind = slotRef.typed ? 'typedLocalCell' : 'localCell';
       }
@@ -128,7 +136,11 @@ export class VarSetExec {
       if (typeSlot !== -1) {
         this.#kind = 'slotCheckedCaptureCell';
       } else if (type !== null) {
-        this.#kind = 'checkedCaptureCell';
+        this.#kind = slotRef.typed
+          ? 'initTypedCaptureCell'
+          : 'checkedCaptureCell';
+      } else if (pendingTypedArg && slotRef.typed) {
+        this.#kind = 'bindPendingTypedCaptureCell';
       } else {
         this.#kind = slotRef.typed ? 'typedCaptureCell' : 'captureCell';
       }
@@ -186,6 +198,11 @@ export class VarSetExec {
           break;
         }
 
+        case 'initTypedLocalCell': {
+          this.#initTypedCell(frame.locals[this.#slot], frame);
+          break;
+        }
+
         case 'captureCell': {
           this.#assignCell(frame.captures[this.#slot], frame);
           break;
@@ -198,6 +215,16 @@ export class VarSetExec {
 
         case 'checkedCaptureCell': {
           this.#assignCheckedCell(frame.captures[this.#slot], frame);
+          break;
+        }
+
+        case 'initTypedCaptureCell': {
+          this.#initTypedCell(frame.captures[this.#slot], frame);
+          break;
+        }
+
+        case 'bindPendingTypedCaptureCell': {
+          this.#bindPendingTypedCell(frame.captures[this.#slot], frame);
           break;
         }
 
@@ -276,7 +303,62 @@ export class VarSetExec {
       value = Evaluation.valueOf(this.#expr, frame, use);
     }
 
-    cell.setChecked(value, this.#span);
+    cell.setChecked(value, this.#checkSpan);
+  }
+
+  /**
+   * Evaluates a typed `let` class member's type predicate first (failing at
+   * the type's span if unbound or `void`), evaluates the initializer
+   * expression, and initializes the deferred {@link TypedCell} with both
+   * predicate and value (checking any non-`void` value at `#checkSpan`).
+   *
+   * @param {TypedCell} cell The deferred typed cell.
+   * @param {ExecFrame} frame The activation frame.
+   */
+  #initTypedCell(cell, frame) {
+    const type     = /** @type {ExpressionExec} */ (this.#type);
+    const typeSpan = type.span ?? this.#span;
+    let   predicate;
+
+    try {
+      predicate = Evaluation.valueOf(type, frame, VarSetExec.#PREDICATE_USE);
+    } catch (e) {
+      throw FlanRuntimeError.withSpan(e, typeSpan);
+    }
+
+    let value;
+
+    if (this.#opt && cell.opt) {
+      value = this.#expr.evaluateElseNull(frame);
+    } else {
+      const use = this.#opt ? VarSetExec.#NOT_OPT_USE : this.#use;
+
+      value = Evaluation.valueOf(this.#expr, frame, use);
+    }
+
+    cell.initWithValue(predicate, value, this.#checkSpan);
+  }
+
+  /**
+   * Stores a constructor argument's value on a deferred {@link TypedCell}
+   * before its declaration runs (checked when `MemberTypeExec.initCell` sets
+   * the predicate).
+   *
+   * @param {TypedCell} cell The deferred typed cell.
+   * @param {ExecFrame} frame The activation frame.
+   */
+  #bindPendingTypedCell(cell, frame) {
+    let value;
+
+    if (this.#opt && cell.opt) {
+      value = this.#expr.evaluateElseNull(frame);
+    } else {
+      const use = this.#opt ? VarSetExec.#NOT_OPT_USE : this.#use;
+
+      value = Evaluation.valueOf(this.#expr, frame, use);
+    }
+
+    cell.bindPendingArg(value);
   }
 
   /**

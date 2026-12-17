@@ -7,10 +7,11 @@ import { TypeCheck } from '#p/TypeCheck';
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
+/** @typedef {import('#p/TypedCell').TypedCell} TypedCell */
 
 /**
  * Evaluates a type annotation in text order during instance construction or
- * class static initialization. Three modes:
+ * class static initialization. Four modes:
  *
  * * `store`: evaluates a `const` member's type and saves it into a hidden
  *   local slot of the constructor's (or static constructor's) frame, for a
@@ -19,6 +20,9 @@ import { TypeCheck } from '#p/TypeCheck';
  * * `checkCell`: evaluates a `const` member's type and immediately checks the
  *   already-bound value in a captured member `Cell` (for an instance variable
  *   bound by a constructor argument), skipping `void` (`null`).
+ * * `initCell`: evaluates a `let` member's type and sets it as the predicate
+ *   on its deferred `TypedCell` (`frame.captures[slot].initPredicate(...)`),
+ *   also checking any pending constructor argument already stored in the cell.
  * * `storeStaticType`: evaluates a static-member-scoped argument or result
  *   type on a static method or static helper function at the end of the static
  *   declaration phase (just before the static block), writing the predicate
@@ -28,19 +32,22 @@ import { TypeCheck } from '#p/TypeCheck';
  * statements without adding any branch to `BlockExec`'s statement loop.
  */
 export class MemberTypeExec {
+  /** @type {'store'|'checkCell'|'initCell'|'storeStaticType'} The mode. */
+  #mode;
+
   /** @type {ExpressionExec} The translated type expression. */
   #type;
 
   /**
    * @type {number} The local slot index (`store`) or capture slot index
-   * (`checkCell` and `storeStaticType`).
+   * (`checkCell`, `initCell`, and `storeStaticType`).
    */
   #slot;
 
-  /** @type {boolean} Whether to check the cell immediately (`checkCell`). */
-  #check;
-
-  /** @type {?FlanSpan} The span to locate check errors with (`checkCell`). */
+  /**
+   * @type {?FlanSpan} The span to locate check errors with (`checkCell` and
+   * `initCell`).
+   */
   #checkSpan;
 
   /**
@@ -50,19 +57,19 @@ export class MemberTypeExec {
   #targetIndex;
 
   /**
-   * Constructs an instance. Use {@link #store}, {@link #checkCell}, or
-   * {@link #storeStaticType}.
+   * Constructs an instance. Use {@link #store}, {@link #checkCell},
+   * {@link #initCell}, or {@link #storeStaticType}.
    *
+   * @param {'store'|'checkCell'|'initCell'|'storeStaticType'} mode The mode.
    * @param {ExpressionExec} type The translated type expression.
    * @param {number} slot The local or capture slot index.
-   * @param {boolean} check Whether to check the captured cell immediately.
    * @param {?FlanSpan} checkSpan The span for check errors, or `null`.
    * @param {number} [targetIndex] Target index for `storeStaticType`, or `-1`.
    */
-  constructor(type, slot, check, checkSpan, targetIndex = -1) {
+  constructor(mode, type, slot, checkSpan, targetIndex = -1) {
+    this.#mode        = mode;
     this.#type        = type;
     this.#slot        = slot;
-    this.#check       = check;
     this.#checkSpan   = checkSpan;
     this.#targetIndex = targetIndex;
     Object.freeze(this);
@@ -80,7 +87,8 @@ export class MemberTypeExec {
   /**
    * Evaluates the type (failing at its span if unbound or `void`), and either
    * stores it into `frame.locals[slot]`, checks `frame.captures[slot].value`,
-   * or stores it into the static-member predicate target at
+   * initializes `frame.captures[slot]`'s `TypedCell` predicate, or stores it
+   * into the static-member predicate target at
    * `frame.captures[slot][targetIndex]`.
    *
    * @param {ExecFrame} frame The constructor's activation frame.
@@ -97,22 +105,37 @@ export class MemberTypeExec {
       throw FlanRuntimeError.withSpan(e, typeSpan);
     }
 
-    if (this.#targetIndex >= 0) {
-      const target = frame.captures[this.#slot][this.#targetIndex];
-
-      if (target.argIndex >= 0) {
-        target.resolved.args[target.argIndex] = predicate;
-      } else {
-        target.resolved.result = predicate;
+    switch (this.#mode) {
+      case 'store': {
+        frame.locals[this.#slot] = predicate;
+        break;
       }
-    } else if (this.#check) {
-      const value = frame.captures[this.#slot].value;
 
-      if (value !== null) {
-        TypeCheck.check(predicate, value, this.#checkSpan);
+      case 'checkCell': {
+        const value = frame.captures[this.#slot].value;
+
+        if (value !== null) {
+          TypeCheck.check(predicate, value, this.#checkSpan);
+        }
+        break;
       }
-    } else {
-      frame.locals[this.#slot] = predicate;
+
+      case 'initCell': {
+        /** @type {TypedCell} */ (frame.captures[this.#slot])
+          .initPredicate(predicate, this.#checkSpan);
+        break;
+      }
+
+      case 'storeStaticType': {
+        const target = frame.captures[this.#slot][this.#targetIndex];
+
+        if (target.argIndex >= 0) {
+          target.resolved.args[target.argIndex] = predicate;
+        } else {
+          target.resolved.result = predicate;
+        }
+        break;
+      }
     }
 
     return null;
@@ -137,7 +160,7 @@ export class MemberTypeExec {
    * @returns {MemberTypeExec} The executor.
    */
   static store(type, localSlot) {
-    return new MemberTypeExec(type, localSlot, false, null);
+    return new MemberTypeExec('store', type, localSlot, null);
   }
 
   /**
@@ -150,7 +173,21 @@ export class MemberTypeExec {
    * @returns {MemberTypeExec} The executor.
    */
   static checkCell(type, captureSlot, checkSpan) {
-    return new MemberTypeExec(type, captureSlot, true, checkSpan);
+    return new MemberTypeExec('checkCell', type, captureSlot, checkSpan);
+  }
+
+  /**
+   * Makes an executor that evaluates `type` and initializes the deferred
+   * `TypedCell` at `frame.captures[captureSlot]`, checking any pending
+   * constructor argument value at `checkSpan`.
+   *
+   * @param {ExpressionExec} type The translated type expression.
+   * @param {number} captureSlot The typed member cell's capture slot index.
+   * @param {?FlanSpan} checkSpan The span for check errors, or `null`.
+   * @returns {MemberTypeExec} The executor.
+   */
+  static initCell(type, captureSlot, checkSpan) {
+    return new MemberTypeExec('initCell', type, captureSlot, checkSpan);
   }
 
   /**
@@ -164,7 +201,8 @@ export class MemberTypeExec {
    * @returns {MemberTypeExec} The executor.
    */
   static storeStaticType(type, captureSlot, targetIndex) {
-    return new MemberTypeExec(type, captureSlot, false, null, targetIndex);
+    return new MemberTypeExec('storeStaticType', type, captureSlot, null,
+      targetIndex);
   }
 
   static {

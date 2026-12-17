@@ -375,18 +375,6 @@ describe('`let` type annotations', () => {
     // Own-declaration use in `let T :: T = 1`.
     expect(() => FlanParser.parseProgram('let T :: T = 1\n=> T', 'p'))
       .toThrow('Cannot use `T` in its own declaration.');
-
-    // Class member `let` keeps its "not yet" syntax error.
-    for (const src of [
-      'class C { let x :: Int = 1 }\n=> C',
-      'class C { let ?x :: Int }\n=> C',
-      'class C { static let x :: Int = 1 }\n=> C',
-      'class C { static let ?x :: Int }\n=> C'
-    ]) {
-      expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
-      expect(() => FlanParser.parseProgram(src, 'p'))
-        .toThrow('Cannot put a type on a class variable yet.');
-    }
   });
 
   test('supports AST construction, FVAL1 round-trip, docs, `FreeVariables`, and `UnusedBindings`', () => {
@@ -544,7 +532,7 @@ describe('`let` type annotations', () => {
     const one      = new FabricInt(1n);
     const two      = new FabricInt(2n);
     const str      = new FabricString('bad');
-    const cell     = new TypedCell(intClass, one, false, null);
+    const cell     = TypedCell.of(intClass, one, false, null);
 
     expect(cell).not.toBeInstanceOf(Cell);
     expect(cell.predicate).toBe(intClass);
@@ -562,12 +550,12 @@ describe('`let` type annotations', () => {
 
     // Rejects `null` predicate; non-optional rejects `null` value; optional
     // lets `null` through without checking.
-    expect(() => new TypedCell(/** @type {*} */ (null), null, true, null))
+    expect(() => TypedCell.of(/** @type {*} */ (null), null, true, null))
       .toThrow(FlanArgError);
-    expect(() => new TypedCell(intClass, null, false, null))
+    expect(() => TypedCell.of(intClass, null, false, null))
       .toThrow(FlanArgError);
 
-    const optCell = new TypedCell(intClass, null, true, null);
+    const optCell = TypedCell.of(intClass, null, true, null);
 
     expect(optCell.value).toBeNull();
     optCell.setChecked(null, null);

@@ -115,6 +115,13 @@ describe('ClassVar', () => {
     expect(c.type).toBe(t);
     expect(keysOf(c))
       .toEqual(['name', 'opt', 'span', 'type']);
+
+    const m = ClassVar.of('y', { type: t, mutable: true, span });
+
+    expect(m.type).toBe(t);
+    expect(m.mutable).toBe(true);
+    expect(keysOf(m))
+      .toEqual(['mutable', 'name', 'span', 'type']);
   });
 
   test.each`
@@ -123,7 +130,6 @@ describe('ClassVar', () => {
     ${'a member class which is opt'}     | ${() => ClassVar.of('I', { memberClass: true, opt: true })}
     ${'a member class which is let'}     | ${() => ClassVar.of('I', { memberClass: true, mutable: true })}
     ${'a type which is no VarRef'}       | ${() => ClassVar.of('x', { type: /** @type {*} */ ('Int') })}
-    ${'a type on a mutable variable'}    | ${() => ClassVar.of('x', { mutable: true, type: VarRef.of('Int') })}
     ${'a type on a member class'}        | ${() => ClassVar.of('I', { memberClass: true, type: VarRef.of('Int') })}
     ${'a doc which is no string'}        | ${() => ClassVar.of('x', { doc: /** @type {*} */ (1) })}
   `('rejects $what', ({ make }) => {

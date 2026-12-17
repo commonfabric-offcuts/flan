@@ -401,9 +401,10 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   <i>expression</i></code>, is the assignment <code>x = <i>expression</i></code>
   at the start of its body, in the order of the declarations, before the body of
   `constructor` (see [instance variables](./classes.md#instance-variables)),
-  and likewise for `let`. A `let ?x` without an initializer has as its
-  initializer an empty block, which produces `void`, so it starts out holding
-  `void`, as a local `let ?x` does; so does a `static let ?k`.
+  and likewise for `let`. A `let ?x` without an initializer (and not bound by
+  a constructor argument) has as its initializer an empty block, which
+  produces `void`, so it starts out holding `void`, as a local `let ?x` does;
+  so does a `static let ?k`.
 * An argument of `constructor` named like an instance variable is renamed,
   to a name the text does not write (`arg x` for `x`, or `arg x 2` if
   the text writes `#ident("arg x")`, and so on; a keyword argument keeps its
@@ -415,9 +416,9 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   <pre>
   constructor(<i>a</i>) { x = <i>a</i>; y = 1; super(); <i>body</i> }
   </pre>
-* A type annotation on a `const` instance or static variable stays on its
-  [`ClassVar`](./ast/ClassVarAst.md) node as `type` (a `VarRef`) rather than
-  being rewritten away at parse time. Following the general
+* A type annotation on a `const` or `let` instance or static variable stays on
+  its [`ClassVar`](./ast/ClassVarAst.md) node as `type` (a `VarRef`) rather
+  than being rewritten away at parse time. Following the general
   [evaluation order](./declarations.md#type-annotations), each member's type is
   evaluated where its declaration stands in the initializer phase (in the class
   body's scope, never shadowed by constructor arguments or locals in the AST
@@ -425,10 +426,11 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   [immutable binding](./declarations.md#type-annotations)):
   before its initializer if it has one (checking right away before storing),
   at its declaration position against the already-bound slot for a constructor
-  argument named like it, or into a hidden local of the constructor's (or
-  static constructor's) frame for a member assigned in the constructor body or
-  static block (checked when the assignment runs, with no per-object or
-  per-class storage). A `void` value skips the check for a `?` member.
+  argument named like it, or (for a `const` member assigned in the constructor
+  body or static block) into a hidden local of the constructor's frame checked
+  when the assignment runs (with no per-object or per-class storage). A typed
+  `let` member keeps its evaluated predicate in its slot so every assignment
+  checks against it. A `void` value skips the check for a `?` member.
   Unannotated members incur no check and no extra cost.
 * A [member class](./classes.md#member-classes) is a slot of each object,
   an instance variable marked `memberClass`, and its making is an

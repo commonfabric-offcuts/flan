@@ -3279,11 +3279,13 @@ export class LanguageParser extends LanguageValueParser {
     /** @type {Array<FlanFunction>} */
     const staticFns  = [];
     /** @type {Array<string>} */
-    const finals     = [];
+    const finals        = [];
     /** @type {Array<string>} */
-    const staticFin  = [];
+    const staticFin     = [];
+    /** @type {Set<string>} */
+    const implicitInits = new Set();
     /** @type {?FlanFunction} */
-    let   construct  = null;
+    let   construct     = null;
     const outerThis  = this.#thisAllowed;
     const outerClass = this.#inClass;
     // A member class (not a static one) is a slot of each object, which the
@@ -3384,9 +3386,14 @@ export class LanguageParser extends LanguageValueParser {
           if (v.expr === undefined) {
             vars.push(v);
           } else {
-            const { expr, ...rest } = v;
+            const { expr, implicitInit, ...rest } = v;
 
             vars.push(rest);
+
+            if (implicitInit) {
+              implicitInits.add(v.name);
+            }
+
             varFrom ??= token.position;
             varInit.push(VarSet.of(v.name, expr,
               this.#spanOf(token.position), v.opt ?? false));
@@ -3499,6 +3506,33 @@ export class LanguageParser extends LanguageValueParser {
         this.#outerScopes.pop());
     }
 
+    if ((implicitInits.size !== 0) && (construct !== null)) {
+      const argNames = new Set(construct.args.flatMap((a) =>
+        (a.name === null) ? [] : [a.name]));
+      const filtered = varInit.filter((st) =>
+        !(implicitInits.has(st.name) && argNames.has(st.name)));
+
+      if (filtered.length !== varInit.length) {
+        varInit.length = 0;
+        varInit.push(...filtered);
+
+        if (filtered.length === 0) {
+          varSpan = null;
+        } else {
+          const firstInit = filtered[0].span;
+          const lastInit  = filtered[filtered.length - 1].span;
+
+          if ((firstInit !== null) && (lastInit !== null)) {
+            varSpan = {
+              path:   firstInit.path,
+              start:  firstInit.start,
+              length: (lastInit.start + lastInit.length) - firstInit.start
+            };
+          }
+        }
+      }
+    }
+
     if (((varInit.length !== 0) || vars.some((v) => (v.type !== undefined)))
         && (construct !== null)) {
       this.#checkInitializerNames(varInit, construct, vars);
@@ -3588,9 +3622,10 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     // A member class's slot is no argument's to assign.
-    const ivars    = new Map(vars.filter((v) => !v.memberClass)
+    const ivars      = new Map(vars.filter((v) => !v.memberClass)
       .map((v) => [v.name, v]));
-    const location = (/** @type {Arg} */ a) =>
+    const initByName = new Map(varInit.map((st) => [st.name, st]));
+    const location   = (/** @type {Arg} */ a) =>
       this.locationOfSpan(/** @type {*} */ (a.span ?? construct.span));
     /** @type {Array<VarSet>} */
     const sets     = [];
@@ -3609,15 +3644,23 @@ export class LanguageParser extends LanguageValueParser {
       const opt = (a.argKind === 'opt') || (a.argKind === 'optKeyword');
 
       if (opt && !v.opt) {
+        const kw = v.mutable ? VarDef.LET_KEYWORD : VarDef.KEYWORD;
+
         throw FlanSyntaxError.classRule(`Cannot bind instance variable `
           + `\`${a.name}\` to an optional argument: declare it `
-          + `\`const ?${a.name}\`.`, location(a));
+          + `\`${kw} ?${a.name}\`.`, location(a));
       } else if (a.unused) {
         // The assignment of the variable reads the argument.
         throw FlanSyntaxError.unusedBinding(UnusedBindings.messageOf({
           kind: 'markedUsed', what: 'argument', name: a.name, path: [],
           span: null
         }), location(a));
+      } else if (v.mutable && initByName.has(a.name)) {
+        const init = /** @type {VarSet} */ (initByName.get(a.name));
+
+        throw FlanSyntaxError.classRule(
+          `Cannot assign instance variable \`${a.name}\` twice.`,
+          this.locationOfSpan(/** @type {*} */ (init.span ?? construct.span)));
       }
 
       const renamed = LanguageParser.#freshName(
@@ -3956,8 +3999,9 @@ export class LanguageParser extends LanguageValueParser {
    * @param {boolean} isStaticVar Whether it is a static variable.
    * @param {string} word The word which declares it, `const` or `let`.
    * @returns {{ name: string, opt?: boolean, mutable?: boolean,
-   *   doc?: string, expr?: FlanExpression }} The variable, as the fields of
-   *   its `ClassVar` (but its span), with its initializer, if it has one.
+   *   doc?: string, expr?: FlanExpression, implicitInit?: boolean }} The
+   *   variable, as the fields of its `ClassVar` (but its span), with its
+   *   initializer, if it has one.
    */
   #parseInstanceVarRest(doc, isStaticVar, word) {
     this._prot_endAtLineBreaks();
@@ -3991,10 +4035,6 @@ export class LanguageParser extends LanguageValueParser {
     const typeColon = this._prot_consumePunctuation('::');
 
     if (typeColon !== null) {
-      if (mutable) {
-        throw FlanSyntaxError.typeOnClassVar(typeColon.location);
-      }
-
       this._prot_endAtLineBreaks();
 
       const next = this._prot_peek();
@@ -4021,8 +4061,12 @@ export class LanguageParser extends LanguageValueParser {
     } else if (mutable && opt) {
       // `let ?<name>` alone: the variable starts out holding `void`, as a
       // local `let ?` does, by an initializer of the expression `void` (the
-      // empty block).
+      // empty block), unless a constructor argument binds it.
       result.expr = Block.of([], null, null);
+
+      if (!isStaticVar) {
+        result.implicitInit = true;
+      }
     }
 
     if (doc !== null) {

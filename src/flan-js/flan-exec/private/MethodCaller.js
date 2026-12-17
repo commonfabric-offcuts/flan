@@ -5,8 +5,8 @@ import { FlanRuntimeError } from '@this/error';
 import { Call } from '@this/flan-ast';
 import { FabricForwarder } from '@this/std-core';
 
-import { ClassExec } from '#p/ClassExec';
 import { Evaluation } from '#p/Evaluation';
+import { SuperConstruction } from '#p/SuperConstruction';
 import { SuperReceiver } from '#p/SuperReceiver';
 
 /**
@@ -283,12 +283,12 @@ export class MethodCaller {
     /** @type {ReadonlyMap<string, BaseFabricValue>} */
     const none = MethodCaller.#NO_KEYWORDS;
 
-    if ((this.#name === ClassExec.NEW_METHOD)
+    if ((this.#name === SuperConstruction.NEW_METHOD)
         && (self instanceof FabricUserObject)) {
       return /** @type {*} */ ({
         call: (/** @type {Array<BaseFabricValue>} */ args,
             /** @type {?ReadonlyMap<string, BaseFabricValue>} */ keywords) =>
-          ClassExec.superConstruct(self, receiver.superclass, args,
+          SuperConstruction.superConstruct(self, receiver.superclass, args,
             keywords ?? none)
       });
     }

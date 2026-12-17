@@ -1063,11 +1063,6 @@ export class AstReader {
             FlanAstErrors.pathText(at('type')),
             'no such field (a member class\'s slot has no type)',
             AstReader.#got(req('type')));
-        } else if ((type !== null) && mutable) {
-          throw FlanAstErrors.fieldForm(
-            FlanAstErrors.pathText(at('type')),
-            'no such field (a `let` class variable may not have a type yet)',
-            AstReader.#got(req('type')));
         }
 
         return ClassVar.of(name, {

@@ -218,22 +218,8 @@ program:1:32: Cannot use `T` in its own declaration.
 exit 1
 
 #
-# Syntax errors: `let` class member variables, `:: void`, reserved words.
+# Syntax errors: `:: void`, reserved words.
 #
-
-$ flan --eval 'class C { let x :: Int = 1 }; => C'
---
-stderr:
-program:1:17: Cannot put a type on a class variable yet.
---
-exit 1
-
-$ flan --eval 'class C { static let ?x :: Int }; => C'
---
-stderr:
-program:1:25: Cannot put a type on a class variable yet.
---
-exit 1
 
 $ flan --eval 'const x :: void = 1; => x'
 --

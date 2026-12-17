@@ -183,7 +183,7 @@ export class VarDefExec {
 
       if (this.#mutable) {
         frame.locals[this.#slot] =
-          new TypedCell(predicate, value, true, typeSpan);
+          TypedCell.of(predicate, value, true, typeSpan);
         return;
       }
 
@@ -199,7 +199,7 @@ export class VarDefExec {
 
     if (this.#mutable) {
       frame.locals[this.#slot] =
-        new TypedCell(predicate, value, false, typeSpan);
+        TypedCell.of(predicate, value, false, typeSpan);
       return;
     }
 

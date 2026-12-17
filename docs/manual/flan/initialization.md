@@ -87,22 +87,23 @@ checks this, as Java checks a `final` field:
 * The constructor's code reads an instance variable only once it is
   assigned: not in its body, not in an initializer, and not in a function
   made in either, which could run later.
-* A `const` instance variable with a
-  [type annotation](./classes.md#instance-variables) (`const x :: Type`)
-  evaluates its type where its declaration stands in the initializer phase
-  (before its initializer, if it has one) and checks any non-`void` value when
-  it exists -- right away for an initializer or a constructor argument named
-  like it, or when the constructor's body assigns it (holding the evaluated
-  predicate for the duration of construction, not on the object). The type name
-  resolves as an initializer at that declaration would (in the class body's
-  scope, never shadowed by constructor locals, and never the variable's own
-  name), under the same availability rules (so it may name an earlier instance
-  variable with an initializer, never one assigned later or only by the
-  constructor, a helper function, or a member class).
+* An instance variable (`const` or `let`) with a
+  [type annotation](./classes.md#instance-variables) (`const x :: Type`,
+  `let x :: Type`) evaluates its type where its declaration stands in the
+  initializer phase (before its initializer, if it has one) and checks every
+  non-`void` value when it exists -- right away for an initializer or a
+  constructor argument named like it, when the constructor's body assigns it,
+  and (for `let`) on every later assignment (a `const` member holds the
+  predicate only for construction; a typed `let` member keeps it in its slot).
+  The type name resolves as an initializer at that declaration would (in the
+  class body's scope, never shadowed by constructor locals, and never the
+  variable's own name), under the same availability rules (so it may name an
+  earlier instance variable with an initializer, never one assigned later or
+  only by the constructor, a helper function, or a member class).
 
 ### Initializers
 
-An initializer (and, in the same way, a `const` member's type annotation) may
+An initializer (and, in the same way, a member's type annotation) may
 use what is in scope around the class statement and the
 instance variables whose initializers come before it in the text. It may
 not use one which the constructor assigns, by an argument or in its body,
@@ -290,12 +291,14 @@ assigns. Because every static initializer runs before the static block, a
 static initializer cannot read a static variable that the static block assigns
 (move such an initializer into the static block). The static constructor reads
 a static variable only once it is assigned, by its bare name or through the
-class's name (`Point.UNIT`). A `static const` variable with a
-[type annotation](./classes.md#static-variables) (`static const x :: Type`)
-evaluates its type where its declaration stands in the static initialization
-phase (before its initializer if it has one) and checks any non-`void` value
-when it is assigned (at the initializer, or when the static block assigns it),
-under the same availability and scoping rules as a static initializer at that
+class's name (`Point.UNIT`). A static variable (`static const` or
+`static let`) with a [type annotation](./classes.md#static-variables)
+(`static const x :: Type`, `static let x :: Type`) evaluates its type where
+its declaration stands in the static initialization phase (before its
+initializer if it has one) and checks every non-`void` value when it is
+assigned (at the initializer, when the static block assigns it, and for
+`static let` on every later assignment by the class's static code), under the
+same availability and scoping rules as a static initializer at that
 declaration (never shadowed by the static block's locals, and never naming the
 variable itself, a later or unassigned static variable, a static helper
 function, or a static member class).

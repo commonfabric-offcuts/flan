@@ -11,7 +11,7 @@ import { VarRef } from '#x/VarRef';
  *   memberClass?: boolean, unused?: boolean, doc?: ?string,
  *   span?: ?FlanSpan }} ClassVarOptions
  * What a class's variable has besides its name, each optional: its type
- * annotation (`:: <name>`, as a `VarRef`, for a `const` variable only);
+ * annotation (`:: <name>`, as a `VarRef`, for a variable, not a member class);
  * whether it may hold `void` (`const ?x`, `let ?x`); whether it is mutable (a
  * `let`, which the class's own code may assign after construction); whether it
  * is a member class's slot (and so none of those); whether it is marked
@@ -83,9 +83,9 @@ export class ClassVar extends FabricPickle {
         'boolean, `true` only for one neither `opt` nor `mutable`');
     } else if ((type !== null) && !(type instanceof VarRef)) {
       throw FlanArgError.mustBe('options.type', 'VarRef|null');
-    } else if ((type !== null) && (mutable || memberClass)) {
+    } else if ((type !== null) && memberClass) {
       throw FlanArgError.mustBe('options.type',
-        'null for a `mutable` or `memberClass` variable');
+        'null for a `memberClass` variable');
     } else if ((doc !== null) && (typeof doc !== 'string')) {
       throw FlanArgError.mustBe('options.doc', 'string|null');
     }

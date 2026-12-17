@@ -206,7 +206,7 @@ in a `TypedCell` from the start:
   typed reads and writes access `#value` directly with no `super` accessor
   overhead. When the declaration runs, `VarDefExec` evaluates the type once
   just before the initializer (failing at the type's span if unbound or `void`)
-  and stores `new TypedCell(predicate, value, opt, typeSpan)` in
+  and stores `TypedCell.of(predicate, value, opt, typeSpan)` in
   `frame.locals[slot]`, checking any non-`void` initial value through the
   cell's checking store. Any closure that references or assigns the variable
   captures the `TypedCell` itself into its flat `captures` array --
@@ -217,11 +217,32 @@ in a `TypedCell` from the start:
   so `VarSetExec` chooses a dedicated `typedLocalCell`/`typedCaptureCell` write
   path that calls `cell.setChecked(value, span)`; the untyped `localValue`,
   `localCell`, and `captureCell` write paths remain untouched and incur no
-  extra test. Class member `let` slots in `ClassExec` can build on the same
-  cell kind (sharing the `value`/`opt`/`setChecked()` interface), though they
-  will additionally need a way to set the predicate when the member's
-  declaration runs (since member slots are allocated before initializers run)
-  and to keep "not yet set" apart from "declared optional".
+  extra test.
+* **Typed `let` class members (`TypedCell.deferred`).** Because an object's (or
+  class part's) member slots are allocated in `ClassExec#makeLevel()` /
+  `#makeStaticLevel()` before initializers run, each typed `let` instance or
+  static variable allocates `TypedCell.deferred(v.opt)`, whose `#predicate`
+  starts `null` while `#opt` records whether the member was declared `?` --
+  keeping "predicate not yet set" distinct from "declared optional". Any
+  `setChecked()` before the predicate is set fails as an internal error. When
+  the member's declaration runs in text order:
+  * **Initializer:** `VarSetExec` (`initTypedLocalCell` in `SimpleConstructor`
+    or `initTypedCaptureCell`) evaluates the type, evaluates the initializer,
+    and calls `cell.initWithValue(predicate, value, typeSpan)`.
+  * **Constructor argument:** the leading argument-binding `VarSetExec`
+    (`bindPendingTypedCaptureCell`) stores the argument via
+    `cell.bindPendingArg(value)`; when the member's declaration is reached,
+    `MemberTypeExec.initCell()` evaluates the type and calls
+    `cell.initPredicate(predicate, argSpan)`, checking the pending argument
+    and sealing the predicate into the cell.
+  * **Constructor body or static block assignment:** `MemberTypeExec.initCell()`
+    evaluates the type at the declaration's position and sets `#predicate` into
+    the cell; every subsequent write (constructor body, static block, methods,
+    helpers, static code, and closures) uses `typedCaptureCell` and checks
+    through `cell.setChecked(value, span)`.
+  * Untyped members and typed `const` members allocate plain `Cell`s, and
+    `ClassStateExec` unwraps both `Cell` and `TypedCell` for class-side reads
+    (`class.x`, `C.x`).
 
 #### Runs of functions and classes (`FuncsExec`)
 

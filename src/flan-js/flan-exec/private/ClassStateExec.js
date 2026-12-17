@@ -2,6 +2,7 @@ import { FabricUserClass } from '@this/data-model';
 import { FlanInternalError } from '@this/error';
 
 import { Cell } from '#p/Cell';
+import { TypedCell } from '#p/TypedCell';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricUserObject} FabricUserObject */
@@ -137,7 +138,7 @@ export class ClassStateExec {
 
     // A slot holds the static variable's value; anything else is the
     // static helper function (or static member class) itself.
-    return (found instanceof Cell)
+    return ((found instanceof Cell) || (found instanceof TypedCell))
       ? found.value
       : /** @type {BaseFabricValue} */ (found);
   }

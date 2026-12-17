@@ -305,13 +305,6 @@ program:1:10: Cannot use `T` in its own declaration.
 --
 exit 1
 
-$ flan --eval 'class C { let x :: Int = 1 }; => C'
---
-stderr:
-program:1:17: Cannot put a type on a class variable yet.
---
-exit 1
-
 #
 # AST representation and AST-from-data execution.
 #

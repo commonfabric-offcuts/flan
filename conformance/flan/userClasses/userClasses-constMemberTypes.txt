@@ -446,8 +446,7 @@ program:1:49: Cannot use `T` as a type: it is a `let` variable.
 exit 1
 
 #
-# Syntax errors: `:: void`, `let` class variables (instance and static), and
-# reserved words.
+# Syntax errors: `:: void` and reserved words.
 #
 
 $ flan --eval 'class C { const x :: void = 1 }; => C'
@@ -461,20 +460,6 @@ $ flan --eval 'class C { static const ?x :: void }; => C'
 --
 stderr:
 program:1:30: Cannot use `void` as a declaration type.
---
-exit 1
-
-$ flan --eval 'class C { let x :: Int = 1 }; => C'
---
-stderr:
-program:1:17: Cannot put a type on a class variable yet.
---
-exit 1
-
-$ flan --eval 'class C { static let x :: Int = 1 }; => C'
---
-stderr:
-program:1:24: Cannot put a type on a class variable yet.
 --
 exit 1
 
@@ -631,12 +616,5 @@ $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { 
 --
 stderr:
 program: At `body.funcs[0].instanceVars[0].type`: Expected a `VarRef`; got a `Literal`.
---
-exit 1
-
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { funcs: [#core.flan.ast.Class@1 { name: @C, superclass: #core.flan.ast.VarRef@1 { name: @Object }, instanceVars: [#core.flan.ast.ClassVar@1 { name: @x, mutable: true, type: #core.flan.ast.VarRef@1 { name: @Int } }], instanceConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [#core.flan.ast.VarSet@1 { name: @x, expr: #core.flan.ast.Literal@1 { value: 1 } }, #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }] }, resultOpt: true }, staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] }, resultOpt: true } }], statements: [], result: #core.flan.ast.VarRef@1 { name: @C } } }'
---
-stderr:
-program: At `body.funcs[0].instanceVars[0].type`: Expected no such field (a `let` class variable may not have a type yet); got a value of class `Pickle`.
 --
 exit 1

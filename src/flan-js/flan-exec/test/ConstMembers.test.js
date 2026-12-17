@@ -578,17 +578,6 @@ describe('`const` class member type annotations', () => {
         .toThrow('Cannot use `void` as a declaration type.');
     }
 
-    for (const src of [
-      'class C { let x :: Int = 1 }\n=> C',
-      'class C { let ?x :: Int }\n=> C',
-      'class C { static let x :: Int = 1 }\n=> C',
-      'class C { static let ?x :: Int }\n=> C'
-    ]) {
-      expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
-      expect(() => FlanParser.parseProgram(src, 'p'))
-        .toThrow('Cannot put a type on a class variable yet.');
-    }
-
     expect(() => FlanParser.parseProgram('class C { const x :: this = 1 }\n=> C', 'p'))
       .toThrow('Cannot use `this` as a name: it is a reserved word.');
     expect(() => FlanParser.parseProgram('class C { const x\n:: Int = 1 }\n=> C', 'p'))

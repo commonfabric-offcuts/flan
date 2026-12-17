@@ -23,11 +23,12 @@ import { ClassRefs } from '#x/ClassRefs';
  */
 
 /**
- * @typedef {{ assigned: Set<string>, maybe: Set<string>, done: boolean }}
- *   AssignState
+ * @typedef {{ assigned: Set<string>, maybe: Set<string>, typed: Set<string>,
+ *   done: boolean }} AssignState
  * What a constructor (or the static constructor) has assigned at a point in
  * it: the instance (or static) variables assigned on every path to the
- * point; those assigned on some path; and whether no path reaches the point
+ * point; those assigned on some path; those typed variables whose type
+ * annotation has already been evaluated; and whether no path reaches the point
  * (every one has thrown).
  */
 
@@ -706,7 +707,9 @@ export class ClassChecks {
 
     const ctorPath     = AstWalk.step(path, 'instanceConstructor');
     /** @type {AssignState} */
-    const state        = { assigned: new Set(), maybe: new Set(), done: false };
+    const state        = {
+      assigned: new Set(), maybe: new Set(), typed: new Set(), done: false
+    };
     const locals       = new Set();
     /** @type {AssignContext} */
     const argContext = {
@@ -814,7 +817,9 @@ export class ClassChecks {
 
     const ctorPath = AstWalk.step(path, 'staticConstructor');
     /** @type {AssignState} */
-    const state    = { assigned: new Set(), maybe: new Set(), done: false };
+    const state    = {
+      assigned: new Set(), maybe: new Set(), typed: new Set(), done: false
+    };
     /** @type {AssignContext} */
     const context  = {
       ivars: new Map(node.staticVars.map((v) => [v.name, v])),
@@ -904,6 +909,8 @@ export class ClassChecks {
           if (found !== null) {
             return found;
           }
+
+          state.typed.add(v.name);
         }
       }
 
@@ -945,6 +952,8 @@ export class ClassChecks {
         if (found !== null) {
           return found;
         }
+
+        state.typed.add(v.name);
       }
 
       if ((idx < stmts.length) && (stmts[idx].name === v.name)) {
@@ -1664,7 +1673,9 @@ export class ClassChecks {
 
         if ((n.kind === 'varSet') && noAssigning && ivars.has(n.name)
             && !shadow.has(n.name)
-            && !(ivars.get(n.name).mutable && state.assigned.has(n.name))) {
+            && !(ivars.get(n.name).mutable && state.assigned.has(n.name)
+              && ((ivars.get(n.name).type === null)
+                || state.typed.has(n.name)))) {
           // A `let` once assigned (on every path so far) may be assigned
           // again anywhere; any first assignment is a statement's.
           return {
@@ -1783,6 +1794,9 @@ export class ClassChecks {
     return {
       assigned: new Set(state.assigned),
       maybe:    new Set(state.maybe),
+      // Types are checked linearly in the declaration phase before any `if`,
+      // so `typed` never diverges across branches and can be shared.
+      typed:    state.typed,
       done:     state.done
     };
   }

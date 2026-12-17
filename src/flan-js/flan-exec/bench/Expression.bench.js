@@ -639,6 +639,42 @@ const CLOSURE_TYPE_PROGRAMS = Object.freeze([
 ].map((i) => Object.freeze(i)));
 
 /**
+ * @type {ReadonlyArray<{ name: string, input: string }>} The programs which
+ *   `lang-class-let-type-eval` evaluates, each with its name for the report:
+ *   untyped versus class-typed and predicate-typed `let` instance member
+ *   assignments and object construction.
+ */
+const LET_MEMBER_TYPE_PROGRAMS = Object.freeze([
+  {
+    name:  'untyped-bump',
+    input: 'class Tally { let n = 0; public bump() { n += 1; return n } }\n'
+      + 'const t = new Tally()\n=> fn () => t.bump()'
+  },
+  {
+    name:  'class-typed-bump',
+    input: 'class Tally { let n :: Int = 0; public bump() { n += 1; '
+      + 'return n } }\nconst t = new Tally()\n=> fn () => t.bump()'
+  },
+  {
+    name:  'predicate-typed-bump',
+    input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
+      + 'const pos = new Pos()\n'
+      + 'class Tally { let n :: pos = 0; public bump() { n += 1; '
+      + 'return n } }\nconst t = new Tally()\n=> fn () => t.bump()'
+  },
+  {
+    name:  'new-untyped',
+    input: 'class Tally { let n = 0; public get() => n }\n'
+      + '=> fn () => new Tally()'
+  },
+  {
+    name:  'new-class-typed',
+    input: 'class Tally { let n :: Int = 0; public get() => n }\n'
+      + '=> fn () => new Tally()'
+  }
+].map((i) => Object.freeze(i)));
+
+/**
  * @type {ReadonlyArray<{ name: string, kind: string,
  *   write?: (value: *) => string, read?: (text: string) => number,
  *   inputs?: ReadonlyArray<{ name: string, input: string }>,
@@ -914,6 +950,22 @@ export const CASES = Object.freeze([
     name:   'lang-closure-type-eval',
     kind:   'call',
     inputs: CLOSURE_TYPE_PROGRAMS,
+    run:    (text, count) => {
+      const vat  = new Vat(ImportSources.CORE);
+      const func = /** @type {*} */ (vat.prepareProgram(
+        FlanParser.parseProgram(text)).evaluate(vat.globalEnvironment));
+      let   result = 0;
+
+      for (let i = 0; i < count; i++) {
+        result += func.call([], null).typeName.length;
+      }
+      return result;
+    }
+  },
+  {
+    name:   'lang-class-let-type-eval',
+    kind:   'call',
+    inputs: LET_MEMBER_TYPE_PROGRAMS,
     run:    (text, count) => {
       const vat  = new Vat(ImportSources.CORE);
       const func = /** @type {*} */ (vat.prepareProgram(

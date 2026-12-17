@@ -17,8 +17,8 @@ it: it is a
 
 * `name`: the variable's name.
 * `type`: the [type annotation](../classes.md#instance-variables) on a `const`
-  variable (`:: <name>`), a [`VarRef`](./VarRefAst.md). Not allowed on a
-  `mutable` (`let`) variable (yet) or on a `memberClass` slot.
+  or `let` variable (`:: <name>`), a [`VarRef`](./VarRefAst.md). Not allowed
+  on a `memberClass` slot.
 * `opt`: `true` for one which may hold `void` (`const ?x`, `let ?x`).
 * `mutable`: `true` for one declared `let`, which the class's methods and
   helper functions may assign.
