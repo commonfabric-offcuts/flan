@@ -35,8 +35,9 @@ queries for Flan, following the
 * `build-grammar.sh`: copies the grammar sources into `out/tree-sitter-flan/`
   and runs `tree-sitter generate --abi=14` there.
 * `check-repo-flan.sh`: builds into `out/tree-sitter-flan/`, runs the corpus and
-  highlight tests (`test/doc-sections/`'s too), validates all five query files, and parses every `.flan` file
-  in `src/flan-system/`, `conformance/flan/`, and `docs/`.
+  highlight tests (`test/doc-sections/`'s too), validates all five query
+  files, and parses every `.flan` file in `src/flan-system/`,
+  `conformance/flan/`, and `docs/`.
 
 ## Grammar scope
 
@@ -47,6 +48,10 @@ mixed operator clusters without parentheses, strict argument ordering, or
 doc-comment placement rules), the Tree-sitter grammar is intentionally looser so
 valid Flan parses with zero `ERROR` nodes and incomplete code highlights cleanly
 while editing.
+
+So, for one, the scanner marks a section of arguments and result (`* args:`
+and `* returns:`) in any doc comment, since it cannot know what the doc
+comment documents, where Flan's parser reads one only in a function's.
 
 ## Prerequisites
 

@@ -3,9 +3,10 @@
 # comment: `* args:` has an entry for each argument which binds a name, in
 # order, by that name, and `* returns:` documents the result, except where
 # the parse can tell the function always produces `void`. Each entry's text
-# is its argument's doc comment's text in the AST (`--debug-ast=docs`), and
-# the function's is the text before the section; `* returns:` is checked,
-# and kept nowhere. A section is checked whether or not the docs are kept.
+# is its argument's doc comment's text in the AST (`--debug-ast=docs`), the
+# text of `* returns:` is the function's `resultDoc`, and the function's
+# `doc` is the text before the section. A section is checked whether or not
+# the docs are kept, and its errors come in the text's order.
 #
 
 sections.flan:
@@ -41,7 +42,8 @@ const funcs = it.payload[@body].payload[@funcs]
 
 funcs.map(fn (-, f) => [
   f.payload[@doc] ?? @none,
-  f.payload[@args].map(fn (-, a) => a.payload[@doc] ?? @none)
+  f.payload[@args].map(fn (-, a) => a.payload[@doc] ?? @none),
+  f.payload[@resultDoc] ?? @none
 ])
 --
 
@@ -107,6 +109,39 @@ fn f(a) => a
 f(1)
 --
 
+entryForm.flan:
+---
+* args:
+  * a : The value.
+---
+fn id(a) => a
+--
+
+tab.flan:
+---
+* args:
+	* a: Indented with a tab.
+---
+fn id(a) => a
+--
+
+voidBody.flan:
+---
+* returns: Nothing at all.
+---
+fn nothing() => void
+--
+
+textOrder.flan:
+---
+* args:
+  * b: Not the argument, which is reported before the body's error.
+---
+fn f(a) {
+  => a +
+}
+--
+
 voidResult.flan:
 ---
 * returns: Nothing at all.
@@ -119,7 +154,7 @@ $ flan sections.flan
 --
 
 $ flan --debug-ast=docs sections.flan | fvi --write-format=compact --load-from=docs.flan
-[["Scales a sum.\n",["The first number.\n",@none,"The second, which may be left out,\nin which case it counts as `0`.\n\nA second paragraph.\n",@none,"The scale.\n"]],[@none,["A number.\n"]]]
+[["Scales a sum.\n",["The first number.\n",@none,"The second, which may be left out,\nin which case it counts as `0`.\n\nA second paragraph.\n",@none,"The scale.\n"],"The scaled sum.\n"],[@none,["A number.\n"],"Half of it: allowed, as the parse cannot tell what `return`\ngives.\n"]]
 --
 
 $ flan wrongName.flan
@@ -161,6 +196,34 @@ $ flan noResult.flan
 --
 stderr:
 noResult.flan:2:3: Cannot use `* returns:` in the doc comment of a function whose body has no result, which always produces `void`.
+--
+exit 1
+
+$ flan entryForm.flan
+--
+stderr:
+entryForm.flan:3:3: The entry of `a` in `* args:` must be written `* a: <text>`, with the name right after the `* ` and the `:` right after the name.
+--
+exit 1
+
+$ flan tab.flan
+--
+stderr:
+tab.flan:3:1: Cannot indent a line of a doc comment's `* args:` or `* returns:` section with a tab; indent it with spaces.
+--
+exit 1
+
+$ flan voidBody.flan
+--
+stderr:
+voidBody.flan:2:3: Cannot use `* returns:` in the doc comment of a function whose body is `void`, which always produces `void`.
+--
+exit 1
+
+$ flan textOrder.flan
+--
+stderr:
+textOrder.flan:3:5: Expected the argument `a` in `* args:`; got `b`.
 --
 exit 1
 

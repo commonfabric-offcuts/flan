@@ -445,8 +445,8 @@ $ flan --debug-ast=docs --eval -- "$(cat commandLine.txt)"
 --
 
 #
-# An AST read from data keeps the `doc` fields it has, which must be
-# strings.
+# An AST read from data keeps the `doc` fields it has, and a `Function`'s
+# `resultDoc`, which must be strings.
 #
 
 $ flan --debug-ast --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 { value: 1 }, doc: "From data.\n" }'
@@ -464,6 +464,27 @@ $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Literal@1 
 --
 stderr:
 program: At `doc`: Expected a `string`; got a value of class `Symbol`.
+--
+exit 1
+
+$ flan --debug-ast --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Literal@1 { value: 1 }, resultDoc: "One.\n" } }'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Function@1 {
+    args: [],
+    expr: #core.flan.ast.Literal@1 {
+      value: 1
+    },
+    resultDoc: """
+      One.
+      """
+  }
+}
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Literal@1 { value: 1 }, resultDoc: 1 } }'
+--
+stderr:
+program: At `body.resultDoc`: Expected a `string`; got a value of class `Int`.
 --
 exit 1
 

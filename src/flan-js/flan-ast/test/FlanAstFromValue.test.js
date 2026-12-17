@@ -363,7 +363,8 @@ describe('doc comments\' text, as `doc` fields', () => {
   test('reads back a parsed program\'s, with `docs: true`', () => {
     const ast  = FlanParser.parseProgram(
       '---\nF.\n---\n\n---\nX.\n---\nconst x = 1\n'
-      + '---\nG.\n\n* args:\n  * a: A.\n---\nfn g(a) => a\n=> g(x)', 'p',
+      + '---\nG.\n\n* args:\n  * a: A.\n* returns: R.\n---\nfn g(a) => a\n'
+      + '=> g(x)', 'p',
       { docs: true });
     const read = FlanAst.programFromValue(Fval1Parser.parseOne(
       Fval1Stringifier.stringify(ast)));
@@ -375,6 +376,7 @@ describe('doc comments\' text, as `doc` fields', () => {
 
     expect(body.vars[0].doc).toBe('X.\n');
     expect(body.funcs[0].doc).toBe('G.\n');
+    expect(body.funcs[0].resultDoc).toBe('R.\n');
     expect(body.funcs[0].args[0].doc).toBe('A.\n');
   });
 
@@ -392,6 +394,7 @@ describe('doc comments\' text, as `doc` fields', () => {
     ${'a `Program`\'s'} | ${node('Program', { body: lit(1), doc: '@x' })}                        | ${'At `doc`: Expected a `string`; got a value of class `Symbol`.'}
     ${'a `VarDef`\'s'}  | ${node('VarDef', { name: '@a', expr: lit(1), doc: 1 })}                 | ${'At `doc`: Expected a `string`; got a value of class `Int`.'}
     ${'a `Function`\'s'} | ${node('Function', { args: [], expr: lit(1), doc: true })}          | ${'At `doc`: Expected a `string`; got `true`.'}
+    ${'a `Function`\'s `resultDoc`'} | ${node('Function', { args: [], expr: lit(1), resultDoc: 1 })} | ${'At `resultDoc`: Expected a `string`; got a value of class `Int`.'}
     ${'an argument\'s'} | ${node('Function', { args: [node('Arg', { kind: '@required', name: '@a', doc: '@d' })], expr: lit(1) })} | ${'At `args[0].doc`: Expected a `string`; got a value of class `Symbol`.'}
   `('rejects $label which is not a `string`', ({ value, message }) => {
     expect(errorOf(value)).toBe(message);

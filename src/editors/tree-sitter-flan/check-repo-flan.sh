@@ -57,10 +57,19 @@ echo "==> Running tree-sitter corpus and highlight tests..."
 # `<row>:<column>-<row>:<column> <capture> <text>`, from 0.
 echo "==> Checking doc comment section highlights..."
 docTestDir="${scriptDir}/test/doc-sections"
-(cd "${grammarDir}" && run-tree-sitter query --captures queries/highlights.scm "${docTestDir}/doc-sections.flan") \
-  | sed -nE 's/^ *pattern: *[0-9]+, capture: [0-9]+ - (keyword|variable\.parameter), start: \(([0-9]+), ([0-9]+)\), end: \(([0-9]+), ([0-9]+)\), text: `([^`]*)`$/\2:\3-\4:\5 \1 \6/p' \
+captureLine='s/^ *pattern: *[0-9]+, capture: [0-9]+ - '
+captureLine+='(keyword|variable\.parameter), '
+captureLine+='start: \(([0-9]+), ([0-9]+)\), end: \(([0-9]+), ([0-9]+)\), '
+captureLine+='text: `([^`]*)`$/\2:\3-\4:\5 \1 \6/p'
+(cd "${grammarDir}" \
+  && run-tree-sitter query --captures queries/highlights.scm \
+    "${docTestDir}/doc-sections.flan") \
+  | sed -nE "${captureLine}" \
   | diff -u "${docTestDir}/doc-sections.expected" - \
-  || { echo "Doc comment section highlights differ from the expected ones." >&2; exit 1; }
+  || {
+    echo 'Doc comment section highlights differ from the expected ones.' 1>&2
+    exit 1
+  }
 
 echo "==> Validating query files against fviMain.flan..."
 for q in highlights.scm brackets.scm indents.scm outline.scm overrides.scm; do

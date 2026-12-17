@@ -300,9 +300,10 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * Notes that the doc comments' text is to be kept in the nodes made: the
    * file's (see {@link #fileDoc}), a declaration's, and an argument's (from
-   * its function's; see {@link #withDoc}), as their `doc`. Without this,
-   * where each doc comment is, and a function's section of arguments and
-   * result, are still checked, but the text goes nowhere.
+   * its function's; see {@link #parseFunctionRest}), as their `doc`, and a
+   * function's `* returns:` as its `resultDoc`. Without this, where each doc
+   * comment is, and a function's section of arguments and result, are still
+   * checked, but the text goes nowhere.
    */
   keepDocs() {
     this.#keepDocs = true;
@@ -1142,10 +1143,10 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Gives a statement its doc comment, if it has one, which must document a
-   * function statement (a declaration takes its own; see
-   * {@link #parseDeclaration}): the function statement, with the doc
-   * comment's text if it is kept (see {@link #keepDocs}).
+   * Checks that a statement's doc comment, if it has one, documents a
+   * function or class statement (a declaration takes its own; see
+   * {@link #parseDeclaration}), which has the doc comment's text already, if
+   * it is kept (see {@link #keepDocs}).
    *
    * @param {FlanStatement} statement The statement, as parsed.
    * @param {?Token} docToken The doc comment before it, or `null` for none.
@@ -1160,63 +1161,25 @@ export class LanguageParser extends LanguageValueParser {
       throw FlanSyntaxError.docCommentNotExpected(docToken.location);
     }
 
-    if (statement.kind === 'class') {
-      // A class has its doc comment's text already (see
-      // `#parseExpressionStatement`).
-      return statement;
-    }
-
-    const func   = /** @type {FlanFunction} */ (statement);
-    const result = this.#withDoc(func, docToken, false);
-
-    if (result !== func) {
-      this.#functionStatements.add(result);
-    }
-
-    return result;
+    // The statement has its doc comment's text already (see
+    // `#parseExpressionStatement`).
+    return statement;
   }
 
   /**
-   * Gives a function its doc comment, checking the doc comment's `* args:`
-   * and `* returns:` section, if it has one, against the function (see
-   * `DocSection`), whether or not the doc comments' text is kept. If it is
-   * (see {@link #keepDocs}), the function is made anew with the doc
-   * comment's text before the section as its `doc`, and each argument with
-   * its entry's text as its `doc`.
+   * Reads the `* args:` and `* returns:` section of a function's doc comment,
+   * if it has one, and checks its form (see `DocSection`), whether or not
+   * the doc comments' text is kept.
    *
-   * @param {FlanFunction} func The function, as parsed.
-   * @param {Token} docToken Its doc comment.
-   * @param {boolean} isConstructor Whether it is a class's constructor.
-   * @returns {FlanFunction} The function, with its doc comment's text if it
-   *   is kept.
-   * @throws {FlanSyntaxError} Thrown if the section is ill-formed or does
-   *   not fit the function.
+   * @param {?Token} docToken The doc comment, or `null` for none.
+   * @returns {?DocSection} The section, or `null` if there is none.
+   * @throws {FlanSyntaxError} Thrown if the section is ill-formed.
    */
-  #withDoc(func, docToken, isConstructor) {
-    const text    = /** @type {DocComment} */ (docToken.value).text;
-    const section = DocSection.fromText(text,
-      (line, column) => this.#docLocationAt(docToken, line, column));
-    const argDocs = (section === null)
+  #docSectionOf(docToken) {
+    return (docToken === null)
       ? null
-      : section.check(func.args,
-        LanguageParser.#voidReasonOf(func, isConstructor));
-
-    if (!this.#keepDocs) {
-      return func;
-    }
-
-    const doc  = (section === null) ? text : section.prose;
-    const args = (argDocs === null)
-      ? func.args
-      : func.args.map((a, at) => ((argDocs[at] === null)
-        ? a
-        : Arg.of(a.name, a.argKind, {
-          key: a.key, type: a.type, doc: argDocs[at], unused: a.unused,
-          span: a.span
-        })));
-
-    return FunctionNode.of(func.name, args, func.expr, func.span, doc,
-      func.resultOpt, false, func.resultType);
+      : DocSection.fromText(/** @type {DocComment} */ (docToken.value).text,
+        (line, column) => this.#docLocationAt(docToken, line, column));
   }
 
   /**
@@ -1730,8 +1693,9 @@ export class LanguageParser extends LanguageValueParser {
    * @param {?string} closer The closing delimiter of the block the
    *   statement is in, `}`, or `null` for none.
    * @param {?Token} [docToken] The doc comment before the statement, or
-   *   `null` (the default) for none: a class beginning the statement keeps
-   *   its text, which {@link #documented} lets stand only for a class
+   *   `null` (the default) for none: a class or function beginning the
+   *   statement takes it (see {@link #parseFunctionRest}), which
+   *   {@link #documented} lets stand only for a class or function
    *   statement.
    * @returns {FlanStatement} The statement.
    */
@@ -1740,7 +1704,7 @@ export class LanguageParser extends LanguageValueParser {
 
     const primary = this.#isClassStart(first)
       ? this.#parseClassRest(first, this.#docTextOf(docToken))
-      : this.#primaryFrom(first, closer, true, false);
+      : this.#primaryFrom(first, closer, true, false, docToken);
 
     if ((primary.kind === 'varRef') && !first.isPunctuation('(')
         && LanguageParser.#isAssignmentOperator(this._prot_peek())) {
@@ -2897,10 +2861,22 @@ export class LanguageParser extends LanguageValueParser {
    *   name, already read (see {@link #memberNameFrom}), with its token; or
    *   `null` (the default) to read an optional `name` here (see
    *   {@link #nameFrom}).
+   * @param {?Token} [docToken] The function's doc comment, or `null` (the
+   *   default) for none. Its section of arguments and result (see
+   *   `DocSection`), if it has one, is checked in the text's order: its form
+   *   first, its `* args:` once the argument list is read, and its
+   *   `* returns:` as soon as what the function produces is known (for a
+   *   constructor, after its argument list; for a function with the result
+   *   type `:: void`, after that; otherwise after its body). If the doc
+   *   comments' text is kept (see {@link #keepDocs}), the function's `doc` is
+   *   its text before the section, its `resultDoc` that of its `* returns:`,
+   *   and each argument's `doc` that of its entry.
    * @returns {FunctionNode} The function.
    */
   #parseFunctionRest(keyword, inList, closer, commaEnds, bindsName = true,
-      memberName = null) {
+      memberName = null, docToken = null) {
+    const section       = this.#docSectionOf(docToken);
+    const isConstructor = (keyword.text === Class.CONSTRUCTOR_WORD);
     let name          = null;
     /** @type {?Token} */
     let funcNameToken = null;
@@ -2927,7 +2903,7 @@ export class LanguageParser extends LanguageValueParser {
 
       // An argument declaration's mark of being unused, if it has one, which
       // a placeholder may not have. (An argument's doc comment's text is its
-      // entry in its function's; see `#withDoc()`.)
+      // entry in its function's; see `#parseFunctionRest()`.)
       /** @type {{ unused?: boolean }} */
       let markOf = {};
       /** @type {?Token} */
@@ -3090,6 +3066,12 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_afterComma(after, this._prot_peek(), ')');
     }
 
+    const argDocs = (section === null) ? null : section.checkArgs(argDecls);
+
+    if (isConstructor) {
+      section?.checkReturns('constructor');
+    }
+
     if (inList) {
       // A result type (if any) and the body must begin on the line of the `)`.
       this._prot_endAtLineBreaks();
@@ -3100,7 +3082,7 @@ export class LanguageParser extends LanguageValueParser {
     const typeColon  = this._prot_consumePunctuation('::');
 
     if (typeColon !== null) {
-      if (keyword.text === Class.CONSTRUCTOR_WORD) {
+      if (isConstructor) {
         throw FlanSyntaxError.resultTypeOnConstructor(typeColon.location);
       }
 
@@ -3130,6 +3112,7 @@ export class LanguageParser extends LanguageValueParser {
 
     if (isVoidResult) {
       resultKind = 'void';
+      section?.checkReturns('voidResultType');
     } else if (resultType !== null) {
       resultKind = 'type';
     }
@@ -3195,6 +3178,11 @@ export class LanguageParser extends LanguageValueParser {
       throw FlanSyntaxError.noResultWithResultType(token.location);
     }
 
+    if (section !== null) {
+      section.checkReturns(
+        LanguageParser.#voidBodyReasonOf(token, expr, usesReturn));
+    }
+
     if (usesReturn) {
       // The body uses `return`: it is evaluated within a block which binds
       // the breaker `return` invokes. A body which does not use it has no
@@ -3207,8 +3195,31 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_endAtLineBreaks();
     }
 
-    const node = FunctionNode.of(name, argDecls, expr,
-      this.#spanOf(keyword.position), null, resultOpt, false, resultType);
+    // The doc comment's text, if it is kept, split by its section.
+    /** @type {?string} */
+    let doc       = null;
+    /** @type {?string} */
+    let resultDoc = null;
+    let args      = argDecls;
+
+    if ((docToken !== null) && this.#keepDocs) {
+      doc       = (section === null)
+        ? /** @type {DocComment} */ (docToken.value).text
+        : section.prose;
+      resultDoc = section?.returns ?? null;
+      args      = (argDocs === null)
+        ? argDecls
+        : argDecls.map((a, at) => ((argDocs[at] === null)
+          ? a
+          : Arg.of(a.name, a.argKind, {
+            key: a.key, type: a.type, doc: argDocs[at], unused: a.unused,
+            span: a.span
+          })));
+    }
+
+    const node = FunctionNode.of(name, args, expr,
+      this.#spanOf(keyword.position), doc, resultOpt, false, resultType,
+      resultDoc);
 
     this.#bareForms.set(node, keyword);
 
@@ -4166,7 +4177,7 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @param {Token} keyword The member's first word, just read.
    * @param {?Token} docToken Its doc comment, or `null` for none (see
-   *   {@link #withDoc}).
+   *   {@link #parseFunctionRest}).
    * @param {boolean} isHelper Whether it is a helper function.
    * @returns {FlanFunction} The member, as a function: named for a method or
    *   a helper function, unnamed for the constructor.
@@ -4203,7 +4214,7 @@ export class LanguageParser extends LanguageValueParser {
 
     try {
       func = this.#parseFunctionRest(keyword, true, '}', false, isHelper,
-        memberName);
+        memberName, docToken);
     } finally {
       this.#thisAllowed = false;
     }
@@ -4227,9 +4238,7 @@ export class LanguageParser extends LanguageValueParser {
         LanguageParser.#FUNCTION_DECLARATION);
     }
 
-    return (docToken === null)
-      ? func
-      : this.#withDoc(func, docToken, isConstructor);
+    return func;
   }
 
   /**
@@ -5189,9 +5198,12 @@ export class LanguageParser extends LanguageValueParser {
    *   prefix operator's operand.
    * @param {boolean} commaEnds Whether a `,` ends the expression too, for a
    *   prefix operator's operand.
+   * @param {?Token} [docToken] The doc comment before a statement this
+   *   `primary` begins, for a function to take (see
+   *   {@link #parseFunctionRest}), or `null` (the default) for none.
    * @returns {FlanExpression} The `primary`.
    */
-  #primaryFrom(token, closer, inList, commaEnds) {
+  #primaryFrom(token, closer, inList, commaEnds, docToken = null) {
     const what = 'an expression';
 
     switch (token.kind) {
@@ -5228,7 +5240,8 @@ export class LanguageParser extends LanguageValueParser {
         } else if (token.text === Loop.WHILE_KEYWORD) {
           return this.#parseWhileRest(token, inList);
         } else if (token.text === FunctionNode.KEYWORD) {
-          return this.#parseFunctionRest(token, inList, closer, commaEnds);
+          return this.#parseFunctionRest(token, inList, closer, commaEnds,
+            true, null, docToken);
         } else if ((token.text === Loop.BREAK_KEYWORD)
             || (token.text === Loop.CONTINUE_KEYWORD)) {
           return this.#parseLoopBreakRest(token, inList, closer, commaEnds);
@@ -6477,30 +6490,31 @@ export class LanguageParser extends LanguageValueParser {
   static #POWER_OPERATOR = '**';
 
   /**
-   * Tells why a function always produces `void`, if the parse can tell that
-   * it does (see `DocSection`): it is a constructor, its result type is
-   * `:: void`, or its body is a block with no result and no breaker (so no
-   * `return` from it, or `break` out of it, gives a value).
+   * Tells why a function's body always produces `void`, if the parse can
+   * tell that it does (see `DocSection`): it is a block with no `=>` result
+   * and no `return`, or it is `void` (a block with no result and no
+   * breaker, so that no `break` out of it gives a value).
    *
-   * @param {FlanFunction} func The function.
-   * @param {boolean} isConstructor Whether it is a class's constructor.
-   * @returns {?('constructor'|'voidResultType'|'noResult')} Why, or `null`
-   *   if the parse cannot tell.
+   * @param {Token} token The body's first token: its `{`, or the `=>`.
+   * @param {FlanExpression} expr The body, as parsed.
+   * @param {boolean} usesReturn Whether the body uses `return`.
+   * @returns {?('noResult'|'voidBody')} Why, or `null` if the parse cannot
+   *   tell.
    */
-  static #voidReasonOf(func, isConstructor) {
-    const expr = func.expr;
-
-    if (isConstructor) {
-      return 'constructor';
-    } else if (func.resultType?.kind === 'voidType') {
-      return 'voidResultType';
-    } else if ((expr.kind === 'block')
-        && (/** @type {Block} */ (expr).result === null)
-        && (/** @type {Block} */ (expr).breaker === null)) {
-      return 'noResult';
+  static #voidBodyReasonOf(token, expr, usesReturn) {
+    if (expr.kind !== 'block') {
+      return null;
     }
 
-    return null;
+    const block = /** @type {Block} */ (expr);
+
+    if (token.isPunctuation('{')) {
+      return ((block.result === null) && !usesReturn) ? 'noResult' : null;
+    }
+
+    return ((block.result === null) && (block.breaker === null))
+      ? 'voidBody'
+      : null;
   }
 
   /**

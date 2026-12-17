@@ -32,18 +32,20 @@ import { Arg } from '#x/Arg';
  * `VoidType` `resultType` always produces `void` (enforced at parse and AST
  * read time, with no runtime check). Make one with {@link Function.of}.
  *
- * A function statement may carry its doc comment's text, its `doc` (see
- * the manual's Flan page), which the parser keeps only when asked to; so may
- * each argument declaration (an `Arg`). A function statement (or a class's
+ * A function statement (or a class's member) may carry its doc comment's
+ * text, its `doc`, and the text of the doc comment's `* returns:`, its
+ * `resultDoc` (see the manual's page on doc comments), which the parser keeps
+ * only when asked to; so may each argument declaration (an `Arg`), the text
+ * of its entry in `* args:`. A function statement (or a class's
  * helper function) may be marked `unused`, as may each argument declaration
  * (see `UnusedBindings`).
  *
  * As a value, it is the pickle `core.flan.ast.Function@1 { name?, args,
- * resultType?, expr, doc?, resultOpt?, unused? }`, `resultOpt` and `unused`
- * (`true`) only if so, whose `name` is a `symbol`, whose `args` is an array
- * of `Arg`s, whose `resultType` is a `VarRef` or a `VoidType`, and whose `doc`
- * is a `string` (see the manual's page on Flan AST types); the getters give
- * the names as strings.
+ * resultType?, expr, doc?, resultDoc?, resultOpt?, unused? }`, `resultOpt`
+ * and `unused` (`true`) only if so, whose `name` is a `symbol`, whose `args`
+ * is an array of `Arg`s, whose `resultType` is a `VarRef` or a `VoidType`,
+ * and whose `doc` and `resultDoc` are `string`s (see the manual's page on
+ * Flan AST types); the getters give the names as strings.
  */
 export class Function extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -70,6 +72,12 @@ export class Function extends FabricPickle {
   /** @type {?string} The doc comment's text, or `null` for none. */
   #doc;
 
+  /**
+   * @type {?string} The text of the doc comment's `* returns:`, or `null`
+   * for none.
+   */
+  #resultDoc;
+
   /** @type {boolean} Whether a call may produce `void`. */
   #resultOpt;
 
@@ -95,15 +103,19 @@ export class Function extends FabricPickle {
    *   `false`); only a named one may be.
    * @param {?(VarRef|VoidType)} [resultType] The result type annotation
    *   (`VarRef` or `VoidType`), or `null` (the default) for none.
+   * @param {?string} [resultDoc] The text of the doc comment's `* returns:`,
+   *   or `null` (the default) for none.
    */
   constructor(name, args, expr, span = null, doc = null,
-      resultOpt = false, unused = false, resultType = null) {
+      resultOpt = false, unused = false, resultType = null, resultDoc = null) {
     if ((name !== null) && (typeof name !== 'string')) {
       throw FlanArgError.mustBe('name', 'string or null');
     } else if (!AstPayload.isExpression(expr)) {
       throw FlanArgError.mustBe('expr', Function.#EXPRESSION);
     } else if ((doc !== null) && (typeof doc !== 'string')) {
       throw FlanArgError.mustBe('doc', 'string|null');
+    } else if ((resultDoc !== null) && (typeof resultDoc !== 'string')) {
+      throw FlanArgError.mustBe('resultDoc', 'string|null');
     } else if (typeof resultOpt !== 'boolean') {
       throw FlanArgError.mustBe('resultOpt', 'boolean');
     } else if ((typeof unused !== 'boolean') || (unused && (name === null))) {
@@ -141,6 +153,10 @@ export class Function extends FabricPickle {
       fields.push(['doc', AstPayload.string(doc)]);
     }
 
+    if (resultDoc !== null) {
+      fields.push(['resultDoc', AstPayload.string(resultDoc)]);
+    }
+
     if (resultOpt) {
       fields.push(['resultOpt', FabricBoolean.TRUE]);
     }
@@ -156,6 +172,7 @@ export class Function extends FabricPickle {
     this.#resultType = resultType;
     this.#expr       = expr;
     this.#doc        = doc;
+    this.#resultDoc  = resultDoc;
     this.#resultOpt  = resultOpt;
     this.#unused     = unused;
     this.#span       = theSpan;
@@ -178,6 +195,14 @@ export class Function extends FabricPickle {
   /** @returns {FlanExpression} The expression a call evaluates. */
   get expr() {
     return this.#expr;
+  }
+
+  /**
+   * @returns {?string} The text of the doc comment's `* returns:`, or `null`
+   * for none.
+   */
+  get resultDoc() {
+    return this.#resultDoc;
   }
 
   /**
@@ -292,12 +317,14 @@ export class Function extends FabricPickle {
    *   `false`); only a named one may be.
    * @param {?(VarRef|VoidType)} [resultType] The result type annotation
    *   (`VarRef` or `VoidType`), or `null` (the default) for none.
+   * @param {?string} [resultDoc] The text of the doc comment's `* returns:`,
+   *   or `null` (the default) for none.
    * @returns {FlanFunction} The instance.
    */
   static of(name, args, expr, span = null, doc = null, resultOpt = false,
-      unused = false, resultType = null) {
+      unused = false, resultType = null, resultDoc = null) {
     return new Function(name, args, expr, span, doc, resultOpt, unused,
-      resultType);
+      resultType, resultDoc);
   }
 
   /**

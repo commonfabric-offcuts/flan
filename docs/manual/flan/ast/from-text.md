@@ -33,9 +33,9 @@ shape is known as written has it, and a call written
   helper function's, or static helper function's `Function`), and the text of
   each entry of a function's
   [`* args:`](../doc-comments.md#arguments-and-result) the `doc` of its
-  argument's `Arg`, without the section; its `* returns:` is checked, and
-  kept nowhere. The text is kept only when the parse is asked to keep it;
-  otherwise it is left out.
+  argument's `Arg`, and the text of its `* returns:` the function's
+  `resultDoc`, without the section in its `doc`. The text is kept only when
+  the parse is asked to keep it; otherwise it is left out.
 * A [top-level program](../programs.md#top-level-programs)'s body is a
   `Function` with no `name`, whose `args` are the `required` argument
   `emit result`, the function it emits its results with, and, when it runs

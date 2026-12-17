@@ -81,7 +81,8 @@ class statement is, and of a class's instance or static variable's
 [`ClassVar`](./ast/ClassVarAst.md) or its constructor's, method's, static
 method's, helper function's, or static helper function's `Function`; a
 function's, without its [section](#arguments-and-result) of arguments and
-result, whose `* args:` entries' text is the `doc` of each argument's
+result, whose `* returns:` text is the function's `resultDoc`, and whose
+`* args:` entries' text is the `doc` of each argument's
 [`Arg`](./ast/ArgAst.md).
 
 ```console
@@ -114,13 +115,18 @@ unused fn inputErrorLine(problem, source) => `${source}: ${problem.tag}`
 
 * **Where.** The section begins at the doc comment's first line which
   begins (after the doc comment's indentation) with `* args:` or
-  `* returns:`, and runs to the doc comment's end: each line after it, but
-  for a blank line, is a line of the section. It has at most one `* args:`
-  and at most one `* returns:`, in that order, and either may be left out.
+  `* returns:`, but for one in a fenced code block (from a line of three or
+  more backticks or tildes, after up to three spaces, to a line of as many
+  or more of the same), and runs to the doc comment's end: each line after
+  it, but for a blank line, is a line of the section. It has at most one
+  `* args:` and at most one `* returns:`, in that order, and either may be
+  left out. Its lines are indented with spaces, never tabs.
 * **`* args:`** has nothing after it on its line. Each line after it which
-  begins with two spaces and `* ` is an **entry**, `* <name>: <text>`, which
+  begins with two spaces and `* ` is an **entry**, `* <name>: <text>`, with
+  the name right after the `* ` and the `:` right after the name, which
   documents the argument it names, and each line indented by four spaces or
-  more after an entry goes on with the entry's text. There is an entry for
+  more after an entry goes on with the entry's text, which may have a list
+  of its own (indented by four spaces more). There is an entry for
   each argument which binds a name, in the order of the argument list, and
   for no other: none for a
   [placeholder](./functions.md#placeholder-arguments) (`-`), which binds
@@ -133,21 +139,28 @@ unused fn inputErrorLine(problem, source) => `${source}: ${problem.tag}`
   which the parse can tell always produces
   [`void`](./evaluation.md#producing-void) has no `* returns:`: a
   constructor, a function whose [result type](./functions.md#result-types)
-  is `:: void`, and one whose body is a block with no `=>` result and no
-  `return`. Where the parse cannot tell, as for a body with a `return`, it
-  may have one.
+  is `:: void`, one whose body is a block with no `=>` result and no
+  `return` (a stub whose block only throws among them), and one whose body
+  is `void` (`=> void`). Where the parse cannot tell, as for a body with a
+  `return`, it may have one, as a function written `=> throw ...` may.
 
 The section is checked when the program is parsed, whether or not the doc
-comments' text is kept. A `const` or `let` declaration's doc comment, even
-of one whose value is a function, and a class's, have no section: a line
-of theirs which begins with `* args:` is text.
+comments' text is kept, in the text's order with the rest of the function:
+its form first, then its `* args:` against the argument list, as soon as
+that is read, and its `* returns:` as soon as what the function produces is
+known (for a constructor, after its argument list; for a function with the
+result type `:: void`, after that; otherwise after its body). A `const` or
+`let` declaration's doc comment, even of one whose value is a function, and
+a class's, have no section: a line of theirs which begins with `* args:` is
+text.
 
-Kept in the AST, the text of an entry, its lines without their indentation,
-each followed by a newline, is the `doc` of its argument's
-[`Arg`](./ast/ArgAst.md), and the doc comment's text before the section,
-without the blank lines which end it, is the function's `doc` (none, if the
-doc comment has nothing before its section). The text of `* returns:` is
-checked, and kept nowhere.
+Kept in the AST, the text of an entry, its lines without their indentation
+and without the spaces and tabs at their ends, each followed by a newline,
+is the `doc` of its argument's [`Arg`](./ast/ArgAst.md); the text of
+`* returns:`, the same way, is the function's `resultDoc`; and the doc
+comment's text before the section, without the blank lines which end it, is
+the function's `doc` (none, if the doc comment has nothing before its
+section).
 
 ```console
 $ flan --eval -- '---
@@ -205,8 +218,12 @@ the doc comment, at the place named:
 
 * ``Unexpected text after a doc comment's `* args:` or `* returns:`
   section, which ends the doc comment.`` -- A line after the section's
-  start which is not indented, and is neither `* args:` nor `* returns:`.
-  Located at the line's start.
+  start which is not indented at all, and is neither `* args:` nor
+  `* returns:`. Located at the line's start.
+* ``Cannot indent a line of a doc comment's `* args:` or `* returns:`
+  section with a tab; indent it with spaces.`` -- A line of the section
+  whose indentation, where it says what the line is, has a tab. Located at
+  the tab.
 * ``Unexpected `* args:`; a doc comment has at most one, before any
   `* returns:`.`` -- A second `* args:`, or one after `* returns:`. Located
   at `args`.
@@ -230,17 +247,23 @@ the doc comment, at the place named:
   it on its line. Located at the line's end.
 * ``Expected the argument `<name>` in `* args:`; got `<written>`.`` -- An
   entry which names another argument than the one in its place, the next
-  argument which binds a name; _written_ is what precedes the entry's first
-  `:`. Where the message can say more of the mistake, it takes one of four
+  argument which binds a name; _written_ is the name the entry gives, with
+  the `?`, `...`, `:`, or `...:` written before it, if any (up to a `:`, a
+  space, or a tab, or a whole `#ident("...")`). Where the message can say more of the mistake, it takes one of four
   other forms: ``Expected the argument `<name>` in `* args:`, by its name
   alone; got `<written>`.``, for an entry which writes the argument with its
-  `?` or `...`; ``Expected the argument `<name>` in `* args:`, by the name
+  `?`, `...`, or shorthand keyword argument's `:`; ``Expected the argument `<name>` in `* args:`, by the name
   it binds, not its keyword; got `<written>`.``, for one which writes a
   keyword argument's keyword; and ``Expected the argument `<name>` in
   `* args:`; got `<written>`, which comes after it.`` or ``Expected the
   argument `<name>` in `* args:`; got `<written>`, which has an entry
   already.``, for one which names an argument whose place is later, or one
   which has an entry before it. Located at the entry's name.
+* ``The entry of `<name>` in `* args:` must be written `* <name>: <text>`,
+  with the name right after the `* ` and the `:` right after the name.`` --
+  An entry which names the argument in its place, but with a space or tab
+  before the name, or with none or one between the name and its `:`, or with
+  no `:`. Located at the entry's `*`.
 * ``Unexpected entry `<written>` in `* args:`; the function's last argument
   is `<name>`.`` -- An entry after one for every argument which binds a
   name. Located at the entry's name.
@@ -253,5 +276,6 @@ the doc comment, at the place named:
 * ``Cannot use `* returns:` in the doc comment of <what>, which always
   produces `void`.`` -- `* returns:` in the doc comment of a function which
   the parse can tell always produces `void`, where _what_ is `a
-  constructor`, ``a function whose result type is `:: void` ``, or `a
-  function whose body has no result`. Located at `returns`.
+  constructor`, ``a function whose result type is `:: void` ``, `a function
+  whose body has no result`, or ``a function whose body is `void` ``.
+  Located at `returns`.

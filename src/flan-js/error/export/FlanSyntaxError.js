@@ -1441,6 +1441,22 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * An entry of a doc comment's `* args:` which names the argument in its
+   * place, but not as `* <name>: `: with a space or tab before the name, or
+   * none or one between the name and its `:`.
+   *
+   * @param {string} name The argument's name, as a reference to it is
+   *   written.
+   * @param {object} location Where (the entry's `*`).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docSectionEntryForm(name, location) {
+    return new FlanSyntaxError(
+      `The entry of \`${name}\` in \`* args:\` must be written \`* ${name}: <text>\`, with the name right after the \`* \` and the \`:\` right after the name.`,
+      location);
+  }
+
+  /**
    * An entry of a doc comment's `* args:` past the function's last argument
    * which binds a name.
    *
@@ -1541,11 +1557,25 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
+   * A line of a doc comment's `* args:` and `* returns:` section indented
+   * with a tab where its indentation says what the line is.
+   *
+   * @param {object} location Where (the tab).
+   * @returns {FlanSyntaxError} The error.
+   */
+  static docSectionTab(location) {
+    return new FlanSyntaxError(
+      'Cannot indent a line of a doc comment\'s `* args:` or `* returns:` section with a tab; indent it with spaces.',
+      location);
+  }
+
+  /**
    * `* returns:` in the doc comment of a function which the parse can tell
    * always produces `void`.
    *
-   * @param {'constructor'|'voidResultType'|'noResult'} reason Why: it is a
-   *   constructor, its result type is `:: void`, or its body has no result.
+   * @param {'constructor'|'voidResultType'|'noResult'|'voidBody'} reason Why:
+   *   it is a constructor, its result type is `:: void`, its body is a block
+   *   with no result, or its body is `void`.
    * @param {object} location Where (`returns`).
    * @returns {FlanSyntaxError} The error.
    */
@@ -1553,7 +1583,8 @@ export class FlanSyntaxError extends FlanError {
     const what = {
       constructor:    'a constructor',
       voidResultType: 'a function whose result type is `:: void`',
-      noResult:       'a function whose body has no result'
+      noResult:       'a function whose body has no result',
+      voidBody:       'a function whose body is `void`'
     }[reason];
 
     return new FlanSyntaxError(

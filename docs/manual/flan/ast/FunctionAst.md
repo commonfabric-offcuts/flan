@@ -4,7 +4,8 @@ Flan AST types: `FunctionAst`
 ```ts
 type FunctionAst = #core.flan.ast.Function@1 {
   name? :: Symbol, args :: [...ArgAst], resultType? :: ResultTypeAst,
-  expr :: ExpressionAst, doc? :: String, resultOpt? :: true, unused? :: true
+  expr :: ExpressionAst, doc? :: String, resultDoc? :: String,
+  resultOpt? :: true, unused? :: true
 }
 ```
 
@@ -59,6 +60,8 @@ without one which a `keyword` argument requires.
   [doc comment](../doc-comments.md#doc-comments) (or a class member's, the
   constructor's included), but for its
   [arguments' and result's section](../doc-comments.md#arguments-and-result).
+* `resultDoc`: the text of the `* returns:` of that doc comment's
+  [section](../doc-comments.md#arguments-and-result).
 * `resultOpt`: `true` where a call may produce `void`, as a function written
   <code>=> ?<i>operand</i></code> may, and as one with a block does (its
   block saying what it produces). Without it, a call whose `expr` produces

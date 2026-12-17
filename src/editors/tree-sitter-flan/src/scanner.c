@@ -2,7 +2,6 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdlib.h>
-#include <string.h>
 
 enum TokenType {
   AUTOMATIC_SEMICOLON,
@@ -34,16 +33,22 @@ enum DelimKind {
 
 /*
  * A doc comment's frame keeps, in `marker_count`, which part of a function's
- * section of arguments and result the text is in (the low four bits:
- * `DOC_SECTION_*`) and what the next token is, if the last one ended just
- * before a word to mark (the high four bits: `DOC_PENDING_*`); and, in
- * `indent`, the indentation of its `* args:` line.
+ * section of arguments and result the text is in (the low two bits:
+ * `DOC_SECTION_*`), whether the text before the section is in a fenced code
+ * block (`DOC_FENCE`, with `DOC_FENCE_TILDES` for one fenced with tildes
+ * rather than backticks), and what the next token is, if the last one ended
+ * just before a word to mark (the high four bits: `DOC_PENDING_*`); and, in
+ * `indent`, the indentation of the section's first line.
  */
 enum DocSection {
   DOC_SECTION_NONE = 0,
   DOC_SECTION_ARGS = 1,
   DOC_SECTION_RETURNS = 2,
 };
+
+#define DOC_SECTION_MASK 0x03
+#define DOC_FENCE 0x04
+#define DOC_FENCE_TILDES 0x08
 
 enum DocPending {
   DOC_PENDING_NONE = 0,
@@ -514,6 +519,18 @@ static bool scan_automatic_semicolon_after_slash(TSLexer *lexer) {
 }
 
 /*
+ * Tells whether a word read as code points is the given ASCII word.
+ */
+static bool word_is(const int32_t *word, const char *ascii, unsigned length) {
+  for (unsigned i = 0; i < length; i++) {
+    if (word[i] != (int32_t)(unsigned char)ascii[i]) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/*
  * Scans a doc comment's opening run (three or more `-`, then a line break),
  * and pushes the doc comment's frame.
  */
@@ -537,14 +554,18 @@ static bool scan_doc_comment_open(Scanner *scanner, TSLexer *lexer) {
  * Scans inside a doc comment: its closing run (DOC_COMMENT_CLOSE, with the
  * spaces and tabs before it, or nothing at the end of the text); the word of
  * a line `* args:` or `* returns:` of a function's section of arguments and
- * result (DOC_SECTION_WORD), and the name of an entry of `* args:`, a line
- * `* <name>:` indented past its `* args:` (DOC_ARG_NAME), each the token after
- * the text before it; and otherwise text (DOC_COMMENT_TEXT), through the end
- * of a line, so that the next call starts at the next line's start.
+ * result (DOC_SECTION_WORD), outside a fenced code block, and the name of an
+ * entry of `* args:`, a line `* <name>:` indented by two spaces more than the
+ * section's first line (DOC_ARG_NAME), each the token after the text before
+ * it; and otherwise text (DOC_COMMENT_TEXT), through the end of a line, so
+ * that the next call starts at the next line's start. It cannot know what
+ * the doc comment documents, so it marks such a section in any doc comment,
+ * where the parser reads one only in a function's.
  */
 static bool scan_doc_comment_inner(Scanner *scanner, TSLexer *lexer) {
   DelimFrame *frame = top_frame(scanner);
-  uint8_t section = frame->marker_count & 0x0f;
+  uint8_t state = frame->marker_count & 0x0f;
+  uint8_t section = state & DOC_SECTION_MASK;
   uint8_t pending = frame->marker_count >> 4;
 
   if (lexer->eof(lexer)) {
@@ -559,7 +580,7 @@ static bool scan_doc_comment_inner(Scanner *scanner, TSLexer *lexer) {
       lexer->advance(lexer, false);
     }
     lexer->mark_end(lexer);
-    frame->marker_count = section;
+    frame->marker_count = state;
     lexer->result_symbol = DOC_SECTION_WORD;
     return true;
   }
@@ -570,17 +591,23 @@ static bool scan_doc_comment_inner(Scanner *scanner, TSLexer *lexer) {
       lexer->advance(lexer, false);
     }
     lexer->mark_end(lexer);
-    frame->marker_count = section;
+    frame->marker_count = state;
     lexer->result_symbol = DOC_ARG_NAME;
     return true;
   }
 
   if (lexer->get_column(lexer) == 0) {
+    /* The indentation's length, and whether its last two are spaces. */
     unsigned indent = 0;
+    int32_t prev1 = 0;
+    int32_t prev2 = 0;
     while (is_horiz_ws(lexer->lookahead)) {
+      prev2 = prev1;
+      prev1 = lexer->lookahead;
       lexer->advance(lexer, false);
       indent++;
     }
+    bool two_spaces = (prev1 == ' ' && prev2 == ' ');
 
     if (lexer->lookahead == '-') {
       unsigned dcount = 0;
@@ -594,41 +621,63 @@ static bool scan_doc_comment_inner(Scanner *scanner, TSLexer *lexer) {
         lexer->result_symbol = DOC_COMMENT_CLOSE;
         return true;
       }
-    } else if (lexer->lookahead == '*') {
+    } else if (section == DOC_SECTION_NONE &&
+               (lexer->lookahead == '`' || lexer->lookahead == '~')) {
+      /* A fence of three or more, which opens or closes a code block, in
+       * which no section begins. */
+      int32_t fence_char = lexer->lookahead;
+      unsigned fcount = 0;
+      while (lexer->lookahead == fence_char) {
+        lexer->advance(lexer, false);
+        fcount++;
+      }
+      if (fcount >= 3) {
+        uint8_t kind = (fence_char == '~') ? DOC_FENCE_TILDES : 0;
+        if (!(state & DOC_FENCE)) {
+          state = DOC_FENCE | kind;
+        } else if ((state & DOC_FENCE_TILDES) == kind) {
+          state = DOC_SECTION_NONE;
+        }
+        frame->marker_count = state;
+      }
+    } else if (lexer->lookahead == '*' && !(state & DOC_FENCE)) {
       lexer->advance(lexer, false);
       if (lexer->lookahead == ' ') {
         lexer->advance(lexer, false);
         lexer->mark_end(lexer);
 
         /* What follows `* ` up to a `:`, keeping enough to tell the words. */
-        char word[8];
+        int32_t word[8];
         unsigned wlen = 0;
         while (!lexer->eof(lexer) && lexer->lookahead != ':' &&
                !is_horiz_ws(lexer->lookahead) && !is_line_break(lexer->lookahead)) {
-          if (wlen < sizeof(word)) {
-            word[wlen] = (char)lexer->lookahead;
+          if (wlen < 8) {
+            word[wlen] = lexer->lookahead;
           }
           wlen++;
           lexer->advance(lexer, false);
         }
 
         if (wlen > 0 && lexer->lookahead == ':') {
-          bool is_args = (wlen == 4 && memcmp(word, "args", 4) == 0);
-          bool is_returns = (wlen == 7 && memcmp(word, "returns", 7) == 0);
+          bool is_args = (wlen == 4 && word_is(word, "args", 4));
+          bool is_returns = (wlen == 7 && word_is(word, "returns", 7));
 
-          if (section == DOC_SECTION_ARGS && indent > frame->indent) {
-            frame->marker_count = section | (DOC_PENDING_ARG << 4);
+          /* An entry: indented by the section's first line's indentation
+           * and two spaces. */
+          if (section == DOC_SECTION_ARGS && two_spaces &&
+              indent == (unsigned)frame->indent + 2) {
+            frame->marker_count = state | (DOC_PENDING_ARG << 4);
             lexer->result_symbol = DOC_COMMENT_TEXT;
             return true;
           }
-          if (is_args || is_returns) {
-            if (is_args) {
-              section = DOC_SECTION_ARGS;
+          /* A part, at the section's indentation once it has begun. */
+          if ((is_args || is_returns) &&
+              (section == DOC_SECTION_NONE || indent == frame->indent)) {
+            if (section == DOC_SECTION_NONE) {
               frame->indent = (uint8_t)(indent > 255 ? 255 : indent);
-            } else {
-              section = DOC_SECTION_RETURNS;
             }
-            frame->marker_count = section | (DOC_PENDING_WORD << 4);
+            state = is_args ? DOC_SECTION_ARGS : DOC_SECTION_RETURNS;
+            frame->marker_count = state | (DOC_PENDING_WORD << 4);
             lexer->result_symbol = DOC_COMMENT_TEXT;
             return true;
           }
