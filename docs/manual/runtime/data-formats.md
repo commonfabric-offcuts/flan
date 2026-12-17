@@ -141,10 +141,13 @@ In detail:
     input, and an empty input is no strings at all.
 * **`toEnd`**, when `true`, reads the whole rest of the input as one value,
   as `fvi`'s [`whole-file` variant](../fvi/README.md#reading-exactly-one-value)
-  reads a whole input, and leaves the input at its end. In a value format,
-  the rest of the input must be exactly one value, with whitespace (and
+  reads a whole input, and leaves the input at its end on success. In a value
+  format, the rest of the input must be exactly one value, with whitespace (and
   comments, where the format has them) around it: none, or a second value
-  after it, is a syntax error. With `string`, the rest of the input is one
+  after it, is a syntax error. The input is parsed incrementally as it arrives
+  rather than buffered to its end first, so a syntax error may be reported
+  before the end of the input (and before a later I/O error from the stream's
+  source). With `string`, the rest of the input is read to its end as one
   string, which is empty if the input has already ended; there is no split.
 
 The input is decoded as UTF-8 (see [Text
@@ -152,7 +155,9 @@ encoding](../formats/fval1/README.md#text-encoding)). Input which is not
 well-formed in the format, an invalid byte sequence included, is a [syntax
 error](../flan/errors.md#syntax-errors), whose location is in the input as a
 whole, counted across every read of the stream before it, and begins with
-the stream's name: `` stdin:2:5: Unmatched `]`. `` A first argument which is
+the stream's name: `` stdin:2:5: Unmatched `]`. `` After a read fails with a
+syntax error, how much of the input it took is unspecified, so what a later
+read of that stream gives is unspecified as well. A first argument which is
 not an input stream, and a keyword argument which is not as described, are
 [runtime errors](../flan/errors.md#runtime-errors), as is a read which the
 source of the bytes fails, such as with an I/O error, reported by the host's
@@ -221,9 +226,12 @@ the text of a Flan program, a block without its braces as a
 [AST](../flan/ast/README.md), the [`ProgramAst`](../flan/ast/ProgramAst.md) the
 text parses to (its imports, and its body, a `Block`), as a value, with the
 spans of its nodes counted from where the read starts and its own span's
-`path` the stream's name, which the nodes inside it inherit. The input is
-then at its end. It takes no keyword arguments: a program is never one of a
-series. Text which is not a well-formed program is a [syntax error](../flan/errors.md#syntax-errors),
+`path` the stream's name, which the nodes inside it inherit. Like `toEnd: true`,
+it parses incrementally as input arrives, leaving the input at its end on
+success; a syntax error may be reported before the end of the input, and how
+much of the input a failed read took is unspecified. It takes no keyword
+arguments: a program is never one of a series. Text which is not a well-formed
+program is a [syntax error](../flan/errors.md#syntax-errors),
 located in the input as a whole, as a value format's is.
 
 ```console

@@ -1,7 +1,7 @@
 import { FlanArgError } from '@this/error';
+import { LineTally } from '@this/util';
 
 import { IntfLocator } from '#p/IntfLocator';
-import { LineTally } from '#p/LineTally';
 
 /**
  * The locator for located errors (the default, `errors: 'located'`): it works
@@ -85,21 +85,21 @@ export class LineColumnLocator {
     const tally = this.#tally.copy();
     let   at    = this.#countedPosition;
 
-    // The stream's pieces start where the discarded ones end; the last of
-    // them is counted up to the position whatever its length.
+    // The stream's pieces start where the discarded ones end.
     const all  = [...this.#pieces, ...pieces];
     const last = all.length - 1;
 
     for (let i = 0; (i <= last) && (at < position); i++) {
       const piece = all[i];
-      const end   =
-        (i === last) ? (position - at) : Math.min(piece.length, position - at);
+      const end   = Math.min(piece.length, position - at);
 
-      tally.add(piece, 0, end);
+      tally.add((end === piece.length) ? piece : piece.slice(0, end));
       at += end;
     }
 
-    return { line: tally.line, column: tally.column };
+    // Any position past the text buffered so far counts one column per code
+    // unit.
+    return { line: tally.line, column: tally.column + (position - at) };
   }
 
   /**
@@ -146,7 +146,7 @@ export class LineColumnLocator {
         && ((this.#countedPosition + pieces[0].length) <= this.#valueStart)) {
       const piece = /** @type {string} */ (pieces.shift());
 
-      this.#tally.add(piece, 0, piece.length);
+      this.#tally.add(piece);
       this.#countedPosition += piece.length;
     }
   }

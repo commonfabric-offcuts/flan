@@ -664,6 +664,98 @@ describe('reading values through a data format', () => {
     expect(readValue(stream)).toBeNull();
     expect(readByte(stream)).toBeNull();
   });
+
+  test('with `toEnd`, locates a syntax or UTF-8 error deep in a large value, and reports syntax errors before later read failures', () => {
+    // Deep syntax error after multiple released chunks.
+    const items = Array.from(
+      { length: 250 }, () => `"${'café '.repeat(200)}"`).join(',\n');
+    const badSyntax    = `[${items},\n  )]`;
+    const syntaxStream = streamOfText(badSyntax, 65536);
+
+    expect(() => readValue(syntaxStream, '{ toEnd: true }'))
+      .toThrow('in:251:3: Unexpected token `)`; expected a value.');
+    expect(syntaxStream._testing_bufferLength()).toBeLessThanOrEqual(131072);
+
+    // Deep UTF-8 error after multiple released chunks.
+    const goodPrefix = Utf8.encode(`[${items},\n"x`);
+    const badUtf8    = new Uint8Array(goodPrefix.length + 3);
+
+    badUtf8.set(goodPrefix, 0);
+    badUtf8.set([0xff, 0x22, 0x5d], goodPrefix.length);
+
+    const utf8Stream = streamOver(badUtf8, 65536);
+
+    expect(() => readValue(utf8Stream, '{ toEnd: true }')).toThrow(
+      `in:251:3: Invalid UTF-8 byte sequence at byte ${goodPrefix.length}.`);
+    expect(utf8Stream._testing_bufferLength()).toBeLessThanOrEqual(131072);
+
+    // Syntax error in the first chunk is reported before a later source read
+    // error (`EIO`).
+    let calls = 0;
+    const earlyFail = new FabricInputStream(new FabricIota(-5n, 'in'), {
+      read: (buffer) => {
+        calls++;
+
+        if (calls === 1) {
+          const chunk = Utf8.encode('[1, )]');
+
+          buffer.set(chunk);
+          return chunk.length;
+        }
+
+        throw new Error('EIO');
+      }
+    });
+
+    expect(() => readValue(earlyFail, '{ toEnd: true }'))
+      .toThrow('in:1:5: Unexpected token `)`; expected a value.');
+    expect(calls).toBe(1);
+  });
+
+  test('counts CR and CRLF breaks inside and split across released chunks accurately', () => {
+    // Place a `\r\n` pair directly across the 64 KiB boundary (CR at byte
+    // 65535, LF at byte 65536), plus standalone `\r`, `\n`, and `\r\n` breaks
+    // before and after it, so chunks are released mid-value.
+    const first   = `"${'a'.repeat(65530)}"`;
+    // `[` (1) + first (65532) + `,` (1) + ` ` (1) = 65535 bytes before `\r\n`.
+    const breaks  = ['\r', '\r\n', '\n'];
+    const before  = `[${first}, \r`;
+    const rest    = `\n"b",\r"c",\r\n${
+      Array.from({ length: 200 },
+        (_unused, i) => `"${'x'.repeat(1000)}"${breaks[i % 3]}`).join(',')
+    },"end"]`;
+    const full    = `${before}${rest} ]`;
+    const stream  = streamOfText(full, 65536);
+
+    expect(Utf8.encode(before).length).toBe(65536);
+    expect(readValue(stream)).not.toBeNull();
+    expect(stream._testing_bufferLength()).toBeLessThanOrEqual(256 * 1024);
+
+    // Count expected line and column over `before + rest` (before ` ]`):
+    // 1 (`\r\n` across boundary) + 1 (`\r`) + 1 (`\r\n`) + 200 (loop) = 203
+    // breaks -> line 204; after the last break sits `,"end"]` (7 chars) + ` `
+    // (1 char) -> `]` is at column 9.
+    expect(() => readValue(stream)).toThrow('in:204:9: Unmatched `]`.');
+  });
+
+  test('a failed value read leaves the stream usable for later reads and close', () => {
+    const body   = `[${Array.from(
+      { length: 200 }, () => `"${'a'.repeat(1000)}"`).join(',')}, )] tail`;
+    const stream = streamOfText(body, 65536);
+
+    expect(() => readValue(stream))
+      .toThrow('Unexpected token `)`; expected a value.');
+
+    // Where a later read resumes is unspecified; it must still read cleanly
+    // to the end of the input and allow closing.
+    const rest = stream._model_readAll();
+
+    expect(rest).toBeInstanceOf(FabricBlob);
+    expect(stream._model_readByte()).toBeNull();
+    expect(readValue(stream)).toBeNull();
+    expect(stream._model_close()).toBeNull();
+    expect(stream.closed).toBe(true);
+  });
 });
 
 describe('FabricInputStream reading from a failing source', () => {

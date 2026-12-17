@@ -136,12 +136,4 @@ describe('ByteTally', () => {
       expect(textThenBytes.origin).toStrictEqual(whole);
     }
   });
-
-  test('`addText()` counts only the given range of the text', () => {
-    const text  = '😀\nab\ncd😀\n';
-    const tally = new ByteTally();
-
-    tally.addText(text, 3, 7);
-    expect(tally.origin).toStrictEqual({ line: 2, column: 2, afterCR: false });
-  });
 });
