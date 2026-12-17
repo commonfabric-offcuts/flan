@@ -46,6 +46,8 @@ export class GuardCheck {
 
       return;
     } else if (guard instanceof FabricGuard) {
+      // Fast path for a built-in `Guard`: `Guard` is final, so its
+      // `assertAccepts` cannot be overridden.
       try {
         Frames.state.callSite = span;
         guard.assertAccepts(value);

@@ -5,8 +5,8 @@ Runtime library: guards
 [guards](./class.md#methods) -- objects of the class `Guard` (in `core:base`,
 under `Object`, final, and not constructable with `new`) that implement the
 guard protocol (`.accepts()` and `.assertAccepts()`) alongside classes and
-user-defined guard objects. Today a guard after `::` is a bare name, so a
-constructed guard is bound with `const` and then named in an
+user-defined guard objects. A guard after `::` is a bare name, so a constructed
+guard is bound with `const` and then named in an
 [argument guard](../flan/functions.md#argument-guards),
 [result guard](../flan/functions.md#result-guards), or
 [declaration guard](../flan/declarations.md#guards).
@@ -15,17 +15,22 @@ constructed guard is bound with `const` and then named in an
 
 * `exact(value :: Any) :: Guard`: a guard that accepts only values equal to
   `value` by [data-model equality](../data-model/README.md#equality) (`:==:`).
-  Its `.name` is the compact `debug` form of `value` for short scalar values
-  (up to 40 characters), and `(exact <ClassName>)` for compounds, objects,
-  `iota`s, and longer scalars.
+  Its `.name` is the compact `debug` form of `value` for scalar values whose
+  compact form is at most 40 characters (such as `@light`, `true`, `1`, `-0.0`,
+  `nan`, or `"ok"`), `(exact <className>)` for a class (such as `(exact Int)`),
+  and `(exact <ClassName>)` for compounds, other objects, `iota`s, and scalars
+  whose compact form exceeds 40 characters.
 * `union(...members :: [...Any]) :: Any`: a guard that accepts a value if any
   member accepts it, tested left to right. Takes at least one argument, each of
   which must be a guard (a class, a `Guard`, a `Forwarder`, or an object whose
   class defines both `.accepts()` and `.assertAccepts()`). Nested built-in
-  unions are flattened, duplicate members are removed by identity (keeping the
-  first), and a single remaining member is returned directly (`union(Int)` and
-  `union(Int, Int)` return `Int`). Its `.name` joins its members' names with
-  ` | ` (such as `Int | String`).
+  unions are flattened, duplicate members are removed by identity (and exact
+  guards by `:==:` of their values, keeping the first occurrence), and either a
+  single remaining member or an argument union guard whose members already
+  match the flattened, deduplicated result in order is returned directly
+  (`union(Int)` and `union(Int, Int)` return `Int`; `union(u1)`, `union(u1,
+  u1)`, `union(u1, Int, String)`, and `union(Int, u1)` all return `u1`). Its
+  `.name` joins its members' names with ` | ` (such as `Int | String`).
 * `oneOf(...values :: [...Any]) :: Guard`: a union of exact guards for one or
   more values, deduplicated by `:==:` (keeping the first). One unique value
   gives an exact guard; two or more give a union of exact guards (with `.name`
@@ -34,16 +39,17 @@ constructed guard is bound with `const` and then named in an
   [`array`](../data-model/array.md) with no holes whose elements are all
   accepted by `element`, tested in index order. `element` must be a guard. Its
   `.name` is <code>[...<i>name</i>]</code>, or
-  <code>[...(<i>name</i>)]</code> when `element` is a built-in union guard
-  (such as `[...(Int | String)]`).
+  <code>[...(<i>name</i>)]</code> when `element`'s name contains a top-level
+  ` | ` (such as `[...(Int | String)]`).
 * `from(predicate :: Callable, name: ?name :: Symbol | String) :: Guard`: a
   guard that wraps a [callable](./function.md#callables) returning a `Boolean`.
   `.accepts(item)` calls `predicate(item)` and requires a `Boolean` result (a
   non-`Boolean` or `void` result is a runtime error,
   [`GivenFunctionResult`](../flan/errors.md#givenfunctionresult)); any error
   `predicate` throws propagates unchanged. When `name:` is given, it sets the
-  guard's `.name` (and its `iota`'s name); otherwise the callable's own name is
-  used if it has one, or `(guard)` for an anonymous callable.
+  guard's `.name` (and its `iota`'s name); otherwise the function's own name is
+  used if `predicate` is a named `Function`, or `(guard)` for an anonymous
+  function or any other callable.
 
 ```console
 $ fvi --no-read --write-format=compact 'import guards from core:guards
@@ -66,8 +72,11 @@ Every guard made by `core:guards` (other than a single non-`Guard` member
 unwrapped by `union()`) is an instance of `Guard`, a final built-in class in
 `core:base` under `Object` that cannot be constructed with `new`. Each call to
 a constructor allocates a fresh object with the vat's next `iota` sequence
-number (except `union()` when it unwraps a single member), so two separate
-calls to `guards.union(Int, String)` produce two distinct objects.
+number, except `union()` when it returns a single remaining member or an
+argument union guard whose members already match the flattened, deduplicated
+result in order (so `union(u1)`, `union(u1, u1)`, `union(u1, Int, String)`, and
+`union(Int, u1)` all return `u1`, whereas two separate calls to
+`guards.union(Int, String)` produce two distinct objects).
 
 Besides [an object's](./object.md#methods), a `Guard` has:
 

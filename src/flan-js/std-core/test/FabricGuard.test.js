@@ -27,10 +27,16 @@ describe('FabricGuard', () => {
     const one     = FabricGuard.exact(factory, FabricInt.from(1n));
     const nan     = FabricGuard.exact(factory, new FabricFloat(Number.NaN));
     const negZero = FabricGuard.exact(factory, new FabricFloat(-0));
-    const bigStr  = FabricGuard.exact(
-      factory, new FabricString('a'.repeat(50)));
-    const bigBlob = FabricGuard.exact(
-      factory, new FabricBlob(new Uint8Array(20)));
+    const str38   = FabricGuard.exact(
+      factory, new FabricString('a'.repeat(38)));
+    const str39   = FabricGuard.exact(
+      factory, new FabricString('a'.repeat(39)));
+    const blob17  = FabricGuard.exact(
+      factory, new FabricBlob(new Uint8Array(17)));
+    const blob18  = FabricGuard.exact(
+      factory, new FabricBlob(new Uint8Array(18)));
+    const clsG    = FabricGuard.exact(factory, INT);
+    const metaG   = FabricGuard.exact(factory, INT.metaclass);
     const arr     = FabricGuard.exact(
       factory, new FabricArray([FabricInt.from(1n)]));
     const rec     = FabricGuard.exact(factory, new FabricRecord([]));
@@ -53,8 +59,14 @@ describe('FabricGuard', () => {
     expect(negZero.accepts(new FabricFloat(-0))).toBe(true);
     expect(negZero.accepts(new FabricFloat(0))).toBe(false);
 
-    expect(bigStr.guardName).toBe('(exact String)');
-    expect(bigBlob.guardName).toBe('(exact Blob)');
+    expect(str38.guardName).toBe(`"${'a'.repeat(38)}"`);
+    expect(str39.guardName).toBe('(exact String)');
+    expect(blob17.guardName).toBe(`#0x[${'00'.repeat(17)}]`);
+    expect(blob18.guardName).toBe('(exact Blob)');
+    expect(clsG.guardName).toBe('(exact Int)');
+    expect(metaG.guardName).toBe('(exact metaclass Int)');
+    expect(clsG.accepts(INT)).toBe(true);
+    expect(clsG.accepts(STRING)).toBe(false);
     expect(arr.guardName).toBe('(exact Array)');
     expect(rec.guardName).toBe('(exact Record)');
     expect(arr.accepts(new FabricArray([FabricInt.from(1n)]))).toBe(true);
@@ -75,10 +87,27 @@ describe('FabricGuard', () => {
     expect(u2.accepts(FabricBoolean.TRUE)).toBe(true);
     expect(u2.accepts(FabricNull.INSTANCE)).toBe(false);
 
-    // Single member unwraps without allocating a new guard.
+    // Single member and matching input union unwrap without allocating.
     expect(FabricGuard.union(factory, [INT])).toBe(INT);
     expect(FabricGuard.union(factory, [INT, INT])).toBe(INT);
+    expect(FabricGuard.union(factory, [u1])).toBe(u1);
+    expect(FabricGuard.union(factory, [u1, u1])).toBe(u1);
     expect(FabricGuard.union(factory, [u1, INT, STRING])).toBe(u1);
+    expect(FabricGuard.union(factory, [INT, u1])).toBe(u1);
+
+    // Exact guards deduplicate by value (`:==:`) inside `union()`.
+    const e1a = FabricGuard.exact(factory, FabricInt.from(1n));
+    const e1b = FabricGuard.exact(factory, FabricInt.from(1n));
+    const e1f = FabricGuard.exact(factory, new FabricFloat(1));
+    const o1  = FabricGuard.oneOf(factory,
+      [FabricInt.from(1n), FabricInt.from(2n)]);
+    const o2  = FabricGuard.oneOf(factory,
+      [FabricInt.from(1n), FabricInt.from(2n)]);
+
+    expect(FabricGuard.union(factory, [e1a, e1b])).toBe(e1a);
+    expect(/** @type {FabricGuard} */ (
+      FabricGuard.union(factory, [e1a, e1f])).guardName).toBe('1 | 1.0');
+    expect(FabricGuard.union(factory, [o1, o2])).toBe(o1);
   });
 
   test('`oneOf()` deduplicates by `:==:` and returns exact or union of exacts', () => {
@@ -110,6 +139,13 @@ describe('FabricGuard', () => {
     const ints    = FabricGuard.arrayOf(factory, INT);
     const union   = FabricGuard.union(factory, [INT, STRING]);
     const mixed   = FabricGuard.arrayOf(factory, union);
+    const nested  = FabricGuard.arrayOf(factory, mixed);
+    const namedFn = new FabricFunction(factory.makeIota(null), 1,
+      () => FabricBoolean.TRUE);
+    const orNamed = FabricGuard.from(
+      factory, namedFn, FabricObject.callerForArg('from', 1, namedFn),
+      'A | B');
+    const arrOr   = FabricGuard.arrayOf(factory, orNamed);
     /** @type {Array<*>} */
     const raw     = [];
 
@@ -120,6 +156,8 @@ describe('FabricGuard', () => {
 
     expect(ints.guardName).toBe('[...Int]');
     expect(mixed.guardName).toBe('[...(Int | String)]');
+    expect(nested.guardName).toBe('[...[...(Int | String)]]');
+    expect(arrOr.guardName).toBe('[...(A | B)]');
     expect(ints.accepts(new FabricArray([]))).toBe(true);
     expect(ints.accepts(
       new FabricArray([FabricInt.from(1n), FabricInt.from(2n)]))).toBe(true);

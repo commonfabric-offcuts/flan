@@ -1,7 +1,7 @@
 import { DebugStringifier } from '@this/codec-debug';
 import {
   BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricClass,
-  FabricObject, FabricString, FabricSymbol, FabricUserObject
+  FabricFunction, FabricObject, FabricString, FabricSymbol, FabricUserObject
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
@@ -35,6 +35,12 @@ export class FabricGuard extends FabricObject {
   #unionMembers;
 
   /**
+   * @type {?BaseFabricValue} The expected value if this is an exact guard, or
+   * `null` otherwise.
+   */
+  #exactValue;
+
+  /**
    * Constructs an instance. Use the static factory methods ({@link #exact},
    * {@link #union}, {@link #oneOf}, {@link #arrayOf}, {@link #from}) rather
    * than calling this directly.
@@ -44,8 +50,11 @@ export class FabricGuard extends FabricObject {
    * @param {(item: BaseFabricValue) => boolean} acceptsFn The check predicate.
    * @param {?ReadonlyArray<BaseFabricValue>} [unionMembers] The flattened
    *   union members if this is a union guard, or `null` (the default).
+   * @param {?BaseFabricValue} [exactValue] The expected value if this is an
+   *   exact guard, or `null` (the default).
    */
-  constructor(iota, guardName, acceptsFn, unionMembers = null) {
+  constructor(iota, guardName, acceptsFn, unionMembers = null,
+      exactValue = null) {
     super(iota);
 
     if (typeof guardName !== 'string') {
@@ -54,11 +63,14 @@ export class FabricGuard extends FabricObject {
       throw FlanArgError.mustBe('acceptsFn', 'function');
     } else if ((unionMembers !== null) && !Array.isArray(unionMembers)) {
       throw FlanArgError.mustBe('unionMembers', 'Array|null');
+    } else if (exactValue !== null) {
+      BaseFabricValue.mustBeValue(exactValue);
     }
 
     this.#guardName    = guardName;
     this.#acceptsFn    = acceptsFn;
     this.#unionMembers = unionMembers;
+    this.#exactValue   = exactValue;
     Object.freeze(this);
   }
 
@@ -77,6 +89,14 @@ export class FabricGuard extends FabricObject {
    */
   get unionMembersElseNull() {
     return this.#unionMembers;
+  }
+
+  /**
+   * @returns {?BaseFabricValue} The expected value if this is an exact guard,
+   * or `null` otherwise.
+   */
+  get exactValueElseNull() {
+    return this.#exactValue;
   }
 
   /**
@@ -150,9 +170,6 @@ export class FabricGuard extends FabricObject {
 
   /** @type {number} Max character length for an exact scalar guard's name. */
   static #MAX_EXACT_NAME_LENGTH = 40;
-
-  /** @type {number} Max byte length for an exact blob guard's name. */
-  static #MAX_EXACT_BLOB_BYTES = 16;
 
   /** @type {Set<string>} Data types formatted verbatim for `exact`. */
   static #SCALAR_TYPES = new Set([
@@ -238,13 +255,19 @@ export class FabricGuard extends FabricObject {
 
   /**
    * Computes the bounded display name for an exact-value guard: compact debug
-   * form for short scalars (at most 40 characters), or `(exact <ClassName>)`
-   * for compounds, objects, iotas, and long scalars.
+   * form for short scalars (at most 40 characters), `(exact <className>)` for
+   * a class (using the class's own name rather than its metaclass's), or
+   * `(exact <ClassName>)` for compounds, other objects, iotas, and longer
+   * scalars.
    *
    * @param {BaseFabricValue} value The value.
    * @returns {string} The name.
    */
   static exactNameOf(value) {
+    if (value instanceof FabricClass) {
+      return `(exact ${value.classNameString})`;
+    }
+
     const typeName = value.typeName;
 
     if (FabricGuard.#SCALAR_TYPES.has(typeName)) {
@@ -252,7 +275,7 @@ export class FabricGuard extends FabricObject {
         ((value instanceof FabricString)
           && (value.value.length > FabricGuard.#MAX_EXACT_NAME_LENGTH))
         || ((value instanceof FabricBlob)
-          && (value.length > FabricGuard.#MAX_EXACT_BLOB_BYTES))
+          && (value.length > FabricGuard.#MAX_EXACT_NAME_LENGTH))
         || ((value instanceof FabricSymbol)
           && (value.string.length > FabricGuard.#MAX_EXACT_NAME_LENGTH));
 
@@ -285,23 +308,28 @@ export class FabricGuard extends FabricObject {
     return new FabricGuard(
       iotaFactory.makeIota(guardName),
       guardName,
-      (item) => item.equals(value));
+      (item) => item.equals(value),
+      null,
+      value);
   }
 
   /**
    * Makes a union guard from one or more already-validated guards: flattens
-   * nested built-in unions, deduplicates by identity keeping the first
-   * occurrence, and returns the lone member directly when only one remains.
+   * nested built-in unions, deduplicates by identity (and exact guards by
+   * `:==:` of their values) keeping the first occurrence, and returns the lone
+   * member (or an input union whose members already match) directly.
    *
    * @param {IotaFactory} iotaFactory The vat's `iota` factory.
    * @param {ReadonlyArray<BaseFabricValue>} members Non-empty list of guards.
-   * @returns {BaseFabricValue} The union guard, or the lone member.
+   * @returns {BaseFabricValue} The union guard, or an existing guard.
    */
   static union(iotaFactory, members) {
     /** @type {Array<BaseFabricValue>} */
     const flat = [];
     /** @type {Set<BaseFabricValue>} */
     const seen = new Set();
+    /** @type {Array<BaseFabricValue>} */
+    const seenExacts = [];
 
     for (const member of members) {
       const parts = (member instanceof FabricGuard)
@@ -309,10 +337,24 @@ export class FabricGuard extends FabricObject {
         : [member];
 
       for (const part of parts) {
-        if (!seen.has(part)) {
-          seen.add(part);
-          flat.push(part);
+        if (seen.has(part)) {
+          continue;
         }
+
+        const exactVal = (part instanceof FabricGuard)
+          ? part.exactValueElseNull
+          : null;
+
+        if (exactVal !== null) {
+          if (seenExacts.some((v) => v.equals(exactVal))) {
+            continue;
+          }
+
+          seenExacts.push(exactVal);
+        }
+
+        seen.add(part);
+        flat.push(part);
       }
     }
 
@@ -389,9 +431,9 @@ export class FabricGuard extends FabricObject {
    */
   static arrayOf(iotaFactory, element) {
     const elemName  = FabricGuard.nameOfGuard(element);
-    const isUnion   = (element instanceof FabricGuard)
-      && (element.unionMembersElseNull !== null);
-    const guardName = isUnion ? `[...(${elemName})]` : `[...${elemName}]`;
+    const guardName = FabricGuard.#hasTopLevelUnion(elemName)
+      ? `[...(${elemName})]`
+      : `[...${elemName}]`;
 
     return new FabricGuard(
       iotaFactory.makeIota(guardName),
@@ -425,8 +467,10 @@ export class FabricGuard extends FabricObject {
    * @returns {FabricGuard} The guard.
    */
   static from(iotaFactory, predicate, caller, explicitName = null) {
+    // Only inherit a name from a `Function`; a callable user object's `iota`
+    // name is its class's name, which would read like that class guard.
     const iotaName  = explicitName
-      ?? ((predicate instanceof FabricObject) ? predicate.name : null);
+      ?? ((predicate instanceof FabricFunction) ? predicate.name : null);
     const guardName = iotaName ?? FabricGuard.DEFAULT_NAME;
 
     return new FabricGuard(
@@ -443,8 +487,47 @@ export class FabricGuard extends FabricObject {
           ? '`void`'
           : `a value of class \`${result.className}\``;
 
-        throw FlanRuntimeError.givenFunctionResult('from', 'a `Boolean`', got);
+        throw FlanRuntimeError.functionFunctionResult(
+          'from', 'a `Boolean`', got);
       });
+  }
+
+  /**
+   * Whether `name` contains ` | ` at top level (outside `(...)`, `[...]`, and
+   * double-quoted strings), so `arrayOf` wraps it in parentheses.
+   *
+   * @param {string} name The element guard's display name.
+   * @returns {boolean} `true` if `name` has a top-level union separator.
+   */
+  static #hasTopLevelUnion(name) {
+    if (!name.includes(' | ')) {
+      return false;
+    }
+
+    let depth    = 0;
+    let inString = false;
+
+    for (let i = 0; i < name.length; i++) {
+      const ch = name[i];
+
+      if (inString) {
+        if (ch === '\\') {
+          i++;
+        } else if (ch === '"') {
+          inString = false;
+        }
+      } else if (ch === '"') {
+        inString = true;
+      } else if ((ch === '(') || (ch === '[')) {
+        depth++;
+      } else if (((ch === ')') || (ch === ']')) && (depth > 0)) {
+        depth--;
+      } else if ((depth === 0) && name.startsWith(' | ', i)) {
+        return true;
+      }
+    }
+
+    return false;
   }
 
   /**

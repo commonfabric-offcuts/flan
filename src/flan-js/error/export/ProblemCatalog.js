@@ -579,15 +579,9 @@ export class ProblemCatalog {
           + ' conflicts with an FVJ1 standard type.'],
 
       ['GivenFunctionResult',
-        'callee?:symbol method:symbol expected:string actual:string',
-        (f) => {
-          const target = (f.callee === 'function')
-            ? `\`${f.method}()\``
-            : `\`.${method(f.method)}()\``;
-
-          return `The result of the function given to ${target} must be`
-            + ` ${f.expected}; got ${f.actual}.`;
-        }],
+        'callee:symbol name:symbol expected:string actual:string',
+        (f) => `The result of the function given to ${call(f)} must be`
+          + ` ${f.expected}; got ${f.actual}.`],
 
       ['HashAlgorithmUnknown', 'algorithm:symbol',
         (f) => `Unknown hash algorithm: \`${f.algorithm}\`.`],

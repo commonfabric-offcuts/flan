@@ -9,12 +9,11 @@ built in, which a program is granted or imports: in its vat's
 and the [terminal object](./terminal.md); from the [`core:` sources](./imports.md#core),
 the [intrinsics object](./intrinsics.md), the [classes](./class.md), and the
 functions of [`core:tty`](./tty.md), [`core:errors`](./errors.md), and
-[`core:guards`](./guards.md). Others
-a program makes as it runs: a [function](./function.md) for each evaluation
-of an `fn`, a
-[breaker](./breaker.md) for each `block` (and for each `while`, and each
-call of a function that uses `return`), and a [stream](./streams.md) for
-each file the file system opens.
+[`core:guards`](./guards.md). Others a program makes as it runs: a
+[function](./function.md) for each evaluation of an `fn`, a
+[breaker](./breaker.md) for each `block` (and for each `while`, and each call
+of a function that uses `return`), and a [stream](./streams.md) for each file
+the file system opens.
 
 ## The value
 

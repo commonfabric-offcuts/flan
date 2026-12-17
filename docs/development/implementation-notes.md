@@ -999,7 +999,10 @@ manual's `try` and `throw`).
   identities, the stack), which `data-model` does not hold, so the language
   runtime registers the built-in ones: `ErrorValues` registers `Error`'s,
   which makes the error by `ErrorValues.makeError()`, the construction a
-  `throw` of a pickle makes it by too. The vat being evaluated in is in the
+  `throw` of a pickle makes it by too; and `Frames` registers its vat-factory
+  lookup with `FabricGuards.registerIotaFactory()` so `core:guards`'
+  constructors mint `Guard` `iota`s from the calling vat without `std-core`
+  depending on `flan-exec`. The vat being evaluated in is in the
   dynamic state beside the chain of activations: each frame records its
   function's vat's identity factory, and a host's entry sets the one for the
   top of the program (`Frames.state.iotaFactory`, restored after), so

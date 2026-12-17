@@ -829,6 +829,8 @@ export class FunctionExec {
         }
         continue;
       } else if (guard instanceof FabricGuard) {
+        // Fast path for a built-in `Guard`: `Guard` is final, so its
+        // `assertAccepts` cannot be overridden.
         guard.assertAccepts(value);
         continue;
       }
@@ -869,6 +871,8 @@ export class FunctionExec {
 
       return result;
     } else if (guard instanceof FabricGuard) {
+      // Fast path for a built-in `Guard`: `Guard` is final, so its
+      // `assertAccepts` cannot be overridden.
       try {
         Frames.state.callSite = span;
         guard.assertAccepts(result);

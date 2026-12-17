@@ -153,17 +153,23 @@ describe('`core:guards` in Flan', () => {
     `)).toThrow(FlanRuntimeError);
   });
 
-  test('`Guard` crosses vats as a forwarder and works in `union` and `::`', () => {
+  test('`Guard` crosses vats as a forwarder and works in `union`, `arrayOf`, `from`, and `::`', () => {
     const sources = ImportSources.CORE.withVatMaker(VatMaker.STANDARD);
     const vat     = new Vat(sources);
     const program = FlanParser.parseProgram(`
       import { flanCode } from core:dataFormats
-      import { union } from core:guards
+      import { arrayOf, from, union } from core:guards
 
-      const childSrc = flanCode.parse("import { exact } from core:guards; fn main(unused g) => exact(@ok)")
+      const childSrc = flanCode.parse("import { exact, union } from core:guards; fn main(unused g) => { exactOk: exact(@ok), intOrStr: union(Int, String), isEven: fn isEven(n) => (n instanceof Int) && ((n % 2) == 0) }")
       const child = vats.make(childSrc)
-      const remoteGuard = child.init({})
+      const remote = child.init({})
+      const remoteGuard = remote[@exactOk]
+      const remoteUnion = remote[@intOrStr]
+      const remoteFn = remote[@isEven]
       const combined = union(Int, remoteGuard)
+      const arrOfRemoteUnion = arrayOf(remoteUnion)
+      const fromRemoteFn = from(remoteFn)
+      const fromRemoteFnNamed = from(remoteFn, name: @RemoteEven)
       fn take(x :: combined) => x
       => [
         remoteGuard.accepts(@ok),
@@ -171,7 +177,14 @@ describe('`core:guards` in Flan', () => {
         combined.accepts(1),
         combined.accepts(@ok),
         combined.accepts("no"),
-        take(@ok)
+        take(@ok),
+        arrOfRemoteUnion.name,
+        arrOfRemoteUnion.accepts([1, "a"]),
+        arrOfRemoteUnion.accepts([true]),
+        fromRemoteFn.name,
+        fromRemoteFn.accepts(4),
+        fromRemoteFn.accepts(3),
+        fromRemoteFnNamed.name
       ]
     `, 'parent');
     const result = vat.prepareProgram(program)
@@ -183,8 +196,95 @@ describe('`core:guards` in Flan', () => {
       FabricBoolean.TRUE,
       FabricBoolean.TRUE,
       FabricBoolean.FALSE,
-      new FabricSymbol('ok')
+      new FabricSymbol('ok'),
+      new FabricSymbol('[...(Int | String)]'),
+      FabricBoolean.TRUE,
+      FabricBoolean.FALSE,
+      new FabricSymbol('(guard)'),
+      FabricBoolean.TRUE,
+      FabricBoolean.FALSE,
+      new FabricSymbol('RemoteEven')
     ]));
+  });
+
+  test('`from` with a callable user object defaults to `(guard)`, not its class name', () => {
+    const result = run(`
+      import { from } from core:guards
+      class Positive {
+        public "op ()"(n) => (n instanceof Int) && (n > 0)
+      }
+      const g1 = from(new Positive())
+      const g2 = from(new Positive(), name: @MyPos)
+      => [g1.name, g1.iota.name ?? @none, g1.accepts(5), g1.accepts(-1), g2.name]
+    `);
+
+    expect(result).toStrictEqual(new FabricArray([
+      new FabricSymbol('(guard)'),
+      new FabricSymbol('none'),
+      FabricBoolean.TRUE,
+      FabricBoolean.FALSE,
+      new FabricSymbol('MyPos')
+    ]));
+  });
+
+  test('instance and static member guards (`let` and `const`) work with `core:guards`', () => {
+    const result = run(`
+      import { oneOf, union } from core:guards
+      const Mode = oneOf(@light, @dark)
+      const IntOrStr = union(Int, String)
+      class Box {
+        static let s :: Mode = @light
+        let m :: IntOrStr = 1
+        public setM(v) { m = v }
+        public getM() => m
+        static public setS(v) { s = v }
+        static public getS() => s
+      }
+      const b = new Box()
+      b.setM("ok")
+      Box.setS(@dark)
+      => [b.getM(), Box.getS()]
+    `);
+
+    expect(result).toStrictEqual(new FabricArray([
+      new FabricString('ok'),
+      new FabricSymbol('dark')
+    ]));
+
+    expect(() => run(`
+      import { oneOf } from core:guards
+      const Mode = oneOf(@light, @dark)
+      class Box {
+        static let s :: Mode = @light
+        static public setS(v) { s = v; => s }
+      }
+      Box.setS(@auto)
+    `)).toThrow(
+      'The value must be accepted by `@light | @dark`; got a value of class `Symbol`.');
+
+    expect(() => run(`
+      import { union } from core:guards
+      const IntOrStr = union(Int, String)
+      class Box {
+        let m :: IntOrStr = 1
+        public setM(v) { m = v; => m }
+      }
+      (new Box()).setM(true)
+    `)).toThrow(
+      'The value must be accepted by `Int | String`; got a value of class `Boolean`.');
+  });
+
+  test('`MethodResult` is thrown through `arrayOf` when a custom guard `.accepts()` returns non-boolean', () => {
+    expect(() => run(`
+      import { arrayOf } from core:guards
+      class Broken {
+        public accepts(unused x) => 42
+        public assertAccepts(unused x) {}
+      }
+      const g = arrayOf(new Broken())
+      => g.accepts([1])
+    `)).toThrow(
+      'The result of `.accepts()` must be a `Boolean`; got a value of class `Int`.');
   });
 
   test('`from` uses string `name:` and inherits named function name', () => {

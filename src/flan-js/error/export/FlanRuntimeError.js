@@ -1408,7 +1408,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static methodFunctionResult(name, expected, got) {
     return FlanRuntimeError.ofProblem('GivenFunctionResult',
-      { method: name, expected, actual: got });
+      { callee: 'method', name, expected, actual: got });
   }
 
   /**
@@ -1422,9 +1422,9 @@ export class FlanRuntimeError extends FlanError {
    *   or ``a value of class `Int` ``.
    * @returns {FlanRuntimeError} The error.
    */
-  static givenFunctionResult(name, expected, got) {
+  static functionFunctionResult(name, expected, got) {
     return FlanRuntimeError.ofProblem('GivenFunctionResult',
-      { callee: 'function', method: name, expected, actual: got });
+      { callee: 'function', name, expected, actual: got });
   }
 
   /**

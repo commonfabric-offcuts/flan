@@ -165,9 +165,9 @@ $ flan --eval 'import { Class } from core:base; => [[stdout instanceof Any, stdo
 
 `.accepts()` and `.assertAccepts()` are the **guard protocol**. A **guard**
 is an object that decides what values may be bound: classes, built-in
-[`Guard`](./guards.md) objects made by `core:guards`, and any user-defined
-object with these two methods can stand after `::` as an
-[argument guard](../flan/functions.md#argument-guards),
+[`Guard`](./guards.md) objects made by `core:guards`, and any other object with
+these two methods (a [`Forwarder`](./vats.md#what-crosses) included) can stand
+after `::` as an [argument guard](../flan/functions.md#argument-guards),
 [result guard](../flan/functions.md#result-guards), or
 [declaration guard](../flan/declarations.md#guards). The word "guard" comes
 from the [E language](http://www.erights.org/elang/guarding/index.html)

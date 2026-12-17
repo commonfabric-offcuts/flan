@@ -26,10 +26,10 @@ program:1:59-63: Cannot extend class `Guard`: it is final.
 --
 exit 1
 
-# `exact(value)`: matches by `:==:` (int vs float, nan, -0.0, compounds).
-$ fvi --no-read --write-format=compact 'import { exact } from core:guards; import { Guard } from core:base; const gSym = exact(@light); const gOne = exact(1); const gNan = exact(nan); const gNegZero = exact(-0.0); const gArr = exact([1, 2]); [gSym instanceof Guard, gSym instanceof Object, gSym.name, gOne.name, gNan.name, gNegZero.name, gArr.name]; [gSym.accepts(@light), gSym.accepts(@dark), gOne.accepts(1), gOne.accepts(1.0), gNan.accepts(nan), gNegZero.accepts(-0.0), gNegZero.accepts(0.0), gArr.accepts([1, 2]), gArr.accepts([1])]'
-[true,true,@"@light",@"1",@nan,@"-0.0",@"(exact Array)"]
-[true,false,true,false,true,true,false,true,false]
+# `exact(value)`: matches by `:==:` (int vs float, nan, -0.0, compounds, classes, 40-char boundary).
+$ fvi --no-read --write-format=compact 'import { exact } from core:guards; import { Guard } from core:base; const gSym = exact(@light); const gOne = exact(1); const gNan = exact(nan); const gNegZero = exact(-0.0); const gArr = exact([1, 2]); const gCls = exact(Int); const gStr38 = exact("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"); const gStr39 = exact("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"); const gBlob17 = exact(#0x[000102030405060708090a0b0c0d0e0f10]); const gBlob18 = exact(#0x[000102030405060708090a0b0c0d0e0f1011]); [gSym instanceof Guard, gSym instanceof Object, gSym.name, gOne.name, gNan.name, gNegZero.name, gArr.name, gCls.name, gStr38.name, gStr39.name, gBlob17.name, gBlob18.name]; [gSym.accepts(@light), gSym.accepts(@dark), gOne.accepts(1), gOne.accepts(1.0), gNan.accepts(nan), gNegZero.accepts(-0.0), gNegZero.accepts(0.0), gArr.accepts([1, 2]), gArr.accepts([1]), gCls.accepts(Int), gCls.accepts(String)]'
+[true,true,@"@light",@"1",@nan,@"-0.0",@"(exact Array)",@"(exact Int)",@"\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",@"(exact String)",@"#0x[000102030405060708090a0b0c0d0e0f10]",@"(exact Blob)"]
+[true,false,true,false,true,true,false,true,false,true,false]
 --
 
 # `exact` failure through `.assertAccepts()`.
@@ -40,9 +40,9 @@ program:1:65-90: The value must be accepted by `@light`; got a value of class `S
 --
 exit 1
 
-# `union(...members)`: flattens, deduplicates keeping first, unwraps singletons, fresh identity.
-$ fvi --no-read --write-format=compact 'import { exact, union } from core:guards; const u1 = union(Int, String); const u2 = union(u1, Boolean, Int); const u3 = union(Int, exact(@none)); [union(Int) == Int, union(Int, Int) == Int, union(u1, Int, String) == u1, u1 == union(Int, String)]; [u1.name, u2.name, u3.name]; [u3.accepts(1), u3.accepts(@none), u3.accepts("a")]'
-[true,true,true,false]
+# `union(...members)`: flattens, deduplicates by identity and exact value, unwraps singletons and matching input unions, fresh identity otherwise.
+$ fvi --no-read --write-format=compact 'import { exact, oneOf, union } from core:guards; const u1 = union(Int, String); const u2 = union(u1, Boolean, Int); const u3 = union(Int, exact(@none)); const o1 = oneOf(1, 2); const o2 = oneOf(1, 2); [union(Int) == Int, union(Int, Int) == Int, union(u1) == u1, union(u1, u1) == u1, union(u1, Int, String) == u1, union(Int, u1) == u1, u1 == union(Int, String), union(o1, o2) == o1, union(o1, o2).name]; [u1.name, u2.name, u3.name]; [u3.accepts(1), u3.accepts(@none), u3.accepts("a")]'
+[true,true,true,true,true,true,false,true,@"1 | 2"]
 [@"Int | String",@"Int | String | Boolean",@"Int | @none"]
 [true,true,false]
 --
@@ -53,9 +53,9 @@ $ fvi --no-read --write-format=compact 'import { oneOf, union } from core:guards
 [true,true,false,true]
 --
 
-# `arrayOf(element)`: accepts dense arrays whose elements pass; rejects holes and non-arrays; parenthesizes union names.
-$ fvi --no-read --write-format=compact 'import { arrayOf, union } from core:guards; const ints = arrayOf(Int); const mixed = arrayOf(union(Int, String)); const nested = arrayOf(ints); [ints.name, mixed.name, nested.name]; [ints.accepts([]), ints.accepts([1, 2]), ints.accepts([1, "a"]), ints.accepts([1, hole, 2]), ints.accepts(1), mixed.accepts([1, "a"]), nested.accepts([[1], [2, 3]])]'
-[@"[...Int]",@"[...(Int | String)]",@"[...[...Int]]"]
+# `arrayOf(element)`: accepts dense arrays whose elements pass; rejects holes and non-arrays; parenthesizes union names (including `from` with ` | `).
+$ fvi --no-read --write-format=compact 'import { arrayOf, from, union } from core:guards; const ints = arrayOf(Int); const mixed = arrayOf(union(Int, String)); const nested = arrayOf(ints); const nestedMixed = arrayOf(mixed); const orNamed = arrayOf(from(fn (-) => true, name: "A | B")); [ints.name, mixed.name, nested.name, nestedMixed.name, orNamed.name]; [ints.accepts([]), ints.accepts([1, 2]), ints.accepts([1, "a"]), ints.accepts([1, hole, 2]), ints.accepts(1), mixed.accepts([1, "a"]), nested.accepts([[1], [2, 3]])]'
+[@"[...Int]",@"[...(Int | String)]",@"[...[...Int]]",@"[...[...(Int | String)]]",@"[...(A | B)]"]
 [true,true,false,false,false,true,true]
 --
 
@@ -67,10 +67,10 @@ program:1:65-96: The value must be accepted by `[...Int]`; got a value of class 
 --
 exit 1
 
-# `from(predicate, name: ?name)`: explicit symbol/string name, inherited function name, anonymous default.
-$ fvi --no-read --write-format=compact 'import { from } from core:guards; fn isPos(n) => (n instanceof Int) && (n > 0); const g1 = from(isPos); const g2 = from(fn (n) => (n instanceof Int) && (n >= 0), name: @NonNeg); const g3 = from(fn (n) => n == 0, name: "zero"); const g4 = from(fn (n) => n == 1); [g1.name, g2.name, g3.name, g4.name]; [g1.accepts(3), g1.accepts(0), g2.accepts(0), g3.accepts(0), g4.accepts(1)]'
-[@isPos,@NonNeg,@zero,@"(guard)"]
-[true,false,true,true,true]
+# `from(predicate, name: ?name)`: explicit symbol/string name, inherited function name, anonymous and callable-object defaults.
+$ fvi --no-read --write-format=compact 'import { from } from core:guards; fn isPos(n) => (n instanceof Int) && (n > 0); class CallablePos { public "op ()"(n) => (n instanceof Int) && (n > 0) }; const g1 = from(isPos); const g2 = from(fn (n) => (n instanceof Int) && (n >= 0), name: @NonNeg); const g3 = from(fn (n) => n == 0, name: "zero"); const g4 = from(fn (n) => n == 1); const g5 = from(new CallablePos()); [g1.name, g2.name, g3.name, g4.name, g5.name]; [g1.accepts(3), g1.accepts(0), g2.accepts(0), g3.accepts(0), g4.accepts(1), g5.accepts(2), g5.accepts(-1)]'
+[@isPos,@NonNeg,@zero,@"(guard)",@"(guard)"]
+[true,false,true,true,true,true,false]
 --
 
 # Using every constructor through `const` + `::` (argument, result, const/let declarations).
@@ -184,10 +184,29 @@ program:1:64-83: The result of the function given to `from()` must be a `Boolean
 --
 exit 1
 
-# Custom guard whose `.accepts()` returns a non-`Boolean` inside `union`.
+# Custom guard whose `.accepts()` returns a non-`Boolean` inside `union` and `arrayOf`.
 $ fvi --no-read 'import { union } from core:guards; class BadGuard { public accepts(unused x) => "yes"; public assertAccepts(unused x) {} }; const g = union(new BadGuard(), Int); g.accepts(1)'
 --
 stderr:
 program:1:163-174: The result of `.accepts()` must be a `Boolean`; got a value of class `String`.
+--
+exit 1
+
+$ fvi --no-read 'import { arrayOf } from core:guards; class BadGuard { public accepts(unused x) => "yes"; public assertAccepts(unused x) {} }; const g = arrayOf(new BadGuard()); g.accepts([1])'
+--
+stderr:
+program:1:162-175: The result of `.accepts()` must be a `Boolean`; got a value of class `String`.
+--
+exit 1
+
+# Instance and static `let` member guards using `core:guards`.
+$ fvi --no-read --write-format=compact 'import { oneOf, union } from core:guards; const Mode = oneOf(@light, @dark); const IntOrStr = union(Int, String); class Box { static let s :: Mode = @light; let m :: IntOrStr = 1; public setM(v) { m = v }; public getM() => m; static public setS(v) { s = v }; static public getS() => s }; const b = new Box(); b.setM("ok"); Box.setS(@dark); [b.getM(), Box.getS()]'
+["ok",@dark]
+--
+
+$ fvi --no-read 'import { oneOf } from core:guards; const Mode = oneOf(@light, @dark); class Box { static let s :: Mode = @light; static public setS(v) { s = v; => s } }; Box.setS(@auto)'
+--
+stderr:
+program:1:138-142: The value must be accepted by `@light | @dark`; got a value of class `Symbol`.
 --
 exit 1
