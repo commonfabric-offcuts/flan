@@ -26,15 +26,14 @@ import { AstPayload } from '#p/AstPayload';
  * marked `unused`, which says that its name is bound and never used, on
  * purpose (see `UnusedBindings`).
  *
- * As a value, it is the pickle
- * `core.flan.ast.VarDef@1 { name, guard?, expr, opt?, mutable?, unused?, doc? }`
- * (see the manual's page on Flan AST types), whose `name` is a `symbol`,
- * whose `guard`, a `VarRef`, is there only when the declaration carries a
- * guard, whose `opt`, `mutable`, and `unused`, each the `boolean` `true`,
- * are there only for an optional declaration, a mutable one, and one marked
- * unused, and whose `doc`, a `string`, is there only if it has one; the getter
- * {@link #name} gives the name as a plain JS string, as {@link VarDef.of}
- * takes it.
+ * As a value, it is the pickle `core.flan.ast.VarDef@1 { name, guard?, expr,
+ * opt?, mutable?, unused?, doc? }` (see the manual's page on Flan AST types),
+ * whose `name` is a `symbol`, whose `guard`, a `VarRef`, is there only when
+ * the declaration carries a guard, whose `opt`, `mutable`, and `unused`, each
+ * the `boolean` `true`, are there only for an optional declaration, a mutable
+ * one, and one marked unused, and whose `doc`, a `string`, is there only if it
+ * has one; the getter {@link #name} gives the name as a plain JS string, as
+ * {@link VarDef.of} takes it.
  */
 export class VarDef extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */

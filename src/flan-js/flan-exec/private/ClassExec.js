@@ -7,8 +7,8 @@ import { Class } from '@this/flan-ast';
 import { Cell } from '#p/Cell';
 import { ExecFrame } from '#p/ExecFrame';
 import { FuncsExec } from '#p/FuncsExec';
-import { SuperConstruction } from '#p/SuperConstruction';
 import { GuardedCell } from '#p/GuardedCell';
+import { SuperConstruction } from '#p/SuperConstruction';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */

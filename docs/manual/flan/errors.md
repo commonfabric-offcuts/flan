@@ -2361,13 +2361,13 @@ Problem: `core.problem.VoidResult@1 {}`.
 
 * ``Cannot return `void` from this function.``
 
-A function with a [result guard](./functions.md#result-guards) whose body produced
-`void` at run time (for example, by falling off the end of a block, or via `=>
-?x`, `return ?x`, or `=> void`). Where the parse sees a bare `return` or a block
-body with no `=>` result and no `return`, it is a syntax error instead unless
-the body plainly throws -- a `throw`, an unnamed block containing one, or an
-`if`/`else` or `try` each of whose ways throws, with other non-finishing bodies
-not exempt (see [function errors](./functions.md#errors)).
+A function with a [result guard](./functions.md#result-guards) whose body
+produced `void` at run time (for example, by falling off the end of a block, or
+via `=> ?x`, `return ?x`, or `=> void`). Where the parse sees a bare `return` or
+a block body with no `=>` result and no `return`, it is a syntax error instead
+unless the body plainly throws -- a `throw`, an unnamed block containing one, or
+an `if`/`else` or `try` each of whose ways throws, with other non-finishing
+bodies not exempt (see [function errors](./functions.md#errors)).
 
 #### VoidUsed
 
