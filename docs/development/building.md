@@ -77,9 +77,9 @@ script states exactly what it needs of them:
   the library tree); for the Rust, the Rust toolchain and the crates.
 * `scripts/dev-conformance`: Node, for the runner; the library tree with
   `--js`; `wasmtime` with `--wasm`.
-* `scripts/dev-check`: everything of `--sea`, `--browser`, and `--rust`,
-  checked before its first step; `--full` adds the `wasm32-wasip2` target and
-  `wasm-tools`.
+* `scripts/dev-check`: everything of `--sea`, `--browser`, `--rust`, and
+  `--editors`, checked before its first step; `--full` adds the
+  `wasm32-wasip2` target and `wasm-tools`.
 * The others (`scripts/dev-typecheck`, `scripts/dev-bench`,
   `scripts/dev-diff`, `scripts/dev-render-png`): Node, `npm`, and the `npm`
   trees they run from (and Playwright's Chromium, for
@@ -90,7 +90,7 @@ script states exactly what it needs of them:
   `src/editors/zed/prepare-dev-extension.sh`): Node, `npm`, the editor
   tooling's `npm` tree, and the Tree-sitter CLI; for the `check-repo-*.sh`
   scripts, which compile the parsers, the C compiler too (everything of
-  `--editors`).
+  `--editors`), as for `scripts/dev-check-editors`, which runs them.
 
 So `scripts/dev-build --js --sea` needs no Rust or WASM tools, and
 `scripts/dev-install-deps --sea` installs everything it needs on a machine
@@ -602,13 +602,14 @@ Before the first, it checks that what all of them need is in place (see
 
 * Without `--full`, it runs the everyday set, which takes about two and a
   half minutes on an otherwise idle machine: it builds the JS trees and the
-  standalone binary, lints, typechecks, runs the unit tests, and runs part of
-  the conformance suite against the standalone binary: the `cli/` area, and
-  the command lines that only a shell can run (`--shell-only`; see
-  "Conformance" below). The unit tests run the rest of the suite in-process,
-  in Node and in the browser, through the library's `Fvi.run()`, in a few
-  seconds; through a binary, the suite starts a process for each of its
-  commands, and takes about three minutes.
+  standalone binary, lints, typechecks, runs the unit tests, checks the
+  editor tooling's grammars (see "Checking the editor grammars" below), and
+  runs part of the conformance suite against the standalone binary: the
+  `cli/` area, and the command lines that only a shell can run
+  (`--shell-only`; see "Conformance" below). The unit tests run the rest of
+  the suite in-process, in Node and in the browser, through the library's
+  `Fvi.run()`, in a few seconds; through a binary, the suite starts a
+  process for each of its commands, and takes about three minutes.
 * With `--full`, it runs the whole set, which takes about twenty minutes and
   is worth running about once a day: it builds everything, the Rust tree
   included, and besides the steps of the everyday set it runs the whole
@@ -633,6 +634,29 @@ the standalone binary (`scripts/dev-conformance --sea`) after a change to the
 CLI's own code, which the in-process run goes around: its argument and
 environment handling, its reading and writing of real files and streams, and
 its exit status.
+
+### Checking the editor grammars
+
+```
+scripts/dev-check-editors
+```
+
+Runs the checks of the editor tooling's Tree-sitter grammars (see
+`src/editors/README.md`), `src/editors/tree-sitter-flan/check-repo-flan.sh`
+and `src/editors/tree-sitter-fval1/check-repo-fval1.sh`: each builds its
+grammar under `out/`, runs the grammar's corpus and highlight tests,
+validates its queries, and parses the repository's inputs in its syntax (the
+`.flan` files, and the FVAL1 inputs of the conformance suite), failing on
+any `ERROR` or `MISSING` node. So a change to the syntax of Flan or FVAL1
+fails the check until the grammars follow it.
+
+The two take a few seconds together, the parsers' compilation included, so
+they are in the everyday set, and run locally as well as in CI. What they
+need (the `editors` scope: the Tree-sitter CLI, which
+`scripts/dev-install-deps` installs with no scope as with `--editors`, and a
+C compiler) is checked with the rest before `scripts/dev-check`'s first
+step. The C compiler is the one system tool the scope adds, and a machine
+that builds the Rust tree has one already: Rust links with it.
 
 ### Continuous integration
 
@@ -678,6 +702,8 @@ steps, with networking denied as it is locally:
 * Rust: `scripts/dev-lint --rust` and `scripts/dev-test --rust`, and
   outside the everyday set `scripts/dev-build --rust` first; the three share
   one Cargo build.
+* Editor grammars: `scripts/dev-check-editors`, with the runner's own C
+  compiler.
 * Conformance (standalone binary): in the everyday set,
   `scripts/dev-conformance --sea` with `--only=cli/` and with
   `--shell-only`; otherwise the whole suite as an update,
