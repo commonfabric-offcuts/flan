@@ -579,6 +579,91 @@ describe('reading values through a data format', () => {
     expect(/** @type {*} */ (FabricInputStream.prototype)._model_readValue)
       .toBeUndefined();
   });
+
+  test('keeps its byte buffer bounded while reading a large multi-chunk value', () => {
+    const item  = `"${'café 😀 '.repeat(120)}"`;
+    const body  = `[${Array.from({ length: 400 }, () => item).join(',')}]`;
+    const bytes = Utf8.encode(body);
+
+    // Append raw non-UTF-8 bytes right after the value to verify trailing
+    // bytes stay intact for subsequent reads.
+    const full = new Uint8Array(bytes.length + 3);
+
+    full.set(bytes, 0);
+    full.set([0x0a, 0xff, 0x00], bytes.length);
+
+    const stream = streamOver(full, 65536);
+    const got    = readValue(stream);
+
+    expect(got).toBe(body);
+    expect(bytes.length).toBeGreaterThan(512 * 1024);
+    expect(stream._testing_bufferLength()).toBeLessThanOrEqual(256 * 1024);
+    expect(readByte(stream)).toBe(0x0a);
+    expect(bytesOf(stream._model_readAll())).toStrictEqual([0xff, 0x00]);
+  });
+
+  test('locates a syntax or UTF-8 error accurately after releasing chunks during a large value', () => {
+    const prefix = `[${Array.from(
+      { length: 200 }, () => `"${'é😀a'.repeat(300)}"`).join(',')}]`;
+    const cols   = [...prefix].length;
+
+    // A syntax error right after a large single-line value.
+    const afterSyntax = streamOfText(`${prefix} ]`, 65536);
+
+    expect(readValue(afterSyntax)).toBe(prefix);
+    expect(afterSyntax._testing_bufferLength()).toBeLessThanOrEqual(256 * 1024);
+    expect(() => readValue(afterSyntax))
+      .toThrow(`in:1:${cols + 2}: Unmatched \`]\`.`);
+
+    // A UTF-8 error right after a large value, split across chunks.
+    const prefixBytes = Utf8.encode(`${prefix}\n`);
+    const badBytes    = new Uint8Array(prefixBytes.length + 2);
+
+    badBytes.set(prefixBytes, 0);
+    badBytes.set([0x20, 0xff], prefixBytes.length);
+
+    const afterUtf8 = streamOver(badBytes, 65536);
+
+    expect(readValue(afterUtf8)).toBe(prefix);
+    expect(() => readValue(afterUtf8)).toThrow(
+      `in:2:2: Invalid UTF-8 byte sequence at byte ${prefixBytes.length + 1}.`);
+  });
+
+  test('handles a multi-byte UTF-8 sequence split across a chunk boundary during a large value', () => {
+    // Pad the opening string so a 3-byte UTF-8 character (`€`) straddles the
+    // 64 KiB boundary, followed by many more items so earlier chunks release.
+    const head   = `["${'a'.repeat(65530)}"`;
+    const mid    = `,"€${'b'.repeat(200)}"`;
+    const tail   = Array.from({ length: 200 }, () => `,"${'c'.repeat(1000)}"`)
+      .join('');
+    const valid  = `${head}${mid}${tail}]`;
+    const stream = streamOfText(valid, 65536);
+
+    expect(readValue(stream)).toBe(valid);
+    expect(stream._testing_bufferLength()).toBeLessThanOrEqual(256 * 1024);
+
+    // Now corrupt the continuation byte across the 64 KiB boundary.
+    const bad = Utf8.encode(valid);
+    const at  = Utf8.encode(head).length + 2; // Lead byte of `€` (0xe2).
+
+    bad[at + 1] = 0x20;
+
+    const broken = streamOver(bad, 65536);
+
+    expect(() => readValue(broken)).toThrow(
+      `in:1:${at + 1}: Invalid UTF-8 byte sequence at byte ${at}.`);
+  });
+
+  test('with `toEnd`, streams a large value with a bounded byte buffer', () => {
+    const body   = `"${'naïve 😀 '.repeat(40_000)}"`;
+    const bytes  = Utf8.encode(body);
+    const stream = streamOver(bytes, 65536);
+
+    expect(readValue(stream, '{ toEnd: true }')).toBe(body);
+    expect(stream._testing_bufferLength()).toBeLessThanOrEqual(131072);
+    expect(readValue(stream)).toBeNull();
+    expect(readByte(stream)).toBeNull();
+  });
 });
 
 describe('FabricInputStream reading from a failing source', () => {

@@ -701,4 +701,25 @@ describe('CharStream over a token longer than a chunk', () => {
     stream.advance(10);
     expect(stream._testing_bufferLength()).toBeLessThan(20);
   });
+
+  test('reports its `rewindFloor` across advances, tokens, and marks', () => {
+    const stream = new CharStream('abcdefghij');
+
+    expect(stream.rewindFloor).toBe(0);
+    stream.advance(3);
+    expect(stream.rewindFloor).toBe(3);
+
+    stream.startToken();
+    stream.advance(2);
+    expect(stream.rewindFloor).toBe(3);
+
+    const mark = stream.mark();
+
+    stream.endToken();
+    stream.advance(3);
+    expect(stream.rewindFloor).toBe(5);
+
+    mark.release();
+    expect(stream.rewindFloor).toBe(8);
+  });
 });

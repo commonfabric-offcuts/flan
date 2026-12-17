@@ -1406,6 +1406,15 @@ the errors the manual specifies, to the character, for those who want them.
   decoder reports for one are counted from each decoded chunk with native
   string searches. The decoding is not fused into the character stream: the
   host decoder is far faster than a scanner written in JavaScript could be.
+* **Input streams.** `FabricInputStream` shares one byte buffer across byte
+  reads and format reads so any kind of read can follow any other. While a
+  format's parser pulls chunks of decoded text, the stream releases each chunk
+  of raw bytes whose text lies before the parser's `rewindFloor` (and every
+  decoded chunk when `toEnd` is set), tallying its lines and columns from the
+  already-decoded text (`ByteTally#addText`) rather than walking the raw bytes
+  again. So the stream's byte buffer stays bounded by a chunk plus the longest
+  pinned token during a large value, and long lines without line breaks do not
+  pay a per-byte column scan.
 
 The remaining costs in reading are mostly the allocation of a token per
 token and of the values themselves (each value frozen, per the coding

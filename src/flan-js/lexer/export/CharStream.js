@@ -209,6 +209,17 @@ export class CharStream {
   }
 
   /**
+   * @returns {number} The earliest absolute position this stream can still
+   * rewind to, in UTF-16 code units from the start of the text: the least of
+   * the current position, the current token's start, and the oldest live mark.
+   */
+  get rewindFloor() {
+    const marked = (this.#markDepth === 0) ? Infinity : this.#markFloor;
+
+    return Math.min(this.position, this.#tokenStart, marked);
+  }
+
+  /**
    * Consumes characters.
    *
    * @param {number} [count] How many characters (UTF-16 code units) to
@@ -800,8 +811,7 @@ export class CharStream {
    * text, so that the buffer keeps only what is not yet consumed.
    */
   #trim() {
-    const marked  = (this.#markDepth === 0) ? Infinity : this.#markFloor;
-    const floor   = Math.min(this.position, this.#tokenStart, marked);
+    const floor   = this.rewindFloor;
     const locator = this.#locator;
     const held    = this.#held;
 

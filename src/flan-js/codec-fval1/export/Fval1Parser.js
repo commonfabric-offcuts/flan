@@ -47,6 +47,14 @@ export class Fval1Parser extends BaseValueParser {
   }
 
   /**
+   * @returns {number} The earliest position this parser can still rewind to,
+   * in UTF-16 code units from the text's start.
+   */
+  get rewindFloor() {
+    return this._prot_stream.rewindFloor;
+  }
+
+  /**
    * Parses the whole text as a series of zero or more values, yielding each as
    * it is parsed. The iterator throws a syntax error at the point where it
    * finds one, after yielding all earlier values.
