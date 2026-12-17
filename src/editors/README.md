@@ -1,10 +1,11 @@
 Editor Support
 ==============
 
-Editor integrations for Flan and FVAL1. Every directory here follows the
-project's [build philosophy](../../docs/development/building.md#philosophy): the
-source tree holds only hand-written files, and everything generated, staged,
-tested, or installed into an editor lives under `out/`.
+Editor integrations for Flan, FVAL1, and the conformance suite's case files.
+Every directory here follows the project's
+[build philosophy](../../docs/development/building.md#philosophy): the source
+tree holds only hand-written files, and everything generated, staged, tested,
+or installed into an editor lives under `out/`.
 
 * [`tree-sitter-flan/`](./tree-sitter-flan/): Tree-sitter grammar, C external
   scanner, corpus and highlight tests, and queries (`highlights.scm`,
@@ -15,8 +16,13 @@ tested, or installed into an editor lives under `out/`.
   scanner, corpus and highlight tests, and queries (`highlights.scm`,
   `brackets.scm`, `indents.scm`, `overrides.scm`) for FVAL1 (`.fval`) value
   streams.
+* [`tree-sitter-flan-case/`](./tree-sitter-flan-case/): Tree-sitter grammar, C
+  external scanner, corpus tests, and queries (`highlights.scm`,
+  `injections.scm`, `brackets.scm`, `overrides.scm`) for the case files of the
+  conformance suite (`conformance/**/*.txt`), with Flan and FVAL1 injected into
+  the programs, option values, and file sections that hold them.
 * [`zed/`](./zed/): Zed language configurations and staging script for
-  installing both Flan and FVAL1 highlighting locally via "Install Dev
+  installing Flan, FVAL1, and case file highlighting locally via "Install Dev
   Extension".
 * `package.json` and `package-lock.json`: the tooling's one dependency, the
   Tree-sitter CLI (`tree-sitter`), declared and pinned as the project's other
@@ -31,14 +37,15 @@ command.
 ## Checks
 
 Each grammar has a check script, which builds the grammar under `out/`, runs
-its corpus and highlight tests, validates its queries, and parses the
-repository's inputs in its syntax:
-[`tree-sitter-flan/check-repo-flan.sh`](./tree-sitter-flan/check-repo-flan.sh)
+its tests (corpus tests, and for Flan and FVAL1 highlight tests), validates
+its queries, and parses the repository's inputs in its syntax:
+[`tree-sitter-flan/check-repo-flan.sh`](./tree-sitter-flan/check-repo-flan.sh),
+[`tree-sitter-fval1/check-repo-fval1.sh`](./tree-sitter-fval1/check-repo-fval1.sh),
 and
-[`tree-sitter-fval1/check-repo-fval1.sh`](./tree-sitter-fval1/check-repo-fval1.sh).
-`scripts/dev-check-editors` runs both, and `scripts/dev-check` and CI run it,
-so a change to the syntax of Flan or FVAL1 fails its checks until the grammars
-here follow it (see [Checking the editor
+[`tree-sitter-flan-case/check-repo-flan-case.sh`](./tree-sitter-flan-case/check-repo-flan-case.sh).
+`scripts/dev-check-editors` runs all three, and `scripts/dev-check` and CI run
+it, so a change to the syntax of Flan, of FVAL1, or of the case files fails
+its checks until the grammars here follow it (see [Checking the editor
 grammars](../../docs/development/building.md#checking-the-editor-grammars)).
 A change to a grammar or its queries is checked the same way:
 

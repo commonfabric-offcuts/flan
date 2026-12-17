@@ -1,0 +1,153 @@
+==================
+Comments and blank lines
+==================
+
+#
+# A header.
+#
+
+# Another.
+
+---
+
+(source_file
+  (comment)
+  (comment)
+  (comment)
+  (comment))
+
+==================
+File sections
+==================
+
+value.fval:
+{ a: [1, "x"] }
+--
+
+reject.fval:
+[1
+-- no-newline
+
+empty.txt:
+--
+
+bom.txt: values
+#0x [efbbbf] "1"
+--
+
+---
+
+(source_file
+  (file_section
+    (file_name)
+    (content)
+    (terminator))
+  (file_section
+    (file_name)
+    (content)
+    (terminator))
+  (file_section
+    (file_name)
+    (terminator))
+  (file_section
+    (file_name)
+    (content)
+    (terminator)))
+
+==================
+Content lines that look like other lines
+==================
+
+lines.txt:
+# not a comment
+$ not a command
+
+--x
+-- x
+--  no-newline
+-- <name
+-- < a b
+ --
+stderr:
+exit 1
+--
+
+---
+
+(source_file
+  (file_section
+    (file_name)
+    (content)
+    (terminator)))
+
+==================
+A command with every expectation
+==================
+
+$ fvi it < value.fval
+-- < value.fval
+stderr:
+stdin:1:3: Expected `,` or `]`.
+--
+exit 1
+
+---
+
+(source_file
+  (command
+    (command_line
+      (fvi_command
+        (command_name)
+        (program
+          (unquoted))
+        (redirect
+          (redirect_operator)
+          (word
+            (unquoted)))))
+    (output
+      (terminator
+        (file_name)))
+    (stderr_output
+      (content)
+      (terminator))
+    (exit_status
+      (number))))
+
+==================
+Commands with empty expectations
+==================
+
+$ fvi --no-read '1'
+--
+$ fvi --no-read '2'
+-- no-newline
+stderr:
+--
+
+---
+
+(source_file
+  (command
+    (command_line
+      (fvi_command
+        (command_name)
+        (option
+          (option_name))
+        (program
+          (raw_string
+            (string_content)))))
+    (output
+      (terminator)))
+  (command
+    (command_line
+      (fvi_command
+        (command_name)
+        (option
+          (option_name))
+        (program
+          (raw_string
+            (string_content)))))
+    (output
+      (terminator))
+    (stderr_output
+      (terminator))))

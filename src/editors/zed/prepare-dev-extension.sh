@@ -1,8 +1,8 @@
 #!/bin/bash
 #
-# Builds the Flan and FVAL1 Tree-sitter grammars under `out/` and stages a
-# local Zed dev extension under `out/zed-flan/`, backed by local Git snapshots
-# of both built grammars under `out/`.
+# Builds the Flan, FVAL1, and case file Tree-sitter grammars under `out/` and
+# stages a local Zed dev extension under `out/zed-flan/`, backed by local Git
+# snapshots of the built grammars under `out/`.
 #
 # Usage:
 #     src/editors/zed/prepare-dev-extension.sh
@@ -64,20 +64,22 @@ snapshot_grammar() {
 
 snapshot_grammar flan
 snapshot_grammar fval1
+snapshot_grammar flan-case
 
 flanRepo="${outDir}/zed-flan-grammar-repo"
 fval1Repo="${outDir}/zed-fval1-grammar-repo"
+flanCaseRepo="${outDir}/zed-flan-case-grammar-repo"
 flanRev=$(git -C "${flanRepo}" rev-parse HEAD)
 fval1Rev=$(git -C "${fval1Repo}" rev-parse HEAD)
+flanCaseRev=$(git -C "${flanCaseRepo}" rev-parse HEAD)
 
 rm -rf "${extDir}"
-mkdir -p "${extDir}/languages/flan" "${extDir}/languages/fval1"
 
-cp "${extSrc}/languages/flan/config.toml" "${extDir}/languages/flan/"
-cp "${outDir}/tree-sitter-flan/queries/"*.scm "${extDir}/languages/flan/"
-
-cp "${extSrc}/languages/fval1/config.toml" "${extDir}/languages/fval1/"
-cp "${outDir}/tree-sitter-fval1/queries/"*.scm "${extDir}/languages/fval1/"
+for name in flan fval1 flan-case; do
+  mkdir -p "${extDir}/languages/${name}"
+  cp "${extSrc}/languages/${name}/config.toml" "${extDir}/languages/${name}/"
+  cp "${outDir}/tree-sitter-${name}/queries/"*.scm "${extDir}/languages/${name}/"
+done
 
 cat > "${extDir}/extension.toml" << EOF
 id = "flan"
@@ -85,7 +87,7 @@ name = "Flan"
 version = "0.1.0"
 schema_version = 1
 authors = ["Common Fabric"]
-description = "Syntax highlighting for Flan and FVAL1."
+description = "Syntax highlighting for Flan, FVAL1, and conformance case files."
 repository = "https://github.com/commonfabric-offcuts/flan"
 
 [grammars.flan]
@@ -95,6 +97,10 @@ rev = "${flanRev}"
 [grammars.fval1]
 repository = "file://${fval1Repo}"
 rev = "${fval1Rev}"
+
+[grammars.flan_case]
+repository = "file://${flanCaseRepo}"
+rev = "${flanCaseRev}"
 EOF
 
 echo "Staged local Zed dev extension at: ${extDir}"
