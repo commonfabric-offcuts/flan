@@ -151,6 +151,58 @@ describe('`const` class member type annotations', () => {
     expect(err.message).toBe(
       'p@42+8: The value must be accepted by `Int`; got a value of class `String`.');
     expect(err.span).toEqual({ path: 'p', start: 42, length: 8 });
+
+    // `else if` chains assigning a typed instance member.
+    const elseIfSrc =
+      'class C {\n'
+      + '  const x :: Int\n'
+      + '  constructor(n) {\n'
+      + '    if (n == 0) { x = 10 } else if (n == 1) { x = 20 } else { x = "bad" }\n'
+      + '  }\n'
+      + '  public get() => x\n'
+      + '}\n';
+
+    expect(runProgram(`${elseIfSrc}=> new C(0).get() + new C(1).get()`).value)
+      .toBe(30n);
+
+    const elseIfErr = errorOf(`${elseIfSrc}=> new C(2).get()`);
+
+    expect(elseIfErr.message).toMatch(/accepted by `Int`/);
+    expect(elseIfErr.span).toEqual({
+      path: 'p', start: elseIfSrc.indexOf('x = "bad"'), length: 'x = "bad"'.length
+    });
+
+    // Body assignment before explicit `super()` alongside an initializer must
+    // NOT be mistaken for an initializer by the simple-constructor fast path:
+    // the type still evaluates in text order and errors locate at the
+    // assignment.
+    const orderBeforeSuper = runProgram(
+      'const ?T = void\n'
+      + 'let log = []\n'
+      + 'fn note(x) { log = log.append(x); => x }\n'
+      + 'class C {\n'
+      + '  unused const x :: T\n'
+      + '  unused const b = note(2)\n'
+      + '  constructor() { x = 1; super() }\n'
+      + '}\n'
+      + 'const err = try { new C() } catch (e) { => e.problem.tag }\n'
+      + '=> [err, log.size]'
+    );
+
+    expect(orderBeforeSuper.getElseNull(0).string).toBe('core.problem.VoidUsed@1');
+    expect(orderBeforeSuper.getElseNull(1).value).toBe(0n);
+
+    const spanBeforeSuperSrc =
+      'class C { unused const y = 1; unused const x :: Int; '
+      + 'constructor() { x = "s"; super() } }\n=> new C()';
+    const spanBeforeSuperErr = errorOf(spanBeforeSuperSrc);
+
+    expect(spanBeforeSuperErr.message).toMatch(/accepted by `Int`/);
+    expect(spanBeforeSuperErr.span).toEqual({
+      path:   'p',
+      start:  spanBeforeSuperSrc.indexOf('x = "s"'),
+      length: 'x = "s"'.length
+    });
   });
 
   test('checks static initializers and static block assignments', () => {
@@ -179,6 +231,31 @@ describe('`const` class member type annotations', () => {
     expect(blockErr.message).toBe(
       'p@42+8: The value must be accepted by `Int`; got a value of class `String`.');
     expect(blockErr.span).toEqual({ path: 'p', start: 42, length: 8 });
+
+    // `else if` chains in a static block.
+    const staticElseIf = (/** @type {number} */ n) =>
+      `const n = ${n}\n`
+      + 'class C {\n'
+      + '  static const x :: Int\n'
+      + '  static {\n'
+      + '    if (n == 0) { x = 10 } else if (n == 1) { x = 20 } else { x = "bad" }\n'
+      + '  }\n'
+      + '  static public get() => x\n'
+      + '}\n'
+      + '=> C.get()';
+
+    expect(runProgram(staticElseIf(0)).value).toBe(10n);
+    expect(runProgram(staticElseIf(1)).value).toBe(20n);
+
+    const staticElseIfBad = staticElseIf(2);
+    const staticElseIfErr = errorOf(staticElseIfBad);
+
+    expect(staticElseIfErr.message).toMatch(/accepted by `Int`/);
+    expect(staticElseIfErr.span).toEqual({
+      path:   'p',
+      start:  staticElseIfBad.indexOf('x = "bad"'),
+      length: 'x = "bad"'.length
+    });
   });
 
   test('skips checking `void` on `?` members and evaluates type before value', () => {
@@ -411,20 +488,8 @@ describe('`const` class member type annotations', () => {
       + '=> C.get()[1]'
     ).value).toBe(10n);
 
-    // Constructor argument or constructor-local `const` does NOT shadow the
-    // member's type in the enclosing scope.
-    expect(runProgram(
-      'const T = Int\n'
-      + 'class C {\n'
-      + '  const x :: T\n'
-      + '  constructor(T) {\n'
-      + '    x = T\n'
-      + '  }\n'
-      + '  public get() => x\n'
-      + '}\n'
-      + '=> new C(11).get()'
-    ).value).toBe(11n);
-
+    // Constructor-local `const` does NOT shadow the member's type in the
+    // enclosing scope.
     expect(errorOf(
       'const T = Int\n'
       + 'class C {\n'
@@ -439,11 +504,13 @@ describe('`const` class member type annotations', () => {
       + '=> new C()'
     ).message).toMatch(/accepted by `Int`/);
 
-    // Later member, own name, constructor-assigned ivar, static-block-assigned
-    // static var, helper function, member class, and wrong-side references are
-    // all rejected.
+    // Later member, own name, constructor argument (ivar or non-ivar),
+    // static-block-assigned static var, helper function, member class, and
+    // wrong-side references are all rejected.
     /** @type {ReadonlyArray<[string, RegExp]>} */
     const badScopeCases = [
+      ['const T = Int\nclass C { const x :: T; constructor(T) { x = T }; public get() => x }\n=> C',
+        /Cannot use `T` in a type annotation: the constructor declares an argument of that name\./],
       ['class C { const x :: T = 1; const T = Int; public get() => x }\n=> C',
         /Cannot use instance variable `T` before it is assigned\./],
       ['class C { const x :: T; const T = Int; constructor(x) {}; public get() => [T, x] }\n=> C',
@@ -561,5 +628,260 @@ describe('`const` class member type annotations', () => {
     expect(v.type?.name).toBe('Int');
     expect(v.doc).toBe('Count.\n');
     expect(v.unused).toBe(true);
+  });
+
+  test('handles hand-written FVAL1 ASTs for each phase shape', () => {
+    /**
+     * Parses and evaluates an FVAL1 AST program in a fresh core vat.
+     *
+     * @param {string} fval The FVAL1 AST text.
+     * @returns {*} The result.
+     */
+    const runAst = (fval) => {
+      const vat     = new Vat(ImportSources.CORE);
+      const program = FlanAst.programFromValue(Fval1Parser.parseOne(fval));
+
+      return vat.prepareProgram(program).evaluateElseNull(
+        vat.globalEnvironment);
+    };
+
+    /**
+     * Runs an FVAL1 AST program and returns its thrown runtime error.
+     *
+     * @param {string} fval The FVAL1 AST text.
+     * @returns {*} The thrown error.
+     */
+    const astErrorOf = (fval) => {
+      try {
+        runAst(fval);
+      } catch (e) {
+        expect(e).toBeInstanceOf(FlanRuntimeError);
+        return e;
+      }
+
+      throw new Error('Did not throw.');
+    };
+
+    // 1. Old unwrapped static block (with a local `VarDef`, so `hasInitPhase`
+    // is false): evaluates `type` before running the block and locates check
+    // errors at the `VarSet`'s span.
+    const unwrappedStaticOf = (/** @type {string} */ rhsFval) => `
+      #core.flan.ast.Program@1 {
+        body: #core.flan.ast.Block@1 {
+          funcs: [
+            #core.flan.ast.Class@1 {
+              name: @C,
+              superclass: #core.flan.ast.VarRef@1 { name: @Object },
+              instanceConstructor: #core.flan.ast.Function@1 {
+                args: [],
+                expr: #core.flan.ast.Block@1 {
+                  statements: [
+                    #core.flan.ast.SuperConstruct@1 {
+                      args: #core.flan.ast.Literal@1 { value: [] }
+                    }
+                  ]
+                },
+                resultOpt: true
+              },
+              staticVars: [
+                #core.flan.ast.ClassVar@1 {
+                  name: @x,
+                  type: #core.flan.ast.VarRef@1 {
+                    name: @Int,
+                    span: { path: "f", start: 10, length: 3 }
+                  },
+                  unused: true
+                }
+              ],
+              staticConstructor: #core.flan.ast.Function@1 {
+                args: [],
+                expr: #core.flan.ast.Block@1 {
+                  vars: [
+                    #core.flan.ast.VarDef@1 {
+                      name: @v,
+                      expr: #core.flan.ast.Literal@1 { value: ${rhsFval} }
+                    }
+                  ],
+                  statements: [
+                    #core.flan.ast.VarSet@1 {
+                      name: @x,
+                      expr: #core.flan.ast.VarRef@1 { name: @v },
+                      span: { path: "f", start: 40, length: 5 }
+                    }
+                  ]
+                },
+                resultOpt: true
+              }
+            }
+          ],
+          statements: [],
+          result: #core.flan.ast.VarRef@1 { name: @C }
+        }
+      }
+    `;
+
+    expect(runAst(unwrappedStaticOf('7')).name).toBe('C');
+    expect(astErrorOf(unwrappedStaticOf('"bad"')).span)
+      .toEqual({ path: 'f', start: 40, length: 5 });
+
+    // Static `Block([VarSet(x, ...)], result: null)` (`hasInitPhase === true`):
+    // valid passes, invalid fails at the annotation span.
+    const staticInitOnly = unwrappedStaticOf('"bad"')
+      .replace(/vars: \[[\s\S]*?\],\n\s*statements:/, 'statements:')
+      .replace('#core.flan.ast.VarRef@1 { name: @v }',
+        '#core.flan.ast.Literal@1 { value: "bad" }');
+
+    expect(astErrorOf(staticInitOnly).span)
+      .toEqual({ path: 'f', start: 10, length: 3 });
+
+    // 2. Hand-written initializer `VarSet`s out of `instanceVars` order:
+    // `a :: Int` and `b :: String`, with `statements: [b = "ok", a = ...]`.
+    // `a`'s type is evaluated before `b`, while `b` runs before `a`, and a
+    // failing `a` locates at `a`'s `VarSet` span.
+    const outOfOrderOf = (/** @type {string} */ aType,
+        /** @type {string} */ aVal) => `
+      #core.flan.ast.Program@1 {
+        body: #core.flan.ast.Block@1 {
+          vars: [
+            #core.flan.ast.VarDef@1 {
+              name: @NoType,
+              opt: true,
+              expr: #core.flan.ast.Block@1 { statements: [] },
+              unused: true
+            }
+          ],
+          funcs: [
+            #core.flan.ast.Class@1 {
+              name: @C,
+              superclass: #core.flan.ast.VarRef@1 { name: @Object },
+              instanceVars: [
+                #core.flan.ast.ClassVar@1 {
+                  name: @a,
+                  type: #core.flan.ast.VarRef@1 {
+                    name: @${aType},
+                    span: { path: "f", start: 10, length: 3 }
+                  },
+                  unused: true
+                },
+                #core.flan.ast.ClassVar@1 {
+                  name: @b,
+                  type: #core.flan.ast.VarRef@1 {
+                    name: @String,
+                    span: { path: "f", start: 20, length: 6 }
+                  },
+                  unused: true
+                }
+              ],
+              instanceConstructor: #core.flan.ast.Function@1 {
+                args: [],
+                expr: #core.flan.ast.Block@1 {
+                  statements: [
+                    #core.flan.ast.VarSet@1 {
+                      name: @b,
+                      expr: #core.flan.ast.Literal@1 { value: "ok" },
+                      span: { path: "f", start: 30, length: 6 }
+                    },
+                    #core.flan.ast.VarSet@1 {
+                      name: @a,
+                      expr: #core.flan.ast.Literal@1 { value: ${aVal} },
+                      span: { path: "f", start: 40, length: 6 }
+                    }
+                  ],
+                  result: #core.flan.ast.Block@1 {
+                    statements: [
+                      #core.flan.ast.SuperConstruct@1 {
+                        args: #core.flan.ast.Literal@1 { value: [] }
+                      }
+                    ]
+                  },
+                  resultOpt: true
+                },
+                resultOpt: true
+              },
+              staticConstructor: #core.flan.ast.Function@1 {
+                args: [],
+                expr: #core.flan.ast.Block@1 { statements: [] },
+                resultOpt: true
+              }
+            }
+          ],
+          statements: [],
+          result: #core.flan.ast.Call@1 {
+            target: #core.flan.ast.VarRef@1 { name: @C },
+            message: #core.flan.ast.Message@1 { name: @"op new", args: [] }
+          }
+        }
+      }
+    `;
+
+    expect(runAst(outOfOrderOf('Int', '5')).className).toBe('C');
+    expect(astErrorOf(outOfOrderOf('Int', '"bad"')).span)
+      .toEqual({ path: 'f', start: 40, length: 6 });
+
+    // Even when `b` is assigned first in `statements`, `a`'s void type fails
+    // first at `a`'s type span (text order).
+    const outOfOrderVoid = outOfOrderOf('NoType', '5')
+      .replace(',\n              unused: true', '')
+      .replace('value: "ok"', 'value: 999');
+    const voidAErr = astErrorOf(outOfOrderVoid);
+
+    expect(voidAErr.message).toMatch(/produces `void`/);
+    expect(voidAErr.span).toEqual({ path: 'f', start: 10, length: 3 });
+
+    // 3. Hand-written outer initializer `Block` without `resultOpt: true`
+    // enforces its `void`-result check (`BlockResultExec`).
+    const noResultOptAst = `
+      #core.flan.ast.Program@1 {
+        body: #core.flan.ast.Block@1 {
+          funcs: [
+            #core.flan.ast.Class@1 {
+              name: @C,
+              superclass: #core.flan.ast.VarRef@1 { name: @Object },
+              instanceVars: [
+                #core.flan.ast.ClassVar@1 {
+                  name: @x,
+                  type: #core.flan.ast.VarRef@1 { name: @Int },
+                  unused: true
+                }
+              ],
+              instanceConstructor: #core.flan.ast.Function@1 {
+                args: [],
+                expr: #core.flan.ast.Block@1 {
+                  statements: [
+                    #core.flan.ast.VarSet@1 {
+                      name: @x,
+                      expr: #core.flan.ast.Literal@1 { value: 1 }
+                    }
+                  ],
+                  result: #core.flan.ast.Block@1 {
+                    statements: [
+                      #core.flan.ast.SuperConstruct@1 {
+                        args: #core.flan.ast.Literal@1 { value: [] }
+                      }
+                    ],
+                    span: { path: "f", start: 50, length: 4 }
+                  }
+                },
+                resultOpt: true
+              },
+              staticConstructor: #core.flan.ast.Function@1 {
+                args: [],
+                expr: #core.flan.ast.Block@1 { statements: [] },
+                resultOpt: true
+              }
+            }
+          ],
+          statements: [],
+          result: #core.flan.ast.Call@1 {
+            target: #core.flan.ast.VarRef@1 { name: @C },
+            message: #core.flan.ast.Message@1 { name: @"op new", args: [] }
+          }
+        }
+      }
+    `;
+    const noResultOptErr = astErrorOf(noResultOptAst);
+
+    expect(noResultOptErr.message).toMatch(/produces `void`/);
+    expect(noResultOptErr.span).toEqual({ path: 'f', start: 50, length: 4 });
   });
 });

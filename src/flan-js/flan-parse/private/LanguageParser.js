@@ -3859,11 +3859,15 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     for (const v of vars) {
-      if ((v.type !== undefined) && argDecls.has(v.type.name)
-          && ivarNames.has(v.type.name)) {
+      if ((v.type !== undefined) && argDecls.has(v.type.name)) {
+        const name = v.type.name;
+
         throw FlanSyntaxError.classRule(
-          `Cannot use instance variable \`${v.type.name}\` in a type `
-            + 'annotation: only the constructor assigns it.',
+          ivarNames.has(name)
+            ? `Cannot use instance variable \`${name}\` in a type annotation: `
+              + 'only the constructor assigns it.'
+            : `Cannot use \`${name}\` in a type annotation: the constructor `
+              + 'declares an argument of that name.',
           this.locationOfSpan(/** @type {*} */ (v.type.span ?? v.span)));
       }
     }

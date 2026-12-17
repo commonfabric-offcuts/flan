@@ -880,13 +880,7 @@ export class ClassChecks {
     const ctorArgNames        = isStatic
       ? null
       : new Set(ctor.args.flatMap((a) => (a.name === null) ? [] : [a.name]));
-    const hasInitPhase        = (expr.kind === 'block')
-      && (expr.breaker === null)
-      && (expr.vars.length === 0)
-      && (expr.funcs.length === 0)
-      && (isStatic || (expr.result !== null))
-      && expr.statements.every((/** @type {*} */ st) =>
-        (st.kind === 'varSet') && ivars.has(st.name));
+    const hasInitPhase        = ClassRefs.hasInitPhase(expr, ivars, isStatic);
 
     if (!hasInitPhase) {
       for (const [i, v] of vars.entries()) {

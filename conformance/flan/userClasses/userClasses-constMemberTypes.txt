@@ -275,9 +275,9 @@ exit 1
 #
 # Scope and availability: earlier member (including for a later constructor
 # argument or static block assignment) allowed; later member, own name,
-# constructor-assigned or static-block-assigned member, helper, member class,
-# wrong side, and `let` type name rejected; constructor arg/local does not
-# shadow the type.
+# constructor argument (ivar or non-ivar), static-block-assigned member,
+# helper, member class, wrong side, and `let` type name rejected; constructor
+# local does not shadow the type.
 #
 
 scope-ok.flan:
@@ -295,8 +295,10 @@ class C {
     s2 = 10
   }
 
-  constructor(T, c) {
-    b = T
+  constructor(val, c) {
+    const T = String
+    unused const local :: T = "local"
+    b = val
   }
 
   public all() => [a, b, c, class.s, class.s2]
@@ -307,6 +309,13 @@ new C(12, "hi").all()
 $ fvi --no-read --load-from=scope-ok.flan --write-format=compact
 ["ok",12,"hi",9,10]
 --
+
+$ flan --eval 'const T = Int; class C { const x :: T; constructor(T) { x = T }; public get() => x }; => C'
+--
+stderr:
+program:1:37: Cannot use `T` in a type annotation: the constructor declares an argument of that name.
+--
+exit 1
 
 $ flan --eval 'class C { const x :: T = 1; const T = Int; public get() => x }; => C'
 --

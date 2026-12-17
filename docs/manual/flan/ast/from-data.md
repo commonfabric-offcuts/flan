@@ -75,7 +75,10 @@ other means. Before it is evaluated, the value is checked against the
   be): what the function's error says of a result in an `If` there holds
   in either.
 * The rules of [classes](../classes.md) hold of each `Class`: what its
-  constructor and its static constructor assign and when, what its
+  constructor and its static constructor assign and when (including how
+  [`ClassVar`](./ClassVarAst.md) `type` annotations pair with the initializer
+  phase and body of `instanceConstructor` and `staticConstructor`, see
+  [`Class`](./ClassAst.md)), what its
   static code and the rest of its code name of
   each other's, and its methods',
   static methods', and helper functions' names, each broken one an error

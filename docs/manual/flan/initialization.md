@@ -94,11 +94,11 @@ checks this, as Java checks a `final` field:
   it exists -- right away for an initializer or a constructor argument named
   like it, or when the constructor's body assigns it (holding the evaluated
   predicate for the duration of construction, not on the object). The type name
-  resolves in the class body's scope (never shadowed by constructor arguments
-  or locals, and never the variable's own name), under the same availability
-  rules as an initializer at that declaration (so it may name an earlier
-  instance variable with an initializer, never one assigned later or only by
-  the constructor, a helper function, or a member class).
+  resolves as an initializer at that declaration would (in the class body's
+  scope, never shadowed by constructor locals, and never the variable's own
+  name), under the same availability rules (so it may name an earlier instance
+  variable with an initializer, never one assigned later or only by the
+  constructor, a helper function, or a member class).
 
 ### Initializers
 
@@ -106,7 +106,7 @@ An initializer (and, in the same way, a `const` member's type annotation) may
 use what is in scope around the class statement and the
 instance variables whose initializers come before it in the text. It may
 not use one which the constructor assigns, by an argument or in its body,
-wherever the constructor is written; and an initializer does not name an
+wherever the constructor is written; and it does not name an
 argument of the
 constructor which is not an instance variable, as in the constructor's body
 that name would refer to the argument. These two rules are rules of the

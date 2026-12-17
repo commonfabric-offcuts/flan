@@ -73,11 +73,11 @@ export class MemberTypeExec {
    */
   evaluateElseNull(frame) {
     const typeSpan = this.#type.span;
-    let   guard;
+    let   predicate;
 
     try {
-      guard = Evaluation.valueOf(this.#type, frame,
-        MemberTypeExec.#GUARD_USE);
+      predicate = Evaluation.valueOf(this.#type, frame,
+        MemberTypeExec.#PREDICATE_USE);
     } catch (e) {
       throw FlanRuntimeError.withSpan(e, typeSpan);
     }
@@ -86,10 +86,10 @@ export class MemberTypeExec {
       const value = frame.captures[this.#slot].value;
 
       if (value !== null) {
-        TypeCheck.check(guard, value, this.#checkSpan);
+        TypeCheck.check(predicate, value, this.#checkSpan);
       }
     } else {
-      frame.locals[this.#slot] = guard;
+      frame.locals[this.#slot] = predicate;
     }
 
     return null;
@@ -103,7 +103,7 @@ export class MemberTypeExec {
    * @type {string} What a type expression is for, in the error for one which
    * produces `void`.
    */
-  static #GUARD_USE = 'the receiver of a method call';
+  static #PREDICATE_USE = 'the receiver of a method call';
 
   /**
    * Makes an executor that evaluates `type` and saves the value in

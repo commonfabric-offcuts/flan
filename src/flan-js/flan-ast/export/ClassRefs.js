@@ -93,6 +93,29 @@ export class ClassRefs {
   static #OPERATOR_PREFIX = 'op ';
 
   /**
+   * Tells whether a constructor's (or static constructor's) `expr` has the
+   * initializer-phase wrapper shape: an unnamed `Block` with no `vars` or
+   * `funcs`, whose `statements` are all `VarSet`s of variables in
+   * `memberNames`, and (on the instance side) with a non-null `result` holding
+   * the constructor body.
+   *
+   * @param {FlanNode} expr The constructor's `expr`.
+   * @param {Readonly<Set<string>>|ReadonlyMap<string, *>} memberNames The
+   *   side's member variable names.
+   * @param {boolean} isStatic Whether this is a `staticConstructor`.
+   * @returns {boolean} Whether `expr` has the initializer-phase shape.
+   */
+  static hasInitPhase(expr, memberNames, isStatic) {
+    return (expr.kind === 'block')
+      && (expr.breaker === null)
+      && (expr.vars.length === 0)
+      && (expr.funcs.length === 0)
+      && (isStatic || (expr.result !== null))
+      && expr.statements.every((/** @type {*} */ st) =>
+        (st.kind === 'varSet') && memberNames.has(st.name));
+  }
+
+  /**
    * Gets the names of the methods every class has (each getter's both as
    * `get x` and as `x`): those of a user-defined class as such, which no
    * class's static methods may take.

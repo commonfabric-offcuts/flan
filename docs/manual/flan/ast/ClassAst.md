@@ -134,6 +134,33 @@ A name may appear in only one of `instanceVars`, `instanceFuncs`,
 `staticVars`, and `staticFuncs`, and a name in `staticMethods` may not also
 be in `staticFuncs`; a duplicate name is an error.
 
+When any `ClassVar` in `instanceVars` (or `staticVars`) has a `type`,
+checking and evaluation pair each member's `type` with `instanceConstructor`
+(or `staticConstructor`) according to whether its `expr` has the
+**initializer-phase shape**: an unnamed `Block` (no `breaker`) with no `vars`
+and no `funcs`, whose `statements` are all `VarSet`s of that side's variables,
+and (for `instanceConstructor`) whose `result` is present (holding the
+constructor's body):
+
+* **With the initializer-phase shape:** on the instance side, any leading
+  `VarSet`s in `statements` whose `expr` is a `VarRef` of one of the
+  constructor's `args` run first to bind those cells (without checking yet).
+  Then `instanceVars` (or `staticVars`) are walked in order: if the next
+  `VarSet` in `statements` assigns that variable, its `type` is evaluated just
+  before that `VarSet` and checked right away (at `type`'s span); otherwise, if
+  the variable was bound by a leading constructor-argument `VarSet`, its `type`
+  is evaluated at that position and checked immediately against the cell (at
+  the `Arg`'s span); otherwise, its `type` is evaluated at that position into a
+  temporary slot of the constructor's frame and checked when a later `VarSet`
+  (either a remaining out-of-order `VarSet` in `statements` or an assignment in
+  `result`) assigns it (at that `VarSet`'s span).
+* **Without the initializer-phase shape** (for example, a hand-written
+  `staticConstructor` whose `expr` is a plain static block containing local
+  declarations or an `if`, or an `instanceConstructor` whose `expr` directly
+  contains `super()`): every typed member's `type` is evaluated in `vars` order
+  into temporary slots of the constructor's frame before `expr` runs, and
+  checked at each assignment in `expr` (at that `VarSet`'s span).
+
 In the code of `instanceConstructor`, `instanceMethods`, and
 `instanceFuncs`, these names are bound as described
 above: `this`, `class`, the names in `instanceVars`, and the names in

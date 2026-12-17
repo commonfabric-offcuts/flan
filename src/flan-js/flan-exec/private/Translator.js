@@ -1102,6 +1102,9 @@ export class Translator {
       memberClass: v.memberClass ?? false
     }));
 
+    // Run `#translateTypeRef` up front solely for its preparation-time
+    // `MutableType` check (e.g., if the class is never instantiated or its
+    // constructor throws unconditionally); the return value is discarded.
     for (const v of node.instanceVars) {
       if (v.type !== null) {
         this.#translateTypeRef(v.type, path, instanceScope, false);
@@ -1163,6 +1166,8 @@ export class Translator {
         memberClass: v.memberClass ?? false
       }));
 
+      // Run `#translateTypeRef` up front solely for its preparation-time
+      // `MutableType` check; the return value is discarded.
       for (const v of node.staticVars) {
         if (v.type !== null) {
           this.#translateTypeRef(v.type, path, staticScope, false);
@@ -1243,13 +1248,7 @@ export class Translator {
     const memberNames = new Set(vars.map((v) => v.name));
     const exprSpan    = Translator.#spanOf(expr, path);
     const innerPath   = exprSpan?.path ?? path;
-    const hasInitPhase = (expr.kind === 'block')
-      && (expr.breaker === null)
-      && (expr.vars.length === 0)
-      && (expr.funcs.length === 0)
-      && (isStatic || (expr.result !== null))
-      && expr.statements.every((st) =>
-        (st.kind === 'varSet') && memberNames.has(st.name));
+    const hasInitPhase = ClassRefs.hasInitPhase(expr, memberNames, isStatic);
 
     const typeExecOf = (/** @type {ClassVar} */ v) => {
       const varSpan = Translator.#spanOf(v, classPath);
@@ -1274,6 +1273,7 @@ export class Translator {
     const bodyTypeSlots = new Map();
 
     if (!hasInitPhase) {
+      const saved = fnScope.enterBlock();
       /** @type {Array<BlockStatementExec>} */
       const preamble = [];
 
@@ -1293,13 +1293,18 @@ export class Translator {
 
       const bodyExec = this.#translateExpression(expr, path, fnScope);
 
+      fnScope.leaveBlock(saved);
+
       return new BlockExec([], null, preamble, bodyExec, exprSpan, null);
     }
 
     const block = /** @type {Block} */ (expr);
     const stmts = block.statements;
+    const saved = fnScope.enterBlock();
     /** @type {Array<BlockStatementExec>} */
     const translated = [];
+    /** @type {Array<boolean>} */
+    const checks = [];
     /** @type {Map<string, ?FlanSpan>} */
     const ctorArgBound = new Map();
     let   idx          = 0;
@@ -1314,6 +1319,7 @@ export class Translator {
 
         ctorArgBound.set(st.name, ctorArgSpans.get(st.expr.name) ?? null);
         translated.push(translateInitSet(st, null));
+        checks.push(this.#onBreakPath.has(st));
         idx++;
       }
     }
@@ -1325,6 +1331,7 @@ export class Translator {
         const typeExec = (v.type === null) ? null : typeExecOf(v);
 
         translated.push(translateInitSet(st, typeExec));
+        checks.push(this.#onBreakPath.has(st));
       } else if (v.type !== null) {
         const typeExec = typeExecOf(v);
 
@@ -1334,10 +1341,12 @@ export class Translator {
 
           translated.push(
             MemberTypeExec.checkCell(typeExec, cellRef.slot, checkSpan));
+          checks.push(false);
         } else {
           const slot = fnScope.allocateAnonymousSlot();
 
           translated.push(MemberTypeExec.store(typeExec, slot));
+          checks.push(false);
           bodyTypeSlots.set(v.name, { slot, typeSpan: typeExec.span });
         }
       }
@@ -1353,6 +1362,7 @@ export class Translator {
       }
 
       translated.push(this.#blockStatements([st], innerPath, fnScope)[0]);
+      checks.push(this.#onBreakPath.has(st));
     }
 
     let result = null;
@@ -1365,13 +1375,20 @@ export class Translator {
       result = this.#translateExpression(block.result, innerPath, fnScope);
     }
 
-    return new BlockExec([], null, translated, result, exprSpan, null);
+    fnScope.leaveBlock(saved);
+
+    const exec = new BlockExec([], null, translated, result, exprSpan,
+      checks.includes(true) ? checks : null);
+
+    return this.#resultChecked(block, exec, innerPath);
   }
 
   /**
    * Notes assignments in a constructor body or static block targeting typed
-   * `const` members whose types were pre-evaluated into hidden local slots,
-   * skipping nested blocks that shadow a member's name.
+   * `const` members whose types were pre-evaluated into hidden local slots.
+   * The shadowing check is a defensive guard that `ClassChecks` makes
+   * unreachable for valid classes (which forbid declaring a member's name in
+   * a constructor or static block).
    *
    * @param {*} node The body or sub-node.
    * @param {ReadonlyMap<string, { slot: number, typeSpan: ?FlanSpan }>}
@@ -1438,8 +1455,9 @@ export class Translator {
 
   /**
    * Notes the assignments of a class's instance or static variables in its
-   * constructor's or static constructor's body, skipping nested blocks that
-   * shadow a member's name.
+   * constructor's or static constructor's body. The shadowing check is a
+   * defensive guard that `ClassChecks` makes unreachable for valid classes
+   * (which forbid declaring a member's name in a constructor or static block).
    *
    * @param {*} node The body, or a part of it.
    * @param {Readonly<Set<string>>} names The variables' names still in scope.
@@ -1999,14 +2017,26 @@ export class Translator {
     }
 
     if (typed.size !== 0) {
-      // A typed `const` member without an initializer needs a temporary
-      // constructor frame for its hidden local slot; only typed members with
-      // initializers in the outer `inits` block use the simple constructor.
-      const initNames = new Set(inits.map((st) => st.name));
-
-      if ((/** @type {*} */ (ctor.expr).result === null)
-          || [...typed.keys()].some((n) => !initNames.has(n))) {
+      // A typed `const` member without an initializer in the outer
+      // initializer-phase `Block` (or out of `instanceVars` text order, or
+      // with an outer `Block` lacking `resultOpt`) needs the full constructor
+      // path for text-order evaluation, hidden local slots, and assignment
+      // spans.
+      if (!ClassRefs.hasInitPhase(ctor.expr, names, false)
+          || !(/** @type {Block} */ (ctor.expr).resultOpt)) {
         return null;
+      }
+
+      const outerStmts = /** @type {ReadonlyArray<VarSet>} */ (
+        /** @type {Block} */ (ctor.expr).statements);
+      let   idx        = 0;
+
+      for (const name of names) {
+        if ((idx < outerStmts.length) && (outerStmts[idx].name === name)) {
+          idx++;
+        } else if (typed.has(name)) {
+          return null;
+        }
       }
     }
 

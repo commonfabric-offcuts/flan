@@ -413,8 +413,9 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   being rewritten away at parse time. Following the general
   [evaluation order](./declarations.md#type-annotations), each member's type is
   evaluated where its declaration stands in the initializer phase (in the class
-  body's scope, never shadowed by constructor arguments or locals, and required
-  to name an [immutable binding](./declarations.md#type-annotations)):
+  body's scope, never shadowed by constructor arguments or locals in the AST
+  and following the initializer's name rules in text, and required to name an
+  [immutable binding](./declarations.md#type-annotations)):
   before its initializer if it has one (checking right away before storing),
   at its declaration position against the already-bound slot for a constructor
   argument named like it, or into a hidden local of the constructor's (or
