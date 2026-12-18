@@ -9,7 +9,7 @@ const aFunction =
   new FabricFunction(new FabricIota(-1n, 'f'), 0, () => null);
 
 describe('FabricClass', () => {
-  test('`Any` is the root, a class named `Any`, numbered -6', () => {
+  test('`Any` is the root, a class named `Any`', () => {
     const any = FabricClass.ANY;
 
     expect(any).toBeInstanceOf(FabricObject);
@@ -19,11 +19,11 @@ describe('FabricClass', () => {
     expect(any['_model_get superclass']()).toBeNull();
     expect(any['_model_get name']())
       .toStrictEqual(new FabricSymbol('Any'));
-    expect(any.iota.sequence).toBe(-6n);
+    expect(any.iota.sequence).toBeLessThan(0n);
     expect(any.iota.name).toBe('Any');
   });
 
-  test('`Class` is the class of classes, numbered -7', () => {
+  test('`Class` is the class of classes', () => {
     const cls = FabricClass.CLASS;
 
     expect(cls.classNameString).toBe('Class');
@@ -32,7 +32,8 @@ describe('FabricClass', () => {
     expect(cls.metaclass['_model_get class']()).toBe(cls);
     expect(FabricClass.ANY.metaclass['_model_get class']()).toBe(cls);
     expect(cls.className).toBe('metaclass Class');
-    expect(cls.iota.sequence).toBe(-7n);
+    expect(cls.iota.sequence).toBeLessThan(0n);
+    expect(cls.iota.sequence).not.toBe(FabricClass.ANY.iota.sequence);
   });
 
   test('each class is the one instance of its metaclass', () => {
@@ -65,18 +66,23 @@ describe('FabricClass', () => {
     expect(intClass.metaclass.isInstance(fnClass)).toBe(false);
   });
 
-  test('the built-in metaclasses have fixed numbers, from -41', () => {
+  test('the built-in metaclasses have negative, distinct numbers', () => {
     const intClass = /** @type {FabricClass} */ (
       FabricClass.typeClassForNameElseNull('Int'));
     const iotaClass = /** @type {FabricClass} */ (
       FabricClass.typeClassForNameElseNull('Iota'));
+    const classes = [
+      FabricClass.ANY, FabricClass.CLASS, FabricFunction.CLASS,
+      FabricClass.OBJECT, intClass, iotaClass
+    ];
+    const seqs = classes.flatMap(
+      (cls) => [cls.iota.sequence, cls.metaclass.iota.sequence]);
 
-    expect(FabricClass.ANY.metaclass.iota.sequence).toBe(-41n);
-    expect(FabricClass.CLASS.metaclass.iota.sequence).toBe(-42n);
-    expect(FabricFunction.CLASS.metaclass.iota.sequence).toBe(-43n);
-    expect(FabricClass.OBJECT.metaclass.iota.sequence).toBe(-52n);
-    expect(intClass.metaclass.iota.sequence).toBe(-58n);
-    expect(iotaClass.metaclass.iota.sequence).toBe(-66n);
+    for (const seq of seqs) {
+      expect(seq).toBeLessThan(0n);
+    }
+
+    expect(new Set(seqs).size).toBe(seqs.length);
   });
 
   test('a metaclass is not constructable', () => {
@@ -93,40 +99,43 @@ describe('FabricClass', () => {
       { name: 'NotConstructable', facts: { className: 'metaclass Any' } });
   });
 
-  test('`Value` and `Object` are under `Any`, numbered -25 and -26', () => {
+  test('`Value` and `Object` are under `Any`', () => {
     const { ANY, OBJECT, VALUE } = FabricClass;
 
     expect(VALUE.classNameString).toBe('Value');
     expect(VALUE.superclass).toBe(ANY);
-    expect(VALUE.iota.sequence).toBe(-25n);
+    expect(VALUE.iota.sequence).toBeLessThan(0n);
     expect(OBJECT.classNameString).toBe('Object');
     expect(OBJECT.superclass).toBe(ANY);
-    expect(OBJECT.iota.sequence).toBe(-26n);
+    expect(OBJECT.iota.sequence).toBeLessThan(0n);
+    expect(new Set([
+      ANY.iota.sequence, VALUE.iota.sequence, OBJECT.iota.sequence
+    ]).size).toBe(3);
   });
 
   test.each`
-  typeName       | className      | sequence
-  ${'array'}     | ${'Array'}     | ${-27n}
-  ${'blob'}      | ${'Blob'}      | ${-28n}
-  ${'boolean'}   | ${'Boolean'}   | ${-29n}
-  ${'float'}     | ${'Float'}     | ${-30n}
-  ${'hash'}      | ${'Hash'}      | ${-31n}
-  ${'int'}       | ${'Int'}       | ${-32n}
-  ${'null'}      | ${'Null'}      | ${-33n}
-  ${'pickle'}    | ${'Pickle'}    | ${-34n}
-  ${'quant'}     | ${'Quant'}     | ${-35n}
-  ${'record'}    | ${'Record'}    | ${-36n}
-  ${'string'}    | ${'String'}    | ${-37n}
-  ${'symbol'}    | ${'Symbol'}    | ${-38n}
-  ${'undefined'} | ${'Undefined'} | ${-39n}
-  ${'iota'}      | ${'Iota'}      | ${-40n}
-  `('the class of a `$typeName` is `$className`, numbered $sequence', ({ typeName, className, sequence }) => {
+  typeName       | className
+  ${'array'}     | ${'Array'}
+  ${'blob'}      | ${'Blob'}
+  ${'boolean'}   | ${'Boolean'}
+  ${'float'}     | ${'Float'}
+  ${'hash'}      | ${'Hash'}
+  ${'int'}       | ${'Int'}
+  ${'null'}      | ${'Null'}
+  ${'pickle'}    | ${'Pickle'}
+  ${'quant'}     | ${'Quant'}
+  ${'record'}    | ${'Record'}
+  ${'string'}    | ${'String'}
+  ${'symbol'}    | ${'Symbol'}
+  ${'undefined'} | ${'Undefined'}
+  ${'iota'}      | ${'Iota'}
+  `('the class of a `$typeName` is `$className`', ({ typeName, className }) => {
     const cls = /** @type {FabricClass} */ (
       FabricClass.typeClassForNameElseNull(className));
 
     expect(cls).toBeInstanceOf(FabricClass);
     expect(cls.classNameString).toBe(className);
-    expect(cls.iota.sequence).toBe(sequence);
+    expect(cls.iota.sequence).toBeLessThan(0n);
     expect(cls.superclass).toBe(
       (typeName === 'iota') ? FabricClass.ANY : FabricClass.VALUE);
     expect(BaseFabricValue.typeClassOf(typeName)).toBe(cls);
@@ -278,9 +287,7 @@ describe('FabricClass', () => {
     expect(ANY.equals(ANY)).toBe(true);
     expect(ANY.equals(CLASS)).toBe(false);
 
-    // `metaclass Any` is before `metaclass Class`, though `Class`'s `iota` is
-    // before `Any`'s.
-    expect(CLASS.iota.compare(ANY.iota)).toBe(-1);
+    // `metaclass Any` is before `metaclass Class`, by class name.
     expect(ANY.compare(CLASS)).toBe(-1);
     expect(CLASS.compare(ANY)).toBe(1);
   });

@@ -96,13 +96,13 @@ exit 1
 #
 # Classes are equal only to themselves, and are ordered as objects are, by
 # their classes' names first: `Any`, of the class `metaclass Any`, is before
-# `Class`, of `metaclass Class`, though the `iota` of `Class` is before that
-# of `Any`.
+# `Class`, of `metaclass Class`, and `Alpha` is before `Zebra` even when
+# `Zebra` was made first (so `Alpha.iota > Zebra.iota`).
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { Class } from core:base; [Any == Any, Any == Class, Any :==: Any, Any :<: Class, Any > Class, Any.iota > Class.iota]'
-[true,false,true,true,false,true]
+  'import { Class } from core:base; class Zebra {}; class Alpha {}; [Any == Any, Any == Class, Any :==: Any, Any :<: Class, Any > Class, Alpha < Zebra, Alpha.iota > Zebra.iota]'
+[true,false,true,true,false,true,true]
 --
 
 #

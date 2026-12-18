@@ -32,7 +32,7 @@ describe('FabricFunction', () => {
     expect(second().className).toBe('Function');
     expect(second()['_model_get class']()).toBe(FabricFunction.CLASS);
     expect(FabricFunction.CLASS.classNameString).toBe('Function');
-    expect(FabricFunction.CLASS.iota.sequence).toBe(-8n);
+    expect(FabricFunction.CLASS.iota.sequence).toBeLessThan(0n);
   });
 
   test('`call()` passes the arguments and returns the result', () => {

@@ -11,13 +11,13 @@ const a = intrinsics.iota()
 const b = intrinsics.iota()
 [intrinsics."infix :==:"(a, a), intrinsics."infix :!=:"(a, a), intrinsics."infix :==:"(a, b), intrinsics."infix :!=:"(a, b), intrinsics."infix :==:"(b, a)]
 [intrinsics."infix :==:"(intrinsics.iota(), intrinsics.iota()), intrinsics."infix :!=:"(intrinsics.iota(), intrinsics.iota())]
-[a.sequence, b.sequence, intrinsics."infix :==:"(b.sequence, a.sequence + 1), intrinsics."infix :==:"(a, a.sequence)]
+[a.sequence >= 0, intrinsics."infix :==:"(b.sequence, a.sequence + 1), intrinsics."infix :==:"(a, a.sequence)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=iotas.flan
 [true,false,false,true,false]
 [false,true]
-[10,11,true,false]
+[true,true,false]
 --
 
 #
@@ -29,7 +29,7 @@ builtIns.flan:
 [intrinsics."infix :==:"(stdin, stdout), intrinsics."infix :==:"(stdout, stderr), intrinsics."infix :==:"(intrinsics, stdin), intrinsics."infix :!=:"(intrinsics, stdin), intrinsics."infix :==:"(intrinsics, intrinsics)]
 [intrinsics."infix :==:"(stdin.iota, stdin.iota), intrinsics."infix :==:"(stdout.iota, stdout.iota), intrinsics."infix :==:"(stdout.iota, stderr.iota)]
 [intrinsics."infix :==:"(stdin, stdin.iota), intrinsics."infix :!=:"(stdin, stdin.iota), intrinsics."infix :==:"(stdin.iota, stdin), intrinsics."infix :==:"(stdout, stdout.iota)]
-[intrinsics."infix :==:"(stdout.iota.name, "stdout"), intrinsics."infix :==:"(stdout.iota, "stdout"), intrinsics."infix :==:"(stdin.iota.sequence, -5), intrinsics."infix :==:"(stdin.iota, -5)]
+[intrinsics."infix :==:"(stdout.iota.name, "stdout"), intrinsics."infix :==:"(stdout.iota, "stdout"), intrinsics."infix :==:"(stdin.iota.sequence, stdin.iota.sequence), intrinsics."infix :==:"(stdin.iota, stdin.iota.sequence)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=builtIns.flan
@@ -68,10 +68,10 @@ pair.fval:
 
 perValue.flan:
 const mine = intrinsics.iota()
-[it, mine.sequence, intrinsics."infix :==:"(mine, mine), intrinsics."infix :==:"(mine, intrinsics.iota())]
+[it, mine.sequence >= 0, intrinsics."infix :==:"(mine, mine), intrinsics."infix :==:"(mine, intrinsics.iota())]
 --
 
 $ fvi --write-format=compact --load-from=perValue.flan < pair.fval
-[1,10,true,false]
-[2,12,true,false]
+[1,true,true,false]
+[2,true,true,false]
 --

@@ -337,22 +337,22 @@ describe('a block with a breaker', () => {
     });
 
     test('the breaker takes the next `iota`', () => {
-      expect(run('block k { => (breaker k).iota.sequence }')).toBe(0n);
+      expect(run('{ const before = intrinsics.iota().sequence; => block k { => (breaker k).iota.sequence - before } }')).toBe(1n);
       expect(run(
-        'block k { unused const b = breaker k; => intrinsics.iota().sequence }'))
-        .toBe(1n);
+        '{ const before = intrinsics.iota().sequence; => block k { unused const b = breaker k; => intrinsics.iota().sequence - before } }'))
+        .toBe(2n);
     });
 
     test('a breaker nothing can observe is not made, and takes no `iota`', () => {
-      expect(run('block k { => intrinsics.iota().sequence }')).toBe(0n);
-      expect(run('block k { if (true) { break k intrinsics.iota().sequence }; => 1 }'))
-        .toBe(0n);
+      expect(run('{ const before = intrinsics.iota().sequence; => block k { => intrinsics.iota().sequence - before } }')).toBe(1n);
+      expect(run('{ const before = intrinsics.iota().sequence; => block k { if (true) { break k (intrinsics.iota().sequence - before) }; => 1 } }'))
+        .toBe(1n);
     });
 
     test('a block with no breaker takes no `iota`', () => {
-      expect(run('{ => intrinsics.iota().sequence }')).toBe(0n);
-      expect(run('{ unused const a = { => 1 }; => intrinsics.iota().sequence }'))
-        .toBe(0n);
+      expect(run('{ const before = intrinsics.iota().sequence; => { => intrinsics.iota().sequence - before } }')).toBe(1n);
+      expect(run('{ const before = intrinsics.iota().sequence; => { unused const a = { => 1 }; => intrinsics.iota().sequence - before } }'))
+        .toBe(1n);
     });
 
     test('needs an environment of a vat', () => {
@@ -367,7 +367,7 @@ describe('a block with a breaker', () => {
   describe('FabricBreaker', () => {
     test('is of class `Breaker`, under `Any`', () => {
       expect(FabricBreaker.CLASS.name).toBe('Breaker');
-      expect(FabricBreaker.CLASS.iota.sequence).toBe(-12n);
+      expect(FabricBreaker.CLASS.iota.sequence).toBeLessThan(0n);
       expect(/** @type {*} */ (CoreSources.recordElseNull(
         'base', FabricIntrinsics.STANDARD)).getElseNull('Breaker'))
         .toBe(FabricBreaker.CLASS);

@@ -38,9 +38,9 @@ $ fvi --no-read --write-format=compact \
 "[1,\"two\",@three] {a:1.5} true #0x[0102]"
 --
 
-$ fvi --no-read --write-format=compact '`${[hole, 1]}`; `${intrinsics.iota()}`; `${#T@1(1)}`'
+$ fvi --no-read --write-format=compact 'const i = intrinsics.iota(); `${[hole, 1]}`; `${i}` == `#Iota(${i.sequence})`; `${#T@1(1)}`'
 "[hole,1]"
-"#Iota(10)"
+true
 "#T@1(1)"
 --
 

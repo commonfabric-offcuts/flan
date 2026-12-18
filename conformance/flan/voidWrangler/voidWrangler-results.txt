@@ -44,16 +44,16 @@ false
 #
 
 $ fvi --no-read --write-format=compact \
-  '"a" ?? stdout.printStr("not printed\n"); 1 ?? intrinsics.iota(); intrinsics.iota().sequence'
+  'const a = intrinsics.iota().sequence; "a" ?? stdout.printStr("not printed\n"); 1 ?? intrinsics.iota(); intrinsics.iota().sequence - a'
 "a"
 1
-10
+1
 --
 
 $ fvi --no-read --write-format=compact \
-  'intrinsics.iota().name ?? stdout.printStr("printed\n"); intrinsics.iota().name ?? intrinsics.iota().sequence'
+  'const a = intrinsics.iota().sequence; intrinsics.iota().name ?? stdout.printStr("printed\n"); (intrinsics.iota().name ?? intrinsics.iota().sequence) - a'
 printed
-12
+3
 --
 
 #
@@ -118,8 +118,8 @@ $ fvi --no-read --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  'intrinsics.iota().name ?? intrinsics.iota().sequence; intrinsics.iota().name ?? [7, 8][1]; intrinsics.iota().name ?? "x".hash(@flan).tag'
-11
+  'const a = intrinsics.iota().sequence; (intrinsics.iota().name ?? intrinsics.iota().sequence) - a; intrinsics.iota().name ?? [7, 8][1]; intrinsics.iota().name ?? "x".hash(@flan).tag'
+2
 8
 @flan
 --

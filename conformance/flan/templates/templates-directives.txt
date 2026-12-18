@@ -12,8 +12,13 @@ $ fvi --no-read --write-format=compact '`$quote{"a\"b"} | $quote{"tab\there"} | 
 --
 
 $ fvi --no-read --write-format=compact \
-  '`$fval1{[1, "x", @y]}|$fvj1{[1, 2.5]}|$json{{ a: [1.5, null] }}|$jsonc{[true]}|$debug{[hole, intrinsics.iota()]}`'
-"[1,\"x\",@y]|fvj1:[{\"/BigInt@1\":\"AQ\"},2.5]|{\"a\":[1.5,null]}|[true]|[hole,#Iota(10)]"
+  '`$fval1{[1, "x", @y]}|$fvj1{[1, 2.5]}|$json{{ a: [1.5, null] }}|$jsonc{[true]}|$debug{[hole, stdout]}`'
+"[1,\"x\",@y]|fvj1:[{\"/BigInt@1\":\"AQ\"},2.5]|{\"a\":[1.5,null]}|[true]|[hole,#OutputStream(stdout)]"
+--
+
+$ fvi --no-read --write-format=compact \
+  'const i = intrinsics.iota(); `$debug{[hole, i]}` == `[hole,#Iota(${i.sequence})]`'
+true
 --
 
 #

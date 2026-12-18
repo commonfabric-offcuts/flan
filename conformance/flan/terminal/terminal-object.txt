@@ -42,16 +42,16 @@ $ fvi --no-read 'import { modeOf } from core:tty; modeOf(terminal.queryBackgroun
 --
 
 #
-# The object: an `object` of class `core.Terminal`, a built-in object (a
-# negative sequence number), named `terminal`.
+# The object: an `object` of class `Terminal`, minted before anything a
+# program makes, named `terminal`.
 #
 
-$ fvi --no-read --write-format=compact 'import { Terminal } from core:base; [terminal.class.name, terminal.class == Terminal, Terminal.name, terminal.iota.name, terminal.iota.sequence]'
-[@Terminal,true,@Terminal,"terminal",-18]
+$ fvi --no-read --write-format=compact 'import { Terminal } from core:base; [terminal.class.name, terminal.class == Terminal, Terminal.name, terminal.iota.name, terminal.iota :<: intrinsics.iota()]'
+[@Terminal,true,@Terminal,"terminal",true]
 --
 
-$ fvi --no-read --write-format=compact 'import { Terminal } from core:base; [Terminal.iota.sequence, intrinsics.Terminal == Terminal, terminal == terminal]'
-[-17,true,true]
+$ fvi --no-read --write-format=compact 'import { Terminal } from core:base; [Terminal.iota.sequence < 0, intrinsics.Terminal == Terminal, terminal == terminal]'
+[true,true,true]
 --
 
 $ fvi --no-read --write-format=debug 'terminal'

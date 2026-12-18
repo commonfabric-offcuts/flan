@@ -10,8 +10,8 @@
 #
 
 # Namespace keys and `Guard` class properties.
-$ fvi --no-read --write-format=compact 'import { guards: gs } from core:; import { Guard } from core:base; [gs.keys(), Guard.name, Guard.superclass == Object, Guard.iota.sequence, Guard.class.iota.sequence]'
-[[@arrayOf,@exact,@from,@oneOf,@union],@Guard,true,-82,-83]
+$ fvi --no-read --write-format=compact 'import { guards: gs } from core:; import { Guard } from core:base; [gs.keys(), Guard.name, Guard.superclass == Object, Guard.iota.sequence < 0, Guard.class.iota.sequence < 0, Guard.iota.sequence != Guard.class.iota.sequence]'
+[[@arrayOf,@exact,@from,@oneOf,@union],@Guard,true,true,true,true]
 --
 
 # `Guard` is not constructable with `new`, and cannot be subclassed.

@@ -129,10 +129,15 @@ $ flan --eval "$(cat classes.flan)"
 nestedChild.flan:
 import dataFormats from core:dataFormats
 fn main(grant) {
-  const v = grant[@vats].make(
-    dataFormats.flanCode.parse("=> intrinsics.iota().sequence"))
+  const src = dataFormats.flanCode.parse(
+    "const a = intrinsics.iota().sequence; => [a, intrinsics.iota().sequence]")
+  const v1 = grant[@vats].make(src)
+  const v2 = grant[@vats].make(src)
   const first = intrinsics.iota().sequence
-  return [first, intrinsics.iota().sequence, v.init()]
+  const second = intrinsics.iota().sequence
+  const r1 = v1.init()
+  const r2 = v2.init()
+  return [second - first, r1[1] - r1[0], r1[0] == r2[0]]
 }
 --
 
@@ -144,9 +149,9 @@ const inner = dataFormats.flanCode.read(
 
 $ flan --eval "$(cat nested.flan)"
 [
-  3,
-  4,
-  2
+  1,
+  1,
+  true
 ]
 --
 

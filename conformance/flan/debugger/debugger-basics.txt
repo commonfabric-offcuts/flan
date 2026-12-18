@@ -1,11 +1,11 @@
 #
 # `debugger`: the capability which shows objects' state, which `flan` and
 # `fvi` grant their programs. An object of class `Debugger` (from
-# `core:base`), whose `iota` is named `debugger`, with a fixed number. It
-# is not a function.
+# `core:base`), whose `iota` is named `debugger`, minted before anything a
+# program makes. It is not a function.
 #
 
-$ flan --eval '[debugger.class.name, debugger.class == base.Debugger, debugger instanceof Object, debugger.iota.name, debugger.iota.sequence < 0]'
+$ flan --eval '[debugger.class.name, debugger.class == base.Debugger, debugger instanceof Object, debugger.iota.name, debugger.iota :<: intrinsics.iota()]'
 [
   @Debugger,
   true,
@@ -38,18 +38,15 @@ class Point {
   unused const y = 4
 }
 const p = new Point()
+stdout.printStr(`${p.iota.sequence}\n`)
 debugger.inspectTo([p, { q: p }], stdout, layout: @compact)
 dataFormats.debug.write(stdout, [p, { q: p }], layout: @compact)
 debugger.inspectTo(p, stdout)
 --
 
-$ flan --eval "$(cat point.flan)"
-[#Point(2) {x:3,y:4},{q:#Point(2) {x:3,y:4}}]
-[#Point(2),{q:#Point(2)}]
-#Point(2) {
-  x: 3,
-  y: 4
-}
+$ flan --eval "$(cat point.flan)" \
+  | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `[#Point(${n}) {x:3,y:4},{q:#Point(${n}) {x:3,y:4}}]\n[#Point(${n}),{q:#Point(${n})}]\n#Point(${n}) {\n  x: 3,\n  y: 4\n}\n`'
+true
 --
 
 #
@@ -63,23 +60,24 @@ class Point {
   unused const y = 4
 }
 const p = new Point()
-stdout.printStr(`${debugger.inspect(p)}|\n`)
+const n = p.iota.sequence
 stdout.printStr(`${debugger.inspect({ a: [1] }, indent: 4)}|\n`)
-=> [debugger.inspect([p, 1], layout: @compact), debugger.inspect("x").length]
+=> [
+  debugger.inspect(p) == `#Point(${n}) {\n  x: 3,\n  y: 4\n}`,
+  debugger.inspect([p, 1], layout: @compact) == `[#Point(${n}) {x:3,y:4},1]`,
+  debugger.inspect("x").length
+]
 --
 
 $ flan --eval "$(cat inspect.flan)"
-#Point(2) {
-  x: 3,
-  y: 4
-}|
 {
     a: [
         1
     ]
 }|
 [
-  "[#Point(2) {x:3,y:4},1]",
+  true,
+  true,
   3
 ]
 --
@@ -208,16 +206,14 @@ class Point {
   unused const y = 4
 }
 const p = new Point()
+stdout.printStr(`${p.iota.sequence}\n`)
 debugger.format.write(stdout, [p, { q: p }], layout: @compact)
 debugger.format.write(stdout, p)
 --
 
-$ flan --eval "$(cat formatPoint.flan)"
-[#Point(2) {x:3,y:4},{q:#Point(2) {x:3,y:4}}]
-#Point(2) {
-  x: 3,
-  y: 4
-}
+$ flan --eval "$(cat formatPoint.flan)" \
+  | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `[#Point(${n}) {x:3,y:4},{q:#Point(${n}) {x:3,y:4}}]\n#Point(${n}) {\n  x: 3,\n  y: 4\n}\n`'
+true
 --
 
 $ flan --eval 'debugger.format.write(stdout, 1, separator: ",")'
@@ -249,17 +245,23 @@ program:1:1-27: Cannot call `.read()` on `debuggerFormat`: it has no such method
 exit 1
 
 #
-# Granted to another vat, it is made again there, keeping its number, and
-# shows that vat's own objects' state.
+# Granted to another vat, it is made again there and shows that vat's own
+# objects' state.
 #
 
 childPoint.flan:
 class Q {
   unused const z = 5
 }
-d.inspectTo(new Q(), o, layout: @compact)
+const q1 = new Q()
+o.printStr(`${q1.iota.sequence}\n`)
+d.inspectTo(q1, o, layout: @compact)
+const q2 = new Q()
 => [
-  d.class.name, d.iota.sequence, d == d, d.inspect(new Q(), layout: @compact)
+  d.class.name,
+  d.iota.name,
+  d == d,
+  d.inspect(q2, layout: @compact) == `#Q(${q2.iota.sequence}) {z:5}`
 ]
 --
 
@@ -267,20 +269,12 @@ crossing.flan:
 const v = vats.make(
   dataFormats.flanCode.read(fileSystem.openRead("childPoint.flan")))
 const r = v.init({ d: debugger, o: stdout })
-=> [r, r[1] == debugger.iota.sequence]
+dataFormats.fval1.write(stdout, r, layout: @compact)
 --
 
-$ flan --eval "$(cat crossing.flan)"
-#Q(4) {z:5}
-[
-  [
-    @Debugger,
-    -78,
-    true,
-    "#Q(5) {z:5}"
-  ],
-  true
-]
+$ flan --eval "$(cat crossing.flan)" \
+  | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `#Q(${n}) {z:5}\n[@Debugger,"debugger",true,true]\n`'
+true
 --
 
 #
@@ -293,7 +287,9 @@ childFormat.flan:
 class Q {
   unused const z = 5
 }
-f.write(o, new Q(), layout: @compact)
+const q = new Q()
+o.printStr(`${q.iota.sequence}\n`)
+f.write(o, q, layout: @compact)
 => [f.class.name, f == d.format, f]
 --
 
@@ -301,16 +297,12 @@ formatCrossing.flan:
 const v = vats.make(
   dataFormats.flanCode.read(fileSystem.openRead("childFormat.flan")))
 const r = v.init({ f: debugger.format, d: debugger, o: stdout })
-=> [r[0], r[1], r[2] == debugger.format]
+dataFormats.fval1.write(stdout, [r[0], r[1], r[2] == debugger.format], layout: @compact)
 --
 
-$ flan --eval "$(cat formatCrossing.flan)"
-#Q(4) {z:5}
-[
-  @DebuggerFormat,
-  true,
-  true
-]
+$ flan --eval "$(cat formatCrossing.flan)" \
+  | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `#Q(${n}) {z:5}\n[@DebuggerFormat,true,true]\n`'
+true
 --
 
 # Granted alone, without its `debugger`, it is the same.
@@ -319,7 +311,9 @@ childFormatOnly.flan:
 class Q {
   unused const z = 5
 }
-f.write(o, new Q(), layout: @compact)
+const q = new Q()
+o.printStr(`${q.iota.sequence}\n`)
+f.write(o, q, layout: @compact)
 --
 
 formatOnly.flan:
@@ -328,8 +322,9 @@ const v = vats.make(
 v.init({ f: debugger.format, o: stdout })
 --
 
-$ flan --eval "$(cat formatOnly.flan)"
-#Q(4) {z:5}
+$ flan --eval "$(cat formatOnly.flan)" \
+  | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `#Q(${n}) {z:5}\n`'
+true
 --
 
 #

@@ -38,8 +38,8 @@ An error is an [identity-bearing object](./README.md#identity-bearing-objects):
 equal only to itself, and not writable in FVAL1 or the other data formats,
 though its `problem` and `stack` are plain data, which are. Throwing an error
 again (`throw e`) throws the same object, its stack unchanged. Its class is
-`Error`, whose sequence number is `-22`; each error's `iota` is made by the
-vat it is made in, when it is made.
+`Error`; each error's `iota` is made by the vat it is made in, when it is
+made.
 
 ## How errors are made
 

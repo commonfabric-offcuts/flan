@@ -231,7 +231,8 @@ class B extends A {
   }
 }
 
-new B(1, 2)
+const b = new B(1, 2)
+debugger.inspect(b, layout: @compact) == `#B(${b.iota.sequence}) {"A.x":1,x:2,y:3}`
 --
 
 #
@@ -322,8 +323,8 @@ $ fvi --no-read --load-from=factory.flan --write-format=compact
 # it.
 #
 
-$ fvi --no-read --load-from=subState.flan --write-format=debug:compact
-#B(14) {"A.x":1,x:2,y:3}
+$ fvi --no-read --load-from=subState.flan --write-format=compact
+true
 --
 
 #

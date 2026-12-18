@@ -82,10 +82,10 @@ $ fvi --no-read --write-format=compact 'fn adder(n) { fn add(x) => x + n; return
 # expression.
 #
 
-$ fvi --no-read --write-format=debug:compact '(fn f(x) => x); (fn f(x) => x)(@called); fn (x) => x'
+$ fvi --no-read --write-format=debug:compact '(fn f(x) => x); (fn f(x) => x)(@called); const g = fn (x) => x; `${g}` == `#Function(${g.iota.sequence})`'
 #Function(f)
 @called
-#Function(12)
+true
 --
 
 #

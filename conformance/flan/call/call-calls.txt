@@ -59,9 +59,9 @@ $ fvi --no-read --write-format=debug:compact 'fn zero() => 7; { f: zero }[@f]()'
 # `intrinsics.iota()`s here among them.
 #
 
-$ fvi --no-read --write-format=debug:compact \
-  '[intrinsics.iota(), { a: intrinsics.iota(), b: [intrinsics.iota()] }, #T@1(intrinsics.iota())]'
-[#Iota(10),{a:#Iota(11),b:[#Iota(12)]},#T@1(#Iota(13))]
+$ fvi --no-read --write-format=compact \
+  'const v = [intrinsics.iota(), { a: intrinsics.iota(), b: [intrinsics.iota()] }, #T@1(intrinsics.iota())]; [v[1][@a].sequence - v[0].sequence, v[1][@b][0].sequence - v[1][@a].sequence, v[2].payload.sequence - v[1][@b][0].sequence]'
+[1,1,1]
 --
 
 #

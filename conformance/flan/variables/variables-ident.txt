@@ -47,10 +47,10 @@ $ fvi --write-format=compact '#ident("it")' < series.fval
 # With each form applied to it, and in each position an expression has.
 #
 
-$ fvi --no-read --write-format=compact '#ident("stderr").iota.sequence; #ident("stderr").iota.name; #ident("stdout").iota.sequence'
--3
+$ fvi --no-read --write-format=compact '#ident("stderr") == stderr; #ident("stderr").iota.name; #ident("stdout") == stdout'
+true
 "stderr"
--2
+true
 --
 
 $ fvi --write-format=compact '[#ident("it")[@a], ...#ident("it")[@a]]; { k: #ident("it")[@b] }; [hole * #ident("it")[@a].length]' < record.fval

@@ -235,10 +235,8 @@ stands for it there is the receiving vat's own:
   `fileSystem` or `vats` the vat's own where it has one (else another,
   over the same host facility), and a terminal object another reaching the
   same terminal, and a `debugger`'s `format` the `format` of its
-  `debugger` made again. The one of each kind with a fixed sequence number
-  (such as `terminal`'s) keeps that number where the receiving vat has no
-  other with it, and any other takes a fresh number of the vat's own. An
-  input stream made again reads from the same source as the original, each
+  `debugger` made again. An input stream made again reads from the same
+  source as the original, each
   with a buffer of its own, so which bytes each one's reads get is not
   specified. That sharing is for now, and meant to go: once cross-vat calls
   are messages, a stream made again is to read through the vat holding the
@@ -249,8 +247,7 @@ stands for it there is the receiving vat's own:
   themselves: the one sharing of an object between vats, also for now, and
   meant to go in the same way. So `stdin`'s reads in either vat take from
   the one stream (and its closing closes it for both), and the stream is
-  the same object, `==` in both, with the same sequence number (`-5`, `-2`,
-  and `-3`).
+  the same object, `==` in both.
 * **A built-in every vat shares** (a built-in class, a function of `core:tty`,
   `core:errors`, or `core:guards`) crosses as itself: it is the same in every
   vat already. The intrinsics object is not one: each vat has its own, whose

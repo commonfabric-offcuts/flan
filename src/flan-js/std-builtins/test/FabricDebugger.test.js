@@ -31,33 +31,51 @@ describe('FabricDebugger', () => {
 
     expect(one.className).toBe('Debugger');
     expect(FabricDebugger.CLASS).toBeInstanceOf(FabricClass);
-    expect(FabricDebugger.CLASS.iota.sequence).toBe(-76n);
-    expect(FabricDebugger.CLASS.metaclass.iota.sequence).toBe(-77n);
+    expect(FabricDebugger.CLASS.iota.sequence).toBeLessThan(0n);
+    expect(FabricDebugger.CLASS.metaclass.iota.sequence).toBeLessThan(0n);
+    expect(FabricDebugger.CLASS.iota.sequence)
+      .not.toBe(FabricDebugger.CLASS.metaclass.iota.sequence);
     expect(FabricDebugger.NAME).toBe('debugger');
-    expect(FabricDebugger.SEQUENCE).toBe(-78n);
   });
+
+  /**
+   * Runs a program that defines `class P { unused const x = 3 }` and
+   * `const p = new P()`, prints `p.iota.sequence` on a first line, and runs
+   * `body`, then returns the rest of the output with `p`'s sequence number
+   * replaced by `<seq>`.
+   *
+   * @param {string} body The statements after `p` is made.
+   * @param {string} [prefix] Optional imports before `class P`.
+   * @returns {string} The output of `body`, with `p`'s sequence normalized.
+   */
+  const printedWithP = (body, prefix = '') => {
+    const out = printed(`${prefix}class P { unused const x = 3 }\n`
+      + 'const p = new P()\n'
+      + `stdout.printStr(\`\${p.iota.sequence}\\n\`)\n${body}`);
+    const nl  = out.indexOf('\n');
+    const seq = out.slice(0, nl);
+
+    return out.slice(nl + 1).replaceAll(`#P(${seq})`, '#P(<seq>)');
+  };
 
   test('`inspectTo` shows an object\'s state, as `debug`\'s `write` does not',
     () => {
-      const program   = 'class P { unused const x = 3 }\nconst p = new P()\n';
       const importing = 'import { debug } from core:dataFormats\n';
 
-      expect(printed(`${program}`
-        + 'debugger.inspectTo([p, 1], stdout, layout: @compact)')).toBe(
-        '[#P(2) {x:3},1]\n');
-      expect(printed(`${importing}${program}`
-        + 'debug.write(stdout, [p, 1], layout: @compact)'))
-        .toBe('[#P(2),1]\n');
+      expect(printedWithP(
+        'debugger.inspectTo([p, 1], stdout, layout: @compact)'))
+        .toBe('[#P(<seq>) {x:3},1]\n');
+      expect(printedWithP(
+        'debug.write(stdout, [p, 1], layout: @compact)', importing))
+        .toBe('[#P(<seq>),1]\n');
     });
 
   test('`inspect` gives the text as a plain string, with no newline', () => {
-    const program = 'class P { unused const x = 3 }\nconst p = new P()\n';
-
-    expect(printed(`${program}`
-      + 'stdout.printStr(debugger.inspect([p, 1], layout: @compact))'))
-      .toBe('[#P(2) {x:3},1]');
-    expect(printed(`${program}stdout.printStr(debugger.inspect(p))`))
-      .toBe('#P(2) {\n  x: 3\n}');
+    expect(printedWithP(
+      'stdout.printStr(debugger.inspect([p, 1], layout: @compact))'))
+      .toBe('[#P(<seq>) {x:3},1]');
+    expect(printedWithP('stdout.printStr(debugger.inspect(p))'))
+      .toBe('#P(<seq>) {\n  x: 3\n}');
   });
 
   test('`inspectTo` takes `debug`\'s keywords, and no others', () => {
@@ -92,11 +110,14 @@ describe('FabricDebugger', () => {
       expect(one.format.className).toBe('DebuggerFormat');
       expect(one.format.debugger).toBe(one);
       expect(one.format.iota.sequence).toBe(-81n);
-      expect(FabricDebuggerFormat.CLASS.iota.sequence).toBe(-79n);
-      expect(FabricDebuggerFormat.CLASS.metaclass.iota.sequence).toBe(-80n);
-      expect(printed('class P { unused const x = 3 }\n'
-        + 'debugger.format.write(stdout, new P(), layout: @compact)'))
-        .toBe('#P(2) {x:3}\n');
+      expect(FabricDebuggerFormat.CLASS.iota.sequence).toBeLessThan(0n);
+      expect(FabricDebuggerFormat.CLASS.metaclass.iota.sequence)
+        .toBeLessThan(0n);
+      expect(FabricDebuggerFormat.CLASS.iota.sequence)
+        .not.toBe(FabricDebuggerFormat.CLASS.metaclass.iota.sequence);
+      expect(printedWithP(
+        'debugger.format.write(stdout, p, layout: @compact)'))
+        .toBe('#P(<seq>) {x:3}\n');
       expect(printed(
         'debugger.inspectTo(debugger.format == debugger.format, stdout)'))
         .toBe('true\n');

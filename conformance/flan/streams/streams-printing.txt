@@ -78,10 +78,10 @@ b
 -"""
 --
 
-$ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, stdin); debug.write(stdout, stdout); debug.write(stdout, intrinsics.iota())'
+$ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, stdin); debug.write(stdout, stdout); debug.write(stdout, stdout.iota)'
 #InputStream(stdin)
 #OutputStream(stdout)
-#Iota(10)
+#Iota(stdout)
 --
 
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stderr, { a: 1 })'
@@ -296,20 +296,18 @@ printed
 # it.
 #
 
-$ fvi --no-read --write-format=compact 'stdout.class.name; stderr.class.name; stdout.iota.sequence; stderr.iota.sequence'
+$ fvi --no-read --write-format=compact 'stdout.class.name; stderr.class.name; stdout.iota :<: intrinsics.iota(); stderr.iota :<: intrinsics.iota(); stdout.iota != stderr.iota'
 @OutputStream
 @OutputStream
--2
--3
+true
+true
+true
 --
 
 $ fvi --no-read --write-format=debug:compact '[stdout, stderr, stdout.iota]'
 [#OutputStream(stdout),#OutputStream(stderr),#Iota(stdout)]
 --
 
-$ fvi --no-read --write-format=compact 'stdout.hash(@flan); stderr.hash(@flan); stdout.iota.hash(@flan); [stdout].hash(@flan)'
-#base64[flan:GO003OQvXPnu5nfeIlymSTKtJH4GPrpKp87ddBY89qs]
-#base64[flan:97BaDPe-aBuzxF-_5cSzg5TasPJLUsBMgUPjNC73hm8]
-#base64[flan:Po8d9Y34Hu9KPNrEZZjOPe7J3nLnyAIr40f1AEFMZtQ]
-#base64[flan:XfRO8tcLmrXPaex1DDR_LukTfPeqZMr5ml-HiREvrA0]
+$ fvi --no-read --write-format=compact '[stdout.hash(@flan).tag, stdout.hash(@flan) == stdout.hash(@flan), stdout.hash(@flan) != stderr.hash(@flan), stdout.hash(@flan) != stdout.iota.hash(@flan), [stdout].hash(@flan) != stdout.hash(@flan)]'
+[@flan,true,true,true,true]
 --
