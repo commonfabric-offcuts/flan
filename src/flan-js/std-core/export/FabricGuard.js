@@ -1,15 +1,15 @@
-import { DebugStringifier } from '@this/codec-debug';
 import {
-  BaseFabricValue, FabricArray, FabricBlob, FabricBoolean, FabricClass,
-  FabricFunction, FabricObject, FabricString, FabricSymbol, FabricUserObject
+  BaseFabricValue, FabricArray, FabricBoolean, FabricClass, FabricFunction,
+  FabricObject, FabricSymbol, FabricUserObject
 } from '@this/data-model';
-import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { FlanArgError, FlanRuntimeError, SpanText } from '@this/error';
 
 import { FabricForwarder } from '#x/FabricForwarder';
 
 /** @typedef {import('@this/data-model').Caller} Caller */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
+/** @typedef {{ path?: string, start?: number, length?: number }} ErrorSpan */
 
 /**
  * A built-in guard, per the manual's runtime chapter: an object of class
@@ -17,11 +17,18 @@ import { FabricForwarder } from '#x/FabricForwarder';
  * `new`), made by the constructors of `core:guards` (`exact`, `union`,
  * `oneOf`, `arrayOf`, and `from`). Implements the guard protocol (`.accepts()`
  * and `.assertAccepts()`, throwing `NotAccepted` on failure, as `Class` does)
- * and `.name`, a `symbol` used in `NotAccepted` messages.
+ * and `.name`, a `symbol` used in `NotAccepted` messages (or, when named by a
+ * `span:`, the span's location form, with `NotAccepted` carrying that span).
  */
 export class FabricGuard extends FabricObject {
-  /** @type {string} The guard's display name (what `.name` yields). */
+  /** @type {FabricSymbol} The guard's display name (what `.name` yields). */
   #guardName;
+
+  /**
+   * @type {?ErrorSpan} The span where this guard was made when it is
+   * identified by `span:` (no explicit `name:`), or `null` otherwise.
+   */
+  #guardSpan;
 
   /**
    * @type {(item: BaseFabricValue) => boolean} The underlying check predicate.
@@ -52,9 +59,11 @@ export class FabricGuard extends FabricObject {
    *   union members if this is a union guard, or `null` (the default).
    * @param {?BaseFabricValue} [exactValue] The expected value if this is an
    *   exact guard, or `null` (the default).
+   * @param {?ErrorSpan} [guardSpan] The span if this guard is identified by
+   *   `span:`, or `null` (the default).
    */
   constructor(iota, guardName, acceptsFn, unionMembers = null,
-      exactValue = null) {
+      exactValue = null, guardSpan = null) {
     super(iota);
 
     if (typeof guardName !== 'string') {
@@ -67,7 +76,12 @@ export class FabricGuard extends FabricObject {
       BaseFabricValue.mustBeValue(exactValue);
     }
 
-    this.#guardName    = guardName;
+    if ((guardSpan !== null) && (typeof guardSpan !== 'object')) {
+      throw FlanArgError.mustBe('guardSpan', 'ErrorSpan|null');
+    }
+
+    this.#guardName    = new FabricSymbol(guardName);
+    this.#guardSpan    = guardSpan;
     this.#acceptsFn    = acceptsFn;
     this.#unionMembers = unionMembers;
     this.#exactValue   = exactValue;
@@ -80,7 +94,15 @@ export class FabricGuard extends FabricObject {
 
   /** @returns {string} The guard's name as a plain JS string. */
   get guardName() {
-    return this.#guardName;
+    return this.#guardName.string;
+  }
+
+  /**
+   * @returns {?ErrorSpan} The span identifying this guard when it was named by
+   * `span:`, or `null` otherwise.
+   */
+  get guardSpanElseNull() {
+    return this.#guardSpan;
   }
 
   /**
@@ -119,7 +141,11 @@ export class FabricGuard extends FabricObject {
    */
   assertAccepts(item) {
     if (!this.accepts(item)) {
-      throw FlanRuntimeError.notAccepted(this.#guardName, item.className);
+      if (this.#guardSpan !== null) {
+        throw FlanRuntimeError.notAcceptedAt(this.#guardSpan, item.className);
+      }
+
+      throw FlanRuntimeError.notAccepted(this.guardName, item.className);
     }
   }
 
@@ -128,7 +154,7 @@ export class FabricGuard extends FabricObject {
    * a `symbol`.
    */
   ['_model_get name']() {
-    return new FabricSymbol(this.#guardName);
+    return this.#guardName;
   }
 
   /**
@@ -165,17 +191,17 @@ export class FabricGuard extends FabricObject {
   /** @type {FabricClass} The class of these objects, `Guard`. */
   static CLASS = FabricClass.define('Guard', -82n);
 
-  /** @type {string} Default name for a guard made from an unnamed callable. */
-  static DEFAULT_NAME = '(guard)';
+  /** @type {string} Neutral name for an exact-value guard. */
+  static EXACT_NAME = '(exact guard)';
 
-  /** @type {number} Max character length for an exact scalar guard's name. */
-  static #MAX_EXACT_NAME_LENGTH = 40;
+  /** @type {string} Neutral name for a union guard. */
+  static UNION_NAME = '(union guard)';
 
-  /** @type {Set<string>} Data types formatted verbatim for `exact`. */
-  static #SCALAR_TYPES = new Set([
-    'boolean', 'null', 'undefined', 'int', 'float', 'symbol', 'string',
-    'blob', 'hash', 'quant'
-  ]);
+  /** @type {string} Neutral name for an array-element guard. */
+  static ARRAY_NAME = '(array guard)';
+
+  /** @type {string} Neutral name for a predicate guard. */
+  static PREDICATE_NAME = '(predicate guard)';
 
   /** @type {ReadonlyMap<string, BaseFabricValue>} Empty keyword map. */
   static #NO_KEYWORDS = new Map();
@@ -236,94 +262,44 @@ export class FabricGuard extends FabricObject {
   }
 
   /**
-   * Gets the display name of a guard, without invoking any user methods.
-   *
-   * @param {BaseFabricValue} guard The guard.
-   * @returns {string} Its name.
-   */
-  static nameOfGuard(guard) {
-    if (guard instanceof FabricClass) {
-      return guard.classNameString;
-    } else if (guard instanceof FabricGuard) {
-      return guard.guardName;
-    } else if (guard instanceof FabricObject) {
-      return guard.name ?? guard.className;
-    }
-
-    return guard.className;
-  }
-
-  /**
-   * Computes the bounded display name for an exact-value guard: compact debug
-   * form for short scalars (at most 40 characters), `(exact <className>)` for
-   * a class (using the class's own name rather than its metaclass's), or
-   * `(exact <ClassName>)` for compounds, other objects, iotas, and longer
-   * scalars.
-   *
-   * @param {BaseFabricValue} value The value.
-   * @returns {string} The name.
-   */
-  static exactNameOf(value) {
-    if (value instanceof FabricClass) {
-      return `(exact ${value.classNameString})`;
-    }
-
-    const typeName = value.typeName;
-
-    if (FabricGuard.#SCALAR_TYPES.has(typeName)) {
-      const tooLong =
-        ((value instanceof FabricString)
-          && (value.value.length > FabricGuard.#MAX_EXACT_NAME_LENGTH))
-        || ((value instanceof FabricBlob)
-          && (value.length > FabricGuard.#MAX_EXACT_NAME_LENGTH))
-        || ((value instanceof FabricSymbol)
-          && (value.string.length > FabricGuard.#MAX_EXACT_NAME_LENGTH));
-
-      if (!tooLong) {
-        const text = DebugStringifier.stringify(
-          value, DebugStringifier.COMPACT);
-
-        if (text.length <= FabricGuard.#MAX_EXACT_NAME_LENGTH) {
-          return text;
-        }
-      }
-    }
-
-    return `(exact ${value.className})`;
-  }
-
-  /**
    * Makes an exact-value guard accepting only values equal to `value` by
    * `:==:`.
    *
    * @param {IotaFactory} iotaFactory The vat's `iota` factory.
    * @param {BaseFabricValue} value The expected value.
+   * @param {?string} [explicitName] Explicit name from `name:`, or `null`.
+   * @param {?ErrorSpan} [span] Span from `span:`, or `null`.
    * @returns {FabricGuard} The guard.
    */
-  static exact(iotaFactory, value) {
+  static exact(iotaFactory, value, explicitName = null, span = null) {
     BaseFabricValue.mustBeValue(value);
 
-    const guardName = FabricGuard.exactNameOf(value);
+    const { guardName, iotaName, guardSpan } = FabricGuard.#resolveNaming(
+      explicitName, span, null, FabricGuard.EXACT_NAME);
 
     return new FabricGuard(
-      iotaFactory.makeIota(guardName),
+      iotaFactory.makeIota(iotaName),
       guardName,
       (item) => item.equals(value),
       null,
-      value);
+      value,
+      guardSpan);
   }
 
   /**
    * Makes a union guard from one or more already-validated guards: flattens
    * nested built-in unions, deduplicates by identity (and exact guards by
-   * `:==:` of their values) keeping the first occurrence, and returns the lone
-   * member (or an input union whose members already match) directly.
+   * `:==:` of their values) keeping the first occurrence, and -- when neither
+   * `explicitName` nor a locatable `span` is given -- returns the lone member
+   * (or an input union whose members already match) directly.
    *
    * @param {IotaFactory} iotaFactory The vat's `iota` factory.
    * @param {ReadonlyArray<BaseFabricValue>} members Non-empty list of guards.
+   * @param {?string} [explicitName] Explicit name from `name:`, or `null`.
+   * @param {?ErrorSpan} [span] Span from `span:`, or `null`.
    * @returns {BaseFabricValue} The union guard, or an existing guard.
    */
-  static union(iotaFactory, members) {
+  static union(iotaFactory, members, explicitName = null, span = null) {
     /** @type {Array<BaseFabricValue>} */
     const flat = [];
     /** @type {Set<BaseFabricValue>} */
@@ -358,26 +334,32 @@ export class FabricGuard extends FabricObject {
       }
     }
 
-    if (flat.length === 1) {
-      return flat[0];
-    }
+    const hasNaming = (explicitName !== null)
+      || (FabricGuard.#spanLocation(span) !== null);
 
-    for (const member of members) {
-      if (member instanceof FabricGuard) {
-        const existing = member.unionMembersElseNull;
+    if (!hasNaming) {
+      if (flat.length === 1) {
+        return flat[0];
+      }
 
-        if ((existing !== null) && (existing.length === flat.length)
-            && existing.every((m, i) => m === flat[i])) {
-          return member;
+      for (const member of members) {
+        if (member instanceof FabricGuard) {
+          const existing = member.unionMembersElseNull;
+
+          if ((existing !== null) && (existing.length === flat.length)
+              && existing.every((m, i) => m === flat[i])) {
+            return member;
+          }
         }
       }
     }
 
-    const frozen    = Object.freeze(flat);
-    const guardName = frozen.map((m) => FabricGuard.nameOfGuard(m)).join(' | ');
+    const frozen = Object.freeze(flat);
+    const { guardName, iotaName, guardSpan } = FabricGuard.#resolveNaming(
+      explicitName, span, null, FabricGuard.UNION_NAME);
 
     return new FabricGuard(
-      iotaFactory.makeIota(guardName),
+      iotaFactory.makeIota(iotaName),
       guardName,
       (item) => {
         for (const m of frozen) {
@@ -388,7 +370,9 @@ export class FabricGuard extends FabricObject {
 
         return false;
       },
-      frozen);
+      frozen,
+      null,
+      guardSpan);
   }
 
   /**
@@ -398,9 +382,11 @@ export class FabricGuard extends FabricObject {
    *
    * @param {IotaFactory} iotaFactory The vat's `iota` factory.
    * @param {ReadonlyArray<BaseFabricValue>} values Non-empty list of values.
+   * @param {?string} [explicitName] Explicit name from `name:`, or `null`.
+   * @param {?ErrorSpan} [span] Span from `span:`, or `null`.
    * @returns {FabricGuard} The guard.
    */
-  static oneOf(iotaFactory, values) {
+  static oneOf(iotaFactory, values, explicitName = null, span = null) {
     /** @type {Array<BaseFabricValue>} */
     const unique = [];
 
@@ -413,12 +399,13 @@ export class FabricGuard extends FabricObject {
     }
 
     if (unique.length === 1) {
-      return FabricGuard.exact(iotaFactory, unique[0]);
+      return FabricGuard.exact(iotaFactory, unique[0], explicitName, span);
     }
 
     const exacts = unique.map((v) => FabricGuard.exact(iotaFactory, v));
 
-    return /** @type {FabricGuard} */ (FabricGuard.union(iotaFactory, exacts));
+    return /** @type {FabricGuard} */ (
+      FabricGuard.union(iotaFactory, exacts, explicitName, span));
   }
 
   /**
@@ -427,16 +414,16 @@ export class FabricGuard extends FabricObject {
    *
    * @param {IotaFactory} iotaFactory The vat's `iota` factory.
    * @param {BaseFabricValue} element The already-validated element guard.
+   * @param {?string} [explicitName] Explicit name from `name:`, or `null`.
+   * @param {?ErrorSpan} [span] Span from `span:`, or `null`.
    * @returns {FabricGuard} The guard.
    */
-  static arrayOf(iotaFactory, element) {
-    const elemName  = FabricGuard.nameOfGuard(element);
-    const guardName = FabricGuard.#hasTopLevelUnion(elemName)
-      ? `[...(${elemName})]`
-      : `[...${elemName}]`;
+  static arrayOf(iotaFactory, element, explicitName = null, span = null) {
+    const { guardName, iotaName, guardSpan } = FabricGuard.#resolveNaming(
+      explicitName, span, null, FabricGuard.ARRAY_NAME);
 
     return new FabricGuard(
-      iotaFactory.makeIota(guardName),
+      iotaFactory.makeIota(iotaName),
       guardName,
       (item) => {
         if (!(item instanceof FabricArray) || (item.size !== item.length)) {
@@ -454,7 +441,10 @@ export class FabricGuard extends FabricObject {
         }
 
         return true;
-      });
+      },
+      null,
+      null,
+      guardSpan);
   }
 
   /**
@@ -464,14 +454,18 @@ export class FabricGuard extends FabricObject {
    * @param {BaseFabricValue} predicate The callable object.
    * @param {Caller} caller Its validated caller.
    * @param {?string} [explicitName] Explicit name from `name:`, or `null`.
+   * @param {?ErrorSpan} [span] Span from `span:`, or `null`.
    * @returns {FabricGuard} The guard.
    */
-  static from(iotaFactory, predicate, caller, explicitName = null) {
+  static from(iotaFactory, predicate, caller, explicitName = null,
+      span = null) {
     // Only inherit a name from a `Function`; a callable user object's `iota`
     // name is its class's name, which would read like that class guard.
-    const iotaName  = explicitName
-      ?? ((predicate instanceof FabricFunction) ? predicate.name : null);
-    const guardName = iotaName ?? FabricGuard.DEFAULT_NAME;
+    const inherited = (predicate instanceof FabricFunction)
+      ? predicate.name
+      : null;
+    const { guardName, iotaName, guardSpan } = FabricGuard.#resolveNaming(
+      explicitName, span, inherited, FabricGuard.PREDICATE_NAME);
 
     return new FabricGuard(
       iotaFactory.makeIota(iotaName),
@@ -489,45 +483,62 @@ export class FabricGuard extends FabricObject {
 
         throw FlanRuntimeError.functionFunctionResult(
           'from', 'a `Boolean`', got);
-      });
+      },
+      null,
+      null,
+      guardSpan);
   }
 
   /**
-   * Whether `name` contains ` | ` at top level (outside `(...)`, `[...]`, and
-   * double-quoted strings), so `arrayOf` wraps it in parentheses.
+   * Resolves a guard's display name, `iota` name, and identifying span from
+   * `name:`, `span:`, an optional inherited function name, and the neutral
+   * kind name.
    *
-   * @param {string} name The element guard's display name.
-   * @returns {boolean} `true` if `name` has a top-level union separator.
+   * @param {?string} explicitName Explicit name from `name:`, or `null`.
+   * @param {?ErrorSpan} span Span from `span:`, or `null`.
+   * @param {?string} inheritedName Inherited `Function` name, or `null`.
+   * @param {string} kindName Neutral fallback name for this guard kind.
+   * @returns {{
+   *   guardName: string, iotaName: ?string, guardSpan: ?ErrorSpan
+   * }} The resolved naming.
    */
-  static #hasTopLevelUnion(name) {
-    if (!name.includes(' | ')) {
-      return false;
+  static #resolveNaming(explicitName, span, inheritedName, kindName) {
+    if (explicitName !== null) {
+      return {
+        guardName: explicitName, iotaName: explicitName, guardSpan: null
+      };
     }
 
-    let depth    = 0;
-    let inString = false;
+    const loc = FabricGuard.#spanLocation(span);
 
-    for (let i = 0; i < name.length; i++) {
-      const ch = name[i];
-
-      if (inString) {
-        if (ch === '\\') {
-          i++;
-        } else if (ch === '"') {
-          inString = false;
-        }
-      } else if (ch === '"') {
-        inString = true;
-      } else if ((ch === '(') || (ch === '[')) {
-        depth++;
-      } else if (((ch === ')') || (ch === ']')) && (depth > 0)) {
-        depth--;
-      } else if ((depth === 0) && name.startsWith(' | ', i)) {
-        return true;
-      }
+    if (loc !== null) {
+      return { guardName: loc, iotaName: loc, guardSpan: span };
     }
 
-    return false;
+    if (inheritedName !== null) {
+      return {
+        guardName: inheritedName, iotaName: inheritedName, guardSpan: null
+      };
+    }
+
+    return { guardName: kindName, iotaName: null, guardSpan: null };
+  }
+
+  /**
+   * Gets the without-text location string of `span`, or `null` if `span` is
+   * `null` or produces no non-empty location (such as `{}` or `{ length: 3 }`).
+   *
+   * @param {?ErrorSpan} span The span, or `null`.
+   * @returns {?string} The location text, or `null`.
+   */
+  static #spanLocation(span) {
+    if (span === null) {
+      return null;
+    }
+
+    const loc = SpanText.locationOf(null, null, span);
+
+    return ((loc === null) || (loc === '')) ? null : loc;
   }
 
   /**

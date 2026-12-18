@@ -1692,14 +1692,22 @@ an expression which produces `void` as the value of a variable not declared with
 
 #### NotAccepted
 
-Problem: `core.problem.NotAccepted@1 { guard :: Symbol, className :: Symbol }`.
+Problem: `core.problem.NotAccepted@1 { guard? :: Symbol, className :: Symbol,
+span? :: Span }`.
 
 * ``The value must be accepted by `<guard>`; got a value of class
   `<className>`.``
+* ``The value must be accepted by the guard made at `<span>`; got a value of
+  class `<className>`.``
+* ``The value must be accepted by the guard; got a value of class
+  `<className>`.``
 
 A guard's `assertAccepts()` given an item it does not accept (see
-[classes](../runtime/class.md#methods)): _guard_ is the guard's name, for a
-class the class's name.
+[classes](../runtime/class.md#methods) and [guards](../runtime/guards.md)):
+_guard_ is the guard's name (for a class, the class's name; for an unnamed
+built-in guard with no `span:`, its neutral kind name); _span_, used when a
+built-in guard was given a `span:` and no `name:`, is rendered in its
+without-text [location form](../runtime/errors.md) (`<path>@<start>+<length>`).
 
 #### NotCallable
 

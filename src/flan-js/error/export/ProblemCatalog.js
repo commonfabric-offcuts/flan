@@ -1,5 +1,7 @@
 import { IdentifierUtil } from '@this/text-syntax';
 
+import { SpanText } from '#x/SpanText';
+
 /**
  * @typedef {{ name: string, facts: Readonly<Record<string, *>> }} Problem
  * A problem the system raises, as the errors catalog names it: its `name`,
@@ -635,9 +637,22 @@ export class ProblemCatalog {
         (f) => `Cannot use \`${f.operator}\` with ${value(f)}: it is not a`
           + ' class.'],
 
-      ['NotAccepted', 'guard:symbol className:symbol',
-        (f) => `The value must be accepted by \`${f.guard}\`; got`
-          + ` ${value(f)}.`],
+      ['NotAccepted', 'guard?:symbol className:symbol span?:span',
+        (f) => {
+          if (f.guard !== null) {
+            return `The value must be accepted by \`${f.guard}\`; got`
+              + ` ${value(f)}.`;
+          }
+
+          const where = (f.span === null)
+            ? null
+            : SpanText.locationOf(null, null, f.span);
+
+          return ((where === null) || (where === ''))
+            ? `The value must be accepted by the guard; got ${value(f)}.`
+            : `The value must be accepted by the guard made at \`${where}\`;`
+              + ` got ${value(f)}.`;
+        }],
 
       ['NotCallable', 'className:symbol',
         (f) => `Cannot call ${value(f)}.`],

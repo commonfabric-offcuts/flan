@@ -1577,6 +1577,19 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * An item which a span-identified built-in guard does not accept, where it
+   * must: a call of the guard's method `assertAccepts`.
+   *
+   * @param {ErrorSpan} span The span where the guard was made.
+   * @param {string} className The name of the item's class.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static notAcceptedAt(span, className) {
+    return FlanRuntimeError.ofProblem('NotAccepted',
+      { span, className });
+  }
+
+  /**
    * A `new` (`new <class>(<args>)`, a call of the class's method `op new`)
    * of a class which makes no instances that way: an abstract class
    * (`Any`, `Value`, `Object`), the class of a data type, or a class of

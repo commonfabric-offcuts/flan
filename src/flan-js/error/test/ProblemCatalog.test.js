@@ -10,6 +10,27 @@ describe('ProblemCatalog', () => {
       .toBe('Slice end must not be less than its start (`3`); got `1`.');
   });
 
+  test('renders `NotAccepted` for a named guard, a span, or neither', () => {
+    const named = FlanRuntimeError.notAccepted('Int', 'String');
+    const sited = FlanRuntimeError.notAcceptedAt(
+      { path: 'app.flan', start: 10, length: 5 }, 'String');
+
+    expect(named.catalogMessage)
+      .toBe('The value must be accepted by `Int`; got a value of class `String`.');
+    expect(sited.catalogMessage).toBe(
+      'The value must be accepted by the guard made at `app.flan@10+5`; '
+      + 'got a value of class `String`.');
+    expect(ProblemCatalog.messageOf('NotAccepted', {
+      guard: 'Pos', span: { path: 'p', start: 1 }, className: 'Int'
+    })).toBe('The value must be accepted by `Pos`; got a value of class `Int`.');
+    expect(ProblemCatalog.messageOf('NotAccepted', {
+      span: {}, className: 'Int'
+    })).toBe('The value must be accepted by the guard; got a value of class `Int`.');
+    expect(ProblemCatalog.messageOf('NotAccepted', {
+      className: 'Int'
+    })).toBe('The value must be accepted by the guard; got a value of class `Int`.');
+  });
+
   test('has no problem of an unknown name', () => {
     expect(ProblemCatalog.messageOf('Nope', {})).toBeNull();
     expect(ProblemCatalog.fieldsOf('Nope')).toBeNull();
