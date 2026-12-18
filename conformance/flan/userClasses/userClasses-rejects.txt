@@ -299,10 +299,10 @@ exit 1
 # what this shows.
 #
 
-$ flan --eval 'class A { const x; constructor(a) { const f = fn () => { x = 1 }; f(); x = 2 } }'
+$ flan --eval 'class A { const x; constructor(a) { const f = fn () { x = 1 }; f(); x = 2 } }'
 --
 stderr:
-program:1:58: Cannot assign instance variable `x` here: a constructor assigns one only in a statement of its body, or of a block of an `if` there.
+program:1:55: Cannot assign instance variable `x` here: a constructor assigns one only in a statement of its body, or of a block of an `if` there.
 --
 exit 1
 

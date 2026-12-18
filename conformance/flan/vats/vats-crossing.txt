@@ -427,7 +427,7 @@ $ flan --eval "$(cat child.flan read.flan closeOutput.flan)"
 --
 
 readChild.flan:
-fn main() => fn (s) => try { s.readAll() } catch (e) { => e.problem }
+fn main() => fn (s) { try { s.readAll() } catch (e) { return e.problem } }
 --
 
 closeInput.flan:

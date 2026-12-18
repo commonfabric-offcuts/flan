@@ -105,12 +105,18 @@ fn main(grant) {
   Parses the user's program, as a top-level program, failing for a syntax
   error, which is located in it.
   ---
-  fn parse() => try {
-    => flanCode.parse(source[@text], form: @topLevel,
-      path: source[@path], item: ?(noRead ? void : item),
-      prelude: ?source[@prelude])
-  } catch (e) {
-    fail(messageOf(e), 2)
+  fn parse() {
+    try {
+      return flanCode.parse(
+        source[@text],
+        form:    @topLevel,
+        path:    source[@path],
+        item:    ?(noRead ? void : item),
+        prelude: ?source[@prelude]
+      )
+    } catch (e) {
+      fail(messageOf(e), 2)
+    }
   }
 
   ---
@@ -118,19 +124,21 @@ fn main(grant) {
   grant will not have, or an import of what is not there, each located in
   the program.
   ---
-  fn make(ast) => try {
-    => grant[@vats].make(ast, grantNames: userGrant.keys())
-  } catch (e) {
-    const facts    = e.problem.payload
-    const location = programLocationOf(facts[@span] ?? {}, program) ?? ""
-    const where    = (location == "") ? "" : `${location}: `
-    const message  = ((noRead && (e.problem.tag == UNBOUND_VARIABLE)
-        && (facts[@reference] == item.string))
-      ? `Unbound variable: $`${item.string}$`${
-        unboundHintOf(item.string, item.string, noRead, "")}.`
-      : messageOf(e))
+  fn make(ast) {
+    try {
+      return grant[@vats].make(ast, grantNames: userGrant.keys())
+    } catch (e) {
+      const facts    = e.problem.payload
+      const location = programLocationOf(facts[@span] ?? {}, program) ?? ""
+      const where    = (location == "") ? "" : `${location}: `
+      const message  = ((noRead && (e.problem.tag == UNBOUND_VARIABLE)
+          && (facts[@reference] == item.string))
+        ? `Unbound variable: $`${item.string}$`${
+          unboundHintOf(item.string, item.string, noRead, "")}.`
+        : messageOf(e))
 
-    fail(`${where}${message}`, 2)
+      fail(`${where}${message}`, 2)
+    }
   }
 
   ---

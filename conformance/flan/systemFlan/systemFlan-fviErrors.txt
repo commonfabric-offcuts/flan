@@ -56,9 +56,13 @@ runErrorLine.flan:
 import { fval1, json } from core:dataFormats
 const rules   = fviErrors()
 const program = { path: "p", text: "ab\ncdef" }
-fn errorOf(stack) => try {
-  throw { #my.Oops@1(1), stack: stack }
-} catch (e) { => e }
+fn errorOf(stack) {
+  try {
+    throw { #my.Oops@1(1), :stack }
+  } catch (e) {
+    return e
+  }
+}
 fn show(error, ?source) {
   const line = (source?
     ? rules[@runErrorLine](error, program, source)

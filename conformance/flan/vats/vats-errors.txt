@@ -245,10 +245,15 @@ const texts = [
   "import ns from core:base\nfn main() => ns.zip",
   "import { x } from nope:x\nfn main() => x"
 ]
-=> texts.map(fn (-, text) => try {
-  vats.make(dataFormats.flanCode.parse(text, path: "made"))
-} catch (e) {
-  => [errors.messageOf(e), errors.locationOf(e.problem.payload[@span], text)]
+=> texts.map(fn (-, text) {
+  try {
+    vats.make(dataFormats.flanCode.parse(text, path: "made"))
+  } catch (e) {
+    return [
+      errors.messageOf(e),
+      errors.locationOf(e.problem.payload[@span], text)
+    ]
+  }
 })
 --
 

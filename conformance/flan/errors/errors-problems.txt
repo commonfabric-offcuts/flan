@@ -15,7 +15,11 @@ import { messageOf } from core:errors
 import tty from core:tty
 
 fn caught(thunk) {
-  return try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }
+  try {
+    return thunk()
+  } catch (e) {
+    return [e.problem, messageOf(e)]
+  }
 }
 
 caught(fn () => [1]["a"])
@@ -78,7 +82,11 @@ calls.flan:
 import { messageOf } from core:errors
 
 fn caught(thunk) {
-  return try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }
+  try {
+    return thunk()
+  } catch (e) {
+    return [e.problem, messageOf(e)]
+  }
 }
 
 fn one(a) {
@@ -108,7 +116,7 @@ caught(fn () => opts(1, 2, 3, 4))
 caught(fn () => one(1, k: 1))
 caught(fn () => kw())
 caught(fn () => rest(...[1, hole]))
-caught(fn () => { const b = block k { => #ident("break k") }; => b.break() })
+caught(fn () { const b = block k { => #ident("break k") }; return b.break() })
 --
 
 $ fvi --no-read --write-format=compact --load-from=calls.flan
@@ -131,7 +139,11 @@ arith.flan:
 import { messageOf } from core:errors
 
 fn caught(thunk) {
-  return try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }
+  try {
+    return thunk()
+  } catch (e) {
+    return [e.problem, messageOf(e)]
+  }
 }
 
 caught(fn () => 1 / 0)
@@ -198,7 +210,11 @@ import { messageOf } from core:errors
 import { fval1, fvj1, json } from core:dataFormats
 
 fn caught(thunk) {
-  return try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }
+  try {
+    return thunk()
+  } catch (e) {
+    return [e.problem, messageOf(e)]
+  }
 }
 
 caught(fn () => json.write(stdout, 1))
@@ -358,7 +374,11 @@ import { messageOf } from core:errors
 import { flanCode, fval1, fvj1, json, jsonc, string } from core:dataFormats
 
 fn caught(thunk) {
-  return try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }
+  try {
+    return thunk()
+  } catch (e) {
+    return [e.problem, messageOf(e)]
+  }
 }
 
 caught(fn () => fval1.parse("["))

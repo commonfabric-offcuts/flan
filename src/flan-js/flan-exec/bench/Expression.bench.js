@@ -402,13 +402,13 @@ const BREAK_PROGRAMS = Object.freeze([
   },
   {
     name:  'try-return',
-    input: 'fn f(n) { => try { if (n > 0) { return n }; => 0 } '
-      + 'catch { => 1 } }\n=> fn () => f(10)'
+    input: 'fn f(n) { try { if (n > 0) { return n }; return 0 } '
+      + 'catch { return 1 } }\n=> fn () => f(10)'
   },
   {
     name:  'try-finally-return',
-    input: 'fn f(n) { let k = 0; => try { if (n > 0) { return n }; => 0 } '
-      + 'finally { k += 1 } }\n=> fn () => f(10)'
+    input: 'fn f(n) { let k = 0; try { if (n > 0) { return n }; '
+      + 'return 0 } finally { k += 1 } }\n=> fn () => f(10)'
   },
   {
     name:  'decl-try-return',

@@ -83,9 +83,9 @@ describe('result guards', () => {
           i += 1
           if (i == x) { return i * 2 }
         }
-        => try {
+        try {
           if (x == 9) { return 99 }
-          => 0
+          return 0
         } finally {
           i += 1
         }
