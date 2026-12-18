@@ -368,8 +368,8 @@ export class VatHandle {
         ? {
           name:  'NotWellFormed',
           facts: {
-            format: e.format, message: e.catalogMessage, path: e.path,
-            line: e.line, column: e.column
+            formatName: e.formatName, message: e.catalogMessage,
+            path: e.path, line: e.line, column: e.column
           },
           stack
         }

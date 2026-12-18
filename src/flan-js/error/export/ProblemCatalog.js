@@ -347,7 +347,7 @@ export class ProblemCatalog {
     const optWord  = (f) => ProblemCatalog.#subjectWord(f.subject);
 
     // A data format's name as a message writes it (`FVAL1`, `JSON`).
-    const fmt = (f) => f.format.toUpperCase();
+    const fmt = (f) => f.formatName.toUpperCase();
 
     // Every argument problem's fields begin with these: the call, and which
     // of its arguments the problem is about.
@@ -415,17 +415,17 @@ export class ProblemCatalog {
         (f) => `The target of an \`as\` must be a class; got ${value(f)}.`],
 
       ['AsWrongResult',
-        'method:symbol toClassName:symbol className:symbol',
-        (f) => `The method \`${method(f.method)}\` converting to class`
+        'methodName:symbol toClassName:symbol className:symbol',
+        (f) => `The method \`${method(f.methodName)}\` converting to class`
           + ` \`${f.toClassName}\` produced ${value(f)}.`],
 
       ['BorderWithoutWidth', '',
         () => 'Cannot use a `border` palette entry without a print option'
           + ' `width` of a number of columns.'],
 
-      ['BreakerFinished', 'breaker?:symbol',
+      ['BreakerFinished', 'breakerName?:symbol',
         (f) => {
-          switch (f.breaker) {
+          switch (f.breakerName) {
             case 'break return': {
               return 'Cannot return: its function call has finished.';
             }
@@ -461,7 +461,7 @@ export class ProblemCatalog {
       ['ClassLacksMethod', 'name:symbol className:symbol',
         (f) => `Cannot call \`.${method(f.name)}()\` on ${value(f)}.`],
 
-      ['ClassNotWritable', 'format:symbol className:symbol',
+      ['ClassNotWritable', 'formatName:symbol className:symbol',
         (f) => `Cannot write ${value(f)} as ${fmt(f)}.`],
 
       ['ColorUnknown', 'subject:symbol name:symbol',
@@ -498,9 +498,11 @@ export class ProblemCatalog {
       ['CommandOptionsConflict', 'option1:string option2:string',
         (f) => `Cannot combine \`${f.option1}\` with \`${f.option2}\`.`],
 
-      ['ComparedClassesDiffer', 'first:symbol second:symbol',
-        (f) => `Cannot compare a value of class \`${f.first}\` with one of`
-          + ` class \`${f.second}\`.`],
+      ['ComparedClassesDiffer',
+        'firstClassName:symbol secondClassName:symbol',
+        (f) => 'Cannot compare a value of class'
+          + ` \`${f.firstClassName}\` with one of class`
+          + ` \`${f.secondClassName}\`.`],
 
       ['ComparedTooDeep', 'max:int',
         (f) => 'Cannot compare the values: nesting too deep: more than'
@@ -664,13 +666,13 @@ export class ProblemCatalog {
           + ` ${f.why}.`],
 
       ['MethodNotOverridable',
-        'className:symbol name:symbol superclass:symbol static?:boolean',
+        'className:symbol name:symbol superclassName:symbol static?:boolean',
         (f) => `Cannot override final ${(f.static === true) ? 'static ' : ''}`
-          + `method \`${method(f.name)}\` of class \`${f.superclass}\` in `
+          + `method \`${method(f.name)}\` of class \`${f.superclassName}\` in `
           + `class \`${f.className}\`.`],
 
-      ['MethodResult', 'method:symbol expected:string actual:string',
-        (f) => `The result of \`.${method(f.method)}()\` must be`
+      ['MethodResult', 'methodName:symbol expected:string actual:string',
+        (f) => `The result of \`.${method(f.methodName)}()\` must be`
           + ` ${f.expected}; got ${f.actual}.`],
 
       ['NotAChildVat', '',
@@ -694,19 +696,19 @@ export class ProblemCatalog {
       // location in the text (see `FlanSyntaxError`), so the message is
       // the one the syntax error has.
       ['NotWellFormed',
-        'format?:symbol message:string path?:string line?:int column?:int',
+        'formatName?:symbol message:string path?:string line?:int column?:int',
         (f) => (f.line === null)
           ? f.message
           : `${(f.path === null) ? '' : `${f.path}:`}${f.line}:${f.column}:`
             + ` ${f.message}`],
 
-      ['ObjectLacksMethod', 'form:symbol object?:symbol name?:symbol',
+      ['ObjectLacksMethod', 'form:symbol objectName?:symbol name?:symbol',
         (f) => {
           // With a name: the object, and then what it lacks. With none: "an
           // object which" lacks it.
-          const [object, lacks] = (f.object === null)
+          const [object, lacks] = (f.objectName === null)
             ? ['an object', ' which has']
-            : [`\`${f.object}\``, ': it has'];
+            : [`\`${f.objectName}\``, ': it has'];
 
           switch (f.form) {
             case 'getter': {
@@ -734,9 +736,10 @@ export class ProblemCatalog {
           }
         }],
 
-      ['OperandClassesDiffer', 'verb:string first:symbol second:symbol',
-        (f) => `Cannot ${f.verb} a value of class \`${f.first}\` and one of`
-          + ` class \`${f.second}\`.`],
+      ['OperandClassesDiffer',
+        'verb:string firstClassName:symbol secondClassName:symbol',
+        (f) => `Cannot ${f.verb} a value of class \`${f.firstClassName}\` and`
+          + ` one of class \`${f.secondClassName}\`.`],
 
       ['OptionExcluded', 'subject:symbol key:symbol other:string',
         (f) => `Cannot use the ${optNoun(f)} \`${f.key}\` with`
@@ -746,9 +749,9 @@ export class ProblemCatalog {
         (f) => `${optStart(f)} \`${f.key}\` must not be negative; got`
           + ` \`${f.value}\`.`],
 
-      ['OptionNotForFormat', 'subject:symbol key:symbol format:symbol',
+      ['OptionNotForFormat', 'subject:symbol key:symbol formatName:symbol',
         (f) => `Cannot use the ${optNoun(f)} \`${f.key}\` with the format`
-          + ` \`${f.format}\`.`],
+          + ` \`${f.formatName}\`.`],
 
       ['OptionNotWellFormed',
         'subject:symbol key:symbol expected:string why:string',
@@ -780,7 +783,7 @@ export class ProblemCatalog {
       ['PrintLayoutUnknown', 'name:symbol',
         (f) => `Unknown print layout: \`${f.name}\`.`],
 
-      ['QuantUnitNotWritable', 'format:symbol unit:symbol',
+      ['QuantUnitNotWritable', 'formatName:symbol unit:symbol',
         (f) => `Cannot write the quant unit \`${f.unit}\` as ${fmt(f)}.`],
 
       ['ReadFailed', 'why:string',
@@ -803,21 +806,21 @@ export class ProblemCatalog {
       ['SliceStartNegative', 'start:int',
         (f) => `Slice start must not be negative; got \`${f.start}\`.`],
 
-      ['StreamClosed', 'object?:symbol kind:symbol',
+      ['StreamClosed', 'objectName?:symbol kind:symbol',
         (f) => {
           const input  = (f.kind === 'input');
           const kind   = input ? 'an input stream' : 'an output stream';
-          const stream = (f.object === null) ? kind : `\`${f.object}\``;
+          const stream = (f.objectName === null) ? kind : `\`${f.objectName}\``;
 
           return `Cannot ${input ? 'read from' : 'write to'} ${stream}: it is`
             + ' closed.';
         }],
 
-      ['StreamReadFailed', 'object?:symbol why:string',
+      ['StreamReadFailed', 'objectName?:symbol why:string',
         (f) => {
-          const stream = (f.object === null)
+          const stream = (f.objectName === null)
             ? 'an input stream'
-            : `\`${f.object}\``;
+            : `\`${f.objectName}\``;
 
           return `Cannot read from ${stream}: ${f.why}.`;
         }],
@@ -836,7 +839,7 @@ export class ProblemCatalog {
       ['SymbolTooLong', 'max:int',
         (f) => `\`symbol\` too long: more than ${f.max} code points.`],
 
-      ['TagNotWritable', 'format:symbol kind:symbol tag:symbol',
+      ['TagNotWritable', 'formatName:symbol kind:symbol tag:symbol',
         (f) => `Cannot write the ${f.kind} tag \`${f.tag}\` as ${fmt(f)}.`],
 
       ['TemplateHoleCount', 'pieces:int holes:int',

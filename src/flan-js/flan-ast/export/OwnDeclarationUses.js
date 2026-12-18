@@ -144,8 +144,8 @@ export class OwnDeclarationUses {
     /** @type {?Set<string>} */
     const before = (shadow === null) ? null : new Set(shadow);
 
-    if ((before !== null) && (block.breaker !== null)) {
-      before.add(block.breaker);
+    if ((before !== null) && (block.breakerName !== null)) {
+      before.add(block.breakerName);
     }
 
     for (let i = 0; i < block.vars.length; i++) {

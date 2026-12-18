@@ -53,10 +53,10 @@ describe('ProblemCatalog', () => {
       { name: 'a\tb', className: 'Int' }))
       .toBe('Cannot call `."a\\tb"()` on a value of class `Int`.');
     expect(ProblemCatalog.messageOf('ObjectLacksMethod',
-      { form: 'method', object: 'stdout', name: 'op +' }))
+      { form: 'method', objectName: 'stdout', name: 'op +' }))
       .toBe('Cannot call `."op +"()` on `stdout`: it has no such method.');
     expect(ProblemCatalog.messageOf('ObjectLacksMethod',
-      { form: 'slice', object: 'stdout', name: 'op [..]' }))
+      { form: 'slice', objectName: 'stdout', name: 'op [..]' }))
       .toBe('Cannot slice `stdout`: it has no method `op [..]`.');
     expect(ProblemCatalog.messageOf('ArgWrongClass', {
       callee: 'method', name: 'op +', index: 1, expected: ['Int'],
@@ -493,9 +493,9 @@ describe('the errors of formats, hashing, options, and I/O', () => {
 
   test('a format, a tag, and a unit are facts of their own', () => {
     expect(FlanRuntimeError.fval1HashTagNotWritable('x').problem?.facts)
-      .toEqual({ format: 'fval1', kind: 'hash', tag: 'x' });
+      .toEqual({ formatName: 'fval1', kind: 'hash', tag: 'x' });
     expect(FlanRuntimeError.streamClosed(null, true).problem?.facts)
-      .toEqual({ object: null, kind: 'input' });
+      .toEqual({ objectName: null, kind: 'input' });
   });
 });
 
@@ -510,11 +510,11 @@ describe('syntax errors, as a problem', () => {
 
     for (const error of cases) {
       const facts = {
-        format:  'fval1',
-        message: error.catalogMessage,
-        path:    error.path,
-        line:    error.line,
-        column:  error.column
+        formatName: 'fval1',
+        message:    error.catalogMessage,
+        path:       error.path,
+        line:       error.line,
+        column:     error.column
       };
 
       expect(ProblemCatalog.messageOf('NotWellFormed', facts))
@@ -530,7 +530,7 @@ describe('syntax errors, as a problem', () => {
   test('`NotWellFormed`\'s fields', () => {
     expect(ProblemCatalog.fieldsOf('NotWellFormed')?.map(
       (f) => `${f.name}${f.opt ? '?' : ''}:${f.kind}`))
-      .toEqual(['format?:symbol', 'message:string', 'path?:string',
+      .toEqual(['formatName?:symbol', 'message:string', 'path?:string',
         'line?:int', 'column?:int']);
   });
 });

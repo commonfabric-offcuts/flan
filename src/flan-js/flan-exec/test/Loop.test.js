@@ -172,7 +172,7 @@ describe('while', () => {
       FlanParser.parseExpression('while (c) { 1 }'));
 
     expect(node).toBeInstanceOf(Block);
-    expect(node.breaker).toBe('break break');
+    expect(node.breakerName).toBe('break break');
     expect(node.result).toBeNull();
     expect(node.statements.length).toBe(1);
 
@@ -181,7 +181,7 @@ describe('while', () => {
 
     const inner = /** @type {Block} */ (loop.expr);
     expect(inner).toBeInstanceOf(Block);
-    expect(inner.breaker).toBe('break continue');
+    expect(inner.breakerName).toBe('break continue');
     expect(inner.result).toBeNull();
     expect(inner.statements.length).toBe(1);
 

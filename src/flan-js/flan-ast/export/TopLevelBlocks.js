@@ -89,7 +89,7 @@ export class TopLevelBlocks {
       ? (statements.at(-1) ?? null)
       : result;
 
-    return ((last instanceof Block) && (last.breaker === null)
+    return ((last instanceof Block) && (last.breakerName === null)
         && ((last.vars.length !== 0) || (last.funcs.length !== 0)))
       ? last
       : null;
@@ -110,7 +110,7 @@ export class TopLevelBlocks {
       ? block.statements.slice(0, -1)
       : [...block.statements];
 
-    return Block.of(statements, result, block.span, block.breaker,
+    return Block.of(statements, result, block.span, block.breakerName,
       [...block.vars], [...block.funcs], resultOpt);
   }
 
