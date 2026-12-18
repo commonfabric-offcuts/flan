@@ -20,7 +20,8 @@ function bytesEqual(a, b) {
  * Rewriter of case files' expectations from observed command outcomes, for
  * `run-cli.js --update`: it replaces each command's expectation (its stdout
  * block, its `stderr:` block, and its `exit` line) with what the command
- * produced, and touches nothing else in the file. `conformance/README.md`
+ * produced, and touches nothing else in the file, nor any file in the case
+ * directory. `conformance/README.md`
  * ("Updating expectations") states what is rewritten and what is kept.
  */
 export class CaseUpdater {
@@ -97,7 +98,7 @@ export class CaseUpdater {
    * @param {object} command The `CommandSection`.
    * @param {{ status: ?number, stdout: Uint8Array, stderr: Uint8Array }}
    *   observed The outcome.
-   * @param {object} file The `CaseFile`, for a referenced section.
+   * @param {object} file The `CaseFile`, for a referenced file.
    * @param {{ contentOf: Function }} quoted The `QuotedOutput` comparer.
    * @returns {{ lines: ?Array<string>, note: ?string }} The new lines, or
    *   `null` lines and a note giving the reason the expectation is kept.

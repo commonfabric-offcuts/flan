@@ -7,12 +7,13 @@ import { CorpusItem } from './CorpusItem.js';
  */
 
 /**
- * The diff tool's corpus items from a conformance suite: every file section
- * of every case file that holds values, in the format it is read in. A
- * section named with a value format's extension (`.fval`, `.fvj1`, `.json`,
- * `.jsonc`) is read in that format. Any other section (a `values` section, or
- * a `.txt` or `.flan` one) is read in each format in which a command of its
- * case file reads it as values: on stdin (`< <name>`) or by
+ * The diff tool's corpus items from a conformance suite: every file of every
+ * case that holds values, in the format it is read in, whether it is a file
+ * section of the case file or in the case directory (a "section" is either,
+ * here). A section named with a value format's extension (`.fval`, `.fvj1`,
+ * `.json`, `.jsonc`) is read in that format. Any other section (a `values`
+ * section, or a `.txt` or `.flan` one) is read in each format in which a
+ * command of its case file reads it as values: on stdin (`< <name>`) or by
  * `--read-from=<name>`, with that command's `--read-format` (`fval1` when it
  * has none); a command that reads no input (`--no-read`, `--read-value`), one
  * that reads it as a `string`, and one outside the shape `CommandLine`
@@ -65,7 +66,7 @@ export class SuiteCorpus {
   }
 
   /**
-   * Gets, for each file section a case file's commands read as values, the
+   * Gets, for each of a case's files its commands read as values, the
    * formats they read it in.
    *
    * @param {CaseFile} file The case file.

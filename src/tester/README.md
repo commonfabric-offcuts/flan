@@ -23,14 +23,16 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `CaseFile.js`: parser for the case files, runtime-neutral. The one
     parser of that format; every consumer below goes through it. A `values`
     section is decoded through a function the caller supplies
-    (`ValuesDecoder.js` makes one over the library). A parsed file holds its
-    sections as `FileSection`s and `CommandSection`s.
+    (`ValuesDecoder.js` makes one over the library). It also takes the files of
+    the case directory, and `parseAll()` and `parseEach()` group a whole suite's
+    files into cases. A parsed case holds its files, of both kinds, as
+    `FileSection`s, and its commands as `CommandSection`s.
   * `CommandLine.js`: the partial command recognizer for the in-process run,
     reading the one shape of command line that `conformance/README.md`
     documents for it.
   * `InProcessRun.js`: the runner of a recognized command for the in-process
-    run, through the library's `Fvi.run()` with a case file's file sections as
-    its inputs, built over the library the caller has.
+    run, through the library's `Fvi.run()` with a case's files as its inputs,
+    built over the library the caller has.
   * `CaseWriter.js`: writer of case files, for the tools that generate them.
   * `CaseUpdater.js`: rewrites a case file's expectations from the outcomes
     `run-cli.js --update` observes. `Inexpressible.js` is the error it throws
@@ -41,8 +43,9 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     with no file access, and checks that a case stays equivalent; a
     `TidyPlan.js` instance is its plan for one case.
   * `loadFiles.js`: reads every file under the conformance directory from
-    disk (Node), for `CaseFile.parseAll()` to tell the case files from the
-    others.
+    disk (Node), for `CaseFile.parseAll()` to tell the case files, and the files
+    of their case directories, from the others. It reports a file which is not
+    valid UTF-8 by giving `null` as its text.
   * `generate-files.js`: writes those files into a module,
     `conformance/generated/files.js` (build output; `scripts/dev-build` makes
     it), so that unit tests can get at them in the browser.

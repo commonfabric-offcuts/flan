@@ -1,0 +1,6 @@
+(it[@b]
+  .length)
+(it
+  .hash(@fid1)
+  .blob
+  .length)

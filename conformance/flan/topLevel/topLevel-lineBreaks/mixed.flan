@@ -1,0 +1,3 @@
+it.size; it.class.name
+it[@b];
+it[@a]; it[@b].length;

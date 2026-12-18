@@ -1,0 +1,15 @@
+import dataFormats from core:dataFormats
+
+const user = vats.make(
+  dataFormats.flanCode.read(fileSystem.openRead("user.flan"))).init()
+
+while (true) {
+  const ?value = dataFormats.fval1.read(stdin)
+
+  if (!value?) {
+    break
+  }
+
+  dataFormats.fval1.write(stdout, user(value), layout: @compact)
+  stdout.printStr("\n")
+}

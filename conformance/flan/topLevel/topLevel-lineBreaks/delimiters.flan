@@ -1,0 +1,29 @@
+it[
+  @a
+][
+  1
+]
+(
+  it
+    [@b]
+)
+[
+  1,
+  (it
+    .size)
+]
+{
+  n: (it
+    [@b]),
+  m: delete
+}
+#T@1(
+  it
+  .size
+)
+#T@1 [
+  1
+]
+it.hash(
+  @fid1
+).blob.length

@@ -10,19 +10,9 @@
 # several statements on a line.
 #
 
-value.fval:
-{ a: [1, 2], b: "xy" }
---
-
 #
 # One expression per line.
 #
-
-lines.flan:
-it[@a]
-it[@b]
-it.size
---
 
 $ fvi --write-format=compact --load-from=lines.flan < value.fval
 [1,2]
@@ -36,25 +26,12 @@ $ fvi --write-format=compact --load-from=lines.flan < value.fval
 # a getter call here, and no class has it.
 #
 
-newExpressions.flan:
-it[@b]
-["b"]
-it.size
-(1).class.name
-it.size
---
-
 $ fvi --write-format=compact --load-from=newExpressions.flan < value.fval
 "xy"
 ["b"]
 2
 @Int
 2
---
-
-noCall.flan:
-it.hash
-(@fid1)
 --
 
 $ fvi --load-from=noCall.flan < value.fval
@@ -69,15 +46,6 @@ exit 1
 # bracket form, or a method call on each line.
 #
 
-chain.flan:
-(it[@b]
-  .length)
-(it
-  .hash(@fid1)
-  .blob
-  .length)
---
-
 $ fvi --write-format=compact --load-from=chain.flan < value.fval
 2
 32
@@ -88,38 +56,6 @@ $ fvi --write-format=compact --load-from=chain.flan < value.fval
 # key, a parenthesized expression, an array, a record, a part, a pickle's
 # payload, and a method's arguments.
 #
-
-delimiters.flan:
-it[
-  @a
-][
-  1
-]
-(
-  it
-    [@b]
-)
-[
-  1,
-  (it
-    .size)
-]
-{
-  n: (it
-    [@b]),
-  m: delete
-}
-#T@1(
-  it
-  .size
-)
-#T@1 [
-  1
-]
-it.hash(
-  @fid1
-).blob.length
---
 
 $ fvi --write-format=compact --load-from=delimiters.flan < value.fval
 2
@@ -137,20 +73,6 @@ $ fvi --write-format=compact --load-from=delimiters.flan < value.fval
 # expression; the one that ends a `//` comment is.
 #
 
-comments.flan:
-// Leading comment.
-
-it.size // The size.
-
-/* A block
-   comment. */
-it /* spans
-lines */ .class.name
-it[@a] /* one line */ .length
-
-// Trailing comment.
---
-
 $ fvi --write-format=compact --load-from=comments.flan < value.fval
 2
 @Record
@@ -161,12 +83,6 @@ $ fvi --write-format=compact --load-from=comments.flan < value.fval
 # `;` separates expressions that share a line, and may end a line; a single
 # `;` may end the list.
 #
-
-mixed.flan:
-it.size; it.class.name
-it[@b];
-it[@a]; it[@b].length;
---
 
 $ fvi --write-format=compact --load-from=mixed.flan < value.fval
 2
