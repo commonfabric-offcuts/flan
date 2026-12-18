@@ -198,14 +198,14 @@ export class FabricFloat extends BaseFabricValue {
    * anything else, `void`, which is no answer (the coercion goes on to the
    * target's side).
    *
-   * @param {BaseFabricValue} type What to convert to.
+   * @param {BaseFabricValue} cls What to convert to.
    * @returns {?BaseFabricValue} The `int`, or `null` (`void`) for no
    *   answer.
    * @throws {FlanRuntimeError} Thrown if the class is `Int` and this
    *   value is not finite or not integral.
    */
-  ['_model_op as'](type) {
-    if (BaseFabricValue.typeNameOfClassElseNull(type) !== 'int') {
+  ['_model_op as'](cls) {
+    if (BaseFabricValue.typeNameOfClassElseNull(cls) !== 'int') {
       return null;
     }
 

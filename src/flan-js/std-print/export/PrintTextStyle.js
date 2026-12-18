@@ -58,7 +58,7 @@ export class PrintTextStyle {
    *   `printStr()`'s keyword arguments.
    * @returns {?PrintTextStyle} The style, or `null` for plain text.
    * @throws {FlanRuntimeError} Thrown if the record has a key which is
-   *   not an option, or an option of the wrong type.
+   *   not an option, or an option of the wrong class.
    */
   static fromOptions(options, subject) {
     BaseFabricValue.mustBeValue(options);

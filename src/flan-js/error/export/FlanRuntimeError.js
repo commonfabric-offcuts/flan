@@ -1184,7 +1184,7 @@ export class FlanRuntimeError extends FlanError {
 
   /**
    * An option (print, `--tty`, or a keyword argument) whose value is of the
-   * wrong type.
+   * wrong class.
    *
    * @param {string} key The option's key.
    * @param {Array<string>} expectedClassNames The names of the classes the

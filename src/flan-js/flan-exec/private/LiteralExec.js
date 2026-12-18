@@ -19,7 +19,7 @@ export class LiteralExec {
    *
    * @param {BaseFabricValue} value The value.
    * @param {?FlanSpan} span The span to report errors about the value with
-   *   (in the place it stands, such as a method argument of the wrong type):
+   *   (in the place it stands, such as a method argument of the wrong class):
    *   the node's own, with any path it inherits filled in, or `null` if it
    *   has none.
    */

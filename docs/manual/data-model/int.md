@@ -110,7 +110,7 @@ The operators' methods are what the [arithmetic
 operators](../flan/operators.md#arithmetic-operators), the [bitwise
 operators](../flan/operators.md#bitwise-operators), and the [prefix
 operators](../flan/operators.md#prefix-operators) call. The argument of each
-binary one must be an `int`: one of another type is a runtime error
+binary one must be an `int`: one of another class is a runtime error
 (``Cannot multiply a value of class `Int` and one of class `Float`.``), as is a
 result too large for an `int` (see [limits](../limits.md)). The bitwise ones
 read an `int` as an unbounded two's complement, as a JS `bigint` is: a

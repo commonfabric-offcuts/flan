@@ -21,9 +21,9 @@ which gives a string showing a value for debugging, as `inspect` does.
 
 ## The value
 
-`debugger` is a value of type `object`, and has what every object has. Its
-[class](./class.md), which `.class` yields, is `Debugger`, which
-`core:base` holds. Its `iota` is named `debugger`. It is not a function: it
+`debugger` is an [object](./object.md) of the [class](./class.md)
+`Debugger`, which `.class` yields and `core:base` holds, and has what every
+object has. Its `iota` is named `debugger`. It is not a function: it
 has no method `op ()`, so calling it is an error.
 
 It crosses into another [vat](./vats.md#what-crosses) by being made again

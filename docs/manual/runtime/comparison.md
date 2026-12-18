@@ -140,7 +140,7 @@ $ flan --eval 'const mine = intrinsics.iota()
 
 ### The method `op :==:`
 
-Every type has the method `op :==:`, one of the
+Every value has the method `op :==:`, one of the
 [universal methods](../data-model/README.md#universal-methods). It takes one
 argument, and yields whether the receiver and the argument are
 [equal](../data-model/README.md#equality), a `boolean`. An argument of
@@ -307,7 +307,7 @@ const f = fn () => 1
 
 ### The method `op :<=>:`
 
-Every type has the method `op :<=>:`, the trinary compare, one of the
+Every value has the method `op :<=>:`, the trinary compare, one of the
 [universal methods](../data-model/README.md#universal-methods). It takes one
 argument, which must be of the receiver's type, and yields how the receiver
 and the argument stand in the [order](../data-model/README.md#order), as a
@@ -580,7 +580,7 @@ $ flan --eval 'const mine = intrinsics.iota()
 
 ### The methods `op ==` and `op <=>`
 
-Every type has the methods `op ==` and `op <=>`, two of the
+Every value has the methods `op ==` and `op <=>`, two of the
 [universal methods](../data-model/README.md#universal-methods). Each takes
 one argument, which must be of the receiver's type (and of its unit, for a
 `quant`). `op ==` yields a

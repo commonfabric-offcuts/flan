@@ -146,7 +146,7 @@ $ flan --eval 'import { modeOf } from core:tty; [modeOf("#808080"), modeOf("#7f7
 Each function's arguments are checked, and a wrong one is a
 [runtime error](../flan/errors.md#runtime-error-catalog): a palette which is
 not a record, or a depth which is not a symbol, or a color which is neither
-a string nor a record, is the error of an argument of the wrong type; a
+a string nor a record, is the error of an argument of the wrong class; a
 depth which is not one of the three is the error of an argument which is not
 a value the function takes; and a palette record or a color which is not
 well-formed is ``Argument <index> of `<name>()` must be <what>: <problem>``,

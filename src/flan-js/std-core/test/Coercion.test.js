@@ -38,7 +38,7 @@ const thrownBy = (fn) => {
 };
 
 describe('coerce()', () => {
-  test('a value already of the type is itself', () => {
+  test('a value already of the class is itself', () => {
     const array = value('[1, 2]');
 
     expect(Coercion.coerce(array, cls('array'))).toBe(array);

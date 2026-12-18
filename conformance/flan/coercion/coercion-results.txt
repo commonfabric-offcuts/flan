@@ -4,8 +4,8 @@
 # `intrinsics."infix as"(x, C)`, which yields a value already an instance of
 # `C` itself, and otherwise asks the value's method `op as`, then the class's
 # `op as from`. Every value has `op as` and every class `op as from`, each
-# giving `void`, no answer, unless a type or a class a program defines
-# overrides it.
+# giving `void`, no answer, unless a data type's class or a class a program
+# defines overrides it.
 #
 
 $ fvi --no-read --write-format=compact '[5 as Float, 4.0 as Int, -0.0 as Int, 2.5e3 as Int]'
@@ -17,7 +17,7 @@ $ fvi --no-read --write-format=compact '[9007199254740992 as Float, -90071992547
 --
 
 #
-# A value already of the type, or an instance of the class or a subclass of
+# A value already of the class, or an instance of a subclass of
 # it, is itself.
 #
 
@@ -39,7 +39,7 @@ $ fvi --no-read --write-format=compact '[(5 as Float) + 1.0, (4.0 as Int) as Flo
 
 #
 # The methods `op as` of the numbers, called directly: `void`, no answer,
-# for a type they do not convert to.
+# for a class they do not convert to.
 #
 
 $ fvi --no-read --write-format=compact '[(5)."op as"(Float), (5)."op as"(String) ?? @none, (4.0)."op as"(Int)]'

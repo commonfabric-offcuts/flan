@@ -172,7 +172,7 @@ export class Palette {
     BaseFabricValue.mustBeValue(value);
 
     if (value.typeName !== 'record') {
-      throw FlanArgError.mustBe('palette', 'record');
+      throw FlanArgError.mustBeOfClasses('palette', ['Record']);
     }
 
     const entries = new Map();

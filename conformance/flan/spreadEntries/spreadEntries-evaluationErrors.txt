@@ -1,6 +1,6 @@
 #
 # Evaluation errors in spread entries. A spread in an array takes an `array`
-# and one in a record a `record`, and converts a value of another type by
+# and one in a record a `record`, and converts a value of another class by
 # `as` (a `string`, `blob`, or `record` spreads into an array; an array of
 # `{ key, value }` pairs into a record). A value which does not convert is
 # the conversion's runtime error, located at the spread's operand. A

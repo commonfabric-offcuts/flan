@@ -135,7 +135,7 @@ if (<i>test</i>) <i>block</i> else if (<i>test</i>) <i>block</i> ...
 </pre>
 
 It evaluates the test, an expression in parentheses, which must produce a
-`boolean`: if it produces `void`, or a value of another type, that is a
+`boolean`: if it produces `void`, or a value of another class, that is a
 runtime error, located at the test. If the test is `true`, the `if`
 evaluates the first block and produces what it produces; if `false`, the
 `else` block, and produces what that produces, or, with no `else`,

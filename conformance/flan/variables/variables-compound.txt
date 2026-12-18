@@ -110,7 +110,7 @@ $ flan --eval 'let #ident("a b") = 1; #ident("a b") += 41; => #ident("a b")'
 
 #
 # A compound assignment is an operator's call, with the operator's rules:
-# the operands' types are as the operator takes them, and neither may be
+# the operands' classes are as the operator takes them, and neither may be
 # `void`: the variable of a `let ?` must hold a value, and no `?` follows
 # the operator.
 #

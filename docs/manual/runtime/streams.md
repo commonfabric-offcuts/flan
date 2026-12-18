@@ -17,10 +17,9 @@ Hello!
 
 ## The value
 
-An output stream is a value of type `object`, and has what every object
-has. Its [class](./class.md), which `.class` yields, is
-`OutputStream`. What it
-prints goes where the evaluating context says its stream is. In `fvi`,
+An output stream is an [object](./object.md) of the [class](./class.md)
+`OutputStream`, which `.class` yields, and has what every object has. What
+it prints goes where the evaluating context says its stream is. In `fvi`,
 `stdout` and `stderr` are the standard output and standard error of the
 process, whatever [output options](../fvi/README.md#printing) are given. A
 program embedding the library gives a vat its streams when it makes the vat;
@@ -133,15 +132,15 @@ $ flan --eval 'stdout.printStr("x", color: @ansi16, style: { bold: true })'
 program:1:1-59: Method `.printStr()` takes no keyword argument `color`.
 ```
 
-A keyword other than `style`, a value of the wrong type, or a record which
+A keyword other than `style`, a value of the wrong class, or a record which
 is not a well-formed style record is a
 [runtime error](../flan/errors.md#runtime-error-catalog), and nothing of the
 string is printed.
 
 ## Input streams
 
-An input stream is a value of type `object`, and has what every object has.
-Its [class](./class.md) is `InputStream`. It reads bytes from
+An input stream is an [object](./object.md) of the [class](./class.md)
+`InputStream`, and has what every object has. It reads bytes from
 where the evaluating context says its input is, each read waiting until the
 bytes are there or the input has ended. In `flan` and `fvi`, `stdin` is the
 standard input of the process, which the tool shares with the program where

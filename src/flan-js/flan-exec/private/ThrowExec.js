@@ -100,7 +100,7 @@ export class ThrowExec {
         Evaluation.valueOf(keywords, frame, ThrowExec.#KEYWORDS_USE);
 
       if (!(record instanceof FabricRecord)) {
-        throw FlanArgError.mustBe('keywords', 'record');
+        throw FlanArgError.mustBeOfClasses('keywords', ['Record']);
       }
 
       for (const [key, kwValue] of record.entries()) {

@@ -9,7 +9,7 @@ value.fval:
 --
 
 prog.flan:
-// The type of each value, then the arguments.
+// The class of each value, then the arguments.
 
 
 it.class.name

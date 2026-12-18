@@ -1,5 +1,5 @@
 #
-# Runtime errors with arguments and keys. A key of the wrong type is the error
+# Runtime errors with arguments and keys. A key of the wrong class is the error
 # of the method `op []`, the same for a literal key and a computed one. An
 # error in an argument names the argument, as an error in a computed value names
 # its
@@ -13,7 +13,7 @@ value.fval:
 --
 
 #
-# Keys of the wrong type, literal and computed.
+# Keys of the wrong class, literal and computed.
 #
 
 $ fvi 'it[@items][1.5]' < value.fval
@@ -131,7 +131,7 @@ exit 1
 
 #
 # Order: the receiver, then the arguments left to right, then
-# the call. A method or bracket form the type does not have, and a wrong
+# the call. A method or bracket form the class does not have, and a wrong
 # argument count, are found after the arguments are evaluated.
 #
 
@@ -200,7 +200,7 @@ exit 1
 
 #
 # Argument spreads: the arguments together, made into one array, must be an
-# `array` with no hole (a spread of another type converts by `as`, so a
+# `array` with no hole (a spread of another class converts by `as`, so a
 # record spreads as its `{ key, value }` pairs; an argument is a value, and a
 # hole is never made one; the hole named is the first among all the
 # arguments, even in a long run),

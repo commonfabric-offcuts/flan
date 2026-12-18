@@ -285,7 +285,7 @@ Each type's page has the same five sections, in the same order:
   [output forms](../formats/fval1/README.md#output-forms).
 * **Flan syntax**: what [Flan](../flan/README.md) adds to the type's FVAL1
   syntax.
-* **Methods**: the methods the type has, besides the
+* **Methods**: the methods of the type's class, besides the
   [universal methods](#universal-methods).
 
 ## Common definitions
@@ -444,7 +444,7 @@ alone, and treats a tag that departs from a convention like any other.
 ## Methods
 
 [Flan](../flan/README.md) works with a value by calling a **method** of the
-value's type, written after an expression and applying to its value: a
+value's [class](../runtime/class.md), written after an expression and applying to its value: a
 method call (`.name(arguments)`), or one of the forms that stand for one, a
 getter call (`.name`), the bracket form (`[key]`), or a call
 (`(arguments)`); written before it, a prefix operator (`!a`, `~a`, `+a`,
@@ -459,8 +459,8 @@ operator (`!a` calls `op !`), and an arithmetic or bitwise operator the
 first operand's method of the same name (`a + b` calls `op +`), as Flan's
 [desugaring](../flan/desugaring.md) states.
 
-Each type's page lists the methods its type has, each in the form a program
-writes, and a method the type does not have is a runtime error. Each method
+Each type's page lists the methods of its class, each in the form a program
+writes, and a method the class does not have is a runtime error. Each method
 entry gives the method's signature in the manual's type notation, with an
 operator's or a bracket form's method headed by its name in words and called
 by its method name, as `."op []"(index :: Int)`.
@@ -492,7 +492,7 @@ What the bracket form `[key]` calls: an element or property by key or index,
 a record's by its key, a `symbol` (or a `string` naming it), and an array's,
 a string's, or a `blob`'s by a zero-based index, an `int`. Where the key or
 index does not exist, it [produces `void`](../flan/evaluation.md#producing-void), so that `it[k] ?? d` gives a default; a key of
-the wrong type is an error.
+the wrong class is an error.
 
 #### `.length`
 
@@ -640,7 +640,7 @@ itself. Written with no start (`[..end]`), a slice starts at `0`.
 
 ### Universal methods
 
-Every type has these eight. The methods `op ==` and `op <=>` of an array, a
+Every value has these eight. The methods `op ==` and `op <=>` of an array, a
 record, a pickle, or a message compare each pair of parts as the methods
 `op :==:` and `op :<=>:` do; those of a `quant` compare its value by the
 value's own method of the same name.
@@ -676,8 +676,8 @@ the object, so it may be asked of one which is not ready.
 ```
 
 The value's hash under the named algorithm (`.hash(@fid1)`), a `hash` value
-whose tag is that symbol. Any other name, or an argument of another type (a
-string included), is an error. The [hashing](./hashing.md) page specifies
+whose tag is that symbol. Any other name, or an argument of another class
+(a string included), is an error. The [hashing](./hashing.md) page specifies
 `.hash()` and how each algorithm hashes each type.
 
 #### Data-model equality operator `x :==: y`
@@ -745,15 +745,16 @@ The value's side of the
 [coercion operator](../flan/operators.md#the-coercion-operator-as) `as`
 (<code><i>value</i> as <i>class</i></code>): the value converted to the
 class, or `void`, which is no answer. Every value has the method, and by
-default it gives no answer; a type with conversions (`int`, `float`,
-`string`, `blob`, `array`, and `record`) has its own, listed on its page,
-and a [class a program defines](../flan/classes.md#getters-and-operators)
-may define its objects' own.
+default it gives no answer; the class of a type with conversions (`int`,
+`float`, `string`, `blob`, `array`, and `record`) has its own, listed on
+the type's page, and a [class a program
+defines](../flan/classes.md#getters-and-operators) may define its objects'
+own.
 
 ### Methods of each type
 
 Each type's page lists all of its methods, under "Methods", along with the
-universal methods, which every type has: [`array`](array.md#methods),
+universal methods, which every value has: [`array`](array.md#methods),
 [`blob`](blob.md#methods), [`boolean`](boolean.md#methods),
 [`float`](float.md#methods), [`hash`](hash.md#methods),
 [`pickle`](pickle.md#methods), [`int`](int.md#methods),

@@ -589,8 +589,8 @@ passing `it`, which is why the examples above simply echo their input back in
 canonical form. Flan itself (variables, literals, getter calls, method calls,
 bracket forms, and calls, and what each yields) is specified in the
 [Flan](../flan/README.md) page, and each type's page in the
-[data model](../data-model/README.md) chapter lists the methods that type
-has.
+[data model](../data-model/README.md) chapter lists the methods of that
+type's class.
 
 For each value read, every expression of the list is evaluated in order and
 each result is written, so the output is grouped by value. That holds for an
@@ -612,8 +612,8 @@ program which begins with `-` follows `--` (see the
 [synopsis](#synopsis)); one which begins otherwise, such as `(-42).class`,
 needs none.
 
-An expression that fails on a value (a key of the wrong type, a `void` where a
-value is required, a getter the value's type doesn't have) is an error for that
+An expression that fails on a value (a key of the wrong class, a `void` where a
+value is required, a getter the value's class doesn't have) is an error for that
 value, and processing stops there: with a list, the results of the statements
 before it in the list are written, and nothing after. A program that does not parse, in any
 of its statements, is a usage error, found before any input is read.

@@ -3,7 +3,7 @@
 # which is an instance of the class (its own class, or a class it is under)
 # is itself, a data value as much as an object. A data type's class stands
 # for its type, so a class target converts between the data types as the
-# types' `op as` methods do: `1 as Float` is `1.0`.
+# `op as` methods of their classes do: `1 as Float` is `1.0`.
 #
 
 #

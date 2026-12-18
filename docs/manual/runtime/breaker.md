@@ -12,8 +12,8 @@ too, which `break`, `continue`, and `return` call.
 
 ## The value
 
-A breaker is a value of type `object`, and has what every object has. Its
-[class](./class.md), which `.class` yields, is `Breaker`. Each `block`
+A breaker is an [object](./object.md) of the [class](./class.md)
+`Breaker`, which `.class` yields, and has what every object has. Each `block`
 evaluated makes a new one, which takes the next `iota` sequence number of
 its [vat](./README.md#vats), as any object a program makes does. An
 implementation need not make a breaker which nothing can observe (one whose
@@ -62,7 +62,7 @@ the context ends with an exit status:
 
 * `.break(status? :: Int) :: void` -- Ends the program, with the status, from 0
   to 255, or 0 if none is given. A status of another
-  type, or outside that range, is a
+  class, or outside that range, is a
   [runtime error](../flan/errors.md#runtime-error-catalog), located at the
   argument, and ends nothing.
 

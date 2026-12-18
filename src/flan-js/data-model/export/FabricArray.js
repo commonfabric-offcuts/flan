@@ -810,14 +810,14 @@ export class FabricArray extends BaseFabricValue {
    * These are exact: an element which does not fit, including a hole, is an
    * error. Any other target is no answer.
    *
-   * @param {BaseFabricValue} type The target.
+   * @param {BaseFabricValue} cls The target.
    * @returns {?BaseFabricValue} The converted value, or `null` (`void`) for
    *   no answer.
    * @throws {FlanRuntimeError} Thrown if the target is one of those
    *   three but an element does not fit it.
    */
-  ['_model_op as'](type) {
-    switch (BaseFabricValue.typeNameOfClassElseNull(type)) {
+  ['_model_op as'](cls) {
+    switch (BaseFabricValue.typeNameOfClassElseNull(cls)) {
       case 'blob':   return this.#asBlob();
       case 'record': return this.#asRecord();
       case 'string': return this.#asString();

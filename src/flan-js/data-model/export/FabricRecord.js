@@ -275,11 +275,11 @@ export class FabricRecord extends BaseFabricValue {
    * properties, in key order, each a record `{ key: <symbol>, value: <value>
    * }`. Any other target is no answer.
    *
-   * @param {BaseFabricValue} type The target.
+   * @param {BaseFabricValue} cls The target.
    * @returns {?FabricArray} The array, or `null` (`void`) for no answer.
    */
-  ['_model_op as'](type) {
-    if (BaseFabricValue.typeNameOfClassElseNull(type) !== 'array') {
+  ['_model_op as'](cls) {
+    if (BaseFabricValue.typeNameOfClassElseNull(cls) !== 'array') {
       return null;
     }
 
