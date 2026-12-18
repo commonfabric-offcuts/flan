@@ -1,0 +1,56 @@
+#!/bin/bash
+#
+# Puts each conformance case's files where the suite's placement rule has
+# them. See `docs/development/building.md`.
+#
+#     scripts/dev-tidy-conformance [--check] [--only=<text>]
+#
+# Moves files between each hand-written case file under `conformance/` and the
+# case directory beside it, as "Placement" in `conformance/README.md` says,
+# with `src/tester/conformance/tidy-cases.js`, against a fresh `--js` build.
+# Each case keeps the same files, byte for byte, and the same commands and
+# expectations. If any case has a problem, reports it and changes nothing.
+# Review the result with `git diff`. A second run changes nothing.
+#
+# `--check` changes nothing, and instead reports each case which a run
+# without it would change, and exits nonzero if there is one. `--only`
+# restricts the run to case files whose path contains the text.
+#
+# Reaches no network: the build checks its own dependencies.
+#
+# Runs with networking denied; `--unrestricted` opts out (see "No networking"
+# in `docs/development/building.md`).
+
+. "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
+
+
+#
+# Argument parsing
+#
+
+tidyArgs=()
+
+for arg in "$@"; do
+    case "${arg}" in
+        --check|--only=*) tidyArgs+=("${arg}") ;;
+        --help|-h)
+            sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: ${arg}" 1>&2
+            exit 2
+            ;;
+    esac
+done
+
+
+#
+# Main script
+#
+
+"${projectDir}/scripts/dev-build" --js || exit "$?"
+
+echo '=== Tidying conformance cases'
+node "${outDir}/tester/conformance/tidy-cases.js" "${tidyArgs[@]}" \
+    "${projectDir}/conformance"

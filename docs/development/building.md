@@ -1135,6 +1135,37 @@ them in-process, without going through its CLI: the in-process run
 recognizes the one shape of command line `conformance/README.md` documents
 for it, runs it through the library's `Fvi.run()`, and skips any other.
 
+### Tidying the cases' files
+
+<pre>
+scripts/dev-tidy-conformance [--check] [--only=<i>text</i>]
+</pre>
+
+Puts each case's files where the suite's placement rule has them, in the case
+directory beside the case file or inline in it; `conformance/README.md` states
+the rule. So a new case can be written with all its files inline, and then
+tidied. Where the rule leaves a choice, in a case whose files are each a single
+line, the script keeps them inline, and moves them there from a case directory.
+It leaves the generated cases under `conformance/labs/` alone. A second run
+changes nothing.
+
+A file that moves keeps its name and its exact bytes. In the case file, only
+the moved sections and the blank lines next to them change: comments stay where
+they are, so check that one which introduced a moved file still reads well. A
+file which moves inline goes after the header comment.
+
+Before it writes anything, the script parses each case as it would become, and
+checks that its files, commands, and expectations are the same. If any case has
+a problem, the script reports it, changes nothing, and exits nonzero. Besides a
+malformed case, a problem is a section that must move when its name is not one
+that a file in a case directory may have, or when a file there has that name
+already.
+
+`--check` changes nothing, and instead reports each case which the script would
+change, exiting nonzero if there is one. <code>--only=<i>text</i></code>
+restricts the run to case files whose path contains the text. Review a run with
+`git diff`.
+
 ### Syncing the labs fixtures
 
 <pre>

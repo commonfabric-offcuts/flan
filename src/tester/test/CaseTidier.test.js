@@ -1,0 +1,369 @@
+import { CaseFile } from 'flan-tester/conformance/CaseFile.js';
+import { CaseTidier } from 'flan-tester/conformance/CaseTidier.js';
+
+const encoder = new TextEncoder();
+const values  = (t) => encoder.encode(`<${t.trim()}>`);
+
+/** The path of the case that most tests tidy. */
+const PATH = 'a/a-1.txt';
+
+/**
+ * Makes a text of the given lines, each ended by a newline.
+ *
+ * @param {...string} lines The lines.
+ * @returns {string} The text.
+ */
+function text(...lines) {
+  return lines.map((line) => `${line}\n`).join('');
+}
+
+/**
+ * Plans for one case, at {@link PATH}.
+ *
+ * @param {string} caseText The case file's text.
+ * @param {object} [external] The case directory's files, as texts by name.
+ * @returns {object} The `TidyPlan`.
+ */
+function planFor(caseText, external = {}) {
+  const directoryFiles = Object.entries(external)
+    .map(([name, t]) => ({ path: `a/a-1/${name}`, text: t }));
+  const plans          = CaseTidier.planAll(
+    [{ path: PATH, text: caseText }, ...directoryFiles], values);
+
+  expect(plans).toHaveLength(1);
+
+  return plans[0];
+}
+
+/**
+ * Checks that a plan has no problem, and that tidying what it makes moves
+ * nothing.
+ *
+ * @param {object} plan The `TidyPlan`.
+ */
+function expectSettled(plan) {
+  expect(plan.problem).toBeNull();
+
+  const again = CaseTidier.planAll(
+    [{ path: plan.path, text: plan.text }, ...plan.directoryFiles], values);
+
+  expect(again).toHaveLength(1);
+  expect(again[0].problem).toBeNull();
+  expect(again[0].moves).toBe(false);
+  expect(again[0].text).toBe(plan.text);
+  expect(again[0].filesToWrite).toEqual([]);
+  expect(again[0].pathsToRemove).toEqual([]);
+}
+
+describe('planAll()', () => {
+  describe('which files move out', () => {
+    test('moves every plain section of a case with a multi-line one', () => {
+      const plan = planFor(text(
+        '# Header.',
+        '',
+        'one.fval:',
+        '1',
+        '--',
+        '',
+        'two.fval:',
+        '[',
+        '  1',
+        ']',
+        '--',
+        '',
+        '$ fvi < one.fval',
+        '1',
+        '--'));
+
+      expect(plan.movedOut).toEqual(['one.fval', 'two.fval']);
+      expect(plan.movedIn).toEqual([]);
+      expect(plan.filesToWrite).toEqual([
+        { path: 'a/a-1/one.fval', text: '1\n' },
+        { path: 'a/a-1/two.fval', text: '[\n  1\n]\n' },
+        {
+          path: PATH,
+          text: text('# Header.', '', '$ fvi < one.fval', '1', '--')
+        }
+      ]);
+      expect(plan.pathsToRemove).toEqual([]);
+      expectSettled(plan);
+    });
+
+    test('leaves a case whose files are all one line alone', () => {
+      const source = text(
+        'one.fval:', '1', '--', '', 'two.fval:', '2', '--', '', '$ x', '--');
+      const plan   = planFor(source);
+
+      expect(plan.moves).toBe(false);
+      expect(plan.text).toBe(source);
+      expectSettled(plan);
+    });
+
+    test('leaves a case with no files alone', () => {
+      const plan = planFor(text('$ fvi 1', '1', '--'));
+
+      expect(plan.moves).toBe(false);
+      expectSettled(plan);
+    });
+
+    test.each`
+      what                     | section
+      ${'no final newline'}    | ${['[', '1', '-- no-newline']}
+      ${'nothing'}             | ${['--']}
+      ${'a first blank line'}  | ${['', '1', '--']}
+      ${'a last blank line'}   | ${['1', '', '--']}
+      ${'a tab'}               | ${['[', '\t1', ']', '--']}
+      ${'trailing whitespace'} | ${['[ ', '1]', '--']}
+      ${'a control character'} | ${['[', '\x01', ']', '--']}
+    `('leaves a text with $what inline', ({ section }) => {
+      const fragile = ['fragile.fval:', ...section];
+      const alone   = planFor(text(...fragile, '', '$ x', '--'));
+      const beside  = planFor(text(
+        ...fragile, '', 'plain.fval:', '1', '2', '--', '', '$ x', '--'));
+
+      expect(alone.moves).toBe(false);
+      expectSettled(alone);
+      expect(beside.movedOut).toEqual(['plain.fval']);
+      expect(beside.text).toBe(text(...fragile, '', '$ x', '--'));
+      expectSettled(beside);
+    });
+
+    test('does not count a fragile multi-line text against one-line files', () => {
+      const plan = planFor(text(
+        'bad.fval:', '[', '1', '-- no-newline', '',
+        'one.fval:', '1', '--', '', '$ x', '--'));
+
+      expect(plan.moves).toBe(false);
+      expectSettled(plan);
+    });
+
+    test('leaves a `values` section inline', () => {
+      const bytes = ['b.txt: values', '"x"', '"y"', '--'];
+      const alone = planFor(text(...bytes, '', '$ x', '--'));
+      const both  = planFor(text(
+        ...bytes, '', 'p.flan:', '1', '2', '--', '', '$ x', '--'));
+
+      expect(alone.moves).toBe(false);
+      expect(both.movedOut).toEqual(['p.flan']);
+      expect(both.text).toBe(text(...bytes, '', '$ x', '--'));
+      expectSettled(both);
+    });
+
+    test('moves a one-line section to join a multi-line file outside', () => {
+      const plan = planFor(
+        text('one.fval:', '1', '--', '', '$ x', '--'),
+        { 'two.fval': '1\n2\n' });
+
+      expect(plan.movedOut).toEqual(['one.fval']);
+      expect(plan.filesToWrite.map((f) => f.path))
+        .toEqual(['a/a-1/one.fval', PATH]);
+      expectSettled(plan);
+    });
+
+    test('keeps the reference of a command to a section which moves', () => {
+      const plan  = planFor(text(
+        'in.fval:', '[', '  1', ']', '--', '',
+        '$ fvi < in.fval', '-- < in.fval'));
+      const after =
+        CaseFile.parse(PATH, plan.text, values, [...plan.directoryFiles]);
+
+      expect(plan.text).toBe(text('$ fvi < in.fval', '-- < in.fval'));
+      expect(after.commands[0].stdoutReference).toBe('in.fval');
+      expect(new TextDecoder().decode(after.commands[0].stdout))
+        .toBe('[\n  1\n]\n');
+      expectSettled(plan);
+    });
+  });
+
+  describe('what is left around a cut', () => {
+    const FILE    = ['f.fval:', '1', '2', '--'];
+    const OTHER   = ['g.fval:', '3', '4', '--'];
+    const COMMAND = ['$ x', '--'];
+
+    test.each`
+      where                                    | before                                                    | after
+      ${'the start of the file'}               | ${[...FILE, '', ...COMMAND]}                              | ${COMMAND}
+      ${'the start, after blank lines'}        | ${['', '', ...FILE, '', ...COMMAND]}                      | ${COMMAND}
+      ${'the end of the file'}                 | ${[...COMMAND, '', ...FILE]}                              | ${COMMAND}
+      ${'the end, before blank lines'}         | ${[...COMMAND, '', ...FILE, '', '']}                      | ${COMMAND}
+      ${'a command and a command'}             | ${[...COMMAND, '', ...FILE, '', ...COMMAND]}              | ${[...COMMAND, '', ...COMMAND]}
+      ${'neighbors with no blank lines'}       | ${[...COMMAND, ...FILE, ...COMMAND]}                      | ${[...COMMAND, ...COMMAND]}
+      ${'more blank lines before'}             | ${[...COMMAND, '', '', ...FILE, '', ...COMMAND]}          | ${[...COMMAND, '', '', ...COMMAND]}
+      ${'more blank lines after'}              | ${[...COMMAND, '', ...FILE, '', '', ...COMMAND]}          | ${[...COMMAND, '', '', ...COMMAND]}
+      ${'a comment just above'}                | ${['# C.', ...FILE, '', ...COMMAND]}                      | ${['# C.', '', ...COMMAND]}
+      ${'a comment above and one below'}       | ${['# C.', '', ...FILE, '', '# D.', ...COMMAND]}          | ${['# C.', '', '# D.', ...COMMAND]}
+      ${'adjacent sections'}                   | ${['# C.', '', ...FILE, '', ...OTHER, '', ...COMMAND]}    | ${['# C.', '', ...COMMAND]}
+      ${'adjacent sections, no blank lines'}   | ${['# C.', '', ...FILE, ...OTHER, '', ...COMMAND]}        | ${['# C.', '', ...COMMAND]}
+      ${'sections with a comment in between'}  | ${[...FILE, '', '# C.', '', ...OTHER, '', ...COMMAND]}    | ${['# C.', '', ...COMMAND]}
+      ${'blank lines which are not next to it'} | ${[...FILE, '', ...COMMAND, '', '', '', '# C.']}         | ${[...COMMAND, '', '', '', '# C.']}
+    `('is right for $where', ({ before, after }) => {
+      const plan = planFor(text(...before));
+
+      expect(plan.text).toBe(text(...after));
+      expectSettled(plan);
+    });
+
+    test('keeps a missing newline at the end of the file', () => {
+      const plan = planFor(text(...FILE, '', ...COMMAND).slice(0, -1));
+
+      expect(plan.text).toBe('$ x\n--');
+      expectSettled(plan);
+    });
+
+    test('takes nothing for a section inside another block', () => {
+      const command = ['$ x', 'f.fval:', '1', '2', '--'];
+      const plan    = planFor(text(...FILE, '', ...command));
+
+      expect(plan.text).toBe(text(...command));
+      expectSettled(plan);
+    });
+  });
+
+  describe('which files move in', () => {
+    test('moves all-one-line files in, after the header comment', () => {
+      const plan = planFor(
+        text('#', '# Header.', '#', '', '$ fvi < a.fval', '-- < b.fval'),
+        { 'a.fval': '1\n', 'b.fval': '2\n' });
+
+      expect(plan.movedIn).toEqual(['a.fval', 'b.fval']);
+      expect(plan.movedOut).toEqual([]);
+      expect(plan.directoryFiles).toEqual([]);
+      expect(plan.pathsToRemove).toEqual(['a/a-1/a.fval', 'a/a-1/b.fval']);
+      expect(plan.filesToWrite).toEqual([{
+        path: PATH,
+        text: text(
+          '#', '# Header.', '#', '',
+          'a.fval:', '1', '--', '',
+          'b.fval:', '2', '--', '',
+          '$ fvi < a.fval', '-- < b.fval')
+      }]);
+      expectSettled(plan);
+    });
+
+    test('moves files in at the top of a file with no header comment', () => {
+      const plan = planFor(text('$ x', '--'), { 'a.fval': '1\n' });
+
+      expect(plan.text).toBe(text('a.fval:', '1', '--', '', '$ x', '--'));
+      expectSettled(plan);
+    });
+
+    test('leaves a case with a multi-line file outside alone', () => {
+      const plan =
+        planFor(text('$ x', '--'), { 'a.fval': '1\n', 'b.fval': '1\n2\n' });
+
+      expect(plan.moves).toBe(false);
+      expectSettled(plan);
+    });
+
+    test('leaves a line which would end a section outside', () => {
+      const plan = planFor(text('$ x', '--'), { 'a.txt': '--\n' });
+
+      expect(plan.moves).toBe(false);
+      expectSettled(plan);
+    });
+  });
+
+  describe('problems', () => {
+    const BODY = ['1', '2', '--', '', '$ x', '--'];
+
+    test.each`
+      what                             | name           | external
+      ${'a name with no suffix'}       | ${'program'}   | ${{}}
+      ${'a name with a directory'}     | ${'d/p.flan'}  | ${{}}
+      ${'a `README.md`'}               | ${'README.md'} | ${{}}
+      ${'a name already outside'}      | ${'p.flan'}    | ${{ 'p.flan': '1\n2\n' }}
+      ${'a name outside but for case'} | ${'P.flan'}    | ${{ 'p.flan': '1\n2\n' }}
+    `('reports $what, and moves nothing', ({ name, external }) => {
+      const plan = planFor(text(`${name}:`, ...BODY), external);
+
+      expect(plan.problem).toContain(PATH);
+      expect(plan.problem).toContain(name);
+      expect(plan.moves).toBe(false);
+      expect(plan.filesToWrite).toEqual([]);
+      expect(plan.pathsToRemove).toEqual([]);
+    });
+
+    test('reports two sections whose names differ only in case', () => {
+      const plan = planFor(
+        text('p.flan:', '1', '2', '--', 'P.flan:', ...BODY));
+
+      expect(plan.problem).toContain('`P.flan`');
+      expect(plan.problem).toContain('`p.flan`');
+    });
+
+    test('allows a name that a directory may not have on what stays', () => {
+      const plan = planFor(text('program:', '1', '--', '', '$ x', '--'));
+
+      expect(plan.problem).toBeNull();
+      expect(plan.moves).toBe(false);
+    });
+
+    test('reports a malformed case, and still plans for the others', () => {
+      const plans = CaseTidier.planAll([
+        { path: 'a/a-1.txt', text: 'what?\n' },
+        { path: 'a/a-2.txt', text: text('f.fval:', ...BODY) }
+      ], values);
+
+      expect(plans.map((p) => p.path)).toEqual(['a/a-1.txt', 'a/a-2.txt']);
+      expect(plans[0].problem).toContain('a/a-1.txt:1');
+      expect(plans[1].movedOut).toEqual(['f.fval']);
+    });
+  });
+
+  describe('which cases it plans for', () => {
+    const source = text('f.fval:', '1', '2', '--', '', '$ x', '--');
+
+    test('leaves out the cases under `labs/`', () => {
+      const plans = CaseTidier.planAll([
+        { path: 'labs/a/a-1.txt', text: source },
+        { path: 'x/labs/labs-1.txt', text: source }
+      ], values);
+
+      expect(plans.map((p) => p.path)).toEqual(['x/labs/labs-1.txt']);
+    });
+
+    test('restricts them to paths which contain the given text', () => {
+      const plans = CaseTidier.planAll([
+        { path: 'a/a-1.txt', text: source },
+        { path: 'b/b-1.txt', text: source }
+      ], values, 'b/');
+
+      expect(plans.map((p) => p.path)).toEqual(['b/b-1.txt']);
+    });
+  });
+});
+
+describe('differenceBetween()', () => {
+  const BASE = ['f.txt:', 'x', '--', '$ a', 'out', '--', 'exit 1'];
+
+  const parse = (lines) => CaseFile.parse(PATH, text(...lines), values);
+
+  test('finds none between forms which differ in layout', () => {
+    const other = ['# C.', '', ...BASE.slice(0, 3), '', ...BASE.slice(3)];
+
+    expect(CaseTidier.differenceBetween(parse(BASE), parse(other))).toBeNull();
+  });
+
+  test.each`
+    what                      | lines
+    ${'a file name'}          | ${['g.txt:', ...BASE.slice(1)]}
+    ${'a file more'}          | ${['g.txt:', '--', ...BASE]}
+    ${'a file less'}          | ${BASE.slice(3)}
+    ${'a file\'s bytes'}      | ${['f.txt:', 'y', ...BASE.slice(2)]}
+    ${'a command more'}       | ${[...BASE, '$ b', '--']}
+    ${'a command\'s text'}    | ${[...BASE.slice(0, 3), '$ b', ...BASE.slice(4)]}
+    ${'a command\'s stdout'}  | ${[...BASE.slice(0, 4), 'x', '--', 'exit 1']}
+    ${'a command\'s stderr'}  | ${[...BASE.slice(0, 6), 'stderr:', 'x', '--', 'exit 1']}
+    ${'a command\'s status'}  | ${BASE.slice(0, 6)}
+  `('finds a difference in $what', ({ lines }) => {
+    expect(CaseTidier.differenceBetween(parse(BASE), parse(lines)))
+      .not.toBeNull();
+  });
+
+  test('finds a difference in whether stdout is a reference', () => {
+    const literal   = parse(['f.txt:', 'x', '--', '$ a', 'x', '--']);
+    const reference = parse(['f.txt:', 'x', '--', '$ a', '-- < f.txt']);
+
+    expect(CaseTidier.differenceBetween(literal, reference)).not.toBeNull();
+  });
+});
