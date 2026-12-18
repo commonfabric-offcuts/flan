@@ -12,7 +12,7 @@
 #
 
 $ fvi --no-read --write-format=compact \
-  '[intrinsics.class.name, intrinsics.iota.name, intrinsics.iota.sequence < 0]'
+  '[intrinsics.class.name, intrinsics.iota.name, intrinsics.iota :<: intrinsics.iota()]'
 [@Intrinsics,"intrinsics",true]
 --
 

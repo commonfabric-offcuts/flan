@@ -33,7 +33,7 @@ An uncaught error is reported, by `fvi` and `flan`, as <code><i>location</i>:
 
 `core:errors` is a [`record`](../data-model/record.md), the same in every
 vat, whose values are [functions](./function.md), built-in objects shared by
-every vat: `messageOf` (sequence number `-23`) and `locationOf` (`-24`).
+every vat: `messageOf` and `locationOf`.
 
 The errors catalog, the one place each system problem's message is worded,
 is the [errors page](../flan/errors.md#runtime-errors): each converted

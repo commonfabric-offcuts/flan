@@ -82,7 +82,7 @@ describe('FabricInputStream', () => {
     expect(stream.iota).toBe(iota);
     expect(FabricInputStream.CLASS_NAME).toBe('InputStream');
     expect(stream['_model_get class']()).toBe(FabricInputStream.CLASS);
-    expect(FabricInputStream.CLASS.iota.sequence).toBe(-10n);
+    expect(FabricInputStream.CLASS.iota.sequence).toBeLessThan(0n);
     expect(Object.isFrozen(stream)).toBe(true);
     expect(stream.equals(stream)).toBe(true);
     expect(stream.equals(streamOver([]))).toBe(false);

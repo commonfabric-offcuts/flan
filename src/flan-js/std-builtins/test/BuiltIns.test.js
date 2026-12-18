@@ -40,17 +40,15 @@ const newVat = () =>
   new Vat(StandardImports.of({ stdout: QUIET_SINK, stderr: QUIET_SINK }));
 
 describe('BuiltIns', () => {
-  test('every built-in object\'s number is its own, and negative', () => {
-    // Make every built-in object and class there is, and every built-in
-    // class's metaclass: each `iota` of one is made by
-    // `IotaFactory.builtIn()`, which refuses a number of two of them, and one
-    // which is not negative.
-    BuiltIns.makeHostObjects({
+  test('every built-in class, metaclass, and shared function has a distinct negative number', () => {
+    const host = BuiltIns.makeHostObjects({
       stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE,
       debugger: true
     });
-    BuiltIns.makeVatObjects(new IotaFactory(), NO_FILES, VatMaker.STANDARD);
-    FabricBreaker.makeVatExit();
+    const ofVat = BuiltIns.makeVatObjects(
+      new IotaFactory(), NO_FILES, VatMaker.STANDARD);
+    const exit  = FabricBreaker.makeVatExit();
+
     expect(FabricTty.RECORD.size).toBeGreaterThan(0);
     expect(FabricErrors.RECORD.size).toBeGreaterThan(0);
     expect(FabricGuards.RECORD.size).toBeGreaterThan(0);
@@ -65,29 +63,40 @@ describe('BuiltIns', () => {
       FabricVat.CLASS, FabricVats.CLASS, FabricForwarder.CLASS,
       FabricDebugger.CLASS, FabricDebuggerFormat.CLASS
     ];
+    const sharedFunctions = [
+      FabricTty.RECORD.getElseNull('modeOf'),
+      ...FabricErrors.RECORD.values(),
+      ...FabricGuards.RECORD.values()
+    ];
+    const sharedSeqs = [
+      ...classes.flatMap(
+        (cls) => [cls.iota.sequence, cls.metaclass.iota.sequence]),
+      ...sharedFunctions.map(
+        (fn) => /** @type {FabricObject} */ (fn).iota.sequence)
+    ];
 
-    for (const cls of classes) {
-      expect(cls.metaclass.iota.sequence).toBeLessThan(0n);
+    for (const seq of sharedSeqs) {
+      expect(seq).toBeLessThan(0n);
     }
 
-    const numbers = [...IotaFactory.builtIns.keys()];
+    expect(new Set(sharedSeqs).size).toBe(sharedSeqs.length);
 
-    for (const n of numbers) {
-      expect(n).toBeLessThan(0n);
-    }
+    const dbg = /** @type {FabricDebugger} */ (host.get('debugger'));
+    const allSeqs = [
+      ...sharedSeqs,
+      ...[...host.values()].map(
+        (v) => /** @type {FabricObject} */ (v).iota.sequence),
+      dbg.format.iota.sequence,
+      ...[...ofVat.values()].map(
+        (v) => /** @type {FabricObject} */ (v).iota.sequence),
+      exit.iota.sequence,
+      FabricIntrinsics.INSTANCE.iota.sequence
+    ];
 
-    // As the implementation notes number them: `-1` down to `-88`, but for
-    // `-1`, `-16`, `-20`, and `-21`, which are no longer used. (Other tests
-    // in the same run may make classes of their own, with numbers of their
-    // own.)
-    const unused = [-1n, -16n, -20n, -21n];
-
-    for (let n = -1n; n >= -88n; n--) {
-      expect(numbers.includes(n)).toBe(!unused.includes(n));
-    }
+    expect(new Set(allSeqs).size).toBe(allSeqs.length);
   });
 
-  test('`NAMES` lists the built-in objects in the order of their sequence numbers', () => {
+  test('`NAMES` lists the built-in grant objects', () => {
     expect(BuiltIns.NAMES).toStrictEqual([
       'stdout', 'stderr', 'stdin', 'fileSystem', 'terminal', 'vats',
       'debugger'
@@ -100,14 +109,12 @@ describe('BuiltIns', () => {
     expect(Object.isFrozen(BuiltIns.VAT_NAMES)).toBe(true);
   });
 
-  test('the two kinds together make each built-in object, numbered in order', () => {
+  test('the two kinds together make each built-in object, with its name and a distinct number', () => {
     const host     = BuiltIns.makeHostObjects(
       { stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE });
     const ofVat    = BuiltIns.makeVatObjects(new IotaFactory(), NO_FILES);
     const bindings = new Map([...host, ...ofVat]);
-    const numbers  = new Map([['stdout', -2n],
-      ['stderr', -3n], ['stdin', -5n], ['fileSystem', -14n],
-      ['terminal', -18n]]);
+    const seqs     = new Set();
 
     expect([...host.keys()])
       .toStrictEqual(['stdout', 'stderr', 'stdin', 'terminal']);
@@ -121,19 +128,23 @@ describe('BuiltIns', () => {
     for (const [name, value] of bindings) {
       const { iota } = /** @type {FabricObject} */ (value);
 
-      expect(iota.sequence).toBe(numbers.get(name));
+      expect(typeof iota.sequence).toBe('bigint');
       expect(iota.name).toBe(name);
+      seqs.add(iota.sequence);
     }
+
+    expect(seqs.size).toBe(bindings.size);
   });
 
   test('`makeVatObjects()` makes `vats` only if it is given a vat maker', () => {
     const maker = { make: () => { throw new Error('nope'); } };
     const ofVat = BuiltIns.makeVatObjects(new IotaFactory(), NO_FILES, maker);
     const vats  = /** @type {FabricVats} */ (ofVat.get('vats'));
+    const fs    = /** @type {FabricFileSystem} */ (ofVat.get('fileSystem'));
 
     expect([...ofVat.keys()]).toStrictEqual(['fileSystem', 'vats']);
     expect(vats).toBeInstanceOf(FabricVats);
-    expect(vats.iota.sequence).toBe(-69n);
+    expect(vats.iota.sequence).not.toBe(fs.iota.sequence);
     expect(vats.iota.name).toBe('vats');
     expect(vats.maker).toBe(maker);
   });
@@ -144,8 +155,8 @@ describe('BuiltIns', () => {
       BuiltIns.makeHostObjects({ stdout: QUIET_SINK, stderr: null });
 
     expect([...none.keys()]).toStrictEqual(['terminal']);
-    expect(/** @type {*} */ (outOnly.get('stdout')).iota.sequence)
-      .toBe(-2n);
+    expect(outOnly.get('stdout')).toBeInstanceOf(FabricOutputStream);
+    expect(/** @type {*} */ (outOnly.get('stdout')).iota.name).toBe('stdout');
     expect(outOnly.has('stderr')).toBe(false);
     expect(outOnly.has('stdin')).toBe(false);
   });
@@ -156,10 +167,9 @@ describe('BuiltIns', () => {
 
     expect(BuiltIns.makeHostObjects().has('debugger')).toBe(false);
     expect(one).toBeInstanceOf(FabricDebugger);
-    expect(one.iota.sequence).toBe(-78n);
     expect(one.iota.name).toBe('debugger');
-    expect(one.format.iota.sequence).toBe(-81n);
     expect(one.format.iota.name).toBe('debuggerFormat');
+    expect(one.iota.sequence).not.toBe(one.format.iota.sequence);
     expect(() => BuiltIns.makeHostObjects(
       { debugger: /** @type {*} */ (1) })).toThrow(FlanArgError);
   });
@@ -186,48 +196,51 @@ describe('BuiltIns', () => {
       .toThrow(FlanArgError);
   });
 
-  test('the streams are objects numbered -2 and -3', () => {
+  test('the streams are distinct objects named `stdout` and `stderr`', () => {
     const vat    = newVat();
     const stdout =
       /** @type {FabricOutputStream} */ (vat.capabilityElseNull('stdout'));
     const stderr =
       /** @type {FabricOutputStream} */ (vat.capabilityElseNull('stderr'));
+    const next   = vat.makeIota().sequence;
 
     expect(stdout.typeName).toBe('object');
     expect(stdout.name).toBe('stdout');
-    expect(stdout.iota.sequence).toBe(-2n);
+    expect(stdout.iota.sequence).toBeLessThan(next);
     expect(stdout.iota.name).toBe('stdout');
     expect(stderr.name).toBe('stderr');
-    expect(stderr.iota.sequence).toBe(-3n);
+    expect(stderr.iota.sequence).toBeLessThan(next);
     expect(stderr.iota.name).toBe('stderr');
+    expect(stdout.iota.sequence).not.toBe(stderr.iota.sequence);
     expect(stdout.equals(stderr)).toBe(false);
     expect(stdout.equals(stdout)).toBe(true);
   });
 
-  test('the intrinsics object is numbered -4, and each vat has its own', () => {
-    const one = newVat().intrinsics;
-    const two = new Vat(ImportSources.CORE).intrinsics;
+  test('the intrinsics object is named `intrinsics`, and each vat has its own', () => {
+    const vat1 = newVat();
+    const vat2 = new Vat(ImportSources.CORE);
+    const one  = vat1.intrinsics;
+    const two  = vat2.intrinsics;
 
     expect(one).not.toBe(FabricIntrinsics.INSTANCE);
     expect(two).not.toBe(one);
     expect(one.isStandard).toBe(true);
-    expect(one.iota.sequence).toBe(-4n);
-    expect(two.iota.sequence).toBe(-4n);
-    expect(FabricIntrinsics.INSTANCE.iota.sequence).toBe(-4n);
-    expect(FabricIntrinsics.INSTANCE.iota.sequence)
-      .toBe(FabricIntrinsics.SEQUENCE);
+    expect(one.iota.name).toBe('intrinsics');
+    expect(two.iota.name).toBe('intrinsics');
+    expect(one.iota.sequence).toBeLessThan(vat1.makeIota().sequence);
+    expect(two.iota.sequence).toBeLessThan(vat2.makeIota().sequence);
     expect(FabricIntrinsics.INSTANCE.iota.name).toBe('intrinsics');
     expect(BuiltIns.NAMES).not.toContain('intrinsics');
   });
 
-  test('the input stream is an object numbered -5', () => {
+  test('the input stream is an object named `stdin`', () => {
     const vat   = new Vat(StandardImports.of({ stdin: EMPTY_SOURCE }));
     const stdin = /** @type {FabricInputStream} */ (
       vat.capabilityElseNull('stdin'));
 
     expect(stdin.typeName).toBe('object');
     expect(stdin.className).toBe('InputStream');
-    expect(stdin.iota.sequence).toBe(-5n);
+    expect(stdin.iota.sequence).toBeLessThan(vat.makeIota().sequence);
     expect(stdin.iota.name).toBe('stdin');
   });
 

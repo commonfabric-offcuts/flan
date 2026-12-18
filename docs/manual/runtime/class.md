@@ -91,11 +91,9 @@ the system's namespaces for general use. A program names some of them with
 no import: `Any`, `Value`, `Object`, the data types' classes, `Error`, and
 `Function`, which are in every program's
 [universal prelude](./imports.md#the-universal-prelude); the others it
-imports. The classes are built-in objects:
-each has a name, and its `iota` a negative sequence number, as every
-built-in object's has (see
-[identity-bearing objects](./README.md#identity-bearing-objects)). They are
-the same in every [vat](./README.md#vats).
+imports. The classes are built-in objects shared by every [vat](./README.md#vats):
+each has a name, and its `iota` is minted before anything a program makes
+(see [identity-bearing objects](./README.md#identity-bearing-objects)).
 
 ## Methods
 
@@ -316,15 +314,17 @@ $ flan --eval '[[new Error(#my.P@1(1)).problem, Error."op new"(#my.P@1(2)).probl
 
 Classes are compared as objects are (see [objects](./object.md)): equal
 only when they are the same class, and ordered by their own classes (their
-metaclasses) first. So `Any` is before `Class`, `metaclass Any` being before
-`metaclass Class`, though the `iota` of `Class` is before that of `Any`:
+metaclasses) first. So `Any` is before `Class` (`metaclass Any` being before
+`metaclass Class`), and `Alpha` is before `Zebra` even when `Zebra` was made
+first:
 
 ```console
-$ flan --eval 'import { Class } from core:base; => [Any == Class, Any :<: Class, Any.iota :<: Class.iota]'
+$ flan --eval 'import { Class } from core:base; class Zebra {}; class Alpha {}; => [Any == Class, Any :<: Class, Alpha :<: Zebra, Alpha.iota :>: Zebra.iota]'
 [
   false,
   true,
-  false
+  true,
+  true
 ]
 ```
 

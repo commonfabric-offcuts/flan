@@ -144,8 +144,7 @@ try { => Sited.assertAccepts("x") } catch (e) { => [e.problem, errors.messageOf(
 
 `core:guards` is a [`record`](../data-model/record.md), the same in every vat,
 whose values are [functions](./function.md), built-in objects shared by every
-vat: `exact` (sequence number `-84`), `union` (`-85`), `oneOf` (`-86`),
-`arrayOf` (`-87`), and `from` (`-88`).
+vat: `exact`, `union`, `oneOf`, `arrayOf`, and `from`.
 
 ## Errors
 

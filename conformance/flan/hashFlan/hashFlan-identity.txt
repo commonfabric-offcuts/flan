@@ -1,77 +1,104 @@
 #
 # The `flan` hash algorithm on identity-bearing objects, alone and inside
-# values: the hash of one is that of its sequence number, so it is the same
-# in every run for the same program, and differs from one object to the next.
+# values: the hash of one is that of its sequence number, so it is stable
+# within a run, differs from one object to the next, and matches the byte
+# stream specified in the manual (`"flan:" || 0x80 || int(seq)` for an `iota`,
+# `"flan:" || 0x81 || 0x80 || int(seq)` for an object).
 #
 
 #
-# The first three `iota`s of a run, and the first again in another run.
-#
-
-$ fvi --no-read --write-format=compact \
-  'intrinsics.iota().hash(@flan); intrinsics.iota().hash(@flan); intrinsics.iota().hash(@flan)'
-#base64[flan:YaiIa4ZPmp92VSJ0umt9OqDIdWBkixbb70TGVTTQVzI]
-#base64[flan:OlG8WoIgVOGYx1I-no4vW6RlSFd1MNRRAqANQgz89NE]
-#base64[flan:u9nUghbGNvl9IyfNd1fuN6e5QaFrmk71LZXH3OREdss]
---
-
-$ fvi --no-read --write-format=compact 'intrinsics.iota().hash(@flan)'
-#base64[flan:YaiIa4ZPmp92VSJ0umt9OqDIdWBkixbb70TGVTTQVzI]
---
-
-#
-# A built-in object, `stdout`, and its own `iota`, numbered -2: different
-# values, different hashes. Reading either makes nothing, so each hashes the
-# same every time.
+# Distinct `iota`s hash differently; the same `iota` hashes identically each
+# time, and does not hash as its sequence number does.
 #
 
 $ fvi --no-read --write-format=compact \
-  'stdout.hash(@flan); stdout.iota.hash(@flan); stdout.hash(@flan); stdout.iota.hash(@flan)'
-#base64[flan:GO003OQvXPnu5nfeIlymSTKtJH4GPrpKp87ddBY89qs]
-#base64[flan:Po8d9Y34Hu9KPNrEZZjOPe7J3nLnyAIr40f1AEFMZtQ]
-#base64[flan:GO003OQvXPnu5nfeIlymSTKtJH4GPrpKp87ddBY89qs]
-#base64[flan:Po8d9Y34Hu9KPNrEZZjOPe7J3nLnyAIr40f1AEFMZtQ]
+  'const a = intrinsics.iota(); const b = intrinsics.iota(); const c = intrinsics.iota(); [a.hash(@flan).tag, a.hash(@flan).blob.length, a.hash(@flan) == a.hash(@flan), a.hash(@flan) != b.hash(@flan), b.hash(@flan) != c.hash(@flan), a.hash(@flan) != c.hash(@flan), a.hash(@flan) != a.sequence.hash(@flan)]'
+[@flan,32,true,true,true,true,true]
 --
 
 #
-# An `iota` does not hash as its sequence number does.
+# A built-in object, `stdout`, and its own `iota`: different values,
+# different hashes. Reading either makes nothing, so each hashes the same
+# every time.
 #
 
-$ fvi --no-read --write-format=compact 'intrinsics.iota().hash(@flan); (0).hash(@flan)'
-#base64[flan:YaiIa4ZPmp92VSJ0umt9OqDIdWBkixbb70TGVTTQVzI]
-#base64[flan:qT9YdHw_qwHHaOhBCZCi5CPqsAK6l05FSeblDDzYC7w]
+$ fvi --no-read --write-format=compact \
+  '[stdout.hash(@flan) == stdout.hash(@flan), stdout.iota.hash(@flan) == stdout.iota.hash(@flan), stdout.hash(@flan) != stdout.iota.hash(@flan), stdout.hash(@flan) != stderr.hash(@flan)]'
+[true,true,true,true]
+--
+
+#
+# Exact byte-stream contract: SHA-256 of `"flan:" || 0x80 || int(seq)` for an
+# `iota` and `"flan:" || 0x81 || 0x80 || int(seq)` for an object.
+#
+
+stream.flan:
+fn intPayload(n) {
+  let bytes = []
+  let v = n
+  while (true) {
+    const b = v & 0xff
+    bytes = [b, ...bytes]
+    v = v >> 8
+    const done = (v == 0) ? ((b & 0x80) == 0) : ((v == -1) && ((b & 0x80) != 0))
+    if (done) { break }
+  }
+  => [bytes.length, ...bytes]
+}
+
+const prefix = [0x66, 0x6c, 0x61, 0x6e, 0x3a]
+const i = intrinsics.iota()
+const iotaStream = [...prefix, 0x80, ...intPayload(i.sequence)] as Blob
+const outIotaStream = [...prefix, 0x80, ...intPayload(stdout.iota.sequence)] as Blob
+const outObjStream = [...prefix, 0x81, 0x80, ...intPayload(stdout.iota.sequence)] as Blob
+[
+  i.hash(@flan).blob == iotaStream.hash(@sha256).blob,
+  stdout.iota.hash(@flan).blob == outIotaStream.hash(@sha256).blob,
+  stdout.hash(@flan).blob == outObjStream.hash(@sha256).blob
+]
+--
+
+$ fvi --no-read --write-format=compact --load-from=stream.flan
+[true,true,true]
 --
 
 #
 # Inside values.
 #
 
-$ fvi --no-read --write-format=compact \
-  '[intrinsics.iota()].hash(@flan); [1, { a: stdout }, #T@1(intrinsics.iota())].hash(@flan)'
-#base64[flan:0Uysp_Ih7IlC9bk0-hXGNfcPSgj8Aw6z5NivqstVNL8]
-#base64[flan:YIg60585sQCVcoeOHlXqyQa2x5ElPbb9-AHRQQmPiz4]
+compounds.flan:
+const a = intrinsics.iota()
+const b = intrinsics.iota()
+[
+  [a].hash(@flan) == [a].hash(@flan),
+  [a].hash(@flan) != [b].hash(@flan),
+  [a].hash(@flan) != a.hash(@flan),
+  [1, { a: stdout }, #T@1(a)].hash(@flan) == [1, { a: stdout }, #T@1(a)].hash(@flan),
+  [1, { a: stdout }, #T@1(a)].hash(@flan) != [1, { a: stdout }, #T@1(b)].hash(@flan),
+  { a: [a, b] }.hash(@flan) != { a: [b, a] }.hash(@flan)
+]
 --
 
-$ fvi --no-read --write-format=compact \
-  '{ a: [intrinsics.iota(), intrinsics.iota()] }.hash(@flan); { a: [intrinsics.iota(), intrinsics.iota()] }.hash(@flan)'
-#base64[flan:II8US3D9xfyAg_md_JtO9MggwxdHAtbHx59176AP3_E]
-#base64[flan:2dORE7fZRh5cMmJZHgYTR-_InG57yCYlz1L4EtLLsDw]
+$ fvi --no-read --write-format=compact --load-from=compounds.flan
+[true,true,true,true,true,true]
 --
 
 #
-# The result is data: it is written as FVAL1, and takes `fid1`.
+# The result is data: it round-trips through FVAL1 and FVJ1, and takes `fid1`.
 #
 
-$ fvi --no-read 'intrinsics.iota().hash(@flan)'
-#base64[flan: YaiIa4ZPmp92VSJ0umt9OqDIdWBkixbb70TGVTTQVzI]
+$ fvi --no-read 'intrinsics.iota().hash(@flan)' \
+  | fvi --write-format=compact '[it.class.name, it.tag, it.blob.length]'
+[@Hash,@flan,32]
 --
 
-$ fvi --no-read --write-format=fvj1 'intrinsics.iota().hash(@flan)'
-fvj1:{"/Hash@1":{"hash":"YaiIa4ZPmp92VSJ0umt9OqDIdWBkixbb70TGVTTQVzI","tag":"flan"}}
+$ fvi --no-read --write-format=fvj1 'intrinsics.iota().hash(@flan)' \
+  | fvi --read-format=fvj1 --write-format=compact '[it.class.name, it.tag, it.blob.length]'
+[@Hash,@flan,32]
 --
 
-$ fvi --no-read --write-format=compact 'intrinsics.iota().hash(@flan).hash(@fid1)'
-#base64[fid1:LyeKpql1JZF_Za2qgUS7r5ljxDsunbVxCN-lCq3bGQk]
+$ fvi --no-read --write-format=compact 'const h = intrinsics.iota().hash(@flan).hash(@fid1); [h.tag, h.blob.length]'
+[@fid1,32]
 --
 
 #
@@ -82,7 +109,7 @@ series.fval:
 1 2
 --
 
-$ fvi --write-format=compact '[it, intrinsics.iota()].hash(@flan)' < series.fval
-#base64[flan:gC831GnJ2QLXgjGJMZWm6MS1owhAQNOep8MSANBOUhA]
-#base64[flan:XKukJUMhDcIq0o9wUm80glJwv80qSUjSDoKwfG9AqWE]
+$ fvi --write-format=compact '[it, intrinsics.iota()].hash(@flan)' < series.fval \
+  | fvi --no-read --write-format=compact 'const done = intrinsics.iota(); let vs = []; while (true) { const v = dataFormats.fval1.read(stdin) ?? done; if (v :==: done) { break }; vs = [...vs, v] }; [vs.length, vs[0].tag, vs[1].tag, vs[0] != vs[1]]'
+[2,@flan,@flan,true]
 --

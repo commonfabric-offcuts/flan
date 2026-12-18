@@ -25,15 +25,15 @@ debug.write(stdout, stdin.readAll(), layout: @compact)
 --
 
 #
-# `stdin` is an object of class `InputStream`, numbered after the other
-# built-in objects.
+# `stdin` is an object of class `InputStream`, minted before anything a
+# program makes.
 #
 
-$ flan --eval '[stdin.class.name, stdin instanceof Object, stdin.iota.sequence, stdin.iota.name]' < empty.txt
+$ flan --eval '[stdin.class.name, stdin instanceof Object, stdin.iota :<: intrinsics.iota(), stdin.iota.name]' < empty.txt
 [
   @InputStream,
   true,
-  -5,
+  true,
   "stdin"
 ]
 --

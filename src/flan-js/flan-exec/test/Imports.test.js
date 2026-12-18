@@ -346,7 +346,8 @@ describe('the intrinsics, as an evaluation option', () => {
   test('a derived set is not the standard one', () => {
     expect(FabricIntrinsics.STANDARD.isStandard).toBe(true);
     expect(MINUS.isStandard).toBe(false);
-    expect(MINUS.iota.sequence).toBe(FabricIntrinsics.SEQUENCE);
+    expect(MINUS.iota.name).toBe('intrinsics');
+    expect(typeof MINUS.iota.sequence).toBe('bigint');
   });
 
   test('the translation uses the set it is given', () => {

@@ -58,7 +58,7 @@ describe('CoreSources.recordElseNull()', () => {
     expect(/** @type {FabricRecord} */ (record.getElseNull('defaultPalettes'))
       .keys()).toContain('light');
     expect(modeOf).toBeInstanceOf(FabricFunction);
-    expect(modeOf.iota.sequence).toBe(-19n);
+    expect(modeOf.iota.sequence).toBeLessThan(0n);
     expect(modeOf.call([new FabricString('#000000')]))
       .toStrictEqual(new FabricSymbol('dark'));
     expect(() => modeOf.call([new FabricString('nope')]))

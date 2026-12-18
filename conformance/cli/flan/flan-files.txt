@@ -25,25 +25,26 @@ earlier text
 --
 
 #
-# `fileSystem` is an object of class `FileSystem`, numbered after the
-# built-in classes; a stream it opens is new, with the next `iota`, named by
-# its path.
+# `fileSystem` is an object of class `FileSystem`, minted before anything a
+# program makes; a stream it opens is new, with the next `iota`, named by its
+# path.
 #
 
-$ flan --eval 'import { FileSystem } from core:base; [fileSystem.class.name, fileSystem instanceof Object, fileSystem.class == FileSystem, fileSystem.iota.sequence, FileSystem.iota.sequence]'
+$ flan --eval 'import { FileSystem } from core:base; [fileSystem.class.name, fileSystem instanceof Object, fileSystem.class == FileSystem, fileSystem.iota :<: intrinsics.iota(), FileSystem.iota.sequence < 0]'
 [
   @FileSystem,
   true,
   true,
-  -14,
-  -13
+  true,
+  true
 ]
 --
 
-$ flan --eval 'const s = fileSystem.openRead("notes.txt"); => [s.class.name, s.iota.sequence, s.iota.name]'
+$ flan --eval 'const a = intrinsics.iota(); const s = fileSystem.openRead("notes.txt"); const b = intrinsics.iota(); => [s.class.name, a :<: s.iota, s.iota :<: b, s.iota.name]'
 [
   @InputStream,
-  0,
+  true,
+  true,
   "notes.txt"
 ]
 --

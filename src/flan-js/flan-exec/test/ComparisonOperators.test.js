@@ -581,7 +581,7 @@ describe('the intra-type ordering operators', () => {
     ${'{ a: 1 } <= { a: 1 }'}           | ${true}
     ${'{ a: 9 } < { b: 0 }'}            | ${true}
     ${'#T@1(9) < #U@1(0)'}              | ${true}
-    ${'stderr < stdout'}                | ${true}
+    ${'(fn () => 1) < (fn () => 2)'}    | ${true}
     ${'#quant[m: 1.0] < #quant[m: 2.0]'}  | ${true}
     ${'x > 6'}                          | ${true}
     ${'1<2'}                            | ${true}

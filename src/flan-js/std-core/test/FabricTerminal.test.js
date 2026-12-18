@@ -78,13 +78,13 @@ const backgroundOf = (terminal) => {
 };
 
 describe('FabricTerminal', () => {
-  test('is an object of class `Terminal`, with the sequence number -17', () => {
+  test('is an object of class `Terminal`', () => {
     const terminal = terminalWith(null);
 
     expect(terminal['_model_get class']()).toBe(FabricTerminal.CLASS);
     expect(terminal.className).toBe('Terminal');
     expect(FabricTerminal.CLASS.name).toBe('Terminal');
-    expect(FabricTerminal.CLASS.iota.sequence).toBe(-17n);
+    expect(FabricTerminal.CLASS.iota.sequence).toBeLessThan(0n);
     expect(FabricTerminal.NAME).toBe('terminal');
   });
 

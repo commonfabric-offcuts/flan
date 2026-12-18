@@ -84,15 +84,15 @@ $ fvi --no-read --write-format=compact 'const twice = fn (f, x) => f(f(x)); twic
 # named after the function, taking the next sequence number.
 #
 
-$ fvi --no-read --write-format=compact '(fn f() => 1).class == Function; (fn g() => 1).iota.name; (fn () => 1).iota.name ?? @unnamed; intrinsics.iota().sequence'
+$ fvi --no-read --write-format=compact 'const a = intrinsics.iota().sequence; (fn f() => 1).class == Function; (fn g() => 1).iota.name; (fn () => 1).iota.name ?? @unnamed; intrinsics.iota().sequence - a'
 true
 "g"
 @unnamed
-13
+4
 --
 
-$ fvi --no-read --write-format=debug:compact '[fn sq(x) => x * x, fn (x) => x]'
-[#Function(sq),#Function(11)]
+$ fvi --no-read --write-format=compact 'const sq = fn sq(x) => x * x; const anon = fn (x) => x; [`${sq}`, `${anon}` == `#Function(${anon.iota.sequence})`]'
+["#Function(sq)",true]
 --
 
 #

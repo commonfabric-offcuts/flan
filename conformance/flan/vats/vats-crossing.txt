@@ -74,21 +74,20 @@ $ flan --eval "$(cat child.flan read.flan forwarder.flan)"
 
 childFunction.flan:
 const f = child("fn main() => fn made(x) => [x, intrinsics.iota().sequence]")
-=> [f(1), f(2), f.class.name, intrinsics.iota().sequence]
+const a = intrinsics.iota().sequence
+const r1 = f(1)
+const r2 = f(2)
+const b = intrinsics.iota().sequence
+=> [r1[0], r2[0], r2[1] - r1[1], f.class.name, b - a]
 --
 
 $ flan --eval "$(cat child.flan childFunction.flan)"
 [
-  [
-    1,
-    3
-  ],
-  [
-    2,
-    4
-  ],
+  1,
+  2,
+  1,
   @Forwarder,
-  3
+  1
 ]
 --
 
@@ -372,15 +371,18 @@ $ flan --eval "$(cat child.flan read.flan messages.flan)"
 
 streams.flan:
 const r = child(
-  "o.printStr(\"from the vat\\n\")\n=> [o, o.iota.sequence]", { o: stdout })
-=> [r[0] == stdout, r[1]]
+  "o.printStr(\"from the vat\\n\")\n=> [o, o.class.name, o.iota.name, o.iota :<: intrinsics.iota()]",
+  { o: stdout })
+=> [r[0] == stdout, r[1], r[2], r[3]]
 --
 
 $ flan --eval "$(cat child.flan streams.flan)"
 from the vat
 [
   true,
-  -2
+  @OutputStream,
+  "stdout",
+  true
 ]
 --
 
@@ -532,24 +534,26 @@ $ flan --eval "$(cat child.flan shared.flan)"
 #
 
 intrinsicsInChild.flan:
-=> [i.class.name, i :==: intrinsics, i.iota() :<: intrinsics.iota(),
-  intrinsics.iota().sequence]
+const r1 = i.iota()
+const r2 = i.iota()
+=> [i.class.name, i :==: intrinsics, r1 :<: intrinsics.iota(), r1, r2]
 --
 
 intrinsicsIn.flan:
+const before = intrinsics.iota()
 const r = child(read("intrinsicsInChild.flan"), { i: intrinsics })
-=> [r, intrinsics.iota().sequence]
+const after = intrinsics.iota()
+=> [r[0], r[1], r[2], before :<: r[3], r[4].sequence - r[3].sequence, r[4] :<: after]
 --
 
 $ flan --eval "$(cat child.flan read.flan intrinsicsIn.flan)"
 [
-  [
-    @Forwarder,
-    false,
-    true,
-    5
-  ],
-  5
+  @Forwarder,
+  false,
+  true,
+  true,
+  1,
+  true
 ]
 --
 

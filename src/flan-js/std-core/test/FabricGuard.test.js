@@ -21,11 +21,13 @@ const SPAN_EMPTY = Object.freeze({});
 const SPAN_LEN   = Object.freeze({ length: 5 });
 
 describe('FabricGuard', () => {
-  test('`Guard` is a built-in final class under `Object` with fixed sequence numbers', () => {
+  test('`Guard` is a built-in final class under `Object` with negative sequence numbers', () => {
     expect(FabricGuard.CLASS.classNameString).toBe('Guard');
     expect(FabricGuard.CLASS.superclass).toBe(FabricClass.OBJECT);
-    expect(FabricGuard.CLASS.iota.sequence).toBe(-82n);
-    expect(FabricGuard.CLASS.metaclass.iota.sequence).toBe(-83n);
+    expect(FabricGuard.CLASS.iota.sequence).toBeLessThan(0n);
+    expect(FabricGuard.CLASS.metaclass.iota.sequence).toBeLessThan(0n);
+    expect(FabricGuard.CLASS.iota.sequence)
+      .not.toBe(FabricGuard.CLASS.metaclass.iota.sequence);
   });
 
   test('`exact()` matches by `:==:` and names by `name:`, `span:`, or neutral kind', () => {
@@ -332,18 +334,22 @@ describe('FabricGuard', () => {
       .toThrow(FlanRuntimeError);
   });
 
-  test('`FabricGuards.RECORD` has all five constructors with fixed negative sequence numbers', () => {
-    const seqs = new Map(
-      [...FabricGuards.RECORD.entries()].map(([k, v]) => [
-        k, /** @type {FabricFunction} */ (v).iota.sequence
-      ]));
+  test('`FabricGuards.RECORD` has all five constructors with distinct negative sequence numbers', () => {
+    const entries = [...FabricGuards.RECORD.entries()];
+    const seqs    = entries.map(
+      ([, v]) => /** @type {FabricFunction} */ (v).iota.sequence);
 
-    expect(seqs).toStrictEqual(new Map([
-      ['exact',   -84n],
-      ['union',   -85n],
-      ['oneOf',   -86n],
-      ['arrayOf', -87n],
-      ['from',    -88n]
-    ]));
+    expect(entries.map(([k]) => k).sort())
+      .toStrictEqual(['arrayOf', 'exact', 'from', 'oneOf', 'union']);
+
+    for (const [k, v] of entries) {
+      const fn = /** @type {FabricFunction} */ (v);
+
+      expect(fn).toBeInstanceOf(FabricFunction);
+      expect(fn.iota.name).toBe(k);
+      expect(fn.iota.sequence).toBeLessThan(0n);
+    }
+
+    expect(new Set(seqs).size).toBe(seqs.length);
   });
 });

@@ -124,7 +124,8 @@ exit 1
 # forwarder.
 
 objectsChild.flan:
-=> [out[0].iota.sequence, files.class.name, f(), f.class.name]
+=> [out[0].class.name, out[0].iota.name, out[0].iota :<: intrinsics.iota(),
+  files.class.name, f(), f.class.name]
 --
 
 objects.flan:
@@ -136,7 +137,9 @@ const v = vats.make(
 
 $ flan --eval "$(cat objects.flan)"
 [
-  -2,
+  @OutputStream,
+  "stdout",
+  true,
   @FileSystem,
   1,
   @Forwarder

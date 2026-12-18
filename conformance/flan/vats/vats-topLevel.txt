@@ -190,14 +190,17 @@ $ flan --eval 'vats.make(dataFormats.flanCode.parse("[\"a\", true]", form: @topL
 
 state.flan:
 const v = vats.make(dataFormats.flanCode.parse(
-  "class P { unused const x = 3 }\nnew P()", form: @topLevel))
+  "class P { unused const x = 3 }\nconst p = new P()\nstdout.printStr(`${p.iota.sequence}\\n`)\np",
+  form: @topLevel))
 const f = v.init(
-  { resultFile: stdout, format: debugger.format, print: { layout: @compact } })
+  { resultFile: stdout, format: debugger.format, print: { layout: @compact },
+    :stdout })
 f.run()
 --
 
-$ flan --eval "$(cat state.flan)"
-#P(11) {x:3}
+$ flan --eval "$(cat state.flan)" \
+  | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `#P(${n}) {x:3}\n`'
+true
 --
 
 #

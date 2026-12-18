@@ -213,13 +213,17 @@ describe('FabricErrors', () => {
   const call = (/** @type {string} */ name, ...args) =>
     /** @type {*} */ (functionOf(name).call(args));
 
-  test('holds `messageOf` and `locationOf`, with their numbers', () => {
+  test('holds `messageOf` and `locationOf`, with distinct negative numbers', () => {
+    const msgSeq = /** @type {FabricIota} */ (
+      functionOf('messageOf')['_model_get iota']()).sequence;
+    const locSeq = /** @type {FabricIota} */ (
+      functionOf('locationOf')['_model_get iota']()).sequence;
+
     expect([...FabricErrors.RECORD.keys()])
       .toEqual(['locationOf', 'messageOf']);
-    expect(/** @type {FabricIota} */
-      (functionOf('messageOf')['_model_get iota']()).sequence).toBe(-23n);
-    expect(/** @type {FabricIota} */
-      (functionOf('locationOf')['_model_get iota']()).sequence).toBe(-24n);
+    expect(msgSeq).toBeLessThan(0n);
+    expect(locSeq).toBeLessThan(0n);
+    expect(msgSeq).not.toBe(locSeq);
   });
 
   test('`messageOf()` renders a problem, or an error\'s', () => {

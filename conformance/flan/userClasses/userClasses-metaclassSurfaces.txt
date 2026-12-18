@@ -29,7 +29,7 @@ $ flan --eval 'import { Class } from core:base; class A { static const K = 1; st
 ]
 --
 
-$ fvi --no-read --write-format=debug 'class A { unused static const K = 1; unused static let n = @x }; class B extends A { unused static const K = 2 }; [A, A.class, B, B.class, new B()]'
+$ fvi --no-read --write-format=debug 'class A { unused static const K = 1; unused static let n = @x }; class B extends A { unused static const K = 2 }; [A, A.class, B, B.class]'
 [
   #Class(A) {
     K: 1,
@@ -41,9 +41,12 @@ $ fvi --no-read --write-format=debug 'class A { unused static const K = 1; unuse
     K: 2,
     n: @x
   },
-  #Class("metaclass B"),
-  #B(17) {}
+  #Class("metaclass B")
 ]
+--
+
+$ fvi --no-read --write-format=compact 'class A { unused static const K = 1 }; class B extends A { unused static const K = 2 }; const b = new B(); debugger.inspect(b, layout: @compact) == `#B(${b.iota.sequence}) {}`'
+true
 --
 
 $ flan --eval 'class B { unused static const K = 1 }; new (B.class)()'

@@ -99,11 +99,11 @@ $ flan --eval 'const O = class { static public inner() => class { static public 
 # function's does.
 #
 
-$ flan --eval '=> [class {}, (class N {}), fn () => 1]'
+$ flan --eval 'const A = class {}; const N = class N {}; const f = fn () => 1; => [`$debug{A}` == `#Class(${A.iota.sequence})`, `$debug{N}`, `$debug{f}` == `#Function(${f.iota.sequence})`]'
 [
-  #Class(0),
-  #Class(N),
-  #Function(4)
+  true,
+  "#Class(N)",
+  true
 ]
 --
 

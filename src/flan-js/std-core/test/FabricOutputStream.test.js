@@ -62,7 +62,7 @@ describe('FabricOutputStream', () => {
     expect(FabricOutputStream.CLASS_NAME).toBe('OutputStream');
     expect(stream.className).toBe('OutputStream');
     expect(stream['_model_get class']()).toBe(FabricOutputStream.CLASS);
-    expect(FabricOutputStream.CLASS.iota.sequence).toBe(-9n);
+    expect(FabricOutputStream.CLASS.iota.sequence).toBeLessThan(0n);
   });
 
   test('a subclass which names no class cannot be instantiated', () => {
