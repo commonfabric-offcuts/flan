@@ -177,9 +177,9 @@ describe('VoidWrangler', () => {
   test('evaluates nothing after the operand which produces a value', () => {
     // An `iota` takes the next sequence number as it is made, so the count
     // shows which calls were evaluated.
-    expect(run('[1 ?? intrinsics.iota(), intrinsics.iota().sequence][1]')?.value).toBe(0n);
-    expect(run('[intrinsics.iota().name ?? intrinsics.iota().sequence, intrinsics.iota().sequence][1]')?.value)
-      .toBe(2n);
+    expect(run('{ const a = intrinsics.iota().sequence; unused const b = 1 ?? intrinsics.iota(); => intrinsics.iota().sequence - a }')?.value).toBe(1n);
+    expect(run('{ const a = intrinsics.iota().sequence; unused const b = intrinsics.iota().name ?? intrinsics.iota().sequence; => intrinsics.iota().sequence - a }')?.value)
+      .toBe(3n);
     expect(run('1 ?? missing')?.value).toBe(1n);
     expect(run('intrinsics.iota().name ?? 2 ?? missing.x')?.value).toBe(2n);
   });
@@ -228,7 +228,7 @@ describe('`??` in an expression', () => {
     expect(size('[...intrinsics.iota().name ?? [1, 2], 3].length')).toBe(3n);
     expect(size('{ ...intrinsics.iota().name ?? { a: 6 } }["a"]')).toBe(6n);
     expect(size('{ (intrinsics.iota().name ?? "k"): 8 }["k"]')).toBe(8n);
-    expect(size('[...intrinsics.iota().name ?? [], intrinsics.iota()][0].sequence')).toBe(1n);
+    expect(size('{ const a = intrinsics.iota().sequence; => [...intrinsics.iota().name ?? [], intrinsics.iota()][0].sequence - a }')).toBe(2n);
     expect(size('((intrinsics.iota().name ?? 9))')).toBe(9n);
   });
 

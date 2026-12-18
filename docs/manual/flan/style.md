@@ -198,11 +198,12 @@ $ flan --eval 'class Point {
   public plus(other) => new Point(x + other.getX(), y + other.getY())
 }
 
-=> new Point(1, 2).plus(new Point(3, 4))'
-#Point(12) {
-  x: 4,
-  y: 6
-}
+const sum = new Point(1, 2).plus(new Point(3, 4))
+=> [sum.getX(), sum.getY()]'
+[
+  4,
+  6
+]
 ```
 
 ## Results and early exits

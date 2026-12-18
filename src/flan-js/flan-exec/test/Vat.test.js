@@ -1,4 +1,3 @@
-import { Fval1Parser } from '@this/codec-fval1';
 import {
   FabricFunction, FabricInt, FabricIota, FabricRecord
 } from '@this/data-model';
@@ -186,8 +185,12 @@ describe('Vat', () => {
         + ' intrinsics.iota().sequence, fileSystem.iota.sequence]');
     const result  = vat.prepareProgram(program)
       .evaluate(vat.environmentFor(program));
+    const [a, opened, b, fs] = [0, 1, 2, 3].map((i) =>
+      /** @type {*} */ (result).getElseNull(i).value);
 
-    expect(result.equals(Fval1Parser.parseOne('[0, 1, 2, -14]'))).toBe(true);
+    expect(fs < a).toBe(true);
+    expect(opened - a).toBe(1n);
+    expect(b - opened).toBe(1n);
     expect(new Vat(ImportSources.CORE).capabilityElseNull('fileSystem'))
       .toBeNull();
   });
@@ -196,48 +199,53 @@ describe('Vat', () => {
     const imports = StandardImports.of({ stdout: QUIET_SINK });
     const one     = new Vat(imports);
     const two     = new Vat(imports);
+    const first   = evaluate(one, 'intrinsics.iota()').sequence;
 
-    expect(evaluate(one, 'intrinsics.iota()').sequence).toBe(0n);
-    expect(evaluate(one, 'intrinsics.iota()').sequence).toBe(1n);
-    expect(evaluate(two, 'intrinsics.iota()').sequence).toBe(0n);
+    expect(evaluate(one, 'intrinsics.iota()').sequence).toBe(first + 1n);
+    expect(evaluate(two, 'intrinsics.iota()').sequence).toBe(first);
     expect(one.capabilityElseNull('stdout'))
       .toBe(two.capabilityElseNull('stdout'));
   });
 
-  test('`makeIota()` counts up from 0', () => {
-    const vat = new Vat(ImportSources.CORE);
+  test('`makeIota()` counts up', () => {
+    const vat   = new Vat(ImportSources.CORE);
+    const first = vat.makeIota();
 
-    expect(vat.makeIota()).toBeInstanceOf(FabricIota);
-    expect(vat.makeIota().sequence).toBe(1n);
-    expect(vat.makeIota().sequence).toBe(2n);
+    expect(first).toBeInstanceOf(FabricIota);
+    expect(vat.makeIota().sequence).toBe(first.sequence + 1n);
+    expect(vat.makeIota().sequence).toBe(first.sequence + 2n);
   });
 
   test('`intrinsics.iota()` makes the vat\'s next `iota`', () => {
-    const vat = new Vat(ImportSources.CORE);
+    const vat   = new Vat(ImportSources.CORE);
+    const first = evaluate(vat, 'intrinsics.iota()').sequence;
 
-    expect(evaluate(vat, 'intrinsics.iota()').sequence).toBe(0n);
-    expect(vat.makeIota().sequence).toBe(1n);
-    expect(evaluate(vat, 'intrinsics.iota().sequence').value).toBe(2n);
+    expect(vat.makeIota().sequence).toBe(first + 1n);
+    expect(evaluate(vat, 'intrinsics.iota().sequence').value).toBe(first + 2n);
   });
 
   test('the count goes on from one evaluation to the next', () => {
     const vat        = new Vat(ImportSources.CORE);
     const expression = FlanParser.parseExpression('[intrinsics.iota().sequence, intrinsics.iota().sequence]');
     const env        = envOf(vat);
+    const first      = /** @type {*} */ (
+      coreVat.prepareExpression(expression).evaluate(env));
+    const second     = /** @type {*} */ (
+      coreVat.prepareExpression(expression).evaluate(env));
+    const base       = first.getElseNull(0).value;
 
-    expect(coreVat.prepareExpression(expression).evaluate(env).equals(Fval1Parser.parseOne('[0, 1]')))
-      .toBe(true);
-    expect(coreVat.prepareExpression(expression).evaluate(env).equals(Fval1Parser.parseOne('[2, 3]')))
-      .toBe(true);
+    expect(first.getElseNull(1).value - base).toBe(1n);
+    expect(second.getElseNull(0).value - base).toBe(2n);
+    expect(second.getElseNull(1).value - base).toBe(3n);
   });
 
   test('each vat has its own count', () => {
-    const one = new Vat(ImportSources.CORE);
-    const two = new Vat(ImportSources.CORE);
+    const one   = new Vat(ImportSources.CORE);
+    const two   = new Vat(ImportSources.CORE);
+    const first = evaluate(one, 'intrinsics.iota()').sequence;
 
-    expect(evaluate(one, 'intrinsics.iota()').sequence).toBe(0n);
-    expect(evaluate(one, 'intrinsics.iota()').sequence).toBe(1n);
-    expect(evaluate(two, 'intrinsics.iota()').sequence).toBe(0n);
+    expect(evaluate(one, 'intrinsics.iota()').sequence).toBe(first + 1n);
+    expect(evaluate(two, 'intrinsics.iota()').sequence).toBe(first);
   });
 
   test('a built-in object is the same object each time it is looked up', () => {
@@ -293,7 +301,7 @@ describe('the exit breaker', () => {
 
     const { iota } = /** @type {FabricBreaker} */ (exit);
 
-    expect(iota.sequence).toBe(-15n);
+    expect(iota.sequence < one.makeIota().sequence).toBe(true);
     expect(iota.name).toBe('exit');
   });
 

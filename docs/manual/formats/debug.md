@@ -71,6 +71,7 @@ form, and how [`flan --eval`](../flan-cmd/README.md) prints its value.
 What a program writes in this form with `core:dataFormats`' `debug`, which
 is data anyone can have, never shows state.
 
+<!-- examples: skip: exact sequence numbers are not specified -->
 ```console
 $ fvi --no-read --write-format=debug:compact '[stdout, intrinsics.iota(), { a: intrinsics.iota() }, stdout.iota, stdout.class]'
 [#OutputStream(stdout),#Iota(10),{a:#Iota(11)},#Iota(stdout),#Class(OutputStream)]

@@ -23,10 +23,10 @@ $ fvi --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  'stdout."get iota"()."get name"(); stdout."get iota"().sequence; intrinsics.iota()."get sequence"()'
+  'const i = intrinsics.iota(); stdout."get iota"()."get name"(); stdout."get iota"().sequence == stdout.iota.sequence; i."get sequence"() == i.sequence'
 "stdout"
--2
-10
+true
+true
 --
 
 $ fvi --no-read --write-format=compact \

@@ -288,9 +288,9 @@ $ flan --eval '[
 ]
 ```
 
-An `iota` is ordered by its sequence number: those a vat makes in the
-order it makes them, and the built-in objects', which are negative, before
-them (see [sequence numbers](./iota.md#sequence-numbers)). An object is
+An `iota` is ordered by its sequence number: those a program makes in the
+order it makes them, and built-in objects' before them (see [sequence
+numbers](./iota.md#sequence-numbers)). An object is
 ordered by its class first (by the class's name, and then by the class's
 sequence number), and then by its own sequence number (see [the
 order](../data-model/README.md#order)), so a function a program makes is
@@ -560,12 +560,15 @@ whatever its class:
 
 ```console
 $ flan --eval 'const mine = intrinsics.iota()
+const f1 = fn () => 1
+const f2 = fn () => 1
 => [
   mine == mine,
   mine == intrinsics.iota(),
   stdout == stdout,
   stdout == stderr,
-  stderr < stdout,
+  f1 < f2,
+  stdin < stdout,
   stdout == stdin
 ]'
 [
@@ -573,6 +576,7 @@ $ flan --eval 'const mine = intrinsics.iota()
   false,
   true,
   false,
+  true,
   true,
   false
 ]

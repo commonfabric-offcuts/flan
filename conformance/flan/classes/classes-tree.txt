@@ -63,13 +63,12 @@ $ fvi --no-read --write-format=compact 'import { Class } from core:base; [Int in
 --
 
 #
-# A class's `iota` is a built-in's: named, with a fixed negative sequence
-# number (this project's numbering convention; see the implementation
-# notes).
+# A built-in class's `iota` is a shared built-in's: named after the class,
+# with a distinct negative sequence number.
 #
 
-$ fvi --no-read --write-format=compact 'import { Class, Iota } from core:base; [Any, Value, Object, Class, Int, Iota, Undefined].map(fn (-, c) => [c.name, c.iota.sequence])'
-[[@Any,-6],[@Value,-25],[@Object,-26],[@Class,-7],[@Int,-32],[@Iota,-40],[@Undefined,-39]]
+$ fvi --no-read --write-format=compact 'import { Class, Iota } from core:base; const cs = [Any, Value, Object, Class, Int, Iota, Undefined]; [cs.map(fn (-, c) => [c.name, c.iota.name == c.name.string, c.iota.sequence < 0]), cs.map(fn (-, c) => cs.filter(fn (-, d) => d.iota.sequence == c.iota.sequence).length)]'
+[[[@Any,true,true],[@Value,true,true],[@Object,true,true],[@Class,true,true],[@Int,true,true],[@Iota,true,true],[@Undefined,true,true]],[1,1,1,1,1,1,1]]
 --
 
 #

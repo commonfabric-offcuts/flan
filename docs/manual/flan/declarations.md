@@ -105,11 +105,11 @@ $ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length
 const make = fn () => intrinsics.iota()
 const first = make()
 const second = make()
-[first.sequence, second.sequence]
+[first == first, first != second, second.sequence - first.sequence]
 const shown = first.name ?? "(unnamed)"
 shown'
 [3,3]
-[11,12]
+[true,true,1]
 "(unnamed)"
 
 $ fvi --write-format=compact 'it; const items = it[@a]; const it = items.length; it' <<<'{ a: [1, 2] }'

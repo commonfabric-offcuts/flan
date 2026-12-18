@@ -166,7 +166,7 @@ describe('FabricIntrinsics', () => {
     expect(object.equals(object)).toBe(true);
     expect(Object.isFrozen(FabricIntrinsics)).toBe(true);
     expect(evaluate(newVat(), 'intrinsics.class')).toBe(FabricIntrinsics.CLASS);
-    expect(FabricIntrinsics.CLASS.iota.sequence).toBe(-11n);
+    expect(FabricIntrinsics.CLASS.iota.sequence).toBeLessThan(0n);
   });
 
   test('a vat\'s own copy makes the vat\'s `iota`s with `iota()`', () => {
@@ -180,11 +180,13 @@ describe('FabricIntrinsics', () => {
     expect(own.vatIotas).toBe(factory);
     expect(own.vatExit).toBe(exit);
     expect(own['_model_get exit']()).toBe(exit);
-    expect(own.iota.sequence).toBe(FabricIntrinsics.SEQUENCE);
     expect(own.iota.name).toBe(FabricIntrinsics.NAME);
-    expect(own._model_iota().sequence).toBe(0n);
-    expect(factory.makeIota().sequence).toBe(1n);
-    expect(own._model_iota().sequence).toBe(2n);
+
+    const first = own._model_iota().sequence;
+
+    expect(own.iota.sequence).toBeLessThan(first);
+    expect(factory.makeIota().sequence).toBe(first + 1n);
+    expect(own._model_iota().sequence).toBe(first + 2n);
     expect(() => FabricIntrinsics.STANDARD.forVat(
       /** @type {*} */ (null), exit)).toThrow(FlanArgError);
     expect(() => FabricIntrinsics.STANDARD.forVat(

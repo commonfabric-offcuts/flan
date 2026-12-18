@@ -124,13 +124,15 @@ true
 identity.flan:
 const one = intrinsics.iota()
 const two = intrinsics.iota()
+const f1 = fn () => 1
+const f2 = fn () => 1
 [one < two, two < one, one <=> one, one <=> two, two <=> one]
-[stderr < stdout, stdout > stderr, stdout <=> stdout, stdout.iota <=> stderr.iota]
+[f1 < f2, f2 > f1, stdout <=> stdout, stdin < stdout, one <=> stdout.iota]
 --
 
 $ fvi --no-read --write-format=compact --load-from=identity.flan
 [true,false,@"==",@"<",@">"]
-[true,true,@"==",@">"]
+[true,true,@"==",true,@">"]
 --
 
 #

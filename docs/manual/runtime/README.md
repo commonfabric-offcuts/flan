@@ -183,14 +183,14 @@ of them:
   [class](./class.md); which of them an object is, is its class, which
   `.class` yields.
 
-Sequence numbers are given out by the vat, in the order it makes its
-`iota`s, the built-in objects' being negative (see [sequence
-numbers](./iota.md#sequence-numbers));
+Sequence numbers are given out by the vat, in the order user code makes its
+`iota`s, with built-in objects' numbers before any a program makes (see
+[sequence numbers](./iota.md#sequence-numbers));
 [`intrinsics.iota()`](./iota.md#making-one) is the one method that makes
 an `iota` alone.
 
 ```console
-$ flan --eval '[intrinsics.iota().sequence < intrinsics.iota().sequence, stdout.iota.sequence < 0]'
+$ flan --eval '[intrinsics.iota().sequence < intrinsics.iota().sequence, stdout.iota :<: intrinsics.iota()]'
 [
   true,
   true

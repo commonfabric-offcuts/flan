@@ -228,10 +228,11 @@ describe('a top-level program', () => {
   });
 
   test('takes one `iota` sequence number of the vat\'s, for its emit function', () => {
-    const vat = new Vat(ImportSources.CORE);
+    const vat    = new Vat(ImportSources.CORE);
+    const before = vat.makeIota().sequence;
 
     resultsOf(prepareTopLevelProgram('1'), envOf(vat));
-    expect(vat.makeIota().sequence).toBe(1n);
+    expect(vat.makeIota().sequence - before).toBe(2n);
   });
 
   test('parses expressions and declarations, in order', () => {
@@ -329,21 +330,21 @@ describe('a top-level program', () => {
     const prepared = vat.prepareTopLevelProgram(program);
     /** @type {Array<bigint>} */
     const seen     = [];
-
-    expect(vat.makeIota().sequence).toBe(0n);
+    const base     = vat.makeIota().sequence;
 
     // Each result is emitted before the statement after it is evaluated.
     prepared.run(envOf(vat), (r) => {
-      seen.push(/** @type {*} */ (r).value, vat.makeIota().sequence);
+      seen.push(/** @type {*} */ (r).value - base,
+        vat.makeIota().sequence - base);
     });
 
-    // The run's emit function takes the next number (`1`) first.
+    // The run's emit function takes the next number (`base + 1`) first.
     expect(seen).toStrictEqual([2n, 3n, 4n, 5n]);
 
     // Each run of the program evaluates its declarations again, here after
-    // making an emit function for the new environment (`6`).
+    // making an emit function for the new environment (`base + 6`).
     expect(resultsOf(prepared, envOf(vat))
-      .map((r) => /** @type {*} */ (r).value)).toStrictEqual([7n, 8n]);
+      .map((r) => /** @type {*} */ (r).value - base)).toStrictEqual([7n, 8n]);
   });
 
   test('requires a declaration\'s expression to produce a value', () => {

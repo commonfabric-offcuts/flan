@@ -85,11 +85,10 @@ $ fvi --write-format=compact --load-from=multiLine.flan < record.fval
 # `iota`s goes on from one value to the next.
 #
 
-$ fvi --write-format=compact 'const size = it.size; const mine = intrinsics.iota(); [size, mine.sequence]' \
-  < series.fval
-[2,10]
-[2,11]
-[1,12]
+$ fvi --write-format=compact 'const size = it.size; const mine = intrinsics.iota(); [size, mine.sequence]' < series.fval \
+  | fvi --no-read --write-format=compact \
+  'const done = intrinsics.iota(); let vs = []; while (true) { const v = dataFormats.fval1.read(stdin) ?? done; if (v :==: done) { break }; vs = [...vs, v] }; [vs.map(fn (-, r) => r[0]), vs[1][1] - vs[0][1], vs[2][1] - vs[1][1]]'
+[[2,2,1],1,1]
 --
 
 #
@@ -160,8 +159,8 @@ true
 #
 
 $ fvi --no-read --write-format=compact \
-  'const make = fn () => intrinsics.iota(); const a = make(); const b = make(); [a.sequence, b.sequence, a.sequence]'
-[11,12,11]
+  'const make = fn () => intrinsics.iota(); const a = make(); const b = make(); [a == a, a == b, b.sequence - a.sequence]'
+[true,false,1]
 --
 
 $ fvi --no-read --write-format=compact \

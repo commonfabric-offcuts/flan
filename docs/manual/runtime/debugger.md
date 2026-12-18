@@ -71,6 +71,7 @@ each object of a class a program defines. It has no `read` or `parse`.
   keyword arguments, styled and laid out as the keyword arguments and the
   stream's host say, as `write` is.
 
+<!-- examples: skip: exact sequence numbers are not specified -->
 ```console
 $ flan --eval 'class Point { unused const x = 3; unused const y = 4 }
 const p = new Point()

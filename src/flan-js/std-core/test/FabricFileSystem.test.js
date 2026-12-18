@@ -106,7 +106,7 @@ describe('FabricFileSystem', () => {
     expect(fs.name).toBe('fileSystem');
     expect(FabricFileSystem.CLASS_NAME).toBe('FileSystem');
     expect(fs['_model_get class']()).toBe(FabricFileSystem.CLASS);
-    expect(FabricFileSystem.CLASS.iota.sequence).toBe(-13n);
+    expect(FabricFileSystem.CLASS.iota.sequence).toBeLessThan(0n);
   });
 
   test('checks its opener', () => {

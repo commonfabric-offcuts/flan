@@ -259,13 +259,20 @@ than 64 bytes included, whose inner digest is of the string's bytes alone.
 The five bytes come once, before the whole stream, not before each value
 inside it.
 
-So the stream of `1` is `66 6c 61 6e 3a 26 01 01`; that of the first `iota` a
-program makes is `66 6c 61 6e 3a 80 01 00`; and that of an object whose
+So the stream of `1` is `66 6c 61 6e 3a 26 01 01`; that of an `iota` with
+sequence number `0` is `66 6c 61 6e 3a 80 01 00`; and that of an object whose
 `iota` has the sequence number `-1` is `66 6c 61 6e 3a 81 80 01 ff`.
 
 ```console
-$ flan --eval 'intrinsics.iota().hash(@flan)'
-#base64[flan: eJ3PXXXkXL4XGXrZyLbZ_40B_KpjfeR1VvMn7ycXRGE]
+$ flan --eval 'const a = intrinsics.iota()
+const b = intrinsics.iota()
+=> [(1).hash(@flan), a.hash(@flan) == a.hash(@flan), a.hash(@flan) != b.hash(@flan), a.hash(@flan) != a.sequence.hash(@flan)]'
+[
+  #base64[flan: MJqsg5yLqCVil1A8r8w85C8obGG2ZMeAflJkt_LAD2k],
+  true,
+  true,
+  true
+]
 ```
 
 What follows from the definition:

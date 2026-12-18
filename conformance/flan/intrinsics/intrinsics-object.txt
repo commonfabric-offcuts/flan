@@ -12,8 +12,8 @@
 #
 
 $ fvi --no-read --write-format=compact \
-  '[intrinsics.class.name, intrinsics.class.name, intrinsics.iota.name, intrinsics.iota.sequence < 0]'
-[@Intrinsics,@Intrinsics,"intrinsics",true]
+  '[intrinsics.class.name, intrinsics.iota.name, intrinsics.iota :<: intrinsics.iota()]'
+[@Intrinsics,"intrinsics",true]
 --
 
 $ fvi --no-read --write-format=debug:compact 'intrinsics; intrinsics.iota'

@@ -25,7 +25,7 @@ describe('FabricTty', () => {
     expect([...record.keys()]).toStrictEqual(['defaultPalettes', 'modeOf']);
     expect(record.getElseNull('modeOf')).toBeInstanceOf(FabricFunction);
     expect(/** @type {*} */ (record.getElseNull('modeOf')).iota.sequence)
-      .toBe(-19n);
+      .toBeLessThan(0n);
   });
 
   test('holds `defaultPalettes`', () => {

@@ -31,9 +31,8 @@ the [universal methods](../data-model/README.md#universal-methods) and
 these (but no `.iota`, which an object has: an `iota` is an identity,
 rather than having one):
 
-* `.sequence :: Int` -- The [sequence number](#sequence-numbers): `0` or
-  more for an `iota` the [vat](./README.md#vats) made, and negative for the
-  `iota` of a built-in object.
+* `.sequence :: Int` -- The [sequence number](#sequence-numbers), an `int`
+  unique within the [vat](./README.md#vats).
 * `.name :: String | void` -- The name. For an `iota`
   which has none, it [produces `void`](../flan/evaluation.md#producing-void).
 
@@ -59,8 +58,8 @@ kept and used more than once:
 
 ```console
 $ fvi --no-read --write-format=compact 'const mine = intrinsics.iota()
-[mine.sequence, mine.name ?? "(unnamed)", mine.sequence]'
-[10,"(unnamed)",10]
+[mine == mine, mine.name ?? "(unnamed)", mine.sequence == mine.sequence]'
+[true,"(unnamed)",true]
 ```
 
 ## Making one
@@ -73,13 +72,13 @@ object](./intrinsics.md#methods), which every program has as
 vat's intrinsics make the vat's `iota`s. It takes no arguments.
 
 ```console
-$ flan --eval '[intrinsics.iota().class.name, [intrinsics.iota().sequence, intrinsics.iota().sequence]]'
+$ flan --eval 'const a = intrinsics.iota()
+const b = intrinsics.iota()
+=> [a.class.name, a.sequence < b.sequence, b.sequence - a.sequence]'
 [
   @Iota,
-  [
-    1,
-    2
-  ]
+  true,
+  1
 ]
 
 $ flan --eval 'intrinsics.iota(1)'
@@ -91,25 +90,17 @@ program:1:1-4: Unbound variable: `iota`; make an `iota` with `intrinsics.iota()`
 
 ## Sequence numbers
 
-A vat numbers its `iota`s in the order it makes them: of two `iota`s of
-one vat, the one made first has the smaller sequence number, and no two
-have the same number. That holds for every `iota` a vat makes, from `0`
-up: those a program makes, with `intrinsics.iota()` and by making objects;
-those its [desugaring](../flan/desugaring.md) makes, such as its init
-function; those of a `core:` source's members [written in
-Flan](./imports.md#sources-written-in-flan), made when the vat first
-imports them; and those of the values the runtime makes in the vat on its
-own account, such as the [forwarder](./vats.md#what-crosses) an object of
-another vat arrives as. The [built-in
-objects](./README.md#the-global-environment) are made with the vat, before
-anything else in it, and their `iota`s have negative numbers, smaller than
-any other's.
+A vat gives each `iota` it makes a distinct sequence number, so no two `iota`s
+observable together in one vat have the same number. For `iota`s a program
+makes -- with `intrinsics.iota()` and by making objects -- the one made first
+has the smaller sequence number. Built-in objects and the objects a vat is
+granted are made before anything a program makes, so their `iota`s have
+smaller sequence numbers than any the program makes.
 
-Which number an `iota` has, beyond that order, is not specified: what the
-runtime makes in a vat, and when, is the implementation's, so the numbers
-of a program's own `iota`s need not start at `0`, or follow one another
-without a gap. The examples on these pages show the numbers this
-implementation gives.
+Exact sequence numbers, and the order among built-in or system-made objects,
+are not specified: what the runtime makes in a vat, and in what order, is the
+implementation's, so a program's own `iota`s need not start at any fixed
+number, or follow one another without a gap.
 
 ```console
 $ flan --eval 'const first = intrinsics.iota()
@@ -131,6 +122,7 @@ The [`debug` form](../formats/debug.md#identity-bearing-objects) writes an
 do not write one (see [identity-bearing
 objects](./README.md#identity-bearing-objects)).
 
+<!-- examples: skip: exact sequence numbers are not specified -->
 ```console
 $ fvi --no-read --write-format=debug:compact '[intrinsics.iota(), intrinsics.iota(), stdout.iota]'
 [#Iota(10),#Iota(11),#Iota(stdout)]

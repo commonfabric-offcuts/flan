@@ -85,7 +85,7 @@ messages.
   name.
 
 ```console
-$ flan --eval '[stdout instanceof Object, stderr instanceof Object, stdout.iota.sequence < 0, stdout.iota.name]'
+$ flan --eval '[stdout instanceof Object, stderr instanceof Object, stdout.iota :<: intrinsics.iota(), stdout.iota.name]'
 [
   true,
   true,

@@ -22,11 +22,11 @@ imported.flan:
 1
 --
 
-$ flan --eval 'import { Breaker } from core:base; [intrinsics.exit.class.name, intrinsics.exit.class == Breaker, intrinsics.exit.iota.sequence]'
+$ flan --eval 'import { Breaker } from core:base; [intrinsics.exit.class.name, intrinsics.exit.class == Breaker, intrinsics.exit.iota :<: intrinsics.iota()]'
 [
   @Breaker,
   true,
-  -15
+  true
 ]
 --
 
@@ -128,8 +128,8 @@ $ fvi --write-format=compact --load-from=early.flan < four.fval
 --
 exit 6
 
-$ fvi --no-read --write-format=compact '[exit :==: intrinsics.exit, exit.iota.sequence]'
-[true,-15]
+$ fvi --no-read --write-format=compact '[exit :==: intrinsics.exit, exit.iota.name]'
+[true,"exit"]
 --
 
 #
