@@ -183,7 +183,8 @@ fn checkOption(key, option) :: void {
     })
   }
 
-  if (repeat? && !((repeat instanceof Symbol) && REPEAT_MODES.locate(repeat)?)) {
+  if (repeat?
+    && !((repeat instanceof Symbol) && REPEAT_MODES.locate(repeat)?)) {
     const modes = `$`@all$`, $`@error$`, or $`@last$``
 
     badDescription(`${what}'s $`repeat$` must be ${modes}.`)
@@ -256,7 +257,8 @@ fn indexOf(description) :: Record {
 }
 
 ---
-An option's name as a message gives it where no word spells it.
+An option's name as a message gives it where no word of the argument list
+writes it.
 
 * args:
   * option: The option's description.

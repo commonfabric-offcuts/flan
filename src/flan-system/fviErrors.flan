@@ -144,6 +144,5 @@ name once bound in every program's global environment).
   * importHint: The runtime's hint for the name, possibly empty.
 * returns: The hint, or `""` for none.
 ---
-export fn unboundHintOf(name, item, noRead, importHint) :: String {
-  return (noRead && (name == item)) ? NO_INPUT_HINT : importHint
-}
+export fn unboundHintOf(name, item, noRead, importHint) :: String => (
+  (noRead && (name == item)) ? NO_INPUT_HINT : importHint)

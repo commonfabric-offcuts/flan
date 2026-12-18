@@ -193,11 +193,10 @@ then, and passes the answer, if any, as the fact `background`.
     them.
 * returns: Whether it does.
 ---
-export fn needsBackground(tty, facts) :: Boolean {
-  return (((tty[@colorMode] ?? @auto) == @auto)
+export fn needsBackground(tty, facts) :: Boolean => (
+  ((tty[@colorMode] ?? @auto) == @auto)
     && (depthOf(tty, facts) != @none)
     && isTerminal(tty, facts))
-}
 
 ---
 The color mode, which of the default palettes the output is colored by:
