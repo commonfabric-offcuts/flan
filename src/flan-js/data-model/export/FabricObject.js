@@ -1,4 +1,5 @@
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { StringUtil } from '@this/util';
 
 import { BaseFabricValue } from '#x/BaseFabricValue';
 import { FabricIota } from '#x/FabricIota';
@@ -18,10 +19,10 @@ import { FabricIota } from '#x/FabricIota';
  * such class is a subclass of this one, which defines the class's methods as
  * the members of its model protocol, names it as its static `CLASS_NAME`, and
  * holds the class itself, a `FabricClass`, as its static `CLASS`, which `get
- * class` yields. All of them have the one type: a class is not a type, and
- * `get type` does not tell classes apart. An
- * object's name, for the `debug` form and for messages, is its `iota`'s, if
- * that has one.
+ * class` yields. All of them have the one type, `object`, and are ordered
+ * among themselves by class first (see {@link #_impl_compare}). An object's
+ * name, for the `debug` form and for messages, is its `iota`'s, if that has
+ * one.
  *
  * This class is abstract: an object is always of some class which is a
  * subclass of it.
@@ -52,6 +53,16 @@ export class FabricObject extends BaseFabricValue {
   //
   // Instance members
   //
+
+  /**
+   * @returns {FabricIota} The `iota` of the object's class, the class which
+   * `get class` yields.
+   */
+  get classIota() {
+    const cls = /** @type {FabricObject} */ (this['_model_get class']());
+
+    return cls.#iota;
+  }
 
   /**
    * @override
@@ -105,12 +116,26 @@ export class FabricObject extends BaseFabricValue {
   }
 
   /**
-   * The order of the two objects' `iota`s, which is by sequence number.
+   * The order of two objects: by their classes' names, as strings are
+   * ordered; for two of one name, by their classes' `iota`s; and for two of
+   * one class, by their own `iota`s (all of which are ordered by sequence
+   * number). Class names are not unique (two classes of one name may be
+   * made in different scopes, or by one class statement evaluated twice),
+   * hence the classes' `iota`s.
    *
    * @override
    */
   _impl_compare(other) {
-    return this.#iota.compare(/** @type {FabricObject} */ (other).iota);
+    const obj    = /** @type {FabricObject} */ (other);
+    const byName = StringUtil.compareStrings(this.className, obj.className);
+
+    if (byName !== 0) {
+      return byName;
+    }
+
+    const byClass = this.classIota.compare(obj.classIota);
+
+    return (byClass !== 0) ? byClass : this.#iota.compare(obj.#iota);
   }
 
   /**

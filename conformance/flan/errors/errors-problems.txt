@@ -158,7 +158,6 @@ caught(fn () => 1 as Function)
 caught(fn () => 1.5 as Int)
 caught(fn () => [1, hole] as String)
 caught(fn () => 1 as 5)
-caught(fn () => 1 as @nope)
 caught(fn () => `${1, florp: 1}`)
 caught(fn () => `$nope{1}`)
 caught(fn () => `${1, minWidth: 5, maxWidth: 2}`)
@@ -179,7 +178,6 @@ $ fvi --no-read --write-format=compact --load-from=arith.flan
 [#core.problem.NotConvertibleExactly@1{className:@Float,toClassName:@Int,why:"it is not integral"},"Cannot convert a value of class `Float` to class `Int`: it is not integral."]
 [#core.problem.NotConvertibleExactly@1{className:@Array,toClassName:@String,why:"element 0 is not a one-code-point `string`"},"Cannot convert a value of class `Array` to class `String`: element 0 is not a one-code-point `string`."]
 [#core.problem.AsTargetNotClass@1{className:@Int},"The target of an `as` must be a class; got a value of class `Int`."]
-[#core.problem.AsSymbolTarget@1{symbol:@nope},"Cannot use `as` with the symbol `@nope`: `as` takes a class."]
 [#core.problem.TemplateKeywordUnknown@1{key:@florp},"A template hole without a directive takes no keyword argument `florp`."]
 [#core.problem.TemplateUnknownDirective@1{directive:@nope},"Unknown template directive: `nope`."]
 [#core.problem.TemplateMaxBelowMin@1{max:2,min:5},"Keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`."]
@@ -192,7 +190,7 @@ $ fvi --no-read --write-format=compact 'try { => 1 + "a" } catch (e) { => [e.pro
 --
 
 $ fvi --no-read --write-format=compact 'try { => 1 as @nope } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'
-[#core.problem.AsSymbolTarget@1{symbol:@nope},"program@14+5"]
+[#core.problem.AsTargetNotClass@1{className:@Symbol},"program@14+5"]
 --
 
 $ fvi --no-read --write-format=compact 'try { => `$nope{1}` } catch (e) { => [e.problem, errors.locationOf(e.stack[0][@span])] }'

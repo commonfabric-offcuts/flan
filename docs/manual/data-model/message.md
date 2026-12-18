@@ -273,10 +273,9 @@ program:1:12: Cannot apply a message in a method call: to apply one to the value
 
 These are the methods of the [class](../runtime/class.md) `Message`, which every
 message is of; `Message` is under `Value`. Besides the [universal
-methods](README.md#universal-methods), under which a message's `.type` is
-`@message`, a message has these. A message has no `.length`, `.size`, or
-bracket form of its own; use `.args` or `.keywords` and then access the
-resulting value.
+methods](README.md#universal-methods), a message has these. A message has no
+`.length`, `.size`, or bracket form of its own; use `.args` or `.keywords` and
+then access the resulting value.
 
 ### `.args`
 

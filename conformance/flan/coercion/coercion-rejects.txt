@@ -82,24 +82,10 @@ program:1:6-11: The target of an `as` must be a class; got a value of class `Out
 --
 exit 1
 
-$ fvi --no-read '5 as @nope'
---
-stderr:
-program:1:6-10: Cannot use `as` with the symbol `@nope`: `as` takes a class.
---
-exit 1
-
 $ fvi --no-read '5 as @float'
 --
 stderr:
-program:1:6-11: Cannot use `as` with the symbol `@float`: write `as Float`.
---
-exit 1
-
-$ fvi --no-read '"ab" as @array'
---
-stderr:
-program:1:9-14: Cannot use `as` with the symbol `@array`: write `as Array`.
+program:1:6-11: The target of an `as` must be a class; got a value of class `Symbol`.
 --
 exit 1
 

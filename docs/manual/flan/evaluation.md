@@ -67,7 +67,7 @@ Evaluation
 * A method call applies the method to the receiver with its arguments and
   yields a value, and so does each of the other forms, being a method call.
   The methods Flan defines, and what each accepts, are listed on the type
-  pages, and the ones every type has, `.type` and `.hash()`, among the
+  pages, and the ones every type has, `.class` and `.hash()`, among the
   [universal methods](../data-model/README.md#universal-methods). A method
   may take optional arguments after its required ones, as a stream's
   `printStr` does, and keyword arguments, as a data format's `write` does;

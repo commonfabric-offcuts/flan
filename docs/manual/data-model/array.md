@@ -203,8 +203,7 @@ $ fvi --write-format=compact '[it[1..2], it[1..!2], it[2..], it[..!1], [hole, 1,
 
 These are the methods of the [class](../runtime/class.md) `Array`, which every
 value of type `array` is of; `Array` is under `Value`. Besides the [universal
-methods](README.md#universal-methods), under which an array's `.type` is
-`@array`, an array has these.
+methods](README.md#universal-methods), an array has these.
 
 An array's elements are indexed from zero, and may have holes. The methods that
 visit elements skip holes, and call a function as `.forEach()` does. The [search

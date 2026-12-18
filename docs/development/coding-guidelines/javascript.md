@@ -448,9 +448,10 @@ outside could tell, and the code does neither.
   method `hash` is `_model_hash(algorithm)`; and the method `op ()`, which a
   call calls, is `['_model_op ()'](...args)`, which alone takes a rest
   argument and checks the argument count itself. `BaseFabricValue` defines
-  only `['_model_get type']()`, `_model_hash()`, `['_model_op :==:']()`,
-  `['_model_op :<=>:']()`, `['_model_op ==']()`, `['_model_op <=>']()`, and
-  `['_model_op as']()`, which every value has; the last is a default
+  only `['_model_get class']()`, `['_model_get objectReady']()`,
+  `_model_hash()`, `['_model_op :==:']()`, `['_model_op :<=>:']()`,
+  `['_model_op ==']()`, `['_model_op <=>']()`, and `['_model_op as']()`,
+  which every value has; the last is a default
   (`BaseFabricValue.isDefaultMethod()`), which a type, or a class a program
   defines, may override, as `FabricClass`'s `['_model_op as from']()` is
   for every class.

@@ -102,7 +102,7 @@ JavaScript's `Symbol.for("name")` makes a registered symbol, which has no
 literal syntax and is rarely used as data. Flan's
 [`symbol`](../data-model/symbol.md) is a name used as a value, written
 `@name` (or `@"any name"`), and is everywhere a name is: every record key
-is a symbol, as are a value's `.type`, a pickle's tag, and a message's
+is a symbol, as are a class's name, a pickle's tag, and a message's
 name. A symbol is not a string: `@abc` and `"abc"` are different values.
 
 Why: a `symbol` is for the program's own names, behind the scenes, and a
@@ -531,8 +531,8 @@ gives: `1 instanceof Int` and `1 instanceof Value` are `true`. The classes
 of the data types are closed: no program adds a method to `Int` or
 `Record`, or extends either.
 
-Why: a value's class says what it does (its methods), and its `.type` what
-it is as data, as in Smalltalk and Python, where every value has a class.
+Why: a value's class says what it is and what it does (its methods), as in
+Smalltalk and Python, where every value has a class.
 The meaning of the data types is fixed by the data model, and shared by
 every implementation, so no program changes it.
 

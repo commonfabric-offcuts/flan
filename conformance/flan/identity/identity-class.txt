@@ -95,13 +95,15 @@ program:1:1-26: Method `."op instanceof from"()` takes 1 argument; got 0.
 exit 1
 
 #
-# Classes are equal only to themselves, and compare as objects of one class
-# do, by their `iota`s.
+# Classes are equal only to themselves, and are ordered as objects are, by
+# their classes' names first: `Any`, of the class `metaclass Any`, is before
+# `Class`, of `metaclass Class`, though the `iota` of `Class` is before that
+# of `Any`.
 #
 
 $ fvi --no-read --write-format=compact \
-  'import { Class } from core:base; [Any == Any, Any == Class, Any :==: Any, Any :<: Class, Any > Class]'
-[true,false,true,false,true]
+  'import { Class } from core:base; [Any == Any, Any == Class, Any :==: Any, Any :<: Class, Any > Class, Any.iota > Class.iota]'
+[true,false,true,true,false,true]
 --
 
 #

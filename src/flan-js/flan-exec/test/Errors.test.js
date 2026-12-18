@@ -199,7 +199,6 @@ describe('evaluation', () => {
     ${'1 < 1.0'}                       | ${'ComparedClassesDiffer'}
     ${'"a" as (0).class'}             | ${'NotConvertible'}
     ${'1.5 as (0).class'}             | ${'NotConvertibleExactly'}
-    ${'1 as @int'}                    | ${'AsSymbolTarget'}
     ${'1 as 2'}                       | ${'AsTargetNotClass'}
     ${'1 instanceof 2'}               | ${'NotAClass'}
     ${'`$nope{1}`'}                   | ${'TemplateUnknownDirective'}

@@ -30,10 +30,9 @@ Flan adds nothing to the FVAL1 syntax of a `boolean`.
 
 ## Methods
 
-These are the methods of the [class](../runtime/class.md) `Boolean`, which
-every value of type `boolean` is of; `Boolean` is under `Value`. Besides the
-[universal methods](README.md#universal-methods), under which its `.type` is
-`@boolean`, a `boolean` has these.
+These are the methods of the [class](../runtime/class.md) `Boolean`, which every
+value of type `boolean` is of; `Boolean` is under `Value`. Besides the
+[universal methods](README.md#universal-methods), a `boolean` has these.
 
 ### Logical not operator `!x`
 

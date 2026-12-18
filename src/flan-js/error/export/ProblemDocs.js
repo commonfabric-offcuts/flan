@@ -242,19 +242,10 @@ export class ProblemDocs {
           + 'array length. _max_ is the limit.'
       }],
 
-      ['AsSymbolTarget', {
-        doc:
-          'A coercion whose right-hand side is a `symbol`, as `as` took '
-          + 'before every value had a class: `5 as @float`. The first names '
-          + 'the class of the type the symbol names (`Float`); the second is '
-          + 'for a symbol naming no type. Located at the right-hand side.',
-        forms: [{}, { className: null }]
-      }],
-
       ['AsTargetNotClass', {
         doc:
-          'A coercion whose right-hand side is not a class (nor a `symbol`): '
-          + '`5 as 7`. Located at the right-hand side.'
+          'A coercion whose right-hand side is not a class: `5 as 7`, '
+          + '`5 as @float`. Located at the right-hand side.'
       }],
 
       ['AsWrongResult', {

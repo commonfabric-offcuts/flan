@@ -1119,26 +1119,13 @@ is the limit.
 
 It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
-#### AsSymbolTarget
-
-Problem: `core.problem.AsSymbolTarget@1 { symbol :: Symbol, className? :: Symbol
-}`.
-
-* ``Cannot use `as` with the symbol `@<symbol>`: write `as <className>`.``
-* ``Cannot use `as` with the symbol `@<symbol>`: `as` takes a class.``
-
-A coercion whose right-hand side is a `symbol`, as `as` took before every value
-had a class: `5 as @float`. The first names the class of the type the symbol
-names (`Float`); the second is for a symbol naming no type. Located at the
-right-hand side.
-
 #### AsTargetNotClass
 
 Problem: `core.problem.AsTargetNotClass@1 { className :: Symbol }`.
 
 * ``The target of an `as` must be a class; got a value of class `<className>`.``
 
-A coercion whose right-hand side is not a class (nor a `symbol`): `5 as 7`.
+A coercion whose right-hand side is not a class: `5 as 7`, `5 as @float`.
 Located at the right-hand side.
 
 #### AsWrongResult

@@ -1,6 +1,6 @@
 import {
-  FabricArray, FabricFunction, FabricInt, FabricIota, FabricObject,
-  FabricString
+  FabricArray, FabricClass, FabricFunction, FabricInt, FabricIota,
+  FabricObject, FabricString
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 
@@ -118,5 +118,55 @@ describe('callerForArg()', () => {
     expect(obj.calls).toStrictEqual([
       [new FabricInt(0n), ONE], [new FabricInt(1n), new FabricString('a')]
     ]);
+  });
+});
+
+describe('the order of objects', () => {
+  /**
+   * Makes a JS class of objects of a class of the given name, which is made
+   * with the given sequence number.
+   *
+   * @param {string} name The class's name.
+   * @param {bigint} sequence The sequence number of the class's `iota`.
+   * @returns {new (iota: FabricIota) => FabricObject} The JS class.
+   */
+  const classOf = (name, sequence) => {
+    const cls = new FabricClass(
+      new FabricIota(sequence, name), name, FabricClass.OBJECT);
+
+    return class extends FabricObject {
+      static CLASS_NAME = name;
+      static CLASS      = cls;
+    };
+  };
+
+  // Each step of the order disagrees with the one after it: `Late`'s class
+  // and objects have lower sequence numbers than those of the two classes
+  // named `Early`, and of those, `Again`'s class has the lower number and its
+  // objects the higher ones.
+  const Late  = classOf('Late', 1n);
+  const Early = classOf('Early', 2n);
+  const Again = classOf('Early', 0n);
+
+  test('is by class name, then by the class\'s `iota`, then by the object\'s', () => {
+    const late1  = new Late(new FabricIota(10n));
+    const late2  = new Late(new FabricIota(11n));
+    const early1 = new Early(new FabricIota(12n));
+    const early2 = new Early(new FabricIota(13n));
+    const again1 = new Again(new FabricIota(14n));
+    const again2 = new Again(new FabricIota(15n));
+    const sorted = [early2, late1, again2, early1, late2, again1]
+      .sort((a, b) => a.compare(b));
+
+    expect(sorted.map((obj) => obj.iota.sequence))
+      .toStrictEqual([14n, 15n, 12n, 13n, 10n, 11n]);
+    expect(again1.compareIntraType(late1)).toBe(-1);
+    expect(late1.compareIntraType(early2)).toBe(1);
+  });
+
+  test('`classIota` is the `iota` of the object\'s class', () => {
+    const obj = new Late(new FabricIota(3n));
+
+    expect(obj.classIota).toBe(/** @type {*} */ (Late).CLASS.iota);
   });
 });

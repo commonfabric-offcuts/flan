@@ -31,8 +31,8 @@ the payload. It is up to the producer and consumer of a value to agree on
 those. The version that every type tag carries is a convention for evolving
 such agreements over time: the [tag syntax](README.md#tags) requires it, but
 gives no version a meaning. A pickle tagged `Bytes@1` is a pickle, not a
-[`blob`](blob.md) value, whatever its payload, and a pickle's `.type` is
-`@pickle`, never its tag.
+[`blob`](blob.md) value, whatever its payload, and its class is `Pickle`,
+never one named for its tag.
 
 Two pickles are [equal](README.md#equality) when their tags are equal and
 their payloads are equal.
@@ -266,12 +266,11 @@ program:1:2: The pickle tag `widget` must be quoted: write `#"widget"`.
 
 ## Methods
 
-These are the methods of the [class](../runtime/class.md) `Pickle`, which
-every pickle is of, whatever its tag; `Pickle` is under `Value`. Besides the
-[universal methods](README.md#universal-methods), under which a pickle's
-`.type` is `@pickle` (and notably not its tag), a pickle has these. A pickle
-has no `.length`, `.size`, or bracket form of its own; use `.payload` and
-then access the resulting value.
+These are the methods of the [class](../runtime/class.md) `Pickle`, which every
+pickle is of, whatever its tag; `Pickle` is under `Value`. Besides the
+[universal methods](README.md#universal-methods), a pickle has these. A pickle
+has no `.length`, `.size`, or bracket form of its own; use `.payload` and then
+access the resulting value.
 
 ### `.tag`
 

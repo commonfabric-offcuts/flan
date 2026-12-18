@@ -409,12 +409,6 @@ export class ProblemCatalog {
       ['ArrayTooLong', 'max:int',
         (f) => `Array too long: more than ${f.max} elements.`],
 
-      ['AsSymbolTarget', 'symbol:symbol className?:symbol',
-        (f) => `Cannot use \`as\` with the symbol \`@${method(f.symbol)}\`: `
-          + ((f.className === null)
-            ? '`as` takes a class.'
-            : `write \`as ${f.className}\`.`)],
-
       ['AsTargetNotClass', 'className:symbol',
         (f) => `The target of an \`as\` must be a class; got ${value(f)}.`],
 

@@ -796,9 +796,10 @@ describe('method calls', () => {
 
   test('a getter call is a call of the method `get <name>`', () => {
     expect(evaluate('value."get length"()', '[1, 2]').value).toBe(2n);
-    expect(evaluate('value."get type"()', '[1, 2]').string).toBe('array');
-    expect(evaluate('value."get length"()."get type"()', '"x"').string)
-      .toBe('int');
+    expect(evaluate('value."get class"()', '[1, 2]').classNameString)
+      .toBe('Array');
+    expect(evaluate('value."get length"()."get class"()', '"x"').classNameString)
+      .toBe('Int');
     expect(() => evaluate('value."get length"', '[1]'))
       .toThrow('`value."get length"`: Cannot get `."get length"` of a value of class `Array`.');
     expect(() => evaluate('value."get length"(1)', '[1]'))
