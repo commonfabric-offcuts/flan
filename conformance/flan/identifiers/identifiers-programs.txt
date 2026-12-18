@@ -4,7 +4,7 @@
 # name (`fvi` binds `it`); `true_` and `_true` are variables, not the
 # literal. The name in
 # a getter call or a method call may have `_` in it, and is a name the value's
-# type does not have.
+# class does not have.
 # An identifier of 101 characters is not a variable. In a literal, a key,
 # symbol, or tag with `_` is read as in FVAL1.
 #

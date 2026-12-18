@@ -491,7 +491,7 @@ describe('`without`', () => {
     expect(array._model_without(int(0))).not.toBe(array);
   });
 
-  test('throws a runtime error for an index of the wrong type', () => {
+  test('throws a runtime error for an index of the wrong class', () => {
     expect(() => build()._model_without(str('x'))).toThrow(
       new FlanRuntimeError('Argument 1 of `.without()` must be an `Int`; got a'
         + ' value of class `String`.'));

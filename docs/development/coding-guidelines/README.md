@@ -153,7 +153,7 @@ historical records described below.
 Instances of the rule:
 
 * A retired syntax or option form gets no error message of its own. It is an
-  unrecognized form, or a value of the wrong type, and gets exactly the error
+  unrecognized form, or a value of the wrong class, and gets exactly the error
   any other such input gets: if palette colors once written as bare integers
   are now written <code>xterm<i>N</i></code>, a bare integer is reported as any
   other malformed color is.

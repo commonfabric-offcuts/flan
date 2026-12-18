@@ -2522,7 +2522,7 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * A state of `KeyPair@1` or `Unavailable@1` which, read as a payload, is
-   * not one the tag takes (a property missing, extra, or of the wrong type, an
+   * not one the tag takes (a property missing, extra, or of the wrong class, an
    * empty `algorithm`, an `Unavailable@1` reason outside its vocabulary).
    *
    * @param {StandardPayloadProblem} problem The problem.

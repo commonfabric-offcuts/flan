@@ -35,9 +35,8 @@ Evaluation
   `it.tag.string` on a pickle yields a `string`, and `it.blob.length`
   on a hash yields the payload length in bytes. (A method may instead produce
   [`void`](#producing-void).)
-* Which methods a value has depends only on its type, except for a value of
-  type [`object`](../runtime/object.md), where it depends on the object. For
-  example, `.length` applies to every array, string, and `blob`, and to
+* Which methods a value has depends on its [class](../runtime/class.md).
+  For example, `.length` applies to every array, string, and `blob`, and to
   nothing else, and `.displayWidth` applies only to strings; `()` applies to
   the objects which are functions.
 * A method call's or a call's arguments (each argument spread's expression,
@@ -51,7 +50,7 @@ Evaluation
   optional argument's value, if it has one, in its place, and the number of
   those is the argument count the method checks. So an error in an
   argument is reported before what is wrong with the method call itself,
-  such as a method the receiver's type does not have, a receiver which takes
+  such as a method the receiver's class does not have, a receiver which takes
   no bracket form or cannot be called, or the wrong number of arguments.
   With an argument spread or an optional argument among them, the arguments
   together are one array, made as the
@@ -67,7 +66,7 @@ Evaluation
 * A method call applies the method to the receiver with its arguments and
   yields a value, and so does each of the other forms, being a method call.
   The methods Flan defines, and what each accepts, are listed on the type
-  pages, and the ones every type has, `.class` and `.hash()`, among the
+  pages, and the ones every value has, `.class` and `.hash()`, among the
   [universal methods](../data-model/README.md#universal-methods). A method
   may take optional arguments after its required ones, as a stream's
   `printStr` does, and keyword arguments, as a data format's `write` does;
@@ -214,13 +213,13 @@ to:
   (including if the value has no keys or indices), with the bracket form
   `[key]`, except in a position which [accepts `void`](#producing-void),
   where it produces `void` instead. Negative indices and array holes
-  count as nonexistent. A key of the wrong type is an error too:
+  count as nonexistent. A key of the wrong class is an error too:
   a record's key is a `symbol`, or a `string` naming one, so `it[1]` on a
   record is an error, and an index is an `int`, so `it["1"]` on an array is
   an error.
-* A method call whose method the value's type does not have, whose argument
+* A method call whose method the value's class does not have, whose argument
   count is wrong, or whose arguments are not what the method accepts.
-* A getter call whose getter the value's type does not have.
+* A getter call whose getter the value's class does not have.
 * A call of a value which is not a function, or of a function with the wrong
   number of arguments, or with arguments which are not what it accepts.
 * An expression which [produces `void`](#producing-void), where a value is

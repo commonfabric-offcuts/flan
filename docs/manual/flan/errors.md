@@ -202,7 +202,7 @@ are part of the text. Every message ends with a period.
 
 A literal taken from the text or the value (a token, a word, a name, a key)
 appears in a message between backticks, as is. Where a message shows a value
-whose type may vary, the value's rendering in Flan's own syntax goes
+whose class may vary, the value's rendering in Flan's own syntax goes
 between the backticks instead, so a string shows with its double quotes, as in
 `` `"x"` ``, and an `int` as `` `5` ``.
 
@@ -766,7 +766,7 @@ it, from its first operand, or for a
 `` Argument 1 of `.hash()` must be … ``, is located at that argument, inside
 any parentheses, or at the spread's operand among whose elements it
 is: so an array or record literal's computed key, spread, or hole count of
-the wrong type is located there, since the literal desugars to method
+the wrong class is located there, since the literal desugars to method
 calls; see [arrays](./ast/from-text.md#arrays) and [records](./ast/from-text.md#records)); a variable with no binding; or the expression of a `const` declaration
 which produces `void`. The parts of an
 [array literal](./ast/from-text.md#arrays) are arguments of the calls it desugars to,
@@ -1019,7 +1019,7 @@ index :: Int, expected :: String, why :: String }`.
 
 * ``Argument <index> of `.<name>()` must be <expected>: <why>``
 
-A method argument of the right type which is not well-formed as what the method
+A method argument of the right class which is not well-formed as what the method
 takes, where what is wrong with it is a sentence of its own, _why_. The palettes
 and colors of [`core:tty`](../runtime/tty.md) are such arguments:
 `modeOf("nope")` is `` Argument 1 of `modeOf()` must be a color: Invalid color:
@@ -1066,7 +1066,7 @@ index :: Int, expected :: String, actual :: String }`.
 
 * ``Argument <index> of `.<name>()` must be <expected>; got <actual>.``
 
-A method argument of the right type which is not a value the method takes in
+A method argument of the right class which is not a value the method takes in
 that place. A string's search methods take a one-code-point string as an item:
 `"abc".startsWith("ab")` is `` Argument 1 of `.startsWith()` must be a
 one-code-point `string`; got a `string` of 2 code points. `` (a string to look
@@ -1822,14 +1822,13 @@ objectName? :: Symbol, name? :: Symbol }`.
 * ``Cannot call `.<name>()` on an object which has no such method.``
 
 When the receiver is an [`object`](../runtime/object.md), a method it lacks is
-reported of the object, by its name, and not of its type, since which methods an
-object has is a matter of the object: `` Cannot get `.<name>` of `<objectName>`:
-it has no such getter. ``, `` Cannot call `.<name>()` on `<objectName>`: it has
-no such method. ``, `` Cannot index `<objectName>`: it has no method `op []`.
-``, and `` Cannot call `<objectName>`: it has no method `op ()`. `` (a call of
-an object which is not a function). An object with no name is not named: ``
-Cannot call an object which has no method `op ()`. ``, and likewise for the
-others.
+reported of the object, by its name (where any other value's is reported of its
+class): `` Cannot get `.<name>` of `<objectName>`: it has no such getter. ``, ``
+Cannot call `.<name>()` on `<objectName>`: it has no such method. ``, `` Cannot
+index `<objectName>`: it has no method `op []`. ``, and `` Cannot call
+`<objectName>`: it has no method `op ()`. `` (a call of an object which is not a
+function). An object with no name is not named: `` Cannot call an object which
+has no method `op ()`. ``, and likewise for the others.
 
 #### ObjectNotReady
 
@@ -1861,7 +1860,7 @@ firstClassName :: Symbol, secondClassName :: Symbol }`.
 An [arithmetic operator](./operators.md#arithmetic-operators) (`+`, `-`, `*`,
 `/`, `%`, or `**`, which call the intrinsics object's methods of those names
 with `infix ` before them, and so the first operand's method `op +`, `op -`, `op
-*`, `op /`, `op %`, or `op **`) of two values of different types, the first
+*`, `op /`, `op %`, or `op **`) of two values of different classes, the first
 operand's class named first: _verb_ is `add`, `subtract`, `multiply`, `divide`,
 `take the remainder of`, or `exponentiate`. A [bitwise
 operator](./operators.md#bitwise-operators) (`<<`, `>>`, `&`, `^`, or `|`)
@@ -1910,7 +1909,7 @@ expected :: String, why :: String }`.
 * ``Print option `<key>` must be <expected>: <why>``
 * ``Keyword argument `<key>` must be <expected>: <why>``
 
-An option of the right type which is not well-formed as what it takes. _why_ is
+An option of the right class which is not well-formed as what it takes. _why_ is
 what is wrong, a sentence of its own.
 
 #### OptionUnknown
@@ -1943,7 +1942,7 @@ expected :: String, actual :: String }`.
 * ``Print option `<key>` must be <expected>; got <actual>.``
 * ``Keyword argument `<key>` must be <expected>; got <actual>.``
 
-An option of the right type which is not a value it takes. _expected_ and
+An option of the right class which is not a value it takes. _expected_ and
 _actual_ are the phrases the message reads.
 
 #### PartWrongClass
@@ -2468,7 +2467,7 @@ run](#errors-which-end-the-run): the errors of values and calls,
 such as indexing, keys, slices, method and function arguments and their
 counts, keyword arguments, `void` where a value is needed, getters and methods
 a value lacks, unbound and non-variable names, and finished breakers; the
-errors of arithmetic (operands of different types, division by zero, a
+errors of arithmetic (operands of different classes, division by zero, a
 negative exponent), of comparison (values of different types, `quant`s of
 different units), of conversion and coercion (`as`, and spreads), and of
 templates' holes; the errors of options, of streams and files, of the
@@ -2678,8 +2677,8 @@ What is wrong with the payload of a pickle under a [standard pickle
 tag](../data-model/standard-pickle-tags.md), as the FVJ1 encoding error
 above states it. The payload is
 checked in this order, and the first problem found is the one reported: its
-type; each property, in key order, for whether the tag allows it and then for
-its type; each required property, for its presence; `algorithm`, for being
+class; each property, in key order, for whether the tag allows it and then for
+its class; each required property, for its presence; `algorithm`, for being
 non-empty; and then, for `Unavailable@1`, the reason, the error kind, and
 which properties go with the reason. The problems:
 

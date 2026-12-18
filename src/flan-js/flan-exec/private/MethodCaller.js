@@ -347,7 +347,7 @@ export class MethodCaller {
   }
 
   /**
-   * Makes the error for calling the method on a receiver whose type lacks
+   * Makes the error for calling the method on a receiver whose class lacks
    * it, in the words of the form the method name is the sugar for.
    *
    * @param {BaseFabricValue} value The receiver.

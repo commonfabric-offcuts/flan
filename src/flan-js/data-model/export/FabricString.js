@@ -423,11 +423,11 @@ export class FabricString extends BaseFabricValue {
    * points, each a one-code-point `string`, as `[i]` and `forEach` give them (a
    * lone surrogate is one). Any other target is no answer.
    *
-   * @param {BaseFabricValue} type The target.
+   * @param {BaseFabricValue} cls The target.
    * @returns {?FabricArray} The array, or `null` (`void`) for no answer.
    */
-  ['_model_op as'](type) {
-    if (BaseFabricValue.typeNameOfClassElseNull(type) !== 'array') {
+  ['_model_op as'](cls) {
+    if (BaseFabricValue.typeNameOfClassElseNull(cls) !== 'array') {
       return null;
     }
 

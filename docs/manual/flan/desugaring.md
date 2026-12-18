@@ -66,8 +66,8 @@ it."op []"(1)
 6
 ```
 
-So everything a value responds to is a method of its type, and a method is
-identified by its whole name. A type may have a getter and another method
+So everything a value responds to is a method of its class, and a method is
+identified by its whole name. A class may have a getter and another method
 whose names differ only by the `get `, and they are two methods: the getter
 call `.hash` calls a method `get hash`, not the method `hash`, and the method
 call `.length()` calls a method `length`, not the getter `get length`. The
@@ -102,7 +102,7 @@ it:
   methods are named and not a rule that derives a name from a form: the name
   of each operator form's method is the one stated here.
 
-Where a value's type lacks the method, each of the forms defined as a method
+Where a value's class lacks the method, each of the forms defined as a method
 call reports that in its own words (see the
 [runtime error catalog](./errors.md#runtime-error-catalog)); every other error
 is the core form's.
@@ -143,13 +143,13 @@ no bearing on what an operator does (see
 | `x instanceof C` | `intrinsics."infix instanceof"(x, C)` | calls `C."op instanceof from"(x)` |
 
 * An arithmetic or bitwise operator's method calls the first operand's method
-  of the same operator with the second, and that method is the type's (see
+  of the same operator with the second, and that method is its class's (see
   [`int`](../data-model/int.md#methods) and
   [`float`](../data-model/float.md#methods)).
 * A comparison's method compares the two values itself, as
   [the comparisons' page](../runtime/comparison.md) describes; the values'
   methods it uses are `op :==:`, `op :<=>:`, `op ==`, and `op <=>`, which
-  every type has.
+  every value has.
 * `as` asks the value's side first and the class's side second, by
   [the coercion protocol](./operators.md#the-coercion-operator-as).
 * `instanceof` is answered by `C`'s method `op instanceof from`, a class's

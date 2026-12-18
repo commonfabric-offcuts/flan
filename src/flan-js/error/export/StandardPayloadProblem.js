@@ -104,7 +104,7 @@ export class StandardPayloadProblem {
   }
 
   /**
-   * A record payload's property whose value is of the wrong type.
+   * A record payload's property whose value is of the wrong class.
    *
    * @param {string} tag The tag.
    * @param {string} key The property.
@@ -182,7 +182,7 @@ export class StandardPayloadProblem {
   }
 
   /**
-   * A payload of the wrong type: not the `record` the tag takes.
+   * A payload of the wrong class: not the `record` the tag takes.
    *
    * @param {string} tag The tag.
    * @param {string} expectedClassName The name of the class the payload

@@ -1,6 +1,6 @@
 #
 # Runtime errors in computed values: an expression whose result is not of a
-# type its place takes (record key, pickle tag, hole count), an argument of
+# class its place takes (record key, pickle tag, hole count), an argument of
 # the method the literal desugars to, and an error inside an expression's own
 # evaluation, each located at the expression.
 #
@@ -78,7 +78,7 @@ exit 1
 
 #
 # Style departure: the key is written as a string, not `@a`, since the error
-# names its type.
+# names its class.
 #
 
 $ fvi '#T@1(it["a"])' < value.fval

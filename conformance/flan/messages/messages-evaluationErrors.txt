@@ -1,7 +1,7 @@
 #
 # Runtime errors of messages: a computed name which is not a `symbol`, an
 # argument which produces `void`, a spread which does not convert, and the
-# intrinsics object's method `message` called with parts of the wrong types,
+# intrinsics object's method `message` called with parts of the wrong classes,
 # or positional arguments with a hole.
 #
 

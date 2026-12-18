@@ -1,6 +1,6 @@
 #
 # Intra-type equality for two values of different types: an error from each
-# intrinsic, which names the type of the first value and then that of the
+# intrinsic, which names the class of the first value and then that of the
 # second. The results before the error are written, and nothing after it is
 # evaluated.
 #

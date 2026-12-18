@@ -35,7 +35,7 @@ $ fvi --no-read --write-format=compact '[1, 2, 3, 2].locate(2, (@from): 2); #.m(
 --
 
 #
-# A key of another type is the record method's error; a `throw` takes no
+# A key of another class is the record method's error; a `throw` takes no
 # computed keyword.
 #
 

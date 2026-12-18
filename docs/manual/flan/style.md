@@ -320,8 +320,8 @@ $ flan --eval 'fn twice(x) {
 * **`==` and the other intra-type comparisons by default.** Comparing two
   values of different types with them is an error, which catches a mistake;
   [`:==:`](../runtime/comparison.md) and the other inter-type comparisons
-  are for values whose types may differ on purpose, such as an `int` or a
-  symbol (`width :!=: @auto`).
+  are for a value whose class may vary on purpose, such as one which is an
+  `int` or a symbol (`width :!=: @auto`).
 * **Parentheses around a comparison** which is the operand of `&&` or `||`,
   or a conditional's test: `(n > 0) && (n < 10)`, `(n > 0) ? n : 0`. The
   language does not need them there; they show the parts at a glance.

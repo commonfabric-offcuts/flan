@@ -1,5 +1,5 @@
 #
-# Method calls in expressions: `.hash()` on each receiver type, with the
+# Method calls in expressions: `.hash()` on each receiver's class, with the
 # arity and argument errors.
 #
 
@@ -237,8 +237,8 @@ $ fvi --write-format=compact \
 --
 
 #
-# Resolution: a method, a getter included, exists only as a value's type's. A
-# name a type lacks is the same error whether or not any other type has it,
+# Resolution: a method, a getter included, exists only as a value's class's. A
+# name a class lacks is the same error whether or not any other class has it,
 # and a host-language member of the implementation is not a getter.
 #
 

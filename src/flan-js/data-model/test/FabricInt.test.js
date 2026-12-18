@@ -358,7 +358,7 @@ describe('FabricInt', () => {
         .toThrow('Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.');
     });
 
-    test('gives no answer (`null`) for any other type', () => {
+    test('gives no answer (`null`) for any other class', () => {
       const int = /** @type {*} */ (new FabricInt(1n));
 
       expect(int['_model_op as'](FabricClass.typeClassForNameElseNull('Int'))).toBe(null);

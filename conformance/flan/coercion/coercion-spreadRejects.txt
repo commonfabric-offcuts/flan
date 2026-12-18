@@ -1,10 +1,10 @@
 #
-# Coercions between arrays and other types rejected, and spreads which do
+# Coercions between arrays and other classes rejected, and spreads which do
 # not convert.
 #
 
 #
-# An array which does not fit the type it is converted to: which element,
+# An array which does not fit the class it is converted to: which element,
 # and why.
 #
 
@@ -99,7 +99,7 @@ exit 1
 
 #
 # Called directly, `concat` and `overlay` convert nothing: their arguments'
-# type errors.
+# class errors.
 #
 
 $ fvi --no-read '[0].concat("ab")'

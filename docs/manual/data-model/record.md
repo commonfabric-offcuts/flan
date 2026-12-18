@@ -160,7 +160,7 @@ spread   ::= "..." expression
   (``A record entry needs a `:`; write `:a` for `a: a`.``).
 * An entry may be a spread entry, `{ ...it, a: 1 }`, which takes a
   `record` and stands for its properties, each a property at the spread
-  entry's place. A value of another type is converted to a record by
+  entry's place. A value of another class is converted to a record by
   [`as`](../flan/operators.md#spreads-and-as) first, the spread's own
   conversion (`intrinsics."infix as"(x, intrinsics.Record)`), so a spread of an array
   of `{ key, value }` pairs places their properties; one which does not
@@ -233,7 +233,7 @@ value of type `record` is of; `Record` is under `Value`. Besides the [universal
 methods](README.md#universal-methods), a record has these.
 
 Properties are always accessed with bracket syntax (`["key"]`), not dot
-syntax (not `.key`). The dot syntax is reserved for the methods of the type,
+syntax (not `.key`). The dot syntax is reserved for the methods of its class,
 so `it.size` is the count of properties even if the record happens to have a
 property named `size`; that property is `it[@size]`. A key is a `symbol` or,
 for familiarity, a `string` naming it: `it[@x]` and `it["x"]` are the same

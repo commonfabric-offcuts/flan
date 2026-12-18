@@ -127,7 +127,7 @@ export class PaletteOverride {
     BaseFabricValue.mustBeValue(value);
 
     if (value.typeName !== 'record') {
-      throw FlanArgError.mustBe('palette', 'record');
+      throw FlanArgError.mustBeOfClasses('palette', ['Record']);
     }
 
     const keys    = [...value.entries()].map(([key]) => key);
@@ -176,7 +176,7 @@ export class PaletteOverride {
     BaseFabricValue.mustBeValue(record);
 
     if (record.typeName !== 'record') {
-      throw FlanArgError.mustBe('palette', 'record');
+      throw FlanArgError.mustBeOfClasses('palette', ['Record']);
     }
 
     const resolve = /** @type {*} */ (

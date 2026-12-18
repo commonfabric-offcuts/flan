@@ -1,7 +1,7 @@
 #
 # What a program sees of a class and its metaclass, a class being the one
 # object of its metaclass: their classes, the instance tests and superclass
-# chains, their names, types, `iota`s, and readiness, identity, written
+# chains, their names, `iota`s, and readiness, identity, written
 # forms, and the errors which name them. The same whatever the class's
 # static members.
 #

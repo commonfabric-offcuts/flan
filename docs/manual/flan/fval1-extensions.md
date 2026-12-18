@@ -13,7 +13,7 @@ chapter specifies them. The additions:
   itself be followed by another: `[1, 2, 3].length`, `it[@x][2]`. A
   method call's or a call's arguments and a bracket form's key are
   expressions: `it[@items][it[@n]]`. FVAL1 has none of these; the
-  methods are Flan's, and each type's page lists the ones its type has.
+  methods are Flan's, and each type's page lists the ones its class has.
 * **Variables.** An identifier where a value could begin, other than one of
   the [reserved words](./grammar.md#reserved-words) (the value syntax's and
   Flan's own), is a variable: a reference to a binding, such as `it` or
@@ -79,7 +79,7 @@ chapter specifies them. The additions:
   [`record`](../data-model/record.md#flan-syntax) pages describe, and a
   literal with one is a computed value too. Among a method call's or a call's
   arguments, the elements of an array may be spread the same way:
-  `it.f(...args)`. A spread of a value of another type converts it first,
+  `it.f(...args)`. A spread of a value of another class converts it first,
   by [`as`](./operators.md#spreads-and-as). In FVAL1, `...` is a syntax error.
 * **The `void` wrangler.** `a ?? b` is what `a` produces, or what `b`
   produces if `a` [produces `void`](./evaluation.md#producing-void):

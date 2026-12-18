@@ -72,7 +72,7 @@ program:1:25: Cannot give a value to `continue`.
 exit 1
 
 #
-# A key of the wrong type is `x[k]`'s error, and a target with no bracket
+# A key of the wrong class is `x[k]`'s error, and a target with no bracket
 # form, or which produces `void`, is an error too.
 #
 

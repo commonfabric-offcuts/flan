@@ -142,7 +142,7 @@ each argument must be a value. A call with another number of arguments is a
   [array](../data-model/array.md) of the given length, from `0` through the
   [longest an array may be](../limits.md#sizes), every element of which is
   a hole: `intrinsics.emptyArray(3)` is `[hole * 3]`. A length of another
-  type, a negative one, or one past the limit is a
+  class, a negative one, or one past the limit is a
   [runtime error](../flan/errors.md#runtime-error-catalog).
 * `.record(...pairs :: [...Any]) :: Record` -- Makes a
   [record](../data-model/record.md) from pairs of a key (a `symbol`, or a

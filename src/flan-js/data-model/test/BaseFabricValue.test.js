@@ -485,7 +485,7 @@ describe('BaseFabricValue', () => {
     }
   });
 
-  test('bracket access checks the key type', () => {
+  test('bracket access checks the key\'s class', () => {
     expect('_model_op []' in int(1)).toBe(false);
     expect(() => prepare('value[0]').evaluate(env(int(1)))).toThrow(FlanRuntimeError);
     expect(() => parse('{ 1: "x" }')['_model_op []'](int(1))).toThrow(FlanRuntimeError);

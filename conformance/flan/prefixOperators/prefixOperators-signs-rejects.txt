@@ -208,8 +208,8 @@ lineEndComment.flan:1:15: Expected an expression.
 exit 2
 
 #
-# The method exists on `int` and `float` only: on any other type, each is
-# the runtime error of a method the receiver's type does not have.
+# The method exists on `int` and `float` only: on any other class, each is
+# the runtime error of a method the receiver's class does not have.
 #
 
 $ fvi --no-read -- '-true'

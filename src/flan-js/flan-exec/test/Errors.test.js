@@ -175,7 +175,7 @@ describe('evaluation', () => {
     expect(result.problem.tag).toEqual(new FabricSymbol('a@1'));
   });
 
-  test('a `catch` catches an index of the wrong type, as its problem', () => {
+  test('a `catch` catches an index of the wrong class, as its problem', () => {
     const result = run('try { => [1][@x] } catch (e) { => e.problem }');
 
     expect(result.tag.string).toBe('core.problem.IndexNotInt@1');

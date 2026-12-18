@@ -120,7 +120,7 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
   `[...[1, hole, 2], 3]` is `[1, hole, 2, 3]`, `[...[hole * 3]]` is
   `[hole * 3]`, and holes that come together from either side of a spread
   entry are one run, as adjacent holes always are: `[hole, ...[hole], hole]`
-  is `[hole * 3]`. A value of another type is converted to an array by
+  is `[hole * 3]`. A value of another class is converted to an array by
   [`as`](../flan/operators.md#spreads-and-as) first, the spread's own
   conversion (`intrinsics."infix as"(x, intrinsics.Array)`), so `[..."ab"]` is
   `["a", "b"]`; one which does not convert is that runtime error, located at
@@ -137,7 +137,7 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
   hole at the index; and an entry with an optional value `(i): ?x` whose
   operand produces `void` is omitted, as an optional entry of a record is.
   They are calls of `.with()` and `.without()` (see below), so a computed
-  index of the wrong type, or a negative one, is their runtime error.
+  index of the wrong class, or a negative one, is their runtime error.
 * An element that is itself an array, a record, or a pickle may hold
   expressions of its own, at any depth: `[[it]]`.
 * In an array, `void` is no hole: it is an expression, which produces no

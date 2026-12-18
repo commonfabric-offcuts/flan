@@ -84,7 +84,7 @@ any of:
 
 * Text which is not one value in FVAL, or a value which is not a record.
 * A key which is not one of the four.
-* A value of the wrong type for its key, or a name the key does not take:
+* A value of the wrong class for its key, or a name the key does not take:
   `@on` and `@off` are not values of `color`, for instance.
 * A `width` outside the range.
 * `paletteOverrides` which are not
