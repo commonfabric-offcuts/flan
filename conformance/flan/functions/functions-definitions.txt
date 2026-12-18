@@ -83,9 +83,9 @@ $ fvi --no-read --write-format=compact 'fn adder(n) { fn add(x) => x + n; return
 #
 
 $ fvi --no-read --write-format=debug:compact '(fn f(x) => x); (fn f(x) => x)(@called); fn (x) => x'
-#object(f)
+#Function(f)
 @called
-#object(12)
+#Function(12)
 --
 
 #

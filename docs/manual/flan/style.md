@@ -199,7 +199,7 @@ $ flan --eval 'class Point {
 }
 
 => new Point(1, 2).plus(new Point(3, 4))'
-#object(Point) {
+#Point(12) {
   x: 4,
   y: 6
 }

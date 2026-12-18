@@ -10,11 +10,11 @@
 #
 
 $ fvi --no-read --write-format=debug:compact '[[1, 2], #0x[01], true, 1.0, 1, null, #t@1(1), #quant[m: 1], {}, "s", @s, undefined].map(fn (-, v) => v.class)'
-[#object(Array),#object(Blob),#object(Boolean),#object(Float),#object(Int),#object(Null),#object(Pickle),#object(Quant),#object(Record),#object(String),#object(Symbol),#object(Undefined)]
+[#Class(Array),#Class(Blob),#Class(Boolean),#Class(Float),#Class(Int),#Class(Null),#Class(Pickle),#Class(Quant),#Class(Record),#Class(String),#Class(Symbol),#Class(Undefined)]
 --
 
 $ fvi --no-read --write-format=debug:compact '[#0x[01].hash(@sha256).class, intrinsics.iota().class, stdin.iota.class]'
-[#object(Hash),#object(Iota),#object(Iota)]
+[#Class(Hash),#Class(Iota),#Class(Iota)]
 --
 
 # A data type's class's name is its type's name capitalized.
@@ -73,12 +73,12 @@ $ fvi --no-read --write-format=compact 'import { Class, Iota } from core:base; [
 --
 
 #
-# `debug` writes a class by its name, as any object; a value's written form
-# never mentions its class.
+# `debug` writes a class as `#Class(<name>)`; the written form of a data
+# value never mentions its class.
 #
 
 $ fvi --no-read --write-format=debug:compact '[Value, Object, (1).class, 1]'
-[#object(Value),#object(Object),#object(Int),1]
+[#Class(Value),#Class(Object),#Class(Int),1]
 --
 
 $ fvi --no-read '(1).class'

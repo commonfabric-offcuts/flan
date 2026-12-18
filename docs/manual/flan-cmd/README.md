@@ -93,7 +93,7 @@ printed to `stdout` as the program's own <code>debugger.inspectTo(<i>value</i>,
 stdout)</code> would print it with no options (see
 [`debugger`](../runtime/debugger.md)): an object of a [class the program
 defines](../flan/classes.md#output-forms) is printed with its instance
-variables (`#object(P) { x: 1 }`). It is the value of the one expression, or
+variables (`#P(2) { x: 1 }`). It is the value of the one expression, or
 of the block's `=>` statement. A block with no `=>` statement, or whose result
 [produces `void`](../flan/evaluation.md#producing-void) (as one marked `=> ?`
 may), prints nothing, so `--eval 'a; b'` prints nothing where `--eval 'a; =>

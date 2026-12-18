@@ -31,18 +31,18 @@ $ flan --eval 'import { Class } from core:base; class A { static const K = 1; st
 
 $ fvi --no-read --write-format=debug 'class A { unused static const K = 1; unused static let n = @x }; class B extends A { unused static const K = 2 }; [A, A.class, B, B.class, new B()]'
 [
-  #object(A) {
+  #Class(A) {
     K: 1,
     n: @x
   },
-  #object("metaclass A"),
-  #object(B) {
+  #Class("metaclass A"),
+  #Class(B) {
     "A.K": 1,
     K: 2,
     n: @x
   },
-  #object("metaclass B"),
-  #object(B) {}
+  #Class("metaclass B"),
+  #B(17) {}
 ]
 --
 

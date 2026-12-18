@@ -39,37 +39,50 @@ $ fvi --no-read --write-format=debug:compact 'import { json } from core:dataForm
 
 An [identity-bearing
 object](../runtime/README.md#identity-bearing-objects) is written as `#`,
-its type's name, and in parentheses what tells it from others of its type:
+the name of its [class](../runtime/class.md), and in parentheses what tells
+it from others of its class: the name of its `iota`, written as a record
+key is (as it is when it is an identifier, and quoted as a string
+otherwise), or, for an `iota` with no name, its sequence number in decimal.
 
-* An [`iota`](../runtime/iota.md) which has a name is
-  <code>#iota(<i>name</i>)</code>, with the name written as a record key is: as
-  it is when it is an identifier (`#iota(stdout)`), and quoted as a string
-  otherwise. One with no name is <code>#iota(<i>sequence</i>)</code>, with its
-  sequence number in decimal: `#iota(0)`.
-* An [`object`](../runtime/object.md) is `#object(...)`, with what its
-  `iota` is written with: `#object(stdout)`, `#object(stdin)`. A function is
-  written this way, like any other object, and so is an object of a
-  [class a program defines](../flan/classes.md#output-forms), by its
-  class's name: `#object(Point)`.
+* An [`iota`](../runtime/iota.md) is <code>#Iota(<i>name</i>)</code>, or
+  <code>#Iota(<i>sequence</i>)</code> if it has no name: `#Iota(stdout)`,
+  `#Iota(0)`.
+* An [object](../runtime/object.md) is written with its own `iota`'s name
+  or number: `#OutputStream(stdout)`, `#Function(f)`, and `#Function(12)`
+  for an anonymous function. A [forwarder](../runtime/vats.md#what-crosses)
+  is `#Forwarder(...)`, with the name of what it stands for.
+* A [class](../runtime/class.md) is <code>#Class(<i>name</i>)</code>,
+  whatever its own class (its metaclass): `#Class(Int)`, `#Class(Point)`,
+  `#Class(5)` for an anonymous class (whose `iota` has no name), and
+  `#Class("metaclass Point")` for a metaclass.
+* An object of a [class a program
+  defines](../flan/classes.md#output-forms), whose `iota` is named after
+  its class, is written with its sequence number always: `#Point(7)`.
+
+A class's name is written as it is when it is an identifier, and quoted as
+a string otherwise: an object of an anonymous class is
+`#"(anonymous)"(7)`.
 
 Written with [`debugger`](../runtime/debugger.md), the capability a
 host may grant, an object of a class a program defines has its state after
-it, a record of its instance variables: `#object(Point) { x: 3, y: 4 }`.
+it, a record of its instance variables: `#Point(7) { x: 3, y: 4 }`.
 That is how [`fvi`](../fvi/README.md#debug) writes its results in this
 form, and how [`flan --eval`](../flan-cmd/README.md) prints its value.
 What a program writes in this form with `core:dataFormats`' `debug`, which
 is data anyone can have, never shows state.
 
 ```console
-$ fvi --no-read --write-format=debug:compact '[stdout, intrinsics.iota(), { a: intrinsics.iota() }, stdout.iota]'
-[#object(stdout),#iota(10),{a:#iota(11)},#iota(stdout)]
+$ fvi --no-read --write-format=debug:compact '[stdout, intrinsics.iota(), { a: intrinsics.iota() }, stdout.iota, stdout.class]'
+[#OutputStream(stdout),#Iota(10),{a:#Iota(11)},#Iota(stdout),#Class(OutputStream)]
 ```
 
-Flan reads neither form: an unquoted pickle tag which is a single
-identifier with no version is a
-[syntax error](../data-model/pickle.md#flan-syntax), and the form writes
-a pickle with such a tag quoted (`#"iota"(0)`), so the two cannot be
-confused.
+Flan does not read the form of one whose class's name is an identifier: an
+unquoted pickle tag which is a single identifier with no version is a
+[syntax error](../data-model/pickle.md#flan-syntax), and the form writes a
+pickle with such a tag quoted (`#"Iota"(0)`), so the two cannot be
+confused. A class's name which is not an identifier is quoted as such a
+tag is, so `#"(anonymous)"(7)` is also how a pickle tagged `(anonymous)`
+with the payload `7` is written.
 
 ## Stability
 

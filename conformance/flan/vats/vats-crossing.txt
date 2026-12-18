@@ -46,13 +46,14 @@ $ flan --eval "$(cat child.flan data.flan)"
 # A function crosses as a forwarder: an object of the vat it crosses into,
 # of class `Forwarder`, with an `iota` of that vat's own, made as it
 # crosses (and so less than one the vat makes later), named as the
-# function is. A call of it, a cross-vat call, runs the function in its own
-# vat: its arguments and its result cross as values do, and the `iota`s it
-# makes are of its own vat's count.
+# function is (and so written `#Forwarder(twice)` in the `debug` form, as a
+# template writes it). A call of it, a cross-vat call, runs the function in
+# its own vat: its arguments and its result cross as values do, and the
+# `iota`s it makes are of its own vat's count.
 #
 
 forwarderChild.flan:
-=> [f(20), f.class.name, f.iota.name, f.iota :<: intrinsics.iota(), f instanceof Object]
+=> [f(20), f.class.name, f.iota.name, f.iota :<: intrinsics.iota(), f instanceof Object, `${f}`]
 --
 
 forwarder.flan:
@@ -66,7 +67,8 @@ $ flan --eval "$(cat child.flan read.flan forwarder.flan)"
   @Forwarder,
   "twice",
   true,
-  true
+  true,
+  "#Forwarder(twice)"
 ]
 --
 

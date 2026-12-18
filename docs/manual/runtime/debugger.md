@@ -4,7 +4,7 @@ Runtime library: `debugger`
 `debugger` is the [`object`](./object.md) through which a program renders
 a value in the [`debug` form](../formats/debug.md) **showing object state**:
 an object of a [class a program defines](../flan/classes.md) with its state
-after it, a record of its instance variables, `#object(Point) { x: 3, y: 4 }`.
+after it, a record of its instance variables, `#Point(2) { x: 3, y: 4 }`.
 The `debug` [data format](./data-formats.md) of `core:dataFormats` never
 shows it: an object's state is its own, and a value which reveals it is a
 **capability**, one a vat is granted, not data anyone could make. So
@@ -78,8 +78,8 @@ debugger.inspectTo([p, 1], stdout, layout: @compact)
 dataFormats.debug.write(stdout, [p, 1], layout: @compact)
 stdout.printStr(`${debugger.inspect(p, layout: @compact)}!\n`)
 debugger.format.write(stdout, p, layout: @compact)'
-[#object(Point) {x:3,y:4},1]
-[#object(Point),1]
-#object(Point) {x:3,y:4}!
-#object(Point) {x:3,y:4}
+[#Point(2) {x:3,y:4},1]
+[#Point(2),1]
+#Point(2) {x:3,y:4}!
+#Point(2) {x:3,y:4}
 ```

@@ -265,35 +265,43 @@ describe('DebugStringifier.write()', () => {
       .toThrow(FlanArgError);
   });
 
-  test('writes an `iota` by its sequence number or its name, and a function by its name', () => {
+  test('writes an `iota` or an object by its class and its `iota`\'s name or sequence number', () => {
     // Each in a vat of its own, so that every count starts at 0.
     const result = (text) =>
       prepare(text).evaluate(envOf(newVat()));
 
     for (const format of DebugStringifier.FORMATS) {
       expect(DebugStringifier.stringify(result('intrinsics.iota()'), format))
-        .toBe('#iota(0)');
+        .toBe('#Iota(0)');
       expect(DebugStringifier.stringify(result('fn f() => 1'), format))
-        .toBe('#object(f)');
+        .toBe('#Function(f)');
       expect(DebugStringifier.stringify(result('(fn f() => 1).iota'), format))
-        .toBe('#iota(f)');
+        .toBe('#Iota(f)');
     }
 
     expect(compact(result('[fn f() => 1, { a: intrinsics.iota() }, #T@1(intrinsics.iota())]')))
-      .toBe('[#object(f),{a:#iota(1)},#T@1(#iota(2))]');
+      .toBe('[#Function(f),{a:#Iota(1)},#T@1(#Iota(2))]');
     expect(compact(new FabricFunction(
       new FabricIota(5n, 'odd name'), 0, () => new FabricInt(0n))))
-      .toBe('#object("odd name")');
-    expect(compact(new FabricIota(5n, 'odd name'))).toBe('#iota("odd name")');
+      .toBe('#Function("odd name")');
+    expect(compact(new FabricIota(5n, 'odd name'))).toBe('#Iota("odd name")');
     expect(compact(new FabricFunction(
       new FabricIota(5n), 0, () => new FabricInt(0n))))
-      .toBe('#object(5)');
+      .toBe('#Function(5)');
     expect(compact(result('[stdout.iota, stderr]')))
-      .toBe('[#iota(stdout),#object(stderr)]');
+      .toBe('[#Iota(stdout),#OutputStream(stderr)]');
     expect(DebugStringifier.spans(result('intrinsics.iota()'), 'compact')
       .map((span) => [span.kind.name, span.text])).toStrictEqual([
-      ['type', '#iota'], ['delimiter', '('], ['int', '0'], ['delimiter', ')']
+      ['type', '#Iota'], ['delimiter', '('], ['int', '0'], ['delimiter', ')']
     ]);
+  });
+
+  test('writes a class as `#Class(...)`, whatever its metaclass', () => {
+    const result = (text) =>
+      prepare(text).evaluate(envOf(newVat()));
+
+    expect(compact(result('[(1).class, stdout.class, stdout.class.class, (1).class.class.class]')))
+      .toBe('[#Class(Int),#Class(OutputStream),#Class("metaclass OutputStream"),#Class(Class)]');
   });
 
   describe('indent', () => {

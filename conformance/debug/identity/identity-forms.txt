@@ -1,32 +1,63 @@
 #
-# Identity-bearing objects in the `debug` form: an `iota` is written with its
-# name, or with its sequence number if it has no name, and an object with its
-# `iota`'s name.
+# Identity-bearing objects in the `debug` form: `#`, the name of the value's
+# class, and in parentheses its `iota`'s name, or its sequence number if it
+# has no name. A class is written as of the class `Class`, whatever its
+# metaclass; an object of a class a program defines (whose `iota` is named
+# after its class) is written with its sequence number; and a class's name
+# which is not an identifier is quoted.
 #
 
 $ fvi --no-read --write-format=debug:compact 'intrinsics.iota(); stdout; stdout.iota'
-#iota(10)
-#object(stdout)
-#iota(stdout)
+#Iota(10)
+#OutputStream(stdout)
+#Iota(stdout)
 --
 
 $ fvi --no-read --write-format=debug 'intrinsics.iota(); stdout; stdout.iota'
-#iota(10)
-#object(stdout)
-#iota(stdout)
+#Iota(10)
+#OutputStream(stdout)
+#Iota(stdout)
 --
 
 $ fvi --no-read --write-format=debug:compact \
   '[stdout, { a: intrinsics.iota(), b: [intrinsics.iota()] }, #T@1(intrinsics.iota()), #core.Thing(stdout)]'
-[#object(stdout),{a:#iota(10),b:[#iota(11)]},#T@1(#iota(12)),#core.Thing(#object(stdout))]
+[#OutputStream(stdout),{a:#Iota(10),b:[#Iota(11)]},#T@1(#Iota(12)),#core.Thing(#OutputStream(stdout))]
 --
 
 $ fvi --no-read --write-format=debug '[stdout, { a: intrinsics.iota() }, #T@1(intrinsics.iota())]'
 [
-  #object(stdout),
+  #OutputStream(stdout),
   {
-    a: #iota(10)
+    a: #Iota(10)
   },
-  #T@1(#iota(11))
+  #T@1(#Iota(11))
 ]
+--
+
+#
+# Classes, functions, and objects of classes a program defines.
+#
+
+$ fvi --no-read --write-format=debug:compact '[(1).class, stdout.class, stdout.class.class, Any.class.class, fn f() => 1, fn () => 2]'
+[#Class(Int),#Class(OutputStream),#Class("metaclass OutputStream"),#Class(Class),#Function(f),#Function(11)]
+--
+
+classes.flan:
+class Point { unused const x = 1 }
+const Anon = class { unused const y = 2 }
+class #ident("a b") {}
+[
+  new Point(),
+  Point,
+  Point.class,
+  new Anon(),
+  Anon,
+  Anon.class,
+  new #ident("a b")(),
+  #ident("a b")
+]
+--
+
+$ fvi --no-read --write-format=debug:compact --load-from=classes.flan
+[#Point(16) {x:1},#Class(Point),#Class("metaclass Point"),#"(anonymous)"(17) {y:2},#Class(12),#Class(13),#"a b"(18) {},#Class("a b")]
 --

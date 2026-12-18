@@ -106,11 +106,11 @@ $ flan --eval '[errors.messageOf.class == Function, stdout.class == stderr.class
 ## Output forms
 
 The [`debug` form](../formats/debug.md#identity-bearing-objects) writes an
-object as <code>#object(<i>name</i>)</code>, with its `iota`'s name. The
-interchange formats do not write one (see
+object as <code>#<i>class</i>(<i>name</i>)</code>, with its class's name
+and its `iota`'s name. The interchange formats do not write one (see
 [identity-bearing objects](./README.md#identity-bearing-objects)).
 
 ```console
 $ fvi --no-read --write-format=debug:compact '[stderr, stdout, stdout.iota]'
-[#object(stderr),#object(stdout),#iota(stdout)]
+[#OutputStream(stderr),#OutputStream(stdout),#Iota(stdout)]
 ```

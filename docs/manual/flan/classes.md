@@ -147,7 +147,7 @@ const Plain = class {}
 
 An anonymous class's [`iota`](../runtime/iota.md), and its metaclass's and
 its objects', has no name, so its written form shows its sequence number
-(`#object(3)`), as an anonymous function's does.
+(`#Class(3)`), as an anonymous function's does.
 
 ## Instance variables
 
@@ -1051,16 +1051,16 @@ $ flan --eval 'class P { unused const x; constructor(x) {} }; const p = new P(1)
 ### Output forms
 
 The [`debug` format](../formats/debug.md) a program writes with writes an
-object of a class as any object, by the name of its `iota`, which is its
-class's: `#object(Point)`. Its state is the object's own, and no program
-sees it. A host's own rendering of the results it is given, as tooling, shows
-the state too, as a record of the instance variables (those holding `void`
-left out): the value [`flan --eval`](../flan-cmd/README.md) prints, and
-what [`fvi`](../fvi/README.md) writes in the `debug` format.
+object of a class by its class's name and its sequence number (its `iota`'s
+name being its class's): `#Point(7)`. Its state is the object's own, and no
+program sees it. A host's own rendering of the results it is given, as
+tooling, shows the state too, as a record of the instance variables (those
+holding `void` left out): the value [`flan --eval`](../flan-cmd/README.md)
+prints, and what [`fvi`](../fvi/README.md) writes in the `debug` format.
 
 ```console
 $ flan --eval 'class P { unused const x; unused const y = 2; constructor(x) {} }; => new P(1)'
-#object(P) {
+#P(2) {
   x: 1,
   y: 2
 }
@@ -1074,7 +1074,7 @@ another is shown with its class's name before it in the other's part:
 $ flan --eval 'class A { unused const x; constructor(x) {} }
 class B extends A { unused const x; unused const y = 3; constructor(a, x) { super(a) } }
 => new B(1, 2)'
-#object(B) {
+#B(4) {
   "A.x": 1,
   x: 2,
   y: 3
@@ -1083,7 +1083,7 @@ class B extends A { unused const x; unused const y = 3; constructor(a, x) { supe
 
 A host renders a class with static variables the same way, with its static
 variables (those of each of its parts, from the topmost class's down) as
-its state: `#object(Point) { ORIGIN: ... }`.
+its state: `#Class(Point) { ORIGIN: ... }`.
 
 FVAL1 and FVJ1 write no object, and so none of a class's.
 
