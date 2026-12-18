@@ -110,7 +110,7 @@ export class CaseTidier {
   /**
    * Finds the header of a section.
    *
-   * @param {import('./FileSection.js').FileSection} file The section.
+   * @param {import('./NamedFile.js').NamedFile} file The section.
    * @returns {number} The index of the header's line.
    */
   #headerOf(file) {
@@ -121,7 +121,7 @@ export class CaseTidier {
    * Indicates whether an inline section may move to the case directory: it is
    * not a `values` section, and its text is not fragile.
    *
-   * @param {import('./FileSection.js').FileSection} file The section.
+   * @param {import('./NamedFile.js').NamedFile} file The section.
    * @returns {boolean} `true` iff it may.
    */
   #isMovable(file) {
@@ -132,9 +132,9 @@ export class CaseTidier {
   /**
    * Finds a problem with the names of the sections which are to move out.
    *
-   * @param {Array<import('./FileSection.js').FileSection>} movedOut The
+   * @param {Array<import('./NamedFile.js').NamedFile>} movedOut The
    *   sections.
-   * @param {Array<import('./FileSection.js').FileSection>} external The files
+   * @param {Array<import('./NamedFile.js').NamedFile>} external The files
    *   already in the case directory.
    * @returns {?string} The problem's message, or `null` if there is none.
    */
@@ -176,7 +176,7 @@ export class CaseTidier {
    * Makes the case file's text with files added to it as sections, after its
    * header comment.
    *
-   * @param {Array<import('./FileSection.js').FileSection>} files The files.
+   * @param {Array<import('./NamedFile.js').NamedFile>} files The files.
    * @returns {string} The text.
    */
   #textWith(files) {
@@ -208,7 +208,7 @@ export class CaseTidier {
    * two, or none at the start or the end of the file. Neighboring sections
    * which are both removed make one cut.
    *
-   * @param {Array<import('./FileSection.js').FileSection>} files The
+   * @param {Array<import('./NamedFile.js').NamedFile>} files The
    *   sections, in order.
    * @returns {string} The text.
    */
@@ -262,7 +262,7 @@ export class CaseTidier {
   /**
    * Finds the terminator of a section.
    *
-   * @param {import('./FileSection.js').FileSection} file The section.
+   * @param {import('./NamedFile.js').NamedFile} file The section.
    * @returns {number} The index of the terminator's line.
    */
   #terminatorOf(file) {
@@ -376,7 +376,7 @@ export class CaseTidier {
   /**
    * Gets the text of a file. A byte-order mark is part of it.
    *
-   * @param {import('./FileSection.js').FileSection} file The file.
+   * @param {import('./NamedFile.js').NamedFile} file The file.
    * @returns {string} The text.
    */
   static #textOf(file) {

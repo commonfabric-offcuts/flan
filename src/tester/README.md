@@ -26,7 +26,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     (`ValuesDecoder.js` makes one over the library). It also takes the files of
     the case directory, and `parseAll()` and `parseEach()` group a whole suite's
     files into cases. A parsed case holds its files, of both kinds, as
-    `FileSection`s, and its commands as `CommandSection`s.
+    `NamedFile`s, and its commands as `CommandSection`s.
   * `CommandLine.js`: the partial command recognizer for the in-process run,
     reading the one shape of command line that `conformance/README.md`
     documents for it.

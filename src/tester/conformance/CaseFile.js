@@ -1,6 +1,6 @@
 import { CommandSection } from './CommandSection.js';
-import { FileSection } from './FileSection.js';
 import { LabsFixtures } from './LabsFixtures.js';
+import { NamedFile } from './NamedFile.js';
 
 /**
  * @typedef {{ path: string, text: ?string }} SourceFile A file under the
@@ -22,7 +22,7 @@ export class CaseFile {
   #path;
 
   /**
-   * @type {Map<string, FileSection>} The case's files, by name: the file
+   * @type {Map<string, NamedFile>} The case's files, by name: the file
    * sections, in order, and then the files of the case directory.
    */
   #files;
@@ -41,7 +41,7 @@ export class CaseFile {
    * Constructs an instance.
    *
    * @param {string} path The path.
-   * @param {Map<string, FileSection>} files The case's files.
+   * @param {Map<string, NamedFile>} files The case's files.
    * @param {Array<CommandSection>} commands The commands.
    * @param {Array<string>} lines The file's lines.
    */
@@ -68,7 +68,7 @@ export class CaseFile {
   }
 
   /**
-   * @returns {Array<FileSection>} The case's files: the file sections, in
+   * @returns {Array<NamedFile>} The case's files: the file sections, in
    * order, and then the files of the case directory.
    */
   get files() {
@@ -85,7 +85,7 @@ export class CaseFile {
    * the case directory.
    *
    * @param {string} name The name.
-   * @returns {?FileSection} The file, or `null` if there is none.
+   * @returns {?NamedFile} The file, or `null` if there is none.
    */
   fileNamed(name) {
     return this.#files.get(name) ?? null;
@@ -434,10 +434,10 @@ export class CaseFile {
     /** @type {number} Index of the next line to look at. */
     #at = 0;
 
-    /** @type {Map<string, FileSection>} The file sections so far. */
+    /** @type {Map<string, NamedFile>} The file sections so far. */
     #files = new Map();
 
-    /** @type {Map<string, FileSection>} The case directory's files. */
+    /** @type {Map<string, NamedFile>} The case directory's files. */
     #directoryFiles;
 
     /** @type {Array<CommandSection>} The commands so far. */
@@ -536,7 +536,9 @@ export class CaseFile {
         bytes = CaseFile.#ENCODER.encode(block.text);
       }
 
-      this.#files.set(name, new FileSection(name, headerAt + 1, bytes));
+      const span = { start: headerAt, end: this.#at };
+
+      this.#files.set(name, new NamedFile(name, bytes, span, null));
     }
 
     /**
@@ -678,12 +680,12 @@ export class CaseFile {
 
     /**
      * Checks the files of a case directory, and makes them into
-     * `FileSection`s.
+     * `NamedFile`s.
      *
      * @param {string} path The case file's path.
      * @param {ReadonlyArray<SourceFile>} directoryFiles Everything in the case
      *   directory.
-     * @returns {Map<string, FileSection>} The files, by name.
+     * @returns {Map<string, NamedFile>} The files, by name.
      * @throws {Error} Thrown for the first file that may not be there.
      */
     static #sectionsOf(path, directoryFiles) {
@@ -712,8 +714,8 @@ export class CaseFile {
           throw error(`Cannot be in a case directory: ${fragility}. It must be a file section of the case file.`);
         }
 
-        result.set(name, new FileSection(
-          name, null, CaseFile.#ENCODER.encode(text), sourcePath));
+        result.set(name, new NamedFile(
+          name, CaseFile.#ENCODER.encode(text), null, sourcePath));
       }
 
       return result;

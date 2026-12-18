@@ -139,6 +139,10 @@ describe('parse()', () => {
       .toStrictEqual(['in.txt', 'raw.txt', 'bytes.bin']);
     expect(text(section(file, 'in.txt').bytes)).toBe('[1,\n\n2]\n');
     expect(section(file, 'in.txt').line).toBe(3);
+    expect(section(file, 'in.txt').span).toStrictEqual({ start: 2, end: 7 });
+    expect(section(file, 'raw.txt').span).toStrictEqual({ start: 7, end: 10 });
+    expect(section(file, 'bytes.bin').span)
+      .toStrictEqual({ start: 10, end: 13 });
     expect(text(section(file, 'raw.txt').bytes)).toBe('no newline here');
     expect(text(section(file, 'bytes.bin').bytes))
       .toBe('<#0x [0102] "x">');
@@ -254,6 +258,7 @@ describe('parse(), with a case directory', () => {
     expect(text(section(parsed, 'c.flan').bytes)).toBe('--\n');
     expect(section(parsed, 'b.fval').sourcePath).toBe('g/a/a-1/b.fval');
     expect(section(parsed, 'b.fval').line).toBeNull();
+    expect(section(parsed, 'b.fval').span).toBeNull();
     expect(section(parsed, 'in.txt').sourcePath).toBeNull();
     expect(section(parsed, 'in.txt').line).toBe(1);
   });
