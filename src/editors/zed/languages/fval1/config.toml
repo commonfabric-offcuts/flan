@@ -1,6 +1,6 @@
 name = "FVAL1"
 grammar = "fval1"
-path_suffixes = ["fval"]
+path_suffixes = ["fval", "fval1"]
 line_comments = ["// "]
 block_comment = ["/*", "*/"]
 tab_size = 2

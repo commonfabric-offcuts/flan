@@ -46,6 +46,12 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     disk (Node), for `CaseFile.parseAll()` to tell the case files, and the files
     of their case directories, from the others. It reports a file which is not
     valid UTF-8 by giving `null` as its text.
+  * `list-case-files.js`: lists the paths of the case files, for a tool that
+    is not in JavaScript (the editor tooling's checks).
+  * `SyntaxInputs.js`: finds the cases' files that hold text in one syntax
+    (Flan or FVAL1), and which of those must parse, as the cases' commands
+    tell, each as a `SyntaxInput`. `write-syntax-inputs.js` writes those out,
+    for the checks of the editor tooling's grammars.
   * `generate-files.js`: writes those files into a module,
     `conformance/generated/files.js` (build output; `scripts/dev-build` makes
     it), so that unit tests can get at them in the browser.
