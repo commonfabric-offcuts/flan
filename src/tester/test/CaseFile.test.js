@@ -38,6 +38,68 @@ describe('isCaseFile()', () => {
   });
 });
 
+describe('isCaseDirectoryFile()', () => {
+  test.each`
+    path                                        | expected
+    ${'array/array-1/x.fval'}                   | ${true}
+    ${'array/array-1/x.fval1'}                  | ${true}
+    ${'array/array-1/x.flan'}                   | ${true}
+    ${'array/array-1/x.fvj1'}                   | ${true}
+    ${'array/array-1/x.json'}                   | ${true}
+    ${'array/array-1/x.jsonc'}                  | ${true}
+    ${'array/array-1/x.txt'}                    | ${true}
+    ${'fval1/types/array/array-a-b/x.y-2.fval'} | ${true}
+    ${'array/array-1/array-1.txt'}              | ${true}
+    ${'array/array-1.txt'}                      | ${false}
+    ${'array/x.fval'}                           | ${false}
+    ${'array/other-1/x.fval'}                   | ${false}
+    ${'key-pair/key-pair-1/x.fval'}             | ${false}
+    ${'array/array-1/sub/x.fval'}               | ${false}
+    ${'array/array-1/b/b-1/x.fval'}             | ${false}
+    ${'array/array-1/README.md'}                | ${false}
+    ${'array/array-1/x'}                        | ${false}
+    ${'array/array-1/.fval'}                    | ${false}
+    ${'array/array-1/a b.fval'}                 | ${false}
+    ${'array/array-1/a:b.fval'}                 | ${false}
+    ${'array/array-1/#a.fval'}                  | ${false}
+    ${'README.md'}                              | ${false}
+  `('returns $expected for $path', ({ path, expected }) => {
+    expect(CaseFile.isCaseDirectoryFile(path)).toBe(expected);
+  });
+});
+
+describe('fragilityOf()', () => {
+  test.each`
+    content
+    ${'x\n'}
+    ${'x\n\n  y\n'}
+    ${'--\n'}
+    ${'\u{e9}\u{1f600}\n'}
+  `('returns `null` for $content', ({ content }) => {
+    expect(CaseFile.fragilityOf(content)).toBeNull();
+  });
+
+  test.each`
+    content          | expected
+    ${''}            | ${'it is empty'}
+    ${'\ufeffx\n'}   | ${'it begins with a byte-order mark'}
+    ${'x'}           | ${'it does not end with a newline'}
+    ${'x\ny'}        | ${'it does not end with a newline'}
+    ${'\n'}          | ${'it begins with a blank line'}
+    ${'\nx\n'}       | ${'it begins with a blank line'}
+    ${'x\n\n'}       | ${'it ends with a blank line'}
+    ${'x\ty\n'}      | ${'it has a tab'}
+    ${'x\r\n'}       | ${'it has a control character'}
+    ${'x\u001b[\n'}  | ${'it has a control character'}
+    ${'x\u0085y\n'}  | ${'it has a control character'}
+    ${'x \ny\n'}     | ${'it has whitespace at the end of a line'}
+    ${'x\n  \ny\n'}  | ${'it has whitespace at the end of a line'}
+    ${'x\u00a0\n'}   | ${'it has whitespace at the end of a line'}
+  `('returns `$expected` for such a text', ({ content, expected }) => {
+    expect(CaseFile.fragilityOf(content)).toBe(expected);
+  });
+});
+
 describe('parse()', () => {
   test('parses every form of the format', () => {
     const file = CaseFile.parse('a/a-1.txt', [
@@ -118,7 +180,7 @@ describe('parse()', () => {
     ${'f.txt:\nabc\n'}                             | ${'a/a-1.txt:1: Unterminated file section (no `--` line).'}
     ${'$ fvi\nout\n'}                              | ${'a/a-1.txt:1: Unterminated expected output (no `--` line).'}
     ${'$ fvi\n--\nstderr:\nerr\n'}                 | ${'a/a-1.txt:3: Unterminated expected stderr (no `--` line).'}
-    ${'$ fvi\n-- < nope\n'}                        | ${'a/a-1.txt:2: No file section named `nope` before this line.'}
+    ${'$ fvi\n-- < nope\n'}                        | ${'a/a-1.txt:2: No file named `nope` in the case directory or in a file section before this line.'}
     ${'f.txt:\n-- < g\n$ fvi\n--\n'}                 | ${'a/a-1.txt:2: A file section cannot be terminated with `-- < <name>`.'}
     ${'f.txt:\nx\n--\n$ fvi\nout\n-- < f.txt\n'}   | ${'a/a-1.txt:6: A `-- < <name>` terminator must end an empty block.'}
     ${'$ fvi\n--\nexit\n'}                         | ${'a/a-1.txt:3: Expected `exit <status>`: exit'}
@@ -178,6 +240,128 @@ describe('parse()', () => {
   });
 });
 
+describe('parse(), with a case directory', () => {
+  const file = (name, t) => ({ path: `g/a/a-1/${name}`, text: t });
+
+  test('takes the files of the directory as files of the case', () => {
+    const parsed = CaseFile.parse('g/a/a-1.txt',
+      'in.txt:\nx\n--\n$ fvi < b.fval\n--\n', values,
+      [file('b.fval', '[1]\n'), file('c.flan', '--\n')]);
+
+    expect(parsed.files.map((f) => f.name))
+      .toStrictEqual(['in.txt', 'b.fval', 'c.flan']);
+    expect(text(section(parsed, 'b.fval').bytes)).toBe('[1]\n');
+    expect(text(section(parsed, 'c.flan').bytes)).toBe('--\n');
+    expect(section(parsed, 'b.fval').sourcePath).toBe('g/a/a-1/b.fval');
+    expect(section(parsed, 'b.fval').line).toBeNull();
+    expect(section(parsed, 'in.txt').sourcePath).toBeNull();
+    expect(section(parsed, 'in.txt').line).toBe(1);
+  });
+
+  test('resolves a reference to either kind of file', () => {
+    const { commands } = CaseFile.parse('g/a/a-1.txt',
+      '$ one\n-- < b.fval\nin.txt:\nx\n--\n$ two\n-- < in.txt\n', values,
+      [file('b.fval', '[1]\n')]);
+
+    expect(commands.map((c) => text(c.stdout))).toStrictEqual(['[1]\n', 'x\n']);
+    expect(commands[0].stdoutReference).toBe('b.fval');
+  });
+
+  test('throws for a reference to a file section after it', () => {
+    expect(() => CaseFile.parse('g/a/a-1.txt',
+      '$ one\n-- < in.txt\nin.txt:\nx\n--\n', values,
+      [file('b.fval', '[1]\n')])).toThrow(
+      'g/a/a-1.txt:2: No file named `in.txt` in the case directory or in a file section before this line.');
+  });
+
+  test('throws for a name that is also a file section\'s', () => {
+    expect(() => CaseFile.parse('g/a/a-1.txt',
+      '$ one\n--\nb.fval:\nx\n--\n', values, [file('b.fval', '[1]\n')]))
+      .toThrow('g/a/a-1.txt:3: Duplicate file: `b.fval` is also in the case directory.');
+  });
+
+  const SUFFIXES = 'The name of a file in a case directory must end with one of `.fval`, `.fval1`, `.flan`, `.fvj1`, `.json`, `.jsonc`, `.txt`.';
+
+  test.each`
+    name           | content      | message
+    ${'s/b.fval'}  | ${'1\n'}     | ${'Cannot have a subdirectory in a case directory.'}
+    ${'b c.fval'}  | ${'1\n'}     | ${'The name of a file in a case directory must be one a file section may have.'}
+    ${'b.md'}      | ${'1\n'}     | ${SUFFIXES}
+    ${'README.md'} | ${'1\n'}     | ${SUFFIXES}
+    ${'stderr'}    | ${'1\n'}     | ${SUFFIXES}
+    ${'b.fval'}    | ${null}      | ${'Not valid UTF-8: such a file must be a `values` section of the case file.'}
+    ${'b.fval'}    | ${'1'}       | ${'Cannot be in a case directory: it does not end with a newline. It must be a file section of the case file.'}
+  `('throws for a file that may not be there: $name: $message', ({ name, content, message }) => {
+    expect(() => CaseFile.parse('g/a/a-1.txt', '$ one\n--\n', values,
+      [file(name, content)])).toThrow(`g/a/a-1/${name}: ${message}`);
+  });
+
+  test('throws for a file of another case directory', () => {
+    expect(() => CaseFile.parse('g/a/a-2.txt', '$ one\n--\n', values,
+      [file('b.fval', '1\n')]))
+      .toThrow('g/a/a-1/b.fval: Not in the case directory of g/a/a-2.txt.');
+  });
+
+  test('throws for a case file which is not valid UTF-8', () => {
+    expect(() => CaseFile.parse('g/a/a-2.txt', null, values))
+      .toThrow('g/a/a-2.txt: Not valid UTF-8.');
+  });
+});
+
+describe('parseEach()', () => {
+  const CASE = '$ true\n--\n';
+
+  test('gives each case its own files, in any order of the files', () => {
+    const results = CaseFile.parseEach([
+      { path: 'a/a-1/x.fval',   text: '1\n' },
+      { path: 'a/a-1-b.txt',    text: CASE },
+      { path: 'a/a-1.txt',      text: CASE },
+      { path: 'a/a-1-b/x.fval', text: '2\n' },
+      { path: 'a/a-1-b/y.fval', text: '3\n' },
+      { path: 'a/a-2.txt',      text: CASE },
+      { path: 'README.md',      text: null }
+    ], values);
+
+    expect(results.map(({ path, error }) => [path, error])).toStrictEqual(
+      [['a/a-1-b.txt', null], ['a/a-1.txt', null], ['a/a-2.txt', null]]);
+    expect(results.map(
+      ({ caseFile }) => caseFile?.files.map((f) => text(f.bytes))))
+      .toStrictEqual([['2\n', '3\n'], ['1\n'], []]);
+  });
+
+  test('reports each problem, and parses the cases that have none', () => {
+    const results = CaseFile.parseEach([
+      { path: 'a/a-1.txt',         text: CASE },
+      { path: 'a/a-1/README.md',   text: 'x\n' },
+      { path: 'a/a-2.txt',         text: 'stray\n' },
+      { path: 'a/a-3.txt',         text: CASE },
+      { path: 'a/a-3/b/b-1.txt',   text: CASE },
+      { path: 'a/a-4/x.fval',      text: '1\n' },
+      { path: 'a/a-5.txt',         text: CASE },
+      { path: 'a/notes.txt',       text: 'x\n' }
+    ], values);
+
+    expect(results.map(({ path, caseFile }) => [path, caseFile !== null]))
+      .toStrictEqual([
+        ['a/notes.txt', false],
+        ['a/a-4/x.fval', false],
+        ['a/a-1.txt', false],
+        ['a/a-2.txt', false],
+        ['a/a-3.txt', false],
+        ['a/a-5.txt', true]
+      ]);
+
+    const messages = results.map(({ error }) => error?.message ?? null);
+
+    expect(messages[0]).toMatch(/^a\/notes\.txt: Not a case file path: /);
+    expect(messages[1]).toBe('a/a-4/x.fval: A case directory must have its case file beside it: a/a-4.txt');
+    expect(messages[2]).toMatch(/^a\/a-1\/README\.md: The name of a file /);
+    expect(messages[3]).toMatch(/^a\/a-2\.txt:1: Expected /);
+    expect(messages[4]).toBe('a/a-3/b/b-1.txt: Cannot have a subdirectory in a case directory.');
+    expect(messages[5]).toBeNull();
+  });
+});
+
 describe('isKnownOtherFile()', () => {
   test.each`
     path                         | expected
@@ -230,6 +414,25 @@ describe('parseAll()', () => {
       { path,                                  text: CASE }
     ];
     expect(() => CaseFile.parseAll(files, values)).toThrow(
-      `${path}: Not a case file path: expected <area>/<area>-<what>.txt, with <area> a lowerCamel directory holding no other area.`);
+      `${path}: Not a case file path: expected <area>/<area>-<what>.txt, or <area>/<area>-<what>/<name> for a file of that case, with <area> a lowerCamel directory holding no other area.`);
+  });
+
+  test('parses a case with the files of its case directory', () => {
+    const files = [
+      { path: 'fvj1/core/core-1.txt',    text: '$ true\n-- < x.fval\n' },
+      { path: 'fvj1/core/core-1/x.fval', text: '1\n' }
+    ];
+    const [parsed] = CaseFile.parseAll(files, values);
+
+    expect(text(parsed.commands[0].stdout)).toBe('1\n');
+  });
+
+  test('throws for a case directory with no case file, before parsing any', () => {
+    const files = [
+      { path: 'fvj1/core/core-1.txt',    text: 'stray\n' },
+      { path: 'fvj1/core/core-2/x.fval', text: '1\n' }
+    ];
+    expect(() => CaseFile.parseAll(files, values)).toThrow(
+      'fvj1/core/core-2/x.fval: A case directory must have its case file beside it: fvj1/core/core-2.txt');
   });
 });

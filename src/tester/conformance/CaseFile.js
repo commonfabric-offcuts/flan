@@ -3,10 +3,17 @@ import { FileSection } from './FileSection.js';
 import { LabsFixtures } from './LabsFixtures.js';
 
 /**
+ * @typedef {{ path: string, text: ?string }} SourceFile A file under the
+ *   conformance directory: its path, relative to that directory, and its
+ *   text, or `null` if its bytes are not valid UTF-8.
+ */
+
+/**
  * A parsed conformance case file, as `conformance/README.md` specifies the
- * format: its file sections and its commands, each command with its
- * expectations resolved to bytes. Runtime-neutral (no file access): the
- * parser takes the path and text of a file, plus a function which decodes
+ * format: its files (its file sections, and the files of its case directory)
+ * and its commands, each command with its expectations resolved to bytes.
+ * Runtime-neutral (no file access): the parser takes the path and text of a
+ * file, and of each file in its case directory, plus a function which decodes
  * a `values` section's text into bytes (that takes the library's parser,
  * which this tooling does not import).
  */
@@ -14,7 +21,10 @@ export class CaseFile {
   /** @type {string} The path, as given. */
   #path;
 
-  /** @type {Map<string, FileSection>} The file sections, by name. */
+  /**
+   * @type {Map<string, FileSection>} The case's files, by name: the file
+   * sections, in order, and then the files of the case directory.
+   */
   #files;
 
   /** @type {ReadonlyArray<CommandSection>} The commands, in order. */
@@ -31,7 +41,7 @@ export class CaseFile {
    * Constructs an instance.
    *
    * @param {string} path The path.
-   * @param {Map<string, FileSection>} files The file sections.
+   * @param {Map<string, FileSection>} files The case's files.
    * @param {Array<CommandSection>} commands The commands.
    * @param {Array<string>} lines The file's lines.
    */
@@ -57,7 +67,10 @@ export class CaseFile {
     return this.#lines;
   }
 
-  /** @returns {Array<FileSection>} The file sections, in order. */
+  /**
+   * @returns {Array<FileSection>} The case's files: the file sections, in
+   * order, and then the files of the case directory.
+   */
   get files() {
     return [...this.#files.values()];
   }
@@ -68,10 +81,11 @@ export class CaseFile {
   }
 
   /**
-   * Gets a file section by name.
+   * Gets one of the case's files by name, whether it is a file section or in
+   * the case directory.
    *
    * @param {string} name The name.
-   * @returns {?FileSection} The section, or `null` if there is none.
+   * @returns {?FileSection} The file, or `null` if there is none.
    */
   fileNamed(name) {
     return this.#files.get(name) ?? null;
@@ -87,6 +101,23 @@ export class CaseFile {
    */
   static #PATH_REGEX = /^(?:.*\/)?([a-z][a-zA-Z0-9]*)\/\1-[a-zA-Z0-9-]+\.txt$/;
 
+  /**
+   * @type {RegExp} Matcher for the path of anything under a case directory,
+   * at any depth: the directory's own path (that of its case file, without
+   * the `.txt`), and the rest. Of directories within one another, it finds
+   * the outermost.
+   */
+  static #DIRECTORY_REGEX =
+    /^((?:.*?\/)??([a-z][a-zA-Z0-9]*)\/\2-[a-zA-Z0-9-]+)\/(.+)$/;
+
+  /**
+   * @type {ReadonlyArray<string>} The suffixes a file in a case directory may
+   * have.
+   */
+  static #DIRECTORY_SUFFIXES = Object.freeze([
+    '.fval', '.fval1', '.flan', '.fvj1', '.json', '.jsonc', '.txt'
+  ]);
+
   /** @type {RegExp} Matcher for the path of a `README.md`, in any directory. */
   static #README_REGEX = /(?:^|\/)README\.md$/;
 
@@ -97,6 +128,9 @@ export class CaseFile {
   static #LABS_PATHS = Object.freeze(
     [...LabsFixtures.ALL, LabsFixtures.PROVENANCE_NAME]
       .map((which) => LabsFixtures.relativePathOf(which)));
+
+  /** @type {RegExp} Matcher for the name of one of a case's files. */
+  static #FILE_NAME_REGEX = /^[^\s:#$][^\s:]*$/;
 
   /** @type {RegExp} Matcher for a file section header. */
   static #FILE_HEADER_REGEX = /^([^\s:#$][^\s:]*):( values)?$/;
@@ -118,6 +152,56 @@ export class CaseFile {
 
   /** @type {TextEncoder} UTF-8 encoder for text content. */
   static #ENCODER = new TextEncoder();
+
+  /**
+   * Gets the reason a text may not be in a case directory, if there is one:
+   * that it is _fragile_, which is to say that its bytes are ones an editor
+   * changes when it saves a file, or does not show. Such a text is given by a
+   * file section instead.
+   *
+   * @param {string} text The text.
+   * @returns {?string} What is so of the text, as a clause to follow a colon
+   *   (`it is empty`), or `null` if the text may be in a case directory.
+   */
+  static fragilityOf(text) {
+    if (text === '') {
+      return 'it is empty';
+    } else if (text.startsWith('\ufeff')) {
+      return 'it begins with a byte-order mark';
+    } else if (!text.endsWith('\n')) {
+      return 'it does not end with a newline';
+    } else if (text.startsWith('\n')) {
+      return 'it begins with a blank line';
+    } else if (text.endsWith('\n\n')) {
+      return 'it ends with a blank line';
+    } else if (text.includes('\t')) {
+      return 'it has a tab';
+    } else if (/(?!\n)\p{Cc}/u.test(text)) {
+      return 'it has a control character';
+    } else if (/(?!\n)\s(?:\n|$)/.test(text)) {
+      return 'it has whitespace at the end of a line';
+    }
+
+    return null;
+  }
+
+  /**
+   * Indicates whether the given path, relative to the conformance directory,
+   * has the form of a file's in a case directory:
+   * `<area>/<area>-<what>/<name>`, under any grouping directories, with
+   * `<name>` a name that a file there may have (a legal name of a file
+   * section, with one of the suffixes of the files of a case). Whether the
+   * case directory has its case file beside it takes the whole set of files
+   * to tell; {@link CaseFile.parseEach} checks that.
+   *
+   * @param {string} path The path.
+   * @returns {boolean} `true` iff it does.
+   */
+  static isCaseDirectoryFile(path) {
+    const name = CaseFile.#DIRECTORY_REGEX.exec(path)?.[3] ?? null;
+
+    return (name !== null) && (CaseFile.#directoryNameProblem(name) === null);
+  }
 
   /**
    * Indicates whether the given path, relative to the conformance directory,
@@ -148,35 +232,148 @@ export class CaseFile {
   }
 
   /**
-   * Parses all the files under the conformance directory, in order, after
-   * checking every path. A known other file (see
-   * {@link CaseFile.isKnownOtherFile}) is passed over; every other file must
-   * be a case file, in an area directory, which is one holding no other area.
+   * Parses one case file.
    *
-   * @param {Array<{ path: string, text: string }>} files The files, with
-   *   paths relative to the conformance directory.
+   * @param {string} path The path, for error messages and identity.
+   * @param {?string} text The file's text, or `null` if its bytes are not
+   *   valid UTF-8, which is an error.
+   * @param {Function} decodeValues Called with the text of a `values`
+   *   section, returning its bytes as a `Uint8Array`, or throwing an
+   *   `Error` whose message states what is wrong with the text.
+   * @param {ReadonlyArray<SourceFile>} [directoryFiles] Everything in the
+   *   case directory, with paths beginning as `path` does.
+   * @returns {CaseFile} The parsed file.
+   * @throws {Error} Thrown if the file is malformed, with the path and line,
+   *   or if a file in the case directory is one that may not be there, with
+   *   that file's path.
+   */
+  static parse(path, text, decodeValues, directoryFiles = []) {
+    if (text === null) {
+      throw new Error(`${path}: Not valid UTF-8.`);
+    }
+
+    return new CaseFile.#Parser(path, text, decodeValues, directoryFiles)
+      .parse();
+  }
+
+  /**
+   * Parses all the files under the conformance directory, in order, after
+   * checking every path, as {@link CaseFile.parseEach} does, and requires
+   * that nothing be wrong with any.
+   *
+   * @param {ReadonlyArray<SourceFile>} files The files.
    * @param {Function} decodeValues Decoder for `values` sections; see
    *   {@link CaseFile.parse}.
    * @returns {Array<CaseFile>} The parsed case files.
-   * @throws {Error} Thrown for the first file which is neither a known other
-   *   file nor a case file in an area directory, naming it.
+   * @throws {Error} Thrown for the first file whose path is wrong, or, if
+   *   none is, for the first case which is malformed, naming it.
    */
   static parseAll(files, decodeValues) {
-    const cases = files.filter(({ path }) => {
-      if (CaseFile.isCaseFile(path)) {
-        return true;
-      } else if (CaseFile.isKnownOtherFile(path)) {
-        return false;
-      }
+    const { cases, errors } = CaseFile.#group(files);
 
-      throw CaseFile.#pathError(path);
-    });
+    for (const error of errors.values()) {
+      throw error;
+    }
+
+    return cases.map(({ path, text, directoryFiles }) =>
+      CaseFile.parse(path, text, decodeValues, directoryFiles));
+  }
+
+  /**
+   * Parses all the files under the conformance directory, each case file with
+   * the files of its case directory, and reports on each. A known other file
+   * (see {@link CaseFile.isKnownOtherFile}) is passed over; every other file
+   * must be a case file, in an area directory, which is one holding no other
+   * area, or be in a case directory, which is one with its case file beside
+   * it.
+   *
+   * @param {ReadonlyArray<SourceFile>} files The files.
+   * @param {Function} decodeValues Decoder for `values` sections; see
+   *   {@link CaseFile.parse}.
+   * @returns {Array<{ path: string, caseFile: ?CaseFile, error: ?Error }>}
+   *   A result for each case file, in order, with what it parsed to or the
+   *   error (one in a file of its case directory included), and, before
+   *   those, one for each file whose path is wrong, with the error.
+   */
+  static parseEach(files, decodeValues) {
+    const { cases, errors } = CaseFile.#group(files);
+    const result = [...errors].map(
+      ([path, error]) => ({ path, caseFile: null, error }));
+
+    for (const { path, text, directoryFiles } of cases) {
+      try {
+        const caseFile =
+          CaseFile.parse(path, text, decodeValues, directoryFiles);
+        result.push({ path, caseFile, error: null });
+      } catch (e) {
+        const error = (e instanceof Error) ? e : new Error(String(e));
+        result.push({ path, caseFile: null, error });
+      }
+    }
+
+    return result;
+  }
+
+  /**
+   * Gets what is wrong with the name of a file in a case directory.
+   *
+   * @param {string} name The name: the file's path, relative to the case
+   *   directory.
+   * @returns {?string} A message, or `null` if nothing is.
+   */
+  static #directoryNameProblem(name) {
+    const suffixes = CaseFile.#DIRECTORY_SUFFIXES;
+
+    if (name.includes('/')) {
+      return 'Cannot have a subdirectory in a case directory.';
+    } else if (!CaseFile.#FILE_NAME_REGEX.test(name)) {
+      return 'The name of a file in a case directory must be one a file section may have.';
+    } else if (!suffixes.some(
+      (s) => name.endsWith(s) && (name.length > s.length))) {
+      const list = suffixes.map((s) => `\`${s}\``).join(', ');
+      return `The name of a file in a case directory must end with one of ${list}.`;
+    }
+
+    return null;
+  }
+
+  /**
+   * Checks the path of every file, and gathers each case file with the files
+   * under its case directory.
+   *
+   * @param {ReadonlyArray<SourceFile>} files The files.
+   * @returns {{ cases: Array<{ path: string, text: ?string, directoryFiles:
+   *   Array<SourceFile> }>, errors: Map<string, Error> }} The cases, in
+   *   order, and the error for each file whose path is wrong, by path.
+   */
+  static #group(files) {
+    const cases       = new Map();
+    const directories = new Map();
+    const errors      = new Map();
+
+    for (const file of files) {
+      const { path, text } = file;
+      const directory      = CaseFile.#DIRECTORY_REGEX.exec(path)?.[1] ?? null;
+
+      // Everything under a case directory is taken as the case's, a
+      // `README.md` or what looks like another case file included, so that
+      // the parser reports whatever may not be there.
+      if (directory !== null) {
+        const inDirectory = directories.get(directory) ?? [];
+        inDirectory.push(file);
+        directories.set(directory, inDirectory);
+      } else if (CaseFile.isCaseFile(path)) {
+        cases.set(path, { path, text, directoryFiles: [] });
+      } else if (!CaseFile.isKnownOtherFile(path)) {
+        errors.set(path, CaseFile.#pathError(path));
+      }
+    }
 
     // Every directory above an area directory groups areas, so a case file
     // directly in one is misplaced.
     const groups = new Set();
 
-    for (const { path } of cases) {
+    for (const path of cases.keys()) {
       const dirs = path.split('/').slice(0, -2);
 
       for (let i = 1; i <= dirs.length; i++) {
@@ -184,40 +381,41 @@ export class CaseFile {
       }
     }
 
-    for (const { path } of cases) {
+    for (const path of cases.keys()) {
       if (groups.has(path.slice(0, path.lastIndexOf('/')))) {
-        throw CaseFile.#pathError(path);
+        errors.set(path, CaseFile.#pathError(path));
       }
     }
 
-    return cases.map(
-      ({ path, text }) => CaseFile.parse(path, text, decodeValues));
+    for (const [directory, directoryFiles] of directories) {
+      const casePath = `${directory}.txt`;
+      const found    = cases.get(casePath);
+
+      if (found) {
+        found.directoryFiles = directoryFiles;
+      } else {
+        for (const { path } of directoryFiles) {
+          errors.set(path, new Error(
+            `${path}: A case directory must have its case file beside it: ${casePath}`));
+        }
+      }
+    }
+
+    return {
+      cases: [...cases.values()].filter(({ path }) => !errors.has(path)),
+      errors
+    };
   }
 
   /**
-   * Parses one case file.
-   *
-   * @param {string} path The path, for error messages and identity.
-   * @param {string} text The file's text.
-   * @param {Function} decodeValues Called with the text of a `values`
-   *   section, returning its bytes as a `Uint8Array`, or throwing an
-   *   `Error` whose message states what is wrong with the text.
-   * @returns {CaseFile} The parsed file.
-   * @throws {Error} Thrown if the file is malformed, with the path and line.
-   */
-  static parse(path, text, decodeValues) {
-    return new CaseFile.#Parser(path, text, decodeValues).parse();
-  }
-
-  /**
-   * Makes the error for a path which is neither a known other file nor a
-   * case file in an area directory.
+   * Makes the error for a path which is neither a known other file, nor a
+   * case file in an area directory, nor in a case directory.
    *
    * @param {string} path The path.
    * @returns {Error} The error.
    */
   static #pathError(path) {
-    return new Error(`${path}: Not a case file path: expected <area>/<area>-<what>.txt, with <area> a lowerCamel directory holding no other area.`);
+    return new Error(`${path}: Not a case file path: expected <area>/<area>-<what>.txt, or <area>/<area>-<what>/<name> for a file of that case, with <area> a lowerCamel directory holding no other area.`);
   }
 
   /** The parsing state for one file. */
@@ -237,6 +435,9 @@ export class CaseFile {
     /** @type {Map<string, FileSection>} The file sections so far. */
     #files = new Map();
 
+    /** @type {Map<string, FileSection>} The case directory's files. */
+    #directoryFiles;
+
     /** @type {Array<CommandSection>} The commands so far. */
     #commands = [];
 
@@ -246,11 +447,15 @@ export class CaseFile {
      * @param {string} path The path.
      * @param {string} text The text.
      * @param {Function} decodeValues The `values` decoder.
+     * @param {ReadonlyArray<SourceFile>} directoryFiles Everything in the case
+     *   directory.
      */
-    constructor(path, text, decodeValues) {
+    constructor(path, text, decodeValues, directoryFiles) {
       this.#path         = path;
       this.#lines        = text.split('\n');
       this.#decodeValues = decodeValues;
+
+      this.#directoryFiles = Parser.#sectionsOf(path, directoryFiles);
 
       // A trailing newline ends the last line; it is not an extra line.
       if (this.#lines[this.#lines.length - 1] === '') {
@@ -282,8 +487,9 @@ export class CaseFile {
         throw this.#error(null, 'No commands.');
       }
 
-      return new CaseFile(
-        this.#path, this.#files, this.#commands, this.#lines);
+      const files = new Map([...this.#files, ...this.#directoryFiles]);
+
+      return new CaseFile(this.#path, files, this.#commands, this.#lines);
     }
 
     /**
@@ -300,6 +506,8 @@ export class CaseFile {
         throw this.#error(headerAt, 'A file section may not be named `stderr`.');
       } else if (this.#files.has(name)) {
         throw this.#error(headerAt, `Duplicate file section: ${name}`);
+      } else if (this.#directoryFiles.has(name)) {
+        throw this.#error(headerAt, `Duplicate file: \`${name}\` is also in the case directory.`);
       }
 
       this.#at++;
@@ -424,7 +632,8 @@ export class CaseFile {
 
     /**
      * Resolves a parsed expectation block to bytes: its own text, or the
-     * content of the file section it refers to.
+     * content of the file it refers to, which is a file section before it or
+     * a file in the case directory.
      *
      * @param {{ text: string, reference: ?string, terminatorAt: number }}
      *   block The block.
@@ -435,10 +644,11 @@ export class CaseFile {
         return CaseFile.#ENCODER.encode(block.text);
       }
 
-      const file = this.#files.get(block.reference);
+      const name = block.reference;
+      const file = this.#files.get(name) ?? this.#directoryFiles.get(name);
 
       if (!file) {
-        throw this.#error(block.terminatorAt, `No file section named \`${block.reference}\` before this line.`);
+        throw this.#error(block.terminatorAt, `No file named \`${name}\` in the case directory or in a file section before this line.`);
       }
 
       return file.bytes;
@@ -454,6 +664,53 @@ export class CaseFile {
     #error(at, message) {
       const where = (at === null) ? this.#path : `${this.#path}:${at + 1}`;
       return new Error(`${where}: ${message}`);
+    }
+
+    //
+    // Static members
+    //
+
+    /**
+     * Checks the files of a case directory, and makes them into
+     * `FileSection`s.
+     *
+     * @param {string} path The case file's path.
+     * @param {ReadonlyArray<SourceFile>} directoryFiles Everything in the case
+     *   directory.
+     * @returns {Map<string, FileSection>} The files, by name.
+     * @throws {Error} Thrown for the first file that may not be there.
+     */
+    static #sectionsOf(path, directoryFiles) {
+      const prefix = path.replace(/\.txt$/, '/');
+      const result = new Map();
+
+      for (const { path: sourcePath, text } of directoryFiles) {
+        const error = (message) => new Error(`${sourcePath}: ${message}`);
+
+        if (!sourcePath.startsWith(prefix)) {
+          throw error(`Not in the case directory of ${path}.`);
+        }
+
+        const name        = sourcePath.slice(prefix.length);
+        const nameProblem = CaseFile.#directoryNameProblem(name);
+
+        if (nameProblem !== null) {
+          throw error(nameProblem);
+        } else if (text === null) {
+          throw error('Not valid UTF-8: such a file must be a `values` section of the case file.');
+        }
+
+        const fragility = CaseFile.fragilityOf(text);
+
+        if (fragility !== null) {
+          throw error(`Cannot be in a case directory: ${fragility}. It must be a file section of the case file.`);
+        }
+
+        result.set(name, new FileSection(
+          name, null, CaseFile.#ENCODER.encode(text), sourcePath));
+      }
+
+      return result;
     }
 
     static {
