@@ -327,7 +327,7 @@ describe('flat closures', () => {
       'a + b',
       'fn (-, x, ...-) => [x, y, z]',
       'fn (a: -, b: x, c: ?-, ...: -) => [x, outer]',
-      '{ let x = a; const f = fn () => { x = b; => x }; => [f(), c] }',
+      '{ let x = a; const f = fn () { x = b; return x }; => [f(), c] }',
       '{ let x = 1; => { const y = fn () => [x, ext]; const x = 2; => [y(), x] } }',
       '{ fn f(n) => g(n); fn g(n) => [f(n), ext]; => f(1) }',
       'block done { const f = fn () { break done ext }; => f() }',

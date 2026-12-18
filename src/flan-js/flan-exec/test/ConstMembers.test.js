@@ -179,7 +179,7 @@ describe('`const` class member guards', () => {
     const orderBeforeSuper = runProgram(
       'const ?T = void\n'
       + 'let log = []\n'
-      + 'fn note(x) { log = log.append(x); => x }\n'
+      + 'fn note(x) { log = log.append(x); return x }\n'
       + 'class C {\n'
       + '  unused const x :: T\n'
       + '  unused const b = note(2)\n'
@@ -312,7 +312,7 @@ describe('`const` class member guards', () => {
     // declaration position.
     expect(runProgram(
       'let log = []\n'
-      + 'fn note(x) { log = log.append(x); => x }\n'
+      + 'fn note(x) { log = log.append(x); return x }\n'
       + 'class C {\n'
       + '  const a = note(1)\n'
       + '  const x :: Missing\n'
@@ -326,7 +326,7 @@ describe('`const` class member guards', () => {
 
     expect(runProgram(
       'let log = []\n'
-      + 'fn note(x) { log = log.append(x); => x }\n'
+      + 'fn note(x) { log = log.append(x); return x }\n'
       + 'class C {\n'
       + '  const a = note(1)\n'
       + '  const x :: Int\n'
@@ -366,7 +366,7 @@ describe('`const` class member guards', () => {
     // or static block runs any statements.
     expect(runProgram(
       'let log = []\n'
-      + 'fn note(x) { log = log.append(x); => x }\n'
+      + 'fn note(x) { log = log.append(x); return x }\n'
       + 'class C {\n'
       + '  const a :: Int\n'
       + '  const b :: Missing\n'
@@ -379,7 +379,7 @@ describe('`const` class member guards', () => {
 
     expect(runProgram(
       'let log = []\n'
-      + 'fn note(x) { log = log.append(x); => x }\n'
+      + 'fn note(x) { log = log.append(x); return x }\n'
       + 'const err = try {\n'
       + '  unused const c = (class D {\n'
       + '    static const a = note(10)\n'

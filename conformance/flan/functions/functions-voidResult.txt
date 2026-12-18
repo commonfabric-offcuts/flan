@@ -99,7 +99,7 @@ fn outer(flag) :: void {
   const picked = if (flag) { => 10 } else { => 20 }
   fn inner(x) {
     if (x > 0) { return x * 2 }
-    => 0
+    return 0
   }
   const arrow = fn (x) => x + 1
   out = inner(picked) + arrow(1)
@@ -109,7 +109,7 @@ fn outer(flag) :: void {
 fn typedOuter() :: Int {
   fn innerVoid() :: void { return }
   innerVoid()
-  => 7
+  return 7
 }
 
 outer(true)

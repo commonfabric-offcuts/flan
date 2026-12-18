@@ -38,14 +38,14 @@ program:1:25: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 2
 
-$ flan --eval 'fn go() { let G = Int; fn f(x :: G) => x; => f(1) }; => go()'
+$ flan --eval 'fn go() { let G = Int; fn f(x :: G) => x; return f(1) }; => go()'
 --
 stderr:
 program:1:34: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 
-$ flan --eval 'fn go() { let G = Int; const x :: G = 1; => x }; => go()'
+$ flan --eval 'fn go() { let G = Int; const x :: G = 1; return x }; => go()'
 --
 stderr:
 program:1:35: Cannot use `G` as a guard: it is a `let` variable.
@@ -66,7 +66,7 @@ program:1:37: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 
-$ flan --eval 'let G = Int; fn make() => fn () { const x :: G = 1; => x }; => make()()'
+$ flan --eval 'let G = Int; fn make() => fn () { const x :: G = 1; return x }; => make()()'
 --
 stderr:
 program:1:46: Cannot use `G` as a guard: it is a `let` variable.
@@ -87,7 +87,7 @@ program:1:48: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 
-$ flan --eval 'class C { let G = Int; public f() { const x :: G = 1; => x } }; => new C().f()'
+$ flan --eval 'class C { let G = Int; public f() { const x :: G = 1; return x } }; => new C().f()'
 --
 stderr:
 program:1:48: Cannot use `G` as a guard: it is a `let` variable.
@@ -126,7 +126,7 @@ exit 1
 # Shadowing and unbound variables.
 #
 
-$ flan --eval 'unused let G = Int; G = String; => { const G = Int; fn f(x :: G) :: G { const y :: G = x; => y }; => f(3) }'
+$ flan --eval 'unused let G = Int; G = String; => { const G = Int; fn f(x :: G) :: G { const y :: G = x; return y }; => f(3) }'
 3
 --
 
@@ -165,7 +165,7 @@ const ?OptC = String
 
 fn make(T) => fn (x :: T) :: T {
   const y :: T = x
-  => y
+  return y
 }
 
 fn fnPred() => 1
@@ -198,20 +198,20 @@ class Box {
     const check = fn (x :: IT, i :: Inner) :: IT {
       const y :: IT = x + i.v
       const ?h :: helper = void
-      => h ?? y
+      return h ?? y
     }
-    => check(a, b)
+    return check(a, b)
   }
 
   static public stat(s :: ST, i :: SInner) :: ST {
     const y :: ST = s
     const ?h :: sHelper = void
-    => h ?? `${y}:${i.s}`
+    return h ?? `${y}:${i.s}`
   }
 
   public makeInner(n :: Int) {
     const inner :: Inner = new Inner(n)
-    => inner
+    return inner
   }
   static public makeSInner(s :: String) :: SInner => new SInner(s)
 }

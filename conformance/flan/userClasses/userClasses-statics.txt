@@ -653,7 +653,7 @@ $ flan --eval 'class P { static const COUNT = 3; static const TOTAL = P.COUNT + 
 ]
 --
 
-$ flan --eval 'class Outer { static const COUNT = 7; public m() { class Inner { static const COUNT = 1; public n() => [Outer.COUNT, Inner.COUNT, class.COUNT] }; => new Inner().n() } }; => new Outer().m()'
+$ flan --eval 'class Outer { static const COUNT = 7; public m() { class Inner { static const COUNT = 1; public n() => [Outer.COUNT, Inner.COUNT, class.COUNT] }; return new Inner().n() } }; => new Outer().m()'
 [
   7,
   1,
@@ -709,7 +709,7 @@ program:1:38: Cannot name static method `h` like a static helper function.
 --
 exit 1
 
-$ flan --eval 'class P { static const K = 10; static fn twice(n) => n * 2; const a = class.K; constructor() {}; public m() { fn g() => class.twice(a); => [a, g(), class.K] } }; => new P().m()'
+$ flan --eval 'class P { static const K = 10; static fn twice(n) => n * 2; const a = class.K; constructor() {}; public m() { fn g() => class.twice(a); return [a, g(), class.K] } }; => new P().m()'
 [
   10,
   20,
@@ -717,14 +717,14 @@ $ flan --eval 'class P { static const K = 10; static fn twice(n) => n * 2; const
 ]
 --
 
-$ flan --eval 'class P { static const K = 1; public m() { class Q { static const K = 2; public n() => class.K }; => [class.K, new Q().n()] } }; => new P().m()'
+$ flan --eval 'class P { static const K = 1; public m() { class Q { static const K = 2; public n() => class.K }; return [class.K, new Q().n()] } }; => new P().m()'
 [
   1,
   2
 ]
 --
 
-$ flan --eval 'class P { static fn h() => 1; public m() { class.h(); => 2 } }; => new P().m()'
+$ flan --eval 'class P { static fn h() => 1; public m() { class.h(); return 2 } }; => new P().m()'
 2
 --
 

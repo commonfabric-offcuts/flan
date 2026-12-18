@@ -126,7 +126,7 @@ describe('FlanAst.fromValue()', () => {
       ['functions of every argument kind', 'fn (a, unused ?b, ...c, k: d, unused j: ?e, unused :f, unused ...: g) => [a, c, d]'],
       ['ifs, wranglers, and tests', 'if (x) { 1 } else if (y) { 2 } else { 3 }; a ?? b ?? c; x?; c ? 1 : 2'],
       ['compound literals', '[1, ...xs, 2: ?y]; { ...r, a: 1, b: ?c }; #Tag@1(x)'],
-      ['returns', 'unused fn f(x) { if (x) { return ?x[0] }; => 1 }'],
+      ['returns', 'unused fn f(x) { if (x) { return ?x[0] }; return 1 }'],
       ['class-side references', 'class P { static const k = 1; public m() => class.k }; => P'],
       ['static blocks', 'unused class P { static const a = 1; static const b; static { b = a + 1 }; static public m() => b }'],
       ['class expressions', 'const P = class { public m() => 1 }; const Q = (class N extends P {}); => Q'],

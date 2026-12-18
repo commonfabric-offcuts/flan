@@ -34,7 +34,7 @@ $ flan --eval 'let log = []; fn f(n) { let i = 0; while (true) { try { try { if 
 # beside it.
 #
 
-$ flan --eval 'fn f() { => block k { let i = 0; while (true) { while (true) { i += 1; if (i > 3) { break k i }; break } } } }; => f()'
+$ flan --eval 'fn f() { return block k { let i = 0; while (true) { while (true) { i += 1; if (i > 3) { break k i }; break } } } }; => f()'
 4
 --
 
@@ -43,11 +43,11 @@ $ flan --eval 'fn f() { => block k { let i = 0; while (true) { while (true) { i 
 # used (and one with none, which gives `void`).
 #
 
-$ flan --eval 'fn f(n) { let i = 0; let s = 0; while (i < n) { i += 1; if ((i % 2) == 0) { continue }; s += i }; => s }; => f(10)'
+$ flan --eval 'fn f(n) { let i = 0; let s = 0; while (i < n) { i += 1; if ((i % 2) == 0) { continue }; s += i }; return s }; => f(10)'
 25
 --
 
-$ flan --eval 'fn f(x) { => ?(while (true) { if (x) { break @value } else { break } }) }; => [f(true), f(false) ?? @none]'
+$ flan --eval 'fn f(x) { return ?(while (true) { if (x) { break @value } else { break } }) }; => [f(true), f(false) ?? @none]'
 [
   @value,
   @none
@@ -59,7 +59,7 @@ $ flan --eval 'fn f(x) { => ?(while (true) { if (x) { break @value } else { brea
 # its block is done, it is the error.
 #
 
-$ flan --eval 'let saved = null; fn f() { let i = 0; while (i < 3) { saved = #ident("break continue"); i += 1 }; => i }; => [f(), try { saved.break() } catch (e) { => e.problem }]'
+$ flan --eval 'let saved = null; fn f() { let i = 0; while (i < 3) { saved = #ident("break continue"); i += 1 }; return i }; => [f(), try { saved.break() } catch (e) { => e.problem }]'
 [
   3,
   #core.problem.BreakerFinished@1 {
@@ -73,7 +73,7 @@ $ flan --eval 'let saved = null; fn f() { let i = 0; while (i < 3) { saved = #id
 # outer one.
 #
 
-$ flan --eval 'fn f() { let n = 0; while (true) { n += (fn () { return 1 })(); if (n > 2) { break } }; => n }; => f()'
+$ flan --eval 'fn f() { let n = 0; while (true) { n += (fn () { return 1 })(); if (n > 2) { break } }; return n }; => f()'
 3
 --
 

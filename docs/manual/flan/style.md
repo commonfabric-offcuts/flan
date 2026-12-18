@@ -134,10 +134,9 @@ while (i < xs.length) {
 * **A named function is a function statement,** <code>fn <i>name</i>(...)
   ...</code>, rather than <code>const <i>name</i> = fn (...) ...</code>.
 * **A body which is one expression is written with `=>`,** even when the
-  expression spans lines: `fn half(n) => n / 2`. One whose result is
-  chosen among blocks (an `if` with a `=>` in each) is a block body with a
-  `return` per case instead (see
-  [Results and early exits](#results-and-early-exits)).
+  expression spans lines: `fn half(n) => n / 2`. One which is an `if`, a
+  `try`, or a block is written as
+  [Results and early exits](#results-and-early-exits) says.
 * **A shorthand wherever there is one.** A keyword argument passing a
   variable of its own name is `:unit`, not `unit: unit` (and `:?unit`, not
   `unit: ?unit`), in a call, a template hole's keywords, and a braced
@@ -213,22 +212,33 @@ $ flan --eval 'class Point {
   statement of a function's body does, write `return`: `return total`, not
   `=> total`. Flan is functional at heart, but it aims to be familiar to
   readers of JS, whose style is the C family's procedural one.
-* **Choosing a function's result is a `return` per case:** an `if` whose
-  block returns for each case but the last, and then a `return` of the
-  last one, as the JS code in this project does; or one `return` of a
-  [conditional](./operators.md#the-conditional-operator) when the choice fits
-  on a line (`return (n > 0) ? n : 0`). Not one `if` with a `=>` in each
-  block: an `if` statement whose blocks end with `=>` would give its value
-  to nothing, which is a
-  [syntax error](./blocks.md#blocks).
+* **A result chosen among the parts of a construct is a `return` in each part.**
+  Where a function's body ends with a construct whose parts give its value with
+  `=>`, as an `if`'s blocks do, and a `try`'s body and its `catch`, each part
+  gives the function's result with `return` instead, and the construct is a
+  statement: not the value of a `=>`, nor of a `return`. For an `if`, that is an
+  `if` whose block returns for each case but the last, and then a `return` of
+  the last one, as the JS code in this project does; or one `return` of a
+  [conditional](./operators.md#the-conditional-operator) when the choice fits on
+  a line (`return (n > 0) ? n : 0`). For a `try`, it is a `return` in its body
+  and one in its `catch`. Not one `if` with a `=>` in each block: an `if`
+  statement whose blocks end with `=>` would give its value to nothing, which is
+  a [syntax error](./blocks.md#blocks).
 * **A body which is one expression keeps its `=>`:** `fn half(n) => n / 2`
-  has no block, so nothing here applies to it.
+  has no block, so nothing here applies to it. One which is such a
+  construct follows the rule above: an `if` is a conditional when the choice
+  fits on a line, `fn sign(n) => (n < 0) ? @neg : @pos`, and is otherwise, as
+  a `try` is, a block body with a `return` in each part. One which is a
+  block, `fn () => { ...; => x }`, is a block body with a `=>` before it,
+  and is written as one: `fn () { ...; return x }`.
 * **`=>` stays where `return` would end something else,** or where there is
   no `return`:
   * a block's value inside an expression,
     `const y = { const t = x * 2; => t + 1 }`: a `return` there would end
     the whole function, not the block;
-  * an `if` used as an expression inside a larger one;
+  * an `if` or a `try` used as an expression inside a larger one, such as
+    a declaration's value,
+    `const r = try { => f() } catch (unused e) { => @failed }`;
   * a named block's value, `break k v`;
   * the top level of a `flan` program, of an `fvi` program, and of a
     [system Flan module](../../../src/flan-system/README.md), whose result
@@ -271,6 +281,26 @@ $ flan --eval 'fn sizeOf(xs) {
   @empty,
   @few,
   @many
+]
+
+$ flan --eval 'fn parsed(text) {
+  try {
+    return dataFormats.fval1.parse(text)
+  } catch (e) {
+    if (e.problem.tag != @core.problem.NotWellFormed@1) {
+      throw e
+    }
+
+    return @malformed
+  }
+}
+=> [parsed("[1, 2]"), parsed("[1,")]'
+[
+  [
+    1,
+    2
+  ],
+  @malformed
 ]
 
 $ flan --eval 'fn twice(x) {

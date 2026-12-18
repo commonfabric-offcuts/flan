@@ -388,12 +388,12 @@ const BREAK_PROGRAMS = Object.freeze([
   {
     name:  'while-break',
     input: 'fn f(n) { let i = 0; while (true) { if (i >= n) { break }; '
-      + 'i += 1 }; => i }\n=> fn () => f(10)'
+      + 'i += 1 }; return i }\n=> fn () => f(10)'
   },
   {
     name:  'while-continue',
     input: 'fn f(n) { let i = 0; let s = 0; while (i < n) { i += 1; '
-      + 'if (i > 5) { continue }; s += i }; => s }\n=> fn () => f(10)'
+      + 'if (i > 5) { continue }; s += i }; return s }\n=> fn () => f(10)'
   },
   {
     name:  'while-return',
@@ -402,18 +402,18 @@ const BREAK_PROGRAMS = Object.freeze([
   },
   {
     name:  'try-return',
-    input: 'fn f(n) { => try { if (n > 0) { return n }; => 0 } '
-      + 'catch { => 1 } }\n=> fn () => f(10)'
+    input: 'fn f(n) { try { if (n > 0) { return n }; return 0 } '
+      + 'catch { return 1 } }\n=> fn () => f(10)'
   },
   {
     name:  'try-finally-return',
-    input: 'fn f(n) { let k = 0; => try { if (n > 0) { return n }; => 0 } '
-      + 'finally { k += 1 } }\n=> fn () => f(10)'
+    input: 'fn f(n) { let k = 0; try { if (n > 0) { return n }; '
+      + 'return 0 } finally { k += 1 } }\n=> fn () => f(10)'
   },
   {
     name:  'decl-try-return',
     input: 'fn f(n) { const m = try { if (n > 0) { return n }; => 0 } '
-      + 'catch { => 1 }; => m }\n=> fn () => f(10)'
+      + 'catch { => 1 }; return m }\n=> fn () => f(10)'
   }
 ].map((i) => Object.freeze(i)));
 
@@ -486,24 +486,24 @@ const RESULT_GUARD_PROGRAMS = Object.freeze([
 const CONST_GUARD_PROGRAMS = Object.freeze([
   {
     name:  'unguarded',
-    input: 'fn f(n) { const x = n; => x }\n=> fn () => f(1)'
+    input: 'fn f(n) { const x = n; return x }\n=> fn () => f(1)'
   },
   {
     name:  'class-guard',
-    input: 'fn f(n) { const x :: Int = n; => x }\n=> fn () => f(1)'
+    input: 'fn f(n) { const x :: Int = n; return x }\n=> fn () => f(1)'
   },
   {
     name:  'opt-void',
-    input: 'fn f() { const ?x :: Int = void; => x? }\n=> fn () => f()'
+    input: 'fn f() { const ?x :: Int = void; return x? }\n=> fn () => f()'
   },
   {
     name:  'opt-value',
-    input: 'fn f(n) { const ?x :: Int = n; => x ?? 0 }\n=> fn () => f(1)'
+    input: 'fn f(n) { const ?x :: Int = n; return x ?? 0 }\n=> fn () => f(1)'
   },
   {
     name:  'custom-guard',
     input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
-      + 'const pos = new Pos()\nfn f(n) { const x :: pos = n; => x }\n'
+      + 'const pos = new Pos()\nfn f(n) { const x :: pos = n; return x }\n'
       + '=> fn () => f(1)'
   }
 ].map((i) => Object.freeze(i)));
@@ -518,43 +518,43 @@ const LET_GUARD_PROGRAMS = Object.freeze([
   {
     name:  'unguarded-loop',
     input: 'fn f(n) { let i = 0; let s = 0; while (i < n) { s += i; i += 1 }; '
-      + '=> s }\n=> fn () => f(20)'
+      + 'return s }\n=> fn () => f(20)'
   },
   {
     name:  'class-guarded-loop',
     input: 'fn f(n) { let i :: Int = 0; let s :: Int = 0; while (i < n) { '
-      + 's += i; i += 1 }; => s }\n=> fn () => f(20)'
+      + 's += i; i += 1 }; return s }\n=> fn () => f(20)'
   },
   {
     name:  'closure-unguarded',
     input: 'fn f(n) { let s = 0; const add = fn (k) { s += k }; let i = 0; '
-      + 'while (i < n) { add(i); i += 1 }; => s }\n=> fn () => f(20)'
+      + 'while (i < n) { add(i); i += 1 }; return s }\n=> fn () => f(20)'
   },
   {
     name:  'closure-class-guarded',
     input: 'fn f(n) { let s :: Int = 0; const add = fn (k) { s += k }; '
-      + 'let i :: Int = 0; while (i < n) { add(i); i += 1 }; => s }\n'
+      + 'let i :: Int = 0; while (i < n) { add(i); i += 1 }; return s }\n'
       + '=> fn () => f(20)'
   },
   {
     name:  'mixed-cells',
     input: 'fn f(n) { let u = 0; let t :: Int = 0; '
       + 'const step = fn (k) { u += k; t += k }; let i = 0; '
-      + 'while (i < n) { step(i); i += 1 }; => u + t }\n'
+      + 'while (i < n) { step(i); i += 1 }; return u + t }\n'
       + '=> fn () => f(20)'
   },
   {
     name:  'mixed-unguarded-hot',
     input: 'fn f(n) { let t :: Int = 1; let u = 0; '
       + 'const add = fn (k) { u += k }; let i = 0; '
-      + 'while (i < n) { add(i); i += 1 }; => u + t }\n'
+      + 'while (i < n) { add(i); i += 1 }; return u + t }\n'
       + '=> fn () => f(20)'
   },
   {
     name:  'custom-guarded-loop',
     input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
       + 'const pos = new Pos()\nfn f(n) { let i :: pos = 0; '
-      + 'let s :: pos = 0; while (i < n) { s += i; i += 1 }; => s }\n'
+      + 'let s :: pos = 0; while (i < n) { s += i; i += 1 }; return s }\n'
       + '=> fn () => f(20)'
   }
 ].map((i) => Object.freeze(i)));

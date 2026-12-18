@@ -391,11 +391,13 @@ import { resolvePalette } from core:tty
 ---
 The span of the first frame of the error a function throws.
 ---
-fn firstSpanOf(f) => try {
-  f()
-  => @none
-} catch (e) {
-  => e.stack[0][@span]
+fn firstSpanOf(f) {
+  try {
+    f()
+    return @none
+  } catch (e) {
+    return e.stack[0][@span]
+  }
 }
 
 const spans = [
@@ -407,7 +409,7 @@ fval1.write(stdout, spans, layout: @compact)
 --
 
 $ flan both.flan
-[{length:12,path:"both.flan",start:306},{length:21,path:"both.flan",start:344}]
+[{length:12,path:"both.flan",start:327},{length:21,path:"both.flan",start:365}]
 --
 
 #

@@ -189,10 +189,10 @@ program:1:37: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 
-$ flan --eval 'let G = Int; fn flip() { G = String; => 1 }; const x :: G = flip(); => x'
+$ flan --eval 'let G = Int; fn flip() { G = String; return 1 }; const x :: G = flip(); => x'
 --
 stderr:
-program:1:57: Cannot use `G` as a guard: it is a `let` variable.
+program:1:61: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 1
 

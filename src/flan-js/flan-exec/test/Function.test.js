@@ -192,7 +192,7 @@ describe('Function', () => {
   describe('parsing', () => {
     test('gives a `Function` with the argument declarations in order', () => {
       const node = /** @type {*} */ (
-        FlanParser.parseExpression('fn (a, b, ...c) { => [a, b, c] }'));
+        FlanParser.parseExpression('fn (a, b, ...c) { return [a, b, c] }'));
 
       expect(node.kind).toBe('function');
       expect(node.name).toBeNull();
@@ -366,6 +366,8 @@ describe('Function', () => {
         .toContain('Cannot `break`: its block has finished.');
     });
 
+    // `late` gives its own `return` breaker as its result with `=>`, so that
+    // the call after it has finished is the breaker's only use.
     const lateReturn = '{ const late = fn () { if (false) { return }; '
       + '=> #ident("break return") }; => late().break(1) }';
     // An unnamed `break` or `continue` cannot reach a loop out of a
@@ -403,15 +405,15 @@ describe('Function', () => {
 
     describe('`return`', () => {
       test.each([
-        ['{ const sign = fn (n) { if (n < 0) { return @neg }; => @pos }; '
+        ['{ const sign = fn (n) { if (n < 0) { return @neg }; return @pos }; '
           + '=> sign(-1) }', 'neg'],
-        ['{ const sign = fn (n) { if (n < 0) { return @neg }; => @pos }; '
+        ['{ const sign = fn (n) { if (n < 0) { return @neg }; return @pos }; '
           + '=> sign(1) }', 'pos'],
         ['(fn () { while (true) { return @loop } })()', 'loop'],
-        ['(fn () { unused const x = [(return @early)]; => @late })()',
+        ['(fn () { unused const x = [(return @early)]; return @late })()',
           'early'],
-        ['(fn () { const inner = fn () { return @in }; inner(); => @out })()',
-          'out'],
+        ['(fn () { const inner = fn () { return @in }; inner(); '
+          + 'return @out })()', 'out'],
         ['(fn (x) { return x ? @yes : @no })(true)', 'yes']
       ])('ends the call: `%s`', (text, name) => {
         expect(evaluate(text).string).toBe(name);

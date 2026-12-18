@@ -133,7 +133,7 @@ describe('a doc comment\'s text', () => {
       + '    ---\n    J.\n    ---\n    const j = i + g()\n'
       + '    i = j\n'
       + '  }\n'
-      + '  => i\n'
+      + '  return i\n'
       + '}\n'
       + '=> f(2)';
     const func = /** @type {*} */ (program(text, true).body).funcs[0];
@@ -143,9 +143,9 @@ describe('a doc comment\'s text', () => {
   });
 
   test('in a block, without `docs: true`, nowhere', () => {
-    const text = 'fn f() {\n  ---\n  K.\n  ---\n  const k = 1\n  => k\n}\n'
+    const text = 'fn f() {\n  ---\n  K.\n  ---\n  const k = 1\n  return k\n}\n'
       + '=> f()';
-    const plain = 'fn f() {\n  const k = 1\n  => k\n}\n=> f()';
+    const plain = 'fn f() {\n  const k = 1\n  return k\n}\n=> f()';
 
     expect(FlanAst.withoutSpans(program(text))
       .equals(FlanAst.withoutSpans(program(plain)))).toBe(true);

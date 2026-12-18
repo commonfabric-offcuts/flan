@@ -162,7 +162,7 @@ $ fvi --no-read --write-format=compact 'try { new Error(1) } catch (e) { => e.pr
 # makes. A `new` of a value which is not a class is an error too.
 #
 
-$ fvi --no-read --write-format=compact 'import { Class, Iota, OutputStream } from core:base; [Any, Value, Object, Int, Record, Pickle, Function, OutputStream, Iota, Class].map(fn (-, c) => try { new (c)() } catch (e) { => e.problem })'
+$ fvi --no-read --write-format=compact 'import { Class, Iota, OutputStream } from core:base; [Any, Value, Object, Int, Record, Pickle, Function, OutputStream, Iota, Class].map(fn (-, c) { try { new (c)() } catch (e) { return e.problem } })'
 [#core.problem.NotConstructable@1{className:@Any},#core.problem.NotConstructable@1{className:@Value},#core.problem.NotConstructable@1{className:@Object},#core.problem.NotConstructable@1{className:@Int},#core.problem.NotConstructable@1{className:@Record},#core.problem.NotConstructable@1{className:@Pickle},#core.problem.NotConstructable@1{className:@Function},#core.problem.NotConstructable@1{className:@OutputStream},#core.problem.NotConstructable@1{className:@Iota},#core.problem.NotConstructable@1{className:@Class}]
 --
 
@@ -173,7 +173,7 @@ program:1:1-10: Cannot make an instance of class `Int` with `new`.
 --
 exit 1
 
-$ fvi --no-read --write-format=compact '[(5), stdout, { a: 1 }].map(fn (-, v) => try { new (v)() } catch (e) { => e.problem })'
+$ fvi --no-read --write-format=compact '[(5), stdout, { a: 1 }].map(fn (-, v) { try { new (v)() } catch (e) { return e.problem } })'
 [#core.problem.NotAClass@1{className:@Int,operator:@new},#core.problem.NotAClass@1{className:@OutputStream,operator:@new},#core.problem.NotAClass@1{className:@Record,operator:@new}]
 --
 

@@ -70,7 +70,7 @@ $ fvi --no-read --write-format=compact 'const ms = [#."get size"(), #."op []"(0)
 # in order.
 #
 
-$ fvi --no-read --write-format=compact 'let log = []; fn note(x) { log = log.append(x); => x }; note([1, 2, 3])(*#.(note(@"op [..]"))(note(1), note(2))); log'
+$ fvi --no-read --write-format=compact 'let log = []; fn note(x) { log = log.append(x); return x }; note([1, 2, 3])(*#.(note(@"op [..]"))(note(1), note(2))); log'
 [2,3]
 [[1,2,3],@"op [..]",1,2]
 --

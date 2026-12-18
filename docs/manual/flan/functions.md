@@ -1,10 +1,10 @@
 Functions
 =========
 
-A **function** expression makes a new function. The examples in this
-section and the next bind functions with `const` and give some results with
-`=>` in a block, to show functions as the values they are; the
-[style guide](./style.md) names a function with a
+A **function** expression makes a new function. The examples before
+[argument guards](#argument-guards) bind functions with `const`, and the
+first of them gives a result with `=>` in a block, to show functions as the
+values they are; the [style guide](./style.md) names a function with a
 [function statement](#function-statements), and gives a result with
 `return`.
 
@@ -260,7 +260,7 @@ whose body uses `return` makes the breaker `return` invokes (taking the next
 sequence number) on each call; one whose body does not makes none.
 
 ```console
-$ flan --eval 'const sign = fn (n) { if (n < 0) { return @negative }; if (n == 0) { return @zero }; => @positive }
+$ flan --eval 'const sign = fn (n) { if (n < 0) { return @negative }; if (n == 0) { return @zero }; return @positive }
 => [
   sign(-5),
   sign(0),

@@ -228,7 +228,7 @@ describe('`let` guards', () => {
     const perCall = runProgram(`
       fn makeBox(G, init) {
         let x :: G = init
-        => {
+        return {
           get: fn () => x,
           set: fn (v) { x = v }
         }

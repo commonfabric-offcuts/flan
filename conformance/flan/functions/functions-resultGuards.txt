@@ -15,6 +15,9 @@
 # Function statements and function expressions (`=>` and block bodies),
 # accepted and rejected.
 #
+# Style departure: some block bodies here give their results with `=>`,
+# since a block's final `=>` is among the exits checked.
+#
 
 $ fvi --no-read --write-format=compact 'fn add(a :: Int, b :: Int) :: Int => a + b; fn zero() :: Int => 0; fn blk(x) :: String { => x }; const anon = fn (x) :: Int => x + 1; const named = fn rec(n :: Int) :: Int { if (n <= 0) { return 0 }; => n + rec(n - 1) }; [add(2, 3), zero(), blk("hi"), anon(4), named(4)]'
 [5,0,"hi",5,10]
@@ -66,7 +69,7 @@ fn find(xs, target) :: Int {
     }
     i += 1
   }
-  => -1
+  return -1
 }
 
 fn badLoop(x) :: Int {
@@ -81,7 +84,7 @@ fn badNested(x) :: Int {
       return "nope"
     }
   }
-  => 1
+  return 1
 }
 
 [
@@ -262,7 +265,7 @@ program:1:17: Cannot use `return` without a value in this function.
 --
 exit 2
 
-$ fvi --no-read 'fn f(x) :: Int { if (x) { return }; => 1 }'
+$ fvi --no-read 'fn f(x) :: Int { if (x) { return }; return 1 }'
 --
 stderr:
 program:1:27: Cannot use `return` without a value in this function.
@@ -299,12 +302,12 @@ fn overrideFinally(x) :: c {
 }
 fn withInner() :: c {
   fn inner() { return "text" }
-  => inner().length
+  return inner().length
 }
 const escaped = block outer {
   fn leave(flag) :: c {
     if (flag) { break outer @escaped }
-    => 99
+    return 99
   }
   => leave(true)
 }
@@ -320,7 +323,7 @@ $ fvi --no-read --write-format=compact --load-from=once.flan
 # A locally captured `let` variable cannot be used as a result guard.
 #
 
-$ fvi --no-read --write-format=compact 'fn mk(G0) { let G = G0; const f = fn (x) :: G => x; G = String; => f }; const f = mk(Int); f("ok")'
+$ fvi --no-read --write-format=compact 'fn mk(G0) { let G = G0; const f = fn (x) :: G => x; G = String; return f }; const f = mk(Int); f("ok")'
 --
 stderr:
 program:1:45: Cannot use `G` as a guard: it is a `let` variable.
@@ -331,7 +334,7 @@ exit 2
 # A nested unguarded function may use bare `return`.
 #
 
-$ fvi --no-read --write-format=compact 'fn outer() :: Int { fn inner() { return }; inner(); => 1 }; outer()'
+$ fvi --no-read --write-format=compact 'fn outer() :: Int { fn inner() { return }; inner(); return 1 }; outer()'
 1
 --
 

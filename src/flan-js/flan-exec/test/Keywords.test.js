@@ -97,7 +97,7 @@ describe('keyword arguments', () => {
   });
 
   test('evaluates keyword arguments after positional ones, in order', () => {
-    const result = run('let log = []; fn n(x) { log = [...log, x]; => x }; '
+    const result = run('let log = []; fn n(x) { log = [...log, x]; return x }; '
       + 'fn f(unused a, unused k: v, unused j: w) => 0; '
       + 'f(n(1), j: n(2), k: n(3)); => log');
 

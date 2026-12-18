@@ -152,7 +152,7 @@ fn hexValue(digits) {
     at += 1
   }
 
-  => result
+  return result
 }
 
 ---
@@ -178,7 +178,7 @@ fn rgbOf(text) {
   const rgb   = [0, 1, 2].map(fn (-, c) =>
     hexValue(digits[(c * width)..!((c + 1) * width)]) * (short ? 17 : 1))
 
-  => (rgb.filter(fn (-, c) => (c < 0)).length == 0) ? rgb : []
+  return (rgb.filter(fn (-, c) => (c < 0)).length == 0) ? rgb : []
 }
 
 ---
@@ -215,7 +215,7 @@ fn xtermOf(text) {
     at += 1
   }
 
-  => (result <= 255) ? result : -1
+  return (result <= 255) ? result : -1
 }
 
 ---
@@ -240,7 +240,7 @@ fn colorOf(text) {
 
   const rgb = rgbOf(text)
 
-  => (rgb.length == 0) ? {} : { :rgb }
+  return (rgb.length == 0) ? {} : { :rgb }
 }
 
 ---
@@ -298,7 +298,7 @@ fn partsOf(value, fail) {
     fail("no depth given")
   }
 
-  => parts
+  return parts
 }
 
 ---
@@ -320,7 +320,7 @@ fn rgbOfIndex(index) {
 
   const gray = 8 + ((index - 232) * 10)
 
-  => [gray, gray, gray]
+  return [gray, gray, gray]
 }
 
 ---
@@ -335,7 +335,7 @@ fn distance(a, b) {
   const dg = a[1] - b[1]
   const db = a[2] - b[2]
 
-  => (dr * dr) + (dg * dg) + (db * db)
+  return (dr * dr) + (dg * dg) + (db * db)
 }
 
 ---
@@ -364,7 +364,7 @@ fn nearest(rgb, first, last) {
     at += 1
   }
 
-  => best
+  return best
 }
 
 ---
@@ -395,13 +395,13 @@ fn nearestXterm(rgb) {
       at += 1
     }
 
-    => best
+    return best
   })
   const cube     = 16 + (levels[0] * 36) + (levels[1] * 6) + levels[2]
   const cubeDist = distance(rgb, rgbOfIndex(cube))
   const gray     = nearest(rgb, 232, 255)
 
-  => (distance(rgb, rgbOfIndex(gray)) < cubeDist) ? gray : cube
+  return (distance(rgb, rgbOfIndex(gray)) < cubeDist) ? gray : cube
 }
 
 ---
@@ -414,7 +414,7 @@ lower-case hex digits.
 fn rgbText(rgb) {
   const hex = fn (c) => `${HEX[c / 16]}${HEX[c % 16]}`
 
-  => `#${hex(rgb[0])}${hex(rgb[1])}${hex(rgb[2])}`
+  return `#${hex(rgb[0])}${hex(rgb[1])}${hex(rgb[2])}`
 }
 
 ---
@@ -448,7 +448,7 @@ fn atDepth(parts, depth) {
     return `xterm${at}`
   }
 
-  => rgbText(rgb)
+  return rgbText(rgb)
 }
 
 ---
@@ -543,7 +543,7 @@ export fn resolvePalette(palette, depth) {
 
   const fail = fn (why) => badPalette(RESOLVE_FACTS, 1, why)
 
-  => palette.map(fn (-, style) => (!(style instanceof Record)
+  return palette.map(fn (-, style) => (!(style instanceof Record)
     ? style
     : style.map(fn (key, member) =>
       ((COLOR_KEYS.locate(key)? && !(member instanceof Null))
@@ -587,5 +587,5 @@ export fn overlayPalette(palette, overrides) {
     result = result.with(name, props)
   })
 
-  => result
+  return result
 }

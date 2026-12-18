@@ -83,9 +83,9 @@ describe('result guards', () => {
           i += 1
           if (i == x) { return i * 2 }
         }
-        => try {
+        try {
           if (x == 9) { return 99 }
-          => 0
+          return 0
         } finally {
           i += 1
         }
@@ -99,7 +99,7 @@ describe('result guards', () => {
     expect(errorOf(`
       fn f(x) :: Int {
         while (x) { return "bad" }
-        => 1
+        return 1
       }
       => f(true)
     `).catalogMessage).toBe(
@@ -108,7 +108,7 @@ describe('result guards', () => {
     expect(errorOf(`
       fn f(x) :: Int {
         if (x) { return "bad" }
-        => 1
+        return 1
       }
       => f(true)
     `).catalogMessage).toBe(
@@ -248,7 +248,7 @@ describe('result guards', () => {
       'fn f() :: Int { return }'
     )).toThrow('Cannot use `return` without a value in this function.');
     expect(() => FlanParser.parseProgram(
-      'fn f(x) :: Int { if (x) { return }; => 1 }'
+      'fn f(x) :: Int { if (x) { return }; return 1 }'
     )).toThrow('Cannot use `return` without a value in this function.');
 
     // Rejected: bodies that cannot be proven to always throw.
@@ -288,7 +288,7 @@ describe('result guards', () => {
       'fn f() :: Int { try { unused const x = 1 } finally { throw #b@1 {} } }\n=> f',
       'fn f() :: Int { try { throw #a@1 {} } catch { throw #b@1 {} } finally { unused const x = 1 } }\n=> f',
       // A nested untyped function may use bare `return` inside a typed one.
-      'fn f() :: Int { const g = fn () { return }; g(); => 1 }\n=> f'
+      'fn f() :: Int { const g = fn () { return }; g(); return 1 }\n=> f'
     ];
 
     for (const src of accepted) {
@@ -318,12 +318,12 @@ describe('result guards', () => {
       fn withInner() :: c {
         fn inner() { return "not an int" }
         const s = inner()
-        => s.length
+        return s.length
       }
       const escaped = block outer {
         fn leave(flag) :: c {
           if (flag) { break outer @escaped }
-          => 99
+          return 99
         }
         => leave(true)
       }
@@ -347,7 +347,7 @@ describe('result guards', () => {
         let G = G0
         const f = fn (x) :: G => x
         G = String
-        => f
+        return f
       }
       const f = mk(Int)
       => f("ok")
@@ -620,7 +620,7 @@ describe('`:: void` result guards', () => {
         const picked = if (flag) { => 10 } else { => 20 }
         fn inner(x) {
           if (x > 0) { return x * 2 }
-          => 0
+          return 0
         }
         const arrow = fn (x) => x + 1
         out = inner(picked) + arrow(1)
@@ -629,7 +629,7 @@ describe('`:: void` result guards', () => {
       fn typedOuter() :: Int {
         fn innerVoid() :: void { return }
         innerVoid()
-        => 7
+        return 7
       }
       outer(true)
       => [out, typedOuter()]

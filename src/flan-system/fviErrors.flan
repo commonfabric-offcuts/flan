@@ -46,7 +46,7 @@ code points. `void` for a span with neither a path nor a start.
 export fn programLocationOf(span, program) {
   const path = program[@path]
 
-  => ? ((span[@path]? && (span[@path] != path))
+  return ?((span[@path]? && (span[@path] != path))
     ? locationOf(span)
     : locationOf({ path: path, ...span }, program[@text]))
 }
@@ -74,7 +74,7 @@ export fn runErrorLine(error, program, ?source) {
     ? ""
     : spanWhere(stack[0][@span], program))
 
-  => `${head}${where}${messageOf(error)}`
+  return `${head}${where}${messageOf(error)}`
 }
 
 ---
@@ -94,7 +94,7 @@ fn spanWhere(span, program) {
 
   const location = programLocationOf(span, program) ?? ""
 
-  => (location == "") ? "" : `${location}: `
+  return (location == "") ? "" : `${location}: `
 }
 
 ---
@@ -123,7 +123,7 @@ export fn inputErrorLine(problem, source) {
     return `${source}: ${messageOf(#core.problem.ReadFailed@1({ why: why }))}`
   }
 
-  => `${source}: ${messageOf(problem)}`
+  return `${source}: ${messageOf(problem)}`
 }
 
 ---
@@ -139,5 +139,5 @@ name once bound in every program's global environment), if any.
   * importHint: The runtime's hint for the name, possibly empty.
 ---
 export fn unboundHintOf(name, item, noRead, importHint) {
-  => (noRead && (name == item)) ? NO_INPUT_HINT : importHint
+  return (noRead && (name == item)) ? NO_INPUT_HINT : importHint
 }

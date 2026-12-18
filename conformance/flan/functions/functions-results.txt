@@ -224,6 +224,9 @@ $ fvi --no-read --write-format=compact '(fn () { const inner = fn () { return @i
 # parentheses there; a line break ends a `return` with `void`, so the next
 # line is a statement of its own.
 #
+# Style departure: an `if` is `return`'s value, to show the keyword form
+# there.
+#
 
 $ fvi --no-read --write-format=compact '(fn (x) { return (x > 1) ? @big : @small })(5); (fn (c) { return if (c) { => 1 } else { => 2 } })(false)'
 @big

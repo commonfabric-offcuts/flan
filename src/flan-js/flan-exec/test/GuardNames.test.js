@@ -44,11 +44,11 @@ const prepareErrorOf = (text) => {
 describe('immutable guard-name rule (`MutableGuard`)', () => {
   test.each([
     ['block `let` in arg guard',
-      'fn go() { let G = Int; fn f(x :: G) => x; => f(1) }\n=> go()', 'G'],
+      'fn go() { let G = Int; fn f(x :: G) => x; return f(1) }\n=> go()', 'G'],
     ['block `let` in result guard',
-      'fn go() { let G = Int; fn f(x) :: G => x; => f(1) }\n=> go()', 'G'],
+      'fn go() { let G = Int; fn f(x) :: G => x; return f(1) }\n=> go()', 'G'],
     ['block `let` in `const` guard',
-      'fn go() { let G = Int; const x :: G = 1; => x }\n=> go()', 'G'],
+      'fn go() { let G = Int; const x :: G = 1; return x }\n=> go()', 'G'],
     ['top-level `let` in arg guard',
       'let G = Int\nfn f(x :: G) => x\n=> f(1)', 'G'],
     ['top-level `let` in result guard',
@@ -60,13 +60,13 @@ describe('immutable guard-name rule (`MutableGuard`)', () => {
     ['captured `let` in closure result guard',
       'let G = Int\nfn make() => fn (x) :: G => x\n=> make()(1)', 'G'],
     ['captured `let` in closure `const` guard',
-      'let G = Int\nfn make() => fn () { const x :: G = 1; => x }\n=> make()()', 'G'],
+      'let G = Int\nfn make() => fn () { const x :: G = 1; return x }\n=> make()()', 'G'],
     ['instance `let` in method closure arg guard',
       'class C { let G = Int; public f() => fn (x :: G) => x }\n=> new C().f()(1)', 'G'],
     ['instance `let` in method closure result guard',
       'class C { let G = Int; public f() => fn (x) :: G => x }\n=> new C().f()(1)', 'G'],
     ['instance `let` in method `const` guard',
-      'class C { let G = Int; public f() { const x :: G = 1; => x } }\n=> new C().f()', 'G'],
+      'class C { let G = Int; public f() { const x :: G = 1; return x } }\n=> new C().f()', 'G'],
     ['instance `let` in helper closure arg guard',
       'class C { let G = Int; fn h() => fn (x :: G) => x; public f() => h() }\n=> new C().f()(1)', 'G'],
     ['instance `let` in constructor `const` guard',
@@ -76,7 +76,7 @@ describe('immutable guard-name rule (`MutableGuard`)', () => {
     ['static `let` in static method result guard',
       'class C { static let G = Int; static public f(x) :: G => x }\n=> C.f(1)', 'G'],
     ['static `let` in static method `const` guard',
-      'class C { static let G = Int; static public f() { const x :: G = 1; => x } }\n=> C.f()', 'G'],
+      'class C { static let G = Int; static public f() { const x :: G = 1; return x } }\n=> C.f()', 'G'],
     ['static `let` in static block `const` guard',
       'class C { static let G = Int; static { const x :: G = 1; x } }\n=> C', 'G'],
     ['`#ident(...)` `let` variable',
@@ -120,7 +120,7 @@ describe('immutable guard-name rule (`MutableGuard`)', () => {
       const ?OptT = String
       fn useTop(a :: TopT, b :: OptT, c :: ImportedInt, d :: Boolean) :: TopT {
         const y :: TopT = a + c
-        => d ? y : b.length
+        return d ? y : b.length
       }
 
       // Function statement, class statement, argument, and catch name.
@@ -134,14 +134,14 @@ describe('immutable guard-name rule (`MutableGuard`)', () => {
       }
       fn makeChecker(T) => fn (x :: T) :: T {
         const y :: T = x
-        => y
+        return y
       }
       const checkInt = makeChecker(Int)
       const fromCatch = try {
         throw #test.Wrap@1 {}
       } catch (e) {
         const C = e.class
-        const g = fn (x :: C) :: C { const y :: C = x; => y }
+        const g = fn (x :: C) :: C { const y :: C = x; return y }
         => g(e) instanceof Error
       }
 
@@ -180,20 +180,20 @@ describe('immutable guard-name rule (`MutableGuard`)', () => {
           const check = fn (x :: IT, inner :: Inner) :: IT {
             const y :: IT = x + inner.v
             const ?h :: helper = void
-            => h ?? y
+            return h ?? y
           }
-          => check(a, b)
+          return check(a, b)
         }
 
         static public useStatic(s :: ST, inner :: SInner) :: ST {
           const y :: ST = s
           const ?h :: sHelper = void
-          => h ?? \`\${y}:\${inner.s}\`
+          return h ?? \`\${y}:\${inner.s}\`
         }
 
         public makeInner(n :: Int) {
           const inner :: Inner = new Inner(n)
-          => inner
+          return inner
         }
         static public makeSInner(s :: String) :: SInner => new SInner(s)
       }

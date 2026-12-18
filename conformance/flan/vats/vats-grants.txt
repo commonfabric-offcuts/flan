@@ -62,10 +62,15 @@ $ flan --eval "$(cat missing.flan)"
 checked.flan:
 const text = "c + a\nb + d"
 const program = dataFormats.flanCode.parse(text, path: "kid")
-fn made(names) => try {
-  => vats.make(program, grantNames: names).class.name
-} catch (e) {
-  => [errors.messageOf(e), errors.locationOf(e.problem.payload[@span], text)]
+fn made(names) {
+  try {
+    return vats.make(program, grantNames: names).class.name
+  } catch (e) {
+    return [
+      errors.messageOf(e),
+      errors.locationOf(e.problem.payload[@span], text)
+    ]
+  }
 }
 dataFormats.fval1.write(stdout, made([@a, "b"]), layout: @compact)
 dataFormats.fval1.write(stdout, made([@a, @b, @c]), layout: @compact)
@@ -84,10 +89,12 @@ kinds.flan:
 const imports = dataFormats.flanCode.parse(
   "import { nope } from core:base\n=> [nope, x]")
 const main = dataFormats.flanCode.parse("fn main() => 1")
-fn messageOf(program) => try {
-  => vats.make(program, grantNames: []).class.name
-} catch (e) {
-  => errors.messageOf(e)
+fn messageOf(program) {
+  try {
+    return vats.make(program, grantNames: []).class.name
+  } catch (e) {
+    return errors.messageOf(e)
+  }
 }
 dataFormats.fval1.write(stdout, messageOf(imports), layout: @compact)
 dataFormats.fval1.write(stdout, messageOf(main), layout: @compact)

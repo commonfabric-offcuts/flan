@@ -138,7 +138,7 @@ textOrder.flan:
   * b: Not the argument, which is reported before the body's error.
 ---
 fn f(a) {
-  => a +
+  return a +
 }
 --
 
