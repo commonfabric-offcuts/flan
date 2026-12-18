@@ -52,8 +52,9 @@ being a terminal goes by this.
   * tty: The tty options, as the module's doc comment describes them.
   * facts: The facts about the output, as the module's doc comment describes
     them.
+* returns: Whether it is treated as one.
 ---
-export fn isTerminal(tty, facts) => (!(tty[@notTerminal] ?? false)
+export fn isTerminal(tty, facts) :: Boolean => (!(tty[@notTerminal] ?? false)
   && facts[@isTerminal])
 
 ---
@@ -61,8 +62,9 @@ A terminal's column count, clamped to `MIN_WIDTH` through `MAX_WIDTH`.
 
 * args:
   * columns: The terminal's column count, a positive `int`.
+* returns: The clamped count.
 ---
-fn clampWidth(columns) {
+fn clampWidth(columns) :: Int {
   if (columns < MIN_WIDTH) {
     return MIN_WIDTH
   } else if (columns > MAX_WIDTH) {
@@ -81,6 +83,7 @@ reports a positive one, clamped, else `DEFAULT_WIDTH`. Otherwise, `@none`.
   * tty: The tty options, as the module's doc comment describes them.
   * facts: The facts about the output, as the module's doc comment describes
     them.
+* returns: The width, an `int` or `@none`.
 ---
 export fn widthOf(tty, facts) {
   const width = tty[@width] ?? @auto
@@ -106,8 +109,9 @@ when the output is treated as a terminal.
   * tty: The tty options, as the module's doc comment describes them.
   * facts: The facts about the output, as the module's doc comment describes
     them.
+* returns: Whether it is.
 ---
-export fn incrementalWritesOf(tty, facts) {
+export fn incrementalWritesOf(tty, facts) :: Boolean {
   const mode = tty[@incrementalWrites] ?? @auto
 
   if (mode == @on) {
@@ -120,14 +124,15 @@ export fn incrementalWritesOf(tty, facts) {
 }
 
 ---
-An environment variable's value, or the empty string when it is unset.
+An environment variable's value.
 
 * args:
   * facts: The facts about the output, as the module's doc comment describes
     them.
   * name: The variable's name, as a symbol.
+* returns: The value, or `""` when it is unset.
 ---
-fn envVar(facts, name) {
+fn envVar(facts, name) :: String {
   const ?env = facts[@env]
 
   if (!env?) {
@@ -148,8 +153,9 @@ unset or empty; then `@rgb` if `COLORTERM` is exactly `truecolor` or
   * tty: The tty options, as the module's doc comment describes them.
   * facts: The facts about the output, as the module's doc comment describes
     them.
+* returns: The depth (`@ansi16`, `@xterm256`, or `@rgb`), or `@none`.
 ---
-export fn depthOf(tty, facts) {
+export fn depthOf(tty, facts) :: Symbol {
   const color = tty[@color] ?? @auto
 
   if (color != @auto) {
@@ -185,8 +191,9 @@ then, and passes the answer, if any, as the fact `background`.
   * tty: The tty options, as the module's doc comment describes them.
   * facts: The facts about the output, as the module's doc comment describes
     them.
+* returns: Whether it does.
 ---
-export fn needsBackground(tty, facts) {
+export fn needsBackground(tty, facts) :: Boolean {
   return (((tty[@colorMode] ?? @auto) == @auto)
     && (depthOf(tty, facts) != @none)
     && isTerminal(tty, facts))
@@ -203,8 +210,9 @@ the background is needed and known, else `@light`.
   * tty: The tty options, as the module's doc comment describes them.
   * facts: The facts about the output, as the module's doc comment describes
     them.
+* returns: The color mode, `@light` or `@dark`, or `@none`.
 ---
-export fn colorModeOf(tty, facts) {
+export fn colorModeOf(tty, facts) :: Symbol {
   const mode = tty[@colorMode] ?? @auto
 
   if (depthOf(tty, facts) == @none) {
@@ -232,8 +240,9 @@ All the decisions, as a record of `colorMode`, `depth`,
   * tty: The tty options, as the module's doc comment describes them.
   * facts: The facts about the output, as the module's doc comment describes
     them.
+* returns: The record of the decisions.
 ---
-export fn decide(tty, facts) => {
+export fn decide(tty, facts) :: Record => {
   colorMode:         colorModeOf(tty, facts),
   depth:             depthOf(tty, facts),
   incrementalWrites: incrementalWritesOf(tty, facts),
