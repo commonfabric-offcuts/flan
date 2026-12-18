@@ -36,7 +36,7 @@ passes on, and, for itself alone:
   program is not granted.
 ---
 
-import { Vat } from core:base
+import { Forwarder, Vat } from core:base
 import { flanCode, fval1, fvj1, json, jsonc, string } from core:dataFormats
 import { messageOf } from core:errors
 import {
@@ -81,7 +81,7 @@ Makes the run: the face, whose `run()` does it.
   * grant: The grant, as the module's doc comment describes it.
 * returns: The face.
 ---
-fn main(grant) {
+fn main(grant :: Record) :: Object {
   const options   = grant[@options]
   const userGrant = grant.without(...OWN_KEYS)
   const stderr    = grant[@stderr]
@@ -98,7 +98,7 @@ fn main(grant) {
     * line: The line, without its newline.
     * status: The status.
   ---
-  fn fail(line, status) :: void {
+  fn fail(line :: String, status :: Int) :: void {
     stderr.printStr(`${line}\n`)
     exit.break(status)
   }
@@ -132,7 +132,7 @@ fn main(grant) {
     * ast: The program's AST.
   * returns: The vat.
   ---
-  fn make(ast) :: Vat {
+  fn make(ast :: Pickle) :: Vat {
     try {
       return grant[@vats].make(ast, grantNames: userGrant.keys())
     } catch (e) {
@@ -178,7 +178,7 @@ fn main(grant) {
     * name: The name of the source of the value it ran against, or nothing with
       `--no-read`.
   ---
-  fn runFailed(error, ?name) :: void {
+  fn runFailed(error :: Error, ?name :: String) :: void {
     const ended = (error.problem.tag == VAT_ENDED) && error.cause?
     const cause = ended ? error.cause : error
 
@@ -199,7 +199,7 @@ fn main(grant) {
     * value: The value, or nothing with `--no-read`.
     * name: The name of the value's source, or nothing with `--no-read`.
   ---
-  fn runOn(face, ?value, ?name) :: void {
+  fn runOn(face :: Forwarder, ?value, ?name :: String) :: void {
     try {
       face.run(?value)
     } catch (e) {
@@ -218,7 +218,7 @@ fn main(grant) {
     * face: The user's program's face.
     * src: The source, a record as `options`' `sources` gives it.
   ---
-  fn readAndRun(face, src) :: void {
+  fn readAndRun(face :: Forwarder, src :: Record) :: void {
     const name       = src[@name]
     const readFormat = options[@readFormat]
     const format     = READ_FORMATS[readFormat[@formatName]]

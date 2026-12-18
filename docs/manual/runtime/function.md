@@ -87,8 +87,8 @@ located at the argument, before anything is called.
 ```console
 $ flan --eval 'class Scaler {
   const factor
-  constructor(factor) {}
-  public "op ()"(-, x) => x * factor
+  constructor(factor :: Int) {}
+  public "op ()"(-, x :: Int) :: Int => x * factor
 }
 
 => [1, 2].map(new Scaler(10))'

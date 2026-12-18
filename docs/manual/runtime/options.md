@@ -241,7 +241,7 @@ const description = {
   }
 }
 
-fn check(args) {
+fn check(args :: Array) {
   try {
     parse(description, args)
   } catch (e) {

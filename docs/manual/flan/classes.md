@@ -70,14 +70,14 @@ class Point {
   const x
   const y
 
-  constructor(x, y) {}
+  constructor(x :: Int, y :: Int) {}
 
-  public plus(other) {
+  public plus(other :: Point) :: Point {
     return new Point(x + other.getX(), y + other.getY())
   }
 
-  public getX() => x
-  public getY() => y
+  public getX() :: Int => x
+  public getY() :: Int => y
 }
 
 const p = new Point(1, 2).plus(new Point(10, 20))
@@ -135,7 +135,7 @@ final class <i>name</i>? ... { ... }
 
 ```scala
 fn withName(Super) => class extends Super {
-  public name() => @named
+  public name() :: Symbol => @named
 }
 
 const Named = withName(Object)
@@ -231,12 +231,12 @@ compound assignment, or closure -- checks any non-`void` value against it
 $ flan --eval 'class Counter {
   let count = 0
 
-  public bump(n) {
+  public bump(n :: Int) :: Int {
     count += n
     return count
   }
 
-  public reader() => fn () => count
+  public reader() :: Function => fn () :: Int => count
 }
 const c = new Counter()
 const read = c.reader()
@@ -296,7 +296,7 @@ class Range {
   const low
   const high
 
-  constructor(a, b) {
+  constructor(a :: Int, b :: Int) {
     if (a <= b) {
       low  = a
       high = b
@@ -389,11 +389,11 @@ may define for itself, with a [static method](#static-methods)); nor an
 $ flan --eval 'class Vec {
   const x
   const y
-  constructor(x, y) {}
-  public "get size"() => (x * x) + (y * y)
-  public "op +"(other) => new Vec(x + other.x, y + other.y)
-  public "get x"() => x
-  public "get y"() => y
+  constructor(x :: Int, y :: Int) {}
+  public "get size"() :: Int => (x * x) + (y * y)
+  public "op +"(other :: Vec) :: Vec => new Vec(x + other.x, y + other.y)
+  public "get x"() :: Int => x
+  public "get y"() :: Int => y
 }
 const v = new Vec(1, 2) + new Vec(3, 4)
 => [v.x, v.y, v.size]'
@@ -426,7 +426,7 @@ static method are different objects' methods, so a static method may share a
 `final` method's name.
 
 ```console
-$ flan --eval 'class A { final public id() => @a }
+$ flan --eval 'class A { final public id() :: Symbol => @a }
 class B extends A {}
 => new B().id()'
 @a
@@ -445,10 +445,10 @@ it still operates on its own object.
 class Counter {
   const step
 
-  constructor(step) {}
+  constructor(step :: Int) {}
 
-  public adder() => add
-  fn add(n) => n + step
+  public adder() :: Function => add
+  fn add(n :: Int) :: Int => n + step
 }
 
 const by3 = new Counter(3).adder()
@@ -481,7 +481,7 @@ object's instance variables and helper functions.
 
 ```console
 $ flan --eval 'let log = []
-fn note(x) { log = log.append(x); return x }
+fn note(x :: Symbol) :: Symbol { log = log.append(x); return x }
 class O {
   unused const a = note(@a)
   unused class I { static { note(@I) } }
@@ -501,8 +501,8 @@ unused const o = new O()
 ```console
 $ flan --eval 'class Outer {
   const n
-  constructor(n) {}
-  class Inner { public get() => n }
+  constructor(n :: Int) {}
+  class Inner { public get() :: Int => n }
   public make() => new Inner()
   public innerClass() => Inner
 }
@@ -579,13 +579,13 @@ class Point {
   const x
   const y
 
-  constructor(x, y) {}
+  constructor(x :: Int, y :: Int) {}
 
-  static public origin() => ORIGIN
-  static public "get count"() => counted(1)
-  static fn counted(n) => n
+  static public origin() :: Point => ORIGIN
+  static public "get count"() :: Int => counted(1)
+  static fn counted(n :: Int) :: Int => n
 
-  public getX() => x
+  public getX() :: Int => x
 }
 
 const o = Point.origin()
@@ -662,7 +662,7 @@ $ flan --eval 'class Counter {
     LAST = START + s[2]
   }
 
-  static public summary() => [START, STEPS, LAST]
+  static public summary() :: Array => [START, STEPS, LAST]
 }
 => Counter.summary()'
 [
@@ -719,9 +719,9 @@ static helper functions cannot be named as guards).
 ```console
 $ flan --eval 'class Celsius {
   const degrees
-  constructor(degrees) {}
-  static public "op as from"(value) => new Celsius(value)
-  public "get degrees"() => degrees
+  constructor(degrees :: Int) {}
+  static public "op as from"(value :: Int) :: Celsius => new Celsius(value)
+  public "get degrees"() :: Int => degrees
 }
 => (21 as Celsius).degrees'
 21
@@ -793,17 +793,17 @@ class; and in the code of a class inside it, the class's own.
 $ flan --eval 'class Temperature {
   static const FREEZING = 32
   unused static const scale = @fahrenheit
-  static fn toCelsius(f) => (f - 32) * 5 / 9
-  static public of(degrees) => new Temperature(degrees)
-  static public "get scale"() => @celsius
+  static fn toCelsius(f :: Int) :: Int => (f - 32) * 5 / 9
+  static public of(degrees :: Int) :: Temperature => new Temperature(degrees)
+  static public "get scale"() :: Symbol => @celsius
 
   const degrees
-  constructor(degrees) {}
+  constructor(degrees :: Int) {}
 
-  public isFreezing() => degrees <= class.FREEZING
-  public celsius() => class.toCelsius(degrees)
-  public warmer() => class.of(degrees + 10)
-  public scales() => [class.scale, Temperature.scale]
+  public isFreezing() :: Boolean => degrees <= class.FREEZING
+  public celsius() :: Int => class.toCelsius(degrees)
+  public warmer() :: Temperature => class.of(degrees + 10)
+  public scales() :: Array => [class.scale, Temperature.scale]
 }
 const t = new Temperature(50)
 => [t.isFreezing(), t.celsius(), t.warmer().celsius(), t.scales()]'
@@ -883,18 +883,18 @@ and the error says ``Cannot extend class `<class>`: it is sealed.``, with
 ```console
 $ flan --eval 'class Shape {
   const name
-  constructor(name) {}
-  public describe() => [name, this.area()]
-  public area() => 0
-  static public unit() => new (this)(1)
+  constructor(name :: Symbol) {}
+  public describe() :: Array => [name, this.area()]
+  public area() :: Int => 0
+  static public unit() :: Shape => new (this)(1)
 }
 class Square extends Shape {
   const side
-  constructor(side) {
+  constructor(side :: Int) {
     super(@square)
   }
-  public area() => side * side
-  public describe() => [...super.describe(), side]
+  public area() :: Int => side * side
+  public describe() :: Array => [...super.describe(), side]
 }
 => [new Square(3).describe(), Square.unit().describe()]'
 [
@@ -1120,7 +1120,7 @@ class Point {
     * x: The horizontal coordinate.
     * y: The vertical coordinate.
   ---
-  constructor(x, y) {}
+  constructor(x :: Int, y :: Int) {}
 }
 ```
 

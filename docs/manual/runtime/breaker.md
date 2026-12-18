@@ -74,7 +74,7 @@ closed. In a vat another vat made, the vat ends, and a call into it raises
 its own.
 
 ```console
-$ flan --eval 'fn check(n) { if (n > 2) { intrinsics.exit.break(4) }; return n }
+$ flan --eval 'fn check(n :: Int) :: Int { if (n > 2) { intrinsics.exit.break(4) }; return n }
 let i = 0
 while (true) { check(i); i = i + 1 }'; echo "status $?"
 status 4

@@ -82,14 +82,14 @@ $ fvi --no-read --write-format=compact 'fn f(a :: Int, b :: String) => [a, b]; t
 #
 
 guards.flan:
-class IntArray {
+class IntArrayGuard {
   public assertAccepts(xs) {
     Int.assertAccepts(xs[0] ?? 0)
     xs.forEach(fn (-, v) { Int.assertAccepts(v) })
   }
 }
 
-class SizedRecord {
+class SizedRecordGuard {
   public assertAccepts(rec) {
     if (!rec[@size]?) {
       throw #core.problem.NotAccepted@1 {
@@ -100,7 +100,7 @@ class SizedRecord {
   }
 }
 
-class Odd {
+class OddGuard {
   public assertAccepts(x) {
     if ((x % 2) == 0) {
       throw #test.Even@1(x)
@@ -108,13 +108,13 @@ class Odd {
   }
 }
 
-const intArray    = new IntArray()
-const sizedRecord = new SizedRecord()
-const odd         = new Odd()
+const IntArray    = new IntArrayGuard()
+const SizedRecord = new SizedRecordGuard()
+const Odd         = new OddGuard()
 
-fn sum(...xs :: intArray) => xs.length
-fn withOpts(...: opts :: sizedRecord) => opts[@size]
-fn takeOdd(n :: odd) => n
+fn sum(...xs :: IntArray) => xs.length
+fn withOpts(...: opts :: SizedRecord) => opts[@size]
+fn takeOdd(n :: Odd) => n
 
 [
   sum(1, 2, 3),

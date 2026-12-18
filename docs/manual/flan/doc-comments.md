@@ -22,7 +22,7 @@ The sum of two numbers.
   * b: The second number.
 * returns: The sum.
 ---
-fn add(a, b) => a + b
+fn add(a :: Int, b :: Int) :: Int => a + b
 ```
 
 * **Delimiting.** A doc comment is laid out as a
@@ -110,7 +110,8 @@ The line for an error in reading the input, by its problem.
     `--read-value #<n>`).
 * returns: The formatted message.
 ---
-unused fn inputErrorLine(problem, source) => `${source}: ${problem.tag}`
+unused fn inputErrorLine(problem :: Pickle, source :: String) :: String => (
+  `${source}: ${problem.tag}`)
 ```
 
 * **Where.** The section begins at the doc comment's first line which
@@ -170,7 +171,7 @@ Adds.
   * a: The first.
   * c: The second.
 ---
-fn add(a, b) => a + b
+fn add(a :: Int, b :: Int) :: Int => a + b
 add(1, 2)'
 program:6:5: Expected the argument `b` in `* args:`; got `c`.
 ```

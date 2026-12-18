@@ -438,8 +438,9 @@ const ARG_GUARD_PROGRAMS = Object.freeze([
   },
   {
     name:  'custom-guard',
-    input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
-      + 'const pos = new Pos()\nfn f(n :: pos) => n\n=> fn () => f(1)'
+    input: 'class PosGuard {\n'
+      + '  public assertAccepts(x) { Int.assertAccepts(x) }\n}\n'
+      + 'const Pos = new PosGuard()\nfn f(n :: Pos) => n\n=> fn () => f(1)'
   }
 ].map((i) => Object.freeze(i)));
 
@@ -472,8 +473,9 @@ const RESULT_GUARD_PROGRAMS = Object.freeze([
   },
   {
     name:  'custom-guard',
-    input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
-      + 'const pos = new Pos()\nfn f(n) :: pos => n\n=> fn () => f(1)'
+    input: 'class PosGuard {\n'
+      + '  public assertAccepts(x) { Int.assertAccepts(x) }\n}\n'
+      + 'const Pos = new PosGuard()\nfn f(n) :: Pos => n\n=> fn () => f(1)'
   }
 ].map((i) => Object.freeze(i)));
 
@@ -502,8 +504,9 @@ const CONST_GUARD_PROGRAMS = Object.freeze([
   },
   {
     name:  'custom-guard',
-    input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
-      + 'const pos = new Pos()\nfn f(n) { const x :: pos = n; return x }\n'
+    input: 'class PosGuard {\n'
+      + '  public assertAccepts(x) { Int.assertAccepts(x) }\n}\n'
+      + 'const Pos = new PosGuard()\nfn f(n) { const x :: Pos = n; return x }\n'
       + '=> fn () => f(1)'
   }
 ].map((i) => Object.freeze(i)));
@@ -552,9 +555,10 @@ const LET_GUARD_PROGRAMS = Object.freeze([
   },
   {
     name:  'custom-guarded-loop',
-    input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
-      + 'const pos = new Pos()\nfn f(n) { let i :: pos = 0; '
-      + 'let s :: pos = 0; while (i < n) { s += i; i += 1 }; return s }\n'
+    input: 'class PosGuard {\n'
+      + '  public assertAccepts(x) { Int.assertAccepts(x) }\n}\n'
+      + 'const Pos = new PosGuard()\nfn f(n) { let i :: Pos = 0; '
+      + 'let s :: Pos = 0; while (i < n) { s += i; i += 1 }; return s }\n'
       + '=> fn () => f(20)'
   }
 ].map((i) => Object.freeze(i)));
@@ -578,9 +582,10 @@ const CONST_MEMBER_GUARD_PROGRAMS = Object.freeze([
   },
   {
     name:  'init-custom-guarded',
-    input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
-      + 'const pos = new Pos()\n'
-      + 'class C { const x :: pos = 1; public get() => x }\n'
+    input: 'class PosGuard {\n'
+      + '  public assertAccepts(x) { Int.assertAccepts(x) }\n}\n'
+      + 'const Pos = new PosGuard()\n'
+      + 'class C { const x :: Pos = 1; public get() => x }\n'
       + '=> fn () => new C()'
   },
   {
@@ -595,9 +600,10 @@ const CONST_MEMBER_GUARD_PROGRAMS = Object.freeze([
   },
   {
     name:  'ctor-arg-custom-guarded',
-    input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
-      + 'const pos = new Pos()\n'
-      + 'class C { const x :: pos; constructor(x) {}; public get() => x }\n'
+    input: 'class PosGuard {\n'
+      + '  public assertAccepts(x) { Int.assertAccepts(x) }\n}\n'
+      + 'const Pos = new PosGuard()\n'
+      + 'class C { const x :: Pos; constructor(x) {}; public get() => x }\n'
       + '=> fn () => new C(1)'
   },
   {
@@ -655,9 +661,10 @@ const LET_MEMBER_GUARD_PROGRAMS = Object.freeze([
   },
   {
     name:  'custom-guarded-bump',
-    input: 'class Pos { public assertAccepts(x) { Int.assertAccepts(x) } }\n'
-      + 'const pos = new Pos()\n'
-      + 'class Tally { let n :: pos = 0; public bump() { n += 1; '
+    input: 'class PosGuard {\n'
+      + '  public assertAccepts(x) { Int.assertAccepts(x) }\n}\n'
+      + 'const Pos = new PosGuard()\n'
+      + 'class Tally { let n :: Pos = 0; public bump() { n += 1; '
       + 'return n } }\nconst t = new Tally()\n=> fn () => t.bump()'
   },
   {

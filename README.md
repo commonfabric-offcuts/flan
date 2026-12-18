@@ -49,7 +49,7 @@ $ flan --eval '#Donut@2 { filled: false, coated: true, id: 0x2a }'
   id: 42
 }
 
-$ flan --eval 'fn square(x) => x * x
+$ flan --eval 'fn square(x :: Int) :: Int => x * x
 => [1, 2, 3].map(fn (-, x) => square(x))'
 [
   1,
@@ -63,10 +63,10 @@ Classes define their own methods and operators:
 ```console
 $ flan --eval 'class Point {
   const x; const y
-  constructor(x, y) {}
-  public "op +"(p) => new Point(x + p.x, y + p.y)
-  public "get x"() => x
-  public "get y"() => y
+  constructor(x :: Int, y :: Int) {}
+  public "op +"(p :: Point) :: Point => new Point(x + p.x, y + p.y)
+  public "get x"() :: Int => x
+  public "get y"() :: Int => y
 }
 const p = new Point(1, 2) + new Point(10, 20)
 => [p.x, p.y]'

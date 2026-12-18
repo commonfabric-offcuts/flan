@@ -281,7 +281,7 @@ second. Within a vat, no two `iota`s have the same number.
 
 ```console
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("=> [f(20), f.class.name]"))
-fn twice(x) => x * 2
+fn twice(x :: Int) :: Int => x * 2
 => v.init({ f: twice })'
 [
   40,

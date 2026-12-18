@@ -175,7 +175,7 @@ exit 1
 #
 
 guard-ok.flan:
-class Pos {
+class PosGuard {
   public assertAccepts(x) {
     Int.assertAccepts(x)
     if (x <= 0) {
@@ -186,9 +186,9 @@ class Pos {
     }
   }
 }
-const pos = new Pos()
+const Pos = new PosGuard()
 class Counter {
-  const start :: pos
+  const start :: Pos
   constructor(start) {}
   public get() => start
 }
@@ -200,7 +200,7 @@ $ fvi --no-read --load-from=guard-ok.flan --write-format=compact
 --
 
 guard-bad.flan:
-class Pos {
+class PosGuard {
   public assertAccepts(x) {
     Int.assertAccepts(x)
     if (x <= 0) {
@@ -211,9 +211,9 @@ class Pos {
     }
   }
 }
-const pos = new Pos()
+const Pos = new PosGuard()
 class Counter {
-  const start :: pos
+  const start :: Pos
   constructor(start) {}
   public get() => start
 }
