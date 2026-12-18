@@ -1555,7 +1555,20 @@ export class FlanRuntimeError extends FlanError {
    */
   static notAccepted(guardName, className) {
     return FlanRuntimeError.ofProblem('NotAccepted',
-      { guard: guardName, className });
+      { guardName, className });
+  }
+
+  /**
+   * An item which a span-identified built-in guard does not accept, where it
+   * must: a call of the guard's method `assertAccepts`.
+   *
+   * @param {ErrorSpan} span The span where the guard was made.
+   * @param {string} className The name of the item's class.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static notAcceptedAt(span, className) {
+    return FlanRuntimeError.ofProblem('NotAccepted',
+      { span, className });
   }
 
   /**

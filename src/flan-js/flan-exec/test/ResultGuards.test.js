@@ -203,7 +203,7 @@ describe('result guards', () => {
     `);
 
     expect(Fval1Stringifier.stringify(caught, Fval1Stringifier.COMPACT)).toBe(
-      '[#core.problem.NotAccepted@1{className:@String,guard:@Int},2,@f]');
+      '[#core.problem.NotAccepted@1{className:@String,guardName:@Int},2,@f]');
   });
 
   test('rejects `void` results at runtime', () => {

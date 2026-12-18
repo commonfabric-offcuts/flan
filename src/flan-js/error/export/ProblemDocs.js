@@ -671,10 +671,19 @@ export class ProblemDocs {
 
       ['NotAccepted', {
         doc:
-          'A guard\'s `assertAccepts()` given an item it does not '
-          + 'accept (see [classes](../runtime/class.md#methods)): '
-          + '_guard_ is the guard\'s name, for a class the class\'s '
-          + 'name.'
+          'A guard\'s `assertAccepts()` given an item it does not accept (see '
+          + '[classes](../runtime/class.md#methods) and '
+          + '[guards](../runtime/guards.md)): _guardName_ is the guard\'s name '
+          + '(for a class, the class\'s name; for an unnamed built-in guard '
+          + 'with no `span:`, its neutral kind name); _span_, used when a '
+          + 'built-in guard was given a `span:` and no `name:`, is rendered '
+          + 'in its without-text [location form](../runtime/errors.md) '
+          + '(`<path>@<start>+<length>`).',
+        forms: [
+          { span: null },
+          { guardName: null, span: { path: META('span') } },
+          { guardName: null, span: null }
+        ]
       }],
 
       ['NotAVariable', {

@@ -13,6 +13,13 @@ const STRING = /** @type {FabricClass} */ (
 const BOOL   = /** @type {FabricClass} */ (
   FabricClass.typeClassForNameElseNull('Boolean'));
 
+const SPAN_FULL  = Object.freeze({ path: 'app.flan', start: 10, length: 5 });
+const SPAN_START = Object.freeze({ path: 'app.flan', start: 10 });
+const SPAN_AT    = Object.freeze({ start: 10, length: 5 });
+const SPAN_PATH  = Object.freeze({ path: 'app.flan' });
+const SPAN_EMPTY = Object.freeze({});
+const SPAN_LEN   = Object.freeze({ length: 5 });
+
 describe('FabricGuard', () => {
   test('`Guard` is a built-in final class under `Object` with fixed sequence numbers', () => {
     expect(FabricGuard.CLASS.classNameString).toBe('Guard');
@@ -21,79 +28,152 @@ describe('FabricGuard', () => {
     expect(FabricGuard.CLASS.metaclass.iota.sequence).toBe(-83n);
   });
 
-  test('`exact()` matches by `:==:` and computes bounded names', () => {
+  test('`exact()` matches by `:==:` and names by `name:`, `span:`, or neutral kind', () => {
     const factory = new IotaFactory();
     const sym     = FabricGuard.exact(factory, new FabricSymbol('light'));
     const one     = FabricGuard.exact(factory, FabricInt.from(1n));
     const nan     = FabricGuard.exact(factory, new FabricFloat(Number.NaN));
     const negZero = FabricGuard.exact(factory, new FabricFloat(-0));
-    const str38   = FabricGuard.exact(
-      factory, new FabricString('a'.repeat(38)));
-    const str39   = FabricGuard.exact(
-      factory, new FabricString('a'.repeat(39)));
-    const blob17  = FabricGuard.exact(
-      factory, new FabricBlob(new Uint8Array(17)));
-    const blob18  = FabricGuard.exact(
-      factory, new FabricBlob(new Uint8Array(18)));
+    const longStr = FabricGuard.exact(
+      factory, new FabricString('a'.repeat(100)));
+    const blob    = FabricGuard.exact(
+      factory, new FabricBlob(new Uint8Array(20)));
     const clsG    = FabricGuard.exact(factory, INT);
-    const metaG   = FabricGuard.exact(factory, INT.metaclass);
     const arr     = FabricGuard.exact(
       factory, new FabricArray([FabricInt.from(1n)]));
     const rec     = FabricGuard.exact(factory, new FabricRecord([]));
+    const named   = FabricGuard.exact(factory, new FabricSymbol('light'), 'Light');
+    const sited   = FabricGuard.exact(
+      factory, new FabricSymbol('light'), null, SPAN_FULL);
+    const both    = FabricGuard.exact(
+      factory, new FabricSymbol('light'), 'Light', SPAN_FULL);
+    const emptySp = FabricGuard.exact(
+      factory, new FabricSymbol('light'), null, SPAN_EMPTY);
+    const lenOnly = FabricGuard.exact(
+      factory, new FabricSymbol('light'), null, SPAN_LEN);
 
-    expect(sym.guardName).toBe('@light');
-    expect(sym['_model_get name']()).toStrictEqual(new FabricSymbol('@light'));
+    for (const g of [sym, one, nan, negZero, longStr, blob, clsG, arr, rec,
+      emptySp, lenOnly]) {
+      expect(g.guardName).toBe('(exact guard)');
+      expect(g.iota.name).toBeNull();
+      expect(g.guardSpanElseNull).toBeNull();
+    }
+
+    expect(sym['_model_get name']()).toStrictEqual(
+      new FabricSymbol('(exact guard)'));
     expect(sym.accepts(new FabricSymbol('light'))).toBe(true);
     expect(sym.accepts(new FabricSymbol('dark'))).toBe(false);
-    expect(() => sym.assertAccepts(new FabricSymbol('dark')))
-      .toThrow(FlanRuntimeError);
+    expect(() => sym.assertAccepts(new FabricSymbol('dark'))).toThrow(
+      'The value must be accepted by `(exact guard)`; got a value of class `Symbol`.');
 
-    expect(one.guardName).toBe('1');
+    expect(named.guardName).toBe('Light');
+    expect(named.iota.name).toBe('Light');
+    expect(named.guardSpanElseNull).toBeNull();
+    expect(() => named.assertAccepts(new FabricSymbol('dark'))).toThrow(
+      'The value must be accepted by `Light`; got a value of class `Symbol`.');
+
+    expect(sited.guardName).toBe('app.flan@10+5');
+    expect(sited.iota.name).toBe('app.flan@10+5');
+    expect(sited.guardSpanElseNull).toBe(SPAN_FULL);
+    expect(() => sited.assertAccepts(new FabricSymbol('dark'))).toThrow(
+      'The value must be accepted by the guard made at `app.flan@10+5`; '
+      + 'got a value of class `Symbol`.');
+
+    expect(both.guardName).toBe('Light');
+    expect(both.iota.name).toBe('Light');
+    expect(both.guardSpanElseNull).toBeNull();
+    expect(() => both.assertAccepts(new FabricSymbol('dark'))).toThrow(
+      'The value must be accepted by `Light`; got a value of class `Symbol`.');
+
     expect(one.accepts(FabricInt.from(1n))).toBe(true);
     expect(one.accepts(new FabricFloat(1))).toBe(false);
-
-    expect(nan.guardName).toBe('nan');
     expect(nan.accepts(new FabricFloat(Number.NaN))).toBe(true);
-
-    expect(negZero.guardName).toBe('-0.0');
     expect(negZero.accepts(new FabricFloat(-0))).toBe(true);
     expect(negZero.accepts(new FabricFloat(0))).toBe(false);
-
-    expect(str38.guardName).toBe(`"${'a'.repeat(38)}"`);
-    expect(str39.guardName).toBe('(exact String)');
-    expect(blob17.guardName).toBe(`#0x[${'00'.repeat(17)}]`);
-    expect(blob18.guardName).toBe('(exact Blob)');
-    expect(clsG.guardName).toBe('(exact Int)');
-    expect(metaG.guardName).toBe('(exact metaclass Int)');
     expect(clsG.accepts(INT)).toBe(true);
     expect(clsG.accepts(STRING)).toBe(false);
-    expect(arr.guardName).toBe('(exact Array)');
-    expect(rec.guardName).toBe('(exact Record)');
     expect(arr.accepts(new FabricArray([FabricInt.from(1n)]))).toBe(true);
     expect(arr.accepts(new FabricArray([]))).toBe(false);
   });
 
-  test('`union()` flattens, deduplicates keeping first, and unwraps singletons', () => {
+  test('`span:` formats all partial span shapes without source text', () => {
+    const factory = new IotaFactory();
+    const gStart  = FabricGuard.exact(
+      factory, FabricInt.from(1n), null, SPAN_START);
+    const gAt     = FabricGuard.exact(
+      factory, FabricInt.from(1n), null, SPAN_AT);
+    const gPath   = FabricGuard.exact(
+      factory, FabricInt.from(1n), null, SPAN_PATH);
+
+    expect(gStart.guardName).toBe('app.flan@10');
+    expect(gAt.guardName).toBe('@10+5');
+    expect(gPath.guardName).toBe('app.flan');
+    expect(() => gStart.assertAccepts(FabricNull.INSTANCE)).toThrow(
+      'The value must be accepted by the guard made at `app.flan@10`; '
+      + 'got a value of class `Null`.');
+    expect(() => gAt.assertAccepts(FabricNull.INSTANCE)).toThrow(
+      'The value must be accepted by the guard made at `@10+5`; '
+      + 'got a value of class `Null`.');
+    expect(() => gPath.assertAccepts(FabricNull.INSTANCE)).toThrow(
+      'The value must be accepted by the guard made at `app.flan`; '
+      + 'got a value of class `Null`.');
+  });
+
+  test('`union()` flattens, deduplicates, unwraps only without naming, and names by `name:`/`span:`', () => {
     const factory = new IotaFactory();
     const u1      = /** @type {FabricGuard} */ (
       FabricGuard.union(factory, [INT, STRING]));
     const u2      = /** @type {FabricGuard} */ (
       FabricGuard.union(factory, [u1, BOOL, INT]));
+    const uNamed  = /** @type {FabricGuard} */ (
+      FabricGuard.union(factory, [INT, STRING], 'IntOrStr'));
+    const uSited  = /** @type {FabricGuard} */ (
+      FabricGuard.union(factory, [INT, STRING], null, SPAN_FULL));
+    const uBoth   = /** @type {FabricGuard} */ (
+      FabricGuard.union(factory, [INT, STRING], 'IntOrStr', SPAN_FULL));
 
-    expect(u1.guardName).toBe('Int | String');
-    expect(u2.guardName).toBe('Int | String | Boolean');
+    expect(u1.guardName).toBe('(union guard)');
+    expect(u1.iota.name).toBeNull();
+    expect(u2.guardName).toBe('(union guard)');
+    expect(uNamed.guardName).toBe('IntOrStr');
+    expect(uNamed.iota.name).toBe('IntOrStr');
+    expect(uSited.guardName).toBe('app.flan@10+5');
+    expect(uSited.guardSpanElseNull).toBe(SPAN_FULL);
+    expect(uBoth.guardName).toBe('IntOrStr');
+    expect(uBoth.guardSpanElseNull).toBeNull();
+
     expect(u2.accepts(FabricInt.from(1n))).toBe(true);
     expect(u2.accepts(new FabricString('a'))).toBe(true);
     expect(u2.accepts(FabricBoolean.TRUE)).toBe(true);
     expect(u2.accepts(FabricNull.INSTANCE)).toBe(false);
 
-    // Single member and matching input union unwrap without allocating.
+    // Without `name:` or locatable `span:`, single member and matching input
+    // union unwrap without allocating.
     expect(FabricGuard.union(factory, [INT])).toBe(INT);
     expect(FabricGuard.union(factory, [INT, INT])).toBe(INT);
+    expect(FabricGuard.union(factory, [INT], null, SPAN_EMPTY)).toBe(INT);
     expect(FabricGuard.union(factory, [u1])).toBe(u1);
     expect(FabricGuard.union(factory, [u1, u1])).toBe(u1);
     expect(FabricGuard.union(factory, [u1, INT, STRING])).toBe(u1);
     expect(FabricGuard.union(factory, [INT, u1])).toBe(u1);
+
+    // With `name:` or locatable `span:`, single member and matching input
+    // union wrap in a fresh guard carrying the requested name or span.
+    const namedSingle = /** @type {FabricGuard} */ (
+      FabricGuard.union(factory, [INT], 'MyInt'));
+    const sitedSingle = /** @type {FabricGuard} */ (
+      FabricGuard.union(factory, [INT], null, SPAN_FULL));
+    const renamedUnion = /** @type {FabricGuard} */ (
+      FabricGuard.union(factory, [u1], 'Renamed'));
+
+    expect(namedSingle).toBeInstanceOf(FabricGuard);
+    expect(namedSingle.guardName).toBe('MyInt');
+    expect(namedSingle.accepts(FabricInt.from(1n))).toBe(true);
+    expect(namedSingle.accepts(FabricNull.INSTANCE)).toBe(false);
+    expect(sitedSingle).toBeInstanceOf(FabricGuard);
+    expect(sitedSingle.guardName).toBe('app.flan@10+5');
+    expect(renamedUnion).not.toBe(u1);
+    expect(renamedUnion.guardName).toBe('Renamed');
 
     // Exact guards deduplicate by value (`:==:`) inside `union()`.
     const e1a = FabricGuard.exact(factory, FabricInt.from(1n));
@@ -106,11 +186,11 @@ describe('FabricGuard', () => {
 
     expect(FabricGuard.union(factory, [e1a, e1b])).toBe(e1a);
     expect(/** @type {FabricGuard} */ (
-      FabricGuard.union(factory, [e1a, e1f])).guardName).toBe('1 | 1.0');
+      FabricGuard.union(factory, [e1a, e1f])).guardName).toBe('(union guard)');
     expect(FabricGuard.union(factory, [o1, o2])).toBe(o1);
   });
 
-  test('`oneOf()` deduplicates by `:==:` and returns exact or union of exacts', () => {
+  test('`oneOf()` deduplicates by `:==:` and names by `name:`, `span:`, or kind', () => {
     const factory = new IotaFactory();
     const single  = FabricGuard.oneOf(factory, [
       new FabricSymbol('a'), new FabricSymbol('a')
@@ -119,10 +199,31 @@ describe('FabricGuard', () => {
       new FabricSymbol('light'), new FabricSymbol('dark'),
       new FabricSymbol('light')
     ]);
+    const singleNamed = FabricGuard.oneOf(factory, [
+      new FabricSymbol('a'), new FabricSymbol('a')
+    ], 'OnlyA');
+    const multiNamed = FabricGuard.oneOf(factory, [
+      new FabricSymbol('light'), new FabricSymbol('dark')
+    ], 'Mode');
+    const multiSited = FabricGuard.oneOf(factory, [
+      new FabricSymbol('light'), new FabricSymbol('dark')
+    ], null, SPAN_FULL);
+    const multiBoth = FabricGuard.oneOf(factory, [
+      new FabricSymbol('light'), new FabricSymbol('dark')
+    ], 'Mode', SPAN_FULL);
 
-    expect(single.guardName).toBe('@a');
+    expect(single.guardName).toBe('(exact guard)');
+    expect(single.iota.name).toBeNull();
     expect(single.unionMembersElseNull).toBeNull();
-    expect(multi.guardName).toBe('@light | @dark');
+    expect(multi.guardName).toBe('(union guard)');
+    expect(multi.iota.name).toBeNull();
+    expect(singleNamed.guardName).toBe('OnlyA');
+    expect(multiNamed.guardName).toBe('Mode');
+    expect(multiSited.guardName).toBe('app.flan@10+5');
+    expect(multiSited.guardSpanElseNull).toBe(SPAN_FULL);
+    expect(multiBoth.guardName).toBe('Mode');
+    expect(multiBoth.guardSpanElseNull).toBeNull();
+
     expect(multi.accepts(new FabricSymbol('light'))).toBe(true);
     expect(multi.accepts(new FabricSymbol('dark'))).toBe(true);
     expect(multi.accepts(new FabricSymbol('auto'))).toBe(false);
@@ -131,21 +232,18 @@ describe('FabricGuard', () => {
     const withInt = /** @type {FabricGuard} */ (
       FabricGuard.union(factory, [INT, multi]));
 
-    expect(withInt.guardName).toBe('Int | @light | @dark');
+    expect(withInt.unionMembersElseNull?.length).toBe(3);
+    expect(withInt.guardName).toBe('(union guard)');
   });
 
-  test('`arrayOf()` checks dense arrays and parenthesizes union element names', () => {
+  test('`arrayOf()` checks dense arrays and names by `name:`, `span:`, or `(array guard)`', () => {
     const factory = new IotaFactory();
     const ints    = FabricGuard.arrayOf(factory, INT);
     const union   = FabricGuard.union(factory, [INT, STRING]);
     const mixed   = FabricGuard.arrayOf(factory, union);
-    const nested  = FabricGuard.arrayOf(factory, mixed);
-    const namedFn = new FabricFunction(factory.makeIota(null), 1,
-      () => FabricBoolean.TRUE);
-    const orNamed = FabricGuard.from(
-      factory, namedFn, FabricObject.callerForArg('from', 1, namedFn),
-      'A | B');
-    const arrOr   = FabricGuard.arrayOf(factory, orNamed);
+    const named   = FabricGuard.arrayOf(factory, INT, 'Ints');
+    const sited   = FabricGuard.arrayOf(factory, INT, null, SPAN_FULL);
+    const both    = FabricGuard.arrayOf(factory, INT, 'Ints', SPAN_FULL);
     /** @type {Array<*>} */
     const raw     = [];
 
@@ -154,10 +252,15 @@ describe('FabricGuard', () => {
 
     const sparse  = new FabricArray(raw);
 
-    expect(ints.guardName).toBe('[...Int]');
-    expect(mixed.guardName).toBe('[...(Int | String)]');
-    expect(nested.guardName).toBe('[...[...(Int | String)]]');
-    expect(arrOr.guardName).toBe('[...(A | B)]');
+    expect(ints.guardName).toBe('(array guard)');
+    expect(ints.iota.name).toBeNull();
+    expect(mixed.guardName).toBe('(array guard)');
+    expect(named.guardName).toBe('Ints');
+    expect(sited.guardName).toBe('app.flan@10+5');
+    expect(sited.guardSpanElseNull).toBe(SPAN_FULL);
+    expect(both.guardName).toBe('Ints');
+    expect(both.guardSpanElseNull).toBeNull();
+
     expect(ints.accepts(new FabricArray([]))).toBe(true);
     expect(ints.accepts(
       new FabricArray([FabricInt.from(1n), FabricInt.from(2n)]))).toBe(true);
@@ -186,8 +289,14 @@ describe('FabricGuard', () => {
     const g3 = FabricGuard.from(
       factory, anonFn, FabricObject.callerForArg('from', 1, anonFn), 'Custom');
     const g4 = FabricGuard.from(
-      factory, badFn, FabricObject.callerForArg('from', 1, badFn));
+      factory, namedFn, FabricObject.callerForArg('from', 1, namedFn),
+      null, SPAN_FULL);
     const g5 = FabricGuard.from(
+      factory, anonFn, FabricObject.callerForArg('from', 1, anonFn),
+      'Custom', SPAN_FULL);
+    const g6 = FabricGuard.from(
+      factory, badFn, FabricObject.callerForArg('from', 1, badFn));
+    const g7 = FabricGuard.from(
       factory, voidFn, FabricObject.callerForArg('from', 1, voidFn));
 
     expect(g1.guardName).toBe('isPos');
@@ -195,17 +304,32 @@ describe('FabricGuard', () => {
     expect(g1.accepts(FabricInt.from(5n))).toBe(true);
     expect(g1.accepts(FabricInt.from(0n))).toBe(false);
 
-    expect(g2.guardName).toBe('(guard)');
+    expect(g2.guardName).toBe('(predicate guard)');
     expect(g2.iota.name).toBeNull();
     expect(g3.guardName).toBe('Custom');
     expect(g3.iota.name).toBe('Custom');
+    expect(g4.guardName).toBe('app.flan@10+5');
+    expect(g4.guardSpanElseNull).toBe(SPAN_FULL);
+    expect(g5.guardName).toBe('Custom');
+    expect(g5.guardSpanElseNull).toBeNull();
 
-    expect(() => g4.accepts(FabricInt.from(1n))).toThrow(
+    expect(() => g6.accepts(FabricInt.from(1n))).toThrow(
       'The result of the function given to `from()` must be a `Boolean`; '
       + 'got a value of class `Int`.');
-    expect(() => g5.accepts(FabricInt.from(1n))).toThrow(
+    expect(() => g7.accepts(FabricInt.from(1n))).toThrow(
       'The result of the function given to `from()` must be a `Boolean`; '
       + 'got `void`.');
+  });
+
+  test('rejects an oversized `name:` or `span:` location eagerly with `SymbolTooLong`', () => {
+    const factory = new IotaFactory();
+    const tooLong = 'x'.repeat(FabricSymbol.MAX_LENGTH + 1);
+
+    expect(() => FabricGuard.exact(factory, FabricInt.from(1n), tooLong))
+      .toThrow(FlanRuntimeError);
+    expect(() => FabricGuard.exact(
+      factory, FabricInt.from(1n), null, { path: tooLong }))
+      .toThrow(FlanRuntimeError);
   });
 
   test('`FabricGuards.RECORD` has all five constructors with fixed negative sequence numbers', () => {
