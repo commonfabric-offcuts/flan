@@ -5,8 +5,11 @@
 # 2. Checks the highlights of doc comments' sections of arguments and result
 #    (`test/doc-sections/`).
 # 3. Validates all five query files against `fviMain.flan`.
-# 4. Parses every `.flan` file under `src/flan-system/`, `conformance/flan/`,
-#    and `docs/` and exits nonzero if any file has an `ERROR` or `MISSING` node.
+# 4. Parses every `.flan` file under `src/flan-system/` and `docs/`, and every
+#    `.flan` file of the conformance suite's cases, written out to
+#    `out/tree-sitter-flan/conformance/` (but for those which the suite expects
+#    to be syntax errors; see `src/tester/conformance/SyntaxInputs.js`), and
+#    exits nonzero if any has an `ERROR` or `MISSING` node.
 #
 # Everything is generated and run under `out/tree-sitter-flan/`, leaving the
 # source tree untouched.
@@ -76,16 +79,24 @@ for q in highlights.scm brackets.scm indents.scm outline.scm overrides.scm; do
   (cd "${grammarDir}" && run-tree-sitter query "queries/${q}" "${projectDir}/src/flan-system/programs/fviMain.flan" >/dev/null)
 done
 
-echo "==> Parsing all repo .flan files..."
-flanFiles=()
-while IFS= read -r file; do
-  flanFiles+=("${file}")
-done < <(find "${projectDir}/src/flan-system" "${projectDir}/conformance/flan" "${projectDir}/docs" -name '*.flan' 2>/dev/null | sort)
+echo "==> Writing out the conformance suite's .flan files..."
+suiteDir="${grammarDir}/conformance"
+node "${srcDir}/tester/conformance/write-syntax-inputs.js" \
+  "${projectDir}/conformance" flan "${suiteDir}"
 
-if [[ ${#flanFiles[@]} -eq 0 ]]; then
+echo "==> Parsing all repo .flan files..."
+fileList="${grammarDir}/files.list"
+find "${srcDir}/flan-system" "${projectDir}/docs" -name '*.flan' \
+  | sort > "${fileList}"
+
+if [[ ! -s ${fileList} ]]; then
   echo "No .flan files found." >&2
   exit 1
 fi
 
-(cd "${grammarDir}" && run-tree-sitter parse --quiet --stat "${flanFiles[@]}")
-echo "All ${#flanFiles[@]} .flan files parsed cleanly."
+cat "${suiteDir}/inputs.list" >> "${fileList}"
+
+(cd "${grammarDir}" \
+  && run-tree-sitter parse --quiet --stat --paths "${fileList}")
+echo "All $(wc -l < "${fileList}" | tr -d ' ') .flan files parsed cleanly" \
+  "($(wc -l < "${suiteDir}/skipped.list" | tr -d ' ') skipped)."

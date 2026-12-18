@@ -14,13 +14,15 @@ or installed into an editor lives under `out/`.
   Helix.
 * [`tree-sitter-fval1/`](./tree-sitter-fval1/): Tree-sitter grammar, C external
   scanner, corpus and highlight tests, and queries (`highlights.scm`,
-  `brackets.scm`, `indents.scm`, `overrides.scm`) for FVAL1 (`.fval`) value
-  streams.
+  `brackets.scm`, `indents.scm`, `overrides.scm`) for FVAL1 (`.fval`, and
+  `.fval1` for a Flan AST) value streams.
 * [`tree-sitter-flan-case/`](./tree-sitter-flan-case/): Tree-sitter grammar, C
   external scanner, corpus tests, and queries (`highlights.scm`,
   `injections.scm`, `brackets.scm`, `overrides.scm`) for the case files of the
-  conformance suite (`conformance/**/*.txt`), with Flan and FVAL1 injected into
-  the programs, option values, and file sections that hold them.
+  conformance suite (see
+  [`conformance/README.md`](../../conformance/README.md#case-files)), with Flan
+  and FVAL1 injected into the programs, option values, and file sections that
+  hold them.
 * [`zed/`](./zed/): Zed language configurations and staging script for
   installing Flan, FVAL1, and case file highlighting locally via "Install Dev
   Extension".
@@ -52,3 +54,12 @@ A change to a grammar or its queries is checked the same way:
 ```sh
 scripts/dev-check-editors
 ```
+
+The Flan and FVAL1 checks parse the files of the conformance suite's cases,
+those inline in a case file and those in a case directory alike, which they
+write out under <code>out/tree-sitter-<i>grammar</i>/conformance/</code>. They
+skip the ones which are syntax errors on purpose, as the suite's own commands
+tell (see [`SyntaxInputs.js`](../tester/conformance/SyntaxInputs.js)): they
+print how many, and list each, with the reason, in `skipped.list` there. A file which the
+commands say nothing of, such as a program which another program opens, is not
+skipped.

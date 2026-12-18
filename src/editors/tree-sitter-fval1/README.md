@@ -3,7 +3,7 @@ Tree-sitter Grammar for FVAL1
 
 Tree-sitter grammar, external scanner, corpus and highlight tests, and editor
 queries for [FVAL1](../../../docs/manual/formats/fval1/README.md) (`.fval`
-files).
+files, and `.fval1` files, which hold a Flan AST).
 
 ## Layout
 
@@ -25,8 +25,9 @@ files).
 * `build-grammar.sh`: copies the grammar sources into `out/tree-sitter-fval1/`
   and runs `tree-sitter generate --abi=14` there.
 * `check-repo-fval1.sh`: builds into `out/tree-sitter-fval1/`, runs the corpus
-  and highlight tests, validates the query files, and parses the valid FVAL1
-  fixtures in `conformance/fval1/`.
+  and highlight tests, validates the query files, and parses the `.fval` and
+  `.fval1` files of the conformance suite's cases (see
+  [Checks](../README.md#checks)).
 
 ## Prerequisites
 

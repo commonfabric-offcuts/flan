@@ -3,9 +3,9 @@ Zed Extension for Flan, FVAL1, and Case Files
 
 A [Zed](https://zed.dev/) language extension providing syntax highlighting,
 bracket matching, auto-indentation, and (for Flan) code outline navigation for
-`.flan` and `.fval` files, and syntax highlighting, with Flan and FVAL1
-injected where they appear, for the conformance suite's case files
-(`conformance/**/*.txt`), powered by
+`.flan`, `.fval`, and `.fval1` files, and syntax highlighting, with Flan and
+FVAL1 injected where they appear, for the conformance suite's [case
+files](../../../conformance/README.md#case-files), powered by
 [`../tree-sitter-flan/`](../tree-sitter-flan/),
 [`../tree-sitter-fval1/`](../tree-sitter-fval1/), and
 [`../tree-sitter-flan-case/`](../tree-sitter-flan-case/).
@@ -55,8 +55,8 @@ install from `out/zed-flan/` instead.
    **Install Dev Extension**).
 
 3. Select the staged `out/zed-flan/` directory. Zed compiles the grammars to
-   WebAssembly and activates highlighting for `.flan` and `.fval` files, and
-   for the case files of a project that selects them (below).
+   WebAssembly and activates highlighting for `.flan`, `.fval`, and `.fval1`
+   files, and for the case files of a project that selects them (below).
 
 After editing any grammar or its query files, re-run
 `src/editors/zed/prepare-dev-extension.sh`, then click **Rebuild** on the Flan
@@ -83,16 +83,28 @@ the case files:
 ```
 
 So in Zed, with this repository (or a worktree of it) open as a project, the
-case files are highlighted once the extension is installed, and every other
-`.txt` file stays plain text. The same mapping may instead go in your user
-settings.
+case files are highlighted once the extension is installed, and every `.txt`
+file outside `conformance/` stays plain text. The same mapping may instead go in
+your user settings.
+
+A `.txt` file in a case directory is highlighted as a case file too, though it
+is not one. What tells the two apart is that a case directory's name has a `-`
+in it and an area's has none, and Zed's patterns cannot say that: a `*` in one
+matches across `/`, and none can exclude a path that another matches.
+
+### JSON and FVJ1
+
+The same settings file also maps `.fvj1` files to Zed's JSON, which highlights
+all but the `fvj1:` prefix as it should, and turns off formatting on save for
+JSON and JSONC. A conformance case may be about how its JSON input is laid out,
+and formatting the file would change that while the case still passed.
 
 ## Layout
 
 * `languages/flan/config.toml`: Flan configuration (`.flan`, `// ` and `/* */`
   comments, 2-space `tab_size`, auto-closing brackets).
-* `languages/fval1/config.toml`: FVAL1 configuration (`.fval`, `// ` and `/* */`
-  comments, 2-space `tab_size`, auto-closing brackets).
+* `languages/fval1/config.toml`: FVAL1 configuration (`.fval`, `.fval1`, `// ` and
+  `/* */` comments, 2-space `tab_size`, auto-closing brackets).
 * `languages/flan-case/config.toml`: case file configuration (no file suffix,
   `# ` comments, 2-space `tab_size`, auto-closing parentheses and quotes).
 * `prepare-dev-extension.sh`: builds the grammars and stages a self-contained
