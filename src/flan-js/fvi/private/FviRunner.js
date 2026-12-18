@@ -362,12 +362,13 @@ export class FviRunner {
         path:    loadFrom ?? FviRunner.#PROGRAM_LABEL,
         prelude: (loadFrom === null) ? CommandLinePrelude.TEXT : undefined
       },
-      item:       Symbol.for(RunEnvironment.ITEM_VARIABLE),
+      itemName:   Symbol.for(RunEnvironment.ITEM_VARIABLE),
       noRead,
       readFormat: {
-        format: Symbol.for(ReadFormat.dataFormatNameOf(readFormat.format)),
-        toEnd:  readFormat.wholeFile,
-        split:  (split === null)
+        formatName:
+          Symbol.for(ReadFormat.dataFormatNameOf(readFormat.format)),
+        toEnd:      readFormat.wholeFile,
+        split:      (split === null)
           ? undefined
           : Symbol.for(ReadFormat.dataFormatNameOf(split))
       },

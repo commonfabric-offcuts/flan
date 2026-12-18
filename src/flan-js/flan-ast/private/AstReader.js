@@ -84,15 +84,15 @@ export class AstReader {
     ['Arg',          AstReader.#type('arg',
       'name? kind key? guard? doc? unused?')],
     ['Block',        AstReader.#type('block',
-      'breaker? vars? funcs? statements result? resultOpt?')],
+      'breakerName? vars? funcs? statements result? resultOpt?')],
     ['Call',         AstReader.#type('call', 'target message')],
     ['ClassVar',     AstReader.#type('classVar',
       'name guard? opt? mutable? memberClass? unused? doc?')],
     ['Class',        AstReader.#type('class',
       'name? doc? final? superclass instanceVars? instanceConstructor '
-      + 'instanceMethods? finalMethods? '
+      + 'instanceMethods? finalMethodNames? '
       + 'instanceFuncs? staticVars? staticConstructor staticMethods? '
-      + 'staticFinalMethods? staticFuncs? unused?')],
+      + 'staticFinalMethodNames? staticFuncs? unused?')],
     ['Function',     AstReader.#type('function',
       'name? args resultGuard? expr doc? resultDoc? resultOpt? unused?')],
     ['If',           AstReader.#type('if', 'test then else?')],
@@ -441,7 +441,7 @@ export class AstReader {
   }
 
   /**
-   * Reads a class's `finalMethods` or `staticFinalMethods`: a non-empty
+   * Reads a class's `finalMethodNames` or `staticFinalMethodNames`: a non-empty
    * `array` of `symbol`s, no name twice, each the name of one of that side's
    * methods; or nothing.
    *
@@ -814,7 +814,9 @@ export class AstReader {
 
     switch (typeName) {
       case 'Block': {
-        const breaker    = (get('breaker') === null) ? null : symbol('breaker');
+        const breakerName = (get('breakerName') === null)
+          ? null
+          : symbol('breakerName');
         const vars       = AstReader.#nodes(get('vars'), at('vars'), 'varDef',
           'a non-empty `array` of `VarDef`s (or no such field)', true);
         const funcs      = AstReader.#nodes(get('funcs'), at('funcs'),
@@ -846,7 +848,7 @@ export class AstReader {
             'absent, in a block with no result', '`true`');
         }
 
-        return Block.of(statements, result, span, breaker, vars, funcs,
+        return Block.of(statements, result, span, breakerName, vars, funcs,
           resultOpt);
       }
 
@@ -934,10 +936,11 @@ export class AstReader {
         const staticFuncs   = AstReader.#nodes(get('staticFuncs'),
           at('staticFuncs'), 'namedFunction',
           'a non-empty `array` of named `Function`s (or no such field)', true);
-        const finals        = AstReader.#finalNames(get('finalMethods'),
-          at('finalMethods'), methods);
+        const finals        = AstReader.#finalNames(get('finalMethodNames'),
+          at('finalMethodNames'), methods);
         const staticFinals  = AstReader.#finalNames(
-          get('staticFinalMethods'), at('staticFinalMethods'), staticMethods);
+          get('staticFinalMethodNames'), at('staticFinalMethodNames'),
+          staticMethods);
 
         // One namespace of bare names: the instance variables, the helper
         // functions, the static variables, and the static helper functions.
@@ -961,8 +964,8 @@ export class AstReader {
             staticConstructor: staticCtor,
             staticMethods: /** @type {*} */ (staticMethods),
             staticFuncs:   /** @type {*} */ (staticFuncs),
-            finalMethods:       finals,
-            staticFinalMethods: staticFinals
+            finalMethodNames:       finals,
+            staticFinalMethodNames: staticFinals
           },
           expr('superclass'), unusedFlag('unused', name !== null));
       }
@@ -1559,20 +1562,21 @@ export class AstReader {
 
     const returnBreaker = Block.breakerNameOf(Function.RETURN_KEYWORD);
 
-    if (body.breaker === null) {
+    if (body.breakerName === null) {
       if (body.result !== null) {
         throw FlanAstErrors.voidFunctionResult(
           FlanAstErrors.pathText(AstReader.#step(path, 'result')));
       }
       return;
-    } else if (body.breaker !== returnBreaker) {
+    } else if (body.breakerName !== returnBreaker) {
       throw FlanAstErrors.voidFunctionResult(FlanAstErrors.pathText(path));
     }
 
     if (body.result !== null) {
       const resultPath = AstReader.#step(path, 'result');
 
-      if ((body.result.kind !== 'block') || (body.result.breaker !== null)) {
+      if ((body.result.kind !== 'block')
+          || (body.result.breakerName !== null)) {
         throw FlanAstErrors.voidFunctionResult(
           FlanAstErrors.pathText(resultPath));
       } else if (body.result.result !== null) {

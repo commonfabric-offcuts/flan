@@ -577,7 +577,7 @@ imports `base`, `dataFormats`, `errors`, `implementation`, and `tty`, with
 no spans, which `flan` parses a command-line program with as its `prelude`
 (`FlanParser.parseEvalProgram()`). `fvi` parses its program as a program
 would: `fviMain` calls `core:dataFormats`' `flanCode.parse(text, form:
-@topLevel, item: @it, path:, prelude:)`, its prelude the same imports as
+@topLevel, itemName: @it, path:, prelude:)`, its prelude the same imports as
 text (`CommandLinePrelude.TEXT`, which `FviRunner` passes in `fviMain`'s
 options); its texts and locations of syntax errors are the same either
 way. The
@@ -1038,12 +1038,12 @@ manual's `try` and `throw`).
   error's is. The data format adds its name on the way out
   (`FabricDataFormat#_prot_inFormat()`, `FlanSyntaxError.withFormat()`), and
   `ErrorValues.carrierOf()` makes it an `Error` at the same points as a
-  system problem, of the problem `NotWellFormed` (the format, the message
-  without its location, and the path, line, and column), its first frame the
-  call site the innermost activation recorded last, which is the call that
-  raised it. The catalog marks `NotWellFormed` as carrying its own location
-  (`ProblemCatalog.isSelfLocated()`), so the carrier has no span, and a host
-  reports it uncaught by its message alone, as it did before.
+  system problem, of the problem `NotWellFormed` (the format's name, the
+  message without its location, and the path, line, and column), its first
+  frame the call site the innermost activation recorded last, which is the
+  call that raised it. The catalog marks `NotWellFormed` as carrying its own
+  location (`ProblemCatalog.isSelfLocated()`), so the carrier has no span,
+  and a host reports it uncaught by its message alone, as it did before.
 * **An error past a limit** ends the run: the catalog marks its problems
   (`ProblemCatalog.endsRun()`: `ArrayTooLong`, `ComparedTooDeep`,
   `IntTooLarge`, `TextTooLong`, `WrittenTooDeep`, `WrittenTooLong`), and the

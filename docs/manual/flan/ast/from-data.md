@@ -65,15 +65,15 @@ other means. Before it is evaluated, the value is checked against the
   value is discarded where it is an element of a `Block`'s `statements`, or
   a `Loop`'s `expr`, and so are the values of an `If`'s `then` and `else`
   where the `If`'s is. A breaker's `VarRef` refers to the innermost `Block`
-  around it which binds that `breaker`, through any `Function`s between them,
-  unless a declaration, an argument, or an import of the name is nearer. This
-  is checked after the references to loops' breakers, and the first such
-  result found, depth first, is the error, at the innermost `result` where
-  that `result` is a `Block` with a `result` of its own (as a nested block
-  is). A `Function`'s body ends with its last statement, and so does a
-  `Block` with no `breaker` which is that statement (as a nested block can
-  be): what the function's error says of a result in an `If` there holds
-  in either.
+  around it whose `breakerName` is that name, through any `Function`s between
+  them, unless a declaration, an argument, or an import of the name is
+  nearer. This is checked after the references to loops' breakers, and the
+  first such result found, depth first, is the error, at the innermost
+  `result` where that `result` is a `Block` with a `result` of its own (as a
+  nested block is). A `Function`'s body ends with its last statement, and so
+  does a `Block` with no `breakerName` which is that statement (as a nested
+  block can be): what the function's error says of a result in an `If`
+  there holds in either.
 * The rules of [classes](../classes.md) hold of each `Class`: what its
   constructor and its static constructor assign and when (including how
   [`ClassVar`](./ClassVarAst.md) `guard`s pair with the initializer phase and

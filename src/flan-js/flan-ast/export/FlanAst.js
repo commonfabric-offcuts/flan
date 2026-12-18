@@ -208,8 +208,8 @@ export class FlanAst {
             staticConstructor:  n.staticConstructor,
             staticMethods:      [...n.staticMethods],
             staticFuncs:        [...n.staticFuncs],
-            finalMethods:       n.finalMethods,
-            staticFinalMethods: n.staticFinalMethods
+            finalMethodNames:       n.finalMethodNames,
+            staticFinalMethodNames: n.staticFinalMethodNames
           },
           n.superclass, true));
       }
@@ -238,7 +238,7 @@ export class FlanAst {
       case 'block': {
         return Block.of(/** @type {*} */ (mapAll(node.statements)),
           (node.result === null) ? null : /** @type {*} */ (map(node.result)),
-          span, node.breaker, /** @type {*} */ (mapAll(node.vars)),
+          span, node.breakerName, /** @type {*} */ (mapAll(node.vars)),
           /** @type {*} */ (mapAll(node.funcs)), node.resultOpt);
       }
 
@@ -259,8 +259,8 @@ export class FlanAst {
             staticConstructor: /** @type {*} */ (map(node.staticConstructor)),
             staticMethods:     /** @type {*} */ (mapAll(node.staticMethods)),
             staticFuncs:       /** @type {*} */ (mapAll(node.staticFuncs)),
-            finalMethods:       node.finalMethods,
-            staticFinalMethods: node.staticFinalMethods
+            finalMethodNames:       node.finalMethodNames,
+            staticFinalMethodNames: node.staticFinalMethodNames
           },
           /** @type {*} */ (map(node.superclass)), node.unused);
       }

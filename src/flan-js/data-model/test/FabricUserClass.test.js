@@ -103,7 +103,7 @@ describe('FabricUserClass', () => {
    *
    * @param {string} name The class's name.
    * @param {FabricClass} [superclass] Its superclass.
-   * @param {?{ finalMethods?: Array<string> }} [statics] Its static finals.
+   * @param {?{ finalMethodNames?: Array<string> }} [statics] Its static finals.
    * @returns {FabricUserClass} The class.
    */
   const staticClass = (name, superclass = FabricClass.OBJECT,
@@ -116,7 +116,7 @@ describe('FabricUserClass', () => {
       null, null, {
         varNames:     ['k'],
         methodNames:  ['m'],
-        finalMethods: statics?.finalMethods ?? [],
+        finalMethodNames: statics?.finalMethodNames ?? [],
         makeLevel:    (receiver) => {
           const slot = { value: new FabricSymbol(
             /** @type {FabricClass} */ (receiver).classNameString) };
@@ -220,7 +220,7 @@ describe('FabricUserClass', () => {
   });
 
   test('refuses to override a final static method', () => {
-    const a = staticClass('A', FabricClass.OBJECT, { finalMethods: ['m'] });
+    const a = staticClass('A', FabricClass.OBJECT, { finalMethodNames: ['m'] });
 
     expect(() => staticClass('B', a)).toThrow(
       'Cannot override final static method `m` of class `A` in class `B`.');

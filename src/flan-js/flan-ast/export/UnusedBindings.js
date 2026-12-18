@@ -173,8 +173,8 @@ export class UnusedBindings {
       case 'block': {
         this.#scopes.push(new Map());
 
-        if (node.breaker !== null) {
-          this.#declare(node.breaker, null, false, path, span);
+        if (node.breakerName !== null) {
+          this.#declare(node.breakerName, null, false, path, span);
         }
 
         for (const [i, v] of node.vars.entries()) {

@@ -41,6 +41,7 @@ describe('ProblemDocs', () => {
 
   test('matches a placeholder whose case the message changes', () => {
     expect(ProblemDocs.templatesOf('ClassNotWritable'))
-      .toStrictEqual(['Cannot write a value of class `<className>` as <format>.']);
+      .toStrictEqual(
+        ['Cannot write a value of class `<className>` as <formatName>.']);
   });
 });

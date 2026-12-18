@@ -16,11 +16,11 @@ passes on, and, for itself alone:
 * `options`, the run's data: `program`, a record of the program's `text`,
   the `path` its spans name (`program` for one given on the command line),
   and, for one given on the command line, the command-line `prelude`, as
-  text; `item`, the name the value read is bound under (`@it`); `noRead`,
-  whether there is no input (`--no-read`), the program then running once,
-  against no value; `readFormat`, a record of the `format` (the name of a
-  `core:dataFormats` data format), `toEnd` (whether each source is one
-  value), and, for `string` split another way than by default, `split`;
+  text; `itemName`, the name the value read is bound under (`@it`);
+  `noRead`, whether there is no input (`--no-read`), the program then running
+  once, against no value; `readFormat`, a record of the `formatName` (the
+  name of a `core:dataFormats` data format), `toEnd` (whether each source is
+  one value), and, for `string` split another way than by default, `split`;
   `sources`, an array of records, each a source's `name` and its `path` (a
   file, or `-` for stdin) or its `text` (a `--read-value`), empty with
   `--no-read`.
@@ -87,7 +87,7 @@ fn main(grant :: Record) :: Object {
   const stderr    = grant[@stderr]
   const exit      = intrinsics.exit
   const source    = options[@program]
-  const item      = options[@item]
+  const itemName  = options[@itemName]
   const noRead    = options[@noRead]
   const program   = { path: source[@path], text: source[@text] }
 
@@ -113,10 +113,10 @@ fn main(grant :: Record) :: Object {
     try {
       return flanCode.parse(
         source[@text],
-        form:    @topLevel,
-        path:    source[@path],
-        item:    ?(noRead ? void : item),
-        prelude: ?source[@prelude]
+        form:     @topLevel,
+        path:     source[@path],
+        itemName: ?(noRead ? void : itemName),
+        prelude:  ?source[@prelude]
       )
     } catch (e) {
       fail(messageOf(e), 2)
@@ -140,9 +140,9 @@ fn main(grant :: Record) :: Object {
       const location = programLocationOf(facts[@span] ?? {}, program) ?? ""
       const where    = (location == "") ? "" : `${location}: `
       const message  = ((noRead && (e.problem.tag == UNBOUND_VARIABLE)
-          && (facts[@reference] == item.string))
-        ? `Unbound variable: $`${item.string}$`${
-          unboundHintOf(item.string, item.string, noRead, "")}.`
+          && (facts[@reference] == itemName.string))
+        ? `Unbound variable: $`${itemName.string}$`${
+          unboundHintOf(itemName.string, itemName.string, noRead, "")}.`
         : messageOf(e))
 
       fail(`${where}${message}`, 2)
@@ -221,7 +221,7 @@ fn main(grant :: Record) :: Object {
   fn readAndRun(face :: Forwarder, src :: Record) :: void {
     const name       = src[@name]
     const readFormat = options[@readFormat]
-    const format     = READ_FORMATS[readFormat[@format]]
+    const format     = READ_FORMATS[readFormat[@formatName]]
     const ?split     = readFormat[@split]
 
     grant[@noteCurrentSourceFile](name)
@@ -240,7 +240,7 @@ fn main(grant :: Record) :: Object {
         : grant[@fileSystem].openRead(src[@path]))
 
       if (readFormat[@toEnd]) {
-        const value = ((readFormat[@format] == @flanCode)
+        const value = ((readFormat[@formatName] == @flanCode)
           ? format.read(stream)
           : format.read(stream, toEnd: true))
 

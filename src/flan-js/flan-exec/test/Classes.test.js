@@ -1167,8 +1167,8 @@ describe('`final` methods', () => {
       'class C { final public m() => 1; public n() => 2; '
       + 'static final public "get s"() => 3 }; => C')).funcs[0];
 
-    expect(node.finalMethods).toStrictEqual(['m']);
-    expect(node.staticFinalMethods).toStrictEqual(['get s']);
+    expect(node.finalMethodNames).toStrictEqual(['m']);
+    expect(node.staticFinalMethodNames).toStrictEqual(['get s']);
   });
 
   test.each([

@@ -109,7 +109,7 @@ export class BreakPaths {
    *   breaker.
    */
   static of(block, tailCalls) {
-    const name = block.breaker;
+    const name = block.breakerName;
 
     if (name === null) {
       return null;

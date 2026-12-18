@@ -63,7 +63,7 @@ $ flan --eval 'let saved = null; fn f() { let i = 0; while (i < 3) { saved = #id
 [
   3,
   #core.problem.BreakerFinished@1 {
-    breaker: @"break continue"
+    breakerName: @"break continue"
   }
 ]
 --

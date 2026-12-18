@@ -243,16 +243,16 @@ export class IgnoredResults {
    * Gets how a stated result in a block names the construct it would give
    * the value of, from the block's breaker, when the block is a statement.
    *
-   * @param {?string} breaker The block's breaker name, or `null`.
+   * @param {?string} breakerName The block's breaker name, or `null`.
    * @returns {{ construct: IgnoredConstruct, name: ?string }} The naming.
    */
-  static #namingOf(breaker) {
-    if (breaker === IgnoredResults.#BREAK_BREAK) {
+  static #namingOf(breakerName) {
+    if (breakerName === IgnoredResults.#BREAK_BREAK) {
       return { construct: 'while', name: null };
-    } else if ((breaker !== null)
-        && (breaker !== IgnoredResults.#BREAK_CONTINUE)
-        && breaker.startsWith(Block.breakerNameOf(''))) {
-      const name = breaker.slice(Block.breakerNameOf('').length);
+    } else if ((breakerName !== null)
+        && (breakerName !== IgnoredResults.#BREAK_CONTINUE)
+        && breakerName.startsWith(Block.breakerNameOf(''))) {
+      const name = breakerName.slice(Block.breakerNameOf('').length);
 
       // `break return` is a function's, and no `block` can be named it.
       if (name !== 'return') {
@@ -577,7 +577,7 @@ export class IgnoredResults {
    * @returns {?IgnoredResult} The first found, or `null`.
    */
   static #visitBlock(node, discard, path, scope, span, isFunctionBody = false) {
-    const { breaker, funcs, result, statements, vars } = node;
+    const { breakerName, funcs, result, statements, vars } = node;
 
     if ((discard !== null) && (result !== null)) {
       if (path === null) {
@@ -585,7 +585,7 @@ export class IgnoredResults {
       }
 
       const named = (discard.construct === null)
-        ? IgnoredResults.#namingOf(breaker)
+        ? IgnoredResults.#namingOf(breakerName)
         : { construct: discard.construct, name: null };
 
       // Located at the innermost result: a result which is a block with a
@@ -611,9 +611,9 @@ export class IgnoredResults {
 
     let inner = scope;
 
-    if (breaker !== null) {
+    if (breakerName !== null) {
       inner = {
-        name:   breaker,
+        name:   breakerName,
         entry:  (discard !== null)
           ? IgnoredResults.#DISCARDED_ENTRY
           : IgnoredResults.#USED_ENTRY,
@@ -642,7 +642,7 @@ export class IgnoredResults {
     // A `while`'s inner block's statement is the `if` whose `then` is the
     // `while`'s block, which a stated result in it would give as the
     // `while`'s.
-    const isContinue = (breaker === IgnoredResults.#BREAK_CONTINUE);
+    const isContinue = (breakerName === IgnoredResults.#BREAK_CONTINUE);
     const lastIndex  = statements.length - 1;
 
     for (let i = 0; i <= lastIndex; i++) {
@@ -659,7 +659,7 @@ export class IgnoredResults {
       // A function's body's last statement, when it is a bare block (as a
       // declaration after a statement nests one), ends the body in turn.
       const stFound = (stDiscard?.lastInFunction
-          && (statement.kind === 'block') && (statement.breaker === null))
+          && (statement.kind === 'block') && (statement.breakerName === null))
         ? IgnoredResults.#visitBlock(/** @type {BlockNode} */ (statement),
           stDiscard, stPath, inner, statement.span ?? span, true)
         : IgnoredResults.#visit(statement, stDiscard, stPath, inner, span);
