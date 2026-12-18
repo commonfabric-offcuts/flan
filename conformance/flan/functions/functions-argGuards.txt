@@ -68,12 +68,12 @@ $ fvi --no-read --write-format=compact 'fn f(x::Int, :y::String) => [x, y, x :==
 
 #
 # Declaration order: the first failing guarded argument is checked first,
-# throwing `NotAccepted` with `{ guard, className }`.
+# throwing `NotAccepted` with `{ guardName, className }`.
 #
 
 $ fvi --no-read --write-format=compact 'fn f(a :: Int, b :: String) => [a, b]; try { => f("no", 1) } catch (e) { => e.problem }; try { => f(1, 2) } catch (e) { => e.problem }'
-#core.problem.NotAccepted@1{className:@String,guard:@Int}
-#core.problem.NotAccepted@1{className:@Int,guard:@String}
+#core.problem.NotAccepted@1{className:@String,guardName:@Int}
+#core.problem.NotAccepted@1{className:@Int,guardName:@String}
 --
 
 #
@@ -94,7 +94,7 @@ class SizedRecord {
     if (!rec[@size]?) {
       throw #core.problem.NotAccepted@1 {
         className: rec.class.name,
-        guard: @SizedRecord
+        guardName: @SizedRecord
       }
     }
   }
@@ -127,7 +127,7 @@ fn takeOdd(n :: odd) => n
 --
 
 $ fvi --no-read --write-format=compact --load-from=guards.flan
-[3,#core.problem.NotAccepted@1{className:@String,guard:@Int},5,#core.problem.NotAccepted@1{className:@Record,guard:@SizedRecord},3,#test.Even@1(4)]
+[3,#core.problem.NotAccepted@1{className:@String,guardName:@Int},5,#core.problem.NotAccepted@1{className:@Record,guardName:@SizedRecord},3,#test.Even@1(4)]
 --
 
 #
@@ -199,7 +199,7 @@ const b = Box.of(3)
 --
 
 $ fvi --no-read --write-format=compact --load-from=box.flan
-[3,7,#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int}]
+[3,7,#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int}]
 --
 
 #
@@ -233,7 +233,7 @@ $ flan --eval "$(cat remoteClass.flan)"
   7,
   #core.problem.NotAccepted@1 {
     className: @Int,
-    guard: @Token
+    guardName: @Token
   }
 ]
 --
@@ -411,7 +411,7 @@ exit 1
 
 $ fvi --no-read --write-format=compact 'fn f(- :: Int) => @ok; f(1); try { => f("no") } catch (e) { => e.problem }; f("no")'
 @ok
-#core.problem.NotAccepted@1{className:@String,guard:@Int}
+#core.problem.NotAccepted@1{className:@String,guardName:@Int}
 --
 stderr:
 program:1:77-83: The value must be accepted by `Int`; got a value of class `String`.
@@ -439,7 +439,7 @@ exit 1
 
 $ fvi --no-read --write-format=compact 'fn f(k: - :: Int) => @ok; f(k: 1); try { => f(k: "no") } catch (e) { => e.problem }; f(k: "no")'
 @ok
-#core.problem.NotAccepted@1{className:@String,guard:@Int}
+#core.problem.NotAccepted@1{className:@String,guardName:@Int}
 --
 stderr:
 program:1:86-95: The value must be accepted by `Int`; got a value of class `String`.

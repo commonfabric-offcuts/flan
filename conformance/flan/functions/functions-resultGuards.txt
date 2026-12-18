@@ -98,7 +98,7 @@ fn badNested(x) :: Int {
 --
 
 $ fvi --no-read --write-format=compact --load-from=returns.flan
-[100,2,-1,7,#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int}]
+[100,2,-1,7,#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int}]
 --
 
 #
@@ -156,7 +156,7 @@ const bad = new Bad()
 --
 
 $ fvi --no-read --write-format=compact --load-from=class-results.flan
-[3,5,7,10,9,#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int},#core.problem.NotAccepted@1{className:@String,guard:@Int}]
+[3,5,7,10,9,#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int}]
 --
 
 #
@@ -361,7 +361,7 @@ class Positive {
     if (x <= 0) {
       throw #core.problem.NotAccepted@1 {
         className: x.class.name,
-        guard: @Positive
+        guardName: @Positive
       }
     }
   }
@@ -390,7 +390,7 @@ fn makeOdd(n) :: odd => n
 --
 
 $ fvi --no-read --write-format=compact --load-from=guards.flan
-[3,#core.problem.NotAccepted@1{className:@Int,guard:@Positive},5,[#test.Even@1(4),@makeOdd]]
+[3,#core.problem.NotAccepted@1{className:@Int,guardName:@Positive},5,[#test.Even@1(4),@makeOdd]]
 --
 
 #

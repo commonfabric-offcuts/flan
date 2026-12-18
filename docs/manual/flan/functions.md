@@ -366,7 +366,7 @@ $ fvi --no-read --write-format=compact 'class Positive {
     if (!this.accepts(x)) {
       throw #core.problem.NotAccepted@1 {
         className: x.class.name,
-        guard: @Positive
+        guardName: @Positive
       }
     }
   }

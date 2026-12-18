@@ -637,10 +637,10 @@ export class ProblemCatalog {
         (f) => `Cannot use \`${f.operator}\` with ${value(f)}: it is not a`
           + ' class.'],
 
-      ['NotAccepted', 'guard?:symbol className:symbol span?:span',
+      ['NotAccepted', 'guardName?:symbol className:symbol span?:span',
         (f) => {
-          if (f.guard !== null) {
-            return `The value must be accepted by \`${f.guard}\`; got`
+          if (f.guardName !== null) {
+            return `The value must be accepted by \`${f.guardName}\`; got`
               + ` ${value(f)}.`;
           }
 

@@ -106,7 +106,7 @@ describe('argument guards', () => {
     `);
 
     expect(Fval1Stringifier.stringify(caught, Fval1Stringifier.COMPACT)).toBe(
-      '[#core.problem.NotAccepted@1{className:@String,guard:@Int},1]');
+      '[#core.problem.NotAccepted@1{className:@String,guardName:@Int},1]');
   });
 
   test('checks arguments in declaration order', () => {
@@ -189,7 +189,7 @@ describe('argument guards', () => {
           Int.assertAccepts(x)
           if (x <= 0) {
             throw #core.problem.NotAccepted@1 {
-              guard: @Positive,
+              guardName: @Positive,
               className: x.class.name
             }
           }
@@ -201,7 +201,7 @@ describe('argument guards', () => {
     `);
 
     expect(err.value.problem.tag.string).toBe('core.problem.NotAccepted@1');
-    expect(err.value.problem.payload.getElseNull('guard').string)
+    expect(err.value.problem.payload.getElseNull('guardName').string)
       .toBe('Positive');
 
     // A nested guarded function's `NotAccepted` passes through unchanged.

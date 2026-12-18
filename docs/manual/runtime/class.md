@@ -132,8 +132,8 @@ A class has what every object has, and:
   agree.
 * `.assertAccepts(item :: Any) :: void` -- Produces `void` if the class
   accepts the item, and is otherwise an error, ``The value must be accepted
-  by `<guard>`; got <value>.``, the problem
-  [`NotAccepted`](../flan/errors.md#notaccepted), with _guard_ the class's
+  by `<guardName>`; got <value>.``, the problem
+  [`NotAccepted`](../flan/errors.md#notaccepted), with _guardName_ the class's
   name.
 
 ```console
@@ -189,7 +189,7 @@ $ flan --eval '[[Int.accepts(1), Value.accepts(stdout), Any.accepts(stdout)], tr
   ],
   #core.problem.NotAccepted@1 {
     className: @String,
-    guard: @Int
+    guardName: @Int
   }
 ]
 ```

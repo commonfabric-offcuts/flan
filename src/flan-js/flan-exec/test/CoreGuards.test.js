@@ -136,7 +136,7 @@ describe('`core:guards` in Flan', () => {
 
     expect(result).toStrictEqual(new FabricArray([
       new FabricArray([
-        new FabricArray([new FabricSymbol('className'), new FabricSymbol('guard')]),
+        new FabricArray([new FabricSymbol('className'), new FabricSymbol('guardName')]),
         new FabricString('The value must be accepted by `Ok`; got a value of class `Boolean`.')
       ]),
       new FabricArray([
@@ -144,15 +144,15 @@ describe('`core:guards` in Flan', () => {
         new FabricString('The value must be accepted by the guard made at `app.flan@4+9`; got a value of class `Boolean`.')
       ]),
       new FabricArray([
-        new FabricArray([new FabricSymbol('className'), new FabricSymbol('guard')]),
+        new FabricArray([new FabricSymbol('className'), new FabricSymbol('guardName')]),
         new FabricString('The value must be accepted by `Ok`; got a value of class `Boolean`.')
       ]),
       new FabricArray([
-        new FabricArray([new FabricSymbol('className'), new FabricSymbol('guard')]),
+        new FabricArray([new FabricSymbol('className'), new FabricSymbol('guardName')]),
         new FabricString('The value must be accepted by `(union guard)`; got a value of class `Boolean`.')
       ]),
       new FabricArray([
-        new FabricArray([new FabricSymbol('className'), new FabricSymbol('guard')]),
+        new FabricArray([new FabricSymbol('className'), new FabricSymbol('guardName')]),
         new FabricString('The value must be accepted by `(exact guard)`; got a value of class `Boolean`.')
       ])
     ]));
@@ -197,7 +197,7 @@ describe('`core:guards` in Flan', () => {
         public accepts(x) => (x instanceof Int) && ((x % 2) == 0)
         public assertAccepts(x) {
           if (!this.accepts(x)) {
-            throw #core.problem.NotAccepted@1 { className: x.class.name, guard: @Even }
+            throw #core.problem.NotAccepted@1 { className: x.class.name, guardName: @Even }
           }
         }
       }

@@ -66,7 +66,7 @@ A guard's `.name` (and its `iota`'s name and [`NotAccepted`](../flan/errors.md#n
 errors) are chosen in order:
 
 1. `name:`, if given (`iota` takes that name; `NotAccepted` carries
-   `{ guard, className }`).
+   `{ guardName, className }`).
 2. `span:`, if given and it has a location (`path` or `start`), formatted in
    the without-text [location form](./errors.md) (`<path>@<start>+<length>`,
    `<path>@<start>`, `@<start>+<length>`, or `<path>`): `.name` and `iota.name`
@@ -76,12 +76,12 @@ errors) are chosen in order:
    valid and falls through to the next rule.
 3. For `from()` alone, the function's own name if `predicate` is a named
    `Function` (`iota` takes that name; `NotAccepted` carries
-   `{ guard, className }`).
+   `{ guardName, className }`).
 4. Otherwise, a neutral name by kind: `(exact guard)` (from `exact()` and
    single-value `oneOf()`), `(union guard)` (from `union()` and multi-value
    `oneOf()`), `(array guard)` (from `arrayOf()`), or `(predicate guard)` (from
    `from()` with an anonymous function or other callable). Its `iota` has no
-   name, and `NotAccepted` carries `{ guard, className }`.
+   name, and `NotAccepted` carries `{ guardName, className }`.
 
 Uniqueness of guard names is a guideline, not a guarantee: code that makes
 multiple guards at one site (such as a loop or a helper function) can pass
@@ -123,7 +123,7 @@ Besides [an object's](./object.md#methods), a `Guard` has:
 * `.assertAccepts(item :: Any) :: void` -- Produces `void` if this guard
   accepts `item`, and otherwise throws
   [`NotAccepted`](../flan/errors.md#notaccepted): ``The value must be accepted
-  by `<guard>`; got <value>.`` when named (or using a neutral kind name), or
+  by `<guardName>`; got <value>.`` when named (or using a neutral kind name), or
   ``The value must be accepted by the guard made at `<span>`; got <value>.``
   when identified by `span:`.
 
@@ -136,7 +136,7 @@ const sited = union(Int, exact(@none), span: { path: "app.flan", start: 4, lengt
 try { => named.assertAccepts("x") } catch (e) { => [e.problem, errors.messageOf(e)] }
 try { => sited.assertAccepts("x") } catch (e) { => [e.problem, errors.messageOf(e)] }'
 [true,true,true,true,false]
-[#core.problem.NotAccepted@1{className:@String,guard:@IntOrNone},"The value must be accepted by `IntOrNone`; got a value of class `String`."]
+[#core.problem.NotAccepted@1{className:@String,guardName:@IntOrNone},"The value must be accepted by `IntOrNone`; got a value of class `String`."]
 [#core.problem.NotAccepted@1{className:@String,span:{length:9,path:"app.flan",start:4}},"The value must be accepted by the guard made at `app.flan@4+9`; got a value of class `String`."]
 ```
 

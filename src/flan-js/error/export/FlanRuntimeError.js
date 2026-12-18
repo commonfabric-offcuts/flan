@@ -1573,7 +1573,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static notAccepted(guardName, className) {
     return FlanRuntimeError.ofProblem('NotAccepted',
-      { guard: guardName, className });
+      { guardName, className });
   }
 
   /**

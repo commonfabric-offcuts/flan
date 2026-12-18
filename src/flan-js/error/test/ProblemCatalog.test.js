@@ -21,7 +21,7 @@ describe('ProblemCatalog', () => {
       'The value must be accepted by the guard made at `app.flan@10+5`; '
       + 'got a value of class `String`.');
     expect(ProblemCatalog.messageOf('NotAccepted', {
-      guard: 'Pos', span: { path: 'p', start: 1 }, className: 'Int'
+      guardName: 'Pos', span: { path: 'p', start: 1 }, className: 'Int'
     })).toBe('The value must be accepted by `Pos`; got a value of class `Int`.');
     expect(ProblemCatalog.messageOf('NotAccepted', {
       span: {}, className: 'Int'
