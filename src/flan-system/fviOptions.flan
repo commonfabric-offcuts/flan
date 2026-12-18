@@ -62,5 +62,7 @@ const DESCRIPTION = {
 
 ---
 The description of `fvi`'s options, for `core:options`' `parse()`.
+
+* returns: The description, `DESCRIPTION`.
 ---
-export fn description() => DESCRIPTION
+export fn description() :: Record => DESCRIPTION

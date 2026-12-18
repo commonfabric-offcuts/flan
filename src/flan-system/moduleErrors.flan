@@ -5,12 +5,13 @@ exports `raise`.
 ---
 
 ---
-The path of a frame's span, or `""` for a span with none.
+The path of a frame's span.
 
 * args:
   * frame: The frame.
+* returns: The path, or `""` for a span with none.
 ---
-fn pathOf(frame) => frame[@span][@path] ?? ""
+fn pathOf(frame) :: String => frame[@span][@path] ?? ""
 
 ---
 A test of an array's elements, as `filter()` takes one, which keeps the
@@ -18,8 +19,9 @@ frames whose span's path is not the given one.
 
 * args:
   * path: The path.
+* returns: The test, a function of an index and a frame.
 ---
-fn notIn(path) => fn (-, frame) => (pathOf(frame) != path)
+fn notIn(path) :: Function => fn (-, frame) => (pathOf(frame) != path)
 
 ---
 Throws a problem, located at the call into the module which calls this: the
@@ -30,7 +32,7 @@ module, as a built-in function's error is located at its call.
 * args:
   * problem: The problem, a pickle.
 ---
-export fn raise(problem) {
+export fn raise(problem) :: void {
   // The first frame is the `new`, in this module; the first of another
   // module's is the call of this function, in the calling module.
   const frames  = new Error(problem).stack

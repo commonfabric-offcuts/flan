@@ -36,12 +36,14 @@ const NO_INPUT_HINT = " (there is no input with `--no-read`)"
 Where a span is in the program: by lines and columns of its text (see
 `core:errors`' `locationOf()`), a span with no path being the program's;
 or, for a span of another source than the program, where it is there, by
-code points. `void` for a span with neither a path nor a start.
+code points.
 
 * args:
   * span: The span: a record of a `string` `path` and `int`s `start` and
     `length`, any of which may be absent.
   * program: The program, as the module's doc comment describes it.
+* returns: The location, or `void` for a span with neither a path nor a
+  start.
 ---
 export fn programLocationOf(span, program) {
   const path = program[@path]
@@ -65,8 +67,9 @@ one.
   * source: The name of the input source of the value the program ran against
     (`stdin`, a file's path, or `--read-value #<n>`), or nothing with
     `--no-read`.
+* returns: The line, without its newline.
 ---
-export fn runErrorLine(error, program, ?source) {
+export fn runErrorLine(error, program, ?source) :: String {
   const head  = source? ? `${source}: ` : ""
   const stack = error.stack
   const where = (((error.problem.tag == NOT_WELL_FORMED)
@@ -79,15 +82,16 @@ export fn runErrorLine(error, program, ?source) {
 
 ---
 The text a line gives before its message for where a span is in the
-program (see `programLocationOf()`): the location and `: `, or nothing if
-the span is empty (a frame's which has no span, such as one in code which
-a desugaring made) or has no location.
+program (see `programLocationOf()`).
 
 * args:
   * span: The span.
   * program: The program, as the module's doc comment describes it.
+* returns: The location and `: `, or `""` if the span is empty (a frame's
+  which has no span, such as one in code which a desugaring made) or has no
+  location.
 ---
-fn spanWhere(span, program) {
+fn spanWhere(span, program) :: String {
   if (span.keys().length == 0) {
     return ""
   }
@@ -109,8 +113,9 @@ source's name; and any other's message after the source's name.
   * problem: The problem: a pickle, `core.problem.<name>@1`.
   * source: The name of the input source (`stdin`, a file's path, or
     `--read-value #<n>`).
+* returns: The line, without its newline.
 ---
-export fn inputErrorLine(problem, source) {
+export fn inputErrorLine(problem, source) :: String {
   const tag = problem.tag
 
   if (tag == NOT_WELL_FORMED) {
@@ -130,14 +135,14 @@ export fn inputErrorLine(problem, source) {
 The hint an unbound variable's message gives, just before its final
 period: with `--no-read`, for the name of the value read, that there is
 no input; else the hint the runtime gives for the name (how to import a
-name once bound in every program's global environment), if any.
+name once bound in every program's global environment).
 
 * args:
   * name: The variable's name.
   * item: The name the value read is bound under (`it`).
   * noRead: Whether there is no input (`--no-read`).
   * importHint: The runtime's hint for the name, possibly empty.
+* returns: The hint, or `""` for none.
 ---
-export fn unboundHintOf(name, item, noRead, importHint) {
-  return (noRead && (name == item)) ? NO_INPUT_HINT : importHint
-}
+export fn unboundHintOf(name, item, noRead, importHint) :: String => (
+  (noRead && (name == item)) ? NO_INPUT_HINT : importHint)

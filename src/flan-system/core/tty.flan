@@ -121,7 +121,7 @@ must be.
   * index: The argument's position, from `1`.
   * why: What is wrong with it, as a sentence.
 ---
-fn badPalette(facts, index, why) {
+fn badPalette(facts, index, why) :: void {
   raise(#core.problem.ArgNotWellFormed@1 {
     ...facts,
     expected: "a palette record",
@@ -131,13 +131,13 @@ fn badPalette(facts, index, why) {
 }
 
 ---
-Gives the value of a run of hex digits, or `-1` if a character of it is
-not one.
+Gives the value of a run of hex digits.
 
 * args:
   * digits: The digits, a string.
+* returns: The value, or `-1` if a character of the run is not a hex digit.
 ---
-fn hexValue(digits) {
+fn hexValue(digits) :: Int {
   let result = 0
   let at     = 0
 
@@ -157,12 +157,14 @@ fn hexValue(digits) {
 
 ---
 Gives the RGB components of an RGB value written as a color is (`#` and
-three or six hex digits), or an empty array if the text is not one.
+three or six hex digits).
 
 * args:
   * text: The text.
+* returns: The components, an array of three `int`s, or an empty array if
+  the text is not an RGB value.
 ---
-fn rgbOf(text) {
+fn rgbOf(text) :: Array {
   if (!text.startsWith("#")) {
     return []
   }
@@ -183,13 +185,13 @@ fn rgbOf(text) {
 
 ---
 Gives the index of an `xterm<N>` index written as a color is (`xterm`, and
-`0` through `255` in decimal with no leading zero), or `-1` if the text is
-not one.
+`0` through `255` in decimal with no leading zero).
 
 * args:
   * text: The text.
+* returns: The index, or `-1` if the text is not an `xterm<N>` index.
 ---
-fn xtermOf(text) {
+fn xtermOf(text) :: Int {
   if (!text.startsWithSeq("xterm")) {
     return -1
   }
@@ -220,14 +222,15 @@ fn xtermOf(text) {
 
 ---
 Gives the one color a string is, as a record of the parts a color is made
-from: `{ name }` for a standard color, `{ index }` for an `xterm<N>`
-index, or `{ rgb }` (an array of the three components) for an RGB value;
-or an empty record if the string is none of those.
+from.
 
 * args:
   * text: The string.
+* returns: `{ name }` for a standard color, `{ index }` for an `xterm<N>`
+  index, or `{ rgb }` (an array of the three components) for an RGB value;
+  or an empty record if the string is none of those.
 ---
-fn colorOf(text) {
+fn colorOf(text) :: Record {
   if (NAMES.locate(text)?) {
     return { name: text }
   }
@@ -245,15 +248,16 @@ fn colorOf(text) {
 
 ---
 Gives the parts of a color as a palette record gives it, one color or a
-record of the color per depth, as a record of any of `name`, `index`, and
-`rgb` (see `colorOf()`); or calls `fail` with what is wrong with it, as the
-end of the sentence after `Invalid color: `.
+record of the color per depth; or calls `fail` with what is wrong with it,
+as the end of the sentence after `Invalid color: `.
 
 * args:
   * value: The color.
   * fail: What to call with what is wrong with the color, which throws.
+* returns: The parts, a record of any of `name`, `index`, and `rgb` (see
+  `colorOf()`).
 ---
-fn partsOf(value, fail) {
+fn partsOf(value, fail) :: Record {
   if (value instanceof String) {
     const color = colorOf(value)
 
@@ -308,8 +312,9 @@ through `231`; and the gray ramp's, from `232` through `255`.
 
 * args:
   * index: The index.
+* returns: The components, an array of three `int`s.
 ---
-fn rgbOfIndex(index) {
+fn rgbOfIndex(index) :: Array {
   if (index < 16) {
     return STANDARD_RGB[index]
   } else if (index < 232) {
@@ -329,8 +334,9 @@ Gives the square of the distance between two colors' RGB components.
 * args:
   * a: One color's components.
   * b: The other's.
+* returns: The square of the distance.
 ---
-fn distance(a, b) {
+fn distance(a, b) :: Int {
   const dr = a[0] - b[0]
   const dg = a[1] - b[1]
   const db = a[2] - b[2]
@@ -347,8 +353,9 @@ components, the lowest index winning a tie.
   * rgb: The color's components.
   * first: The first index to consider.
   * last: The last.
+* returns: The index.
 ---
-fn nearest(rgb, first, last) {
+fn nearest(rgb, first, last) :: Int {
   let best     = first
   let bestDist = distance(rgb, rgbOfIndex(first))
   let at       = first + 1
@@ -376,8 +383,9 @@ color by color; a color of the cube wins a tie, its index being lower.
 
 * args:
   * rgb: The color's components.
+* returns: The index.
 ---
-fn nearestXterm(rgb) {
+fn nearestXterm(rgb) :: Int {
   const levels = rgb.map(fn (-, c) {
     let best     = 0
     let bestDist = (c - CUBE_LEVELS[0]) * (c - CUBE_LEVELS[0])
@@ -410,8 +418,9 @@ lower-case hex digits.
 
 * args:
   * rgb: The components.
+* returns: The RGB value, a string.
 ---
-fn rgbText(rgb) {
+fn rgbText(rgb) :: String {
   const hex = fn (c) => `${HEX[c / 16]}${HEX[c % 16]}`
 
   return `#${hex(rgb[0])}${hex(rgb[1])}${hex(rgb[2])}`
@@ -427,8 +436,10 @@ being its index at the `xterm256` depth.
 * args:
   * parts: The color's parts (see `partsOf()`).
   * depth: The depth.
+* returns: The color: a standard color's name, an `xterm<N>` index, or an
+  RGB value.
 ---
-fn atDepth(parts, depth) {
+fn atDepth(parts, depth) :: String {
   const hasName = parts[@name]?
   const name    = parts[@name] ?? ""
   const hasRgb  = parts[@rgb]?
@@ -464,7 +475,7 @@ record is one (likewise), and then that each key is a span kind or
   * index: The argument's position, from `1`.
   * palette: The value.
 ---
-fn checkPalette(facts, index, palette) {
+fn checkPalette(facts, index, palette) :: void {
   if (!(palette instanceof Record)) {
     raise(#core.problem.ArgWrongClass@1 {
       ...facts,
@@ -521,8 +532,9 @@ of each style record, replaced by the one color it is at a depth (see
 * args:
   * palette: The palette record.
   * depth: The depth: `@ansi16`, `@xterm256`, or `@rgb`.
+* returns: The palette record, with its colors resolved.
 ---
-export fn resolvePalette(palette, depth) {
+export fn resolvePalette(palette, depth) :: Record {
   checkPalette(RESOLVE_FACTS, 1, palette)
 
   if (!(depth instanceof Symbol)) {
@@ -562,8 +574,9 @@ result; and a name they leave out keeps the palette's entry.
 * args:
   * palette: The palette record.
   * overrides: The palette record laid over it.
+* returns: The palette record which results.
 ---
-export fn overlayPalette(palette, overrides) {
+export fn overlayPalette(palette, overrides) :: Record {
   checkPalette(OVERLAY_FACTS, 1, palette)
   checkPalette(OVERLAY_FACTS, 2, overrides)
 
