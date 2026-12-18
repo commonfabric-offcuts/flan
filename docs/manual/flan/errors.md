@@ -47,12 +47,11 @@ available to a program as data, apart from the message.
 A syntax error which a data format raises as a program runs (its `parse` or
 `read`, see [data formats](../runtime/data-formats.md)) is an
 [`Error`](./try-and-throw.md#errors-as-values-try-and-throw) a `catch` catches.
-Its
-problem is `core.problem.NotWellFormed@1 { format?, message, path?, line?,
-column? }`: `format` the format's name (`@fval1`, `@flanCode`, ...), `message`
-the text from the catalog below, and `path`, `line`, and `column` where in the
-text it is, as the message gives them (each absent where the message has no
-such part). Its message is the syntax error's, location and all, and it is
+Its problem is `core.problem.NotWellFormed@1 { formatName?, message, path?,
+line?, column? }`: `formatName` the format's name (`@fval1`, `@flanCode`,
+...), `message` the text from the catalog below, and `path`, `line`, and
+`column` where in the text it is, as the message gives them (each absent
+where the message has no such part). Its message is the syntax error's, location and all, and it is
 reported uncaught by that message alone, as it always was, not at a place in
 the program; its stack's first frame is the call which raised it.
 
@@ -60,7 +59,7 @@ the program; its stack's first frame is the call which raised it.
 $ flan --eval 'try { => dataFormats.fval1.parse("[") } catch (e) { => e.problem }'
 #core.problem.NotWellFormed@1 {
   column: 2,
-  format: @fval1,
+  formatName: @fval1,
   line: 1,
   message: "Expected a value.",
   path: "text"
@@ -1130,11 +1129,11 @@ Located at the right-hand side.
 
 #### AsWrongResult
 
-Problem: `core.problem.AsWrongResult@1 { method :: Symbol,
+Problem: `core.problem.AsWrongResult@1 { methodName :: Symbol,
 toClassName :: Symbol, className :: Symbol }`.
 
-* ``The method `<method>` converting to class `<toClassName>` produced a value
-  of class `<className>`.``
+* ``The method `<methodName>` converting to class `<toClassName>` produced a
+  value of class `<className>`.``
 
 A coercion whose converting method (a value's `op as`, a class's `op as from`)
 answered with a value not an instance of the target.
@@ -1151,7 +1150,7 @@ columns.
 
 #### BreakerFinished
 
-Problem: `core.problem.BreakerFinished@1 { breaker? :: Symbol }`.
+Problem: `core.problem.BreakerFinished@1 { breakerName? :: Symbol }`.
 
 * `Cannot return: its function call has finished.`
 * ``Cannot `break`: its loop has finished.``
@@ -1198,10 +1197,10 @@ method is `get length`.)
 
 #### ClassNotWritable
 
-Problem: `core.problem.ClassNotWritable@1 { format :: Symbol,
+Problem: `core.problem.ClassNotWritable@1 { formatName :: Symbol,
 className :: Symbol }`.
 
-* ``Cannot write a value of class `<className>` as <format>.``
+* ``Cannot write a value of class `<className>` as <formatName>.``
 
 Writing an [identity-bearing
 object](../runtime/README.md#identity-bearing-objects), which is not data.
@@ -1285,10 +1284,11 @@ Two command-line options given together which the description says conflict (see
 
 #### ComparedClassesDiffer
 
-Problem: `core.problem.ComparedClassesDiffer@1 { first :: Symbol,
-second :: Symbol }`.
+Problem: `core.problem.ComparedClassesDiffer@1 { firstClassName :: Symbol,
+secondClassName :: Symbol }`.
 
-* ``Cannot compare a value of class `<first>` with one of class `<second>`.``
+* ``Cannot compare a value of class `<firstClassName>` with one of class
+  `<secondClassName>`.``
 
 An [intra-type comparison](../runtime/comparison.md#the-intra-type-comparisons)
 (`==`, `!=`, `<`, `<=`, `>`, `>=`, or `<=>`, which call the intrinsics object's
@@ -1590,24 +1590,24 @@ name). Located at the call.
 #### MethodNotOverridable
 
 Problem: `core.problem.MethodNotOverridable@1 { className :: Symbol,
-name :: Symbol, superclass :: Symbol, static? :: Boolean }`.
+name :: Symbol, superclassName :: Symbol, static? :: Boolean }`.
 
-* ``Cannot override final method `<name>` of class `<superclass>` in class
+* ``Cannot override final method `<name>` of class `<superclassName>` in class
   `<className>`.``
-* ``Cannot override final static method `<name>` of class `<superclass>` in
+* ``Cannot override final static method `<name>` of class `<superclassName>` in
   class `<className>`.``
 
 A class which defines a method, or a static method (for which _static_ is
-`true`), that a class over it (_superclass_) declares
+`true`), that a class over it (_superclassName_) declares
 [`final`](./classes.md#final-methods): found as the class is made. Located at
 the class.
 
 #### MethodResult
 
-Problem: `core.problem.MethodResult@1 { method :: Symbol, expected :: String,
-actual :: String }`.
+Problem: `core.problem.MethodResult@1 { methodName :: Symbol,
+expected :: String, actual :: String }`.
 
-* ``The result of `.<method>()` must be <expected>; got <actual>.``
+* ``The result of `.<methodName>()` must be <expected>; got <actual>.``
 
 A result of a protocol method (such as a custom guard's `.accepts()` called by a
 built-in guard from [`core:guards`](../runtime/guards.md)), which is not what
@@ -1798,8 +1798,8 @@ method (one which is not an array, a string, or a `blob`).
 
 #### NotWellFormed
 
-Problem: `core.problem.NotWellFormed@1 { format? :: Symbol, message :: String,
-path? :: String, line? :: Int, column? :: Int }`.
+Problem: `core.problem.NotWellFormed@1 { formatName? :: Symbol,
+message :: String, path? :: String, line? :: Int, column? :: Int }`.
 
 * `<path>:<line>:<column>: <message>`
 * `<line>:<column>: <message>`
@@ -1811,24 +1811,25 @@ errors](#syntax-errors).
 
 #### ObjectLacksMethod
 
-Problem: `core.problem.ObjectLacksMethod@1 { form :: Symbol, object? :: Symbol,
-name? :: Symbol }`.
+Problem: `core.problem.ObjectLacksMethod@1 { form :: Symbol,
+objectName? :: Symbol, name? :: Symbol }`.
 
-* ``Cannot get `.<name>` of `<object>`: it has no such getter.``
-* ``Cannot call `.<name>()` on `<object>`: it has no such method.``
-* ``Cannot index `<object>`: it has no method `op []`.``
-* ``Cannot call `<object>`: it has no method `op ()`.``
-* ``Cannot slice `<object>`: it has no method `<name>`.``
+* ``Cannot get `.<name>` of `<objectName>`: it has no such getter.``
+* ``Cannot call `.<name>()` on `<objectName>`: it has no such method.``
+* ``Cannot index `<objectName>`: it has no method `op []`.``
+* ``Cannot call `<objectName>`: it has no method `op ()`.``
+* ``Cannot slice `<objectName>`: it has no method `<name>`.``
 * ``Cannot call `.<name>()` on an object which has no such method.``
 
 When the receiver is an [`object`](../runtime/object.md), a method it lacks is
 reported of the object, by its name, and not of its type, since which methods an
-object has is a matter of the object: `` Cannot get `.<name>` of `<object>`: it
-has no such getter. ``, `` Cannot call `.<name>()` on `<object>`: it has no such
-method. ``, `` Cannot index `<object>`: it has no method `op []`. ``, and ``
-Cannot call `<object>`: it has no method `op ()`. `` (a call of an object which
-is not a function). An object with no name is not named: `` Cannot call an
-object which has no method `op ()`. ``, and likewise for the others.
+object has is a matter of the object: `` Cannot get `.<name>` of `<objectName>`:
+it has no such getter. ``, `` Cannot call `.<name>()` on `<objectName>`: it has
+no such method. ``, `` Cannot index `<objectName>`: it has no method `op []`.
+``, and `` Cannot call `<objectName>`: it has no method `op ()`. `` (a call of
+an object which is not a function). An object with no name is not named: ``
+Cannot call an object which has no method `op ()`. ``, and likewise for the
+others.
 
 #### ObjectNotReady
 
@@ -1851,10 +1852,11 @@ It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 #### OperandClassesDiffer
 
-Problem: `core.problem.OperandClassesDiffer@1 { verb :: String, first :: Symbol,
-second :: Symbol }`.
+Problem: `core.problem.OperandClassesDiffer@1 { verb :: String,
+firstClassName :: Symbol, secondClassName :: Symbol }`.
 
-* ``Cannot <verb> a value of class `<first>` and one of class `<second>`.``
+* ``Cannot <verb> a value of class `<firstClassName>` and one of class
+  `<secondClassName>`.``
 
 An [arithmetic operator](./operators.md#arithmetic-operators) (`+`, `-`, `*`,
 `/`, `%`, or `**`, which call the intrinsics object's methods of those names
@@ -1893,10 +1895,10 @@ An option which is a count, given an `int` less than 0.
 #### OptionNotForFormat
 
 Problem: `core.problem.OptionNotForFormat@1 { subject :: Symbol, key :: Symbol,
-format :: Symbol }`.
+formatName :: Symbol }`.
 
-* ``Cannot use the print option `<key>` with the format `<format>`.``
-* ``Cannot use the keyword argument `<key>` with the format `<format>`.``
+* ``Cannot use the print option `<key>` with the format `<formatName>`.``
+* ``Cannot use the keyword argument `<key>` with the format `<formatName>`.``
 
 An option which the format in use does not take.
 
@@ -1998,10 +2000,10 @@ A print layout name which names none.
 
 #### QuantUnitNotWritable
 
-Problem: `core.problem.QuantUnitNotWritable@1 { format :: Symbol, unit :: Symbol
-}`.
+Problem: `core.problem.QuantUnitNotWritable@1 { formatName :: Symbol,
+unit :: Symbol }`.
 
-* ``Cannot write the quant unit `<unit>` as <format>.``
+* ``Cannot write the quant unit `<unit>` as <formatName>.``
 
 Writing a `quant` whose unit the format cannot write (see [FVAL1 encoding
 errors](#fval1-encoding-errors)).
@@ -2063,10 +2065,11 @@ A slice whose start is less than `0`. Located at the start.
 
 #### StreamClosed
 
-Problem: `core.problem.StreamClosed@1 { object? :: Symbol, kind :: Symbol }`.
+Problem: `core.problem.StreamClosed@1 { objectName? :: Symbol, kind :: Symbol
+}`.
 
-* ``Cannot read from `<object>`: it is closed.``
-* ``Cannot write to `<object>`: it is closed.``
+* ``Cannot read from `<objectName>`: it is closed.``
+* ``Cannot write to `<objectName>`: it is closed.``
 * `Cannot read from an input stream: it is closed.`
 
 A read of an input stream, or a print or write to an output stream, which is
@@ -2076,14 +2079,15 @@ streams](../runtime/streams.md#input-streams)). Located at the method call.
 
 #### StreamReadFailed
 
-Problem: `core.problem.StreamReadFailed@1 { object? :: Symbol, why :: String }`.
+Problem: `core.problem.StreamReadFailed@1 { objectName? :: Symbol, why :: String
+}`.
 
-* ``Cannot read from `<object>`: <why>.``
+* ``Cannot read from `<objectName>`: <why>.``
 * `Cannot read from an input stream: <why>.`
 
 A read from an [input stream](../runtime/streams.md#input-streams) which failed
-in the host. _object_ is the stream's name, absent for one with none; _why_ is
-the host's error code.
+in the host. _objectName_ is the stream's name, absent for one with none; _why_
+is the host's error code.
 
 #### SuperLacksMethod
 
@@ -2110,10 +2114,10 @@ that long is a syntax error with the same text.
 
 #### TagNotWritable
 
-Problem: `core.problem.TagNotWritable@1 { format :: Symbol, kind :: Symbol,
+Problem: `core.problem.TagNotWritable@1 { formatName :: Symbol, kind :: Symbol,
 tag :: Symbol }`.
 
-* ``Cannot write the <kind> tag `<tag>` as <format>.``
+* ``Cannot write the <kind> tag `<tag>` as <formatName>.``
 
 Writing a pickle or a hash whose tag the format cannot write: _kind_ is `pickle`
 or `hash` (see [FVAL1 encoding errors](#fval1-encoding-errors) and [FVJ1
@@ -2502,15 +2506,20 @@ writes it as a call in Flan does, `` `."get length"()` ``. A value the problem
 is about is described by the name of its class, `className`; what was wanted
 instead is `expected` (a list of class names, where classes were wanted), and
 a phrase saying what was given instead, where the message reads one, is
-`actual`. A conversion's target, being neither, is `toClassName`. A data
-format is named by its name as a `symbol` (`format: @fval1`), a pickle's or a
-hash's tag and a `quant`'s unit are `symbol`s, and a host's error code is a
-`string` (`why`), its wording the host's. The problems
-about one argument of a call share their first fields, `{ callee, name, index,
-... }`: `callee` is `@method` for a method call and `@function` for a call of
-a built-in function (whose messages word the call as `` `<name>()` `` rather
-than `` `.<name>()` ``), `name` is the method's or function's name, and
-`index` the argument's position, counting from 1.
+`actual`. A conversion's target, being neither, is `toClassName`. A field
+which holds the name of something a program has as a value is named for that
+thing with `Name` after it, as `className` is: `superclassName`,
+`methodName`, `objectName` (an object's, a stream's included),
+`breakerName`, `firstClassName` and `secondClassName` (two values' classes,
+in order), and a data format's, `formatName` (`formatName: @fval1`). A
+field for something which exists only as a name is named for the thing
+itself: a pickle's or a hash's `tag`, a `quant`'s `unit`, a `key`, a hash
+`algorithm`. A host's error code is a `string` (`why`), its wording the
+host's. The problems about one argument of a call share their first fields,
+`{ callee, name, index, ... }`: `callee` is `@method` for a method call and
+`@function` for a call of a built-in function (whose messages word the call
+as `` `<name>()` `` rather than `` `.<name>()` ``), `name` is the method's or
+function's name, and `index` the argument's position, counting from 1.
 
 ### Errors which end the run
 
@@ -2598,19 +2607,19 @@ form](../formats/debug.md) writes all of them. The message has a location only
 when it comes from a method call, such as a data format's `write`:
 
 * `` Cannot write the pickle tag `<tag>` as FVAL1. `` -- A pickle's tag. Its
-  problem is `core.problem.TagNotWritable@1 { format :: Symbol, kind :: Symbol,
-  tag :: Symbol }`, with `format: @fval1` and `kind: @pickle`.
+  problem is `core.problem.TagNotWritable@1 { formatName :: Symbol, kind ::
+  Symbol, tag :: Symbol }`, with `formatName: @fval1` and `kind: @pickle`.
 * `` Cannot write the hash tag `<tag>` as FVAL1. `` -- A hash's algorithm tag.
-  Its problem is `core.problem.TagNotWritable@1 { format :: Symbol, kind ::
-  Symbol, tag :: Symbol }`, with `format: @fval1` and `kind: @hash`.
+  Its problem is `core.problem.TagNotWritable@1 { formatName :: Symbol, kind ::
+  Symbol, tag :: Symbol }`, with `formatName: @fval1` and `kind: @hash`.
 * `` Cannot write the quant unit `<unit>` as FVAL1. `` -- A `quant`'s unit. Its
-  problem is `core.problem.QuantUnitNotWritable@1 { format :: Symbol, unit ::
-  Symbol }`, with `format: @fval1`.
+  problem is `core.problem.QuantUnitNotWritable@1 { formatName :: Symbol,
+  unit :: Symbol }`, with `formatName: @fval1`.
 * `` Cannot write a value of class `<class>` as FVAL1. `` -- An
   [identity-bearing object](../runtime/README.md#identity-bearing-objects),
   which is not data: _class_ is `Iota` or the class of an object. Its problem
-  is `core.problem.ClassNotWritable@1 { format :: Symbol, className :: Symbol }`,
-  with `format: @fval1`.
+  is `core.problem.ClassNotWritable@1 { formatName :: Symbol, className ::
+  Symbol }`, with `formatName: @fval1`.
 
 ### FVJ1 encoding errors
 
@@ -2622,12 +2631,12 @@ message has a location only when it comes from a method call:
   [type tag syntax](../data-model/README.md#tags), as for FVAL1 above. The names
   of FVJ1's own forms (`hole`, `object`, `quote`), having no version, are errors
   this way, and so are the [runtime library](../runtime)'s values. Its problem
-  is `core.problem.TagNotWritable@1 { format :: Symbol, kind :: Symbol, tag ::
-  Symbol }`, with `format: @fvj1` and `kind: @pickle`.
+  is `core.problem.TagNotWritable@1 { formatName :: Symbol, kind :: Symbol,
+  tag :: Symbol }`, with `formatName: @fvj1` and `kind: @pickle`.
 * `` Cannot write a value of class `<class>` as FVJ1. `` -- An
   [identity-bearing object](../runtime/README.md#identity-bearing-objects), as
-  for FVAL1 above. Its problem is `core.problem.ClassNotWritable@1 { format ::
-  Symbol, className :: Symbol }`, with `format: @fvj1`.
+  for FVAL1 above. Its problem is `core.problem.ClassNotWritable@1 {
+  formatName :: Symbol, className :: Symbol }`, with `formatName: @fvj1`.
 * ``Cannot write a pickle tagged `<tag>` as FVJ1: the tag conflicts with
   an FVJ1 standard type.`` -- The tag is one of
   the standard types that stand for another type here (`BigInt@1`,
@@ -2651,8 +2660,8 @@ message has a location only when it comes from a method call:
   Symbol }`.
 * `` Cannot write the hash tag `<tag>` as FVJ1. `` -- A hash's algorithm tag
   outside the [tag syntax](../data-model/README.md#tags), as for FVAL1 above.
-  Its problem is `core.problem.TagNotWritable@1 { format :: Symbol, kind ::
-  Symbol, tag :: Symbol }`, with `format: @fvj1` and `kind: @hash`.
+  Its problem is `core.problem.TagNotWritable@1 { formatName :: Symbol, kind ::
+  Symbol, tag :: Symbol }`, with `formatName: @fvj1` and `kind: @hash`.
 * `` Cannot write a `quant` with the unit `<unit>` as FVJ1: FVJ1 has a form only
   for `epochNsec`, `epochDay`, `durationNsec`, and `durationDay`. `` -- A
   `quant` whose unit is not one of the standard quant units.
@@ -2698,8 +2707,8 @@ has a location only when it comes from a method call:
   have no JSON form: `Int` (JSON has only floats), `Undefined`, `Symbol`,
   `Blob`, `Hash`, `Pickle` (the [runtime library](../runtime)'s values
   included), `Iota`, and the classes of objects. Its problem is
-  `core.problem.ClassNotWritable@1 { format :: Symbol, className :: Symbol }`,
-  with `format: @json`.
+  `core.problem.ClassNotWritable@1 { formatName :: Symbol, className ::
+  Symbol }`, with `formatName: @json`.
 * `` Cannot write the float `<text>` as JSON. `` -- The float is `nan`,
   `infinity`, or `-infinity`, which JSON has no number for.
   Its problem is `core.problem.JsonFloatNotWritable@1 { text :: String }`,

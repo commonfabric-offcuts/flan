@@ -81,7 +81,7 @@ export class AstWalk {
     switch (node.kind) {
       case 'block': {
         const inner = plus(() => [
-          ...((node.breaker === null) ? [] : [node.breaker]),
+          ...((node.breakerName === null) ? [] : [node.breakerName]),
           ...node.vars.map((/** @type {*} */ v) => v.name),
           ...node.funcs.map((/** @type {*} */ f) => f.name)]);
 

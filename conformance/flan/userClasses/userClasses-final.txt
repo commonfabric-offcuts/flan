@@ -58,7 +58,7 @@ $ flan --eval 'class A { final public m() => 1 }; => try { => (class extends A {
 #core.problem.MethodNotOverridable@1 {
   className: @"(anonymous)",
   name: @m,
-  superclass: @A
+  superclassName: @A
 }
 --
 
@@ -103,7 +103,7 @@ small.flan:
 unused class A { final public m() => 1; static final public s() => 2 }
 --
 
-$ flan --debug-ast small.flan | grep -c -E 'finalMethods|staticFinalMethods'
+$ flan --debug-ast small.flan | grep -c -E 'finalMethodNames|staticFinalMethodNames'
 2
 --
 
@@ -126,7 +126,7 @@ fval1: #core.flan.ast.Program@1 {
         instanceMethods: [
           #core.flan.ast.Function@1 { name: @m, args: [], expr: #core.flan.ast.Literal@1 { value: 1 } }
         ],
-        finalMethods: [ @m ]
+        finalMethodNames: [ @m ]
       },
       #core.flan.ast.Class@1 {
         name: @B,
@@ -170,7 +170,7 @@ fval1: #core.flan.ast.Program@1 {
           args: [],
           expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
         },
-        finalMethods: [ @m ]
+        finalMethodNames: [ @m ]
       }
     ],
     statements: []
@@ -181,6 +181,6 @@ fval1: #core.flan.ast.Program@1 {
 $ flan badFinal.fval1
 --
 stderr:
-badFinal.fval1: At `body.funcs[0].finalMethods[0]`: Expected a non-empty `array` of `symbol`s, each the name of one of the class's methods of that side, no name twice (or no such field); got a value of class `Symbol`.
+badFinal.fval1: At `body.funcs[0].finalMethodNames[0]`: Expected a non-empty `array` of `symbol`s, each the name of one of the class's methods of that side, no name twice (or no such field); got a value of class `Symbol`.
 --
 exit 1

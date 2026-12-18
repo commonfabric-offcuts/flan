@@ -3,7 +3,7 @@ Flan AST types: `BlockAst`
 
 ```ts
 type BlockAst = #core.flan.ast.Block@1 {
-  breaker? :: Symbol, vars? :: [...VarDefAst],
+  breakerName? :: Symbol, vars? :: [...VarDefAst],
   funcs? :: [...(FunctionAst | ClassAst)],
   statements :: [...(ExpressionAst | VarSetAst)], result? :: ExpressionAst,
   resultOpt? :: true
@@ -29,16 +29,17 @@ A block may have a **breaker**, as a
 [<code>block <i>name</i> { ... }</code>](../blocks.md#named-blocks-and-break)
 does: then evaluating it first makes a new breaker (an
 [identity-bearing object](../../runtime/breaker.md), so it takes the next
-`iota` sequence number), bound under the `breaker` name in the block's
+`iota` sequence number), bound under the `breakerName` in the block's
 scope (its definitions, its statements, and its result). If the breaker's
 method `break` is called while the block is being evaluated, the block
 produces at once what that call gives it, a value or `void`; otherwise it
 produces what it otherwise would. A runtime error in the block is not
 caught. A block with no breaker makes none.
 
-* `breaker`: the name the block's breaker is bound to, any name. Not present if
-  the block has no breaker. The syntax binds it under the name <code>break
-  <i>name</i></code>; the node itself binds whatever name it holds.
+* `breakerName`: the name the block's breaker is bound to, any name. Not
+  present if the block has no breaker. The syntax binds it under the name
+  <code>break <i>name</i></code>; the node itself binds whatever name it
+  holds.
 * `vars`: the declarations, in order. Not present if there are none.
 * `funcs`: the function and class statements, in order, each with a `name`.
   Not present if there are none. No name is bound twice among the `VarDef`s,

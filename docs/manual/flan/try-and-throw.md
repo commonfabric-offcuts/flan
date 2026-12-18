@@ -139,10 +139,11 @@ and coercion, and templates, such as division by zero
 (`core.problem.DivisionByZero@1 {}`) and operands of different types; and
 the errors of options, streams and files, the data formats' writing, and
 hashing, such as a value JSON cannot write
-(`core.problem.ClassNotWritable@1 { format, className }`); and a syntax error which
-a call raises as the program runs, as a data format's `parse` or `read` does
-(`core.problem.NotWellFormed@1 { format?, message, path?, line?, column? }`)
-(the [errors catalog](./errors.md#runtime-errors) names each one's problem).
+(`core.problem.ClassNotWritable@1 { formatName, className }`); and a syntax
+error which a call raises as the program runs, as a data format's `parse` or
+`read` does (`core.problem.NotWellFormed@1 { formatName?, message, path?,
+line?, column? }`) (the [errors catalog](./errors.md#runtime-errors) names
+each one's problem).
 The errors past the implementation's limits, and the use of an object
 before it is ready, pass through every `try`, by design (above), and so do a program's own syntax errors, which arise before
 it runs.

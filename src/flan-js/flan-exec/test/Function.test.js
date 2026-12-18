@@ -435,7 +435,7 @@ describe('Function', () => {
           expect(fn).toBeInstanceOf(Function);
           return /** @type {Block} */ (
             /** @type {import('@this/flan-ast').Function} */ (fn).expr
-          ).breaker;
+          ).breakerName;
         };
 
         expect(breakerOf('fn () { 1 }')).toBeNull();

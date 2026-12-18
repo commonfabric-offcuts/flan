@@ -270,7 +270,7 @@ program of, as a maker of [vats](./vats.md) needs:
   [writing its own results](./vats.md#top-level-programs); or
   `@expression`, a program whose body is one expression (text of
   statements is an error).
-* `item? :: Symbol`: for `@topLevel` only (with another form, it is an
+* `itemName? :: Symbol`: for `@topLevel` only (with another form, it is an
   error), the name the value a top-level program runs against is bound
   under (as `fvi` binds `it`). Without it, the program runs against no
   value.
@@ -306,7 +306,7 @@ errors](../flan/errors.md#syntax-errors)):
 $ flan --eval 'import { json } from core:dataFormats; try { => json.parse("[1,", path: "settings") } catch (e) { => e.problem }'
 #core.problem.NotWellFormed@1 {
   column: 4,
-  format: @json,
+  formatName: @json,
   line: 1,
   message: "Expected a value.",
   path: "settings"

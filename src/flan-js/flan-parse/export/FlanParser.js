@@ -109,8 +109,8 @@ export class FlanParser {
    *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The file path or other designation of the
    *   source, for error locations; `null` if it has none.
-   * @param {?string} [item] The name the value the program runs against is
-   *   bound to, or `null` (the default) if it runs against none.
+   * @param {?string} [itemName] The name the value the program runs
+   *   against is bound to, or `null` (the default) if it runs against none.
    * @param {ReadonlyArray<Import>} [prelude] Imports the program has without
    *   writing them, after the universal prelude's (see {@link
    *   #preludeOf}) and before its own: a command-line program's prelude,
@@ -121,7 +121,7 @@ export class FlanParser {
    * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
    *   valid top-level program.
    */
-  static parseTopLevelProgram(source, path = null, item = null,
+  static parseTopLevelProgram(source, path = null, itemName = null,
       prelude = [], options = {}) {
     const parser     = FlanParser.#parserOf(source, path, options);
     const whole      = FlanParser.#preludeOf(prelude);
@@ -129,7 +129,7 @@ export class FlanParser {
     const imports    = [];
     const statements = [];
 
-    parser.openImports((item === null) ? [] : [item], whole);
+    parser.openImports((itemName === null) ? [] : [itemName], whole);
     parser.skipToStatement();
 
     for (;;) {
@@ -152,14 +152,14 @@ export class FlanParser {
     const span     = FlanParser.#spanCovering([...imports, ...statements]);
     const bodySpan = FlanParser.#spanCovering(statements);
     let   body     = parser.topLevelProgramOf(
-      /** @type {*} */ (statements), bodySpan, item);
+      /** @type {*} */ (statements), bodySpan, itemName);
 
     if (FlanParser.#usesExit(body, [...whole, ...imports])) {
       // The top-level form's prelude: `exit`, the vat's own exit breaker,
       // for a program which uses the name without binding it.
       body = parser.topLevelProgramOf(
         /** @type {*} */ ([FlanParser.#EXIT_DECLARATION, ...statements]),
-        bodySpan, item);
+        bodySpan, itemName);
     }
 
     return FlanParser.#rooted(parser,

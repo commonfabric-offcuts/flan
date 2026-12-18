@@ -107,7 +107,7 @@ export class ClassRefs {
    */
   static hasInitPhase(expr, memberNames, isStatic) {
     return (expr.kind === 'block')
-      && (expr.breaker === null)
+      && (expr.breakerName === null)
       && (expr.vars.length === 0)
       && (expr.funcs.length === 0)
       && (isStatic || (expr.result !== null))

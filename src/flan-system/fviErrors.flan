@@ -62,12 +62,12 @@ one.
 * args:
   * error: The error, an `Error`.
   * program: The program, as the module's doc comment describes it.
-  * source: The name of the input source of the value the program ran against
-    (`stdin`, a file's path, or `--read-value #<n>`), or nothing with
+  * sourceName: The name of the input source of the value the program ran
+    against (`stdin`, a file's path, or `--read-value #<n>`), or nothing with
     `--no-read`.
 ---
-export fn runErrorLine(error, program, ?source) {
-  const head  = source? ? `${source}: ` : ""
+export fn runErrorLine(error, program, ?sourceName) {
+  const head  = sourceName? ? `${sourceName}: ` : ""
   const stack = error.stack
   const where = (((error.problem.tag == NOT_WELL_FORMED)
       || (stack.length == 0) || !stack[0][@span]?)
@@ -107,23 +107,24 @@ source's name; and any other's message after the source's name.
 
 * args:
   * problem: The problem: a pickle, `core.problem.<name>@1`.
-  * source: The name of the input source (`stdin`, a file's path, or
+  * sourceName: The name of the input source (`stdin`, a file's path, or
     `--read-value #<n>`).
 ---
-export fn inputErrorLine(problem, source) {
+export fn inputErrorLine(problem, sourceName) {
   const tag = problem.tag
 
   if (tag == NOT_WELL_FORMED) {
     return messageOf(problem)
   } else if (tag == FILE_OPEN_FAILED) {
-    return `fvi: ${source}: ${messageOf(problem)}`
+    return `fvi: ${sourceName}: ${messageOf(problem)}`
   } else if (tag == STREAM_READ_FAILED) {
-    const why = problem.payload[@why]
+    const why     = problem.payload[@why]
+    const message = messageOf(#core.problem.ReadFailed@1({ why: why }))
 
-    return `${source}: ${messageOf(#core.problem.ReadFailed@1({ why: why }))}`
+    return `${sourceName}: ${message}`
   }
 
-  return `${source}: ${messageOf(problem)}`
+  return `${sourceName}: ${messageOf(problem)}`
 }
 
 ---
@@ -134,10 +135,10 @@ name once bound in every program's global environment), if any.
 
 * args:
   * name: The variable's name.
-  * item: The name the value read is bound under (`it`).
+  * itemName: The name the value read is bound under (`it`).
   * noRead: Whether there is no input (`--no-read`).
   * importHint: The runtime's hint for the name, possibly empty.
 ---
-export fn unboundHintOf(name, item, noRead, importHint) {
-  return (noRead && (name == item)) ? NO_INPUT_HINT : importHint
+export fn unboundHintOf(name, itemName, noRead, importHint) {
+  return (noRead && (name == itemName)) ? NO_INPUT_HINT : importHint
 }

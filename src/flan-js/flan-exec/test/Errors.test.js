@@ -226,8 +226,9 @@ describe('evaluation', () => {
 
     expect(result.tag.string).toBe('core.problem.NotWellFormed@1');
     expect([...payload.keys()])
-      .toEqual(['column', 'format', 'line', 'message', 'path']);
-    expect(payload.getElseNull('format')).toEqual(new FabricSymbol('fval1'));
+      .toEqual(['column', 'formatName', 'line', 'message', 'path']);
+    expect(payload.getElseNull('formatName'))
+      .toEqual(new FabricSymbol('fval1'));
     expect(payload.getElseNull('line').value).toBe(2n);
     expect(payload.getElseNull('column').value).toBe(1n);
     expect(payload.getElseNull('path').value).toBe('text');

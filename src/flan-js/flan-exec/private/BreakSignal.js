@@ -56,7 +56,7 @@ export class BreakSignal {
    * @returns {object} The target.
    */
   static newTarget(name) {
-    return Object.freeze({ breaker: name });
+    return Object.freeze({ breakerName: name });
   }
 
   static {

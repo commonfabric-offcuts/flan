@@ -273,11 +273,11 @@ export class ProblemDocs {
           + 'breaker](../runtime/breaker.md#the-exit-breaker)\'s, `exit`, '
           + '``Cannot exit: the program has finished.``',
         forms: [
-          { breaker: 'break return' },
-          { breaker: 'break break' },
-          { breaker: 'break continue' },
-          { breaker: 'exit' },
-          { breaker: null }
+          { breakerName: 'break return' },
+          { breakerName: 'break break' },
+          { breakerName: 'break continue' },
+          { breakerName: 'exit' },
+          { breakerName: null }
         ]
       }],
 
@@ -619,7 +619,7 @@ export class ProblemDocs {
       ['MethodNotOverridable', {
         doc:
           'A class which defines a method, or a static method (for which '
-          + '_static_ is `true`), that a class over it (_superclass_) '
+          + '_static_ is `true`), that a class over it (_superclassName_) '
           + 'declares [`final`](./classes.md#final-methods): found as the '
           + 'class is made. Located at the class.',
         forms: [{}, { static: true }]
@@ -796,20 +796,20 @@ export class ProblemDocs {
           'When the receiver is an [`object`](../runtime/object.md), a '
           + 'method it lacks is reported of the object, by its name, and not '
           + 'of its type, since which methods an object has is a matter of the '
-          + 'object: `` Cannot get `.<name>` of `<object>`: it has no such '
-          + 'getter. ``, `` Cannot call `.<name>()` on `<object>`: it has no '
-          + 'such method. ``, `` Cannot index `<object>`: it has no method `op '
-          + '[]`. ``, and `` Cannot call `<object>`: it has no method `op ()`. '
-          + '`` (a call of an object which is not a function). An object with '
-          + 'no name is not named: `` Cannot call an object which has no '
-          + 'method `op ()`. ``, and likewise for the others.',
+          + 'object: `` Cannot get `.<name>` of `<objectName>`: it has no '
+          + 'such getter. ``, `` Cannot call `.<name>()` on `<objectName>`: it '
+          + 'has no such method. ``, `` Cannot index `<objectName>`: it has no '
+          + 'method `op []`. ``, and `` Cannot call `<objectName>`: it has no '
+          + 'method `op ()`. `` (a call of an object which is not a function). '
+          + 'An object with no name is not named: `` Cannot call an object '
+          + 'which has no method `op ()`. ``, and likewise for the others.',
         forms: [
           { form: 'getter' },
           { form: 'method' },
           { form: 'bracket' },
           { form: 'call' },
           { form: 'slice' },
-          { form: 'method', object: null }
+          { form: 'method', objectName: null }
         ]
       }],
 
@@ -994,7 +994,7 @@ export class ProblemDocs {
         forms: [
           { kind: 'input' },
           { kind: 'output' },
-          { kind: 'input', object: null }
+          { kind: 'input', objectName: null }
         ]
       }],
 
@@ -1002,9 +1002,9 @@ export class ProblemDocs {
         doc:
           'A read from an [input '
           + 'stream](../runtime/streams.md#input-streams) which failed in the '
-          + 'host. _object_ is the stream\'s name, absent for one with none; '
-          + '_why_ is the host\'s error code.',
-        forms: [{}, { object: null }]
+          + 'host. _objectName_ is the stream\'s name, absent for one with '
+          + 'none; _why_ is the host\'s error code.',
+        forms: [{}, { objectName: null }]
       }],
 
       ['SuperLacksMethod', {
