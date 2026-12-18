@@ -228,10 +228,9 @@ $ fvi --write-format=compact '{ ...it, a: delete }; { a: 3, ...it }' <<<'{ a: 1,
 
 ## Methods
 
-These are the methods of the [class](../runtime/class.md) `Record`, which
-every value of type `record` is of; `Record` is under `Value`. Besides the
-[universal methods](README.md#universal-methods), under which a record's
-`.type` is `@record`, a record has these.
+These are the methods of the [class](../runtime/class.md) `Record`, which every
+value of type `record` is of; `Record` is under `Value`. Besides the [universal
+methods](README.md#universal-methods), a record has these.
 
 Properties are always accessed with bracket syntax (`["key"]`), not dot
 syntax (not `.key`). The dot syntax is reserved for the methods of the type,

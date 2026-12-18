@@ -30,8 +30,7 @@ Flan adds nothing to the FVAL1 syntax of `null`.
 
 `null` is of the [class](../runtime/class.md) `Null`, which is under `Value`.
 
-`null` has only the [universal methods](README.md#universal-methods),
-under which its `.type` is `@null`.
+`null` has only the [universal methods](README.md#universal-methods).
 
 ## References
 

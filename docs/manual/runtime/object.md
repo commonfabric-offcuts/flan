@@ -20,23 +20,24 @@ the file system opens.
 An object is an
 [identity-bearing object](./README.md#identity-bearing-objects): it is
 [equal](../data-model/README.md#equality) only to itself, and in particular
-not to its `iota`. `.type` yields `@object`, for every object.
+not to its `iota`.
 
-Two objects are [ordered](../data-model/README.md#order) as their `iota`s
-are, which is by sequence number.
+Objects are [ordered](../data-model/README.md#order) after every other
+value, and among themselves by class: in the order of their classes' names,
+then, for classes of one name, of their classes' sequence numbers, and
+then, for two of one class, of their own (their `iota`s').
 
 The [intra-type comparisons](../data-model/README.md#the-intra-type-comparisons)
 compare two objects the same way, whatever their classes: an object is of
 type `object` whatever its class.
 
-Every object is of a **class**, as every value is, and an object's class is
-not its type: a [function](./function.md) and a [stream](./streams.md) are
-both of type `object`, and `.type` does not tell them apart;
-[`.class`](#methods) does. A class is itself an object (see
-[classes](./class.md)). The classes of objects, and only they, are under
-`Object`, so <code><i>x</i> instanceof Object</code> holds of every object
-and of nothing else (not of an `iota`: `Iota` is beside `Object`). They are
-these, each by name in [`core:base`](./imports.md#core):
+Every object is of a **class**, as every value is: a
+[function](./function.md) and a [stream](./streams.md) are both of type
+`object`, and [`.class`](#methods) tells them apart. A class is itself an
+object (see [classes](./class.md)). The classes of objects, and only they,
+are under `Object`, so <code><i>x</i> instanceof Object</code> holds of
+every object and of nothing else (not of an `iota`: `Iota` is beside
+`Object`). They are these, each by name in [`core:base`](./imports.md#core):
 
 * `Function` -- A [function](./function.md).
 * `Guard` -- A built-in [guard](./guards.md).

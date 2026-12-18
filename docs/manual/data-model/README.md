@@ -27,8 +27,9 @@ Contents:
 
 ## Values
 
-* Every value has exactly one type, one of those listed below, and the
-  getter call `.type` names it.
+* Every value has exactly one type, one of those listed below, and is of
+  its type's [class](../runtime/class.md) (`Int` for an `int`), which the
+  getter call `.class` yields.
 * A value is a tree. An `array`, a `record`, a `pickle`, or a `message`
   contains other values, which may contain values in turn; nothing contains
   itself.
@@ -106,11 +107,13 @@ order is total: if one value is before a second and that is before a third,
 the first is before the third; and two values are equal exactly when neither
 is before the other.
 
-Two values of different types are in the order of the names of their types,
-whatever the values. The names in order: `array`, `blob`, `boolean`, `float`,
-`hash`, `int`, `iota`, `message`, `null`, `object`, `pickle`, `quant`,
-`record`, `string`, `symbol`, `undefined`. So every `float` is before every `int`, and
-every string before every symbol.
+Two values of different types are in the order of the names of their
+[classes](../runtime/class.md), whatever the values: `Array`, `Blob`,
+`Boolean`, `Float`, `Hash`, `Int`, `Iota`, `Message`, `Null`, `Pickle`,
+`Quant`, `Record`, `String`, `Symbol`, `Undefined`; and every
+[object](../runtime/object.md) is after all of them. So every `float` is
+before every `int`, every string before every symbol, and every object
+after `undefined`.
 
 Two values of one type are in the order the type defines:
 
@@ -146,14 +149,18 @@ Two values of one type are in the order the type defines:
 
 A value's parts are compared by this same definition, each with the part at
 its position in the other value: two parts of different types are in the
-order of their types' names, and for two of one type, the answer is that of
-the first one's own method [`op :<=>:`](#universal-methods), given the
+order of their types, as above, and for two of one type, the answer is that
+of the first one's own method [`op :<=>:`](#universal-methods), given the
 second.
 
 The types of the [runtime library](../runtime/README.md) which are not data
-are in the order of their sequence numbers: an
-[`iota`](../runtime/iota.md) by its own, and an
-[`object`](../runtime/object.md) by its `iota`'s.
+are ordered by identity. Two [`iota`](../runtime/iota.md)s are in the order
+of their sequence numbers. Two [objects](../runtime/object.md), whatever
+their classes, are in the order of the names of their classes; two of
+classes of one name, in the order of their classes' sequence numbers (a
+class's name is not unique: two classes of one name may be made in
+different scopes, or by one class statement evaluated twice); and two of
+one class, in the order of their own sequence numbers, their `iota`s'.
 
 The limit on nesting which [equality](#equality) has applies to the order
 too: values nested more than 512 levels are a runtime error to compare, if
@@ -192,7 +199,8 @@ arrays of different lengths, two records of different keys, and two
 pickles of different tags are compared, not an error: `[1, 2]` is not
 equal to `[1, 2, 3]`, and is before it. Two
 [`object`](../runtime/object.md)s are of one type whatever their classes,
-and are compared by identity and sequence number.
+and are compared by identity, and ordered by class and sequence number, as
+[the order](#order) has them.
 
 The two types compared their own way:
 
@@ -632,24 +640,10 @@ itself. Written with no start (`[..end]`), a slice starts at `0`.
 
 ### Universal methods
 
-Every type has these nine. The methods `op ==` and `op <=>` of an array, a
+Every type has these eight. The methods `op ==` and `op <=>` of an array, a
 record, a pickle, or a message compare each pair of parts as the methods
 `op :==:` and `op :<=>:` do; those of a `quant` compare its value by the
 value's own method of the same name.
-
-#### `.type`
-
-```
-.type :: Symbol
-```
-
-The method `get type`: the name of the value's type, as a [`symbol`](symbol.md),
-one of `@array`, `@blob`, `@boolean`, `@float`, `@hash`, `@pickle`, `@int`,
-`@message`, `@null`, `@quant`, `@record`, `@string`, `@symbol`, or `@undefined`;
-or, for the [runtime](../runtime/README.md)'s values beyond the data model,
-`@iota` for an [`iota`](../runtime/iota.md) and `@object` for an
-[object](../runtime/object.md). `.type.string` gets the name as a string. The
-type of a pickle is `@pickle` and not its tag.
 
 #### `.class`
 
@@ -660,8 +654,7 @@ type of a pickle is `@pickle` and not its tag.
 The method `get class`: the value's [class](../runtime/class.md), which says
 what it does, as its methods: for a value of a data type, its type's class
 (`Int` for an `int`, and so on; `Pickle` for every pickle, whatever its tag),
-and for an `iota`, `Iota`. A value's class and its type answer different
-questions: `.type` is what the value is as data, and `.class` what it does.
+and for an `iota`, `Iota`.
 
 #### `.objectReady`
 

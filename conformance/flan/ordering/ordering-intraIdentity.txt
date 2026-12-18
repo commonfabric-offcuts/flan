@@ -1,7 +1,8 @@
 #
 # Intra-type order for `iota`s and objects: an `iota` by its sequence number,
-# and an object as its `iota` is, whatever the two objects' classes. Each
-# line is one pair, as
+# and objects, whatever their classes, as the order of all values has them:
+# by their classes' names, then their classes' sequence numbers, then their
+# own. Each line is one pair, as
 # `[a < b, a <= b, a > b, a >= b, a <=> b, b <=> a]`.
 #
 # Style departure: lines of the program files run past 80 columns: each is a
@@ -72,4 +73,13 @@ $ fvi --no-read --write-format=compact 'stdout."op <=>"(stdin)'
 
 $ fvi --no-read --write-format=compact '[stdout.class.name, stdin.class.name, stdout :<=>: stdin, stdout :==: stdin]'
 [@OutputStream,@InputStream,@">",false]
+--
+
+#
+# By class name first: a function a program makes, of the class `Function`,
+# is before `stdin`, of `InputStream`, though it is made after it.
+#
+
+$ fvi --no-read --write-format=compact 'const f = fn () => 1; [f < stdin, f <=> stdin, f.iota > stdin.iota]'
+[true,@"<",true]
 --

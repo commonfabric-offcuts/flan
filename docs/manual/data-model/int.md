@@ -104,8 +104,7 @@ $ flan --eval '[1.class.name, -42.class.name]'
 
 These are the methods of the [class](../runtime/class.md) `Int`, which every
 value of type `int` is of; `Int` is under `Value`. Besides the [universal
-methods](README.md#universal-methods), under which its `.type` is `@int`, an
-`int` has these.
+methods](README.md#universal-methods), an `int` has these.
 
 The operators' methods are what the [arithmetic
 operators](../flan/operators.md#arithmetic-operators), the [bitwise

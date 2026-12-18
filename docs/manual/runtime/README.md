@@ -67,7 +67,7 @@ the `core.` namespace, which is reserved by convention for the system rather
 than applications (see [the `core.`
 namespace](../data-model/pickle.md#the-core-namespace)), and whose payload is
 a record of what it describes. It is a pickle so that it
-needs no type of its own: `.type` is `@pickle`, and `.tag` and `.payload`
+needs no type of its own: its class is `Pickle`, and `.tag` and `.payload`
 work as for any pickle. Each page here also names shortcut getters for the
 payload's fields.
 
@@ -199,7 +199,7 @@ $ flan --eval '[intrinsics.iota().sequence < intrinsics.iota().sequence, stdout.
 
 An identity-bearing object is a value like any other in most respects: it
 can be an array element, a record value, a pickle's payload, or an
-argument, `.type` yields its type's symbol, and it takes `.hash()`. It
+argument, `.class` yields its class, and it takes `.hash()`. It
 differs where data is required:
 
 * It cannot be written as [FVAL1](../formats/fval1/README.md),

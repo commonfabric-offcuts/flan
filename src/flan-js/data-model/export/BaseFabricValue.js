@@ -39,8 +39,7 @@ import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
  *   with `_prot_variadic()`: the method `op ()` (the member
  *   `['_model_op ()']()`, which a call calls), since how many a call takes is
  *   a matter of the value called, and the intrinsics object's `array`. This
- *   base class
- *   defines only `['_model_get type']()`, `['_model_get class']()`,
+ *   base class defines only `['_model_get class']()`,
  *   `['_model_get objectReady']()`, `_model_hash()`,
  *   `['_model_op :==:']()`, `['_model_op :<=>:']()`, `['_model_op ==']()`,
  *   `['_model_op <=>']()`, and `['_model_op as']()`, the methods every value
@@ -55,8 +54,8 @@ import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
  *
  * Every instance is frozen, and every subclass has a static `TYPE_NAME` and
  * registers itself with this class (via `_prot_register()`) in its static
- * block, so that the values of `get type` can be constructed without this
- * module having to import any subclass.
+ * block, so that this module can make the values its methods yield (a
+ * `boolean`, a `symbol`, a `string`) without having to import any subclass.
  */
 export class BaseFabricValue {
   /**
@@ -229,9 +228,11 @@ export class BaseFabricValue {
    * "how are these two values ordered," which the intrinsics object's methods
    * `infix :<=>:`, `infix :<:`, `infix :<=:`, `infix :>:`, and `infix :>=:`
    * call, and which every type whose order involves other values calls for
-   * each pair of them: values of different types are in the order of their
-   * type names, and for two of one type, the answer is that of this value's
-   * method `op :<=>:`, given the other.
+   * each pair of them. Of two values of different types, an object is after
+   * the other, and two values neither of which is an object are in the order
+   * of their classes' names. For two of one type, the answer is that of this
+   * value's method `op :<=>:`, given the other (which, for two objects, is
+   * by class first: see `FabricObject`).
    *
    * So, like equality, the order of a value with parts is its method's
    * doing, which is each part's method's doing in turn: a recursion, one
@@ -254,8 +255,15 @@ export class BaseFabricValue {
     const otherName = other.typeName;
 
     if (otherName !== typeName) {
-      // Type names are ASCII, so this is their order by code point.
-      return (typeName < otherName) ? -1 : 1;
+      if (typeName === 'object') {
+        return 1;
+      } else if (otherName === 'object') {
+        return -1;
+      }
+
+      // The names of the classes of values which are not objects are ASCII,
+      // so this is their order by code point.
+      return (this.className < other.className) ? -1 : 1;
     }
 
     // Every type's method yields one of the three symbols.
@@ -279,8 +287,7 @@ export class BaseFabricValue {
    * numbers are by this rule. So the rule differs from the inter-type rule
    * only at the top: a `float` inside an array, a record, or a pickle is
    * compared as the inter-type rule compares it. (Objects of different
-   * classes are of one type, and compare as the inter-type rule has it; that
-   * may change if types and classes are ever unified.)
+   * classes are of one type, and compare as the inter-type rule has it.)
    *
    * The method counts containers and is limited as {@link #equals} is, in
    * the same count.
@@ -370,14 +377,6 @@ export class BaseFabricValue {
    */
   ['_model_get objectReady']() {
     return BaseFabricValue.#booleanValueFor(this.objectReady);
-  }
-
-  /**
-   * @returns {BaseFabricValue} The model method `get type`: this value's
-   * type name, as a `FabricValue` of type `symbol` (`@int`), one per type.
-   */
-  ['_model_get type']() {
-    return BaseFabricValue.#typeValueFor(this.typeName);
   }
 
   /**
@@ -861,12 +860,6 @@ export class BaseFabricValue {
   static #orderValues = null;
 
   /**
-   * @type {Map<string, BaseFabricValue>} Cache of `type` values (symbols), by
-   * type name.
-   */
-  static #typeValues = new Map();
-
-  /**
    * @returns {Array<string>} The names of the registered hash algorithms, in
    *   registration order. Empty until `registerHashAlgorithm()` is called,
    *   which `Flan.init()` does for Flan's `fid1`.
@@ -1248,26 +1241,6 @@ export class BaseFabricValue {
     }
 
     return BaseFabricValue.#orderValues;
-  }
-
-  /**
-   * Gets the `type` value (a `FabricValue` of type `symbol`) for a type name,
-   * constructing and caching it on first use, so that each type has one.
-   *
-   * @param {string} typeName The type name.
-   * @returns {BaseFabricValue} The corresponding `type` value.
-   */
-  static #typeValueFor(typeName) {
-    let result = BaseFabricValue.#typeValues.get(typeName);
-
-    if (result === undefined) {
-      const FabricSymbol = BaseFabricValue.classForTypeName('symbol');
-
-      result = new FabricSymbol(typeName);
-      BaseFabricValue.#typeValues.set(typeName, result);
-    }
-
-    return result;
   }
 
   static {

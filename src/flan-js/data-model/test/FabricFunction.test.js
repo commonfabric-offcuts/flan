@@ -1,6 +1,4 @@
-import {
-  FabricFunction, FabricInt, FabricIota, FabricSymbol
-} from '@this/data-model';
+import { FabricFunction, FabricInt, FabricIota } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
 const ONE = new FabricInt(1n);
@@ -26,7 +24,6 @@ describe('FabricFunction', () => {
     expect(func['_model_get iota']()).toBe(iota);
     expect(new FabricFunction(new FabricIota(3n), 0, () => ONE).name)
       .toBeNull();
-    expect(func['_model_get type']().equals(new FabricSymbol('object'))).toBe(true);
     expect(Object.isFrozen(func)).toBe(true);
   });
 

@@ -56,7 +56,7 @@ describe('BaseFabricValue', () => {
     expect(() => BaseFabricValue.classForTypeName('florp')).toThrow(FlanArgError);
   });
 
-  test('every value has the model method `get type` and a `typeName`', () => {
+  test('every value has the model method `get class` and a `typeName`', () => {
     const items = sample().items();
 
     while (items.next()) {
@@ -65,16 +65,11 @@ describe('BaseFabricValue', () => {
       expect(value).toBeInstanceOf(BaseFabricValue);
       expect(value)
         .toBeInstanceOf(BaseFabricValue.classForTypeName(value.typeName));
-      expect(value['_model_get type']()).toBeInstanceOf(FabricSymbol);
-      expect(value['_model_get type']().string).toBe(value.typeName);
+      expect(value['_model_get class']()).toBeInstanceOf(FabricClass);
+      expect(value['_model_get class']().classNameString)
+        .toBe(value.className);
       expect(Object.isFrozen(value)).toBe(true);
     }
-  });
-
-  test('the values of `get type` are shared', () => {
-    expect(int(1)['_model_get type']()).toBe(int(2)['_model_get type']());
-    expect(int(1)['_model_get type']()['_model_get type']()).toBe(sym('x')['_model_get type']());
-    expect(int(1)['_model_get type']()).not.toBe(str('x')['_model_get type']());
   });
 
   test('`displayWidth` on a string counts cells, not code points', () => {
@@ -135,7 +130,7 @@ describe('BaseFabricValue', () => {
         }
       }
 
-      expect(names.has('type')).toBe(true);
+      expect(names.has('class')).toBe(true);
       for (const name of names) {
         const result = prepare(`value.${name}`).evaluate(env(value));
         const called =
@@ -168,9 +163,9 @@ describe('BaseFabricValue', () => {
       .filter((n) => n.startsWith('_model_'))
       .sort();
     expect(modelNames).toStrictEqual([
-      '_model_get class', '_model_get objectReady', '_model_get type',
-      '_model_hash', '_model_op :<=>:', '_model_op :==:', '_model_op <=>',
-      '_model_op ==', '_model_op as'
+      '_model_get class', '_model_get objectReady', '_model_hash',
+      '_model_op :<=>:', '_model_op :==:', '_model_op <=>', '_model_op ==',
+      '_model_op as'
     ]);
   });
 

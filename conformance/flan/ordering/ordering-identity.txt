@@ -1,6 +1,8 @@
 #
-# The order of identity-bearing objects: an `iota` by its sequence number,
-# and an object by its `iota`'s.
+# The order of identity-bearing objects: an `iota` by its sequence number;
+# and every object after every other value, objects among themselves by
+# their classes' names, then by their classes' sequence numbers, and then by
+# their own (their `iota`s').
 #
 # Style departure: lines of the program files run past 80 columns: each is a
 # row of a table of cases, one row to a line of output.
@@ -31,9 +33,12 @@ $ fvi --no-read --write-format=compact --load-from=iotas.flan
 --
 
 #
-# The built-in objects count down from -2, so each is before the ones
-# numbered above it, and before every `iota` a program makes. An `iota` and
-# an object are of two types, so every `iota` is before every object.
+# The built-in objects count down from -2, so each one's `iota` is before
+# those numbered above it, and before every `iota` a program makes. The
+# objects themselves are in the order of their classes' names (`stdin`'s
+# `InputStream`, `intrinsics`'s `Intrinsics`, the streams' `OutputStream`),
+# and two of one class in the order of their numbers. Every `iota` is before
+# every object.
 #
 
 builtIns.flan:
@@ -50,4 +55,50 @@ $ fvi --no-read --write-format=compact --load-from=builtIns.flan
 [true,true,true]
 [false,false,true,true,false]
 [true,false,true,false]
+--
+
+#
+# Objects of different classes are in the order of their classes' names,
+# whatever their sequence numbers: a function a program makes (of the class
+# `Function`) is before the built-in objects `stdin` (`InputStream`) and
+# `intrinsics` (`Intrinsics`), and a class (of its metaclass, `metaclass
+# OutputStream`) after `stdout` (`OutputStream`). Every object is after
+# `undefined`, which is after every other value but an object.
+#
+
+classes.flan:
+const f = fn () => 1
+[intrinsics."infix :<:"(f, stdin), intrinsics."infix :<:"(stdin, intrinsics), intrinsics."infix :<:"(intrinsics, stdout), intrinsics."infix :<:"(stdout, stdout.class), intrinsics."infix :<:"(stdin.iota, f.iota)]
+[intrinsics."infix :<:"(undefined, f), intrinsics."infix :<:"(undefined, stdin), intrinsics."infix :>:"(stdin, intrinsics.iota()), intrinsics."infix :<:"(f, undefined)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=classes.flan
+[true,true,true,true,true]
+[true,true,true,false]
+--
+
+#
+# Classes' names are not unique: a class expression evaluated twice makes two
+# classes of one name. Objects of classes of one name are in the order of
+# their classes' sequence numbers, and objects of one class in the order of
+# their own: an object of `Early`, the first `Point`, is before one of
+# `Late`, the second, though the second's object was made first.
+#
+
+sameName.flan:
+fn make() => class Point {}
+const Early = make()
+const Late = make()
+const late1 = new Late()
+const early = new Early()
+const late2 = new Late()
+[Early.name, Late.name, Early == Late]
+[intrinsics."infix :<:"(early, late1), intrinsics."infix :<:"(late1, late2), intrinsics."infix :<:"(early, late2), intrinsics."infix :>:"(late1.iota, early.iota)]
+[intrinsics."infix :<=>:"(late2, early), intrinsics."infix :<=>:"(late1, late2), intrinsics."infix :<=>:"(early, early)]
+--
+
+$ fvi --no-read --write-format=compact --load-from=sameName.flan
+[@Point,@Point,false]
+[true,true,true,false]
+[@">",@"<",@"=="]
 --

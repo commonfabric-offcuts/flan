@@ -6,7 +6,7 @@ Two of the type tags that the Common Fabric
 name kinds of value that have no type of their own in this data model:
 `KeyPair@1` and `Unavailable@1`. These are the **standard pickle tags**. A
 value under one of them is a [`pickle`](pickle.md) like any other: its
-`.type` is `@pickle`, its parts are its `.tag` and its `.payload`, FVAL1
+class is `Pickle`, its parts are its `.tag` and its `.payload`, FVAL1
 reads and writes it as it does every pickle, and it is equal to a pickle
 with the same tag and an equal payload, and to nothing else. Flan gives such
 a pickle no methods of its own: `it.payload[@reason]` is the reason

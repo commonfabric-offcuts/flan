@@ -21,7 +21,7 @@ describe('FabricQuant', () => {
     expect(q.value).toBe(value);
     expect(q['_model_get unit']()).toBe(unit);
     expect(q['_model_get value']()).toBe(value);
-    expect(q['_model_get type']().string).toBe('quant');
+    expect(q.className).toBe('Quant');
     expect(Object.isFrozen(q)).toBe(true);
   });
 

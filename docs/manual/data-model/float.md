@@ -163,8 +163,7 @@ $ flan --eval '[1.5.class.name, -0.0.class.name]'
 
 These are the methods of the [class](../runtime/class.md) `Float`, which every
 value of type `float` is of; `Float` is under `Value`. Besides the [universal
-methods](README.md#universal-methods), under which its `.type` is `@float`, a
-`float` has these.
+methods](README.md#universal-methods), a `float` has these.
 
 The operators' methods are what the [arithmetic
 operators](../flan/operators.md#arithmetic-operators) and the [prefix

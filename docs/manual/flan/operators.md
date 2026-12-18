@@ -153,9 +153,10 @@ The inter-type operators:
   and `@">"` if `a` is after `b`.
 
 The two operands may be any two values, of one type or of two. Values of
-different types are not equal, and are ordered by the names of their types:
-`1 :==: 1.0` is `false`, and `1.0 :<: 1` is `true`, `float` being before `int`.
-The comparisons' page says the rest of what they do.
+different types are not equal, and are ordered by the names of their
+classes, with objects after all the rest: `1 :==: 1.0` is `false`, and
+`1.0 :<: 1` is `true`, `Float` being before `Int`. The comparisons' page
+says the rest of what they do.
 
 The intra-type operators:
 
@@ -591,9 +592,8 @@ side. A forwarded value's own side is likewise its object's `op as`, by a
 cross-vat call.
 
 An answer which is not an instance of `C` is a runtime error, as is a `C`
-which is neither a class nor a forwarder. A `symbol` (`x as @float`, the
-form `as` took before every value had a class) is a runtime error which names the class to write
-instead (``Cannot use `as` with the symbol `@float`: write `as Float`.``). A
+which is neither a class nor a forwarder (``The target of an `as` must be a
+class; got a value of class `Symbol`.``, for `x as @float`). A
 side which has a conversion but cannot make it for this value says why, in
 its own error. The built-in conversions are between `int` and `float`, both
 exact: a `float` converts to an `int` only if it is finite and integral

@@ -49,8 +49,7 @@ describe('FabricOutputStream', () => {
     expect(stream.name).toBe('out');
     expect(stream.iota).toBe(iota);
     expect(stream['_model_get iota']()).toBe(iota);
-    expect(stream['_model_get type']().equals(new FabricSymbol('object')))
-      .toBe(true);
+    expect(stream.className).toBe('OutputStream');
     expect(stream['_model_get name']).toBeUndefined();
     expect(Object.isFrozen(stream)).toBe(true);
     expect(BaseFabricValue.classForTypeName('object')).toBe(FabricObject);
