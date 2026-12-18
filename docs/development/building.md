@@ -1142,12 +1142,12 @@ scripts/dev-tidy-conformance [--check] [--only=<i>text</i>]
 </pre>
 
 Puts each case's files where the suite's placement rule has them, in the case
-directory beside the case file or inline in it; `conformance/README.md` states
-the rule. So a new case can be written with all its files inline, and then
-tidied. Where the rule leaves a choice, in a case whose files are each a single
-line, the script keeps them inline, and moves them there from a case directory.
-It leaves the generated cases under `conformance/labs/` alone. A second run
-changes nothing.
+directory beside the case file or inline in it; `conformance/README.md` ("Where
+a case's files go") states the rule. So a new case can be written with all its
+files inline, and then tidied. Where the rule leaves a choice, in a case whose
+files are each a single line, the script keeps them inline, and moves them there
+from a case directory. It leaves the generated cases under `conformance/labs/`
+alone. A second run changes nothing.
 
 A file that moves keeps its name and its exact bytes. In the case file, only
 the moved sections and the blank lines next to them change: comments stay where
@@ -1594,12 +1594,11 @@ build to compare against, and `--tree` the build under test, by default
 The corpus has three sources, and an item with the same format and text as
 one before it counts once:
 
-* The conformance suite's values: every file section of every case file that
-  holds values. A section named `.fval`, `.fvj1`, `.json`, or `.jsonc` is
-  read in that format; any other section (a `values` section, decoded as the
-  harness decodes it, or a `.txt` or `.flan` one) is read in each format a
-  command of its case file reads it in, on stdin or by `--read-from`, with its
-  `--read-format`. The suite is this tree's `conformance/`, or the one
+* The conformance suite's values: every file of every case that holds values.
+  One named `.fval`, `.fvj1`, `.json`, or `.jsonc` is read in that format; any
+  other (a `values` section, decoded as the harness decodes it, or a `.txt` or
+  `.flan` file) is read in each format a command of its case reads it in, on
+  stdin or by `--read-from`, with its `--read-format`. The suite is this tree's `conformance/`, or the one
   `--corpus-from` names (`none` for none): after a syntax change, the suite of
   the tree before the change holds what the baseline reads. A case file that
   does not parse, and a `values` section that this tree's library does not

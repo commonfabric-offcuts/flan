@@ -6,8 +6,9 @@
 #     scripts/dev-tidy-conformance [--check] [--only=<text>]
 #
 # Moves files between each hand-written case file under `conformance/` and the
-# case directory beside it, as "Placement" in `conformance/README.md` says,
-# with `src/tester/conformance/tidy-cases.js`, against a fresh `--js` build.
+# case directory beside it, as "Where a case's files go" in
+# `conformance/README.md` says, with `src/tester/conformance/tidy-cases.js`,
+# against a fresh `--js` build.
 # Each case keeps the same files, byte for byte, and the same commands and
 # expectations. If any case has a problem, reports it and changes nothing.
 # Review the result with `git diff`. A second run changes nothing.

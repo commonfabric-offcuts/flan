@@ -115,6 +115,7 @@ describe('planAll()', () => {
       ${'a tab'}               | ${['[', '\t1', ']', '--']}
       ${'trailing whitespace'} | ${['[ ', '1]', '--']}
       ${'a control character'} | ${['[', '\x01', ']', '--']}
+      ${'a byte-order mark'}   | ${['\ufeff[', ']', '--']}
     `('leaves a text with $what inline', ({ section }) => {
       const fragile = ['fragile.fval:', ...section];
       const alone   = planFor(text(...fragile, '', '$ x', '--'));
@@ -296,6 +297,17 @@ describe('planAll()', () => {
 
       expect(plan.problem).toBeNull();
       expect(plan.moves).toBe(false);
+    });
+
+    test('reports a file outside which is not valid UTF-8', () => {
+      const plans = CaseTidier.planAll([
+        { path: PATH, text: text('$ x', '--') },
+        { path: 'a/a-1/f.fval', text: null }
+      ], values);
+
+      expect(plans).toHaveLength(1);
+      expect(plans[0].problem).toContain('a/a-1/f.fval');
+      expect(plans[0].moves).toBe(false);
     });
 
     test('reports a malformed case, and still plans for the others', () => {
