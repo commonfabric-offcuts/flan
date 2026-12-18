@@ -322,13 +322,13 @@ export class FlanRuntimeError extends FlanError {
    *
    * @param {string} verb What the operation does, as a verb: `add`,
    *   `subtract`, `multiply`, `divide`, `take the remainder of`, and so on.
-   * @param {string} first The name of the first value's class.
-   * @param {string} second The name of the second value's class.
+   * @param {string} firstClassName The name of the first value's class.
+   * @param {string} secondClassName The name of the second value's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static cannotCombineClasses(verb, first, second) {
+  static cannotCombineClasses(verb, firstClassName, secondClassName) {
     return FlanRuntimeError.ofProblem('OperandClassesDiffer',
-      { verb, first, second });
+      { verb, firstClassName, secondClassName });
   }
 
   /**
@@ -579,7 +579,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static coercionWrongResult(methodName, toClassName, className) {
     return FlanRuntimeError.ofProblem('AsWrongResult',
-      { method: methodName, toClassName, className });
+      { methodName, toClassName, className });
   }
 
   /**
@@ -636,13 +636,13 @@ export class FlanRuntimeError extends FlanError {
   /**
    * An intra-type comparison of values of two classes.
    *
-   * @param {string} first The name of the first value's class.
-   * @param {string} second The name of the second value's class.
+   * @param {string} firstClassName The name of the first value's class.
+   * @param {string} secondClassName The name of the second value's class.
    * @returns {FlanRuntimeError} The error.
    */
-  static cannotCompareClasses(first, second) {
+  static cannotCompareClasses(firstClassName, secondClassName) {
     return FlanRuntimeError.ofProblem('ComparedClassesDiffer',
-      { first, second });
+      { firstClassName, secondClassName });
   }
 
   /**
@@ -805,7 +805,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static fvj1TagNotEncodable(tag) {
     return FlanRuntimeError.ofProblem('TagNotWritable',
-      { format: 'fvj1', kind: 'pickle', tag });
+      { formatName: 'fvj1', kind: 'pickle', tag });
   }
 
   /**
@@ -818,7 +818,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static fvj1HashTagNotEncodable(tag) {
     return FlanRuntimeError.ofProblem('TagNotWritable',
-      { format: 'fvj1', kind: 'hash', tag });
+      { formatName: 'fvj1', kind: 'hash', tag });
   }
 
   /**
@@ -831,7 +831,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static fval1HashTagNotWritable(tag) {
     return FlanRuntimeError.ofProblem('TagNotWritable',
-      { format: 'fval1', kind: 'hash', tag });
+      { formatName: 'fval1', kind: 'hash', tag });
   }
 
   /**
@@ -844,7 +844,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static fval1QuantUnitNotWritable(unit) {
     return FlanRuntimeError.ofProblem('QuantUnitNotWritable',
-      { format: 'fval1', unit });
+      { formatName: 'fval1', unit });
   }
 
   /**
@@ -858,7 +858,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static fval1PickleTagNotWritable(tag) {
     return FlanRuntimeError.ofProblem('TagNotWritable',
-      { format: 'fval1', kind: 'pickle', tag });
+      { formatName: 'fval1', kind: 'pickle', tag });
   }
 
   /**
@@ -869,7 +869,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static fval1CannotWriteClass(className) {
     return FlanRuntimeError.ofProblem('ClassNotWritable',
-      { format: 'fval1', className });
+      { formatName: 'fval1', className });
   }
 
   /**
@@ -880,7 +880,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static fvj1CannotWriteClass(className) {
     return FlanRuntimeError.ofProblem('ClassNotWritable',
-      { format: 'fvj1', className });
+      { formatName: 'fvj1', className });
   }
 
   /**
@@ -907,7 +907,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static jsonCannotWriteClass(className) {
     return FlanRuntimeError.ofProblem('ClassNotWritable',
-      { format: 'json', className });
+      { formatName: 'json', className });
   }
 
   /**
@@ -1109,7 +1109,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static inputReadFailed(objectName, problem) {
     return FlanRuntimeError.ofProblem('StreamReadFailed',
-      { object: objectName, why: problem });
+      { objectName, why: problem });
   }
 
   /**
@@ -1123,7 +1123,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static streamClosed(objectName, input) {
     return FlanRuntimeError.ofProblem('StreamClosed',
-      { object: objectName, kind: input ? 'input' : 'output' });
+      { objectName, kind: input ? 'input' : 'output' });
   }
 
   /**
@@ -1156,14 +1156,14 @@ export class FlanRuntimeError extends FlanError {
    * not take.
    *
    * @param {string} key The option's key.
-   * @param {string} format The format's name.
+   * @param {string} formatName The format's name.
    * @param {string} subject What the options are of (see
    *   {@link FlanRuntimeError.optionClass}).
    * @returns {FlanRuntimeError} The error.
    */
-  static optionNotForFormat(key, format, subject) {
+  static optionNotForFormat(key, formatName, subject) {
     return FlanRuntimeError.ofProblem('OptionNotForFormat',
-      { subject, key, format });
+      { subject, key, formatName });
   }
 
   /**
@@ -1346,12 +1346,12 @@ export class FlanRuntimeError extends FlanError {
    * form made it), `exit` (a vat's exit breaker) the program, and any other
    * breaker its `block` (which a named `break` ends).
    *
-   * @param {?string} [name] The name the breaker is bound to (e.g. `break
-   *   return`), or `null` (the default) if unknown.
+   * @param {?string} [breakerName] The name the breaker is bound to (e.g.
+   *   `break return`), or `null` (the default) if unknown.
    * @returns {FlanRuntimeError} The error.
    */
-  static breakerFinished(name = null) {
-    return FlanRuntimeError.ofProblem('BreakerFinished', { breaker: name });
+  static breakerFinished(breakerName = null) {
+    return FlanRuntimeError.ofProblem('BreakerFinished', { breakerName });
   }
 
   /**
@@ -1413,16 +1413,16 @@ export class FlanRuntimeError extends FlanError {
    * A result of a protocol method (such as a custom guard's `.accepts()`)
    * which is not what the protocol requires.
    *
-   * @param {string} name The method's bare name, without the dot.
+   * @param {string} methodName The method's bare name, without the dot.
    * @param {string} expected What the result must be, in words with their
    *   article, such as ``a `Boolean` ``.
    * @param {string} got What it was instead, in words, such as `` `void` ``
    *   or ``a value of class `Int` ``.
    * @returns {FlanRuntimeError} The error.
    */
-  static methodResult(name, expected, got) {
+  static methodResult(methodName, expected, got) {
     return FlanRuntimeError.ofProblem('MethodResult',
-      { method: name, expected, actual: got });
+      { methodName, expected, actual: got });
   }
 
   /**
@@ -1601,7 +1601,7 @@ export class FlanRuntimeError extends FlanError {
   static methodNotOverridable(className, name, superclassName,
       isStatic = false) {
     /** @type {Record<string, *>} */
-    const facts = { className, name, superclass: superclassName };
+    const facts = { className, name, superclassName };
 
     if (isStatic) {
       facts.static = true;
@@ -1680,7 +1680,7 @@ export class FlanRuntimeError extends FlanError {
    */
   static objectLacksMethod(kind, objectName, name) {
     return FlanRuntimeError.ofProblem('ObjectLacksMethod',
-      { form: kind, object: objectName, name });
+      { form: kind, objectName, name });
   }
 
   /**

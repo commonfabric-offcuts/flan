@@ -439,8 +439,8 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   class is likewise a slot among the static variables, and its making an
   assignment in the static constructor, in the text's order among the static
   initializers, before the static block. A method or static method declared `final` is an
-  ordinary method, whose name is in the class's `finalMethods` or
-  `staticFinalMethods`.
+  ordinary method, whose name is in the class's `finalMethodNames` or
+  `staticFinalMethodNames`.
 * A class's static initialization, its static variables' initializers and
   static member classes in the order of the class's text followed by its static
   block (`static { ... }`) if it has one, is one function, the class's static

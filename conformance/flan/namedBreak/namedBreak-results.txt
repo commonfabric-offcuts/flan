@@ -257,7 +257,7 @@ fval1: #core.flan.ast.Program@1 {
               name: @array,
               args: [
               #core.flan.ast.Block@1 {
-                breaker: @"break k",
+                breakerName: @"break k",
                 statements: [
                   #core.flan.ast.Call@1 {
                     target: #core.flan.ast.VarRef@1 { name: @"break k" },
@@ -271,7 +271,7 @@ fval1: #core.flan.ast.Program@1 {
               #core.flan.ast.VoidWrangler@1 {
                 operands: [
                   #core.flan.ast.Block@1 {
-                    breaker: @"break k",
+                    breakerName: @"break k",
                     statements: [
                       #core.flan.ast.Call@1 {
                         target: #core.flan.ast.VarRef@1 { name: @"break k" },

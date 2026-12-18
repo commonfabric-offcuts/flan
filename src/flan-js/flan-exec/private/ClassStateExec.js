@@ -41,7 +41,7 @@ export class ClassStateExec {
   #target;
 
   /** @type {string} The member's name. */
-  #member;
+  #memberName;
 
   /** @type {StandsIn} Where the reference stands (see the class's doc). */
   #standsIn;
@@ -65,16 +65,16 @@ export class ClassStateExec {
    * Constructs an instance.
    *
    * @param {ExpressionExec} target The target, which evaluates to the class.
-   * @param {string} member The member's name.
+   * @param {string} memberName The member's name.
    * @param {StandsIn} standsIn Where the reference stands (see the class's
    *   doc).
    * @param {?SlotRef} thisRef Resolved slot of `this`, or `null` when
    *   `standsIn === 'nested'`.
    * @param {?FlanSpan} span The span, or `null` for none.
    */
-  constructor(target, member, standsIn, thisRef, span) {
+  constructor(target, memberName, standsIn, thisRef, span) {
     this.#target        = target;
-    this.#member        = member;
+    this.#memberName    = memberName;
     this.#standsIn      = standsIn;
     this.#thisFromLocal = (thisRef !== null) && (thisRef.kind === 'localValue');
     this.#thisSlot      = (thisRef === null) ? -1 : thisRef.slot;
@@ -113,7 +113,7 @@ export class ClassStateExec {
           : frame.captures[this.#thisSlot];
 
         found = /** @type {FabricUserClass} */ (receiver)
-          .partStateElseNull(level, this.#member);
+          .partStateElseNull(level, this.#memberName);
         break;
       }
 
@@ -122,12 +122,12 @@ export class ClassStateExec {
           ? frame.locals[this.#thisSlot]
           : frame.captures[this.#thisSlot]);
 
-        found = obj.userClass.guardedStateElseNull(level, this.#member);
+        found = obj.userClass.guardedStateElseNull(level, this.#memberName);
         break;
       }
 
       default: {
-        found = level.guardedStateElseNull(level, this.#member);
+        found = level.guardedStateElseNull(level, this.#memberName);
         break;
       }
     }

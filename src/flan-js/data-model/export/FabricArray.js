@@ -1322,16 +1322,16 @@ export class FabricArray extends BaseFabricValue {
    *
    * @param {InstanceType<typeof FabricArray.ItemCursor>} items The items,
    *   at an item.
-   * @param {string} target The name of the class converted to, for an
+   * @param {string} toClassName The name of the class converted to, for an
    *   error.
    * @returns {BaseFabricValue} The element.
    * @throws {FlanRuntimeError} Thrown if the item is a run of holes.
    */
-  static #elementForAs(items, target) {
+  static #elementForAs(items, toClassName) {
     const element = items.element;
 
     if (element === null) {
-      throw FabricArray.#notConvertible(target,
+      throw FabricArray.#notConvertible(toClassName,
         `element ${items.index} is a hole`);
     }
 
@@ -1342,12 +1342,12 @@ export class FabricArray extends BaseFabricValue {
    * Makes the error for an array which cannot be converted to a class, for
    * `op as`.
    *
-   * @param {string} target The class's name.
+   * @param {string} toClassName The class's name.
    * @param {string} why Why not.
    * @returns {FlanRuntimeError} The error.
    */
-  static #notConvertible(target, why) {
-    return FlanRuntimeError.cannotConvertExactly('Array', target, why);
+  static #notConvertible(toClassName, why) {
+    return FlanRuntimeError.cannotConvertExactly('Array', toClassName, why);
   }
 
   /**

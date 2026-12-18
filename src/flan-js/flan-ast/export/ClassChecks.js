@@ -1236,7 +1236,7 @@ export class ClassChecks {
 
     switch (node.kind) {
       case 'block': {
-        if (node.breaker !== null) {
+        if (node.breakerName !== null) {
           // A named block (or the like), which a `break` may leave early:
           // assigning in it is assigning out of order.
           return ClassChecks.#uses(node, path, state, context, here, true);

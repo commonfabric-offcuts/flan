@@ -73,7 +73,7 @@ export class FreeVariables {
   #add(node) {
     switch (node.kind) {
       case 'block': {
-        if (node.breaker === null) {
+        if (node.breakerName === null) {
           this.#addBlock(node);
         } else {
           // The breaker's name is bound in the block only.
@@ -82,7 +82,7 @@ export class FreeVariables {
           inner.#addBlock(node);
 
           for (const [name, variable] of inner.#variables) {
-            if ((name !== node.breaker) && !this.#variables.has(name)) {
+            if ((name !== node.breakerName) && !this.#variables.has(name)) {
               this.#variables.set(name, variable);
             }
           }

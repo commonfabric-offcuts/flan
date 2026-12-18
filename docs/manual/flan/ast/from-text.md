@@ -124,7 +124,7 @@ shape is known as written has it, and a call written
   the result guard's `VarRef` or `VoidGuard` if there is one, and its `expr`
   the block; with <code>=> <i>expression</i></code> in place of the block (not
   allowed with `:: void`), its `expr` is the expression. If the body uses `return` (not counting the bodies of
-  functions inside it), the `expr` is instead a `Block` whose `breaker` is
+  functions inside it), the `expr` is instead a `Block` whose `breakerName` is
   `break return`, with no statements, and whose `result` is the block or
   expression; `return` and <code>return
   <i>expression</i></code> are `Call`s of `break` on the `VarRef` of `break
@@ -216,22 +216,22 @@ shape is known as written has it, and a call written
   new"(<i>arguments</i>)</code> is: a `Call` whose `target` is the class and
   whose message's name is `@"op new"`.
   No node is a construction's own.
-* <code>block <i>name</i> { ... }</code> is a `Block` whose `breaker` is
+* <code>block <i>name</i> { ... }</code> is a `Block` whose `breakerName` is
   <code>break <i>name</i></code>. <code>break <i>name</i></code> and
   <code>break <i>name</i> <i>expression</i></code> are a `Call` of `break` on
   the `VarRef` of <code>break <i>name</i></code>, with no argument or with the
   expression as its one argument; <code>breaker <i>name</i></code> is that
   `VarRef`.
 * <code>while (<i>condition</i>) <i>block</i></code> is a `Block` with no
-  `result` whose `breaker` is `break break` and whose one statement is a `Loop`,
-  whose `expr` is a `Block` with no `result` whose `breaker` is `break continue`
-  and whose one statement is an `If` with the condition as its `test`, the
-  block as `then`, and as `else` a `Call` of `break` on the `VarRef` of
-  `break break` with no argument:
+  `result` whose `breakerName` is `break break` and whose one statement is a
+  `Loop`, whose `expr` is a `Block` with no `result` whose `breakerName` is
+  `break continue` and whose one statement is an `If` with the condition as
+  its `test`, the block as `then`, and as `else` a `Call` of `break` on the
+  `VarRef` of `break break` with no argument:
 
   <pre>
-  Block { breaker: @"break break", statements: [Loop { expr:
-    Block { breaker: @"break continue", statements: [
+  Block { breakerName: @"break break", statements: [Loop { expr:
+    Block { breakerName: @"break continue", statements: [
       If { test: <i>condition</i>, then: <i>block</i>,
         else: Call { target: VarRef @"break break", name: @break,
           args: [] } }] }] }
@@ -255,7 +255,7 @@ shape is known as written has it, and a call written
   [Producing `void`](../evaluation.md#producing-void)). A function with a
   block has `resultOpt` `true`, its block saying what it produces.
 * So every escape is a `Call` of `break` on a `VarRef`, of a name that a
-  `Block`'s `breaker` binds: <code>break <i>name</i></code>, `break break`,
+  `Block`'s `breakerName` binds: <code>break <i>name</i></code>, `break break`,
   `break continue`, or `break return`. None of these names is an
   identifier, so no declaration written with an identifier binds one; a
   `VarDef`, an argument, or a `Function` in a `Block`'s `funcs` may still bind
