@@ -288,8 +288,8 @@ describe('the `* args:` and `* returns:` section of a function\'s doc comment', 
   test('names each argument by the name it binds', () => {
     const func = funcOf('---\nF.\n\n* args:\n  * a: A.\n  * b: B.\n'
       + '  * c: C.\n  * d: D.\n  * e: E.\n---\n'
-      + 'unused fn f(a :: Int, unused ?b, unused ...c, unused k: d,\n'
-      + '  unused ...: e) => a');
+      + 'unused fn f(a :: Int, unused ?b, unused ...c, unused k: d, '
+      + 'unused ...: e) => a');
 
     expect(func.args.map((/** @type {*} */ a) => a.doc))
       .toEqual(['A.\n', 'B.\n', 'C.\n', 'D.\n', 'E.\n']);

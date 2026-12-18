@@ -988,8 +988,8 @@ export class ClassExec {
    * @returns {FabricUserObject} The object.
    */
   #makeObject(cls, captures, classGuards, iotaFactory, args, keywords) {
-    // The object's `iota` is named after its class, which is what `debug`
-    // writes of it: `#object(<class>)`.
+    // The object's `iota` is named after its class, which is what messages
+    // call it by. (`debug` writes it by its class and its sequence number.)
     const obj     = new FabricUserObject(iotaFactory.makeIota(this.#iotaName),
       cls);
     const classes = cls.levels;

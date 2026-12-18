@@ -40,8 +40,9 @@ Text in backticks, as a message quotes a name.
 
 * args:
   * text: The text.
+* returns: The text, in backticks.
 ---
-fn code(text) => `$`${text}$``
+fn code(text) :: String => `$`${text}$``
 
 ---
 Throws the problem of a description which is not as it must be.
@@ -49,7 +50,7 @@ Throws the problem of a description which is not as it must be.
 * args:
   * why: Why it is not, as a sentence.
 ---
-fn badDescription(why) {
+fn badDescription(why) :: void {
   raise(#core.problem.ArgNotWellFormed@1 {
     ...PARSE_FACTS,
     expected: "an options description",
@@ -64,8 +65,9 @@ of the class: an `Array`, a `Record`.
 
 * args:
   * cls: The class.
+* returns: The class's name in backticks, after `a` or `an`.
 ---
-fn aClass(cls) {
+fn aClass(cls) :: String {
   const name  = cls.name.string
   const vowel = (["A", "E", "I", "O", "U"]
     .filter(fn (-, v) => name.startsWith(v)).length != 0)
@@ -81,7 +83,7 @@ Checks that a part of the description is of the given class.
   * cls: The class it must be an instance of.
   * what: What it is, as the message names it.
 ---
-fn checkClass(value, cls, what) {
+fn checkClass(value, cls, what) :: void {
   if (!(value instanceof cls)) {
     badDescription(`${what} must be ${aClass(cls)}.`)
   }
@@ -95,7 +97,7 @@ Checks that a record of the description has only the keys it may have.
   * allowed: The keys it may have, an array of symbols.
   * what: What the record is, as the message names it.
 ---
-fn checkKeys(record, allowed, what) {
+fn checkKeys(record, allowed, what) :: void {
   record.keys().forEach(fn (-, key) {
     if (!allowed.locate(key)?) {
       badDescription(`${what} has an unknown key, ${code(key.string)}.`)
@@ -110,7 +112,7 @@ Checks one option's description, as the manual gives it.
   * key: The option's key.
   * option: The option's description.
 ---
-fn checkOption(key, option) {
+fn checkOption(key, option) :: void {
   const what = `Option ${code(key.string)}`
 
   checkClass(option, Record, what)
@@ -181,7 +183,8 @@ fn checkOption(key, option) {
     })
   }
 
-  if (repeat? && !((repeat instanceof Symbol) && REPEAT_MODES.locate(repeat)?)) {
+  if (repeat?
+    && !((repeat instanceof Symbol) && REPEAT_MODES.locate(repeat)?)) {
     const modes = `$`@all$`, $`@error$`, or $`@last$``
 
     badDescription(`${what}'s $`repeat$` must be ${modes}.`)
@@ -190,14 +193,15 @@ fn checkOption(key, option) {
 
 ---
 Checks a description, as the manual gives it, and indexes its options by
-their long and short names: a record of `conflicts` (the pairs, `[]` when
-the description has none), `longs` and `shorts` (each option's key by its
-name), and `options` (the options' descriptions, by key).
+their long and short names.
 
 * args:
   * description: The description.
+* returns: A record of `conflicts` (the pairs, `[]` when the description
+  has none), `longs` and `shorts` (each option's key by its name), and
+  `options` (the options' descriptions, by key).
 ---
-fn indexOf(description) {
+fn indexOf(description) :: Record {
   const what = "The description"
 
   checkClass(description, Record, what)
@@ -253,13 +257,14 @@ fn indexOf(description) {
 }
 
 ---
-An option's name as a message gives it where no word spells it: `--long`,
-or `-x` for an option with no long name.
+An option's name as a message gives it where no word of the argument list
+writes it.
 
 * args:
   * option: The option's description.
+* returns: `--long`, or `-x` for an option with no long name.
 ---
-fn nameOf(option) {
+fn nameOf(option) :: String {
   const ?long = option[@long]
 
   return long? ? `--${long}` : `-${option[@short]}`
@@ -275,8 +280,10 @@ problems thrown.
     description by its key, and optionally `conflicts`, an array of pairs of
     option keys.
   * args: The arguments, an array of strings.
+* returns: A record of `options`, the options given, by key, and `args`, the
+  positional arguments.
 ---
-export fn parse(description, args) {
+export fn parse(description, args) :: Record {
   const index   = indexOf(description)
   const options = index[@options]
 
@@ -306,8 +313,15 @@ export fn parse(description, args) {
   throws if the option is already found, `@last` keeps the last value,
   and `@all` keeps every value, in an array (for a flag, the count). An
   option with `stops` ends the parsing.
+
+  * args:
+    * key: The option's key.
+    * written: The option as the word writes it (`--name` or `-x`), as a
+      problem names it.
+    * value: The value: a string, or `true` for a flag or for an option
+      given none.
   ---
-  fn note(key, written, value) {
+  fn note(key, written, value) :: void {
     const option = options[key]
     const repeat = option[@repeat] ?? @error
     const ?prior = found[key]
@@ -327,8 +341,12 @@ export fn parse(description, args) {
 
   ---
   Throws the problem of an option which takes a value given none.
+
+  * args:
+    * option: The option's description.
+    * written: The option as the word writes it.
   ---
-  fn needsValue(option, written) {
+  fn needsValue(option, written) :: void {
     raise(#core.problem.CommandOptionNeedsValue@1 {
       needs:  option[@takes],
       option: written
@@ -337,8 +355,13 @@ export fn parse(description, args) {
 
   ---
   Checks a value given to an option which takes one, and notes it.
+
+  * args:
+    * key: The option's key.
+    * written: The option as the word writes it.
+    * value: The value, a string.
   ---
-  fn noteValue(key, written, value) {
+  fn noteValue(key, written, value) :: void {
     const option   = options[key]
     const ?choices = option[@choices]
 
@@ -362,8 +385,11 @@ export fn parse(description, args) {
 
   ---
   Parses a long option word, `--name` or `--name=value`.
+
+  * args:
+    * arg: The word.
   ---
-  fn parseLong(arg) {
+  fn parseLong(arg) :: void {
     const eqAt    = arg.locate("=") ?? arg.length
     const written = arg[0..!eqAt]
     const ?key    = index[@longs][arg[2..!eqAt]]
@@ -392,10 +418,14 @@ export fn parse(description, args) {
 
   ---
   Parses the short option at `at` in a short option word (`-x`, a
-  cluster `-xyz`, or `-xvalue`), and gives whether the word goes on with
-  another.
+  cluster `-xyz`, or `-xvalue`).
+
+  * args:
+    * arg: The word.
+    * at: The index of the option's character in the word.
+  * returns: Whether the word goes on with another short option.
   ---
-  fn parseShortAt(arg, at) {
+  fn parseShortAt(arg, at) :: Boolean {
     const written = `-${arg[at]}`
     const ?key    = index[@shorts][arg[at]]
 
@@ -423,8 +453,11 @@ export fn parse(description, args) {
   ---
   Parses a short option word, a short option at a time. (A loop, not
   recursion, so that a long word needs no deep calls.)
+
+  * args:
+    * arg: The word.
   ---
-  fn parseShort(arg) {
+  fn parseShort(arg) :: void {
     let at = 1
 
     while (parseShortAt(arg, at)) {
@@ -433,10 +466,13 @@ export fn parse(description, args) {
   }
 
   ---
-  Parses the word at `at`, if it is an option word, and gives the index
-  of the next one to read, or `void` where the options end, at a
-  positional argument or `--` (or after an option which stops the
-  parsing).
+  Parses the word at `at`, if it is an option word.
+
+  * args:
+    * at: The word's index in `args`.
+  * returns: The index of the next word to read, or `void` where the
+    options end, at a positional argument or `--` (or after an option which
+    stops the parsing).
   ---
   fn parseAt(at) {
     const ?arg = args[at]

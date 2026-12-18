@@ -36,6 +36,7 @@ passes on, and, for itself alone:
   program is not granted.
 ---
 
+import { Vat } from core:base
 import { flanCode, fval1, fvj1, json, jsonc, string } from core:dataFormats
 import { messageOf } from core:errors
 import {
@@ -78,6 +79,7 @@ Makes the run: the face, whose `run()` does it.
 
 * args:
   * grant: The grant, as the module's doc comment describes it.
+* returns: The face.
 ---
 fn main(grant) {
   const options   = grant[@options]
@@ -96,7 +98,7 @@ fn main(grant) {
     * line: The line, without its newline.
     * status: The status.
   ---
-  fn fail(line, status) {
+  fn fail(line, status) :: void {
     stderr.printStr(`${line}\n`)
     exit.break(status)
   }
@@ -104,8 +106,10 @@ fn main(grant) {
   ---
   Parses the user's program, as a top-level program, failing for a syntax
   error, which is located in it.
+
+  * returns: The program's AST.
   ---
-  fn parse() {
+  fn parse() :: Pickle {
     try {
       return flanCode.parse(
         source[@text],
@@ -123,8 +127,12 @@ fn main(grant) {
   Makes the user's program's vat, failing for a variable it uses which its
   grant will not have, or an import of what is not there, each located in
   the program.
+
+  * args:
+    * ast: The program's AST.
+  * returns: The vat.
   ---
-  fn make(ast) {
+  fn make(ast) :: Vat {
     try {
       return grant[@vats].make(ast, grantNames: userGrant.keys())
     } catch (e) {
@@ -146,8 +154,11 @@ fn main(grant) {
   cannot be opened (or a `--tty` palette which cannot be drawn on it) as
   the usage error it is, and gives nothing, for which `fvi` exits with
   the status `2`.
+
+  * returns: The record of `resultFile`, `format`, and `print` which
+    `openResultFile()` gives.
   ---
-  fn openResultFile() {
+  fn openResultFile() :: Record {
     const opened = grant[@openResultFile]() ?? {}
 
     if (opened.size == 0) {
@@ -167,7 +178,7 @@ fn main(grant) {
     * name: The name of the source of the value it ran against, or nothing with
       `--no-read`.
   ---
-  fn runFailed(error, ?name) {
+  fn runFailed(error, ?name) :: void {
     const ended = (error.problem.tag == VAT_ENDED) && error.cause?
     const cause = ended ? error.cause : error
 
@@ -188,7 +199,7 @@ fn main(grant) {
     * value: The value, or nothing with `--no-read`.
     * name: The name of the value's source, or nothing with `--no-read`.
   ---
-  fn runOn(face, ?value, ?name) {
+  fn runOn(face, ?value, ?name) :: void {
     try {
       face.run(?value)
     } catch (e) {
@@ -207,7 +218,7 @@ fn main(grant) {
     * face: The user's program's face.
     * src: The source, a record as `options`' `sources` gives it.
   ---
-  fn readAndRun(face, src) {
+  fn readAndRun(face, src) :: void {
     const name       = src[@name]
     const readFormat = options[@readFormat]
     const format     = READ_FORMATS[readFormat[@formatName]]
@@ -262,7 +273,7 @@ fn main(grant) {
     ---
     Runs `fvi`, as the module's doc comment describes.
     ---
-    public run() {
+    public run() :: void {
       const vat    = make(parse())
       const opened = openResultFile()
       const face   = vat.init({ ...userGrant, ...opened })

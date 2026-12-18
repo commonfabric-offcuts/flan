@@ -197,7 +197,7 @@ f.run()
 --
 
 $ flan --eval "$(cat state.flan)"
-#object(P) {x:3}
+#P(11) {x:3}
 --
 
 #

@@ -126,12 +126,12 @@ const last = intrinsics.iota()
 ## Output forms
 
 The [`debug` form](../formats/debug.md#identity-bearing-objects) writes an
-`iota` as <code>#iota(<i>name</i>)</code>, or as
-<code>#iota(<i>sequence</i>)</code> if it has no name. The interchange formats
+`iota` as <code>#Iota(<i>name</i>)</code>, or as
+<code>#Iota(<i>sequence</i>)</code> if it has no name. The interchange formats
 do not write one (see [identity-bearing
 objects](./README.md#identity-bearing-objects)).
 
 ```console
 $ fvi --no-read --write-format=debug:compact '[intrinsics.iota(), intrinsics.iota(), stdout.iota]'
-[#iota(10),#iota(11),#iota(stdout)]
+[#Iota(10),#Iota(11),#Iota(stdout)]
 ```

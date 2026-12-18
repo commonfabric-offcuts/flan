@@ -32,7 +32,7 @@ true
 
 $ fvi --no-read --write-format=debug:compact \
   'import { Class } from core:base; [errors.messageOf.class, stdout.class, intrinsics.class, Class]'
-[#object(Function),#object(OutputStream),#object(Intrinsics),#object(Class)]
+[#Class(Function),#Class(OutputStream),#Class(Intrinsics),#Class(Class)]
 --
 
 #
@@ -142,7 +142,7 @@ exit 2
 #
 
 $ fvi --no-read --write-format=debug:compact '[(1).class, "x".class, [1].class, (@Function).class, errors.messageOf.iota.class, intrinsics.iota().class]'
-[#object(Int),#object(String),#object(Array),#object(Symbol),#object(Iota),#object(Iota)]
+[#Class(Int),#Class(String),#Class(Array),#Class(Symbol),#Class(Iota),#Class(Iota)]
 --
 
 #

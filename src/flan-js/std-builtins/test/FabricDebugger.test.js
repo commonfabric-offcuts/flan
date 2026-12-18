@@ -44,10 +44,10 @@ describe('FabricDebugger', () => {
 
       expect(printed(`${program}`
         + 'debugger.inspectTo([p, 1], stdout, layout: @compact)')).toBe(
-        '[#object(P) {x:3},1]\n');
+        '[#P(2) {x:3},1]\n');
       expect(printed(`${importing}${program}`
         + 'debug.write(stdout, [p, 1], layout: @compact)'))
-        .toBe('[#object(P),1]\n');
+        .toBe('[#P(2),1]\n');
     });
 
   test('`inspect` gives the text as a plain string, with no newline', () => {
@@ -55,9 +55,9 @@ describe('FabricDebugger', () => {
 
     expect(printed(`${program}`
       + 'stdout.printStr(debugger.inspect([p, 1], layout: @compact))'))
-      .toBe('[#object(P) {x:3},1]');
+      .toBe('[#P(2) {x:3},1]');
     expect(printed(`${program}stdout.printStr(debugger.inspect(p))`))
-      .toBe('#object(P) {\n  x: 3\n}');
+      .toBe('#P(2) {\n  x: 3\n}');
   });
 
   test('`inspectTo` takes `debug`\'s keywords, and no others', () => {
@@ -96,7 +96,7 @@ describe('FabricDebugger', () => {
       expect(FabricDebuggerFormat.CLASS.metaclass.iota.sequence).toBe(-80n);
       expect(printed('class P { unused const x = 3 }\n'
         + 'debugger.format.write(stdout, new P(), layout: @compact)'))
-        .toBe('#object(P) {x:3}\n');
+        .toBe('#P(2) {x:3}\n');
       expect(printed(
         'debugger.inspectTo(debugger.format == debugger.format, stdout)'))
         .toBe('true\n');

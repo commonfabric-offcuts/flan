@@ -792,7 +792,7 @@ anyway. It takes `indented` (the default) and `compact`, but not
 [`debugger.format`](../runtime/debugger.md#methods), in the program's own
 vat, so that an object of a [class a program
 defines](../flan/classes.md#output-forms) is written with its instance
-variables, `#object(P) {x:1}`; what a program writes with
+variables, `#P(12) {x:1}`; what a program writes with
 `core:dataFormats`' `debug` never shows them.
 
 ```console

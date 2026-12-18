@@ -13,7 +13,7 @@ import { FabricDebuggerFormat } from '#x/FabricDebuggerFormat';
  * `debugger`, which renders a value in the `debug` form as
  * `core:dataFormats`' `debug` does, but an object of a class a program
  * defines with its state after it, a record of its instance variables
- * (`#object(Point) { x: 3, y: 4 }`): as a string (`inspect`), or written to
+ * (`#Point(7) { x: 3, y: 4 }`): as a string (`inspect`), or written to
  * an output stream (`inspectTo`); and whose getter `format` gives the data
  * format which writes so (`FabricDebuggerFormat`), as a host writes its
  * results with it. Showing state is a powerful capability, so this is an

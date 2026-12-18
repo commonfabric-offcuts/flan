@@ -17,20 +17,20 @@ pair.fval:
 
 $ flan --eval 'import { Breaker, OutputStream } from core:base; => [Breaker, OutputStream]'
 [
-  #object(Breaker),
-  #object(OutputStream)
+  #Class(Breaker),
+  #Class(OutputStream)
 ]
 --
 
 $ flan --eval 'import { Breaker, Class, FileSystem, InputStream, Intrinsics, Terminal } from core:base; => [Any, Breaker, Class, FileSystem, InputStream, Intrinsics, Terminal]'
 [
-  #object(Any),
-  #object(Breaker),
-  #object(Class),
-  #object(FileSystem),
-  #object(InputStream),
-  #object(Intrinsics),
-  #object(Terminal)
+  #Class(Any),
+  #Class(Breaker),
+  #Class(Class),
+  #Class(FileSystem),
+  #Class(InputStream),
+  #Class(Intrinsics),
+  #Class(Terminal)
 ]
 --
 
@@ -99,7 +99,7 @@ $ flan --eval 'import { overlayPalette, resolvePalette } from core:tty; => resol
 
 $ flan --eval 'import { intrinsics: i } from core:intrinsics; => [i, i."infix +"(1, 2), i :==: intrinsics]'
 [
-  #object(intrinsics),
+  #Intrinsics(intrinsics),
   3,
   false
 ]
@@ -119,9 +119,9 @@ exit 1
 
 $ flan --eval 'import { base: b, dataFormats: d, intrinsics: ns, tty: t } from core:; import { json } from core:dataFormats; => [b[@Function], d[@json] :==: json, ns[@intrinsics], t[@modeOf]("#fff")]'
 [
-  #object(Function),
+  #Class(Function),
   true,
-  #object(intrinsics),
+  #Intrinsics(intrinsics),
   @light
 ]
 --
@@ -153,8 +153,8 @@ $ flan --eval 'stdout.printStr("out\n"); stderr.printStr("err\n"); => [terminal.
 out
 [
   false,
-  #object(FileSystem),
-  #object(InputStream)
+  #Class(FileSystem),
+  #Class(InputStream)
 ]
 --
 stderr:
@@ -306,7 +306,7 @@ exit 2
 #
 
 $ flan --eval 'import { parse } from core:options; => parse.class'
-#object(Function)
+#Class(Function)
 --
 
 $ fvi --no-read --write-format=compact 'import { parse } from core:options; parse({ options: {} }, ["a"])'

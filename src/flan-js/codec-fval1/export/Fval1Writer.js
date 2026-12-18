@@ -1,4 +1,6 @@
-import { BaseFabricValue, FabricRecord } from '@this/data-model';
+import {
+  BaseFabricValue, FabricClass, FabricRecord, FabricUserObject
+} from '@this/data-model';
 import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
 import { IntfOutputSink, SpanKind } from '@this/output';
 import { IdentifierUtil } from '@this/text-syntax';
@@ -86,14 +88,14 @@ export class Fval1Writer {
    *   hash tag or a unit only if it fits the tag syntax (both `@this/util`'s
    *   `TagSyntax`), as itself, and throws a runtime error for any other.
    * @param {boolean} [writesIdentity] Whether to write a value FVAL1 has no
-   *   form for: an `iota` as `#iota(<name>)`, or as `#iota(<sequence>)`
-   *   if it has no name, and an `object` as `#object(...)` with its
-   *   `iota`'s name or number likewise. Default `false`, FVAL1's, which
-   *   throws a runtime error for one.
+   *   form for, an `iota` or an `object`, by its class and its `iota`'s name
+   *   or number: `#Iota(<name>)`, `#OutputStream(stdout)`, `#Class(Int)`,
+   *   `#Point(<sequence>)` (see {@link #identity}). Default `false`, FVAL1's,
+   *   which throws a runtime error for one.
    * @param {boolean} [writesState] Whether, writing an object of a
    *   user-defined class (one with `stateEntries`), to write after its
    *   identity its state, as a record of its instance variables:
-   *   `#object(<name>) { ... }`. Default `false`: a host's
+   *   `#Point(<sequence>) { ... }`. Default `false`: a host's
    *   own rendering of results (tooling) shows it; a program's own `debug`
    *   rendering does not.
    */
@@ -615,9 +617,13 @@ export class Fval1Writer {
 
   /**
    * Writes a value FVAL1 has no form for, if this writer writes them: `#`
-   * and the type's name, and in parentheses what tells the value from others
-   * of its type, which is the name of its `iota` if that has one, and
-   * otherwise the `iota`'s sequence number.
+   * and the name of its class, and in parentheses what tells the value from
+   * others of its class. The class of a class is written `Class`, whatever
+   * its metaclass. What tells the value from others is the name of its
+   * `iota` if that has one, and otherwise the `iota`'s sequence number; but
+   * for an object of a class a program defines, whose `iota` is named after
+   * its class, it is the sequence number always. A class's name is written
+   * as it is if it is an identifier, and as a string otherwise.
    *
    * @param {BaseFabricValue} value The value, an `iota` or an `object`.
    * @param {FabricIota} iota The value's `iota`: the value itself, or an
@@ -627,14 +633,17 @@ export class Fval1Writer {
    *   them.
    */
   #identity(value, iota, spaced) {
-    const out  = this.#out;
-    const name = iota.name;
-
     if (!this.#writesIdentity) {
       throw FlanRuntimeError.fval1CannotWriteClass(value.className);
     }
 
-    out.emit(SpanKind.TYPE, `#${value.typeName}`);
+    const out       = this.#out;
+    const className = (value instanceof FabricClass)
+      ? FabricClass.CLASS.classNameString
+      : value.className;
+    const name      = (value instanceof FabricUserObject) ? null : iota.name;
+
+    out.emit(SpanKind.TYPE, `#${Fval1Writer.#nameText(className, spaced)}`);
     out.emit(SpanKind.DELIMITER, '(');
 
     if (name === null) {
@@ -718,7 +727,7 @@ export class Fval1Writer {
     };
 
     out.emit(SpanKind.TYPE,
-      `#.${Fval1Writer.#memberNameText(message.name.string, spaced)}`);
+      `#.${Fval1Writer.#nameText(message.name.string, spaced)}`);
     out.emit(SpanKind.DELIMITER, '(');
 
     // The positional arguments have no holes.
@@ -729,7 +738,7 @@ export class Fval1Writer {
 
     for (const key of keywords.keys()) {
       startArg();
-      out.emit(SpanKind.KEY, Fval1Writer.#memberNameText(key, spaced));
+      out.emit(SpanKind.KEY, Fval1Writer.#nameText(key, spaced));
       out.emit(SpanKind.PUNCTUATION, ':');
       if (spaced) {
         out.emit(SpanKind.WHITESPACE, ' ');
@@ -1067,14 +1076,15 @@ export class Fval1Writer {
   }
 
   /**
-   * Converts the name of a message or one of its keywords to its output
-   * text: as is if it is an identifier, and as a string literal otherwise.
+   * Converts a name to its output text (the name of a message or one of its
+   * keywords, or of a class): as is if it is an identifier, and as a string
+   * literal otherwise.
    *
    * @param {string} name The name.
    * @param {boolean} spaced Whether the output is indented.
    * @returns {string} The text.
    */
-  static #memberNameText(name, spaced) {
+  static #nameText(name, spaced) {
     return IdentifierUtil.isIdentifier(name)
       ? name
       : Fval1Writer.#stringText(name, spaced);
