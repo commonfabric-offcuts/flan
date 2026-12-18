@@ -135,8 +135,7 @@ $ flan --eval '[#0x[01020304][1..2], #0x[01020304][..!1]]'
 
 These are the methods of the [class](../runtime/class.md) `Blob`, which every
 value of type `blob` is of; `Blob` is under `Value`. Besides the [universal
-methods](README.md#universal-methods), under which its `.type` is `@blob`, a
-`blob` has these.
+methods](README.md#universal-methods), a `blob` has these.
 
 A blob's elements are its bytes, each an `int` from 0 through 255, indexed from
 zero. The [search methods](README.md#the-search-methods) (`locate` and the rest)

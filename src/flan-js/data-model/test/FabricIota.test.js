@@ -1,6 +1,4 @@
-import {
-  FabricInt, FabricIota, FabricString, FabricSymbol
-} from '@this/data-model';
+import { FabricInt, FabricIota, FabricString } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 describe('FabricIota', () => {
@@ -10,7 +8,7 @@ describe('FabricIota', () => {
     expect(iota.typeName).toBe('iota');
     expect(iota.sequence).toBe(7n);
     expect(iota['_model_get sequence']().equals(new FabricInt(7n))).toBe(true);
-    expect(iota['_model_get type']().equals(new FabricSymbol('iota'))).toBe(true);
+    expect(iota.className).toBe('Iota');
     expect(Object.isFrozen(iota)).toBe(true);
   });
 

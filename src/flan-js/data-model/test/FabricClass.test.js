@@ -272,13 +272,17 @@ describe('FabricClass', () => {
     });
   });
 
-  test('a class is equal only to itself, and ordered by its `iota`', () => {
+  test('a class is equal only to itself, and ordered by its class first', () => {
     const { ANY, CLASS } = FabricClass;
 
     expect(ANY.equals(ANY)).toBe(true);
     expect(ANY.equals(CLASS)).toBe(false);
-    expect(ANY.compare(CLASS)).toBe(1);
-    expect(CLASS.compare(ANY)).toBe(-1);
+
+    // `metaclass Any` is before `metaclass Class`, though `Class`'s `iota` is
+    // before `Any`'s.
+    expect(CLASS.iota.compare(ANY.iota)).toBe(-1);
+    expect(ANY.compare(CLASS)).toBe(-1);
+    expect(CLASS.compare(ANY)).toBe(1);
   });
 
   test('`op new` of a class with no constructor is not constructable', () => {

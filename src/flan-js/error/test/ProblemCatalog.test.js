@@ -182,15 +182,6 @@ const ARITHMETIC_AND_CONVERSION = [
   [() => FlanRuntimeError.coercionTargetNotClass('Int'),
     'AsTargetNotClass',
     'The target of an `as` must be a class; got a value of class `Int`.'],
-  [() => FlanRuntimeError.coercionSymbolTarget('float', 'Float'),
-    'AsSymbolTarget',
-    'Cannot use `as` with the symbol `@float`: write `as Float`.'],
-  [() => FlanRuntimeError.coercionSymbolTarget('nope', null),
-    'AsSymbolTarget',
-    'Cannot use `as` with the symbol `@nope`: `as` takes a class.'],
-  [() => FlanRuntimeError.coercionSymbolTarget('a b', null),
-    'AsSymbolTarget',
-    'Cannot use `as` with the symbol `@"a b"`: `as` takes a class.'],
   [
     () => FlanRuntimeError.coercionWrongResult('op as', 'Int', 'String'),
     'AsWrongResult',
@@ -349,7 +340,7 @@ describe('the errors of arithmetic, conversion, and templates', () => {
   test('a template\'s problem keeps the argument it is about', () => {
     expect(FlanRuntimeError.templateUnknownDirective('nope', 3).arg)
       .toEqual({ method: 'interpolate', index: 3 });
-    expect(FlanRuntimeError.coercionSymbolTarget('nope', null).arg)
+    expect(FlanRuntimeError.coercionTargetNotClass('Symbol').arg)
       .toEqual({ method: 'infix as', index: 2 });
   });
 

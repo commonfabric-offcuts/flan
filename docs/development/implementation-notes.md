@@ -12,7 +12,7 @@ so on). Each method from the manual is a member of the value class: the
 type's table of methods is its class's members, one per method, whatever form
 calls the method (a method call, a getter call, the bracket form, or a call).
 A method's results are themselves values, so `.length` yields an `int` value,
-`.type` and `.tag` symbol values, and so on.
+`.tag` a symbol value, `.class` a class, and so on.
 
 The table of methods lives in its own namespace, the model protocol, separate
 from the implementation's own API: in JS a method is the member named
@@ -34,12 +34,13 @@ type, rather than host types passed around, and the same split between the
 model protocol and the implementation's own API.
 
 In the JS implementation (`src/flan-js/data-model/`, the `@this/data-model` package) the base is
-`BaseFabricValue`. One wrinkle: `.type` yields a symbol value, but the base
-class cannot import `FabricSymbol` without a file-level import cycle (which
-the dependency check forbids), so each concrete class registers itself with
-the base in its static block, and the base looks up the symbol class by type
-name the first time it needs one. The `type` values are cached and shared.
-The same registry keeps `FabricString` free to import what it needs (such as
+`BaseFabricValue`. One wrinkle: the base class's methods yield values of
+some of the types (`op :==:` a `boolean`, `op :<=>:` a `symbol`), but the
+base class cannot import their classes without a file-level import cycle
+(which the dependency check forbids), so each concrete class registers
+itself with the base in its static block, and the base looks up the class
+it needs by type name when it needs it. The same registry keeps
+`FabricString` free to import what it needs (such as
 `FabricFunction` and `FabricArray`, for `forEach` and `keys`): `FabricSymbol`
 and `FabricIota`, which `FabricFunction` reaches through `FabricClass`, make
 the strings their `.string` and `.name` produce through the base

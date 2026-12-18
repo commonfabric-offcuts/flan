@@ -24,7 +24,7 @@ describe('FabricMessage', () => {
     expect(m['_model_get name']()).toBe(name);
     expect(m['_model_get args']()).toBe(args);
     expect(m['_model_get keywords']()).toBe(keywords);
-    expect(m['_model_get type']().equals(sym('message'))).toBe(true);
+    expect(m.className).toBe('Message');
     expect(Object.isFrozen(m)).toBe(true);
   });
 

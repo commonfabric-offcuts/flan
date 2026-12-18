@@ -295,10 +295,9 @@ $ flan --eval '["abcdef"[1..3], "abcdef"[..!2], "a\u{1f600}b"[1..]]'
 
 ## Methods
 
-These are the methods of the [class](../runtime/class.md) `String`, which
-every value of type `string` is of; `String` is under `Value`. Besides the
-[universal methods](README.md#universal-methods), under which a string's
-`.type` is `@string`, a string has these.
+These are the methods of the [class](../runtime/class.md) `String`, which every
+value of type `string` is of; `String` is under `Value`. Besides the [universal
+methods](README.md#universal-methods), a string has these.
 
 A string's elements are its code points, each given as a one-code-point string
 (a lone surrogate counting as one), and indexed from zero counting code points,

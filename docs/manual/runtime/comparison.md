@@ -223,11 +223,11 @@ equality methods do. The result of `:<=>:` is a
 [`boolean`](../data-model/boolean.md). Each looks first at the types of the
 two values:
 
-* If the types differ, the two values are in the order of the names of
-  their types, and that decides the answer. The names in order: `array`,
-  `blob`, `boolean`, `float`, `hash`, `int`, `iota`, `message`, `null`,
-  `object`, `pickle`, `quant`, `record`, `string`, `symbol`, `undefined`. So
-  every `float` is before every `int`, whatever the two numbers.
+* If the types differ, the two values are in the
+  [order](../data-model/README.md#order) of their types, and that decides
+  the answer: by the names of their classes, with every object after all
+  the rest. So every `float` is before every `int`, whatever the two
+  numbers, and every object is after `undefined`.
 * If the types are the same, the answer is from what the method `op :<=>:`
   of the first value yields when given the second: `:<=>:` yields that
   itself, `:<:` yields `true` for `@"<"`, `:<=:` for `@"<"` and `@"=="`,
@@ -259,8 +259,8 @@ $ flan --eval '[
 The [data model](../data-model/README.md#order) states the order within
 each type. The values inside an array, a record, a pickle, a message, a
 `quant`, or a `hash` are ordered the same way as any two values: two of different types
-are in the order of their types' names, which is not an error, and two of
-one type are ordered by the method `op :<=>:` of the first.
+are in the order of their types, which is not an error, and two of one type
+are ordered by the method `op :<=>:` of the first.
 
 ```console
 $ flan --eval '[
@@ -288,17 +288,21 @@ $ flan --eval '[
 ]
 ```
 
-An [identity-bearing object](./README.md#identity-bearing-objects) is
-ordered by sequence number, an object by that of its `iota`: those a vat
-makes in the order it makes them, and the built-in ones, which have
-negative numbers, before them (see
-[sequence numbers](./iota.md#sequence-numbers)):
+An `iota` is ordered by its sequence number: those a vat makes in the
+order it makes them, and the built-in objects', which are negative, before
+them (see [sequence numbers](./iota.md#sequence-numbers)). An object is
+ordered by its class first (by the class's name, and then by the class's
+sequence number), and then by its own sequence number (see [the
+order](../data-model/README.md#order)), so a function a program makes is
+before `stdout`, of the class `OutputStream`, though `stdout` is made
+first:
 
 ```console
 $ fvi --no-read --write-format=compact 'const one = intrinsics.iota()
 const two = intrinsics.iota()
-[one :<: two, two :<: one, stdout.iota :<: one]'
-[true,false,true]
+const f = fn () => 1
+[one :<: two, two :<: one, stdout.iota :<: one, f :<: stdout, stdout.iota :<: f.iota]'
+[true,false,true,true,true]
 ```
 
 ### The method `op :<=>:`
@@ -450,7 +454,7 @@ Two values of one type, type by type:
   and two pickles of different tags are compared, and are not equal;
   their parts are compared as `:==:` and `:<=>:` compare them, a `float`
   among them included; and two [objects](./object.md) are compared by
-  identity and sequence number, whatever their
+  identity, and ordered by class and sequence number, whatever their
   [classes](./object.md#the-value).
 
 ```console
@@ -551,8 +555,8 @@ const two = #0x[01].hash(@flan)
 ```
 
 An [identity-bearing object](./README.md#identity-bearing-objects) is equal
-only to itself, and is ordered by its sequence number, an object by that of
-its `iota`, whatever its class:
+only to itself, and is ordered as the inter-type comparisons order it,
+whatever its class:
 
 ```console
 $ flan --eval 'const mine = intrinsics.iota()

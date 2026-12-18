@@ -87,9 +87,11 @@ const intrinsic = (vat, operator) => {
 /**
  * Values in the total order, least first: each entry is the texts of values
  * which are equal to each other, and the values of an entry are before those
- * of every later entry. The types are in the order of their names, and the
- * built-in objects are made before any other, so the `iota`s and objects are
- * in the order of their sequence numbers.
+ * of every later entry. The types are in the order of their classes' names,
+ * but for objects, which are after all the others; the `iota`s are in the
+ * order of their sequence numbers, and the objects in the order of their
+ * classes' names, and then of their sequence numbers (the built-in objects'
+ * being before any other).
  */
 const IN_ORDER = [
   // array
@@ -120,8 +122,6 @@ const IN_ORDER = [
   ['#.a(1, k: 0)'], ['#.a(1, 2)'], ['#.a(2)'], ['#.b()'], ['#."op +"()'],
   // null
   ['null'],
-  // object
-  ['intrinsics'], ['stderr'], ['stdout'],
   // pickle
   ['#A@1(2)'], ['#B@1(1)'], ['#B@1(2)'], ['#B@1("a")'], ['#B@2(0)'],
   // quant
@@ -137,7 +137,11 @@ const IN_ORDER = [
   // symbol
   ['@a'], ['@ab'], ['@b'],
   // undefined
-  ['undefined']
+  ['undefined'],
+  // object: of the classes `Function`, `Intrinsics`, `OutputStream`,
+  // `metaclass Int`, and `metaclass OutputStream`
+  ['fn () => 1'], ['intrinsics'], ['stderr'], ['stdout'], ['(1).class'],
+  ['stdout.class']
 ];
 
 describe('the total order', () => {
@@ -164,7 +168,7 @@ describe('the total order', () => {
     expect([...types].sort()).toStrictEqual(BaseFabricValue.typeNames);
   });
 
-  test('has the types in the order of their names', () => {
+  test('has the types in the order of their classes\' names, objects last', () => {
     const types = [];
 
     for (const { value } of items) {
@@ -175,8 +179,8 @@ describe('the total order', () => {
 
     expect(types).toStrictEqual([
       'array', 'blob', 'boolean', 'float', 'hash', 'int', 'iota', 'message',
-      'null', 'object', 'pickle', 'quant', 'record', 'string', 'symbol',
-      'undefined'
+      'null', 'pickle', 'quant', 'record', 'string', 'symbol', 'undefined',
+      'object'
     ]);
   });
 

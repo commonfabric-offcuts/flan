@@ -10,9 +10,11 @@ is equal to itself and to nothing else.
 ## The value
 
 An `iota` is [equal](../data-model/README.md#equality) only to itself: two
-`iota`s are never equal, whatever their numbers and names. `.type` yields `@iota`.
+`iota`s are never equal, whatever their numbers and names.
 
 Two `iota`s are [ordered](../data-model/README.md#order) by sequence number.
+Among the values of other types, an `iota` is in the place of its class's
+name, `Iota`, between `Int` and `Message`, and so before every object.
 
 The `iota` of a [built-in object](./README.md#the-global-environment)
 has a name, which is the object's: the name a vat's grant holds the object

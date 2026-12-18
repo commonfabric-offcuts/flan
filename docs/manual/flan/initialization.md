@@ -154,8 +154,8 @@ object:
 * An object whose construction fails, by a `throw`, is never ready.
 * A reference to an object which is not ready may still be compared (`==`,
   `:==:`, `<=>`, and the rest), stored and passed, and asked what every
-  value answers: `.class`, `.type`, `.iota`, `instanceof`, and
-  `.objectReady`, the universal getter which says whether a value is ready.
+  value answers: `.class`, `.iota`, `instanceof`, and `.objectReady`, the
+  universal getter which says whether a value is ready.
 
 So a superclass's constructor never runs a subclass's method on a
 half-made object, which could read state the subclass had not yet assigned

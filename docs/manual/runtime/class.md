@@ -8,12 +8,11 @@ itself an object, so it has an [`iota`](./iota.md), is
 its [metaclass](#metaclasses), a class of its own whose one instance it is,
 and which is of the class `Class`, the class of classes.
 
-A value's class and its [type](../data-model/README.md) answer different
-questions. `.type`, a [`symbol`](../data-model/symbol.md), says what a value
-is as data, which is what the formats and the comparisons go by; `.class`
-says what it does. Each data type's values are of one class, `Int` for
-`int`s and so on, and an `iota` is of the class `Iota`; every
-[object](./object.md) has the type `object`, whatever its class.
+Each data type's values are of one class, `Int` for `int`s and so on, and
+an `iota` is of the class `Iota`; an [object](./object.md) is of one of
+many classes, and has the type `object`, whatever its class. The
+[order](../data-model/README.md#order) of all values goes by class,
+objects' included.
 
 ## The class tree
 
@@ -315,8 +314,19 @@ $ flan --eval '[[new Error(#my.P@1(1)).problem, Error."op new"(#my.P@1(2)).probl
 ]
 ```
 
-Classes are compared as objects are, by identity, whatever their classes
-(see [objects](./object.md)): equal only when they are the same class.
+Classes are compared as objects are (see [objects](./object.md)): equal
+only when they are the same class, and ordered by their own classes (their
+metaclasses) first. So `Any` is before `Class`, `metaclass Any` being before
+`metaclass Class`, though the `iota` of `Class` is before that of `Any`:
+
+```console
+$ flan --eval 'import { Class } from core:base; => [Any == Class, Any :<: Class, Any.iota :<: Class.iota]'
+[
+  false,
+  true,
+  false
+]
+```
 
 ## Readiness
 

@@ -370,15 +370,11 @@ describe('FabricIntrinsics', () => {
           + ' a value of class `String`.');
     });
 
-    test('the target must be a class, not a `symbol`', () => {
+    test('the target must be a class', () => {
       expect(() => as(ONE, TWO)).toThrow(
         'The target of an `as` must be a class; got a value of class `Int`.');
       expect(() => as(ONE, new FabricSymbol('float'))).toThrow(
-        'Cannot use `as` with the symbol `@float`: write `as Float`.');
-      expect(() => as(ONE, new FabricSymbol('object'))).toThrow(
-        'Cannot use `as` with the symbol `@object`: write `as Object`.');
-      expect(() => as(ONE, new FabricSymbol('nope'))).toThrow(
-        'Cannot use `as` with the symbol `@nope`: `as` takes a class.');
+        'The target of an `as` must be a class; got a value of class `Symbol`.');
     });
 
     test('a data type\'s class stands for its type', () => {

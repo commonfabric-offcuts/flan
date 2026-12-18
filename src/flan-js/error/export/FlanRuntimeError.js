@@ -364,25 +364,7 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * The right-hand side of a coercion, `x as C`, which is a `symbol`: `as`
-   * takes a class, and a symbol naming a type gets the hint of that type's
-   * class.
-   *
-   * @param {string} name The symbol's name.
-   * @param {?string} className The name of the class of the type the symbol
-   *   names, or `null` if it names none.
-   * @returns {FlanRuntimeError} The error, about the coercion method's
-   *   second argument.
-   */
-  static coercionSymbolTarget(name, className) {
-    return FlanRuntimeError.ofProblem('AsSymbolTarget',
-      { symbol: name, className },
-      { method: 'infix as', index: 2 });
-  }
-
-  /**
-   * The right-hand side of a coercion, `x as C`, which is not a class (nor
-   * a `symbol`, which has its own error).
+   * The right-hand side of a coercion, `x as C`, which is not a class.
    *
    * @param {string} className The name of the class of what was given.
    * @returns {FlanRuntimeError} The error, about the coercion method's

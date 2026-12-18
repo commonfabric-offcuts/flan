@@ -176,12 +176,12 @@ describe('compareIntraType()', () => {
     expect(() => b.equalsIntraType(a)).toThrow(FlanRuntimeError);
   });
 
-  test('compares objects by identity and sequence number, of any classes', () => {
+  test('compares objects by identity, and orders them by class and sequence number, of any classes', () => {
     const noop  = () => FabricBoolean.TRUE;
     const one   = new FabricFunction(new FabricIota(5n), 0, noop);
     const two   = new FabricFunction(new FabricIota(6n), 0, noop);
     const sink  = { printStr: () => null, printValue: () => null };
-    const print = new FabricOutputStream(new FabricIota(7n), sink);
+    const print = new FabricOutputStream(new FabricIota(4n), sink);
 
     expect(one.compareIntraType(one)).toBe(0);
     expect(one.equalsIntraType(one)).toBe(true);
@@ -189,6 +189,8 @@ describe('compareIntraType()', () => {
     expect(one.compareIntraType(two)).toBe(-1);
     expect(two.compareIntraType(one)).toBe(1);
     expect(answers(one, two)).toStrictEqual(answersFor(-1));
+
+    // `Function` is before `OutputStream`, whatever the sequence numbers.
     expect(one.compareIntraType(print)).toBe(-1);
     expect(print.compareIntraType(one)).toBe(1);
     expect(print.equalsIntraType(one)).toBe(false);

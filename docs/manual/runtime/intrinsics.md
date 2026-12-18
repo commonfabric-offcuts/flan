@@ -39,10 +39,10 @@ in every vat, which has no `iota()` to make.
 
 ## The value
 
-The intrinsics object is an `object` of class `Intrinsics`: `.type` yields
-`@object` and `.class` yields `Intrinsics`. Like every object it has an
-`iota` (named `intrinsics`, with a negative sequence number, as a built-in
-object's is, the same in every vat), is
+The intrinsics object is an `object` of class `Intrinsics`, which `.class`
+yields. Like every object it has an `iota` (named `intrinsics`, with a
+negative sequence number, as a built-in object's is, the same in every
+vat), is
 [equal](../data-model/README.md#equality) only to itself, and has the
 [universal methods](../data-model/README.md#universal-methods). Since each
 vat has its own, an intrinsics object passed from one vat to another

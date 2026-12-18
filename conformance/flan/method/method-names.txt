@@ -14,12 +14,12 @@ array.fval:
 #
 
 $ fvi --write-format=compact \
-  'it.length; it."get length"(); it.class.name; it."get type"()' \
+  'it.length; it."get length"(); it.class.name; it."get class"().name' \
   < array.fval
 3
 3
 @Array
-@array
+@Array
 --
 
 $ fvi --no-read --write-format=compact \
@@ -30,8 +30,8 @@ $ fvi --no-read --write-format=compact \
 --
 
 $ fvi --no-read --write-format=compact \
-  '"abc"."get length"()."get type"(); #T@1(1)."get payload"()'
-@int
+  '"abc"."get length"()."get class"().name; #T@1(1)."get payload"()'
+@Int
 1
 --
 
@@ -64,10 +64,10 @@ stdin: program:1:1-18: Method `."get length"()` takes 0 arguments; got 1.
 --
 exit 1
 
-$ fvi 'it."get type"(...[1, 2])' < array.fval
+$ fvi 'it."get class"(...[1, 2])' < array.fval
 --
 stderr:
-stdin: program:1:1-24: Method `."get type"()` takes 0 arguments; got 2.
+stdin: program:1:1-25: Method `."get class"()` takes 0 arguments; got 2.
 --
 exit 1
 

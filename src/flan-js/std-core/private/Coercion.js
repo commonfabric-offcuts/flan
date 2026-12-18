@@ -1,5 +1,5 @@
 import {
-  BaseFabricValue, FabricClass, FabricSymbol, FabricUserClass, FabricUserObject
+  BaseFabricValue, FabricClass, FabricUserClass, FabricUserObject
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 
@@ -154,36 +154,14 @@ export class Coercion {
    *
    * @param {BaseFabricValue} cls The right-hand side.
    * @returns {FabricClass|FabricForwarder} The class or forwarder.
-   * @throws {FlanRuntimeError} Thrown if `cls` is neither: a `symbol`, with
-   *   the hint of the class of the type it names, if any, or anything else.
+   * @throws {FlanRuntimeError} Thrown if `cls` is neither.
    */
   static #targetOf(cls) {
     if ((cls instanceof FabricClass) || (cls instanceof FabricForwarder)) {
       return cls;
-    } else if (cls instanceof FabricSymbol) {
-      const name = cls.string;
-      const className = BaseFabricValue.typeNames.includes(name)
-        ? Coercion.#classNameOfType(name)
-        : null;
-
-      throw FlanRuntimeError.coercionSymbolTarget(name, className);
     }
 
     throw FlanRuntimeError.coercionTargetNotClass(cls.className);
-  }
-
-  /**
-   * Gets the name of the class a type's values are instances of: `Object`
-   * for the type `object`, and for any other type, its own class.
-   *
-   * @param {string} typeName The type name.
-   * @returns {string} The class's name.
-   */
-  static #classNameOfType(typeName) {
-    return (typeName === 'object')
-      ? FabricClass.OBJECT.classNameString
-      : /** @type {FabricClass} */ (BaseFabricValue.typeClassOf(typeName))
-        .classNameString;
   }
 
   static {

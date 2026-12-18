@@ -2,8 +2,7 @@
 # Every value has a class, which `.class` yields: the class tree under
 # `Any`. `Value` holds the classes of the data types, one each, its type's
 # name capitalized; `Object` holds the classes of objects; `Iota` is beside
-# them. A value's `.type` is unchanged: it and `.class` answer different
-# questions.
+# them.
 #
 
 #
@@ -18,9 +17,9 @@ $ fvi --no-read --write-format=debug:compact '[#0x[01].hash(@sha256).class, intr
 [#object(Hash),#object(Iota),#object(Iota)]
 --
 
-# A class's name is its type's name capitalized; `.type` stays as it was.
-$ fvi --no-read --write-format=compact '[(1).class.name, (1).type, #t@1(1).class.name, #t@1(1).type, intrinsics.iota().class.name, intrinsics.iota().type, stdout.class.name, stdout.type]'
-[@Int,@int,@Pickle,@pickle,@Iota,@iota,@OutputStream,@object]
+# A data type's class's name is its type's name capitalized.
+$ fvi --no-read --write-format=compact '[(1).class.name, #t@1(1).class.name, intrinsics.iota().class.name, stdout.class.name]'
+[@Int,@Pickle,@Iota,@OutputStream]
 --
 
 #

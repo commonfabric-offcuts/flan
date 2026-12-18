@@ -189,9 +189,8 @@ program:1:20: Unexpected token `(`; expected a number.
 
 These are the methods of the [class](../runtime/class.md) `Quant`, which every
 value of type `quant` is of; `Quant` is under `Value`. Besides the [universal
-methods](README.md#universal-methods), under which its `.type` is `@quant`, a
-`quant` has these. A `quant` has no `.length`, `.size`, `.tag`, `.payload`,
-or bracket form.
+methods](README.md#universal-methods), a `quant` has these. A `quant` has no
+`.length`, `.size`, `.tag`, `.payload`, or bracket form.
 
 ### `.unit`
 
