@@ -178,6 +178,20 @@ describe('update()', () => {
     expect(result.kept[0].note).toBe('kept: stdout differs from `raw.txt`');
   });
 
+  test('keeps a reference to a file in the case directory, matching or not', () => {
+    const source = '$ fvi < x.fval\n-- < x.fval\n';
+    const file   = CaseFile.parse('a/a-1.txt', source, values,
+      [{ path: 'a/a-1/x.fval', text: '[1]\n' }]);
+    const same   = CaseUpdater.update(file, [ok('[1]\n')], quoted);
+    const result = CaseUpdater.update(file, [ok('[2]\n')], quoted);
+
+    expect(same).toStrictEqual({ text: source, changed: 0, kept: [] });
+    expect(result.text).toBe(source);
+    expect(result.changed).toBe(0);
+    expect(result.kept.map((k) => k.note))
+      .toStrictEqual(['kept: stdout differs from `x.fval`']);
+  });
+
   test('keeps what cannot be written, and reports it', () => {
     const observed = [...MATCHING];
     observed[1] = { status: 0, stdout: new Uint8Array([0xff]), stderr: bytes('') };

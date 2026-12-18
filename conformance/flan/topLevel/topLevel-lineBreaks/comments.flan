@@ -1,0 +1,11 @@
+// Leading comment.
+
+it.size // The size.
+
+/* A block
+   comment. */
+it /* spans
+lines */ .class.name
+it[@a] /* one line */ .length
+
+// Trailing comment.

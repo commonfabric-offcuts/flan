@@ -42,12 +42,20 @@ const outDir                   = resolve(args[2]);
 // there is no need of the library, which decodes them.
 const decodeValues = () => new Uint8Array(0);
 
-let caseFiles;
+const caseFiles = [];
+let   errors    = 0;
 
-try {
-  caseFiles = CaseFile.parseAll(await loadFiles(conformanceDir), decodeValues);
-} catch (e) {
-  console.error(e.message);
+for (const { caseFile, error } of CaseFile.parseEach(
+  await loadFiles(conformanceDir), decodeValues)) {
+  if (caseFile === null) {
+    console.error(error?.message);
+    errors++;
+  } else {
+    caseFiles.push(caseFile);
+  }
+}
+
+if (errors !== 0) {
   exit(1);
 }
 

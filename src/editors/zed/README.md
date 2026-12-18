@@ -103,8 +103,8 @@ and formatting the file would change that while the case still passed.
 
 * `languages/flan/config.toml`: Flan configuration (`.flan`, `// ` and `/* */`
   comments, 2-space `tab_size`, auto-closing brackets).
-* `languages/fval1/config.toml`: FVAL1 configuration (`.fval`, `.fval1`, `// ` and
-  `/* */` comments, 2-space `tab_size`, auto-closing brackets).
+* `languages/fval1/config.toml`: FVAL1 configuration (`.fval`, `.fval1`,
+  `// ` and `/* */` comments, 2-space `tab_size`, auto-closing brackets).
 * `languages/flan-case/config.toml`: case file configuration (no file suffix,
   `# ` comments, 2-space `tab_size`, auto-closing parentheses and quotes).
 * `prepare-dev-extension.sh`: builds the grammars and stages a self-contained

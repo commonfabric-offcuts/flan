@@ -133,6 +133,22 @@ describe('itemsOf()', () => {
     ]);
   });
 
+  test('gets the files of a case directory as it does file sections', () => {
+    const file = CaseFile.parse('json/core/core-1.txt',
+      '$ fvi --read-format=json < b.txt\n--\n', values, [
+        { path: 'json/core/core-1/a.fval', text: '1\n' },
+        { path: 'json/core/core-1/b.txt',  text: '[2]\n' },
+        { path: 'json/core/core-1/c.flan', text: 'it\n' }
+      ]);
+
+    expect(SuiteCorpus.itemsOf([file]).map(
+      (item) => `${item.source} ${item.format} ${decoder.decode(item.bytes)}`))
+      .toStrictEqual([
+        'conformance json/core/core-1.txt: a.fval fval1 1\n',
+        'conformance json/core/core-1.txt: b.txt (read as json) json [2]\n'
+      ]);
+  });
+
   test('leaves out the sections the given function picks', () => {
     const items = itemsOf((section) => section.name.endsWith('.txt'));
 

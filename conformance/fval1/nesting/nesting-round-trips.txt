@@ -2,29 +2,6 @@
 # Canonical round trips of deeply nested arrays and records.
 #
 
-indented-1.fval:
-[
-  #Tagged@1 {
-    k: @sym
-  },
-  #0x[0102],
-  {
-    bytes: #0x[],
-    empty: [],
-    nested: [
-      {
-        deep: #T@1("x")
-      }
-    ],
-    rec: {}
-  }
-]
---
-
-compact-1.fval:
-[#Tagged@1{k:@sym},#0x[0102],{bytes:#0x[],empty:[],nested:[{deep:#T@1("x")}],rec:{}}]
---
-
 $ fvi --write-format=compact < indented-1.fval
 -- < compact-1.fval
 
