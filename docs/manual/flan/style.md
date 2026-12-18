@@ -196,10 +196,17 @@ function and a method, in a program and in a module alike.
 * **A function expression given as an argument needs neither,** a
   callback such as the `fn (-, x) => x * 2` of `xs.map(fn (-, x) => x * 2)`:
   the function it is passed to states what it takes and gives.
-* **Tests need not.** The Flan of a unit test or a conformance case has
-  guards and docs where they are what it tests, and need not elsewhere. The
-  manual's examples have them wherever they do not hide what an example
-  shows: a one-liner showing an operator has none.
+* **Tests follow it in part.** A test's Flan (a unit test's, or a
+  conformance case's) gives a function a result guard by default, leaving
+  one off only where that is essential to what the test checks; it has
+  argument guards as the test needs them; and it has no doc comments,
+  which in a test are more distraction than help, unless they are what it
+  tests. This guide as a whole applies most to a test's Flan stored as a
+  file (a `.flan` section of a conformance case file, a fixture file), and
+  much less to the one-line programs on its command lines (`fvi '...'`,
+  `flan --eval '...'`), which need not follow it.
+* **The manual's examples follow it** wherever guards and docs do not hide
+  what an example shows: a one-liner showing an operator has none.
 
 ```console
 $ flan --eval 'import { oneOf } from core:guards

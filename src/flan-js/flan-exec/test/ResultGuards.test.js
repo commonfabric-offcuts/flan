@@ -306,22 +306,22 @@ describe('result guards', () => {
         }
         public "get seen"() => seen
       }
-      const c = new Counter()
-      fn plain(x) :: c => x
-      fn withFinally(x) :: c {
+      const Counted = new Counter()
+      fn plain(x) :: Counted => x
+      fn withFinally(x) :: Counted {
         let n = 0
         try { return x } finally { n += 1 }
       }
-      fn overrideFinally(x) :: c {
+      fn overrideFinally(x) :: Counted {
         try { return x } finally { return x + 10 }
       }
-      fn withInner() :: c {
+      fn withInner() :: Counted {
         fn inner() { return "not an int" }
         const s = inner()
         return s.length
       }
       const escaped = block outer {
-        fn leave(flag) :: c {
+        fn leave(flag) :: Counted {
           if (flag) { break outer @escaped }
           return 99
         }
@@ -333,7 +333,7 @@ describe('result guards', () => {
         overrideFinally(3),
         withInner(),
         escaped,
-        c.seen
+        Counted.seen
       ]
     `);
 
@@ -477,7 +477,7 @@ describe('result guards', () => {
 
   test('works with user-defined guards and reports non-guard / void guards', () => {
     const custom = runProgram(`
-      class Positive {
+      class PositiveGuard {
         public assertAccepts(x) {
           Int.assertAccepts(x)
           if (x <= 0) {
@@ -485,8 +485,8 @@ describe('result guards', () => {
           }
         }
       }
-      const pos = new Positive()
-      fn f(x) :: pos => x
+      const Positive = new PositiveGuard()
+      fn f(x) :: Positive => x
       => [
         f(5),
         try { => f(-2) } catch (e) { => [e.problem, e.stack.length, e.stack[1][@name]] }

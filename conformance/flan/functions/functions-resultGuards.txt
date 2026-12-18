@@ -292,27 +292,27 @@ class Counter {
   public "get seen"() => seen
 }
 
-const c = new Counter()
-fn withFinally(x) :: c {
+const Counted = new Counter()
+fn withFinally(x) :: Counted {
   let n = 0
   try { return x } finally { n += 1 }
 }
-fn overrideFinally(x) :: c {
+fn overrideFinally(x) :: Counted {
   try { return x } finally { return x + 10 }
 }
-fn withInner() :: c {
+fn withInner() :: Counted {
   fn inner() { return "text" }
   return inner().length
 }
 const escaped = block outer {
-  fn leave(flag) :: c {
+  fn leave(flag) :: Counted {
     if (flag) { break outer @escaped }
     return 99
   }
   => leave(true)
 }
 
-[withFinally(2), overrideFinally(3), withInner(), escaped, c.seen]
+[withFinally(2), overrideFinally(3), withInner(), escaped, Counted.seen]
 --
 
 $ fvi --no-read --write-format=compact --load-from=once.flan
@@ -355,7 +355,7 @@ exit 2
 #
 
 guards.flan:
-class Positive {
+class PositiveGuard {
   public assertAccepts(x) {
     Int.assertAccepts(x)
     if (x <= 0) {
@@ -367,7 +367,7 @@ class Positive {
   }
 }
 
-class Odd {
+class OddGuard {
   public assertAccepts(x) {
     if ((x % 2) == 0) {
       throw #test.Even@1(x)
@@ -375,11 +375,11 @@ class Odd {
   }
 }
 
-const positive = new Positive()
-const odd      = new Odd()
+const Positive = new PositiveGuard()
+const Odd      = new OddGuard()
 
-fn makePos(n) :: positive => n
-fn makeOdd(n) :: odd => n
+fn makePos(n) :: Positive => n
+fn makeOdd(n) :: Odd => n
 
 [
   makePos(3),

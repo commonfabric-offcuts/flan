@@ -140,7 +140,7 @@ $ flan --eval 'fn box(T, v) { let x :: T = v; return { get: fn () => x, set: fn 
 #
 
 positive.flan:
-class Positive {
+class PositiveGuard {
   public assertAccepts(x) {
     Int.assertAccepts(x)
     if (x <= 0) {
@@ -148,8 +148,8 @@ class Positive {
     }
   }
 }
-const positive = new Positive()
-let n :: positive = 5
+const Positive = new PositiveGuard()
+let n :: Positive = 5
 n += 3
 const err = try {
   n -= 10

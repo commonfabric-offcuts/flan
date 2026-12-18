@@ -150,7 +150,7 @@ describe('`const` guards', () => {
 
   test('calls user-defined `.assertAccepts()` without wrapping and locates errors at the annotation', () => {
     const pred = `
-      class Positive {
+      class PositiveGuard {
         public assertAccepts(x) {
           Int.assertAccepts(x)
           if (x <= 0) {
@@ -158,17 +158,17 @@ describe('`const` guards', () => {
           }
         }
       }
-      const positive = new Positive()
+      const Positive = new PositiveGuard()
     `;
 
-    expect(runProgram(`${pred}\nconst n :: positive = 9\n=> n`)).toEqual(
+    expect(runProgram(`${pred}\nconst n :: Positive = 9\n=> n`)).toEqual(
       new FabricInt(9n));
 
     // User-defined custom error is thrown unmodified.
     const caught = runProgram(`
       ${pred}
       => try {
-        const n :: positive = -3
+        const n :: Positive = -3
         => n
       } catch (e) {
         => [e.problem.tag, e.problem.payload[@got]]
