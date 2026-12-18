@@ -32,12 +32,12 @@ compare two objects the same way, whatever their classes: an object is of
 type `object` whatever its class.
 
 Every object is of a **class**, as every value is: a
-[function](./function.md) and a [stream](./streams.md) are both of type
-`object`, and [`.class`](#methods) tells them apart. A class is itself an
-object (see [classes](./class.md)). The classes of objects, and only they,
-are under `Object`, so <code><i>x</i> instanceof Object</code> holds of
-every object and of nothing else (not of an `iota`: `Iota` is beside
-`Object`). They are these, each by name in [`core:base`](./imports.md#core):
+[function](./function.md) and a [stream](./streams.md) are both objects,
+and [`.class`](#methods) tells them apart. A class is itself an object (see
+[classes](./class.md)). The classes of objects, and only they, are under
+`Object`, so <code><i>x</i> instanceof Object</code> holds of every object
+and of nothing else (not of an `iota`: `Iota` is beside `Object`). They are
+these, each by name in [`core:base`](./imports.md#core):
 
 * `Function` -- A [function](./function.md).
 * `Guard` -- A built-in [guard](./guards.md).

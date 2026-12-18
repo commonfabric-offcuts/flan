@@ -97,7 +97,7 @@ statements](./functions.md#function-statements) it is in). Which binding that is
 depends
 only on where the name is written.
 
-A value of any type can be bound, an object included:
+Any value can be bound, an object included:
 
 ```console
 $ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length
@@ -313,9 +313,9 @@ while (i <= 100) {
 => n'
 5050
 
-$ flan --eval 'fn counter() {
+$ flan --eval 'fn counter() :: Function {
   let n = 0
-  return fn () { n = n + 1; return n }
+  return fn () :: Int { n = n + 1; return n }
 }
 const next = counter()
 next()

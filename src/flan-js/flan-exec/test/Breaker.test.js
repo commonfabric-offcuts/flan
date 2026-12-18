@@ -78,20 +78,20 @@ describe('a block with a breaker', () => {
       const node = Block.of([], null, null, 'break k');
 
       expect(node.kind).toBe('block');
-      expect(node.breaker).toBe('break k');
+      expect(node.breakerName).toBe('break k');
       expect(node.statements).toEqual([]);
       expect(node.result).toBeNull();
       expect(node.span).toBeNull();
       expect(node.tag).toBe(Block.TAG);
-      expect(String(/** @type {*} */ (node.payload).getElseNull('breaker')))
+      expect(String(/** @type {*} */ (node.payload).getElseNull('breakerName')))
         .toBe(String(new FabricSymbol('break k')));
     });
 
     test('a block with no breaker has none, and no such field', () => {
       const node = Block.of([]);
 
-      expect(node.breaker).toBeNull();
-      expect(/** @type {*} */ (node.payload).getElseNull('breaker'))
+      expect(node.breakerName).toBeNull();
+      expect(/** @type {*} */ (node.payload).getElseNull('breakerName'))
         .toBeNull();
     });
 
@@ -111,7 +111,7 @@ describe('a block with a breaker', () => {
         FlanAst.withoutSpans(FlanParser.parseExpression('block k { => 1 }')));
 
       expect(node).toBeInstanceOf(Block);
-      expect(node.breaker).toBe('break k');
+      expect(node.breakerName).toBe('break k');
       expect(node.result).toBeInstanceOf(Literal);
     });
 

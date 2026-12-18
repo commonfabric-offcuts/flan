@@ -123,7 +123,7 @@ describe('`let` guards', () => {
     // Compound assignment rejected when the new value fails the guard,
     // leaving the old value intact and pointing at the compound assignment.
     const guardDef = `
-      class Positive {
+      class PositiveGuard {
         public assertAccepts(x) {
           Int.assertAccepts(x)
           if (x <= 0) {
@@ -131,12 +131,12 @@ describe('`let` guards', () => {
           }
         }
       }
-      const positive = new Positive()
+      const Positive = new PositiveGuard()
     `;
 
     const res = runProgram(`
       ${guardDef}
-      let n :: positive = 5
+      let n :: Positive = 5
       n += 3
       const tag = try {
         n -= 10

@@ -21,8 +21,8 @@ with (`Function.EMIT_NAME`) and, if it runs against a value, that value. A
   (`VarDef`s, each seeing those before it), then its `funcs` (named
   `Function`s, bound together, `letrec`), then its statements (expressions
   and `VarSet`s), an optional `result` (the expression of a final `=>`
-  statement), and an optional `breaker`, a name bound to a new breaker for
-  the block, whose `break` ends the block early.
+  statement), and an optional `breakerName`, a name bound to a new breaker
+  for the block, whose `break` ends the block early.
 * `VarRef`: a name the environment must bind, written as an identifier or as
   <code>#ident("<i>name</i>")</code>; its static `referenceTextOf()` gives that
   written form.

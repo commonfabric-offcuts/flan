@@ -274,7 +274,7 @@ $ flan --debug-ast --eval '(fn () :: void { return })'
   body: #core.flan.ast.Function@1 {
     args: [],
     expr: #core.flan.ast.Block@1 {
-      breaker: @"break return",
+      breakerName: @"break return",
       result: #core.flan.ast.Block@1 {
         span: {
           length: 10,
@@ -331,7 +331,7 @@ $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.IsVoid@1 {
 true
 --
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.IsVoid@1 { expr: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VoidGuard@1 {}, expr: #core.flan.ast.Block@1 { breaker: @"break return", resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [] } }] } }, resultOpt: true }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.IsVoid@1 { expr: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VoidGuard@1 {}, expr: #core.flan.ast.Block@1 { breakerName: @"break return", resultOpt: true, statements: [], result: #core.flan.ast.Block@1 { statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [] } }] } }, resultOpt: true }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }'
 true
 --
 
@@ -356,7 +356,7 @@ program: At `body.expr.result`: Cannot give a result in this function.
 --
 exit 1
 
-$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VoidGuard@1 {}, expr: #core.flan.ast.Block@1 { breaker: @"break return", statements: [], result: #core.flan.ast.Block@1 { statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 1 }] } }] } } } }'
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.VoidGuard@1 {}, expr: #core.flan.ast.Block@1 { breakerName: @"break return", statements: [], result: #core.flan.ast.Block@1 { statements: [#core.flan.ast.Call@1 { target: #core.flan.ast.VarRef@1 { name: @"break return" }, message: #core.flan.ast.Message@1 { name: @break, args: [#core.flan.ast.Literal@1 { value: 1 }] } }] } } } }'
 --
 stderr:
 program: At `body.expr.result.statements[0]`: Cannot return a value from this function.

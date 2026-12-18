@@ -115,7 +115,7 @@ program:1:19-21: The value must be accepted by `Int`; got a value of class `Stri
 exit 1
 
 pos-ok.flan:
-class Pos {
+class PosGuard {
   public assertAccepts(x) {
     Int.assertAccepts(x)
     if (x <= 0) {
@@ -126,8 +126,8 @@ class Pos {
     }
   }
 }
-const pos = new Pos()
-const ok :: pos = 5
+const Pos = new PosGuard()
+const ok :: Pos = 5
 ok
 --
 
@@ -136,7 +136,7 @@ $ fvi --no-read --write-format=compact --load-from=pos-ok.flan
 --
 
 pos-bad.flan:
-class Pos {
+class PosGuard {
   public assertAccepts(x) {
     Int.assertAccepts(x)
     if (x <= 0) {
@@ -147,8 +147,8 @@ class Pos {
     }
   }
 }
-const pos = new Pos()
-const bad :: pos = -1
+const Pos = new PosGuard()
+const bad :: Pos = -1
 bad
 --
 

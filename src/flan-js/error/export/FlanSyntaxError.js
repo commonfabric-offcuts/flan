@@ -24,10 +24,10 @@ import { FlanError } from '#x/FlanError';
  * carries `null`.
  *
  * A syntax error raised by a data format a program calls (its `parse` or
- * `read`) also says which format it is of ({@link #format}), as the format
- * adds it ({@link FlanSyntaxError.withFormat}); a program can catch such an
- * error, as the problem `core.problem.NotWellFormed@1` (see the manual's
- * errors as values).
+ * `read`) also says which format it is of ({@link #formatName}), as the
+ * format adds it ({@link FlanSyntaxError.withFormat}); a program can catch
+ * such an error, as the problem `core.problem.NotWellFormed@1` (see the
+ * manual's errors as values).
  */
 export class FlanSyntaxError extends FlanError {
   /** @type {?string} The path (or other designation) of the source, if any. */
@@ -52,7 +52,7 @@ export class FlanSyntaxError extends FlanError {
    * @type {?string} The name of the data format whose text it is about, if
    * a data format raised it for a program, else `null`.
    */
-  #format = null;
+  #formatName = null;
 
   /**
    * @type {boolean} Whether it ends the run, being about text past one of
@@ -117,8 +117,8 @@ export class FlanSyntaxError extends FlanError {
    * if a data format raised it for a program (see {@link #withFormat}),
    * else `null`.
    */
-  get format() {
-    return this.#format;
+  get formatName() {
+    return this.#formatName;
   }
 
   /** @returns {?number} The 1-based line number, or `null`. */
@@ -2522,7 +2522,7 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * A state of `KeyPair@1` or `Unavailable@1` which, read as a payload, is
-   * not one the tag takes (a property missing, extra, or of the wrong type, an
+   * not one the tag takes (a property missing, extra, or of the wrong class, an
    * empty `algorithm`, an `Unavailable@1` reason outside its vocabulary).
    *
    * @param {StandardPayloadProblem} problem The problem.
@@ -2596,15 +2596,15 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * Gets the same error, as the data format whose text it is about raises
-   * it: with the format's name ({@link #format}), and otherwise the same.
+   * it: with the format's name ({@link #formatName}), and otherwise the same.
    * An error which already has a format is given back as it is.
    *
    * @param {FlanSyntaxError} error The error.
-   * @param {string} format The format's name.
+   * @param {string} formatName The format's name.
    * @returns {FlanSyntaxError} The error with the format.
    */
-  static withFormat(error, format) {
-    if (error.#format !== null) {
+  static withFormat(error, formatName) {
+    if (error.#formatName !== null) {
       return error;
     }
 
@@ -2615,7 +2615,7 @@ export class FlanSyntaxError extends FlanError {
       valueIndex: error.#valueIndex
     });
 
-    result.#format  = format;
+    result.#formatName = formatName;
     result.#endsRun = error.#endsRun;
 
     return result;

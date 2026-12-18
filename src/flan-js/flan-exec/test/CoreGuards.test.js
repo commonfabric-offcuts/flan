@@ -125,13 +125,13 @@ describe('`core:guards` in Flan', () => {
     const result = run(`
       import { exact, union } from core:guards
       import { messageOf } from core:errors
-      const gNamed   = exact(@ok, name: @Ok)
-      const gSited   = exact(@ok, span: { path: "app.flan", start: 4, length: 9 })
-      const gBoth    = exact(@ok, name: @Ok, span: { path: "app.flan", start: 4, length: 9 })
-      const gNeutral = union(Int, String)
-      const gEmpty   = exact(@ok, span: {})
+      const Named   = exact(@ok, name: @Ok)
+      const Sited   = exact(@ok, span: { path: "app.flan", start: 4, length: 9 })
+      const Both    = exact(@ok, name: @Ok, span: { path: "app.flan", start: 4, length: 9 })
+      const Neutral = union(Int, String)
+      const Empty   = exact(@ok, span: {})
       const failOf   = fn (g) => try { => g.assertAccepts(false) } catch (e) { => [e.problem.payload.keys(), messageOf(e)] }
-      => [failOf(gNamed), failOf(gSited), failOf(gBoth), failOf(gNeutral), failOf(gEmpty)]
+      => [failOf(Named), failOf(Sited), failOf(Both), failOf(Neutral), failOf(Empty)]
     `);
 
     expect(result).toStrictEqual(new FabricArray([
@@ -162,19 +162,19 @@ describe('`core:guards` in Flan', () => {
     const result = run(`
       import { Guard } from core:base
       import { union } from core:guards
-      const u1 = union(Int, String)
-      const singleNamed = union(Int, name: @MyInt)
-      const singleSited = union(Int, span: { path: "p", start: 2 })
-      const singleEmpty = union(Int, span: {})
-      const renamed     = union(u1, name: @IntOrStr)
+      const U1 = union(Int, String)
+      const SingleNamed = union(Int, name: @MyInt)
+      const SingleSited = union(Int, span: { path: "p", start: 2 })
+      const SingleEmpty = union(Int, span: {})
+      const Renamed     = union(U1, name: @IntOrStr)
       => [
-        singleNamed instanceof Guard,
-        singleNamed.name,
-        singleSited instanceof Guard,
-        singleSited.name,
-        singleEmpty == Int,
-        renamed == u1,
-        renamed.name
+        SingleNamed instanceof Guard,
+        SingleNamed.name,
+        SingleSited instanceof Guard,
+        SingleSited.name,
+        SingleEmpty == Int,
+        Renamed == U1,
+        Renamed.name
       ]
     `);
 
@@ -193,7 +193,7 @@ describe('`core:guards` in Flan', () => {
     const result = run(`
       import { arrayOf, union } from core:guards
 
-      class Even {
+      class EvenGuard {
         public accepts(x) => (x instanceof Int) && ((x % 2) == 0)
         public assertAccepts(x) {
           if (!this.accepts(x)) {
@@ -202,9 +202,9 @@ describe('`core:guards` in Flan', () => {
         }
       }
 
-      const even = new Even()
-      const EvenOrStr = union(even, String)
-      const Evens = arrayOf(even)
+      const Even = new EvenGuard()
+      const EvenOrStr = union(Even, String)
+      const Evens = arrayOf(Even)
       => [
         EvenOrStr.name,
         Evens.name,
@@ -232,8 +232,8 @@ describe('`core:guards` in Flan', () => {
         public accepts(unused x) => 42
         public assertAccepts(unused x) {}
       }
-      const g = union(new Broken(), String)
-      => g.accepts(1)
+      const G = union(new Broken(), String)
+      => G.accepts(1)
     `)).toThrow(
       'The result of `.accepts()` must be a `Boolean`; got a value of class `Int`.');
   });
@@ -291,8 +291,8 @@ describe('`core:guards` in Flan', () => {
   test('`from` propagates predicate throws and checks argument/keyword errors', () => {
     expect(() => run(`
       import { from } from core:guards
-      const g = from(fn (-) { throw #my.Boom@1 {} })
-      => g.assertAccepts(1)
+      const G = from(fn (-) { throw #my.Boom@1 {} })
+      => G.assertAccepts(1)
     `)).toThrow('#my.Boom@1{}');
 
     expect(() => run(`
@@ -339,28 +339,28 @@ describe('`core:guards` in Flan', () => {
       const childSrc = flanCode.parse("import { exact, union } from core:guards; fn main(unused g) => { exactOk: exact(@ok), intOrStr: union(Int, String), isEven: fn isEven(n) => (n instanceof Int) && ((n % 2) == 0) }")
       const child = vats.make(childSrc)
       const remote = child.init({})
-      const remoteGuard = remote[@exactOk]
-      const remoteUnion = remote[@intOrStr]
+      const RemoteGuard = remote[@exactOk]
+      const RemoteUnion = remote[@intOrStr]
       const remoteFn = remote[@isEven]
-      const combined = union(Int, remoteGuard)
-      const arrOfRemoteUnion = arrayOf(remoteUnion)
-      const fromRemoteFn = from(remoteFn)
-      const fromRemoteFnNamed = from(remoteFn, name: @RemoteEven)
-      fn take(x :: combined) => x
+      const Combined = union(Int, RemoteGuard)
+      const ArrOfRemoteUnion = arrayOf(RemoteUnion)
+      const FromRemoteFn = from(remoteFn)
+      const FromRemoteFnNamed = from(remoteFn, name: @RemoteEven)
+      fn take(x :: Combined) => x
       => [
-        remoteGuard.accepts(@ok),
-        remoteGuard.accepts(@no),
-        combined.accepts(1),
-        combined.accepts(@ok),
-        combined.accepts("no"),
+        RemoteGuard.accepts(@ok),
+        RemoteGuard.accepts(@no),
+        Combined.accepts(1),
+        Combined.accepts(@ok),
+        Combined.accepts("no"),
         take(@ok),
-        arrOfRemoteUnion.name,
-        arrOfRemoteUnion.accepts([1, "a"]),
-        arrOfRemoteUnion.accepts([true]),
-        fromRemoteFn.name,
-        fromRemoteFn.accepts(4),
-        fromRemoteFn.accepts(3),
-        fromRemoteFnNamed.name
+        ArrOfRemoteUnion.name,
+        ArrOfRemoteUnion.accepts([1, "a"]),
+        ArrOfRemoteUnion.accepts([true]),
+        FromRemoteFn.name,
+        FromRemoteFn.accepts(4),
+        FromRemoteFn.accepts(3),
+        FromRemoteFnNamed.name
       ]
     `, 'parent');
     const result = vat.prepareProgram(program)
@@ -389,10 +389,10 @@ describe('`core:guards` in Flan', () => {
       class Positive {
         public "op ()"(n) => (n instanceof Int) && (n > 0)
       }
-      const g1 = from(new Positive())
-      const g2 = from(new Positive(), name: @MyPos)
-      const g3 = from(new Positive(), span: { path: "p", start: 1, length: 4 })
-      => [g1.name, g1.iota.name ?? @none, g1.accepts(5), g1.accepts(-1), g2.name, g3.name]
+      const G1 = from(new Positive())
+      const G2 = from(new Positive(), name: @MyPos)
+      const G3 = from(new Positive(), span: { path: "p", start: 1, length: 4 })
+      => [G1.name, G1.iota.name ?? @none, G1.accepts(5), G1.accepts(-1), G2.name, G3.name]
     `);
 
     expect(result).toStrictEqual(new FabricArray([
@@ -460,8 +460,8 @@ describe('`core:guards` in Flan', () => {
         public accepts(unused x) => 42
         public assertAccepts(unused x) {}
       }
-      const g = arrayOf(new Broken())
-      => g.accepts([1])
+      const G = arrayOf(new Broken())
+      => G.accepts([1])
     `)).toThrow(
       'The result of `.accepts()` must be a `Boolean`; got a value of class `Int`.');
   });
@@ -470,11 +470,11 @@ describe('`core:guards` in Flan', () => {
     const result = run(`
       import { from } from core:guards
       fn nonEmpty(s) => (s instanceof String) && (s.length > 0)
-      const g1 = from(nonEmpty)
-      const g2 = from(nonEmpty, span: { path: "f.flan", start: 3, length: 8 })
-      const g3 = from(nonEmpty, name: "zero", span: { path: "f.flan", start: 3, length: 8 })
-      const g4 = from(fn (x) => x == 0)
-      => [g1.name, g2.name, g3.name, g4.name, g1.iota.name, g2.iota.name, g3.iota.name, g4.iota.name ?? @none]
+      const G1 = from(nonEmpty)
+      const G2 = from(nonEmpty, span: { path: "f.flan", start: 3, length: 8 })
+      const G3 = from(nonEmpty, name: "zero", span: { path: "f.flan", start: 3, length: 8 })
+      const G4 = from(fn (x) => x == 0)
+      => [G1.name, G2.name, G3.name, G4.name, G1.iota.name, G2.iota.name, G3.iota.name, G4.iota.name ?? @none]
     `);
 
     expect(result).toStrictEqual(new FabricArray([

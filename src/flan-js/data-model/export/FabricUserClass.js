@@ -46,7 +46,7 @@ import { FabricUserObject } from '#x/FabricUserObject';
 /**
  * @typedef {{ varNames?: ReadonlyArray<string>,
  *   methodNames?: ReadonlyArray<string>,
- *   finalMethods?: ReadonlyArray<string>,
+ *   finalMethodNames?: ReadonlyArray<string>,
  *   makeLevel?: ?MakeLevel }} Statics
  * A class's static members, as its metaclass's (see `FabricUserClass`):
  * the names of its static variables (its metaclass's instance variables),
@@ -139,11 +139,11 @@ export class FabricUserClass extends FabricClass {
   #makeLevel;
 
   /**
-   * @type {ReadonlyMap<string, string>} The methods declared `final` by this
-   * class or one over it: each name, and the name of the class which
-   * declares it so (for a metaclass, the name of its one instance).
+   * @type {ReadonlyMap<string, string>} The names of the methods declared
+   * `final` by this class or one over it: each, and the name of the class
+   * which declares it so (for a metaclass, the name of its one instance).
    */
-  #finalMethods;
+  #finalMethodNames;
 
   /**
    * @type {?FabricUserObject} The state of the class as its metaclass's one
@@ -177,10 +177,10 @@ export class FabricUserClass extends FabricClass {
    * @param {?MakeLevel} [makeLevel] What makes this class's part of an
    *   object of it or of a class under it; `null` (the default) if none is
    *   ever made of a class under it.
-   * @param {?{ finalMethods?: ReadonlyArray<string> }} [finals] The names of
-   *   the class's own methods declared `final`, or `null` (the default) for
-   *   none. A method a class over it declares `final` is one the class may
-   *   not define.
+   * @param {?{ finalMethodNames?: ReadonlyArray<string> }} [finals] The
+   *   names of the class's own methods declared `final`, or `null` (the
+   *   default) for none. A method a class over it declares `final` is one
+   *   the class may not define.
    * @param {?Statics} [statics] The class's static members, which are its
    *   metaclass's, or `null` (the default) for none.
    */
@@ -219,7 +219,7 @@ export class FabricUserClass extends FabricClass {
     // The name methods declared `final` are recorded with, and errors name:
     // for a metaclass, its one instance's (whose static methods they are).
     const label      = metaOf?.name ?? className;
-    const overFinals = (over === null) ? null : over.#finalMethods;
+    const overFinals = (over === null) ? null : over.#finalMethodNames;
 
     for (const name of methodNames) {
       const finalIn = overFinals?.get(name);
@@ -242,7 +242,7 @@ export class FabricUserClass extends FabricClass {
         },
         new MetaclassOf(className), superclass.metaclass,
         statics?.methodNames ?? [], statics?.makeLevel ?? null,
-        { finalMethods: statics?.finalMethods ?? [] });
+        { finalMethodNames: statics?.finalMethodNames ?? [] });
 
     super(iota, className, superclass, meta);
 
@@ -262,21 +262,21 @@ export class FabricUserClass extends FabricClass {
       table = own;
     }
 
-    const ownFinals = finals?.finalMethods ?? [];
+    const ownFinals = finals?.finalMethodNames ?? [];
     /** @type {ReadonlyMap<string, string>} */
-    let finalMethods = overFinals ?? FabricUserClass.#NO_FINALS;
+    let finalMethodNames = overFinals ?? FabricUserClass.#NO_FINALS;
 
     if (ownFinals.length !== 0) {
-      const all = new Map(finalMethods);
+      const all = new Map(finalMethodNames);
 
       for (const name of ownFinals) {
         all.set(name, label);
       }
 
-      finalMethods = all;
+      finalMethodNames = all;
     }
 
-    this.#finalMethods = finalMethods;
+    this.#finalMethodNames = finalMethodNames;
     this.#varNames     =
       Object.isFrozen(varNames) ? varNames : Object.freeze([...varNames]);
     this.#final        = isFinal;

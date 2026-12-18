@@ -199,7 +199,7 @@ exit 2
 #
 # The runtime errors of `**` on `int`s: a negative exponent, whose power an
 # `int` cannot hold; a power past the size limit, refused before it is
-# computed however large the exponent; and an exponent of another type.
+# computed however large the exponent; and an exponent of another class.
 #
 
 $ fvi --no-read '2 ** -1'

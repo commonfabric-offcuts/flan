@@ -303,7 +303,7 @@ a large thing and where it was cut, not all of it, and failing on a large
 input that is otherwise within the stated limits is a defect in itself.
 
 Open: what stands for the elided part and what it states (the depth cut
-at, the type and size of what was left out); where the cut falls by
+at, the class and size of what was left out); where the cut falls by
 default, and whether an option sets it; how eliding meets
 [incremental writing](./fvi/README.md#incremental-writing); how the
 `debug` form shows other summaries a reader of a large value wants

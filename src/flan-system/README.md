@@ -72,8 +72,12 @@ import { tty } from core:
 
 ---
 Whether a color is light.
+
+* args:
+  * color: The color, an RGB value, as `modeOf()` takes it.
+* returns: Whether it is.
 ---
-export fn isLight(color) => tty.modeOf(color) == @light
+export fn isLight(color :: String) :: Boolean => tty.modeOf(color) == @light
 ```
 
 A module names nothing from outside itself but what it imports (a
@@ -110,11 +114,11 @@ any program a vat runs may, and, as system Flan, from the `sys:` sources,
 the internal modules; and it names nothing else from outside itself: it declares `main`, so a free name is an unbound variable.
 
 ```scala
-fn main(grant) {
+fn main(grant :: Record) :: Object {
   const options = grant[@options]
 
   class Face {
-    public run() => options[@count] + 1
+    public run() :: Int => options[@count] + 1
   }
 
   return new Face()

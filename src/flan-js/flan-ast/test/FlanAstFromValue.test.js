@@ -184,7 +184,7 @@ describe('FlanAst.fromValue()', () => {
         call(intr(), '@infix +', [lit(1), lit(2)], ['@k', lit(3)])
       ],
       result:  ref('a'),
-      breaker: '@out',
+      breakerName: '@out',
       span
     });
     const read = /** @type {*} */ (FlanAst.fromValue(tree));
@@ -197,7 +197,7 @@ describe('FlanAst.fromValue()', () => {
       .toStrictEqual([['x', 'required']]);
     expect(read.statements[5].keywords).toStrictEqual(['k', read.statements[5].keywords[1]]);
     expect(read.statements[4].staticMessage).toBeNull();
-    expect(read.breaker).toBe('out');
+    expect(read.breakerName).toBe('out');
   });
 
   test.each([
@@ -236,8 +236,8 @@ describe('FlanAst.fromValue()', () => {
     ['a `VoidGuard` in expression position', null, () => node('If', { test: node('VoidGuard', {}), then: lit(1) }), 'At `test`: Expected an expression; got a `VoidGuard`.'],
     ['a `:: void` function with an expression body', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: lit(1) }), 'At `expr`: Cannot give a result in this function.'],
     ['a `:: void` function with a block result', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { statements: [], result: lit(1) }) }), 'At `expr.result`: Cannot give a result in this function.'],
-    ['a `:: void` function with a `return` value', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { breaker: '@break return', statements: [], result: node('Block', { statements: [call(ref('break return'), '@break', [lit(1)])] }) }) }), 'At `expr.result.statements[0]`: Cannot return a value from this function.'],
-    ['a `:: void` function escaping its `break return` breaker', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { breaker: '@break return', statements: [], result: node('Block', { statements: [ref('break return')] }) }) }), 'At `expr.result.statements[0]`: Cannot return a value from this function.'],
+    ['a `:: void` function with a `return` value', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { breakerName: '@break return', statements: [], result: node('Block', { statements: [call(ref('break return'), '@break', [lit(1)])] }) }) }), 'At `expr.result.statements[0]`: Cannot return a value from this function.'],
+    ['a `:: void` function escaping its `break return` breaker', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { breakerName: '@break return', statements: [], result: node('Block', { statements: [ref('break return')] }) }) }), 'At `expr.result.statements[0]`: Cannot return a value from this function.'],
     ['a `:: void` function missing `resultOpt`', null, () => node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { statements: [] }) }), 'At the root: Missing field `resultOpt` of a `Function`.'],
     ['a constructor with a `VoidGuard` result guard', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: node('Function', { args: [], resultGuard: node('VoidGuard', {}), expr: node('Block', { statements: [] }), resultOpt: true }), staticConstructor: staticNode() }), 'At `instanceConstructor.resultGuard`: Expected no such field (a constructor has no result guard); got a value of class `Pickle`.'],
     ['a constructor with a result guard', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: node('Function', { args: [], resultGuard: ref('Int'), expr: lit(1) }), staticConstructor: staticNode() }), 'At `instanceConstructor.resultGuard`: Expected no such field (a constructor has no result guard); got a value of class `Pickle`.'],
@@ -255,7 +255,7 @@ describe('FlanAst.fromValue()', () => {
     ['an instance variable with an `expr`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceVars: [node('ClassVar', { name: '@x', expr: lit(1) })], instanceConstructor: ctorNode(), staticConstructor: staticNode() }), 'At `instanceVars[0]`: Unexpected field `expr` in a `ClassVar`.'],
     ['a static variable with an `expr`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode(), staticVars: [node('ClassVar', { name: '@k', expr: lit(1) })], staticConstructor: staticNode() }), 'At `staticVars[0]`: Unexpected field `expr` in a `ClassVar`.'],
     ['an unnamed class in `funcs`', null, () => node('Block', { funcs: [node('Class', { superclass: ref('Object'), instanceConstructor: ctorNode(), staticConstructor: staticNode() })], statements: [] }), 'At `funcs[0]`: Expected a `Class` with a `name`; got one without.'],
-    ['a `final` method name of no method', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode(), finalMethods: ['@m'], staticConstructor: staticNode() }), 'At `finalMethods[0]`: Expected a non-empty `array` of `symbol`s, each the name of one of the class\'s methods of that side, no name twice (or no such field); got a value of class `Symbol`.'],
+    ['a `final` method name of no method', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode(), finalMethodNames: ['@m'], staticConstructor: staticNode() }), 'At `finalMethodNames[0]`: Expected a non-empty `array` of `symbol`s, each the name of one of the class\'s methods of that side, no name twice (or no such field); got a value of class `Symbol`.'],
     ['a member class among the helper functions', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceConstructor: ctorNode(), instanceFuncs: [node('Class', { name: '@I', superclass: ref('Object'), instanceConstructor: ctorNode(), staticConstructor: staticNode() })], staticConstructor: staticNode() }), 'At `instanceFuncs[0]`: Expected a `Function` with a `name`; got a `Class`.'],
     ['a member class\'s slot which may hold `void`', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceVars: [node('ClassVar', { name: '@I', memberClass: true, opt: true })], instanceConstructor: ctorNode(), staticConstructor: staticNode() }), 'At `instanceVars[0].memberClass`: Expected no such field with `opt` or `mutable` (a member class\'s slot is neither); got `true`.'],
     ['a class variable with a non-`VarRef` guard', null, () => node('Class', { name: '@P', superclass: ref('Object'), instanceVars: [node('ClassVar', { name: '@x', guard: lit(1) })], instanceConstructor: ctorNode(), staticConstructor: staticNode() }), 'At `instanceVars[0].guard`: Expected a `VarRef`; got a `Literal`.'],
@@ -309,7 +309,7 @@ describe('stated results which go nowhere', () => {
   test('reports a `break` with a value out of a `block` statement', () => {
     const brk = call(ref('break k'), '@break', [lit(1)]);
     const tree = node('Block', {
-      statements: [node('Block', { breaker: '@break k', statements: [brk] })]
+      statements: [node('Block', { breakerName: '@break k', statements: [brk] })]
     });
 
     expect(errorOf(tree)).toBe(

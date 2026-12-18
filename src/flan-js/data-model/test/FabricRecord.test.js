@@ -269,7 +269,7 @@ describe('`with`', () => {
         'Method `.with()` takes one argument or an even number of them; got 3.'));
   });
 
-  test('throws a runtime error for a key of the wrong type', () => {
+  test('throws a runtime error for a key of the wrong class', () => {
     let error = null;
 
     try {
@@ -305,7 +305,7 @@ describe('`without`', () => {
     expect(record._model_without(sym('a'))).not.toBe(record);
   });
 
-  test('throws a runtime error for a key of the wrong type', () => {
+  test('throws a runtime error for a key of the wrong class', () => {
     expect(() => rec(['a', 1])._model_without(sym('a'), int(1))).toThrow(
       new FlanRuntimeError('Argument 2 of `.without()` must be a `Symbol` or a'
         + ' `String`; got a value of class `Int`.'));

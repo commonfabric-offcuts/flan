@@ -130,11 +130,11 @@ Besides [an object's](./object.md#methods), a `Guard` has:
 ```console
 $ fvi --no-read --write-format=compact 'import { Guard } from core:base
 import { exact, union } from core:guards
-const named = union(Int, exact(@none), name: @IntOrNone)
-const sited = union(Int, exact(@none), span: { path: "app.flan", start: 4, length: 9 })
-[named instanceof Guard, named instanceof Object, named.accepts(1), named.accepts(@none), named.accepts("x")]
-try { => named.assertAccepts("x") } catch (e) { => [e.problem, errors.messageOf(e)] }
-try { => sited.assertAccepts("x") } catch (e) { => [e.problem, errors.messageOf(e)] }'
+const IntOrNone = union(Int, exact(@none), name: @IntOrNone)
+const Sited = union(Int, exact(@none), span: { path: "app.flan", start: 4, length: 9 })
+[IntOrNone instanceof Guard, IntOrNone instanceof Object, IntOrNone.accepts(1), IntOrNone.accepts(@none), IntOrNone.accepts("x")]
+try { => IntOrNone.assertAccepts("x") } catch (e) { => [e.problem, errors.messageOf(e)] }
+try { => Sited.assertAccepts("x") } catch (e) { => [e.problem, errors.messageOf(e)] }'
 [true,true,true,true,false]
 [#core.problem.NotAccepted@1{className:@String,guardName:@IntOrNone},"The value must be accepted by `IntOrNone`; got a value of class `String`."]
 [#core.problem.NotAccepted@1{className:@String,span:{length:9,path:"app.flan",start:4}},"The value must be accepted by the guard made at `app.flan@4+9`; got a value of class `String`."]
@@ -160,6 +160,6 @@ program:1:36-49: Argument 2 of `union()` must be a guard; got a value of class `
 $ flan --eval 'import { exact } from core:guards; exact(1, span: { start: -1 })'
 program:1:36-64: Keyword argument `span` must be a span record: `start` must be an `int`, not negative.
 
-$ flan --eval 'import { from } from core:guards; const g = from(fn (-) => 1); g.accepts(0)'
+$ flan --eval 'import { from } from core:guards; const G = from(fn (-) => 1); G.accepts(0)'
 program:1:64-75: The result of the function given to `from()` must be a `Boolean`; got a value of class `Int`.
 ```

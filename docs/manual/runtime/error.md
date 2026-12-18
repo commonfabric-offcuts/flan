@@ -58,10 +58,10 @@ made.
   <i>s</i>)</code> would, so its stack is captured at the `throw` unless given
   one. An `Error` made with `new` and thrown later keeps the stack of its `new`.
 * By the system, for its own errors which a program can catch: the
-  errors of values and calls (an index of the wrong type,
+  errors of values and calls (an index of the wrong class,
   `core.problem.IndexNotInt@1 { className }`, a wrong argument, and so on), and those of arithmetic, comparison,
   conversion and coercion, and templates (division by zero, operands of
-  different types, an `as` that cannot convert, and so on); and those of
+  different classes, an `as` that cannot convert, and so on); and those of
   options, streams and files, the data formats' writing, and hashing (a
   value JSON cannot write, a closed stream, a file which cannot be opened,
   and so on); and a syntax error which a call raises as the program runs, as

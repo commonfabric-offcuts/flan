@@ -153,7 +153,7 @@ historical records described below.
 Instances of the rule:
 
 * A retired syntax or option form gets no error message of its own. It is an
-  unrecognized form, or a value of the wrong type, and gets exactly the error
+  unrecognized form, or a value of the wrong class, and gets exactly the error
   any other such input gets: if palette colors once written as bare integers
   are now written <code>xterm<i>N</i></code>, a bare integer is reported as any
   other malformed color is.
@@ -227,6 +227,17 @@ finds nothing.
   `.value`, not `.day`, which reads as if it got something other than what
   the wrapper holds. A type of several parts (`hash`) has a getter per part
   instead.
+* A field, argument, keyword argument, or property named for a thing which
+  holds that thing's name, rather than the thing, is named
+  <code><i>thing</i>Name</code>, so that it does not read as if it held the
+  thing: a problem's `className` and `superclassName`, and its `formatName`
+  (`@fval1`, where the data format itself is a value a program can hold); a
+  `Class` AST node's `finalMethodNames`, beside its `instanceMethods`, which
+  hold the methods; and `flanCode.parse()`'s `itemName:`, the name a
+  top-level program's item is bound under, where `vat.run(item)` takes the
+  item itself. Something which exists only as a name is named as itself: a
+  pickle's `tag`, a record's or a keyword argument's `key`, a `quant`'s
+  `unit`, a command-line `option`, an import's `namespace`.
 * A function or method that makes a data value is named for the value, with
   the bare type noun: `pickle(tag, payload)`, not `newPickle()`, since two
   calls with the same arguments make equal values, nothing fresh. `new…` is

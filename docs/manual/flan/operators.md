@@ -358,10 +358,10 @@ its operands, and each a call of the first operand's method for the operator
 
 `int` and `float` have the methods (see [`int`](../data-model/int.md#methods)
 and [`float`](../data-model/float.md#methods)). The two operands must be of
-one type: an `int` and a `float`, or either with a value of another type,
-are a runtime error (``Cannot add values of different types: `int`,
-`float`.``), and a first operand whose type has no such method is the
-runtime error of a method call of a method its type does not have. On
+one class: an `int` and a `float`, or either with a value of another class,
+are a runtime error (``Cannot add a value of class `Int` and one of class
+`Float`.``), and a first operand whose class has no such method is the
+runtime error of a method call of a method its class does not have. On
 `int`s, a result too large is a runtime error, as a literal too large is a
 syntax error (see [limits](../limits.md)). On `float`s, the operators follow
 IEEE 754, as JS's do, so nothing is an error: dividing by zero gives an
@@ -442,7 +442,7 @@ evaluated only when it decides the result, and both operands must be `boolean`s:
 * `a && b`: `true` if both are, without evaluating `b` if `a` is `false`.
 * `a || b`: `true` if either is, without evaluating `b` if `a` is `true`.
 
-So the result is always a `boolean`, and an operand of another type, on either
+So the result is always a `boolean`, and an operand of another class, on either
 side, is the `if` test's error, located at that operand. Unlike
 JavaScript's, the operators do not produce an operand's value: Flan has no
 [truthiness](./differences-from-javascript.md#no-truthiness).
@@ -470,7 +470,7 @@ The **conditional operator** is written <code><i>test</i> ? <i>then</i> :
 <i>else</i></code>. Like the boolean operators, it is not a call: it is an
 [`if`](./blocks.md#if) (see [desugaring](./desugaring.md#forms-defined-as-if)),
 so that only the part the test chooses is evaluated, and the test must be a
-`boolean` (an operand of another type is the `if` test's error, located at the
+`boolean` (an operand of another class is the `if` test's error, located at the
 test). Unlike the boolean operators, the result is whatever the chosen part
 produces, a value of any type or `void`.
 
@@ -523,7 +523,7 @@ method for the operator:
 work as JS's on `bigint`s do: an `int` is read as an unbounded two's
 complement, so `-8 & 7` is `0` and `-1 ^ 5` is `-6`; a negative amount
 shifts the other way (`1 << -1` is `0`). There is no `>>>`, which has no
-meaning on unbounded numbers. A second operand of another type is a runtime
+meaning on unbounded numbers. A second operand of another class is a runtime
 error (``Cannot bitwise-and a value of class `Int` and one of class `Float`.``,
 and "shift", "bitwise-or", and "bitwise-xor" likewise), and a left shift
 whose result would be too large is the runtime error for an `int` too large,
@@ -579,7 +579,7 @@ call it is):
 Every value has the method `op as` (see [universal
 methods](../data-model/README.md#universal-methods)), and every class the
 method `op as from` (see [classes](../runtime/class.md)), each giving no
-answer unless a type, or a [class a program
+answer unless a data type's class, or a [class a program
 defines](./classes.md#getters-and-operators), has its own. So both are
 always called, as any method is, and a side without a conversion leaves it
 to the other.
@@ -632,7 +632,7 @@ program:1:1-10: Cannot convert a value of class `String` to class `Int`.
 ### Spreads and `as`
 
 A spread converts by `as`. An array literal's spread and an argument spread take
-an `array` as it is, and convert a value of any other type to one, as
+an `array` as it is, and convert a value of any other class to one, as
 `value as Array` would; a record literal's spread and a keyword spread take a
 `record` as it is, and convert anything else to one, as `value as Record` would
 (see [desugaring](./desugaring.md#literals-with-expressions-in-them)). A value
@@ -759,8 +759,8 @@ operator](#the--operator).)
   [`int`](../data-model/int.md#methods) and
   [`float`](../data-model/float.md#methods)).
 
-No other type has any of these methods, so `!1`, `~true`, and `-"a"` are runtime
-errors, of a method call of a method the receiver's type does not have, which
+No other class has any of these methods, so `!1`, `~true`, and `-"a"` are runtime
+errors, of a method call of a method the receiver's class does not have, which
 name the method, `op` and the operator. An object's
 [class](./classes.md#getters-and-operators) may define any of the four, as it
 may the binary operators' methods.

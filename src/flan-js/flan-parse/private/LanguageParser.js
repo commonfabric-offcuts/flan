@@ -408,14 +408,14 @@ export class LanguageParser extends LanguageValueParser {
    * @param {Array<FlanStatement>} statements The statements, as parsed.
    * @param {?FlanExpression} result The result, or `null` for none.
    * @param {?TextSpan} span The whole block's span, or `null` for none.
-   * @param {?string} [breaker] The name the whole block's breaker is bound
-   *   to, or `null` (the default) for none.
+   * @param {?string} [breakerName] The name the whole block's breaker is
+   *   bound to, or `null` (the default) for none.
    * @param {boolean} [resultOpt] Whether the result may produce `void`
    *   (default `false`), as written; a block made around a nested one
    *   which has the result has it too.
    * @returns {Block} The block.
    */
-  blockOf(statements, result, span, breaker = null, resultOpt = false) {
+  blockOf(statements, result, span, breakerName = null, resultOpt = false) {
     /** @type {Array<VarDef>} */
     const vars  = [];
     /** @type {Array<FlanFunction>} */
@@ -435,8 +435,8 @@ export class LanguageParser extends LanguageValueParser {
         const inner    = this.blockOf(rest, result, restSpan, null, resultOpt);
 
         return (result === null)
-          ? Block.of([...body, inner], null, span, breaker, vars, funcs)
-          : Block.of(body, inner, span, breaker, vars, funcs, resultOpt);
+          ? Block.of([...body, inner], null, span, breakerName, vars, funcs)
+          : Block.of(body, inner, span, breakerName, vars, funcs, resultOpt);
       } else if (isVar) {
         vars.push(/** @type {VarDef} */ (statement));
       } else if (isFunc) {
@@ -446,7 +446,7 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    return Block.of(body, result, span, breaker, vars, funcs,
+    return Block.of(body, result, span, breakerName, vars, funcs,
       resultOpt && (result !== null));
   }
 
@@ -553,11 +553,11 @@ export class LanguageParser extends LanguageValueParser {
    *
    * @param {Array<FlanStatement>} statements The statements, as parsed.
    * @param {?TextSpan} span The program's span, or `null` for none.
-   * @param {?string} item The name of the argument for the value the
+   * @param {?string} itemName The name of the argument for the value the
    *   program runs against, or `null` for none.
    * @returns {FlanFunction} The function.
    */
-  topLevelProgramOf(statements, span, item) {
+  topLevelProgramOf(statements, span, itemName) {
     const emit = FunctionNode.EMIT_NAME;
     const body = statements.map((statement) => {
       if ((statement.kind === 'varDef') || (statement.kind === 'varSet')
@@ -575,8 +575,8 @@ export class LanguageParser extends LanguageValueParser {
 
     const argDecls = [Arg.of(emit, 'required')];
 
-    if (item !== null) {
-      argDecls.push(Arg.of(item, 'required'));
+    if (itemName !== null) {
+      argDecls.push(Arg.of(itemName, 'required'));
     }
 
     return FunctionNode.of(null, argDecls, this.blockOf(body, null, span),
@@ -3628,8 +3628,8 @@ export class LanguageParser extends LanguageValueParser {
         staticConstructor: staticCtor,
         staticMethods:     staticMeth,
         staticFuncs:       staticFns,
-        finalMethods:       finals,
-        staticFinalMethods: staticFin
+        finalMethodNames:       finals,
+        staticFinalMethodNames: staticFin
       },
       superclass);
     const node         = LanguageParser.#withStateRefs(parsed);
@@ -4224,7 +4224,7 @@ export class LanguageParser extends LanguageValueParser {
 
     if (isConstructor) {
       if ((func.expr.kind === 'block')
-          && (func.expr.breaker
+          && (func.expr.breakerName
             === Block.breakerNameOf(FunctionNode.RETURN_KEYWORD))) {
         throw FlanSyntaxError.returnInConstructor(keyword.location);
       }
@@ -6512,7 +6512,7 @@ export class LanguageParser extends LanguageValueParser {
       return ((block.result === null) && !usesReturn) ? 'noResult' : null;
     }
 
-    return ((block.result === null) && (block.breaker === null))
+    return ((block.result === null) && (block.breakerName === null))
       ? 'voidBody'
       : null;
   }
@@ -7036,12 +7036,12 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Whether an expression plainly throws without completing normally: a
-   * `throw`, an unnamed block (one with no `breaker`) that plainly throws in
-   * one of its `vars`, `statements`, or `result`, an `if`/`else` both of
-   * whose branches plainly throw, or a `try` whose `finally` plainly throws
-   * or whose `body` (and `handler`, if present) plainly throws. A named block
-   * (or loop, which desugars to one) is not counted, since a `break` can
-   * leave it early.
+   * `throw`, an unnamed block (one with no `breakerName`) that plainly
+   * throws in one of its `vars`, `statements`, or `result`, an `if`/`else`
+   * both of whose branches plainly throw, or a `try` whose `finally` plainly
+   * throws or whose `body` (and `handler`, if present) plainly throws. A
+   * named block (or loop, which desugars to one) is not counted, since a
+   * `break` can leave it early.
    *
    * @param {FlanExpression} node The expression.
    * @returns {boolean} `true` if `node` plainly throws.
@@ -7053,7 +7053,7 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       case 'block': {
-        if (node.breaker !== null) {
+        if (node.breakerName !== null) {
           return false;
         }
 

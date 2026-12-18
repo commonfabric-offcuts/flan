@@ -270,7 +270,7 @@ program of, as a maker of [vats](./vats.md) needs:
   [writing its own results](./vats.md#top-level-programs); or
   `@expression`, a program whose body is one expression (text of
   statements is an error).
-* `item? :: Symbol`: for `@topLevel` only (with another form, it is an
+* `itemName? :: Symbol`: for `@topLevel` only (with another form, it is an
   error), the name the value a top-level program runs against is bound
   under (as `fvi` binds `it`). Without it, the program runs against no
   value.
@@ -306,7 +306,7 @@ errors](../flan/errors.md#syntax-errors)):
 $ flan --eval 'import { json } from core:dataFormats; try { => json.parse("[1,", path: "settings") } catch (e) { => e.problem }'
 #core.problem.NotWellFormed@1 {
   column: 4,
-  format: @json,
+  formatName: @json,
   line: 1,
   message: "Expected a value.",
   path: "settings"
@@ -365,7 +365,7 @@ which concerns the results `fvi` writes and not what a program prints.
 A keyword which is neither one of these four nor a
 [style keyword argument](#the-style-keyword-arguments) (`format` included)
 is the runtime error of a keyword the method does not take; a value of the
-wrong type, or a symbol which names no layout, is a
+wrong class, or a symbol which names no layout, is a
 [runtime error](../flan/errors.md#runtime-error-catalog) too.
 
 The format and the keyword arguments say what `--write-format` says. A word
@@ -519,7 +519,7 @@ $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, 1, pa
 program:1:41-127: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of class `Record`.
 ```
 
-A style keyword argument of the wrong type, a symbol which names no width,
+A style keyword argument of the wrong class, a symbol which names no width,
 a width
 outside the range, a record which is not a well-formed palette record (a
 per-mode record of `fvi`'s among them, and a palette with a color which is

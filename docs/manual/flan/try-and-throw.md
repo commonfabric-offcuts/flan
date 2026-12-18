@@ -50,7 +50,7 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   unchanged); and a pickle as the problem of a new `Error`, whose stack is
   captured at the `throw`. Anything else is a runtime error which
   [ends the run](./errors.md#errors-which-end-the-run), as is a braced
-  form's `cause` or `stack` of the wrong type.
+  form's `cause` or `stack` of the wrong class.
 * **<code>throw { <i>problem</i>, ... }</code>**, the braced form (after
   `throw`, a `{` always begins it), makes a new `Error` from a problem, which
   must be a pickle, and the keyword arguments `cause` (an `Error`) and `stack`
@@ -132,17 +132,18 @@ program:1:1-25: #my.Oops@1{x:1}
 
 **What a `catch` catches:** a `catch` catches every `Error` a `throw`
 throws, and of the system's own errors those converted to problems so far: the
-errors of values and calls, such as an index of the wrong type
+errors of values and calls, such as an index of the wrong class
 (`core.problem.IndexNotInt@1 { className }`), a method or getter a value lacks, a wrong argument or count of arguments, and `void`
 where a value is needed; and the errors of arithmetic, comparison, conversion
 and coercion, and templates, such as division by zero
-(`core.problem.DivisionByZero@1 {}`) and operands of different types; and
+(`core.problem.DivisionByZero@1 {}`) and operands of different classes; and
 the errors of options, streams and files, the data formats' writing, and
 hashing, such as a value JSON cannot write
-(`core.problem.ClassNotWritable@1 { format, className }`); and a syntax error which
-a call raises as the program runs, as a data format's `parse` or `read` does
-(`core.problem.NotWellFormed@1 { format?, message, path?, line?, column? }`)
-(the [errors catalog](./errors.md#runtime-errors) names each one's problem).
+(`core.problem.ClassNotWritable@1 { formatName, className }`); and a syntax
+error which a call raises as the program runs, as a data format's `parse` or
+`read` does (`core.problem.NotWellFormed@1 { formatName?, message, path?,
+line?, column? }`) (the [errors catalog](./errors.md#runtime-errors) names
+each one's problem).
 The errors past the implementation's limits, and the use of an object
 before it is ready, pass through every `try`, by design (above), and so do a program's own syntax errors, which arise before
 it runs.

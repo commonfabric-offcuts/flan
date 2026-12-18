@@ -10,8 +10,8 @@ series.fval:
 --
 
 #
-# A built-in object, `stdin`: its type, which is `object`, and its own
-# `iota`, which has the object's name.
+# A built-in object, `stdin`: its class, and its own `iota`, which has the
+# object's name.
 #
 
 $ fvi --no-read --write-format=compact \
@@ -57,7 +57,7 @@ program:1:2-23: Cannot use an expression which produces `void` as a method argum
 exit 1
 
 #
-# An `iota`: its type and its sequence number. The count goes on from one
+# An `iota`: its class and its sequence number. The count goes on from one
 # `intrinsics.iota()` to the next and from one expression of the list to the
 # next.
 #
@@ -114,7 +114,7 @@ program:1:1-15: Cannot get `.iota` of a value of class `Iota`.
 exit 1
 
 #
-# The getters the two types do not have.
+# Methods which an `iota` and an object do not have.
 #
 
 $ fvi --no-read 'intrinsics.iota().name()'

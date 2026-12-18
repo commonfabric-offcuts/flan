@@ -444,7 +444,7 @@ in.close()
 $ flan --eval "$(cat child.flan read.flan closeInput.flan)"
 #core.problem.StreamClosed@1 {
   kind: @input,
-  object: @closeChild.flan
+  objectName: @closeChild.flan
 }
 --
 

@@ -132,7 +132,7 @@ a `fid1` hash.
 `fid1` hashes data. An
 [identity-bearing object](../runtime/README.md#identity-bearing-objects) is
 not data and has no row above, so hashing one with `fid1`, or a value with
-one anywhere inside it, is a runtime error naming the object's type; [the
+one anywhere inside it, is a runtime error naming the object's class; [the
 `flan` algorithm](#the-flan-algorithm) hashes those.
 
 ```console

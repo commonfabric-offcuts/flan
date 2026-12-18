@@ -424,7 +424,7 @@ export class PrintFormat {
    *   format's `write()`'s keyword arguments.
    * @returns {PrintFormat} The format.
    * @throws {FlanRuntimeError} Thrown if the record has a key which is
-   *   not an option, an option of the wrong type, a name which is not a
+   *   not an option, an option of the wrong class, a name which is not a
    *   format or a layout, or an option the format does not take.
    */
   static fromOptions(options, format, subject) {

@@ -42,7 +42,7 @@ When `C`'s construction returns, the object is [ready](#readiness), and
 
 ```console
 $ flan --eval 'let log = []
-fn note(x) { log = log.append(x); return x }
+fn note(x :: Symbol) :: Symbol { log = log.append(x); return x }
 class A {
   unused const a = note(@a)
   constructor() { note(@aBody) }
@@ -172,15 +172,15 @@ $ flan --eval 'class Account {
   const owner
   const balance
 
-  constructor(owner, balance) {}
+  constructor(owner :: Symbol, balance :: Int) {}
 
-  static public opened(owner) {
+  static public opened(owner :: Symbol) :: Account {
     const a = new Account(owner, 0)
     a.audit()
     return a
   }
 
-  public audit() => [owner, balance]
+  public audit() :: Array => [owner, balance]
 }
 => Account.opened(@ann).audit()'
 [
@@ -265,7 +265,7 @@ scope outside the class:
 $ flan --eval 'let made = 0
 class Shape {
   constructor() { made += 1 }
-  static public made() => made
+  static public made() :: Int => made
 }
 class Square extends Shape {}
 new Shape()
@@ -309,7 +309,7 @@ class only once every static variable is assigned.
 ```console
 $ flan --eval 'class P {
   static const K = 1
-  static fn h() => K
+  static fn h() :: Int => K
   static const J = h()
 }'
 program:4:20: Cannot use static helper function `h` before every static variable is assigned.
@@ -352,11 +352,11 @@ ready. Before then:
 ```console
 $ flan --eval 'class Point {
   const x
-  constructor(x) {}
+  constructor(x :: Int) {}
   static const ORIGIN = new Point(0)
   static const READY = this.objectReady
-  static public origin() => [ORIGIN.getX(), READY]
-  public getX() => x
+  static public origin() :: Array => [ORIGIN.getX(), READY]
+  public getX() :: Int => x
 }
 => [Point.origin(), Point.objectReady]'
 [

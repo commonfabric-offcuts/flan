@@ -63,8 +63,8 @@ A program is made into the form a vat runs by
 ### Top-level programs
 
 A top-level program is a sequence of statements, each of whose values is a
-result, run against a value (bound under the name `item:` gives, when the
-program is parsed) or against none. In a vat, it writes its own results.
+result, run against a value (bound under the name `itemName:` gives, when
+the program is parsed) or against none. In a vat, it writes its own results.
 Its grant has, besides the names the program uses free:
 
 * `resultFile` -- The [output stream](./streams.md) the results are written
@@ -99,7 +99,7 @@ a vat of its own, granted the capabilities its page lists, its result
 file, and the format `--write-format` names.
 
 ```console
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it + 1; void; it * 10", form: @topLevel, item: @it))
+$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it + 1; void; it * 10", form: @topLevel, itemName: @it))
 const face = v.init({ resultFile: stdout, format: dataFormats.fval1 })
 face.run(5)
 => face.run(7) ?? @void'
@@ -145,7 +145,7 @@ $ flan --eval 'const text = "fn main() => 1\nunused fn f() => zork"
 ]
 
 $ flan --eval 'const text = "it + rate\nit * tax"
-const program = dataFormats.flanCode.parse(text, form: @topLevel, item: @it)
+const program = dataFormats.flanCode.parse(text, form: @topLevel, itemName: @it)
 => try { vats.make(program, grantNames: [@rate]) } catch (e) { => [errors.messageOf(e), errors.locationOf(e.problem.payload[@span], text)] }'
 [
   "Unbound variable: `tax`.",
@@ -278,7 +278,7 @@ second. Within a vat, no two `iota`s have the same number.
 
 ```console
 $ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("=> [f(20), f.class.name]"))
-fn twice(x) => x * 2
+fn twice(x :: Int) :: Int => x * 2
 => v.init({ f: twice })'
 [
   40,

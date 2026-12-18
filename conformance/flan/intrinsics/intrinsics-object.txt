@@ -8,7 +8,7 @@
 #
 
 #
-# Its type, class, and `iota`, which is that of a built-in object.
+# Its class, and its `iota`, which is that of a built-in object.
 #
 
 $ fvi --no-read --write-format=compact \

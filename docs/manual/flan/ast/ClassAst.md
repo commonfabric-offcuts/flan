@@ -6,10 +6,10 @@ type ClassAst = #core.flan.ast.Class@1 {
   name? :: Symbol, doc? :: String, final? :: true, superclass :: ExpressionAst,
   instanceVars? :: [...ClassVarAst],
   instanceConstructor :: FunctionAst, instanceMethods? :: [...FunctionAst],
-  finalMethods? :: [...Symbol], instanceFuncs? :: [...FunctionAst],
+  finalMethodNames? :: [...Symbol], instanceFuncs? :: [...FunctionAst],
   staticVars? :: [...ClassVarAst],
   staticConstructor :: FunctionAst, staticMethods? :: [...FunctionAst],
-  staticFinalMethods? :: [...Symbol], staticFuncs? :: [...FunctionAst],
+  staticFinalMethodNames? :: [...Symbol], staticFuncs? :: [...FunctionAst],
   unused? :: true
 }
 ```
@@ -65,9 +65,9 @@ which is not `final`. In the class's code, `super` is bound to the
 superclass. Its objects' methods are
 the superclass's objects', and its own, which replace those of the same
 name; its static methods likewise, the superclass's bound to the class. A
-name in the `finalMethods` (or `staticFinalMethods`) of a class over it is
-an error among its `instanceMethods` (or `staticMethods`), found as it is
-made. An
+name in the `finalMethodNames` (or `staticFinalMethodNames`) of a class over
+it is an error among its `instanceMethods` (or `staticMethods`), found as it
+is made. An
 object of it is made with a part of each class of a `Class` from the
 topmost one down: each part's scope, slots, helper functions, and methods
 made as above, by its own class's code. Then the class's
@@ -105,7 +105,7 @@ it, and for a class, the superclass's static method bound to the class.
   Every class has one.
 * `instanceMethods`: the public methods, each with a `name`. Not present if
   there are none.
-* `finalMethods`: the names of the `instanceMethods` declared `final`, which
+* `finalMethodNames`: the names of the `instanceMethods` declared `final`, which
   no class under it may define. Not present if there are none.
 * `instanceFuncs`: the helper functions, each with a `name`. Not present if
   there are none.
@@ -122,7 +122,7 @@ it, and for a class, the superclass's static method bound to the class.
   run.
 * `staticMethods`: the static methods, each with a `name`. Not present if
   there are none.
-* `staticFinalMethods`: the names of the `staticMethods` declared `final`.
+* `staticFinalMethodNames`: the names of the `staticMethods` declared `final`.
   Not present if there are none.
 * `staticFuncs`: the static helper functions, each with a `name`. Not present
   if there are none.
@@ -137,10 +137,10 @@ be in `staticFuncs`; a duplicate name is an error.
 When any `ClassVar` in `instanceVars` (or `staticVars`) has a `guard`,
 checking and evaluation pair each member's `guard` with `instanceConstructor`
 (or `staticConstructor`) according to whether its `expr` has the
-**initializer-phase shape**: an unnamed `Block` (no `breaker`) with no `vars`
-and no `funcs`, whose `statements` are all `VarSet`s of that side's variables,
-and (for `instanceConstructor`) whose `result` is present (holding the
-constructor's body):
+**initializer-phase shape**: an unnamed `Block` (no `breakerName`) with no
+`vars` and no `funcs`, whose `statements` are all `VarSet`s of that side's
+variables, and (for `instanceConstructor`) whose `result` is present
+(holding the constructor's body):
 
 * **With the initializer-phase shape:** on the instance side, any leading
   `VarSet`s in `statements` whose `expr` is a `VarRef` of one of the

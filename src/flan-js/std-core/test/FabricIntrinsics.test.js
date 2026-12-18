@@ -278,7 +278,7 @@ describe('FabricIntrinsics', () => {
       expect(evaluate(newVat(), '1.0 / 0.0').value).toBe(Infinity);
     });
 
-    test('operands of two types are a runtime error', () => {
+    test('operands of two classes are a runtime error', () => {
       expect(() => evaluate(newVat(), '1.5 + 1'))
         .toThrow('Cannot add a value of class `Float` and one of class `Int`.');
     });

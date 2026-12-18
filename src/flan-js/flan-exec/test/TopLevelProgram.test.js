@@ -304,7 +304,7 @@ describe('a top-level program', () => {
     expect(run('const x = 1; const stdout = x; stdout')).toStrictEqual([1n]);
   });
 
-  test('binds a value of any type, an object included', () => {
+  test('binds any value, an object included', () => {
     const vat     = new Vat(ImportSources.CORE);
     const results = resultsOf(vat.prepareTopLevelProgram(
       FlanParser.parseTopLevelProgram(

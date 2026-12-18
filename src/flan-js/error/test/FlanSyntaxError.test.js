@@ -21,7 +21,7 @@ describe('FlanSyntaxError', () => {
     const error = FlanSyntaxError.expected('a value', { path: 'p', line: 2, column: 5 });
 
     expect(error.catalogMessage).toBe('Expected a value.');
-    expect(error.format).toBeNull();
+    expect(error.formatName).toBeNull();
   });
 
   test('`withFormat()` gives the same error with the format', () => {
@@ -30,7 +30,7 @@ describe('FlanSyntaxError', () => {
     const result = FlanSyntaxError.withFormat(error, 'json');
 
     expect(result).toBeInstanceOf(FlanSyntaxError);
-    expect(result.format).toBe('json');
+    expect(result.formatName).toBe('json');
     expect(result.message).toBe(error.message);
     expect(result.catalogMessage).toBe(error.catalogMessage);
     expect([result.path, result.line, result.column, result.valueIndex])

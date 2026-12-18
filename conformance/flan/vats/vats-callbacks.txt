@@ -122,7 +122,7 @@ $ flan --eval "$(cat child.flan read.flan notCallable.flan)"
   [
     #core.problem.ObjectLacksMethod@1 {
       form: @call,
-      object: @Plain
+      objectName: @Plain
     },
     "Cannot call `Plain`: it has no method `op ()`."
   ],

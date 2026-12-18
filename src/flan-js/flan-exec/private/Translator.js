@@ -346,7 +346,7 @@ export class Translator {
 
     switch (node.kind) {
       case 'block': {
-        if (node.breaker !== null) {
+        if (node.breakerName !== null) {
           return this.#resultChecked(node,
             this.#translateBreaker(node, span, inner, scope), inner);
         }
@@ -1318,7 +1318,7 @@ export class Translator {
       span,
       superclass,
       statics,
-      { instance: node.finalMethods, static: node.staticFinalMethods });
+      { instance: node.finalMethodNames, static: node.staticFinalMethodNames });
   }
 
   /**
@@ -1838,14 +1838,14 @@ export class Translator {
    * @returns {ExpressionExec} Its translation.
    */
   #translateBreaker(node, span, inner, scope) {
-    const breaker = /** @type {string} */ (node.breaker);
-    const tail    = TailBreaks.of(node);
-    const paths   = /** @type {BreakPaths} */ (
+    const breakerName = /** @type {string} */ (node.breakerName);
+    const tail        = TailBreaks.of(node);
+    const paths       = /** @type {BreakPaths} */ (
       BreakPaths.of(node, tail?.calls ?? new Set()));
-    let   target  = null;
+    let   target      = null;
 
     if (paths.calls.size !== 0) {
-      target = BreakSignal.newTarget(breaker);
+      target = BreakSignal.newTarget(breakerName);
 
       for (const call of paths.calls) {
         this.#breakTargets.set(call, target);
@@ -1857,7 +1857,8 @@ export class Translator {
     }
 
     const saved       = scope.enterBlock();
-    const breakerSlot = paths.needsBreaker ? scope.declareLocal(breaker) : -1;
+    const breakerSlot =
+      paths.needsBreaker ? scope.declareLocal(breakerName) : -1;
     let   body;
 
     if (tail !== null) {
@@ -1881,7 +1882,7 @@ export class Translator {
 
     scope.leaveBlock(saved);
 
-    return new BreakerExec(breaker, body, span, breakerSlot, target);
+    return new BreakerExec(breakerName, body, span, breakerSlot, target);
   }
 
   /**
@@ -2025,7 +2026,7 @@ export class Translator {
       }
 
       case 'block': {
-        if (node.breaker === null) {
+        if (node.breakerName === null) {
           const span  = Translator.#spanOf(node, path);
           const inner = span?.path ?? path;
           const saved = scope.enterBlock();
@@ -2161,7 +2162,7 @@ export class Translator {
     let   call  = null;
 
     for (let b = /** @type {*} */ (ctor.expr); b !== null; b = b.result) {
-      if ((b.kind !== 'block') || (b.breaker !== null)
+      if ((b.kind !== 'block') || (b.breakerName !== null)
           || (b.vars.length !== 0) || (b.funcs.length !== 0)) {
         return null;
       }
@@ -2291,7 +2292,7 @@ export class Translator {
   static #optOperandOf(block) {
     const { result, vars } = block;
 
-    if ((block.breaker !== null) || (block.funcs.length !== 0)
+    if ((block.breakerName !== null) || (block.funcs.length !== 0)
         || (block.statements.length !== 0) || (vars.length !== 1)
         || (result === null) || (result.kind !== 'if')) {
       return null;

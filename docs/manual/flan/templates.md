@@ -69,7 +69,7 @@ const greeting = ```
   name an identifier directly after the `$`, for how its value is rendered:
 
   * `quote` renders a `string` as an FVAL1 string literal, quotes and
-    escapes included; a value of another type is an error.
+    escapes included; a value of another class is an error.
   * `fval1`, `fvj1`, `json`, `jsonc`, and `debug`, the names of the
     [data formats](../runtime/data-formats.md), render the value as that
     format's `write` writes it, compact unless the hole gives a `layout`,

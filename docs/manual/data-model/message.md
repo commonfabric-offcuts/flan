@@ -189,7 +189,7 @@ two or three arguments, a name, positional arguments, and keyword arguments,
 which makes the message of those parts. The name must be a `symbol`, any
 symbol; the positional arguments an `array` with no holes; and the keyword
 arguments, if given, a `record`, the empty record if left out. A name of
-another type is the runtime error ``Message name must be a `Symbol`; got a
+another class is the runtime error ``Message name must be a `Symbol`; got a
 value of class `<class>`.``, and the other parts are reported as a call's
 arguments given as one array and one record are: ``Arguments must be an
 `Array`; got a value of class `<class>`.``, ``Keyword arguments must be a

@@ -458,11 +458,11 @@ export class FabricBlob extends BaseFabricValue {
    * intrinsics object's `infix as`): the blob as an `array` of its bytes, each
    * an `int`, as `[i]` and `forEach` give them. Any other target is no answer.
    *
-   * @param {BaseFabricValue} type The target.
+   * @param {BaseFabricValue} cls The target.
    * @returns {?FabricArray} The array, or `null` (`void`) for no answer.
    */
-  ['_model_op as'](type) {
-    if (BaseFabricValue.typeNameOfClassElseNull(type) !== 'array') {
+  ['_model_op as'](cls) {
+    if (BaseFabricValue.typeNameOfClassElseNull(cls) !== 'array') {
       return null;
     }
 

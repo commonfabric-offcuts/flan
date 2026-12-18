@@ -101,7 +101,7 @@ export class TailBreaks {
    *   breaker or no call of it in tail position.
    */
   static of(block) {
-    const name = block.breaker;
+    const name = block.breakerName;
 
     if (name === null) {
       return null;
@@ -228,7 +228,7 @@ export class TailBreaks {
       }
 
       case 'block': {
-        if (node.breaker === null) {
+        if (node.breakerName === null) {
           TailBreaks.#blockTail(node, name, calls, moved);
         }
         return;
@@ -270,7 +270,7 @@ export class TailBreaks {
       }
 
       case 'block': {
-        if (node.breaker !== null) {
+        if (node.breakerName !== null) {
           return false;
         }
 

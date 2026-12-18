@@ -18,9 +18,9 @@ Contents:
 * [`args`, `argv`, and `env`](./args.md): the arguments handed to the
   evaluation, the raw arguments of the invocation, and the environment
   variables.
-* [`iota`](./iota.md): the type of the least thing that has identity, and
+* [`iota`](./iota.md): the least thing that has identity, and
   `intrinsics.iota()`, which makes one.
-* [`object`](./object.md): the type of a thing which has an `iota`.
+* [`object`](./object.md): a thing which has an `iota`.
 * [Classes](./class.md): the objects `.class` yields, which say what a
   value does; and `core:base`, where a program finds them.
 * [Functions](./function.md): the objects that can be called.
@@ -170,7 +170,7 @@ true
 A value of the [data model](../data-model) is data: it is what it holds, two
 of them with the same content are [equal](../data-model/README.md#equality),
 and there is nothing else to tell them apart. An **identity-bearing object**
-is a value that is not data: it is equal only to itself. There are two types
+is a value that is not data: it is equal only to itself. There are two kinds
 of them:
 
 * An [`iota`](./iota.md) is an identity and nothing more. It has a **sequence

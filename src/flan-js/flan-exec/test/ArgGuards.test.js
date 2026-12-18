@@ -40,29 +40,29 @@ const errorOf = (text, errorClass = FlanRuntimeError) => {
 describe('argument guards', () => {
   test('checks positional, optional, rest, keyword, and keyword-rest arguments', () => {
     const result = runProgram(`
-      class OnlyInts {
+      class OnlyIntsGuard {
         public assertAccepts(xs) {
           Array.assertAccepts(xs)
           xs.forEach(fn (-, v) { Int.assertAccepts(v) })
         }
       }
-      class OnlyStrings {
+      class OnlyStringsGuard {
         public assertAccepts(r) {
           Record.assertAccepts(r)
           r.forEach(fn (-, v) { String.assertAccepts(v) })
         }
       }
-      const onlyInts    = new OnlyInts()
-      const onlyStrings = new OnlyStrings()
+      const OnlyInts    = new OnlyIntsGuard()
+      const OnlyStrings = new OnlyStringsGuard()
       fn f(
         a :: Int,
         unused b :: String,
         ?c :: Int,
-        ...rest :: onlyInts,
+        ...rest :: OnlyInts,
         from: ?start :: Int,
         :flag :: Boolean,
         :?label :: String,
-        ...: kws :: onlyStrings
+        ...: kws :: OnlyStrings
       ) => [a, c ?? 0, rest, start ?? -1, flag, label ?? "none", kws]
       => [
         f(1, "x", flag: true),
@@ -184,7 +184,7 @@ describe('argument guards', () => {
 
   test('works with user-defined guards throwing `NotAccepted` or custom errors', () => {
     const err = errorOf(`
-      class Positive {
+      class PositiveGuard {
         public assertAccepts(x) {
           Int.assertAccepts(x)
           if (x <= 0) {
@@ -195,8 +195,8 @@ describe('argument guards', () => {
           }
         }
       }
-      const positive = new Positive()
-      fn f(n :: positive) => n
+      const Positive = new PositiveGuard()
+      fn f(n :: Positive) => n
       => f(-3)
     `);
 
@@ -207,11 +207,11 @@ describe('argument guards', () => {
     // A nested guarded function's `NotAccepted` passes through unchanged.
     const nested = errorOf(`
       fn inner(y :: String) => y
-      class BadGuard {
+      class FailingGuard {
         public assertAccepts(unused x) { inner(1) }
       }
-      const badGuard = new BadGuard()
-      fn outer(x :: badGuard) => x
+      const Failing = new FailingGuard()
+      fn outer(x :: Failing) => x
       => outer(1)
     `);
 
@@ -220,13 +220,13 @@ describe('argument guards', () => {
 
     // A custom problem propagates unchanged.
     const custom = runProgram(`
-      class Odd {
+      class OddGuard {
         public assertAccepts(x) {
           if ((x % 2) == 0) { throw #my.Even@1(x) }
         }
       }
-      const odd = new Odd()
-      fn f(n :: odd) => n
+      const Odd = new OddGuard()
+      fn f(n :: Odd) => n
       => try { => f(4) } catch (e) { => e.problem }
     `);
 

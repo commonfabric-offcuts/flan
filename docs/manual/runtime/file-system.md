@@ -13,8 +13,8 @@ any, as a way to open files when it makes the vat.
 
 ## The value
 
-The file system is a value of type `object`, and has what every object has.
-Its [class](./class.md), which `.class` yields, is `FileSystem`.
+The file system is an [object](./object.md) of the [class](./class.md)
+`FileSystem`, which `.class` yields, and has what every object has.
 
 ## Methods
 
@@ -27,7 +27,7 @@ Besides [an object's](./object.md#methods):
   stream](./streams.md): emptying it first, or, with the [keyword
   argument](../flan/functions.md#keyword-arguments)
   `append: true`, adding to its end. A file which is not there is created.
-  `append` may be left out (as `false`); another type, or another keyword, is a
+  `append` may be left out (as `false`); another class, or another keyword, is a
   [runtime error](../flan/errors.md#runtime-error-catalog).
 
 A path is a `string`, which the evaluating context resolves, as relative to

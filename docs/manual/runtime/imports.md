@@ -158,8 +158,12 @@ const LIGHT = @light
 
 ---
 Whether a color is light.
+
+* args:
+  * color: The color, an RGB value, as `modeOf()` takes it.
+* returns: Whether it is.
 ---
-export fn isLight(color) => tty.modeOf(color) == LIGHT
+export fn isLight(color :: String) :: Boolean => tty.modeOf(color) == LIGHT
 ```
 
 * A module is a program, but one which has no result: it gives what it

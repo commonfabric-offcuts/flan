@@ -291,9 +291,9 @@ printed
 --
 
 #
-# A stream is an object: it has the type `object` and an `iota`, it is
-# written in the `debug` form by its class and its name, and the `flan`
-# algorithm hashes it.
+# A stream is an object: it has a class and an `iota`, it is written in the
+# `debug` form by its class and its name, and the `flan` algorithm hashes
+# it.
 #
 
 $ fvi --no-read --write-format=compact 'stdout.class.name; stderr.class.name; stdout.iota :<: intrinsics.iota(); stderr.iota :<: intrinsics.iota(); stdout.iota != stderr.iota'

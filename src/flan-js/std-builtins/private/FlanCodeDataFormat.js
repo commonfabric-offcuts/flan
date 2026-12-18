@@ -44,9 +44,9 @@ export class FlanCodeDataFormat extends FabricDataFormat {
    * program whose body is one expression. The keyword `prelude`, a string,
    * is import statements which the program is parsed after, as if it began
    * with them (see the manual's page on `vats`); the imports of them it
-   * uses are its own. The keyword `item`, a symbol, is for `@topLevel` only:
-   * the name the value the program runs against is bound to (`@it`, as
-   * `fvi` binds it); without it, the program runs against no value.
+   * uses are its own. The keyword `itemName`, a symbol, is for `@topLevel`
+   * only: the name the value the program runs against is bound to (`@it`,
+   * as `fvi` binds it); without it, the program runs against no value.
    *
    * @param {BaseFabricValue} text The text, a `string` or `blob`.
    * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
@@ -55,15 +55,15 @@ export class FlanCodeDataFormat extends FabricDataFormat {
    */
   _model_parse(text, keywords = null) {
     return this._prot_inFormat(() => {
-      const args    = FabricDataFormat.parseArgs(text, keywords);
-      const form    = FlanCodeDataFormat.#formOf(keywords);
-      const prelude = FlanCodeDataFormat.#preludeOf(keywords);
-      const item    = FlanCodeDataFormat.#itemOf(keywords, form);
+      const args     = FabricDataFormat.parseArgs(text, keywords);
+      const form     = FlanCodeDataFormat.#formOf(keywords);
+      const prelude  = FlanCodeDataFormat.#preludeOf(keywords);
+      const itemName = FlanCodeDataFormat.#itemNameOf(keywords, form);
 
       switch (form) {
         case 'topLevel': {
           return FlanParser.parseTopLevelProgram(
-            args.text, args.path, item, prelude);
+            args.text, args.path, itemName, prelude);
         }
 
         case 'expression': {
@@ -178,27 +178,27 @@ export class FlanCodeDataFormat extends FabricDataFormat {
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keywords.
    * @param {string} form The form being parsed.
    * @returns {?string} The name, or `null` without the keyword.
-   * @throws {FlanRuntimeError} Thrown if `item` is not a symbol, or is
+   * @throws {FlanRuntimeError} Thrown if `itemName` is not a symbol, or is
    *   given for another form than `@topLevel`.
    */
-  static #itemOf(keywords, form) {
-    const value = keywords?.get('item') ?? null;
+  static #itemNameOf(keywords, form) {
+    const value = keywords?.get('itemName') ?? null;
 
     if (value === null) {
       return null;
     } else if (!(value instanceof FabricSymbol)) {
       throw FlanRuntimeError.optionClass(
-        'item', ['Symbol'], value.className, 'keyword');
+        'itemName', ['Symbol'], value.className, 'keyword');
     } else if (form !== 'topLevel') {
       throw FlanRuntimeError.optionWrongValue('form',
-        '`@topLevel` with `item`', `\`@${form}\``, 'keyword');
+        '`@topLevel` with `itemName`', `\`@${form}\``, 'keyword');
     }
 
     return value.string;
   }
 
   static {
-    this._prot_keywordArgs('parse', ['path', 'form', 'prelude', 'item']);
+    this._prot_keywordArgs('parse', ['path', 'form', 'prelude', 'itemName']);
     Object.freeze(this);
   }
 }

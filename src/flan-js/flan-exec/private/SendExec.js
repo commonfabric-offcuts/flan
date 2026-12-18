@@ -109,7 +109,7 @@ export class SendExec {
    * @param {ExecFrame} frame The activation frame.
    * @returns {FabricMessage} The message.
    * @throws {FlanRuntimeError} Thrown if the message's expression fails,
-   *   produces `void`, or produces a value of another type.
+   *   produces `void`, or produces a value of another class.
    */
   #messageOf(frame) {
     const exec  = this.#message;

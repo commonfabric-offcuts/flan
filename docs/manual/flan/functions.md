@@ -346,13 +346,13 @@ in every [guard](./declarations.md#guards), the name must refer to an immutable
 binding, never a `let` variable.
 
 ```console
-$ fvi --no-read --write-format=compact 'fn double(n :: Int) => n * 2
+$ fvi --no-read --write-format=compact 'fn double(n :: Int) :: Int => n * 2
 double(21)
 double("x")'
 42
 program:3:1-11: The value must be accepted by `Int`; got a value of class `String`.
 
-$ fvi --no-read --write-format=compact 'fn greet(name :: String, ?prefix :: String) => `${prefix ?? "hi"} ${name}`
+$ fvi --no-read --write-format=compact 'fn greet(name :: String, ?prefix :: String) :: String => `${prefix ?? "hi"} ${name}`
 greet("Flan")
 greet("Flan", "hello")
 greet("Flan", 1)'
@@ -360,9 +360,9 @@ greet("Flan", 1)'
 "hello Flan"
 program:4:1-16: The value must be accepted by `String`; got a value of class `Int`.
 
-$ fvi --no-read --write-format=compact 'class Positive {
-  public accepts(x) => (x instanceof Int) && (x > 0)
-  public assertAccepts(x) {
+$ fvi --no-read --write-format=compact 'class PositiveInt {
+  public accepts(x) :: Boolean => (x instanceof Int) && (x > 0)
+  public assertAccepts(x) :: void {
     if (!this.accepts(x)) {
       throw #core.problem.NotAccepted@1 {
         className: x.class.name,
@@ -371,8 +371,8 @@ $ fvi --no-read --write-format=compact 'class Positive {
     }
   }
 }
-const positive = new Positive()
-fn take(count: n :: positive) => n
+const Positive = new PositiveInt()
+fn take(count: n :: Positive) :: Int => n
 take(count: 3)
 take(count: -1)'
 3
@@ -557,18 +557,18 @@ How deeply calls can nest is bounded: see [the limit on recursion
 depth](../limits.md#recursion-depth).
 
 ```console
-$ fvi --no-read --write-format=compact 'fn isEven(n) => (n == 0) ? true : isOdd(n - 1)
-fn isOdd(n) => (n == 0) ? false : isEven(n - 1)
+$ fvi --no-read --write-format=compact 'fn isEven(n :: Int) :: Boolean => (n == 0) ? true : isOdd(n - 1)
+fn isOdd(n :: Int) :: Boolean => (n == 0) ? false : isEven(n - 1)
 [isEven(10), isOdd(10)]
 const start = 100
-{ fn add(x) => start + x; => add(1) }'
+{ fn add(x :: Int) :: Int => start + x; => add(1) }'
 [true,false]
 101
 
-$ flan --eval 'twice(2); unused fn twice(x) => x * 2'
+$ flan --eval 'twice(2); unused fn twice(x :: Int) :: Int => x * 2'
 program:1:1-5: Unbound variable: `twice`.
 
-$ flan --eval 'const f = 1; fn f() => 2'
+$ flan --eval 'const f = 1; fn f() :: Int => 2'
 program:1:17: Cannot declare `f` twice.
 ```
 

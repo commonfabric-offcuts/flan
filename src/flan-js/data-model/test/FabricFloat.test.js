@@ -160,7 +160,7 @@ describe('FabricFloat', () => {
         .toThrow(`Cannot convert a value of class \`Float\` to class \`Int\`: ${why}.`);
     });
 
-    test('gives no answer (`null`) for any other type', () => {
+    test('gives no answer (`null`) for any other class', () => {
       const float = /** @type {*} */ (new FabricFloat(1));
 
       expect(float['_model_op as'](FabricClass.typeClassForNameElseNull('Float'))).toBe(null);

@@ -22,15 +22,15 @@ import { Function as FunctionNode } from '#x/Function';
  *   staticConstructor?: ?FlanFunction,
  *   staticMethods?: ReadonlyArray<FlanFunction>,
  *   staticFuncs?: ReadonlyArray<FlanFunction>,
- *   finalMethods?: ReadonlyArray<string>,
- *   staticFinalMethods?: ReadonlyArray<string> }} ClassStatics
+ *   finalMethodNames?: ReadonlyArray<string>,
+ *   staticFinalMethodNames?: ReadonlyArray<string> }} ClassStatics
  * A class's static members, for {@link Class.of}: its static variables, its
  * static constructor (one with an empty body if omitted or `null`), its
  * static methods, and its static helper functions, each list empty if
- * omitted. Also (though not static members) the names of
- * its methods declared `final` (`finalMethods`), and of its static methods
- * declared so (`staticFinalMethods`), each a name of one of its methods of
- * that side, none if omitted.
+ * omitted. Also (though not static members) the names of its methods
+ * declared `final` (`finalMethodNames`), and of its static methods declared
+ * so (`staticFinalMethodNames`), each a name of one of its methods of that
+ * side, none if omitted.
  */
 
 /**
@@ -72,7 +72,7 @@ import { Function as FunctionNode } from '#x/Function';
  *   answer to, by name.
  * * Its helper functions (`instanceFuncs`), each a named `Function`:
  *   functions bound to each object, which the class's code calls by name.
- * * The names of its methods declared `final` (`finalMethods`), which no
+ * * The names of its methods declared `final` (`finalMethodNames`), which no
  *   class under it may define.
  * * Its static members: its static variables (`staticVars`, the `static
  *   const` and `static let` declarations), among them, marked
@@ -85,7 +85,7 @@ import { Function as FunctionNode } from '#x/Function';
  *   value is the `Class`), in the order the class's text has them, followed
  *   by its static block (`static { ... }`), if it has one; its static methods
  *   (`staticMethods`, methods of the class object), those declared `final`
- *   named in `staticFinalMethods`; and its static helper functions
+ *   named in `staticFinalMethodNames`; and its static helper functions
  *   (`staticFuncs`). A class has a part of its own and of each class over
  *   it, defined by a class statement (as an object of it has), each with
  *   its own static variables, made by running that class's static
@@ -103,12 +103,13 @@ import { Function as FunctionNode } from '#x/Function';
  *
  * As a value, it is the pickle `core.flan.ast.Class@1 { name?, doc?, final?,
  * superclass, instanceVars?, instanceConstructor, instanceMethods?,
- * finalMethods?, instanceFuncs?, staticVars?, staticConstructor,
- * staticMethods?, staticFinalMethods?, staticFuncs? }` (see the manual's page
- * on Flan AST types), whose `finalMethods` and `staticFinalMethods` are arrays
- * of `symbol`s, there only if not empty; whose `name`, a `symbol`, is
- * absent for an anonymous class; whose `final`, the `boolean` `true`, is there
- * only for a class declared `final`; whose `superclass` is an expression;
+ * finalMethodNames?, instanceFuncs?, staticVars?, staticConstructor,
+ * staticMethods?, staticFinalMethodNames?, staticFuncs? }` (see the manual's
+ * page on Flan AST types), whose `finalMethodNames` and
+ * `staticFinalMethodNames` are arrays of `symbol`s, there only if not
+ * empty; whose `name`, a `symbol`, is absent for an anonymous class; whose
+ * `final`, the `boolean` `true`, is there only for a class declared
+ * `final`; whose `superclass` is an expression;
  * whose `instanceVars` and `staticVars` are arrays of `ClassVar`s; whose
  * `unused`, the `boolean` `true`, is there only for a class statement marked
  * unused; and whose lists are there only if not empty. Make one with
@@ -134,12 +135,12 @@ export class Class extends FabricPickle {
   #instanceFuncs;
 
   /** @type {ReadonlyArray<string>} The names of the `final` methods. */
-  #finalMethods;
+  #finalMethodNames;
 
   /**
    * @type {ReadonlyArray<string>} The names of the `final` static methods.
    */
-  #staticFinalMethods;
+  #staticFinalMethodNames;
 
   /** @type {boolean} Whether the class is declared `final`. */
   #final;
@@ -223,7 +224,7 @@ export class Class extends FabricPickle {
 
     const {
       staticVars = [], staticMethods = [], staticFuncs = [],
-      finalMethods = [], staticFinalMethods = []
+      finalMethodNames = [], staticFinalMethodNames = []
     } = statics ?? {};
     const staticConstructor = statics?.staticConstructor
       ?? FunctionNode.of(null, [], Block.of([], null, null), null, null, true);
@@ -242,10 +243,10 @@ export class Class extends FabricPickle {
         'Array<Function>, each named');
     }
 
-    const theFinals       = Class.#checkFinals(finalMethods, instanceMethods,
-      'statics.finalMethods');
-    const theStaticFinals = Class.#checkFinals(staticFinalMethods,
-      staticMethods, 'statics.staticFinalMethods');
+    const theFinals       = Class.#checkFinals(finalMethodNames,
+      instanceMethods, 'statics.finalMethodNames');
+    const theStaticFinals = Class.#checkFinals(staticFinalMethodNames,
+      staticMethods, 'statics.staticFinalMethodNames');
 
     const theVars       =
       Class.#checkVars(instanceVars, 'instanceVars');
@@ -286,7 +287,7 @@ export class Class extends FabricPickle {
     }
 
     if (theFinals.length !== 0) {
-      fields.push(['finalMethods',
+      fields.push(['finalMethodNames',
         AstPayload.array(theFinals.map((n) => AstPayload.symbol(n)))]);
     }
 
@@ -305,7 +306,7 @@ export class Class extends FabricPickle {
     }
 
     if (theStaticFinals.length !== 0) {
-      fields.push(['staticFinalMethods',
+      fields.push(['staticFinalMethodNames',
         AstPayload.array(theStaticFinals.map((n) => AstPayload.symbol(n)))]);
     }
 
@@ -336,8 +337,8 @@ export class Class extends FabricPickle {
     this.#staticMethods     = theStaticMeth;
     this.#staticFuncs       = theStaticFns;
 
-    this.#finalMethods       = theFinals;
-    this.#staticFinalMethods = theStaticFinals;
+    this.#finalMethodNames       = theFinals;
+    this.#staticFinalMethodNames = theStaticFinals;
 
     for (const f of [instanceConstructor, staticConstructor, ...theMethods,
       ...theFuncs, ...theStaticMeth, ...theStaticFns]) {
@@ -377,8 +378,8 @@ export class Class extends FabricPickle {
   }
 
   /** @returns {ReadonlyArray<string>} The names of the `final` methods. */
-  get finalMethods() {
-    return this.#finalMethods;
+  get finalMethodNames() {
+    return this.#finalMethodNames;
   }
 
   /**
@@ -443,8 +444,8 @@ export class Class extends FabricPickle {
    * @returns {ReadonlyArray<string>} The names of the `final` static
    * methods.
    */
-  get staticFinalMethods() {
-    return this.#staticFinalMethods;
+  get staticFinalMethodNames() {
+    return this.#staticFinalMethodNames;
   }
 
   /**
@@ -535,7 +536,7 @@ export class Class extends FabricPickle {
     const body = /** @type {*} */ (func.expr);
 
     return (body.kind === 'block') && (body.statements.length === 0)
-      && (body.result === null) && (body.breaker === null)
+      && (body.result === null) && (body.breakerName === null)
       && (body.vars.length === 0) && (body.funcs.length === 0);
   }
 

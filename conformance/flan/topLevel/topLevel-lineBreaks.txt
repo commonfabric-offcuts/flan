@@ -33,7 +33,7 @@ $ fvi --write-format=compact --load-from=lines.flan < value.fval
 #
 # A line that begins with `[` or `(` begins a new expression: it is not a
 # bracket form, nor a call of the method named on the line before, which is
-# a getter call here, and no type has it.
+# a getter call here, and no class has it.
 #
 
 newExpressions.flan:

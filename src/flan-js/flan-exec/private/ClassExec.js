@@ -188,13 +188,13 @@ export class ClassExec {
   #helpers;
 
   /** @type {ReadonlyArray<string>} The names of methods declared `final`. */
-  #finalMethods;
+  #finalMethodNames;
 
   /**
    * @type {ReadonlyArray<string>} The names of the static methods declared
    * `final`.
    */
-  #finalStatics;
+  #staticFinalMethodNames;
 
   /** @type {boolean} Whether the class is declared `final`. */
   #final;
@@ -252,7 +252,7 @@ export class ClassExec {
 
   /**
    * @type {{ vars: ReadonlyArray<string>, methods: ReadonlyArray<string>,
-   *   finals: { finalMethods: ReadonlyArray<string> },
+   *   finals: { finalMethodNames: ReadonlyArray<string> },
    *   staticVars: ReadonlyArray<string>,
    *   staticMethods: ReadonlyArray<string> }} The names the class's
    * `FabricUserClass` is made with.
@@ -292,8 +292,9 @@ export class ClassExec {
     this.#construct         = instance.construct;
     this.#methods           = Object.freeze([...instance.methods]);
     this.#helpers           = instance.helpers;
-    this.#finalMethods      = Object.freeze([...(finals?.instance ?? [])]);
-    this.#finalStatics      = Object.freeze([...(finals?.static ?? [])]);
+    this.#finalMethodNames  = Object.freeze([...(finals?.instance ?? [])]);
+    this.#staticFinalMethodNames =
+      Object.freeze([...(finals?.static ?? [])]);
     this.#final             = isFinal;
     this.#span              = span;
 
@@ -333,7 +334,8 @@ export class ClassExec {
     this.#names = Object.freeze({
       vars:          varNames(this.#vars),
       methods:       funcNames(this.#methods),
-      finals:        Object.freeze({ finalMethods: this.#finalMethods }),
+      finals:
+        Object.freeze({ finalMethodNames: this.#finalMethodNames }),
       staticVars:    varNames(this.#staticVars),
       staticMethods: funcNames(this.#staticMethods)
     });
@@ -445,7 +447,7 @@ export class ClassExec {
         {
           varNames:     names.staticVars,
           methodNames:  names.staticMethods,
-          finalMethods: this.#finalStatics,
+          finalMethodNames: this.#staticFinalMethodNames,
           makeLevel:    makeStaticLevel
         });
     } catch (e) {

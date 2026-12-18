@@ -96,6 +96,11 @@ $ flan --eval 'const totals = [
   class's `static const`: `MAX_WIDTH`, `Point.ORIGIN`. A program's own
   top-level `const`s (a one-liner's, a script's) are its working values,
   not constants of a module, and are camelCase.
+* **A guard bound by a `const` is capitalized, as a class's name is,** at
+  every level, a module's and a function's alike, since it stands where a
+  class does, after `::`: `const Mode = oneOf(@light, @dark, name: @Mode)`.
+  A guard made by [`core:guards`](../runtime/guards.md) is given that name
+  as its `name:` too, which its errors then show.
 * **A tag** is a dotted, lowercase prefix and a capitalized name, with a
   version: `my.app.Problem@1`. The `core.` prefix is the system's own.
 * **Whole words,** but for two abbreviations: `opt` for "optional" and
@@ -153,8 +158,8 @@ while (i < xs.length) {
   for an optional one.
 
 ```console
-$ flan --eval 'fn half(n) => n / 2
-fn sizeOf(w, :unit) => [w, unit]
+$ flan --eval 'fn half(n :: Int) :: Int => n / 2
+fn sizeOf(w :: Int, :unit :: Symbol) :: Array => [w, unit]
 const unit = @cm
 => [half(10), sizeOf(2, :unit), { :unit }]'
 [
@@ -167,6 +172,80 @@ const unit = @cm
     unit: @cm
   }
 ]
+```
+
+## Guards and their docs
+
+A function states what it takes and what it gives in two places, which go
+together: its guards, which the runtime checks on each call, and its doc
+comment, which a reader and the tools read. Both are best practice for a
+function and a method, in a program and in a module alike.
+
+* **Guard each argument and the result as closely as the language
+  allows:** with a class, where the value is of one (`n :: Int`,
+  `:: String`, or a class the program defines); with a guard from
+  [`core:guards`](../runtime/guards.md), bound by a `const`, where it is
+  one of a few values (`oneOf`), of one of a few kinds (`union`), or an
+  array of one kind (`arrayOf`); and with [`:: void`](./functions.md#-void-results)
+  for a function called for its effect. Leave a guard off only for an
+  argument which any value will do for, or which the function checks
+  itself to throw a problem of its own, and for a result which may be
+  `void`.
+* **Document each argument and the result** in the function's doc comment,
+  in its [`* args:` and `* returns:`](./doc-comments.md#arguments-and-result).
+* **A function expression given as an argument needs neither,** a
+  callback such as the `fn (-, x) => x * 2` of `xs.map(fn (-, x) => x * 2)`:
+  the function it is passed to states what it takes and gives.
+* **Tests follow it in part.** A test's Flan (a unit test's, or a
+  conformance case's) gives a function a result guard by default, leaving
+  one off only where that is essential to what the test checks; it has
+  argument guards as the test needs them; and it has no doc comments,
+  which in a test are more distraction than help, unless they are what it
+  tests. This guide as a whole applies most to a test's Flan stored as a
+  file (a `.flan` section of a conformance case file, a fixture file), and
+  much less to the one-line programs on its command lines (`fvi '...'`,
+  `flan --eval '...'`), which need not follow it.
+* **The manual's examples follow it** wherever guards and docs do not hide
+  what an example shows: a one-liner showing an operator has none.
+
+```console
+$ flan --eval 'import { oneOf } from core:guards
+
+---
+A side of a box.
+---
+const Side = oneOf(@top, @right, @bottom, @left, name: @Side)
+
+---
+The width of the border of a box on one side.
+
+* args:
+  * box: The box: a record of the width of its border on each side, by
+    side.
+  * side: The side.
+* returns: The width, `0` for a side the box does not give.
+---
+fn borderOf(box :: Record, side :: Side) :: Int => box[side] ?? 0
+
+---
+Writes the widths of the border of a box, a line per side.
+
+* args:
+  * box: The box, as `borderOf()` takes it.
+---
+fn show(box :: Record) :: void {
+  [@top, @right, @bottom, @left].forEach(fn (-, side) {
+    stdout.printStr(`${side.string}: ${borderOf(box, side)}\n`)
+  })
+}
+
+show({ left: 2, top: 1 })
+=> borderOf({ top: 1 }, @middle)'
+top: 1
+right: 0
+bottom: 0
+left: 2
+program:32:4-32: The value must be accepted by `Side`; got a value of class `Symbol`.
 ```
 
 ## Classes
@@ -191,11 +270,14 @@ $ flan --eval 'class Point {
   const x
   const y
 
-  constructor(x, y) {}
+  constructor(x :: Int, y :: Int) {}
 
-  public getX() => x
-  public getY() => y
-  public plus(other) => new Point(x + other.getX(), y + other.getY())
+  public getX() :: Int => x
+  public getY() :: Int => y
+  public plus(other :: Point) :: Point => new Point(
+    x + other.getX(),
+    y + other.getY()
+  )
 }
 
 const sum = new Point(1, 2).plus(new Point(3, 4))
@@ -252,7 +334,7 @@ const sum = new Point(1, 2).plus(new Point(3, 4))
   word:** a line break right after the word means no value, as in JS.
 
 ```console
-$ flan --eval 'fn clamp(n) {
+$ flan --eval 'fn clamp(n :: Int) :: Int {
   if (n < 50) {
     return 50
   } else if (n > 100) {
@@ -268,7 +350,7 @@ $ flan --eval 'fn clamp(n) {
   100
 ]
 
-$ flan --eval 'fn sizeOf(xs) {
+$ flan --eval 'fn sizeOf(xs :: Array) :: Symbol {
   if (xs.length == 0) {
     return @empty
   }
@@ -284,7 +366,7 @@ $ flan --eval 'fn sizeOf(xs) {
   @many
 ]
 
-$ flan --eval 'fn parsed(text) {
+$ flan --eval 'fn parsed(text :: String) {
   try {
     return dataFormats.fval1.parse(text)
   } catch (e) {
@@ -304,7 +386,7 @@ $ flan --eval 'fn parsed(text) {
   @malformed
 ]
 
-$ flan --eval 'fn twice(x) {
+$ flan --eval 'fn twice(x :: Int) :: Array {
   const y = { const t = x * 2; => t + 1 }
 
   return [x, y]
@@ -321,8 +403,8 @@ $ flan --eval 'fn twice(x) {
 * **`==` and the other intra-type comparisons by default.** Comparing two
   values of different types with them is an error, which catches a mistake;
   [`:==:`](../runtime/comparison.md) and the other inter-type comparisons
-  are for values whose types may differ on purpose, such as an `int` or a
-  symbol (`width :!=: @auto`).
+  are for a value whose class may vary on purpose, such as one which is an
+  `int` or a symbol (`width :!=: @auto`).
 * **Parentheses around a comparison** which is the operand of `&&` or `||`,
   or a conditional's test: `(n > 0) && (n < 10)`, `(n > 0) ? n : 0`. The
   language does not need them there; they show the parts at a glance.
@@ -411,11 +493,11 @@ $ flan --eval 'const name = "Flan"
   `/* ... */` only inside a line.
 * **A file-level definition has a [doc comment](./doc-comments.md#doc-comments)
   above it** saying what it is or does: each function, and each constant
-  whose meaning its name does not carry; and a file-level function's has an
-  [`* args:`](./doc-comments.md#arguments-and-result) where an argument's
-  name does not say all a caller needs. A function defined in a block, such
-  as a helper nested in a function's body, has one too. Use `//` comments
-  for what is about the code rather than what it defines. (Provisional.)
+  whose meaning its name does not carry; and a function's documents its
+  arguments and result, as [guards and their docs](#guards-and-their-docs)
+  has it. A function defined in a block, such as a helper nested in a
+  function's body, has one too. Use `//` comments for what is about the code
+  rather than what it defines. (Provisional.)
 * **Full sentences, dry and literal:** what the code is and does, not its
   history and not a story about it.
 

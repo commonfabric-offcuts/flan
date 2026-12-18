@@ -13,9 +13,9 @@ name.
 
 ## The value
 
-A function is a value of type `object`, and has what every object has. Its
-[class](./class.md), which `.class` yields, is `Function`. It is
-a function by having the method `op ()`, which is what a call calls: an
+A function is an [object](./object.md) of the [class](./class.md)
+`Function`, which `.class` yields, and has what every object has. It is a
+function by having the method `op ()`, which is what a call calls: an
 object without that method cannot be called, and calling one is a
 [runtime error](../flan/errors.md#runtime-error-catalog).
 
@@ -87,8 +87,8 @@ located at the argument, before anything is called.
 ```console
 $ flan --eval 'class Scaler {
   const factor
-  constructor(factor) {}
-  public "op ()"(-, x) => x * factor
+  constructor(factor :: Int) {}
+  public "op ()"(-, x :: Int) :: Int => x * factor
 }
 
 => [1, 2].map(new Scaler(10))'

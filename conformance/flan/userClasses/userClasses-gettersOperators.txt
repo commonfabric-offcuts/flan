@@ -234,7 +234,7 @@ program:1:14: Unexpected token `"h"`; expected an identifier.
 exit 1
 
 #
-# The values of the other types are as they were: their methods are found
+# The values of the other classes are as they were: their methods are found
 # as before.
 #
 

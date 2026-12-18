@@ -151,7 +151,7 @@ true
 --
 
 #
-# A value of any type is bound, an object included: a function kept under
+# Any value is bound, an object included: a function kept under
 # another name is called by it, and an `iota` is the same one each time.
 #
 # Style departure: `make` is bound with `const` (`const make = fn ...`),

@@ -18,8 +18,8 @@ vat.
 
 ## The value
 
-The terminal object is a value of type `object`, and has what every object
-has. Its [class](./class.md), which `.class` yields, is `Terminal`.
+The terminal object is an [object](./object.md) of the [class](./class.md)
+`Terminal`, which `.class` yields, and has what every object has.
 
 ## Methods
 

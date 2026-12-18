@@ -290,17 +290,19 @@ expression operator is what may follow an expression to go on with it.
   spread (see [expressions](#expressions)), whose result may be any value
   (the method decides what it accepts): `it.hash(@fid1)`,
   `it.hash(it[@algorithm])`, `it.hash(...it[@args])`. Which
-  methods a value has is a matter of its type: each type's page in the
-  [data model](../data-model/README.md) chapter lists the methods the type
-  has, and a method the receiver's type does not have is a runtime error. A
-  trailing comma in the argument list is a syntax error.
+  methods a value has is a matter of its [class](../runtime/class.md): each
+  type's page in the [data model](../data-model/README.md) chapter lists the
+  methods of the type's class, and a method the receiver's class does not
+  have is a runtime error. A trailing comma in the argument list is a syntax
+  error.
 * `.name` is a **getter call**, which calls the receiver's **getter**, the
   method `get name`: it retrieves a named property of the receiver itself, such
-  as its length or its type, as the getter of that name yields it. A getter call
-  whose getter the receiver's type does not have is a runtime error, and since a
-  getter is a method of its own name, so is a method call with the same name:
-  `.hash` without parentheses calls a getter no type has, and `.length()` calls
-  a method `length`, which no type has either. In particular, `.name` is never a
+  as its length or its class, as the getter of that name yields it. A getter
+  call whose getter the receiver's class does not have is a runtime error, and
+  since a getter is a method of its own name, so is a method call with the same
+  name: `.hash` without parentheses calls a getter no class has, and
+  `.length()` calls a method `length`, which no class has either. In
+  particular, `.name` is never a
   way to get at a record property; records are always accessed with the bracket
   form.
 * `[key]` is the **bracket form**: it looks up an element or property by key or
@@ -308,8 +310,8 @@ expression operator is what may follow an expression to go on with it.
   [expressions](#expressions)): `it[@x]`, `it[2]`, `it[k]`, and `it[it[@n]]` are
   all well-formed. The brackets hold exactly one, so a spread argument is
   written in the method call the bracket form is, `it."op []"(...k)`. Which keys
-  a value takes is a matter of its type, checked when the bracket form is
-  applied: a key of the wrong type, such as the `float` in `it[1.5]` or a string
+  a value takes is a matter of its class, checked when the bracket form is
+  applied: a key of the wrong class, such as the `float` in `it[1.5]` or a string
   on an array, is a runtime error, whether the key is a literal or the result of
   an expression. Where the key or index does not exist, the bracket form
   [produces `void`](./evaluation.md#producing-void), so that `??` gives a

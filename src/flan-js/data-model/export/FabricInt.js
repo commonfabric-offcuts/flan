@@ -283,13 +283,13 @@ export class FabricInt extends BaseFabricValue {
    * exactly converts; and given anything else, `void`, which is no answer
    * (the coercion goes on to the target's side).
    *
-   * @param {BaseFabricValue} type What to convert to.
+   * @param {BaseFabricValue} cls What to convert to.
    * @returns {?FabricFloat} The `float`, or `null` (`void`) for no answer.
    * @throws {FlanRuntimeError} Thrown if the class is `Float` and this
    *   value is too large for a `float` to hold it exactly.
    */
-  ['_model_op as'](type) {
-    if (BaseFabricValue.typeNameOfClassElseNull(type)
+  ['_model_op as'](cls) {
+    if (BaseFabricValue.typeNameOfClassElseNull(cls)
         !== FabricFloat.TYPE_NAME) {
       return null;
     }

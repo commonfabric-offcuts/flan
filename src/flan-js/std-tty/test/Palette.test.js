@@ -191,7 +191,7 @@ describe('Palette', () => {
       expect(() => Palette.fromValue(parse(text))).toThrow(message);
     };
 
-    bad('[1]', '`palette` must be of type `record`.');
+    bad('[1]', '`palette` must be a `Record`.');
     bad('{ florp: {} }', 'Unknown span kind: `florp`.');
     bad('{ key: { background: 1.5 } }', 'Invalid color: must be one color, as a string; got a value of class `Float`.');
     bad('{ key: { color: { ansi16: "red" } } }', 'Invalid color: must be one color, as a string; got a value of class `Record`.');

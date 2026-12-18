@@ -88,7 +88,7 @@ describe('PaletteOverride', () => {
     expect(() => read('{ dark: { string: 1 } }'))
       .toThrow(/^In `dark`: /);
     expect(() => read('{ light: 1 }')).toThrow(FlanArgError);
-    expect(() => read('[1]')).toThrow('`palette` must be of type `record`.');
+    expect(() => read('[1]')).toThrow('`palette` must be a `Record`.');
   });
 
   test('checks its arguments', () => {

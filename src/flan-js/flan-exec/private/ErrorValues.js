@@ -230,11 +230,11 @@ export class ErrorValues {
    */
   static #syntaxProblemOf(error) {
     return ErrorValues.problemValueOf('NotWellFormed', {
-      format:  error.format,
-      message: error.catalogMessage,
-      path:    error.path,
-      line:    error.line,
-      column:  error.column
+      formatName: error.formatName,
+      message:    error.catalogMessage,
+      path:       error.path,
+      line:       error.line,
+      column:     error.column
     });
   }
 
