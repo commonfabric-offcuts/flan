@@ -129,7 +129,7 @@ objectsChild.flan:
 --
 
 objects.flan:
-fn one() => 1
+fn one() :: Int => 1
 const v = vats.make(
   dataFormats.flanCode.read(fileSystem.openRead("objectsChild.flan")))
 => v.init({ out: [stdout], files: fileSystem, f: one })
@@ -151,7 +151,7 @@ $ flan --eval "$(cat objects.flan)"
 
 filesChild.flan:
 import dataFormats from core:dataFormats
-fn main(grant) => fn (p) => dataFormats.string.read(
+fn main(grant) :: Function => fn (p) => dataFormats.string.read(
   grant[@fileSystem].openRead(p), toEnd: true)
 --
 

@@ -66,7 +66,7 @@ classes.flan:
 class Temp {
   const degrees
   constructor(degrees) {}
-  static public "op as from"(value) => new Temp(value)
+  static public "op as from"(value) :: Temp => new Temp(value)
   public "op as"(unused cls) => degrees
   public "get degrees"() => degrees
 }

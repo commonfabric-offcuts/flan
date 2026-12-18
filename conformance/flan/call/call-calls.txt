@@ -71,7 +71,7 @@ $ fvi --no-read --write-format=compact \
 #
 
 twoLines.flan:
-fn zero() => 7
+fn zero() :: Int => 7
 zero
 (zero)
 --
@@ -82,7 +82,7 @@ $ fvi --no-read --write-format=debug:compact --load-from=twoLines.flan
 --
 
 inBrackets.flan:
-fn zero() => 7
+fn zero() :: Int => 7
 [zero
 ()]
 --

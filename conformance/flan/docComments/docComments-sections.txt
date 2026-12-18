@@ -22,7 +22,7 @@ Scales a sum.
   * k: The scale.
 * returns: The scaled sum.
 ---
-fn sum(a, -, ?b, ...-, scale: k :: Int) => (a + (b ?? 0)) * k
+fn sum(a, -, ?b, ...-, scale: k :: Int) :: Int => (a + (b ?? 0)) * k
 
 ---
 * args:
@@ -30,7 +30,7 @@ fn sum(a, -, ?b, ...-, scale: k :: Int) => (a + (b ?? 0)) * k
 * returns: Half of it: allowed, as the parse cannot tell what `return`
   gives.
 ---
-fn half(n) {
+fn half(n) :: Int {
   return n / 2
 }
 

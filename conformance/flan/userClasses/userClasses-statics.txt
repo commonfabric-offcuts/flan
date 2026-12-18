@@ -14,15 +14,15 @@ class Point {
 
   constructor(x, y) {}
 
-  static public origin() => ORIGIN
-  static public unit() => scaled(1)
-  static public "get name2"() => [this.name, this.name]
+  static public origin() :: Point => ORIGIN
+  static public unit() :: Point => scaled(1)
+  static public "get name2"() :: Array => [this.name, this.name]
   static public me() => this
 
-  static fn scaled(n) => new Point(n, n)
+  static fn scaled(n) :: Point => new Point(n, n)
 
-  public getX() => x
-  public viaClass() => this.class.origin()
+  public getX() :: Int => x
+  public viaClass() :: Point => this.class.origin()
 }
 
 const o = Point.origin()
@@ -43,7 +43,7 @@ class Log {
   static const ?C = void
   static const D = C ?? @none
 
-  static public all() => [A, B, D]
+  static public all() :: Array => [A, B, D]
 }
 
 Log.all()
@@ -51,11 +51,11 @@ Log.all()
 
 helper.flan:
 class Counter {
-  static public use(n) => double(n)
-  static public helper() => double
+  static public use(n) :: Int => double(n)
+  static public helper() :: Function => double
 
-  static fn double(n) => n * 2 + this.offset()
-  static public offset() => 0
+  static fn double(n) :: Int => n * 2 + this.offset()
+  static public offset() :: Int => 0
 }
 
 [Counter.use(5), Counter.helper()(7), Counter.helper() == Counter.helper()]

@@ -194,8 +194,8 @@ describe('`core:guards` in Flan', () => {
       import { arrayOf, union } from core:guards
 
       class EvenGuard {
-        public accepts(x) => (x instanceof Int) && ((x % 2) == 0)
-        public assertAccepts(x) {
+        public accepts(x) :: Boolean => (x instanceof Int) && ((x % 2) == 0)
+        public assertAccepts(x) :: void {
           if (!this.accepts(x)) {
             throw #core.problem.NotAccepted@1 { className: x.class.name, guardName: @Even }
           }
@@ -229,8 +229,8 @@ describe('`core:guards` in Flan', () => {
     expect(() => run(`
       import { union } from core:guards
       class Broken {
-        public accepts(unused x) => 42
-        public assertAccepts(unused x) {}
+        public accepts(unused x) :: Int => 42
+        public assertAccepts(unused x) :: void {}
       }
       const G = union(new Broken(), String)
       => G.accepts(1)
@@ -316,7 +316,7 @@ describe('`core:guards` in Flan', () => {
 
     expect(() => run(`
       import { arrayOf } from core:guards
-      class HalfGuard { public accepts(unused x) => true }
+      class HalfGuard { public accepts(unused x) :: Boolean => true }
       => arrayOf(new HalfGuard())
     `)).toThrow(
       'Argument 1 of `arrayOf()` must be a guard; got a value of class `HalfGuard`.');
@@ -346,7 +346,7 @@ describe('`core:guards` in Flan', () => {
       const ArrOfRemoteUnion = arrayOf(RemoteUnion)
       const FromRemoteFn = from(remoteFn)
       const FromRemoteFnNamed = from(remoteFn, name: @RemoteEven)
-      fn take(x :: Combined) => x
+      fn take(x :: Combined) :: Symbol => x
       => [
         RemoteGuard.accepts(@ok),
         RemoteGuard.accepts(@no),
@@ -387,7 +387,7 @@ describe('`core:guards` in Flan', () => {
     const result = run(`
       import { from } from core:guards
       class Positive {
-        public "op ()"(n) => (n instanceof Int) && (n > 0)
+        public "op ()"(n) :: Boolean => (n instanceof Int) && (n > 0)
       }
       const G1 = from(new Positive())
       const G2 = from(new Positive(), name: @MyPos)
@@ -413,10 +413,10 @@ describe('`core:guards` in Flan', () => {
       class Box {
         static let s :: Mode = @light
         let m :: IntOrStr = 1
-        public setM(v) { m = v }
-        public getM() => m
-        static public setS(v) { s = v }
-        static public getS() => s
+        public setM(v) :: void { m = v }
+        public getM() :: String => m
+        static public setS(v) :: void { s = v }
+        static public getS() :: Symbol => s
       }
       const b = new Box()
       b.setM("ok")
@@ -457,8 +457,8 @@ describe('`core:guards` in Flan', () => {
     expect(() => run(`
       import { arrayOf } from core:guards
       class Broken {
-        public accepts(unused x) => 42
-        public assertAccepts(unused x) {}
+        public accepts(unused x) :: Int => 42
+        public assertAccepts(unused x) :: void {}
       }
       const G = arrayOf(new Broken())
       => G.accepts([1])

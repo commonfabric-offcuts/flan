@@ -74,7 +74,7 @@ describe('`const` class member guards', () => {
       + '  const x :: Int\n'
       + '  const ?y :: String\n'
       + '  constructor(x, ?y) {}\n'
-      + '  public pair() => [x, y ?? "none"]\n'
+      + '  public pair() :: Array => [x, y ?? "none"]\n'
       + '}\n'
       + 'const a = new P(3)\n'
       + 'const b = new P(4, "hi")\n'
@@ -139,7 +139,7 @@ describe('`const` class member guards', () => {
       + '  constructor(flag) {\n'
       + '    if (flag) { x = 1 } else { x = 2 }\n'
       + '  }\n'
-      + '  public get() => x\n'
+      + '  public get() :: Int => x\n'
       + '}\n'
       + '=> new C(true).get() + new C(false).get()'
     ).value).toBe(3n);
@@ -211,7 +211,7 @@ describe('`const` class member guards', () => {
       + '  static const a :: Int = 10\n'
       + '  static const b :: String\n'
       + '  static { b = "ok" }\n'
-      + '  static public pair() => [a, b]\n'
+      + '  static public pair() :: Array => [a, b]\n'
       + '}\n'
       + '=> C.pair()'
     ).getElseNull(0).value).toBe(10n);
@@ -267,7 +267,7 @@ describe('`const` class member guards', () => {
       + '  static const ?d :: Int\n'
       + '  static { d = ?void }\n'
       + '  constructor() { b = ?void }\n'
-      + '  public flags() => [a?, b?, class.c?, class.d?]\n'
+      + '  public flags() :: Array => [a?, b?, class.c?, class.d?]\n'
       + '}\n'
       + '=> new C().flags()'
     ).getElseNull(3).value).toBe(false);
@@ -277,7 +277,7 @@ describe('`const` class member guards', () => {
     // value is `void` or throws.
     expect(runProgram(
       'const bad = 42\n'
-      + 'class C { const ?x :: bad = void; public has() => x? }\n'
+      + 'class C { const ?x :: bad = void; public has() :: Boolean => x? }\n'
       + '=> new C().has()'
     ).value).toBe(false);
 
@@ -396,7 +396,7 @@ describe('`const` class member guards', () => {
     // fail when `void` skips the check on a `?` static member.
     expect(runProgram(
       'const bad = 42\n'
-      + 'class C { static const ?x :: bad; static { x = ?void }; static public has() => x? }\n'
+      + 'class C { static const ?x :: bad; static { x = ?void }; static public has() :: Boolean => x? }\n'
       + '=> C.has()'
     ).value).toBe(false);
   });
@@ -452,7 +452,7 @@ describe('`const` class member guards', () => {
       + '  const x :: T = 7\n'
       + '  static const ST = String\n'
       + '  static const s :: ST = "ok"\n'
-      + '  public get() => [x, class.s]\n'
+      + '  public get() :: Array => [x, class.s]\n'
       + '}\n'
       + '=> new C().get()'
     ).getElseNull(0).value).toBe(7n);
@@ -464,7 +464,7 @@ describe('`const` class member guards', () => {
       + '  const T = Int\n'
       + '  const x :: T\n'
       + '  constructor() { x = 8 }\n'
-      + '  public get() => x\n'
+      + '  public get() :: Int => x\n'
       + '}\n'
       + '=> new C().get()'
     ).value).toBe(8n);
@@ -474,7 +474,7 @@ describe('`const` class member guards', () => {
       + '  const T = Int\n'
       + '  const x :: T\n'
       + '  constructor(x) {}\n'
-      + '  public get() => [T, x]\n'
+      + '  public get() :: Array => [T, x]\n'
       + '}\n'
       + '=> new C(9).get()[1]'
     ).value).toBe(9n);
@@ -484,7 +484,7 @@ describe('`const` class member guards', () => {
       + '  static const T = Int\n'
       + '  static const x :: T\n'
       + '  static { x = 10 }\n'
-      + '  static public get() => [T, x]\n'
+      + '  static public get() :: Array => [T, x]\n'
       + '}\n'
       + '=> C.get()[1]'
     ).value).toBe(10n);

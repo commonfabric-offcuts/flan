@@ -159,7 +159,7 @@ exit 1
 runtime.flan:
 import { fval1 } from core:dataFormats
 
-fn chars(n) {
+fn chars(n) :: String {
   let s = ""
   let i = 0
   while (i < n) {

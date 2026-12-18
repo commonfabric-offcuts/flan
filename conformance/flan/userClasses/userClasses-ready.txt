@@ -12,7 +12,7 @@ let ?seen
 class A {
   const x
   constructor(x) { seen = this }
-  public get() => x
+  public get() :: Int => x
 }
 const a = new A(5)
 [seen == a, seen.get(), a.objectReady, (1).objectReady]
@@ -28,7 +28,7 @@ $ fvi --no-read --load-from=escaped.flan --write-format=compact
 early.flan:
 class A {
   constructor() { this.m() }
-  public m() => 1
+  public m() :: Int => 1
 }
 unused const r = try { => new A() } catch { => @caught } finally {
   stdout.printStr("finally\n")
@@ -50,7 +50,7 @@ exit 1
 overridden.flan:
 class A {
   constructor() { this.label() }
-  public label() => @a
+  public label() :: Symbol => @a
 }
 class B extends A {
   const own = @b
@@ -86,7 +86,7 @@ class A {
     kept = this
     throw #my.Failed@1(1)
   }
-  public m() => 1
+  public m() :: Int => 1
 }
 const r = try { => new A() } catch { => @failed }
 const k = kept
@@ -111,11 +111,11 @@ exit 1
 members.flan:
 class O {
   const n
-  class Twice { public of(v) => v * 2 }
+  class Twice { public of(v) :: Int => v * 2 }
   let doubled = 0
   constructor(n) { doubled = new Twice().of(n) + h() }
-  fn h() => n
-  public get() => doubled
+  fn h() :: Int => n
+  public get() :: Int => doubled
 }
 new O(4).get()
 --

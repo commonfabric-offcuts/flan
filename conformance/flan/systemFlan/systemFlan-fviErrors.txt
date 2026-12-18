@@ -36,7 +36,7 @@ programLocationOf.flan:
 import { fval1 } from core:dataFormats
 const rules   = fviErrors()
 const program = { path: "p", text: "ab\ncdef" }
-fn show(span) {
+fn show(span) :: void {
   fval1.write(stdout, rules[@programLocationOf](span, program) ?? @none,
     layout: @compact)
 }
@@ -63,7 +63,7 @@ fn errorOf(stack) {
     return e
   }
 }
-fn show(error, ?source) {
+fn show(error, ?source) :: void {
   const line = (source?
     ? rules[@runErrorLine](error, program, source)
     : rules[@runErrorLine](error, program))
@@ -88,7 +88,7 @@ show(try { json.parse("[1", path: "x") } catch (e) { => e }, "stdin")
 inputErrorLine.flan:
 import { fval1 } from core:dataFormats
 const rules = fviErrors()
-fn show(problem) {
+fn show(problem) :: void {
   fval1.write(stdout, rules[@inputErrorLine](problem, "in.txt"),
     layout: @compact)
 }
@@ -106,7 +106,7 @@ show(#core.problem.TextTooLong@1({ max: 10 }))
 unboundHintOf.flan:
 import { fval1 } from core:dataFormats
 const rules = fviErrors()
-fn show(name, noRead, importHint) {
+fn show(name, noRead, importHint) :: void {
   fval1.write(stdout, rules[@unboundHintOf](name, "it", noRead, importHint),
     layout: @compact)
 }

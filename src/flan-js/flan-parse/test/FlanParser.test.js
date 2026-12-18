@@ -207,7 +207,7 @@ describe('FlanParser', () => {
   describe('parseModule()', () => {
     test('gives the names written with `export`, in order', () => {
       const module = FlanParser.parseModule(
-        'export fn f() => 1\nconst y = 2\nexport const X = y\n'
+        'export fn f() :: Int => 1\nconst y = 2\nexport const X = y\n'
         + 'f()\nexport class C {}\n', 'm');
 
       expect(module).toBeInstanceOf(Program);

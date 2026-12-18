@@ -285,11 +285,11 @@ $ fvi --no-read --write-format=compact 'fn stub() :: Int { throw #test.Unimpleme
 once.flan:
 class Counter {
   let seen = []
-  public assertAccepts(x) {
+  public assertAccepts(x) :: void {
     seen = [...seen, x]
     Int.assertAccepts(x)
   }
-  public "get seen"() => seen
+  public "get seen"() :: Array => seen
 }
 
 const Counted = new Counter()
@@ -301,7 +301,7 @@ fn overrideFinally(x) :: Counted {
   try { return x } finally { return x + 10 }
 }
 fn withInner() :: Counted {
-  fn inner() { return "text" }
+  fn inner() :: String { return "text" }
   return inner().length
 }
 const escaped = block outer {
@@ -356,7 +356,7 @@ exit 2
 
 guards.flan:
 class PositiveGuard {
-  public assertAccepts(x) {
+  public assertAccepts(x) :: void {
     Int.assertAccepts(x)
     if (x <= 0) {
       throw #core.problem.NotAccepted@1 {
@@ -368,7 +368,7 @@ class PositiveGuard {
 }
 
 class OddGuard {
-  public assertAccepts(x) {
+  public assertAccepts(x) :: void {
     if ((x % 2) == 0) {
       throw #test.Even@1(x)
     }

@@ -6,7 +6,7 @@
 
 user.flan:
 let count = 0
-fn main() => fn (it) {
+fn main() :: Function => fn (it) {
   count += 1
   return { n: count, doubled: it * 2 }
 }

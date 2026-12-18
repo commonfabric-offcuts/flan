@@ -83,14 +83,14 @@ $ fvi --no-read --write-format=compact 'fn f(a :: Int, b :: String) => [a, b]; t
 
 guards.flan:
 class IntArrayGuard {
-  public assertAccepts(xs) {
+  public assertAccepts(xs) :: void {
     Int.assertAccepts(xs[0] ?? 0)
     xs.forEach(fn (-, v) { Int.assertAccepts(v) })
   }
 }
 
 class SizedRecordGuard {
-  public assertAccepts(rec) {
+  public assertAccepts(rec) :: void {
     if (!rec[@size]?) {
       throw #core.problem.NotAccepted@1 {
         className: rec.class.name,
@@ -101,7 +101,7 @@ class SizedRecordGuard {
 }
 
 class OddGuard {
-  public assertAccepts(x) {
+  public assertAccepts(x) :: void {
     if ((x % 2) == 0) {
       throw #test.Even@1(x)
     }
@@ -112,9 +112,9 @@ const IntArray    = new IntArrayGuard()
 const SizedRecord = new SizedRecordGuard()
 const Odd         = new OddGuard()
 
-fn sum(...xs :: IntArray) => xs.length
-fn withOpts(...: opts :: SizedRecord) => opts[@size]
-fn takeOdd(n :: Odd) => n
+fn sum(...xs :: IntArray) :: Int => xs.length
+fn withOpts(...: opts :: SizedRecord) :: Int => opts[@size]
+fn takeOdd(n :: Odd) :: Int => n
 
 [
   sum(1, 2, 3),
@@ -175,16 +175,16 @@ program:1:36: Cannot use `G` as a guard: it is a `let` variable.
 exit 2
 
 box.flan:
-fn wrap(b :: Box) => b.value
+fn wrap(b :: Box) :: Int => b.value
 
 class Box {
   const value
   constructor(value :: Int) {}
-  fn bump(delta :: Int) => value + delta
-  public "get value"() => value
-  public add(n :: Int) => bump(n)
+  fn bump(delta :: Int) :: Int => value + delta
+  public "get value"() :: Int => value
+  public add(n :: Int) :: Int => bump(n)
   public addBad(n) => bump(n)
-  static public of(v :: Int) => new Box(v)
+  static public of(v :: Int) :: Box => new Box(v)
 }
 
 const b = Box.of(3)

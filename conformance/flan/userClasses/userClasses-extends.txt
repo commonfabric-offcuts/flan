@@ -11,9 +11,9 @@ class Shape {
 
   constructor(name) {}
 
-  public describe() => [name, this.area()]
-  public area() => 0
-  public "get kind"() => @shape
+  public describe() :: Array => [name, this.area()]
+  public area() :: Int => 0
+  public "get kind"() :: Symbol => @shape
 }
 
 class Square extends Shape {
@@ -23,9 +23,9 @@ class Square extends Shape {
     super(@square)
   }
 
-  public area() => side * side
-  public describe() => [...super.describe(), side]
-  public "get kind"() => [super.kind, @square]
+  public area() :: Int => side * side
+  public describe() :: Array => [...super.describe(), side]
+  public "get kind"() :: Array => [super.kind, @square]
 }
 
 const s = new Square(3)
@@ -37,15 +37,15 @@ statics.flan:
 class Root {
   static const COUNT = 2
 
-  static public make() => [this.name, COUNT]
-  static public who() => @base
-  static public twice() => [this.who(), this.who()]
+  static public make() :: Array => [this.name, COUNT]
+  static public who() :: Symbol => @base
+  static public twice() :: Array => [this.who(), this.who()]
 }
 
 class Leaf extends Root {
-  static public who() => [super.who(), @derived]
+  static public who() :: Array => [super.who(), @derived]
 
-  public viaClass() => class.make()
+  public viaClass() :: Array => class.make()
 }
 
 [Leaf.make(), Leaf.who(), Leaf.twice(), Root.twice(), new Leaf().viaClass()]
@@ -92,14 +92,14 @@ class P {
 
   constructor(x, :y) {}
 
-  public all() => [x, y]
+  public all() :: Array => [x, y]
 }
 
 class Q extends P {}
 class R extends Q {
   const z = 3
 
-  public more() => [...this.all(), z]
+  public more() :: Array => [...this.all(), z]
 }
 
 [new Q(1, y: 2).all(), new R(4, y: 5).more()]
@@ -111,8 +111,8 @@ class A {
 
   constructor(x) {}
 
-  public ax() => [x, h()]
-  fn h() => @a
+  public ax() :: Array => [x, h()]
+  fn h() :: Symbol => @a
 }
 
 class B extends A {
@@ -122,8 +122,8 @@ class B extends A {
     super(a)
   }
 
-  public bx() => [x, h()]
-  fn h() => @b
+  public bx() :: Array => [x, h()]
+  fn h() :: Symbol => @b
 }
 
 const b = new B(1, 2)
@@ -134,11 +134,11 @@ superclassExpr.flan:
 fn pick(n) => (n == 0) ? Zero : One
 
 class Zero {
-  public n() => 0
+  public n() :: Int => 0
 }
 
 class One {
-  public n() => 1
+  public n() :: Int => 1
 }
 
 class Picked extends pick(1) {}
@@ -154,13 +154,13 @@ class Top extends Object {
 
 nested.flan:
 class A {
-  public m() => 1
+  public m() :: Int => 1
 }
 
 class B extends A {
-  public m() {
+  public m() :: Array {
     class Inner extends A {
-      public m() => super.m() + 10
+      public m() :: Int => super.m() + 10
     }
 
     return [super.m(), new Inner().m()]
@@ -203,13 +203,13 @@ class A {
     return a.label()
   }
 
-  public label() => tag
+  public label() :: Symbol => tag
 }
 
 class B extends A {
   const own = @own
 
-  public label() => [super.label(), own]
+  public label() :: Array => [super.label(), own]
 }
 
 [A.made(), B.made()]

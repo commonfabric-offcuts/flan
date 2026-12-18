@@ -23,7 +23,7 @@ $ flan --eval "$(cat default.flan)"
 
 counterChild.flan:
 let total = 0
-fn main() => fn (k) {
+fn main() :: Function => fn (k) {
   total += k
   return total
 }
@@ -49,7 +49,7 @@ $ flan --eval "$(cat counter.flan)"
 # grant.
 
 initChild.flan:
-fn main(grant) {
+fn main(grant) :: Function {
   grant[@stdout].printStr("init\n")
   return fn (x) => x * 2
 }
@@ -128,7 +128,7 @@ $ flan --eval "$(cat classes.flan)"
 
 nestedChild.flan:
 import dataFormats from core:dataFormats
-fn main(grant) {
+fn main(grant) :: Array {
   const src = dataFormats.flanCode.parse(
     "const a = intrinsics.iota().sequence; => [a, intrinsics.iota().sequence]")
   const v1 = grant[@vats].make(src)

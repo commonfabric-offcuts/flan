@@ -105,28 +105,28 @@ describe('`::` guards on `let` class members', () => {
           let count :: Int = 0
           let ?label :: String
 
-          public bump(n) {
+          public bump(n) :: Int {
             count += n
             return count
           }
 
-          public setCount(v) {
+          public setCount(v) :: void {
             count = v
           }
 
-          public setLabel(v) {
+          public setLabel(v) :: void {
             label = ?v
           }
 
-          public clearLabel() {
+          public clearLabel() :: void {
             label = ?void
           }
 
-          public viaHelper(v) { store(v) }
-          public setter() => fn (v) { count = v }
-          public get() => [count, ?label]
+          public viaHelper(v) :: void { store(v) }
+          public setter() :: Function => fn (v) { count = v }
+          public get() :: Array => [count, ?label]
 
-          fn store(v) {
+          fn store(v) :: void {
             count = v
           }
         }
@@ -163,7 +163,7 @@ describe('`::` guards on `let` class members', () => {
       const assignSrc =
         'class C {\n'
         + '  let x :: Int = 1\n'
-        + '  public set(v) { x = v }\n'
+        + '  public set(v) :: void { x = v }\n'
         + '  public get() => x\n'
         + '}\n'
         + 'const c = new C()\n'
@@ -184,9 +184,9 @@ describe('`::` guards on `let` class members', () => {
         let x :: Int
         let ?y :: String
         constructor(x, ?y) {}
-        public setX(v) { x = v }
-        public setY(v) { y = ?v }
-        public get() => [x, ?y]
+        public setX(v) :: void { x = v }
+        public setY(v) :: void { y = ?v }
+        public get() :: Array => [x, ?y]
       }
       const b = new Box(5)
       const r1 = b.get()
@@ -253,8 +253,8 @@ describe('`::` guards on `let` class members', () => {
           }
           x += 10
         }
-        public set(v) { x = v }
-        public get() => x
+        public set(v) :: void { x = v }
+        public get() :: Int => x
       }
       const c1 = new Choice(true)
       const c2 = new Choice(false)
@@ -288,7 +288,7 @@ describe('`::` guards on `let` class members', () => {
         let ?y :: String
         let xs :: Array
         constructor(...xs, :x, :?y) {}
-        public state() => [x, ?y, xs]
+        public state() :: Array => [x, ?y, xs]
       }
       const b1 = new Bag(1, 2, x: 10)
       const b2 = new Bag(x: 20, y: "hi")
@@ -323,7 +323,7 @@ describe('`::` guards on `let` class members', () => {
       class PostOk {
         let x :: Int = 1
         constructor() { super(); x = 2 }
-        public get() => x
+        public get() :: Int => x
       }
       => new PostOk().get()
     `).value).toBe(2n);
@@ -363,7 +363,7 @@ describe('`::` guards on `let` class members', () => {
       class Base {
         let x :: Int
         constructor(x) {}
-        public get() => x
+        public get() :: Int => x
       }
       class Sub extends Base {
         constructor(a) { super(a) }
@@ -385,18 +385,18 @@ describe('`::` guards on `let` class members', () => {
             total += 5
           }
 
-          static public bump(n) {
+          static public bump(n) :: Int {
             count += n
             return count
           }
 
-          static public setTag(v) { tag = ?v }
-          static public clearTag() { tag = ?void }
-          static public setTotal(v) { storeTotal(v) }
-          static public mutator() => fn (v) { count = v }
-          static public state() => [count, ?tag, total]
+          static public setTag(v) :: void { tag = ?v }
+          static public clearTag() :: void { tag = ?void }
+          static public setTotal(v) :: void { storeTotal(v) }
+          static public mutator() :: Function => fn (v) { count = v }
+          static public state() :: Array => [count, ?tag, total]
 
-          static fn storeTotal(v) { total = v }
+          static fn storeTotal(v) :: void { total = v }
 
           public fromInstance() => [class.count, ?class.tag, class.total]
         }
@@ -446,7 +446,7 @@ describe('`::` guards on `let` class members', () => {
       // the previous value on failure.
       const staticCompound = runProgram(`
         class Positive {
-          public assertAccepts(v) {
+          public assertAccepts(v) :: void {
             if (!(v instanceof Int) || (v <= 0)) {
               throw #my.NotPos@1 { got: v }
             }
@@ -455,8 +455,8 @@ describe('`::` guards on `let` class members', () => {
         const Pos = new Positive()
         class Counter {
           static let n :: Pos = 5
-          static public add(d) { n += d; return n }
-          static public get() => n
+          static public add(d) :: Int { n += d; return n }
+          static public get() :: Int => n
         }
         const ok = Counter.add(3)
         const err = try { => Counter.add(-10) } catch (e) { => e.problem }
@@ -474,17 +474,17 @@ describe('`::` guards on `let` class members', () => {
           static let s :: Int = 10
 
           class Inner {
-            public write(v) { n = v }
+            public write(v) :: void { n = v }
           }
 
           static class StaticInner {
-            public write(v) { s = v }
+            public write(v) :: void { s = v }
           }
 
           public makeInner() => new Inner()
-          public getN() => n
-          static public makeStaticInner() => new StaticInner()
-          static public getS() => s
+          public getN() :: Int => n
+          static public makeStaticInner() :: StaticInner => new StaticInner()
+          static public getS() :: Int => s
         }
 
         const o = new Outer()
@@ -568,7 +568,7 @@ describe('`::` guards on `let` class members', () => {
       // values on `let ?x :: NotAGuard` fail only when a value is checked.
       const custom = runProgram(`
         class Positive {
-          public assertAccepts(v) {
+          public assertAccepts(v) :: void {
             if (!(v instanceof Int) || (v <= 0)) {
               throw #my.NotPos@1 { got: v }
             }
@@ -579,9 +579,9 @@ describe('`::` guards on `let` class members', () => {
         class Box {
           let n :: Pos = 1
           let ?lazy :: NotAGuard
-          public setN(v) { n = v }
-          public setLazy(v) { lazy = v }
-          public get() => [n, ?lazy]
+          public setN(v) :: void { n = v }
+          public setLazy(v) :: void { lazy = v }
+          public get() :: Array => [n, ?lazy]
         }
         const b = new Box()
         b.setN(5)
@@ -609,18 +609,18 @@ describe('`::` guards on `let` class members', () => {
           static let ?last :: G
           let x :: Int = 1
 
-          static public setLast(v) { last = v }
+          static public setLast(v) :: void { last = v }
           static public getLast() => ?last
 
-          public setBase(v) { x = v }
-          public getBase() => x
+          public setBase(v) :: void { x = v }
+          public getBase() :: Int => x
         }
 
         class Sub extends Base {
           let x :: String = "a"
 
-          public setSub(v) { x = v }
-          public getSub() => x
+          public setSub(v) :: void { x = v }
+          public getSub() :: String => x
         }
 
         const s = new Sub()
@@ -653,8 +653,8 @@ describe('`::` guards on `let` class members', () => {
       class C {
         const T = Int
         let x :: T = 3
-        public set(v) { x = v }
-        public get() => [T, x]
+        public set(v) :: void { x = v }
+        public get() :: Array => [T, x]
       }
       const c = new C()
       c.set(7)

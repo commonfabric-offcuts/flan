@@ -31,7 +31,7 @@ The sum of two numbers.
   * rest: The rest.
 * returns: The sum, scaled.
 ---
-fn add(a, ?b, scale: k, unused ...: rest) => (a + (b ?? 0)) * k
+fn add(a, ?b, scale: k, unused ...: rest) :: Int => (a + (b ?? 0)) * k
 
 ---
 A variable.
@@ -90,14 +90,14 @@ The closing run's line goes on.
 --
 
 nested.flan:
-fn outer(n) {
+fn outer(n) :: Int {
   ---
   Twice a number.
 
   * args:
     * x: The number.
   ---
-  fn twice(x) => x * 2
+  fn twice(x) :: Int => x * 2
 
   ---
   The step.
@@ -116,7 +116,7 @@ fn outer(n) {
     ---
     Gets one.
     ---
-    public get() => step
+    public get() :: Int => step
   }
 
   while (i < n) {
@@ -129,7 +129,7 @@ fn outer(n) {
       ---
       In an `if`'s body.
       ---
-      fn noted() => next
+      fn noted() :: Int => next
 
       i = noted()
     }
@@ -152,7 +152,7 @@ stdout.printStr(`${total}\n`)
 allDocs.flan:
 let docs = []
 
-fn walk(v) {
+fn walk(v) :: void {
   if (v instanceof Pickle) {
     walk(v.payload)
   } else if (v instanceof Record) {

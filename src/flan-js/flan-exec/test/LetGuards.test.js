@@ -153,11 +153,11 @@ describe('`let` guards', () => {
     // Class guard rejecting a compound assignment whose operator produces
     // a value of another class.
     const clsErr = errorOf(
-      'class N { public "op +"(unused y) => "nope" }\nlet x :: N = new N()\nx += 1\n=> x');
+      'class N { public "op +"(unused y) :: String => "nope" }\nlet x :: N = new N()\nx += 1\n=> x');
 
     expect(clsErr.message).toBe(
-      'p@67+6: The value must be accepted by `N`; got a value of class `String`.');
-    expect(clsErr.span).toEqual({ path: 'p', start: 67, length: 6 });
+      'p@77+6: The value must be accepted by `N`; got a value of class `String`.');
+    expect(clsErr.span).toEqual({ path: 'p', start: 77, length: 6 });
   });
 
   test('supports `let ?x :: G` with and without initializer and optional assignment', () => {
@@ -226,7 +226,7 @@ describe('`let` guards', () => {
     // Multiple closures created from the same function with different `G`
     // arguments each keep their own captured guard.
     const perCall = runProgram(`
-      fn makeBox(G, init) {
+      fn makeBox(G, init) :: Record {
         let x :: G = init
         return {
           get: fn () => x,
@@ -307,7 +307,7 @@ describe('`let` guards', () => {
     const counted = runProgram(`
       let checks = 0
       class CountingInt {
-        public assertAccepts(v) {
+        public assertAccepts(v) :: void {
           checks += 1
           Int.assertAccepts(v)
         }
@@ -425,7 +425,7 @@ describe('`let` guards', () => {
       let x :: Int = 1
       class C {
         static { x = 2 }
-        public bump(v) { x = v }
+        public bump(v) :: void { x = v }
       }
       const c = new C()
       const afterStatic = x

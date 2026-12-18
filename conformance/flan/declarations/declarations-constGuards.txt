@@ -116,7 +116,7 @@ exit 1
 
 pos-ok.flan:
 class PosGuard {
-  public assertAccepts(x) {
+  public assertAccepts(x) :: void {
     Int.assertAccepts(x)
     if (x <= 0) {
       throw #core.problem.NotAccepted@1 {
@@ -137,7 +137,7 @@ $ fvi --no-read --write-format=compact --load-from=pos-ok.flan
 
 pos-bad.flan:
 class PosGuard {
-  public assertAccepts(x) {
+  public assertAccepts(x) :: void {
     Int.assertAccepts(x)
     if (x <= 0) {
       throw #core.problem.NotAccepted@1 {

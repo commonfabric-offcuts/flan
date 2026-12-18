@@ -10,9 +10,9 @@ members.flan:
 class P {
   const x
   constructor() { x = 1 }
-  public a() { return x }
-  public b() => 2 // A comment.
-  unused fn c() { }
+  public a() :: Int { return x }
+  public b() :: Int => 2 // A comment.
+  unused fn c() :: void { }
   static { }
   unused class Q { }
 }

@@ -163,12 +163,12 @@ import { Int: I } from core:base
 const C = Int
 const ?OptC = String
 
-fn make(T) => fn (x :: T) :: T {
+fn make(T) :: Function => fn (x :: T) :: T {
   const y :: T = x
   return y
 }
 
-fn fnPred() => 1
+fn fnPred() :: Int => 1
 const ?skipFn :: fnPred = void
 
 const catchOk = try {
@@ -191,10 +191,10 @@ class Box {
     constructor(s :: String) {}
     public "get s"() :: String => s
   }
-  fn helper() => 1
-  static fn sHelper() => 1
+  fn helper() :: Int => 1
+  static fn sHelper() :: Int => 1
 
-  public inst(a, b) {
+  public inst(a, b) :: Int {
     const check = fn (x :: IT, i :: Inner) :: IT {
       const y :: IT = x + i.v
       const ?h :: helper = void

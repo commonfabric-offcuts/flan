@@ -154,8 +154,8 @@ describe('function statements', () => {
   describe('parsing', () => {
     test('makes each run of function statements a block\'s `funcs`', () => {
       const block = /** @type {*} */ (FlanParser.parseBlock(
-        'unused fn a() => 1; unused fn b() => 2\n'
-        + 'unused const c = 3; fn d() => 4; d()'));
+        'unused fn a() :: Int => 1; unused fn b() :: Int => 2\n'
+        + 'unused const c = 3; fn d() :: Int => 4; d()'));
 
       expect(block.funcs.map((f) => f.name)).toEqual(['a', 'b']);
       expect(block.statements).toHaveLength(1);

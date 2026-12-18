@@ -13,7 +13,7 @@ const P = class {
 
   constructor(x) {}
 
-  public get() => x
+  public get() :: Int => x
 }
 
 const Q = (class Named extends P {
@@ -36,11 +36,11 @@ $ flan basics.flan
 
 mixin.flan:
 class Base {
-  public base() => @base
+  public base() :: Symbol => @base
 }
 
 fn withExtra(Super) => class extends Super {
-  public extra() => [this.base(), @extra]
+  public extra() :: Array => [this.base(), @extra]
 }
 
 const A = withExtra(Base)
@@ -60,8 +60,8 @@ names.flan:
 const C = class {
   static const K = 3
 
-  static public viaName() => #ident("(anonymous)").K
-  public same() => #ident("(anonymous)") == this.class
+  static public viaName() :: Int => #ident("(anonymous)").K
+  public same() :: Boolean => #ident("(anonymous)") == this.class
 }
 
 const D = (class Inner {

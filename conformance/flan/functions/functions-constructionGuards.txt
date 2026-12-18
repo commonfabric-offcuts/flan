@@ -123,7 +123,7 @@ class A {
   constructor(n :: Int) {}
   public toB() :: B => new B(this)
   public id(other :: A) :: A => other
-  public "get n"() => n
+  public "get n"() :: Int => n
 }
 class B {
   const a
@@ -242,7 +242,7 @@ class Base {
   static { unused const r = check(V) }
   static public make() :: Inner => new Inner()
   static public take(x :: Inner) :: Inner => x
-  static public ok() => V
+  static public ok() :: Int => V
 }
 class Sub extends Base {}
 const bi = Base.make()
@@ -262,7 +262,7 @@ $ fvi --no-read --load-from=static-member-guards.flan --write-format=compact
 
 static-phase-order.flan:
 let log = []
-fn note(x) { log = log.append(x); return x }
+fn note(x) :: Int { log = log.append(x); return x }
 const tag = try {
   unused const c = (class D {
     static const a = note(1)

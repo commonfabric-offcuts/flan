@@ -214,7 +214,7 @@ true
 defsChild.flan:
 fn f(x) => x + 1
 f(it)
-class C { public m() => @m }
+class C { public m() :: Symbol => @m }
 new C().m()
 const g = fn () => f(10)
 g()

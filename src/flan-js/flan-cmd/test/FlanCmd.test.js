@@ -340,7 +340,7 @@ describe('run()', () => {
     test('runs as the program it was parsed from', () => {
       const text  = ''
         + 'import { debug } from core:dataFormats\n'
-        + 'fn sq(x) => x * x\n'
+        + 'fn sq(x) :: Int => x * x\n'
         + 'debug.write(stdout, [args, sq(5)], layout: @compact)';
       const files = { 'p.fval1': astOf(text, 'p.flan') };
 
