@@ -105,7 +105,7 @@ class.
 
 ```console
 $ fvi --no-read --write-format=debug:compact '[(1).class, "a".class, {}.class, #t@1(1).class, intrinsics.iota().class, stdout.class]'
-[#object(Int),#object(String),#object(Record),#object(Pickle),#object(Iota),#object(OutputStream)]
+[#Class(Int),#Class(String),#Class(Record),#Class(Pickle),#Class(Iota),#Class(OutputStream)]
 ```
 
 A class has what every object has, and:
@@ -342,12 +342,14 @@ readiness](../flan/initialization.md#class-readiness).
 ## Output forms
 
 The [`debug` form](../formats/debug.md#identity-bearing-objects) writes a
-class as it writes any object, by its name; and so an object of a class a
-program defines, by its class's name, its `iota`'s (see
-[classes](../flan/classes.md#output-forms)). The interchange formats do not
-write one, and a value's written form never mentions its class.
+class as <code>#Class(<i>name</i>)</code>, whatever its metaclass, and an
+object by its class's name, as <code>#<i>class</i>(...)</code>: so an
+object of a class a program defines as `#Point(7)`, with its sequence
+number (see [classes](../flan/classes.md#output-forms)). The interchange
+formats do not write either, and the written form of a data value never
+mentions its class.
 
 ```console
 $ fvi --no-read --write-format=debug:compact '[stdout.class, Any, (1).class]'
-[#object(OutputStream),#object(Any),#object(Int)]
+[#Class(OutputStream),#Class(Any),#Class(Int)]
 ```

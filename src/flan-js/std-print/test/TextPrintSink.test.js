@@ -73,7 +73,7 @@ describe('TextPrintSink', () => {
     run('jsonc.write(stdout, 1.5, prefixed: true)');
 
     expect(out.join('')).toBe(
-      'a[\n  1,\n  "x"\n]\n#object(stdout)\n// -*- jsonc -*-\n1.5\n');
+      'a[\n  1,\n  "x"\n]\n#OutputStream(stdout)\n// -*- jsonc -*-\n1.5\n');
     expect(err.join('')).toBe('[1.5,"x"]\n');
   });
 

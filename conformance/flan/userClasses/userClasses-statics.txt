@@ -771,16 +771,16 @@ exit 1
 
 $ flan --eval 'class K { unused static const N = 1 }; => [K, K.class]'
 [
-  #object(K) {
+  #Class(K) {
     N: 1
   },
-  #object("metaclass K")
+  #Class("metaclass K")
 ]
 --
 
 $ fvi --no-read --write-format=compact \
   'import { debug } from core:dataFormats; class K { unused static const N = 1 }; debug.write(stdout, [K, K.class], layout: @compact); 1'
-[#object(K),#object("metaclass K")]
+[#Class(K),#Class("metaclass K")]
 1
 --
 

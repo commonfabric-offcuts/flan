@@ -279,5 +279,5 @@ flan: Unbound variable: `dataFormats`.
 exit 1
 
 $ flan --eval "$(cat grantedAst.fval1)"
-#object(stdout)
+#OutputStream(stdout)
 --

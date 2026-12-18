@@ -157,7 +157,7 @@ describe('variables', () => {
   test('binds the standard global environment, with and without input', () => {
     expect(run(['--no-read', '--write-format=debug:compact', 'stdout; intrinsics.iota()']))
       .toStrictEqual({
-        status: 0, stdout: '#object(stdout)\n#iota(10)\n', stderr: ''
+        status: 0, stdout: '#OutputStream(stdout)\n#Iota(10)\n', stderr: ''
       });
     expect(run(['--read-from=in.fval', '--write-format=compact',
       '[it, intrinsics.iota().sequence]'], { 'in.fval': '7' }))

@@ -323,7 +323,7 @@ $ fvi --no-read --load-from=factory.flan --write-format=compact
 #
 
 $ fvi --no-read --load-from=subState.flan --write-format=debug:compact
-#object(B) {"A.x":1,x:2,y:3}
+#B(14) {"A.x":1,x:2,y:3}
 --
 
 #

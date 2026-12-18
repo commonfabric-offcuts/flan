@@ -17,8 +17,8 @@ $ fvi --no-read --write-format=compact \
 --
 
 $ fvi --no-read --write-format=debug:compact 'intrinsics; intrinsics.iota'
-#object(intrinsics)
-#iota(intrinsics)
+#Intrinsics(intrinsics)
+#Iota(intrinsics)
 --
 
 #

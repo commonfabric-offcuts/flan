@@ -78,7 +78,7 @@ $ fvi --no-read --write-format=compact 'const m = #.round(2, mode: @half); [m.na
 --
 
 $ fvi --no-read --write-format=debug:compact '#.write(stdout, "x", to: stderr)'
-#.write(#object(stdout),"x",to:#object(stderr))
+#.write(#OutputStream(stdout),"x",to:#OutputStream(stderr))
 --
 
 #

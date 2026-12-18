@@ -312,7 +312,7 @@ $ fvi --write-format=compact 'it.class.name; it.name; it.args; it.keywords' <<<'
 
 $ fvi --no-read --write-format=debug '#.write(stdout)'
 #.write(
-  #object(stdout)
+  #OutputStream(stdout)
 )
 ```
 

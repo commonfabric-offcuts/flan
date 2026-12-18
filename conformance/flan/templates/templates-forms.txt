@@ -40,7 +40,7 @@ $ fvi --no-read --write-format=compact \
 
 $ fvi --no-read --write-format=compact '`${[hole, 1]}`; `${intrinsics.iota()}`; `${#T@1(1)}`'
 "[hole,1]"
-"#iota(10)"
+"#Iota(10)"
 "#T@1(1)"
 --
 
