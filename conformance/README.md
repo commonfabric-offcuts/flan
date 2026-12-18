@@ -437,11 +437,12 @@ and nothing else in the file is touched. An update never writes a file in a case
 directory. Two expectations are not rewritten: one taken from one of the case's
 files (<code>-- &lt; <i>name</i></code>) stays as the reference when the output
 still matches that file, and is kept as written and reported when it does not,
-since a reference states intent; and one that cannot be written in this format (output that is not UTF-8 text, or a line that would
-read as a terminator) is kept and reported. So is the expectation of a command
-which did not exit normally. An update which keeps any expectation exits with
-status 1, as a run with a failing case does, so that an update which exits 0
-and changes nothing is a run in which every case passed. A `| quote` command's expectation is
+since a reference states intent; and one that cannot be written in this format
+(output that is not UTF-8 text, or a line that would read as a terminator) is
+kept and reported. So is the expectation of a command which did not exit
+normally. An update which keeps any expectation exits with status 1, as a run
+with a failing case does, so that an update which exits 0 and changes nothing
+is a run in which every case passed. A `| quote` command's expectation is
 written from the string the command printed: as a single-line string if the
 string has no newline and fits in 80 columns, and otherwise as a multi-line
 string with its closing run unindented, one line of the string per line,
