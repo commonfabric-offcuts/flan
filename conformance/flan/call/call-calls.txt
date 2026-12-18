@@ -61,7 +61,7 @@ $ fvi --no-read --write-format=debug:compact 'fn zero() => 7; { f: zero }[@f]()'
 
 $ fvi --no-read --write-format=debug:compact \
   '[intrinsics.iota(), { a: intrinsics.iota(), b: [intrinsics.iota()] }, #T@1(intrinsics.iota())]'
-[#iota(10),{a:#iota(11),b:[#iota(12)]},#T@1(#iota(13))]
+[#Iota(10),{a:#Iota(11),b:[#Iota(12)]},#T@1(#Iota(13))]
 --
 
 #
@@ -77,8 +77,8 @@ zero
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=twoLines.flan
-#object(zero)
-#object(zero)
+#Function(zero)
+#Function(zero)
 --
 
 inBrackets.flan:

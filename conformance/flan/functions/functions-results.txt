@@ -92,7 +92,7 @@ true
 --
 
 $ fvi --no-read --write-format=debug:compact '[fn sq(x) => x * x, fn (x) => x]'
-[#object(sq),#object(11)]
+[#Function(sq),#Function(11)]
 --
 
 #

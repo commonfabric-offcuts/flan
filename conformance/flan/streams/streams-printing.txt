@@ -79,9 +79,9 @@ b
 --
 
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, stdin); debug.write(stdout, stdout); debug.write(stdout, intrinsics.iota())'
-#object(stdin)
-#object(stdout)
-#iota(10)
+#InputStream(stdin)
+#OutputStream(stdout)
+#Iota(10)
 --
 
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stderr, { a: 1 })'
@@ -171,7 +171,7 @@ $ fvi --no-read 'import { jsonc } from core:dataFormats; jsonc.write(stdout, [1.
 --
 
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, [1, stdin], layout: @compact)'
-[1,#object(stdin)]
+[1,#InputStream(stdin)]
 --
 
 #
@@ -292,8 +292,8 @@ printed
 
 #
 # A stream is an object: it has the type `object` and an `iota`, it is
-# written in the `debug` form by its name, and the `flan` algorithm hashes
-# it.
+# written in the `debug` form by its class and its name, and the `flan`
+# algorithm hashes it.
 #
 
 $ fvi --no-read --write-format=compact 'stdout.class.name; stderr.class.name; stdout.iota.sequence; stderr.iota.sequence'
@@ -304,7 +304,7 @@ $ fvi --no-read --write-format=compact 'stdout.class.name; stderr.class.name; st
 --
 
 $ fvi --no-read --write-format=debug:compact '[stdout, stderr, stdout.iota]'
-[#object(stdout),#object(stderr),#iota(stdout)]
+[#OutputStream(stdout),#OutputStream(stderr),#Iota(stdout)]
 --
 
 $ fvi --no-read --write-format=compact 'stdout.hash(@flan); stderr.hash(@flan); stdout.iota.hash(@flan); [stdout].hash(@flan)'

@@ -44,9 +44,9 @@ debugger.inspectTo(p, stdout)
 --
 
 $ flan --eval "$(cat point.flan)"
-[#object(Point) {x:3,y:4},{q:#object(Point) {x:3,y:4}}]
-[#object(Point),{q:#object(Point)}]
-#object(Point) {
+[#Point(2) {x:3,y:4},{q:#Point(2) {x:3,y:4}}]
+[#Point(2),{q:#Point(2)}]
+#Point(2) {
   x: 3,
   y: 4
 }
@@ -69,7 +69,7 @@ stdout.printStr(`${debugger.inspect({ a: [1] }, indent: 4)}|\n`)
 --
 
 $ flan --eval "$(cat inspect.flan)"
-#object(Point) {
+#Point(2) {
   x: 3,
   y: 4
 }|
@@ -79,7 +79,7 @@ $ flan --eval "$(cat inspect.flan)"
     ]
 }|
 [
-  "[#object(Point) {x:3,y:4},1]",
+  "[#Point(2) {x:3,y:4},1]",
   3
 ]
 --
@@ -213,8 +213,8 @@ debugger.format.write(stdout, p)
 --
 
 $ flan --eval "$(cat formatPoint.flan)"
-[#object(Point) {x:3,y:4},{q:#object(Point) {x:3,y:4}}]
-#object(Point) {
+[#Point(2) {x:3,y:4},{q:#Point(2) {x:3,y:4}}]
+#Point(2) {
   x: 3,
   y: 4
 }
@@ -271,13 +271,13 @@ const r = v.init({ d: debugger, o: stdout })
 --
 
 $ flan --eval "$(cat crossing.flan)"
-#object(Q) {z:5}
+#Q(4) {z:5}
 [
   [
     @Debugger,
     -78,
     true,
-    "#object(Q) {z:5}"
+    "#Q(5) {z:5}"
   ],
   true
 ]
@@ -305,7 +305,7 @@ const r = v.init({ f: debugger.format, d: debugger, o: stdout })
 --
 
 $ flan --eval "$(cat formatCrossing.flan)"
-#object(Q) {z:5}
+#Q(4) {z:5}
 [
   @DebuggerFormat,
   true,
@@ -329,7 +329,7 @@ v.init({ f: debugger.format, o: stdout })
 --
 
 $ flan --eval "$(cat formatOnly.flan)"
-#object(Q) {z:5}
+#Q(4) {z:5}
 --
 
 #

@@ -546,7 +546,7 @@ function, as a named function's body binds its name, so an anonymous
 function can call itself as `#ident("(anonymous)")`, as an anonymous [class
 expression](./classes.md#class-expressions)'s code reaches the class. Its
 `iota` has no name, so its written form shows its sequence number
-(`#object(0)`).
+(`#Function(0)`).
 
 ```console
 $ flan --eval 'const fact = fn (n) => (n <= 1) ? 1 : n * #ident("(anonymous)")(n - 1); => fact(5)'

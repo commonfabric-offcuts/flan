@@ -35,7 +35,7 @@ $ flan --eval 'dataFormats.json.write(stdout, { a: [1.5] }, indent: 3)'
 $ flan --eval 'dataFormats.debug.write(stdout, [[stdin]], indent: 4)'
 [
     [
-        #object(stdin)
+        #InputStream(stdin)
     ]
 ]
 --

@@ -107,9 +107,9 @@ $ fvi --write-format=compact 'it; const a = it[@a]; const it = a; it; it.length'
 
 $ fvi --no-read --write-format=debug:compact \
   'stdout; { const stdout = stderr; => stdout }; stdout'
-#object(stdout)
-#object(stderr)
-#object(stdout)
+#OutputStream(stdout)
+#OutputStream(stderr)
+#OutputStream(stdout)
 --
 
 $ fvi --write-format=compact 'const globals = 1; const it = 2; [globals, it]' < record.fval

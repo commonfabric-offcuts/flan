@@ -145,5 +145,5 @@ fvj1:[{"/BigInt@1":"AQ"},{"/Symbol@1":"s"}]
 [1.5]
 // -*- jsonc -*-
 [1.5]
-[1,#object(stderr)]
+[1,#OutputStream(stderr)]
 --
