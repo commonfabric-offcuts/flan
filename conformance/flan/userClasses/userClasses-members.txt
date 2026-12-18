@@ -265,24 +265,16 @@ exit 1
 #
 
 small.flan:
-unused unused class O { unused fn h() => 1; unused class I {}; static class S {} }
+unused class O { unused fn h() => 1; unused class I {}; unused static class S {} }
 --
 
 $ flan --debug-ast small.flan | grep -c 'core.flan.ast.Class@1'
-0
+3
 --
-stderr:
-small.flan:1:8: Cannot declare `unused`: it is a reserved word.
---
-exit 1
 
 $ flan --debug-ast small.flan | grep -c 'memberClass: true'
-0
+2
 --
-stderr:
-small.flan:1:8: Cannot declare `unused`: it is a reserved word.
---
-exit 1
 
 # A static member class given as data: a slot among the static variables,
 # made by the static constructor; one among `staticFuncs` is refused.
