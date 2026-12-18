@@ -53,10 +53,8 @@ being a terminal goes by this.
   * facts: The facts about the output, as the module's doc comment describes
     them.
 ---
-export fn isTerminal(
-  tty,
-  facts
-) => !(tty[@notTerminal] ?? false) && facts[@isTerminal]
+export fn isTerminal(tty, facts) => (!(tty[@notTerminal] ?? false)
+  && facts[@isTerminal])
 
 ---
 A terminal's column count, clamped to `MIN_WIDTH` through `MAX_WIDTH`.
