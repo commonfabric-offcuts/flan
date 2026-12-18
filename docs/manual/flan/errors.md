@@ -1468,23 +1468,28 @@ that type.
 
 #### GivenFunctionResult
 
-Problem: `core.problem.GivenFunctionResult@1 { method :: Symbol,
+Problem: `core.problem.GivenFunctionResult@1 { callee :: Symbol, name :: Symbol,
 expected :: String, actual :: String }`.
 
-* ``The result of the function given to `.<method>()` must be <expected>; got
+* ``The result of the function given to `.<name>()` must be <expected>; got
+  <actual>.``
+* ``The result of the function given to `<name>()` must be <expected>; got
   <actual>.``
 
-A result of the function given to a method, which is not what the method needs
-of it, located at the method's call. _what_ is `` `void` ``, ``a value of class
-`<class>` ``, a string's length, or an out-of-range `int` in plain decimal. A
-string's and a `blob`'s `.map()` need an element of their own: `"ab".map(fn (-,
--) => 1)` is `` The result of the function given to `.map()` must be a
-one-code-point `string`; got a value of class `Int`. ``, and `#0x[01].map(fn (-,
--) => 256)` is `` The result of the function given to `.map()` must be an `int`
-from 0 to 255; got `256`. `` (A record's and an array's `.map()` take any
-result, `void` included.) A `.filter()` needs a `Boolean`: `[1].filter(fn (-, -)
-=> 1)` is `` The result of the function given to `.filter()` must be a
-`Boolean`; got a value of class `Int`. ``
+A result of the function given to a method or function (such as `core:guards`'
+`from()`), which is not what it needs of it. For a method, located at the
+method's call; for `from()`, located where the guard is used (at `.accepts()`,
+`.assertAccepts()`, or the guarded call, result guard, declaration, or
+assignment). _what_ is `` `void` ``, ``a value of class `<class>` ``, a string's
+length, or an out-of-range `int` in plain decimal. A string's and a `blob`'s
+`.map()` need an element of their own: `"ab".map(fn (-, -) => 1)` is `` The
+result of the function given to `.map()` must be a one-code-point `string`; got
+a value of class `Int`. ``, and `#0x[01].map(fn (-, -) => 256)` is `` The result
+of the function given to `.map()` must be an `int` from 0 to 255; got `256`. ``
+(A record's and an array's `.map()` take any result, `void` included.) A
+`.filter()` or `from()` predicate needs a `Boolean`: `[1].filter(fn (-, -) =>
+1)` is `` The result of the function given to `.filter()` must be a `Boolean`;
+got a value of class `Int`. ``
 
 #### HashAlgorithmUnknown
 
@@ -1609,6 +1614,19 @@ A class which defines a method, or a static method (for which _static_ is
 `true`), that a class over it (_superclass_) declares
 [`final`](./classes.md#final-methods): found as the class is made. Located at
 the class.
+
+#### MethodResult
+
+Problem: `core.problem.MethodResult@1 { method :: Symbol, expected :: String,
+actual :: String }`.
+
+* ``The result of `.<method>()` must be <expected>; got <actual>.``
+
+A result of a protocol method (such as a custom guard's `.accepts()` called by a
+built-in guard from [`core:guards`](../runtime/guards.md)), which is not what
+the protocol requires. _actual_ is `` `void` `` or ``a value of class `<class>`
+``. Located where the guard is used (at `.accepts()`, `.assertAccepts()`, or the
+guarded call, result guard, declaration, or assignment).
 
 #### MutableGuard
 

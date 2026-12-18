@@ -3,6 +3,8 @@ export { FabricError } from '#x/FabricError';
 export { FabricErrors } from '#x/FabricErrors';
 export { FabricFileSystem } from '#x/FabricFileSystem';
 export { FabricForwarder } from '#x/FabricForwarder';
+export { FabricGuard } from '#x/FabricGuard';
+export { FabricGuards } from '#x/FabricGuards';
 export { FabricInputStream } from '#x/FabricInputStream';
 export { FabricIntrinsics } from '#x/FabricIntrinsics';
 export { FabricOutputStream } from '#x/FabricOutputStream';

@@ -14,10 +14,10 @@ which mint identities from a vat's sequence (`iota`, and `fileSystem` if
 there is a file opener), given the vat's `IotaFactory`.
 `CoreSources` gives the `core:` import sources, each a record: `core:base`,
 the built-in classes, each the static `CLASS` of its object class (a
-`FabricClass`, from `@this/data-model`); `core:dataFormats`; `core:errors`
-and `core:tty` (`@this/std-core`'s `FabricErrors.RECORD` and
-`FabricTty.RECORD`); `core:implementation`; `core:intrinsics`; and the naked
-`core:`, which holds those.
+`FabricClass`, from `@this/data-model`); `core:dataFormats`; `core:errors`,
+`core:guards`, and `core:tty` (`@this/std-core`'s `FabricErrors.RECORD`,
+`FabricGuards.RECORD`, and `FabricTty.RECORD`); `core:implementation`;
+`core:intrinsics`; and the naked `core:`, which holds those.
 `FabricImplementation.RECORD` is `core:implementation`: the build's `name`
 and `version` (from `#generated/build`, which `scripts/dev-build` writes into
 the built package, never in the source tree), and the implementation's

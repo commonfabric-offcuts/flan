@@ -23,8 +23,8 @@ Any
 │             Pickle, Quant, Record, String, Symbol, Undefined
 ├── Iota
 └── Object    Breaker, Class, Debugger, DebuggerFormat, Error,
-              FileSystem, Forwarder, Function, InputStream, Intrinsics,
-              OutputStream, Terminal, Vat, Vats
+              FileSystem, Forwarder, Function, Guard, InputStream,
+              Intrinsics, OutputStream, Terminal, Vat, Vats
 ```
 
 * `Any` -- The root: every class is under it, and it has no
@@ -70,6 +70,7 @@ The classes under `Object`:
 * `Class` -- The class of classes: every class is an instance of it, a
   metaclass directly and any other class through its metaclass.
 * `Function` -- [Functions](./function.md).
+* `Guard` -- Built-in [guards](./guards.md) made by `core:guards`.
 * `OutputStream` -- [Output streams](./streams.md).
 * `InputStream` -- [Input streams](./streams.md#input-streams).
 * `Intrinsics` -- The [intrinsics object](./intrinsics.md).
@@ -163,9 +164,10 @@ $ flan --eval 'import { Class } from core:base; => [[stdout instanceof Any, stdo
 ```
 
 `.accepts()` and `.assertAccepts()` are the **guard protocol**. A **guard**
-is an object that decides what values may be bound, and a class is the first
-kind there is: anything with these two methods can stand after `::` as an
-[argument guard](../flan/functions.md#argument-guards),
+is an object that decides what values may be bound: classes, built-in
+[`Guard`](./guards.md) objects made by `core:guards`, and any other object with
+these two methods (a [`Forwarder`](./vats.md#what-crosses) included) can stand
+after `::` as an [argument guard](../flan/functions.md#argument-guards),
 [result guard](../flan/functions.md#result-guards), or
 [declaration guard](../flan/declarations.md#guards). The word "guard" comes
 from the [E language](http://www.erights.org/elang/guarding/index.html)

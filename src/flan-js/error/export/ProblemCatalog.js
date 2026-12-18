@@ -578,10 +578,10 @@ export class ProblemCatalog {
         (f) => `Cannot write a pickle tagged \`${f.tag}\` as FVJ1: the tag`
           + ' conflicts with an FVJ1 standard type.'],
 
-      ['GivenFunctionResult', 'method:symbol expected:string actual:string',
-        (f) => 'The result of the function given to'
-          + ` \`.${method(f.method)}()\` must be ${f.expected}; got`
-          + ` ${f.actual}.`],
+      ['GivenFunctionResult',
+        'callee:symbol name:symbol expected:string actual:string',
+        (f) => `The result of the function given to ${call(f)} must be`
+          + ` ${f.expected}; got ${f.actual}.`],
 
       ['HashAlgorithmUnknown', 'algorithm:symbol',
         (f) => `Unknown hash algorithm: \`${f.algorithm}\`.`],
@@ -659,6 +659,10 @@ export class ProblemCatalog {
         (f) => `Cannot override final ${(f.static === true) ? 'static ' : ''}`
           + `method \`${method(f.name)}\` of class \`${f.superclass}\` in `
           + `class \`${f.className}\`.`],
+
+      ['MethodResult', 'method:symbol expected:string actual:string',
+        (f) => `The result of \`.${method(f.method)}()\` must be`
+          + ` ${f.expected}; got ${f.actual}.`],
 
       ['NotAChildVat', '',
         () => 'Cannot reap a vat which is not one of this vat\'s children.'],

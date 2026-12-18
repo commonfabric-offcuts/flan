@@ -1408,6 +1408,38 @@ export class FlanRuntimeError extends FlanError {
    */
   static methodFunctionResult(name, expected, got) {
     return FlanRuntimeError.ofProblem('GivenFunctionResult',
+      { callee: 'method', name, expected, actual: got });
+  }
+
+  /**
+   * A result of the function given to a built-in function (as to `from()` in
+   * `core:guards`) which is not what the function needs of it.
+   *
+   * @param {string} name The function's name.
+   * @param {string} expected What the result must be, in words with their
+   *   article, such as ``a `Boolean` ``.
+   * @param {string} got What it was instead, in words, such as `` `void` ``
+   *   or ``a value of class `Int` ``.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static functionFunctionResult(name, expected, got) {
+    return FlanRuntimeError.ofProblem('GivenFunctionResult',
+      { callee: 'function', name, expected, actual: got });
+  }
+
+  /**
+   * A result of a protocol method (such as a custom guard's `.accepts()`)
+   * which is not what the protocol requires.
+   *
+   * @param {string} name The method's bare name, without the dot.
+   * @param {string} expected What the result must be, in words with their
+   *   article, such as ``a `Boolean` ``.
+   * @param {string} got What it was instead, in words, such as `` `void` ``
+   *   or ``a value of class `Int` ``.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static methodResult(name, expected, got) {
+    return FlanRuntimeError.ofProblem('MethodResult',
       { method: name, expected, actual: got });
   }
 

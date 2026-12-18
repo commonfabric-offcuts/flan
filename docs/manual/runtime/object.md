@@ -8,12 +8,12 @@ built in, which a program is granted or imports: in its vat's
 `stdin`, the [file system](./file-system.md) where the context gives one,
 and the [terminal object](./terminal.md); from the [`core:` sources](./imports.md#core),
 the [intrinsics object](./intrinsics.md), the [classes](./class.md), and the
-functions of [`core:tty`](./tty.md) and [`core:errors`](./errors.md). Others
-a program makes as it runs: a [function](./function.md) for each evaluation
-of an `fn`, a
-[breaker](./breaker.md) for each `block` (and for each `while`, and each
-call of a function that uses `return`), and a [stream](./streams.md) for
-each file the file system opens.
+functions of [`core:tty`](./tty.md), [`core:errors`](./errors.md), and
+[`core:guards`](./guards.md). Others a program makes as it runs: a
+[function](./function.md) for each evaluation of an `fn`, a
+[breaker](./breaker.md) for each `block` (and for each `while`, and each call
+of a function that uses `return`), and a [stream](./streams.md) for each file
+the file system opens.
 
 ## The value
 
@@ -39,6 +39,7 @@ and of nothing else (not of an `iota`: `Iota` is beside `Object`). They are
 these, each by name in [`core:base`](./imports.md#core):
 
 * `Function` -- A [function](./function.md).
+* `Guard` -- A built-in [guard](./guards.md).
 * `OutputStream` -- An [output stream](./streams.md).
 * `InputStream` -- An [input stream](./streams.md#input-streams).
 * `Intrinsics` -- The [intrinsics object](./intrinsics.md).

@@ -322,7 +322,9 @@ export class FabricClass extends FabricObject {
     /** @type {[bigint, bigint]} */ ([-76n, -77n]),
     // `DebuggerFormat`, right after `debugger` (and before the built-in
     // object `debuggerFormat`, `-81`).
-    /** @type {[bigint, bigint]} */ ([-79n, -80n])
+    /** @type {[bigint, bigint]} */ ([-79n, -80n]),
+    // `Guard`, right after `debuggerFormat`.
+    /** @type {[bigint, bigint]} */ ([-82n, -83n])
   ]);
 
   /** @type {FabricClass} The root class, `Any`. */

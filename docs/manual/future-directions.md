@@ -297,6 +297,10 @@ message would otherwise be unbounded:
   such a message can be enormous, and near the
   [string limit](./limits.md#text-strings-and-symbols) making it can fail
   outright.
+* **Guard names.** [`core:guards`](./runtime/guards.md)' `exact()` uses an
+  interim 40-character cutoff (falling back to `(exact <ClassName>)`), and
+  `union()` and `arrayOf()` names are currently unbounded; all of them should
+  share the same elision mechanism.
 
 The reason: a person reading output or an error wants to see the shape of
 a large thing and where it was cut, not all of it, and failing on a large

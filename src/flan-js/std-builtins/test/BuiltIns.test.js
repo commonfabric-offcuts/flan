@@ -9,8 +9,8 @@ import {
 } from '@this/std-builtins';
 import {
   FabricBreaker, FabricError, FabricErrors, FabricFileSystem, FabricForwarder,
-  FabricInputStream, FabricIntrinsics, FabricOutputStream, FabricTerminal,
-  FabricTty, FabricVat, FabricVats
+  FabricGuard, FabricGuards, FabricInputStream, FabricIntrinsics,
+  FabricOutputStream, FabricTerminal, FabricTty, FabricVat, FabricVats
 } from '@this/std-core';
 import { PrintFormat } from '@this/std-print';
 
@@ -53,16 +53,17 @@ describe('BuiltIns', () => {
     FabricBreaker.makeVatExit();
     expect(FabricTty.RECORD.size).toBeGreaterThan(0);
     expect(FabricErrors.RECORD.size).toBeGreaterThan(0);
+    expect(FabricGuards.RECORD.size).toBeGreaterThan(0);
     expect(FabricIntrinsics.INSTANCE.withOverrides({})).toBeDefined();
 
     const classes = [
       FabricClass.ANY, FabricClass.VALUE, FabricClass.OBJECT, FabricClass.CLASS,
       ...FabricClass.TYPE_CLASSES,
       FabricBreaker.CLASS, FabricError.CLASS, FabricFileSystem.CLASS,
-      FabricFunction.CLASS, FabricInputStream.CLASS, FabricIntrinsics.CLASS,
-      FabricOutputStream.CLASS, FabricTerminal.CLASS, FabricVat.CLASS,
-      FabricVats.CLASS, FabricForwarder.CLASS, FabricDebugger.CLASS,
-      FabricDebuggerFormat.CLASS
+      FabricFunction.CLASS, FabricGuard.CLASS, FabricInputStream.CLASS,
+      FabricIntrinsics.CLASS, FabricOutputStream.CLASS, FabricTerminal.CLASS,
+      FabricVat.CLASS, FabricVats.CLASS, FabricForwarder.CLASS,
+      FabricDebugger.CLASS, FabricDebuggerFormat.CLASS
     ];
 
     for (const cls of classes) {
@@ -75,13 +76,13 @@ describe('BuiltIns', () => {
       expect(n).toBeLessThan(0n);
     }
 
-    // As the implementation notes number them: `-1` down to `-81`, but for
+    // As the implementation notes number them: `-1` down to `-88`, but for
     // `-1`, `-16`, `-20`, and `-21`, which are no longer used. (Other tests
     // in the same run may make classes of their own, with numbers of their
     // own.)
     const unused = [-1n, -16n, -20n, -21n];
 
-    for (let n = -1n; n >= -81n; n--) {
+    for (let n = -1n; n >= -88n; n--) {
       expect(numbers.includes(n)).toBe(!unused.includes(n));
     }
   });

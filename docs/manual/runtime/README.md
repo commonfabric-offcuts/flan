@@ -38,6 +38,8 @@ Contents:
   of the class `Error`.
 * [Rendering errors](./errors.md): `core:errors`, the functions which render
   an error's problem and location as text.
+* [Guards](./guards.md): `core:guards`, the built-in guard constructors, and
+  the `Guard` class.
 * [The implementation](./implementation.md): `core:implementation`, the
   build (its name and version) and the limits of the implementation running
   a program.
@@ -153,7 +155,8 @@ name, as opposed to the intrinsics object, which is for the calls that
 parsing generates), are the [`core:` import sources](./imports.md#core):
 `core:base` holds the built-in [classes](./class.md), each by name;
 `core:dataFormats` the [data formats](./data-formats.md); `core:errors` the
-functions which [render errors](./errors.md); `core:implementation` what [the
+functions which [render errors](./errors.md); `core:guards` the built-in
+[guard constructors](./guards.md); `core:implementation` what [the
 implementation](./implementation.md) says of itself; and `core:tty` the
 [terminal palettes](./tty.md). Each is a record, the same in every vat.
 

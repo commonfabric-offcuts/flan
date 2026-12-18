@@ -66,7 +66,7 @@ $ fvi --no-read --write-format=compact --load-from=values.flan
 [#core.problem.ClassLacksMethod@1{className:@Int,name:@bogus},"Cannot call `.bogus()` on a value of class `Int`."]
 [#core.problem.ObjectLacksMethod@1{form:@getter,name:@bogus,object:@stdout},"Cannot get `.bogus` of `stdout`: it has no such getter."]
 [#core.problem.ObjectLacksMethod@1{form:@method,name:@bogus,object:@stdout},"Cannot call `.bogus()` on `stdout`: it has no such method."]
-[#core.problem.GivenFunctionResult@1{actual:"a value of class `Int`",expected:"a `Boolean`",method:@filter},"The result of the function given to `.filter()` must be a `Boolean`; got a value of class `Int`."]
+[#core.problem.GivenFunctionResult@1{actual:"a value of class `Int`",callee:@method,expected:"a `Boolean`",name:@filter},"The result of the function given to `.filter()` must be a `Boolean`; got a value of class `Int`."]
 --
 
 #

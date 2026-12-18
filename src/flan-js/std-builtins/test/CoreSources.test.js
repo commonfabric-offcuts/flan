@@ -4,7 +4,7 @@ import {
 import {
   CoreSources, FabricDataFormats, FabricImplementation
 } from '@this/std-builtins';
-import { FabricIntrinsics, FabricTty } from '@this/std-core';
+import { FabricGuards, FabricIntrinsics, FabricTty } from '@this/std-core';
 
 const STD = FabricIntrinsics.STANDARD;
 
@@ -25,8 +25,8 @@ describe('CoreSources.recordElseNull()', () => {
     expect([...record.keys()].sort()).toStrictEqual([
       'Any', 'Array', 'Blob', 'Boolean', 'Breaker', 'Class', 'Debugger',
       'DebuggerFormat', 'Error',
-      'FileSystem', 'Float', 'Forwarder', 'Function', 'Hash', 'InputStream',
-      'Int', 'Intrinsics', 'Iota', 'Message', 'Null', 'Object',
+      'FileSystem', 'Float', 'Forwarder', 'Function', 'Guard', 'Hash',
+      'InputStream', 'Int', 'Intrinsics', 'Iota', 'Message', 'Null', 'Object',
       'OutputStream', 'Pickle', 'Quant', 'Record', 'String', 'Symbol',
       'Terminal', 'Undefined', 'Value', 'Vat', 'Vats'
     ]);
@@ -78,8 +78,8 @@ describe('CoreSources.recordElseNull()', () => {
     const record = recordOf('');
 
     expect([...record.keys()].sort()).toStrictEqual(
-      ['base', 'dataFormats', 'errors', 'implementation', 'intrinsics',
-        'tty']);
+      ['base', 'dataFormats', 'errors', 'guards', 'implementation',
+        'intrinsics', 'tty']);
 
     for (const name of record.keys()) {
       expect(record.getElseNull(name)).toBe(recordOf(name));
@@ -90,6 +90,14 @@ describe('CoreSources.recordElseNull()', () => {
     const record = recordOf('errors');
 
     expect([...record.keys()]).toStrictEqual(['locationOf', 'messageOf']);
+  });
+
+  test('`core:guards` holds the built-in guard constructors', () => {
+    const record = recordOf('guards');
+
+    expect(record).toBe(FabricGuards.RECORD);
+    expect([...record.keys()]).toStrictEqual(
+      ['arrayOf', 'exact', 'from', 'oneOf', 'union']);
   });
 
   test('`core:implementation` holds `build` and `limits`', () => {

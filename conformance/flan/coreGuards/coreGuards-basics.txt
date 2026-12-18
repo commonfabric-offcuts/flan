@@ -1,0 +1,212 @@
+#
+# `core:guards` (built-in guard constructors) and `Guard` (in `core:base`):
+# `exact(value)`, `union(...members)`, `oneOf(...values)`, `arrayOf(element)`,
+# and `from(predicate, name: ?name)`, used directly via `.accepts()` /
+# `.assertAccepts()` and through `const` + `::` on arguments, results, and
+# declarations.
+#
+
+# Namespace keys and `Guard` class properties.
+$ fvi --no-read --write-format=compact 'import { guards: gs } from core:; import { Guard } from core:base; [gs.keys(), Guard.name, Guard.superclass == Object, Guard.iota.sequence, Guard.class.iota.sequence]'
+[[@arrayOf,@exact,@from,@oneOf,@union],@Guard,true,-82,-83]
+--
+
+# `Guard` is not constructable with `new`, and cannot be subclassed.
+$ fvi --no-read 'import { Guard } from core:base; new Guard()'
+--
+stderr:
+program:1:34-44: Cannot make an instance of class `Guard` with `new`.
+--
+exit 1
+
+$ fvi --no-read 'import { Guard } from core:base; unused class Sub extends Guard {}'
+--
+stderr:
+program:1:59-63: Cannot extend class `Guard`: it is final.
+--
+exit 1
+
+# `exact(value)`: matches by `:==:` (int vs float, nan, -0.0, compounds, classes, 40-char boundary).
+$ fvi --no-read --write-format=compact 'import { exact } from core:guards; import { Guard } from core:base; const gSym = exact(@light); const gOne = exact(1); const gNan = exact(nan); const gNegZero = exact(-0.0); const gArr = exact([1, 2]); const gCls = exact(Int); const gStr38 = exact("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"); const gStr39 = exact("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"); const gBlob17 = exact(#0x[000102030405060708090a0b0c0d0e0f10]); const gBlob18 = exact(#0x[000102030405060708090a0b0c0d0e0f1011]); [gSym instanceof Guard, gSym instanceof Object, gSym.name, gOne.name, gNan.name, gNegZero.name, gArr.name, gCls.name, gStr38.name, gStr39.name, gBlob17.name, gBlob18.name]; [gSym.accepts(@light), gSym.accepts(@dark), gOne.accepts(1), gOne.accepts(1.0), gNan.accepts(nan), gNegZero.accepts(-0.0), gNegZero.accepts(0.0), gArr.accepts([1, 2]), gArr.accepts([1]), gCls.accepts(Int), gCls.accepts(String)]'
+[true,true,@"@light",@"1",@nan,@"-0.0",@"(exact Array)",@"(exact Int)",@"\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\"",@"(exact String)",@"#0x[000102030405060708090a0b0c0d0e0f10]",@"(exact Blob)"]
+[true,false,true,false,true,true,false,true,false,true,false]
+--
+
+# `exact` failure through `.assertAccepts()`.
+$ fvi --no-read 'import { exact } from core:guards; const Light = exact(@light); Light.assertAccepts(@dark)'
+--
+stderr:
+program:1:65-90: The value must be accepted by `@light`; got a value of class `Symbol`.
+--
+exit 1
+
+# `union(...members)`: flattens, deduplicates by identity and exact value, unwraps singletons and matching input unions, fresh identity otherwise.
+$ fvi --no-read --write-format=compact 'import { exact, oneOf, union } from core:guards; const u1 = union(Int, String); const u2 = union(u1, Boolean, Int); const u3 = union(Int, exact(@none)); const o1 = oneOf(1, 2); const o2 = oneOf(1, 2); [union(Int) == Int, union(Int, Int) == Int, union(u1) == u1, union(u1, u1) == u1, union(u1, Int, String) == u1, union(Int, u1) == u1, u1 == union(Int, String), union(o1, o2) == o1, union(o1, o2).name]; [u1.name, u2.name, u3.name]; [u3.accepts(1), u3.accepts(@none), u3.accepts("a")]'
+[true,true,true,true,true,true,false,true,@"1 | 2"]
+[@"Int | String",@"Int | String | Boolean",@"Int | @none"]
+[true,true,false]
+--
+
+# `oneOf(...values)`: deduplicates by `:==:`, single value gives exact guard, flattens in `union`.
+$ fvi --no-read --write-format=compact 'import { oneOf, union } from core:guards; const single = oneOf(@only, @only); const mode = oneOf(@light, @dark, @light); const modeOrInt = union(Int, mode); [single.name, mode.name, modeOrInt.name]; [mode.accepts(@light), mode.accepts(@dark), mode.accepts(@auto), modeOrInt.accepts(5)]'
+[@"@only",@"@light | @dark",@"Int | @light | @dark"]
+[true,true,false,true]
+--
+
+# `arrayOf(element)`: accepts dense arrays whose elements pass; rejects holes and non-arrays; parenthesizes union names (including `from` with ` | `).
+$ fvi --no-read --write-format=compact 'import { arrayOf, from, union } from core:guards; const ints = arrayOf(Int); const mixed = arrayOf(union(Int, String)); const nested = arrayOf(ints); const nestedMixed = arrayOf(mixed); const orNamed = arrayOf(from(fn (-) => true, name: "A | B")); [ints.name, mixed.name, nested.name, nestedMixed.name, orNamed.name]; [ints.accepts([]), ints.accepts([1, 2]), ints.accepts([1, "a"]), ints.accepts([1, hole, 2]), ints.accepts(1), mixed.accepts([1, "a"]), nested.accepts([[1], [2, 3]])]'
+[@"[...Int]",@"[...(Int | String)]",@"[...[...Int]]",@"[...[...(Int | String)]]",@"[...(A | B)]"]
+[true,true,false,false,false,true,true]
+--
+
+# `arrayOf` failure through `.assertAccepts()` (on a hole).
+$ fvi --no-read 'import { arrayOf } from core:guards; const Ints = arrayOf(Int); Ints.assertAccepts([1, hole, 2])'
+--
+stderr:
+program:1:65-96: The value must be accepted by `[...Int]`; got a value of class `Array`.
+--
+exit 1
+
+# `from(predicate, name: ?name)`: explicit symbol/string name, inherited function name, anonymous and callable-object defaults.
+$ fvi --no-read --write-format=compact 'import { from } from core:guards; fn isPos(n) => (n instanceof Int) && (n > 0); class CallablePos { public "op ()"(n) => (n instanceof Int) && (n > 0) }; const g1 = from(isPos); const g2 = from(fn (n) => (n instanceof Int) && (n >= 0), name: @NonNeg); const g3 = from(fn (n) => n == 0, name: "zero"); const g4 = from(fn (n) => n == 1); const g5 = from(new CallablePos()); [g1.name, g2.name, g3.name, g4.name, g5.name]; [g1.accepts(3), g1.accepts(0), g2.accepts(0), g3.accepts(0), g4.accepts(1), g5.accepts(2), g5.accepts(-1)]'
+[@isPos,@NonNeg,@zero,@"(guard)",@"(guard)"]
+[true,false,true,true,true,true,false]
+--
+
+# Using every constructor through `const` + `::` (argument, result, const/let declarations).
+$ fvi --no-read --write-format=compact 'import guards from core:guards; const Yes = guards.exact(true); const Mode = guards.oneOf(@light, @dark); const IntOrStr = guards.union(Int, String); const Ints = guards.arrayOf(Int); const Pos = guards.from(fn (n) => (n instanceof Int) && (n > 0), name: @Pos); fn work(y :: Yes, m :: Mode, xs :: Ints, p :: Pos) :: IntOrStr { const n :: Pos = p + xs.length; let out :: IntOrStr = (m == @light) ? "light" : "dark"; out = y ? n : out; => out }; work(true, @light, [10, 20], 5)'
+7
+--
+
+# Failing argument guard with a `core:guards` guard locates at the call.
+$ fvi --no-read 'import { oneOf } from core:guards; const Mode = oneOf(@light, @dark); fn setMode(m :: Mode) => m; setMode(@auto)'
+--
+stderr:
+program:1:99-112: The value must be accepted by `@light | @dark`; got a value of class `Symbol`.
+--
+exit 1
+
+# Failing result guard with a `core:guards` guard locates at the result guard.
+$ fvi --no-read 'import { union } from core:guards; const IntOrStr = union(Int, String); fn bad() :: IntOrStr => true; bad()'
+--
+stderr:
+program:1:85-92: The value must be accepted by `Int | String`; got a value of class `Boolean`.
+--
+exit 1
+
+# Failing `const` and `let` declaration guards with `core:guards` guards.
+$ fvi --no-read 'import { arrayOf } from core:guards; const Ints = arrayOf(Int); const xs :: Ints = [1, "x"]; xs'
+--
+stderr:
+program:1:77-80: The value must be accepted by `[...Int]`; got a value of class `Array`.
+--
+exit 1
+
+$ fvi --no-read 'import { from } from core:guards; const Pos = from(fn (n) => (n instanceof Int) && (n > 0), name: @Pos); let n :: Pos = 1; n = -5; n'
+--
+stderr:
+program:1:124-129: The value must be accepted by `Pos`; got a value of class `Int`.
+--
+exit 1
+
+# User-defined guard objects composed with `union` and `arrayOf`.
+$ fvi --no-read --write-format=compact 'import { arrayOf, union } from core:guards; class Even { public accepts(x) => (x instanceof Int) && ((x % 2) == 0); public assertAccepts(x) { if (!this.accepts(x)) { throw #core.problem.NotAccepted@1 { className: x.class.name, guard: @Even } } } }; const even = new Even(); const EvenOrBool = union(even, Boolean); const Evens = arrayOf(even); [EvenOrBool.name, Evens.name, EvenOrBool.accepts(4), EvenOrBool.accepts(3), EvenOrBool.accepts(true), Evens.accepts([2, 6]), Evens.accepts([2, 5])]'
+[@"Even | Boolean",@"[...Even]",true,false,true,true,false]
+--
+
+# Argument errors on `union`, `oneOf`, `arrayOf`, and `from`.
+$ fvi --no-read 'import { union } from core:guards; union()'
+--
+stderr:
+program:1:36-42: Function `union` takes at least 1 argument; got 0.
+--
+exit 1
+
+$ fvi --no-read 'import { oneOf } from core:guards; oneOf()'
+--
+stderr:
+program:1:36-42: Function `oneOf` takes at least 1 argument; got 0.
+--
+exit 1
+
+$ fvi --no-read 'import { union } from core:guards; union(Int, 42)'
+--
+stderr:
+program:1:36-49: Argument 2 of `union()` must be a guard; got a value of class `Int`.
+--
+exit 1
+
+$ fvi --no-read 'import { arrayOf } from core:guards; arrayOf("not a guard")'
+--
+stderr:
+program:1:38-59: Argument 1 of `arrayOf()` must be a guard; got a value of class `String`.
+--
+exit 1
+
+$ fvi --no-read 'import { arrayOf } from core:guards; class OnlyAccepts { public accepts(unused x) => true }; arrayOf(new OnlyAccepts())'
+--
+stderr:
+program:1:94-119: Argument 1 of `arrayOf()` must be a guard; got a value of class `OnlyAccepts`.
+--
+exit 1
+
+$ fvi --no-read 'import { from } from core:guards; from(42)'
+--
+stderr:
+program:1:35-42: Cannot call a value of class `Int`.
+--
+exit 1
+
+$ fvi --no-read 'import { from } from core:guards; from(fn (-) => true, name: 42)'
+--
+stderr:
+program:1:35-64: Keyword argument `name` must be a `Symbol` or a `String`; got a value of class `Int`.
+--
+exit 1
+
+# `from` predicate that throws propagates the thrown error unchanged.
+$ fvi --no-read --write-format=compact 'import { from } from core:guards; const Boom = from(fn (-) { throw #my.Boom@1 { code: 7 } }); try { => Boom.assertAccepts(1) } catch (e) { => e.problem }'
+#my.Boom@1{code:7}
+--
+
+# `from` predicate returning a non-`Boolean` or `void`.
+$ fvi --no-read 'import { from } from core:guards; const Bad = from(fn (-) => 1); Bad.accepts(0)'
+--
+stderr:
+program:1:66-79: The result of the function given to `from()` must be a `Boolean`; got a value of class `Int`.
+--
+exit 1
+
+$ fvi --no-read 'import { from } from core:guards; const Bad = from(fn (-) {}); Bad.assertAccepts(0)'
+--
+stderr:
+program:1:64-83: The result of the function given to `from()` must be a `Boolean`; got `void`.
+--
+exit 1
+
+# Custom guard whose `.accepts()` returns a non-`Boolean` inside `union` and `arrayOf`.
+$ fvi --no-read 'import { union } from core:guards; class BadGuard { public accepts(unused x) => "yes"; public assertAccepts(unused x) {} }; const g = union(new BadGuard(), Int); g.accepts(1)'
+--
+stderr:
+program:1:163-174: The result of `.accepts()` must be a `Boolean`; got a value of class `String`.
+--
+exit 1
+
+$ fvi --no-read 'import { arrayOf } from core:guards; class BadGuard { public accepts(unused x) => "yes"; public assertAccepts(unused x) {} }; const g = arrayOf(new BadGuard()); g.accepts([1])'
+--
+stderr:
+program:1:162-175: The result of `.accepts()` must be a `Boolean`; got a value of class `String`.
+--
+exit 1
+
+# Instance and static `let` member guards using `core:guards`.
+$ fvi --no-read --write-format=compact 'import { oneOf, union } from core:guards; const Mode = oneOf(@light, @dark); const IntOrStr = union(Int, String); class Box { static let s :: Mode = @light; let m :: IntOrStr = 1; public setM(v) { m = v }; public getM() => m; static public setS(v) { s = v }; static public getS() => s }; const b = new Box(); b.setM("ok"); Box.setS(@dark); [b.getM(), Box.getS()]'
+["ok",@dark]
+--
+
+$ fvi --no-read 'import { oneOf } from core:guards; const Mode = oneOf(@light, @dark); class Box { static let s :: Mode = @light; static public setS(v) { s = v; => s } }; Box.setS(@auto)'
+--
+stderr:
+program:1:138-142: The value must be accepted by `@light | @dark`; got a value of class `Symbol`.
+--
+exit 1

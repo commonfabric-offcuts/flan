@@ -35,17 +35,18 @@ The `core:` sources, each a namespace:
 
 | Source             | What it binds |
 |:-------------------|:--------------|
-| `core:base`        | The built-in [classes](./class.md), each by name: `Any`, `Value`, `Object`; the data types' classes (`Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Message`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`); and `Breaker`, `Class`, `Debugger`, `DebuggerFormat`, `Error`, `FileSystem`, `Forwarder`, `Function`, `InputStream`, `Intrinsics`, `Iota`, `OutputStream`, `Terminal`, `Vat`, and `Vats` |
+| `core:base`        | The built-in [classes](./class.md), each by name: `Any`, `Value`, `Object`; the data types' classes (`Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Message`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`); and `Breaker`, `Class`, `Debugger`, `DebuggerFormat`, `Error`, `FileSystem`, `Forwarder`, `Function`, `Guard`, `InputStream`, `Intrinsics`, `Iota`, `OutputStream`, `Terminal`, `Vat`, and `Vats` |
 | `core:dataFormats` | The [data formats](./data-formats.md), each by name: `debug`, `flanCode`, `fval1`, `fvj1`, `json`, `jsonc`, and `string` |
 | `core:errors`      | [Rendering errors](./errors.md): the functions `locationOf` and `messageOf` |
+| `core:guards`      | [Guards](./guards.md): the guard constructors `arrayOf`, `exact`, `from`, `oneOf`, and `union` |
 | `core:implementation` | [The implementation](./implementation.md): `build` (its `name` and `version`) and `limits` |
 | `core:options`     | [Command-line options](./options.md): the function `parse` (written in Flan) |
 | `core:tty`         | [Terminal palettes](./tty.md): `defaultPalettes`, and the functions `modeOf`, `overlayPalette`, and `resolvePalette` (the last two written in Flan) |
 | `core:intrinsics`  | `intrinsics`: the standard set of [intrinsics](./intrinsics.md), of no vat (a program's own `intrinsics`, which the [universal prelude](#the-universal-prelude) binds, are its vat's) |
 
 The naked scheme, `core:`, binds those namespaces, each under its name
-(`base`, `dataFormats`, `errors`, `implementation`, `options`, `tty`, and
-`intrinsics`), each the record its own source is, and nothing else. It may
+(`base`, `dataFormats`, `errors`, `guards`, `implementation`, `options`, `tty`,
+and `intrinsics`), each the record its own source is, and nothing else. It may
 later be split up.
 
 ```console
@@ -95,10 +96,11 @@ A `.` after a namespace's name is part of the reference, so it is neither a
 record's property nor a method call: `formats.json.write(...)` calls the
 method `write` of the binding `formats.json`.
 
-The built-in functions of `core:errors` and `core:tty` (`locationOf`,
-`messageOf`, and `modeOf`) are [built-in objects](./README.md#vats) of their
-own, shared by every vat, as the classes are; `core:tty`'s functions written
-in Flan are each vat's own (see below).
+The built-in functions of `core:errors`, `core:guards`, and `core:tty`
+(`locationOf`, `messageOf`, `arrayOf`, `exact`, `from`, `oneOf`, `union`, and
+`modeOf`) are [built-in objects](./README.md#vats) of their own, shared by
+every vat, as the classes are; `core:tty`'s functions written in Flan are each
+vat's own (see below).
 
 ### Sources written in Flan
 

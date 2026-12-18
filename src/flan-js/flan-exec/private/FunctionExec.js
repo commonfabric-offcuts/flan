@@ -2,6 +2,7 @@ import {
   FabricArray, FabricClass, FabricFunction, FabricRecord
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { FabricGuard } from '@this/std-core';
 
 import { ErrorValues } from '#p/ErrorValues';
 import { ExecFrame } from '#p/ExecFrame';
@@ -827,6 +828,11 @@ export class FunctionExec {
             guard.classNameString, value.className);
         }
         continue;
+      } else if (guard instanceof FabricGuard) {
+        // Fast path for a built-in `Guard`: `Guard` is final, so its
+        // `assertAccepts` cannot be overridden.
+        guard.assertAccepts(value);
+        continue;
       }
 
       const method = FunctionExec.#ASSERT_ACCEPTS.methodFor(guard, 1);
@@ -861,6 +867,17 @@ export class FunctionExec {
           FlanRuntimeError.notAccepted(
             guard.classNameString, result.className),
           span);
+      }
+
+      return result;
+    } else if (guard instanceof FabricGuard) {
+      // Fast path for a built-in `Guard`: `Guard` is final, so its
+      // `assertAccepts` cannot be overridden.
+      try {
+        Frames.state.callSite = span;
+        guard.assertAccepts(result);
+      } catch (e) {
+        throw FlanRuntimeError.withSpan(e, span);
       }
 
       return result;

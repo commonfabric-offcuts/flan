@@ -251,11 +251,10 @@ stands for it there is the receiving vat's own:
   the one stream (and its closing closes it for both), and the stream is
   the same object, `==` in both, with the same sequence number (`-5`, `-2`,
   and `-3`).
-* **A built-in every vat shares** (a built-in class, a function of
-  `core:tty` or `core:errors`) crosses as itself: it is the same in every
-  vat already. The intrinsics object is not one: each vat has its own,
-  whose `iota()` makes that vat's `iota`s, so it crosses as any other
-  object does.
+* **A built-in every vat shares** (a built-in class, a function of `core:tty`,
+  `core:errors`, or `core:guards`) crosses as itself: it is the same in every
+  vat already. The intrinsics object is not one: each vat has its own, whose
+  `iota()` makes that vat's `iota`s, so it crosses as any other object does.
 * **Any other object**, such as a function, an object of a class a program
   defines, or a breaker (an exit breaker among them), crosses as a
   **forwarder**: an object of the receiving

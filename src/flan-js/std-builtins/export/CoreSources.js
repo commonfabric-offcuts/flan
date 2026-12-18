@@ -1,8 +1,8 @@
 import { FabricClass, FabricFunction, FabricRecord } from '@this/data-model';
 import {
   FabricBreaker, FabricError, FabricErrors, FabricFileSystem, FabricForwarder,
-  FabricInputStream, FabricIntrinsics, FabricOutputStream, FabricTerminal,
-  FabricTty, FabricVat, FabricVats
+  FabricGuard, FabricGuards, FabricInputStream, FabricIntrinsics,
+  FabricOutputStream, FabricTerminal, FabricTty, FabricVat, FabricVats
 } from '@this/std-core';
 
 import { FabricDataFormats } from '#x/FabricDataFormats';
@@ -15,14 +15,14 @@ import { FabricImplementation } from '#x/FabricImplementation';
  * namespaces, which hold only values that are the same in every vat (so
  * that they can be shared across vats), each a `record` of its bindings by
  * name. `core:base` holds the built-in classes; `core:dataFormats`, the data
- * formats; `core:errors`, the functions on errors' parts;
- * `core:implementation`, what the implementation says of itself (its build
- * and its limits); `core:tty`, the terminal palettes and the functions on
- * them; and `core:intrinsics`, a set of intrinsics, as `intrinsics` (the
- * standard set, as `ImportSources` gives it, the same in every vat). The
- * naked scheme, `core:`, holds those namespaces, each the record its own
- * source is, by name (`base`, `dataFormats`, `errors`, `implementation`,
- * `intrinsics`, `tty`), and nothing else.
+ * formats; `core:errors`, the functions on errors' parts; `core:guards`, the
+ * built-in guard constructors; `core:implementation`, what the implementation
+ * says of itself (its build and its limits); `core:tty`, the terminal palettes
+ * and the functions on them; and `core:intrinsics`, a set of intrinsics, as
+ * `intrinsics` (the standard set, as `ImportSources` gives it, the same in
+ * every vat). The naked scheme, `core:`, holds those namespaces, each the
+ * record its own source is, by name (`base`, `dataFormats`, `errors`, `guards`,
+ * `implementation`, `intrinsics`, `tty`), and nothing else.
  *
  * The records are made once, but for those which hold the intrinsics, which
  * are an option of evaluation: those are made for each set of intrinsics
@@ -53,6 +53,7 @@ export class CoreSources {
     ['FileSystem',     FabricFileSystem.CLASS],
     ['Forwarder',      FabricForwarder.CLASS],
     ['Function',       FabricFunction.CLASS],
+    ['Guard',          FabricGuard.CLASS],
     ['InputStream',    FabricInputStream.CLASS],
     ['Intrinsics',     FabricIntrinsics.CLASS],
     ['Object',         FabricClass.OBJECT],
@@ -69,6 +70,9 @@ export class CoreSources {
 
   /** @type {FabricRecord} `core:errors`: the functions on errors' parts. */
   static #ERRORS = FabricErrors.RECORD;
+
+  /** @type {FabricRecord} `core:guards`: the built-in guard constructors. */
+  static #GUARDS = FabricGuards.RECORD;
 
   /**
    * @type {FabricRecord} `core:implementation`: the implementation's build
@@ -113,6 +117,10 @@ export class CoreSources {
         return CoreSources.#ERRORS;
       }
 
+      case 'guards': {
+        return CoreSources.#GUARDS;
+      }
+
       case 'implementation': {
         return CoreSources.#IMPLEMENTATION;
       }
@@ -151,6 +159,7 @@ export class CoreSources {
           ['base',           CoreSources.#BASE],
           ['dataFormats',    CoreSources.#DATA_FORMATS],
           ['errors',         CoreSources.#ERRORS],
+          ['guards',         CoreSources.#GUARDS],
           ['implementation', CoreSources.#IMPLEMENTATION],
           ['intrinsics',     ofIntrinsics],
           ['tty',            CoreSources.#TTY]
