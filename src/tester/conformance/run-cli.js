@@ -11,12 +11,13 @@
  * `<command>` plus `<arg>`s is how to run `fvi`: the runner puts a wrapper
  * named `fvi` which runs exactly that, and a `quote` wrapper, first on the
  * `PATH` of every command line it runs. Each case file gets a fresh
- * temporary working directory holding its file sections; each command line
- * runs as `bash -c` with `set -o pipefail`, in an environment of just `PATH`
- * (the wrappers' directory, then this process's `PATH`) and `HOME` (the
- * working directory); its stdout and stderr are compared bytewise with the
- * case's expectations (stdout as a string value when the command line ends
- * in `| quote` and the expectation is written out) and its status with the
+ * temporary working directory holding its file sections and the files of its
+ * case directory, all written from what was loaded; each command line runs as
+ * `bash -c` with `set -o pipefail`, in an environment of just `PATH` (the
+ * wrappers' directory, then this process's `PATH`) and `HOME` (the working
+ * directory); its stdout and stderr are compared bytewise with the case's
+ * expectations (stdout as a string value when the command line ends in
+ * `| quote` and the expectation is written out) and its status with the
  * case's `exit`. `--only` restricts the run to files whose path contains the
  * given text; `--shell-only` restricts it to the command lines outside the
  * shape `CommandLine` recognizes, the ones the in-process run (the unit test
@@ -41,7 +42,8 @@
  * Exits 0 if every case passes (or, with `--update`, once the files are
  * written, if it kept no command for review), 1 if any fails (or, with
  * `--update`, if it kept any) or if a file under the conformance directory
- * is not a case file (by its path) or is malformed, 2 on usage problems.
+ * is neither a case file nor a case's file (by its path) or is malformed, 2 on
+ * usage problems.
  */
 
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -58,6 +60,8 @@ import { RunProgress } from './RunProgress.js';
 import { ShellHarness } from './ShellHarness.js';
 import { ValuesDecoder } from './ValuesDecoder.js';
 import { loadFiles } from './loadFiles.js';
+
+/** @typedef {import('./CaseFile.js').SourceFile} SourceFile */
 
 /**
  * @type {RegExp} Matcher for a command line that runs `flan`: one of its
@@ -208,11 +212,13 @@ function report(path, command, problem, result, quoted) {
 }
 
 /**
- * Rewrites the case files from the observed outcomes, and reports.
+ * Rewrites the case files from the observed outcomes, and reports. Only case
+ * files are written: the files in a case directory are inputs and references,
+ * which an update leaves as they are.
  *
  * @param {string} dir The conformance directory.
- * @param {Array<{ path: string, text: string }>} sources The files as
- *   loaded, for telling a rewritten text from the original.
+ * @param {ReadonlyArray<SourceFile>} sources The files as loaded, for telling
+ *   a rewritten text from the original.
  * @param {Array<{ file: object, cmd: object, result: object }>} results The
  *   outcomes, in file and command order.
  * @param {{ contentOf: Function }} quoted The comparer for `| quote` outputs.

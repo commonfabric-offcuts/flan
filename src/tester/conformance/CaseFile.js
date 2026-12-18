@@ -297,6 +297,8 @@ export class CaseFile {
    */
   static parseEach(files, decodeValues) {
     const { cases, errors } = CaseFile.#group(files);
+
+    /** @type {Array<{ path: string, caseFile: ?CaseFile, error: ?Error }>} */
     const result = [...errors].map(
       ([path, error]) => ({ path, caseFile: null, error }));
 
@@ -462,6 +464,10 @@ export class CaseFile {
         this.#lines.pop();
       }
     }
+
+    //
+    // Instance members
+    //
 
     /**
      * Parses the file.

@@ -7,23 +7,6 @@
 # do so with `cat`.
 #
 
-notes.txt:
-one
-two
---
-
-values.fval:
-[1, 2] "x"
---
-
-emptied.txt:
-earlier text
---
-
-appended.txt:
-earlier text
---
-
 #
 # `fileSystem` is an object of class `FileSystem`, minted before anything a
 # program makes; a stream it opens is new, with the next `iota`, named by its

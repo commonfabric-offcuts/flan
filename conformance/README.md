@@ -83,31 +83,48 @@ it produces), `rejects` (texts that are syntax errors: each command reading one
 expects the error on stderr and a nonzero exit status), `refusals` (values that
 read fine and that are an error to write, with the error on stderr and a
 nonzero exit status), and `methods` (methods evaluated against values of the
-area, successes and runtime errors together, one file section
+area, successes and runtime errors together, one file
 per value). Where an area tests something else, the name states what:
 `comments-parsing`, `method-calls`, `series-reading`, `tty-fvj1`, and so on.
 The generated areas under `labs/` are the exception: their files are numbered
 in fixture order, and each file's header names the fixture entry it came from.
 
-Every file here other than a `README.md` (in any directory) and the three
-files under `labs/` named above is read as a case file, and one whose path
-does not have that form is an error: every run of the suite (the runner and
-the in-process run, below) fails before running a case, with a message naming
-the file:
+The files which a case's commands read are given in the case file itself, or
+are in its _case directory_, which is beside the case file and is named as it
+is, without the `.txt`:
 
 ```
-fval1/types/array/notes.txt: Not a case file path: expected <area>/<area>-<what>.txt, with <area> a lowerCamel directory holding no other area.
+flan/vats/vats-driver.txt           the case file
+flan/vats/vats-driver/              its case directory
+flan/vats/vats-driver/driver.flan   a file of the case, named `driver.flan`
+flan/vats/vats-driver/user.flan     another, named `user.flan`
+```
+
+[The case directory](#the-case-directory), below, states what may be in one. A
+case with no files there has no case directory. The name of a case directory
+always has a `-` in it, and the name of an area never does, so neither can be
+taken for the other.
+
+Every file here is a case file, or a file in a case directory, or one of the
+others kept here on purpose: a `README.md`, in any directory but a case
+directory, and the three files under `labs/` named above. Any other file is an
+error: every run of the suite (the runner and the in-process run, below) fails
+before running a case, with a message naming the file:
+
+```
+fval1/types/array/notes.txt: Not a case file path: expected <area>/<area>-<what>.txt, or <area>/<area>-<what>/<name> for a file of that case, with <area> a lowerCamel directory holding no other area.
 ```
 
 ## Case files
 
-A case file is a sequence of sections, in any order, except that a file
-section must come before any command which refers to it. Lines beginning
-with `#` are comments, and blank lines are ignored, wherever file content,
-command content, or expected output are not being parsed; inside those,
-every line is content, `#` lines and blank lines included. By convention a
-comment block (the file's header, or a remark introducing a section) is
-bracketed by a line holding just `#` before and after its text:
+A case file is UTF-8 text, a sequence of sections, in any order, except that a
+file section must come before any command whose expected output refers to it
+(<code>-- &lt; <i>name</i></code>, below). Lines beginning with `#` are
+comments, and blank lines are ignored, wherever file content, command content,
+or expected output are not being parsed; inside those, every line is content,
+`#` lines and blank lines included. By convention a comment block (the file's
+header, or a remark introducing a section) is bracketed by a line holding just
+`#` before and after its text:
 
 ```
 #
@@ -115,8 +132,8 @@ bracketed by a line holding just `#` before and after its text:
 #
 ```
 
-The Flan in a case file, in its command lines and its `.flan` file sections,
-follows the manual's [style guide](../docs/manual/flan/style.md), as the
+The Flan of a case, in its command lines and its `.flan` files, follows the
+manual's [style guide](../docs/manual/flan/style.md), as the
 [Flan coding guidelines](../docs/development/coding-guidelines/flan.md) say.
 A case which departs from it on purpose, because the departure is what it
 tests, says so in a comment beginning `Style departure:`, in the file's header
@@ -129,7 +146,7 @@ when it applies to the whole file, and otherwise just above the command:
 #
 ```
 
-### File sections
+### File sections and their names
 
 <pre>
 <i>name</i>:
@@ -141,14 +158,20 @@ A file section names a file which the commands may read, and gives its
 content: the lines between the header and the terminator, each followed by a
 newline. A terminator of `-- no-newline` instead leaves the last line without
 one, for a file which does not end with a newline. The content is exactly
-those bytes, as UTF-8. A name holds no whitespace and no `:`, and may not be
-`stderr`. A name may be given only once in a file. A section holding FVAL1
-text takes the standard suffix `.fval`, one holding a program (a Flan
-top-level program, for `--load-from`) takes `.flan`, one
-holding FVJ1 text takes `.fvj1`, one holding JSON or JSONC takes `.json` or
-`.jsonc`, and one holding anything else (the bytes of a `values` section)
-takes `.txt`. A `.flan` section may also be fed as FVAL1 input, to show that
-the same text is not FVAL1.
+those bytes, as UTF-8. A name holds no whitespace and no `:`, does not begin
+with `#` or `$`, and may not be `stderr`. A name may be given only once in a
+case.
+
+The suffix of a file's name states what the file holds, whether it is a file
+section or is in the case directory:
+
+* `.fval`: FVAL1 text.
+* `.fval1`: a Flan AST, as FVAL1 text.
+* `.flan`: a Flan top-level program, as for `--load-from`. Such a file may also
+  be fed as FVAL1 input, to show that the same text is not FVAL1.
+* `.fvj1`: FVJ1 text.
+* `.json` and `.jsonc`: JSON and JSONC.
+* `.txt`: anything else, such as the bytes of a `values` section.
 
 <pre>
 <i>name</i>: values
@@ -163,6 +186,58 @@ text, such as a byte-order mark or an invalid UTF-8 sequence, in FVAL1's
 own syntax. The harness decodes these sections with its own
 parser of FVAL1, so a few trivial `values` cases come early in
 the suite, as a preflight of that parser.
+
+### The case directory
+
+Every file in a case's directory is a file of the case: its name is the file's
+name, and its content is the file's bytes, exactly. The commands read it as they
+do a file section, and nothing in the case file has to declare it. So the
+commands of `flan/vats/vats-driver.txt` run `driver.flan`, which is
+`flan/vats/vats-driver/driver.flan`, and that program opens `user.flan`, beside
+it.
+
+What is in a case directory meets these requirements, and anything which does
+not is an error, as a malformed case file is:
+
+* The case file is beside the directory.
+* The directory has no subdirectory, and no `README.md`: there is nothing in it
+  but files of the case.
+* Each file's name is one that a file section may have, and ends with one of the
+  suffixes above.
+* No file's name is also the name of a file section of the case file.
+* Each file is valid UTF-8. Bytes which are not are given by a `values` section.
+* Each file's text is one which an editor leaves as it is when it saves the
+  file, and which it shows in full. So a text is given by a file section instead
+  if it:
+  * is empty;
+  * does not end with a newline;
+  * begins or ends with a blank line;
+  * has whitespace at the end of a line;
+  * has a tab, or any control character but a newline (a carriage return is
+    one); or
+  * begins with a byte-order mark.
+
+```
+fvj1/core/core-reading/one.fvj1: Cannot be in a case directory: it does not end with a newline. It must be a file section of the case file.
+```
+
+Unlike a file section, a file in a case directory may have a line which reads as
+a terminator, such as `--`.
+
+#### Where a case's files go
+
+This is a convention of this suite, for whoever writes a case. It is not part of
+the format, and a runner does not check it. A case's files go in its case
+directory, except for:
+
+* a `values` section;
+* a text which may not be in a case directory, by the list above; and
+* the files of the cases in the generated areas, under `labs/`.
+
+A case whose other files are each a single line may keep them all in the case
+file, where a table of short inputs is easier to read beside the commands which
+use them. The choice is made for a case and not for each file, so that the two
+texts of a round trip stay together.
 
 ### Commands
 
@@ -179,8 +254,9 @@ between the `$` line and the terminator, each followed by a newline, to be
 compared bytewise with the command's stdout; `-- no-newline` leaves the last
 line without one, and an empty block (the terminator right after the `$`
 line) expects no output at all. A terminator of <code>-- &lt; <i>name</i></code>
-instead expects exactly the content of the named file section, which must come
-earlier in the file; that is how a canonical round trip is stated.
+instead expects exactly the content of the case's file of that name, which is
+either a file section, which must come earlier in the case file, or a file in
+the case directory; that is how a canonical round trip is stated.
 
 A command line that ends in a backslash continues on the next line, as it
 does in the shell: the lines are handed to the shell exactly as written, and
@@ -192,20 +268,22 @@ here keep command lines within 80 columns this way:
 <!-- examples: skip: case-file syntax, not a terminal session -->
 ```console
 $ fvi --read-format=fvj1 --write-format=compact \
-  'it.hash(@fid1); it.hash(@fid1).tag' < value.txt
+  'it.hash(@fid1); it.hash(@fid1).tag' < value.fvj1
 ```
 
 This joining is the harness's and the shell's, not Flan's: it leaves no line
 break in the command's arguments, so it never ends an expression of a program
 the way a line break in Flan text does (see "Top-level programs" in the
 manual's [Flan](../docs/manual/flan/programs.md#top-level-programs) page). A
-program written one expression per line is a `.flan` file section, given with
-`--load-from`.
+program written one expression per line is a `.flan` file, given with
+`--load-from`. In a new case, a program too long for about two lines of a command
+line is in a `.flan` file too, unless giving it on the command line is the point
+of the case.
 
 When the command line ends in `| quote`, the expected output and the command's
 stdout are each read as one string value in FVAL1 and compared by content, so an
 expectation may be written as a single-line or a multi-line string, and may
-write an escape either way. (An expectation taken from a file section
+write an escape either way. (An expectation taken from a file
 with <code>-- &lt; <i>name</i></code> is compared bytewise even then.) Stderr
 and the exit status are checked as for any other command.
 
@@ -222,7 +300,9 @@ terminators and the same bytewise comparison; without it, stderr must be
 empty. Last may come a line <code>exit <i>status</i></code>, the exit status the
 command must end with; without it, the status must be 0.
 
-Here is a case file exercising every form:
+Here is a case file exercising every form. (It has no case directory. If
+`indented.fval` were a file in one, the case file would have no section for it,
+and would otherwise be the same.)
 
 ```
 value.fval:
@@ -281,8 +361,10 @@ which the runner for every implementation
 language must implement alike:
 
 * Each case file gets a fresh temporary directory as the working directory,
-  holding its file sections by name, so that `< value.fval` and
-  `--read-from=value.fval` find them. A case file of the area
+  holding the case's files by name, both its file sections and a copy of each
+  file in its case directory, so that `< value.fval` and
+  `--read-from=value.fval` find them. The commands never run in the case
+  directory itself, since some write files. A case file of the area
   `flan/systemFlan/` also gets a copy of the system Flan modules there
   (`src/flan-system/`, the same for every implementation), as
   `flan-system/`, so that it can run a module's functions through `flan`.
@@ -330,7 +412,7 @@ character outside quotes; a backslash and line break joining a continued command
 dropped, as the shell drops them). Nothing of the shell beyond that is read: no
 expansion, no other command or pipe, no other redirect. That run passes a
 recognized command to the library's own `Fvi.run()` (or `FlanCmd.run()`), the same
-code the CLI runs, with the file sections as its inputs. It writes no files: a
+code the CLI runs, with the case's files as its inputs. It writes no files: a
 file named by `--write-to` or `--append-to` cannot be opened there, and a case
 that writes one shows its contents with `cat`, which is checked only through the
 shell. It skips a command outside that shape, which is checked only through the
@@ -351,11 +433,11 @@ runs every command through that implementation and then rewrites each case
 file in place so that its expectations state what was observed: each command's
 expected output, `stderr:` block (present only when something was written to
 stderr), and `exit` line (present only for a nonzero status) are replaced,
-and nothing else in the file is touched. Two expectations are not rewritten:
-one taken from a file section (<code>-- &lt; <i>name</i></code>) stays as the
-reference when the output still matches that file, and is kept as written and
-reported when it does not, since a reference states intent; and one that cannot
-be written in this format (output that is not UTF-8 text, or a line that would
+and nothing else in the file is touched. An update never writes a file in a case
+directory. Two expectations are not rewritten: one taken from one of the case's
+files (<code>-- &lt; <i>name</i></code>) stays as the reference when the output
+still matches that file, and is kept as written and reported when it does not,
+since a reference states intent; and one that cannot be written in this format (output that is not UTF-8 text, or a line that would
 read as a terminator) is kept and reported. So is the expectation of a command
 which did not exit normally. An update which keeps any expectation exits with
 status 1, as a run with a failing case does, so that an update which exits 0
@@ -395,7 +477,7 @@ converter writes:
 
 * One case file per probed entry, <code>fvj1Fixture-<i>N</i>.txt</code>,
   numbered in the fixture's order among those entries, with the entry's text as
-  a `value.txt` section, then one command per probe, each reading the file as
+  a `value.fvj1` section, then one command per probe, each reading the file as
   FVJ1:
   * A fragment at a path becomes a command writing the accessed node as FVJ1
     (`--write-format=fvj1`) and expecting the fragment's text exactly: the
@@ -435,7 +517,7 @@ converter writes:
     expecting the entry's `canonical` text where it has one and its `text`
     otherwise.
 * `fvj1Fixture-rejects.txt`: for each `refused` entry, a
-  <code>reject-<i>N</i>.txt</code> section holding the text without a trailing
+  <code>reject-<i>N</i>.fvj1</code> section holding the text without a trailing
   newline, and a command reading it as one FVJ1 value, expecting the stderr the
   reference implementation writes at generation time and exit 1.
 

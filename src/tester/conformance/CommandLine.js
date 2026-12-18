@@ -4,8 +4,9 @@
  * the one shape the library can run without a shell, as
  * `conformance/README.md` documents it: optional `NAME=value` assignments,
  * then `fvi` or `flan` and its arguments (plain or quoted words), optionally
- * `< <name>` to read a file section on stdin, optionally `| quote`. Anything
- * else is reported as not recognized, and the consumer skips the command.
+ * `< <name>` to read one of the case's files on stdin, optionally `| quote`.
+ * Anything else is reported as not recognized, and the consumer skips the
+ * command.
  *
  * Quoting is the shell's for the forms used here: a single-quoted word is
  * literal; a double-quoted word takes `\"`, `\\`, `\$`, and ``\` `` as
@@ -29,7 +30,7 @@ export class CommandLine {
    */
   #args;
 
-  /** @type {?string} The file section read on stdin, or `null`. */
+  /** @type {?string} The case's file read on stdin, or `null`. */
   #stdinFile;
 
   /** @type {boolean} Whether the output is piped through `quote`. */
@@ -41,7 +42,7 @@ export class CommandLine {
    * @param {Map<string, string>} env The environment assignments.
    * @param {string} tool The tool: `fvi` or `flan`.
    * @param {Array<string>} args The arguments.
-   * @param {?string} stdinFile The stdin file section name, or `null`.
+   * @param {?string} stdinFile The stdin file's name, or `null`.
    * @param {boolean} quoted Whether piped through `quote`.
    */
   constructor(env, tool, args, stdinFile, quoted) {
@@ -72,7 +73,7 @@ export class CommandLine {
     return this.#quoted;
   }
 
-  /** @returns {?string} The file section read on stdin, or `null`. */
+  /** @returns {?string} The case's file read on stdin, or `null`. */
   get stdinFile() {
     return this.#stdinFile;
   }
@@ -168,7 +169,7 @@ export class CommandLine {
 
       if (!word.quoted && (word.text === '<')) {
         const next = words[i + 1];
-        // A file section's name, not other shell syntax (such as a process
+        // A file's name, not other shell syntax (such as a process
         // substitution, `< <(...)`).
         if ((stdinFile !== null) || !next || next.quoted
             || CommandLine.#SHELL_CHARS_REGEX.test(next.text)) {

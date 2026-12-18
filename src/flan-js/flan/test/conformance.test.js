@@ -3,8 +3,8 @@
  * files the CLI runner (`run-cli.js`) hands to a real shell, for the
  * commands of the one shape `CommandLine` recognizes (see
  * `conformance/README.md`, "The in-process run"). We run each recognized
- * command through `Fvi.run()` (or `FlanCmd.run()`) with the case's file
- * sections as its inputs, and `| quote` as a second run, and count anything
+ * command through `Fvi.run()` (or `FlanCmd.run()`) with the case's files
+ * as its inputs, and `| quote` as a second run, and count anything
  * else as skipped. Nearly every command in the suite is of that shape, so
  * this run covers nearly the whole suite, in Node and in the browser.
  */

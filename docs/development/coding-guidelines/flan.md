@@ -3,9 +3,9 @@ Coding Guidelines: Flan
 
 These apply to the Flan in this project: the system Flan modules under
 `src/flan-system/`, the examples in the manual, and the Flan of the tests
-(the unit tests', and the conformance suite's `.flan` file sections and
-command lines), as far as the style guide's rule for tests, in
-[guards and their docs](../../manual/flan/style.md#guards-and-their-docs),
+(the unit tests', and the conformance suite's `.flan` files, inline or in a
+case directory, and command lines), as far as the style guide's rule for tests,
+in [guards and their docs](../../manual/flan/style.md#guards-and-their-docs),
 has it.
 
 * **The manual's [style guide](../../manual/flan/style.md) is the
