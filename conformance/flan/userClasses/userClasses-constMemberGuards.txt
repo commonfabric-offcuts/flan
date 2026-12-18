@@ -181,7 +181,7 @@ class Pos {
     if (x <= 0) {
       throw #core.problem.NotAccepted@1 {
         className: x.class.name,
-        guard: @Pos
+        guardName: @Pos
       }
     }
   }
@@ -206,7 +206,7 @@ class Pos {
     if (x <= 0) {
       throw #core.problem.NotAccepted@1 {
         className: x.class.name,
-        guard: @Pos
+        guardName: @Pos
       }
     }
   }

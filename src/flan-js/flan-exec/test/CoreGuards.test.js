@@ -43,6 +43,7 @@ describe('`core:guards` in Flan', () => {
         guards.union(Int, Int) == Int,
         check(true, @light, "ok", [1, 2], 10),
         Ints.accepts([1, hole, 2]),
+        Yes.name,
         Mode.name,
         IntOrStr.name,
         Ints.name,
@@ -56,10 +57,135 @@ describe('`core:guards` in Flan', () => {
       FabricBoolean.TRUE,
       FabricInt.from(12n),
       FabricBoolean.FALSE,
-      new FabricSymbol('@light | @dark'),
-      new FabricSymbol('Int | String'),
-      new FabricSymbol('[...Int]'),
+      new FabricSymbol('(exact guard)'),
+      new FabricSymbol('(union guard)'),
+      new FabricSymbol('(union guard)'),
+      new FabricSymbol('(array guard)'),
       new FabricSymbol('Pos')
+    ]));
+  });
+
+  test('every constructor supports `name:`, `span:`, both, and neither', () => {
+    const result = run(`
+      import { arrayOf, exact, from, oneOf, union } from core:guards
+      const sp = { path: "app.flan", start: 10, length: 5 }
+      const p = fn (x) => x instanceof Int
+      const cases = [
+        [exact(@a), exact(@a, name: @ExactA), exact(@a, span: sp), exact(@a, name: "ExactStr", span: sp)],
+        [union(Int, String), union(Int, String, name: @U), union(Int, String, span: sp), union(Int, String, name: "UStr", span: sp)],
+        [oneOf(@a, @b), oneOf(@a, @b, name: @One), oneOf(@a, @b, span: sp), oneOf(@a, @b, name: "OneStr", span: sp)],
+        [oneOf(@a), oneOf(@a, name: @OneSingle), oneOf(@a, span: sp), oneOf(@a, name: "OneSingleStr", span: sp)],
+        [arrayOf(Int), arrayOf(Int, name: @Arr), arrayOf(Int, span: sp), arrayOf(Int, name: "ArrStr", span: sp)],
+        [from(p), from(p, name: @Pred), from(p, span: sp), from(p, name: "PredStr", span: sp)]
+      ]
+      => cases.map(fn (-, row) => row.map(fn (-, g) => [g.name, g.iota.name ?? @none]))
+    `);
+
+    expect(result).toStrictEqual(new FabricArray([
+      new FabricArray([
+        new FabricArray([new FabricSymbol('(exact guard)'), new FabricSymbol('none')]),
+        new FabricArray([new FabricSymbol('ExactA'), new FabricString('ExactA')]),
+        new FabricArray([new FabricSymbol('app.flan@10+5'), new FabricString('app.flan@10+5')]),
+        new FabricArray([new FabricSymbol('ExactStr'), new FabricString('ExactStr')])
+      ]),
+      new FabricArray([
+        new FabricArray([new FabricSymbol('(union guard)'), new FabricSymbol('none')]),
+        new FabricArray([new FabricSymbol('U'), new FabricString('U')]),
+        new FabricArray([new FabricSymbol('app.flan@10+5'), new FabricString('app.flan@10+5')]),
+        new FabricArray([new FabricSymbol('UStr'), new FabricString('UStr')])
+      ]),
+      new FabricArray([
+        new FabricArray([new FabricSymbol('(union guard)'), new FabricSymbol('none')]),
+        new FabricArray([new FabricSymbol('One'), new FabricString('One')]),
+        new FabricArray([new FabricSymbol('app.flan@10+5'), new FabricString('app.flan@10+5')]),
+        new FabricArray([new FabricSymbol('OneStr'), new FabricString('OneStr')])
+      ]),
+      new FabricArray([
+        new FabricArray([new FabricSymbol('(exact guard)'), new FabricSymbol('none')]),
+        new FabricArray([new FabricSymbol('OneSingle'), new FabricString('OneSingle')]),
+        new FabricArray([new FabricSymbol('app.flan@10+5'), new FabricString('app.flan@10+5')]),
+        new FabricArray([new FabricSymbol('OneSingleStr'), new FabricString('OneSingleStr')])
+      ]),
+      new FabricArray([
+        new FabricArray([new FabricSymbol('(array guard)'), new FabricSymbol('none')]),
+        new FabricArray([new FabricSymbol('Arr'), new FabricString('Arr')]),
+        new FabricArray([new FabricSymbol('app.flan@10+5'), new FabricString('app.flan@10+5')]),
+        new FabricArray([new FabricSymbol('ArrStr'), new FabricString('ArrStr')])
+      ]),
+      new FabricArray([
+        new FabricArray([new FabricSymbol('(predicate guard)'), new FabricSymbol('none')]),
+        new FabricArray([new FabricSymbol('Pred'), new FabricString('Pred')]),
+        new FabricArray([new FabricSymbol('app.flan@10+5'), new FabricString('app.flan@10+5')]),
+        new FabricArray([new FabricSymbol('PredStr'), new FabricString('PredStr')])
+      ])
+    ]));
+  });
+
+  test('`NotAccepted` messages and payloads reflect `name:`, `span:`, or neutral kind', () => {
+    const result = run(`
+      import { exact, union } from core:guards
+      import { messageOf } from core:errors
+      const gNamed   = exact(@ok, name: @Ok)
+      const gSited   = exact(@ok, span: { path: "app.flan", start: 4, length: 9 })
+      const gBoth    = exact(@ok, name: @Ok, span: { path: "app.flan", start: 4, length: 9 })
+      const gNeutral = union(Int, String)
+      const gEmpty   = exact(@ok, span: {})
+      const failOf   = fn (g) => try { => g.assertAccepts(false) } catch (e) { => [e.problem.payload.keys(), messageOf(e)] }
+      => [failOf(gNamed), failOf(gSited), failOf(gBoth), failOf(gNeutral), failOf(gEmpty)]
+    `);
+
+    expect(result).toStrictEqual(new FabricArray([
+      new FabricArray([
+        new FabricArray([new FabricSymbol('className'), new FabricSymbol('guardName')]),
+        new FabricString('The value must be accepted by `Ok`; got a value of class `Boolean`.')
+      ]),
+      new FabricArray([
+        new FabricArray([new FabricSymbol('className'), new FabricSymbol('span')]),
+        new FabricString('The value must be accepted by the guard made at `app.flan@4+9`; got a value of class `Boolean`.')
+      ]),
+      new FabricArray([
+        new FabricArray([new FabricSymbol('className'), new FabricSymbol('guardName')]),
+        new FabricString('The value must be accepted by `Ok`; got a value of class `Boolean`.')
+      ]),
+      new FabricArray([
+        new FabricArray([new FabricSymbol('className'), new FabricSymbol('guardName')]),
+        new FabricString('The value must be accepted by `(union guard)`; got a value of class `Boolean`.')
+      ]),
+      new FabricArray([
+        new FabricArray([new FabricSymbol('className'), new FabricSymbol('guardName')]),
+        new FabricString('The value must be accepted by `(exact guard)`; got a value of class `Boolean`.')
+      ])
+    ]));
+  });
+
+  test('`union` wraps a single member or matching union when `name:` or locatable `span:` is given', () => {
+    const result = run(`
+      import { Guard } from core:base
+      import { union } from core:guards
+      const u1 = union(Int, String)
+      const singleNamed = union(Int, name: @MyInt)
+      const singleSited = union(Int, span: { path: "p", start: 2 })
+      const singleEmpty = union(Int, span: {})
+      const renamed     = union(u1, name: @IntOrStr)
+      => [
+        singleNamed instanceof Guard,
+        singleNamed.name,
+        singleSited instanceof Guard,
+        singleSited.name,
+        singleEmpty == Int,
+        renamed == u1,
+        renamed.name
+      ]
+    `);
+
+    expect(result).toStrictEqual(new FabricArray([
+      FabricBoolean.TRUE,
+      new FabricSymbol('MyInt'),
+      FabricBoolean.TRUE,
+      new FabricSymbol('p@2'),
+      FabricBoolean.TRUE,
+      FabricBoolean.FALSE,
+      new FabricSymbol('IntOrStr')
     ]));
   });
 
@@ -71,7 +197,7 @@ describe('`core:guards` in Flan', () => {
         public accepts(x) => (x instanceof Int) && ((x % 2) == 0)
         public assertAccepts(x) {
           if (!this.accepts(x)) {
-            throw #core.problem.NotAccepted@1 { className: x.class.name, guard: @Even }
+            throw #core.problem.NotAccepted@1 { className: x.class.name, guardName: @Even }
           }
         }
       }
@@ -91,8 +217,8 @@ describe('`core:guards` in Flan', () => {
     `);
 
     expect(result).toStrictEqual(new FabricArray([
-      new FabricSymbol('Even | String'),
-      new FabricSymbol('[...Even]'),
+      new FabricSymbol('(union guard)'),
+      new FabricSymbol('(array guard)'),
       FabricBoolean.TRUE,
       FabricBoolean.TRUE,
       FabricBoolean.FALSE,
@@ -110,6 +236,56 @@ describe('`core:guards` in Flan', () => {
       => g.accepts(1)
     `)).toThrow(
       'The result of `.accepts()` must be a `Boolean`; got a value of class `Int`.');
+  });
+
+  test('invalid `name:` and `span:` arguments are rejected by every constructor', () => {
+    expect(() => run(`
+      import { exact } from core:guards
+      => exact(1, name: 123)
+    `)).toThrow(
+      'Keyword argument `name` must be a `Symbol` or a `String`; got a value of class `Int`.');
+
+    expect(() => run(`
+      import { union } from core:guards
+      => union(Int, String, span: "p@1")
+    `)).toThrow(
+      'Keyword argument `span` must be a `Record`; got a value of class `String`.');
+
+    expect(() => run(`
+      import { oneOf } from core:guards
+      => oneOf(@a, @b, span: { path: 1 })
+    `)).toThrow(
+      'Keyword argument `span` must be a span record: `path` must be a `string`.');
+
+    expect(() => run(`
+      import { arrayOf } from core:guards
+      => arrayOf(Int, span: { start: -1 })
+    `)).toThrow(
+      'Keyword argument `span` must be a span record: `start` must be an `int`, not negative.');
+
+    expect(() => run(`
+      import { from } from core:guards
+      => from(fn (-) => true, span: { length: "3" })
+    `)).toThrow(
+      'Keyword argument `span` must be a span record: `length` must be an `int`, not negative.');
+
+    expect(() => run(`
+      import { exact } from core:guards
+      => exact(1, span: { line: 3 })
+    `)).toThrow(
+      'Keyword argument `span` must be a span record: It has an unknown key, `line`.');
+
+    // Invalid `span:` is still rejected even when `name:` is given.
+    expect(() => run(`
+      import { exact } from core:guards
+      => exact(1, name: @One, span: { start: -5 })
+    `)).toThrow(
+      'Keyword argument `span` must be a span record: `start` must be an `int`, not negative.');
+
+    expect(() => run(`
+      import { exact } from core:guards
+      => exact(1, foo: 2)
+    `)).toThrow('Function `exact` takes no keyword argument `foo`.');
   });
 
   test('`from` propagates predicate throws and checks argument/keyword errors', () => {
@@ -197,17 +373,17 @@ describe('`core:guards` in Flan', () => {
       FabricBoolean.TRUE,
       FabricBoolean.FALSE,
       new FabricSymbol('ok'),
-      new FabricSymbol('[...(Int | String)]'),
+      new FabricSymbol('(array guard)'),
       FabricBoolean.TRUE,
       FabricBoolean.FALSE,
-      new FabricSymbol('(guard)'),
+      new FabricSymbol('(predicate guard)'),
       FabricBoolean.TRUE,
       FabricBoolean.FALSE,
       new FabricSymbol('RemoteEven')
     ]));
   });
 
-  test('`from` with a callable user object defaults to `(guard)`, not its class name', () => {
+  test('`from` with a callable user object defaults to `(predicate guard)`, not its class name', () => {
     const result = run(`
       import { from } from core:guards
       class Positive {
@@ -215,23 +391,25 @@ describe('`core:guards` in Flan', () => {
       }
       const g1 = from(new Positive())
       const g2 = from(new Positive(), name: @MyPos)
-      => [g1.name, g1.iota.name ?? @none, g1.accepts(5), g1.accepts(-1), g2.name]
+      const g3 = from(new Positive(), span: { path: "p", start: 1, length: 4 })
+      => [g1.name, g1.iota.name ?? @none, g1.accepts(5), g1.accepts(-1), g2.name, g3.name]
     `);
 
     expect(result).toStrictEqual(new FabricArray([
-      new FabricSymbol('(guard)'),
+      new FabricSymbol('(predicate guard)'),
       new FabricSymbol('none'),
       FabricBoolean.TRUE,
       FabricBoolean.FALSE,
-      new FabricSymbol('MyPos')
+      new FabricSymbol('MyPos'),
+      new FabricSymbol('p@1+4')
     ]));
   });
 
   test('instance and static member guards (`let` and `const`) work with `core:guards`', () => {
     const result = run(`
       import { oneOf, union } from core:guards
-      const Mode = oneOf(@light, @dark)
-      const IntOrStr = union(Int, String)
+      const Mode = oneOf(@light, @dark, name: @Mode)
+      const IntOrStr = union(Int, String, span: { path: "box.flan", start: 8, length: 6 })
       class Box {
         static let s :: Mode = @light
         let m :: IntOrStr = 1
@@ -253,25 +431,26 @@ describe('`core:guards` in Flan', () => {
 
     expect(() => run(`
       import { oneOf } from core:guards
-      const Mode = oneOf(@light, @dark)
+      const Mode = oneOf(@light, @dark, name: @Mode)
       class Box {
         static let s :: Mode = @light
         static public setS(v) { s = v; => s }
       }
       Box.setS(@auto)
     `)).toThrow(
-      'The value must be accepted by `@light | @dark`; got a value of class `Symbol`.');
+      'The value must be accepted by `Mode`; got a value of class `Symbol`.');
 
     expect(() => run(`
       import { union } from core:guards
-      const IntOrStr = union(Int, String)
+      const IntOrStr = union(Int, String, span: { path: "box.flan", start: 8, length: 6 })
       class Box {
         let m :: IntOrStr = 1
         public setM(v) { m = v; => m }
       }
       (new Box()).setM(true)
     `)).toThrow(
-      'The value must be accepted by `Int | String`; got a value of class `Boolean`.');
+      'The value must be accepted by the guard made at `box.flan@8+6`; '
+      + 'got a value of class `Boolean`.');
   });
 
   test('`MethodResult` is thrown through `arrayOf` when a custom guard `.accepts()` returns non-boolean', () => {
@@ -287,21 +466,24 @@ describe('`core:guards` in Flan', () => {
       'The result of `.accepts()` must be a `Boolean`; got a value of class `Int`.');
   });
 
-  test('`from` uses string `name:` and inherits named function name', () => {
+  test('`from` uses `name:` > `span:` > named function name > `(predicate guard)`', () => {
     const result = run(`
       import { from } from core:guards
       fn nonEmpty(s) => (s instanceof String) && (s.length > 0)
       const g1 = from(nonEmpty)
-      const g2 = from(fn (x) => x == 0, name: "zero")
-      const g3 = from(fn (x) => x == 0)
-      => [g1.name, g2.name, g3.name, g1.iota.name, g2.iota.name, g3.iota.name ?? @none]
+      const g2 = from(nonEmpty, span: { path: "f.flan", start: 3, length: 8 })
+      const g3 = from(nonEmpty, name: "zero", span: { path: "f.flan", start: 3, length: 8 })
+      const g4 = from(fn (x) => x == 0)
+      => [g1.name, g2.name, g3.name, g4.name, g1.iota.name, g2.iota.name, g3.iota.name, g4.iota.name ?? @none]
     `);
 
     expect(result).toStrictEqual(new FabricArray([
       new FabricSymbol('nonEmpty'),
+      new FabricSymbol('f.flan@3+8'),
       new FabricSymbol('zero'),
-      new FabricSymbol('(guard)'),
+      new FabricSymbol('(predicate guard)'),
       new FabricString('nonEmpty'),
+      new FabricString('f.flan@3+8'),
       new FabricString('zero'),
       new FabricSymbol('none')
     ]));
