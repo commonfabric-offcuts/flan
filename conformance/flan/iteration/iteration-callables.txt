@@ -10,21 +10,21 @@ callables.flan:
 class Scaler {
   const factor
   constructor(factor) {}
-  public "op ()"(-, x) => x * factor
+  public "op ()"(-, x) :: Int => x * factor
 }
 
 class Sum {
-  static public "op ()"(i, x) => i + x
+  static public "op ()"(i, x) :: Int => i + x
 }
 
 class Odd {
-  public "op ()"(-, x) => (x % 2) == 1
+  public "op ()"(-, x) :: Boolean => (x % 2) == 1
 }
 
 let seen = []
 
 class Noter {
-  public "op ()"(k, -) {
+  public "op ()"(k, -) :: void {
     seen = seen.append(k)
   }
 }

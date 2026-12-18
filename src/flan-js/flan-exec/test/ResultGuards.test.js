@@ -300,11 +300,11 @@ describe('result guards', () => {
     const result = runProgram(`
       class Counter {
         let seen = []
-        public assertAccepts(x) {
+        public assertAccepts(x) :: void {
           seen = [...seen, x]
           Int.assertAccepts(x)
         }
-        public "get seen"() => seen
+        public "get seen"() :: Array => seen
       }
       const Counted = new Counter()
       fn plain(x) :: Counted => x
@@ -316,7 +316,7 @@ describe('result guards', () => {
         try { return x } finally { return x + 10 }
       }
       fn withInner() :: Counted {
-        fn inner() { return "not an int" }
+        fn inner() :: String { return "not an int" }
         const s = inner()
         return s.length
       }
@@ -455,7 +455,7 @@ describe('result guards', () => {
       class Box {
         const v
         constructor(v) {}
-        public "get v"() => v
+        public "get v"() :: Int => v
       }
       => make().v
     `);
@@ -478,7 +478,7 @@ describe('result guards', () => {
   test('works with user-defined guards and reports non-guard / void guards', () => {
     const custom = runProgram(`
       class PositiveGuard {
-        public assertAccepts(x) {
+        public assertAccepts(x) :: void {
           Int.assertAccepts(x)
           if (x <= 0) {
             throw #my.NotPositive@1(x)
@@ -591,7 +591,7 @@ describe('`:: void` result guards', () => {
         public "op !"( ) :: void { add(@bang) }
         static public note(v) :: void { sAdd(v) }
         static final public note2(v) :: void { sAdd(v) }
-        public "get items"() => items
+        public "get items"() :: Array => items
       }
       const s = new Sink()
       const r1 = record(0)?
@@ -618,7 +618,7 @@ describe('`:: void` result guards', () => {
       let out = 0
       fn outer(flag) :: void {
         const picked = if (flag) { => 10 } else { => 20 }
-        fn inner(x) {
+        fn inner(x) :: Int {
           if (x > 0) { return x * 2 }
           return 0
         }

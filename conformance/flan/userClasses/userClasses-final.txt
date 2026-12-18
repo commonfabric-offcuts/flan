@@ -100,7 +100,7 @@ exit 1
 #
 
 small.flan:
-unused class A { final public m() => 1; static final public s() => 2 }
+unused class A { final public m() :: Int => 1; static final public s() :: Int => 2 }
 --
 
 $ flan --debug-ast small.flan | grep -c -E 'finalMethodNames|staticFinalMethodNames'

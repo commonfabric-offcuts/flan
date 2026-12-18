@@ -61,7 +61,7 @@ $ flan inFunctions.flan
 anonymous.flan:
 import { fval1 } from core:dataFormats
 
-fn f() {
+fn f() :: void {
   throw #a@1(1)
 }
 
@@ -77,21 +77,21 @@ $ flan anonymous.flan
     span: {
       length: 13,
       path: "anonymous.flan",
-      start: 51
+      start: 59
     }
   },
   {
     span: {
       length: 3,
       path: "anonymous.flan",
-      start: 93
+      start: 101
     }
   },
   {
     span: {
       length: 3,
       path: "anonymous.flan",
-      start: 129
+      start: 137
     }
   }
 ]
@@ -105,7 +105,7 @@ $ flan anonymous.flan
 viaMethod.flan:
 import { fval1 } from core:dataFormats
 
-fn f(x, unused i_unused) {
+fn f(x, unused i_unused) :: void {
   throw #a@1(x)
 }
 
@@ -119,14 +119,14 @@ $ flan viaMethod.flan
     span: {
       length: 13,
       path: "viaMethod.flan",
-      start: 69
+      start: 77
     }
   },
   {
     span: {
       length: 13,
       path: "viaMethod.flan",
-      start: 115
+      start: 123
     }
   }
 ]

@@ -11,14 +11,14 @@ class Counter {
   let count = 0
   let ?last
 
-  public bump(n) {
+  public bump(n) :: Int {
     count += n
     last = n
     return count
   }
 
-  public get() => [count, ?last]
-  public reader() => fn () => count
+  public get() :: Array => [count, ?last]
+  public reader() :: Function => fn () => count
 }
 
 const c = new Counter()
@@ -37,13 +37,13 @@ helper.flan:
 class Stack {
   let items = []
 
-  public push(x) {
+  public push(x) :: void {
     store([...items, x])
   }
 
-  public all() => items
+  public all() :: Array => items
 
-  fn store(xs) {
+  fn store(xs) :: void {
     items = xs
   }
 }
@@ -77,7 +77,7 @@ class Sum {
     }
   }
 
-  public get() => total
+  public get() :: Int => total
 }
 
 new Sum(4).get()
@@ -127,7 +127,7 @@ class OptArg {
   let ?x
   let ?y
   constructor(x, ?y) {}
-  public get() => [[?x], [?y]]
+  public get() :: Array => [[?x], [?y]]
 }
 
 [new OptArg(3).get(), new OptArg(4, 5).get()]
@@ -221,14 +221,14 @@ class Made {
     count = 0
   }
 
-  static public make(tag) {
+  static public make(tag) :: Made {
     count += 1
     latest = tag
     return new Made()
   }
 
-  static public seen() => [count, ?latest]
-  public total() => class.count
+  static public seen() :: Array => [count, ?latest]
+  public total() :: Int => class.count
 }
 
 const first = Made.seen()

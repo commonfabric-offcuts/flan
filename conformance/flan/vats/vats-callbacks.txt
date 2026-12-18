@@ -26,7 +26,7 @@ fn read(path) => dataFormats.flanCode.read(fileSystem.openRead(path))
 callbacksChild.flan:
 class Plain {}
 let seen = []
-fn main() => {
+fn main() :: Record => {
   note:  fn (i, x) { seen = seen.append([i, x]) },
   odd:   fn (-, x) => (x % 2) == 1,
   plain: new Plain(),

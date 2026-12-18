@@ -141,7 +141,7 @@ $ flan --eval 'fn box(T, v) { let x :: T = v; return { get: fn () => x, set: fn 
 
 positive.flan:
 class PositiveGuard {
-  public assertAccepts(x) {
+  public assertAccepts(x) :: void {
     Int.assertAccepts(x)
     if (x <= 0) {
       throw #my.NotPositive@1 { got: x }
@@ -167,7 +167,7 @@ $ fvi --no-read --write-format=compact --load-from=positive.flan
 counting.flan:
 let checks = 0
 class CountingInt {
-  public assertAccepts(x) {
+  public assertAccepts(x) :: void {
     checks += 1
     Int.assertAccepts(x)
   }

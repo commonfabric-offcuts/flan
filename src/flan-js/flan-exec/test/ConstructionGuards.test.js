@@ -152,8 +152,8 @@ describe('construction-time evaluation of argument and result guards', () => {
     () => {
       // Function-only run sees later functions in the same run.
       expect(runProgram(`
-        fn f(?x :: g) => x?
-        fn g() => 1
+        fn f(?x :: g) :: Boolean => x?
+        fn g() :: Int => 1
         => f()
       `).value).toBe(false);
 
@@ -164,7 +164,7 @@ describe('construction-time evaluation of argument and result guards', () => {
           const n
           constructor(n :: Int) {}
           public makeB() :: B => new B(this)
-          public "get n"() => n
+          public "get n"() :: Int => n
         }
         class B {
           const owner
@@ -292,8 +292,8 @@ describe('construction-time evaluation of argument and result guards', () => {
         fn pick(unused x) => Object
         {
           class A {
-            fn h(x :: K) => x
-            public m(x) => h(x)
+            fn h(x :: K) :: K => x
+            public m(x) :: K => h(x)
           }
           unused class B extends pick((new A()).m(k)) {}
         }
@@ -324,10 +324,10 @@ describe('construction-time evaluation of argument and result guards', () => {
         const k = new K()
         let made = null
         fn keep(x) { made = x; return Object }
-        fn use(x) => x.m(k)
+        fn use(x) :: K => x.m(k)
         {
           class A {
-            public m(x :: K) => x
+            public m(x :: K) :: K => x
           }
           unused class B extends keep(new A()) {}
           unused class C extends (use(new A()) == k ? Object : Object) {}
@@ -373,13 +373,13 @@ describe('construction-time evaluation of argument and result guards', () => {
       const pass1Abort = runProgram(`
         let g1 = null
         let g2 = null
-        fn leak1(h) { g1 = h; throw #my.Boom@1 {} }
-        fn leak2(h) { g2 = h; throw #my.Boom@1 {} }
+        fn leak1(h) :: void { g1 = h; throw #my.Boom@1 {} }
+        fn leak2(h) :: void { g2 = h; throw #my.Boom@1 {} }
         class K {}
         const ?T = void
         const r1 = try {
           {
-            fn f(x :: K) => x
+            fn f(x :: K) :: K => x
             unused class A extends leak1(f) {}
           }
           => @ok
@@ -414,7 +414,7 @@ describe('construction-time evaluation of argument and result guards', () => {
         const r = try {
           {
             unused fn bad(x :: T) => x
-            fn ok(x :: K) => x
+            fn ok(x :: K) :: K => x
             unused class A extends leak(ok) {}
           }
           => @ok
@@ -607,19 +607,19 @@ describe('construction-time evaluation of argument and result guards', () => {
           static fn h(x :: T) :: T => x
           static const V = 5
           static { unused const r = h(V) }
-          static public ok() => V
+          static public ok() :: Int => V
         }
         class BaseF5 {
           static const T = Int
-          static fn chk(x :: T) => x
+          static fn chk(x :: T) :: Int => x
           static { unused const q = chk(1) }
-          static public go(x) => chk(x)
+          static public go(x) :: Int => chk(x)
         }
         class SubF5 extends BaseF5 {
           static const T = String
-          static fn chk2(x :: T) => x
+          static fn chk2(x :: T) :: String => x
           static { unused const q = chk2("a") }
-          static public go2(x) => chk2(x)
+          static public go2(x) :: String => chk2(x)
         }
         const bi = B1.make()
         const si = SubB1.make()
@@ -693,7 +693,7 @@ describe('construction-time evaluation of argument and result guards', () => {
           class Inner {
             public f(x :: T) :: T => x
           }
-          public run() => new Inner().f(9)
+          public run() :: Int => new Inner().f(9)
         }
         => new Outer().run()
       `).value).toBe(9n);

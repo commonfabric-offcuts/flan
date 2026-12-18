@@ -11,18 +11,18 @@ class Vec {
 
   constructor(x, y) {}
 
-  public "get x"() => x
-  public "get y"() => y
-  public "get size"() => (x * x) + (y * y)
+  public "get x"() :: Int => x
+  public "get y"() :: Int => y
+  public "get size"() :: Int => (x * x) + (y * y)
   public "op +"(?other) => other? ? new Vec(x + other.x, y + other.y) : this
-  public "op -"(?other) => (other?
+  public "op -"(?other) :: Vec => (other?
     ? new Vec(x - other.x, y - other.y)
     : new Vec(-x, -y))
-  public "op *"(k) => new Vec(x * k, y * k)
-  public "op ~"() => new Vec(y, x)
-  public "op !"() => (x == 0) && (y == 0)
-  public "op as"(cls) => (cls == Array) ? [x, y] : void
-  public "a b"() => @spaced
+  public "op *"(k) :: Vec => new Vec(x * k, y * k)
+  public "op ~"() :: Vec => new Vec(y, x)
+  public "op !"() :: Boolean => (x == 0) && (y == 0)
+  public "op as"(cls) :: Array => (cls == Array) ? [x, y] : void
+  public "a b"() :: Symbol => @spaced
 }
 
 const a = new Vec(1, 2)
@@ -39,9 +39,9 @@ class Table {
   constructor(pairs) {}
 
   public "op []"(key) => ?pairs[key]
-  public "op [..]"(?from, ?to) => [@slice, from ?? @none, to ?? @none]
+  public "op [..]"(?from, ?to) :: Array => [@slice, from ?? @none, to ?? @none]
   public "op [..!]"(?from, ?to) => [@exclusive, from ?? @none, to ?? @none]
-  public "op ()"(...args) => [@called, args]
+  public "op ()"(...args) :: Array => [@called, args]
 }
 
 const t = new Table({ a: 1 })

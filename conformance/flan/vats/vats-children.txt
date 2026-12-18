@@ -10,7 +10,7 @@
 
 parent.flan:
 import dataFormats from core:dataFormats
-fn main(grant) {
+fn main(grant) :: Function {
   const make = fn (text) => grant[@vats].make(
     dataFormats.flanCode.parse(text)).init()
   const times = make("fn main() => fn (x) => x * 10")

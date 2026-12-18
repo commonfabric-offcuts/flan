@@ -26,7 +26,7 @@ class Item {
     }
   }
 
-  public describe() => [tag, count, label, note ?? "none", extra?]
+  public describe() :: Array => [tag, count, label, note ?? "none", extra?]
 }
 
 [
@@ -55,7 +55,7 @@ class Config {
     alt = ?void
   }
 
-  static public info() => [version, name, tag?, alt?]
+  static public info() :: Array => [version, name, tag?, alt?]
 }
 
 Config.info()
@@ -76,7 +76,7 @@ class Sub extends Base {}
 class Holder {
   const x :: Sub
   constructor(x :: Base) {}
-  public ok() => x instanceof Sub
+  public ok() :: Boolean => x instanceof Sub
 }
 new Holder(new Sub()).ok()
 --
@@ -176,7 +176,7 @@ exit 1
 
 guard-ok.flan:
 class PosGuard {
-  public assertAccepts(x) {
+  public assertAccepts(x) :: void {
     Int.assertAccepts(x)
     if (x <= 0) {
       throw #core.problem.NotAccepted@1 {
@@ -190,7 +190,7 @@ const Pos = new PosGuard()
 class Counter {
   const start :: Pos
   constructor(start) {}
-  public get() => start
+  public get() :: Int => start
 }
 new Counter(7).get()
 --
@@ -201,7 +201,7 @@ $ fvi --no-read --load-from=guard-ok.flan --write-format=compact
 
 guard-bad.flan:
 class PosGuard {
-  public assertAccepts(x) {
+  public assertAccepts(x) :: void {
     Int.assertAccepts(x)
     if (x <= 0) {
       throw #core.problem.NotAccepted@1 {
@@ -236,12 +236,12 @@ subclass.flan:
 class Base {
   const id :: Int
   constructor(id) {}
-  public getId() => id
+  public getId() :: Int => id
 }
 class Sub extends Base {
   const name :: String
   constructor(id, name) { super(id) }
-  public pair() => [this.getId(), name]
+  public pair() :: Array => [this.getId(), name]
 }
 new Sub(4, "sub").pair()
 --
@@ -300,7 +300,7 @@ class C {
     b = val
   }
 
-  public all() => [a, b, c, class.s, class.s2]
+  public all() :: Array => [a, b, c, class.s, class.s2]
 }
 new C(12, "hi").all()
 --

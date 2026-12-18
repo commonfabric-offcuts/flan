@@ -59,7 +59,7 @@ describe('VatMains.programOf()', () => {
 
   test('a program with `main` and a result of its own is an error', () => {
     expect(() => VatMains.programOf(
-      FlanParser.parseProgram('fn main() => 1\n=> 2')))
+      FlanParser.parseProgram('fn main() :: Int => 1\n=> 2')))
       .toThrow(FlanAstError);
   });
 

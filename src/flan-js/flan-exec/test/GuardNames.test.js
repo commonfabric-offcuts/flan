@@ -125,14 +125,14 @@ describe('immutable guard-name rule (`MutableGuard`)', () => {
 
       // Function statement, class statement, argument, and catch name.
       class Even {
-        public assertAccepts(x) {
+        public assertAccepts(x) :: void {
           Int.assertAccepts(x)
           if ((x % 2) != 0) {
             throw #test.Odd@1(x)
           }
         }
       }
-      fn makeChecker(T) => fn (x :: T) :: T {
+      fn makeChecker(T) :: Function => fn (x :: T) :: T {
         const y :: T = x
         return y
       }
@@ -155,7 +155,7 @@ describe('immutable guard-name rule (`MutableGuard`)', () => {
       }
 
       // Function statement name in a guard position (passes translation).
-      fn fnName() => 1
+      fn fnName() :: Int => 1
       const ?fnSkipped :: fnName = void
 
       // Class with const instance var, static const var, helper, and
@@ -173,10 +173,10 @@ describe('immutable guard-name rule (`MutableGuard`)', () => {
           constructor(s :: String) {}
           public "get s"() :: String => s
         }
-        fn helper() => 1
-        static fn sHelper() => 1
+        fn helper() :: Int => 1
+        static fn sHelper() :: Int => 1
 
-        public useInstance(a, b) {
+        public useInstance(a, b) :: Int {
           const check = fn (x :: IT, inner :: Inner) :: IT {
             const y :: IT = x + inner.v
             const ?h :: helper = void

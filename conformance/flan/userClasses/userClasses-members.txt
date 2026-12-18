@@ -13,9 +13,9 @@ perObject.flan:
 class Outer {
   const n
   constructor(n) {}
-  fn twice() => n * 2
+  fn twice() :: Int => n * 2
   class Inner {
-    public get() => [n, twice()]
+    public get() :: Array => [n, twice()]
   }
   public make() => new Inner()
   public cls() => Inner
@@ -36,9 +36,9 @@ statics.flan:
 class Outer {
   static const K = 5
   static class S {
-    public get() => K
+    public get() :: Int => K
   }
-  static public make() => new S()
+  static public make() :: S => new S()
   public viaClass() => class.S
 }
 
@@ -56,10 +56,10 @@ siblings.flan:
 class O {
   const tag = @o
   class A {
-    public m() => [this.class.name, tag]
+    public m() :: Array => [this.class.name, tag]
   }
   class B extends A {}
-  public f() => new B().m()
+  public f() :: Array => new B().m()
 }
 
 new O().f()
@@ -94,7 +94,7 @@ $ flan --eval 'unused class O { class I {}; unused class J extends I.k {} }'
 
 order.flan:
 let log = []
-fn note(x) { log = log.append(x); return x }
+fn note(x) :: Symbol { log = log.append(x); return x }
 fn sup(tag) { note(tag); return Object }
 class O {
   unused const a = note(@a)
@@ -165,10 +165,10 @@ class O {
   const k = 7
   class I {
     static const MADE = new I()
-    static public madeK() => MADE.get()
-    public get() => k
+    static public madeK() :: Int => MADE.get()
+    public get() :: Int => k
   }
-  public f() => I.madeK()
+  public f() :: Int => I.madeK()
 }
 new O().f()
 --
@@ -182,11 +182,11 @@ $ fvi --no-read --load-from=selfMade.flan --write-format=compact
 
 later.flan:
 class O {
-  class I { public get() => [n, h()] }
+  class I { public get() :: Array => [n, h()] }
   const n
-  fn h() => n + 1
+  fn h() :: Int => n + 1
   constructor(n) {}
-  public get() => new I().get()
+  public get() :: Array => new I().get()
 }
 new O(4).get()
 --

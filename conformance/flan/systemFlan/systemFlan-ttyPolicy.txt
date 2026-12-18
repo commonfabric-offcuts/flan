@@ -44,7 +44,7 @@ fval1.write(stdout, names, layout: @compact)
 isTerminal.flan:
 import { fval1 } from core:dataFormats
 const policy = ttyPolicy()
-fn show(tty, facts) {
+fn show(tty, facts) :: void {
   const decision = policy[@isTerminal](tty, facts)
 
   fval1.write(stdout, decision, layout: @compact)
@@ -64,7 +64,7 @@ show({ notTerminal: false }, { isTerminal: true })
 widths.flan:
 import { fval1 } from core:dataFormats
 const policy = ttyPolicy()
-fn show(tty, facts) {
+fn show(tty, facts) :: void {
   const decision = policy[@widthOf](tty, facts)
 
   fval1.write(stdout, decision, layout: @compact)
@@ -96,7 +96,7 @@ show({ notTerminal: true }, { columns: 120, isTerminal: true })
 incrementalWrites.flan:
 import { fval1 } from core:dataFormats
 const policy = ttyPolicy()
-fn show(tty, facts) {
+fn show(tty, facts) :: void {
   const decision = policy[@incrementalWritesOf](tty, facts)
 
   fval1.write(stdout, decision, layout: @compact)
@@ -120,7 +120,7 @@ show({}, { isTerminal: false })
 depths.flan:
 import { fval1 } from core:dataFormats
 const policy = ttyPolicy()
-fn show(tty, facts) {
+fn show(tty, facts) :: void {
   const decision = policy[@depthOf](tty, facts)
 
   fval1.write(stdout, decision, layout: @compact)
@@ -161,7 +161,7 @@ show({}, { isTerminal: true })
 modes.flan:
 import { fval1 } from core:dataFormats
 const policy = ttyPolicy()
-fn show(tty, facts) {
+fn show(tty, facts) :: void {
   const needed = policy[@needsBackground](tty, facts)
   const mode   = policy[@colorModeOf](tty, facts)
 
@@ -204,7 +204,7 @@ show(
 decide.flan:
 import { fval1 } from core:dataFormats
 const policy = ttyPolicy()
-fn show(tty, facts) {
+fn show(tty, facts) :: void {
   const decision = policy[@decide](tty, facts)
 
   fval1.write(stdout, decision, layout: @compact)

@@ -19,19 +19,19 @@ class Counter {
   let count :: Int = 0
   let ?label :: String
 
-  public bump(n) {
+  public bump(n) :: Int {
     count += n
     return count
   }
 
-  public setCount(v) { count = v }
-  public setLabel(v) { label = ?v }
-  public clearLabel() { label = ?void }
-  public viaHelper(v) { writeCount(v) }
-  public setter() => fn (v) { count = v }
-  public state() => [count, ?label]
+  public setCount(v) :: void { count = v }
+  public setLabel(v) :: void { label = ?v }
+  public clearLabel() :: void { label = ?void }
+  public viaHelper(v) :: void { writeCount(v) }
+  public setter() :: Function => fn (v) { count = v }
+  public state() :: Array => [count, ?label]
 
-  fn writeCount(v) { count = v }
+  fn writeCount(v) :: void { count = v }
 }
 
 const c = new Counter()
@@ -87,9 +87,9 @@ class Box {
     y += 10
   }
 
-  public setX(v) { x = v }
-  public setY(v) { y = v }
-  public state() => [x, y, ?z]
+  public setX(v) :: void { x = v }
+  public setY(v) :: void { y = v }
+  public state() :: Array => [x, y, ?z]
 }
 
 const a = new Box(3, true)
@@ -149,19 +149,19 @@ class Bag {
   let ?y :: String
   let xs :: Array
   constructor(...xs, :x, :?y) {}
-  public state() => [x, ?y, xs]
+  public state() :: Array => [x, ?y, xs]
 }
 
 class PostOk {
   let x :: Int = 1
   constructor() { super(); x = 2 }
-  public get() => x
+  public get() :: Int => x
 }
 
 class Base {
   let x :: Int
   constructor(x) {}
-  public get() => x
+  public get() :: Int => x
 }
 
 class Sub extends Base {
@@ -213,16 +213,16 @@ class Store {
     total += 5
   }
 
-  static public bump(n) { count += n; return count }
-  static public setNote(v) { note = ?v }
-  static public clearNote() { note = ?void }
-  static public viaHelper(v) { writeTotal(v) }
-  static public mutator() => fn (v) { count = v }
-  static public state() => [count, ?note, total]
+  static public bump(n) :: Int { count += n; return count }
+  static public setNote(v) :: void { note = ?v }
+  static public clearNote() :: void { note = ?void }
+  static public viaHelper(v) :: void { writeTotal(v) }
+  static public mutator() :: Function => fn (v) { count = v }
+  static public state() :: Array => [count, ?note, total]
 
-  static fn writeTotal(v) { total = v }
+  static fn writeTotal(v) :: void { total = v }
 
-  public fromInstance() => [class.count, ?class.note, class.total]
+  public fromInstance() :: Array => [class.count, ?class.note, class.total]
 }
 
 const s0 = Store.state()
@@ -264,7 +264,7 @@ exit 1
 
 member-classes-and-compound.flan:
 class Positive {
-  public assertAccepts(v) {
+  public assertAccepts(v) :: void {
     if (!(v instanceof Int) || (v <= 0)) {
       throw #my.NotPos@1 { got: v }
     }
@@ -277,18 +277,18 @@ class Outer {
   static let s :: Pos = 5
 
   class Inner {
-    public write(v) { n = v }
+    public write(v) :: void { n = v }
   }
 
   static class StaticInner {
-    public write(v) { s = v }
+    public write(v) :: void { s = v }
   }
 
   public makeInner() => new Inner()
-  public getN() => n
-  static public makeStaticInner() => new StaticInner()
-  static public addS(d) { s += d; return s }
-  static public getS() => s
+  public getN() :: Int => n
+  static public makeStaticInner() :: StaticInner => new StaticInner()
+  static public addS(d) :: Int { s += d; return s }
+  static public getS() :: Int => s
 }
 
 const o = new Outer()
@@ -328,18 +328,18 @@ class Base {
   static let ?last :: G
   let x :: Int = 1
 
-  static public setLast(v) { last = v }
+  static public setLast(v) :: void { last = v }
   static public getLast() => ?last
 
-  public setBase(v) { x = v }
-  public getBase() => x
+  public setBase(v) :: void { x = v }
+  public getBase() :: Int => x
 }
 
 class Sub extends Base {
   let x :: String = "a"
 
-  public setSub(v) { x = v }
-  public getSub() => x
+  public setSub(v) :: void { x = v }
+  public getSub() :: String => x
 }
 
 const s = new Sub()
@@ -407,7 +407,7 @@ $ fvi --no-read --load-from=text-order.flan --write-format=compact
 
 custom-guard.flan:
 class Positive {
-  public assertAccepts(v) {
+  public assertAccepts(v) :: void {
     if (!(v instanceof Int) || (v <= 0)) {
       throw #my.NotPos@1 { got: v }
     }
@@ -416,8 +416,8 @@ class Positive {
 const Pos = new Positive()
 class Box {
   let n :: Pos = 1
-  public set(v) { n = v }
-  public get() => n
+  public set(v) :: void { n = v }
+  public get() :: Int => n
 }
 const b = new Box()
 b.set(4)

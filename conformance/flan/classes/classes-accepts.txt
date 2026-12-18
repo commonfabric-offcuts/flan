@@ -131,7 +131,7 @@ class Point {
     Point.accepts(new Point()),
     Point.assertAccepts(new Point())?
   ]
-  public "get early"() => Point.early
+  public "get early"() :: Array => Point.early
 }
 new Point().early
 --

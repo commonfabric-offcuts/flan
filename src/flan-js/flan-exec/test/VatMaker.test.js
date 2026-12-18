@@ -142,7 +142,7 @@ describe('VatMaker', () => {
 
   test('calls a program\'s `main`, whose face keeps its state across calls', () => {
     const { face } =
-      make('let n = 0\nfn main() => fn (k) { n += k; return n }');
+      make('let n = 0\nfn main() :: Function => fn (k) { n += k; return n }');
 
     expect(call(face, new FabricInt(1n)))
       .toStrictEqual(new FabricInt(1n));
@@ -437,14 +437,14 @@ describe('initializing a vat', () => {
 
   test('`init` calls `main` with its arguments, after the top level', () => {
     const { handle } = make(
-      'let n = 1\nn = n + 1\nfn main(k) => n + k', null, false);
+      'let n = 1\nn = n + 1\nfn main(k) :: Int => n + k', null, false);
 
     expect(handle.init([new FabricInt(10n)], null))
       .toStrictEqual(new FabricInt(12n));
   });
 
   test('an initialization which fails ends the vat', () => {
-    const { handle } = make('[1][@x]\nfn main() => 1', null, false);
+    const { handle } = make('[1][@x]\nfn main() :: Int => 1', null, false);
 
     expect(problemOf(() => handle.init([], null))).toBe('core.problem.IndexNotInt@1');
     expect(handle.ended).toBe(true);

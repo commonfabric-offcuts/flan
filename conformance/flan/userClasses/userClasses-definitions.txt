@@ -10,9 +10,9 @@ class Point {
 
   constructor(x, y) {}
 
-  public getX() => x
-  public getY() => y
-  public plus(other) => new Point(x + other.getX(), y + other.getY())
+  public getX() :: Int => x
+  public getY() :: Int => y
+  public plus(other) :: Point => new Point(x + other.getX(), y + other.getY())
 }
 
 const p = new Point(1, 2)
@@ -29,7 +29,7 @@ class Config {
 
   constructor(name, ?label) {}
 
-  public describe() => [name, size, area, label ?? @none]
+  public describe() :: Array => [name, size, area, label ?? @none]
 }
 
 new Config(@a).describe()
@@ -51,7 +51,7 @@ class Range {
     }
   }
 
-  public span() => high - low
+  public span() :: Int => high - low
 }
 
 class Checked {
@@ -64,7 +64,7 @@ class Checked {
     value = v
   }
 
-  public get() => value
+  public get() :: Int => value
 }
 
 [new Range(3, 10).span(), new Range(10, 3).span()]
@@ -82,7 +82,7 @@ class Pair {
     sum = a + b
   }
 
-  static public checked(a, b) {
+  static public checked(a, b) :: Pair {
     const p = new Pair(a, b)
     const s = p.total()
 
@@ -93,8 +93,8 @@ class Pair {
     return p
   }
 
-  public total() => a + b
-  public getSum() => sum
+  public total() :: Int => a + b
+  public getSum() :: Int => sum
 }
 
 Pair.checked(2, 3).total()
@@ -132,10 +132,10 @@ class Node {
     next = (n == 0) ? [] : [make(n - 1)]
   }
 
-  public depth() => (next.length == 0) ? 0 : (1 + next[0].depth())
+  public depth() :: Int => (next.length == 0) ? 0 : (1 + next[0].depth())
 }
 
-fn make(n) => new Node(n)
+fn make(n) :: Node => new Node(n)
 
 make(3).depth()
 --
@@ -144,13 +144,13 @@ nested.flan:
 class Outer {
   const v = 3
 
-  public inner() {
+  public inner() :: Int {
     class Inner {
       const w
 
       constructor(w) {}
 
-      public sum() => v + w
+      public sum() :: Int => v + w
     }
 
     return new Inner(4).sum()
@@ -161,7 +161,7 @@ const r = {
   class Local {
     const v = 7
 
-    public get() => v
+    public get() :: Int => v
   }
 
   => new Local().get()
@@ -179,7 +179,7 @@ class K {
 
   constructor(a, ?b, ...rest, :size) {}
 
-  public all() => [a, b ?? @none, rest, size]
+  public all() :: Array => [a, b ?? @none, rest, size]
 }
 
 new K(1, size: 9).all()
@@ -190,13 +190,13 @@ shadow.flan:
 class P {
   const x = 1
 
-  public shadow(x) => x
-  public local() {
+  public shadow(x) :: Int => x
+  public local() :: Int {
     const x = 5
 
     return x
   }
-  public plain() => x
+  public plain() :: Int => x
 }
 
 [new P().shadow(2), new P().local(), new P().plain()]
@@ -213,7 +213,7 @@ class Q {
     b = twice
   }
 
-  public both() => [a, b]
+  public both() :: Array => [a, b]
 }
 
 new Q(4).both()

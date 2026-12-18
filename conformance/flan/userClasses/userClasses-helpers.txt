@@ -11,10 +11,10 @@ class Counter {
 
   constructor(step) {}
 
-  public adder() => add
-  public twice(n) => add(add(n))
+  public adder() :: Function => add
+  public twice(n) :: Int => add(add(n))
 
-  fn add(n) => n + step
+  fn add(n) :: Int => n + step
 }
 
 const by3 = new Counter(3).adder()
@@ -28,12 +28,12 @@ class Box {
 
   constructor(v) {}
 
-  public me() => this
-  public later() => fn () => this
-  public helperSelf() => self()
-  public get() => v
+  public me() :: Box => this
+  public later() :: Function => fn () => this
+  public helperSelf() :: Box => self()
+  public get() :: Int => v
 
-  fn self() => this
+  fn self() :: Box => this
 }
 
 const b = new Box(1)
@@ -46,10 +46,10 @@ class Even {
 
   constructor(n) {}
 
-  public isEven() => even(n)
+  public isEven() :: Boolean => even(n)
 
-  fn even(k) => (k == 0) ? true : odd(k - 1)
-  fn odd(k) => (k == 0) ? false : even(k - 1)
+  fn even(k) :: Boolean => (k == 0) ? true : odd(k - 1)
+  fn odd(k) :: Boolean => (k == 0) ? false : even(k - 1)
 }
 
 [new Even(10).isEven(), new Even(7).isEven()]
@@ -61,9 +61,9 @@ class Acc {
 
   constructor(total) {}
 
-  public show() => show
+  public show() :: Function => show
 
-  fn show(label) => [label, total]
+  fn show(label) :: Array => [label, total]
 }
 
 const shows = [new Acc(1).show(), new Acc(2).show()]

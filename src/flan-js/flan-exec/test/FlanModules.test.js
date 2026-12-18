@@ -272,7 +272,7 @@ describe('FlanModules', () => {
   `('loads a `$scheme:` module, whose members are its exports', ({ scheme }) => {
     const module = FlanModules._testing_loadText(scheme, 'ok',
       'import { modeOf } from core:tty\n'
-      + 'export fn twice(x) => x * 2\nunused fn hidden() => 1\n'
+      + 'export fn twice(x) :: Int => x * 2\nunused fn hidden() :: Int => 1\n'
       + 'export const LIMIT = twice(modeOf("#000000") == @dark ? 2 : 3)\n'
       + 'export class Point {}\n',
       freshEnvironment());
@@ -291,7 +291,7 @@ describe('FlanModules', () => {
 
   test('loads exports defined after a statement, in a nested block', () => {
     const module = FlanModules._testing_loadText('sys', 'nested',
-      'export fn a() => 1\na()\nexport fn b() => a() + 1\n',
+      'export fn a() :: Int => 1\na()\nexport fn b() => a() + 1\n',
       freshEnvironment());
 
     expect([...module.keys()].sort()).toStrictEqual(['a', 'b']);
@@ -388,7 +388,7 @@ describe('a module\'s imports of other modules', () => {
       core: {
         a: 'import { f } from core:b\nimport { b } from core:\n'
           + 'export fn g() => f\nexport const B = b\n',
-        b: 'export fn f() => 1\n'
+        b: 'export fn f() :: Int => 1\n'
       }
     });
     const b = modules.setOf('core').recordElseNull('b', null);
@@ -425,7 +425,7 @@ describe('a module\'s imports of other modules', () => {
       sys:  {
         c: 'import { f } from sys:d\nimport { parse } from core:options\n'
           + 'export fn h() => [f, parse]\n',
-        d: 'export fn f() => 1\n'
+        d: 'export fn f() :: Int => 1\n'
       }
     });
 

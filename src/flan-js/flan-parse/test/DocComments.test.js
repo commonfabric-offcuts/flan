@@ -268,7 +268,7 @@ describe('the `* args:` and `* returns:` section of a function\'s doc comment', 
   test('no section begins in a fenced code block', () => {
     const func = funcOf('---\nF.\n\n```\n* args:\n```\n\n~~~~\n'
       + '* returns: Shown.\n~~~\n~~~~\n\n* returns: R.\n---\n'
-      + 'unused fn f() => 1');
+      + 'unused fn f() :: Int => 1');
 
     expect(func.doc).toBe(
       'F.\n\n```\n* args:\n```\n\n~~~~\n* returns: Shown.\n~~~\n~~~~\n');
@@ -277,11 +277,11 @@ describe('the `* args:` and `* returns:` section of a function\'s doc comment', 
 
   test('a section begins only after a newline, not a `\\u2028`', () => {
     const func = funcOf('---\nF.\u2028* returns: R\u2029.\n---\n'
-      + 'unused fn f() => 1');
+      + 'unused fn f() :: Int => 1');
 
     expect(func.doc).toBe('F.\u2028* returns: R\u2029.\n');
     expect(func.resultDoc).toBeNull();
-    expect(funcOf('---\n* returns: R\u2028x.\n---\nunused fn f() => 1')
+    expect(funcOf('---\n* returns: R\u2028x.\n---\nunused fn f() :: Int => 1')
       .resultDoc).toBe('R\u2028x.\n');
   });
 
@@ -297,7 +297,7 @@ describe('the `* args:` and `* returns:` section of a function\'s doc comment', 
 
   test('names an argument as a reference to it is written', () => {
     const func = funcOf('---\nF.\n\n* args:\n  * #ident("a: b"): Odd.\n---\n'
-      + 'unused fn f(unused #ident("a: b")) => 1');
+      + 'unused fn f(unused #ident("a: b")) :: Int => 1');
 
     expect(func.args[0].doc).toBe('Odd.\n');
   });
@@ -367,7 +367,7 @@ describe('the `* args:` and `* returns:` section of a function\'s doc comment', 
 
   test('`* returns:` is kept only with `docs: true`', () => {
     const func = /** @type {*} */ (program('---\n* returns: R.\n---\n'
-      + 'unused fn f() => 1\n=> 1').body).funcs[0];
+      + 'unused fn f() :: Int => 1\n=> 1').body).funcs[0];
 
     expect(func.resultDoc).toBeNull();
     expect(func.doc).toBeNull();

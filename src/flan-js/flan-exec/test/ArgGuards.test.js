@@ -41,13 +41,13 @@ describe('argument guards', () => {
   test('checks positional, optional, rest, keyword, and keyword-rest arguments', () => {
     const result = runProgram(`
       class OnlyIntsGuard {
-        public assertAccepts(xs) {
+        public assertAccepts(xs) :: void {
           Array.assertAccepts(xs)
           xs.forEach(fn (-, v) { Int.assertAccepts(v) })
         }
       }
       class OnlyStringsGuard {
-        public assertAccepts(r) {
+        public assertAccepts(r) :: void {
           Record.assertAccepts(r)
           r.forEach(fn (-, v) { String.assertAccepts(v) })
         }
@@ -63,7 +63,7 @@ describe('argument guards', () => {
         :flag :: Boolean,
         :?label :: String,
         ...: kws :: OnlyStrings
-      ) => [a, c ?? 0, rest, start ?? -1, flag, label ?? "none", kws]
+      ) :: Array => [a, c ?? 0, rest, start ?? -1, flag, label ?? "none", kws]
       => [
         f(1, "x", flag: true),
         f(1, "x", 2, 3, 4, from: 5, flag: false, label: "ok", extra: "hi")
@@ -77,7 +77,7 @@ describe('argument guards', () => {
   test('omitted optional arguments are not checked', () => {
     const result = runProgram(`
       const NotAType = 42
-      fn f(?x :: NotAType, k: ?v :: NotAType) => [x?, v?]
+      fn f(?x :: NotAType, k: ?v :: NotAType) :: Array => [x?, v?]
       => [f(), f(k: ?void)]
     `);
 
@@ -120,7 +120,7 @@ describe('argument guards', () => {
   });
 
   test('checks `unused` annotated arguments', () => {
-    const err = errorOf('fn f(unused x :: Int) => 1\n=> f("no")');
+    const err = errorOf('fn f(unused x :: Int) :: Int => 1\n=> f("no")');
 
     expect(err.catalogMessage).toBe(
       'The value must be accepted by `Int`; got a value of class `String`.');
@@ -166,11 +166,11 @@ describe('argument guards', () => {
 
   test('sees forward class declarations and rejects `let` bindings as argument guards', () => {
     const result = runProgram(`
-      fn g(p :: Point) => p.x
+      fn g(p :: Point) :: Int => p.x
       class Point {
         const x
         constructor(x :: Int) {}
-        public "get x"() => x
+        public "get x"() :: Int => x
       }
       => g(new Point(7))
     `);
@@ -185,7 +185,7 @@ describe('argument guards', () => {
   test('works with user-defined guards throwing `NotAccepted` or custom errors', () => {
     const err = errorOf(`
       class PositiveGuard {
-        public assertAccepts(x) {
+        public assertAccepts(x) :: void {
           Int.assertAccepts(x)
           if (x <= 0) {
             throw #core.problem.NotAccepted@1 {
@@ -208,7 +208,7 @@ describe('argument guards', () => {
     const nested = errorOf(`
       fn inner(y :: String) => y
       class FailingGuard {
-        public assertAccepts(unused x) { inner(1) }
+        public assertAccepts(unused x) :: void { inner(1) }
       }
       const Failing = new FailingGuard()
       fn outer(x :: Failing) => x
@@ -221,7 +221,7 @@ describe('argument guards', () => {
     // A custom problem propagates unchanged.
     const custom = runProgram(`
       class OddGuard {
-        public assertAccepts(x) {
+        public assertAccepts(x) :: void {
           if ((x % 2) == 0) { throw #my.Even@1(x) }
         }
       }
@@ -268,8 +268,8 @@ describe('argument guards', () => {
       class Box {
         const value
         constructor(value :: #ident("my int")) {}
-        public add(n :: #ident("my int")) => value + n
-        static public of(v :: #ident("my int")) => new Box(v)
+        public add(n :: #ident("my int")) :: Int => value + n
+        static public of(v :: #ident("my int")) :: Box => new Box(v)
       }
       => Box.of(3).add(4)
     `);
@@ -307,7 +307,7 @@ describe('argument guards', () => {
 
   test('checks guarded placeholders without binding them', () => {
     const ok = runProgram(`
-      fn all(- :: Int, ?- :: String, ...- :: Array, k: - :: Int, m: ?- :: String, ...: - :: Record) => @ok
+      fn all(- :: Int, ?- :: String, ...- :: Array, k: - :: Int, m: ?- :: String, ...: - :: Record) :: Symbol => @ok
       => [
         all(1, k: 2),
         all(1, "s", 3, 4, k: 2, m: "t", extra: true),
@@ -318,32 +318,32 @@ describe('argument guards', () => {
     expect(Fval1Stringifier.stringify(ok, Fval1Stringifier.COMPACT))
       .toBe('[@ok,@ok,@ok]');
 
-    const posErr = errorOf('fn f(- :: Int) => 1\n=> f("no")');
+    const posErr = errorOf('fn f(- :: Int) :: Int => 1\n=> f("no")');
 
     expect(posErr.catalogMessage)
       .toBe('The value must be accepted by `Int`; got a value of class `String`.');
 
-    const optErr = errorOf('fn f(?- :: Int) => 1\n=> f("no")');
+    const optErr = errorOf('fn f(?- :: Int) :: Int => 1\n=> f("no")');
 
     expect(optErr.catalogMessage)
       .toBe('The value must be accepted by `Int`; got a value of class `String`.');
 
-    const restErr = errorOf('fn f(...- :: Int) => 1\n=> f(1)');
+    const restErr = errorOf('fn f(...- :: Int) :: Int => 1\n=> f(1)');
 
     expect(restErr.catalogMessage)
       .toBe('The value must be accepted by `Int`; got a value of class `Array`.');
 
-    const kwRestErr = errorOf('fn f(...: - :: Int) => 1\n=> f(a: 1)');
+    const kwRestErr = errorOf('fn f(...: - :: Int) :: Int => 1\n=> f(a: 1)');
 
     expect(kwRestErr.catalogMessage)
       .toBe('The value must be accepted by `Int`; got a value of class `Record`.');
 
-    const kwErr = errorOf('fn f(k: - :: Int) => 1\n=> f(k: "no")');
+    const kwErr = errorOf('fn f(k: - :: Int) :: Int => 1\n=> f(k: "no")');
 
     expect(kwErr.catalogMessage).toBe(
       'The value must be accepted by `Int`; got a value of class `String`.');
 
-    const optKwErr = errorOf('fn f(k: ?- :: Int) => 1\n=> f(k: "no")');
+    const optKwErr = errorOf('fn f(k: ?- :: Int) :: Int => 1\n=> f(k: "no")');
 
     expect(optKwErr.catalogMessage).toBe(
       'The value must be accepted by `Int`; got a value of class `String`.');

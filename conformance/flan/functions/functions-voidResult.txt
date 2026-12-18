@@ -58,7 +58,7 @@ class Sink {
   public "op +"(v) :: void { add(v) }
   static public note(v) :: void { sAdd(v) }
   static final public note2(v) :: void { sAdd(v) }
-  public "get items"() => items
+  public "get items"() :: Array => items
 }
 
 fn stub() :: void { throw #test.Boom@1 {} }
@@ -97,7 +97,7 @@ let out = 0
 
 fn outer(flag) :: void {
   const picked = if (flag) { => 10 } else { => 20 }
-  fn inner(x) {
+  fn inner(x) :: Int {
     if (x > 0) { return x * 2 }
     return 0
   }

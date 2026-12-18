@@ -33,7 +33,7 @@ $ flan --eval "$(cat child.flan caught.flan)"
 --
 
 thrownChild.flan:
-fn main() => fn () {
+fn main() :: Function => fn () {
   throw { #my.Oops@1 { x: 1 }, cause: new Error(#my.Why@1(2)) }
 }
 --
@@ -60,7 +60,7 @@ $ flan --eval "$(cat thrown.flan)"
 #
 
 stackChild.flan:
-fn main() => fn (thing) {
+fn main() :: Function => fn (thing) {
   throw new Error(#my.Oops@1(1),
     stack: [{ name: @f, span: { path: "p", start: 3 } }, { span: {}, :thing }])
 }
@@ -85,7 +85,7 @@ $ flan --eval "$(cat stack.flan)"
 --
 
 givenStackChild.flan:
-fn main() => fn () {
+fn main() :: Function => fn () {
   throw new Error(#my.Oops@1(1),
     stack: [{ name: @f, span: { path: "p", start: 3 } }])
 }
