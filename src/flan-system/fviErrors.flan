@@ -45,7 +45,7 @@ code points.
 * returns: The location, or `void` for a span with neither a path nor a
   start.
 ---
-export fn programLocationOf(span, program) {
+export fn programLocationOf(span :: Record, program :: Record) {
   const path = program[@path]
 
   return ?((span[@path]? && (span[@path] != path))
@@ -69,7 +69,11 @@ one.
     `--no-read`.
 * returns: The line, without its newline.
 ---
-export fn runErrorLine(error, program, ?source) :: String {
+export fn runErrorLine(
+  error :: Error,
+  program :: Record,
+  ?source :: String
+) :: String {
   const head  = source? ? `${source}: ` : ""
   const stack = error.stack
   const where = (((error.problem.tag == NOT_WELL_FORMED)
@@ -91,7 +95,7 @@ program (see `programLocationOf()`).
   which has no span, such as one in code which a desugaring made) or has no
   location.
 ---
-fn spanWhere(span, program) :: String {
+fn spanWhere(span :: Record, program :: Record) :: String {
   if (span.keys().length == 0) {
     return ""
   }
@@ -115,7 +119,7 @@ source's name; and any other's message after the source's name.
     `--read-value #<n>`).
 * returns: The line, without its newline.
 ---
-export fn inputErrorLine(problem, source) :: String {
+export fn inputErrorLine(problem :: Pickle, source :: String) :: String {
   const tag = problem.tag
 
   if (tag == NOT_WELL_FORMED) {
@@ -144,5 +148,9 @@ name once bound in every program's global environment).
   * importHint: The runtime's hint for the name, possibly empty.
 * returns: The hint, or `""` for none.
 ---
-export fn unboundHintOf(name, item, noRead, importHint) :: String => (
-  (noRead && (name == item)) ? NO_INPUT_HINT : importHint)
+export fn unboundHintOf(
+  name :: String,
+  item :: String,
+  noRead :: Boolean,
+  importHint :: String
+) :: String => (noRead && (name == item)) ? NO_INPUT_HINT : importHint

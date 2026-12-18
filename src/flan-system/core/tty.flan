@@ -121,7 +121,7 @@ must be.
   * index: The argument's position, from `1`.
   * why: What is wrong with it, as a sentence.
 ---
-fn badPalette(facts, index, why) :: void {
+fn badPalette(facts :: Record, index :: Int, why :: String) :: void {
   raise(#core.problem.ArgNotWellFormed@1 {
     ...facts,
     expected: "a palette record",
@@ -137,7 +137,7 @@ Gives the value of a run of hex digits.
   * digits: The digits, a string.
 * returns: The value, or `-1` if a character of the run is not a hex digit.
 ---
-fn hexValue(digits) :: Int {
+fn hexValue(digits :: String) :: Int {
   let result = 0
   let at     = 0
 
@@ -164,7 +164,7 @@ three or six hex digits).
 * returns: The components, an array of three `int`s, or an empty array if
   the text is not an RGB value.
 ---
-fn rgbOf(text) :: Array {
+fn rgbOf(text :: String) :: Array {
   if (!text.startsWith("#")) {
     return []
   }
@@ -191,7 +191,7 @@ Gives the index of an `xterm<N>` index written as a color is (`xterm`, and
   * text: The text.
 * returns: The index, or `-1` if the text is not an `xterm<N>` index.
 ---
-fn xtermOf(text) :: Int {
+fn xtermOf(text :: String) :: Int {
   if (!text.startsWithSeq("xterm")) {
     return -1
   }
@@ -230,7 +230,7 @@ from.
   index, or `{ rgb }` (an array of the three components) for an RGB value;
   or an empty record if the string is none of those.
 ---
-fn colorOf(text) :: Record {
+fn colorOf(text :: String) :: Record {
   if (NAMES.locate(text)?) {
     return { name: text }
   }
@@ -257,7 +257,7 @@ as the end of the sentence after `Invalid color: `.
 * returns: The parts, a record of any of `name`, `index`, and `rgb` (see
   `colorOf()`).
 ---
-fn partsOf(value, fail) :: Record {
+fn partsOf(value, fail :: Function) :: Record {
   if (value instanceof String) {
     const color = colorOf(value)
 
@@ -314,7 +314,7 @@ through `231`; and the gray ramp's, from `232` through `255`.
   * index: The index.
 * returns: The components, an array of three `int`s.
 ---
-fn rgbOfIndex(index) :: Array {
+fn rgbOfIndex(index :: Int) :: Array {
   if (index < 16) {
     return STANDARD_RGB[index]
   } else if (index < 232) {
@@ -336,7 +336,7 @@ Gives the square of the distance between two colors' RGB components.
   * b: The other's.
 * returns: The square of the distance.
 ---
-fn distance(a, b) :: Int {
+fn distance(a :: Array, b :: Array) :: Int {
   const dr = a[0] - b[0]
   const dg = a[1] - b[1]
   const db = a[2] - b[2]
@@ -355,7 +355,7 @@ components, the lowest index winning a tie.
   * last: The last.
 * returns: The index.
 ---
-fn nearest(rgb, first, last) :: Int {
+fn nearest(rgb :: Array, first :: Int, last :: Int) :: Int {
   let best     = first
   let bestDist = distance(rgb, rgbOfIndex(first))
   let at       = first + 1
@@ -385,7 +385,7 @@ color by color; a color of the cube wins a tie, its index being lower.
   * rgb: The color's components.
 * returns: The index.
 ---
-fn nearestXterm(rgb) :: Int {
+fn nearestXterm(rgb :: Array) :: Int {
   const levels = rgb.map(fn (-, c) {
     let best     = 0
     let bestDist = (c - CUBE_LEVELS[0]) * (c - CUBE_LEVELS[0])
@@ -420,7 +420,7 @@ lower-case hex digits.
   * rgb: The components.
 * returns: The RGB value, a string.
 ---
-fn rgbText(rgb) :: String {
+fn rgbText(rgb :: Array) :: String {
   const hex = fn (c) => `${HEX[c / 16]}${HEX[c % 16]}`
 
   return `#${hex(rgb[0])}${hex(rgb[1])}${hex(rgb[2])}`
@@ -439,7 +439,7 @@ being its index at the `xterm256` depth.
 * returns: The color: a standard color's name, an `xterm<N>` index, or an
   RGB value.
 ---
-fn atDepth(parts, depth) :: String {
+fn atDepth(parts :: Record, depth :: Symbol) :: String {
   const hasName = parts[@name]?
   const name    = parts[@name] ?? ""
   const hasRgb  = parts[@rgb]?
@@ -475,7 +475,7 @@ record is one (likewise), and then that each key is a span kind or
   * index: The argument's position, from `1`.
   * palette: The value.
 ---
-fn checkPalette(facts, index, palette) :: void {
+fn checkPalette(facts :: Record, index :: Int, palette) :: void {
   if (!(palette instanceof Record)) {
     raise(#core.problem.ArgWrongClass@1 {
       ...facts,

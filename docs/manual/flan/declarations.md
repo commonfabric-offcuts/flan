@@ -313,9 +313,9 @@ while (i <= 100) {
 => n'
 5050
 
-$ flan --eval 'fn counter() {
+$ flan --eval 'fn counter() :: Function {
   let n = 0
-  return fn () { n = n + 1; return n }
+  return fn () :: Int { n = n + 1; return n }
 }
 const next = counter()
 next()
