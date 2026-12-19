@@ -160,7 +160,10 @@ message ::= "#." (memberName | part) "(" args? ")"
   element or a record value included.
 
 ```console
-$ flan --eval 'const xs = [2, 3]; const opts = { b: 4 }; => #.m(1, ...xs, a: xs.length, ...: opts)'
+$ flan
+> const xs = [2, 3]
+> const opts = { b: 4 }
+> #.m(1, ...xs, a: xs.length, ...: opts)
 #.m(
   1,
   2,
@@ -168,18 +171,17 @@ $ flan --eval 'const xs = [2, 3]; const opts = { b: 4 }; => #.m(1, ...xs, a: xs.
   a: 2,
   b: 4
 )
-
-$ flan --eval 'const name = @"op +"; const key = @width; => #.(name)(1, (key): 10)'
+> const name = @"op +"
+> const key = @width
+> #.(name)(1, (key): 10)
 #."op +"(
   1,
   width: 10
 )
-
-$ flan --eval '#.m(?void, k: ?void)'
+> #.m(?void, k: ?void)
 #.m()
-
-$ flan --eval '#.(1)()'
-program:1:1-7: Message name must be a `Symbol`; got a value of class `Int`.
+> #.(1)()
+entry8:1:1-7: Message name must be a `Symbol`; got a value of class `Int`.
 ```
 
 ### The method `message`
@@ -197,14 +199,14 @@ arguments given as one array and one record are: ``Arguments must be an
 <index> is a hole.``
 
 ```console
-$ flan --eval 'intrinsics.message(@m, [1], { k: 2 })'
+$ flan
+> intrinsics.message(@m, [1], { k: 2 })
 #.m(
   1,
   k: 2
 )
-
-$ flan --eval 'intrinsics.message(@m, [1, hole])'
-program:1:1-33: Arguments must not have holes; index 1 is a hole.
+> intrinsics.message(@m, [1, hole])
+entry2:1:1-33: Arguments must not have holes; index 1 is a hole.
 ```
 
 ## Applying a message
@@ -243,30 +245,29 @@ message applied to `super` is a syntax error: a method of the superclass is
 called by its name, <code>super.<i>name</i>(...)</code>.
 
 ```console
-$ flan --eval 'const m = #.with(@b, 2); => [{ a: 1 }(*m), [1, 2](*#."get size"()), [10, 20](*#."op []"(1))]'
-[
-  {
-    a: 1,
-    b: 2
-  },
-  2,
-  20
-]
-
-$ flan --eval 'const ms = [#."get size"(), #."op []"(0)]; => ms.map(fn (-, m) => [7, 8](*m))'
+$ flan
+> const msg = #.with(@b, 2)
+> { a: 1 }(*msg)
+{
+  a: 1,
+  b: 2
+}
+> [1, 2](*#."get size"())
+2
+> [10, 20](*#."op []"(1))
+20
+> const msgs = [#."get size"(), #."op []"(0)]
+> msgs.map(fn (-, m) => [7, 8](*m))
 [
   2,
   7
 ]
-
-$ flan --eval '[1](*1)'
-program:1:6: Message to apply must be a `Message`; got a value of class `Int`.
-
-$ flan --eval '[1](*#.nope())'
-program:1:1-14: Cannot call `.nope()` on a value of class `Array`.
-
-$ flan --eval '[1].concat(*#.nope())'
-program:1:12: Cannot apply a message in a method call: to apply one to the value of a getter, write `(<target>.<name>)(*<message>)`.
+> [1](*1)
+entry7:1:6: Message to apply must be a `Message`; got a value of class `Int`.
+> [1](*#.nope())
+entry8:1:1-14: Cannot call `.nope()` on a value of class `Array`.
+> [1].concat(*#.nope())
+entry9:1:12: Cannot apply a message in a method call: to apply one to the value of a getter, write `(<target>.<name>)(*<message>)`.
 ```
 
 ## Methods
@@ -304,13 +305,21 @@ The name, a [`symbol`](symbol.md); `.name.string` gets it as a string.
 ### Examples
 
 ```console
-$ fvi --write-format=compact 'it.class.name; it.name; it.args; it.keywords' <<<'#.round(2, mode: @half)'
+$ flan
+> const msg = #.round(2, mode: @half)
+> msg.class.name
 @Message
+> msg.name
 @round
-[2]
-{mode:@half}
-
-$ fvi --no-read --write-format=debug '#.write(stdout)'
+> msg.args
+[
+  2
+]
+> msg.keywords
+{
+  mode: @half
+}
+> #.write(stdout)
 #.write(
   #OutputStream(stdout)
 )

@@ -178,11 +178,11 @@ tag   ::= (component ".")* component ("@" version)? | string
   that makes a `quant` from a unit or a number computed by an expression.
 
 ```console
-$ fvi --no-read --write-format=debug '#quant["abc def": -5]'
+$ flan
+> #quant["abc def": -5]
 #quant["abc def": -5]
-
-$ flan --eval '#quant[si.meter@1: (1)]'
-program:1:20: Unexpected token `(`; expected a number.
+> #quant[si.meter@1: (1)]
+entry2:1:20: Unexpected token `(`; expected a number.
 ```
 
 ## Methods
@@ -212,12 +212,15 @@ The value.
 ### Examples
 
 ```console
-$ fvi --write-format=compact 'it.class.name; it.unit; it.value' <<<'#quant[durationNsec: 123123456]'
+$ flan
+> const x = #quant[durationNsec: 123123456]
+> x.class.name
 @Quant
+> x.unit
 @durationNsec
+> x.value
 123123456
-
-$ flan --eval '#quant[epochDay: 7.0].value.class.name'
+> #quant[epochDay: 7.0].value.class.name
 @Float
 ```
 

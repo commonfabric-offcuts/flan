@@ -93,11 +93,11 @@ call can follow an `int` literal directly: `1.class` is a getter call on `1`,
 and `-42.class` one on `-42`.
 
 ```console
-$ flan --eval '[1.class.name, -42.class.name]'
-[
-  @Int,
-  @Int
-]
+$ flan
+> 1.class.name
+@Int
+> -42.class.name
+@Int
 ```
 
 ## Methods
@@ -261,37 +261,44 @@ operator).
 ### Examples
 
 ```console
-$ flan --eval 'const n = 5; => [[-n, +n, - -n, -(0), -(-0x10)], (5)."op -"()]'
-[
-  [
-    -5,
-    5,
-    5,
-    0,
-    16
-  ],
-  -5
-]
+$ flan
+> const n = 5
+> -n
+-5
+> +n
+5
+> - -n
+5
+> -(0)
+0
+> -(-0x10)
+16
+> (5)."op -"()
+-5
 
-$ flan --eval '[[~5, ~-6, ~0, ~-1, ~0xff], ~~18446744073709551616, (5)."op ~"()]'
-[
-  [
-    -6,
-    5,
-    -1,
-    0,
-    -256
-  ],
-  18446744073709551616,
-  -6
-]
+$ flan
+> ~5
+-6
+> ~-6
+5
+> ~0
+-1
+> ~-1
+0
+> ~0xff
+-256
+> ~~18446744073709551616
+18446744073709551616
+> (5)."op ~"()
+-6
 
-$ flan --eval '[5 as Float, -9007199254740992 as Float, (5)."op as"(String) ?? @none]'
-[
-  5.0,
-  -9007199254740992.0,
-  @none
-]
+$ flan
+> 5 as Float
+5.0
+> -9007199254740992 as Float
+-9007199254740992.0
+> (5)."op as"(String) ?? @none
+@none
 ```
 
 ## References

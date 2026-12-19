@@ -195,35 +195,39 @@ spread   ::= "..." expression
   page on Flan AST types.
 
 ```console
-$ flan --eval 'const x = [10, 20]; => { first: x[0], n: x.length }'
+$ flan
+> const x = [10, 20]
+> { first: x[0], n: x.length }
 {
   first: 10,
   n: 2
 }
-
-$ flan --eval '{ a: [1][0], a: 2 }'
+> { a: [1][0], a: 2 }
 {
   a: 2
 }
-
-$ flan --eval '{ a: 1, b: 2, a: delete }'
+> { a: 1, b: 2, a: delete }
 {
   b: 2
 }
-
-$ flan --eval '{ a: delete, a: 1 }'
+> { a: delete, a: 1 }
 {
   a: 1
 }
-
-$ flan --eval '{ a: 1, b: 2, ("b"): delete }'
+> { a: 1, b: 2, ("b"): delete }
 {
   a: 1
 }
-
-$ fvi --write-format=compact '{ ...it, a: delete }; { a: 3, ...it }' <<<'{ a: 1, b: 2 }'
-{b:2}
-{a:1,b:2}
+> const r = { a: 1, b: 2 }
+> { ...r, a: delete }
+{
+  b: 2
+}
+> { a: 3, ...r }
+{
+  a: 1,
+  b: 2
+}
 ```
 
 ## Methods
@@ -362,47 +366,40 @@ number of arguments, none included; a key the record lacks is no matter.
 ### Examples
 
 ```console
-$ flan --eval '{ x: 10.2, y: 56.7 }[@x]'
+$ flan
+> const point = { x: 10.2, y: 56.7 }
+> point[@x]
 10.2
-
-$ flan --eval '{ x: 10.2, y: 56.7 }.size'
-2
-
-$ flan --eval '{ 10: "ten" }["10"]'
-"ten"
-
-$ flan --eval '{ x: 10.2, y: 56.7 }[@x]'
-10.2
-
-$ flan --eval '{ x: 10.2, y: 56.7 }[@z] ?? 0'
+> point[@z] ?? 0
 0
+> point.size
+2
+> { 10: "ten" }["10"]
+"ten"
 ```
 
 ```console
-$ flan --eval '{ a: 1 }.with(@b, 2, "a", 3)'
+$ flan
+> { a: 1 }.with(@b, 2, "a", 3)
 {
   a: 3,
   b: 2
 }
-
-$ flan --eval '{ a: 1 }.with(@a)'
+> { a: 1 }.with(@a)
 {
   a: 1
 }
-
-$ flan --eval '{ a: 1, b: 2, c: 3 }.without(@a, "c")'
+> { a: 1, b: 2, c: 3 }.without(@a, "c")
 {
   b: 2
 }
-
-$ flan --eval '{ a: 1, b: 2 }.overlay({ b: 3 }, { c: 4 })'
+> { a: 1, b: 2 }.overlay({ b: 3 }, { c: 4 })
 {
   a: 1,
   b: 3,
   c: 4
 }
-
-$ flan --eval '{ zip: 3, apple: 1 }.keys()'
+> { zip: 3, apple: 1 }.keys()
 [
   @apple,
   @zip
@@ -410,23 +407,31 @@ $ flan --eval '{ zip: 3, apple: 1 }.keys()'
 ```
 
 ```console
-$ flan --eval 'let total = 0; { a: 1, b: 2, c: 3 }.forEach(fn (-, v) { total = total + v }); => total'
+$ flan
+> let total = 0
+> { a: 1, b: 2, c: 3 }.forEach(fn (-, v) { total += v })
+> total
 6
 ```
 
 ```console
-$ flan --eval '{ a: 1, b: 2 }.map(fn (-, v) => v * 10)'
+$ flan
+> { a: 1, b: 2 }.map(fn (-, v) => v * 10)
 {
   a: 10,
   b: 20
 }
-
-$ fvi --no-read --write-format=compact 'const keep = { a: 1, c: 3 }; { a: 10, b: 20, c: 30 }.map(fn (k, -) => ?keep[k])'
-{a:1,c:3}
+> const keep = { a: 1, c: 3 }
+> { a: 10, b: 20, c: 30 }.map(fn (k, -) => ?keep[k])
+{
+  a: 1,
+  c: 3
+}
 ```
 
 ```console
-$ flan --eval '{ a: 1, b: 20, c: 3 }.filter(fn (-, v) => v < 10)'
+$ flan
+> { a: 1, b: 20, c: 3 }.filter(fn (-, v) => v < 10)
 {
   a: 1,
   c: 3

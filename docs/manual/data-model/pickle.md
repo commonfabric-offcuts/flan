@@ -233,7 +233,8 @@ class is the runtime error
 `` Pickle tag must be a `Symbol`; got a value of class `<class>`. ``
 
 ```console
-$ flan --eval 'intrinsics.pickle(@Tag@1, [1, 2])'
+$ flan
+> intrinsics.pickle(@Tag@1, [1, 2])
 #Tag@1 [
   1,
   2
@@ -251,17 +252,23 @@ Examples, which only a program can write:
 ```
 
 ```console
-$ flan --eval 'const x = [7, 8]; => #Pair@1 { first: x[0], size: x.size }'
+$ flan
+> const x = [7, 8]
+> #Pair@1 { first: x[0], size: x.size }
 #Pair@1 {
   first: 7,
   size: 2
 }
-
-$ fvi --no-read --write-format=debug:compact '[#"widget"(1), #"Odd Tag" [1], #(@Tag@1)([1, 2].length)]'
-[#"widget"(1),#"Odd Tag"[1],#Tag@1(2)]
-
-$ flan --eval '#widget(1)'
-program:1:2: The pickle tag `widget` must be quoted: write `#"widget"`.
+> #"widget"(1)
+#"widget"(1)
+> #"Odd Tag" [1]
+#"Odd Tag" [
+  1
+]
+> #(@Tag@1)(x.length)
+#Tag@1(2)
+> #widget(1)
+entry6:1:2: The pickle tag `widget` must be quoted: write `#"widget"`.
 ```
 
 ## Methods
@@ -292,17 +299,16 @@ The payload.
 ### Examples
 
 ```console
-$ flan --eval '#Donut@2 { filled: false, coated: true }.tag'
+$ flan
+> const donut = #Donut@2 { filled: false, coated: true }
+> donut.tag
 @Donut@2
-
-$ flan --eval '#"widget"(1).tag'
-@widget
-
-$ flan --eval '#Donut@2 { filled: false, coated: true }.tag.string'
+> donut.tag.string
 "Donut@2"
-
-$ flan --eval '#Donut@2 { filled: false, coated: true }.payload[@filled]'
+> donut.payload[@filled]
 false
+> #"widget"(1).tag
+@widget
 ```
 
 ## References
