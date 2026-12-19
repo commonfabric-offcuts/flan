@@ -41,7 +41,7 @@ export class FabricTty {
   static RECORD = new FabricRecord([
     ['defaultPalettes', FabricTty.#DEFAULT_PALETTES],
     ['modeOf',
-      FabricTty.#functionOf('modeOf', -19n, 1, FabricTty.#modeOf)]
+      FabricTty.#functionOf('modeOf', 1, FabricTty.#modeOf)]
   ]);
 
   /**
@@ -74,14 +74,13 @@ export class FabricTty {
    * method.
    *
    * @param {string} name The function's name.
-   * @param {bigint} sequence Its `iota`'s sequence number.
    * @param {number} arity How many arguments it takes.
    * @param {function(...BaseFabricValue): BaseFabricValue} impl What it
    *   does, which throws its argument errors worded as a method's.
    * @returns {FabricFunction} The function.
    */
-  static #functionOf(name, sequence, arity, impl) {
-    return new FabricFunction(IotaFactory.builtIn(sequence, name), arity,
+  static #functionOf(name, arity, impl) {
+    return new FabricFunction(IotaFactory.makeShared(name), arity,
       (/** @type {Array<BaseFabricValue>} */ ...args) => {
         try {
           return impl(...args);

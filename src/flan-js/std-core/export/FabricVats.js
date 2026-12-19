@@ -152,7 +152,7 @@ export class FabricVats extends FabricObject {
   static CLASS_NAME = 'Vats';
 
   /** @type {FabricClass} The class of these objects, `Vats`. */
-  static CLASS = FabricClass.define('Vats', -68n);
+  static CLASS = FabricClass.define('Vats');
 
   /** @type {string} The name the object is conventionally granted under. */
   static NAME = 'vats';

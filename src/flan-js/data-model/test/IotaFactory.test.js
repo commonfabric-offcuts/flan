@@ -1,4 +1,5 @@
 import { FabricIota, IotaFactory } from '@this/data-model';
+import { FlanArgError } from '@this/error';
 
 describe('IotaFactory', () => {
   test('`makeIota()` counts up from 0, making `iota`s with no name', () => {
@@ -31,29 +32,22 @@ describe('IotaFactory', () => {
     expect(factory.makeIota().sequence).toBe(named.sequence + 1n);
   });
 
-  describe('builtIn()', () => {
-    // A number no built-in object has (the implementation's run from `-1`
-    // down to `-75`), so that this registration, which lasts for the whole
-    // run, is no other test's business.
-    test('makes an `iota` of the number and name', () => {
-      const iota = IotaFactory.builtIn(-9001n, 'testThing');
+  describe('makeShared()', () => {
+    test('allocates distinct negative `iota`s downward with the given name', () => {
+      const first  = IotaFactory.makeShared('testOne');
+      const second = IotaFactory.makeShared('testTwo');
 
-      expect(iota.sequence).toBe(-9001n);
-      expect(iota.name).toBe('testThing');
-      expect(IotaFactory.builtIns.get(-9001n)).toBe('testThing');
+      expect(first).toBeInstanceOf(FabricIota);
+      expect(second).toBeInstanceOf(FabricIota);
+      expect(first.name).toBe('testOne');
+      expect(second.name).toBe('testTwo');
+      expect(first.sequence).toBeLessThan(0n);
+      expect(second.sequence).toBe(first.sequence - 1n);
     });
 
-    test.each`
-      sequence
-      ${0n}
-      ${5n}
-    `('refuses $sequence, which is not a built-in number', ({ sequence }) => {
-      expect(() => IotaFactory.builtIn(sequence, 'x')).toThrow();
-    });
-
-    test('refuses a number which another built-in object has', () => {
-      expect(() => IotaFactory.builtIn(-9001n, 'otherThing')).toThrow(
-        /both `testThing` and `otherThing`/);
+    test.each([null, undefined, 1, {}])('refuses non-string name %p', (name) => {
+      expect(() => IotaFactory.makeShared(/** @type {*} */ (name)))
+        .toThrow(FlanArgError);
     });
   });
 });

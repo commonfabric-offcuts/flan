@@ -238,7 +238,7 @@ export class FabricOutputStream extends FabricObject {
   static CLASS_NAME = 'OutputStream';
 
   /** @type {FabricClass} The class of these objects, `OutputStream`. */
-  static CLASS = FabricClass.define('OutputStream', -9n);
+  static CLASS = FabricClass.define('OutputStream');
 
   /**
    * Internal: for `@this/std-builtins` only. Makes a shared stream state over

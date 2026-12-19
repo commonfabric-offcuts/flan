@@ -144,7 +144,7 @@ export class FabricForwarder extends FabricObject {
   static #NO_KEYWORDS = new Map();
 
   /** @type {FabricClass} The class of these objects, `Forwarder`. */
-  static CLASS = FabricClass.define('Forwarder', -72n);
+  static CLASS = FabricClass.define('Forwarder');
 
   static {
     Object.freeze(this);

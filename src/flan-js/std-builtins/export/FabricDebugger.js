@@ -106,7 +106,7 @@ export class FabricDebugger extends FabricObject {
   static CLASS_NAME = 'Debugger';
 
   /** @type {FabricClass} The class of these objects, `Debugger`. */
-  static CLASS = FabricClass.define('Debugger', -76n);
+  static CLASS = FabricClass.define('Debugger');
 
   /** @type {string} The name a host grants the object under. */
   static NAME = 'debugger';
