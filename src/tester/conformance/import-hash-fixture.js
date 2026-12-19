@@ -10,7 +10,7 @@
  * `digest`, and the `string` form `fid1:<base64url>`); see
  * `hash-conformance.md` beside the fixture in `labs`. This tool writes, into
  * `<out-dir>` (whose name is the area), one case per entry,
- * `<area>-<N>/main.txt`, numbered in fixture order among the entries written:
+ * `<area>-<N>.case.txt`, numbered in fixture order among the entries written:
  * the entry's `text` as a `value.fvj1` section, and one command which reads it
  * as FVJ1 and evaluates `it.hash(@fid1)`, expecting the entry's hash in
  * compact form, `#base64[fid1:<base64url>]`. The unit test

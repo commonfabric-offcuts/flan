@@ -1146,11 +1146,16 @@ scripts/dev-tidy-conformance [--check] [--only=<i>text</i>]
 </pre>
 
 Puts each case's files where the suite's placement rule has them, beside the
-case file (`main.txt`) or inline in it; `conformance/README.md` ("Where a case's
-files go") states the rule. So a new case can be written with all its files
-inline, and then tidied. Where the rule leaves a choice, in a case whose files
-are each a single line, the script puts them inline. It leaves the generated
-cases under `conformance/labs/` alone. A second run changes nothing.
+case file or inline in it; `conformance/README.md` ("Where a case's files go")
+states the rule. So a new case can be written as a single file, with all its
+files inline, and then tidied. Where the rule leaves a choice, in a case whose
+files are each a single line, the script puts them inline. It leaves the
+generated cases under `conformance/labs/` alone. A second run changes nothing.
+
+The form of a case follows its files. One whose first file moves out becomes a
+directory, so that <code><i>case</i>.case.txt</code> is then
+<code><i>case</i>/main.case.txt</code>. One whose last file moves in, or which
+is a directory with only a case file, becomes a single file.
 
 A file that moves keeps its name and its exact bytes. In the case file, only
 the moved sections and the blank lines next to them change: comments stay where
@@ -1166,8 +1171,8 @@ file (under `conformance/labs/` too), a problem is a section that must move when
 its name is not one that a file beside the case file may have, or when there is
 a different file of that name there already. If a file cannot be written, the
 script stops there. Nothing is lost, and running it again finishes the work. A
-run which is killed may also leave a temporary file, `.main.txt.tidying`, which
-the script and the suite then report; delete it.
+run which is killed may also leave a temporary file, `.main.case.txt.tidying`,
+which the script and the suite then report; delete it.
 
 `--check` changes nothing, and instead reports each case which the script would
 change, exiting nonzero if there is one; `scripts/dev-lint --docs` does the

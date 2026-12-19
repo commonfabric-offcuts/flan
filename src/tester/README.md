@@ -23,7 +23,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `CaseFile.js`: parser for the cases, runtime-neutral. The one parser of that
     format; every consumer below goes through it. A `values` section is decoded
     through a function the caller supplies (`ValuesDecoder.js` makes one over
-    the library). It also takes the other files of the case directory, and
+    the library). It also takes the other files of a case directory, and
     `parseAll()` and `parseEach()` group a whole suite's files into cases. A
     parsed case holds its files, of both kinds, as `NamedFile`s, and its
     commands as `CommandSection`s.
@@ -40,7 +40,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     `run-cli.js --update` observes. `Inexpressible.js` is the error it throws
     and catches for an outcome that cannot be written as an expectation.
   * `tidy-cases.js`: moves files between sections of the case files and files
-    beside them, by the placement rule in `conformance/README.md`.
+    beside them, by the placement rule in `conformance/README.md`, and makes
+    each case a directory or a single file to match.
     `scripts/dev-tidy-conformance` wraps it. `CaseTidier.js` plans the moves,
     with no file access, and checks that a case stays equivalent; a
     `TidyPlan.js` instance is its plan for one case; and `TidyWriter.js`

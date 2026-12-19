@@ -18,15 +18,15 @@ describe('GeneratedArea', () => {
 
   const filesNow = async () => await loadFiles(dir);
 
-  test('writes each case as the case file of its own directory', async () => {
+  test('writes each case as a single file', async () => {
     const area = new GeneratedArea(join(dir, 'thing'));
 
     area.write(12, 'twelve\n');
     area.write('rejects', 'r\n');
 
     expect(await filesNow()).toStrictEqual([
-      { path: 'thing/thing-12/main.txt',      text: 'twelve\n' },
-      { path: 'thing/thing-rejects/main.txt', text: 'r\n' }
+      { path: 'thing/thing-12.case.txt',      text: 'twelve\n' },
+      { path: 'thing/thing-rejects.case.txt', text: 'r\n' }
     ]);
   });
 
@@ -36,7 +36,7 @@ describe('GeneratedArea', () => {
     expect(() => area.write(0, 'x')).toThrow('Not the name of a generated case: 0');
   });
 
-  test('clears what it wrote, and its directories', async () => {
+  test('clears what it wrote', async () => {
     const area = new GeneratedArea(join(dir, 'thing'));
 
     area.write(1, 'x\n');
@@ -44,10 +44,6 @@ describe('GeneratedArea', () => {
 
     expect(area.clear()).toBe(2);
     expect(await filesNow()).toStrictEqual([]);
-
-    // The directories are gone too, so that making one is not an error.
-    await mkdir(join(dir, 'thing/thing-1'));
-    await mkdir(join(dir, 'thing/thing-rejects'));
   });
 
   test('clears nothing else', async () => {
@@ -58,19 +54,23 @@ describe('GeneratedArea', () => {
     };
 
     area.write(1, 'x\n');
-    await write('thing-1', 'extra.fval');
-    await write('thing-notes', 'main.txt');
-    await write('thing-01', 'main.txt');
-    await write('other-1', 'main.txt');
+    await write('.', 'thing-01.case.txt');
     await write('.', 'thing-2.txt');
+    await write('.', 'thing-notes.case.txt');
+    await write('.', 'other-1.case.txt');
+    await write('thing-1', 'extra.fval');
+    await write('thing-3', 'main.case.txt');
+    await write('thing-4.case.txt', 'x.fval');
 
     expect(area.clear()).toBe(1);
     expect((await filesNow()).map(({ path }) => path)).toStrictEqual([
-      'thing/other-1/main.txt',
-      'thing/thing-01/main.txt',
+      'thing/other-1.case.txt',
+      'thing/thing-01.case.txt',
       'thing/thing-1/extra.fval',
       'thing/thing-2.txt',
-      'thing/thing-notes/main.txt'
+      'thing/thing-3/main.case.txt',
+      'thing/thing-4.case.txt/x.fval',
+      'thing/thing-notes.case.txt'
     ]);
   });
 

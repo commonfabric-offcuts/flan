@@ -1,6 +1,6 @@
 import {
-  closeSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync,
-  writeFileSync
+  closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync,
+  renameSync, rmdirSync, rmSync, statSync, writeFileSync
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
@@ -13,7 +13,9 @@ import { basename, dirname, join } from 'node:path';
  * moment, each of a case's files is whole in at least one of the two places,
  * the case file and a file beside it. Files which move out are written
  * before the case file gives them up, and those which move in are removed only
- * once the case file has them. The case file itself is replaced in one step.
+ * once the case file has them. The case file itself is replaced in one step. It
+ * is also moved in one step, into the case directory before anything else is
+ * done, or out of it after everything else has been.
  */
 export class TidyWriter {
   /** @type {string} The conformance directory. */
@@ -43,13 +45,20 @@ export class TidyWriter {
    *   the conformance directory, of the file with the trouble.
    */
   carryOut(plan) {
+    const { directoryForm, tidyPath } = plan;
+
     let path = plan.path;
 
     try {
+      if (plan.changes && (path !== directoryForm)) {
+        mkdirSync(dirname(this.#full(directoryForm)), { recursive: true });
+        TidyWriter.#move(this.#full(path), this.#full(directoryForm));
+      }
+
       for (const file of plan.filesToWrite) {
         path = file.path;
 
-        if (path === plan.path) {
+        if (path === directoryForm) {
           TidyWriter.#replace(
             this.#full(path), this.#full(plan.temporaryPath), file.text);
         } else {
@@ -59,6 +68,12 @@ export class TidyWriter {
 
       for (path of plan.pathsToRemove) {
         rmSync(this.#full(path));
+      }
+
+      if (plan.changes && (tidyPath !== directoryForm)) {
+        path = directoryForm;
+        TidyWriter.#move(this.#full(path), this.#full(tidyPath));
+        TidyWriter.#removeDirectory(dirname(this.#full(path)));
       }
     } catch (e) {
       const message = (e instanceof Error) ? e.message : String(e);
@@ -105,6 +120,38 @@ export class TidyWriter {
 
     if (!isThere) {
       throw new Error('there is another file in its place.');
+    }
+  }
+
+  /**
+   * Moves a file in one step, to where there must be none.
+   *
+   * @param {string} from The full path of the file.
+   * @param {string} to The full path it is to have.
+   * @throws {Error} Thrown if it cannot be done. The file is then where it was.
+   */
+  static #move(from, to) {
+    // `renameSync()` would replace a file there. The file system may take two
+    // different names for the same one, so there can be one even though the
+    // suite has no file by this name.
+    if (existsSync(to)) {
+      throw new Error(`there is another file in its place: ${to}`);
+    }
+
+    renameSync(from, to);
+  }
+
+  /**
+   * Removes a case directory which the case file has been moved out of, if
+   * there is nothing else in it. What there can be is a file which the suite
+   * passes over, such as a `.DS_Store`; the directory is then passed over too.
+   *
+   * @param {string} full The full path.
+   * @throws {Error} Thrown if it is empty and cannot be removed.
+   */
+  static #removeDirectory(full) {
+    if (readdirSync(full).length === 0) {
+      rmdirSync(full);
     }
   }
 

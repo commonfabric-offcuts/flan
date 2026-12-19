@@ -1,7 +1,7 @@
 /**
  * Puts each conformance case's files where the placement rule of
- * `conformance/README.md` has them: beside its case file, `main.txt`, or
- * inline in it. Usage:
+ * `conformance/README.md` has them: beside its case file, in a case directory,
+ * or inline in it. A case with none beside it becomes a single file. Usage:
  *
  *     node tidy-cases.js [--check] [--only=<text>] [--library=<index.js>] \
  *         <conformance-dir>
@@ -21,15 +21,16 @@
  * change), 2 on usage problems, which include an `--only` that nothing matches.
  */
 
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { argv, exit } from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
-import { CaseFile } from './CaseFile.js';
 import { CaseTidier } from './CaseTidier.js';
 import { TidyWriter } from './TidyWriter.js';
 import { ValuesDecoder } from './ValuesDecoder.js';
 import { loadFiles } from './loadFiles.js';
+
+/** @typedef {import('./TidyPlan.js').TidyPlan} TidyPlan */
 
 /**
  * @type {string} Where the built JS library's entry point is, relative to
@@ -38,6 +39,27 @@ import { loadFiles } from './loadFiles.js';
 const DEFAULT_LIBRARY =
   join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'flan-js',
     'node_modules', '@this', 'flan', 'index.js');
+
+/**
+ * Describes what tidying a case changes.
+ *
+ * @param {TidyPlan} plan The plan, which changes something.
+ * @param {boolean} check Whether the change is only to be reported.
+ * @returns {string} The description.
+ */
+function describeChange(plan, check) {
+  const { movedIn, movedOut, tidyPath } = plan;
+  const caseFile                        = `\`${basename(tidyPath)}\``;
+
+  if (!plan.moves) {
+    return `${check ? 'This belongs' : 'Put'} in a single file, ${caseFile}.`;
+  }
+
+  const where = (movedOut.length !== 0) ? 'beside' : 'in';
+  const names = [...movedOut, ...movedIn].join(', ');
+
+  return `${check ? 'These belong' : 'Put'} ${where} ${caseFile}: ${names}`;
+}
 
 /**
  * Main entry point.
@@ -93,38 +115,34 @@ async function main() {
     return 1;
   }
 
-  const toMove = plans.filter((plan) => plan.moves);
-  const writer = new TidyWriter(dir);
+  const toChange = plans.filter((plan) => plan.changes);
+  const writer   = new TidyWriter(dir);
 
-  for (const [done, plan] of toMove.entries()) {
-    const names  = [...plan.movedOut, ...plan.movedIn];
-    const where  =
-      `${(plan.movedOut.length !== 0) ? 'beside' : 'in'} \`${CaseFile.MAIN_NAME}\``;
-
+  for (const [done, plan] of toChange.entries()) {
     if (!check) {
       try {
         writer.carryOut(plan);
       } catch (e) {
         console.error((e instanceof Error) ? e.message : String(e));
-        console.error(`Stopped, with ${done} of ${toMove.length} case(s) tidied. Nothing is lost: fix the problem, and run this again.`);
+        console.error(`Stopped, with ${done} of ${toChange.length} case(s) tidied. Nothing is lost: fix the problem, and run this again.`);
         return 1;
       }
     }
 
-    console.log(`${plan.directory}: ${check ? 'These belong' : 'Put'} ${where}: ${names.join(', ')}`);
+    console.log(`${plan.name}: ${describeChange(plan, check)}`);
   }
 
-  if (toMove.length === 0) {
+  if (toChange.length === 0) {
     console.log(`All ${plans.length} case(s) are tidy.`);
     return 0;
   } else if (check) {
-    console.log(`${toMove.length} of ${plans.length} case(s) are not tidy. Run \`scripts/dev-tidy-conformance\`.`);
+    console.log(`${toChange.length} of ${plans.length} case(s) are not tidy. Run \`scripts/dev-tidy-conformance\`.`);
     return 1;
   }
 
-  const count = (key) => toMove.reduce((n, plan) => n + plan[key].length, 0);
+  const count = (key) => toChange.reduce((n, plan) => n + plan[key].length, 0);
 
-  console.log(`Tidied ${toMove.length} of ${plans.length} case(s): ${count('movedOut')} file(s) moved out, ${count('movedIn')} moved inline.`);
+  console.log(`Tidied ${toChange.length} of ${plans.length} case(s): ${count('movedOut')} file(s) moved out, ${count('movedIn')} moved inline.`);
   return 0;
 }
 

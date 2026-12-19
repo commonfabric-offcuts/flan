@@ -1,5 +1,5 @@
 import {
-  existsSync, mkdirSync, readdirSync, rmdirSync, rmSync, writeFileSync
+  existsSync, mkdirSync, readdirSync, rmSync, writeFileSync
 } from 'node:fs';
 import { basename, join } from 'node:path';
 
@@ -8,8 +8,8 @@ import { CaseFile } from './CaseFile.js';
 /**
  * A generated area of the conformance suite, on disk: what the importers of the
  * `labs` fixtures write their cases into, and what is cleared before they do.
- * Each of its cases has a case file and no other file, and is named by a number
- * or `rejects`. Node-only.
+ * Each of its cases is a single file, and is named by a number or `rejects`.
+ * Node-only.
  */
 export class GeneratedArea {
   /** @type {string} The area's directory, named for the area. */
@@ -30,11 +30,10 @@ export class GeneratedArea {
   //
 
   /**
-   * Removes the case files that {@link GeneratedArea.write} made, and their
-   * directories, so that no case which is not made again is left. Anything else
-   * in the area stays: a case by another name, and, in a generated case's
-   * directory, any other file, which the suite then reports if the case is not
-   * made again.
+   * Removes the case files that {@link GeneratedArea.write} made, so that no
+   * case which is not made again is left. Anything else in the area stays: a
+   * case by another name, and any directory, which the suite then reports if it
+   * is also that of a case which is made again.
    *
    * @returns {number} How many case files were removed.
    */
@@ -46,21 +45,15 @@ export class GeneratedArea {
     const prefix = `${basename(this.#dir)}-`;
     let   count  = 0;
 
-    for (const name of readdirSync(this.#dir)) {
-      const caseDir  = join(this.#dir, name);
-      const caseFile = join(caseDir, CaseFile.MAIN_NAME);
+    for (const entry of readdirSync(this.#dir, { withFileTypes: true })) {
+      const { name } = entry;
 
-      if (!(name.startsWith(prefix)
-          && GeneratedArea.#WHAT_REGEX.test(name.slice(prefix.length))
-          && existsSync(caseFile))) {
-        continue;
-      }
-
-      rmSync(caseFile);
-      count++;
-
-      if (readdirSync(caseDir).length === 0) {
-        rmdirSync(caseDir);
+      if (entry.isFile()
+          && name.startsWith(prefix) && name.endsWith(CaseFile.SUFFIX)
+          && GeneratedArea.#WHAT_REGEX.test(
+            name.slice(prefix.length, -CaseFile.SUFFIX.length))) {
+        rmSync(join(this.#dir, name));
+        count++;
       }
     }
 
@@ -79,10 +72,10 @@ export class GeneratedArea {
       throw new Error(`Not the name of a generated case: ${what}`);
     }
 
-    const caseDir = join(this.#dir, `${basename(this.#dir)}-${what}`);
+    const name = `${basename(this.#dir)}-${what}${CaseFile.SUFFIX}`;
 
-    mkdirSync(caseDir, { recursive: true });
-    writeFileSync(join(caseDir, CaseFile.MAIN_NAME), text);
+    mkdirSync(this.#dir, { recursive: true });
+    writeFileSync(join(this.#dir, name), text);
   }
 
   //

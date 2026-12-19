@@ -16,7 +16,7 @@ const values = (text) => encoder.encode(`<${text.trim()}>`);
 /** The fixture suite: two case files. */
 const SUITE = [
   {
-    path: 'fval1/types/int/int-round-trips/main.txt',
+    path: 'fval1/types/int/int-round-trips.case.txt',
     text: `
 #
 # A fixture.
@@ -90,7 +90,7 @@ $ cat never-read.txt | fvi
 `
   },
   {
-    path: 'json/core/core-conversions/main.txt',
+    path: 'json/core/core-conversions.case.txt',
     text: `
 same.fval:
 1
@@ -134,7 +134,7 @@ describe('itemsOf()', () => {
   });
 
   test('gets the files of a case directory as it does file sections', () => {
-    const file = CaseFile.parse('json/core/core-1/main.txt',
+    const file = CaseFile.parse('json/core/core-1/main.case.txt',
       '$ fvi --read-format=json < b.txt\n--\n', values, [
         { path: 'json/core/core-1/a.fval', text: '1\n' },
         { path: 'json/core/core-1/b.txt',  text: '[2]\n' },
