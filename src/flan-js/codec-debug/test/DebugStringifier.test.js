@@ -266,13 +266,15 @@ describe('DebugStringifier.write()', () => {
   });
 
   test('writes an `iota` or an object by its class and its `iota`\'s name or sequence number', () => {
-    // Each in a vat of its own, so that every count starts at 0.
+    // Each in a vat of its own, so that every count starts right after the
+    // vat's built-in objects.
+    const first  = newVat().makeIota().sequence;
     const result = (text) =>
       prepare(text).evaluate(envOf(newVat()));
 
     for (const format of DebugStringifier.FORMATS) {
       expect(DebugStringifier.stringify(result('intrinsics.iota()'), format))
-        .toBe('#Iota(0)');
+        .toBe(`#Iota(${first})`);
       expect(DebugStringifier.stringify(result('fn f() => 1'), format))
         .toBe('#Function(f)');
       expect(DebugStringifier.stringify(result('(fn f() => 1).iota'), format))
@@ -280,7 +282,7 @@ describe('DebugStringifier.write()', () => {
     }
 
     expect(compact(result('[fn f() => 1, { a: intrinsics.iota() }, #T@1(intrinsics.iota())]')))
-      .toBe('[#Function(f),{a:#Iota(1)},#T@1(#Iota(2))]');
+      .toBe(`[#Function(f),{a:#Iota(${first + 1n})},#T@1(#Iota(${first + 2n}))]`);
     expect(compact(new FabricFunction(
       new FabricIota(5n, 'odd name'), 0, () => new FabricInt(0n))))
       .toBe('#Function("odd name")');
@@ -292,7 +294,8 @@ describe('DebugStringifier.write()', () => {
       .toBe('[#Iota(stdout),#OutputStream(stderr)]');
     expect(DebugStringifier.spans(result('intrinsics.iota()'), 'compact')
       .map((span) => [span.kind.name, span.text])).toStrictEqual([
-      ['type', '#Iota'], ['delimiter', '('], ['int', '0'], ['delimiter', ')']
+      ['type', '#Iota'], ['delimiter', '('], ['int', `${first}`],
+      ['delimiter', ')']
     ]);
   });
 

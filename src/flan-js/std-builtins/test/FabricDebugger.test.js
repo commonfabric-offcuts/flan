@@ -26,8 +26,8 @@ const printed = (text) => {
 
 describe('FabricDebugger', () => {
   test('is an object of class `Debugger`', () => {
-    const one = new FabricDebugger(new FabricIota(-78n, 'debugger'),
-      new FabricIota(-81n, 'debuggerFormat'));
+    const one = new FabricDebugger(new FabricIota(0n, 'debugger'),
+      new FabricIota(1n, 'debuggerFormat'));
 
     expect(one.className).toBe('Debugger');
     expect(FabricDebugger.CLASS).toBeInstanceOf(FabricClass);
@@ -103,13 +103,13 @@ describe('FabricDebugger', () => {
 
   test('has a `format`, the same each time, which writes as `inspectTo`',
     () => {
-      const one = new FabricDebugger(new FabricIota(-78n, 'debugger'),
-        new FabricIota(-81n, 'debuggerFormat'));
+      const one = new FabricDebugger(new FabricIota(0n, 'debugger'),
+        new FabricIota(1n, 'debuggerFormat'));
 
       expect(one.format).toBeInstanceOf(FabricDebuggerFormat);
       expect(one.format.className).toBe('DebuggerFormat');
       expect(one.format.debugger).toBe(one);
-      expect(one.format.iota.sequence).toBe(-81n);
+      expect(one.format.iota.sequence).toBe(1n);
       expect(FabricDebuggerFormat.CLASS.iota.sequence).toBeLessThan(0n);
       expect(FabricDebuggerFormat.CLASS.metaclass.iota.sequence)
         .toBeLessThan(0n);

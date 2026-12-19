@@ -25,12 +25,12 @@ import { ImportSources } from '#x/ImportSources';
 
 /**
  * The standard import resolution a host hands a vat (see `Vat`): the
- * `core:` sources, and the host's grant (`ImportSources#grant`), its
- * capabilities, made from the host's facilities. `fvi` and `flan` both make
- * theirs here, and an embedder can too. What a resolution holds depends on
- * no vat; the vat adds to the grant what mints identities from its own
- * sequence (`fileSystem` around the file opener given here, and `vats`
- * around the vat maker given here).
+ * `core:` sources, the host's facilities (`stdout`, `stderr`, `stdin`,
+ * `fileSystem`, `terminal`, `vats`, and `debugger`), and any data entries in
+ * `ImportSources#grant` (`args`, `argv`, and `env`). `fvi` and `flan` both
+ * make theirs here, and an embedder can too. What a resolution holds depends
+ * on no vat: each vat constructs its own built-in capability objects from
+ * those facilities, taking ordinary `iota`s from its own sequence.
  */
 export class StandardImports {
   // @defaultConstructor
@@ -40,25 +40,21 @@ export class StandardImports {
   //
 
   /**
-   * Makes a standard import resolution. Its grant holds the host-made
-   * built-in objects (`@this/std-builtins`' `BuiltIns.makeHostObjects()`)
-   * the host has, and `args`, `argv`, and `env`, each if it is given.
+   * Makes a standard import resolution. Its facilities describe the built-in
+   * objects each vat will make for itself (`@this/std-builtins`'
+   * `BuiltIns.facilitiesOf()`), and its grant holds `args`, `argv`, and `env`,
+   * each if given.
    *
    * @param {object} [options] What the host supplies: `stdout`, `stderr`,
-   *   `stdin`, `terminal`, and `debugger`, as `BuiltIns.makeHostObjects()`
-   *   takes them; `fileSystem`, the file opener a vat's file system opens
-   *   files with (see `FabricFileSystem`), or `null` (the default) for no
-   *   file system; `vats`, the vat maker a vat's `vats` makes vats with
-   *   (such as `VatMaker.STANDARD`; see `FabricVats`), or `null` (the
-   *   default) for no `vats`; `args`, the arguments handed to the
-   *   evaluation, an array of values; `argv`, the invocation's raw
+   *   `stdin`, `fileSystem`, `terminal`, `vats`, and `debugger`, as
+   *   `BuiltIns.facilitiesOf()` takes them; `args`, the arguments handed to
+   *   the evaluation, an array of values; `argv`, the invocation's raw
    *   arguments, an array of strings, the program first; `env`, the
    *   environment variables, a plain object (such as Node's `process.env`)
-   *   or a `Map`, of which only
-   *   string values are taken; each of those three absent (the default) for
-   *   none, in which case the grant lacks the name; and `intrinsics`, what a
-   *   program's `Intrinsics` nodes and its universal prelude's `intrinsics`
-   *   are bound to, a vat's own copy of them in a vat
+   *   or a `Map`, of which only string values are taken; each of those three
+   *   absent (the default) for none, in which case the grant lacks the name;
+   *   and `intrinsics`, what a program's `Intrinsics` nodes and its universal
+   *   prelude's `intrinsics` are bound to, a vat's own copy of them in a vat
    *   (`FabricIntrinsics.STANDARD` by default).
    * @returns {ImportSources} The resolution.
    */
@@ -68,11 +64,13 @@ export class StandardImports {
     }
 
     const {
-      fileSystem = null, vats = null, args, argv, env,
+      args, argv, env,
       intrinsics = FabricIntrinsics.STANDARD,
-      ...hostOptions
+      ...facilityOptions
     } = /** @type {TypeStandardOptions} */ (options);
-    const entries = [...BuiltIns.makeHostObjects(hostOptions)];
+    const facilities = BuiltIns.facilitiesOf(facilityOptions);
+    /** @type {Array<[string, BaseFabricValue]>} */
+    const entries    = [];
 
     if (args !== undefined) {
       entries.push(['args', StandardImports.#argsOf(args)]);
@@ -89,8 +87,7 @@ export class StandardImports {
     return ImportSources.CORE
       .withGrant(new FabricRecord(entries))
       .withIntrinsics(intrinsics)
-      .withFileOpener(fileSystem)
-      .withVatMaker(vats);
+      .withFacilities(facilities);
   }
 
   /**

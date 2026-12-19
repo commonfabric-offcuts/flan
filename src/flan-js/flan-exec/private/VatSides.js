@@ -1,12 +1,9 @@
-import { FabricIota, IotaFactory } from '@this/data-model';
+import { FabricIota } from '@this/data-model';
 import { FlanError, FlanRuntimeError } from '@this/error';
-import {
-  BuiltIns, FabricDebugger, FabricDebuggerFormat
-} from '@this/std-builtins';
+import { FabricDebugger, FabricDebuggerFormat } from '@this/std-builtins';
 import {
   FabricBreaker, FabricError, FabricFileSystem, FabricForwarder,
-  FabricInputStream, FabricIntrinsics, FabricOutputStream, FabricTerminal,
-  FabricVats
+  FabricInputStream, FabricOutputStream, FabricTerminal, FabricVats
 } from '@this/std-core';
 
 import { ErrorValues } from '#p/ErrorValues';
@@ -17,6 +14,7 @@ import { MethodCaller } from '#p/MethodCaller';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricArray} FabricArray */
 /** @typedef {import('@this/data-model').FabricObject} FabricObject */
+/** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('#x/Vat').Vat} Vat */
 /** @typedef {import('#p/VatHandle').VatHandle} VatHandle */
 
@@ -64,14 +62,6 @@ export class VatSide {
   #origins = new WeakMap();
 
   /**
-   * @type {Map<bigint, FabricIota>} The `iota` this vat holds for each fixed
-   * number of a built-in capability object (`stdout` `-2`, and so on): its
-   * own object's, or that of the one of the kind which crossed into it
-   * first.
-   */
-  #claims = new Map();
-
-  /**
    * @type {Array<FabricFileSystem|FabricVats>} The `fileSystem` and `vats`
    * objects made again in this vat, beside its own, which its ending
    * finishes as it does its own.
@@ -99,29 +89,6 @@ export class VatSide {
    */
   get extras() {
     return this.#extras;
-  }
-
-  /**
-   * Notes that this vat holds a built-in capability object (or its `iota`)
-   * with a fixed number, which is then this vat's for that object.
-   *
-   * @param {FabricIota} iota The object's `iota`.
-   */
-  claim(iota) {
-    if (VatSides.isCapabilityNumber(iota.sequence)
-        && !this.#claims.has(iota.sequence)) {
-      this.#claims.set(iota.sequence, iota);
-    }
-  }
-
-  /**
-   * Gets the `iota` this vat holds for a fixed number, if any.
-   *
-   * @param {bigint} sequence The number.
-   * @returns {?FabricIota} The `iota`, or `null`.
-   */
-  claimElseNull(sequence) {
-    return this.#claims.get(sequence) ?? null;
   }
 
   /**
@@ -204,18 +171,19 @@ export class VatSide {
  *   stack (each crossing as a value does), with its cause made again too.
  * * A built-in capability object (an output or input stream, standard streams
  *   included, a terminal object, a `debugger` and its `format`, a
- *   `fileSystem`, or `vats`) is made again in the receiving vat, of the same
- *   class and bound to the same host facility. Every stream made again shares
- *   its underlying state with the original (for an input stream: its source,
- *   buffered bytes, byte position, line and column counts, parser state, and
- *   closed state; for an output stream: its print sink and closed state), so
- *   reads and writes interleave in order and closing either closes both. The
- *   one of each kind with a fixed number keeps it where the receiving vat has
- *   no other with that number, and any other takes a fresh number of the
- *   vat's own.
- * * The built-in objects every vat shares (the built-in classes and the
- *   built-in functions) cross as themselves. A vat's intrinsics are its
- *   own (their `iota()` is the vat's), and cross as any other object does.
+ *   `fileSystem`, or `vats`) is made again in the receiving vat with a fresh
+ *   `iota` from the receiving vat's `IotaFactory`, of the same class and bound
+ *   to the same host facility (or, for `fileSystem` and `vats`, resolved to
+ *   the receiving vat's own instance when it has one over the same host
+ *   facility). Every stream made again shares its underlying state with the
+ *   original (for an input stream: its source, buffered bytes, byte position,
+ *   line and column counts, parser state, and closed state; for an output
+ *   stream: its print sink and closed state), so reads and writes interleave
+ *   in order and closing either closes both.
+ * * The built-in objects every vat shares (built-in classes, metaclasses,
+ *   shared `core:` functions, and `core:intrinsics`'s standard set, identified
+ *   by `sequence < 0n`) cross as themselves. A vat's own intrinsics take an
+ *   ordinary `0+` `iota` and cross as a forwarder.
  * * Any other object (an exit breaker or a block's breaker among them)
  *   becomes a forwarder (`FabricForwarder`) in the receiving vat, and any
  *   other `iota` a stand-in `iota`, each with a
@@ -252,14 +220,6 @@ export class VatSides {
    * of, which holds the original (see `VatSide.originElseNull()`).
    */
   static #REMADE = new WeakMap();
-
-  /**
-   * @type {Set<bigint>} The fixed numbers of the built-in objects each vat
-   * has its own of: the capability objects (`BuiltIns`), its intrinsics,
-   * whose `iota()` is the vat's, and its exit breaker.
-   */
-  static #CAPABILITY_NUMBERS = new Set([...BuiltIns.SEQUENCES,
-    FabricIntrinsics.SEQUENCE, FabricBreaker.EXIT_SEQUENCE]);
 
   /**
    * Makes a cross-vat call: calls a method of an object of one vat, from
@@ -344,17 +304,6 @@ export class VatSides {
     return IdentityWalk.mapped(value, (v) => (v instanceof FabricIota)
       ? VatSides.#iotaFor(v, from, to)
       : VatSides.#objectFor(v, from, to));
-  }
-
-  /**
-   * Tells whether a number is the fixed number of a built-in capability
-   * object.
-   *
-   * @param {bigint} sequence The number.
-   * @returns {boolean} Whether it is.
-   */
-  static isCapabilityNumber(sequence) {
-    return VatSides.#CAPABILITY_NUMBERS.has(sequence);
   }
 
   /**
@@ -475,19 +424,9 @@ export class VatSides {
         : VatSides.#iotaFor(standIn.origin, standIn.side, to);
     }
 
-    const sequence = iota.sequence;
-
-    if (sequence < 0n) {
-      if (!VatSides.isCapabilityNumber(sequence)) {
-        // A built-in every vat shares.
-        return iota;
-      }
-
-      const claimed = to.claimElseNull(sequence);
-
-      if ((claimed === null) || (claimed === iota)) {
-        return iota;
-      }
+    if (iota.sequence < 0n) {
+      // A built-in every vat shares.
+      return iota;
     }
 
     const local = to.iotaFactory.makeIota(iota.name);
@@ -533,21 +472,7 @@ export class VatSides {
       return already;
     }
 
-    const { iota }   = object;
-    const sequence   = iota.sequence;
-    const fixed      = VatSides.isCapabilityNumber(sequence);
-    const claimed    = fixed ? to.claimElseNull(sequence) : null;
-    const newIota    = () => {
-      if (fixed && (claimed === null)) {
-        const result = IotaFactory.builtIn(sequence, /** @type {string} */
-          (iota.name));
-
-        to.claim(result);
-        return result;
-      }
-
-      return to.iotaFactory.makeIota(iota.name);
-    };
+    const { iota } = object;
 
     /** @type {BaseFabricValue} */
     let local;
@@ -567,18 +492,19 @@ export class VatSides {
       // closed state stay in sync across vats.
       // TODO(danfuzz): Route a remade stream's reads and writes through the
       // vat holding the original once cross-vat calls are messages.
-      local = object.remake(newIota());
+      local = object.remake(to.iotaFactory.makeIota(iota.name));
     } else if (object instanceof FabricTerminal) {
-      local = new FabricTerminal(newIota(), object.facility);
+      local = new FabricTerminal(
+        to.iotaFactory.makeIota(iota.name), object.facility);
     } else if (object instanceof FabricDebugger) {
-      // Its format's `iota` has its fixed number where the debugger's does.
-      const own      = newIota();
-      const ownFixed = (own.sequence === FabricDebugger.SEQUENCE);
+      const remade = new FabricDebugger(
+        to.iotaFactory.makeIota(iota.name),
+        to.iotaFactory.makeIota(FabricDebuggerFormat.NAME));
 
-      local = new FabricDebugger(own, ownFixed
-        ? IotaFactory.builtIn(
-          FabricDebuggerFormat.SEQUENCE, FabricDebuggerFormat.NAME)
-        : to.iotaFactory.makeIota(FabricDebuggerFormat.NAME));
+      VatSides.#REMADE.set(remade.format, from);
+      from.setOrigin(remade.format, object.format);
+      to.setLocal(object.format, remade.format);
+      local = remade;
     } else if (object instanceof FabricDebuggerFormat) {
       // The format of its debugger made again.
       local = /** @type {FabricDebugger} */ (
@@ -587,21 +513,23 @@ export class VatSides {
       const own = to.vat?.capabilityElseNull('fileSystem') ?? null;
 
       if ((own instanceof FabricFileSystem) && (own.opener === object.opener)) {
-        local = own;
-      } else {
-        local = new FabricFileSystem(newIota(), to.iotaFactory, object.opener);
-        to.addExtra(/** @type {FabricFileSystem} */ (local));
+        return to.setLocal(object, own);
       }
+
+      local = new FabricFileSystem(
+        to.iotaFactory.makeIota(iota.name), to.iotaFactory, object.opener);
+      to.addExtra(/** @type {FabricFileSystem} */ (local));
     } else if (object instanceof FabricVats) {
       const own = to.vat?.capabilityElseNull(FabricVats.NAME) ?? null;
 
       if ((own instanceof FabricVats) && (own.maker === object.maker)) {
-        local = own;
-      } else {
-        local = new FabricVats(newIota(), to.iotaFactory, object.maker);
-        to.addExtra(/** @type {FabricVats} */ (local));
+        return to.setLocal(object, own);
       }
-    } else if ((sequence < 0n) && !fixed) {
+
+      local = new FabricVats(
+        to.iotaFactory.makeIota(iota.name), to.iotaFactory, object.maker);
+      to.addExtra(/** @type {FabricVats} */ (local));
+    } else if (iota.sequence < 0n) {
       // A built-in every vat shares.
       return object;
     } else {

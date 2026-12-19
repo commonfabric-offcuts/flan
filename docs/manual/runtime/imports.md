@@ -259,14 +259,13 @@ program:1:1-27: Cannot import from `cap:`: no such source.
 ```
 
 A program embedding the `flan` library which makes a vat hands it an import
-resolution, which says what each source holds, and its host's grant, and
-must: a vat has no default, so it can resolve only what it is handed. The
-grant is whatever record the embedder gives (a mock `stdout` which collects
-what is printed, say, or none of the capabilities at all), and the vat adds
-to it what mints identities from the vat's own sequence: `fileSystem` if
-the embedder gives it a way to open files, and [`vats`](./vats.md) if it
-gives it a way to make vats. The same resolution can serve any number of
-vats, each with its own `iota`s.
+resolution, which says what each source holds, the host facilities it grants,
+and any data or custom grant entries, and must: a vat has no default, so it
+can resolve only what it is handed. Each vat constructs its own built-in
+capability objects (`stdout`, `stderr`, `stdin`, `fileSystem`, `terminal`,
+`vats`, and `debugger`) from those facilities, alongside any data or mock
+entries in the resolution's grant, so the same resolution can serve any number
+of vats, each with its own objects and `iota`s.
 
 Authority this way, only from what a program is handed, is the
 object-capability model's (see the manual's

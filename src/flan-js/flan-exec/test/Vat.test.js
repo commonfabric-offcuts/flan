@@ -2,9 +2,11 @@ import {
   FabricFunction, FabricInt, FabricIota, FabricRecord
 } from '@this/data-model';
 import { FlanArgError } from '@this/error';
-import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
+import {
+  ImportSources, StandardImports, Vat, VatMaker
+} from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
-import { BuiltIns } from '@this/std-builtins';
+import { BuiltIns, FabricDebugger } from '@this/std-builtins';
 import {
   FabricBreaker, FabricInputStream, FabricIntrinsics, FabricOutputStream
 } from '@this/std-core';
@@ -125,8 +127,16 @@ describe('Vat', () => {
       .toThrow(FlanArgError);
   });
 
-  test.each(['fileSystem', 'vats'])('refuses a host grant with `%s`, which the vat makes', (name) => {
-    const imports = ImportSources.CORE.withGrant(
+  test.each([...BuiltIns.NAMES])('refuses a host grant with `%s` when the vat makes it from its facilities', (name) => {
+    const opener  = Object.freeze({
+      openSource: () => { throw new Error('nope'); },
+      openOutput: () => { throw new Error('nope'); }
+    });
+    const base    = StandardImports.of({
+      stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: { read: () => 0 },
+      fileSystem: opener, vats: VatMaker.STANDARD, debugger: true
+    });
+    const imports = base.withGrant(
       new FabricRecord([[name, new FabricInt(1n)]]));
 
     expect(() => new Vat(imports)).toThrow(FlanArgError);
@@ -143,7 +153,7 @@ describe('Vat', () => {
 
   test('takes whatever grant its host resolution holds, such as a mock', () => {
     const printed = [];
-    const mock    = new FabricOutputStream(new FabricIota(-2n, 'stdout'),
+    const mock    = new FabricOutputStream(new FabricIota(0n, 'stdout'),
       Object.freeze({
         printStr:   (/** @type {string} */ text) => { printed.push(text); },
         printValue: () => null
@@ -195,16 +205,54 @@ describe('Vat', () => {
       .toBeNull();
   });
 
-  test('vats sharing one host resolution have their own sequences', () => {
+  test('vats sharing one host resolution have their own sequences and built-in objects', () => {
     const imports = StandardImports.of({ stdout: QUIET_SINK });
     const one     = new Vat(imports);
     const two     = new Vat(imports);
     const first   = evaluate(one, 'intrinsics.iota()').sequence;
+    const out1    = /** @type {FabricOutputStream} */ (
+      one.capabilityElseNull('stdout'));
+    const out2    = /** @type {FabricOutputStream} */ (
+      two.capabilityElseNull('stdout'));
 
     expect(evaluate(one, 'intrinsics.iota()').sequence).toBe(first + 1n);
     expect(evaluate(two, 'intrinsics.iota()').sequence).toBe(first);
-    expect(one.capabilityElseNull('stdout'))
-      .toBe(two.capabilityElseNull('stdout'));
+    expect(out1).not.toBe(out2);
+    expect(out1.sink).toBe(QUIET_SINK);
+    expect(out2.sink).toBe(QUIET_SINK);
+    expect(out1.iota.sequence).toBe(out2.iota.sequence);
+  });
+
+  test('mints per-vat built-ins in deterministic `0+` order, omitting absent capabilities', () => {
+    const bare = new Vat(ImportSources.CORE);
+
+    expect(/** @type {FabricBreaker} */ (bare.intrinsics.vatExit).iota.sequence)
+      .toBe(0n);
+    expect(bare.intrinsics.iota.sequence).toBe(1n);
+    expect(bare.makeIota().sequence).toBe(2n);
+
+    const opener = Object.freeze({
+      openSource: () => { throw new Error('nope'); },
+      openOutput: () => { throw new Error('nope'); }
+    });
+    const full = new Vat(StandardImports.of({
+      stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: { read: () => 0 },
+      fileSystem: opener, vats: VatMaker.STANDARD, debugger: true
+    }));
+    const dbg  = /** @type {FabricDebugger} */ (
+      full.capabilityElseNull('debugger'));
+    const seqs = [
+      ...BuiltIns.NAMES.map((name) =>
+        /** @type {*} */ (full.capabilityElseNull(name)).iota.sequence),
+      dbg.format.iota.sequence,
+      /** @type {FabricBreaker} */ (full.intrinsics.vatExit).iota.sequence,
+      full.intrinsics.iota.sequence,
+      full.makeIota().sequence
+    ];
+
+    expect(seqs).toStrictEqual([
+      0n, 1n, 2n, 3n, 4n, 5n, 6n, 7n, 8n, 9n, 10n
+    ]);
   });
 
   test('`makeIota()` counts up', () => {

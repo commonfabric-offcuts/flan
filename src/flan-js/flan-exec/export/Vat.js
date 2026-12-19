@@ -1,4 +1,4 @@
-import { FabricObject, FabricRecord, IotaFactory } from '@this/data-model';
+import { FabricRecord, IotaFactory } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { FreeVariables } from '@this/flan-ast';
 import { BuiltIns } from '@this/std-builtins';
@@ -36,26 +36,17 @@ import { ImportSources } from '#x/ImportSources';
  *
  * A vat is handed one thing: its host's import resolution (an {@link
  * ImportSources}, as `StandardImports.of()` makes one), which depends on no
- * vat: the `core:` sources, the intrinsics, and the host's grant, its
- * capabilities (no import source). From it the vat makes its own
- * resolution, which its programs are prepared with ({@link
- * #prepareExpression} and the like), adding to the grant ({@link #grant})
- * what only it can make, the members which mint identities from its own
- * sequence: if the host's resolution has a file opener, `fileSystem`, which
- * wraps it (giving the streams it opens their identities);
- * and, if it has a vat maker, `vats`, which wraps that (giving the vats it
- * makes their identities). An identity-minting capability is in general a host
- * facility (here, the file opener) plus a vat-made wrapper. It adds the
- * `core:` sources written in Flan too, each source's system Flan module
- * evaluated in the vat the first time one of its programs imports the
- * source (or a module imports what the module makes), so that what a module
- * makes is the vat's own; and, in a vat of system Flan
- * (`ImportSources.SYSTEM`), the `sys:` sources, the implementation's
- * internal modules, likewise (which any vat's modules may import). And it
- * makes its own
- * copy of the host's intrinsics, whose `iota()` makes the vat's `iota`s and
- * whose `exit` is the vat's own exit breaker, which {@link #exitStatusOf} and
- * {@link #finish} are about.
+ * vat: the `core:` sources, the intrinsics, the host's facilities, and any
+ * data or mock entries in `imports.grant` (no import source). From it the vat
+ * constructs its own built-in objects (`BuiltIns.makeObjects()`), its own exit
+ * breaker, and its own copy of the host's intrinsics, minting every `iota`
+ * from its own `IotaFactory` in deterministic order before any program,
+ * module, or desugaring runs. It adds the `core:` sources written in Flan too,
+ * each source's system Flan module evaluated in the vat the first time one of
+ * its programs imports the source (or a module imports what the module makes),
+ * so that what a module makes is the vat's own; and, in a vat of system Flan
+ * (`ImportSources.SYSTEM`), the `sys:` sources, the implementation's internal
+ * modules, likewise (which any vat's modules may import).
  */
 export class Vat {
   /** @type {IotaFactory} The maker of this vat's `iota`s. */
@@ -88,8 +79,8 @@ export class Vat {
    *   default: a vat can resolve only what it is handed. For the least,
    *   `ImportSources.CORE` is the `core:` sources alone, with the standard
    *   intrinsics and no capabilities of the host's, so that the vat's grant
-   *   holds nothing. The host's grant cannot hold `fileSystem` or `vats`,
-   *   which the vat makes.
+   *   holds nothing. The host's grant cannot collide with any built-in object
+   *   made from the resolution's facilities.
    * @param {?IotaFactory} [iotaFactory] The maker of the vat's `iota`s, if
    *   its maker has one for it already (as `VatMaker` does, to cross the
    *   vat's grant into it before it is made); `null` (the default) for a new
@@ -109,22 +100,26 @@ export class Vat {
     this.#iotaFactory = iotaFactory ?? new IotaFactory();
 
     /** @type {Array<[string, BaseFabricValue]>} */
-    const entries = [...imports.grant.entries()];
+    const entries       = [...imports.grant.entries()];
+    const facilityNames = BuiltIns.namesOf(imports.facilities);
 
-    for (const [name] of entries) {
-      if (BuiltIns.VAT_NAMES.includes(name)) {
+    for (const name of facilityNames) {
+      if (imports.grant.getElseNull(name) !== null) {
         throw FlanArgError.mustBe('imports',
-          `ImportSources whose grant lacks \`${name}\` (which a vat makes)`);
+          `ImportSources whose grant lacks \`${name}\` (made from facilities)`);
       }
     }
 
-    entries.push(...BuiltIns.makeVatObjects(
-      this.#iotaFactory, imports.fileOpener, imports.vatMaker));
+    entries.push(...BuiltIns.makeObjects(
+      this.#iotaFactory, imports.facilities));
 
-    const grant = new FabricRecord(entries);
+    const grant      = new FabricRecord(entries);
+    const exit       = FabricBreaker.makeExit(
+      this.#iotaFactory.makeIota(FabricBreaker.EXIT_NAME));
+    const intrinsics = imports.intrinsics.forVat(this.#iotaFactory, exit);
 
     this.#grant             = grant;
-    this.#exit              = FabricBreaker.makeVatExit();
+    this.#exit              = exit;
     this.#globalEnvironment =
       Environment.fromBindings(new Map(), this.#iotaFactory);
     // Its own copy of the host's intrinsics, whose `iota()` makes this
@@ -134,26 +129,15 @@ export class Vat {
     // both, in any vat).
     const modules     = new FlanModules(this.#globalEnvironment);
     const withModules = imports.withGrant(grant)
-      .withIntrinsics(
-        imports.intrinsics.forVat(this.#iotaFactory, this.#exit))
+      .withIntrinsics(intrinsics)
       .withCoreModules(modules.setOf('core'));
 
     this.#importSources = imports.isSystem
       ? withModules.withSysModules(modules.setOf('sys'))
       : withModules;
 
-    // This vat as crossing between vats knows it, with the fixed numbers of
-    // its own built-in objects its own.
-    const side = VatSides.of(this.#iotaFactory);
-
-    side.vat = this;
-
-    for (const value of
-      [...grant.values(), this.#importSources.intrinsics, this.#exit]) {
-      if (value instanceof FabricObject) {
-        side.claim(value.iota);
-      }
-    }
+    // Register this vat with cross-vat crossing.
+    VatSides.of(this.#iotaFactory).vat = this;
 
     Object.freeze(this);
   }
@@ -349,8 +333,7 @@ export class Vat {
   /**
    * Gets the names a vat's grant has (see {@link #grant}), for a host's
    * import resolution, without making the vat: those of the host's grant,
-   * and those the vat adds (`fileSystem` if the resolution has a file
-   * opener, and `vats` if it has a vat maker), in the order the vat's
+   * and those made from the resolution's facilities, in the order the vat's
    * grant (a record) has them.
    *
    * @param {ImportSources} imports The host's import resolution, as the
@@ -362,18 +345,15 @@ export class Vat {
       throw FlanArgError.mustBe('imports', 'ImportSources');
     }
 
-    const names = [...imports.grant.keys()];
+    const names = new Set(imports.grant.keys());
 
-    for (const name of BuiltIns.VAT_NAMES) {
-      if (((name !== 'fileSystem') || (imports.fileOpener !== null))
-          && ((name !== 'vats') || (imports.vatMaker !== null))) {
-        names.push(name);
-      }
+    for (const name of BuiltIns.namesOf(imports.facilities)) {
+      names.add(name);
     }
 
     // A record's keys are in order (see `FabricRecord`); these are all
     // ASCII, for which that is the code-unit order `sort()` uses.
-    return names.sort();
+    return [...names].sort();
   }
 
   /**

@@ -2,11 +2,14 @@ import { Fval1Parser } from '@this/codec-fval1';
 import {
   FabricArray, FabricInt, FabricRecord, FabricString
 } from '@this/data-model';
-import { FlanArgError } from '@this/error';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
+import { FabricDataFormats } from '@this/std-builtins';
 import {
-  FabricInputStream, FabricIntrinsics, FabricOutputStream, FabricTerminal
+  FabricFileSystem, FabricInputStream, FabricIntrinsics, FabricOutputStream,
+  FabricTerminal
 } from '@this/std-core';
+import { Utf8 } from '@this/util';
 
 /** A print sink which prints nothing. */
 const QUIET_SINK = Object.freeze({
@@ -52,25 +55,38 @@ describe('StandardImports.of()', () => {
     expect(sources.recordElseNull('cap:')).toBeNull();
   });
 
-  test('with nothing given, its grant holds only `terminal`', () => {
-    const cap = capOf(StandardImports.of());
+  test('with nothing given, its grant is empty and its facilities include only `terminal`', () => {
+    const sources = StandardImports.of();
+    const vat     = new Vat(sources);
 
-    expect([...cap.entries()].map(([k]) => k)).toStrictEqual(['terminal']);
-    expect(cap.getElseNull('terminal')).toBeInstanceOf(FabricTerminal);
+    expect([...capOf(sources).entries()]).toStrictEqual([]);
+    expect(Vat.grantNamesOf(sources)).toStrictEqual(['terminal']);
+    expect(sources.facilities.hasTerminal).toBe(true);
+    expect(vat.capabilityElseNull('terminal')).toBeInstanceOf(FabricTerminal);
   });
 
-  test('holds the host-made objects it is given facilities for', () => {
+  test('records the host facilities it is given, and vats make their own built-in objects from them', () => {
     const sources = StandardImports.of({
       stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE,
       fileSystem: NO_FILES
     });
+    const vat = new Vat(sources);
 
-    expect(capMember(sources, 'stdout')).toBeInstanceOf(FabricOutputStream);
-    expect(capMember(sources, 'stderr')).toBeInstanceOf(FabricOutputStream);
-    expect(capMember(sources, 'stdin')).toBeInstanceOf(FabricInputStream);
-    expect(capMember(sources, 'exit')).toBeNull();
-    expect(capMember(sources, 'fileSystem')).toBeNull();
+    expect([...capOf(sources).entries()]).toStrictEqual([]);
+    expect(sources.facilities.stdout?.sink).toBe(QUIET_SINK);
+    expect(sources.facilities.stderr?.sink).toBe(QUIET_SINK);
+    expect(sources.facilities.stdin?.source).toBe(EMPTY_SOURCE);
     expect(sources.fileOpener).toBe(NO_FILES);
+    expect(Vat.grantNamesOf(sources)).toStrictEqual([
+      'fileSystem', 'stderr', 'stdin', 'stdout', 'terminal'
+    ]);
+    expect(vat.capabilityElseNull('stdout')).toBeInstanceOf(FabricOutputStream);
+    expect(vat.capabilityElseNull('stderr')).toBeInstanceOf(FabricOutputStream);
+    expect(vat.capabilityElseNull('stdin')).toBeInstanceOf(FabricInputStream);
+    expect(vat.capabilityElseNull('fileSystem'))
+      .toBeInstanceOf(FabricFileSystem);
+    expect(vat.capabilityElseNull('terminal')).toBeInstanceOf(FabricTerminal);
+    expect(vat.capabilityElseNull('exit')).toBeNull();
   });
 
   test('holds `args`, `argv`, and `env`, each only if given', () => {
@@ -158,6 +174,8 @@ describe('StandardImports.of()', () => {
     ${'a bad print sink'}        | ${{ stdout: {} }}
     ${'a bad byte source'}       | ${{ stdin: {} }}
     ${'a bad terminal facility'} | ${{ terminal: {} }}
+    ${'a bad vat facility'}      | ${{ vats: {} }}
+    ${'a bad debugger flag'}     | ${{ debugger: 1 }}
     ${'exit, which is no option'} | ${{ exit: true }}
     ${'a bad file opener'}       | ${{ fileSystem: {} }}
     ${'intrinsics not so'}       | ${{ intrinsics: {} }}
@@ -171,16 +189,107 @@ describe('StandardImports.of()', () => {
     expect(() => StandardImports.of(options)).toThrow(FlanArgError);
   });
 
-  test('serves any number of vats', () => {
+  test('serves any number of vats, each with its own built-in objects over the shared facilities', () => {
     const sources = StandardImports.of({ stdout: QUIET_SINK });
     const one     = new Vat(sources);
     const two     = new Vat(sources);
+    const out1    = /** @type {FabricOutputStream} */ (
+      one.capabilityElseNull('stdout'));
+    const out2    = /** @type {FabricOutputStream} */ (
+      two.capabilityElseNull('stdout'));
 
-    expect(one.capabilityElseNull('stdout'))
-      .toBe(capMember(sources, 'stdout'));
-    expect(two.capabilityElseNull('stdout'))
-      .toBe(capMember(sources, 'stdout'));
+    expect(out1).toBeInstanceOf(FabricOutputStream);
+    expect(out2).toBeInstanceOf(FabricOutputStream);
+    expect(out1).not.toBe(out2);
+    expect(out1.sink).toBe(QUIET_SINK);
+    expect(out2.sink).toBe(QUIET_SINK);
+    expect(out1.iota.sequence).toBe(0n);
+    expect(out2.iota.sequence).toBe(0n);
     expect(Object.isFrozen(sources)).toBe(true);
     expect(Object.isFrozen(StandardImports)).toBe(true);
+  });
+
+  test('vats made from one resolution share buffered reads and closed state on `stdin`', () => {
+    const bytes  = Utf8.encode('1+2 34');
+    let   at     = 0;
+    let   closes = 0;
+    const stdin  = {
+      read: (buffer) => {
+        const count = Math.min(buffer.length, bytes.length - at);
+
+        buffer.set(bytes.subarray(at, at + count));
+        at += count;
+        return count;
+      },
+      close: () => { closes++; }
+    };
+    const sources = StandardImports.of({ stdin });
+    const one     = new Vat(sources);
+    const two     = new Vat(sources);
+    const in1     = /** @type {FabricInputStream} */ (
+      one.capabilityElseNull('stdin'));
+    const in2     = /** @type {FabricInputStream} */ (
+      two.capabilityElseNull('stdin'));
+    const fval1   = /** @type {*} */ (FabricDataFormats.forNameElseNull('fval1'));
+
+    expect(in1).not.toBe(in2);
+
+    // Interleaved value and byte reads share buffered bytes and position.
+    expect(fval1._model_read(in1)).toStrictEqual(new FabricInt(1n));
+    expect(in2._model_readByte()).toStrictEqual(new FabricInt(43n));
+    expect(fval1._model_read(in1)).toStrictEqual(new FabricInt(2n));
+    expect(in2._model_readByte()).toStrictEqual(new FabricInt(32n));
+    expect(in1._model_readByte()).toStrictEqual(new FabricInt(51n));
+
+    // Closing one closes both, invoking the underlying `close()` once.
+    in1.close();
+    expect(in1.closed).toBe(true);
+    expect(in2.closed).toBe(true);
+    expect(closes).toBe(1);
+    expect(() => in2._model_readByte()).toThrow(FlanRuntimeError);
+    in2.close();
+    expect(closes).toBe(1);
+  });
+
+  test('vats made from one resolution share closed state on `stdout` and `stderr`', () => {
+    let outCloses = 0;
+    let errCloses = 0;
+    const makeSink = (onClose) => ({
+      printStr:   () => null,
+      printValue: () => null,
+      close:      onClose
+    });
+    const sources = StandardImports.of({
+      stdout: makeSink(() => { outCloses++; }),
+      stderr: makeSink(() => { errCloses++; })
+    });
+    const one  = new Vat(sources);
+    const two  = new Vat(sources);
+    const out1 = /** @type {FabricOutputStream} */ (
+      one.capabilityElseNull('stdout'));
+    const out2 = /** @type {FabricOutputStream} */ (
+      two.capabilityElseNull('stdout'));
+    const err1 = /** @type {FabricOutputStream} */ (
+      one.capabilityElseNull('stderr'));
+    const err2 = /** @type {FabricOutputStream} */ (
+      two.capabilityElseNull('stderr'));
+
+    out1.close();
+    expect(out1.closed).toBe(true);
+    expect(out2.closed).toBe(true);
+    expect(outCloses).toBe(1);
+    expect(() => out2._model_printStr(new FabricString('x')))
+      .toThrow(FlanRuntimeError);
+    out2.close();
+    expect(outCloses).toBe(1);
+
+    err2.close();
+    expect(err1.closed).toBe(true);
+    expect(err2.closed).toBe(true);
+    expect(errCloses).toBe(1);
+    expect(() => err1._model_printStr(new FabricString('x')))
+      .toThrow(FlanRuntimeError);
+    err1.close();
+    expect(errCloses).toBe(1);
   });
 });

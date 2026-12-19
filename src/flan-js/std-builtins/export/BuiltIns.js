@@ -9,286 +9,303 @@ import { FabricDebugger } from '#x/FabricDebugger';
 import { FabricDebuggerFormat } from '#x/FabricDebuggerFormat';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-
-/** @typedef {import('@this/std-core').FileOpener} FileOpener */
 /** @typedef {import('@this/std-core').ByteSource} ByteSource */
-/** @typedef {import('@this/data-model').FabricIota} FabricIota */
+/** @typedef {import('@this/std-core').FileOpener} FileOpener */
+/**
+ * @typedef {ReturnType<typeof FabricInputStream.makeState>} InputStreamState
+ */
+/**
+ * @typedef {ReturnType<typeof FabricOutputStream.makeState>} OutputStreamState
+ */
 /** @typedef {import('@this/std-core').PrintSink} PrintSink */
 /** @typedef {import('@this/std-core').TerminalFacility} TerminalFacility */
 /** @typedef {import('@this/std-core').VatFacility} VatFacility */
 
 /**
- * @typedef {{ stdout: ?PrintSink, stderr: ?PrintSink, stdin: ?ByteSource,
- * terminal: ?TerminalFacility, fileSystem: ?FileOpener,
- * vats: ?VatFacility, debugger: boolean }}
- * TypeFacilities What the objects are made from, by name: the print sinks
- * of the output streams, the byte source of the input stream, the file
- * opener of the file system, and the vat maker of `vats`, each `null` if
- * there is no such object; the facility the terminal object reaches the
- * controlling terminal through, `null` for none (there is a terminal object
- * either way); and whether there is a `debugger`.
+ * @typedef {{
+ *   stdout: ?OutputStreamState,
+ *   stderr: ?OutputStreamState,
+ *   stdin: ?InputStreamState,
+ *   fileSystem: ?FileOpener,
+ *   hasTerminal: boolean,
+ *   terminal: ?TerminalFacility,
+ *   vats: ?VatFacility,
+ *   debugger: boolean
+ * }} TypeFacilities What a vat's built-in grant objects are made from: the
+ * shared stream states of `stdout`, `stderr`, and `stdin`, the file opener of
+ * `fileSystem`, and the vat maker of `vats`, each `null` if there is no such
+ * object; whether the vat has a `terminal` (`hasTerminal`) and the facility it
+ * reaches the controlling terminal through (`null` for "no terminal"); and
+ * whether there is a `debugger`.
  */
 /**
- * @typedef {{ stdout?: ?PrintSink, stderr?: ?PrintSink, stdin?: ?ByteSource,
- * terminal?: ?TerminalFacility, debugger?: boolean }} TypeHostOptions What
- * {@link BuiltIns.makeHostObjects} is given, each optional.
+ * @typedef {{
+ *   stdout?: ?PrintSink,
+ *   stderr?: ?PrintSink,
+ *   stdin?: ?ByteSource,
+ *   fileSystem?: ?FileOpener,
+ *   terminal?: ?TerminalFacility,
+ *   vats?: ?VatFacility,
+ *   debugger?: boolean
+ * }} TypeFacilityOptions What {@link BuiltIns.facilitiesOf} is given, each
+ * optional.
  */
 /**
- * @typedef {{ name: string, sequence: bigint, ofVat: boolean, make:
- * (iotaFactory: ?IotaFactory, iota: FabricIota, facilities:
- * TypeFacilities) => ?BaseFabricValue }} TypeBuiltIn A built-in object: its
- * name, which is the name of its `iota` and the name a grant holds it under;
- * its `iota`'s sequence number; whether a vat makes it (it mints identities
- * from the vat's sequence) rather than its host; and a function that makes
- * it, with the `iota` which is its own, or yields `null` if there is none.
+ * @typedef {{
+ *   name: string,
+ *   present: (facilities: TypeFacilities) => boolean,
+ *   make: (iotaFactory: IotaFactory, facilities: TypeFacilities) =>
+ *     BaseFabricValue
+ * }} TypeBuiltIn A built-in grant object: its name (the name of its `iota`
+ * and its key in a vat's grant), whether the given facilities ask for it, and
+ * a function that constructs it, minting its `iota` (and any owned sub-object
+ * `iota`, such as `debugger.format`) from `iotaFactory`.
  */
 
 /**
- * The built-in objects, per the manual's runtime chapter, which a vat's
- * grant holds: the output streams `stdout` and `stderr`, the
- * input stream `stdin`, the file system `fileSystem` (`FabricFileSystem`),
- * the terminal object `terminal` (`FabricTerminal`), `vats`
- * (`FabricVats`), and the capability which shows objects' state,
- * `debugger` (`FabricDebugger`). (A vat's exit breaker, `exit`, is not one
- * of them: each vat makes its own, in its intrinsics.)
+ * The built-in grant objects, per the manual's runtime chapter: the output
+ * streams `stdout` and `stderr`, the input stream `stdin`, the file system
+ * `fileSystem` (`FabricFileSystem`), the terminal object `terminal`
+ * (`FabricTerminal`), `vats` (`FabricVats`), and the capability which shows
+ * objects' state, `debugger` (`FabricDebugger`, with its `format`). (A vat's
+ * exit breaker `exit` and its `intrinsics` are not in its grant: each vat
+ * makes them separately, right after these.)
  *
- * They are of two kinds. Most depend on no vat, and a host makes them
- * ({@link BuiltIns.makeHostObjects}) for the import resolution it hands a
- * vat (see `Vat`). Those which mint identities from a vat's own sequence
- * only the vat can make ({@link BuiltIns.makeVatObjects}): `fileSystem`,
- * whose opened streams get their `iota`s from the vat, which the vat makes
- * around the host's file opener, the host's capability to open files; and
- * `vats`. No name is bound in a program's global environment, which
- * is empty: a program imports what it uses.
- *
- * The `iota` of a built-in object has a negative sequence number, fixed per
- * object, as the convention among this project's implementations has it
- * (see "Built-in objects' sequence numbers" in
- * `docs/development/implementation-notes.md`): `-2` and `-3` for the
- * output streams, `-5` for `stdin` (`-4` is the intrinsics object's, each
- * vat's own; `-1`, once the function `iota`'s, is retired), then
- * `-14` for `fileSystem`, after the built-in classes' numbers, `-18` for
- * `terminal`, after the `Terminal` class's (`-15` is each vat's own exit
- * breaker's), `-69` for `vats`, and `-78` for `debugger`.
+ * A host describes the facilities it grants via {@link BuiltIns.facilitiesOf},
+ * which depends on no vat, and each `Vat` constructs its own built-in objects
+ * from those facilities via {@link BuiltIns.makeObjects}, minting ordinary
+ * non-negative `iota`s from its own `IotaFactory` in the deterministic order
+ * of {@link BuiltIns.NAMES} before any program, module, or desugaring runs.
+ * Capabilities a host does not grant are omitted and consume no sequence
+ * numbers.
  */
 export class BuiltIns {
+  // @defaultConstructor
+
   //
   // Static members
   //
 
   /**
-   * @type {ReadonlyArray<TypeBuiltIn>} The built-in objects, in the order of
-   * their sequence numbers, highest to lowest.
+   * @type {ReadonlyArray<TypeBuiltIn>} The built-in grant objects, in the
+   * deterministic order in which a vat mints their `iota`s.
    */
   static #TABLE = Object.freeze([
     Object.freeze({
-      name:     'stdout',
-      ofVat:    false,
-      sequence: -2n,
-      make: (/** @type {?IotaFactory} */ iotaFactory_unused,
-          /** @type {FabricIota} */ iota,
-          /** @type {TypeFacilities} */ facilities) => {
-        return (facilities.stdout === null)
-          ? null
-          : new FabricOutputStream(iota, facilities.stdout);
-      }
+      name:    'stdout',
+      present: (/** @type {TypeFacilities} */ f) => (f.stdout !== null),
+      make:    (/** @type {IotaFactory} */ iotas,
+          /** @type {TypeFacilities} */ f) =>
+        new FabricOutputStream(
+          iotas.makeIota('stdout'), /** @type {OutputStreamState} */ (f.stdout))
     }),
     Object.freeze({
-      name:     'stderr',
-      ofVat:    false,
-      sequence: -3n,
-      make: (/** @type {?IotaFactory} */ iotaFactory_unused,
-          /** @type {FabricIota} */ iota,
-          /** @type {TypeFacilities} */ facilities) => {
-        return (facilities.stderr === null)
-          ? null
-          : new FabricOutputStream(iota, facilities.stderr);
-      }
+      name:    'stderr',
+      present: (/** @type {TypeFacilities} */ f) => (f.stderr !== null),
+      make:    (/** @type {IotaFactory} */ iotas,
+          /** @type {TypeFacilities} */ f) =>
+        new FabricOutputStream(
+          iotas.makeIota('stderr'), /** @type {OutputStreamState} */ (f.stderr))
     }),
     Object.freeze({
-      name:     'stdin',
-      ofVat:    false,
-      sequence: -5n,
-      make: (/** @type {?IotaFactory} */ iotaFactory_unused,
-          /** @type {FabricIota} */ iota,
-          /** @type {TypeFacilities} */ facilities) => {
-        return (facilities.stdin === null)
-          ? null
-          : new FabricInputStream(iota, facilities.stdin);
-      }
+      name:    'stdin',
+      present: (/** @type {TypeFacilities} */ f) => (f.stdin !== null),
+      make:    (/** @type {IotaFactory} */ iotas,
+          /** @type {TypeFacilities} */ f) =>
+        new FabricInputStream(
+          iotas.makeIota('stdin'), /** @type {InputStreamState} */ (f.stdin))
     }),
-    // After the built-in classes' numbers (`-6` through `-13`), which
-    // followed `stdin`'s.
     Object.freeze({
-      name:     'fileSystem',
-      ofVat:    true,
-      sequence: -14n,
-      make: (/** @type {?IotaFactory} */ iotaFactory,
-          /** @type {FabricIota} */ iota,
-          /** @type {TypeFacilities} */ facilities) => {
-        return (facilities.fileSystem === null)
-          ? null
-          : new FabricFileSystem(iota,
-            /** @type {IotaFactory} */ (iotaFactory), facilities.fileSystem);
-      }
+      name:    'fileSystem',
+      present: (/** @type {TypeFacilities} */ f) => (f.fileSystem !== null),
+      make:    (/** @type {IotaFactory} */ iotas,
+          /** @type {TypeFacilities} */ f) =>
+        new FabricFileSystem(
+          iotas.makeIota('fileSystem'), iotas,
+          /** @type {FileOpener} */ (f.fileSystem))
     }),
-    // After `exit`'s number (`-15`, each vat's own exit breaker, in its
-    // intrinsics, not its grant; see `FabricBreaker.EXIT_SEQUENCE`), the emit
-    // function's (`-16`, made per run of a top-level
-    // program) and the `Terminal` class's (`-17`). Every vat has one: with
-    // no facility, it answers as "no terminal."
     Object.freeze({
-      name:     FabricTerminal.NAME,
-      ofVat:    false,
-      sequence: -18n,
-      make: (/** @type {?IotaFactory} */ iotaFactory_unused,
-          /** @type {FabricIota} */ iota,
-          /** @type {TypeFacilities} */ facilities) => {
-        return new FabricTerminal(iota, facilities.terminal);
-      }
+      name:    FabricTerminal.NAME,
+      present: (/** @type {TypeFacilities} */ f) => f.hasTerminal,
+      make:    (/** @type {IotaFactory} */ iotas,
+          /** @type {TypeFacilities} */ f) =>
+        new FabricTerminal(iotas.makeIota(FabricTerminal.NAME), f.terminal)
     }),
-    // After the built-in classes `Vat` (`-67`) and `Vats` (`-68`).
     Object.freeze({
-      name:     FabricVats.NAME,
-      ofVat:    true,
-      sequence: -69n,
-      make: (/** @type {?IotaFactory} */ iotaFactory,
-          /** @type {FabricIota} */ iota,
-          /** @type {TypeFacilities} */ facilities) => {
-        return (facilities.vats === null)
-          ? null
-          : new FabricVats(iota,
-            /** @type {IotaFactory} */ (iotaFactory), facilities.vats);
-      }
+      name:    FabricVats.NAME,
+      present: (/** @type {TypeFacilities} */ f) => (f.vats !== null),
+      make:    (/** @type {IotaFactory} */ iotas,
+          /** @type {TypeFacilities} */ f) =>
+        new FabricVats(
+          iotas.makeIota(FabricVats.NAME), iotas,
+          /** @type {VatFacility} */ (f.vats))
     }),
-    // After the built-in classes `Forwarder` (`-72`), `Message` (`-74`), and
-    // `Debugger` (`-76`), each with its metaclass.
     Object.freeze({
-      name:     FabricDebugger.NAME,
-      ofVat:    false,
-      sequence: FabricDebugger.SEQUENCE,
-      make: (/** @type {?IotaFactory} */ iotaFactory_unused,
-          /** @type {FabricIota} */ iota,
-          /** @type {TypeFacilities} */ facilities) => {
-        return facilities.debugger
-          ? new FabricDebugger(iota, IotaFactory.builtIn(
-            FabricDebuggerFormat.SEQUENCE, FabricDebuggerFormat.NAME))
-          : null;
-      }
+      name:    FabricDebugger.NAME,
+      present: (/** @type {TypeFacilities} */ f) => f.debugger,
+      make:    (/** @type {IotaFactory} */ iotas) =>
+        new FabricDebugger(
+          iotas.makeIota(FabricDebugger.NAME),
+          iotas.makeIota(FabricDebuggerFormat.NAME))
     })
   ]);
 
   /**
-   * @type {ReadonlyArray<string>} The names of the built-in objects, in the
-   * order of their sequence numbers, `-1` first, highest to lowest.
+   * @type {ReadonlyArray<string>} The names of the built-in grant objects, in
+   * the deterministic order in which a vat mints them.
    */
   static NAMES = Object.freeze(BuiltIns.#TABLE.map(({ name }) => name));
 
   /**
-   * @type {ReadonlyArray<bigint>} The fixed sequence numbers of the built-in
-   * objects, in the order of {@link BuiltIns.NAMES}.
+   * @type {TypeFacilities} Empty host facilities: no streams, no file system,
+   * no terminal, no `vats`, and no `debugger`.
    */
-  static SEQUENCES =
-    Object.freeze(BuiltIns.#TABLE.map(({ sequence }) => sequence));
+  static NO_FACILITIES = Object.freeze({
+    stdout:      null,
+    stderr:      null,
+    stdin:       null,
+    fileSystem:  null,
+    hasTerminal: false,
+    terminal:    null,
+    vats:        null,
+    debugger:    false
+  });
 
   /**
-   * @type {ReadonlyArray<string>} The names of the built-in objects a vat
-   * makes itself (they mint identities from its sequence), in the order of
-   * their sequence numbers.
-   */
-  static VAT_NAMES = Object.freeze(
-    BuiltIns.#TABLE.filter(({ ofVat }) => ofVat).map(({ name }) => name));
-
-  /**
-   * Makes the built-in objects a host makes, which depend on no vat: each
-   * under its name, in the order of {@link BuiltIns.NAMES}. A stream is
-   * made only if it is given its print sink or byte source; with none,
-   * there is no such stream, and its name is absent. The terminal object is
-   * always made.
+   * Validates and normalizes host facility options into an immutable
+   * {@link TypeFacilities} record.
    *
-   * @param {object} [options] What the host supplies: `stdout` and
-   *   `stderr`, each the print sink where what a program prints to the
-   *   stream of that name goes (see `FabricOutputStream`); `stdin`, the byte
-   *   source the stream of that name reads from (see `FabricInputStream`);
-   *   each `null` (the default) for none; `terminal`, the facility the
-   *   terminal object reaches the controlling terminal through (see
-   *   `FabricTerminal`), `null` (the default) for none, in which case the
-   *   terminal object answers as "no terminal"; and `debugger`, whether
-   *   there is a `debugger` (see `FabricDebugger`), `false` by default.
-   * @returns {Map<string, BaseFabricValue>} The objects, by name.
+   * @param {TypeFacilityOptions} [options] The host's facilities.
+   * @param {boolean} [hasTerminal] Whether the vat grants a `terminal` object
+   *   (`true` by default, answering as "no terminal" when `terminal` is
+   *   `null`).
+   * @returns {TypeFacilities} The validated facilities.
    */
-  static makeHostObjects(options = {}) {
+  static facilitiesOf(options = {}, hasTerminal = true) {
     if ((options === null) || (typeof options !== 'object')) {
       throw FlanArgError.mustBe('options', 'object');
+    } else if (typeof hasTerminal !== 'boolean') {
+      throw FlanArgError.mustBe('hasTerminal', 'boolean');
     }
 
     const {
-      stdout = null, stderr = null, stdin = null, terminal = null,
-      debugger: hasDebugger = false, ...rest
-    } = /** @type {TypeHostOptions} */ (options);
+      stdout = null, stderr = null, stdin = null, fileSystem = null,
+      terminal = null, vats = null, debugger: hasDebugger = false, ...rest
+    } = options;
     const unknown = Object.keys(rest);
 
     if (unknown.length !== 0) {
       throw FlanArgError.unknownOption('options', unknown[0]);
+    } else if ((stdout !== null) && !BuiltIns.#isPrintSink(stdout)) {
+      throw FlanArgError.mustBe('options.stdout', 'PrintSink|null');
+    } else if ((stderr !== null) && !BuiltIns.#isPrintSink(stderr)) {
+      throw FlanArgError.mustBe('options.stderr', 'PrintSink|null');
+    } else if ((stdin !== null) && (typeof stdin?.read !== 'function')) {
+      throw FlanArgError.mustBe('options.stdin', 'ByteSource|null');
+    } else if ((fileSystem !== null) && !BuiltIns.#isFileOpener(fileSystem)) {
+      throw FlanArgError.mustBe('options.fileSystem', 'FileOpener|null');
+    } else if ((terminal !== null) && !BuiltIns.#isTerminalFacility(terminal)) {
+      throw FlanArgError.mustBe('options.terminal', 'TerminalFacility|null');
+    } else if ((vats !== null) && (typeof vats?.make !== 'function')) {
+      throw FlanArgError.mustBe('options.vats', 'VatFacility|null');
     } else if (typeof hasDebugger !== 'boolean') {
       throw FlanArgError.mustBe('options.debugger', 'boolean');
     }
 
-    return BuiltIns.#make(false, null, Object.freeze({
-      stdout, stderr, stdin, terminal, fileSystem: null, vats: null,
-      debugger: hasDebugger
-    }));
+    return Object.freeze({
+      stdout:      (stdout === null)
+        ? null
+        : FabricOutputStream.makeState(stdout),
+      stderr:      (stderr === null)
+        ? null
+        : FabricOutputStream.makeState(stderr),
+      stdin:       (stdin === null)
+        ? null
+        : FabricInputStream.makeState(stdin),
+      fileSystem, hasTerminal, terminal, vats,
+      debugger:    hasDebugger
+    });
   }
 
   /**
-   * Makes the built-in objects a vat makes itself, which mint identities
-   * from its sequence: `fileSystem` if it is given a file opener, and
-   * `vats` if it is given a vat maker. Each is under its name, in the order
-   * of {@link BuiltIns.NAMES}.
+   * Makes a vat's built-in grant objects from the host's facilities, minting
+   * each object's `iota` from `iotaFactory` in the deterministic order of
+   * {@link BuiltIns.NAMES}. Absent facilities are omitted and take no `iota`.
    *
-   * @param {IotaFactory} iotaFactory The vat's maker of `iota`s, which the
-   *   file system for the streams it opens, and `vats` for the vats it makes,
-   *   make their `iota`s with.
-   * @param {?FileOpener} [fileOpener] The host's file opener, which the file
-   *   system opens files with (see `FabricFileSystem`), or `null` (the
-   *   default) for no file system.
-   * @param {?VatFacility} [vatMaker] The host's vat maker, which `vats` makes
-   *   vats with (see `FabricVats`), or `null` (the default) for no `vats`.
+   * @param {IotaFactory} iotaFactory The vat's maker of `iota`s.
+   * @param {TypeFacilities} facilities The validated host facilities.
    * @returns {Map<string, BaseFabricValue>} The objects, by name.
    */
-  static makeVatObjects(iotaFactory, fileOpener = null, vatMaker = null) {
-    return BuiltIns.#make(true, iotaFactory, Object.freeze({
-      stdout: null, stderr: null, stdin: null, terminal: null,
-      fileSystem: fileOpener, vats: vatMaker, debugger: false
-    }));
-  }
+  static makeObjects(iotaFactory, facilities) {
+    if (!(iotaFactory instanceof IotaFactory)) {
+      throw FlanArgError.mustBe('iotaFactory', 'IotaFactory');
+    }
 
-  /**
-   * Makes the built-in objects of one kind.
-   *
-   * @param {boolean} ofVat Whether to make those a vat makes.
-   * @param {?IotaFactory} iotaFactory The vat's maker of `iota`s, if
-   *   `ofVat`.
-   * @param {TypeFacilities} facilities What they are made from.
-   * @returns {Map<string, BaseFabricValue>} The objects, by name.
-   */
-  static #make(ofVat, iotaFactory, facilities) {
     const result = new Map();
 
-    for (const { name, sequence, ofVat: entryOfVat, make } of BuiltIns.#TABLE) {
-      if (entryOfVat !== ofVat) {
-        continue;
-      }
-
-      const value =
-        make(iotaFactory, IotaFactory.builtIn(sequence, name), facilities);
-
-      if (value !== null) {
-        result.set(name, value);
+    for (const { name, present, make } of BuiltIns.#TABLE) {
+      if (present(facilities)) {
+        result.set(name, make(iotaFactory, facilities));
       }
     }
 
     return result;
+  }
+
+  /**
+   * Gets the names of the built-in grant objects that {@link
+   * BuiltIns.makeObjects} will make for the given facilities, in the order of
+   * {@link BuiltIns.NAMES}.
+   *
+   * @param {TypeFacilities} facilities The host facilities.
+   * @returns {Array<string>} The names.
+   */
+  static namesOf(facilities) {
+    const names = [];
+
+    for (const { name, present } of BuiltIns.#TABLE) {
+      if (present(facilities)) {
+        names.push(name);
+      }
+    }
+
+    return names;
+  }
+
+  /**
+   * Checks whether a value satisfies the `FileOpener` shape.
+   *
+   * @param {*} value The value.
+   * @returns {boolean} Whether it does.
+   */
+  static #isFileOpener(value) {
+    return (typeof value === 'object')
+      && (typeof value.openSource === 'function')
+      && (typeof value.openOutput === 'function');
+  }
+
+  /**
+   * Checks whether a value satisfies the `PrintSink` shape.
+   *
+   * @param {*} value The value.
+   * @returns {boolean} Whether it does.
+   */
+  static #isPrintSink(value) {
+    return (typeof value === 'object')
+      && (typeof value.printStr === 'function')
+      && (typeof value.printValue === 'function');
+  }
+
+  /**
+   * Checks whether a value satisfies the `TerminalFacility` shape.
+   *
+   * @param {*} value The value.
+   * @returns {boolean} Whether it does.
+   */
+  static #isTerminalFacility(value) {
+    return (typeof value === 'object')
+      && (typeof value.isPresent === 'function')
+      && (typeof value.queryBackground === 'function');
   }
 
   static {

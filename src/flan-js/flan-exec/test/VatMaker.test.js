@@ -1,14 +1,16 @@
 import {
-  FabricArray, FabricBoolean, FabricInt, FabricMessage, FabricPickle,
-  FabricRecord, FabricString, FabricSymbol, IotaFactory
+  FabricArray, FabricBoolean, FabricFunction, FabricInt, FabricMessage,
+  FabricPickle, FabricRecord, FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat, VatMaker } from '@this/flan-exec';
 import { FlanParser, VatMains } from '@this/flan-parse';
-import { FabricDataFormats } from '@this/std-builtins';
 import {
-  FabricError, FabricForwarder, FabricInputStream, FabricOutputStream,
-  FabricVat, FabricVats
+  BuiltIns, FabricDataFormats, FabricDebugger, FabricDebuggerFormat
+} from '@this/std-builtins';
+import {
+  FabricError, FabricFileSystem, FabricForwarder, FabricInputStream,
+  FabricIntrinsics, FabricOutputStream, FabricTerminal, FabricVat, FabricVats
 } from '@this/std-core';
 import { Utf8 } from '@this/util';
 
@@ -518,6 +520,178 @@ describe('VatMaker', () => {
     expect(remade.iota.sequence >= 0n).toBe(true);
     expect(remade.iota.sequence).not.toBe(outB.iota.sequence);
     expect(VatSides.cross(remade, sideB, sideA)).toBe(outA);
+  });
+
+  test('remakes every built-in capability kind with a fresh `0+` `iota` and returns the original back home', () => {
+    const quiet  = { printStr: () => null, printValue: () => null };
+    const opener = {
+      openSource: () => { throw new Error('unused'); },
+      openOutput: () => { throw new Error('unused'); }
+    };
+    const vatA   = new Vat(StandardImports.of({
+      stdout: quiet, stderr: quiet, stdin: { read: () => 0 },
+      fileSystem: opener, vats: VatMaker.STANDARD, debugger: true
+    }));
+    const vatB   = new Vat(ImportSources.CORE);
+    const vatC   = new Vat(ImportSources.CORE);
+    const sideA  = VatSides.of(
+      /** @type {IotaFactory} */ (vatA.globalEnvironment.iotaFactory));
+    const sideB  = VatSides.of(
+      /** @type {IotaFactory} */ (vatB.globalEnvironment.iotaFactory));
+    const sideC  = VatSides.of(
+      /** @type {IotaFactory} */ (vatC.globalEnvironment.iotaFactory));
+
+    /** @type {Array<[string, Function]>} */
+    const expectedClasses = [
+      ['stdout', FabricOutputStream],
+      ['stderr', FabricOutputStream],
+      ['stdin', FabricInputStream],
+      ['fileSystem', FabricFileSystem],
+      ['terminal', FabricTerminal],
+      ['vats', FabricVats],
+      ['debugger', FabricDebugger]
+    ];
+
+    for (const [name, cls] of expectedClasses) {
+      const orig   = /** @type {*} */ (vatA.capabilityElseNull(name));
+      const remade = /** @type {*} */ (VatSides.cross(orig, sideA, sideB));
+
+      expect(remade).toBeInstanceOf(cls);
+      expect(remade).not.toBe(orig);
+      expect(remade.iota.sequence >= 0n).toBe(true);
+      expect(remade.iota.name).toBe(name);
+      expect(VatSides.cross(remade, sideB, sideA)).toBe(orig);
+    }
+
+    // `debugger.format` accessed off a remade `debugger` returns the original
+    // `debugger.format` and forwards cleanly to a third vat.
+    const dbgA = /** @type {FabricDebugger} */ (
+      vatA.capabilityElseNull('debugger'));
+    const dbgB = /** @type {FabricDebugger} */ (
+      VatSides.cross(dbgA, sideA, sideB));
+    const fmtC = /** @type {FabricDebuggerFormat} */ (
+      VatSides.cross(dbgB.format, sideB, sideC));
+
+    expect(dbgB.format).toBeInstanceOf(FabricDebuggerFormat);
+    expect(dbgB.format.iota.sequence >= 0n).toBe(true);
+    expect(VatSides.cross(dbgB.format, sideB, sideA)).toBe(dbgA.format);
+    expect(fmtC).toBeInstanceOf(FabricDebuggerFormat);
+    expect(VatSides.cross(fmtC, sideC, sideA)).toBe(dbgA.format);
+    expect(VatSides.cross(fmtC, sideC, sideB)).toBe(dbgB.format);
+
+    // Crossing `debugger.format` alone also remakes its `debugger` and returns
+    // the original back home.
+    const sideD = VatSides.of(new IotaFactory());
+    const fmtD  = /** @type {FabricDebuggerFormat} */ (
+      VatSides.cross(dbgA.format, sideA, sideD));
+
+    expect(fmtD).toBeInstanceOf(FabricDebuggerFormat);
+    expect(fmtD.iota.sequence >= 0n).toBe(true);
+    expect(VatSides.cross(fmtD, sideD, sideA)).toBe(dbgA.format);
+
+    // Per-vat `intrinsics` and `exit` cross as forwarders; shared
+    // `core:intrinsics` crosses as itself.
+    const fwdIntrinsics = /** @type {FabricForwarder} */ (
+      VatSides.cross(vatA.intrinsics, sideA, sideB));
+    const fwdExit = /** @type {FabricForwarder} */ (
+      VatSides.cross(/** @type {*} */ (vatA.intrinsics.vatExit), sideA, sideB));
+
+    expect(fwdIntrinsics).toBeInstanceOf(FabricForwarder);
+    expect(fwdIntrinsics.iota.sequence >= 0n).toBe(true);
+    expect(VatSides.cross(fwdIntrinsics, sideB, sideA)).toBe(vatA.intrinsics);
+    expect(fwdExit).toBeInstanceOf(FabricForwarder);
+    expect(fwdExit.iota.sequence >= 0n).toBe(true);
+    expect(VatSides.cross(fwdExit, sideB, sideA)).toBe(vatA.intrinsics.vatExit);
+    expect(VatSides.cross(FabricIntrinsics.STANDARD, sideA, sideB))
+      .toBe(FabricIntrinsics.STANDARD);
+  });
+
+  test('resolves `fileSystem` and `vats` to the receiving vat\'s own over the same facility, and remakes them over a different one', () => {
+    const makeOpener = () => ({
+      openSource: () => { throw new Error('unused'); },
+      openOutput: () => { throw new Error('unused'); }
+    });
+    const makeVatFacility = () => ({
+      make: (/** @type {*} */ p, /** @type {*} */ i) =>
+        VatMaker.STANDARD.make(p, i)
+    });
+    const opener1 = makeOpener();
+    const opener2 = makeOpener();
+    const maker1  = makeVatFacility();
+    const maker2  = makeVatFacility();
+    const vatA    = new Vat(StandardImports.of(
+      { fileSystem: opener1, vats: maker1 }));
+    const vatB    = new Vat(StandardImports.of(
+      { fileSystem: opener1, vats: maker1 }));
+    const vatC    = new Vat(StandardImports.of(
+      { fileSystem: opener2, vats: maker2 }));
+    const vatD    = new Vat(ImportSources.CORE);
+    const sideOf  = (/** @type {Vat} */ vat) => VatSides.of(
+      /** @type {IotaFactory} */ (vat.globalEnvironment.iotaFactory));
+    const [sideA, sideB, sideC, sideD] = [vatA, vatB, vatC, vatD].map(sideOf);
+    const fsA   = /** @type {FabricFileSystem} */ (
+      vatA.capabilityElseNull('fileSystem'));
+    const fsB   = /** @type {FabricFileSystem} */ (
+      vatB.capabilityElseNull('fileSystem'));
+    const fsC   = /** @type {FabricFileSystem} */ (
+      vatC.capabilityElseNull('fileSystem'));
+    const vatsA = /** @type {FabricVats} */ (vatA.capabilityElseNull('vats'));
+    const vatsB = /** @type {FabricVats} */ (vatB.capabilityElseNull('vats'));
+    const vatsC = /** @type {FabricVats} */ (vatC.capabilityElseNull('vats'));
+
+    // Same host facility: resolves to B's own and back to A's own, without
+    // tagging B's own as remade from A.
+    expect(VatSides.cross(fsA, sideA, sideB)).toBe(fsB);
+    expect(VatSides.cross(vatsA, sideA, sideB)).toBe(vatsB);
+    expect(VatSides.cross(fsB, sideB, sideA)).toBe(fsA);
+    expect(VatSides.cross(vatsB, sideB, sideA)).toBe(vatsA);
+
+    const fsD   = /** @type {FabricFileSystem} */ (
+      VatSides.cross(fsB, sideB, sideD));
+    const vatsD = /** @type {FabricVats} */ (
+      VatSides.cross(vatsB, sideB, sideD));
+
+    expect(VatSides.cross(fsD, sideD, sideB)).toBe(fsB);
+    expect(VatSides.cross(vatsD, sideD, sideB)).toBe(vatsB);
+
+    // Different host facility: remakes over A's facility with a fresh `0+`
+    // `iota`, distinct from C's own, and returns A's original back home.
+    const fsInC   = /** @type {FabricFileSystem} */ (
+      VatSides.cross(fsA, sideA, sideC));
+    const vatsInC = /** @type {FabricVats} */ (
+      VatSides.cross(vatsA, sideA, sideC));
+
+    expect(fsInC).toBeInstanceOf(FabricFileSystem);
+    expect(fsInC).not.toBe(fsA);
+    expect(fsInC).not.toBe(fsC);
+    expect(fsInC.opener).toBe(opener1);
+    expect(fsInC.iota.sequence >= 0n).toBe(true);
+    expect(VatSides.cross(fsInC, sideC, sideA)).toBe(fsA);
+
+    expect(vatsInC).toBeInstanceOf(FabricVats);
+    expect(vatsInC).not.toBe(vatsA);
+    expect(vatsInC).not.toBe(vatsC);
+    expect(vatsInC.maker).toBe(maker1);
+    expect(vatsInC.iota.sequence >= 0n).toBe(true);
+    expect(VatSides.cross(vatsInC, sideC, sideA)).toBe(vatsA);
+  });
+
+  test('crosses user objects named like built-ins as forwarders rather than capabilities', () => {
+    const sideA = VatSides.of(new IotaFactory());
+    const sideB = VatSides.of(new IotaFactory());
+    const names = [...BuiltIns.NAMES, 'debuggerFormat', 'exit', 'intrinsics'];
+
+    for (const name of names) {
+      const fake = new FabricFunction(sideA.iotaFactory.makeIota(name), 0,
+        () => new FabricInt(1n));
+      const crossed = /** @type {FabricForwarder} */ (
+        VatSides.cross(fake, sideA, sideB));
+
+      expect(crossed).toBeInstanceOf(FabricForwarder);
+      expect(crossed.iota.name).toBe(name);
+      expect(crossed.iota.sequence >= 0n).toBe(true);
+      expect(VatSides.cross(crossed, sideB, sideA)).toBe(fake);
+    }
   });
 
   test('ends the vat on an error which ends the run', () => {

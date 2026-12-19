@@ -1,12 +1,13 @@
 import { FabricRecord } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 import { Import } from '@this/flan-ast';
-import { CoreSources } from '@this/std-builtins';
+import { BuiltIns, CoreSources } from '@this/std-builtins';
 import { FabricIntrinsics } from '@this/std-core';
 
 import { SYS_FLAN_SOURCES } from '#generated/sys-sources';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/std-builtins').TypeFacilities} TypeFacilities */
 /** @typedef {import('@this/std-core').FileOpener} FileOpener */
 /**
  * @typedef {{ getElseNull: (key: string) => ?BaseFabricValue }} SourceRecord
@@ -27,8 +28,7 @@ import { SYS_FLAN_SOURCES } from '#generated/sys-sources';
  * @typedef {{
  *   records: ReadonlyMap<string, FabricRecord>,
  *   intrinsics: FabricIntrinsics,
- *   fileOpener: ?FileOpener,
- *   vatMaker: ?VatFacility,
+ *   facilities: TypeFacilities,
  *   coreModules: ?ModuleSet,
  *   sysModules: ?ModuleSet,
  *   system: boolean,
@@ -60,13 +60,13 @@ import { SYS_FLAN_SOURCES } from '#generated/sys-sources';
  * no user program imports them.
  *
  * A resolution depends on no vat: it is what a host hands a vat (see
- * `Vat`), with the host's grant ({@link #grant}), which is no source: the
- * vat adds to it what only the vat can make, the members which mint
- * identities from its own sequence. For those whose identities come from a
- * capability of the host's, a resolution also carries the host's facility,
- * which the vat wraps: the
- * file opener ({@link #fileOpener}) the vat's `fileSystem` opens files
- * with, and the vat maker ({@link #vatMaker}) its `vats` makes vats with.
+ * `Vat`), carrying the host's facilities ({@link #facilities}, such as the
+ * print sinks of `stdout` and `stderr`, the byte source of `stdin`, the file
+ * opener of `fileSystem`, the terminal facility, the vat maker of `vats`, and
+ * whether `debugger` is granted) and any data or mock entries in
+ * {@link #grant} (`args`, `argv`, `env`, or custom entries). Each vat makes
+ * its own built-in capability objects from those facilities, taking ordinary
+ * `iota`s from its own `IotaFactory`.
  *
  * {@link ImportSources.CORE} is the resolution of the built-in `core:`
  * sources alone, with the standard intrinsics, which a host hands a vat it
@@ -86,11 +86,11 @@ export class ImportSources {
   /** @type {FabricIntrinsics} The intrinsics. */
   #intrinsics;
 
-  /** @type {?FileOpener} The host's file opener, or `null` for none. */
-  #fileOpener;
-
-  /** @type {?VatFacility} The host's vat maker, or `null` for none. */
-  #vatMaker;
+  /**
+   * @type {TypeFacilities} The host's facilities, which each vat makes its
+   * built-in grant objects from.
+   */
+  #facilities;
 
   /**
    * @type {?ModuleSet} The `core:` modules, as the vat this resolution is
@@ -126,8 +126,7 @@ export class ImportSources {
   constructor(fields) {
     this.#records     = fields.records;
     this.#intrinsics  = fields.intrinsics;
-    this.#fileOpener  = fields.fileOpener;
-    this.#vatMaker    = fields.vatMaker;
+    this.#facilities  = fields.facilities;
     this.#coreModules = fields.coreModules;
     this.#sysModules  = fields.sysModules;
     this.#system      = fields.system;
@@ -162,12 +161,20 @@ export class ImportSources {
   }
 
   /**
+   * @returns {TypeFacilities} Internal: for `Vat` only. The host's
+   * facilities, which each vat makes its built-in grant objects from.
+   */
+  get facilities() {
+    return this.#facilities;
+  }
+
+  /**
    * @returns {?FileOpener} The host's file opener, which the `fileSystem` a
    * vat makes from this resolution opens files with, or `null` if the host
    * gives none (and so a vat has no `fileSystem`).
    */
   get fileOpener() {
-    return this.#fileOpener;
+    return this.#facilities.fileSystem;
   }
 
   /**
@@ -176,7 +183,7 @@ export class ImportSources {
    * (and so a vat has no `vats`).
    */
   get vatMaker() {
-    return this.#vatMaker;
+    return this.#facilities.vats;
   }
 
   /**
@@ -252,6 +259,18 @@ export class ImportSources {
   }
 
   /**
+   * Internal: for `StandardImports` only. Makes a resolution like this one,
+   * with the given validated host facilities.
+   *
+   * @param {TypeFacilities} facilities The validated host facilities (see
+   *   `BuiltIns.facilitiesOf()`).
+   * @returns {ImportSources} The new resolution.
+   */
+  withFacilities(facilities) {
+    return this.#with({ facilities });
+  }
+
+  /**
    * Makes a resolution like this one, with the given file opener: the
    * host's capability to open files, which the `fileSystem` of a vat made
    * from the resolution wraps (the vat giving the streams it opens their
@@ -268,7 +287,9 @@ export class ImportSources {
       throw FlanArgError.mustBe('fileOpener', 'FileOpener|null');
     }
 
-    return this.#with({ fileOpener });
+    return this.#with({
+      facilities: Object.freeze({ ...this.#facilities, fileSystem: fileOpener })
+    });
   }
 
   /**
@@ -284,7 +305,9 @@ export class ImportSources {
       throw FlanArgError.mustBe('vatMaker', 'VatFacility|null');
     }
 
-    return this.#with({ vatMaker });
+    return this.#with({
+      facilities: Object.freeze({ ...this.#facilities, vats: vatMaker })
+    });
   }
 
   /**
@@ -367,8 +390,7 @@ export class ImportSources {
     return new ImportSources({
       records:     this.#records,
       intrinsics:  this.#intrinsics,
-      fileOpener:  this.#fileOpener,
-      vatMaker:    this.#vatMaker,
+      facilities:  this.#facilities,
       coreModules: this.#coreModules,
       sysModules:  this.#sysModules,
       system:      this.#system,
@@ -398,8 +420,7 @@ export class ImportSources {
   static CORE = new ImportSources({
     records:     new Map(),
     intrinsics:  FabricIntrinsics.STANDARD,
-    fileOpener:  null,
-    vatMaker:    null,
+    facilities:  BuiltIns.NO_FACILITIES,
     coreModules: null,
     sysModules:  null,
     system:      false,
