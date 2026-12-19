@@ -264,32 +264,58 @@ to earlier `let` variables, opened files, created child vats, and I/O that ran
 before the error remain, while the failing entry's new top-level declarations
 and imports are not committed.
 
-Before each entry runs, the session takes a checkpoint. On a vat-ending crash
-(a limit error that bypasses `try`, or an engine failure such as stack
-overflow) or a `Ctrl-C` interrupt during evaluation, the session rolls back to
-that checkpoint rather than abandoning the vat, and writes
-`Note: Checkpoint restored from before this entry.` to `stderr`: every mutated
-`let` variable (top-level, captured, guarded, instance, and static) is restored
-to its pre-entry value, files opened and child vats created by the entry are
-closed and ended (earlier ones stay open), and the entry's new declarations and
-imports are discarded. Neither an ordinary runtime error nor `Ctrl-C` while
-printing a completed result (`Interrupted while printing.`) restores a
-checkpoint or prints that note. What cannot be undone stays as the entry left
-it: output already written to streams or files, input already read from
-streams, changes to files' contents, state changes inside child vats created by
-earlier entries, stream positions, and marks placed or released on earlier
-streams (marks placed on an earlier stream during an interrupted entry stay
-live on that stream). Any `RewindableInputStream` or `FormatReader` whose read
-was in progress when the entry stopped is closed so later reads fail with
-[`StreamReadStopped`](../flan/errors.md#streamreadstopped) rather than returning
-a wrong value; streams not being read stay untouched (marks included), and plain
-streams such as `stdin` stay open so a new wrapper over `stdin` works.
+Before each entry runs, the session takes a checkpoint. If an error which [ends
+the run](../flan/errors.md#errors-which-end-the-run) or an engine failure (such
+as a stack overflow) stops the entry, or `Ctrl-C` interrupts its evaluation, the
+session restores the checkpoint and writes
+`Note: Checkpoint restored from before this entry.` to `stderr`. An ordinary
+runtime error does not restore it, nor does `Ctrl-C` while a result is being
+printed (`Interrupted while printing.`). [Checkpoints](#checkpoints) covers what
+is restored, and what is not.
 
 Leaving the session via `Ctrl-D`, double `Ctrl-C`, or `/exit` closes open
 files, ends child vats, restores terminal modes, and exits with status 0.
 Calling <code>intrinsics.exit.break(<i>status</i>)</code> does the same and
 exits with _status_. Terminal modes are also restored on `SIGTERM`, `SIGHUP`,
 and unexpected crashes.
+
+### Checkpoints
+
+**A restored checkpoint is a convenience, not a guarantee.** Anywhere else in
+Flan, an error which ends the run ends its vat, because nothing after such an
+error can be relied on: "death before confusion". An interactive session departs
+from that. It restores what it can, and goes on **in the same vat**, whose state
+may then not be what any program could have brought it to. When it matters that
+the state is sound, start a new session.
+
+Restored to what it was before the entry:
+
+* The session's names: those which the entry declared or imported are gone.
+* Every `let` variable which the entry assigned, with or without a guard: at the
+  top level, captured by a function, or of an object or a class.
+
+Closed or ended, if the entry opened or made it:
+
+* Files, and child vats.
+
+Closed, because a read of it was in progress when the entry stopped:
+
+* A `RewindableInputStream` or a `FormatReader`. A later read of it is the error
+  [`StreamReadStopped`](../flan/errors.md#streamreadstopped). Plain streams,
+  `stdin` among them, stay open, so a new one can be made over the same input.
+
+Left as the entry left it:
+
+* What was written to `stdout`, `stderr`, or a file.
+* What was read: the position of a stream, and the marks on it.
+* The state of a child vat made by an earlier entry.
+* The vat's count of the `iota`s it has made, which the numbers in a printed
+  object (`#P(12)`) come from.
+
+No checkpoint is restored if the code which fails is a function of the
+session's that another vat called. That ends the other vat, and the entry gets a
+[`VatEnded`](../runtime/vats.md#errors) error, which is an ordinary one. What
+the function had assigned stays assigned.
 
 ### Departures from a Flan program
 
@@ -334,12 +360,10 @@ these explicit departures:
   runtime errors return to the prompt without ending the session; assignments
   and other side effects that ran before an ordinary runtime error remain,
   while the entry's new top-level declarations and imports are not committed.
-* **Checkpoints on crashes and `Ctrl-C`**: Vat-ending errors (limit errors that
-  bypass `try`, engine failures such as stack overflow) and `Ctrl-C` interrupts
-  restore the session to its pre-entry checkpoint instead of ending the process
-  (reverting mutated `let` variables and closing files and ending child vats
-  created by the entry; external I/O, files' contents, and earlier child vats'
-  state cannot be undone).
+* **Going on after a failure which ends the run**: An error which ends the run,
+  an engine failure, or `Ctrl-C` neither ends the vat nor exits. The session
+  goes on in the same vat from a [checkpoint](#checkpoints), which restores its
+  variables but not everything.
 * **Automatic value printing, unbuffered output, empty `args`, no AST input,
   and slash commands**: Each non-`void` entry value is printed automatically
   (as with `--eval`); `stdout` writes flush immediately rather than in batches;
