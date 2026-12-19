@@ -29,8 +29,8 @@ Contents:
 * [Nested update](./nested-update.md)
 * [Destructuring and `match`](./destructuring-and-match.md)
 * [Deterministic per-vat metering](./per-vat-metering.md)
-* [Capability attenuation, revocation, and
-  record/replay](./capability-attenuation.md)
+* [Capability attenuation and revocation](./capability-attenuation.md)
+* [Replaying a vat](./replaying-a-vat.md)
 * [Guards beyond bare argument, result, and declaration
   names](./guards-beyond-bare-names.md)
 * [An embedding API](./embedding-api.md)
