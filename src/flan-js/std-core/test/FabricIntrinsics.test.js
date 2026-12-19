@@ -208,6 +208,10 @@ describe('FabricIntrinsics', () => {
     const own     = derived.forVat(factory, FabricBreaker.makeExit(
       factory.makeIota(FabricBreaker.EXIT_NAME)));
 
+    expect(derived.iota.sequence).toBeLessThan(0n);
+    expect(derived.iota.sequence)
+      .not.toBe(FabricIntrinsics.STANDARD.iota.sequence);
+    expect(derived.iota.name).toBe('intrinsics');
     expect(own).toBeInstanceOf(derived.constructor);
     expect(own.isStandard).toBe(false);
     expect(own['_model_infix +'](new FabricInt(1n), new FabricInt(2n)))

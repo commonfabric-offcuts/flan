@@ -132,7 +132,7 @@ export class FabricTerminal extends FabricObject {
   static CLASS_NAME = 'Terminal';
 
   /** @type {FabricClass} The class of these objects, `Terminal`. */
-  static CLASS = FabricClass.define('Terminal', -17n);
+  static CLASS = FabricClass.define('Terminal');
 
   /** @type {string} The name the terminal object is bound under. */
   static NAME = 'terminal';
