@@ -105,14 +105,9 @@ export class ByteTally {
     const tally = LineTally.startingAt(this.origin);
 
     tally.add(text);
-
-    const line    = tally.line;
-    const column  = tally.column;
-    const afterCR = tally.afterCR;
-
-    this.#line    = line;
-    this.#column  = column;
-    this.#afterCR = afterCR;
+    this.#line    = tally.line;
+    this.#column  = tally.column;
+    this.#afterCR = tally.afterCR;
   }
 
   /**

@@ -23,13 +23,6 @@ import { StreamProtocol } from '#p/StreamProtocol';
  */
 
 /**
- * @typedef {{ marks: Array<PublicMark>, releasedFirst: boolean }} PublicPending
- * Tracking state passed by `FabricFormatReader` into {@link #readNextPublic}
- * so that if `Ctrl-C` skips `finally`, the next `.read()` can rewind and
- * release the leaked mark (when no prefix chunk was permanently consumed) or
- * release remaining marks and close the stream (when interrupted mid-value).
- */
-/**
  * Value-series reading over `RewindableInputStream` and `Forwarder` streams:
  * rolling-mark public-method reading ({@link #readNextPublic}) and the
  * zero-copy same-vat fast-path chunk generator ({@link #textChunksFast}) used
@@ -79,10 +72,9 @@ export class ValueStreamReader {
    *
    * @param {FabricRewindableInputStream|FabricForwarder} stream The stream.
    * @param {StreamParser} parser The format's parser.
-   * @param {?PublicPending} [pending] Optional interruption-recovery tracker.
    * @returns {?BaseFabricValue} The value, or `null` (`void`) at EOF.
    */
-  static readNextPublic(stream, parser, pending = null) {
+  static readNextPublic(stream, parser) {
     const path   = stream.name;
     const origin = StreamProtocol.getLocation(stream);
 
@@ -94,22 +86,9 @@ export class ValueStreamReader {
     const chunks = [];
 
     /** @type {?{ mark: PublicMark, bytes: Uint8Array }} */
-    let pendingFirst  = null;
-    let reader        = null;
-    let failed        = false;
-    let releasedFirst = false;
-
-    const trackMark = (/** @type {PublicMark} */ m) => {
-      if (pending !== null) {
-        pending.marks.push(m);
-      }
-    };
-
-    const untrackFirstMark = () => {
-      if ((pending !== null) && (pending.marks.length !== 0)) {
-        pending.marks.shift();
-      }
-    };
+    let pendingFirst = null;
+    let reader       = null;
+    let failed       = false;
 
     const releaseBeforeFloor = (/** @type {number} */ floor) => {
       let drop = 0;
@@ -128,14 +107,7 @@ export class ValueStreamReader {
           break;
         }
 
-        releasedFirst = true;
-
-        if (pending !== null) {
-          pending.releasedFirst = true;
-        }
-
         c.mark.release();
-        untrackFirstMark();
         drop++;
       }
 
@@ -170,10 +142,6 @@ export class ValueStreamReader {
       }
 
       chunks.length = 0;
-
-      if (pending !== null) {
-        pending.marks.length = 0;
-      }
     };
 
     /**
@@ -184,7 +152,7 @@ export class ValueStreamReader {
     function* textChunks() {
       const decoder = new Utf8Decoder(path);
       const tally   = LineTally.startingAt(origin);
-      let   pendingBytes = StreamProtocol.EMPTY_BYTES;
+      let   pending = StreamProtocol.EMPTY_BYTES;
       let   rawAt   = 0;
       let   chars   = 0;
       let   piece   = StreamProtocol.FIRST_PIECE_SIZE;
@@ -203,7 +171,6 @@ export class ValueStreamReader {
           pendingFirst = null;
         } else {
           mark = StreamProtocol.mark(stream);
-          trackMark(mark);
 
           try {
             bytes = StreamProtocol.readSome(stream, piece);
@@ -214,20 +181,12 @@ export class ValueStreamReader {
               // Preserve the original read error.
             }
 
-            if (pending !== null) {
-              pending.marks.pop();
-            }
-
             throw e;
           }
         }
 
         if (bytes === null) {
           mark.release();
-
-          if (pending !== null) {
-            pending.marks.pop();
-          }
 
           try {
             decoder.finish();
@@ -252,9 +211,9 @@ export class ValueStreamReader {
         piece = Math.min(piece * 2, StreamProtocol.BLOCK_SIZE);
 
         const decoded = StreamProtocol.decodeWithPending(
-          decoder, pendingBytes, bytes, byteStart, rawEnd);
+          decoder, pending, bytes, byteStart, rawEnd);
 
-        pendingBytes = decoded.pending;
+        pending = decoded.pending;
 
         const entry = {
           mark,
@@ -285,10 +244,7 @@ export class ValueStreamReader {
 
     try {
       const firstMark = StreamProtocol.mark(stream);
-
-      trackMark(firstMark);
-
-      let firstBytes;
+      let   firstBytes;
 
       try {
         firstBytes = StreamProtocol.readSome(
@@ -300,13 +256,11 @@ export class ValueStreamReader {
           // Preserve the original read error.
         }
 
-        untrackFirstMark();
         throw e;
       }
 
       if (firstBytes === null) {
         firstMark.release();
-        untrackFirstMark();
 
         return null;
       }
@@ -350,19 +304,6 @@ export class ValueStreamReader {
       return value;
     } catch (e) {
       failed = true;
-
-      if (!StreamProtocol.isOrdinaryError(e) && !releasedFirst) {
-        const startMark = pendingFirst?.mark ?? chunks[0]?.mark ?? null;
-
-        if (startMark !== null) {
-          try {
-            startMark.rewind();
-          } catch {
-            // Preserve the original failure.
-          }
-        }
-      }
-
       throw e;
     } finally {
       releaseRemaining();
@@ -376,11 +317,9 @@ export class ValueStreamReader {
    * @param {RewindableState} state The state.
    * @param {FastSeries} series The active series.
    * @param {?string} path Stream name for errors, or `null`.
-   * @param {?(() => void)} [onMidItem] Optional hook invoked just before prefix
-   *   chunks of a large value are permanently consumed mid-value.
    * @yields {string} Non-empty decoded text chunks.
    */
-  static *textChunksFast(state, series, path, onMidItem = null) {
+  static *textChunksFast(state, series, path) {
     const decoder = new Utf8Decoder(path);
     let   pending = StreamProtocol.EMPTY_BYTES;
     let   chars   = 0;
@@ -389,7 +328,7 @@ export class ValueStreamReader {
     for (;;) {
       if (series.chunks.length !== 0) {
         ValueStreamReader.#releaseSeriesChunks(
-          state, series, series.reader.rewindFloor, onMidItem);
+          state, series, series.reader.rewindFloor);
       }
 
       const at   = series.fed - series.bytes;
@@ -482,9 +421,8 @@ export class ValueStreamReader {
    * @param {RewindableState} state The state.
    * @param {FastSeries} series The series.
    * @param {number} floor Parser's `rewindFloor`, in UTF-16 code units.
-   * @param {?(() => void)} onMidItem Optional hook called before consuming.
    */
-  static #releaseSeriesChunks(state, series, floor, onMidItem) {
+  static #releaseSeriesChunks(state, series, floor) {
     const chunks = series.chunks;
     let   last   = -1;
 
@@ -504,7 +442,6 @@ export class ValueStreamReader {
       if (delta > 0) {
         const text = (chunk.byteStart === series.bytes) ? chunk.text : null;
 
-        onMidItem?.();
         state.consume(delta, text);
         series.bytes = chunk.byteEnd;
       }

@@ -1,4 +1,4 @@
-import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
+import { FlanRuntimeError } from '@this/error';
 import { FabricRewindableInputStream } from '@this/std-core';
 import { StringUtil } from '@this/util';
 
@@ -7,14 +7,6 @@ import { TextCollector } from '#p/TextCollector';
 
 /** @typedef {import('@this/std-core').FabricForwarder} FabricForwarder */
 /** @typedef {import('#p/StreamProtocol').PublicMark} PublicMark */
-/**
- * @typedef {{ mark: ?PublicMark, consumedPrior: boolean }} TerminatedPending
- * Interruption-recovery tracker for {@link TerminatedStringReader.readPublic}.
- */
-/**
- * @typedef {{ aborted: boolean, abortedRev: number }} AbortFlag
- * Shared mutable abort state updated only on the multi-chunk fast path.
- */
 
 /**
  * Terminated-string reading (`@newlineTerminated` and `@nullTerminated`) over
@@ -34,18 +26,14 @@ export class TerminatedStringReader {
    * @param {FabricRewindableInputStream|FabricForwarder} stream The stream.
    * @param {boolean} newline Whether breaks are newlines (`\n`, `\r`, `\r\n`)
    *   rather than null (`0x00`).
-   * @param {?AbortFlag} [abortFlag] Optional abort state updated only when a
-   *   multi-chunk fast-path read consumes prefix bytes mid-line.
-   * @param {?TerminatedPending} [pending] Optional interruption-recovery
-   *   tracker for the public path.
    * @returns {?string} The string, or `null` (`void`) at EOF.
    */
-  static read(stream, newline, abortFlag = null, pending = null) {
+  static read(stream, newline) {
     if (stream instanceof FabricRewindableInputStream) {
-      return TerminatedStringReader.#readFast(stream, newline, abortFlag);
+      return TerminatedStringReader.#readFast(stream, newline);
     }
 
-    return TerminatedStringReader.readPublic(stream, newline, pending);
+    return TerminatedStringReader.readPublic(stream, newline);
   }
 
   /**
@@ -55,11 +43,9 @@ export class TerminatedStringReader {
    *
    * @param {FabricRewindableInputStream|FabricForwarder} stream The stream.
    * @param {boolean} newline Whether breaks are newlines rather than null.
-   * @param {?TerminatedPending} [pending] Optional interruption-recovery
-   *   tracker.
    * @returns {?string} The string, or `null` (`void`) at EOF.
    */
-  static readPublic(stream, newline, pending = null) {
+  static readPublic(stream, newline) {
     const path      = stream.name;
     const origin    = StreamProtocol.getLocation(stream);
     const collector = new TextCollector(origin, path);
@@ -67,19 +53,14 @@ export class TerminatedStringReader {
     let   first     = true;
 
     /** @type {?PublicMark} */
-    let activeMark    = null;
-    let failed        = false;
-    let consumedPrior = false;
+    let activeMark = null;
+    let failed     = false;
 
     const releaseActive = () => {
       if (activeMark !== null) {
         const m = activeMark;
 
         activeMark = null;
-
-        if (pending !== null) {
-          pending.mark = null;
-        }
 
         try {
           m.release();
@@ -94,10 +75,6 @@ export class TerminatedStringReader {
     try {
       for (;;) {
         activeMark = StreamProtocol.mark(stream);
-
-        if (pending !== null) {
-          pending.mark = activeMark;
-        }
 
         const bytes = StreamProtocol.readSome(stream, piece);
 
@@ -122,12 +99,6 @@ export class TerminatedStringReader {
         if (at < 0) {
           // No break in this chunk: every byte will be consumed, so release
           // this chunk's mark immediately to keep memory O(chunk).
-          consumedPrior = true;
-
-          if (pending !== null) {
-            pending.consumedPrior = true;
-          }
-
           releaseActive();
           collector.append(bytes);
           continue;
@@ -139,20 +110,10 @@ export class TerminatedStringReader {
           // `\r` sits at the very last byte of the chunk: all bytes through
           // `\r` are consumed, so release this chunk's mark and peek 1 byte
           // for `\n`.
-          consumedPrior = true;
-
-          if (pending !== null) {
-            pending.consumedPrior = true;
-          }
-
           releaseActive();
           collector.append(bytes);
 
           activeMark = StreamProtocol.mark(stream);
-
-          if (pending !== null) {
-            pending.mark = activeMark;
-          }
 
           const next = StreamProtocol.readSome(stream, 1);
 
@@ -186,17 +147,6 @@ export class TerminatedStringReader {
       }
     } catch (e) {
       failed = true;
-
-      if (!StreamProtocol.isOrdinaryError(e)
-          && !consumedPrior
-          && (activeMark !== null)) {
-        try {
-          activeMark.rewind();
-        } catch {
-          // Preserve the original failure.
-        }
-      }
-
       throw e;
     } finally {
       releaseActive();
@@ -208,10 +158,9 @@ export class TerminatedStringReader {
    *
    * @param {FabricRewindableInputStream} stream The stream.
    * @param {boolean} newline Whether breaks are newlines rather than null.
-   * @param {?AbortFlag} abortFlag Optional abort state for multi-chunk reads.
    * @returns {?string} The string, or `null` (`void`) at EOF.
    */
-  static #readFast(stream, newline, abortFlag) {
+  static #readFast(stream, newline) {
     const state = stream.rewindState;
     const path  = stream.name;
 
@@ -237,12 +186,7 @@ export class TerminatedStringReader {
 
         try {
           text = StreamProtocol.decodeSingle(slice);
-        } catch (e) {
-          if (!(e instanceof FlanSyntaxError)
-              && ((/** @type {*} */ (e))?.name !== 'TypeError')) {
-            throw e;
-          }
-
+        } catch {
           throw StreamProtocol.invalidUtf8From(
             state.origin, false, slice, path);
         }
@@ -263,83 +207,44 @@ export class TerminatedStringReader {
     let   view      = first;
     let   at        = firstAt;
 
-    try {
-      for (;;) {
-        if (at < 0) {
+    for (;;) {
+      if (at < 0) {
+        collector.append(view);
+        state.consume(view.length);
+      } else {
+        const isCR = newline && (view[at] === 0x0d);
+
+        if (isCR && ((at + 1) === view.length)) {
           collector.append(view);
-
-          if (abortFlag !== null) {
-            abortFlag.aborted    = true;
-            abortFlag.abortedRev = state.revision;
-          }
-
           state.consume(view.length);
-        } else {
-          const isCR = newline && (view[at] === 0x0d);
 
-          if (isCR && ((at + 1) === view.length)) {
-            collector.append(view);
+          const next = state.peekAt(0, 1, path);
 
-            if (abortFlag !== null) {
-              abortFlag.aborted    = true;
-              abortFlag.abortedRev = state.revision;
-            }
-
-            state.consume(view.length);
-
-            const next = state.peekAt(0, 1, path);
-
-            if ((next !== null) && (next[0] === 0x0a)) {
-              collector.append(next);
-              state.consume(1);
-            }
-
-            const result = collector.finish();
-
-            if (abortFlag !== null) {
-              abortFlag.aborted = false;
-            }
-
-            return result;
+          if ((next !== null) && (next[0] === 0x0a)) {
+            collector.append(next);
+            state.consume(1);
           }
 
-          const isPair   = isCR && (view[at + 1] === 0x0a);
-          const consumed = at + (isPair ? 2 : 1);
-
-          collector.append(view.subarray(0, consumed));
-
-          const result = collector.finish();
-
-          state.consume(consumed);
-
-          if (abortFlag !== null) {
-            abortFlag.aborted = false;
-          }
-
-          return result;
+          return collector.finish();
         }
 
-        const nextView = state.peekAt(0, StreamProtocol.BLOCK_SIZE, path);
+        const isPair   = isCR && (view[at + 1] === 0x0a);
+        const consumed = at + (isPair ? 2 : 1);
 
-        if (nextView === null) {
-          const result = collector.finish();
+        collector.append(view.subarray(0, consumed));
+        state.consume(consumed);
 
-          if (abortFlag !== null) {
-            abortFlag.aborted = false;
-          }
-
-          return result;
-        }
-
-        view = nextView;
-        at   = StreamProtocol.indexOfBreak(view, newline);
-      }
-    } catch (e) {
-      if ((abortFlag !== null) && StreamProtocol.isOrdinaryError(e)) {
-        abortFlag.aborted = false;
+        return collector.finish();
       }
 
-      throw e;
+      const nextView = state.peekAt(0, StreamProtocol.BLOCK_SIZE, path);
+
+      if (nextView === null) {
+        return collector.finish();
+      }
+
+      view = nextView;
+      at   = StreamProtocol.indexOfBreak(view, newline);
     }
   }
 
