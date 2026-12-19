@@ -89,7 +89,7 @@ const MATCHING = [
   ok('"[1, 2]\\n"\n')
 ];
 
-const parse = () => CaseFile.parse('a/a-1.txt', SOURCE, values);
+const parse = () => CaseFile.parse('a/a-1/main.txt', SOURCE, values);
 
 describe('update()', () => {
   test('splices after the continuation lines of a continued command', () => {
@@ -106,7 +106,7 @@ describe('update()', () => {
       '--',
       ''
     ].join('\n');
-    const file   = CaseFile.parse('a/a-1.txt', source, values);
+    const file   = CaseFile.parse('a/a-1/main.txt', source, values);
     const same   = CaseUpdater.update(file, [ok('"array"\n2\n')], quoted);
     const result = CaseUpdater.update(file, [ok('"array"\n3\n')], quoted);
 
@@ -180,7 +180,7 @@ describe('update()', () => {
 
   test('keeps a reference to a file in the case directory, matching or not', () => {
     const source = '$ fvi < x.fval\n-- < x.fval\n';
-    const file   = CaseFile.parse('a/a-1.txt', source, values,
+    const file   = CaseFile.parse('a/a-1/main.txt', source, values,
       [{ path: 'a/a-1/x.fval', text: '[1]\n' }]);
     const same   = CaseUpdater.update(file, [ok('[1]\n')], quoted);
     const result = CaseUpdater.update(file, [ok('[2]\n')], quoted);
@@ -194,7 +194,7 @@ describe('update()', () => {
 
   test('keeps a reference under `stderr:`, matching or not', () => {
     const source = 'e.txt:\noops\n--\n$ x\n--\nstderr:\n-- < e.txt\nexit 1\n';
-    const file   = CaseFile.parse('a/a-1.txt', source, values);
+    const file   = CaseFile.parse('a/a-1/main.txt', source, values);
     const same   =
       CaseUpdater.update(file, [ok('', 'oops\n', 1)], quoted);
     const stdout =

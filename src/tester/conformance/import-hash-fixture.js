@@ -9,9 +9,9 @@
  * and its `hash` under `fid1` (the byte `stream` fed to SHA-256, the
  * `digest`, and the `string` form `fid1:<base64url>`); see
  * `hash-conformance.md` beside the fixture in `labs`. This tool writes, into
- * `<out-dir>` (whose name is the area), one case file per entry,
- * `<area>-<N>.txt`, numbered in fixture order among the entries written: the
- * entry's `text` as a `value.fvj1` section, and one command which reads it
+ * `<out-dir>` (whose name is the area), one case per entry,
+ * `<area>-<N>/main.txt`, numbered in fixture order among the entries written:
+ * the entry's `text` as a `value.fvj1` section, and one command which reads it
  * as FVJ1 and evaluates `it.hash(@fid1)`, expecting the entry's hash in
  * compact form, `#base64[fid1:<base64url>]`. The unit test
  * `flan/test/hashFixture.test.js` checks the `stream` and `digest` of
@@ -35,11 +35,12 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { argv, exit } from 'node:process';
 
 import { CaseWriter } from './CaseWriter.js';
+import { GeneratedArea } from './GeneratedArea.js';
 import { LabsFixtures } from './LabsFixtures.js';
 
 /** @type {Set<string>} Tags of `labs` pickle types; unknown tags here. */
@@ -138,13 +139,11 @@ function main() {
   }
 
   const [fixturePath, outDir] = rest;
-  const area    = basename(outDir);
+  const area    = new GeneratedArea(outDir);
   const fixture = LabsFixtures.parse(
     readFileSync(fixturePath, 'utf-8'), basename(fixturePath));
   let   written = 0;
   let   skipped = 0;
-
-  mkdirSync(outDir, { recursive: true });
 
   for (const entry of fixture.cases) {
     let text;
@@ -161,10 +160,10 @@ function main() {
     }
 
     written++;
-    writeFileSync(join(outDir, `${area}-${written}.txt`), text);
+    area.write(written, text);
   }
 
-  console.log(`Wrote ${written} case file(s) into ${outDir}; skipped ${skipped}.`);
+  console.log(`Wrote ${written} case(s) into ${outDir}; skipped ${skipped}.`);
   return 0;
 }
 

@@ -52,7 +52,7 @@ export class SuiteCorpus {
         for (const format of formats) {
           const suffix = (byName === null) ? ` (read as ${format})` : '';
           result.push(new CorpusItem(
-            `conformance ${caseFile.path}: ${file.name}${suffix}`,
+            `conformance ${caseFile.directory}: ${file.name}${suffix}`,
             format, file.bytes));
         }
       }
