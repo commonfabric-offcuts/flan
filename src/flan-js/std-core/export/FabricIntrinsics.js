@@ -217,7 +217,7 @@ export class FabricIntrinsics extends FabricObject {
       }
     };
 
-    return new Derived(IotaFactory.builtIn(-4n, FabricIntrinsics.NAME));
+    return new Derived(IotaFactory.makeShared(FabricIntrinsics.NAME));
   }
 
   /**
@@ -849,14 +849,14 @@ export class FabricIntrinsics extends FabricObject {
   static #INSTANCEOF_FROM = 'op instanceof from';
 
   /** @type {FabricClass} The class of these objects, `Intrinsics`. */
-  static CLASS = FabricClass.define('Intrinsics', -11n);
+  static CLASS = FabricClass.define('Intrinsics');
 
   /** @type {string} The name it is bound under, and its `iota`'s name. */
   static NAME = 'intrinsics';
 
   /** @type {FabricIntrinsics} The intrinsics object, the standard set. */
   static INSTANCE = new FabricIntrinsics(
-    IotaFactory.builtIn(-4n, FabricIntrinsics.NAME));
+    IotaFactory.makeShared(FabricIntrinsics.NAME));
 
   /**
    * @type {FabricIntrinsics} The standard set of intrinsics: the one

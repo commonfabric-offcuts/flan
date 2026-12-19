@@ -189,7 +189,7 @@ export class FabricGuard extends FabricObject {
   static CLASS_NAME = 'Guard';
 
   /** @type {FabricClass} The class of these objects, `Guard`. */
-  static CLASS = FabricClass.define('Guard', -82n);
+  static CLASS = FabricClass.define('Guard');
 
   /** @type {string} Neutral name for an exact-value guard. */
   static EXACT_NAME = '(exact guard)';

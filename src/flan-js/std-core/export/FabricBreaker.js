@@ -180,7 +180,7 @@ export class FabricBreaker extends FabricObject {
   static CLASS_NAME = 'Breaker';
 
   /** @type {FabricClass} The class, as a value. */
-  static CLASS = FabricClass.define('Breaker', -12n);
+  static CLASS = FabricClass.define('Breaker');
 
   /** @type {string} The name a vat's exit breaker is bound to. */
   static EXIT_NAME = 'exit';

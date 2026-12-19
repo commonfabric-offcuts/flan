@@ -174,7 +174,7 @@ export class FabricError extends FabricObject {
   static CLASS_NAME = 'Error';
 
   /** @type {FabricClass} The class of these objects, `Error`. */
-  static CLASS = FabricClass.define('Error', -22n);
+  static CLASS = FabricClass.define('Error');
 
   /**
    * @type {ReadonlyMap<string, string>} The fields a span may have, each

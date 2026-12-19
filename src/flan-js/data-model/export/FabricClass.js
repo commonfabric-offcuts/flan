@@ -18,9 +18,9 @@ import { IotaFactory } from '#x/IotaFactory';
  * by their contents) and `Object` (the classes of identity-bearing values:
  * `Iota` and the object classes).
  *
- * The built-in classes are made once and shared by every vat: each has a
- * fixed negative sequence number, after
- * those of the built-in objects (see "Built-in objects' sequence numbers" in
+ * The built-in classes are made once and shared by every vat: each takes a
+ * negative sequence number from {@link IotaFactory.makeShared} (see
+ * "Built-in objects' sequence numbers" in
  * `docs/development/implementation-notes.md`). A class of objects is made
  * with {@link FabricClass.define} by the JS class of its objects, as that
  * class's static `CLASS`. The class of each data type's values, and of
@@ -33,8 +33,8 @@ import { IotaFactory } from '#x/IotaFactory';
  * metaclass of `C` is named `metaclass C`, and its superclass is the metaclass
  * of `C`'s superclass, or `Class` for the root's. A metaclass is itself a
  * class, of the class `Class`, and has no metaclass. A built-in class's
- * metaclass is made when first asked for, with a fixed sequence number (see
- * {@link #METACLASS_SEQUENCES}); a user-defined class's, with the class,
+ * metaclass is made when first asked for, with a shared negative `iota` from
+ * {@link IotaFactory.makeShared}; a user-defined class's, with the class,
  * with an `iota` from the vat which made the class.
  */
 export class FabricClass extends FabricObject {
@@ -125,16 +125,8 @@ export class FabricClass extends FabricObject {
         throw FlanInternalError.unexpectedState('a metaclass has no metaclass');
       }
 
-      const sequence =
-        FabricClass.#METACLASS_SEQUENCES.get(this.iota.sequence);
-
-      if (sequence === undefined) {
-        throw FlanInternalError.unexpectedState(
-          `no metaclass sequence for class \`${this.#className}\``);
-      }
-
       this.#metaclass = FabricClass.#metaclassFor(this,
-        IotaFactory.builtIn(sequence,
+        IotaFactory.makeShared(
           FabricClass.metaclassNameOf(this.#className)));
     }
 
@@ -297,79 +289,49 @@ export class FabricClass extends FabricObject {
   /** @type {ReadonlyMap<string, BaseFabricValue>} No keyword arguments. */
   static #NO_KEYWORDS = new Map();
 
-  /**
-   * @type {ReadonlyMap<bigint, bigint>} The sequence numbers of the built-in
-   * classes' metaclasses, by their classes' sequence numbers: after those of
-   * all the built-in objects and classes before them, in the order of their
-   * classes' numbers (see "Built-in objects' sequence numbers" in
-   * `docs/development/implementation-notes.md`).
-   */
-  static #METACLASS_SEQUENCES = new Map([
-    ...[
-      -6n, -7n, -8n, -9n, -10n, -11n, -12n, -13n, -17n, -22n,
-      -25n, -26n, -27n, -28n, -29n, -30n, -31n, -32n, -33n, -34n, -35n,
-      -36n, -37n, -38n, -39n, -40n
-    ].map((n, i) => /** @type {[bigint, bigint]} */ ([n, -41n - BigInt(i)])),
-    // `Vat` and `Vats`, after the built-in object `vats` (`-69`).
-    /** @type {[bigint, bigint]} */ ([-67n, -70n]),
-    /** @type {[bigint, bigint]} */ ([-68n, -71n]),
-    // `Forwarder`, right after them.
-    /** @type {[bigint, bigint]} */ ([-72n, -73n]),
-    // `Message`, right after `Forwarder`'s.
-    /** @type {[bigint, bigint]} */ ([-74n, -75n]),
-    // `Debugger`, right after `Message`'s (and before the built-in object
-    // `debugger`, `-78`).
-    /** @type {[bigint, bigint]} */ ([-76n, -77n]),
-    // `DebuggerFormat`, right after `debugger` (and before the built-in
-    // object `debuggerFormat`, `-81`).
-    /** @type {[bigint, bigint]} */ ([-79n, -80n]),
-    // `Guard`, right after `debuggerFormat`.
-    /** @type {[bigint, bigint]} */ ([-82n, -83n])
-  ]);
-
   /** @type {FabricClass} The root class, `Any`. */
-  static ANY = new FabricClass(IotaFactory.builtIn(-6n, 'Any'), 'Any', null);
+  static ANY = new FabricClass(IotaFactory.makeShared('Any'), 'Any', null);
 
   /**
    * @type {FabricClass} The abstract class of the values without identity,
    * `Value`, whose classes are the data types'.
    */
   static VALUE = new FabricClass(
-    IotaFactory.builtIn(-25n, 'Value'), 'Value', FabricClass.ANY);
+    IotaFactory.makeShared('Value'), 'Value', FabricClass.ANY);
 
   /**
    * @type {FabricClass} The abstract class of the objects (the
    * identity-bearing values which have an `iota` of their own), `Object`.
    */
   static OBJECT = new FabricClass(
-    IotaFactory.builtIn(-26n, 'Object'), 'Object', FabricClass.ANY);
+    IotaFactory.makeShared('Object'), 'Object', FabricClass.ANY);
 
   /** @type {FabricClass} The class of classes, `Class`. */
   static CLASS = new FabricClass(
-    IotaFactory.builtIn(-7n, 'Class'), 'Class', FabricClass.OBJECT);
+    IotaFactory.makeShared('Class'), 'Class', FabricClass.OBJECT);
 
   /**
-   * @type {ReadonlyArray<[string, string, bigint]>} The classes of the
-   * values which are not objects: for each, the type name, the class's name,
-   * and its sequence number. All but `Iota` are under `Value`; `Iota` is
-   * directly under `Any`, beside `Value` and `Object`.
+   * @type {ReadonlyArray<[string, string]>} The classes of the values which
+   * are not objects: for each, the type name and the class's name. All but
+   * `Iota` are under `Value`; `Iota` is directly under `Any`, beside `Value`
+   * and `Object`.
    */
   static #TYPE_CLASSES = Object.freeze([
-    ['array',     'Array',     -27n],
-    ['blob',      'Blob',      -28n],
-    ['boolean',   'Boolean',   -29n],
-    ['float',     'Float',     -30n],
-    ['hash',      'Hash',      -31n],
-    ['int',       'Int',       -32n],
-    ['null',      'Null',      -33n],
-    ['pickle',    'Pickle',    -34n],
-    ['quant',     'Quant',     -35n],
-    ['record',    'Record',    -36n],
-    ['string',    'String',    -37n],
-    ['symbol',    'Symbol',    -38n],
-    ['undefined', 'Undefined', -39n],
-    ['iota',      'Iota',      -40n],
-    ['message',   'Message',   -74n]
+    ['array',     'Array'],
+    ['blob',      'Blob'],
+    ['boolean',   'Boolean'],
+    ['float',     'Float'],
+    ['hash',      'Hash'],
+    ['int',       'Int'],
+    ['null',      'Null'],
+    ['pickle',    'Pickle'],
+    ['quant',     'Quant'],
+    ['record',    'Record'],
+    ['string',    'String'],
+    ['symbol',    'Symbol'],
+    ['undefined', 'Undefined'],
+    ['iota',      'Iota'],
+    ['message',   'Message']
   ]);
 
   /**
@@ -380,8 +342,7 @@ export class FabricClass extends FabricObject {
 
   /**
    * @returns {Array<FabricClass>} The classes of the values which are not
-   * objects (the data types' and `Iota`), in the order of their sequence
-   * numbers.
+   * objects (the data types' and `Iota`).
    */
   static get TYPE_CLASSES() {
     return [...FabricClass.#typeClassesByName.values()];
@@ -458,18 +419,15 @@ export class FabricClass extends FabricObject {
    * of its objects to hold as its static `CLASS`.
    *
    * @param {string} className The class's name.
-   * @param {bigint} sequence The fixed sequence number of its `iota`.
    * @returns {FabricClass} The class.
    */
-  static define(className, sequence) {
+  static define(className) {
     if (typeof className !== 'string') {
       throw FlanArgError.mustBe('className', 'string');
-    } else if ((typeof sequence !== 'bigint') || (sequence >= 0n)) {
-      throw FlanArgError.mustBe('sequence', 'negative bigint');
     }
 
     return new FabricClass(
-      IotaFactory.builtIn(sequence, className), className, FabricClass.OBJECT);
+      IotaFactory.makeShared(className), className, FabricClass.OBJECT);
   }
 
   /**
@@ -503,11 +461,11 @@ export class FabricClass extends FabricObject {
 
 
   static {
-    for (const [typeName, className, sequence] of FabricClass.#TYPE_CLASSES) {
+    for (const [typeName, className] of FabricClass.#TYPE_CLASSES) {
       const superclass =
         (typeName === 'iota') ? FabricClass.ANY : FabricClass.VALUE;
       const cls = new FabricClass(
-        IotaFactory.builtIn(sequence, className), className, superclass);
+        IotaFactory.makeShared(className), className, superclass);
 
       FabricClass.#typeClassesByName.set(className, cls);
       this._prot_registerTypeClass(typeName, cls);

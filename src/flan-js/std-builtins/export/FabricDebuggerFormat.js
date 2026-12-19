@@ -64,7 +64,7 @@ export class FabricDebuggerFormat extends FabricObject {
   static CLASS_NAME = 'DebuggerFormat';
 
   /** @type {FabricClass} The class of these objects, `DebuggerFormat`. */
-  static CLASS = FabricClass.define('DebuggerFormat', -79n);
+  static CLASS = FabricClass.define('DebuggerFormat');
 
   /** @type {string} The name of the `iota` of the host's one. */
   static NAME = 'debuggerFormat';

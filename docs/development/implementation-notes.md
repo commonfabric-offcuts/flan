@@ -628,28 +628,18 @@ shared singletons (< 0)  <  vat built-ins (0..)  <  program / desugaring / modul
   objects in `BuiltIns.NAMES` order, then `exit`, then `intrinsics`), before
   any program, module, or desugaring runs. Absent host facilities consume no
   sequence numbers.
-* **Shared process-wide singletons** (built-in classes, metaclasses, shared
-  `core:` functions, and `core:intrinsics`'s vat-independent standard set) have
-  negative sequence numbers (`< 0`), made by `IotaFactory.builtIn()`. Being
-  negative guarantees they never collide with any vat's `0+` sequence and lets
-  `VatSides` identify every cross-vat shared singleton with a single
-  `sequence < 0n` check:
-  * `core:intrinsics` (`FabricIntrinsics.STANDARD`): `-4`.
-  * Built-in classes: `Any` (`-6`), `Class` (`-7`), `Function` (`-8`),
-    `OutputStream` (`-9`), `InputStream` (`-10`), `Intrinsics` (`-11`),
-    `Breaker` (`-12`), `FileSystem` (`-13`), `Terminal` (`-17`), `Error`
-    (`-22`), `Value` (`-25`), `Object` (`-26`), `Array` (`-27`), `Blob`
-    (`-28`), `Boolean` (`-29`), `Float` (`-30`), `Hash` (`-31`), `Int` (`-32`),
-    `Null` (`-33`), `Pickle` (`-34`), `Quant` (`-35`), `Record` (`-36`),
-    `String` (`-37`), `Symbol` (`-38`), `Undefined` (`-39`), `Iota` (`-40`),
-    `Vat` (`-67`), `Vats` (`-68`), `Forwarder` (`-72`), `Message` (`-74`),
-    `Debugger` (`-76`), `DebuggerFormat` (`-79`), and `Guard` (`-82`).
-  * Built-in metaclasses (lazy on first `.class`): `-41` through `-66`, `-70`,
-    `-71`, `-73`, `-75`, `-77`, `-80`, and `-83`.
-  * Shared `core:` functions: `core:tty`'s `modeOf` (`-19`); `core:errors`'s
-    `messageOf` (`-23`) and `locationOf` (`-24`); and `core:guards`'s `exact`
-    (`-84`), `union` (`-85`), `oneOf` (`-86`), `arrayOf` (`-87`), and `from`
-    (`-88`).
+* **Shared process-wide singletons** (built-in classes, built-in metaclasses,
+  shared `core:` functions such as `core:tty`'s `modeOf`, `core:errors`'s
+  `messageOf`/`locationOf`, and `core:guards`'s constructors, shared guard
+  singletons, and `core:intrinsics`'s vat-independent standard set) take
+  dynamic negative sequence numbers (`< 0`), allocated downward from `-1` by
+  `IotaFactory.makeShared(name)` (eagerly at module load for classes, shared
+  functions, and `core:intrinsics`; lazily on first `.class` for built-in
+  metaclasses). Being negative guarantees they never collide with any vat's
+  `0+` sequence and lets `VatSides` identify every cross-vat shared singleton
+  with a single `sequence < 0n` check. There is no hand-assigned numbering
+  registry: adding a new built-in class (`FabricClass.define(name)`), shared
+  function, or shared guard requires no numbering step.
 
 A built-in capability object made again in another vat, as values cross
 between vats (`VatSides`, in `@this/flan-exec`), always takes a fresh `0+`

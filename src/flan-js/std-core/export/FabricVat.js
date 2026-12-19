@@ -199,7 +199,7 @@ export class FabricVat extends FabricObject {
   static CLASS_NAME = 'Vat';
 
   /** @type {FabricClass} The class of these objects, `Vat`. */
-  static CLASS = FabricClass.define('Vat', -67n);
+  static CLASS = FabricClass.define('Vat');
 
   static {
     this._prot_optArgs('init', 1);

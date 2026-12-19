@@ -320,7 +320,7 @@ export class FabricFunction extends FabricObject {
   static CLASS_NAME = 'Function';
 
   /** @type {FabricClass} The class of these objects, `Function`. */
-  static CLASS = FabricClass.define('Function', -8n);
+  static CLASS = FabricClass.define('Function');
 
   /**
    * @type {ReadonlyMap<string, BaseFabricValue>} An empty map, for a call

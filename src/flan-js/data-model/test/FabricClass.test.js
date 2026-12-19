@@ -174,23 +174,24 @@ describe('FabricClass', () => {
     expect(FabricClass.typeClassForNameElseNull('Nope')).toBeNull();
   });
 
-  test('`define()` makes a class whose superclass is `Object`', () => {
-    const cls = FabricClass.define('Thing', -99n);
+  test('`define()` makes a class whose superclass is `Object`, with its own negative `iota` and lazy metaclass', () => {
+    const one = FabricClass.define('ThingOne');
+    const two = FabricClass.define('ThingTwo');
 
-    expect(cls.classNameString).toBe('Thing');
-    expect(cls.superclass).toBe(FabricClass.OBJECT);
-    expect(cls.iota.sequence).toBe(-99n);
-    expect(cls.iota.name).toBe('Thing');
+    expect(one.classNameString).toBe('ThingOne');
+    expect(one.superclass).toBe(FabricClass.OBJECT);
+    expect(one.iota.sequence).toBeLessThan(0n);
+    expect(two.iota.sequence).toBeLessThan(0n);
+    expect(one.iota.sequence).not.toBe(two.iota.sequence);
+    expect(one.iota.name).toBe('ThingOne');
+    expect(one.metaclass.classNameString).toBe('metaclass ThingOne');
+    expect(one.metaclass.iota.sequence).toBeLessThan(0n);
+    expect(one.metaclass.iota.sequence).not.toBe(one.iota.sequence);
+    expect(one.metaclass.superclass).toBe(FabricClass.OBJECT.metaclass);
   });
 
-  test.each`
-  className    | sequence
-  ${1}         | ${-1n}
-  ${'Thing'}   | ${1n}
-  ${'Thing'}   | ${0n}
-  ${'Thing'}   | ${-1}
-  `('`define($className, $sequence)` is an argument error', ({ className, sequence }) => {
-    expect(() => FabricClass.define(className, sequence))
+  test.each([1, null, undefined])('`define(%p)` is an argument error', (className) => {
+    expect(() => FabricClass.define(/** @type {*} */ (className)))
       .toThrow(FlanArgError);
   });
 
@@ -311,7 +312,7 @@ describe('FabricClass', () => {
   });
 
   test('`op new` calls a registered constructor, keywords apart', () => {
-    const cls   = FabricClass.define('TestNewable', -999n);
+    const cls   = FabricClass.define('TestNewable');
     const calls = [];
 
     FabricClass.registerConstructor(cls, (args, keywords) => {
@@ -331,7 +332,7 @@ describe('FabricClass', () => {
   });
 
   test('`registerConstructor()` checks its arguments, once per class', () => {
-    const cls = FabricClass.define('TestNewableTwice', -998n);
+    const cls = FabricClass.define('TestNewableTwice');
 
     expect(() => FabricClass.registerConstructor(
       /** @type {*} */ (1), () => FabricNull.INSTANCE))

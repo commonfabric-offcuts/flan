@@ -48,16 +48,15 @@ export class FabricGuards {
   /** @type {FabricRecord} The namespace, as `core:guards` serves it. */
   static RECORD = new FabricRecord([
     ['arrayOf', FabricGuards.#functionOf(
-      'arrayOf', -87n, 1, false, FabricGuards.#KEYWORDS,
-      FabricGuards.#arrayOf)],
+      'arrayOf', 1, false, FabricGuards.#KEYWORDS, FabricGuards.#arrayOf)],
     ['exact', FabricGuards.#functionOf(
-      'exact', -84n, 1, false, FabricGuards.#KEYWORDS, FabricGuards.#exact)],
+      'exact', 1, false, FabricGuards.#KEYWORDS, FabricGuards.#exact)],
     ['from', FabricGuards.#functionOf(
-      'from', -88n, 1, false, FabricGuards.#KEYWORDS, FabricGuards.#from)],
+      'from', 1, false, FabricGuards.#KEYWORDS, FabricGuards.#from)],
     ['oneOf', FabricGuards.#functionOf(
-      'oneOf', -86n, 1, true, FabricGuards.#KEYWORDS, FabricGuards.#oneOf)],
+      'oneOf', 1, true, FabricGuards.#KEYWORDS, FabricGuards.#oneOf)],
     ['union', FabricGuards.#functionOf(
-      'union', -85n, 1, true, FabricGuards.#KEYWORDS, FabricGuards.#union)]
+      'union', 1, true, FabricGuards.#KEYWORDS, FabricGuards.#union)]
   ]);
 
   /**
@@ -255,15 +254,14 @@ export class FabricGuards {
    * Makes one of the namespace's function objects.
    *
    * @param {string} name The function's name.
-   * @param {bigint} sequence Its sequence number.
    * @param {number} arity How many positional arguments it requires.
    * @param {boolean} hasRest Whether it accepts extra positional arguments.
    * @param {?ReadonlyArray<KeywordArg>} keywords Declared keywords, or `null`.
    * @param {(...args: Array<*>) => ?BaseFabricValue} impl What it does.
    * @returns {FabricFunction} The function.
    */
-  static #functionOf(name, sequence, arity, hasRest, keywords, impl) {
-    return new FabricFunction(IotaFactory.builtIn(sequence, name), arity,
+  static #functionOf(name, arity, hasRest, keywords, impl) {
+    return new FabricFunction(IotaFactory.makeShared(name), arity,
       (/** @type {Array<*>} */ ...args) => {
         try {
           return impl(...args);

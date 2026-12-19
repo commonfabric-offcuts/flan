@@ -180,7 +180,7 @@ export class FabricFileSystem extends FabricObject {
   static CLASS_NAME = 'FileSystem';
 
   /** @type {FabricClass} The class, as a value. */
-  static CLASS = FabricClass.define('FileSystem', -13n);
+  static CLASS = FabricClass.define('FileSystem');
 
   /** @type {string} The key of the option `append`. */
   static #KEY_APPEND = 'append';

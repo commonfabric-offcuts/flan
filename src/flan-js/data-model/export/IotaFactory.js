@@ -1,4 +1,4 @@
-import { FlanInternalError } from '@this/error';
+import { FlanArgError } from '@this/error';
 
 import { FabricIota } from '#x/FabricIota';
 
@@ -7,13 +7,16 @@ import { FabricIota } from '#x/FabricIota';
  * one, which is what keeps the numbers of its `iota`s apart: two factories
  * in one vat would hand out the same numbers. It hands out one sequence,
  * from `0` up, in the order the `iota`s are made ({@link #makeIota}): those
- * a program makes, and those of the values the runtime makes in the vat on
- * its own account (a forwarder of an object of another vat, say) alike, so
- * that of two `iota`s of a vat, the one made first has the smaller number.
+ * of the vat's built-in objects, those a program makes, and those of the
+ * values the runtime makes in the vat on its own account (a forwarder of an
+ * object of another vat, say) alike, so that of two `iota`s of a vat, the
+ * one made first has the smaller number.
  *
- * The built-in objects' `iota`s are not made here; they have fixed negative
- * numbers, each its own, which {@link IotaFactory.builtIn} makes and checks,
- * so that they are below every number of the sequence.
+ * Process-wide shared built-in objects (built-in classes, metaclasses,
+ * shared `core:` functions, `core:intrinsics`, and shared guards) take
+ * negative sequence numbers from `-1` downward via {@link
+ * IotaFactory.makeShared}, so they never collide with any vat's `0+`
+ * sequence and cross between vats as themselves.
  */
 export class IotaFactory {
   /** @type {bigint} The sequence number of the next `iota` made here. */
@@ -44,50 +47,32 @@ export class IotaFactory {
   //
 
   /**
-   * @type {Map<bigint, string>} The built-in objects' sequence numbers made
-   * so far (see {@link IotaFactory.builtIn}), each with its object's name.
+   * @type {bigint} The sequence number of the next process-wide shared
+   * `iota` made via {@link IotaFactory.makeShared}.
    */
-  static #BUILT_INS = new Map();
+  static #nextSharedSequence = -1n;
 
   /**
-   * @returns {ReadonlyMap<bigint, string>} The built-in objects' sequence
-   * numbers made so far, each with its object's name.
-   */
-  static get builtIns() {
-    return new Map(IotaFactory.#BUILT_INS);
-  }
-
-  /**
-   * Makes the `iota` of a built-in object, with its fixed sequence number.
-   * Every built-in object's `iota` is made here, which checks the rules that
-   * keep a vat's `iota`s apart: the number is negative, so that no `iota` a
-   * vat makes has it; and no two built-in objects have it, which is
-   * to say that each time it is made, it is made with the same name (one
-   * built-in object may be made more than once, such as a stream for each
-   * host that makes one, and is the same built-in object each time).
+   * Makes an `iota` for a process-wide shared built-in singleton (a built-in
+   * class, metaclass, shared `core:` function, `core:intrinsics`, or shared
+   * guard), allocating the next negative sequence number from `-1` downward.
+   * Negative numbers never collide with any vat's `0+` sequence and identify
+   * shared singletons when crossing between vats.
    *
-   * @param {bigint} sequence The number.
-   * @param {string} name The object's name.
+   * @param {string} name The singleton's name.
    * @returns {FabricIota} The `iota`.
-   * @throws {FlanInternalError} Thrown if the rules are not kept.
+   * @throws {FlanArgError} Thrown if `name` is not a string.
    */
-  static builtIn(sequence, name) {
-    if ((typeof sequence !== 'bigint') || (sequence >= 0n)) {
-      throw FlanInternalError.unexpectedState(
-        `not a built-in sequence number: ${sequence}`);
+  static makeShared(name) {
+    if (typeof name !== 'string') {
+      throw FlanArgError.mustBe('name', 'string');
     }
 
-    const already = IotaFactory.#BUILT_INS.get(sequence);
+    const result = new FabricIota(IotaFactory.#nextSharedSequence, name);
 
-    if (already === undefined) {
-      IotaFactory.#BUILT_INS.set(sequence, name);
-    } else if (already !== name) {
-      throw FlanInternalError.unexpectedState(
-        `built-in sequence number ${sequence} of both \`${already}\` `
-        + `and \`${name}\``);
-    }
+    IotaFactory.#nextSharedSequence--;
 
-    return new FabricIota(sequence, name);
+    return result;
   }
 
   static {
