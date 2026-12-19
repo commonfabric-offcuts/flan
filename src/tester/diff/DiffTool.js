@@ -224,7 +224,9 @@ export class DiffTool {
    * parse, and a `values` section the tree's library does not decode (as in
    * a suite whose syntax differs from the tree's), are left out, with a note
    * on stderr. A file which by its path belongs to no case is passed over,
-   * since the suite may be another tree's, with other files kept in it.
+   * since the suite may be another tree's, with other files kept in it. A
+   * directory with no case at all is a usage error, rather than a suite with
+   * nothing in it to compare.
    *
    * @param {string} dir The suite's directory.
    * @returns {Promise<Array<CorpusItem>>} The items.
@@ -250,6 +252,10 @@ export class DiffTool {
 
     const files = (await loadFiles(dir)).filter(({ path }) =>
       CaseFile.isCaseFile(path) || CaseFile.isCaseDirectoryFile(path));
+
+    if (!files.some(({ path }) => CaseFile.isCaseFile(path))) {
+      throw new DiffTool.UsageError(`No conformance cases (<area>/<area>-<what>/${CaseFile.MAIN_NAME}) under: ${dir}`);
+    }
 
     for (const result of CaseFile.parseEach(files, decodeOrMark)) {
       if (result.caseFile !== null) {

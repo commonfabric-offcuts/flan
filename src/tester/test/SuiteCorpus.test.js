@@ -16,7 +16,7 @@ const values = (text) => encoder.encode(`<${text.trim()}>`);
 /** The fixture suite: two case files. */
 const SUITE = [
   {
-    path: 'fval1/types/int/int-round-trips.txt',
+    path: 'fval1/types/int/int-round-trips/main.txt',
     text: `
 #
 # A fixture.
@@ -90,7 +90,7 @@ $ cat never-read.txt | fvi
 `
   },
   {
-    path: 'json/core/core-conversions.txt',
+    path: 'json/core/core-conversions/main.txt',
     text: `
 same.fval:
 1
@@ -118,7 +118,7 @@ function itemsOf(skip) {
 
 describe('itemsOf()', () => {
   test('gets every section that holds values, in the format it is read in', () => {
-    const f = 'conformance fval1/types/int/int-round-trips.txt';
+    const f = 'conformance fval1/types/int/int-round-trips';
 
     expect(itemsOf()).toStrictEqual([
       `${f}: value.fval fval1 1\n`,
@@ -129,12 +129,12 @@ describe('itemsOf()', () => {
       `${f}: read-twice.txt (read as json) json <"bytes">`,
       `${f}: read-twice.txt (read as fvj1) fvj1 <"bytes">`,
       `${f}: program.flan (read as fval1) fval1 it + 1\n`,
-      'conformance json/core/core-conversions.txt: same.fval fval1 1\n'
+      'conformance json/core/core-conversions: same.fval fval1 1\n'
     ]);
   });
 
   test('gets the files of a case directory as it does file sections', () => {
-    const file = CaseFile.parse('json/core/core-1.txt',
+    const file = CaseFile.parse('json/core/core-1/main.txt',
       '$ fvi --read-format=json < b.txt\n--\n', values, [
         { path: 'json/core/core-1/a.fval', text: '1\n' },
         { path: 'json/core/core-1/b.txt',  text: '[2]\n' },
@@ -144,8 +144,8 @@ describe('itemsOf()', () => {
     expect(SuiteCorpus.itemsOf([file]).map(
       (item) => `${item.source} ${item.format} ${decoder.decode(item.bytes)}`))
       .toStrictEqual([
-        'conformance json/core/core-1.txt: a.fval fval1 1\n',
-        'conformance json/core/core-1.txt: b.txt (read as json) json [2]\n'
+        'conformance json/core/core-1: a.fval fval1 1\n',
+        'conformance json/core/core-1: b.txt (read as json) json [2]\n'
       ]);
   });
 
