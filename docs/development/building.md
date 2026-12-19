@@ -1602,9 +1602,10 @@ one before it counts once:
   One named `.fval`, `.fvj1`, `.json`, or `.jsonc` is read in that format; any
   other (a `values` section, decoded as the harness decodes it, or a `.txt` or
   `.flan` file) is read in each format a command of its case reads it in, on
-  stdin or by `--read-from`, with its `--read-format`. The suite is this tree's `conformance/`, or the one
-  `--corpus-from` names (`none` for none): after a syntax change, the suite of
-  the tree before the change holds what the baseline reads. A case file that
+  stdin or by `--read-from`, with its `--read-format`. The suite is this tree's
+  `conformance/`, or the one `--corpus-from` names (`none` for none): after a
+  syntax change, the suite of the tree before the change holds what the
+  baseline reads. A case file that
   does not parse, and a `values` section that this tree's library does not
   decode, are left out, with a note.
 * The files under <code>--corpus=<i>dir</i></code>, each read in the format its
