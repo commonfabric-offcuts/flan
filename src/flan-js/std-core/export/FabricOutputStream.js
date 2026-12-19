@@ -241,6 +241,18 @@ export class FabricOutputStream extends FabricObject {
   static CLASS = FabricClass.define('OutputStream', -9n);
 
   /**
+   * Internal: for `@this/std-builtins` only. Makes a shared stream state over
+   * a print sink, so that multiple vats built from one import resolution share
+   * the same sink and closed state.
+   *
+   * @param {PrintSink} sink Where the output goes.
+   * @returns {OutputStreamState} The shared state.
+   */
+  static makeState(sink) {
+    return new OutputStreamState(sink);
+  }
+
+  /**
    * Indicates whether a string has no unpaired surrogate, and so can be
    * written as UTF-8.
    *

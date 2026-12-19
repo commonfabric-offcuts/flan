@@ -11,26 +11,32 @@ import { FabricDebuggerFormat } from '#x/FabricDebuggerFormat';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/std-core').ByteSource} ByteSource */
 /** @typedef {import('@this/std-core').FileOpener} FileOpener */
+/**
+ * @typedef {ReturnType<typeof FabricInputStream.makeState>} InputStreamState
+ */
+/**
+ * @typedef {ReturnType<typeof FabricOutputStream.makeState>} OutputStreamState
+ */
 /** @typedef {import('@this/std-core').PrintSink} PrintSink */
 /** @typedef {import('@this/std-core').TerminalFacility} TerminalFacility */
 /** @typedef {import('@this/std-core').VatFacility} VatFacility */
 
 /**
  * @typedef {{
- *   stdout: ?PrintSink,
- *   stderr: ?PrintSink,
- *   stdin: ?ByteSource,
+ *   stdout: ?OutputStreamState,
+ *   stderr: ?OutputStreamState,
+ *   stdin: ?InputStreamState,
  *   fileSystem: ?FileOpener,
  *   hasTerminal: boolean,
  *   terminal: ?TerminalFacility,
  *   vats: ?VatFacility,
  *   debugger: boolean
  * }} TypeFacilities What a vat's built-in grant objects are made from: the
- * print sinks of `stdout` and `stderr`, the byte source of `stdin`, the file
- * opener of `fileSystem`, and the vat maker of `vats`, each `null` if there
- * is no such object; whether the vat has a `terminal` (`hasTerminal`) and
- * the facility it reaches the controlling terminal through (`null` for "no
- * terminal"); and whether there is a `debugger`.
+ * shared stream states of `stdout`, `stderr`, and `stdin`, the file opener of
+ * `fileSystem`, and the vat maker of `vats`, each `null` if there is no such
+ * object; whether the vat has a `terminal` (`hasTerminal`) and the facility it
+ * reaches the controlling terminal through (`null` for "no terminal"); and
+ * whether there is a `debugger`.
  */
 /**
  * @typedef {{
@@ -91,7 +97,7 @@ export class BuiltIns {
       make:    (/** @type {IotaFactory} */ iotas,
           /** @type {TypeFacilities} */ f) =>
         new FabricOutputStream(
-          iotas.makeIota('stdout'), /** @type {PrintSink} */ (f.stdout))
+          iotas.makeIota('stdout'), /** @type {OutputStreamState} */ (f.stdout))
     }),
     Object.freeze({
       name:    'stderr',
@@ -99,7 +105,7 @@ export class BuiltIns {
       make:    (/** @type {IotaFactory} */ iotas,
           /** @type {TypeFacilities} */ f) =>
         new FabricOutputStream(
-          iotas.makeIota('stderr'), /** @type {PrintSink} */ (f.stderr))
+          iotas.makeIota('stderr'), /** @type {OutputStreamState} */ (f.stderr))
     }),
     Object.freeze({
       name:    'stdin',
@@ -107,7 +113,7 @@ export class BuiltIns {
       make:    (/** @type {IotaFactory} */ iotas,
           /** @type {TypeFacilities} */ f) =>
         new FabricInputStream(
-          iotas.makeIota('stdin'), /** @type {ByteSource} */ (f.stdin))
+          iotas.makeIota('stdin'), /** @type {InputStreamState} */ (f.stdin))
     }),
     Object.freeze({
       name:    'fileSystem',
@@ -207,8 +213,17 @@ export class BuiltIns {
     }
 
     return Object.freeze({
-      stdout, stderr, stdin, fileSystem, hasTerminal, terminal, vats,
-      debugger: hasDebugger
+      stdout:      (stdout === null)
+        ? null
+        : FabricOutputStream.makeState(stdout),
+      stderr:      (stderr === null)
+        ? null
+        : FabricOutputStream.makeState(stderr),
+      stdin:       (stdin === null)
+        ? null
+        : FabricInputStream.makeState(stdin),
+      fileSystem, hasTerminal, terminal, vats,
+      debugger:    hasDebugger
     });
   }
 

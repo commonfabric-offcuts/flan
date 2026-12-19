@@ -182,7 +182,7 @@ describe('BuiltIns', () => {
     expect(none.debugger).toBe(false);
     expect(none.fileSystem).toBeNull();
     expect(none.vats).toBeNull();
-    expect(outOnly.stdout).toBe(QUIET_SINK);
+    expect(outOnly.stdout?.sink).toBe(QUIET_SINK);
     expect(outOnly.stderr).toBeNull();
     expect(outOnly.stdin).toBeNull();
   });

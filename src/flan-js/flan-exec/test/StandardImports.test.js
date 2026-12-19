@@ -2,12 +2,14 @@ import { Fval1Parser } from '@this/codec-fval1';
 import {
   FabricArray, FabricInt, FabricRecord, FabricString
 } from '@this/data-model';
-import { FlanArgError } from '@this/error';
+import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
+import { FabricDataFormats } from '@this/std-builtins';
 import {
   FabricFileSystem, FabricInputStream, FabricIntrinsics, FabricOutputStream,
   FabricTerminal
 } from '@this/std-core';
+import { Utf8 } from '@this/util';
 
 /** A print sink which prints nothing. */
 const QUIET_SINK = Object.freeze({
@@ -71,9 +73,9 @@ describe('StandardImports.of()', () => {
     const vat = new Vat(sources);
 
     expect([...capOf(sources).entries()]).toStrictEqual([]);
-    expect(sources.facilities.stdout).toBe(QUIET_SINK);
-    expect(sources.facilities.stderr).toBe(QUIET_SINK);
-    expect(sources.facilities.stdin).toBe(EMPTY_SOURCE);
+    expect(sources.facilities.stdout?.sink).toBe(QUIET_SINK);
+    expect(sources.facilities.stderr?.sink).toBe(QUIET_SINK);
+    expect(sources.facilities.stdin?.source).toBe(EMPTY_SOURCE);
     expect(sources.fileOpener).toBe(NO_FILES);
     expect(Vat.grantNamesOf(sources)).toStrictEqual([
       'fileSystem', 'stderr', 'stdin', 'stdout', 'terminal'
@@ -205,5 +207,89 @@ describe('StandardImports.of()', () => {
     expect(out2.iota.sequence).toBe(0n);
     expect(Object.isFrozen(sources)).toBe(true);
     expect(Object.isFrozen(StandardImports)).toBe(true);
+  });
+
+  test('vats made from one resolution share buffered reads and closed state on `stdin`', () => {
+    const bytes  = Utf8.encode('1+2 34');
+    let   at     = 0;
+    let   closes = 0;
+    const stdin  = {
+      read: (buffer) => {
+        const count = Math.min(buffer.length, bytes.length - at);
+
+        buffer.set(bytes.subarray(at, at + count));
+        at += count;
+        return count;
+      },
+      close: () => { closes++; }
+    };
+    const sources = StandardImports.of({ stdin });
+    const one     = new Vat(sources);
+    const two     = new Vat(sources);
+    const in1     = /** @type {FabricInputStream} */ (
+      one.capabilityElseNull('stdin'));
+    const in2     = /** @type {FabricInputStream} */ (
+      two.capabilityElseNull('stdin'));
+    const fval1   = /** @type {*} */ (FabricDataFormats.forNameElseNull('fval1'));
+
+    expect(in1).not.toBe(in2);
+
+    // Interleaved value and byte reads share buffered bytes and position.
+    expect(fval1._model_read(in1)).toStrictEqual(new FabricInt(1n));
+    expect(in2._model_readByte()).toStrictEqual(new FabricInt(43n));
+    expect(fval1._model_read(in1)).toStrictEqual(new FabricInt(2n));
+    expect(in2._model_readByte()).toStrictEqual(new FabricInt(32n));
+    expect(in1._model_readByte()).toStrictEqual(new FabricInt(51n));
+
+    // Closing one closes both, invoking the underlying `close()` once.
+    in1.close();
+    expect(in1.closed).toBe(true);
+    expect(in2.closed).toBe(true);
+    expect(closes).toBe(1);
+    expect(() => in2._model_readByte()).toThrow(FlanRuntimeError);
+    in2.close();
+    expect(closes).toBe(1);
+  });
+
+  test('vats made from one resolution share closed state on `stdout` and `stderr`', () => {
+    let outCloses = 0;
+    let errCloses = 0;
+    const makeSink = (onClose) => ({
+      printStr:   () => null,
+      printValue: () => null,
+      close:      onClose
+    });
+    const sources = StandardImports.of({
+      stdout: makeSink(() => { outCloses++; }),
+      stderr: makeSink(() => { errCloses++; })
+    });
+    const one  = new Vat(sources);
+    const two  = new Vat(sources);
+    const out1 = /** @type {FabricOutputStream} */ (
+      one.capabilityElseNull('stdout'));
+    const out2 = /** @type {FabricOutputStream} */ (
+      two.capabilityElseNull('stdout'));
+    const err1 = /** @type {FabricOutputStream} */ (
+      one.capabilityElseNull('stderr'));
+    const err2 = /** @type {FabricOutputStream} */ (
+      two.capabilityElseNull('stderr'));
+
+    out1.close();
+    expect(out1.closed).toBe(true);
+    expect(out2.closed).toBe(true);
+    expect(outCloses).toBe(1);
+    expect(() => out2._model_printStr(new FabricString('x')))
+      .toThrow(FlanRuntimeError);
+    out2.close();
+    expect(outCloses).toBe(1);
+
+    err2.close();
+    expect(err1.closed).toBe(true);
+    expect(err2.closed).toBe(true);
+    expect(errCloses).toBe(1);
+    expect(() => err1._model_printStr(new FabricString('x')))
+      .toThrow(FlanRuntimeError);
+    err1.close();
+    expect(errCloses).toBe(1);
   });
 });
