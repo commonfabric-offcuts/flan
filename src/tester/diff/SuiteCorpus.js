@@ -2,22 +2,19 @@ import { CommandLine } from '../conformance/CommandLine.js';
 import { CorpusItem } from './CorpusItem.js';
 
 /** @typedef {import('../conformance/CaseFile.js').CaseFile} CaseFile */
-/**
- * @typedef {import('../conformance/FileSection.js').FileSection} FileSection
- */
+/** @typedef {import('../conformance/NamedFile.js').NamedFile} NamedFile */
 
 /**
- * The diff tool's corpus items from a conformance suite: every file section
- * of every case file that holds values, in the format it is read in. A
- * section named with a value format's extension (`.fval`, `.fvj1`, `.json`,
- * `.jsonc`) is read in that format. Any other section (a `values` section, or
- * a `.txt` or `.flan` one) is read in each format in which a command of its
- * case file reads it as values: on stdin (`< <name>`) or by
- * `--read-from=<name>`, with that command's `--read-format` (`fval1` when it
- * has none); a command that reads no input (`--no-read`, `--read-value`), one
- * that reads it as a `string`, and one outside the shape `CommandLine`
- * recognizes do not count. A section that no command reads as values is not
- * in the corpus. Runtime-neutral.
+ * The diff tool's corpus items from a conformance suite: every file of every
+ * case that holds values, in the format it is read in. A file named with a
+ * value format's extension (`.fval`, `.fvj1`, `.json`, `.jsonc`) is read in
+ * that format. Any other file (a `.txt` or `.flan` one, say) is read in each
+ * format in which a command of its case reads it as values: on stdin
+ * (`< <name>`) or by `--read-from=<name>`, with that command's `--read-format`
+ * (`fval1` when it has none); a command that reads no input (`--no-read`,
+ * `--read-value`), one that reads it as a `string`, and one outside the shape
+ * `CommandLine` recognizes do not count. A file that no command reads as values
+ * is not in the corpus. Runtime-neutral.
  */
 export class SuiteCorpus {
   //
@@ -25,38 +22,38 @@ export class SuiteCorpus {
   //
 
   /**
-   * Gets the corpus items of the given case files, in order, one per section
-   * and format.
+   * Gets the corpus items of the given case files, in order, one per file of
+   * a case and format.
    *
    * @param {ReadonlyArray<CaseFile>} caseFiles The case files.
-   * @param {(section: FileSection) => boolean} [skip] Tells which sections
-   *   to leave out (those whose `values` the caller could not decode, say).
+   * @param {(file: NamedFile) => boolean} [skip] Tells which files to
+   *   leave out (those whose `values` the caller could not decode, say).
    * @returns {Array<CorpusItem>} The items.
    */
   static itemsOf(caseFiles, skip = () => false) {
     const result = [];
 
-    for (const file of caseFiles) {
-      const readAs = SuiteCorpus.#formatsReadByCommands(file);
+    for (const caseFile of caseFiles) {
+      const readAs = SuiteCorpus.#formatsReadByCommands(caseFile);
 
-      for (const section of file.files) {
-        if (skip(section)) {
+      for (const file of caseFile.files) {
+        if (skip(file)) {
           continue;
         }
 
-        const dot     = section.name.lastIndexOf('.');
+        const dot     = file.name.lastIndexOf('.');
         const byName  = (dot < 0)
           ? null
-          : CorpusItem.formatOfExtension(section.name.slice(dot + 1));
+          : CorpusItem.formatOfExtension(file.name.slice(dot + 1));
         const formats = (byName === null)
-          ? [...(readAs.get(section.name) ?? [])]
+          ? [...(readAs.get(file.name) ?? [])]
           : [byName];
 
         for (const format of formats) {
           const suffix = (byName === null) ? ` (read as ${format})` : '';
           result.push(new CorpusItem(
-            `conformance ${file.path}: ${section.name}${suffix}`,
-            format, section.bytes));
+            `conformance ${caseFile.directory}: ${file.name}${suffix}`,
+            format, file.bytes));
         }
       }
     }
@@ -65,16 +62,16 @@ export class SuiteCorpus {
   }
 
   /**
-   * Gets, for each file section a case file's commands read as values, the
+   * Gets, for each of a case's files its commands read as values, the
    * formats they read it in.
    *
-   * @param {CaseFile} file The case file.
-   * @returns {Map<string, Set<string>>} The formats, by section name.
+   * @param {CaseFile} caseFile The case file.
+   * @returns {Map<string, Set<string>>} The formats, by file name.
    */
-  static #formatsReadByCommands(file) {
+  static #formatsReadByCommands(caseFile) {
     const result = new Map();
 
-    for (const command of file.commands) {
+    for (const command of caseFile.commands) {
       const line = CommandLine.recognize(command.text);
 
       if (line === null) {
@@ -100,7 +97,7 @@ export class SuiteCorpus {
       }
 
       for (const name of names) {
-        if (file.fileNamed(name) === null) {
+        if (caseFile.fileNamed(name) === null) {
           continue;
         }
 

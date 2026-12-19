@@ -25,11 +25,17 @@ export class CommandSection {
   #status;
 
   /**
-   * @type {?string} The name of the file section the expected stdout was
+   * @type {?string} The name of the case's file the expected stdout was
    * taken from (a `-- < <name>` terminator), or `null` if it was written out
    * in the case.
    */
   #stdoutReference;
+
+  /**
+   * @type {?string} The name of the case's file the expected stderr was
+   * taken from, or `null` if it was written out in the case, or not given.
+   */
+  #stderrReference;
 
   /**
    * @type {{ start: number, end: number }} The expectation's place in the
@@ -48,18 +54,22 @@ export class CommandSection {
    * @param {Uint8Array} stdout The expected stdout.
    * @param {?Uint8Array} stderr The expected stderr, or `null`.
    * @param {number} status The expected exit status.
-   * @param {?string} stdoutReference The file section the expected stdout
+   * @param {?string} stdoutReference The case's file the expected stdout
    *   was taken from, or `null` if it was written out.
+   * @param {?string} stderrReference The case's file the expected stderr
+   *   was taken from, or `null` if it was written out or not given.
    * @param {{ start: number, end: number }} span The expectation's place in
    *   the file, as 0-based line indices, end exclusive.
    */
-  constructor(line, text, stdout, stderr, status, stdoutReference, span) {
+  constructor(line, text, stdout, stderr, status,
+      stdoutReference, stderrReference, span) {
     this.#line            = line;
     this.#text            = text;
     this.#stdout          = stdout;
     this.#stderr          = stderr;
     this.#status          = status;
     this.#stdoutReference = stdoutReference;
+    this.#stderrReference = stderrReference;
     this.#span            = Object.freeze({ ...span });
     Object.freeze(this);
   }
@@ -90,6 +100,14 @@ export class CommandSection {
     return this.#stderr ?? new Uint8Array(0);
   }
 
+  /**
+   * @returns {?string} The name of the case's file the expected stderr was
+   * taken from, or `null` if it was written out in the case, or not given.
+   */
+  get stderrReference() {
+    return this.#stderrReference;
+  }
+
   /** @returns {Uint8Array} The expected stdout. */
   get stdout() {
     return this.#stdout;
@@ -97,16 +115,16 @@ export class CommandSection {
 
   /**
    * @returns {boolean} Whether the expected stdout was written out in the
-   * case, as opposed to taken from a file section. A `| quote` command's
+   * case, as opposed to taken from a file. A `| quote` command's
    * written-out expectation is compared as a string value; one taken from a
-   * file section is compared bytewise like any other.
+   * file is compared bytewise like any other.
    */
   get stdoutIsLiteral() {
     return this.#stdoutReference === null;
   }
 
   /**
-   * @returns {?string} The name of the file section the expected stdout was
+   * @returns {?string} The name of the case's file the expected stdout was
    * taken from, or `null` if it was written out in the case.
    */
   get stdoutReference() {

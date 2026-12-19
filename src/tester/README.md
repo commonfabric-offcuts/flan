@@ -20,24 +20,41 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   Playwright and reports.
 * `conformance/`: the conformance suite tooling, over the cases in the
   top-level `conformance/` directory.
-  * `CaseFile.js`: parser for the case files, runtime-neutral. The one
-    parser of that format; every consumer below goes through it. A `values`
-    section is decoded through a function the caller supplies
-    (`ValuesDecoder.js` makes one over the library). A parsed file holds its
-    sections as `FileSection`s and `CommandSection`s.
+  * `CaseFile.js`: parser for the cases, runtime-neutral. The one parser of that
+    format; every consumer below goes through it. A `values` section is decoded
+    through a function the caller supplies (`ValuesDecoder.js` makes one over
+    the library). It also takes the other files of the case directory, and
+    `parseAll()` and `parseEach()` group a whole suite's files into cases. A
+    parsed case holds its files, of both kinds, as `NamedFile`s, and its
+    commands as `CommandSection`s.
   * `CommandLine.js`: the partial command recognizer for the in-process run,
     reading the one shape of command line that `conformance/README.md`
     documents for it.
   * `InProcessRun.js`: the runner of a recognized command for the in-process
-    run, through the library's `Fvi.run()` with a case file's file sections as
-    its inputs, built over the library the caller has.
-  * `CaseWriter.js`: writer of case files, for the tools that generate them.
+    run, through the library's `Fvi.run()` with a case's files as its inputs,
+    built over the library the caller has.
+  * `CaseWriter.js`: writer of the text of case files, for the tools that
+    generate them. `GeneratedArea.js` puts those cases on disk, and removes them
+    before they are made again (Node).
   * `CaseUpdater.js`: rewrites a case file's expectations from the outcomes
     `run-cli.js --update` observes. `Inexpressible.js` is the error it throws
     and catches for an outcome that cannot be written as an expectation.
+  * `tidy-cases.js`: moves files between sections of the case files and files
+    beside them, by the placement rule in `conformance/README.md`.
+    `scripts/dev-tidy-conformance` wraps it. `CaseTidier.js` plans the moves,
+    with no file access, and checks that a case stays equivalent; a
+    `TidyPlan.js` instance is its plan for one case; and `TidyWriter.js`
+    carries one out on disk.
   * `loadFiles.js`: reads every file under the conformance directory from
-    disk (Node), for `CaseFile.parseAll()` to tell the case files from the
-    others.
+    disk (Node), for `CaseFile.parseAll()` to tell the cases' files from the
+    others. One which is not a regular file of valid UTF-8 has `null` as its
+    text, which the parser reports.
+  * `list-case-files.js`: lists the paths of the case files, for a tool that
+    is not in JavaScript (the editor tooling's checks).
+  * `SyntaxInputs.js`: finds the cases' files that hold text in one syntax
+    (Flan or FVAL1), and which of those must parse, as the cases' commands
+    tell, each as a `SyntaxInput`. `write-syntax-inputs.js` writes those out,
+    for the checks of the editor tooling's grammars.
   * `generate-files.js`: writes those files into a module,
     `conformance/generated/files.js` (build output; `scripts/dev-build` makes
     it), so that unit tests can get at them in the browser.
@@ -234,7 +251,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   and against an altered copy.
 * `test/`: this tooling's own unit tests (for `CaseFile`, `CommandLine`,
   `MarkdownDoc`, `CommandExampleBlock`, and others), run the same way as a
-  product tree's.
+  product tree's. Those in `test/node/` are of tooling which uses Node's own
+  modules (`loadFiles`, `GeneratedArea`, and others), and run only under Node.
 * `unit/`: helpers that the unit tests of several product packages share,
   such as `chunkySource.js`, which delivers a text in small chunks to a
   reader, and `spanText.js`, which rewrites a runtime error's message to name

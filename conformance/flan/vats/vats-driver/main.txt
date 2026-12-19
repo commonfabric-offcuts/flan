@@ -1,0 +1,14 @@
+#
+# An `fvi`-like driver written in Flan: it makes a vat for a user's
+# program, whose face is a function, then calls that once per value read,
+# writing what each call gives.
+#
+
+$ printf '1 2 3' | flan driver.flan
+{doubled:2,n:1}
+
+{doubled:4,n:2}
+
+{doubled:6,n:3}
+
+--

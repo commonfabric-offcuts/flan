@@ -89,7 +89,7 @@ const MATCHING = [
   ok('"[1, 2]\\n"\n')
 ];
 
-const parse = () => CaseFile.parse('a/a-1.txt', SOURCE, values);
+const parse = () => CaseFile.parse('a/a-1/main.txt', SOURCE, values);
 
 describe('update()', () => {
   test('splices after the continuation lines of a continued command', () => {
@@ -106,7 +106,7 @@ describe('update()', () => {
       '--',
       ''
     ].join('\n');
-    const file   = CaseFile.parse('a/a-1.txt', source, values);
+    const file   = CaseFile.parse('a/a-1/main.txt', source, values);
     const same   = CaseUpdater.update(file, [ok('"array"\n2\n')], quoted);
     const result = CaseUpdater.update(file, [ok('"array"\n3\n')], quoted);
 
@@ -176,6 +176,41 @@ describe('update()', () => {
     expect(result.kept.length).toBe(1);
     expect(result.kept[0].command.line).toBe(23);
     expect(result.kept[0].note).toBe('kept: stdout differs from `raw.txt`');
+  });
+
+  test('keeps a reference to a file in the case directory, matching or not', () => {
+    const source = '$ fvi < x.fval\n-- < x.fval\n';
+    const file   = CaseFile.parse('a/a-1/main.txt', source, values,
+      [{ path: 'a/a-1/x.fval', text: '[1]\n' }]);
+    const same   = CaseUpdater.update(file, [ok('[1]\n')], quoted);
+    const result = CaseUpdater.update(file, [ok('[2]\n')], quoted);
+
+    expect(same).toStrictEqual({ text: source, changed: 0, kept: [] });
+    expect(result.text).toBe(source);
+    expect(result.changed).toBe(0);
+    expect(result.kept.map((k) => k.note))
+      .toStrictEqual(['kept: stdout differs from `x.fval`']);
+  });
+
+  test('keeps a reference under `stderr:`, matching or not', () => {
+    const source = 'e.txt:\noops\n--\n$ x\n--\nstderr:\n-- < e.txt\nexit 1\n';
+    const file   = CaseFile.parse('a/a-1/main.txt', source, values);
+    const same   =
+      CaseUpdater.update(file, [ok('', 'oops\n', 1)], quoted);
+    const stdout =
+      CaseUpdater.update(file, [ok('new\n', 'oops\n', 1)], quoted);
+
+    expect(same).toStrictEqual({ text: source, changed: 0, kept: [] });
+    expect(stdout.text).toBe(source.replace('$ x\n', '$ x\nnew\n'));
+
+    for (const stderr of ['other\n', '']) {
+      const result = CaseUpdater.update(file, [ok('', stderr, 1)], quoted);
+
+      expect(result.text).toBe(source);
+      expect(result.changed).toBe(0);
+      expect(result.kept.map((k) => k.note))
+        .toStrictEqual(['kept: stderr differs from `e.txt`']);
+    }
   });
 
   test('keeps what cannot be written, and reports it', () => {

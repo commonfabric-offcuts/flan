@@ -4,7 +4,7 @@
 ((file_section
   name: (file_name) @_name
   content: (content) @injection.content)
-  (#match? @_name "\\.fval$")
+  (#match? @_name "\\.fval1?$")
   (#set! injection.language "fval1"))
 
 ((file_section

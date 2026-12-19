@@ -112,7 +112,7 @@ mkdir -p "${copyDir}/tester/conformance/generated" || exit "$?"
 cat > "${copyDir}/tester/conformance/generated/files.d.ts" << 'EOD'
 // Declaration for the module that `scripts/dev-build` generates; see
 // `src/tester/conformance/generate-files.js`.
-export const CONFORMANCE_FILES: Array<{ path: string, text: string }>;
+export const CONFORMANCE_FILES: Array<{ path: string, text: string | null }>;
 EOD
 
 # The build-time define of the standalone build (`src/tester/build/

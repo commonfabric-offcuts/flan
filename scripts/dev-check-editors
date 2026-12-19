@@ -11,10 +11,10 @@
 #
 # * `src/editors/tree-sitter-flan/check-repo-flan.sh`: builds the Flan
 #   grammar, runs its corpus and highlight tests, validates its queries, and
-#   parses the repository's `.flan` files.
+#   parses the repository's `.flan` files, the conformance suite's included.
 # * `src/editors/tree-sitter-fval1/check-repo-fval1.sh`: builds the FVAL1
 #   grammar, runs its corpus and highlight tests, validates its queries, and
-#   parses the FVAL1 inputs of the conformance suite.
+#   parses the conformance suite's `.fval` and `.fval1` files.
 # * `src/editors/tree-sitter-flan-case/check-repo-flan-case.sh`: builds the
 #   case file grammar, runs its corpus tests, validates its queries, and
 #   parses every case file of the conformance suite.

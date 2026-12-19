@@ -2,7 +2,7 @@ Tree-sitter Grammar for Case Files
 ==================================
 
 Tree-sitter grammar, external scanner, corpus tests, and editor queries for the
-case files of the conformance suite (`conformance/**/*.txt`), in the format that
+case files of the conformance suite, in the format that
 [`conformance/README.md`](../../../conformance/README.md#case-files) specifies.
 
 ## Layout
@@ -20,8 +20,8 @@ case files of the conformance suite (`conformance/**/*.txt`), in the format that
   `overrides.scm` (the single copy of the queries, shared with
   [`../zed/`](../zed/) when staging). `injections.scm` injects:
   * Into a file section's content, the language of its name's suffix: FVAL1
-    (`.fval`), Flan (`.flan`), JSON (`.json`, and `.fvj1`, since FVJ1 is JSON),
-    or JSONC (`.jsonc`); and FVAL1 into a `values` section.
+    (`.fval`, `.fval1`), Flan (`.flan`), JSON (`.json`, and `.fvj1`, since FVJ1
+    is JSON), or JSONC (`.jsonc`); and FVAL1 into a `values` section.
   * Flan into the program of `fvi` or `flan`, and FVAL1 into the value of a
     `--tty=` or `--read-value=` option, where the program or value is one
     unquoted or quoted part. A double-quoted one with a backslash in it, or a
@@ -39,7 +39,8 @@ case files of the conformance suite (`conformance/**/*.txt`), in the format that
   `out/tree-sitter-flan-case/` and runs `tree-sitter generate --abi=14` there.
 * `check-repo-flan-case.sh`: builds into `out/tree-sitter-flan-case/`, runs the
   corpus tests, validates the query files, and parses every case file in
-  `conformance/`.
+  `conformance/` (as the suite's own parser tells them from the other files
+  there).
 
 ## Grammar scope
 

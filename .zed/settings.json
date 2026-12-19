@@ -1,8 +1,24 @@
-// Zed's settings for this project. The case files of the conformance suite are
-// `.txt` files, selected by their path for the language of the dev extension
-// staged by `src/editors/zed/prepare-dev-extension.sh`.
+// Zed's settings for this project.
 {
   "file_types": {
-    "Flan Case File": ["**/conformance/**/*.txt"]
+    // The case files of the conformance suite, each the `main.txt` of its
+    // case's directory, for the language of the dev extension staged by
+    // `src/editors/zed/prepare-dev-extension.sh`.
+    "Flan Case File": ["**/conformance/**/main.txt"],
+    // An FVJ1 text is JSON after its `fvj1:` prefix.
+    "JSON": ["fvj1"]
+  },
+  // A conformance case may be about how its JSON is laid out, which formatting
+  // would change without failing the case.
+  "languages": {
+    // A section of a case file may be about its whitespace, which Zed would
+    // otherwise change when it saves the file.
+    "Flan Case File": {
+      "ensure_final_newline_on_save": false,
+      "format_on_save": "off",
+      "remove_trailing_whitespace_on_save": false
+    },
+    "JSON": { "format_on_save": "off" },
+    "JSONC": { "format_on_save": "off" }
   }
 }

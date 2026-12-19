@@ -10,28 +10,28 @@
  *
  * `<command>` plus `<arg>`s is how to run `fvi`: the runner puts a wrapper
  * named `fvi` which runs exactly that, and a `quote` wrapper, first on the
- * `PATH` of every command line it runs. Each case file gets a fresh
- * temporary working directory holding its file sections; each command line
- * runs as `bash -c` with `set -o pipefail`, in an environment of just `PATH`
- * (the wrappers' directory, then this process's `PATH`) and `HOME` (the
- * working directory); its stdout and stderr are compared bytewise with the
- * case's expectations (stdout as a string value when the command line ends
- * in `| quote` and the expectation is written out) and its status with the
- * case's `exit`. `--only` restricts the run to files whose path contains the
- * given text; `--shell-only` restricts it to the command lines outside the
+ * `PATH` of every command line it runs. Each case gets a fresh temporary
+ * working directory holding its file sections and the other files of its case
+ * directory, all written from what was loaded; each command line runs as
+ * `bash -c` with `set -o pipefail`, in an environment of just `PATH` (the
+ * wrappers' directory, then this process's `PATH`) and `HOME` (the working
+ * directory); its stdout and stderr are compared bytewise with the case's
+ * expectations (stdout as a string value when the command line ends in
+ * `| quote` and the expectation is written out) and its status with the case's
+ * `exit`. `--only` restricts the run to cases whose case file's path contains
+ * the given text; `--shell-only` restricts it to the command lines outside the
  * shape `CommandLine` recognizes, the ones the in-process run (the unit test
  * `flan/test/conformance.test.js`) skips; `--jobs` sets how many commands run
- * at once (default: `os.availableParallelism()`). As commands finish, it
- * writes a progress line every ten case files done (see `RunProgress`).
- * `--library` names the library's entry point, used to decode `values`
- * sections and to read `| quote` outputs (default: the built JS tree beside
- * this tooling). `--flan` names the implementation's `flan` (a `.js` file
- * runs under Node), for which the runner puts a `flan` wrapper beside the
- * others; without it, a command that runs `flan` is skipped, and counted as
- * skipped. `--flan-system` names the directory of system Flan modules, of
- * which the working directory of each case file in {@link SYSTEM_FLAN_AREA}
- * gets a copy, as `flan-system/` (default: `src/flan-system`, beside the
- * conformance directory's parent's `src/`).
+ * at once (default: `os.availableParallelism()`). As commands finish, it writes
+ * a progress line every ten case files done (see `RunProgress`). `--library`
+ * names the library's entry point, used to decode `values` sections and to read
+ * `| quote` outputs (default: the built JS tree beside this tooling). `--flan`
+ * names the implementation's `flan` (a `.js` file runs under Node), for which
+ * the runner puts a `flan` wrapper beside the others; without it, a command
+ * that runs `flan` is skipped, and counted as skipped. `--flan-system` names
+ * the directory of system Flan modules, of which the working directory of each
+ * case in {@link SYSTEM_FLAN_AREA} gets a copy, as `flan-system/` (default:
+ * `src/flan-system`, beside the conformance directory's parent's `src/`).
  *
  * With `--update`, instead of judging, the runner rewrites each case file's
  * expectations to what the commands produced, as `conformance/README.md`
@@ -41,7 +41,7 @@
  * Exits 0 if every case passes (or, with `--update`, once the files are
  * written, if it kept no command for review), 1 if any fails (or, with
  * `--update`, if it kept any) or if a file under the conformance directory
- * is not a case file (by its path) or is malformed, 2 on usage problems.
+ * is not a case's (by its path) or is malformed, 2 on usage problems.
  */
 
 import { cp, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -59,6 +59,8 @@ import { ShellHarness } from './ShellHarness.js';
 import { ValuesDecoder } from './ValuesDecoder.js';
 import { loadFiles } from './loadFiles.js';
 
+/** @typedef {import('./CaseFile.js').SourceFile} SourceFile */
+
 /**
  * @type {RegExp} Matcher for a command line that runs `flan`: one of its
  * commands (the first, or one after a `|`, `;`, `&`, `(`, `{`, `!`, a
@@ -69,7 +71,7 @@ const FLAN_COMMAND_REGEX =
   /(?:^|[|;&({!`\n])(?:\s*[A-Za-z_]\w*=\S*)*\s*flan(?:\s|$)/;
 
 /**
- * @type {string} The area whose case files run the system Flan modules, and
+ * @type {string} The area whose cases run the system Flan modules, and
  * so get a copy of them in their working directories.
  */
 const SYSTEM_FLAN_AREA = 'flan/systemFlan/';
@@ -208,11 +210,13 @@ function report(path, command, problem, result, quoted) {
 }
 
 /**
- * Rewrites the case files from the observed outcomes, and reports.
+ * Rewrites the case files from the observed outcomes, and reports. Only case
+ * files are written: a case's other files are inputs and references, which an
+ * update leaves as they are.
  *
  * @param {string} dir The conformance directory.
- * @param {Array<{ path: string, text: string }>} sources The files as
- *   loaded, for telling a rewritten text from the original.
+ * @param {ReadonlyArray<SourceFile>} sources The files as loaded, for telling
+ *   a rewritten text from the original.
  * @param {Array<{ file: object, cmd: object, result: object }>} results The
  *   outcomes, in file and command order.
  * @param {{ contentOf: Function }} quoted The comparer for `| quote` outputs.

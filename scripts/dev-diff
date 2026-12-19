@@ -17,8 +17,8 @@
 # compare against; `--tree` names the build under test, by default this
 # tree's `out/flan-js`. `--build` runs `scripts/dev-build --js` first.
 #
-# The corpus: the values of the conformance suite (every file section of
-# every case file that holds values, read in its format), from this tree's
+# The corpus: the values of the conformance suite (every file of
+# every case that holds values, read in its format), from this tree's
 # `conformance/` or the one `--corpus-from` names (`none` for no suite); the
 # files under `--corpus=<dir>`, each read in the format its extension names
 # (`.fval`, `.fvj1`, `.json`, `.jsonc`), or all in `--read-format`; and the

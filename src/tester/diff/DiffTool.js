@@ -220,10 +220,13 @@ export class DiffTool {
   }
 
   /**
-   * Gets the corpus items of a conformance suite. A case file that does not
+   * Gets the corpus items of a conformance suite. A case that does not
    * parse, and a `values` section the tree's library does not decode (as in
    * a suite whose syntax differs from the tree's), are left out, with a note
-   * on stderr.
+   * on stderr. A file which by its path belongs to no case is passed over,
+   * since the suite may be another tree's, with other files kept in it. A
+   * directory with no case at all is a usage error, rather than a suite with
+   * nothing in it to compare.
    *
    * @param {string} dir The suite's directory.
    * @returns {Promise<Array<CorpusItem>>} The items.
@@ -247,16 +250,20 @@ export class DiffTool {
       }
     };
 
-    for (const { path, text } of await loadFiles(dir)) {
-      if (!CaseFile.isCaseFile(path)) {
-        continue;
-      }
+    const files = (await loadFiles(dir)).filter(({ path }) =>
+      CaseFile.isCaseFile(path) || CaseFile.isCaseDirectoryFile(path));
 
-      try {
-        caseFiles.push(CaseFile.parse(path, text, decodeOrMark));
-      } catch (e) {
+    if (!files.some(({ path }) => CaseFile.isCaseFile(path))) {
+      throw new DiffTool.UsageError(`No conformance cases (<area>/<area>-<what>/${CaseFile.MAIN_NAME}) under: ${dir}`);
+    }
+
+    for (const result of CaseFile.parseEach(files, decodeOrMark)) {
+      if (result.caseFile !== null) {
+        caseFiles.push(result.caseFile);
+      } else {
         unparsed++;
-        console.error(`Left out of the corpus: ${DiffTool.#messageOf(e)}`);
+        console.error(
+          `Left out of the corpus: ${DiffTool.#messageOf(result.error)}`);
       }
     }
 
@@ -265,7 +272,7 @@ export class DiffTool {
     const notes = [];
 
     if (unparsed !== 0) {
-      notes.push(`${unparsed} case file(s) that did not parse`);
+      notes.push(`${unparsed} case(s) that did not parse`);
     }
 
     let skipped = 0;

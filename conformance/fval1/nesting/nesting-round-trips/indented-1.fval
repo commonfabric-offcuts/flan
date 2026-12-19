@@ -1,0 +1,16 @@
+[
+  #Tagged@1 {
+    k: @sym
+  },
+  #0x[0102],
+  {
+    bytes: #0x[],
+    empty: [],
+    nested: [
+      {
+        deep: #T@1("x")
+      }
+    ],
+    rec: {}
+  }
+]

@@ -1,0 +1,124 @@
+#
+# Line breaks in a top-level program: outside every delimiter, a line break
+# that is not inside a comment ends the expression. Inside a delimiter, or
+# inside a block comment, a line break is whitespace, so an expression is
+# continued across lines by putting it in parentheses. Most programs here
+# are files, given with `--load-from`.
+#
+# Style departure: line breaks and `;` are placed as each case needs, since
+# they are what this file shows; some programs end lines with `;` or put
+# several statements on a line.
+#
+
+#
+# One expression per line.
+#
+
+$ fvi --write-format=compact --load-from=lines.flan < value.fval
+[1,2]
+"xy"
+2
+--
+
+#
+# A line that begins with `[` or `(` begins a new expression: it is not a
+# bracket form, nor a call of the method named on the line before, which is
+# a getter call here, and no class has it.
+#
+
+$ fvi --write-format=compact --load-from=newExpressions.flan < value.fval
+"xy"
+["b"]
+2
+@Int
+2
+--
+
+$ fvi --load-from=noCall.flan < value.fval
+--
+stderr:
+stdin: noCall.flan:1:1-7: Cannot get `.hash` of a value of class `Record`.
+--
+exit 1
+
+#
+# Parentheses continue an expression across lines, with a getter call, a
+# bracket form, or a method call on each line.
+#
+
+$ fvi --write-format=compact --load-from=chain.flan < value.fval
+2
+32
+--
+
+#
+# Inside every kind of delimiter a line break is whitespace: a bracket form's
+# key, a parenthesized expression, an array, a record, a part, a pickle's
+# payload, and a method's arguments.
+#
+
+$ fvi --write-format=compact --load-from=delimiters.flan < value.fval
+2
+"xy"
+[1,2]
+{n:"xy"}
+#T@1(2)
+#T@1[1]
+32
+--
+
+#
+# Blank lines and comments may come before, between, and after the
+# expressions. A line break inside a block comment is not one that ends the
+# expression; the one that ends a `//` comment is.
+#
+
+$ fvi --write-format=compact --load-from=comments.flan < value.fval
+2
+@Record
+2
+--
+
+#
+# `;` separates expressions that share a line, and may end a line; a single
+# `;` may end the list.
+#
+
+$ fvi --write-format=compact --load-from=mixed.flan < value.fval
+2
+@Record
+"xy"
+[1,2]
+2
+--
+
+#
+# Each line break FVAL1 recognizes: `\r\n`, `\r`, and `\n`.
+#
+
+crlf.txt: values
+"it.size\r\nit.class.name\rit[\"b\"]\r\n"
+--
+
+$ fvi --write-format=compact --load-from=crlf.txt < value.fval
+2
+@Record
+"xy"
+--
+
+#
+# The expression argument may span lines too. (The shell's `$'...'` writes each
+# line break as `\n`; the in-process run does not take that quoting, so these
+# run only through the shell.)
+#
+
+$ fvi --write-format=compact $'it.size\n(it[@b]\n  .length)' < value.fval
+2
+2
+--
+
+$ fvi --no-read --write-format=compact $'[1, 2].length\n(3)\n[4]'
+2
+3
+[4]
+--

@@ -5,8 +5,9 @@
 # 1. Runs the Tree-sitter corpus tests (`tree-sitter test`).
 # 2. Validates all query files (`highlights.scm`, `injections.scm`,
 #    `brackets.scm`, `overrides.scm`) against a case file.
-# 3. Parses every case file under `conformance/` and exits nonzero if any file
-#    has an `ERROR` or `MISSING` node.
+# 3. Parses every case file under `conformance/` (as `CaseFile` tells them from
+#    the other files there) and exits nonzero if any has an `ERROR` or `MISSING`
+#    node.
 #
 # Everything is generated and run under `out/tree-sitter-flan-case/`, leaving
 # the source tree untouched.
@@ -50,21 +51,17 @@ echo "==> Generating grammar in out/tree-sitter-flan-case/..."
 echo "==> Running tree-sitter corpus tests..."
 (cd "${grammarDir}" && run-tree-sitter test)
 
-caseFiles=()
-while IFS= read -r file; do
-  caseFiles+=("${file}")
-done < <(find "${projectDir}/conformance" -name '*.txt' | sort)
-
-if [[ ${#caseFiles[@]} -eq 0 ]]; then
-  echo "No case files found." >&2
-  exit 1
-fi
+caseList="${grammarDir}/case-files.list"
+node "${srcDir}/tester/conformance/list-case-files.js" \
+  "${projectDir}/conformance" > "${caseList}"
+IFS= read -r firstFile < "${caseList}"
 
 echo "==> Validating query files..."
 for q in highlights.scm injections.scm brackets.scm overrides.scm; do
-  (cd "${grammarDir}" && run-tree-sitter query "queries/${q}" "${caseFiles[0]}" >/dev/null)
+  (cd "${grammarDir}" && run-tree-sitter query "queries/${q}" "${firstFile}" >/dev/null)
 done
 
 echo "==> Parsing all case files under conformance/..."
-(cd "${grammarDir}" && run-tree-sitter parse --quiet --stat "${caseFiles[@]}")
-echo "All ${#caseFiles[@]} case files parsed cleanly."
+(cd "${grammarDir}" \
+  && run-tree-sitter parse --quiet --stat --paths "${caseList}")
+echo "All $(wc -l < "${caseList}" | tr -d ' ') case files parsed cleanly."

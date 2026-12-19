@@ -20,8 +20,9 @@ function bytesEqual(a, b) {
  * Rewriter of case files' expectations from observed command outcomes, for
  * `run-cli.js --update`: it replaces each command's expectation (its stdout
  * block, its `stderr:` block, and its `exit` line) with what the command
- * produced, and touches nothing else in the file. `conformance/README.md`
- * ("Updating expectations") states what is rewritten and what is kept.
+ * produced, and touches nothing else in the file, nor any other file of the
+ * case. `conformance/README.md` ("Updating expectations") states what is
+ * rewritten and what is kept.
  */
 export class CaseUpdater {
   //
@@ -97,7 +98,7 @@ export class CaseUpdater {
    * @param {object} command The `CommandSection`.
    * @param {{ status: ?number, stdout: Uint8Array, stderr: Uint8Array }}
    *   observed The outcome.
-   * @param {object} file The `CaseFile`, for a referenced section.
+   * @param {object} file The `CaseFile`, for a referenced file.
    * @param {{ contentOf: Function }} quoted The `QuotedOutput` comparer.
    * @returns {{ lines: ?Array<string>, note: ?string }} The new lines, or
    *   `null` lines and a note giving the reason the expectation is kept.
@@ -134,7 +135,14 @@ export class CaseUpdater {
 
     let stderrLines = [];
 
-    if (observed.stderr.length !== 0) {
+    if (command.stderrReference !== null) {
+      const name = command.stderrReference;
+
+      if (!bytesEqual(observed.stderr, file.fileNamed(name).bytes)) {
+        return kept(`stderr differs from \`${name}\``);
+      }
+      stderrLines = ['stderr:', `-- < ${name}`];
+    } else if (observed.stderr.length !== 0) {
       try {
         stderrLines = ['stderr:', ...CaseUpdater.blockLines(observed.stderr)];
       } catch (e) {
