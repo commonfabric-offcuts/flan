@@ -292,6 +292,18 @@ export class FabricInputStream extends FabricObject {
   /** @type {FabricClass} The class of these objects, `InputStream`. */
   static CLASS = FabricClass.define('InputStream', -10n);
 
+  /**
+   * Internal: for `@this/std-builtins` only. Makes a shared stream state over
+   * a byte source, so that multiple vats built from one import resolution
+   * share the same buffered bytes, position, and closed state.
+   *
+   * @param {ByteSource} source Where the bytes come from.
+   * @returns {InputStreamState} The shared state.
+   */
+  static makeState(source) {
+    return new InputStreamState(source);
+  }
+
   static {
     Object.freeze(this);
   }

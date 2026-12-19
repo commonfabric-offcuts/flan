@@ -39,11 +39,10 @@ import { FabricTerminal } from '#x/FabricTerminal';
  * replaced.
  *
  * The standard set itself ({@link FabricIntrinsics.INSTANCE}) is of no
- * vat, and has no `iota()` to make (a `core:` module is evaluated with it).
- * Each vat has its own copy of the set it is given ({@link #forVat}), whose
- * `iota()` makes the vat's `iota`s. Every set's `iota` has the sequence
- * number of its place among the built-in objects (see `BuiltIns`), the same
- * in every vat, as every built-in object's is.
+ * vat, and has no `iota()` to make (a `core:` module is evaluated with it);
+ * its `iota` is a shared built-in `iota` (`< 0`). Each vat has its own copy
+ * of the set it is given ({@link #forVat}), whose `iota` is minted from the
+ * vat's own `IotaFactory` and whose `iota()` makes the vat's `iota`s.
  */
 export class FabricIntrinsics extends FabricObject {
   // @defaultConstructor
@@ -101,8 +100,7 @@ export class FabricIntrinsics extends FabricObject {
    * Makes a vat's own copy of this set of intrinsics, which a vat evaluates
    * its programs with: the same methods, with `iota()` making `iota`s with
    * the vat's own maker, and `exit` the vat's own exit breaker. Its `iota`
-   * has the standard set's sequence number and name, as it stands in its
-   * place in the vat.
+   * is minted from `iotaFactory`, named `intrinsics`.
    *
    * @param {IotaFactory} iotaFactory The maker of the vat's `iota`s.
    * @param {FabricBreaker} exit The vat's exit breaker.
@@ -116,8 +114,7 @@ export class FabricIntrinsics extends FabricObject {
     }
 
     const Cls    = /** @type {typeof FabricIntrinsics} */ (this.constructor);
-    const result = new Cls(
-      IotaFactory.builtIn(FabricIntrinsics.SEQUENCE, FabricIntrinsics.NAME));
+    const result = new Cls(iotaFactory.makeIota(FabricIntrinsics.NAME));
 
     result.#vatIotas      = iotaFactory;
     result.#vatExit       = exit;
@@ -220,8 +217,7 @@ export class FabricIntrinsics extends FabricObject {
       }
     };
 
-    return new Derived(
-      IotaFactory.builtIn(FabricIntrinsics.SEQUENCE, FabricIntrinsics.NAME));
+    return new Derived(IotaFactory.builtIn(-4n, FabricIntrinsics.NAME));
   }
 
   /**
@@ -858,15 +854,9 @@ export class FabricIntrinsics extends FabricObject {
   /** @type {string} The name it is bound under, and its `iota`'s name. */
   static NAME = 'intrinsics';
 
-  /**
-   * @type {bigint} The sequence number of its `iota`: its place among the
-   * built-in objects (see `BuiltIns`).
-   */
-  static SEQUENCE = -4n;
-
   /** @type {FabricIntrinsics} The intrinsics object, the standard set. */
   static INSTANCE = new FabricIntrinsics(
-    IotaFactory.builtIn(FabricIntrinsics.SEQUENCE, FabricIntrinsics.NAME));
+    IotaFactory.builtIn(-4n, FabricIntrinsics.NAME));
 
   /**
    * @type {FabricIntrinsics} The standard set of intrinsics: the one

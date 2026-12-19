@@ -5,3 +5,5 @@ export { FabricDataFormats } from '#x/FabricDataFormats';
 export { FabricDebugger } from '#x/FabricDebugger';
 export { FabricDebuggerFormat } from '#x/FabricDebuggerFormat';
 export { FabricImplementation } from '#x/FabricImplementation';
+
+/** @typedef {import('#x/BuiltIns').TypeFacilities} TypeFacilities */

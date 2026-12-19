@@ -69,9 +69,6 @@ export class FabricDebuggerFormat extends FabricObject {
   /** @type {string} The name of the `iota` of the host's one. */
   static NAME = 'debuggerFormat';
 
-  /** @type {bigint} The sequence number of the `iota` of the host's one. */
-  static SEQUENCE = -81n;
-
   /**
    * @type {ReadonlyArray<string>} The keyword arguments of `write`: those of
    * `debug`'s.
