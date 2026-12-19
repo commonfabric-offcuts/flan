@@ -238,25 +238,24 @@ stands for it there is the receiving vat's own:
   reaching the same terminal; and a `debugger`'s `format` is the `format` of
   its `debugger` made again. An output stream made again writes through the
   same output in order with the original, with the same `.isTerminal` and
-  `.columns` getters. An input stream made again shares its source, its
-  buffered bytes, and its position (including line and column counting) with
-  the original, so reads interleaved across vats take from the one stream in
-  order; a [`RewindableInputStream`](./streams.md#rewindable-input-streams)
-  made again likewise shares its rewindable state (marks, history, rewinds,
-  and releases) across vats. Either kind of stream made again is closed with
-  its original: closing either one (or the evaluating context closing it, or
-  ending the vat which opened the file) closes both, and a later read or write
-  through the other is the error of a closed stream.
+  `.columns` getters. An input stream made again (a plain `InputStream`; a
+  [`RewindableInputStream`](./streams.md#rewindable-input-streams) crosses as
+  a forwarder instead) shares its source, its buffered bytes, and its position
+  (including line and column counting) with the original, so reads interleaved
+  across vats take from the one stream in order. Either kind of stream made
+  again is closed with its original: closing either one (or the evaluating
+  context closing it, or ending the vat which opened the file) closes both, and
+  a later read or write through the other is the error of a closed stream.
 * **A built-in every vat shares** (a built-in class, a function of `core:tty`,
   `core:errors`, or `core:guards`) crosses as itself: it is the same in every
   vat already. The intrinsics object is not one: each vat has its own, whose
   `iota()` makes that vat's `iota`s, so it crosses as any other object does.
 * **Any other object**, such as a function, an object of a class a program
-  defines, a [`StreamMark`](./streams.md#streammark), or a breaker (an exit
-  breaker among them), crosses as a **forwarder**: an object of the receiving
-  vat, of the class `Forwarder`, whose `iota` is a fresh one of that vat's
-  own, named as the object's is. It answers the methods every object has
-  itself (`iota`, `class`, `==`, and the rest) but `op as`, which an
+  defines, a [`RewindableInputStream`](./streams.md#rewindable-input-streams),
+  a [`StreamMark`](./streams.md#streammark), or a breaker (an exit breaker
+  among them), crosses as a **forwarder**: an object of the receiving vat, of
+  the class `Forwarder`, whose `iota` is a fresh one of that vat's own, named
+  as the object's is. It answers the methods every object has itself (`iota`, `class`, `==`, and the rest) but `op as`, which an
   object may define as its own; and every other method call, a call of it
   included, is a **cross-vat call** (so is an operator's call of one of
   its methods: `f + 1`, `f as C`, `x as f`, and `x instanceof f`): the

@@ -266,34 +266,71 @@ describe('RewindableState', () => {
     expect(state.historyBytes).toBe(0);
   });
 
-  test('preserves locations and string-split state on a partly-read stream', () => {
+  test('counts locations from its own start when wrapping a partly-read stream', () => {
     const wrapped = new InputStreamState(
       sourceOver([0x31, 0x0a, 0xff]).source);
 
-    expect(numOf(wrapped.readNext(Fval1Parser, 'stdin'))).toBe(1);
+    expect(wrapped.readSplit(true, false, 'stdin')).toBe('1');
 
     const state = new RewindableState(wrapped, 'stdin');
-    const m     = state.mark(2);
+
+    expect(state.location).toStrictEqual({ byte: 0, line: 1, column: 1 });
+
+    const m = state.mark(2);
 
     expect(() => state.inner.readNext(Fval1Parser, 'stdin'))
-      .toThrow('stdin:2:1: Invalid UTF-8 byte sequence at byte 2.');
+      .toThrow('stdin:1:1: Invalid UTF-8 byte sequence at byte 0.');
     state.rewind(m);
     expect(() => state.inner.readNext(JsonParser, 'stdin'))
-      .toThrow('stdin:2:1: Invalid UTF-8 byte sequence at byte 2.');
+      .toThrow('stdin:1:1: Invalid UTF-8 byte sequence at byte 0.');
     state.rewind(m);
-    expect([...state.inner.readAll('stdin').value]).toStrictEqual([0x0a, 0xff]);
+    expect([...state.inner.readAll('stdin').value]).toStrictEqual([0xff]);
+    expect(state.location).toStrictEqual({ byte: 1, line: 1, column: 2 });
     state.release(m);
   });
 
-  test('preserves `afterReturn` across construction and rewind on split CRLF', () => {
+  test('tracks `location` across UTF-8, split CRLF, rewinds, and closing', () => {
+    // 'aé\r\nb\rc': 'é' is 2 bytes (1 column); split '\r\n' is 1 line break.
+    const state = rewindableOver('a\u00e9\r\nb\rc');
+
+    expect(state.location).toStrictEqual({ byte: 0, line: 1, column: 1 });
+    expect(state.inner.readByte('in')).toBe(0x61);
+    expect(state.location).toStrictEqual({ byte: 1, line: 1, column: 2 });
+
+    // Multi-byte UTF-8 character 'é' (2 bytes, 1 column).
+    expect(blobText(state.inner.readBytes(2, 'in'))).toBe('\u00e9');
+    expect(state.location).toStrictEqual({ byte: 3, line: 1, column: 3 });
+
+    // Split '\r\n' across two separate reads counts as one line break.
+    expect(state.inner.readByte('in')).toBe(0x0d);
+    expect(state.location).toStrictEqual({ byte: 4, line: 2, column: 1 });
+
+    const afterCR = state.mark();
+
+    expect(state.inner.readByte('in')).toBe(0x0a);
+    expect(state.location).toStrictEqual({ byte: 5, line: 2, column: 1 });
+    expect(state.inner.readByte('in')).toBe(0x62);
+    expect(state.location).toStrictEqual({ byte: 6, line: 2, column: 2 });
+
+    // Rewinding right after '\r' restores `#afterCR`, keeping line 2 on '\n'.
+    state.rewind(afterCR);
+    expect(state.location).toStrictEqual({ byte: 4, line: 2, column: 1 });
+    expect(state.inner.readByte('in')).toBe(0x0a);
+    expect(state.location).toStrictEqual({ byte: 5, line: 2, column: 1 });
+    state.release(afterCR);
+
+    // Location stays readable and settled after close.
+    state.close();
+    expect(state.location).toStrictEqual({ byte: 5, line: 2, column: 1 });
+  });
+
+  test('preserves `afterReturn` across rewind on split CRLF', () => {
     // Deliver 2 bytes at a time so 'a\r' arrives before '\nb'.
-    const wrapped = new InputStreamState(
-      sourceOver(Utf8.encode('a\r\nb\r\nc'), 2).source);
+    const state = rewindableOver('a\r\nb\r\nc', 2, 'in');
 
-    expect(wrapped.readSplit(true, false, 'in')).toBe('a');
+    expect(state.inner.readSplit(true, false, 'in')).toBe('a');
 
-    const state = new RewindableState(wrapped, 'in');
-    const m     = state.mark();
+    const m = state.mark();
 
     expect(state.inner.readSplit(true, false, 'in')).toBe('b');
     state.rewind(m);

@@ -1,5 +1,5 @@
 import {
-  FabricClass, FabricInt, IotaFactory
+  FabricClass, FabricInt, FabricRecord, IotaFactory
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
@@ -15,15 +15,18 @@ import { FabricStreamMark } from '#x/FabricStreamMark';
 /**
  * A rewindable wrapper around an input stream, per the manual's runtime
  * chapter: a final built-in subclass of `InputStream`, constructed in Flan
- * with `new RewindableInputStream(stream)`. It works wherever an `InputStream`
- * does (all data formats' `.read()`, `instanceof InputStream`, and
- * `:: InputStream` guards) and adds `.mark(maxBytes: ?n)`.
+ * with `new RewindableInputStream(stream)`. Within its own vat it works
+ * wherever an `InputStream` does (all data formats' `.read()`, `instanceof
+ * InputStream`, and `:: InputStream` guards) and adds `.mark(maxBytes: ?n)`
+ * and `.location`.
  *
- * All rewinding state, recorded byte blocks, and `maxBytes` enforcement live
- * in a shared {@link RewindableState}. Wrapping an existing
- * `RewindableInputStream` shares that state (no nested buffers); crossing a
- * vat via {@link #remake} also shares that state while binding the receiving
- * vat's `iota` factory for newly minted {@link FabricStreamMark} objects.
+ * A wrapper counts bytes, lines, and columns from its own start (`byte: 0`,
+ * `line: 1`, `column: 1`), whatever was read from the wrapped stream before
+ * wrapping. All rewinding state, recorded byte blocks, and `maxBytes`
+ * enforcement live in a {@link RewindableState}, private to the vat that
+ * created the wrapper. Wrapping an existing `RewindableInputStream` in the
+ * same vat shares that state (no nested buffers); across vats, a
+ * `RewindableInputStream` crosses as a `Forwarder`.
  */
 export class FabricRewindableInputStream extends FabricInputStream {
   /** @type {RewindableState} The shared rewindable state. */
@@ -37,8 +40,7 @@ export class FabricRewindableInputStream extends FabricInputStream {
    *
    * @param {FabricIota} iota The wrapper stream's `iota`.
    * @param {IotaFactory} iotaFactory The vat's `iota` factory.
-   * @param {FabricInputStream|RewindableState} source The stream to wrap, or
-   *   a shared {@link RewindableState} (internal, for {@link #remake}).
+   * @param {FabricInputStream} source The stream to wrap.
    */
   constructor(iota, iotaFactory, source) {
     if (!(iotaFactory instanceof IotaFactory)) {
@@ -47,9 +49,7 @@ export class FabricRewindableInputStream extends FabricInputStream {
 
     let rewindState;
 
-    if (source instanceof RewindableState) {
-      rewindState = source;
-    } else if (source instanceof FabricRewindableInputStream) {
+    if (source instanceof FabricRewindableInputStream) {
       rewindState = source.#rewindState;
     } else if (source instanceof FabricInputStream) {
       rewindState = new RewindableState(source.state, iota.name);
@@ -105,18 +105,20 @@ export class FabricRewindableInputStream extends FabricInputStream {
   }
 
   /**
-   * Internal: for `VatSides` only. Makes another rewindable input stream
-   * sharing this wrapper's {@link RewindableState} with a new `iota` and the
-   * receiving vat's `iota` factory.
+   * Applies the model method `get location`: the `0`-based byte offset and
+   * `1`-based line and column of the next byte to be read, counted from where
+   * this wrapper started. Readable whether or not the stream is closed.
    *
-   * @override
-   * @param {FabricIota} iota The new stream's `iota`.
-   * @param {IotaFactory} [iotaFactory] The receiving vat's `iota` factory.
-   * @returns {FabricRewindableInputStream} The remade wrapper.
+   * @returns {FabricRecord} `{ byte, column, line }`.
    */
-  remake(iota, iotaFactory = this.#iotaFactory) {
-    return new FabricRewindableInputStream(
-      iota, iotaFactory, this.#rewindState);
+  ['_model_get location']() {
+    const { byte, line, column } = this.#rewindState.location;
+
+    return new FabricRecord([
+      ['byte', FabricInt.from(byte)],
+      ['column', FabricInt.from(column)],
+      ['line', FabricInt.from(line)]
+    ]);
   }
 
   /**

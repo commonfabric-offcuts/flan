@@ -3,7 +3,8 @@ import { FlanError, FlanRuntimeError } from '@this/error';
 import { FabricDebugger, FabricDebuggerFormat } from '@this/std-builtins';
 import {
   FabricBreaker, FabricError, FabricFileSystem, FabricForwarder,
-  FabricInputStream, FabricOutputStream, FabricTerminal, FabricVats
+  FabricInputStream, FabricOutputStream, FabricRewindableInputStream,
+  FabricTerminal, FabricVats
 } from '@this/std-core';
 
 import { ErrorValues } from '#p/ErrorValues';
@@ -486,14 +487,16 @@ export class VatSides {
         VatSides.cross(object.problem, from, to), cause,
         /** @type {FabricArray} */ (VatSides.cross(object.stack, from, to)));
     } else if ((object instanceof FabricOutputStream)
-        || (object instanceof FabricInputStream)) {
+        || ((object instanceof FabricInputStream)
+            && !(object instanceof FabricRewindableInputStream))) {
       // A remade stream shares its underlying state object with the original
       // so buffered bytes, position, line/column counts, parser state, and
-      // closed state stay in sync across vats.
+      // closed state stay in sync across vats. `RewindableInputStream` crosses
+      // as a forwarder instead, keeping its rewindable state private to its
+      // own vat.
       // TODO(danfuzz): Route a remade stream's reads and writes through the
       // vat holding the original once cross-vat calls are messages.
-      local = object.remake(
-        to.iotaFactory.makeIota(iota.name), to.iotaFactory);
+      local = object.remake(to.iotaFactory.makeIota(iota.name));
     } else if (object instanceof FabricTerminal) {
       local = new FabricTerminal(
         to.iotaFactory.makeIota(iota.name), object.facility);

@@ -23,11 +23,15 @@ import { InputStreamState } from '#p/InputStreamState';
 
 /**
  * The mutable state of a rewindable input stream wrapper, held apart from any
- * `FabricObject` wrapper so that streams remade across vats or wrappers over
- * wrappers share one wrapped stream, one inner reading state, one recorded
- * byte history, and one set of live marks.
+ * `FabricObject` wrapper so that wrapping an existing `RewindableInputStream`
+ * in the same vat shares one wrapped stream, one inner reading state, one
+ * recorded byte history, and one set of live marks. Across vats, a
+ * `RewindableInputStream` crosses as a `Forwarder`, keeping this state private
+ * to the vat that created the wrapper.
  *
- * The wrapper owns its own {@link InputStreamState} (`#inner`) over a
+ * The wrapper counts bytes, lines, and columns from its own start (`byte: 0`,
+ * `line: 1`, `column: 1`), whatever was read from the wrapped stream before
+ * wrapping. It owns its own {@link InputStreamState} (`#inner`) over a
  * recording/replaying {@link ByteSource} (`#replaySource`) that pulls from
  * the wrapped {@link InputStreamState} (`#wrapped`) via
  * {@link InputStreamState#readSome} (never waiting for more than one
@@ -134,13 +138,11 @@ export class RewindableState {
       throw FlanArgError.mustBe('wrapped', 'InputStreamState');
     }
 
-    const init = wrapped.snapshot();
-
     this.#wrapped      = wrapped;
     this.#path         = path;
-    this.#cursor       = init.position;
-    this.#historyStart = init.position;
-    this.#historyEnd   = init.position;
+    this.#cursor       = 0;
+    this.#historyStart = 0;
+    this.#historyEnd   = 0;
     this.#replaySource = {
       read:  (into) => this.#readFromReplayOrWrapped(into),
       close: () => this.close(),
@@ -151,7 +153,7 @@ export class RewindableState {
         return wrapped.closed;
       }
     };
-    this.#inner = new InputStreamState(this.#replaySource, init);
+    this.#inner = new InputStreamState(this.#replaySource);
 
     if (wrapped.closed) {
       this.#closed = true;
@@ -192,6 +194,7 @@ export class RewindableState {
   get inner() {
     if (this.#wrapped.closed && !this.#closed) {
       this.#clearOnClose();
+      this.#inner.close();
     }
 
     return this.#inner;
@@ -203,6 +206,16 @@ export class RewindableState {
    */
   get isTerminal() {
     return this.#wrapped.isTerminal;
+  }
+
+  /**
+   * @returns {{ byte: number, line: number, column: number }} The `0`-based
+   * byte offset and `1`-based line and column of the next byte to be read,
+   * counted from where this wrapper started. Readable whether or not the
+   * stream is closed.
+   */
+  get location() {
+    return this.inner.location();
   }
 
   /**

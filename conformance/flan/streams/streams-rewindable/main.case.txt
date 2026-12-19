@@ -12,6 +12,10 @@ badUtf8.txt: values
 #0x[310aff]
 --
 
+crlfUtf8.txt: values
+"a\u{e9}\r\nb"
+--
+
 empty.txt: values
 ""
 --
@@ -101,16 +105,77 @@ $ flan fallback.flan < fallback.txt
 --
 
 #
-# Error locations after rewind, `maxBytes` at EOF, and binary fallback over
-# invalid UTF-8.
+# Counting from the wrapper's own start (`location` and error locations agree),
+# `maxBytes` at EOF, binary fallback over invalid UTF-8, and `location` across
+# UTF-8, split `\r\n`, rewind, and close.
 #
 
 $ flan locations.flan < badUtf8.txt
 [
-  1,
-  "stdin:2:1: Invalid UTF-8 byte sequence at byte 2.",
-  "stdin:2:1: Invalid UTF-8 byte sequence at byte 2.",
-  #0x[0aff]
+  "1",
+  {
+    byte: 0,
+    column: 1,
+    line: 1
+  },
+  "stdin:1:1: Invalid UTF-8 byte sequence at byte 0.",
+  "stdin:1:1: Invalid UTF-8 byte sequence at byte 0.",
+  #0x[ff],
+  {
+    byte: 1,
+    column: 2,
+    line: 1
+  }
+]
+--
+
+$ flan locationDetails.flan < crlfUtf8.txt
+[
+  {
+    byte: 0,
+    column: 1,
+    line: 1
+  },
+  {
+    byte: 1,
+    column: 2,
+    line: 1
+  },
+  {
+    byte: 3,
+    column: 3,
+    line: 1
+  },
+  {
+    byte: 4,
+    column: 1,
+    line: 2
+  },
+  {
+    byte: 5,
+    column: 1,
+    line: 2
+  },
+  {
+    byte: 6,
+    column: 2,
+    line: 2
+  },
+  {
+    byte: 4,
+    column: 1,
+    line: 2
+  },
+  {
+    byte: 5,
+    column: 1,
+    line: 2
+  },
+  {
+    byte: 5,
+    column: 1,
+    line: 2
+  }
 ]
 --
 
@@ -199,25 +264,113 @@ $ flan wrapAndClose.flan < alpha.txt
 --
 
 #
-# Vat crossing: `RewindableInputStream` is remade sharing state (`==` on repeat
-# crossing), and `StreamMark` crosses as a `Forwarder`.
+# `readSome()`: returns what arrived without waiting for `maxBytes`, checks
+# argument and closed state, obeys marks and limits on `RewindableInputStream`,
+# and returns early on a slow pipe without timing dependence.
+#
+
+$ flan readSome.flan < alpha.txt
+[
+  #0x[],
+  #0x[6162],
+  #0x[6364],
+  #0x[65],
+  #core.problem.MarkLimitExceeded@1 {
+    limit: 3
+  },
+  #0x[6364],
+  #0x[],
+  #core.problem.MarkLimitExceeded@1 {
+    limit: 0
+  },
+  #0x[6566],
+  @end
+]
+--
+
+$ flan --eval 'stdin.readSome("x")' < alpha.txt
+--
+stderr:
+program:1:16-18: Argument 1 of `.readSome()` must be an `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'stdin.readSome(-1)' < alpha.txt
+--
+stderr:
+program:1:16-17: Argument 1 of `.readSome()` must not be negative; got `-1`.
+--
+exit 1
+
+$ flan --eval 'stdin.close(); stdin.readSome(1)' < alpha.txt
+--
+stderr:
+program:1:16-32: Cannot read from `stdin`: it is closed.
+--
+exit 1
+
+$ mkfifo p2 && (printf 'hi'; cat p2 >/dev/null; printf 'there') | flan slowPipe.flan
+[
+  #0x[6869],
+  #0x[74686572 65],
+  @end
+]
+--
+
+$ mkfifo p3 && (printf 'hi'; cat p3 >/dev/null; printf 'there') | flan slowPipeRewind.flan
+[
+  #0x[6869],
+  #0x[6869],
+  #0x[74686572 65],
+  @end
+]
+--
+
+#
+# Vat crossing: `RewindableInputStream` and `StreamMark` cross as `Forwarder`s
+# (failing `:: InputStream` and format `.read()`, with child marks staying live
+# past child vat end); passing plain `stdin` lets the child wrap privately.
 #
 
 $ flan crossVat.flan < alpha.txt
 [
-  [
-    true,
-    true,
-    true,
-    true,
-    true,
-    97,
-    98,
-    97
-  ],
+  true,
+  false,
+  false,
+  true,
+  @core.problem.NotAccepted@1,
+  @core.problem.ArgWrongClass@1,
+  true,
+  true,
+  97,
+  98,
+  97,
+  {
+    byte: 2,
+    column: 3,
+    line: 1
+  },
+  true,
+  true,
   true,
   98,
   #0x[61626364],
   #0x[6566]
+]
+--
+
+$ flan plainCrossVat.flan < nums.txt
+[
+  [
+    12345,
+    12345,
+    true,
+    {
+      byte: 5,
+      column: 6,
+      line: 1
+    }
+  ],
+  @end
 ]
 --

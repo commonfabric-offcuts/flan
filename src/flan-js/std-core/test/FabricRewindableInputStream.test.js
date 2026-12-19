@@ -1,7 +1,7 @@
 import { DebugStringifier } from '@this/codec-debug';
 import {
   FabricBlob, FabricBoolean, FabricClass, FabricInt, FabricIota,
-  FabricObject, FabricString, IotaFactory
+  FabricObject, FabricRecord, FabricString, IotaFactory
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FabricDataFormats } from '@this/std-builtins';
@@ -227,17 +227,22 @@ describe('FabricRewindableInputStream and FabricStreamMark', () => {
     expect(Utf8.decode(r1._model_readAll().value)).toBe('bcdef');
   });
 
-  test('closing either stream closes both and invalidates marks', () => {
-    const { plain, rewindable } = wrappedStream('abcdef');
+  test('closing either stream closes both, invalidates marks, and preserves `location`', () => {
+    const { plain, rewindable } = wrappedStream('a\nbcdef');
     const m                     = markOf(rewindable);
 
-    rewindable._model_readByte();
+    rewindable._model_readBytes(FabricInt.from(2));
     expect(m['_model_get isLive']()).toBe(FabricBoolean.TRUE);
 
     plain._model_close();
     expect(rewindable.closed).toBe(true);
     expect(m['_model_get isLive']()).toBe(FabricBoolean.FALSE);
     expect(rewindable['_model_get isTerminal']()).toBe(FabricBoolean.FALSE);
+    expect(rewindable['_model_get location']()).toStrictEqual(new FabricRecord([
+      ['byte', FabricInt.from(2)],
+      ['column', FabricInt.from(1)],
+      ['line', FabricInt.from(2)]
+    ]));
     expect(() => m._model_rewind())
       .toThrow('Cannot read from `stdin`: it is closed.');
     expect(() => markOf(rewindable))
@@ -245,21 +250,68 @@ describe('FabricRewindableInputStream and FabricStreamMark', () => {
     expect(rewindable._testing_historyBytes()).toBe(0);
   });
 
-  test('`remake()` shares state and uses the receiving vat\'s `iotaFactory`', () => {
-    const { rewindable: r1 } = wrappedStream('abcdef');
-    const otherIotas         = new IotaFactory();
+  test('`readSome()` on a rewindable stream obeys short reads, marks, and limits', () => {
+    const { rewindable } = wrappedStream('abcdef', 'stdin', 2);
+    const m              = markOf(rewindable, FabricInt.from(3));
 
-    otherIotas.makeIota();
-    otherIotas.makeIota();
+    // Source yields 2 bytes; `readSome(10)` returns them without waiting.
+    expect(Utf8.decode(/** @type {FabricBlob} */ (
+      rewindable._model_readSome(FabricInt.from(10))).value)).toBe('ab');
+    // Only 1 byte remains under `maxBytes: 3`, so `readSome(10)` gives 'c'.
+    expect(Utf8.decode(/** @type {FabricBlob} */ (
+      rewindable._model_readSome(FabricInt.from(10))).value)).toBe('c');
+    // Further read exceeds `maxBytes: 3`.
+    expect(() => rewindable._model_readSome(FabricInt.from(10)))
+      .toThrow('Cannot read past a mark\'s limit of 3 bytes.');
 
-    const r2 = r1.remake(otherIotas.makeIota('stdin'), otherIotas);
-    const m  = markOf(r2);
-
-    expect(m.iota.sequence).toBe(3n);
-    expect(/** @type {FabricInt} */ (r2._model_readByte()).value).toBe(0x61n);
-    expect(/** @type {FabricInt} */ (r1._model_readByte()).value).toBe(0x62n);
+    // Rewinding replays cleanly and `maxBytes: 0` fails on non-empty input.
     m._model_rewind();
-    expect(Utf8.decode(r1._model_readAll().value)).toBe('abcdef');
+    expect(Utf8.decode(/** @type {FabricBlob} */ (
+      rewindable._model_readSome(FabricInt.from(2))).value)).toBe('ab');
+    m._model_release();
+
+    const z = markOf(rewindable, FabricInt.from(0));
+
+    expect(/** @type {FabricBlob} */ (
+      rewindable._model_readSome(FabricInt.from(0))).value.length).toBe(0);
+    expect(() => rewindable._model_readSome(FabricInt.from(1)))
+      .toThrow('Cannot read past a mark\'s limit of 0 bytes.');
+    z._model_release();
+
+    expect(Utf8.decode(rewindable._model_readAll().value)).toBe('cdef');
+    expect(rewindable._model_readSome(FabricInt.from(4))).toBeNull();
+  });
+
+  test('`location` starts at `{ byte: 0, column: 1, line: 1 }` even over partly-read stream', () => {
+    const iotas = new IotaFactory();
+    const plain = plainStream('skip\n\r\nx');
+
+    plain._model_readBytes(FabricInt.from(5));
+
+    const r = new FabricRewindableInputStream(
+      iotas.makeIota('stdin'), iotas, plain);
+
+    const loc = () => {
+      const rec = r['_model_get location']();
+
+      return {
+        byte:   Number(/** @type {FabricInt} */ (rec.getElseNull('byte')).value),
+        line:   Number(/** @type {FabricInt} */ (rec.getElseNull('line')).value),
+        column: Number(/** @type {FabricInt} */ (rec.getElseNull('column')).value)
+      };
+    };
+
+    expect(loc()).toStrictEqual({ byte: 0, line: 1, column: 1 });
+    const m = markOf(r);
+
+    r._model_readByte(); // '\r'
+    expect(loc()).toStrictEqual({ byte: 1, line: 2, column: 1 });
+    r._model_readByte(); // '\n' (same break as '\r')
+    expect(loc()).toStrictEqual({ byte: 2, line: 2, column: 1 });
+    r._model_readByte(); // 'x'
+    expect(loc()).toStrictEqual({ byte: 3, line: 2, column: 2 });
+    m._model_rewind();
+    expect(loc()).toStrictEqual({ byte: 0, line: 1, column: 1 });
     m._model_release();
   });
 });

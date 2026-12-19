@@ -1,0 +1,18 @@
+import { flanCode, fval1 } from core:dataFormats
+
+const childCode = flanCode.parse("""
+  import { RewindableInputStream } from core:base
+  import { fval1 } from core:dataFormats
+
+  const r  = new RewindableInputStream(s)
+  const m  = r.mark()
+  const v1 = fval1.read(r)
+  m.rewind()
+  const v2 = fval1.read(r)
+  => [v1, v2, m.isLive, r.location]
+""", form: @program)
+
+const v   = vats.make(childCode)
+const res = v.init({ s: stdin })
+v.end()
+fval1.write(stdout, [res, stdin.readByte() ?? @end])

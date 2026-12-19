@@ -15,9 +15,9 @@ import { InputStreamState } from '#p/InputStreamState';
  * An input stream, per the manual's runtime chapter: an object which is a
  * place to read from, such as the standard input. It is a value of type
  * `object`, of the class which has the methods `readByte`, `readBytes`,
- * `readAll`, and `close`, and the getter `isTerminal`, the host's fact of
- * whether its bytes come from a terminal. Where the bytes come from is its
- * source, which whatever made the stream supplied. Every read waits until
+ * `readSome`, `readAll`, and `close`, and the getter `isTerminal`, the host's
+ * fact of whether its bytes come from a terminal. Where the bytes come from is
+ * its source, which whatever made the stream supplied. Every read waits until
  * its bytes are there or the input has ended, and the end of the input is
  * `void`. The stream knows no format: reading a value is the business of a
  * data format (see `FabricDataFormat`), whose `read` takes the stream as its
@@ -195,12 +195,9 @@ export class FabricInputStream extends FabricObject {
    * series, and closed state), with a new `iota`.
    *
    * @param {FabricIota} iota The new stream's `iota`.
-   * @param {import('@this/data-model').IotaFactory} [iotaFactory_unused]
-   *   The receiving vat's `iota` factory (used by subclasses that mint
-   *   objects of their own).
    * @returns {FabricInputStream} The remade stream.
    */
-  remake(iota, iotaFactory_unused = undefined) {
+  remake(iota) {
     return new FabricInputStream(iota, this.state);
   }
 
@@ -284,6 +281,42 @@ export class FabricInputStream extends FabricObject {
       : Number(wanted);
 
     return this.state.readBytes(limit, this.name);
+  }
+
+  /**
+   * Applies the model method `readSome`: reads what has arrived, at least one
+   * byte and at most `maxBytes`, waiting only if nothing has arrived; `void`
+   * at the end of the input. A `maxBytes` of `0` gives an empty `blob`
+   * without reading.
+   *
+   * @param {BaseFabricValue} maxBytes The maximum count, an `int` at least
+   *   `0`.
+   * @returns {?FabricBlob} The bytes, or `null` (`void`) at the end of the
+   *   input.
+   * @throws {FlanRuntimeError} Thrown if `maxBytes` is not an `int`, or is
+   *   negative, or if the stream is closed.
+   */
+  _model_readSome(maxBytes) {
+    if (!(maxBytes instanceof FabricInt)) {
+      throw FlanRuntimeError.methodArgClass(
+        'readSome', 1, 'Int', maxBytes.className);
+    }
+
+    this.state.checkOpen(this.name);
+
+    const wanted = maxBytes.value;
+
+    if (wanted < 0n) {
+      throw FlanRuntimeError.methodArgNegative('readSome', 1, wanted);
+    } else if (wanted === 0n) {
+      return new FabricBlob(new Uint8Array(0));
+    }
+
+    const limit = (wanted > BigInt(Number.MAX_SAFE_INTEGER))
+      ? Number.MAX_SAFE_INTEGER
+      : Number(wanted);
+
+    return this.state.readSomeBlob(limit, this.name);
   }
 
   /**

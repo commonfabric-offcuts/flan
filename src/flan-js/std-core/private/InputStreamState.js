@@ -236,15 +236,36 @@ export class InputStreamState {
    * be. Closing a closed stream does nothing.
    */
   close() {
-    if (!this.closed) {
-      this.#closed  = true;
-      this.#buffer  = new Uint8Array(0);
-      this.#start   = 0;
-      this.#end     = 0;
-      this.#counted = 0;
-      this.#series  = null;
-      this.#source.close?.();
+    if (!this.#closed) {
+      const sourceAlreadyClosed = (this.#source.closed === true);
+
+      this.#settle();
+      this.#discarded += this.#start;
+      this.#closed     = true;
+      this.#buffer     = new Uint8Array(0);
+      this.#start      = 0;
+      this.#end        = 0;
+      this.#counted    = 0;
+      this.#series     = null;
+
+      if (!sourceAlreadyClosed) {
+        this.#source.close?.();
+      }
     }
+  }
+
+  /**
+   * Returns the `0`-based byte offset and `1`-based line and column of the
+   * next byte to be read. Readable whether or not the stream is closed.
+   *
+   * @returns {{ byte: number, line: number, column: number }} The location.
+   */
+  location() {
+    this.#settle();
+
+    const { line, column } = this.#tally.origin;
+
+    return { byte: this.#position, line, column };
   }
 
   /**
@@ -408,6 +429,26 @@ export class InputStreamState {
     this.#consume(count);
 
     return count;
+  }
+
+  /**
+   * Reads some bytes as a `blob` without waiting for more than one underlying
+   * read: takes what is already buffered (up to `limit`), or performs at most
+   * one read from the source if the buffer is empty. The caller has checked
+   * that the stream is open and `limit > 0`.
+   *
+   * @param {number} limit The positive maximum count of bytes wanted.
+   * @param {?string} path The calling stream's name, for errors, or `null`.
+   * @returns {?FabricBlob} At least one byte and at most `limit` bytes, or
+   *   `null` (`void`) at the end of the input.
+   * @throws {FlanRuntimeError} Thrown if the source fails to read.
+   */
+  readSomeBlob(limit, path) {
+    if ((this.#available === 0) && !this.#fill(1, path)) {
+      return null;
+    }
+
+    return this.#take(Math.min(limit, this.#available));
   }
 
   /**
