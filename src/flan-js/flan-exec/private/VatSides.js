@@ -17,8 +17,6 @@ import { MethodCaller } from '#p/MethodCaller';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricArray} FabricArray */
 /** @typedef {import('@this/data-model').FabricObject} FabricObject */
-/** @typedef {import('@this/std-core').ByteSource} ByteSource */
-/** @typedef {import('@this/std-core').PrintSink} PrintSink */
 /** @typedef {import('#x/Vat').Vat} Vat */
 /** @typedef {import('#p/VatHandle').VatHandle} VatHandle */
 
@@ -204,16 +202,17 @@ export class VatSide {
  * * Data crosses as it is, being immutable.
  * * An `Error` is made again in the receiving vat, of the same problem and
  *   stack (each crossing as a value does), with its cause made again too.
- * * A built-in capability object (an output or input stream, a terminal
- *   object, a `fileSystem`, or `vats`) is made again in the receiving vat,
- *   of the same class and bound to the same host facility (a stream made
- *   again is closed with the original: closing either closes both):
- *   the one of each kind with a fixed number keeps it, where the receiving
- *   vat has no other with that number, and any other takes a fresh number
- *   of the vat's own. The exceptions are the standard streams (`stdin`,
- *   `stdout`, and `stderr`, by their fixed numbers), which cross as
- *   themselves where the receiving vat has no other with that number: the
- *   one sharing of an object between vats.
+ * * A built-in capability object (an output or input stream, standard streams
+ *   included, a terminal object, a `debugger` and its `format`, a
+ *   `fileSystem`, or `vats`) is made again in the receiving vat, of the same
+ *   class and bound to the same host facility. Every stream made again shares
+ *   its underlying state with the original (for an input stream: its source,
+ *   buffered bytes, byte position, line and column counts, parser state, and
+ *   closed state; for an output stream: its print sink and closed state), so
+ *   reads and writes interleave in order and closing either closes both. The
+ *   one of each kind with a fixed number keeps it where the receiving vat has
+ *   no other with that number, and any other takes a fresh number of the
+ *   vat's own.
  * * The built-in objects every vat shares (the built-in classes and the
  *   built-in functions) cross as themselves. A vat's intrinsics are its
  *   own (their `iota()` is the vat's), and cross as any other object does.
@@ -261,12 +260,6 @@ export class VatSides {
    */
   static #CAPABILITY_NUMBERS = new Set([...BuiltIns.SEQUENCES,
     FabricIntrinsics.SEQUENCE, FabricBreaker.EXIT_SEQUENCE]);
-
-  /**
-   * @type {Set<bigint>} The fixed numbers of the standard streams,
-   * which cross as themselves.
-   */
-  static #STANDARD_STREAM_NUMBERS = new Set([-2n, -3n, -5n]);
 
   /**
    * Makes a cross-vat call: calls a method of an object of one vat, from
@@ -544,7 +537,6 @@ export class VatSides {
     const sequence   = iota.sequence;
     const fixed      = VatSides.isCapabilityNumber(sequence);
     const claimed    = fixed ? to.claimElseNull(sequence) : null;
-    const claimFree  = (claimed === null) || (claimed === iota);
     const newIota    = () => {
       if (fixed && (claimed === null)) {
         const result = IotaFactory.builtIn(sequence, /** @type {string} */
@@ -570,25 +562,12 @@ export class VatSides {
         /** @type {FabricArray} */ (VatSides.cross(object.stack, from, to)));
     } else if ((object instanceof FabricOutputStream)
         || (object instanceof FabricInputStream)) {
-      if (VatSides.#STANDARD_STREAM_NUMBERS.has(sequence) && claimFree) {
-        // A standard stream, the one object vats share.
-        // TODO(danfuzz): Make a standard stream again in each vat it
-        // crosses into, as every other built-in is, once a vat's reads and
-        // writes go to the vat holding the stream as messages, so that no
-        // object is shared between vats.
-        to.claim(iota);
-        return object;
-      }
-
-      // An input stream made again reads from the same source, with a
-      // buffer of its own, so that which bytes each stream's reads get is
-      // not specified. Either stream's closing is the other's too.
-      // TODO(danfuzz): Route a stream made again's reads through the vat
-      // holding the original, once cross-vat calls are messages, so that
-      // the two share no source and lose no bytes to each other's buffers.
-      local = (object instanceof FabricOutputStream)
-        ? new FabricOutputStream(newIota(), VatSides.#sinkOf(object))
-        : new FabricInputStream(newIota(), VatSides.#sourceOf(object));
+      // A remade stream shares its underlying state object with the original
+      // so buffered bytes, position, line/column counts, parser state, and
+      // closed state stay in sync across vats.
+      // TODO(danfuzz): Route a remade stream's reads and writes through the
+      // vat holding the original once cross-vat calls are messages.
+      local = object.remake(newIota());
     } else if (object instanceof FabricTerminal) {
       local = new FabricTerminal(newIota(), object.facility);
     } else if (object instanceof FabricDebugger) {
@@ -635,52 +614,6 @@ export class VatSides {
     }
 
     return to.setLocal(object, local);
-  }
-
-  /**
-   * Makes the print sink of an output stream made again from another: the
-   * original's sink, but closed with the original, so that closing either
-   * stream closes both.
-   *
-   * @param {FabricOutputStream} original The original stream.
-   * @returns {PrintSink} The sink.
-   */
-  static #sinkOf(original) {
-    const sink = original.sink;
-
-    return Object.freeze({
-      printStr:   (/** @type {string} */ text, /** @type {*} */ style) =>
-        sink.printStr(text, style),
-      printValue: (/** @type {BaseFabricValue} */ value,
-          /** @type {*} */ format) =>
-        sink.printValue(value, format),
-      writeBytes: (typeof sink.writeBytes === 'function')
-        ? (/** @type {Uint8Array} */ bytes) => sink.writeBytes?.(bytes)
-        : undefined,
-      close:      () => original.close(),
-      get closed() { return original.closed; },
-      get isTerminal() { return sink.isTerminal; },
-      get columns() { return sink.columns; }
-    });
-  }
-
-  /**
-   * Makes the byte source of an input stream made again from another: the
-   * original's source, but closed with the original, so that closing either
-   * stream closes both.
-   *
-   * @param {FabricInputStream} original The original stream.
-   * @returns {ByteSource} The source.
-   */
-  static #sourceOf(original) {
-    const source = original.source;
-
-    return Object.freeze({
-      read:  (/** @type {Uint8Array} */ buffer) => source.read(buffer),
-      close: () => original.close(),
-      get closed() { return original.closed; },
-      get isTerminal() { return source.isTerminal; }
-    });
   }
 
   static {

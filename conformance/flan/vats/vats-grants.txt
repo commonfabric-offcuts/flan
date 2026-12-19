@@ -119,9 +119,9 @@ program:1:1-63: Keyword argument `grantNames` must be an array of names, each a 
 --
 exit 1
 
-# A standard stream crosses as itself, inside data or not; a `fileSystem`
-# under another name is made again in the vat; and a function crosses as a
-# forwarder.
+# A standard stream is made again in the receiving vat, inside data or not; a
+# `fileSystem` under another name is made again too; and a function crosses as
+# a forwarder.
 
 objectsChild.flan:
 => [out[0].class.name, out[0].iota.name, out[0].iota :<: intrinsics.iota(),

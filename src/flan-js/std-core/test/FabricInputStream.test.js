@@ -883,3 +883,143 @@ describe('FabricInputStream reading from a failing source', () => {
         'Cannot read from an input stream: it is closed.'));
   });
 });
+
+describe('FabricInputStream#remake() shared state', () => {
+  test('is a distinct stream sharing source, `isTerminal`, and byte reads', () => {
+    const source = {
+      ...sourceOver([10, 20, 30, 40, 50], 2).source,
+      isTerminal: true
+    };
+    const first  = new FabricInputStream(new FabricIota(-5n, 'stdin'), source);
+    const second = first.remake(new FabricIota(0n, 'stdin'));
+
+    expect(second).toBeInstanceOf(FabricInputStream);
+    expect(second).not.toBe(first);
+    expect(first.equals(second)).toBe(false);
+    expect(Object.isFrozen(second)).toBe(true);
+    expect(second.source).toBe(source);
+    expect(second['_model_get isTerminal']()).toBe(FabricBoolean.TRUE);
+
+    expect(readByte(first)).toBe(10);
+    expect(bytesOf(readBytes(second, 2))).toStrictEqual([20, 30]);
+    expect(readByte(first)).toBe(40);
+    expect(bytesOf(second._model_readAll())).toStrictEqual([50]);
+    expect(readByte(first)).toBeNull();
+  });
+
+  test('interleaves value reads, look-ahead, byte reads, and line/column counting', () => {
+    const first  = streamOfText('1+2\n"é😀"\n[3]\r\n  ]');
+    const second = first.remake(new FabricIota(0n, 'in'));
+
+    // `1` leaves look-ahead at `+` in the parser series; `second` takes `+`,
+    // which must invalidate the series so `first` reads `2` next.
+    expect(readValue(first)).toBe('1');
+    expect(readByte(second)).toBe(0x2b);
+    expect(readValue(first)).toBe('2');
+
+    // Consecutive value reads across both sides reuse the series cleanly.
+    expect(readValue(second)).toBe('"é😀"');
+    expect(readValue(first)).toBe('[3]');
+
+    // Split `\r\n` across a byte read on `first` and a value read on `second`.
+    expect(readByte(first)).toBe(0x0d);
+    expect(() => readValue(second)).toThrow('in:4:3: Unmatched `]`.');
+  });
+
+  test('interleaves format switches, `toEnd`, and `readRestText` after value reads', () => {
+    const first  = streamOfText('1 2\n3 4');
+    const second = first.remake(new FabricIota(0n, 'in'));
+
+    expect(readValue(first)).toBe('1');
+    expect(readValue(second, '{ format: @json }')).toBe('2.0');
+    expect(readByte(first)).toBe(0x0a);
+    expect(readValue(second)).toBe('3');
+    expect(readValue(first, '{ toEnd: true }')).toBe('4');
+    expect(readByte(second)).toBeNull();
+
+    const textA = streamOfText('1 rest');
+    const textB = textA.remake(new FabricIota(1n, 'in'));
+
+    expect(readValue(textA)).toBe('1');
+    expect(textB.readRestText()).toBe(' rest');
+    expect(readByte(textA)).toBeNull();
+  });
+
+  test('shares `-separated` string split state (`\\r\\n` and final empty string)', () => {
+    const options = '{ format: @string }';
+    const first   = streamOfText('a\r\nb\n', 2);
+    const second  = first.remake(new FabricIota(0n, 'in'));
+
+    // `a\r` arrives in the first 2-byte chunk (`#afterReturn = true`).
+    expect(readValue(first, options)).toBe('"a"');
+    expect(readValue(second, options)).toBe('"b"');
+    expect(readValue(first, options)).toBe('""');
+    expect(readValue(second, options)).toBeNull();
+  });
+
+  test('keeps buffer bounded and locations accurate across large multi-chunk values', () => {
+    const prefix = `[${Array.from(
+      { length: 200 }, () => `"${'é😀a'.repeat(300)}"`).join(',')}]`;
+    const cols   = [...prefix].length;
+    const first  = streamOfText(`${prefix} ]`, 65536);
+    const second = first.remake(new FabricIota(0n, 'in'));
+
+    expect(readValue(first)).toBe(prefix);
+    expect(first._testing_bufferLength()).toBeLessThanOrEqual(256 * 1024);
+    expect(second._testing_bufferLength()).toBe(first._testing_bufferLength());
+    expect(() => readValue(second))
+      .toThrow(`in:1:${cols + 2}: Unmatched \`]\`.`);
+  });
+
+  test('reports each stream\'s own name on syntax errors even with a shared series', () => {
+    const first  = streamOfText('1 ]');
+    const second = first.remake(new FabricIota(0n, 'other'));
+
+    expect(readValue(first)).toBe('1');
+    expect(() => readValue(second)).toThrow('other:1:3: Unmatched `]`.');
+  });
+
+  test('shares closed state across close from either side and from the host source', () => {
+    let   closes = 0;
+    const source = {
+      ...sourceOver(Utf8.encode('1 2 3')).source,
+      close: () => { closes++; }
+    };
+    const first  = new FabricInputStream(new FabricIota(-5n, 'stdin'), source);
+    const second = first.remake(new FabricIota(0n, 'stdin'));
+    const third  = second.remake(new FabricIota(1n, 'stdin'));
+
+    // Leave parser look-ahead buffered before closing from `second`.
+    expect(readValue(first)).toBe('1');
+    second.close();
+
+    expect([first.closed, second.closed, third.closed, closes])
+      .toStrictEqual([true, true, true, 1]);
+    first.close();
+    third.close();
+    expect(closes).toBe(1);
+    expect(() => readValue(first))
+      .toThrow('Cannot read from `stdin`: it is closed.');
+    expect(() => readBytes(third, 0))
+      .toThrow('Cannot read from `stdin`: it is closed.');
+
+    // Host closing the source via `source.closed = true`.
+    let   hostCloses = 0;
+    const hostSource = {
+      ...sourceOver(Utf8.encode('1 2')).source,
+      closed: false,
+      close:  () => { hostCloses++; }
+    };
+    const a = new FabricInputStream(new FabricIota(-5n, 'stdin'), hostSource);
+    const b = a.remake(new FabricIota(0n, 'stdin'));
+
+    expect(readValue(a)).toBe('1');
+    hostSource.closed = true;
+    expect([a.closed, b.closed]).toStrictEqual([true, true]);
+    expect(() => readValue(b))
+      .toThrow('Cannot read from `stdin`: it is closed.');
+    a.close();
+    b.close();
+    expect(hostCloses).toBe(0);
+  });
+});
