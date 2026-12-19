@@ -227,21 +227,26 @@ compound assignment, or closure -- checks any non-`void` value against it
   defines a method which does.
 
 ```console
-$ flan --eval 'class Counter {
-  let count = 0
-
-  public bump(n :: Int) :: Int {
-    count += n
-    return count
-  }
-
-  public reader() :: Function => fn () :: Int => count
-}
-const c = new Counter()
-const read = c.reader()
-c.bump(2)
-c.bump(3)
-=> read()'
+$ flan
+> class Counter {
+|   let count = 0
+|
+|   public bump(n :: Int) :: Int {
+|     count += n
+|     return count
+|   }
+|
+|   public reader() :: Function => fn () :: Int => count
+| }
+> const c = new Counter()
+> const read = c.reader()
+> read()
+0
+> c.bump(2)
+2
+> c.bump(3)
+5
+> read()
 5
 ```
 
