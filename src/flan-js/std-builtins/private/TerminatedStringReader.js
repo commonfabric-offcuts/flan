@@ -1,4 +1,4 @@
-import { FlanRuntimeError } from '@this/error';
+import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import { FabricRewindableInputStream } from '@this/std-core';
 import { StringUtil } from '@this/util';
 
@@ -7,6 +7,10 @@ import { TextCollector } from '#p/TextCollector';
 
 /** @typedef {import('@this/std-core').FabricForwarder} FabricForwarder */
 /** @typedef {import('#p/StreamProtocol').PublicMark} PublicMark */
+/**
+ * @typedef {{ mark: ?PublicMark, consumedPrior: boolean }} TerminatedPending
+ * Interruption-recovery tracker for {@link TerminatedStringReader.readPublic}.
+ */
 
 /**
  * Terminated-string reading (`@newlineTerminated` and `@nullTerminated`) over
@@ -26,14 +30,18 @@ export class TerminatedStringReader {
    * @param {FabricRewindableInputStream|FabricForwarder} stream The stream.
    * @param {boolean} newline Whether breaks are newlines (`\n`, `\r`, `\r\n`)
    *   rather than null (`0x00`).
+   * @param {?(() => void)} [onMidItem] Optional hook invoked just before a
+   *   multi-chunk fast-path read consumes prefix bytes mid-line.
+   * @param {?TerminatedPending} [pending] Optional interruption-recovery tracker
+   *   for the public path.
    * @returns {?string} The string, or `null` (`void`) at EOF.
    */
-  static read(stream, newline) {
+  static read(stream, newline, onMidItem = null, pending = null) {
     if (stream instanceof FabricRewindableInputStream) {
-      return TerminatedStringReader.#readFast(stream, newline);
+      return TerminatedStringReader.#readFast(stream, newline, onMidItem);
     }
 
-    return TerminatedStringReader.readPublic(stream, newline);
+    return TerminatedStringReader.readPublic(stream, newline, pending);
   }
 
   /**
@@ -43,9 +51,10 @@ export class TerminatedStringReader {
    *
    * @param {FabricRewindableInputStream|FabricForwarder} stream The stream.
    * @param {boolean} newline Whether breaks are newlines rather than null.
+   * @param {?TerminatedPending} [pending] Optional interruption-recovery tracker.
    * @returns {?string} The string, or `null` (`void`) at EOF.
    */
-  static readPublic(stream, newline) {
+  static readPublic(stream, newline, pending = null) {
     const path      = stream.name;
     const origin    = StreamProtocol.getLocation(stream);
     const collector = new TextCollector(origin, path);
@@ -53,14 +62,19 @@ export class TerminatedStringReader {
     let   first     = true;
 
     /** @type {?PublicMark} */
-    let activeMark = null;
-    let failed     = false;
+    let activeMark    = null;
+    let failed        = false;
+    let consumedPrior = false;
 
     const releaseActive = () => {
       if (activeMark !== null) {
         const m = activeMark;
 
         activeMark = null;
+
+        if (pending !== null) {
+          pending.mark = null;
+        }
 
         try {
           m.release();
@@ -75,6 +89,10 @@ export class TerminatedStringReader {
     try {
       for (;;) {
         activeMark = StreamProtocol.mark(stream);
+
+        if (pending !== null) {
+          pending.mark = activeMark;
+        }
 
         const bytes = StreamProtocol.readSome(stream, piece);
 
@@ -99,6 +117,12 @@ export class TerminatedStringReader {
         if (at < 0) {
           // No break in this chunk: every byte will be consumed, so release
           // this chunk's mark immediately to keep memory O(chunk).
+          consumedPrior = true;
+
+          if (pending !== null) {
+            pending.consumedPrior = true;
+          }
+
           releaseActive();
           collector.append(bytes);
           continue;
@@ -110,10 +134,20 @@ export class TerminatedStringReader {
           // `\r` sits at the very last byte of the chunk: all bytes through
           // `\r` are consumed, so release this chunk's mark and peek 1 byte
           // for `\n`.
+          consumedPrior = true;
+
+          if (pending !== null) {
+            pending.consumedPrior = true;
+          }
+
           releaseActive();
           collector.append(bytes);
 
           activeMark = StreamProtocol.mark(stream);
+
+          if (pending !== null) {
+            pending.mark = activeMark;
+          }
 
           const next = StreamProtocol.readSome(stream, 1);
 
@@ -147,6 +181,17 @@ export class TerminatedStringReader {
       }
     } catch (e) {
       failed = true;
+
+      if (!StreamProtocol.isOrdinaryError(e)
+          && !consumedPrior
+          && (activeMark !== null)) {
+        try {
+          activeMark.rewind();
+        } catch {
+          // Preserve the original failure.
+        }
+      }
+
       throw e;
     } finally {
       releaseActive();
@@ -158,9 +203,11 @@ export class TerminatedStringReader {
    *
    * @param {FabricRewindableInputStream} stream The stream.
    * @param {boolean} newline Whether breaks are newlines rather than null.
+   * @param {?(() => void)} onMidItem Optional hook invoked before mid-line
+   *   consumption.
    * @returns {?string} The string, or `null` (`void`) at EOF.
    */
-  static #readFast(stream, newline) {
+  static #readFast(stream, newline, onMidItem) {
     const state = stream.rewindState;
     const path  = stream.name;
 
@@ -186,7 +233,11 @@ export class TerminatedStringReader {
 
         try {
           text = StreamProtocol.decodeSingle(slice);
-        } catch {
+        } catch (e) {
+          if (!(e instanceof TypeError) && !(e instanceof FlanSyntaxError)) {
+            throw e;
+          }
+
           throw StreamProtocol.invalidUtf8From(
             state.origin, false, slice, path);
         }
@@ -210,12 +261,14 @@ export class TerminatedStringReader {
     for (;;) {
       if (at < 0) {
         collector.append(view);
+        onMidItem?.();
         state.consume(view.length);
       } else {
         const isCR = newline && (view[at] === 0x0d);
 
         if (isCR && ((at + 1) === view.length)) {
           collector.append(view);
+          onMidItem?.();
           state.consume(view.length);
 
           const next = state.peekAt(0, 1, path);
@@ -232,9 +285,12 @@ export class TerminatedStringReader {
         const consumed = at + (isPair ? 2 : 1);
 
         collector.append(view.subarray(0, consumed));
+
+        const result = collector.finish();
+
         state.consume(consumed);
 
-        return collector.finish();
+        return result;
       }
 
       const nextView = state.peekAt(0, StreamProtocol.BLOCK_SIZE, path);

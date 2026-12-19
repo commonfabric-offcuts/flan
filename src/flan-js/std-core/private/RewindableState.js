@@ -14,7 +14,7 @@ import { InputStreamState } from '#p/InputStreamState';
  * invalidated and the stream is still open.
  */
 /**
- * @typedef {{ live: boolean, position: number, tally: ByteTally,
+ * @typedef {{ position: number, tally: ByteTally,
  *   maxBytes: number, ceiling: number, handle: RewindMark }} MarkRecord
  * Internal bookkeeping for a mark on a {@link RewindableState}.
  */
@@ -124,6 +124,14 @@ export class RewindableState {
   #closed = false;
 
   /**
+   * @type {boolean} Whether a direct read from `#wrapped` was interrupted
+   * before `#tally` and `#cursor` could finish accounting for the consumed
+   * bytes; if left `true` by a stack overflow or `Ctrl-C`, the next access
+   * closes the stream rather than continuing with a drifted location.
+   */
+  #corrupted = false;
+
+  /**
    * @type {?StreamLocation} Location captured when this wrapper closed (or
    * noticed its wrapped stream closed), or `null` while open.
    */
@@ -169,7 +177,7 @@ export class RewindableState {
    * @returns {boolean} Whether the wrapper or its wrapped stream is closed.
    */
   get closed() {
-    return this.#closed || this.#wrapped.closed;
+    return this.#closed || this.#corrupted || this.#wrapped.closed;
   }
 
   /**
@@ -210,9 +218,7 @@ export class RewindableState {
    * started. Readable whether or not the stream is closed.
    */
   get location() {
-    if (this.#wrapped.closed && !this.#closed) {
-      this.#clearOnClose();
-    }
+    this.#closeIfNeeded();
 
     if (this.#closedLocation !== null) {
       return this.#closedLocation;
@@ -259,17 +265,26 @@ export class RewindableState {
   }
 
   /**
+   * Advances `#cursor` by `count` bytes already present in `#blocks` without
+   * trimming (internal, for same-vat format readers that must commit reader
+   * state immediately after advancing the cursor and before trimming).
+   *
+   * @param {number} count Non-negative count of bytes to advance.
+   */
+  advanceCursor(count) {
+    this.#cursor += count;
+  }
+
+  /**
    * Checks that the wrapper and its wrapped stream are open.
    *
    * @param {?string} [path] The calling stream's name, for errors, or `null`.
    * @throws {FlanRuntimeError} Thrown if closed.
    */
   checkOpen(path = this.#path) {
-    if (this.closed) {
-      if (!this.#closed) {
-        this.#clearOnClose();
-      }
+    this.#closeIfNeeded();
 
+    if (this.closed) {
       throw FlanRuntimeError.streamClosed(path, true);
     }
   }
@@ -334,11 +349,6 @@ export class RewindableState {
     this.checkOpen(path);
     this.#settle();
 
-    if (this.#blocks.length === 0) {
-      this.#historyStart = this.#cursor;
-      this.#historyEnd   = this.#cursor;
-    }
-
     const position = this.#cursor;
     const ceiling  = (maxBytes === Infinity)
       ? Infinity
@@ -346,7 +356,6 @@ export class RewindableState {
 
     /** @type {MarkRecord} */
     const record = {
-      live:     true,
       position,
       tally:    this.#tally.copy(),
       maxBytes,
@@ -354,19 +363,24 @@ export class RewindableState {
       handle:   /** @type {RewindMark} */ (/** @type {*} */ (null))
     };
 
+    const state  = this;
     const handle = Object.freeze({
       get position() {
         return record.position;
       },
       get isLive() {
-        return record.live && !state.closed;
+        return !state.closed && state.#isMarkLive(handle);
       }
     });
-    const state = this;
 
     record.handle = handle;
-    this.#marks.push(record);
     this.#markRecords.set(handle, record);
+    this.#marks[this.#marks.length] = record;
+
+    if (this.#blocks.length === 0) {
+      this.#historyStart = position;
+      this.#historyEnd   = position;
+    }
 
     return handle;
   }
@@ -404,8 +418,10 @@ export class RewindableState {
     if ((this.#marks.length === 0) && (this.#cursor === this.#historyEnd)) {
       const blob = this.#wrapped.readAll(path);
 
-      this.#ended = true;
+      this.#corrupted = true;
+      this.#ended     = true;
       this.#tallyDirect(blob.value);
+      this.#corrupted = false;
 
       return blob;
     }
@@ -433,9 +449,11 @@ export class RewindableState {
       at += p.length;
     }
 
+    const blob = new FabricBlob(out);
+
     this.#advance(total);
 
-    return new FabricBlob(out);
+    return blob;
   }
 
   /**
@@ -456,8 +474,10 @@ export class RewindableState {
         return null;
       }
 
+      this.#corrupted              = true;
       RewindableState.#ONE_BYTE[0] = byte;
       this.#tallyDirect(RewindableState.#ONE_BYTE);
+      this.#corrupted              = false;
 
       return byte;
     }
@@ -496,7 +516,9 @@ export class RewindableState {
         return null;
       }
 
+      this.#corrupted = true;
       this.#tallyDirect(blob.value);
+      this.#corrupted = false;
 
       return blob;
     }
@@ -537,9 +559,11 @@ export class RewindableState {
       at += p.length;
     }
 
+    const blob = new FabricBlob(out);
+
     this.#advance(total);
 
-    return new FabricBlob(out);
+    return blob;
   }
 
   /**
@@ -563,7 +587,9 @@ export class RewindableState {
         return null;
       }
 
+      this.#corrupted = true;
       this.#tallyDirect(blob.value);
+      this.#corrupted = false;
 
       return blob;
     }
@@ -589,25 +615,26 @@ export class RewindableState {
    * @param {RewindMark} mark The mark handle.
    */
   release(mark) {
-    if (this.#wrapped.closed && !this.#closed) {
-      this.#clearOnClose();
-    }
+    this.#closeIfNeeded();
 
     const record = this.#markRecords.get(mark);
 
-    if ((record === undefined) || !record.live) {
+    if (record === undefined) {
       return;
     }
 
-    record.live = false;
-    this.#markRecords.delete(mark);
+    const kept = [];
 
-    const idx = this.#marks.indexOf(record);
-
-    if (idx >= 0) {
-      this.#marks.splice(idx, 1);
+    if (this.#marks.length > 1) {
+      for (const other of this.#marks) {
+        if (other !== record) {
+          kept.push(other);
+        }
+      }
     }
 
+    this.#markRecords.delete(mark);
+    this.#marks = kept;
     this.#trim();
   }
 
@@ -626,26 +653,49 @@ export class RewindableState {
 
     const record = this.#markRecords.get(mark);
 
-    if ((record === undefined) || !record.live) {
+    if (record === undefined) {
       throw FlanRuntimeError.markReleased();
     }
 
-    const kept = [];
+    const tallyCopy = record.tally.copy();
+    const kept      = [];
 
     for (const other of this.#marks) {
-      if (other.position > record.position) {
-        other.live = false;
-        this.#markRecords.delete(other.handle);
-      } else {
+      if (other.position <= record.position) {
         kept.push(other);
       }
+    }
+
+    /** @type {?Map<RewindMark, MarkRecord>} */
+    let nextMarkRecords = null;
+
+    if (kept.length < this.#marks.length) {
+      nextMarkRecords = new Map();
+
+      for (const other of kept) {
+        nextMarkRecords.set(other.handle, other);
+      }
+    }
+
+    if (nextMarkRecords !== null) {
+      this.#markRecords = nextMarkRecords;
     }
 
     this.#marks   = kept;
     this.#cursor  = record.position;
     this.#tallied = record.position;
-    this.#tally   = record.tally.copy();
+    this.#tally   = tallyCopy;
     this.#revision++;
+  }
+
+  /**
+   * Trims `#blocks` up to `#cursor` when no marks are live (internal, paired
+   * with {@link #advanceCursor}).
+   */
+  trimIfUnmarked() {
+    if (this.#marks.length === 0) {
+      this.#trim();
+    }
   }
 
   /**
@@ -708,35 +758,6 @@ export class RewindableState {
   }
 
   /**
-   * Appends `bytes[0 .. length)` into the tail of `#blocks`.
-   *
-   * @param {Uint8Array} bytes Source bytes.
-   * @param {number} length Positive number of bytes to append.
-   */
-  #appendByte(bytes, length) {
-    const blockSize = RewindableState.#BLOCK_SIZE;
-    let   srcOff    = 0;
-
-    while (srcOff < length) {
-      if ((this.#blocks.length === 0) || (this.#tailFill === blockSize)) {
-        const fresh = this.#spareBlock ?? new Uint8Array(blockSize);
-
-        this.#spareBlock = null;
-        this.#blocks.push(fresh);
-        this.#tailFill = 0;
-      }
-
-      const block = this.#blocks[this.#blocks.length - 1];
-      const take  = Math.min(blockSize - this.#tailFill, length - srcOff);
-
-      block.set(bytes.subarray(srcOff, srcOff + take), this.#tailFill);
-      this.#tailFill   += take;
-      this.#historyEnd += take;
-      srcOff           += take;
-    }
-  }
-
-  /**
    * Captures the location, marks the state closed, invalidates every live
    * mark, bumps `#revision`, and drops all retained history.
    */
@@ -749,20 +770,38 @@ export class RewindableState {
       this.#closedLocation = { byte: this.#cursor, line, column };
     }
 
-    this.#closed = true;
+    this.#closed        = true;
+    this.#corrupted     = false;
     this.#revision++;
-
-    for (const record of this.#marks) {
-      record.live = false;
-    }
-
     this.#marks.length  = 0;
-    this.#markRecords.clear();
     this.#blocks.length = 0;
     this.#spareBlock    = null;
     this.#historyStart  = this.#historyEnd;
     this.#baseOffset    = 0;
     this.#tailFill      = 0;
+    this.#markRecords.clear();
+  }
+
+  /**
+   * Closes this wrapper if a direct read was interrupted mid-tally, or clears
+   * retained state if the wrapped stream closed underneath it.
+   */
+  #closeIfNeeded() {
+    if (this.#corrupted && !this.#closed) {
+      this.close();
+    } else if (this.#wrapped.closed && !this.#closed) {
+      this.#clearOnClose();
+    }
+  }
+
+  /**
+   * Checks whether a mark handle is currently live in `#markRecords`.
+   *
+   * @param {RewindMark} handle The mark handle.
+   * @returns {boolean} Whether it is live.
+   */
+  #isMarkLive(handle) {
+    return this.#markRecords.has(handle);
   }
 
   /**
@@ -796,45 +835,30 @@ export class RewindableState {
    */
   #pullBlock(remaining, path) {
     const blockSize = RewindableState.#BLOCK_SIZE;
-    let   allocated = false;
-
-    if ((this.#blocks.length === 0) || (this.#tailFill === blockSize)) {
-      const fresh = this.#spareBlock ?? new Uint8Array(blockSize);
-
-      this.#spareBlock = null;
-      this.#blocks.push(fresh);
-      this.#tailFill = 0;
-      allocated      = true;
-    }
-
-    const block = this.#blocks[this.#blocks.length - 1];
-    const space = Math.min(blockSize - this.#tailFill, remaining);
-    const slice = block.subarray(this.#tailFill, this.#tailFill + space);
-    let   got;
-
-    try {
-      got = this.#wrapped.readSome(slice, path);
-    } catch (e) {
-      if (allocated) {
-        this.#blocks.pop();
-        this.#tailFill = (this.#blocks.length === 0) ? 0 : blockSize;
-      }
-
-      throw e;
-    }
+    const needNew   = (this.#blocks.length === 0)
+      || (this.#tailFill === blockSize);
+    const block     = needNew
+      ? (this.#spareBlock ?? new Uint8Array(blockSize))
+      : this.#blocks[this.#blocks.length - 1];
+    const offset    = needNew ? 0 : this.#tailFill;
+    const space     = Math.min(blockSize - offset, remaining);
+    const slice     = block.subarray(offset, offset + space);
+    const got       = this.#wrapped.readSome(slice, path);
 
     if (got === 0) {
-      if (allocated) {
-        this.#blocks.pop();
-        this.#tailFill = (this.#blocks.length === 0) ? 0 : blockSize;
-      }
-
       this.#ended = true;
 
       return 0;
     }
 
-    this.#tailFill   += got;
+    if (needNew) {
+      this.#spareBlock                  = null;
+      this.#blocks[this.#blocks.length] = block;
+      this.#tailFill                    = got;
+    } else {
+      this.#tailFill += got;
+    }
+
     this.#historyEnd += got;
 
     return got;
@@ -845,8 +869,28 @@ export class RewindableState {
    */
   #settle() {
     if (this.#tallied < this.#cursor) {
-      this.#addRangeToTally(this.#tally, this.#tallied, this.#cursor);
-      this.#tallied = this.#cursor;
+      this.#settleTo(this.#cursor);
+    }
+  }
+
+  /**
+   * Advances `#tally` and `#tallied` block by block through `target`, keeping
+   * them aligned after every atomic `ByteTally.add()` call so an interruption
+   * mid-loop never causes double-counting.
+   *
+   * @param {number} target Target byte offset (`<= #historyEnd`).
+   */
+  #settleTo(target) {
+    const blockSize = RewindableState.#BLOCK_SIZE;
+
+    while (this.#tallied < target) {
+      const rel      = (this.#tallied - this.#historyStart) + this.#baseOffset;
+      const blockIdx = Math.floor(rel / blockSize);
+      const inBlock  = rel - (blockIdx * blockSize);
+      const take     = Math.min(blockSize - inBlock, target - this.#tallied);
+
+      this.#tally.add(this.#blocks[blockIdx], inBlock, inBlock + take);
+      this.#tallied += take;
     }
   }
 
@@ -888,8 +932,7 @@ export class RewindableState {
     }
 
     if (this.#tallied < floor) {
-      this.#addRangeToTally(this.#tally, this.#tallied, floor);
-      this.#tallied = floor;
+      this.#settleTo(floor);
     }
 
     if (floor >= this.#historyEnd) {
@@ -912,12 +955,20 @@ export class RewindableState {
     const drop      = Math.floor(totalOff / blockSize);
 
     if (drop > 0) {
-      this.#spareBlock = this.#blocks[0];
-      this.#blocks.splice(0, drop);
+      const spare      = this.#blocks[0];
+      const nextBlocks = ((this.#blocks.length - drop) === 1)
+        ? [this.#blocks[drop]]
+        : this.#blocks.slice(drop);
+
+      this.#spareBlock   = spare;
+      this.#blocks       = nextBlocks;
+      this.#historyStart = floor;
+      this.#baseOffset   = totalOff - (drop * blockSize);
+      return;
     }
 
     this.#historyStart = floor;
-    this.#baseOffset   = totalOff - (drop * blockSize);
+    this.#baseOffset   = totalOff;
   }
 
   /**
@@ -943,8 +994,14 @@ export class RewindableState {
         return null;
       }
 
-      const peek = new Uint8Array(1);
-      const got  = this.#wrapped.readSome(peek, path);
+      const blockSize = RewindableState.#BLOCK_SIZE;
+      const needNew   = (this.#blocks.length === 0)
+        || (this.#tailFill === blockSize);
+      const fresh     = needNew
+        ? (this.#spareBlock ?? new Uint8Array(blockSize))
+        : null;
+      const peek      = new Uint8Array(1);
+      const got       = this.#wrapped.readSome(peek, path);
 
       if (got === 0) {
         this.#ended = true;
@@ -952,7 +1009,17 @@ export class RewindableState {
         return null;
       }
 
-      this.#appendByte(peek, 1);
+      if (fresh !== null) {
+        fresh[0]                          = peek[0];
+        this.#spareBlock                  = null;
+        this.#blocks[this.#blocks.length] = fresh;
+        this.#tailFill                    = 1;
+      } else {
+        this.#blocks[this.#blocks.length - 1][this.#tailFill] = peek[0];
+        this.#tailFill++;
+      }
+
+      this.#historyEnd++;
 
       throw FlanRuntimeError.markLimitExceeded(limit);
     }

@@ -45,6 +45,22 @@ export class SeparatedStringReader {
   #afterCR = false;
 
   /**
+   * @type {boolean} Whether a multi-chunk read was interrupted after consuming
+   * prefix bytes mid-line; if left `true` by a crash or `Ctrl-C`, the next
+   * `.read()` closes the stream and refuses rather than returning a partial
+   * tail as a whole line.
+   */
+  #aborted = false;
+
+  /**
+   * @type {?{ mark: ?PublicMark, consumedPrior: boolean }} Active public-path
+   * mark tracker; if `Ctrl-C` skips `finally`, the next `.read()` rewinds and
+   * releases the mark (when no prior chunk was consumed) or releases it and
+   * closes the stream.
+   */
+  #publicPending = null;
+
+  /**
    * Constructs an instance.
    *
    * @param {FabricRewindableInputStream|FabricForwarder} stream The stream.
@@ -71,6 +87,8 @@ export class SeparatedStringReader {
    * @returns {?string} The string, or `null` after the end.
    */
   read() {
+    this.#recoverIfInterrupted();
+
     if (!this.#owed) {
       return null;
     }
@@ -80,6 +98,11 @@ export class SeparatedStringReader {
         ? this.#readFast()
         : this.#readPublic();
     } catch (e) {
+      if (StreamProtocol.isOrdinaryError(e)) {
+        this.#aborted       = false;
+        this.#publicPending = null;
+      }
+
       throw (e instanceof FlanSyntaxError)
         ? FlanSyntaxError.withFormat(e, 'string')
         : e;
@@ -93,6 +116,8 @@ export class SeparatedStringReader {
    * @returns {?string} The string, or `null` after the end.
    */
   readPublic() {
+    this.#recoverIfInterrupted();
+
     if (!this.#owed) {
       return null;
     }
@@ -100,9 +125,55 @@ export class SeparatedStringReader {
     try {
       return this.#readPublic();
     } catch (e) {
+      if (StreamProtocol.isOrdinaryError(e)) {
+        this.#aborted       = false;
+        this.#publicPending = null;
+      }
+
       throw (e instanceof FlanSyntaxError)
         ? FlanSyntaxError.withFormat(e, 'string')
         : e;
+    }
+  }
+
+  /**
+   * Handles recovery when a prior read was aborted by a stack overflow, limit
+   * error, or `Ctrl-C` interrupt: either rewinds and releases a leaked
+   * first-chunk mark (leaving the reader as it was before) or closes the
+   * stream and throws `StreamClosed` when bytes of the item were already
+   * permanently consumed.
+   */
+  #recoverIfInterrupted() {
+    if (this.#aborted) {
+      StreamProtocol.closeStream(this.#stream);
+      throw FlanRuntimeError.streamClosed(this.#stream.name, true);
+    }
+
+    const pending = this.#publicPending;
+
+    if (pending !== null) {
+      this.#publicPending = null;
+
+      if (pending.consumedPrior) {
+        if (pending.mark !== null) {
+          try {
+            pending.mark.release();
+          } catch {
+            // Best-effort cleanup before closing.
+          }
+        }
+
+        StreamProtocol.closeStream(this.#stream);
+        throw FlanRuntimeError.streamClosed(this.#stream.name, true);
+      }
+
+      if (pending.mark !== null) {
+        try {
+          pending.mark.rewind();
+        } finally {
+          pending.mark.release();
+        }
+      }
     }
   }
 
@@ -153,7 +224,11 @@ export class SeparatedStringReader {
       if (slice.length !== 0) {
         try {
           text = StreamProtocol.decodeSingle(slice);
-        } catch {
+        } catch (e) {
+          if (!(e instanceof TypeError) && !(e instanceof FlanSyntaxError)) {
+            throw e;
+          }
+
           this.#afterCR = false;
           throw StreamProtocol.invalidUtf8From(
             state.origin, skipped, slice, path);
@@ -165,9 +240,10 @@ export class SeparatedStringReader {
         }
       }
 
-      state.consume(consumed);
+      state.advanceCursor(consumed);
       this.#owed    = true;
       this.#afterCR = sawCR;
+      state.trimIfUnmarked();
 
       return text;
     }
@@ -177,22 +253,26 @@ export class SeparatedStringReader {
     const collector = new TextCollector(
       { ...origin, afterCR: skipped ? false : origin.afterCR }, path);
 
-    this.#afterCR = false;
-
     if (skipped) {
       collector.skipByte();
     }
 
     collector.append(firstSearch);
-    state.consume(first.length);
+    this.#aborted = true;
+    state.advanceCursor(first.length);
+    this.#afterCR = false;
+    state.trimIfUnmarked();
 
     for (;;) {
       const view = state.peekAt(0, StreamProtocol.BLOCK_SIZE, path);
 
       if (view === null) {
-        this.#owed = false;
+        const result = collector.finish();
 
-        return collector.finish();
+        this.#owed    = false;
+        this.#aborted = false;
+
+        return result;
       }
 
       const at = StreamProtocol.indexOfBreak(view, this.#newline);
@@ -210,9 +290,11 @@ export class SeparatedStringReader {
 
       const result = collector.finish();
 
-      state.consume(consumed);
+      state.advanceCursor(consumed);
       this.#owed    = true;
       this.#afterCR = sawCR;
+      this.#aborted = false;
+      state.trimIfUnmarked();
 
       return result;
     }
@@ -231,6 +313,12 @@ export class SeparatedStringReader {
     const collector = new TextCollector(origin, path);
     let   piece     = StreamProtocol.FIRST_PIECE_SIZE;
     let   first     = true;
+    let   afterCR   = this.#afterCR;
+
+    /** @type {{ mark: ?PublicMark, consumedPrior: boolean }} */
+    const pending = { mark: null, consumedPrior: false };
+
+    this.#publicPending = pending;
 
     /** @type {?PublicMark} */
     let activeMark = null;
@@ -240,7 +328,8 @@ export class SeparatedStringReader {
       if (activeMark !== null) {
         const m = activeMark;
 
-        activeMark = null;
+        activeMark   = null;
+        pending.mark = null;
 
         try {
           m.release();
@@ -254,31 +343,37 @@ export class SeparatedStringReader {
 
     try {
       for (;;) {
-        activeMark = StreamProtocol.mark(stream);
+        activeMark   = StreamProtocol.mark(stream);
+        pending.mark = activeMark;
 
         const bytes = StreamProtocol.readSome(stream, piece);
 
         if (bytes === null) {
           releaseActive();
-          this.#afterCR = false;
-          this.#owed    = false;
 
-          return collector.finish();
+          const result = collector.finish();
+
+          this.#afterCR       = false;
+          this.#owed          = false;
+          this.#publicPending = null;
+
+          return result;
         }
 
         piece = Math.min(piece * 2, StreamProtocol.BLOCK_SIZE);
 
         let start = 0;
 
-        if (this.#afterCR) {
-          this.#afterCR = false;
+        if (afterCR) {
+          afterCR = false;
 
           if (bytes[0] === 0x0a) {
             start = 1;
             collector.skipByte();
 
             if (bytes.length === 1) {
-              first = false;
+              first                 = false;
+              pending.consumedPrior = true;
               releaseActive();
               continue;
             }
@@ -298,6 +393,7 @@ export class SeparatedStringReader {
         const relAt  = StreamProtocol.indexOfBreak(search, this.#newline);
 
         if (relAt < 0) {
+          pending.consumedPrior = true;
           releaseActive();
           collector.append(search);
           continue;
@@ -317,16 +413,33 @@ export class SeparatedStringReader {
         }
 
         releaseActive();
-        this.#owed    = true;
-        this.#afterCR = sawCR;
+        this.#owed          = true;
+        this.#afterCR       = sawCR;
+        this.#publicPending = null;
 
         return result;
       }
     } catch (e) {
       failed = true;
+
+      if (!StreamProtocol.isOrdinaryError(e)) {
+        if (!pending.consumedPrior && (activeMark !== null)) {
+          try {
+            activeMark.rewind();
+          } catch {
+            // Preserve the original failure.
+          }
+        } else if (pending.consumedPrior) {
+          this.#aborted = true;
+        }
+      } else {
+        this.#afterCR = afterCR;
+      }
+
       throw e;
     } finally {
       releaseActive();
+      this.#publicPending = null;
     }
   }
 

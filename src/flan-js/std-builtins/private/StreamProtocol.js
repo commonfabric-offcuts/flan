@@ -1,7 +1,9 @@
 import {
   FabricBlob, FabricInt, FabricRecord
 } from '@this/data-model';
-import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
+import {
+  FlanRuntimeError, FlanSyntaxError, ProblemCatalog
+} from '@this/error';
 import {
   FabricForwarder, FabricInputStream, FabricRewindableInputStream,
   FabricStreamMark
@@ -51,6 +53,26 @@ export class StreamProtocol {
   static #SINGLE_DECODER = (typeof globalThis.TextDecoder === 'function')
     ? new globalThis.TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
     : null;
+
+  /**
+   * Closes an input stream or forwarder (best-effort for a forwarder whose
+   * target lacks `.close()`).
+   *
+   * @param {FabricInputStream|FabricForwarder} stream The stream.
+   */
+  static closeStream(stream) {
+    if (stream instanceof FabricRewindableInputStream) {
+      stream.rewindState.close();
+    } else if (stream instanceof FabricInputStream) {
+      stream.state.close();
+    } else {
+      try {
+        stream.forward('close', [], StreamProtocol.#NO_KEYWORDS);
+      } catch {
+        // Best-effort close on a forwarder; caller still raises `StreamClosed`.
+      }
+    }
+  }
 
   /**
    * Decodes a complete single-chunk UTF-8 slice without allocating a decoder.
@@ -249,6 +271,25 @@ export class StreamProtocol {
     }
 
     return -1;
+  }
+
+  /**
+   * Indicates whether an error is an ordinary catchable Flan error rather than
+   * a vat-ending limit error, engine failure (such as stack overflow), or
+   * `Ctrl-C` interrupt.
+   *
+   * @param {*} error The thrown value.
+   * @returns {boolean} `true` if the error is catchable.
+   */
+  static isOrdinaryError(error) {
+    if (error instanceof FlanRuntimeError) {
+      return (error.problem === null)
+        || !ProblemCatalog.endsRun(error.problem.name);
+    } else if (error instanceof FlanSyntaxError) {
+      return !error.endsRun;
+    }
+
+    return false;
   }
 
   /**

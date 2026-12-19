@@ -44,7 +44,7 @@ export class InputStreamState {
    * are handed out: those from {@link #start} up to {@link #end}. It grows by
    * doubling, so that reading a long input costs time in proportion to it.
    */
-  #buffer = new Uint8Array(0);
+  #buffer = InputStreamState.#EMPTY_BUFFER;
 
   /** @type {number} Where the bytes not yet handed out start. */
   #start = 0;
@@ -116,7 +116,7 @@ export class InputStreamState {
   close() {
     if (!this.closed) {
       this.#closed = true;
-      this.#buffer = new Uint8Array(0);
+      this.#buffer = InputStreamState.#EMPTY_BUFFER;
       this.#start  = 0;
       this.#end    = 0;
       this.#source.close?.();
@@ -317,8 +317,24 @@ export class InputStreamState {
     }
 
     const available = this.#available;
-    const needed    = available + count;
-    const buffer    = (needed <= this.#buffer.length)
+
+    if (available === 0) {
+      const buffer = (count <= this.#buffer.length)
+        ? this.#buffer
+        : new Uint8Array(Math.max(count, this.#buffer.length * 2));
+
+      this.#buffer = buffer;
+      this.#start  = 0;
+      this.#end    = 0;
+      return;
+    }
+
+    const needed = available + count;
+    // Reuse `#buffer` in place only when destination `[0 .. available)` and
+    // source `[#start .. #end)` do not overlap, so an interruption mid-copy
+    // leaves `[#start .. #end)` untouched.
+    const buffer = ((needed <= this.#buffer.length)
+        && (this.#start >= available))
       ? this.#buffer
       : new Uint8Array(Math.max(needed, this.#buffer.length * 2));
 
@@ -360,10 +376,11 @@ export class InputStreamState {
    */
   #take(count) {
     const bytes = this.#buffer.slice(this.#start, this.#start + count);
+    const blob  = new FabricBlob(bytes);
 
     this.#start += count;
 
-    return new FabricBlob(bytes);
+    return blob;
   }
 
   //
@@ -372,6 +389,9 @@ export class InputStreamState {
 
   /** @type {number} How many bytes each read from the source asks for. */
   static #BLOCK_SIZE = 65536;
+
+  /** @type {Uint8Array} Shared empty buffer used initially and after close. */
+  static #EMPTY_BUFFER = new Uint8Array(0);
 
   static {
     Object.freeze(this);
