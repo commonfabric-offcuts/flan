@@ -2,14 +2,14 @@ Runtime library: guards
 =======================
 
 `core:guards` holds the built-in constructors that make
-[guards](./class.md#methods) -- objects of the class `Guard` (in `core:base`,
+[guards](../flan/guards.md) -- objects of the class `Guard` (in `core:base`,
 under `Object`, final, and not constructable with `new`) that implement the
 guard protocol (`.accepts()` and `.assertAccepts()`) alongside classes and
 user-defined guard objects. A guard after `::` is a bare name, so a constructed
 guard is bound with `const` and then named in an
 [argument guard](../flan/functions.md#argument-guards),
 [result guard](../flan/functions.md#result-guards), or
-[declaration guard](../flan/declarations.md#guards).
+[declaration guard](../flan/guards.md#where-a-guard-is-written).
 
 ## Constructors
 

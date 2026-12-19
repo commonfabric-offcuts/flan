@@ -13,7 +13,7 @@ type VarDefAst = #core.flan.ast.VarDef@1 {
 [`let`](../declarations.md#let-declarations-and-assignments).
 
 * `name`: the name declared, which may be any string.
-* `guard`: the [guard](../declarations.md#guards)'s name reference, a `VarRef`,
+* `guard`: the [guard](../guards.md)'s name reference, a `VarRef`,
   resolved in the same scope as `expr` (so it may not use `name` either) and
   referring to an immutable binding. When the declaration runs, `guard` is
   evaluated once just before `expr` is evaluated, and must produce a value (an

@@ -304,9 +304,7 @@ program:1:37: Cannot use `break` here: no loop encloses it in this function.
 
 Any argument a function, method, or constructor declares (a
 [placeholder](#placeholder-arguments) included) may carry an **argument
-guard**: `::` followed by a `name`, which names a
-[guard](../runtime/class.md#methods) (any class, or any value with an
-`.assertAccepts()` method).
+guard**: `::` followed by a `name`, which names a [guard](./guards.md).
 
 <pre>
 fn f(x :: Int, ?y :: String, ...xs :: Array) { ... }
@@ -342,8 +340,8 @@ The guard's name is resolved in the scope around the function, not among the
 function's own arguments or a function expression's own name: in
 `fn f(G, x :: G) { ... }`, `G` after `::` refers to the outer `G`, not the
 argument `G`. (A function statement's name is bound in the scope around it.) As
-in every [guard](./declarations.md#guards), the name must refer to an immutable
-binding, never a `let` variable.
+in every [guard](./guards.md#names-in-a-guard), the name must refer to an
+immutable binding, never a `let` variable.
 
 ```console
 $ fvi --no-read --write-format=compact 'fn double(n :: Int) :: Int => n * 2
@@ -383,8 +381,7 @@ program:5:7-8:7: The value must be accepted by `Positive`; got a value of class 
 
 A function, method, getter, operator method, or helper function may carry a
 **result guard** after its argument list and before its body: `::` followed by
-a `name` naming a [guard](../runtime/class.md#methods) (any class, or any value
-with an `.assertAccepts()` method), or `:: void`. A
+a `name` naming a [guard](./guards.md), or `:: void`. A
 [constructor](./classes.md#the-constructor) takes no result guard (including
 `:: void`), because it gives no value.
 
@@ -412,8 +409,8 @@ function's own mistake).
 The guard's name resolves in the scope around the function, just as an
 [argument guard](#argument-guards)'s does: not among the function's own
 arguments or a function expression's own name. (A function statement's name is
-bound in the scope around it.) As in every [guard](./declarations.md#guards),
-the name must refer to an immutable binding, never a `let` variable.
+bound in the scope around it.) As in every
+[guard](./guards.md#names-in-a-guard), the name must refer to an immutable binding, never a `let` variable.
 
 Because a named result guard states that the call produces a value, producing
 `void` from such a function is an error:
@@ -616,7 +613,7 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   a `:: void` function. Located at `return`.
 * ``Cannot use `<word>` as a name: it is a reserved word.`` -- An
   [argument guard](#argument-guards), [result guard](#result-guards), or
-  [declaration guard](./declarations.md#guards) whose guard name is a
+  [declaration guard](./guards.md#where-a-guard-is-written) whose name is a
   [reserved word](./grammar.md#reserved-words) (`fn f(x :: this)`,
   `fn f() :: this => 1`, `const x :: this = 1`). Located at the word.
 * ``Cannot use `return` outside a function.`` -- A `return` with no
