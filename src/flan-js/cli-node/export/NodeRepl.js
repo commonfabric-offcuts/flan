@@ -193,6 +193,10 @@ export class NodeRepl {
       callback(null, undefined);
     };
 
+    // Enter raw mode before `repl.start()` prints the first prompt, so early
+    // input is never double-echoed by cooked mode.
+    enterPromptMode();
+
     const server = repl.start({
       input:           proxy,
       output,
@@ -211,8 +215,6 @@ export class NodeRepl {
     for (const name of ['break', 'clear', 'editor', 'load', 'save']) {
       delete commands[name];
     }
-
-    enterPromptMode();
 
     return new Promise((resolve) => {
       server.on('exit', () => {
