@@ -11,7 +11,7 @@
  * beside the fixture in `labs`. This tool writes, into `<out-dir>` (whose name
  * is the area):
  *
- * * `<area>-<N>.txt`, one case file per `probes` entry, numbered in fixture
+ * * `<area>-<N>/main.txt`, one case per `probes` entry, numbered in fixture
  *   order among those entries: the entry's `text` as a `value.fvj1` section,
  *   then commands reading the file as FVJ1, consecutive probes written in
  *   the same format joined into one command's top-level program. A fragment
@@ -22,7 +22,7 @@
  *   Last comes the re-encode
  *   step: a command writing the value as FVJ1 and expecting `canonical`
  *   where the entry has it and `text` otherwise.
- * * `<area>-rejects.txt`: for each `refused` entry, a `reject-<N>.fvj1`
+ * * `<area>-rejects/main.txt`: for each `refused` entry, a `reject-<N>.fvj1`
  *   section (no trailing newline) and a command reading it as one FVJ1
  *   value, expecting the reference's stderr and exit 1.
  *
@@ -55,11 +55,12 @@
  */
 
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { readFileSync } from 'node:fs';
+import { basename } from 'node:path';
 import { argv, exit } from 'node:process';
 
 import { CaseWriter } from './CaseWriter.js';
+import { GeneratedArea } from './GeneratedArea.js';
 import { LabsFixtures } from './LabsFixtures.js';
 
 /** @type {Set<string>} Tags of `labs` pickle types; unknown tags here. */
@@ -672,7 +673,7 @@ function main() {
   const guarantees = guaranteesOf(fvi);
   const fixture   = LabsFixtures.parse(
     readFileSync(fixturePath, 'utf-8'), basename(fixturePath));
-  const area      = basename(outDir);
+  const area      = new GeneratedArea(outDir);
   const rejects   = new CaseWriter();
   const skipped   = [];
 
@@ -763,13 +764,10 @@ function main() {
       `allowance no longer needed: ${name} (no such \`refused\` entry)`);
   }
 
-  mkdirSync(outDir, { recursive: true });
-  caseFiles.forEach((text, i) => {
-    writeFileSync(join(outDir, `${area}-${i + 1}.txt`), text);
-  });
-  writeFileSync(join(outDir, `${area}-rejects.txt`), rejects.text);
+  caseFiles.forEach((text, i) => area.write(i + 1, text));
+  area.write('rejects', rejects.text);
 
-  console.log(`Wrote ${caseFiles.length} case files and ${rejected} rejects.`);
+  console.log(`Wrote ${caseFiles.length} cases and ${rejected} rejects.`);
   for (const s of skipped) {
     console.error(`skipped: ${s}`);
   }

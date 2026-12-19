@@ -17,7 +17,7 @@
  * `provenance.json` records the `labs` commit (full hash, the ref it was
  * named by, and its commit date) and, per copy, its path within `labs`, its
  * SHA-256, and its case count. Then we empty the generated areas,
- * `labs/fvj1Fixture/` and `labs/hashFixture/`, of case files and rebuild
+ * `labs/fvj1Fixture/` and `labs/hashFixture/`, of generated cases and rebuild
  * them with `import-fvj1-fixture.js` and `import-hash-fixture.js` against
  * the given `fvi`, so that renumbering can leave no stale file. A
  * second run at the same ref changes nothing.
@@ -27,12 +27,13 @@
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
-  existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync
+  existsSync, mkdirSync, readFileSync, writeFileSync
 } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { argv, exit } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
+import { GeneratedArea } from './GeneratedArea.js';
 import { LabsFixtures } from './LabsFixtures.js';
 
 /** @type {string} The directory this script is in. */
@@ -95,30 +96,6 @@ function writeIfChanged(path, text) {
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, text);
   return true;
-}
-
-/**
- * Removes the case files of a generated area, so that regeneration starts
- * from nothing.
- *
- * @param {string} areaDir The area directory.
- * @returns {number} How many files were removed.
- */
-function clearArea(areaDir) {
-  if (!existsSync(areaDir)) {
-    return 0;
-  }
-
-  let count = 0;
-
-  for (const name of readdirSync(areaDir)) {
-    if (name.endsWith('.txt')) {
-      unlinkSync(join(areaDir, name));
-      count++;
-    }
-  }
-
-  return count;
 }
 
 /**
@@ -207,9 +184,9 @@ function main() {
     const areaDir     = join(conformanceDir, LabsFixtures.DIR, area);
     const fixturePath =
       join(conformanceDir, LabsFixtures.relativePathOf(fixture));
-    const removed     = clearArea(areaDir);
+    const removed     = new GeneratedArea(areaDir).clear();
 
-    console.log(`${area}: removed ${removed} generated file(s); regenerating...`);
+    console.log(`${area}: removed ${removed} generated case(s); regenerating...`);
 
     const result = spawnSync('node', [
       join(SCRIPT_DIR, converter), `--fvi=${fvi}`, fixturePath, areaDir
