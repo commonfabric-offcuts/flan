@@ -102,6 +102,15 @@ describe('FlanRepl', () => {
     repl.evaluate('x');
     expect(take()).toEqual({ stdout: '30\n', stderr: '' });
 
+    repl.evaluate('const z = 10; z + 5');
+    expect(take()).toEqual({ stdout: '15\n', stderr: '' });
+
+    repl.evaluate('const w = 2; w + 3;');
+    expect(take()).toEqual({ stdout: '5\n', stderr: '' });
+
+    repl.evaluate('const s = "hi\\n"; stdout.printStr(s)');
+    expect(take()).toEqual({ stdout: 'hi\n', stderr: '' });
+
     repl.evaluate(
       'class Point {\n  const x\n  constructor(x) {}\n  public getX() => x\n}');
     repl.evaluate('new Point(7)');

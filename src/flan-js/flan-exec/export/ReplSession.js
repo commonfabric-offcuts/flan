@@ -10,6 +10,7 @@ import { Translator } from '#p/Translator';
 import { Vat } from '#x/Vat';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
+/** @typedef {import('@this/flan-ast').Block} Block */
 /** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('#p/Environment').Environment} Environment */
 
@@ -23,8 +24,7 @@ import { Vat } from '#x/Vat';
  * Each entry is translated against the session's current state and evaluated
  * in the vat. New top-level declarations and imports are committed only when
  * the entry completes without throwing (side effects that ran before an error
- * remain). Redeclaring a top-level `fn` updates every `Cell` previously minted
- * for that function in place so earlier closures see the new definition.
+ * remain).
  */
 export class ReplSession {
   /** @type {Vat} The vat this session evaluates in. */
@@ -34,25 +34,18 @@ export class ReplSession {
   #env;
 
   /**
-   * @type {Map<string, string>} Session binding kinds by name, as
+   * @type {Map<string, string>} Session declared binding kinds by name, as
    * `FlanParser.parseReplEntry()` takes them (`const`, `let`, `let?`,
-   * `implicitLet`, `function`, `class`, `import`, `namespace`, `grant`, or
-   * `lastValue`).
+   * `function`, `class`, `import`, or `namespace`). Grants and the automatic
+   * `_` binding live in `#env` alone until declared by an entry.
    */
   #bindingKinds = new Map();
 
   /**
    * @type {Set<string>} Names currently bound as mutable `let` variables
-   * (`let`, `let?`, or `implicitLet`), so guard references to them fail with
-   * `MutableGuard`.
+   * (`let` or `let?`), so guard references to them fail with `MutableGuard`.
    */
   #letNames = new Set();
-
-  /**
-   * @type {Map<string, Array<Cell>>} All cells minted for each top-level `fn`
-   * name, so redeclaring a function updates earlier closures in place.
-   */
-  #funcCells = new Map();
 
   /**
    * @type {Map<string, string>} Persisted namespace imports (written in
@@ -62,7 +55,7 @@ export class ReplSession {
 
   /**
    * @type {boolean} Whether `_` is automatically updated to each entry's
-   * non-`void` result; turns `false` once the user binds `_` explicitly.
+   * non-`void` result; turns `false` once the user declares `_`.
    */
   #autoLastValue = true;
 
@@ -83,12 +76,9 @@ export class ReplSession {
 
     for (const [name, value] of vat.grant.entries()) {
       env = env.with(name, value);
-      this.#bindingKinds.set(name, 'grant');
     }
 
-    env = env.withVoid(ReplSession.#LAST_VALUE_NAME);
-    this.#bindingKinds.set(ReplSession.#LAST_VALUE_NAME, 'lastValue');
-    this.#env = env;
+    this.#env = env.withVoid(ReplSession.#LAST_VALUE_NAME);
 
     Object.freeze(this);
   }
@@ -147,25 +137,22 @@ export class ReplSession {
    *
    * @param {Program} program The parsed entry.
    * @param {{
-   *   isExpression?: boolean,
-   *   implicitLets?: Readonly<Set<string>>,
+   *   topBlocks?: Readonly<Set<Block>>,
    *   run?: (fn: () => ?BaseFabricValue) => ?BaseFabricValue
-   * }} [options] Evaluation options: `isExpression` (from
-   *   `FlanParser.parseReplEntry()`), `implicitLets` (names implicitly
-   *   declared by top-level assignment), and `run` (optional wrapper around
+   * }} [options] Evaluation options: `topBlocks` (from
+   *   `FlanParser.parseReplEntry()`), and `run` (optional wrapper around
    *   synchronous evaluation, e.g. for `SIGINT` interruption).
    * @returns {?BaseFabricValue} The entry's value, or `null` for `void`.
    */
   evaluate(program, options = {}) {
     const {
-      isExpression = false,
-      implicitLets = ReplSession.#NO_NAMES,
-      run          = (/** @type {() => ?BaseFabricValue} */ fn) => fn()
+      topBlocks = ReplSession.#NO_BLOCKS,
+      run       = (/** @type {() => ?BaseFabricValue} */ fn) => fn()
     } = options;
 
     const translator = new Translator(this.#vat.importSources);
     const translated = translator.translateReplProgram(
-      program, isExpression, this.#letNames);
+      program, topBlocks, this.#letNames);
     const frame      = ExecFrame.fromEnvironment(
       this.#env, translated.externalNames, translated.frameSize);
 
@@ -189,7 +176,7 @@ export class ReplSession {
     }
 
     this.#commitImports(program, translated.importBindings);
-    this.#commitDefs(translated.exportedDefs, frame, implicitLets);
+    this.#commitDefs(translated.exportedDefs, frame);
 
     if ((result !== null) && this.#autoLastValue) {
       this.#env = this.#env.with(ReplSession.#LAST_VALUE_NAME, result);
@@ -221,8 +208,6 @@ export class ReplSession {
 
         this.#namespaces.set(ns, imp.source);
         this.#bindingKinds.set(ns, 'namespace');
-        this.#letNames.delete(ns);
-        this.#funcCells.delete(ns);
 
         if (ns === ReplSession.#LAST_VALUE_NAME) {
           this.#autoLastValue = false;
@@ -237,8 +222,6 @@ export class ReplSession {
 
           this.#env = this.#env.with(name, value);
           this.#bindingKinds.set(name, 'import');
-          this.#letNames.delete(name);
-          this.#funcCells.delete(name);
 
           if (name === ReplSession.#LAST_VALUE_NAME) {
             this.#autoLastValue = false;
@@ -256,10 +239,8 @@ export class ReplSession {
    *   kind: 'const'|'let'|'let?'|'function'|'class', slot: number }>} defs
    *   The exported definition descriptors.
    * @param {ExecFrame} frame The evaluated root frame.
-   * @param {Readonly<Set<string>>} implicitLets Names implicitly declared by
-   *   top-level assignment.
    */
-  #commitDefs(defs, frame, implicitLets) {
+  #commitDefs(defs, frame) {
     for (const def of defs) {
       const { name, kind, slot } = def;
       const raw = frame.locals[slot];
@@ -274,8 +255,6 @@ export class ReplSession {
             ? this.#env.withVoid(name)
             : this.#env.with(name, raw);
           this.#bindingKinds.set(name, 'const');
-          this.#letNames.delete(name);
-          this.#funcCells.delete(name);
           break;
         }
 
@@ -284,42 +263,19 @@ export class ReplSession {
           this.#env = (raw instanceof GuardedCell)
             ? this.#env.withGuardedCell(name, raw)
             : this.#env.withCell(name, /** @type {Cell} */ (raw));
-          this.#bindingKinds.set(name,
-            implicitLets.has(name) ? 'implicitLet' : kind);
+          this.#bindingKinds.set(name, kind);
           this.#letNames.add(name);
-          this.#funcCells.delete(name);
           break;
         }
 
-        case 'function': {
-          const cell    = /** @type {Cell} */ (raw);
-          const fnValue = cell.value;
-          const prior   = this.#funcCells.get(name);
-
-          if (prior !== undefined) {
-            prior.push(cell);
-
-            for (const c of prior) {
-              c.value = fnValue;
-            }
-          } else {
-            this.#funcCells.set(name, [cell]);
-            this.#env = this.#env.withCell(name, cell);
-          }
-
-          this.#bindingKinds.set(name, 'function');
-          this.#letNames.delete(name);
-          break;
-        }
-
+        case 'function':
         case 'class': {
-          const cell = /** @type {Cell} */ (raw);
+          const value = (raw instanceof Cell)
+            ? /** @type {BaseFabricValue} */ (raw.value)
+            : /** @type {BaseFabricValue} */ (raw);
 
-          this.#env = this.#env.with(name,
-            /** @type {BaseFabricValue} */ (cell.value));
-          this.#bindingKinds.set(name, 'class');
-          this.#letNames.delete(name);
-          this.#funcCells.delete(name);
+          this.#env = this.#env.with(name, value);
+          this.#bindingKinds.set(name, kind);
           break;
         }
       }
@@ -333,8 +289,8 @@ export class ReplSession {
   /** @type {string} The name bound to the last non-`void` entry value. */
   static #LAST_VALUE_NAME = '_';
 
-  /** @type {Readonly<Set<string>>} Shared empty name set. */
-  static #NO_NAMES = Object.freeze(new Set());
+  /** @type {Readonly<Set<Block>>} Shared empty block set. */
+  static #NO_BLOCKS = Object.freeze(new Set());
 
   /**
    * Indicates whether an error raised during evaluation ends the vat (a

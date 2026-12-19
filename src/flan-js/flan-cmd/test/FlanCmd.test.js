@@ -275,7 +275,7 @@ describe('run()', () => {
   test('reports usage errors with status 2', () => {
     /** @type {Array<[Array<string>, string]>} */
     const cases = [
-      [[], 'Missing program path.'],
+      [[], 'Missing program path (use `flan -` to read a program from stdin).'],
       [['--eval'], '`--eval` needs a program.'],
       [['--frob', 'p'], 'Unknown option: --frob'],
       [['--debug-ast=1', 'p'], '`--debug-ast` takes no value, or `docs`.'],

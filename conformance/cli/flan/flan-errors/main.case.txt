@@ -69,7 +69,7 @@ exit 1
 $ flan
 --
 stderr:
-flan: Missing program path.
+flan: Missing program path (use `flan -` to read a program from stdin).
 Try `flan --help`.
 --
 exit 2

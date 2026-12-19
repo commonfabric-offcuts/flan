@@ -1,7 +1,7 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import {
   BreakPaths, Call, Class, ClassRefs, FreeVariables, Function as FunctionNode,
-  TailBreaks, TopLevelBlocks, UniversalPrelude, VarRef
+  TailBreaks, UniversalPrelude, VarRef
 } from '@this/flan-ast';
 
 import { ApplyExec } from '#p/ApplyExec';
@@ -266,20 +266,21 @@ export class Translator {
    * Translates a parsed REPL entry: resolves its imports as compile-time
    * constants, marks external `let` names in the root `LexicalScope` so guard
    * references to them fail with `MutableGuard`, boxes every top-level `let`
-   * and `fn` in a `Cell` (or `GuardedCell`), keeps top-level slots distinct
-   * across the `TopLevelBlocks` chain, and returns the list of top-level
+   * in a `Cell` (or `GuardedCell`), keeps top-level slots distinct across the
+   * entry's synthesized top-level blocks, and returns the list of top-level
    * definitions to commit to the session environment after evaluation.
    *
    * @param {Program} program The parsed entry.
-   * @param {boolean} isExpression Whether the entry is a single expression
-   *   (rather than a top-level block of statements).
+   * @param {Readonly<Set<Block>>} topBlocks The entry's synthesized top-level
+   *   `Block` nodes (from `FlanParser.parseReplEntry()`), empty when the body
+   *   is a single expression.
    * @param {Readonly<Set<string>>} externalLetNames Names bound as mutable
    *   `let` variables in the session environment.
    * @returns {TranslatedReplRoot} The translated entry and metadata.
    * @throws {FlanRuntimeError} Thrown if an import source or name is missing,
    *   or if a guard references a `let` variable.
    */
-  translateReplProgram(program, isExpression, externalLetNames) {
+  translateReplProgram(program, topBlocks, externalLetNames) {
     const span     = Translator.#spanOf(program, null);
     const path     = span?.path ?? null;
     const bindings = this.importBindingsOf(program);
@@ -291,16 +292,12 @@ export class Translator {
 
     /** @type {Array<ExportedReplDef>} */
     const exportedDefs = [];
-    let   exec;
-
-    if (isExpression || (program.body.kind !== 'block')) {
-      exec = this.#translateExpression(program.body, path, scope);
-    } else {
-      const topChain = new Set(TopLevelBlocks.chainOf(program.body));
-
-      exec = this.#translateReplBlock(
-        program.body, path, scope, topChain, exportedDefs);
-    }
+    const exec         = ((program.body.kind === 'block')
+        && topBlocks.has(/** @type {Block} */ (program.body)))
+      ? this.#translateReplBlock(
+        /** @type {Block} */ (program.body), path, scope, topBlocks,
+        exportedDefs)
+      : this.#translateExpression(program.body, path, scope);
 
     return {
       exec,
@@ -1806,28 +1803,24 @@ export class Translator {
    *   staticScope: ?LexicalScope,
    *   staticMemberNames: ?Readonly<Set<string>> }} [guardEnv] Guard resolution
    *   scopes for a class's helper functions, or `null` for a block run.
-   * @param {boolean} [forceCells] Whether to box every definition in a `Cell`
-   *   even when the run has no classes (for top-level REPL `fn` statements
-   *   whose redeclaration updates the cell in place); `false` by default.
    * @returns {?FuncsExec} Their translation, or `null` if there are none.
    */
-  #translateFuncs(funcs, span, path, scope, guardEnv = null,
-      forceCells = false) {
+  #translateFuncs(funcs, span, path, scope, guardEnv = null) {
     if (funcs.length === 0) {
       return null;
     }
 
-    const useCells = forceCells || funcs.some((f) => (f.kind === 'class'));
-    const slots    = funcs.map((f) => scope.declareLocal(
+    const hasClasses = funcs.some((f) => (f.kind === 'class'));
+    const slots      = funcs.map((f) => scope.declareLocal(
       /** @type {string} */ (f.name),
-      useCells
+      hasClasses
         ? { cell: true, mutable: false, opt: true, mayBePending: true }
         : { cell: false, mutable: false }));
     const defs = funcs.map((f) => (f.kind === 'class')
       ? this.#translateClass(f, path, scope, false)
       : this.#translateFunction(f, path, scope, false, null, guardEnv));
 
-    return new FuncsExec(defs, slots, useCells, span);
+    return new FuncsExec(defs, slots, hasClasses, span);
   }
 
   /**
@@ -1892,21 +1885,21 @@ export class Translator {
   }
 
   /**
-   * Translates a block belonging to a REPL entry's `TopLevelBlocks` chain:
-   * keeps all top-level slots distinct without calling `leaveBlock()`, boxes
-   * all top-level `let`s and `fn`s in cells, and records each definition in
+   * Translates a block belonging to a REPL entry's synthesized top-level
+   * blocks: keeps all top-level slots distinct without calling `leaveBlock()`,
+   * boxes all top-level `let`s in cells, and records each definition in
    * `exportedDefs`.
    *
    * @param {Block} node The block.
    * @param {?string} path The path its span inherits, or `null` for none.
    * @param {LexicalScope} scope The root lexical scope.
-   * @param {Set<Block>} topChain All blocks in the entry's `TopLevelBlocks`
-   *   chain.
+   * @param {Readonly<Set<Block>>} topBlocks All synthesized top-level blocks
+   *   of the entry.
    * @param {Array<ExportedReplDef>} exportedDefs Output list of top-level
    *   definitions to export.
    * @returns {ExpressionExec} Its translation.
    */
-  #translateReplBlock(node, path, scope, topChain, exportedDefs) {
+  #translateReplBlock(node, path, scope, topBlocks, exportedDefs) {
     const span  = Translator.#spanOf(node, path);
     const inner = span?.path ?? path;
 
@@ -1914,8 +1907,7 @@ export class Translator {
 
     const vars  = this.#translateVars(node.vars, inner, scope, true,
       exportedDefs);
-    const funcs = this.#translateFuncs(node.funcs, span, inner, scope, null,
-      true);
+    const funcs = this.#translateFuncs(node.funcs, span, inner, scope);
 
     if (funcs !== null) {
       for (let i = 0; i < node.funcs.length; i++) {
@@ -1934,10 +1926,11 @@ export class Translator {
     let   stmts;
 
     if ((lastStmt !== null) && (lastStmt.kind === 'block')
-        && topChain.has(/** @type {Block} */ (lastStmt))) {
+        && topBlocks.has(/** @type {Block} */ (lastStmt))) {
       stmts = this.#blockStatements(rawStmts.slice(0, -1), inner, scope);
       stmts.push(this.#translateReplBlock(
-        /** @type {Block} */ (lastStmt), inner, scope, topChain, exportedDefs));
+        /** @type {Block} */ (lastStmt), inner, scope, topBlocks,
+        exportedDefs));
     } else {
       stmts = this.#blockStatements(rawStmts, inner, scope);
     }
@@ -1946,9 +1939,9 @@ export class Translator {
 
     if (node.result !== null) {
       result = ((node.result.kind === 'block')
-          && topChain.has(/** @type {Block} */ (node.result)))
+          && topBlocks.has(/** @type {Block} */ (node.result)))
         ? this.#translateReplBlock(
-          /** @type {Block} */ (node.result), inner, scope, topChain,
+          /** @type {Block} */ (node.result), inner, scope, topBlocks,
           exportedDefs)
         : this.#translateExpression(node.result, inner, scope);
     }

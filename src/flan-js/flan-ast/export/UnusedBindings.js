@@ -8,6 +8,7 @@ import { UniversalPrelude } from '#x/UniversalPrelude';
 import { VarRef } from '#x/VarRef';
 
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
+/** @typedef {import('#x/Block').Block} Block */
 /** @typedef {import('#x/FreeVariables').FlanNode} FlanNode */
 
 /**
@@ -90,11 +91,11 @@ export class UnusedBindings {
   #readAnyway = new Set();
 
   /**
-   * @type {boolean} Whether a program's top-level definitions count as read
-   * by definition (for a REPL block entry whose bindings persist to later
-   * entries).
+   * @type {?Readonly<Set<Block>>} Synthesized top-level blocks whose unmarked
+   * definitions count as read by definition (for a REPL entry whose bindings
+   * persist to later entries), or `null` for none.
    */
-  #allowUnusedTopDefs = false;
+  #allowUnusedTopBlocks = null;
 
   /**
    * @type {boolean} Whether a program's top-level imports count as read by
@@ -105,14 +106,15 @@ export class UnusedBindings {
   /**
    * Constructs an instance.
    *
-   * @param {boolean} [allowUnusedTopDefs] Whether top-level definitions count
-   *   as read by definition (`false` by default).
+   * @param {?Readonly<Set<Block>>} [allowUnusedTopBlocks] Synthesized
+   *   top-level blocks whose unmarked definitions count as read by definition
+   *   (`null` by default).
    * @param {boolean} [allowUnusedImports] Whether top-level imports count as
    *   read by definition (`false` by default).
    */
-  constructor(allowUnusedTopDefs = false, allowUnusedImports = false) {
-    this.#allowUnusedTopDefs = allowUnusedTopDefs;
-    this.#allowUnusedImports = allowUnusedImports;
+  constructor(allowUnusedTopBlocks = null, allowUnusedImports = false) {
+    this.#allowUnusedTopBlocks = allowUnusedTopBlocks;
+    this.#allowUnusedImports   = allowUnusedImports;
   }
 
   //
@@ -393,16 +395,32 @@ export class UnusedBindings {
     const { body } = node;
 
     if (body.kind === 'block') {
-      // A module's exports, the function `main` a program's vat calls, and
-      // (for a REPL entry) unmarked top-level definitions are read by
-      // definition.
+      // A module's exports and the function `main` a program's vat calls are
+      // read by definition.
       const exported = new Set(node.exports);
 
       for (const d of TopLevelBlocks.definitionsOf(body)) {
         if (exported.has(d.name)
-            || ((d.kind === 'function') && (d.name === UnusedBindings.#MAIN))
-            || (this.#allowUnusedTopDefs && !d.unused)) {
+            || ((d.kind === 'function') && (d.name === UnusedBindings.#MAIN))) {
           this.#readAnyway.add(d);
+        }
+      }
+    }
+
+    if (this.#allowUnusedTopBlocks !== null) {
+      // For a REPL entry, unmarked definitions in its synthesized top-level
+      // blocks persist to later entries and are read by definition.
+      for (const block of this.#allowUnusedTopBlocks) {
+        for (const v of block.vars) {
+          if (!v.unused) {
+            this.#readAnyway.add(v);
+          }
+        }
+
+        for (const f of block.funcs) {
+          if (!f.unused) {
+            this.#readAnyway.add(f);
+          }
         }
       }
     }
@@ -638,9 +656,9 @@ export class UnusedBindings {
    * breaks the rule, as the class header describes it.
    *
    * @param {FlanNode} node The root.
-   * @param {{ allowUnusedTopDefs?: boolean, allowUnusedImports?: boolean }}
-   *   [options] Options for REPL entries whose top-level definitions or
-   *   imports persist to later entries (both `false` by default).
+   * @param {{ allowUnusedTopBlocks?: ?Readonly<Set<Block>>,
+   *   allowUnusedImports?: boolean }} [options] Options for REPL entries whose
+   *   top-level definitions or imports persist to later entries.
    * @returns {?UnusedBinding} The first, or `null` if there is none.
    */
   static firstOf(node, options = {}) {
@@ -648,8 +666,11 @@ export class UnusedBindings {
       throw FlanArgError.mustBe('node', 'a node of a parsed program');
     }
 
-    const { allowUnusedTopDefs = false, allowUnusedImports = false } = options;
-    const walker = new UnusedBindings(allowUnusedTopDefs, allowUnusedImports);
+    const {
+      allowUnusedTopBlocks = null,
+      allowUnusedImports   = false
+    } = options;
+    const walker = new UnusedBindings(allowUnusedTopBlocks, allowUnusedImports);
 
     walker.#scopes.push(new Map());
     walker.#walk(node, [], null);

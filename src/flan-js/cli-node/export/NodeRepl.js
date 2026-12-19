@@ -1,3 +1,4 @@
+import * as fs from 'node:fs';
 import process from 'node:process';
 import * as repl from 'node:repl';
 import { PassThrough } from 'node:stream';
@@ -57,6 +58,20 @@ export class NodeRepl {
   /** @type {string} Primary prompt. */
   static #PROMPT = '> ';
 
+  /** @type {string} Help text printed by `.help`. */
+  static #HELP_TEXT = [
+    '.exit   Exit the session',
+    '.help   Print this help message',
+    '',
+    'Keys:',
+    '  Enter           Evaluate the entry',
+    '  Opt-Enter       Add a new line to the entry',
+    '  Up / Down       Move within a multi-line entry, or through history',
+    '  Ctrl-C          Clear entry, interrupt, or press twice to exit',
+    '  Ctrl-D          Exit the session (on an empty line)',
+    ''
+  ].join('\n');
+
   /**
    * Runs an interactive session on the given streams (by default
    * `process.stdin` and `process.stdout`), returning the exit status once the
@@ -88,19 +103,51 @@ export class NodeRepl {
         `flan ${version} (Opt-Enter for a new line, Ctrl-D to exit)\n`);
     }
 
-    const proxy = new PassThrough();
-    let   wantNewline = false;
-    let   exitStatus  = 0;
-    let   closed      = false;
+    const proxy       = new PassThrough();
+    const realStdio   = isTTY && (input === process.stdin)
+      && (output === process.stdout);
+    let   wantNewline  = false;
+    let   inPromptMode = false;
+    let   exitStatus   = 0;
+    let   closed       = false;
+
+    /**
+     * Synchronously disables terminal escape modes and raw mode if active.
+     * Safe to call from signal handlers, `process.on('exit')`, or crash paths.
+     */
+    const restoreTerminal = () => {
+      if (!isTTY || !inPromptMode) {
+        return;
+      }
+
+      inPromptMode = false;
+
+      try {
+        if (realStdio) {
+          fs.writeSync(1, NodeRepl.#DISABLE_TERMINAL_MODES);
+        } else {
+          output.write(NodeRepl.#DISABLE_TERMINAL_MODES);
+        }
+      } catch {
+        // Output stream may already be closed during teardown.
+      }
+
+      try {
+        input.setRawMode?.(false);
+      } catch {
+        // Input stream may already be closed during teardown.
+      }
+    };
 
     /**
      * Enables raw mode and terminal escape modes while waiting at the prompt.
      */
     const enterPromptMode = () => {
-      if (isTTY && !closed) {
+      if (isTTY && !closed && !inPromptMode) {
         input.setRawMode?.(true);
         input.resume();
         output.write(NodeRepl.#ENABLE_TERMINAL_MODES);
+        inPromptMode = true;
       }
     };
 
@@ -110,9 +157,34 @@ export class NodeRepl {
      */
     const leavePromptMode = () => {
       if (isTTY) {
-        output.write(NodeRepl.#DISABLE_TERMINAL_MODES);
+        restoreTerminal();
         input.pause();
-        input.setRawMode?.(false);
+      }
+    };
+
+    /** @type {?Record<string, *>} */
+    let commands    = null;
+    /** @type {?Record<string, *>} */
+    let dotCommands = null;
+
+    /**
+     * Enables or disables top-level dot commands (`.exit`, `.help`), turning
+     * them off on continuation lines so method-call chains like `.exit` or
+     * `.help` are passed straight to Flan.
+     *
+     * @param {boolean} enabled Whether dot commands should be active.
+     */
+    const setDotCommands = (enabled) => {
+      if ((commands === null) || (dotCommands === null)) {
+        return;
+      }
+
+      for (const [name, def] of Object.entries(dotCommands)) {
+        if (enabled) {
+          commands[name] = def;
+        } else {
+          delete commands[name];
+        }
       }
     };
 
@@ -122,6 +194,7 @@ export class NodeRepl {
       },
       () => {
         wantNewline = true;
+        setDotCommands(false);
         proxy.write('\r');
       });
 
@@ -142,6 +215,45 @@ export class NodeRepl {
       proxy.end();
     };
 
+    /**
+     * Restores terminal state on unexpected process exit.
+     */
+    const onProcessExit = () => {
+      restoreTerminal();
+    };
+
+    /**
+     * Restores terminal state, closes the session, and re-raises a fatal
+     * termination signal (`SIGTERM` or `SIGHUP`).
+     *
+     * @param {string} signal The received signal.
+     */
+    const onFatalSignal = (signal) => {
+      unregisterCrashHandlers();
+      restoreTerminal();
+      session.close();
+      process.kill(process.pid, signal);
+    };
+
+    /**
+     * Removes process-level cleanup handlers once the session exits normally.
+     */
+    const unregisterCrashHandlers = () => {
+      if (realStdio) {
+        process.off('exit', onProcessExit);
+        process.off('uncaughtExceptionMonitor', onProcessExit);
+        process.off('SIGTERM', onFatalSignal);
+        process.off('SIGHUP', onFatalSignal);
+      }
+    };
+
+    if (realStdio) {
+      process.on('exit', onProcessExit);
+      process.on('uncaughtExceptionMonitor', onProcessExit);
+      process.on('SIGTERM', onFatalSignal);
+      process.on('SIGHUP', onFatalSignal);
+    }
+
     input.on('data', onInputData);
     input.on('end', onInputEnd);
 
@@ -159,6 +271,8 @@ export class NodeRepl {
         callback(new repl.Recoverable(new Error()));
         return;
       }
+
+      setDotCommands(true);
 
       const entry = cmd
         .replaceAll('\r\n', '\n')
@@ -209,16 +323,35 @@ export class NodeRepl {
       eval:            evalEntry
     });
 
-    // Remove JavaScript-specific dot commands that do not apply to Flan.
-    const commands = /** @type {Record<string, *>} */ (server.commands);
+    // Drop JavaScript-specific dot commands and replace `.help` with Flan's.
+    commands = /** @type {Record<string, *>} */ (server.commands);
 
     for (const name of ['break', 'clear', 'editor', 'load', 'save']) {
       delete commands[name];
     }
 
+    server.defineCommand('help', {
+      help:   'Print this help message',
+      action: () => {
+        output.write(NodeRepl.#HELP_TEXT);
+        server.displayPrompt();
+      }
+    });
+
+    dotCommands = {
+      exit: commands.exit,
+      help: commands.help
+    };
+
+    server.on('SIGINT', () => {
+      wantNewline = false;
+      setDotCommands(true);
+    });
+
     return new Promise((resolve) => {
       server.on('exit', () => {
         closed = true;
+        unregisterCrashHandlers();
         filter.dispose();
         input.off('data', onInputData);
         input.off('end', onInputEnd);

@@ -6,6 +6,7 @@ import { FlanParser } from '@this/flan-parse';
 
 import { ImportSources } from '#x/ImportSources';
 import { ReplSession } from '#x/ReplSession';
+import { StandardImports } from '#x/StandardImports';
 import { Vat } from '#x/Vat';
 
 /**
@@ -17,10 +18,10 @@ import { Vat } from '#x/Vat';
  * @returns {*} The evaluated value, or `null` for `void`.
  */
 function evalEntry(session, text) {
-  const { program, implicitLets, isExpression } = FlanParser.parseReplEntry(
+  const { program, topBlocks } = FlanParser.parseReplEntry(
     text, null, session.priorBindings, session.namespaceImports);
 
-  return session.evaluate(program, { isExpression, implicitLets });
+  return session.evaluate(program, { topBlocks });
 }
 
 describe('ReplSession', () => {
@@ -45,6 +46,27 @@ describe('ReplSession', () => {
 
     evalEntry(session, 'c = ?({}[@x])');
     expect(evalEntry(session, 'c ?? @gone')).toEqual(new FabricSymbol('gone'));
+
+    // Implicitly declared `d` behaves identically to `let d`: cannot be
+    // declared again.
+    expect(() => evalEntry(session, 'let d = 1')).toThrow(FlanSyntaxError);
+    expect(() => evalEntry(session, 'const d = 1')).toThrow(FlanSyntaxError);
+  });
+
+  test('produces the last expression of an entry with or without `;`, allowing `void`', () => {
+    const session = new ReplSession(new Vat(ImportSources.CORE));
+
+    expect(evalEntry(session, '1 + 2;')).toEqual(new FabricInt(3n));
+    expect(evalEntry(session, 'const z = 10; z + 5')).toEqual(new FabricInt(15n));
+    expect(evalEntry(session, 'const w = z * 2; w + 1;')).toEqual(new FabricInt(21n));
+
+    // A trailing expression that evaluates to `void` produces `null` cleanly.
+    expect(evalEntry(session, 'const k = 1; if (k < 0) { => k }')).toBeNull();
+    expect(evalEntry(session, 'k')).toEqual(new FabricInt(1n));
+
+    // Explicit `=>` still rejects `void`.
+    expect(() => evalEntry(session, 'const m = 1; => if (m < 0) { => m }'))
+      .toThrow(FlanRuntimeError);
   });
 
   test('enforces guards on `let` and `let ?` across entries and inside closures', () => {
@@ -81,7 +103,7 @@ describe('ReplSession', () => {
     expect(evalEntry(session, 'x')).toEqual(new FabricInt(1n));
   });
 
-  test('updates earlier closures in place when redeclaring a top-level `fn`', () => {
+  test('supports functions, mutual recursion in one entry, and rejects redeclaring `fn`', () => {
     const session = new ReplSession(new Vat(ImportSources.CORE));
 
     evalEntry(session, 'fn f() => 1\nfn g() => f()');
@@ -89,54 +111,22 @@ describe('ReplSession', () => {
     expect(evalEntry(session, '[g(), h()]'))
       .toEqual(new FabricArray([new FabricInt(1n), new FabricInt(1n)]));
 
-    evalEntry(session, 'fn f() => 2\nfn k() => f()');
-    expect(evalEntry(session, '[f(), g(), h(), k()]')).toEqual(new FabricArray([
-      new FabricInt(2n), new FabricInt(2n),
-      new FabricInt(2n), new FabricInt(2n)
-    ]));
-
-    evalEntry(session, 'fn f() => 3');
-    expect(evalEntry(session, '[f(), g(), h(), k()]')).toEqual(new FabricArray([
-      new FabricInt(3n), new FabricInt(3n),
-      new FabricInt(3n), new FabricInt(3n)
-    ]));
-  });
-
-  test('supports mutual recursion in one entry and via stub redeclaration across entries', () => {
-    const session = new ReplSession(new Vat(ImportSources.CORE));
+    expect(() => evalEntry(session, 'fn f() => 2')).toThrow(FlanSyntaxError);
 
     evalEntry(session,
       'fn even1(n) => (n == 0) ? true : odd1(n - 1)\n'
       + 'fn odd1(n) => (n == 0) ? false : even1(n - 1)');
     expect(evalEntry(session, 'even1(6)').value).toBe(true);
     expect(evalEntry(session, 'odd1(6)').value).toBe(false);
-
-    evalEntry(session, 'fn odd2(-) => false');
-    evalEntry(session, 'fn even2(n) => (n == 0) ? true : odd2(n - 1)');
-    evalEntry(session, 'fn odd2(n) => (n == 0) ? false : even2(n - 1)');
-    expect(evalEntry(session, 'even2(4)').value).toBe(true);
-    expect(evalEntry(session, 'odd2(5)').value).toBe(true);
   });
 
-  test('keeps an earlier closure bound to its original cell when shadowing an implicit `let`', () => {
-    const session = new ReplSession(new Vat(ImportSources.CORE));
-
-    evalEntry(session, 'x = 1');
-    evalEntry(session, 'fn getOld() => x');
-    evalEntry(session, 'x = 2');
-    expect(evalEntry(session, 'getOld()')).toEqual(new FabricInt(2n));
-
-    evalEntry(session, 'const x = 99');
-    expect(evalEntry(session, 'x')).toEqual(new FabricInt(99n));
-    expect(evalEntry(session, 'getOld()')).toEqual(new FabricInt(2n));
-  });
-
-  test('persists classes and allows instantiation and subclassing across entries', () => {
+  test('persists classes (including mixed `fn`/`class` runs) and allows subclassing across entries', () => {
     const session = new ReplSession(new Vat(ImportSources.CORE));
 
     evalEntry(session,
-      'class Point {\n  const x\n  constructor(x) {}\n  public getX() => x\n}');
-    evalEntry(session, 'const p = new Point(7)');
+      'fn makePoint(x) => new Point(x)\n'
+      + 'class Point {\n  const x\n  constructor(x) {}\n  public getX() => x\n}');
+    evalEntry(session, 'const p = makePoint(7)');
     expect(evalEntry(session, 'p.getX()')).toEqual(new FabricInt(7n));
 
     evalEntry(session,
@@ -148,6 +138,20 @@ describe('ReplSession', () => {
       .toEqual(new FabricInt(10n));
 
     expect(() => evalEntry(session, 'class Point {}')).toThrow(FlanSyntaxError);
+  });
+
+  test('allows hiding a granted name once, then enforces program redeclaration rules', () => {
+    const vat     = new Vat(StandardImports.of({ args: [new FabricString('hi')] }));
+    const session = new ReplSession(vat);
+
+    expect(evalEntry(session, 'args[0]')).toEqual(new FabricString('hi'));
+    expect(() => evalEntry(session, 'args += 1')).toThrow(FlanSyntaxError);
+
+    evalEntry(session, 'args = 5');
+    expect(evalEntry(session, 'args')).toEqual(new FabricInt(5n));
+    evalEntry(session, 'args += 2');
+    expect(evalEntry(session, 'args')).toEqual(new FabricInt(7n));
+    expect(() => evalEntry(session, 'const args = 9')).toThrow(FlanSyntaxError);
   });
 
   test('persists named and namespace imports across entries', () => {
@@ -186,7 +190,7 @@ describe('ReplSession', () => {
     expect(evalEntry(session, 'a + b')).toEqual(new FabricInt(3n));
   });
 
-  test('tracks `_` for non-`void` values and stops once the user binds `_`', () => {
+  test('tracks `_` for non-`void` values and stops once the user declares `_`', () => {
     const session = new ReplSession(new Vat(ImportSources.CORE));
 
     expect(evalEntry(session, '_ ?? @none')).toEqual(new FabricSymbol('none'));
@@ -198,22 +202,28 @@ describe('ReplSession', () => {
     expect(evalEntry(session, '[saved, _]'))
       .toEqual(new FabricArray([new FabricInt(30n), new FabricInt(30n)]));
 
-    // Explicitly binding `_` disables automatic updates.
+    // Explicitly declaring `_` disables automatic updates.
     evalEntry(session, 'const _ = 999');
     expect(session.hasAutoLastValue).toBe(false);
     expect(evalEntry(session, '1 + 2')).toEqual(new FabricInt(3n));
     expect(evalEntry(session, '_')).toEqual(new FabricInt(999n));
+    expect(() => evalEntry(session, 'let _ = 1')).toThrow(FlanSyntaxError);
   });
 
-  test('exports bindings across interleaved `TopLevelBlocks` and isolates block expressions', () => {
+  test('exports bindings across interleaved top-level blocks and isolates user blocks', () => {
     const session = new ReplSession(new Vat(ImportSources.CORE));
 
     expect(evalEntry(session, '{ const secret = 1; => secret }'))
       .toEqual(new FabricInt(1n));
     expect(session.priorBindings.has('secret')).toBe(false);
 
+    expect(evalEntry(session, 'const z = 10; { const inner = z + 1; => inner }'))
+      .toEqual(new FabricInt(11n));
+    expect(session.priorBindings.has('z')).toBe(true);
+    expect(session.priorBindings.has('inner')).toBe(false);
+
     expect(evalEntry(session,
-      'const a = 1\nlet b = a + 1\nb += 3\nfn f() => b\nconst c = f() * 2\n=> c'))
+      'const a = 1\nlet b = a + 1\nb += 3\nfn f() => b\nconst c = f() * 2\nc'))
       .toEqual(new FabricInt(10n));
     expect(evalEntry(session, '[a, b, f(), c]')).toEqual(new FabricArray([
       new FabricInt(1n), new FabricInt(5n),

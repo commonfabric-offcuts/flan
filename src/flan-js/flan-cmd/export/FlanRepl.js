@@ -187,7 +187,7 @@ export class FlanRepl {
       throw e;
     }
 
-    const { program, implicitLets, isExpression } = parsed;
+    const { program, topBlocks } = parsed;
     const unbound = ProgramChecks.unboundOf(program, session.boundNames);
 
     if (unbound !== null) {
@@ -205,8 +205,7 @@ export class FlanRepl {
 
     try {
       const value = session.evaluate(program, {
-        isExpression,
-        implicitLets,
+        topBlocks,
         run: options.run
       });
 

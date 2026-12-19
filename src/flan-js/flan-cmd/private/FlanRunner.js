@@ -289,8 +289,9 @@ failed as it ran; 2 for a usage error.`;
     }
 
     if ((at === args.length) && (evaluate || !allowNoProgram)) {
-      tool.usageError(io,
-        evaluate ? '`--eval` needs a program.' : 'Missing program path.');
+      tool.usageError(io, evaluate
+        ? '`--eval` needs a program.'
+        : 'Missing program path (use `flan -` to read a program from stdin).');
     }
 
     return {

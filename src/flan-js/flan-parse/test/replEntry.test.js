@@ -1,7 +1,8 @@
 /**
  * Tests for `FlanParser.parseReplEntry()`: REPL entry parsing rules, implicit
- * top-level `let` declarations on assignment, redeclaration rules against
- * prior session bindings, and top-level unused-binding exemptions.
+ * top-level `let` declarations on assignment, last-expression promotion,
+ * program redeclaration rules against prior session bindings, and top-level
+ * unused-binding exemptions.
  */
 
 import { FlanSyntaxError } from '@this/error';
@@ -10,16 +11,64 @@ import { Block, Import, VarDef, VarSet } from '@this/flan-ast';
 import { FlanParser } from '#x/FlanParser';
 
 describe('FlanParser.parseReplEntry()', () => {
-  test('parses a single expression as the body, and a `=>` block as a block', () => {
-    const expr = FlanParser.parseReplEntry('1 + 2');
+  test('parses a single expression (with or without `;`) as the body', () => {
+    const bare = FlanParser.parseReplEntry('1 + 2');
 
-    expect(expr.program.body.kind).toBe('call');
-    expect(expr.implicitLets.size).toBe(0);
+    expect(bare.program.body.kind).toBe('call');
+    expect(bare.topBlocks.size).toBe(0);
+
+    const semi = FlanParser.parseReplEntry('1 + 2;');
+
+    expect(semi.program.body.kind).toBe('call');
+    expect(semi.topBlocks.size).toBe(0);
 
     const blk = FlanParser.parseReplEntry('const a = 1\n=> a + 2');
 
-    expect(blk.program.body).toBeInstanceOf(Block);
-    expect(/** @type {Block} */ (blk.program.body).result).not.toBeNull();
+    const body = /** @type {Block} */ (blk.program.body);
+
+    expect(body).toBeInstanceOf(Block);
+    expect(body.result).not.toBeNull();
+    expect(body.resultOpt).toBe(false);
+    expect(blk.topBlocks.has(body)).toBe(true);
+  });
+
+  test('promotes the last expression statement of a multi-statement entry with `resultOpt`', () => {
+    for (const src of ['const z = 10; z + 5', 'const z = 10; z + 5;']) {
+      const { program, topBlocks } = FlanParser.parseReplEntry(src);
+      const block = /** @type {Block} */ (program.body);
+
+      expect(block).toBeInstanceOf(Block);
+      expect(block.vars).toHaveLength(1);
+      expect(block.statements).toHaveLength(0);
+      expect(block.result).not.toBeNull();
+      expect(block.resultOpt).toBe(true);
+      expect(topBlocks.size).toBe(1);
+      expect(topBlocks.has(block)).toBe(true);
+    }
+
+    // Explicit `=>` still controls `resultOpt`.
+    const explicit = /** @type {Block} */ (
+      FlanParser.parseReplEntry('const z = 10; => z + 5').program.body);
+
+    expect(explicit.resultOpt).toBe(false);
+
+    const explicitOpt = /** @type {Block} */ (
+      FlanParser.parseReplEntry('const z = 10; => ?z').program.body);
+
+    expect(explicitOpt.resultOpt).toBe(true);
+
+    // Non-expression last statements keep `result === null`.
+    for (const src of [
+      'const a = 1; let b = 2',
+      'let b = 1; b = 2',
+      'const a = 1; fn f() => a',
+      'const a = 1; class C {}'
+    ]) {
+      const block = /** @type {Block} */ (
+        FlanParser.parseReplEntry(src).program.body);
+
+      expect(block.result).toBeNull();
+    }
   });
 
   test('exempts top-level definitions and imports from unused checks', () => {
@@ -38,12 +87,24 @@ describe('FlanParser.parseReplEntry()', () => {
       .toThrow(/Unused argument `x`/);
     expect(() => FlanParser.parseReplEntry('{ const a = 1; => 2 }'))
       .toThrow(/Unused variable `a`/);
+    expect(() => FlanParser.parseReplEntry('const z = 10; { const a = 1; => z }'))
+      .toThrow(/Unused variable `a`/);
     expect(() => FlanParser.parseReplEntry('unused const a = 1; => a'))
       .toThrow(/Cannot mark `a` unused: it is used\./);
   });
 
+  test('does not include a user-written trailing `{ ... }` block in `topBlocks`', () => {
+    const { program, topBlocks } = FlanParser.parseReplEntry(
+      'const z = 10; { const s = z + 1; => s }');
+    const block = /** @type {Block} */ (program.body);
+
+    expect(topBlocks.has(block)).toBe(true);
+    expect(block.result).toBeInstanceOf(Block);
+    expect(topBlocks.has(/** @type {Block} */ (block.result))).toBe(false);
+  });
+
   test('implicitly declares an undeclared top-level assignment as `let`', () => {
-    const { program, implicitLets } = FlanParser.parseReplEntry('x = 42');
+    const { program } = FlanParser.parseReplEntry('x = 42');
     const block = /** @type {Block} */ (program.body);
 
     expect(block.vars).toHaveLength(1);
@@ -52,17 +113,15 @@ describe('FlanParser.parseReplEntry()', () => {
     expect(block.vars[0].mutable).toBe(true);
     expect(block.vars[0].opt).toBe(false);
     expect(block.result).toBeNull();
-    expect([...implicitLets]).toEqual(['x']);
   });
 
   test('treats a second assignment in the same entry as `VarSet`', () => {
-    const { program, implicitLets } = FlanParser.parseReplEntry('x = 1; x = 2');
+    const { program } = FlanParser.parseReplEntry('x = 1; x = 2');
     const block = /** @type {Block} */ (program.body);
 
     expect(block.vars).toHaveLength(1);
     expect(block.statements).toHaveLength(1);
     expect(block.statements[0]).toBeInstanceOf(VarSet);
-    expect([...implicitLets]).toEqual(['x']);
   });
 
   test('rejects implicit assignment inside nested blocks and functions', () => {
@@ -84,20 +143,20 @@ describe('FlanParser.parseReplEntry()', () => {
       ['a', 'const'],
       ['b', 'let'],
       ['c', 'let?'],
-      ['d', 'implicitLet'],
       ['f', 'function'],
       ['K', 'class'],
-      ['stdout', 'grant']
+      ['m', 'import']
     ]);
 
-    expect(FlanParser.parseReplEntry('b = 2', null, prior).implicitLets.size)
-      .toBe(0);
-    expect(FlanParser.parseReplEntry('b += 1', null, prior).implicitLets.size)
-      .toBe(0);
-    expect(FlanParser.parseReplEntry('c = ?1', null, prior).implicitLets.size)
-      .toBe(0);
-    expect(FlanParser.parseReplEntry('d = 9', null, prior).implicitLets.size)
-      .toBe(0);
+    expect(/** @type {Block} */ (
+      FlanParser.parseReplEntry('b = 2', null, prior).program.body
+    ).statements[0]).toBeInstanceOf(VarSet);
+    expect(/** @type {Block} */ (
+      FlanParser.parseReplEntry('b += 1', null, prior).program.body
+    ).statements[0]).toBeInstanceOf(VarSet);
+    expect(/** @type {Block} */ (
+      FlanParser.parseReplEntry('c = ?1', null, prior).program.body
+    ).statements[0]).toBeInstanceOf(VarSet);
 
     expect(() => FlanParser.parseReplEntry('a = 2', null, prior))
       .toThrow(/Cannot bind `const a`\./);
@@ -105,40 +164,45 @@ describe('FlanParser.parseReplEntry()', () => {
       .toThrow(/Cannot bind function `f`\./);
     expect(() => FlanParser.parseReplEntry('K = 2', null, prior))
       .toThrow(/Cannot bind class `K`\./);
-    expect(() => FlanParser.parseReplEntry('stdout = 2', null, prior))
-      .toThrow(/Cannot bind grant `stdout`\./);
+    expect(() => FlanParser.parseReplEntry('m = 2', null, prior))
+      .toThrow(/Cannot bind import `m`\./);
   });
 
-  test('follows node redeclaration rules against prior session bindings', () => {
+  test('enforces program redeclaration rules against prior session bindings', () => {
     const prior = new Map([
       ['a', 'const'],
       ['b', 'let'],
+      ['c', 'let?'],
       ['K', 'class'],
       ['f', 'function'],
-      ['x', 'implicitLet'],
-      ['stdout', 'grant']
+      ['m', 'import']
     ]);
 
-    for (const bad of [
-      'const a = 2', 'let a = 2', 'fn a() => 2', 'class a {}',
-      'const b = 2', 'let b = 2', 'fn b() => 2', 'class b {}',
-      'const K = 2', 'let K = 2', 'fn K() => 2', 'class K {}',
-      'const f = 2', 'let f = 2', 'class f {}'
-    ]) {
-      expect(() => FlanParser.parseReplEntry(bad, null, prior))
-        .toThrow(/Cannot declare `[^`]+` twice\./);
+    for (const name of ['a', 'b', 'c', 'K', 'f', 'm']) {
+      for (const bad of [
+        `const ${name} = 2`,
+        `let ${name} = 2`,
+        `fn ${name}() => 2`,
+        `class ${name} {}`,
+        `import { fval1: ${name} } from core:dataFormats`,
+        `import ${name} from core:dataFormats`
+      ]) {
+        expect(() => FlanParser.parseReplEntry(bad, null, prior))
+          .toThrow(/Cannot declare `[^`]+` twice\./);
+      }
     }
 
-    for (const ok of [
-      'fn f() => 2',
-      'const x = 2',
-      'let x = 2',
-      'fn x() => 2',
-      'class x {}',
-      'const stdout = 1'
-    ]) {
-      expect(() => FlanParser.parseReplEntry(ok, null, prior)).not.toThrow();
-    }
+    // Inner scopes may still shadow prior session bindings.
+    expect(() => FlanParser.parseReplEntry('fn g(a) => a + 1', null, prior))
+      .not.toThrow();
+    expect(() => FlanParser.parseReplEntry('{ const f = 2; => f }', null, prior))
+      .not.toThrow();
+
+    // Prelude imports cannot be declared again at top level, matching programs.
+    expect(() => FlanParser.parseReplEntry('const String = 1'))
+      .toThrow(/Cannot declare `String` twice\./);
+    expect(() => FlanParser.parseReplEntry('String = 1'))
+      .toThrow(/Cannot bind import `String`\./);
   });
 
   test('still rejects duplicate declarations within one entry', () => {
@@ -147,6 +211,8 @@ describe('FlanParser.parseReplEntry()', () => {
     expect(() => FlanParser.parseReplEntry('fn f() => 1; fn f() => 2'))
       .toThrow(/Cannot declare `f` twice\./);
     expect(() => FlanParser.parseReplEntry('x = 1; const x = 2'))
+      .toThrow(/Cannot declare `x` twice\./);
+    expect(() => FlanParser.parseReplEntry('x = 1; let x = 2'))
       .toThrow(/Cannot declare `x` twice\./);
   });
 

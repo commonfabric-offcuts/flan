@@ -285,30 +285,12 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Whether the text is an interactive REPL entry (see {@link #openRepl}),
-   * where an assignment to an undeclared name at top level declares it as a
-   * `let` and prior session bindings govern mutability and redeclaration.
+   * where a plain top-level assignment `x = expr` to an undeclared name
+   * declares `x` as a `let`.
    *
    * @type {boolean}
    */
   #replMode = false;
-
-  /**
-   * The prior session's bindings in scope around a REPL entry, by name and
-   * kind (`const`, `let`, `let?`, `implicitLet`, `function`, `class`,
-   * `import`, `namespace`, `grant`, or `lastValue`), or `null` outside REPL
-   * mode.
-   *
-   * @type {?ReadonlyMap<string, string>}
-   */
-  #priorBindings = null;
-
-  /**
-   * The names implicitly declared by top-level assignment (`x = ...`) in
-   * this REPL entry.
-   *
-   * @type {Set<string>}
-   */
-  #implicitLets = new Set();
 
   // @defaultConstructor
 
@@ -323,14 +305,6 @@ export class LanguageParser extends LanguageValueParser {
    */
   get fileDoc() {
     return this.#keepDocs ? this.#fileDoc : null;
-  }
-
-  /**
-   * @returns {Readonly<Set<string>>} The names implicitly declared by top-level
-   * assignment (`x = ...`) in this REPL entry.
-   */
-  get implicitLets() {
-    return this.#implicitLets;
   }
 
   /**
@@ -448,9 +422,12 @@ export class LanguageParser extends LanguageValueParser {
    * @param {boolean} [resultOpt] Whether the result may produce `void`
    *   (default `false`), as written; a block made around a nested one
    *   which has the result has it too.
+   * @param {?Set<Block>} [outBlocks] When non-null, every synthesized `Block`
+   *   created by this call (and its nested blocks) is added to this set.
    * @returns {Block} The block.
    */
-  blockOf(statements, result, span, breakerName = null, resultOpt = false) {
+  blockOf(statements, result, span, breakerName = null, resultOpt = false,
+      outBlocks = null) {
     /** @type {Array<VarDef>} */
     const vars  = [];
     /** @type {Array<FlanFunction>} */
@@ -467,11 +444,14 @@ export class LanguageParser extends LanguageValueParser {
           || (isFunc && (body.length !== 0))) {
         const rest     = statements.slice(at);
         const restSpan = LanguageParser.#restSpanOf(statement, span);
-        const inner    = this.blockOf(rest, result, restSpan, null, resultOpt);
-
-        return (result === null)
+        const inner    = this.blockOf(
+          rest, result, restSpan, null, resultOpt, outBlocks);
+        const block    = (result === null)
           ? Block.of([...body, inner], null, span, breakerName, vars, funcs)
           : Block.of(body, inner, span, breakerName, vars, funcs, resultOpt);
+
+        outBlocks?.add(block);
+        return block;
       } else if (isVar) {
         vars.push(/** @type {VarDef} */ (statement));
       } else if (isFunc) {
@@ -481,23 +461,32 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    return Block.of(body, result, span, breakerName, vars, funcs,
+    const block = Block.of(body, result, span, breakerName, vars, funcs,
       resultOpt && (result !== null));
+
+    outBlocks?.add(block);
+    return block;
   }
 
   /**
    * Notes that the text is an interactive REPL entry (after {@link
-   * #openImports}): top-level assignments to undeclared names declare them as
-   * `let`, and `priorBindings` gives the session's existing bindings (so the
-   * parser knows which names are mutable `let`s and which may be declared
-   * again).
+   * #openImports}): a plain top-level assignment `x = expr` to an undeclared
+   * name declares `x` as a `let`, and `priorBindings` seeds the top-level
+   * declared names from earlier entries in the session.
    *
-   * @param {ReadonlyMap<string, string>} priorBindings The prior session
-   *   bindings, by name and kind.
+   * @param {ReadonlyMap<string, string>} priorBindings The prior session's
+   *   declared bindings, by name and kind (`const`, `let`, `let?`, `function`,
+   *   `class`, `import`, or `namespace`).
    */
   openRepl(priorBindings) {
-    this.#replMode      = true;
-    this.#priorBindings = priorBindings;
+    this.#replMode = true;
+
+    for (const [name, kind] of priorBindings) {
+      if (!this.#declared.has(name)) {
+        this.#preludeDeclared.push([name, kind]);
+        this.#declared.set(name, kind);
+      }
+    }
   }
 
   /**
@@ -1316,14 +1305,16 @@ export class LanguageParser extends LanguageValueParser {
       return node;
     }
 
-    const name    = /** @type {string} */ (node.name);
-    const newKind = (node.kind === 'class')
+    const name = /** @type {string} */ (node.name);
+
+    if (this.#declared.has(name)) {
+      throw FlanSyntaxError.redeclaration(
+        VarRef.referenceTextOf(name), named.nameToken.location);
+    }
+
+    this.#declared.set(name, (node.kind === 'class')
       ? LanguageParser.#CLASS_DECLARATION
-      : LanguageParser.#FUNCTION_DECLARATION;
-
-    this.#checkNotDeclared(name, newKind, named.nameToken.location);
-
-    this.#declared.set(name, newKind);
+      : LanguageParser.#FUNCTION_DECLARATION);
     this.#functionStatements.add(node);
 
     return node;
@@ -1376,14 +1367,12 @@ export class LanguageParser extends LanguageValueParser {
 
       key ??= name;
 
-      if (this.#boundInside.includes(name)
+      if (this.#declared.has(name)
+          || this.#boundInside.includes(name)
           || declared.some(([n]) => n === name)) {
         throw FlanSyntaxError.redeclaration(
           VarRef.referenceTextOf(name), nameToken.location);
       }
-
-      this.#checkNotDeclared(name, LanguageParser.#IMPORT_DECLARATION,
-        nameToken.location);
 
       bindings.push({ key, name });
       declared.push([name, nameToken]);
@@ -1441,13 +1430,10 @@ export class LanguageParser extends LanguageValueParser {
     const nameToken = this._prot_next();
     const name      = this.#nameFrom(nameToken);
 
-    if (this.#boundInside.includes(name)) {
+    if (this.#declared.has(name) || this.#boundInside.includes(name)) {
       throw FlanSyntaxError.redeclaration(
         VarRef.referenceTextOf(name), nameToken.location);
     }
-
-    this.#checkNotDeclared(name, LanguageParser.#NAMESPACE_DECLARATION,
-      nameToken.location);
 
     const from = this._prot_next();
 
@@ -1665,8 +1651,10 @@ export class LanguageParser extends LanguageValueParser {
     const nameToken = this._prot_next();
     const name      = this.#nameFrom(nameToken);
 
-    this.#checkNotDeclared(name,
-      mutable ? VarDef.LET_KEYWORD : VarDef.KEYWORD, nameToken.location);
+    if (this.#declared.has(name)) {
+      throw FlanSyntaxError.redeclaration(
+        VarRef.referenceTextOf(name), nameToken.location);
+    }
 
     this.#checkNotBlockName(name, nameToken.location);
 
@@ -1817,19 +1805,15 @@ export class LanguageParser extends LanguageValueParser {
       || (kind === LanguageParser.#STATIC_VAR_DECLARATION)
       || (kind === LanguageParser.#STATIC_OPT_DECLARATION);
 
-    // At a REPL entry's top level, plain `x = expr` on a name not yet
-    // declared (or holding the session's automatic `_` binding) declares `x`
-    // as a `let`.
-    if (this.#replMode && (this.#outerScopes.length === 1)
-        && ((kind === null)
-          || (kind === LanguageParser.#LAST_VALUE_DECLARATION))
+    // At a REPL entry's top level, plain `x = expr` on an undeclared name
+    // declares `x` as a `let`.
+    if (this.#replMode && (this.#outerScopes.length === 1) && (kind === null)
         && this._prot_peek().isPunctuation('=')) {
       return this.#parseImplicitLetRest(name, first, closer);
     }
 
     if ((kind !== VarDef.LET_KEYWORD) && !isMember
-        && (kind !== LanguageParser.#LET_OPT_DECLARATION)
-        && (kind !== LanguageParser.#IMPLICIT_LET_DECLARATION)) {
+        && (kind !== LanguageParser.#LET_OPT_DECLARATION)) {
       throw FlanSyntaxError.notAssignable(
         LanguageParser.#assignedTextOf(name, isNsRef),
         /** @type {string} */ (LanguageParser.#NOT_ASSIGNABLE.get(kind)),
@@ -1895,52 +1879,12 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    if (this.#priorBindings !== null) {
-      return this.#priorBindings.get(name) ?? null;
-    }
-
     return null;
   }
 
   /**
-   * Checks that `name` may be declared as `newKind` in the current scope.
-   * Within one scope (or one REPL entry's top level), declaring a name twice
-   * is always a syntax error; across REPL entries at top level, declaring
-   * again follows `node`: allowed for a `fn` redeclaring a `fn`, or for any
-   * declaration shadowing an implicit `let`, a grant binding, or `_`.
-   *
-   * @param {string} name The name.
-   * @param {string} newKind The kind of the new declaration.
-   * @param {object} location Where the name is written.
-   */
-  #checkNotDeclared(name, newKind, location) {
-    if (this.#declared.has(name)) {
-      throw FlanSyntaxError.redeclaration(
-        VarRef.referenceTextOf(name), location);
-    }
-
-    if (this.#replMode && (this.#outerScopes.length <= 1)
-        && (this.#priorBindings !== null)) {
-      const prior = this.#priorBindings.get(name);
-
-      if (prior !== undefined) {
-        const allowed = (prior === LanguageParser.#IMPLICIT_LET_DECLARATION)
-          || (prior === LanguageParser.#GRANT_DECLARATION)
-          || (prior === LanguageParser.#LAST_VALUE_DECLARATION)
-          || ((prior === LanguageParser.#FUNCTION_DECLARATION)
-            && (newKind === LanguageParser.#FUNCTION_DECLARATION));
-
-        if (!allowed) {
-          throw FlanSyntaxError.redeclaration(
-            VarRef.referenceTextOf(name), location);
-        }
-      }
-    }
-  }
-
-  /**
-   * Parses the rest of a REPL top-level assignment `x = expr` that implicitly
-   * declares `x` as a `let`.
+   * Parses the rest of a REPL top-level assignment `x = expr` on an undeclared
+   * name, treating it as `let x = expr`.
    *
    * @param {string} name The variable's name.
    * @param {Token} first The name's first token.
@@ -1953,17 +1897,9 @@ export class LanguageParser extends LanguageValueParser {
     this._prot_endAtLineBreaks();
     this._prot_tokenizer.atEnd();
 
-    const mark = this._prot_consumePunctuation('?');
-
-    if (mark !== null) {
-      throw FlanSyntaxError.notOptVariable(
-        VarRef.referenceTextOf(name), mark.location);
-    }
-
     const expr = this.expressionOf(this.parseExpression(true, closer));
 
-    this.#declared.set(name, LanguageParser.#IMPLICIT_LET_DECLARATION);
-    this.#implicitLets.add(name);
+    this.#declared.set(name, VarDef.LET_KEYWORD);
 
     return VarDef.of(name, expr, this.#spanOf(first.position), false, true);
   }
@@ -6508,24 +6444,6 @@ export class LanguageParser extends LanguageValueParser {
   static #CATCH_DECLARATION = 'catch';
 
   /**
-   * @type {string} What declares a name, as {@link #declared} notes it, for
-   * a `let` implicitly declared by top-level assignment in a REPL entry.
-   */
-  static #IMPLICIT_LET_DECLARATION = 'implicitLet';
-
-  /**
-   * @type {string} What {@link #priorBindings} notes for a vat grant binding
-   * (`stdout`, `args`, and so on) in a REPL session.
-   */
-  static #GRANT_DECLARATION = 'grant';
-
-  /**
-   * @type {string} What {@link #priorBindings} notes for the REPL session's
-   * automatic last-value binding (`_`).
-   */
-  static #LAST_VALUE_DECLARATION = 'lastValue';
-
-  /**
    * @type {ReadonlyMap<?string, string>} For each kind of declaration
    * which declares no variable (and for none, `null`), the kind of name it
    * is, as `FlanSyntaxError.notAssignable()` takes it.
@@ -6538,8 +6456,6 @@ export class LanguageParser extends LanguageValueParser {
     [LanguageParser.#NAMESPACE_DECLARATION,   'import'],
     [LanguageParser.#ARG_DECLARATION,         'argument'],
     [LanguageParser.#CATCH_DECLARATION,       'catch name'],
-    [LanguageParser.#GRANT_DECLARATION,       'grant'],
-    [LanguageParser.#LAST_VALUE_DECLARATION,  'undeclared'],
     [null,                                    'undeclared']
   ]);
 
