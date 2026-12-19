@@ -263,6 +263,79 @@ describe('FlanRepl', () => {
     expect(take()).toEqual({ stdout: '"hello"\n', stderr: '' });
     repl.close();
   });
+
+  test('handles `/help`, `/exit`, unknown commands, and passes non-commands to Flan', () => {
+    const { repl, take, events } = makeRepl();
+
+    // Seed `_` and entry1 to verify commands leave `_` and entry count alone.
+    repl.evaluate('42');
+    expect(take()).toEqual({ stdout: '42\n', stderr: '' });
+
+    // `/help` (with or without spaces) leaves `_` and entry count alone.
+    for (const cmd of ['/help', '  /help  ', '\t/help\n']) {
+      expect(repl.evaluate(cmd)).toEqual({
+        exitStatus: null, wrotePartialLine: false
+      });
+      const out = take();
+
+      expect(out.stdout).toContain('/exit');
+      expect(out.stdout).toContain('/help');
+      expect(out.stdout).toContain('Opt-Enter');
+      expect(out.stdout).not.toContain('.exit');
+      expect(out.stderr).toBe('');
+    }
+
+    // Unknown command reports its own error pointing to `/help`.
+    expect(repl.evaluate('/foo')).toEqual({
+      exitStatus: null, wrotePartialLine: false
+    });
+    expect(take()).toEqual({
+      stdout: '', stderr: 'Unknown command: `/foo`. Try `/help`.\n'
+    });
+
+    expect(repl.evaluate('  /load-file2  ')).toEqual({
+      exitStatus: null, wrotePartialLine: false
+    });
+    expect(take()).toEqual({
+      stdout: '', stderr: 'Unknown command: `/load-file2`. Try `/help`.\n'
+    });
+
+    // `_` is still 42, and entry numbering skipped commands (`entry2` next).
+    repl.evaluate('_');
+    expect(take()).toEqual({ stdout: '42\n', stderr: '' });
+
+    // Non-command slash forms, multi-line entries, and dot forms go to Flan.
+    const flanCases = [
+      '/exit/',
+      '/exit/g',
+      '/ exit',
+      '1 + 2\n/exit',
+      '/exit\n1 + 2',
+      '.exit',
+      '.5'
+    ];
+
+    for (let i = 0; i < flanCases.length; i++) {
+      const res = repl.evaluate(flanCases[i]);
+
+      expect(res.exitStatus).toBeNull();
+      const out = take();
+
+      expect(out.stdout).toBe('');
+      expect(out.stderr).toMatch(new RegExp(`^entry${3 + i}:`));
+      expect(out.stderr).not.toContain('Unknown command');
+    }
+
+    // `/exit` with surrounding spaces closes open files and exits status 0.
+    repl.evaluate('const f = fileSystem.openWrite("bye.txt")');
+    expect(take()).toEqual({ stdout: '', stderr: '' });
+
+    const exitRes = repl.evaluate('  /exit  ');
+
+    expect(exitRes).toEqual({ exitStatus: 0, wrotePartialLine: false });
+    expect(repl.closed).toBe(true);
+    expect(events).toEqual(['open bye.txt', 'close bye.txt']);
+  });
 });
 
 describe('FlanCmd.parseReplOptions()', () => {

@@ -225,10 +225,15 @@ flan 0.2.0 (Opt-Enter for a new line, Ctrl-D to exit)
   is being printed, stops printing, prints `Interrupted while printing.`, and
   keeps the completed entry's bindings and `_`.
 * `Ctrl-D`: on an empty line, exits the session with status 0.
-* `.help` and `.exit`: on the first line of an entry, `.help` prints a key
-  summary and `.exit` exits the session with status 0. On continuation lines of
-  a multi-line entry, a line beginning with `.` (including `.exit` and `.help`)
-  is passed to Flan as it is.
+* `/help` and `/exit`: an entry whose whole trimmed text is a single line of
+  `/` followed by a command name (letters, digits, and `-`, starting with a
+  letter) is handled as a session command rather than Flan code. `/help` prints
+  a key and command summary, `/exit` exits the session with status 0, and any
+  other command name reports an unknown-command error pointing to `/help`.
+  Commands go into entry history, do not use up an `entry` number, and do not
+  change `_`. Anything else (such as `/exit/`, `/exit/g`, `/ exit`, a
+  multi-line entry containing `/exit`, or any line starting with `.`) is passed
+  to Flan as it is.
 
 ### Printing, errors, and leaving
 
@@ -271,7 +276,7 @@ and state changes inside child vats created by earlier entries. If a crash or
 interrupt hits partway through an internal buffer or mark mutation on an input
 stream, that stream closes itself rather than continuing inconsistent.
 
-Leaving the session via `Ctrl-D`, double `Ctrl-C`, or `.exit` closes open
+Leaving the session via `Ctrl-D`, double `Ctrl-C`, or `/exit` closes open
 files, ends child vats, restores terminal modes, and exits with status 0.
 Calling <code>intrinsics.exit.break(<i>status</i>)</code> does the same and
 exits with _status_. Terminal modes are also restored on `SIGTERM`, `SIGHUP`,
@@ -327,11 +332,12 @@ these explicit departures:
   created by the entry; external I/O, files' contents, and earlier child vats'
   state cannot be undone).
 * **Automatic value printing, unbuffered output, empty `args`, no AST input,
-  and dot commands**: Each non-`void` entry value is printed automatically (as
-  with `--eval`); `stdout` writes flush immediately rather than in batches;
+  and slash commands**: Each non-`void` entry value is printed automatically
+  (as with `--eval`); `stdout` writes flush immediately rather than in batches;
   `args` is always `[]`; entries are always parsed as Flan text (never as
-  `fval1:` ASTs); and on an entry's first line, a leading `.` (other than `..`
-  or a digit) is handled as a session command (`.exit`, `.help`).
+  `fval1:` ASTs); and a slash command (`/exit`, `/help`, or any single trimmed
+  line of `/` followed by a command name) is handled by the session and is
+  never a Flan program.
 
 ## Errors and exit status
 

@@ -58,24 +58,21 @@ export class NodeRepl {
   /** @type {string} Primary prompt. */
   static #PROMPT = '> ';
 
-  /** @type {string} Help text printed by `.help`. */
-  static #HELP_TEXT = [
-    '.exit   Exit the session',
-    '.help   Print this help message',
-    '',
-    'Keys:',
-    '  Enter           Evaluate the entry',
-    '  Opt-Enter       Add a new line to the entry',
-    '  Up / Down       Move within a multi-line entry, or through history',
-    '  Ctrl-C          Clear entry, interrupt, or press twice to exit',
-    '  Ctrl-D          Exit the session (on an empty line)',
-    ''
-  ].join('\n');
+  /**
+   * @type {string} Transient prefix inserted before lines starting with `.`
+   * inside `node:repl`'s `'line'` listener so `node:repl` never intercepts
+   * dot-prefixed text as a Node REPL keyword (and stripped before evaluation).
+   */
+  static #DOT_ESCAPE = '\x00flan-dot\x00';
+
+  /** @type {string} Hint printed on the first Ctrl-C on an empty prompt. */
+  static #SIGINT_HINT =
+    '(To exit, press Ctrl+C again or Ctrl+D or type /exit)\n';
 
   /**
    * Runs an interactive session on the given streams (by default
    * `process.stdin` and `process.stdout`), returning the exit status once the
-   * user exits via Ctrl-D, double Ctrl-C, `.exit`, or `intrinsics.exit.break`.
+   * user exits via Ctrl-D, double Ctrl-C, `/exit`, or `intrinsics.exit.break`.
    *
    * @param {ReplSessionDriver} session The runtime-neutral session to drive.
    * @param {{
@@ -162,39 +159,12 @@ export class NodeRepl {
       }
     };
 
-    /** @type {?Record<string, *>} */
-    let commands    = null;
-    /** @type {?Record<string, *>} */
-    let dotCommands = null;
-
-    /**
-     * Enables or disables top-level dot commands (`.exit`, `.help`), turning
-     * them off on continuation lines so method-call chains like `.exit` or
-     * `.help` are passed straight to Flan.
-     *
-     * @param {boolean} enabled Whether dot commands should be active.
-     */
-    const setDotCommands = (enabled) => {
-      if ((commands === null) || (dotCommands === null)) {
-        return;
-      }
-
-      for (const [name, def] of Object.entries(dotCommands)) {
-        if (enabled) {
-          commands[name] = def;
-        } else {
-          delete commands[name];
-        }
-      }
-    };
-
     const filter = new ReplInputFilter(
       (text) => {
         proxy.write(text);
       },
       () => {
         wantNewline = true;
-        setDotCommands(false);
         proxy.write('\r');
       });
 
@@ -284,12 +254,15 @@ export class NodeRepl {
         return;
       }
 
-      setDotCommands(true);
-
       const entry = cmd
         .replaceAll('\r\n', '\n')
         .replaceAll('\r', '\n')
-        .replace(/\n$/, '');
+        .replace(/\n$/, '')
+        .split('\n')
+        .map((line) => line.startsWith(NodeRepl.#DOT_ESCAPE)
+          ? line.slice(NodeRepl.#DOT_ESCAPE.length)
+          : line)
+        .join('\n');
 
       leavePromptMode();
 
@@ -335,29 +308,57 @@ export class NodeRepl {
       eval:            evalEntry
     });
 
-    // Drop JavaScript-specific dot commands and replace `.help` with Flan's.
-    commands = /** @type {Record<string, *>} */ (server.commands);
+    // Clear all built-in Node dot commands and wrap `node:repl`'s `'line'`
+    // listener so lines starting with `.` never trigger `Invalid REPL keyword`
+    // and are always forwarded straight to Flan (without altering history).
+    const commands = /** @type {Record<string, *>} */ (server.commands);
 
-    for (const name of ['break', 'clear', 'editor', 'load', 'save']) {
+    for (const name of Object.keys(commands)) {
       delete commands[name];
     }
 
-    server.defineCommand('help', {
-      help:   'Print this help message',
-      action: () => {
-        output.write(NodeRepl.#HELP_TEXT);
-        server.displayPrompt();
+    let sawSigint = false;
+
+    const lineListeners = server.listeners('line');
+
+    server.removeAllListeners('line');
+    server.on('line', (cmd) => {
+      sawSigint = false;
+
+      const safeCmd = /^\s*\./.test(cmd)
+        ? `${NodeRepl.#DOT_ESCAPE}${cmd}`
+        : cmd;
+
+      for (const listener of lineListeners) {
+        listener.call(server, safeCmd);
       }
     });
 
-    dotCommands = {
-      exit: commands.exit,
-      help: commands.help
-    };
-
+    // Replace `node:repl`'s built-in `SIGINT` handler so the empty-prompt hint
+    // names `/exit` rather than `.exit`.
+    server.removeAllListeners('SIGINT');
     server.on('SIGINT', () => {
       wantNewline = false;
-      setDotCommands(true);
+
+      const empty = server.line.length === 0;
+
+      (/** @type {*} */ (server)).clearLine();
+
+      if (empty) {
+        if (sawSigint) {
+          sawSigint = false;
+          server.close();
+          return;
+        }
+
+        output.write(NodeRepl.#SIGINT_HINT);
+        sawSigint = true;
+      } else {
+        sawSigint = false;
+      }
+
+      server.clearBufferedCommand();
+      server.displayPrompt();
     });
 
     return new Promise((resolve) => {
