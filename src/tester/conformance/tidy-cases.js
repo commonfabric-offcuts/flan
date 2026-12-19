@@ -1,7 +1,7 @@
 /**
  * Puts each conformance case's files where the placement rule of
- * `conformance/README.md` has them: in its case directory, or inline in its
- * case file. Usage:
+ * `conformance/README.md` has them: beside its case file, `main.txt`, or
+ * inline in it. Usage:
  *
  *     node tidy-cases.js [--check] [--only=<text>] [--library=<index.js>] \
  *         <conformance-dir>
@@ -11,11 +11,10 @@
  * `docs/development/building.md` states what the result is held to.
  *
  * With `--check`, it writes nothing, and reports each case which a run
- * without it would change. `--only` restricts the run to cases whose case
- * file's path, or case directory's (with a `/` at the end), contains the given
- * text. `--library` names the library's entry point, used to decode `values`
- * sections (default: the built JS tree beside this tooling).
- * `scripts/dev-tidy-conformance` wraps this.
+ * without it would change. `--only` restricts the run to case files whose path
+ * contains the given text. `--library` names the library's entry point, used
+ * to decode `values` sections (default: the built JS tree beside this
+ * tooling). `scripts/dev-tidy-conformance` wraps this.
  *
  * Exits 0 if all went well (with `--check`, if there is nothing to change), 1
  * if a case has a problem or cannot be written (or, with `--check`, would
@@ -26,8 +25,8 @@ import { dirname, join, resolve } from 'node:path';
 import { argv, exit } from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
+import { CaseFile } from './CaseFile.js';
 import { CaseTidier } from './CaseTidier.js';
-import { TidyPlan } from './TidyPlan.js';
 import { TidyWriter } from './TidyWriter.js';
 import { ValuesDecoder } from './ValuesDecoder.js';
 import { loadFiles } from './loadFiles.js';
@@ -99,9 +98,8 @@ async function main() {
 
   for (const [done, plan] of toMove.entries()) {
     const names  = [...plan.movedOut, ...plan.movedIn];
-    const where  = (plan.movedOut.length !== 0)
-      ? `in \`${TidyPlan.directoryOf(plan.path)}/\``
-      : 'inline';
+    const where  =
+      `${(plan.movedOut.length !== 0) ? 'beside' : 'in'} \`${CaseFile.MAIN_NAME}\``;
 
     if (!check) {
       try {
@@ -113,7 +111,7 @@ async function main() {
       }
     }
 
-    console.log(`${plan.path}: ${check ? 'These belong' : 'Put'} ${where}: ${names.join(', ')}`);
+    console.log(`${plan.directory}: ${check ? 'These belong' : 'Put'} ${where}: ${names.join(', ')}`);
   }
 
   if (toMove.length === 0) {

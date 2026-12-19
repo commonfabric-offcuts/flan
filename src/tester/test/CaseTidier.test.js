@@ -5,7 +5,7 @@ const encoder = new TextEncoder();
 const values  = (t) => encoder.encode(`<${t.trim()}>`);
 
 /** The path of the case that most tests tidy. */
-const PATH = 'a/a-1.txt';
+const PATH = 'a/a-1/main.txt';
 
 /**
  * Makes a text of the given lines, each ended by a newline.
@@ -316,7 +316,7 @@ describe('planAll()', () => {
       const plan = planFor(
         text('$ x', 'f.fval:', '--', 'what?'), { 'f.fval': '1\n2\n' });
 
-      expect(plan.problem).toContain('a/a-1.txt:4');
+      expect(plan.problem).toContain('a/a-1/main.txt:4');
     });
 
     test('does not take a fragile section for one which has been moved', () => {
@@ -386,14 +386,30 @@ describe('planAll()', () => {
       expect(plans[0].moves).toBe(false);
     });
 
-    test('reports a malformed case, and still plans for the others', () => {
+    test('reports a temporary file which was left behind as just that', () => {
+      const { temporaryPath } = planFor(text('f.fval:', ...BODY));
       const plans = CaseTidier.planAll([
-        { path: 'a/a-1.txt', text: 'what?\n' },
-        { path: 'a/a-2.txt', text: text('f.fval:', ...BODY) }
+        { path: temporaryPath, text: 'cut sho' },
+        { path: PATH, text: text('f.fval:', ...BODY) }
       ], values);
 
-      expect(plans.map((p) => p.path)).toEqual(['a/a-1.txt', 'a/a-2.txt']);
-      expect(plans[0].problem).toContain('a/a-1.txt:1');
+      expect(plans.map((p) => p.path)).toEqual([temporaryPath, PATH]);
+      expect(plans[0].problem).toContain(`${temporaryPath}: This is left from`);
+      expect(plans[1].problem).toBeNull();
+
+      // The suite reports it too, and never takes it for one of the case's.
+      expect(CaseFile.isCaseFile(temporaryPath)).toBe(false);
+      expect(CaseFile.isCaseDirectoryFile(temporaryPath)).toBe(false);
+    });
+
+    test('reports a malformed case, and still plans for the others', () => {
+      const plans = CaseTidier.planAll([
+        { path: 'a/a-1/main.txt', text: 'what?\n' },
+        { path: 'a/a-2/main.txt', text: text('f.fval:', ...BODY) }
+      ], values);
+
+      expect(plans.map((p) => p.path)).toEqual(['a/a-1/main.txt', 'a/a-2/main.txt']);
+      expect(plans[0].problem).toContain('a/a-1/main.txt:1');
       expect(plans[1].movedOut).toEqual(['f.fval']);
     });
   });
@@ -403,20 +419,20 @@ describe('planAll()', () => {
 
     test('leaves out the cases under `labs/`', () => {
       const plans = CaseTidier.planAll([
-        { path: 'labs/a/a-1.txt', text: source },
-        { path: 'x/labs/labs-1.txt', text: source }
+        { path: 'labs/a/a-1/main.txt', text: source },
+        { path: 'x/labs/labs-1/main.txt', text: source }
       ], values);
 
-      expect(plans.map((p) => p.path)).toEqual(['x/labs/labs-1.txt']);
+      expect(plans.map((p) => p.path)).toEqual(['x/labs/labs-1/main.txt']);
     });
 
     test.each`
       what                  | path
       ${'a stray file'}     | ${'labs/a/stray.md'}
-      ${'a case directory'} | ${'labs/a/a-1/f.fval'}
+      ${'another file'}     | ${'labs/a/a-1/f.fval'}
     `('reports $what under `labs/`', ({ path }) => {
       const plans = CaseTidier.planAll([
-        { path: 'labs/a/a-1.txt', text: text('$ x', '--') },
+        { path: 'labs/a/a-1/main.txt', text: text('$ x', '--') },
         { path, text: '1\n2\n' }
       ], values);
 
@@ -426,30 +442,20 @@ describe('planAll()', () => {
 
     test('restricts them to paths which contain the given text', () => {
       const plans = CaseTidier.planAll([
-        { path: 'a/a-1.txt', text: source },
-        { path: 'b/b-1.txt', text: source }
+        { path: 'a/a-1/main.txt', text: source },
+        { path: 'b/b-1/main.txt', text: source }
       ], values, 'b/');
 
-      expect(plans.map((p) => p.path)).toEqual(['b/b-1.txt']);
+      expect(plans.map((p) => p.path)).toEqual(['b/b-1/main.txt']);
     });
 
-    test('takes a case directory\'s path, whole', () => {
+    test('takes the path of a case\'s directory, whole', () => {
       const plans = CaseTidier.planAll([
-        { path: 'a/a-1.txt', text: source },
-        { path: 'a/a-10.txt', text: source }
+        { path: 'a/a-1/main.txt', text: source },
+        { path: 'a/a-10/main.txt', text: source }
       ], values, 'a/a-1/');
 
-      expect(plans.map((p) => p.path)).toEqual(['a/a-1.txt']);
-    });
-
-    test('does not leave out a file where the case directory goes', () => {
-      const plans = CaseTidier.planAll([
-        { path: 'a/a-1', text: 'x' },
-        { path: 'a/a-1.txt', text: source }
-      ], values, 'a/a-1.txt');
-
-      expect(plans.map((p) => p.path)).toEqual(['a/a-1', 'a/a-1.txt']);
-      expect(plans[0].problem).toContain('a/a-1: Not a case file path');
+      expect(plans.map((p) => p.directory)).toEqual(['a/a-1']);
     });
   });
 });

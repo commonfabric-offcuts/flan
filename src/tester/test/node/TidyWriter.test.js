@@ -14,23 +14,23 @@ let dir = '';
 beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'flan-tidy-'));
   mkdirSync(join(dir, 'a', 'a-1'), { recursive: true });
-  writeFileSync(join(dir, 'a', 'a-1.txt'), 'old');
+  writeFileSync(join(dir, 'a', 'a-1', 'main.txt'), 'old');
 });
 
 afterEach(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const read = (...path) => readFileSync(join(dir, 'a', ...path), 'utf-8');
+const read = (...path) => readFileSync(join(dir, 'a', 'a-1', ...path), 'utf-8');
 
 /**
- * Makes a plan which moves files out of `a/a-1.txt`.
+ * Makes a plan which moves files out of `a/a-1/main.txt`.
  *
  * @param {object} files The files' texts, by name.
  * @returns {TidyPlan} The plan.
  */
 function planOut(files) {
-  return new TidyPlan('a/a-1.txt', {
+  return new TidyPlan('a/a-1/main.txt', {
     movedOut:       Object.keys(files),
     text:           'new',
     directoryFiles: Object.entries(files)
@@ -40,20 +40,21 @@ function planOut(files) {
 
 describe('carryOut()', () => {
   test('keeps the case file\'s mode, and leaves nothing else beside it', () => {
-    chmodSync(join(dir, 'a', 'a-1.txt'), 0o600);
+    chmodSync(join(dir, 'a', 'a-1', 'main.txt'), 0o600);
     new TidyWriter(dir).carryOut(planOut({ 'f.fval': '1\n2\n' }));
 
-    expect(read('a-1.txt')).toBe('new');
-    expect(read('a-1', 'f.fval')).toBe('1\n2\n');
-    expect(statSync(join(dir, 'a', 'a-1.txt')).mode & 0o777).toBe(0o600);
-    expect(readdirSync(join(dir, 'a')).sort()).toEqual(['a-1', 'a-1.txt']);
+    expect(read('main.txt')).toBe('new');
+    expect(read('f.fval')).toBe('1\n2\n');
+    expect(statSync(join(dir, 'a', 'a-1', 'main.txt')).mode & 0o777).toBe(0o600);
+    expect(readdirSync(join(dir, 'a', 'a-1')).sort())
+      .toEqual(['f.fval', 'main.txt']);
   });
 
   test('takes an identical file which is there already as moved', () => {
     writeFileSync(join(dir, 'a', 'a-1', 'f.fval'), '1\n2\n');
     new TidyWriter(dir).carryOut(planOut({ 'f.fval': '1\n2\n' }));
 
-    expect(read('a-1.txt')).toBe('new');
+    expect(read('main.txt')).toBe('new');
   });
 
   test('does not write over another file', () => {
@@ -61,8 +62,8 @@ describe('carryOut()', () => {
 
     expect(() => new TidyWriter(dir).carryOut(planOut({ 'f.fval': '1\n' })))
       .toThrow('a/a-1/f.fval: ');
-    expect(read('a-1', 'f.fval')).toBe('precious');
-    expect(read('a-1.txt')).toBe('old');
+    expect(read('f.fval')).toBe('precious');
+    expect(read('main.txt')).toBe('old');
   });
 
   test('loses nothing to a file system which takes two names for one', () => {
@@ -78,25 +79,32 @@ describe('carryOut()', () => {
       error = e;
     }
 
-    const allThere = readdirSync(join(dir, 'a', 'a-1')).length === names.length;
+    const allThere =
+      readdirSync(join(dir, 'a', 'a-1')).length === (names.length + 1);
 
     expect(error === null).toBe(allThere);
-    expect(read('a-1.txt')).toBe(allThere ? 'new' : 'old');
+    expect(read('main.txt')).toBe(allThere ? 'new' : 'old');
   });
 
-  test('moves files in, and removes only a directory which is then empty', () => {
-    const planIn = (...movedIn) =>
-      new TidyPlan('a/a-1.txt', { movedIn, text: 'new' });
-
+  test('removes the files which move in, and no others', () => {
     writeFileSync(join(dir, 'a', 'a-1', 'f.fval'), '1\n');
     writeFileSync(join(dir, 'a', 'a-1', 'g.fval'), '2\n');
+    new TidyWriter(dir).carryOut(
+      new TidyPlan('a/a-1/main.txt', { movedIn: ['f.fval'], text: 'new' }));
 
-    new TidyWriter(dir).carryOut(planIn('f.fval'));
-    expect(read('a-1.txt')).toBe('new');
-    expect(readdirSync(join(dir, 'a', 'a-1'))).toEqual(['g.fval']);
+    expect(read('main.txt')).toBe('new');
+    expect(readdirSync(join(dir, 'a', 'a-1')).sort())
+      .toEqual(['g.fval', 'main.txt']);
+  });
 
-    writeFileSync(join(dir, 'a', 'a-1', '.DS_Store'), 'x');
-    new TidyWriter(dir).carryOut(planIn('g.fval'));
-    expect(readdirSync(join(dir, 'a'))).toEqual(['a-1.txt']);
+  test('does not write over a temporary file which was left behind', () => {
+    const plan = planOut({ 'f.fval': '1\n' });
+
+    writeFileSync(join(dir, plan.temporaryPath), 'left');
+
+    expect(() => new TidyWriter(dir).carryOut(plan))
+      .toThrow('a/a-1/main.txt: ');
+    expect(readFileSync(join(dir, plan.temporaryPath), 'utf-8')).toBe('left');
+    expect(read('main.txt')).toBe('old');
   });
 });
