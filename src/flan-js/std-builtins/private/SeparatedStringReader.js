@@ -87,7 +87,9 @@ export class SeparatedStringReader {
    * @returns {?string} The string, or `null` after the end.
    */
   read() {
-    this.#recoverIfInterrupted();
+    if (this.#aborted || (this.#publicPending !== null)) {
+      this.#recoverIfInterrupted();
+    }
 
     if (!this.#owed) {
       return null;
@@ -116,7 +118,9 @@ export class SeparatedStringReader {
    * @returns {?string} The string, or `null` after the end.
    */
   readPublic() {
-    this.#recoverIfInterrupted();
+    if (this.#aborted || (this.#publicPending !== null)) {
+      this.#recoverIfInterrupted();
+    }
 
     if (!this.#owed) {
       return null;
@@ -241,10 +245,13 @@ export class SeparatedStringReader {
         }
       }
 
-      state.advanceCursor(consumed);
-      this.#owed    = true;
-      this.#afterCR = sawCR;
-      state.trimIfUnmarked();
+      if (this.#afterCR === sawCR) {
+        state.consume(consumed);
+      } else {
+        state.advanceCursor(consumed);
+        this.#afterCR = sawCR;
+        state.trimIfUnmarked();
+      }
 
       return text;
     }

@@ -11,6 +11,10 @@ import { TextCollector } from '#p/TextCollector';
  * @typedef {{ mark: ?PublicMark, consumedPrior: boolean }} TerminatedPending
  * Interruption-recovery tracker for {@link TerminatedStringReader.readPublic}.
  */
+/**
+ * @typedef {{ aborted: boolean, abortedRev: number }} AbortFlag
+ * Shared mutable abort state updated only on the multi-chunk fast path.
+ */
 
 /**
  * Terminated-string reading (`@newlineTerminated` and `@nullTerminated`) over
@@ -30,15 +34,15 @@ export class TerminatedStringReader {
    * @param {FabricRewindableInputStream|FabricForwarder} stream The stream.
    * @param {boolean} newline Whether breaks are newlines (`\n`, `\r`, `\r\n`)
    *   rather than null (`0x00`).
-   * @param {?(() => void)} [onMidItem] Optional hook invoked just before a
+   * @param {?AbortFlag} [abortFlag] Optional abort state updated only when a
    *   multi-chunk fast-path read consumes prefix bytes mid-line.
    * @param {?TerminatedPending} [pending] Optional interruption-recovery
    *   tracker for the public path.
    * @returns {?string} The string, or `null` (`void`) at EOF.
    */
-  static read(stream, newline, onMidItem = null, pending = null) {
+  static read(stream, newline, abortFlag = null, pending = null) {
     if (stream instanceof FabricRewindableInputStream) {
-      return TerminatedStringReader.#readFast(stream, newline, onMidItem);
+      return TerminatedStringReader.#readFast(stream, newline, abortFlag);
     }
 
     return TerminatedStringReader.readPublic(stream, newline, pending);
@@ -204,11 +208,10 @@ export class TerminatedStringReader {
    *
    * @param {FabricRewindableInputStream} stream The stream.
    * @param {boolean} newline Whether breaks are newlines rather than null.
-   * @param {?(() => void)} onMidItem Optional hook invoked before mid-line
-   *   consumption.
+   * @param {?AbortFlag} abortFlag Optional abort state for multi-chunk reads.
    * @returns {?string} The string, or `null` (`void`) at EOF.
    */
-  static #readFast(stream, newline, onMidItem) {
+  static #readFast(stream, newline, abortFlag) {
     const state = stream.rewindState;
     const path  = stream.name;
 
@@ -260,49 +263,83 @@ export class TerminatedStringReader {
     let   view      = first;
     let   at        = firstAt;
 
-    for (;;) {
-      if (at < 0) {
-        collector.append(view);
-        onMidItem?.();
-        state.consume(view.length);
-      } else {
-        const isCR = newline && (view[at] === 0x0d);
-
-        if (isCR && ((at + 1) === view.length)) {
+    try {
+      for (;;) {
+        if (at < 0) {
           collector.append(view);
-          onMidItem?.();
-          state.consume(view.length);
 
-          const next = state.peekAt(0, 1, path);
-
-          if ((next !== null) && (next[0] === 0x0a)) {
-            collector.append(next);
-            state.consume(1);
+          if (abortFlag !== null) {
+            abortFlag.aborted    = true;
+            abortFlag.abortedRev = state.revision;
           }
 
-          return collector.finish();
+          state.consume(view.length);
+        } else {
+          const isCR = newline && (view[at] === 0x0d);
+
+          if (isCR && ((at + 1) === view.length)) {
+            collector.append(view);
+
+            if (abortFlag !== null) {
+              abortFlag.aborted    = true;
+              abortFlag.abortedRev = state.revision;
+            }
+
+            state.consume(view.length);
+
+            const next = state.peekAt(0, 1, path);
+
+            if ((next !== null) && (next[0] === 0x0a)) {
+              collector.append(next);
+              state.consume(1);
+            }
+
+            const result = collector.finish();
+
+            if (abortFlag !== null) {
+              abortFlag.aborted = false;
+            }
+
+            return result;
+          }
+
+          const isPair   = isCR && (view[at + 1] === 0x0a);
+          const consumed = at + (isPair ? 2 : 1);
+
+          collector.append(view.subarray(0, consumed));
+
+          const result = collector.finish();
+
+          state.consume(consumed);
+
+          if (abortFlag !== null) {
+            abortFlag.aborted = false;
+          }
+
+          return result;
         }
 
-        const isPair   = isCR && (view[at + 1] === 0x0a);
-        const consumed = at + (isPair ? 2 : 1);
+        const nextView = state.peekAt(0, StreamProtocol.BLOCK_SIZE, path);
 
-        collector.append(view.subarray(0, consumed));
+        if (nextView === null) {
+          const result = collector.finish();
 
-        const result = collector.finish();
+          if (abortFlag !== null) {
+            abortFlag.aborted = false;
+          }
 
-        state.consume(consumed);
+          return result;
+        }
 
-        return result;
+        view = nextView;
+        at   = StreamProtocol.indexOfBreak(view, newline);
+      }
+    } catch (e) {
+      if ((abortFlag !== null) && StreamProtocol.isOrdinaryError(e)) {
+        abortFlag.aborted = false;
       }
 
-      const nextView = state.peekAt(0, StreamProtocol.BLOCK_SIZE, path);
-
-      if (nextView === null) {
-        return collector.finish();
-      }
-
-      view = nextView;
-      at   = StreamProtocol.indexOfBreak(view, newline);
+      throw e;
     }
   }
 

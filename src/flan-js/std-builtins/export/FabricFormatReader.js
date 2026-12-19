@@ -61,19 +61,11 @@ export class FabricFormatReader extends FabricObject {
   #newline;
 
   /**
-   * @type {boolean} Whether a prior read was interrupted after consuming part
-   * of a multi-chunk item; if left `true` by a crash or `Ctrl-C`, the next
-   * `.read()` closes the stream and refuses rather than returning a partial
-   * tail as a value.
+   * @type {{ aborted: boolean, abortedRev: number }} Shared abort state for
+   * mid-item interruption recovery (checked once per read, written only when a
+   * multi-chunk item consumes prefix bytes before finishing).
    */
-  #aborted = false;
-
-  /**
-   * @type {number} Stream `revision` when `#aborted` was set on a same-vat
-   * `RewindableInputStream`, so an explicit caller `rewind()` to a pre-entry
-   * mark clears the abort while leaving unmarked streams closed on next read.
-   */
-  #abortedRev = -1;
+  #abortState = { aborted: false, abortedRev: -1 };
 
   /** @type {?PublicPending} Active public-path value-read mark tracker. */
   #publicPending = null;
@@ -172,7 +164,19 @@ export class FabricFormatReader extends FabricObject {
       }
 
       default: {
-        const text = this.#readTerminated(forcePublic);
+        if (!forcePublic
+            && (this.#stream instanceof FabricRewindableInputStream)) {
+          if (this.#abortState.aborted || (this.#terminatedPending !== null)) {
+            this.#recoverTerminated();
+          }
+
+          const text = TerminatedStringReader.read(
+            this.#stream, this.#newline, this.#abortState);
+
+          return (text === null) ? null : new FabricString(text);
+        }
+
+        const text = this.#readTerminatedPublic();
 
         return (text === null) ? null : new FabricString(text);
       }
@@ -241,10 +245,11 @@ export class FabricFormatReader extends FabricObject {
       this.#publicPending = null;
 
       if (!StreamProtocol.isOrdinaryError(e) && pending.releasedFirst) {
-        this.#aborted    = true;
-        this.#abortedRev = (this.#stream instanceof FabricRewindableInputStream)
-          ? this.#stream.rewindState.revision
-          : -1;
+        this.#abortState.aborted    = true;
+        this.#abortState.abortedRev =
+          (this.#stream instanceof FabricRewindableInputStream)
+            ? this.#stream.rewindState.revision
+            : -1;
       }
 
       throw e;
@@ -252,14 +257,10 @@ export class FabricFormatReader extends FabricObject {
   }
 
   /**
-   * Recovers from an interrupted terminated-string read or fails closed if a
-   * previous read was aborted mid-line, then delegates to
-   * {@link TerminatedStringReader}.
-   *
-   * @param {boolean} forcePublic Whether to force the public path.
-   * @returns {?string} The string, or `null` at EOF.
+   * Recovers from an interrupted terminated-string read (rewinding a leaked
+   * first-chunk mark or closing the stream if bytes were already consumed).
    */
-  #readTerminated(forcePublic) {
+  #recoverTerminated() {
     this.#checkNotAborted();
 
     const oldPending = this.#terminatedPending;
@@ -288,28 +289,17 @@ export class FabricFormatReader extends FabricObject {
         }
       }
     }
+  }
 
-    if (!forcePublic && (this.#stream instanceof FabricRewindableInputStream)) {
-      const state     = this.#stream.rewindState;
-      const onMidItem = () => {
-        this.#aborted    = true;
-        this.#abortedRev = state.revision;
-      };
-
-      try {
-        const text = TerminatedStringReader.read(
-          this.#stream, this.#newline, onMidItem);
-
-        this.#aborted = false;
-
-        return text;
-      } catch (e) {
-        if (StreamProtocol.isOrdinaryError(e)) {
-          this.#aborted = false;
-        }
-
-        throw e;
-      }
+  /**
+   * Public-method path for terminated-string reading with interruption
+   * recovery.
+   *
+   * @returns {?string} The string, or `null` at EOF.
+   */
+  #readTerminatedPublic() {
+    if (this.#abortState.aborted || (this.#terminatedPending !== null)) {
+      this.#recoverTerminated();
     }
 
     /** @type {TerminatedPending} */
@@ -328,10 +318,11 @@ export class FabricFormatReader extends FabricObject {
       this.#terminatedPending = null;
 
       if (!StreamProtocol.isOrdinaryError(e) && pending.consumedPrior) {
-        this.#aborted    = true;
-        this.#abortedRev = (this.#stream instanceof FabricRewindableInputStream)
-          ? this.#stream.rewindState.revision
-          : -1;
+        this.#abortState.aborted    = true;
+        this.#abortState.abortedRev =
+          (this.#stream instanceof FabricRewindableInputStream)
+            ? this.#stream.rewindState.revision
+            : -1;
       }
 
       throw e;
@@ -343,13 +334,15 @@ export class FabricFormatReader extends FabricObject {
    * same-vat stream was explicitly rewound to a caller mark since the abort.
    */
   #checkNotAborted() {
-    if (!this.#aborted) {
+    if (!this.#abortState.aborted) {
       return;
     }
 
+    const abort = this.#abortState;
+
     if ((this.#stream instanceof FabricRewindableInputStream)
-        && (this.#stream.rewindState.revision !== this.#abortedRev)) {
-      this.#aborted = false;
+        && (this.#stream.rewindState.revision !== abort.abortedRev)) {
+      abort.aborted = false;
       return;
     }
 
@@ -369,7 +362,10 @@ export class FabricFormatReader extends FabricObject {
     const state = stream.rewindState;
     const path  = stream.name;
 
-    this.#checkNotAborted();
+    if (this.#abortState.aborted) {
+      this.#checkNotAborted();
+    }
+
     state.checkOpen(path);
 
     let series = this.#series;
@@ -383,8 +379,8 @@ export class FabricFormatReader extends FabricObject {
         || ((series.originBytes + series.fed) > state.effectiveCeiling)) {
       const origin    = state.origin;
       const onMidItem = () => {
-        this.#aborted    = true;
-        this.#abortedRev = state.revision;
+        this.#abortState.aborted    = true;
+        this.#abortState.abortedRev = state.revision;
       };
 
       series = {
@@ -413,7 +409,7 @@ export class FabricFormatReader extends FabricObject {
       const bytes = ValueStreamReader.bytesThroughSeries(series, chars);
 
       state.consume(bytes - series.bytes);
-      this.#aborted = false;
+      this.#abortState.aborted = false;
 
       const pos = state.position;
       const rev = state.revision;
@@ -426,7 +422,7 @@ export class FabricFormatReader extends FabricObject {
       this.#series = series;
     } catch (e) {
       if (StreamProtocol.isOrdinaryError(e)) {
-        this.#aborted = false;
+        this.#abortState.aborted = false;
       }
 
       throw e;

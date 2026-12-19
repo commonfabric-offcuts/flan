@@ -282,9 +282,8 @@ export class RewindableState {
    * @throws {FlanRuntimeError} Thrown if closed.
    */
   checkOpen(path = this.#path) {
-    this.#closeIfNeeded();
-
-    if (this.closed) {
+    if (this.#closed || this.#corrupted || this.#wrapped.closed) {
+      this.#closeIfNeeded();
       throw FlanRuntimeError.streamClosed(path, true);
     }
   }
