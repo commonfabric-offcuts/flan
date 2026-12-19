@@ -1,1 +1,1 @@
-fn read(path) => dataFormats.flanCode.read(fileSystem.openRead(path))
+fn read(path) => dataFormats.flanCode.readToEnd(fileSystem.openRead(path))

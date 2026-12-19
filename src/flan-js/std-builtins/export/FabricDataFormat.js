@@ -10,6 +10,7 @@ import {
 import { PrintFormat } from '@this/std-print';
 import { Utf8Decoder } from '@this/util';
 
+/** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('@this/std-core').StreamParser} StreamParser */
 
 /**
@@ -122,6 +123,42 @@ export class FabricDataFormat extends FabricPickle {
    * call names none with the keyword argument `path`.
    */
   static #DEFAULT_PARSE_PATH = 'text';
+
+  /**
+   * @type {?(() => ?IotaFactory)} Provider of the current vat's `IotaFactory`
+   * during evaluation (registered once by `@this/flan-exec`'s `Frames`).
+   */
+  static #iotaFactoryProvider = null;
+
+  /**
+   * Gets the current vat's `IotaFactory`, for constructing `FormatReader`
+   * instances in the calling vat.
+   *
+   * @returns {IotaFactory} The factory.
+   */
+  static currentIotaFactory() {
+    const factory = FabricDataFormat.#iotaFactoryProvider?.() ?? null;
+
+    if (factory === null) {
+      throw FlanArgError.mustBe('the evaluation', 'one of a vat');
+    }
+
+    return factory;
+  }
+
+  /**
+   * Registers the provider that supplies the current vat's `IotaFactory`
+   * during evaluation (called once by `@this/flan-exec`'s `Frames`).
+   *
+   * @param {() => ?IotaFactory} provider The provider.
+   */
+  static registerIotaFactory(provider) {
+    if (typeof provider !== 'function') {
+      throw FlanArgError.mustBe('provider', 'function');
+    }
+
+    FabricDataFormat.#iotaFactoryProvider = provider;
+  }
 
   /**
    * Checks that a method argument is an input stream (or a `Forwarder`), as a

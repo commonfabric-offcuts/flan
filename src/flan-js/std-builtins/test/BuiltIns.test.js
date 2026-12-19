@@ -5,7 +5,7 @@ import {
 } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import {
-  BuiltIns, FabricDebugger, FabricDebuggerFormat
+  BuiltIns, FabricDebugger, FabricDebuggerFormat, FabricFormatReader
 } from '@this/std-builtins';
 import {
   FabricBreaker, FabricError, FabricErrors, FabricFileSystem, FabricForwarder,
@@ -62,7 +62,8 @@ describe('BuiltIns', () => {
       FabricIntrinsics.CLASS, FabricOutputStream.CLASS,
       FabricRewindableInputStream.CLASS, FabricStreamMark.CLASS,
       FabricTerminal.CLASS, FabricVat.CLASS, FabricVats.CLASS,
-      FabricForwarder.CLASS, FabricDebugger.CLASS, FabricDebuggerFormat.CLASS
+      FabricForwarder.CLASS, FabricDebugger.CLASS, FabricDebuggerFormat.CLASS,
+      FabricFormatReader.CLASS
     ];
     const sharedFunctions = [
       FabricTty.RECORD.getElseNull('modeOf'),

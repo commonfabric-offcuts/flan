@@ -108,9 +108,9 @@ describe('RewindableInputStream and StreamMark in Flan', () => {
       const r      = new RewindableInputStream(stdin)
       const start  = r.location
       const m      = r.mark(maxBytes: 2)
-      const err1   = try { => fval1.read(r) } catch (e) { => messageOf(e) }
+      const err1   = try { => fval1.reader(r).read() } catch (e) { => messageOf(e) }
       m.rewind()
-      const err2   = try { => json.read(r) } catch (e) { => messageOf(e) }
+      const err2   = try { => json.reader(r).read() } catch (e) { => messageOf(e) }
       m.rewind()
       const raw    = r.readAll()
       const end    = r.location
@@ -153,10 +153,10 @@ describe('RewindableInputStream and StreamMark in Flan', () => {
 
         fn takesInput(s :: InputStream) => s
         const guardErr = try { takesInput(r); => @ok } catch (e) { => e.problem.tag }
-        const nonStreamErr = try { fval1.read(other); => @ok } catch (e) { => e.problem.tag }
+        const nonStreamErr = try { fval1.reader(other).read(); => @ok } catch (e) { => e.problem.tag }
 
         const childMark = r.mark()
-        const v1 = fval1.read(r)
+        const v1 = fval1.reader(r).read()
         const locMid = r.location
         const mClass = parentMark.class.name
         const mFwd = parentMark instanceof Forwarder
@@ -192,7 +192,7 @@ describe('RewindableInputStream and StreamMark in Flan', () => {
       const childMarkLiveAfterEnd = childMark.isLive
       const parentRead = r.readByte()
       parentMark.rewind()
-      const parentAfterRewind = fval1.read(r)
+      const parentAfterRewind = fval1.reader(r).read()
       parentMark.release()
       childMark.release()
       const rest = r.readAll()
@@ -276,11 +276,11 @@ describe('RewindableInputStream and StreamMark in Flan', () => {
         import { fval1, string } from core:dataFormats
         fn tagOf(f) => try { f(); => @ok } catch (e) { => e.problem.tag }
         => [
-          tagOf(fn () => fval1.read(badType)),
-          tagOf(fn () => fval1.read(oversized)),
-          tagOf(fn () => fval1.read(emptyForever)),
-          tagOf(fn () => string.read(emptyForever, split: @newlineTerminated)),
-          tagOf(fn () => fval1.read(emptyForever, toEnd: true))
+          tagOf(fn () => fval1.reader(badType).read()),
+          tagOf(fn () => fval1.reader(oversized).read()),
+          tagOf(fn () => fval1.reader(emptyForever).read()),
+          tagOf(fn () => string.reader(emptyForever, split: @newlineTerminated).read()),
+          tagOf(fn () => fval1.readToEnd(emptyForever))
         ]
       """, form: @program)
 
@@ -302,5 +302,71 @@ describe('RewindableInputStream and StreamMark in Flan', () => {
       'core.problem.MethodResult@1',
       'core.problem.MethodResult@1'
     ]);
+  });
+
+  test('`FormatReader` class, calling-vat `iota`, cross-vat crossing, and absence of `format.read()`', () => {
+    expect(() => run('', `
+      import { FormatReader } from core:base
+      unused class Sub extends FormatReader {}
+    `)).toThrow('Cannot extend class `FormatReader`: it is final.');
+
+    expect(() => run('', `
+      import { FormatReader } from core:base
+      new FormatReader()
+    `)).toThrow('Cannot make an instance of class `FormatReader` with `new`.');
+
+    const out = /** @type {FabricArray} */ (run('1 {"a": 2}\n3 4', `
+      import { FormatReader, RewindableInputStream } from core:base
+      import { flanCode, fval1, json, string } from core:dataFormats
+
+      const r        = new RewindableInputStream(stdin)
+      const fReader  = fval1.reader(r)
+      const jReader  = json.reader(r)
+      const sReader  = string.reader(r)
+      const noRead   = try { fval1.read(r); => @ok } catch (e) { => e.problem.tag }
+      const noFlanR  = try { flanCode.reader(r); => @ok } catch (e) { => e.problem.tag }
+
+      const v1 = fReader.read()
+      const v2 = jReader.read()
+      const nl = sReader.read()
+
+      const childCode = flanCode.parse("""
+        import { FormatReader, Forwarder } from core:base
+        => [
+          reader instanceof Forwarder,
+          reader instanceof FormatReader,
+          reader.read(),
+          reader.read(),
+          reader.read() ?? @end
+        ]
+      """, form: @program)
+
+      const childRes = vats.make(childCode).init({ reader: fReader })
+      => [
+        fReader instanceof FormatReader,
+        fReader.iota != jReader.iota,
+        noRead,
+        noFlanR,
+        v1,
+        v2,
+        nl,
+        ...childRes
+      ]
+    `));
+
+    expect(out.getElseNull(0)).toBe(FabricBoolean.TRUE);
+    expect(out.getElseNull(1)).toBe(FabricBoolean.TRUE);
+    expect(/** @type {FabricSymbol} */ (out.getElseNull(2)).string)
+      .toBe('core.problem.ClassLacksMethod@1');
+    expect(/** @type {FabricSymbol} */ (out.getElseNull(3)).string)
+      .toBe('core.problem.ClassLacksMethod@1');
+    expect(/** @type {FabricInt} */ (out.getElseNull(4)).value).toBe(1n);
+    expect(out.getElseNull(6)).toStrictEqual(new FabricString(''));
+    expect(out.getElseNull(7)).toBe(FabricBoolean.TRUE);
+    expect(out.getElseNull(8)).toBe(FabricBoolean.FALSE);
+    expect(/** @type {FabricInt} */ (out.getElseNull(9)).value).toBe(3n);
+    expect(/** @type {FabricInt} */ (out.getElseNull(10)).value).toBe(4n);
+    expect(/** @type {FabricSymbol} */ (out.getElseNull(11)).string)
+      .toBe('end');
   });
 });

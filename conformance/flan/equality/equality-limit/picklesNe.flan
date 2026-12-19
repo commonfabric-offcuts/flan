@@ -1,5 +1,5 @@
-import { debug, fval1 } from core:dataFormats
-
-const one = fval1.read(stdin)
-const same = fval1.read(stdin)
+import { RewindableInputStream } from core:base; import { debug, fval1 } from core:dataFormats
+const input = fval1.reader(new RewindableInputStream(stdin))
+const one = input.read()
+const same = input.read()
 debug.write(stdout, intrinsics."infix :!=:"(#T@1(one), #T@1(same)), layout: @compact)

@@ -1,3 +1,4 @@
+import { RewindableInputStream } from core:base
 import { messageOf } from core:errors
 import { fval1, json } from core:dataFormats
 
@@ -7,5 +8,6 @@ fn show(thunk) :: void {
   fval1.write(stdout, result, layout: @compact)
 }
 
-show(fn () => json.read(stdin))
-show(fn () => json.read(stdin))
+const r = json.reader(new RewindableInputStream(stdin))
+show(fn () => r.read())
+show(fn () => r.read())

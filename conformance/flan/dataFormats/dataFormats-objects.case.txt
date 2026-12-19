@@ -25,13 +25,28 @@ program:1:1-37: Cannot import `yaml` from `core:dataFormats`: it has no `yaml`.
 exit 2
 
 #
-# The directions: `debug` writes only; `string` and `flanCode` read only.
+# The directions: `debug` writes only; `string` and `flanCode` read only;
+# `flanCode` has no `reader`; no format has `read`.
 #
 
-$ flan --eval 'import { debug } from core:dataFormats; debug.read(stdin)' < /dev/null
+$ flan --eval 'import { debug } from core:dataFormats; debug.readToEnd(stdin)' < /dev/null
+--
+stderr:
+program:1:41-62: Cannot call `.readToEnd()` on a value of class `Pickle`.
+--
+exit 1
+
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdin)' < /dev/null
 --
 stderr:
 program:1:41-57: Cannot call `.read()` on a value of class `Pickle`.
+--
+exit 1
+
+$ flan --eval 'import { flanCode } from core:dataFormats; flanCode.reader(stdin)' < /dev/null
+--
+stderr:
+program:1:44-65: Cannot call `.reader()` on a value of class `Pickle`.
 --
 exit 1
 
@@ -50,20 +65,35 @@ program:1:44-68: Cannot call `.write()` on a value of class `Pickle`.
 exit 1
 
 #
-# The stream: `read` takes an input stream, and `write` an output stream.
+# The stream: `reader` takes a rewindable input stream, `readToEnd` takes any
+# input stream, and `write` an output stream.
 #
 
-$ flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdout)'
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdout)'
 --
 stderr:
-program:1:52-57: Argument 1 of `.read()` must be an `InputStream`; got a value of class `OutputStream`.
+program:1:54-59: Argument 1 of `.reader()` must be a `RewindableInputStream`; got a value of class `OutputStream`.
 --
 exit 1
 
-$ flan --eval 'import { fval1 } from core:dataFormats; fval1.read(1)'
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(1)'
 --
 stderr:
-program:1:52: Argument 1 of `.read()` must be an `InputStream`; got a value of class `Int`.
+program:1:54: Argument 1 of `.reader()` must be a `RewindableInputStream`; got a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.readToEnd(stdout)'
+--
+stderr:
+program:1:57-62: Argument 1 of `.readToEnd()` must be an `InputStream`; got a value of class `OutputStream`.
+--
+exit 1
+
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdin)' < /dev/null
+--
+stderr:
+program:1:41-59: Method `.reader()` needs a `RewindableInputStream`: wrap the stream with `new RewindableInputStream(stream)`, or use `.readToEnd()`.
 --
 exit 1
 
@@ -86,10 +116,10 @@ exit 1
 # `format` key.
 #
 
-$ flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdin, format: @json)' < /dev/null
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdin, format: @json)' < /dev/null
 --
 stderr:
-program:1:41-72: Method `.read()` takes no keyword argument `format`.
+program:1:41-74: Method `.reader()` takes no keyword argument `format`.
 --
 exit 1
 
@@ -104,14 +134,14 @@ exit 1
 # Every format which reads, reading what every format which writes wrote.
 #
 
-$ printf '[1, "x"]' | flan --eval 'import { debug, fval1 } from core:dataFormats; debug.write(stdout, fval1.read(stdin, toEnd: true))'
+$ printf '[1, "x"]' | flan --eval 'import { debug, fval1 } from core:dataFormats; debug.write(stdout, fval1.readToEnd(stdin))'
 [
   1,
   "x"
 ]
 --
 
-$ printf '{"a": [1.5, true]}' | flan --eval 'import { json } from core:dataFormats; => [json.read(stdin), json.read(stdin) ?? @end]'
+$ printf '{"a": [1.5, true]}' | flan --eval 'import { RewindableInputStream } from core:base; import { json } from core:dataFormats; const r = json.reader(new RewindableInputStream(stdin)); => [r.read(), r.read() ?? @end]'
 [
   {
     a: [
@@ -123,13 +153,13 @@ $ printf '{"a": [1.5, true]}' | flan --eval 'import { json } from core:dataForma
 ]
 --
 
-$ printf '/* c */ [1.5]' | flan --eval 'import { jsonc } from core:dataFormats; jsonc.read(stdin)'
+$ printf '/* c */ [1.5]' | flan --eval 'import { jsonc } from core:dataFormats; jsonc.readToEnd(stdin)'
 [
   1.5
 ]
 --
 
-$ printf 'fvj1:{"/Symbol@1":"s"} fvj1:1' | flan --eval 'import { fvj1 } from core:dataFormats; [fvj1.read(stdin), fvj1.read(stdin)]'
+$ printf 'fvj1:{"/Symbol@1":"s"} fvj1:1' | flan --eval 'import { RewindableInputStream } from core:base; import { fvj1 } from core:dataFormats; const r = fvj1.reader(new RewindableInputStream(stdin)); => [r.read(), r.read()]'
 [
   @s,
   1.0

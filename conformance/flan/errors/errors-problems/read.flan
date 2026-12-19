@@ -1,3 +1,4 @@
+import { RewindableInputStream } from core:base
 import { messageOf } from core:errors
 import { fval1, string } from core:dataFormats
 
@@ -7,8 +8,9 @@ fn show(thunk) :: void {
   fval1.write(stdout, result, layout: @compact)
 }
 
-show(fn () => string.read(stdin, split: @nope))
-show(fn () => string.read(stdin, split: @newlineTerminated, toEnd: true))
+const r = new RewindableInputStream(stdin)
+show(fn () => string.reader(r, split: @nope))
+show(fn () => fval1.write(stdout, 1, layout: @compact, indent: 2))
 show(fn () => fileSystem.openRead("no/such/file.txt"))
-stdin.close()
-show(fn () => string.read(stdin))
+r.close()
+show(fn () => string.readToEnd(r))

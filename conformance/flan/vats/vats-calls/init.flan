@@ -1,4 +1,4 @@
-const program = dataFormats.flanCode.read(
+const program = dataFormats.flanCode.readToEnd(
   fileSystem.openRead("initChild.flan"))
 const v = vats.make(program)
 stdout.printStr("made\n")

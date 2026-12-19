@@ -305,10 +305,13 @@ block done { while (true) { while (true) { break done @outer } } }
 @outer
 [@value]
 
-$ printf '3 1 4' | flan --eval 'import { debug, fval1 } from core:dataFormats
+$ printf '3 1 4' | flan --eval 'import { RewindableInputStream } from core:base
+import { debug, fval1 } from core:dataFormats
+
+const reader = fval1.reader(new RewindableInputStream(stdin))
 
 while (true) {
-  const v = fval1.read(stdin) ?? (break)
+  const v = reader.read() ?? (break)
   if (v == 1) { continue }
   debug.write(stdout, v)
 }'

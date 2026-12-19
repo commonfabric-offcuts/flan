@@ -82,6 +82,12 @@ export class RewindableState {
    */
   #blocks = [];
 
+  /**
+   * @type {?Uint8Array} Single recycled 64 KiB block kept when `#blocks`
+   * empties while open, avoiding repeated 64 KiB allocations during streaming.
+   */
+  #spareBlock = null;
+
   /** @type {number} Absolute byte offset of the first byte in `#blocks`. */
   #historyStart = 0;
 
@@ -713,7 +719,10 @@ export class RewindableState {
 
     while (srcOff < length) {
       if ((this.#blocks.length === 0) || (this.#tailFill === blockSize)) {
-        this.#blocks.push(new Uint8Array(blockSize));
+        const fresh = this.#spareBlock ?? new Uint8Array(blockSize);
+
+        this.#spareBlock = null;
+        this.#blocks.push(fresh);
         this.#tailFill = 0;
       }
 
@@ -750,6 +759,7 @@ export class RewindableState {
     this.#marks.length  = 0;
     this.#markRecords.clear();
     this.#blocks.length = 0;
+    this.#spareBlock    = null;
     this.#historyStart  = this.#historyEnd;
     this.#baseOffset    = 0;
     this.#tailFill      = 0;
@@ -789,7 +799,10 @@ export class RewindableState {
     let   allocated = false;
 
     if ((this.#blocks.length === 0) || (this.#tailFill === blockSize)) {
-      this.#blocks.push(new Uint8Array(blockSize));
+      const fresh = this.#spareBlock ?? new Uint8Array(blockSize);
+
+      this.#spareBlock = null;
+      this.#blocks.push(fresh);
       this.#tailFill = 0;
       allocated      = true;
     }
@@ -880,6 +893,7 @@ export class RewindableState {
     }
 
     if (floor >= this.#historyEnd) {
+      this.#spareBlock    = this.#blocks[0];
       this.#blocks.length = 0;
       this.#historyStart  = this.#historyEnd;
       this.#baseOffset    = 0;
@@ -898,6 +912,7 @@ export class RewindableState {
     const drop      = Math.floor(totalOff / blockSize);
 
     if (drop > 0) {
+      this.#spareBlock = this.#blocks[0];
       this.#blocks.splice(0, drop);
     }
 

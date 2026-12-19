@@ -865,7 +865,7 @@ export class ProblemDocs {
       ['OptionExcluded', {
         doc:
           'An option used with another it cannot be used with. _other_ is '
-          + 'the other option as the message writes it (`toEnd: true`).',
+          + 'the other option as the message writes it (`layout: @compact`).',
         forms: [{ subject: 'print' }, { subject: 'keyword' }]
       }],
 
@@ -1016,13 +1016,13 @@ export class ProblemDocs {
 
       ['StreamNotRewindable', {
         doc:
-          'A [data format](../runtime/data-formats.md) `.read()` which stops '
-          + 'before the end of the input, given a plain '
-          + '[`InputStream`](../runtime/streams.md#input-streams) instead of a '
+          'A [data format](../runtime/data-formats.md) `.reader()` given a '
+          + 'plain [`InputStream`](../runtime/streams.md#input-streams) '
+          + 'instead of a '
           + '[`RewindableInputStream`](../runtime/streams.md#rewindable-input-streams). '
-          + 'Wrap the stream with `new RewindableInputStream(stream)`, or pass '
-          + '`toEnd: true` to read the whole rest of the input. Located at the '
-          + 'argument.'
+          + 'Wrap the stream with `new RewindableInputStream(stream)`, or use '
+          + '`.readToEnd()` to read the whole rest of the input. Located at '
+          + 'the call.'
       }],
 
       ['StreamReadFailed', {

@@ -61,10 +61,39 @@ export class StreamReaders {
   static #NO_KEYWORDS = new Map();
 
   /**
-   * @type {WeakMap<object, FastSeries>} Per-`RewindableState` cached value
-   * series for the same-vat fast path.
+   * Computes UTF-8 bytes through `chars` in a fast-path series.
+   *
+   * @param {FastSeries} series The series.
+   * @param {number} chars Consumed UTF-16 code units from series start.
+   * @returns {number} Consumed bytes from series start.
    */
-  static #SERIES_CACHE = new WeakMap();
+  static bytesThroughSeries(series, chars) {
+    let bytes = series.bytes;
+    let from  = series.chars;
+
+    for (const chunk of series.chunks) {
+      if (chunk.charEnd <= from) {
+        continue;
+      } else if ((from === chunk.charStart) && (chars >= chunk.charEnd)) {
+        bytes = chunk.byteEnd;
+        from  = chunk.charEnd;
+      } else {
+        const stop = Math.min(chars, chunk.charEnd);
+
+        bytes += ((chunk.byteEnd - chunk.byteStart) === chunk.text.length)
+          ? (stop - from)
+          : StreamReaders.#utf8LengthOf(
+            chunk.text, from - chunk.charStart, stop - chunk.charStart);
+        from = stop;
+      }
+
+      if (from === chars) {
+        break;
+      }
+    }
+
+    return bytes;
+  }
 
   /**
    * Decodes `bytes` through `decoder`, tracking up to 3 trailing incomplete
@@ -129,6 +158,24 @@ export class StreamReaders {
     }
 
     return { text, pending: nextPending, problem };
+  }
+
+  /**
+   * Drops chunks wholly before `series.chars` from a fast-path series.
+   *
+   * @param {FastSeries} series The series.
+   */
+  static dropConsumedSeries(series) {
+    const chunks = series.chunks;
+    let   count  = 0;
+
+    while ((count < chunks.length) && (chunks[count].charEnd <= series.chars)) {
+      count++;
+    }
+
+    if (count !== 0) {
+      chunks.splice(0, count);
+    }
   }
 
   /**
@@ -236,22 +283,6 @@ export class StreamReaders {
         'readBytes', `a \`Blob\` of ${count} bytes`,
         `a \`Blob\` of ${raw.value.length} bytes`);
     }
-  }
-
-  /**
-   * Reads the next value of a series from a rewindable stream (or forwarder),
-   * consuming only the format's leading whitespace/comments and the value.
-   *
-   * @param {FabricRewindableInputStream|FabricForwarder} stream The stream.
-   * @param {StreamParser} parser The format's parser.
-   * @returns {?BaseFabricValue} The value, or `null` (`void`) at EOF.
-   */
-  static readNext(stream, parser) {
-    if (stream instanceof FabricRewindableInputStream) {
-      return StreamReaders.#readNextFast(stream, parser);
-    }
-
-    return StreamReaders.readNextPublic(stream, parser);
   }
 
   /**
@@ -809,6 +840,72 @@ export class StreamReaders {
   }
 
   /**
+   * Decodes zero-copy chunks from `RewindableState.#blocks` for the same-vat
+   * fast path.
+   *
+   * @param {import('@this/std-core').RewindableState} state The state.
+   * @param {FastSeries} series The active series.
+   * @param {?string} path Stream name for errors, or `null`.
+   * @yields {string} Non-empty decoded text chunks.
+   */
+  static *textChunksFast(state, series, path) {
+    const decoder = new Utf8Decoder(path);
+    let   pending = StreamReaders.EMPTY_BYTES;
+    let   chars   = 0;
+    let   piece   = StreamReaders.FIRST_PIECE_SIZE;
+
+    for (;;) {
+      if (series.chunks.length !== 0) {
+        StreamReaders.#releaseSeriesChunks(
+          state, series, series.reader.rewindFloor);
+      }
+
+      const at   = series.fed - series.bytes;
+      const view = state.peekAt(at, piece, path);
+
+      if (view === null) {
+        try {
+          decoder.finish();
+        } catch (e) {
+          if (e instanceof FlanSyntaxError) {
+            throw state.utf8ErrorAt(decoder.byteOffset - series.bytes, path);
+          }
+
+          throw e;
+        }
+
+        return;
+      }
+
+      const byteStart = decoder.byteOffset;
+
+      series.fed += view.length;
+      piece       = Math.min(piece * 2, StreamReaders.BLOCK_SIZE);
+
+      const decoded = StreamReaders.decodeWithPending(
+        decoder, pending, view, byteStart, series.fed);
+
+      pending = decoded.pending;
+
+      if (decoded.text !== '') {
+        series.chunks.push({
+          text:      decoded.text,
+          charStart: chars,
+          charEnd:   chars + decoded.text.length,
+          byteStart,
+          byteEnd:   decoder.byteOffset
+        });
+        chars += decoded.text.length;
+        yield decoded.text;
+      }
+
+      if (decoded.problem !== null) {
+        throw state.utf8ErrorAt(decoded.problem - series.bytes, path);
+      }
+    }
+  }
+
+  /**
    * Computes how many UTF-8 bytes a public-path value read consumed through
    * `consumedChars`.
    *
@@ -843,59 +940,6 @@ export class StreamReaders {
     }
 
     return bytes;
-  }
-
-  /**
-   * Computes UTF-8 bytes through `chars` in a fast-path series.
-   *
-   * @param {FastSeries} series The series.
-   * @param {number} chars Consumed UTF-16 code units from series start.
-   * @returns {number} Consumed bytes from series start.
-   */
-  static #bytesThroughSeries(series, chars) {
-    let bytes = series.bytes;
-    let from  = series.chars;
-
-    for (const chunk of series.chunks) {
-      if (chunk.charEnd <= from) {
-        continue;
-      } else if ((from === chunk.charStart) && (chars >= chunk.charEnd)) {
-        bytes = chunk.byteEnd;
-        from  = chunk.charEnd;
-      } else {
-        const stop = Math.min(chars, chunk.charEnd);
-
-        bytes += ((chunk.byteEnd - chunk.byteStart) === chunk.text.length)
-          ? (stop - from)
-          : StreamReaders.#utf8LengthOf(
-            chunk.text, from - chunk.charStart, stop - chunk.charStart);
-        from = stop;
-      }
-
-      if (from === chars) {
-        break;
-      }
-    }
-
-    return bytes;
-  }
-
-  /**
-   * Drops chunks wholly before `series.chars` from a fast-path series.
-   *
-   * @param {FastSeries} series The series.
-   */
-  static #dropConsumedSeries(series) {
-    const chunks = series.chunks;
-    let   count  = 0;
-
-    while ((count < chunks.length) && (chunks[count].charEnd <= series.chars)) {
-      count++;
-    }
-
-    if (count !== 0) {
-      chunks.splice(0, count);
-    }
   }
 
   /**
@@ -982,72 +1026,6 @@ export class StreamReaders {
 
       throw e;
     }
-  }
-
-  /**
-   * Same-vat fast path for `readNext` on a `FabricRewindableInputStream`.
-   *
-   * @param {FabricRewindableInputStream} stream The stream.
-   * @param {StreamParser} parser The format's parser.
-   * @returns {?BaseFabricValue} The value, or `null` (`void`) at EOF.
-   */
-  static #readNextFast(stream, parser) {
-    const state = stream.rewindState;
-    const path  = stream.name;
-
-    state.checkOpen(path);
-
-    let series = StreamReaders.#SERIES_CACHE.get(state);
-
-    if ((series === undefined)
-        || (series.parser !== parser)
-        || (series.path !== path)
-        || (series.at !== state.position)
-        || (series.rev !== state.revision)
-        || ((series.originBytes + series.fed) > state.effectiveCeiling)) {
-      const origin = state.origin;
-
-      if (origin.afterCR) {
-        return StreamReaders.readNextPublic(stream, parser);
-      }
-
-      series = {
-        parser,
-        path,
-        reader:      null,
-        chunks:      [],
-        chars:       0,
-        bytes:       0,
-        fed:         0,
-        at:          state.position,
-        rev:         state.revision,
-        originBytes: state.position
-      };
-      series.reader = new (/** @type {*} */ (parser))(
-        StreamReaders.#textChunksFast(state, series, path), path, { origin });
-      StreamReaders.#SERIES_CACHE.set(state, series);
-    }
-
-    let value;
-
-    try {
-      value = series.reader.parseNext();
-    } catch (e) {
-      StreamReaders.#SERIES_CACHE.delete(state);
-      throw e;
-    }
-
-    const chars = series.reader.consumedLength;
-    const bytes = StreamReaders.#bytesThroughSeries(series, chars);
-
-    state.consume(bytes - series.bytes);
-    series.chars = chars;
-    series.bytes = bytes;
-    series.at    = state.position;
-    series.rev   = state.revision;
-    StreamReaders.#dropConsumedSeries(series);
-
-    return value;
   }
 
   /**
@@ -1200,84 +1178,12 @@ export class StreamReaders {
     const delta = chunk.byteEnd - series.bytes;
 
     if (delta > 0) {
-      // Tally directly from already-decoded text when consuming whole chunks!
-      if ((last === 0) && (series.bytes === chunk.byteStart)) {
-        state.consume(delta, chunk.text);
-      } else {
-        state.consume(delta);
-      }
-
+      state.consume(delta);
       series.bytes = chunk.byteEnd;
     }
 
     series.chars = chunk.charEnd;
-    StreamReaders.#dropConsumedSeries(series);
-  }
-
-  /**
-   * Decodes zero-copy chunks from `RewindableState.#blocks` for the same-vat
-   * fast path.
-   *
-   * @param {import('@this/std-core').RewindableState} state The state.
-   * @param {FastSeries} series The active series.
-   * @param {?string} path Stream name for errors, or `null`.
-   * @yields {string} Non-empty decoded text chunks.
-   */
-  static *#textChunksFast(state, series, path) {
-    const decoder = new Utf8Decoder(path);
-    let   pending = StreamReaders.EMPTY_BYTES;
-    let   chars   = 0;
-    let   piece   = StreamReaders.FIRST_PIECE_SIZE;
-
-    for (;;) {
-      if (series.chunks.length !== 0) {
-        StreamReaders.#releaseSeriesChunks(
-          state, series, series.reader.rewindFloor);
-      }
-
-      const at   = series.fed - series.bytes;
-      const view = state.peekAt(at, piece, path);
-
-      if (view === null) {
-        try {
-          decoder.finish();
-        } catch (e) {
-          if (e instanceof FlanSyntaxError) {
-            throw state.utf8ErrorAt(decoder.byteOffset - series.bytes, path);
-          }
-
-          throw e;
-        }
-
-        return;
-      }
-
-      const byteStart = decoder.byteOffset;
-
-      series.fed += view.length;
-      piece       = Math.min(piece * 2, StreamReaders.BLOCK_SIZE);
-
-      const decoded = StreamReaders.decodeWithPending(
-        decoder, pending, view, byteStart, series.fed);
-
-      pending = decoded.pending;
-
-      if (decoded.text !== '') {
-        series.chunks.push({
-          text:      decoded.text,
-          charStart: chars,
-          charEnd:   chars + decoded.text.length,
-          byteStart,
-          byteEnd:   decoder.byteOffset
-        });
-        chars += decoded.text.length;
-        yield decoded.text;
-      }
-
-      if (decoded.problem !== null) {
-        throw state.utf8ErrorAt(decoded.problem - series.bytes, path);
-      }
-    }
+    StreamReaders.dropConsumedSeries(series);
   }
 
   /**

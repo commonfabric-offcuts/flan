@@ -90,14 +90,15 @@ export class FlanCodeDataFormat extends FabricDataFormat {
   }
 
   /**
-   * Applies the model method `read`: reads the whole rest of an input stream
-   * as a Flan program, and gives its AST. The input is then at its end.
+   * Applies the model method `readToEnd`: reads the whole rest of an input
+   * stream as a Flan program, and gives its AST. The input is then at its end.
    *
-   * @param {BaseFabricValue} stream The stream, an `InputStream`.
+   * @param {BaseFabricValue} stream The stream, an `InputStream` or
+   *   `Forwarder`.
    * @returns {BaseFabricValue} The AST: a `Program` node.
    */
-  _model_read(stream) {
-    const input = FabricDataFormat.inputStreamArg('read', 1, stream);
+  _model_readToEnd(stream) {
+    const input = FabricDataFormat.inputStreamArg('readToEnd', 1, stream);
 
     return this._prot_inFormat(
       () => StreamReaders.readWhole(input, FlanCodeDataFormat.#PARSER));

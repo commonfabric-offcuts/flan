@@ -824,9 +824,9 @@ export class ProblemCatalog {
         }],
 
       ['StreamNotRewindable', '',
-        () => 'Method `.read()` needs a `RewindableInputStream`: wrap the '
-          + 'stream with `new RewindableInputStream(stream)`, or pass '
-          + '`toEnd: true`.'],
+        () => 'Method `.reader()` needs a `RewindableInputStream`: wrap the '
+          + 'stream with `new RewindableInputStream(stream)`, or use '
+          + '`.readToEnd()`.'],
 
       ['StreamReadFailed', 'objectName?:symbol why:string',
         (f) => {

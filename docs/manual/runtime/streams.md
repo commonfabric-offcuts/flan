@@ -208,7 +208,7 @@ $ printf 'hey' | flan --eval '[stdin.readByte(), stdin.readBytes(5), stdin.readA
 ```
 
 ```console
-$ printf '[1, 2] "x"\nrest' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin), stdin.readByte(), stdin.readAll()]'
+$ printf '[1, 2] "x"\nrest' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const s = new RewindableInputStream(stdin); const r = fval1.reader(s); => [r.read(), r.read(), s.readByte(), s.readAll()]'
 [
   [
     1,
@@ -222,32 +222,39 @@ $ printf '[1, 2] "x"\nrest' | flan --eval 'import { fval1 } from core:dataFormat
 
 ### Mixing reads
 
-A value read (a [data format](./data-formats.md)'s `read`) that succeeds takes
-only the bytes of the text it consumed: for a value format, the whitespace and
-comments before the value, and the value, and nothing after it; for `string`,
-the string's text and its separator or
-terminator. The bytes after those are left for the next read of any kind,
-and need not be text. To see where a value ends, a value format may look at
-the character after it (as at the `\n` after a number), which must then be
-there to look at, or the input must end; it is not taken. A newline after a
+Reading a series through a [data format](./data-formats.md)'s `.reader()`
+needs a [`RewindableInputStream`](#rewindable-input-streams) (or a forwarder to
+one), and each successful `.read()` takes only the bytes of the text it
+consumed: for a value format, the whitespace and comments before the value, and
+the value, and nothing after it; for `string`, the string's text and its
+separator or terminator. The bytes after those are left for the next read of
+any kind, and need not be text. To see where a value ends, a value format may
+look at the character after it (as at the `\n` after a number), which must then
+be there to look at, or the input must end; it is not taken. A newline after a
 value is left for the next read: a value read skips it as whitespace, and a
 byte read gives it.
 
 When a value read fails with a [syntax error](../flan/errors.md#syntax-errors)
 (an invalid UTF-8 byte sequence included), how much of the input it took is
-unspecified, so what a later read of the stream gives is unspecified as well.
+unspecified, so what a later read of the stream gives is unspecified as well
+until the stream is rewound.
 
-The location of a syntax error counts lines and columns over all the bytes
-taken before it, by reads of either kind, as the [errors
-page](../flan/errors.md#location) counts them over text: a line break is the
-byte `\n` or `\r`, or the two together (even when two reads split them),
+A plain `InputStream` does not count lines and columns: `.readToEnd()` on a
+plain stream locates its syntax errors from where that read began. A
+`RewindableInputStream` counts lines and columns over all the bytes taken from
+where it started, by reads of either kind, as the
+[errors page](../flan/errors.md#location) counts them over text: a line break
+is the byte `\n` or `\r`, or the two together (even when two reads split them),
 and every byte but a UTF-8 continuation byte (`0x80` through `0xbf`) is a
-column, so a character is one. Each read looks only at the input from where
-it starts: a `\n` just after a `\r` which a byte read took is, for a
-`string` read, a newline of its own.
+column, so a character is one. Each format read looks only at the stream's
+`location` and the input from where it starts: a `\n` just after a `\r` which a
+byte read took is a newline of its own, and in `@newlineTerminated` string
+reads a bare `\r` waits for the next byte (or end of input) to see whether a
+`\n` follows (whereas a `@newlineSeparated` reader remembers its own `\r`
+separator and skips a following `\n` on its next `.read()`).
 
 ```console
-$ printf '42\n#0x[ff]' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin), stdin.readByte(), fval1.read(stdin)]'
+$ printf '42\n#0x[ff]' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const s = new RewindableInputStream(stdin); const r = fval1.reader(s); => [r.read(), s.readByte(), r.read()]'
 [
   42,
   10,
@@ -264,8 +271,9 @@ to another, or to peek ahead with a bounded buffer, wrap an input stream with
 `RewindableInputStream` is a final built-in subclass of `InputStream` (which is
 sealed: only built-in subclasses may extend it). Within its own vat, a
 rewindable wrapper works wherever an `InputStream` does: every
-[data format](./data-formats.md)'s `.read()`, `instanceof InputStream`, and
-`:: InputStream` guards accept it. Wrapping an existing `RewindableInputStream`
+[data format](./data-formats.md)'s `.reader()` and `.readToEnd()`,
+`instanceof InputStream`, and `:: InputStream` guards accept it. Wrapping an
+existing `RewindableInputStream`
 produces a fresh object sharing the same rewindable state, without adding
 another buffer layer; wrapping a closed stream produces a closed wrapper.
 
@@ -329,8 +337,9 @@ to the vat that created it:
 * In the receiving vat, its class is `Forwarder`, so `instanceof InputStream`,
   `instanceof RewindableInputStream`, and `:: InputStream` or
   `:: RewindableInputStream` guards fail on it.
-* A [data format](./data-formats.md)'s `.read()` does not accept a forwarder to
-  a stream.
+* A [data format](./data-formats.md)'s `.reader()` and `.readToEnd()` use only
+  the stream's public methods, so they work on a forwarder to a
+  `RewindableInputStream` as well as on the stream itself.
 * A `StreamMark` made through the forwarder lives on the original stream in its
   own vat; if the other vat forgets to release it (or ends without releasing
   it), that mark stays live on the stream. A program that minds that passes the
@@ -341,13 +350,12 @@ to the vat that created it:
 A `StreamMark` (in [`core:base`](./imports.md#core), directly under `Object`,
 not constructable with `new`) is a handle returned by `.mark()`:
 
-* `.rewind() :: void` -- Resets the wrapper's reading position, line and column
-  counts, and `string` split state back to where the mark was placed. The mark
-  stays live (so one mark can try several formats in a `try` / `finally` block)
-  and any live marks strictly past its position are invalidated. Rewinding a
-  released or invalidated mark throws
-  [`MarkReleased`](../flan/errors.md#markreleased); on a closed stream, it
-  throws [`StreamClosed`](../flan/errors.md#streamclosed).
+* `.rewind() :: void` -- Resets the wrapper's reading position and line and
+  column counts back to where the mark was placed. The mark stays live (so one
+  mark can try several formats in a `try` / `finally` block) and any live marks
+  strictly past its position are invalidated. Rewinding a released or
+  invalidated mark throws [`MarkReleased`](../flan/errors.md#markreleased); on
+  a closed stream, it throws [`StreamClosed`](../flan/errors.md#streamclosed).
 * `.release() :: void` -- Releases the mark, letting the wrapper free any
   recorded bytes no longer needed by earlier live marks. Idempotent, and a
   no-op on a closed stream.
@@ -369,7 +377,7 @@ fn readOne(stream :: RewindableInputStream) {
   const m = stream.mark(maxBytes: 1024)
 
   try {
-    return ?json.read(stream)
+    return ?json.reader(stream).read()
   } catch (e) {
     if ((e.problem.tag != @core.problem.NotWellFormed@1)
         && (e.problem.tag != @core.problem.MarkLimitExceeded@1)) {
@@ -377,18 +385,19 @@ fn readOne(stream :: RewindableInputStream) {
     }
 
     m.rewind()
-    return ?fval1.read(stream)
+    return ?fval1.reader(stream).read()
   } finally {
     m.release()
   }
 }
 
-const header = string.read(stdin)
 const r      = new RewindableInputStream(stdin)
+const lines  = string.reader(r)
+const header = lines.read()
 const first  = readOne(r)
 const second = readOne(r)
 const nl     = r.readByte()
-const tail   = string.read(r)
+const tail   = lines.read()
 => [header, first, second, nl, tail]'
 [
   "header",
@@ -406,23 +415,23 @@ const tail   = string.read(r)
 ```console
 $ printf '1\n\xff' | flan --eval '
 import { RewindableInputStream } from core:base
-import { fval1, json, string } from core:dataFormats
+import { fval1, json } from core:dataFormats
 import { messageOf } from core:errors
 
-const line1 = string.read(stdin)
-const r     = new RewindableInputStream(stdin)
-const start = r.location
-const m     = r.mark(maxBytes: 2)
-const err1  = try { => fval1.read(r) } catch (e) { => messageOf(e) }
+const prefix = stdin.readBytes(2)
+const r      = new RewindableInputStream(stdin)
+const start  = r.location
+const m      = r.mark(maxBytes: 2)
+const err1   = try { => fval1.reader(r).read() } catch (e) { => messageOf(e) }
 m.rewind()
-const err2  = try { => json.read(r) } catch (e) { => messageOf(e) }
+const err2   = try { => json.reader(r).read() } catch (e) { => messageOf(e) }
 m.rewind()
-const raw   = r.readAll()
-const end   = r.location
+const raw    = r.readAll()
+const end    = r.location
 m.release()
-=> [line1, start, err1, err2, raw, end]'
+=> [prefix, start, err1, err2, raw, end]'
 [
-  "1",
+  #0x[310a],
   {
     byte: 0,
     column: 1,

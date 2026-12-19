@@ -1,4 +1,4 @@
 const v = vats.make(
-  dataFormats.flanCode.read(fileSystem.openRead("childFormat.flan")))
+  dataFormats.flanCode.readToEnd(fileSystem.openRead("childFormat.flan")))
 const r = v.init({ f: debugger.format, d: debugger, o: stdout })
 dataFormats.fval1.write(stdout, [r[0], r[1], r[2] == debugger.format], layout: @compact)

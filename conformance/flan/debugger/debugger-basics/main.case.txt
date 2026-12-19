@@ -33,7 +33,7 @@ exit 1
 #
 
 $ flan --eval "$(cat point.flan)" \
-  | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `[#Point(${n}) {x:3,y:4},{q:#Point(${n}) {x:3,y:4}}]\n[#Point(${n}),{q:#Point(${n})}]\n#Point(${n}) {\n  x: 3,\n  y: 4\n}\n`'
+  | fvi --no-read --write-format=compact 'const s = new base.RewindableInputStream(stdin); const n = dataFormats.string.reader(s).read(); dataFormats.string.readToEnd(s) == `[#Point(${n}) {x:3,y:4},{q:#Point(${n}) {x:3,y:4}}]\n[#Point(${n}),{q:#Point(${n})}]\n#Point(${n}) {\n  x: 3,\n  y: 4\n}\n`'
 true
 --
 
@@ -169,7 +169,7 @@ $ flan --eval '[debugger.format.class.name, debugger.format.class == base.Debugg
 --
 
 $ flan --eval "$(cat formatPoint.flan)" \
-  | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `[#Point(${n}) {x:3,y:4},{q:#Point(${n}) {x:3,y:4}}]\n#Point(${n}) {\n  x: 3,\n  y: 4\n}\n`'
+  | fvi --no-read --write-format=compact 'const s = new base.RewindableInputStream(stdin); const n = dataFormats.string.reader(s).read(); dataFormats.string.readToEnd(s) == `[#Point(${n}) {x:3,y:4},{q:#Point(${n}) {x:3,y:4}}]\n#Point(${n}) {\n  x: 3,\n  y: 4\n}\n`'
 true
 --
 
@@ -207,7 +207,7 @@ exit 1
 #
 
 $ flan --eval "$(cat crossing.flan)" \
-  | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `#Q(${n}) {z:5}\n[@Debugger,"debugger",true,true]\n`'
+  | fvi --no-read --write-format=compact 'const s = new base.RewindableInputStream(stdin); const n = dataFormats.string.reader(s).read(); dataFormats.string.readToEnd(s) == `#Q(${n}) {z:5}\n[@Debugger,"debugger",true,true]\n`'
 true
 --
 
@@ -218,14 +218,14 @@ true
 #
 
 $ flan --eval "$(cat formatCrossing.flan)" \
-  | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `#Q(${n}) {z:5}\n[@DebuggerFormat,true,true]\n`'
+  | fvi --no-read --write-format=compact 'const s = new base.RewindableInputStream(stdin); const n = dataFormats.string.reader(s).read(); dataFormats.string.readToEnd(s) == `#Q(${n}) {z:5}\n[@DebuggerFormat,true,true]\n`'
 true
 --
 
 # Granted alone, without its `debugger`, it is the same.
 
 $ flan --eval "$(cat formatOnly.flan)" \
-  | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `#Q(${n}) {z:5}\n`'
+  | fvi --no-read --write-format=compact 'const s = new base.RewindableInputStream(stdin); const n = dataFormats.string.reader(s).read(); dataFormats.string.readToEnd(s) == `#Q(${n}) {z:5}\n`'
 true
 --
 

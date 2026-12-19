@@ -1,15 +1,20 @@
+import { RewindableInputStream } from core:base
 import { flanCode, fval1 } from core:dataFormats
 
 const kid = flanCode.parse("""
   import { fval1 } from core:dataFormats
   import { messageOf } from core:errors
-  fn main(grant :: Record) :: Function => fn () => try {
-    => fval1.read(grant[@stdin])
-  } catch (e) {
-    => messageOf(e)
+  fn main(grant :: Record) :: Function {
+    const f = fval1.reader(grant[@stdin])
+    return fn () => try {
+      => f.read()
+    } catch (e) {
+      => messageOf(e)
+    }
   }
   """)
-const readInKid = vats.make(kid).init({ :stdin })
+const r = new RewindableInputStream(stdin)
+const readInKid = vats.make(kid).init({ stdin: r })
 const first = readInKid()
-stdin.close()
+r.close()
 fval1.write(stdout, [first, readInKid()])

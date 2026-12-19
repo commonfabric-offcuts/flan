@@ -1148,8 +1148,8 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A data format `.read()` that stops before the end of the input, given a
-   * plain `InputStream` instead of a `RewindableInputStream`.
+   * A data format `.reader()` given a plain `InputStream` instead of a
+   * `RewindableInputStream`.
    *
    * @returns {FlanRuntimeError} The error.
    */
@@ -1203,7 +1203,7 @@ export class FlanRuntimeError extends FlanError {
    *
    * @param {string} key The option's key.
    * @param {string} other The other option, as written in the message (a
-   *   key, or a key and its value, such as `toEnd: true`).
+   *   key, or a key and its value, such as `layout: @compact`).
    * @param {string} subject What the options are of (see
    *   {@link FlanRuntimeError.optionClass}).
    * @returns {FlanRuntimeError} The error.

@@ -1,10 +1,12 @@
+import { RewindableInputStream } from core:base
 import dataFormats from core:dataFormats
 
 const user = vats.make(
-  dataFormats.flanCode.read(fileSystem.openRead("user.flan"))).init()
+  dataFormats.flanCode.readToEnd(fileSystem.openRead("user.flan"))).init()
+const reader = dataFormats.fval1.reader(new RewindableInputStream(stdin))
 
 while (true) {
-  const ?value = dataFormats.fval1.read(stdin)
+  const ?value = reader.read()
 
   if (!value?) {
     break

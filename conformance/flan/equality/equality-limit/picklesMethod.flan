@@ -1,5 +1,5 @@
-import { debug, fval1 } from core:dataFormats
-
-const one = fval1.read(stdin)
-const two = fval1.read(stdin)
+import { RewindableInputStream } from core:base; import { debug, fval1 } from core:dataFormats
+const input = fval1.reader(new RewindableInputStream(stdin))
+const one = input.read()
+const two = input.read()
 debug.write(stdout, #T@1(one)."op :==:"(#T@1(two)), layout: @compact)

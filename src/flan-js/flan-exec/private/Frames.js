@@ -1,3 +1,4 @@
+import { FabricDataFormat } from '@this/std-builtins';
 import { FabricGuards } from '@this/std-core';
 
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
@@ -90,6 +91,7 @@ export class Frames {
   }
 
   static {
+    FabricDataFormat.registerIotaFactory(() => Frames.iotaFactoryElseNull());
     FabricGuards.registerIotaFactory(() => Frames.iotaFactoryElseNull());
     Object.freeze(this);
   }

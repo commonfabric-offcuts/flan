@@ -1,4 +1,4 @@
-const program = dataFormats.flanCode.read(
+const program = dataFormats.flanCode.readToEnd(
   fileSystem.openRead("counterChild.flan"))
 const add = vats.make(program).init()
 => [add(1), add(2), add(10)]

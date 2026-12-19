@@ -4,7 +4,7 @@ import {
   FabricObject, FabricRecord, FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { FabricDataFormats } from '@this/std-builtins';
+import { FabricDataFormat, FabricDataFormats } from '@this/std-builtins';
 import { FabricInputStream, FabricRewindableInputStream } from '@this/std-core';
 import { Utf8 } from '@this/util';
 
@@ -313,9 +313,80 @@ const streamOfText = (text, chunk = Infinity) =>
  * @param {?string} [options] The options, as FVAL1 text, or `null` for none.
  * @returns {?string} The value, as compact FVAL1, or `null` for none.
  */
+const TEST_IOTAS = new IotaFactory();
+
+beforeAll(() => {
+  FabricDataFormat.registerIotaFactory(() => TEST_IOTAS);
+});
+
+/**
+ * Makes a reader for `stream` with optional `{ format, split }` FVAL1 options,
+ * or reads to the end when `toEnd: true` is in `options`.
+ *
+ * @param {FabricInputStream} stream The stream.
+ * @param {?string} [options] The options, as FVAL1 text, or `null` for none.
+ * @returns {?string} The value as compact FVAL1, or `null` at EOF.
+ */
 const readValue = (stream, options = null) => {
-  let   format  = 'fval1';
-  let   rest    = null;
+  let   format = 'fval1';
+  let   toEnd  = false;
+  let   rest   = null;
+
+  if (options !== null) {
+    const parsed = Fval1Parser.parseOne(options);
+
+    if (parsed instanceof FabricRecord) {
+      const name = parsed.getElseNull('format');
+
+      if (name !== null) {
+        format = /** @type {*} */ (name).string;
+      }
+
+      const toEndVal = parsed.getElseNull('toEnd');
+
+      if (toEndVal instanceof FabricBoolean) {
+        toEnd = toEndVal.value;
+      }
+
+      rest = parsed._model_without(
+        new FabricSymbol('format'), new FabricSymbol('toEnd'));
+    } else {
+      rest = parsed;
+    }
+  }
+
+  const dataFormat =
+    /** @type {*} */ (FabricDataFormats.forNameElseNull(format));
+  let value;
+
+  if (toEnd) {
+    value = dataFormat._model_readToEnd(stream);
+  } else {
+    const reader = ((rest === null)
+      || ((rest instanceof FabricRecord) && (rest.size === 0)))
+      ? dataFormat._model_reader(stream)
+      : dataFormat._model_reader(stream,
+        new Map(/** @type {*} */ (rest).entries()));
+
+    value = reader._model_read();
+  }
+
+  return (value === null)
+    ? null
+    : Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
+};
+
+/**
+ * Reads values from a stream through one `FormatReader` until it returns
+ * `void`, returning each as compact FVAL1.
+ *
+ * @param {FabricInputStream} stream The stream.
+ * @param {?string} [options] The options, as FVAL1 text, or `null` for none.
+ * @returns {Array<string>} The values, as compact FVAL1.
+ */
+const readValues = (stream, options = null) => {
+  let format = 'fval1';
+  let rest   = null;
 
   if (options !== null) {
     const parsed = Fval1Parser.parseOne(options);
@@ -335,30 +406,16 @@ const readValue = (stream, options = null) => {
 
   const dataFormat =
     /** @type {*} */ (FabricDataFormats.forNameElseNull(format));
-  // The rest of the options are the keyword arguments of `read()`.
-  const value = (rest === null)
-    ? dataFormat._model_read(stream)
-    : dataFormat._model_read(stream,
+  const reader = ((rest === null)
+    || ((rest instanceof FabricRecord) && (rest.size === 0)))
+    ? dataFormat._model_reader(stream)
+    : dataFormat._model_reader(stream,
       new Map(/** @type {*} */ (rest).entries()));
-
-  return (value === null)
-    ? null
-    : Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
-};
-
-/**
- * Reads values from a stream until it has none, as {@link readValue} does.
- *
- * @param {FabricInputStream} stream The stream.
- * @param {?string} [options] The options, as FVAL1 text, or `null` for none.
- * @returns {Array<string>} The values, as compact FVAL1.
- */
-const readValues = (stream, options = null) => {
   const result = [];
 
-  for (let value = readValue(stream, options); value !== null;
-    value = readValue(stream, options)) {
-    result.push(value);
+  for (let value = reader._model_read(); value !== null;
+    value = reader._model_read()) {
+    result.push(Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT));
   }
 
   return result;
@@ -514,28 +571,33 @@ describe('reading values through a data format', () => {
     expect(readValue(stream, options)).toBeNull();
   });
 
-  test('a `-separated` string read gives the final empty string only after a separator it read', () => {
-    const options = '{ format: @string }';
-    const stream  = streamOfText('a\n');
+  test('a `-separated` reader remembers its owed string across EOF and other reads', () => {
+    const string = /** @type {*} */ (FabricDataFormats.forNameElseNull('string'));
+    const stream = streamOfText('a\n');
+    const reader = string._model_reader(stream);
 
-    expect(readValue(stream, options)).toBe('"a"');
+    expect(reader._model_read()).toStrictEqual(new FabricString('a'));
     expect(readByte(stream)).toBeNull();
-    expect(readValue(stream, options)).toBe('""');
-    expect(readValue(stream, options)).toBeNull();
+    expect(reader._model_read()).toStrictEqual(new FabricString(''));
+    expect(reader._model_read()).toBeNull();
+    expect(reader._model_read()).toBeNull();
 
-    const taken = streamOfText('a\nb');
+    const taken  = streamOfText('a\nb');
+    const r2     = string._model_reader(taken);
 
-    expect(readValue(taken, options)).toBe('"a"');
+    expect(r2._model_read()).toStrictEqual(new FabricString('a'));
     expect(readByte(taken)).toBe(0x62);
-    expect(readValue(taken, options)).toBeNull();
+    expect(r2._model_read()).toStrictEqual(new FabricString(''));
+    expect(r2._model_read()).toBeNull();
   });
 
   test('locates `string` input which is not UTF-8 in the input as a whole', () => {
     const stream = rewindableOver([0x61, 0x0a, 0x62, 0xc0, 0x0a]);
     const string = /** @type {*} */ (FabricDataFormats.forNameElseNull('string'));
+    const reader = string._model_reader(stream);
 
-    expect(string._model_read(stream)).toStrictEqual(new FabricString('a'));
-    expect(() => string._model_read(stream))
+    expect(reader._model_read()).toStrictEqual(new FabricString('a'));
+    expect(() => reader._model_read())
       .toThrow('in:2:2: Invalid UTF-8 byte sequence at byte 3.');
   });
 
@@ -579,18 +641,19 @@ describe('reading values through a data format', () => {
       .toThrow('in:3:2: Unexpected token `x` after the value.');
   });
 
-  test('with `toEnd`, reads the rest of `string` input as one string, empty at the end', () => {
+  test('with `readToEnd`, reads the rest of `string` input as one string, empty at the end', () => {
     const options = '{ format: @string, toEnd: true }';
     const stream  = streamOfText('a\nb\r\nc\0\n', 1);
 
     expect(readValue(stream, '{ format: @string }')).toBe('"a"');
     expect(readValue(stream, options)).toBe('"b\\r\\nc\\u{0}\\n"');
     expect(readValue(stream, options)).toBe('""');
-    expect(readValue(stream, '{ format: @string }')).toBeNull();
+    expect(readValue(stream, '{ format: @string, split: @newlineTerminated }'))
+      .toBeNull();
     expect(readValue(streamOfText(''), options)).toBe('""');
   });
 
-  test('with `toEnd`, locates `string` input which is not UTF-8 in the input as a whole', () => {
+  test('with `readToEnd`, locates `string` input which is not UTF-8 in the input as a whole', () => {
     const stream = rewindableOver([0x61, 0x0a, 0x62, 0xc0, 0x0a]);
 
     expect(readValue(stream, '{ format: @string }')).toBe('"a"');
@@ -598,26 +661,11 @@ describe('reading values through a data format', () => {
       .toThrow('in:2:2: Invalid UTF-8 byte sequence at byte 3.');
   });
 
-  test('with `toEnd: false`, reads as with no `toEnd`', () => {
-    const stream = streamOfText('1 2');
-
-    expect(readValue(stream, '{ toEnd: false }')).toBe('1');
-    expect(readValue(stream, '{ format: @string, split: @nullSeparated, toEnd: false }'))
-      .toBe('" 2"');
-  });
-
-  // These call `read()` directly, as the runtime does once it has checked the
-  // keywords against those `read()` declares (a call from Flan with an
-  // undeclared keyword gets the runtime's "takes no keyword argument").
   test.each`
-    options                                    | message
-    ${'{ format: @string, split: @comma }'}    | ${'Unknown read split: `comma`.'}
-    ${'{ split: @nullSeparated }'}             | ${'Cannot use the keyword argument `split` with the format `fval1`.'}
-    ${'{ format: @json, split: @nullTerminated }'} | ${'Cannot use the keyword argument `split` with the format `json`.'}
-    ${'{ formats: @json }'}                    | ${'Unknown keyword argument: `formats`.'}
-    ${'{ toEnd: @yes }'}                       | ${'Keyword argument `toEnd` must be a `Boolean`; got a value of class `Symbol`.'}
-    ${'{ format: @string, split: @nullTerminated, toEnd: true }'} | ${'Cannot use the keyword argument `split` with `toEnd: true`.'}
-  `('checks its keyword arguments: $options', ({ options, message }) => {
+    options                                  | message
+    ${'{ format: @string, split: @comma }'}  | ${'Unknown read split: `comma`.'}
+    ${'{ format: @string, formats: @json }'} | ${'Unknown keyword argument: `formats`.'}
+  `('checks `string.reader()` keyword arguments: $options', ({ options, message }) => {
     const stream = streamOfText('1');
 
     expect(() => readValue(stream, options)).toThrow(FlanRuntimeError);
@@ -625,12 +673,15 @@ describe('reading values through a data format', () => {
     expect(readValue(stream)).toBe('1');
   });
 
-  test('`read` declares the keyword arguments it takes', () => {
-    const keywordsOf = (name) => BaseFabricValue.keywordArgsOf(
-      /** @type {*} */ (FabricDataFormats.forNameElseNull(name))._model_read);
+  test('`reader` and `readToEnd` declare only the keyword arguments they take', () => {
+    const keywordsOf = (name, method) => BaseFabricValue.keywordArgsOf(
+      /** @type {*} */ (FabricDataFormats.forNameElseNull(name))[method]);
 
-    expect(keywordsOf('fval1')).toStrictEqual(['toEnd']);
-    expect(keywordsOf('string')).toStrictEqual(['split', 'toEnd']);
+    expect(keywordsOf('fval1', '_model_reader')).toBeUndefined();
+    expect(keywordsOf('fval1', '_model_readToEnd')).toBeUndefined();
+    expect(keywordsOf('string', '_model_reader')).toStrictEqual(['split']);
+    expect(keywordsOf('string', '_model_readToEnd')).toBeUndefined();
+    expect(keywordsOf('flanCode', '_model_readToEnd')).toBeUndefined();
   });
 
   test('has no model method `readValue`', () => {
