@@ -1,7 +1,8 @@
 import { FabricString } from '@this/data-model';
+import { FlanRuntimeError } from '@this/error';
+import { PrintFormat } from '@this/std-print';
 
-import { ReadOptions } from '#p/ReadOptions';
-import { StreamReaders } from '#p/StreamReaders';
+import { WholeStreamReader } from '#p/WholeStreamReader';
 import { FabricDataFormat } from '#x/FabricDataFormat';
 import { FabricFormatReader } from '#x/FabricFormatReader';
 
@@ -17,8 +18,12 @@ export class StringDataFormat extends FabricDataFormat {
    * Constructs an instance.
    */
   constructor() {
-    super(ReadOptions.STRING);
+    super(StringDataFormat.NAME);
   }
+
+  //
+  // Instance members
+  //
 
   /**
    * Applies the model method `parse`: the whole text as one `string`: a
@@ -52,13 +57,28 @@ export class StringDataFormat extends FabricDataFormat {
    * @returns {FabricFormatReader} The reader object.
    */
   _model_reader(stream, keywords = null) {
-    const read  = ReadOptions.fromOptions(
-      FabricDataFormat.keywordsRecord(keywords), this.formatName, 'keyword');
-    const input = FabricDataFormat.rewindableStreamArg('reader', 1, stream);
-    const iota  = FabricDataFormat.currentIotaFactory().makeIota();
+    let split = StringDataFormat.#NEWLINE_SEPARATED;
 
-    return FabricFormatReader.forString(
-      iota, input, read.newline, read.terminated);
+    if (keywords !== null) {
+      for (const [key, value] of keywords) {
+        if (key === 'split') {
+          split = PrintFormat.symbolOption(key, value, 'keyword');
+
+          if (!StringDataFormat.#SPLITS.includes(split)) {
+            throw FlanRuntimeError.unknownReadSplit(split);
+          }
+        } else {
+          throw FlanRuntimeError.unknownOption(key, 'keyword');
+        }
+      }
+    }
+
+    const input      = FabricDataFormat.rewindableStreamArg('reader', 1, stream);
+    const iota       = FabricDataFormat.currentIotaFactory().makeIota();
+    const newline    = split.startsWith('newline');
+    const terminated = split.endsWith('Terminated');
+
+    return FabricFormatReader.forString(iota, input, newline, terminated);
   }
 
   /**
@@ -73,8 +93,24 @@ export class StringDataFormat extends FabricDataFormat {
     const input = FabricDataFormat.inputStreamArg('readToEnd', 1, stream);
 
     return this._prot_inFormat(
-      () => new FabricString(StreamReaders.readRestText(input)));
+      () => new FabricString(WholeStreamReader.readRestText(input)));
   }
+
+  //
+  // Static members
+  //
+
+  /** @type {string} This format's name. */
+  static NAME = 'string';
+
+  /** @type {string} Default split: strings between newlines. */
+  static #NEWLINE_SEPARATED = 'newlineSeparated';
+
+  /** @type {ReadonlyArray<string>} Valid `split:` symbol names. */
+  static #SPLITS = Object.freeze([
+    StringDataFormat.#NEWLINE_SEPARATED, 'newlineTerminated',
+    'nullSeparated', 'nullTerminated'
+  ]);
 
   static {
     this._prot_keywordArgs('parse', ['path']);

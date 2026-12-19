@@ -17,7 +17,6 @@ export { FabricVats } from '#x/FabricVats';
 
 /** @typedef {import('#x/FabricFileSystem').FileOpener} FileOpener */
 /** @typedef {import('#x/FabricInputStream').ByteSource} ByteSource */
-/** @typedef {import('#x/FabricInputStream').StreamParser} StreamParser */
 /** @typedef {import('#x/FabricOutputStream').PrintSink} PrintSink */
 /** @typedef {import('#p/RewindableState').RewindableState} RewindableState */
 /** @typedef {import('#x/FabricTerminal').TerminalFacility} TerminalFacility */

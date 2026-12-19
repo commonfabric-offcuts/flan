@@ -11,7 +11,16 @@ import { PrintFormat } from '@this/std-print';
 import { Utf8Decoder } from '@this/util';
 
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
-/** @typedef {import('@this/std-core').StreamParser} StreamParser */
+/**
+ * @typedef {{ parseNext: (source: Iterator<string>, path?: ?string,
+ * options?: *) => { value: ?BaseFabricValue, length: number },
+ * parseOne: (source: Iterator<string>, path?: ?string, options?: *) =>
+ * BaseFabricValue }} StreamParser A parser of a value format, as a codec's
+ * parser class supplies it: `parseOne()` parses all of the text as one value,
+ * and `new parser(source, path, options)` parses a series of values with
+ * `parseNext()`, `consumedLength`, and `rewindFloor`, locating syntax errors
+ * from the given `origin` option.
+ */
 
 /**
  * A data format, per the manual's runtime chapter: one of the formats a
@@ -325,7 +334,7 @@ export class FabricDataFormat extends FabricPickle {
 
   /**
    * Gets a method's keyword arguments as the record of options the option
-   * readers (`ReadOptions`, `PrintFormat`, `PrintTextStyle`) take, each key
+   * readers (`PrintFormat`, `PrintTextStyle`) take, each key
    * a keyword, with its value; or `null` for none. The runtime has already
    * checked the keywords against those the method declares (see
    * `BaseFabricValue._prot_keywordArgs()`).

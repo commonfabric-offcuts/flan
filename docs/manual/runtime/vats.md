@@ -241,8 +241,8 @@ stands for it there is the receiving vat's own:
   `.columns` getters. An input stream made again (a plain `InputStream`; a
   [`RewindableInputStream`](./streams.md#rewindable-input-streams) crosses as
   a forwarder instead) shares its source, its buffered bytes, and its position
-  (including line and column counting) with the original, so reads interleaved
-  across vats take from the one stream in order. Either kind of stream made
+  with the original, so reads interleaved across vats take from the one stream
+  in order. Either kind of stream made
   again is closed with its original: closing either one (or the evaluating
   context closing it, or ending the vat which opened the file) closes both, and
   a later read or write through the other is the error of a closed stream.

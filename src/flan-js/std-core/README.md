@@ -20,22 +20,17 @@ print sink that whatever makes the stream supplies, and whose `close()`
 closes it. It knows no format: its plain method `writeValue()`, which no
 program reaches, is the internal writing interface through which a data
 format's `write()` hands a value and its `PrintFormat` to the print sink. `FabricInputStream` is the
-input stream object, of class `InputStream`, a place to read from (such as
-the standard input): its `readByte()`, `readBytes()`, and `readAll()` read
-from the byte source that whatever makes the stream supplies, waiting for
-the bytes, with one position across them. It knows no format: its plain
-methods `readNext()`, `readWhole()`, `readSplit()`, and `readRestText()`,
-which no program reaches, are the internal reading interface through which
-a data format reads the next value from the same bytes, taking only the
-bytes of the text it consumed, with each parser's `parseNext()` saying how
-much that was, and the line and column the stream has counted over the
-bytes before as the parser's `origin` read option.
+input stream object, of class `InputStream`, a place to read bytes from (such
+as the standard input): its `readByte()`, `readBytes()`, `readSome()`, and
+`readAll()` read from the byte source that whatever makes the stream supplies,
+with one shared buffer and closed state across them. Plain `InputStream` knows
+no format, does not rewind, and does not count lines or columns.
 Both streams' `close()` makes later reads or writes errors.
 `FabricRewindableInputStream` (of class `RewindableInputStream`, a built-in
 subclass of `InputStream`) wraps an input stream with an outer
 `RewindableState` so programs can place `FabricStreamMark` (`StreamMark`)
-handles, rewind, and bound lookahead with `maxBytes` without adding state or
-per-read checks to plain `InputStream`.
+handles, rewind, bound lookahead with `maxBytes`, and read `.location` without
+adding state or per-read checks to plain `InputStream`.
 `FabricFileSystem` is the file system, of class `FileSystem`, a capability
 the host hands a program as `fileSystem`: its `openRead()` and `openWrite()`
 open files, through the file opener the host supplies (a tool's
