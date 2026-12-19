@@ -33,3 +33,4 @@ Contents:
   record/replay](./capability-attenuation.md)
 * [Guards beyond bare argument, result, and declaration
   names](./guards-beyond-bare-names.md)
+* [An embedding API](./embedding-api.md)
