@@ -177,10 +177,9 @@ export class VatSide {
  *   to the same host facility (or, for `fileSystem` and `vats`, resolved to
  *   the receiving vat's own instance when it has one over the same host
  *   facility). Every stream made again shares its underlying state with the
- *   original (for an input stream: its source, buffered bytes, byte position,
- *   line and column counts, parser state, and closed state; for an output
- *   stream: its print sink and closed state), so reads and writes interleave
- *   in order and closing either closes both.
+ *   original (for an input stream: its source, buffered bytes, and closed
+ *   state; for an output stream: its print sink and closed state), so reads
+ *   and writes interleave in order and closing either closes both.
  * * The built-in objects every vat shares (built-in classes, metaclasses,
  *   shared `core:` functions, and `core:intrinsics`'s standard set, identified
  *   by `sequence < 0n`) cross as themselves. A vat's own intrinsics take an

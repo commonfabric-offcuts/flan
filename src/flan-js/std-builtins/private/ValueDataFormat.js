@@ -3,7 +3,7 @@ import { FabricDataFormat } from '#x/FabricDataFormat';
 import { FabricFormatReader } from '#x/FabricFormatReader';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/std-core').StreamParser} StreamParser */
+/** @typedef {import('#x/FabricDataFormat').StreamParser} StreamParser */
 
 /**
  * A value format, as a data format: FVAL1, FVJ1, JSON, or JSON with
@@ -17,8 +17,8 @@ export class ValueDataFormat extends FabricDataFormat {
   /**
    * Constructs an instance.
    *
-   * @param {string} name The format's name, one of `ReadOptions.FORMATS`
-   *   other than `string`.
+   * @param {string} name The format's name (`'fval1'`, `'fvj1'`, `'json'`, or
+   *   `'jsonc'`).
    * @param {StreamParser} parser The codec's parser.
    */
   constructor(name, parser) {

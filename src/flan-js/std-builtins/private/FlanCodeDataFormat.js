@@ -6,7 +6,7 @@ import { StreamReaders } from '#p/StreamReaders';
 import { FabricDataFormat } from '#x/FabricDataFormat';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/std-core').StreamParser} StreamParser */
+/** @typedef {import('#x/FabricDataFormat').StreamParser} StreamParser */
 
 /**
  * Flan code, as a data format: read-only, since nothing writes Flan source

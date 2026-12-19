@@ -11,7 +11,7 @@ import { StreamReaders } from '#p/StreamReaders';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
-/** @typedef {import('@this/std-core').StreamParser} StreamParser */
+/** @typedef {import('#x/FabricDataFormat').StreamParser} StreamParser */
 /** @typedef {import('#p/StreamReaders').FastSeries} FastSeries */
 
 /**

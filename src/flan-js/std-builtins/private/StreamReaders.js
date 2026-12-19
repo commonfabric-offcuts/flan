@@ -9,7 +9,7 @@ import {
 import { LineTally, StringUtil, Utf8Decoder } from '@this/util';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/std-core').StreamParser} StreamParser */
+/** @typedef {import('#x/FabricDataFormat').StreamParser} StreamParser */
 /**
  * @typedef {{ byte: number, line: number, column: number, afterCR: boolean }}
  *   StreamOrigin

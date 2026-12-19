@@ -2,10 +2,10 @@ import { Fval1Parser } from '@this/codec-fval1';
 import { Fvj1Parser } from '@this/codec-fvj1';
 import { JsonParser, JsoncParser } from '@this/codec-json';
 import { FabricRecord } from '@this/data-model';
+import { PrintFormat } from '@this/std-print';
 
 import { DebugDataFormat } from '#p/DebugDataFormat';
 import { FlanCodeDataFormat } from '#p/FlanCodeDataFormat';
-import { ReadOptions } from '#p/ReadOptions';
 import { StringDataFormat } from '#p/StringDataFormat';
 import { ValueDataFormat } from '#p/ValueDataFormat';
 import { FabricDataFormat } from '#x/FabricDataFormat';
@@ -31,16 +31,16 @@ export class FabricDataFormats {
   static #FLAN_CODE = new FlanCodeDataFormat();
 
   /** @type {ValueDataFormat} FVAL1. */
-  static #FVAL1 = new ValueDataFormat(ReadOptions.FVAL1, Fval1Parser);
+  static #FVAL1 = new ValueDataFormat(PrintFormat.FVAL1, Fval1Parser);
 
   /** @type {ValueDataFormat} FVJ1. */
-  static #FVJ1 = new ValueDataFormat(ReadOptions.FVJ1, Fvj1Parser);
+  static #FVJ1 = new ValueDataFormat(PrintFormat.FVJ1, Fvj1Parser);
 
   /** @type {ValueDataFormat} JSON. */
-  static #JSON = new ValueDataFormat(ReadOptions.JSON, JsonParser);
+  static #JSON = new ValueDataFormat(PrintFormat.JSON, JsonParser);
 
   /** @type {ValueDataFormat} JSON with comments. */
-  static #JSONC = new ValueDataFormat(ReadOptions.JSONC, JsoncParser);
+  static #JSONC = new ValueDataFormat(PrintFormat.JSONC, JsoncParser);
 
   /** @type {StringDataFormat} `string`: text, as strings. */
   static #STRING = new StringDataFormat();
