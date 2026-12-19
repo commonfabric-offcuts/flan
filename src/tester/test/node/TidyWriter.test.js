@@ -95,6 +95,7 @@ describe('carryOut()', () => {
     expect(read('a-1.txt')).toBe('new');
     expect(readdirSync(join(dir, 'a', 'a-1'))).toEqual(['g.fval']);
 
+    writeFileSync(join(dir, 'a', 'a-1', '.DS_Store'), 'x');
     new TidyWriter(dir).carryOut(planIn('g.fval'));
     expect(readdirSync(join(dir, 'a'))).toEqual(['a-1.txt']);
   });

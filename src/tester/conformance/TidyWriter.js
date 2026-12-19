@@ -1,6 +1,6 @@
 import {
-  closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync,
-  realpathSync, renameSync, rmdirSync, rmSync, statSync, writeFileSync
+  closeSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync,
+  renameSync, rmdirSync, rmSync, statSync, writeFileSync
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
@@ -67,9 +67,8 @@ export class TidyWriter {
 
       path = directory;
 
-      if ((plan.movedIn.length !== 0)
-          && (readdirSync(this.#full(path)).length === 0)) {
-        rmdirSync(this.#full(path));
+      if (plan.movedIn.length !== 0) {
+        TidyWriter.#removeIfEmpty(this.#full(path));
       }
     } catch (e) {
       const message = (e instanceof Error) ? e.message : String(e);
@@ -100,9 +99,13 @@ export class TidyWriter {
    *   file where it goes.
    */
   static #create(full, text) {
-    if (!existsSync(full)) {
+    try {
       TidyWriter.#writeNew(full, text, 0o666);
       return;
+    } catch (e) {
+      if (/** @type {{ code?: string }} */ (e).code !== 'EEXIST') {
+        throw e;
+      }
     }
 
     // The file system may take two different names for the same one, so the
@@ -112,6 +115,24 @@ export class TidyWriter {
 
     if (!isThere) {
       throw new Error('there is another file in its place.');
+    }
+  }
+
+  /**
+   * Removes a case directory if it has no files. A `.DS_Store`, which
+   * `loadFiles()` passes over, does not count as one, and goes with it.
+   *
+   * @param {string} full The full path.
+   */
+  static #removeIfEmpty(full) {
+    const names = readdirSync(full);
+
+    if (names.every((name) => name === '.DS_Store')) {
+      for (const name of names) {
+        rmSync(join(full, name));
+      }
+
+      rmdirSync(full);
     }
   }
 

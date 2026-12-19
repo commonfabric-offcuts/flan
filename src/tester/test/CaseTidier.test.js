@@ -319,11 +319,12 @@ describe('planAll()', () => {
       expect(plan.problem).toContain('a/a-1.txt:4');
     });
 
-    test('does not take a `values` section for one which may move', () => {
+    test('does not take a fragile section for one which has been moved', () => {
       const plan = planFor(
-        text('f.txt: values', 'x', '--', '$ x', '--'), { 'f.txt': '<x>\n' });
+        text('f.txt:', '1', '-- no-newline', '$ x', '--'), { 'f.txt': '1' });
 
       expect(plan.problem).toContain('f.txt');
+      expect(plan.moves).toBe(false);
     });
   });
 
@@ -331,15 +332,15 @@ describe('planAll()', () => {
     const BODY = ['1', '2', '--', '', '$ x', '--'];
 
     test.each`
-      what                             | name           | external
-      ${'a name with no suffix'}       | ${'program'}   | ${{}}
-      ${'a `README.md`'}               | ${'README.md'} | ${{}}
-      ${'a name already outside'}      | ${'p.flan'}    | ${{ 'p.flan': '1\n3\n' }}
-    `('reports $what, and moves nothing', ({ name, external }) => {
+      what                        | name           | external                  | problem
+      ${'a name with no suffix'}  | ${'program'}   | ${{}}                     | ${'Cannot move `program`'}
+      ${'a `README.md`'}          | ${'README.md'} | ${{}}                     | ${'Cannot move `README.md`'}
+      ${'a name already outside'} | ${'p.flan'}    | ${{ 'p.flan': '1\n3\n' }} | ${'`p.flan`'}
+    `('reports $what, and moves nothing', ({ name, external, problem }) => {
       const plan = planFor(text(`${name}:`, ...BODY), external);
 
-      expect(plan.problem).toContain(PATH);
-      expect(plan.problem).toContain(name);
+      expect(plan.problem).toContain(`${PATH}:1: `);
+      expect(plan.problem).toContain(problem);
       expect(plan.moves).toBe(false);
       expect(plan.filesToWrite).toEqual([]);
       expect(plan.pathsToRemove).toEqual([]);
@@ -487,25 +488,31 @@ describe('differenceBetween()', () => {
   });
 
   test.each`
-    what                      | lines
-    ${'a file name'}          | ${['g.txt:', ...BASE.slice(1)]}
-    ${'a file more'}          | ${['g.txt:', '--', ...BASE]}
-    ${'a file less'}          | ${BASE.slice(3)}
-    ${'a file\'s bytes'}      | ${['f.txt:', 'y', ...BASE.slice(2)]}
-    ${'a command more'}       | ${[...BASE, '$ b', '--']}
-    ${'a command\'s text'}    | ${[...BASE.slice(0, 3), '$ b', ...BASE.slice(4)]}
-    ${'a command\'s stdout'}  | ${[...BASE.slice(0, 4), 'x', '--', 'exit 1']}
-    ${'a command\'s stderr'}  | ${[...BASE.slice(0, 6), 'stderr:', 'x', '--', 'exit 1']}
-    ${'a command\'s status'}  | ${BASE.slice(0, 6)}
-  `('finds a difference in $what', ({ lines }) => {
+    what                     | problem                  | lines
+    ${'a file name'}         | ${'the names'}           | ${['g.txt:', ...BASE.slice(1)]}
+    ${'a file more'}         | ${'the names'}           | ${['g.txt:', '--', ...BASE]}
+    ${'a file less'}         | ${'the names'}           | ${BASE.slice(3)}
+    ${'a file\'s bytes'}     | ${'the bytes'}           | ${['f.txt:', 'y', ...BASE.slice(2)]}
+    ${'a command more'}      | ${'the number'}          | ${[...BASE, '$ b', '--']}
+    ${'a command\'s text'}   | ${'the command at line'} | ${[...BASE.slice(0, 3), '$ b', ...BASE.slice(4)]}
+    ${'a command\'s stdout'} | ${'the command at line'} | ${[...BASE.slice(0, 4), 'x', '--', 'exit 1']}
+    ${'a command\'s stderr'} | ${'the command at line'} | ${[...BASE.slice(0, 6), 'stderr:', 'x', '--', 'exit 1']}
+    ${'a command\'s status'} | ${'the command at line'} | ${BASE.slice(0, 6)}
+  `('finds a difference in $what', ({ problem, lines }) => {
     expect(CaseTidier.differenceBetween(parse(BASE), parse(lines)))
-      .not.toBeNull();
+      .toContain(problem);
   });
 
-  test('finds a difference in whether stdout is a reference', () => {
-    const literal   = parse(['f.txt:', 'x', '--', '$ a', 'x', '--']);
-    const reference = parse(['f.txt:', 'x', '--', '$ a', '-- < f.txt']);
+  test.each`
+    what        | before
+    ${'stdout'} | ${[]}
+    ${'stderr'} | ${['--', 'stderr:']}
+  `('finds a difference in whether $what is a reference', ({ before }) => {
+    const start     = ['f.txt:', 'x', '--', '$ a', ...before];
+    const literal   = parse([...start, 'x', '--']);
+    const reference = parse([...start, '-- < f.txt']);
 
-    expect(CaseTidier.differenceBetween(literal, reference)).not.toBeNull();
+    expect(CaseTidier.differenceBetween(literal, reference))
+      .toContain('the command at line');
   });
 });

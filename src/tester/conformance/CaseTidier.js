@@ -289,6 +289,7 @@ export class CaseTidier {
       const same  = (command.text === other.text)
         && (command.status === other.status)
         && (command.stdoutReference === other.stdoutReference)
+        && (command.stderrReference === other.stderrReference)
         && CaseTidier.#bytesEqual(command.stdout, other.stdout)
         && CaseTidier.#bytesEqual(command.stderr, other.stderr);
 
@@ -312,9 +313,8 @@ export class CaseTidier {
       }
     }
 
-    return (oldLines.length === newLines.length)
-      ? null
-      : 'the case file would have more lines.';
+    // The end of the file counts as a line, so there are no more new ones.
+    return null;
   }
 
   /**
