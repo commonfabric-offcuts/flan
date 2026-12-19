@@ -1,0 +1,13 @@
+class K {
+  const a
+  const ?b
+  const rest
+  const size
+
+  constructor(a, ?b, ...rest, :size) {}
+
+  public all() :: Array => [a, b ?? @none, rest, size]
+}
+
+new K(1, size: 9).all()
+new K(1, 2, 3, 4, size: 0).all()

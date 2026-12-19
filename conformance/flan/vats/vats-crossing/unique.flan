@@ -1,0 +1,2 @@
+=> child(read("uniqueChild.flan"), { xs: [stdout, stderr, fn f() => 1,
+  fn g() => 2, intrinsics.iota(), intrinsics.iota()] })

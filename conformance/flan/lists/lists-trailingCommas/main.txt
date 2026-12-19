@@ -104,13 +104,6 @@ program:1:14: Trailing comma not allowed.
 --
 exit 2
 
-lines.flan:
-[
-  1,
-  2,
-]
---
-
 $ fvi --no-read --load-from=lines.flan
 --
 stderr:

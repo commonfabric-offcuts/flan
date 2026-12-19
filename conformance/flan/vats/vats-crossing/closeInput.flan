@@ -1,0 +1,4 @@
+const in = fileSystem.openRead("closeChild.flan")
+const f = child(read("readChild.flan"))
+in.close()
+=> f(in)

@@ -1,0 +1,17 @@
+import { fval1 } from core:dataFormats
+const rules   = fviErrors()
+const program = { path: "p", text: "ab\ncdef" }
+fn show(span) :: void {
+  fval1.write(stdout, rules[@programLocationOf](span, program) ?? @none,
+    layout: @compact)
+}
+// A span in the program, by lines and columns.
+show({ path: "p", start: 3, length: 3 })
+// A span with no path, which is the program's.
+show({ start: 0, length: 1 })
+// A span which crosses lines.
+show({ start: 1, length: 3 })
+// A span of another source, by code points.
+show({ path: "sys:x", start: 3, length: 3 })
+// A span with no start: the path alone.
+show({ path: "p" })

@@ -1,0 +1,2 @@
+{ /* before */ a.b@1 /* after */ : 1, Tag@1
+  : 2 }

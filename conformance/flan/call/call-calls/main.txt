@@ -4,10 +4,6 @@
 # arguments and gives `7`, and show each result in the `debug` form.
 #
 
-value.fval:
-[1, 2, 3]
---
-
 #
 # The forms of a call, each the same call.
 #
@@ -70,21 +66,9 @@ $ fvi --no-read --write-format=compact \
 # delimiter, a line break before the `(` is whitespace.
 #
 
-twoLines.flan:
-fn zero() :: Int => 7
-zero
-(zero)
---
-
 $ fvi --no-read --write-format=debug:compact --load-from=twoLines.flan
 #Function(zero)
 #Function(zero)
---
-
-inBrackets.flan:
-fn zero() :: Int => 7
-[zero
-()]
 --
 
 $ fvi --no-read --write-format=debug:compact --load-from=inBrackets.flan

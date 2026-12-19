@@ -1,0 +1,13 @@
+class Node {
+  const next
+
+  constructor(n) {
+    next = (n == 0) ? [] : [make(n - 1)]
+  }
+
+  public depth() :: Int => (next.length == 0) ? 0 : (1 + next[0].depth())
+}
+
+fn make(n) :: Node => new Node(n)
+
+make(3).depth()

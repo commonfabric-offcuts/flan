@@ -1,0 +1,2 @@
+[intrinsics."infix :==:"(it, [[[[1, { a: [2.0, "x", hole] }]]], { b: #T@1 [nan, -0.0] }]), intrinsics."infix :==:"(it, [[[[1, { a: [2.0, "x", hole] }]]], { b: #T@1 [nan, 0.0] }])]
+[intrinsics."infix :==:"(it, it), intrinsics."infix :!=:"(it, it), intrinsics."infix :==:"(it[0], it[1]), intrinsics."infix :==:"(it[1][@b].payload[0], nan)]

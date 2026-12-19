@@ -8,17 +8,6 @@
 # its face, a function, which the cases call.
 #
 
-child.flan:
-fn child(text) => vats.make(dataFormats.flanCode.parse(text)).init()
---
-
-caught.flan:
-const f = child(
-  "let n = 0\nfn main() => fn (i) { n += 1; return [n, [10, 20][i]] }")
-const e = try { => f(@x) } catch (e) { => e }
-=> [e.problem, e.class.name, f(1)]
---
-
 $ flan --eval "$(cat child.flan caught.flan)"
 [
   #core.problem.IndexNotInt@1 {
@@ -30,18 +19,6 @@ $ flan --eval "$(cat child.flan caught.flan)"
     20
   ]
 ]
---
-
-thrownChild.flan:
-fn main() :: Function => fn () {
-  throw { #my.Oops@1 { x: 1 }, cause: new Error(#my.Why@1(2)) }
-}
---
-
-thrown.flan:
-const f = vats.make(
-  dataFormats.flanCode.read(fileSystem.openRead("thrownChild.flan"))).init()
-=> try { f() } catch (e) { => [e.problem, e.cause.problem] }
 --
 
 $ flan --eval "$(cat thrown.flan)"
@@ -59,19 +36,6 @@ $ flan --eval "$(cat thrown.flan)"
 # is no stack, and the error is not made.
 #
 
-stackChild.flan:
-fn main() :: Function => fn (thing) {
-  throw new Error(#my.Oops@1(1),
-    stack: [{ name: @f, span: { path: "p", start: 3 } }, { span: {}, :thing }])
-}
---
-
-stack.flan:
-const f = vats.make(
-  dataFormats.flanCode.read(fileSystem.openRead("stackChild.flan"))).init()
-=> try { f(stdout) } catch (e) { => [e.problem, errors.messageOf(e)] }
---
-
 $ flan --eval "$(cat stack.flan)"
 [
   #core.problem.OptionNotWellFormed@1 {
@@ -82,19 +46,6 @@ $ flan --eval "$(cat stack.flan)"
   },
   "Keyword argument `stack` must be an `array` of stack frames: Its element at index 1 has an unknown key, `thing`."
 ]
---
-
-givenStackChild.flan:
-fn main() :: Function => fn () {
-  throw new Error(#my.Oops@1(1),
-    stack: [{ name: @f, span: { path: "p", start: 3 } }])
-}
---
-
-givenStack.flan:
-const source = fileSystem.openRead("givenStackChild.flan")
-const f = vats.make(dataFormats.flanCode.read(source)).init()
-=> try { f() } catch (e) { => e.stack }
 --
 
 $ flan --eval "$(cat givenStack.flan)"
@@ -112,15 +63,6 @@ $ flan --eval "$(cat givenStack.flan)"
 # An error which ends the run in the vat ends the vat instead: the call
 # raises `VatEnded`, catchable in the calling vat, whose cause is an `Error`
 # of the problem which ended it; and so does every later call.
-
-ended.flan:
-const f = child("fn main() => fn () => 1 << 600000")
-const first  = try { => f() } catch (e) {
-  => [errors.messageOf(e), e.cause.problem]
-}
-const second = try { => f() } catch (e) { => e.problem }
-=> [first, second]
---
 
 $ flan --eval "$(cat child.flan ended.flan)"
 [
@@ -140,15 +82,6 @@ $ flan --eval "$(cat child.flan ended.flan)"
 # made again in the calling vat keeps its own, so the controller can say
 # where in the vat's program the error arose.
 
-ended-stack.flan:
-const text = "fn grow(n) => [1, (n): 2]\nfn main() => fn go(n) => grow(n)"
-const v = vats.make(dataFormats.flanCode.parse(text, path: "grower"))
-const go = v.init()
-const e = try { => go(4294967295) } catch (e) { => e }
-=> [errors.messageOf(e.cause), e.cause.stack.map(
-  fn (-, f) => [errors.locationOf(f[@span], text), f[@name]])]
---
-
 $ flan --eval "$(cat ended-stack.flan)"
 [
   "Array too long: more than 4294967295 elements.",
@@ -167,11 +100,6 @@ $ flan --eval "$(cat ended-stack.flan)"
 
 # So does a failure of the engine, such as running out of stack.
 
-engine.flan:
-const f = child("fn main() => fn () => (fn f(n) => f(n + 1))(0)")
-=> try { f() } catch (e) { => [e.problem, e.cause.problem] }
---
-
 $ flan --eval "$(cat child.flan engine.flan)"
 [
   #core.problem.VatEnded@1 {
@@ -184,13 +112,6 @@ $ flan --eval "$(cat child.flan engine.flan)"
 --
 
 # A vat's `exit` ends that vat alone, with the status as its reason.
-
-exit.flan:
-const f = child("fn main() => fn (s) => intrinsics.exit.break(s)")
-const first  = try { => f(3) } catch (e) { => e.cause.problem }
-const second = try { => f(1) } catch (e) { => errors.messageOf(e) }
-=> [first, second]
---
 
 $ flan --eval "$(cat child.flan exit.flan)"
 [
@@ -237,25 +158,6 @@ exit 1
 # Each of those is catchable. An unbound variable and an import of what is
 # not there are located in the made program by the problem's `span`, which
 # `locationOf()` gives with the program's text.
-
-made.flan:
-const texts = [
-  "fn main() => 1\nunused fn f() => zork",
-  "import { nope } from core:base\nfn main() => nope",
-  "import ns from core:base\nfn main() => ns.zip",
-  "import { x } from nope:x\nfn main() => x"
-]
-=> texts.map(fn (-, text) {
-  try {
-    vats.make(dataFormats.flanCode.parse(text, path: "made"))
-  } catch (e) {
-    return [
-      errors.messageOf(e),
-      errors.locationOf(e.problem.payload[@span], text)
-    ]
-  }
-})
---
 
 $ flan --eval "$(cat made.flan)"
 [

@@ -8,13 +8,6 @@
 # any types, and an argument spread's elements in its place.
 #
 
-arrays.flan:
-intrinsics.array()
-intrinsics.array(1, "a", @b, [2], { c: 3 })
-intrinsics.array(...[1, 2], 3, ...[])
-intrinsics.array(intrinsics.array(1)) == [[1]]
---
-
 $ fvi --no-read --write-format=compact --load-from=arrays.flan
 []
 [1,"a",@b,[2],{c:3}]
@@ -37,12 +30,6 @@ exit 1
 # `emptyArray` makes an array of the given length whose elements are all
 # holes: of length 0, a few, and the longest an array may be.
 #
-
-empty.flan:
-intrinsics.emptyArray(0)
-intrinsics.emptyArray(3)
-intrinsics.emptyArray(4294967295).length
---
 
 $ fvi --no-read --write-format=compact --load-from=empty.flan
 []

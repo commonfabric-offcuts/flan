@@ -12,10 +12,6 @@
 # forms of the text are what the cases show.
 #
 
-quoted.flan:
-#"J K L@7"(null)
---
-
 $ fvi --no-read --load-from=quoted.flan
 --
 stderr:
@@ -41,10 +37,6 @@ stdin:1:2: Cannot use the pickle tag `"J K L@7"` in FVAL1: it is not a valid typ
 --
 exit 1
 
-empty.flan:
-#""(null)
---
-
 $ fvi --no-read --load-from=empty.flan
 --
 stderr:
@@ -62,10 +54,6 @@ stderr:
 stdin:1:2: Cannot use the pickle tag `""` in FVAL1: it is not a valid type tag.
 --
 exit 1
-
-zeroVersion.flan:
-#"Abc@0"(null)
---
 
 $ fvi --no-read --load-from=zeroVersion.flan
 --
@@ -85,10 +73,6 @@ stdin:1:2: Cannot use the pickle tag `"Abc@0"` in FVAL1: it is not a valid type 
 --
 exit 1
 
-zeroVersionUnquoted.flan:
-#Abc@0(null)
---
-
 $ fvi --no-read --load-from=zeroVersionUnquoted.flan
 --
 stderr:
@@ -102,10 +86,6 @@ stderr:
 stdin:1:2: Invalid tag version: `Abc@0`.
 --
 exit 1
-
-unversioned.flan:
-#"widget"(3)
---
 
 $ fvi --no-read --load-from=unversioned.flan
 --
@@ -125,10 +105,6 @@ stdin:1:2: Cannot use the pickle tag `"widget"` in FVAL1: it is not a valid type
 --
 exit 1
 
-prefixUnversioned.flan:
-#core.DataFormat(3)
---
-
 $ fvi --no-read --load-from=prefixUnversioned.flan
 --
 stderr:
@@ -146,10 +122,6 @@ stderr:
 stdin:1:2: Cannot use the pickle tag `core.DataFormat` in FVAL1: it is not a valid type tag.
 --
 exit 1
-
-quotedUnversioned.flan:
-#"a.b"(4)
---
 
 $ fvi --no-read --write-format=compact --load-from=quotedUnversioned.flan
 --
@@ -174,16 +146,6 @@ exit 1
 # The tags read fine: only the writing fails, after the results before it.
 # As FVAL1 input, the error is at the first tag outside the syntax.
 #
-nested.flan:
-[ #a.b.c@2(1), #"a..b"(5) ]
---
-
-nested-parts.flan:
-[ #a.b.c@2(1), #"a..b"(5) ][0]
-[ #a.b.c@2(1), #"a..b"(5) ][1].tag
-[ #a.b.c@2(1), #"a..b"(5) ][1].payload
-[ #a.b.c@2(1), #"a..b"(5) ]
---
 
 $ fvi --no-read --write-format=compact --load-from=nested-parts.flan
 #a.b.c@2(1)

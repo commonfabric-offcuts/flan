@@ -9,87 +9,6 @@
 # the value read, `it`.
 #
 
-palette.fval:
-// A small palette.
-{
-  key:    { bold: true, color: "red" },
-  int:    { color: "blue" },
-  float:  { color: "blue" },
-  string: { color: "green" }
-}
---
-
-palette-xterm.fval:
-// The same kinds, each color an indexed one.
-{
-  key:    { bold: true, color: "xterm1" },
-  int:    { color: "xterm4" },
-  float:  { color: "xterm4" },
-  string: { color: "xterm28" }
-}
---
-
-palette-rgb.fval:
-// The same kinds, each color an RGB value, in both spellings.
-{
-  key:    { bold: true, color: "#cd0000" },
-  int:    { color: "#00e" },
-  float:  { color: "#00E" },
-  string: { color: "#A6E22E" }
-}
---
-
-palette-mixed.fval:
-// Colors of all three forms in one palette, and in one style.
-{
-  key:    { bold: true, color: "red", background: "#e5e5e5" },
-  int:    { color: "xterm28", background: "brightBlack" },
-  string: { color: "#a6e22e", background: "xterm236" }
-}
---
-
-palette-per-depth.fval:
-// Not a palette for `write`: a color given per depth, as the palettes
-// of `--tty` may give one.
-{
-  string: { color: { ansi16: "blue", rgb: "#5454b4" } }
-}
---
-
-palette-default.fval:
-// A palette with a `default`, and a kind given as `null`.
-{
-  default: { dim: true },
-  int:     { color: "red" },
-  string:  null
-}
---
-
-palette-margin.fval:
-// A palette with a right margin.
-{
-  key:         { color: "red" },
-  rightMargin: { background: "white" }
-}
---
-
-palette-border.fval:
-// A palette with a border.
-{
-  key:    { color: "red" },
-  string: { color: "green" },
-  border: { background: "white" }
-}
---
-
-palette-per-mode.fval:
-// Not a palette: a per-mode record, as `paletteOverrides` takes.
-{
-  light: { int: { color: "red" } },
-  dark:  { int: { color: "cyan" } }
-}
---
-
 #
 # With no `palette`, the output is plain unless the `--tty` option sets a
 # color, in which case it is styled by `fvi`'s palette, as a result is.
@@ -336,10 +255,6 @@ $ fvi 'import { debug } from core:dataFormats; debug.write(stdout, { a: 1 }, pal
 # characters, which take two columns each. With `@none`, and with a value
 # which fits, the text is as it is with no `width`.
 #
-
-wide.fval:
-"あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめも"
---
 
 $ fvi --no-read 'import { debug } from core:dataFormats; debug.write(stdout, "0123456789012345678901234567890123456789012345678901234567890123456789", width: 50)' | quote
 """

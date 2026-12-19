@@ -14,20 +14,6 @@
 # beside it: the two halves of each result are the same.
 #
 
-types.flan:
-[1 :<: 2, 1 :<=: 2, 1 :>: 2, 1 :>=: 2, 1 :<=>: 2, intrinsics."infix :<:"(1, 2), intrinsics."infix :<=:"(1, 2), intrinsics."infix :>:"(1, 2), intrinsics."infix :>=:"(1, 2), intrinsics."infix :<=>:"(1, 2)]
-[2 :<: 2, 2 :<=: 2, 2 :>: 2, 2 :>=: 2, 2 :<=>: 2, intrinsics."infix :<:"(2, 2), intrinsics."infix :<=:"(2, 2), intrinsics."infix :>:"(2, 2), intrinsics."infix :>=:"(2, 2), intrinsics."infix :<=>:"(2, 2)]
-[3 :<: 2, 3 :<=: 2, 3 :>: 2, 3 :>=: 2, 3 :<=>: 2, intrinsics."infix :<:"(3, 2), intrinsics."infix :<=:"(3, 2), intrinsics."infix :>:"(3, 2), intrinsics."infix :>=:"(3, 2), intrinsics."infix :<=>:"(3, 2)]
-[1 :<: 1.0, 1 :>=: 1.0, 1 :<=>: 1.0, intrinsics."infix :<:"(1, 1.0), intrinsics."infix :>=:"(1, 1.0), intrinsics."infix :<=>:"(1, 1.0)]
-[nan :<=>: nan, nan :>: infinity, -0.0 :<: 0.0, -0.0 :<=>: 0.0, intrinsics."infix :<=>:"(nan, nan), intrinsics."infix :>:"(nan, infinity), intrinsics."infix :<:"(-0.0, 0.0), intrinsics."infix :<=>:"(-0.0, 0.0)]
-["a" :<: "b", "b" :<=>: "a", "a" :<: @a, "\u{ffff}" :<: "\u{10000}", intrinsics."infix :<:"("a", "b"), intrinsics."infix :<=>:"("b", "a"), intrinsics."infix :<:"("a", @a), intrinsics."infix :<:"("\u{ffff}", "\u{10000}")]
-[null :<=>: null, null :<: undefined, false :<: true, true :>=: true, intrinsics."infix :<=>:"(null, null), intrinsics."infix :<:"(null, undefined), intrinsics."infix :<:"(false, true), intrinsics."infix :>=:"(true, true)]
-[[1] :<: [1, 0], [hole, 1] :<: [0, 1], [1, "a"] :<=>: [1, 2], intrinsics."infix :<:"([1], [1, 0]), intrinsics."infix :<:"([hole, 1], [0, 1]), intrinsics."infix :<=>:"([1, "a"], [1, 2])]
-[{ a: 1, b: 2 } :<: { a: 1, c: 0 }, { b: 2, a: 1 } :<=>: { a: 1, b: 2 }, intrinsics."infix :<:"({ a: 1, b: 2 }, { a: 1, c: 0 }), intrinsics."infix :<=>:"({ b: 2, a: 1 }, { a: 1, b: 2 })]
-[#T@1[1] :<: #T@2[0], #T@1[1] :>: #T@1[0], intrinsics."infix :<:"(#T@1[1], #T@2[0]), intrinsics."infix :>:"(#T@1[1], #T@1[0])]
-[#quant[m: 1] :<: #quant[m: 2], #quant[m: 1.0] :<: #quant[m: 1], #quant[m: 9] :<: #quant[s: 1], intrinsics."infix :<:"(#quant[m: 1], #quant[m: 2]), intrinsics."infix :<:"(#quant[m: 1.0], #quant[m: 1]), intrinsics."infix :<:"(#quant[m: 9], #quant[s: 1])]
---
-
 $ fvi --no-read --write-format=compact --load-from=types.flan
 [true,true,false,false,@"<",true,true,false,false,@"<"]
 [false,true,false,true,@"==",false,true,false,true,@"=="]
@@ -52,15 +38,6 @@ true
 true
 @"=="
 @"=="
---
-
-identity.flan:
-const one = intrinsics.iota()
-const two = intrinsics.iota()
-const f1 = fn () => 1
-const f2 = fn () => 1
-[one :<: two, two :<: one, one :<=>: one, one :<=>: two, two :<=>: one]
-[stdin :>: stdout, f2 :>: f1, stdout :<=>: stdout, one :<=>: stdout.iota, stdin :<: one]
 --
 
 $ fvi --no-read --write-format=compact --load-from=identity.flan
@@ -130,18 +107,6 @@ true
 # declaration's value.
 #
 
-places.flan:
-const less = 1 :<: 2
-[1 :<: 2, 2 :>=: 3, less, 1 :<=>: 2]
-{ a: 1 :>: 2, b: less :<=>: true }
-#T@1(1 :<=>: 1)
-[...[[1] :<: [2]], ...(intrinsics.iota().name ?? [2 :>: 2])]
-[4, 5][[1 :<: 2].length]
-intrinsics."infix :==:"(1 :<=>: 2, @"<")
-(intrinsics.iota().name ?? 1) :<: 2
-intrinsics.iota().name ?? (1 :>=: 2)
---
-
 $ fvi --no-read --write-format=compact --load-from=places.flan
 [true,false,true,@"<"]
 {a:false,b:@"=="}
@@ -157,17 +122,6 @@ false
 # A line break inside a delimiter is whitespace.
 #
 
-lines.flan:
-(1 :<:
-  2)
-[1
-  :<=>:
-  2]
-1 :>=: [
-  2
-].length
---
-
 $ fvi --no-read --write-format=compact --load-from=lines.flan
 true
 [@"<"]
@@ -180,13 +134,6 @@ true
 # name such as `op ==`, nor one of `intrinsics` (in a scope inside the
 # program's, since at its top `intrinsics` is the universal prelude's).
 #
-
-shadow.flan:
-1 :<: 2
-unused const #ident("op :<:") = 5
-(fn (unused intrinsics) => 1 :<: 2)(6)
-(fn (unused intrinsics) => [1 :<=>: 1, 1 :<=>: 2, 1 :<=: 2])(6)
---
 
 $ fvi --no-read --write-format=compact --load-from=shadow.flan
 true

@@ -9,17 +9,6 @@
 # row of a table of cases, one row to a line of output.
 #
 
-iotas.flan:
-const one = intrinsics.iota()
-const two = intrinsics.iota()
-[intrinsics."infix <"(one, two), intrinsics."infix <="(one, two), intrinsics."infix >"(one, two), intrinsics."infix >="(one, two), intrinsics."infix <=>"(one, two) ?? @unordered, intrinsics."infix <=>"(two, one) ?? @unordered]
-[intrinsics."infix <"(two, one), intrinsics."infix <="(two, one), intrinsics."infix >"(two, one), intrinsics."infix >="(two, one), intrinsics."infix <=>"(two, one) ?? @unordered, intrinsics."infix <=>"(one, two) ?? @unordered]
-[intrinsics."infix <"(one, one), intrinsics."infix <="(one, one), intrinsics."infix >"(one, one), intrinsics."infix >="(one, one), intrinsics."infix <=>"(one, one) ?? @unordered, intrinsics."infix <=>"(one, one) ?? @unordered]
-[intrinsics."infix <"(stdin.iota, one), intrinsics."infix <="(stdin.iota, one), intrinsics."infix >"(stdin.iota, one), intrinsics."infix >="(stdin.iota, one), intrinsics."infix <=>"(stdin.iota, one) ?? @unordered, intrinsics."infix <=>"(one, stdin.iota) ?? @unordered]
-[intrinsics."infix <"(stderr.iota, one), intrinsics."infix <="(stderr.iota, one), intrinsics."infix >"(stderr.iota, one), intrinsics."infix >="(stderr.iota, one), intrinsics."infix <=>"(stderr.iota, one) ?? @unordered, intrinsics."infix <=>"(one, stderr.iota) ?? @unordered]
-[intrinsics."infix <"(stdin.iota, stdin.iota), intrinsics."infix <="(stdin.iota, stdin.iota), intrinsics."infix >"(stdin.iota, stdin.iota), intrinsics."infix >="(stdin.iota, stdin.iota), intrinsics."infix <=>"(stdin.iota, stdin.iota) ?? @unordered, intrinsics."infix <=>"(stdin.iota, stdin.iota) ?? @unordered]
---
-
 $ fvi --no-read --write-format=compact --load-from=iotas.flan
 [true,true,false,false,@"<",@">"]
 [false,false,true,true,@">",@"<"]
@@ -27,15 +16,6 @@ $ fvi --no-read --write-format=compact --load-from=iotas.flan
 [true,true,false,false,@"<",@">"]
 [true,true,false,false,@"<",@">"]
 [false,true,false,true,@"==",@"=="]
---
-
-objects.flan:
-const f1 = fn () => 1
-const f2 = fn () => 1
-[intrinsics."infix <"(f2, f1), intrinsics."infix <="(f2, f1), intrinsics."infix >"(f2, f1), intrinsics."infix >="(f2, f1), intrinsics."infix <=>"(f2, f1) ?? @unordered, intrinsics."infix <=>"(f1, f2) ?? @unordered]
-[intrinsics."infix <"(stdout, stdout), intrinsics."infix <="(stdout, stdout), intrinsics."infix >"(stdout, stdout), intrinsics."infix >="(stdout, stdout), intrinsics."infix <=>"(stdout, stdout) ?? @unordered, intrinsics."infix <=>"(stdout, stdout) ?? @unordered]
-[intrinsics."infix <"(stdin, stdin), intrinsics."infix <="(stdin, stdin), intrinsics."infix >"(stdin, stdin), intrinsics."infix >="(stdin, stdin), intrinsics."infix <=>"(stdin, stdin) ?? @unordered, intrinsics."infix <=>"(stdin, stdin) ?? @unordered]
-[intrinsics."infix =="(stdout, stdout), intrinsics."infix =="(stdout, stderr), intrinsics."infix !="(stdout, stderr), stdout."op =="(stdout)]
 --
 
 $ fvi --no-read --write-format=compact --load-from=objects.flan

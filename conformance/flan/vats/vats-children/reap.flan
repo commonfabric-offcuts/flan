@@ -1,0 +1,7 @@
+const kids = parent.children
+const early = try { => parent.reap(kids[0]) } catch (e) { => e.problem }
+kids[0].end()
+parent.reap(kids[0])
+const again = try { => parent.reap(kids[0]) } catch (e) { => e.problem }
+=> [early, parent.children.length, parent.children[0] == kids[1],
+  kids[0].ended, again]

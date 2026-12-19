@@ -1,0 +1,15 @@
+class Table {
+  const pairs
+
+  constructor(pairs) {}
+
+  public "op []"(key) => ?pairs[key]
+  public "op [..]"(?from, ?to) :: Array => [@slice, from ?? @none, to ?? @none]
+  public "op [..!]"(?from, ?to) => [@exclusive, from ?? @none, to ?? @none]
+  public "op ()"(...args) :: Array => [@called, args]
+}
+
+const t = new Table({ a: 1 })
+[t[@a], t[@b] ?? @absent]
+[t[1..2], t[..!3]]
+[t(), t(1, 2)]

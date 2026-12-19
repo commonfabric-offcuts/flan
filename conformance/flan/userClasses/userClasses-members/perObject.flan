@@ -1,0 +1,16 @@
+class Outer {
+  const n
+  constructor(n) {}
+  fn twice() :: Int => n * 2
+  class Inner {
+    public get() :: Array => [n, twice()]
+  }
+  public make() => new Inner()
+  public cls() => Inner
+}
+
+const a = new Outer(1)
+const b = new Outer(2)
+
+[a.make().get(), b.make().get(), a.cls() == b.cls(), a.cls() == a.cls(),
+  a.make() instanceof a.cls(), a.make() instanceof b.cls(), a.cls().name]

@@ -4,10 +4,6 @@
 # in its own declaration, and an expression which produces `void`.
 #
 
-record.fval:
-{ a: [1, 2] }
---
-
 #
 # The parts of a declaration: a name, an `=`, an expression.
 #
@@ -152,12 +148,6 @@ program:1:20: Cannot declare `a` twice.
 --
 exit 2
 
-twice.flan:
-const a = 1
-a
-const a = 2
---
-
 $ fvi --no-read --load-from=twice.flan
 --
 stderr:
@@ -232,11 +222,6 @@ exit 2
 # continued inside a delimiter.
 #
 
-name.flan:
-const
-a = 1
---
-
 $ fvi --no-read --load-from=name.flan
 --
 stderr:
@@ -244,22 +229,12 @@ name.flan:1:6: Expected an identifier.
 --
 exit 2
 
-equals.flan:
-const a
-= 1
---
-
 $ fvi --no-read --load-from=equals.flan
 --
 stderr:
 equals.flan:1:8: Expected `=`.
 --
 exit 2
-
-value.flan:
-const a =
-1
---
 
 $ fvi --no-read --load-from=value.flan
 --

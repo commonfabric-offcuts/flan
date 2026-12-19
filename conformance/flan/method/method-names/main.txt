@@ -5,10 +5,6 @@
 # a call of the method `op ()`; each may be written as that method call.
 #
 
-array.fval:
-[10, 20, 30]
---
-
 #
 # A getter call, and the method call it stands for.
 #
@@ -188,12 +184,6 @@ exit 1
 #
 # A method's name may be written as a multi-line string, as any string may.
 #
-
-multi-line-name.flan:
-it."""
-  get length\
-  """()
---
 
 $ fvi --load-from=multi-line-name.flan < array.fval
 3

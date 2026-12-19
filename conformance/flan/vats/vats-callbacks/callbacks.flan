@@ -1,0 +1,19 @@
+const r = child(read("callbacksChild.flan"))
+const twice = r[@twice]
+const odd = r[@odd]
+const note = r[@note]
+[1, 2].forEach(note)
+{ a: 3 }.forEach(note)
+"b".forEach(note)
+#0x[04].forEach(note)
+=> {
+  arrayFilter:  [1, 2, 3].filter(odd),
+  arrayMap:     [1, 2].map(twice),
+  blobMap:      #0x[0102].map(twice),
+  class:        twice.class.name,
+  recordFilter: { a: 1, b: 2 }.filter(odd),
+  recordMap:    { a: 1, b: 2 }.map(twice),
+  seen:         r[@seen](),
+  stringMap:    "abc".map(r[@shout]),
+  template:     `${[1, 2], array: { map: twice, sep: ", " }}`
+}

@@ -1,0 +1,63 @@
+import { Int: I } from core:base
+
+const C = Int
+const ?OptC = String
+
+fn make(T) :: Function => fn (x :: T) :: T {
+  const y :: T = x
+  return y
+}
+
+fn fnPred() :: Int => 1
+const ?skipFn :: fnPred = void
+
+const catchOk = try {
+  throw #test.E@1 {}
+} catch (E) {
+  const ?skipCatch :: E = void
+  => !skipCatch?
+}
+
+class Box {
+  const IT = Int
+  static const ST = String
+  class Inner {
+    const v
+    constructor(v :: Int) {}
+    public "get v"() :: Int => v
+  }
+  static class SInner {
+    const s
+    constructor(s :: String) {}
+    public "get s"() :: String => s
+  }
+  fn helper() :: Int => 1
+  static fn sHelper() :: Int => 1
+
+  public inst(a, b) :: Int {
+    const check = fn (x :: IT, i :: Inner) :: IT {
+      const y :: IT = x + i.v
+      const ?h :: helper = void
+      return h ?? y
+    }
+    return check(a, b)
+  }
+
+  static public stat(s :: ST, i :: SInner) :: ST {
+    const y :: ST = s
+    const ?h :: sHelper = void
+    return h ?? `${y}:${i.s}`
+  }
+
+  public makeInner(n :: Int) {
+    const inner :: Inner = new Inner(n)
+    return inner
+  }
+  static public makeSInner(s :: String) :: SInner => new SInner(s)
+}
+
+const b = new Box()
+const c1 :: C = 4
+const c2 :: I = 5
+const c3 :: OptC = "ok"
+[c1 + c2, c3, make(Int)(6), !skipFn?, catchOk, b.inst(10, b.makeInner(2)), Box.stat("x", Box.makeSInner("y"))]

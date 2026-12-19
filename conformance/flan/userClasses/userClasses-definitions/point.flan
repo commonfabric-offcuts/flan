@@ -1,0 +1,14 @@
+class Point {
+  const x
+  const y
+
+  constructor(x, y) {}
+
+  public getX() :: Int => x
+  public getY() :: Int => y
+  public plus(other) :: Point => new Point(x + other.getX(), y + other.getY())
+}
+
+const p = new Point(1, 2)
+const q = p.plus(new Point(10, 20))
+[q.getX(), q.getY()]

@@ -1,0 +1,4 @@
+const i = child("=> intrinsics")
+=> [i.class.name, i :==: intrinsics,
+  i.iota.sequence :==: intrinsics.iota.sequence,
+  i.iota() :<: intrinsics.iota()]

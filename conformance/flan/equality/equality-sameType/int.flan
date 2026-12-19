@@ -1,0 +1,8 @@
+[intrinsics."infix :==:"(0, 0), intrinsics."infix :!=:"(0, 0), intrinsics."infix :==:"(0, 0), intrinsics."infix :!=:"(0, 0)]
+[intrinsics."infix :==:"(1, 2), intrinsics."infix :!=:"(1, 2), intrinsics."infix :==:"(2, 1), intrinsics."infix :!=:"(2, 1)]
+[intrinsics."infix :==:"(-1, 1), intrinsics."infix :!=:"(-1, 1), intrinsics."infix :==:"(1, -1), intrinsics."infix :!=:"(1, -1)]
+[intrinsics."infix :==:"(255, 0xff), intrinsics."infix :!=:"(255, 0xff), intrinsics."infix :==:"(0xff, 255), intrinsics."infix :!=:"(0xff, 255)]
+[intrinsics."infix :==:"(1_000, 1000), intrinsics."infix :!=:"(1_000, 1000), intrinsics."infix :==:"(1000, 1_000), intrinsics."infix :!=:"(1000, 1_000)]
+[intrinsics."infix :==:"(123456789012345678901234567890, 123456789012345678901234567890), intrinsics."infix :!=:"(123456789012345678901234567890, 123456789012345678901234567890), intrinsics."infix :==:"(123456789012345678901234567890, 123456789012345678901234567890), intrinsics."infix :!=:"(123456789012345678901234567890, 123456789012345678901234567890)]
+[intrinsics."infix :==:"(123456789012345678901234567890, 123456789012345678901234567891), intrinsics."infix :!=:"(123456789012345678901234567890, 123456789012345678901234567891), intrinsics."infix :==:"(123456789012345678901234567891, 123456789012345678901234567890), intrinsics."infix :!=:"(123456789012345678901234567891, 123456789012345678901234567890)]
+[intrinsics."infix :==:"(0, -0), intrinsics."infix :!=:"(0, -0), intrinsics."infix :==:"(-0, 0), intrinsics."infix :!=:"(-0, 0)]

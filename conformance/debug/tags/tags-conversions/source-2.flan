@@ -1,0 +1,8 @@
+[
+  #base64 ["widget": AA],
+  #base64 ["fid1": AA],
+  #base64 ["a.b": AA],
+  #base64 ["a b": AA],
+  #base64 ["a\n": AA],
+  #base64 ["x@01": AA]
+]

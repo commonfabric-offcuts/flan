@@ -128,10 +128,6 @@ $ fvi --no-read --write-format=compact 'const each = fn (f) => f(); block out { 
 @passed
 --
 
-nums.fval:
-1 2 3
---
-
 $ flan --eval 'import { debug, fval1 } from core:dataFormats; while (true) { const v = fval1.read(stdin) ?? (break); block round { const skip = fn () { break round }; if (v == 2) { skip() }; debug.write(stdout, v) } }' < nums.fval
 1
 3
@@ -231,15 +227,6 @@ $ fvi --no-read --write-format=compact '(fn () { const inner = fn () { return @i
 $ fvi --no-read --write-format=compact '(fn (x) { return (x > 1) ? @big : @small })(5); (fn (c) { return if (c) { => 1 } else { => 2 } })(false)'
 @big
 2
---
-
-returnsVoid.flan:
-import { debug } from core:dataFormats
-
-(fn () {
-  return
-  debug.write(stdout, @unreached)
-})() ?? debug.write(stdout, @none)
 --
 
 $ flan returnsVoid.flan

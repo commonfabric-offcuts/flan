@@ -1,0 +1,6 @@
+// A palette with a `default`, and a kind given as `null`.
+{
+  default: { dim: true },
+  int:     { color: "red" },
+  string:  null
+}

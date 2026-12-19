@@ -1,0 +1,23 @@
+let log = []
+fn note(v) { log = log.append(v); return v }
+const ?VoidT = void
+class C {
+  const a = note(1)
+  let x :: VoidT = note(2)
+  const b = note(3)
+  public all() => [a, x, b]
+}
+const t1 = try { => new C() } catch (e) { => e.problem.tag }
+const l1 = log
+log = []
+const t2 = try {
+  unused const s = (class S {
+    static const a = note(10)
+    static let x :: VoidT
+    static const b = note(20)
+    static { note(30); x = 1 }
+    static public all() => [a, x, b]
+  })
+  => @ok
+} catch (e) { => e.problem.tag }
+[t1, l1, t2, log]

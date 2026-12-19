@@ -1,0 +1,6 @@
+const none = intrinsics.iota()
+const found = intrinsics.iota().name ?? none
+found :==: none
+const other = stdout.iota.name ?? none
+other :==: none
+other :!=: none

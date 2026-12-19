@@ -4,47 +4,12 @@
 # object for a child each time), as callable and controllable as the parent,
 # until the controller reaps one (`reap()`).
 # The controller sees the whole tree beneath it, whatever state each vat is
-# in, much as a POSIX process manages its children. (The parent below makes
-# its children with the `vats` it is granted, when it is initialized.)
+# in, much as a POSIX process manages its children. (The parent, `parent.flan`,
+# makes its children with the `vats` it is granted, when it is initialized.)
 #
-
-parent.flan:
-import dataFormats from core:dataFormats
-fn main(grant) :: Function {
-  const make = fn (text) => grant[@vats].make(
-    dataFormats.flanCode.parse(text)).init()
-  const times = make("fn main() => fn (x) => x * 10")
-  const exits = make("fn main() => fn (s) => intrinsics.exit.break(s)")
-  return fn (which, ?x) {
-    if (which == @times) { return times(x) }
-    if (which == @exits) { return exits(x) }
-    return @ok
-  }
-}
---
-
-tree.flan:
-const parent = vats.make(dataFormats.flanCode.read(
-  fileSystem.openRead("parent.flan")))
-const call = parent.init({ :vats })
---
-
-# The same, for a program which does not call the parent's face.
-
-treeOnly.flan:
-const parent = vats.make(dataFormats.flanCode.read(
-  fileSystem.openRead("parent.flan")))
-parent.init({ :vats })
---
 
 # The children, in the order made, the same `Vat` each time. A child's face
 # is its parent's, which the parent's own face may call.
-
-listed.flan:
-const kids = parent.children
-=> [kids.length, call(@times, 4), kids[0] == parent.children[0],
-  kids[0].ended]
---
 
 $ flan --eval "$(cat tree.flan listed.flan)"
 [
@@ -56,13 +21,6 @@ $ flan --eval "$(cat tree.flan listed.flan)"
 --
 
 # An ended child stays listed, with its `endReason`.
-
-ended.flan:
-const kids = parent.children
-try { call(@exits, 3) } catch { }
-=> [parent.children.length, kids[1].ended, kids[1].endReason,
-  kids[0].ended]
---
 
 $ flan --eval "$(cat tree.flan ended.flan)"
 [
@@ -77,12 +35,6 @@ $ flan --eval "$(cat tree.flan ended.flan)"
 
 # The controller can end a child; that ends only the child.
 
-endChild.flan:
-const kids = parent.children
-kids[0].end()
-=> [kids[0].ended, kids[0].endReason, parent.ended, call(@ok)]
---
-
 $ flan --eval "$(cat tree.flan endChild.flan)"
 [
   true,
@@ -93,12 +45,8 @@ $ flan --eval "$(cat tree.flan endChild.flan)"
 --
 
 # Ending the parent ends its children too, which stay listed, ended.
-
-endParent.flan:
-parent.end()
-const kids = parent.children
-=> [kids.length, kids[0].ended, kids[0].endReason, kids[1].ended]
---
+# (`treeOnly.flan` is as `tree.flan` is, for a program which does not call the
+# parent's face.)
 
 $ flan --eval "$(cat treeOnly.flan endParent.flan)"
 [
@@ -118,16 +66,6 @@ $ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main() => 1")).children'
 # Reaping: a child is dropped from `children` only by its controller's
 # `reap()`, which takes an ended child; the reaped `Vat` still answers as an
 # ended vat, and is no longer a child, so reaping it again is an error.
-
-reap.flan:
-const kids = parent.children
-const early = try { => parent.reap(kids[0]) } catch (e) { => e.problem }
-kids[0].end()
-parent.reap(kids[0])
-const again = try { => parent.reap(kids[0]) } catch (e) { => e.problem }
-=> [early, parent.children.length, parent.children[0] == kids[1],
-  kids[0].ended, again]
---
 
 $ flan --eval "$(cat treeOnly.flan reap.flan)"
 [

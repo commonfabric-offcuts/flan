@@ -1,0 +1,3 @@
+const f = fn () => 1
+[intrinsics."infix :<:"(f, stdin), intrinsics."infix :<:"(stdin, intrinsics), intrinsics."infix :<:"(intrinsics, stdout), intrinsics."infix :<:"(stdout, stdout.class), intrinsics."infix :<:"(stdin.iota, f.iota)]
+[intrinsics."infix :<:"(undefined, f), intrinsics."infix :<:"(undefined, stdin), intrinsics."infix :>:"(stdin, intrinsics.iota()), intrinsics."infix :<:"(f, undefined)]

@@ -6,16 +6,6 @@
 # Irregular indentation and spacing inside arrays and records.
 #
 
-value-1.fval:
-[
-  1,
-     { a:  2,
-       b: [ 3 ] },
-  "x",
-  4
-]
---
-
 $ fvi --write-format=compact 'it.size; it[1][@b][0]; it[2]' < \
   value-1.fval
 4

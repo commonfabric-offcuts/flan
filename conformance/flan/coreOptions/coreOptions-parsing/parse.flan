@@ -1,0 +1,29 @@
+import { fval1 } from core:dataFormats
+import { messageOf } from core:errors
+import { parse } from core:options
+
+const description = {
+  options: {
+    all:     { short: "a" },
+    debug:   { long: "debug", optional: true, takes: "a topic" },
+    empty:   { empty: true, long: "empty", takes: "a value" },
+    input:   { long: "input", repeat: @all, short: "i", takes: "a path" },
+    mode:    {
+      choices: ["on", "off"],
+      long:    "mode",
+      short:   "m",
+      takes:   "a mode"
+    },
+    out:     { long: "out", short: "o", takes: "a path" },
+    quiet:   { long: "quiet", repeat: @last, short: "q" },
+    verbose: { long: "verbose", repeat: @all, short: "v" }
+  }
+}
+
+const result = try {
+  => parse(description, args)
+} catch (e) {
+  => [e.problem, messageOf(e)]
+}
+
+fval1.write(stdout, result, layout: @compact)

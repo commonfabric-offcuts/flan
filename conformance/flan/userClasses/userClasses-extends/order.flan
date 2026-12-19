@@ -1,0 +1,31 @@
+let log = []
+
+fn note(x) {
+  log = [...log, x]
+  return x
+}
+
+class A {
+  unused const a = note(@aInit)
+
+  constructor() {
+    note(@aBody)
+  }
+}
+
+class B extends A {
+  unused const b = note(@bInit)
+
+  constructor(x) {
+    note(@bBody)
+    super()
+    note([@bAfter, x])
+  }
+}
+
+class C extends B {
+  unused const c = note(@cInit)
+}
+
+unused const c = new C(1)
+log

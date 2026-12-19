@@ -1,0 +1,149 @@
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        instanceConstructor: #core.flan.ast.Function@1 {
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.SuperConstruct@1 {
+                args: #core.flan.ast.VarRef@1 {
+                  name: @"new args"
+                },
+                keywords: #core.flan.ast.VarRef@1 {
+                  name: @"new keywords"
+                }
+              }
+            ]
+          },
+          args: [
+            #core.flan.ast.Arg@1 {
+              kind: @rest,
+              name: @"new args"
+            },
+            #core.flan.ast.Arg@1 {
+              kind: @keywordRest,
+              name: @"new keywords"
+            }
+          ]
+        },
+        name: @O,
+        staticConstructor: #core.flan.ast.Function@1 {
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.VarSet@1 {
+                expr: #core.flan.ast.Class@1 {
+                  instanceConstructor: #core.flan.ast.Function@1 {
+                    expr: #core.flan.ast.Block@1 {
+                      statements: [
+                        #core.flan.ast.SuperConstruct@1 {
+                          args: #core.flan.ast.VarRef@1 {
+                            name: @"new args"
+                          },
+                          keywords: #core.flan.ast.VarRef@1 {
+                            name: @"new keywords"
+                          }
+                        }
+                      ]
+                    },
+                    args: [
+                      #core.flan.ast.Arg@1 {
+                        kind: @rest,
+                        name: @"new args"
+                      },
+                      #core.flan.ast.Arg@1 {
+                        kind: @keywordRest,
+                        name: @"new keywords"
+                      }
+                    ]
+                  },
+                  name: @S,
+                  staticConstructor: #core.flan.ast.Function@1 {
+                    expr: #core.flan.ast.Block@1 {
+                      statements: []
+                    },
+                    args: []
+                  },
+                  staticMethods: [
+                    #core.flan.ast.Function@1 {
+                      expr: #core.flan.ast.Literal@1 {
+                        value: """
+                          hello
+                          """
+                      },
+                      name: @hi,
+                      args: []
+                    }
+                  ],
+                  superclass: #core.flan.ast.VarRef@1 {
+                    name: @Object
+                  }
+                },
+                name: @S
+              }
+            ]
+          },
+          args: []
+        },
+        staticMethods: [
+          #core.flan.ast.Function@1 {
+            expr: #core.flan.ast.Call@1 {
+              target: #core.flan.ast.VarRef@1 {
+                name: @S
+              },
+              message: #core.flan.ast.Message@1 { name: @hi, args: [] }
+            },
+            name: @get,
+            args: []
+          }
+        ],
+        staticVars: [
+          #core.flan.ast.ClassVar@1 {
+            memberClass: true,
+            name: @S
+          }
+        ],
+        superclass: #core.flan.ast.VarRef@1 {
+          name: @Object
+        }
+      }
+    ],
+    statements: [
+      #core.flan.ast.Call@1 {
+        target: #core.flan.ast.VarRef@1 {
+          name: @stdout
+        },
+        message: #core.flan.ast.Message@1 {
+          name: @printStr,
+          args: [
+          #core.flan.ast.Call@1 {
+            target: #core.flan.ast.VarRef@1 {
+              name: @O
+            },
+            message: #core.flan.ast.Message@1 { name: @get, args: [] }
+          }
+        ]
+        }
+      }
+    ]
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Object,
+          name: @Object
+        }
+      ],
+      source: "core:base"
+    },
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @stdout,
+          name: @stdout
+        }
+      ],
+      source: "cap:"
+    }
+  ]
+}

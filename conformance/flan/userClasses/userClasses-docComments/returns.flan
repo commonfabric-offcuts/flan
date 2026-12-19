@@ -1,0 +1,10 @@
+class P {
+  const x = 1
+
+  ---
+  Makes one.
+
+  * returns: Nothing: a constructor gives no value.
+  ---
+  constructor() {}
+}

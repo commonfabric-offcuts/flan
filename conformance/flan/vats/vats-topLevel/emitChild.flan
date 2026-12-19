@@ -1,0 +1,5 @@
+it
+#ident("emit result")(100)
+stdout.printStr("written directly\n")
+[1, 2].forEach(fn (-, x) { #ident("emit result")(x) })
+it * 2

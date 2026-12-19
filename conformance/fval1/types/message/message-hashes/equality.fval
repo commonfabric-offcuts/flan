@@ -1,0 +1,4 @@
+#.m(1, a: 2, b: 3)
+#.m(1, b: 3, a: 2)
+#Message@1 { args: [1], keywords: { a: 2, b: 3 }, name: "m" }
+{ args: [1], keywords: { a: 2, b: 3 }, name: "m" }

@@ -13,19 +13,6 @@
 # same.
 #
 
-types.flan:
-[1 == 1, intrinsics."infix =="(1, 1), 1 != 1, intrinsics."infix !="(1, 1)]
-[1 == 2, intrinsics."infix =="(1, 2), 1 != 2, intrinsics."infix !="(1, 2)]
-[1.5 == 1.5, intrinsics."infix =="(1.5, 1.5), 1.5 != 2.5, intrinsics."infix !="(1.5, 2.5)]
-["a" == "a", intrinsics."infix =="("a", "a"), "a" != "b", intrinsics."infix !="("a", "b")]
-[@a == @a, intrinsics."infix =="(@a, @a), @a != @b, intrinsics."infix !="(@a, @b)]
-[null == null, intrinsics."infix =="(null, null), undefined != undefined, intrinsics."infix !="(undefined, undefined)]
-[true == true, intrinsics."infix =="(true, true), true != false, intrinsics."infix !="(true, false)]
-[#0x[01 02] == #0x[01 02], intrinsics."infix =="(#0x[01 02], #0x[01 02]), #0x[01] != #0x[02], intrinsics."infix !="(#0x[01], #0x[02])]
-[#0x[h: 01] == #0x[h: 01], intrinsics."infix =="(#0x[h: 01], #0x[h: 01]), #0x[h: 01] != #0x[h: 02], intrinsics."infix !="(#0x[h: 01], #0x[h: 02])]
-[#quant[m: 1] == #quant[m: 1], intrinsics."infix =="(#quant[m: 1], #quant[m: 1]), #quant[m: 1.0] != #quant[m: 2.0], intrinsics."infix !="(#quant[m: 1.0], #quant[m: 2.0])]
---
-
 $ fvi --no-read --write-format=compact --load-from=types.flan
 [true,true,false,false]
 [false,false,true,true]
@@ -44,16 +31,6 @@ $ fvi --no-read --write-format=compact --load-from=types.flan
 # inter-type operators beside them.
 #
 
-floats.flan:
-[nan == nan, nan != nan, nan :==: nan, nan :!=: nan]
-[-0.0 == 0.0, -0.0 != 0.0, -0.0 :==: 0.0, -0.0 :!=: 0.0]
-[nan == 1.0, nan != 1.0, infinity == infinity, -infinity != infinity]
-[#quant[m: nan] == #quant[m: nan], #quant[m: nan] != #quant[m: nan], #quant[m: nan] :==: #quant[m: nan]]
-[#quant[m: -0.0] == #quant[m: 0.0], #quant[m: -0.0] != #quant[m: 0.0], #quant[m: -0.0] :==: #quant[m: 0.0]]
-const n = nan
-[n == n, n != n]
---
-
 $ fvi --no-read --write-format=compact --load-from=floats.flan
 [false,true,true,false]
 [true,false,false,true]
@@ -71,12 +48,6 @@ $ fvi --read-value='[1, "a"]' --write-format=compact 'it[0] == 1; it[1] != "a"; 
 true
 false
 true
---
-
-identity.flan:
-const mine = intrinsics.iota()
-[mine == mine, mine == intrinsics.iota(), mine != intrinsics.iota(), stdin == stdin]
-[stdout == stdout, stdout != stderr, stdout.iota == stdout.iota]
 --
 
 $ fvi --no-read --write-format=compact --load-from=identity.flan
@@ -135,17 +106,6 @@ false
 # `const` declaration's value, whose `=` is not part of the operator.
 #
 
-places.flan:
-[1 == 1, 1 != 1]
-{ a: 1 == 1, b: 1 != 1 }
-#T@1(1 == 1)
-const a = 1 == 1
-const b =1!=1
-[a, b]
-[4, 5][[1 == 1].length]
-intrinsics."infix =="(1 == 1, true)
---
-
 $ fvi --no-read --write-format=compact --load-from=places.flan
 [true,false]
 {a:true,b:false}
@@ -159,14 +119,6 @@ true
 # A line break inside a delimiter is whitespace; outside one it ends the
 # statement, so the operator and both operands are on one line there.
 #
-
-lines.flan:
-[1
-  ==
-  1]
-(1
-  != 1)
---
 
 $ fvi --no-read --write-format=compact --load-from=lines.flan
 [true]
@@ -190,13 +142,6 @@ true
 # name such as `op ==`, nor one of `intrinsics` (in a scope inside the
 # program's, since at its top `intrinsics` is the universal prelude's).
 #
-
-shadow.flan:
-1 == 2
-unused const #ident("op ==") = 5
-(fn (unused intrinsics) => 1 == 2)(6)
-(fn (unused intrinsics) => 1 != 2)(6)
---
 
 $ fvi --no-read --write-format=compact --load-from=shadow.flan
 false

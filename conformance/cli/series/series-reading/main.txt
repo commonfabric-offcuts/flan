@@ -2,29 +2,7 @@
 # The default, `multi`: a series of values, each written as it is read.
 #
 
-many.fval:
-true
-false
-[10, 20]
-[30]
---
-
-#
-# Two adjacent values with no whitespace between, and comments between values.
-#
-adjacent.fval:
-[1][2] // one
-/* two */ 3
---
-
 empty.fval:
---
-
-#
-# A value, then text that is not a value.
-#
-leftover.fval:
-1 ]
 --
 
 #
@@ -34,14 +12,6 @@ blank.fvj1:
   
 -- no-newline
 
-two.fval:
-1 2
---
-
-series.fvj1:
-fvj1:1 fvj1:[2]
---
-
 $ fvi --write-format=compact < many.fval
 true
 false
@@ -49,6 +19,9 @@ false
 [30]
 --
 
+#
+# Two adjacent values with no whitespace between, and comments between values.
+#
 $ fvi --write-format=compact < adjacent.fval
 [1]
 [2]

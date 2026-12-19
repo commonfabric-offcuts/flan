@@ -7,34 +7,12 @@
 # universal getter `.objectReady` says whether a value is ready.
 #
 
-escaped.flan:
-let ?seen
-class A {
-  const x
-  constructor(x) { seen = this }
-  public get() :: Int => x
-}
-const a = new A(5)
-[seen == a, seen.get(), a.objectReady, (1).objectReady]
---
-
 $ fvi --no-read --load-from=escaped.flan --write-format=compact
 [true,5,true,true]
 --
 
 # A call of a method of the object before it is ready ends the run: the
 # `catch` does not catch it, and the `finally` does not run.
-
-early.flan:
-class A {
-  constructor() { this.m() }
-  public m() :: Int => 1
-}
-unused const r = try { => new A() } catch { => @caught } finally {
-  stdout.printStr("finally\n")
-}
-stdout.printStr("after\n")
---
 
 $ flan early.flan
 --
@@ -46,18 +24,6 @@ exit 1
 # So a superclass's constructor which calls a method a subclass replaces
 # ends the run, rather than running the subclass's method before the
 # subclass's state is assigned.
-
-overridden.flan:
-class A {
-  constructor() { this.label() }
-  public label() :: Symbol => @a
-}
-class B extends A {
-  const own = @b
-  public label() => own
-}
-new B()
---
 
 $ fvi --no-read --load-from=overridden.flan --write-format=compact
 --
@@ -77,23 +43,6 @@ exit 1
 # construction failed never is: a reference to it may still be compared,
 # stored, and asked its class and its readiness.
 
-failed.flan:
-let ?kept
-let during = null
-class A {
-  constructor() {
-    during = this.objectReady
-    kept = this
-    throw #my.Failed@1(1)
-  }
-  public m() :: Int => 1
-}
-const r = try { => new A() } catch { => @failed }
-const k = kept
-[r, during, k.objectReady, k == k, k :==: k, k <=> k, k.class.name,
-  k instanceof A, k.class.name, [k][0] == k]
---
-
 $ fvi --no-read --load-from=failed.flan --write-format=compact
 [@failed,false,false,true,true,@"==",@A,true,@A,true]
 --
@@ -107,18 +56,6 @@ exit 1
 
 # A constructor may use a helper function or a member class (whose code
 # reads the instance variables) once every instance variable is assigned.
-
-members.flan:
-class O {
-  const n
-  class Twice { public of(v) :: Int => v * 2 }
-  let doubled = 0
-  constructor(n) { doubled = new Twice().of(n) + h() }
-  fn h() :: Int => n
-  public get() :: Int => doubled
-}
-new O(4).get()
---
 
 $ fvi --no-read --load-from=members.flan --write-format=compact
 12

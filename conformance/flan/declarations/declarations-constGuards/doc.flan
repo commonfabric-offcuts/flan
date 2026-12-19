@@ -1,0 +1,5 @@
+---
+Doc comment on typed const.
+---
+const x :: Int = 9
+x

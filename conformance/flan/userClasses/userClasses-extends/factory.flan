@@ -1,0 +1,18 @@
+class A {
+  const tag = @a
+
+  static public made() {
+    const a = new (this)()
+    return a.label()
+  }
+
+  public label() :: Symbol => tag
+}
+
+class B extends A {
+  const own = @own
+
+  public label() :: Array => [super.label(), own]
+}
+
+[A.made(), B.made()]

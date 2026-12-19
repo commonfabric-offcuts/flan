@@ -1,0 +1,32 @@
+class Counter {
+  let count :: Int = 0
+  let ?label :: String
+
+  public bump(n) :: Int {
+    count += n
+    return count
+  }
+
+  public setCount(v) :: void { count = v }
+  public setLabel(v) :: void { label = ?v }
+  public clearLabel() :: void { label = ?void }
+  public viaHelper(v) :: void { writeCount(v) }
+  public setter() :: Function => fn (v) { count = v }
+  public state() :: Array => [count, ?label]
+
+  fn writeCount(v) :: void { count = v }
+}
+
+const c = new Counter()
+const set = c.setter()
+const b1 = c.bump(2)
+c.setLabel("ok")
+const mid = c.state()
+const e1 = try { => c.setCount("no") } catch (e) { => e.problem.tag }
+const e2 = try { => c.viaHelper("no") } catch (e) { => e.problem.tag }
+const e3 = try { => set("no") } catch (e) { => e.problem.tag }
+const e4 = try { => c.setLabel(7) } catch (e) { => e.problem.tag }
+const kept = c.state()
+c.clearLabel()
+set(9)
+[b1, mid, e1, e2, e3, e4, kept, c.state()]

@@ -1,0 +1,18 @@
+class Stack {
+  let items = []
+
+  public push(x) :: void {
+    store([...items, x])
+  }
+
+  public all() :: Array => items
+
+  fn store(xs) :: void {
+    items = xs
+  }
+}
+
+const s = new Stack()
+s.push(@a)
+s.push(@b)
+s.all()

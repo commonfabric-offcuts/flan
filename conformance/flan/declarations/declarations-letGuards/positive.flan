@@ -1,0 +1,18 @@
+class PositiveGuard {
+  public assertAccepts(x) :: void {
+    Int.assertAccepts(x)
+    if (x <= 0) {
+      throw #my.NotPositive@1 { got: x }
+    }
+  }
+}
+const Positive = new PositiveGuard()
+let n :: Positive = 5
+n += 3
+const err = try {
+  n -= 10
+  => @ok
+} catch (e) {
+  => [e.problem.tag, e.problem.payload[@got]]
+}
+[n, err]

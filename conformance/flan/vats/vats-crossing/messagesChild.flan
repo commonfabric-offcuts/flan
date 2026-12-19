@@ -1,0 +1,4 @@
+fn main() :: Function => fn (m) => [
+  m, m.args[0].class.name, m.keywords[@k].class.name,
+  m.args[1] :<: intrinsics.iota()
+]

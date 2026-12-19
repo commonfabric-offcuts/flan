@@ -1,0 +1,38 @@
+import { messageOf } from core:errors
+
+fn caught(thunk) :: Array {
+  try {
+    return thunk()
+  } catch (e) {
+    return [e.problem, messageOf(e)]
+  }
+}
+
+fn one(a) {
+  return a
+}
+
+fn atLeast(a, unused ...r) {
+  return a
+}
+
+fn opts(a, unused ?b, unused ?c) {
+  return a
+}
+
+fn kw(k: x) {
+  return x
+}
+
+fn rest(...a) {
+  return a
+}
+
+caught(fn () => one())
+caught(fn () => (fn (a) => a)())
+caught(fn () => atLeast())
+caught(fn () => opts(1, 2, 3, 4))
+caught(fn () => one(1, k: 1))
+caught(fn () => kw())
+caught(fn () => rest(...[1, hole]))
+caught(fn () { const b = block k { => #ident("break k") }; return b.break() })

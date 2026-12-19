@@ -4,22 +4,6 @@
 # `int`.
 #
 
-values.fval:
-[true, 5, { n: -1 }]
---
-
-lines.flan:
-!(
-  true)
-[!
-  true, ~
-  5]
-true
-!false
-! /* a comment with
-  a line break */ true
---
-
 #
 # Each operator over values of its type.
 #

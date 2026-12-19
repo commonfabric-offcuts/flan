@@ -5,12 +5,6 @@
 # holds, the vats it made included.
 #
 
-running.flan:
-const v = vats.make(dataFormats.flanCode.parse("fn main() => fn (x) => x"))
-const f = v.init()
-=> [v.ended, v.endReason ?? @none, f(5)]
---
-
 $ flan --eval "$(cat running.flan)"
 [
   false,
@@ -21,17 +15,6 @@ $ flan --eval "$(cat running.flan)"
 
 # `end()` ends the vat; a second `end()` does nothing; later calls raise
 # `VatEnded`, whose cause is the `EndedByController` problem.
-
-end.flan:
-const v = vats.make(dataFormats.flanCode.parse("fn main() => fn (x) => x"))
-const f = v.init()
-v.end()
-v.end()
-const call = try { => f(1) } catch (e) {
-  => [errors.messageOf(e), e.cause.problem]
-}
-=> [v.ended, v.endReason, call]
---
 
 $ flan --eval "$(cat end.flan)"
 [
@@ -46,21 +29,6 @@ $ flan --eval "$(cat end.flan)"
 
 # An `endReason` from each other way a vat ends: its `exit`, an error which
 # ends the run, and a failure of the engine. `end()` afterward keeps it.
-
-reasons.flan:
-fn make(text) => vats.make(dataFormats.flanCode.parse(text))
-const exits  = make("fn main() => fn (s) => intrinsics.exit.break(s)")
-const limit  = make("fn main() => fn () => 1 << 600000")
-const engine = make("fn main() => fn () => (fn f(n) => f(n + 1))(0)")
-const toExit   = exits.init()
-const toLimit  = limit.init()
-const toEngine = engine.init()
-try { toExit(3) } catch { }
-try { toLimit() } catch { }
-try { toEngine() } catch { }
-exits.end()
-=> [exits.endReason, limit.endReason, engine.endReason]
---
 
 $ flan --eval "$(cat reasons.flan)"
 [
@@ -77,13 +45,6 @@ $ flan --eval "$(cat reasons.flan)"
 --
 
 # The end reason is data, so it may cross into another vat.
-
-crossing.flan:
-const v = vats.make(dataFormats.flanCode.parse("fn main() => 1"))
-v.init()
-v.end()
-=> vats.make(dataFormats.flanCode.parse("=> x")).init({ x: v.endReason })
---
 
 $ flan --eval "$(cat crossing.flan)"
 #core.problem.EndedByController@1 {}

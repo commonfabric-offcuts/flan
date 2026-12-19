@@ -7,21 +7,6 @@
 # holding `void` left out. FVAL1 and FVJ1 write no object.
 #
 
-write.flan:
-import { debug } from core:dataFormats
-
-class Point {
-  unused const x
-  unused const y
-
-  constructor(x, y) {}
-}
-
-const p = new Point(3, 4)
-stdout.printStr(`${p.iota.sequence}\n`)
-debug.write(stdout, [p, Point], layout: @compact)
---
-
 $ flan write.flan \
   | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `[#Point(${n}),#Class(Point)]\n`'
 true

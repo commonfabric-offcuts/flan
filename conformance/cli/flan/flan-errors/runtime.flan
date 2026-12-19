@@ -1,0 +1,4 @@
+stdout.printStr("before\n")
+const xs = [1, 2]
+xs[@x]
+stdout.printStr("not reached\n")

@@ -1,0 +1,6 @@
+[1, 2].concat([3, 4], intrinsics.emptyArray(2), [5, 6])
+[1, 2].concat()
+[].concat([], [])
+[hole, 1, hole].concat([hole * 2, [2]], [hole])
+[[1]].concat([[2, [3]]])
+[hole * 4294967290].concat([hole * 4], [7]).length

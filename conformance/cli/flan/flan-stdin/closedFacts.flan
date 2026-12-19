@@ -1,0 +1,4 @@
+import { debug } from core:dataFormats
+
+stdin.close()
+debug.write(stdout, stdin.isTerminal, layout: @compact)

@@ -1,0 +1,2 @@
+const e = #ident("emit result")
+[it, intrinsics.iota().sequence, e.iota.sequence, e.iota.name ?? @unnamed]

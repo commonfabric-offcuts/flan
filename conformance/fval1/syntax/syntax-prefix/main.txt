@@ -7,10 +7,6 @@
 # A prefixed value reads as the value; output omits the prefix.
 #
 
-prefixed.fval:
-fval1: [1, 2]
---
-
 $ fvi < prefixed.fval
 [
   1,
@@ -26,12 +22,6 @@ $ fvi --write-format=compact < prefixed.fval
 # In a series, each value may carry its own prefix; whitespace and a comment
 # may separate a prefix from its value.
 #
-
-stream.fval:
-fval1:1
-fval1: /* second */ "two"
-3
---
 
 $ fvi --write-format=compact < stream.fval
 1

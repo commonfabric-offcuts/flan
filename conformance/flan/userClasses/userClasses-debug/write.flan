@@ -1,0 +1,12 @@
+import { debug } from core:dataFormats
+
+class Point {
+  unused const x
+  unused const y
+
+  constructor(x, y) {}
+}
+
+const p = new Point(3, 4)
+stdout.printStr(`${p.iota.sequence}\n`)
+debug.write(stdout, [p, Point], layout: @compact)

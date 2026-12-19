@@ -1,0 +1,13 @@
+import { debug, fval1 } from core:dataFormats
+
+const one = fval1.read(stdin)
+const same = fval1.read(stdin)
+const two = fval1.read(stdin)
+debug.write(stdout, [intrinsics."infix :==:"(one, same), intrinsics."infix :!=:"(one, same), intrinsics."infix :==:"(one, two), intrinsics."infix :!=:"(one, two), one."op :==:"(same)], layout: @compact)
+const deep = #T@1(one)
+const deepSame = #T@1(same)
+debug.write(stdout, [intrinsics."infix :==:"([deep, 1], [deepSame, 2, 3]), intrinsics."infix :==:"([1, deep], [2, deepSame]), intrinsics."infix :==:"([deep], [deepSame, 0]), intrinsics."infix :==:"({ a: deep }, { b: deepSame })], layout: @compact)
+debug.write(stdout, [intrinsics."infix :==:"(deep, deep), intrinsics."infix :!=:"(deep, deep), intrinsics."infix :==:"([deep], [deep])], layout: @compact)
+debug.write(stdout, "before", layout: @compact)
+debug.write(stdout, intrinsics."infix :==:"(deep, deepSame), layout: @compact)
+debug.write(stdout, "after", layout: @compact)

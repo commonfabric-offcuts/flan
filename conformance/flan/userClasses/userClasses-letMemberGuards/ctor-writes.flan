@@ -1,0 +1,30 @@
+class Box {
+  let x :: Int
+  let y :: Int
+  let ?z :: String
+
+  constructor(x, flag, ?z) {
+    if (flag) {
+      y = 1
+    } else {
+      y = 2
+    }
+    y += 10
+  }
+
+  public setX(v) :: void { x = v }
+  public setY(v) :: void { y = v }
+  public state() :: Array => [x, y, ?z]
+}
+
+const a = new Box(3, true)
+const b = new Box(4, false, "hi")
+a.setX(30)
+a.setY(40)
+[
+  a.state(),
+  b.state(),
+  try { => new Box("no", true) } catch (e) { => e.problem.tag },
+  try { => new Box(1, true, 9) } catch (e) { => e.problem.tag },
+  try { => b.setY("no") } catch (e) { => e.problem.tag }
+]

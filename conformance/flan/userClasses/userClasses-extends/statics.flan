@@ -1,0 +1,15 @@
+class Root {
+  static const COUNT = 2
+
+  static public make() :: Array => [this.name, COUNT]
+  static public who() :: Symbol => @base
+  static public twice() :: Array => [this.who(), this.who()]
+}
+
+class Leaf extends Root {
+  static public who() :: Array => [super.who(), @derived]
+
+  public viaClass() :: Array => class.make()
+}
+
+[Leaf.make(), Leaf.who(), Leaf.twice(), Root.twice(), new Leaf().viaClass()]

@@ -14,15 +14,6 @@
 # types' names. A result is a `boolean`.
 #
 
-four.flan:
-[intrinsics."infix :<:"(1, 2), intrinsics."infix :<=:"(1, 2), intrinsics."infix :>:"(1, 2), intrinsics."infix :>=:"(1, 2)]
-[intrinsics."infix :<:"(2, 1), intrinsics."infix :<=:"(2, 1), intrinsics."infix :>:"(2, 1), intrinsics."infix :>=:"(2, 1)]
-[intrinsics."infix :<:"(2, 2), intrinsics."infix :<=:"(2, 2), intrinsics."infix :>:"(2, 2), intrinsics."infix :>=:"(2, 2)]
-[intrinsics."infix :<:"("a", 1), intrinsics."infix :<=:"("a", 1), intrinsics."infix :>:"("a", 1), intrinsics."infix :>=:"("a", 1)]
-[intrinsics."infix :<:"(1, "a"), intrinsics."infix :<=:"(1, "a"), intrinsics."infix :>:"(1, "a"), intrinsics."infix :>=:"(1, "a")]
-intrinsics."infix :<:"(1, 2).class.name
---
-
 $ fvi --no-read --write-format=compact --load-from=four.flan
 [true,true,false,false]
 [false,false,true,true]
@@ -47,11 +38,6 @@ false
 #
 # The four agree with each other and with `infix :==:`.
 #
-
-consistent.flan:
-[intrinsics."infix :==:"(intrinsics."infix :<=:"(1, 2), intrinsics."infix :==:"(intrinsics."infix :<:"(1, 2), true)), intrinsics."infix :==:"(intrinsics."infix :>=:"(1, 2), intrinsics."infix :<:"(2, 1)), intrinsics."infix :==:"(intrinsics."infix :>:"(1, 2), intrinsics."infix :<:"(2, 1)), intrinsics."infix :==:"(intrinsics."infix :<=:"(2, 2), intrinsics."infix :==:"(2, 2))]
-[intrinsics."infix :==:"(intrinsics."infix :<:"(nan, nan), false), intrinsics."infix :<=:"(nan, nan), intrinsics."infix :>=:"(nan, nan), intrinsics."infix :==:"(nan, nan)]
---
 
 $ fvi --no-read --write-format=compact --load-from=consistent.flan
 [true,true,true,true]

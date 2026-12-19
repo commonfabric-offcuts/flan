@@ -94,11 +94,6 @@ $ fvi --no-read --write-format=compact '#base64@1(1)'
 # end of a line is incomplete there.
 #
 
-reject-3.flan:
-#base64
-[AQID]
---
-
 $ fvi --no-read --load-from=reject-3.flan
 --
 stderr:

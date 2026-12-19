@@ -1,0 +1,14 @@
+class Q {
+  const a
+  const b
+
+  constructor(v) {
+    a = v
+    const twice = v * 2
+    b = twice
+  }
+
+  public both() :: Array => [a, b]
+}
+
+new Q(4).both()

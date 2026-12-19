@@ -1,0 +1,29 @@
+---
+A file of a constant and a function.
+---
+
+import { debug } from core:dataFormats
+
+---
+How many.
+---
+const count = 2
+
+---
+The sum of two numbers.
+
+* args:
+  * a: The first.
+  * b: The second.
+  * k: A keyword.
+  * rest: The rest.
+* returns: The sum, scaled.
+---
+fn add(a, ?b, scale: k, unused ...: rest) :: Int => (a + (b ?? 0)) * k
+
+---
+A variable.
+---
+unused let ?last
+
+debug.write(stdout, [count, add(1, 2, scale: 3)])

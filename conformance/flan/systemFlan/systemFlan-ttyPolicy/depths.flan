@@ -1,0 +1,38 @@
+import { fval1 } from core:dataFormats
+const policy = ttyPolicy()
+fn show(tty, facts) :: void {
+  const decision = policy[@depthOf](tty, facts)
+
+  fval1.write(stdout, decision, layout: @compact)
+}
+// A depth given is the depth, on a terminal or off one.
+show({ color: @ansi16 }, { isTerminal: false })
+show({ color: @xterm256 }, { isTerminal: true })
+show({ color: @rgb }, { isTerminal: false })
+// `@none` is no color, whatever the facts.
+show({ color: @none }, { env: { COLORTERM: "truecolor" }, isTerminal: true })
+// `@auto` (or absent), not a terminal or treated as not one: no color.
+show({}, { env: { COLORTERM: "truecolor" }, isTerminal: false })
+show(
+  { color: @auto, notTerminal: true },
+  { env: { COLORTERM: "truecolor" }, isTerminal: true }
+)
+// `TERM` exactly `dumb`: no color. Another `TERM` is not dumb.
+show({}, { env: { COLORTERM: "truecolor", TERM: "dumb" }, isTerminal: true })
+show({}, { env: { TERM: "dumb-ish" }, isTerminal: true })
+// `NO_COLOR` set: no color; set but empty is as unset.
+show({}, { env: { NO_COLOR: "1" }, isTerminal: true })
+show({}, { env: { NO_COLOR: "" }, isTerminal: true })
+// `COLORTERM` exactly `truecolor` or `24bit`: `@rgb`, whatever `TERM` says.
+show({}, { env: { COLORTERM: "truecolor" }, isTerminal: true })
+show(
+  {},
+  { env: { COLORTERM: "24bit", TERM: "xterm-256color" }, isTerminal: true }
+)
+show({}, { env: { COLORTERM: "TRUECOLOR" }, isTerminal: true })
+// `TERM` containing `256color`: `@xterm256`.
+show({}, { env: { TERM: "xterm-256color" }, isTerminal: true })
+show({}, { env: { TERM: "screen-256color-bce" }, isTerminal: true })
+// Otherwise `@ansi16`, no environment included.
+show({}, { env: { TERM: "xterm" }, isTerminal: true })
+show({}, { isTerminal: true })

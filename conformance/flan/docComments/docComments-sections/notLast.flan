@@ -1,0 +1,6 @@
+---
+* returns: The value.
+
+More text, after the section.
+---
+fn id(a) => a

@@ -1,0 +1,14 @@
+import { messageOf } from core:errors
+import { fval1, string } from core:dataFormats
+
+fn show(thunk) :: void {
+  const result = try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }
+
+  fval1.write(stdout, result, layout: @compact)
+}
+
+show(fn () => string.read(stdin, split: @nope))
+show(fn () => string.read(stdin, split: @newlineTerminated, toEnd: true))
+show(fn () => fileSystem.openRead("no/such/file.txt"))
+stdin.close()
+show(fn () => string.read(stdin))

@@ -14,41 +14,6 @@
 # and optional `?` members with `void`.
 #
 
-instance-writes.flan:
-class Counter {
-  let count :: Int = 0
-  let ?label :: String
-
-  public bump(n) :: Int {
-    count += n
-    return count
-  }
-
-  public setCount(v) :: void { count = v }
-  public setLabel(v) :: void { label = ?v }
-  public clearLabel() :: void { label = ?void }
-  public viaHelper(v) :: void { writeCount(v) }
-  public setter() :: Function => fn (v) { count = v }
-  public state() :: Array => [count, ?label]
-
-  fn writeCount(v) :: void { count = v }
-}
-
-const c = new Counter()
-const set = c.setter()
-const b1 = c.bump(2)
-c.setLabel("ok")
-const mid = c.state()
-const e1 = try { => c.setCount("no") } catch (e) { => e.problem.tag }
-const e2 = try { => c.viaHelper("no") } catch (e) { => e.problem.tag }
-const e3 = try { => set("no") } catch (e) { => e.problem.tag }
-const e4 = try { => c.setLabel(7) } catch (e) { => e.problem.tag }
-const kept = c.state()
-c.clearLabel()
-set(9)
-[b1, mid, e1, e2, e3, e4, kept, c.state()]
---
-
 $ fvi --no-read --load-from=instance-writes.flan --write-format=compact
 [2,[2,"ok"],@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,[2,"ok"],[9]]
 --
@@ -71,39 +36,6 @@ exit 1
 # Constructor argument and constructor body (both branches of `if`, compound
 # assignment, and later writes).
 #
-
-ctor-writes.flan:
-class Box {
-  let x :: Int
-  let y :: Int
-  let ?z :: String
-
-  constructor(x, flag, ?z) {
-    if (flag) {
-      y = 1
-    } else {
-      y = 2
-    }
-    y += 10
-  }
-
-  public setX(v) :: void { x = v }
-  public setY(v) :: void { y = v }
-  public state() :: Array => [x, y, ?z]
-}
-
-const a = new Box(3, true)
-const b = new Box(4, false, "hi")
-a.setX(30)
-a.setY(40)
-[
-  a.state(),
-  b.state(),
-  try { => new Box("no", true) } catch (e) { => e.problem.tag },
-  try { => new Box(1, true, 9) } catch (e) { => e.problem.tag },
-  try { => b.setY("no") } catch (e) { => e.problem.tag }
-]
---
 
 $ fvi --no-read --load-from=ctor-writes.flan --write-format=compact
 [[30,40],[4,12,"hi"],@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]
@@ -143,42 +75,6 @@ exit 1
 # assigned via `super(a)`.
 #
 
-ctor-kinds-and-super.flan:
-class Bag {
-  let x :: Int
-  let ?y :: String
-  let xs :: Array
-  constructor(...xs, :x, :?y) {}
-  public state() :: Array => [x, ?y, xs]
-}
-
-class PostOk {
-  let x :: Int = 1
-  constructor() { super(); x = 2 }
-  public get() :: Int => x
-}
-
-class Base {
-  let x :: Int
-  constructor(x) {}
-  public get() :: Int => x
-}
-
-class Sub extends Base {
-  constructor(a) { super(a) }
-}
-
-[
-  new Bag(1, 2, x: 10).state(),
-  new Bag(x: 20, y: "hi").state(),
-  try { => new Bag(x: "no") } catch (e) { => e.problem.tag },
-  try { => new Bag(x: 1, y: 9) } catch (e) { => e.problem.tag },
-  new PostOk().get(),
-  new Sub(7).get(),
-  try { => new Sub("no") } catch (e) { => e.problem.tag }
-]
---
-
 $ fvi --no-read --load-from=ctor-kinds-and-super.flan --write-format=compact
 [[10,[1,2]],[20,"hi",[]],@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,2,7,@core.problem.NotAccepted@1]
 --
@@ -201,43 +97,6 @@ exit 1
 # Static `let`: initializer, static block, static methods, static helpers,
 # closures, and class-side reads (`class.x`).
 #
-
-static-writes.flan:
-class Store {
-  static let count :: Int = 0
-  static let ?note :: String
-  static let total :: Int
-
-  static {
-    total = 5
-    total += 5
-  }
-
-  static public bump(n) :: Int { count += n; return count }
-  static public setNote(v) :: void { note = ?v }
-  static public clearNote() :: void { note = ?void }
-  static public viaHelper(v) :: void { writeTotal(v) }
-  static public mutator() :: Function => fn (v) { count = v }
-  static public state() :: Array => [count, ?note, total]
-
-  static fn writeTotal(v) :: void { total = v }
-
-  public fromInstance() :: Array => [class.count, ?class.note, class.total]
-}
-
-const s0 = Store.state()
-const set = Store.mutator()
-unused const c1 = Store.bump(3)
-Store.setNote("go")
-Store.viaHelper(20)
-const inst = new Store().fromInstance()
-const e1 = try { => Store.setNote(1) } catch (e) { => e.problem.tag }
-const e2 = try { => Store.viaHelper("no") } catch (e) { => e.problem.tag }
-const e3 = try { => set("no") } catch (e) { => e.problem.tag }
-Store.clearNote()
-set(7)
-[s0, inst, e1, e2, e3, Store.state()]
---
 
 $ fvi --no-read --load-from=static-writes.flan --write-format=compact
 [[0,10],[3,"go",20],@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,[7,20]]
@@ -262,51 +121,6 @@ exit 1
 # before them, and compound assignment in a static method with a failing check.
 #
 
-member-classes-and-compound.flan:
-class Positive {
-  public assertAccepts(v) :: void {
-    if (!(v instanceof Int) || (v <= 0)) {
-      throw #my.NotPos@1 { got: v }
-    }
-  }
-}
-const Pos = new Positive()
-
-class Outer {
-  let n :: Int = 1
-  static let s :: Pos = 5
-
-  class Inner {
-    public write(v) :: void { n = v }
-  }
-
-  static class StaticInner {
-    public write(v) :: void { s = v }
-  }
-
-  public makeInner() => new Inner()
-  public getN() :: Int => n
-  static public makeStaticInner() :: StaticInner => new StaticInner()
-  static public addS(d) :: Int { s += d; return s }
-  static public getS() :: Int => s
-}
-
-const o = new Outer()
-const inner = o.makeInner()
-const sInner = Outer.makeStaticInner()
-inner.write(4)
-sInner.write(8)
-const added = Outer.addS(2)
-[
-  o.getN(),
-  added,
-  try { => inner.write("no") } catch (e) { => e.problem.tag },
-  try { => sInner.write(0) } catch (e) { => e.problem },
-  try { => Outer.addS(-20) } catch (e) { => e.problem },
-  Outer.getS()
-]
---
-
 $ fvi --no-read --load-from=member-classes-and-compound.flan --write-format=compact
 [4,10,@core.problem.NotAccepted@1,#my.NotPos@1{got:0},#my.NotPos@1{got:-10},10]
 --
@@ -314,52 +128,6 @@ $ fvi --no-read --load-from=member-classes-and-compound.flan --write-format=comp
 #
 # Subclasses: private instance and per-class-part static guarded `let` slots.
 #
-
-subclasses.flan:
-class K1 {}
-class K2 {}
-let which = 0
-fn pickGuard() {
-  which += 1
-  return (which == 1) ? K1 : K2
-}
-class Base {
-  static const G = pickGuard()
-  static let ?last :: G
-  let x :: Int = 1
-
-  static public setLast(v) :: void { last = v }
-  static public getLast() => ?last
-
-  public setBase(v) :: void { x = v }
-  public getBase() :: Int => x
-}
-
-class Sub extends Base {
-  let x :: String = "a"
-
-  public setSub(v) :: void { x = v }
-  public getSub() :: String => x
-}
-
-const s = new Sub()
-s.setBase(2)
-s.setSub("b")
-const k1 = new K1()
-const k2 = new K2()
-Base.setLast(k1)
-Sub.setLast(k2)
-[
-  s.getBase(),
-  s.getSub(),
-  try { => s.setBase("no") } catch (e) { => e.problem.tag },
-  try { => s.setSub(9) } catch (e) { => e.problem.tag },
-  Base.getLast() == k1,
-  Sub.getLast() == k2,
-  try { => Base.setLast(k2) } catch (e) { => e.problem.tag },
-  try { => Sub.setLast(k1) } catch (e) { => e.problem.tag }
-]
---
 
 $ fvi --no-read --load-from=subclasses.flan --write-format=compact
 [2,"b",@core.problem.NotAccepted@1,@core.problem.NotAccepted@1,true,true,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]
@@ -371,32 +139,6 @@ $ fvi --no-read --load-from=subclasses.flan --write-format=compact
 # block.
 #
 
-text-order.flan:
-let log = []
-fn note(v) { log = log.append(v); return v }
-const ?VoidT = void
-class C {
-  const a = note(1)
-  let x :: VoidT = note(2)
-  const b = note(3)
-  public all() => [a, x, b]
-}
-const t1 = try { => new C() } catch (e) { => e.problem.tag }
-const l1 = log
-log = []
-const t2 = try {
-  unused const s = (class S {
-    static const a = note(10)
-    static let x :: VoidT
-    static const b = note(20)
-    static { note(30); x = 1 }
-    static public all() => [a, x, b]
-  })
-  => @ok
-} catch (e) { => e.problem.tag }
-[t1, l1, t2, log]
---
-
 $ fvi --no-read --load-from=text-order.flan --write-format=compact
 [@core.problem.VoidUsed@1,[1],@core.problem.VoidUsed@1,[10]]
 --
@@ -404,25 +146,6 @@ $ fvi --no-read --load-from=text-order.flan --write-format=compact
 #
 # Custom guard: throws its own error unwrapped.
 #
-
-custom-guard.flan:
-class Positive {
-  public assertAccepts(v) :: void {
-    if (!(v instanceof Int) || (v <= 0)) {
-      throw #my.NotPos@1 { got: v }
-    }
-  }
-}
-const Pos = new Positive()
-class Box {
-  let n :: Pos = 1
-  public set(v) :: void { n = v }
-  public get() :: Int => n
-}
-const b = new Box()
-b.set(4)
-[b.get(), try { => b.set(-1) } catch (e) { => e.problem }]
---
 
 $ fvi --no-read --load-from=custom-guard.flan --write-format=compact
 [4,#my.NotPos@1{got:-1}]

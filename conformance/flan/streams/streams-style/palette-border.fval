@@ -1,0 +1,6 @@
+// A palette with a border.
+{
+  key:    { color: "red" },
+  string: { color: "green" },
+  border: { background: "white" }
+}

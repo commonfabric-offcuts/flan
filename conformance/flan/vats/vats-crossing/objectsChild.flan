@@ -1,0 +1,5 @@
+let ?kept
+fn main() :: Function => fn (?q) {
+  if (q?) { kept = q }
+  return [kept, kept.moved(4), kept.class.name, q? ? q == kept : @none]
+}

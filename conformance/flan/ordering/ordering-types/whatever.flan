@@ -1,0 +1,3 @@
+[intrinsics."infix :<:"(1e300, -5), intrinsics."infix :<:"(nan, -1180591620717411303424), intrinsics."infix :<:"(infinity, 0), intrinsics."infix :<:"([[[9]]], false), intrinsics."infix :<:"("zzz", @a)]
+[intrinsics."infix :>:"(1, 2.0), intrinsics."infix :<=:"(2.0, 1), intrinsics."infix :>=:"(1, 1.0), intrinsics."infix :<:"(1, 1.0), intrinsics."infix :>:"(-0.0, -1)]
+[intrinsics."infix :<:"(0, #Z@9(9)), intrinsics."infix :<:"(#0x[ff], #0x[a: 00]), intrinsics."infix :<:"(undefined, stderr), intrinsics."infix :<:"(stdout.iota, null), intrinsics."infix :<:"(null, stdout)]

@@ -1,0 +1,21 @@
+{
+  a: """
+    x
+    y
+    """,
+  b: [
+    """
+      in an array
+      """,
+    #T@1("""
+      in parentheses
+      """),
+    #T@1 [
+      """
+        deeper
+        and no newline
+        -"""
+    ]
+  ],
+  "k\n": @"s\n"
+}

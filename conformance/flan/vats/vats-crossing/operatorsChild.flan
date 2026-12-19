@@ -1,0 +1,16 @@
+class Celsius {
+  const degrees
+  constructor(degrees) {}
+  static public "op as from"(value) :: Celsius => new Celsius(value)
+  public "op +"(more) :: Celsius => new Celsius(degrees + more)
+  public "op -"() :: Celsius => new Celsius(-degrees)
+  public "op as"(unused cls) :: Int => degrees
+  public "get degrees"() :: Int => degrees
+}
+class Plain {}
+fn main() :: Record => {
+  Celsius: Celsius,
+  Plain: Plain,
+  plain: new Plain(),
+  warm: new Celsius(21)
+}

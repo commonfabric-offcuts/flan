@@ -1,0 +1,10 @@
+[
+  it[@list]
+    [0],
+  it[@list]
+  ,
+  it
+  [@list].length
+]
+{ a: it[@list]
+  .length }

@@ -2,16 +2,8 @@
 # Non-canonical `record` texts and the canonical output each produces.
 #
 
-source-1.fval:
-{ b: 1, a: 2 }
---
-
 $ fvi --write-format=compact < source-1.fval
 {a:2,b:1}
---
-
-source-2.fval:
-{ "b": 1, a: 2, 10: 3, 2: 4 }
 --
 
 $ fvi --write-format=indented < source-2.fval
@@ -23,10 +15,6 @@ $ fvi --write-format=indented < source-2.fval
 }
 --
 
-source-3.fval:
-{ }
---
-
 $ fvi --write-format=compact < source-3.fval
 {}
 --
@@ -36,17 +24,8 @@ $ fvi --write-format=compact < source-3.fval
 # not (a prefixed name with no version, a bad version) stays quoted.
 #
 
-source-4.fval:
-{ "Tag@1": 1, "a.b@1": 2, "a.b": 3, "x@0": 4, "x@1": 5 }
---
-
 $ fvi --write-format=compact < source-4.fval
 {Tag@1:1,"a.b":3,a.b@1:2,"x@0":4,x@1:5}
---
-
-source-5.fval:
-{ /* before */ a.b@1 /* after */ : 1, Tag@1
-  : 2 }
 --
 
 $ fvi --write-format=compact < source-5.fval
@@ -57,10 +36,6 @@ $ fvi --write-format=compact < source-5.fval
 # JSON keys are always quoted on the wire, and read as the strings they are;
 # FVAL1 writes the ones in the tag syntax unquoted.
 #
-
-source-6.json:
-{"x@1": 1, "com.example.Thing@2": [true], "a.b": 2, "@sym": 3}
---
 
 $ fvi --read-format=json --write-format=compact < source-6.json
 {"@sym":3.0,"a.b":2.0,com.example.Thing@2:[true],x@1:1.0}

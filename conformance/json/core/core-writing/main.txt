@@ -3,10 +3,6 @@
 # and `json` and `jsonc` writing the same text.
 #
 
-value-1.fval:
-{ a: 1.0, b: "é\n", c: [], d: {}, e: [true, null, -0.0, 1e300, 1.5e-7, 0.1] }
---
-
 $ fvi --write-format=json < value-1.fval
 {
   "a": 1,
@@ -54,10 +50,6 @@ true
 # Nesting: one element or member per line, brackets as the form lays them out.
 #
 
-nested.fval:
-[1.0, [2.0, [3.0, []]], { a: { b: { c: [] } } }]
---
-
 $ fvi --write-format=json < nested.fval
 [
   1,
@@ -82,10 +74,6 @@ $ fvi --write-format=json < nested.fval
 # Strings: the escapes JSON writes, and what it writes raw.
 #
 
-strings.fval:
-["a\"b\\c/", "\u{8, c}\n\r\t", "\u{1, 1f}", "\u{d800}", "\u{2028}é😀"]
---
-
 $ fvi --write-format=json < strings.fval
 [
   "a\"b\\c/",
@@ -99,10 +87,6 @@ $ fvi --write-format=json < strings.fval
 #
 # Keys: always quoted, in the record's order.
 #
-
-keys.fval:
-{ z: 1.0, a: 2.0, "/x": 3.0, "": 4.0, "a b": 5.0 }
---
 
 $ fvi --write-format=json < keys.fval
 {
@@ -118,11 +102,6 @@ $ fvi --write-format=json < keys.fval
 # Floats: the shortest round-trip digits, with no trailing dot; negative zero as
 # `-0`.
 #
-
-floats.fval:
-[1.0, -0.0, 0.1, 1e21, 1e+300, 5e-324, 123456789.0
-]
---
 
 $ fvi --write-format=json < floats.fval
 [

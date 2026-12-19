@@ -1,0 +1,6 @@
+#quant[epochDay: 7]
+#quant [ epochDay : 0x7 ]
+#quant[epochDay: 7.0]
+#quant[epochDay: 7.0]
+#quant[epochNsec: 7]
+#EpochDay@1(7)

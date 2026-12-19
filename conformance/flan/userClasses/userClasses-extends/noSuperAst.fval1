@@ -1,0 +1,25 @@
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @A,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        instanceConstructor: #core.flan.ast.Function@1 {
+          args: [],
+          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
+        },
+        staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } }
+      },
+      #core.flan.ast.Class@1 {
+        name: @B,
+        superclass: #core.flan.ast.VarRef@1 { name: @A },
+        instanceConstructor: #core.flan.ast.Function@1 {
+          args: [ #core.flan.ast.Arg@1 { kind: @required, name: @x } ],
+          expr: #core.flan.ast.Block@1 { statements: [] }
+        },
+        staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } }
+      }
+    ],
+    statements: []
+  }
+}

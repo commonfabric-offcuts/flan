@@ -69,42 +69,8 @@ exit 1
 # Closures made in a loop: each construction evaluates its own guards.
 #
 
-loop-closures.flan:
-let fns = []
-let i = 0
-while (i < 2) {
-  const T = (i == 0) ? Int : String
-  const f = fn (x :: T) :: T => x
-  fns = fns.append(f)
-  i += 1
-}
-[
-  fns[0](7),
-  fns[1]("ok"),
-  try { => fns[0]("no") } catch (e) { => e.problem.tag },
-  try { => fns[1](7) } catch (e) { => e.problem.tag }
-]
---
-
 $ fvi --no-read --load-from=loop-closures.flan --write-format=compact
 [7,"ok",@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]
---
-
-loop-void.flan:
-let made = 0
-let i = 0
-const tag = try {
-  while (i < 2) {
-    const ?T = if (i == 0) { => Int } else { => ?void }
-    unused const f = fn (x :: T) => x
-    made += 1
-    i += 1
-  }
-  => @ok
-} catch (e) {
-  => e.problem.tag
-}
-[made, tag]
 --
 
 $ fvi --no-read --load-from=loop-void.flan --write-format=compact
@@ -115,34 +81,6 @@ $ fvi --no-read --load-from=loop-void.flan --write-format=compact
 # Runs of definitions: mutually recursive classes, `fn f(x :: C)` before
 # `class C`, and a class naming itself (statement and expression).
 #
-
-mutual-run.flan:
-fn wrap(a :: A) :: B => a.toB()
-class A {
-  const n
-  constructor(n :: Int) {}
-  public toB() :: B => new B(this)
-  public id(other :: A) :: A => other
-  public "get n"() :: Int => n
-}
-class B {
-  const a
-  constructor(a :: A) {}
-  public get() :: Int => a.n
-}
-const Expr = (class Self {
-  public id(x :: Self) :: Self => x
-})
-const a = new A(9)
-const e = new Expr()
-[
-  wrap(a).get(),
-  a.id(a) == a,
-  e.id(e) == e,
-  try { => wrap(1) } catch (err) { => err.problem.tag },
-  try { => new B(1) } catch (err) { => err.problem.tag }
-]
---
 
 $ fvi --no-read --load-from=mutual-run.flan --write-format=compact
 [9,true,true,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]
@@ -177,26 +115,6 @@ exit 1
 #
 # Run-level guards resolve before any class's static initialization runs.
 #
-
-before-static.flan:
-let log = []
-fn note(x) { log = log.append(x); return x }
-const ?Bad = void
-const tag = try {
-  {
-    unused class A {
-      unused static const K = note(@a)
-    }
-    unused class B {
-      public m(x :: Bad) => x
-    }
-  }
-  => @ok
-} catch (e) {
-  => e.problem.tag
-}
-[tag, log]
---
 
 $ fvi --no-read --load-from=before-static.flan --write-format=compact
 [@core.problem.VoidUsed@1,[]]
@@ -233,50 +151,8 @@ exit 1
 # just before the static block); static-block-assigned ones are rejected.
 #
 
-static-member-guards.flan:
-class Base {
-  static const G = Int
-  static class Inner {}
-  static fn check(x :: G) :: G => x
-  static const V = 5
-  static { unused const r = check(V) }
-  static public make() :: Inner => new Inner()
-  static public take(x :: Inner) :: Inner => x
-  static public ok() :: Int => V
-}
-class Sub extends Base {}
-const bi = Base.make()
-const si = Sub.make()
-[
-  Base.ok(),
-  Base.take(bi) == bi,
-  Sub.take(si) == si,
-  try { => Base.take(si) } catch (e) { => e.problem.tag },
-  try { => Sub.take(bi) } catch (e) { => e.problem.tag }
-]
---
-
 $ fvi --no-read --load-from=static-member-guards.flan --write-format=compact
 [5,true,true,@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]
---
-
-static-phase-order.flan:
-let log = []
-fn note(x) :: Int { log = log.append(x); return x }
-const tag = try {
-  unused const c = (class D {
-    static const a = note(1)
-    static const ?T = void
-    static const b = note(2)
-    static public f(x :: T) => x
-    static { note(3) }
-    static public all() => [a, b]
-  })
-  => @ok
-} catch (e) {
-  => e.problem.tag
-}
-[tag, log]
 --
 
 $ fvi --no-read --load-from=static-phase-order.flan --write-format=compact
@@ -301,30 +177,6 @@ exit 1
 # Calling a run's class constructor or method early from a sibling's `extends`,
 # and calling a function leaked before Pass 2 throws.
 #
-
-early-class-and-leak.flan:
-class K {}
-const k = new K()
-fn pick(unused x) => Object
-{
-  class A {
-    constructor(unused x :: K) {}
-    public m(x) :: K => x
-  }
-  unused class B extends pick(new A(k).m(k)) {}
-}
-let g = null
-fn leak(h) { g = h; return Object }
-const ?T = void
-const r = try {
-  {
-    fn f(x :: T) => x
-    unused class A extends leak(f) {}
-  }
-  => @ok
-} catch (e) { => e.problem.tag }
-[r, try { => g(1) } catch (e) { => [e.problem.tag] }]
---
 
 $ fvi --no-read --load-from=early-class-and-leak.flan --write-format=compact
 [@core.problem.VoidUsed@1,[@core.problem.VoidUsed@1]]

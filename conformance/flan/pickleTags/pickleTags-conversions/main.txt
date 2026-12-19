@@ -8,10 +8,6 @@
 # forms of the text are what the cases show.
 #
 
-source-1.flan:
-[ #a.b.c@2(1), #x.Y@3(2), #"a.b@1"(8), #"Widget@1"(9) ]
---
-
 $ fvi --no-read --write-format=compact --load-from=source-1.flan
 [#a.b.c@2(1),#x.Y@3(2),#a.b@1(8),#Widget@1(9)]
 --
@@ -41,10 +37,6 @@ exit 1
 # `debug` form writes the tag unquoted where Flan reads it unquoted, a type tag
 # or one with a prefix.
 #
-source-2.flan:
-[ #"Foo"(1), #"Foo" [1], #"Foo" { a: 1 }, #"a.b"(1), #""(1), #"" [1], #"" {},
-  #"Foo@1"(1), #"Foo@1" [1], #"Foo@1" { a: 1 } ]
---
 
 $ fvi --no-read --write-format=debug:compact --load-from=source-2.flan
 [#"Foo"(1),#"Foo"[1],#"Foo"{a:1},#a.b(1),#""(1),#""[1],#""{},#Foo@1(1),#Foo@1[1],#Foo@1{a:1}]
@@ -61,9 +53,6 @@ exit 1
 # An unquoted type tag, with each payload form, is read alike in a program and
 # as FVAL1 input.
 #
-source-3.flan:
-[ #Foo@1(1), #a.Foo@1 [1], #Foo@1 { a: 1 } ]
---
 
 $ fvi --no-read --write-format=compact --load-from=source-3.flan
 [#Foo@1(1),#a.Foo@1[1],#Foo@1{a:1}]
@@ -78,9 +67,6 @@ $ fvi --write-format=compact < source-3.flan
 # pickle tag in a program, outside the type tag syntax. As FVAL1 input, it is
 # a syntax error.
 #
-source-4.flan:
-[ #a.b(1), #a.b.c [1], #core.DataFormat { a: 1 } ]
---
 
 $ fvi --no-read --write-format=debug:compact --load-from=source-4.flan
 [#a.b(1),#a.b.c[1],#core.DataFormat{a:1}]

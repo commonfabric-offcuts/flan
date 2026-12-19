@@ -1,0 +1,2 @@
+fn twice(x) => x * 2
+=> child(read("forwarderChild.flan"), { f: twice })

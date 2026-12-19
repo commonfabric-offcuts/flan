@@ -1,0 +1,4 @@
+fn main() :: Function => fn (thing) {
+  throw new Error(#my.Oops@1(1),
+    stack: [{ name: @f, span: { path: "p", start: 3 } }, { span: {}, :thing }])
+}

@@ -6,22 +6,6 @@
 # written. The string is a literal and never an expression.
 #
 
-array.fval:
-[10, 20]
---
-
-record.fval:
-{ a: [1, 2], b: "two" }
---
-
-series.fval:
-[1] [2, 3]
---
-
-ident.fval:
-#ident("it")
---
-
 #
 # The same variable as the identifier names.
 #
@@ -87,13 +71,6 @@ $ fvi --write-format=compact '#ident ( "it" ); #ident(/* which */ "it" /* that *
 # The string is a string literal in either form, and its content is the
 # name: an escape is the character it stands for.
 #
-
-spellings.flan:
-#ident("\u{69}t")
-#ident("""
-  it
-  -""")
---
 
 $ fvi --write-format=compact --load-from=spellings.flan < array.fval
 [10,20]
@@ -281,11 +258,6 @@ stderr:
 program:1:7: Unexpected token `[`; expected `(`.
 --
 exit 2
-
-noParenthesis.flan:
-#ident
-("it")
---
 
 $ fvi --load-from=noParenthesis.flan < array.fval
 --

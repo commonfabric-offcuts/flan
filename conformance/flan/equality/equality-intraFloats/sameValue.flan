@@ -1,0 +1,5 @@
+const n = nan
+const z = -0.0
+[intrinsics."infix :==:"(n, n), intrinsics."infix =="(n, n), intrinsics."infix :!=:"(n, n), intrinsics."infix !="(n, n)]
+[intrinsics."infix :==:"(z, z), intrinsics."infix =="(z, z), intrinsics."infix :!=:"(z, z), intrinsics."infix !="(z, z)]
+[n."op :==:"(n), n."op =="(n)]

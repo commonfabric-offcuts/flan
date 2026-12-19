@@ -7,16 +7,6 @@
 # needs no escaping.
 #
 
-basic.flan:
-const x = 5
-const t = ```$$
-  ${x} costs $5, and $$ is two dollars.
-  The hole: $${x}; with a dollar before it: $$${x}; with two: $$$${x}.
-  A directive: $$quote{"q"}; and a lone ${x}.
-  ```
-t
---
-
 $ fvi --no-read --write-format=compact --load-from=basic.flan
 "${x} costs $5, and $$ is two dollars.\nThe hole: 5; with a dollar before it: $5; with two: $$5.\nA directive: \"q\"; and a lone ${x}.\n"
 --
@@ -26,14 +16,6 @@ $ fvi --no-read --write-format=compact --load-from=basic.flan
 # default) is its own.
 #
 
-longer.flan:
-const x = 1
-const t = ````$$$
-  $${x} $$$${x} $$$${`[${x}] $${x}`}
-  -````
-t
---
-
 $ fvi --no-read --write-format=compact --load-from=longer.flan
 "$${x} $1 $[1] ${x}"
 --
@@ -41,13 +23,6 @@ $ fvi --no-read --write-format=compact --load-from=longer.flan
 #
 # A run of `$` with no hole after it is literal, whole.
 #
-
-runs.flan:
-const t = ```$$
-  $$$$ $$$x $$ x$$
-  -```
-t
---
 
 $ fvi --no-read --write-format=compact --load-from=runs.flan
 "$$$$ $$$x $$ x$$"
@@ -57,13 +32,6 @@ $ fvi --no-read --write-format=compact --load-from=runs.flan
 # A hole's keyword arguments, and an optional value, are as with the default
 # marker.
 #
-
-keywords.flan:
-const t = ```$$
-  [$${7, minWidth: 3}] [$${?void}]
-  -```
-t
---
 
 $ fvi --no-read --write-format=compact --load-from=keywords.flan
 "[7  ] []"
@@ -75,24 +43,12 @@ $ fvi --no-read --write-format=compact --load-from=keywords.flan
 # marker: its `$$` is a literal `$`.
 #
 
-one.flan:
-const t = ```$
-  x
-  ```
---
-
 $ fvi --no-read --load-from=one.flan
 --
 stderr:
 one.flan:1:14: A declared hole marker must be two or more `$`.
 --
 exit 2
-
-junk.flan:
-const t = ```$$ x
-  x
-  ```
---
 
 $ fvi --no-read --load-from=junk.flan
 --

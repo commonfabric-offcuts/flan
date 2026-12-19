@@ -1,0 +1,3 @@
+stdout.printStr("before\n")
+child("x.break(7)", { x: intrinsics.exit })
+stdout.printStr("never\n")

@@ -1,0 +1,7 @@
+class Point {}
+fn main() :: Record => {
+  Point: Point,
+  point: new Point(),
+  make: fn () => new Point(),
+  check: fn (x) => x instanceof Point
+}

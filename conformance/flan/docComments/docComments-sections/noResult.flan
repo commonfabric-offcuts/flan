@@ -1,0 +1,4 @@
+---
+* returns: Nothing at all.
+---
+fn noted(unused a) {}

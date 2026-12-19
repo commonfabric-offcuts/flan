@@ -1,0 +1,24 @@
+[
+  """
+    "one" and ""two"" within a line, """three""" too
+    ""two begin this one
+    """,
+  """"
+    """three begin this one
+    """",
+  """""
+    x
+      """"four, after spaces
+    """"",
+  """"
+    -"""a dash and three begin this one
+    """",
+  """""
+    x
+      -""""a dash and four, after spaces, and no newline
+    -""""",
+  """
+    -""a dash and two
+    - """a dash, a space, and three
+    -"""
+]

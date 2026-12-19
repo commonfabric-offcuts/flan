@@ -5,15 +5,6 @@
 # program, before its other statements, each ended as a statement is.
 #
 
-lines.flan:
-import {
-  Breaker,
-  Class: C
-} from core:base
-stdout.printStr("hi\n")
-=> [Breaker, C]
---
-
 #
 # No `,` follows the last name.
 #
@@ -183,11 +174,6 @@ exit 1
 # `--eval`.
 #
 
-importsOnly.flan:
-import { Breaker } from core:base
-import formats from core:dataFormats
---
-
 $ fvi --no-read 'import { Breaker } from core:base'
 --
 stderr:
@@ -289,17 +275,6 @@ $ flan --debug-ast --eval 'import { fval1: f, json: j } from core:dataFormats; =
 # bindings, `<namespace>.<name>`, which is a reference to that binding,
 # found when the program is prepared. The name alone is no value.
 #
-
-ns.flan:
-import base from core:base
-import fmts from core:dataFormats
-
-fmts.fval1.write(
-  stdout,
-  [base.Function.name, fmts.json :==: fmts.json],
-  layout: @compact
-)
---
 
 $ flan ns.flan
 [@Function,true]

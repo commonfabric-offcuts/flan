@@ -1,0 +1,13 @@
+class Config {
+  const name
+  const size = 10
+  const area = size * size
+  const ?label
+
+  constructor(name, ?label) {}
+
+  public describe() :: Array => [name, size, area, label ?? @none]
+}
+
+new Config(@a).describe()
+new Config(@b, @big).describe()

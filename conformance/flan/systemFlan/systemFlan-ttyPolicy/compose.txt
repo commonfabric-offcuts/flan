@@ -1,0 +1,12 @@
+# Prints the program of the module `flan-system/ttyPolicy.flan` and the
+# driver named by the argument, as the file's header describes.
+module=flan-system/ttyPolicy.flan
+grep '^import ' "$module"
+grep '^import ' "$1"
+echo 'fn ttyPolicy() {'
+sed '/^---$/,/^---$/d' "$module" | grep -v '^import ' | sed 's/^export //'
+names="$(grep -oE '^export (const|fn|class|final class) [A-Za-z0-9_]+' "$module" \
+  | awk '{ print ":" $NF }' | paste -sd, -)"
+echo "=> { $names }"
+echo '}'
+grep -v '^import ' "$1"

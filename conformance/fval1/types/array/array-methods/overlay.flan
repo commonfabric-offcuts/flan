@@ -1,0 +1,6 @@
+[1, hole, 3].overlay([hole, 9], [hole * 3, 4])
+[1, 2].overlay([@a], [hole, @b])
+[1, 2].overlay()
+[].overlay([1])
+[1, 2].overlay([hole * 4])
+[hole * 2].overlay([])

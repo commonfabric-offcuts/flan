@@ -1,0 +1,2 @@
+const mine = intrinsics.iota()
+[it, mine.sequence >= 0, intrinsics."infix :==:"(mine, mine), intrinsics."infix :==:"(mine, intrinsics.iota())]

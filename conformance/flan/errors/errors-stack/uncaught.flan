@@ -1,0 +1,9 @@
+fn f(i) {
+  return [1][i]
+}
+
+fn g() {
+  return f(5)
+}
+
+g()

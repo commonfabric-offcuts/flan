@@ -1,0 +1,4 @@
+{
+  s: "abc", r: { a: 1 }, a: [1], b: #0x[01], i: #Tag@1 [1],
+  j: #Tag@1 { a: 1 }, n: null, u: undefined, x: 1, f: 1.5, y: @sym
+}

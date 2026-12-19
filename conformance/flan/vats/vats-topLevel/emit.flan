@@ -1,0 +1,2 @@
+face(dataFormats.string.read(fileSystem.openRead("emitChild.flan"),
+  toEnd: true), @it).run(1)

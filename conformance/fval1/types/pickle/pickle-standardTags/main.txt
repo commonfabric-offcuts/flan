@@ -7,14 +7,6 @@
 # pickle.
 #
 
-indented-1.fval:
-#EpochNsec@1(1000)
---
-
-compact-1.fval:
-#EpochNsec@1(1000)
---
-
 $ fvi --write-format=compact < indented-1.fval
 -- < compact-1.fval
 
@@ -26,14 +18,6 @@ $ fvi < indented-1.fval
 
 $ fvi --write-format=compact < compact-1.fval
 -- < compact-1.fval
-
-indented-2.fval:
-#EpochDay@1(-16)
---
-
-compact-2.fval:
-#EpochDay@1(-16)
---
 
 $ fvi --write-format=compact < indented-2.fval
 -- < compact-2.fval
@@ -47,14 +31,6 @@ $ fvi < indented-2.fval
 $ fvi --write-format=compact < compact-2.fval
 -- < compact-2.fval
 
-indented-3.fval:
-#DurationNsec@1(1500000000)
---
-
-compact-3.fval:
-#DurationNsec@1(1500000000)
---
-
 $ fvi --write-format=compact < indented-3.fval
 -- < compact-3.fval
 
@@ -66,14 +42,6 @@ $ fvi < indented-3.fval
 
 $ fvi --write-format=compact < compact-3.fval
 -- < compact-3.fval
-
-indented-4.fval:
-#DurationDay@1(90)
---
-
-compact-4.fval:
-#DurationDay@1(90)
---
 
 $ fvi --write-format=compact < indented-4.fval
 -- < compact-4.fval
@@ -87,14 +55,6 @@ $ fvi < indented-4.fval
 $ fvi --write-format=compact < compact-4.fval
 -- < compact-4.fval
 
-indented-5.fval:
-#EpochDay@1("x")
---
-
-compact-5.fval:
-#EpochDay@1("x")
---
-
 $ fvi --write-format=compact < indented-5.fval
 -- < compact-5.fval
 
@@ -106,10 +66,6 @@ $ fvi < indented-5.fval
 
 $ fvi --write-format=compact < compact-5.fval
 -- < compact-5.fval
-
-conversion-1.fval:
-#EpochNsec@1(-0x10)
---
 
 $ fvi --write-format=compact < conversion-1.fval
 #EpochNsec@1(-16)
@@ -137,16 +93,6 @@ $ fvi --write-format=compact 'it.class.name; it.payload' < compact-5.fval
 # under these tags.)
 #
 
-hashes.fval:
-#EpochNsec@1(1_000)
-#EpochDay@1(42)
-#DurationNsec@1(42)
-#DurationDay@1(42)
-#EpochDay@1("x")
-#DurationNsec@1 [1]
-{ a: [#T@1(#EpochNsec@1(1.5))] }
---
-
 $ fvi --write-format=compact 'it.hash(@fid1)' < hashes.fval
 #base64[fid1:xgq15cl_cgDGfxO69ZSDo62jUhAi-LvJlEFq-2ClWdQ]
 #base64[fid1:lUtgDrCuZP8hYcCCc9yDCSTMH_7O6edyOGtd0pfrkwQ]
@@ -163,15 +109,6 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < hashes.fval
 # key pair or the unavailable marker.
 #
 
-labs-pickles.fval:
-#KeyPair@1 { algorithm: "Ed25519", publicKey: #0x [dead], privateKey: #0x [beef01] }
-#KeyPair@1 { algorithm: "Ed25519", publicKey: #0x [beef01], privateKey: #0x [dead] }
-#Unavailable@1 { reason: "pending" }
-#Unavailable@1 { reason: "syncing" }
-#Unavailable@1 { reason: "error", errorKind: "network" }
-#Unavailable@1 { reason: "error", errorKind: "network", message: "boom" }
---
-
 $ fvi --write-format=compact 'it.hash(@fid1)' < labs-pickles.fval
 #base64[fid1:eOuk6vo14CljIp6cQYAnvy_nE8WLvf3RP6-JDmwmsCM]
 #base64[fid1:Er5E5D24fasoTTbU4M9C3U8B9iVL4WLnu5QqP5tnLIk]
@@ -179,12 +116,6 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < labs-pickles.fval
 #base64[fid1:YdBVDdSFP19q2BQJvbHrmiioeairxfHOTWvKAfubXCw]
 #base64[fid1:BxNfTljZjyUiSBvKX14X8mWRWGtMs3MwDNvHyErykMw]
 #base64[fid1:4bJZ557ymr8slLFeJBsm5UzDf7Q0FSbHyPwvxB6YvMM]
---
-
-other-pickles.fval:
-#KeyPair@1 { algorithm: "", publicKey: "AQ" }
-#Unavailable@1 { reason: "later", x: 1 }
-#Unavailable@1("pending")
 --
 
 $ fvi --write-format=compact < other-pickles.fval

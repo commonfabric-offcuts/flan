@@ -1,0 +1,3 @@
+const parent = vats.make(dataFormats.flanCode.read(
+  fileSystem.openRead("parent.flan")))
+const call = parent.init({ :vats })

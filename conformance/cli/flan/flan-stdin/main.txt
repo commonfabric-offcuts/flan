@@ -6,22 +6,12 @@
 # The end of the input is `void`.
 #
 
-hey.txt:
-hey
---
-
 bytes.txt: values
 #0x[0001ff80]
 --
 
 empty.txt: values
 ""
---
-
-prog.flan:
-import { debug } from core:dataFormats
-
-debug.write(stdout, stdin.readAll(), layout: @compact)
 --
 
 #
@@ -99,14 +89,6 @@ $ flan prog.flan < bytes.txt
 # to only once it has seen the prompt, giving up after five seconds.
 #
 
-prompt.flan:
-import { string } from core:dataFormats
-
-stdout.printStr("Name? ")
-const name = string.read(stdin)
-stdout.printStr(`Hi, ${name}.\n`)
---
-
 $ mkfifo answer; flan prompt.flan 0<>answer \
   | (read -r -t 5 -d ' ' prompt; echo "saw: $prompt"; echo Dan 1<>answer; cat)
 saw: Name?
@@ -118,13 +100,6 @@ Hi, Dan.
 # `stdin` is closed from the start: a read of it is an error, not the end of
 # the input. Its `isTerminal` still answers, and closing it again is fine.
 #
-
-closedFacts.flan:
-import { debug } from core:dataFormats
-
-stdin.close()
-debug.write(stdout, stdin.isTerminal, layout: @compact)
---
 
 $ flan - < prog.flan
 --
@@ -167,30 +142,6 @@ exit 1
 # per call, and `void` at the end. Whitespace and comments before a value are
 # skipped, and values need no delimiting beyond what the syntax requires.
 #
-
-series.fval:
-  123
-[1, 2]{ a: 1 } // c
-"x" @y
---
-
-series.fvj1:
-fvj1:[1, "x"]
-fvj1:{"/Symbol@1":"s"}
---
-
-series.json:
-[1, "x"] {"a": null}
---
-
-series.jsonc:
-// a
-1 /* b */ 2 // c
---
-
-mixed.txt:
-42
---
 
 $ flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin), fval1.read(stdin), fval1.read(stdin), fval1.read(stdin), fval1.read(stdin) ?? @end]' < series.fval
 [
@@ -336,20 +287,6 @@ $ flan --eval 'import { string } from core:dataFormats; [string.read(stdin, spli
 # none, or a second, is a syntax error. With `@string`, the rest is one
 # string, empty if the input has ended. `false` is the same as no `toEnd`.
 #
-
-one.fval:
-// a config
-{ port: 8080 }
---
-
-one.fvj1:
-fvj1:{"/Symbol@1":"s"}
---
-
-two.txt:
-one
-two
---
 
 $ flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin, toEnd: true), fval1.read(stdin) ?? @end, stdin.readByte() ?? @end]' < one.fval
 [

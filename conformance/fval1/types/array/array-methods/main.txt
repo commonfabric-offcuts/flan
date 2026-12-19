@@ -6,10 +6,6 @@
 # Value: [1]
 #
 
-value-1.fval:
-[1]
---
-
 $ fvi --write-format=compact 'it.class.name; it.length; it.size; it[0]' \
   < value-1.fval
 @Array
@@ -55,10 +51,6 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 # Value: [ [1, 2], [3, [4, 5]] ]
 #
 
-value-2.fval:
-[ [1, 2], [3, [4, 5]] ]
---
-
 $ fvi --write-format=compact \
   'it.length; it.size; it[0].class.name; it[1][1][0]; it[1][1].length; it[1][1]' \
   < value-2.fval
@@ -73,10 +65,6 @@ $ fvi --write-format=compact \
 #
 # Value: [1, hole, hole * 2, 3, hole]
 #
-
-value-3.fval:
-[1, hole, hole * 2, 3, hole]
---
 
 $ fvi --write-format=compact \
   'it.class.name; it.length; it.size; it[0]; it[4]' < value-3.fval
@@ -111,10 +99,6 @@ $ fvi 'it[6] ?? @none' < value-3.fval
 # Value: [undefined, hole, null, [hole]]
 #
 
-value-4.fval:
-[undefined, hole, null, [hole]]
---
-
 $ fvi --write-format=compact \
   'it.length; it.size; it[0]; it[0].class.name' < value-4.fval
 4
@@ -142,10 +126,6 @@ $ fvi 'it[3][0] ?? @none' < value-4.fval
 # Value: [hole * 1, 5, hole, hole, hole * 2]
 #
 
-value-5.fval:
-[hole * 1, 5, hole, hole, hole * 2]
---
-
 $ fvi --write-format=compact 'it.length; it.size; it[1]' < value-5.fval
 6
 1
@@ -167,10 +147,6 @@ $ fvi --write-format=compact it < value-5.fval
 #
 # Value: [hole * 0x3, 1, hole * 0B10, 2, hole * 1_0, hole * +2]
 #
-
-value-6.fval:
-[hole * 0x3, 1, hole * 0B10, 2, hole * 1_0, hole * +2]
---
 
 $ fvi --write-format=compact 'it.length; it.size; it[3]; it[6]' < \
   value-6.fval
@@ -199,10 +175,6 @@ $ fvi --write-format=compact it < value-6.fval
 #
 # Value: [10, 20]
 #
-
-value-7.fval:
-[10, 20]
---
 
 #
 # Style departure: the spacing around brackets and dots varies, since accepting
@@ -241,15 +213,6 @@ exit 1
 # `flan/spreadEntries/`); one which does not convert is that error.
 #
 
-concat.flan:
-[1, 2].concat([3, 4], intrinsics.emptyArray(2), [5, 6])
-[1, 2].concat()
-[].concat([], [])
-[hole, 1, hole].concat([hole * 2, [2]], [hole])
-[[1]].concat([[2, [3]]])
-[hole * 4294967290].concat([hole * 4], [7]).length
---
-
 $ fvi --no-read --write-format=compact --load-from=concat.flan
 [1,2,3,4,hole*2,5,6]
 [1,2]
@@ -279,15 +242,6 @@ exit 1
 # arguments, the array itself.
 #
 
-append.flan:
-[1, 2].append(3, 4)
-[1, 2].append()
-[].append()
-[hole, 1].append(2, [3])
-[hole * 3].append(@x).length
-[hole * 4294967294].append(9).length
---
-
 $ fvi --no-read --write-format=compact --load-from=append.flan
 [1,2,3,4]
 [1,2]
@@ -310,18 +264,6 @@ exit 1
 # argument, an index alone, sets nothing. Where nothing changes, the array
 # itself.
 #
-
-with.flan:
-[1, 2, 3].with(1, @a, 5, @b)
-[1, 2].with(1, @x, 1, @y)
-[1, 2].with(0)
-[1, 2].with(4)
-[1, 2].with()
-[hole, 2].with(0, 1)
-[hole * 3].with(1, @m)
-[1, 2].with(0, 1)
-[hole * 4294967290].with(4294967294, 9).length
---
 
 $ fvi --no-read --write-format=compact --load-from=with.flan
 [1,@a,3,hole*2,@b]
@@ -383,14 +325,6 @@ exit 1
 # nothing changes, the array itself.
 #
 
-without.flan:
-[1, 2, 3].without(0, 4)
-[1, 2, 3].without()
-[1, hole].without(1)
-[1, 2].without(1, 1)
-[].without(2).length
---
-
 $ fvi --no-read --write-format=compact --load-from=without.flan
 [hole,2,3,hole*2]
 [1,2,3]
@@ -411,15 +345,6 @@ exit 1
 # their own indices, in order, a later one winning; an argument's holes lay
 # nothing; the result is as long as the longest array.
 #
-
-overlay.flan:
-[1, hole, 3].overlay([hole, 9], [hole * 3, 4])
-[1, 2].overlay([@a], [hole, @b])
-[1, 2].overlay()
-[].overlay([1])
-[1, 2].overlay([hole * 4])
-[hole * 2].overlay([])
---
 
 $ fvi --no-read --write-format=compact --load-from=overlay.flan
 [1,9,3,4]
@@ -443,19 +368,6 @@ exit 1
 # so that `??` gives a default, and a presence test `x?` says whether there
 # is one. A key that is not an `int` is an error.
 #
-
-array-get.flan:
-[10, 20, 30][0]
-[10, 20, 30][2]
-[10, 20, 30][3] ?? @out
-[10, 20, 30][-1] ?? @negative
-[10, hole, 30][1] ?? @hole
-[hole * 3][2] ?? @hole
-[][0] ?? @empty
-[1][100000000000000000000] ?? @huge
-[10, hole][0]?
-[10, hole][1]?
---
 
 $ fvi --no-read --write-format=compact --load-from=array-get.flan
 10

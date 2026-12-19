@@ -4,16 +4,6 @@
 # yields no result of its own.
 #
 
-series.fval:
-[1, 2]
-"xy"
-{ a: 1 }
---
-
-record.fval:
-{ a: [1, 2], b: "xy" }
---
-
 #
 # A declaration yields nothing; the name is the value in the statements
 # after it.
@@ -39,14 +29,6 @@ $ fvi --no-read --write-format=compact \
 # sees the earlier ones.
 #
 
-scope.flan:
-const first = it[@a]
-const second = first.length
-[first, second]
-const third = [second, it[@b]]
-third
---
-
 $ fvi --write-format=compact --load-from=scope.flan < record.fval
 [[1,2],2]
 [2,"xy"]
@@ -60,18 +42,6 @@ $ fvi --write-format=compact --load-from=scope.flan < record.fval
 $ fvi --no-read --write-format=compact \
   'const a = intrinsics.iota().name ?? intrinsics.iota().name ?? "none"; a'
 "none"
---
-
-multiLine.flan:
-const a = [
-  1,
-  2
-].length
-a
-const b = (
-  it[@a]
-)
-b
 --
 
 $ fvi --write-format=compact --load-from=multiLine.flan < record.fval

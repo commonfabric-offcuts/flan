@@ -1,0 +1,3 @@
+const mine = intrinsics.iota()
+[mine :==: mine, mine :==: intrinsics.iota(), stdin :==: stdin, stdin :==: stdin.iota]
+[stdout :==: stdout, stdout :!=: stderr, stdout.iota :==: stdout.iota]

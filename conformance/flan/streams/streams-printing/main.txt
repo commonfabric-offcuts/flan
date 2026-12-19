@@ -6,16 +6,6 @@
 # nothing for the call itself.
 #
 
-one.fval:
-1
---
-
-series.fval:
-1
-"two"
-[3]
---
-
 #
 # `printStr` writes a string's content as it is: no quotes, and no newline
 # but the string's own.

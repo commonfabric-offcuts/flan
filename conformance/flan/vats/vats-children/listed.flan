@@ -1,0 +1,3 @@
+const kids = parent.children
+=> [kids.length, call(@times, 4), kids[0] == parent.children[0],
+  kids[0].ended]

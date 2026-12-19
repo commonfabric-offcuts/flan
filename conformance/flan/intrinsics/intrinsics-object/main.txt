@@ -26,12 +26,6 @@ $ fvi --no-read --write-format=debug:compact 'intrinsics; intrinsics.iota'
 # and then its operator, and `pickle`.
 #
 
-methods.flan:
-[intrinsics."infix :==:"(1, 1), intrinsics."infix :!=:"(1, 1), intrinsics."infix :<=>:"("b", "a")]
-[intrinsics."infix =="(1, 1), intrinsics."infix <"(1, 2), intrinsics."infix <=>"(nan, nan) ?? @unordered]
-intrinsics.pickle(@Pair@1, [1, 2])
---
-
 $ fvi --no-read --write-format=compact --load-from=methods.flan
 [true,false,@">"]
 [true,true,@unordered]

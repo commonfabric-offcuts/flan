@@ -1,0 +1,5 @@
+[
+  #base64[my_hash: AQ],
+  #base64[_: AQ],
+  #base64[_x.y_@1: AQ]
+]

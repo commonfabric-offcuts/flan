@@ -1,0 +1,16 @@
+let log = []
+fn note(x) :: Int { log = log.append(x); return x }
+const tag = try {
+  unused const c = (class D {
+    static const a = note(1)
+    static const ?T = void
+    static const b = note(2)
+    static public f(x :: T) => x
+    static { note(3) }
+    static public all() => [a, b]
+  })
+  => @ok
+} catch (e) {
+  => e.problem.tag
+}
+[tag, log]

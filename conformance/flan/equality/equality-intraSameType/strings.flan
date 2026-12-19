@@ -1,0 +1,6 @@
+[intrinsics."infix =="("", ""), intrinsics."infix !="("", ""), intrinsics."infix =="("", ""), intrinsics."infix !="("", "")]
+[intrinsics."infix =="("a", "a"), intrinsics."infix !="("a", "a"), intrinsics."infix =="("a", "a"), intrinsics."infix !="("a", "a")]
+[intrinsics."infix =="("a", "A"), intrinsics."infix !="("a", "A"), intrinsics."infix =="("A", "a"), intrinsics."infix !="("A", "a")]
+[intrinsics."infix =="("a", "ab"), intrinsics."infix !="("a", "ab"), intrinsics."infix =="("ab", "a"), intrinsics."infix !="("ab", "a")]
+[intrinsics."infix =="("\u{e9}", "e\u{301}"), intrinsics."infix !="("\u{e9}", "e\u{301}"), intrinsics."infix =="("e\u{301}", "\u{e9}"), intrinsics."infix !="("e\u{301}", "\u{e9}")]
+[intrinsics."infix =="("\u{1f600}", "\u{1f600}"), intrinsics."infix !="("\u{1f600}", "\u{1f600}"), intrinsics."infix =="("\u{1f600}", "\u{1f600}"), intrinsics."infix !="("\u{1f600}", "\u{1f600}")]

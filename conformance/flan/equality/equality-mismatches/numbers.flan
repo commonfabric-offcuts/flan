@@ -1,0 +1,5 @@
+[intrinsics."infix :==:"(1, 1.0), intrinsics."infix :!=:"(1, 1.0), intrinsics."infix :==:"(1.0, 1), intrinsics."infix :!=:"(1.0, 1)]
+[intrinsics."infix :==:"(0, 0.0), intrinsics."infix :!=:"(0, 0.0), intrinsics."infix :==:"(0.0, 0), intrinsics."infix :!=:"(0.0, 0)]
+[intrinsics."infix :==:"(0, -0.0), intrinsics."infix :!=:"(0, -0.0), intrinsics."infix :==:"(-0.0, 0), intrinsics."infix :!=:"(-0.0, 0)]
+[intrinsics."infix :==:"(1000, 1e3), intrinsics."infix :!=:"(1000, 1e3), intrinsics."infix :==:"(1e3, 1000), intrinsics."infix :!=:"(1e3, 1000)]
+[intrinsics."infix :==:"(#quant[u: 1], #quant[u: 1.0]), intrinsics."infix :!=:"(#quant[u: 1], #quant[u: 1.0]), intrinsics."infix :==:"(#quant[u: 1.0], #quant[u: 1]), intrinsics."infix :!=:"(#quant[u: 1.0], #quant[u: 1])]

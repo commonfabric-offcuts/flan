@@ -1,0 +1,7 @@
+const n = 3
+if (n == 1) { => @one } else if (n == 2) { => @two } else if (n == 3) {
+  => @three
+} else {
+  => @other
+}
+if (n == 9) { => @nine } else if (n == 8) { => @eight }

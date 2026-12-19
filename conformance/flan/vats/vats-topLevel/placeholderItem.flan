@@ -1,0 +1,25 @@
+const emit    = #core.flan.ast.VarRef@1 { name: @"emit result" }
+const program = #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Function@1 {
+    args: [
+      #core.flan.ast.Arg@1 { kind: @required, name: @"emit result" },
+      #core.flan.ast.Arg@1 { kind: @required }
+    ],
+    resultOpt: true,
+    expr: #core.flan.ast.Block@1 {
+      statements: [
+        #core.flan.ast.Call@1 {
+          target: emit,
+          message: #core.flan.ast.Message@1 {
+            name: @"op ()",
+            args: [#core.flan.ast.Literal@1 { value: 7 }]
+          }
+        }
+      ]
+    }
+  }
+}
+const f = vats.make(program).init({ resultFile: stdout,
+  format: dataFormats.fval1, print: { layout: @compact } })
+f.run(1)
+=> try { f.run(); => @ran } catch (e) { => errors.messageOf(e) }

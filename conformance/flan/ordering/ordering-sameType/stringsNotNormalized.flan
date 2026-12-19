@@ -1,0 +1,1 @@
+[intrinsics."infix :<:"("e\u{301}", "\u{e9}"), intrinsics."infix :<:"("\u{e9}", "e\u{301}"), intrinsics."infix :<=:"("\u{e9}", "\u{e9}"), intrinsics."infix :<:"("a\u{1f600}", "a\u{ffff}"), intrinsics."infix :<:"("a\u{ffff}", "a\u{1f600}")]

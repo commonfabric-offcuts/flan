@@ -1,0 +1,7 @@
+// a comment
+{
+  color: @ansi16, // another
+  paletteOverrides: {
+    int: { bold: true, dim: null, color: "red", background: null }
+  }
+}

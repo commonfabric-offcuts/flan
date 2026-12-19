@@ -1,0 +1,10 @@
+class Outer {
+  static const K = 5
+  static class S {
+    public get() :: Int => K
+  }
+  static public make() :: S => new S()
+  public viaClass() => class.S
+}
+
+[Outer.make().get(), new Outer().viaClass() == Outer.make().class]

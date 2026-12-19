@@ -1,0 +1,5 @@
+#0x ["abc def": 00ff].tag
+#0x ["abc def": 00ff].blob
+#0x ["abc def": 00ff].blob.size
+#0x ["abc def": 00ff].blob[1]
+#0x ["abc def": 00ff]

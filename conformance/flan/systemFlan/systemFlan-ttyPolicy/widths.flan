@@ -1,0 +1,29 @@
+import { fval1 } from core:dataFormats
+const policy = ttyPolicy()
+fn show(tty, facts) :: void {
+  const decision = policy[@widthOf](tty, facts)
+
+  fval1.write(stdout, decision, layout: @compact)
+}
+// A width given is the width, on a terminal or off one.
+show({ width: 60 }, { columns: 200, isTerminal: true })
+show({ width: 60 }, { isTerminal: false })
+// No limit given is no limit, on a terminal too.
+show({ width: @none }, { columns: 80, isTerminal: true })
+// A terminal's column count, in range.
+show({}, { columns: 120, isTerminal: true })
+show({ width: @auto }, { columns: 120, isTerminal: true })
+// Clamped to 50 through 10000.
+show({}, { columns: 30, isTerminal: true })
+show({}, { columns: 50, isTerminal: true })
+show({}, { columns: 10000, isTerminal: true })
+show({}, { columns: 20000, isTerminal: true })
+// No positive column count reported: 80.
+show({}, { columns: 0, isTerminal: true })
+show({}, { columns: -5, isTerminal: true })
+show({}, { isTerminal: true })
+// Not a terminal: no limit, whatever the column count.
+show({}, { columns: 120, isTerminal: false })
+show({}, { isTerminal: false })
+// Treated as not a terminal: no limit.
+show({ notTerminal: true }, { columns: 120, isTerminal: true })

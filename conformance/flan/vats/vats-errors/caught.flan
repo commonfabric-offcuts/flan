@@ -1,0 +1,4 @@
+const f = child(
+  "let n = 0\nfn main() => fn (i) { n += 1; return [n, [10, 20][i]] }")
+const e = try { => f(@x) } catch (e) { => e }
+=> [e.problem, e.class.name, f(1)]

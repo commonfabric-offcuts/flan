@@ -1,0 +1,42 @@
+class Positive {
+  public assertAccepts(v) :: void {
+    if (!(v instanceof Int) || (v <= 0)) {
+      throw #my.NotPos@1 { got: v }
+    }
+  }
+}
+const Pos = new Positive()
+
+class Outer {
+  let n :: Int = 1
+  static let s :: Pos = 5
+
+  class Inner {
+    public write(v) :: void { n = v }
+  }
+
+  static class StaticInner {
+    public write(v) :: void { s = v }
+  }
+
+  public makeInner() => new Inner()
+  public getN() :: Int => n
+  static public makeStaticInner() :: StaticInner => new StaticInner()
+  static public addS(d) :: Int { s += d; return s }
+  static public getS() :: Int => s
+}
+
+const o = new Outer()
+const inner = o.makeInner()
+const sInner = Outer.makeStaticInner()
+inner.write(4)
+sInner.write(8)
+const added = Outer.addS(2)
+[
+  o.getN(),
+  added,
+  try { => inner.write("no") } catch (e) { => e.problem.tag },
+  try { => sInner.write(0) } catch (e) { => e.problem },
+  try { => Outer.addS(-20) } catch (e) { => e.problem },
+  Outer.getS()
+]

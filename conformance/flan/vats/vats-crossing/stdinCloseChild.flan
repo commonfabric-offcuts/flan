@@ -1,0 +1,17 @@
+import { flanCode, fval1 } from core:dataFormats
+import { messageOf } from core:errors
+
+const kid = flanCode.parse("""
+  fn main(grant :: Record) :: Function => fn () :: void {
+    grant[@stdin].close()
+  }
+  """)
+const closeInKid = vats.make(kid).init({ :stdin })
+const first = fval1.read(stdin)
+closeInKid()
+const after = try {
+  => fval1.read(stdin)
+} catch (e) {
+  => messageOf(e)
+}
+fval1.write(stdout, [first, after])

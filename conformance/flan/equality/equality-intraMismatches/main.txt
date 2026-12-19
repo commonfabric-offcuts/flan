@@ -132,15 +132,6 @@ exit 1
 # The inter-type intrinsics answer for the same pairs.
 #
 
-interType.flan:
-[intrinsics."infix :==:"("abc", @abc), intrinsics."infix :!=:"("abc", @abc)]
-[intrinsics."infix :==:"(@abc, "abc"), intrinsics."infix :!=:"(@abc, "abc")]
-[intrinsics."infix :==:"("1", 1), intrinsics."infix :!=:"("1", 1)]
-[intrinsics."infix :==:"(null, undefined), intrinsics."infix :!=:"(null, undefined)]
-[intrinsics."infix :==:"(null, false), intrinsics."infix :!=:"(null, false)]
-[intrinsics."infix :==:"(0, false), intrinsics."infix :!=:"(0, false)]
---
-
 $ fvi --no-read --write-format=compact --load-from=interType.flan
 [false,true]
 [false,true]

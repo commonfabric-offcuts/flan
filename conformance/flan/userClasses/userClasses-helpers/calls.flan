@@ -1,0 +1,12 @@
+class Even {
+  const n
+
+  constructor(n) {}
+
+  public isEven() :: Boolean => even(n)
+
+  fn even(k) :: Boolean => (k == 0) ? true : odd(k - 1)
+  fn odd(k) :: Boolean => (k == 0) ? false : even(k - 1)
+}
+
+[new Even(10).isEven(), new Even(7).isEven()]

@@ -1,0 +1,19 @@
+class Holder {
+  const held
+  constructor(held) {}
+  static public "op as from"(value) :: Holder => new Holder(value)
+  public "get held"() => held
+}
+const r = child(read("operatorsChild.flan"))
+const remote = r[@Celsius]
+const warm = r[@warm]
+=> [
+  (warm + 2).degrees,
+  (-warm).degrees,
+  warm as Int,
+  (5 as remote).degrees,
+  (warm as remote) == warm,
+  (5 as remote) instanceof remote,
+  (r[@plain] as Holder).held == r[@plain],
+  try { => 5 as r[@Plain] } catch (e) { => errors.messageOf(e) }
+]

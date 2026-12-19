@@ -1,0 +1,8 @@
+it
+[1, 2, 3].forEach(fn (-, x) {
+  #ident("emit result")(x)
+  if ((x == 2) && (it == 0)) {
+    [1][@x]
+  }
+})
+99

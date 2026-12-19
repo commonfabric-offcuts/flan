@@ -54,22 +54,6 @@ exit 1
 # end nothing, as everywhere inside a delimiter.
 #
 
-program.flan:
-[
-  ...
-  it[@list]
-  ,
-  ...it[@list]
-]
-{ ...it
-  ["rec"], b: delete }
-[...it[@list]].length
---
-
-input.fval:
-{ list: [1, hole], rec: { a: 1, b: 2 } }
---
-
 $ fvi --write-format=compact --load-from=program.flan < input.fval
 [1,hole,1,hole]
 {a:1}

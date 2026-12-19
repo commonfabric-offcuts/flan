@@ -1,0 +1,5 @@
+fn secret(x) => x
+const i = intrinsics.iota()
+const f = child(read("messagesChild.flan"))
+const r = f(#.foo(secret, i, k: secret))
+=> [r[0] == #.foo(secret, i, k: secret), r[1], r[2], r[3]]

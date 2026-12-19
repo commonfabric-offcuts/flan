@@ -1,0 +1,7 @@
+{
+  const a = [1,
+    2]
+  => a.length
+}
+{ const b = 3
+  => b }

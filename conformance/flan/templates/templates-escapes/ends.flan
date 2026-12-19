@@ -1,0 +1,4 @@
+stdout.printStr(```
+  no newline at the end \
+  ```)
+stdout.printStr("|\n")

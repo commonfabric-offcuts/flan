@@ -1,0 +1,19 @@
+fn pick(n) => (n == 0) ? Zero : One
+
+class Zero {
+  public n() :: Int => 0
+}
+
+class One {
+  public n() :: Int => 1
+}
+
+class Picked extends pick(1) {}
+class Paren extends (true ? Zero : One) {}
+class Top extends Object {
+  constructor() {
+    super()
+  }
+}
+
+[new Picked().n(), new Paren().n(), Top.superclass.name, new Top().class.name]

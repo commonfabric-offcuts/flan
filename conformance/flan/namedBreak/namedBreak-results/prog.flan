@@ -1,0 +1,6 @@
+import { debug } from core:dataFormats
+
+debug.write(stdout, (block k {
+  break k
+  5
+}) ?? @none)

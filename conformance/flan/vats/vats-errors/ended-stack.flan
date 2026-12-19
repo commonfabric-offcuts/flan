@@ -1,0 +1,6 @@
+const text = "fn grow(n) => [1, (n): 2]\nfn main() => fn go(n) => grow(n)"
+const v = vats.make(dataFormats.flanCode.parse(text, path: "grower"))
+const go = v.init()
+const e = try { => go(4294967295) } catch (e) { => e }
+=> [errors.messageOf(e.cause), e.cause.stack.map(
+  fn (-, f) => [errors.locationOf(f[@span], text), f[@name]])]

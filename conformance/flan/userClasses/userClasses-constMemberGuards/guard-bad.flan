@@ -1,0 +1,18 @@
+class PosGuard {
+  public assertAccepts(x) :: void {
+    Int.assertAccepts(x)
+    if (x <= 0) {
+      throw #core.problem.NotAccepted@1 {
+        className: x.class.name,
+        guardName: @Pos
+      }
+    }
+  }
+}
+const Pos = new PosGuard()
+class Counter {
+  const start :: Pos
+  constructor(start) {}
+  public get() => start
+}
+new Counter(-1).get()

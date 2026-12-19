@@ -1,0 +1,6 @@
+#KeyPair@1 { algorithm: "Ed25519", publicKey: #0x [dead], privateKey: #0x [beef01] }
+#KeyPair@1 { algorithm: "Ed25519", publicKey: #0x [beef01], privateKey: #0x [dead] }
+#Unavailable@1 { reason: "pending" }
+#Unavailable@1 { reason: "syncing" }
+#Unavailable@1 { reason: "error", errorKind: "network" }
+#Unavailable@1 { reason: "error", errorKind: "network", message: "boom" }

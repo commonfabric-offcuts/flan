@@ -1,0 +1,7 @@
+[intrinsics."infix :<:"(nan, nan), intrinsics."infix :<=:"(nan, nan), intrinsics."infix :>:"(nan, nan), intrinsics."infix :>=:"(nan, nan)]
+[intrinsics."infix :<:"(0.0, 0.0), intrinsics."infix :<=:"(0.0, 0.0), intrinsics."infix :>:"(0.0, 0.0), intrinsics."infix :>=:"(0.0, 0.0)]
+[intrinsics."infix :<:"(-0.0, 0.0), intrinsics."infix :<=:"(-0.0, 0.0), intrinsics."infix :>:"(-0.0, 0.0), intrinsics."infix :>=:"(-0.0, 0.0)]
+[intrinsics."infix :<:"(0.0, -0.0), intrinsics."infix :<=:"(0.0, -0.0), intrinsics."infix :>:"(0.0, -0.0), intrinsics."infix :>=:"(0.0, -0.0)]
+[intrinsics."infix :<:"(nan, infinity), intrinsics."infix :<=:"(nan, infinity), intrinsics."infix :>:"(nan, infinity), intrinsics."infix :>=:"(nan, infinity)]
+[intrinsics."infix :<:"(nan, -infinity), intrinsics."infix :<=:"(nan, -infinity), intrinsics."infix :>:"(nan, -infinity), intrinsics."infix :>=:"(nan, -infinity)]
+[intrinsics."infix :<:"(1.0, 1e0), intrinsics."infix :<=:"(1.0, 1e0), intrinsics."infix :>:"(1.0, 1e0), intrinsics."infix :>=:"(1.0, 1e0)]

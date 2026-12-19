@@ -1,0 +1,16 @@
+---
+The file.
+---
+
+---
+One.
+---
+unused const one = 1
+
+---
+The identity.
+
+* args:
+  * x: The value.
+---
+unused fn id(x) => x

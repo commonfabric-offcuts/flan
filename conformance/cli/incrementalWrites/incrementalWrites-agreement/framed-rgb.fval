@@ -1,0 +1,5 @@
+{
+  color: @rgb,
+  paletteOverrides: { rightMargin: { background: "white" }, border: {} },
+  width: 50
+}

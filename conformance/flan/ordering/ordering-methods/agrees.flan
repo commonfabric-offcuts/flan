@@ -1,0 +1,2 @@
+[intrinsics."infix :==:"((1)."op :<=>:"(1), @"=="), (1)."op :==:"(1), intrinsics."infix :==:"(nan."op :<=>:"(nan), @"=="), nan."op :==:"(nan)]
+[intrinsics."infix :==:"((-0.0)."op :<=>:"(0.0), @"=="), (-0.0)."op :==:"(0.0), intrinsics."infix :==:"([1, hole]."op :<=>:"([1, hole]), @"=="), [1, hole]."op :==:"([1, hole])]

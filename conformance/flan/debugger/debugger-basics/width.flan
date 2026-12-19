@@ -1,0 +1,2 @@
+const long = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+stdout.printStr(`${debugger.inspect(long, width: 50)}|\n`)

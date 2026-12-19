@@ -1,0 +1,9 @@
+const a = [
+  1,
+  2
+].length
+a
+const b = (
+  it[@a]
+)
+b

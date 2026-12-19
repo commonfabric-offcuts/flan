@@ -1,0 +1,5 @@
+const v = vats.make(dataFormats.flanCode.parse(
+  "fn main() => fn () => intrinsics.exit.break(4)"))
+const f = v.init()
+const m = try { => f() } catch (e) { => errors.messageOf(e) }
+=> [m, v.endReason]

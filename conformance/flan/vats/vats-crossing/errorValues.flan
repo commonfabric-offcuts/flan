@@ -1,0 +1,11 @@
+const r = child(read("errorValuesChild.flan"))
+const mine = new Error(#my.Mine@1(0))
+r[@keep](mine)
+const made = r[@make]()
+=> [
+  [r[@echo](mine) == mine, r[@kept]() == mine, r[@isError](mine)],
+  [r[@echo]([mine])[0] == mine, r[@wrap](mine).cause == mine],
+  [made instanceof Error, made.problem, made.cause.problem],
+  [r[@echo](made) == made, new Error(#my.Here@1(4), cause: made).cause == made],
+  [made == r[@make](), try { r[@raise](mine) } catch (e) { => e == mine }]
+]

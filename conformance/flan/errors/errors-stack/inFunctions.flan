@@ -1,0 +1,11 @@
+import { fval1 } from core:dataFormats
+
+fn f(i) {
+  return [1][i]
+}
+
+fn g() {
+  return f(5)
+}
+
+fval1.write(stdout, try { => g() } catch (e) { => e.stack })

@@ -1,0 +1,5 @@
+import { string } from core:dataFormats
+
+stdout.printStr("Name? ")
+const name = string.read(stdin)
+stdout.printStr(`Hi, ${name}.\n`)

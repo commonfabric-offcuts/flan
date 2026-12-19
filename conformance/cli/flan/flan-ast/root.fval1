@@ -1,0 +1,1 @@
+fval1: #core.flan.ast.VarDef@1 { name: @a, expr: #core.flan.ast.Literal@1 { value: 1 } }

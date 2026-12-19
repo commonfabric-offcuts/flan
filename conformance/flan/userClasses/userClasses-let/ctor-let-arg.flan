@@ -1,0 +1,8 @@
+class OptArg {
+  let ?x
+  let ?y
+  constructor(x, ?y) {}
+  public get() :: Array => [[?x], [?y]]
+}
+
+[new OptArg(3).get(), new OptArg(4, 5).get()]

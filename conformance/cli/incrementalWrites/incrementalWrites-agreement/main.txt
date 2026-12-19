@@ -2,84 +2,10 @@
 # `--incremental-writes=off` and `--incremental-writes=on` write the same
 # text for every value that is written: in every write format, in both
 # layouts, plain and colored, wrapped lines and their continuations
-# included. The `--tty` records which give a palette are read from file
-# sections. With `on`,
-# colored output is rendered a line at a time, and each line comes out as the
-# whole value's rendering has it.
+# included. The `--tty` records which give a palette are read from files. With
+# `on`, colored output is rendered a line at a time, and each line comes out as
+# the whole value's rendering has it.
 #
-
-values.fval:
-{ a: [1, "x"], b: #0x[0102] }
-"two\nlines"
-["abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"]
-#Thing@1 {
-  blob: #0x[000102030405060708090a0b0c0d0e0f
-    101112131415161718191a1b1c1d1e1f2021],
-  h: #base64[fid1: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gIQ],
-  s: @sym
-}
---
-
-json.json:
-{ "a": [1.5, "x"], "b": null }
-"two\nlines"
-["abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij", true]
---
-
-long.fval:
-["abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"]
---
-
-framed-none.fval:
-{
-  color: @none,
-  paletteOverrides: { rightMargin: { background: "white" }, border: {} },
-  width: 50
-}
---
-
-framed-ansi16.fval:
-{
-  color: @ansi16,
-  paletteOverrides: { rightMargin: { background: "white" }, border: {} },
-  width: 50
-}
---
-
-framed-xterm256.fval:
-{
-  color: @xterm256,
-  paletteOverrides: { rightMargin: { background: "white" }, border: {} },
-  width: 50
-}
---
-
-framed-rgb.fval:
-{
-  color: @rgb,
-  paletteOverrides: { rightMargin: { background: "white" }, border: {} },
-  width: 50
-}
---
-
-pair.fval:
-{ a: [1, "x"], b: #0x[0102] }
-"two\nlines"
---
-
-indented.fval:
-{
-  a: [
-    1,
-    "x"
-  ],
-  b: #0x[0102]
-}
-"""
-two
-lines
--"""
---
 
 $ fvi --incremental-writes=off < pair.fval
 -- < indented.fval

@@ -106,24 +106,12 @@ exit 2
 # whitespace.
 #
 
-reject-9.flan:
-#quant
-[x: 1]
---
-
 $ fvi --no-read --load-from=reject-9.flan
 --
 stderr:
 reject-9.flan:1:7: Expected `[`.
 --
 exit 2
-
-accept-1.flan:
-#quant [
-  x:
-  1
-].value
---
 
 $ fvi --no-read --load-from=accept-1.flan
 1

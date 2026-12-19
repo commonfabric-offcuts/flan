@@ -1,0 +1,14 @@
+let made = 0
+let i = 0
+const tag = try {
+  while (i < 2) {
+    const ?T = if (i == 0) { => Int } else { => ?void }
+    unused const f = fn (x :: T) => x
+    made += 1
+    i += 1
+  }
+  => @ok
+} catch (e) {
+  => e.problem.tag
+}
+[made, tag]

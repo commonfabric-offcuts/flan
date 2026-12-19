@@ -1,0 +1,3 @@
+const part = [1, { a: [2.0, "x", hole] }]
+[intrinsics."infix :==:"([part, part, part], [part, part, part]), intrinsics."infix :!=:"([part, part], [part, part, part])]
+[intrinsics."infix :==:"([part, part], [part, [1, { a: [2.0, "x", hole] }]]), intrinsics."infix :==:"([part, part], [part, [1, { a: [2, "x", hole] }]])]

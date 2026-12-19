@@ -8,13 +8,6 @@
 # does not convert.
 #
 
-values.fval:
-{
-  s: "abc", r: { a: 1 }, a: [1], b: #0x[01], i: #Tag@1 [1],
-  j: #Tag@1 { a: 1 }, n: null, u: undefined, x: 1, f: 1.5, y: @sym
-}
---
-
 $ fvi '[...it[@s]]' < values.fval
 [
   "a",
@@ -202,14 +195,6 @@ $ fvi '[[...it[@r]]]' < values.fval
 # length is checked as each spread or hole run is added.
 #
 
-half.fval:
-[hole * 2147483648]
---
-
-most.fval:
-[hole * 4294967295]
---
-
 $ fvi '[...it, ...it]' < half.fval
 --
 stderr:
@@ -237,10 +222,6 @@ stderr:
 stdin: program:1:1-19: Array too long: more than 4294967295 elements.
 --
 exit 1
-
-oneShort.fval:
-[hole * 4294967294]
---
 
 $ fvi --write-format=compact '[...it, 1]' < oneShort.fval
 [hole*4294967294,1]

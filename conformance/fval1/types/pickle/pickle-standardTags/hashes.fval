@@ -1,0 +1,7 @@
+#EpochNsec@1(1_000)
+#EpochDay@1(42)
+#DurationNsec@1(42)
+#DurationDay@1(42)
+#EpochDay@1("x")
+#DurationNsec@1 [1]
+{ a: [#T@1(#EpochNsec@1(1.5))] }

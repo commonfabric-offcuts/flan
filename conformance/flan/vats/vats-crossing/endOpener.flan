@@ -1,0 +1,4 @@
+const v = vats.make(read("openerChild.flan"))
+const out = v.init({ :fileSystem })()
+v.end()
+=> try { out.printStr("late") } catch (e) { => errors.messageOf(e) }

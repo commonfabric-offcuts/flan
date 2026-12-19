@@ -1,0 +1,6 @@
+const one = intrinsics.iota()
+const two = intrinsics.iota()
+const f1 = fn () => 1
+const f2 = fn () => 1
+[one < two, two < one, one <=> one, one <=> two, two <=> one]
+[f1 < f2, f2 > f1, stdout <=> stdout, stdin < stdout, one <=> stdout.iota]

@@ -1,0 +1,46 @@
+class Box {
+  const value
+  constructor(value) {}
+  fn bump(delta) :: Int => value + delta
+  static fn scale(n) :: Int => n * 2
+  public "get size"() :: Int => value
+  final public plus(n) :: Int => bump(n)
+  public "op +"(other :: Box) :: Box => new Box(value + other.size)
+  static public of(v) :: Box => new Box(v)
+  static final public doubled(n) :: Int => scale(n)
+  static public "op as from"(v) :: Box => new Box(v)
+}
+
+class Bad {
+  fn badH() :: Int => "no"
+  static fn badSH() :: Int => "no"
+  public m() :: Int => "no"
+  final public fm() :: Int => "no"
+  public "get size"() :: Int => "no"
+  public "op +"(unused x) :: Int => "no"
+  static public sm() :: Int => "no"
+  static final public sfm() :: Int => "no"
+  static public "op as from"(unused v) :: Int => "no"
+  public badHelper() => badH()
+  static public badStaticHelper() => badSH()
+}
+
+const a = Box.of(3)
+const b = Box.of(4)
+const bad = new Bad()
+[
+  a.size,
+  a.plus(2),
+  (a + b).size,
+  Box.doubled(5),
+  (9 as Box).size,
+  try { => bad.m() } catch (e) { => e.problem },
+  try { => bad.fm() } catch (e) { => e.problem },
+  try { => bad.size } catch (e) { => e.problem },
+  try { => bad + 1 } catch (e) { => e.problem },
+  try { => Bad.sm() } catch (e) { => e.problem },
+  try { => Bad.sfm() } catch (e) { => e.problem },
+  try { => 1 as Bad } catch (e) { => e.problem },
+  try { => bad.badHelper() } catch (e) { => e.problem },
+  try { => Bad.badStaticHelper() } catch (e) { => e.problem }
+]

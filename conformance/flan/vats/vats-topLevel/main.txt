@@ -14,29 +14,8 @@
 # written to `stdout` as compact FVAL1.
 #
 
-face.flan:
-fn face(text, ?itemName) {
-  const program = (itemName?
-    ? dataFormats.flanCode.parse(text, form: @topLevel, :itemName)
-    : dataFormats.flanCode.parse(text, form: @topLevel))
-  return vats.make(program).init({
-    format:     dataFormats.fval1,
-    print:      { layout: @compact },
-    resultFile: stdout,
-    :stdout
-  })
-}
---
-
 # Several results per run; `void` writes nothing; each run is the whole
 # program again, with its declarations its own.
-
-runs.flan:
-const f = face("it + 1; const y = it * 10; y; void; [it, y]", @it)
-f.run(5)
-f.run(7)
-=> f.run(1) ?? @void
---
 
 $ flan --eval "$(cat face.flan runs.flan)"
 6
@@ -55,19 +34,6 @@ $ flan --eval "$(cat face.flan runs.flan)"
 # such as a nested function or a loop, at once: results and what the
 # program writes itself come out in the order they are made.
 
-emitChild.flan:
-it
-#ident("emit result")(100)
-stdout.printStr("written directly\n")
-[1, 2].forEach(fn (-, x) { #ident("emit result")(x) })
-it * 2
---
-
-emit.flan:
-face(dataFormats.string.read(fileSystem.openRead("emitChild.flan"),
-  toEnd: true), @it).run(1)
---
-
 $ flan --eval "$(cat face.flan emit.flan)"
 1
 100
@@ -79,19 +45,6 @@ written directly
 
 # A program which runs against no value takes no argument to `run`, and
 # one which runs against a value takes one.
-
-noItem.flan:
-face("1; 2").run()
-face("3").run()
---
-
-extraItem.flan:
-face("1").run(9)
---
-
-missingItem.flan:
-face("it", @it).run()
---
 
 $ flan --eval "$(cat face.flan noItem.flan)"
 1
@@ -117,25 +70,6 @@ exit 1
 # staying written; the error reaches `run`'s caller, catchable, and the vat
 # lives on for the next run.
 
-errorsChild.flan:
-it
-[1, 2, 3].forEach(fn (-, x) {
-  #ident("emit result")(x)
-  if ((x == 2) && (it == 0)) {
-    [1][@x]
-  }
-})
-99
---
-
-errors.flan:
-const f = face(dataFormats.string.read(fileSystem.openRead("errorsChild.flan"),
-  toEnd: true), @it)
-const e = try { => f.run(0) } catch (e) { => e.problem }
-dataFormats.fval1.write(stdout, e, layout: @compact)
-f.run(7)
---
-
 $ flan --eval "$(cat face.flan errors.flan)"
 0
 1
@@ -150,13 +84,6 @@ $ flan --eval "$(cat face.flan errors.flan)"
 
 # `exit` in the program ends its vat, as for any vat: in the top-level
 # form, `exit` is the vat's own exit breaker, `intrinsics.exit`.
-
-exit.flan:
-const v = vats.make(dataFormats.flanCode.parse("it; exit.break(3); 5",
-  form: @topLevel, itemName: @it))
-const f = v.init({ resultFile: stdout, format: dataFormats.fval1 })
-=> [try { => f.run(1) } catch (e) { => e.problem }, v.endReason]
---
 
 $ flan --eval "$(cat exit.flan)"
 1
@@ -188,16 +115,6 @@ $ flan --eval 'vats.make(dataFormats.flanCode.parse("[\"a\", true]", form: @topL
 
 # The format may be `debugger.format`, which shows objects' state.
 
-state.flan:
-const v = vats.make(dataFormats.flanCode.parse(
-  "class P { unused const x = 3 }\nconst p = new P()\nstdout.printStr(`${p.iota.sequence}\\n`)\np",
-  form: @topLevel))
-const f = v.init(
-  { resultFile: stdout, format: debugger.format, print: { layout: @compact },
-    :stdout })
-f.run()
---
-
 $ flan --eval "$(cat state.flan)" \
   | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `#P(${n}) {x:3}\n`'
 true
@@ -211,20 +128,6 @@ true
 # declaration, beside `f`'s function statement, is what this shows.
 #
 
-defsChild.flan:
-fn f(x) => x + 1
-f(it)
-class C { public m() :: Symbol => @m }
-new C().m()
-const g = fn () => f(10)
-g()
---
-
-defs.flan:
-face(dataFormats.string.read(fileSystem.openRead("defsChild.flan"),
-  toEnd: true), @it).run(1)
---
-
 $ flan --eval "$(cat face.flan defs.flan)"
 2
 @m
@@ -234,34 +137,6 @@ $ flan --eval "$(cat face.flan defs.flan)"
 # A program (here, an AST written as data) whose item is a placeholder
 # runs against a value, as one with a name for it does, and binds it to no
 # name.
-
-placeholderItem.flan:
-const emit    = #core.flan.ast.VarRef@1 { name: @"emit result" }
-const program = #core.flan.ast.Program@1 {
-  body: #core.flan.ast.Function@1 {
-    args: [
-      #core.flan.ast.Arg@1 { kind: @required, name: @"emit result" },
-      #core.flan.ast.Arg@1 { kind: @required }
-    ],
-    resultOpt: true,
-    expr: #core.flan.ast.Block@1 {
-      statements: [
-        #core.flan.ast.Call@1 {
-          target: emit,
-          message: #core.flan.ast.Message@1 {
-            name: @"op ()",
-            args: [#core.flan.ast.Literal@1 { value: 7 }]
-          }
-        }
-      ]
-    }
-  }
-}
-const f = vats.make(program).init({ resultFile: stdout,
-  format: dataFormats.fval1, print: { layout: @compact } })
-f.run(1)
-=> try { f.run(); => @ran } catch (e) { => errors.messageOf(e) }
---
 
 $ flan --eval "$(cat placeholderItem.flan)"
 7

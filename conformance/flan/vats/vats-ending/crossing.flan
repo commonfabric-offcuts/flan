@@ -1,0 +1,4 @@
+const v = vats.make(dataFormats.flanCode.parse("fn main() => 1"))
+v.init()
+v.end()
+=> vats.make(dataFormats.flanCode.parse("=> x")).init({ x: v.endReason })

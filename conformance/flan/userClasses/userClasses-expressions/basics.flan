@@ -1,0 +1,15 @@
+const P = class {
+  const x
+
+  constructor(x) {}
+
+  public get() :: Int => x
+}
+
+const Q = (class Named extends P {
+  public me() => Named
+})
+
+const q = new Q(5)
+[new P(1).get(), q.get(), q.me() == Q, P.name, Q.name, P.class.name,
+  Q.superclass == P]

@@ -1,0 +1,7 @@
+const inner = 5
+const t = ```
+  outer ${```
+    inner ${inner}
+    -```} done
+  ```
+t

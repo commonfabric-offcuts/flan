@@ -28,8 +28,10 @@
 # under `docs/`, a `.fval` value or a `.flan` program; run against the built
 # JS CLI, `out/flan-js/bin/fvi.js`, so build first, with `scripts/dev-build
 # --js`), and `problem-reference.js --check` (the manual's runtime error
-# catalog is what the code generates; `--fix` regenerates it). See "Linting"
-# in `docs/development/building.md`.
+# catalog is what the code generates; `--fix` regenerates it). Also, that each
+# conformance case's files are in their places, as `scripts/dev-tidy-conformance
+# --check` does (`--fix` puts them there). See "Linting" in
+# `docs/development/building.md`.
 #
 # Rust: `cargo fmt --check` and `cargo clippy` (warnings are errors) over the
 # workspace. `--fix` runs `cargo fmt` instead of checking.
@@ -176,6 +178,13 @@ if (( doDocs )); then
             "${projectDir}" \
         || (( errors++ ))
     fi
+    # Each conformance case's files are where the suite's rule puts them.
+    tidyArgs=("${projectDir}/conformance")
+    if (( !doFix )); then
+        tidyArgs=(--check "${tidyArgs[@]}")
+    fi
+    node "${outDir}/tester/conformance/tidy-cases.js" "${tidyArgs[@]}" \
+    || (( errors++ ))
 fi
 
 if (( !doJs )); then

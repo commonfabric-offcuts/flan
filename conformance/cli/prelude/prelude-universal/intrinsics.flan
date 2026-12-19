@@ -1,0 +1,4 @@
+import { intrinsics: i } from core:intrinsics
+import { fval1 } from core:dataFormats
+
+fval1.write(stdout, [intrinsics :==: i, intrinsics.class.name, intrinsics.iota().class.name, intrinsics.iota() :<: intrinsics.iota()], layout: @compact)

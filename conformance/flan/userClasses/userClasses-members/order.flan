@@ -1,0 +1,14 @@
+let log = []
+fn note(x) :: Symbol { log = log.append(x); return x }
+fn sup(tag) { note(tag); return Object }
+class O {
+  unused const a = note(@a)
+  unused class I extends sup(@I) {
+    unused static const S = note(@s)
+    static { note(@block) }
+  }
+  unused const b = note(@b)
+  constructor() { note(@body) }
+}
+unused const o = new O()
+log

@@ -1,0 +1,10 @@
+class Log {
+  static const A = [@a]
+  static const B = [...A, @b]
+  static const ?C = void
+  static const D = C ?? @none
+
+  static public all() :: Array => [A, B, D]
+}
+
+Log.all()

@@ -1,0 +1,32 @@
+class PositiveGuard {
+  public assertAccepts(x) :: void {
+    Int.assertAccepts(x)
+    if (x <= 0) {
+      throw #core.problem.NotAccepted@1 {
+        className: x.class.name,
+        guardName: @Positive
+      }
+    }
+  }
+}
+
+class OddGuard {
+  public assertAccepts(x) :: void {
+    if ((x % 2) == 0) {
+      throw #test.Even@1(x)
+    }
+  }
+}
+
+const Positive = new PositiveGuard()
+const Odd      = new OddGuard()
+
+fn makePos(n) :: Positive => n
+fn makeOdd(n) :: Odd => n
+
+[
+  makePos(3),
+  try { => makePos(-1) } catch (e) { => e.problem },
+  makeOdd(5),
+  try { => makeOdd(4) } catch (e) { => [e.problem, e.stack[1][@name]] }
+]

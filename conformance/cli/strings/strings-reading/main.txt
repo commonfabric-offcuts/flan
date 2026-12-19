@@ -5,11 +5,6 @@
 # whole input is one string.
 #
 
-two-lines.txt:
-hello
-world
---
-
 no-final-newline.txt:
 hello
 world

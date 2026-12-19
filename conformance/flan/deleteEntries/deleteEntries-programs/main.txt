@@ -53,16 +53,6 @@ exit 1
 # A program of several expressions, building records from the value read.
 #
 
-program.flan:
-{ name: (it[@name]), (it[@drop]): delete }
-{ a: 1, (it[@drop]): delete, (it[@drop]): 3 }
-{ x: delete }.size
---
-
-input.fval:
-{ name: "n", drop: "a" }
---
-
 $ fvi --write-format=compact --load-from=program.flan < input.fval
 {name:"n"}
 {a:3}

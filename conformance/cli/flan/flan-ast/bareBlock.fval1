@@ -1,0 +1,4 @@
+fval1: #core.flan.ast.Block@1 {
+  statements: [],
+  result: #core.flan.ast.Literal@1 { value: 1 }
+}

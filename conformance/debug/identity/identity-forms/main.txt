@@ -18,18 +18,6 @@ $ fvi --no-read --write-format=debug 'stdout; stdout.iota'
 #Iota(stdout)
 --
 
-iotas.flan:
-const i1 = intrinsics.iota()
-const i2 = intrinsics.iota()
-const i3 = intrinsics.iota()
-[
-  `$debug{i1}` == `#Iota(${i1.sequence})`,
-  `$debug{i1, layout: @indented}` == `#Iota(${i1.sequence})`,
-  `$debug{[stdout, { a: i1, b: [i2] }, #T@1(i3), #core.Thing(stdout)]}` == `[#OutputStream(stdout),{a:#Iota(${i1.sequence}),b:[#Iota(${i2.sequence})]},#T@1(#Iota(${i3.sequence})),#core.Thing(#OutputStream(stdout))]`,
-  `$debug{[stdout, { a: i1 }, #T@1(i2)], layout: @indented}` == `[\n  #OutputStream(stdout),\n  {\n    a: #Iota(${i1.sequence})\n  },\n  #T@1(#Iota(${i2.sequence}))\n]`
-]
---
-
 $ fvi --no-read --write-format=compact --load-from=iotas.flan
 [true,true,true,true]
 --
@@ -44,20 +32,6 @@ $ fvi --no-read --write-format=debug:compact '[(1).class, stdout.class, stdout.c
 
 $ fvi --no-read --write-format=compact 'const g = fn () => 2; `$debug{g}` == `#Function(${g.iota.sequence})`'
 true
---
-
-classes.flan:
-class Point { unused const x = 1 }
-const Anon = class { unused const y = 2 }
-class #ident("a b") {}
-const p = new Point()
-const a = new Anon()
-const ab = new #ident("a b")()
-[
-  `$debug{[Point, Point.class, #ident("a b")]}` == `[#Class(Point),#Class("metaclass Point"),#Class("a b")]`,
-  `$debug{[p, a, Anon, Anon.class, ab]}` == `[#Point(${p.iota.sequence}),#"(anonymous)"(${a.iota.sequence}),#Class(${Anon.iota.sequence}),#Class(${Anon.class.iota.sequence}),#"a b"(${ab.iota.sequence})]`,
-  debugger.inspect([p, Point, Point.class, a, Anon, Anon.class, ab, #ident("a b")], layout: @compact) == `[#Point(${p.iota.sequence}) {x:1},#Class(Point),#Class("metaclass Point"),#"(anonymous)"(${a.iota.sequence}) {y:2},#Class(${Anon.iota.sequence}),#Class(${Anon.class.iota.sequence}),#"a b"(${ab.iota.sequence}) {},#Class("a b")]`
-]
 --
 
 $ fvi --no-read --write-format=compact --load-from=classes.flan

@@ -1,0 +1,8 @@
+---
+Adds.
+
+* args:
+  * a: The first.
+  * c: The second.
+---
+fn add(a, b) => a + b

@@ -1,0 +1,4 @@
+---
+Before an import.
+---
+stdout.print(1)

@@ -1,0 +1,3 @@
+const out = fileSystem.openWrite("closed.txt")
+child(read("closeChild.flan"))(out)
+=> try { out.printStr("late") } catch (e) { => errors.messageOf(e) }

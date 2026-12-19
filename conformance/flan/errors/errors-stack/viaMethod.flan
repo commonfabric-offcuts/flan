@@ -1,0 +1,7 @@
+import { fval1 } from core:dataFormats
+
+fn f(x, unused i_unused) :: void {
+  throw #a@1(x)
+}
+
+fval1.write(stdout, try { => [1, 2].map(f) } catch (e) { => e.stack })

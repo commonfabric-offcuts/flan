@@ -9,18 +9,6 @@
 # template's is (with a string's backslash escapes), and may hold backticks.
 #
 
-basic.flan:
-const name = "Dan"
-stdout.printStr(```
-  Hello, ${name}!
-    indented
-  "quoted" and \\raw\\ and `ticks` and ``more``
-
-  last
-  ```)
-stdout.printStr("|\n")
---
-
 $ fvi --no-read --load-from=basic.flan
 Hello, Dan!
   indented
@@ -28,13 +16,6 @@ Hello, Dan!
 
 last
 |
---
-
-dash.flan:
-stdout.printStr(```
-    no final newline
-    -```)
-stdout.printStr("|\n")
 --
 
 $ fvi --no-read --load-from=dash.flan
@@ -46,15 +27,6 @@ no final newline|
 # whose `-` takes its newline off.
 #
 
-empty.flan:
-const a = ```
-  ```
-const b = ```
-
-  -```
-[a, b]
---
-
 $ fvi --no-read --write-format=compact --load-from=empty.flan
 ["",""]
 --
@@ -64,14 +36,6 @@ $ fvi --no-read --write-format=compact --load-from=empty.flan
 # may be indented less than the lines, but no line less than it. A line of
 # nothing but whitespace is empty, whatever its indentation.
 #
-
-indentation.flan:
-const t = ```
-        deep
-      shallower
-    ```
-t
---
 
 $ fvi --no-read --write-format=compact --load-from=indentation.flan
 "    deep\n  shallower\n"
@@ -97,16 +61,6 @@ $ fvi --no-read --write-format=compact --load-from=blank.flan
 # text after a hole continues its line.
 #
 
-spanning.flan:
-const t = ```
-    before ${[
-  1,
-2].size} after
-    next
-    ```
-t
---
-
 $ fvi --no-read --write-format=compact --load-from=spanning.flan
 "before 2 after\nnext\n"
 --
@@ -118,15 +72,6 @@ $ fvi --no-read --write-format=compact --load-from=spanning.flan
 # three.
 #
 
-ticks.flan:
-const t = ````
-  ``` not the end
-  - nor this
-  ``not this``
-  ````
-t
---
-
 $ fvi --no-read --write-format=compact --load-from=ticks.flan
 "``` not the end\n- nor this\n``not this``\n"
 --
@@ -136,16 +81,6 @@ $ fvi --no-read --write-format=compact --load-from=ticks.flan
 # its own.
 #
 
-nested.flan:
-const inner = 5
-const t = ```
-  outer ${```
-    inner ${inner}
-    -```} done
-  ```
-t
---
-
 $ fvi --no-read --write-format=compact --load-from=nested.flan
 "outer inner 5 done\n"
 --
@@ -154,13 +89,6 @@ $ fvi --no-read --write-format=compact --load-from=nested.flan
 # A single-line template inside a multi-line one's hole, and a hole's value
 # after the closing backticks of a nested template on the same line.
 #
-
-mixed.flan:
-const t = ```
-  [${`a${1}` == "a1"}]
-  ```
-t
---
 
 $ fvi --no-read --write-format=compact --load-from=mixed.flan
 "[true]\n"

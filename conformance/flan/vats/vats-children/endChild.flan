@@ -1,0 +1,3 @@
+const kids = parent.children
+kids[0].end()
+=> [kids[0].ended, kids[0].endReason, parent.ended, call(@ok)]

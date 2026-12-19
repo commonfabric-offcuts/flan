@@ -1,0 +1,4 @@
+const f = face("it + 1; const y = it * 10; y; void; [it, y]", @it)
+f.run(5)
+f.run(7)
+=> f.run(1) ?? @void

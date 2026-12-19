@@ -1,0 +1,8 @@
+class A {}
+unused class B extends A {
+  constructor(unused x) {
+    super()
+  }
+
+  public m() => super.m()
+}

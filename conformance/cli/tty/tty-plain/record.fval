@@ -1,0 +1,5 @@
+{
+  name: "a record with one long line in it, which is wrapped",
+  list: [1, 2, "0123456789 0123456789 0123456789 0123456789 0123456789 0123"],
+  deep: { deeper: { deepest: "0123456789 0123456789 0123456789 0123456789" } }
+}

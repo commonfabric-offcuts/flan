@@ -1,0 +1,7 @@
+// The same kinds, each color an RGB value, in both spellings.
+{
+  key:    { bold: true, color: "#cd0000" },
+  int:    { color: "#00e" },
+  float:  { color: "#00E" },
+  string: { color: "#A6E22E" }
+}

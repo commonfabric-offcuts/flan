@@ -3,35 +3,6 @@
 # the runtime errors of the method calls they are defined as.
 #
 
-values.fval:
-[1, true]
---
-
-prefix.fval:
-!true
---
-
-lineEnd.flan:
-true
-!
-true
---
-
-lineEndTilde.flan:
-~
-5
---
-
-lineEndComment.flan:
-! // a comment
-true
---
-
-constLineEnd.flan:
-const t = ~
-1
---
-
 #
 # A missing operand.
 #

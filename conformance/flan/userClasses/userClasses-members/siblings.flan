@@ -1,0 +1,10 @@
+class O {
+  const tag = @o
+  class A {
+    public m() :: Array => [this.class.name, tag]
+  }
+  class B extends A {}
+  public f() :: Array => new B().m()
+}
+
+new O().f()

@@ -1,0 +1,2 @@
+[intrinsics."infix :<:"(@A, @a), intrinsics."infix :<:"(@a, @ab), intrinsics."infix :<:"(@ab, @b), intrinsics."infix :<:"(@b, @"\u{ffff}"), intrinsics."infix :<:"(@"\u{ffff}", @"\u{1f600}")]
+[intrinsics."infix :<:"(@a, @A), intrinsics."infix :<:"(@ab, @a), intrinsics."infix :<:"(@b, @ab), intrinsics."infix :<:"(@"\u{ffff}", @b), intrinsics."infix :<:"(@"\u{1f600}", @"\u{ffff}")]

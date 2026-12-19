@@ -1,0 +1,6 @@
+[intrinsics."infix =="(#0x[h: 01], #0x[h: 01]), intrinsics."infix !="(#0x[h: 01], #0x[h: 01]), intrinsics."infix =="(#0x[h: 01], #0x[h: 01]), intrinsics."infix !="(#0x[h: 01], #0x[h: 01])]
+[intrinsics."infix =="(#0x[h: 01], #0x[h: 02]), intrinsics."infix !="(#0x[h: 01], #0x[h: 02]), intrinsics."infix =="(#0x[h: 02], #0x[h: 01]), intrinsics."infix !="(#0x[h: 02], #0x[h: 01])]
+[intrinsics."infix =="(#0x[h: 01], #0x[g: 01]), intrinsics."infix !="(#0x[h: 01], #0x[g: 01]), intrinsics."infix =="(#0x[g: 01], #0x[h: 01]), intrinsics."infix !="(#0x[g: 01], #0x[h: 01])]
+[intrinsics."infix =="(#0x[01].hash(@sha256), #0x[01].hash(@flan)), intrinsics."infix !="(#0x[01].hash(@sha256), #0x[01].hash(@flan)), intrinsics."infix =="(#0x[01].hash(@flan), #0x[01].hash(@sha256)), intrinsics."infix !="(#0x[01].hash(@flan), #0x[01].hash(@sha256))]
+[intrinsics."infix =="([#0x[h: 01]], [#0x[g: 01]]), intrinsics."infix !="([#0x[h: 01]], [#0x[g: 01]]), intrinsics."infix =="([#0x[g: 01]], [#0x[h: 01]]), intrinsics."infix !="([#0x[g: 01]], [#0x[h: 01]])]
+#0x[h: 01]."op =="(#0x[g: 01])

@@ -4,11 +4,6 @@
 # a value is required, it is a runtime error.
 #
 
-series.fval:
-1
-2
---
-
 #
 # At the top level: nothing is written, in any write format, alone or among
 # results.

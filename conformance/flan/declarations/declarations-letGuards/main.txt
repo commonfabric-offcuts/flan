@@ -39,15 +39,6 @@ $ flan --eval 'const from = Int; let x :: from = 3; let y :: #ident("Int") = 4; 
 14
 --
 
-doc.flan:
----
-A running counter.
----
-let count :: Int = 1
-count += 2
-count
---
-
 $ fvi --no-read --write-format=compact --load-from=doc.flan
 3
 --
@@ -139,48 +130,8 @@ $ flan --eval 'fn box(T, v) { let x :: T = v; return { get: fn () => x, set: fn 
 # User-defined guard, compound rejection, and counting guard checks.
 #
 
-positive.flan:
-class PositiveGuard {
-  public assertAccepts(x) :: void {
-    Int.assertAccepts(x)
-    if (x <= 0) {
-      throw #my.NotPositive@1 { got: x }
-    }
-  }
-}
-const Positive = new PositiveGuard()
-let n :: Positive = 5
-n += 3
-const err = try {
-  n -= 10
-  => @ok
-} catch (e) {
-  => [e.problem.tag, e.problem.payload[@got]]
-}
-[n, err]
---
-
 $ fvi --no-read --write-format=compact --load-from=positive.flan
 [8,[@my.NotPositive@1,-2]]
---
-
-counting.flan:
-let checks = 0
-class CountingInt {
-  public assertAccepts(x) :: void {
-    checks += 1
-    Int.assertAccepts(x)
-  }
-}
-const CI = new CountingInt()
-let ?x :: CI
-const c0 = checks
-x = 10
-x += 5
-const set = fn (v) { x = v }
-set(20)
-x = ?void
-[c0, checks, x?]
 --
 
 $ fvi --no-read --write-format=compact --load-from=counting.flan

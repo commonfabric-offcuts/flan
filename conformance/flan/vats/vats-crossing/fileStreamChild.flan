@@ -1,0 +1,2 @@
+o.printStr("through a stream made again\n")
+=> [o, o.iota :<: intrinsics.iota(), o.class.name]

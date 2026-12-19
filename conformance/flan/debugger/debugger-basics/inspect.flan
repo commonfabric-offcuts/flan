@@ -1,0 +1,12 @@
+class Point {
+  unused const x = 3
+  unused const y = 4
+}
+const p = new Point()
+const n = p.iota.sequence
+stdout.printStr(`${debugger.inspect({ a: [1] }, indent: 4)}|\n`)
+=> [
+  debugger.inspect(p) == `#Point(${n}) {\n  x: 3,\n  y: 4\n}`,
+  debugger.inspect([p, 1], layout: @compact) == `[#Point(${n}) {x:3,y:4},1]`,
+  debugger.inspect("x").length
+]

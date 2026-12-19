@@ -1,0 +1,4 @@
+stdout.printStr(```
+  ends with a backslash \\
+  -```)
+stdout.printStr("|\n")

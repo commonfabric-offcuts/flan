@@ -1,0 +1,1 @@
+unused class A { unused let ?x; unused static let k = 1 }

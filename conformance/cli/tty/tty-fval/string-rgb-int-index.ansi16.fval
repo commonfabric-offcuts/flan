@@ -1,0 +1,26 @@
+// The test palette with an RGB string and a 256-color index.
+{
+  color: @ansi16,
+  paletteOverrides: {
+    default: { bold: null, dim: null, color: null, background: null },
+    punctuation: { bold: null, dim: true, color: null, background: null },
+    delimiter: { bold: true, dim: null, color: null, background: null },
+    key: { bold: true, dim: null, color: "blue", background: null },
+    // under test:
+    string: { bold: null, dim: null, color: "#a6e22e", background: null },
+    // under test:
+    int: { bold: null, dim: null, color: "xterm200", background: null },
+    float: { bold: null, dim: null, color: "brightRed", background: null },
+    boolean: { bold: null, dim: null, color: "cyan", background: null },
+    null: { bold: null, dim: null, color: "brightBlack", background: null },
+    keyword: { bold: true, dim: true, color: null, background: null },
+    type: { bold: null, dim: null, color: "brightBlue", background: null },
+    blob: { bold: null, dim: null, color: "#c0c", background: null },
+    symbol: { bold: null, dim: null, color: "#00cd00", background: "#eee" },
+    whitespace: { bold: null, dim: null, color: null, background: null },
+    indent: { bold: null, dim: null, color: null, background: null },
+    rightMargin: { bold: null, dim: null, color: null, background: null },
+    prefix: { bold: null, dim: null, color: "yellow", background: null },
+    continuation: { bold: true, dim: null, color: "yellow", background: null }
+  }
+}

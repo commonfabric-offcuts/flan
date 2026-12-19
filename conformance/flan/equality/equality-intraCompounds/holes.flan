@@ -1,0 +1,8 @@
+[intrinsics."infix =="([hole], [hole]), intrinsics."infix !="([hole], [hole]), intrinsics."infix =="([hole], [hole]), intrinsics."infix !="([hole], [hole])]
+[intrinsics."infix =="([hole, 1], [hole, 1]), intrinsics."infix !="([hole, 1], [hole, 1]), intrinsics."infix =="([hole, 1], [hole, 1]), intrinsics."infix !="([hole, 1], [hole, 1])]
+[intrinsics."infix =="([hole, 1], [0, 1]), intrinsics."infix !="([hole, 1], [0, 1]), intrinsics."infix =="([0, 1], [hole, 1]), intrinsics."infix !="([0, 1], [hole, 1])]
+[intrinsics."infix =="([hole, 1], [undefined, 1]), intrinsics."infix !="([hole, 1], [undefined, 1]), intrinsics."infix =="([undefined, 1], [hole, 1]), intrinsics."infix !="([undefined, 1], [hole, 1])]
+[intrinsics."infix =="([hole, 1], [null, 1]), intrinsics."infix !="([hole, 1], [null, 1]), intrinsics."infix =="([null, 1], [hole, 1]), intrinsics."infix !="([null, 1], [hole, 1])]
+[intrinsics."infix =="([1, hole, hole], [1, hole, hole]), intrinsics."infix !="([1, hole, hole], [1, hole, hole]), intrinsics."infix =="([1, hole, hole], [1, hole, hole]), intrinsics."infix !="([1, hole, hole], [1, hole, hole])]
+[intrinsics."infix =="([1, hole, hole], [1, hole, 2]), intrinsics."infix !="([1, hole, hole], [1, hole, 2]), intrinsics."infix =="([1, hole, 2], [1, hole, hole]), intrinsics."infix !="([1, hole, 2], [1, hole, hole])]
+[intrinsics."infix =="([hole, nan], [hole, nan]), intrinsics."infix !="([hole, nan], [hole, nan]), intrinsics."infix =="([hole, nan], [hole, nan]), intrinsics."infix !="([hole, nan], [hole, nan])]

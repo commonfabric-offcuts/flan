@@ -1,0 +1,10 @@
+unused final class P {
+  const x
+  unused const ?y = 2
+
+  constructor(x) {}
+
+  public get() => this
+
+  unused fn h() => x
+}

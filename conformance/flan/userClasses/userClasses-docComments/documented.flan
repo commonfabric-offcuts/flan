@@ -1,0 +1,27 @@
+---
+A point.
+---
+unused class P {
+  ---
+  Across.
+  ---
+  const x
+
+  ---
+  Makes one.
+
+  * args:
+    * x: The x.
+  ---
+  constructor(x) {}
+
+  ---
+  Gets x.
+  ---
+  public getX() => x
+
+  ---
+  Helps.
+  ---
+  unused fn help() => x
+}

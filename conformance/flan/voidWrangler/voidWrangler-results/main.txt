@@ -5,11 +5,6 @@
 # so is a call of a print method; `stdout.iota.name` produces one.
 #
 
-series.fval:
-1
-2
---
-
 #
 # Either operand: the first when it produces a value, the alternative when
 # it does not.
@@ -250,16 +245,6 @@ exit 1
 # A line break ends an expression of a list, as anywhere: inside a delimiter
 # a `void` wrangler goes on to the next line.
 #
-
-lines.flan:
-(intrinsics.iota().name ??
-  7)
-[intrinsics.iota().name ??
-  8]
-intrinsics.iota().name ?? [
-  9
-].length
---
 
 $ fvi --no-read --write-format=compact --load-from=lines.flan
 7

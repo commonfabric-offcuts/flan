@@ -1,0 +1,17 @@
+class P {
+  const x
+  const y
+
+  constructor(x, :y) {}
+
+  public all() :: Array => [x, y]
+}
+
+class Q extends P {}
+class R extends Q {
+  const z = 3
+
+  public more() :: Array => [...this.all(), z]
+}
+
+[new Q(1, y: 2).all(), new R(4, y: 5).more()]

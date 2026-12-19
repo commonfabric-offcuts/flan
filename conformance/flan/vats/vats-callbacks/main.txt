@@ -9,55 +9,6 @@
 # and only once the method calls it.
 #
 
-child.flan:
-fn child(source, ?grant) {
-  const program = ((source instanceof String)
-    ? dataFormats.flanCode.parse(source)
-    : source)
-  const v = vats.make(program)
-  return grant? ? v.init(grant) : v.init()
-}
---
-
-read.flan:
-fn read(path) => dataFormats.flanCode.read(fileSystem.openRead(path))
---
-
-callbacksChild.flan:
-class Plain {}
-let seen = []
-fn main() :: Record => {
-  note:  fn (i, x) { seen = seen.append([i, x]) },
-  odd:   fn (-, x) => (x % 2) == 1,
-  plain: new Plain(),
-  seen:  fn () => seen,
-  shout: fn (-, c) => (c == "a") ? "A" : c,
-  twice: fn (-, x) => x * 2
-}
---
-
-callbacks.flan:
-const r = child(read("callbacksChild.flan"))
-const twice = r[@twice]
-const odd = r[@odd]
-const note = r[@note]
-[1, 2].forEach(note)
-{ a: 3 }.forEach(note)
-"b".forEach(note)
-#0x[04].forEach(note)
-=> {
-  arrayFilter:  [1, 2, 3].filter(odd),
-  arrayMap:     [1, 2].map(twice),
-  blobMap:      #0x[0102].map(twice),
-  class:        twice.class.name,
-  recordFilter: { a: 1, b: 2 }.filter(odd),
-  recordMap:    { a: 1, b: 2 }.map(twice),
-  seen:         r[@seen](),
-  stringMap:    "abc".map(r[@shout]),
-  template:     `${[1, 2], array: { map: twice, sep: ", " }}`
-}
---
-
 $ flan --eval "$(cat child.flan read.flan callbacks.flan)"
 {
   arrayFilter: [
@@ -102,17 +53,6 @@ $ flan --eval "$(cat child.flan read.flan callbacks.flan)"
   stringMap: "Abc",
   template: "2, 4"
 }
---
-
-notCallable.flan:
-const r = child(read("callbacksChild.flan"))
-const plain = r[@plain]
-=> [
-  plain.class.name,
-  [].map(plain),
-  try { => [1].map(plain) } catch (e) { => [e.problem, errors.messageOf(e)] },
-  try { => { a: 1 }.forEach(plain) } catch (e) { => e.problem.tag }
-]
 --
 
 $ flan --eval "$(cat child.flan read.flan notCallable.flan)"

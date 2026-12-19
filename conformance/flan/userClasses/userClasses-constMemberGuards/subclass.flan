@@ -1,0 +1,11 @@
+class Base {
+  const id :: Int
+  constructor(id) {}
+  public getId() :: Int => id
+}
+class Sub extends Base {
+  const name :: String
+  constructor(id, name) { super(id) }
+  public pair() :: Array => [this.getId(), name]
+}
+new Sub(4, "sub").pair()

@@ -31,10 +31,6 @@ true
 # answers says so.
 #
 
-opposite.flan:
-intrinsics."infix :!=:"(intrinsics."infix :==:"(1, 2), intrinsics."infix :!=:"(1, 2)); intrinsics."infix :!=:"(intrinsics."infix :==:"(1, 1), intrinsics."infix :!=:"(1, 1)); intrinsics."infix :==:"(intrinsics."infix :==:"(1, 1), true); intrinsics."infix :==:"(intrinsics."infix :!=:"("a", @a), true)
---
-
 $ fvi --no-read --write-format=compact --load-from=opposite.flan
 true
 true
@@ -105,13 +101,6 @@ exit 1
 # produced.
 #
 
-sentinel.flan:
-const none = intrinsics.iota()
-const found = intrinsics.iota().name ?? none
-const other = stdout.iota.name ?? none
-[intrinsics."infix :==:"(found, none), intrinsics."infix :==:"(other, none), intrinsics."infix :!=:"(other, none), other]
---
-
 $ fvi --no-read --write-format=compact --load-from=sentinel.flan
 [true,false,true,"stdout"]
 --
@@ -120,16 +109,6 @@ $ fvi --no-read --write-format=compact --load-from=sentinel.flan
 # The method `op :==:`: every type has it, and it takes one argument, a value
 # of any type. One of another type than the receiver's is not equal to it.
 #
-
-method.flan:
-[(1)."op :==:"(1), (1)."op :==:"(2), nan."op :==:"(nan), (-0.0)."op :==:"(0.0)]
-["a"."op :==:"("a"), @a."op :==:"(@b), null."op :==:"(null), undefined."op :==:"(undefined), true."op :==:"(false)]
-[[1, "x"]."op :==:"([1, 2]), [hole, 1]."op :==:"([hole, 1]), { a: 1, b: 2 }."op :==:"({ b: 2, a: 1 })]
-[#0x[01]."op :==:"(#0x[01]), #base64[h: AQ]."op :==:"(#base64[h: AQ]), #quant[u: 1]."op :==:"(#quant[u: 1.0]), #T@1(1)."op :==:"(#T@1(1))]
-[stdin."op :==:"(stdin), stdin."op :==:"(stdout), stdin.iota."op :==:"(stdin.iota), intrinsics.iota()."op :==:"(intrinsics.iota())]
-[(1)."op :==:"("x"), (1)."op :==:"(1.0), [1]."op :==:"({}), stdin."op :==:"(stdin.iota), intrinsics.iota()."op :==:"(1)]
-(1)."op :==:"(1).class.name
---
 
 $ fvi --no-read --write-format=compact --load-from=method.flan
 [true,false,true,false]

@@ -1,0 +1,40 @@
+import { fval1 } from core:dataFormats
+const policy = ttyPolicy()
+fn show(tty, facts) :: void {
+  const needed = policy[@needsBackground](tty, facts)
+  const mode   = policy[@colorModeOf](tty, facts)
+
+  fval1.write(stdout, [needed, mode], layout: @compact)
+}
+// Each row is whether the background is needed, then the mode.
+// Not colored: nothing needed, and no mode.
+show({ color: @none }, { background: "#000000", isTerminal: true })
+show({}, { background: "#000000", env: { NO_COLOR: "1" }, isTerminal: true })
+// A mode given is the mode, and no background is needed.
+show({ color: @ansi16, colorMode: @dark }, { isTerminal: true })
+show(
+  { color: @ansi16, colorMode: @light },
+  { background: "#000000", isTerminal: true }
+)
+// `@auto` (or absent), colored, on a terminal: needed, and judged by luma,
+// light at 128 and above.
+show({ color: @ansi16 }, { background: "#000000", isTerminal: true })
+show(
+  { color: @rgb, colorMode: @auto },
+  { background: "#ffffff", isTerminal: true }
+)
+show({ color: @ansi16 }, { background: "#808080", isTerminal: true })
+show({ color: @ansi16 }, { background: "#7f7f7f", isTerminal: true })
+show(
+  {},
+  { background: "#000000", env: { TERM: "xterm-256color" }, isTerminal: true }
+)
+// No answer: `@light`.
+show({ color: @ansi16 }, { isTerminal: true })
+// Colored, but not a terminal or treated as not one: not needed, and
+// `@light`, whatever background is given.
+show({ color: @rgb }, { background: "#000000", isTerminal: false })
+show(
+  { color: @rgb, notTerminal: true },
+  { background: "#000000", isTerminal: true }
+)

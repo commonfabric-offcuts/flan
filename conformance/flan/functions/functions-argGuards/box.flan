@@ -1,0 +1,21 @@
+fn wrap(b :: Box) :: Int => b.value
+
+class Box {
+  const value
+  constructor(value :: Int) {}
+  fn bump(delta :: Int) :: Int => value + delta
+  public "get value"() :: Int => value
+  public add(n :: Int) :: Int => bump(n)
+  public addBad(n) => bump(n)
+  static public of(v :: Int) :: Box => new Box(v)
+}
+
+const b = Box.of(3)
+[
+  wrap(b),
+  b.add(4),
+  try { => new Box("bad") } catch (e) { => e.problem },
+  try { => b.add("bad") } catch (e) { => e.problem },
+  try { => Box.of("bad") } catch (e) { => e.problem },
+  try { => b.addBad("bad") } catch (e) { => e.problem }
+]

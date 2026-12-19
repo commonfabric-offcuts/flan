@@ -1,0 +1,15 @@
+class Box {
+  const v
+
+  constructor(v) {}
+
+  public me() :: Box => this
+  public later() :: Function => fn () => this
+  public helperSelf() :: Box => self()
+  public get() :: Int => v
+
+  fn self() :: Box => this
+}
+
+const b = new Box(1)
+[b.me() == b, b.later()() == b, b.helperSelf() == b, b.me().get()]

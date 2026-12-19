@@ -1,0 +1,27 @@
+import { messageOf } from core:errors
+
+fn caught(thunk) :: Array {
+  try {
+    return thunk()
+  } catch (e) {
+    return [e.problem, messageOf(e)]
+  }
+}
+
+caught(fn () => 1 / 0)
+caught(fn () => 2 ** -1)
+caught(fn () => 1 + "a")
+caught(fn () => 5 % 2.0)
+caught(fn () => 1 < 1.0)
+caught(fn () => #quant[m: 1] < #quant[s: 1])
+caught(fn () => "a" as Int)
+caught(fn () => stdout as Int)
+caught(fn () => 1 as Function)
+caught(fn () => 1.5 as Int)
+caught(fn () => [1, hole] as String)
+caught(fn () => 1 as 5)
+caught(fn () => `${1, florp: 1}`)
+caught(fn () => `$nope{1}`)
+caught(fn () => `${1, minWidth: 5, maxWidth: 2}`)
+caught(fn () => `$quote{1}`)
+caught(fn () => intrinsics.interpolate(["a"], {}))

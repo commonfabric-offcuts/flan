@@ -1,0 +1,6 @@
+[intrinsics."infix :==:"(#T@1(1), #T@1(1)), intrinsics."infix :!=:"(#T@1(1), #T@1(1)), intrinsics."infix :==:"(#T@1(1), #T@1(1)), intrinsics."infix :!=:"(#T@1(1), #T@1(1))]
+[intrinsics."infix :==:"(#T@1(1), #T@2(1)), intrinsics."infix :!=:"(#T@1(1), #T@2(1)), intrinsics."infix :==:"(#T@2(1), #T@1(1)), intrinsics."infix :!=:"(#T@2(1), #T@1(1))]
+[intrinsics."infix :==:"(#T@1(1), #T@1(2)), intrinsics."infix :!=:"(#T@1(1), #T@1(2)), intrinsics."infix :==:"(#T@1(2), #T@1(1)), intrinsics."infix :!=:"(#T@1(2), #T@1(1))]
+[intrinsics."infix :==:"(#T@1 [1, 2], #T@1([1, 2])), intrinsics."infix :!=:"(#T@1 [1, 2], #T@1([1, 2])), intrinsics."infix :==:"(#T@1([1, 2]), #T@1 [1, 2]), intrinsics."infix :!=:"(#T@1([1, 2]), #T@1 [1, 2])]
+[intrinsics."infix :==:"(#T@1 { a: 1 }, #U@1 { a: 1 }), intrinsics."infix :!=:"(#T@1 { a: 1 }, #U@1 { a: 1 }), intrinsics."infix :==:"(#U@1 { a: 1 }, #T@1 { a: 1 }), intrinsics."infix :!=:"(#U@1 { a: 1 }, #T@1 { a: 1 })]
+[intrinsics."infix :==:"(#a.T@1(1), #b.T@1(1)), intrinsics."infix :!=:"(#a.T@1(1), #b.T@1(1)), intrinsics."infix :==:"(#b.T@1(1), #a.T@1(1)), intrinsics."infix :!=:"(#b.T@1(1), #a.T@1(1))]

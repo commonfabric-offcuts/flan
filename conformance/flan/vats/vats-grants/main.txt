@@ -8,19 +8,8 @@
 # the vat's own; there is nothing to grant for them.)
 #
 
-data.flan:
-const v = vats.make(dataFormats.flanCode.parse("=> config[@n] * 2"))
-=> v.init({ config: { n: 21 } })
---
-
 $ flan --eval "$(cat data.flan)"
 42
---
-
-main.flan:
-const v = vats.make(dataFormats.flanCode.parse(
-  "fn main(grant) => grant[@config][@n] * 2"))
-=> v.init({ config: { n: 21 } })
 --
 
 $ flan --eval "$(cat main.flan)"
@@ -30,19 +19,8 @@ $ flan --eval "$(cat main.flan)"
 # The grant's other entries are no harm, and a name the program uses free
 # which the grant lacks fails the initialization, ending the vat.
 
-extra.flan:
-const v = vats.make(dataFormats.flanCode.parse("=> a + 1"))
-=> v.init({ a: 1, b: 2 })
---
-
 $ flan --eval "$(cat extra.flan)"
 2
---
-
-missing.flan:
-const v = vats.make(dataFormats.flanCode.parse("=> a + b"))
-=> [try { v.init({ a: 1 }) } catch (e) { => errors.messageOf(e) },
-  v.endReason]
 --
 
 $ flan --eval "$(cat missing.flan)"
@@ -59,45 +37,11 @@ $ flan --eval "$(cat missing.flan)"
 # program declaring `main` has no free names to check; and the check comes
 # before that of the program's imports.
 
-checked.flan:
-const text = "c + a\nb + d"
-const program = dataFormats.flanCode.parse(text, path: "kid")
-fn made(names) {
-  try {
-    return vats.make(program, grantNames: names).class.name
-  } catch (e) {
-    return [
-      errors.messageOf(e),
-      errors.locationOf(e.problem.payload[@span], text)
-    ]
-  }
-}
-dataFormats.fval1.write(stdout, made([@a, "b"]), layout: @compact)
-dataFormats.fval1.write(stdout, made([@a, @b, @c]), layout: @compact)
-dataFormats.fval1.write(stdout, made([@a, @b, @c, @d]), layout: @compact)
-dataFormats.fval1.write(stdout, made([]), layout: @compact)
---
-
 $ flan --eval "$(cat checked.flan)"
 ["Unbound variable: `c`.","kid:1:1"]
 ["Unbound variable: `d`.","kid:2:5"]
 @Vat
 ["Unbound variable: `c`.","kid:1:1"]
---
-
-kinds.flan:
-const imports = dataFormats.flanCode.parse(
-  "import { nope } from core:base\n=> [nope, x]")
-const main = dataFormats.flanCode.parse("fn main() => 1")
-fn messageOf(program) {
-  try {
-    return vats.make(program, grantNames: []).class.name
-  } catch (e) {
-    return errors.messageOf(e)
-  }
-}
-dataFormats.fval1.write(stdout, messageOf(imports), layout: @compact)
-dataFormats.fval1.write(stdout, messageOf(main), layout: @compact)
 --
 
 $ flan --eval "$(cat kinds.flan)"
@@ -123,18 +67,6 @@ exit 1
 # `fileSystem` under another name is made again too; and a function crosses as
 # a forwarder.
 
-objectsChild.flan:
-=> [out[0].class.name, out[0].iota.name, out[0].iota :<: intrinsics.iota(),
-  files.class.name, f(), f.class.name]
---
-
-objects.flan:
-fn one() :: Int => 1
-const v = vats.make(
-  dataFormats.flanCode.read(fileSystem.openRead("objectsChild.flan")))
-=> v.init({ out: [stdout], files: fileSystem, f: one })
---
-
 $ flan --eval "$(cat objects.flan)"
 [
   @OutputStream,
@@ -148,22 +80,6 @@ $ flan --eval "$(cat objects.flan)"
 
 # The vat's `fileSystem` opens files with the same host facility, and the
 # streams it opens are its own (numbered in its own sequence).
-
-filesChild.flan:
-import dataFormats from core:dataFormats
-fn main(grant) :: Function => fn (p) => dataFormats.string.read(
-  grant[@fileSystem].openRead(p), toEnd: true)
---
-
-files.flan:
-const v = vats.make(
-  dataFormats.flanCode.read(fileSystem.openRead("filesChild.flan")))
-=> v.init({ :fileSystem })("data.txt")
---
-
-data.txt:
-hello
---
 
 $ flan --eval "$(cat files.flan)"
 """

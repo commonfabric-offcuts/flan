@@ -1,0 +1,22 @@
+class Item {
+  const tag :: Symbol = @item
+  const count :: Int
+  const label :: String
+  const ?note :: String
+  const ?extra :: Int = void
+
+  constructor(count, labelText, ?note) {
+    if (count > 0) {
+      label = labelText
+    } else {
+      label = "zero"
+    }
+  }
+
+  public describe() :: Array => [tag, count, label, note ?? "none", extra?]
+}
+
+[
+  new Item(3, "three", "ok").describe(),
+  new Item(0, "ignored").describe()
+]

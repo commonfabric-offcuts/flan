@@ -8,18 +8,6 @@
 # Value: #quant ["abc def": -5]
 #
 
-value-1.flan:
-#quant ["abc def": -5]
---
-
-value-1-parts.flan:
-#quant ["abc def": -5].class.name
-#quant ["abc def": -5].unit
-#quant ["abc def": -5].unit.string
-#quant ["abc def": -5].value
-#quant ["abc def": -5]
---
-
 $ fvi --no-read --write-format=compact --load-from=value-1-parts.flan
 @Quant
 @"abc def"
@@ -42,10 +30,6 @@ exit 1
 # Value: #quant ["": 1.5]
 #
 
-value-2.flan:
-#quant ["": 1.5]
---
-
 $ fvi --no-read --write-format=compact \
   '#quant ["": 1.5].unit; #quant ["": 1.5].unit.string.length; #quant ["": 1.5].value'
 @""
@@ -63,10 +47,6 @@ exit 1
 #
 # Value: #quant [a.b: nan], a unit with a prefix and no version
 #
-
-value-3.flan:
-#quant [a.b: nan]
---
 
 $ fvi --no-read --write-format=compact \
   '#quant [a.b: nan].unit; #quant [a.b: nan].value.class.name'
@@ -98,11 +78,6 @@ $ fvi --no-read --write-format=compact \
 # its UTF-8 is more than 64 bytes (22 three-byte characters are 66 bytes, and
 # 21 are 63).
 #
-
-long-units.flan:
-#quant["€€€€€€€€€€€€€€€€€€€€€": 1].hash(@fid1)
-#quant["€€€€€€€€€€€€€€€€€€€€€€": 1].hash(@fid1)
---
 
 $ fvi --no-read --write-format=compact --load-from=long-units.flan
 #base64[fid1:ZsTqUWimRT40OipmjgHpCek_fp7fBYtXlU8Vo5grKn0]

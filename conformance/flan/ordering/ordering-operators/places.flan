@@ -1,0 +1,9 @@
+const less = 1 :<: 2
+[1 :<: 2, 2 :>=: 3, less, 1 :<=>: 2]
+{ a: 1 :>: 2, b: less :<=>: true }
+#T@1(1 :<=>: 1)
+[...[[1] :<: [2]], ...(intrinsics.iota().name ?? [2 :>: 2])]
+[4, 5][[1 :<: 2].length]
+intrinsics."infix :==:"(1 :<=>: 2, @"<")
+(intrinsics.iota().name ?? 1) :<: 2
+intrinsics.iota().name ?? (1 :>=: 2)

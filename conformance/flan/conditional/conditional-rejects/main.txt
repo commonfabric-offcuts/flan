@@ -68,11 +68,6 @@ exit 2
 # line's `?` then marks a statement of its own, which ends at the `:`.)
 #
 
-split.flan:
-const x = true
-  ? 1 : 2
---
-
 $ flan split.flan
 --
 stderr:

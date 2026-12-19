@@ -1,0 +1,8 @@
+----
+  Indented by the closing run:
+    this line by two more.
+
+  ---
+  A line of three dashes, inside a run of four.
+  ----
+unused const a = 1

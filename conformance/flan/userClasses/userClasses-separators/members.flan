@@ -1,0 +1,10 @@
+class P {
+  const x
+  constructor() { x = 1 }
+  public a() :: Int { return x }
+  public b() :: Int => 2 // A comment.
+  unused fn c() :: void { }
+  static { }
+  unused class Q { }
+}
+[new P().a(), new P().b()]

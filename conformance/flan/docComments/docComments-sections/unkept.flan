@@ -1,0 +1,7 @@
+---
+* args:
+  * b: Not the argument.
+---
+fn f(a) => a
+
+f(1)

@@ -172,11 +172,6 @@ exit 1
 # Comments are JSONC, not JSON.
 #
 
-commented.json:
-// a comment
-{"a": 1}
---
-
 $ fvi --read-format=json < commented.json
 --
 stderr:
@@ -238,10 +233,6 @@ stderr:
 --read-value #2:1:4: Unexpected token `]`; expected a value.
 --
 exit 1
-
-mixed.json:
-1 2 [3,] 4
---
 
 $ fvi --read-format=json --write-format=compact < mixed.json
 1.0

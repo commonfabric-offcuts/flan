@@ -6,11 +6,6 @@
 # inside it inherit that path.
 #
 
-prog.flan:
-const n = it.length
-[n, ...xs]
---
-
 $ flan --debug-ast prog.flan
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {

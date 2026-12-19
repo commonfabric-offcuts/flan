@@ -323,11 +323,6 @@ exit 2
 # A line break outside every delimiter ends the statement.
 #
 
-broken.flan:
-1 <
-2
---
-
 $ fvi --no-read --load-from=broken.flan
 --
 stderr:
@@ -335,22 +330,12 @@ broken.flan:1:4: Expected an expression.
 --
 exit 2
 
-broken2.flan:
-1
-< 2
---
-
 $ fvi --no-read --load-from=broken2.flan
 --
 stderr:
 broken2.flan:2:1: Unexpected token `<`; expected an expression.
 --
 exit 2
-
-broken3.flan:
-1 <=>
-2
---
 
 $ fvi --no-read --load-from=broken3.flan
 --

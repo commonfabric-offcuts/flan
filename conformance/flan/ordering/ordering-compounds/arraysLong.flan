@@ -1,0 +1,2 @@
+[intrinsics."infix :<:"([hole * 1000000000], [hole * 1000000001]), intrinsics."infix :<:"([hole * 1000000000, 1], [hole * 1000000000, 2]), intrinsics."infix :<:"([hole * 1000000000, 1], [hole * 999999999, 1])]
+[intrinsics."infix :<=:"([1, hole * 1000000000, 2], [1, hole * 1000000000, 2]), intrinsics."infix :>:"([1, hole * 1000000000, 2], [1, hole * 1000000000]), intrinsics."infix :<:"([1, hole * 1000000000], [1, hole * 5, 0])]

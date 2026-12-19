@@ -8,18 +8,6 @@
 # Value: #0x ["abc def": 00ff]
 #
 
-value-1.flan:
-#0x ["abc def": 00ff]
---
-
-value-1-parts.flan:
-#0x ["abc def": 00ff].tag
-#0x ["abc def": 00ff].blob
-#0x ["abc def": 00ff].blob.size
-#0x ["abc def": 00ff].blob[1]
-#0x ["abc def": 00ff]
---
-
 $ fvi --no-read --write-format=compact --load-from=value-1-parts.flan
 @"abc def"
 #0x[00ff]
@@ -41,16 +29,6 @@ exit 1
 #
 # Value: #base64 ["": AA]
 #
-
-value-2.flan:
-#base64 ["": AA]
---
-
-value-2-parts.flan:
-#base64 ["": AA].tag
-#base64 ["": AA].tag.string.length
-#base64 ["": AA].blob
---
 
 $ fvi --no-read --write-format=compact --load-from=value-2-parts.flan
 @""

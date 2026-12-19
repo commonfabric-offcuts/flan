@@ -6,13 +6,6 @@
 # A pickle with a record payload.
 #
 
-value-1.fval:
-#Biscuit@1 {
-  flavor: "butter",
-  flaky: true
-}
---
-
 $ fvi --write-format=compact \
   'it.class.name; it.tag; it.payload; it.payload[@flavor]' < value-1.fval
 @Pickle
@@ -71,10 +64,6 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 # A pickle with a null payload.
 #
 
-value-2.fval:
-#Bloop@1(null)
---
-
 $ fvi --write-format=compact 'it.tag; it.payload' < value-2.fval
 @Bloop@1
 null
@@ -83,10 +72,6 @@ null
 #
 # Value: #Abc@1 [1, 2]
 #
-
-value-3.fval:
-#Abc@1 [1, 2]
---
 
 $ fvi --write-format=compact \
   'it.class.name; it.tag; it.payload.class.name; it.payload.length; it.payload[1]' \
@@ -102,10 +87,6 @@ $ fvi --write-format=compact \
 # Value: #Ver@10(#0x [00 ff])
 #
 
-value-4.fval:
-#Ver@10(#0x [00 ff])
---
-
 $ fvi --write-format=compact \
   'it.tag; it.payload.class.name; it.payload.size; it.payload[1]; it.payload' \
   < value-4.fval
@@ -119,10 +100,6 @@ $ fvi --write-format=compact \
 #
 # Value: #Bytes@1("AQ")
 #
-
-value-5.fval:
-#Bytes@1("AQ")
---
 
 $ fvi --write-format=compact \
   'it.class.name; it.tag; it.hash(@fid1)' < value-5.fval
