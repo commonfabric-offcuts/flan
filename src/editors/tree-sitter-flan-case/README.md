@@ -2,7 +2,7 @@ Tree-sitter Grammar for Case Files
 ==================================
 
 Tree-sitter grammar, external scanner, corpus tests, and editor queries for the
-case files of the conformance suite, in the format that
+case files of the conformance suite (`.case.txt`), in the format that
 [`conformance/README.md`](../../../conformance/README.md#case-files) specifies.
 
 ## Layout

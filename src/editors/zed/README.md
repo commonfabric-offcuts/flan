@@ -5,7 +5,7 @@ A [Zed](https://zed.dev/) language extension providing syntax highlighting,
 bracket matching, auto-indentation, and (for Flan) code outline navigation for
 `.flan`, `.fval`, and `.fval1` files, and syntax highlighting, with Flan and
 FVAL1 injected where they appear, for the conformance suite's [case
-files](../../../conformance/README.md#case-files), powered by
+files](../../../conformance/README.md#case-files) (`.case.txt`), powered by
 [`../tree-sitter-flan/`](../tree-sitter-flan/),
 [`../tree-sitter-fval1/`](../tree-sitter-fval1/), and
 [`../tree-sitter-flan-case/`](../tree-sitter-flan-case/).
@@ -55,8 +55,8 @@ install from `out/zed-flan/` instead.
    **Install Dev Extension**).
 
 3. Select the staged `out/zed-flan/` directory. Zed compiles the grammars to
-   WebAssembly and activates highlighting for `.flan`, `.fval`, and `.fval1`
-   files, and for the case files of a project that selects them (below).
+   WebAssembly and activates highlighting for `.flan`, `.fval`, `.fval1`, and
+   `.case.txt` files.
 
 After editing any grammar or its query files, re-run
 `src/editors/zed/prepare-dev-extension.sh`, then click **Rebuild** on the Flan
@@ -65,38 +65,19 @@ extension in Zed's Extensions view.
 If compilation fails, open Zed's log (`zed: open log`) to inspect the builder
 output.
 
-### Selecting the case files
+## This project's settings
 
-A case file is the `main.txt` of its case's directory, so the case file language
-claims no file suffix. A Zed language's own configuration can match only a
-suffix or a whole file name, wherever the file is, so Zed selects the case files
-by their path instead, through the `file_types` setting, which takes globs. This
-project's [`.zed/settings.json`](../../../.zed/settings.json) maps the
-language's name to the case files:
+With this repository (or a worktree of it) open in Zed as a project, its
+[`.zed/settings.json`](../../../.zed/settings.json) applies:
 
-```json
-{
-  "file_types": {
-    "Flan Case File": ["**/conformance/**/main.txt"]
-  }
-}
-```
-
-So in Zed, with this repository (or a worktree of it) open as a project, the
-case files are highlighted once the extension is installed, and every other
-`.txt` file stays plain text, a case's `.txt` inputs included. The same mapping
-may instead go in your user settings.
-
-The settings file also keeps Zed from changing a case file's whitespace when it
-saves the file (by default, Zed removes whitespace at the end of a line, and
-ends the file with a newline), since a section may be about its whitespace.
-
-### JSON and FVJ1
-
-The same settings file also maps `.fvj1` files to Zed's JSON, which highlights
-all but the `fvj1:` prefix as it should, and turns off formatting on save for
-JSON and JSONC. A conformance case may be about how its JSON input is laid out,
-and formatting the file would change that while the case still passed.
+* It keeps Zed from changing a case file's whitespace when it saves the file (by
+  default, Zed removes whitespace at the end of a line, and ends the file with a
+  newline), since a section may be about its whitespace.
+* It maps `.fvj1` files to Zed's JSON, which highlights all but the `fvj1:`
+  prefix as it should.
+* It turns off formatting on save for JSON and JSONC. A conformance case may be
+  about how its JSON input is laid out, and formatting the file would change
+  that while the case still passed.
 
 ## Layout
 
@@ -104,7 +85,7 @@ and formatting the file would change that while the case still passed.
   comments, 2-space `tab_size`, auto-closing brackets).
 * `languages/fval1/config.toml`: FVAL1 configuration (`.fval`, `.fval1`,
   `// ` and `/* */` comments, 2-space `tab_size`, auto-closing brackets).
-* `languages/flan-case/config.toml`: case file configuration (no file suffix,
+* `languages/flan-case/config.toml`: case file configuration (`.case.txt`,
   `# ` comments, 2-space `tab_size`, auto-closing parentheses and quotes).
 * `prepare-dev-extension.sh`: builds the grammars and stages a self-contained
   local dev extension (including `extension.toml` and the queries from
