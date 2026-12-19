@@ -1,5 +1,5 @@
 /**
- * One file section of a case file, as a text in some syntax: where it is from,
+ * One file of a conformance case, as a text in some syntax: where it is from,
  * its content, and, if the suite does not show it to be well-formed, why it is
  * left out of a check that every such text parses.
  */
@@ -33,9 +33,9 @@ export class SyntaxInput {
   }
 
   /**
-   * @returns {string} The section's name under its case file's path without
-   * the `.txt`, as in `flan/vats/vats-calls/counter.flan`: where the file is
-   * in a case directory, its own path.
+   * @returns {string} The file's name under its case's directory, as in
+   * `flan/vats/vats-calls/counter.flan`: for one which is not inline, its own
+   * path.
    */
   get path() {
     return this.#path;

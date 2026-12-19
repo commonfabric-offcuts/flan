@@ -1,8 +1,7 @@
 /**
  * Lists the conformance suite's case files on stdout, as absolute paths, one
  * per line, for a tool which is not in JavaScript: `CaseFile` is what tells
- * them from the other files there, the `.txt` files of case directories
- * included. Usage:
+ * them from the other files there. Usage:
  *
  *     node list-case-files.js <conformance-dir>
  *

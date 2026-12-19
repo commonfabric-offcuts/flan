@@ -6,8 +6,8 @@
 # 2. Validates all query files (`highlights.scm`, `injections.scm`,
 #    `brackets.scm`, `overrides.scm`) against a case file.
 # 3. Parses every case file under `conformance/` (as `CaseFile` tells them from
-#    the other files there, such as a `.txt` file in a case directory) and exits
-#    nonzero if any has an `ERROR` or `MISSING` node.
+#    the other files there) and exits nonzero if any has an `ERROR` or `MISSING`
+#    node.
 #
 # Everything is generated and run under `out/tree-sitter-flan-case/`, leaving
 # the source tree untouched.

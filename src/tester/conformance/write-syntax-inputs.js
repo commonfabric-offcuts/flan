@@ -4,13 +4,13 @@
  *
  *     node write-syntax-inputs.js <conformance-dir> <syntax> <out-dir>
  *
- * `<syntax>` is `flan` or `fval1`. `SyntaxInputs` states which file sections
- * are texts in it, and which of them are skipped. `<out-dir>`, replaced if it
- * exists, gets:
+ * `<syntax>` is `flan` or `fval1`. `SyntaxInputs` states which of the cases'
+ * files are texts in it, and which of them are skipped. `<out-dir>`, replaced
+ * if it exists, gets:
  *
  * * `inputs/`: each text that must parse, as
- *   <code><i>area</i>/<i>case</i>/<i>name</i></code>, the path of a file in a
- *   case directory, wherever the case keeps it.
+ *   <code><i>area</i>/<i>case</i>/<i>name</i></code>, the path of a file
+ *   in the case's directory, whether it is there or inline.
  * * `inputs.list`: the absolute paths of those, one per line.
  * * `skipped.list`: the path and the reason for each text skipped, one per
  *   line.
