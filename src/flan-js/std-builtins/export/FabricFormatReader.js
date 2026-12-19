@@ -111,7 +111,8 @@ export class FabricFormatReader extends FabricObject {
     }
 
     if (ActiveReads.active) {
-      return ActiveReads.run(this, () => this.#inFormat(() => this.#readNext(true)));
+      return ActiveReads.run(
+        this, () => this.#inFormat(() => this.#readNext(true)));
     }
 
     return this.#inFormat(() => this.#readNext(true));
@@ -129,7 +130,8 @@ export class FabricFormatReader extends FabricObject {
     }
 
     if (ActiveReads.active) {
-      return ActiveReads.run(this, () => this.#inFormat(() => this.#readNext(false)));
+      return ActiveReads.run(
+        this, () => this.#inFormat(() => this.#readNext(false)));
     }
 
     return this.#inFormat(() => this.#readNext(false));

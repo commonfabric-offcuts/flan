@@ -427,12 +427,18 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     }
   });
 
-  test('reads synchronously from `stdin` across entries and exits with `intrinsics.exit.break()` status', () => {
+  test('reads synchronously from `stdin` across entries, survives Ctrl-C on `stdin`, and exits with `intrinsics.exit.break()` status', () => {
     const readLine = 'dataFormats.string.reader('
       + 'new base.RewindableInputStream(stdin)).read()\r';
     const res = runFlanPty(['--tty=none'], [
-      { send: readLine, wait: 0.25 },
+      { send: 'sIn = new base.RewindableInputStream(stdin); rIn = dataFormats.string.reader(sIn)\r', wait: 0.25 },
+      { send: 'rIn.read()\r', wait: 0.25 },
       { send: 'from terminal\r', wait: 0.25 },
+      // Interrupt while waiting for typed input: old wrapper/reader close,
+      // but `stdin` itself stays open for a new wrapper.
+      { send: 'rIn.read()\r', wait: 0.25 },
+      { send: '\x03', wait: 0.35 },
+      { send: 'rIn.read()\r', wait: 0.25 },
       { send: readLine, wait: 0.25 },
       { send: 'second line\r', wait: 0.25 },
       { send: 'intrinsics.exit.break(5)\r', wait: 0.25 }
@@ -441,6 +447,9 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     expect(res.status).toBe(5);
     expect(res.ttyRestored).toBe(true);
     expect(res.output).toContain('"from terminal"\r\n');
+    expect(res.output).toContain(
+      'Interrupted.\r\nNote: Checkpoint restored from before this entry.\r\n');
+    expect(res.output).toContain('it is closed.');
     expect(res.output).toContain('"second line"\r\n');
   });
 

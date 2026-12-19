@@ -130,7 +130,8 @@ export class FabricRewindableInputStream extends FabricInputStream {
    * @returns {FabricRecord} `{ byte, column, line }`.
    */
   ['_model_get location']() {
-    const { byte, line, column } = this.#track(() => this.#rewindState.location);
+    const { byte, line, column } = this.#track(
+      () => this.#rewindState.location);
 
     return new FabricRecord([
       ['byte', FabricInt.from(byte)],
@@ -278,19 +279,6 @@ export class FabricRewindableInputStream extends FabricInputStream {
   }
 
   /**
-   * Runs `fn` under {@link ActiveReads} when a REPL entry is evaluating.
-   *
-   * @template T
-   * @param {() => T} fn The stream operation.
-   * @returns {T} What `fn` returns.
-   */
-  #track(fn) {
-    return ActiveReads.active
-      ? ActiveReads.run(this.#rewindState, fn)
-      : fn();
-  }
-
-  /**
    * Gets the number of recorded history blocks currently allocated. For unit
    * tests.
    *
@@ -308,6 +296,19 @@ export class FabricRewindableInputStream extends FabricInputStream {
    */
   _testing_historyBytes() {
     return this.#rewindState.historyBytes;
+  }
+
+  /**
+   * Runs `fn` under {@link ActiveReads} when a REPL entry is evaluating.
+   *
+   * @template T
+   * @param {() => T} fn The stream operation.
+   * @returns {T} What `fn` returns.
+   */
+  #track(fn) {
+    return ActiveReads.active
+      ? ActiveReads.run(this.#rewindState, fn)
+      : fn();
   }
 
   //

@@ -279,13 +279,11 @@ it: output already written to streams or files, input already read from
 streams, changes to files' contents, state changes inside child vats created by
 earlier entries, stream positions, and marks placed or released on earlier
 streams (marks placed on an earlier stream during an interrupted entry stay
-live on that stream). If a crash or interrupt strikes partway through a stream
-or `FormatReader` operation on an earlier stream, a stream stays consistent or
-closes itself rather than continuing with a drifted location, and a
-`FormatReader` either remains as it was before the interrupted read (when
-nothing of the item was consumed yet) or closes the stream and refuses further
-reads plainly if part of a multi-chunk item was already consumed, never
-returning a partial value.
+live on that stream). Any `RewindableInputStream` or `FormatReader` whose read
+was in progress when the entry stopped is closed so later reads refuse rather
+than returning a wrong value; streams not being read stay untouched (marks
+included), and plain streams such as `stdin` stay open so a new wrapper over
+`stdin` works.
 
 Leaving the session via `Ctrl-D`, double `Ctrl-C`, or `/exit` closes open
 files, ends child vats, restores terminal modes, and exits with status 0.

@@ -1,13 +1,15 @@
 import {
-  FabricArray, FabricInt, FabricString, FabricSymbol
+  FabricArray, FabricBoolean, FabricInt, FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import { FlanParser } from '@this/flan-parse';
+import { Utf8 } from '@this/util';
 
 import { ImportSources } from '#x/ImportSources';
 import { ReplSession } from '#x/ReplSession';
 import { StandardImports } from '#x/StandardImports';
 import { Vat } from '#x/Vat';
+import { VatMaker } from '#x/VatMaker';
 
 /**
  * Evaluates one text entry in a `ReplSession`, parsing it with the session's
@@ -390,5 +392,235 @@ describe('ReplSession checkpoints', () => {
       .toThrow(RangeError);
     expect(session.lastUndoLogSize).toBe(2);
     expect(evalEntry(session, 'a')).toEqual(new FabricInt(5000n));
+  });
+
+  describe('interrupted stream and reader handling', () => {
+    /**
+     * Makes a `ByteSource` over UTF-8 text that invokes `onRead(callIndex)`
+     * before returning up to `chunkSize` bytes.
+     *
+     * @param {string} text The input text.
+     * @param {number} chunkSize Maximum bytes per read.
+     * @param {(n: number) => void} [onRead] Optional hook before each read.
+     * @returns {import('@this/std-core').ByteSource} The byte source.
+     */
+    const makeSource = (text, chunkSize, onRead = () => { /* None. */ }) => {
+      const bytes = Utf8.encode(text);
+      let   at    = 0;
+      let   calls = 0;
+
+      return {
+        read: (buf) => {
+          calls++;
+          onRead(calls);
+
+          const n = Math.min(buf.length, chunkSize, bytes.length - at);
+
+          buf.set(bytes.subarray(at, at + n));
+          at += n;
+          return n;
+        },
+        close: () => { /* Nothing to close. */ }
+      };
+    };
+
+    /**
+     * Throws either a `RangeError` (stack overflow) or a simulated `Ctrl-C`
+     * interrupt error.
+     *
+     * @param {'crash'|'sigint'} kind Failure kind.
+     */
+    const failWith = (kind) => {
+      if (kind === 'crash') {
+        throw new RangeError('Maximum call stack size exceeded');
+      }
+
+      const err = new Error('Script execution was interrupted by `SIGINT`');
+
+      /** @type {*} */ (err).code = 'ERR_SCRIPT_EXECUTION_INTERRUPTED';
+      throw err;
+    };
+
+    test.each(['crash', 'sigint'])(
+      'closes active readers, byte reads, and forwarders on %s while keeping sibling streams, marks, and `stdin` alive',
+      (kind) => {
+        const files = {
+          'val.txt':  () => makeSource('1 2 3 4\n', 2, (n) => {
+            if (n === 2) {
+              failWith(/** @type {'crash'|'sigint'} */ (kind));
+            }
+          }),
+          'sep.txt':  () => makeSource('abc\ndef\nghi\n', 2, (n) => {
+            if (n === 2) {
+              failWith(/** @type {'crash'|'sigint'} */ (kind));
+            }
+          }),
+          'term.txt': () => makeSource('abc\ndef\nghi\n', 2, (n) => {
+            if (n === 2) {
+              failWith(/** @type {'crash'|'sigint'} */ (kind));
+            }
+          }),
+          'byte.txt': () => makeSource('abcdef', 2, (n) => {
+            if (n === 2) {
+              failWith(/** @type {'crash'|'sigint'} */ (kind));
+            }
+          }),
+          'fwd.txt':  () => makeSource('['.repeat(600), 64),
+          'fwd2.txt': () => makeSource('10 20 30\n', 2, (n) => {
+            if (n === 2) {
+              failWith(/** @type {'crash'|'sigint'} */ (kind));
+            }
+          }),
+          'safe.txt': () => makeSource('keep1\nkeep2\n', 64)
+        };
+
+        let   stdinReads = 0;
+        const stdinSrc   = makeSource('line1\nline2\n', 6, () => {
+          stdinReads++;
+          if (stdinReads === 2) {
+            failWith(/** @type {'crash'|'sigint'} */ (kind));
+          }
+        });
+
+        const imports = StandardImports.of({
+          stdin:      stdinSrc,
+          fileSystem: {
+            openSource: (p) => files[/** @type {keyof typeof files} */ (p)](),
+            openOutput: () => ({ write: () => null, close: () => null })
+          },
+          vats: VatMaker.STANDARD
+        });
+        const session = new ReplSession(new Vat(imports));
+
+        evalEntry(session, 'import { RewindableInputStream } from core:base');
+        evalEntry(session,
+          'import { flanCode, fval1, string } from core:dataFormats');
+
+        // Sibling stream not being read, with a live mark.
+        evalEntry(session,
+          'const safe = new RewindableInputStream(fileSystem.openRead("safe.txt"))');
+        evalEntry(session, 'const safeMark = safe.mark()');
+        evalEntry(session, 'const safeR = string.reader(safe)');
+        expect(evalEntry(session, 'safeR.read()'))
+          .toEqual(new FabricString('keep1'));
+
+        // 1. Value reader (`fval1.reader`)
+        evalEntry(session,
+          'const sVal = new RewindableInputStream(fileSystem.openRead("val.txt"))');
+        evalEntry(session, 'const rVal = fval1.reader(sVal)');
+        expect(evalEntry(session, 'rVal.read()')).toEqual(new FabricInt(1n));
+        expect(() => evalEntry(session, 'rVal.read()')).toThrow();
+        expect(() => evalEntry(session, 'rVal.read()'))
+          .toThrow('it is closed.');
+        expect(() => evalEntry(session, 'sVal.readByte()'))
+          .toThrow('it is closed.');
+
+        // 2. Separated string reader (`@newlineSeparated`)
+        evalEntry(session,
+          'const sSep = new RewindableInputStream(fileSystem.openRead("sep.txt"))');
+        evalEntry(session, 'const rSep = string.reader(sSep)');
+        expect(() => evalEntry(session, 'rSep.read()')).toThrow();
+        expect(() => evalEntry(session, 'rSep.read()'))
+          .toThrow('it is closed.');
+        expect(() => evalEntry(session, 'sSep.readByte()'))
+          .toThrow('it is closed.');
+
+        // 3. Terminated string reader (`@newlineTerminated`)
+        evalEntry(session,
+          'const sTerm = new RewindableInputStream(fileSystem.openRead("term.txt"))');
+        evalEntry(session,
+          'const rTerm = string.reader(sTerm, split: @newlineTerminated)');
+        expect(() => evalEntry(session, 'rTerm.read()')).toThrow();
+        expect(() => evalEntry(session, 'rTerm.read()'))
+          .toThrow('it is closed.');
+
+        // 4. Direct byte reads (`readByte`)
+        evalEntry(session,
+          'const sByte = new RewindableInputStream(fileSystem.openRead("byte.txt"))');
+        expect(evalEntry(session, 'sByte.readByte()'))
+          .toEqual(new FabricInt(0x61n));
+        expect(evalEntry(session, 'sByte.readByte()'))
+          .toEqual(new FabricInt(0x62n));
+        expect(() => evalEntry(session, 'sByte.readByte()')).toThrow();
+        expect(() => evalEntry(session, 'sByte.readByte()'))
+          .toThrow('it is closed.');
+
+        // 5. Cross-vat `Forwarder` stream + reader:
+        // (a) vat-ending failure in parent's parser closes both reader and
+        //     forwarded stream while keeping the child vat alive.
+        evalEntry(session,
+          'const cv = vats.make(flanCode.parse('
+          + '"import { RewindableInputStream } from core:base\\n'
+          + 'fn main() => fn (f) => new RewindableInputStream(f)"))');
+        evalEntry(session, 'const makeFwd = cv.init()');
+        evalEntry(session,
+          'const fwdS = makeFwd(fileSystem.openRead("fwd.txt"))');
+        evalEntry(session, 'const fwdR = fval1.reader(fwdS)');
+        expect(() => evalEntry(session, 'fwdR.read()')).toThrow();
+        expect(evalEntry(session, 'cv.ended')).toBe(FabricBoolean.FALSE);
+        expect(() => evalEntry(session, 'fwdR.read()'))
+          .toThrow('it is closed.');
+        expect(() => evalEntry(session, 'fwdS.readByte()'))
+          .toThrow('it is closed.');
+
+        // (b) failure inside child vat ends child vat; later reads refuse.
+        evalEntry(session,
+          'const cv2 = vats.make(flanCode.parse('
+          + '"import { RewindableInputStream } from core:base\\n'
+          + 'fn main() => fn (f) => new RewindableInputStream(f)"))');
+        evalEntry(session, 'const makeFwd2 = cv2.init()');
+        evalEntry(session,
+          'const fwdS2 = makeFwd2(fileSystem.openRead("fwd2.txt"))');
+        evalEntry(session, 'const fwdR2 = fval1.reader(fwdS2)');
+        expect(() => evalEntry(session, 'fwdR2.read()')).toThrow();
+        expect(() => evalEntry(session, 'fwdR2.read()'))
+          .toThrow('The vat has ended');
+
+        // 6. `stdin` wrapper interrupted: wrapper/reader close; `stdin` lives.
+        evalEntry(session, 'const sIn = new RewindableInputStream(stdin)');
+        evalEntry(session, 'const rIn = string.reader(sIn)');
+        expect(evalEntry(session, 'rIn.read()'))
+          .toEqual(new FabricString('line1'));
+        expect(() => evalEntry(session, 'rIn.read()')).toThrow();
+        expect(() => evalEntry(session, 'rIn.read()'))
+          .toThrow('it is closed.');
+        expect(() => evalEntry(session, 'sIn.readByte()'))
+          .toThrow('it is closed.');
+        expect(evalEntry(session,
+          'string.reader(new RewindableInputStream(stdin)).read()'))
+          .toEqual(new FabricString('line2'));
+
+        // 7. Untouched sibling stream and its mark still work cleanly.
+        expect(evalEntry(session, 'safeMark.isLive')).toBe(FabricBoolean.TRUE);
+        evalEntry(session, 'safeMark.rewind()');
+        expect(evalEntry(session, 'safeR.read()'))
+          .toEqual(new FabricString('keep1'));
+        expect(evalEntry(session, 'safeR.read()'))
+          .toEqual(new FabricString('keep2'));
+      });
+
+    test('ordinary read errors do not close the stream or reader', () => {
+      const imports = StandardImports.of({
+        fileSystem: {
+          openSource: () => makeSource('1 [2, ]', 64),
+          openOutput: () => ({ write: () => null, close: () => null })
+        }
+      });
+      const session = new ReplSession(new Vat(imports));
+
+      evalEntry(session, 'import { RewindableInputStream } from core:base');
+      evalEntry(session, 'import { fval1 } from core:dataFormats');
+      evalEntry(session,
+        'const s = new RewindableInputStream(fileSystem.openRead("bad.txt"))');
+      evalEntry(session, 'const m = s.mark()');
+      evalEntry(session, 'const r = fval1.reader(s)');
+      expect(evalEntry(session, 'r.read()')).toEqual(new FabricInt(1n));
+      expect(() => evalEntry(session, 'r.read()')).toThrow(FlanSyntaxError);
+
+      // Stream and mark are still open and usable after ordinary syntax error.
+      expect(evalEntry(session, 'm.isLive')).toBe(FabricBoolean.TRUE);
+      evalEntry(session, 'm.rewind()');
+      expect(evalEntry(session, 'r.read()')).toEqual(new FabricInt(1n));
+    });
   });
 });

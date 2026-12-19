@@ -17,6 +17,10 @@ import {
 export class ActiveReads {
   // @defaultConstructor
 
+  //
+  // Static members
+  //
+
   /** @type {number} Nesting depth of active tracked REPL evaluations. */
   static #depth = 0;
 
@@ -37,7 +41,7 @@ export class ActiveReads {
   }
 
   /**
-   * Begins tracking for an entry and returns the stack mark for {@link #finish}.
+   * Begins tracking and returns the stack mark for {@link #finish}.
    *
    * @returns {number} The stack mark.
    */
