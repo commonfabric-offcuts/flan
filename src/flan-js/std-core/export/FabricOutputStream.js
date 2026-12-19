@@ -37,18 +37,15 @@ export class FabricOutputStream extends FabricObject {
    * Constructs an instance.
    *
    * @param {FabricIota} iota The stream's `iota`.
-   * @param {PrintSink} sink Where the output goes.
+   * @param {PrintSink|OutputStreamState} sink Where the output goes, or a
+   *   shared {@link OutputStreamState} (internal).
    */
   constructor(iota, sink) {
     super(iota);
 
-    if (sink === /** @type {*} */ (FabricOutputStream.#SHARED)) {
-      // Filled in by {@link #remake}.
-      this.#state = /** @type {*} */ (null);
-      return;
-    }
-
-    this.#state = new OutputStreamState(sink);
+    this.#state = (sink instanceof OutputStreamState)
+      ? sink
+      : new OutputStreamState(sink);
   }
 
   //
@@ -90,12 +87,7 @@ export class FabricOutputStream extends FabricObject {
    * @returns {FabricOutputStream} The remade stream.
    */
   remake(iota) {
-    const result = new FabricOutputStream(
-      iota, /** @type {*} */ (FabricOutputStream.#SHARED));
-
-    result.#state = this.#state;
-
-    return result;
+    return new FabricOutputStream(iota, this.#state);
   }
 
   /**
@@ -247,12 +239,6 @@ export class FabricOutputStream extends FabricObject {
 
   /** @type {FabricClass} The class of these objects, `OutputStream`. */
   static CLASS = FabricClass.define('OutputStream', -9n);
-
-  /**
-   * @type {symbol} Private token passed to the constructor by {@link #remake}
-   * so that a remade stream receives the shared {@link OutputStreamState}.
-   */
-  static #SHARED = Symbol('shared');
 
   /**
    * Indicates whether a string has no unpaired surrogate, and so can be

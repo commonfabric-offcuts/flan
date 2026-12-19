@@ -55,18 +55,15 @@ export class FabricInputStream extends FabricObject {
    * Constructs an instance.
    *
    * @param {FabricIota} iota The stream's `iota`.
-   * @param {ByteSource} source Where the bytes come from.
+   * @param {ByteSource|InputStreamState} source Where the bytes come from, or
+   *   a shared {@link InputStreamState} (internal).
    */
   constructor(iota, source) {
     super(iota);
 
-    if (source === /** @type {*} */ (FabricInputStream.#SHARED)) {
-      // Filled in by {@link #remake}.
-      this.#state = /** @type {*} */ (null);
-      return;
-    }
-
-    this.#state = new InputStreamState(source);
+    this.#state = (source instanceof InputStreamState)
+      ? source
+      : new InputStreamState(source);
   }
 
   //
@@ -190,12 +187,7 @@ export class FabricInputStream extends FabricObject {
    * @returns {FabricInputStream} The remade stream.
    */
   remake(iota) {
-    const result = new FabricInputStream(
-      iota, /** @type {*} */ (FabricInputStream.#SHARED));
-
-    result.#state = this.#state;
-
-    return result;
+    return new FabricInputStream(iota, this.#state);
   }
 
   /**
@@ -299,12 +291,6 @@ export class FabricInputStream extends FabricObject {
 
   /** @type {FabricClass} The class of these objects, `InputStream`. */
   static CLASS = FabricClass.define('InputStream', -10n);
-
-  /**
-   * @type {symbol} Private token passed to the constructor by {@link #remake}
-   * so that a remade stream receives the shared {@link InputStreamState}.
-   */
-  static #SHARED = Symbol('shared');
 
   static {
     Object.freeze(this);
