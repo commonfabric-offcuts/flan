@@ -7,8 +7,10 @@ import { ImportSources, StandardImports, Vat, VatMaker } from '@this/flan-exec';
 import { FlanParser, VatMains } from '@this/flan-parse';
 import { FabricDataFormats } from '@this/std-builtins';
 import {
-  FabricError, FabricForwarder, FabricOutputStream, FabricVat, FabricVats
+  FabricError, FabricForwarder, FabricInputStream, FabricOutputStream,
+  FabricVat, FabricVats
 } from '@this/std-core';
+import { Utf8 } from '@this/util';
 
 import { MethodCaller } from '#p/MethodCaller';
 import { VatSides } from '#p/VatSides';
@@ -275,6 +277,247 @@ describe('VatMaker', () => {
       .toStrictEqual([true, 2, 'StreamClosed']);
     secondToo.close();
     expect(closes).toBe(2);
+  });
+
+  test('remakes standard streams across vats, sends them to a third vat, and returns originals back home', () => {
+    const writes  = [];
+    const bytes   = Utf8.encode('1+2\n3\r\n  ]');
+    let   at      = 0;
+    let   inClose = 0;
+    let   outClose = 0;
+    const stdinSrc = {
+      read: (buffer) => {
+        const count = Math.min(buffer.length, bytes.length - at);
+
+        buffer.set(bytes.subarray(at, at + count));
+        at += count;
+        return count;
+      },
+      close:      () => { inClose++; },
+      isTerminal: true
+    };
+    const stdoutSink = {
+      printStr:   (text) => writes.push(['out', text]),
+      printValue: (v) => writes.push(['out-val', v.value]),
+      close:      () => { outClose++; },
+      isTerminal: true,
+      columns:    96
+    };
+    const stderrSink = {
+      printStr:   (text) => writes.push(['err', text]),
+      printValue: (v) => writes.push(['err-val', v.value]),
+      isTerminal: false,
+      columns:    null
+    };
+
+    const vatA   = new Vat(StandardImports.of({
+      stdin: stdinSrc, stdout: stdoutSink, stderr: stderrSink
+    }));
+    const sideA  = VatSides.of(
+      /** @type {IotaFactory} */ (vatA.globalEnvironment.iotaFactory));
+    const sideB  = VatSides.of(new IotaFactory());
+    const sideC  = VatSides.of(new IotaFactory());
+    const stdinA  = /** @type {FabricInputStream} */ (
+      vatA.capabilityElseNull('stdin'));
+    const stdoutA = /** @type {FabricOutputStream} */ (
+      vatA.capabilityElseNull('stdout'));
+    const stderrA = /** @type {FabricOutputStream} */ (
+      vatA.capabilityElseNull('stderr'));
+
+    // Remade in B: distinct objects, same class and name, stable per vat.
+    const stdinB  = /** @type {FabricInputStream} */ (
+      VatSides.cross(stdinA, sideA, sideB));
+    const stdoutB = /** @type {FabricOutputStream} */ (
+      VatSides.cross(stdoutA, sideA, sideB));
+    const stderrB = /** @type {FabricOutputStream} */ (
+      VatSides.cross(stderrA, sideA, sideB));
+
+    expect(stdinB).toBeInstanceOf(FabricInputStream);
+    expect(stdinB).not.toBe(stdinA);
+    expect(stdoutB).toBeInstanceOf(FabricOutputStream);
+    expect(stdoutB).not.toBe(stdoutA);
+    expect(stderrB).toBeInstanceOf(FabricOutputStream);
+    expect(stderrB).not.toBe(stderrA);
+    expect(VatSides.cross(stdinA, sideA, sideB)).toBe(stdinB);
+    expect(VatSides.cross(stdoutA, sideA, sideB)).toBe(stdoutB);
+
+    // Sent back to A: the exact originals.
+    expect(VatSides.cross(stdinB, sideB, sideA)).toBe(stdinA);
+    expect(VatSides.cross(stdoutB, sideB, sideA)).toBe(stdoutA);
+    expect(VatSides.cross(stderrB, sideB, sideA)).toBe(stderrA);
+
+    // Sent on to C: distinct again, returning to A gives A's, to B gives B's.
+    const stdinC  = /** @type {FabricInputStream} */ (
+      VatSides.cross(stdinB, sideB, sideC));
+    const stdoutC = /** @type {FabricOutputStream} */ (
+      VatSides.cross(stdoutB, sideB, sideC));
+
+    expect(stdinC).not.toBe(stdinA);
+    expect(stdinC).not.toBe(stdinB);
+    expect(VatSides.cross(stdinC, sideC, sideA)).toBe(stdinA);
+    expect(VatSides.cross(stdinC, sideC, sideB)).toBe(stdinB);
+    expect(VatSides.cross(stdoutC, sideC, sideA)).toBe(stdoutA);
+    expect(VatSides.cross(stdoutC, sideC, sideB)).toBe(stdoutB);
+
+    // Interleaved output across A, B, and C, with identical terminal getters.
+    stdoutA._model_printStr(new FabricString('a'));
+    stdoutB._model_printStr(new FabricString('b'));
+    stdoutC._model_printStr(new FabricString('c'));
+    stderrB._model_printStr(new FabricString('e'));
+    expect(writes).toStrictEqual([
+      ['out', 'a'], ['out', 'b'], ['out', 'c'], ['err', 'e']
+    ]);
+    expect(stdoutB['_model_get isTerminal']()).toBe(FabricBoolean.TRUE);
+    expect(stdoutC['_model_get columns']()?.equals(FabricInt.from(96)))
+      .toBe(true);
+    expect(stderrB['_model_get isTerminal']()).toBe(FabricBoolean.FALSE);
+    expect(stderrB['_model_get columns']()).toBeNull();
+    expect(stdinB['_model_get isTerminal']()).toBe(FabricBoolean.TRUE);
+
+    // Interleaved reads across A, B, and C with look-ahead and line/column.
+    const fval1 = /** @type {*} */ (FabricDataFormats.forNameElseNull('fval1'));
+
+    expect(fval1._model_read(stdinA)).toStrictEqual(new FabricInt(1n));
+    expect(stdinB._model_readByte()).toStrictEqual(new FabricInt(43n));
+    expect(fval1._model_read(stdinC)).toStrictEqual(new FabricInt(2n));
+    expect(fval1._model_read(stdinB)).toStrictEqual(new FabricInt(3n));
+    expect(stdinA._model_readByte()).toStrictEqual(new FabricInt(13n));
+    expect(() => fval1._model_read(stdinC))
+      .toThrow('stdin:3:3: Unmatched `]`.');
+
+    // Closing from C closes A and B too, calling underlying `close()` once.
+    stdinC.close();
+    stdoutC.close();
+    expect([stdinA.closed, stdinB.closed, stdinC.closed, inClose])
+      .toStrictEqual([true, true, true, 1]);
+    expect([stdoutA.closed, stdoutB.closed, stdoutC.closed, outClose])
+      .toStrictEqual([true, true, true, 1]);
+    stdinA.close();
+    stdoutA.close();
+    expect([inClose, outClose]).toStrictEqual([1, 1]);
+  });
+
+  test('keeps a third vat\'s remade stream working after the middle vat ends', () => {
+    const bytes = Utf8.encode('10 20 30');
+    let   at    = 0;
+    const vatA  = new Vat(StandardImports.of({
+      vats:  VatMaker.STANDARD,
+      stdin: {
+        read: (buffer) => {
+          const count = Math.min(buffer.length, bytes.length - at);
+
+          buffer.set(bytes.subarray(at, at + count));
+          at += count;
+          return count;
+        }
+      }
+    }));
+    const vatsA = /** @type {FabricVats} */ (vatA.capabilityElseNull('vats'));
+    const stdinA = /** @type {FabricInputStream} */ (
+      vatA.capabilityElseNull('stdin'));
+    const kidC = FlanParser.parseProgram(
+      'import { fval1 } from core:dataFormats\n'
+      + 'let ?held\n'
+      + 'fn main() :: Record => {\n'
+      + '  take: fn (s :: Object) :: void { held = s },\n'
+      + '  val: fn () => fval1.read(held) ?? @end,\n'
+      + '  stream: fn () :: Object => held\n'
+      + '}');
+    const kidB = FlanParser.parseProgram(
+      'fn main(g :: Record) :: void { g[@take](g[@stdin]) }');
+
+    const vatB  = /** @type {FabricVat} */ (vatsA._model_make(kidB));
+    const vatC  = /** @type {FabricVat} */ (vatsA._model_make(kidC));
+    const faceC = /** @type {FabricRecord} */ (vatC._model_init());
+
+    // B receives `stdinA` (remade as `stdinB`) and passes it directly into C.
+    vatB._model_init(new FabricRecord([
+      ['stdin', stdinA], ['take', faceC.getElseNull('take')]
+    ]));
+
+    const fval1 = /** @type {*} */ (FabricDataFormats.forNameElseNull('fval1'));
+
+    expect(fval1._model_read(stdinA)).toStrictEqual(new FabricInt(10n));
+    expect(call(faceC.getElseNull('val'))).toStrictEqual(new FabricInt(20n));
+
+    // Ending B leaves C's stream sharing state with A and returning A's origin.
+    vatB._model_end();
+    expect(fval1._model_read(stdinA)).toStrictEqual(new FabricInt(30n));
+    expect(call(faceC.getElseNull('val'))).toStrictEqual(new FabricSymbol('end'));
+    expect(call(faceC.getElseNull('stream'))).toBe(stdinA);
+  });
+
+  test('propagates host-closed source and sink state across vats', () => {
+    let   inCloses  = 0;
+    let   outCloses = 0;
+    const bytes     = Utf8.encode('1 2');
+    let   at        = 0;
+    const inSrc     = {
+      read: (buffer) => {
+        const count = Math.min(buffer.length, bytes.length - at);
+
+        buffer.set(bytes.subarray(at, at + count));
+        at += count;
+        return count;
+      },
+      closed: false,
+      close:  () => { inCloses++; }
+    };
+    const outSink = {
+      printStr:   () => null,
+      printValue: () => null,
+      closed:     false,
+      close:      () => { outCloses++; }
+    };
+    const vatA  = new Vat(
+      StandardImports.of({ stdin: inSrc, stdout: outSink }));
+    const sideA = VatSides.of(
+      /** @type {IotaFactory} */ (vatA.globalEnvironment.iotaFactory));
+    const sideB = VatSides.of(new IotaFactory());
+    const inA   = /** @type {FabricInputStream} */ (
+      vatA.capabilityElseNull('stdin'));
+    const outA  = /** @type {FabricOutputStream} */ (
+      vatA.capabilityElseNull('stdout'));
+    const inB   = /** @type {FabricInputStream} */ (
+      VatSides.cross(inA, sideA, sideB));
+    const outB  = /** @type {FabricOutputStream} */ (
+      VatSides.cross(outA, sideA, sideB));
+    const fval1 = /** @type {*} */ (FabricDataFormats.forNameElseNull('fval1'));
+
+    expect(fval1._model_read(inA)).toStrictEqual(new FabricInt(1n));
+    inSrc.closed   = true;
+    outSink.closed = true;
+
+    expect([inA.closed, inB.closed, outA.closed, outB.closed])
+      .toStrictEqual([true, true, true, true]);
+    expect(problemOf(() => fval1._model_read(inB))).toBe('StreamClosed');
+    expect(problemOf(() => outB._model_printStr(new FabricString('x'))))
+      .toBe('StreamClosed');
+    inB.close();
+    outB.close();
+    expect([inCloses, outCloses]).toStrictEqual([0, 0]);
+  });
+
+  test('gives a standard stream a fresh sequence number when the receiving vat already has one', () => {
+    const quiet = { printStr: () => null, printValue: () => null };
+    const vatA  = new Vat(StandardImports.of({ stdout: quiet }));
+    const vatB  = new Vat(StandardImports.of({ stdout: quiet }));
+    const sideA = VatSides.of(
+      /** @type {IotaFactory} */ (vatA.globalEnvironment.iotaFactory));
+    const sideB = VatSides.of(
+      /** @type {IotaFactory} */ (vatB.globalEnvironment.iotaFactory));
+    const outA  = /** @type {FabricOutputStream} */ (
+      vatA.capabilityElseNull('stdout'));
+    const outB  = /** @type {FabricOutputStream} */ (
+      vatB.capabilityElseNull('stdout'));
+    const remade = /** @type {FabricOutputStream} */ (
+      VatSides.cross(outA, sideA, sideB));
+
+    expect(remade).not.toBe(outA);
+    expect(remade).not.toBe(outB);
+    expect(remade.iota.sequence >= 0n).toBe(true);
+    expect(remade.iota.sequence).not.toBe(outB.iota.sequence);
+    expect(VatSides.cross(remade, sideB, sideA)).toBe(outA);
   });
 
   test('ends the vat on an error which ends the run', () => {
