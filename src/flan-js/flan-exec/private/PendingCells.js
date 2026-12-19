@@ -20,6 +20,13 @@ export class PendingCells {
   static #pending = new WeakMap();
 
   /**
+   * @type {Array<Cell>} Cells marked pending since the stack last cleared, so
+   * a REPL checkpoint rollback after a `Ctrl-C` interrupt (which skips
+   * `finally`) can settle any cells left pending.
+   */
+  static #active = [];
+
+  /**
    * @type {number} How many cells are pending (so that a reference which finds
    * `void` need look no further while it is zero, as it is but while a class's
    * superclass expression is evaluated).
@@ -39,6 +46,7 @@ export class PendingCells {
       const cell = new Cell(null, true);
 
       PendingCells.#pending.set(cell, name);
+      PendingCells.#active.push(cell);
       PendingCells.#count++;
 
       return cell;
@@ -65,6 +73,16 @@ export class PendingCells {
   }
 
   /**
+   * Captures the current pending-cell watermark so {@link #settleSince} can
+   * settle any cells left pending if an interrupt skips `finally`.
+   *
+   * @returns {number} The watermark.
+   */
+  static mark() {
+    return PendingCells.#active.length;
+  }
+
+  /**
    * Ends a cell's pendency, if it is pending.
    *
    * @param {Cell} cell The cell.
@@ -72,6 +90,26 @@ export class PendingCells {
   static settle(cell) {
     if (PendingCells.#pending.delete(cell)) {
       PendingCells.#count--;
+
+      if (PendingCells.#count === 0) {
+        PendingCells.#active.length = 0;
+      }
+    }
+  }
+
+  /**
+   * Settles every cell marked pending at or after `watermark` (used when
+   * rolling back after a `Ctrl-C` interrupt skips `FuncsExec`'s `finally`).
+   *
+   * @param {number} watermark The value returned by {@link #mark}.
+   */
+  static settleSince(watermark) {
+    for (let i = PendingCells.#active.length - 1; i >= watermark; i--) {
+      PendingCells.settle(PendingCells.#active[i]);
+    }
+
+    if (PendingCells.#active.length > watermark) {
+      PendingCells.#active.length = watermark;
     }
   }
 

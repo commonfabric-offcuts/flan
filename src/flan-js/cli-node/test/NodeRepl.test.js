@@ -346,15 +346,16 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     expect(res.output).toContain('42\r\n');
   });
 
-  test('handles Ctrl-C at prompt, in a loop with open files, and while waiting on a child vat', () => {
+  test('handles Ctrl-C at prompt, restores checkpoint with open files, and interrupts a child vat', () => {
     const tmpDir  = fs.mkdtempSync(path.join(os.tmpdir(), 'flan-repl-'));
     const outPath = path.join(tmpDir, 'out.txt');
+    const newPath = path.join(tmpDir, 'new.txt');
 
     try {
       const res = runFlanPty(['--tty=none'], [
-        { send: '\x1b[200~const a = 7\na * 6\x1b[201~\r' },
+        { send: '\x1b[200~let a = 7\na * 6\x1b[201~\r' },
         { send: `const f = fileSystem.openWrite("${outPath}"); f.printStr("before\\n")\r` },
-        { send: 'while (true) {}\r', wait: 0.25 },
+        { send: `a = 999; const f2 = fileSystem.openWrite("${newPath}"); f2.printStr("part\\n"); while (true) {}\r`, wait: 0.25 },
         { send: '\x03', wait: 0.35 },
         { send: 'f.printStr("after\\n"); a + 1\r' },
         {
@@ -375,9 +376,11 @@ describe('NodeRepl (real PTY end-to-end)', () => {
       expect(res.ttyRestored).toBe(true);
       expect(res.output).toContain('42\r\n');
       expect(res.output).toContain('Interrupted.\r\n');
+      // `a` was rolled back to 7 on Ctrl-C, so `a + 1` is 8.
       expect(res.output).toContain('8\r\n');
       expect(res.output).toContain('3\r\n');
       expect(fs.readFileSync(outPath, 'utf-8')).toBe('before\nafter\n');
+      expect(fs.readFileSync(newPath, 'utf-8')).toBe('part\n');
     } finally {
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }

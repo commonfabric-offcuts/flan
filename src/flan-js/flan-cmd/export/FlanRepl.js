@@ -302,10 +302,7 @@ export class FlanRepl {
         : FlanRuntimeError.engineFailure(error).message;
 
       this.#writeError(line);
-      this.#endVat();
-      this.#sources.clear();
-      this.#startVat();
-      this.#writeError('flan: Vat ended; session reset.');
+      this.#writeError('flan: Restored session to checkpoint.');
       return this.#result(null);
     }
 

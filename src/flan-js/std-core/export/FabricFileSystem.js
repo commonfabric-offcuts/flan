@@ -84,6 +84,14 @@ export class FabricFileSystem extends FabricObject {
   //
 
   /**
+   * @returns {number} Number of streams opened through this file system so far
+   * (used as a watermark for {@link #closeSince}).
+   */
+  get openedCount() {
+    return this.#opened.length;
+  }
+
+  /**
    * @returns {FileOpener} How files are opened: the host's facility, which a
    * vat made with this one's grant of `fileSystem` gets its own `fileSystem`
    * around.
@@ -102,6 +110,24 @@ export class FabricFileSystem extends FabricObject {
     this.#opened = [];
 
     for (const stream of opened) {
+      stream.close();
+    }
+  }
+
+  /**
+   * Closes and drops every stream opened at or after `count` (from
+   * {@link #openedCount}), leaving streams opened earlier intact.
+   *
+   * @param {number} count The prior {@link #openedCount} watermark.
+   */
+  closeSince(count) {
+    if (count >= this.#opened.length) {
+      return;
+    }
+
+    const recent = this.#opened.splice(count);
+
+    for (const stream of recent) {
       stream.close();
     }
   }

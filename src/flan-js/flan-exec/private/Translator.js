@@ -22,6 +22,7 @@ import { KeywordListExec } from '#p/KeywordListExec';
 import { LexicalScope } from '#p/LexicalScope';
 import { LiteralExec } from '#p/LiteralExec';
 import { LocalBreakExec } from '#p/LocalBreakExec';
+import { LoggedVarSetExec } from '#p/LoggedVarSetExec';
 import { LoopExec } from '#p/LoopExec';
 import { MemberGuardExec } from '#p/MemberGuardExec';
 import { MessageExec } from '#p/MessageExec';
@@ -63,6 +64,7 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/FunctionExec').KeywordArgSpec} KeywordArgSpec */
 /** @typedef {import('#p/KeywordListExec').KeywordPiece} KeywordPiece */
+/** @typedef {import('#p/UndoLog').UndoLog} UndoLog */
 /** @typedef {import('#x/ImportSources').ImportSources} ImportSources */
 /**
  * @typedef {Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If
@@ -144,6 +146,13 @@ export class Translator {
   #sources;
 
   /**
+   * @type {?UndoLog} Optional per-session undo log for REPL entries; when
+   * non-null, block assignments wrap `VarSetExec` in `LoggedVarSetExec`.
+   * Always `null` for ordinary programs.
+   */
+  #undoLog;
+
+  /**
    * @type {WeakMap<VarSet, string>} The assignments of classes' instance and
    * static variables (in their constructors and static constructors), each
    * with what its value is for, noted as each class is translated, whose
@@ -194,11 +203,14 @@ export class Translator {
    *
    * @param {ImportSources} sources The import resolution, which gives the
    *   intrinsics, too.
+   * @param {?UndoLog} [undoLog] Optional REPL checkpoint undo log, or `null`
+   *   (the default) for ordinary programs.
    */
-  constructor(sources) {
+  constructor(sources, undoLog = null) {
     this.#intrinsics = sources.intrinsics;
     this.#standard   = this.#intrinsics.isStandard;
     this.#sources    = sources;
+    this.#undoLog    = undoLog;
     Object.freeze(this);
   }
 
@@ -2248,16 +2260,21 @@ export class Translator {
         const expr    = this.#translateExpression(
           statement.expr, setSpan?.path ?? path, scope);
         const slotRef = scope.resolve(statement.name);
-        const exec    = new VarSetExec(statement.name, slotRef, expr,
+        const exec = new VarSetExec(statement.name, slotRef, expr,
           setSpan, statement.opt,
           this.#memberSets.get(statement) ?? null, guardExec, checkSpan,
           guardSlot);
+        const stmt = ((this.#undoLog !== null)
+            && ((slotRef.kind !== 'localValue')
+              || (slotRef.promotables !== null)))
+          ? new LoggedVarSetExec(exec, slotRef, this.#undoLog)
+          : exec;
 
         if (slotRef.promotables !== null) {
-          slotRef.promotables.push(exec);
+          slotRef.promotables.push(stmt);
         }
 
-        return exec;
+        return stmt;
       }
 
       return this.#translateExpression(statement, path, scope);

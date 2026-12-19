@@ -1,12 +1,15 @@
-import { FlanArgError } from '@this/error';
+import { FlanArgError, FlanError } from '@this/error';
 import { Import } from '@this/flan-ast';
+import { FabricFileSystem, FabricVats } from '@this/std-core';
 
 import { Cell } from '#p/Cell';
 import { ErrorValues } from '#p/ErrorValues';
 import { ExecFrame } from '#p/ExecFrame';
 import { Frames } from '#p/Frames';
 import { GuardedCell } from '#p/GuardedCell';
+import { PendingCells } from '#p/PendingCells';
 import { Translator } from '#p/Translator';
+import { UndoLog } from '#p/UndoLog';
 import { Vat } from '#x/Vat';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -62,6 +65,13 @@ export class ReplSession {
   #autoLastValue = true;
 
   /**
+   * @type {UndoLog} Undo log shared across all code translated for this
+   * session so vat-ending crashes and `Ctrl-C` interrupts restore mutated
+   * cells to their pre-entry values.
+   */
+  #undoLog = new UndoLog();
+
+  /**
    * Constructs an instance over the given vat, seeded with its grant and an
    * initial `void` binding for `_`.
    *
@@ -103,6 +113,14 @@ export class ReplSession {
    */
   get hasAutoLastValue() {
     return this.#autoLastValue;
+  }
+
+  /**
+   * @returns {number} Number of distinct cells logged by the most recent
+   * entry evaluation (for testing undo-log bounds).
+   */
+  get lastUndoLogSize() {
+    return this.#undoLog.lastSize;
   }
 
   /**
@@ -152,11 +170,21 @@ export class ReplSession {
       run       = (/** @type {() => ?BaseFabricValue} */ fn) => fn()
     } = options;
 
-    const translator = new Translator(this.#vat.importSources);
+    const translator = new Translator(this.#vat.importSources, this.#undoLog);
     const translated = translator.translateReplProgram(
       program, topBlocks, this.#lets);
     const frame      = ExecFrame.fromEnvironment(
       this.#env, translated.externalNames, translated.frameSize);
+
+    const fileSystem      = this.#vat.capabilityElseNull('fileSystem');
+    const vats            = this.#vat.capabilityElseNull('vats');
+    const openFilesBefore = (fileSystem instanceof FabricFileSystem)
+      ? fileSystem.openedCount
+      : 0;
+    const vatsBefore      = (vats instanceof FabricVats)
+      ? new Set(vats.madeHandles)
+      : null;
+    const pendingMark     = PendingCells.mark();
 
     const state       = Frames.state;
     const top         = state.top;
@@ -167,16 +195,41 @@ export class ReplSession {
     state.callSite    = null;
     state.iotaFactory = this.#env.iotaFactory;
 
+    this.#undoLog.begin();
+
     let result;
 
     try {
       result = run(() => translated.exec.evaluateElseNull(frame));
+    } catch (e) {
+      if (this.#shouldRollback(e)) {
+        this.#undoLog.rollback();
+        PendingCells.settleSince(pendingMark);
+
+        if (fileSystem instanceof FabricFileSystem) {
+          fileSystem.closeSince(openFilesBefore);
+        }
+
+        if ((vats instanceof FabricVats) && (vatsBefore !== null)) {
+          for (const handle of vats.madeHandles) {
+            if (!vatsBefore.has(handle)) {
+              handle.end();
+              vats.drop(handle);
+            }
+          }
+        }
+      } else {
+        this.#undoLog.commit();
+      }
+
+      throw e;
     } finally {
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
     }
 
+    this.#undoLog.commit();
     this.#commitImports(program, translated.importBindings);
     this.#commitDefs(translated.exportedDefs, frame);
 
@@ -185,6 +238,26 @@ export class ReplSession {
     }
 
     return result;
+  }
+
+  /**
+   * Indicates whether a thrown error should roll back the entry's checkpoint:
+   * `true` for `Ctrl-C` interrupts, vat-ending limit errors, and engine
+   * failures (such as stack overflow); `false` for `intrinsics.exit` and
+   * ordinary catchable Flan errors.
+   *
+   * @param {*} error The thrown value.
+   * @returns {boolean} `true` if the checkpoint should be restored.
+   */
+  #shouldRollback(error) {
+    if (this.#vat.exitStatusOf(error) !== null) {
+      return false;
+    }
+
+    return ((/** @type {*} */ (error))?.code
+        === 'ERR_SCRIPT_EXECUTION_INTERRUPTED')
+      || ReplSession.endsVat(error)
+      || !(error instanceof FlanError);
   }
 
   /**

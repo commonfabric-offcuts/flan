@@ -239,16 +239,25 @@ During evaluation, `stdin` reads live from the terminal in cooked mode.
 Syntax errors, unbound-variable errors, and ordinary runtime errors are written
 to `stderr` without ending the session. Entries are named `entry1`, `entry2`,
 and so on, and runtime errors inside functions defined by earlier entries
-locate back to the entry that defined them. When an entry fails partway through
-or is interrupted by `Ctrl-C`, side effects that already ran (output written,
-mutations to earlier `let` variables, opened files, created child vats) remain,
-while the failing entry's new top-level declarations and imports are not
-committed.
+locate back to the entry that defined them. When an entry raises an ordinary
+runtime error (one a `try` block could catch), it unwinds normally: mutations
+to earlier `let` variables, opened files, created child vats, and I/O that ran
+before the error remain, while the failing entry's new top-level declarations
+and imports are not committed.
 
-An error that ends the vat (a limit error that bypasses `try`, or an engine
-failure such as stack overflow) prints the error, closes open files and ends
-child vats, prints `flan: Vat ended; session reset.`, and starts a fresh vat
-with no prior bindings.
+Before each entry runs, the session takes a checkpoint. On a vat-ending crash
+(a limit error that bypasses `try`, or an engine failure such as stack
+overflow) or a `Ctrl-C` interrupt, the session rolls back to that checkpoint
+rather than abandoning the vat: every mutated `let` variable (top-level,
+captured, guarded, instance, and static) is restored to its pre-entry value,
+files opened and child vats created by the entry are closed and ended (earlier
+ones stay open), and the entry's new declarations and imports are discarded.
+On a vat-ending crash, `flan` prints `flan: Restored session to checkpoint.`.
+What cannot be undone stays as the entry left it: output already written to
+streams or files, input already read from streams, changes to files' contents,
+and state changes inside child vats created by earlier entries. If a crash or
+interrupt hits partway through an internal buffer or mark mutation on an input
+stream, that stream closes itself rather than continuing inconsistent.
 
 Leaving the session via `Ctrl-D`, double `Ctrl-C`, or `.exit` closes open
 files, ends child vats, restores terminal modes, and exits with status 0.
@@ -295,13 +304,16 @@ these explicit departures:
   `args`, and the rest) may be hidden by declaring it (including via
   <code><i>name</i> = <i>expr</i></code>), after which it follows the same
   rule.
-* **Halfway failures and interrupts**: Syntax errors, unbound variables,
-  ordinary runtime errors, and `Ctrl-C` interrupts return to the prompt without
-  ending the session; side effects that ran before the failure remain, while
-  the entry's new top-level declarations and imports are not committed.
-* **Vat-ending errors reset the vat**: Limit errors that bypass `try` and
-  engine failures such as stack overflow reset the session to a fresh vat
-  instead of ending the process with status 1.
+* **Ordinary runtime errors**: Syntax errors, unbound variables, and ordinary
+  runtime errors return to the prompt without ending the session; assignments
+  and other side effects that ran before an ordinary runtime error remain,
+  while the entry's new top-level declarations and imports are not committed.
+* **Checkpoints on crashes and `Ctrl-C`**: Vat-ending errors (limit errors that
+  bypass `try`, engine failures such as stack overflow) and `Ctrl-C` interrupts
+  restore the session to its pre-entry checkpoint instead of ending the process
+  (reverting mutated `let` variables and closing files and ending child vats
+  created by the entry; external I/O, files' contents, and earlier child vats'
+  state cannot be undone).
 * **Automatic value printing, unbuffered output, empty `args`, no AST input,
   and dot commands**: Each non-`void` entry value is printed automatically (as
   with `--eval`); `stdout` writes flush immediately rather than in batches;

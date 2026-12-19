@@ -128,6 +128,13 @@ export class RewindableState {
   #closed = false;
 
   /**
+   * @type {boolean} Whether a multi-field history/mark mutation is currently
+   * in progress; if a stack overflow or `Ctrl-C` interrupts partway through,
+   * the wrapper closes itself rather than continuing inconsistent.
+   */
+  #inMutation = false;
+
+  /**
    * @type {?{ byte: number, line: number, column: number }} The location
    * captured when this wrapper closed (or noticed its wrapped stream closed),
    * or `null` while still open.
@@ -175,6 +182,10 @@ export class RewindableState {
    * @returns {boolean} Whether the wrapper or its wrapped stream is closed.
    */
   get closed() {
+    if (this.#inMutation) {
+      this.close();
+    }
+
     return this.#closed || this.#wrapped.closed;
   }
 
@@ -199,7 +210,9 @@ export class RewindableState {
    * retained history first if the wrapped stream closed externally).
    */
   get inner() {
-    if (this.#wrapped.closed && !this.#closed) {
+    if (this.#inMutation) {
+      this.close();
+    } else if (this.#wrapped.closed && !this.#closed) {
       this.#clearOnClose();
     }
 
@@ -221,7 +234,9 @@ export class RewindableState {
    * stream is closed.
    */
   get location() {
-    if (this.#wrapped.closed && !this.#closed) {
+    if (this.#inMutation) {
+      this.close();
+    } else if (this.#wrapped.closed && !this.#closed) {
       this.#clearOnClose();
     }
 
@@ -240,6 +255,8 @@ export class RewindableState {
    * invalidating all live marks. Closing a closed wrapper does nothing.
    */
   close() {
+    this.#inMutation = false;
+
     if (!this.#closed) {
       this.#clearOnClose();
       this.#inner.close();
@@ -274,54 +291,62 @@ export class RewindableState {
     const wasEmpty = (this.#marks.length === 0);
     const snap     = this.#inner.snapshot(wasEmpty);
 
-    if (wasEmpty) {
-      const buffered = /** @type {Uint8Array} */ (snap.buffered);
+    this.#inMutation = true;
 
-      if (buffered.length > 0) {
-        this.#prependHistory(buffered);
-      } else if (this.#history.length === 0) {
-        this.#historyStart = snap.position;
-        this.#historyEnd   = snap.position;
+    try {
+      if (wasEmpty) {
+        const buffered = /** @type {Uint8Array} */ (snap.buffered);
+
+        if (buffered.length > 0) {
+          this.#prependHistory(buffered);
+        } else if (this.#history.length === 0) {
+          this.#historyStart = snap.position;
+          this.#historyEnd   = snap.position;
+        }
       }
-    }
 
-    const ceiling = (maxBytes === Infinity)
-      ? Infinity
-      : (snap.position + maxBytes);
-    const self = this;
+      const ceiling = (maxBytes === Infinity)
+        ? Infinity
+        : (snap.position + maxBytes);
+      const self = this;
 
-    /** @type {MarkRecord} */
-    const record = {
-      live:     true,
-      position: snap.position,
-      snapshot: snap,
-      maxBytes,
-      ceiling,
-      handle:   /** @type {*} */ (null)
-    };
+      /** @type {MarkRecord} */
+      const record = {
+        live:     true,
+        position: snap.position,
+        snapshot: snap,
+        maxBytes,
+        ceiling,
+        handle:   /** @type {*} */ (null)
+      };
 
-    const handle = Object.freeze({
-      get position() {
-        return record.position;
-      },
-      get isLive() {
-        return record.live && !self.closed;
+      const handle = Object.freeze({
+        get position() {
+          return record.position;
+        },
+        get isLive() {
+          return record.live && !self.closed;
+        }
+      });
+
+      record.handle = handle;
+      this.#marks.push(record);
+      this.#markRecords.set(handle, record);
+
+      // If `#inner` already buffered bytes past the new ceiling, reset `#inner`
+      // at `snap` so those already-saved bytes sit in `#history` and are
+      // governed by the new limit (dropping any cached parser series).
+      if (ceiling < this.#cursor) {
+        this.#inner  = new InputStreamState(this.#replaySource, snap);
+        this.#cursor = snap.position;
       }
-    });
 
-    record.handle = handle;
-    this.#marks.push(record);
-    this.#markRecords.set(handle, record);
-
-    // If `#inner` already buffered bytes past the new ceiling, reset `#inner`
-    // at `snap` so those already-saved bytes sit in `#history` and are
-    // governed by the new limit (dropping any cached parser series).
-    if (ceiling < this.#cursor) {
-      this.#inner  = new InputStreamState(this.#replaySource, snap);
-      this.#cursor = snap.position;
+      this.#inMutation = false;
+      return handle;
+    } catch (e) {
+      this.close();
+      throw e;
     }
-
-    return handle;
   }
 
   /**
@@ -332,6 +357,11 @@ export class RewindableState {
    * @param {RewindMark} mark The mark handle.
    */
   release(mark) {
+    if (this.#inMutation) {
+      this.close();
+      return;
+    }
+
     if (this.#wrapped.closed && !this.#closed) {
       this.#clearOnClose();
       return;
@@ -343,16 +373,24 @@ export class RewindableState {
       return;
     }
 
-    record.live = false;
-    this.#markRecords.delete(mark);
+    this.#inMutation = true;
 
-    const idx = this.#marks.indexOf(record);
+    try {
+      record.live = false;
+      this.#markRecords.delete(mark);
 
-    if (idx >= 0) {
-      this.#marks.splice(idx, 1);
+      const idx = this.#marks.indexOf(record);
+
+      if (idx >= 0) {
+        this.#marks.splice(idx, 1);
+      }
+
+      this.#trimHistory();
+      this.#inMutation = false;
+    } catch (e) {
+      this.close();
+      throw e;
     }
-
-    this.#trimHistory();
   }
 
   /**
@@ -376,20 +414,29 @@ export class RewindableState {
       throw FlanRuntimeError.markReleased();
     }
 
-    const kept = [];
+    this.#inMutation = true;
 
-    for (const other of this.#marks) {
-      if (other.position > record.position) {
-        other.live = false;
-        this.#markRecords.delete(other.handle);
-      } else {
-        kept.push(other);
+    try {
+      const kept = [];
+
+      for (const other of this.#marks) {
+        if (other.position > record.position) {
+          other.live = false;
+          this.#markRecords.delete(other.handle);
+        } else {
+          kept.push(other);
+        }
       }
-    }
 
-    this.#marks  = kept;
-    this.#inner  = new InputStreamState(this.#replaySource, record.snapshot);
-    this.#cursor = record.position;
+      this.#marks      = kept;
+      this.#inner      = new InputStreamState(this.#replaySource,
+        record.snapshot);
+      this.#cursor     = record.position;
+      this.#inMutation = false;
+    } catch (e) {
+      this.close();
+      throw e;
+    }
   }
 
   /**
@@ -565,27 +612,38 @@ export class RewindableState {
 
     // 1. Replay from `#history` in O(1) while `#cursor < #historyEnd`.
     if (this.#cursor < this.#historyEnd) {
-      const blockSize = RewindableState.#BLOCK_SIZE;
-      const rel       = (this.#cursor - this.#historyStart) + this.#baseOffset;
-      const blockIdx  = Math.floor(rel / blockSize);
-      const inBlock   = rel - (blockIdx * blockSize);
-      const avail     = Math.min(
-        blockSize - inBlock,
-        this.#historyEnd - this.#cursor);
-      const count     = Math.min(want, avail);
+      this.#inMutation = true;
 
-      into.set(
-        this.#history[blockIdx].subarray(inBlock, inBlock + count), 0);
-      this.#cursor += count;
+      try {
+        const blockSize = RewindableState.#BLOCK_SIZE;
+        const rel       = (this.#cursor - this.#historyStart)
+          + this.#baseOffset;
+        const blockIdx  = Math.floor(rel / blockSize);
+        const inBlock   = rel - (blockIdx * blockSize);
+        const avail     = Math.min(
+          blockSize - inBlock,
+          this.#historyEnd - this.#cursor);
+        const count     = Math.min(want, avail);
 
-      if (this.#marks.length === 0) {
-        this.#trimHistory();
+        into.set(
+          this.#history[blockIdx].subarray(inBlock, inBlock + count), 0);
+        this.#cursor += count;
+
+        if (this.#marks.length === 0) {
+          this.#trimHistory();
+        }
+
+        this.#inMutation = false;
+        return count;
+      } catch (e) {
+        this.close();
+        throw e;
       }
-
-      return count;
     }
 
-    // 2. Pull fresh bytes from `#wrapped` via `readSome()`.
+    // 2. Pull fresh bytes from `#wrapped` via `readSome()` (outside
+    // `#inMutation` so `Ctrl-C` while waiting for input does not close the
+    // stream).
     const target = (want === into.length) ? into : into.subarray(0, want);
     const got    = this.#wrapped.readSome(target, this.#path);
 
@@ -593,16 +651,23 @@ export class RewindableState {
       return 0;
     }
 
-    if (this.#marks.length > 0) {
-      this.#appendHistory(target, got);
-    } else {
-      this.#historyStart += got;
-      this.#historyEnd   += got;
+    this.#inMutation = true;
+
+    try {
+      if (this.#marks.length > 0) {
+        this.#appendHistory(target, got);
+      } else {
+        this.#historyStart += got;
+        this.#historyEnd   += got;
+      }
+
+      this.#cursor    += got;
+      this.#inMutation = false;
+      return got;
+    } catch (e) {
+      this.close();
+      throw e;
     }
-
-    this.#cursor += got;
-
-    return got;
   }
 
   /**

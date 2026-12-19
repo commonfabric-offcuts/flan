@@ -163,6 +163,13 @@ export class InputStreamState {
   #series = null;
 
   /**
+   * @type {boolean} Whether a multi-field buffer/tally mutation is currently in
+   * progress; if a stack overflow or `Ctrl-C` interrupts partway through, the
+   * stream closes itself rather than continuing in an inconsistent state.
+   */
+  #inMutation = false;
+
+  /**
    * Constructs an instance.
    *
    * @param {ByteSource} source Where the bytes come from.
@@ -202,6 +209,10 @@ export class InputStreamState {
    * says so through the source's `closed`.
    */
   get closed() {
+    if (this.#inMutation) {
+      this.close();
+    }
+
     return this.#closed || (this.#source.closed === true);
   }
 
@@ -236,14 +247,17 @@ export class InputStreamState {
    * be. Closing a closed stream does nothing.
    */
   close() {
-    if (!this.closed) {
-      this.#closed  = true;
-      this.#buffer  = new Uint8Array(0);
-      this.#start   = 0;
-      this.#end     = 0;
-      this.#counted = 0;
-      this.#series  = null;
+    if (!this.#closed && (this.#source.closed !== true)) {
+      this.#inMutation = false;
+      this.#closed     = true;
+      this.#buffer     = new Uint8Array(0);
+      this.#start      = 0;
+      this.#end        = 0;
+      this.#counted    = 0;
+      this.#series     = null;
       this.#source.close?.();
+    } else {
+      this.#inMutation = false;
     }
   }
 
@@ -331,26 +345,30 @@ export class InputStreamState {
       series.reader = new (/** @type {*} */ (parser))(
         this.#textChunks(series, false, path), path,
         { origin: this.#tally.origin });
-      this.#series  = series;
     }
 
-    let value;
+    // Clear `#series` before parsing so an error, stack overflow, or `Ctrl-C`
+    // interrupt (which skips `catch`) never leaves a half-advanced parser.
+    this.#series = null;
 
-    try {
-      value = series.reader.parseNext();
-    } catch (e) {
-      this.#series = null;
-      throw e;
-    }
-
+    const value = series.reader.parseNext();
     const chars = series.reader.consumedLength;
     const bytes = InputStreamState.#bytesThrough(series, chars);
 
-    this.#consume(bytes - series.bytes);
-    series.chars = chars;
-    series.bytes = bytes;
-    series.at    = this.#position;
-    this.#dropConsumed(series);
+    this.#inMutation = true;
+
+    try {
+      this.#consume(bytes - series.bytes);
+      series.chars = chars;
+      series.bytes = bytes;
+      series.at    = this.#position;
+      this.#dropConsumed(series);
+      this.#series     = series;
+      this.#inMutation = false;
+    } catch (e) {
+      this.close();
+      throw e;
+    }
 
     return value;
   }
@@ -722,21 +740,29 @@ export class InputStreamState {
       return;
     }
 
-    this.#settle();
+    this.#inMutation = true;
 
-    const available = this.#available;
-    const needed    = available + count;
-    const buffer    = (needed <= this.#buffer.length)
-      ? this.#buffer
-      : new Uint8Array(Math.max(needed, this.#buffer.length * 2));
+    try {
+      this.#settle();
 
-    buffer.set(this.#buffer.subarray(this.#start, this.#end), 0);
+      const available = this.#available;
+      const needed    = available + count;
+      const buffer    = (needed <= this.#buffer.length)
+        ? this.#buffer
+        : new Uint8Array(Math.max(needed, this.#buffer.length * 2));
 
-    this.#buffer     = buffer;
-    this.#discarded += this.#start;
-    this.#start      = 0;
-    this.#end        = available;
-    this.#counted    = 0;
+      buffer.set(this.#buffer.subarray(this.#start, this.#end), 0);
+
+      this.#buffer     = buffer;
+      this.#discarded += this.#start;
+      this.#start      = 0;
+      this.#end        = available;
+      this.#counted    = 0;
+      this.#inMutation = false;
+    } catch (e) {
+      this.close();
+      throw e;
+    }
   }
 
   /**
