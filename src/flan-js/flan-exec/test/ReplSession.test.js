@@ -232,6 +232,59 @@ describe('ReplSession', () => {
       new FabricInt(5n), new FabricInt(10n)
     ]));
   });
+
+  test.each([
+    ['a `const` initializer', 'class A { const x = 3; public get() => x }'],
+    ['a `let` initializer', 'class A { let x = 3; public get() => x }'],
+    ['a guarded `const` initializer',
+      'class A { const x :: Int = 3; public get() => x }'],
+    ['a guarded `let` initializer',
+      'class A { let x :: Int = 3; public get() => x }'],
+    ['an assignment in the constructor',
+      'class A { const x; constructor() { x = 3 }; public get() => x }'],
+    ['an assignment before `super()`',
+      'class A { const x; constructor() { x = 3; super() }\n'
+      + 'public get() => x }'],
+    ['an assignment after `super()`',
+      'class A { const x; constructor() { super(); x = 3 }\n'
+      + 'public get() => x }'],
+    ['a guarded variable assigned in the constructor',
+      'class A { let x :: Int = 1; constructor() { super(); x = 3 }\n'
+      + 'public get() => x }'],
+    ['an initializer in a superclass and in a subclass',
+      'class B { const b = 1; public getB() => b }\n'
+      + 'class A extends B { const x = 2; public get() => x + this.getB() }'],
+    ['an initializer in a member class',
+      'class A { let x = 1; class I { const y = 2; public sum() => x + y }\n'
+      + 'public get() => (new I()).sum() }'],
+    ['an initializer in a class expression',
+      'const A = class { const x = 3; public get() => x }']
+  ])('makes an object of a class with %s', (label_unused, text) => {
+    const session = new ReplSession(new Vat(ImportSources.CORE));
+    const value   = new FabricInt(3n);
+
+    evalEntry(session, text);
+    expect(evalEntry(session, 'new A().get()')).toEqual(value);
+    evalEntry(session, 'const a = new A()');
+    expect(evalEntry(session, 'a.get()')).toEqual(value);
+  });
+
+  test('checks the guards of instance variables that have initializers', () => {
+    const session = new ReplSession(new Vat(ImportSources.CORE));
+
+    evalEntry(session, 'class Bad { const x :: Int = "no"; public get() => x }');
+    expect(() => evalEntry(session, 'new Bad()')).toThrow(FlanRuntimeError);
+
+    evalEntry(session,
+      'class Good {\n'
+      + '  let x :: Int = 1\n'
+      + '  public set(v) { x = v }\n'
+      + '  public get() => x\n'
+      + '}\n'
+      + 'const good = new Good()');
+    expect(() => evalEntry(session, 'good.set("no")')).toThrow(FlanRuntimeError);
+    expect(evalEntry(session, 'good.get()')).toEqual(new FabricInt(1n));
+  });
 });
 
 describe('ReplSession checkpoints', () => {
@@ -351,6 +404,105 @@ describe('ReplSession checkpoints', () => {
     expect(evalEntry(session, 'leaked ?? @clean'))
       .toEqual(new FabricSymbol('clean'));
     expect(session.priorBindings.has('HalfMade')).toBe(false);
+  });
+
+  describe('objects of a class whose constructor takes no arguments', () => {
+    /**
+     * Makes a session with a function `overflow()` that overflows the stack,
+     * a `let` variable `count`, and a class `Pair` whose instance variables
+     * are all initialized, in an object `kept`.
+     *
+     * @returns {ReplSession} The session.
+     */
+    const makeSession = () => {
+      const session = new ReplSession(new Vat(ImportSources.CORE));
+
+      evalEntry(session, 'fn overflow(n) => overflow(n + 1)');
+      evalEntry(session, 'let count = 0');
+      evalEntry(session,
+        'class Pair {\n'
+        + '  let a = 1\n'
+        + '  let b :: Int = 2\n'
+        + '  public set(x, y) { a = x; b = y }\n'
+        + '  public get() => [a, b]\n'
+        + '}');
+      evalEntry(session, 'let kept = new Pair()');
+      evalEntry(session, 'kept.set(10, 20)');
+      return session;
+    };
+
+    const ints = (/** @type {Array<number>} */ ...xs) =>
+      new FabricArray(xs.map((n) => new FabricInt(BigInt(n))));
+
+    test('logs each assignment the construction makes', () => {
+      const session = makeSession();
+
+      evalEntry(session, 'new Pair()');
+      expect(session.lastUndoLogSize).toBe(2);
+    });
+
+    test('restores variables when the entry crashes after the construction', () => {
+      const session = makeSession();
+
+      expect(() => evalEntry(session,
+        'kept.set(11, 21)\n'
+        + 'kept = new Pair()\n'
+        + 'kept.set(12, 22)\n'
+        + 'count = 1\n'
+        + 'overflow(0)')).toThrow(RangeError);
+      expect(evalEntry(session, 'kept.get()')).toEqual(ints(10, 20));
+      expect(evalEntry(session, 'count')).toEqual(new FabricInt(0n));
+
+      // The session goes on, and can do it all again.
+      evalEntry(session, 'kept = new Pair()');
+      expect(evalEntry(session, 'kept.get()')).toEqual(ints(1, 2));
+    });
+
+    test('restores variables when the entry is interrupted after the construction', () => {
+      const session = makeSession();
+
+      evalAndInterrupt(session,
+        'kept.set(11, 21); kept = new Pair(); count = 1');
+      expect(evalEntry(session, 'kept.get()')).toEqual(ints(10, 20));
+      expect(evalEntry(session, 'count')).toEqual(new FabricInt(0n));
+    });
+
+    test.each([
+      ['an initializer',
+        '{ const x = touch(); const y = overflow(0); '],
+      ['a guarded initializer',
+        '{ const x :: Int = touch(); let y :: Int = overflow(0); '],
+      ['an assignment before `super()`',
+        '{ const x; let y; constructor() '
+        + '{ x = touch(); y = overflow(0); super() }; '],
+      ['an assignment after `super()`',
+        '{ const x; let y; constructor() '
+        + '{ super(); x = touch(); y = overflow(0) }; '],
+      ['the superclass\'s construction',
+        'extends Crashing { const x = touch(); const y = 1; ']
+    ])('restores variables when the construction crashes in %s', (label_unused, start) => {
+      const session = makeSession();
+
+      evalEntry(session,
+        'fn touch() { count += 1; kept.set(count, count); => count }');
+      evalEntry(session,
+        'class Crashing { const z = overflow(0); public getZ() => z }');
+      evalEntry(session, `class Bad ${start}public get() => [x, y] }`);
+
+      expect(() => evalEntry(session, 'kept = new Bad()')).toThrow(RangeError);
+      expect(evalEntry(session, 'kept.get()')).toEqual(ints(10, 20));
+      expect(evalEntry(session, 'count')).toEqual(new FabricInt(0n));
+    });
+
+    test('keeps assignments when the construction fails with an ordinary error', () => {
+      const session = makeSession();
+
+      evalEntry(session,
+        'fn fail() { kept = new Pair(); throw #my.Failed@1(1) }\n'
+        + 'class Bad { const x = fail(); public get() => x }');
+      expect(() => evalEntry(session, 'new Bad()')).toThrow(FlanRuntimeError);
+      expect(evalEntry(session, 'kept.get()')).toEqual(ints(1, 2));
+    });
   });
 
   test('restores mutations made by an earlier entry function that crashes, and survives two crashes in a row', () => {

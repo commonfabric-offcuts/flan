@@ -1257,9 +1257,8 @@ export class Translator {
         }
       }
 
-      const setsOf = (/** @type {ReadonlyArray<*>} */ list) => list.map((st) =>
-        /** @type {VarSetExec} */ (
-          this.#blockStatements([st], path, instanceScope)[0]));
+      const setsOf = (/** @type {ReadonlyArray<VarSet>} */ list) =>
+        list.map((st) => this.#translateVarSet(st, path, instanceScope));
 
       simpleExec = {
         inits:     setsOf(simple.inits),
@@ -2236,49 +2235,59 @@ export class Translator {
    * @returns {Array<BlockStatementExec>} Their translations.
    */
   #blockStatements(statements, path, scope) {
-    return statements.map((statement) => {
-      if (statement.kind === 'varSet') {
-        const setSpan     = Translator.#spanOf(statement, path);
-        const simpleGuard = this.#simpleMemberGuards.get(statement) ?? null;
-        const slotGuard   = this.#memberGuardSlots.get(statement) ?? null;
-        let   guardExec   = null;
-        let   checkSpan   = null;
-        let   guardSlot   = -1;
+    return statements.map((statement) => (statement.kind === 'varSet')
+      ? this.#translateVarSet(
+        /** @type {VarSet} */ (statement), path, scope)
+      : this.#translateExpression(
+        /** @type {FlanExpression} */ (statement), path, scope));
+  }
 
-        if (simpleGuard !== null) {
-          guardExec = this.#translateGuardRef(simpleGuard.guard,
-            simpleGuard.varSpan?.path ?? path, scope, false);
-          checkSpan = guardExec.span;
-        } else if (slotGuard !== null) {
-          guardSlot = slotGuard.slot;
-          checkSpan = setSpan ?? slotGuard.guardSpan;
-        }
+  /**
+   * Translates an assignment, as one which is logged where there is an undo
+   * log and the target is, or may become, a cell.
+   *
+   * @param {VarSet} statement The assignment.
+   * @param {?string} path The path its span inherits, or `null` for none.
+   * @param {LexicalScope} scope The current lexical scope.
+   * @returns {VarSetExec|LoggedVarSetExec} Its translation.
+   */
+  #translateVarSet(statement, path, scope) {
+    const setSpan     = Translator.#spanOf(statement, path);
+    const simpleGuard = this.#simpleMemberGuards.get(statement) ?? null;
+    const slotGuard   = this.#memberGuardSlots.get(statement) ?? null;
+    let   guardExec   = null;
+    let   checkSpan   = null;
+    let   guardSlot   = -1;
 
-        // Translate the RHS before resolving the target so that if the RHS
-        // contains a closure capturing this `let`, the target is already
-        // promoted to a cell when `VarSetExec` is constructed.
-        const expr    = this.#translateExpression(
-          statement.expr, setSpan?.path ?? path, scope);
-        const slotRef = scope.resolve(statement.name);
-        const exec = new VarSetExec(statement.name, slotRef, expr,
-          setSpan, statement.opt,
-          this.#memberSets.get(statement) ?? null, guardExec, checkSpan,
-          guardSlot);
-        const stmt = ((this.#undoLog !== null)
-            && ((slotRef.kind !== 'localValue')
-              || (slotRef.promotables !== null)))
-          ? new LoggedVarSetExec(exec, slotRef, this.#undoLog)
-          : exec;
+    if (simpleGuard !== null) {
+      guardExec = this.#translateGuardRef(simpleGuard.guard,
+        simpleGuard.varSpan?.path ?? path, scope, false);
+      checkSpan = guardExec.span;
+    } else if (slotGuard !== null) {
+      guardSlot = slotGuard.slot;
+      checkSpan = setSpan ?? slotGuard.guardSpan;
+    }
 
-        if (slotRef.promotables !== null) {
-          slotRef.promotables.push(stmt);
-        }
+    // Translate the RHS before resolving the target so that if the RHS
+    // contains a closure capturing this `let`, the target is already promoted
+    // to a cell when `VarSetExec` is constructed.
+    const expr    = this.#translateExpression(
+      statement.expr, setSpan?.path ?? path, scope);
+    const slotRef = scope.resolve(statement.name);
+    const exec    = new VarSetExec(statement.name, slotRef, expr, setSpan,
+      statement.opt, this.#memberSets.get(statement) ?? null, guardExec,
+      checkSpan, guardSlot);
+    const result  = ((this.#undoLog !== null)
+        && ((slotRef.kind !== 'localValue')
+          || (slotRef.promotables !== null)))
+      ? new LoggedVarSetExec(exec, slotRef, this.#undoLog)
+      : exec;
 
-        return stmt;
-      }
+    if (slotRef.promotables !== null) {
+      slotRef.promotables.push(result);
+    }
 
-      return this.#translateExpression(statement, path, scope);
-    });
+    return result;
   }
 
   //

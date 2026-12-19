@@ -47,13 +47,24 @@ export class LoggedVarSetExec {
   }
 
   /**
-   * Records the target cell in the session's undo log (when the target is a
-   * cell) and executes the wrapped assignment.
+   * Executes the assignment, as {@link #execute} does, as a statement of a
+   * block.
    *
    * @param {ExecFrame} frame The activation frame.
    * @returns {?BaseFabricValue} Always `null` (`void`).
    */
   evaluateElseNull(frame) {
+    this.execute(frame);
+    return null;
+  }
+
+  /**
+   * Records the target cell in the session's undo log (when the target is a
+   * cell) and executes the wrapped assignment.
+   *
+   * @param {ExecFrame} frame The activation frame.
+   */
+  execute(frame) {
     if (this.#isCell) {
       this.#undoLog.record(this.#isLocal
         ? frame.locals[this.#slot]
@@ -61,7 +72,6 @@ export class LoggedVarSetExec {
     }
 
     this.#inner.execute(frame);
-    return null;
   }
 
   /**
