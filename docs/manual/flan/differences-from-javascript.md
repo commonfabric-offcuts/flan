@@ -214,7 +214,7 @@ lookalike of it.
 
 Defined in: [Producing `void`](./evaluation.md#producing-void), [the `?`
 operator](./operators.md#the--operator), [void
-contagion](../future-directions.md#void-contagion) (a direction under
+contagion](../future-directions/void-contagion.md) (a direction under
 consideration).
 
 ### A search that finds nothing produces `void`
@@ -403,7 +403,7 @@ JavaScript labels a statement to `break` out of it. Flan's named
 early by `break k value`, with a value, from anywhere inside it, a function
 called inside it included. `return`, `break`, and `continue` are made from
 the same one primitive. The only loop is `while`: `for` loops are a
-[direction under consideration](../future-directions.md#familiar-syntax).
+[direction under consideration](../future-directions/familiar-syntax.md).
 
 Why: the named block is E's escape expression (see the
 [references](./README.md#references) of the Flan chapter): one primitive
@@ -494,7 +494,7 @@ evaluating `b` twice; until that is settled, a chain is an error rather
 than a surprise.
 
 Defined in: [Comparison operators](./operators.md#comparison-operators),
-[Comparison chaining](../future-directions.md#comparison-chaining) (a
+[Comparison chaining](../future-directions/comparison-chaining.md) (a
 direction under consideration).
 
 ### No `>>>`
