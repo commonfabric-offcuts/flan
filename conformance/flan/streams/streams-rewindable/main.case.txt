@@ -112,7 +112,7 @@ $ flan fallback.flan < fallback.txt
 
 $ flan locations.flan < badUtf8.txt
 [
-  "1",
+  #0x[310a],
   {
     byte: 0,
     column: 1,
@@ -328,34 +328,35 @@ $ mkfifo p3 && (printf 'hi'; cat p3 >/dev/null; printf 'there') | flan slowPipeR
 
 #
 # Vat crossing: `RewindableInputStream` and `StreamMark` cross as `Forwarder`s
-# (failing `:: InputStream` and format `.read()`, with child marks staying live
-# past child vat end); passing plain `stdin` lets the child wrap privately.
+# (failing `:: InputStream`, while format `.reader()` works through the forwarder
+# via public methods, a forwarder to a non-stream fails cleanly, and child
+# marks stay live past child vat end); passing plain `stdin` lets the child
+# wrap privately.
 #
 
-$ flan crossVat.flan < alpha.txt
+$ flan crossVat.flan < nums.txt
 [
   true,
   false,
   false,
   true,
   @core.problem.NotAccepted@1,
-  @core.problem.ArgWrongClass@1,
+  @core.problem.ObjectLacksMethod@1,
   true,
   true,
-  97,
-  98,
-  97,
+  12345,
+  49,
   {
-    byte: 2,
-    column: 3,
+    byte: 5,
+    column: 6,
     line: 1
   },
   true,
   true,
   true,
-  98,
-  #0x[61626364],
-  #0x[6566]
+  50,
+  12345,
+  #0x[20363738 3930]
 ]
 --
 
@@ -372,5 +373,64 @@ $ flan plainCrossVat.flan < nums.txt
     }
   ],
   @end
+]
+--
+
+#
+# Slow pipe with value reading: `fval1.reader().read()` returns a value as soon
+# as it has ended, both directly and through a `Forwarder`.
+#
+
+$ mkfifo p4 p5 && (printf '123 '; cat p4 >/dev/null; printf '456 '; cat p5 >/dev/null; printf '789') | flan slowValuePipe.flan
+[
+  123,
+  456,
+  789,
+  @end
+]
+--
+
+#
+# Two readers of different formats interleaving on one stream, and plain
+# `InputStream` rejected by `.reader()` with `StreamNotRewindable`, naming both
+# ways out; misbehaving objects behind a `Forwarder` fail cleanly with
+# `MethodResult`.
+#
+
+$ printf '1 {"a": 2}\nline\n@sym' | flan --eval 'import { FormatReader, RewindableInputStream } from core:base; import { fval1, json, string } from core:dataFormats; const s = new RewindableInputStream(stdin); const f = fval1.reader(s); const j = json.reader(s); const l = string.reader(s); => [f instanceof FormatReader, f.read(), j.read(), l.read(), l.read(), f.read(), f.read() ?? @end]'
+[
+  true,
+  1,
+  {
+    a: 2.0
+  },
+  "",
+  "line",
+  @sym,
+  @end
+]
+--
+
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdin)' < nums.txt
+--
+stderr:
+program:1:41-59: Method `.reader()` needs a `RewindableInputStream`: wrap the stream with `new RewindableInputStream(stream)`, or use `.readToEnd()`.
+--
+exit 1
+
+$ flan --eval 'import { string } from core:dataFormats; string.reader(stdin, split: @newlineTerminated)' < nums.txt
+--
+stderr:
+program:1:42-88: Method `.reader()` needs a `RewindableInputStream`: wrap the stream with `new RewindableInputStream(stream)`, or use `.readToEnd()`.
+--
+exit 1
+
+$ flan misbehavingForwarder.flan < empty.txt
+[
+  @core.problem.MethodResult@1,
+  @core.problem.MethodResult@1,
+  @core.problem.MethodResult@1,
+  @core.problem.MethodResult@1,
+  @core.problem.MethodResult@1
 ]
 --

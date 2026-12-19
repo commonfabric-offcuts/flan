@@ -1148,6 +1148,16 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A data format `.reader()` given a plain `InputStream` instead of a
+   * `RewindableInputStream`.
+   *
+   * @returns {FlanRuntimeError} The error.
+   */
+  static streamNotRewindable() {
+    return FlanRuntimeError.ofProblem('StreamNotRewindable', {});
+  }
+
+  /**
    * A read of an input of a command-line tool (its input values, a program
    * file, an option file) which the input failed, as a host's input does
    * with an I/O error. The tool names the input before the message.
@@ -1193,7 +1203,7 @@ export class FlanRuntimeError extends FlanError {
    *
    * @param {string} key The option's key.
    * @param {string} other The other option, as written in the message (a
-   *   key, or a key and its value, such as `toEnd: true`).
+   *   key, or a key and its value, such as `layout: @compact`).
    * @param {string} subject What the options are of (see
    *   {@link FlanRuntimeError.optionClass}).
    * @returns {FlanRuntimeError} The error.

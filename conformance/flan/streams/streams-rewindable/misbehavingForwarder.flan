@@ -1,0 +1,47 @@
+import { flanCode, fval1 } from core:dataFormats
+
+class NoOpMark {
+  public rewind() {}
+  public release() {}
+}
+
+class BadType {
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() => new NoOpMark()
+  public readSome(unused n) => "not a blob"
+}
+
+class Oversized {
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() => new NoOpMark()
+  public readSome(n) {
+    let a = [0x31]
+    while (a.length <= n) { a = [...a, ...a] }
+    => a as Blob
+  }
+}
+
+class EmptyForever {
+  public "get location"() => { byte: 0, line: 1, column: 1 }
+  public mark() => new NoOpMark()
+  public readSome(unused n) => #0x[]
+}
+
+const childCode = flanCode.parse("""
+  import { fval1, string } from core:dataFormats
+  fn tagOf(f) => try { f(); => @ok } catch (e) { => e.problem.tag }
+  => [
+    tagOf(fn () => fval1.reader(badType).read()),
+    tagOf(fn () => fval1.reader(oversized).read()),
+    tagOf(fn () => fval1.reader(emptyForever).read()),
+    tagOf(fn () => string.reader(emptyForever, split: @newlineTerminated).read()),
+    tagOf(fn () => fval1.readToEnd(emptyForever))
+  ]
+""", form: @program)
+
+const result = vats.make(childCode).init({
+  badType:      new BadType(),
+  oversized:    new Oversized(),
+  emptyForever: new EmptyForever()
+})
+fval1.write(stdout, result)

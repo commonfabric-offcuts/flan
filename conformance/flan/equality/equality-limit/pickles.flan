@@ -1,8 +1,8 @@
-import { debug, fval1 } from core:dataFormats
-
-const one = fval1.read(stdin)
-const same = fval1.read(stdin)
-const two = fval1.read(stdin)
+import { RewindableInputStream } from core:base; import { debug, fval1 } from core:dataFormats
+const input = fval1.reader(new RewindableInputStream(stdin))
+const one = input.read()
+const same = input.read()
+const two = input.read()
 debug.write(stdout, [intrinsics."infix :==:"(one, same), intrinsics."infix :!=:"(one, same), intrinsics."infix :==:"(one, two), intrinsics."infix :!=:"(one, two), one."op :==:"(same)], layout: @compact)
 const deep = #T@1(one)
 const deepSame = #T@1(same)

@@ -416,6 +416,35 @@ export class InputStreamState {
       return 0;
     }
 
+    if ((this.#available === 0)
+        && (buffer.length >= InputStreamState.#BLOCK_SIZE)) {
+      if (this.#ended) {
+        return 0;
+      }
+
+      let got;
+
+      try {
+        got = this.#source.read(buffer);
+      } catch (e) {
+        if (e instanceof FlanError) {
+          throw e;
+        }
+
+        throw FlanRuntimeError.inputReadFailed(
+          path, (e instanceof Error) ? e.message : String(e));
+      }
+
+      if (got === 0) {
+        this.#ended = true;
+        return 0;
+      }
+
+      this.#discarded += got;
+
+      return got;
+    }
+
     if ((this.#available === 0) && !this.#fill(1, path)) {
       return 0;
     }

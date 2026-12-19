@@ -9,8 +9,9 @@ import { FabricDataFormat } from '#x/FabricDataFormat';
  * whose `write` writes a value in the `debug` form as `core:dataFormats`'
  * `debug` does, but showing the state of an object of a class a program
  * defines, as `debugger`'s `inspectTo` does. It has a data format's `write`
- * and nothing more (no `read` or `parse`, as `debug` has none), so that it
- * stands where a data format does, as a host writes its results with it.
+ * and nothing more (no `reader`, `readToEnd`, or `parse`, as `debug` has
+ * none), so that it stands where a data format does, as a host writes its
+ * results with it.
  * Being a capability, it is an object, not data; it crosses into another
  * vat by being made again there, as the format of its `debugger` made again
  * (see `VatSides`).

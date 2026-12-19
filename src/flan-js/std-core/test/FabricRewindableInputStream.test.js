@@ -4,7 +4,7 @@ import {
   FabricObject, FabricRecord, FabricString, IotaFactory
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { FabricDataFormats } from '@this/std-builtins';
+import { FabricDataFormat, FabricDataFormats } from '@this/std-builtins';
 import {
   FabricInputStream, FabricRewindableInputStream, FabricStreamMark
 } from '@this/std-core';
@@ -126,10 +126,14 @@ describe('FabricRewindableInputStream and FabricStreamMark', () => {
   });
 
   test('works with all data formats, rewinds, and preserves error locations', () => {
+    const testIotas = new IotaFactory();
+
+    FabricDataFormat.registerIotaFactory(() => testIotas);
+
     const { rewindable } = wrappedStream('header\n{"a": 1}\n{ b: 2 }\nrest');
     const readWith       = (/** @type {string} */ name) =>
       /** @type {*} */ (FabricDataFormats.forNameElseNull(name))
-        ._model_read(rewindable);
+        ._model_reader(rewindable)._model_read();
 
     const header = /** @type {FabricString} */ (readWith('string'));
 

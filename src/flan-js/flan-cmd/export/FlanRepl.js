@@ -203,6 +203,8 @@ export class FlanRepl {
 
     this.#sources.set(path, text);
 
+    let printing = false;
+
     try {
       const value = session.evaluate(program, {
         topBlocks,
@@ -210,12 +212,18 @@ export class FlanRepl {
       });
 
       if (value !== null) {
-        this.#stdout.printValue(value, FlanRepl.#RESULT_FORMAT);
+        printing = true;
+        const run = options.run ?? ((/** @type {() => *} */ fn) => fn());
+
+        run(() => {
+          this.#stdout.printValue(value, FlanRepl.#RESULT_FORMAT);
+          return null;
+        });
       }
 
       return this.#result(null);
     } catch (e) {
-      return this.#handleError(e, vat, text, path);
+      return this.#handleError(e, vat, text, path, printing);
     }
   }
 
@@ -281,9 +289,11 @@ export class FlanRepl {
    * @param {Vat} vat The vat it ran in.
    * @param {string} text The entry's text.
    * @param {string} path The entry's path.
+   * @param {boolean} printing Whether the error occurred while printing the
+   *   completed entry's value rather than while evaluating the entry.
    * @returns {{ exitStatus: ?number, wrotePartialLine: boolean }} The outcome.
    */
-  #handleError(error, vat, text, path) {
+  #handleError(error, vat, text, path, printing) {
     const status = vat.exitStatusOf(error);
 
     if (status !== null) {
@@ -292,7 +302,8 @@ export class FlanRepl {
     }
 
     if ((/** @type {*} */ (error))?.code === 'ERR_SCRIPT_EXECUTION_INTERRUPTED') {
-      this.#writeError('Interrupted.');
+      this.#writeError(
+        printing ? 'Interrupted while printing.' : 'Interrupted.');
       return this.#result(null);
     }
 

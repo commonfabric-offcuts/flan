@@ -31,7 +31,7 @@ calling it is the usual error of a missing method.
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdout, { a: [1, "x"] }, layout: @compact)'
 {a:[1,"x"]}
 
-$ printf '[1, 2] {"a": 3}' | flan --eval 'import { fval1, json } from core:dataFormats; [fval1.read(stdin), json.read(stdin)]'
+$ printf '[1, 2] {"a": 3}' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1, json } from core:dataFormats; const s = new RewindableInputStream(stdin); const f = fval1.reader(s); const j = json.reader(s); => [f.read(), j.read()]'
 [
   [
     1,
@@ -59,17 +59,25 @@ format here, and stands wherever a data format is wanted.
 
 Besides [a pickle's](../data-model/pickle.md#methods):
 
-* `.read(stream :: InputStream, split: ?split :: Symbol, toEnd: ?toEnd ::
-  Boolean) :: Any | void` -- Reads the next value from an input stream, in
-  the format, or `void` if the input has none left. It takes
-  the [keyword arguments](../flan/functions.md#keyword-arguments)
-  [below](#the-read-keyword-arguments), all optional. Each call reads one
-  value; with `toEnd: true`, that value is the whole rest of the input.
-  `flanCode` takes no keyword arguments, and always reads the whole rest of
-  the input: see [reading Flan code](#reading-flan-code).
+* `.readToEnd(stream :: InputStream) :: Any` -- Reads the whole rest of an
+  [`InputStream`](./streams.md#input-streams) (or a forwarder to one) as
+  exactly one value of the format, leaving the stream at its end on success.
+  All six readable formats (`fval1`, `fvj1`, `json`, `jsonc`, `string`, and
+  `flanCode`) have it, with no keyword arguments. See
+  [reading to the end](#reading-to-the-end).
+* `.reader(stream :: RewindableInputStream, split: ?split :: Symbol) ::
+  FormatReader` -- Makes a [`FormatReader`](#formatreader) whose `.read()`
+  reads the next value of a series from a
+  [`RewindableInputStream`](./streams.md#rewindable-input-streams) (or a
+  forwarder to one), producing `void` at the end and on every call after. The
+  five series formats (`fval1`, `fvj1`, `json`, `jsonc`, and `string`) have it;
+  `flanCode` does not. Only `string.reader()` takes the optional keyword
+  argument `split`, which chooses how text splits into strings
+  (`@newlineSeparated` by default). Giving a plain `InputStream` to `.reader()`
+  raises [`StreamNotRewindable`](../flan/errors.md#streamnotrewindable).
 * `.parse(text :: String, path: ?path :: String) :: Any` -- Parses a whole text
-  as exactly one value of the format, as a `read` with `toEnd: true` reads the
-  rest of a stream: see [parsing text](#parsing-text).
+  as exactly one value of the format, as `.readToEnd()` reads the rest of a
+  stream: see [parsing text](#parsing-text).
 * `.write(stream :: OutputStream, value :: Any, layout: ?layout :: Symbol,
   indent: ?indent :: Int, prefixed: ?prefixed :: Boolean, incrementalWrites:
   ?incrementalWrites :: Boolean, palette: ?palette :: Record, width: ?width ::
@@ -84,11 +92,11 @@ Besides [a pickle's](../data-model/pickle.md#methods):
 
 A read starts where the stream's last read stopped, whichever method made
 it, and takes only the bytes of what it consumed, so that a program can mix
-reads of bytes and of values (see
-[mixing reads](./streams.md#mixing-reads)).
+reads of bytes and of values, or interleave two readers of different formats on
+one stream (see [mixing reads](./streams.md#mixing-reads)).
 
 ```console
-$ printf '[1, 2] "x"\nrest' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin), stdin.readByte(), stdin.readAll()]'
+$ printf '[1, 2] "x"\nrest' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const s = new RewindableInputStream(stdin); const r = fval1.reader(s); => [r.read(), r.read(), s.readByte(), s.readAll()]'
 [
   [
     1,
@@ -100,71 +108,92 @@ $ printf '[1, 2] "x"\nrest' | flan --eval 'import { fval1 } from core:dataFormat
 ]
 ```
 
-### The read keyword arguments
+### `FormatReader`
 
-The keyword arguments of `read`, each optional, are these, which are those
-of `fvi`'s
-[`--read-format`](../fvi/README.md#the-read-format-and-its-variants) variants
-in the form of the [print keyword arguments](#the-print-keyword-arguments).
-The format is not among them: it is the format whose `read` is called.
+`FormatReader` (in [`core:base`](./imports.md#core), directly under `Object`,
+final, not constructable with `new`) is the class of the reader object returned
+by `format.reader(stream)`. Its `iota` is of the vat that called `reader()`,
+and across vats it crosses as a [`Forwarder`](./vats.md#what-crosses), as any
+object does.
 
-* `split? :: Symbol`: `@newlineSeparated`, `@newlineTerminated`,
-  `@nullSeparated`, or `@nullTerminated`. Without it: `@newlineSeparated`.
-  Only `string`'s `read` takes it, and not with `toEnd: true`.
-* `toEnd? :: Boolean`: Without it: `false`.
+It has one method besides the universal object methods:
+
+* `.read() :: Any | void` -- Reads the next value or string of the series from
+  the underlying stream, or `void` when the end of the series is reached.
 
 In detail:
 
-* A value format (all but `string`) reads the next value of a series, as
-  `fvi` reads a series: the whitespace (and the comments, where the format
-  has them) before the value, and the value. The value needs no delimiting
-  from what follows it beyond what the syntax requires, as in `fvi`'s
-  series. `string` reads text as `string` values.
-* **`split`** says how `string` input splits into strings, as `fvi`'s
-  [`string` variants](../fvi/README.md#reading-strings) do, each read giving
-  the next string. A newline is `\n`, `\r`, or `\r\n`; a null is the byte
-  `0x00`.
-  * `@newlineSeparated` and `@nullSeparated`: a string is what lies before
-    the next separator (or the end of the input), and the separator is read
-    and is not part of it. So that the strings are those `fvi` reads, a read
-    at the end of the input gives an empty string when it is the input's
-    first read, or comes just after a read of this kind which read a
-    separator, with nothing read since: an empty input is one empty string,
-    and `a\nb\n` is three, the last empty. A `@newlineSeparated` read
-    which meets a `\r` gives its string without waiting for the byte after
-    it (as for typed input), and the next such read skips a `\n` there,
-    the rest of the same separator; a read of another kind in between
-    takes that `\n` as it is.
-  * `@newlineTerminated` and `@nullTerminated`: a string is what lies before
-    the next terminator, and the terminator, which is part of it, or else
-    the rest of the input: so the strings, one after another, are the
-    input, and an empty input is no strings at all.
-* **`toEnd`**, when `true`, reads the whole rest of the input as one value,
-  as `fvi`'s [`whole-file` variant](../fvi/README.md#reading-exactly-one-value)
-  reads a whole input, and leaves the input at its end on success. In a value
-  format, the rest of the input must be exactly one value, with whitespace (and
-  comments, where the format has them) around it: none, or a second value
-  after it, is a syntax error. The input is parsed incrementally as it arrives
-  rather than buffered to its end first, so a syntax error may be reported
-  before the end of the input (and before a later I/O error from the stream's
-  source). With `string`, the rest of the input is read to its end as one
-  string, which is empty if the input has already ended; there is no split.
+* A value format's reader (`fval1`, `fvj1`, `json`, `jsonc`) reads the next
+  value of a series, as `fvi` reads a series: the whitespace (and the comments,
+  where the format has them) before the value, and the value. The value needs
+  no delimiting from what follows it beyond what the syntax requires.
+* `string.reader(stream, split: ?split)` splits text into strings as `fvi`'s
+  [`string` variants](../fvi/README.md#reading-strings) do, where `split` is
+  `@newlineSeparated` (the default), `@newlineTerminated`, `@nullSeparated`, or
+  `@nullTerminated`. A newline is `\n`, `\r`, or `\r\n`; a null is the byte
+  `0x00`:
+  * `@newlineSeparated` and `@nullSeparated`: each `.read()` gives what lies
+    before the next separator (or the end of the input), consumes the separator
+    and nothing past it, and omits the separator from the string. The reader
+    remembers for itself that a string is owed (initially and after every
+    separator it reads), so an empty input yields one `""`, `a\nb\n` yields
+    `"a"`, `"b"`, `""`, and then `void`. For `@newlineSeparated`,
+    it also remembers when its last separator was `\r`, so it returns the
+    preceding string immediately without waiting for the next byte and skips a
+    leading `\n` on its next `.read()` if one follows.
+  * `@newlineTerminated` and `@nullTerminated`: each `.read()` gives what lies
+    before the next terminator together with that terminator, or else the rest
+    of the input, and `void` once nothing remains: an empty input yields no
+    strings. For `@newlineTerminated`, a bare `\r` waits for the next byte (or
+    end of input) to see whether a `\n` follows.
+* **Interleaving and rewinding:** each successful `.read()` consumes only the
+  bytes of what it returned, so other reads of the stream (byte reads, another
+  reader, or rewinding a [`StreamMark`](./streams.md#streammark)) can come
+  between calls. A value reader or terminated `string` reader always reads from
+  wherever the stream is now: at the end of the stream it returns `void` on
+  every call, and if the stream is rewound it reads again from the new
+  position. A separated `string` reader likewise reads from the stream's
+  current position using its own remembered state (skipping one leading `\n` if
+  its own last separator was `\r`), and once it has cleanly reached
+  end-of-input and returned its final string, it keeps returning `void` on
+  every call even if the stream is rewound. After a failed `.read()`, what the
+  stream and reader give is unspecified until the stream is rewound.
+
+### Reading to the end
+
+<code>format.readToEnd(<i>stream</i>)</code> reads the whole rest of an
+`InputStream` (or forwarder) as one value, as `fvi`'s
+[`whole-file` variant](../fvi/README.md#reading-exactly-one-value) reads a
+whole input, and leaves the stream at its end on success.
+
+* In a value format (`fval1`, `fvj1`, `json`, `jsonc`), the rest of the input
+  must be exactly one value, with whitespace (and comments, where the format
+  has them) around it: none, or a second value after it, is a syntax error. The
+  input is parsed incrementally as it arrives rather than buffered to its end
+  first, so a syntax error may be reported before the end of the input (and
+  before a later I/O error from the stream's source).
+* With `string`, the rest of the input is read to its end as one `string`,
+  which is empty if the input has already ended.
+* With `flanCode`, the rest of the input is read as a Flan program: see
+  [reading Flan code](#reading-flan-code).
 
 The input is decoded as UTF-8 (see [Text
 encoding](../formats/fval1/README.md#text-encoding)). Input which is not
 well-formed in the format, an invalid byte sequence included, is a [syntax
-error](../flan/errors.md#syntax-errors), whose location is in the input as a
-whole, counted across every read of the stream before it, and begins with
-the stream's name: `` stdin:2:5: Unmatched `]`. `` After a read fails with a
-syntax error, how much of the input it took is unspecified, so what a later
-read of that stream gives is unspecified as well. A first argument which is
-not an input stream, and a keyword argument which is not as described, are
-[runtime errors](../flan/errors.md#runtime-errors), as is a read which the
+error](../flan/errors.md#syntax-errors), whose location begins with the
+stream's name (`stdin:2:5: Unmatched \`]\`.`) and is counted from the stream's
+`.location` on a `RewindableInputStream`, or from where the read began on a
+plain `InputStream`. After a read fails with a syntax error, how much of the
+input it took is unspecified, so what a later read of that stream gives is
+unspecified as well. Giving a plain `InputStream` to `.reader()` raises
+[`StreamNotRewindable`](../flan/errors.md#streamnotrewindable); any other wrong
+first argument or invalid keyword argument is a
+[runtime error](../flan/errors.md#runtime-errors), as is a read which the
 source of the bytes fails, such as with an I/O error, reported by the host's
 error code alone: `` Cannot read from `stdin`: EIO. ``
 
 ```console
-$ printf 'one\ntwo\n' | flan --eval 'import { string } from core:dataFormats; [string.read(stdin), string.read(stdin, split: @newlineTerminated)]'
+$ printf 'one\ntwo\n' | flan --eval 'import { RewindableInputStream } from core:base; import { string } from core:dataFormats; const s = new RewindableInputStream(stdin); const sep = string.reader(s); const term = string.reader(s, split: @newlineTerminated); => [sep.read(), term.read()]'
 [
   "one",
   """
@@ -172,15 +201,15 @@ $ printf 'one\ntwo\n' | flan --eval 'import { string } from core:dataFormats; [s
     """
 ]
 
-$ printf '1\n2 ]' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin), fval1.read(stdin)]'
+$ printf '1\n2 ]' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const r = fval1.reader(new RewindableInputStream(stdin)); => [r.read(), r.read(), r.read()]'
 stdin:2:3: Unmatched `]`.
 
-$ printf '// config\n{ port: 8080 }\n' | flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdin, toEnd: true)'
+$ printf '// config\n{ port: 8080 }\n' | flan --eval 'import { fval1 } from core:dataFormats; fval1.readToEnd(stdin)'
 {
   port: 8080
 }
 
-$ printf 'one\ntwo\n' | flan --eval 'import { string } from core:dataFormats; [string.read(stdin), string.read(stdin, toEnd: true)]'
+$ printf 'one\ntwo\n' | flan --eval 'import { RewindableInputStream } from core:base; import { string } from core:dataFormats; const s = new RewindableInputStream(stdin); const r = string.reader(s); => [r.read(), string.readToEnd(s)]'
 [
   "one",
   """
@@ -188,23 +217,28 @@ $ printf 'one\ntwo\n' | flan --eval 'import { string } from core:dataFormats; [s
     """
 ]
 
-$ printf '1 2' | flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdin, toEnd: true)'
+$ printf '1 2' | flan --eval 'import { fval1 } from core:dataFormats; fval1.readToEnd(stdin)'
 stdin:1:3: Unexpected token `2` after the value.
 
-$ flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdout)'
-program:1:52-57: Argument 1 of `.read()` must be an `InputStream`; got a value of class `OutputStream`.
+$ flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdout)'
+program:1:54-59: Argument 1 of `.reader()` must be a `RewindableInputStream`; got a value of class `OutputStream`.
+
+$ printf '1' | flan --eval 'import { fval1 } from core:dataFormats; fval1.reader(stdin)'
+program:1:41-59: Method `.reader()` needs a `RewindableInputStream`: wrap the stream with `new RewindableInputStream(stream)`, or use `.readToEnd()`.
 ```
 
-A program reads the values of an input to its end with a loop, stopping at
-the `void` that says there are none left; an input which is exactly one
-value is read with `toEnd`, in one read.
+A program reads the values of an input to its end by making a reader once and
+looping until `.read()` produces `void`; an input which is exactly one value is
+read with `.readToEnd()`.
 
 ```console
-$ printf '1 [2] @three' | flan --eval 'import { fval1 } from core:dataFormats
+$ printf '1 [2] @three' | flan --eval 'import { RewindableInputStream } from core:base
+import { fval1 } from core:dataFormats
 
+const r = fval1.reader(new RewindableInputStream(stdin))
 let all = []
 while (true) {
-  const ?v = fval1.read(stdin)
+  const ?v = r.read()
   if (!v?) { break }
   all = [...all, v]
 }
@@ -220,39 +254,40 @@ while (true) {
 
 ### Reading Flan code
 
-<code>flanCode.read(<i>stream</i>)</code> reads the whole rest of the input as
-the text of a Flan program, a block without its braces as a
+<code>flanCode.readToEnd(<i>stream</i>)</code> reads the whole rest of the
+input as the text of a Flan program, a block without its braces as a
 [`flan` program file](../flan-cmd/README.md) is, and produces its
 [AST](../flan/ast/README.md), the [`ProgramAst`](../flan/ast/ProgramAst.md) the
 text parses to (its imports, and its body, a `Block`), as a value, with the
 spans of its nodes counted from where the read starts and its own span's
-`path` the stream's name, which the nodes inside it inherit. Like `toEnd: true`,
-it parses incrementally as input arrives, leaving the input at its end on
-success; a syntax error may be reported before the end of the input, and how
-much of the input a failed read took is unspecified. It takes no keyword
-arguments: a program is never one of a series. Text which is not a well-formed
-program is a [syntax error](../flan/errors.md#syntax-errors),
-located in the input as a whole, as a value format's is.
+`path` the stream's name, which the nodes inside it inherit. Like other
+formats' `readToEnd`, it parses incrementally as input arrives, leaving the
+input at its end on success; a syntax error may be reported before the end of
+the input, and how much of the input a failed read took is unspecified.
+`flanCode` has no `.reader()` method: a program is never one of a series. Text
+which is not a well-formed program is a
+[syntax error](../flan/errors.md#syntax-errors), located in the input as a
+whole, as a value format's is.
 
 ```console
-$ printf '=> [1, 2]' | flan --eval 'import { flanCode } from core:dataFormats; flanCode.read(stdin).tag'
+$ printf '=> [1, 2]' | flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin).tag'
 @core.flan.ast.Program@1
 
 $ printf 'const x = 1
-x + ]' | flan --eval 'import { flanCode } from core:dataFormats; flanCode.read(stdin)'
+x + ]' | flan --eval 'import { flanCode } from core:dataFormats; flanCode.readToEnd(stdin)'
 stdin:2:5: Unmatched `]`.
 ```
 
 ### Parsing text
 
 <code>parse(<i>text</i>, path: <i>path</i>)</code> parses a whole text as
-exactly one value of the format, as a `read` with `toEnd: true` reads the rest
-of a stream: _text_ is a `string`, or a `blob`, which is decoded as UTF-8 under
-the usual rules (an invalid sequence being a
-[syntax error](../flan/errors.md#syntax-errors)). Text holding no value,
-or more than one, is an error, as for `toEnd`; for `string`, the result is
-the text itself (so <code>string.parse(<i>blob</i>)</code> decodes a blob); and
-for `flanCode`, it is the program's AST, as from
+exactly one value of the format, as `.readToEnd()` reads the rest of a stream:
+_text_ is a `string`, or a `blob`, which is decoded as UTF-8 under the usual
+rules (an invalid sequence being a
+[syntax error](../flan/errors.md#syntax-errors)). Text holding no value, or
+more than one, is an error, as for `readToEnd`; for `string`, the result is the
+text itself (so <code>string.parse(<i>blob</i>)</code> decodes a blob); and for
+`flanCode`, it is the program's AST, as from
 [reading Flan code](#reading-flan-code).
 
 The keyword argument `path? :: String` designates the text's
@@ -297,7 +332,8 @@ $ flan --eval 'import { json } from core:dataFormats; json.parse("[1,", path: "s
 settings:1:4: Expected a value.
 ```
 
-A syntax error which `parse` or `read` raises is one a program can catch, as
+A syntax error which `parse`, `readToEnd`, or a reader's `read` raises is one a
+program can catch, as
 the problem `core.problem.NotWellFormed@1`, with the format's name, the
 error's message, and where in the text it is (see [syntax
 errors](../flan/errors.md#syntax-errors)):

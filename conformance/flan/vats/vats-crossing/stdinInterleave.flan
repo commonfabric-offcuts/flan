@@ -1,3 +1,4 @@
+import { RewindableInputStream } from core:base
 import { flanCode, fval1 } from core:dataFormats
 
 const kid = flanCode.parse("""
@@ -5,22 +6,25 @@ const kid = flanCode.parse("""
   import { messageOf } from core:errors
   fn main(grant :: Record) :: Record {
     const s = grant[@stdin]
+    const f = fval1.reader(s)
     return {
       byte: fn () :: Int => s.readByte(),
-      val: fn () => fval1.read(s),
+      val: fn () => f.read(),
       valErr: fn () :: String => try {
-        => fval1.read(s)
+        => f.read()
       } catch (e) {
         => messageOf(e)
       }
     }
   }
   """)
-const face = vats.make(kid).init({ :stdin })
-const v1 = fval1.read(stdin)
+const r = new RewindableInputStream(stdin)
+const f = fval1.reader(r)
+const face = vats.make(kid).init({ stdin: r })
+const v1 = f.read()
 const plus = face[@byte]()
-const v2 = fval1.read(stdin)
+const v2 = f.read()
 const v3 = face[@val]()
-const v4 = fval1.read(stdin)
+const v4 = f.read()
 const err = face[@valErr]()
 fval1.write(stdout, [v1, plus, v2, v3, v4, err])

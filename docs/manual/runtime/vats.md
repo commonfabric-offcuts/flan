@@ -252,8 +252,10 @@ stands for it there is the receiving vat's own:
   `iota()` makes that vat's `iota`s, so it crosses as any other object does.
 * **Any other object**, such as a function, an object of a class a program
   defines, a [`RewindableInputStream`](./streams.md#rewindable-input-streams),
-  a [`StreamMark`](./streams.md#streammark), or a breaker (an exit breaker
-  among them), crosses as a **forwarder**: an object of the receiving vat, of
+  a [`StreamMark`](./streams.md#streammark), a
+  [`FormatReader`](./data-formats.md#formatreader), or a breaker (an exit
+  breaker among them), crosses as a **forwarder**: an object of the receiving
+  vat, of
   the class `Forwarder`, whose `iota` is a fresh one of that vat's own, named
   as the object's is. It answers the methods every object has itself (`iota`,
   `class`, `==`, and the rest) but `op as`, which an object may define as its

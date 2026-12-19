@@ -1,3 +1,3 @@
 const v = vats.make(
-  dataFormats.flanCode.read(fileSystem.openRead("filesChild.flan")))
+  dataFormats.flanCode.readToEnd(fileSystem.openRead("filesChild.flan")))
 => v.init({ :fileSystem })("data.txt")

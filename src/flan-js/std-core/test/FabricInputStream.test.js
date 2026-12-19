@@ -1,11 +1,11 @@
 import { Fval1Parser, Fval1Stringifier } from '@this/codec-fval1';
 import {
   BaseFabricValue, FabricBlob, FabricBoolean, FabricInt, FabricIota,
-  FabricObject, FabricRecord, FabricString, FabricSymbol
+  FabricObject, FabricRecord, FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
-import { FabricDataFormats } from '@this/std-builtins';
-import { FabricInputStream } from '@this/std-core';
+import { FabricDataFormat, FabricDataFormats } from '@this/std-builtins';
+import { FabricInputStream, FabricRewindableInputStream } from '@this/std-core';
 import { Utf8 } from '@this/util';
 
 /**
@@ -276,14 +276,32 @@ describe('FabricInputStream', () => {
 });
 
 /**
- * Makes an input stream over the given text, as UTF-8.
+ * Makes a rewindable input stream over the given bytes, for format-reading
+ * tests.
+ *
+ * @param {Array<number>|Uint8Array} bytes The bytes.
+ * @param {number} [chunk] The most bytes per read of its source.
+ * @param {?string} [name] Optional stream name (default `'in'`).
+ * @returns {FabricRewindableInputStream} The rewindable stream.
+ */
+const rewindableOver = (bytes, chunk = Infinity, name = 'in') => {
+  const iotas = new IotaFactory();
+  const plain = new FabricInputStream(
+    new FabricIota(-5n, name ?? undefined), sourceOver(bytes, chunk).source);
+
+  return new FabricRewindableInputStream(
+    iotas.makeIota(name ?? undefined), iotas, plain);
+};
+
+/**
+ * Makes a rewindable input stream over the given text, as UTF-8.
  *
  * @param {string} text The text.
  * @param {number} [chunk] The most bytes per read of its source.
- * @returns {FabricInputStream} The stream.
+ * @returns {FabricRewindableInputStream} The stream.
  */
 const streamOfText = (text, chunk = Infinity) =>
-  streamOver(Utf8.encode(text), chunk);
+  rewindableOver(Utf8.encode(text), chunk);
 
 /**
  * Reads a value from a stream, as a data format's `read()` does, with options
@@ -295,9 +313,80 @@ const streamOfText = (text, chunk = Infinity) =>
  * @param {?string} [options] The options, as FVAL1 text, or `null` for none.
  * @returns {?string} The value, as compact FVAL1, or `null` for none.
  */
+const TEST_IOTAS = new IotaFactory();
+
+beforeAll(() => {
+  FabricDataFormat.registerIotaFactory(() => TEST_IOTAS);
+});
+
+/**
+ * Makes a reader for `stream` with optional `{ format, split }` FVAL1 options,
+ * or reads to the end when `toEnd: true` is in `options`.
+ *
+ * @param {FabricInputStream} stream The stream.
+ * @param {?string} [options] The options, as FVAL1 text, or `null` for none.
+ * @returns {?string} The value as compact FVAL1, or `null` at EOF.
+ */
 const readValue = (stream, options = null) => {
-  let   format  = 'fval1';
-  let   rest    = null;
+  let   format = 'fval1';
+  let   toEnd  = false;
+  let   rest   = null;
+
+  if (options !== null) {
+    const parsed = Fval1Parser.parseOne(options);
+
+    if (parsed instanceof FabricRecord) {
+      const name = parsed.getElseNull('format');
+
+      if (name !== null) {
+        format = /** @type {*} */ (name).string;
+      }
+
+      const toEndVal = parsed.getElseNull('toEnd');
+
+      if (toEndVal instanceof FabricBoolean) {
+        toEnd = toEndVal.value;
+      }
+
+      rest = parsed._model_without(
+        new FabricSymbol('format'), new FabricSymbol('toEnd'));
+    } else {
+      rest = parsed;
+    }
+  }
+
+  const dataFormat =
+    /** @type {*} */ (FabricDataFormats.forNameElseNull(format));
+  let value;
+
+  if (toEnd) {
+    value = dataFormat._model_readToEnd(stream);
+  } else {
+    const reader = ((rest === null)
+      || ((rest instanceof FabricRecord) && (rest.size === 0)))
+      ? dataFormat._model_reader(stream)
+      : dataFormat._model_reader(stream,
+        new Map(/** @type {*} */ (rest).entries()));
+
+    value = reader._model_read();
+  }
+
+  return (value === null)
+    ? null
+    : Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
+};
+
+/**
+ * Reads values from a stream through one `FormatReader` until it returns
+ * `void`, returning each as compact FVAL1.
+ *
+ * @param {FabricInputStream} stream The stream.
+ * @param {?string} [options] The options, as FVAL1 text, or `null` for none.
+ * @returns {Array<string>} The values, as compact FVAL1.
+ */
+const readValues = (stream, options = null) => {
+  let format = 'fval1';
+  let rest   = null;
 
   if (options !== null) {
     const parsed = Fval1Parser.parseOne(options);
@@ -317,30 +406,16 @@ const readValue = (stream, options = null) => {
 
   const dataFormat =
     /** @type {*} */ (FabricDataFormats.forNameElseNull(format));
-  // The rest of the options are the keyword arguments of `read()`.
-  const value = (rest === null)
-    ? dataFormat._model_read(stream)
-    : dataFormat._model_read(stream,
+  const reader = ((rest === null)
+    || ((rest instanceof FabricRecord) && (rest.size === 0)))
+    ? dataFormat._model_reader(stream)
+    : dataFormat._model_reader(stream,
       new Map(/** @type {*} */ (rest).entries()));
-
-  return (value === null)
-    ? null
-    : Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT);
-};
-
-/**
- * Reads values from a stream until it has none, as {@link readValue} does.
- *
- * @param {FabricInputStream} stream The stream.
- * @param {?string} [options] The options, as FVAL1 text, or `null` for none.
- * @returns {Array<string>} The values, as compact FVAL1.
- */
-const readValues = (stream, options = null) => {
   const result = [];
 
-  for (let value = readValue(stream, options); value !== null;
-    value = readValue(stream, options)) {
-    result.push(value);
+  for (let value = reader._model_read(); value !== null;
+    value = reader._model_read()) {
+    result.push(Fval1Stringifier.stringify(value, Fval1Stringifier.COMPACT));
   }
 
   return result;
@@ -385,7 +460,7 @@ describe('reading values through a data format', () => {
   });
 
   test('leaves the bytes after the value for the next read, whatever they are', () => {
-    const stream = streamOver([...Utf8.encode('"é"\n'), 0xff, 0x00]);
+    const stream = rewindableOver([...Utf8.encode('"é"\n'), 0xff, 0x00]);
 
     expect(readValue(stream)).toBe('"é"');
     expect(readByte(stream)).toBe(0x0a);
@@ -424,6 +499,7 @@ describe('reading values through a data format', () => {
     expect(readByte(stream)).toBe(0x0a);
     expect(readValue(stream)).toBe('[2]');
     expect(readByte(stream)).toBe(0x0d);
+    expect(readByte(stream)).toBe(0x0a);
     expect(() => readValue(stream)).toThrow('in:3:2: Unexpected word: `x`.');
   });
 
@@ -436,26 +512,26 @@ describe('reading values through a data format', () => {
     const pair = streamOfText('\r\n ]');
 
     expect(readByte(pair)).toBe(0x0d);
+    expect(readByte(pair)).toBe(0x0a);
     expect(() => readValue(pair)).toThrow('in:2:2: Unmatched `]`.');
   });
 
   test('locates bytes which are not UTF-8 in the input as a whole, once the parser reaches them', () => {
-    const stream = streamOver([0x31, 0x0a, 0x32, 0x20, 0xff, 0x33]);
+    const stream = rewindableOver([0x31, 0x0a, 0x32, 0x20, 0xff, 0x33]);
 
     expect(readValue(stream)).toBe('1');
     expect(readValue(stream)).toBe('2');
     expect(() => readValue(stream))
       .toThrow('in:2:3: Invalid UTF-8 byte sequence at byte 4.');
 
-    const cut = streamOver([0x22, 0x61, 0xc3]);
+    const cut = rewindableOver([0x22, 0x61, 0xc3]);
 
     expect(() => readValue(cut))
       .toThrow('in:1:3: Invalid UTF-8 byte sequence at byte 2.');
   });
 
   test('has no path in its errors when it has no name', () => {
-    const stream = new FabricInputStream(
-      new FabricIota(-5n), sourceOver(Utf8.encode(' ]')).source);
+    const stream = rewindableOver(Utf8.encode(' ]'), Infinity, null);
 
     expect(() => readValue(stream)).toThrow(/^1:2: Unmatched `\]`\.$/);
   });
@@ -479,52 +555,49 @@ describe('reading values through a data format', () => {
     expect(readValues(streamOfText(text, 1), options)).toStrictEqual(values);
   });
 
-  test('a `-separated` newline read gives a string at a carriage return whose next byte is not read yet, and skips a newline after it on the next read', () => {
-    const options        = '{ format: @string }';
-    const { source, reads } = sourceOver(Utf8.encode('a\r\nb\r'), 2);
-    const stream         = new FabricInputStream(new FabricIota(-5n), source);
+  test('a `\\r\\n` split across chunks waits for the byte after `\\r` and counts it as one break', () => {
+    const options = '{ format: @string, split: @newlineTerminated }';
+    const { source, reads } = sourceOver(Utf8.encode('a\r\nb\rc'), 2);
+    const iotas   = new IotaFactory();
+    const plain   = new FabricInputStream(new FabricIota(-5n), source);
+    const stream  = new FabricRewindableInputStream(
+      iotas.makeIota(), iotas, plain);
 
-    // The source gives `a\r` first: the string comes without another read.
-    expect(readValue(stream, options)).toBe('"a"');
-    expect(reads.length).toBe(1);
-
-    // `\nb` is next: its newline is the rest of the first break.
-    expect(readValue(stream, options)).toBe('"b"');
-    expect(readValue(stream, options)).toBe('""');
+    // Source gives `a\r` then `\nb`; peeking `\n` consumes `\r\n` as one break.
+    expect(readValue(stream, options)).toBe('"a\\r\\n"');
+    expect(reads.length).toBe(2);
+    expect(readValue(stream, options)).toBe('"b\\r"');
+    expect(readValue(stream, options)).toBe('"c"');
     expect(readValue(stream, options)).toBeNull();
   });
 
-  test('a `\r\n` split across reads is one break, but another read between them takes the newline', () => {
-    const options = '{ format: @string }';
-    const stream  = streamOfText('a\r\nb', 2);
+  test('a `-separated` reader remembers its owed string across EOF and other reads', () => {
+    const string = /** @type {*} */ (FabricDataFormats.forNameElseNull('string'));
+    const stream = streamOfText('a\n');
+    const reader = string._model_reader(stream);
 
-    expect(readValue(stream, options)).toBe('"a"');
-    expect(readByte(stream)).toBe(0x0a);
-    expect(readValue(stream, options)).toBe('"b"');
-  });
-
-  test('a `-separated` string read gives the final empty string only after a separator it read', () => {
-    const options = '{ format: @string }';
-    const stream  = streamOfText('a\n');
-
-    expect(readValue(stream, options)).toBe('"a"');
+    expect(reader._model_read()).toStrictEqual(new FabricString('a'));
     expect(readByte(stream)).toBeNull();
-    expect(readValue(stream, options)).toBe('""');
-    expect(readValue(stream, options)).toBeNull();
+    expect(reader._model_read()).toStrictEqual(new FabricString(''));
+    expect(reader._model_read()).toBeNull();
+    expect(reader._model_read()).toBeNull();
 
-    const taken = streamOfText('a\nb');
+    const taken  = streamOfText('a\nb');
+    const r2     = string._model_reader(taken);
 
-    expect(readValue(taken, options)).toBe('"a"');
+    expect(r2._model_read()).toStrictEqual(new FabricString('a'));
     expect(readByte(taken)).toBe(0x62);
-    expect(readValue(taken, options)).toBeNull();
+    expect(r2._model_read()).toStrictEqual(new FabricString(''));
+    expect(r2._model_read()).toBeNull();
   });
 
   test('locates `string` input which is not UTF-8 in the input as a whole', () => {
-    const stream = streamOver([0x61, 0x0a, 0x62, 0xc0, 0x0a]);
+    const stream = rewindableOver([0x61, 0x0a, 0x62, 0xc0, 0x0a]);
     const string = /** @type {*} */ (FabricDataFormats.forNameElseNull('string'));
+    const reader = string._model_reader(stream);
 
-    expect(string._model_read(stream)).toStrictEqual(new FabricString('a'));
-    expect(() => string._model_read(stream))
+    expect(reader._model_read()).toStrictEqual(new FabricString('a'));
+    expect(() => reader._model_read())
       .toThrow('in:2:2: Invalid UTF-8 byte sequence at byte 3.');
   });
 
@@ -568,45 +641,31 @@ describe('reading values through a data format', () => {
       .toThrow('in:3:2: Unexpected token `x` after the value.');
   });
 
-  test('with `toEnd`, reads the rest of `string` input as one string, empty at the end', () => {
+  test('with `readToEnd`, reads the rest of `string` input as one string, empty at the end', () => {
     const options = '{ format: @string, toEnd: true }';
     const stream  = streamOfText('a\nb\r\nc\0\n', 1);
 
     expect(readValue(stream, '{ format: @string }')).toBe('"a"');
     expect(readValue(stream, options)).toBe('"b\\r\\nc\\u{0}\\n"');
     expect(readValue(stream, options)).toBe('""');
-    expect(readValue(stream, '{ format: @string }')).toBeNull();
+    expect(readValue(stream, '{ format: @string, split: @newlineTerminated }'))
+      .toBeNull();
     expect(readValue(streamOfText(''), options)).toBe('""');
   });
 
-  test('with `toEnd`, locates `string` input which is not UTF-8 in the input as a whole', () => {
-    const stream = streamOver([0x61, 0x0a, 0x62, 0xc0, 0x0a]);
+  test('with `readToEnd`, locates `string` input which is not UTF-8 in the input as a whole', () => {
+    const stream = rewindableOver([0x61, 0x0a, 0x62, 0xc0, 0x0a]);
 
     expect(readValue(stream, '{ format: @string }')).toBe('"a"');
     expect(() => readValue(stream, '{ format: @string, toEnd: true }'))
       .toThrow('in:2:2: Invalid UTF-8 byte sequence at byte 3.');
   });
 
-  test('with `toEnd: false`, reads as with no `toEnd`', () => {
-    const stream = streamOfText('1 2');
-
-    expect(readValue(stream, '{ toEnd: false }')).toBe('1');
-    expect(readValue(stream, '{ format: @string, split: @nullSeparated, toEnd: false }'))
-      .toBe('" 2"');
-  });
-
-  // These call `read()` directly, as the runtime does once it has checked the
-  // keywords against those `read()` declares (a call from Flan with an
-  // undeclared keyword gets the runtime's "takes no keyword argument").
   test.each`
-    options                                    | message
-    ${'{ format: @string, split: @comma }'}    | ${'Unknown read split: `comma`.'}
-    ${'{ split: @nullSeparated }'}             | ${'Cannot use the keyword argument `split` with the format `fval1`.'}
-    ${'{ format: @json, split: @nullTerminated }'} | ${'Cannot use the keyword argument `split` with the format `json`.'}
-    ${'{ formats: @json }'}                    | ${'Unknown keyword argument: `formats`.'}
-    ${'{ toEnd: @yes }'}                       | ${'Keyword argument `toEnd` must be a `Boolean`; got a value of class `Symbol`.'}
-    ${'{ format: @string, split: @nullTerminated, toEnd: true }'} | ${'Cannot use the keyword argument `split` with `toEnd: true`.'}
-  `('checks its keyword arguments: $options', ({ options, message }) => {
+    options                                  | message
+    ${'{ format: @string, split: @comma }'}  | ${'Unknown read split: `comma`.'}
+    ${'{ format: @string, formats: @json }'} | ${'Unknown keyword argument: `formats`.'}
+  `('checks `string.reader()` keyword arguments: $options', ({ options, message }) => {
     const stream = streamOfText('1');
 
     expect(() => readValue(stream, options)).toThrow(FlanRuntimeError);
@@ -614,12 +673,15 @@ describe('reading values through a data format', () => {
     expect(readValue(stream)).toBe('1');
   });
 
-  test('`read` declares the keyword arguments it takes', () => {
-    const keywordsOf = (name) => BaseFabricValue.keywordArgsOf(
-      /** @type {*} */ (FabricDataFormats.forNameElseNull(name))._model_read);
+  test('`reader` and `readToEnd` declare only the keyword arguments they take', () => {
+    const keywordsOf = (name, method) => BaseFabricValue.keywordArgsOf(
+      /** @type {*} */ (FabricDataFormats.forNameElseNull(name))[method]);
 
-    expect(keywordsOf('fval1')).toStrictEqual(['toEnd']);
-    expect(keywordsOf('string')).toStrictEqual(['split', 'toEnd']);
+    expect(keywordsOf('fval1', '_model_reader')).toBeUndefined();
+    expect(keywordsOf('fval1', '_model_readToEnd')).toBeUndefined();
+    expect(keywordsOf('string', '_model_reader')).toStrictEqual(['split']);
+    expect(keywordsOf('string', '_model_readToEnd')).toBeUndefined();
+    expect(keywordsOf('flanCode', '_model_readToEnd')).toBeUndefined();
   });
 
   test('has no model method `readValue`', () => {
@@ -639,12 +701,12 @@ describe('reading values through a data format', () => {
     full.set(bytes, 0);
     full.set([0x0a, 0xff, 0x00], bytes.length);
 
-    const stream = streamOver(full, 65536);
+    const stream = rewindableOver(full, 65536);
     const got    = readValue(stream);
 
     expect(got).toBe(body);
     expect(bytes.length).toBeGreaterThan(512 * 1024);
-    expect(stream._testing_bufferLength()).toBeLessThanOrEqual(256 * 1024);
+    expect(stream._testing_historyBytes()).toBeLessThanOrEqual(256 * 1024);
     expect(readByte(stream)).toBe(0x0a);
     expect(bytesOf(stream._model_readAll())).toStrictEqual([0xff, 0x00]);
   });
@@ -658,7 +720,7 @@ describe('reading values through a data format', () => {
     const afterSyntax = streamOfText(`${prefix} ]`, 65536);
 
     expect(readValue(afterSyntax)).toBe(prefix);
-    expect(afterSyntax._testing_bufferLength()).toBeLessThanOrEqual(256 * 1024);
+    expect(afterSyntax._testing_historyBytes()).toBeLessThanOrEqual(256 * 1024);
     expect(() => readValue(afterSyntax))
       .toThrow(`in:1:${cols + 2}: Unmatched \`]\`.`);
 
@@ -669,7 +731,7 @@ describe('reading values through a data format', () => {
     badBytes.set(prefixBytes, 0);
     badBytes.set([0x20, 0xff], prefixBytes.length);
 
-    const afterUtf8 = streamOver(badBytes, 65536);
+    const afterUtf8 = rewindableOver(badBytes, 65536);
 
     expect(readValue(afterUtf8)).toBe(prefix);
     expect(() => readValue(afterUtf8)).toThrow(
@@ -687,7 +749,7 @@ describe('reading values through a data format', () => {
     const stream = streamOfText(valid, 65536);
 
     expect(readValue(stream)).toBe(valid);
-    expect(stream._testing_bufferLength()).toBeLessThanOrEqual(256 * 1024);
+    expect(stream._testing_historyBytes()).toBeLessThanOrEqual(256 * 1024);
 
     // Now corrupt the continuation byte across the 64 KiB boundary.
     const bad = Utf8.encode(valid);
@@ -695,7 +757,7 @@ describe('reading values through a data format', () => {
 
     bad[at + 1] = 0x20;
 
-    const broken = streamOver(bad, 65536);
+    const broken = rewindableOver(bad, 65536);
 
     expect(() => readValue(broken)).toThrow(
       `in:1:${at + 1}: Invalid UTF-8 byte sequence at byte ${at}.`);
@@ -704,10 +766,10 @@ describe('reading values through a data format', () => {
   test('with `toEnd`, streams a large value with a bounded byte buffer', () => {
     const body   = `"${'naïve 😀 '.repeat(40_000)}"`;
     const bytes  = Utf8.encode(body);
-    const stream = streamOver(bytes, 65536);
+    const stream = rewindableOver(bytes, 65536);
 
     expect(readValue(stream, '{ toEnd: true }')).toBe(body);
-    expect(stream._testing_bufferLength()).toBeLessThanOrEqual(131072);
+    expect(stream._testing_historyBytes()).toBeLessThanOrEqual(131072);
     expect(readValue(stream)).toBeNull();
     expect(readByte(stream)).toBeNull();
   });
@@ -721,7 +783,7 @@ describe('reading values through a data format', () => {
 
     expect(() => readValue(syntaxStream, '{ toEnd: true }'))
       .toThrow('in:251:3: Unexpected token `)`; expected a value.');
-    expect(syntaxStream._testing_bufferLength()).toBeLessThanOrEqual(131072);
+    expect(syntaxStream._testing_historyBytes()).toBeLessThanOrEqual(131072);
 
     // Deep UTF-8 error after multiple released chunks.
     const goodPrefix = Utf8.encode(`[${items},\n"x`);
@@ -730,11 +792,11 @@ describe('reading values through a data format', () => {
     badUtf8.set(goodPrefix, 0);
     badUtf8.set([0xff, 0x22, 0x5d], goodPrefix.length);
 
-    const utf8Stream = streamOver(badUtf8, 65536);
+    const utf8Stream = rewindableOver(badUtf8, 65536);
 
     expect(() => readValue(utf8Stream, '{ toEnd: true }')).toThrow(
       `in:251:3: Invalid UTF-8 byte sequence at byte ${goodPrefix.length}.`);
-    expect(utf8Stream._testing_bufferLength()).toBeLessThanOrEqual(131072);
+    expect(utf8Stream._testing_historyBytes()).toBeLessThanOrEqual(131072);
 
     // Syntax error in the first chunk is reported before a later source read
     // error (`EIO`).
@@ -776,7 +838,7 @@ describe('reading values through a data format', () => {
 
     expect(Utf8.encode(before).length).toBe(65536);
     expect(readValue(stream)).not.toBeNull();
-    expect(stream._testing_bufferLength()).toBeLessThanOrEqual(256 * 1024);
+    expect(stream._testing_historyBytes()).toBeLessThanOrEqual(256 * 1024);
 
     // Count expected line and column over `before + rest` (before ` ]`):
     // 1 (`\r\n` across boundary) + 1 (`\r`) + 1 (`\r\n`) + 200 (loop) = 203
@@ -883,7 +945,7 @@ describe('FabricInputStream reading from a failing source', () => {
     expect(() => stream._model_readByte()).toThrow(closed);
     expect(() => stream._model_readBytes(new FabricInt(0n))).toThrow(closed);
     expect(() => stream._model_readAll()).toThrow(closed);
-    expect(() => readValue(stream)).toThrow(closed);
+    expect(() => readValue(stream, '{ toEnd: true }')).toThrow(closed);
   });
 
   test('is closed from the start over a source which says it is `closed`', () => {
@@ -901,7 +963,7 @@ describe('FabricInputStream reading from a failing source', () => {
     expect(stream.closed).toBe(true);
     expect(() => stream._model_readByte()).toThrow(closed);
     expect(() => stream._model_readAll()).toThrow(closed);
-    expect(() => readValue(stream)).toThrow(closed);
+    expect(() => readValue(stream, '{ toEnd: true }')).toThrow(closed);
     expect(stream._model_close()).toBeNull();
     expect(reads).toBe(0);
     expect(closes).toBe(0);
@@ -954,76 +1016,23 @@ describe('FabricInputStream#remake() shared state', () => {
     expect(readByte(first)).toBeNull();
   });
 
-  test('interleaves value reads, look-ahead, byte reads, and line/column counting', () => {
-    const first  = streamOfText('1+2\n"é😀"\n[3]\r\n  ]');
+  test('shares buffered bytes across interleaved byte and `toEnd` reads', () => {
+    const first  = streamOver(Utf8.encode('1+[2]'));
     const second = first.remake(new FabricIota(0n, 'in'));
 
-    // `1` leaves look-ahead at `+` in the parser series; `second` takes `+`,
-    // which must invalidate the series so `first` reads `2` next.
-    expect(readValue(first)).toBe('1');
+    expect(readByte(first)).toBe(0x31);
     expect(readByte(second)).toBe(0x2b);
-    expect(readValue(first)).toBe('2');
-
-    // Consecutive value reads across both sides reuse the series cleanly.
-    expect(readValue(second)).toBe('"é😀"');
-    expect(readValue(first)).toBe('[3]');
-
-    // Split `\r\n` across a byte read on `first` and a value read on `second`.
-    expect(readByte(first)).toBe(0x0d);
-    expect(() => readValue(second)).toThrow('in:4:3: Unmatched `]`.');
-  });
-
-  test('interleaves format switches, `toEnd`, and `readRestText` after value reads', () => {
-    const first  = streamOfText('1 2\n3 4');
-    const second = first.remake(new FabricIota(0n, 'in'));
-
-    expect(readValue(first)).toBe('1');
-    expect(readValue(second, '{ format: @json }')).toBe('2.0');
-    expect(readByte(first)).toBe(0x0a);
-    expect(readValue(second)).toBe('3');
-    expect(readValue(first, '{ toEnd: true }')).toBe('4');
+    expect(readValue(first, '{ toEnd: true }')).toBe('[2]');
     expect(readByte(second)).toBeNull();
-
-    const textA = streamOfText('1 rest');
-    const textB = textA.remake(new FabricIota(1n, 'in'));
-
-    expect(readValue(textA)).toBe('1');
-    expect(textB.readRestText()).toBe(' rest');
-    expect(readByte(textA)).toBeNull();
   });
 
-  test('shares `-separated` string split state (`\\r\\n` and final empty string)', () => {
-    const options = '{ format: @string }';
-    const first   = streamOfText('a\r\nb\n', 2);
-    const second  = first.remake(new FabricIota(0n, 'in'));
-
-    // `a\r` arrives in the first 2-byte chunk (`#afterReturn = true`).
-    expect(readValue(first, options)).toBe('"a"');
-    expect(readValue(second, options)).toBe('"b"');
-    expect(readValue(first, options)).toBe('""');
-    expect(readValue(second, options)).toBeNull();
-  });
-
-  test('keeps buffer bounded and locations accurate across large multi-chunk values', () => {
-    const prefix = `[${Array.from(
-      { length: 200 }, () => `"${'é😀a'.repeat(300)}"`).join(',')}]`;
-    const cols   = [...prefix].length;
-    const first  = streamOfText(`${prefix} ]`, 65536);
-    const second = first.remake(new FabricIota(0n, 'in'));
-
-    expect(readValue(first)).toBe(prefix);
-    expect(first._testing_bufferLength()).toBeLessThanOrEqual(256 * 1024);
-    expect(second._testing_bufferLength()).toBe(first._testing_bufferLength());
-    expect(() => readValue(second))
-      .toThrow(`in:1:${cols + 2}: Unmatched \`]\`.`);
-  });
-
-  test('reports each stream\'s own name on syntax errors even with a shared series', () => {
-    const first  = streamOfText('1 ]');
+  test('reports each remade stream\'s own name on `toEnd` syntax errors', () => {
+    const first  = streamOver(Utf8.encode('1 ]'));
     const second = first.remake(new FabricIota(0n, 'other'));
 
-    expect(readValue(first)).toBe('1');
-    expect(() => readValue(second)).toThrow('other:1:3: Unmatched `]`.');
+    expect(readBytes(first, 2)).not.toBeNull();
+    expect(() => readValue(second, '{ toEnd: true }'))
+      .toThrow('other:1:1: Unmatched `]`.');
   });
 
   test('shares closed state across close from either side and from the host source', () => {
@@ -1036,8 +1045,8 @@ describe('FabricInputStream#remake() shared state', () => {
     const second = first.remake(new FabricIota(0n, 'stdin'));
     const third  = second.remake(new FabricIota(1n, 'stdin'));
 
-    // Leave parser look-ahead buffered before closing from `second`.
-    expect(readValue(first)).toBe('1');
+    // Close from `second` after a partial byte read from `first`.
+    expect(readByte(first)).toBe(0x31);
     second.close();
 
     expect([first.closed, second.closed, third.closed, closes])
@@ -1045,7 +1054,7 @@ describe('FabricInputStream#remake() shared state', () => {
     first.close();
     third.close();
     expect(closes).toBe(1);
-    expect(() => readValue(first))
+    expect(() => readValue(first, '{ toEnd: true }'))
       .toThrow('Cannot read from `stdin`: it is closed.');
     expect(() => readBytes(third, 0))
       .toThrow('Cannot read from `stdin`: it is closed.');
@@ -1060,10 +1069,10 @@ describe('FabricInputStream#remake() shared state', () => {
     const a = new FabricInputStream(new FabricIota(-5n, 'stdin'), hostSource);
     const b = a.remake(new FabricIota(0n, 'stdin'));
 
-    expect(readValue(a)).toBe('1');
+    expect(readByte(a)).toBe(0x31);
     hostSource.closed = true;
     expect([a.closed, b.closed]).toStrictEqual([true, true]);
-    expect(() => readValue(b))
+    expect(() => readValue(b, '{ toEnd: true }'))
       .toThrow('Cannot read from `stdin`: it is closed.');
     a.close();
     b.close();

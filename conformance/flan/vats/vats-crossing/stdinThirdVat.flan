@@ -1,13 +1,15 @@
+import { RewindableInputStream } from core:base
 import { flanCode, fval1 } from core:dataFormats
 
 const third = flanCode.parse("""
   import { fval1 } from core:dataFormats
   fn main(grant :: Record) :: Record {
     const s = grant[@stdin]
+    const f = fval1.reader(s)
     return {
       all: fn () :: Blob => s.readAll(),
       stream: fn () :: Object => s,
-      val: fn () => fval1.read(s)
+      val: fn () => f.read()
     }
   }
   """)
@@ -15,20 +17,23 @@ const second = flanCode.parse("""
   import { fval1 } from core:dataFormats
   fn main(grant :: Record) :: Record {
     const s = grant[@stdin]
+    const f = fval1.reader(s)
     const kid = grant[@vats].make(grant[@third]).init({ stdin: s })
     return {
       byte: fn () :: Int => s.readByte(),
       kidAll: fn () :: Blob => kid[@all](),
       kidStream: fn () :: Object => kid[@stream](),
       kidVal: fn () => kid[@val](),
-      val: fn () => fval1.read(s)
+      val: fn () => f.read()
     }
   }
   """)
-const face = vats.make(second).init({ :vats, :third, :stdin })
-const a = fval1.read(stdin)
+const r = new RewindableInputStream(stdin)
+const f = fval1.reader(r)
+const face = vats.make(second).init({ :vats, :third, stdin: r })
+const a = f.read()
 const b = face[@val]()
 const c = face[@kidVal]()
 const nl = face[@byte]()
 const tail = face[@kidAll]()
-fval1.write(stdout, [a, b, c, nl, tail, face[@kidStream]() == stdin])
+fval1.write(stdout, [a, b, c, nl, tail, face[@kidStream]() == r])

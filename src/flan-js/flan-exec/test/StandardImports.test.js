@@ -4,7 +4,6 @@ import {
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
-import { FabricDataFormats } from '@this/std-builtins';
 import {
   FabricFileSystem, FabricInputStream, FabricIntrinsics, FabricOutputStream,
   FabricTerminal
@@ -230,14 +229,12 @@ describe('StandardImports.of()', () => {
       one.capabilityElseNull('stdin'));
     const in2     = /** @type {FabricInputStream} */ (
       two.capabilityElseNull('stdin'));
-    const fval1   = /** @type {*} */ (FabricDataFormats.forNameElseNull('fval1'));
-
     expect(in1).not.toBe(in2);
 
-    // Interleaved value and byte reads share buffered bytes and position.
-    expect(fval1._model_read(in1)).toStrictEqual(new FabricInt(1n));
+    // Interleaved byte reads share buffered bytes and position.
+    expect(in1._model_readByte()).toStrictEqual(new FabricInt(49n));
     expect(in2._model_readByte()).toStrictEqual(new FabricInt(43n));
-    expect(fval1._model_read(in1)).toStrictEqual(new FabricInt(2n));
+    expect(in1._model_readByte()).toStrictEqual(new FabricInt(50n));
     expect(in2._model_readByte()).toStrictEqual(new FabricInt(32n));
     expect(in1._model_readByte()).toStrictEqual(new FabricInt(51n));
 

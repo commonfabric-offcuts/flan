@@ -1,74 +1,70 @@
-import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { FabricBlob } from '@this/data-model';
+import { FlanArgError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
 
+import { ByteTally } from '#p/ByteTally';
 import { InputStreamState } from '#p/InputStreamState';
 
 /** @typedef {import('#p/InputStreamState').ByteSource} ByteSource */
 /**
- * @typedef {import('#p/InputStreamState').InputStreamSnapshot}
- *   InputStreamSnapshot
- */
-/**
  * @typedef {{ readonly position: number, readonly isLive: boolean }}
  *   RewindMark
  * An opaque handle to a live or released mark on a {@link RewindableState}:
- * `position` is the byte offset in the input as a whole where the mark was
- * placed, and `isLive` is whether the mark has not been released or
+ * `position` is the byte offset from where the wrapper started where the mark
+ * was placed, and `isLive` is whether the mark has not been released or
  * invalidated and the stream is still open.
  */
 /**
- * @typedef {{ live: boolean, position: number, snapshot: InputStreamSnapshot,
+ * @typedef {{ live: boolean, position: number, tally: ByteTally,
  *   maxBytes: number, ceiling: number, handle: RewindMark }} MarkRecord
  * Internal bookkeeping for a mark on a {@link RewindableState}.
+ */
+/**
+ * @typedef {{ byte: number, line: number, column: number }} StreamLocation
+ * A `0`-based byte offset and `1`-based line and column in a stream.
+ */
+/**
+ * @typedef {{ byte: number, line: number, column: number, afterCR: boolean }}
+ *   StreamOrigin
+ * A stream location together with whether the immediately preceding byte was a
+ * carriage return (`0x0d`), as parser `origin` options take it.
  */
 
 /**
  * The mutable state of a rewindable input stream wrapper, held apart from any
  * `FabricObject` wrapper so that wrapping an existing `RewindableInputStream`
- * in the same vat shares one wrapped stream, one inner reading state, one
- * recorded byte history, and one set of live marks. Across vats, a
+ * in the same vat shares one wrapped stream, one reading cursor, one recorded
+ * byte history, and one set of live marks. Across vats, a
  * `RewindableInputStream` crosses as a `Forwarder`, keeping this state private
  * to the vat that created the wrapper.
  *
- * The wrapper counts bytes, lines, and columns from its own start (`byte: 0`,
- * `line: 1`, `column: 1`), whatever was read from the wrapped stream before
- * wrapping. It owns its own {@link InputStreamState} (`#inner`) over a
- * recording/replaying {@link ByteSource} (`#replaySource`) that pulls from
- * the wrapped {@link InputStreamState} (`#wrapped`) via
- * {@link InputStreamState#readSome} (never waiting for more than one
- * underlying read). Plain `InputStreamState` holds no marks or limit state;
- * all history retention, rewinding, and `maxBytes` enforcement live here.
- *
- * Recorded bytes are packed into fixed-size 64 KiB blocks (`#history`),
- * filling the last block before allocating another, so replay locates any byte
- * offset in O(1) arithmetic regardless of how small the wrapped source's reads
- * were, and backing memory stays bounded by the recorded byte count plus at
- * most two partial blocks (one leading slack, one trailing capacity).
+ * The wrapper owns its own fixed-size 64 KiB block ring (`#blocks`) and line
+ * and column counter (`#tally`), pulling directly from the wrapped
+ * {@link InputStreamState} (`#wrapped`) via {@link InputStreamState#readSome}
+ * (never waiting for more than one underlying read), with no inner
+ * `InputStreamState`. It counts bytes, lines, and columns from its own start
+ * (`byte: 0`, `line: 1`, `column: 1`), whatever was read from the wrapped
+ * stream before wrapping.
  *
  * Invariants:
  *
- * * `#inner.position + #inner.available === #cursor`, where `#cursor` is the
- *   absolute byte offset of the next byte `#replaySource` will deliver.
- * * Unmarked (`#marks.length === 0`): `#historyStart === #cursor <=
- *   #historyEnd`, so `#history` holds only an unconsumed replay tail from an
- *   earlier rewind, and is empty once drained.
- * * Marked (`#marks.length > 0`): `#historyStart <= markFloor <=
- *   #inner.position <= #cursor <= #historyEnd`, where `markFloor` is the
- *   earliest live mark's position.
- * * When `#history.length === 0`, `#historyStart === #historyEnd`,
+ * * `#historyStart <= #tallied <= #cursor <= #historyEnd`.
+ * * `#tally` holds the line and column count over `[0 .. #tallied)`.
+ * * When `#blocks.length === 0`, `#historyStart === #historyEnd`,
  *   `#baseOffset === 0`, and `#tailFill === 0`. Otherwise `#historyStart <
- *   #historyEnd`, byte `p` in `[#historyStart .. #historyEnd)` lives at
- *   block `Math.floor(rel / #BLOCK_SIZE)` and offset `rel % #BLOCK_SIZE`
- *   where `rel = (p - #historyStart) + #baseOffset`, and `#tailFill` is the
- *   filled length (`1 .. #BLOCK_SIZE`) of the last block.
- * * On `rewind()`, `#inner` is replaced with a fresh `InputStreamState` over
- *   `#replaySource` seeded from the mark's snapshot, and `#cursor` moves back
- *   to the mark's position.
+ *   #historyEnd`, byte `p` in `[#historyStart .. #historyEnd)` lives at block
+ *   `Math.floor(rel / #BLOCK_SIZE)` and offset `rel % #BLOCK_SIZE` where
+ *   `rel = (p - #historyStart) + #baseOffset`, and `#tailFill` is the filled
+ *   length (`1 .. #BLOCK_SIZE`) of the last block.
+ * * Unmarked (`#marks.length === 0`): `#historyStart === #cursor <=
+ *   #historyEnd`, so `#blocks` holds only an unconsumed replay or lookahead
+ *   tail, and is empty once drained.
+ * * Marked (`#marks.length > 0`): `#historyStart <= markFloor <= #cursor <=
+ *   #historyEnd`, where `markFloor` is the earliest live mark's position.
  * * Every live mark has `ceiling = position + maxBytes` (or `Infinity`). The
- *   effective ceiling is the minimum across live marks; `#replaySource` hands
- *   out no byte past it and, when `remaining === 0`, peeks at most one byte
- *   from `#wrapped` to distinguish EOF (returning `0`) from exceeding the
- *   limit (preserving that byte in `#history` and throwing a
- *   `FlanRuntimeError`).
+ *   effective ceiling is the minimum across live marks; no read hands out a
+ *   byte past it and, at the ceiling, peeks at most one byte from `#wrapped`
+ *   to distinguish EOF from exceeding the limit (preserving that byte in
+ *   `#blocks` and throwing `MarkLimitExceeded`).
  */
 export class RewindableState {
   /** @type {InputStreamState} The wrapped stream's state. */
@@ -80,11 +76,58 @@ export class RewindableState {
    */
   #path;
 
-  /** @type {ByteSource} Recording/replaying source feeding {@link #inner}. */
-  #replaySource;
+  /**
+   * @type {Array<Uint8Array>} Fixed 64 KiB blocks covering
+   * `[#historyStart .. #historyEnd)`.
+   */
+  #blocks = [];
 
-  /** @type {InputStreamState} The wrapper's own reading state. */
-  #inner;
+  /**
+   * @type {?Uint8Array} Single recycled 64 KiB block kept when `#blocks`
+   * empties while open, avoiding repeated 64 KiB allocations during streaming.
+   */
+  #spareBlock = null;
+
+  /** @type {number} Absolute byte offset of the first byte in `#blocks`. */
+  #historyStart = 0;
+
+  /**
+   * @type {number} Absolute byte offset just past the last byte in `#blocks`.
+   */
+  #historyEnd = 0;
+
+  /**
+   * @type {number} Byte offset within `#blocks[0]` where `#historyStart` sits
+   * (`0 <= #baseOffset < #BLOCK_SIZE`; `0` when `#blocks` is empty).
+   */
+  #baseOffset = 0;
+
+  /**
+   * @type {number} Number of valid bytes in the last block of `#blocks`
+   * (`1 .. #BLOCK_SIZE` when non-empty; `0` when `#blocks` is empty).
+   */
+  #tailFill = 0;
+
+  /** @type {number} Current reading position, in bytes from wrapper start. */
+  #cursor = 0;
+
+  /** @type {number} Bytes through which `#tally` has counted (`<= #cursor`). */
+  #tallied = 0;
+
+  /** @type {ByteTally} Line and column counter through `#tallied`. */
+  #tally = new ByteTally();
+
+  /** @type {boolean} Whether `#wrapped` has reached EOF. */
+  #ended = false;
+
+  /** @type {boolean} Whether this wrapper state has been closed. */
+  #closed = false;
+
+  /**
+   * @type {?StreamLocation} Location captured when this wrapper closed (or
+   * noticed its wrapped stream closed), or `null` while open.
+   */
+  #closedLocation = null;
 
   /** @type {Array<MarkRecord>} Live marks, in creation order. */
   #marks = [];
@@ -93,53 +136,11 @@ export class RewindableState {
   #markRecords = new Map();
 
   /**
-   * @type {number} Absolute byte offset of the next byte
-   * {@link #replaySource} will deliver to {@link #inner}.
+   * @type {number} Monotonic counter bumped on `rewind()` and `close()`, so a
+   * same-vat format reader's cached series invalidates even when rewound to
+   * the same position.
    */
-  #cursor;
-
-  /**
-   * @type {Array<Uint8Array>} Fixed-size 64 KiB blocks packing recorded bytes
-   * covering `[#historyStart .. #historyEnd)`.
-   */
-  #history = [];
-
-  /** @type {number} Absolute byte offset of the first byte in `#history`. */
-  #historyStart;
-
-  /**
-   * @type {number} Absolute byte offset just past the last byte in `#history`.
-   */
-  #historyEnd;
-
-  /**
-   * @type {number} Byte offset within `#history[0]` where `#historyStart`
-   * sits (`0 <= #baseOffset < #BLOCK_SIZE`; `0` when `#history` is empty).
-   */
-  #baseOffset = 0;
-
-  /**
-   * @type {number} Number of valid bytes in the last block of `#history`
-   * (`1 .. #BLOCK_SIZE` when non-empty; `0` when `#history` is empty).
-   */
-  #tailFill = 0;
-
-  /** @type {boolean} Whether this wrapper state has been closed. */
-  #closed = false;
-
-  /**
-   * @type {boolean} Whether a multi-field history/mark mutation is currently
-   * in progress; if a stack overflow or `Ctrl-C` interrupts partway through,
-   * the wrapper closes itself rather than continuing inconsistent.
-   */
-  #inMutation = false;
-
-  /**
-   * @type {?{ byte: number, line: number, column: number }} The location
-   * captured when this wrapper closed (or noticed its wrapped stream closed),
-   * or `null` while still open.
-   */
-  #closedLocation = null;
+  #revision = 0;
 
   /**
    * Constructs an instance over a wrapped stream's state.
@@ -152,22 +153,8 @@ export class RewindableState {
       throw FlanArgError.mustBe('wrapped', 'InputStreamState');
     }
 
-    this.#wrapped      = wrapped;
-    this.#path         = path;
-    this.#cursor       = 0;
-    this.#historyStart = 0;
-    this.#historyEnd   = 0;
-    this.#replaySource = {
-      read:  (into) => this.#readFromReplayOrWrapped(into),
-      close: () => this.close(),
-      get isTerminal() {
-        return wrapped.isTerminal;
-      },
-      get closed() {
-        return wrapped.closed;
-      }
-    };
-    this.#inner = new InputStreamState(this.#replaySource);
+    this.#wrapped = wrapped;
+    this.#path    = path;
 
     if (wrapped.closed) {
       this.#clearOnClose();
@@ -182,41 +169,31 @@ export class RewindableState {
    * @returns {boolean} Whether the wrapper or its wrapped stream is closed.
    */
   get closed() {
-    if (this.#inMutation) {
-      this.close();
-    }
-
     return this.#closed || this.#wrapped.closed;
   }
 
   /**
-   * @returns {number} Number of 64 KiB backing blocks currently allocated in
-   * `#history`.
+   * @returns {number} Effective byte-offset ceiling of all live marks
+   * (`Infinity` when no live mark has a finite `maxBytes`).
    */
-  get historyBlockCount() {
-    return this.#history.length;
+  get effectiveCeiling() {
+    return this.#effectiveLimit().ceiling;
   }
 
   /**
-   * @returns {number} Number of recorded bytes currently retained in
-   * `#history`.
+   * @returns {number} Number of 64 KiB backing blocks currently allocated in
+   * `#blocks`.
+   */
+  get historyBlockCount() {
+    return this.#blocks.length;
+  }
+
+  /**
+   * @returns {number} Number of recorded/buffered bytes currently retained in
+   * `#blocks`.
    */
   get historyBytes() {
     return this.#historyEnd - this.#historyStart;
-  }
-
-  /**
-   * @returns {InputStreamState} The wrapper's inner reading state (clearing
-   * retained history first if the wrapped stream closed externally).
-   */
-  get inner() {
-    if (this.#inMutation) {
-      this.close();
-    } else if (this.#wrapped.closed && !this.#closed) {
-      this.#clearOnClose();
-    }
-
-    return this.#inner;
   }
 
   /**
@@ -228,19 +205,50 @@ export class RewindableState {
   }
 
   /**
-   * @returns {{ byte: number, line: number, column: number }} The `0`-based
-   * byte offset and `1`-based line and column of the next byte to be read,
-   * counted from where this wrapper started. Readable whether or not the
-   * stream is closed.
+   * @returns {StreamLocation} The `0`-based byte offset and `1`-based line and
+   * column of the next byte to be read, counted from where this wrapper
+   * started. Readable whether or not the stream is closed.
    */
   get location() {
-    if (this.#inMutation) {
-      this.close();
-    } else if (this.#wrapped.closed && !this.#closed) {
+    if (this.#wrapped.closed && !this.#closed) {
       this.#clearOnClose();
     }
 
-    return this.#closedLocation ?? this.#locationOfInner();
+    if (this.#closedLocation !== null) {
+      return this.#closedLocation;
+    }
+
+    this.#settle();
+
+    const { line, column } = this.#tally.origin;
+
+    return { byte: this.#cursor, line, column };
+  }
+
+  /**
+   * @returns {StreamOrigin} Current location plus `afterCR`, for same-vat
+   * format readers.
+   */
+  get origin() {
+    this.#settle();
+
+    const { line, column, afterCR } = this.#tally.origin;
+
+    return { byte: this.#cursor, line, column, afterCR };
+  }
+
+  /**
+   * @returns {number} Current reading position, in bytes from wrapper start.
+   */
+  get position() {
+    return this.#cursor;
+  }
+
+  /**
+   * @returns {number} Monotonic counter bumped on `rewind()` and `close()`.
+   */
+  get revision() {
+    return this.#revision;
   }
 
   /**
@@ -251,16 +259,56 @@ export class RewindableState {
   }
 
   /**
+   * Checks that the wrapper and its wrapped stream are open.
+   *
+   * @param {?string} [path] The calling stream's name, for errors, or `null`.
+   * @throws {FlanRuntimeError} Thrown if closed.
+   */
+  checkOpen(path = this.#path) {
+    if (this.closed) {
+      if (!this.#closed) {
+        this.#clearOnClose();
+      }
+
+      throw FlanRuntimeError.streamClosed(path, true);
+    }
+  }
+
+  /**
    * Closes the wrapper and its wrapped stream, freeing recorded history and
    * invalidating all live marks. Closing a closed wrapper does nothing.
    */
   close() {
-    this.#inMutation = false;
-
     if (!this.#closed) {
       this.#clearOnClose();
-      this.#inner.close();
       this.#wrapped.close();
+    }
+  }
+
+  /**
+   * Advances the reading cursor by `count` bytes already present in `#blocks`
+   * (internal, for same-vat format readers). When `decodedText` is given and
+   * `#tally` is aligned with `#cursor`, tallies from the already-decoded text.
+   *
+   * @param {number} count Non-negative count of bytes to consume.
+   * @param {?string} [decodedText] Optional decoded UTF-16 text of those exact
+   *   `count` bytes, for fast line/column tallying.
+   */
+  consume(count, decodedText = null) {
+    if (count === 0) {
+      return;
+    }
+
+    if ((decodedText !== null) && (this.#tallied === this.#cursor)) {
+      this.#tally.addText(decodedText);
+      this.#cursor  += count;
+      this.#tallied  = this.#cursor;
+    } else {
+      this.#cursor += count;
+    }
+
+    if (this.#marks.length === 0) {
+      this.#trim();
     }
   }
 
@@ -283,88 +331,266 @@ export class RewindableState {
         'maxBytes', 'non-negative integer or Infinity');
     }
 
-    if (this.closed) {
-      this.#clearOnClose();
-      throw FlanRuntimeError.streamClosed(path, true);
+    this.checkOpen(path);
+    this.#settle();
+
+    if (this.#blocks.length === 0) {
+      this.#historyStart = this.#cursor;
+      this.#historyEnd   = this.#cursor;
     }
 
-    const wasEmpty = (this.#marks.length === 0);
-    const snap     = this.#inner.snapshot(wasEmpty);
+    const position = this.#cursor;
+    const ceiling  = (maxBytes === Infinity)
+      ? Infinity
+      : position + maxBytes;
 
-    this.#inMutation = true;
+    /** @type {MarkRecord} */
+    const record = {
+      live:     true,
+      position,
+      tally:    this.#tally.copy(),
+      maxBytes,
+      ceiling,
+      handle:   /** @type {RewindMark} */ (/** @type {*} */ (null))
+    };
 
-    try {
-      if (wasEmpty) {
-        const buffered = /** @type {Uint8Array} */ (snap.buffered);
-
-        if (buffered.length > 0) {
-          this.#prependHistory(buffered);
-        } else if (this.#history.length === 0) {
-          this.#historyStart = snap.position;
-          this.#historyEnd   = snap.position;
-        }
+    const handle = Object.freeze({
+      get position() {
+        return record.position;
+      },
+      get isLive() {
+        return record.live && !state.closed;
       }
+    });
+    const state = this;
 
-      const ceiling = (maxBytes === Infinity)
-        ? Infinity
-        : (snap.position + maxBytes);
-      const self = this;
+    record.handle = handle;
+    this.#marks.push(record);
+    this.#markRecords.set(handle, record);
 
-      /** @type {MarkRecord} */
-      const record = {
-        live:     true,
-        position: snap.position,
-        snapshot: snap,
-        maxBytes,
-        ceiling,
-        handle:   /** @type {*} */ (null)
-      };
+    return handle;
+  }
 
-      const handle = Object.freeze({
-        get position() {
-          return record.position;
-        },
-        get isLive() {
-          return record.live && !self.closed;
-        }
-      });
+  /**
+   * Peeks a contiguous zero-copy `Uint8Array` view starting at
+   * `this.#cursor + offset` (internal, for same-vat format readers), pulling
+   * at most one underlying read from `#wrapped` when needed and strictly
+   * enforcing all active mark limits.
+   *
+   * @param {number} offset Non-negative byte offset from `#cursor`.
+   * @param {number} maxBytes Positive maximum number of bytes wanted.
+   * @param {?string} [path] Stream name for errors, or `null`.
+   * @returns {?Uint8Array} A non-empty view (valid until `#blocks` trims past
+   *   it), or `null` at EOF.
+   * @throws {FlanRuntimeError} Thrown if closed, if a mark limit is exceeded,
+   *   or if the underlying source fails.
+   */
+  peekAt(offset, maxBytes, path = this.#path) {
+    this.checkOpen(path);
 
-      record.handle = handle;
-      this.#marks.push(record);
-      this.#markRecords.set(handle, record);
+    return this.#viewAt(this.#cursor + offset, maxBytes, path);
+  }
 
-      // If `#inner` already buffered bytes past the new ceiling, reset `#inner`
-      // at `snap` so those already-saved bytes sit in `#history` and are
-      // governed by the new limit (dropping any cached parser series).
-      if (ceiling < this.#cursor) {
-        this.#inner  = new InputStreamState(this.#replaySource, snap);
-        this.#cursor = snap.position;
-      }
+  /**
+   * Reads the rest of the input as a `blob`. On `MarkLimitExceeded`, leaves
+   * `#cursor` unchanged so live marks and subsequent smaller reads work.
+   *
+   * @param {?string} [path] Stream name for errors, or `null`.
+   * @returns {FabricBlob} The bytes, possibly none.
+   */
+  readAll(path = this.#path) {
+    this.checkOpen(path);
 
-      this.#inMutation = false;
-      return handle;
-    } catch (e) {
-      this.close();
-      throw e;
+    if ((this.#marks.length === 0) && (this.#cursor === this.#historyEnd)) {
+      const blob = this.#wrapped.readAll(path);
+
+      this.#ended = true;
+      this.#tallyDirect(blob.value);
+
+      return blob;
     }
+
+    const pieces = [];
+    let   total  = 0;
+
+    for (;;) {
+      const view = this.#viewAt(
+        this.#cursor + total, RewindableState.#BLOCK_SIZE, path);
+
+      if (view === null) {
+        break;
+      }
+
+      pieces.push(view);
+      total += view.length;
+    }
+
+    const out = new Uint8Array(total);
+    let   at  = 0;
+
+    for (const p of pieces) {
+      out.set(p, at);
+      at += p.length;
+    }
+
+    this.#advance(total);
+
+    return new FabricBlob(out);
+  }
+
+  /**
+   * Reads the next byte.
+   *
+   * @param {?string} [path] Stream name for errors, or `null`.
+   * @returns {?number} The byte (`0` through `255`), or `null` at EOF.
+   */
+  readByte(path = this.#path) {
+    this.checkOpen(path);
+
+    if ((this.#marks.length === 0) && (this.#cursor === this.#historyEnd)) {
+      const byte = this.#wrapped.readByte(path);
+
+      if (byte === null) {
+        this.#ended = true;
+
+        return null;
+      }
+
+      RewindableState.#ONE_BYTE[0] = byte;
+      this.#tallyDirect(RewindableState.#ONE_BYTE);
+
+      return byte;
+    }
+
+    const view = this.#viewAt(this.#cursor, 1, path);
+
+    if (view === null) {
+      return null;
+    }
+
+    const byte = view[0];
+
+    this.#advance(1);
+
+    return byte;
+  }
+
+  /**
+   * Reads up to `limit` bytes, fewer only at EOF. The caller has checked that
+   * the stream is open and `limit > 0`. On `MarkLimitExceeded`, leaves
+   * `#cursor` unchanged.
+   *
+   * @param {number} limit Positive count of bytes wanted.
+   * @param {?string} [path] Stream name for errors, or `null`.
+   * @returns {?FabricBlob} The bytes, or `null` at EOF.
+   */
+  readBytes(limit, path = this.#path) {
+    this.checkOpen(path);
+
+    if ((this.#marks.length === 0) && (this.#cursor === this.#historyEnd)) {
+      const blob = this.#wrapped.readBytes(limit, path);
+
+      if (blob === null) {
+        this.#ended = true;
+
+        return null;
+      }
+
+      this.#tallyDirect(blob.value);
+
+      return blob;
+    }
+
+    const first = this.#viewAt(this.#cursor, limit, path);
+
+    if (first === null) {
+      return null;
+    }
+
+    if (first.length === limit) {
+      const blob = new FabricBlob(first);
+
+      this.#advance(limit);
+
+      return blob;
+    }
+
+    const pieces = [first];
+    let   total  = first.length;
+
+    while (total < limit) {
+      const view = this.#viewAt(this.#cursor + total, limit - total, path);
+
+      if (view === null) {
+        break;
+      }
+
+      pieces.push(view);
+      total += view.length;
+    }
+
+    const out = new Uint8Array(total);
+    let   at  = 0;
+
+    for (const p of pieces) {
+      out.set(p, at);
+      at += p.length;
+    }
+
+    this.#advance(total);
+
+    return new FabricBlob(out);
+  }
+
+  /**
+   * Reads what has arrived as a `blob` (1..`limit` bytes) without waiting for
+   * more than one underlying read, or `null` at EOF. The caller has checked
+   * that the stream is open and `limit > 0`.
+   *
+   * @param {number} limit Positive maximum count of bytes wanted.
+   * @param {?string} [path] Stream name for errors, or `null`.
+   * @returns {?FabricBlob} The bytes, or `null` at EOF.
+   */
+  readSomeBlob(limit, path = this.#path) {
+    this.checkOpen(path);
+
+    if ((this.#marks.length === 0) && (this.#cursor === this.#historyEnd)) {
+      const blob = this.#wrapped.readSomeBlob(limit, path);
+
+      if (blob === null) {
+        this.#ended = true;
+
+        return null;
+      }
+
+      this.#tallyDirect(blob.value);
+
+      return blob;
+    }
+
+    const view = this.#viewAt(this.#cursor, limit, path);
+
+    if (view === null) {
+      return null;
+    }
+
+    const blob = new FabricBlob(view);
+
+    this.#advance(view.length);
+
+    return blob;
   }
 
   /**
    * Releases a mark, freeing any recorded history blocks no longer needed by
-   * other live marks or unconsumed replay. Idempotent, and a no-op once
-   * closed.
+   * `#cursor` or earlier live marks. Releasing an already released or
+   * invalidated mark, or releasing on a closed stream, is a no-op.
    *
    * @param {RewindMark} mark The mark handle.
    */
   release(mark) {
-    if (this.#inMutation) {
-      this.close();
-      return;
-    }
-
     if (this.#wrapped.closed && !this.#closed) {
       this.#clearOnClose();
-      return;
     }
 
     const record = this.#markRecords.get(mark);
@@ -373,40 +599,30 @@ export class RewindableState {
       return;
     }
 
-    this.#inMutation = true;
+    record.live = false;
+    this.#markRecords.delete(mark);
 
-    try {
-      record.live = false;
-      this.#markRecords.delete(mark);
+    const idx = this.#marks.indexOf(record);
 
-      const idx = this.#marks.indexOf(record);
-
-      if (idx >= 0) {
-        this.#marks.splice(idx, 1);
-      }
-
-      this.#trimHistory();
-      this.#inMutation = false;
-    } catch (e) {
-      this.close();
-      throw e;
+    if (idx >= 0) {
+      this.#marks.splice(idx, 1);
     }
+
+    this.#trim();
   }
 
   /**
-   * Rewinds the wrapper to a live mark, keeping that mark live and
-   * invalidating any marks strictly past its position.
+   * Rewinds the wrapper's reading position and line/column tally back to where
+   * `mark` was placed. The mark stays live; any live marks strictly past its
+   * position are invalidated.
    *
    * @param {RewindMark} mark The mark handle.
-   * @param {?string} [path] The calling stream's name, for errors, or `null`.
+   * @param {?string} [path] Stream name for errors, or `null`.
    * @throws {FlanRuntimeError} Thrown if the stream is closed or the mark has
    *   been released or invalidated.
    */
   rewind(mark, path = this.#path) {
-    if (this.closed) {
-      this.#clearOnClose();
-      throw FlanRuntimeError.streamClosed(path, true);
-    }
+    this.checkOpen(path);
 
     const record = this.#markRecords.get(mark);
 
@@ -414,49 +630,103 @@ export class RewindableState {
       throw FlanRuntimeError.markReleased();
     }
 
-    this.#inMutation = true;
+    const kept = [];
 
-    try {
-      const kept = [];
-
-      for (const other of this.#marks) {
-        if (other.position > record.position) {
-          other.live = false;
-          this.#markRecords.delete(other.handle);
-        } else {
-          kept.push(other);
-        }
+    for (const other of this.#marks) {
+      if (other.position > record.position) {
+        other.live = false;
+        this.#markRecords.delete(other.handle);
+      } else {
+        kept.push(other);
       }
+    }
 
-      this.#marks      = kept;
-      this.#inner      = new InputStreamState(this.#replaySource,
-        record.snapshot);
-      this.#cursor     = record.position;
-      this.#inMutation = false;
-    } catch (e) {
-      this.close();
-      throw e;
+    this.#marks   = kept;
+    this.#cursor  = record.position;
+    this.#tallied = record.position;
+    this.#tally   = record.tally.copy();
+    this.#revision++;
+  }
+
+  /**
+   * Builds a `FlanSyntaxError.invalidUtf8` located at `this.#cursor + offset`,
+   * counting lines and columns over bytes in `#blocks` without mutating
+   * `#tally`.
+   *
+   * @param {number} offset Non-negative byte offset from `#cursor`.
+   * @param {?string} [path] Stream name for errors, or `null`.
+   * @returns {FlanSyntaxError} The syntax error.
+   */
+  utf8ErrorAt(offset, path = this.#path) {
+    this.#settle();
+
+    const tally = this.#tally.copy();
+
+    this.#addRangeToTally(tally, this.#cursor, this.#cursor + offset);
+
+    const { line, column } = tally.origin;
+
+    return FlanSyntaxError.invalidUtf8(
+      this.#cursor + offset, { path, line, column });
+  }
+
+  /**
+   * Feeds bytes in `[from .. to)` (which must lie within
+   * `[#historyStart .. #historyEnd]`) into `tally`.
+   *
+   * @param {ByteTally} tally The tally to advance.
+   * @param {number} from Start byte offset.
+   * @param {number} to End byte offset.
+   */
+  #addRangeToTally(tally, from, to) {
+    const blockSize = RewindableState.#BLOCK_SIZE;
+    let   at        = from;
+
+    while (at < to) {
+      const rel      = (at - this.#historyStart) + this.#baseOffset;
+      const blockIdx = Math.floor(rel / blockSize);
+      const inBlock  = rel - (blockIdx * blockSize);
+      const take     = Math.min(blockSize - inBlock, to - at);
+
+      tally.add(this.#blocks[blockIdx], inBlock, inBlock + take);
+      at += take;
     }
   }
 
   /**
-   * Packs `bytes[0 .. length)` into the tail of `#history`, filling the last
-   * 64 KiB block before allocating another.
+   * Advances `#cursor` by `count` bytes already in `#blocks` and trims
+   * `#blocks` if unmarked.
+   *
+   * @param {number} count Number of bytes consumed.
+   */
+  #advance(count) {
+    this.#cursor += count;
+
+    if (this.#marks.length === 0) {
+      this.#trim();
+    }
+  }
+
+  /**
+   * Appends `bytes[0 .. length)` into the tail of `#blocks`.
    *
    * @param {Uint8Array} bytes Source bytes.
    * @param {number} length Positive number of bytes to append.
    */
-  #appendHistory(bytes, length) {
+  #appendByte(bytes, length) {
     const blockSize = RewindableState.#BLOCK_SIZE;
     let   srcOff    = 0;
 
     while (srcOff < length) {
-      if ((this.#history.length === 0) || (this.#tailFill === blockSize)) {
-        this.#history.push(new Uint8Array(blockSize));
+      if ((this.#blocks.length === 0) || (this.#tailFill === blockSize)) {
+        const fresh = this.#spareBlock ?? new Uint8Array(blockSize);
+
+        this.#spareBlock = null;
+        this.#blocks.push(fresh);
         this.#tailFill = 0;
       }
 
-      const block = this.#history[this.#history.length - 1];
+      const block = this.#blocks[this.#blocks.length - 1];
       const take  = Math.min(blockSize - this.#tailFill, length - srcOff);
 
       block.set(bytes.subarray(srcOff, srcOff + take), this.#tailFill);
@@ -468,22 +738,31 @@ export class RewindableState {
 
   /**
    * Captures the location, marks the state closed, invalidates every live
-   * mark, and drops all retained history.
+   * mark, bumps `#revision`, and drops all retained history.
    */
   #clearOnClose() {
-    this.#closedLocation ??= this.#locationOfInner();
-    this.#closed           = true;
+    if (this.#closedLocation === null) {
+      this.#settle();
+
+      const { line, column } = this.#tally.origin;
+
+      this.#closedLocation = { byte: this.#cursor, line, column };
+    }
+
+    this.#closed = true;
+    this.#revision++;
 
     for (const record of this.#marks) {
       record.live = false;
     }
 
-    this.#marks.length   = 0;
+    this.#marks.length  = 0;
     this.#markRecords.clear();
-    this.#history.length = 0;
-    this.#historyStart   = this.#historyEnd;
-    this.#baseOffset     = 0;
-    this.#tailFill       = 0;
+    this.#blocks.length = 0;
+    this.#spareBlock    = null;
+    this.#historyStart  = this.#historyEnd;
+    this.#baseOffset    = 0;
+    this.#tailFill      = 0;
   }
 
   /**
@@ -508,174 +787,94 @@ export class RewindableState {
   }
 
   /**
-   * Computes the current location from {@link #inner}'s snapshot.
+   * Pulls at most one chunk (capped at `remaining`) from `#wrapped` directly
+   * into the tail block of `#blocks`.
    *
-   * @returns {{ byte: number, line: number, column: number }} The location.
+   * @param {number} remaining Positive maximum bytes allowed by active marks.
+   * @param {?string} path Stream name for errors, or `null`.
+   * @returns {number} Number of bytes read (`0` at EOF).
    */
-  #locationOfInner() {
-    const snap             = this.#inner.snapshot();
-    const { line, column } = snap.tally.origin;
-
-    return { byte: snap.position, line, column };
-  }
-
-  /**
-   * Prepends `bytes` (already buffered in `#inner` before the first mark) in
-   * front of `#history` while preserving fixed-size block alignment.
-   *
-   * @param {Uint8Array} bytes Non-empty buffered bytes immediately preceding
-   *   `#historyStart`.
-   */
-  #prependHistory(bytes) {
-    const len = bytes.length;
-
-    if (this.#history.length === 0) {
-      this.#historyStart -= len;
-      this.#historyEnd    = this.#historyStart;
-      this.#baseOffset    = 0;
-      this.#tailFill      = 0;
-      this.#appendHistory(bytes, len);
-      return;
-    }
-
-    if (len <= this.#baseOffset) {
-      this.#baseOffset   -= len;
-      this.#historyStart -= len;
-      this.#history[0].set(bytes, this.#baseOffset);
-      return;
-    }
-
+  #pullBlock(remaining, path) {
     const blockSize = RewindableState.#BLOCK_SIZE;
-    let   remaining = len;
+    let   allocated = false;
 
-    if (this.#baseOffset > 0) {
-      const tailStart = remaining - this.#baseOffset;
+    if ((this.#blocks.length === 0) || (this.#tailFill === blockSize)) {
+      const fresh = this.#spareBlock ?? new Uint8Array(blockSize);
 
-      this.#history[0].set(bytes.subarray(tailStart, remaining), 0);
-      remaining = tailStart;
+      this.#spareBlock = null;
+      this.#blocks.push(fresh);
+      this.#tailFill = 0;
+      allocated      = true;
     }
 
-    const extra         = Math.ceil(remaining / blockSize);
-    const newBaseOffset = (extra * blockSize) - remaining;
-    const prefix        = new Array(extra);
-    let   srcOff        = 0;
+    const block = this.#blocks[this.#blocks.length - 1];
+    const space = Math.min(blockSize - this.#tailFill, remaining);
+    const slice = block.subarray(this.#tailFill, this.#tailFill + space);
+    let   got;
 
-    for (let i = 0; i < extra; i++) {
-      const block = new Uint8Array(blockSize);
-      const start = (i === 0) ? newBaseOffset : 0;
-      const take  = blockSize - start;
-
-      block.set(bytes.subarray(srcOff, srcOff + take), start);
-      prefix[i] = block;
-      srcOff   += take;
-    }
-
-    this.#history       = prefix.concat(this.#history);
-    this.#baseOffset    = newBaseOffset;
-    this.#historyStart -= len;
-  }
-
-  /**
-   * Reads bytes for {@link #replaySource}: replays from {@link #history} in
-   * O(1) when `#cursor < #historyEnd`, otherwise pulls from {@link #wrapped}
-   * via `readSome()`, enforcing any active mark limit.
-   *
-   * @param {Uint8Array} into Destination buffer supplied by `#inner`.
-   * @returns {number} Number of bytes written (`0` at EOF).
-   * @throws {FlanRuntimeError} Thrown if an active mark limit would be
-   *   exceeded, or if `#wrapped` fails to read or is closed.
-   */
-  #readFromReplayOrWrapped(into) {
-    const { ceiling, maxBytes } = this.#effectiveLimit();
-    const remaining             = ceiling - this.#cursor;
-
-    if (remaining <= 0) {
-      // At or past the active ceiling: distinguish EOF from exceeding the
-      // limit by peeking at most one byte (preserving it in `#history`).
-      if (this.#cursor < this.#historyEnd) {
-        throw FlanRuntimeError.markLimitExceeded(maxBytes);
+    try {
+      got = this.#wrapped.readSome(slice, path);
+    } catch (e) {
+      if (allocated) {
+        this.#blocks.pop();
+        this.#tailFill = (this.#blocks.length === 0) ? 0 : blockSize;
       }
 
-      const peek = new Uint8Array(1);
-      const got  = this.#wrapped.readSome(peek, this.#path);
-
-      if (got === 0) {
-        return 0;
-      }
-
-      this.#appendHistory(peek, 1);
-
-      throw FlanRuntimeError.markLimitExceeded(maxBytes);
+      throw e;
     }
-
-    const want = Math.min(into.length, remaining);
-
-    // 1. Replay from `#history` in O(1) while `#cursor < #historyEnd`.
-    if (this.#cursor < this.#historyEnd) {
-      this.#inMutation = true;
-
-      try {
-        const blockSize = RewindableState.#BLOCK_SIZE;
-        const rel       = (this.#cursor - this.#historyStart)
-          + this.#baseOffset;
-        const blockIdx  = Math.floor(rel / blockSize);
-        const inBlock   = rel - (blockIdx * blockSize);
-        const avail     = Math.min(
-          blockSize - inBlock,
-          this.#historyEnd - this.#cursor);
-        const count     = Math.min(want, avail);
-
-        into.set(
-          this.#history[blockIdx].subarray(inBlock, inBlock + count), 0);
-        this.#cursor += count;
-
-        if (this.#marks.length === 0) {
-          this.#trimHistory();
-        }
-
-        this.#inMutation = false;
-        return count;
-      } catch (e) {
-        this.close();
-        throw e;
-      }
-    }
-
-    // 2. Pull fresh bytes from `#wrapped` via `readSome()` (outside
-    // `#inMutation` so `Ctrl-C` while waiting for input does not close the
-    // stream).
-    const target = (want === into.length) ? into : into.subarray(0, want);
-    const got    = this.#wrapped.readSome(target, this.#path);
 
     if (got === 0) {
+      if (allocated) {
+        this.#blocks.pop();
+        this.#tailFill = (this.#blocks.length === 0) ? 0 : blockSize;
+      }
+
+      this.#ended = true;
+
       return 0;
     }
 
-    this.#inMutation = true;
+    this.#tailFill   += got;
+    this.#historyEnd += got;
 
-    try {
-      if (this.#marks.length > 0) {
-        this.#appendHistory(target, got);
-      } else {
-        this.#historyStart += got;
-        this.#historyEnd   += got;
-      }
+    return got;
+  }
 
-      this.#cursor    += got;
-      this.#inMutation = false;
-      return got;
-    } catch (e) {
-      this.close();
-      throw e;
+  /**
+   * Settles `#tally` through `#cursor`.
+   */
+  #settle() {
+    if (this.#tallied < this.#cursor) {
+      this.#addRangeToTally(this.#tally, this.#tallied, this.#cursor);
+      this.#tallied = this.#cursor;
     }
   }
 
   /**
-   * Drops leading history blocks no longer needed by `#cursor` or any live
-   * mark in a single `splice()`.
+   * Tallies bytes read directly from `#wrapped` while unmarked and unbuffered.
+   *
+   * @param {Uint8Array} bytes The bytes read.
    */
-  #trimHistory() {
-    if (this.#history.length === 0) {
+  #tallyDirect(bytes) {
+    const len = bytes.length;
+
+    if (len === 0) {
+      return;
+    }
+
+    this.#tally.add(bytes, 0, len);
+    this.#cursor       += len;
+    this.#tallied       = this.#cursor;
+    this.#historyStart  = this.#cursor;
+    this.#historyEnd    = this.#cursor;
+  }
+
+  /**
+   * Settles `#tally` through `floor` and drops leading blocks strictly before
+   * `floor` in a single `splice()`.
+   */
+  #trim() {
+    if (this.#blocks.length === 0) {
       this.#historyStart = this.#historyEnd;
       return;
     }
@@ -688,11 +887,17 @@ export class RewindableState {
       }
     }
 
+    if (this.#tallied < floor) {
+      this.#addRangeToTally(this.#tally, this.#tallied, floor);
+      this.#tallied = floor;
+    }
+
     if (floor >= this.#historyEnd) {
-      this.#history.length = 0;
-      this.#historyStart   = this.#historyEnd;
-      this.#baseOffset     = 0;
-      this.#tailFill       = 0;
+      this.#spareBlock    = this.#blocks[0];
+      this.#blocks.length = 0;
+      this.#historyStart  = this.#historyEnd;
+      this.#baseOffset    = 0;
+      this.#tailFill      = 0;
       return;
     }
 
@@ -707,19 +912,79 @@ export class RewindableState {
     const drop      = Math.floor(totalOff / blockSize);
 
     if (drop > 0) {
-      this.#history.splice(0, drop);
+      this.#spareBlock = this.#blocks[0];
+      this.#blocks.splice(0, drop);
     }
 
     this.#historyStart = floor;
     this.#baseOffset   = totalOff - (drop * blockSize);
   }
 
+  /**
+   * Returns a contiguous zero-copy view starting at `absOffset` (up to
+   * `maxBytes`), pulling at most one chunk from `#wrapped` if
+   * `absOffset === #historyEnd` and enforcing active mark limits.
+   *
+   * @param {number} absOffset Absolute byte offset (`<= #historyEnd`).
+   * @param {number} maxBytes Positive maximum bytes wanted.
+   * @param {?string} path Stream name for errors, or `null`.
+   * @returns {?Uint8Array} The view, or `null` at EOF.
+   */
+  #viewAt(absOffset, maxBytes, path) {
+    const { ceiling, maxBytes: limit } = this.#effectiveLimit();
+    const remaining                    = ceiling - absOffset;
+
+    if (remaining <= 0) {
+      if (absOffset < this.#historyEnd) {
+        throw FlanRuntimeError.markLimitExceeded(limit);
+      }
+
+      if (this.#ended) {
+        return null;
+      }
+
+      const peek = new Uint8Array(1);
+      const got  = this.#wrapped.readSome(peek, path);
+
+      if (got === 0) {
+        this.#ended = true;
+
+        return null;
+      }
+
+      this.#appendByte(peek, 1);
+
+      throw FlanRuntimeError.markLimitExceeded(limit);
+    }
+
+    if (absOffset === this.#historyEnd) {
+      if (this.#ended || (this.#pullBlock(remaining, path) === 0)) {
+        return null;
+      }
+    }
+
+    const blockSize = RewindableState.#BLOCK_SIZE;
+    const rel       = (absOffset - this.#historyStart) + this.#baseOffset;
+    const blockIdx  = Math.floor(rel / blockSize);
+    const inBlock   = rel - (blockIdx * blockSize);
+    const avail     = Math.min(
+      blockSize - inBlock,
+      this.#historyEnd - absOffset,
+      remaining);
+    const count     = Math.min(maxBytes, avail);
+
+    return this.#blocks[blockIdx].subarray(inBlock, inBlock + count);
+  }
+
   //
   // Static members
   //
 
-  /** @type {number} Fixed size of each recorded history block, in bytes. */
+  /** @type {number} Fixed size of each history block, in bytes. */
   static #BLOCK_SIZE = 65536;
+
+  /** @type {Uint8Array} Single-byte scratch array for unmarked `readByte`. */
+  static #ONE_BYTE = new Uint8Array(1);
 
   static {
     Object.freeze(this);

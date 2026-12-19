@@ -67,6 +67,6 @@ $ fvi --no-read --write-format=compact 'const h = intrinsics.iota().hash(@flan).
 #
 
 $ fvi --write-format=compact '[it, intrinsics.iota()].hash(@flan)' < series.fval \
-  | fvi --no-read --write-format=compact 'const done = intrinsics.iota(); let vs = []; while (true) { const v = dataFormats.fval1.read(stdin) ?? done; if (v :==: done) { break }; vs = [...vs, v] }; [vs.length, vs[0].tag, vs[1].tag, vs[0] != vs[1]]'
+  | fvi --no-read --write-format=compact 'const r = dataFormats.fval1.reader(new base.RewindableInputStream(stdin)); const done = intrinsics.iota(); let vs = []; while (true) { const v = r.read() ?? done; if (v :==: done) { break }; vs = [...vs, v] }; [vs.length, vs[0].tag, vs[1].tag, vs[0] != vs[1]]'
 [2,@flan,@flan,true]
 --

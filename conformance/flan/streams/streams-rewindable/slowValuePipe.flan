@@ -1,0 +1,22 @@
+import { RewindableInputStream } from core:base
+import { flanCode, fval1 } from core:dataFormats
+
+const r  = new RewindableInputStream(stdin)
+const f  = fval1.reader(r)
+const v1 = f.read()
+const a1 = fileSystem.openWrite("p4")
+a1.close()
+
+const readerCode = flanCode.parse("""
+  import { fval1 } from core:dataFormats
+  const f = fval1.reader(r)
+  => fn () => f.read() ?? @end
+""", form: @program)
+
+const readInChild = vats.make(readerCode).init({ :r })
+const v2          = readInChild()
+const a2          = fileSystem.openWrite("p5")
+a2.close()
+const v3          = readInChild()
+const v4          = readInChild()
+fval1.write(stdout, [v1, v2, v3, v4])

@@ -3,21 +3,25 @@ import {
   FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
-import { FabricInputStream, FabricOutputStream } from '@this/std-core';
+import {
+  FabricForwarder, FabricInputStream, FabricOutputStream,
+  FabricRewindableInputStream
+} from '@this/std-core';
 import { PrintFormat } from '@this/std-print';
 import { Utf8Decoder } from '@this/util';
 
+/** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /** @typedef {import('@this/std-core').StreamParser} StreamParser */
 
 /**
  * A data format, per the manual's runtime chapter: one of the formats a
  * program reads values from an input stream in, or writes them to an
- * output stream in, as `core.dataFormats` has them by name. A format reads
- * with its method `read`, which takes the stream as its argument, if it can
- * be read, and writes with its method `write`, likewise, if it can be
- * written; a format lacks the method for a direction it does not go. The
- * streams know no format: a format reads and writes through their internal
- * interfaces.
+ * output stream in, as `core:dataFormats` has them by name. A readable format
+ * has `readToEnd` (and `reader` for formats that read a series), taking the
+ * stream as its argument, and a writable format has `write`, likewise; a
+ * format lacks the methods for a direction it does not go. The streams know
+ * no format: a format reads through the streams' public methods (with a
+ * same-vat shortcut) and writes through an output stream's interface.
  *
  * Like `core`, a format is a runtime value, not a type of its own: a
  * `pickle` tagged {@link FabricDataFormat.TAG}, whose payload is the
@@ -121,24 +125,88 @@ export class FabricDataFormat extends FabricPickle {
   static #DEFAULT_PARSE_PATH = 'text';
 
   /**
-   * Checks that a method argument is an input stream, as a format's `read`
-   * needs.
+   * @type {?(() => ?IotaFactory)} Provider of the current vat's `IotaFactory`
+   * during evaluation (registered once by `@this/flan-exec`'s `Frames`).
+   */
+  static #iotaFactoryProvider = null;
+
+  /**
+   * Gets the current vat's `IotaFactory`, for constructing `FormatReader`
+   * instances in the calling vat.
+   *
+   * @returns {IotaFactory} The factory.
+   */
+  static currentIotaFactory() {
+    const factory = FabricDataFormat.#iotaFactoryProvider?.() ?? null;
+
+    if (factory === null) {
+      throw FlanArgError.mustBe('the evaluation', 'one of a vat');
+    }
+
+    return factory;
+  }
+
+  /**
+   * Registers the provider that supplies the current vat's `IotaFactory`
+   * during evaluation (called once by `@this/flan-exec`'s `Frames`).
+   *
+   * @param {() => ?IotaFactory} provider The provider.
+   */
+  static registerIotaFactory(provider) {
+    if (typeof provider !== 'function') {
+      throw FlanArgError.mustBe('provider', 'function');
+    }
+
+    FabricDataFormat.#iotaFactoryProvider = provider;
+  }
+
+  /**
+   * Checks that a method argument is an input stream (or a `Forwarder`), as
+   * `readToEnd` needs.
    *
    * @param {string} method The method name, without the dot.
    * @param {number} index Which argument (1-based).
    * @param {BaseFabricValue} value The argument.
-   * @returns {FabricInputStream} The stream.
-   * @throws {FlanRuntimeError} Thrown if it is not one.
+   * @returns {FabricInputStream|FabricForwarder} The stream or forwarder.
+   * @throws {FlanRuntimeError} Thrown if it is neither.
    */
   static inputStreamArg(method, index, value) {
     BaseFabricValue.mustBeValue(value);
 
-    if (!(value instanceof FabricInputStream)) {
+    if (!(value instanceof FabricInputStream)
+        && !(value instanceof FabricForwarder)) {
       throw FabricDataFormat.#wrongClass(
         method, index, FabricInputStream.CLASS_NAME, value);
     }
 
     return value;
+  }
+
+  /**
+   * Checks that a method argument is a `RewindableInputStream` (or a
+   * `Forwarder`), as `reader` needs. A plain `InputStream` receives
+   * `StreamNotRewindable`, naming both ways out.
+   *
+   * @param {string} method The method name, without the dot.
+   * @param {number} index Which argument (1-based).
+   * @param {BaseFabricValue} value The argument.
+   * @returns {FabricRewindableInputStream|FabricForwarder} The stream or
+   *   forwarder.
+   * @throws {FlanRuntimeError} Thrown if it is a plain `InputStream` or
+   *   neither a `RewindableInputStream` nor a `Forwarder`.
+   */
+  static rewindableStreamArg(method, index, value) {
+    BaseFabricValue.mustBeValue(value);
+
+    if ((value instanceof FabricRewindableInputStream)
+        || (value instanceof FabricForwarder)) {
+      return value;
+    } else if (value instanceof FabricInputStream) {
+      throw FlanRuntimeError.streamNotRewindable();
+    }
+
+    throw FabricDataFormat.#wrongClass(
+      method, index, FabricRewindableInputStream.CLASS_NAME, value);
   }
 
   /**

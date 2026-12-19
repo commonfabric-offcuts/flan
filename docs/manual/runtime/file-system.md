@@ -53,7 +53,7 @@ const out = fileSystem.openWrite("notes.txt")
 out.printStr("one\n")
 fval1.write(out, [1, 2], layout: @compact)
 out.close()
-=> string.read(fileSystem.openRead("notes.txt"), toEnd: true)'
+=> string.readToEnd(fileSystem.openRead("notes.txt"))'
 """
 one
 [1,2]

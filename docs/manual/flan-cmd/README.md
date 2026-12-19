@@ -104,10 +104,11 @@ b'` prints `b`'s value, and `--eval '{ a: 1 }[@b]'` prints nothing.
 
 The program reads stdin through `stdin`, an
 [input stream](../runtime/streams.md#input-streams), which `flan` binds
-always: as bytes, or as values in the formats `fvi` reads, a value per call
-of a [data format](../runtime/data-formats.md)'s `read` (or the whole rest
-of stdin as one value, with the keyword argument `toEnd: true`, as `fvi`'s
-`whole-file` reads stdin), the two kinds of read mixed as the program
+always: as bytes, or as values in the formats `fvi` reads, either the whole
+rest of stdin as one value with a
+[data format](../runtime/data-formats.md)'s `readToEnd` (as `fvi`'s
+`whole-file` reads stdin), or a value at a time through a format's `reader`
+over a `RewindableInputStream`, the two kinds of read mixed as the program
 likes. For a program given as `-`, `flan` reads stdin to its end for the
 program's text and then closes it, so `stdin` is
 [closed](../runtime/streams.md#input-streams) from the start: a read of it is
@@ -157,12 +158,12 @@ $ printf 'abc' | flan --eval 'stdin.readAll().length'
 3
 $ printf 'import { debug } from core:dataFormats\ndebug.write(stdout, stdin.readByte() ?? @none)\n' | flan -
 stdin:2:21-36: Cannot read from `stdin`: it is closed.
-$ printf '[1, 2]\n{ a: 3 }' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin)[1], fval1.read(stdin)[@a]]'
+$ printf '[1, 2]\n{ a: 3 }' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const r = fval1.reader(new RewindableInputStream(stdin)); => [r.read()[1], r.read()[@a]]'
 [
   2,
   3
 ]
-$ printf '{ port: 8080 }\n' | flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdin, toEnd: true)[@port]'
+$ printf '{ port: 8080 }\n' | flan --eval 'import { fval1 } from core:dataFormats; fval1.readToEnd(stdin)[@port]'
 8080
 ```
 
@@ -220,12 +221,14 @@ flan 0.2.0 (Opt-Enter for a new line, Ctrl-D to exit)
   `Enter`.
 * `Ctrl-C`: at the prompt, clears the current entry, or exits with status 0
   when pressed twice on an empty line; while an entry is running, interrupts
-  evaluation, prints `Interrupted.`, and returns to the prompt.
+  evaluation, prints `Interrupted.`, and returns to the prompt; while a result
+  is being printed, stops printing, prints `Interrupted while printing.`, and
+  keeps the completed entry's bindings and `_`.
 * `Ctrl-D`: on an empty line, exits the session with status 0.
 * `.help` and `.exit`: on the first line of an entry, `.help` prints a key
   summary and `.exit` exits the session with status 0. On continuation lines of
-  a multi-line entry, lines beginning with `.` (including `.exit` and `.help`)
-  are passed directly to Flan, so chained method calls across lines work.
+  a multi-line entry, a line beginning with `.` (including `.exit` and `.help`)
+  is passed to Flan as it is.
 
 ### Printing, errors, and leaving
 
@@ -234,7 +237,16 @@ Each entry whose value is not `void` prints that value to `stdout` as
 with objects' state), styled per `--tty`; a `void` entry prints nothing. The
 automatic binding `_` starts as `void` and updates to each non-`void` entry
 value (leaving `_` unchanged after a `void` entry) until an entry declares `_`.
-During evaluation, `stdin` reads live from the terminal in cooked mode.
+During evaluation, `stdin` reads live from the terminal in cooked mode. Reading
+a line with
+`dataFormats.string.reader(new base.RewindableInputStream(stdin)).read()` does
+not lose the next line: cooked mode delivers one line per OS read and
+`RewindableInputStream` calls `readSome()`, so a single-line read consumes only
+that line and leaves any later line for the prompt or a later entry. If more
+than one value sits on the same line (such as `1 2` read through
+`dataFormats.fval1.reader`), the unread remainder of that line stays buffered in
+that `RewindableInputStream`; reuse one wrapper and reader across entries if you
+want subsequent reads to consume it.
 
 Syntax errors, unbound-variable errors, and ordinary runtime errors are written
 to `stderr` without ending the session. Entries are named `entry1`, `entry2`,
@@ -360,12 +372,12 @@ $ flan --eval '(fn f(n) => f(n + 1))(0)'
 The engine failed: the stack overflowed.
 ```
 
-Input which `fval1.read(stdin)` cannot read is a syntax error located in the
-input, as `fvi` locates one, `stdin` and the line and column in stdin as a
-whole, whatever the program read before it:
+Input which a reader cannot read is a syntax error located in the
+input, as `fvi` locates one, `stdin` and the line and column from where the
+rewindable stream started:
 
 ```console
-$ printf '1\n[2, ]' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin)]'
+$ printf '1\n[2, ]' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const r = fval1.reader(new RewindableInputStream(stdin)); => [r.read(), r.read()]'
 stdin:2:3: Trailing comma not allowed.
 ```
 

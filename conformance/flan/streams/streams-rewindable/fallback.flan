@@ -5,7 +5,7 @@ fn readJsonOrFval1(stream :: RewindableInputStream) {
   const m = stream.mark(maxBytes: 1024)
 
   try {
-    return ?json.read(stream)
+    return ?json.reader(stream).read()
   } catch (e) {
     if ((e.problem.tag != @core.problem.NotWellFormed@1)
         && (e.problem.tag != @core.problem.MarkLimitExceeded@1)) {
@@ -13,16 +13,17 @@ fn readJsonOrFval1(stream :: RewindableInputStream) {
     }
 
     m.rewind()
-    return ?fval1.read(stream)
+    return ?fval1.reader(stream).read()
   } finally {
     m.release()
   }
 }
 
-const header = string.read(stdin)
 const r      = new RewindableInputStream(stdin)
+const lines  = string.reader(r)
+const header = lines.read()
 const first  = readJsonOrFval1(r)
 const second = readJsonOrFval1(r)
 const nl     = r.readByte()
-const tail   = string.read(r)
+const tail   = lines.read()
 fval1.write(stdout, [header, first, second, nl, tail])
