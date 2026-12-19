@@ -20,10 +20,10 @@ import { InputStreamState } from '#p/InputStreamState';
  * its source, which whatever made the stream supplied. Every read waits until
  * its bytes are there or the input has ended, and the end of the input is
  * `void`. The stream knows no format: reading a value is the business of a
- * data format (see `FabricDataFormat`), whose `read` takes the stream as its
- * argument and reads through the stream's internal reading interface: the
- * plain methods {@link #readNext}, {@link #readWhole}, {@link #readSplit},
- * and {@link #readRestText}, which no program reaches.
+ * data format (see `FabricDataFormat`), whose `reader` and `readToEnd` take
+ * the stream as their argument; the legacy plain methods {@link #readNext},
+ * {@link #readWhole}, {@link #readSplit}, and {@link #readRestText} remain
+ * pending cleanup.
  *
  * All mutable reading state (the source, byte buffer, byte position, line
  * and column tally, string-split flags, active parser series, and closed

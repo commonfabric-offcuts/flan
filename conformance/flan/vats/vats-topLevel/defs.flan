@@ -1,2 +1,1 @@
-face(dataFormats.string.read(fileSystem.openRead("defsChild.flan"),
-  toEnd: true), @it).run(1)
+face(dataFormats.string.readToEnd(fileSystem.openRead("defsChild.flan")), @it).run(1)

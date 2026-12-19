@@ -25,7 +25,7 @@ earlier text
 # Reading nothing, or reading from files, leaves stdin to the program.
 #
 
-$ fvi --no-read --write-format=compact 'dataFormats.string.read(stdin, toEnd: true)' < hey.txt
+$ fvi --no-read --write-format=compact 'dataFormats.string.readToEnd(stdin)' < hey.txt
 "hey\n"
 --
 
@@ -38,18 +38,19 @@ $ fvi --write-format=compact --read-from=values.fval '[it, stdin.readAll()]' < h
 # Reading values from stdin shares it with the program: `fvi` and the
 # program read the same stream, and what one of them reads, the other does
 # not. Which bytes each gets is unspecified. These two show the current
-# implementation, not a promise: `fvi` takes the bytes of each value it
-# reads, and leaves the rest, so the program finds the bytes after the
-# value read, and what it takes, `fvi` does not find.
+# implementation, not a promise: `fvi` wraps `stdin` in a
+# `RewindableInputStream` which pulls a chunk from `stdin`, so `stdin` is
+# already at its end when the program reads it.
 #
 
 $ fvi --write-format=compact '[it, stdin.readAll()]' < values.fval
-[1,#0x[20320a]]
+[1,#0x[]]
+[2,#0x[]]
 --
 
 $ fvi --write-format=compact --read-from=- '[it, stdin.readByte() ?? @end]' < values.fval
-[1,32]
-[2,10]
+[1,@end]
+[2,@end]
 --
 
 #
@@ -60,7 +61,7 @@ $ fvi --write-format=compact --read-from=- '[it, stdin.readByte() ?? @end]' < va
 #
 
 $ mkfifo answer; fvi --no-read \
-  'stdout.printStr("Name? "); dataFormats.string.read(stdin)' 0<>answer \
+  'stdout.printStr("Name? "); dataFormats.string.reader(new base.RewindableInputStream(stdin)).read()' 0<>answer \
   | (read -r -t 5 -d ' ' prompt; echo "saw: $prompt"; echo Dan 1<>answer; cat)
 saw: Name?
 "Dan"

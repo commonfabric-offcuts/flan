@@ -10,7 +10,7 @@
 # `iota`s count up across the runs.
 
 $ flan --eval "$(cat ids.flan)" \
-  | fvi --no-read --write-format=compact 'const done = intrinsics.iota(); let vs = []; while (true) { const v = dataFormats.fval1.read(stdin) ?? done; if (v :==: done) { break }; vs = [...vs, v] }; [vs.length, vs[0][0], vs[1][0], vs[2], vs[0][2] == vs[1][2], vs[0][2] < vs[0][1], vs[1][1] - vs[0][1], vs[0][3], vs[1][3]]'
+  | fvi --no-read --write-format=compact 'const r = dataFormats.fval1.reader(new base.RewindableInputStream(stdin)); const done = intrinsics.iota(); let vs = []; while (true) { const v = r.read() ?? done; if (v :==: done) { break }; vs = [...vs, v] }; [vs.length, vs[0][0], vs[1][0], vs[2], vs[0][2] == vs[1][2], vs[0][2] < vs[0][1], vs[1][1] - vs[0][1], vs[0][3], vs[1][3]]'
 [3,@a,@b,@done,true,true,1,@unnamed,@unnamed]
 --
 
@@ -18,7 +18,7 @@ $ flan --eval "$(cat ids.flan)" \
 # value it reads.
 
 $ fvi --write-format=compact "$(cat emit.flan)" < values.fval \
-  | fvi --no-read --write-format=compact 'const done = intrinsics.iota(); let vs = []; while (true) { const v = dataFormats.fval1.read(stdin) ?? done; if (v :==: done) { break }; vs = [...vs, v] }; [vs.length, vs[0][0], vs[1][0], vs[0][2] == vs[1][2], vs[0][2] < vs[0][1], vs[1][1] - vs[0][1], vs[0][3], vs[1][3]]'
+  | fvi --no-read --write-format=compact 'const r = dataFormats.fval1.reader(new base.RewindableInputStream(stdin)); const done = intrinsics.iota(); let vs = []; while (true) { const v = r.read() ?? done; if (v :==: done) { break }; vs = [...vs, v] }; [vs.length, vs[0][0], vs[1][0], vs[0][2] == vs[1][2], vs[0][2] < vs[0][1], vs[1][1] - vs[0][1], vs[0][3], vs[1][3]]'
 [2,1,2,true,true,1,@unnamed,@unnamed]
 --
 

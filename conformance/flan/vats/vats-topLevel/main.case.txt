@@ -116,7 +116,7 @@ $ flan --eval 'vats.make(dataFormats.flanCode.parse("[\"a\", true]", form: @topL
 # The format may be `debugger.format`, which shows objects' state.
 
 $ flan --eval "$(cat state.flan)" \
-  | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `#P(${n}) {x:3}\n`'
+  | fvi --no-read --write-format=compact 'const s = new base.RewindableInputStream(stdin); const n = dataFormats.string.reader(s).read(); dataFormats.string.readToEnd(s) == `#P(${n}) {x:3}\n`'
 true
 --
 

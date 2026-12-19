@@ -60,6 +60,8 @@ these, each by name in [`core:base`](./imports.md#core):
   objects' state.
 * `DebuggerFormat` -- [`debugger.format`](./debugger.md#methods), the data
   format which writes showing objects' state.
+* `FormatReader` -- A [format reader](./data-formats.md#formatreader) returned
+  by `format.reader(...)`.
 * `Class` -- A [class](./class.md).
 
 What an object does is a matter of its class, which is to say its methods.

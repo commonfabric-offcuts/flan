@@ -2,6 +2,7 @@ import { FabricString, FabricSymbol } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FlanParser } from '@this/flan-parse';
 
+import { StreamReaders } from '#p/StreamReaders';
 import { FabricDataFormat } from '#x/FabricDataFormat';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -9,11 +10,11 @@ import { FabricDataFormat } from '#x/FabricDataFormat';
 
 /**
  * Flan code, as a data format: read-only, since nothing writes Flan source
- * from values (yet), so it has a `read` and no `write`. A read takes the
- * whole rest of the input as the text of a Flan program, a block without its
- * braces as a `flan` program file is, and gives its AST, the `Program` node
- * the text parses to (its imports, and its body, a `Block`), as a value,
- * with spans whose `path` is the stream's name.
+ * from values (yet), so it has `readToEnd` and `parse`, and no `reader` or
+ * `write`. `readToEnd` takes the whole rest of the input as the text of a Flan
+ * program, a block without its braces as a `flan` program file is, and gives
+ * its AST, the `Program` node the text parses to (its imports, and its body, a
+ * `Block`), as a value, with spans whose `path` is the stream's name.
  */
 export class FlanCodeDataFormat extends FabricDataFormat {
   /**
@@ -35,7 +36,7 @@ export class FlanCodeDataFormat extends FabricDataFormat {
   /**
    * Applies the model method `parse`: parses a whole text as Flan and gives
    * its AST, with spans whose `path` is the text's designation (see
-   * {@link FabricDataFormat.parseArgs}), as a `read` of the same text would
+   * {@link FabricDataFormat.parseArgs}), as `readToEnd` of the same text would
    * (an empty text, for one, is a program with no statements, as it is in a
    * `flan` program file). The keyword `form` says what the text is:
    * `@program` (the default), a program as a `flan` program file is, its
@@ -89,17 +90,18 @@ export class FlanCodeDataFormat extends FabricDataFormat {
   }
 
   /**
-   * Applies the model method `read`: reads the whole rest of an input stream
-   * as a Flan program, and gives its AST. The input is then at its end.
+   * Applies the model method `readToEnd`: reads the whole rest of an input
+   * stream as a Flan program, and gives its AST. The input is then at its end.
    *
-   * @param {BaseFabricValue} stream The stream, an `InputStream`.
+   * @param {BaseFabricValue} stream The stream, an `InputStream` or
+   *   `Forwarder`.
    * @returns {BaseFabricValue} The AST: a `Program` node.
    */
-  _model_read(stream) {
-    const input = FabricDataFormat.inputStreamArg('read', 1, stream);
+  _model_readToEnd(stream) {
+    const input = FabricDataFormat.inputStreamArg('readToEnd', 1, stream);
 
     return this._prot_inFormat(
-      () => input.readWhole(FlanCodeDataFormat.#PARSER));
+      () => StreamReaders.readWhole(input, FlanCodeDataFormat.#PARSER));
   }
 
   //

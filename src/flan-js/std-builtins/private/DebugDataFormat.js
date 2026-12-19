@@ -6,7 +6,7 @@ import { FabricDataFormat } from '#x/FabricDataFormat';
 
 /**
  * The `debug` form, as a data format: write-only, since nothing reads it
- * back, so it has a `write` and no `read`.
+ * back, so it has `write` and no `reader`, `readToEnd`, or `parse`.
  */
 export class DebugDataFormat extends FabricDataFormat {
   /**

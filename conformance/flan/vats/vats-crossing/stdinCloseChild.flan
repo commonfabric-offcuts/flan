@@ -1,3 +1,4 @@
+import { RewindableInputStream } from core:base
 import { flanCode, fval1 } from core:dataFormats
 import { messageOf } from core:errors
 
@@ -6,11 +7,13 @@ const kid = flanCode.parse("""
     grant[@stdin].close()
   }
   """)
-const closeInKid = vats.make(kid).init({ :stdin })
-const first = fval1.read(stdin)
+const r = new RewindableInputStream(stdin)
+const f = fval1.reader(r)
+const closeInKid = vats.make(kid).init({ stdin: r })
+const first = f.read()
 closeInKid()
 const after = try {
-  => fval1.read(stdin)
+  => f.read()
 } catch (e) {
   => messageOf(e)
 }

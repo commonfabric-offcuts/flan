@@ -907,20 +907,23 @@ Some objects' methods raise several of these, as follows:
   that format's encoding error, below, located at the method call. Each of
   these has a problem, listed under [the problems of options and
   I/O](#the-problems-of-options-and-io).
-* The messages of a [data format](../runtime/data-formats.md)'s `read` and
-  an [input stream](../runtime/streams.md#input-streams)'s methods: for a
-  first argument of `read` which is not an input stream, `` Argument 1 of
-  `.read()` must be an `InputStream`; got a value of class `<class>`. ``;
-  for the keyword arguments of `read`
-  ([the read keyword arguments](../runtime/data-formats.md#the-read-keyword-arguments)),
-  besides the runtime's `` Method `.read()` takes no keyword argument
-  `<key>`. `` for one it does not take (`format` included, since the
-  format is the one whose `read` is called, and `split` for any format but
-  `string`),
+* The messages of a [data format](../runtime/data-formats.md)'s `reader` and
+  `readToEnd` and an [input stream](../runtime/streams.md#input-streams)'s
+  methods: for a first argument of `readToEnd` which is not an `InputStream`,
+  `` Argument 1 of `.readToEnd()` must be an `InputStream`; got a value of class
+  `<class>`. ``; for a first argument of `reader` which is not a
+  `RewindableInputStream`, `` Argument 1 of `.reader()` must be a
+  `RewindableInputStream`; got a value of class `<class>`. ``, or
+  [`StreamNotRewindable`](#streamnotrewindable) for a plain `InputStream`;
+  for the keyword argument `split` of `string.reader`
+  ([`FormatReader`](../runtime/data-formats.md#formatreader)),
+  besides the runtime's `` Method `.reader()` takes no keyword argument
+  `<key>`. `` (or `.readToEnd()`) for one it does not take (`format` included,
+  since the format is the one whose method is called, and `split` for any format
+  but `string`),
   `` Keyword argument `<key>` must be <expected>; got a value of class
-  `<class>`. ``,
-  `` Unknown read split: `<name>`. ``, and
-  `` Cannot use the keyword argument `split` with `toEnd: true`. ``;
+  `<class>`. `` and
+  `` Unknown read split: `<name>`. ``;
   and for a read which the stream's source of bytes fails, as a host's
   input does with an I/O error, `` Cannot read from `<stream>`: <problem>. ``
   (or <code>Cannot read from an input stream: <i>problem</i>.</code> for a
@@ -928,7 +931,8 @@ Some objects' methods raise several of these, as follows:
   input, the error's code alone, such as `EIO` (the POSIX name of the error), so
   that the message is the same wherever the tool runs. Each is located at the
   method call. Input
-  which `read` cannot read in its format is the format's syntax error,
+  which `.readToEnd()` or a reader's `.read()` cannot read in its format is the
+  format's syntax error,
   located in the input as a whole and named by the stream's name, as
   `stdin:2:5:` (see [mixing reads](../runtime/streams.md#mixing-reads)).
   Each runtime error here has a problem, listed under [the problems of
@@ -1899,7 +1903,7 @@ other :: String }`.
 * ``Cannot use the keyword argument `<key>` with `<other>`.``
 
 An option used with another it cannot be used with. _other_ is the other option
-as the message writes it (`toEnd: true`).
+as the message writes it (`layout: @compact`).
 
 #### OptionNegative
 
@@ -2095,6 +2099,19 @@ A read of an input stream, or a print or write to an output stream, which is
 [closed](../runtime/streams.md#methods): by the program, or by the evaluating
 context, as a tool closes stdin once it has read it itself (see [input
 streams](../runtime/streams.md#input-streams)). Located at the method call.
+
+#### StreamNotRewindable
+
+Problem: `core.problem.StreamNotRewindable@1 {}`.
+
+* ``Method `.reader()` needs a `RewindableInputStream`: wrap the stream with
+  `new RewindableInputStream(stream)`, or use `.readToEnd()`.``
+
+A [data format](../runtime/data-formats.md) `.reader()` given a plain
+[`InputStream`](../runtime/streams.md#input-streams) instead of a
+[`RewindableInputStream`](../runtime/streams.md#rewindable-input-streams). Wrap
+the stream with `new RewindableInputStream(stream)`, or use `.readToEnd()` to
+read the whole rest of the input. Located at the call.
 
 #### StreamReadFailed
 

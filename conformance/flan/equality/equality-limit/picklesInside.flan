@@ -1,6 +1,6 @@
-import { debug, fval1 } from core:dataFormats
-
-const one = fval1.read(stdin)
-const same = fval1.read(stdin)
+import { RewindableInputStream } from core:base; import { debug, fval1 } from core:dataFormats
+const input = fval1.reader(new RewindableInputStream(stdin))
+const one = input.read()
+const same = input.read()
 debug.write(stdout, intrinsics."infix :==:"([1, one], [1, same]), layout: @compact)
 debug.write(stdout, intrinsics."infix :==:"({ a: 1, b: [0, one] }, { b: [0, same], a: 1 }), layout: @compact)

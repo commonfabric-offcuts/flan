@@ -101,24 +101,25 @@ describe('RewindableInputStream and StreamMark in Flan', () => {
     const out = /** @type {FabricArray} */ (run(
       [0x31, 0x0a, 0xff], `
       import { RewindableInputStream } from core:base
-      import { fval1, json, string } from core:dataFormats
+      import { fval1, json } from core:dataFormats
       import { messageOf } from core:errors
 
-      const line1 = string.read(stdin)
-      const r     = new RewindableInputStream(stdin)
-      const start = r.location
-      const m     = r.mark(maxBytes: 2)
-      const err1  = try { => fval1.read(r) } catch (e) { => messageOf(e) }
+      const prefix = stdin.readBytes(2)
+      const r      = new RewindableInputStream(stdin)
+      const start  = r.location
+      const m      = r.mark(maxBytes: 2)
+      const err1   = try { => fval1.reader(r).read() } catch (e) { => messageOf(e) }
       m.rewind()
-      const err2  = try { => json.read(r) } catch (e) { => messageOf(e) }
+      const err2   = try { => json.reader(r).read() } catch (e) { => messageOf(e) }
       m.rewind()
-      const raw   = r.readAll()
-      const end   = r.location
+      const raw    = r.readAll()
+      const end    = r.location
       m.release()
-      => [line1, start, err1, err2, raw, end]
+      => [prefix, start, err1, err2, raw, end]
     `));
 
-    expect(/** @type {FabricString} */ (out.getElseNull(0)).value).toBe('1');
+    expect([...(/** @type {FabricBlob} */ (out.getElseNull(0)).value)])
+      .toStrictEqual([0x31, 0x0a]);
     expect(out.getElseNull(1)).toStrictEqual(new FabricRecord([
       ['byte', FabricInt.from(0)],
       ['column', FabricInt.from(1)],
@@ -138,13 +139,13 @@ describe('RewindableInputStream and StreamMark in Flan', () => {
     ]));
   });
 
-  test('`RewindableInputStream` and `StreamMark` cross vats as `Forwarder`s; forgotten child mark stays live', () => {
-    const out = /** @type {FabricArray} */ (run('abcdef', `
+  test('`RewindableInputStream` and `StreamMark` cross vats as `Forwarder`s; format `.read()` works through them', () => {
+    const out = /** @type {FabricArray} */ (run('12345 67890', `
       import { RewindableInputStream, StreamMark } from core:base
-      import { flanCode } from core:dataFormats
+      import { flanCode, fval1 } from core:dataFormats
 
       const r = new RewindableInputStream(stdin)
-      const parentMark = r.mark(maxBytes: 4)
+      const parentMark = r.mark(maxBytes: 6)
 
       const childCode = flanCode.parse("""
         import { Forwarder, InputStream, RewindableInputStream } from core:base
@@ -152,11 +153,10 @@ describe('RewindableInputStream and StreamMark in Flan', () => {
 
         fn takesInput(s :: InputStream) => s
         const guardErr = try { takesInput(r); => @ok } catch (e) { => e.problem.tag }
-        const fmtErr   = try { fval1.read(r); => @ok } catch (e) { => e.problem.tag }
+        const nonStreamErr = try { fval1.reader(other).read(); => @ok } catch (e) { => e.problem.tag }
 
         const childMark = r.mark()
-        const b1 = r.readByte()
-        const b2 = r.readByte()
+        const v1 = fval1.reader(r).read()
         const locMid = r.location
         const mClass = parentMark.class.name
         const mFwd = parentMark instanceof Forwarder
@@ -170,13 +170,12 @@ describe('RewindableInputStream and StreamMark in Flan', () => {
           r instanceof InputStream,
           r == r2,
           guardErr,
-          fmtErr,
+          nonStreamErr,
           mClass,
           mFwd,
           liveBefore,
           childLiveAfterParentRewind,
-          b1,
-          b2,
+          v1,
           bAgain,
           locMid,
           childMark,
@@ -185,21 +184,21 @@ describe('RewindableInputStream and StreamMark in Flan', () => {
       """, form: @program)
 
       const v = vats.make(childCode)
-      const res = v.init({ :r, r2: r, :parentMark })
-      const childMark = res[14]
-      const rBack = res[15]
+      const res = v.init({ :r, r2: r, :parentMark, other: fn () => 1 })
+      const childMark = res[13]
+      const rBack = res[14]
       // Ending the child vat does not release the mark it made on r.
       v.end()
       const childMarkLiveAfterEnd = childMark.isLive
       const parentRead = r.readByte()
       parentMark.rewind()
-      const parentAfterRewind = r.readBytes(4)
+      const parentAfterRewind = fval1.reader(r).read()
       parentMark.release()
       childMark.release()
       const rest = r.readAll()
       => [
         res[0], res[1], res[2], res[3], res[4], res[5], res[6], res[7],
-        res[8], res[9], res[10], res[11], res[12], res[13],
+        res[8], res[9], res[10], res[11], res[12],
         childMark instanceof StreamMark,
         rBack == r,
         childMarkLiveAfterEnd,
@@ -218,29 +217,156 @@ describe('RewindableInputStream and StreamMark in Flan', () => {
     expect(/** @type {FabricSymbol} */ (out.getElseNull(4)).string)
       .toBe('core.problem.NotAccepted@1');
     expect(/** @type {FabricSymbol} */ (out.getElseNull(5)).string)
-      .toBe('core.problem.ArgWrongClass@1');
+      .toBe('core.problem.ObjectLacksMethod@1');
     expect(/** @type {FabricSymbol} */ (out.getElseNull(6)).string)
       .toBe('Forwarder');
     expect(out.getElseNull(7)).toBe(FabricBoolean.TRUE);
     expect(out.getElseNull(8)).toBe(FabricBoolean.TRUE);
     expect(out.getElseNull(9)).toBe(FabricBoolean.TRUE);
-    expect(/** @type {FabricInt} */ (out.getElseNull(10)).value).toBe(0x61n);
-    expect(/** @type {FabricInt} */ (out.getElseNull(11)).value).toBe(0x62n);
-    expect(/** @type {FabricInt} */ (out.getElseNull(12)).value).toBe(0x61n);
-    expect(out.getElseNull(13)).toStrictEqual(new FabricRecord([
-      ['byte', FabricInt.from(2)],
-      ['column', FabricInt.from(3)],
+    expect(/** @type {FabricInt} */ (out.getElseNull(10)).value).toBe(12345n);
+    expect(/** @type {FabricInt} */ (out.getElseNull(11)).value).toBe(0x31n);
+    expect(out.getElseNull(12)).toStrictEqual(new FabricRecord([
+      ['byte', FabricInt.from(5)],
+      ['column', FabricInt.from(6)],
       ['line', FabricInt.from(1)]
     ]));
     // `childMark` unwraps to `StreamMark`, `rBack == r`, mark stays live.
+    expect(out.getElseNull(13)).toBe(FabricBoolean.TRUE);
     expect(out.getElseNull(14)).toBe(FabricBoolean.TRUE);
     expect(out.getElseNull(15)).toBe(FabricBoolean.TRUE);
     expect(out.getElseNull(16)).toBe(FabricBoolean.TRUE);
-    expect(out.getElseNull(17)).toBe(FabricBoolean.TRUE);
-    expect(/** @type {FabricInt} */ (out.getElseNull(18)).value).toBe(0x62n);
+    expect(/** @type {FabricInt} */ (out.getElseNull(17)).value).toBe(0x32n);
+    expect(/** @type {FabricInt} */ (out.getElseNull(18)).value).toBe(12345n);
     expect(Utf8.decode(/** @type {FabricBlob} */ (out.getElseNull(19)).value))
-      .toBe('abcd');
-    expect(Utf8.decode(/** @type {FabricBlob} */ (out.getElseNull(20)).value))
-      .toBe('ef');
+      .toBe(' 67890');
+  });
+
+  test('misbehaving Flan user classes behind a `Forwarder` raise ordinary `MethodResult` errors', () => {
+    const out = /** @type {FabricArray} */ (run('', `
+      import { flanCode } from core:dataFormats
+
+      class NoOpMark {
+        public rewind() {}
+        public release() {}
+      }
+
+      class BadType {
+        public "get location"() => { byte: 0, line: 1, column: 1 }
+        public mark() => new NoOpMark()
+        public readSome(unused n) => "not a blob"
+      }
+
+      class Oversized {
+        public "get location"() => { byte: 0, line: 1, column: 1 }
+        public mark() => new NoOpMark()
+        public readSome(n) {
+          let a = [0x31]
+          while (a.length <= n) { a = [...a, ...a] }
+          => a as Blob
+        }
+      }
+
+      class EmptyForever {
+        public "get location"() => { byte: 0, line: 1, column: 1 }
+        public mark() => new NoOpMark()
+        public readSome(unused n) => #0x[]
+      }
+
+      const childCode = flanCode.parse("""
+        import { fval1, string } from core:dataFormats
+        fn tagOf(f) => try { f(); => @ok } catch (e) { => e.problem.tag }
+        => [
+          tagOf(fn () => fval1.reader(badType).read()),
+          tagOf(fn () => fval1.reader(oversized).read()),
+          tagOf(fn () => fval1.reader(emptyForever).read()),
+          tagOf(fn () => string.reader(emptyForever, split: @newlineTerminated).read()),
+          tagOf(fn () => fval1.readToEnd(emptyForever))
+        ]
+      """, form: @program)
+
+      const v = vats.make(childCode)
+      => v.init({
+        badType:      new BadType(),
+        oversized:    new Oversized(),
+        emptyForever: new EmptyForever()
+      })
+    `));
+
+    const tags = [...Array(out.length).keys()]
+      .map((i) => /** @type {FabricSymbol} */ (out.getElseNull(i)).string);
+
+    expect(tags).toStrictEqual([
+      'core.problem.MethodResult@1',
+      'core.problem.MethodResult@1',
+      'core.problem.MethodResult@1',
+      'core.problem.MethodResult@1',
+      'core.problem.MethodResult@1'
+    ]);
+  });
+
+  test('`FormatReader` class, calling-vat `iota`, cross-vat crossing, and absence of `format.read()`', () => {
+    expect(() => run('', `
+      import { FormatReader } from core:base
+      unused class Sub extends FormatReader {}
+    `)).toThrow('Cannot extend class `FormatReader`: it is final.');
+
+    expect(() => run('', `
+      import { FormatReader } from core:base
+      new FormatReader()
+    `)).toThrow('Cannot make an instance of class `FormatReader` with `new`.');
+
+    const out = /** @type {FabricArray} */ (run('1 {"a": 2}\n3 4', `
+      import { FormatReader, RewindableInputStream } from core:base
+      import { flanCode, fval1, json, string } from core:dataFormats
+
+      const r        = new RewindableInputStream(stdin)
+      const fReader  = fval1.reader(r)
+      const jReader  = json.reader(r)
+      const sReader  = string.reader(r)
+      const noRead   = try { fval1.read(r); => @ok } catch (e) { => e.problem.tag }
+      const noFlanR  = try { flanCode.reader(r); => @ok } catch (e) { => e.problem.tag }
+
+      const v1 = fReader.read()
+      const v2 = jReader.read()
+      const nl = sReader.read()
+
+      const childCode = flanCode.parse("""
+        import { FormatReader, Forwarder } from core:base
+        => [
+          reader instanceof Forwarder,
+          reader instanceof FormatReader,
+          reader.read(),
+          reader.read(),
+          reader.read() ?? @end
+        ]
+      """, form: @program)
+
+      const childRes = vats.make(childCode).init({ reader: fReader })
+      => [
+        fReader instanceof FormatReader,
+        fReader.iota != jReader.iota,
+        noRead,
+        noFlanR,
+        v1,
+        v2,
+        nl,
+        ...childRes
+      ]
+    `));
+
+    expect(out.getElseNull(0)).toBe(FabricBoolean.TRUE);
+    expect(out.getElseNull(1)).toBe(FabricBoolean.TRUE);
+    expect(/** @type {FabricSymbol} */ (out.getElseNull(2)).string)
+      .toBe('core.problem.ClassLacksMethod@1');
+    expect(/** @type {FabricSymbol} */ (out.getElseNull(3)).string)
+      .toBe('core.problem.ClassLacksMethod@1');
+    expect(/** @type {FabricInt} */ (out.getElseNull(4)).value).toBe(1n);
+    expect(out.getElseNull(6)).toStrictEqual(new FabricString(''));
+    expect(out.getElseNull(7)).toBe(FabricBoolean.TRUE);
+    expect(out.getElseNull(8)).toBe(FabricBoolean.FALSE);
+    expect(/** @type {FabricInt} */ (out.getElseNull(9)).value).toBe(3n);
+    expect(/** @type {FabricInt} */ (out.getElseNull(10)).value).toBe(4n);
+    expect(/** @type {FabricSymbol} */ (out.getElseNull(11)).string)
+      .toBe('end');
   });
 });

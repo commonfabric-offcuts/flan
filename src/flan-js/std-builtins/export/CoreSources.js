@@ -9,6 +9,7 @@ import {
 import { FabricDataFormats } from '#x/FabricDataFormats';
 import { FabricDebugger } from '#x/FabricDebugger';
 import { FabricDebuggerFormat } from '#x/FabricDebuggerFormat';
+import { FabricFormatReader } from '#x/FabricFormatReader';
 import { FabricImplementation } from '#x/FabricImplementation';
 
 /**
@@ -52,6 +53,7 @@ export class CoreSources {
     ['DebuggerFormat',        FabricDebuggerFormat.CLASS],
     ['Error',                 FabricError.CLASS],
     ['FileSystem',            FabricFileSystem.CLASS],
+    ['FormatReader',          FabricFormatReader.CLASS],
     ['Forwarder',             FabricForwarder.CLASS],
     ['Function',              FabricFunction.CLASS],
     ['Guard',                 FabricGuard.CLASS],

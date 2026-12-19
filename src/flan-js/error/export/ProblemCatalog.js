@@ -823,6 +823,11 @@ export class ProblemCatalog {
             + ' closed.';
         }],
 
+      ['StreamNotRewindable', '',
+        () => 'Method `.reader()` needs a `RewindableInputStream`: wrap the '
+          + 'stream with `new RewindableInputStream(stream)`, or use '
+          + '`.readToEnd()`.'],
+
       ['StreamReadFailed', 'objectName?:symbol why:string',
         (f) => {
           const stream = (f.objectName === null)

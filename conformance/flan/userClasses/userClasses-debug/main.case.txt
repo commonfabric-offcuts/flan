@@ -8,12 +8,12 @@
 #
 
 $ flan write.flan \
-  | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `[#Point(${n}),#Class(Point)]\n`'
+  | fvi --no-read --write-format=compact 'const s = new base.RewindableInputStream(stdin); const n = dataFormats.string.reader(s).read(); dataFormats.string.readToEnd(s) == `[#Point(${n}),#Class(Point)]\n`'
 true
 --
 
 $ flan --eval 'class Point { unused const x; unused const y; constructor(x, y) {} }; const p = new Point(3, 4); stdout.printStr(`${p.iota.sequence}\n`); => [p, Point]' \
-  | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `[\n  #Point(${n}) {\n    x: 3,\n    y: 4\n  },\n  #Class(Point)\n]\n`'
+  | fvi --no-read --write-format=compact 'const s = new base.RewindableInputStream(stdin); const n = dataFormats.string.reader(s).read(); dataFormats.string.readToEnd(s) == `[\n  #Point(${n}) {\n    x: 3,\n    y: 4\n  },\n  #Class(Point)\n]\n`'
 true
 --
 
@@ -45,7 +45,7 @@ true
 
 $ fvi --no-read \
   'import { debug } from core:dataFormats; class P { unused const x = 1 }; const p = new P(); stdout.printStr(`${p.iota.sequence}\n`); debug.write(stdout, p, layout: @compact); 1' \
-  | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `#P(${n})\n1\n`'
+  | fvi --no-read --write-format=compact 'const s = new base.RewindableInputStream(stdin); const n = dataFormats.string.reader(s).read(); dataFormats.string.readToEnd(s) == `#P(${n})\n1\n`'
 true
 --
 

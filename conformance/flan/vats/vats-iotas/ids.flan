@@ -1,5 +1,5 @@
 const program = dataFormats.flanCode.parse(
-  dataFormats.string.read(fileSystem.openRead("idsChild.flan"), toEnd: true),
+  dataFormats.string.readToEnd(fileSystem.openRead("idsChild.flan")),
   form: @topLevel, itemName: @it)
 const face = vats.make(program).init({ resultFile: stdout,
   format: dataFormats.fval1, print: { layout: @compact } })

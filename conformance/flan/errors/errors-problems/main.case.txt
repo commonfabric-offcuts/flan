@@ -132,7 +132,7 @@ empty.txt: values
 
 $ flan read.flan < empty.txt
 [#core.problem.ReadSplitUnknown@1{name:@nope},"Unknown read split: `nope`."]
-[#core.problem.OptionExcluded@1{key:@split,other:"toEnd: true",subject:@keyword},"Cannot use the keyword argument `split` with `toEnd: true`."]
+[#core.problem.OptionExcluded@1{key:@indent,other:"layout: @compact",subject:@keyword},"Cannot use the keyword argument `indent` with `layout: @compact`."]
 [#core.problem.FileOpenFailed@1{why:"ENOENT"},"Cannot open file: ENOENT."]
 [#core.problem.StreamClosed@1{kind:@input,objectName:@stdin},"Cannot read from `stdin`: it is closed."]
 --

@@ -49,7 +49,7 @@ values.fval:
 1 2 3 4 5
 --
 
-$ flan --eval 'import { debug, fval1 } from core:dataFormats; while (true) { const v = fval1.read(stdin) ?? (break); if (v == 3) { continue }; debug.write(stdout, v) }' < values.fval
+$ flan --eval 'import { RewindableInputStream } from core:base; import { debug, fval1 } from core:dataFormats; const r = fval1.reader(new RewindableInputStream(stdin)); while (true) { const v = r.read() ?? (break); if (v == 3) { continue }; debug.write(stdout, v) }' < values.fval
 1
 2
 4
@@ -61,7 +61,7 @@ $ flan --eval 'import { debug, fval1 } from core:dataFormats; while (true) { con
 # the shape a program reading its input takes.
 #
 
-$ flan --eval 'import { debug, fval1 } from core:dataFormats; while (true) { const v = fval1.read(stdin) ?? @end; if (v :==: @end) { break }; debug.write(stdout, [v, v]) }' < values.fval
+$ flan --eval 'import { RewindableInputStream } from core:base; import { debug, fval1 } from core:dataFormats; const r = fval1.reader(new RewindableInputStream(stdin)); while (true) { const v = r.read() ?? @end; if (v :==: @end) { break }; debug.write(stdout, [v, v]) }' < values.fval
 [
   1,
   1

@@ -2,7 +2,7 @@ import { RewindableInputStream, StreamMark } from core:base
 import { flanCode, fval1 } from core:dataFormats
 
 const r = new RewindableInputStream(stdin)
-const m = r.mark(maxBytes: 4)
+const m = r.mark(maxBytes: 6)
 
 const childCode = flanCode.parse("""
   import { Forwarder, InputStream, RewindableInputStream } from core:base
@@ -10,10 +10,9 @@ const childCode = flanCode.parse("""
 
   fn needInput(s :: InputStream) => s
   const guardTag = try { needInput(r); => @ok } catch (e) { => e.problem.tag }
-  const readTag  = try { fval1.read(r); => @ok } catch (e) { => e.problem.tag }
+  const badTag   = try { fval1.reader(other).read(); => @ok } catch (e) { => e.problem.tag }
   const cm       = r.mark()
-  const b1       = r.readByte()
-  const b2       = r.readByte()
+  const v1       = fval1.reader(r).read()
   const loc      = r.location
   const mIsFwd   = m instanceof Forwarder
   const live     = m.isLive
@@ -25,31 +24,30 @@ const childCode = flanCode.parse("""
     r instanceof InputStream,
     r == r2,
     guardTag,
-    readTag,
+    badTag,
     mIsFwd,
     live,
-    b1,
-    b2,
+    v1,
     bAgain,
     loc,
     cm
   ]
 """, form: @program)
 
-const v     = vats.make(childCode)
-const res   = v.init({ :r, r2: r, :m })
-const cm    = res[12]
+const v      = vats.make(childCode)
+const res    = v.init({ :r, r2: r, :m, other: fn () => 1 })
+const cm     = res[11]
 v.end()
 const cmLive = cm.isLive
 const p1     = r.readByte()
 m.rewind()
-const p2     = r.readBytes(4)
+const p2     = fval1.reader(r).read()
 m.release()
 cm.release()
 const rest   = r.readAll()
 fval1.write(stdout, [
   res[0], res[1], res[2], res[3], res[4], res[5], res[6], res[7],
-  res[8], res[9], res[10], res[11],
+  res[8], res[9], res[10],
   cm instanceof StreamMark,
   cmLive,
   m instanceof StreamMark,

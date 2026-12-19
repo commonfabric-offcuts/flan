@@ -36,7 +36,7 @@ passes on, and, for itself alone:
   program is not granted.
 ---
 
-import { Forwarder, Vat } from core:base
+import { Forwarder, RewindableInputStream, Vat } from core:base
 import { flanCode, fval1, fvj1, json, jsonc, string } from core:dataFormats
 import { messageOf } from core:errors
 import {
@@ -240,17 +240,18 @@ fn main(grant :: Record) :: Object {
         : grant[@fileSystem].openRead(src[@path]))
 
       if (readFormat[@toEnd]) {
-        const value = ((readFormat[@formatName] == @flanCode)
-          ? format.read(stream)
-          : format.read(stream, toEnd: true))
+        const value = format.readToEnd(stream)
 
         stream.close()
         runOn(face, value, name)
         return
       }
 
+      const source = new RewindableInputStream(stream)
+      const reader = format.reader(source, split: ?split)
+
       while (true) {
-        const ?value = format.read(stream, split: ?split)
+        const ?value = reader.read()
 
         if (!value?) {
           break
@@ -263,7 +264,7 @@ fn main(grant :: Record) :: Object {
         }
       }
 
-      stream.close()
+      source.close()
     } catch (e) {
       fail(inputErrorLine(e.problem, name), 1)
     }

@@ -1,5 +1,6 @@
-import { ReadOptions } from '#p/ReadOptions';
+import { StreamReaders } from '#p/StreamReaders';
 import { FabricDataFormat } from '#x/FabricDataFormat';
+import { FabricFormatReader } from '#x/FabricFormatReader';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/std-core').StreamParser} StreamParser */
@@ -55,24 +56,35 @@ export class ValueDataFormat extends FabricDataFormat {
   }
 
   /**
-   * Applies the model method `read`: reads the next value of a series from
-   * an input stream, or with the keyword argument `toEnd: true`, the whole
-   * rest of the input as exactly one value.
+   * Applies the model method `reader`: makes a {@link FabricFormatReader}
+   * that reads a series of values in this format from a rewindable stream (or
+   * forwarder), one per `.read()` call.
    *
-   * @param {BaseFabricValue} stream The stream, an `InputStream`.
-   * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
-   *   arguments (see `_prot_keywordArgs()`), or `null` for none.
-   * @returns {?BaseFabricValue} The value, or `null` (`void`) if the input
-   *   has none left (never, with `toEnd`).
+   * @param {BaseFabricValue} stream The stream, a `RewindableInputStream` or
+   *   `Forwarder`.
+   * @returns {FabricFormatReader} The reader object.
    */
-  _model_read(stream, keywords = null) {
-    const input = FabricDataFormat.inputStreamArg('read', 1, stream);
-    const read  = ReadOptions.fromOptions(
-      FabricDataFormat.keywordsRecord(keywords), this.formatName, 'keyword');
+  _model_reader(stream) {
+    const input = FabricDataFormat.rewindableStreamArg('reader', 1, stream);
+    const iota  = FabricDataFormat.currentIotaFactory().makeIota();
 
-    return this._prot_inFormat(() => (read.toEnd
-      ? input.readWhole(this.#parser)
-      : input.readNext(this.#parser)));
+    return FabricFormatReader.forValue(
+      iota, this.formatName, input, this.#parser);
+  }
+
+  /**
+   * Applies the model method `readToEnd`: reads the whole rest of an input
+   * stream (or forwarder) as exactly one value of this format.
+   *
+   * @param {BaseFabricValue} stream The stream, an `InputStream` or
+   *   `Forwarder`.
+   * @returns {BaseFabricValue} The value.
+   */
+  _model_readToEnd(stream) {
+    const input = FabricDataFormat.inputStreamArg('readToEnd', 1, stream);
+
+    return this._prot_inFormat(
+      () => StreamReaders.readWhole(input, this.#parser));
   }
 
   /**
@@ -92,7 +104,6 @@ export class ValueDataFormat extends FabricDataFormat {
 
   static {
     this._prot_keywordArgs('parse', ['path']);
-    this._prot_keywordArgs('read', ['toEnd']);
     this._prot_keywordArgs('write',
       ['layout', 'indent', 'prefixed', 'incrementalWrites', 'palette',
         'width']);

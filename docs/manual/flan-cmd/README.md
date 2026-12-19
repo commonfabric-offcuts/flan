@@ -104,10 +104,11 @@ b'` prints `b`'s value, and `--eval '{ a: 1 }[@b]'` prints nothing.
 
 The program reads stdin through `stdin`, an
 [input stream](../runtime/streams.md#input-streams), which `flan` binds
-always: as bytes, or as values in the formats `fvi` reads, a value per call
-of a [data format](../runtime/data-formats.md)'s `read` (or the whole rest
-of stdin as one value, with the keyword argument `toEnd: true`, as `fvi`'s
-`whole-file` reads stdin), the two kinds of read mixed as the program
+always: as bytes, or as values in the formats `fvi` reads, either the whole
+rest of stdin as one value with a
+[data format](../runtime/data-formats.md)'s `readToEnd` (as `fvi`'s
+`whole-file` reads stdin), or a value at a time through a format's `reader`
+over a `RewindableInputStream`, the two kinds of read mixed as the program
 likes. For a program given as `-`, `flan` reads stdin to its end for the
 program's text and then closes it, so `stdin` is
 [closed](../runtime/streams.md#input-streams) from the start: a read of it is
@@ -157,12 +158,12 @@ $ printf 'abc' | flan --eval 'stdin.readAll().length'
 3
 $ printf 'import { debug } from core:dataFormats\ndebug.write(stdout, stdin.readByte() ?? @none)\n' | flan -
 stdin:2:21-36: Cannot read from `stdin`: it is closed.
-$ printf '[1, 2]\n{ a: 3 }' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin)[1], fval1.read(stdin)[@a]]'
+$ printf '[1, 2]\n{ a: 3 }' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const r = fval1.reader(new RewindableInputStream(stdin)); => [r.read()[1], r.read()[@a]]'
 [
   2,
   3
 ]
-$ printf '{ port: 8080 }\n' | flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdin, toEnd: true)[@port]'
+$ printf '{ port: 8080 }\n' | flan --eval 'import { fval1 } from core:dataFormats; fval1.readToEnd(stdin)[@port]'
 8080
 ```
 
@@ -350,12 +351,12 @@ $ flan --eval '(fn f(n) => f(n + 1))(0)'
 The engine failed: the stack overflowed.
 ```
 
-Input which `fval1.read(stdin)` cannot read is a syntax error located in the
-input, as `fvi` locates one, `stdin` and the line and column in stdin as a
-whole, whatever the program read before it:
+Input which a reader cannot read is a syntax error located in the
+input, as `fvi` locates one, `stdin` and the line and column from where the
+rewindable stream started:
 
 ```console
-$ printf '1\n[2, ]' | flan --eval 'import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin)]'
+$ printf '1\n[2, ]' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const r = fval1.reader(new RewindableInputStream(stdin)); => [r.read(), r.read()]'
 stdin:2:3: Trailing comma not allowed.
 ```
 
