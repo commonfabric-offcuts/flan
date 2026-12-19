@@ -6,7 +6,9 @@ import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
 } from '@this/error';
 import { Call } from '@this/flan-ast';
-import { FabricError } from '@this/std-core';
+import {
+  FabricError, FabricInputStream, FabricRewindableInputStream
+} from '@this/std-core';
 
 import { Frames } from '#p/Frames';
 
@@ -344,6 +346,44 @@ export class ErrorValues {
   }
 
   /**
+   * Constructs a `RewindableInputStream`, as the class's `op new` (`new
+   * RewindableInputStream(stream)`): its one positional argument is an
+   * `InputStream`, with no keyword arguments.
+   *
+   * @param {Array<BaseFabricValue>} args The positional arguments.
+   * @param {ReadonlyMap<string, BaseFabricValue>} keywords The keyword
+   *   arguments.
+   * @returns {FabricRewindableInputStream} The rewindable wrapper stream.
+   */
+  static #constructRewindableInputStream(args, keywords) {
+    const method = Call.NEW_METHOD;
+
+    if (args.length !== 1) {
+      throw FlanRuntimeError.methodArgCount(method, 1, args.length);
+    }
+
+    for (const [key] of keywords) {
+      throw FlanRuntimeError.methodNoKeyword(method, key);
+    }
+
+    const stream = args[0];
+
+    if (!(stream instanceof FabricInputStream)) {
+      throw FlanRuntimeError.methodArgClass(
+        method, 1, FabricInputStream.CLASS_NAME, stream.className);
+    }
+
+    const iotaFactory = Frames.iotaFactoryElseNull();
+
+    if (iotaFactory === null) {
+      throw FlanArgError.mustBe('the evaluation', 'one of a vat');
+    }
+
+    return new FabricRewindableInputStream(
+      iotaFactory.makeIota(stream.name), iotaFactory, stream);
+  }
+
+  /**
    * Describes a value as a message says what it got: its type, or the class
    * of an object.
    *
@@ -357,6 +397,9 @@ export class ErrorValues {
   static {
     FabricClass.registerConstructor(FabricError.CLASS,
       (args, keywords) => ErrorValues.#constructError(args, keywords));
+    FabricClass.registerConstructor(FabricRewindableInputStream.CLASS,
+      (args, keywords) =>
+        ErrorValues.#constructRewindableInputStream(args, keywords));
     Object.freeze(this);
   }
 }

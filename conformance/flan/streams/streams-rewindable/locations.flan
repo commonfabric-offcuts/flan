@@ -1,0 +1,14 @@
+import { RewindableInputStream } from core:base
+import { fval1, json } from core:dataFormats
+import { messageOf } from core:errors
+
+const one  = fval1.read(stdin)
+const r    = new RewindableInputStream(stdin)
+const m    = r.mark(maxBytes: 2)
+const err1 = try { => fval1.read(r) } catch (e) { => messageOf(e) }
+m.rewind()
+const err2 = try { => json.read(r) } catch (e) { => messageOf(e) }
+m.rewind()
+const raw  = r.readAll()
+m.release()
+fval1.write(stdout, [one, err1, err2, raw])

@@ -170,6 +170,14 @@ export class RewindableState {
   }
 
   /**
+   * @returns {number} Number of recorded bytes currently retained in
+   * `#history`.
+   */
+  get historyBytes() {
+    return this.#historyEnd - this.#historyStart;
+  }
+
+  /**
    * @returns {InputStreamState} The wrapper's inner reading state (clearing
    * retained history first if the wrapped stream closed externally).
    */
@@ -334,7 +342,7 @@ export class RewindableState {
     const record = this.#markRecords.get(mark);
 
     if ((record === undefined) || !record.live) {
-      throw new FlanRuntimeError('Cannot rewind to a released mark.');
+      throw FlanRuntimeError.markReleased();
     }
 
     const kept = [];
@@ -514,8 +522,7 @@ export class RewindableState {
       // At or past the active ceiling: distinguish EOF from exceeding the
       // limit by peeking at most one byte (preserving it in `#history`).
       if (this.#cursor < this.#historyEnd) {
-        throw new FlanRuntimeError(
-          `Cannot read past a mark's limit of ${maxBytes} bytes.`);
+        throw FlanRuntimeError.markLimitExceeded(maxBytes);
       }
 
       const peek = new Uint8Array(1);
@@ -527,8 +534,7 @@ export class RewindableState {
 
       this.#appendHistory(peek, 1);
 
-      throw new FlanRuntimeError(
-        `Cannot read past a mark's limit of ${maxBytes} bytes.`);
+      throw FlanRuntimeError.markLimitExceeded(maxBytes);
     }
 
     const want = Math.min(into.length, remaining);

@@ -1,0 +1,223 @@
+#
+# `RewindableInputStream` and `StreamMark` (in `core:base`): opt-in rewinding
+# around any `InputStream`, with reusable marks, optional `maxBytes` limits,
+# wrapping a wrapper, closing in either direction, and vat crossing.
+#
+
+alpha.txt: values
+"abcdef"
+--
+
+badUtf8.txt: values
+#0x[310aff]
+--
+
+empty.txt: values
+""
+--
+
+fallback.txt: values
+"header\n{\"a\": 1}\n{ b: 2 }\nrest"
+--
+
+nums.txt: values
+"12345 67890"
+--
+
+#
+# Class tree, `instanceof`, guards, sealing/finality, and `debug` form.
+#
+
+$ flan --eval 'import { InputStream, RewindableInputStream, StreamMark } from core:base; const r = new RewindableInputStream(stdin); const m = r.mark(); => [RewindableInputStream.superclass == InputStream, RewindableInputStream.class.superclass == InputStream.class, StreamMark.superclass == Object, r instanceof RewindableInputStream, r instanceof InputStream, r instanceof Object, stdin instanceof RewindableInputStream, m instanceof StreamMark, m instanceof Object, m.isLive]' < empty.txt
+[
+  true,
+  true,
+  true,
+  true,
+  true,
+  true,
+  false,
+  true,
+  true,
+  true
+]
+--
+
+$ fvi --no-read --write-format=debug:compact 'const r = new base.RewindableInputStream(stdin); [r, r.mark().class]'
+[#RewindableInputStream(stdin),#Class(StreamMark)]
+--
+
+$ flan --eval 'import { InputStream } from core:base; unused class Sub extends InputStream {}' < empty.txt
+--
+stderr:
+program:1:65-75: Cannot extend class `InputStream`: it is sealed.
+--
+exit 1
+
+$ flan --eval 'import { RewindableInputStream } from core:base; unused class Sub extends RewindableInputStream {}' < empty.txt
+--
+stderr:
+program:1:75-95: Cannot extend class `RewindableInputStream`: it is final.
+--
+exit 1
+
+$ flan --eval 'import { StreamMark } from core:base; unused class Sub extends StreamMark {}' < empty.txt
+--
+stderr:
+program:1:64-73: Cannot extend class `StreamMark`: it is final.
+--
+exit 1
+
+$ flan --eval 'import { StreamMark } from core:base; new StreamMark()' < empty.txt
+--
+stderr:
+program:1:39-54: Cannot make an instance of class `StreamMark` with `new`.
+--
+exit 1
+
+$ flan --eval 'import { RewindableInputStream } from core:base; new RewindableInputStream(1)' < empty.txt
+--
+stderr:
+program:1:76: Argument 1 of `."op new"()` must be an `InputStream`; got a value of class `Int`.
+--
+exit 1
+
+#
+# Wrapping partly-read `stdin` with bounded format fallback and mixed reads.
+#
+
+$ flan fallback.flan < fallback.txt
+[
+  "header",
+  {
+    a: 1.0
+  },
+  {
+    b: 2
+  },
+  10,
+  "rest"
+]
+--
+
+#
+# Error locations after rewind, `maxBytes` at EOF, and binary fallback over
+# invalid UTF-8.
+#
+
+$ flan locations.flan < badUtf8.txt
+[
+  1,
+  "stdin:2:1: Invalid UTF-8 byte sequence at byte 2.",
+  "stdin:2:1: Invalid UTF-8 byte sequence at byte 2.",
+  #0x[0aff]
+]
+--
+
+#
+# `maxBytes`: byte reads are exact (`0` allowed), value reads count the
+# delimiter byte they look at (`12345 67890` fails at 5 and succeeds at 6),
+# marks stay rewindable on `MarkLimitExceeded`, and releasing preserves the
+# peeked byte.
+#
+
+$ flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const r = new RewindableInputStream(stdin); const m5 = r.mark(maxBytes: 5); const e = try { => fval1.read(r) } catch (err) { => err.problem }; m5.rewind(); m5.release(); const m6 = r.mark(maxBytes: 6); const v1 = fval1.read(r); const sp = r.readByte(); const e2 = try { => r.readByte() } catch (err) { => err.problem }; m6.release(); const v2 = fval1.read(r); => [e, v1, sp, e2, v2]' < nums.txt
+[
+  #core.problem.MarkLimitExceeded@1 {
+    limit: 5
+  },
+  12345,
+  32,
+  #core.problem.MarkLimitExceeded@1 {
+    limit: 6
+  },
+  67890
+]
+--
+
+$ flan --eval 'import { RewindableInputStream } from core:base; const r = new RewindableInputStream(stdin); const m0 = r.mark(maxBytes: 0); const e0 = try { => r.readByte() } catch (err) { => err.problem }; const zero = r.readBytes(0); m0.release(); const all = r.readAll(); const mEnd = r.mark(maxBytes: 0); const end = r.readByte() ?? @end; mEnd.release(); => [e0, zero, all, end]' < alpha.txt
+[
+  #core.problem.MarkLimitExceeded@1 {
+    limit: 0
+  },
+  #0x[],
+  #0x[61626364 6566],
+  @end
+]
+--
+
+$ flan --eval 'import { RewindableInputStream } from core:base; const r = new RewindableInputStream(stdin); r.mark(maxBytes: "x")' < alpha.txt
+--
+stderr:
+program:1:94-114: Keyword argument `maxBytes` must be an `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'import { RewindableInputStream } from core:base; const r = new RewindableInputStream(stdin); r.mark(maxBytes: -1)' < alpha.txt
+--
+stderr:
+program:1:94-113: Keyword argument `maxBytes` must not be negative; got `-1`.
+--
+exit 1
+
+#
+# Multiple marks: rewinding keeps its mark live and invalidates marks strictly
+# past its position (`MarkReleased`); releasing is idempotent.
+#
+
+$ flan --eval 'import { RewindableInputStream } from core:base; const r = new RewindableInputStream(stdin); const m1 = r.mark(); const a = r.readBytes(2); const m2 = r.mark(); const b = r.readBytes(2); m1.rewind(); const live1 = m1.isLive; const live2 = m2.isLive; const e2 = try { => m2.rewind() } catch (err) { => err.problem }; const again = r.readBytes(3); m1.release(); m1.release(); const live1After = m1.isLive; const e1 = try { => m1.rewind() } catch (err) { => err.problem }; => [a, b, live1, live2, e2, again, live1After, e1]' < alpha.txt
+[
+  #0x[6162],
+  #0x[6364],
+  true,
+  false,
+  #core.problem.MarkReleased@1 {},
+  #0x[616263],
+  false,
+  #core.problem.MarkReleased@1 {}
+]
+--
+
+#
+# Wrapping a wrapper shares state; closing either stream closes both and
+# invalidates live marks.
+#
+
+$ flan --eval 'import { RewindableInputStream } from core:base; const r1 = new RewindableInputStream(stdin); const r2 = new RewindableInputStream(r1); const m = r2.mark(); const b1 = r2.readByte(); const b2 = r1.readByte(); m.rewind(); const b3 = r1.readByte(); stdin.close(); const liveAfterClose = m.isLive; const e = try { => m.rewind() } catch (err) { => err.problem }; => [r1 != r2, b1, b2, b3, liveAfterClose, e, r1.isTerminal]' < alpha.txt
+[
+  true,
+  97,
+  98,
+  97,
+  false,
+  #core.problem.StreamClosed@1 {
+    kind: @input,
+    objectName: @stdin
+  },
+  false
+]
+--
+
+#
+# Vat crossing: `RewindableInputStream` is remade sharing state (`==` on repeat
+# crossing), and `StreamMark` crosses as a `Forwarder`.
+#
+
+$ flan crossVat.flan < alpha.txt
+[
+  [
+    true,
+    true,
+    true,
+    true,
+    true,
+    97,
+    98,
+    97
+  ],
+  true,
+  98,
+  #0x[61626364],
+  #0x[6566]
+]
+--

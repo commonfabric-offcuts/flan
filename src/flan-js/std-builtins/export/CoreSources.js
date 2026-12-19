@@ -2,7 +2,8 @@ import { FabricClass, FabricFunction, FabricRecord } from '@this/data-model';
 import {
   FabricBreaker, FabricError, FabricErrors, FabricFileSystem, FabricForwarder,
   FabricGuard, FabricGuards, FabricInputStream, FabricIntrinsics,
-  FabricOutputStream, FabricTerminal, FabricTty, FabricVat, FabricVats
+  FabricOutputStream, FabricRewindableInputStream, FabricStreamMark,
+  FabricTerminal, FabricTty, FabricVat, FabricVats
 } from '@this/std-core';
 
 import { FabricDataFormats } from '#x/FabricDataFormats';
@@ -56,12 +57,14 @@ export class CoreSources {
     ['Guard',          FabricGuard.CLASS],
     ['InputStream',    FabricInputStream.CLASS],
     ['Intrinsics',     FabricIntrinsics.CLASS],
-    ['Object',         FabricClass.OBJECT],
-    ['OutputStream',   FabricOutputStream.CLASS],
-    ['Terminal',       FabricTerminal.CLASS],
-    ['Value',          FabricClass.VALUE],
-    ['Vat',            FabricVat.CLASS],
-    ['Vats',           FabricVats.CLASS],
+    ['Object',                FabricClass.OBJECT],
+    ['OutputStream',          FabricOutputStream.CLASS],
+    ['RewindableInputStream', FabricRewindableInputStream.CLASS],
+    ['StreamMark',            FabricStreamMark.CLASS],
+    ['Terminal',              FabricTerminal.CLASS],
+    ['Value',                 FabricClass.VALUE],
+    ['Vat',                   FabricVat.CLASS],
+    ['Vats',                  FabricVats.CLASS],
     ...FabricClass.TYPE_CLASSES.map((cls) => [cls.classNameString, cls])
   ]);
 

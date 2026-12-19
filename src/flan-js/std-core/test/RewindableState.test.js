@@ -841,7 +841,7 @@ describe('RewindableState', () => {
       err: {
         ok:      false,
         kind:    'FlanRuntimeError',
-        message: "Cannot read past a mark's limit of 1 bytes."
+        message: "Cannot read past a mark's limit of 1 byte."
       }
     });
   });

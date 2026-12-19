@@ -492,7 +492,8 @@ export class VatSides {
       // closed state stay in sync across vats.
       // TODO(danfuzz): Route a remade stream's reads and writes through the
       // vat holding the original once cross-vat calls are messages.
-      local = object.remake(to.iotaFactory.makeIota(iota.name));
+      local = object.remake(
+        to.iotaFactory.makeIota(iota.name), to.iotaFactory);
     } else if (object instanceof FabricTerminal) {
       local = new FabricTerminal(
         to.iotaFactory.makeIota(iota.name), object.facility);

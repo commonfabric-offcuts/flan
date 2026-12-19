@@ -241,7 +241,10 @@ stands for it there is the receiving vat's own:
   `.columns` getters. An input stream made again shares its source, its
   buffered bytes, and its position (including line and column counting) with
   the original, so reads interleaved across vats take from the one stream in
-  order. Either kind of stream made again is closed with its original: closing
+  order; a [`RewindableInputStream`](./streams.md#rewindable-input-streams)
+  made again likewise shares its rewindable state (marks, history, rewinds,
+  and releases) across vats. Either kind of stream made again is closed with
+  its original: closing
   either one (or the evaluating context closing it, or ending the vat which
   opened the file) closes both, and a later read or write through the other is
   the error of a closed stream.
@@ -250,7 +253,8 @@ stands for it there is the receiving vat's own:
   vat already. The intrinsics object is not one: each vat has its own, whose
   `iota()` makes that vat's `iota`s, so it crosses as any other object does.
 * **Any other object**, such as a function, an object of a class a program
-  defines, or a breaker (an exit breaker among them), crosses as a
+  defines, a [`StreamMark`](./streams.md#streammark), or a breaker (an exit
+  breaker among them), crosses as a
   **forwarder**: an object of the receiving
   vat, of the class `Forwarder`, whose `iota` is a fresh one of that vat's
   own, named as the object's is. It answers the methods every object has

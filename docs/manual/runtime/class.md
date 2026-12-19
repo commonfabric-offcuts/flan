@@ -22,8 +22,9 @@ Any
 │             Pickle, Quant, Record, String, Symbol, Undefined
 ├── Iota
 └── Object    Breaker, Class, Debugger, DebuggerFormat, Error,
-              FileSystem, Forwarder, Function, Guard, InputStream,
-              Intrinsics, OutputStream, Terminal, Vat, Vats
+              FileSystem, Forwarder, Function, Guard,
+              InputStream (RewindableInputStream), Intrinsics,
+              OutputStream, StreamMark, Terminal, Vat, Vats
 ```
 
 * `Any` -- The root: every class is under it, and it has no
@@ -42,8 +43,8 @@ Any
   have an `iota` of their own: the classes of objects are under it.
 
 `Value` and `Object` are abstract: no value's class is either of them.
-`Any` and `Value` are **sealed**: their subclasses are the built-in classes
-alone, and a class statement may not extend them (see
+`Any`, `Value`, and `InputStream` are **sealed**: their subclasses are the
+built-in classes alone, and a class statement may not extend them (see
 [subclasses](../flan/classes.md#subclasses)). A class statement extends
 `Object`, or a class under it.
 
@@ -71,7 +72,12 @@ The classes under `Object`:
 * `Function` -- [Functions](./function.md).
 * `Guard` -- Built-in [guards](./guards.md) made by `core:guards`.
 * `OutputStream` -- [Output streams](./streams.md).
-* `InputStream` -- [Input streams](./streams.md#input-streams).
+* `InputStream` -- [Input streams](./streams.md#input-streams) (sealed;
+  `RewindableInputStream` is under it).
+* `RewindableInputStream` -- [Rewindable input
+  streams](./streams.md#rewindable-input-streams), under `InputStream`.
+* `StreamMark` -- [Stream marks](./streams.md#streammark) placed on a
+  `RewindableInputStream`.
 * `Intrinsics` -- The [intrinsics object](./intrinsics.md).
 * `Breaker` -- [Breakers](./breaker.md).
 * `FileSystem` -- The [file system](./file-system.md).

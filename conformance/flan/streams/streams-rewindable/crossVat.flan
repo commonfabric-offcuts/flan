@@ -1,0 +1,25 @@
+import { RewindableInputStream, StreamMark } from core:base
+import { flanCode, fval1 } from core:dataFormats
+
+const r = new RewindableInputStream(stdin)
+const m = r.mark(maxBytes: 4)
+
+const childCode = flanCode.parse("""
+  import { Forwarder, InputStream, RewindableInputStream } from core:base
+  const b1 = r.readByte()
+  const b2 = r.readByte()
+  const mIsFwd = m instanceof Forwarder
+  const live = m.isLive
+  m.rewind()
+  const bAgain = r.readByte()
+  => [r instanceof RewindableInputStream, r instanceof InputStream, r == r2, mIsFwd, live, b1, b2, bAgain]
+""", form: @program)
+
+const v    = vats.make(childCode)
+const res  = v.init({ :r, r2: r, :m })
+const p1   = r.readByte()
+m.rewind()
+const p2   = r.readBytes(4)
+m.release()
+const rest = r.readAll()
+fval1.write(stdout, [res, m instanceof StreamMark, p1, p2, rest])
