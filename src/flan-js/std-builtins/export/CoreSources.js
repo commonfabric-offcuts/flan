@@ -2,7 +2,8 @@ import { FabricClass, FabricFunction, FabricRecord } from '@this/data-model';
 import {
   FabricBreaker, FabricError, FabricErrors, FabricFileSystem, FabricForwarder,
   FabricGuard, FabricGuards, FabricInputStream, FabricIntrinsics,
-  FabricOutputStream, FabricTerminal, FabricTty, FabricVat, FabricVats
+  FabricOutputStream, FabricRewindableInputStream, FabricStreamMark,
+  FabricTerminal, FabricTty, FabricVat, FabricVats
 } from '@this/std-core';
 
 import { FabricDataFormats } from '#x/FabricDataFormats';
@@ -44,24 +45,26 @@ export class CoreSources {
    * `iota`s, and each object class's static `CLASS`.
    */
   static #BASE = new FabricRecord([
-    ['Any',            FabricClass.ANY],
-    ['Breaker',        FabricBreaker.CLASS],
-    ['Class',          FabricClass.CLASS],
-    ['Debugger',       FabricDebugger.CLASS],
-    ['DebuggerFormat', FabricDebuggerFormat.CLASS],
-    ['Error',          FabricError.CLASS],
-    ['FileSystem',     FabricFileSystem.CLASS],
-    ['Forwarder',      FabricForwarder.CLASS],
-    ['Function',       FabricFunction.CLASS],
-    ['Guard',          FabricGuard.CLASS],
-    ['InputStream',    FabricInputStream.CLASS],
-    ['Intrinsics',     FabricIntrinsics.CLASS],
-    ['Object',         FabricClass.OBJECT],
-    ['OutputStream',   FabricOutputStream.CLASS],
-    ['Terminal',       FabricTerminal.CLASS],
-    ['Value',          FabricClass.VALUE],
-    ['Vat',            FabricVat.CLASS],
-    ['Vats',           FabricVats.CLASS],
+    ['Any',                   FabricClass.ANY],
+    ['Breaker',               FabricBreaker.CLASS],
+    ['Class',                 FabricClass.CLASS],
+    ['Debugger',              FabricDebugger.CLASS],
+    ['DebuggerFormat',        FabricDebuggerFormat.CLASS],
+    ['Error',                 FabricError.CLASS],
+    ['FileSystem',            FabricFileSystem.CLASS],
+    ['Forwarder',             FabricForwarder.CLASS],
+    ['Function',              FabricFunction.CLASS],
+    ['Guard',                 FabricGuard.CLASS],
+    ['InputStream',           FabricInputStream.CLASS],
+    ['Intrinsics',            FabricIntrinsics.CLASS],
+    ['Object',                FabricClass.OBJECT],
+    ['OutputStream',          FabricOutputStream.CLASS],
+    ['RewindableInputStream', FabricRewindableInputStream.CLASS],
+    ['StreamMark',            FabricStreamMark.CLASS],
+    ['Terminal',              FabricTerminal.CLASS],
+    ['Value',                 FabricClass.VALUE],
+    ['Vat',                   FabricVat.CLASS],
+    ['Vats',                  FabricVats.CLASS],
     ...FabricClass.TYPE_CLASSES.map((cls) => [cls.classNameString, cls])
   ]);
 

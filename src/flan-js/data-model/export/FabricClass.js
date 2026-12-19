@@ -47,6 +47,12 @@ export class FabricClass extends FabricObject {
   #superclass;
 
   /**
+   * @type {boolean} Whether this built-in class is sealed (its subclasses are
+   * built-in classes alone, not user-defined classes).
+   */
+  #sealed = false;
+
+  /**
    * @type {?FabricClass} The metaclass, or `null` if it is not made yet (a
    * built-in class's), or for a metaclass, which has none.
    */
@@ -114,6 +120,14 @@ export class FabricClass extends FabricObject {
   /** @returns {boolean} Whether this class is a metaclass. */
   get isMetaclass() {
     return this.#instance !== null;
+  }
+
+  /**
+   * @returns {boolean} Whether this built-in class is sealed (only built-in
+   * subclasses may extend it).
+   */
+  get isSealed() {
+    return this.#sealed;
   }
 
   /**
@@ -303,13 +317,13 @@ export class FabricClass extends FabricObject {
   static #NO_KEYWORDS = new Map();
 
   /** @type {FabricClass} The root class, `Any`. */
-  static ANY = FabricClass.#makeBuiltIn('Any', null);
+  static ANY = FabricClass.#makeBuiltIn('Any', null, true);
 
   /**
    * @type {FabricClass} The abstract class of the values without identity,
    * `Value`, whose classes are the data types'.
    */
-  static VALUE = FabricClass.#makeBuiltIn('Value', FabricClass.ANY);
+  static VALUE = FabricClass.#makeBuiltIn('Value', FabricClass.ANY, true);
 
   /**
    * @type {FabricClass} The abstract class of the objects (the
@@ -425,18 +439,32 @@ export class FabricClass extends FabricObject {
   }
 
   /**
-   * Makes a built-in class whose superclass is `Object`, for the JS class
-   * of its objects to hold as its static `CLASS`.
+   * Makes a built-in class, for the JS class of its objects to hold as its
+   * static `CLASS`.
    *
    * @param {string} className The class's name.
+   * @param {FabricClass} [superclass] The superclass (default `Object`).
+   * @param {{ sealed?: boolean }} [options] Options: `sealed` (`true` for a
+   *   built-in class that has built-in subclasses but cannot be extended by
+   *   user code; default `false`).
    * @returns {FabricClass} The class.
    */
-  static define(className) {
+  static define(className, superclass = FabricClass.OBJECT, options = {}) {
     if (typeof className !== 'string') {
       throw FlanArgError.mustBe('className', 'string');
+    } else if (!(superclass instanceof FabricClass)) {
+      throw FlanArgError.mustBe('superclass', 'FabricClass');
+    } else if ((typeof options !== 'object') || (options === null)) {
+      throw FlanArgError.mustBe('options', 'object');
     }
 
-    return FabricClass.#makeBuiltIn(className, FabricClass.OBJECT);
+    const { sealed = false } = options;
+
+    if (typeof sealed !== 'boolean') {
+      throw FlanArgError.mustBe('sealed', 'boolean');
+    }
+
+    return FabricClass.#makeBuiltIn(className, superclass, sealed);
   }
 
   /**
@@ -457,12 +485,14 @@ export class FabricClass extends FabricObject {
    *
    * @param {string} className The class's name.
    * @param {?FabricClass} superclass The superclass, or `null` for the root.
+   * @param {boolean} [sealed] Whether the class is sealed (default `false`).
    * @returns {FabricClass} The class.
    */
-  static #makeBuiltIn(className, superclass) {
+  static #makeBuiltIn(className, superclass, sealed = false) {
     const cls = new FabricClass(
       IotaFactory.makeShared(className), className, superclass);
 
+    cls.#sealed        = sealed;
     cls.#metaclassIota = IotaFactory.makeShared(
       FabricClass.metaclassNameOf(className));
 

@@ -169,6 +169,11 @@ Besides [an object's](./object.md#methods):
   _count_ of them, as a [`blob`](../data-model/blob.md): fewer only at the end
   of the input, and `void` if the input has already ended. _count_ is at
   least `0`; with `0`, the result is an empty `blob`, and nothing is read.
+* `.readSome(maxBytes :: Int) :: Blob | void` -- Whatever bytes have arrived,
+  at least one byte and at most _maxBytes_ of them, as a
+  [`blob`](../data-model/blob.md), waiting only if nothing has arrived, and
+  `void` at the end of the input. _maxBytes_ is at least `0`; with `0`, the
+  result is an empty `blob`, and nothing is read.
 * `.readAll() :: Blob` -- The rest of the input, empty if the input has
   already ended.
 * `.close() :: void` -- Closes the stream: after it, reading from it is a
@@ -247,6 +252,190 @@ $ printf '42\n#0x[ff]' | flan --eval 'import { fval1 } from core:dataFormats; [f
   42,
   10,
   #0x[ff]
+]
+```
+
+## Rewindable input streams
+
+Plain `InputStream` does not rewind. To try reading in one format and fall back
+to another, or to peek ahead with a bounded buffer, wrap an input stream with
+`new RewindableInputStream(stream)` (from [`core:base`](./imports.md#core)).
+
+`RewindableInputStream` is a final built-in subclass of `InputStream` (which is
+sealed: only built-in subclasses may extend it). Within its own vat, a
+rewindable wrapper works wherever an `InputStream` does: every
+[data format](./data-formats.md)'s `.read()`, `instanceof InputStream`, and
+`:: InputStream` guards accept it. Wrapping an existing `RewindableInputStream`
+produces a fresh object sharing the same rewindable state, without adding
+another buffer layer; wrapping a closed stream produces a closed wrapper.
+
+A wrapper pulls bytes lazily from the wrapped stream (at most one underlying
+read at a time, so interactive inputs and pipes do not block waiting for a full
+block). It counts bytes, lines, and columns from its own start (`byte: 0`,
+`line: 1`, `column: 1`), whatever was read from the wrapped stream before
+wrapping, and its syntax error locations agree with that: a program that wants
+locations in the whole input wraps the stream before reading anything.
+
+Three things to keep in mind when wrapping a stream:
+
+* **Keep reading through the wrapper.** The wrapper reads ahead from the
+  wrapped stream (and keeps bytes read past a mark), so direct reads on the
+  wrapped stream compete with the wrapper for bytes, rewinding the wrapper
+  never moves the wrapped stream, and any bytes the wrapper read ahead are lost
+  if the wrapper is dropped.
+* **Closing either stream closes both.** Calling `.close()` on the wrapper
+  frees any recorded bytes, invalidates all live marks, and closes the wrapped
+  stream; closing the wrapped stream (or the host closing it) closes the
+  wrapper and invalidates its marks as well. `.isTerminal` stays readable when
+  closed.
+* **A value read's lookahead counts toward `maxBytes`.** As
+  [mixing reads](#mixing-reads) notes, a value format may have to look at the
+  character after a value to know it has ended, and that byte counts against
+  any active mark's `maxBytes` limit (for example, reading `12345` from
+  `"12345 67890"` needs `maxBytes: 6`, not `5`, whereas `"12345"` at the end of
+  input needs `5` and self-delimited `"[1]xyz"` needs `3`).
+
+### Methods
+
+Besides everything [`InputStream`](#methods-1) has:
+
+* `.mark(maxBytes: ?n :: Int) :: StreamMark` -- Places a
+  [`StreamMark`](#streammark) at the current reading position and begins
+  retaining bytes read through the wrapper until all live marks at or before
+  them are released. The optional keyword argument `maxBytes` (an `int` at
+  least `0`; omitted means unbounded) limits how many bytes past this mark
+  reads may look at. Byte reads (`readByte()`, `readBytes()`) are exact: all
+  _n_ bytes may be read, and reading past _n_ when input remains fails with
+  [`MarkLimitExceeded`](../flan/errors.md#marklimitexceeded) (`{ limit }`).
+  `readSome()` obeys marks and their limits the same way.
+  `maxBytes: 0` is allowed: 0-byte and end-of-input reads succeed, and any byte
+  read when input remains fails with `MarkLimitExceeded { limit: 0 }`. Multiple
+  marks may be live at once, each with its own limit or none; the tightest
+  active limit governs reads, and releasing a tighter mark restores a looser
+  mark's remaining budget.
+* `.location :: Record` (getter) -- `{ byte, column, line }`: the 0-based byte
+  offset and 1-based line and column of the next byte to be read, counted from
+  where the wrapper started, in the form [error locations](../flan/errors.md#location)
+  use (`\n`, `\r`, and `\r\n` each count as one line break, including a `\r\n`
+  split across two reads; each byte other than a UTF-8 continuation byte counts
+  as one column). Readable whether or not the stream is closed.
+
+### Crossing between vats
+
+Unlike a plain `InputStream`, a `RewindableInputStream` crosses between vats as
+a [`Forwarder`](./vats.md#what-crosses), keeping its rewindable state private
+to the vat that created it:
+
+* In the receiving vat, its class is `Forwarder`, so `instanceof InputStream`,
+  `instanceof RewindableInputStream`, and `:: InputStream` or
+  `:: RewindableInputStream` guards fail on it.
+* A [data format](./data-formats.md)'s `.read()` does not accept a forwarder to
+  a stream.
+* A `StreamMark` made through the forwarder lives on the original stream in its
+  own vat; if the other vat forgets to release it (or ends without releasing
+  it), that mark stays live on the stream. A program that minds that passes the
+  plain `InputStream` instead, for the other vat to wrap on its own.
+
+### StreamMark
+
+A `StreamMark` (in [`core:base`](./imports.md#core), directly under `Object`,
+not constructable with `new`) is a handle returned by `.mark()`:
+
+* `.rewind() :: void` -- Resets the wrapper's reading position, line and column
+  counts, and `string` split state back to where the mark was placed. The mark
+  stays live (so one mark can try several formats in a `try` / `finally` block)
+  and any live marks strictly past its position are invalidated. Rewinding a
+  released or invalidated mark throws
+  [`MarkReleased`](../flan/errors.md#markreleased); on a closed stream, it
+  throws [`StreamClosed`](../flan/errors.md#streamclosed).
+* `.release() :: void` -- Releases the mark, letting the wrapper free any
+  recorded bytes no longer needed by earlier live marks. Idempotent, and a
+  no-op on a closed stream.
+* `.isLive :: Boolean` -- Whether the mark has not been released or invalidated
+  and the stream is still open.
+
+When a read hits `MarkLimitExceeded`, every live mark stays intact and
+rewindable: a program can catch the error, rewind, and try another format, or
+release the mark to keep reading (the peeked byte past the limit is not lost).
+As with `NotWellFormed`, how much input a failed value or string read took is
+unspecified until you rewind or release.
+
+```console
+$ printf 'header\n{"a": 1}\n{ b: 2 }\nrest' | flan --eval '
+import { RewindableInputStream } from core:base
+import { fval1, json, string } from core:dataFormats
+
+fn readOne(stream :: RewindableInputStream) {
+  const m = stream.mark(maxBytes: 1024)
+
+  try {
+    return ?json.read(stream)
+  } catch (e) {
+    if ((e.problem.tag != @core.problem.NotWellFormed@1)
+        && (e.problem.tag != @core.problem.MarkLimitExceeded@1)) {
+      throw e
+    }
+
+    m.rewind()
+    return ?fval1.read(stream)
+  } finally {
+    m.release()
+  }
+}
+
+const header = string.read(stdin)
+const r      = new RewindableInputStream(stdin)
+const first  = readOne(r)
+const second = readOne(r)
+const nl     = r.readByte()
+const tail   = string.read(r)
+=> [header, first, second, nl, tail]'
+[
+  "header",
+  {
+    a: 1.0
+  },
+  {
+    b: 2
+  },
+  10,
+  "rest"
+]
+```
+
+```console
+$ printf '1\n\xff' | flan --eval '
+import { RewindableInputStream } from core:base
+import { fval1, json, string } from core:dataFormats
+import { messageOf } from core:errors
+
+const line1 = string.read(stdin)
+const r     = new RewindableInputStream(stdin)
+const start = r.location
+const m     = r.mark(maxBytes: 2)
+const err1  = try { => fval1.read(r) } catch (e) { => messageOf(e) }
+m.rewind()
+const err2  = try { => json.read(r) } catch (e) { => messageOf(e) }
+m.rewind()
+const raw   = r.readAll()
+const end   = r.location
+m.release()
+=> [line1, start, err1, err2, raw, end]'
+[
+  "1",
+  {
+    byte: 0,
+    column: 1,
+    line: 1
+  },
+  "stdin:1:1: Invalid UTF-8 byte sequence at byte 0.",
+  "stdin:1:1: Invalid UTF-8 byte sequence at byte 0.",
+  #0x[ff],
+  {
+    byte: 1,
+    column: 2,
+    line: 1
+  }
 ]
 ```
 

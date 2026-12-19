@@ -1,0 +1,17 @@
+import { RewindableInputStream } from core:base
+import { fval1 } from core:dataFormats
+
+const r  = new RewindableInputStream(stdin)
+const m5 = r.mark(maxBytes: 5)
+const e1 = try { => fval1.read(r) } catch (err) { => err.problem }
+m5.rewind()
+m5.release()
+
+const m6 = r.mark(maxBytes: 6)
+const v1 = fval1.read(r)
+const sp = r.readByte()
+const e2 = try { => r.readByte() } catch (err) { => err.problem }
+m6.release()
+
+const v2 = fval1.read(r)
+fval1.write(stdout, [e1, v1, sp, e2, v2])

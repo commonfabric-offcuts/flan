@@ -616,6 +616,22 @@ export class ProblemDocs {
         forms: [{}, { callee: 'function' }]
       }],
 
+      ['MarkLimitExceeded', {
+        doc:
+          'A read of a '
+          + '[`RewindableInputStream`](../runtime/streams.md#rewindable-input-streams) '
+          + 'that would look past an active '
+          + '[`StreamMark`](../runtime/streams.md#streammark)\'s `maxBytes` '
+          + 'limit (_limit_). Live marks stay intact and rewindable.'
+      }],
+
+      ['MarkReleased', {
+        doc:
+          '`.rewind()` on a [`StreamMark`](../runtime/streams.md#streammark) '
+          + 'that has already been released or invalidated by rewinding to an '
+          + 'earlier mark.'
+      }],
+
       ['MethodNotOverridable', {
         doc:
           'A class which defines a method, or a static method (for which '
@@ -751,9 +767,9 @@ export class ProblemDocs {
           'A class statement\'s `extends` which gives a class no class may '
           + 'extend (see [subclasses](./classes.md#subclasses)): one declared '
           + '`final`, a built-in class but `Object`, or a metaclass, which '
-          + 'are final; or `Value` or `Any`, which are sealed (their '
-          + 'subclasses are the built-in ones alone), for which _sealed_ is '
-          + '`true`.',
+          + 'are final; or `Value`, `Any`, or `InputStream`, which are sealed '
+          + '(their subclasses are the built-in ones alone), for which '
+          + '_sealed_ is `true`.',
         forms: [{}, { sealed: true }]
       }],
 

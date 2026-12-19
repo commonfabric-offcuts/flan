@@ -1,0 +1,28 @@
+import { RewindableInputStream } from core:base
+import { fval1, json, string } from core:dataFormats
+
+fn readJsonOrFval1(stream :: RewindableInputStream) {
+  const m = stream.mark(maxBytes: 1024)
+
+  try {
+    return ?json.read(stream)
+  } catch (e) {
+    if ((e.problem.tag != @core.problem.NotWellFormed@1)
+        && (e.problem.tag != @core.problem.MarkLimitExceeded@1)) {
+      throw e
+    }
+
+    m.rewind()
+    return ?fval1.read(stream)
+  } finally {
+    m.release()
+  }
+}
+
+const header = string.read(stdin)
+const r      = new RewindableInputStream(stdin)
+const first  = readJsonOrFval1(r)
+const second = readJsonOrFval1(r)
+const nl     = r.readByte()
+const tail   = string.read(r)
+fval1.write(stdout, [header, first, second, nl, tail])

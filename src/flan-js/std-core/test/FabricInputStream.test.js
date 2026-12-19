@@ -162,6 +162,53 @@ describe('FabricInputStream', () => {
       .toThrow('Argument 1 of `.readBytes()` must not be negative; got `-1`.');
   });
 
+  test('`readSome()` gives what has arrived without waiting for more', () => {
+    const { source, reads } = sourceOver([1, 2, 3, 4, 5, 6, 7], 2);
+    const stream = new FabricInputStream(new FabricIota(-5n), source);
+
+    // One underlying short read returns 2 bytes even when 10 were asked for.
+    expect(bytesOf(stream._model_readSome(FabricInt.from(10))))
+      .toStrictEqual([1, 2]);
+    expect(reads).toHaveLength(1);
+
+    // Next call pulls one more short read; limit caps what is returned.
+    expect(bytesOf(stream._model_readSome(FabricInt.from(1))))
+      .toStrictEqual([3]);
+    expect(reads).toHaveLength(2);
+
+    // Already-buffered byte is returned without another underlying read.
+    expect(bytesOf(stream._model_readSome(FabricInt.from(10))))
+      .toStrictEqual([4]);
+    expect(reads).toHaveLength(2);
+
+    // Huge maxBytes behaves like unbounded for a single read.
+    expect(bytesOf(stream._model_readSome(FabricInt.from(2n ** 80n))))
+      .toStrictEqual([5, 6]);
+    expect(bytesOf(stream._model_readSome(FabricInt.from(10))))
+      .toStrictEqual([7]);
+    expect(stream._model_readSome(FabricInt.from(10))).toBeNull();
+  });
+
+  test('`readSome(0)` reads nothing and `readSome()` checks its argument and closed state', () => {
+    const { source, reads } = sourceOver([1]);
+    const stream = new FabricInputStream(new FabricIota(-5n), source);
+
+    expect(bytesOf(stream._model_readSome(FabricInt.from(0))))
+      .toStrictEqual([]);
+    expect(reads).toStrictEqual([]);
+
+    expect(() => stream._model_readSome(new FabricString('1')))
+      .toThrow('Argument 1 of `.readSome()` must be an `Int`; got a value of class `String`.');
+    expect(() => stream._model_readSome(FabricInt.from(-1)))
+      .toThrow('Argument 1 of `.readSome()` must not be negative; got `-1`.');
+
+    stream._model_close();
+    expect(() => stream._model_readSome(FabricInt.from(0)))
+      .toThrow('Cannot read from an input stream: it is closed.');
+    expect(() => stream._model_readSome(FabricInt.from(4)))
+      .toThrow('Cannot read from an input stream: it is closed.');
+  });
+
   test('`readAll()` gives the rest, then an empty `blob`', () => {
     const stream = streamOver([1, 2, 3], 1);
 

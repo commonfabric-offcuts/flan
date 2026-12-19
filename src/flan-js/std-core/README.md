@@ -31,6 +31,11 @@ bytes of the text it consumed, with each parser's `parseNext()` saying how
 much that was, and the line and column the stream has counted over the
 bytes before as the parser's `origin` read option.
 Both streams' `close()` makes later reads or writes errors.
+`FabricRewindableInputStream` (of class `RewindableInputStream`, a built-in
+subclass of `InputStream`) wraps an input stream with an outer
+`RewindableState` so programs can place `FabricStreamMark` (`StreamMark`)
+handles, rewind, and bound lookahead with `maxBytes` without adding state or
+per-read checks to plain `InputStream`.
 `FabricFileSystem` is the file system, of class `FileSystem`, a capability
 the host hands a program as `fileSystem`: its `openRead()` and `openWrite()`
 open files, through the file opener the host supplies (a tool's

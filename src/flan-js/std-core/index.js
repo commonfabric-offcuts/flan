@@ -8,6 +8,8 @@ export { FabricGuards } from '#x/FabricGuards';
 export { FabricInputStream } from '#x/FabricInputStream';
 export { FabricIntrinsics } from '#x/FabricIntrinsics';
 export { FabricOutputStream } from '#x/FabricOutputStream';
+export { FabricRewindableInputStream } from '#x/FabricRewindableInputStream';
+export { FabricStreamMark } from '#x/FabricStreamMark';
 export { FabricTerminal } from '#x/FabricTerminal';
 export { FabricTty } from '#x/FabricTty';
 export { FabricVat } from '#x/FabricVat';

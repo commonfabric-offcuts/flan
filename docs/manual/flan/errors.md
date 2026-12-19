@@ -1587,6 +1587,26 @@ argument](./functions.md#keyword-arguments) the function does not declare, when
 it has no keyword rest argument (`Function takes ...` for a function with no
 name). Located at the call.
 
+#### MarkLimitExceeded
+
+Problem: `core.problem.MarkLimitExceeded@1 { limit :: Int }`.
+
+* `Cannot read past a mark's limit of <limit> bytes.`
+
+A read of a
+[`RewindableInputStream`](../runtime/streams.md#rewindable-input-streams) that
+would look past an active [`StreamMark`](../runtime/streams.md#streammark)'s
+`maxBytes` limit (_limit_). Live marks stay intact and rewindable.
+
+#### MarkReleased
+
+Problem: `core.problem.MarkReleased@1 {}`.
+
+* `Cannot rewind to a released mark.`
+
+`.rewind()` on a [`StreamMark`](../runtime/streams.md#streammark) that has
+already been released or invalidated by rewinding to an earlier mark.
+
 #### MethodNotOverridable
 
 Problem: `core.problem.MethodNotOverridable@1 { className :: Symbol,
@@ -1758,9 +1778,9 @@ Problem: `core.problem.NotExtendable@1 { className :: Symbol, sealed? :: Boolean
 
 A class statement's `extends` which gives a class no class may extend (see
 [subclasses](./classes.md#subclasses)): one declared `final`, a built-in class
-but `Object`, or a metaclass, which are final; or `Value` or `Any`, which are
-sealed (their subclasses are the built-in ones alone), for which _sealed_ is
-`true`.
+but `Object`, or a metaclass, which are final; or `Value`, `Any`, or
+`InputStream`, which are sealed (their subclasses are the built-in ones alone),
+for which _sealed_ is `true`.
 
 #### NotHashable
 
