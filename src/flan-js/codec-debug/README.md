@@ -1,13 +1,14 @@
 @this/codec-debug
 =================
 
-The `debug` output form, a write-only stringification which never fails:
+The `debug` output form, a write-only stringification of any value:
 `DebugStringifier` writes a value in the compact or indented form, as
 plain text or as `@this/output` `Span`s. It writes with `@this/codec-fval1`'s
 `Fval1Writer`, given its own way of writing a tag and no limit on depth: where
 FVAL1 throws for a tag outside the tag syntax, this writes it as it is if it
-fits the unquoted syntax Flan reads, and quoted as a string otherwise, and it
-writes to any depth, since the form is never read back. Everything else is FVAL1's
+fits the unquoted syntax Flan reads, and quoted as a string otherwise. There is
+no limit on depth because the form is never read back, though the writer is
+recursive, so the engine's call stack bounds it. Everything else is FVAL1's
 layout, unchanged, so the two cannot drift apart and FVAL1 pays nothing for
 this form's existence. There is no prefixed variant.
 

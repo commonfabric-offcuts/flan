@@ -785,9 +785,9 @@ another program line by line, or compared textually.
 ### `debug`
 
 `--write-format=debug` writes each result in the [`debug`
-form](../formats/debug.md), which never fails: FVAL1 for every value FVAL1 can
-write, and otherwise the same layout with the tags FVAL1 cannot carry written
-anyway. It takes `indented` (the default) and `compact`, but not
+form](../formats/debug.md), which can write any value: FVAL1 for every value
+FVAL1 can write, and otherwise the same layout with the tags FVAL1 cannot carry
+written anyway. It takes `indented` (the default) and `compact`, but not
 `prefixed`. It writes with
 [`debugger.format`](../runtime/debugger.md#methods), in the program's own
 vat, so that an object of a [class a program
