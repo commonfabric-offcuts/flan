@@ -1,11 +1,11 @@
 #
 # What crosses between vats, in both directions (a vat's grant and its
 # face, and a cross-vat call's arguments and result): data as it is; an
-# `Error` or a built-in capability object made again in the receiving vat
-# (the standard streams, `stdin`, `stdout`, and `stderr`, cross as
-# themselves); a built-in every vat shares as itself; and any other object
-# as a forwarder, any other `iota` as a stand-in `iota`, each of the
-# receiving vat's own, which is the original again when it crosses back.
+# `Error` or a built-in capability object (the standard streams included)
+# made again in the receiving vat; a built-in every vat shares as itself;
+# and any other object as a forwarder, any other `iota` as a stand-in
+# `iota`, each of the receiving vat's own, which is the original again
+# when it crosses back.
 #
 # `child.flan` makes a vat of a program (or of its text) and initializes
 # it, giving its face; most of the programs below declare `main` to give a
@@ -360,13 +360,14 @@ $ flan --eval "$(cat child.flan read.flan messages.flan)"
 --
 
 #
-# The standard streams cross as themselves: the one object vats share, so
-# that `stdin`'s reads, and its closing, are of the one stream (for now: the
-# sharing is meant to go). Every other built-in capability object is made
-# again in the receiving vat, bound to the same thing outside: a file's
-# stream to the same file, with a fresh number of the vat's own; and
-# `fileSystem` and `vats` as the vat's own, where it has its own, or made
-# again over the same host facility.
+# Every built-in capability object (the standard streams `stdin`, `stdout`,
+# and `stderr` included) is made again in the receiving vat, bound to the
+# same thing outside: an output stream writes to the same output in order
+# with the same terminal getters; an input stream shares its source, buffered
+# bytes, position (including line and column counts), and closed state; a
+# file's stream is bound to the same file, with a fresh number of the vat's
+# own; and `fileSystem` and `vats` are the vat's own where it has its own,
+# or made again over the same host facility.
 #
 
 streams.flan:
@@ -383,6 +384,229 @@ from the vat
   @OutputStream,
   "stdout",
   true
+]
+--
+
+streamOutput.flan:
+import { flanCode, fval1 } from core:dataFormats
+import { messageOf } from core:errors
+
+const third = flanCode.parse("""
+  fn main(grant :: Record) :: Record => {
+    out: fn () :: Object => grant[@out],
+    say: fn (text :: String) :: void { grant[@out].printStr(text) }
+  }
+  """)
+const second = flanCode.parse("""
+  fn main(grant :: Record) :: Record {
+    const out = grant[@out]
+    const err = grant[@err]
+    const kid = grant[@vats].make(grant[@third]).init({ :out })
+    return {
+      closeErr: fn () :: void { err.close() },
+      facts: fn () :: Array => [
+        out.isTerminal,
+        out.columns ?? @none,
+        err.isTerminal,
+        err.columns ?? @none
+      ],
+      kidOut: fn () :: Object => kid[@out](),
+      say: fn (text :: String) :: void { out.printStr(text) },
+      sayKid: fn (text :: String) :: void { kid[@say](text) }
+    }
+  }
+  """)
+const face = vats.make(second).init({
+  :vats, :third, out: stdout, err: stderr
+})
+
+stdout.printStr("1:")
+face[@say]("2:")
+face[@sayKid]("3:")
+stdout.printStr("4\n")
+face[@closeErr]()
+
+const errResult = try {
+  stderr.printStr("late")
+} catch (e) {
+  => messageOf(e)
+}
+const ownFacts = [
+  stdout.isTerminal,
+  stdout.columns ?? @none,
+  stderr.isTerminal,
+  stderr.columns ?? @none
+]
+fval1.write(stdout, [
+  face[@facts]() == ownFacts,
+  face[@kidOut]() == stdout,
+  errResult
+])
+--
+
+$ flan streamOutput.flan
+1:2:3:4
+[
+  true,
+  true,
+  "Cannot write to `stderr`: it is closed."
+]
+--
+
+stdinInterleave.txt:
+1+2
+[3] "é"
+  ]
+--
+
+stdinInterleave.flan:
+import { flanCode, fval1 } from core:dataFormats
+
+const kid = flanCode.parse("""
+  import { fval1 } from core:dataFormats
+  import { messageOf } from core:errors
+  fn main(grant :: Record) :: Record {
+    const s = grant[@stdin]
+    return {
+      byte: fn () :: Int => s.readByte(),
+      val: fn () => fval1.read(s),
+      valErr: fn () :: String => try {
+        => fval1.read(s)
+      } catch (e) {
+        => messageOf(e)
+      }
+    }
+  }
+  """)
+const face = vats.make(kid).init({ :stdin })
+const v1 = fval1.read(stdin)
+const plus = face[@byte]()
+const v2 = fval1.read(stdin)
+const v3 = face[@val]()
+const v4 = fval1.read(stdin)
+const err = face[@valErr]()
+fval1.write(stdout, [v1, plus, v2, v3, v4, err])
+--
+
+$ flan stdinInterleave.flan < stdinInterleave.txt
+[
+  1,
+  43,
+  2,
+  [
+    3
+  ],
+  "é",
+  "stdin:3:3: Unmatched `]`."
+]
+--
+
+stdinThirdVat.txt:
+10 20 30
+rest
+--
+
+stdinThirdVat.flan:
+import { flanCode, fval1 } from core:dataFormats
+
+const third = flanCode.parse("""
+  import { fval1 } from core:dataFormats
+  fn main(grant :: Record) :: Record {
+    const s = grant[@stdin]
+    return {
+      all: fn () :: Blob => s.readAll(),
+      stream: fn () :: Object => s,
+      val: fn () => fval1.read(s)
+    }
+  }
+  """)
+const second = flanCode.parse("""
+  import { fval1 } from core:dataFormats
+  fn main(grant :: Record) :: Record {
+    const s = grant[@stdin]
+    const kid = grant[@vats].make(grant[@third]).init({ stdin: s })
+    return {
+      byte: fn () :: Int => s.readByte(),
+      kidAll: fn () :: Blob => kid[@all](),
+      kidStream: fn () :: Object => kid[@stream](),
+      kidVal: fn () => kid[@val](),
+      val: fn () => fval1.read(s)
+    }
+  }
+  """)
+const face = vats.make(second).init({ :vats, :third, :stdin })
+const a = fval1.read(stdin)
+const b = face[@val]()
+const c = face[@kidVal]()
+const nl = face[@byte]()
+const tail = face[@kidAll]()
+fval1.write(stdout, [a, b, c, nl, tail, face[@kidStream]() == stdin])
+--
+
+$ flan stdinThirdVat.flan < stdinThirdVat.txt
+[
+  10,
+  20,
+  30,
+  10,
+  #0x[72657374 0a],
+  true
+]
+--
+
+stdinClose.txt:
+1 2
+--
+
+stdinCloseChild.flan:
+import { flanCode, fval1 } from core:dataFormats
+import { messageOf } from core:errors
+
+const kid = flanCode.parse("""
+  fn main(grant :: Record) :: Function => fn () :: void {
+    grant[@stdin].close()
+  }
+  """)
+const closeInKid = vats.make(kid).init({ :stdin })
+const first = fval1.read(stdin)
+closeInKid()
+const after = try {
+  => fval1.read(stdin)
+} catch (e) {
+  => messageOf(e)
+}
+fval1.write(stdout, [first, after])
+--
+
+$ flan stdinCloseChild.flan < stdinClose.txt
+[
+  1,
+  "Cannot read from `stdin`: it is closed."
+]
+--
+
+stdinCloseParent.flan:
+import { flanCode, fval1 } from core:dataFormats
+
+const kid = flanCode.parse("""
+  import { fval1 } from core:dataFormats
+  import { messageOf } from core:errors
+  fn main(grant :: Record) :: Function => fn () => try {
+    => fval1.read(grant[@stdin])
+  } catch (e) {
+    => messageOf(e)
+  }
+  """)
+const readInKid = vats.make(kid).init({ :stdin })
+const first = readInKid()
+stdin.close()
+fval1.write(stdout, [first, readInKid()])
+--
+
+$ flan stdinCloseParent.flan < stdinClose.txt
+[
+  1,
+  "Cannot read from `stdin`: it is closed."
 ]
 --
 

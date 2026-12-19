@@ -135,7 +135,14 @@ export class CaseUpdater {
 
     let stderrLines = [];
 
-    if (observed.stderr.length !== 0) {
+    if (command.stderrReference !== null) {
+      const name = command.stderrReference;
+
+      if (!bytesEqual(observed.stderr, file.fileNamed(name).bytes)) {
+        return kept(`stderr differs from \`${name}\``);
+      }
+      stderrLines = ['stderr:', `-- < ${name}`];
+    } else if (observed.stderr.length !== 0) {
       try {
         stderrLines = ['stderr:', ...CaseUpdater.blockLines(observed.stderr)];
       } catch (e) {

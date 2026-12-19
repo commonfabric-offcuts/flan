@@ -74,20 +74,22 @@ name wherever they sit.
 
 Within a group, the cases are separated into directories named for the general
 area being tested, each <code><i>area</i>/<i>area</i>-<i>what</i>.txt</code>;
-the area is a lowerCamel identifier, its directory holds no other area, and the
-file name repeats it. Every such file is a case file in the one format below,
-and every file begins with a header comment stating what it demonstrates. _what_
-names that too. Five names recur: `round-trips` (canonical text is stable in
-both output forms), `conversions` (non-canonical input and the canonical output
-it produces), `rejects` (texts that are syntax errors: each command reading one
-expects the error on stderr and a nonzero exit status), `refusals` (values that
-read fine and that are an error to write, with the error on stderr and a
-nonzero exit status), and `methods` (methods evaluated against values of the
-area, successes and runtime errors together, one file
-per value). Where an area tests something else, the name states what:
-`comments-parsing`, `method-calls`, `series-reading`, `tty-fvj1`, and so on.
-The generated areas under `labs/` are the exception: their files are numbered
-in fixture order, and each file's header names the fixture entry it came from.
+the area is a lowerCamel identifier (an ASCII lowercase letter, and then ASCII
+letters and digits), its directory holds no other area, and the file name
+repeats it. _what_ is one or more ASCII letters, digits, and `-`s. Every such
+file is a case file in the one format below, and every file begins with a header
+comment stating what it demonstrates. _what_ names that too. Five names recur:
+`round-trips` (canonical text is stable in both output forms), `conversions`
+(non-canonical input and the canonical output it produces), `rejects` (texts
+that are syntax errors: each command reading one expects the error on stderr and
+a nonzero exit status), `refusals` (values that read fine and that are an error
+to write, with the error on stderr and a nonzero exit status), and `methods`
+(methods evaluated against values of the area, successes and runtime errors
+together, one file per value). Where an area tests something else, the name
+states what: `comments-parsing`, `method-calls`, `series-reading`, `tty-fvj1`,
+and so on. The generated areas under `labs/` are the exception: their files are
+numbered in fixture order, and each file's header names the fixture entry it
+came from.
 
 The files which a case's commands read are given in the case file itself, or
 are in its _case directory_, which is beside the case file and is named as it
@@ -114,6 +116,11 @@ before running a case, with a message naming the file:
 ```
 fval1/types/array/notes.txt: Not a case file path: expected <area>/<area>-<what>.txt, or <area>/<area>-<what>/<name> for a file of that case, with <area> a lowerCamel directory holding no other area.
 ```
+
+Two things are passed over, since a person at work leaves them without meaning
+to: a file named `.DS_Store`, in any directory, which the macOS Finder makes;
+and an empty directory, which Git does not record. Anything which is neither a
+directory nor a regular file, such as a symbolic link, is an error.
 
 ## Case files
 
@@ -158,9 +165,18 @@ A file section names a file which the commands may read, and gives its
 content: the lines between the header and the terminator, each followed by a
 newline. A terminator of `-- no-newline` instead leaves the last line without
 one, for a file which does not end with a newline. The content is exactly
-those bytes, as UTF-8. A name holds no whitespace and no `:`, does not begin
-with `#` or `$`, and may not be `stderr`. A name may be given only once in a
-case.
+those bytes, as UTF-8.
+
+A name is of ASCII letters and digits, `.`, `_`, and `-`, begins with a letter
+or a digit, and may not be `stderr`. No two files of a case may have the same
+name, or names which differ only by case, since some file systems take those for
+the same name.
+
+A terminator is a line which is exactly `--`, `-- no-newline`, or
+<code>-- &lt; <i>name</i></code>, with those single spaces and nothing after.
+Any other line in a block is content, whatever it begins with: `---`, `-- x`,
+and `--` with a space after it are all content. The last form of terminator is
+for expected output (below), and is an error in a file section.
 
 The suffix of a file's name states what the file holds, whether it is a file
 section or is in the case directory:
@@ -203,8 +219,8 @@ not is an error, as a malformed case file is:
 * The directory has no subdirectory, and no `README.md`: there is nothing in it
   but files of the case.
 * Each file's name is one that a file section may have, and ends with one of the
-  suffixes above.
-* No file's name is also the name of a file section of the case file.
+  suffixes above. It may not be the name of a file section of the case file too,
+  or differ from one only by case.
 * Each file is valid UTF-8. Bytes which are not are given by a `values` section.
 * Each file's text is one which an editor leaves as it is when it saves the
   file, and which it shows in full. So a text is given by a file section instead
@@ -249,7 +265,8 @@ $ <command line>
 ```
 
 A command section gives a shell command line, which the harness runs as
-described below, and what it must produce. The expected output is the lines
+described below, and what it must produce. A case file with no command is an
+error. The expected output is the lines
 between the `$` line and the terminator, each followed by a newline, to be
 compared bytewise with the command's stdout; `-- no-newline` leaves the last
 line without one, and an empty block (the terminator right after the `$`
@@ -298,7 +315,10 @@ stderr:
 which states what the command must write on stderr, with the same
 terminators and the same bytewise comparison; without it, stderr must be
 empty. Last may come a line <code>exit <i>status</i></code>, the exit status the
-command must end with; without it, the status must be 0.
+command must end with, as a decimal integer with no leading zero; without it,
+the status must be 0. Each of these follows the one before it directly, in that
+order, with no blank line or comment between them. Outside a block, a `stderr:`
+line or an `exit` line anywhere else is an error.
 
 Here is a case file exercising every form. (It has no case directory. If
 `indented.fval` were a file in one, the case file would have no section for it,
@@ -437,11 +457,12 @@ and nothing else in the file is touched. An update never writes a file in a case
 directory. Two expectations are not rewritten: one taken from one of the case's
 files (<code>-- &lt; <i>name</i></code>) stays as the reference when the output
 still matches that file, and is kept as written and reported when it does not,
-since a reference states intent; and one that cannot be written in this format (output that is not UTF-8 text, or a line that would
-read as a terminator) is kept and reported. So is the expectation of a command
-which did not exit normally. An update which keeps any expectation exits with
-status 1, as a run with a failing case does, so that an update which exits 0
-and changes nothing is a run in which every case passed. A `| quote` command's expectation is
+since a reference states intent; and one that cannot be written in this format
+(output that is not UTF-8 text, or a line that would read as a terminator) is
+kept and reported. So is the expectation of a command which did not exit
+normally. An update which keeps any expectation exits with status 1, as a run
+with a failing case does, so that an update which exits 0 and changes nothing
+is a run in which every case passed. A `| quote` command's expectation is
 written from the string the command printed: as a single-line string if the
 string has no newline and fits in 80 columns, and otherwise as a multi-line
 string with its closing run unindented, one line of the string per line,

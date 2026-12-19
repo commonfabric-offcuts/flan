@@ -696,7 +696,7 @@ changes no existing number or case:
 A built-in capability object made again in another vat, as values cross
 between vats (`VatSides`, in `@this/flan-exec`), keeps its fixed number
 there if that vat has no other object with it, and takes that vat's next
-number otherwise; the standard streams cross as themselves.
+number otherwise.
 Each vat's side of crossing (`VatSide`) is found by its `IotaFactory`, and
 holds what stands in it for each object and `iota` of another vat which has
 crossed into it, so that `==` holds across crossings. It also holds, for
@@ -1415,16 +1415,21 @@ the errors the manual specifies, to the character, for those who want them.
   decoder reports for one are counted from each decoded chunk with native
   string searches. The decoding is not fused into the character stream: the
   host decoder is far faster than a scanner written in JavaScript could be.
-* **Input streams.** `FabricInputStream` shares one byte buffer across byte
-  reads and format reads so any kind of read can follow any other. While a
-  format's parser pulls chunks of decoded text, the stream releases each chunk
-  of raw bytes whose text lies before the parser's `rewindFloor` (and every
-  decoded chunk for `readWhole()`), tallying its lines and columns from the
-  already-decoded text (`ByteTally#addText()`, which delegates to `@this/util`'s
-  `LineTally`) rather than walking the raw bytes again. The stream's byte buffer
-  so stays bounded in proportion to a chunk plus the longest pinned token during
-  a large value, long lines without line breaks do not pay a per-byte column
-  scan, and how much of the input a failed value read took is unspecified.
+* **Input streams.** `FabricInputStream` holds its mutable state (its
+  `ByteSource`, byte buffer, byte position, line and column tally,
+  string-split flags, active parser series, and closed state) in
+  `InputStreamState`, shared across streams remade in other vats via
+  `FabricInputStream#remake()`, and shares that one byte buffer across byte
+  reads and format reads so any kind of read can follow any other across vats.
+  While a format's parser pulls chunks of decoded text, the stream releases
+  each chunk of raw bytes whose text lies before the parser's `rewindFloor`
+  (and every decoded chunk for `readWhole()`), tallying its lines and columns
+  from the already-decoded text (`ByteTally#addText()`, which delegates to
+  `@this/util`'s `LineTally`) rather than walking the raw bytes again. The
+  stream's byte buffer so stays bounded in proportion to a chunk plus the
+  longest pinned token during a large value, long lines without line breaks do
+  not pay a per-byte column scan, and how much of the input a failed value read
+  took is unspecified.
 
 The remaining costs in reading are mostly the allocation of a token per
 token and of the values themselves (each value frozen, per the coding

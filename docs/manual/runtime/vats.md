@@ -231,23 +231,20 @@ stands for it there is the receiving vat's own:
   and which may be the `cause` of a new one.
 * **A built-in capability object** is made again in the receiving vat:
   an object of the same class, bound to the same thing outside the vats.
-  A stream a file system opened is another stream of the same file, a
-  `fileSystem` or `vats` the vat's own where it has one (else another,
-  over the same host facility), and a terminal object another reaching the
-  same terminal, and a `debugger`'s `format` the `format` of its
-  `debugger` made again. An input stream made again reads from the same
-  source as the original, each
-  with a buffer of its own, so which bytes each one's reads get is not
-  specified. That sharing is for now, and meant to go: once cross-vat calls
-  are messages, a stream made again is to read through the vat holding the
-  original. A stream made again is closed with its original: closing
-  either one (or ending the vat which opened the file) closes both, and a
-  later read or write through the other is the error of a closed stream.
-* **The standard streams**, `stdin`, `stdout`, and `stderr`, cross as
-  themselves: the one sharing of an object between vats, also for now, and
-  meant to go in the same way. So `stdin`'s reads in either vat take from
-  the one stream (and its closing closes it for both), and the stream is
-  the same object, `==` in both.
+  A stream (the standard streams `stdin`, `stdout`, and `stderr` included, as
+  well as one a file system opened) is another stream of the same underlying
+  input or output; a `fileSystem` or `vats` is the vat's own where it has one
+  (else another, over the same host facility); a terminal object is another
+  reaching the same terminal; and a `debugger`'s `format` is the `format` of
+  its `debugger` made again. An output stream made again writes through the
+  same output in order with the original, with the same `.isTerminal` and
+  `.columns` getters. An input stream made again shares its source, its
+  buffered bytes, and its position (including line and column counting) with
+  the original, so reads interleaved across vats take from the one stream in
+  order. Either kind of stream made again is closed with its original: closing
+  either one (or the evaluating context closing it, or ending the vat which
+  opened the file) closes both, and a later read or write through the other is
+  the error of a closed stream.
 * **A built-in every vat shares** (a built-in class, a function of `core:tty`,
   `core:errors`, or `core:guards`) crosses as itself: it is the same in every
   vat already. The intrinsics object is not one: each vat has its own, whose

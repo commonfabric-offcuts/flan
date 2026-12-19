@@ -1135,6 +1135,41 @@ them in-process, without going through its CLI: the in-process run
 recognizes the one shape of command line `conformance/README.md` documents
 for it, runs it through the library's `Fvi.run()`, and skips any other.
 
+### Tidying the cases' files
+
+<pre>
+scripts/dev-tidy-conformance [--check] [--only=<i>text</i>]
+</pre>
+
+Puts each case's files where the suite's placement rule has them, in the case
+directory beside the case file or inline in it; `conformance/README.md` ("Where
+a case's files go") states the rule. So a new case can be written with all its
+files inline, and then tidied. Where the rule leaves a choice, in a case whose
+files are each a single line, the script keeps them inline, and moves them there
+from a case directory. It leaves the generated cases under `conformance/labs/`
+alone. A second run changes nothing.
+
+A file that moves keeps its name and its exact bytes. In the case file, only
+the moved sections and the blank lines next to them change: comments stay where
+they are, so check that one which introduced a moved file still reads well. A
+file which moves inline goes after the header comment, or at the top of a case
+file which has none.
+
+Before it writes anything, the script parses each case as it would become, and
+checks that its files, commands, and expectations are the same, and that the
+case file keeps every other line. If any case has a problem, the script reports
+it, changes nothing, and exits nonzero. Besides a malformed case or a misplaced
+file (under `conformance/labs/` too), a problem is a section that must move when
+its name is not one that a file in a case directory may have, or when a file
+there has that name already and is not the same. If a file cannot be written,
+the script stops there. Nothing is lost, and running it again finishes the work.
+
+`--check` changes nothing, and instead reports each case which the script would
+change, exiting nonzero if there is one. <code>--only=<i>text</i></code>
+restricts the run to cases whose case file's path, or case directory's (with a
+`/` at the end), contains the text; it is an error if there is none. Review a
+run with `git diff`.
+
 ### Syncing the labs fixtures
 
 <pre>
@@ -1563,14 +1598,14 @@ build to compare against, and `--tree` the build under test, by default
 The corpus has three sources, and an item with the same format and text as
 one before it counts once:
 
-* The conformance suite's values: every file section of every case file that
-  holds values. A section named `.fval`, `.fvj1`, `.json`, or `.jsonc` is
-  read in that format; any other section (a `values` section, decoded as the
-  harness decodes it, or a `.txt` or `.flan` one) is read in each format a
-  command of its case file reads it in, on stdin or by `--read-from`, with its
-  `--read-format`. The suite is this tree's `conformance/`, or the one
-  `--corpus-from` names (`none` for none): after a syntax change, the suite of
-  the tree before the change holds what the baseline reads. A case file that
+* The conformance suite's values: every file of every case that holds values.
+  One named `.fval`, `.fvj1`, `.json`, or `.jsonc` is read in that format; any
+  other (a `values` section, decoded as the harness decodes it, or a `.txt` or
+  `.flan` file) is read in each format a command of its case reads it in, on
+  stdin or by `--read-from`, with its `--read-format`. The suite is this tree's
+  `conformance/`, or the one `--corpus-from` names (`none` for none): after a
+  syntax change, the suite of the tree before the change holds what the
+  baseline reads. A case file that
   does not parse, and a `values` section that this tree's library does not
   decode, are left out, with a note.
 * The files under <code>--corpus=<i>dir</i></code>, each read in the format its

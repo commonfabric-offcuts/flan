@@ -323,3 +323,71 @@ describe('FabricOutputStream terminal facts', () => {
       .toBe(true);
   });
 });
+
+describe('FabricOutputStream#remake() shared state', () => {
+  test('writes in order, shares terminal facts, and closes together', () => {
+    const events = [];
+    let   closes = 0;
+    let   width  = 80;
+    const sink   = {
+      printStr:   (text) => events.push(['str', text]),
+      printValue: (value) => events.push(['val', value]),
+      writeBytes: (bytes) => events.push(['bytes', [...bytes]]),
+      close:      () => { closes++; },
+      get isTerminal() { return true; },
+      get columns() { return width; }
+    };
+    const first  = new FabricOutputStream(new FabricIota(-2n, 'stdout'), sink);
+    const second = first.remake(new FabricIota(0n, 'stdout'));
+    const third  = second.remake(new FabricIota(1n, 'stdout'));
+
+    expect(second).not.toBe(first);
+    expect(first.equals(second)).toBe(false);
+    expect(Object.isFrozen(second)).toBe(true);
+    expect(second.sink).toBe(sink);
+    expect(third.sink).toBe(sink);
+
+    first._model_printStr(new FabricString('a'));
+    second._model_writeBytes(new FabricBlob(Uint8Array.of(0x62)));
+    third.writeValue(new FabricInt(3n), PrintFormat.DEFAULT);
+    first._model_printStr(new FabricString('d'));
+
+    expect(events).toStrictEqual([
+      ['str', 'a'], ['bytes', [0x62]], ['val', new FabricInt(3n)], ['str', 'd']
+    ]);
+
+    expect(second['_model_get isTerminal']()).toBe(FabricBoolean.TRUE);
+    expect(second['_model_get columns']()?.equals(FabricInt.from(80)))
+      .toBe(true);
+    width = 120;
+    expect(third['_model_get columns']()?.equals(FabricInt.from(120)))
+      .toBe(true);
+
+    second.close();
+    expect([first.closed, second.closed, third.closed, closes])
+      .toStrictEqual([true, true, true, 1]);
+    first.close();
+    third.close();
+    expect(closes).toBe(1);
+    expect(() => first._model_printStr(new FabricString('late')))
+      .toThrow('Cannot write to `stdout`: it is closed.');
+    expect(third['_model_get isTerminal']()).toBe(FabricBoolean.TRUE);
+    expect(third['_model_get columns']()?.equals(FabricInt.from(120)))
+      .toBe(true);
+  });
+
+  test('closes both sides when the host marks the sink closed', () => {
+    let   closes = 0;
+    const sink   = { ...QUIET_SINK, closed: false, close: () => { closes++; } };
+    const first  = new FabricOutputStream(new FabricIota(-2n, 'stdout'), sink);
+    const second = first.remake(new FabricIota(0n, 'stdout'));
+
+    sink.closed = true;
+    expect([first.closed, second.closed]).toStrictEqual([true, true]);
+    expect(() => second._model_printStr(new FabricString('late')))
+      .toThrow('Cannot write to `stdout`: it is closed.');
+    first.close();
+    second.close();
+    expect(closes).toBe(0);
+  });
+});

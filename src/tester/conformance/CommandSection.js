@@ -32,6 +32,12 @@ export class CommandSection {
   #stdoutReference;
 
   /**
+   * @type {?string} The name of the case's file the expected stderr was
+   * taken from, or `null` if it was written out in the case, or not given.
+   */
+  #stderrReference;
+
+  /**
    * @type {{ start: number, end: number }} The expectation's place in the
    * file: the 0-based indices of its first line (the line after the `$`
    * line) and of the line after its last (the `exit` line, the last
@@ -50,16 +56,20 @@ export class CommandSection {
    * @param {number} status The expected exit status.
    * @param {?string} stdoutReference The case's file the expected stdout
    *   was taken from, or `null` if it was written out.
+   * @param {?string} stderrReference The case's file the expected stderr
+   *   was taken from, or `null` if it was written out or not given.
    * @param {{ start: number, end: number }} span The expectation's place in
    *   the file, as 0-based line indices, end exclusive.
    */
-  constructor(line, text, stdout, stderr, status, stdoutReference, span) {
+  constructor(line, text, stdout, stderr, status,
+      stdoutReference, stderrReference, span) {
     this.#line            = line;
     this.#text            = text;
     this.#stdout          = stdout;
     this.#stderr          = stderr;
     this.#status          = status;
     this.#stdoutReference = stdoutReference;
+    this.#stderrReference = stderrReference;
     this.#span            = Object.freeze({ ...span });
     Object.freeze(this);
   }
@@ -88,6 +98,14 @@ export class CommandSection {
    */
   get stderr() {
     return this.#stderr ?? new Uint8Array(0);
+  }
+
+  /**
+   * @returns {?string} The name of the case's file the expected stderr was
+   * taken from, or `null` if it was written out in the case, or not given.
+   */
+  get stderrReference() {
+    return this.#stderrReference;
   }
 
   /** @returns {Uint8Array} The expected stdout. */

@@ -13,6 +13,13 @@
   // A conformance case may be about how its JSON is laid out, which formatting
   // would change without failing the case.
   "languages": {
+    // A section of a case file may be about its whitespace, which Zed would
+    // otherwise change when it saves the file.
+    "Flan Case File": {
+      "ensure_final_newline_on_save": false,
+      "format_on_save": "off",
+      "remove_trailing_whitespace_on_save": false
+    },
     "JSON": { "format_on_save": "off" },
     "JSONC": { "format_on_save": "off" }
   }

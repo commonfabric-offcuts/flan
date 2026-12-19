@@ -26,7 +26,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     (`ValuesDecoder.js` makes one over the library). It also takes the files of
     the case directory, and `parseAll()` and `parseEach()` group a whole suite's
     files into cases. A parsed case holds its files, of both kinds, as
-    `FileSection`s, and its commands as `CommandSection`s.
+    `NamedFile`s, and its commands as `CommandSection`s.
   * `CommandLine.js`: the partial command recognizer for the in-process run,
     reading the one shape of command line that `conformance/README.md`
     documents for it.
@@ -37,10 +37,16 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `CaseUpdater.js`: rewrites a case file's expectations from the outcomes
     `run-cli.js --update` observes. `Inexpressible.js` is the error it throws
     and catches for an outcome that cannot be written as an expectation.
+  * `tidy-cases.js`: moves files between the case files and their case
+    directories, by the placement rule in `conformance/README.md`.
+    `scripts/dev-tidy-conformance` wraps it. `CaseTidier.js` plans the moves,
+    with no file access, and checks that a case stays equivalent; a
+    `TidyPlan.js` instance is its plan for one case; and `TidyWriter.js`
+    carries one out on disk.
   * `loadFiles.js`: reads every file under the conformance directory from
     disk (Node), for `CaseFile.parseAll()` to tell the case files, and the files
-    of their case directories, from the others. It reports a file which is not
-    valid UTF-8 by giving `null` as its text.
+    of their case directories, from the others. One which is not a regular file
+    of valid UTF-8 has `null` as its text, which the parser reports.
   * `list-case-files.js`: lists the paths of the case files, for a tool that
     is not in JavaScript (the editor tooling's checks).
   * `SyntaxInputs.js`: finds the cases' files that hold text in one syntax
@@ -243,7 +249,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   and against an altered copy.
 * `test/`: this tooling's own unit tests (for `CaseFile`, `CommandLine`,
   `MarkdownDoc`, `CommandExampleBlock`, and others), run the same way as a
-  product tree's.
+  product tree's. Those in `test/node/` are of tooling which uses Node's own
+  modules (`loadFiles`), and run only under Node.
 * `unit/`: helpers that the unit tests of several product packages share,
   such as `chunkySource.js`, which delivers a text in small chunks to a
   reader, and `spanText.js`, which rewrites a runtime error's message to name

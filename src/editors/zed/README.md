@@ -92,6 +92,10 @@ is not one. What tells the two apart is that a case directory's name has a `-`
 in it and an area's has none, and Zed's patterns cannot say that: a `*` in one
 matches across `/`, and none can exclude a path that another matches.
 
+The settings file also keeps Zed from changing a case file's whitespace when it
+saves the file (by default, Zed removes whitespace at the end of a line, and
+ends the file with a newline), since a section may be about its whitespace.
+
 ### JSON and FVJ1
 
 The same settings file also maps `.fvj1` files to Zed's JSON, which highlights
