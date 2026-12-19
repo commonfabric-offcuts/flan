@@ -415,7 +415,8 @@ describe('NodeRepl (real PTY end-to-end)', () => {
       expect(res.status).toBe(0);
       expect(res.ttyRestored).toBe(true);
       expect(res.output).toContain('42\r\n');
-      expect(res.output).toContain('Interrupted.\r\n');
+      expect(res.output).toContain(
+        'Interrupted.\r\nNote: Checkpoint restored from before this entry.\r\n');
       // `a` was rolled back to 7 on Ctrl-C, so `a + 1` is 8.
       expect(res.output).toContain('8\r\n');
       expect(res.output).toContain('3\r\n');
@@ -471,6 +472,7 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     expect(printRes.status).toBe(0);
     expect(printRes.ttyRestored).toBe(true);
     expect(printRes.output).toContain('Interrupted while printing.');
+    expect(printRes.output).not.toContain('Checkpoint restored');
     expect(printRes.output).toContain('[\r\n  262144,\r\n  262144\r\n]');
 
     const followUpRes = runFlanPty(['--tty=none'], [

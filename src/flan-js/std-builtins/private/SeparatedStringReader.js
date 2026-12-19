@@ -225,7 +225,8 @@ export class SeparatedStringReader {
         try {
           text = StreamProtocol.decodeSingle(slice);
         } catch (e) {
-          if (!(e instanceof TypeError) && !(e instanceof FlanSyntaxError)) {
+          if (!(e instanceof FlanSyntaxError)
+              && ((/** @type {*} */ (e))?.name !== 'TypeError')) {
             throw e;
           }
 

@@ -32,8 +32,8 @@ export class TerminatedStringReader {
    *   rather than null (`0x00`).
    * @param {?(() => void)} [onMidItem] Optional hook invoked just before a
    *   multi-chunk fast-path read consumes prefix bytes mid-line.
-   * @param {?TerminatedPending} [pending] Optional interruption-recovery tracker
-   *   for the public path.
+   * @param {?TerminatedPending} [pending] Optional interruption-recovery
+   *   tracker for the public path.
    * @returns {?string} The string, or `null` (`void`) at EOF.
    */
   static read(stream, newline, onMidItem = null, pending = null) {
@@ -51,7 +51,8 @@ export class TerminatedStringReader {
    *
    * @param {FabricRewindableInputStream|FabricForwarder} stream The stream.
    * @param {boolean} newline Whether breaks are newlines rather than null.
-   * @param {?TerminatedPending} [pending] Optional interruption-recovery tracker.
+   * @param {?TerminatedPending} [pending] Optional interruption-recovery
+   *   tracker.
    * @returns {?string} The string, or `null` (`void`) at EOF.
    */
   static readPublic(stream, newline, pending = null) {
@@ -234,7 +235,8 @@ export class TerminatedStringReader {
         try {
           text = StreamProtocol.decodeSingle(slice);
         } catch (e) {
-          if (!(e instanceof TypeError) && !(e instanceof FlanSyntaxError)) {
+          if (!(e instanceof FlanSyntaxError)
+              && ((/** @type {*} */ (e))?.name !== 'TypeError')) {
             throw e;
           }
 

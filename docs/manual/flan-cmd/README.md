@@ -221,9 +221,11 @@ flan 0.2.0 (Opt-Enter for a new line, Ctrl-D to exit)
   `Enter`.
 * `Ctrl-C`: at the prompt, clears the current entry, or exits with status 0
   when pressed twice on an empty line; while an entry is running, interrupts
-  evaluation, prints `Interrupted.`, and returns to the prompt; while a result
-  is being printed, stops printing, prints `Interrupted while printing.`, and
-  keeps the completed entry's bindings and `_`.
+  evaluation, restores the pre-entry checkpoint, prints `Interrupted.` and
+  `Note: Checkpoint restored from before this entry.`, and returns to the
+  prompt; while a result is being printed, stops printing, prints
+  `Interrupted while printing.`, and keeps the completed entry's bindings and
+  `_` (without restoring a checkpoint).
 * `Ctrl-D`: on an empty line, exits the session with status 0.
 * `/help` and `/exit`: an entry whose whole trimmed text is a single line of
   `/` followed by a command name (letters, digits, and `-`, starting with a
@@ -264,17 +266,26 @@ and imports are not committed.
 
 Before each entry runs, the session takes a checkpoint. On a vat-ending crash
 (a limit error that bypasses `try`, or an engine failure such as stack
-overflow) or a `Ctrl-C` interrupt, the session rolls back to that checkpoint
-rather than abandoning the vat: every mutated `let` variable (top-level,
-captured, guarded, instance, and static) is restored to its pre-entry value,
-files opened and child vats created by the entry are closed and ended (earlier
-ones stay open), and the entry's new declarations and imports are discarded.
-On a vat-ending crash, `flan` prints `flan: Restored session to checkpoint.`.
-What cannot be undone stays as the entry left it: output already written to
-streams or files, input already read from streams, changes to files' contents,
-and state changes inside child vats created by earlier entries. If a crash or
-interrupt hits partway through an internal buffer or mark mutation on an input
-stream, that stream closes itself rather than continuing inconsistent.
+overflow) or a `Ctrl-C` interrupt during evaluation, the session rolls back to
+that checkpoint rather than abandoning the vat, and writes
+`Note: Checkpoint restored from before this entry.` to `stderr`: every mutated
+`let` variable (top-level, captured, guarded, instance, and static) is restored
+to its pre-entry value, files opened and child vats created by the entry are
+closed and ended (earlier ones stay open), and the entry's new declarations and
+imports are discarded. Neither an ordinary runtime error nor `Ctrl-C` while
+printing a completed result (`Interrupted while printing.`) restores a
+checkpoint or prints that note. What cannot be undone stays as the entry left
+it: output already written to streams or files, input already read from
+streams, changes to files' contents, state changes inside child vats created by
+earlier entries, stream positions, and marks placed or released on earlier
+streams (marks placed on an earlier stream during an interrupted entry stay
+live on that stream). If a crash or interrupt strikes partway through a stream
+or `FormatReader` operation on an earlier stream, a stream stays consistent or
+closes itself rather than continuing with a drifted location, and a
+`FormatReader` either remains as it was before the interrupted read (when
+nothing of the item was consumed yet) or closes the stream and refuses further
+reads plainly if part of a multi-chunk item was already consumed, never
+returning a partial value.
 
 Leaving the session via `Ctrl-D`, double `Ctrl-C`, or `/exit` closes open
 files, ends child vats, restores terminal modes, and exits with status 0.

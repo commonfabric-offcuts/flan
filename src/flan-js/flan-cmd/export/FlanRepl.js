@@ -310,8 +310,13 @@ export class FlanRepl {
     }
 
     if ((/** @type {*} */ (error))?.code === 'ERR_SCRIPT_EXECUTION_INTERRUPTED') {
-      this.#writeError(
-        printing ? 'Interrupted while printing.' : 'Interrupted.');
+      if (printing) {
+        this.#writeError('Interrupted while printing.');
+      } else {
+        this.#writeError('Interrupted.');
+        this.#writeError(FlanRepl.#RESTORED_NOTE);
+      }
+
       return this.#result(null);
     }
 
@@ -321,7 +326,11 @@ export class FlanRepl {
         : FlanRuntimeError.engineFailure(error).message;
 
       this.#writeError(line);
-      this.#writeError('flan: Restored session to checkpoint.');
+
+      if (!printing) {
+        this.#writeError(FlanRepl.#RESTORED_NOTE);
+      }
+
       return this.#result(null);
     }
 
@@ -421,6 +430,12 @@ export class FlanRepl {
     '  Ctrl-D          Exit the session (on an empty line)',
     ''
   ].join('\n');
+
+  /**
+   * @type {string} Note written to stderr whenever an entry's checkpoint is
+   * restored (on a vat-ending crash or `Ctrl-C` during evaluation).
+   */
+  static #RESTORED_NOTE = 'Note: Checkpoint restored from before this entry.';
 
   /**
    * @type {PrintFormat} The format printed entry values use: `debug`, indented,

@@ -44,7 +44,7 @@ export class InputStreamState {
    * are handed out: those from {@link #start} up to {@link #end}. It grows by
    * doubling, so that reading a long input costs time in proportion to it.
    */
-  #buffer = InputStreamState.#EMPTY_BUFFER;
+  #buffer;
 
   /** @type {number} Where the bytes not yet handed out start. */
   #start = 0;
@@ -69,6 +69,7 @@ export class InputStreamState {
     }
 
     this.#source = source;
+    this.#buffer = InputStreamState.#EMPTY_BUFFER;
   }
 
   //
@@ -358,7 +359,10 @@ export class InputStreamState {
     try {
       return this.#source.read(into);
     } catch (e) {
-      if (e instanceof FlanError) {
+      if ((e instanceof FlanError)
+          || (e instanceof RangeError)
+          || ((/** @type {*} */ (e))?.name === 'RangeError')
+          || ((/** @type {*} */ (e))?.code === 'ERR_SCRIPT_EXECUTION_INTERRUPTED')) {
         throw e;
       }
 

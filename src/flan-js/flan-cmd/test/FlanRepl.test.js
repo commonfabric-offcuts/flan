@@ -176,7 +176,7 @@ describe('FlanRepl', () => {
     expect(take()).toEqual({
       stdout: '',
       stderr: 'The engine failed: the stack overflowed.\n'
-        + 'flan: Restored session to checkpoint.\n'
+        + 'Note: Checkpoint restored from before this entry.\n'
     });
     // Only the crashing entry's file was closed; earlier stays open.
     expect(events).toEqual([
@@ -219,7 +219,23 @@ describe('FlanRepl', () => {
     expect(complete.wrotePartialLine).toBe(false);
     expect(take()).toEqual({ stdout: 'ok\n', stderr: '' });
 
-    const interrupted = repl.evaluate('1 + 1', {
+    // Ordinary runtime errors unwind normally without restoring a checkpoint.
+    repl.evaluate('let ordinary = 1');
+    expect(take()).toEqual({ stdout: '', stderr: '' });
+    repl.evaluate('ordinary = 2; [1][@x]');
+    const ordinaryErr = take();
+
+    expect(ordinaryErr.stdout).toBe('');
+    expect(ordinaryErr.stderr).toContain('Index must be an `Int`');
+    expect(ordinaryErr.stderr).not.toContain('Checkpoint restored');
+    repl.evaluate('ordinary');
+    expect(take()).toEqual({ stdout: '2\n', stderr: '' });
+
+    // `Ctrl-C` during evaluation prints `Interrupted.` and the restore note.
+    repl.evaluate('let counter = 5');
+    expect(take()).toEqual({ stdout: '', stderr: '' });
+
+    const interrupted = repl.evaluate('counter = 99; 1 + 1', {
       run: () => {
         const err = new Error('Script execution was interrupted by `SIGINT`');
 
@@ -229,9 +245,14 @@ describe('FlanRepl', () => {
     });
 
     expect(interrupted.exitStatus).toBeNull();
-    expect(take()).toEqual({ stdout: '', stderr: 'Interrupted.\n' });
+    expect(take()).toEqual({
+      stdout: '',
+      stderr: 'Interrupted.\nNote: Checkpoint restored from before this entry.\n'
+    });
+    repl.evaluate('counter');
+    expect(take()).toEqual({ stdout: '5\n', stderr: '' });
 
-    // Interrupting while printing keeps the completed entry's bindings and `_`.
+    // Interrupting while printing keeps bindings and `_`, with no restore note.
     let calls = 0;
     const printInterrupted = repl.evaluate('const saved = 99; saved + 1', {
       run: (fn) => {
