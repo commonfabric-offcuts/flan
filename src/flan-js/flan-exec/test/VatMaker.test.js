@@ -1,6 +1,7 @@
 import {
-  FabricArray, FabricBoolean, FabricFunction, FabricInt, FabricMessage,
-  FabricPickle, FabricRecord, FabricString, FabricSymbol, IotaFactory
+  FabricArray, FabricBlob, FabricBoolean, FabricFunction, FabricInt,
+  FabricMessage, FabricPickle, FabricRecord, FabricString, FabricSymbol,
+  IotaFactory
 } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { ImportSources, StandardImports, Vat, VatMaker } from '@this/flan-exec';
@@ -376,16 +377,14 @@ describe('VatMaker', () => {
     expect(stderrB['_model_get columns']()).toBeNull();
     expect(stdinB['_model_get isTerminal']()).toBe(FabricBoolean.TRUE);
 
-    // Interleaved reads across A, B, and C with look-ahead and line/column.
-    const fval1 = /** @type {*} */ (FabricDataFormats.forNameElseNull('fval1'));
-
-    expect(fval1._model_read(stdinA)).toStrictEqual(new FabricInt(1n));
-    expect(stdinB._model_readByte()).toStrictEqual(new FabricInt(43n));
-    expect(fval1._model_read(stdinC)).toStrictEqual(new FabricInt(2n));
-    expect(fval1._model_read(stdinB)).toStrictEqual(new FabricInt(3n));
-    expect(stdinA._model_readByte()).toStrictEqual(new FabricInt(13n));
-    expect(() => fval1._model_read(stdinC))
-      .toThrow('stdin:3:3: Unmatched `]`.');
+    // Interleaved byte reads across A, B, and C share buffered bytes/position.
+    expect(stdinA._model_readByte()).toStrictEqual(new FabricInt(49n)); // '1'
+    expect(stdinB._model_readByte()).toStrictEqual(new FabricInt(43n)); // '+'
+    expect(stdinC._model_readByte()).toStrictEqual(new FabricInt(50n)); // '2'
+    expect(stdinB._model_readBytes(new FabricInt(3n)))
+      .toStrictEqual(new FabricBlob(Utf8.encode('\n3\r')));
+    expect(stdinA._model_readSome(new FabricInt(10n)))
+      .toStrictEqual(new FabricBlob(Utf8.encode('\n  ]')));
 
     // Closing from C closes A and B too, calling underlying `close()` once.
     stdinC.close();
@@ -418,11 +417,10 @@ describe('VatMaker', () => {
     const stdinA = /** @type {FabricInputStream} */ (
       vatA.capabilityElseNull('stdin'));
     const kidC = FlanParser.parseProgram(
-      'import { fval1 } from core:dataFormats\n'
-      + 'let ?held\n'
+      'let ?held\n'
       + 'fn main() :: Record => {\n'
       + '  take: fn (s :: Object) :: void { held = s },\n'
-      + '  val: fn () => fval1.read(held) ?? @end,\n'
+      + '  bytes: fn () => held.readBytes(3) ?? @end,\n'
       + '  stream: fn () :: Object => held\n'
       + '}');
     const kidB = FlanParser.parseProgram(
@@ -437,15 +435,17 @@ describe('VatMaker', () => {
       ['stdin', stdinA], ['take', faceC.getElseNull('take')]
     ]));
 
-    const fval1 = /** @type {*} */ (FabricDataFormats.forNameElseNull('fval1'));
-
-    expect(fval1._model_read(stdinA)).toStrictEqual(new FabricInt(10n));
-    expect(call(faceC.getElseNull('val'))).toStrictEqual(new FabricInt(20n));
+    expect(stdinA._model_readBytes(new FabricInt(3n)))
+      .toStrictEqual(new FabricBlob(Utf8.encode('10 ')));
+    expect(call(faceC.getElseNull('bytes')))
+      .toStrictEqual(new FabricBlob(Utf8.encode('20 ')));
 
     // Ending B leaves C's stream sharing state with A and returning A's origin.
     vatB._model_end();
-    expect(fval1._model_read(stdinA)).toStrictEqual(new FabricInt(30n));
-    expect(call(faceC.getElseNull('val'))).toStrictEqual(new FabricSymbol('end'));
+    expect(stdinA._model_readBytes(new FabricInt(3n)))
+      .toStrictEqual(new FabricBlob(Utf8.encode('30')));
+    expect(call(faceC.getElseNull('bytes')))
+      .toStrictEqual(new FabricSymbol('end'));
     expect(call(faceC.getElseNull('stream'))).toBe(stdinA);
   });
 
@@ -484,15 +484,13 @@ describe('VatMaker', () => {
       VatSides.cross(inA, sideA, sideB));
     const outB  = /** @type {FabricOutputStream} */ (
       VatSides.cross(outA, sideA, sideB));
-    const fval1 = /** @type {*} */ (FabricDataFormats.forNameElseNull('fval1'));
-
-    expect(fval1._model_read(inA)).toStrictEqual(new FabricInt(1n));
+    expect(inA._model_readByte()).toStrictEqual(new FabricInt(49n));
     inSrc.closed   = true;
     outSink.closed = true;
 
     expect([inA.closed, inB.closed, outA.closed, outB.closed])
       .toStrictEqual([true, true, true, true]);
-    expect(problemOf(() => fval1._model_read(inB))).toBe('StreamClosed');
+    expect(problemOf(() => inB._model_readByte())).toBe('StreamClosed');
     expect(problemOf(() => outB._model_printStr(new FabricString('x'))))
       .toBe('StreamClosed');
     inB.close();

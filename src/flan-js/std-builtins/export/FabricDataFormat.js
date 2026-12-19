@@ -3,7 +3,10 @@ import {
   FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
-import { FabricInputStream, FabricOutputStream } from '@this/std-core';
+import {
+  FabricForwarder, FabricInputStream, FabricOutputStream,
+  FabricRewindableInputStream
+} from '@this/std-core';
 import { PrintFormat } from '@this/std-print';
 import { Utf8Decoder } from '@this/util';
 
@@ -121,24 +124,52 @@ export class FabricDataFormat extends FabricPickle {
   static #DEFAULT_PARSE_PATH = 'text';
 
   /**
-   * Checks that a method argument is an input stream, as a format's `read`
-   * needs.
+   * Checks that a method argument is an input stream (or a `Forwarder`), as a
+   * whole-input format `read` (`toEnd: true` or `flanCode.read`) needs.
    *
    * @param {string} method The method name, without the dot.
    * @param {number} index Which argument (1-based).
    * @param {BaseFabricValue} value The argument.
-   * @returns {FabricInputStream} The stream.
-   * @throws {FlanRuntimeError} Thrown if it is not one.
+   * @returns {FabricInputStream|FabricForwarder} The stream or forwarder.
+   * @throws {FlanRuntimeError} Thrown if it is neither.
    */
   static inputStreamArg(method, index, value) {
     BaseFabricValue.mustBeValue(value);
 
-    if (!(value instanceof FabricInputStream)) {
+    if (!(value instanceof FabricInputStream)
+        && !(value instanceof FabricForwarder)) {
       throw FabricDataFormat.#wrongClass(
         method, index, FabricInputStream.CLASS_NAME, value);
     }
 
     return value;
+  }
+
+  /**
+   * Checks that a method argument is a `RewindableInputStream` (or a
+   * `Forwarder`), as a format `read` that stops before EOF needs. A plain
+   * `InputStream` receives `StreamNotRewindable`, naming both ways out.
+   *
+   * @param {string} method The method name, without the dot.
+   * @param {number} index Which argument (1-based).
+   * @param {BaseFabricValue} value The argument.
+   * @returns {FabricRewindableInputStream|FabricForwarder} The stream or
+   *   forwarder.
+   * @throws {FlanRuntimeError} Thrown if it is a plain `InputStream` or
+   *   neither a `RewindableInputStream` nor a `Forwarder`.
+   */
+  static rewindableStreamArg(method, index, value) {
+    BaseFabricValue.mustBeValue(value);
+
+    if ((value instanceof FabricRewindableInputStream)
+        || (value instanceof FabricForwarder)) {
+      return value;
+    } else if (value instanceof FabricInputStream) {
+      throw FlanRuntimeError.streamNotRewindable();
+    }
+
+    throw FabricDataFormat.#wrongClass(
+      method, index, FabricRewindableInputStream.CLASS_NAME, value);
   }
 
   /**

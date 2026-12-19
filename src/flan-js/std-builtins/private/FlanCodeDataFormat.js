@@ -2,6 +2,7 @@ import { FabricString, FabricSymbol } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FlanParser } from '@this/flan-parse';
 
+import { StreamReaders } from '#p/StreamReaders';
 import { FabricDataFormat } from '#x/FabricDataFormat';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -99,7 +100,7 @@ export class FlanCodeDataFormat extends FabricDataFormat {
     const input = FabricDataFormat.inputStreamArg('read', 1, stream);
 
     return this._prot_inFormat(
-      () => input.readWhole(FlanCodeDataFormat.#PARSER));
+      () => StreamReaders.readWhole(input, FlanCodeDataFormat.#PARSER));
   }
 
   //

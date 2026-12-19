@@ -1,4 +1,5 @@
 import { ReadOptions } from '#p/ReadOptions';
+import { StreamReaders } from '#p/StreamReaders';
 import { FabricDataFormat } from '#x/FabricDataFormat';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -66,13 +67,20 @@ export class ValueDataFormat extends FabricDataFormat {
    *   has none left (never, with `toEnd`).
    */
   _model_read(stream, keywords = null) {
-    const input = FabricDataFormat.inputStreamArg('read', 1, stream);
-    const read  = ReadOptions.fromOptions(
+    const read = ReadOptions.fromOptions(
       FabricDataFormat.keywordsRecord(keywords), this.formatName, 'keyword');
 
-    return this._prot_inFormat(() => (read.toEnd
-      ? input.readWhole(this.#parser)
-      : input.readNext(this.#parser)));
+    if (read.toEnd) {
+      const input = FabricDataFormat.inputStreamArg('read', 1, stream);
+
+      return this._prot_inFormat(
+        () => StreamReaders.readWhole(input, this.#parser));
+    }
+
+    const input = FabricDataFormat.rewindableStreamArg('read', 1, stream);
+
+    return this._prot_inFormat(
+      () => StreamReaders.readNext(input, this.#parser));
   }
 
   /**

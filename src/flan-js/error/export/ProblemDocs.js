@@ -1014,6 +1014,17 @@ export class ProblemDocs {
         ]
       }],
 
+      ['StreamNotRewindable', {
+        doc:
+          'A [data format](../runtime/data-formats.md) `.read()` which stops '
+          + 'before the end of the input, given a plain '
+          + '[`InputStream`](../runtime/streams.md#input-streams) instead of a '
+          + '[`RewindableInputStream`](../runtime/streams.md#rewindable-input-streams). '
+          + 'Wrap the stream with `new RewindableInputStream(stream)`, or pass '
+          + '`toEnd: true` to read the whole rest of the input. Located at the '
+          + 'argument.'
+      }],
+
       ['StreamReadFailed', {
         doc:
           'A read from an [input '

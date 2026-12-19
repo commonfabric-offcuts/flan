@@ -1148,6 +1148,16 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A data format `.read()` that stops before the end of the input, given a
+   * plain `InputStream` instead of a `RewindableInputStream`.
+   *
+   * @returns {FlanRuntimeError} The error.
+   */
+  static streamNotRewindable() {
+    return FlanRuntimeError.ofProblem('StreamNotRewindable', {});
+  }
+
+  /**
    * A read of an input of a command-line tool (its input values, a program
    * file, an option file) which the input failed, as a host's input does
    * with an I/O error. The tool names the input before the message.
