@@ -1424,3 +1424,20 @@ single-component alternative (`isTag`, `isUnquotedKey`) use the scanner only
 for texts of up to ten characters, a cutoff measured on V8 alone; the
 comment on `TagSyntax`'s `#MAX_FAST_TAG_LENGTH` gives the measurement, with
 the engine's version.
+
+## Interactive session
+
+`FlanRepl` (in `@this/flan-cmd`) recognizes a session command when the whole
+entry, with surrounding whitespace trimmed, is a single line matching
+`/^\/([A-Za-z][A-Za-z0-9-]*)$/` (`/` followed by a name of ASCII letters,
+digits, and `-`, starting with a letter). Anything else is passed to Flan.
+
+This rule keeps session commands disjoint from future regular-expression
+literals and from division: a regex literal must end with a closing `/` and
+optional flags (so `/exit/` and `/exit/.test(s)` do not match, and a bare
+`/exit` can never be a complete regex), and no Flan expression begins with `/`.
+Keeping commands to a bare name preserves that separation; a future command
+taking arguments would need separate thought because forms like `/load a/b`
+are less clearly separated from regex syntax. `NodeRepl` clears `node:repl`'s
+built-in dot commands and bypasses its dot-keyword dispatch so lines starting
+with `.` always reach Flan directly.

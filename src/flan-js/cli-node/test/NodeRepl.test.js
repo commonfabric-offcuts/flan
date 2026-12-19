@@ -246,24 +246,33 @@ describe('NodeRepl (in-process)', () => {
     expect(result.entries).toEqual(['const a = 1\nconst b = 2\n=> a + b']);
   });
 
-  test('passes continuation lines starting with `.name` (even `.exit`/`.help`) to Flan', async () => {
+  test('passes `.name`, `.5`, and multi-line `/exit` entries straight to Flan, and prints `/exit` on Ctrl-C', async () => {
     const result = await driveRepl([
+      '.foo\r',
+      '.exit\r',
+      '.5\r',
       '([1, 2, 3]\x1b\r.length)\r',
       '(intrinsics\x1b\r.exit\x1b\r)\r',
-      '(obj\x1b\r.help\x1b\r)\r',
-      '.help\r',
-      '.exit\r'
+      '1 + 2\x1b\r/exit\r',
+      '\x1b[200~1 + 2\n/exit\x1b[201~\r',
+      '\x03',
+      '\x03'
     ]);
 
     expect(result.status).toBe(0);
     expect(result.entries).toEqual([
+      '.foo',
+      '.exit',
+      '.5',
       '([1, 2, 3]\n.length)',
       '(intrinsics\n.exit\n)',
-      '(obj\n.help\n)'
+      '1 + 2\n/exit',
+      '1 + 2\n/exit'
     ]);
-    expect(result.output).toContain('Opt-Enter');
-    expect(result.output).not.toContain('.editor');
-    expect(result.output).not.toContain('.load');
+    expect(result.output).not.toContain('Invalid REPL keyword');
+    expect(result.output).toContain(
+      '(To exit, press Ctrl+C again or Ctrl+D or type /exit)');
+    expect(result.output).not.toContain('type .exit');
   });
 
   test('propagates `exitStatus` from `session.evaluate()`', async () => {
@@ -305,20 +314,38 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     expect(res.output).toContain('[\r\n  1,\r\n  20\r\n]');
   });
 
-  test('handles continuation lines starting with `.name` and `.exit`, plus `.help`/`.exit`', () => {
+  test('handles slash commands, dot lines, multi-line `/exit`, history, and Ctrl-C hint', () => {
     const res = runFlanPty(['--tty=none'], [
       { send: '([1, 2, 3]\x1b\r.length)\r' },
       { send: '([1, 2, 3]\x1b\r  .length)\r' },
       { send: '(intrinsics\x1b\r.exit\x1b\r).class.name\r' },
-      { send: '.help\r' },
-      { send: '.exit\r' }
+      { send: '.exit\r' },
+      { send: '.foo\r' },
+      { send: '.5\r' },
+      { send: '  /help  \r' },
+      // Up recalls `  /help  ` from history and runs it again.
+      { send: '\x1b[A\r' },
+      { send: '/foo\r' },
+      { send: '/exit/\r' },
+      { send: '/exit/g\r' },
+      { send: '/ exit\r' },
+      { send: '1\x1b\r/exit\r' },
+      { send: '\x1b[200~1\n/exit\x1b[201~\r' },
+      // Single Ctrl-C on empty prompt shows `/exit` hint without exiting.
+      { send: '\x03' },
+      { send: '  /exit  \r' }
     ]);
 
     expect(res.status).toBe(0);
     expect(res.ttyRestored).toBe(true);
     expect(res.output).toContain('3\r\n');
     expect(res.output).toContain('@Breaker\r\n');
-    expect(res.output).toContain('Opt-Enter');
+    expect(res.output).toContain('/exit   Exit the session');
+    expect(res.output).toContain('Unknown command: `/foo`. Try `/help`.');
+    expect(res.output).toContain(
+      '(To exit, press Ctrl+C again or Ctrl+D or type /exit)');
+    expect(res.output).not.toContain('Invalid REPL keyword');
+    expect(res.output).not.toContain('type .exit');
   });
 
   test('handles non-BMP characters typed, edited, and pasted, and very long lines', () => {

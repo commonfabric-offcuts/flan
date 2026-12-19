@@ -163,8 +163,16 @@ export class FlanRepl {
 
     this.#wrotePartialLine = false;
 
-    if (text.trim() === '') {
+    const trimmed = text.trim();
+
+    if (trimmed === '') {
       return Object.freeze({ exitStatus: null, wrotePartialLine: false });
+    }
+
+    const commandMatch = FlanRepl.#COMMAND_PATTERN.exec(trimmed);
+
+    if (commandMatch !== null) {
+      return this.#runCommand(commandMatch[1]);
     }
 
     const session = /** @type {ReplSession} */ (this.#session);
@@ -338,6 +346,31 @@ export class FlanRepl {
   }
 
   /**
+   * Handles a slash command without incrementing `#entryCount` or updating `_`.
+   *
+   * @param {string} name The command name (without the leading `/`).
+   * @returns {{ exitStatus: ?number, wrotePartialLine: boolean }} The outcome.
+   */
+  #runCommand(name) {
+    switch (name) {
+      case 'exit': {
+        this.#endVat();
+        return this.#result(0);
+      }
+
+      case 'help': {
+        this.#io.write(1, FlanRepl.#HELP_TEXT);
+        return this.#result(null);
+      }
+
+      default: {
+        this.#writeError(`Unknown command: \`/${name}\`. Try \`/help\`.`);
+        return this.#result(null);
+      }
+    }
+  }
+
+  /**
    * Starts a fresh vat and {@link ReplSession}.
    */
   #startVat() {
@@ -362,6 +395,35 @@ export class FlanRepl {
   //
   // Static members
   //
+
+  /**
+   * @type {RegExp} Matches a REPL slash command after trimming surrounding
+   * whitespace from the whole entry: a single line of `/` followed by a name
+   * starting with an ASCII letter and continuing with ASCII letters, digits,
+   * or `-`. Anything else is passed to Flan.
+   *
+   * This leaves future regex literals alone (a regex literal must end with `/`
+   * and optional flags, so `/exit/` and `/exit/.test(s)` never match, while
+   * bare `/exit` cannot be a complete regex) and leaves division alone (no
+   * expression starts with `/`). Commands taking arguments would need separate
+   * design before being added, since forms like `/load a/b` are ambiguous with
+   * regexes.
+   */
+  static #COMMAND_PATTERN = /^\/([A-Za-z][A-Za-z0-9-]*)$/;
+
+  /** @type {string} Help text printed by `/help`. */
+  static #HELP_TEXT = [
+    '/exit   Exit the session',
+    '/help   Print this help message',
+    '',
+    'Keys:',
+    '  Enter           Evaluate the entry',
+    '  Opt-Enter       Add a new line to the entry',
+    '  Up / Down       Move within a multi-line entry, or through history',
+    '  Ctrl-C          Clear entry, interrupt, or press twice to exit',
+    '  Ctrl-D          Exit the session (on an empty line)',
+    ''
+  ].join('\n');
 
   /**
    * @type {PrintFormat} The format printed entry values use: `debug`, indented,
