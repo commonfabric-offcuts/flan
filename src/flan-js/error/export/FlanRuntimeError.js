@@ -1113,6 +1113,27 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A read of a rewindable input stream that would look past an active mark's
+   * `maxBytes` limit.
+   *
+   * @param {number|bigint} limit The mark's byte limit.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static markLimitExceeded(limit) {
+    return FlanRuntimeError.ofProblem('MarkLimitExceeded', { limit });
+  }
+
+  /**
+   * A `.rewind()` call on a stream mark that has already been released or
+   * invalidated by rewinding to an earlier mark.
+   *
+   * @returns {FlanRuntimeError} The error.
+   */
+  static markReleased() {
+    return FlanRuntimeError.ofProblem('MarkReleased', {});
+  }
+
+  /**
    * A use of a stream which the program has closed: a read of an input
    * stream, or a write to an output stream.
    *
@@ -1613,8 +1634,9 @@ export class FlanRuntimeError extends FlanError {
   /**
    * A class statement whose superclass (what its `extends` expression gives)
    * is a class which no class may extend: one declared `final`, a built-in
-   * class (all but `Object` are final), or a metaclass; or `Value` or
-   * `Any`, which are sealed (their subclasses are the built-in ones alone).
+   * class (all but `Object` are final), or a metaclass; or `Value`, `Any`,
+   * or `InputStream`, which are sealed (their subclasses are the built-in
+   * ones alone).
    *
    * @param {string} className The superclass's name.
    * @param {boolean} [sealed] Whether the class is sealed, not final;

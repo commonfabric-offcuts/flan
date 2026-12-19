@@ -1,0 +1,8 @@
+import { fval1 } from core:dataFormats
+
+const first = stdin.readSome(1024)
+const ack   = fileSystem.openWrite("p2")
+ack.close()
+const second = stdin.readSome(1024)
+const end    = stdin.readSome(1024) ?? @end
+fval1.write(stdout, [first, second, end])

@@ -1,0 +1,14 @@
+import { RewindableInputStream } from core:base
+import { fval1 } from core:dataFormats
+
+const r     = new RewindableInputStream(stdin)
+const m     = r.mark()
+const first = r.readSome(1024)
+const ack   = fileSystem.openWrite("p3")
+ack.close()
+m.rewind()
+const again  = r.readSome(1024)
+const second = r.readSome(1024)
+m.release()
+const end    = r.readSome(1024) ?? @end
+fval1.write(stdout, [first, again, second, end])

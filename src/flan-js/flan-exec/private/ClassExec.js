@@ -817,9 +817,10 @@ export class ClassExec {
           && (!(value instanceof FabricUserClass) || value.isFinal
             || value.isMetaclass)) {
         // A built-in class (but `Object`) or a metaclass is final, as is a
-        // class declared so; `Value` and `Any` are sealed.
-        throw FlanRuntimeError.notExtendable(value.classNameString,
-          (value === FabricClass.VALUE) || (value === FabricClass.ANY));
+        // class declared so; sealed built-in classes (`Any`, `Value`,
+        // `InputStream`) report `sealed: true`.
+        throw FlanRuntimeError.notExtendable(
+          value.classNameString, value.isSealed);
       }
 
       return value;

@@ -411,6 +411,26 @@ export class InputStreamState {
   }
 
   /**
+   * Reads some bytes as a `blob` without waiting for more than one underlying
+   * read: takes what is already buffered (up to `limit`), or performs at most
+   * one read from the source if the buffer is empty. The caller has checked
+   * that the stream is open and `limit > 0`.
+   *
+   * @param {number} limit The positive maximum count of bytes wanted.
+   * @param {?string} path The calling stream's name, for errors, or `null`.
+   * @returns {?FabricBlob} At least one byte and at most `limit` bytes, or
+   *   `null` (`void`) at the end of the input.
+   * @throws {FlanRuntimeError} Thrown if the source fails to read.
+   */
+  readSomeBlob(limit, path) {
+    if ((this.#available === 0) && !this.#fill(1, path)) {
+      return null;
+    }
+
+    return this.#take(Math.min(limit, this.#available));
+  }
+
+  /**
    * Reads the next string of `string` input, for a data format's `read`:
    * the text up to the next break (which is part of the string with a
    * `-terminated` split) or the end of the input, and the break. A newline

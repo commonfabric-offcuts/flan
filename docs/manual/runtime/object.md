@@ -43,6 +43,10 @@ these, each by name in [`core:base`](./imports.md#core):
 * `Guard` -- A built-in [guard](./guards.md).
 * `OutputStream` -- An [output stream](./streams.md).
 * `InputStream` -- An [input stream](./streams.md#input-streams).
+* `RewindableInputStream` -- A [rewindable input
+  stream](./streams.md#rewindable-input-streams) (under `InputStream`).
+* `StreamMark` -- A [stream mark](./streams.md#streammark) on a
+  `RewindableInputStream`.
 * `Intrinsics` -- The [intrinsics object](./intrinsics.md).
 * `Breaker` -- A [breaker](./breaker.md).
 * `FileSystem` -- The [file system](./file-system.md).

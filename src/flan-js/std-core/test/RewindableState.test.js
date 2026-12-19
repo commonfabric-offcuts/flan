@@ -236,10 +236,10 @@ describe('RewindableState', () => {
     const state   = new RewindableState(wrapped, 'in');
 
     expect(reads).toStrictEqual([]);
-    expect(state._testing_historyBytes()).toBe(0);
+    expect(state.historyBytes).toBe(0);
 
     expect(blobText(state.inner.readAll('in'))).toBe('hello world');
-    expect(state._testing_historyBytes()).toBe(0);
+    expect(state.historyBytes).toBe(0);
   });
 
   test('never blocks past one underlying read on a terminal-like source', () => {
@@ -263,37 +263,74 @@ describe('RewindableState', () => {
 
     state.release(m);
     expect(state.inner.readSplit(true, false, 'tty')).toBe('there');
-    expect(state._testing_historyBytes()).toBe(0);
+    expect(state.historyBytes).toBe(0);
   });
 
-  test('preserves locations and string-split state on a partly-read stream', () => {
+  test('counts locations from its own start when wrapping a partly-read stream', () => {
     const wrapped = new InputStreamState(
       sourceOver([0x31, 0x0a, 0xff]).source);
 
-    expect(numOf(wrapped.readNext(Fval1Parser, 'stdin'))).toBe(1);
+    expect(wrapped.readSplit(true, false, 'stdin')).toBe('1');
 
     const state = new RewindableState(wrapped, 'stdin');
-    const m     = state.mark(2);
+
+    expect(state.location).toStrictEqual({ byte: 0, line: 1, column: 1 });
+
+    const m = state.mark(2);
 
     expect(() => state.inner.readNext(Fval1Parser, 'stdin'))
-      .toThrow('stdin:2:1: Invalid UTF-8 byte sequence at byte 2.');
+      .toThrow('stdin:1:1: Invalid UTF-8 byte sequence at byte 0.');
     state.rewind(m);
     expect(() => state.inner.readNext(JsonParser, 'stdin'))
-      .toThrow('stdin:2:1: Invalid UTF-8 byte sequence at byte 2.');
+      .toThrow('stdin:1:1: Invalid UTF-8 byte sequence at byte 0.');
     state.rewind(m);
-    expect([...state.inner.readAll('stdin').value]).toStrictEqual([0x0a, 0xff]);
+    expect([...state.inner.readAll('stdin').value]).toStrictEqual([0xff]);
+    expect(state.location).toStrictEqual({ byte: 1, line: 1, column: 2 });
     state.release(m);
   });
 
-  test('preserves `afterReturn` across construction and rewind on split CRLF', () => {
+  test('tracks `location` across UTF-8, split CRLF, rewinds, and closing', () => {
+    // 'aé\r\nb\rc': 'é' is 2 bytes (1 column); split '\r\n' is 1 line break.
+    const state = rewindableOver('a\u00e9\r\nb\rc');
+
+    expect(state.location).toStrictEqual({ byte: 0, line: 1, column: 1 });
+    expect(state.inner.readByte('in')).toBe(0x61);
+    expect(state.location).toStrictEqual({ byte: 1, line: 1, column: 2 });
+
+    // Multi-byte UTF-8 character 'é' (2 bytes, 1 column).
+    expect(blobText(state.inner.readBytes(2, 'in'))).toBe('\u00e9');
+    expect(state.location).toStrictEqual({ byte: 3, line: 1, column: 3 });
+
+    // Split '\r\n' across two separate reads counts as one line break.
+    expect(state.inner.readByte('in')).toBe(0x0d);
+    expect(state.location).toStrictEqual({ byte: 4, line: 2, column: 1 });
+
+    const afterCR = state.mark();
+
+    expect(state.inner.readByte('in')).toBe(0x0a);
+    expect(state.location).toStrictEqual({ byte: 5, line: 2, column: 1 });
+    expect(state.inner.readByte('in')).toBe(0x62);
+    expect(state.location).toStrictEqual({ byte: 6, line: 2, column: 2 });
+
+    // Rewinding right after '\r' restores `#afterCR`, keeping line 2 on '\n'.
+    state.rewind(afterCR);
+    expect(state.location).toStrictEqual({ byte: 4, line: 2, column: 1 });
+    expect(state.inner.readByte('in')).toBe(0x0a);
+    expect(state.location).toStrictEqual({ byte: 5, line: 2, column: 1 });
+    state.release(afterCR);
+
+    // Location stays readable and settled after close.
+    state.close();
+    expect(state.location).toStrictEqual({ byte: 5, line: 2, column: 1 });
+  });
+
+  test('preserves `afterReturn` across rewind on split CRLF', () => {
     // Deliver 2 bytes at a time so 'a\r' arrives before '\nb'.
-    const wrapped = new InputStreamState(
-      sourceOver(Utf8.encode('a\r\nb\r\nc'), 2).source);
+    const state = rewindableOver('a\r\nb\r\nc', 2, 'in');
 
-    expect(wrapped.readSplit(true, false, 'in')).toBe('a');
+    expect(state.inner.readSplit(true, false, 'in')).toBe('a');
 
-    const state = new RewindableState(wrapped, 'in');
-    const m     = state.mark();
+    const m = state.mark();
 
     expect(state.inner.readSplit(true, false, 'in')).toBe('b');
     state.rewind(m);
@@ -332,7 +369,7 @@ describe('RewindableState', () => {
     expect(m1.isLive).toBe(false);
     expect(() => state.rewind(m1))
       .toThrow(new FlanRuntimeError('Cannot rewind to a released mark.'));
-    expect(state._testing_historyBytes()).toBe(0);
+    expect(state.historyBytes).toBe(0);
     expect(blobText(state.inner.readAll('in'))).toBe('ef');
   });
 
@@ -350,7 +387,7 @@ describe('RewindableState', () => {
     expect(blobText(state.inner.readAll('in'))).toBe('abcd');
     state.release(m1);
     state.release(m2);
-    expect(state._testing_historyBytes()).toBe(0);
+    expect(state.historyBytes).toBe(0);
   });
 
   test('rewinding after EOF replays history and hits EOF cleanly', () => {
@@ -372,14 +409,14 @@ describe('RewindableState', () => {
     const m       = state.mark();
 
     expect(blobText(state.inner.readBytes(3, 'in'))).toBe('abc');
-    expect(state._testing_historyBytes()).toBeGreaterThan(0);
+    expect(state.historyBytes).toBeGreaterThan(0);
 
     state.close();
     expect(state.closed).toBe(true);
     expect(wrapped.closed).toBe(true);
     expect(getClosed()).toBe(true);
     expect(m.isLive).toBe(false);
-    expect(state._testing_historyBytes()).toBe(0);
+    expect(state.historyBytes).toBe(0);
 
     const closedErr = new FlanRuntimeError(
       'Cannot read from `in`: it is closed.');
@@ -399,7 +436,7 @@ describe('RewindableState', () => {
     const m     = state.mark();
 
     expect(blobText(state.inner.readBytes(3, 'in'))).toBe('abc');
-    expect(state._testing_historyBytes()).toBeGreaterThan(0);
+    expect(state.historyBytes).toBeGreaterThan(0);
 
     wrapped.close();
     expect(state.closed).toBe(true);
@@ -407,7 +444,7 @@ describe('RewindableState', () => {
 
     expect(() => state.inner.readByte('in')).toThrow(
       new FlanRuntimeError('Cannot read from `in`: it is closed.'));
-    expect(state._testing_historyBytes()).toBe(0);
+    expect(state.historyBytes).toBe(0);
     expect(() => state.mark(Infinity, 'in')).toThrow(
       new FlanRuntimeError('Cannot read from `in`: it is closed.'));
     expect(() => state.rewind(m, 'in')).toThrow(
@@ -841,7 +878,7 @@ describe('RewindableState', () => {
       err: {
         ok:      false,
         kind:    'FlanRuntimeError',
-        message: "Cannot read past a mark's limit of 1 bytes."
+        message: "Cannot read past a mark's limit of 1 byte."
       }
     });
   });
@@ -985,9 +1022,9 @@ describe('RewindableState', () => {
       .toThrow("Cannot read past a mark's limit of 4096 bytes.");
     expect(reads).toBe(1);
     expect(totalPulled).toBe(65536);
-    expect(state._testing_historyBytes()).toBe(4097);
+    expect(state.historyBytes).toBe(4097);
     state.release(m);
-    expect(state._testing_historyBytes()).toBe(1);
+    expect(state.historyBytes).toBe(1);
 
     // Unmarked replay tail exceeding 64 KiB stays contiguous on re-mark.
     const big = new Uint8Array(90000);
@@ -1028,7 +1065,7 @@ describe('RewindableState', () => {
     expect(rest.length).toBe(90000 - 101);
     expect(rest[0]).toBe(101);
     expect(rest[rest.length - 1]).toBe(89999 & 0xff);
-    expect(bigState._testing_historyBytes()).toBe(0);
+    expect(bigState.historyBytes).toBe(0);
   });
 
   test('releases leading chunks when an older mark is released mid-stream', () => {
@@ -1049,12 +1086,12 @@ describe('RewindableState', () => {
     state.release(m1);
 
     // At most one partial leading chunk (< 64 KiB) remains before m2.
-    expect(state._testing_historyBytes()).toBeLessThanOrEqual(65536);
+    expect(state.historyBytes).toBeLessThanOrEqual(65536);
 
     const chunk = /** @type {FabricBlob} */ (state.inner.readBytes(500, 'big'));
 
     expect(chunk.value[0]).toBe(130000 & 0xff);
-    expect(state._testing_historyBytes()).toBeLessThanOrEqual(65536 + 500);
+    expect(state.historyBytes).toBeLessThanOrEqual(65536 + 500);
 
     state.rewind(m2);
 
@@ -1064,8 +1101,8 @@ describe('RewindableState', () => {
     state.release(m2);
     // Unconsumed replay tail drains to zero once read past.
     expect(state.inner.readAll('big').value.length).toBe(150000 - 130500);
-    expect(state._testing_historyBytes()).toBe(0);
-    expect(state._testing_historyBlockCount()).toBe(0);
+    expect(state.historyBytes).toBe(0);
+    expect(state.historyBlockCount).toBe(0);
   });
 
   test('packs small pieces into fixed 64 KiB blocks regardless of chunk size', () => {
@@ -1083,8 +1120,8 @@ describe('RewindableState', () => {
       const first = state.inner.readAll('small').value;
 
       expect(first.length).toBe(total);
-      expect(state._testing_historyBytes()).toBe(total);
-      expect(state._testing_historyBlockCount()).toBe(Math.ceil(total / 65536));
+      expect(state.historyBytes).toBe(total);
+      expect(state.historyBlockCount).toBe(Math.ceil(total / 65536));
 
       state.rewind(m);
 
@@ -1093,8 +1130,8 @@ describe('RewindableState', () => {
       expect([...second]).toStrictEqual([...data]);
 
       state.release(m);
-      expect(state._testing_historyBytes()).toBe(0);
-      expect(state._testing_historyBlockCount()).toBe(0);
+      expect(state.historyBytes).toBe(0);
+      expect(state.historyBlockCount).toBe(0);
     }
   });
 
@@ -1119,8 +1156,8 @@ describe('RewindableState', () => {
         .toThrow(`Cannot read past a mark's limit of ${limit} bytes.`);
 
       // Block count reflects `limit + 1` bytes packed into 64 KiB blocks.
-      expect(state._testing_historyBytes()).toBe(limit + 1);
-      expect(state._testing_historyBlockCount()).toBe(
+      expect(state.historyBytes).toBe(limit + 1);
+      expect(state.historyBlockCount).toBe(
         Math.ceil((limit + 1) / 65536));
 
       state.rewind(m);
@@ -1138,8 +1175,8 @@ describe('RewindableState', () => {
 
       expect(rest.length).toBe(total - limit);
       expect([...rest]).toStrictEqual([...data.subarray(limit)]);
-      expect(state._testing_historyBytes()).toBe(0);
-      expect(state._testing_historyBlockCount()).toBe(0);
+      expect(state.historyBytes).toBe(0);
+      expect(state.historyBlockCount).toBe(0);
     }
 
     // 2. Prepending buffered bytes onto an unmarked replay tail both within
@@ -1178,8 +1215,8 @@ describe('RewindableState', () => {
       expect([...rest]).toStrictEqual([...data.subarray(readBeforeRemark)]);
 
       state.release(m2);
-      expect(state._testing_historyBytes()).toBe(0);
-      expect(state._testing_historyBlockCount()).toBe(0);
+      expect(state.historyBytes).toBe(0);
+      expect(state.historyBlockCount).toBe(0);
     }
   });
 });

@@ -618,6 +618,13 @@ export class ProblemCatalog {
       ['KeywordUnknown', 'callee:symbol name?:symbol key:symbol',
         (f) => `${subject(f)} takes no keyword argument \`${f.key}\`.`],
 
+      ['MarkLimitExceeded', 'limit:int',
+        (f) => `Cannot read past a mark's limit of ${f.limit} `
+          + `${(f.limit === 1n) ? 'byte' : 'bytes'}.`],
+
+      ['MarkReleased', '',
+        () => 'Cannot rewind to a released mark.'],
+
       ['MutableGuard', 'reference:string span?:span',
         (f) => `Cannot use \`${f.reference}\` as a guard: it is a \`let\` `
           + 'variable.'],

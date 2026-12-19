@@ -10,7 +10,8 @@ import {
 import {
   FabricBreaker, FabricError, FabricErrors, FabricFileSystem, FabricForwarder,
   FabricGuard, FabricGuards, FabricInputStream, FabricIntrinsics,
-  FabricOutputStream, FabricTerminal, FabricTty, FabricVat, FabricVats
+  FabricOutputStream, FabricRewindableInputStream, FabricStreamMark,
+  FabricTerminal, FabricTty, FabricVat, FabricVats
 } from '@this/std-core';
 import { PrintFormat } from '@this/std-print';
 
@@ -58,9 +59,10 @@ describe('BuiltIns', () => {
       ...FabricClass.TYPE_CLASSES,
       FabricBreaker.CLASS, FabricError.CLASS, FabricFileSystem.CLASS,
       FabricFunction.CLASS, FabricGuard.CLASS, FabricInputStream.CLASS,
-      FabricIntrinsics.CLASS, FabricOutputStream.CLASS, FabricTerminal.CLASS,
-      FabricVat.CLASS, FabricVats.CLASS, FabricForwarder.CLASS,
-      FabricDebugger.CLASS, FabricDebuggerFormat.CLASS
+      FabricIntrinsics.CLASS, FabricOutputStream.CLASS,
+      FabricRewindableInputStream.CLASS, FabricStreamMark.CLASS,
+      FabricTerminal.CLASS, FabricVat.CLASS, FabricVats.CLASS,
+      FabricForwarder.CLASS, FabricDebugger.CLASS, FabricDebuggerFormat.CLASS
     ];
     const sharedFunctions = [
       FabricTty.RECORD.getElseNull('modeOf'),

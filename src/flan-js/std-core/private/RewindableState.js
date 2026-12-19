@@ -23,11 +23,15 @@ import { InputStreamState } from '#p/InputStreamState';
 
 /**
  * The mutable state of a rewindable input stream wrapper, held apart from any
- * `FabricObject` wrapper so that streams remade across vats or wrappers over
- * wrappers share one wrapped stream, one inner reading state, one recorded
- * byte history, and one set of live marks.
+ * `FabricObject` wrapper so that wrapping an existing `RewindableInputStream`
+ * in the same vat shares one wrapped stream, one inner reading state, one
+ * recorded byte history, and one set of live marks. Across vats, a
+ * `RewindableInputStream` crosses as a `Forwarder`, keeping this state private
+ * to the vat that created the wrapper.
  *
- * The wrapper owns its own {@link InputStreamState} (`#inner`) over a
+ * The wrapper counts bytes, lines, and columns from its own start (`byte: 0`,
+ * `line: 1`, `column: 1`), whatever was read from the wrapped stream before
+ * wrapping. It owns its own {@link InputStreamState} (`#inner`) over a
  * recording/replaying {@link ByteSource} (`#replaySource`) that pulls from
  * the wrapped {@link InputStreamState} (`#wrapped`) via
  * {@link InputStreamState#readSome} (never waiting for more than one
@@ -124,6 +128,13 @@ export class RewindableState {
   #closed = false;
 
   /**
+   * @type {?{ byte: number, line: number, column: number }} The location
+   * captured when this wrapper closed (or noticed its wrapped stream closed),
+   * or `null` while still open.
+   */
+  #closedLocation = null;
+
+  /**
    * Constructs an instance over a wrapped stream's state.
    *
    * @param {InputStreamState} wrapped The wrapped stream's state.
@@ -134,13 +145,11 @@ export class RewindableState {
       throw FlanArgError.mustBe('wrapped', 'InputStreamState');
     }
 
-    const init = wrapped.snapshot();
-
     this.#wrapped      = wrapped;
     this.#path         = path;
-    this.#cursor       = init.position;
-    this.#historyStart = init.position;
-    this.#historyEnd   = init.position;
+    this.#cursor       = 0;
+    this.#historyStart = 0;
+    this.#historyEnd   = 0;
     this.#replaySource = {
       read:  (into) => this.#readFromReplayOrWrapped(into),
       close: () => this.close(),
@@ -151,10 +160,10 @@ export class RewindableState {
         return wrapped.closed;
       }
     };
-    this.#inner = new InputStreamState(this.#replaySource, init);
+    this.#inner = new InputStreamState(this.#replaySource);
 
     if (wrapped.closed) {
-      this.#closed = true;
+      this.#clearOnClose();
     }
   }
 
@@ -167,6 +176,22 @@ export class RewindableState {
    */
   get closed() {
     return this.#closed || this.#wrapped.closed;
+  }
+
+  /**
+   * @returns {number} Number of 64 KiB backing blocks currently allocated in
+   * `#history`.
+   */
+  get historyBlockCount() {
+    return this.#history.length;
+  }
+
+  /**
+   * @returns {number} Number of recorded bytes currently retained in
+   * `#history`.
+   */
+  get historyBytes() {
+    return this.#historyEnd - this.#historyStart;
   }
 
   /**
@@ -187,6 +212,20 @@ export class RewindableState {
    */
   get isTerminal() {
     return this.#wrapped.isTerminal;
+  }
+
+  /**
+   * @returns {{ byte: number, line: number, column: number }} The `0`-based
+   * byte offset and `1`-based line and column of the next byte to be read,
+   * counted from where this wrapper started. Readable whether or not the
+   * stream is closed.
+   */
+  get location() {
+    if (this.#wrapped.closed && !this.#closed) {
+      this.#clearOnClose();
+    }
+
+    return this.#closedLocation ?? this.#locationOfInner();
   }
 
   /**
@@ -334,7 +373,7 @@ export class RewindableState {
     const record = this.#markRecords.get(mark);
 
     if ((record === undefined) || !record.live) {
-      throw new FlanRuntimeError('Cannot rewind to a released mark.');
+      throw FlanRuntimeError.markReleased();
     }
 
     const kept = [];
@@ -351,26 +390,6 @@ export class RewindableState {
     this.#marks  = kept;
     this.#inner  = new InputStreamState(this.#replaySource, record.snapshot);
     this.#cursor = record.position;
-  }
-
-  /**
-   * Gets the number of 64 KiB backing blocks currently allocated in
-   * `#history`. For unit tests verifying block packing and freeing.
-   *
-   * @returns {number} Number of retained history blocks.
-   */
-  _testing_historyBlockCount() {
-    return this.#history.length;
-  }
-
-  /**
-   * Gets the number of recorded bytes currently retained in `#history`. For
-   * unit tests verifying history retention and memory bounds.
-   *
-   * @returns {number} Retained history bytes.
-   */
-  _testing_historyBytes() {
-    return this.#historyEnd - this.#historyStart;
   }
 
   /**
@@ -401,11 +420,12 @@ export class RewindableState {
   }
 
   /**
-   * Marks the state closed, invalidates every live mark, and drops all
-   * retained history.
+   * Captures the location, marks the state closed, invalidates every live
+   * mark, and drops all retained history.
    */
   #clearOnClose() {
-    this.#closed = true;
+    this.#closedLocation ??= this.#locationOfInner();
+    this.#closed           = true;
 
     for (const record of this.#marks) {
       record.live = false;
@@ -438,6 +458,18 @@ export class RewindableState {
     }
 
     return { ceiling, maxBytes };
+  }
+
+  /**
+   * Computes the current location from {@link #inner}'s snapshot.
+   *
+   * @returns {{ byte: number, line: number, column: number }} The location.
+   */
+  #locationOfInner() {
+    const snap             = this.#inner.snapshot();
+    const { line, column } = snap.tally.origin;
+
+    return { byte: snap.position, line, column };
   }
 
   /**
@@ -514,8 +546,7 @@ export class RewindableState {
       // At or past the active ceiling: distinguish EOF from exceeding the
       // limit by peeking at most one byte (preserving it in `#history`).
       if (this.#cursor < this.#historyEnd) {
-        throw new FlanRuntimeError(
-          `Cannot read past a mark's limit of ${maxBytes} bytes.`);
+        throw FlanRuntimeError.markLimitExceeded(maxBytes);
       }
 
       const peek = new Uint8Array(1);
@@ -527,8 +558,7 @@ export class RewindableState {
 
       this.#appendHistory(peek, 1);
 
-      throw new FlanRuntimeError(
-        `Cannot read past a mark's limit of ${maxBytes} bytes.`);
+      throw FlanRuntimeError.markLimitExceeded(maxBytes);
     }
 
     const want = Math.min(into.length, remaining);

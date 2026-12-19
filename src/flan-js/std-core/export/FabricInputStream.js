@@ -15,9 +15,9 @@ import { InputStreamState } from '#p/InputStreamState';
  * An input stream, per the manual's runtime chapter: an object which is a
  * place to read from, such as the standard input. It is a value of type
  * `object`, of the class which has the methods `readByte`, `readBytes`,
- * `readAll`, and `close`, and the getter `isTerminal`, the host's fact of
- * whether its bytes come from a terminal. Where the bytes come from is its
- * source, which whatever made the stream supplied. Every read waits until
+ * `readSome`, `readAll`, and `close`, and the getter `isTerminal`, the host's
+ * fact of whether its bytes come from a terminal. Where the bytes come from is
+ * its source, which whatever made the stream supplied. Every read waits until
  * its bytes are there or the input has ended, and the end of the input is
  * `void`. The stream knows no format: reading a value is the business of a
  * data format (see `FabricDataFormat`), whose `read` takes the stream as its
@@ -76,7 +76,7 @@ export class FabricInputStream extends FabricObject {
    * says so through the source's `closed`.
    */
   get closed() {
-    return this.#state.closed;
+    return this.state.closed;
   }
 
   /**
@@ -85,7 +85,18 @@ export class FabricInputStream extends FabricObject {
    * #remake}).
    */
   get source() {
-    return this.#state.source;
+    return this.state.source;
+  }
+
+  /**
+   * Internal: for `FabricRewindableInputStream` only.
+   *
+   * @returns {InputStreamState} The active reading state for this stream.
+   * Subclasses that wrap another stream override this to supply their own
+   * inner state.
+   */
+  get state() {
+    return this.#state;
   }
 
   /**
@@ -95,7 +106,7 @@ export class FabricInputStream extends FabricObject {
    * closed stream does nothing.
    */
   close() {
-    this.#state.close();
+    this.state.close();
   }
 
   /**
@@ -115,7 +126,7 @@ export class FabricInputStream extends FabricObject {
    *   not well-formed in the format, located in the input as a whole.
    */
   readNext(parser) {
-    return this.#state.readNext(parser, this.name);
+    return this.state.readNext(parser, this.name);
   }
 
   /**
@@ -130,7 +141,7 @@ export class FabricInputStream extends FabricObject {
    *   not well-formed UTF-8, located in the input as a whole.
    */
   readRestText() {
-    return this.#state.readRestText(this.name);
+    return this.state.readRestText(this.name);
   }
 
   /**
@@ -150,7 +161,7 @@ export class FabricInputStream extends FabricObject {
    *   source fails to read.
    */
   readSplit(newline, terminated) {
-    const text = this.#state.readSplit(newline, terminated, this.name);
+    const text = this.state.readSplit(newline, terminated, this.name);
 
     return (text === null) ? null : new FabricString(text);
   }
@@ -174,7 +185,7 @@ export class FabricInputStream extends FabricObject {
    *   as a whole.
    */
   readWhole(parser) {
-    return this.#state.readWhole(parser, this.name);
+    return this.state.readWhole(parser, this.name);
   }
 
   /**
@@ -187,7 +198,7 @@ export class FabricInputStream extends FabricObject {
    * @returns {FabricInputStream} The remade stream.
    */
   remake(iota) {
-    return new FabricInputStream(iota, this.#state);
+    return new FabricInputStream(iota, this.state);
   }
 
   /**
@@ -198,7 +209,7 @@ export class FabricInputStream extends FabricObject {
    * @returns {FabricBoolean} The answer.
    */
   ['_model_get isTerminal']() {
-    return this.#state.isTerminal
+    return this.state.isTerminal
       ? FabricBoolean.TRUE
       : FabricBoolean.FALSE;
   }
@@ -220,7 +231,7 @@ export class FabricInputStream extends FabricObject {
    * @returns {FabricBlob} The bytes, possibly none.
    */
   _model_readAll() {
-    return this.#state.readAll(this.name);
+    return this.state.readAll(this.name);
   }
 
   /**
@@ -230,7 +241,7 @@ export class FabricInputStream extends FabricObject {
    *   input.
    */
   _model_readByte() {
-    const byte = this.#state.readByte(this.name);
+    const byte = this.state.readByte(this.name);
 
     return (byte === null) ? null : FabricInt.from(byte);
   }
@@ -253,7 +264,7 @@ export class FabricInputStream extends FabricObject {
         'readBytes', 1, 'Int', count.className);
     }
 
-    this.#state.checkOpen(this.name);
+    this.state.checkOpen(this.name);
 
     const wanted = count.value;
 
@@ -269,7 +280,43 @@ export class FabricInputStream extends FabricObject {
       ? Number.MAX_SAFE_INTEGER
       : Number(wanted);
 
-    return this.#state.readBytes(limit, this.name);
+    return this.state.readBytes(limit, this.name);
+  }
+
+  /**
+   * Applies the model method `readSome`: reads what has arrived, at least one
+   * byte and at most `maxBytes`, waiting only if nothing has arrived; `void`
+   * at the end of the input. A `maxBytes` of `0` gives an empty `blob`
+   * without reading.
+   *
+   * @param {BaseFabricValue} maxBytes The maximum count, an `int` at least
+   *   `0`.
+   * @returns {?FabricBlob} The bytes, or `null` (`void`) at the end of the
+   *   input.
+   * @throws {FlanRuntimeError} Thrown if `maxBytes` is not an `int`, or is
+   *   negative, or if the stream is closed.
+   */
+  _model_readSome(maxBytes) {
+    if (!(maxBytes instanceof FabricInt)) {
+      throw FlanRuntimeError.methodArgClass(
+        'readSome', 1, 'Int', maxBytes.className);
+    }
+
+    this.state.checkOpen(this.name);
+
+    const wanted = maxBytes.value;
+
+    if (wanted < 0n) {
+      throw FlanRuntimeError.methodArgNegative('readSome', 1, wanted);
+    } else if (wanted === 0n) {
+      return new FabricBlob(new Uint8Array(0));
+    }
+
+    const limit = (wanted > BigInt(Number.MAX_SAFE_INTEGER))
+      ? Number.MAX_SAFE_INTEGER
+      : Number(wanted);
+
+    return this.state.readSomeBlob(limit, this.name);
   }
 
   /**
@@ -279,7 +326,7 @@ export class FabricInputStream extends FabricObject {
    * @returns {number} The buffer's length, in bytes.
    */
   _testing_bufferLength() {
-    return this.#state.bufferLength;
+    return this.state.bufferLength;
   }
 
   //
@@ -289,8 +336,12 @@ export class FabricInputStream extends FabricObject {
   /** @override */
   static CLASS_NAME = 'InputStream';
 
-  /** @type {FabricClass} The class of these objects, `InputStream`. */
-  static CLASS = FabricClass.define('InputStream');
+  /**
+   * @type {FabricClass} The class of these objects, `InputStream`, sealed so
+   * only built-in subclasses (`RewindableInputStream`) may extend it.
+   */
+  static CLASS = FabricClass.define(
+    'InputStream', FabricClass.OBJECT, { sealed: true });
 
   /**
    * Internal: for `@this/std-builtins` only. Makes a shared stream state over

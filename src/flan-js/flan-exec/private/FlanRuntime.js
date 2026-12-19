@@ -1,6 +1,7 @@
 import { FlanArgError } from '@this/error';
 import { FlanAst } from '@this/flan-ast';
 
+import { RewindableInputStreamConstructor } from '#p/RewindableInputStreamConstructor';
 import { Translator } from '#p/Translator';
 import { ImportSources } from '#x/ImportSources';
 import { PreparedExpression } from '#x/PreparedExpression';
@@ -135,6 +136,7 @@ export class FlanRuntime {
   }
 
   static {
+    RewindableInputStreamConstructor.register();
     Object.freeze(this);
   }
 }
