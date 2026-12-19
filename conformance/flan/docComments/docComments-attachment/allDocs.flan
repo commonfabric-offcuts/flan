@@ -1,0 +1,17 @@
+let docs = []
+
+fn walk(v) :: void {
+  if (v instanceof Pickle) {
+    walk(v.payload)
+  } else if (v instanceof Record) {
+    if (v[@doc]?) {
+      docs = [...docs, v[@doc]]
+    }
+    v.forEach(fn (-, x) { walk(x) })
+  } else if (v instanceof Array) {
+    v.forEach(fn (-, x) { walk(x) })
+  }
+}
+
+walk(it)
+docs

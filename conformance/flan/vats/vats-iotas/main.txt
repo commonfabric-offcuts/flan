@@ -9,21 +9,6 @@
 # The emit function is the face's, the same in every run; the program's
 # `iota`s count up across the runs.
 
-idsChild.flan:
-const e = #ident("emit result")
-[it, intrinsics.iota().sequence, e.iota.sequence, e.iota.name ?? @unnamed]
---
-
-ids.flan:
-const program = dataFormats.flanCode.parse(
-  dataFormats.string.read(fileSystem.openRead("idsChild.flan"), toEnd: true),
-  form: @topLevel, itemName: @it)
-const face = vats.make(program).init({ resultFile: stdout,
-  format: dataFormats.fval1, print: { layout: @compact } })
-face.run(@a)
-=> face.run(@b) ?? @done
---
-
 $ flan --eval "$(cat ids.flan)" \
   | fvi --no-read --write-format=compact 'const done = intrinsics.iota(); let vs = []; while (true) { const v = dataFormats.fval1.read(stdin) ?? done; if (v :==: done) { break }; vs = [...vs, v] }; [vs.length, vs[0][0], vs[1][0], vs[2], vs[0][2] == vs[1][2], vs[0][2] < vs[0][1], vs[1][1] - vs[0][1], vs[0][3], vs[1][3]]'
 [3,@a,@b,@done,true,true,1,@unnamed,@unnamed]
@@ -31,15 +16,6 @@ $ flan --eval "$(cat ids.flan)" \
 
 # The same in `fvi`, which runs its program in a vat this way, once for each
 # value it reads.
-
-values.fval:
-1 2
---
-
-emit.flan:
-const e = #ident("emit result")
-[it, intrinsics.iota().sequence, e.iota.sequence, e.iota.name ?? @unnamed]
---
 
 $ fvi --write-format=compact "$(cat emit.flan)" < values.fval \
   | fvi --no-read --write-format=compact 'const done = intrinsics.iota(); let vs = []; while (true) { const v = dataFormats.fval1.read(stdin) ?? done; if (v :==: done) { break }; vs = [...vs, v] }; [vs.length, vs[0][0], vs[1][0], vs[0][2] == vs[1][2], vs[0][2] < vs[0][1], vs[1][1] - vs[0][1], vs[0][3], vs[1][3]]'
@@ -53,29 +29,12 @@ $ fvi --write-format=compact "$(cat emit.flan)" < values.fval \
 # other, and crosses as a forwarder.
 #
 
-no-terminal.flan:
-const v = vats.make(dataFormats.flanCode.parse("=> terminal"))
-=> v.init({ x: intrinsics.exit })
---
-
 $ flan --eval "$(cat no-terminal.flan)"
 --
 stderr:
 Function requires the keyword argument `terminal`.
 --
 exit 1
-
-grantedChild.flan:
-=> [t.class.name, t.iota.name, t.iota :<: intrinsics.iota(),
-  intrinsics.exit.class.name, intrinsics.exit.iota :<: intrinsics.iota(),
-  x.class.name]
---
-
-granted.flan:
-const program = dataFormats.flanCode.read(
-  fileSystem.openRead("grantedChild.flan"))
-=> vats.make(program).init({ x: intrinsics.exit, t: terminal })
---
 
 $ flan --eval "$(cat granted.flan)"
 [
@@ -93,24 +52,6 @@ $ flan --eval "$(cat granted.flan)"
 # vat touching built-in metaclasses in an order chosen by a secret cannot
 # affect the order a second, ungranted vat sees.
 #
-
-metaclassOrder.flan:
-import { flanCode, fval1 } from core:dataFormats
-
-const sender = flanCode.parse("""
-  fn main(secret :: Boolean) :: Boolean {
-    if (secret) { Blob.class; Quant.class } else { Quant.class; Blob.class }
-    return true
-  }
-  """)
-const receiver = flanCode.parse("""
-  fn main(unused g :: Record) :: Boolean {
-    return Blob.class.iota :<: Quant.class.iota
-  }
-  """)
-vats.make(sender).init(args[0] == "yes")
-fval1.write(stdout, vats.make(receiver).init({}))
---
 
 $ cmp <(flan metaclassOrder.flan yes) <(flan metaclassOrder.flan no) \
     && flan metaclassOrder.flan yes | fvi --write-format=compact 'it instanceof Boolean'

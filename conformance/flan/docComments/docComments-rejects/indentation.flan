@@ -1,0 +1,5 @@
+  ---
+  Indented.
+ Not indented enough.
+  ---
+const a = 1

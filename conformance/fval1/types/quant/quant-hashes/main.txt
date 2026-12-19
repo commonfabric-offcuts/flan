@@ -4,20 +4,6 @@
 # tag byte, the unit as a string, and the value as it hashes alone.
 #
 
-hashes.fval:
-#quant[epochDay: 7.0]
-#quant[epochDay: nan]
-#quant[epochDay@1: 7]
-#quant[EpochDay: 7]
-#quant[durationNsec@1: 7]
-#quant[meter: 1.5]
-#quant[meter: -0.0]
-#quant[x: -1]
-#quant[x: 123456789012345678901234567890]
-#quant[com.example.Furlong@2: infinity]
-[#quant[x: 1], #quant[x: 1.0]]
---
-
 $ fvi --write-format=compact 'it.hash(@fid1)' < hashes.fval
 #base64[fid1:2Hw0eRymeCPmYqdBMypU9yCAnM7TrGMbUQMwJCnS9wU]
 #base64[fid1:b6snR9W9EX-ic4i6PT6Xuo6Vc-F-juiJtg7pwwI8Qpw]
@@ -37,12 +23,6 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < hashes.fval
 # hashed form past that.
 #
 
-units.fval:
-#quant[u012345678901234567890123456789012345678901234567890123456789012: 1]
-#quant[u0123456789012345678901234567890123456789012345678901234567890123: 1]
-#quant[u0123456789012345678901234567890123456789012345678901234567890123456789: 1]
---
-
 $ fvi --write-format=compact 'it.hash(@fid1)' < units.fval
 #base64[fid1:RCb8APMX-YzKqVydKVIdbN19RwQefCFSfIQc7vKJMrw]
 #base64[fid1:akP0LPVM2aVwhu_nsTjEf7OBUYugBsBLbI0hEiVEyag]
@@ -54,15 +34,6 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < units.fval
 # not equal to one with the equal `float`, as `7` is not `7.0`, nor to one
 # with another unit, nor to the pickle `#EpochDay@1(7)`.
 #
-
-equality.fval:
-#quant[epochDay: 7]
-#quant [ epochDay : 0x7 ]
-#quant[epochDay: 7.0]
-#quant[epochDay: 7.0]
-#quant[epochNsec: 7]
-#EpochDay@1(7)
---
 
 $ fvi --write-format=compact 'it.hash(@fid1)' < equality.fval
 #base64[fid1:AY-P9z5W8x2EIyLNtpvar1yFEb-XcoZNJTAT7TUMkAs]
@@ -76,10 +47,6 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < equality.fval
 #
 # `sha256` hashes only a `blob`, so not a `quant`.
 #
-
-sha256.fval:
-#quant[epochDay: 7]
---
 
 $ fvi 'it.hash(@sha256)' < sha256.fval
 --

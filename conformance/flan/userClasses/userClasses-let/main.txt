@@ -6,52 +6,8 @@
 # initializer starts out holding it.
 #
 
-counter.flan:
-class Counter {
-  let count = 0
-  let ?last
-
-  public bump(n) :: Int {
-    count += n
-    last = n
-    return count
-  }
-
-  public get() :: Array => [count, ?last]
-  public reader() :: Function => fn () => count
-}
-
-const c = new Counter()
-const read = c.reader()
-const before = c.get()
-unused const b1 = c.bump(2)
-unused const b2 = c.bump(3)
-[before, c.get(), read(), new Counter().get()]
---
-
 $ fvi --no-read --load-from=counter.flan --write-format=compact
 [[0],[5,3],5,[0]]
---
-
-helper.flan:
-class Stack {
-  let items = []
-
-  public push(x) :: void {
-    store([...items, x])
-  }
-
-  public all() :: Array => items
-
-  fn store(xs) :: void {
-    items = xs
-  }
-}
-
-const s = new Stack()
-s.push(@a)
-s.push(@b)
-s.all()
 --
 
 $ fvi --no-read --load-from=helper.flan --write-format=compact
@@ -63,25 +19,6 @@ $ fvi --no-read --load-from=helper.flan --write-format=compact
 # rules for a `const` one's single assignment; once assigned, it may be
 # assigned again anywhere in the constructor's code.
 #
-
-ctor.flan:
-class Sum {
-  let total
-
-  constructor(n) {
-    total = 0
-    let i = n
-    while (i > 0) {
-      total += i
-      i -= 1
-    }
-  }
-
-  public get() :: Int => total
-}
-
-new Sum(4).get()
---
 
 $ fvi --no-read --load-from=ctor.flan --write-format=compact
 10
@@ -121,17 +58,6 @@ exit 1
 # with an explicit initializer and a matching constructor argument assigns it
 # twice, and an optional argument for a non-optional `let` advises `let ?`.
 #
-
-ctor-let-arg.flan:
-class OptArg {
-  let ?x
-  let ?y
-  constructor(x, ?y) {}
-  public get() :: Array => [[?x], [?y]]
-}
-
-[new OptArg(3).get(), new OptArg(4, 5).get()]
---
 
 $ fvi --no-read --load-from=ctor-let-arg.flan --write-format=compact
 [[[3],[]],[[4],[5]]]
@@ -212,31 +138,6 @@ exit 1
 # a reference to the class.
 #
 
-statics.flan:
-class Made {
-  static let count = 0
-  static let ?latest
-
-  static {
-    count = 0
-  }
-
-  static public make(tag) :: Made {
-    count += 1
-    latest = tag
-    return new Made()
-  }
-
-  static public seen() :: Array => [count, ?latest]
-  public total() :: Int => class.count
-}
-
-const first = Made.seen()
-unused const a = Made.make(@a)
-const m = Made.make(@b)
-[first, Made.seen(), m.total()]
---
-
 $ fvi --no-read --load-from=statics.flan --write-format=compact
 [[0],[2,@b],2]
 --
@@ -245,78 +146,8 @@ $ fvi --no-read --load-from=statics.flan --write-format=compact
 # In the AST, a `let` variable is marked `mutable`.
 #
 
-small.flan:
-unused class A { unused let ?x; unused static let k = 1 }
---
-
 $ flan --debug-ast small.flan | grep -c 'mutable: true'
 2
---
-
-letMethod.fval1:
-fval1: #core.flan.ast.Program@1 {
-  body: #core.flan.ast.Block@1 {
-    funcs: [
-      #core.flan.ast.Class@1 {
-        name: @P,
-        superclass: #core.flan.ast.VarRef@1 { name: @Object },
-        staticConstructor: #core.flan.ast.Function@1 { resultOpt: true, args: [], expr: #core.flan.ast.Block@1 { statements: [] } },
-        instanceVars: [ #core.flan.ast.ClassVar@1 { name: @x, mutable: true } ],
-        instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true,
-          args: [],
-          expr: #core.flan.ast.Block@1 {
-            statements: [
-              #core.flan.ast.VarSet@1 {
-                name: @x,
-                expr: #core.flan.ast.Literal@1 { value: "before\n" }
-              },
-              #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }
-            ]
-          }
-        },
-        instanceMethods: [
-          #core.flan.ast.Function@1 { resultOpt: true,
-            name: @show,
-            args: [],
-            expr: #core.flan.ast.Block@1 {
-              statements: [
-                #core.flan.ast.VarSet@1 {
-                  name: @x,
-                  expr: #core.flan.ast.Literal@1 { value: "after\n" }
-                },
-                #core.flan.ast.Call@1 {
-                  target: #core.flan.ast.VarRef@1 { name: @stdout },
-                  message: #core.flan.ast.Message@1 {
-                    name: @printStr,
-                    args: [ #core.flan.ast.VarRef@1 { name: @x } ]
-                  }
-                }
-              ]
-            }
-          }
-        ]
-      }
-    ],
-    statements: [
-      #core.flan.ast.Call@1 {
-        target: #core.flan.ast.Call@1 {
-          target: #core.flan.ast.VarRef@1 { name: @P },
-          message: #core.flan.ast.Call@1 {
-            target: #core.flan.ast.Intrinsics@1(null),
-            message: #core.flan.ast.Message@1 {
-              name: @message,
-              args: [
-                #core.flan.ast.Literal@1 { value: @"op new" },
-                #core.flan.ast.Literal@1 { value: [] }
-              ]
-            }
-          }
-        },
-        message: #core.flan.ast.Message@1 { name: @show, args: [] }
-      }
-    ]
-  }
-}
 --
 
 $ flan letMethod.fval1

@@ -99,56 +99,8 @@ exit 1
 # In the AST, a class lists its `final` methods' names, by side.
 #
 
-small.flan:
-unused class A { final public m() :: Int => 1; static final public s() :: Int => 2 }
---
-
 $ flan --debug-ast small.flan | grep -c -E 'finalMethodNames|staticFinalMethodNames'
 2
---
-
-finalAst.fval1:
-fval1: #core.flan.ast.Program@1 {
-  body: #core.flan.ast.Block@1 {
-    funcs: [
-      #core.flan.ast.Class@1 {
-        name: @A,
-        superclass: #core.flan.ast.VarRef@1 { name: @Object },
-        staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } },
-        instanceConstructor: #core.flan.ast.Function@1 {
-          args: [],
-          expr: #core.flan.ast.Block@1 {
-            statements: [
-              #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }
-            ]
-          }
-        },
-        instanceMethods: [
-          #core.flan.ast.Function@1 { name: @m, args: [], expr: #core.flan.ast.Literal@1 { value: 1 } }
-        ],
-        finalMethodNames: [ @m ]
-      },
-      #core.flan.ast.Class@1 {
-        name: @B,
-        unused: true,
-        superclass: #core.flan.ast.VarRef@1 { name: @A },
-        staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } },
-        instanceConstructor: #core.flan.ast.Function@1 {
-          args: [],
-          expr: #core.flan.ast.Block@1 {
-            statements: [
-              #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } }
-            ]
-          }
-        },
-        instanceMethods: [
-          #core.flan.ast.Function@1 { name: @m, args: [], expr: #core.flan.ast.Literal@1 { value: 2 } }
-        ]
-      }
-    ],
-    statements: []
-  }
-}
 --
 
 $ flan finalAst.fval1
@@ -157,26 +109,6 @@ stderr:
 Cannot override final method `m` of class `A` in class `B`.
 --
 exit 1
-
-badFinal.fval1:
-fval1: #core.flan.ast.Program@1 {
-  body: #core.flan.ast.Block@1 {
-    funcs: [
-      #core.flan.ast.Class@1 {
-        name: @A,
-        superclass: #core.flan.ast.VarRef@1 { name: @Object },
-        staticConstructor: #core.flan.ast.Function@1 { args: [], expr: #core.flan.ast.Block@1 { statements: [] } },
-        instanceConstructor: #core.flan.ast.Function@1 {
-          args: [],
-          expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] }
-        },
-        finalMethodNames: [ @m ]
-      }
-    ],
-    statements: []
-  }
-}
---
 
 $ flan badFinal.fval1
 --

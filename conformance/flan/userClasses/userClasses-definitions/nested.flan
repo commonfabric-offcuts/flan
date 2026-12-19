@@ -1,0 +1,27 @@
+class Outer {
+  const v = 3
+
+  public inner() :: Int {
+    class Inner {
+      const w
+
+      constructor(w) {}
+
+      public sum() :: Int => v + w
+    }
+
+    return new Inner(4).sum()
+  }
+}
+
+const r = {
+  class Local {
+    const v = 7
+
+    public get() :: Int => v
+  }
+
+  => new Local().get()
+}
+
+[new Outer().inner(), r]

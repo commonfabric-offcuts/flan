@@ -1,0 +1,4 @@
+{ a: 1, b: 2 }.overlay({ b: 3, c: 4 }, { c: 5 })
+{ a: 1 }.overlay()
+{}.overlay({}, { a: 1 }, {})
+{ a: { x: 1 } }.overlay({ a: { y: 2 } })

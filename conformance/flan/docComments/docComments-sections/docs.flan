@@ -1,0 +1,7 @@
+const funcs = it.payload[@body].payload[@funcs]
+
+funcs.map(fn (-, f) => [
+  f.payload[@doc] ?? @none,
+  f.payload[@args].map(fn (-, a) => a.payload[@doc] ?? @none),
+  f.payload[@resultDoc] ?? @none
+])

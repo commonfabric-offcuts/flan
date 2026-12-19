@@ -156,25 +156,6 @@ key-1025.txt:1:6: `symbol` too long: more than 1024 code points.
 --
 exit 1
 
-runtime.flan:
-import { fval1 } from core:dataFormats
-
-fn chars(n) :: String {
-  let s = ""
-  let i = 0
-  while (i < n) {
-    s = `${s}a`
-    i += 1
-  }
-  return s
-}
-
-fval1.write(stdout, [
-  {}.with(chars(1024), 1).keys()[0].string.length,
-  try { => {}.with(chars(1025), 1) } catch (e) { => e.problem }
-])
---
-
 $ flan runtime.flan
 [
   1024,

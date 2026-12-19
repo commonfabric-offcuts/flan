@@ -1,0 +1,7 @@
+const a = [
+  1,
+  ---
+  In an array.
+  ---
+  2
+]

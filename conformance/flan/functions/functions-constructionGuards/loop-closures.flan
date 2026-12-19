@@ -1,0 +1,14 @@
+let fns = []
+let i = 0
+while (i < 2) {
+  const T = (i == 0) ? Int : String
+  const f = fn (x :: T) :: T => x
+  fns = fns.append(f)
+  i += 1
+}
+[
+  fns[0](7),
+  fns[1]("ok"),
+  try { => fns[0]("no") } catch (e) { => e.problem.tag },
+  try { => fns[1](7) } catch (e) { => e.problem.tag }
+]

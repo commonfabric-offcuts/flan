@@ -1,0 +1,33 @@
+class Range {
+  const low
+  const high
+
+  constructor(a, b) {
+    if (a <= b) {
+      low  = a
+      high = b
+    } else {
+      low  = b
+      high = a
+    }
+  }
+
+  public span() :: Int => high - low
+}
+
+class Checked {
+  const value
+
+  constructor(v) {
+    if (v < 0) {
+      throw #my.Negative@1(v)
+    }
+    value = v
+  }
+
+  public get() :: Int => value
+}
+
+[new Range(3, 10).span(), new Range(10, 3).span()]
+new Checked(5).get()
+try { new Checked(-1) } catch (e) { => e.problem }

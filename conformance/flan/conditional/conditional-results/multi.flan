@@ -1,0 +1,6 @@
+import { debug } from core:dataFormats
+
+const x = (true
+  ? @one
+  : @two)
+debug.write(stdout, x)

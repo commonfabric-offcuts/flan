@@ -9,22 +9,6 @@
 # row of a table of cases, one row to a line of output.
 #
 
-scalars.flan:
-[intrinsics."infix <"(1, 2), intrinsics."infix <="(1, 2), intrinsics."infix >"(1, 2), intrinsics."infix >="(1, 2), intrinsics."infix <=>"(1, 2) ?? @unordered, intrinsics."infix <=>"(2, 1) ?? @unordered]
-[intrinsics."infix <"(2, 1), intrinsics."infix <="(2, 1), intrinsics."infix >"(2, 1), intrinsics."infix >="(2, 1), intrinsics."infix <=>"(2, 1) ?? @unordered, intrinsics."infix <=>"(1, 2) ?? @unordered]
-[intrinsics."infix <"(1, 1), intrinsics."infix <="(1, 1), intrinsics."infix >"(1, 1), intrinsics."infix >="(1, 1), intrinsics."infix <=>"(1, 1) ?? @unordered, intrinsics."infix <=>"(1, 1) ?? @unordered]
-[intrinsics."infix <"(-1, 0), intrinsics."infix <="(-1, 0), intrinsics."infix >"(-1, 0), intrinsics."infix >="(-1, 0), intrinsics."infix <=>"(-1, 0) ?? @unordered, intrinsics."infix <=>"(0, -1) ?? @unordered]
-[intrinsics."infix <"(0, -0), intrinsics."infix <="(0, -0), intrinsics."infix >"(0, -0), intrinsics."infix >="(0, -0), intrinsics."infix <=>"(0, -0) ?? @unordered, intrinsics."infix <=>"(-0, 0) ?? @unordered]
-[intrinsics."infix <"(123456789012345678901234567890, 123456789012345678901234567891), intrinsics."infix <="(123456789012345678901234567890, 123456789012345678901234567891), intrinsics."infix >"(123456789012345678901234567890, 123456789012345678901234567891), intrinsics."infix >="(123456789012345678901234567890, 123456789012345678901234567891), intrinsics."infix <=>"(123456789012345678901234567890, 123456789012345678901234567891) ?? @unordered, intrinsics."infix <=>"(123456789012345678901234567891, 123456789012345678901234567890) ?? @unordered]
-[intrinsics."infix <"(false, true), intrinsics."infix <="(false, true), intrinsics."infix >"(false, true), intrinsics."infix >="(false, true), intrinsics."infix <=>"(false, true) ?? @unordered, intrinsics."infix <=>"(true, false) ?? @unordered]
-[intrinsics."infix <"(true, true), intrinsics."infix <="(true, true), intrinsics."infix >"(true, true), intrinsics."infix >="(true, true), intrinsics."infix <=>"(true, true) ?? @unordered, intrinsics."infix <=>"(true, true) ?? @unordered]
-[intrinsics."infix <"(null, null), intrinsics."infix <="(null, null), intrinsics."infix >"(null, null), intrinsics."infix >="(null, null), intrinsics."infix <=>"(null, null) ?? @unordered, intrinsics."infix <=>"(null, null) ?? @unordered]
-[intrinsics."infix <"(undefined, undefined), intrinsics."infix <="(undefined, undefined), intrinsics."infix >"(undefined, undefined), intrinsics."infix >="(undefined, undefined), intrinsics."infix <=>"(undefined, undefined) ?? @unordered, intrinsics."infix <=>"(undefined, undefined) ?? @unordered]
-[intrinsics."infix <"(@a, @b), intrinsics."infix <="(@a, @b), intrinsics."infix >"(@a, @b), intrinsics."infix >="(@a, @b), intrinsics."infix <=>"(@a, @b) ?? @unordered, intrinsics."infix <=>"(@b, @a) ?? @unordered]
-[intrinsics."infix <"(@a, @a), intrinsics."infix <="(@a, @a), intrinsics."infix >"(@a, @a), intrinsics."infix >="(@a, @a), intrinsics."infix <=>"(@a, @a) ?? @unordered, intrinsics."infix <=>"(@a, @a) ?? @unordered]
-[intrinsics."infix <"(@a, @"a b"), intrinsics."infix <="(@a, @"a b"), intrinsics."infix >"(@a, @"a b"), intrinsics."infix >="(@a, @"a b"), intrinsics."infix <=>"(@a, @"a b") ?? @unordered, intrinsics."infix <=>"(@"a b", @a) ?? @unordered]
---
-
 $ fvi --no-read --write-format=compact --load-from=scalars.flan
 [true,true,false,false,@"<",@">"]
 [false,false,true,true,@">",@"<"]
@@ -41,19 +25,6 @@ $ fvi --no-read --write-format=compact --load-from=scalars.flan
 [true,true,false,false,@"<",@">"]
 --
 
-strings.flan:
-[intrinsics."infix <"("", ""), intrinsics."infix <="("", ""), intrinsics."infix >"("", ""), intrinsics."infix >="("", ""), intrinsics."infix <=>"("", "") ?? @unordered, intrinsics."infix <=>"("", "") ?? @unordered]
-[intrinsics."infix <"("", "a"), intrinsics."infix <="("", "a"), intrinsics."infix >"("", "a"), intrinsics."infix >="("", "a"), intrinsics."infix <=>"("", "a") ?? @unordered, intrinsics."infix <=>"("a", "") ?? @unordered]
-[intrinsics."infix <"("a", "b"), intrinsics."infix <="("a", "b"), intrinsics."infix >"("a", "b"), intrinsics."infix >="("a", "b"), intrinsics."infix <=>"("a", "b") ?? @unordered, intrinsics."infix <=>"("b", "a") ?? @unordered]
-[intrinsics."infix <"("a", "A"), intrinsics."infix <="("a", "A"), intrinsics."infix >"("a", "A"), intrinsics."infix >="("a", "A"), intrinsics."infix <=>"("a", "A") ?? @unordered, intrinsics."infix <=>"("A", "a") ?? @unordered]
-[intrinsics."infix <"("a", "ab"), intrinsics."infix <="("a", "ab"), intrinsics."infix >"("a", "ab"), intrinsics."infix >="("a", "ab"), intrinsics."infix <=>"("a", "ab") ?? @unordered, intrinsics."infix <=>"("ab", "a") ?? @unordered]
-[intrinsics."infix <"("ab", "b"), intrinsics."infix <="("ab", "b"), intrinsics."infix >"("ab", "b"), intrinsics."infix >="("ab", "b"), intrinsics."infix <=>"("ab", "b") ?? @unordered, intrinsics."infix <=>"("b", "ab") ?? @unordered]
-[intrinsics."infix <"("\u{e9}", "e\u{301}"), intrinsics."infix <="("\u{e9}", "e\u{301}"), intrinsics."infix >"("\u{e9}", "e\u{301}"), intrinsics."infix >="("\u{e9}", "e\u{301}"), intrinsics."infix <=>"("\u{e9}", "e\u{301}") ?? @unordered, intrinsics."infix <=>"("e\u{301}", "\u{e9}") ?? @unordered]
-[intrinsics."infix <"("\u{ffff}", "\u{10000}"), intrinsics."infix <="("\u{ffff}", "\u{10000}"), intrinsics."infix >"("\u{ffff}", "\u{10000}"), intrinsics."infix >="("\u{ffff}", "\u{10000}"), intrinsics."infix <=>"("\u{ffff}", "\u{10000}") ?? @unordered, intrinsics."infix <=>"("\u{10000}", "\u{ffff}") ?? @unordered]
-[intrinsics."infix <"("\u{d800}", "\u{10000}"), intrinsics."infix <="("\u{d800}", "\u{10000}"), intrinsics."infix >"("\u{d800}", "\u{10000}"), intrinsics."infix >="("\u{d800}", "\u{10000}"), intrinsics."infix <=>"("\u{d800}", "\u{10000}") ?? @unordered, intrinsics."infix <=>"("\u{10000}", "\u{d800}") ?? @unordered]
-[intrinsics."infix <"("z", "\u{e9}"), intrinsics."infix <="("z", "\u{e9}"), intrinsics."infix >"("z", "\u{e9}"), intrinsics."infix >="("z", "\u{e9}"), intrinsics."infix <=>"("z", "\u{e9}") ?? @unordered, intrinsics."infix <=>"("\u{e9}", "z") ?? @unordered]
---
-
 $ fvi --no-read --write-format=compact --load-from=strings.flan
 [false,true,false,true,@"==",@"=="]
 [true,true,false,false,@"<",@">"]
@@ -65,15 +36,6 @@ $ fvi --no-read --write-format=compact --load-from=strings.flan
 [true,true,false,false,@"<",@">"]
 [true,true,false,false,@"<",@">"]
 [true,true,false,false,@"<",@">"]
---
-
-blobs.flan:
-[intrinsics."infix <"(#0x[], #0x[]), intrinsics."infix <="(#0x[], #0x[]), intrinsics."infix >"(#0x[], #0x[]), intrinsics."infix >="(#0x[], #0x[]), intrinsics."infix <=>"(#0x[], #0x[]) ?? @unordered, intrinsics."infix <=>"(#0x[], #0x[]) ?? @unordered]
-[intrinsics."infix <"(#0x[], #0x[00]), intrinsics."infix <="(#0x[], #0x[00]), intrinsics."infix >"(#0x[], #0x[00]), intrinsics."infix >="(#0x[], #0x[00]), intrinsics."infix <=>"(#0x[], #0x[00]) ?? @unordered, intrinsics."infix <=>"(#0x[00], #0x[]) ?? @unordered]
-[intrinsics."infix <"(#0x[01], #0x[02]), intrinsics."infix <="(#0x[01], #0x[02]), intrinsics."infix >"(#0x[01], #0x[02]), intrinsics."infix >="(#0x[01], #0x[02]), intrinsics."infix <=>"(#0x[01], #0x[02]) ?? @unordered, intrinsics."infix <=>"(#0x[02], #0x[01]) ?? @unordered]
-[intrinsics."infix <"(#0x[01], #0x[01 00]), intrinsics."infix <="(#0x[01], #0x[01 00]), intrinsics."infix >"(#0x[01], #0x[01 00]), intrinsics."infix >="(#0x[01], #0x[01 00]), intrinsics."infix <=>"(#0x[01], #0x[01 00]) ?? @unordered, intrinsics."infix <=>"(#0x[01 00], #0x[01]) ?? @unordered]
-[intrinsics."infix <"(#0x[ff], #0x[01 00]), intrinsics."infix <="(#0x[ff], #0x[01 00]), intrinsics."infix >"(#0x[ff], #0x[01 00]), intrinsics."infix >="(#0x[ff], #0x[01 00]), intrinsics."infix <=>"(#0x[ff], #0x[01 00]) ?? @unordered, intrinsics."infix <=>"(#0x[01 00], #0x[ff]) ?? @unordered]
-[intrinsics."infix <"(#0x[01 02], #0x[01 02]), intrinsics."infix <="(#0x[01 02], #0x[01 02]), intrinsics."infix >"(#0x[01 02], #0x[01 02]), intrinsics."infix >="(#0x[01 02], #0x[01 02]), intrinsics."infix <=>"(#0x[01 02], #0x[01 02]) ?? @unordered, intrinsics."infix <=>"(#0x[01 02], #0x[01 02]) ?? @unordered]
 --
 
 $ fvi --no-read --write-format=compact --load-from=blobs.flan
@@ -89,14 +51,6 @@ $ fvi --no-read --write-format=compact --load-from=blobs.flan
 # A `hash` is ordered by its algorithm tag and then its bytes, so two of
 # different tags are no error.
 #
-
-hashes.flan:
-[intrinsics."infix <"(#0x[h: 01], #0x[h: 01]), intrinsics."infix <="(#0x[h: 01], #0x[h: 01]), intrinsics."infix >"(#0x[h: 01], #0x[h: 01]), intrinsics."infix >="(#0x[h: 01], #0x[h: 01]), intrinsics."infix <=>"(#0x[h: 01], #0x[h: 01]) ?? @unordered, intrinsics."infix <=>"(#0x[h: 01], #0x[h: 01]) ?? @unordered]
-[intrinsics."infix <"(#0x[h: 01], #0x[h: 02]), intrinsics."infix <="(#0x[h: 01], #0x[h: 02]), intrinsics."infix >"(#0x[h: 01], #0x[h: 02]), intrinsics."infix >="(#0x[h: 01], #0x[h: 02]), intrinsics."infix <=>"(#0x[h: 01], #0x[h: 02]) ?? @unordered, intrinsics."infix <=>"(#0x[h: 02], #0x[h: 01]) ?? @unordered]
-[intrinsics."infix <"(#0x[h: 01], #0x[h: 01 00]), intrinsics."infix <="(#0x[h: 01], #0x[h: 01 00]), intrinsics."infix >"(#0x[h: 01], #0x[h: 01 00]), intrinsics."infix >="(#0x[h: 01], #0x[h: 01 00]), intrinsics."infix <=>"(#0x[h: 01], #0x[h: 01 00]) ?? @unordered, intrinsics."infix <=>"(#0x[h: 01 00], #0x[h: 01]) ?? @unordered]
-[intrinsics."infix <"(#0x[g: 02], #0x[h: 01]), intrinsics."infix <="(#0x[g: 02], #0x[h: 01]), intrinsics."infix >"(#0x[g: 02], #0x[h: 01]), intrinsics."infix >="(#0x[g: 02], #0x[h: 01]), intrinsics."infix <=>"(#0x[g: 02], #0x[h: 01]) ?? @unordered, intrinsics."infix <=>"(#0x[h: 01], #0x[g: 02]) ?? @unordered]
-[intrinsics."infix <"(#0x[h: ff], #0x[i: 00]), intrinsics."infix <="(#0x[h: ff], #0x[i: 00]), intrinsics."infix >"(#0x[h: ff], #0x[i: 00]), intrinsics."infix >="(#0x[h: ff], #0x[i: 00]), intrinsics."infix <=>"(#0x[h: ff], #0x[i: 00]) ?? @unordered, intrinsics."infix <=>"(#0x[i: 00], #0x[h: ff]) ?? @unordered]
---
 
 $ fvi --no-read --write-format=compact --load-from=hashes.flan
 [false,true,false,true,@"==",@"=="]

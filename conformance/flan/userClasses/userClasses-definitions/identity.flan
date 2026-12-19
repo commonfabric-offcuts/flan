@@ -1,0 +1,8 @@
+class P {
+  unused const x = 1
+}
+
+const p = new P()
+[p instanceof P, p instanceof Object, p.class == P, P.name]
+[P.superclass == Object, P.class.name]
+[p == p, p == new P(), p != new P(), [p, 1] == [p, 1]]

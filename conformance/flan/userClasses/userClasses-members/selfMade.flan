@@ -1,0 +1,10 @@
+class O {
+  const k = 7
+  class I {
+    static const MADE = new I()
+    static public madeK() :: Int => MADE.get()
+    public get() :: Int => k
+  }
+  public f() :: Int => I.madeK()
+}
+new O().f()

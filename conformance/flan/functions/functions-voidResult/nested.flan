@@ -1,0 +1,21 @@
+let out = 0
+
+fn outer(flag) :: void {
+  const picked = if (flag) { => 10 } else { => 20 }
+  fn inner(x) :: Int {
+    if (x > 0) { return x * 2 }
+    return 0
+  }
+  const arrow = fn (x) => x + 1
+  out = inner(picked) + arrow(1)
+  return
+}
+
+fn typedOuter() :: Int {
+  fn innerVoid() :: void { return }
+  innerVoid()
+  return 7
+}
+
+outer(true)
+[out, typedOuter()]

@@ -1,0 +1,6 @@
+[intrinsics."infix :==:"(@a, @a), intrinsics."infix :!=:"(@a, @a), intrinsics."infix :==:"(@a, @a), intrinsics."infix :!=:"(@a, @a)]
+[intrinsics."infix :==:"(@a, @b), intrinsics."infix :!=:"(@a, @b), intrinsics."infix :==:"(@b, @a), intrinsics."infix :!=:"(@b, @a)]
+[intrinsics."infix :==:"(@a, @"a"), intrinsics."infix :!=:"(@a, @"a"), intrinsics."infix :==:"(@"a", @a), intrinsics."infix :!=:"(@"a", @a)]
+[intrinsics."infix :==:"(@"", @""), intrinsics."infix :!=:"(@"", @""), intrinsics."infix :==:"(@"", @""), intrinsics."infix :!=:"(@"", @"")]
+[intrinsics."infix :==:"(@Donut@2, @"Donut@2"), intrinsics."infix :!=:"(@Donut@2, @"Donut@2"), intrinsics."infix :==:"(@"Donut@2", @Donut@2), intrinsics."infix :!=:"(@"Donut@2", @Donut@2)]
+[intrinsics."infix :==:"(@Donut@2, @Donut@3), intrinsics."infix :!=:"(@Donut@2, @Donut@3), intrinsics."infix :==:"(@Donut@3, @Donut@2), intrinsics."infix :!=:"(@Donut@3, @Donut@2)]

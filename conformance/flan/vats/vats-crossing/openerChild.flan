@@ -1,0 +1,1 @@
+=> fn () => fileSystem.openWrite("opened.txt")

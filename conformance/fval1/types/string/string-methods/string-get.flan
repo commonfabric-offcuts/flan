@@ -1,0 +1,8 @@
+"abc"[0]
+"a😀b"[1]
+"a😀b"[2]
+"a😀b"[3] ?? @out
+"abc"[-1] ?? @negative
+""[0] ?? @empty
+"abc"[2]?
+"abc"[3]?

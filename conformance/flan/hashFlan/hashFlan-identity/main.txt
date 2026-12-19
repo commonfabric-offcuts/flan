@@ -32,32 +32,6 @@ $ fvi --no-read --write-format=compact \
 # `iota` and `"flan:" || 0x81 || 0x80 || int(seq)` for an object.
 #
 
-stream.flan:
-fn intPayload(n) {
-  let bytes = []
-  let v = n
-  while (true) {
-    const b = v & 0xff
-    bytes = [b, ...bytes]
-    v = v >> 8
-    const done = (v == 0) ? ((b & 0x80) == 0) : ((v == -1) && ((b & 0x80) != 0))
-    if (done) { break }
-  }
-  => [bytes.length, ...bytes]
-}
-
-const prefix = [0x66, 0x6c, 0x61, 0x6e, 0x3a]
-const i = intrinsics.iota()
-const iotaStream = [...prefix, 0x80, ...intPayload(i.sequence)] as Blob
-const outIotaStream = [...prefix, 0x80, ...intPayload(stdout.iota.sequence)] as Blob
-const outObjStream = [...prefix, 0x81, 0x80, ...intPayload(stdout.iota.sequence)] as Blob
-[
-  i.hash(@flan).blob == iotaStream.hash(@sha256).blob,
-  stdout.iota.hash(@flan).blob == outIotaStream.hash(@sha256).blob,
-  stdout.hash(@flan).blob == outObjStream.hash(@sha256).blob
-]
---
-
 $ fvi --no-read --write-format=compact --load-from=stream.flan
 [true,true,true]
 --
@@ -65,19 +39,6 @@ $ fvi --no-read --write-format=compact --load-from=stream.flan
 #
 # Inside values.
 #
-
-compounds.flan:
-const a = intrinsics.iota()
-const b = intrinsics.iota()
-[
-  [a].hash(@flan) == [a].hash(@flan),
-  [a].hash(@flan) != [b].hash(@flan),
-  [a].hash(@flan) != a.hash(@flan),
-  [1, { a: stdout }, #T@1(a)].hash(@flan) == [1, { a: stdout }, #T@1(a)].hash(@flan),
-  [1, { a: stdout }, #T@1(a)].hash(@flan) != [1, { a: stdout }, #T@1(b)].hash(@flan),
-  { a: [a, b] }.hash(@flan) != { a: [b, a] }.hash(@flan)
-]
---
 
 $ fvi --no-read --write-format=compact --load-from=compounds.flan
 [true,true,true,true,true,true]
@@ -104,10 +65,6 @@ $ fvi --no-read --write-format=compact 'const h = intrinsics.iota().hash(@flan).
 #
 # The count goes on from one input value to the next, and so do the hashes.
 #
-
-series.fval:
-1 2
---
 
 $ fvi --write-format=compact '[it, intrinsics.iota()].hash(@flan)' < series.fval \
   | fvi --no-read --write-format=compact 'const done = intrinsics.iota(); let vs = []; while (true) { const v = dataFormats.fval1.read(stdin) ?? done; if (v :==: done) { break }; vs = [...vs, v] }; [vs.length, vs[0].tag, vs[1].tag, vs[0] != vs[1]]'

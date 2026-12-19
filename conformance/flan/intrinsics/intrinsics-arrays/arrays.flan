@@ -1,0 +1,4 @@
+intrinsics.array()
+intrinsics.array(1, "a", @b, [2], { c: 3 })
+intrinsics.array(...[1, 2], 3, ...[])
+intrinsics.array(intrinsics.array(1)) == [[1]]

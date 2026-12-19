@@ -1,0 +1,25 @@
+class Shape {
+  const name
+
+  constructor(name) {}
+
+  public describe() :: Array => [name, this.area()]
+  public area() :: Int => 0
+  public "get kind"() :: Symbol => @shape
+}
+
+class Square extends Shape {
+  const side
+
+  constructor(side) {
+    super(@square)
+  }
+
+  public area() :: Int => side * side
+  public describe() :: Array => [...super.describe(), side]
+  public "get kind"() :: Array => [super.kind, @square]
+}
+
+const s = new Square(3)
+[s.describe(), s.kind, s.area(), s instanceof Square, s instanceof Shape,
+  Square.superclass.name, Square.class.superclass.name, s.class.name]

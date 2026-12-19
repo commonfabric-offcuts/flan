@@ -1,0 +1,21 @@
+class A {
+  const tag = @a
+
+  constructor() {
+    this.label()
+  }
+
+  public label() => tag
+}
+
+class B extends A {
+  const own = @own
+
+  constructor() {
+    super()
+  }
+
+  public label() => [super.label(), own]
+}
+
+new B()

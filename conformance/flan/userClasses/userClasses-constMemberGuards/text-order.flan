@@ -1,0 +1,38 @@
+let log = []
+fn note(x) { log = log.append(x); return x }
+const ?NoGuard = void
+
+class InstBody {
+  const a = note(@a)
+  const x :: NoGuard
+  const b = note(@b)
+  constructor() { note(@body); x = 1 }
+  public all() => [a, x, b]
+}
+const e1 = try { new InstBody() } catch (e) { => e.problem.tag }
+const log1 = log
+log = []
+
+class InstArg {
+  const a = note(@a)
+  const x :: Int
+  const b = note(@b)
+  constructor(x) { note(@body) }
+  public all() => [a, x, b]
+}
+const e2 = try { new InstArg("bad") } catch (e) { => e.problem.tag }
+const log2 = log
+log = []
+
+const e3 = try {
+  unused const c = (class StatBody {
+    static const a = note(@sa)
+    static const x :: NoGuard
+    static const b = note(@sb)
+    static { note(@sbody); x = 1 }
+    static public all() => [a, x, b]
+  })
+} catch (e) { => e.problem.tag }
+const log3 = log
+
+[[e1, log1], [e2, log2], [e3, log3]]

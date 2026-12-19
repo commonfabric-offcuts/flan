@@ -3,12 +3,6 @@
 # evaluated against each one.
 #
 
-values.fval:
-[1, 2]
-"abc"
-#T@1(null)
---
-
 $ fvi --write-format=compact '{ n: (it.class.name), v: (it) }' < values.fval
 {n:@Array,v:[1,2]}
 {n:@String,v:"abc"}
@@ -22,11 +16,6 @@ $ fvi --write-format=compact '[(it), hole * (2)][0]; { (it.class.name.string): 1
 {String:1}
 #T@1(null)
 {Pickle:1}
---
-
-lengths.fval:
-[1]
-[1, 2, 3]
 --
 
 $ fvi --write-format=compact '[hole * (it.length), (it[0])]' < lengths.fval

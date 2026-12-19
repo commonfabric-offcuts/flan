@@ -1,0 +1,4 @@
+{ a: 1, b: 2, c: 3 }.without(@a, "c")
+{ a: 1 }.without(@z)
+{ a: 1 }.without()
+{ a: 1 }.without(@a)

@@ -1,0 +1,10 @@
+class Point {
+  const x = 3
+  public moved(d) => x + d
+}
+const p = new Point()
+const f = child(read("objectsChild.flan"))
+const a = f(p)
+const b = f(p)
+const c = f()
+=> [a[0] == p, a[1], a[2], b[3], c[0] == p]

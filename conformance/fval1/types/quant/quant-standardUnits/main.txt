@@ -6,18 +6,6 @@
 # `labs` fixture's entries for the same values.
 #
 
-hashes.fval:
-#quant[epochNsec: 0]
-#quant[epochNsec: 42]
-#quant[epochDay: 42]
-#quant[durationNsec: 42]
-#quant[durationDay: 42]
-#quant[durationDay: 7]
-#quant[epochNsec: 9223372036854775808]
-#quant[epochNsec: -9223372036854775808]
-#quant[epochDay: -1]
---
-
 $ fvi --write-format=compact 'it.hash(@fid1)' < hashes.fval
 #base64[fid1:L5Jj9Sv8gqGM3i46EfTcn-EXxcRGzr61nr805Jtb2C4]
 #base64[fid1:up8HgtQTFL5jSeruaxD2kSGbA6wHlxgjFpJ2TO3QbKc]

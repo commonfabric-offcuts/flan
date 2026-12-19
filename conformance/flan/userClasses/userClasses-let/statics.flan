@@ -1,0 +1,22 @@
+class Made {
+  static let count = 0
+  static let ?latest
+
+  static {
+    count = 0
+  }
+
+  static public make(tag) :: Made {
+    count += 1
+    latest = tag
+    return new Made()
+  }
+
+  static public seen() :: Array => [count, ?latest]
+  public total() :: Int => class.count
+}
+
+const first = Made.seen()
+unused const a = Made.make(@a)
+const m = Made.make(@b)
+[first, Made.seen(), m.total()]

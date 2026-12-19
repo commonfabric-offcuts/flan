@@ -3,18 +3,6 @@
 # in both forms, for every kind of value.
 #
 
-value.fval:
-{
-  a: [1, 2.5, "x", @sym, null, undefined, true, hole * 2, nan],
-  b: #Donut@2 { filled: false },
-  c: #widget@1(#EpochDay@1(7)),
-  d: #base64 [fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],
-  e: #0x [00010203],
-  f: #Unavailable@1 { reason: "error", errorKind: "network" },
-  "g h": #a.b.C@1 {}
-}
---
-
 $ fvi --write-format=compact < value.fval
 {a:[1,2.5,"x",@sym,null,undefined,true,hole*2,nan],b:#Donut@2{filled:false},c:#widget@1(#EpochDay@1(7)),d:#base64[fid1:KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],e:#0x[00010203],f:#Unavailable@1{errorKind:"network",reason:"error"},"g h":#a.b.C@1{}}
 --
@@ -81,10 +69,6 @@ $ fvi --write-format=debug < value.fval
 # Record keys too: the `debug` form writes a key in the tag syntax unquoted,
 # as FVAL1 does, and quotes any other that is not a whole number.
 #
-
-keys.fval:
-{ Tag@1: 1, "a.b": 2, a.b@1: 3, 10: 4, "x y": 5 }
---
 
 $ fvi --write-format=compact < keys.fval
 {10:4,Tag@1:1,"a.b":2,a.b@1:3,"x y":5}

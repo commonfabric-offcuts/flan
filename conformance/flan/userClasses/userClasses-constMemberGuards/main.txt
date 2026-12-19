@@ -10,31 +10,6 @@
 # assignments: accepted cases.
 #
 
-ways-ok.flan:
-class Item {
-  const tag :: Symbol = @item
-  const count :: Int
-  const label :: String
-  const ?note :: String
-  const ?extra :: Int = void
-
-  constructor(count, labelText, ?note) {
-    if (count > 0) {
-      label = labelText
-    } else {
-      label = "zero"
-    }
-  }
-
-  public describe() :: Array => [tag, count, label, note ?? "none", extra?]
-}
-
-[
-  new Item(3, "three", "ok").describe(),
-  new Item(0, "ignored").describe()
-]
---
-
 $ fvi --no-read --load-from=ways-ok.flan --write-format=compact
 [[@item,3,"three","ok",false],[@item,0,"zero","none",false]]
 --
@@ -42,24 +17,6 @@ $ fvi --no-read --load-from=ways-ok.flan --write-format=compact
 #
 # Static initializers and static block assignments: accepted cases.
 #
-
-static-ok.flan:
-class Config {
-  static const version :: Int = 2
-  static const name :: String
-  static const ?tag :: Symbol = void
-  static const ?alt :: Symbol
-
-  static {
-    name = "flan"
-    alt = ?void
-  }
-
-  static public info() :: Array => [version, name, tag?, alt?]
-}
-
-Config.info()
---
 
 $ fvi --no-read --load-from=static-ok.flan --write-format=compact
 [2,"flan",false,false]
@@ -70,30 +27,8 @@ $ fvi --no-read --load-from=static-ok.flan --write-format=compact
 # argument guard: both checks run, the argument's first.
 #
 
-both-guards.flan:
-class Base {}
-class Sub extends Base {}
-class Holder {
-  const x :: Sub
-  constructor(x :: Base) {}
-  public ok() :: Boolean => x instanceof Sub
-}
-new Holder(new Sub()).ok()
---
-
 $ fvi --no-read --load-from=both-guards.flan --write-format=compact
 true
---
-
-both-guards-arg-fail.flan:
-class Base {}
-class Sub extends Base {}
-class Holder {
-  const x :: Sub
-  constructor(x :: Base) {}
-  public ok() => x instanceof Sub
-}
-new Holder("no").ok()
 --
 
 $ fvi --no-read --load-from=both-guards-arg-fail.flan --write-format=compact
@@ -102,17 +37,6 @@ stderr:
 both-guards-arg-fail.flan:8:1-16: The value must be accepted by `Base`; got a value of class `String`.
 --
 exit 1
-
-both-guards-member-fail.flan:
-class Base {}
-class Sub extends Base {}
-class Holder {
-  const x :: Sub
-  constructor(x :: Base) {}
-  public ok() => x instanceof Sub
-}
-new Holder(new Base()).ok()
---
 
 $ fvi --no-read --load-from=both-guards-member-fail.flan --write-format=compact
 --
@@ -174,50 +98,8 @@ exit 1
 # User-defined guard with `.assertAccepts()`.
 #
 
-guard-ok.flan:
-class PosGuard {
-  public assertAccepts(x) :: void {
-    Int.assertAccepts(x)
-    if (x <= 0) {
-      throw #core.problem.NotAccepted@1 {
-        className: x.class.name,
-        guardName: @Pos
-      }
-    }
-  }
-}
-const Pos = new PosGuard()
-class Counter {
-  const start :: Pos
-  constructor(start) {}
-  public get() :: Int => start
-}
-new Counter(7).get()
---
-
 $ fvi --no-read --load-from=guard-ok.flan --write-format=compact
 7
---
-
-guard-bad.flan:
-class PosGuard {
-  public assertAccepts(x) :: void {
-    Int.assertAccepts(x)
-    if (x <= 0) {
-      throw #core.problem.NotAccepted@1 {
-        className: x.class.name,
-        guardName: @Pos
-      }
-    }
-  }
-}
-const Pos = new PosGuard()
-class Counter {
-  const start :: Pos
-  constructor(start) {}
-  public get() => start
-}
-new Counter(-1).get()
 --
 
 $ fvi --no-read --load-from=guard-bad.flan --write-format=compact
@@ -232,36 +114,8 @@ exit 1
 # is made.
 #
 
-subclass.flan:
-class Base {
-  const id :: Int
-  constructor(id) {}
-  public getId() :: Int => id
-}
-class Sub extends Base {
-  const name :: String
-  constructor(id, name) { super(id) }
-  public pair() :: Array => [this.getId(), name]
-}
-new Sub(4, "sub").pair()
---
-
 $ fvi --no-read --load-from=subclass.flan --write-format=compact
 [4,"sub"]
---
-
-subclass-fail.flan:
-class Base {
-  const id :: Int
-  constructor(id) {}
-  public getId() => id
-}
-class Sub extends Base {
-  const name :: String
-  constructor(id, name) { super(id) }
-  public pair() => [this.getId(), name]
-}
-new Sub("bad", "sub").pair()
 --
 
 $ fvi --no-read --load-from=subclass-fail.flan --write-format=compact
@@ -278,32 +132,6 @@ exit 1
 # helper, member class, wrong side, and `let` guard name rejected; constructor
 # local does not shadow the guard.
 #
-
-scope-ok.flan:
-const T = Int
-class C {
-  const U = String
-  const a :: U = "ok"
-  const b :: T
-  const c :: U
-  static const ST = Int
-  static const s :: ST = 9
-  static const s2 :: ST
-
-  static {
-    s2 = 10
-  }
-
-  constructor(val, c) {
-    const T = String
-    unused const local :: T = "local"
-    b = val
-  }
-
-  public all() :: Array => [a, b, c, class.s, class.s2]
-}
-new C(12, "hi").all()
---
 
 $ fvi --no-read --load-from=scope-ok.flan --write-format=compact
 ["ok",12,"hi",9,10]
@@ -377,47 +205,6 @@ exit 1
 # position in text order, before later initializers and before the constructor
 # body or static block.
 #
-
-text-order.flan:
-let log = []
-fn note(x) { log = log.append(x); return x }
-const ?NoGuard = void
-
-class InstBody {
-  const a = note(@a)
-  const x :: NoGuard
-  const b = note(@b)
-  constructor() { note(@body); x = 1 }
-  public all() => [a, x, b]
-}
-const e1 = try { new InstBody() } catch (e) { => e.problem.tag }
-const log1 = log
-log = []
-
-class InstArg {
-  const a = note(@a)
-  const x :: Int
-  const b = note(@b)
-  constructor(x) { note(@body) }
-  public all() => [a, x, b]
-}
-const e2 = try { new InstArg("bad") } catch (e) { => e.problem.tag }
-const log2 = log
-log = []
-
-const e3 = try {
-  unused const c = (class StatBody {
-    static const a = note(@sa)
-    static const x :: NoGuard
-    static const b = note(@sb)
-    static { note(@sbody); x = 1 }
-    static public all() => [a, x, b]
-  })
-} catch (e) { => e.problem.tag }
-const log3 = log
-
-[[e1, log1], [e2, log2], [e3, log3]]
---
 
 $ fvi --no-read --load-from=text-order.flan --write-format=compact
 [[@core.problem.VoidUsed@1,[@a]],[@core.problem.NotAccepted@1,[@a]],[@core.problem.VoidUsed@1,[@sa]]]

@@ -1,0 +1,12 @@
+import { fval1 } from core:dataFormats
+const rules = fviErrors()
+fn show(name, noRead, importHint) :: void {
+  fval1.write(stdout, rules[@unboundHintOf](name, "it", noRead, importHint),
+    layout: @compact)
+}
+// `it` with `--no-read`: there is no input.
+show("it", true, "")
+// `it` with input: the runtime's hint, none here.
+show("it", false, "")
+// Another name with `--no-read`: the runtime's hint.
+show("x", true, " (a hint)")

@@ -6,10 +6,6 @@
 # Value: #0x [101112131415161718]
 #
 
-value-1.fval:
-#0x [101112131415161718]
---
-
 $ fvi --write-format=compact \
   'it.class.name; it.length; it.size; it[0]; it[0]; it[0]; it[1]; it[2]' \
   < value-1.fval
@@ -46,10 +42,6 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 # Value: #0x[AB cD 12 ef]
 #
 
-value-2.fval:
-#0x[AB cD 12 ef]
---
-
 $ fvi --write-format=compact \
   'it.class.name; it.length; it.size; it[0]; it[1]; it[2]; it[3]' \
   < value-2.fval
@@ -66,10 +58,6 @@ $ fvi --write-format=compact \
 # Value: [#0x[], #0x[abcd]]
 #
 
-value-3.fval:
-[#0x[], #0x[abcd]]
---
-
 $ fvi --write-format=compact \
   'it[0].size; it[0]; it[1].length; it[1][1]; it[1]' < \
   value-3.fval
@@ -84,10 +72,6 @@ $ fvi --write-format=compact \
 # Value: the same bytes in base64 and in spaced hex
 #
 
-value-4.fval:
-[#base64 [AQID], #0x [0 1 0 2 03], #base64 []]
---
-
 $ fvi --write-format=compact 'it[0]; it[0].length; it[1]; it[2]' < value-4.fval
 #0x[010203]
 3
@@ -101,16 +85,6 @@ $ fvi --write-format=compact 'it[0]; it[0].length; it[1]; it[2]' < value-4.fval
 # presence test `x?` says whether there is a byte. A key that is not an `int`
 # is an error.
 #
-
-blob-get.flan:
-#0x[00ff10][0]
-#0x[00ff10][1]
-#0x[00ff10][3] ?? @out
-#0x[00ff10][-1] ?? @negative
-#0x[][0] ?? @empty
-#0x[00ff10][2]?
-#0x[00ff10][3]?
---
 
 $ fvi --no-read --write-format=compact --load-from=blob-get.flan
 0

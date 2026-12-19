@@ -1,0 +1,10 @@
+stdout.printStr(```
+  $```flan
+  one \
+  line\tand ``ticks``
+  $```
+  ```)
+stdout.printStr(```$$
+  $5 is $` here, and $$` is `, and $$$` is $`
+  -```)
+stdout.printStr("|\n")

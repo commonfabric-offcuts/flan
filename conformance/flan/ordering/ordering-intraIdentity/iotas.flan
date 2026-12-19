@@ -1,0 +1,8 @@
+const one = intrinsics.iota()
+const two = intrinsics.iota()
+[intrinsics."infix <"(one, two), intrinsics."infix <="(one, two), intrinsics."infix >"(one, two), intrinsics."infix >="(one, two), intrinsics."infix <=>"(one, two) ?? @unordered, intrinsics."infix <=>"(two, one) ?? @unordered]
+[intrinsics."infix <"(two, one), intrinsics."infix <="(two, one), intrinsics."infix >"(two, one), intrinsics."infix >="(two, one), intrinsics."infix <=>"(two, one) ?? @unordered, intrinsics."infix <=>"(one, two) ?? @unordered]
+[intrinsics."infix <"(one, one), intrinsics."infix <="(one, one), intrinsics."infix >"(one, one), intrinsics."infix >="(one, one), intrinsics."infix <=>"(one, one) ?? @unordered, intrinsics."infix <=>"(one, one) ?? @unordered]
+[intrinsics."infix <"(stdin.iota, one), intrinsics."infix <="(stdin.iota, one), intrinsics."infix >"(stdin.iota, one), intrinsics."infix >="(stdin.iota, one), intrinsics."infix <=>"(stdin.iota, one) ?? @unordered, intrinsics."infix <=>"(one, stdin.iota) ?? @unordered]
+[intrinsics."infix <"(stderr.iota, one), intrinsics."infix <="(stderr.iota, one), intrinsics."infix >"(stderr.iota, one), intrinsics."infix >="(stderr.iota, one), intrinsics."infix <=>"(stderr.iota, one) ?? @unordered, intrinsics."infix <=>"(one, stderr.iota) ?? @unordered]
+[intrinsics."infix <"(stdin.iota, stdin.iota), intrinsics."infix <="(stdin.iota, stdin.iota), intrinsics."infix >"(stdin.iota, stdin.iota), intrinsics."infix >="(stdin.iota, stdin.iota), intrinsics."infix <=>"(stdin.iota, stdin.iota) ?? @unordered, intrinsics."infix <=>"(stdin.iota, stdin.iota) ?? @unordered]

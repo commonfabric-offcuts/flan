@@ -1,0 +1,12 @@
+fval1:#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Call@1 {
+    target: #core.flan.ast.Call@1 {
+      target: #core.flan.ast.Call@1 {
+        target: #core.flan.ast.VarRef@1 { name: @intrinsics },
+        message: #core.flan.ast.Message@1 { name: @iota, args: [] }
+      },
+      message: #core.flan.ast.Message@1 { name: @"get class", args: [] }
+    },
+    message: #core.flan.ast.Message@1 { name: @"get name", args: [] }
+  }
+}

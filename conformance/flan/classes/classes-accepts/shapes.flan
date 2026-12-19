@@ -1,0 +1,11 @@
+class Shape {}
+class Circle extends Shape {}
+const c = new Circle()
+[
+  Shape.accepts(c),
+  Circle.accepts(c),
+  Circle.accepts(new Shape()),
+  Object.accepts(c),
+  Shape.class.accepts(Circle),
+  Circle.class.accepts(Shape)
+]

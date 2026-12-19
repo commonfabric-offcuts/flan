@@ -1,0 +1,8 @@
+{
+  color: @ansi16,
+  colorMode: @dark,
+  paletteOverrides: {
+    light: { int: { bold: null, dim: null, color: "green", background: null } },
+    dark: { int: { bold: true, dim: null, color: "red", background: null } }
+  }
+}

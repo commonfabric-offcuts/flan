@@ -1,0 +1,5 @@
+[intrinsics."infix :==:"(#0x[], #0x[]), intrinsics."infix :!=:"(#0x[], #0x[]), intrinsics."infix :==:"(#0x[], #0x[]), intrinsics."infix :!=:"(#0x[], #0x[])]
+[intrinsics."infix :==:"(#0x[00ff], #0x[00ff]), intrinsics."infix :!=:"(#0x[00ff], #0x[00ff]), intrinsics."infix :==:"(#0x[00ff], #0x[00ff]), intrinsics."infix :!=:"(#0x[00ff], #0x[00ff])]
+[intrinsics."infix :==:"(#0x[00ff], #0x[00fe]), intrinsics."infix :!=:"(#0x[00ff], #0x[00fe]), intrinsics."infix :==:"(#0x[00fe], #0x[00ff]), intrinsics."infix :!=:"(#0x[00fe], #0x[00ff])]
+[intrinsics."infix :==:"(#0x[00], #0x[0000]), intrinsics."infix :!=:"(#0x[00], #0x[0000]), intrinsics."infix :==:"(#0x[0000], #0x[00]), intrinsics."infix :!=:"(#0x[0000], #0x[00])]
+[intrinsics."infix :==:"(#0x[000102], #base64[AAEC]), intrinsics."infix :!=:"(#0x[000102], #base64[AAEC]), intrinsics."infix :==:"(#base64[AAEC], #0x[000102]), intrinsics."infix :!=:"(#base64[AAEC], #0x[000102])]

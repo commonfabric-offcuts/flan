@@ -1,0 +1,2 @@
+[intrinsics."infix :<:"(false, true)]
+[intrinsics."infix :<:"(true, false)]

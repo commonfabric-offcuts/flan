@@ -1,0 +1,8 @@
+class Point {
+  static const early = [
+    Point.accepts(new Point()),
+    Point.assertAccepts(new Point())?
+  ]
+  public "get early"() :: Array => Point.early
+}
+new Point().early

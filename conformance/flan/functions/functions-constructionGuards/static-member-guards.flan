@@ -1,0 +1,20 @@
+class Base {
+  static const G = Int
+  static class Inner {}
+  static fn check(x :: G) :: G => x
+  static const V = 5
+  static { unused const r = check(V) }
+  static public make() :: Inner => new Inner()
+  static public take(x :: Inner) :: Inner => x
+  static public ok() :: Int => V
+}
+class Sub extends Base {}
+const bi = Base.make()
+const si = Sub.make()
+[
+  Base.ok(),
+  Base.take(bi) == bi,
+  Sub.take(si) == si,
+  try { => Base.take(si) } catch (e) { => e.problem.tag },
+  try { => Sub.take(bi) } catch (e) { => e.problem.tag }
+]

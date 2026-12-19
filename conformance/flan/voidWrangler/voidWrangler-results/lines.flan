@@ -1,0 +1,7 @@
+(intrinsics.iota().name ??
+  7)
+[intrinsics.iota().name ??
+  8]
+intrinsics.iota().name ?? [
+  9
+].length

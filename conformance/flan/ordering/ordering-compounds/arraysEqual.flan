@@ -1,0 +1,5 @@
+[intrinsics."infix :<:"([1, hole, 2], [1, hole, 2]), intrinsics."infix :<=:"([1, hole, 2], [1, hole, 2]), intrinsics."infix :>:"([1, hole, 2], [1, hole, 2]), intrinsics."infix :>=:"([1, hole, 2], [1, hole, 2])]
+[intrinsics."infix :<:"([hole * 2], [hole, hole]), intrinsics."infix :<=:"([hole * 2], [hole, hole]), intrinsics."infix :>:"([hole * 2], [hole, hole]), intrinsics."infix :>=:"([hole * 2], [hole, hole])]
+[intrinsics."infix :<:"([hole], [undefined]), intrinsics."infix :<=:"([hole], [undefined]), intrinsics."infix :>:"([hole], [undefined]), intrinsics."infix :>=:"([hole], [undefined])]
+[intrinsics."infix :<:"([null], [hole]), intrinsics."infix :<=:"([null], [hole]), intrinsics."infix :>:"([null], [hole]), intrinsics."infix :>=:"([null], [hole])]
+[intrinsics."infix :<:"([1, [2, [3]]], [1, [2, [3]]]), intrinsics."infix :<=:"([1, [2, [3]]], [1, [2, [3]]]), intrinsics."infix :>:"([1, [2, [3]]], [1, [2, [3]]]), intrinsics."infix :>=:"([1, [2, [3]]], [1, [2, [3]]])]

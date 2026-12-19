@@ -1,0 +1,5 @@
+[
+  #quant["abc def": 1],
+  #quant[a.b: -0.0],
+  #T@1(#quant["": nan])
+]

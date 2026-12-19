@@ -1,0 +1,16 @@
+import { fval1 } from core:dataFormats
+const policy = ttyPolicy()
+fn show(tty, facts) :: void {
+  const decision = policy[@decide](tty, facts)
+
+  fval1.write(stdout, decision, layout: @compact)
+}
+// No options, a terminal of 120 columns.
+show({}, { columns: 120, isTerminal: true })
+// No options, not a terminal.
+show({}, { isTerminal: false })
+// What `--tty=none` gives (no limit, treated as not a terminal), on a
+// terminal.
+show({ notTerminal: true, width: @none }, { columns: 120, isTerminal: true })
+// A width and `@on`, not a terminal.
+show({ incrementalWrites: @on, width: 72 }, { isTerminal: false })

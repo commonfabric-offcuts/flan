@@ -8,30 +8,6 @@
 # and message.
 #
 
-parse.flan:
-import { fval1 } from core:dataFormats
-import { messageOf } from core:errors
-import { parse } from core:options
-
-const description = {
-  conflicts: [[@out, @all]],
-  options:   {
-    all:     { short: "a" },
-    help:    { long: "help", short: "h", stops: true },
-    out:     { long: "out", short: "o", takes: "a path" },
-    version: { long: "version", stops: true }
-  }
-}
-
-const result = try {
-  => parse(description, args)
-} catch (e) {
-  => [e.problem, messageOf(e)]
-}
-
-fval1.write(stdout, result, layout: @compact)
---
-
 $ flan parse.flan --help
 {args:[],options:{help:true}}
 --

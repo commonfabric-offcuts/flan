@@ -1,0 +1,16 @@
+class Sum {
+  let total
+
+  constructor(n) {
+    total = 0
+    let i = n
+    while (i > 0) {
+      total += i
+      i -= 1
+    }
+  }
+
+  public get() :: Int => total
+}
+
+new Sum(4).get()

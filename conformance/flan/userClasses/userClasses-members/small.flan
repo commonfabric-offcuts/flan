@@ -1,0 +1,1 @@
+unused class O { unused fn h() => 1; unused class I {}; unused static class S {} }

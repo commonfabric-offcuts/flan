@@ -3,14 +3,6 @@
 # which is the method `with` of an empty record.
 #
 
-records.flan:
-intrinsics.record()
-intrinsics.record(@a, 1, "b", 2)
-intrinsics.record(@a, 1, @a, 2)
-intrinsics.record(@a, intrinsics.record(@b, [1]))
-intrinsics.record("x y", 1) == { "x y": 1 }
---
-
 $ fvi --no-read --write-format=compact --load-from=records.flan
 {}
 {a:1,b:2}

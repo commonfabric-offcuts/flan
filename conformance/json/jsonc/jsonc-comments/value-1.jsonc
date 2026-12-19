@@ -1,0 +1,10 @@
+// A leading comment.
+{
+  "a": /* inline */ 1, // trailing
+  /* before a key */ "b": [
+    2, // after an element
+    3
+  ]
+} // after the value
+/* And a block comment
+   at the end. */

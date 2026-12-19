@@ -1,0 +1,22 @@
+class A {
+  const x
+
+  constructor(x) {}
+
+  public ax() :: Array => [x, h()]
+  fn h() :: Symbol => @a
+}
+
+class B extends A {
+  const x
+
+  constructor(a, x) {
+    super(a)
+  }
+
+  public bx() :: Array => [x, h()]
+  fn h() :: Symbol => @b
+}
+
+const b = new B(1, 2)
+[b.ax(), b.bx()]

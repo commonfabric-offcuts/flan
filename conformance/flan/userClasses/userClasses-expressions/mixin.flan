@@ -1,0 +1,11 @@
+class Base {
+  public base() :: Symbol => @base
+}
+
+fn withExtra(Super) => class extends Super {
+  public extra() :: Array => [this.base(), @extra]
+}
+
+const A = withExtra(Base)
+const B = withExtra(Base)
+[new A().extra(), A == B, A.superclass == Base, new A() instanceof Base]

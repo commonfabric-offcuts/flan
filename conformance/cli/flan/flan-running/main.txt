@@ -4,27 +4,6 @@
 # output, and the values of its expression statements are discarded.
 #
 
-prog.flan:
-// Prints its arguments, and how many there are.
-
-import { debug } from core:dataFormats
-
-debug.write(stdout, args, layout: @compact)
-stdout.printStr("count: ")
-debug.write(stdout, args.length)
-args.length
---
-
-errout.flan:
-stdout.printStr("out\n")
-stderr.printStr("err\n")
-stdout.printStr("out again\n")
---
-
-empty.flan:
-// Nothing here.
---
-
 #
 # Arguments after the program path go to the program as strings, even ones
 # that look like options; `--` ends the options before the path.
@@ -134,11 +113,6 @@ no value
 # A program run from a file is a block without its braces, and prints only
 # what it prints itself, its `=>` statement's value included.
 #
-
-result.flan:
-stdout.printStr("ran\n")
-=> [1, 2]
---
 
 $ flan result.flan
 ran

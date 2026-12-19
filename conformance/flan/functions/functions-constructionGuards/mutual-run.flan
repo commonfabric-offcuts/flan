@@ -1,0 +1,25 @@
+fn wrap(a :: A) :: B => a.toB()
+class A {
+  const n
+  constructor(n :: Int) {}
+  public toB() :: B => new B(this)
+  public id(other :: A) :: A => other
+  public "get n"() :: Int => n
+}
+class B {
+  const a
+  constructor(a :: A) {}
+  public get() :: Int => a.n
+}
+const Expr = (class Self {
+  public id(x :: Self) :: Self => x
+})
+const a = new A(9)
+const e = new Expr()
+[
+  wrap(a).get(),
+  a.id(a) == a,
+  e.id(e) == e,
+  try { => wrap(1) } catch (err) { => err.problem.tag },
+  try { => new B(1) } catch (err) { => err.problem.tag }
+]

@@ -1,0 +1,7 @@
+fval1: #core.flan.ast.Program@1 {
+  imports: [
+    #core.flan.ast.Import@1 { source: "core:base", bindings: [ { key: @Int, name: @a } ] },
+    #core.flan.ast.Import@1 { source: "core:base", bindings: [ { key: @Float, name: @a } ] }
+  ],
+  body: #core.flan.ast.VarRef@1 { name: @a }
+}

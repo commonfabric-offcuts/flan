@@ -1,0 +1,9 @@
+{
+  a: [1, 2.5, "x", @sym, null, undefined, true, hole * 2, nan],
+  b: #Donut@2 { filled: false },
+  c: #widget@1(#EpochDay@1(7)),
+  d: #base64 [fid1: KrnuUy3JZ7-xOs3MfdA27StXOJ9ruEX8OCbpOw-3-eY],
+  e: #0x [00010203],
+  f: #Unavailable@1 { reason: "error", errorKind: "network" },
+  "g h": #a.b.C@1 {}
+}

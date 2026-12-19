@@ -1,0 +1,9 @@
+fn make() => class Point {}
+const Early = make()
+const Late = make()
+const late1 = new Late()
+const early = new Early()
+const late2 = new Late()
+[Early.name, Late.name, Early == Late]
+[intrinsics."infix :<:"(early, late1), intrinsics."infix :<:"(late1, late2), intrinsics."infix :<:"(early, late2), intrinsics."infix :>:"(late1.iota, early.iota)]
+[intrinsics."infix :<=>:"(late2, early), intrinsics."infix :<=>:"(late1, late2), intrinsics."infix :<=>:"(early, early)]

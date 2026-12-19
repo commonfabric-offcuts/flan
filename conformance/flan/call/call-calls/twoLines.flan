@@ -1,0 +1,3 @@
+fn zero() :: Int => 7
+zero
+(zero)

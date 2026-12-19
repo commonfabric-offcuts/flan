@@ -1,0 +1,3 @@
+const r1 = i.iota()
+const r2 = i.iota()
+=> [i.class.name, i :==: intrinsics, r1 :<: intrinsics.iota(), r1, r2]

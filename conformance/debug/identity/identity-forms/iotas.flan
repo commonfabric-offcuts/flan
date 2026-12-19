@@ -1,0 +1,9 @@
+const i1 = intrinsics.iota()
+const i2 = intrinsics.iota()
+const i3 = intrinsics.iota()
+[
+  `$debug{i1}` == `#Iota(${i1.sequence})`,
+  `$debug{i1, layout: @indented}` == `#Iota(${i1.sequence})`,
+  `$debug{[stdout, { a: i1, b: [i2] }, #T@1(i3), #core.Thing(stdout)]}` == `[#OutputStream(stdout),{a:#Iota(${i1.sequence}),b:[#Iota(${i2.sequence})]},#T@1(#Iota(${i3.sequence})),#core.Thing(#OutputStream(stdout))]`,
+  `$debug{[stdout, { a: i1 }, #T@1(i2)], layout: @indented}` == `[\n  #OutputStream(stdout),\n  {\n    a: #Iota(${i1.sequence})\n  },\n  #T@1(#Iota(${i2.sequence}))\n]`
+]

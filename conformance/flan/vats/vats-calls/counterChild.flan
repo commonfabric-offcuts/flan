@@ -1,0 +1,5 @@
+let total = 0
+fn main() :: Function => fn (k) {
+  total += k
+  return total
+}

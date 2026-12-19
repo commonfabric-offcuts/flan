@@ -1,0 +1,3 @@
+const inner = dataFormats.flanCode.read(
+  fileSystem.openRead("nestedChild.flan"))
+=> vats.make(inner).init({ :vats })

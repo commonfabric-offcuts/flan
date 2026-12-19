@@ -1,0 +1,2 @@
+const n = it.length
+[n, ...xs]

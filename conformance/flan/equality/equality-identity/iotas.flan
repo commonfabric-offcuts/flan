@@ -1,0 +1,5 @@
+const a = intrinsics.iota()
+const b = intrinsics.iota()
+[intrinsics."infix :==:"(a, a), intrinsics."infix :!=:"(a, a), intrinsics."infix :==:"(a, b), intrinsics."infix :!=:"(a, b), intrinsics."infix :==:"(b, a)]
+[intrinsics."infix :==:"(intrinsics.iota(), intrinsics.iota()), intrinsics."infix :!=:"(intrinsics.iota(), intrinsics.iota())]
+[a.sequence >= 0, intrinsics."infix :==:"(b.sequence, a.sequence + 1), intrinsics."infix :==:"(a, a.sequence)]

@@ -12,38 +12,12 @@
 # initialization makes an object.
 #
 
-origin.flan:
-class Point {
-  const x
-  constructor(x) {}
-  static const ORIGIN = new Point(0)
-  static const NAME = [this.name, this.superclass.name, this.objectReady]
-  static public origin() :: Point => ORIGIN
-  static public name2() :: Array => NAME
-  public getX() :: Int => x
-}
-[Point.origin().getX(), Point.name2(), Point.objectReady,
-  Point.origin() instanceof Point]
---
-
 $ fvi --no-read --load-from=origin.flan --write-format=compact
 [0,[@Point,@Object,false],true,true]
 --
 
 # A static method called before the class is ready ends the run: the
 # `catch` does not catch it, and the `finally` does not run.
-
-early.flan:
-unused const r = try {
-  => (class A {
-    unused static const K = A.f()
-    static public f() :: Int => 1
-  })
-} catch { => @caught } finally {
-  stdout.printStr("finally\n")
-}
-stdout.printStr("after\n")
---
 
 $ flan early.flan
 --

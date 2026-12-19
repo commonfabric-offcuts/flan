@@ -3,14 +3,6 @@
 # each other's output.
 #
 
-indented-1.fval:
-#base64[sha256: 47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU]
---
-
-compact-1.fval:
-#base64[sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU]
---
-
 $ fvi --write-format=compact < indented-1.fval
 -- < compact-1.fval
 
@@ -22,14 +14,6 @@ $ fvi < indented-1.fval
 
 $ fvi --write-format=compact < compact-1.fval
 -- < compact-1.fval
-
-indented-2.fval:
-#base64[md5: 1B2M2Y8AsgTpgAmY7PhCfg]
---
-
-compact-2.fval:
-#base64[md5:1B2M2Y8AsgTpgAmY7PhCfg]
---
 
 $ fvi --write-format=compact < indented-2.fval
 -- < compact-2.fval
@@ -43,14 +27,6 @@ $ fvi < indented-2.fval
 $ fvi --write-format=compact < compact-2.fval
 -- < compact-2.fval
 
-indented-3.fval:
-#base64[goodHash7: AAECAwQFBgcI]
---
-
-compact-3.fval:
-#base64[goodHash7:AAECAwQFBgcI]
---
-
 $ fvi --write-format=compact < indented-3.fval
 -- < compact-3.fval
 
@@ -62,14 +38,6 @@ $ fvi < indented-3.fval
 
 $ fvi --write-format=compact < compact-3.fval
 -- < compact-3.fval
-
-indented-4.fval:
-#base64[a.b@1: AAECAwQFBgcI]
---
-
-compact-4.fval:
-#base64[a.b@1:AAECAwQFBgcI]
---
 
 $ fvi --write-format=compact < indented-4.fval
 -- < compact-4.fval
@@ -83,14 +51,6 @@ $ fvi < indented-4.fval
 $ fvi --write-format=compact < compact-4.fval
 -- < compact-4.fval
 
-indented-5.fval:
-#base64[x: AA]
---
-
-compact-5.fval:
-#base64[x:AA]
---
-
 $ fvi --write-format=compact < indented-5.fval
 -- < compact-5.fval
 
@@ -102,14 +62,6 @@ $ fvi < indented-5.fval
 
 $ fvi --write-format=compact < compact-5.fval
 -- < compact-5.fval
-
-indented-6.fval:
-#base64[x: _w]
---
-
-compact-6.fval:
-#base64[x:_w]
---
 
 $ fvi --write-format=compact < indented-6.fval
 -- < compact-6.fval
@@ -123,14 +75,6 @@ $ fvi < indented-6.fval
 $ fvi --write-format=compact < compact-6.fval
 -- < compact-6.fval
 
-indented-7.fval:
-#base64[x: -_8]
---
-
-compact-7.fval:
-#base64[x:-_8]
---
-
 $ fvi --write-format=compact < indented-7.fval
 -- < compact-7.fval
 
@@ -142,17 +86,6 @@ $ fvi < indented-7.fval
 
 $ fvi --write-format=compact < compact-7.fval
 -- < compact-7.fval
-
-indented-8.fval:
-[
-  #base64[a: AA],
-  #base64[b: AAE]
-]
---
-
-compact-8.fval:
-[#base64[a:AA],#base64[b:AAE]]
---
 
 $ fvi --write-format=compact < indented-8.fval
 -- < compact-8.fval
@@ -166,16 +99,6 @@ $ fvi < indented-8.fval
 $ fvi --write-format=compact < compact-8.fval
 -- < compact-8.fval
 
-indented-9.fval:
-{
-  h: #base64[a: AA]
-}
---
-
-compact-9.fval:
-{h:#base64[a:AA]}
---
-
 $ fvi --write-format=compact < indented-9.fval
 -- < compact-9.fval
 
@@ -188,14 +111,6 @@ $ fvi < indented-9.fval
 $ fvi --write-format=compact < compact-9.fval
 -- < compact-9.fval
 
-indented-10.fval:
-#Digest@1(#base64[sha256: 47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU])
---
-
-compact-10.fval:
-#Digest@1(#base64[sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU])
---
-
 $ fvi --write-format=compact < indented-10.fval
 -- < compact-10.fval
 
@@ -207,14 +122,6 @@ $ fvi < indented-10.fval
 
 $ fvi --write-format=compact < compact-10.fval
 -- < compact-10.fval
-
-indented-11.fval:
-#base64[x@2: AA]
---
-
-compact-11.fval:
-#base64[x@2:AA]
---
 
 $ fvi --write-format=compact < indented-11.fval
 -- < compact-11.fval
@@ -232,14 +139,6 @@ $ fvi --write-format=compact < compact-11.fval
 # A payload of exactly 48 characters stays on one line.
 #
 
-indented-12.fval:
-#base64[x: ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv]
---
-
-compact-12.fval:
-#base64[x:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv]
---
-
 $ fvi --write-format=compact < indented-12.fval
 -- < compact-12.fval
 
@@ -256,17 +155,6 @@ $ fvi --write-format=compact < compact-12.fval
 # A payload past 48 characters: the tag on its own line, then 48 per line.
 #
 
-indented-13.fval:
-#base64[x:
-  ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv
-  wxyz0123456789-_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef
-]
---
-
-compact-13.fval:
-#base64[x:ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef]
---
-
 $ fvi --write-format=compact < indented-13.fval
 -- < compact-13.fval
 
@@ -282,14 +170,6 @@ $ fvi --write-format=compact < compact-13.fval
 #
 # A hash of no bytes.
 #
-
-indented-14.fval:
-#base64[x:]
---
-
-compact-14.fval:
-#base64[x:]
---
 
 $ fvi --write-format=compact < indented-14.fval
 -- < compact-14.fval
@@ -310,14 +190,6 @@ $ fvi --write-format=compact < compact-14.fval
 # `debug` form.
 #
 
-indented-15.fval:
-#base64[fid1: 0xAB]
---
-
-compact-15.fval:
-#base64[fid1:0xAB]
---
-
 $ fvi --write-format=compact < indented-15.fval
 -- < compact-15.fval
 
@@ -335,14 +207,6 @@ $ fvi --write-format=debug < compact-15.fval
 
 $ fvi --write-format=debug:compact < indented-15.fval
 -- < compact-15.fval
-
-indented-16.fval:
-#base64[fid1: 0XAB]
---
-
-compact-16.fval:
-#base64[fid1:0XAB]
---
 
 $ fvi --write-format=compact < indented-16.fval
 -- < compact-16.fval
@@ -362,14 +226,6 @@ $ fvi --write-format=debug < compact-16.fval
 $ fvi --write-format=debug:compact < indented-16.fval
 -- < compact-16.fval
 
-indented-17.fval:
-#base64[fid1: Base64AA]
---
-
-compact-17.fval:
-#base64[fid1:Base64AA]
---
-
 $ fvi --write-format=compact < indented-17.fval
 -- < compact-17.fval
 
@@ -387,14 +243,6 @@ $ fvi --write-format=debug < compact-17.fval
 
 $ fvi --write-format=debug:compact < indented-17.fval
 -- < compact-17.fval
-
-indented-18.fval:
-#base64[fid1: base64AA]
---
-
-compact-18.fval:
-#base64[fid1:base64AA]
---
 
 $ fvi --write-format=compact < indented-18.fval
 -- < compact-18.fval
@@ -414,14 +262,6 @@ $ fvi --write-format=debug < compact-18.fval
 $ fvi --write-format=debug:compact < indented-18.fval
 -- < compact-18.fval
 
-indented-19.fval:
-#base64[fid1: fid1]
---
-
-compact-19.fval:
-#base64[fid1:fid1]
---
-
 $ fvi --write-format=compact < indented-19.fval
 -- < compact-19.fval
 
@@ -439,17 +279,6 @@ $ fvi --write-format=debug < compact-19.fval
 
 $ fvi --write-format=debug:compact < indented-19.fval
 -- < compact-19.fval
-
-indented-20.fval:
-#base64[fid1:
-  0xABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrst
-  base64ghijklmnopqrstuvwxyz0123456789-_ABCDEFGHIJ
-]
---
-
-compact-20.fval:
-#base64[fid1:0xABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstbase64ghijklmnopqrstuvwxyz0123456789-_ABCDEFGHIJ]
---
 
 $ fvi --write-format=compact < indented-20.fval
 -- < compact-20.fval

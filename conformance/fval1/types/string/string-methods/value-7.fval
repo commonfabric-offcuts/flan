@@ -1,0 +1,9 @@
+[
+  "\e]0;abc\e[1mdef\u{7}x",
+  "\e]0;never ends",
+  "\e]8;;http://x link\e[0m",
+  "\ePabc\u{7}def",
+  "\e]0;abc\e]0;t\u{7}x",
+  "\e]0;t\e\\x",
+  "\e_abc\u{18}x\u{1a}y"
+]

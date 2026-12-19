@@ -60,14 +60,6 @@ program:1:1-25: #my.Oops@1{x:1}
 --
 exit 1
 
-uncaught.flan:
-fn f() :: void {
-  throw #my.Oops@1(1)
-}
-
-f()
---
-
 $ flan uncaught.flan
 --
 stderr:
@@ -163,20 +155,6 @@ exit 1
 
 # In a vat a program made, it ends the vat: the controller sees `VatEnded`,
 # whose cause is an `Error` of the problem, with the stack of where it arose.
-
-bad.flan:
-fn main() => fn () => throw { #a@1(1), cause: 5 }
---
-
-ended.flan:
-const v = vats.make(dataFormats.flanCode.parse(
-  dataFormats.string.read(fileSystem.openRead("bad.flan"), toEnd: true)))
-const f = v.init()
-=> try { f() } catch (e) {
-  => [errors.messageOf(e), e.cause.problem, e.cause.stack.length > 0,
-    v.endReason]
-}
---
 
 $ flan --eval "$(cat ended.flan)"
 [

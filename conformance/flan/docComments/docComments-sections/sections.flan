@@ -1,0 +1,25 @@
+---
+Scales a sum.
+
+* args:
+  * a: The first number.
+  * b: The second, which may be left out,
+    in which case it counts as `0`.
+
+    A second paragraph.
+  * k: The scale.
+* returns: The scaled sum.
+---
+fn sum(a, -, ?b, ...-, scale: k :: Int) :: Int => (a + (b ?? 0)) * k
+
+---
+* args:
+  * n: A number.
+* returns: Half of it: allowed, as the parse cannot tell what `return`
+  gives.
+---
+fn half(n) :: Int {
+  return n / 2
+}
+
+stdout.printStr(`${sum(1, 0, 2, scale: 3)} ${half(4)}\n`)

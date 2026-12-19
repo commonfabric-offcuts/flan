@@ -31,10 +31,6 @@ true
 # says so.
 #
 
-opposite.flan:
-intrinsics."infix !="(intrinsics."infix =="(1, 2), intrinsics."infix !="(1, 2)); intrinsics."infix !="(intrinsics."infix =="(1, 1), intrinsics."infix !="(1, 1)); intrinsics."infix =="(intrinsics."infix =="(1, 1), true); intrinsics."infix =="(intrinsics."infix !="("a", "b"), true); intrinsics."infix !="(intrinsics."infix =="(nan, nan), intrinsics."infix !="(nan, nan))
---
-
 $ fvi --no-read --write-format=compact --load-from=opposite.flan
 true
 true
@@ -104,16 +100,6 @@ exit 1
 # The method `op ==`, which every type has: one argument, of the receiver's
 # type, and a `boolean`.
 #
-
-methods.flan:
-[(1)."op =="(1), (1)."op =="(2)]
-["a"."op =="("a"), "a"."op =="("b")]
-[null."op =="(null), undefined."op =="(undefined), true."op =="(false), @a."op =="(@a)]
-[nan."op =="(nan), (-0.0)."op =="(0.0), (0.0)."op =="(0.0)]
-[#0x[01]."op =="(#0x[01]), #0x[h: 01]."op =="(#0x[h: 01]), #quant[u: 1]."op =="(#quant[u: 2])]
-[stdin."op =="(stdin), stdin.iota."op =="(stdin.iota), stdout."op =="(stderr)]
-[(1)."op =="(1).class.name]
---
 
 $ fvi --no-read --write-format=compact --load-from=methods.flan
 [true,false]

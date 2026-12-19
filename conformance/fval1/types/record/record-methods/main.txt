@@ -6,10 +6,6 @@
 # Value: { a: 10, b: true }
 #
 
-value-1.fval:
-{ a: 10, b: true }
---
-
 $ fvi --write-format=compact 'it.class.name; it.size; it[@a]; it[@b]' \
   < value-1.fval
 @Record
@@ -44,10 +40,6 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 # A record with nested values and quoted, numeric, and spaced keys.
 #
 
-value-2.fval:
-{ "a": { b: [ 1, { c: "deep" } ] }, 10: "ten", "x y": true }
---
-
 $ fvi --write-format=compact \
   'it.class.name; it.size; it[@a][@b][1][@c]; it[@a].size; it[@a][@b].length; it["10"]; it["x y"]; it[@a]' \
   < value-2.fval
@@ -64,10 +56,6 @@ true
 #
 # Value: { 1: "one", a: 2 }
 #
-
-value-3.fval:
-{ 1: "one", a: 2 }
---
 
 $ fvi --write-format=compact 'it.class.name; it.size; it["1"]; it[@a]' \
   < value-3.fval
@@ -115,10 +103,6 @@ exit 1
 # A key written in the tag syntax is the string it denotes.
 #
 
-value-4.fval:
-{ Tag@1: 1, com.example.Thing@2: 2, "a.b": 3 }
---
-
 $ fvi --write-format=compact \
   'it.size; it["Tag@1"]; it["com.example.Thing@2"]; it["a.b"]' \
   < value-4.fval
@@ -142,16 +126,6 @@ $ fvi 'it["Tag"] ?? @none' < value-4.fval
 # them, a key being a `symbol` or a `string` naming the same key, and a later
 # pair winning over an earlier one of the same key.
 #
-
-with.flan:
-{ a: 1 }.with(@b, 2, "c", 3)
-{ a: 1, b: 2 }.with(@a, 9, @a, 10)
-{ a: 1 }.with()
-{ a: 1 }.with(@a, 1)
-{}.with("a b", [1])
-{ a: 1 }.with(@a)
-{ a: 1 }.with("b")
---
 
 $ fvi --no-read --write-format=compact --load-from=with.flan
 {a:1,b:2,c:3}
@@ -189,13 +163,6 @@ exit 1
 # a key the record lacks is no matter.
 #
 
-without.flan:
-{ a: 1, b: 2, c: 3 }.without(@a, "c")
-{ a: 1 }.without(@z)
-{ a: 1 }.without()
-{ a: 1 }.without(@a)
---
-
 $ fvi --no-read --write-format=compact --load-from=without.flan
 {b:2}
 {a:1}
@@ -217,13 +184,6 @@ exit 1
 # not convert is that error.
 #
 
-overlay.flan:
-{ a: 1, b: 2 }.overlay({ b: 3, c: 4 }, { c: 5 })
-{ a: 1 }.overlay()
-{}.overlay({}, { a: 1 }, {})
-{ a: { x: 1 } }.overlay({ a: { y: 2 } })
---
-
 $ fvi --no-read --write-format=compact --load-from=overlay.flan
 {a:1,b:3,c:5}
 {a:1}
@@ -244,18 +204,6 @@ exit 1
 # whether it is. A key of the wrong type is an error, and so is the `void`
 # anywhere a value is required.
 #
-
-record-get.flan:
-{ a: 1 }[@a]
-{ a: 1 }[@a]
-{ a: 1 }[@b]
-{ a: 1 }[@b] ?? @none
-{ a: 1 }[@b] ?? @none
-{}[@a] ?? @none
-{ a: 1 }[@a]?
-{ a: 1 }[@b]?
-{ a: { b: 2 } }[@a][@b]
---
 
 $ fvi --no-read --write-format=compact --load-from=record-get.flan
 1

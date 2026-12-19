@@ -1,0 +1,4 @@
+const all = [intrinsics.iota(),
+  ...xs.map(fn (-, x) => (x instanceof Object) ? x.iota : x)]
+=> all.map(fn (-, a) => all.filter(fn (-, b) => b.sequence == a.sequence)
+  .length)

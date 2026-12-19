@@ -3,19 +3,6 @@
 # nothing else beyond JSON.
 #
 
-value-1.jsonc:
-// A leading comment.
-{
-  "a": /* inline */ 1, // trailing
-  /* before a key */ "b": [
-    2, // after an element
-    3
-  ]
-} // after the value
-/* And a block comment
-   at the end. */
---
-
 $ fvi --read-format=jsonc --write-format=compact < value-1.jsonc
 {a:1.0,b:[2.0,3.0]}
 --
@@ -28,20 +15,9 @@ $ fvi --read-format=jsonc:whole-file --write-format=compact < value-1.jsonc
 # Comments between the values of a series, and a text that is only comments.
 #
 
-series.jsonc:
-// one
-1 /* two */ 2 // three
-/* four */
---
-
 $ fvi --read-format=jsonc --write-format=compact < series.jsonc
 1.0
 2.0
---
-
-onlyComments.jsonc:
-// nothing here
-/* nor here */
 --
 
 $ fvi --read-format=jsonc --write-format=compact < onlyComments.jsonc
@@ -82,22 +58,12 @@ stderr:
 --
 exit 1
 
-hashComment.jsonc:
-# comment
-1
---
-
 $ fvi --read-format=jsonc < hashComment.jsonc
 --
 stderr:
 stdin:1:1: Unexpected character: `#`.
 --
 exit 1
-
-unterminated.jsonc:
-/* never ends
-1
---
 
 $ fvi --read-format=jsonc < unterminated.jsonc
 --

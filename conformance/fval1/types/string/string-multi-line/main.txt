@@ -8,42 +8,16 @@
 # lines at all is the empty string.
 #
 
-one-line.fval:
-"""
-abc
-"""
---
-
 $ fvi --write-format=compact < one-line.fval
 "abc\n"
---
-
-no-lines.fval:
-"""
-"""
 --
 
 $ fvi --write-format=compact < no-lines.fval
 ""
 --
 
-empty-line.fval:
-"""
-
-"""
---
-
 $ fvi --write-format=compact < empty-line.fval
 "\n"
---
-
-lines.fval:
-"""
-first
-second
-
-fourth
-"""
 --
 
 $ fvi --write-format=compact < lines.fval
@@ -55,21 +29,8 @@ $ fvi --write-format=compact < lines.fval
 # last line and on any other.
 #
 
-suppressed.fval:
-"""
-no newline \
-before this, nor one after\
-"""
---
-
 $ fvi --write-format=compact < suppressed.fval
 "no newline before this, nor one after"
---
-
-only-suppressed.fval:
-"""
-\
-"""
 --
 
 $ fvi --write-format=compact < only-suppressed.fval
@@ -82,13 +43,6 @@ $ fvi --write-format=compact < only-suppressed.fval
 # line before the last still joins that line to the next.
 #
 
-dash.fval:
-"""
-first
-last, with no newline
--"""
---
-
 $ fvi --write-format=compact < dash.fval
 "first\nlast, with no newline"
 --
@@ -99,42 +53,16 @@ $ fvi < dash.fval
 $ fvi --write-format=debug < dash.fval
 -- < dash.fval
 
-dash-one-line.fval:
-"""
-abc
--"""
---
-
 $ fvi --write-format=compact < dash-one-line.fval
 "abc"
---
-
-dash-empty-line.fval:
-"""
-
--"""
 --
 
 $ fvi --write-format=compact < dash-empty-line.fval
 ""
 --
 
-dash-after-empty-line.fval:
-"""
-a
-
--"""
---
-
 $ fvi --write-format=compact < dash-after-empty-line.fval
 "a\n"
---
-
-dash-joined.fval:
-"""
-joined \
-to this, and no newline
--"""
 --
 
 $ fvi --write-format=compact < dash-joined.fval
@@ -145,13 +73,6 @@ $ fvi --write-format=compact < dash-joined.fval
 # The `-` is at the closing line's indentation: the spaces and tabs before
 # it are what is taken off of every content line.
 #
-
-dash-indented.fval:
-  """
-    two spaces begin this line
-  none begin this one
-  -"""
---
 
 $ fvi --write-format=compact < dash-indented.fval
 "  two spaces begin this line\nnone begin this one"
@@ -175,25 +96,8 @@ $ fvi --write-format=compact < dash-tabs.fval
 # written with longer runs.
 #
 
-dash-content.fval:
-"""
--""
-  -"x
-- """
--\"""
--
-"""
---
-
 $ fvi --write-format=compact < dash-content.fval
 "-\"\"\n  -\"x\n- \"\"\"\n-\"\"\"\n-\n"
---
-
-dash-four-quotes.fval:
-""""
-"""
--""" a dash and three begin this line
--""""
 --
 
 $ fvi --write-format=compact < dash-four-quotes.fval
@@ -206,23 +110,8 @@ $ fvi --write-format=compact < dash-four-quotes.fval
 # need not have it.
 #
 
-indented.fval:
-  """
-  flush
-    deeper
-
-  flush again
-  """
---
-
 $ fvi --write-format=compact < indented.fval
 "flush\n  deeper\n\nflush again\n"
---
-
-unindented-close.fval:
-    """
-    all four spaces are content
-"""
 --
 
 $ fvi --write-format=compact < unindented-close.fval
@@ -246,34 +135,12 @@ $ fvi --write-format=compact < tabs.fval
 # begins no run.
 #
 
-quotes.fval:
-"""
-a "b" ""c"" """d""" """"
-""
-  "indented
-\"""
-"""
---
-
 $ fvi --write-format=compact < quotes.fval
 "a \"b\" \"\"c\"\" \"\"\"d\"\"\" \"\"\"\"\n\"\"\n  \"indented\n\"\"\"\n"
 --
 
-four-quotes.fval:
-""""
-"""
-  """ after spaces
-""""
---
-
 $ fvi --write-format=compact < four-quotes.fval
 "\"\"\"\n  \"\"\" after spaces\n"
---
-
-five-quotes.fval:
-"""""
-""""
-"""""
 --
 
 $ fvi --write-format=compact < five-quotes.fval
@@ -299,28 +166,8 @@ $ fvi --write-format=compact < escapes.fval
 # What follows the closing run on its line is read as it is anywhere.
 #
 
-followed.fval:
-["""
-  in an array
-  """, 1, { a: """
-  in a record
-  """, b: #T@1("""
-x
-""") }]
---
-
 $ fvi --write-format=compact < followed.fval
 ["in an array\n",1,{a:"in a record\n",b:#T@1("x\n")}]
---
-
-dash-followed.fval:
-["""
-  in an array
-  -""", 1, { a: """
-  in a record
-  -""", b: #T@1("""
-x
--""") }]
 --
 
 $ fvi --write-format=compact < dash-followed.fval
@@ -331,14 +178,6 @@ $ fvi --write-format=compact < dash-followed.fval
 # A multi-line string is a string wherever one is written: as a record key,
 # and as a symbol's name.
 #
-
-key.fval:
-{ """
-  k\
-  """: @"""
-  s\
-  """ }
---
 
 $ fvi --write-format=compact < key.fval
 {k:@s}
@@ -375,44 +214,11 @@ $ printf '"""\r\na\r\nb\r\n-"""' | fvi --write-format=compact
 # name are written as single-line strings.
 #
 
-top.fval:
-"""
-first
-  second, with two spaces
-
-fourth, and no newline
--"""
---
-
 $ fvi < top.fval
 -- < top.fval
 
 $ fvi --write-format=compact < top.fval
 "first\n  second, with two spaces\n\nfourth, and no newline"
---
-
-nested.fval:
-{
-  a: """
-    x
-    y
-    """,
-  b: [
-    """
-      in an array
-      """,
-    #T@1("""
-      in parentheses
-      """),
-    #T@1 [
-      """
-        deeper
-        and no newline
-        -"""
-    ]
-  ],
-  "k\n": @"s\n"
-}
 --
 
 $ fvi < nested.fval
@@ -437,33 +243,6 @@ fourth, and no newline
 # one.
 #
 
-runs.fval:
-[
-  """
-    "one" and ""two"" within a line, """three""" too
-    ""two begin this one
-    """,
-  """"
-    """three begin this one
-    """",
-  """""
-    x
-      """"four, after spaces
-    """"",
-  """"
-    -"""a dash and three begin this one
-    """",
-  """""
-    x
-      -""""a dash and four, after spaces, and no newline
-    -""""",
-  """
-    -""a dash and two
-    - """a dash, a space, and three
-    -"""
-]
---
-
 $ fvi < runs.fval
 -- < runs.fval
 
@@ -475,16 +254,6 @@ $ fvi --write-format=compact < runs.fval
 # A carriage return is written as its escape, also before a newline, and a
 # string with no newline is a single-line string whatever else it holds.
 #
-
-returns.fval:
-[
-  """
-    a\r
-    b\r
-    """,
-  "no newline: \r and \"\"\""
-]
---
 
 $ fvi < returns.fval
 -- < returns.fval

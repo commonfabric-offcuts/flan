@@ -1,0 +1,5 @@
+[intrinsics."infix :==:"(stdin, stdin), intrinsics."infix :==:"(stdout, stdout), intrinsics."infix :==:"(stderr, stderr), intrinsics."infix :==:"(intrinsics, intrinsics), intrinsics."infix :==:"(stdin, stdin)]
+[intrinsics."infix :==:"(stdin, stdout), intrinsics."infix :==:"(stdout, stderr), intrinsics."infix :==:"(intrinsics, stdin), intrinsics."infix :!=:"(intrinsics, stdin), intrinsics."infix :==:"(intrinsics, intrinsics)]
+[intrinsics."infix :==:"(stdin.iota, stdin.iota), intrinsics."infix :==:"(stdout.iota, stdout.iota), intrinsics."infix :==:"(stdout.iota, stderr.iota)]
+[intrinsics."infix :==:"(stdin, stdin.iota), intrinsics."infix :!=:"(stdin, stdin.iota), intrinsics."infix :==:"(stdin.iota, stdin), intrinsics."infix :==:"(stdout, stdout.iota)]
+[intrinsics."infix :==:"(stdout.iota.name, "stdout"), intrinsics."infix :==:"(stdout.iota, "stdout"), intrinsics."infix :==:"(stdin.iota.sequence, stdin.iota.sequence), intrinsics."infix :==:"(stdin.iota, stdin.iota.sequence)]

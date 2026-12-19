@@ -1,0 +1,9 @@
+{
+  color: @ansi16,
+  paletteOverrides: {
+    border:      { background: "white" },
+    rightMargin: { background: "cyan" },
+    string:      { color: "red" }
+  },
+  width: 50
+}

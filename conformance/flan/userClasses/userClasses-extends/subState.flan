@@ -1,0 +1,17 @@
+class A {
+  unused const x
+
+  constructor(x) {}
+}
+
+class B extends A {
+  unused const x
+  unused const y = 3
+
+  constructor(a, x) {
+    super(a)
+  }
+}
+
+const b = new B(1, 2)
+debugger.inspect(b, layout: @compact) == `#B(${b.iota.sequence}) {"A.x":1,x:2,y:3}`

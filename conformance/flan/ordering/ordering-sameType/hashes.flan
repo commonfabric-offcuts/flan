@@ -1,0 +1,2 @@
+[intrinsics."infix :<:"(#0x[a: ff], #0x[b: 00]), intrinsics."infix :<:"(#0x[b: 00], #0x[b: 0000]), intrinsics."infix :<:"(#0x[b: 0000], #0x[b: 01]), intrinsics."infix :<:"(#0x[b: 01], #0x[c: 00])]
+[intrinsics."infix :<:"(#0x[b: 00], #0x[a: ff]), intrinsics."infix :<:"(#0x[b: 0000], #0x[b: 00]), intrinsics."infix :<:"(#0x[b: 01], #0x[b: 0000]), intrinsics."infix :<:"(#0x[c: 00], #0x[b: 01])]

@@ -1,0 +1,1 @@
+[intrinsics."infix :==:"(it, it), intrinsics."infix :!=:"(it, it), intrinsics."infix :==:"(it, [1, { a: nan }]), intrinsics."infix :==:"(it, { a: -0.0, b: [hole, 2] })]

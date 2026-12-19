@@ -1,0 +1,20 @@
+class Counter {
+  let count = 0
+  let ?last
+
+  public bump(n) :: Int {
+    count += n
+    last = n
+    return count
+  }
+
+  public get() :: Array => [count, ?last]
+  public reader() :: Function => fn () => count
+}
+
+const c = new Counter()
+const read = c.reader()
+const before = c.get()
+unused const b1 = c.bump(2)
+unused const b2 = c.bump(3)
+[before, c.get(), read(), new Counter().get()]

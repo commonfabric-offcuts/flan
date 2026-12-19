@@ -5,11 +5,6 @@
 # input is a syntax error.
 #
 
-source-1.flan:
-#0x ["sha256": e3b0c442 98fc1c14 9afbf4c8 996fb924
-  27ae41e4 649b934c a495991b 7852b855]
---
-
 $ fvi --no-read --write-format=compact --load-from=source-1.flan
 #base64[sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU]
 --
@@ -20,10 +15,6 @@ stderr:
 stdin:1:6: Cannot use the hash tag `"sha256"` in FVAL1: it is not a valid tag.
 --
 exit 1
-
-source-2.flan:
-#0x ["x": FF]
---
 
 $ fvi --no-read --write-format=indented --load-from=source-2.flan
 #base64[x: _w]

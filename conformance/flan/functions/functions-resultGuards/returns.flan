@@ -1,0 +1,38 @@
+fn find(xs, target) :: Int {
+  let i = 0
+  while (i < xs.length) {
+    if (xs[i] == target) {
+      block inner {
+        if (i == 0) { return 100 }
+        break inner
+      }
+      return i
+    }
+    i += 1
+  }
+  return -1
+}
+
+fn badLoop(x) :: Int {
+  while (true) {
+    return x
+  }
+}
+
+fn badNested(x) :: Int {
+  if (x) {
+    block k {
+      return "nope"
+    }
+  }
+  return 1
+}
+
+[
+  find(["a", "b", "c"], "a"),
+  find(["a", "b", "c"], "c"),
+  find(["a", "b", "c"], "z"),
+  badLoop(7),
+  try { => badLoop("no") } catch (e) { => e.problem },
+  try { => badNested(true) } catch (e) { => e.problem }
+]

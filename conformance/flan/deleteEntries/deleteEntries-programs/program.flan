@@ -1,0 +1,3 @@
+{ name: (it[@name]), (it[@drop]): delete }
+{ a: 1, (it[@drop]): delete, (it[@drop]): 3 }
+{ x: delete }.size

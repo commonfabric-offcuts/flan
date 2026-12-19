@@ -3,14 +3,6 @@
 # each other's output. A `quant` is written on one line in both forms.
 #
 
-indented-1.fval:
-#quant[epochDay: 7]
---
-
-compact-1.fval:
-#quant[epochDay:7]
---
-
 $ fvi --write-format=compact < indented-1.fval
 -- < compact-1.fval
 
@@ -22,14 +14,6 @@ $ fvi < indented-1.fval
 
 $ fvi --write-format=compact < compact-1.fval
 -- < compact-1.fval
-
-indented-2.fval:
-#quant[durationNsec: 123123456]
---
-
-compact-2.fval:
-#quant[durationNsec:123123456]
---
 
 $ fvi --write-format=compact < indented-2.fval
 -- < compact-2.fval
@@ -43,14 +27,6 @@ $ fvi < indented-2.fval
 $ fvi --write-format=compact < compact-2.fval
 -- < compact-2.fval
 
-indented-3.fval:
-#quant[epochNsec: -1700000000000000000]
---
-
-compact-3.fval:
-#quant[epochNsec:-1700000000000000000]
---
-
 $ fvi --write-format=compact < indented-3.fval
 -- < compact-3.fval
 
@@ -62,14 +38,6 @@ $ fvi < indented-3.fval
 
 $ fvi --write-format=compact < compact-3.fval
 -- < compact-3.fval
-
-indented-4.fval:
-#quant[durationDay: 0]
---
-
-compact-4.fval:
-#quant[durationDay:0]
---
 
 $ fvi --write-format=compact < indented-4.fval
 -- < compact-4.fval
@@ -83,14 +51,6 @@ $ fvi < indented-4.fval
 $ fvi --write-format=compact < compact-4.fval
 -- < compact-4.fval
 
-indented-5.fval:
-#quant[meter: 1.5]
---
-
-compact-5.fval:
-#quant[meter:1.5]
---
-
 $ fvi --write-format=compact < indented-5.fval
 -- < compact-5.fval
 
@@ -102,14 +62,6 @@ $ fvi < indented-5.fval
 
 $ fvi --write-format=compact < compact-5.fval
 -- < compact-5.fval
-
-indented-6.fval:
-#quant[epochDay: 7.0]
---
-
-compact-6.fval:
-#quant[epochDay:7.0]
---
 
 $ fvi --write-format=compact < indented-6.fval
 -- < compact-6.fval
@@ -123,14 +75,6 @@ $ fvi < indented-6.fval
 $ fvi --write-format=compact < compact-6.fval
 -- < compact-6.fval
 
-indented-7.fval:
-#quant[x: -0.0]
---
-
-compact-7.fval:
-#quant[x:-0.0]
---
-
 $ fvi --write-format=compact < indented-7.fval
 -- < compact-7.fval
 
@@ -142,14 +86,6 @@ $ fvi < indented-7.fval
 
 $ fvi --write-format=compact < compact-7.fval
 -- < compact-7.fval
-
-indented-8.fval:
-#quant[x: nan]
---
-
-compact-8.fval:
-#quant[x:nan]
---
 
 $ fvi --write-format=compact < indented-8.fval
 -- < compact-8.fval
@@ -163,14 +99,6 @@ $ fvi < indented-8.fval
 $ fvi --write-format=compact < compact-8.fval
 -- < compact-8.fval
 
-indented-9.fval:
-#quant[x: infinity]
---
-
-compact-9.fval:
-#quant[x:infinity]
---
-
 $ fvi --write-format=compact < indented-9.fval
 -- < compact-9.fval
 
@@ -182,14 +110,6 @@ $ fvi < indented-9.fval
 
 $ fvi --write-format=compact < compact-9.fval
 -- < compact-9.fval
-
-indented-10.fval:
-#quant[x: -infinity]
---
-
-compact-10.fval:
-#quant[x:-infinity]
---
 
 $ fvi --write-format=compact < indented-10.fval
 -- < compact-10.fval
@@ -203,14 +123,6 @@ $ fvi < indented-10.fval
 $ fvi --write-format=compact < compact-10.fval
 -- < compact-10.fval
 
-indented-11.fval:
-#quant[x: 1e+21]
---
-
-compact-11.fval:
-#quant[x:1e+21]
---
-
 $ fvi --write-format=compact < indented-11.fval
 -- < compact-11.fval
 
@@ -222,14 +134,6 @@ $ fvi < indented-11.fval
 
 $ fvi --write-format=compact < compact-11.fval
 -- < compact-11.fval
-
-indented-12.fval:
-#quant[x: 123456789012345678901234567890]
---
-
-compact-12.fval:
-#quant[x:123456789012345678901234567890]
---
 
 $ fvi --write-format=compact < indented-12.fval
 -- < compact-12.fval
@@ -243,14 +147,6 @@ $ fvi < indented-12.fval
 $ fvi --write-format=compact < compact-12.fval
 -- < compact-12.fval
 
-indented-13.fval:
-#quant[com.example.Furlong@2: 3]
---
-
-compact-13.fval:
-#quant[com.example.Furlong@2:3]
---
-
 $ fvi --write-format=compact < indented-13.fval
 -- < compact-13.fval
 
@@ -263,14 +159,6 @@ $ fvi < indented-13.fval
 $ fvi --write-format=compact < compact-13.fval
 -- < compact-13.fval
 
-indented-14.fval:
-#quant[durationNsec@1: 7]
---
-
-compact-14.fval:
-#quant[durationNsec@1:7]
---
-
 $ fvi --write-format=compact < indented-14.fval
 -- < compact-14.fval
 
@@ -282,14 +170,6 @@ $ fvi < indented-14.fval
 
 $ fvi --write-format=compact < compact-14.fval
 -- < compact-14.fval
-
-indented-15.fval:
-#quant[quant: 1]
---
-
-compact-15.fval:
-#quant[quant:1]
---
 
 $ fvi --write-format=compact < indented-15.fval
 -- < compact-15.fval
@@ -306,20 +186,6 @@ $ fvi --write-format=compact < compact-15.fval
 #
 # Inside other values, a `quant` is no level of its own and stays on one line.
 #
-
-indented-16.fval:
-{
-  a: [
-    #quant[epochDay: 7],
-    #quant[x: 1.5]
-  ],
-  b: #T@1(#quant[u: -1])
-}
---
-
-compact-16.fval:
-{a:[#quant[epochDay:7],#quant[x:1.5]],b:#T@1(#quant[u:-1])}
---
 
 $ fvi --write-format=compact < indented-16.fval
 -- < compact-16.fval

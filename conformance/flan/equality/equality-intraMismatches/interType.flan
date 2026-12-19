@@ -1,0 +1,6 @@
+[intrinsics."infix :==:"("abc", @abc), intrinsics."infix :!=:"("abc", @abc)]
+[intrinsics."infix :==:"(@abc, "abc"), intrinsics."infix :!=:"(@abc, "abc")]
+[intrinsics."infix :==:"("1", 1), intrinsics."infix :!=:"("1", 1)]
+[intrinsics."infix :==:"(null, undefined), intrinsics."infix :!=:"(null, undefined)]
+[intrinsics."infix :==:"(null, false), intrinsics."infix :!=:"(null, false)]
+[intrinsics."infix :==:"(0, false), intrinsics."infix :!=:"(0, false)]

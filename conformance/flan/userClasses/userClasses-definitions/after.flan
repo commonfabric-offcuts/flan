@@ -1,0 +1,25 @@
+class Pair {
+  const a
+  const b
+  const sum
+
+  constructor(a, b) {
+    sum = a + b
+  }
+
+  static public checked(a, b) :: Pair {
+    const p = new Pair(a, b)
+    const s = p.total()
+
+    if (s != p.getSum()) {
+      throw #my.Mismatch@1(s)
+    }
+
+    return p
+  }
+
+  public total() :: Int => a + b
+  public getSum() :: Int => sum
+}
+
+Pair.checked(2, 3).total()

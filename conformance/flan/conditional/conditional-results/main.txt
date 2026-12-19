@@ -101,15 +101,6 @@ $ fvi --no-read --write-format=compact '{ true ? 1 : 2; => 3 }'
 # Inside parentheses, a conditional may span lines.
 #
 
-multi.flan:
-import { debug } from core:dataFormats
-
-const x = (true
-  ? @one
-  : @two)
-debug.write(stdout, x)
---
-
 $ flan multi.flan
 @one
 --

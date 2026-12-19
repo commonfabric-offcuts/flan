@@ -1,0 +1,43 @@
+class K1 {}
+class K2 {}
+let which = 0
+fn pickGuard() {
+  which += 1
+  return (which == 1) ? K1 : K2
+}
+class Base {
+  static const G = pickGuard()
+  static let ?last :: G
+  let x :: Int = 1
+
+  static public setLast(v) :: void { last = v }
+  static public getLast() => ?last
+
+  public setBase(v) :: void { x = v }
+  public getBase() :: Int => x
+}
+
+class Sub extends Base {
+  let x :: String = "a"
+
+  public setSub(v) :: void { x = v }
+  public getSub() :: String => x
+}
+
+const s = new Sub()
+s.setBase(2)
+s.setSub("b")
+const k1 = new K1()
+const k2 = new K2()
+Base.setLast(k1)
+Sub.setLast(k2)
+[
+  s.getBase(),
+  s.getSub(),
+  try { => s.setBase("no") } catch (e) { => e.problem.tag },
+  try { => s.setSub(9) } catch (e) { => e.problem.tag },
+  Base.getLast() == k1,
+  Sub.getLast() == k2,
+  try { => Base.setLast(k2) } catch (e) { => e.problem.tag },
+  try { => Sub.setLast(k1) } catch (e) { => e.problem.tag }
+]

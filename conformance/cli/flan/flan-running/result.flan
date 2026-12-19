@@ -1,0 +1,2 @@
+stdout.printStr("ran\n")
+=> [1, 2]

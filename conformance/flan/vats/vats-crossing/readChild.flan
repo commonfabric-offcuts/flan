@@ -1,0 +1,1 @@
+fn main() => fn (s) { try { s.readAll() } catch (e) { return e.problem } }

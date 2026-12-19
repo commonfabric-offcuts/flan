@@ -1,0 +1,4 @@
+1 :==: 1
+unused const #ident("op :==:") = 5
+(fn (unused intrinsics) => 1 :==: 1)(6)
+(fn (unused intrinsics) => 1 :!=: 1)(6)

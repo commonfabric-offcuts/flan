@@ -1,0 +1,3 @@
+import dataFormats from core:dataFormats
+fn main(grant) :: Function => fn (p) => dataFormats.string.read(
+  grant[@fileSystem].openRead(p), toEnd: true)

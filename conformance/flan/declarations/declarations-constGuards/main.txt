@@ -65,14 +65,6 @@ $ flan --eval 'unused const x :: Int = 1; => 2'
 2
 --
 
-doc.flan:
----
-Doc comment on typed const.
----
-const x :: Int = 9
-x
---
-
 $ fvi --no-read --write-format=compact --load-from=doc.flan
 9
 --
@@ -114,42 +106,8 @@ program:1:19-21: The value must be accepted by `Int`; got a value of class `Stri
 --
 exit 1
 
-pos-ok.flan:
-class PosGuard {
-  public assertAccepts(x) :: void {
-    Int.assertAccepts(x)
-    if (x <= 0) {
-      throw #core.problem.NotAccepted@1 {
-        className: x.class.name,
-        guardName: @Pos
-      }
-    }
-  }
-}
-const Pos = new PosGuard()
-const ok :: Pos = 5
-ok
---
-
 $ fvi --no-read --write-format=compact --load-from=pos-ok.flan
 5
---
-
-pos-bad.flan:
-class PosGuard {
-  public assertAccepts(x) :: void {
-    Int.assertAccepts(x)
-    if (x <= 0) {
-      throw #core.problem.NotAccepted@1 {
-        className: x.class.name,
-        guardName: @Pos
-      }
-    }
-  }
-}
-const Pos = new PosGuard()
-const bad :: Pos = -1
-bad
 --
 
 $ fvi --no-read --write-format=compact --load-from=pos-bad.flan

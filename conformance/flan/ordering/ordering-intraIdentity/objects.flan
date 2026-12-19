@@ -1,0 +1,6 @@
+const f1 = fn () => 1
+const f2 = fn () => 1
+[intrinsics."infix <"(f2, f1), intrinsics."infix <="(f2, f1), intrinsics."infix >"(f2, f1), intrinsics."infix >="(f2, f1), intrinsics."infix <=>"(f2, f1) ?? @unordered, intrinsics."infix <=>"(f1, f2) ?? @unordered]
+[intrinsics."infix <"(stdout, stdout), intrinsics."infix <="(stdout, stdout), intrinsics."infix >"(stdout, stdout), intrinsics."infix >="(stdout, stdout), intrinsics."infix <=>"(stdout, stdout) ?? @unordered, intrinsics."infix <=>"(stdout, stdout) ?? @unordered]
+[intrinsics."infix <"(stdin, stdin), intrinsics."infix <="(stdin, stdin), intrinsics."infix >"(stdin, stdin), intrinsics."infix >="(stdin, stdin), intrinsics."infix <=>"(stdin, stdin) ?? @unordered, intrinsics."infix <=>"(stdin, stdin) ?? @unordered]
+[intrinsics."infix =="(stdout, stdout), intrinsics."infix =="(stdout, stderr), intrinsics."infix !="(stdout, stderr), stdout."op =="(stdout)]

@@ -1,0 +1,6 @@
+---
+* args:
+  * a: The only one.
+  * b: Not an argument.
+---
+fn id(a) => a

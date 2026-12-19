@@ -1,0 +1,11 @@
+[
+  #."op +"(
+    1
+  ),
+  #.""(),
+  #.if(
+    "a b": true,
+    null: false
+  ),
+  #."get size"()
+]

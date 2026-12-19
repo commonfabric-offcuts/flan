@@ -1,0 +1,5 @@
+import { debug } from core:dataFormats
+
+fn sq(x) :: Int => x * x
+const n = args.length
+debug.write(stdout, [n, sq(7)])

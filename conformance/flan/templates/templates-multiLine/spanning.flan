@@ -1,0 +1,7 @@
+const t = ```
+    before ${[
+  1,
+2].size} after
+    next
+    ```
+t

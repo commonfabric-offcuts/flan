@@ -8,22 +8,9 @@
 # A block's value is its result's; with no result, it produces none.
 #
 
-values.flan:
-{ const n = [1, 2, 3].length; => [n, n] }
-{ => 1 }.class.name
-{ 1; 2 }
-{ unused const x = 1 }
---
-
 $ fvi --no-read --write-format=compact --load-from=values.flan
 [3,3]
 @Int
---
-
-effects.flan:
-{ stdout.printStr("a\n"); stdout.printStr("b\n") }
-{ => ?stdout.printStr("c\n") }
-[1]
 --
 
 $ fvi --no-read --write-format=compact --load-from=effects.flan
@@ -38,13 +25,6 @@ c
 # it, and are not seen outside it.
 #
 
-scopes.flan:
-const a = 5
-{ const a = 1; => a }
-{ unused const a = 1; => { const a = 2; => [a] } }
-a
---
-
 $ fvi --no-read --write-format=compact --load-from=scopes.flan
 1
 [2]
@@ -55,16 +35,6 @@ $ fvi --no-read --write-format=compact --load-from=scopes.flan
 # Statements end at line breaks outside every delimiter, as a list's do; a
 # block ends at its `}` wherever that is.
 #
-
-lines.flan:
-{
-  const a = [1,
-    2]
-  => a.length
-}
-{ const b = 3
-  => b }
---
 
 $ fvi --no-read --write-format=compact --load-from=lines.flan
 2

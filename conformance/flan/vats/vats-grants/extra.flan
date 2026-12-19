@@ -1,0 +1,2 @@
+const v = vats.make(dataFormats.flanCode.parse("=> a + 1"))
+=> v.init({ a: 1, b: 2 })

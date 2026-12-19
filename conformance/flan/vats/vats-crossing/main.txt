@@ -12,24 +12,6 @@
 # function as the face, which the cases then call.
 #
 
-child.flan:
-fn child(source, ?grant) {
-  const program = ((source instanceof String)
-    ? dataFormats.flanCode.parse(source)
-    : source)
-  const v = vats.make(program)
-  return grant? ? v.init(grant) : v.init()
-}
---
-
-read.flan:
-fn read(path) => dataFormats.flanCode.read(fileSystem.openRead(path))
---
-
-data.flan:
-=> child("=> x", { x: [1, #my.P@1 { a: @b }, { c: "d" }] })
---
-
 $ flan --eval "$(cat child.flan data.flan)"
 [
   1,
@@ -52,15 +34,6 @@ $ flan --eval "$(cat child.flan data.flan)"
 # `iota`s it makes are of its own vat's count.
 #
 
-forwarderChild.flan:
-=> [f(20), f.class.name, f.iota.name, f.iota :<: intrinsics.iota(), f instanceof Object, `${f}`]
---
-
-forwarder.flan:
-fn twice(x) => x * 2
-=> child(read("forwarderChild.flan"), { f: twice })
---
-
 $ flan --eval "$(cat child.flan read.flan forwarder.flan)"
 [
   40,
@@ -70,15 +43,6 @@ $ flan --eval "$(cat child.flan read.flan forwarder.flan)"
   true,
   "#Forwarder(twice)"
 ]
---
-
-childFunction.flan:
-const f = child("fn main() => fn made(x) => [x, intrinsics.iota().sequence]")
-const a = intrinsics.iota().sequence
-const r1 = f(1)
-const r2 = f(2)
-const b = intrinsics.iota().sequence
-=> [r1[0], r2[0], r2[1] - r1[1], f.class.name, b - a]
 --
 
 $ flan --eval "$(cat child.flan childFunction.flan)"
@@ -98,27 +62,6 @@ $ flan --eval "$(cat child.flan childFunction.flan)"
 # forwarder crossing back is the object itself.
 #
 
-objectsChild.flan:
-let ?kept
-fn main() :: Function => fn (?q) {
-  if (q?) { kept = q }
-  return [kept, kept.moved(4), kept.class.name, q? ? q == kept : @none]
-}
---
-
-objects.flan:
-class Point {
-  const x = 3
-  public moved(d) => x + d
-}
-const p = new Point()
-const f = child(read("objectsChild.flan"))
-const a = f(p)
-const b = f(p)
-const c = f()
-=> [a[0] == p, a[1], a[2], b[3], c[0] == p]
---
-
 $ flan --eval "$(cat child.flan read.flan objects.flan)"
 [
   true,
@@ -136,31 +79,6 @@ $ flan --eval "$(cat child.flan read.flan objects.flan)"
 # a class does not answer: the call raises the error `instanceof` reports
 # for a right-hand side which is not a class.
 #
-
-classesChild.flan:
-class Point {}
-fn main() :: Record => {
-  Point: Point,
-  point: new Point(),
-  make: fn () => new Point(),
-  check: fn (x) => x instanceof Point
-}
---
-
-classes.flan:
-const r = child(read("classesChild.flan"))
-const remote = r[@Point]
-=> [
-  remote.class.name,
-  r[@point] instanceof remote,
-  r[@make]() instanceof remote,
-  r[@check](r[@point]),
-  r[@point] instanceof Object,
-  remote instanceof Object,
-  1 instanceof remote,
-  try { => 1 instanceof r[@make] } catch (e) { => e.problem }
-]
---
 
 $ flan --eval "$(cat child.flan read.flan classes.flan)"
 [
@@ -184,19 +102,6 @@ $ flan --eval "$(cat child.flan read.flan classes.flan)"
 # tested against the class in its own vat as `instanceof` is; the error of
 # an `assertAccepts` which fails crosses back as an error does.
 #
-
-accepts.flan:
-const r = child(read("classesChild.flan"))
-const remote = r[@Point]
-=> [
-  remote.accepts(r[@point]),
-  remote.accepts(r[@make]()),
-  remote.accepts(1),
-  remote.assertAccepts(r[@point])?,
-  try { => remote.assertAccepts(1) } catch (e) { => e.problem },
-  try { => remote.assertAccepts(stdout) } catch (e) { => errors.messageOf(e) }
-]
---
 
 $ flan --eval "$(cat child.flan read.flan accepts.flan)"
 [
@@ -223,47 +128,6 @@ $ flan --eval "$(cat child.flan read.flan accepts.flan)"
 # answer, and with no answer from either, it is the usual error.
 #
 
-operatorsChild.flan:
-class Celsius {
-  const degrees
-  constructor(degrees) {}
-  static public "op as from"(value) :: Celsius => new Celsius(value)
-  public "op +"(more) :: Celsius => new Celsius(degrees + more)
-  public "op -"() :: Celsius => new Celsius(-degrees)
-  public "op as"(unused cls) :: Int => degrees
-  public "get degrees"() :: Int => degrees
-}
-class Plain {}
-fn main() :: Record => {
-  Celsius: Celsius,
-  Plain: Plain,
-  plain: new Plain(),
-  warm: new Celsius(21)
-}
---
-
-operators.flan:
-class Holder {
-  const held
-  constructor(held) {}
-  static public "op as from"(value) :: Holder => new Holder(value)
-  public "get held"() => held
-}
-const r = child(read("operatorsChild.flan"))
-const remote = r[@Celsius]
-const warm = r[@warm]
-=> [
-  (warm + 2).degrees,
-  (-warm).degrees,
-  warm as Int,
-  (5 as remote).degrees,
-  (warm as remote) == warm,
-  (5 as remote) instanceof remote,
-  (r[@plain] as Holder).held == r[@plain],
-  try { => 5 as r[@Plain] } catch (e) { => errors.messageOf(e) }
-]
---
-
 $ flan --eval "$(cat child.flan read.flan operators.flan)"
 [
   23,
@@ -281,11 +145,6 @@ $ flan --eval "$(cat child.flan read.flan operators.flan)"
 # A forwarder passed on to a third vat stands there for the object itself.
 #
 
-third.flan:
-const f = child("fn main() => fn inc(x) => x + 1")
-=> child("=> [g(1), g.iota.name]", { g: f })
---
-
 $ flan --eval "$(cat child.flan third.flan)"
 [
   2,
@@ -297,11 +156,6 @@ $ flan --eval "$(cat child.flan third.flan)"
 # A cross-vat call may call back into the vat it came from.
 #
 
-callback.flan:
-const f = child("fn main() => fn (cb) => cb(fn (y) => y * 10)")
-=> f(fn (g) => g(4) + 1)
---
-
 $ flan --eval "$(cat child.flan callback.flan)"
 41
 --
@@ -311,13 +165,6 @@ $ flan --eval "$(cat child.flan callback.flan)"
 # made as it crosses, named as the original is, which is the original again
 # when it crosses back.
 #
-
-iotas.flan:
-const mine = intrinsics.iota()
-const f = child("fn main() => fn (i) => [i, i :<: intrinsics.iota(), i == i]")
-const r = f(mine)
-=> [r[0] == mine, r[1], r[2], f(stdout.iota)[0] == stdout.iota]
---
 
 $ flan --eval "$(cat child.flan iotas.flan)"
 [
@@ -334,21 +181,6 @@ $ flan --eval "$(cat child.flan iotas.flan)"
 # arguments as an array's elements do. The copy crossing back holds the
 # originals again.
 #
-
-messagesChild.flan:
-fn main() :: Function => fn (m) => [
-  m, m.args[0].class.name, m.keywords[@k].class.name,
-  m.args[1] :<: intrinsics.iota()
-]
---
-
-messages.flan:
-fn secret(x) => x
-const i = intrinsics.iota()
-const f = child(read("messagesChild.flan"))
-const r = f(#.foo(secret, i, k: secret))
-=> [r[0] == #.foo(secret, i, k: secret), r[1], r[2], r[3]]
---
 
 $ flan --eval "$(cat child.flan read.flan messages.flan)"
 [
@@ -370,13 +202,6 @@ $ flan --eval "$(cat child.flan read.flan messages.flan)"
 # or made again over the same host facility.
 #
 
-streams.flan:
-const r = child(
-  "o.printStr(\"from the vat\\n\")\n=> [o, o.class.name, o.iota.name, o.iota :<: intrinsics.iota()]",
-  { o: stdout })
-=> [r[0] == stdout, r[1], r[2], r[3]]
---
-
 $ flan --eval "$(cat child.flan streams.flan)"
 from the vat
 [
@@ -387,63 +212,6 @@ from the vat
 ]
 --
 
-streamOutput.flan:
-import { flanCode, fval1 } from core:dataFormats
-import { messageOf } from core:errors
-
-const third = flanCode.parse("""
-  fn main(grant :: Record) :: Record => {
-    out: fn () :: Object => grant[@out],
-    say: fn (text :: String) :: void { grant[@out].printStr(text) }
-  }
-  """)
-const second = flanCode.parse("""
-  fn main(grant :: Record) :: Record {
-    const out = grant[@out]
-    const err = grant[@err]
-    const kid = grant[@vats].make(grant[@third]).init({ :out })
-    return {
-      closeErr: fn () :: void { err.close() },
-      facts: fn () :: Array => [
-        out.isTerminal,
-        out.columns ?? @none,
-        err.isTerminal,
-        err.columns ?? @none
-      ],
-      kidOut: fn () :: Object => kid[@out](),
-      say: fn (text :: String) :: void { out.printStr(text) },
-      sayKid: fn (text :: String) :: void { kid[@say](text) }
-    }
-  }
-  """)
-const face = vats.make(second).init({
-  :vats, :third, out: stdout, err: stderr
-})
-
-stdout.printStr("1:")
-face[@say]("2:")
-face[@sayKid]("3:")
-stdout.printStr("4\n")
-face[@closeErr]()
-
-const errResult = try {
-  stderr.printStr("late")
-} catch (e) {
-  => messageOf(e)
-}
-const ownFacts = [
-  stdout.isTerminal,
-  stdout.columns ?? @none,
-  stderr.isTerminal,
-  stderr.columns ?? @none
-]
-fval1.write(stdout, [
-  face[@facts]() == ownFacts,
-  face[@kidOut]() == stdout,
-  errResult
-])
---
-
 $ flan streamOutput.flan
 1:2:3:4
 [
@@ -451,41 +219,6 @@ $ flan streamOutput.flan
   true,
   "Cannot write to `stderr`: it is closed."
 ]
---
-
-stdinInterleave.txt:
-1+2
-[3] "é"
-  ]
---
-
-stdinInterleave.flan:
-import { flanCode, fval1 } from core:dataFormats
-
-const kid = flanCode.parse("""
-  import { fval1 } from core:dataFormats
-  import { messageOf } from core:errors
-  fn main(grant :: Record) :: Record {
-    const s = grant[@stdin]
-    return {
-      byte: fn () :: Int => s.readByte(),
-      val: fn () => fval1.read(s),
-      valErr: fn () :: String => try {
-        => fval1.read(s)
-      } catch (e) {
-        => messageOf(e)
-      }
-    }
-  }
-  """)
-const face = vats.make(kid).init({ :stdin })
-const v1 = fval1.read(stdin)
-const plus = face[@byte]()
-const v2 = fval1.read(stdin)
-const v3 = face[@val]()
-const v4 = fval1.read(stdin)
-const err = face[@valErr]()
-fval1.write(stdout, [v1, plus, v2, v3, v4, err])
 --
 
 $ flan stdinInterleave.flan < stdinInterleave.txt
@@ -501,48 +234,6 @@ $ flan stdinInterleave.flan < stdinInterleave.txt
 ]
 --
 
-stdinThirdVat.txt:
-10 20 30
-rest
---
-
-stdinThirdVat.flan:
-import { flanCode, fval1 } from core:dataFormats
-
-const third = flanCode.parse("""
-  import { fval1 } from core:dataFormats
-  fn main(grant :: Record) :: Record {
-    const s = grant[@stdin]
-    return {
-      all: fn () :: Blob => s.readAll(),
-      stream: fn () :: Object => s,
-      val: fn () => fval1.read(s)
-    }
-  }
-  """)
-const second = flanCode.parse("""
-  import { fval1 } from core:dataFormats
-  fn main(grant :: Record) :: Record {
-    const s = grant[@stdin]
-    const kid = grant[@vats].make(grant[@third]).init({ stdin: s })
-    return {
-      byte: fn () :: Int => s.readByte(),
-      kidAll: fn () :: Blob => kid[@all](),
-      kidStream: fn () :: Object => kid[@stream](),
-      kidVal: fn () => kid[@val](),
-      val: fn () => fval1.read(s)
-    }
-  }
-  """)
-const face = vats.make(second).init({ :vats, :third, :stdin })
-const a = fval1.read(stdin)
-const b = face[@val]()
-const c = face[@kidVal]()
-const nl = face[@byte]()
-const tail = face[@kidAll]()
-fval1.write(stdout, [a, b, c, nl, tail, face[@kidStream]() == stdin])
---
-
 $ flan stdinThirdVat.flan < stdinThirdVat.txt
 [
   10,
@@ -554,30 +245,6 @@ $ flan stdinThirdVat.flan < stdinThirdVat.txt
 ]
 --
 
-stdinClose.txt:
-1 2
---
-
-stdinCloseChild.flan:
-import { flanCode, fval1 } from core:dataFormats
-import { messageOf } from core:errors
-
-const kid = flanCode.parse("""
-  fn main(grant :: Record) :: Function => fn () :: void {
-    grant[@stdin].close()
-  }
-  """)
-const closeInKid = vats.make(kid).init({ :stdin })
-const first = fval1.read(stdin)
-closeInKid()
-const after = try {
-  => fval1.read(stdin)
-} catch (e) {
-  => messageOf(e)
-}
-fval1.write(stdout, [first, after])
---
-
 $ flan stdinCloseChild.flan < stdinClose.txt
 [
   1,
@@ -585,42 +252,11 @@ $ flan stdinCloseChild.flan < stdinClose.txt
 ]
 --
 
-stdinCloseParent.flan:
-import { flanCode, fval1 } from core:dataFormats
-
-const kid = flanCode.parse("""
-  import { fval1 } from core:dataFormats
-  import { messageOf } from core:errors
-  fn main(grant :: Record) :: Function => fn () => try {
-    => fval1.read(grant[@stdin])
-  } catch (e) {
-    => messageOf(e)
-  }
-  """)
-const readInKid = vats.make(kid).init({ :stdin })
-const first = readInKid()
-stdin.close()
-fval1.write(stdout, [first, readInKid()])
---
-
 $ flan stdinCloseParent.flan < stdinClose.txt
 [
   1,
   "Cannot read from `stdin`: it is closed."
 ]
---
-
-fileStreamChild.flan:
-o.printStr("through a stream made again\n")
-=> [o, o.iota :<: intrinsics.iota(), o.class.name]
---
-
-fileStream.flan:
-const out = fileSystem.openWrite("written.txt")
-const r = child(read("fileStreamChild.flan"), { o: out })
-out.close()
-=> [r[0] == out, r[1], r[2],
-  dataFormats.string.read(fileSystem.openRead("written.txt"), toEnd: true)]
 --
 
 $ flan --eval "$(cat child.flan read.flan fileStream.flan)"
@@ -640,29 +276,8 @@ $ flan --eval "$(cat child.flan read.flan fileStream.flan)"
 # read through the other is the error of a closed stream.
 #
 
-closeChild.flan:
-fn main() :: Function => fn (s) { s.close() }
---
-
-closeOutput.flan:
-const out = fileSystem.openWrite("closed.txt")
-child(read("closeChild.flan"))(out)
-=> try { out.printStr("late") } catch (e) { => errors.messageOf(e) }
---
-
 $ flan --eval "$(cat child.flan read.flan closeOutput.flan)"
 "Cannot write to `closed.txt`: it is closed."
---
-
-readChild.flan:
-fn main() => fn (s) { try { s.readAll() } catch (e) { return e.problem } }
---
-
-closeInput.flan:
-const in = fileSystem.openRead("closeChild.flan")
-const f = child(read("readChild.flan"))
-in.close()
-=> f(in)
 --
 
 $ flan --eval "$(cat child.flan read.flan closeInput.flan)"
@@ -670,17 +285,6 @@ $ flan --eval "$(cat child.flan read.flan closeInput.flan)"
   kind: @input,
   objectName: @closeChild.flan
 }
---
-
-openerChild.flan:
-=> fn () => fileSystem.openWrite("opened.txt")
---
-
-endOpener.flan:
-const v = vats.make(read("openerChild.flan"))
-const out = v.init({ :fileSystem })()
-v.end()
-=> try { out.printStr("late") } catch (e) { => errors.messageOf(e) }
 --
 
 $ flan --eval "$(cat read.flan endOpener.flan)"
@@ -693,12 +297,6 @@ $ flan --eval "$(cat read.flan endOpener.flan)"
 # forwarder's `break` ends the vat whose `exit` it is (here, the whole run).
 #
 
-exitArg.flan:
-stdout.printStr("before\n")
-child("x.break(7)", { x: intrinsics.exit })
-stdout.printStr("never\n")
---
-
 $ flan --eval "$(cat child.flan exitArg.flan)"
 before
 --
@@ -708,18 +306,6 @@ exit 7
 # Within a vat, no two `iota`s have the same number, whatever crossed into
 # it: its own, the standard streams', and the forwarders' and stand-ins'.
 #
-
-uniqueChild.flan:
-const all = [intrinsics.iota(),
-  ...xs.map(fn (-, x) => (x instanceof Object) ? x.iota : x)]
-=> all.map(fn (-, a) => all.filter(fn (-, b) => b.sequence == a.sequence)
-  .length)
---
-
-unique.flan:
-=> child(read("uniqueChild.flan"), { xs: [stdout, stderr, fn f() => 1,
-  fn g() => 2, intrinsics.iota(), intrinsics.iota()] })
---
 
 $ flan --eval "$(cat child.flan read.flan unique.flan)"
 [
@@ -738,13 +324,6 @@ $ flan --eval "$(cat child.flan read.flan unique.flan)"
 # crosses as itself.
 #
 
-shared.flan:
-import { intrinsics: std } from core:intrinsics
-const v = vats.make(dataFormats.flanCode.parse("=> [c, f, s]"))
-const r = v.init({ c: base.OutputStream, f: errors.messageOf, s: std })
-=> [r[0] == base.OutputStream, r[1] == errors.messageOf, r[2] == std]
---
-
 $ flan --eval "$(cat shared.flan)"
 [
   true,
@@ -758,91 +337,6 @@ $ flan --eval "$(cat shared.flan)"
 # again, and a user-defined object or function named like a built-in crosses
 # as a forwarder rather than being taken for that built-in.
 #
-
-roundTripAll.flan:
-import { flanCode, fval1 } from core:dataFormats
-
-const fakeFs = fn fileSystem() :: Int => 1
-const fakeVats = fn vats() :: Int => 2
-const fakeDbg = fn debugger() :: Int => 3
-const fakeExit = fn exit() :: Int => 4
-const fakeIntrinsics = fn intrinsics() :: Int => 5
-
-const kid = flanCode.parse("""
-  fn main(g :: Record) :: Record => {
-    echo: g,
-    dbgFormat: g[@debugger].format,
-    classes: [
-      g[@stdout].class.name,
-      g[@stderr].class.name,
-      g[@stdin].class.name,
-      g[@fileSystem].class.name,
-      g[@terminal].class.name,
-      g[@vats].class.name,
-      g[@debugger].class.name,
-      g[@intrinsics].class.name,
-      g[@exit].class.name,
-      g[@fakeFs].class.name,
-      g[@fakeVats].class.name,
-      g[@fakeDbg].class.name,
-      g[@fakeExit].class.name,
-      g[@fakeIntrinsics].class.name
-    ],
-    fakeNames: [
-      g[@fakeFs].iota.name,
-      g[@fakeVats].iota.name,
-      g[@fakeDbg].iota.name,
-      g[@fakeExit].iota.name,
-      g[@fakeIntrinsics].iota.name
-    ]
-  }
-  """)
-const fmtKid = flanCode.parse("""
-  fn main(f :: Object) :: Array => [f.class.name, f]
-  """)
-const sent = {
-  :stdout,
-  :stderr,
-  :stdin,
-  :fileSystem,
-  :terminal,
-  :vats,
-  :debugger,
-  :intrinsics,
-  exit: intrinsics.exit,
-  :fakeFs,
-  :fakeVats,
-  :fakeDbg,
-  :fakeExit,
-  :fakeIntrinsics
-}
-const got = vats.make(kid).init(sent)
-const echo = got[@echo]
-const fmtGot = vats.make(fmtKid).init(debugger.format)
-fval1.write(stdout, [
-  got[@classes],
-  got[@fakeNames],
-  fmtGot[0],
-  [
-    echo[@stdout] == stdout,
-    echo[@stderr] == stderr,
-    echo[@stdin] == stdin,
-    echo[@fileSystem] == fileSystem,
-    echo[@terminal] == terminal,
-    echo[@vats] == vats,
-    echo[@debugger] == debugger,
-    got[@dbgFormat] == debugger.format,
-    fmtGot[1] == debugger.format,
-    echo[@intrinsics] == intrinsics,
-    echo[@exit] == intrinsics.exit,
-    echo[@fakeFs] == fakeFs,
-    echo[@fakeVats] == fakeVats,
-    echo[@fakeDbg] == fakeDbg,
-    echo[@fakeExit] == fakeExit,
-    echo[@fakeIntrinsics] == fakeIntrinsics
-  ]
-])
---
 
 $ flan roundTripAll.flan < stdinClose.txt
 [
@@ -898,19 +392,6 @@ $ flan roundTripAll.flan < stdinClose.txt
 # `iota` of the vat it came from.
 #
 
-intrinsicsInChild.flan:
-const r1 = i.iota()
-const r2 = i.iota()
-=> [i.class.name, i :==: intrinsics, r1 :<: intrinsics.iota(), r1, r2]
---
-
-intrinsicsIn.flan:
-const before = intrinsics.iota()
-const r = child(read("intrinsicsInChild.flan"), { i: intrinsics })
-const after = intrinsics.iota()
-=> [r[0], r[1], r[2], before :<: r[3], r[4].sequence - r[3].sequence, r[4] :<: after]
---
-
 $ flan --eval "$(cat child.flan read.flan intrinsicsIn.flan)"
 [
   @Forwarder,
@@ -920,13 +401,6 @@ $ flan --eval "$(cat child.flan read.flan intrinsicsIn.flan)"
   1,
   true
 ]
---
-
-intrinsicsOut.flan:
-const i = child("=> intrinsics")
-=> [i.class.name, i :==: intrinsics,
-  i.iota.sequence :==: intrinsics.iota.sequence,
-  i.iota() :<: intrinsics.iota()]
 --
 
 $ flan --eval "$(cat child.flan intrinsicsOut.flan)"
@@ -943,11 +417,6 @@ $ flan --eval "$(cat child.flan intrinsicsOut.flan)"
 # its problem and stack.
 #
 
-error.flan:
-const f = child("fn main() => fn () => [1][@x]")
-=> try { => f() } catch (e) { => [errors.messageOf(e), e.stack.length > 0] }
---
-
 $ flan --eval "$(cat child.flan error.flan)"
 [
   "Index must be an `Int`; got a value of class `Symbol`.",
@@ -963,33 +432,6 @@ $ flan --eval "$(cat child.flan error.flan)"
 # crossing back is the original again, as an argument, a result, a value
 # held in another, a cause, or thrown.
 #
-
-errorValuesChild.flan:
-let ?kept
-fn main() :: Record => {
-  echo: fn (x) => x,
-  keep: fn (x) { kept = x },
-  kept: fn () => kept,
-  isError: fn (x) => x instanceof Error,
-  make: fn () => new Error(#my.Outer@1(1), cause: new Error(#my.Inner@1(2))),
-  wrap: fn (x) => new Error(#my.Wrap@1(3), cause: x),
-  raise: fn (x) { throw x }
-}
---
-
-errorValues.flan:
-const r = child(read("errorValuesChild.flan"))
-const mine = new Error(#my.Mine@1(0))
-r[@keep](mine)
-const made = r[@make]()
-=> [
-  [r[@echo](mine) == mine, r[@kept]() == mine, r[@isError](mine)],
-  [r[@echo]([mine])[0] == mine, r[@wrap](mine).cause == mine],
-  [made instanceof Error, made.problem, made.cause.problem],
-  [r[@echo](made) == made, new Error(#my.Here@1(4), cause: made).cause == made],
-  [made == r[@make](), try { r[@raise](mine) } catch (e) { => e == mine }]
-]
---
 
 $ flan --eval "$(cat child.flan read.flan errorValues.flan)"
 [
@@ -1023,23 +465,8 @@ $ flan --eval "$(cat child.flan read.flan errorValues.flan)"
 # `VatEnded`, and an `exit` in the call ends the object's vat.
 #
 
-ended.flan:
-const v = vats.make(dataFormats.flanCode.parse("fn main() => fn () => 1"))
-const f = v.init()
-v.end()
-=> try { => f() } catch (e) { => errors.messageOf(e) }
---
-
 $ flan --eval "$(cat ended.flan)"
 "The vat has ended: The vat was ended by its controller."
---
-
-exitInCall.flan:
-const v = vats.make(dataFormats.flanCode.parse(
-  "fn main() => fn () => intrinsics.exit.break(4)"))
-const f = v.init()
-const m = try { => f() } catch (e) { => errors.messageOf(e) }
-=> [m, v.endReason]
 --
 
 $ flan --eval "$(cat exitInCall.flan)"

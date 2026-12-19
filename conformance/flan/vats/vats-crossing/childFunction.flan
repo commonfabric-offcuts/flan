@@ -1,0 +1,6 @@
+const f = child("fn main() => fn made(x) => [x, intrinsics.iota().sequence]")
+const a = intrinsics.iota().sequence
+const r1 = f(1)
+const r2 = f(2)
+const b = intrinsics.iota().sequence
+=> [r1[0], r2[0], r2[1] - r1[1], f.class.name, b - a]

@@ -1,0 +1,6 @@
+class Q {
+  unused const z = 5
+}
+const q = new Q()
+o.printStr(`${q.iota.sequence}\n`)
+f.write(o, q, layout: @compact)

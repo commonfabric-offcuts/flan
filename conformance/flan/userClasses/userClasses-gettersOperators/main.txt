@@ -4,52 +4,6 @@
 # (which its operator calls), and the rules of those kinds of method.
 #
 
-vec.flan:
-class Vec {
-  const x
-  const y
-
-  constructor(x, y) {}
-
-  public "get x"() :: Int => x
-  public "get y"() :: Int => y
-  public "get size"() :: Int => (x * x) + (y * y)
-  public "op +"(?other) => other? ? new Vec(x + other.x, y + other.y) : this
-  public "op -"(?other) :: Vec => (other?
-    ? new Vec(x - other.x, y - other.y)
-    : new Vec(-x, -y))
-  public "op *"(k) :: Vec => new Vec(x * k, y * k)
-  public "op ~"() :: Vec => new Vec(y, x)
-  public "op !"() :: Boolean => (x == 0) && (y == 0)
-  public "op as"(cls) :: Array => (cls == Array) ? [x, y] : void
-  public "a b"() :: Symbol => @spaced
-}
-
-const a = new Vec(1, 2)
-const b = new Vec(3, 4)
-[a.x, a.y, a.size, a."a b"()]
-[(a + b) as Array, (a - b) as Array, (a * 3) as Array]
-[(-a) as Array, (+a) as Array, (~a) as Array, !a, !(a - a)]
---
-
-brackets.flan:
-class Table {
-  const pairs
-
-  constructor(pairs) {}
-
-  public "op []"(key) => ?pairs[key]
-  public "op [..]"(?from, ?to) :: Array => [@slice, from ?? @none, to ?? @none]
-  public "op [..!]"(?from, ?to) => [@exclusive, from ?? @none, to ?? @none]
-  public "op ()"(...args) :: Array => [@called, args]
-}
-
-const t = new Table({ a: 1 })
-[t[@a], t[@b] ?? @absent]
-[t[1..2], t[..!3]]
-[t(), t(1, 2)]
---
-
 #
 # Each form finds the method a class defines, on an object of the class.
 #

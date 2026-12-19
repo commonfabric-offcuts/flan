@@ -1,0 +1,26 @@
+import { flanCode, fval1 } from core:dataFormats
+
+const kid = flanCode.parse("""
+  import { fval1 } from core:dataFormats
+  import { messageOf } from core:errors
+  fn main(grant :: Record) :: Record {
+    const s = grant[@stdin]
+    return {
+      byte: fn () :: Int => s.readByte(),
+      val: fn () => fval1.read(s),
+      valErr: fn () :: String => try {
+        => fval1.read(s)
+      } catch (e) {
+        => messageOf(e)
+      }
+    }
+  }
+  """)
+const face = vats.make(kid).init({ :stdin })
+const v1 = fval1.read(stdin)
+const plus = face[@byte]()
+const v2 = fval1.read(stdin)
+const v3 = face[@val]()
+const v4 = fval1.read(stdin)
+const err = face[@valErr]()
+fval1.write(stdout, [v1, plus, v2, v3, v4, err])

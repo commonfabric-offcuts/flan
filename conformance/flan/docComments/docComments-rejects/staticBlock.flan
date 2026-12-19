@@ -1,0 +1,6 @@
+unused class C {
+  ---
+  Before a static block.
+  ---
+  static {}
+}

@@ -213,22 +213,12 @@ exit 2
 # A line break outside every delimiter ends the statement.
 #
 
-operatorLast.flan:
-1 :==:
-1
---
-
 $ fvi --no-read --load-from=operatorLast.flan
 --
 stderr:
 operatorLast.flan:1:7: Expected an expression.
 --
 exit 2
-
-operatorFirst.flan:
-1
-:==: 1
---
 
 $ fvi --no-read --load-from=operatorFirst.flan
 --
@@ -241,10 +231,6 @@ exit 2
 # The operators are Flan's: in data they are not tokens, and the readers'
 # messages for such text are what they are for any stray `:`.
 #
-
-compare.fval:
-1 :==: 1
---
 
 $ fvi --read-from=compare.fval
 1

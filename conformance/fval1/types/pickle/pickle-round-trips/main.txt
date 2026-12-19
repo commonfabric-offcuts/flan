@@ -3,14 +3,6 @@
 # each other's output.
 #
 
-indented-1.fval:
-#SomeType@1 {}
---
-
-compact-1.fval:
-#SomeType@1{}
---
-
 $ fvi --write-format=compact < indented-1.fval
 -- < compact-1.fval
 
@@ -22,17 +14,6 @@ $ fvi < indented-1.fval
 
 $ fvi --write-format=compact < compact-1.fval
 -- < compact-1.fval
-
-indented-2.fval:
-#SomeType@1 {
-  a: 567,
-  b: "blorp"
-}
---
-
-compact-2.fval:
-#SomeType@1{a:567,b:"blorp"}
---
 
 $ fvi --write-format=compact < indented-2.fval
 -- < compact-2.fval
@@ -46,14 +27,6 @@ $ fvi < indented-2.fval
 $ fvi --write-format=compact < compact-2.fval
 -- < compact-2.fval
 
-indented-3.fval:
-#Abc@1 []
---
-
-compact-3.fval:
-#Abc@1[]
---
-
 $ fvi --write-format=compact < indented-3.fval
 -- < compact-3.fval
 
@@ -65,16 +38,6 @@ $ fvi < indented-3.fval
 
 $ fvi --write-format=compact < compact-3.fval
 -- < compact-3.fval
-
-indented-4.fval:
-#Def@2 [
-  "x"
-]
---
-
-compact-4.fval:
-#Def@2["x"]
---
 
 $ fvi --write-format=compact < indented-4.fval
 -- < compact-4.fval
@@ -88,14 +51,6 @@ $ fvi < indented-4.fval
 $ fvi --write-format=compact < compact-4.fval
 -- < compact-4.fval
 
-indented-5.fval:
-#Ghi@432(10)
---
-
-compact-5.fval:
-#Ghi@432(10)
---
-
 $ fvi --write-format=compact < indented-5.fval
 -- < compact-5.fval
 
@@ -107,14 +62,6 @@ $ fvi < indented-5.fval
 
 $ fvi --write-format=compact < compact-5.fval
 -- < compact-5.fval
-
-indented-6.fval:
-#j.k.L@7(null)
---
-
-compact-6.fval:
-#j.k.L@7(null)
---
 
 $ fvi --write-format=compact < indented-6.fval
 -- < compact-6.fval
@@ -128,14 +75,6 @@ $ fvi < indented-6.fval
 $ fvi --write-format=compact < compact-6.fval
 -- < compact-6.fval
 
-indented-7.fval:
-#widget@1(null)
---
-
-compact-7.fval:
-#widget@1(null)
---
-
 $ fvi --write-format=compact < indented-7.fval
 -- < compact-7.fval
 
@@ -147,14 +86,6 @@ $ fvi < indented-7.fval
 
 $ fvi --write-format=compact < compact-7.fval
 -- < compact-7.fval
-
-indented-8.fval:
-#Zoop@1(@boop)
---
-
-compact-8.fval:
-#Zoop@1(@boop)
---
 
 $ fvi --write-format=compact < indented-8.fval
 -- < compact-8.fval
@@ -168,14 +99,6 @@ $ fvi < indented-8.fval
 $ fvi --write-format=compact < compact-8.fval
 -- < compact-8.fval
 
-indented-9.fval:
-#Pi@1(3.14159)
---
-
-compact-9.fval:
-#Pi@1(3.14159)
---
-
 $ fvi --write-format=compact < indented-9.fval
 -- < compact-9.fval
 
@@ -187,14 +110,6 @@ $ fvi < indented-9.fval
 
 $ fvi --write-format=compact < compact-9.fval
 -- < compact-9.fval
-
-indented-10.fval:
-#WithBytes@1(#0x[ff])
---
-
-compact-10.fval:
-#WithBytes@1(#0x[ff])
---
 
 $ fvi --write-format=compact < indented-10.fval
 -- < compact-10.fval
@@ -208,14 +123,6 @@ $ fvi < indented-10.fval
 $ fvi --write-format=compact < compact-10.fval
 -- < compact-10.fval
 
-indented-11.fval:
-#Outer@1(#Inner@1(1))
---
-
-compact-11.fval:
-#Outer@1(#Inner@1(1))
---
-
 $ fvi --write-format=compact < indented-11.fval
 -- < compact-11.fval
 
@@ -228,18 +135,6 @@ $ fvi < indented-11.fval
 $ fvi --write-format=compact < compact-11.fval
 -- < compact-11.fval
 
-indented-12.fval:
-#Empties@1 [
-  [],
-  {},
-  #0x[]
-]
---
-
-compact-12.fval:
-#Empties@1[[],{},#0x[]]
---
-
 $ fvi --write-format=compact < indented-12.fval
 -- < compact-12.fval
 
@@ -251,14 +146,6 @@ $ fvi < indented-12.fval
 
 $ fvi --write-format=compact < compact-12.fval
 -- < compact-12.fval
-
-indented-13.fval:
-#x@1(null)
---
-
-compact-13.fval:
-#x@1(null)
---
 
 $ fvi --write-format=compact < indented-13.fval
 -- < compact-13.fval
@@ -276,18 +163,6 @@ $ fvi --write-format=compact < compact-13.fval
 # A payload in parentheses is written at the pickle's own level, so
 # its lines break as they would with no pickle around it.
 #
-indented-14.fval:
-#Outer@1(#Inner@1 {
-  a: [
-    1,
-    2
-  ]
-})
---
-
-compact-14.fval:
-#Outer@1(#Inner@1{a:[1,2]})
---
 
 $ fvi --write-format=compact < indented-14.fval
 -- < compact-14.fval
@@ -300,17 +175,6 @@ $ fvi < indented-14.fval
 
 $ fvi --write-format=compact < compact-14.fval
 -- < compact-14.fval
-
-indented-15.fval:
-#Long@1(#base64[x512:
-  AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-  AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-])
---
-
-compact-15.fval:
-#Long@1(#base64[x512:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA])
---
 
 $ fvi --write-format=compact < indented-15.fval
 -- < compact-15.fval
@@ -328,16 +192,6 @@ $ fvi --write-format=compact < compact-15.fval
 # Where a pickle comes first in an array, the compact form writes its
 # `#` right after the `[`.
 #
-indented-16.fval:
-[
-  #A@1(1),
-  #B@1(2)
-]
---
-
-compact-16.fval:
-[#A@1(1),#B@1(2)]
---
 
 $ fvi --write-format=compact < indented-16.fval
 -- < compact-16.fval
@@ -350,22 +204,6 @@ $ fvi < indented-16.fval
 
 $ fvi --write-format=compact < compact-16.fval
 -- < compact-16.fval
-
-indented-17.fval:
-#A@1 [
-  #B@1 [
-    #C@1 {
-      x: [
-        #D@1(1)
-      ]
-    }
-  ]
-]
---
-
-compact-17.fval:
-#A@1[#B@1[#C@1{x:[#D@1(1)]}]]
---
 
 $ fvi --write-format=compact < indented-17.fval
 -- < compact-17.fval

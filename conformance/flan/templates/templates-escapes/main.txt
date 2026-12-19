@@ -52,31 +52,11 @@ exit 1
 # run.
 #
 
-fence.flan:
-stdout.printStr(```
-  $```flan
-  one \
-  line\tand ``ticks``
-  $```
-  ```)
-stdout.printStr(```$$
-  $5 is $` here, and $$` is `, and $$$` is $`
-  -```)
-stdout.printStr("|\n")
---
-
 $ flan fence.flan
 ```flan
 one line	and ``ticks``
 ```
 $5 is $` here, and ` is `, and $` is $`|
---
-
-ends.flan:
-stdout.printStr(```
-  no newline at the end \
-  ```)
-stdout.printStr("|\n")
 --
 
 $ flan ends.flan
@@ -145,25 +125,12 @@ program:1:2: Code point out of range: `\u{110000}`.
 --
 exit 1
 
-dash.flan:
-const t = ```
-  last \
-  -```
---
-
 $ flan dash.flan
 --
 stderr:
 dash.flan:3:3: Cannot use `-` to end a multi-line template whose last line ends with `\`.
 --
 exit 1
-
-escapedBackslash.flan:
-stdout.printStr(```
-  ends with a backslash \\
-  -```)
-stdout.printStr("|\n")
---
 
 $ flan escapedBackslash.flan
 ends with a backslash \|
@@ -175,10 +142,6 @@ ends with a backslash \|
 # them. A piece it cannot cook, in an AST made otherwise than by parsing, is
 # a runtime error.
 #
-
-piece.flan:
-`a\n$`$$${1}`
---
 
 $ flan --debug-ast piece.flan | fvi --write-format=compact 'it.payload[@body].payload[@statements][0].payload[@message].payload[@args][0].payload[@value]'
 ["a\\n`$",""]

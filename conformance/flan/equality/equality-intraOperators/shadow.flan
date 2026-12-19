@@ -1,0 +1,4 @@
+1 == 2
+unused const #ident("op ==") = 5
+(fn (unused intrinsics) => 1 == 2)(6)
+(fn (unused intrinsics) => 1 != 2)(6)

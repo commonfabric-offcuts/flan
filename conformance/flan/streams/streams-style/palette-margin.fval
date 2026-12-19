@@ -1,0 +1,5 @@
+// A palette with a right margin.
+{
+  key:         { color: "red" },
+  rightMargin: { background: "white" }
+}

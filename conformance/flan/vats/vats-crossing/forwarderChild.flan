@@ -1,0 +1,1 @@
+=> [f(20), f.class.name, f.iota.name, f.iota :<: intrinsics.iota(), f instanceof Object, `${f}`]

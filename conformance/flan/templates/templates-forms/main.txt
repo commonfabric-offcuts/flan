@@ -54,12 +54,6 @@ $ fvi --no-read --write-format=compact '`${1 + 2 * 3}|${[1, 2, 3].size}|${"}"}|$
 "7|3|}|1|1"
 --
 
-lines.flan:
-`x${1
-  +
-  2}y`
---
-
 $ fvi --no-read --write-format=compact --load-from=lines.flan
 "x3y"
 --
@@ -117,12 +111,6 @@ $ fvi --no-read --write-format=compact \
 # A template is a statement's expression like any other; one may begin a
 # line.
 #
-
-statements.flan:
-const a = 1
-`first ${a}`
-`second`
---
 
 $ fvi --no-read --write-format=compact --load-from=statements.flan
 "first 1"

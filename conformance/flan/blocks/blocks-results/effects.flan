@@ -1,0 +1,3 @@
+{ stdout.printStr("a\n"); stdout.printStr("b\n") }
+{ => ?stdout.printStr("c\n") }
+[1]

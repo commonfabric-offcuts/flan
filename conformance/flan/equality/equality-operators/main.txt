@@ -13,20 +13,6 @@
 # beside it: the two columns of each result are the same.
 #
 
-types.flan:
-[1 :==: 1, intrinsics."infix :==:"(1, 1), 1 :!=: 1, intrinsics."infix :!=:"(1, 1)]
-[1 :==: 2, intrinsics."infix :==:"(1, 2), 1 :!=: 2, intrinsics."infix :!=:"(1, 2)]
-[1 :==: 1.0, intrinsics."infix :==:"(1, 1.0), 1 :!=: 1.0, intrinsics."infix :!=:"(1, 1.0)]
-[nan :==: nan, intrinsics."infix :==:"(nan, nan), -0.0 :==: 0.0, intrinsics."infix :==:"(-0.0, 0.0)]
-["a" :==: "a", intrinsics."infix :==:"("a", "a"), "a" :==: @a, intrinsics."infix :==:"("a", @a)]
-[null :==: null, intrinsics."infix :==:"(null, null), null :!=: undefined, intrinsics."infix :!=:"(null, undefined)]
-[true :==: true, intrinsics."infix :==:"(true, true), true :!=: false, intrinsics."infix :!=:"(true, false)]
-[[1, [2]] :==: [1, [2]], intrinsics."infix :==:"([1, [2]], [1, [2]]), [1, hole] :!=: [1], intrinsics."infix :!=:"([1, hole], [1])]
-[{ a: 1, b: 2 } :==: { b: 2, a: 1 }, intrinsics."infix :==:"({ a: 1, b: 2 }, { b: 2, a: 1 })]
-[#T@1[1] :==: #T@1[1], intrinsics."infix :==:"(#T@1[1], #T@1[1]), #T@1[1] :!=: #T@2[1], intrinsics."infix :!=:"(#T@1[1], #T@2[1])]
-[#quant[m: 1] :==: #quant[m: 1], intrinsics."infix :==:"(#quant[m: 1], #quant[m: 1]), #quant[m: 1] :!=: #quant[m: 1.0], intrinsics."infix :!=:"(#quant[m: 1], #quant[m: 1.0])]
---
-
 $ fvi --no-read --write-format=compact --load-from=types.flan
 [true,true,false,false]
 [false,false,true,true]
@@ -49,12 +35,6 @@ $ fvi --read-value='[1, "a"]' --write-format=compact 'it :==: [1, "a"]; it[0] :!
 true
 false
 true
---
-
-identity.flan:
-const mine = intrinsics.iota()
-[mine :==: mine, mine :==: intrinsics.iota(), stdin :==: stdin, stdin :==: stdin.iota]
-[stdout :==: stdout, stdout :!=: stderr, stdout.iota :==: stdout.iota]
 --
 
 $ fvi --no-read --write-format=compact --load-from=identity.flan
@@ -114,14 +94,6 @@ true
 # spread's operand, and a `const` declaration's value.
 #
 
-places.flan:
-const same = 1 :==: 1
-[1 :==: 1, 2 :!=: 2, same]
-{ a: 1 :==: 2, b: same :==: true }
-#T@1(1 :==: 1)
-[...[[1] :==: [1]], ...(intrinsics.iota().name ?? [2 :!=: 2])]
---
-
 $ fvi --no-read --write-format=compact --load-from=places.flan
 [true,false,true]
 {a:false,b:true}
@@ -138,16 +110,6 @@ true
 # A line break inside a delimiter is whitespace; outside one it ends the
 # statement, so the operator and both operands are on one line there.
 #
-
-lines.flan:
-(1 :==:
-  1)
-[2
-  :!=: 2]
-3 :==: [
-  3
-].length
---
 
 $ fvi --no-read --write-format=compact --load-from=lines.flan
 true
@@ -171,15 +133,6 @@ true
 # value.
 #
 
-sentinel.flan:
-const none = intrinsics.iota()
-const found = intrinsics.iota().name ?? none
-found :==: none
-const other = stdout.iota.name ?? none
-other :==: none
-other :!=: none
---
-
 $ fvi --no-read --write-format=compact --load-from=sentinel.flan
 true
 false
@@ -192,13 +145,6 @@ true
 # name such as `op ==`, nor one of `intrinsics` (in a scope inside the
 # program's, since at its top `intrinsics` is the universal prelude's).
 #
-
-shadow.flan:
-1 :==: 1
-unused const #ident("op :==:") = 5
-(fn (unused intrinsics) => 1 :==: 1)(6)
-(fn (unused intrinsics) => 1 :!=: 1)(6)
---
 
 $ fvi --no-read --write-format=compact --load-from=shadow.flan
 true

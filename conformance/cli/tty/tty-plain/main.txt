@@ -5,50 +5,6 @@
 # run resolves, which the last group shows for options that detect nothing.
 #
 
-digits-120.fval:
-"012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789012345678901234567890123456789"
---
-
-record.fval:
-{
-  name: "a record with one long line in it, which is wrapped",
-  list: [1, 2, "0123456789 0123456789 0123456789 0123456789 0123456789 0123"],
-  deep: { deeper: { deepest: "0123456789 0123456789 0123456789 0123456789" } }
-}
---
-
-wide.fval:
-"ああああああああああああああああああああああああああああああ"
---
-
-lines.fval:
-"first line\nthe second line of the string is the long one, and it is wrapped\nlast"
---
-
-framed.none.w50.fval:
-{
-  color: @none,
-  paletteOverrides: {
-    border:      { background: "white" },
-    rightMargin: { background: "cyan" },
-    string:      { color: "red" }
-  },
-  width: 50
-}
---
-
-framed.ansi16.w50.fval:
-{
-  color: @ansi16,
-  paletteOverrides: {
-    border:      { background: "white" },
-    rightMargin: { background: "cyan" },
-    string:      { color: "red" }
-  },
-  width: 50
-}
---
-
 #
 # A line longer than the width is cut into pieces, each but the last ending
 # with the continuation marker; a line within it is left as it is.

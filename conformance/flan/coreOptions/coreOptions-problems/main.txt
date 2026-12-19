@@ -7,57 +7,6 @@
 # writes the result, or the error's problem and message.
 #
 
-parse.flan:
-import { fval1 } from core:dataFormats
-import { messageOf } from core:errors
-import { parse } from core:options
-
-const description = {
-  conflicts: [[@readFrom, @noRead], [@writeTo, @appendTo], [@all, @out]],
-  options:   {
-    all:       { short: "a" },
-    appendTo:  { long: "append-to", takes: "a path" },
-    debugAst:  {
-      choices:  ["docs"],
-      long:     "debug-ast",
-      optional: true,
-      takes:    "docs"
-    },
-    eval:      { long: "eval" },
-    incr:      {
-      choices: ["on", "off", "auto"],
-      long:    "incremental-writes",
-      takes:   "a mode"
-    },
-    level:     {
-      choices:  ["low", "high"],
-      long:     "level",
-      optional: true,
-      takes:    "a level"
-    },
-    noRead:    { long: "no-read", repeat: @last },
-    out:       { short: "o", takes: "a path" },
-    readFrom:  { long: "read-from", repeat: @all, takes: "a path" },
-    readValue: {
-      empty:  true,
-      long:   "read-value",
-      repeat: @all,
-      takes:  "a value"
-    },
-    tty:       { long: "tty", takes: "a record" },
-    writeTo:   { long: "write-to", takes: "a path" }
-  }
-}
-
-const result = try {
-  => parse(description, args)
-} catch (e) {
-  => [e.problem, messageOf(e)]
-}
-
-fval1.write(stdout, result, layout: @compact)
---
-
 #
 # `CommandOptionUnknown`: a word naming no option, value and all; in a
 # cluster, the unknown short option. A name is matched exactly: no

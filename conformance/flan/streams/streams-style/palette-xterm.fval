@@ -1,0 +1,7 @@
+// The same kinds, each color an indexed one.
+{
+  key:    { bold: true, color: "xterm1" },
+  int:    { color: "xterm4" },
+  float:  { color: "xterm4" },
+  string: { color: "xterm28" }
+}

@@ -1,0 +1,82 @@
+import { flanCode, fval1 } from core:dataFormats
+
+const fakeFs = fn fileSystem() :: Int => 1
+const fakeVats = fn vats() :: Int => 2
+const fakeDbg = fn debugger() :: Int => 3
+const fakeExit = fn exit() :: Int => 4
+const fakeIntrinsics = fn intrinsics() :: Int => 5
+
+const kid = flanCode.parse("""
+  fn main(g :: Record) :: Record => {
+    echo: g,
+    dbgFormat: g[@debugger].format,
+    classes: [
+      g[@stdout].class.name,
+      g[@stderr].class.name,
+      g[@stdin].class.name,
+      g[@fileSystem].class.name,
+      g[@terminal].class.name,
+      g[@vats].class.name,
+      g[@debugger].class.name,
+      g[@intrinsics].class.name,
+      g[@exit].class.name,
+      g[@fakeFs].class.name,
+      g[@fakeVats].class.name,
+      g[@fakeDbg].class.name,
+      g[@fakeExit].class.name,
+      g[@fakeIntrinsics].class.name
+    ],
+    fakeNames: [
+      g[@fakeFs].iota.name,
+      g[@fakeVats].iota.name,
+      g[@fakeDbg].iota.name,
+      g[@fakeExit].iota.name,
+      g[@fakeIntrinsics].iota.name
+    ]
+  }
+  """)
+const fmtKid = flanCode.parse("""
+  fn main(f :: Object) :: Array => [f.class.name, f]
+  """)
+const sent = {
+  :stdout,
+  :stderr,
+  :stdin,
+  :fileSystem,
+  :terminal,
+  :vats,
+  :debugger,
+  :intrinsics,
+  exit: intrinsics.exit,
+  :fakeFs,
+  :fakeVats,
+  :fakeDbg,
+  :fakeExit,
+  :fakeIntrinsics
+}
+const got = vats.make(kid).init(sent)
+const echo = got[@echo]
+const fmtGot = vats.make(fmtKid).init(debugger.format)
+fval1.write(stdout, [
+  got[@classes],
+  got[@fakeNames],
+  fmtGot[0],
+  [
+    echo[@stdout] == stdout,
+    echo[@stderr] == stderr,
+    echo[@stdin] == stdin,
+    echo[@fileSystem] == fileSystem,
+    echo[@terminal] == terminal,
+    echo[@vats] == vats,
+    echo[@debugger] == debugger,
+    got[@dbgFormat] == debugger.format,
+    fmtGot[1] == debugger.format,
+    echo[@intrinsics] == intrinsics,
+    echo[@exit] == intrinsics.exit,
+    echo[@fakeFs] == fakeFs,
+    echo[@fakeVats] == fakeVats,
+    echo[@fakeDbg] == fakeDbg,
+    echo[@fakeExit] == fakeExit,
+    echo[@fakeIntrinsics] == fakeIntrinsics
+  ]
+])

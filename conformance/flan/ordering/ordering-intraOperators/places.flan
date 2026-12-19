@@ -1,0 +1,8 @@
+const less = 1 < 2
+const which = 1 <=> 2
+less
+which
+[1 < 2, 2 > 1, 1 <=> 1]
+{ a: 1 < 2, b: 2 <=> 1 }
+intrinsics."infix :==:"(1 < 2, 2 > 1)
+[10, 20][(1 <=> 2).string.length]

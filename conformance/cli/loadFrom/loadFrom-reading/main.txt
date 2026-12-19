@@ -4,22 +4,6 @@
 # one of `args`.
 #
 
-value.fval:
-[1, 2] "abc"
---
-
-prog.flan:
-// The class of each value, then the arguments.
-
-
-it.class.name
-args
---
-
-literal.flan:
-[1, 2, 3].length; args
---
-
 #
 # The program runs against each value read, with the arguments after the
 # options, which may themselves look like options.
@@ -71,11 +55,6 @@ $ fvi --read-value='{ a: 1 }' --write-format=compact --load-from=prog.flan z
 # A program that does not parse is a usage error, as an inline one is,
 # located in the file; so is a variable `fvi` does not bind.
 #
-
-bad.flan:
-it.class.name
-it[
---
 
 $ fvi --load-from=bad.flan < value.fval
 --

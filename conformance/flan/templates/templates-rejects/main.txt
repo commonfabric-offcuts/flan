@@ -97,11 +97,6 @@ program:1:3: Control character `\u{1}` cannot appear in a template.
 --
 exit 2
 
-line.flan:
-`a
-b`
---
-
 $ fvi --no-read --load-from=line.flan
 --
 stderr:
@@ -117,24 +112,12 @@ exit 2
 # and text which ends before the closing line.
 #
 
-opener.flan:
-const t = ``` x
-  ```
---
-
 $ fvi --no-read --load-from=opener.flan
 --
 stderr:
 opener.flan:1:14: Expected a line break after the opening backticks of a multi-line template.
 --
 exit 2
-
-indent.flan:
-const t = ```
-  a
- b
-  ```
---
 
 $ fvi --no-read --load-from=indent.flan
 --
@@ -143,23 +126,12 @@ indent.flan:3:1: Cannot begin a line of a multi-line template without the indent
 --
 exit 2
 
-ticks.flan:
-const t = ```
-  ````
-  ```
---
-
 $ fvi --no-read --load-from=ticks.flan
 --
 stderr:
 ticks.flan:2:3: Cannot begin a line of a multi-line template with 4 backticks; the template opens with 3.
 --
 exit 2
-
-dash.flan:
-const t = ```
-  -```
---
 
 $ fvi --no-read --load-from=dash.flan
 --
@@ -168,23 +140,12 @@ dash.flan:2:3: Cannot use `-` to end a multi-line template with no lines.
 --
 exit 2
 
-unterminated.flan:
-const t = ```
-  x
---
-
 $ fvi --no-read --load-from=unterminated.flan
 --
 stderr:
 unterminated.flan:3:1: Unterminated template.
 --
 exit 2
-
-after.flan:
-const t = ```
-  a
-  ```x
---
 
 $ fvi --no-read --load-from=after.flan
 --

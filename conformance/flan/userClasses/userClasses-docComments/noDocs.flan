@@ -1,0 +1,2 @@
+const c = it.payload[@body].payload[@funcs][0].payload
+[c[@doc]?, c[@instanceVars][0].payload[@doc]?]

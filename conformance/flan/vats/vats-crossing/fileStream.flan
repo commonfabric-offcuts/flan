@@ -1,0 +1,5 @@
+const out = fileSystem.openWrite("written.txt")
+const r = child(read("fileStreamChild.flan"), { o: out })
+out.close()
+=> [r[0] == out, r[1], r[2],
+  dataFormats.string.read(fileSystem.openRead("written.txt"), toEnd: true)]

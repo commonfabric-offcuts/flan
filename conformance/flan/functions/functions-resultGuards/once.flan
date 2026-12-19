@@ -1,0 +1,30 @@
+class Counter {
+  let seen = []
+  public assertAccepts(x) :: void {
+    seen = [...seen, x]
+    Int.assertAccepts(x)
+  }
+  public "get seen"() :: Array => seen
+}
+
+const Counted = new Counter()
+fn withFinally(x) :: Counted {
+  let n = 0
+  try { return x } finally { n += 1 }
+}
+fn overrideFinally(x) :: Counted {
+  try { return x } finally { return x + 10 }
+}
+fn withInner() :: Counted {
+  fn inner() :: String { return "text" }
+  return inner().length
+}
+const escaped = block outer {
+  fn leave(flag) :: Counted {
+    if (flag) { break outer @escaped }
+    return 99
+  }
+  => leave(true)
+}
+
+[withFinally(2), overrideFinally(3), withInner(), escaped, Counted.seen]

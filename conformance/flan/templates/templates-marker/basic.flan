@@ -1,0 +1,7 @@
+const x = 5
+const t = ```$$
+  ${x} costs $5, and $$ is two dollars.
+  The hole: $${x}; with a dollar before it: $$${x}; with two: $$$${x}.
+  A directive: $$quote{"q"}; and a lone ${x}.
+  ```
+t

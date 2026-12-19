@@ -10,11 +10,6 @@
 # forms of the text are what the cases show.
 #
 
-source-1.flan:
-[ #a.b.c@2(1), #x.Y@3(2), #core.DataFormat(3), #"a.b"(4),
-  #"a..b"(5), #"a."(6), #"a@1.b"(7), #"a.b@1"(8), #"widget"(9) ]
---
-
 $ fvi --no-read --write-format=debug:compact --load-from=source-1.flan
 [#a.b.c@2(1),#x.Y@3(2),#core.DataFormat(3),#a.b(4),#"a..b"(5),#"a."(6),#"a@1.b"(7),#a.b@1(8),#"widget"(9)]
 --
@@ -30,17 +25,6 @@ $ fvi --no-read --write-format=debug --load-from=source-1.flan
   #"a@1.b"(7),
   #a.b@1(8),
   #"widget"(9)
-]
---
-
-source-2.flan:
-[
-  #base64 ["widget": AA],
-  #base64 ["fid1": AA],
-  #base64 ["a.b": AA],
-  #base64 ["a b": AA],
-  #base64 ["a\n": AA],
-  #base64 ["x@01": AA]
 ]
 --
 

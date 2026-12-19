@@ -1,0 +1,16 @@
+const texts = [
+  "fn main() => 1\nunused fn f() => zork",
+  "import { nope } from core:base\nfn main() => nope",
+  "import ns from core:base\nfn main() => ns.zip",
+  "import { x } from nope:x\nfn main() => x"
+]
+=> texts.map(fn (-, text) {
+  try {
+    vats.make(dataFormats.flanCode.parse(text, path: "made"))
+  } catch (e) {
+    return [
+      errors.messageOf(e),
+      errors.locationOf(e.problem.payload[@span], text)
+    ]
+  }
+})

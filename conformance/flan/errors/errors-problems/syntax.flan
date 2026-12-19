@@ -1,0 +1,19 @@
+import { messageOf } from core:errors
+import { flanCode, fval1, fvj1, json, jsonc, string } from core:dataFormats
+
+fn caught(thunk) :: Array {
+  try {
+    return thunk()
+  } catch (e) {
+    return [e.problem, messageOf(e)]
+  }
+}
+
+caught(fn () => fval1.parse("["))
+caught(fn () => fval1.parse("1\n["))
+caught(fn () => fval1.parse("[", path: "in.txt"))
+caught(fn () => fvj1.parse("[1]"))
+caught(fn () => json.parse("[1,]"))
+caught(fn () => jsonc.parse("/* x"))
+caught(fn () => flanCode.parse("1 +"))
+caught(fn () => string.parse(#0x[ff]))

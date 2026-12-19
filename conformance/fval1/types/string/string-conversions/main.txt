@@ -2,46 +2,20 @@
 # Non-canonical `string` texts and the canonical output each produces.
 #
 
-source-1.fval:
-"a\u{41}"
---
-
 $ fvi --write-format=compact < source-1.fval
 "aA"
---
-
-source-2.fval:
-"\u{7F}\u{0A}\u{9}"
 --
 
 $ fvi --write-format=compact < source-2.fval
 "\u{7f}\n\t"
 --
 
-source-3.fval:
-"""
-a\
-b\
-"""
---
-
 $ fvi --write-format=compact < source-3.fval
 "ab"
 --
 
-source-4.fval:
-  """
-  c\
-  d
-  """
---
-
 $ fvi --write-format=compact < source-4.fval
 "cd\n"
---
-
-source-5.fval:
-"\u{E9}"
 --
 
 $ fvi --write-format=compact < source-5.fval
@@ -56,19 +30,8 @@ $ fvi --write-format=compact < source-6.fval
 "x\ty"
 --
 
-source-7.fval:
-"""
-line one
-line two\
-"""
---
-
 $ fvi --write-format=compact < source-7.fval
 "line one\nline two"
---
-
-source-8.fval:
-"\u{1b}[0m \e \u{1c}"
 --
 
 $ fvi --write-format=compact < source-8.fval
@@ -81,10 +44,6 @@ $ fvi --write-format=compact < source-8.fval
 # written as `\u{...}` joined into one escape and the rest apart.
 #
 
-source-9.fval:
-"\u{1 ,2,   3}"
---
-
 $ fvi --write-format=compact < source-9.fval
 "\u{1,2,3}"
 --
@@ -93,16 +52,8 @@ $ fvi < source-9.fval
 "\u{1, 2, 3}"
 --
 
-source-10.fval:
-"\u{48, 49}\u{1}\u{2}\u{0A, 9, 1F}"
---
-
 $ fvi --write-format=compact < source-10.fval
 "HI\u{1,2}\n\t\u{1f}"
---
-
-source-11.fval:
-"\u{d83d, de00}\u{dc00}\u{d800}"
 --
 
 $ fvi --write-format=compact < source-11.fval

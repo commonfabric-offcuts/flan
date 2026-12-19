@@ -1,0 +1,5 @@
+#"Abc" [1, 2].class.name
+#"Abc" [1, 2].tag
+#"Abc" [1, 2].payload.class.name
+#"Abc" [1, 2].payload.length
+#"Abc" [1, 2].payload[1]

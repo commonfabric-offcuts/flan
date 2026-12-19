@@ -1,0 +1,10 @@
+fn make() {
+  class C {
+    unused const x = 1
+  }
+
+  return C
+}
+
+const a = make()
+[a == make(), new a() instanceof make(), new a() instanceof a]

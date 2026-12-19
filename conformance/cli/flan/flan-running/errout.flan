@@ -1,0 +1,3 @@
+stdout.printStr("out\n")
+stderr.printStr("err\n")
+stdout.printStr("out again\n")

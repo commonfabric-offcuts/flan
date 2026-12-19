@@ -1,0 +1,9 @@
+class A {
+  constructor() { this.label() }
+  public label() :: Symbol => @a
+}
+class B extends A {
+  const own = @b
+  public label() => own
+}
+new B()

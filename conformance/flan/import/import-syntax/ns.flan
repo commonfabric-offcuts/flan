@@ -1,0 +1,8 @@
+import base from core:base
+import fmts from core:dataFormats
+
+fmts.fval1.write(
+  stdout,
+  [base.Function.name, fmts.json :==: fmts.json],
+  layout: @compact
+)

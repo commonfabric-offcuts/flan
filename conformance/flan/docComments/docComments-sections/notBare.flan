@@ -1,0 +1,5 @@
+---
+* args:
+  * ?a: Maybe a value.
+---
+fn f(?a) => a ?? 0

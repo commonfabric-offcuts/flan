@@ -1,0 +1,8 @@
+class O {
+  class I { public get() :: Array => [n, h()] }
+  const n
+  fn h() :: Int => n + 1
+  constructor(n) {}
+  public get() :: Array => new I().get()
+}
+new O(4).get()

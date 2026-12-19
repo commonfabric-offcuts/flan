@@ -1,0 +1,15 @@
+import { flanCode, fval1 } from core:dataFormats
+
+const sender = flanCode.parse("""
+  fn main(secret :: Boolean) :: Boolean {
+    if (secret) { Blob.class; Quant.class } else { Quant.class; Blob.class }
+    return true
+  }
+  """)
+const receiver = flanCode.parse("""
+  fn main(unused g :: Record) :: Boolean {
+    return Blob.class.iota :<: Quant.class.iota
+  }
+  """)
+vats.make(sender).init(args[0] == "yes")
+fval1.write(stdout, vats.make(receiver).init({}))

@@ -4,15 +4,6 @@
 # evaluated once per value read, like any expression.
 #
 
-null.fval:
-null
---
-
-two-values.fval:
-"a"
-"b"
---
-
 empty.fval:
 --
 

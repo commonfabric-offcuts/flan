@@ -1,0 +1,34 @@
+class Scaler {
+  const factor
+  constructor(factor) {}
+  public "op ()"(-, x) :: Int => x * factor
+}
+
+class Sum {
+  static public "op ()"(i, x) :: Int => i + x
+}
+
+class Odd {
+  public "op ()"(-, x) :: Boolean => (x % 2) == 1
+}
+
+let seen = []
+
+class Noter {
+  public "op ()"(k, -) :: void {
+    seen = seen.append(k)
+  }
+}
+
+{ b: 2, a: 1 }.forEach(new Noter())
+"xy".forEach(new Noter())
+
+[
+  [1, 2].map(new Scaler(10)),
+  { a: 1 }.map(new Scaler(3)),
+  #0x[0102].map(new Scaler(2)),
+  [10, 20].map(Sum),
+  [1, 2, 3].filter(new Odd()),
+  { a: 1, b: 2 }.filter(new Odd()),
+  seen
+]

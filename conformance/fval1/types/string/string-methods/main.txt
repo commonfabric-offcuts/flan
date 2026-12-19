@@ -6,10 +6,6 @@
 # Value: "florp"
 #
 
-value-1.fval:
-"florp"
---
-
 $ fvi --write-format=compact \
   'it.class.name; it.length; it.size; it[0]; it[1]; it[2]; it[3]; it[4]' \
   < value-1.fval
@@ -46,10 +42,6 @@ $ fvi --write-format=compact 'it.hash(@fid1)' < value-1.fval
 # Value: "a\"b\\c\td\re\u{41, 1F600, D800}"
 #
 
-value-2.fval:
-"a\"b\\c\td\re\u{41, 1F600, D800}"
---
-
 $ fvi --write-format=compact \
   'it.class.name; it.length; it.size; it[1]; it[3]; it[5]; it[7]; it[9]; it[10]; it[10].length; it[11]; it[11].length' \
   < value-2.fval
@@ -71,13 +63,6 @@ $ fvi --write-format=compact \
 # A string with a line continuation.
 #
 
-value-3.fval:
-"""
-abc\
-def\
-"""
---
-
 $ fvi --write-format=compact 'it.length; it[2]; it[3]' < value-3.fval
 6
 "c"
@@ -88,17 +73,9 @@ $ fvi --write-format=compact 'it.length; it[2]; it[3]' < value-3.fval
 # Display width beside length: cells, not code points.
 #
 
-value-4.fval:
-"ab"
---
-
 $ fvi --write-format=compact 'it.length; it.displayWidth' < value-4.fval
 2
 2
---
-
-value-5.fval:
-["漢字", "é", "e\u{301}", "👨\u{200d}👩\u{200d}👧", "\u{200d}", "a\nb"]
 --
 
 $ fvi --write-format=compact 'it[0].length; it[0].displayWidth' \
@@ -141,10 +118,6 @@ $ fvi --write-format=compact 'it[5].length; it[5].displayWidth' \
 # Standard terminal escape sequences count as zero width.
 #
 
-value-6.fval:
-"\e[31mab\e[0m"
---
-
 $ fvi --write-format=compact 'it.length; it.displayWidth' < value-6.fval
 11
 2
@@ -154,18 +127,6 @@ $ fvi --write-format=compact 'it.length; it.displayWidth' < value-6.fval
 # A control string counts none through its end: its terminator, or else just
 # before the next `ESC`, `CAN`, or `SUB`, or else the end of the string.
 #
-
-value-7.fval:
-[
-  "\e]0;abc\e[1mdef\u{7}x",
-  "\e]0;never ends",
-  "\e]8;;http://x link\e[0m",
-  "\ePabc\u{7}def",
-  "\e]0;abc\e]0;t\u{7}x",
-  "\e]0;t\e\\x",
-  "\e_abc\u{18}x\u{1a}y"
-]
---
 
 $ fvi --write-format=compact 'it[0].displayWidth' < value-7.fval
 4
@@ -200,10 +161,6 @@ $ fvi --write-format=compact 'it[6].displayWidth' < value-7.fval
 # characters, counts none.
 #
 
-value-8.fval:
-["a\u{1a}b", "a\u{18}b"]
---
-
 $ fvi --write-format=compact 'it[0].displayWidth' < value-8.fval
 3
 --
@@ -219,18 +176,6 @@ $ fvi --write-format=compact 'it[1].displayWidth' < value-8.fval
 # `rmkx`, and `rs1`), a two-byte character set designator, and a designation
 # the string ends in the middle of.
 #
-
-value-9.fval:
-[
-  "\e[1mbold\e(B\e[m",
-  "\e(0qqqq\e(B",
-  "a\e7bc\e8d",
-  "\e[?1h\e=keys\e[?1l\e>",
-  "\ecreset",
-  "\e(%5x",
-  "ab\e("
-]
---
 
 $ fvi --write-format=compact 'it[0].displayWidth' < value-9.fval
 4
@@ -333,17 +278,6 @@ exit 1
 # presence test `x?` says whether there is a code point. It counts code
 # points. A key that is not an `int` is an error.
 #
-
-string-get.flan:
-"abc"[0]
-"a😀b"[1]
-"a😀b"[2]
-"a😀b"[3] ?? @out
-"abc"[-1] ?? @negative
-""[0] ?? @empty
-"abc"[2]?
-"abc"[3]?
---
 
 $ fvi --no-read --write-format=compact --load-from=string-get.flan
 "a"

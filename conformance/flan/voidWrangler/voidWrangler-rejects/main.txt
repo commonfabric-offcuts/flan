@@ -4,18 +4,6 @@
 # where the expression is not complete.
 #
 
-null.fval:
-null
---
-
-wrangler.fval:
-1 ?? 2
---
-
-element.fval:
-[1 ?? 2]
---
-
 #
 # A missing operand.
 #
@@ -139,21 +127,6 @@ exit 2
 # it: an expression which ends with `??` is incomplete there, and a line
 # which begins with `??` begins an expression with it.
 #
-
-endsLine.flan:
-1 ??
-2
---
-
-beginsLine.flan:
-1
-?? 2
---
-
-commentEndsLine.flan:
-1 ?? // the alternative is on the next line
-2
---
 
 $ fvi --no-read --load-from=endsLine.flan
 --

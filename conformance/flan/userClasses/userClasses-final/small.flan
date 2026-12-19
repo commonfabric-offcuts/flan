@@ -1,0 +1,1 @@
+unused class A { final public m() :: Int => 1; static final public s() :: Int => 2 }

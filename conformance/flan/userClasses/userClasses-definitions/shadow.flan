@@ -1,0 +1,13 @@
+class P {
+  const x = 1
+
+  public shadow(x) :: Int => x
+  public local() :: Int {
+    const x = 5
+
+    return x
+  }
+  public plain() :: Int => x
+}
+
+[new P().shadow(2), new P().local(), new P().plain()]

@@ -1,0 +1,8 @@
+const r = child(read("callbacksChild.flan"))
+const plain = r[@plain]
+=> [
+  plain.class.name,
+  [].map(plain),
+  try { => [1].map(plain) } catch (e) { => [e.problem, errors.messageOf(e)] },
+  try { => { a: 1 }.forEach(plain) } catch (e) { => e.problem.tag }
+]

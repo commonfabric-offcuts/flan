@@ -1,0 +1,5 @@
+// Not a palette for `write`: a color given per depth, as the palettes
+// of `--tty` may give one.
+{
+  string: { color: { ansi16: "blue", rgb: "#5454b4" } }
+}

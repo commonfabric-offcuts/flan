@@ -11,22 +11,6 @@
 # of key order to show that the order makes no difference.
 #
 
-arrays.flan:
-[intrinsics."infix =="([], []), intrinsics."infix !="([], []), intrinsics."infix =="([], []), intrinsics."infix !="([], [])]
-[intrinsics."infix =="([1, 2], [1, 2]), intrinsics."infix !="([1, 2], [1, 2]), intrinsics."infix =="([1, 2], [1, 2]), intrinsics."infix !="([1, 2], [1, 2])]
-[intrinsics."infix =="([1, 2], [1, 3]), intrinsics."infix !="([1, 2], [1, 3]), intrinsics."infix =="([1, 3], [1, 2]), intrinsics."infix !="([1, 3], [1, 2])]
-[intrinsics."infix =="([1, 2], [2, 1]), intrinsics."infix !="([1, 2], [2, 1]), intrinsics."infix =="([2, 1], [1, 2]), intrinsics."infix !="([2, 1], [1, 2])]
-[intrinsics."infix =="(["a", [true, null]], ["a", [true, null]]), intrinsics."infix !="(["a", [true, null]], ["a", [true, null]]), intrinsics."infix =="(["a", [true, null]], ["a", [true, null]]), intrinsics."infix !="(["a", [true, null]], ["a", [true, null]])]
-[intrinsics."infix =="(["a", [true, null]], ["a", [false, null]]), intrinsics."infix !="(["a", [true, null]], ["a", [false, null]]), intrinsics."infix =="(["a", [false, null]], ["a", [true, null]]), intrinsics."infix !="(["a", [false, null]], ["a", [true, null]])]
-[intrinsics."infix =="([nan], [nan]), intrinsics."infix !="([nan], [nan]), intrinsics."infix =="([nan], [nan]), intrinsics."infix !="([nan], [nan])]
-[intrinsics."infix =="([1, nan], [1, nan]), intrinsics."infix !="([1, nan], [1, nan]), intrinsics."infix =="([1, nan], [1, nan]), intrinsics."infix !="([1, nan], [1, nan])]
-[intrinsics."infix =="([-0.0], [0.0]), intrinsics."infix !="([-0.0], [0.0]), intrinsics."infix =="([0.0], [-0.0]), intrinsics."infix !="([0.0], [-0.0])]
-[intrinsics."infix =="([1.5, [2.5]], [1.5, [2.5]]), intrinsics."infix !="([1.5, [2.5]], [1.5, [2.5]]), intrinsics."infix =="([1.5, [2.5]], [1.5, [2.5]]), intrinsics."infix !="([1.5, [2.5]], [1.5, [2.5]])]
-const a = [nan]
-const b = [1, [2]]
-[intrinsics."infix =="(a, a), intrinsics."infix !="(a, a), intrinsics."infix =="(b, b), intrinsics."infix !="(b, b), a."op =="(a), b."op =="(b)]
---
-
 $ fvi --no-read --write-format=compact --load-from=arrays.flan
 [true,false,true,false]
 [true,false,true,false]
@@ -45,17 +29,6 @@ $ fvi --no-read --write-format=compact --load-from=arrays.flan
 # A hole is equal to a hole, and to no element.
 #
 
-holes.flan:
-[intrinsics."infix =="([hole], [hole]), intrinsics."infix !="([hole], [hole]), intrinsics."infix =="([hole], [hole]), intrinsics."infix !="([hole], [hole])]
-[intrinsics."infix =="([hole, 1], [hole, 1]), intrinsics."infix !="([hole, 1], [hole, 1]), intrinsics."infix =="([hole, 1], [hole, 1]), intrinsics."infix !="([hole, 1], [hole, 1])]
-[intrinsics."infix =="([hole, 1], [0, 1]), intrinsics."infix !="([hole, 1], [0, 1]), intrinsics."infix =="([0, 1], [hole, 1]), intrinsics."infix !="([0, 1], [hole, 1])]
-[intrinsics."infix =="([hole, 1], [undefined, 1]), intrinsics."infix !="([hole, 1], [undefined, 1]), intrinsics."infix =="([undefined, 1], [hole, 1]), intrinsics."infix !="([undefined, 1], [hole, 1])]
-[intrinsics."infix =="([hole, 1], [null, 1]), intrinsics."infix !="([hole, 1], [null, 1]), intrinsics."infix =="([null, 1], [hole, 1]), intrinsics."infix !="([null, 1], [hole, 1])]
-[intrinsics."infix =="([1, hole, hole], [1, hole, hole]), intrinsics."infix !="([1, hole, hole], [1, hole, hole]), intrinsics."infix =="([1, hole, hole], [1, hole, hole]), intrinsics."infix !="([1, hole, hole], [1, hole, hole])]
-[intrinsics."infix =="([1, hole, hole], [1, hole, 2]), intrinsics."infix !="([1, hole, hole], [1, hole, 2]), intrinsics."infix =="([1, hole, 2], [1, hole, hole]), intrinsics."infix !="([1, hole, 2], [1, hole, hole])]
-[intrinsics."infix =="([hole, nan], [hole, nan]), intrinsics."infix !="([hole, nan], [hole, nan]), intrinsics."infix =="([hole, nan], [hole, nan]), intrinsics."infix !="([hole, nan], [hole, nan])]
---
-
 $ fvi --no-read --write-format=compact --load-from=holes.flan
 [true,false,true,false]
 [true,false,true,false]
@@ -65,18 +38,6 @@ $ fvi --no-read --write-format=compact --load-from=holes.flan
 [true,false,true,false]
 [false,true,false,true]
 [true,false,true,false]
---
-
-records.flan:
-[intrinsics."infix =="({}, {}), intrinsics."infix !="({}, {}), intrinsics."infix =="({}, {}), intrinsics."infix !="({}, {})]
-[intrinsics."infix =="({ a: 1 }, { a: 1 }), intrinsics."infix !="({ a: 1 }, { a: 1 }), intrinsics."infix =="({ a: 1 }, { a: 1 }), intrinsics."infix !="({ a: 1 }, { a: 1 })]
-[intrinsics."infix =="({ a: 1 }, { a: 2 }), intrinsics."infix !="({ a: 1 }, { a: 2 }), intrinsics."infix =="({ a: 2 }, { a: 1 }), intrinsics."infix !="({ a: 2 }, { a: 1 })]
-[intrinsics."infix =="({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix !="({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix =="({ b: 2, a: 1 }, { a: 1, b: 2 }), intrinsics."infix !="({ b: 2, a: 1 }, { a: 1, b: 2 })]
-[intrinsics."infix =="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [2] } }), intrinsics."infix !="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [2] } }), intrinsics."infix =="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [2] } }), intrinsics."infix !="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [2] } })]
-[intrinsics."infix =="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [3] } }), intrinsics."infix !="({ a: 1, b: { c: [2] } }, { a: 1, b: { c: [3] } }), intrinsics."infix =="({ a: 1, b: { c: [3] } }, { a: 1, b: { c: [2] } }), intrinsics."infix !="({ a: 1, b: { c: [3] } }, { a: 1, b: { c: [2] } })]
-[intrinsics."infix =="({ a: nan }, { a: nan }), intrinsics."infix !="({ a: nan }, { a: nan }), intrinsics."infix =="({ a: nan }, { a: nan }), intrinsics."infix !="({ a: nan }, { a: nan })]
-[intrinsics."infix =="({ a: -0.0 }, { a: 0.0 }), intrinsics."infix !="({ a: -0.0 }, { a: 0.0 }), intrinsics."infix =="({ a: 0.0 }, { a: -0.0 }), intrinsics."infix !="({ a: 0.0 }, { a: -0.0 })]
-[intrinsics."infix =="({ "a b": 1 }, { "a b": 1 }), intrinsics."infix !="({ "a b": 1 }, { "a b": 1 }), intrinsics."infix =="({ "a b": 1 }, { "a b": 1 }), intrinsics."infix !="({ "a b": 1 }, { "a b": 1 })]
 --
 
 $ fvi --no-read --write-format=compact --load-from=records.flan
@@ -89,16 +50,6 @@ $ fvi --no-read --write-format=compact --load-from=records.flan
 [true,false,true,false]
 [false,true,false,true]
 [true,false,true,false]
---
-
-pickles.flan:
-[intrinsics."infix =="(#T@1(1), #T@1(1)), intrinsics."infix !="(#T@1(1), #T@1(1)), intrinsics."infix =="(#T@1(1), #T@1(1)), intrinsics."infix !="(#T@1(1), #T@1(1))]
-[intrinsics."infix =="(#T@1(1), #T@1(2)), intrinsics."infix !="(#T@1(1), #T@1(2)), intrinsics."infix =="(#T@1(2), #T@1(1)), intrinsics."infix !="(#T@1(2), #T@1(1))]
-[intrinsics."infix =="(#T@1[1, 2], #T@1[1, 2]), intrinsics."infix !="(#T@1[1, 2], #T@1[1, 2]), intrinsics."infix =="(#T@1[1, 2], #T@1[1, 2]), intrinsics."infix !="(#T@1[1, 2], #T@1[1, 2])]
-[intrinsics."infix =="(#T@1{ a: 1 }, #T@1{ a: 2 }), intrinsics."infix !="(#T@1{ a: 1 }, #T@1{ a: 2 }), intrinsics."infix =="(#T@1{ a: 2 }, #T@1{ a: 1 }), intrinsics."infix !="(#T@1{ a: 2 }, #T@1{ a: 1 })]
-[intrinsics."infix =="(#T@1(nan), #T@1(nan)), intrinsics."infix !="(#T@1(nan), #T@1(nan)), intrinsics."infix =="(#T@1(nan), #T@1(nan)), intrinsics."infix !="(#T@1(nan), #T@1(nan))]
-[intrinsics."infix =="(#T@1(#T@1(1)), #T@1(#T@1(1))), intrinsics."infix !="(#T@1(#T@1(1)), #T@1(#T@1(1))), intrinsics."infix =="(#T@1(#T@1(1)), #T@1(#T@1(1))), intrinsics."infix !="(#T@1(#T@1(1)), #T@1(#T@1(1)))]
-[intrinsics."infix =="([#T@1(1)], [#T@1(2)]), intrinsics."infix !="([#T@1(1)], [#T@1(2)]), intrinsics."infix =="([#T@1(2)], [#T@1(1)]), intrinsics."infix !="([#T@1(2)], [#T@1(1)])]
 --
 
 $ fvi --no-read --write-format=compact --load-from=pickles.flan
@@ -114,15 +65,6 @@ $ fvi --no-read --write-format=compact --load-from=pickles.flan
 #
 # Two hashes of different algorithm tags are unequal, and no error.
 #
-
-hashes.flan:
-[intrinsics."infix =="(#0x[h: 01], #0x[h: 01]), intrinsics."infix !="(#0x[h: 01], #0x[h: 01]), intrinsics."infix =="(#0x[h: 01], #0x[h: 01]), intrinsics."infix !="(#0x[h: 01], #0x[h: 01])]
-[intrinsics."infix =="(#0x[h: 01], #0x[h: 02]), intrinsics."infix !="(#0x[h: 01], #0x[h: 02]), intrinsics."infix =="(#0x[h: 02], #0x[h: 01]), intrinsics."infix !="(#0x[h: 02], #0x[h: 01])]
-[intrinsics."infix =="(#0x[h: 01], #0x[g: 01]), intrinsics."infix !="(#0x[h: 01], #0x[g: 01]), intrinsics."infix =="(#0x[g: 01], #0x[h: 01]), intrinsics."infix !="(#0x[g: 01], #0x[h: 01])]
-[intrinsics."infix =="(#0x[01].hash(@sha256), #0x[01].hash(@flan)), intrinsics."infix !="(#0x[01].hash(@sha256), #0x[01].hash(@flan)), intrinsics."infix =="(#0x[01].hash(@flan), #0x[01].hash(@sha256)), intrinsics."infix !="(#0x[01].hash(@flan), #0x[01].hash(@sha256))]
-[intrinsics."infix =="([#0x[h: 01]], [#0x[g: 01]]), intrinsics."infix !="([#0x[h: 01]], [#0x[g: 01]]), intrinsics."infix =="([#0x[g: 01]], [#0x[h: 01]]), intrinsics."infix !="([#0x[g: 01]], [#0x[h: 01]])]
-#0x[h: 01]."op =="(#0x[g: 01])
---
 
 $ fvi --no-read --write-format=compact --load-from=hashes.flan
 [true,false,true,false]

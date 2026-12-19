@@ -1,0 +1,9 @@
+{ a: [1, "x"], b: #0x[0102] }
+"two\nlines"
+["abcdefghijabcdefghijabcdefghijabcdefghijabcdefghijabcdefghij"]
+#Thing@1 {
+  blob: #0x[000102030405060708090a0b0c0d0e0f
+    101112131415161718191a1b1c1d1e1f2021],
+  h: #base64[fid1: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8gIQ],
+  s: @sym
+}

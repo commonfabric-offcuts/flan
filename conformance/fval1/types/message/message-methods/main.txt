@@ -3,10 +3,6 @@
 # universal methods.
 #
 
-value-1.fval:
-#.round(2, mode: @half)
---
-
 $ fvi --write-format=compact \
   'it.class.name; it.name; it.args; it.keywords; it.name.string' \
   < value-1.fval
@@ -50,10 +46,6 @@ exit 1
 # A message of no arguments has an empty array and an empty record.
 #
 
-value-2.fval:
-#."op +"()
---
-
 $ fvi --write-format=compact 'it.name; it.args; it.keywords' < value-2.fval
 @"op +"
 []
@@ -66,17 +58,6 @@ $ fvi --write-format=compact 'it.name; it.args; it.keywords' < value-2.fval
 # the intra-type comparisons too.
 #
 
-values.fval:
-[#.m(1, k: 2), #.m(1, k: 2)]
-[#.m(1, k: 2), #.m(1, k: 3)]
-[#.m(1, k: 2), #.m(1)]
-[#.m(1), #.m(2)]
-[#.m(1), #.m(1.0)]
-[#.m(), #.n()]
-[#.m(k: 1), #.m([])]
-[#.m(nan), #.m(nan)]
---
-
 $ fvi --write-format=compact \
   '[it[0] :==: it[1], it[0] :<=>: it[1], it[0] == it[1], it[0] <=> it[1]]' \
   < values.fval
@@ -88,10 +69,6 @@ $ fvi --write-format=compact \
 [false,@"<",false,@"<"]
 [false,@"<",false,@"<"]
 [true,@"==",true,@"=="]
---
-
-value-3.fval:
-#.m(1)
 --
 
 $ fvi --write-format=compact \

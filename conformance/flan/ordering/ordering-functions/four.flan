@@ -1,0 +1,6 @@
+[intrinsics."infix :<:"(1, 2), intrinsics."infix :<=:"(1, 2), intrinsics."infix :>:"(1, 2), intrinsics."infix :>=:"(1, 2)]
+[intrinsics."infix :<:"(2, 1), intrinsics."infix :<=:"(2, 1), intrinsics."infix :>:"(2, 1), intrinsics."infix :>=:"(2, 1)]
+[intrinsics."infix :<:"(2, 2), intrinsics."infix :<=:"(2, 2), intrinsics."infix :>:"(2, 2), intrinsics."infix :>=:"(2, 2)]
+[intrinsics."infix :<:"("a", 1), intrinsics."infix :<=:"("a", 1), intrinsics."infix :>:"("a", 1), intrinsics."infix :>=:"("a", 1)]
+[intrinsics."infix :<:"(1, "a"), intrinsics."infix :<=:"(1, "a"), intrinsics."infix :>:"(1, "a"), intrinsics."infix :>=:"(1, "a")]
+intrinsics."infix :<:"(1, 2).class.name

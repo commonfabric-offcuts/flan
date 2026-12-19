@@ -1,0 +1,5 @@
+const first = it[@a]
+const second = first.length
+[first, second]
+const third = [second, it[@b]]
+third

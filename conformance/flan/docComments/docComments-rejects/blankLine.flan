@@ -1,0 +1,6 @@
+const a = 1
+---
+Not the file's: a blank line follows.
+---
+
+const b = 2

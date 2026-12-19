@@ -1,0 +1,23 @@
+const T = Int
+class C {
+  const U = String
+  const a :: U = "ok"
+  const b :: T
+  const c :: U
+  static const ST = Int
+  static const s :: ST = 9
+  static const s2 :: ST
+
+  static {
+    s2 = 10
+  }
+
+  constructor(val, c) {
+    const T = String
+    unused const local :: T = "local"
+    b = val
+  }
+
+  public all() :: Array => [a, b, c, class.s, class.s2]
+}
+new C(12, "hi").all()

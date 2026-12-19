@@ -1,0 +1,6 @@
+[1, 2].append(3, 4)
+[1, 2].append()
+[].append()
+[hole, 1].append(2, [3])
+[hole * 3].append(@x).length
+[hole * 4294967294].append(9).length

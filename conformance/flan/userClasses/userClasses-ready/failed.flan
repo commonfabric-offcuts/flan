@@ -1,0 +1,14 @@
+let ?kept
+let during = null
+class A {
+  constructor() {
+    during = this.objectReady
+    kept = this
+    throw #my.Failed@1(1)
+  }
+  public m() :: Int => 1
+}
+const r = try { => new A() } catch { => @failed }
+const k = kept
+[r, during, k.objectReady, k == k, k :==: k, k <=> k, k.class.name,
+  k instanceof A, k.class.name, [k][0] == k]

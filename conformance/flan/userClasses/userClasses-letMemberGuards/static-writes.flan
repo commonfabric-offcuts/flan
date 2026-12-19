@@ -1,0 +1,34 @@
+class Store {
+  static let count :: Int = 0
+  static let ?note :: String
+  static let total :: Int
+
+  static {
+    total = 5
+    total += 5
+  }
+
+  static public bump(n) :: Int { count += n; return count }
+  static public setNote(v) :: void { note = ?v }
+  static public clearNote() :: void { note = ?void }
+  static public viaHelper(v) :: void { writeTotal(v) }
+  static public mutator() :: Function => fn (v) { count = v }
+  static public state() :: Array => [count, ?note, total]
+
+  static fn writeTotal(v) :: void { total = v }
+
+  public fromInstance() :: Array => [class.count, ?class.note, class.total]
+}
+
+const s0 = Store.state()
+const set = Store.mutator()
+unused const c1 = Store.bump(3)
+Store.setNote("go")
+Store.viaHelper(20)
+const inst = new Store().fromInstance()
+const e1 = try { => Store.setNote(1) } catch (e) { => e.problem.tag }
+const e2 = try { => Store.viaHelper("no") } catch (e) { => e.problem.tag }
+const e3 = try { => set("no") } catch (e) { => e.problem.tag }
+Store.clearNote()
+set(7)
+[s0, inst, e1, e2, e3, Store.state()]

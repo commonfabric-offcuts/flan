@@ -1,0 +1,5 @@
+---
+* args:
+  * a : The value.
+---
+fn id(a) => a

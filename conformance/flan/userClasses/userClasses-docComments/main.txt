@@ -6,65 +6,6 @@
 # `Function`'s (the constructor's too), and an argument's `Arg`'s.
 #
 
-documented.flan:
----
-A point.
----
-unused class P {
-  ---
-  Across.
-  ---
-  const x
-
-  ---
-  Makes one.
-
-  * args:
-    * x: The x.
-  ---
-  constructor(x) {}
-
-  ---
-  Gets x.
-  ---
-  public getX() => x
-
-  ---
-  Helps.
-  ---
-  unused fn help() => x
-}
---
-
-returns.flan:
-class P {
-  const x = 1
-
-  ---
-  Makes one.
-
-  * returns: Nothing: a constructor gives no value.
-  ---
-  constructor() {}
-}
---
-
-docs.flan:
-const c = it.payload[@body].payload[@funcs][0].payload
-[
-  c[@doc],
-  c[@instanceVars][0].payload[@doc],
-  c[@instanceConstructor].payload[@doc],
-  c[@instanceConstructor].payload[@args][0].payload[@doc]
-]
-[c[@instanceMethods][0].payload[@doc], c[@instanceFuncs][0].payload[@doc]]
---
-
-noDocs.flan:
-const c = it.payload[@body].payload[@funcs][0].payload
-[c[@doc]?, c[@instanceVars][0].payload[@doc]?]
---
-
 $ flan --debug-ast=docs documented.flan | fvi --write-format=compact --load-from=docs.flan
 ["A point.\n","Across.\n","Makes one.\n","The x.\n"]
 ["Gets x.\n","Helps.\n"]

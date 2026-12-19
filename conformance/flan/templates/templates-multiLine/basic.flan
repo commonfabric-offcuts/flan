@@ -1,0 +1,9 @@
+const name = "Dan"
+stdout.printStr(```
+  Hello, ${name}!
+    indented
+  "quoted" and \\raw\\ and `ticks` and ``more``
+
+  last
+  ```)
+stdout.printStr("|\n")

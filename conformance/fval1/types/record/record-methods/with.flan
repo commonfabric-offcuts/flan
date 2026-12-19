@@ -1,0 +1,7 @@
+{ a: 1 }.with(@b, 2, "c", 3)
+{ a: 1, b: 2 }.with(@a, 9, @a, 10)
+{ a: 1 }.with()
+{ a: 1 }.with(@a, 1)
+{}.with("a b", [1])
+{ a: 1 }.with(@a)
+{ a: 1 }.with("b")

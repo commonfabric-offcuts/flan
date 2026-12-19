@@ -1,0 +1,3 @@
+const source = fileSystem.openRead("givenStackChild.flan")
+const f = vats.make(dataFormats.flanCode.read(source)).init()
+=> try { f() } catch (e) { => e.stack }

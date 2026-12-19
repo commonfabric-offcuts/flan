@@ -1,0 +1,9 @@
+[
+  "\e[1mbold\e(B\e[m",
+  "\e(0qqqq\e(B",
+  "a\e7bc\e8d",
+  "\e[?1h\e=keys\e[?1l\e>",
+  "\ecreset",
+  "\e(%5x",
+  "ab\e("
+]

@@ -1,0 +1,11 @@
+import { messageOf } from core:errors
+import { fval1, json } from core:dataFormats
+
+fn show(thunk) :: void {
+  const result = try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }
+
+  fval1.write(stdout, result, layout: @compact)
+}
+
+show(fn () => json.read(stdin))
+show(fn () => json.read(stdin))

@@ -1,0 +1,1 @@
+{ alpha: [1, 2, 3], beta: "a long string value, long enough to be cut more than once at this width", gamma: true }

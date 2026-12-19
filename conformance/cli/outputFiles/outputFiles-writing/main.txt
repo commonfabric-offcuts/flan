@@ -7,32 +7,9 @@
 # contents by `cat`.
 #
 
-values.fval:
-[1, 2]
-"x"
---
-
-series.json:
-[1.5]
-[2.5, 3]
-[4.5]
---
-
-full.txt:
-earlier text
---
-
-appended.txt:
-earlier text
---
-
 unended.txt:
 no newline here
 -- no-newline
-
-same.fval:
-[1, 2]
---
 
 #
 # Written to a file, emptied first, with nothing on stdout.

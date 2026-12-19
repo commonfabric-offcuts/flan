@@ -11,20 +11,6 @@ $ fvi --no-read --write-format=compact 'try { throw #a@1(1) } catch (e) { => e.s
 [{span:{length:13,path:"program",start:6}}]
 --
 
-inFunctions.flan:
-import { fval1 } from core:dataFormats
-
-fn f(i) {
-  return [1][i]
-}
-
-fn g() {
-  return f(5)
-}
-
-fval1.write(stdout, try { => g() } catch (e) { => e.stack })
---
-
 $ flan inFunctions.flan
 [
   {
@@ -58,18 +44,6 @@ $ flan inFunctions.flan
 # function with no name, and its frame, is what this shows.
 #
 
-anonymous.flan:
-import { fval1 } from core:dataFormats
-
-fn f() :: void {
-  throw #a@1(1)
-}
-
-const h = fn () { return f() }
-
-fval1.write(stdout, try { => h() } catch (e) { => e.stack })
---
-
 $ flan anonymous.flan
 [
   {
@@ -102,16 +76,6 @@ $ flan anonymous.flan
 # site.
 #
 
-viaMethod.flan:
-import { fval1 } from core:dataFormats
-
-fn f(x, unused i_unused) :: void {
-  throw #a@1(x)
-}
-
-fval1.write(stdout, try { => [1, 2].map(f) } catch (e) { => e.stack })
---
-
 $ flan viaMethod.flan
 [
   {
@@ -136,18 +100,6 @@ $ flan viaMethod.flan
 # An uncaught index error inside functions is reported where it arose, as
 # before.
 #
-
-uncaught.flan:
-fn f(i) {
-  return [1][i]
-}
-
-fn g() {
-  return f(5)
-}
-
-g()
---
 
 $ flan uncaught.flan
 --

@@ -1,0 +1,15 @@
+class Config {
+  static const version :: Int = 2
+  static const name :: String
+  static const ?tag :: Symbol = void
+  static const ?alt :: Symbol
+
+  static {
+    name = "flan"
+    alt = ?void
+  }
+
+  static public info() :: Array => [version, name, tag?, alt?]
+}
+
+Config.info()

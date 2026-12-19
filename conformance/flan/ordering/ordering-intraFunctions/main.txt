@@ -11,14 +11,6 @@
 # row of a table of cases, one row to a line of output.
 #
 
-answers.flan:
-[intrinsics."infix <"(1, 2), intrinsics."infix <="(1, 2), intrinsics."infix >"(1, 2), intrinsics."infix >="(1, 2), intrinsics."infix <=>"(1, 2) ?? @unordered, intrinsics."infix <=>"(2, 1) ?? @unordered]
-[intrinsics."infix <"(2, 2), intrinsics."infix <="(2, 2), intrinsics."infix >"(2, 2), intrinsics."infix >="(2, 2), intrinsics."infix <=>"(2, 2) ?? @unordered, intrinsics."infix <=>"(2, 2) ?? @unordered]
-[intrinsics."infix <"(3, 2), intrinsics."infix <="(3, 2), intrinsics."infix >"(3, 2), intrinsics."infix >="(3, 2), intrinsics."infix <=>"(3, 2) ?? @unordered, intrinsics."infix <=>"(2, 3) ?? @unordered]
-[intrinsics."infix <"(nan, 2.0), intrinsics."infix <="(nan, 2.0), intrinsics."infix >"(nan, 2.0), intrinsics."infix >="(nan, 2.0), intrinsics."infix <=>"(nan, 2.0) ?? @unordered, intrinsics."infix <=>"(2.0, nan) ?? @unordered]
-[intrinsics."infix <=>"(1, 2).class.name, (1)."op <=>"(2), (2)."op <=>"(2), (3)."op <=>"(2), nan."op <=>"(2.0) ?? @unordered]
---
-
 $ fvi --no-read --write-format=compact --load-from=answers.flan
 [true,true,false,false,@"<",@">"]
 [false,true,false,true,@"==",@"=="]

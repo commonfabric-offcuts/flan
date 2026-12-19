@@ -1,0 +1,6 @@
+{
+  color: @ansi16,
+  paletteOverrides: {
+    int: { bold: true, dim: null, color: "red", background: null }
+  }
+}

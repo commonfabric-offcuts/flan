@@ -1,0 +1,12 @@
+const r = child(read("classesChild.flan"))
+const remote = r[@Point]
+=> [
+  remote.class.name,
+  r[@point] instanceof remote,
+  r[@make]() instanceof remote,
+  r[@check](r[@point]),
+  r[@point] instanceof Object,
+  remote instanceof Object,
+  1 instanceof remote,
+  try { => 1 instanceof r[@make] } catch (e) { => e.problem }
+]

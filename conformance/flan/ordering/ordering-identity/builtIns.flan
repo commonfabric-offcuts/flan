@@ -1,0 +1,7 @@
+const u = intrinsics.iota()
+const f1 = fn () => 1
+const f2 = fn () => 1
+[intrinsics."infix :<:"(stdin.iota, u), intrinsics."infix :<:"(intrinsics.iota, u), intrinsics."infix :<:"(stderr.iota, u), intrinsics."infix :<:"(stdout.iota, u)]
+[intrinsics."infix :<:"(stdin, intrinsics), intrinsics."infix :<:"(intrinsics, stderr), intrinsics."infix :<:"(f1, f2)]
+[intrinsics."infix :>:"(intrinsics, stderr), intrinsics."infix :>:"(f1, f2), intrinsics."infix :<=:"(stdout, stdout), intrinsics."infix :>=:"(stdout, stdout), intrinsics."infix :<:"(stdout, stdout)]
+[intrinsics."infix :<:"(stdin.iota, stdin), intrinsics."infix :<:"(stdin, stdin.iota), intrinsics."infix :<:"(stdout.iota, stderr), intrinsics."infix :<:"(stdout, stdout.iota)]

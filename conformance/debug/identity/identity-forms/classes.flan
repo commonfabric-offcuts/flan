@@ -1,0 +1,11 @@
+class Point { unused const x = 1 }
+const Anon = class { unused const y = 2 }
+class #ident("a b") {}
+const p = new Point()
+const a = new Anon()
+const ab = new #ident("a b")()
+[
+  `$debug{[Point, Point.class, #ident("a b")]}` == `[#Class(Point),#Class("metaclass Point"),#Class("a b")]`,
+  `$debug{[p, a, Anon, Anon.class, ab]}` == `[#Point(${p.iota.sequence}),#"(anonymous)"(${a.iota.sequence}),#Class(${Anon.iota.sequence}),#Class(${Anon.class.iota.sequence}),#"a b"(${ab.iota.sequence})]`,
+  debugger.inspect([p, Point, Point.class, a, Anon, Anon.class, ab, #ident("a b")], layout: @compact) == `[#Point(${p.iota.sequence}) {x:1},#Class(Point),#Class("metaclass Point"),#"(anonymous)"(${a.iota.sequence}) {y:2},#Class(${Anon.iota.sequence}),#Class(${Anon.class.iota.sequence}),#"a b"(${ab.iota.sequence}) {},#Class("a b")]`
+]

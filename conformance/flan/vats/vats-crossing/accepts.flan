@@ -1,0 +1,10 @@
+const r = child(read("classesChild.flan"))
+const remote = r[@Point]
+=> [
+  remote.accepts(r[@point]),
+  remote.accepts(r[@make]()),
+  remote.accepts(1),
+  remote.assertAccepts(r[@point])?,
+  try { => remote.assertAccepts(1) } catch (e) { => e.problem },
+  try { => remote.assertAccepts(stdout) } catch (e) { => errors.messageOf(e) }
+]

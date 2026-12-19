@@ -1,0 +1,6 @@
+// Colors of all three forms in one palette, and in one style.
+{
+  key:    { bold: true, color: "red", background: "#e5e5e5" },
+  int:    { color: "xterm28", background: "brightBlack" },
+  string: { color: "#a6e22e", background: "xterm236" }
+}

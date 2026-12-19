@@ -55,23 +55,6 @@ exit 1
 # is.
 #
 
-lines.flan:
-[
-  it[@list]
-    [0],
-  it[@list]
-  ,
-  it
-  [@list].length
-]
-{ a: it[@list]
-  .length }
---
-
-input.fval:
-{ list: [7, 8] }
---
-
 $ fvi --write-format=compact --load-from=lines.flan < input.fval
 [7,[7,8],2]
 {a:2}

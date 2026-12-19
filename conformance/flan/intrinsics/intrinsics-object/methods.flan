@@ -1,0 +1,3 @@
+[intrinsics."infix :==:"(1, 1), intrinsics."infix :!=:"(1, 1), intrinsics."infix :<=>:"("b", "a")]
+[intrinsics."infix =="(1, 1), intrinsics."infix <"(1, 2), intrinsics."infix <=>"(nan, nan) ?? @unordered]
+intrinsics.pickle(@Pair@1, [1, 2])

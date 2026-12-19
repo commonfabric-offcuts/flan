@@ -1,0 +1,3 @@
+const f = vats.make(
+  dataFormats.flanCode.read(fileSystem.openRead("stackChild.flan"))).init()
+=> try { f(stdout) } catch (e) { => [e.problem, errors.messageOf(e)] }

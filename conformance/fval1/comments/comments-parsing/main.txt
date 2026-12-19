@@ -6,17 +6,6 @@
 # Comments in every position: leading, inline, block, multi-line, trailing.
 #
 
-value-1.fval:
-// leading line comment
-[ // after an opener
-  1, /* inline */ 2,
-  "a // not a comment", "/* nor this */",
-  { a: /* between key and value */ 3 }, // trailing
-  /* multi
-     line */ 4
-] // after the closer
---
-
 $ fvi --write-format=compact \
   'it.size; it[0]; it[1]; it[2].length; it[3].length; it[4][@a]; it[5]' \
   < value-1.fval
@@ -32,10 +21,6 @@ $ fvi --write-format=compact \
 #
 # Value: /* block */ 7 // no newline after this comment
 #
-
-value-2.fval:
-/* block */ 7 // no newline after this comment
---
 
 $ fvi --write-format=compact it.class.name < value-2.fval
 @Int

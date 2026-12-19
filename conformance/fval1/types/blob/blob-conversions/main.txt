@@ -2,16 +2,8 @@
 # Non-canonical `blob` texts and the canonical output each produces.
 #
 
-source-1.fval:
-#0x [AB cd]
---
-
 $ fvi --write-format=compact < source-1.fval
 #0x[abcd]
---
-
-source-2.fval:
-#0x[     0102 0304 ]
 --
 
 $ fvi --write-format=compact < source-2.fval
@@ -22,34 +14,16 @@ $ fvi --write-format=compact < source-2.fval
 # Whitespace and comments between the base and the `[`, and among the digits.
 #
 
-source-3.fval:
-#0x [01]
---
-
 $ fvi --write-format=compact < source-3.fval
 #0x[01]
---
-
-source-4.fval:
-#0x/* c */[01]
 --
 
 $ fvi --write-format=compact < source-4.fval
 #0x[01]
 --
 
-source-5.fval:
-#0x // c
-[01]
---
-
 $ fvi --write-format=compact < source-5.fval
 #0x[01]
---
-
-source-6.fval:
-#0x[ /* c */ 01 // c
-  02 ]
 --
 
 $ fvi --write-format=compact < source-6.fval
@@ -60,24 +34,12 @@ $ fvi --write-format=compact < source-6.fval
 # Hex digits in either case, paired across runs.
 #
 
-source-7.fval:
-#0x [01AB 9927]
---
-
 $ fvi --write-format=compact < source-7.fval
 #0x[01ab9927]
 --
 
-source-8.fval:
-#0x [0 1 0 2]
---
-
 $ fvi --write-format=compact < source-8.fval
 #0x[0102]
---
-
-source-9.fval:
-#0x[0 102 03]
 --
 
 $ fvi --write-format=compact < source-9.fval
@@ -89,32 +51,16 @@ $ fvi --write-format=compact < source-9.fval
 # is digits, with no `:` after it.
 #
 
-source-10.fval:
-#base64 [AauZJ1Z4]
---
-
 $ fvi --write-format=compact < source-10.fval
 #0x[01ab99275678]
---
-
-source-11.fval:
-#base64 [Aau ZJ1 Z4]
 --
 
 $ fvi --write-format=compact < source-11.fval
 #0x[01ab99275678]
 --
 
-source-12.fval:
-#base64[0xAB]
---
-
 $ fvi --write-format=compact < source-12.fval
 #0x[d31001]
---
-
-source-13.fval:
-#base64[fid1]
 --
 
 $ fvi --write-format=compact < source-13.fval
@@ -125,24 +71,12 @@ $ fvi --write-format=compact < source-13.fval
 # The empty value, in each base and each form.
 #
 
-source-14.fval:
-#base64 []
---
-
 $ fvi --write-format=indented < source-14.fval
 #0x[]
 --
 
-source-15.fval:
-#0x[ ]
---
-
 $ fvi --write-format=compact < source-15.fval
 #0x[]
---
-
-source-16.fval:
-#base64 [AAECAwQFBgcICQoLDA0ODxAREhM]
 --
 
 $ fvi --write-format=indented < source-16.fval
@@ -153,17 +87,8 @@ $ fvi --write-format=indented < source-16.fval
 # Whitespace and comments between the word `base64` and the `[`.
 #
 
-source-17.fval:
-#base64 /* c */ [AQID]
---
-
 $ fvi --write-format=compact < source-17.fval
 #0x[010203]
---
-
-source-18.fval:
-#base64 // c
-[AQID]
 --
 
 $ fvi --write-format=compact < source-18.fval

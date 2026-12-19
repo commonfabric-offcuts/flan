@@ -1,0 +1,1 @@
+{ a: { b: "a fairly long string value, long enough to be cut more than once at this width of fifty columns" } }

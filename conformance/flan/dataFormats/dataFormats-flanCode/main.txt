@@ -7,16 +7,6 @@
 # span carries the stream's name as its `path`. It has no `write`.
 #
 
-prog.flan:
-const x = 1
-=> [x, 2]
---
-
-bad.flan:
-const x = 1
-x + ]
---
-
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.read(stdin)' < prog.flan
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {

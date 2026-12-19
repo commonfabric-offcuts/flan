@@ -1,0 +1,7 @@
+const program = dataFormats.flanCode.read(
+  fileSystem.openRead("initChild.flan"))
+const v = vats.make(program)
+stdout.printStr("made\n")
+const double = v.init({ :stdout })
+stdout.printStr("initialized\n")
+=> [double(1), double(2)]

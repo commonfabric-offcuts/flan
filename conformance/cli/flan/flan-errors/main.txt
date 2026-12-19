@@ -5,24 +5,6 @@
 # with `flan:`.
 #
 
-syntax.flan:
-stdout.printStr("before\n")
-[1,
---
-
-runtime.flan:
-stdout.printStr("before\n")
-const xs = [1, 2]
-xs[@x]
-stdout.printStr("not reached\n")
---
-
-unbound.flan:
-import { debug } from core:dataFormats
-
-debug.write(stdout, zz)
---
-
 $ flan syntax.flan
 --
 stderr:

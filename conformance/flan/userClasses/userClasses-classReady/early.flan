@@ -1,0 +1,9 @@
+unused const r = try {
+  => (class A {
+    unused static const K = A.f()
+    static public f() :: Int => 1
+  })
+} catch { => @caught } finally {
+  stdout.printStr("finally\n")
+}
+stdout.printStr("after\n")

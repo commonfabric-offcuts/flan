@@ -1,0 +1,34 @@
+import { flanCode, fval1 } from core:dataFormats
+
+const third = flanCode.parse("""
+  import { fval1 } from core:dataFormats
+  fn main(grant :: Record) :: Record {
+    const s = grant[@stdin]
+    return {
+      all: fn () :: Blob => s.readAll(),
+      stream: fn () :: Object => s,
+      val: fn () => fval1.read(s)
+    }
+  }
+  """)
+const second = flanCode.parse("""
+  import { fval1 } from core:dataFormats
+  fn main(grant :: Record) :: Record {
+    const s = grant[@stdin]
+    const kid = grant[@vats].make(grant[@third]).init({ stdin: s })
+    return {
+      byte: fn () :: Int => s.readByte(),
+      kidAll: fn () :: Blob => kid[@all](),
+      kidStream: fn () :: Object => kid[@stream](),
+      kidVal: fn () => kid[@val](),
+      val: fn () => fval1.read(s)
+    }
+  }
+  """)
+const face = vats.make(second).init({ :vats, :third, :stdin })
+const a = fval1.read(stdin)
+const b = face[@val]()
+const c = face[@kidVal]()
+const nl = face[@byte]()
+const tail = face[@kidAll]()
+fval1.write(stdout, [a, b, c, nl, tail, face[@kidStream]() == stdin])

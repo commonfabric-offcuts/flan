@@ -33,18 +33,6 @@ $ fvi --no-read --write-format=compact 'fn first() => second() + 1; fn second() 
 42
 --
 
-run.flan:
-fn count(n) :: Array {
-  if (n == 0) {
-    return []
-  }
-  return [...count(n - 1), tag(n)]
-}
-fn tag(n) :: Symbol => ((n % 2) == 0) ? @even : @odd
-
-count(4)
---
-
 $ fvi --no-read --write-format=compact --load-from=run.flan
 [@odd,@even,@odd,@even]
 --

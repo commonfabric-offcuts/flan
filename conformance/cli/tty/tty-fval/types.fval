@@ -1,0 +1,1 @@
+{ key: [1, 2.5, "s", true, null, @sym, #Tag@1(undefined), #base64 [fid1: AQID], #0x [0102], #quant[epochDay: 7], [hole, hole * 2]] }

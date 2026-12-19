@@ -7,20 +7,6 @@
 # arguments, and writes the result, or the error's message.
 #
 
-check.flan:
-import { fval1 } from core:dataFormats
-import { messageOf } from core:errors
-import { parse } from core:options
-
-const result = try {
-  => parse(fval1.parse(args[0]), [])
-} catch (e) {
-  => messageOf(e)
-}
-
-fval1.write(stdout, result, layout: @compact)
---
-
 #
 # A description which is as it must be: an option with each key.
 #

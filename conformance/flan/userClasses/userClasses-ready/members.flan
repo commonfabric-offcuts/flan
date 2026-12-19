@@ -1,0 +1,9 @@
+class O {
+  const n
+  class Twice { public of(v) :: Int => v * 2 }
+  let doubled = 0
+  constructor(n) { doubled = new Twice().of(n) + h() }
+  fn h() :: Int => n
+  public get() :: Int => doubled
+}
+new O(4).get()

@@ -1,0 +1,32 @@
+fval1: #core.flan.ast.Program@1 {
+  body: #core.flan.ast.Block@1 {
+    funcs: [
+      #core.flan.ast.Class@1 {
+        name: @P,
+        unused: true,
+        superclass: #core.flan.ast.VarRef@1 { name: @Object },
+        instanceConstructor: #core.flan.ast.Function@1 { resultOpt: true, args: [], expr: #core.flan.ast.Block@1 { statements: [ #core.flan.ast.SuperConstruct@1 { args: #core.flan.ast.Literal@1 { value: [] } } ] } },
+        staticVars: [ #core.flan.ast.ClassVar@1 { name: @k, unused: true } ],
+        staticConstructor: #core.flan.ast.Function@1 { resultOpt: true,
+          args: [],
+          expr: #core.flan.ast.Block@1 {
+            statements: [
+              #core.flan.ast.VarSet@1 { name: @k, expr: #core.flan.ast.Literal@1 { value: 3 } }
+            ]
+          }
+        },
+        instanceMethods: [
+          #core.flan.ast.Function@1 { resultOpt: true,
+            name: @get,
+            args: [],
+            expr: #core.flan.ast.Call@1 {
+              target: #core.flan.ast.VarRef@1 { name: @P },
+              message: #core.flan.ast.Message@1 { name: @"get z", args: [] }
+            }
+          }
+        ]
+      }
+    ],
+    statements: []
+  }
+}

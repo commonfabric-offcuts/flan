@@ -1,0 +1,9 @@
+---
+The file.
+---
+
+---
+The answer.
+---
+const x = 42
+x

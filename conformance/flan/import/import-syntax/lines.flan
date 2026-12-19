@@ -1,0 +1,6 @@
+import {
+  Breaker,
+  Class: C
+} from core:base
+stdout.printStr("hi\n")
+=> [Breaker, C]

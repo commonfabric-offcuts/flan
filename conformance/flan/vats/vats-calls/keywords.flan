@@ -1,0 +1,3 @@
+const f = vats.make(dataFormats.flanCode.parse(
+  "fn main() => fn (a, :?k) => [a, k ?? 0]")).init()
+=> [f(1), f(1, k: 2)]

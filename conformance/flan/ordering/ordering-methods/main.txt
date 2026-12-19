@@ -21,14 +21,6 @@ $ fvi --no-read --write-format=compact '(1)."op :<=>:"(2); (2)."op :<=>:"(1); (1
 # pickle may be of different types.
 #
 
-types.flan:
-[[1]."op :<=>:"([1, 0]), { a: 1 }."op :<=>:"({ a: 1 }), #T@1(1)."op :<=>:"(#T@1(2)), "b"."op :<=>:"("a"), @a."op :<=>:"(@a)]
-[nan."op :<=>:"(nan), nan."op :<=>:"(infinity), (-0.0)."op :<=>:"(0.0), #0x[00]."op :<=>:"(#0x[01]), #0x[h: 00]."op :<=>:"(#0x[g: 00])]
-[null."op :<=>:"(null), undefined."op :<=>:"(undefined), false."op :<=>:"(true), #quant[m: 1.0]."op :<=>:"(#quant[m: 1])]
-[stdout."op :<=>:"(stdin), stdin."op :<=>:"(stdout), stdout."op :<=>:"(stdout), intrinsics.iota()."op :<=>:"(stdout.iota), intrinsics.iota()."op :<=>:"(intrinsics.iota())]
-[[1, "a"]."op :<=>:"([1, 2]), [1, 2]."op :<=>:"([1, "a"]), { a: 1 }."op :<=>:"({ a: 1.0 })]
---
-
 $ fvi --no-read --write-format=compact --load-from=types.flan
 [@"<",@"==",@"<",@">",@"=="]
 [@"==",@">",@"<",@"<",@">"]
@@ -40,11 +32,6 @@ $ fvi --no-read --write-format=compact --load-from=types.flan
 #
 # The answer is `@"=="` exactly when the method `op :==:` yields `true`.
 #
-
-agrees.flan:
-[intrinsics."infix :==:"((1)."op :<=>:"(1), @"=="), (1)."op :==:"(1), intrinsics."infix :==:"(nan."op :<=>:"(nan), @"=="), nan."op :==:"(nan)]
-[intrinsics."infix :==:"((-0.0)."op :<=>:"(0.0), @"=="), (-0.0)."op :==:"(0.0), intrinsics."infix :==:"([1, hole]."op :<=>:"([1, hole]), @"=="), [1, hole]."op :==:"([1, hole])]
---
 
 $ fvi --no-read --write-format=compact --load-from=agrees.flan
 [true,true,true,true]

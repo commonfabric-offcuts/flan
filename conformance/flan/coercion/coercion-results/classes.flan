@@ -1,0 +1,23 @@
+class Temp {
+  const degrees
+  constructor(degrees) {}
+  static public "op as from"(value) :: Temp => new Temp(value)
+  public "op as"(unused cls) => degrees
+  public "get degrees"() => degrees
+}
+class Plain {}
+class Sub extends Temp {
+  constructor() { super(5) }
+  public "op as"(cls) => super."op as"(cls) + 1
+}
+class Bare {
+  public "op as"(cls) => super."op as"(cls) ?? @none
+}
+=> [
+  (21 as Temp).degrees,
+  new Temp(3) as Int,
+  new Sub() as Int,
+  new Bare() as Symbol,
+  Plain."op as from"(1) ?? @none,
+  new Plain()."op as"(Int) ?? @none
+]

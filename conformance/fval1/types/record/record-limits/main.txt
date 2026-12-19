@@ -7,11 +7,6 @@
 # ten digits.
 #
 
-value-1.fval:
-{ a.a.a.a.a.a.a.a.a.a@1: 1, a@1234567890: 2,
-  "a.a.a.a.a.a.a.a.a.a.a@1": 3, "a@12345678901": 4 }
---
-
 $ fvi --write-format=compact < value-1.fval
 {"a.a.a.a.a.a.a.a.a.a.a@1":3,a.a.a.a.a.a.a.a.a.a@1:1,a@1234567890:2,"a@12345678901":4}
 --

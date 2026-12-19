@@ -91,12 +91,6 @@ $ fvi --no-read --write-format=compact 'fn f(?x) => while (true) { break x? }; [
 # statement.
 #
 
-lineEnd.flan:
-const x = 1
-const y = x?
-[y, x?]
---
-
 $ fvi --no-read --write-format=compact --load-from=lineEnd.flan
 [true,true]
 --

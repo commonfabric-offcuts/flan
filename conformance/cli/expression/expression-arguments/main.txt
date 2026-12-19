@@ -2,10 +2,6 @@
 # Usage errors (status 2) versus value errors (status 1).
 #
 
-value.fval:
-1
---
-
 #
 # An expression that does not parse is a usage error.
 #
@@ -55,10 +51,6 @@ $ fvi --write-format=compact 'it; args' value --no-read < value.fval
 #
 # Top-level programs: every expression, in order, for each value.
 #
-two.fval:
-[1, 2]
-"abc"
---
 
 $ fvi 'it.class.name; it.length' < two.fval
 @Array

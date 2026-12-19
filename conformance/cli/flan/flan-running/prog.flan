@@ -1,0 +1,8 @@
+// Prints its arguments, and how many there are.
+
+import { debug } from core:dataFormats
+
+debug.write(stdout, args, layout: @compact)
+stdout.printStr("count: ")
+debug.write(stdout, args.length)
+args.length

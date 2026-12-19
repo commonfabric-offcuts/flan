@@ -10,26 +10,6 @@
 # row of a table of cases, one row to a line of output.
 #
 
-floats.flan:
-[intrinsics."infix :==:"(nan, nan), intrinsics."infix =="(nan, nan), intrinsics."infix :!=:"(nan, nan), intrinsics."infix !="(nan, nan)]
-[intrinsics."infix :==:"(nan, 1.0), intrinsics."infix =="(nan, 1.0), intrinsics."infix :!=:"(nan, 1.0), intrinsics."infix !="(nan, 1.0)]
-[intrinsics."infix :==:"(1.0, nan), intrinsics."infix =="(1.0, nan), intrinsics."infix :!=:"(1.0, nan), intrinsics."infix !="(1.0, nan)]
-[intrinsics."infix :==:"(nan, infinity), intrinsics."infix =="(nan, infinity), intrinsics."infix :!=:"(nan, infinity), intrinsics."infix !="(nan, infinity)]
-[intrinsics."infix :==:"(nan, -infinity), intrinsics."infix =="(nan, -infinity), intrinsics."infix :!=:"(nan, -infinity), intrinsics."infix !="(nan, -infinity)]
-[intrinsics."infix :==:"(-0.0, 0.0), intrinsics."infix =="(-0.0, 0.0), intrinsics."infix :!=:"(-0.0, 0.0), intrinsics."infix !="(-0.0, 0.0)]
-[intrinsics."infix :==:"(0.0, -0.0), intrinsics."infix =="(0.0, -0.0), intrinsics."infix :!=:"(0.0, -0.0), intrinsics."infix !="(0.0, -0.0)]
-[intrinsics."infix :==:"(0.0, 0.0), intrinsics."infix =="(0.0, 0.0), intrinsics."infix :!=:"(0.0, 0.0), intrinsics."infix !="(0.0, 0.0)]
-[intrinsics."infix :==:"(-0.0, -0.0), intrinsics."infix =="(-0.0, -0.0), intrinsics."infix :!=:"(-0.0, -0.0), intrinsics."infix !="(-0.0, -0.0)]
-[intrinsics."infix :==:"(1.0, 1.0), intrinsics."infix =="(1.0, 1.0), intrinsics."infix :!=:"(1.0, 1.0), intrinsics."infix !="(1.0, 1.0)]
-[intrinsics."infix :==:"(1e3, 1000.0), intrinsics."infix =="(1e3, 1000.0), intrinsics."infix :!=:"(1e3, 1000.0), intrinsics."infix !="(1e3, 1000.0)]
-[intrinsics."infix :==:"(0.1, 0.10000000000000001), intrinsics."infix =="(0.1, 0.10000000000000001), intrinsics."infix :!=:"(0.1, 0.10000000000000001), intrinsics."infix !="(0.1, 0.10000000000000001)]
-[intrinsics."infix :==:"(1.0, 2.0), intrinsics."infix =="(1.0, 2.0), intrinsics."infix :!=:"(1.0, 2.0), intrinsics."infix !="(1.0, 2.0)]
-[intrinsics."infix :==:"(infinity, infinity), intrinsics."infix =="(infinity, infinity), intrinsics."infix :!=:"(infinity, infinity), intrinsics."infix !="(infinity, infinity)]
-[intrinsics."infix :==:"(-infinity, infinity), intrinsics."infix =="(-infinity, infinity), intrinsics."infix :!=:"(-infinity, infinity), intrinsics."infix !="(-infinity, infinity)]
-[intrinsics."infix :==:"(5e-324, 5e-324), intrinsics."infix =="(5e-324, 5e-324), intrinsics."infix :!=:"(5e-324, 5e-324), intrinsics."infix !="(5e-324, 5e-324)]
-[intrinsics."infix :==:"(5e-324, 0.0), intrinsics."infix =="(5e-324, 0.0), intrinsics."infix :!=:"(5e-324, 0.0), intrinsics."infix !="(5e-324, 0.0)]
---
-
 $ fvi --no-read --write-format=compact --load-from=floats.flan
 [true,false,false,true]
 [false,false,true,true]
@@ -55,14 +35,6 @@ $ fvi --no-read --write-format=compact --load-from=floats.flan
 # sides.
 #
 
-sameValue.flan:
-const n = nan
-const z = -0.0
-[intrinsics."infix :==:"(n, n), intrinsics."infix =="(n, n), intrinsics."infix :!=:"(n, n), intrinsics."infix !="(n, n)]
-[intrinsics."infix :==:"(z, z), intrinsics."infix =="(z, z), intrinsics."infix :!=:"(z, z), intrinsics."infix !="(z, z)]
-[n."op :==:"(n), n."op =="(n)]
---
-
 $ fvi --no-read --write-format=compact --load-from=sameValue.flan
 [true,false,false,true]
 [true,true,false,false]
@@ -74,19 +46,6 @@ $ fvi --no-read --write-format=compact --load-from=sameValue.flan
 # numbers are by those intrinsics: so two with `float` numbers, as the
 # `float`s are. One and the same `quant` is compared like any two.
 #
-
-quants.flan:
-[intrinsics."infix :==:"(#quant[u: nan], #quant[u: nan]), intrinsics."infix =="(#quant[u: nan], #quant[u: nan]), intrinsics."infix :!=:"(#quant[u: nan], #quant[u: nan]), intrinsics."infix !="(#quant[u: nan], #quant[u: nan])]
-[intrinsics."infix :==:"(#quant[u: -0.0], #quant[u: 0.0]), intrinsics."infix =="(#quant[u: -0.0], #quant[u: 0.0]), intrinsics."infix :!=:"(#quant[u: -0.0], #quant[u: 0.0]), intrinsics."infix !="(#quant[u: -0.0], #quant[u: 0.0])]
-[intrinsics."infix :==:"(#quant[u: 0.0], #quant[u: 0.0]), intrinsics."infix =="(#quant[u: 0.0], #quant[u: 0.0]), intrinsics."infix :!=:"(#quant[u: 0.0], #quant[u: 0.0]), intrinsics."infix !="(#quant[u: 0.0], #quant[u: 0.0])]
-[intrinsics."infix :==:"(#quant[u: 1.5], #quant[u: 1.5]), intrinsics."infix =="(#quant[u: 1.5], #quant[u: 1.5]), intrinsics."infix :!=:"(#quant[u: 1.5], #quant[u: 1.5]), intrinsics."infix !="(#quant[u: 1.5], #quant[u: 1.5])]
-[intrinsics."infix :==:"(#quant[u: 1.5], #quant[u: 2.5]), intrinsics."infix =="(#quant[u: 1.5], #quant[u: 2.5]), intrinsics."infix :!=:"(#quant[u: 1.5], #quant[u: 2.5]), intrinsics."infix !="(#quant[u: 1.5], #quant[u: 2.5])]
-[intrinsics."infix :==:"(#quant[u: nan], #quant[u: 1.0]), intrinsics."infix =="(#quant[u: nan], #quant[u: 1.0]), intrinsics."infix :!=:"(#quant[u: nan], #quant[u: 1.0]), intrinsics."infix !="(#quant[u: nan], #quant[u: 1.0])]
-[intrinsics."infix :==:"(#quant[u: 1], #quant[u: 1]), intrinsics."infix =="(#quant[u: 1], #quant[u: 1]), intrinsics."infix :!=:"(#quant[u: 1], #quant[u: 1]), intrinsics."infix !="(#quant[u: 1], #quant[u: 1])]
-[intrinsics."infix :==:"(#quant[u: 1], #quant[u: 2]), intrinsics."infix =="(#quant[u: 1], #quant[u: 2]), intrinsics."infix :!=:"(#quant[u: 1], #quant[u: 2]), intrinsics."infix !="(#quant[u: 1], #quant[u: 2])]
-const q = #quant[u: nan]
-[intrinsics."infix :==:"(q, q), intrinsics."infix =="(q, q), intrinsics."infix :!=:"(q, q), intrinsics."infix !="(q, q), q."op =="(q)]
---
 
 $ fvi --no-read --write-format=compact --load-from=quants.flan
 [true,false,false,true]

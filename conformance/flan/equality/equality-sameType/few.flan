@@ -1,0 +1,5 @@
+[intrinsics."infix :==:"(null, null), intrinsics."infix :!=:"(null, null), intrinsics."infix :==:"(null, null), intrinsics."infix :!=:"(null, null)]
+[intrinsics."infix :==:"(undefined, undefined), intrinsics."infix :!=:"(undefined, undefined), intrinsics."infix :==:"(undefined, undefined), intrinsics."infix :!=:"(undefined, undefined)]
+[intrinsics."infix :==:"(true, true), intrinsics."infix :!=:"(true, true), intrinsics."infix :==:"(true, true), intrinsics."infix :!=:"(true, true)]
+[intrinsics."infix :==:"(false, false), intrinsics."infix :!=:"(false, false), intrinsics."infix :==:"(false, false), intrinsics."infix :!=:"(false, false)]
+[intrinsics."infix :==:"(true, false), intrinsics."infix :!=:"(true, false), intrinsics."infix :==:"(false, true), intrinsics."infix :!=:"(false, true)]

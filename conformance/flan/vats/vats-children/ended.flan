@@ -1,0 +1,4 @@
+const kids = parent.children
+try { call(@exits, 3) } catch { }
+=> [parent.children.length, kids[1].ended, kids[1].endReason,
+  kids[0].ended]

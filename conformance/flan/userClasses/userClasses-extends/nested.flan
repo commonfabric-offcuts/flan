@@ -1,0 +1,15 @@
+class A {
+  public m() :: Int => 1
+}
+
+class B extends A {
+  public m() :: Array {
+    class Inner extends A {
+      public m() :: Int => super.m() + 10
+    }
+
+    return [super.m(), new Inner().m()]
+  }
+}
+
+new B().m()

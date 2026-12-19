@@ -1,0 +1,5 @@
+[1, 2, 3].without(0, 4)
+[1, 2, 3].without()
+[1, hole].without(1)
+[1, 2].without(1, 1)
+[].without(2).length

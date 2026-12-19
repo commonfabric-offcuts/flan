@@ -2,32 +2,16 @@
 # Non-canonical `hash` texts and the canonical output each produces.
 #
 
-source-1.fval:
-#0x [sha256: e3b0c442 98fc1c14 9afbf4c8 996fb924 27ae41e4 649b934c a495991b 7852b855]
---
-
 $ fvi --write-format=compact < source-1.fval
 #base64[sha256:47DEQpj8HBSa-_TImW-5JCeuQeRkm5NMpJWZG3hSuFU]
---
-
-source-2.fval:
-#base64[x:AA]
 --
 
 $ fvi --write-format=indented < source-2.fval
 #base64[x: AA]
 --
 
-source-3.fval:
-#0x [x: FF]
---
-
 $ fvi --write-format=indented < source-3.fval
 #base64[x: _w]
---
-
-source-4.fval:
-[#base64 [x: AA]]
 --
 
 $ fvi --write-format=indented < source-4.fval
@@ -40,16 +24,8 @@ $ fvi --write-format=indented < source-4.fval
 # Spaced digits in either base, written canonically.
 #
 
-source-5.fval:
-#0x [fid1: 01 02 03]
---
-
 $ fvi --write-format=compact < source-5.fval
 #base64[fid1:AQID]
---
-
-source-6.fval:
-#base64 [fid1: AQ ID]
 --
 
 $ fvi --write-format=compact < source-6.fval
@@ -61,38 +37,16 @@ $ fvi --write-format=compact < source-6.fval
 # and among the digits.
 #
 
-source-7.fval:
-#base64 [fid1 : AQID]
---
-
 $ fvi --write-format=compact < source-7.fval
 #base64[fid1:AQID]
---
-
-source-8.fval:
-#base64[fid1/* c */:AQID]
 --
 
 $ fvi --write-format=compact < source-8.fval
 #base64[fid1:AQID]
 --
 
-source-9.fval:
-#base64 /* c */ [ /* c */ fid1 // c
-  : AQ // c
-  ID ]
---
-
 $ fvi --write-format=compact < source-9.fval
 #base64[fid1:AQID]
---
-
-source-10.fval:
-#0x
-[
-  fid1:
-    01 02 03
-]
 --
 
 $ fvi --write-format=compact < source-10.fval
@@ -103,16 +57,8 @@ $ fvi --write-format=compact < source-10.fval
 # A hash of no bytes, in each base.
 #
 
-source-11.fval:
-#0x [fid1:]
---
-
 $ fvi --write-format=compact < source-11.fval
 #base64[fid1:]
---
-
-source-12.fval:
-#base64 [ fid1 : ]
 --
 
 $ fvi --write-format=indented < source-12.fval
@@ -124,16 +70,8 @@ $ fvi --write-format=indented < source-12.fval
 # tag.
 #
 
-source-13.fval:
-#0x [abcd: 01]
---
-
 $ fvi --write-format=compact < source-13.fval
 #base64[abcd:AQ]
---
-
-source-14.fval:
-#base64 [base64: AQID]
 --
 
 $ fvi --write-format=compact < source-14.fval

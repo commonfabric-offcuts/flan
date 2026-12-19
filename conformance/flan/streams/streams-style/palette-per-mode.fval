@@ -1,0 +1,5 @@
+// Not a palette: a per-mode record, as `paletteOverrides` takes.
+{
+  light: { int: { color: "red" } },
+  dark:  { int: { color: "cyan" } }
+}

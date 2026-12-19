@@ -1,0 +1,33 @@
+import { messageOf } from core:errors
+import { fval1, fvj1, json } from core:dataFormats
+
+fn caught(thunk) :: Array {
+  try {
+    return thunk()
+  } catch (e) {
+    return [e.problem, messageOf(e)]
+  }
+}
+
+caught(fn () => json.write(stdout, 1))
+caught(fn () => json.write(5, 1))
+caught(fn () => fval1.write(stdout, intrinsics.iota()))
+caught(fn () => fvj1.write(stdout, intrinsics.iota()))
+caught(fn () => fval1.write(stdout, json))
+caught(fn () => fvj1.write(stdout, json))
+caught(fn () => fval1.write(stdout, #quant["a b": 1]))
+caught(fn () => fvj1.write(stdout, #Bytes@1(1)))
+caught(fn () => fvj1.write(stdout, #EpochDay@1(1)))
+caught(fn () => fvj1.write(stdout, #KeyPair@1(1)))
+caught(fn () => fvj1.write(stdout, #quant[m: 1]))
+caught(fn () => fvj1.write(stdout, #quant[epochDay: 1.0]))
+caught(fn () => json.write(stdout, nan))
+caught(fn () => json.write(stdout, [1.0, hole]))
+caught(fn () => "x".hash(@sha256))
+caught(fn () => "x".hash(@nope))
+caught(fn () => fval1.write(stdout, 1, layout: @nope))
+caught(fn () => fval1.write(stdout, 1, layout: 1))
+caught(fn () => fval1.write(stdout, 1, width: 5))
+caught(fn () => fval1.write(stdout, 1, width: @nope))
+caught(fn () => json.write(stdout, 1.0, prefixed: true))
+caught(fn () => stdout.printStr("\u{d800}"))

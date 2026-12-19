@@ -1,0 +1,64 @@
+fval1: #core.flan.ast.Program@1 {
+  imports: [
+    #core.flan.ast.Import@1 {
+      source: "core:dataFormats",
+      bindings: [ { key: @debug, name: @debug } ]
+    }
+  ],
+  body: #core.flan.ast.Block@1 {
+    vars: [
+      #core.flan.ast.VarDef@1 {
+        name: @k,
+        expr: #core.flan.ast.Literal@1 { value: @fromVar }
+      }
+    ],
+    statements: [
+      #core.flan.ast.Call@1 {
+        target: #core.flan.ast.VarRef@1 { name: @debug },
+        message: #core.flan.ast.Message@1 {
+          name: @write,
+          args: [
+          #core.flan.ast.VarRef@1 { name: @stdout },
+          #core.flan.ast.Call@1 {
+            target: #core.flan.ast.Intrinsics@1(null),
+            message: #core.flan.ast.Message@1 {
+              name: @array,
+              args: [
+              #core.flan.ast.Block@1 {
+                breakerName: @"break k",
+                statements: [
+                  #core.flan.ast.Call@1 {
+                    target: #core.flan.ast.VarRef@1 { name: @"break k" },
+                    message: #core.flan.ast.Message@1 {
+                      name: @break,
+                      args: [ #core.flan.ast.VarRef@1 { name: @k } ]
+                    }
+                  }
+                ]
+              },
+              #core.flan.ast.VoidWrangler@1 {
+                operands: [
+                  #core.flan.ast.Block@1 {
+                    breakerName: @"break k",
+                    statements: [
+                      #core.flan.ast.Call@1 {
+                        target: #core.flan.ast.VarRef@1 { name: @"break k" },
+                        message: #core.flan.ast.Message@1 {
+                          name: @break,
+                          args: []
+                        }
+                      }
+                    ]
+                  },
+                  #core.flan.ast.Literal@1 { value: @none }
+                ]
+              }
+            ]
+            }
+          }
+        ]
+        }
+      }
+    ]
+  }
+}

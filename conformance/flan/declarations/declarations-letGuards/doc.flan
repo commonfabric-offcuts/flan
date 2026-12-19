@@ -1,0 +1,6 @@
+---
+A running counter.
+---
+let count :: Int = 1
+count += 2
+count

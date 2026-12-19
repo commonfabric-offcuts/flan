@@ -1,0 +1,17 @@
+let log = []
+fn note(x) { log = log.append(x); return x }
+const ?Bad = void
+const tag = try {
+  {
+    unused class A {
+      unused static const K = note(@a)
+    }
+    unused class B {
+      public m(x :: Bad) => x
+    }
+  }
+  => @ok
+} catch (e) {
+  => e.problem.tag
+}
+[tag, log]

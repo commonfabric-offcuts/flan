@@ -1,0 +1,4 @@
+#SomeType@1 {
+  a: 567,
+  b: "blorp"
+}

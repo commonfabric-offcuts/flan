@@ -1,0 +1,4 @@
+const f = child("fn main() => fn (s) => intrinsics.exit.break(s)")
+const first  = try { => f(3) } catch (e) { => e.cause.problem }
+const second = try { => f(1) } catch (e) { => errors.messageOf(e) }
+=> [first, second]

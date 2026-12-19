@@ -1,0 +1,9 @@
+class Counter {
+  static public use(n) :: Int => double(n)
+  static public helper() :: Function => double
+
+  static fn double(n) :: Int => n * 2 + this.offset()
+  static public offset() :: Int => 0
+}
+
+[Counter.use(5), Counter.helper()(7), Counter.helper() == Counter.helper()]

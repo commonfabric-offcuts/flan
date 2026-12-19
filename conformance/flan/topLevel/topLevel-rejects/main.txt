@@ -5,19 +5,10 @@
 # as each case needs.
 #
 
-value.fval:
-{ a: [1, 2], b: "xy" }
---
-
 #
 # A line that begins with `.` does not continue the expression before it:
 # that expression has ended, and a `.` cannot begin one.
 #
-
-leadingDot.flan:
-it
-  .size
---
 
 $ fvi --load-from=leadingDot.flan < value.fval
 --
@@ -25,11 +16,6 @@ stderr:
 leadingDot.flan:2:3: Unexpected token `.`; expected an expression.
 --
 exit 2
-
-leadingDotAfterLiteral.flan:
-[1, 2]
-.length
---
 
 $ fvi --load-from=leadingDotAfterLiteral.flan < value.fval
 --
@@ -43,22 +29,12 @@ exit 2
 # is an error there, as at the end of the text.
 #
 
-trailingDot.flan:
-it.
-  size
---
-
 $ fvi --load-from=trailingDot.flan < value.fval
 --
 stderr:
 trailingDot.flan:1:4: Expected an identifier or a string.
 --
 exit 2
-
-trailingDotComment.flan:
-it. // The name is on the next line.
-  size
---
 
 $ fvi --load-from=trailingDotComment.flan < value.fval
 --
@@ -67,11 +43,6 @@ trailingDotComment.flan:1:37: Expected an identifier or a string.
 --
 exit 2
 
-picklePayload.flan:
-#T@1
-  (1)
---
-
 $ fvi --load-from=picklePayload.flan < value.fval
 --
 stderr:
@@ -79,22 +50,12 @@ picklePayload.flan:1:5: Expected `(`, `[`, or `{`.
 --
 exit 2
 
-picklePartTag.flan:
-#(@T@1)
-  (1)
---
-
 $ fvi --load-from=picklePartTag.flan < value.fval
 --
 stderr:
 picklePartTag.flan:1:8: Expected `(`, `[`, or `{`.
 --
 exit 2
-
-blobDigits.flan:
-#0x
-  [00]
---
 
 $ fvi --load-from=blobDigits.flan < value.fval
 --
@@ -108,11 +69,6 @@ exit 2
 # error as the start of one.
 #
 
-closeParen.flan:
-it
-)
---
-
 $ fvi --load-from=closeParen.flan < value.fval
 --
 stderr:
@@ -125,20 +81,12 @@ exit 2
 # no line break in it does not separate them.
 #
 
-sameLine.flan:
-it.size it.class.name
---
-
 $ fvi --load-from=sameLine.flan < value.fval
 --
 stderr:
 sameLine.flan:1:9: Unexpected token `it`; expected an expression operator or end of statement.
 --
 exit 2
-
-blockComment.flan:
-it.size /* c */ it.class.name
---
 
 $ fvi --load-from=blockComment.flan < value.fval
 --
@@ -153,23 +101,12 @@ exit 2
 # leading `;`, and `;;` are each an empty element.
 #
 
-leadingSemicolon.flan:
-it.size
-; it.class.name
---
-
 $ fvi --load-from=leadingSemicolon.flan < value.fval
 --
 stderr:
 leadingSemicolon.flan:2:1: Unexpected token `;`; expected an expression.
 --
 exit 2
-
-emptyElement.flan:
-it.size;
-;
-it.class.name
---
 
 $ fvi --load-from=emptyElement.flan < value.fval
 --
@@ -178,21 +115,12 @@ emptyElement.flan:2:1: Unexpected token `;`; expected an expression.
 --
 exit 2
 
-leading.flan:
-;
-it
---
-
 $ fvi --load-from=leading.flan < value.fval
 --
 stderr:
 leading.flan:1:1: Unexpected token `;`; expected an expression.
 --
 exit 2
-
-doubled.flan:
-it.size;;
---
 
 $ fvi --load-from=doubled.flan < value.fval
 --
@@ -205,11 +133,6 @@ exit 2
 # Parentheses hold one expression, never a list, so a line break inside them
 # ends nothing.
 #
-
-parenList.flan:
-(it.size
-it.class.name)
---
 
 $ fvi --load-from=parenList.flan < value.fval
 --

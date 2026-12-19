@@ -1,0 +1,16 @@
+const text = "c + a\nb + d"
+const program = dataFormats.flanCode.parse(text, path: "kid")
+fn made(names) {
+  try {
+    return vats.make(program, grantNames: names).class.name
+  } catch (e) {
+    return [
+      errors.messageOf(e),
+      errors.locationOf(e.problem.payload[@span], text)
+    ]
+  }
+}
+dataFormats.fval1.write(stdout, made([@a, "b"]), layout: @compact)
+dataFormats.fval1.write(stdout, made([@a, @b, @c]), layout: @compact)
+dataFormats.fval1.write(stdout, made([@a, @b, @c, @d]), layout: @compact)
+dataFormats.fval1.write(stdout, made([]), layout: @compact)

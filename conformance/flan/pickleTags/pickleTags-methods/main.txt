@@ -9,18 +9,6 @@
 # Value: #"Abc" [1, 2]
 #
 
-value-1.flan:
-#"Abc" [1, 2]
---
-
-value-1-parts.flan:
-#"Abc" [1, 2].class.name
-#"Abc" [1, 2].tag
-#"Abc" [1, 2].payload.class.name
-#"Abc" [1, 2].payload.length
-#"Abc" [1, 2].payload[1]
---
-
 $ fvi --no-read --write-format=compact --load-from=value-1-parts.flan
 @Pickle
 @Abc
@@ -40,16 +28,6 @@ exit 1
 # Value: #""(1)
 #
 
-value-2.flan:
-#""(1)
---
-
-value-2-parts.flan:
-#""(1).class.name
-#""(1).tag
-#""(1).payload
---
-
 $ fvi --no-read --write-format=compact --load-from=value-2-parts.flan
 @Pickle
 @""
@@ -66,17 +44,6 @@ exit 1
 #
 # Value: #"widget"(null)
 #
-
-value-3.flan:
-#"widget"(null)
---
-
-value-3-parts.flan:
-#"widget"(null).class.name
-#"widget"(null).tag
-#"widget"(null).tag.string
-#"widget"(null).payload
---
 
 $ fvi --no-read --write-format=compact --load-from=value-3-parts.flan
 @Pickle

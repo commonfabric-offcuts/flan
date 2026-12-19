@@ -56,47 +56,6 @@ exit 1
 # rejected.
 #
 
-returns.flan:
-fn find(xs, target) :: Int {
-  let i = 0
-  while (i < xs.length) {
-    if (xs[i] == target) {
-      block inner {
-        if (i == 0) { return 100 }
-        break inner
-      }
-      return i
-    }
-    i += 1
-  }
-  return -1
-}
-
-fn badLoop(x) :: Int {
-  while (true) {
-    return x
-  }
-}
-
-fn badNested(x) :: Int {
-  if (x) {
-    block k {
-      return "nope"
-    }
-  }
-  return 1
-}
-
-[
-  find(["a", "b", "c"], "a"),
-  find(["a", "b", "c"], "c"),
-  find(["a", "b", "c"], "z"),
-  badLoop(7),
-  try { => badLoop("no") } catch (e) { => e.problem },
-  try { => badNested(true) } catch (e) { => e.problem }
-]
---
-
 $ fvi --no-read --write-format=compact --load-from=returns.flan
 [100,2,-1,7,#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int}]
 --
@@ -105,55 +64,6 @@ $ fvi --no-read --write-format=compact --load-from=returns.flan
 # Methods, final methods, static methods, helpers, static helpers, getters, and
 # operator methods: accepted and rejected.
 #
-
-class-results.flan:
-class Box {
-  const value
-  constructor(value) {}
-  fn bump(delta) :: Int => value + delta
-  static fn scale(n) :: Int => n * 2
-  public "get size"() :: Int => value
-  final public plus(n) :: Int => bump(n)
-  public "op +"(other :: Box) :: Box => new Box(value + other.size)
-  static public of(v) :: Box => new Box(v)
-  static final public doubled(n) :: Int => scale(n)
-  static public "op as from"(v) :: Box => new Box(v)
-}
-
-class Bad {
-  fn badH() :: Int => "no"
-  static fn badSH() :: Int => "no"
-  public m() :: Int => "no"
-  final public fm() :: Int => "no"
-  public "get size"() :: Int => "no"
-  public "op +"(unused x) :: Int => "no"
-  static public sm() :: Int => "no"
-  static final public sfm() :: Int => "no"
-  static public "op as from"(unused v) :: Int => "no"
-  public badHelper() => badH()
-  static public badStaticHelper() => badSH()
-}
-
-const a = Box.of(3)
-const b = Box.of(4)
-const bad = new Bad()
-[
-  a.size,
-  a.plus(2),
-  (a + b).size,
-  Box.doubled(5),
-  (9 as Box).size,
-  try { => bad.m() } catch (e) { => e.problem },
-  try { => bad.fm() } catch (e) { => e.problem },
-  try { => bad.size } catch (e) { => e.problem },
-  try { => bad + 1 } catch (e) { => e.problem },
-  try { => Bad.sm() } catch (e) { => e.problem },
-  try { => Bad.sfm() } catch (e) { => e.problem },
-  try { => 1 as Bad } catch (e) { => e.problem },
-  try { => bad.badHelper() } catch (e) { => e.problem },
-  try { => Bad.badStaticHelper() } catch (e) { => e.problem }
-]
---
 
 $ fvi --no-read --write-format=compact --load-from=class-results.flan
 [3,5,7,10,9,#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int}]
@@ -282,39 +192,6 @@ $ fvi --no-read --write-format=compact 'fn stub() :: Int { throw #test.Unimpleme
 # cross-function `break` skipping the check.
 #
 
-once.flan:
-class Counter {
-  let seen = []
-  public assertAccepts(x) :: void {
-    seen = [...seen, x]
-    Int.assertAccepts(x)
-  }
-  public "get seen"() :: Array => seen
-}
-
-const Counted = new Counter()
-fn withFinally(x) :: Counted {
-  let n = 0
-  try { return x } finally { n += 1 }
-}
-fn overrideFinally(x) :: Counted {
-  try { return x } finally { return x + 10 }
-}
-fn withInner() :: Counted {
-  fn inner() :: String { return "text" }
-  return inner().length
-}
-const escaped = block outer {
-  fn leave(flag) :: Counted {
-    if (flag) { break outer @escaped }
-    return 99
-  }
-  => leave(true)
-}
-
-[withFinally(2), overrideFinally(3), withInner(), escaped, Counted.seen]
---
-
 $ fvi --no-read --write-format=compact --load-from=once.flan
 [2,13,4,@escaped,[2,13,4]]
 --
@@ -353,41 +230,6 @@ exit 2
 # User-defined guards: errors pass through unchanged; stack includes the
 # function's frame at the result guard.
 #
-
-guards.flan:
-class PositiveGuard {
-  public assertAccepts(x) :: void {
-    Int.assertAccepts(x)
-    if (x <= 0) {
-      throw #core.problem.NotAccepted@1 {
-        className: x.class.name,
-        guardName: @Positive
-      }
-    }
-  }
-}
-
-class OddGuard {
-  public assertAccepts(x) :: void {
-    if ((x % 2) == 0) {
-      throw #test.Even@1(x)
-    }
-  }
-}
-
-const Positive = new PositiveGuard()
-const Odd      = new OddGuard()
-
-fn makePos(n) :: Positive => n
-fn makeOdd(n) :: Odd => n
-
-[
-  makePos(3),
-  try { => makePos(-1) } catch (e) { => e.problem },
-  makeOdd(5),
-  try { => makeOdd(4) } catch (e) { => [e.problem, e.stack[1][@name]] }
-]
---
 
 $ fvi --no-read --write-format=compact --load-from=guards.flan
 [3,#core.problem.NotAccepted@1{className:@Int,guardName:@Positive},5,[#test.Even@1(4),@makeOdd]]

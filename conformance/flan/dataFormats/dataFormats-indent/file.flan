@@ -1,0 +1,6 @@
+import { fval1 } from core:dataFormats
+
+fval1.write(stdout, ["""
+one
+two
+"""], indent: 3)

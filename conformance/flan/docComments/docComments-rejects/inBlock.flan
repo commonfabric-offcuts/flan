@@ -1,0 +1,9 @@
+const a = {
+  const b = 1
+
+  ---
+  Before an expression statement in a block.
+  ---
+  b + 1
+  => b
+}

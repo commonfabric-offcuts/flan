@@ -1,0 +1,34 @@
+import { messageOf } from core:errors
+import tty from core:tty
+
+fn caught(thunk) :: Array {
+  try {
+    return thunk()
+  } catch (e) {
+    return [e.problem, messageOf(e)]
+  }
+}
+
+caught(fn () => [1]["a"])
+caught(fn () => 1[0])
+caught(fn () => {}[1])
+caught(fn () => 1[0..1])
+caught(fn () => [1][@a..1])
+caught(fn () => [1][(-1)..1])
+caught(fn () => [1, 2][1..0])
+caught(fn () => "x".hash("fid1"))
+caught(fn () => [1].forEach(5))
+caught(fn () => intrinsics.emptyArray(-1))
+caught(fn () => #0x[01].locate(256))
+caught(fn () => "abc".startsWith("ab"))
+caught(fn () => tty.modeOf("nope"))
+caught(fn () => [1, 2].locateSeq([1, hole]))
+caught(fn () => [1]."get length"(1))
+caught(fn () => intrinsics.record(@a))
+caught(fn () => [1].concat([2], k: 1))
+caught(fn () => 1())
+caught(fn () => (1).bogus)
+caught(fn () => (1).bogus())
+caught(fn () => stdout.bogus)
+caught(fn () => stdout.bogus())
+caught(fn () => [1].filter(fn (-, -) => 1))

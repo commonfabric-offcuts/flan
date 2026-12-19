@@ -1,0 +1,12 @@
+class Acc {
+  const total
+
+  constructor(total) {}
+
+  public show() :: Function => show
+
+  fn show(label) :: Array => [label, total]
+}
+
+const shows = [new Acc(1).show(), new Acc(2).show()]
+[shows[0](@a), shows[1](@b)]

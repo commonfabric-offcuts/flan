@@ -1,0 +1,9 @@
+[
+  ...
+  it[@list]
+  ,
+  ...it[@list]
+]
+{ ...it
+  ["rec"], b: delete }
+[...it[@list]].length

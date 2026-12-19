@@ -1,0 +1,17 @@
+import { fval1 } from core:dataFormats
+const policy = ttyPolicy()
+fn show(tty, facts) :: void {
+  const decision = policy[@isTerminal](tty, facts)
+
+  fval1.write(stdout, decision, layout: @compact)
+}
+// A terminal, with no options: it is one.
+show({}, { isTerminal: true })
+// Not a terminal: it is not one.
+show({}, { isTerminal: false })
+// A terminal, with `notTerminal` (as `--tty=none` says): it is not one.
+show({ notTerminal: true }, { isTerminal: true })
+// Not a terminal, with `notTerminal`.
+show({ notTerminal: true }, { isTerminal: false })
+// A terminal, with `notTerminal: false`, as when absent.
+show({ notTerminal: false }, { isTerminal: true })

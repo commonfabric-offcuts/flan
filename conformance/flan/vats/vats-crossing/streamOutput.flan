@@ -1,0 +1,54 @@
+import { flanCode, fval1 } from core:dataFormats
+import { messageOf } from core:errors
+
+const third = flanCode.parse("""
+  fn main(grant :: Record) :: Record => {
+    out: fn () :: Object => grant[@out],
+    say: fn (text :: String) :: void { grant[@out].printStr(text) }
+  }
+  """)
+const second = flanCode.parse("""
+  fn main(grant :: Record) :: Record {
+    const out = grant[@out]
+    const err = grant[@err]
+    const kid = grant[@vats].make(grant[@third]).init({ :out })
+    return {
+      closeErr: fn () :: void { err.close() },
+      facts: fn () :: Array => [
+        out.isTerminal,
+        out.columns ?? @none,
+        err.isTerminal,
+        err.columns ?? @none
+      ],
+      kidOut: fn () :: Object => kid[@out](),
+      say: fn (text :: String) :: void { out.printStr(text) },
+      sayKid: fn (text :: String) :: void { kid[@say](text) }
+    }
+  }
+  """)
+const face = vats.make(second).init({
+  :vats, :third, out: stdout, err: stderr
+})
+
+stdout.printStr("1:")
+face[@say]("2:")
+face[@sayKid]("3:")
+stdout.printStr("4\n")
+face[@closeErr]()
+
+const errResult = try {
+  stderr.printStr("late")
+} catch (e) {
+  => messageOf(e)
+}
+const ownFacts = [
+  stdout.isTerminal,
+  stdout.columns ?? @none,
+  stderr.isTerminal,
+  stderr.columns ?? @none
+]
+fval1.write(stdout, [
+  face[@facts]() == ownFacts,
+  face[@kidOut]() == stdout,
+  errResult
+])

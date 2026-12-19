@@ -1,0 +1,5 @@
+---
+* args:
+  * a: The first.
+---
+fn add(a, b) => a + b

@@ -1,0 +1,8 @@
+// leading line comment
+[ // after an opener
+  1, /* inline */ 2,
+  "a // not a comment", "/* nor this */",
+  { a: /* between key and value */ 3 }, // trailing
+  /* multi
+     line */ 4
+] // after the closer

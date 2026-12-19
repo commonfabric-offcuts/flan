@@ -1,0 +1,4 @@
+[intrinsics."infix :<:"({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix :<=:"({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix :>:"({ a: 1, b: 2 }, { b: 2, a: 1 }), intrinsics."infix :>=:"({ a: 1, b: 2 }, { b: 2, a: 1 })]
+[intrinsics."infix :<:"({ b: 0 }, { a: 1, c: 1 }), intrinsics."infix :<=:"({ b: 0 }, { a: 1, c: 1 }), intrinsics."infix :>:"({ b: 0 }, { a: 1, c: 1 }), intrinsics."infix :>=:"({ b: 0 }, { a: 1, c: 1 })]
+[intrinsics."infix :<:"({ a: 1, c: 1 }, { b: 0 }), intrinsics."infix :<=:"({ a: 1, c: 1 }, { b: 0 }), intrinsics."infix :>:"({ a: 1, c: 1 }, { b: 0 }), intrinsics."infix :>=:"({ a: 1, c: 1 }, { b: 0 })]
+[intrinsics."infix :<:"({ z: 0, a: 1 }, { a: 1, b: 5 }), intrinsics."infix :<=:"({ z: 0, a: 1 }, { a: 1, b: 5 }), intrinsics."infix :>:"({ z: 0, a: 1 }, { a: 1, b: 5 }), intrinsics."infix :>=:"({ z: 0, a: 1 }, { a: 1, b: 5 })]

@@ -10,43 +10,6 @@
 # it arose in.
 #
 
-values.flan:
-import { messageOf } from core:errors
-import tty from core:tty
-
-fn caught(thunk) :: Array {
-  try {
-    return thunk()
-  } catch (e) {
-    return [e.problem, messageOf(e)]
-  }
-}
-
-caught(fn () => [1]["a"])
-caught(fn () => 1[0])
-caught(fn () => {}[1])
-caught(fn () => 1[0..1])
-caught(fn () => [1][@a..1])
-caught(fn () => [1][(-1)..1])
-caught(fn () => [1, 2][1..0])
-caught(fn () => "x".hash("fid1"))
-caught(fn () => [1].forEach(5))
-caught(fn () => intrinsics.emptyArray(-1))
-caught(fn () => #0x[01].locate(256))
-caught(fn () => "abc".startsWith("ab"))
-caught(fn () => tty.modeOf("nope"))
-caught(fn () => [1, 2].locateSeq([1, hole]))
-caught(fn () => [1]."get length"(1))
-caught(fn () => intrinsics.record(@a))
-caught(fn () => [1].concat([2], k: 1))
-caught(fn () => 1())
-caught(fn () => (1).bogus)
-caught(fn () => (1).bogus())
-caught(fn () => stdout.bogus)
-caught(fn () => stdout.bogus())
-caught(fn () => [1].filter(fn (-, -) => 1))
---
-
 $ fvi --no-read --write-format=compact --load-from=values.flan
 [#core.problem.IndexNotInt@1{className:@String},"Index must be an `Int`; got a value of class `String`."]
 [#core.problem.NotIndexable@1{className:@Int},"Cannot index a value of class `Int`."]
@@ -78,47 +41,6 @@ $ fvi --no-read --write-format=compact --load-from=values.flan
 # arguments, and a breaker called after its block has finished.
 #
 
-calls.flan:
-import { messageOf } from core:errors
-
-fn caught(thunk) :: Array {
-  try {
-    return thunk()
-  } catch (e) {
-    return [e.problem, messageOf(e)]
-  }
-}
-
-fn one(a) {
-  return a
-}
-
-fn atLeast(a, unused ...r) {
-  return a
-}
-
-fn opts(a, unused ?b, unused ?c) {
-  return a
-}
-
-fn kw(k: x) {
-  return x
-}
-
-fn rest(...a) {
-  return a
-}
-
-caught(fn () => one())
-caught(fn () => (fn (a) => a)())
-caught(fn () => atLeast())
-caught(fn () => opts(1, 2, 3, 4))
-caught(fn () => one(1, k: 1))
-caught(fn () => kw())
-caught(fn () => rest(...[1, hole]))
-caught(fn () { const b = block k { => #ident("break k") }; return b.break() })
---
-
 $ fvi --no-read --write-format=compact --load-from=calls.flan
 [#core.problem.ArgCount@1{actual:0,callee:@function,max:1,min:1,name:@one},"Function `one` takes 1 argument; got 0."]
 [#core.problem.ArgCount@1{actual:0,callee:@function,max:1,min:1},"Function takes 1 argument; got 0."]
@@ -134,36 +56,6 @@ $ fvi --no-read --write-format=compact --load-from=calls.flan
 # The errors of arithmetic, comparison, conversion and coercion, and
 # templates, converted to problems the same way.
 #
-
-arith.flan:
-import { messageOf } from core:errors
-
-fn caught(thunk) :: Array {
-  try {
-    return thunk()
-  } catch (e) {
-    return [e.problem, messageOf(e)]
-  }
-}
-
-caught(fn () => 1 / 0)
-caught(fn () => 2 ** -1)
-caught(fn () => 1 + "a")
-caught(fn () => 5 % 2.0)
-caught(fn () => 1 < 1.0)
-caught(fn () => #quant[m: 1] < #quant[s: 1])
-caught(fn () => "a" as Int)
-caught(fn () => stdout as Int)
-caught(fn () => 1 as Function)
-caught(fn () => 1.5 as Int)
-caught(fn () => [1, hole] as String)
-caught(fn () => 1 as 5)
-caught(fn () => `${1, florp: 1}`)
-caught(fn () => `$nope{1}`)
-caught(fn () => `${1, minWidth: 5, maxWidth: 2}`)
-caught(fn () => `$quote{1}`)
-caught(fn () => intrinsics.interpolate(["a"], {}))
---
 
 $ fvi --no-read --write-format=compact --load-from=arith.flan
 [#core.problem.DivisionByZero@1{},"Division by zero."]
@@ -203,42 +95,6 @@ $ fvi --no-read --write-format=compact 'try { => `$nope{1}` } catch (e) { => [e.
 # unit; an option problem's `subject` says what the options are of.
 #
 
-io.flan:
-import { messageOf } from core:errors
-import { fval1, fvj1, json } from core:dataFormats
-
-fn caught(thunk) :: Array {
-  try {
-    return thunk()
-  } catch (e) {
-    return [e.problem, messageOf(e)]
-  }
-}
-
-caught(fn () => json.write(stdout, 1))
-caught(fn () => json.write(5, 1))
-caught(fn () => fval1.write(stdout, intrinsics.iota()))
-caught(fn () => fvj1.write(stdout, intrinsics.iota()))
-caught(fn () => fval1.write(stdout, json))
-caught(fn () => fvj1.write(stdout, json))
-caught(fn () => fval1.write(stdout, #quant["a b": 1]))
-caught(fn () => fvj1.write(stdout, #Bytes@1(1)))
-caught(fn () => fvj1.write(stdout, #EpochDay@1(1)))
-caught(fn () => fvj1.write(stdout, #KeyPair@1(1)))
-caught(fn () => fvj1.write(stdout, #quant[m: 1]))
-caught(fn () => fvj1.write(stdout, #quant[epochDay: 1.0]))
-caught(fn () => json.write(stdout, nan))
-caught(fn () => json.write(stdout, [1.0, hole]))
-caught(fn () => "x".hash(@sha256))
-caught(fn () => "x".hash(@nope))
-caught(fn () => fval1.write(stdout, 1, layout: @nope))
-caught(fn () => fval1.write(stdout, 1, layout: 1))
-caught(fn () => fval1.write(stdout, 1, width: 5))
-caught(fn () => fval1.write(stdout, 1, width: @nope))
-caught(fn () => json.write(stdout, 1.0, prefixed: true))
-caught(fn () => stdout.printStr("\u{d800}"))
---
-
 $ fvi --no-read --write-format=compact --load-from=io.flan
 [#core.problem.ClassNotWritable@1{className:@Int,formatName:@json},"Cannot write a value of class `Int` as JSON."]
 [#core.problem.ArgWrongClass@1{callee:@method,className:@Int,expected:[@OutputStream],index:1,name:@write},"Argument 1 of `.write()` must be an `OutputStream`; got a value of class `Int`."]
@@ -272,23 +128,6 @@ $ fvi --no-read --write-format=compact --load-from=io.flan
 
 empty.txt: values
 ""
---
-
-read.flan:
-import { messageOf } from core:errors
-import { fval1, string } from core:dataFormats
-
-fn show(thunk) :: void {
-  const result = try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }
-
-  fval1.write(stdout, result, layout: @compact)
-}
-
-show(fn () => string.read(stdin, split: @nope))
-show(fn () => string.read(stdin, split: @newlineTerminated, toEnd: true))
-show(fn () => fileSystem.openRead("no/such/file.txt"))
-stdin.close()
-show(fn () => string.read(stdin))
 --
 
 $ flan read.flan < empty.txt
@@ -367,28 +206,6 @@ $ fvi --no-read --write-format=compact 'try { => tty.overlayPalette(1, {}) } cat
 # message is the syntax error's, with that location.
 #
 
-syntax.flan:
-import { messageOf } from core:errors
-import { flanCode, fval1, fvj1, json, jsonc, string } from core:dataFormats
-
-fn caught(thunk) :: Array {
-  try {
-    return thunk()
-  } catch (e) {
-    return [e.problem, messageOf(e)]
-  }
-}
-
-caught(fn () => fval1.parse("["))
-caught(fn () => fval1.parse("1\n["))
-caught(fn () => fval1.parse("[", path: "in.txt"))
-caught(fn () => fvj1.parse("[1]"))
-caught(fn () => json.parse("[1,]"))
-caught(fn () => jsonc.parse("/* x"))
-caught(fn () => flanCode.parse("1 +"))
-caught(fn () => string.parse(#0x[ff]))
---
-
 $ fvi --no-read --write-format=compact --load-from=syntax.flan
 [#core.problem.NotWellFormed@1{column:2,formatName:@fval1,line:1,message:"Expected a value.",path:"text"},"text:1:2: Expected a value."]
 [#core.problem.NotWellFormed@1{column:1,formatName:@fval1,line:2,message:"Unexpected token `[` after the value.",path:"text"},"text:2:1: Unexpected token `[` after the value."]
@@ -402,20 +219,6 @@ $ fvi --no-read --write-format=compact --load-from=syntax.flan
 
 bad.txt: values
 "1 ["
---
-
-readSyntax.flan:
-import { messageOf } from core:errors
-import { fval1, json } from core:dataFormats
-
-fn show(thunk) :: void {
-  const result = try { => thunk() } catch (e) { => [e.problem, messageOf(e)] }
-
-  fval1.write(stdout, result, layout: @compact)
-}
-
-show(fn () => json.read(stdin))
-show(fn () => json.read(stdin))
 --
 
 $ flan readSyntax.flan < bad.txt

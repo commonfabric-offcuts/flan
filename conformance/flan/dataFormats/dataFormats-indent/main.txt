@@ -44,15 +44,6 @@ $ flan --eval 'dataFormats.debug.write(stdout, [[stdin]], indent: 4)'
 # A multi-line string is indented by the level's spaces, as anything else.
 #
 
-file.flan:
-import { fval1 } from core:dataFormats
-
-fval1.write(stdout, ["""
-one
-two
-"""], indent: 3)
---
-
 $ flan file.flan
 [
    """

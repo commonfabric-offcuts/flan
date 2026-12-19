@@ -1,0 +1,4 @@
+{ const n = [1, 2, 3].length; => [n, n] }
+{ => 1 }.class.name
+{ 1; 2 }
+{ unused const x = 1 }

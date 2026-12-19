@@ -1,0 +1,7 @@
+const x = if (1 < 2) { => @yes } else { => @no }
+x
+[if (true) { => 1 }, if (false) { => 2 } else { => 3 }]
+{ a: if (true) { => 1 }, b: if (false) { => 2 } else { => 3 } }
+(if (true) { => "str" }).length
+[1, 2].concat(if (true) { => [3] })
+{ => if (true) { => 9 } }

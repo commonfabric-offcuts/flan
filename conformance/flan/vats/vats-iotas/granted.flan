@@ -1,0 +1,3 @@
+const program = dataFormats.flanCode.read(
+  fileSystem.openRead("grantedChild.flan"))
+=> vats.make(program).init({ x: intrinsics.exit, t: terminal })

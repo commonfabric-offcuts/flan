@@ -1,0 +1,5 @@
+---
+A comment follows.
+---
+// a comment
+const a = 1

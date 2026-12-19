@@ -1,0 +1,2 @@
+const f = child("fn main() => fn () => [1][@x]")
+=> try { => f() } catch (e) { => [errors.messageOf(e), e.stack.length > 0] }

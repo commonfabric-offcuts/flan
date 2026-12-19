@@ -1,0 +1,6 @@
+fn f(
+  ---
+  Before an argument, which its function's doc comment documents instead.
+  ---
+  a
+) => a

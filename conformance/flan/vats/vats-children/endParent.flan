@@ -1,0 +1,3 @@
+parent.end()
+const kids = parent.children
+=> [kids.length, kids[0].ended, kids[0].endReason, kids[1].ended]

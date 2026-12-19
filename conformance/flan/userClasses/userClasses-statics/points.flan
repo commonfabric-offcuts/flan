@@ -1,0 +1,28 @@
+class Point {
+  static const ORIGIN = new Point(0, 0)
+
+  const x
+  unused const y
+
+  constructor(x, y) {}
+
+  static public origin() :: Point => ORIGIN
+  static public unit() :: Point => scaled(1)
+  static public "get name2"() :: Array => [this.name, this.name]
+  static public me() => this
+
+  static fn scaled(n) :: Point => new Point(n, n)
+
+  public getX() :: Int => x
+  public viaClass() :: Point => this.class.origin()
+}
+
+const o = Point.origin()
+[
+  o == Point.origin(),
+  o.getX(),
+  Point.unit().getX(),
+  Point.name2,
+  Point.me() == Point,
+  new Point(5, 6).viaClass() == o
+]

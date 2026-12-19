@@ -32,18 +32,6 @@ exit 1
 # shows it.
 #
 
-point.flan:
-class Point {
-  unused const x = 3
-  unused const y = 4
-}
-const p = new Point()
-stdout.printStr(`${p.iota.sequence}\n`)
-debugger.inspectTo([p, { q: p }], stdout, layout: @compact)
-dataFormats.debug.write(stdout, [p, { q: p }], layout: @compact)
-debugger.inspectTo(p, stdout)
---
-
 $ flan --eval "$(cat point.flan)" \
   | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `[#Point(${n}) {x:3,y:4},{q:#Point(${n}) {x:3,y:4}}]\n[#Point(${n}),{q:#Point(${n})}]\n#Point(${n}) {\n  x: 3,\n  y: 4\n}\n`'
 true
@@ -53,21 +41,6 @@ true
 # Its `inspect` gives the same text as a `string`, plain, with no newline
 # after it. (Here a `|` marks where each string printed ends.)
 #
-
-inspect.flan:
-class Point {
-  unused const x = 3
-  unused const y = 4
-}
-const p = new Point()
-const n = p.iota.sequence
-stdout.printStr(`${debugger.inspect({ a: [1] }, indent: 4)}|\n`)
-=> [
-  debugger.inspect(p) == `#Point(${n}) {\n  x: 3,\n  y: 4\n}`,
-  debugger.inspect([p, 1], layout: @compact) == `[#Point(${n}) {x:3,y:4},1]`,
-  debugger.inspect("x").length
-]
---
 
 $ flan --eval "$(cat inspect.flan)"
 {
@@ -86,11 +59,6 @@ $ flan --eval "$(cat inspect.flan)"
 # `inspect`'s `width` lays the text out, wrapping each line there with a
 # `\` at the end of a piece which is continued, with nothing styled.
 #
-
-width.flan:
-const long = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-stdout.printStr(`${debugger.inspect(long, width: 50)}|\n`)
---
 
 $ flan --eval "$(cat width.flan)"
 "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\
@@ -200,17 +168,6 @@ $ flan --eval '[debugger.format.class.name, debugger.format.class == base.Debugg
 ]
 --
 
-formatPoint.flan:
-class Point {
-  unused const x = 3
-  unused const y = 4
-}
-const p = new Point()
-stdout.printStr(`${p.iota.sequence}\n`)
-debugger.format.write(stdout, [p, { q: p }], layout: @compact)
-debugger.format.write(stdout, p)
---
-
 $ flan --eval "$(cat formatPoint.flan)" \
   | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `[#Point(${n}) {x:3,y:4},{q:#Point(${n}) {x:3,y:4}}]\n#Point(${n}) {\n  x: 3,\n  y: 4\n}\n`'
 true
@@ -249,29 +206,6 @@ exit 1
 # objects' state.
 #
 
-childPoint.flan:
-class Q {
-  unused const z = 5
-}
-const q1 = new Q()
-o.printStr(`${q1.iota.sequence}\n`)
-d.inspectTo(q1, o, layout: @compact)
-const q2 = new Q()
-=> [
-  d.class.name,
-  d.iota.name,
-  d == d,
-  d.inspect(q2, layout: @compact) == `#Q(${q2.iota.sequence}) {z:5}`
-]
---
-
-crossing.flan:
-const v = vats.make(
-  dataFormats.flanCode.read(fileSystem.openRead("childPoint.flan")))
-const r = v.init({ d: debugger, o: stdout })
-dataFormats.fval1.write(stdout, r, layout: @compact)
---
-
 $ flan --eval "$(cat crossing.flan)" \
   | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `#Q(${n}) {z:5}\n[@Debugger,"debugger",true,true]\n`'
 true
@@ -283,44 +217,12 @@ true
 # state; crossing back, it is itself again.
 #
 
-childFormat.flan:
-class Q {
-  unused const z = 5
-}
-const q = new Q()
-o.printStr(`${q.iota.sequence}\n`)
-f.write(o, q, layout: @compact)
-=> [f.class.name, f == d.format, f]
---
-
-formatCrossing.flan:
-const v = vats.make(
-  dataFormats.flanCode.read(fileSystem.openRead("childFormat.flan")))
-const r = v.init({ f: debugger.format, d: debugger, o: stdout })
-dataFormats.fval1.write(stdout, [r[0], r[1], r[2] == debugger.format], layout: @compact)
---
-
 $ flan --eval "$(cat formatCrossing.flan)" \
   | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `#Q(${n}) {z:5}\n[@DebuggerFormat,true,true]\n`'
 true
 --
 
 # Granted alone, without its `debugger`, it is the same.
-
-childFormatOnly.flan:
-class Q {
-  unused const z = 5
-}
-const q = new Q()
-o.printStr(`${q.iota.sequence}\n`)
-f.write(o, q, layout: @compact)
---
-
-formatOnly.flan:
-const v = vats.make(
-  dataFormats.flanCode.read(fileSystem.openRead("childFormatOnly.flan")))
-v.init({ f: debugger.format, o: stdout })
---
 
 $ flan --eval "$(cat formatOnly.flan)" \
   | fvi --no-read --write-format=compact 'const n = dataFormats.string.read(stdin); dataFormats.string.read(stdin, toEnd: true) == `#Q(${n}) {z:5}\n`'

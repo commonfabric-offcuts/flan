@@ -1,0 +1,7 @@
+// A small palette.
+{
+  key:    { bold: true, color: "red" },
+  int:    { color: "blue" },
+  float:  { color: "blue" },
+  string: { color: "green" }
+}

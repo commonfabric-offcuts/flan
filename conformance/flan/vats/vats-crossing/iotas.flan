@@ -1,0 +1,4 @@
+const mine = intrinsics.iota()
+const f = child("fn main() => fn (i) => [i, i :<: intrinsics.iota(), i == i]")
+const r = f(mine)
+=> [r[0] == mine, r[1], r[2], f(stdout.iota)[0] == stdout.iota]

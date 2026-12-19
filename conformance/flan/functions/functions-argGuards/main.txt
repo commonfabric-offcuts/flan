@@ -81,51 +81,6 @@ $ fvi --no-read --write-format=compact 'fn f(a :: Int, b :: String) => [a, b]; t
 # Errors thrown by a user guard's `.assertAccepts()` pass through unchanged.
 #
 
-guards.flan:
-class IntArrayGuard {
-  public assertAccepts(xs) :: void {
-    Int.assertAccepts(xs[0] ?? 0)
-    xs.forEach(fn (-, v) { Int.assertAccepts(v) })
-  }
-}
-
-class SizedRecordGuard {
-  public assertAccepts(rec) :: void {
-    if (!rec[@size]?) {
-      throw #core.problem.NotAccepted@1 {
-        className: rec.class.name,
-        guardName: @SizedRecord
-      }
-    }
-  }
-}
-
-class OddGuard {
-  public assertAccepts(x) :: void {
-    if ((x % 2) == 0) {
-      throw #test.Even@1(x)
-    }
-  }
-}
-
-const IntArray    = new IntArrayGuard()
-const SizedRecord = new SizedRecordGuard()
-const Odd         = new OddGuard()
-
-fn sum(...xs :: IntArray) :: Int => xs.length
-fn withOpts(...: opts :: SizedRecord) :: Int => opts[@size]
-fn takeOdd(n :: Odd) :: Int => n
-
-[
-  sum(1, 2, 3),
-  try { => sum(1, "x") } catch (e) { => e.problem },
-  withOpts(size: 5, other: 1),
-  try { => withOpts(other: 1) } catch (e) { => e.problem },
-  takeOdd(3),
-  try { => takeOdd(4) } catch (e) { => e.problem }
-]
---
-
 $ fvi --no-read --write-format=compact --load-from=guards.flan
 [3,#core.problem.NotAccepted@1{className:@String,guardName:@Int},5,#core.problem.NotAccepted@1{className:@Record,guardName:@SizedRecord},3,#test.Even@1(4)]
 --
@@ -174,30 +129,6 @@ program:1:36: Cannot use `G` as a guard: it is a `let` variable.
 --
 exit 2
 
-box.flan:
-fn wrap(b :: Box) :: Int => b.value
-
-class Box {
-  const value
-  constructor(value :: Int) {}
-  fn bump(delta :: Int) :: Int => value + delta
-  public "get value"() :: Int => value
-  public add(n :: Int) :: Int => bump(n)
-  public addBad(n) => bump(n)
-  static public of(v :: Int) :: Box => new Box(v)
-}
-
-const b = Box.of(3)
-[
-  wrap(b),
-  b.add(4),
-  try { => new Box("bad") } catch (e) { => e.problem },
-  try { => b.add("bad") } catch (e) { => e.problem },
-  try { => Box.of("bad") } catch (e) { => e.problem },
-  try { => b.addBad("bad") } catch (e) { => e.problem }
-]
---
-
 $ fvi --no-read --write-format=compact --load-from=box.flan
 [3,7,#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int},#core.problem.NotAccepted@1{className:@String,guardName:@Int}]
 --
@@ -219,14 +150,6 @@ exit 2
 # A class from another vat crosses as a forwarder and works as an argument
 # guard via `.assertAccepts()`.
 #
-
-remoteClass.flan:
-const prog = dataFormats.flanCode.parse("class Token { const n; constructor(n) {}; public get() => n }; => { Token: Token, make: fn (n) => new Token(n) }")
-const child = vats.make(prog).init()
-const RemoteToken = child[@Token]
-fn readToken(t :: RemoteToken) => t.get()
-=> [readToken(child[@make](7)), try { => readToken(7) } catch (e) { => e.problem }]
---
 
 $ flan --eval "$(cat remoteClass.flan)"
 [
