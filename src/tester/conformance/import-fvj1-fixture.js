@@ -11,7 +11,7 @@
  * beside the fixture in `labs`. This tool writes, into `<out-dir>` (whose name
  * is the area):
  *
- * * `<area>-<N>/main.txt`, one case per `probes` entry, numbered in fixture
+ * * `<area>-<N>.case.txt`, one case per `probes` entry, numbered in fixture
  *   order among those entries: the entry's `text` as a `value.fvj1` section,
  *   then commands reading the file as FVJ1, consecutive probes written in
  *   the same format joined into one command's top-level program. A fragment
@@ -22,7 +22,7 @@
  *   Last comes the re-encode
  *   step: a command writing the value as FVJ1 and expecting `canonical`
  *   where the entry has it and `text` otherwise.
- * * `<area>-rejects/main.txt`: for each `refused` entry, a `reject-<N>.fvj1`
+ * * `<area>-rejects.case.txt`: for each `refused` entry, a `reject-<N>.fvj1`
  *   section (no trailing newline) and a command reading it as one FVJ1
  *   value, expecting the reference's stderr and exit 1.
  *

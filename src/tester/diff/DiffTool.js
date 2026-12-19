@@ -254,7 +254,7 @@ export class DiffTool {
       CaseFile.isCaseFile(path) || CaseFile.isCaseDirectoryFile(path));
 
     if (!files.some(({ path }) => CaseFile.isCaseFile(path))) {
-      throw new DiffTool.UsageError(`No conformance cases (<area>/<area>-<what>/${CaseFile.MAIN_NAME}) under: ${dir}`);
+      throw new DiffTool.UsageError(`No conformance cases (${CaseFile.PATH_FORMS}) under: ${dir}`);
     }
 
     for (const result of CaseFile.parseEach(files, decodeOrMark)) {

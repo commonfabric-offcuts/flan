@@ -9,8 +9,8 @@
  * if it exists, gets:
  *
  * * `inputs/`: each text that must parse, as
- *   <code><i>area</i>/<i>case</i>/<i>name</i></code>, the path of a file
- *   in the case's directory, whether it is there or inline.
+ *   <code><i>case</i>/<i>name</i></code>, with the case's name and the
+ *   file's, whether the file is in a case directory or inline.
  * * `inputs.list`: the absolute paths of those, one per line.
  * * `skipped.list`: the path and the reason for each text skipped, one per
  *   line.

@@ -12,8 +12,8 @@
  * named `fvi` which runs exactly that, and a `quote` wrapper, first on the
  * `PATH` of every command line it runs. Each case gets a fresh temporary
  * working directory holding its file sections and the other files of its case
- * directory, all written from what was loaded; each command line runs as
- * `bash -c` with `set -o pipefail`, in an environment of just `PATH` (the
+ * directory, if any, all written from what was loaded; each command line runs
+ * as `bash -c` with `set -o pipefail`, in an environment of just `PATH` (the
  * wrappers' directory, then this process's `PATH`) and `HOME` (the working
  * directory); its stdout and stderr are compared bytewise with the case's
  * expectations (stdout as a string value when the command line ends in

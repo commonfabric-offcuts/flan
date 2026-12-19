@@ -11,8 +11,9 @@ import { TidyPlan } from './TidyPlan.js';
  * files and files beside them, by the placement rule that
  * `conformance/README.md` states. Where the rule leaves a choice (a case whose
  * files are each a single line _may_ keep them inline), a tidy case keeps them
- * inline. An instance plans for one case. Runtime-neutral (no file access): it
- * takes the files' texts, and `tidy-cases.js` carries out the plans.
+ * inline. A tidy case with no file of its own is a single file. An instance
+ * plans for one case. Runtime-neutral (no file access): it takes the files'
+ * texts, and `tidy-cases.js` carries out the plans.
  */
 export class CaseTidier {
   /** @type {CaseFile} The case, as it stands. */
@@ -53,8 +54,8 @@ export class CaseTidier {
   //
 
   /**
-   * Makes the plan. A plan which moves anything has been checked: the case it
-   * makes parses, and has the same files and commands.
+   * Makes the plan. A plan which changes anything has been checked: the case
+   * it makes parses, and has the same files and commands.
    *
    * @returns {TidyPlan} The plan.
    */
@@ -83,12 +84,12 @@ export class CaseTidier {
         ? this.#textWithout(movedOut)
         : this.#textWith(movedIn),
       directoryFiles: [...kept, ...movedOut].map((f) => ({
-        path: `${this.#caseFile.directory}/${f.name}`,
+        path: `${this.#caseFile.name}/${f.name}`,
         text: CaseTidier.#textOf(f)
       }))
     });
 
-    const difference = plan.moves ? this.#differenceFrom(plan) : null;
+    const difference = plan.changes ? this.#differenceFrom(plan) : null;
 
     return (difference === null)
       ? plan
@@ -106,7 +107,7 @@ export class CaseTidier {
    */
   #differenceFrom(plan) {
     const results = CaseFile.parseEach(
-      [{ path: plan.path, text: plan.text }, ...plan.directoryFiles],
+      [{ path: plan.tidyPath, text: plan.text }, ...plan.directoryFiles],
       this.#decodeValues);
 
     for (const { error, caseFile } of results) {
@@ -127,10 +128,10 @@ export class CaseTidier {
    * @returns {?string} The problem's message, or `null` if there is none.
    */
   #nameProblemOf(movedOut) {
-    const { directory, path } = this.#caseFile;
+    const { name: caseName, path } = this.#caseFile;
 
     for (const { line, name } of movedOut) {
-      if (!CaseFile.isCaseDirectoryFile(`${directory}/${name}`)) {
+      if (!CaseFile.isCaseDirectoryFile(`${caseName}/${name}`)) {
         return `${path}:${line}: Cannot move \`${name}\` to the case directory: the name is not one a file there may have.`;
       }
     }
@@ -317,9 +318,9 @@ export class CaseTidier {
   }
 
   /**
-   * Plans the tidying of each case. The cases under `labs/` are generated,
-   * with their files inline, so there is no plan for one, unless it or a file
-   * there has a problem.
+   * Plans the tidying of each case. The cases under `labs/` are generated, each
+   * a single file, so there is no plan for one, unless it or a file there has a
+   * problem.
    *
    * @param {ReadonlyArray<SourceFile>} files Every file under the conformance
    *   directory, with paths relative to it.
@@ -328,7 +329,7 @@ export class CaseTidier {
    * @param {string} [only] Text which the path of a case file must contain for
    *   the case to be planned for.
    * @returns {Array<TidyPlan>} A plan per case, including those for which
-   *   nothing moves, and one with a problem per file whose path is wrong.
+   *   nothing changes, and one with a problem per file whose path is wrong.
    */
   static planAll(files, decodeValues, only = '') {
     const texts       = new Map(files.map(({ path, text }) => [path, text]));
@@ -365,9 +366,9 @@ export class CaseTidier {
         const text = texts.get(path) ?? '';
         result.push(
           new CaseTidier(caseFile, text, decodeValues, copied).plan());
-      } else if (caseFile.files.some((f) => f.span === null)) {
+      } else if (CaseFile.isDirectoryForm(path)) {
         result.push(new TidyPlan(path, {
-          problem: `${path}: A generated case must have its files inline, with nothing beside its case file.`
+          problem: `${path}: A generated case must be a single file, with its files inline.`
         }));
       }
     }
@@ -470,7 +471,7 @@ export class CaseTidier {
    */
   static #parseWithoutCopies(path, files, decodeValues) {
     const failed    = { caseFile: null, copied: [] };
-    const prefix    = `${CaseFile.directoryOf(path)}/`;
+    const prefix    = `${CaseFile.nameOf(path)}/`;
     const inside    = files.filter(
       (f) => f.path.startsWith(prefix) && (f.path !== path));
     const caseText  = files.find((f) => f.path === path)?.text ?? null;
@@ -480,7 +481,7 @@ export class CaseTidier {
     const maybes    = inside.filter(maybeCopy);
     let   caseFile;
 
-    if (maybes.length === 0) {
+    if (!CaseFile.isDirectoryForm(path) || (maybes.length === 0)) {
       return failed;
     }
 

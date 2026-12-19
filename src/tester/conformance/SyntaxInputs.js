@@ -102,7 +102,7 @@ export class SyntaxInputs {
       for (const { name, bytes } of file.files) {
         if (suffixes.some((s) => name.endsWith(s))) {
           const reason = SyntaxInputs.#skipReason(file, name, syntax);
-          result.push(new SyntaxInput(`${file.directory}/${name}`, bytes, reason));
+          result.push(new SyntaxInput(`${file.name}/${name}`, bytes, reason));
         }
       }
     }

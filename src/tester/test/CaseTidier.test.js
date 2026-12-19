@@ -4,8 +4,11 @@ import { CaseTidier } from 'flan-tester/conformance/CaseTidier.js';
 const encoder = new TextEncoder();
 const values  = (t) => encoder.encode(`<${t.trim()}>`);
 
-/** The path of the case that most tests tidy. */
-const PATH = 'a/a-1/main.txt';
+/** The path of the case that most tests tidy, as a single file. */
+const PATH = 'a/a-1.case.txt';
+
+/** The path of its case file when it is a directory. */
+const DIRECTORY_PATH = 'a/a-1/main.case.txt';
 
 /**
  * Makes a text of the given lines, each ended by a newline.
@@ -18,7 +21,8 @@ function text(...lines) {
 }
 
 /**
- * Plans for one case, at {@link PATH}.
+ * Plans for one case, at {@link DIRECTORY_PATH} if it has files of its own, and
+ * otherwise at {@link PATH}.
  *
  * @param {string} caseText The case file's text.
  * @param {object} [external] The case directory's files, as texts by name.
@@ -27,8 +31,9 @@ function text(...lines) {
 function planFor(caseText, external = {}) {
   const directoryFiles = Object.entries(external)
     .map(([name, t]) => ({ path: `a/a-1/${name}`, text: t }));
+  const path           = (directoryFiles.length === 0) ? PATH : DIRECTORY_PATH;
   const plans          = CaseTidier.planAll(
-    [{ path: PATH, text: caseText }, ...directoryFiles], values);
+    [{ path, text: caseText }, ...directoryFiles], values);
 
   expect(plans).toHaveLength(1);
 
@@ -45,11 +50,12 @@ function expectSettled(plan) {
   expect(plan.problem).toBeNull();
 
   const again = CaseTidier.planAll(
-    [{ path: plan.path, text: plan.text }, ...plan.directoryFiles], values);
+    [{ path: plan.tidyPath, text: plan.text }, ...plan.directoryFiles], values);
 
   expect(again).toHaveLength(1);
   expect(again[0].problem).toBeNull();
-  expect(again[0].moves).toBe(false);
+  expect(again[0].changes).toBe(false);
+  expect(again[0].tidyPath).toBe(plan.tidyPath);
   expect(again[0].text).toBe(plan.text);
   expect(again[0].filesToWrite).toEqual([]);
   expect(again[0].pathsToRemove).toEqual([]);
@@ -81,11 +87,13 @@ describe('planAll()', () => {
         { path: 'a/a-1/one.fval', text: '1\n' },
         { path: 'a/a-1/two.fval', text: '[\n  1\n]\n' },
         {
-          path: PATH,
+          path: DIRECTORY_PATH,
           text: text('# Header.', '', '$ fvi < one.fval', '1', '--')
         }
       ]);
       expect(plan.pathsToRemove).toEqual([]);
+      expect(plan.path).toBe(PATH);
+      expect(plan.tidyPath).toBe(DIRECTORY_PATH);
       expectSettled(plan);
     });
 
@@ -160,7 +168,7 @@ describe('planAll()', () => {
 
       expect(plan.movedOut).toEqual(['one.fval']);
       expect(plan.filesToWrite.map((f) => f.path))
-        .toEqual(['a/a-1/one.fval', PATH]);
+        .toEqual(['a/a-1/one.fval', DIRECTORY_PATH]);
       expectSettled(plan);
     });
 
@@ -168,8 +176,8 @@ describe('planAll()', () => {
       const plan  = planFor(text(
         'in.fval:', '[', '  1', ']', '--', '',
         '$ fvi < in.fval', '-- < in.fval'));
-      const after =
-        CaseFile.parse(PATH, plan.text, values, [...plan.directoryFiles]);
+      const after = CaseFile.parse(
+        plan.tidyPath, plan.text, values, [...plan.directoryFiles]);
 
       expect(plan.text).toBe(text('$ fvi < in.fval', '-- < in.fval'));
       expect(after.commands[0].stdoutReference).toBe('in.fval');
@@ -245,13 +253,15 @@ describe('planAll()', () => {
       expect(plan.directoryFiles).toEqual([]);
       expect(plan.pathsToRemove).toEqual(['a/a-1/a.fval', 'a/a-1/b.fval']);
       expect(plan.filesToWrite).toEqual([{
-        path: PATH,
+        path: DIRECTORY_PATH,
         text: text(
           '#', '# Header.', '#', '',
           'a.fval:', '1', '--', '',
           'b.fval:', '2', '--', '',
           '$ fvi < a.fval', '-- < b.fval')
       }]);
+      expect(plan.path).toBe(DIRECTORY_PATH);
+      expect(plan.tidyPath).toBe(PATH);
       expectSettled(plan);
     });
 
@@ -291,6 +301,32 @@ describe('planAll()', () => {
     });
   });
 
+  describe('a case directory with nothing but a case file', () => {
+    const planAt = (path, caseText) =>
+      CaseTidier.planAll([{ path, text: caseText }], values)[0];
+
+    test('becomes a single file', () => {
+      const source = text('# H.', '', 'f.fval:', '1', '--', '', '$ x', '--');
+      const plan   = planAt(DIRECTORY_PATH, source);
+
+      expect(plan.changes).toBe(true);
+      expect(plan.moves).toBe(false);
+      expect(plan.tidyPath).toBe(PATH);
+      expect(plan.text).toBe(source);
+      expect(plan.filesToWrite).toEqual([]);
+      expectSettled(plan);
+    });
+
+    test('stays a directory if a file moves out', () => {
+      const plan = planAt(
+        DIRECTORY_PATH, text('f.fval:', '1', '2', '--', '$ x', '--'));
+
+      expect(plan.movedOut).toEqual(['f.fval']);
+      expect(plan.tidyPath).toBe(DIRECTORY_PATH);
+      expectSettled(plan);
+    });
+  });
+
   describe('what a run which was cut short leaves', () => {
     test('moves out a section of which there is a copy outside', () => {
       const plan = planFor(
@@ -316,7 +352,7 @@ describe('planAll()', () => {
       const plan = planFor(
         text('$ x', 'f.fval:', '--', 'what?'), { 'f.fval': '1\n2\n' });
 
-      expect(plan.problem).toContain('a/a-1/main.txt:4');
+      expect(plan.problem).toContain(`${DIRECTORY_PATH}:4`);
     });
 
     test('does not take a fragile section for one which has been moved', () => {
@@ -339,9 +375,9 @@ describe('planAll()', () => {
     `('reports $what, and moves nothing', ({ name, external, problem }) => {
       const plan = planFor(text(`${name}:`, ...BODY), external);
 
-      expect(plan.problem).toContain(`${PATH}:1: `);
+      expect(plan.problem).toContain(`${plan.path}:1: `);
       expect(plan.problem).toContain(problem);
-      expect(plan.moves).toBe(false);
+      expect(plan.changes).toBe(false);
       expect(plan.filesToWrite).toEqual([]);
       expect(plan.pathsToRemove).toEqual([]);
     });
@@ -377,7 +413,7 @@ describe('planAll()', () => {
 
     test('reports a file outside which is not valid UTF-8', () => {
       const plans = CaseTidier.planAll([
-        { path: PATH, text: text('$ x', '--') },
+        { path: DIRECTORY_PATH, text: text('$ x', '--') },
         { path: 'a/a-1/f.fval', text: null }
       ], values);
 
@@ -390,10 +426,10 @@ describe('planAll()', () => {
       const { temporaryPath } = planFor(text('f.fval:', ...BODY));
       const plans = CaseTidier.planAll([
         { path: temporaryPath, text: 'cut sho' },
-        { path: PATH, text: text('f.fval:', ...BODY) }
+        { path: DIRECTORY_PATH, text: text('f.fval:', ...BODY) }
       ], values);
 
-      expect(plans.map((p) => p.path)).toEqual([temporaryPath, PATH]);
+      expect(plans.map((p) => p.path)).toEqual([temporaryPath, DIRECTORY_PATH]);
       expect(plans[0].problem).toContain(`${temporaryPath}: This is left from`);
       expect(plans[1].problem).toBeNull();
 
@@ -404,13 +440,31 @@ describe('planAll()', () => {
 
     test('reports a malformed case, and still plans for the others', () => {
       const plans = CaseTidier.planAll([
-        { path: 'a/a-1/main.txt', text: 'what?\n' },
-        { path: 'a/a-2/main.txt', text: text('f.fval:', ...BODY) }
+        { path: 'a/a-1.case.txt', text: 'what?\n' },
+        { path: 'a/a-2.case.txt', text: text('f.fval:', ...BODY) }
       ], values);
 
-      expect(plans.map((p) => p.path)).toEqual(['a/a-1/main.txt', 'a/a-2/main.txt']);
-      expect(plans[0].problem).toContain('a/a-1/main.txt:1');
+      expect(plans.map((p) => p.path)).toEqual(['a/a-1.case.txt', 'a/a-2.case.txt']);
+      expect(plans[0].problem).toContain('a/a-1.case.txt:1');
       expect(plans[1].movedOut).toEqual(['f.fval']);
+    });
+  });
+
+  describe('a case which is both a file and a directory', () => {
+    test.each`
+      what                 | path
+      ${'a case file'}     | ${DIRECTORY_PATH}
+      ${'some other file'} | ${'a/a-1/f.fval'}
+    `('is reported, and not changed, when the directory has $what', ({ path }) => {
+      const plans = CaseTidier.planAll([
+        { path: PATH, text: text('$ x', '--') },
+        { path, text: text('$ x', '--') }
+      ], values);
+
+      expect(plans.map((p) => p.path)).toEqual([PATH, path]);
+      expect(plans.map((p) => p.changes)).toEqual([false, false]);
+      expect(plans[0].problem).toContain(DIRECTORY_PATH);
+      expect(plans[1].problem).toContain(DIRECTORY_PATH);
     });
   });
 
@@ -419,43 +473,46 @@ describe('planAll()', () => {
 
     test('leaves out the cases under `labs/`', () => {
       const plans = CaseTidier.planAll([
-        { path: 'labs/a/a-1/main.txt', text: source },
-        { path: 'x/labs/labs-1/main.txt', text: source }
+        { path: 'labs/a/a-1.case.txt', text: source },
+        { path: 'x/labs/labs-1.case.txt', text: source }
       ], values);
 
-      expect(plans.map((p) => p.path)).toEqual(['x/labs/labs-1/main.txt']);
+      expect(plans.map((p) => p.path)).toEqual(['x/labs/labs-1.case.txt']);
     });
 
     test.each`
       what                  | path
       ${'a stray file'}     | ${'labs/a/stray.md'}
-      ${'another file'}     | ${'labs/a/a-1/f.fval'}
+      ${'a file of a case'} | ${'labs/a/a-1/f.fval'}
     `('reports $what under `labs/`', ({ path }) => {
       const plans = CaseTidier.planAll([
-        { path: 'labs/a/a-1/main.txt', text: text('$ x', '--') },
+        { path: 'labs/a/a-1/main.case.txt', text: text('$ x', '--') },
+        { path: 'labs/a/a-2.case.txt', text: text('$ x', '--') },
         { path, text: '1\n2\n' }
       ], values);
 
-      expect(plans).toHaveLength(1);
-      expect(plans[0].problem).toContain('labs/a/');
+      expect(plans.map((p) => p.problem)).toContainEqual(
+        'labs/a/a-1/main.case.txt: A generated case must be a single file, with its files inline.');
+      expect(plans.every((p) => p.problem?.startsWith('labs/a/'))).toBe(true);
+      expect(plans).toHaveLength(path.endsWith('.md') ? 2 : 1);
     });
 
     test('restricts them to paths which contain the given text', () => {
       const plans = CaseTidier.planAll([
-        { path: 'a/a-1/main.txt', text: source },
-        { path: 'b/b-1/main.txt', text: source }
+        { path: 'a/a-1.case.txt', text: source },
+        { path: 'b/b-1.case.txt', text: source }
       ], values, 'b/');
 
-      expect(plans.map((p) => p.path)).toEqual(['b/b-1/main.txt']);
+      expect(plans.map((p) => p.path)).toEqual(['b/b-1.case.txt']);
     });
 
-    test('takes the path of a case\'s directory, whole', () => {
+    test('takes the ending of a case file\'s path', () => {
       const plans = CaseTidier.planAll([
-        { path: 'a/a-1/main.txt', text: source },
-        { path: 'a/a-10/main.txt', text: source }
-      ], values, 'a/a-1/');
+        { path: 'a/a-1.case.txt', text: source },
+        { path: 'a/a-10.case.txt', text: source }
+      ], values, 'a/a-1.');
 
-      expect(plans.map((p) => p.directory)).toEqual(['a/a-1']);
+      expect(plans.map((p) => p.name)).toEqual(['a/a-1']);
     });
   });
 });
@@ -468,7 +525,7 @@ describe('differenceBetween()', () => {
   test('finds none between forms which differ by the sections which move', () => {
     const around  = (...lines) => ['# C.', '', ...lines, '$ a', '--'];
     const inside  = parse(around('f.txt:', 'x', '--', '', '# D.', ''));
-    const outside = CaseFile.parse(PATH, text(...around('# D.', '')), values,
+    const outside = CaseFile.parse(DIRECTORY_PATH, text(...around('# D.', '')), values,
       [{ path: 'a/a-1/f.txt', text: 'x\n' }]);
 
     expect(CaseTidier.differenceBetween(inside, outside, ['f.txt'])).toBeNull();
@@ -486,7 +543,7 @@ describe('differenceBetween()', () => {
   `('finds a difference in $what', ({ lines }) => {
     const before = parse([
       'f.txt:', 'x', '--', '', '# C.', '', '# D.', '', '$ a', '--']);
-    const after  = CaseFile.parse(PATH, text(...lines), values,
+    const after  = CaseFile.parse(DIRECTORY_PATH, text(...lines), values,
       [{ path: 'a/a-1/f.txt', text: 'x\n' }]);
 
     expect(CaseTidier.differenceBetween(before, after, ['f.txt']))

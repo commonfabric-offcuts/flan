@@ -209,7 +209,7 @@ describe('compare(), with a condition block', () => {
       { pair: inputs('1', { source: 'generated ints #3' }) }).kind)
       .toBe('explained');
     expect(compare(file, out(0, 'a'), out(0, 'b'),
-      { pair: inputs('1', { source: 'conformance a/a-b.txt: x.fval' }) }).kind)
+      { pair: inputs('1', { source: 'conformance a/a-b: x.fval' }) }).kind)
       .toBe('unexplained');
   });
 

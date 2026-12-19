@@ -48,28 +48,29 @@ describe('`--corpus-from`', () => {
     ], { encoding: 'utf-8' });
   }
 
-  test('reads a case with the other files of its directory', () => {
+  test('reads cases, with the other files of a case directory', () => {
     const result = run({
-      'a/a-1/main.txt': 'x.fval:\n1\n--\n$ fvi < x.fval\n1\n--\n',
-      'a/a-1/y.fval':   '2\n',
-      'notes.txt':      'passed over\n'
+      'a/a-1/main.case.txt': 'x.fval:\n1\n--\n$ fvi < x.fval\n1\n--\n',
+      'a/a-1/y.fval':        '2\n',
+      'a/a-2.case.txt':      'x.fval:\n3\n--\n$ fvi < x.fval\n3\n--\n',
+      'notes.txt':           'passed over\n'
     });
 
     expect(result.stderr).not.toContain('Left out');
-    expect(result.stdout).toContain('corpus:   2 items');
+    expect(result.stdout).toContain('corpus:   3 items');
     expect(result.status).toBe(0);
   });
 
   test.each`
-    why                                 | files
-    ${'is empty'}                       | ${{}}
-    ${'has case files in no directory'} | ${{ 'a/a-1.txt': '$ x\n--\n' }}
-    ${'has no case file'}               | ${{ 'a/a-1/x.fval': '1\n' }}
+    why                                        | files
+    ${'is empty'}                              | ${{}}
+    ${'has case files without a case\'s suffix'} | ${{ 'a/a-1.txt': '$ x\n--\n' }}
+    ${'has no case file'}                      | ${{ 'a/a-1/x.fval': '1\n' }}
   `('fails for a directory which $why', ({ files }) => {
     const result = run(files);
 
     expect(result.stderr).toBe(
-      `No conformance cases (<area>/<area>-<what>/main.txt) under: ${dir}\n`);
+      `No conformance cases (<area>/<area>-<what>.case.txt or <area>/<area>-<what>/main.case.txt) under: ${dir}\n`);
     expect(result.stdout).toBe('');
     expect(result.status).toBe(2);
   });
