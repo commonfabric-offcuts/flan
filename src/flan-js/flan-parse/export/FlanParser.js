@@ -341,6 +341,80 @@ export class FlanParser {
   }
 
   /**
+   * Parses the text of one interactive REPL entry: as {@link
+   * #parseEvalProgram} does, except that `priorBindings` supplies the names
+   * already declared in the session (for assignment mutability and
+   * redeclaration checks), a plain top-level assignment `x = expr` to an
+   * undeclared name declares `x` as a `let`, when there is no `=>` and the
+   * last top-level statement is an expression its value is the entry's value
+   * (whether or not a `;` follows, allowing `void`), and top-level
+   * definitions and imports are not flagged as unused (because later entries
+   * may read them).
+   *
+   * @param {string|Iterator<string>} source The entry's text.
+   * @param {?string} [path] The designation of the source for error
+   *   locations, or `null` (the default) for none.
+   * @param {ReadonlyMap<string, string>} [priorBindings] The session's prior
+   *   declared bindings, by name and kind (`const`, `let`, `let?`, `function`,
+   *   `class`, `import`, `namespace`); empty by default.
+   * @param {ReadonlyArray<Import>} [prelude] Prelude imports (including the
+   *   command-line prelude and any namespace imports from earlier entries);
+   *   empty by default.
+   * @param {{ docs?: boolean }} [options] The parse options (see the class
+   *   header).
+   * @returns {{ program: Program, topBlocks: Readonly<Set<Block>> }} The
+   *   parsed entry and the set of synthesized top-level `Block` nodes (empty
+   *   when the body is a single expression).
+   * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
+   *   valid entry.
+   */
+  static parseReplEntry(source, path = null, priorBindings = new Map(),
+      prelude = [], options = {}) {
+    const parser = FlanParser.#parserOf(source, path, options);
+    const whole  = FlanParser.#preludeOf(prelude);
+
+    parser.openImports([], whole);
+    parser.openRepl(priorBindings);
+
+    const parsed = parser.parseBlockBody(null);
+    const { imports, statements, result } = parsed;
+    /** @type {Set<Block>} */
+    const topBlocks = new Set();
+    let   body;
+
+    if ((result === null) && (statements.length !== 0)) {
+      const last = statements[statements.length - 1];
+      const lastIsExpr = FlanAst.isExpression(last)
+        && !parser.isFunctionStatement(last);
+
+      if (lastIsExpr && (statements.length === 1)) {
+        body = /** @type {FlanExpression} */ (last);
+      } else if (lastIsExpr) {
+        body = FlanParser.#blockOf(parser, {
+          statements: statements.slice(0, -1),
+          result:     /** @type {FlanExpression} */ (last),
+          resultOpt:  true
+        }, topBlocks);
+      } else {
+        body = FlanParser.#blockOf(parser, parsed, topBlocks);
+      }
+    } else {
+      body = FlanParser.#blockOf(parser, parsed, topBlocks);
+    }
+
+    const program = FlanParser.#rooted(parser,
+      FlanParser.#programOf(
+        FlanParser.#importsOf(parser, whole, imports, body), imports, body,
+        parser.fileDoc),
+      path, {
+        allowUnusedTopBlocks: (topBlocks.size === 0) ? null : topBlocks,
+        allowUnusedImports:   true
+      });
+
+    return Object.freeze({ program, topBlocks });
+  }
+
+  /**
    * Makes the block for a parsed block without braces, whose span covers its
    * statements and result.
    *
@@ -348,9 +422,11 @@ export class FlanParser {
    * @param {{ statements: Array<*>, result: ?FlanExpression,
    *   resultOpt: boolean }} body The parsed statements and result, and
    *   whether the result is marked with `?`.
+   * @param {?Set<Block>} [outBlocks] When non-null, every synthesized `Block`
+   *   is added to this set.
    * @returns {Block} The block.
    */
-  static #blockOf(parser, { statements, result, resultOpt }) {
+  static #blockOf(parser, { statements, result, resultOpt }, outBlocks = null) {
     const parts = [...statements];
 
     if (result !== null) {
@@ -358,7 +434,7 @@ export class FlanParser {
     }
 
     return parser.blockOf(statements, result,
-      FlanParser.#spanCovering(parts), null, resultOpt);
+      FlanParser.#spanCovering(parts), null, resultOpt, outBlocks);
   }
 
   /**
@@ -505,10 +581,13 @@ export class FlanParser {
    * @param {LanguageParser} parser The parser which made it.
    * @param {T} root The root.
    * @param {?string} path The path, or `null` for none.
+   * @param {{ allowUnusedTopBlocks?: ?Readonly<Set<Block>>,
+   *   allowUnusedImports?: boolean }} [unusedOptions] Options for
+   *   `UnusedBindings.firstOf()` (none by default).
    * @returns {T} The root, with the path in its span if there is one.
    * @throws {FlanSyntaxError} Thrown if a check fails.
    */
-  static #rooted(parser, root, path) {
+  static #rooted(parser, root, path, unusedOptions = {}) {
     const locationOf = (/** @type {*} */ span) => {
       const start = span?.start ?? null;
 
@@ -545,7 +624,8 @@ export class FlanParser {
         OwnDeclarationUses.messageOf(ownUse), locationOf(ownUse.span));
     }
 
-    const unused = UnusedBindings.firstOf(/** @type {*} */ (root));
+    const unused = UnusedBindings.firstOf(/** @type {*} */ (root),
+      unusedOptions);
 
     if (unused !== null) {
       throw FlanSyntaxError.unusedBinding(UnusedBindings.messageOf(unused),

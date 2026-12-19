@@ -64,16 +64,18 @@ export class FlanRunner {
   /** @type {string} Usage summary, for `--help`. */
   static #USAGE = `flan: Run a Flan program
 
-Usage: flan [<option> ...] [--] <program-path> [<arg> ...]
+Usage: flan [<option> ...]
+       flan [<option> ...] [--] <program-path> [<arg> ...]
        flan [<option> ...] --eval [--] <program> [<arg> ...]
        flan --help
        flan --version
 
-Reads the Flan program at <program-path> (\`-\` for stdin), or with \`--eval\`
-takes <program> as the program's text, and runs it. A program which begins
-\`fval1:\` is the program's AST, as FVAL1. The arguments after the
-program are \`args\` (granted), as strings. Options come before the
-program; everything after it is an argument.
+With no program at a terminal, starts an interactive session. Otherwise reads
+the Flan program at <program-path> (\`-\` for stdin), or with \`--eval\` takes
+<program> as the program's text, and runs it. A program which begins \`fval1:\`
+is the program's AST, as FVAL1. The arguments after the program are \`args\`
+(granted), as strings. Options come before the program; everything after it is
+an argument.
 
 Options:
   --eval                    Take the program's text in place of its path,
@@ -90,6 +92,42 @@ Options:
 
 Exit status: 0 on success; 1 if the program could not be read or parsed, or
 failed as it ran; 2 for a usage error.`;
+
+  /**
+   * Parses command-line options for a terminal invocation where no program
+   * argument starts an interactive session. Returns `{ interactive: true,
+   * tty }` when an interactive session should start, or `{ interactive: false,
+   * tty: null }` when a program argument was given (so normal {@link #run}
+   * handles the invocation). Throws {@link Exit} for `--help`, `--version`,
+   * or a usage error.
+   *
+   * @param {Array<string>} args The command-line arguments.
+   * @param {object} io The I/O environment.
+   * @returns {{ interactive: boolean, tty: ?TtyOptions }} Whether to start an
+   *   interactive session, and its `--tty` options.
+   * @throws {Exit} Thrown for `--help`, `--version`, or a usage error.
+   */
+  static parseInteractive(args, io) {
+    // Quick scan: if any non-option argument follows the options, let `run()`
+    // handle everything without reading option files twice.
+    for (const arg of args) {
+      if (arg === '--') {
+        break;
+      } else if ((arg === '-') || !arg.startsWith('-')) {
+        return { interactive: false, tty: null };
+      }
+    }
+
+    const parsed = FlanRunner.#parseArgs(args, io, true);
+
+    if (parsed.rest.length !== 0) {
+      return { interactive: false, tty: null };
+    } else if (parsed.debugAst) {
+      FlanRunner.#TOOL.usageError(io, '`--debug-ast` needs a program.');
+    }
+
+    return { interactive: true, tty: parsed.tty };
+  }
 
   /**
    * Runs the tool, writing through a buffer which holds stdout's text until
@@ -173,11 +211,14 @@ failed as it ran; 2 for a usage error.`;
    *
    * @param {Array<string>} args The arguments.
    * @param {object} io The I/O environment.
+   * @param {boolean} [allowNoProgram] Whether omitting the program argument is
+   *   allowed when `--eval` is not set (for interactive mode on a terminal);
+   *   `false` by default.
    * @returns {{ debugAst: boolean, docs: boolean, evaluate: boolean,
    *   tty: TtyOptions, rest: Array<string> }} The options, and the arguments
    *   from the program on.
    */
-  static #parseArgs(args, io) {
+  static #parseArgs(args, io, allowNoProgram = false) {
     const tool     = FlanRunner.#TOOL;
     let   debugAst = false;
     let   docs     = false;
@@ -247,9 +288,10 @@ failed as it ran; 2 for a usage error.`;
       }
     }
 
-    if (at === args.length) {
-      tool.usageError(io,
-        evaluate ? '`--eval` needs a program.' : 'Missing program path.');
+    if ((at === args.length) && (evaluate || !allowNoProgram)) {
+      tool.usageError(io, evaluate
+        ? '`--eval` needs a program.'
+        : 'Missing program path (use `flan -` to read a program from stdin).');
     }
 
     return {

@@ -283,6 +283,15 @@ export class LanguageParser extends LanguageValueParser {
    */
   #atProgramStart = true;
 
+  /**
+   * Whether the text is an interactive REPL entry (see {@link #openRepl}),
+   * where a plain top-level assignment `x = expr` to an undeclared name
+   * declares `x` as a `let`.
+   *
+   * @type {boolean}
+   */
+  #replMode = false;
+
   // @defaultConstructor
 
   //
@@ -413,9 +422,12 @@ export class LanguageParser extends LanguageValueParser {
    * @param {boolean} [resultOpt] Whether the result may produce `void`
    *   (default `false`), as written; a block made around a nested one
    *   which has the result has it too.
+   * @param {?Set<Block>} [outBlocks] When non-null, every synthesized `Block`
+   *   created by this call (and its nested blocks) is added to this set.
    * @returns {Block} The block.
    */
-  blockOf(statements, result, span, breakerName = null, resultOpt = false) {
+  blockOf(statements, result, span, breakerName = null, resultOpt = false,
+      outBlocks = null) {
     /** @type {Array<VarDef>} */
     const vars  = [];
     /** @type {Array<FlanFunction>} */
@@ -432,11 +444,14 @@ export class LanguageParser extends LanguageValueParser {
           || (isFunc && (body.length !== 0))) {
         const rest     = statements.slice(at);
         const restSpan = LanguageParser.#restSpanOf(statement, span);
-        const inner    = this.blockOf(rest, result, restSpan, null, resultOpt);
-
-        return (result === null)
+        const inner    = this.blockOf(
+          rest, result, restSpan, null, resultOpt, outBlocks);
+        const block    = (result === null)
           ? Block.of([...body, inner], null, span, breakerName, vars, funcs)
           : Block.of(body, inner, span, breakerName, vars, funcs, resultOpt);
+
+        outBlocks?.add(block);
+        return block;
       } else if (isVar) {
         vars.push(/** @type {VarDef} */ (statement));
       } else if (isFunc) {
@@ -446,8 +461,32 @@ export class LanguageParser extends LanguageValueParser {
       }
     }
 
-    return Block.of(body, result, span, breakerName, vars, funcs,
+    const block = Block.of(body, result, span, breakerName, vars, funcs,
       resultOpt && (result !== null));
+
+    outBlocks?.add(block);
+    return block;
+  }
+
+  /**
+   * Notes that the text is an interactive REPL entry (after {@link
+   * #openImports}): a plain top-level assignment `x = expr` to an undeclared
+   * name declares `x` as a `let`, and `priorBindings` seeds the top-level
+   * declared names from earlier entries in the session.
+   *
+   * @param {ReadonlyMap<string, string>} priorBindings The prior session's
+   *   declared bindings, by name and kind (`const`, `let`, `let?`, `function`,
+   *   `class`, `import`, or `namespace`).
+   */
+  openRepl(priorBindings) {
+    this.#replMode = true;
+
+    for (const [name, kind] of priorBindings) {
+      if (!this.#declared.has(name)) {
+        this.#preludeDeclared.push([name, kind]);
+        this.#declared.set(name, kind);
+      }
+    }
   }
 
   /**
@@ -1748,7 +1787,8 @@ export class LanguageParser extends LanguageValueParser {
    * @param {Token} first The statement's first token.
    * @param {?string} closer The closing delimiter of the block the
    *   statement is in, `}`, or `null` for none.
-   * @returns {VarSet} The assignment.
+   * @returns {VarSet|VarDef} The assignment, or the implicit `let`
+   *   declaration in REPL mode.
    */
   #parseAssignmentRest(target, first, closer) {
     const name    = target.name;
@@ -1764,6 +1804,13 @@ export class LanguageParser extends LanguageValueParser {
       || (kind === LanguageParser.#INSTANCE_OPT_DECLARATION)
       || (kind === LanguageParser.#STATIC_VAR_DECLARATION)
       || (kind === LanguageParser.#STATIC_OPT_DECLARATION);
+
+    // At a REPL entry's top level, plain `x = expr` on an undeclared name
+    // declares `x` as a `let`.
+    if (this.#replMode && (this.#outerScopes.length === 1) && (kind === null)
+        && this._prot_peek().isPunctuation('=')) {
+      return this.#parseImplicitLetRest(name, first, closer);
+    }
 
     if ((kind !== VarDef.LET_KEYWORD) && !isMember
         && (kind !== LanguageParser.#LET_OPT_DECLARATION)) {
@@ -1833,6 +1880,28 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return null;
+  }
+
+  /**
+   * Parses the rest of a REPL top-level assignment `x = expr` on an undeclared
+   * name, treating it as `let x = expr`.
+   *
+   * @param {string} name The variable's name.
+   * @param {Token} first The name's first token.
+   * @param {?string} closer The closing delimiter of the block (`null`).
+   * @returns {VarDef} The mutable declaration.
+   */
+  #parseImplicitLetRest(name, first, closer) {
+    this.#checkNotBlockName(name, first.location);
+    this._prot_next();
+    this._prot_endAtLineBreaks();
+    this._prot_tokenizer.atEnd();
+
+    const expr = this.expressionOf(this.parseExpression(true, closer));
+
+    this.#declared.set(name, VarDef.LET_KEYWORD);
+
+    return VarDef.of(name, expr, this.#spanOf(first.position), false, true);
   }
 
   /**

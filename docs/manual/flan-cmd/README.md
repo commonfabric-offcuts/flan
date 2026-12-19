@@ -2,14 +2,17 @@ Manual: The `flan` command
 ==========================
 
 `flan` runs a [Flan](../flan/README.md) program, as `node`, `java`, or
-`python` run theirs: it reads the program, runs it once with the arguments it
-is given, and the program's output is what it prints. Flan itself, the
-language, is the same whether `flan` runs it or [`fvi`](../fvi/README.md)
-evaluates it against values; this page covers the command.
+`python` run theirs: given a program, it reads and runs it once with its
+arguments, and the program's output is what it prints; given no program at a
+terminal, it starts an [interactive session](#interactive-session). Flan
+itself, the language, is the same whether `flan` runs it or
+[`fvi`](../fvi/README.md) evaluates it against values; this page covers the
+command.
 
 ## Synopsis
 
 <pre>
+flan [<i>option</i> ...]
 flan [<i>option</i> ...] [--] <i>program-path</i> [<i>arg</i> ...]
 flan [<i>option</i> ...] --eval [--] <i>program</i> [<i>arg</i> ...]
 flan --help
@@ -184,14 +187,155 @@ $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, args,
 Before running, `flan` checks that every variable the program uses is bound;
 one that is not is an error, located at the variable's first use.
 
+## Interactive session
+
+Running `flan` with no program argument when stdin is a terminal starts an
+interactive session in one vat, printing a one-line banner and prompting with
+`> `. `--tty` applies to the session; `--eval` and `--debug-ast` require a
+program and exit with status 2 if none is given. When stdin is not a terminal,
+`flan` with no program exits with status 2 and suggests `flan -` to read a
+program from stdin.
+
+```
+flan 0.2.0 (Opt-Enter for a new line, /exit to exit)
+> const z = 10; z + 5
+15
+> _ * 2
+30
+```
+
+### Keys and editing
+
+* Ordinary intra-line editing works as in a terminal line editor (Left/Right,
+  Home/End, `Ctrl-A`/`Ctrl-E`, Backspace/Delete, word movement, and line kill).
+* `Enter`: evaluate the entry.
+* `Opt-Enter` (or `Shift-Enter` in terminals that send CSI u or xterm
+  `modifyOtherKeys`): add a new line to the entry without evaluating it, so
+  multi-line definitions and expressions can be edited before running. Rex
+  handles `Opt-Enter` out of the box; macOS Terminal.app requires enabling
+  "Use Option as Meta Key" in its profile settings, and iTerm2 requires
+  configuring Option as `Esc+`.
+* `Up` / `Down`: move between lines within a multi-line entry, and move through
+  entry history when on the first or last line.
+* Bracketed paste: pasting multi-line text keeps it as one editable entry until
+  `Enter`.
+* `Ctrl-C`: at the prompt, clears the current entry, or exits with status 0
+  when pressed twice on an empty line; while an entry is running, interrupts
+  evaluation, prints `Interrupted.`, and returns to the prompt; while a result
+  is being printed, stops printing, prints `Interrupted while printing.`, and
+  keeps the completed entry's bindings and `_`.
+* `Ctrl-D`: on an empty line, exits the session with status 0.
+* `/help` and `/exit`: an entry whose whole trimmed text is a single line of
+  `/` followed by a command name (letters, digits, and `-`, starting with a
+  letter) is handled as a session command rather than Flan code. `/help` prints
+  a key and command summary, `/exit` exits the session with status 0, and any
+  other command name reports an unknown-command error pointing to `/help`.
+  Commands go into entry history, do not use up an `entry` number, and do not
+  change `_`. Anything else (such as `/exit/`, `/exit/g`, `/ exit`, a
+  multi-line entry containing `/exit`, or any line starting with `.`) is passed
+  to Flan as it is.
+
+### Printing, errors, and leaving
+
+Each entry whose value is not `void` prints that value to `stdout` as
+<code>debugger.inspectTo(<i>value</i>, stdout)</code> does (the `debug` form
+with objects' state), styled per `--tty`; a `void` entry prints nothing. The
+automatic binding `_` starts as `void` and updates to each non-`void` entry
+value (leaving `_` unchanged after a `void` entry) until an entry declares `_`.
+During evaluation, `stdin` reads live from the terminal in cooked mode. Reading
+a line with
+`dataFormats.string.reader(new base.RewindableInputStream(stdin)).read()` does
+not lose the next line: cooked mode delivers one line per OS read and
+`RewindableInputStream` calls `readSome()`, so a single-line read consumes only
+that line and leaves any later line for the prompt or a later entry. If more
+than one value sits on the same line (such as `1 2` read through
+`dataFormats.fval1.reader`), the unread remainder of that line stays buffered in
+that `RewindableInputStream`; reuse one wrapper and reader across entries if you
+want subsequent reads to consume it.
+
+Syntax errors, unbound-variable errors, and ordinary runtime errors are written
+to `stderr` without ending the session. Entries are named `entry1`, `entry2`,
+and so on, and runtime errors inside functions defined by earlier entries
+locate back to the entry that defined them. When an entry fails partway through
+or is interrupted by `Ctrl-C`, side effects that already ran (output written,
+mutations to earlier `let` variables, opened files, created child vats) remain,
+while the failing entry's new top-level declarations and imports are not
+committed.
+
+An error that ends the vat (a limit error that bypasses `try`, or an engine
+failure such as stack overflow) prints the error, closes open files and ends
+child vats, prints `flan: Vat ended; session reset.`, and starts a fresh vat
+with no prior bindings.
+
+Leaving the session via `Ctrl-D`, double `Ctrl-C`, or `/exit` closes open
+files, ends child vats, restores terminal modes, and exits with status 0.
+Calling <code>intrinsics.exit.break(<i>status</i>)</code> does the same and
+exits with _status_. Terminal modes are also restored on `SIGTERM`, `SIGHUP`,
+and unexpected crashes.
+
+### Departures from a Flan program
+
+An interactive session follows Flan's usual parsing and evaluation rules with
+these explicit departures:
+
+* **Undeclared top-level assignment**: At an entry's top level, a plain
+  assignment <code><i>name</i> = <i>expr</i></code> to an undeclared name is
+  parsed as <code>let <i>name</i> = <i>expr</i></code>. Forms invalid with
+  `let` in front (`+=`, `= ?`, or inside a block or function) remain syntax
+  errors.
+* **Last expression as the entry's value**: When an entry has no `=>` and its
+  last top-level statement is an expression (not a declaration, assignment,
+  function statement, or class statement), that expression's value is the
+  entry's value whether or not a `;` follows, and if it produces `void` the
+  entry produces `void` rather than raising an error. Explicit `=>` works as in
+  a program (`=>` rejects `void`; `=> ?` allows `void`). This applies only at
+  the entry's top level, not inside blocks or functions.
+* **Automatic `_` binding**: `_` starts bound to `void` and updates to each
+  non-`void` entry value until an entry declares `_`.
+* **Unused top-level definitions and imports**: Unmarked top-level definitions
+  (`const`, `let`, `fn`, `class`) and top-level imports need not be used in the
+  entry that introduces them. Definitions marked `unused`, and all bindings
+  inside functions, classes, and nested blocks, follow the usual rule.
+* **Command-line prelude and persistent imports**: Every entry has the
+  [command-line prelude](../runtime/imports.md#the-command-line-prelude) in
+  addition to the universal prelude (as with `flan --eval`, unlike a program
+  from a file or `flan -`), and written named and namespace imports persist to
+  later entries.
+* **Entry-by-entry scope**: Each entry is parsed, checked for unbound
+  variables, and evaluated on its own against earlier entries' committed
+  bindings. A name must be declared in an earlier entry or in the same entry
+  (mutually recursive `fn` or `class` statements must appear in one run of one
+  entry), never in a later entry, even inside a function body.
+* **Declarations across entries**: Top-level `const`, `let`, `fn`, `class`, and
+  `import` declarations persist to later entries and cannot be declared again
+  in a later entry, matching a program's top level. A granted name (`stdout`,
+  `args`, and the rest) may be hidden by declaring it (including via
+  <code><i>name</i> = <i>expr</i></code>), after which it follows the same
+  rule.
+* **Halfway failures and interrupts**: Syntax errors, unbound variables,
+  ordinary runtime errors, and `Ctrl-C` interrupts return to the prompt without
+  ending the session; side effects that ran before the failure remain, while
+  the entry's new top-level declarations and imports are not committed.
+* **Vat-ending errors reset the vat**: Limit errors that bypass `try` and
+  engine failures such as stack overflow reset the session to a fresh vat
+  instead of ending the process with status 1.
+* **Automatic value printing, unbuffered output, empty `args`, no AST input,
+  and slash commands**: Each non-`void` entry value is printed automatically
+  (as with `--eval`); `stdout` writes flush immediately rather than in batches;
+  `args` is always `[]`; entries are always parsed as Flan text (never as
+  `fval1:` ASTs); and a slash command (`/exit`, `/help`, or any single trimmed
+  line of `/` followed by a command name) is handled by the session and is
+  never a Flan program.
+
 ## Errors and exit status
 
-The exit status is `0` when the program runs to its end; `1` when the program
+The exit status is `0` when the program runs to its end (or an interactive
+session ends normally); `1` when the program
 cannot be read or does not parse (or, given as an AST, is not one), uses a
 variable that is not bound, or fails
 as it runs; `2` for a usage error (an unknown or malformed option, or no
-program); and whatever the program gives
-<code>intrinsics.exit.break(<i>status</i>)</code>,
+program when stdin is not a terminal); and whatever the program or session
+gives <code>intrinsics.exit.break(<i>status</i>)</code>,
 which ends it early (0 to 255, so a program may use `1` and `2` too, as it
 likes).
 

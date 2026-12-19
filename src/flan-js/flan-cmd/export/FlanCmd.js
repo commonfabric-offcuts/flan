@@ -28,6 +28,40 @@ export class FlanCmd {
   static OUTPUT_BUFFER_SIZE = 65536;
 
   /**
+   * Checks whether a terminal invocation should start an interactive session
+   * (no program argument, not `--eval` or `--debug-ast`), parsing `--tty`
+   * along the way. Returns `{ interactive: true, tty, exitStatus: null }` to
+   * start a session, `{ interactive: false, tty: null, exitStatus: number }`
+   * if `--help`, `--version`, or a usage error already finished the command,
+   * or `{ interactive: false, tty: null, exitStatus: null }` to proceed with
+   * {@link #run}.
+   *
+   * @param {Array<string>} args The command-line arguments.
+   * @param {object} io The I/O environment.
+   * @returns {{ interactive: boolean,
+   *   tty: ?import('@this/cli-common').TtyOptions,
+   *   exitStatus: ?number }} The decision.
+   */
+  static parseReplOptions(args, io) {
+    if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) {
+      throw FlanArgError.mustBe('args', 'Array<string>');
+    } else if ((io === null) || (typeof io !== 'object')) {
+      throw FlanArgError.mustBe('io', 'object');
+    }
+
+    try {
+      const { interactive, tty } = FlanRunner.parseInteractive(args, io);
+
+      return { interactive, tty, exitStatus: null };
+    } catch (e) {
+      if (e instanceof Exit) {
+        return { interactive: false, tty: null, exitStatus: e.status };
+      }
+      throw e;
+    }
+  }
+
+  /**
    * Runs the tool.
    *
    * @param {Array<string>} args The command-line arguments, without the

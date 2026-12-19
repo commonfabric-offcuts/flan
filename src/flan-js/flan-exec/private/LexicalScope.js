@@ -101,6 +101,14 @@ export class LexicalScope {
   #externalMap = new Map();
 
   /**
+   * @type {?ReadonlyMap<string, { opt: boolean, guarded: boolean }>} External
+   * names bound as mutable `let` cells in a REPL session, so reads and writes
+   * go straight to `captureCell` / `guardedCaptureCell` and guard references
+   * fail with `MutableGuard`; `null` outside REPL entries.
+   */
+  #externalLets;
+
+  /**
    * Constructs an instance.
    *
    * @param {?LexicalScope} [parent] The enclosing closure boundary, or `null`
@@ -109,11 +117,16 @@ export class LexicalScope {
    *   or `null` (the default) for none.
    * @param {boolean} [sharesParentCaptures] Whether this boundary shares its
    *   parent's runtime capture array (`false` by default).
+   * @param {?ReadonlyMap<string, { opt: boolean, guarded: boolean }>}
+   *   [externalLets] External names bound as mutable `let` cells (for REPL
+   *   entries), or `null` (the default).
    */
-  constructor(parent = null, selfName = null, sharesParentCaptures = false) {
+  constructor(parent = null, selfName = null, sharesParentCaptures = false,
+      externalLets = null) {
     this.#parent               = parent;
     this.#selfName             = selfName;
     this.#sharesParentCaptures = sharesParentCaptures;
+    this.#externalLets         = externalLets;
   }
 
   //
@@ -467,6 +480,24 @@ export class LexicalScope {
       slot = this.#externalNames.length;
       this.#externalNames.push(name);
       this.#externalMap.set(name, slot);
+    }
+
+    const externalLet = (this.#externalLets === null)
+      ? undefined
+      : this.#externalLets.get(name);
+
+    if (externalLet !== undefined) {
+      return Object.freeze({
+        kind:         'captureCell',
+        slot,
+        mutable:      true,
+        isLet:        true,
+        opt:          externalLet.opt,
+        guarded:      externalLet.guarded,
+        mayBePending: false,
+        value:        null,
+        promotables:  null
+      });
     }
 
     return Object.freeze({

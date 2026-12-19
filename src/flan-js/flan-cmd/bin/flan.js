@@ -6,10 +6,11 @@
  * version, and this file exits with its status.
  */
 
-import { NodeIo } from '@this/cli-node';
+import { NodeIo, NodeRepl } from '@this/cli-node';
 import { Flan } from '@this/flan';
 
 import { FlanCmd } from '#x/FlanCmd';
+import { FlanRepl } from '#x/FlanRepl';
 
 /**
  * Runs the tool and exits with its status.
@@ -17,19 +18,35 @@ import { FlanCmd } from '#x/FlanCmd';
 async function main() {
   await Flan.init();
 
-  const io     = new NodeIo(FlanCmd.OUTPUT_BUFFER_SIZE);
-  const status = FlanCmd.run(io.args, {
+  const io      = new NodeIo(FlanCmd.OUTPUT_BUFFER_SIZE);
+  const version = io.versionOf(
+    (typeof FLAN_VERSION === 'string') ? FLAN_VERSION : null,
+    new URL('../package.json', import.meta.url));
+  const envIo   = {
     ...io.facts,
-    version:         io.versionOf(
-      (typeof FLAN_VERSION === 'string') ? FLAN_VERSION : null,
-      new URL('../package.json', import.meta.url)),
+    version,
     queryBackground: () => io.queryBackground(1),
     terminal:        io.terminal,
     write:           io.write,
     writeBytes:      io.writeBytes,
     openSource:      io.openSource,
     openOutput:      io.openOutput
-  });
+  };
+
+  if (envIo.stdinIsTTY) {
+    const replOpts = FlanCmd.parseReplOptions(io.args, envIo);
+
+    if (replOpts.exitStatus !== null) {
+      io.exit(replOpts.exitStatus);
+    } else if (replOpts.interactive) {
+      const session = new FlanRepl(envIo, { tty: replOpts.tty ?? undefined });
+      const status  = await NodeRepl.run(session, { version });
+
+      io.exit(status);
+    }
+  }
+
+  const status = FlanCmd.run(io.args, envIo);
 
   io.exit(status);
 }

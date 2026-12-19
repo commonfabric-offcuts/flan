@@ -1,0 +1,510 @@
+import * as childProcess from 'node:child_process';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import process from 'node:process';
+import { PassThrough } from 'node:stream';
+import { URL, fileURLToPath } from 'node:url';
+
+import { NodeRepl } from '#x/NodeRepl';
+
+/** @type {string} The path of the `flan` CLI, in its package's `bin/`. */
+const FLAN = fileURLToPath(
+  new URL('../../flan-cmd/bin/flan.js', import.meta.url));
+
+/** @type {string} The path of `@this/cli-node`'s `NodeRepl` module. */
+const NODE_REPL_MODULE = fileURLToPath(
+  new URL('../export/NodeRepl.js', import.meta.url));
+
+/**
+ * @type {string} Python helper that spawns a command attached to a real PTY,
+ * feeds timed keystroke steps (passed as JSON in argv[1]), optionally sends a
+ * signal, checks `termios` `ECHO | ICANON` before and after, and returns a
+ * JSON object `{ status, output, ttyRestored }`.
+ */
+const PTY_DRIVER = [
+  'import fcntl, json, os, pty, select, signal, subprocess, sys, termios, time',
+  'spec = json.loads(sys.argv[1])',
+  'cmd = spec["cmd"]',
+  'steps = spec["steps"]',
+  'sig_name = spec.get("signal")',
+  'master, slave = pty.openpty()',
+  'mask = termios.ECHO | termios.ICANON',
+  'before_flags = termios.tcgetattr(master)[3] & mask',
+  'env = os.environ.copy()',
+  'env["TERM"] = "xterm-256color"',
+  'def setup_ctty():',
+  '  os.setsid()',
+  '  fcntl.ioctl(slave, termios.TIOCSCTTY, 0)',
+  'proc = subprocess.Popen(',
+  '  cmd, stdin=slave, stdout=slave, stderr=slave, close_fds=True,',
+  '  env=env, preexec_fn=setup_ctty)',
+  'os.close(slave)',
+  'chunks = []',
+  'def read_until(marker, timeout):',
+  '  deadline = time.time() + timeout',
+  '  while time.time() < deadline:',
+  '    if marker and (marker in b"".join(chunks)):',
+  '      return',
+  '    rem = max(0.0, deadline - time.time())',
+  '    r, _, _ = select.select([master], [], [], min(rem, 0.05))',
+  '    if not r:',
+  '      continue',
+  '    try:',
+  '      data = os.read(master, 65536)',
+  '      if not data:',
+  '        return',
+  '      chunks.append(data)',
+  '    except OSError:',
+  '      return',
+  'read_until(b"> ", 5.0)',
+  'for step in steps:',
+  '  raw = step["send"].encode("utf-8")',
+  '  repeat = step.get("repeat", 1)',
+  '  interval = step.get("interval", 0.0)',
+  '  for idx in range(repeat):',
+  '    for off in range(0, len(raw), 512):',
+  '      os.write(master, raw[off:off + 512])',
+  '      if len(raw) > 512:',
+  '        read_until(None, 0.03)',
+  '    if interval and (idx + 1 < repeat):',
+  '      time.sleep(interval)',
+  '  until = step.get("until")',
+  '  if until is not None:',
+  '    read_until(until.encode("utf-8"), step.get("wait", 5.0))',
+  '  elif "sleep" in step:',
+  '    time.sleep(step["sleep"])',
+  '  else:',
+  '    read_until(None, step.get("wait", 0.25))',
+  'if sig_name:',
+  '  proc.send_signal(getattr(signal, sig_name))',
+  'deadline = time.time() + 5.0',
+  'while time.time() < deadline:',
+  '  r, _, _ = select.select([master], [], [], 0.05)',
+  '  if r:',
+  '    try:',
+  '      data = os.read(master, 65536)',
+  '      if not data:',
+  '        break',
+  '      chunks.append(data)',
+  '      continue',
+  '    except OSError:',
+  '      break',
+  '  if proc.poll() is not None:',
+  '    break',
+  'if proc.poll() is None:',
+  '  proc.kill()',
+  'status = proc.wait()',
+  'after_flags = termios.tcgetattr(master)[3] & mask',
+  'os.close(master)',
+  'print(json.dumps({',
+  '  "status": status,',
+  '  "output": b"".join(chunks).decode("utf-8", "replace"),',
+  '  "ttyRestored": (before_flags == after_flags)',
+  '}))'
+].join('\n');
+
+/**
+ * Checks whether Python 3's `pty` module can spawn a pseudo-terminal.
+ *
+ * @returns {?string} Reason PTY tests cannot run, or `null` if available.
+ */
+function ptySkipReason() {
+  const probe = childProcess.spawnSync(
+    'python3',
+    ['-c', 'import os, pty; m, s = pty.openpty(); os.close(m); os.close(s)'],
+    { encoding: 'utf-8', timeout: 10_000 });
+
+  if (probe.error) {
+    return `python3 could not be run (${probe.error.message})`;
+  } else if (probe.status !== 0) {
+    return `python3 pty probe failed (status ${probe.status})`;
+  }
+
+  return null;
+}
+
+/**
+ * Runs a command in a real PTY with timed keystroke steps.
+ *
+ * @param {Array<string>} cmd Command and arguments.
+ * @param {Array<{ send: string, wait?: number, until?: string, sleep?: number,
+ *   repeat?: number, interval?: number }>} steps Keystroke steps.
+ * @param {{ signal?: string }} [opts] Optional signal to deliver after steps.
+ * @returns {{ status: number, output: string, ttyRestored: boolean }} Outcome.
+ */
+function runCmdPty(cmd, steps, opts = {}) {
+  const spec = JSON.stringify({ cmd, steps, signal: opts.signal ?? null });
+  const res  = childProcess.spawnSync('python3', ['-c', PTY_DRIVER, spec], {
+    encoding: 'utf-8',
+    timeout:  30_000
+  });
+
+  if (res.status !== 0) {
+    throw new Error(`PTY driver failed (${res.status}): ${res.stderr}`);
+  }
+
+  return JSON.parse(res.stdout);
+}
+
+/**
+ * Runs `flan` in a real PTY with timed keystroke steps.
+ *
+ * @param {Array<string>} args CLI arguments for `flan`.
+ * @param {Array<{ send: string, wait?: number, until?: string, sleep?: number,
+ *   repeat?: number, interval?: number }>} steps Keystroke steps.
+ * @param {{ signal?: string }} [opts] Optional signal to deliver after steps.
+ * @returns {{ status: number, output: string, ttyRestored: boolean }} Outcome.
+ */
+function runFlanPty(args, steps, opts = {}) {
+  return runCmdPty([process.execPath, FLAN, ...args], steps, opts);
+}
+
+/**
+ * Runs `NodeRepl.run()` over synthetic TTY `PassThrough` streams, recording
+ * every evaluated entry and all terminal output.
+ *
+ * @param {Array<string>} inputs Raw terminal chunks to write in sequence.
+ * @param {{ onEval?: (entry: string) => { exitStatus: ?number,
+ *   wrotePartialLine: boolean } }} [opts] Optional custom evaluator.
+ * @returns {Promise<{ status: number, entries: Array<string>,
+ *   output: string }>} The session outcome.
+ */
+async function driveRepl(inputs, opts = {}) {
+  const input  = /** @type {*} */ (new PassThrough());
+  const output = /** @type {*} */ (new PassThrough());
+  let   out    = '';
+
+  input.isTTY      = true;
+  input.setRawMode = () => { /* Synthetic TTY. */ };
+  output.isTTY     = true;
+  output.columns   = 80;
+  output.on('data', (chunk) => { out += chunk.toString('utf-8'); });
+
+  /** @type {Array<string>} */
+  const entries = [];
+  let   warmed  = false;
+  let   closed  = false;
+
+  const session = {
+    warmStyles: () => { warmed = true; },
+    evaluate:   (entry) => {
+      entries.push(entry);
+
+      if (opts.onEval) {
+        return opts.onEval(entry);
+      }
+
+      return { exitStatus: null, wrotePartialLine: false };
+    },
+    close: () => { closed = true; }
+  };
+
+  const done = NodeRepl.run(session, {
+    version: '0.2.0',
+    input,
+    output
+  });
+
+  for (const chunk of inputs) {
+    input.write(chunk);
+  }
+
+  input.end();
+
+  const status = await done;
+
+  expect(warmed).toBe(true);
+  expect(closed).toBe(true);
+  return { status, entries, output: out };
+}
+
+describe('NodeRepl (in-process)', () => {
+  test('submits single-line entries and multi-line entries via Opt-Enter', async () => {
+    const result = await driveRepl([
+      '1 + 2\r',
+      'const x = 1\x1b\rx + 2\r',
+      'a\x1b[13;3ub\x1b[27;3;13~c\r',
+      '\x04'
+    ]);
+
+    expect(result.status).toBe(0);
+    expect(result.entries).toEqual([
+      '1 + 2',
+      'const x = 1\nx + 2',
+      'a\nb\nc'
+    ]);
+  });
+
+  test('keeps a bracketed multi-line paste as one editable entry until Enter', async () => {
+    const result = await driveRepl([
+      '\x1b[200~const a = 1\nconst b = 2\n=> a + b\x1b[201~\r',
+      '\x04'
+    ]);
+
+    expect(result.status).toBe(0);
+    expect(result.entries).toEqual(['const a = 1\nconst b = 2\n=> a + b']);
+  });
+
+  test('passes `.name`, `.5`, and multi-line `/exit` entries straight to Flan, and prints `/exit` on Ctrl-C', async () => {
+    const result = await driveRepl([
+      '.foo\r',
+      '.exit\r',
+      '.5\r',
+      '([1, 2, 3]\x1b\r.length)\r',
+      '(intrinsics\x1b\r.exit\x1b\r)\r',
+      '1 + 2\x1b\r/exit\r',
+      '\x1b[200~1 + 2\n/exit\x1b[201~\r',
+      '\x03',
+      '\x03'
+    ]);
+
+    expect(result.status).toBe(0);
+    expect(result.entries).toEqual([
+      '.foo',
+      '.exit',
+      '.5',
+      '([1, 2, 3]\n.length)',
+      '(intrinsics\n.exit\n)',
+      '1 + 2\n/exit',
+      '1 + 2\n/exit'
+    ]);
+    expect(result.output).not.toContain('Invalid REPL keyword');
+    expect(result.output).toContain(
+      '(To exit, press Ctrl+C again or Ctrl+D or type /exit)');
+    expect(result.output).not.toContain('type .exit');
+  });
+
+  test('propagates `exitStatus` from `session.evaluate()`', async () => {
+    const result = await driveRepl(['exit\r'], {
+      onEval: () => ({ exitStatus: 42, wrotePartialLine: false })
+    });
+
+    expect(result.status).toBe(42);
+    expect(result.entries).toEqual(['exit']);
+  });
+});
+
+describe('NodeRepl (real PTY end-to-end)', () => {
+  const reason = ptySkipReason();
+
+  if (reason !== null) {
+    test(`is skipped: ${reason}`, () => {
+      expect(reason).not.toBeNull();
+    });
+    return;
+  }
+
+  test('evaluates entries, supports Opt-Enter, multi-line history edit, and Ctrl-D', () => {
+    const res = runFlanPty(['--tty=none'], [
+      { send: 'x = 10\r' },
+      { send: 'const y = x + 5\x1b\ry * 2\r' },
+      { send: '[\x1b\r  1,\x1b\r  2\x1b\r]\r' },
+      // Up recalls the 4-line entry (cursor on line 4); Up moves to line 3
+      // (`  2`); Right twice puts cursor after `2`; typing `0` makes `  20`.
+      { send: '\x1b[A\x1b[A\x1b[C\x1b[C0\r' },
+      { send: '_\r' },
+      { send: '\x04' }
+    ]);
+
+    expect(res.status).toBe(0);
+    expect(res.ttyRestored).toBe(true);
+    expect(res.output).toContain('30\r\n');
+    expect(res.output).toContain('[\r\n  1,\r\n  2\r\n]');
+    expect(res.output).toContain('[\r\n  1,\r\n  20\r\n]');
+  });
+
+  test('handles slash commands, dot lines, multi-line `/exit`, history, and Ctrl-C hint', () => {
+    const res = runFlanPty(['--tty=none'], [
+      { send: '([1, 2, 3]\x1b\r.length)\r' },
+      { send: '([1, 2, 3]\x1b\r  .length)\r' },
+      { send: '(intrinsics\x1b\r.exit\x1b\r).class.name\r' },
+      { send: '.exit\r' },
+      { send: '.foo\r' },
+      { send: '.5\r' },
+      { send: '  /help  \r' },
+      // Up recalls `  /help  ` from history and runs it again.
+      { send: '\x1b[A\r' },
+      { send: '/foo\r' },
+      { send: '/exit/\r' },
+      { send: '/exit/g\r' },
+      { send: '/ exit\r' },
+      { send: '1\x1b\r/exit\r' },
+      { send: '\x1b[200~1\n/exit\x1b[201~\r' },
+      // Single Ctrl-C on empty prompt shows `/exit` hint without exiting.
+      { send: '\x03' },
+      { send: '  /exit  \r' }
+    ]);
+
+    expect(res.status).toBe(0);
+    expect(res.ttyRestored).toBe(true);
+    expect(res.output).toContain('3\r\n');
+    expect(res.output).toContain('@Breaker\r\n');
+    expect(res.output).toContain('/exit   Exit the session');
+    expect(res.output).toContain('Unknown command: `/foo`. Try `/help`.');
+    expect(res.output).toContain(
+      '(To exit, press Ctrl+C again or Ctrl+D or type /exit)');
+    expect(res.output).not.toContain('Invalid REPL keyword');
+    expect(res.output).not.toContain('type .exit');
+  });
+
+  test('handles non-BMP characters typed, edited, and pasted, and very long lines', () => {
+    const longStr = 'a'.repeat(2500);
+    const res     = runFlanPty(['--tty=none'], [
+      { send: '"🍮a"\x7f\x7fb"\r' },
+      { send: '"a🍮"\x7f\x7fb"\r' },
+      { send: '\x1b[200~"🍮🍮"\x1b[201~\r' },
+      { send: `("${longStr}").length\r`, wait: 0.5 },
+      { send: '\x04' }
+    ]);
+
+    expect(res.status).toBe(0);
+    expect(res.ttyRestored).toBe(true);
+    expect(res.output).toContain('"🍮b"');
+    expect(res.output).toContain('"ab"');
+    expect(res.output).toContain('"🍮🍮"');
+    expect(res.output).toContain('2500\r\n');
+  });
+
+  test('handles an entry that writes over 200 KiB to stdout', () => {
+    const line100 = 'x'.repeat(100);
+    const res     = runFlanPty(['--tty=none'], [
+      {
+        send: `const s = "${line100}\\n"; let i = 0; `
+          + 'while (i < 2000) { stdout.printStr(s); i += 1 }; "DONE"\r',
+        wait: 2.0
+      },
+      { send: '40 + 2\r' },
+      { send: '\x04' }
+    ]);
+
+    expect(res.status).toBe(0);
+    expect(res.ttyRestored).toBe(true);
+    // Subtract 1 for the echoed input line itself.
+    expect(res.output.split(line100).length - 2).toBe(2000);
+    expect(res.output).toContain('"DONE"\r\n');
+    expect(res.output).toContain('42\r\n');
+  });
+
+  test('handles Ctrl-C at prompt, in a loop with open files, and while waiting on a child vat', () => {
+    const tmpDir  = fs.mkdtempSync(path.join(os.tmpdir(), 'flan-repl-'));
+    const outPath = path.join(tmpDir, 'out.txt');
+
+    try {
+      const res = runFlanPty(['--tty=none'], [
+        { send: '\x1b[200~const a = 7\na * 6\x1b[201~\r' },
+        { send: `const f = fileSystem.openWrite("${outPath}"); f.printStr("before\\n")\r` },
+        { send: 'while (true) {}\r', wait: 0.25 },
+        { send: '\x03', wait: 0.35 },
+        { send: 'f.printStr("after\\n"); a + 1\r' },
+        {
+          send: 'const v = vats.make(dataFormats.flanCode.parse('
+            + '"let n = 0\\nfn main() => fn (k) { '
+            + 'if (k == 0) { while (true) {} }; n += k; return n }"))\r',
+          wait: 0.4
+        },
+        { send: 'const fnv = v.init(); fnv(1)\r' },
+        { send: 'fnv(0)\r', wait: 0.25 },
+        { send: '\x03', wait: 0.35 },
+        { send: 'fnv(2)\r' },
+        { send: '\x03' },
+        { send: '\x03' }
+      ]);
+
+      expect(res.status).toBe(0);
+      expect(res.ttyRestored).toBe(true);
+      expect(res.output).toContain('42\r\n');
+      expect(res.output).toContain('Interrupted.\r\n');
+      expect(res.output).toContain('8\r\n');
+      expect(res.output).toContain('3\r\n');
+      expect(fs.readFileSync(outPath, 'utf-8')).toBe('before\nafter\n');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  test('reads synchronously from `stdin` across entries and exits with `intrinsics.exit.break()` status', () => {
+    const readLine = 'dataFormats.string.reader('
+      + 'new base.RewindableInputStream(stdin)).read()\r';
+    const res = runFlanPty(['--tty=none'], [
+      { send: readLine, wait: 0.25 },
+      { send: 'from terminal\r', wait: 0.25 },
+      { send: readLine, wait: 0.25 },
+      { send: 'second line\r', wait: 0.25 },
+      { send: 'intrinsics.exit.break(5)\r', wait: 0.25 }
+    ]);
+
+    expect(res.status).toBe(5);
+    expect(res.ttyRestored).toBe(true);
+    expect(res.output).toContain('"from terminal"\r\n');
+    expect(res.output).toContain('"second line"\r\n');
+  });
+
+  test('applies `--tty` colors in interactive output', () => {
+    const res = runFlanPty(['--tty={ color: @ansi16, colorMode: @light }'], [
+      { send: '123\r' },
+      { send: '\x04' }
+    ]);
+
+    expect(res.status).toBe(0);
+    expect(res.ttyRestored).toBe(true);
+    expect(res.output).toContain('\x1b[34m123\x1b[0m');
+  });
+
+  test('interrupts huge result printing without killing the session and survives a second Ctrl-C', () => {
+    const printRes = runFlanPty(['--tty=none'], [
+      {
+        send: 'let a = [0, 1, 2, 3]; let k = 0; '
+          + 'while (k < 16) { a = [...a, ...a]; k += 1 }\r',
+        wait: 2.0
+      },
+      { send: 'const kept = a.length; a\r', until: '[\r\n  0,', wait: 5.0 },
+      { send: '', sleep: 0.25 },
+      { send: '\x03', wait: 0.6 },
+      { send: '[kept, _.length]\r', wait: 0.3 },
+      { send: '\x04' }
+    ]);
+
+    expect(printRes.status).toBe(0);
+    expect(printRes.ttyRestored).toBe(true);
+    expect(printRes.output).toContain('Interrupted while printing.');
+    expect(printRes.output).toContain('[\r\n  262144,\r\n  262144\r\n]');
+
+    const followUpRes = runFlanPty(['--tty=none'], [
+      { send: 'const alive = 42\r', wait: 0.25 },
+      { send: 'while (true) {}\r', wait: 0.25 },
+      { send: '\x03', repeat: 2, interval: 0.05, wait: 0.5 },
+      { send: 'alive\r', wait: 0.3 },
+      { send: '\x04' }
+    ]);
+
+    expect(followUpRes.status).toBe(0);
+    expect(followUpRes.ttyRestored).toBe(true);
+    expect(followUpRes.output).toContain('42\r\n');
+  });
+
+  test('restores terminal modes and raw mode on `SIGTERM` and uncaught crashes', () => {
+    const termRes = runFlanPty(['--tty=none'], [], { signal: 'SIGTERM' });
+
+    expect(termRes.status).toBe(-15);
+    expect(termRes.ttyRestored).toBe(true);
+    expect(termRes.output).toContain('\x1b[?2004l\x1b[>4;0m');
+
+    const crashScript = [
+      `const { NodeRepl } = await import(${JSON.stringify(NODE_REPL_MODULE)});`,
+      'setTimeout(() => { throw new Error("boom"); }, 150);',
+      'await NodeRepl.run({',
+      '  warmStyles: () => {},',
+      '  evaluate: () => ({ exitStatus: null, wrotePartialLine: false }),',
+      '  close: () => {}',
+      '});'
+    ].join('\n');
+    const crashRes = runCmdPty(
+      [process.execPath, '--input-type=module', '-e', crashScript], []);
+
+    expect(crashRes.status).toBe(1);
+    expect(crashRes.ttyRestored).toBe(true);
+    expect(crashRes.output).toContain('Error: boom');
+    expect(crashRes.output).toContain('\x1b[?2004l\x1b[>4;0m');
+  });
+});

@@ -362,7 +362,9 @@ program:1:7: Cannot declare `String` twice.
 ## The command-line prelude
 
 A program given on a command line, <code>fvi '<i>program</i>'</code> or
-<code>flan --eval '<i>program</i>'</code>, has the **command-line prelude** too,
+<code>flan --eval '<i>program</i>'</code>, or entered in an
+[interactive `flan` session](../flan-cmd/README.md#interactive-session), has
+the **command-line prelude** too,
 after the universal prelude's: imports it has without writing them, so that a
 one-liner stays short. They are the namespace imports `base`, `dataFormats`,
 `errors`, `implementation`, and `tty`, of `core:base`, `core:dataFormats`,
