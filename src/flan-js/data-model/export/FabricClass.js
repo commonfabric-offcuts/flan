@@ -33,9 +33,11 @@ import { IotaFactory } from '#x/IotaFactory';
  * metaclass of `C` is named `metaclass C`, and its superclass is the metaclass
  * of `C`'s superclass, or `Class` for the root's. A metaclass is itself a
  * class, of the class `Class`, and has no metaclass. A built-in class's
- * metaclass is made when first asked for, with a shared negative `iota` from
- * {@link IotaFactory.makeShared}; a user-defined class's, with the class,
- * with an `iota` from the vat which made the class.
+ * metaclass reserves its shared negative `iota` from
+ * {@link IotaFactory.makeShared} when the class is constructed (so no program
+ * action can advance the shared counter), while the metaclass object itself is
+ * made lazily when first asked for; a user-defined class's is made with the
+ * class, with an `iota` from the vat which made the class.
  */
 export class FabricClass extends FabricObject {
   /** @type {string} The class's name. */
@@ -49,6 +51,13 @@ export class FabricClass extends FabricObject {
    * built-in class's), or for a metaclass, which has none.
    */
   #metaclass = null;
+
+  /**
+   * @type {?FabricIota} The shared `iota` reserved for a built-in class's
+   * lazy metaclass when the class was made, or `null` once the metaclass is
+   * made (or for a metaclass or user-defined class).
+   */
+  #metaclassIota = null;
 
   /**
    * @type {?FabricClass} For a metaclass, its one instance, the class whose
@@ -123,11 +132,15 @@ export class FabricClass extends FabricObject {
     if (this.#metaclass === null) {
       if (this.#instance !== null) {
         throw FlanInternalError.unexpectedState('a metaclass has no metaclass');
+      } else if (this.#metaclassIota === null) {
+        throw FlanInternalError.unexpectedState(
+          `no metaclass \`iota\` for class \`${this.#className}\``);
       }
 
-      this.#metaclass = FabricClass.#metaclassFor(this,
-        IotaFactory.makeShared(
-          FabricClass.metaclassNameOf(this.#className)));
+      const iota = this.#metaclassIota;
+
+      this.#metaclassIota = null;
+      this.#metaclass     = FabricClass.#metaclassFor(this, iota);
     }
 
     return this.#metaclass;
@@ -290,25 +303,22 @@ export class FabricClass extends FabricObject {
   static #NO_KEYWORDS = new Map();
 
   /** @type {FabricClass} The root class, `Any`. */
-  static ANY = new FabricClass(IotaFactory.makeShared('Any'), 'Any', null);
+  static ANY = FabricClass.#makeBuiltIn('Any', null);
 
   /**
    * @type {FabricClass} The abstract class of the values without identity,
    * `Value`, whose classes are the data types'.
    */
-  static VALUE = new FabricClass(
-    IotaFactory.makeShared('Value'), 'Value', FabricClass.ANY);
+  static VALUE = FabricClass.#makeBuiltIn('Value', FabricClass.ANY);
 
   /**
    * @type {FabricClass} The abstract class of the objects (the
    * identity-bearing values which have an `iota` of their own), `Object`.
    */
-  static OBJECT = new FabricClass(
-    IotaFactory.makeShared('Object'), 'Object', FabricClass.ANY);
+  static OBJECT = FabricClass.#makeBuiltIn('Object', FabricClass.ANY);
 
   /** @type {FabricClass} The class of classes, `Class`. */
-  static CLASS = new FabricClass(
-    IotaFactory.makeShared('Class'), 'Class', FabricClass.OBJECT);
+  static CLASS = FabricClass.#makeBuiltIn('Class', FabricClass.OBJECT);
 
   /**
    * @type {ReadonlyArray<[string, string]>} The classes of the values which
@@ -426,8 +436,7 @@ export class FabricClass extends FabricObject {
       throw FlanArgError.mustBe('className', 'string');
     }
 
-    return new FabricClass(
-      IotaFactory.makeShared(className), className, FabricClass.OBJECT);
+    return FabricClass.#makeBuiltIn(className, FabricClass.OBJECT);
   }
 
   /**
@@ -439,6 +448,25 @@ export class FabricClass extends FabricObject {
    */
   static metaclassNameOf(className) {
     return `metaclass ${className}`;
+  }
+
+  /**
+   * Makes a built-in class and reserves its metaclass's shared `iota` up
+   * front, so that all built-in class and metaclass numbers are settled at
+   * module load while the metaclass object itself is still created lazily.
+   *
+   * @param {string} className The class's name.
+   * @param {?FabricClass} superclass The superclass, or `null` for the root.
+   * @returns {FabricClass} The class.
+   */
+  static #makeBuiltIn(className, superclass) {
+    const cls = new FabricClass(
+      IotaFactory.makeShared(className), className, superclass);
+
+    cls.#metaclassIota = IotaFactory.makeShared(
+      FabricClass.metaclassNameOf(className));
+
+    return cls;
   }
 
   /**
@@ -464,8 +492,7 @@ export class FabricClass extends FabricObject {
     for (const [typeName, className] of FabricClass.#TYPE_CLASSES) {
       const superclass =
         (typeName === 'iota') ? FabricClass.ANY : FabricClass.VALUE;
-      const cls = new FabricClass(
-        IotaFactory.makeShared(className), className, superclass);
+      const cls = FabricClass.#makeBuiltIn(className, superclass);
 
       FabricClass.#typeClassesByName.set(className, cls);
       this._prot_registerTypeClass(typeName, cls);

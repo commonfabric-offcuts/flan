@@ -87,3 +87,32 @@ $ flan --eval "$(cat granted.flan)"
   @Forwarder
 ]
 --
+
+#
+# A built-in metaclass's `iota` is settled before any program runs, so one
+# vat touching built-in metaclasses in an order chosen by a secret cannot
+# affect the order a second, ungranted vat sees.
+#
+
+metaclassOrder.flan:
+import { flanCode, fval1 } from core:dataFormats
+
+const sender = flanCode.parse("""
+  fn main(secret :: Boolean) :: Boolean {
+    if (secret) { Blob.class; Quant.class } else { Quant.class; Blob.class }
+    return true
+  }
+  """)
+const receiver = flanCode.parse("""
+  fn main(unused g :: Record) :: Boolean {
+    return Blob.class.iota :<: Quant.class.iota
+  }
+  """)
+vats.make(sender).init(args[0] == "yes")
+fval1.write(stdout, vats.make(receiver).init({}))
+--
+
+$ cmp <(flan metaclassOrder.flan yes) <(flan metaclassOrder.flan no) \
+    && flan metaclassOrder.flan yes | fvi --write-format=compact 'it instanceof Boolean'
+true
+--

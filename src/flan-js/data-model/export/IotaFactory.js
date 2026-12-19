@@ -59,6 +59,11 @@ export class IotaFactory {
    * Negative numbers never collide with any vat's `0+` sequence and identify
    * shared singletons when crossing between vats.
    *
+   * Every call must happen at module load (or during host setup, such as
+   * deriving a host intrinsics set), never in response to a running program:
+   * vats in one process share this counter, so advancing it at runtime would
+   * let one vat observe what another did and break vat isolation.
+   *
    * @param {string} name The singleton's name.
    * @returns {FabricIota} The `iota`.
    * @throws {FlanArgError} Thrown if `name` is not a string.

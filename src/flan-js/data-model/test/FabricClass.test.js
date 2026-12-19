@@ -1,7 +1,7 @@
 import {
   BaseFabricValue, FabricArray, FabricBoolean, FabricClass, FabricFunction,
   FabricInt, FabricIota, FabricNull, FabricObject, FabricPickle,
-  FabricRecord, FabricString, FabricSymbol
+  FabricRecord, FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
 import { FlanArgError, FlanInternalError } from '@this/error';
 
@@ -188,6 +188,18 @@ describe('FabricClass', () => {
     expect(one.metaclass.iota.sequence).toBeLessThan(0n);
     expect(one.metaclass.iota.sequence).not.toBe(one.iota.sequence);
     expect(one.metaclass.superclass).toBe(FabricClass.OBJECT.metaclass);
+  });
+
+  test('using a built-in class\'s metaclass takes no new shared `iota`', () => {
+    const cls    = FabricClass.define('LazyMetaCheck');
+    const before = IotaFactory.makeShared('beforeMeta');
+    const meta   = cls.metaclass;
+    const after  = IotaFactory.makeShared('afterMeta');
+
+    expect(meta.classNameString).toBe('metaclass LazyMetaCheck');
+    expect(meta.iota.sequence).toBeLessThan(0n);
+    expect(meta.iota.sequence).not.toBe(cls.iota.sequence);
+    expect(after.sequence).toBe(before.sequence - 1n);
   });
 
   test.each([1, null, undefined])('`define(%p)` is an argument error', (className) => {
