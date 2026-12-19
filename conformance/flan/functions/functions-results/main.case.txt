@@ -128,7 +128,7 @@ $ fvi --no-read --write-format=compact 'const each = fn (f) => f(); block out { 
 @passed
 --
 
-$ flan --eval 'import { debug, fval1 } from core:dataFormats; while (true) { const v = fval1.read(stdin) ?? (break); block round { const skip = fn () { break round }; if (v == 2) { skip() }; debug.write(stdout, v) } }' < nums.fval
+$ flan --eval 'import { RewindableInputStream } from core:base; import { debug, fval1 } from core:dataFormats; const r = fval1.reader(new RewindableInputStream(stdin)); while (true) { const v = r.read() ?? (break); block round { const skip = fn () { break round }; if (v == 2) { skip() }; debug.write(stdout, v) } }' < nums.fval
 1
 3
 --

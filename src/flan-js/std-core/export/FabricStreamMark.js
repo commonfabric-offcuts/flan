@@ -56,6 +56,22 @@ export class FabricStreamMark extends FabricObject {
   //
 
   /**
+   * Releases this mark, freeing any recorded bytes no longer needed.
+   * Idempotent.
+   */
+  release() {
+    this.#rewindState.release(this.#mark);
+  }
+
+  /**
+   * Rewinds the stream to where this mark was placed, keeping this mark live
+   * and invalidating marks strictly past its position.
+   */
+  rewind() {
+    this.#rewindState.rewind(this.#mark, this.#path);
+  }
+
+  /**
    * Applies the model method `get isLive`: whether this mark has not been
    * released or invalidated and its stream is still open.
    *
@@ -72,7 +88,7 @@ export class FabricStreamMark extends FabricObject {
    * @returns {null} `void`.
    */
   _model_release() {
-    this.#rewindState.release(this.#mark);
+    this.release();
     return null;
   }
 
@@ -84,7 +100,7 @@ export class FabricStreamMark extends FabricObject {
    * @returns {null} `void`.
    */
   _model_rewind() {
-    this.#rewindState.rewind(this.#mark, this.#path);
+    this.rewind();
     return null;
   }
 

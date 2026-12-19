@@ -22,7 +22,7 @@ Any
 │             Pickle, Quant, Record, String, Symbol, Undefined
 ├── Iota
 └── Object    Breaker, Class, Debugger, DebuggerFormat, Error,
-              FileSystem, Forwarder, Function, Guard,
+              FileSystem, FormatReader, Forwarder, Function, Guard,
               InputStream (RewindableInputStream), Intrinsics,
               OutputStream, StreamMark, Terminal, Vat, Vats
 ```
@@ -91,6 +91,9 @@ The classes under `Object`:
   objects' state.
 * `DebuggerFormat` -- [`debugger.format`](./debugger.md#methods), the data
   format which writes showing objects' state.
+* `FormatReader` -- A [format reader](./data-formats.md#formatreader) returned
+  by `format.reader(...)` to read a series of values or strings from a
+  `RewindableInputStream`.
 
 Each class is reached by name in [`core:base`](./imports.md#core), one of
 the system's namespaces for general use. A program names some of them with

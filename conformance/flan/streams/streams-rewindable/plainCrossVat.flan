@@ -5,10 +5,11 @@ const childCode = flanCode.parse("""
   import { fval1 } from core:dataFormats
 
   const r  = new RewindableInputStream(s)
+  const f  = fval1.reader(r)
   const m  = r.mark()
-  const v1 = fval1.read(r)
+  const v1 = f.read()
   m.rewind()
-  const v2 = fval1.read(r)
+  const v2 = f.read()
   => [v1, v2, m.isLive, r.location]
 """, form: @program)
 

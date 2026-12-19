@@ -1,14 +1,16 @@
 import { FabricString } from '@this/data-model';
 
 import { ReadOptions } from '#p/ReadOptions';
+import { StreamReaders } from '#p/StreamReaders';
 import { FabricDataFormat } from '#x/FabricDataFormat';
+import { FabricFormatReader } from '#x/FabricFormatReader';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /**
- * The format `string`, as a data format: text, read as `string` values, a
- * string at a time as the option `split` says, or with `toEnd` all the text
- * left as one.
+ * The format `string`, as a data format: text, read as `string` values, via
+ * `.reader(stream, split: ?split)` a string at a time, or `.readToEnd(stream)`
+ * for all the text left as one string.
  */
 export class StringDataFormat extends FabricDataFormat {
   /**
@@ -39,29 +41,44 @@ export class StringDataFormat extends FabricDataFormat {
   }
 
   /**
-   * Applies the model method `read`: reads the next string from an input
-   * stream, split as the keyword argument `split` says, or with `toEnd:
-   * true`, all the text left.
+   * Applies the model method `reader`: makes a {@link FabricFormatReader}
+   * that reads strings split from a rewindable stream (or forwarder) as the
+   * keyword argument `split` says (`@newlineSeparated` by default).
    *
-   * @param {BaseFabricValue} stream The stream, an `InputStream`.
+   * @param {BaseFabricValue} stream The stream, a `RewindableInputStream` or
+   *   `Forwarder`.
    * @param {?ReadonlyMap<string, BaseFabricValue>} [keywords] The keyword
    *   arguments (see `_prot_keywordArgs()`), or `null` for none.
-   * @returns {?FabricString} The string, or `null` (`void`) if the input has
-   *   none left (never, with `toEnd`).
+   * @returns {FabricFormatReader} The reader object.
    */
-  _model_read(stream, keywords = null) {
-    const input = FabricDataFormat.inputStreamArg('read', 1, stream);
+  _model_reader(stream, keywords = null) {
     const read  = ReadOptions.fromOptions(
       FabricDataFormat.keywordsRecord(keywords), this.formatName, 'keyword');
+    const input = FabricDataFormat.rewindableStreamArg('reader', 1, stream);
+    const iota  = FabricDataFormat.currentIotaFactory().makeIota();
 
-    return this._prot_inFormat(() => (read.toEnd
-      ? new FabricString(input.readRestText())
-      : input.readSplit(read.newline, read.terminated)));
+    return FabricFormatReader.forString(
+      iota, input, read.newline, read.terminated);
+  }
+
+  /**
+   * Applies the model method `readToEnd`: reads the whole rest of an input
+   * stream (or forwarder) as one UTF-8 `string` (empty if already at EOF).
+   *
+   * @param {BaseFabricValue} stream The stream, an `InputStream` or
+   *   `Forwarder`.
+   * @returns {FabricString} The string.
+   */
+  _model_readToEnd(stream) {
+    const input = FabricDataFormat.inputStreamArg('readToEnd', 1, stream);
+
+    return this._prot_inFormat(
+      () => new FabricString(StreamReaders.readRestText(input)));
   }
 
   static {
     this._prot_keywordArgs('parse', ['path']);
-    this._prot_keywordArgs('read', ['split', 'toEnd']);
+    this._prot_keywordArgs('reader', ['split']);
     Object.freeze(this);
   }
 }

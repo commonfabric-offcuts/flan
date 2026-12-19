@@ -83,7 +83,7 @@ $ fvi --no-read --write-format=compact \
 
 $ fvi --write-format=compact '[it, intrinsics.iota().sequence]; intrinsics.iota().sequence' < series.fval \
   | fvi --no-read --write-format=compact \
-  'const done = intrinsics.iota(); let vs = []; while (true) { const v = dataFormats.fval1.read(stdin) ?? done; if (v :==: done) { break }; vs = [...vs, v] }; [vs.length, vs[0][0], vs[2][0], vs[4][0], vs[1] - vs[0][1], vs[2][1] - vs[1], vs[3] - vs[2][1], vs[4][1] - vs[3], vs[5] - vs[4][1]]'
+  'const r = dataFormats.fval1.reader(new base.RewindableInputStream(stdin)); const done = intrinsics.iota(); let vs = []; while (true) { const v = r.read() ?? done; if (v :==: done) { break }; vs = [...vs, v] }; [vs.length, vs[0][0], vs[2][0], vs[4][0], vs[1] - vs[0][1], vs[2][1] - vs[1], vs[3] - vs[2][1], vs[4][1] - vs[3], vs[5] - vs[4][1]]'
 [6,"a","b","c",1,1,1,1,1]
 --
 

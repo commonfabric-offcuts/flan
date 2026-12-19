@@ -1,5 +1,6 @@
+import { RewindableInputStream } from core:base
 import { string } from core:dataFormats
 
 stdout.printStr("Name? ")
-const name = string.read(stdin)
+const name = string.reader(new RewindableInputStream(stdin)).read()
 stdout.printStr(`Hi, ${name}.\n`)

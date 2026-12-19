@@ -41,22 +41,24 @@ describe('FabricDataFormats', () => {
   });
 
   test.each`
-    name        | read     | write
-    ${'debug'}    | ${false} | ${true}
-    ${'flanCode'} | ${true}  | ${false}
-    ${'fval1'}  | ${true}  | ${true}
-    ${'fvj1'}   | ${true}  | ${true}
-    ${'json'}   | ${true}  | ${true}
-    ${'jsonc'}  | ${true}  | ${true}
-    ${'string'} | ${true}  | ${false}
-  `('`$name` has `read` iff it reads, and `write` iff it writes', ({ name, read, write }) => {
+    name          | readToEnd | reader    | write
+    ${'debug'}    | ${false}  | ${false}  | ${true}
+    ${'flanCode'} | ${true}   | ${false}  | ${false}
+    ${'fval1'}    | ${true}   | ${true}   | ${true}
+    ${'fvj1'}     | ${true}   | ${true}   | ${true}
+    ${'json'}     | ${true}   | ${true}   | ${true}
+    ${'jsonc'}    | ${true}   | ${true}   | ${true}
+    ${'string'}   | ${true}   | ${true}   | ${false}
+  `('`$name` has `readToEnd`, `reader`, `parse`, and `write` as specified', ({ name, readToEnd, reader, write }) => {
     const format = getter(name);
 
-    expect(typeof format._model_read === 'function').toBe(read);
-    expect(typeof format._model_parse === 'function').toBe(read);
+    expect(typeof format._model_read).toBe('undefined');
+    expect(typeof format._model_readToEnd === 'function').toBe(readToEnd);
+    expect(typeof format._model_reader === 'function').toBe(reader);
+    expect(typeof format._model_parse === 'function').toBe(readToEnd);
     expect(typeof format._model_write === 'function').toBe(write);
     expect(format.parser === null)
-      .toBe(!read || ['flanCode', 'string'].includes(name));
+      .toBe(!readToEnd || ['flanCode', 'string'].includes(name));
   });
 
   describe('`parse`', () => {

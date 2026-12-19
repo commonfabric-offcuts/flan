@@ -40,7 +40,7 @@ $ flan --eval 'fileSystem.openRead("notes.txt").readAll().length'
 8
 --
 
-$ flan --eval 'import { fval1 } from core:dataFormats; const s = fileSystem.openRead("values.fval"); => [fval1.read(s), fval1.read(s), fval1.read(s) ?? @end]'
+$ flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const r = fval1.reader(new RewindableInputStream(fileSystem.openRead("values.fval"))); => [r.read(), r.read(), r.read() ?? @end]'
 [
   [
     1,
