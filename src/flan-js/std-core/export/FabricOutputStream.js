@@ -2,38 +2,16 @@ import {
   BaseFabricValue, FabricBlob, FabricBoolean, FabricClass, FabricInt,
   FabricObject, FabricRecord
 } from '@this/data-model';
-import { FlanArgError, FlanRuntimeError } from '@this/error';
+import { FlanRuntimeError } from '@this/error';
 import { PrintTextStyle } from '@this/std-print';
 import { Utf8 } from '@this/util';
+
+import { OutputStreamState } from '#p/OutputStreamState';
 
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').FabricString} FabricString */
 /** @typedef {import('@this/std-print').PrintFormat} PrintFormat */
-
-/**
- * @typedef {{ printStr: (text: string, style: ?PrintTextStyle) => void,
- * printValue: (value: BaseFabricValue, format: PrintFormat) => void,
- * writeBytes?: (bytes: Uint8Array) => void, close?: () => void,
- * closed?: boolean, isTerminal?: boolean, columns?: ?number }}
- * PrintSink Where a stream's output goes, which whatever makes the stream
- * supplies: `printStr()` writes text as it is, and `printValue()` writes a
- * value in a format, followed by a newline. A `printStr()` style which is
- * not `null`, and a format's `style` and `width`, are the program's request
- * for styled or laid-out text, which the print sink honors or refuses:
- * `@this/std-print`'s `ValueFormatter.printedStringOf()` and
- * `ValuePrinter` make the text either way, and report what they cannot
- * render by. (A print sink which takes only the text prints it plain.)
- * Optionally, `writeBytes()` writes bytes as they are (a sink without it
- * takes bytes which are UTF-8 as text, through `printStr()`), `close()`
- * closes where the output goes, when the program closes the stream, and
- * `closed` says whether whatever made the sink has closed it, which may
- * become `true` (and then stays so) as the program runs: from then on, the
- * stream is closed, and a write to it is an error (absent meaning never).
- * And optionally, the host's facts about where the output goes: `isTerminal`,
- * whether it is a terminal (absent meaning not), and `columns`, the
- * terminal's width, if it is one and the host knows it (absent or `null`
- * meaning none).
- */
+/** @typedef {import('#p/OutputStreamState').PrintSink} PrintSink */
 
 /**
  * An output stream, per the manual's runtime chapter: an object which is a
@@ -46,13 +24,14 @@ import { Utf8 } from '@this/util';
  * `FabricDataFormat`), whose `write` takes the stream as its argument and
  * writes through the plain method {@link #writeValue}, the internal writing
  * interface, which no program reaches.
+ *
+ * Its print sink and closed state live in a shared {@link OutputStreamState},
+ * so that a stream remade in another vat via {@link #remake} writes through
+ * the same sink and shares closed state with the original.
  */
 export class FabricOutputStream extends FabricObject {
-  /** @type {PrintSink} Where the output goes. */
-  #sink;
-
-  /** @type {boolean} Whether the program has closed the stream. */
-  #closed = false;
+  /** @type {OutputStreamState} The stream's shared mutable state. */
+  #state;
 
   /**
    * Constructs an instance.
@@ -63,12 +42,13 @@ export class FabricOutputStream extends FabricObject {
   constructor(iota, sink) {
     super(iota);
 
-    if ((typeof sink?.printStr !== 'function')
-        || (typeof sink?.printValue !== 'function')) {
-      throw FlanArgError.mustBe('sink', 'PrintSink');
+    if (sink === /** @type {*} */ (FabricOutputStream.#SHARED)) {
+      // Filled in by {@link #remake}.
+      this.#state = /** @type {*} */ (null);
+      return;
     }
 
-    this.#sink = sink;
+    this.#state = new OutputStreamState(sink);
   }
 
   //
@@ -76,21 +56,20 @@ export class FabricOutputStream extends FabricObject {
   //
 
   /**
-   * @returns {PrintSink} Where what the stream prints goes: what a stream
-   * made again in another vat (see the manual's page on `vats`) prints
-   * through too.
-   */
-  get sink() {
-    return this.#sink;
-  }
-
-  /**
    * @returns {boolean} Whether the stream is closed: by the program (or the
    * host, at the end of a program), or by whatever made its sink, which
    * says so through the sink's `closed`.
    */
   get closed() {
-    return this.#closed || (this.#sink.closed === true);
+    return this.#state.closed;
+  }
+
+  /**
+   * @returns {PrintSink} Where what the stream prints goes: shared with every
+   * stream made again from this one in another vat (see {@link #remake}).
+   */
+  get sink() {
+    return this.#state.sink;
   }
 
   /**
@@ -99,10 +78,24 @@ export class FabricOutputStream extends FabricObject {
    * nothing.
    */
   close() {
-    if (!this.closed) {
-      this.#closed = true;
-      this.#sink.close?.();
-    }
+    this.#state.close();
+  }
+
+  /**
+   * Internal: for `VatSides` only. Makes another output stream sharing this
+   * one's underlying {@link OutputStreamState} (its print sink and closed
+   * state), with a new `iota`.
+   *
+   * @param {FabricIota} iota The new stream's `iota`.
+   * @returns {FabricOutputStream} The remade stream.
+   */
+  remake(iota) {
+    const result = new FabricOutputStream(
+      iota, /** @type {*} */ (FabricOutputStream.#SHARED));
+
+    result.#state = this.#state;
+
+    return result;
   }
 
   /**
@@ -118,7 +111,7 @@ export class FabricOutputStream extends FabricObject {
    */
   writeValue(value, format) {
     this.#checkOpen();
-    this.#sink.printValue(value, format);
+    this.#state.sink.printValue(value, format);
   }
 
   /**
@@ -130,10 +123,11 @@ export class FabricOutputStream extends FabricObject {
    * @returns {?FabricInt} The width, or `null` for `void`.
    */
   ['_model_get columns']() {
-    const columns = this.#sink.columns;
+    const sink    = this.#state.sink;
+    const columns = sink.columns;
 
     return ((columns === undefined) || (columns === null)
-        || !(this.#sink.isTerminal === true))
+        || !(sink.isTerminal === true))
       ? null
       : FabricInt.from(columns);
   }
@@ -146,7 +140,7 @@ export class FabricOutputStream extends FabricObject {
    * @returns {FabricBoolean} The answer.
    */
   ['_model_get isTerminal']() {
-    return (this.#sink.isTerminal === true)
+    return (this.#state.sink.isTerminal === true)
       ? FabricBoolean.TRUE
       : FabricBoolean.FALSE;
   }
@@ -194,7 +188,7 @@ export class FabricOutputStream extends FabricObject {
       ? null
       : PrintTextStyle.fromOptions(new FabricRecord([...keywords]), 'keyword');
 
-    this.#sink.printStr(text, style);
+    this.#state.sink.printStr(text, style);
 
     return null;
   }
@@ -222,11 +216,12 @@ export class FabricOutputStream extends FabricObject {
     this.#checkOpen();
 
     const bytes = blob.value;
+    const sink  = this.#state.sink;
 
-    if (typeof this.#sink.writeBytes === 'function') {
-      this.#sink.writeBytes(bytes);
+    if (typeof sink.writeBytes === 'function') {
+      sink.writeBytes(bytes);
     } else {
-      this.#sink.printStr(Utf8.decode(bytes, this.name), null);
+      sink.printStr(Utf8.decode(bytes, this.name), null);
     }
 
     return null;
@@ -252,6 +247,12 @@ export class FabricOutputStream extends FabricObject {
 
   /** @type {FabricClass} The class of these objects, `OutputStream`. */
   static CLASS = FabricClass.define('OutputStream', -9n);
+
+  /**
+   * @type {symbol} Private token passed to the constructor by {@link #remake}
+   * so that a remade stream receives the shared {@link OutputStreamState}.
+   */
+  static #SHARED = Symbol('shared');
 
   /**
    * Indicates whether a string has no unpaired surrogate, and so can be
