@@ -276,8 +276,8 @@ constructed** (in declaration order, before the result guard; or once a
 declaration phase for a static-member-scoped guard on a static method or static
 helper) in the scope around the function rather than among its arguments or a
 function expression's own name, and kept with the function (or class / class
-part). As in every [guard](./declarations.md#guards), _Guard_ must refer to an
-immutable binding (`let` variables are rejected at translation time with
+part). As in every [guard](./guards.md#names-in-a-guard), _Guard_ must refer to
+an immutable binding (`let` variables are rejected at translation time with
 [`MutableGuard`](./errors.md#mutableguard)). On each call, after passed values
 are bound and before the body runs, each guarded argument is checked in
 declaration order against the stored guard's
@@ -309,7 +309,7 @@ constructed** (after its argument guards; or once its run settles, or at the
 end of the static declaration phase for a static-member-scoped guard) in the
 scope around the function rather than among its arguments or a function
 expression's own name (and required to name an
-[immutable binding](./declarations.md#guards), never a `let`), and kept with
+[immutable binding](./guards.md#names-in-a-guard), never a `let`), and kept with
 the function. Each call behaves as if the body (including the `return` breaker
 block, when the body uses `return`) were evaluated to a result and then checked
 once against the stored guard before returning:
@@ -365,7 +365,7 @@ is checked against it before the variable is updated.
 
 The guard name resolves in the same scope as the initializer (so the declared
 name itself is not in scope there) and must refer to an
-[immutable binding](./declarations.md#guards), never a `let`. A failed check
+[immutable binding](./guards.md#names-in-a-guard), never a `let`. A failed check
 throws whatever <code><i>Guard</i>.assertAccepts(<i>v</i>)</code> throws,
 located at the guard for a declaration and at the assignment for a `VarSet`
 (nothing wraps or relabels it). An unguarded `const` or `let` (and assignments
@@ -418,11 +418,11 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
 * A guard on a `const` or `let` instance or static variable stays on its
   [`ClassVar`](./ast/ClassVarAst.md) node as `guard` (a `VarRef`) rather than
   being rewritten away at parse time. Following the general
-  [evaluation order](./declarations.md#guards), each member's guard is
+  [evaluation order](./guards.md#when-a-guard-is-evaluated), each member's guard is
   evaluated where its declaration stands in the initializer phase (in the class
   body's scope, never shadowed by constructor arguments or locals in the AST
   and following the initializer's name rules in text, and required to name an
-  [immutable binding](./declarations.md#guards)): before its initializer if it
+  [immutable binding](./guards.md#names-in-a-guard)): before its initializer if it
   has one (checking right away before storing), at its declaration position
   against the already-bound slot for a constructor argument named like it, or
   (for a `const` member assigned in the constructor body or static block) into

@@ -48,9 +48,8 @@ one expression is wanted.
   statements before it: a variable of that name there refers to whatever
   binding is in scope there, and with none it is an unbound variable.
 * **Guard.** A `const` declaration (including `const ?x`, `unused const`, and
-  `export const` in a module) may carry a [guard](#guards) after its name:
-  <code>:: <i>name</i></code>, naming a [guard](../runtime/class.md#methods)
-  (any class, or any value with an `.assertAccepts()` method). When the
+  `export const` in a module) may carry a [guard](./guards.md) after its name:
+  <code>:: <i>name</i></code>. When the
   declaration runs, the guard is evaluated first, just before the initializer:
   an unbound name or a guard that produces `void` fails right there at the
   guard (even on `const ?x :: G = void` and before the initializer runs).
@@ -145,58 +144,6 @@ $ flan --eval 'let G = Int; const x :: G = 1; => x'
 program:1:25: Cannot use `G` as a guard: it is a `let` variable.
 ```
 
-### Guards
-
-Every name written in a guard (`:: Name` -- on a `const` or `let` declaration,
-a `const` or `let` [class member](./classes.md#instance-variables), a function
-or method [argument](./functions.md#argument-guards), or a function or method
-[result](./functions.md#result-guards)) must refer to an **immutable binding**:
-
-* a `const` (in a block, at the top level, or in a module);
-* an import's name;
-* a function statement's or class statement's name;
-* an argument or a `catch` name;
-* a name the environment binds (`Int`, `String`, ...);
-* inside a class, a `const` instance or static variable, a helper function, or
-  a member class.
-
-It may not refer to a mutable [`let`](#let-declarations-and-assignments)
-variable of any kind (in a block, at the top level, or as a class's instance
-or static variable): that is a preparation-time error, ``Cannot use `<name>`
-as a guard: it is a `let` variable.`` ([`MutableGuard`](./errors.md#mutableguard)),
-reported before any of the program runs. Because a guard's binding can never
-change, when a guard is evaluated never changes its value.
-
-Guards are evaluated in the program's **text order**, and each check is made
-when the value exists:
-
-* On a `const` or `let` declaration, the guard is evaluated once just before
-  the initializer and checked against the initializer's value (and, for `let`,
-  against every later assignment).
-* On a `const` or `let` [class member](./classes.md#instance-variables)
-  (instance or static), the guard is evaluated where the declaration stands in
-  the initialization phase (before the member's initializer, if it has one),
-  and checked when each value exists -- right away for an initializer or a
-  constructor argument named like the member, at the assignment in the
-  constructor body or static block, and (for `let` members) on every later
-  assignment by the class's code.
-* On a standalone function expression's
-  [arguments](./functions.md#argument-guards) and
-  [result](./functions.md#result-guards), the guards are evaluated once when
-  the function is constructed (argument guards in declaration order, then the
-  result guard) and kept with the function; each call checks against those
-  stored guards. On a standalone class expression, its outer argument and
-  result guards (on its constructor, methods, and helper functions) are
-  evaluated when the class is made, before its static initialization runs.
-* In a [run](./functions.md#function-statements) of adjacent function and class
-  statements, all outer and run-scoped argument and result guards (on functions
-  and on classes' constructors, methods, and helper functions) are resolved
-  once the run is settled (in run text order, before any class's static
-  initialization runs). On any class's static methods and static helper
-  functions, guards naming that class's own `static const` variables or static
-  member classes are evaluated once per class part at the end of the static
-  declaration phase, just before the static block.
-
 ## `let` declarations and assignments
 
 A **`let` declaration** declares a **variable**: a name bound to a value
@@ -220,9 +167,8 @@ let ?<i>name</i> :: <i>Guard</i>
   scope, and declaring a name once per sequence or block. What it binds the
   name to is a variable holding the expression's value.
 * **Guard.** A `let` declaration (`let x :: G = e`, `let ?x :: G = e`, or
-  `let ?x :: G`, including `unused`) may carry a [guard](#guards) after its
-  name: <code>:: <i>name</i></code>, naming an immutable binding whose value is
-  a [guard](../runtime/class.md#methods). When the declaration runs, the guard
+  `let ?x :: G`, including `unused`) may carry a [guard](./guards.md) after its
+  name: <code>:: <i>name</i></code>. When the declaration runs, the guard
   is evaluated once, just before the initializer is evaluated (even for
   `let ?x :: G` with no initializer): an unbound name or a guard that produces
   `void` fails right there, at the guard, whereas a guard that evaluates to a

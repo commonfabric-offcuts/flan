@@ -813,7 +813,7 @@ unbound variable:
 
 Four runtime errors are found when a program is prepared, before any of it
 is evaluated: an [import](./imports.md#imports) of what is not there, or a
-[guard](./declarations.md#guards) naming a `let` variable. Each is located at
+[guard](./guards.md#names-in-a-guard) naming a `let` variable. Each is located at
 the import (or at the reference, for a namespace import's binding or a guard
 name), and `fvi` and `flan` report them as they report an unbound variable,
 before reading any input:
@@ -829,7 +829,7 @@ before reading any input:
   reference to a namespace import's binding of a name its source does not
   bind. Located at the first such reference.
 * ``Cannot use `<reference>` as a guard: it is a `let` variable.`` -- A
-  [guard](./declarations.md#guards) whose name refers to a mutable
+  [guard](./guards.md#names-in-a-guard) whose name refers to a mutable
   [`let`](./declarations.md#let-declarations-and-assignments) variable (in a
   block, at the top level, or as a class's instance or static variable).
   _reference_ is as for an unbound variable.
@@ -1645,7 +1645,7 @@ Problem: `core.problem.MutableGuard@1 { reference :: String, span? :: Span }`.
 
 * ``Cannot use `<reference>` as a guard: it is a `let` variable.``
 
-A [guard](./declarations.md#guards) whose name refers to a mutable
+A [guard](./guards.md#names-in-a-guard) whose name refers to a mutable
 [`let`](./declarations.md#let-declarations-and-assignments) variable (in a
 block, at the top level, or as a class's instance or static variable). Found
 when the program is prepared, before any of it is evaluated. Located at the
