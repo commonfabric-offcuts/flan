@@ -1367,6 +1367,20 @@ the errors the manual specifies, to the character, for those who want them.
   longest pinned token during a large value, long lines without line breaks do
   not pay a per-byte column scan, and how much of the input a failed value read
   took is unspecified.
+* **Rewindable input streams.** `RewindableState` (in `@this/std-core`) layers
+  rewinding outside `InputStreamState`, so plain streams carry no mark state,
+  no limit logic, and no extra per-read checks. It owns its own
+  `InputStreamState` over a recording/replaying `ByteSource` that pulls from
+  the wrapped `InputStreamState` via `readSome()` (at most one underlying read,
+  never blocking for a full block on terminals or pipes) and enforces any
+  active `maxBytes` limit directly at that byte source. Recorded bytes are
+  packed into fixed-size 64 KiB blocks so replay finds any offset in O(1)
+  arithmetic and backing memory stays close to the recorded byte count even
+  when input arrives in small pieces. On `rewind()` (or a `mark()` tighter than
+  bytes already buffered), it replaces its inner `InputStreamState` from the
+  mark's `snapshot()` via the constructor's optional `initial` argument,
+  replaying recorded blocks before pulling further; releasing marks drops dead
+  leading blocks in one `splice()`.
 
 The remaining costs in reading are mostly the allocation of a token per
 token and of the values themselves (each value frozen, per the coding

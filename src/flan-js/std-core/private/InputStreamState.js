@@ -69,6 +69,14 @@ import { ByteTally } from '#p/ByteTally';
  */
 
 /**
+ * @typedef {{ position: number, tally: ByteTally, atStringStart: boolean,
+ *   afterReturn: boolean, buffered: ?Uint8Array }} InputStreamSnapshot
+ * A point in an input stream's reading state: its byte position in the input
+ * as a whole, a copy of its line and column tally, its string-split flags,
+ * and (when requested) a copy of the unread bytes in its buffer.
+ */
+
+/**
  * The mutable state of an input stream, held apart from `FabricInputStream`
  * so that every stream remade in another vat for the same underlying stream
  * (see `VatSides`) shares one source, one byte buffer, one byte position, one
@@ -158,13 +166,22 @@ export class InputStreamState {
    * Constructs an instance.
    *
    * @param {ByteSource} source Where the bytes come from.
+   * @param {?InputStreamSnapshot} [initial] Optional starting position, tally,
+   *   and string-split flags, or `null` (the default) to start at byte `0`.
    */
-  constructor(source) {
+  constructor(source, initial = null) {
     if (typeof source?.read !== 'function') {
       throw FlanArgError.mustBe('source', 'ByteSource');
     }
 
     this.#source = source;
+
+    if (initial !== null) {
+      this.#discarded     = initial.position;
+      this.#tally         = initial.tally.copy();
+      this.#atStringStart = initial.atStringStart;
+      this.#afterReturn   = initial.afterReturn;
+    }
   }
 
   //
@@ -363,6 +380,37 @@ export class InputStreamState {
   }
 
   /**
+   * Reads some bytes into a buffer without waiting for more than one
+   * underlying read: takes what is already buffered, or performs at most one
+   * read from the source if the buffer is empty.
+   *
+   * @param {Uint8Array} buffer The buffer to write bytes into.
+   * @param {?string} path The calling stream's name, for errors, or `null`.
+   * @returns {number} The number of bytes written (`0` at the end of the
+   *   input, or if `buffer` is empty).
+   * @throws {FlanRuntimeError} Thrown if the stream is closed, or its
+   *   source fails to read.
+   */
+  readSome(buffer, path) {
+    this.checkOpen(path);
+
+    if (buffer.length === 0) {
+      return 0;
+    }
+
+    if ((this.#available === 0) && !this.#fill(1, path)) {
+      return 0;
+    }
+
+    const count = Math.min(this.#available, buffer.length);
+
+    buffer.set(this.#bytesAt(0, count), 0);
+    this.#consume(count);
+
+    return count;
+  }
+
+  /**
    * Reads the next string of `string` input, for a data format's `read`:
    * the text up to the next break (which is part of the string with a
    * `-terminated` split) or the end of the input, and the break. A newline
@@ -413,6 +461,29 @@ export class InputStreamState {
     this.#consume(this.#available);
 
     return value;
+  }
+
+  /**
+   * Captures the stream's current reading position, line and column tally,
+   * and string-split flags, optionally with a copy of the unread bytes
+   * currently buffered. Does not consume any bytes or read from the source.
+   *
+   * @param {boolean} [withBuffered] Whether to include a copy of the unread
+   *   bytes in the buffer (default `false`).
+   * @returns {InputStreamSnapshot} The snapshot.
+   */
+  snapshot(withBuffered = false) {
+    this.#settle();
+
+    return {
+      position:      this.#position,
+      tally:         this.#tally.copy(),
+      atStringStart: this.#atStringStart,
+      afterReturn:   this.#afterReturn,
+      buffered:      withBuffered
+        ? this.#buffer.slice(this.#start, this.#end)
+        : null
+    };
   }
 
   /** @returns {number} How many bytes are read and not yet handed out. */
