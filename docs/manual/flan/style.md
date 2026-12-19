@@ -202,7 +202,7 @@ function and a method, in a program and in a module alike.
   argument guards as the test needs them; and it has no doc comments,
   which in a test are more distraction than help, unless they are what it
   tests. This guide as a whole applies most to a test's Flan stored as a
-  file (a `.flan` section of a conformance case file, a fixture file), and
+  file (a `.flan` file of a conformance case, a fixture file), and
   much less to the one-line programs on its command lines (`fvi '...'`,
   `flan --eval '...'`), which need not follow it.
 * **The manual's examples follow it** wherever guards and docs do not hide

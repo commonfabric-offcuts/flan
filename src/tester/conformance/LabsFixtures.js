@@ -173,7 +173,7 @@ export class LabsFixtures {
    * @param {string} name The file name, within {@link LabsFixtures.DIR}.
    * @returns {string} The text.
    * @throws {Error} Thrown if the file is not among the files, or is not
-   *   valid UTF-8.
+   *   a regular file of valid UTF-8.
    */
   static #textFromFiles(files, name) {
     const path  = LabsFixtures.relativePathOf(name);
@@ -182,7 +182,7 @@ export class LabsFixtures {
     if (found === undefined) {
       throw new Error(`No \`${path}\` among the conformance files.`);
     } else if (found.text === null) {
-      throw new Error(`${path}: Not valid UTF-8.`);
+      throw new Error(`${path}: Not a regular file of valid UTF-8.`);
     }
 
     return found.text;

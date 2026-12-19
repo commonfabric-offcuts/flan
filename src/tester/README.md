@@ -11,8 +11,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `node_modules/@this/*/test/` (a product tree) and `test/` (this tooling).
 * `browser/`: the Chromium run. `build-bundle.js` uses `esbuild` to bundle a
   tree's tests (a product tree's, inside its assembled packages under
-  `node_modules/@this/*/test/`; this tooling's own, in `test/`, but for
-  those in `test/node/`, which use the file system) together with
+  `node_modules/@this/*/test/`; this tooling's own, in `test/`) together with
   `shim.js`, a small Jest-compatible
   harness (`describe`, `test`, hooks, `test.each`) whose `expect` is
   `@vitest/expect`, and whose `test.each` tables and names are
@@ -46,8 +45,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     carries one out on disk.
   * `loadFiles.js`: reads every file under the conformance directory from
     disk (Node), for `CaseFile.parseAll()` to tell the case files, and the files
-    of their case directories, from the others. It reports a file which is not
-    valid UTF-8 by giving `null` as its text.
+    of their case directories, from the others. One which is not a regular file
+    of valid UTF-8 has `null` as its text, which the parser reports.
   * `list-case-files.js`: lists the paths of the case files, for a tool that
     is not in JavaScript (the editor tooling's checks).
   * `SyntaxInputs.js`: finds the cases' files that hold text in one syntax
@@ -250,7 +249,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   and against an altered copy.
 * `test/`: this tooling's own unit tests (for `CaseFile`, `CommandLine`,
   `MarkdownDoc`, `CommandExampleBlock`, and others), run the same way as a
-  product tree's.
+  product tree's. Those in `test/node/` are of tooling which uses Node's own
+  modules (`loadFiles`), and run only under Node.
 * `unit/`: helpers that the unit tests of several product packages share,
   such as `chunkySource.js`, which delivers a text in small chunks to a
   reader, and `spanText.js`, which rewrites a runtime error's message to name
