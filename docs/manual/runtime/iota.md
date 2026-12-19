@@ -37,17 +37,16 @@ rather than having one):
   which has none, it [produces `void`](../flan/evaluation.md#producing-void).
 
 ```console
-$ fvi --no-read --write-format=compact 'stdout.iota.name; stderr.iota.name; intrinsics.iota().name'
+$ flan
+> stdout.iota.name
 "stdout"
+> stderr.iota.name
 "stderr"
-
-$ flan --eval '[intrinsics.iota().name]'
-program:1:2-23: Cannot use an expression which produces `void` as a method argument.
-
-$ flan --eval '[intrinsics.iota().name ?? "(unnamed)"]'
-[
-  "(unnamed)"
-]
+> intrinsics.iota().name
+> const name = intrinsics.iota().name
+entry4:1:14-35: Cannot use an expression which produces `void` as the value of a `const`.
+> intrinsics.iota().name ?? "(unnamed)"
+"(unnamed)"
 ```
 
 A [`void` wrangler](../flan/operators.md#the-void-wrangler) gives the name an
@@ -57,9 +56,14 @@ be
 kept and used more than once:
 
 ```console
-$ fvi --no-read --write-format=compact 'const mine = intrinsics.iota()
-[mine == mine, mine.name ?? "(unnamed)", mine.sequence == mine.sequence]'
-[true,"(unnamed)",true]
+$ flan
+> const mine = intrinsics.iota()
+> mine == mine
+true
+> mine.name ?? "(unnamed)"
+"(unnamed)"
+> mine.sequence == mine.sequence
+true
 ```
 
 ## Making one
@@ -72,20 +76,17 @@ object](./intrinsics.md#methods), which every program has as
 vat's intrinsics make the vat's `iota`s. It takes no arguments.
 
 ```console
-$ flan --eval 'const a = intrinsics.iota()
-const b = intrinsics.iota()
-=> [a.class.name, a.sequence < b.sequence, b.sequence - a.sequence]'
-[
-  @Iota,
-  true,
-  1
-]
-
-$ flan --eval 'intrinsics.iota(1)'
-program:1:1-18: Method `.iota()` takes 0 arguments; got 1.
-
-$ flan --eval 'iota()'
-program:1:1-4: Unbound variable: `iota`; make an `iota` with `intrinsics.iota()`.
+$ flan
+> const a = intrinsics.iota()
+> const b = intrinsics.iota()
+> a.class.name
+@Iota
+> a.sequence < b.sequence
+true
+> intrinsics.iota(1)
+entry5:1:1-18: Method `.iota()` takes 0 arguments; got 1.
+> iota()
+entry6:1:1-4: Unbound variable: `iota`; make an `iota` with `intrinsics.iota()`.
 ```
 
 ## Sequence numbers
@@ -103,15 +104,16 @@ implementation's, so a program's own `iota`s need not start at any fixed
 number, or follow one another without a gap.
 
 ```console
-$ flan --eval 'const first = intrinsics.iota()
-const f = fn () => 1
-const last = intrinsics.iota()
-=> [first :<: f.iota, f.iota :<: last, stdout.iota :<: first]'
-[
-  true,
-  true,
-  true
-]
+$ flan
+> const first = intrinsics.iota()
+> const f = fn () => 1
+> const last = intrinsics.iota()
+> first :<: f.iota
+true
+> f.iota :<: last
+true
+> stdout.iota :<: first
+true
 ```
 
 ## Output forms
@@ -124,6 +126,11 @@ objects](./README.md#identity-bearing-objects)).
 
 <!-- examples: skip: exact sequence numbers are not specified -->
 ```console
-$ fvi --no-read --write-format=debug:compact '[intrinsics.iota(), intrinsics.iota(), stdout.iota]'
-[#Iota(10),#Iota(11),#Iota(stdout)]
+$ flan
+> intrinsics.iota()
+#Iota(10)
+> intrinsics.iota()
+#Iota(11)
+> stdout.iota
+#Iota(stdout)
 ```

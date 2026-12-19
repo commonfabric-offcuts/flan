@@ -25,6 +25,10 @@
  * path contains the given text; `--jobs` sets how many blocks run at once
  * (default 8).
  *
+ * An interactive session (see `CommandExample`) runs in a pseudo-terminal,
+ * which `run-session.py` makes: Node has no way to make one by itself. It types
+ * the page's entries into `flan`, and writes the transcript we compare.
+ *
  * Likewise, each example file under `docs/` (see `DocFiles.examplePaths()`)
  * must be one `fvi` takes: a value (`.fval`) must read as FVAL1, a whole
  * file, and a program (`.flan`) must run, its value written in `debug` form,
@@ -40,6 +44,7 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { argv, exit, hrtime } from 'node:process';
+import { fileURLToPath } from 'node:url';
 
 import { ShellHarness } from '../conformance/ShellHarness.js';
 import { CommandExampleBlock } from './CommandExampleBlock.js';
@@ -51,6 +56,27 @@ import { DocFiles } from './DocFiles.js';
  * output holds.
  */
 const SEPARATOR = '\x1e';
+
+/** @type {string} The path of the script which runs an interactive session. */
+const RUN_SESSION =
+  fileURLToPath(new URL('./run-session.py', import.meta.url));
+
+/**
+ * Makes the shell command which runs an example.
+ *
+ * @param {import('./CommandExample.js').CommandExample} example The example.
+ * @returns {string} The command.
+ */
+function commandOf(example) {
+  if (example.entries === null) {
+    return example.text;
+  }
+
+  const words = ['python3', RUN_SESSION, JSON.stringify(example.entries)]
+    .map(ShellHarness.shellQuote);
+
+  return `${words.join(' ')} ${example.text}`;
+}
 
 /**
  * Makes the shell script which runs an example block: stderr joined to
@@ -64,7 +90,7 @@ function scriptOf(block) {
   const lines = ['set +o pipefail', 'exec 2>&1'];
 
   for (const example of block.examples) {
-    lines.push(example.text);
+    lines.push(commandOf(example));
     lines.push('__exampleStatus=$?; printf \'\\036\'; (exit "${__exampleStatus}")');
   }
 

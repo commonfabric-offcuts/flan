@@ -60,6 +60,15 @@ describe('allIn()', () => {
       ]);
   });
 
+  test('reads an interactive session as one example', () => {
+    const [block] = blocksOf([
+      '```console', '$ flan', '> 1 + 2', '3', '> _', '3', '', '$ fvi', '```'
+    ]);
+
+    expect(block.examples.map((e) => e.entries))
+      .toStrictEqual([['1 + 2', '_'], null]);
+  });
+
   test('ignores blocks that are not example blocks', () => {
     expect(blocksOf([
       '```js',
@@ -99,6 +108,7 @@ describe('allIn()', () => {
     ${'an unknown marker'}                 | ${['<!-- examples: run -->', '```console', '$ fvi', '```']}
     ${'a marker before a non-example'}     | ${['<!-- examples: skip: x -->', '```', 'text', '```']}
     ${'output after a blank line'}         | ${['```console', '$ fvi', 'a', '', 'b', '```']}
+    ${'a session with no entry'}           | ${['```console', '$ flan', '3', '```']}
     ${'a command continuing past the end'} | ${['```console', '$ fvi \'a', '```']}
   `('throws for $what', ({ lines }) => {
     expect(() => blocksOf(lines)).toThrow(/^page\.md:\d+: /);

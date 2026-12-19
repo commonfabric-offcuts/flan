@@ -85,30 +85,30 @@ given or
 not (`f(?x)`).
 
 ```console
-$ fvi --no-read --write-format=compact 'const add = fn (x, y) => x + y
-add(2, 3)
-const fact = fn f(n) => (n <= 1) ? 1 : n * f(n - 1)
-fact(10)
-const k = 10
-(fn (first, ...rest) { => [first, rest, k] })(1, 2, 3)
-add(1)'
+$ flan
+> const add = fn (x, y) => x + y
+> add(2, 3)
 5
+> const fact = fn f(n) => (n <= 1) ? 1 : n * f(n - 1)
+> fact(10)
 3628800
-[1,[2,3],10]
-program:7:1-6: Function takes 2 arguments; got 1.
-
-$ fvi --no-read --write-format=compact 'const greet = fn (name, ?greeting) => [greeting ?? "hello", name]
-greet("Flan")
-greet("Flan", "hi")
-const f = fn (a, ?b, ...rest) => [a, b?, rest]
-f(1)
-f(1, 2, 3, 4)
-greet()'
-["hello","Flan"]
-["hi","Flan"]
-[1,false,[]]
-[1,true,[3,4]]
-program:7:1-7: Function takes 1 or 2 arguments; got 0.
+> const k = 10
+> (fn (first, ...rest) { => `${first}, ${rest}, ${k}` })(1, 2, 3)
+"1, [2,3], 10"
+> add(1)
+entry7:1:1-6: Function takes 2 arguments; got 1.
+> const greet = fn (name, ?greeting) => `${greeting ?? "hello"}, ${name}`
+> greet("Flan")
+"hello, Flan"
+> greet("Flan", "hi")
+"hi, Flan"
+> greet()
+entry11:1:1-7: Function takes 1 or 2 arguments; got 0.
+> const f = fn (a, ?b, ...rest) => `${a}, ${b?}, ${rest}`
+> f(1)
+"1, false, []"
+> f(1, 2, 3, 4)
+"1, true, [3,4]"
 ```
 
 ## Placeholder arguments
@@ -145,22 +145,28 @@ document what it takes, marks such an argument `unused` instead (see the
 [style guide](./style.md)).
 
 ```console
-$ fvi --no-read --write-format=compact '[10, 20].map(fn (-, v) => v + 1)
-const firstOf = fn (x, ...-) => x
-firstOf(1, 2, 3)
-const sized = fn (size: s, ...: -) => s
-sized(size: 4, color: @red)
-const maybe = fn (x, ?-, size: ?-) => x
-[maybe(1), maybe(1, 2, size: 3)]
-const keyed = fn (-, key: -) => @ok
-keyed(1, key: 2)
-keyed(1)'
-[11,21]
+$ flan
+> [10, 20].map(fn (-, v) => v + 1)
+[
+  11,
+  21
+]
+> const firstOf = fn (x, ...-) => x
+> firstOf(1, 2, 3)
 1
+> const sized = fn (size: s, ...: -) => s
+> sized(size: 4, color: @red)
 4
-[1,1]
+> const maybe = fn (x, ?-, size: ?-) => x
+> maybe(1)
+1
+> maybe(1, 2, size: 3)
+1
+> const keyed = fn (-, key: -) => @ok
+> keyed(1, key: 2)
 @ok
-program:10:1-8: Function requires the keyword argument `key`.
+> keyed(1)
+entry11:1:1-8: Function requires the keyword argument `key`.
 ```
 
 ## Keyword arguments
@@ -182,17 +188,20 @@ positional ones; no keyword may be given twice. A positional argument after a
 keyword argument, or a keyword given twice, is a syntax error.
 
 ```console
-$ fvi --no-read --write-format=compact 'const box = fn (w, ?h, unit: u, label: ?l) => [w, h ?? w, u, l ?? @none]
-box(2, unit: @cm)
-box(2, 3, label: "door", unit: @in)
-const unit = @mm
-const label = "tile"
-box(1, :unit, :?label)
-box(1)'
-[2,2,@cm,@none]
-[2,3,@in,"door"]
-[1,1,@mm,"tile"]
-program:7:1-6: Function requires the keyword argument `unit`.
+$ flan
+> const box = fn (w, ?h, unit: u, label: ?l) => (
+|   `${w} by ${h ?? w} ${u}: ${l ?? "(none)"}`
+| )
+> box(2, unit: @cm)
+"2 by 2 @cm: (none)"
+> box(2, 3, label: "door", unit: @in)
+"2 by 3 @in: door"
+> const unit = @mm
+> const label = "tile"
+> box(1, :unit, :?label)
+"1 by 1 @mm: tile"
+> box(1)
+entry7:1:1-6: Function requires the keyword argument `unit`.
 ```
 
 A keyword may also be **computed**:
@@ -205,11 +214,15 @@ may give a keyword which another keyword argument gives too, which is no
 error: as with the spreads below, a later one replaces an earlier one.
 
 ```console
-$ fvi --no-read --write-format=compact 'const opts = fn (...: more) => more
-const key = @size
-opts((key): 3, ("a b"): 1)
-opts((key): ?void)'
-{"a b":1,size:3}
+$ flan
+> const opts = fn (...: more) => more
+> const key = @size
+> opts((key): 3, ("a b"): 1)
+{
+  "a b": 1,
+  size: 3
+}
+> opts((key): ?void)
 {}
 ```
 
@@ -226,19 +239,23 @@ a keyword spread together let a function pass on the keyword arguments it
 does not declare itself:
 
 ```console
-$ fvi --no-read --write-format=compact 'const opts = fn (x, ...: more) => [x, more]
-opts(1)
-opts(1, b: 2, a: 3)
-const box = fn (w, unit: u, label: ?l) => [w, u, l ?? @none]
-const wrap = fn (w, ...: rest) => box(w, unit: @cm, ...: rest)
-wrap(2)
-wrap(2, label: "lid")
-wrap(2, unit: @in)'
-[1,{}]
-[1,{a:3,b:2}]
-[2,@cm,@none]
-[2,@cm,"lid"]
-[2,@in,@none]
+$ flan
+> const opts = fn (-, ...: more) => more
+> opts(1)
+{}
+> opts(1, b: 2, a: 3)
+{
+  a: 3,
+  b: 2
+}
+> const box = fn (w, unit: u, label: ?l) => `${w} ${u}: ${l ?? "(none)"}`
+> const wrap = fn (w, ...: rest) => box(w, unit: @cm, ...: rest)
+> wrap(2)
+"2 @cm: (none)"
+> wrap(2, label: "lid")
+"2 @cm: lid"
+> wrap(2, unit: @in)
+"2 @in: (none)"
 ```
 
 Methods take keyword arguments too: a method call's arguments are written
@@ -260,24 +277,24 @@ whose body uses `return` makes the breaker `return` invokes (taking the next
 sequence number) on each call; one whose body does not makes none.
 
 ```console
-$ flan --eval 'const sign = fn (n) { if (n < 0) { return @negative }; if (n == 0) { return @zero }; return @positive }
-=> [
-  sign(-5),
-  sign(0),
-  sign(7),
-  (fn () { while (true) { return @fromLoop } })(),
-  (fn () { return })() ?? @none
-]'
-[
-  @negative,
-  @zero,
-  @positive,
-  @fromLoop,
-  @none
-]
-
-$ flan --eval 'return 1'
-program:1:1: Cannot use `return` outside a function.
+$ flan
+> const sign = fn (n) {
+|   if (n < 0) { return @negative }
+|   if (n == 0) { return @zero }
+|   return @positive
+| }
+> sign(-5)
+@negative
+> sign(0)
+@zero
+> sign(7)
+@positive
+> (fn () { while (true) { return @fromLoop } })()
+@fromLoop
+> (fn () { return })() ?? @none
+@none
+> return 1
+entry7:1:1: Cannot use `return` outside a function.
 ```
 
 A named `break` reaches out of a function: a function made inside a
@@ -290,14 +307,14 @@ own around it, it is a syntax error, even when a `while` encloses the
 function (see [`while`](./blocks.md#while)).
 
 ```console
-$ fvi --no-read --write-format=compact 'block k { const f = fn () { break k @out }; f(); => @never }
-const late = block k { => fn () { break k 1 } }
-late()'
+$ flan
+> block k { const f = fn () { break k @out }; f(); => @never }
 @out
-program:2:35-43: Cannot `break`: its block has finished.
-
-$ flan --eval 'while (true) { const stop = fn () { break @done }; stop() }'
-program:1:37: Cannot use `break` here: no loop encloses it in this function.
+> const late = block k { => fn () { break k 1 } }
+> late()
+entry2:1:35-43: Cannot `break`: its block has finished.
+> while (true) { const stop = fn () { break @done }; stop() }
+entry4:1:37: Cannot use `break` here: no loop encloses it in this function.
 ```
 
 ## Argument guards
@@ -344,37 +361,38 @@ in every [guard](./guards.md#names-in-a-guard), the name must refer to an
 immutable binding, never a `let` variable.
 
 ```console
-$ fvi --no-read --write-format=compact 'fn double(n :: Int) :: Int => n * 2
-double(21)
-double("x")'
+$ flan
+> fn double(n :: Int) :: Int => n * 2
+> double(21)
 42
-program:3:1-11: The value must be accepted by `Int`; got a value of class `String`.
-
-$ fvi --no-read --write-format=compact 'fn greet(name :: String, ?prefix :: String) :: String => `${prefix ?? "hi"} ${name}`
-greet("Flan")
-greet("Flan", "hello")
-greet("Flan", 1)'
+> double("x")
+entry3:1:1-11: The value must be accepted by `Int`; got a value of class `String`.
+> fn greet(name :: String, ?prefix :: String) :: String => (
+|   `${prefix ?? "hi"} ${name}`
+| )
+> greet("Flan")
 "hi Flan"
+> greet("Flan", "hello")
 "hello Flan"
-program:4:1-16: The value must be accepted by `String`; got a value of class `Int`.
-
-$ fvi --no-read --write-format=compact 'class PositiveInt {
-  public accepts(x) :: Boolean => (x instanceof Int) && (x > 0)
-  public assertAccepts(x) :: void {
-    if (!this.accepts(x)) {
-      throw #core.problem.NotAccepted@1 {
-        className: x.class.name,
-        guardName: @Positive
-      }
-    }
-  }
-}
-const Positive = new PositiveInt()
-fn take(count: n :: Positive) :: Int => n
-take(count: 3)
-take(count: -1)'
+> greet("Flan", 1)
+entry7:1:1-16: The value must be accepted by `String`; got a value of class `Int`.
+> class PositiveInt {
+|   public accepts(x) :: Boolean => (x instanceof Int) && (x > 0)
+|   public assertAccepts(x) :: void {
+|     if (!this.accepts(x)) {
+|       throw #core.problem.NotAccepted@1 {
+|         className: x.class.name,
+|         guardName: @Positive
+|       }
+|     }
+|   }
+| }
+> const Positive = new PositiveInt()
+> fn take(count: n :: Positive) :: Int => n
+> take(count: 3)
 3
-program:5:7-8:7: The value must be accepted by `Positive`; got a value of class `Int`.
+> take(count: -1)
+entry8:5:7-8:7: The value must be accepted by `Positive`; got a value of class `Int`.
 ```
 
 ## Result guards
@@ -429,23 +447,22 @@ Because a named result guard states that the call produces a value, producing
   guard.
 
 ```console
-$ fvi --no-read --write-format=compact 'fn double(n :: Int) :: Int => n * 2
-fn bad(x) :: Int => x
-double(21)
-bad("oops")'
+$ flan
+> fn double(n :: Int) :: Int => n * 2
+> double(21)
 42
-program:2:14-16: The value must be accepted by `Int`; got a value of class `String`.
-
-$ fvi --no-read --write-format=compact 'fn maybe(flag) :: Int {
-  if (flag) { return 7 }
-}
-maybe(true)
-maybe(false)'
+> fn bad(x) :: Int => x
+> bad("oops")
+entry3:1:14-16: The value must be accepted by `Int`; got a value of class `String`.
+> fn maybe(flag) :: Int {
+|   if (flag) { return 7 }
+| }
+> maybe(true)
 7
-program:1:19-21: Cannot return `void` from this function.
-
-$ flan --eval 'fn f() :: Int { return }'
-program:1:17: Cannot use `return` without a value in this function.
+> maybe(false)
+entry5:1:19-21: Cannot return `void` from this function.
+> fn f() :: Int { return }
+entry8:1:17: Cannot use `return` without a value in this function.
 ```
 
 ### `:: void` results
@@ -470,25 +487,23 @@ extra cost**.
   `x :: void` is a syntax error (an optional argument is written `?x`).
 
 ```console
-$ fvi --no-read --write-format=compact 'let total = 0
-fn add(n :: Int) :: void {
-  if (n <= 0) { return }
-  total += n
-}
-add(3)
-add(-1)
-add(4)
-total'
+$ flan
+> let total = 0
+> fn add(n :: Int) :: void {
+|   if (n <= 0) { return }
+|   total += n
+| }
+> add(3)
+> add(-1)
+> add(4)
+> total
 7
-
-$ flan --eval 'fn f() :: void => 1'
-program:1:16: Cannot give a result in this function.
-
-$ flan --eval 'fn f() :: void { return 1 }'
-program:1:18: Cannot return a value from this function.
-
-$ flan --eval 'fn f(x :: void) {}'
-program:1:11: Cannot use `void` as an argument guard: write `?` for an optional argument.
+> fn f() :: void => 1
+entry7:1:16: Cannot give a result in this function.
+> fn f() :: void { return 1 }
+entry8:1:18: Cannot return a value from this function.
+> fn f(x :: void) {}
+entry9:1:11: Cannot use `void` as an argument guard: write `?` for an optional argument.
 ```
 
 # Function statements
@@ -546,7 +561,9 @@ expression](./classes.md#class-expressions)'s code reaches the class. Its
 (`#Function(0)`).
 
 ```console
-$ flan --eval 'const fact = fn (n) => (n <= 1) ? 1 : n * #ident("(anonymous)")(n - 1); => fact(5)'
+$ flan
+> const fact = fn (n) => (n <= 1) ? 1 : n * #ident("(anonymous)")(n - 1)
+> fact(5)
 120
 ```
 
@@ -554,19 +571,20 @@ How deeply calls can nest is bounded: see [the limit on recursion
 depth](../limits.md#recursion-depth).
 
 ```console
-$ fvi --no-read --write-format=compact 'fn isEven(n :: Int) :: Boolean => (n == 0) ? true : isOdd(n - 1)
-fn isOdd(n :: Int) :: Boolean => (n == 0) ? false : isEven(n - 1)
-[isEven(10), isOdd(10)]
-const start = 100
-{ fn add(x :: Int) :: Int => start + x; => add(1) }'
-[true,false]
+$ flan
+> fn isEven(n :: Int) :: Boolean => (n == 0) ? true : isOdd(n - 1)
+| fn isOdd(n :: Int) :: Boolean => (n == 0) ? false : isEven(n - 1)
+> isEven(10)
+true
+> isOdd(10)
+false
+> const start = 100
+> { fn add(x :: Int) :: Int => start + x; => add(1) }
 101
-
-$ flan --eval 'twice(2); unused fn twice(x :: Int) :: Int => x * 2'
-program:1:1-5: Unbound variable: `twice`.
-
-$ flan --eval 'const f = 1; fn f() :: Int => 2'
-program:1:17: Cannot declare `f` twice.
+> twice(2); fn twice(x :: Int) :: Int => x * 2
+entry6:1:1-5: Unbound variable: `twice`.
+> const f = 1; fn f() :: Int => 2
+entry7:1:17: Cannot declare `f` twice.
 ```
 
 ## Errors

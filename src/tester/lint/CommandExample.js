@@ -8,6 +8,11 @@
  * in a backslash, then the lines of its expected output, up to the next `$ `
  * line, a blank line, or the end of the block. In the output, `...` is an
  * elision: it stands for any text at all, line breaks included.
+ *
+ * An example whose command is just `flan` shows an interactive session, and its
+ * output is the session's transcript: each entry, after `> ` on its first line
+ * and `| ` on the others, then what the entry wrote. An entry's lines are
+ * taken as they are, with no elision.
  */
 export class CommandExample {
   /** @type {number} The 1-based line of the `$ ` line. */
@@ -26,6 +31,12 @@ export class CommandExample {
   #output;
 
   /**
+   * @type {?ReadonlyArray<string>} The entries of an interactive session, or
+   * `null` if the example is not one.
+   */
+  #entries;
+
+  /**
    * Constructs an instance.
    *
    * @param {number} line The line of the `$ ` line.
@@ -36,12 +47,25 @@ export class CommandExample {
     this.#line   = line;
     this.#text   = text;
     this.#output = Object.freeze([...output]);
+
+    this.#entries = (text === CommandExample.#SESSION_COMMAND)
+      ? Object.freeze(CommandExample.#entriesOf(output))
+      : null;
+
     Object.freeze(this);
   }
 
   //
   // Instance members
   //
+
+  /**
+   * @returns {?ReadonlyArray<string>} The entries of an interactive session,
+   * in order, or `null` if the example is not one.
+   */
+  get entries() {
+    return this.#entries;
+  }
 
   /** @returns {number} The line of the `$ ` line. */
   get line() {
@@ -66,11 +90,15 @@ export class CommandExample {
    * @returns {boolean} `true` iff it matches.
    */
   matches(actual) {
-    const expected = this.#output.map((line) => `${line}\n`).join('');
-    const pattern  = expected
-      .split('...')
-      .map((part) => part.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&'))
-      .join('[\\s\\S]*?');
+    const escape  = (s) => s.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
+    const inEntry = (this.#entries === null)
+      ? () => false
+      : CommandExample.#entryLineTest();
+    const pattern = this.#output
+      .map((line) => inEntry(line)
+        ? `${escape(line)}\n`
+        : `${line.split('...').map(escape).join('[\\s\\S]*?')}\n`)
+      .join('');
 
     return new RegExp(`^${pattern}$`).test(actual);
   }
@@ -78,6 +106,9 @@ export class CommandExample {
   //
   // Static members
   //
+
+  /** @type {string} The command which starts an interactive session. */
+  static #SESSION_COMMAND = 'flan';
 
   /**
    * Indicates whether a command continues on the next line: a quote is
@@ -124,6 +155,48 @@ export class CommandExample {
     }
 
     return close !== null;
+  }
+
+  /**
+   * Reads the entries of an interactive session's transcript.
+   *
+   * @param {Array<string>} output The transcript's lines.
+   * @returns {Array<string>} The entries.
+   */
+  static #entriesOf(output) {
+    const inEntry = CommandExample.#entryLineTest();
+    const entries = [];
+
+    for (const line of output) {
+      if (!inEntry(line)) {
+        continue;
+      } else if (line.startsWith('>')) {
+        entries.push(line.slice(2));
+      } else {
+        entries.push(`${entries.pop()}\n${line.slice(2)}`);
+      }
+    }
+
+    return entries;
+  }
+
+  /**
+   * Makes a function which, called with each line of a transcript in order,
+   * indicates whether the line is one of an entry's: a `> ` line, or a `| `
+   * line (or a bare `|`, for an empty line) straight after another of the
+   * entry's.
+   *
+   * @returns {(line: string) => boolean} The function.
+   */
+  static #entryLineTest() {
+    let inEntry = false;
+
+    return (line) => {
+      inEntry = line.startsWith('> ')
+        || (inEntry && ((line === '|') || line.startsWith('| ')));
+
+      return inEntry;
+    };
   }
 
   static {

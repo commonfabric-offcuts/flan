@@ -8,7 +8,8 @@ import { CommandExample } from './CommandExample.js';
  * An example block is a fenced block with the info string `console` (which
  * GitHub highlights as a shell session) whose first non-blank line begins
  * with `$ `. It holds `CommandExample`s, separated by blank lines; anything
- * but a `$ ` line after a blank line is malformed. So is a block with no
+ * but a `$ ` line after a blank line is malformed. So is an interactive
+ * session whose transcript does not begin with an entry. So is a block with no
  * info string whose first non-blank line begins with `$ `, which would
  * otherwise go unchecked, and a `console` block whose first non-blank line
  * does not.
@@ -171,7 +172,13 @@ export class CommandExampleBlock {
         output.push(line);
       }
 
-      examples.push(new CommandExample(lineOf(commandAt), text, output));
+      const example = new CommandExample(lineOf(commandAt), text, output);
+
+      if ((example.entries !== null) && !output[0]?.startsWith('> ')) {
+        throw new Error(`${path}:${lineOf(commandAt)}: Expected \`> \` and an entry after the command of an interactive session.`);
+      }
+
+      examples.push(example);
     }
 
     return examples;

@@ -29,7 +29,36 @@ describe('continues()', () => {
   });
 });
 
+describe('.entries', () => {
+  test('is `null` for a command which is not `flan` alone', () => {
+    expect(showing(['> 1', '1']).entries).toBeNull();
+    expect(new CommandExample(1, 'flan --eval 1', ['1']).entries).toBeNull();
+  });
+
+  test('has the entries of a session, without their prompts or output', () => {
+    const example = new CommandExample(1, 'flan', [
+      '> fn f() {', '|', '|   return 1', '| }', '> f()', '1', '> void'
+    ]);
+
+    expect(example.entries)
+      .toStrictEqual(['fn f() {\n\n  return 1\n}', 'f()', 'void']);
+  });
+
+  test('takes a `| ` line which does not follow an entry\'s as output', () => {
+    const example = new CommandExample(1, 'flan', ['> x', 'a', '| b']);
+
+    expect(example.entries).toStrictEqual(['x']);
+  });
+});
+
 describe('matches()', () => {
+  test('takes `...` as an elision in a session\'s output, but not its entries', () => {
+    const e = new CommandExample(1, 'flan', ['> [...xs]', '#Iota(...)']);
+
+    expect(e.matches('> [...xs]\n#Iota(12)\n')).toBe(true);
+    expect(e.matches('> [1, xs]\n#Iota(12)\n')).toBe(false);
+  });
+
   test('matches the output lines, each with a newline', () => {
     expect(showing(['a', 'b']).matches('a\nb\n')).toBe(true);
     expect(showing(['a', 'b']).matches('a\nb')).toBe(false);
