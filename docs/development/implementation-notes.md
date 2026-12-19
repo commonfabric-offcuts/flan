@@ -1372,12 +1372,14 @@ the errors the manual specifies, to the character, for those who want them.
   `InputStreamState` over a recording/replaying `ByteSource` that pulls from
   the wrapped `InputStreamState` via `readSome()` (at most one underlying read,
   never blocking for a full block on terminals or pipes) and enforces any
-  active `maxBytes` limit directly at that byte source. On `rewind()` (or a
-  `mark()` tighter than bytes already buffered), it replaces its inner
-  `InputStreamState` from the mark's `snapshot()` via the constructor's
-  optional `initial` argument, replaying recorded chunks before pulling
-  further; releasing marks trims recorded history chunks as the earliest live
-  mark advances.
+  active `maxBytes` limit directly at that byte source. Recorded bytes are
+  packed into fixed-size 64 KiB blocks so replay finds any offset in O(1)
+  arithmetic and backing memory stays close to the recorded byte count even
+  when input arrives in small pieces. On `rewind()` (or a `mark()` tighter than
+  bytes already buffered), it replaces its inner `InputStreamState` from the
+  mark's `snapshot()` via the constructor's optional `initial` argument,
+  replaying recorded blocks before pulling further; releasing marks drops dead
+  leading blocks in one `splice()`.
 
 The remaining costs in reading are mostly the allocation of a token per
 token and of the values themselves (each value frozen, per the coding

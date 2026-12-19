@@ -34,6 +34,12 @@ import { InputStreamState } from '#p/InputStreamState';
  * underlying read). Plain `InputStreamState` holds no marks or limit state;
  * all history retention, rewinding, and `maxBytes` enforcement live here.
  *
+ * Recorded bytes are packed into fixed-size 64 KiB blocks (`#history`),
+ * filling the last block before allocating another, so replay locates any byte
+ * offset in O(1) arithmetic regardless of how small the wrapped source's reads
+ * were, and backing memory stays bounded by the recorded byte count plus at
+ * most two partial blocks (one leading slack, one trailing capacity).
+ *
  * Invariants:
  *
  * * `#inner.position + #inner.available === #cursor`, where `#cursor` is the
@@ -44,6 +50,12 @@ import { InputStreamState } from '#p/InputStreamState';
  * * Marked (`#marks.length > 0`): `#historyStart <= markFloor <=
  *   #inner.position <= #cursor <= #historyEnd`, where `markFloor` is the
  *   earliest live mark's position.
+ * * When `#history.length === 0`, `#historyStart === #historyEnd`,
+ *   `#baseOffset === 0`, and `#tailFill === 0`. Otherwise `#historyStart <
+ *   #historyEnd`, byte `p` in `[#historyStart .. #historyEnd)` lives at
+ *   block `Math.floor(rel / #BLOCK_SIZE)` and offset `rel % #BLOCK_SIZE`
+ *   where `rel = (p - #historyStart) + #baseOffset`, and `#tailFill` is the
+ *   filled length (`1 .. #BLOCK_SIZE`) of the last block.
  * * On `rewind()`, `#inner` is replaced with a fresh `InputStreamState` over
  *   `#replaySource` seeded from the mark's snapshot, and `#cursor` moves back
  *   to the mark's position.
@@ -83,8 +95,8 @@ export class RewindableState {
   #cursor;
 
   /**
-   * @type {Array<Uint8Array>} Contiguous chunks of recorded bytes covering
-   * `[#historyStart .. #historyEnd)`.
+   * @type {Array<Uint8Array>} Fixed-size 64 KiB blocks packing recorded bytes
+   * covering `[#historyStart .. #historyEnd)`.
    */
   #history = [];
 
@@ -95,6 +107,18 @@ export class RewindableState {
    * @type {number} Absolute byte offset just past the last byte in `#history`.
    */
   #historyEnd;
+
+  /**
+   * @type {number} Byte offset within `#history[0]` where `#historyStart`
+   * sits (`0 <= #baseOffset < #BLOCK_SIZE`; `0` when `#history` is empty).
+   */
+  #baseOffset = 0;
+
+  /**
+   * @type {number} Number of valid bytes in the last block of `#history`
+   * (`1 .. #BLOCK_SIZE` when non-empty; `0` when `#history` is empty).
+   */
+  #tailFill = 0;
 
   /** @type {boolean} Whether this wrapper state has been closed. */
   #closed = false;
@@ -187,12 +211,12 @@ export class RewindableState {
   /**
    * Places a mark at the current reading position.
    *
-   * @param {number} [maxBytes] Optional non-negative byte limit for bytes
-   *   reads may look at past this mark, or `Infinity` (the default) for no
-   *   limit.
+   * @param {number} [maxBytes] Optional non-negative integer byte limit for
+   *   bytes reads may look at past this mark, or `Infinity` (the default) for
+   *   no limit.
    * @param {?string} [path] The calling stream's name, for errors, or `null`.
    * @returns {RewindMark} The mark handle.
-   * @throws {FlanArgError} Thrown if `maxBytes` is not a non-negative number
+   * @throws {FlanArgError} Thrown if `maxBytes` is not a non-negative integer
    *   or `Infinity`.
    * @throws {FlanRuntimeError} Thrown if the stream is closed.
    */
@@ -215,10 +239,11 @@ export class RewindableState {
       const buffered = /** @type {Uint8Array} */ (snap.buffered);
 
       if (buffered.length > 0) {
-        this.#history.unshift(buffered);
+        this.#prependHistory(buffered);
+      } else if (this.#history.length === 0) {
+        this.#historyStart = snap.position;
+        this.#historyEnd   = snap.position;
       }
-
-      this.#historyStart = snap.position;
     }
 
     const ceiling = (maxBytes === Infinity)
@@ -261,8 +286,9 @@ export class RewindableState {
   }
 
   /**
-   * Releases a mark, freeing any recorded history no longer needed by other
-   * live marks or unconsumed replay. Idempotent, and a no-op once closed.
+   * Releases a mark, freeing any recorded history blocks no longer needed by
+   * other live marks or unconsumed replay. Idempotent, and a no-op once
+   * closed.
    *
    * @param {RewindMark} mark The mark handle.
    */
@@ -328,19 +354,50 @@ export class RewindableState {
   }
 
   /**
-   * Gets the total byte length of recorded history chunks currently retained.
-   * For unit tests verifying history retention and memory bounds.
+   * Gets the number of 64 KiB backing blocks currently allocated in
+   * `#history`. For unit tests verifying block packing and freeing.
+   *
+   * @returns {number} Number of retained history blocks.
+   */
+  _testing_historyBlockCount() {
+    return this.#history.length;
+  }
+
+  /**
+   * Gets the number of recorded bytes currently retained in `#history`. For
+   * unit tests verifying history retention and memory bounds.
    *
    * @returns {number} Retained history bytes.
    */
   _testing_historyBytes() {
-    let total = 0;
+    return this.#historyEnd - this.#historyStart;
+  }
 
-    for (const chunk of this.#history) {
-      total += chunk.length;
+  /**
+   * Packs `bytes[0 .. length)` into the tail of `#history`, filling the last
+   * 64 KiB block before allocating another.
+   *
+   * @param {Uint8Array} bytes Source bytes.
+   * @param {number} length Positive number of bytes to append.
+   */
+  #appendHistory(bytes, length) {
+    const blockSize = RewindableState.#BLOCK_SIZE;
+    let   srcOff    = 0;
+
+    while (srcOff < length) {
+      if ((this.#history.length === 0) || (this.#tailFill === blockSize)) {
+        this.#history.push(new Uint8Array(blockSize));
+        this.#tailFill = 0;
+      }
+
+      const block = this.#history[this.#history.length - 1];
+      const take  = Math.min(blockSize - this.#tailFill, length - srcOff);
+
+      block.set(bytes.subarray(srcOff, srcOff + take), this.#tailFill);
+      this.#tailFill   += take;
+      this.#historyEnd += take;
+      srcOff           += take;
     }
-
-    return total;
   }
 
   /**
@@ -354,10 +411,12 @@ export class RewindableState {
       record.live = false;
     }
 
-    this.#marks.length = 0;
+    this.#marks.length   = 0;
     this.#markRecords.clear();
     this.#history.length = 0;
     this.#historyStart   = this.#historyEnd;
+    this.#baseOffset     = 0;
+    this.#tailFill       = 0;
   }
 
   /**
@@ -382,9 +441,65 @@ export class RewindableState {
   }
 
   /**
-   * Reads bytes for {@link #replaySource}: replays from {@link #history} when
-   * `#cursor < #historyEnd`, otherwise pulls from {@link #wrapped} via
-   * `readSome()`, enforcing any active mark limit.
+   * Prepends `bytes` (already buffered in `#inner` before the first mark) in
+   * front of `#history` while preserving fixed-size block alignment.
+   *
+   * @param {Uint8Array} bytes Non-empty buffered bytes immediately preceding
+   *   `#historyStart`.
+   */
+  #prependHistory(bytes) {
+    const len = bytes.length;
+
+    if (this.#history.length === 0) {
+      this.#historyStart -= len;
+      this.#historyEnd    = this.#historyStart;
+      this.#baseOffset    = 0;
+      this.#tailFill      = 0;
+      this.#appendHistory(bytes, len);
+      return;
+    }
+
+    if (len <= this.#baseOffset) {
+      this.#baseOffset   -= len;
+      this.#historyStart -= len;
+      this.#history[0].set(bytes, this.#baseOffset);
+      return;
+    }
+
+    const blockSize = RewindableState.#BLOCK_SIZE;
+    let   remaining = len;
+
+    if (this.#baseOffset > 0) {
+      const tailStart = remaining - this.#baseOffset;
+
+      this.#history[0].set(bytes.subarray(tailStart, remaining), 0);
+      remaining = tailStart;
+    }
+
+    const extra         = Math.ceil(remaining / blockSize);
+    const newBaseOffset = (extra * blockSize) - remaining;
+    const prefix        = new Array(extra);
+    let   srcOff        = 0;
+
+    for (let i = 0; i < extra; i++) {
+      const block = new Uint8Array(blockSize);
+      const start = (i === 0) ? newBaseOffset : 0;
+      const take  = blockSize - start;
+
+      block.set(bytes.subarray(srcOff, srcOff + take), start);
+      prefix[i] = block;
+      srcOff   += take;
+    }
+
+    this.#history       = prefix.concat(this.#history);
+    this.#baseOffset    = newBaseOffset;
+    this.#historyStart -= len;
+  }
+
+  /**
+   * Reads bytes for {@link #replaySource}: replays from {@link #history} in
+   * O(1) when `#cursor < #historyEnd`, otherwise pulls from {@link #wrapped}
+   * via `readSome()`, enforcing any active mark limit.
    *
    * @param {Uint8Array} into Destination buffer supplied by `#inner`.
    * @returns {number} Number of bytes written (`0` at EOF).
@@ -410,8 +525,7 @@ export class RewindableState {
         return 0;
       }
 
-      this.#history.push(peek);
-      this.#historyEnd += 1;
+      this.#appendHistory(peek, 1);
 
       throw new FlanRuntimeError(
         `Cannot read past a mark's limit of ${maxBytes} bytes.`);
@@ -419,20 +533,19 @@ export class RewindableState {
 
     const want = Math.min(into.length, remaining);
 
-    // 1. Replay from `#history` while `#cursor < #historyEnd`.
+    // 1. Replay from `#history` in O(1) while `#cursor < #historyEnd`.
     if (this.#cursor < this.#historyEnd) {
-      let offset = this.#cursor - this.#historyStart;
-      let idx    = 0;
+      const blockSize = RewindableState.#BLOCK_SIZE;
+      const rel       = (this.#cursor - this.#historyStart) + this.#baseOffset;
+      const blockIdx  = Math.floor(rel / blockSize);
+      const inBlock   = rel - (blockIdx * blockSize);
+      const avail     = Math.min(
+        blockSize - inBlock,
+        this.#historyEnd - this.#cursor);
+      const count     = Math.min(want, avail);
 
-      while (offset >= this.#history[idx].length) {
-        offset -= this.#history[idx].length;
-        idx++;
-      }
-
-      const chunk = this.#history[idx];
-      const count = Math.min(want, chunk.length - offset);
-
-      into.set(chunk.subarray(offset, offset + count), 0);
+      into.set(
+        this.#history[blockIdx].subarray(inBlock, inBlock + count), 0);
       this.#cursor += count;
 
       if (this.#marks.length === 0) {
@@ -451,8 +564,7 @@ export class RewindableState {
     }
 
     if (this.#marks.length > 0) {
-      this.#history.push(target.slice(0, got));
-      this.#historyEnd += got;
+      this.#appendHistory(target, got);
     } else {
       this.#historyStart += got;
       this.#historyEnd   += got;
@@ -464,9 +576,15 @@ export class RewindableState {
   }
 
   /**
-   * Drops history chunks no longer needed by `#cursor` or any live mark.
+   * Drops leading history blocks no longer needed by `#cursor` or any live
+   * mark in a single `splice()`.
    */
   #trimHistory() {
+    if (this.#history.length === 0) {
+      this.#historyStart = this.#historyEnd;
+      return;
+    }
+
     let floor = this.#cursor;
 
     for (const record of this.#marks) {
@@ -475,38 +593,38 @@ export class RewindableState {
       }
     }
 
-    while ((this.#history.length > 0)
-        && ((this.#historyStart + this.#history[0].length) <= floor)) {
-      this.#historyStart += this.#history[0].length;
-      this.#history.shift();
+    if (floor >= this.#historyEnd) {
+      this.#history.length = 0;
+      this.#historyStart   = this.#historyEnd;
+      this.#baseOffset     = 0;
+      this.#tailFill       = 0;
+      return;
     }
 
-    if (this.#history.length === 0) {
-      this.#historyStart = this.#historyEnd;
-    } else {
-      const dead = floor - this.#historyStart;
+    const dead = floor - this.#historyStart;
 
-      if (dead >= RewindableState.#TRIM_SLICE_THRESHOLD) {
-        // Copy out the live tail so an oversized leading chunk can be GC'd.
-        this.#history[0]   = this.#history[0].slice(dead);
-        this.#historyStart = floor;
-      } else if ((this.#marks.length === 0) && (dead > 0)) {
-        // Keep `#historyStart === #cursor` strictly on unmarked replay tails.
-        this.#history[0]   = this.#history[0].subarray(dead);
-        this.#historyStart = floor;
-      }
+    if (dead <= 0) {
+      return;
     }
+
+    const blockSize = RewindableState.#BLOCK_SIZE;
+    const totalOff  = this.#baseOffset + dead;
+    const drop      = Math.floor(totalOff / blockSize);
+
+    if (drop > 0) {
+      this.#history.splice(0, drop);
+    }
+
+    this.#historyStart = floor;
+    this.#baseOffset   = totalOff - (drop * blockSize);
   }
 
   //
   // Static members
   //
 
-  /**
-   * @type {number} Dead leading bytes in `#history[0]` above which
-   * {@link #trimHistory} copies the live tail to let the old buffer be GC'd.
-   */
-  static #TRIM_SLICE_THRESHOLD = 65536;
+  /** @type {number} Fixed size of each recorded history block, in bytes. */
+  static #BLOCK_SIZE = 65536;
 
   static {
     Object.freeze(this);

@@ -1065,5 +1065,121 @@ describe('RewindableState', () => {
     // Unconsumed replay tail drains to zero once read past.
     expect(state.inner.readAll('big').value.length).toBe(150000 - 130500);
     expect(state._testing_historyBytes()).toBe(0);
+    expect(state._testing_historyBlockCount()).toBe(0);
+  });
+
+  test('packs small pieces into fixed 64 KiB blocks regardless of chunk size', () => {
+    const total = 150000;
+    const data  = new Uint8Array(total);
+
+    for (let i = 0; i < total; i++) {
+      data[i] = (i * 31 + 7) & 0xff;
+    }
+
+    for (const pieceSize of [1, 7, 50, 65536]) {
+      const state = new RewindableState(
+        new InputStreamState(sourceOver(data, pieceSize).source), 'small');
+      const m = state.mark();
+      const first = state.inner.readAll('small').value;
+
+      expect(first.length).toBe(total);
+      expect(state._testing_historyBytes()).toBe(total);
+      expect(state._testing_historyBlockCount()).toBe(Math.ceil(total / 65536));
+
+      state.rewind(m);
+
+      const second = state.inner.readAll('small').value;
+
+      expect([...second]).toStrictEqual([...data]);
+
+      state.release(m);
+      expect(state._testing_historyBytes()).toBe(0);
+      expect(state._testing_historyBlockCount()).toBe(0);
+    }
+  });
+
+  test('preserves exact bytes across 64 KiB block edges through mark, rewind, release, and peek', () => {
+    // 3 full blocks + tail, with distinctive bytes at every block boundary.
+    const total = (65536 * 3) + 123;
+    const data  = new Uint8Array(total);
+
+    for (let i = 0; i < total; i++) {
+      data[i] = ((i * 17) ^ (i >>> 8)) & 0xff;
+    }
+
+    // 1. Peek byte landing right on a 64 KiB edge (maxBytes = 65535 and 65536).
+    for (const limit of [65535, 65536]) {
+      const state = new RewindableState(
+        new InputStreamState(sourceOver(data, 50).source), 'edge');
+      const m = state.mark(limit);
+      const got = /** @type {FabricBlob} */ (state.inner.readBytes(limit, 'edge'));
+
+      expect(got.value.length).toBe(limit);
+      expect(() => state.inner.readByte('edge'))
+        .toThrow(`Cannot read past a mark's limit of ${limit} bytes.`);
+
+      // Block count reflects `limit + 1` bytes packed into 64 KiB blocks.
+      expect(state._testing_historyBytes()).toBe(limit + 1);
+      expect(state._testing_historyBlockCount()).toBe(
+        Math.ceil((limit + 1) / 65536));
+
+      state.rewind(m);
+
+      const replayed = /** @type {FabricBlob} */ (
+        state.inner.readBytes(limit, 'edge'));
+
+      expect([...replayed.value])
+        .toStrictEqual([...data.subarray(0, limit)]);
+
+      state.release(m);
+
+      // Peeked byte at `limit` and all remaining bytes stay intact.
+      const rest = state.inner.readAll('edge').value;
+
+      expect(rest.length).toBe(total - limit);
+      expect([...rest]).toStrictEqual([...data.subarray(limit)]);
+      expect(state._testing_historyBytes()).toBe(0);
+      expect(state._testing_historyBlockCount()).toBe(0);
+    }
+
+    // 2. Prepending buffered bytes onto an unmarked replay tail both within
+    //    `baseOffset` and spanning multiple new leading blocks.
+    for (const readBeforeRemark of [10, 65536, 70000]) {
+      const state = new RewindableState(
+        new InputStreamState(sourceOver(data, 65536).source), 'prepend');
+      const m1 = state.mark();
+
+      // Record > 2.5 blocks, then rewind and release to leave an unmarked tail.
+      expect(state.inner.readBytes(170000, 'prepend')?.value.length)
+        .toBe(170000);
+      state.rewind(m1);
+      state.release(m1);
+
+      // Read `readBeforeRemark` bytes (advancing `#inner` and leaving both
+      // `#inner.#buffer` bytes and an unmarked `#history` tail), then re-mark.
+      const head = /** @type {FabricBlob} */ (
+        state.inner.readBytes(readBeforeRemark, 'prepend'));
+
+      expect([...head.value]).toStrictEqual(
+        [...data.subarray(0, readBeforeRemark)]);
+
+      const m2    = state.mark();
+      const mid1  = /** @type {FabricBlob} */ (
+        state.inner.readBytes(80000, 'prepend'));
+
+      expect([...mid1.value]).toStrictEqual(
+        [...data.subarray(readBeforeRemark, readBeforeRemark + 80000)]);
+
+      state.rewind(m2);
+
+      const rest = state.inner.readAll('prepend').value;
+
+      expect(rest.length).toBe(total - readBeforeRemark);
+      expect([...rest]).toStrictEqual([...data.subarray(readBeforeRemark)]);
+
+      state.release(m2);
+      expect(state._testing_historyBytes()).toBe(0);
+      expect(state._testing_historyBlockCount()).toBe(0);
+    }
   });
 });
