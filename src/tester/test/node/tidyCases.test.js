@@ -5,7 +5,7 @@
 
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync,
+  mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync,
   statSync, writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,7 +19,7 @@ const SCRIPT = join(dirname(fileURLToPath(import.meta.url)),
 
 /** A case with a file which belongs outside, and where it then is. */
 const UNTIDY = '# H.\n\nf.flan:\n1\n2\n--\n\n$ x\n--\n';
-const TIDY   = { 'a/a-1.txt': '# H.\n\n$ x\n--\n', 'a/a-1/f.flan': '1\n2\n' };
+const TIDY   = { 'a/a-1/main.txt': '# H.\n\n$ x\n--\n', 'a/a-1/f.flan': '1\n2\n' };
 
 /** The directory of the running test. */
 let dir = '';
@@ -80,11 +80,11 @@ function run(args = [], limit = null) {
 }
 
 test('tidies, and then has nothing to do', () => {
-  write({ 'a/a-1.txt': UNTIDY });
+  write({ 'a/a-1/main.txt': UNTIDY });
 
   const first = run();
 
-  expect(first.stdout).toContain('a/a-1.txt: Put in `a/a-1/`: f.flan');
+  expect(first.stdout).toContain('a/a-1: Put beside `main.txt`: f.flan');
   expect(first.status).toBe(0);
   expect(readAll()).toEqual(TIDY);
 
@@ -95,44 +95,42 @@ test('tidies, and then has nothing to do', () => {
   expect(readAll()).toEqual(TIDY);
 });
 
-test('moves files inline, and removes the empty directory', () => {
-  write({ 'a/a-1.txt': '# H.\n\n$ x\n--\n', 'a/a-1/f.fval': '1\n' });
+test('moves files inline', () => {
+  write({ 'a/a-1/main.txt': '# H.\n\n$ x\n--\n', 'a/a-1/f.fval': '1\n' });
 
   expect(run().status).toBe(0);
   expect(readAll())
-    .toEqual({ 'a/a-1.txt': '# H.\n\nf.fval:\n1\n--\n\n$ x\n--\n' });
-  expect(existsSync(join(dir, 'a', 'a-1'))).toBe(false);
+    .toEqual({ 'a/a-1/main.txt': '# H.\n\nf.fval:\n1\n--\n\n$ x\n--\n' });
 });
 
 test('writes nothing with `--check`, and fails if a case is not tidy', () => {
-  write({ 'a/a-1.txt': UNTIDY });
+  write({ 'a/a-1/main.txt': UNTIDY });
 
   const before = readAll();
   const result = run(['--check']);
 
-  expect(result.stdout).toContain('a/a-1.txt: These belong in `a/a-1/`: f.flan');
+  expect(result.stdout).toContain('a/a-1: These belong beside `main.txt`: f.flan');
   expect(result.status).toBe(1);
   expect(readAll()).toEqual(before);
-  expect(readdirSync(join(dir, 'a'))).toEqual(['a-1.txt']);
 
   expect(run().status).toBe(0);
   expect(run(['--check']).status).toBe(0);
 });
 
 test('writes nothing if any case has a problem', () => {
-  write({ 'a/a-1.txt': UNTIDY, 'a/a-2.txt': 'what?\n' });
+  write({ 'a/a-1/main.txt': UNTIDY, 'a/a-2/main.txt': 'what?\n' });
 
   const before = readAll();
   const result = run();
 
-  expect(result.stderr).toContain('a/a-2.txt:1: ');
+  expect(result.stderr).toContain('a/a-2/main.txt:1: ');
   expect(result.stderr).toContain('1 case(s) with problems; nothing changed.');
   expect(result.status).toBe(1);
   expect(readAll()).toEqual(before);
 });
 
 test('says so when nothing matches `--only`', () => {
-  write({ 'a/a-1.txt': UNTIDY });
+  write({ 'a/a-1/main.txt': UNTIDY });
 
   const result = run(['--only=zzz']);
 
@@ -150,7 +148,7 @@ describe('when a write fails', () => {
    * @param {object} tidy The files which the next run leaves.
    */
   function expectRecovery(source, failing, left, tidy) {
-    write({ 'a/a-1.txt': source });
+    write({ 'a/a-1/main.txt': source });
 
     const failed = run([], 4);
 
@@ -169,15 +167,15 @@ describe('when a write fails', () => {
     const source = `f.flan:\n1\n2\n--\n${rest}`;
     const file   = { 'a/a-1/f.flan': '1\n2\n' };
 
-    expectRecovery(source, 'a/a-1.txt',
-      { 'a/a-1.txt': source, ...file }, { 'a/a-1.txt': rest, ...file });
+    expectRecovery(source, 'a/a-1/main.txt',
+      { 'a/a-1/main.txt': source, ...file }, { 'a/a-1/main.txt': rest, ...file });
   });
 
-  test('leaves no part of a file of the case directory', () => {
+  test('leaves no part of a file beside the case file', () => {
     const long   = '1\n'.repeat(5000);
     const source = `f.flan:\n${long}--\n$ x\n--\n`;
 
-    expectRecovery(source, 'a/a-1/f.flan', { 'a/a-1.txt': source },
-      { 'a/a-1.txt': '$ x\n--\n', 'a/a-1/f.flan': long });
+    expectRecovery(source, 'a/a-1/f.flan', { 'a/a-1/main.txt': source },
+      { 'a/a-1/main.txt': '$ x\n--\n', 'a/a-1/f.flan': long });
   });
 });

@@ -7,12 +7,12 @@ import { TidyPlan } from './TidyPlan.js';
 /** @typedef {{ start: number, end: number }} Span */
 
 /**
- * Planner of moves of files between the conformance cases' case files and
- * their case directories, by the placement rule that `conformance/README.md`
- * states. Where the rule leaves a choice (a case whose files are each a single
- * line _may_ keep them inline), a tidy case keeps them inline. An instance
- * plans for one case. Runtime-neutral (no file access): it takes the files'
- * texts, and `tidy-cases.js` carries out the plans.
+ * Planner of moves of files between sections of the conformance cases' case
+ * files and files beside them, by the placement rule that
+ * `conformance/README.md` states. Where the rule leaves a choice (a case whose
+ * files are each a single line _may_ keep them inline), a tidy case keeps them
+ * inline. An instance plans for one case. Runtime-neutral (no file access): it
+ * takes the files' texts, and `tidy-cases.js` carries out the plans.
  */
 export class CaseTidier {
   /** @type {CaseFile} The case, as it stands. */
@@ -83,7 +83,7 @@ export class CaseTidier {
         ? this.#textWithout(movedOut)
         : this.#textWith(movedIn),
       directoryFiles: [...kept, ...movedOut].map((f) => ({
-        path: `${TidyPlan.directoryOf(path)}/${f.name}`,
+        path: `${this.#caseFile.directory}/${f.name}`,
         text: CaseTidier.#textOf(f)
       }))
     });
@@ -127,8 +127,7 @@ export class CaseTidier {
    * @returns {?string} The problem's message, or `null` if there is none.
    */
   #nameProblemOf(movedOut) {
-    const { path }  = this.#caseFile;
-    const directory = TidyPlan.directoryOf(path);
+    const { directory, path } = this.#caseFile;
 
     for (const { line, name } of movedOut) {
       if (!CaseFile.isCaseDirectoryFile(`${directory}/${name}`)) {
@@ -326,9 +325,8 @@ export class CaseTidier {
    *   directory, with paths relative to it.
    * @param {Function} decodeValues The `values` decoder; see
    *   `CaseFile.parse()`.
-   * @param {string} [only] Text which the path of a case file, or of its case
-   *   directory (with a `/` at the end), must contain for the case to be
-   *   planned for.
+   * @param {string} [only] Text which the path of a case file must contain for
+   *   the case to be planned for.
    * @returns {Array<TidyPlan>} A plan per case, including those for which
    *   nothing moves, and one with a problem per file whose path is wrong.
    */
@@ -337,23 +335,28 @@ export class CaseTidier {
     const isGenerated = (path) => path.startsWith(`${LabsFixtures.DIR}/`);
     const result      = [];
 
-    // A path selects a case by the case file or by the case directory, and so
-    // selects a misplaced file where the case directory goes, too.
-    const isSelected = (path) => {
-      const directory = TidyPlan.directoryOf(path);
-      return `${directory}.txt`.includes(only) || `${directory}/`.includes(only);
-    };
+    // A run which was killed may leave one of these. The case file beside it
+    // is whole.
+    for (const { path } of files) {
+      if (TidyPlan.isTemporaryPath(path) && path.includes(only)) {
+        result.push(new TidyPlan(path, {
+          problem: `${path}: This is left from a run of the tidying tool which was cut short. Delete it: the case has lost nothing.`
+        }));
+      }
+    }
 
-    for (const parsed of CaseFile.parseEach(files, decodeValues)) {
+    const rest = files.filter(({ path }) => !TidyPlan.isTemporaryPath(path));
+
+    for (const parsed of CaseFile.parseEach(rest, decodeValues)) {
       const { path, error } = parsed;
       let   { caseFile }    = parsed;
       let   copied          = [];
 
-      if (!isSelected(path)) {
+      if (!path.includes(only)) {
         continue;
       } else if (caseFile === null) {
         ({ caseFile, copied } =
-          CaseTidier.#parseWithoutCopies(path, files, decodeValues));
+          CaseTidier.#parseWithoutCopies(path, rest, decodeValues));
       }
 
       if (caseFile === null) {
@@ -364,7 +367,7 @@ export class CaseTidier {
           new CaseTidier(caseFile, text, decodeValues, copied).plan());
       } else if (caseFile.files.some((f) => f.span === null)) {
         result.push(new TidyPlan(path, {
-          problem: `${path}: A generated case must have its files inline, with no case directory.`
+          problem: `${path}: A generated case must have its files inline, with nothing beside its case file.`
         }));
       }
     }
@@ -467,8 +470,9 @@ export class CaseTidier {
    */
   static #parseWithoutCopies(path, files, decodeValues) {
     const failed    = { caseFile: null, copied: [] };
-    const prefix    = `${TidyPlan.directoryOf(path)}/`;
-    const inside    = files.filter((f) => f.path.startsWith(prefix));
+    const prefix    = `${CaseFile.directoryOf(path)}/`;
+    const inside    = files.filter(
+      (f) => f.path.startsWith(prefix) && (f.path !== path));
     const caseText  = files.find((f) => f.path === path)?.text ?? null;
     const headers   = new Set(caseText?.split('\n') ?? []);
     const nameOf    = (file) => file.path.slice(prefix.length);

@@ -1,7 +1,9 @@
+import { CaseFile } from './CaseFile.js';
+
 /**
  * What tidying one conformance case comes to: the files which move between
- * its case file and its case directory, and what to write and remove to move
- * them, or the problem which prevents it. `CaseTidier` makes these.
+ * sections of its case file and files beside it, and what to write and remove
+ * to move them, or the problem which prevents it. `CaseTidier` makes these.
  */
 export class TidyPlan {
   /** @type {string} The case file's path. */
@@ -11,8 +13,8 @@ export class TidyPlan {
   #problem;
 
   /**
-   * @type {ReadonlyArray<string>} Names of the files which move out, to the
-   * case directory.
+   * @type {ReadonlyArray<string>} Names of the files which move out, to be
+   * beside the case file.
    */
   #movedOut;
 
@@ -26,8 +28,8 @@ export class TidyPlan {
   #text;
 
   /**
-   * @type {ReadonlyArray<{ path: string, text: string }>} The case
-   * directory's files, once tidied.
+   * @type {ReadonlyArray<{ path: string, text: string }>} The files beside the
+   * case file, once tidied.
    */
   #directoryFiles;
 
@@ -44,7 +46,7 @@ export class TidyPlan {
    * @param {Array<string>} [parts.movedIn] Names of the files which move in.
    * @param {string} [parts.text] The case file's text, once tidied.
    * @param {Array<{ path: string, text: string }>} [parts.directoryFiles]
-   *   The case directory's files, once tidied.
+   *   The files beside the case file, once tidied.
    */
   constructor(path, {
     problem = null, movedOut = [], movedIn = [], text = '',
@@ -64,9 +66,14 @@ export class TidyPlan {
   // Instance members
   //
 
+  /** @returns {string} The path of the case's directory, which names it. */
+  get directory() {
+    return CaseFile.directoryOf(this.#path);
+  }
+
   /**
-   * @returns {ReadonlyArray<{ path: string, text: string }>} The case
-   * directory's files, once tidied.
+   * @returns {ReadonlyArray<{ path: string, text: string }>} The files beside
+   * the case file, once tidied.
    */
   get directoryFiles() {
     return this.#directoryFiles;
@@ -74,7 +81,7 @@ export class TidyPlan {
 
   /**
    * @returns {ReadonlyArray<{ path: string, text: string }>} The files to
-   * write: the new ones of the case directory, and then the case file. Empty
+   * write: the new ones beside the case file, and then the case file. Empty
    * if nothing moves.
    */
   get filesToWrite() {
@@ -99,8 +106,8 @@ export class TidyPlan {
   }
 
   /**
-   * @returns {ReadonlyArray<string>} Names of the files which move out, to
-   * the case directory.
+   * @returns {ReadonlyArray<string>} Names of the files which move out, to be
+   * beside the case file.
    */
   get movedOut() {
     return this.#movedOut;
@@ -126,33 +133,46 @@ export class TidyPlan {
     return this.#problem;
   }
 
+  /**
+   * @returns {string} The path of the temporary file by way of which the case
+   * file is replaced. It is not one that a file of a case may have, so one
+   * which is left behind is never taken for the case's.
+   */
+  get temporaryPath() {
+    return this.#pathOf(TidyPlan.#TEMPORARY_NAME);
+  }
+
   /** @returns {string} The case file's text, once tidied. */
   get text() {
     return this.#text;
   }
 
   /**
-   * Gets the path of a file in the case directory.
+   * Gets the path of a file beside the case file.
    *
    * @param {string} name The file's name.
    * @returns {string} The path.
    */
   #pathOf(name) {
-    return `${TidyPlan.directoryOf(this.#path)}/${name}`;
+    return `${this.directory}/${name}`;
   }
 
   //
   // Static members
   //
 
+  /** @type {string} The name of the temporary file. */
+  static #TEMPORARY_NAME = `.${CaseFile.MAIN_NAME}.tidying`;
+
   /**
-   * Gets the path of a case file's case directory.
+   * Indicates whether the given path is that of a temporary file; see
+   * {@link TidyPlan#temporaryPath}.
    *
-   * @param {string} path The case file's path.
-   * @returns {string} The directory's path.
+   * @param {string} path The path.
+   * @returns {boolean} `true` iff it is.
    */
-  static directoryOf(path) {
-    return path.replace(/\.txt$/, '');
+  static isTemporaryPath(path) {
+    return path.endsWith(`/${TidyPlan.#TEMPORARY_NAME}`);
   }
 
   static {

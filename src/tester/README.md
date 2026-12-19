@@ -39,8 +39,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `CaseUpdater.js`: rewrites a case file's expectations from the outcomes
     `run-cli.js --update` observes. `Inexpressible.js` is the error it throws
     and catches for an outcome that cannot be written as an expectation.
-  * `tidy-cases.js`: moves files between the case files and their case
-    directories, by the placement rule in `conformance/README.md`.
+  * `tidy-cases.js`: moves files between sections of the case files and files
+    beside them, by the placement rule in `conformance/README.md`.
     `scripts/dev-tidy-conformance` wraps it. `CaseTidier.js` plans the moves,
     with no file access, and checks that a case stays equivalent; a
     `TidyPlan.js` instance is its plan for one case; and `TidyWriter.js`

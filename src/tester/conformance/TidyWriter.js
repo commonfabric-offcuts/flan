@@ -1,17 +1,17 @@
 import {
-  closeSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync,
-  renameSync, rmdirSync, rmSync, statSync, writeFileSync
+  closeSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync,
+  writeFileSync
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
-import { TidyPlan } from './TidyPlan.js';
+/** @typedef {import('./TidyPlan.js').TidyPlan} TidyPlan */
 
 /**
  * Writer which carries out `TidyPlan`s on disk. Node-only.
  *
  * A run which is cut short, by an error or otherwise, loses nothing: at every
  * moment, each of a case's files is whole in at least one of the two places,
- * the case file and the case directory. Files which move out are written
+ * the case file and a file beside it. Files which move out are written
  * before the case file gives them up, and those which move in are removed only
  * once the case file has them. The case file itself is replaced in one step.
  */
@@ -34,28 +34,24 @@ export class TidyWriter {
   //
 
   /**
-   * Carries out a plan. An identical copy of a file which is to be written to
-   * the case directory may be there already, as an earlier run which was cut
-   * short leaves one.
+   * Carries out a plan. A file which is to be written beside the case file may
+   * be there already, if it is identical, as an earlier run which was cut short
+   * leaves one.
    *
    * @param {TidyPlan} plan The plan.
    * @throws {Error} Thrown if it cannot be done, with the path, relative to
    *   the conformance directory, of the file with the trouble.
    */
   carryOut(plan) {
-    const directory = TidyPlan.directoryOf(plan.path);
-    let   path      = directory;
+    let path = plan.path;
 
     try {
-      if (plan.movedOut.length !== 0) {
-        mkdirSync(this.#full(path), { recursive: true });
-      }
-
       for (const file of plan.filesToWrite) {
         path = file.path;
 
         if (path === plan.path) {
-          TidyWriter.#replace(this.#full(path), file.text);
+          TidyWriter.#replace(
+            this.#full(path), this.#full(plan.temporaryPath), file.text);
         } else {
           TidyWriter.#create(this.#full(path), file.text);
         }
@@ -63,12 +59,6 @@ export class TidyWriter {
 
       for (path of plan.pathsToRemove) {
         rmSync(this.#full(path));
-      }
-
-      path = directory;
-
-      if (plan.movedIn.length !== 0) {
-        TidyWriter.#removeIfEmpty(this.#full(path));
       }
     } catch (e) {
       const message = (e instanceof Error) ? e.message : String(e);
@@ -91,7 +81,7 @@ export class TidyWriter {
   //
 
   /**
-   * Makes a file of the case directory, unless it is there already.
+   * Makes a file beside the case file, unless it is there already.
    *
    * @param {string} full The full path.
    * @param {string} text The text.
@@ -119,39 +109,19 @@ export class TidyWriter {
   }
 
   /**
-   * Removes a case directory if it has no files. A `.DS_Store`, which
-   * `loadFiles()` passes over, does not count as one, and goes with it.
+   * Replaces a file in one step, by way of a temporary file, which does not
+   * outlast a failure.
    *
    * @param {string} full The full path.
-   */
-  static #removeIfEmpty(full) {
-    const names = readdirSync(full);
-
-    if (names.every((name) => name === '.DS_Store')) {
-      for (const name of names) {
-        rmSync(join(full, name));
-      }
-
-      rmdirSync(full);
-    }
-  }
-
-  /**
-   * Replaces a file in one step, by way of a temporary file beside it, which
-   * does not outlast a failure.
-   *
-   * @param {string} full The full path.
+   * @param {string} temporary The full path of the temporary file.
    * @param {string} text The new text.
    * @throws {Error} Thrown if it cannot be done. The file is then as it was.
    */
-  static #replace(full, text) {
-    const target    = realpathSync(full);
-    const temporary = join(dirname(target), `.${basename(target)}.tidying`);
-
-    TidyWriter.#writeNew(temporary, text, statSync(target).mode);
+  static #replace(full, temporary, text) {
+    TidyWriter.#writeNew(temporary, text, statSync(full).mode);
 
     try {
-      renameSync(temporary, target);
+      renameSync(temporary, full);
     } catch (e) {
       rmSync(temporary, { force: true });
       throw e;
