@@ -396,16 +396,21 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     }
   });
 
-  test('reads synchronously from `stdin` and exits with `intrinsics.exit.break()` status', () => {
+  test('reads synchronously from `stdin` across entries and exits with `intrinsics.exit.break()` status', () => {
+    const readLine = 'dataFormats.string.reader('
+      + 'new base.RewindableInputStream(stdin)).read()\r';
     const res = runFlanPty(['--tty=none'], [
-      { send: 'dataFormats.string.read(stdin)\r', wait: 0.25 },
+      { send: readLine, wait: 0.25 },
       { send: 'from terminal\r', wait: 0.25 },
+      { send: readLine, wait: 0.25 },
+      { send: 'second line\r', wait: 0.25 },
       { send: 'intrinsics.exit.break(5)\r', wait: 0.25 }
     ]);
 
     expect(res.status).toBe(5);
     expect(res.ttyRestored).toBe(true);
     expect(res.output).toContain('"from terminal"\r\n');
+    expect(res.output).toContain('"second line"\r\n');
   });
 
   test('applies `--tty` colors in interactive output', () => {

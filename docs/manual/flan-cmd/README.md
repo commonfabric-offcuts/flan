@@ -237,7 +237,16 @@ Each entry whose value is not `void` prints that value to `stdout` as
 with objects' state), styled per `--tty`; a `void` entry prints nothing. The
 automatic binding `_` starts as `void` and updates to each non-`void` entry
 value (leaving `_` unchanged after a `void` entry) until an entry declares `_`.
-During evaluation, `stdin` reads live from the terminal in cooked mode.
+During evaluation, `stdin` reads live from the terminal in cooked mode. Reading
+a line with
+`dataFormats.string.reader(new base.RewindableInputStream(stdin)).read()` does
+not lose the next line: cooked mode delivers one line per OS read and
+`RewindableInputStream` calls `readSome()`, so a single-line read consumes only
+that line and leaves any later line for the prompt or a later entry. If more
+than one value sits on the same line (such as `1 2` read through
+`dataFormats.fval1.reader`), the unread remainder of that line stays buffered in
+that `RewindableInputStream`; reuse one wrapper and reader across entries if you
+want subsequent reads to consume it.
 
 Syntax errors, unbound-variable errors, and ordinary runtime errors are written
 to `stderr` without ending the session. Entries are named `entry1`, `entry2`,

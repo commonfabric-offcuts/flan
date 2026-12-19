@@ -241,7 +241,8 @@ describe('FlanRepl', () => {
   test('reads synchronously from `stdin` when granted', () => {
     const { repl, take } = makeRepl({ stdin: 'hello\n' });
 
-    repl.evaluate('dataFormats.string.read(stdin)');
+    repl.evaluate(
+      'dataFormats.string.reader(new base.RewindableInputStream(stdin)).read()');
     expect(take()).toEqual({ stdout: '"hello"\n', stderr: '' });
     repl.close();
   });
