@@ -8,11 +8,11 @@ import { TidyPlan } from './TidyPlan.js';
 
 /**
  * Planner of moves of files between sections of the conformance cases' case
- * files and files beside them, by the placement rule that `conformance/README.md`
- * states. Where the rule leaves a choice (a case whose files are each a single
- * line _may_ keep them inline), a tidy case keeps them inline. An instance
- * plans for one case. Runtime-neutral (no file access): it takes the files'
- * texts, and `tidy-cases.js` carries out the plans.
+ * files and files beside them, by the placement rule that
+ * `conformance/README.md` states. Where the rule leaves a choice (a case whose
+ * files are each a single line _may_ keep them inline), a tidy case keeps them
+ * inline. An instance plans for one case. Runtime-neutral (no file access): it
+ * takes the files' texts, and `tidy-cases.js` carries out the plans.
  */
 export class CaseTidier {
   /** @type {CaseFile} The case, as it stands. */

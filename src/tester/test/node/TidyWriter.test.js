@@ -97,6 +97,17 @@ describe('carryOut()', () => {
       .toEqual(['g.fval', 'main.txt']);
   });
 
+  test('leaves no temporary file if the case file cannot be replaced', () => {
+    // A file cannot be renamed to where there is a directory.
+    rmSync(join(dir, 'a', 'a-1', 'main.txt'));
+    mkdirSync(join(dir, 'a', 'a-1', 'main.txt'));
+
+    expect(() => new TidyWriter(dir).carryOut(planOut({ 'f.fval': '1\n' })))
+      .toThrow('a/a-1/main.txt: ');
+    expect(readdirSync(join(dir, 'a', 'a-1')).sort())
+      .toEqual(['f.fval', 'main.txt']);
+  });
+
   test('does not write over a temporary file which was left behind', () => {
     const plan = planOut({ 'f.fval': '1\n' });
 

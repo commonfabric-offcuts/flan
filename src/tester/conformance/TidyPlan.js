@@ -2,8 +2,8 @@ import { CaseFile } from './CaseFile.js';
 
 /**
  * What tidying one conformance case comes to: the files which move between
- * sections of its case file and files beside it, and what to write and remove to move
- * them, or the problem which prevents it. `CaseTidier` makes these.
+ * sections of its case file and files beside it, and what to write and remove
+ * to move them, or the problem which prevents it. `CaseTidier` makes these.
  */
 export class TidyPlan {
   /** @type {string} The case file's path. */
