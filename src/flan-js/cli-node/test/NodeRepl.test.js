@@ -449,7 +449,9 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     expect(res.output).toContain('"from terminal"\r\n');
     expect(res.output).toContain(
       'Interrupted.\r\nNote: Checkpoint restored from before this entry.\r\n');
-    expect(res.output).toContain('it is closed.');
+    expect(res.output).toContain(
+      'Cannot read from this reader of `stdin`: a read of it was stopped.'
+      + ' Make a new one.');
     expect(res.output).toContain('"second line"\r\n');
   });
 

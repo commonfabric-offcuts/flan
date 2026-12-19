@@ -57,7 +57,8 @@ export class FabricFormatReader extends FabricObject {
 
   /**
    * @type {boolean} Whether a read of this reader was stopped partway by a
-   * vat-ending crash or `Ctrl-C`; subsequent reads refuse with `StreamClosed`.
+   * vat-ending crash or `Ctrl-C`; subsequent reads refuse with
+   * `StreamReadStopped`.
    */
   #aborted = false;
 
@@ -107,7 +108,7 @@ export class FabricFormatReader extends FabricObject {
    */
   readPublic() {
     if (this.#aborted) {
-      throw FlanRuntimeError.streamClosed(this.#stream.name, true);
+      throw FlanRuntimeError.streamReadStopped(this.#stream.name, true);
     }
 
     if (ActiveReads.active) {
@@ -126,7 +127,7 @@ export class FabricFormatReader extends FabricObject {
    */
   _model_read() {
     if (this.#aborted) {
-      throw FlanRuntimeError.streamClosed(this.#stream.name, true);
+      throw FlanRuntimeError.streamReadStopped(this.#stream.name, true);
     }
 
     if (ActiveReads.active) {

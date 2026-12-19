@@ -1034,6 +1034,27 @@ export class ProblemDocs {
         forms: [{}, { objectName: null }]
       }],
 
+      ['StreamReadStopped', {
+        doc:
+          'A read of a '
+          + '[`FormatReader`](../runtime/data-formats.md#formatreader) or '
+          + '[`RewindableInputStream`](../runtime/streams.md#rewindable-input-streams) '
+          + 'which an [interactive '
+          + 'session](../flan-cmd/README.md#interactive-session) closed because '
+          + 'an earlier read of it was stopped partway by a crash or `Ctrl-C`. '
+          + 'It can only come up in an interactive session; the underlying '
+          + 'stream (such as `stdin`) stays open, so making a new wrapper or '
+          + 'reader over it works. _kind_ is `reader` or `stream`, and '
+          + '_objectName_ is the underlying stream\'s name, absent for one with '
+          + 'none. Located at the method call.',
+        forms: [
+          { kind: 'reader' },
+          { kind: 'reader', objectName: null },
+          { kind: 'stream' },
+          { kind: 'stream', objectName: null }
+        ]
+      }],
+
       ['SuperLacksMethod', {
         doc:
           'A call on `super`, in a class\'s code (see '

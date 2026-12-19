@@ -1158,6 +1158,21 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * A read of a `FormatReader` or `RewindableInputStream` whose earlier read
+   * was stopped partway by a crash or `Ctrl-C` in an interactive session.
+   *
+   * @param {?string} objectName The underlying stream's name, or `null` if it
+   *   has none.
+   * @param {boolean} reader Whether the target is a `FormatReader` rather than
+   *   a `RewindableInputStream`.
+   * @returns {FlanRuntimeError} The error.
+   */
+  static streamReadStopped(objectName, reader) {
+    return FlanRuntimeError.ofProblem('StreamReadStopped',
+      { objectName, kind: reader ? 'reader' : 'stream' });
+  }
+
+  /**
    * A read of an input of a command-line tool (its input values, a program
    * file, an option file) which the input failed, as a host's input does
    * with an I/O error. The tool names the input before the message.

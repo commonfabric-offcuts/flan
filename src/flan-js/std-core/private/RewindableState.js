@@ -125,6 +125,12 @@ export class RewindableState {
   #closed = false;
 
   /**
+   * @type {boolean} Whether this wrapper was closed because an earlier read
+   * was stopped partway by a crash or `Ctrl-C`.
+   */
+  #aborted = false;
+
+  /**
    * @type {?StreamLocation} Location captured when this wrapper closed (or
    * noticed its wrapped stream closed), or `null` while open.
    */
@@ -280,6 +286,10 @@ export class RewindableState {
     if (this.closed) {
       if (!this.#closed) {
         this.#clearOnClose();
+      }
+
+      if (this.#aborted && !this.#wrapped.closed) {
+        throw FlanRuntimeError.streamReadStopped(path, false);
       }
 
       throw FlanRuntimeError.streamClosed(path, true);
@@ -768,6 +778,10 @@ export class RewindableState {
       const { line, column } = this.#tally.origin;
 
       this.#closedLocation = { byte: this.#cursor, line, column };
+    }
+
+    if (aborted) {
+      this.#aborted = true;
     }
 
     this.#closed = true;

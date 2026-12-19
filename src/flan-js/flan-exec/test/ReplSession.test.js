@@ -507,23 +507,29 @@ describe('ReplSession checkpoints', () => {
         // 1. Value reader (`fval1.reader`)
         evalEntry(session,
           'const sVal = new RewindableInputStream(fileSystem.openRead("val.txt"))');
+        evalEntry(session, 'const mVal = sVal.mark()');
         evalEntry(session, 'const rVal = fval1.reader(sVal)');
         expect(evalEntry(session, 'rVal.read()')).toEqual(new FabricInt(1n));
         expect(() => evalEntry(session, 'rVal.read()')).toThrow();
-        expect(() => evalEntry(session, 'rVal.read()'))
-          .toThrow('it is closed.');
-        expect(() => evalEntry(session, 'sVal.readByte()'))
-          .toThrow('it is closed.');
+        expect(evalEntry(session, 'mVal.isLive')).toBe(FabricBoolean.FALSE);
+        expect(() => evalEntry(session, 'rVal.read()')).toThrow(
+          'Cannot read from this reader of `val.txt`: a read of it was'
+          + ' stopped. Make a new one.');
+        expect(() => evalEntry(session, 'sVal.readByte()')).toThrow(
+          'Cannot read from this rewindable stream of `val.txt`: a read of it'
+          + ' was stopped. Make a new one.');
 
         // 2. Separated string reader (`@newlineSeparated`)
         evalEntry(session,
           'const sSep = new RewindableInputStream(fileSystem.openRead("sep.txt"))');
         evalEntry(session, 'const rSep = string.reader(sSep)');
         expect(() => evalEntry(session, 'rSep.read()')).toThrow();
-        expect(() => evalEntry(session, 'rSep.read()'))
-          .toThrow('it is closed.');
-        expect(() => evalEntry(session, 'sSep.readByte()'))
-          .toThrow('it is closed.');
+        expect(() => evalEntry(session, 'rSep.read()')).toThrow(
+          'Cannot read from this reader of `sep.txt`: a read of it was'
+          + ' stopped. Make a new one.');
+        expect(() => evalEntry(session, 'sSep.readByte()')).toThrow(
+          'Cannot read from this rewindable stream of `sep.txt`: a read of it'
+          + ' was stopped. Make a new one.');
 
         // 3. Terminated string reader (`@newlineTerminated`)
         evalEntry(session,
@@ -531,8 +537,9 @@ describe('ReplSession checkpoints', () => {
         evalEntry(session,
           'const rTerm = string.reader(sTerm, split: @newlineTerminated)');
         expect(() => evalEntry(session, 'rTerm.read()')).toThrow();
-        expect(() => evalEntry(session, 'rTerm.read()'))
-          .toThrow('it is closed.');
+        expect(() => evalEntry(session, 'rTerm.read()')).toThrow(
+          'Cannot read from this reader of `term.txt`: a read of it was'
+          + ' stopped. Make a new one.');
 
         // 4. Direct byte reads (`readByte`)
         evalEntry(session,
@@ -542,8 +549,9 @@ describe('ReplSession checkpoints', () => {
         expect(evalEntry(session, 'sByte.readByte()'))
           .toEqual(new FabricInt(0x62n));
         expect(() => evalEntry(session, 'sByte.readByte()')).toThrow();
-        expect(() => evalEntry(session, 'sByte.readByte()'))
-          .toThrow('it is closed.');
+        expect(() => evalEntry(session, 'sByte.readByte()')).toThrow(
+          'Cannot read from this rewindable stream of `byte.txt`: a read of it'
+          + ' was stopped. Make a new one.');
 
         // 5. Cross-vat `Forwarder` stream + reader:
         // (a) vat-ending failure in parent's parser closes both reader and
@@ -558,10 +566,12 @@ describe('ReplSession checkpoints', () => {
         evalEntry(session, 'const fwdR = fval1.reader(fwdS)');
         expect(() => evalEntry(session, 'fwdR.read()')).toThrow();
         expect(evalEntry(session, 'cv.ended')).toBe(FabricBoolean.FALSE);
-        expect(() => evalEntry(session, 'fwdR.read()'))
-          .toThrow('it is closed.');
-        expect(() => evalEntry(session, 'fwdS.readByte()'))
-          .toThrow('it is closed.');
+        expect(() => evalEntry(session, 'fwdR.read()')).toThrow(
+          'Cannot read from this reader of `fwd.txt`: a read of it was'
+          + ' stopped. Make a new one.');
+        expect(() => evalEntry(session, 'fwdS.readByte()')).toThrow(
+          'Cannot read from this rewindable stream of `fwd.txt`: a read of it'
+          + ' was stopped. Make a new one.');
 
         // (b) failure inside child vat ends child vat; later reads refuse.
         evalEntry(session,
@@ -582,10 +592,12 @@ describe('ReplSession checkpoints', () => {
         expect(evalEntry(session, 'rIn.read()'))
           .toEqual(new FabricString('line1'));
         expect(() => evalEntry(session, 'rIn.read()')).toThrow();
-        expect(() => evalEntry(session, 'rIn.read()'))
-          .toThrow('it is closed.');
-        expect(() => evalEntry(session, 'sIn.readByte()'))
-          .toThrow('it is closed.');
+        expect(() => evalEntry(session, 'rIn.read()')).toThrow(
+          'Cannot read from this reader of `stdin`: a read of it was stopped.'
+          + ' Make a new one.');
+        expect(() => evalEntry(session, 'sIn.readByte()')).toThrow(
+          'Cannot read from this rewindable stream of `stdin`: a read of it'
+          + ' was stopped. Make a new one.');
         expect(evalEntry(session,
           'string.reader(new RewindableInputStream(stdin)).read()'))
           .toEqual(new FabricString('line2'));
