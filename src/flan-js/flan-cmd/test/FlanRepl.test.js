@@ -1,0 +1,273 @@
+import { TtyOptions } from '@this/cli-common';
+import { Flan } from '@this/flan';
+import { Utf8 } from '@this/util';
+
+import { FlanCmd } from '#x/FlanCmd';
+import { FlanRepl } from '#x/FlanRepl';
+
+beforeAll(async () => {
+  await Flan.init();
+});
+
+/**
+ * Creates a `FlanRepl` with in-memory stdout, stderr, stdin, and file-close
+ * tracking.
+ *
+ * @param {object} [opts] Options.
+ * @param {string} [opts.stdin] Text available on `stdin`.
+ * @param {boolean} [opts.isTTY] Whether stdout is a terminal.
+ * @param {TtyOptions} [opts.tty] Parsed `--tty` options.
+ * @returns {{
+ *   repl: FlanRepl,
+ *   take: () => { stdout: string, stderr: string },
+ *   events: Array<string>
+ * }} The session and output helpers.
+ */
+function makeRepl(opts = {}) {
+  const { stdin = '', isTTY = false, tty = TtyOptions.DEFAULT } = opts;
+  let   stdout = '';
+  let   stderr = '';
+  const events = [];
+
+  let stdinBytes = Utf8.encode(stdin);
+
+  const io = {
+    version:         '1.2.3',
+    argv:            ['flan'],
+    isTTY,
+    columns:         isTTY ? 80 : null,
+    stderrIsTTY:     false,
+    stderrColumns:   null,
+    stdinIsTTY:      isTTY,
+    env:             {},
+    queryBackground: () => null,
+    write:           (fd, text) => {
+      if (fd === 1) {
+        stdout += text;
+      } else {
+        stderr += text;
+      }
+    },
+    openSource: (path) => {
+      if (path === '-') {
+        return {
+          read: (buffer) => {
+            const count = Math.min(buffer.length, stdinBytes.length);
+
+            buffer.set(stdinBytes.subarray(0, count));
+            stdinBytes = stdinBytes.subarray(count);
+            return count;
+          },
+          close: () => { /* Nothing to close. */ }
+        };
+      }
+      throw new Error('Cannot open file: ENOENT.');
+    },
+    openOutput: (path) => {
+      events.push(`open ${path}`);
+
+      return {
+        write:      () => { /* Nothing. */ },
+        writeBytes: () => { /* Nothing. */ },
+        close:      () => { events.push(`close ${path}`); }
+      };
+    }
+  };
+
+  const repl = new FlanRepl(io, { tty });
+
+  return {
+    repl,
+    events,
+    take: () => {
+      const result = { stdout, stderr };
+
+      stdout = '';
+      stderr = '';
+      return result;
+    }
+  };
+}
+
+describe('FlanRepl', () => {
+  test('evaluates expressions, prints values in debug form with state, and prints nothing for `void`', () => {
+    const { repl, take } = makeRepl();
+
+    expect(repl.evaluate('1 + 2').exitStatus).toBeNull();
+    expect(take()).toEqual({ stdout: '3\n', stderr: '' });
+
+    repl.evaluate('const x = _ * 10');
+    expect(take()).toEqual({ stdout: '', stderr: '' });
+
+    repl.evaluate('x');
+    expect(take()).toEqual({ stdout: '30\n', stderr: '' });
+
+    repl.evaluate(
+      'class Point {\n  const x\n  constructor(x) {}\n  public getX() => x\n}');
+    repl.evaluate('new Point(7)');
+    expect(take().stdout).toMatch(/^#Point\(\d+\) \{\n  x: 7\n\}\n$/);
+
+    repl.close();
+  });
+
+  test('provides the command-line prelude and applies `--tty` colors', () => {
+    const parsed         = FlanCmd.parseReplOptions(['--tty={ color: @ansi16 }'], {
+      version: '1.0.0', argv: ['flan'], env: {},
+      write: () => { /* Nothing. */ }
+    });
+    const { repl, take } = makeRepl({ tty: parsed.tty ?? TtyOptions.DEFAULT });
+
+    repl.evaluate('dataFormats.fval1.parse("42")');
+    expect(take()).toEqual({ stdout: '\u001b[34m42\u001b[0m\n', stderr: '' });
+    repl.close();
+  });
+
+  test('reports syntax, unbound, and runtime errors (including earlier entries) without ending the session', () => {
+    const { repl, take } = makeRepl();
+
+    repl.evaluate('[1,');
+    expect(take()).toEqual({ stdout: '', stderr: 'entry1:1:4: Expected a value.\n' });
+
+    repl.evaluate('nope + 1');
+    expect(take()).toEqual({
+      stdout: '', stderr: 'entry2:1:1-4: Unbound variable: `nope`.\n'
+    });
+
+    repl.evaluate('fn boom() => [1][@x]');
+    expect(take()).toEqual({ stdout: '', stderr: '' });
+
+    repl.evaluate('boom()');
+    expect(take().stderr).toBe(
+      'entry3:1:14-20: Index must be an `Int`; got a value of class `Symbol`.\n');
+
+    // Session is still alive.
+    repl.evaluate('1 + 1');
+    expect(take()).toEqual({ stdout: '2\n', stderr: '' });
+    repl.close();
+  });
+
+  test('resets the vat on stack overflow and closes open files', () => {
+    const { repl, take, events } = makeRepl();
+
+    repl.evaluate('const kept = 123');
+    repl.evaluate('const f = fileSystem.openWrite("tmp.txt")');
+    expect(take()).toEqual({ stdout: '', stderr: '' });
+
+    repl.evaluate('(fn spin(n) => spin(n + 1))(0)');
+    expect(take()).toEqual({
+      stdout: '',
+      stderr: 'The engine failed: the stack overflowed.\nflan: Vat ended; session reset.\n'
+    });
+    expect(events).toEqual(['open tmp.txt', 'close tmp.txt']);
+
+    // Previous bindings are gone after vat reset, and the new session works.
+    repl.evaluate('kept');
+    expect(take().stderr).toMatch(/Unbound variable: `kept`\./);
+    repl.evaluate('2 + 3');
+    expect(take()).toEqual({ stdout: '5\n', stderr: '' });
+    repl.close();
+  });
+
+  test('ends the session with status on `intrinsics.exit.break()` and closes files', () => {
+    const { repl, take, events } = makeRepl();
+
+    repl.evaluate('const f = fileSystem.openWrite("out.txt")');
+    const outcome = repl.evaluate('stdout.printStr("bye\\n"); intrinsics.exit.break(7)');
+
+    expect(outcome.exitStatus).toBe(7);
+    expect(repl.closed).toBe(true);
+    expect(take()).toEqual({ stdout: 'bye\n', stderr: '' });
+    expect(events).toEqual(['open out.txt', 'close out.txt']);
+  });
+
+  test('tracks partial output lines and handles `SIGINT` interruption', () => {
+    const { repl, take } = makeRepl();
+
+    const partial = repl.evaluate('stdout.printStr("hi")');
+
+    expect(partial.wrotePartialLine).toBe(true);
+    expect(take()).toEqual({ stdout: 'hi', stderr: '' });
+
+    const complete = repl.evaluate('stdout.printStr("ok\\n")');
+
+    expect(complete.wrotePartialLine).toBe(false);
+    expect(take()).toEqual({ stdout: 'ok\n', stderr: '' });
+
+    const interrupted = repl.evaluate('1 + 1', {
+      run: () => {
+        const err = new Error('Script execution was interrupted by `SIGINT`');
+
+        /** @type {*} */ (err).code = 'ERR_SCRIPT_EXECUTION_INTERRUPTED';
+        throw err;
+      }
+    });
+
+    expect(interrupted.exitStatus).toBeNull();
+    expect(take()).toEqual({ stdout: '', stderr: 'Interrupted.\n' });
+    repl.close();
+  });
+
+  test('reads synchronously from `stdin` when granted', () => {
+    const { repl, take } = makeRepl({ stdin: 'hello\n' });
+
+    repl.evaluate('dataFormats.string.read(stdin)');
+    expect(take()).toEqual({ stdout: '"hello"\n', stderr: '' });
+    repl.close();
+  });
+});
+
+describe('FlanCmd.parseReplOptions()', () => {
+  /**
+   * Calls `parseReplOptions` with captured output.
+   *
+   * @param {Array<string>} args Arguments.
+   * @returns {{ result: object, stdout: string, stderr: string }} Outcome.
+   */
+  const check = (args) => {
+    let stdout = '';
+    let stderr = '';
+    const result = FlanCmd.parseReplOptions(args, {
+      version: '1.2.3',
+      argv:    ['flan', ...args],
+      env:     {},
+      write:   (fd, text) => {
+        if (fd === 1) {
+          stdout += text;
+        } else {
+          stderr += text;
+        }
+      }
+    });
+
+    return { result, stdout, stderr };
+  };
+
+  test('selects interactive mode when no program is given', () => {
+    const { result, stdout, stderr } = check([]);
+
+    expect(result.interactive).toBe(true);
+    expect(result.exitStatus).toBeNull();
+    expect(stdout).toBe('');
+    expect(stderr).toBe('');
+  });
+
+  test('defers to `FlanCmd.run()` when a program argument is present', () => {
+    expect(check(['prog.flan']).result)
+      .toEqual({ interactive: false, tty: null, exitStatus: null });
+    expect(check(['-']).result)
+      .toEqual({ interactive: false, tty: null, exitStatus: null });
+    expect(check(['--eval', '1']).result)
+      .toEqual({ interactive: false, tty: null, exitStatus: null });
+  });
+
+  test('handles `--help`, `--version`, and usage errors', () => {
+    expect(check(['--version'])).toEqual({
+      result: { interactive: false, tty: null, exitStatus: 0 },
+      stdout: 'flan 1.2.3\n',
+      stderr: ''
+    });
+    expect(check(['--debug-ast']).result.exitStatus).toBe(2);
+    expect(check(['--eval']).result.exitStatus).toBe(2);
+    expect(check(['--bogus']).result.exitStatus).toBe(2);
+  });
+});
