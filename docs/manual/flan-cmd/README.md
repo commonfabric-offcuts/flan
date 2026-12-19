@@ -279,8 +279,8 @@ it: output already written to streams or files, input already read from
 streams, changes to files' contents, state changes inside child vats created by
 earlier entries, stream positions, and marks placed or released on earlier
 streams (marks placed on an earlier stream during an interrupted entry stay
-live on that stream). Any `RewindableInputStream` or `FormatReader` whose read was in progress when
-the entry stopped is closed so later reads fail with
+live on that stream). Any `RewindableInputStream` or `FormatReader` whose read
+was in progress when the entry stopped is closed so later reads fail with
 [`StreamReadStopped`](../flan/errors.md#streamreadstopped) rather than returning
 a wrong value; streams not being read stay untouched (marks included), and plain
 streams such as `stdin` stay open so a new wrapper over `stdin` works.

@@ -20,9 +20,9 @@ import { PrintFormat, TextPrintSink } from '@this/std-print';
  * and {@link ReplSession}, parses each entry with `FlanParser.parseReplEntry()`
  * and the command-line prelude, prints non-`void` values in the `debug` form
  * with objects' state (styled per `--tty`), formats syntax and runtime errors
- * without ending the session, resets the vat on vat-ending errors (limits or
- * engine failures such as stack overflow), and reports `intrinsics.exit`
- * status codes.
+ * without ending the session, restores the pre-entry checkpoint on vat-ending
+ * errors (limits or engine failures such as stack overflow) and `Ctrl-C`
+ * interrupts, and reports `intrinsics.exit` status codes.
  */
 export class FlanRepl {
   /** @type {object} The host I/O environment (see `FlanCmd.run()`). */
