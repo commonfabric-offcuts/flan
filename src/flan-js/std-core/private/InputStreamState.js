@@ -236,36 +236,15 @@ export class InputStreamState {
    * be. Closing a closed stream does nothing.
    */
   close() {
-    if (!this.#closed) {
-      const sourceAlreadyClosed = (this.#source.closed === true);
-
-      this.#settle();
-      this.#discarded += this.#start;
-      this.#closed     = true;
-      this.#buffer     = new Uint8Array(0);
-      this.#start      = 0;
-      this.#end        = 0;
-      this.#counted    = 0;
-      this.#series     = null;
-
-      if (!sourceAlreadyClosed) {
-        this.#source.close?.();
-      }
+    if (!this.closed) {
+      this.#closed  = true;
+      this.#buffer  = new Uint8Array(0);
+      this.#start   = 0;
+      this.#end     = 0;
+      this.#counted = 0;
+      this.#series  = null;
+      this.#source.close?.();
     }
-  }
-
-  /**
-   * Returns the `0`-based byte offset and `1`-based line and column of the
-   * next byte to be read. Readable whether or not the stream is closed.
-   *
-   * @returns {{ byte: number, line: number, column: number }} The location.
-   */
-  location() {
-    this.#settle();
-
-    const { line, column } = this.#tally.origin;
-
-    return { byte: this.#position, line, column };
   }
 
   /**

@@ -128,6 +128,13 @@ export class RewindableState {
   #closed = false;
 
   /**
+   * @type {?{ byte: number, line: number, column: number }} The location
+   * captured when this wrapper closed (or noticed its wrapped stream closed),
+   * or `null` while still open.
+   */
+  #closedLocation = null;
+
+  /**
    * Constructs an instance over a wrapped stream's state.
    *
    * @param {InputStreamState} wrapped The wrapped stream's state.
@@ -156,7 +163,7 @@ export class RewindableState {
     this.#inner = new InputStreamState(this.#replaySource);
 
     if (wrapped.closed) {
-      this.#closed = true;
+      this.#clearOnClose();
     }
   }
 
@@ -194,7 +201,6 @@ export class RewindableState {
   get inner() {
     if (this.#wrapped.closed && !this.#closed) {
       this.#clearOnClose();
-      this.#inner.close();
     }
 
     return this.#inner;
@@ -215,7 +221,11 @@ export class RewindableState {
    * stream is closed.
    */
   get location() {
-    return this.inner.location();
+    if (this.#wrapped.closed && !this.#closed) {
+      this.#clearOnClose();
+    }
+
+    return this.#closedLocation ?? this.#locationOfInner();
   }
 
   /**
@@ -410,11 +420,12 @@ export class RewindableState {
   }
 
   /**
-   * Marks the state closed, invalidates every live mark, and drops all
-   * retained history.
+   * Captures the location, marks the state closed, invalidates every live
+   * mark, and drops all retained history.
    */
   #clearOnClose() {
-    this.#closed = true;
+    this.#closedLocation ??= this.#locationOfInner();
+    this.#closed           = true;
 
     for (const record of this.#marks) {
       record.live = false;
@@ -447,6 +458,18 @@ export class RewindableState {
     }
 
     return { ceiling, maxBytes };
+  }
+
+  /**
+   * Computes the current location from {@link #inner}'s snapshot.
+   *
+   * @returns {{ byte: number, line: number, column: number }} The location.
+   */
+  #locationOfInner() {
+    const snap             = this.#inner.snapshot();
+    const { line, column } = snap.tally.origin;
+
+    return { byte: snap.position, line, column };
   }
 
   /**

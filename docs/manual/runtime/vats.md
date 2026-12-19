@@ -255,16 +255,16 @@ stands for it there is the receiving vat's own:
   a [`StreamMark`](./streams.md#streammark), or a breaker (an exit breaker
   among them), crosses as a **forwarder**: an object of the receiving vat, of
   the class `Forwarder`, whose `iota` is a fresh one of that vat's own, named
-  as the object's is. It answers the methods every object has itself (`iota`, `class`, `==`, and the rest) but `op as`, which an
-  object may define as its own; and every other method call, a call of it
-  included, is a **cross-vat call** (so is an operator's call of one of
-  its methods: `f + 1`, `f as C`, `x as f`, and `x instanceof f`): the
-  object's method, called in the object's own vat, synchronously, its
-  arguments crossing into that vat and its result back, as here. An `iota`
-  the method makes is of the object's vat. So a forwarder for a function
-  is a [callable](./function.md#callables) like the function, which a
-  built-in method that calls what it is given (`[1, 2].map(f)`) calls
-  across the vats in the same way.
+  as the object's is. It answers the methods every object has itself (`iota`,
+  `class`, `==`, and the rest) but `op as`, which an object may define as its
+  own; and every other method call, a call of it included, is a **cross-vat
+  call** (so is an operator's call of one of its methods: `f + 1`, `f as C`,
+  `x as f`, and `x instanceof f`): the object's method, called in the object's
+  own vat, synchronously, its arguments crossing into that vat and its result
+  back, as here. An `iota` the method makes is of the object's vat. So a
+  forwarder for a function is a [callable](./function.md#callables) like the
+  function, which a built-in method that calls what it is given
+  (`[1, 2].map(f)`) calls across the vats in the same way.
 * **Any other `iota`** crosses as a stand-in: an `iota` of the receiving
   vat's own, named as the original is.
 
