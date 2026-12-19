@@ -251,8 +251,8 @@ read are files of their own in its case directory, except for:
 
 A case in which each of the others is a single line may keep them all in the
 case file, where a table of short inputs is easier to read beside the commands
-which use them. The choice is made for a case and not for each file, so that the two
-texts of a round trip stay together.
+which use them. The choice is made for a case and not for each file, so that the
+two texts of a round trip stay together.
 
 ### Commands
 
@@ -292,9 +292,9 @@ break in the command's arguments, so it never ends an expression of a program
 the way a line break in Flan text does (see "Top-level programs" in the
 manual's [Flan](../docs/manual/flan/programs.md#top-level-programs) page). A
 program written one expression per line is a `.flan` file, given with
-`--load-from`. In a new case, a program too long for about two lines of a command
-line is in a `.flan` file too, unless giving it on the command line is the point
-of the case.
+`--load-from`. In a new case, a program too long for about two lines of a
+command line is in a `.flan` file too, unless giving it on the command line is
+the point of the case.
 
 When the command line ends in `| quote`, the expected output and the command's
 stdout are each read as one string value in FVAL1 and compared by content, so an
@@ -443,8 +443,9 @@ that run covers the whole generated suite.
 `scripts/dev-conformance` runs every case here against the built `fvi`
 implementations (see `docs/development/building.md`), through the runner
 above; <code>--only=<i>text</i></code> restricts it to the cases whose case
-file's path contains the text (so <code><i>area</i>-<i>what</i>/</code> names one
-case), and `--shell-only` to the command lines that the in-process run skips.
+file's path contains the text (so <code><i>area</i>-<i>what</i>/</code> names
+one case), and `--shell-only` to the command lines that the in-process run
+skips.
 
 ### Updating expectations
 
@@ -453,9 +454,10 @@ runs every command through that implementation and then rewrites each case
 file in place so that its expectations state what was observed: each command's
 expected output, `stderr:` block (present only when something was written to
 stderr), and `exit` line (present only for a nonzero status) are replaced,
-and nothing else in the file is touched. An update writes no file but case files:
-the other files of a case stay as they are. Two expectations are not rewritten: one taken from one of the case's
-files (<code>-- &lt; <i>name</i></code>) stays as the reference when the output
+and nothing else in the file is touched. An update writes no file but case
+files: the other files of a case stay as they are. Two expectations are not
+rewritten: one taken from one of the case's files
+(<code>-- &lt; <i>name</i></code>) stays as the reference when the output
 still matches that file, and is kept as written and reported when it does not,
 since a reference states intent; and one that cannot be written in this format
 (output that is not UTF-8 text, or a line that would read as a terminator) is
