@@ -2,10 +2,9 @@
 # `--incremental-writes=off` and `--incremental-writes=on` write the same
 # text for every value that is written: in every write format, in both
 # layouts, plain and colored, wrapped lines and their continuations
-# included. The `--tty` records which give a palette are read from file
-# sections. With `on`,
-# colored output is rendered a line at a time, and each line comes out as the
-# whole value's rendering has it.
+# included. The `--tty` records which give a palette are read from files. With
+# `on`, colored output is rendered a line at a time, and each line comes out as
+# the whole value's rendering has it.
 #
 
 $ fvi --incremental-writes=off < pair.fval

@@ -8,7 +8,7 @@
 # when it crosses back.
 #
 # `child.flan` makes a vat of a program (or of its text) and initializes
-# it, giving its face; most of the programs below declare `main` to give a
+# it, giving its face; most of the programs here declare `main` to give a
 # function as the face, which the cases then call.
 #
 

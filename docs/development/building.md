@@ -834,8 +834,12 @@ Docs: five checks over the project's Markdown files (every `*.md` outside
   built JS tree. After changing a problem or its description, regenerate the
   catalog with `scripts/dev-lint --docs --fix`.
 
+It also checks that each conformance case's files are in their places (see
+"Tidying the cases' files" below).
+
 `--js`, `--rust`, or `--docs` runs just that part. `--fix` applies ESLint's
-automatic fixes, runs `rustfmt`, and regenerates the runtime error catalog. See the coding guidelines under
+automatic fixes, runs `rustfmt`, regenerates the runtime error catalog, and
+tidies the conformance cases' files. See the coding guidelines under
 `docs/development/coding-guidelines/` for what the rules mean.
 
 ### Command examples
@@ -1166,9 +1170,10 @@ run which is killed may also leave a temporary file, `.main.txt.tidying`, which
 the script and the suite then report; delete it.
 
 `--check` changes nothing, and instead reports each case which the script would
-change, exiting nonzero if there is one. <code>--only=<i>text</i></code>
-restricts the run to case files whose path contains the text; it is an error if
-there is none. Review a run with `git diff`.
+change, exiting nonzero if there is one; `scripts/dev-lint --docs` does the
+same. <code>--only=<i>text</i></code> restricts the run to case files whose path
+contains the text; it is an error if there is none. Review a run with `git
+diff`.
 
 ### Syncing the labs fixtures
 

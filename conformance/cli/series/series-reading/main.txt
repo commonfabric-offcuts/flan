@@ -2,16 +2,8 @@
 # The default, `multi`: a series of values, each written as it is read.
 #
 
-#
-# Two adjacent values with no whitespace between, and comments between values.
-#
-
 empty.fval:
 --
-
-#
-# A value, then text that is not a value.
-#
 
 #
 # Only whitespace: no value at all.
@@ -27,6 +19,9 @@ false
 [30]
 --
 
+#
+# Two adjacent values with no whitespace between, and comments between values.
+#
 $ fvi --write-format=compact < adjacent.fval
 [1]
 [2]

@@ -4,11 +4,9 @@
 # object for a child each time), as callable and controllable as the parent,
 # until the controller reaps one (`reap()`).
 # The controller sees the whole tree beneath it, whatever state each vat is
-# in, much as a POSIX process manages its children. (The parent below makes
-# its children with the `vats` it is granted, when it is initialized.)
+# in, much as a POSIX process manages its children. (The parent, `parent.flan`,
+# makes its children with the `vats` it is granted, when it is initialized.)
 #
-
-# The same, for a program which does not call the parent's face.
 
 # The children, in the order made, the same `Vat` each time. A child's face
 # is its parent's, which the parent's own face may call.
@@ -47,6 +45,8 @@ $ flan --eval "$(cat tree.flan endChild.flan)"
 --
 
 # Ending the parent ends its children too, which stay listed, ended.
+# (`treeOnly.flan` is as `tree.flan` is, for a program which does not call the
+# parent's face.)
 
 $ flan --eval "$(cat treeOnly.flan endParent.flan)"
 [

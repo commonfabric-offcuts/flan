@@ -2,14 +2,14 @@
 # Colored FVJ1 output: depths, modes, palettes, the right margin, and the
 # border.
 #
-# Every case outside the last group reads its `--tty` record from a file
-# section, `--tty=@<name>`, and the record gives a complete palette: the
+# Every case outside the last group reads its `--tty` record from a
+# file, `--tty=@<name>`, and the record gives a complete palette: the
 # test palette, in which every kind but `border` sets all four style
 # properties (naming `border` at all turns the border on, so only the
 # border variants give it), or a variant of it named for the case's point,
 # with the entries under test marked. So nothing is inherited from the
 # default palettes, and a change to the defaults does not touch these
-# cases. A section is named `<palette>.<color>[.<mode>][.<width>].fval`,
+# cases. Such a file is named `<palette>.<color>[.<mode>][.<width>].fval`,
 # for the palette and for the other options beside it. The last group pins
 # the default palettes on purpose.
 #
