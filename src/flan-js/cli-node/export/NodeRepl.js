@@ -97,7 +97,7 @@ export class NodeRepl {
 
     if (version !== null) {
       output.write(
-        `flan ${version} (Opt-Enter for a new line, Ctrl-D to exit)\n`);
+        `flan ${version} (Opt-Enter for a new line, /exit to exit)\n`);
     }
 
     const proxy       = new PassThrough();
