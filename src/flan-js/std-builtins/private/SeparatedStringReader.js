@@ -153,7 +153,12 @@ export class SeparatedStringReader {
       if (slice.length !== 0) {
         try {
           text = StreamProtocol.decodeSingle(slice);
-        } catch {
+        } catch (e) {
+          if (!(e instanceof FlanSyntaxError)
+              && ((/** @type {*} */ (e))?.name !== 'TypeError')) {
+            throw e;
+          }
+
           this.#afterCR = false;
           throw StreamProtocol.invalidUtf8From(
             state.origin, skipped, slice, path);

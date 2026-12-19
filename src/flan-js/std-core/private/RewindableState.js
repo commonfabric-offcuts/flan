@@ -3,6 +3,7 @@ import { FlanArgError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
 
 import { ByteTally } from '#p/ByteTally';
 import { InputStreamState } from '#p/InputStreamState';
+import { ActiveReads } from '#x/ActiveReads';
 
 /** @typedef {import('#p/InputStreamState').ByteSource} ByteSource */
 /**
@@ -259,6 +260,17 @@ export class RewindableState {
   }
 
   /**
+   * Closes this wrapper without closing its wrapped plain stream (so `stdin`
+   * survives an interrupted read), skipping `#settle()` so a half-mutated
+   * block ring is never indexed.
+   */
+  abortFromInterrupt() {
+    if (!this.#closed) {
+      this.#clearOnClose(true);
+    }
+  }
+
+  /**
    * Checks that the wrapper and its wrapped stream are open.
    *
    * @param {?string} [path] The calling stream's name, for errors, or `null`.
@@ -280,8 +292,12 @@ export class RewindableState {
    */
   close() {
     if (!this.#closed) {
-      this.#clearOnClose();
-      this.#wrapped.close();
+      if (ActiveReads.aborting) {
+        this.#clearOnClose(true);
+      } else {
+        this.#clearOnClose(false);
+        this.#wrapped.close();
+      }
     }
   }
 
@@ -739,10 +755,15 @@ export class RewindableState {
   /**
    * Captures the location, marks the state closed, invalidates every live
    * mark, bumps `#revision`, and drops all retained history.
+   *
+   * @param {boolean} [aborted] Whether closing after an interrupted read (skips
+   *   `#settle()` so a half-mutated block ring is never read).
    */
-  #clearOnClose() {
+  #clearOnClose(aborted = false) {
     if (this.#closedLocation === null) {
-      this.#settle();
+      if (!aborted) {
+        this.#settle();
+      }
 
       const { line, column } = this.#tally.origin;
 

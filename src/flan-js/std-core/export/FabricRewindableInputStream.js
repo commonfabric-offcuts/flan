@@ -5,6 +5,7 @@ import { FlanArgError, FlanRuntimeError } from '@this/error';
 
 import { InputStreamState } from '#p/InputStreamState';
 import { RewindableState } from '#p/RewindableState';
+import { ActiveReads } from '#x/ActiveReads';
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricStreamMark } from '#x/FabricStreamMark';
 
@@ -100,6 +101,11 @@ export class FabricRewindableInputStream extends FabricInputStream {
    * @override
    */
   close() {
+    if (ActiveReads.active && !ActiveReads.aborting) {
+      ActiveReads.run(this.#rewindState, () => this.#rewindState.close());
+      return;
+    }
+
     this.#rewindState.close();
   }
 
@@ -124,7 +130,7 @@ export class FabricRewindableInputStream extends FabricInputStream {
    * @returns {FabricRecord} `{ byte, column, line }`.
    */
   ['_model_get location']() {
-    const { byte, line, column } = this.#rewindState.location;
+    const { byte, line, column } = this.#track(() => this.#rewindState.location);
 
     return new FabricRecord([
       ['byte', FabricInt.from(byte)],
@@ -176,10 +182,12 @@ export class FabricRewindableInputStream extends FabricInputStream {
       }
     }
 
-    const mark = this.#rewindState.mark(limit, this.name);
+    return this.#track(() => {
+      const mark = this.#rewindState.mark(limit, this.name);
 
-    return new FabricStreamMark(
-      this.#iotaFactory.makeIota(), this.#rewindState, mark, this.name);
+      return new FabricStreamMark(
+        this.#iotaFactory.makeIota(), this.#rewindState, mark, this.name);
+    });
   }
 
   /**
@@ -189,7 +197,7 @@ export class FabricRewindableInputStream extends FabricInputStream {
    * @returns {FabricBlob} The bytes, possibly none.
    */
   _model_readAll() {
-    return this.#rewindState.readAll(this.name);
+    return this.#track(() => this.#rewindState.readAll(this.name));
   }
 
   /**
@@ -199,9 +207,11 @@ export class FabricRewindableInputStream extends FabricInputStream {
    * @returns {?FabricInt} The byte, or `null` (`void`) at EOF.
    */
   _model_readByte() {
-    const byte = this.#rewindState.readByte(this.name);
+    return this.#track(() => {
+      const byte = this.#rewindState.readByte(this.name);
 
-    return (byte === null) ? null : FabricInt.from(byte);
+      return (byte === null) ? null : FabricInt.from(byte);
+    });
   }
 
   /**
@@ -232,7 +242,7 @@ export class FabricRewindableInputStream extends FabricInputStream {
       ? Number.MAX_SAFE_INTEGER
       : Number(wanted);
 
-    return this.#rewindState.readBytes(limit, this.name);
+    return this.#track(() => this.#rewindState.readBytes(limit, this.name));
   }
 
   /**
@@ -264,7 +274,20 @@ export class FabricRewindableInputStream extends FabricInputStream {
       ? Number.MAX_SAFE_INTEGER
       : Number(wanted);
 
-    return this.#rewindState.readSomeBlob(limit, this.name);
+    return this.#track(() => this.#rewindState.readSomeBlob(limit, this.name));
+  }
+
+  /**
+   * Runs `fn` under {@link ActiveReads} when a REPL entry is evaluating.
+   *
+   * @template T
+   * @param {() => T} fn The stream operation.
+   * @returns {T} What `fn` returns.
+   */
+  #track(fn) {
+    return ActiveReads.active
+      ? ActiveReads.run(this.#rewindState, fn)
+      : fn();
   }
 
   /**

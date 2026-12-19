@@ -1,6 +1,6 @@
 import { FlanArgError, FlanError } from '@this/error';
 import { Import } from '@this/flan-ast';
-import { FabricFileSystem, FabricVats } from '@this/std-core';
+import { ActiveReads, FabricFileSystem, FabricVats } from '@this/std-core';
 
 import { Cell } from '#p/Cell';
 import { ErrorValues } from '#p/ErrorValues';
@@ -185,6 +185,7 @@ export class ReplSession {
       ? new Set(vats.madeHandles)
       : null;
     const pendingMark     = PendingCells.mark();
+    const readsMark       = ActiveReads.begin();
 
     const state       = Frames.state;
     const top         = state.top;
@@ -224,6 +225,7 @@ export class ReplSession {
 
       throw e;
     } finally {
+      ActiveReads.finish(readsMark);
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
