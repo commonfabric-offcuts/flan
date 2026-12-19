@@ -192,6 +192,27 @@ describe('update()', () => {
       .toStrictEqual(['kept: stdout differs from `x.fval`']);
   });
 
+  test('keeps a reference under `stderr:`, matching or not', () => {
+    const source = 'e.txt:\noops\n--\n$ x\n--\nstderr:\n-- < e.txt\nexit 1\n';
+    const file   = CaseFile.parse('a/a-1.txt', source, values);
+    const same   =
+      CaseUpdater.update(file, [ok('', 'oops\n', 1)], quoted);
+    const stdout =
+      CaseUpdater.update(file, [ok('new\n', 'oops\n', 1)], quoted);
+
+    expect(same).toStrictEqual({ text: source, changed: 0, kept: [] });
+    expect(stdout.text).toBe(source.replace('$ x\n', '$ x\nnew\n'));
+
+    for (const stderr of ['other\n', '']) {
+      const result = CaseUpdater.update(file, [ok('', stderr, 1)], quoted);
+
+      expect(result.text).toBe(source);
+      expect(result.changed).toBe(0);
+      expect(result.kept.map((k) => k.note))
+        .toStrictEqual(['kept: stderr differs from `e.txt`']);
+    }
+  });
+
   test('keeps what cannot be written, and reports it', () => {
     const observed = [...MATCHING];
     observed[1] = { status: 0, stdout: new Uint8Array([0xff]), stderr: bytes('') };

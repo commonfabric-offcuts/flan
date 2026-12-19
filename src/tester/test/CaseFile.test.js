@@ -193,6 +193,10 @@ describe('parse()', () => {
     ${'f.txt:\nx\n--\nf.txt:\ny\n--\n$ fvi\n--\n'} | ${'a/a-1.txt:4: Duplicate file section: f.txt'}
     ${'stderr:\nx\n--\n$ fvi\n--\n'}               | ${'a/a-1.txt:1: A file section may not be named `stderr`.'}
     ${'f.txt:\nx\n--\n'}                           | ${'a/a-1.txt: No commands.'}
+    ${'../f.txt:\nx\n--\n$ fvi\n--\n'}             | ${'a/a-1.txt:1: The name of a file must be of ASCII letters, digits, `.`, `_`, and `-`, and begin with a letter or digit; got `../f.txt`.'}
+    ${'\u00e9.txt:\nx\n--\n$ fvi\n--\n'}           | ${'a/a-1.txt:1: The name of a file must be of ASCII letters, digits, `.`, `_`, and `-`, and begin with a letter or digit; got `\u00e9.txt`.'}
+    ${'$ fvi\n--\n\nexit 1\n'}                     | ${'a/a-1.txt:4: Expected a file section, a command, a comment, or a blank line: exit 1'}
+    ${'$ fvi\n--\nexit 1\nstderr:\nx\n--\n'}       | ${'a/a-1.txt:4: A file section may not be named `stderr`.'}
     ${'b: values\n1\n--\n$ fvi\n--\n'}             | ${'a/a-1.txt:1: In the values of `b`: Not a blob or a string.'}
   `('throws for a malformed file: $message', ({ body, message }) => {
     const decode = (t) => {
@@ -227,6 +231,24 @@ describe('parse()', () => {
     expect(first.span).toStrictEqual({ start: 6, end: 8 });
     expect(second.line).toBe(9);
     expect(second.span).toStrictEqual({ start: 9, end: 10 });
+  });
+
+  test('takes only exact terminators as ones', () => {
+    const file = CaseFile.parse('a/a-1.txt',
+      'f.txt:\n---\n-- x\n-- \n --\n--  < a\n-- < a b\n--\n$ fvi\n--\n', values);
+
+    expect(text(section(file, 'f.txt').bytes))
+      .toBe('---\n-- x\n-- \n --\n--  < a\n-- < a b\n');
+  });
+
+  test('records the names that expectations refer to', () => {
+    const { commands } = CaseFile.parse('a/a-1.txt',
+      'e.txt:\nx\n--\n$ a\n--\nstderr:\n-- < e.txt\n$ b\n-- < e.txt\nstderr:\nx\n--\n$ c\n--\n',
+      values);
+
+    expect(commands.map((c) => [c.stdoutReference, c.stderrReference]))
+      .toStrictEqual([[null, 'e.txt'], ['e.txt', null], [null, null]]);
+    expect(text(commands[0].stderr)).toBe('x\n');
   });
 
   test('throws for a command continued past the end of the file', () => {
@@ -290,15 +312,34 @@ describe('parse(), with a case directory', () => {
   test.each`
     name           | content      | message
     ${'s/b.fval'}  | ${'1\n'}     | ${'Cannot have a subdirectory in a case directory.'}
-    ${'b c.fval'}  | ${'1\n'}     | ${'The name of a file in a case directory must be one a file section may have.'}
+    ${'b c.fval'}  | ${'1\n'}     | ${'The name of a file must be of ASCII letters, digits, `.`, `_`, and `-`, and begin with a letter or digit; got `b c.fval`.'}
+    ${'b\\c.fval'} | ${'1\n'}     | ${'The name of a file must be of ASCII letters, digits, `.`, `_`, and `-`, and begin with a letter or digit; got `b\\c.fval`.'}
+    ${'.fval'}     | ${'1\n'}     | ${'The name of a file must be of ASCII letters, digits, `.`, `_`, and `-`, and begin with a letter or digit; got `.fval`.'}
     ${'b.md'}      | ${'1\n'}     | ${SUFFIXES}
     ${'README.md'} | ${'1\n'}     | ${SUFFIXES}
     ${'stderr'}    | ${'1\n'}     | ${SUFFIXES}
-    ${'b.fval'}    | ${null}      | ${'Not valid UTF-8: such a file must be a `values` section of the case file.'}
+    ${'b.fval'}    | ${null}      | ${'Not a regular file of valid UTF-8. Bytes which are not text must be in a `values` section of the case file.'}
     ${'b.fval'}    | ${'1'}       | ${'Cannot be in a case directory: it does not end with a newline. It must be a file section of the case file.'}
   `('throws for a file that may not be there: $name: $message', ({ name, content, message }) => {
     expect(() => CaseFile.parse('g/a/a-1.txt', '$ one\n--\n', values,
       [file(name, content)])).toThrow(`g/a/a-1/${name}: ${message}`);
+  });
+
+  test.each`
+    inline         | directory       | problem
+    ${'P.fval'}    | ${['p.fval']}   | ${'`p.fval` and `P.fval`'}
+    ${'a.fval'}    | ${[]}           | ${'`a.FVAL` and `a.fval`'}
+  `('throws for names which differ only by case: $problem', ({ inline, directory, problem }) => {
+    expect(() => CaseFile.parse('g/a/a-1.txt',
+      `a.FVAL:\n1\n--\n${inline}:\n1\n--\n$ one\n--\n`, values,
+      directory.map((name) => file(name, '1\n')))).toThrow(
+      `g/a/a-1.txt:4: The names of a case's files must differ by more than case; got ${problem}.`);
+  });
+
+  test('throws for names in the case directory which differ only by case', () => {
+    expect(() => CaseFile.parse('g/a/a-1.txt', '$ one\n--\n', values,
+      [file('P.fval', '1\n'), file('p.fval', '1\n')])).toThrow(
+      'g/a/a-1/p.fval: The names of a case\'s files must differ by more than case; got `P.fval` and `p.fval`.');
   });
 
   test('throws for a file of another case directory', () => {
@@ -307,9 +348,9 @@ describe('parse(), with a case directory', () => {
       .toThrow('g/a/a-1/b.fval: Not in the case directory of g/a/a-2.txt.');
   });
 
-  test('throws for a case file which is not valid UTF-8', () => {
+  test('throws for a case file which has no text', () => {
     expect(() => CaseFile.parse('g/a/a-2.txt', null, values))
-      .toThrow('g/a/a-2.txt: Not valid UTF-8.');
+      .toThrow('g/a/a-2.txt: Not a regular file of valid UTF-8.');
   });
 });
 
@@ -332,6 +373,22 @@ describe('parseEach()', () => {
     expect(results.map(
       ({ caseFile }) => caseFile?.files.map((f) => text(f.bytes))))
       .toStrictEqual([['2\n', '3\n'], ['1\n'], []]);
+  });
+
+  test('reports a misplaced case once, and leaves it and its files out', () => {
+    const results = CaseFile.parseEach([
+      { path: 'g/types/array/array-1.txt', text: CASE },
+      { path: 'g/types/types-1.txt',       text: CASE },
+      { path: 'g/types/types-1/x.fval',    text: '1\n' }
+    ], values);
+
+    expect(results.map(({ path, caseFile }) => [path, caseFile !== null]))
+      .toStrictEqual([
+        ['g/types/types-1.txt', false],
+        ['g/types/array/array-1.txt', true]
+      ]);
+    expect(results[0].error?.message)
+      .toMatch(/^g\/types\/types-1\.txt: Not a case file path: /);
   });
 
   test('reports each problem, and parses the cases that have none', () => {
@@ -372,6 +429,7 @@ describe('isKnownOtherFile()', () => {
     path                         | expected
     ${'README.md'}               | ${true}
     ${'fval1/README.md'}         | ${true}
+    ${'array/array-1/README.md'} | ${false}
     ${'labs/fvj1-fixture.json'}  | ${true}
     ${'labs/hash-fixture.json'}  | ${true}
     ${'labs/provenance.json'}    | ${true}
@@ -411,7 +469,7 @@ describe('parseAll()', () => {
     ${'core-1.txt'}                    | ${'no area directory'}
     ${'fval1/types/types-1.txt'}       | ${'a file directly in a grouping directory'}
     ${'labs/other.json'}               | ${'a `labs` file other than the copies'}
-    ${'fval1/.DS_Store'}               | ${'a hidden file'}
+    ${'fval1/.hidden'}                 | ${'a hidden file'}
   `('throws for $why: $path', ({ path }) => {
     const files = [
       { path: 'fval1/types/array/array-1.txt', text: CASE },

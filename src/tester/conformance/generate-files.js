@@ -5,8 +5,8 @@
  * (notably, in the browser bundle).
  * Usage: `node generate-files.js <conformance-dir> <output-file>`. The module
  * exports `CONFORMANCE_FILES`, an array of `{ path, text }` in the shape that
- * `CaseFile.parseAll()` takes, with `null` as the text of a file which is not
- * valid UTF-8.
+ * `CaseFile.parseAll()` takes, with `null` as the text of one which is not a
+ * regular file of valid UTF-8.
  */
 
 import { mkdir, writeFile } from 'node:fs/promises';

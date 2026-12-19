@@ -5,7 +5,7 @@ import { NamedFile } from './NamedFile.js';
 /**
  * @typedef {{ path: string, text: ?string }} SourceFile A file under the
  *   conformance directory: its path, relative to that directory, and its
- *   text, or `null` if its bytes are not valid UTF-8.
+ *   text, or `null` if it is not a regular file of valid UTF-8.
  */
 
 /**
@@ -130,9 +130,12 @@ export class CaseFile {
       .map((which) => LabsFixtures.relativePathOf(which)));
 
   /** @type {RegExp} Matcher for the name of one of a case's files. */
-  static #FILE_NAME_REGEX = /^[^\s:#$][^\s:]*$/;
+  static #FILE_NAME_REGEX = /^[a-zA-Z0-9][-._a-zA-Z0-9]*$/;
 
-  /** @type {RegExp} Matcher for a file section header. */
+  /**
+   * @type {RegExp} Matcher for a file section header, with any name at all, so
+   * that one which is not legal is reported as that.
+   */
   static #FILE_HEADER_REGEX = /^([^\s:#$][^\s:]*):( values)?$/;
 
   /** @type {RegExp} Matcher for a command line. */
@@ -189,8 +192,9 @@ export class CaseFile {
    * Indicates whether the given path, relative to the conformance directory,
    * has the form of a file's in a case directory:
    * `<area>/<area>-<what>/<name>`, under any grouping directories, with
-   * `<name>` a name that a file there may have (a legal name of a file
-   * section, with one of the suffixes of the files of a case). Whether the
+   * `<name>` a name that a file there may have (see
+   * {@link CaseFile.nameProblemOf}, and with one of the suffixes of the files
+   * of a case). Whether the
    * case directory has its case file beside it takes the whole set of files
    * to tell; {@link CaseFile.parseEach} checks that.
    *
@@ -219,24 +223,52 @@ export class CaseFile {
 
   /**
    * Indicates whether the given path, relative to the conformance directory,
-   * names one of the files kept there on purpose that are not case files: a
-   * `README.md` in any directory, and the `labs` fixture copies and their
-   * provenance file.
+   * names one of the files kept there on purpose that are not a case's: a
+   * `README.md`, in any directory but a case directory, and the `labs` fixture
+   * copies and their provenance file.
    *
    * @param {string} path The path.
    * @returns {boolean} `true` iff it does.
    */
   static isKnownOtherFile(path) {
-    return CaseFile.#README_REGEX.test(path)
-      || CaseFile.#LABS_PATHS.includes(path);
+    return CaseFile.#LABS_PATHS.includes(path)
+      || (CaseFile.#README_REGEX.test(path)
+        && !CaseFile.#DIRECTORY_REGEX.test(path));
+  }
+
+  /**
+   * Gets what is wrong with a name for one of a case's files, inline or in the
+   * case directory: that it is not a legal one, or that a file system which
+   * ignores case (macOS's, usually) would take it for another of the names. A
+   * legal name is ASCII, so that there is only one way to write it, and
+   * nothing in it is special to a shell or a file system.
+   *
+   * @param {string} name The name.
+   * @param {Iterable<string>} [others] The names of the case's other files.
+   * @returns {?string} A message, or `null` if nothing is.
+   */
+  static nameProblemOf(name, others = []) {
+    if (!CaseFile.#FILE_NAME_REGEX.test(name)) {
+      return `The name of a file must be of ASCII letters, digits, \`.\`, \`_\`, and \`-\`, and begin with a letter or digit; got \`${name}\`.`;
+    }
+
+    const lower = name.toLowerCase();
+
+    for (const other of others) {
+      if (other.toLowerCase() === lower) {
+        return `The names of a case's files must differ by more than case; got \`${other}\` and \`${name}\`.`;
+      }
+    }
+
+    return null;
   }
 
   /**
    * Parses one case file.
    *
    * @param {string} path The path, for error messages and identity.
-   * @param {?string} text The file's text, or `null` if its bytes are not
-   *   valid UTF-8, which is an error.
+   * @param {?string} text The file's text, or `null` if it is not a regular
+   *   file of valid UTF-8, which is an error.
    * @param {Function} decodeValues Called with the text of a `values`
    *   section, returning its bytes as a `Uint8Array`, or throwing an
    *   `Error` whose message states what is wrong with the text.
@@ -249,7 +281,7 @@ export class CaseFile {
    */
   static parse(path, text, decodeValues, directoryFiles = []) {
     if (text === null) {
-      throw new Error(`${path}: Not valid UTF-8.`);
+      throw new Error(`${path}: Not a regular file of valid UTF-8.`);
     }
 
     return new CaseFile.#Parser(path, text, decodeValues, directoryFiles)
@@ -317,21 +349,27 @@ export class CaseFile {
   }
 
   /**
-   * Gets what is wrong with the name of a file in a case directory.
+   * Gets what is wrong with the name of a file in a case directory, taken by
+   * itself.
    *
    * @param {string} name The name: the file's path, relative to the case
    *   directory.
    * @returns {?string} A message, or `null` if nothing is.
    */
   static #directoryNameProblem(name) {
-    const suffixes = CaseFile.#DIRECTORY_SUFFIXES;
-
     if (name.includes('/')) {
       return 'Cannot have a subdirectory in a case directory.';
-    } else if (!CaseFile.#FILE_NAME_REGEX.test(name)) {
-      return 'The name of a file in a case directory must be one a file section may have.';
-    } else if (!suffixes.some(
-      (s) => name.endsWith(s) && (name.length > s.length))) {
+    }
+
+    const problem = CaseFile.nameProblemOf(name);
+
+    if (problem !== null) {
+      return problem;
+    }
+
+    const suffixes = CaseFile.#DIRECTORY_SUFFIXES;
+
+    if (!suffixes.some((s) => name.endsWith(s))) {
       const list = suffixes.map((s) => `\`${s}\``).join(', ');
       return `The name of a file in a case directory must end with one of ${list}.`;
     }
@@ -516,6 +554,13 @@ export class CaseFile {
         throw this.#error(headerAt, `Duplicate file: \`${name}\` is also in the case directory.`);
       }
 
+      const nameProblem = CaseFile.nameProblemOf(
+        name, [...this.#files.keys(), ...this.#directoryFiles.keys()]);
+
+      if (nameProblem !== null) {
+        throw this.#error(headerAt, nameProblem);
+      }
+
       this.#at++;
 
       const block = this.#parseBlock(headerAt, 'file section');
@@ -566,6 +611,7 @@ export class CaseFile {
       const spanStart   = this.#at;
       const stdoutBlock = this.#parseBlock(commandAt, 'expected output');
       const stdout      = this.#expectationBytes(stdoutBlock);
+      let   stderrBlock = null;
       let   stderr      = null;
       let   status      = 0;
 
@@ -573,8 +619,8 @@ export class CaseFile {
           && CaseFile.#STDERR_REGEX.test(this.#lines[this.#at])) {
         const stderrAt = this.#at;
         this.#at++;
-        stderr = this.#expectationBytes(
-          this.#parseBlock(stderrAt, 'expected stderr'));
+        stderrBlock = this.#parseBlock(stderrAt, 'expected stderr');
+        stderr      = this.#expectationBytes(stderrBlock);
       }
 
       if (this.#at < this.#lines.length) {
@@ -592,7 +638,7 @@ export class CaseFile {
 
       this.#commands.push(new CommandSection(
         commandAt + 1, text, stdout, stderr, status, stdoutBlock.reference,
-        { start: spanStart, end: this.#at }));
+        stderrBlock?.reference ?? null, { start: spanStart, end: this.#at }));
     }
 
     /**
@@ -700,12 +746,13 @@ export class CaseFile {
         }
 
         const name        = sourcePath.slice(prefix.length);
-        const nameProblem = CaseFile.#directoryNameProblem(name);
+        const nameProblem = CaseFile.#directoryNameProblem(name)
+          ?? CaseFile.nameProblemOf(name, result.keys());
 
         if (nameProblem !== null) {
           throw error(nameProblem);
         } else if (text === null) {
-          throw error('Not valid UTF-8: such a file must be a `values` section of the case file.');
+          throw error('Not a regular file of valid UTF-8. Bytes which are not text must be in a `values` section of the case file.');
         }
 
         const fragility = CaseFile.fragilityOf(text);
