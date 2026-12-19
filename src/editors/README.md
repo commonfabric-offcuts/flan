@@ -19,7 +19,7 @@ or installed into an editor lives under `out/`.
 * [`tree-sitter-flan-case/`](./tree-sitter-flan-case/): Tree-sitter grammar, C
   external scanner, corpus tests, and queries (`highlights.scm`,
   `injections.scm`, `brackets.scm`, `overrides.scm`) for the case files of the
-  conformance suite (see
+  conformance suite (`.case.txt`; see
   [`conformance/README.md`](../../conformance/README.md#case-files)), with Flan
   and FVAL1 injected into the programs, option values, and file sections that
   hold them.
