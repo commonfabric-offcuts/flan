@@ -6,9 +6,7 @@
       "camelcase": "FlanCase",
       "title": "Flan Case File",
       "scope": "source.flan-case",
-      "file-types": [
-        "case.txt"
-      ],
+      "file-types": [],
       "highlights": "queries/highlights.scm",
       "injections": "queries/injections.scm",
       "injection-regex": "^flan_case$",

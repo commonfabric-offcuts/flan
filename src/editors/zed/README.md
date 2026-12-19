@@ -5,7 +5,7 @@ A [Zed](https://zed.dev/) language extension providing syntax highlighting,
 bracket matching, auto-indentation, and (for Flan) code outline navigation for
 `.flan`, `.fval`, and `.fval1` files, and syntax highlighting, with Flan and
 FVAL1 injected where they appear, for the conformance suite's [case
-files](../../../conformance/README.md#case-files) (`.case.txt`), powered by
+files](../../../conformance/README.md#case-files), powered by
 [`../tree-sitter-flan/`](../tree-sitter-flan/),
 [`../tree-sitter-fval1/`](../tree-sitter-fval1/), and
 [`../tree-sitter-flan-case/`](../tree-sitter-flan-case/).
@@ -55,8 +55,8 @@ install from `out/zed-flan/` instead.
    **Install Dev Extension**).
 
 3. Select the staged `out/zed-flan/` directory. Zed compiles the grammars to
-   WebAssembly and activates highlighting for `.flan`, `.fval`, `.fval1`, and
-   `.case.txt` files.
+   WebAssembly and activates highlighting for `.flan`, `.fval`, and `.fval1`
+   files, and for the case files of a project that selects them (below).
 
 After editing any grammar or its query files, re-run
 `src/editors/zed/prepare-dev-extension.sh`, then click **Rebuild** on the Flan
@@ -65,19 +65,39 @@ extension in Zed's Extensions view.
 If compilation fails, open Zed's log (`zed: open log`) to inspect the builder
 output.
 
-## This project's settings
+### Selecting the case files
 
-With this repository (or a worktree of it) open in Zed as a project, its
-[`.zed/settings.json`](../../../.zed/settings.json) applies:
+The case file language is in the extension for this project's convenience, and
+claims no files. The format is the conformance suite's own, of no use to most
+who write Flan, so the extension doesn't lay claim to a suffix for it
+(`.case.txt`) in everyone's projects. What selects the case files is their path
+in this project, through Zed's `file_types` setting, which takes globs. This
+project's [`.zed/settings.json`](../../../.zed/settings.json) maps the
+language's name to them:
 
-* It keeps Zed from changing a case file's whitespace when it saves the file (by
-  default, Zed removes whitespace at the end of a line, and ends the file with a
-  newline), since a section may be about its whitespace.
-* It maps `.fvj1` files to Zed's JSON, which highlights all but the `fvj1:`
-  prefix as it should.
-* It turns off formatting on save for JSON and JSONC. A conformance case may be
-  about how its JSON input is laid out, and formatting the file would change
-  that while the case still passed.
+```json
+{
+  "file_types": {
+    "Flan Case File": ["**/conformance/**/*.case.txt"]
+  }
+}
+```
+
+So in Zed, with this repository (or a worktree of it) open as a project, the
+case files are highlighted once the extension is installed, and every other
+`.txt` file stays plain text, a case's `.txt` inputs included. The same mapping
+may instead go in your user settings.
+
+The settings file also keeps Zed from changing a case file's whitespace when it
+saves the file (by default, Zed removes whitespace at the end of a line, and
+ends the file with a newline), since a section may be about its whitespace.
+
+### JSON and FVJ1
+
+The same settings file also maps `.fvj1` files to Zed's JSON, which highlights
+all but the `fvj1:` prefix as it should, and turns off formatting on save for
+JSON and JSONC. A conformance case may be about how its JSON input is laid out,
+and formatting the file would change that while the case still passed.
 
 ## Layout
 
@@ -85,7 +105,7 @@ With this repository (or a worktree of it) open in Zed as a project, its
   comments, 2-space `tab_size`, auto-closing brackets).
 * `languages/fval1/config.toml`: FVAL1 configuration (`.fval`, `.fval1`,
   `// ` and `/* */` comments, 2-space `tab_size`, auto-closing brackets).
-* `languages/flan-case/config.toml`: case file configuration (`.case.txt`,
+* `languages/flan-case/config.toml`: case file configuration (no file suffix,
   `# ` comments, 2-space `tab_size`, auto-closing parentheses and quotes).
 * `prepare-dev-extension.sh`: builds the grammars and stages a self-contained
   local dev extension (including `extension.toml` and the queries from

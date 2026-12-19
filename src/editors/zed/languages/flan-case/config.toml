@@ -1,6 +1,8 @@
+# No `path_suffixes`, on purpose: the case file format is this project's own, so
+# the extension claims no files for it. A project selects its case files by their
+# path, through the `file_types` setting (see `../../README.md`).
 name = "Flan Case File"
 grammar = "flan_case"
-path_suffixes = ["case.txt"]
 line_comments = ["# "]
 tab_size = 2
 brackets = [
