@@ -246,12 +246,10 @@ where it started, by reads of either kind, as the
 [errors page](../flan/errors.md#location) counts them over text: a line break
 is the byte `\n` or `\r`, or the two together (even when two reads split them),
 and every byte but a UTF-8 continuation byte (`0x80` through `0xbf`) is a
-column, so a character is one. Each format read looks only at the stream's
-`location` and the input from where it starts: a `\n` just after a `\r` which a
-byte read took is a newline of its own, and in `@newlineTerminated` string
-reads a bare `\r` waits for the next byte (or end of input) to see whether a
-`\n` follows (whereas a `@newlineSeparated` reader remembers its own `\r`
-separator and skips a following `\n` on its next `.read()`).
+column, so a character is one. In `@newlineTerminated` string reads a bare `\r`
+waits for the next byte (or end of input) to see whether a `\n` follows
+(whereas a `@newlineSeparated` reader remembers its own `\r` separator and
+skips a following `\n` on its next `.read()`).
 
 ```console
 $ printf '42\n#0x[ff]' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const s = new RewindableInputStream(stdin); const r = fval1.reader(s); => [r.read(), s.readByte(), r.read()]'

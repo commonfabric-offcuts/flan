@@ -159,7 +159,7 @@ export class SeparatedStringReader {
         } catch {
           this.#afterCR = false;
           throw SeparatedStringReader.#invalidUtf8From(
-            state.location, skipped ? 1 : 0, slice, path);
+            state.origin, skipped, slice, path);
         }
 
         if (text.length > max) {
@@ -176,12 +176,12 @@ export class SeparatedStringReader {
     }
 
     // Multi-chunk path (line spans multiple reads or hits EOF in first chunk).
-    const loc        = state.location;
-    let   originByte = loc.byte;
+    const origin     = state.origin;
+    let   originByte = origin.byte;
     const tally      = LineTally.startingAt({
-      line:    loc.line,
-      column:  loc.column,
-      afterCR: false
+      line:    origin.line,
+      column:  origin.column,
+      afterCR: skipped ? false : origin.afterCR
     });
     const decoder = new Utf8Decoder(path);
     const pieces  = [];
@@ -291,13 +291,14 @@ export class SeparatedStringReader {
     const origin     = StreamReaders.getLocation(stream);
     let   originByte = origin.byte;
     const decoder    = new Utf8Decoder(path);
-    const tally      = LineTally.startingAt(origin);
+    let   tally      = LineTally.startingAt(origin);
     const max        = StringUtil.MAX_LENGTH;
     const pieces     = [];
     let   pending    = StreamReaders.EMPTY_BYTES;
     let   rawAt      = 0;
     let   length     = 0;
     let   piece      = StreamReaders.FIRST_PIECE_SIZE;
+    let   first      = true;
 
     /** @type {?import('#p/StreamReaders').PublicMark} */
     let activeMark = null;
@@ -393,9 +394,19 @@ export class SeparatedStringReader {
             originByte++;
 
             if (bytes.length === 1) {
+              first = false;
               releaseActive();
               continue;
             }
+          }
+        }
+
+        if (first) {
+          first = false;
+
+          if ((start === 0)
+              && StreamReaders.detectAfterCR(stream, origin, bytes)) {
+            tally = LineTally.startingAt({ ...origin, afterCR: true });
           }
         }
 
@@ -464,21 +475,21 @@ export class SeparatedStringReader {
    * Locates an invalid UTF-8 byte in a single-chunk slice on the cold error
    * path of `#readFast()`.
    *
-   * @param {{ byte: number, line: number, column: number }} loc Starting
-   *   stream location.
-   * @param {number} byteDelta Extra bytes skipped before `slice` (`1` if a
-   *   `\r\n`'s `\n` was skipped, else `0`).
+   * @param {{ byte: number, line: number, column: number, afterCR: boolean }}
+   *   origin Starting stream origin.
+   * @param {boolean} skipped Whether a leading `\n` of `\r\n` was skipped
+   *   before `slice`.
    * @param {Uint8Array} slice The invalid slice.
    * @param {?string} path Stream name, or `null`.
    * @returns {FlanSyntaxError} The located syntax error.
    */
-  static #invalidUtf8From(loc, byteDelta, slice, path) {
+  static #invalidUtf8From(origin, skipped, slice, path) {
     const found  = Utf8Decoder.problemOf(slice);
     const offset = found?.offset ?? slice.length;
     const tally  = LineTally.startingAt({
-      line:    loc.line,
-      column:  loc.column,
-      afterCR: false
+      line:    origin.line,
+      column:  origin.column,
+      afterCR: skipped ? false : origin.afterCR
     });
 
     if (offset > 0) {
@@ -487,7 +498,7 @@ export class SeparatedStringReader {
     }
 
     return FlanSyntaxError.invalidUtf8(
-      loc.byte + byteDelta + offset,
+      origin.byte + (skipped ? 1 : 0) + offset,
       { path, line: tally.line, column: tally.column });
   }
 

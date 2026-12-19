@@ -176,12 +176,6 @@ export class FabricFormatReader extends FabricObject {
         || ((series.originBytes + series.fed) > state.effectiveCeiling)) {
       const origin = state.origin;
 
-      if (origin.afterCR) {
-        this.#series = null;
-
-        return StreamReaders.readNextPublic(stream, parser);
-      }
-
       series = {
         parser,
         path,

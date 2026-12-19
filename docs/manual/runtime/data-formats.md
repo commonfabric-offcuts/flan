@@ -119,8 +119,7 @@ object does.
 It has one method besides the universal object methods:
 
 * `.read() :: Any | void` -- Reads the next value or string of the series from
-  the underlying stream, or `void` once the end of the series is reached and on
-  every call after that.
+  the underlying stream, or `void` when the end of the series is reached.
 
 In detail:
 
@@ -138,7 +137,7 @@ In detail:
     and nothing past it, and omits the separator from the string. The reader
     remembers for itself that a string is owed (initially and after every
     separator it reads), so an empty input yields one `""`, `a\nb\n` yields
-    `"a"`, `"b"`, `""`, and then `void` from then on. For `@newlineSeparated`,
+    `"a"`, `"b"`, `""`, and then `void`. For `@newlineSeparated`,
     it also remembers when its last separator was `\r`, so it returns the
     preceding string immediately without waiting for the next byte and skips a
     leading `\n` on its next `.read()` if one follows.
@@ -151,13 +150,14 @@ In detail:
   bytes of what it returned, so other reads of the stream (byte reads, another
   reader, or rewinding a [`StreamMark`](./streams.md#streammark)) can come
   between calls. A value reader or terminated `string` reader always reads from
-  wherever the stream is now (re-reading if the stream is rewound). A separated
-  `string` reader likewise reads from the stream's current position using its
-  own remembered state (skipping one leading `\n` if its own last separator was
-  `\r`), and once it has cleanly reached end-of-input and returned its final
-  string, it keeps returning `void` on subsequent calls even if the stream is
-  rewound. After a failed `.read()`, what the stream and reader give is
-  unspecified until the stream is rewound.
+  wherever the stream is now: at the end of the stream it returns `void` on
+  every call, and if the stream is rewound it reads again from the new
+  position. A separated `string` reader likewise reads from the stream's
+  current position using its own remembered state (skipping one leading `\n` if
+  its own last separator was `\r`), and once it has cleanly reached
+  end-of-input and returned its final string, it keeps returning `void` on
+  every call even if the stream is rewound. After a failed `.read()`, what the
+  stream and reader give is unspecified until the stream is rewound.
 
 ### Reading to the end
 

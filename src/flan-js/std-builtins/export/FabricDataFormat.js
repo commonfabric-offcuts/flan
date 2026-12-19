@@ -16,12 +16,12 @@ import { Utf8Decoder } from '@this/util';
 /**
  * A data format, per the manual's runtime chapter: one of the formats a
  * program reads values from an input stream in, or writes them to an
- * output stream in, as `core.dataFormats` has them by name. A format reads
- * with its method `read`, which takes the stream as its argument, if it can
- * be read, and writes with its method `write`, likewise, if it can be
- * written; a format lacks the method for a direction it does not go. The
- * streams know no format: a format reads and writes through their internal
- * interfaces.
+ * output stream in, as `core:dataFormats` has them by name. A readable format
+ * has `readToEnd` (and `reader` for formats that read a series), taking the
+ * stream as its argument, and a writable format has `write`, likewise; a
+ * format lacks the methods for a direction it does not go. The streams know
+ * no format: a format reads through the streams' public methods (with a
+ * same-vat shortcut) and writes through an output stream's interface.
  *
  * Like `core`, a format is a runtime value, not a type of its own: a
  * `pickle` tagged {@link FabricDataFormat.TAG}, whose payload is the
@@ -161,8 +161,8 @@ export class FabricDataFormat extends FabricPickle {
   }
 
   /**
-   * Checks that a method argument is an input stream (or a `Forwarder`), as a
-   * whole-input format `read` (`toEnd: true` or `flanCode.read`) needs.
+   * Checks that a method argument is an input stream (or a `Forwarder`), as
+   * `readToEnd` needs.
    *
    * @param {string} method The method name, without the dot.
    * @param {number} index Which argument (1-based).
@@ -184,8 +184,8 @@ export class FabricDataFormat extends FabricPickle {
 
   /**
    * Checks that a method argument is a `RewindableInputStream` (or a
-   * `Forwarder`), as a format `read` that stops before EOF needs. A plain
-   * `InputStream` receives `StreamNotRewindable`, naming both ways out.
+   * `Forwarder`), as `reader` needs. A plain `InputStream` receives
+   * `StreamNotRewindable`, naming both ways out.
    *
    * @param {string} method The method name, without the dot.
    * @param {number} index Which argument (1-based).

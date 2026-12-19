@@ -421,7 +421,7 @@ exit 1
 $ flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const s = new RewindableInputStream(stdin); const r = fval1.reader(s); => [r.read(), s.readByte(), r.read(), s.readByte(), r.read()]' < bad.txt
 --
 stderr:
-stdin:4:2: Unexpected word: `x`.
+stdin:3:2: Unexpected word: `x`.
 --
 exit 1
 

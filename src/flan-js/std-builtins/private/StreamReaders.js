@@ -161,6 +161,43 @@ export class StreamReaders {
   }
 
   /**
+   * Determines whether the byte just before `origin` was a carriage return
+   * (`\r`), using only the public `location` getter after `firstBytes` has
+   * been read from `stream`. Only inspects `stream.location` when the read
+   * started at column 1 past byte 0 and `firstBytes` begins with `\n`, so
+   * every other read pays nothing.
+   *
+   * @param {FabricInputStream|FabricForwarder} stream The stream.
+   * @param {StreamOrigin} origin Location before `firstBytes` was read.
+   * @param {Uint8Array} firstBytes Non-empty first piece just read.
+   * @returns {boolean} Whether `firstBytes[0]` completed a `\r\n` pair.
+   */
+  static detectAfterCR(stream, origin, firstBytes) {
+    if ((origin.byte === 0)
+        || (origin.column !== 1)
+        || (firstBytes.length === 0)
+        || (firstBytes[0] !== 0x0a)) {
+      return false;
+    }
+
+    const after = StreamReaders.getLocation(
+      /** @type {FabricRewindableInputStream|FabricForwarder} */ (stream));
+    let   breaks = 1;
+
+    for (let i = 1; i < firstBytes.length; i++) {
+      const b = firstBytes[i];
+
+      if (b === 0x0d) {
+        breaks++;
+      } else if ((b === 0x0a) && (firstBytes[i - 1] !== 0x0d)) {
+        breaks++;
+      }
+    }
+
+    return after.line < (origin.line + breaks);
+  }
+
+  /**
    * Drops chunks wholly before `series.chars` from a fast-path series.
    *
    * @param {FastSeries} series The series.
@@ -200,22 +237,42 @@ export class StreamReaders {
   /**
    * Finds the first break byte (`\n`, `\r`, or `\0`) in `bytes`, or `-1`.
    *
+   * For newlines, scans in doubling windows (`64, 128, 256, ...`) so neither
+   * `\n`-only nor `\r`-only input scans past the next line when the other
+   * break byte is absent from a 64 KiB block.
+   *
    * @param {Uint8Array} bytes The chunk.
    * @param {boolean} newline Whether breaks are newlines rather than null.
    * @returns {number} Index of first break byte, or `-1`.
    */
   static indexOfBreak(bytes, newline) {
-    let at = bytes.indexOf(newline ? 0x0a : 0x00);
-
-    if (newline) {
-      const cr = ((at < 0) ? bytes : bytes.subarray(0, at)).indexOf(0x0d);
-
-      if (cr >= 0) {
-        at = cr;
-      }
+    if (!newline) {
+      return bytes.indexOf(0x00);
     }
 
-    return at;
+    const len = bytes.length;
+    let   off = 0;
+    let   win = 64;
+
+    while (off < len) {
+      const end   = Math.min(off + win, len);
+      const slice = ((off === 0) && (end === len))
+        ? bytes
+        : bytes.subarray(off, end);
+      const lf    = slice.indexOf(0x0a);
+      const cr    = ((lf < 0) ? slice : slice.subarray(0, lf)).indexOf(0x0d);
+
+      if (cr >= 0) {
+        return off + cr;
+      } else if (lf >= 0) {
+        return off + lf;
+      }
+
+      off  = end;
+      win *= 2;
+    }
+
+    return -1;
   }
 
   /**
@@ -304,8 +361,10 @@ export class StreamReaders {
      *   byteEnd: number }>}
      */
     const chunks = [];
-    let   reader = null;
-    let   failed = false;
+    /** @type {?{ mark: PublicMark, bytes: Uint8Array }} */
+    let pendingFirst = null;
+    let reader       = null;
+    let failed       = false;
 
     const releaseBeforeFloor = (/** @type {number} */ floor) => {
       let drop = 0;
@@ -334,6 +393,20 @@ export class StreamReaders {
     };
 
     const releaseRemaining = () => {
+      if (pendingFirst !== null) {
+        const firstMark = pendingFirst.mark;
+
+        pendingFirst = null;
+
+        try {
+          firstMark.release();
+        } catch (e) {
+          if (!failed) {
+            throw e;
+          }
+        }
+      }
+
       for (const c of chunks) {
         try {
           c.mark.release();
@@ -365,19 +438,27 @@ export class StreamReaders {
           releaseBeforeFloor(reader.rewindFloor);
         }
 
-        const mark = StreamReaders.mark(stream);
-        let   bytes;
+        let mark;
+        let bytes;
 
-        try {
-          bytes = StreamReaders.readSome(stream, piece);
-        } catch (e) {
+        if (pendingFirst !== null) {
+          mark         = pendingFirst.mark;
+          bytes        = pendingFirst.bytes;
+          pendingFirst = null;
+        } else {
+          mark = StreamReaders.mark(stream);
+
           try {
-            mark.release();
-          } catch {
-            // Preserve the original read error.
-          }
+            bytes = StreamReaders.readSome(stream, piece);
+          } catch (e) {
+            try {
+              mark.release();
+            } catch {
+              // Preserve the original read error.
+            }
 
-          throw e;
+            throw e;
+          }
         }
 
         if (bytes === null) {
@@ -438,7 +519,31 @@ export class StreamReaders {
     }
 
     try {
-      reader = new (/** @type {*} */ (parser))(
+      const firstMark = StreamReaders.mark(stream);
+      let   firstBytes;
+
+      try {
+        firstBytes = StreamReaders.readSome(
+          stream, StreamReaders.FIRST_PIECE_SIZE);
+      } catch (e) {
+        try {
+          firstMark.release();
+        } catch {
+          // Preserve the original read error.
+        }
+
+        throw e;
+      }
+
+      if (firstBytes === null) {
+        firstMark.release();
+
+        return null;
+      }
+
+      pendingFirst   = { mark: firstMark, bytes: firstBytes };
+      origin.afterCR = StreamReaders.detectAfterCR(stream, origin, firstBytes);
+      reader         = new (/** @type {*} */ (parser))(
         textChunks(), path, { origin });
 
       const value = reader.parseNext();
@@ -490,7 +595,7 @@ export class StreamReaders {
     const path    = stream.name;
     const origin  = StreamReaders.#originForWhole(stream);
     const decoder = new Utf8Decoder(path);
-    const tally   = LineTally.startingAt(origin);
+    let   tally   = LineTally.startingAt(origin);
     const max     = StringUtil.MAX_LENGTH;
     const pieces  = [];
     let   pending = StreamReaders.EMPTY_BYTES;
@@ -514,6 +619,12 @@ export class StreamReaders {
         }
 
         return pieces.join('');
+      }
+
+      if ((rawAt === 0)
+          && (stream instanceof FabricForwarder)
+          && StreamReaders.detectAfterCR(stream, origin, bytes)) {
+        tally = LineTally.startingAt({ ...origin, afterCR: true });
       }
 
       const byteStart = decoder.byteOffset;
@@ -614,13 +725,14 @@ export class StreamReaders {
     const path    = stream.name;
     const origin  = StreamReaders.getLocation(stream);
     const decoder = new Utf8Decoder(path);
-    const tally   = LineTally.startingAt(origin);
+    let   tally   = LineTally.startingAt(origin);
     const max     = StringUtil.MAX_LENGTH;
     const pieces  = [];
     let   pending = StreamReaders.EMPTY_BYTES;
     let   rawAt   = 0;
     let   length  = 0;
     let   piece   = StreamReaders.FIRST_PIECE_SIZE;
+    let   first   = true;
 
     /** @type {?PublicMark} */
     let activeMark = null;
@@ -706,6 +818,14 @@ export class StreamReaders {
           return finishText();
         }
 
+        if (first) {
+          first = false;
+
+          if (StreamReaders.detectAfterCR(stream, origin, bytes)) {
+            tally = LineTally.startingAt({ ...origin, afterCR: true });
+          }
+        }
+
         piece = Math.min(piece * 2, StreamReaders.BLOCK_SIZE);
 
         const at = StreamReaders.indexOfBreak(bytes, newline);
@@ -773,8 +893,8 @@ export class StreamReaders {
 
   /**
    * Reads the whole rest of an input stream (or forwarder) as exactly one
-   * value in a format (`toEnd: true` or `flanCode.read`), parsing
-   * incrementally as chunks arrive.
+   * value in a format (for `.readToEnd()`), parsing incrementally as chunks
+   * arrive.
    *
    * @param {FabricInputStream|FabricForwarder} stream The stream.
    * @param {StreamParser} parser The format's parser.
@@ -783,6 +903,22 @@ export class StreamReaders {
   static readWhole(stream, parser) {
     const path   = stream.name;
     const origin = StreamReaders.#originForWhole(stream);
+
+    /** @type {?Uint8Array} */
+    let firstBytes  = null;
+    let pulledFirst = false;
+
+    if ((stream instanceof FabricForwarder)
+        && (origin.byte > 0)
+        && (origin.column === 1)) {
+      firstBytes  = StreamReaders.#nextWholeBytes(stream, path);
+      pulledFirst = true;
+
+      if (firstBytes !== null) {
+        origin.afterCR = StreamReaders.detectAfterCR(
+          stream, origin, firstBytes);
+      }
+    }
 
     /**
      * Yields decoded UTF-8 chunks until EOF.
@@ -796,7 +932,15 @@ export class StreamReaders {
       let   rawAt   = 0;
 
       for (;;) {
-        const bytes = StreamReaders.#nextWholeBytes(stream, path);
+        let bytes;
+
+        if (pulledFirst) {
+          bytes       = firstBytes;
+          firstBytes  = null;
+          pulledFirst = false;
+        } else {
+          bytes = StreamReaders.#nextWholeBytes(stream, path);
+        }
 
         if (bytes === null) {
           try {
@@ -991,10 +1135,10 @@ export class StreamReaders {
   }
 
   /**
-   * Determines the starting error-location origin for a `toEnd: true` /
-   * `flanCode.read` call: `RewindableInputStream`'s `location`, `{ 0, 1, 1 }`
-   * for a plain `InputStream`, or `get location` (falling back to `{ 0, 1, 1 }`
-   * on `NoSuchMethod`) for a `Forwarder`.
+   * Determines the starting error-location origin for a `.readToEnd()` call:
+   * `RewindableInputStream`'s `origin`, `{ 0, 1, 1 }` for a plain
+   * `InputStream`, or `get location` (falling back to `{ 0, 1, 1 }` on
+   * `ClassLacksMethod` / `ObjectLacksMethod`) for a `Forwarder`.
    *
    * @param {FabricInputStream|FabricForwarder} stream The stream.
    * @returns {StreamOrigin} Starting origin.
@@ -1003,9 +1147,7 @@ export class StreamReaders {
     if (stream instanceof FabricRewindableInputStream) {
       stream.rewindState.checkOpen(stream.name);
 
-      const { byte, line, column } = stream.rewindState.location;
-
-      return { byte, line, column, afterCR: false };
+      return stream.rewindState.origin;
     } else if (stream instanceof FabricInputStream) {
       stream.state.checkOpen(stream.name);
 
@@ -1042,12 +1184,7 @@ export class StreamReaders {
 
     state.checkOpen(path);
 
-    const origin = state.origin;
-
-    if (origin.afterCR) {
-      return StreamReaders.readSplitPublic(stream, newline, terminated);
-    }
-
+    const origin  = state.origin;
     const decoder = new Utf8Decoder(path);
     const tally   = LineTally.startingAt(origin);
     const max     = StringUtil.MAX_LENGTH;

@@ -116,10 +116,18 @@ describe('run()', () => {
   });
 
   test('reads values from `stdin`, locating its syntax errors in stdin', () => {
-    expect(run(['--eval', 'import { fval1 } from core:dataFormats; [fval1.read(stdin), stdin.readByte()]'],
-      { stdin: '[1]\n' }).stdout).toBe('[\n  [\n    1\n  ],\n  10\n]\n');
-    expect(run(['--eval', 'import { fval1 } from core:dataFormats; [fval1.read(stdin), fval1.read(stdin)]'],
-      { stdin: '1\n ]' }))
+    expect(run(['--eval',
+      'import { RewindableInputStream } from core:base; '
+      + 'import { fval1 } from core:dataFormats; '
+      + 'const s = new RewindableInputStream(stdin); '
+      + '=> [fval1.reader(s).read(), s.readByte()]'],
+    { stdin: '[1]\n' }).stdout).toBe('[\n  [\n    1\n  ],\n  10\n]\n');
+    expect(run(['--eval',
+      'import { RewindableInputStream } from core:base; '
+      + 'import { fval1 } from core:dataFormats; '
+      + 'const r = fval1.reader(new RewindableInputStream(stdin)); '
+      + '=> [r.read(), r.read()]'],
+    { stdin: '1\n ]' }))
       .toEqual({ status: 1, stdout: '', stderr: 'stdin:2:2: Unmatched `]`.\n' });
   });
 
@@ -595,10 +603,11 @@ describe('FlanCmd: writing output', () => {
   test('writes what it holds before each read of `stdin`, so that a prompt comes first', () => {
     expect(runLogged(['--eval', ''
       + 'stdout.printStr("Name? "); '
-      + 'const name = dataFormats.string.read(stdin); '
+      + 'const s = new base.RewindableInputStream(stdin); '
+      + 'const name = dataFormats.string.reader(s).read(); '
       + 'stdout.printStr(`Hi, ${name}.\\n`); '
       + 'stdout.printStr("Next? "); '
-      + 'stdin.readAll(); '
+      + 's.readAll(); '
       + 'stdout.printStr("Done.\\n")']))
       .toStrictEqual({
         status: 0,

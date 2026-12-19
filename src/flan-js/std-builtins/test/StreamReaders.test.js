@@ -475,28 +475,125 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
       }
     });
 
-    test('shortcut matches public path even if caller manually read bare `\\r` via `readByte()`', () => {
-      const input = '\r\n123\n[1, @]';
+    test('error locations agree with `stream.location` after a byte read takes bare `\\r` of `\\r\\n`', () => {
+      // `1\r\n]`: after `1` and `readByte()` (`\r`), `location` is line 2,
+      // column 1, and stays line 2 after `\n`, so `]` must be at `test:2:1:`.
+      for (const chunk of [1, 2, 64]) {
+        for (const mode of ['fast', 'public', 'forwarder', 'toEnd', 'toEndFwd']) {
+          const { stream } = rewindableStream('1\r\n]', chunk);
+          const fval1      = format('fval1');
 
-      const { stream: sFast } = rewindableStream(input, 2);
-      const { stream: sPub }  = rewindableStream(input, 2);
+          expect(fval1._model_reader(stream)._model_read())
+            .toStrictEqual(FabricInt.from(1));
+          expect(stream._model_readByte()).toStrictEqual(FabricInt.from(0x0d));
+          expect(stream.rewindState.location)
+            .toStrictEqual({ byte: 2, line: 2, column: 1 });
 
-      expect(sFast._model_readByte()).toStrictEqual(FabricInt.from(0x0d));
-      expect(sPub._model_readByte()).toStrictEqual(FabricInt.from(0x0d));
+          const run = () => {
+            if (mode === 'fast') {
+              return fval1._model_reader(stream)._model_read();
+            } else if (mode === 'public') {
+              return fval1._model_reader(stream).readPublic();
+            } else if (mode === 'forwarder') {
+              return fval1._model_reader(forwardTo(stream, 'test'))
+                ._model_read();
+            } else if (mode === 'toEnd') {
+              return fval1._model_readToEnd(stream);
+            }
 
-      expect(drainValues(sFast, 'fval1', false))
-        .toStrictEqual(drainValues(sPub, 'fval1', true));
+            return fval1._model_readToEnd(forwardTo(stream, 'test'));
+          };
 
-      // Also on a syntax error immediately after the manually read `\r`:
-      const errInput          = '\r\n[1, @]';
-      const { stream: eFast } = rewindableStream(errInput, 2);
-      const { stream: ePub }  = rewindableStream(errInput, 2);
+          expect(run).toThrow('test:2:1: Unmatched `]`.');
+        }
+      }
 
-      eFast._model_readByte();
-      ePub._model_readByte();
+      // Contrast with `1\n\n]`: second `\n` IS a new line -> `test:3:1:`.
+      for (const mode of ['fast', 'public', 'forwarder', 'toEnd', 'toEndFwd']) {
+        const { stream } = rewindableStream('1\n\n]', 2);
+        const fval1      = format('fval1');
 
-      expect(drainValues(eFast, 'fval1', false))
-        .toStrictEqual(drainValues(ePub, 'fval1', true));
+        expect(fval1._model_reader(stream)._model_read())
+          .toStrictEqual(FabricInt.from(1));
+        expect(stream._model_readByte()).toStrictEqual(FabricInt.from(0x0a));
+
+        const run = () => {
+          if (mode === 'fast') {
+            return fval1._model_reader(stream)._model_read();
+          } else if (mode === 'public') {
+            return fval1._model_reader(stream).readPublic();
+          } else if (mode === 'forwarder') {
+            return fval1._model_reader(forwardTo(stream, 'test'))._model_read();
+          } else if (mode === 'toEnd') {
+            return fval1._model_readToEnd(stream);
+          }
+
+          return fval1._model_readToEnd(forwardTo(stream, 'test'));
+        };
+
+        expect(run).toThrow('test:3:1: Unmatched `]`.');
+      }
+
+      // Invalid UTF-8 after `\r` + `\n` in `string.readToEnd` and null-split
+      // `string.reader` also locates at `test:2:1:` across all paths.
+      const badBytes = Uint8Array.from([0x31, 0x0d, 0x0a, 0xff, 0x00]);
+      const nullTerm = new Map([['split', new FabricSymbol('nullTerminated')]]);
+      const nullSep  = new Map([['split', new FabricSymbol('nullSeparated')]]);
+
+      for (const mode of ['toEnd', 'toEndFwd', 'nullTermFast', 'nullTermPub',
+        'nullSepFast', 'nullSepPub']) {
+        const { stream } = rewindableStream(badBytes, 2);
+        const strFmt     = format('string');
+
+        expect(stream._model_readByte()).toStrictEqual(FabricInt.from(0x31));
+        expect(stream._model_readByte()).toStrictEqual(FabricInt.from(0x0d));
+
+        const run = () => {
+          if (mode === 'toEnd') {
+            return strFmt._model_readToEnd(stream);
+          } else if (mode === 'toEndFwd') {
+            return strFmt._model_readToEnd(forwardTo(stream, 'test'));
+          } else if (mode === 'nullTermFast') {
+            return strFmt._model_reader(stream, nullTerm)._model_read();
+          } else if (mode === 'nullTermPub') {
+            return strFmt._model_reader(stream, nullTerm).readPublic();
+          } else if (mode === 'nullSepFast') {
+            return strFmt._model_reader(stream, nullSep)._model_read();
+          }
+
+          return strFmt._model_reader(stream, nullSep).readPublic();
+        };
+
+        expect(run).toThrow('test:2:1: Invalid UTF-8 byte sequence at byte 3.');
+      }
+    });
+
+    test('`indexOfBreak()` finds breaks across doubling windows for `\\n`, `\\r`, and `\\0`', () => {
+      for (const pos of [0, 1, 63, 64, 65, 191, 192, 193, 500, 4096]) {
+        for (const byte of [0x0a, 0x0d]) {
+          const buf = new Uint8Array(pos + 200);
+
+          buf.fill(0x61);
+          buf[pos] = byte;
+          expect(StreamReaders.indexOfBreak(buf, true)).toBe(pos);
+        }
+      }
+
+      // Picks whichever of `\r` or `\n` comes first even across windows.
+      const crBeforeLf = new Uint8Array(300).fill(0x61);
+
+      crBeforeLf[100] = 0x0d;
+      crBeforeLf[200] = 0x0a;
+      expect(StreamReaders.indexOfBreak(crBeforeLf, true)).toBe(100);
+
+      const lfBeforeCr = new Uint8Array(300).fill(0x61);
+
+      lfBeforeCr[100] = 0x0a;
+      lfBeforeCr[200] = 0x0d;
+      expect(StreamReaders.indexOfBreak(lfBeforeCr, true)).toBe(100);
+
+      expect(StreamReaders.indexOfBreak(new Uint8Array(500).fill(0x61), true))
+        .toBe(-1);
     });
   });
 
