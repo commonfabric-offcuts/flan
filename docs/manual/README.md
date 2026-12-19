@@ -46,7 +46,7 @@ Contents:
 * [`flan` library](./library.md)
 * [Limits](./limits.md): the limits of the data model and formats, and
   those of this implementation, collected in one place.
-* [Future directions](./future-directions.md): directions under
+* [Future directions](./future-directions/README.md): directions under
   consideration, not commitments.
 
 ## References
