@@ -1,4 +1,4 @@
-import { StreamReaders } from '#p/StreamReaders';
+import { WholeStreamReader } from '#p/WholeStreamReader';
 import { FabricDataFormat } from '#x/FabricDataFormat';
 import { FabricFormatReader } from '#x/FabricFormatReader';
 
@@ -84,7 +84,7 @@ export class ValueDataFormat extends FabricDataFormat {
     const input = FabricDataFormat.inputStreamArg('readToEnd', 1, stream);
 
     return this._prot_inFormat(
-      () => StreamReaders.readWhole(input, this.#parser));
+      () => WholeStreamReader.readWhole(input, this.#parser));
   }
 
   /**

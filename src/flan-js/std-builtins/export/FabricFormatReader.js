@@ -7,12 +7,13 @@ import {
 } from '@this/std-core';
 
 import { SeparatedStringReader } from '#p/SeparatedStringReader';
-import { StreamReaders } from '#p/StreamReaders';
+import { TerminatedStringReader } from '#p/TerminatedStringReader';
+import { ValueStreamReader } from '#p/ValueStreamReader';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
+/** @typedef {import('#p/ValueStreamReader').FastSeries} FastSeries */
 /** @typedef {import('#x/FabricDataFormat').StreamParser} StreamParser */
-/** @typedef {import('#p/StreamReaders').FastSeries} FastSeries */
 
 /**
  * A stateful reader for a series of values or split strings from a
@@ -133,7 +134,7 @@ export class FabricFormatReader extends FabricObject {
           return this.#readValueFast(this.#stream, parser);
         }
 
-        return StreamReaders.readNextPublic(this.#stream, parser);
+        return ValueStreamReader.readNextPublic(this.#stream, parser);
       }
 
       case 'separated': {
@@ -145,8 +146,8 @@ export class FabricFormatReader extends FabricObject {
 
       default: {
         const text = forcePublic
-          ? StreamReaders.readSplitPublic(this.#stream, this.#newline, true)
-          : StreamReaders.readSplit(this.#stream, this.#newline, true);
+          ? TerminatedStringReader.readPublic(this.#stream, this.#newline)
+          : TerminatedStringReader.read(this.#stream, this.#newline);
 
         return (text === null) ? null : new FabricString(text);
       }
@@ -189,7 +190,8 @@ export class FabricFormatReader extends FabricObject {
         originBytes: state.position
       };
       series.reader = new (/** @type {*} */ (parser))(
-        StreamReaders.textChunksFast(state, series, path), path, { origin });
+        ValueStreamReader.textChunksFast(state, series, path), path,
+        { origin });
       this.#series = series;
     }
 
@@ -203,14 +205,14 @@ export class FabricFormatReader extends FabricObject {
     }
 
     const chars = series.reader.consumedLength;
-    const bytes = StreamReaders.bytesThroughSeries(series, chars);
+    const bytes = ValueStreamReader.bytesThroughSeries(series, chars);
 
     state.consume(bytes - series.bytes);
     series.chars = chars;
     series.bytes = bytes;
     series.at    = state.position;
     series.rev   = state.revision;
-    StreamReaders.dropConsumedSeries(series);
+    ValueStreamReader.dropConsumedSeries(series);
 
     return value;
   }

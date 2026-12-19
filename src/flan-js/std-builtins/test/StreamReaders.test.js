@@ -12,7 +12,9 @@ import {
 } from '@this/std-core';
 import { Utf8 } from '@this/util';
 
-import { StreamReaders } from '#p/StreamReaders';
+import { StreamProtocol } from '#p/StreamProtocol';
+import { TerminatedStringReader } from '#p/TerminatedStringReader';
+import { WholeStreamReader } from '#p/WholeStreamReader';
 
 const TEST_IOTAS = new IotaFactory();
 
@@ -221,25 +223,24 @@ const drainValues = (stream, formatName, usePublic) => {
 };
 
 /**
- * Reads all split strings from a stream using `readSplit` or `readSplitPublic`,
+ * Reads all terminated strings from a stream using `TerminatedStringReader`,
  * returning each string together with the stream's location right after it (or
  * capturing an error).
  *
  * @param {FabricRewindableInputStream} stream The stream.
  * @param {boolean} newline Whether breaks are newlines rather than null.
- * @param {boolean} terminated Whether breaks are kept.
- * @param {boolean} usePublic Whether to force `readSplitPublic`.
+ * @param {boolean} usePublic Whether to force `readPublic`.
  * @returns {{ values: Array<{ value: string, loc: * }>, error: ?{ ctor: *,
  *   message: string } }} Collected trace.
  */
-const drainSplits = (stream, newline, terminated, usePublic) => {
+const drainSplits = (stream, newline, usePublic) => {
   const values = [];
 
   try {
     for (;;) {
       const value = usePublic
-        ? StreamReaders.readSplitPublic(stream, newline, terminated)
-        : StreamReaders.readSplit(stream, newline, terminated);
+        ? TerminatedStringReader.readPublic(stream, newline)
+        : TerminatedStringReader.read(stream, newline);
 
       if (value === null) {
         break;
@@ -367,7 +368,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
 
           for (const usePublic of [false, true]) {
             const { stream: rStr } = rewindableStream(lBytes, chunking);
-            const res              = drainSplits(rStr, true, true, usePublic);
+            const res              = drainSplits(rStr, true, usePublic);
 
             expect(res.error).toBeNull();
             expect(res.values.map((v) => v.value))
@@ -378,12 +379,12 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
           const { stream: rWhole } = rewindableStream(
             Utf8.encode(`"${char}"`), chunking);
 
-          expect(StreamReaders.readWhole(rWhole, format('fval1').parser))
+          expect(WholeStreamReader.readWhole(rWhole, format('fval1').parser))
             .toStrictEqual(new FabricString(char));
 
           const { stream: rText } = rewindableStream(lBytes, chunking);
 
-          expect(StreamReaders.readRestText(rText)).toBe(line);
+          expect(WholeStreamReader.readRestText(rText)).toBe(line);
         }
       });
     }
@@ -408,12 +409,12 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
         const { stream: rStr } = rewindableStream(bad, 1);
 
         expect(() => (usePublic
-          ? StreamReaders.readSplitPublic(rStr, true, true)
-          : StreamReaders.readSplit(rStr, true, true)))
+          ? TerminatedStringReader.readPublic(rStr, true)
+          : TerminatedStringReader.read(rStr, true)))
           .not.toThrow(); // first line `1\n` is valid UTF-8
         expect(() => (usePublic
-          ? StreamReaders.readSplitPublic(rStr, true, true)
-          : StreamReaders.readSplit(rStr, true, true)))
+          ? TerminatedStringReader.readPublic(rStr, true)
+          : TerminatedStringReader.read(rStr, true)))
           .toThrow('test:2:3: Invalid UTF-8 byte sequence at byte 5.');
       }
 
@@ -451,7 +452,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
 
       for (const usePublic of [false, true]) {
         const { stream } = rewindableStream('a\r\nb\r\nc\rd', [2, 3, 3, 65536]);
-        const res        = drainSplits(stream, true, true, usePublic);
+        const res        = drainSplits(stream, true, usePublic);
 
         expect(res.error).toBeNull();
         expect(res.values).toStrictEqual([
@@ -466,7 +467,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
     test('bare `\\r` followed by EOF splits cleanly across chunk boundary', () => {
       for (const usePublic of [false, true]) {
         const { stream } = rewindableStream('abc\r', [4, 1]);
-        const res        = drainSplits(stream, true, true, usePublic);
+        const res        = drainSplits(stream, true, usePublic);
 
         expect(res.error).toBeNull();
         expect(res.values).toStrictEqual([
@@ -575,7 +576,7 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
 
           buf.fill(0x61);
           buf[pos] = byte;
-          expect(StreamReaders.indexOfBreak(buf, true)).toBe(pos);
+          expect(StreamProtocol.indexOfBreak(buf, true)).toBe(pos);
         }
       }
 
@@ -584,15 +585,15 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
 
       crBeforeLf[100] = 0x0d;
       crBeforeLf[200] = 0x0a;
-      expect(StreamReaders.indexOfBreak(crBeforeLf, true)).toBe(100);
+      expect(StreamProtocol.indexOfBreak(crBeforeLf, true)).toBe(100);
 
       const lfBeforeCr = new Uint8Array(300).fill(0x61);
 
       lfBeforeCr[100] = 0x0a;
       lfBeforeCr[200] = 0x0d;
-      expect(StreamReaders.indexOfBreak(lfBeforeCr, true)).toBe(100);
+      expect(StreamProtocol.indexOfBreak(lfBeforeCr, true)).toBe(100);
 
-      expect(StreamReaders.indexOfBreak(new Uint8Array(500).fill(0x61), true))
+      expect(StreamProtocol.indexOfBreak(new Uint8Array(500).fill(0x61), true))
         .toBe(-1);
     });
   });
@@ -682,8 +683,8 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
       const g      = gatedStream();
       const target = wrapFwd ? forwardTo(g.stream, 'pipe') : g.stream;
       const read   = () => usePublic
-        ? StreamReaders.readSplitPublic(target, true, true)
-        : StreamReaders.readSplit(target, true, true);
+        ? TerminatedStringReader.readPublic(target, true)
+        : TerminatedStringReader.read(target, true);
 
       g.push('first\n');
       expect(read()).toBe('first\n');
@@ -765,8 +766,8 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
         stream = created.stream;
 
         const line1 = usePublic
-          ? StreamReaders.readSplitPublic(stream, true, true)
-          : StreamReaders.readSplit(stream, true, true);
+          ? TerminatedStringReader.readPublic(stream, true)
+          : TerminatedStringReader.read(stream, true);
 
         expect(line1?.length).toBe(1_000_001);
         expect(peakBlocks).toBeLessThanOrEqual(2);
@@ -774,8 +775,8 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
         expect(stream._testing_historyBlockCount()).toBeLessThanOrEqual(1);
 
         const line2 = usePublic
-          ? StreamReaders.readSplitPublic(stream, true, true)
-          : StreamReaders.readSplit(stream, true, true);
+          ? TerminatedStringReader.readPublic(stream, true)
+          : TerminatedStringReader.read(stream, true);
 
         expect(line2).toBe('next\n');
         expect(stream._testing_historyBlockCount()).toBe(0);
@@ -1101,8 +1102,8 @@ describe('StreamReaders, FormatReader, and public-method format reading', () => 
           const { stream: sFast } = rewindableStream(input, chunkSize);
           const { stream: sPub }  = rewindableStream(input, chunkSize);
 
-          expect(drainSplits(sFast, newline, true, false))
-            .toStrictEqual(drainSplits(sPub, newline, true, true));
+          expect(drainSplits(sFast, newline, false))
+            .toStrictEqual(drainSplits(sPub, newline, true));
         }
       }
     });
