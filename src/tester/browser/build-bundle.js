@@ -80,13 +80,15 @@ async function main() {
 
   // A product tree's tests live inside its assembled packages; this tooling's
   // own live directly in `test/`. Same two places as `jest.config.mjs`.
-  // Node-only packages' tests are left out (see `findNodeOnly()`).
+  // Node-only packages' tests are left out (see `findNodeOnly()`), and so are
+  // this tooling's own in `test/node/`.
   const packagesDir = join(treeDir, 'node_modules', '@this');
   const nodeOnly    = await findNodeOnly(packagesDir);
   const tests       = (await findTests(join(treeDir, 'test')))
     .concat(await findTests(packagesDir))
     .filter((t) => /[/\\]test[/\\]/.test(t.slice(treeDir.length)))
     .filter((t) => !nodeOnly.some((d) => t.startsWith(`${d}/`)))
+    .filter((t) => !t.startsWith(join(treeDir, 'test', 'node', '/')))
     .sort();
 
   if (tests.length === 0) {

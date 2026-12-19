@@ -8,14 +8,13 @@
 # Moves files between each hand-written case file under `conformance/` and the
 # case directory beside it, as "Where a case's files go" in
 # `conformance/README.md` says, with `src/tester/conformance/tidy-cases.js`,
-# against a fresh `--js` build.
-# Each case keeps the same files, byte for byte, and the same commands and
-# expectations. If any case has a problem, reports it and changes nothing.
-# Review the result with `git diff`. A second run changes nothing.
+# against a fresh `--js` build. If any case has a problem, reports it and
+# changes nothing. Review the result with `git diff`.
 #
 # `--check` changes nothing, and instead reports each case which a run
 # without it would change, and exits nonzero if there is one. `--only`
-# restricts the run to case files whose path contains the text.
+# restricts the run to cases whose case file's path, or case directory's (with a
+# `/` at the end), contains the text.
 #
 # Reaches no network: the build checks its own dependencies.
 #

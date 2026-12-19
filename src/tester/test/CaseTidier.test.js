@@ -138,16 +138,19 @@ describe('planAll()', () => {
       expectSettled(plan);
     });
 
-    test('leaves a `values` section inline', () => {
-      const bytes = ['b.txt: values', '"x"', '"y"', '--'];
-      const alone = planFor(text(...bytes, '', '$ x', '--'));
-      const both  = planFor(text(
-        ...bytes, '', 'p.flan:', '1', '2', '--', '', '$ x', '--'));
+    test('leaves a `values` section inline, though its bytes are plain', () => {
+      const plain  = () => encoder.encode('x\ny\n');
+      const bytes  = ['b.txt: values', '"x\\ny\\n"', '--'];
+      const planOf = (...lines) =>
+        CaseTidier.planAll([{ path: PATH, text: text(...lines) }], plain)[0];
+      const alone  = planOf(...bytes, '', '$ x', '--');
+      const both   = planOf(
+        ...bytes, '', 'p.flan:', '1', '2', '--', '', '$ x', '--');
 
+      expect(alone.problem).toBeNull();
       expect(alone.moves).toBe(false);
       expect(both.movedOut).toEqual(['p.flan']);
       expect(both.text).toBe(text(...bytes, '', '$ x', '--'));
-      expectSettled(both);
     });
 
     test('moves a one-line section to join a multi-line file outside', () => {
@@ -204,6 +207,17 @@ describe('planAll()', () => {
       expectSettled(plan);
     });
 
+    test('is right for a section which ends with `-- no-newline`', () => {
+      const plan = planFor(text(
+        '# H.', '', 'f.fval:', '1', '', '-- no-newline', '', '# C.', '',
+        ...OTHER, '', ...COMMAND));
+
+      expect(plan.movedOut).toEqual(['f.fval', 'g.fval']);
+      expect(plan.directoryFiles[0].text).toBe('1\n');
+      expect(plan.text).toBe(text('# H.', '', '# C.', '', ...COMMAND));
+      expectSettled(plan);
+    });
+
     test('keeps a missing newline at the end of the file', () => {
       const plan = planFor(text(...FILE, '', ...COMMAND).slice(0, -1));
 
@@ -248,6 +262,19 @@ describe('planAll()', () => {
       expectSettled(plan);
     });
 
+    test.each`
+      what                                     | before                            | at
+      ${'a comment just above a command'}      | ${['# C.', '$ x', '--']}          | ${0}
+      ${'a comment just above a section'}      | ${['# C.', 'b.txt:', '--', '$ x', '--']} | ${0}
+      ${'a header and a comment on a command'} | ${['# H.', '', '# C.', '$ x', '--']} | ${2}
+    `('does not split $what', ({ before, at }) => {
+      const plan = planFor(text(...before), { 'a.fval': '1\n' });
+
+      expect(plan.text).toBe(text(
+        ...before.slice(0, at), 'a.fval:', '1', '--', '', ...before.slice(at)));
+      expectSettled(plan);
+    });
+
     test('leaves a case with a multi-line file outside alone', () => {
       const plan =
         planFor(text('$ x', '--'), { 'a.fval': '1\n', 'b.fval': '1\n2\n' });
@@ -264,16 +291,50 @@ describe('planAll()', () => {
     });
   });
 
+  describe('what a run which was cut short leaves', () => {
+    test('moves out a section of which there is a copy outside', () => {
+      const plan = planFor(
+        text('f.fval:', '1', '2', '--', 'g.fval:', '3', '--', '$ x', '--'),
+        { 'f.fval': '1\n2\n' });
+
+      expect(plan.movedOut).toEqual(['f.fval', 'g.fval']);
+      expect(plan.text).toBe(text('$ x', '--'));
+      expectSettled(plan);
+    });
+
+    test('removes the copy outside of a section which belongs inline', () => {
+      const source = text('f.fval:', '1', '--', '', '$ x', '--');
+      const plan   = planFor(source, { 'f.fval': '1\n', 'g.fval': '2\n' });
+
+      expect(plan.movedIn).toEqual(['g.fval', 'f.fval']);
+      expect(plan.pathsToRemove).toEqual(['a/a-1/g.fval', 'a/a-1/f.fval']);
+      expect(plan.text).toBe(text('g.fval:', '2', '--', '') + source);
+      expectSettled(plan);
+    });
+
+    test('does not take a line in another block for a section', () => {
+      const plan = planFor(
+        text('$ x', 'f.fval:', '--', 'what?'), { 'f.fval': '1\n2\n' });
+
+      expect(plan.problem).toContain('a/a-1.txt:4');
+    });
+
+    test('does not take a `values` section for one which may move', () => {
+      const plan = planFor(
+        text('f.txt: values', 'x', '--', '$ x', '--'), { 'f.txt': '<x>\n' });
+
+      expect(plan.problem).toContain('f.txt');
+    });
+  });
+
   describe('problems', () => {
     const BODY = ['1', '2', '--', '', '$ x', '--'];
 
     test.each`
       what                             | name           | external
       ${'a name with no suffix'}       | ${'program'}   | ${{}}
-      ${'a name with a directory'}     | ${'d/p.flan'}  | ${{}}
       ${'a `README.md`'}               | ${'README.md'} | ${{}}
-      ${'a name already outside'}      | ${'p.flan'}    | ${{ 'p.flan': '1\n2\n' }}
-      ${'a name outside but for case'} | ${'P.flan'}    | ${{ 'p.flan': '1\n2\n' }}
+      ${'a name already outside'}      | ${'p.flan'}    | ${{ 'p.flan': '1\n3\n' }}
     `('reports $what, and moves nothing', ({ name, external }) => {
       const plan = planFor(text(`${name}:`, ...BODY), external);
 
@@ -284,12 +345,26 @@ describe('planAll()', () => {
       expect(plan.pathsToRemove).toEqual([]);
     });
 
-    test('reports two sections whose names differ only in case', () => {
-      const plan = planFor(
-        text('p.flan:', '1', '2', '--', 'P.flan:', ...BODY));
+    test.each`
+      what                     | later
+      ${'changes a file'}      | ${() => encoder.encode('other')}
+      ${'cannot be parsed'}    | ${() => { throw new Error('No.'); }}
+    `('reports a result which $what, and moves nothing', ({ later }) => {
+      // The decoder stands in for a mistake in the plan: it treats the case
+      // as it would become unlike the case as it stands.
+      let   count   = 0;
+      const decoder = () => {
+        count++;
+        return (count === 1) ? encoder.encode('first') : later();
+      };
+      const source  = text('b.txt: values', 'x', '--', 'p.flan:', ...BODY);
+      const plans   =
+        CaseTidier.planAll([{ path: PATH, text: source }], decoder);
 
-      expect(plan.problem).toContain('`P.flan`');
-      expect(plan.problem).toContain('`p.flan`');
+      expect(count).toBe(2);
+      expect(plans[0].problem).toContain(`${PATH}: Cannot tidy this case:`);
+      expect(plans[0].moves).toBe(false);
+      expect(plans[0].filesToWrite).toEqual([]);
     });
 
     test('allows a name that a directory may not have on what stays', () => {
@@ -334,6 +409,20 @@ describe('planAll()', () => {
       expect(plans.map((p) => p.path)).toEqual(['x/labs/labs-1.txt']);
     });
 
+    test.each`
+      what                  | path
+      ${'a stray file'}     | ${'labs/a/stray.md'}
+      ${'a case directory'} | ${'labs/a/a-1/f.fval'}
+    `('reports $what under `labs/`', ({ path }) => {
+      const plans = CaseTidier.planAll([
+        { path: 'labs/a/a-1.txt', text: text('$ x', '--') },
+        { path, text: '1\n2\n' }
+      ], values);
+
+      expect(plans).toHaveLength(1);
+      expect(plans[0].problem).toContain('labs/a/');
+    });
+
     test('restricts them to paths which contain the given text', () => {
       const plans = CaseTidier.planAll([
         { path: 'a/a-1.txt', text: source },
@@ -341,6 +430,25 @@ describe('planAll()', () => {
       ], values, 'b/');
 
       expect(plans.map((p) => p.path)).toEqual(['b/b-1.txt']);
+    });
+
+    test('takes a case directory\'s path, whole', () => {
+      const plans = CaseTidier.planAll([
+        { path: 'a/a-1.txt', text: source },
+        { path: 'a/a-10.txt', text: source }
+      ], values, 'a/a-1/');
+
+      expect(plans.map((p) => p.path)).toEqual(['a/a-1.txt']);
+    });
+
+    test('does not leave out a file where the case directory goes', () => {
+      const plans = CaseTidier.planAll([
+        { path: 'a/a-1', text: 'x' },
+        { path: 'a/a-1.txt', text: source }
+      ], values, 'a/a-1.txt');
+
+      expect(plans.map((p) => p.path)).toEqual(['a/a-1', 'a/a-1.txt']);
+      expect(plans[0].problem).toContain('a/a-1: Not a case file path');
     });
   });
 });
@@ -350,10 +458,32 @@ describe('differenceBetween()', () => {
 
   const parse = (lines) => CaseFile.parse(PATH, text(...lines), values);
 
-  test('finds none between forms which differ in layout', () => {
-    const other = ['# C.', '', ...BASE.slice(0, 3), '', ...BASE.slice(3)];
+  test('finds none between forms which differ by the sections which move', () => {
+    const around  = (...lines) => ['# C.', '', ...lines, '$ a', '--'];
+    const inside  = parse(around('f.txt:', 'x', '--', '', '# D.', ''));
+    const outside = CaseFile.parse(PATH, text(...around('# D.', '')), values,
+      [{ path: 'a/a-1/f.txt', text: 'x\n' }]);
 
-    expect(CaseTidier.differenceBetween(parse(BASE), parse(other))).toBeNull();
+    expect(CaseTidier.differenceBetween(inside, outside, ['f.txt'])).toBeNull();
+    expect(CaseTidier.differenceBetween(outside, inside, [], ['f.txt']))
+      .toBeNull();
+  });
+
+  test.each`
+    what                        | lines
+    ${'a comment less'}         | ${['# C.', '', '$ a', '--']}
+    ${'a comment more'}         | ${['# C.', '', '# D.', '', '$ a', '--', '# E.']}
+    ${'a comment\'s text'}      | ${['# C.', '', '# E.', '', '$ a', '--']}
+    ${'the order of comments'}  | ${['# D.', '', '# C.', '', '$ a', '--']}
+    ${'a blank line elsewhere'} | ${['# C.', '', '# D.', '$ a', '--']}
+  `('finds a difference in $what', ({ lines }) => {
+    const before = parse([
+      'f.txt:', 'x', '--', '', '# C.', '', '# D.', '', '$ a', '--']);
+    const after  = CaseFile.parse(PATH, text(...lines), values,
+      [{ path: 'a/a-1/f.txt', text: 'x\n' }]);
+
+    expect(CaseTidier.differenceBetween(before, after, ['f.txt']))
+      .not.toBeNull();
   });
 
   test.each`

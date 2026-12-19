@@ -6,30 +6,29 @@
  *     node tidy-cases.js [--check] [--only=<text>] [--library=<index.js>] \
  *         <conformance-dir>
  *
- * `CaseTidier` decides what moves, and checks that each case it changes keeps
- * the same files, byte for byte, and the same commands and expectations. This
- * script writes the result. It writes nothing at all if any case it looked at
- * has a problem. The cases under `labs/` are left alone. A second run changes
- * nothing.
+ * `CaseTidier` decides what moves, and `TidyWriter` moves it, if no case it
+ * looked at has a problem. "Tidying the cases' files" in
+ * `docs/development/building.md` states what the result is held to.
  *
  * With `--check`, it writes nothing, and reports each case which a run
- * without it would change. `--only` restricts the run to case files whose path
- * contains the given text. `--library` names the library's entry point, used
- * to decode `values` sections (default: the built JS tree beside this
- * tooling). `scripts/dev-tidy-conformance` wraps this.
+ * without it would change. `--only` restricts the run to cases whose case
+ * file's path, or case directory's (with a `/` at the end), contains the given
+ * text. `--library` names the library's entry point, used to decode `values`
+ * sections (default: the built JS tree beside this tooling).
+ * `scripts/dev-tidy-conformance` wraps this.
  *
  * Exits 0 if all went well (with `--check`, if there is nothing to change), 1
- * if a case has a problem (or, with `--check`, would change), 2 on usage
- * problems.
+ * if a case has a problem or cannot be written (or, with `--check`, would
+ * change), 2 on usage problems, which include an `--only` that nothing matches.
  */
 
-import { mkdir, readdir, rm, rmdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { argv, exit } from 'node:process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { CaseTidier } from './CaseTidier.js';
 import { TidyPlan } from './TidyPlan.js';
+import { TidyWriter } from './TidyWriter.js';
 import { ValuesDecoder } from './ValuesDecoder.js';
 import { loadFiles } from './loadFiles.js';
 
@@ -40,35 +39,6 @@ import { loadFiles } from './loadFiles.js';
 const DEFAULT_LIBRARY =
   join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'flan-js',
     'node_modules', '@this', 'flan', 'index.js');
-
-/**
- * Carries out a plan. The case directory's new files are written before the
- * case file which gives them up, and the files which move into the case file
- * are removed after it is written, so that a run which is cut short loses
- * nothing.
- *
- * @param {string} dir The conformance directory.
- * @param {TidyPlan} plan The plan.
- */
-async function carryOut(dir, plan) {
-  const caseDir = join(dir, TidyPlan.directoryOf(plan.path));
-
-  if (plan.movedOut.length !== 0) {
-    await mkdir(caseDir, { recursive: true });
-  }
-
-  for (const { path, text } of plan.filesToWrite) {
-    await writeFile(join(dir, path), text);
-  }
-
-  for (const path of plan.pathsToRemove) {
-    await rm(join(dir, path));
-  }
-
-  if ((plan.movedIn.length !== 0) && ((await readdir(caseDir)).length === 0)) {
-    await rmdir(caseDir);
-  }
-}
 
 /**
  * Main entry point.
@@ -107,7 +77,9 @@ async function main() {
     CaseTidier.planAll(await loadFiles(dir), decodeValues, only);
 
   if (plans.length === 0) {
-    console.error(`No conformance cases to tidy found under: ${dir}`);
+    console.error((only === '')
+      ? `No conformance cases to tidy found under: ${dir}`
+      : `No case to tidy matches \`--only=${only}\`. (The cases under \`labs/\` are generated, and left alone.)`);
     return 2;
   }
 
@@ -123,15 +95,22 @@ async function main() {
   }
 
   const toMove = plans.filter((plan) => plan.moves);
+  const writer = new TidyWriter(dir);
 
-  for (const plan of toMove) {
+  for (const [done, plan] of toMove.entries()) {
     const names  = [...plan.movedOut, ...plan.movedIn];
     const where  = (plan.movedOut.length !== 0)
       ? `in \`${TidyPlan.directoryOf(plan.path)}/\``
       : 'inline';
 
     if (!check) {
-      await carryOut(dir, plan);
+      try {
+        writer.carryOut(plan);
+      } catch (e) {
+        console.error((e instanceof Error) ? e.message : String(e));
+        console.error(`Stopped, with ${done} of ${toMove.length} case(s) tidied. Nothing is lost: fix the problem, and run this again.`);
+        return 1;
+      }
     }
 
     console.log(`${plan.path}: ${check ? 'These belong' : 'Put'} ${where}: ${names.join(', ')}`);

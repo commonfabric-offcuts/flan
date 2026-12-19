@@ -11,7 +11,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `node_modules/@this/*/test/` (a product tree) and `test/` (this tooling).
 * `browser/`: the Chromium run. `build-bundle.js` uses `esbuild` to bundle a
   tree's tests (a product tree's, inside its assembled packages under
-  `node_modules/@this/*/test/`; this tooling's own, in `test/`) together with
+  `node_modules/@this/*/test/`; this tooling's own, in `test/`, but for
+  those in `test/node/`, which use the file system) together with
   `shim.js`, a small Jest-compatible
   harness (`describe`, `test`, hooks, `test.each`) whose `expect` is
   `@vitest/expect`, and whose `test.each` tables and names are
@@ -41,7 +42,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     directories, by the placement rule in `conformance/README.md`.
     `scripts/dev-tidy-conformance` wraps it. `CaseTidier.js` plans the moves,
     with no file access, and checks that a case stays equivalent; a
-    `TidyPlan.js` instance is its plan for one case.
+    `TidyPlan.js` instance is its plan for one case; and `TidyWriter.js`
+    carries one out on disk.
   * `loadFiles.js`: reads every file under the conformance directory from
     disk (Node), for `CaseFile.parseAll()` to tell the case files, and the files
     of their case directories, from the others. It reports a file which is not
