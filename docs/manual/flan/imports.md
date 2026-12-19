@@ -87,24 +87,20 @@ imports of the namespaces `base`, `dataFormats`, `errors`,
 names are declared as any import's are.
 
 ```console
-$ flan --eval 'import { json } from core:dataFormats
-json.write(stdout, { a: [1.5] }, layout: @compact)'
+$ flan
+> import { json } from core:dataFormats
+> json.write(stdout, { a: [1.5] }, layout: @compact)
 {"a":[1.5]}
-
-$ flan --eval 'import formats from core:dataFormats
-formats.json.write(stdout, { a: [1.5] }, layout: @compact)'
+> import formats from core:dataFormats
+> formats.json.write(stdout, { a: [1.5] }, layout: @compact)
 {"a":[1.5]}
-
-$ flan --eval 'import formats from core:dataFormats; => formats'
-program:1:42: Cannot use namespace `formats` as a value; name one of its bindings, `formats.<name>`.
-
-$ flan --eval 'import { Function: F } from core:base; [errors.messageOf.class == F]'
-[
-  true
-]
-
-$ flan --eval 'import { json } from core:dataFormats; json = 1'
-program:1:40: Cannot bind import `json`.
+> formats
+entry5:1:1: Cannot use namespace `formats` as a value; name one of its bindings, `formats.<name>`.
+> import { Function: F } from core:base
+> errors.messageOf.class == F
+true
+> json = 1
+entry8:1:1: Cannot bind import `json`.
 ```
 
 ## Errors

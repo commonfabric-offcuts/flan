@@ -86,11 +86,16 @@ result, whose `* returns:` text is the function's `resultDoc`, and whose
 [`Arg`](./ast/ArgAst.md).
 
 ```console
-$ printf 'const a = 1\n---\nDoc.\n---\n\nconst b = 2\n' | flan -
-stdin:2:1: Cannot have a blank line between a doc comment and what it documents.
-
-$ flan --eval '1 --- 2'
-program:1:6: Expected a line break after the opening dashes of a doc comment.
+$ flan
+> const a = 1
+| ---
+| Doc.
+| ---
+|
+| const b = 2
+entry1:2:1: Cannot have a blank line between a doc comment and what it documents.
+> 1 --- 2
+entry2:1:6: Expected a line break after the opening dashes of a doc comment.
 ```
 
 ## Arguments and result
@@ -164,16 +169,16 @@ the function's `doc` (none, if the doc comment has nothing before its
 section).
 
 ```console
-$ flan --eval -- '---
-Adds.
-
-* args:
-  * a: The first.
-  * c: The second.
----
-fn add(a :: Int, b :: Int) :: Int => a + b
-add(1, 2)'
-program:6:5: Expected the argument `b` in `* args:`; got `c`.
+$ flan
+> ---
+| Adds.
+|
+| * args:
+|   * a: The first.
+|   * c: The second.
+| ---
+| fn add(a :: Int, b :: Int) :: Int => a + b
+entry1:6:5: Expected the argument `b` in `* args:`; got `c`.
 ```
 
 ## Errors

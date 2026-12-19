@@ -37,24 +37,22 @@ expression after the `??` is the **alternative**.
   `[void ?? 1]` is `[1]` and `{ a: void ?? 1 }` is `{ a: 1 }`.
 
 ```console
-$ flan --eval '[stdout.iota.name ?? "(unnamed)", intrinsics.iota().name ?? "(unnamed)"]'
-[
-  "stdout",
-  "(unnamed)"
-]
-
-$ flan --eval '[null ?? 1, intrinsics.iota().name ?? intrinsics.iota().name ?? 3, (intrinsics.iota().name ?? [1, 2]).length]'
-[
-  null,
-  3,
-  2
-]
-
-$ flan --eval '"a" ?? stdout.printStr("not printed\n")'
+$ flan
+> stdout.iota.name ?? "(unnamed)"
+"stdout"
+> const i = intrinsics.iota()
+> i.name ?? "(unnamed)"
+"(unnamed)"
+> null ?? 1
+null
+> i.name ?? i.name ?? 3
+3
+> (i.name ?? [1, 2]).length
+2
+> "a" ?? stdout.printStr("not printed\n")
 "a"
-
-$ flan --eval 'intrinsics.iota().name ?? [1][@x]'
-program:1:27-33: Index must be an `Int`; got a value of class `Symbol`.
+> i.name ?? [1][@x]
+entry8:1:11-17: Index must be an `Int`; got a value of class `Symbol`.
 ```
 
 A `void` wrangler's result does not say which operand it came from: when the
@@ -69,12 +67,13 @@ then asks whether the result is equal to it, with the
 [comparison operator](#comparison-operators) `:==:`.
 
 ```console
-$ fvi --no-read --write-format=compact 'const none = intrinsics.iota()
-const found = intrinsics.iota().name ?? none
-found :==: none
-const other = stdout.iota.name ?? none
-other :==: none'
+$ flan
+> const none = intrinsics.iota()
+> const found = intrinsics.iota().name ?? none
+> found :==: none
 true
+> const other = stdout.iota.name ?? none
+> other :==: none
 false
 ```
 
@@ -116,12 +115,21 @@ about; a `?` *before* a name marks one that may be `void`, as an
   and `a??` is the start of a `void` wrangler.
 
 ```console
-$ fvi --no-read --write-format=compact '[1?, (void)?, stdout.printStr("printed\n")?, (void?)?]
-fn f(?x) { if (x?) { return x }; return @none }
-[f(1), f()]'
+$ flan
+> 1?
+true
+> (void)?
+false
+> stdout.printStr("printed\n")?
 printed
-[true,false,false,true]
-[1,@none]
+false
+> (void?)?
+true
+> fn f(?x) { if (x?) { return x }; return @none }
+> f(1)
+1
+> f()
+@none
 ```
 
 ## Comparison operators
@@ -222,115 +230,111 @@ of neither group. What follows holds for all fifteen:
   one for an argument of a call, which it is.
 
 ```console
-$ flan --eval '[1 :==: 1, 1 :==: 1.0, 1 :!=: 1.0, [1, "a"] :==: [1, "a"], nan :==: nan]'
-[
-  true,
-  false,
-  true,
-  true,
-  true
-]
-
-$ flan --eval 'const a = { b: [1, 2] }
-=> [
-  a[@b].length :==: 2,
-  (a[@b][0] :==: 1) :!=: false,
-  [1 :==: 1, 2:!=:2]
-]'
-[
-  true,
-  true,
-  [
-    true,
-    false
-  ]
-]
-
-$ flan --eval '[
-  [1 :<: 2, 2 :<=: 2, 1 :>: 2, 1 :>=: 2],
-  [1 :<=>: 2, 2 :<=>: 2, 3 :<=>: 2],
-  "a" :<: "b",
-  [1] :<: [1, 0],
-  1.0 :<: 1,
-  nan :<=>: nan,
-  -0.0 :<=>: 0.0
-]'
-[
-  [
-    true,
-    true,
-    false,
-    false
-  ],
-  [
-    @"<",
-    @"==",
-    @">"
-  ],
-  true,
-  true,
-  true,
-  @"==",
-  @"<"
-]
-
-$ fvi --no-read --write-format=compact '[1 == 1, 1 != 1, "a" == "b", nan == nan, nan != nan, -0.0 == 0.0]
-const yes = 1 == 1
-yes'
-[true,false,false,false,true,true]
+$ flan
+> 1 :==: 1
 true
+> 1 :==: 1.0
+false
+> 1 :!=: 1.0
+true
+> [1, "a"] :==: [1, "a"]
+true
+> nan :==: nan
+true
+> const a = { b: [1, 2] }
+> a[@b].length :==: 2
+true
+> (a[@b][0] :==: 1) :!=: false
+true
+> 2:!=:2
+false
+> 1 :==: 2 :==: false
+entry10:1:10: Cannot chain comparison operators.
+> intrinsics.iota().name ?? 1 :==: 1
+entry11:1:29: Cannot mix `??` with `:==:` without parentheses.
+> 1 :==: [1][@x]
+entry12:1:8-14: Index must be an `Int`; got a value of class `Symbol`.
 
-$ flan --eval '[
-  [1 < 2, 2 <= 2, 1 > 2, 1 >= 2],
-  [1 <=> 2, 2 <=> 2, 3 <=> 2],
-  "a" < "b",
-  [1, 2] < [1, 3],
-  nan < 1.0,
-  nan >= 1.0,
-  (nan <=> 1.0) ?? @unordered,
-  (1.0 <=> 2.0) ?? @unordered
-]'
-[
-  [
-    true,
-    true,
-    false,
-    false
-  ],
-  [
-    @"<",
-    @"==",
-    @">"
-  ],
-  true,
-  true,
-  false,
-  false,
-  @unordered,
-  @"<"
-]
+$ flan
+> 1 :<: 2
+true
+> 2 :<=: 2
+true
+> 1 :>: 2
+false
+> 1 :>=: 2
+false
+> 1 :<=>: 2
+@"<"
+> 2 :<=>: 2
+@"=="
+> 3 :<=>: 2
+@">"
+> "a" :<: "b"
+true
+> [1] :<: [1, 0]
+true
+> 1.0 :<: 1
+true
+> nan :<=>: nan
+@"=="
+> -0.0 :<=>: 0.0
+@"<"
 
-$ flan --eval '1 == 1.0'
-program:1:1-8: Cannot compare a value of class `Int` with one of class `Float`.
+$ flan
+> 1 == 1
+true
+> 1 != 1
+false
+> "a" == "b"
+false
+> [1, 2] == []
+false
+> nan == nan
+false
+> nan != nan
+true
+> [nan] == [nan]
+true
+> -0.0 == 0.0
+true
+> const yes = 1 == 1
+> yes
+true
+> 1 == 1.0
+entry11:1:1-8: Cannot compare a value of class `Int` with one of class `Float`.
 
-$ flan --eval '[[1] < [1, 2], [1, 2] == [], [nan] == [nan]]'
-[
-  true,
-  false,
-  true
-]
-
-$ flan --eval '#quant[m: 1] < #quant[s: 2]'
-program:1:1-27: Cannot compare quants of different units: `m`, `s`.
-
-$ flan --eval '1 :==: 2 :==: false'
-program:1:10: Cannot chain comparison operators.
-
-$ flan --eval 'intrinsics.iota().name ?? 1 :==: 1'
-program:1:29: Cannot mix `??` with `:==:` without parentheses.
-
-$ flan --eval '1 :==: [1][@x]'
-program:1:8-14: Index must be an `Int`; got a value of class `Symbol`.
+$ flan
+> 1 < 2
+true
+> 2 <= 2
+true
+> 1 > 2
+false
+> 1 >= 2
+false
+> 1 <=> 2
+@"<"
+> 2 <=> 2
+@"=="
+> 3 <=> 2
+@">"
+> "a" < "b"
+true
+> [1, 2] < [1, 3]
+true
+> [1] < [1, 2]
+true
+> nan < 1.0
+false
+> nan >= 1.0
+false
+> (nan <=> 1.0) ?? @unordered
+@unordered
+> (1.0 <=> 2.0) ?? @unordered
+@"<"
+> #quant[m: 1] < #quant[s: 2]
+entry15:1:1-27: Cannot compare quants of different units: `m`, `s`.
 ```
 
 An error from the function, or from the second operand, names the call by
@@ -405,30 +409,33 @@ an infinity, `-0.0` is kept, and `**` takes any exponent (`2.0 ** -1.0` is
   one for an argument of a call, which it is.
 
 ```console
-$ flan --eval '[1 + 2, 5 - 7, 6 * 7, 7 / 2, -7 / 2, -7 % 2]'
-[
-  3,
-  -2,
-  42,
-  3,
-  -3,
-  -1
-]
-
-$ flan --eval '[1 + 2 * 3, (1 + 2) * 3, 10 - 3 - 2, 1-1, 1 - -1]'
-[
-  7,
-  9,
-  5,
-  0,
-  2
-]
-
-$ flan --eval '1 / 0'
-program:1:1-5: Division by zero.
-
-$ flan --eval '1 + 2 == 3'
-program:1:7: Cannot mix `+` with `==` without parentheses.
+$ flan
+> 1 + 2
+3
+> 5 - 7
+-2
+> 6 * 7
+42
+> 7 / 2
+3
+> -7 / 2
+-3
+> -7 % 2
+-1
+> 1 + 2 * 3
+7
+> (1 + 2) * 3
+9
+> 10 - 3 - 2
+5
+> 1-1
+0
+> 1 - -1
+2
+> 1 / 0
+entry12:1:1-5: Division by zero.
+> 1 + 2 == 3
+entry13:1:7: Cannot mix `+` with `==` without parentheses.
 ```
 
 ## Boolean operators
@@ -448,15 +455,17 @@ JavaScript's, the operators do not produce an operand's value: Flan has no
 [truthiness](./differences-from-javascript.md#no-truthiness).
 
 ```console
-$ flan --eval '[true && false, (1 == 1) && (2 < 3), false || !false, false && ((1 / 0) == 1)]'
-[
-  false,
-  true,
-  true,
-  false
-]
-$ flan --eval 'true && 5'
-program:1:9: If test must be a `Boolean`; got a value of class `Int`.
+$ flan
+> true && false
+false
+> (1 == 1) && (2 < 3)
+true
+> false || !false
+true
+> false && ((1 / 0) == 1)
+false
+> true && 5
+entry5:1:9: If test must be a `Boolean`; got a value of class `Int`.
 ```
 
 `&&` binds tighter than `||`, and each joins from the left: `a || b && c`
@@ -475,14 +484,15 @@ test). Unlike the boolean operators, the result is whatever the chosen part
 produces, a value of any type or `void`.
 
 ```console
-$ flan --eval '[true ? 1 : 2, false ? 1 : 2, false ? [][9] : @fine]'
-[
-  1,
-  2,
-  @fine
-]
-$ flan --eval '1 ? 2 : 3'
-program:1:1: If test must be a `Boolean`; got a value of class `Int`.
+$ flan
+> true ? 1 : 2
+1
+> false ? 1 : 2
+2
+> false ? [][9] : @fine
+@fine
+> 1 ? 2 : 3
+entry4:1:1: If test must be a `Boolean`; got a value of class `Int`.
 ```
 
 It binds loosest of all the operators: the test is a whole expression of any
@@ -539,18 +549,21 @@ Each operator is one token, the longest that matches: `a&&b` is `&&`, and
 `a<<b` is `<<`.
 
 ```console
-$ flan --eval '[12 & 10, 12 | 10, 12 ^ 10, 1 << 4, -5 >> 1, ~5]'
-[
-  8,
-  14,
-  6,
-  16,
-  -3,
-  -6
-]
-
-$ flan --eval '1 & 2 == 2'
-program:1:7: Cannot mix `&` with `==` without parentheses.
+$ flan
+> 12 & 10
+8
+> 12 | 10
+14
+> 12 ^ 10
+6
+> 1 << 4
+16
+> -5 >> 1
+-3
+> ~5
+-6
+> 1 & 2 == 2
+entry7:1:7: Cannot mix `&` with `==` without parentheses.
 ```
 
 ## The coercion operator `as`
@@ -614,19 +627,19 @@ form as its left operand must be in parentheses: `-x as Float` would be
 `(-x) as Float`. The word `as` is reserved, and is no operand.
 
 ```console
-$ flan --eval '[5 as Float, 4.0 as Int, 1.5 as Float, (2 as Float) / 4.0]'
-[
-  5.0,
-  4,
-  1.5,
-  0.5
-]
-
-$ flan --eval '1.5 as Int'
-program:1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral.
-
-$ flan --eval '"5" as Int'
-program:1:1-10: Cannot convert a value of class `String` to class `Int`.
+$ flan
+> 5 as Float
+5.0
+> 4.0 as Int
+4
+> 1.5 as Float
+1.5
+> (2 as Float) / 4.0
+0.5
+> 1.5 as Int
+entry5:1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral.
+> "5" as Int
+entry6:1:1-10: Cannot convert a value of class `String` to class `Int`.
 ```
 
 ### Spreads and `as`
@@ -654,7 +667,8 @@ being a runtime error that says which and why:
   `key`, a `symbol`, and `value`, no two elements with the same key.
 
 ```console
-$ flan --eval '[..."a😀b", ...#0x[01ff]]'
+$ flan
+> [..."a😀b", ...#0x[01ff]]
 [
   "a",
   "😀",
@@ -662,8 +676,7 @@ $ flan --eval '[..."a😀b", ...#0x[01ff]]'
   1,
   255
 ]
-
-$ flan --eval '[...{ b: 2, a: 1 }]'
+> [...{ b: 2, a: 1 }]
 [
   {
     key: @a,
@@ -674,18 +687,15 @@ $ flan --eval '[...{ b: 2, a: 1 }]'
     value: 2
   }
 ]
-
-$ flan --eval '{ ...[{ key: @x, value: 1 }], y: 2 }'
+> { ...[{ key: @x, value: 1 }], y: 2 }
 {
   x: 1,
   y: 2
 }
-
-$ flan --eval '[..."abc"].map(fn (i, c) => (i == 1) ? "B" : c) as String'
+> [..."abc"].map(fn (i, c) => (i == 1) ? "B" : c) as String
 "aBc"
-
-$ flan --eval '[...5]'
-program:1:5: Cannot convert a value of class `Int` to class `Array`.
+> [...5]
+entry5:1:5: Cannot convert a value of class `Int` to class `Array`.
 ```
 
 ## The instance-test operator `instanceof`
@@ -716,28 +726,25 @@ likely meant. The word `instanceof` is
 reserved, and is no operand.
 
 ```console
-$ flan --eval '[1 instanceof Int, 1 instanceof Value, 1 instanceof Object, stdout instanceof Object]'
-[
-  true,
-  true,
-  false,
-  true
-]
-
-$ flan --eval '[1 instanceof Int && 1 == 1, (4.0 as Int) instanceof Int]'
-[
-  true,
-  true
-]
-
-$ flan --eval '1 instanceof Int == true'
-program:1:18: Cannot chain comparison operators.
-
-$ flan --eval '!true instanceof Boolean'
-program:1:7: Cannot mix `!` with `instanceof` without parentheses.
-
-$ flan --eval '!true == false'
-program:1:7: Cannot mix `!` with `==` without parentheses.
+$ flan
+> 1 instanceof Int
+true
+> 1 instanceof Value
+true
+> 1 instanceof Object
+false
+> stdout instanceof Object
+true
+> 1 instanceof Int && 1 == 1
+true
+> (4.0 as Int) instanceof Int
+true
+> 1 instanceof Int == true
+entry7:1:18: Cannot chain comparison operators.
+> !true instanceof Boolean
+entry8:1:7: Cannot mix `!` with `instanceof` without parentheses.
+> !true == false
+entry9:1:7: Cannot mix `!` with `==` without parentheses.
 ```
 
 ## Prefix operators
@@ -819,62 +826,73 @@ may the binary operators' methods.
   one for the receiver of a method call, which it is.
 
 ```console
-$ flan --eval '[!true, !false, [~0, ~5, ~-1, ~~5]]'
-[
-  false,
-  true,
-  [
-    -1,
-    -6,
-    0,
-    5
-  ]
-]
+$ flan
+> !true
+false
+> !false
+true
+> ~0
+-1
+> ~5
+-6
+> ~-1
+0
+> ~~5
+5
+> !1
+entry7:1:1-2: Cannot call `."op !"()` on a value of class `Int`.
 
-$ flan --eval '[-1, - 1, --1, +1, -+1, -~1, -0.5, - 0.0, -infinity, +infinity]'
-[
-  -1,
-  -1,
-  1,
-  1,
-  -1,
-  2,
-  -0.5,
-  -0.0,
-  -infinity,
-  infinity
-]
+$ flan
+> -1
+-1
+> - 1
+-1
+> --1
+1
+> +1
+1
+> -+1
+-1
+> -~1
+2
+> -0.5
+-0.5
+> - 0.0
+-0.0
+> -infinity
+-infinity
+> +infinity
+infinity
 
-$ flan --eval 'const x = 5; => [[-x, +x, - -x, -[x][0]], -1 .class.name]'
-[
-  [
-    -5,
-    5,
-    5,
-    -5
-  ],
-  @Int
-]
+$ flan
+> const x = 5
+> -x
+-5
+> +x
+5
+> - -x
+5
+> -[x][0]
+-5
+> -1 .class.name
+@Int
+> -x.class.name
+entry7:1:1-13: Cannot call `."op -"()` on a value of class `Symbol`.
+> ~[1, 2].length
+-3
 
-$ fvi -- '-it.class.name' <<<'5'
-stdin: program:1:1-14: Cannot call `."op -"()` on a value of class `Symbol`.
-
-$ flan --eval '[(!true) == false, ~[1, 2].length, !(1 == 2), !(intrinsics.iota().name ?? false)]'
-[
-  true,
-  -3,
-  true,
-  true
-]
-
-$ flan --eval '!1'
-program:1:1-2: Cannot call `."op !"()` on a value of class `Int`.
-
-$ flan --eval '!intrinsics.iota().name'
-program:1:1-23: Cannot use an expression which produces `void` as the receiver of a method call.
-
-$ flan --eval '!intrinsics.iota().name ?? true'
-program:1:25: Cannot mix `!` with `??` without parentheses.
+$ flan
+> (!true) == false
+true
+> !(1 == 2)
+true
+> const i = intrinsics.iota()
+> !(i.name ?? false)
+true
+> !i.name
+entry5:1:1-7: Cannot use an expression which produces `void` as the receiver of a method call.
+> !i.name ?? true
+entry6:1:9: Cannot mix `!` with `??` without parentheses.
 ```
 
 ## Operator clusters

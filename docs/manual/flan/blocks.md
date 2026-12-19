@@ -51,20 +51,22 @@ A reserved word is not an identifier, so `{ void }` and `{ true }` are
 blocks.
 
 ```console
-$ fvi --no-read --write-format=compact '{ const n = [1, 2, 3].length; => [n, n] }
-const n = 5
-{ const n = 1; => n }
-n
-{ stdout.printStr("printed\n") }
-[{ => 1 }, { a: { => 2 } }]'
-[3,3]
+$ flan
+> { const n = 3; => n * n }
+9
+> const n = 5
+> { const n = 1; => n }
 1
+> n
 5
+> { stdout.printStr("printed\n") }
 printed
-[1,{a:2}]
-
-$ flan --eval '{ => 1; 2 }'
-program:1:9: Cannot use a `=>` statement except as the last of a block.
+> { a: { => 2 } }
+{
+  a: 2
+}
+> { => 1; 2 }
+entry7:1:9: Cannot use a `=>` statement except as the last of a block.
 
 $ fvi --no-read '1; => 2'
 program:1:4: Cannot use a `=>` statement outside a block.
@@ -85,11 +87,11 @@ kind
 of statement: it emits their values.
 
 ```console
-$ flan --eval 'fn sign(n) {
-  if (n < 0) { => @neg } else { => @pos }
-}
-=> sign(1)'
-program:2:19: Cannot use a `=>` statement in an `if` whose value is not used; to give the function's result, use `return`.
+$ flan
+> fn sign(n) {
+|   if (n < 0) { => @neg } else { => @pos }
+| }
+entry1:2:19: Cannot use a `=>` statement in an `if` whose value is not used; to give the function's result, use `return`.
 ```
 
 ## Keyword forms
@@ -151,17 +153,20 @@ start of a line is a syntax error), and it is an operand only in
 parentheses.
 
 ```console
-$ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length
-if (n > 2) { => @long } else { => @short }
-if (n == 1) { => @one } else if (n == 3) { => @three } else { => @other }
-if (false) { => 1 }
-[if (true) { => 1 } else { => 2 }, (if (false) {} else { => 3 }).class.name]'
+$ flan
+> const n = 3
+> if (n > 2) { => @long } else { => @short }
 @long
+> if (n == 1) { => @one } else if (n == 3) { => @three } else { => @other }
 @three
-[1,@Int]
-
-$ flan --eval 'if (1) { => 2 }'
-program:1:5: If test must be a `Boolean`; got a value of class `Int`.
+> if (false) { => 1 }
+> const size = if (n > 2) { => @long } else { => @short }
+> size
+@long
+> (if (false) {} else { => 3 }).class.name
+@Int
+> if (1) { => 2 }
+entry8:1:5: If test must be a `Boolean`; got a value of class `Int`.
 ```
 
 ## Named blocks and `break`
@@ -235,19 +240,16 @@ A `block` and a `break` are [keyword forms](#keyword-forms). _name_ is a
 alike: an identifier which is not a reserved word, or `#ident(...)`.
 
 ```console
-$ flan --eval 'const items = [3, 1, 4]
-=> [
-  block found { if (items[1] == 1) { break found @one }; => @none },
-  block k { => [1, break k 9, 3] },
-  block a { => [block b { break a 1 }, 2] },
-  block k { => (breaker k).class.name }
-]'
-[
-  @one,
-  9,
-  1,
-  @Breaker
-]
+$ flan
+> const items = [3, 1, 4]
+> block found { if (items[1] == 1) { break found @one }; => @none }
+@one
+> block k { => [1, break k 9, 3] }
+9
+> block a { => [block b { break a 1 }, 2] }
+1
+> block k { => (breaker k).class.name }
+@Breaker
 ```
 
 ## `while`
@@ -299,11 +301,15 @@ sequence numbers). To end an outer `while` from an inner one, name a `block`
 around it: there is no other syntax for it.
 
 ```console
-$ fvi --no-read --write-format=compact 'while (false) { stdout.printStr("never\n") }
-block done { while (true) { while (true) { break done @outer } } }
-[while (true) { break @value }]'
+$ flan
+> while (false) { stdout.printStr("never\n") }
+> block done { while (true) { while (true) { break done @outer } } }
 @outer
-[@value]
+> const v = while (true) { break @value }
+> v
+@value
+> continue
+entry5:1:1: Cannot use `continue` outside a loop.
 
 $ printf '3 1 4' | flan --eval 'import { RewindableInputStream } from core:base
 import { debug, fval1 } from core:dataFormats
@@ -317,9 +323,6 @@ while (true) {
 }'
 3
 4
-
-$ flan --eval 'continue'
-program:1:1: Cannot use `continue` outside a loop.
 ```
 
 With a [`let`](./declarations.md#let-declarations-and-assignments) variable, a
@@ -329,14 +332,15 @@ items as it likes, well past what [recursion](../limits.md#recursion-depth)
 is guaranteed to reach:
 
 ```console
-$ flan --eval 'const xs = [3, 1, 4, 1, 5, 9, 2, 6]
-let sum = 0
-let i = 0
-while (i < xs.length) {
-  sum = sum + xs[i]
-  i = i + 1
-}
-=> sum'
+$ flan
+> const xs = [3, 1, 4, 1, 5, 9, 2, 6]
+> let sum = 0
+> let i = 0
+> while (i < xs.length) {
+|   sum = sum + xs[i]
+|   i = i + 1
+| }
+> sum
 31
 ```
 
@@ -348,9 +352,10 @@ that function is a syntax error, since its scope stops at the function (to
 stop early, name a `block` around the call and `break` it):
 
 ```console
-$ flan --eval 'let sum = 0
-[3, 1, 4, 1, 5, 9, 2, 6].forEach(fn (-, v) { sum = sum + v })
-=> sum'
+$ flan
+> let sum = 0
+> [3, 1, 4, 1, 5, 9, 2, 6].forEach(fn (-, v) { sum = sum + v })
+> sum
 31
 ```
 

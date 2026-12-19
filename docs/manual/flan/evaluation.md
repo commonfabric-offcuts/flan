@@ -175,27 +175,22 @@ a
 1
 b
 
-$ flan --eval '[1, stdout.printStr("")]'
-program:1:5-23: Cannot use an expression which produces `void` as a method argument.
-
-$ flan --eval '[1, intrinsics.iota().name ?? "(unnamed)"]'
-[
-  1,
-  "(unnamed)"
-]
-
-$ flan --eval '[{ a: 1 }[@b] ?? 5, [1, hole, 3][1] ?? @hole]'
-[
-  5,
-  @hole
-]
-
-$ flan --eval 'const v = { a: 1 }[@b]; => v'
-program:1:11-22: Cannot use an expression which produces `void` as the value of a `const`.
-
 $ fvi --write-format=compact 'it[@name]' <<<'{ name: "x" } { id: 1 } { name: "z" }'
 "x"
 "z"
+
+$ flan
+> [1, stdout.printStr("")]
+entry1:1:5-23: Cannot use an expression which produces `void` as a method argument.
+> intrinsics.iota().name ?? "(unnamed)"
+"(unnamed)"
+> const r = { a: 1 }
+> r[@b] ?? 5
+5
+> [1, hole, 3][1] ?? @hole
+@hole
+> const v = r[@b]
+entry6:1:11-15: Cannot use an expression which produces `void` as the value of a `const`.
 ```
 
 ## Errors

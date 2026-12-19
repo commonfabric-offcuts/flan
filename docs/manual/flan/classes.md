@@ -385,22 +385,23 @@ may define for itself, with a [static method](#static-methods)); nor an
 `op` name no operator calls.
 
 ```console
-$ flan --eval 'class Vec {
-  const x
-  const y
-  constructor(x :: Int, y :: Int) {}
-  public "get size"() :: Int => (x * x) + (y * y)
-  public "op +"(other :: Vec) :: Vec => new Vec(x + other.x, y + other.y)
-  public "get x"() :: Int => x
-  public "get y"() :: Int => y
-}
-const v = new Vec(1, 2) + new Vec(3, 4)
-=> [v.x, v.y, v.size]'
-[
-  4,
-  6,
-  52
-]
+$ flan
+> class Vec {
+|   const x
+|   const y
+|   constructor(x :: Int, y :: Int) {}
+|   public "get size"() :: Int => (x * x) + (y * y)
+|   public "op +"(other :: Vec) :: Vec => new Vec(x + other.x, y + other.y)
+|   public "get x"() :: Int => x
+|   public "get y"() :: Int => y
+| }
+> const v = new Vec(1, 2) + new Vec(3, 4)
+> v.x
+4
+> v.y
+6
+> v.size
+52
 ```
 
 A helper function's name is a [`name`](./grammar.md#productions), as a
@@ -425,9 +426,10 @@ static method are different objects' methods, so a static method may share a
 `final` method's name.
 
 ```console
-$ flan --eval 'class A { final public id() :: Symbol => @a }
-class B extends A {}
-=> new B().id()'
+$ flan
+> class A { final public id() :: Symbol => @a }
+> class B extends A {}
+> new B().id()
 @a
 ```
 
@@ -479,16 +481,17 @@ The rest of its code runs when it is called, and may use any of the
 object's instance variables and helper functions.
 
 ```console
-$ flan --eval 'let log = []
-fn note(x :: Symbol) :: Symbol { log = log.append(x); return x }
-class O {
-  unused const a = note(@a)
-  unused class I { static { note(@I) } }
-  unused const b = note(@b)
-  constructor() { note(@body) }
-}
-unused const o = new O()
-=> log'
+$ flan
+> let log = []
+> fn note(x :: Symbol) :: Symbol { log = log.append(x); return x }
+> class O {
+|   unused const a = note(@a)
+|   unused class I { static { note(@I) } }
+|   unused const b = note(@b)
+|   constructor() { note(@body) }
+| }
+> const o = new O()
+> log
 [
   @a,
   @I,
@@ -498,21 +501,22 @@ unused const o = new O()
 ```
 
 ```console
-$ flan --eval 'class Outer {
-  const n
-  constructor(n :: Int) {}
-  class Inner { public get() :: Int => n }
-  public make() => new Inner()
-  public innerClass() => Inner
-}
-const a = new Outer(1)
-const b = new Outer(2)
-=> [a.make().get(), b.make().get(), a.innerClass() == b.innerClass()]'
-[
-  1,
-  2,
-  false
-]
+$ flan
+> class Outer {
+|   const n
+|   constructor(n :: Int) {}
+|   class Inner { public get() :: Int => n }
+|   public make() => new Inner()
+|   public innerClass() => Inner
+| }
+> const a = new Outer(1)
+> const b = new Outer(2)
+> a.make().get()
+1
+> b.make().get()
+2
+> a.innerClass() == b.innerClass()
+false
 ```
 
 A **static member class**, <code>static class <i>name</i> { ... }</code>, is
@@ -650,29 +654,22 @@ it may use, are on the
 [initialization](./initialization.md#class-initialization) page.
 
 ```console
-$ flan --eval 'class Counter {
-  static const START = 10
-  static const STEPS
-  static const LAST
-
-  static {
-    const s = [1, 2, 3]
-    STEPS = s
-    LAST = START + s[2]
-  }
-
-  static public summary() :: Array => [START, STEPS, LAST]
-}
-=> Counter.summary()'
-[
-  10,
-  [
-    1,
-    2,
-    3
-  ],
-  13
-]
+$ flan
+> class Counter {
+|   static const START = 10
+|   static const STEPS
+|   static const LAST
+|
+|   static {
+|     const s = [1, 2, 3]
+|     STEPS = s
+|     LAST = START + s[2]
+|   }
+|
+|   static public summary() :: String => `${START}, ${STEPS}, ${LAST}`
+| }
+> Counter.summary()
+"10, [1,2,3], 13"
 ```
 
 The static block assigns each static variable without an initializer as the
@@ -716,13 +713,14 @@ static `const` assigned only in the static block cannot be used as a guard, and
 static helper functions cannot be named as guards).
 
 ```console
-$ flan --eval 'class Celsius {
-  const degrees
-  constructor(degrees :: Int) {}
-  static public "op as from"(value :: Int) :: Celsius => new Celsius(value)
-  public "get degrees"() :: Int => degrees
-}
-=> (21 as Celsius).degrees'
+$ flan
+> class Celsius {
+|   const degrees
+|   constructor(degrees :: Int) {}
+|   static public "op as from"(value :: Int) :: Celsius => new Celsius(value)
+|   public "get degrees"() :: Int => degrees
+| }
+> (21 as Celsius).degrees
 21
 ```
 
@@ -789,32 +787,34 @@ constructor runs for one); in its objects' code, the part of the object's
 class; and in the code of a class inside it, the class's own.
 
 ```console
-$ flan --eval 'class Temperature {
-  static const FREEZING = 32
-  unused static const scale = @fahrenheit
-  static fn toCelsius(f :: Int) :: Int => (f - 32) * 5 / 9
-  static public of(degrees :: Int) :: Temperature => new Temperature(degrees)
-  static public "get scale"() :: Symbol => @celsius
-
-  const degrees
-  constructor(degrees :: Int) {}
-
-  public isFreezing() :: Boolean => degrees <= class.FREEZING
-  public celsius() :: Int => class.toCelsius(degrees)
-  public warmer() :: Temperature => class.of(degrees + 10)
-  public scales() :: Array => [class.scale, Temperature.scale]
-}
-const t = new Temperature(50)
-=> [t.isFreezing(), t.celsius(), t.warmer().celsius(), t.scales()]'
-[
-  false,
-  10,
-  15,
-  [
-    @celsius,
-    @celsius
-  ]
-]
+$ flan
+> class Temperature {
+|   static const FREEZING = 32
+|   unused static const scale = @fahrenheit
+|   static fn toCelsius(f :: Int) :: Int => (f - 32) * 5 / 9
+|   static public of(degrees :: Int) :: Temperature => new Temperature(degrees)
+|   static public "get scale"() :: Symbol => @celsius
+|
+|   const degrees
+|   constructor(degrees :: Int) {}
+|
+|   public isFreezing() :: Boolean => degrees <= class.FREEZING
+|   public celsius() :: Int => class.toCelsius(degrees)
+|   public warmer() :: Temperature => class.of(degrees + 10)
+|   public scale() :: Symbol => class.scale
+|   public scaleByName() :: Symbol => Temperature.scale
+| }
+> const t = new Temperature(50)
+> t.isFreezing()
+false
+> t.celsius()
+10
+> t.warmer().celsius()
+15
+> t.scale()
+@celsius
+> t.scaleByName()
+@celsius
 ```
 
 (The static variable `scale` departs from the [style
@@ -880,34 +880,26 @@ either, and the error says ``Cannot extend class `<class>`: it is sealed.``,
 with `sealed` `true` in its problem.
 
 ```console
-$ flan --eval 'class Shape {
-  const name
-  constructor(name :: Symbol) {}
-  public describe() :: Array => [name, this.area()]
-  public area() :: Int => 0
-  static public unit() :: Shape => new (this)(1)
-}
-class Square extends Shape {
-  const side
-  constructor(side :: Int) {
-    super(@square)
-  }
-  public area() :: Int => side * side
-  public describe() :: Array => [...super.describe(), side]
-}
-=> [new Square(3).describe(), Square.unit().describe()]'
-[
-  [
-    @square,
-    9,
-    3
-  ],
-  [
-    @square,
-    1,
-    1
-  ]
-]
+$ flan
+> class Shape {
+|   const name
+|   constructor(name :: Symbol) {}
+|   public describe() :: String => `${name} of area ${this.area()}`
+|   public area() :: Int => 0
+|   static public unit() :: Shape => new (this)(1)
+| }
+> class Square extends Shape {
+|   const side
+|   constructor(side :: Int) {
+|     super(@square)
+|   }
+|   public area() :: Int => side * side
+|   public describe() :: String => `${super.describe()}, side ${side}`
+| }
+> new Square(3).describe()
+"@square of area 9, side 3"
+> Square.unit().describe()
+"@square of area 1, side 1"
 ```
 
 **Privacy.** What is not `public` is private to the class which declares
@@ -1008,16 +1000,19 @@ part of each class over it holding that class's static state (see [class
 initialization](./initialization.md#class-initialization)).
 
 ```console
-$ flan --eval 'import { Class } from core:base
-class P {}
-=> [P.class.name, P.class.superclass.name, P.class.class == Class, P instanceof P.class, P instanceof Class]'
-[
-  @"metaclass P",
-  @"metaclass Object",
-  true,
-  true,
-  true
-]
+$ flan
+> import { Class } from core:base
+> class P {}
+> P.class.name
+@"metaclass P"
+> P.class.superclass.name
+@"metaclass Object"
+> P.class.class == Class
+true
+> P instanceof P.class
+true
+> P instanceof Class
+true
 ```
 
 ## Objects
@@ -1037,14 +1032,19 @@ universal methods, and its class's public methods. `.class` is its class,
 name (`@Point`) and `.superclass` is `Object` or its superclass.
 
 ```console
-$ flan --eval 'class P { unused const x; constructor(x) {} }; const p = new P(1); => [p instanceof P, p.class.name, P.superclass.name, p == p, p == new P(1)]'
-[
-  true,
-  @P,
-  @Object,
-  true,
-  false
-]
+$ flan
+> class P { unused const x; constructor(x) {} }
+> const p = new P(1)
+> p instanceof P
+true
+> p.class.name
+@P
+> P.superclass.name
+@Object
+> p == p
+true
+> p == new P(1)
+false
 ```
 
 ### Output forms
@@ -1061,8 +1061,10 @@ are not specified.)
 
 <!-- examples: skip: exact sequence numbers are not specified -->
 ```console
-$ flan --eval 'class P { unused const x; unused const y = 2; constructor(x) {} }; => new P(1)'
-#P(2) {
+$ flan
+> class P { unused const x; unused const y = 2; constructor(x) {} }
+> new P(1)
+#P(12) {
   x: 1,
   y: 2
 }
@@ -1074,10 +1076,15 @@ another is shown with its class's name before it in the other's part:
 
 <!-- examples: skip: exact sequence numbers are not specified -->
 ```console
-$ flan --eval 'class A { unused const x; constructor(x) {} }
-class B extends A { unused const x; unused const y = 3; constructor(a, x) { super(a) } }
-=> new B(1, 2)'
-#B(4) {
+$ flan
+> class A { unused const x; constructor(x) {} }
+> class B extends A {
+|   unused const x
+|   unused const y = 3
+|   constructor(a, x) { super(a) }
+| }
+> new B(1, 2)
+#B(14) {
   "A.x": 1,
   x: 2,
   y: 3
@@ -1396,11 +1403,11 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   Located at the constructor.
 
 ```console
-$ flan --eval 'class A { const x; constructor(a) { if (a) { x = 1 } } }'
-program:1:20: Instance variable `x` is not assigned on every path through the constructor.
-
-$ flan --eval 'class A { const x; public x() => x }'
-program:1:20: Cannot name method `x` like an instance variable.
+$ flan
+> class A { const x; constructor(a) { if (a) { x = 1 } } }
+entry1:1:20: Instance variable `x` is not assigned on every path through the constructor.
+> class A { const x; public x() => x }
+entry2:1:20: Cannot name method `x` like an instance variable.
 ```
 
 ## Not yet
