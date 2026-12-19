@@ -130,6 +130,11 @@ of its own.
 * A fenced block whose first line begins with `$ ` is a command example, which
   `scripts/dev-lint --docs` runs, and is tagged `console`: see "Command
   examples" in [building](./building.md#command-examples).
+* An example of the language or the library which shows several statements or
+  values is an [interactive session](./building.md#interactive-sessions), with
+  an entry for each, rather than one program which bundles them in an array or
+  a record. A command (`flan --eval`, `fvi`) is for an example whose subject is
+  the command, its options, its input, or a whole program.
 * In the manual, a block of Flan is tagged `scala`, one of FVAL1 (a value)
   `json5`, and one of type declarations (below) `ts`, so that GitHub
   highlights them with those languages' highlighters, the nearest it has (it

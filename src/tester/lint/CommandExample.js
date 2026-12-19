@@ -83,6 +83,31 @@ export class CommandExample {
   }
 
   /**
+   * Finds where a page is wrong about this example, given output which does
+   * not match: for an interactive session, at the first entry whose output
+   * differs; for any other command, at the command.
+   *
+   * @param {string} actual The output, stdout and stderr together.
+   * @returns {number} The 1-based line of the entry or the command.
+   */
+  lineOfMismatch(actual) {
+    if (this.#entries !== null) {
+      const starts = [...this.#output.keys()]
+        .filter((i) => this.#output[i].startsWith('> '));
+
+      for (const [n, start] of starts.entries()) {
+        const through = this.#patternOf(starts[n + 1] ?? this.#output.length);
+
+        if (!new RegExp(`^${through}(?=> |$)`).test(actual)) {
+          return this.#line + 1 + start;
+        }
+      }
+    }
+
+    return this.#line;
+  }
+
+  /**
    * Indicates whether the given output is what the example shows: its lines,
    * each followed by a newline, with each `...` matching any text at all.
    *
@@ -90,17 +115,30 @@ export class CommandExample {
    * @returns {boolean} `true` iff it matches.
    */
   matches(actual) {
+    const pattern = this.#patternOf(this.#output.length);
+
+    return new RegExp(`^${pattern}$`).test(actual);
+  }
+
+  /**
+   * Makes the pattern of the first lines of the output, in which `...` is an
+   * elision, except in an entry's lines.
+   *
+   * @param {number} count How many lines.
+   * @returns {string} The source of a regular expression.
+   */
+  #patternOf(count) {
     const escape  = (s) => s.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&');
     const inEntry = (this.#entries === null)
       ? () => false
       : CommandExample.#entryLineTest();
-    const pattern = this.#output
+
+    return this.#output
+      .slice(0, count)
       .map((line) => inEntry(line)
         ? `${escape(line)}\n`
         : `${line.split('...').map(escape).join('[\\s\\S]*?')}\n`)
       .join('');
-
-    return new RegExp(`^${pattern}$`).test(actual);
   }
 
   //

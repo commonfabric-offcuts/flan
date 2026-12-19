@@ -51,6 +51,28 @@ describe('.entries', () => {
   });
 });
 
+describe('lineOfMismatch()', () => {
+  const session = new CommandExample(10, 'flan', [
+    '> fn f() {', '|   return 1', '| }', '> f()', '1', '> x', '...', '> 2', '2'
+  ]);
+  const start = '> fn f() {\n|   return 1\n| }\n';
+
+  test.each`
+    what                                 | actual                                        | expected
+    ${'the first entry that is wrong'}   | ${`${start}> f()\n3\n> x\na\n> 2\n4\n`} | ${14}
+    ${'an entry after an elision'}       | ${`${start}> f()\n1\n> x\na\n> 2\n4\n`} | ${18}
+    ${'an entry with too much output'}   | ${`${start}x\n> f()\n1\n`}                 | ${11}
+    ${'the first entry, for no output'}  | ${''}                                         | ${11}
+  `('finds $what', ({ actual, expected }) => {
+    expect(session.lineOfMismatch(actual)).toBe(expected);
+  });
+
+  test('gives the line of a command which is not a session', () => {
+    expect(new CommandExample(10, 'x', ['> a', 'b']).lineOfMismatch(''))
+      .toBe(10);
+  });
+});
+
 describe('matches()', () => {
   test('takes `...` as an elision in a session\'s output, but not its entries', () => {
     const e = new CommandExample(1, 'flan', ['> [...xs]', '#Iota(...)']);

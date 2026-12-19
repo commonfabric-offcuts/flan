@@ -150,9 +150,12 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `check-links.js`: every relative link in the Markdown files resolves,
     anchors included.
   * `check-examples.js`: runs the command examples in the Markdown files
-    against an `fvi`, through `ShellHarness`, and compares what they show;
-    and checks that the `fvi` takes each example file under `docs/` (a
-    `.fval` value, a `.flan` program).
+    against an `fvi` and a `flan`, through `ShellHarness`, and compares what
+    they show; and checks that the `fvi` takes each example file under `docs/`
+    (a `.fval` value, a `.flan` program).
+  * `run-session.py`: runs one interactive session for `check-examples.js`, in
+    a pseudo-terminal, and writes its transcript. It is in Python for the
+    reason given under "Python" in `docs/development/building.md`.
   * `MarkdownDoc.js`: a Markdown file read as far as those checks need: its
     fenced blocks (`FencedBlock`), the links in its prose (`MarkdownLink`),
     and its headings' anchors. Runtime-neutral.

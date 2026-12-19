@@ -8,13 +8,13 @@
 #
 # Checks the tools of the given scopes (see "First-time setup" in
 # `docs/development/building.md`), or of every scope if none is given: for
-# `--js`, `--sea`, and `--browser`, Node and `npm`; for `--rust`, the
-# `rustup`-managed Rust toolchain, with no Homebrew `rust` formula; for
-# `--wasm`, the Rust toolchain and the `wasm32-wasip2` target, `wasm-tools`,
-# and `wasmtime`; for `--editors`, Node, `npm`, and a C compiler (`cc`). Each
-# tool but the C compiler must be at least the oldest version the project
-# supports (a supported release line, for Node); a tool that is too old is
-# reported as missing.
+# `--js`, `--sea`, and `--browser`, Node, `npm`, and Python (`python3`); for
+# `--rust`, the `rustup`-managed Rust toolchain, with no Homebrew `rust`
+# formula; for `--wasm`, the Rust toolchain and the `wasm32-wasip2` target,
+# `wasm-tools`, and `wasmtime`; for `--editors`, Node, `npm`, and a C compiler
+# (`cc`). Each tool but the C compiler must be at least the oldest version the
+# project supports (a supported release line, for Node); a tool that is too old
+# is reported as missing.
 #
 # Without `--install`, reports each tool as present or missing, with the
 # reason and the install command beside each miss, and exits nonzero if
@@ -24,9 +24,9 @@
 # `--install` prints the steps without running them.
 #
 # On macOS, installs go through Homebrew. On Linux, only the steps that
-# `rustup` and `cargo` can do are automated; Node and `rustup` itself are
-# reported with a pointer to the doc. On both, the C compiler is reported with
-# what to install, and not installed.
+# `rustup` and `cargo` can do are automated; Node, Python, and `rustup` itself
+# are reported with a pointer to the doc. On both, the C compiler is reported
+# with what to install, and not installed.
 #
 # Only `--install` reaches the network. `scripts/dev-install-deps
 # --prerequisites` runs this with `--install` before it installs the

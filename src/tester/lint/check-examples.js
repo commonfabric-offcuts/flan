@@ -51,9 +51,9 @@ import { CommandExampleBlock } from './CommandExampleBlock.js';
 import { DocFiles } from './DocFiles.js';
 
 /**
- * @type {string} What the script writes after each command, to separate
- * the commands' outputs: an ASCII record separator, which no example's
- * output holds.
+ * @type {string} What the script writes after each command, and again after
+ * the command's status, to separate them: an ASCII record separator, which no
+ * example's output holds.
  */
 const SEPARATOR = '\x1e';
 
@@ -80,8 +80,8 @@ function commandOf(example) {
 
 /**
  * Makes the shell script which runs an example block: stderr joined to
- * stdout, then each command followed by the separator, with the command's
- * status kept as `$?` for the next one.
+ * stdout, then each command followed by the separator, the command's status
+ * (kept as `$?` for the next one), and the separator again.
  *
  * @param {CommandExampleBlock} block The block.
  * @returns {string} The script.
@@ -91,7 +91,7 @@ function scriptOf(block) {
 
   for (const example of block.examples) {
     lines.push(commandOf(example));
-    lines.push('__exampleStatus=$?; printf \'\\036\'; (exit "${__exampleStatus}")');
+    lines.push('__exampleStatus=$?; printf \'\\036%s\\036\' "${__exampleStatus}"; (exit "${__exampleStatus}")');
   }
 
   return `${lines.join('\n')}\n`;
@@ -127,15 +127,20 @@ async function runBlock(harness, workDir, block) {
   let   failed  = 0;
 
   for (const [i, example] of block.examples.entries()) {
-    const actual = outputs[i] ?? '';
+    const actual = outputs[i * 2] ?? '';
+    const status = outputs[(i * 2) + 1];
 
-    if (example.matches(actual)) {
+    // The transcript of a session which failed ends with a line saying how,
+    // which an elision would match.
+    const sessionFailed = (example.entries !== null) && (status !== '0');
+
+    if (example.matches(actual) && !sessionFailed) {
       continue;
     }
 
     failed++;
     console.log([
-      `FAIL ${block.path}:${example.line}`,
+      `FAIL ${block.path}:${example.lineOfMismatch(actual)}`,
       `  command: ${example.text.replace(/\n/g, '\n           ')}`,
       `  expected:\n${show(example.output.join('\n'))}`,
       `  actual:\n${show(actual)}`
