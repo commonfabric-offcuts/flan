@@ -654,7 +654,7 @@ export class ProblemDocs {
 
       ['MutableGuard', {
         doc:
-          'A [guard](./declarations.md#guards) whose name refers to a mutable '
+          'A [guard](./guards.md#names-in-a-guard) whose name refers to a mutable '
           + '[`let`](./declarations.md#let-declarations-and-assignments) '
           + 'variable (in a block, at the top level, or as a class\'s '
           + 'instance or static variable). Found when the program is '

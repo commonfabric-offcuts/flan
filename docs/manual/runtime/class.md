@@ -169,18 +169,9 @@ $ flan --eval 'import { Class } from core:base; => [[stdout instanceof Any, stdo
 ]
 ```
 
-`.accepts()` and `.assertAccepts()` are the **guard protocol**. A **guard**
-is an object that decides what values may be bound: classes, built-in
-[`Guard`](./guards.md) objects made by `core:guards`, and any other object with
-these two methods (a [`Forwarder`](./vats.md#what-crosses) included) can stand
-after `::` as an [argument guard](../flan/functions.md#argument-guards),
-[result guard](../flan/functions.md#result-guards), or
-[declaration guard](../flan/declarations.md#guards). The word "guard" comes
-from the [E language](http://www.erights.org/elang/guarding/index.html)
-(erights.org, "Guarding"). Unlike E's guards, Flan's guards only accept or
-throw (`.accepts()` and `.assertAccepts()`) and never coerce values --
-conversion stays with the [coercion
-operator](../flan/operators.md#the-coercion-operator-as) `as`. The manual's
+`.accepts()` and `.assertAccepts()` are the **guard protocol**. An object with
+these two methods (a [`Forwarder`](./vats.md#what-crosses) included) is a
+[guard](../flan/guards.md), and can stand after `::`. The manual's
 fuller [type notation](../../development/documentation-guidelines.md#form)
 keeps the word "type" for programmer familiarity and precedent with
 TypeScript, though it is meant to grow into the same guards.

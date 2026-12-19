@@ -894,5 +894,5 @@ one of those. And Flan calls its runtime-checked `::` annotations **guards**
 
 Defined in: [Argument guards](./functions.md#argument-guards),
 [Result guards](./functions.md#result-guards),
-[Guards](./declarations.md#guards), and
+[Guards](./guards.md), and
 [Documentation guidelines](../../development/documentation-guidelines.md#form).

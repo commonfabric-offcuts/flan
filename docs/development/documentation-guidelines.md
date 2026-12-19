@@ -166,7 +166,7 @@ of its own.
     `::` with a single guard name is Flan syntax, and on function results, `::`
     with a single guard name or `:: void` is Flan syntax (see
     [argument guards](../manual/flan/functions.md#argument-guards),
-    [guards](../manual/flan/declarations.md#guards),
+    [guards](../manual/flan/guards.md),
     and [result guards](../manual/flan/functions.md#result-guards)); compound
     forms (including `T | void`) and shape fields remain documentation
     notation. The documentation keeps the word "type" (and `type Name = ...`

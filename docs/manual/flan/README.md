@@ -51,6 +51,13 @@ The specification is in these pages, in this order:
   * [`const` declarations](./declarations.md#const-declarations)
   * [`let` declarations and
     assignments](./declarations.md#let-declarations-and-assignments)
+* [Guards](./guards.md)
+  * [Where a guard is written](./guards.md#where-a-guard-is-written)
+  * [Names in a guard](./guards.md#names-in-a-guard)
+  * [When a guard is evaluated](./guards.md#when-a-guard-is-evaluated)
+  * [Where guards come from](./guards.md#where-guards-come-from)
+  * [Guards and type predicates](./guards.md#guards-and-type-predicates)
+  * [Guards and proof](./guards.md#guards-and-proof)
 * [Blocks and control flow](./blocks.md)
   * [Blocks](./blocks.md#blocks)
   * [Keyword forms](./blocks.md#keyword-forms)

@@ -155,13 +155,12 @@ An instance variable is declared by a `const` or a `let` at the top level
 of the class's body: `const x`, or <code>const x = <i>expression</i></code>
 with an initializer. `const ?x` declares one which may hold `void`, as a
 `const ?` declaration's variable may. Any instance variable (`const` or `let`,
-including `?x` and `unused`) may carry a [guard](./declarations.md#guards)
+including `?x` and `unused`) may carry a [guard](./guards.md)
 after its name: <code>const x :: <i>Guard</i></code>,
 <code>let ?x :: <i>Guard</i></code>, or
-<code>let x :: <i>Guard</i> = <i>expression</i></code>, where _Guard_ is a
-bare name referring to an immutable binding whose value is a
-[guard](../runtime/class.md#methods). Following the general
-[evaluation order](./declarations.md#guards), the guard is evaluated where the
+<code>let x :: <i>Guard</i> = <i>expression</i></code>. Following the general
+[evaluation order](./guards.md#when-a-guard-is-evaluated), the guard is
+evaluated where the
 variable's declaration stands in the initializer phase (before its initializer,
 if it has one), and every non-`void` value is checked by calling
 <code><i>Guard</i>.assertAccepts(<i>value</i>)</code> when it exists (skipping
@@ -598,11 +597,11 @@ A static variable is declared by a `static const` or a `static let` in the
 class's body, `static const x` or `static const ?x` (and likewise with
 `let`), with an optional initializer, <code>= <i>expression</i></code>. Any
 static variable (`static const` or `static let`, including `?x` and `unused`)
-may carry a [guard](./declarations.md#guards) after its name,
+may carry a [guard](./guards.md) after its name,
 <code>static const x :: <i>Guard</i></code> or
 <code>static let x :: <i>Guard</i> = <i>expression</i></code>. Following the
-general [evaluation order](./declarations.md#guards), the guard is evaluated
-where the declaration stands in static initialization (before its initializer,
+general [evaluation order](./guards.md#when-a-guard-is-evaluated), the guard is
+evaluated where the declaration stands in static initialization (before its initializer,
 if it has one) and every non-`void` value is checked when it exists: at the
 initializer, when the static block assigns it, and (for `static let`) on every
 later assignment by the class's static code (a `static const` holds the
