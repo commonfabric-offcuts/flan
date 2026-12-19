@@ -236,6 +236,16 @@ export class NodeRepl {
     };
 
     /**
+     * Ignores POSIX `SIGINT` arriving outside `vm.Script`'s `breakOnSigint`
+     * boundary (e.g. rapid bursts of Ctrl-C or signals arriving while switching
+     * between raw and cooked mode), so Ctrl-C never kills the session.
+     */
+    const onSigint = () => {
+      // Handled by `vm.Script` during evaluation/printing, or by `node:repl`
+      // in raw mode.
+    };
+
+    /**
      * Removes process-level cleanup handlers once the session exits normally.
      */
     const unregisterCrashHandlers = () => {
@@ -244,6 +254,7 @@ export class NodeRepl {
         process.off('uncaughtExceptionMonitor', onProcessExit);
         process.off('SIGTERM', onFatalSignal);
         process.off('SIGHUP', onFatalSignal);
+        process.off('SIGINT', onSigint);
       }
     };
 
@@ -252,6 +263,7 @@ export class NodeRepl {
       process.on('uncaughtExceptionMonitor', onProcessExit);
       process.on('SIGTERM', onFatalSignal);
       process.on('SIGHUP', onFatalSignal);
+      process.on('SIGINT', onSigint);
     }
 
     input.on('data', onInputData);

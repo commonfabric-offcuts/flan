@@ -60,11 +60,22 @@ const PTY_DRIVER = [
   'read_until(b"> ", 5.0)',
   'for step in steps:',
   '  raw = step["send"].encode("utf-8")',
-  '  for off in range(0, len(raw), 512):',
-  '    os.write(master, raw[off:off + 512])',
-  '    if len(raw) > 512:',
-  '      read_until(None, 0.03)',
-  '  read_until(None, step.get("wait", 0.25))',
+  '  repeat = step.get("repeat", 1)',
+  '  interval = step.get("interval", 0.0)',
+  '  for idx in range(repeat):',
+  '    for off in range(0, len(raw), 512):',
+  '      os.write(master, raw[off:off + 512])',
+  '      if len(raw) > 512:',
+  '        read_until(None, 0.03)',
+  '    if interval and (idx + 1 < repeat):',
+  '      time.sleep(interval)',
+  '  until = step.get("until")',
+  '  if until is not None:',
+  '    read_until(until.encode("utf-8"), step.get("wait", 5.0))',
+  '  elif "sleep" in step:',
+  '    time.sleep(step["sleep"])',
+  '  else:',
+  '    read_until(None, step.get("wait", 0.25))',
   'if sig_name:',
   '  proc.send_signal(getattr(signal, sig_name))',
   'deadline = time.time() + 5.0',
@@ -117,7 +128,8 @@ function ptySkipReason() {
  * Runs a command in a real PTY with timed keystroke steps.
  *
  * @param {Array<string>} cmd Command and arguments.
- * @param {Array<{ send: string, wait?: number }>} steps Keystroke steps.
+ * @param {Array<{ send: string, wait?: number, until?: string, sleep?: number,
+ *   repeat?: number, interval?: number }>} steps Keystroke steps.
  * @param {{ signal?: string }} [opts] Optional signal to deliver after steps.
  * @returns {{ status: number, output: string, ttyRestored: boolean }} Outcome.
  */
@@ -139,7 +151,8 @@ function runCmdPty(cmd, steps, opts = {}) {
  * Runs `flan` in a real PTY with timed keystroke steps.
  *
  * @param {Array<string>} args CLI arguments for `flan`.
- * @param {Array<{ send: string, wait?: number }>} steps Keystroke steps.
+ * @param {Array<{ send: string, wait?: number, until?: string, sleep?: number,
+ *   repeat?: number, interval?: number }>} steps Keystroke steps.
  * @param {{ signal?: string }} [opts] Optional signal to deliver after steps.
  * @returns {{ status: number, output: string, ttyRestored: boolean }} Outcome.
  */
@@ -404,6 +417,38 @@ describe('NodeRepl (real PTY end-to-end)', () => {
     expect(res.status).toBe(0);
     expect(res.ttyRestored).toBe(true);
     expect(res.output).toContain('\x1b[34m123\x1b[0m');
+  });
+
+  test('interrupts huge result printing without killing the session and survives a second Ctrl-C', () => {
+    const printRes = runFlanPty(['--tty=none'], [
+      {
+        send: 'let a = [0, 1, 2, 3]; let k = 0; '
+          + 'while (k < 16) { a = [...a, ...a]; k += 1 }\r',
+        wait: 2.0
+      },
+      { send: 'const kept = a.length; a\r', until: '[\r\n  0,', wait: 5.0 },
+      { send: '', sleep: 0.25 },
+      { send: '\x03', wait: 0.6 },
+      { send: '[kept, _.length]\r', wait: 0.3 },
+      { send: '\x04' }
+    ]);
+
+    expect(printRes.status).toBe(0);
+    expect(printRes.ttyRestored).toBe(true);
+    expect(printRes.output).toContain('Interrupted while printing.');
+    expect(printRes.output).toContain('[\r\n  262144,\r\n  262144\r\n]');
+
+    const followUpRes = runFlanPty(['--tty=none'], [
+      { send: 'const alive = 42\r', wait: 0.25 },
+      { send: 'while (true) {}\r', wait: 0.25 },
+      { send: '\x03', repeat: 2, interval: 0.05, wait: 0.5 },
+      { send: 'alive\r', wait: 0.3 },
+      { send: '\x04' }
+    ]);
+
+    expect(followUpRes.status).toBe(0);
+    expect(followUpRes.ttyRestored).toBe(true);
+    expect(followUpRes.output).toContain('42\r\n');
   });
 
   test('restores terminal modes and raw mode on `SIGTERM` and uncaught crashes', () => {

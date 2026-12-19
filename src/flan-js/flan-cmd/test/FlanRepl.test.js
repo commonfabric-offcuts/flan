@@ -213,6 +213,28 @@ describe('FlanRepl', () => {
 
     expect(interrupted.exitStatus).toBeNull();
     expect(take()).toEqual({ stdout: '', stderr: 'Interrupted.\n' });
+
+    // Interrupting while printing keeps the completed entry's bindings and `_`.
+    let calls = 0;
+    const printInterrupted = repl.evaluate('const saved = 99; saved + 1', {
+      run: (fn) => {
+        calls += 1;
+        if (calls === 2) {
+          const err = new Error('Script execution was interrupted by `SIGINT`');
+
+          /** @type {*} */ (err).code = 'ERR_SCRIPT_EXECUTION_INTERRUPTED';
+          throw err;
+        }
+        return fn();
+      }
+    });
+
+    expect(printInterrupted.exitStatus).toBeNull();
+    expect(take()).toEqual({
+      stdout: '', stderr: 'Interrupted while printing.\n'
+    });
+    repl.evaluate('[saved, _]');
+    expect(take()).toEqual({ stdout: '[\n  99,\n  100\n]\n', stderr: '' });
     repl.close();
   });
 

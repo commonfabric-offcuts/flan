@@ -220,12 +220,14 @@ flan 0.2.0 (Opt-Enter for a new line, Ctrl-D to exit)
   `Enter`.
 * `Ctrl-C`: at the prompt, clears the current entry, or exits with status 0
   when pressed twice on an empty line; while an entry is running, interrupts
-  evaluation, prints `Interrupted.`, and returns to the prompt.
+  evaluation, prints `Interrupted.`, and returns to the prompt; while a result
+  is being printed, stops printing, prints `Interrupted while printing.`, and
+  keeps the completed entry's bindings and `_`.
 * `Ctrl-D`: on an empty line, exits the session with status 0.
 * `.help` and `.exit`: on the first line of an entry, `.help` prints a key
   summary and `.exit` exits the session with status 0. On continuation lines of
-  a multi-line entry, lines beginning with `.` (including `.exit` and `.help`)
-  are passed directly to Flan, so chained method calls across lines work.
+  a multi-line entry, a line beginning with `.` (including `.exit` and `.help`)
+  is passed to Flan as it is.
 
 ### Printing, errors, and leaving
 
