@@ -46,10 +46,12 @@ describe('BuiltIns', () => {
       fileSystem: NO_FILES, vats: VatMaker.STANDARD, debugger: true
     }));
 
+    const derived = FabricIntrinsics.INSTANCE.withOverrides({});
+
     expect(FabricTty.RECORD.size).toBeGreaterThan(0);
     expect(FabricErrors.RECORD.size).toBeGreaterThan(0);
     expect(FabricGuards.RECORD.size).toBeGreaterThan(0);
-    expect(FabricIntrinsics.INSTANCE.withOverrides({})).toBeDefined();
+    expect(derived).toBeDefined();
 
     const classes = [
       FabricClass.ANY, FabricClass.VALUE, FabricClass.OBJECT, FabricClass.CLASS,
@@ -70,7 +72,8 @@ describe('BuiltIns', () => {
         (cls) => [cls.iota.sequence, cls.metaclass.iota.sequence]),
       ...sharedFunctions.map(
         (fn) => /** @type {FabricObject} */ (fn).iota.sequence),
-      FabricIntrinsics.INSTANCE.iota.sequence
+      FabricIntrinsics.INSTANCE.iota.sequence,
+      derived.iota.sequence
     ];
 
     for (const seq of sharedSeqs) {

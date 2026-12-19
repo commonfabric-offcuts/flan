@@ -27,9 +27,9 @@ export class FabricErrors {
   /** @type {FabricRecord} The namespace, as `core:errors` serves it. */
   static RECORD = new FabricRecord([
     ['locationOf', FabricErrors.#functionOf(
-      'locationOf', -24n, 1, 1, FabricErrors.#locationOf)],
+      'locationOf', 1, 1, FabricErrors.#locationOf)],
     ['messageOf', FabricErrors.#functionOf(
-      'messageOf', -23n, 1, 0, FabricErrors.#messageOf)]
+      'messageOf', 1, 0, FabricErrors.#messageOf)]
   ]);
 
   /**
@@ -109,14 +109,13 @@ export class FabricErrors {
    * Makes one of the namespace's function objects.
    *
    * @param {string} name The function's name.
-   * @param {bigint} sequence Its sequence number.
    * @param {number} arity How many arguments it requires.
    * @param {number} optCount How many optional arguments it takes after them.
    * @param {(...args: Array<*>) => ?BaseFabricValue} impl What it does.
    * @returns {FabricFunction} The function.
    */
-  static #functionOf(name, sequence, arity, optCount, impl) {
-    return new FabricFunction(IotaFactory.builtIn(sequence, name), arity,
+  static #functionOf(name, arity, optCount, impl) {
+    return new FabricFunction(IotaFactory.makeShared(name), arity,
       (/** @type {Array<BaseFabricValue>} */ ...args) => {
         try {
           return impl(...args);
