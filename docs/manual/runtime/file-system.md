@@ -47,13 +47,13 @@ stream with its `.close()`; the evaluating context closes the ones still
 open when the program ends.
 
 ```console
-$ flan --eval 'import { fval1, string } from core:dataFormats
-
-const out = fileSystem.openWrite("notes.txt")
-out.printStr("one\n")
-fval1.write(out, [1, 2], layout: @compact)
-out.close()
-=> string.readToEnd(fileSystem.openRead("notes.txt"))'
+$ flan
+> import { fval1, string } from core:dataFormats
+> const out = fileSystem.openWrite("notes.txt")
+> out.printStr("one\n")
+> fval1.write(out, [1, 2], layout: @compact)
+> out.close()
+> string.readToEnd(fileSystem.openRead("notes.txt"))
 """
 one
 [1,2]

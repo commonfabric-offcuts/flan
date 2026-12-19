@@ -20,10 +20,15 @@ Runtime library: rendering errors
   none either.
 
 ```console
-$ fvi --no-read --write-format=compact 'import { locationOf, messageOf } from core:errors
-const e = try { => [1][@x] } catch (e) { => e }
-[messageOf(e), locationOf(e.stack[0][@span]), locationOf({ start: 3, length: 3 }, "ab\ncdef")]'
-["Index must be an `Int`; got a value of class `Symbol`.","program@69+7","2:1-3"]
+$ flan
+> import { locationOf, messageOf } from core:errors
+> const e = try { => [1][@x] } catch (e) { => e }
+> messageOf(e)
+"Index must be an `Int`; got a value of class `Symbol`."
+> locationOf(e.stack[0][@span])
+"entry2@19+7"
+> locationOf({ start: 3, length: 3 }, "ab\ncdef")
+"2:1-3"
 ```
 
 An uncaught error is reported, by `fvi` and `flan`, as <code><i>location</i>:
@@ -53,6 +58,8 @@ limits](../flan/errors.md#errors-which-end-the-run)).
 A wrong argument is a runtime error, located at the argument:
 
 ```console
-$ flan --eval 'import { messageOf } from core:errors; messageOf(1)'
-program:1:40-51: Argument 1 of `messageOf()` must be a `Pickle`; got a value of class `Int`.
+$ flan
+> import { messageOf } from core:errors
+> messageOf(1)
+entry2:1:1-12: Argument 1 of `messageOf()` must be a `Pickle`; got a value of class `Int`.
 ```

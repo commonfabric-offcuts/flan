@@ -28,7 +28,9 @@ input and writes its results with the same formats. A format a direction does no
 calling it is the usual error of a missing method.
 
 ```console
-$ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdout, { a: [1, "x"] }, layout: @compact)'
+$ flan
+> import { fval1 } from core:dataFormats
+> fval1.write(stdout, { a: [1, "x"] }, layout: @compact)
 {a:[1,"x"]}
 
 $ printf '[1, 2] {"a": 3}' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1, json } from core:dataFormats; const s = new RewindableInputStream(stdin); const f = fval1.reader(s); const j = json.reader(s); => [f.read(), j.read()]'
@@ -314,22 +316,20 @@ program of, as a maker of [vats](./vats.md) needs:
   uses are the program's own.
 
 ```console
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("1 + 1", form: @expression)); => v.init()'
-2
-```
-
-```console
-$ flan --eval 'import { fval1, string } from core:dataFormats; [fval1.parse("[1, 2]"), string.parse(#0x[6869])]'
+$ flan
+> import { flanCode, fval1, json, string } from core:dataFormats
+> fval1.parse("[1, 2]")
 [
-  [
-    1,
-    2
-  ],
-  "hi"
+  1,
+  2
 ]
-
-$ flan --eval 'import { json } from core:dataFormats; json.parse("[1,", path: "settings")'
+> string.parse(#0x[6869])
+"hi"
+> json.parse("[1,", path: "settings")
 settings:1:4: Expected a value.
+> const program = flanCode.parse("1 + 1", form: @expression)
+> vats.make(program).init()
+2
 ```
 
 A syntax error which `parse`, `readToEnd`, or a reader's `read` raises is one a
@@ -339,7 +339,13 @@ error's message, and where in the text it is (see [syntax
 errors](../flan/errors.md#syntax-errors)):
 
 ```console
-$ flan --eval 'import { json } from core:dataFormats; try { => json.parse("[1,", path: "settings") } catch (e) { => e.problem }'
+$ flan
+> import { json } from core:dataFormats
+> try {
+|   => json.parse("[1,", path: "settings")
+| } catch (e) {
+|   => e.problem
+| }
 #core.problem.NotWellFormed@1 {
   column: 4,
   formatName: @json,
@@ -422,26 +428,24 @@ of the option is the symbol of the same name: `compact` is `@compact`.
 | `debug:compact`              | `debug`  | `layout: @compact`                   |
 
 ```console
-$ flan --eval 'import { jsonc } from core:dataFormats; jsonc.write(stdout, [1.5, "x"], layout: @compact, prefixed: true)'
+$ flan
+> import { fval1, fvj1, json, jsonc } from core:dataFormats
+> jsonc.write(stdout, [1.5, "x"], layout: @compact, prefixed: true)
 // -*- jsonc -*-
 [1.5,"x"]
-
-$ flan --eval 'import { fvj1 } from core:dataFormats; fvj1.write(stdout, 1, layout: @compact)'
-program:1:40-78: Cannot use the keyword argument `layout` with the format `fvj1`.
-
-$ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdout, { a: [1, 2] }, indent: 4)'
+> fvj1.write(stdout, 1, layout: @compact)
+entry3:1:1-39: Cannot use the keyword argument `layout` with the format `fvj1`.
+> fval1.write(stdout, { a: [1, 2] }, indent: 4)
 {
     a: [
         1,
         2
     ]
 }
-
-$ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdout, 1, layout: @compact, indent: 4)'
-program:1:41-91: Cannot use the keyword argument `indent` with `layout: @compact`.
-
-$ flan --eval 'import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact)' 2>&1
-program:1:40-85: Cannot write a value of class `Int` as JSON.
+> fval1.write(stdout, 1, layout: @compact, indent: 4)
+entry5:1:1-51: Cannot use the keyword argument `indent` with `layout: @compact`.
+> json.write(stdout, [1.5, 2], layout: @compact)
+entry6:1:1-46: Cannot write a value of class `Int` as JSON.
 
 $ flan --eval 'import { json } from core:dataFormats; json.write(stdout, [1.5, 2], layout: @compact, incrementalWrites: true)' 2>&1
 [1.5,program:1:40-110: Cannot write a value of class `Int` as JSON.
@@ -547,12 +551,15 @@ $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, { a: 
 ^[[47m ^[[0m}                                               ^[[47m ^[[0m
 ^[[47m                                                  ^[[0m
 
-$ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, [1000000, 2000000, 3000000, 4000000, 5000000, 6000000, 7000000, 8000000], layout: @compact, width: 50)'
+$ flan
+> import { debug } from core:dataFormats
+> const xs = [1000000, 2000000, 3000000, 4000000, 5000000, 6000000, 7000000]
+> debug.write(stdout, xs, layout: @compact, width: 50)
 [1000000,2000000,3000000,4000000,5000000,6000000,\
-7000000,8000000]
-
-$ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, 1, palette: { int: { color: { ansi16: "blue", rgb: "#5454b4" } } })'
-program:1:41-127: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of class `Record`.
+7000000]
+> const color = { ansi16: "blue", rgb: "#5454b4" }
+> debug.write(stdout, 1, palette: { int: { :color } })
+entry5:1:1-52: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of class `Record`.
 ```
 
 A style keyword argument of the wrong class, a symbol which names no width,

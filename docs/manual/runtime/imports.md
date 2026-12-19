@@ -50,27 +50,23 @@ and `intrinsics`), each the record its own source is, and nothing else. It may
 later be split up.
 
 ```console
-$ flan --eval 'import { json } from core:dataFormats
-
-json.write(stdout, ["a", true], layout: @compact)
-=> stdout.class == base.OutputStream'
+$ flan
+> import { json } from core:dataFormats
+> json.write(stdout, ["a", true], layout: @compact)
 ["a",true]
+> stdout.class == base.OutputStream
 true
-
-$ flan --eval 'import { dataFormats: d, tty: t } from core:
-import { fval1 } from core:dataFormats
-
-=> [d[@fval1] :==: fval1, t[@modeOf]("#ffffff")]'
-[
-  true,
-  @light
-]
+> import { dataFormats: d, tty: t } from core:
+> d[@json] :==: json
+true
+> t[@modeOf]("#ffffff")
+@light
 ```
 
-(These programs are given on the command line, so they have the
+(An interactive session has the
 [command-line prelude](#the-command-line-prelude), whose namespace imports
-include `base`; `stdout` is from their [grant](#the-grant). The second binds
-the records under other names.)
+include `base`; `stdout` is from its [grant](#the-grant). The second import
+binds the records under other names.)
 
 ## Namespace imports
 
@@ -84,12 +80,12 @@ source does not bind. A nearer declaration of the name hides the namespace, as
 it would any name.
 
 ```console
-$ flan --eval 'import formats from core:dataFormats
-formats.json.write(stdout, [1.5], layout: @compact)'
+$ flan
+> import formats from core:dataFormats
+> formats.json.write(stdout, [1.5], layout: @compact)
 [1.5]
-
-$ flan --eval 'import formats from core:dataFormats; => formats'
-program:1:42: Cannot use namespace `formats` as a value; name one of its bindings, `formats.<name>`.
+> formats
+entry3:1:1: Cannot use namespace `formats` as a value; name one of its bindings, `formats.<name>`.
 ```
 
 A `.` after a namespace's name is part of the reference, so it is neither a
@@ -128,8 +124,10 @@ members alone, and the vat adds the rest (see
 [Which context offers which sources](#which-context-offers-which-sources)).
 
 ```console
-$ flan --eval 'import { parse } from core:options
-parse({ options: { all: { long: "all", short: "a" } } }, ["-a", "x"])'
+$ flan
+> import { parse } from core:options
+> const description = { options: { all: { long: "all", short: "a" } } }
+> parse(description, ["-a", "x"])
 {
   args: [
     "x"
@@ -138,9 +136,8 @@ parse({ options: { all: { long: "all", short: "a" } } }, ["-a", "x"])'
     all: true
   }
 }
-
-$ flan --eval 'import { nope } from core:options; => nope'
-program:1:1-33: Cannot import `nope` from `core:options`: it has no `nope`.
+> import { nope } from core:options
+entry4:1:1-33: Cannot import `nope` from `core:options`: it has no `nope`.
 ```
 
 ### Modules
@@ -204,8 +201,9 @@ The syntax errors of a module's text, each located at its `export` (or
   it exports.``
 
 ```console
-$ flan --eval 'export const a = 1'
-program:1:1: Cannot use `export` except at the top level of a module.
+$ flan
+> export const a = 1
+entry1:1:1: Cannot use `export` except at the top level of a module.
 ```
 
 ## `sys:`
@@ -220,8 +218,9 @@ program imports from `sys:`: in a vat of any kind but system Flan's, no
 program has such a source.
 
 ```console
-$ flan --eval 'import { parse } from sys:options; => parse'
-program:1:1-33: Cannot import from `sys:options`: no such source.
+$ flan
+> import { parse } from sys:options
+entry1:1:1-33: Cannot import from `sys:options`: no such source.
 ```
 
 ## The grant
@@ -254,8 +253,9 @@ stdout.class.name' '[1, 2]'
 ]
 @OutputStream
 
-$ flan --eval 'import { stdout } from cap:; => stdout'
-program:1:1-27: Cannot import from `cap:`: no such source.
+$ flan
+> import { stdout } from cap:
+entry1:1:1-27: Cannot import from `cap:`: no such source.
 ```
 
 A program embedding the `flan` library which makes a vat hands it an import
@@ -335,12 +335,13 @@ classes, with no import: no `core:` source holds a vat's own intrinsics
 (`core:intrinsics` holds the standard set, the same in every vat).
 
 ```console
-$ flan --eval '[1 as Float, [1] instanceof Array, "a".class == String]'
-[
-  1.0,
-  true,
-  true
-]
+$ flan
+> 1 as Float
+1.0
+> [1] instanceof Array
+true
+> "a".class == String
+true
 ```
 
 The universal prelude's imports are imports of the program's, as the
@@ -355,8 +356,9 @@ parse of its text would have written them; and a declaration of one at its
 top is the same error as in text.
 
 ```console
-$ flan --eval 'const String = 1'
-program:1:7: Cannot declare `String` twice.
+$ flan
+> const String = 1
+entry1:1:7: Cannot declare `String` twice.
 ```
 
 ## The command-line prelude
@@ -375,14 +377,14 @@ program uses free, from a command line or a file alike: see
 [the grant](#the-grant).)
 
 ```console
-$ flan --eval '[args.class.name, stdout.class.name, base.Intrinsics.name]'
-[
-  @Array,
-  @OutputStream,
-  @Intrinsics
-]
-
-$ flan --eval 'dataFormats.json.write(stdout, { a: "x" }, layout: @compact)'
+$ flan
+> args.class.name
+@Array
+> stdout.class.name
+@OutputStream
+> base.Intrinsics.name
+@Intrinsics
+> dataFormats.json.write(stdout, { a: "x" }, layout: @compact)
 {"a":"x"}
 ```
 
@@ -399,10 +401,11 @@ before those it writes:
   it sees, so the AST (`--debug-ast`) leaves it out.
 
 ```console
-$ flan --eval 'const dataFormats = 1; dataFormats'
-program:1:7: Cannot declare `dataFormats` twice.
-
-$ fvi --no-read --write-format=compact 'fn f(dataFormats) => dataFormats + 1; f(1)'
+$ flan
+> const dataFormats = 1
+entry1:1:7: Cannot declare `dataFormats` twice.
+> fn f(dataFormats) => dataFormats + 1
+> f(1)
 2
 ```
 

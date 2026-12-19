@@ -52,17 +52,16 @@ Besides [an object's](./object.md#methods):
   keyword spreads included (`f(1, ...: opts)`).
 
 ```console
-$ flan --eval '[errors.messageOf.class.name, errors.messageOf.iota.name, errors.messageOf.iota :<: intrinsics.iota()]'
-[
-  @Function,
-  "messageOf",
-  true
-]
-```
-
-```console
-$ fvi --no-read --write-format=debug:compact '(fn (a, b) => [a, b])(...[1, 2])'
-[1,2]
+$ flan
+> errors.messageOf.class.name
+@Function
+> errors.messageOf.iota.name
+"messageOf"
+> errors.messageOf.iota :<: intrinsics.iota()
+true
+> fn add(a, b) => a + b
+> add(...[1, 2])
+3
 ```
 
 ## Callables
@@ -85,18 +84,17 @@ which is not a callable is the error a call of it raises,
 located at the argument, before anything is called.
 
 ```console
-$ flan --eval 'class Scaler {
-  const factor
-  constructor(factor :: Int) {}
-  public "op ()"(-, x :: Int) :: Int => x * factor
-}
-
-=> [1, 2].map(new Scaler(10))'
+$ flan
+> class Scaler {
+|   const factor
+|   constructor(factor :: Int) {}
+|   public "op ()"(-, x :: Int) :: Int => x * factor
+| }
+> [1, 2].map(new Scaler(10))
 [
   10,
   20
 ]
-
-$ flan --eval '[].forEach(5)'
-program:1:12: Cannot call a value of class `Int`.
+> [].forEach(5)
+entry3:1:12: Cannot call a value of class `Int`.
 ```

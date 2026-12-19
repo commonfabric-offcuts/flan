@@ -111,8 +111,19 @@ Every value has `.class`, one of the
 class.
 
 ```console
-$ fvi --no-read --write-format=debug:compact '[(1).class, "a".class, {}.class, #t@1(1).class, intrinsics.iota().class, stdout.class]'
-[#Class(Int),#Class(String),#Class(Record),#Class(Pickle),#Class(Iota),#Class(OutputStream)]
+$ flan
+> (1).class
+#Class(Int)
+> "a".class
+#Class(String)
+> {}.class
+#Class(Record)
+> #t@1(1).class
+#Class(Pickle)
+> intrinsics.iota().class
+#Class(Iota)
+> stdout.class
+#Class(OutputStream)
 ```
 
 A class has what every object has, and:
@@ -143,30 +154,30 @@ A class has what every object has, and:
   name.
 
 ```console
-$ flan --eval 'import { Class } from core:base; => [errors.messageOf.class == Function, Function.name, Function.class.class == Class, Function.superclass == Object]'
-[
-  true,
-  @Function,
-  true,
-  true
-]
-```
-
-```console
-$ flan --eval 'import { Class } from core:base; => [[stdout instanceof Any, stdout instanceof Function, Function instanceof Class], [1 instanceof Int, 1 instanceof Value, 1 instanceof Any, 1 instanceof Object]]'
-[
-  [
-    true,
-    false,
-    true
-  ],
-  [
-    true,
-    true,
-    true,
-    false
-  ]
-]
+$ flan
+> import { Class } from core:base
+> errors.messageOf.class == Function
+true
+> Function.name
+@Function
+> Function.class.class == Class
+true
+> Function.superclass == Object
+true
+> stdout instanceof Any
+true
+> stdout instanceof Function
+false
+> Function instanceof Class
+true
+> 1 instanceof Int
+true
+> 1 instanceof Value
+true
+> 1 instanceof Any
+true
+> 1 instanceof Object
+false
 ```
 
 `.accepts()` and `.assertAccepts()` are the **guard protocol**. An object with
@@ -177,18 +188,20 @@ keeps the word "type" for programmer familiarity and precedent with
 TypeScript, though it is meant to grow into the same guards.
 
 ```console
-$ flan --eval '[[Int.accepts(1), Value.accepts(stdout), Any.accepts(stdout)], try { => Int.assertAccepts("a") } catch (e) { => e.problem }]'
-[
-  [
-    true,
-    false,
-    true
-  ],
-  #core.problem.NotAccepted@1 {
-    className: @String,
-    guardName: @Int
-  }
-]
+$ flan
+> Int.accepts(1)
+true
+> Value.accepts(stdout)
+false
+> Any.accepts(stdout)
+true
+> Int.assertAccepts("a")
+entry4:1:1-22: The value must be accepted by `Int`; got a value of class `String`.
+> try { => Int.assertAccepts("a") } catch (e) { => e.problem }
+#core.problem.NotAccepted@1 {
+  className: @String,
+  guardName: @Int
+}
 ```
 
 ## Metaclasses
@@ -250,22 +263,26 @@ with, and one is made for each object of its outer class, each with an
 `iota` of its own.
 
 ```console
-$ flan --eval 'import { Class } from core:base; => [[Int.class.name, Int.class.superclass.name, Any.class.superclass == Class, Class.class.name, Class.class.class == Class], [Int instanceof Class, Int instanceof Int.class, Int instanceof Value, Int.class instanceof Class]]'
-[
-  [
-    @"metaclass Int",
-    @"metaclass Value",
-    true,
-    @"metaclass Class",
-    true
-  ],
-  [
-    true,
-    true,
-    false,
-    true
-  ]
-]
+$ flan
+> import { Class } from core:base
+> Int.class.name
+@"metaclass Int"
+> Int.class.superclass.name
+@"metaclass Value"
+> Any.class.superclass == Class
+true
+> Class.class.name
+@"metaclass Class"
+> Class.class.class == Class
+true
+> Int instanceof Class
+true
+> Int instanceof Int.class
+true
+> Int instanceof Value
+false
+> Int.class instanceof Class
+true
 ```
 
 ## Construction
@@ -300,16 +317,17 @@ Each is a catchable [problem](../flan/errors.md#runtime-errors),
 `core.problem.NotAClass@1 { className, operator }`.
 
 ```console
-$ flan --eval '[[new Error(#my.P@1(1)).problem, Error."op new"(#my.P@1(2)).problem], try { new Int(1) } catch (e) { => e.problem }]'
-[
-  [
-    #my.P@1(1),
-    #my.P@1(2)
-  ],
-  #core.problem.NotConstructable@1 {
-    className: @Int
-  }
-]
+$ flan
+> new Error(#my.P@1(1)).problem
+#my.P@1(1)
+> Error."op new"(#my.P@1(2)).problem
+#my.P@1(2)
+> new Int(1)
+entry3:1:1-10: Cannot make an instance of class `Int` with `new`.
+> try { => new Int(1) } catch (e) { => e.problem }
+#core.problem.NotConstructable@1 {
+  className: @Int
+}
 ```
 
 Classes are compared as objects are (see [objects](./object.md)): equal
@@ -319,13 +337,18 @@ metaclasses) first. So `Any` is before `Class` (`metaclass Any` being before
 first:
 
 ```console
-$ flan --eval 'import { Class } from core:base; class Zebra {}; class Alpha {}; => [Any == Class, Any :<: Class, Alpha :<: Zebra, Alpha.iota :>: Zebra.iota]'
-[
-  false,
-  true,
-  true,
-  true
-]
+$ flan
+> import { Class } from core:base
+> Any == Class
+false
+> Any :<: Class
+true
+> class Zebra {}
+> class Alpha {}
+> Alpha :<: Zebra
+true
+> Alpha.iota :>: Zebra.iota
+true
 ```
 
 ## Readiness
@@ -350,6 +373,11 @@ formats do not write either, and the written form of a data value never
 mentions its class.
 
 ```console
-$ fvi --no-read --write-format=debug:compact '[stdout.class, Any, (1).class]'
-[#Class(OutputStream),#Class(Any),#Class(Int)]
+$ flan
+> stdout.class
+#Class(OutputStream)
+> Any
+#Class(Any)
+> (1).class
+#Class(Int)
 ```

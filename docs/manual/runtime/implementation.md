@@ -56,12 +56,14 @@ of itself, as values a program can read. Its bindings, as a record's shape:
     alone (see [`symbol`](../data-model/symbol.md#overview-and-semantics)).
 
 ```console
-$ flan --eval 'import { build, limits } from core:implementation; [build[@name], limits[@intBits], limits[@nestingDepth]]'
-[
-  "flan-js",
-  524288,
-  512
-]
+$ flan
+> import { build, limits } from core:implementation
+> build[@name]
+"flan-js"
+> limits[@intBits]
+524288
+> limits[@nestingDepth]
+512
 ```
 
 Each limit but `recursionDepth`, `sourceNestingDepth`, and those in `fvj1`
@@ -75,7 +77,8 @@ guarantees too: past one, the implementation may still handle a value, except
 for depth, where `fvj1[@nestingDepth]` is the very limit `nestingDepth` names.
 
 ```console
-$ flan --eval 'implementation.limits[@fvj1]'
+$ flan
+> implementation.limits[@fvj1]
 {
   arrayLength: 16777216,
   blobLength: 16777216,

@@ -22,14 +22,16 @@ An error, in a program, is an object of the class `Error`, which
   [`void`](../flan/evaluation.md#producing-void).
 
 ```console
-$ flan --eval 'try { => [1][@x] } catch (e) { => [e.problem, e.stack.length, e.cause ?? @none] }'
-[
-  #core.problem.IndexNotInt@1 {
-    className: @Symbol
-  },
-  1,
-  @none
-]
+$ flan
+> const e = try { => [1][@x] } catch (e) { => e }
+> e.problem
+#core.problem.IndexNotInt@1 {
+  className: @Symbol
+}
+> e.stack.length
+1
+> e.cause?
+false
 ```
 
 ## The value
