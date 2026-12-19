@@ -48,6 +48,18 @@ $ fvi --no-read --write-format=compact \
 --
 
 #
+# `core:intrinsics` (the vat-independent standard set) and a vat's own
+# `intrinsics` are distinct objects of the same class, with distinct sequence
+# numbers: they are unequal, order apart consistently with their `iota`s, and
+# produce distinct `@flan` hashes. Both come before anything the program makes.
+#
+
+$ fvi --no-read --write-format=compact \
+  'import { intrinsics: std } from core:intrinsics; const next = intrinsics.iota(); [std :==: intrinsics, std :!=: intrinsics, (std :<=>: intrinsics) != @"==", (std <=> intrinsics) != @"==", (std :<=>: intrinsics) == (std.iota :<=>: intrinsics.iota), std.hash(@flan) != intrinsics.hash(@flan), std.iota :<: next, intrinsics.iota :<: next]'
+[false,true,true,true,true,true,true,true]
+--
+
+#
 # The name `intrinsics` is a variable like any other, which a program may
 # bind (in a scope of its own, inside the command-line prelude's import of
 # it); the operators call the intrinsics object's methods whatever it binds.

@@ -40,14 +40,11 @@ const newVat = () =>
   new Vat(StandardImports.of({ stdout: QUIET_SINK, stderr: QUIET_SINK }));
 
 describe('BuiltIns', () => {
-  test('every built-in class, metaclass, and shared function has a distinct negative number', () => {
-    const host = BuiltIns.makeHostObjects({
+  test('every shared built-in has a distinct negative number, and every per-vat built-in has a distinct non-negative number', () => {
+    const vat = new Vat(StandardImports.of({
       stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE,
-      debugger: true
-    });
-    const ofVat = BuiltIns.makeVatObjects(
-      new IotaFactory(), NO_FILES, VatMaker.STANDARD);
-    const exit  = FabricBreaker.makeVatExit();
+      fileSystem: NO_FILES, vats: VatMaker.STANDARD, debugger: true
+    }));
 
     expect(FabricTty.RECORD.size).toBeGreaterThan(0);
     expect(FabricErrors.RECORD.size).toBeGreaterThan(0);
@@ -72,7 +69,8 @@ describe('BuiltIns', () => {
       ...classes.flatMap(
         (cls) => [cls.iota.sequence, cls.metaclass.iota.sequence]),
       ...sharedFunctions.map(
-        (fn) => /** @type {FabricObject} */ (fn).iota.sequence)
+        (fn) => /** @type {FabricObject} */ (fn).iota.sequence),
+      FabricIntrinsics.INSTANCE.iota.sequence
     ];
 
     for (const seq of sharedSeqs) {
@@ -81,119 +79,139 @@ describe('BuiltIns', () => {
 
     expect(new Set(sharedSeqs).size).toBe(sharedSeqs.length);
 
-    const dbg = /** @type {FabricDebugger} */ (host.get('debugger'));
-    const allSeqs = [
-      ...sharedSeqs,
-      ...[...host.values()].map(
-        (v) => /** @type {FabricObject} */ (v).iota.sequence),
-      dbg.format.iota.sequence,
-      ...[...ofVat.values()].map(
-        (v) => /** @type {FabricObject} */ (v).iota.sequence),
-      exit.iota.sequence,
-      FabricIntrinsics.INSTANCE.iota.sequence
+    const dbg   = /** @type {FabricDebugger} */ (vat.capabilityElseNull('debugger'));
+    const next  = vat.makeIota().sequence;
+    const perVat = [
+      ...BuiltIns.NAMES.map((name) =>
+        /** @type {FabricObject} */ (vat.capabilityElseNull(name))),
+      dbg.format,
+      /** @type {FabricObject} */ (vat.intrinsics.vatExit),
+      vat.intrinsics
     ];
+    const perVatSeqs = perVat.map((v) => v.iota.sequence);
 
-    expect(new Set(allSeqs).size).toBe(allSeqs.length);
+    for (const seq of perVatSeqs) {
+      expect(seq >= 0n).toBe(true);
+      expect(seq < next).toBe(true);
+    }
+
+    expect(new Set(perVatSeqs).size).toBe(perVatSeqs.length);
   });
 
-  test('`NAMES` lists the built-in grant objects', () => {
+  test('`NAMES` lists the built-in grant objects, and `NO_FACILITIES` asks for none', () => {
     expect(BuiltIns.NAMES).toStrictEqual([
       'stdout', 'stderr', 'stdin', 'fileSystem', 'terminal', 'vats',
       'debugger'
     ]);
     expect(Object.isFrozen(BuiltIns.NAMES)).toBe(true);
+    expect(Object.isFrozen(BuiltIns.NO_FACILITIES)).toBe(true);
+    expect(BuiltIns.namesOf(BuiltIns.NO_FACILITIES)).toStrictEqual([]);
+
+    const factory = new IotaFactory();
+
+    expect([...BuiltIns.makeObjects(factory, BuiltIns.NO_FACILITIES).keys()])
+      .toStrictEqual([]);
+    expect(factory.makeIota().sequence).toBe(0n);
   });
 
-  test('`VAT_NAMES` lists those a vat makes, which mint its identities', () => {
-    expect(BuiltIns.VAT_NAMES).toStrictEqual(['fileSystem', 'vats']);
-    expect(Object.isFrozen(BuiltIns.VAT_NAMES)).toBe(true);
-  });
+  test('`makeObjects()` makes each built-in in `NAMES` order with consecutive `0+` numbers', () => {
+    const factory    = new IotaFactory();
+    const facilities = BuiltIns.facilitiesOf({
+      stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE,
+      fileSystem: NO_FILES, vats: VatMaker.STANDARD, debugger: true
+    });
+    const bindings = BuiltIns.makeObjects(factory, facilities);
+    const dbg      = /** @type {FabricDebugger} */ (bindings.get('debugger'));
 
-  test('the two kinds together make each built-in object, with its name and a distinct number', () => {
-    const host     = BuiltIns.makeHostObjects(
-      { stdout: QUIET_SINK, stderr: QUIET_SINK, stdin: EMPTY_SOURCE });
-    const ofVat    = BuiltIns.makeVatObjects(new IotaFactory(), NO_FILES);
-    const bindings = new Map([...host, ...ofVat]);
-    const seqs     = new Set();
-
-    expect([...host.keys()])
-      .toStrictEqual(['stdout', 'stderr', 'stdin', 'terminal']);
-    expect([...ofVat.keys()]).toStrictEqual(['fileSystem']);
-    expect(bindings.get('fileSystem')).toBeInstanceOf(FabricFileSystem);
+    expect([...bindings.keys()]).toStrictEqual([...BuiltIns.NAMES]);
+    expect(BuiltIns.namesOf(facilities)).toStrictEqual([...BuiltIns.NAMES]);
     expect(bindings.get('stdout')).toBeInstanceOf(FabricOutputStream);
     expect(bindings.get('stderr')).toBeInstanceOf(FabricOutputStream);
     expect(bindings.get('stdin')).toBeInstanceOf(FabricInputStream);
+    expect(bindings.get('fileSystem')).toBeInstanceOf(FabricFileSystem);
     expect(bindings.get('terminal')).toBeInstanceOf(FabricTerminal);
+    expect(bindings.get('vats')).toBeInstanceOf(FabricVats);
+    expect(dbg).toBeInstanceOf(FabricDebugger);
+    expect(dbg.format).toBeInstanceOf(FabricDebuggerFormat);
 
-    for (const [name, value] of bindings) {
+    const expected = [
+      [bindings.get('stdout'), 0n, 'stdout'],
+      [bindings.get('stderr'), 1n, 'stderr'],
+      [bindings.get('stdin'), 2n, 'stdin'],
+      [bindings.get('fileSystem'), 3n, 'fileSystem'],
+      [bindings.get('terminal'), 4n, 'terminal'],
+      [bindings.get('vats'), 5n, 'vats'],
+      [dbg, 6n, 'debugger'],
+      [dbg.format, 7n, 'debuggerFormat']
+    ];
+
+    for (const [value, seq, name] of expected) {
       const { iota } = /** @type {FabricObject} */ (value);
 
-      expect(typeof iota.sequence).toBe('bigint');
+      expect(iota.sequence).toBe(seq);
       expect(iota.name).toBe(name);
-      seqs.add(iota.sequence);
     }
 
-    expect(seqs.size).toBe(bindings.size);
+    expect(factory.makeIota().sequence).toBe(8n);
   });
 
-  test('`makeVatObjects()` makes `vats` only if it is given a vat maker', () => {
-    const maker = { make: () => { throw new Error('nope'); } };
-    const ofVat = BuiltIns.makeVatObjects(new IotaFactory(), NO_FILES, maker);
-    const vats  = /** @type {FabricVats} */ (ofVat.get('vats'));
-    const fs    = /** @type {FabricFileSystem} */ (ofVat.get('fileSystem'));
+  test('absent capabilities are omitted and consume no sequence numbers', () => {
+    const factory    = new IotaFactory();
+    const facilities = BuiltIns.facilitiesOf(
+      { stdout: QUIET_SINK, debugger: true }, false);
+    const bindings = BuiltIns.makeObjects(factory, facilities);
+    const out      = /** @type {FabricOutputStream} */ (bindings.get('stdout'));
+    const dbg      = /** @type {FabricDebugger} */ (bindings.get('debugger'));
 
-    expect([...ofVat.keys()]).toStrictEqual(['fileSystem', 'vats']);
-    expect(vats).toBeInstanceOf(FabricVats);
-    expect(vats.iota.sequence).not.toBe(fs.iota.sequence);
-    expect(vats.iota.name).toBe('vats');
-    expect(vats.maker).toBe(maker);
+    expect([...bindings.keys()]).toStrictEqual(['stdout', 'debugger']);
+    expect(BuiltIns.namesOf(facilities)).toStrictEqual(['stdout', 'debugger']);
+    expect(out.iota.sequence).toBe(0n);
+    expect(dbg.iota.sequence).toBe(1n);
+    expect(dbg.format.iota.sequence).toBe(2n);
+    expect(factory.makeIota().sequence).toBe(3n);
   });
 
-  test('`makeHostObjects()` makes a stream only if it is given a sink or source', () => {
-    const none    = BuiltIns.makeHostObjects();
+  test('`facilitiesOf()` includes `terminal` by default and each other object only if given', () => {
+    const none    = BuiltIns.facilitiesOf();
     const outOnly =
-      BuiltIns.makeHostObjects({ stdout: QUIET_SINK, stderr: null });
+      BuiltIns.facilitiesOf({ stdout: QUIET_SINK, stderr: null });
 
-    expect([...none.keys()]).toStrictEqual(['terminal']);
-    expect(outOnly.get('stdout')).toBeInstanceOf(FabricOutputStream);
-    expect(/** @type {*} */ (outOnly.get('stdout')).iota.name).toBe('stdout');
-    expect(outOnly.has('stderr')).toBe(false);
-    expect(outOnly.has('stdin')).toBe(false);
+    expect(BuiltIns.namesOf(none)).toStrictEqual(['terminal']);
+    expect(BuiltIns.namesOf(outOnly)).toStrictEqual(['stdout', 'terminal']);
+    expect(Object.isFrozen(none)).toBe(true);
+    expect(none.debugger).toBe(false);
+    expect(none.fileSystem).toBeNull();
+    expect(none.vats).toBeNull();
+    expect(outOnly.stdout).toBe(QUIET_SINK);
+    expect(outOnly.stderr).toBeNull();
+    expect(outOnly.stdin).toBeNull();
   });
 
-  test('`makeHostObjects()` makes `debugger` only if asked', () => {
-    const one = /** @type {*} */ (
-      BuiltIns.makeHostObjects({ debugger: true }).get('debugger'));
-
-    expect(BuiltIns.makeHostObjects().has('debugger')).toBe(false);
-    expect(one).toBeInstanceOf(FabricDebugger);
-    expect(one.iota.name).toBe('debugger');
-    expect(one.format.iota.name).toBe('debuggerFormat');
-    expect(one.iota.sequence).not.toBe(one.format.iota.sequence);
-    expect(() => BuiltIns.makeHostObjects(
-      { debugger: /** @type {*} */ (1) })).toThrow(FlanArgError);
-  });
-
-  test('`makeVatObjects()` makes a file system only given a file opener', () => {
-    expect([...BuiltIns.makeVatObjects(new IotaFactory()).keys()])
-      .toStrictEqual([]);
-  });
-
-  test('`makeHostObjects()` checks its options', () => {
-    expect(() => BuiltIns.makeHostObjects(/** @type {*} */ (null)))
+  test('`facilitiesOf()` and `makeObjects()` check their arguments', () => {
+    expect(() => BuiltIns.facilitiesOf(/** @type {*} */ (null)))
       .toThrow(FlanArgError);
-    expect(() => BuiltIns.makeHostObjects(/** @type {*} */ ({ stdio: null })))
+    expect(() => BuiltIns.facilitiesOf({}, /** @type {*} */ (1)))
       .toThrow(FlanArgError);
-    expect(() => BuiltIns.makeHostObjects(
-      /** @type {*} */ ({ fileSystem: NO_FILES }))).toThrow(FlanArgError);
-    expect(() => BuiltIns.makeHostObjects({ stdout: /** @type {*} */ ({}) }))
+    expect(() => BuiltIns.facilitiesOf(/** @type {*} */ ({ stdio: null })))
       .toThrow(FlanArgError);
-    expect(() => BuiltIns.makeHostObjects({ stdin: /** @type {*} */ ({}) }))
+    expect(() => BuiltIns.facilitiesOf({ stdout: /** @type {*} */ ({}) }))
       .toThrow(FlanArgError);
-    expect(() => BuiltIns.makeHostObjects({ terminal: /** @type {*} */ ({}) }))
+    expect(() => BuiltIns.facilitiesOf({ stderr: /** @type {*} */ ({}) }))
       .toThrow(FlanArgError);
-    expect(() => BuiltIns.makeHostObjects(/** @type {*} */ ({ exit: true })))
+    expect(() => BuiltIns.facilitiesOf({ stdin: /** @type {*} */ ({}) }))
       .toThrow(FlanArgError);
+    expect(() => BuiltIns.facilitiesOf({ fileSystem: /** @type {*} */ ({}) }))
+      .toThrow(FlanArgError);
+    expect(() => BuiltIns.facilitiesOf({ terminal: /** @type {*} */ ({}) }))
+      .toThrow(FlanArgError);
+    expect(() => BuiltIns.facilitiesOf({ vats: /** @type {*} */ ({}) }))
+      .toThrow(FlanArgError);
+    expect(() => BuiltIns.facilitiesOf({ debugger: /** @type {*} */ (1) }))
+      .toThrow(FlanArgError);
+    expect(() => BuiltIns.facilitiesOf(/** @type {*} */ ({ exit: true })))
+      .toThrow(FlanArgError);
+    expect(() => BuiltIns.makeObjects(
+      /** @type {*} */ ({}), BuiltIns.NO_FACILITIES)).toThrow(FlanArgError);
   });
 
   test('the streams are distinct objects named `stdout` and `stderr`', () => {

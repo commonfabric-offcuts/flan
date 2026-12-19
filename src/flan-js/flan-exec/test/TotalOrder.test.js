@@ -114,7 +114,7 @@ const IN_ORDER = [
   ['-1180591620717411303424'], ['-5'], ['0', '-0'], ['1'], ['2'],
   ['1180591620717411303424'],
   // iota
-  ['intrinsics.iota'], ['stderr.iota'], ['stdout.iota'],
+  ['stdout.iota'], ['stderr.iota'], ['intrinsics.iota'],
   // message
   ['#.(@"")()'], ['#.a()', 'intrinsics.message(@a, [])'],
   ['#.a(j: 1, k: 2)', '#.a(k: 2, j: 1)'], ['#.a(k: 1)'], ['#.a(k: 2)'],
@@ -140,7 +140,7 @@ const IN_ORDER = [
   ['undefined'],
   // object: of the classes `Function`, `Intrinsics`, `OutputStream`,
   // `metaclass Int`, and `metaclass OutputStream`
-  ['fn () => 1'], ['intrinsics'], ['stderr'], ['stdout'], ['(1).class'],
+  ['fn () => 1'], ['intrinsics'], ['stdout'], ['stderr'], ['(1).class'],
   ['stdout.class']
 ];
 

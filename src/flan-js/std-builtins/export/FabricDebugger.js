@@ -111,9 +111,6 @@ export class FabricDebugger extends FabricObject {
   /** @type {string} The name a host grants the object under. */
   static NAME = 'debugger';
 
-  /** @type {bigint} The sequence number of the object's `iota`. */
-  static SEQUENCE = -78n;
-
   static {
     this._prot_keywordArgs('inspect', ['layout', 'indent', 'width']);
     this._prot_keywordArgs('inspectTo', FabricDebuggerFormat.KEYWORDS);

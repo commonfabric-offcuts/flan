@@ -171,7 +171,8 @@ describe('FabricIntrinsics', () => {
 
   test('a vat\'s own copy makes the vat\'s `iota`s with `iota()`', () => {
     const factory = new IotaFactory();
-    const exit    = FabricBreaker.makeVatExit();
+    const exit    = FabricBreaker.makeExit(
+      factory.makeIota(FabricBreaker.EXIT_NAME));
     const own     = FabricIntrinsics.STANDARD.forVat(factory, exit);
 
     expect(own).not.toBe(FabricIntrinsics.STANDARD);
@@ -181,6 +182,10 @@ describe('FabricIntrinsics', () => {
     expect(own.vatExit).toBe(exit);
     expect(own['_model_get exit']()).toBe(exit);
     expect(own.iota.name).toBe(FabricIntrinsics.NAME);
+    expect(own.iota.sequence >= 0n).toBe(true);
+    expect(FabricIntrinsics.STANDARD.iota.sequence).toBeLessThan(0n);
+    expect(FabricIntrinsics.STANDARD.compare(own)).toBe(-1);
+    expect(own.compare(FabricIntrinsics.STANDARD)).toBe(1);
 
     const first = own._model_iota().sequence;
 
@@ -199,8 +204,9 @@ describe('FabricIntrinsics', () => {
     const derived = FabricIntrinsics.STANDARD.withOverrides({
       'infix +': () => new FabricInt(0n)
     });
-    const own     =
-      derived.forVat(new IotaFactory(), FabricBreaker.makeVatExit());
+    const factory = new IotaFactory();
+    const own     = derived.forVat(factory, FabricBreaker.makeExit(
+      factory.makeIota(FabricBreaker.EXIT_NAME)));
 
     expect(own).toBeInstanceOf(derived.constructor);
     expect(own.isStandard).toBe(false);
@@ -693,9 +699,9 @@ describe('FabricIntrinsics', () => {
     ['#0x[g: 02]', '#0x[h: 01]', true, true, false, false],
     ['#0x[h: 01]', '#0x[h: 01 00]', true, true, false, false],
     ['intrinsics.iota()', 'intrinsics.iota()', true, true, false, false],
-    ['stdout', 'stderr', false, false, true, true],
-    ['stdout.iota', 'stderr.iota', false, false, true, true],
-    ['stderr', 'stdout', true, true, false, false]
+    ['stdout', 'stderr', true, true, false, false],
+    ['stdout.iota', 'stderr.iota', true, true, false, false],
+    ['stderr', 'stdout', false, false, true, true]
   ])('the intra-type ordering methods of %s and %s are %p, %p, %p, %p', (a, b, ...expected) => {
     const vat = newVat();
 

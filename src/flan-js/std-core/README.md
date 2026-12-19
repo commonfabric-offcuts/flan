@@ -42,8 +42,7 @@ still open, as the host does when the program ends.
 `breakOf()` recognizes it), until that `block` finishes it.
 `FabricBreaker.makeExit()` makes a vat's exit breaker, `exit`, whose
 `break()` takes an exit status (0 to 255) and whose escape the host
-catches at the program's top (`exitStatusOf()`);
-`BuiltIns.makeHostObjects()` makes one only when asked (`exit: true`).
+catches at the program's top (`exitStatusOf()`).
 `FabricTty.RECORD` is `core:tty`'s built-in members: the default palettes,
 and the function `modeOf`. Its other members, `overlayPalette` and
 `resolvePalette`, are written in Flan (`src/flan-system/core/tty.flan`).

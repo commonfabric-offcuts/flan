@@ -1,6 +1,4 @@
-import {
-  FabricClass, FabricInt, FabricObject, IotaFactory
-} from '@this/data-model';
+import { FabricClass, FabricInt, FabricObject } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -187,13 +185,6 @@ export class FabricBreaker extends FabricObject {
   /** @type {string} The name a vat's exit breaker is bound to. */
   static EXIT_NAME = 'exit';
 
-  /**
-   * @type {bigint} The sequence number of a vat's exit breaker's `iota`: its
-   * place among the built-in objects (see `BuiltIns`), the same in every
-   * vat, each vat's breaker its own.
-   */
-  static EXIT_SEQUENCE = -15n;
-
   /** @type {bigint} The largest exit status. */
   static MAX_EXIT_STATUS = 255n;
 
@@ -208,17 +199,6 @@ export class FabricBreaker extends FabricObject {
    */
   static makeExit(iota) {
     return new FabricBreaker(iota, FabricBreaker.EXIT_NAME, true);
-  }
-
-  /**
-   * Makes a vat's own exit breaker, with the `iota` of its place among the
-   * built-in objects ({@link FabricBreaker.EXIT_SEQUENCE}).
-   *
-   * @returns {FabricBreaker} The breaker.
-   */
-  static makeVatExit() {
-    return FabricBreaker.makeExit(IotaFactory.builtIn(
-      FabricBreaker.EXIT_SEQUENCE, FabricBreaker.EXIT_NAME));
   }
 
   /**

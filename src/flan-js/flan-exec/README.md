@@ -35,17 +35,18 @@ binds them all, closing each over the environment which binds them:
 `letrec`).
 An `ImportSources` is an import resolution: what each source a program
 imports from resolves to, a record per source, with the intrinsics a
-program is prepared with (`core:intrinsics`) and the host's file opener,
-if any. It depends on no vat. `StandardImports.of()` makes the standard
-one from a host's facilities (print sinks, byte source, file opener,
-terminal facility, `args`, `argv`, `env`), which `fvi` and `flan` both use.
-A `Vat` is handed only a resolution, with no default (`ImportSources.CORE`,
-the `core:` sources alone, is the least), with the host's grant. It makes
-its own grant by adding what only it can make, the members which mint
-identities from its own sequence: `fileSystem` around the host's file
-opener, and `vats` around its vat maker (from `@this/std-builtins`'
-`BuiltIns.makeVatObjects()`); and its own intrinsics, whose `iota()` and
-`exit` are the vat's own. It has the `IotaFactory` that gives the `iota`s
+program is prepared with, the host's facilities (print sinks, byte source,
+file opener, terminal facility, vat maker, debugger flag), and any data or
+mock entries in its grant. It depends on no vat. `StandardImports.of()` makes
+the standard one from a host's facilities (`stdout`, `stderr`, `stdin`,
+`fileSystem`, `terminal`, `vats`, `debugger`, `args`, `argv`, `env`), which
+`fvi` and `flan` both use. A `Vat` is handed only a resolution, with no
+default (`ImportSources.CORE`, the `core:` sources alone, is the least). It
+makes its own built-in grant objects from the resolution's facilities (via
+`@this/std-builtins`' `BuiltIns.makeObjects()`), its own exit breaker, and
+its own intrinsics (whose `iota()` and `exit` are the vat's own), all taking
+ordinary non-negative `iota`s from the vat's `IotaFactory` in deterministic
+order before any program runs. It has the `IotaFactory` that gives the `iota`s
 made in it their sequence numbers, and its global environment, which binds
 no names. A program takes the grant through the names it uses free (see
 `Vat#environmentFor()` and `VatMains`). A host catches the vat's exit's

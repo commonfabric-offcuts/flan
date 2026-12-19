@@ -6,12 +6,11 @@ and the data formats. These sit above the codecs and `@this/flan-parse` (the dat
 formats read with their parsers), so that `@this/std-core`, whose object
 classes they make the built-in objects from, does not depend on the
 parsers.
-`BuiltIns` is the table of the built-in objects, which a vat's grant holds,
-of two kinds: `BuiltIns.makeHostObjects()` makes those which depend on no
-vat (the streams, `exit`, and `terminal`), given the print sinks and byte
-source of the streams there are; `BuiltIns.makeVatObjects()` makes those
-which mint identities from a vat's sequence (`iota`, and `fileSystem` if
-there is a file opener), given the vat's `IotaFactory`.
+`BuiltIns` is the table of the built-in grant objects (`stdout`, `stderr`,
+`stdin`, `fileSystem`, `terminal`, `vats`, and `debugger`):
+`BuiltIns.facilitiesOf()` validates the host facilities a resolution carries,
+and `BuiltIns.makeObjects()` constructs a vat's own built-in objects from
+those facilities using the vat's `IotaFactory` in deterministic order.
 `CoreSources` gives the `core:` import sources, each a record: `core:base`,
 the built-in classes, each the static `CLASS` of its object class (a
 `FabricClass`, from `@this/data-model`); `core:dataFormats`; `core:errors`,

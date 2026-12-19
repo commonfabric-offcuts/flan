@@ -94,8 +94,8 @@ program to another but what comes in from outside it as explicit input, such
 as the values `fvi` reads and the [`args`, `argv`, and `env`](./args.md) the
 host provides.
 So the order in which a program makes its objects is the same in every run
-and in every implementation, and so are their
-[sequence numbers](#identity-bearing-objects).
+and in every implementation, and so is the order of their
+[sequence numbers](./iota.md#sequence-numbers).
 
 One run of `fvi` is one vat, however many values it reads. A program
 embedding the library makes a vat (`Vat`) and evaluates in environments made
