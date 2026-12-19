@@ -101,11 +101,12 @@ export class LexicalScope {
   #externalMap = new Map();
 
   /**
-   * @type {?Readonly<Set<string>>} External names bound as mutable `let`s in
-   * a REPL session, so guard references to them are rejected at translation
-   * time (`MutableGuard`), or `null` when none are known.
+   * @type {?ReadonlyMap<string, { opt: boolean, guarded: boolean }>} External
+   * names bound as mutable `let` cells in a REPL session, so reads and writes
+   * go straight to `captureCell` / `guardedCaptureCell` and guard references
+   * fail with `MutableGuard`; `null` outside REPL entries.
    */
-  #externalLetNames;
+  #externalLets;
 
   /**
    * Constructs an instance.
@@ -116,15 +117,16 @@ export class LexicalScope {
    *   or `null` (the default) for none.
    * @param {boolean} [sharesParentCaptures] Whether this boundary shares its
    *   parent's runtime capture array (`false` by default).
-   * @param {?Readonly<Set<string>>} [externalLetNames] External names that are
-   *   mutable `let` variables (for REPL entries), or `null` (the default).
+   * @param {?ReadonlyMap<string, { opt: boolean, guarded: boolean }>}
+   *   [externalLets] External names bound as mutable `let` cells (for REPL
+   *   entries), or `null` (the default).
    */
   constructor(parent = null, selfName = null, sharesParentCaptures = false,
-      externalLetNames = null) {
+      externalLets = null) {
     this.#parent               = parent;
     this.#selfName             = selfName;
     this.#sharesParentCaptures = sharesParentCaptures;
-    this.#externalLetNames     = externalLetNames;
+    this.#externalLets         = externalLets;
   }
 
   //
@@ -480,14 +482,29 @@ export class LexicalScope {
       this.#externalMap.set(name, slot);
     }
 
-    const isLet = (this.#externalLetNames !== null)
-      && this.#externalLetNames.has(name);
+    const externalLet = (this.#externalLets === null)
+      ? undefined
+      : this.#externalLets.get(name);
+
+    if (externalLet !== undefined) {
+      return Object.freeze({
+        kind:         'captureCell',
+        slot,
+        mutable:      true,
+        isLet:        true,
+        opt:          externalLet.opt,
+        guarded:      externalLet.guarded,
+        mayBePending: false,
+        value:        null,
+        promotables:  null
+      });
+    }
 
     return Object.freeze({
       kind:         'external',
       slot,
       mutable:      true,
-      isLet,
+      isLet:        false,
       opt:          true,
       guarded:      false,
       mayBePending: false,

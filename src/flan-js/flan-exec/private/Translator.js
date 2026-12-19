@@ -274,17 +274,18 @@ export class Translator {
    * @param {Readonly<Set<Block>>} topBlocks The entry's synthesized top-level
    *   `Block` nodes (from `FlanParser.parseReplEntry()`), empty when the body
    *   is a single expression.
-   * @param {Readonly<Set<string>>} externalLetNames Names bound as mutable
-   *   `let` variables in the session environment.
+   * @param {ReadonlyMap<string, { opt: boolean, guarded: boolean }>}
+   *   externalLets External names bound as mutable `let` cells in the session
+   *   environment.
    * @returns {TranslatedReplRoot} The translated entry and metadata.
    * @throws {FlanRuntimeError} Thrown if an import source or name is missing,
    *   or if a guard references a `let` variable.
    */
-  translateReplProgram(program, topBlocks, externalLetNames) {
+  translateReplProgram(program, topBlocks, externalLets) {
     const span     = Translator.#spanOf(program, null);
     const path     = span?.path ?? null;
     const bindings = this.importBindingsOf(program);
-    const scope    = new LexicalScope(null, null, false, externalLetNames);
+    const scope    = new LexicalScope(null, null, false, externalLets);
 
     for (const [name, value] of bindings) {
       scope.declareConstant(name, value);

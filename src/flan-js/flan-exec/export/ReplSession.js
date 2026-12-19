@@ -42,10 +42,12 @@ export class ReplSession {
   #bindingKinds = new Map();
 
   /**
-   * @type {Set<string>} Names currently bound as mutable `let` variables
-   * (`let` or `let?`), so guard references to them fail with `MutableGuard`.
+   * @type {Map<string, { opt: boolean, guarded: boolean }>} Names currently
+   * bound as mutable `let` cells (`let` or `let?`), so external reads/writes
+   * resolve directly to `captureCell` / `guardedCaptureCell` and guard
+   * references fail with `MutableGuard`.
    */
-  #letNames = new Set();
+  #lets = new Map();
 
   /**
    * @type {Map<string, string>} Persisted namespace imports (written in
@@ -152,7 +154,7 @@ export class ReplSession {
 
     const translator = new Translator(this.#vat.importSources);
     const translated = translator.translateReplProgram(
-      program, topBlocks, this.#letNames);
+      program, topBlocks, this.#lets);
     const frame      = ExecFrame.fromEnvironment(
       this.#env, translated.externalNames, translated.frameSize);
 
@@ -260,11 +262,14 @@ export class ReplSession {
 
         case 'let':
         case 'let?': {
-          this.#env = (raw instanceof GuardedCell)
+          const guarded = raw instanceof GuardedCell;
+
+          this.#env = guarded
             ? this.#env.withGuardedCell(name, raw)
             : this.#env.withCell(name, /** @type {Cell} */ (raw));
           this.#bindingKinds.set(name, kind);
-          this.#letNames.add(name);
+          this.#lets.set(name,
+            Object.freeze({ opt: (kind === 'let?'), guarded }));
           break;
         }
 
