@@ -231,7 +231,7 @@ export class FlanRepl {
 
       return this.#result(null);
     } catch (e) {
-      return this.#handleError(e, vat, text, path, printing);
+      return this.#handleError(e, vat, path, printing);
     }
   }
 
@@ -272,17 +272,17 @@ export class FlanRepl {
 
   /**
    * Formats a runtime error, looking up the source text of the entry where the
-   * error's span originated (including functions defined in earlier entries).
+   * error's span originated (including functions defined in earlier entries). A
+   * span of any other source, such as a child vat's program, has no text here.
    *
    * @param {FlanError} error The error.
-   * @param {string} currentText The current entry's source text.
    * @param {string} currentPath The current entry's path.
    * @returns {string} The formatted error line.
    */
-  #formatError(error, currentText, currentPath) {
+  #formatError(error, currentPath) {
     if ((error instanceof FlanRuntimeError) && (error.span !== null)) {
       const spanPath = error.span.path ?? currentPath;
-      const text     = this.#sources.get(spanPath) ?? currentText;
+      const text     = this.#sources.get(spanPath) ?? null;
 
       return SpanLocations.messageOf(error, text, spanPath);
     }
@@ -295,13 +295,12 @@ export class FlanRepl {
    *
    * @param {*} error The thrown value.
    * @param {Vat} vat The vat it ran in.
-   * @param {string} text The entry's text.
    * @param {string} path The entry's path.
    * @param {boolean} printing Whether the error occurred while printing the
    *   completed entry's value rather than while evaluating the entry.
    * @returns {{ exitStatus: ?number, wrotePartialLine: boolean }} The outcome.
    */
-  #handleError(error, vat, text, path, printing) {
+  #handleError(error, vat, path, printing) {
     const status = vat.exitStatusOf(error);
 
     if (status !== null) {
@@ -322,7 +321,7 @@ export class FlanRepl {
 
     if (ReplSession.endsVat(error) || !(error instanceof FlanError)) {
       const line = (error instanceof FlanError)
-        ? this.#formatError(error, text, path)
+        ? this.#formatError(error, path)
         : FlanRuntimeError.engineFailure(error).message;
 
       this.#writeError(line);
@@ -334,7 +333,7 @@ export class FlanRepl {
       return this.#result(null);
     }
 
-    this.#writeError(this.#formatError(error, text, path));
+    this.#writeError(this.#formatError(error, path));
     return this.#result(null);
   }
 

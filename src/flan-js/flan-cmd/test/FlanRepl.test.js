@@ -285,6 +285,30 @@ describe('FlanRepl', () => {
     repl.close();
   });
 
+  test('locates a runtime error in code parsed from a string by its span, as `flan --eval` does', () => {
+    const { repl, take } = makeRepl();
+    const program = '"fn main() => fn (x) => [1][x]"';
+    const problem =
+      'Index must be an `Int`; got a value of class `Symbol`.\n';
+
+    repl.evaluate(
+      `const f = vats.make(dataFormats.flanCode.parse(${program})).init()`);
+    repl.evaluate(
+      `const g = vats.make(dataFormats.flanCode.parse(${program}, path: "kid")).init()`);
+    expect(take()).toEqual({ stdout: '', stderr: '' });
+
+    repl.evaluate('f(@x)');
+    expect(take()).toEqual({ stdout: '', stderr: `text@23+6: ${problem}` });
+
+    repl.evaluate('g(@x)');
+    expect(take()).toEqual({ stdout: '', stderr: `kid@23+6: ${problem}` });
+
+    // The error keeps its own location when an entry throws it again.
+    repl.evaluate('try { f(@x) } catch (e) { throw e }');
+    expect(take()).toEqual({ stdout: '', stderr: `text@23+6: ${problem}` });
+    repl.close();
+  });
+
   test('handles `/help`, `/exit`, unknown commands, and passes non-commands to Flan', () => {
     const { repl, take, events } = makeRepl();
 
