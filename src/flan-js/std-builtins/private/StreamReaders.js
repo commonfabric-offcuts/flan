@@ -1174,15 +1174,19 @@ export class StreamReaders {
       return;
     }
 
-    const chunk = chunks[last];
-    const delta = chunk.byteEnd - series.bytes;
+    for (let i = 0; i <= last; i++) {
+      const chunk = chunks[i];
+      const delta = chunk.byteEnd - series.bytes;
 
-    if (delta > 0) {
-      state.consume(delta);
-      series.bytes = chunk.byteEnd;
+      if (delta > 0) {
+        const text = (chunk.byteStart === series.bytes) ? chunk.text : null;
+
+        state.consume(delta, text);
+        series.bytes = chunk.byteEnd;
+      }
     }
 
-    series.chars = chunk.charEnd;
+    series.chars = chunks[last].charEnd;
     StreamReaders.dropConsumedSeries(series);
   }
 
