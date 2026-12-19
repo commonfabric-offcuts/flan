@@ -1353,34 +1353,27 @@ the errors the manual specifies, to the character, for those who want them.
   string searches. The decoding is not fused into the character stream: the
   host decoder is far faster than a scanner written in JavaScript could be.
 * **Input streams.** `FabricInputStream` holds its mutable state (its
-  `ByteSource`, byte buffer, byte position, line and column tally,
-  string-split flags, active parser series, and closed state) in
-  `InputStreamState`, shared across streams remade in other vats via
-  `FabricInputStream#remake()`, and shares that one byte buffer across byte
-  reads and format reads so any kind of read can follow any other across vats.
-  While a format's parser pulls chunks of decoded text, the stream releases
-  each chunk of raw bytes whose text lies before the parser's `rewindFloor`
-  (and every decoded chunk for `readWhole()`), tallying its lines and columns
-  from the already-decoded text (`ByteTally#addText()`, which delegates to
-  `@this/util`'s `LineTally`) rather than walking the raw bytes again. The
-  stream's byte buffer so stays bounded in proportion to a chunk plus the
-  longest pinned token during a large value, long lines without line breaks do
-  not pay a per-byte column scan, and how much of the input a failed value read
-  took is unspecified.
-* **Rewindable input streams.** `RewindableState` (in `@this/std-core`) layers
-  rewinding outside `InputStreamState`, so plain streams carry no mark state,
-  no limit logic, and no extra per-read checks. It owns its own
-  `InputStreamState` over a recording/replaying `ByteSource` that pulls from
-  the wrapped `InputStreamState` via `readSome()` (at most one underlying read,
-  never blocking for a full block on terminals or pipes) and enforces any
-  active `maxBytes` limit directly at that byte source. Recorded bytes are
-  packed into fixed-size 64 KiB blocks so replay finds any offset in O(1)
-  arithmetic and backing memory stays close to the recorded byte count even
-  when input arrives in small pieces. On `rewind()` (or a `mark()` tighter than
-  bytes already buffered), it replaces its inner `InputStreamState` from the
-  mark's `snapshot()` via the constructor's optional `initial` argument,
-  replaying recorded blocks before pulling further; releasing marks drops dead
-  leading blocks in one `splice()`.
+  `ByteSource`, byte buffer, and closed state) in `InputStreamState`, shared
+  across streams remade in other vats via `FabricInputStream#remake()`. Plain
+  streams read only bytes, with no mark state, no line/column counting, and no
+  format-reading logic. When its buffer is empty and a caller asks `readSome()`
+  for at least 64 KiB (as `RewindableState` does), `InputStreamState` reads
+  straight from the source into the caller's buffer without double-buffering.
+* **Rewindable input streams and format readers.** `RewindableState` (in
+  `@this/std-core`) layers rewinding, `maxBytes` limits, and lazy line/column
+  counting (`ByteTally`) outside `InputStreamState`. It pulls directly from the
+  wrapped `InputStreamState` via `readSome()` (at most one underlying read,
+  never blocking for a full block on terminals or pipes) into fixed-size 64 KiB
+  blocks (keeping one recycled spare block while open), so replay finds any
+  offset in O(1) arithmetic and releasing marks drops dead leading blocks in
+  one `splice()`. Data formats (in `@this/std-builtins`) read through the
+  public stream and mark methods (so `Forwarder`s work across vats, with
+  rolling marks keeping memory bounded during a large value), with a same-vat
+  shortcut over `RewindableState`'s blocks whose observable behavior matches
+  the public path: `FormatReader` holds an active value parser series directly
+  on itself (releasing chunks before `rewindFloor` and tallying them via
+  `ByteTally#addText()` / `LineTally`), and `SeparatedStringReader` keeps its
+  own `#owed` and `#afterCR` flags.
 
 The remaining costs in reading are mostly the allocation of a token per
 token and of the values themselves (each value frozen, per the coding

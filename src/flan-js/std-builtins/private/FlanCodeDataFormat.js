@@ -2,11 +2,11 @@ import { FabricString, FabricSymbol } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FlanParser } from '@this/flan-parse';
 
-import { StreamReaders } from '#p/StreamReaders';
+import { WholeStreamReader } from '#p/WholeStreamReader';
 import { FabricDataFormat } from '#x/FabricDataFormat';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/** @typedef {import('@this/std-core').StreamParser} StreamParser */
+/** @typedef {import('#x/FabricDataFormat').StreamParser} StreamParser */
 
 /**
  * Flan code, as a data format: read-only, since nothing writes Flan source
@@ -101,7 +101,7 @@ export class FlanCodeDataFormat extends FabricDataFormat {
     const input = FabricDataFormat.inputStreamArg('readToEnd', 1, stream);
 
     return this._prot_inFormat(
-      () => StreamReaders.readWhole(input, FlanCodeDataFormat.#PARSER));
+      () => WholeStreamReader.readWhole(input, FlanCodeDataFormat.#PARSER));
   }
 
   //

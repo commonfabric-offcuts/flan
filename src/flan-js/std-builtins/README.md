@@ -24,14 +24,17 @@ the built package, never in the source tree), and the implementation's
 recursion and source nesting, the stated guarantee), and its `fvj1`, the FVJ1
 guarantees, from `@this/codec-fvj1`'s `Fvj1Guarantees`.
 `FabricDataFormats.RECORD` is `core:dataFormats`, the data formats by name,
-each a `FabricDataFormat`, a `pickle` tagged `core.DataFormat` whose
-`read()` takes an input stream (FVAL1, FVJ1, JSON, and JSON with comments
-through the codecs' parsers; `string`, text split into strings; and
-`flanCode`, the rest of the input as a Flan program, read as its AST through
-`@this/flan-parse`) and whose `write()` takes an output stream (the same
-value formats, and the `debug` form), each as the format goes;
-`FabricDataFormats.forNameElseNull()` is how `fvi` finds the parser it reads
-its input with, so that the two read in the same formats.
+each a `FabricDataFormat`, a `pickle` tagged `core.DataFormat`: readable
+formats have `readToEnd()` (reading the rest of any `InputStream` or forwarder
+as one value) and series formats have `reader()` (making a `FabricFormatReader`
+of class `FormatReader` over a `RewindableInputStream` or forwarder, reading
+values in FVAL1, FVJ1, JSON, and JSON with comments through the codecs' parsers,
+or `string` split into strings; `flanCode` has only `readToEnd()` and `parse()`,
+reading a Flan program AST through `@this/flan-parse`); writable formats have
+`write()` taking an output stream (the four value formats and `debug`). Format
+readers use the streams' public methods (with a same-vat shortcut over
+`RewindableState`'s blocks). `FabricDataFormats.forNameElseNull()` is how
+`fvi` finds a format by name.
 
 ## References
 
