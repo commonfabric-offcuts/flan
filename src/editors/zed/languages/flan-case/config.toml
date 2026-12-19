@@ -1,5 +1,6 @@
-# No `path_suffixes`: case files are `.txt` files, and are selected by their
-# path instead, through the `file_types` setting (see `../../README.md`).
+# No `path_suffixes`: a case file is the `main.txt` of its case's directory, and
+# is selected by its path, through the `file_types` setting (see
+# `../../README.md`).
 name = "Flan Case File"
 grammar = "flan_case"
 line_comments = ["# "]

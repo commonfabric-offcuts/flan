@@ -18,8 +18,8 @@ function reasons(syntax, names, commands) {
     return `$ ${text}\n--\n${err}${exit}`;
   });
 
-  const file   = CaseFile.parse('a/a-b.txt', [...sections, ...cases].join('\n'),
-    () => new Uint8Array(0));
+  const file   = CaseFile.parse('a/a-b/main.txt',
+    [...sections, ...cases].join('\n'), () => new Uint8Array(0));
   const result = {};
 
   for (const { path, skipReason } of SyntaxInputs.of([file], syntax)) {
@@ -36,7 +36,7 @@ describe('of()', () => {
   });
 
   test('gets the texts by suffix, with their paths and content', () => {
-    const file = CaseFile.parse('g/a/a-b.txt', [
+    const file = CaseFile.parse('g/a/a-b/main.txt', [
       'x.flan:', 'one', '--',
       'x.fval:', 'two', '-- no-newline',
       'x.fval1:', 'three', '--',
@@ -54,7 +54,7 @@ describe('of()', () => {
   });
 
   test('covers the files of a case directory like the inline ones', () => {
-    const file = CaseFile.parse('a/a-b.txt', [
+    const file = CaseFile.parse('a/a-b/main.txt', [
       'in.flan:', '1', '--',
       '$ flan in.flan', '1', '--',
       '$ flan bad.flan', '--',
