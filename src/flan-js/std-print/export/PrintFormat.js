@@ -302,7 +302,7 @@ export class PrintFormat {
   /** @type {string} Format: JSON with comments. */
   static JSONC = 'jsonc';
 
-  /** @type {string} Format: the `debug` form, which never fails. */
+  /** @type {string} Format: the `debug` form, for any value. */
   static DEBUG = 'debug';
 
   /** @type {ReadonlyArray<string>} The formats. */

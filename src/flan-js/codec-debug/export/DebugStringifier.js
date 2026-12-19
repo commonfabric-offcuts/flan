@@ -6,7 +6,7 @@ import { StringUtil, TagSyntax } from '@this/util';
 
 /**
  * Converter from values to the `debug` output form, per the manual's
- * `debug.md`: a write-only stringification which never fails. It is FVAL1
+ * `debug.md`: a write-only stringification of any value. It is FVAL1
  * wherever FVAL1 can write the value, in the same two forms (compact and simple
  * indented, never prefixed), and differs only in the tags FVAL1 cannot carry: a
  * tag that still fits the unquoted syntax Flan reads in its place
