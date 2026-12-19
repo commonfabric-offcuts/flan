@@ -14,6 +14,9 @@ govern documentation as much as code.
   semantics, the error texts, and `fvi`'s command line. A question the manual
   leaves open, once settled, is written into the manual page it concerns, with
   conformance cases to match, not into a README.
+* Each [future direction](../manual/future-directions/README.md) has a page of
+  its own in the manual. The README there lists them, each link being the page's
+  title, and says nothing of what is in any one of them.
 * Each <code>src/<i>tree</i>/README.md</code> is the authority on what that tree
   delivers: the library, the CLI, and the environments they run in.
 * The top-level `README.md` is an overview, with pointers and a few examples.

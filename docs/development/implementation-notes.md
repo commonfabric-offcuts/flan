@@ -413,8 +413,9 @@ name-to-binding maps and the vat's `IotaFactory`.
 
 #### Carrying over to a bytecode
 
-This representation maps directly onto a future bytecode VM (see "A bytecode"
-in the manual's [future directions](../manual/future-directions.md#a-bytecode)):
+This representation maps directly onto a future bytecode VM (see [A
+bytecode](../manual/future-directions/bytecode.md), a direction under
+consideration):
 
 * `frameSize` is the fixed number of local registers (or stack-frame slots)
   reserved on function entry (`LOAD_LOCAL i`, `STORE_LOCAL i`, `LOAD_CELL i`,
