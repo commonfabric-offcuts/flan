@@ -3,6 +3,7 @@ import { FlanArgError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
 
 import { ByteTally } from '#p/ByteTally';
 import { InputStreamState } from '#p/InputStreamState';
+import { ActiveReads } from '#x/ActiveReads';
 
 /** @typedef {import('#p/InputStreamState').ByteSource} ByteSource */
 /**
@@ -122,6 +123,12 @@ export class RewindableState {
 
   /** @type {boolean} Whether this wrapper state has been closed. */
   #closed = false;
+
+  /**
+   * @type {boolean} Whether this wrapper was closed because an earlier read
+   * was stopped partway by a crash or `Ctrl-C`.
+   */
+  #aborted = false;
 
   /**
    * @type {?StreamLocation} Location captured when this wrapper closed (or
@@ -259,6 +266,17 @@ export class RewindableState {
   }
 
   /**
+   * Closes this wrapper without closing its wrapped plain stream (so `stdin`
+   * survives an interrupted read), skipping `#settle()` so a half-mutated
+   * block ring is never indexed.
+   */
+  abortFromInterrupt() {
+    if (!this.#closed) {
+      this.#clearOnClose(true);
+    }
+  }
+
+  /**
    * Checks that the wrapper and its wrapped stream are open.
    *
    * @param {?string} [path] The calling stream's name, for errors, or `null`.
@@ -268,6 +286,10 @@ export class RewindableState {
     if (this.closed) {
       if (!this.#closed) {
         this.#clearOnClose();
+      }
+
+      if (this.#aborted && !this.#wrapped.closed) {
+        throw FlanRuntimeError.streamReadStopped(path, false);
       }
 
       throw FlanRuntimeError.streamClosed(path, true);
@@ -280,8 +302,12 @@ export class RewindableState {
    */
   close() {
     if (!this.#closed) {
-      this.#clearOnClose();
-      this.#wrapped.close();
+      if (ActiveReads.aborting) {
+        this.#clearOnClose(true);
+      } else {
+        this.#clearOnClose(false);
+        this.#wrapped.close();
+      }
     }
   }
 
@@ -739,14 +765,23 @@ export class RewindableState {
   /**
    * Captures the location, marks the state closed, invalidates every live
    * mark, bumps `#revision`, and drops all retained history.
+   *
+   * @param {boolean} [aborted] Whether closing after an interrupted read (skips
+   *   `#settle()` so a half-mutated block ring is never read).
    */
-  #clearOnClose() {
+  #clearOnClose(aborted = false) {
     if (this.#closedLocation === null) {
-      this.#settle();
+      if (!aborted) {
+        this.#settle();
+      }
 
       const { line, column } = this.#tally.origin;
 
       this.#closedLocation = { byte: this.#cursor, line, column };
+    }
+
+    if (aborted) {
+      this.#aborted = true;
     }
 
     this.#closed = true;

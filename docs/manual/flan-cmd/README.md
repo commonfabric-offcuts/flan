@@ -221,9 +221,11 @@ flan 0.2.0 (Opt-Enter for a new line, /exit to exit)
   `Enter`.
 * `Ctrl-C`: at the prompt, clears the current entry, or exits with status 0
   when pressed twice on an empty line; while an entry is running, interrupts
-  evaluation, prints `Interrupted.`, and returns to the prompt; while a result
-  is being printed, stops printing, prints `Interrupted while printing.`, and
-  keeps the completed entry's bindings and `_`.
+  evaluation, restores the pre-entry checkpoint, prints `Interrupted.` and
+  `Note: Checkpoint restored from before this entry.`, and returns to the
+  prompt; while a result is being printed, stops printing, prints
+  `Interrupted while printing.`, and keeps the completed entry's bindings and
+  `_` (without restoring a checkpoint).
 * `Ctrl-D`: on an empty line, exits the session with status 0.
 * `/help` and `/exit`: an entry whose whole trimmed text is a single line of
   `/` followed by a command name (letters, digits, and `-`, starting with a
@@ -256,22 +258,64 @@ want subsequent reads to consume it.
 Syntax errors, unbound-variable errors, and ordinary runtime errors are written
 to `stderr` without ending the session. Entries are named `entry1`, `entry2`,
 and so on, and runtime errors inside functions defined by earlier entries
-locate back to the entry that defined them. When an entry fails partway through
-or is interrupted by `Ctrl-C`, side effects that already ran (output written,
-mutations to earlier `let` variables, opened files, created child vats) remain,
-while the failing entry's new top-level declarations and imports are not
-committed.
+locate back to the entry that defined them. When an entry raises an ordinary
+runtime error (one a `try` block could catch), it unwinds normally: mutations
+to earlier `let` variables, opened files, created child vats, and I/O that ran
+before the error remain, while the failing entry's new top-level declarations
+and imports are not committed.
 
-An error that ends the vat (a limit error that bypasses `try`, or an engine
-failure such as stack overflow) prints the error, closes open files and ends
-child vats, prints `flan: Vat ended; session reset.`, and starts a fresh vat
-with no prior bindings.
+Before each entry runs, the session takes a checkpoint. If an error which [ends
+the run](../flan/errors.md#errors-which-end-the-run) or an engine failure (such
+as a stack overflow) stops the entry, or `Ctrl-C` interrupts its evaluation, the
+session restores the checkpoint and writes
+`Note: Checkpoint restored from before this entry.` to `stderr`. An ordinary
+runtime error does not restore it, nor does `Ctrl-C` while a result is being
+printed (`Interrupted while printing.`). [Checkpoints](#checkpoints) covers what
+is restored, and what is not.
 
 Leaving the session via `Ctrl-D`, double `Ctrl-C`, or `/exit` closes open
 files, ends child vats, restores terminal modes, and exits with status 0.
 Calling <code>intrinsics.exit.break(<i>status</i>)</code> does the same and
 exits with _status_. Terminal modes are also restored on `SIGTERM`, `SIGHUP`,
 and unexpected crashes.
+
+### Checkpoints
+
+**A restored checkpoint is a convenience, not a guarantee.** Anywhere else in
+Flan, an error which ends the run ends its vat, because nothing after such an
+error can be relied on: "death before confusion". An interactive session departs
+from that. It restores what it can, and goes on **in the same vat**, whose state
+may then not be what any program could have brought it to. When it matters that
+the state is sound, start a new session.
+
+Restored to what it was before the entry:
+
+* The session's names: those which the entry declared or imported are gone.
+* Every `let` variable which the entry assigned, with or without a guard: at the
+  top level, captured by a function, or of an object or a class.
+
+Closed or ended, if the entry opened or made it:
+
+* Files, and child vats.
+
+Closed, because a read of it was in progress when the entry stopped:
+
+* A `RewindableInputStream` or a `FormatReader`. A later read of it is the error
+  [`StreamReadStopped`](../flan/errors.md#streamreadstopped). Plain streams,
+  `stdin` among them, stay open, so a new one can be made over the same input.
+
+Left as the entry left it:
+
+* What was written to `stdout`, `stderr`, or a file.
+* What was read: the position of a stream, and the marks on it.
+* The state of a child vat made by an earlier entry.
+* The vat's count of the `iota`s it has made, which the numbers in a printed
+  object (`#P(12)`) come from.
+
+No checkpoint is restored if the code which fails is a function of the
+session's that another vat called. That ends the other vat, and the entry gets a
+[`VatEnded`](../runtime/vats.md#errors) error, which is an ordinary one. What
+the function had assigned stays assigned.
 
 ### Departures from a Flan program
 
@@ -312,13 +356,14 @@ these explicit departures:
   `args`, and the rest) may be hidden by declaring it (including via
   <code><i>name</i> = <i>expr</i></code>), after which it follows the same
   rule.
-* **Halfway failures and interrupts**: Syntax errors, unbound variables,
-  ordinary runtime errors, and `Ctrl-C` interrupts return to the prompt without
-  ending the session; side effects that ran before the failure remain, while
-  the entry's new top-level declarations and imports are not committed.
-* **Vat-ending errors reset the vat**: Limit errors that bypass `try` and
-  engine failures such as stack overflow reset the session to a fresh vat
-  instead of ending the process with status 1.
+* **Ordinary runtime errors**: Syntax errors, unbound variables, and ordinary
+  runtime errors return to the prompt without ending the session; assignments
+  and other side effects that ran before an ordinary runtime error remain,
+  while the entry's new top-level declarations and imports are not committed.
+* **Going on after a failure which ends the run**: An error which ends the run,
+  an engine failure, or `Ctrl-C` neither ends the vat nor exits. The session
+  goes on in the same vat from a [checkpoint](#checkpoints), which restores its
+  variables but not everything.
 * **Automatic value printing, unbuffered output, empty `args`, no AST input,
   and slash commands**: Each non-`void` entry value is printed automatically
   (as with `--eval`); `stdout` writes flush immediately rather than in batches;

@@ -53,6 +53,24 @@ export class StreamProtocol {
     : null;
 
   /**
+   * Closes a rewindable stream wrapper (without closing its underlying plain
+   * stream) or best-effort closes a `Forwarder` after an interrupted read.
+   *
+   * @param {FabricInputStream|FabricForwarder} stream The stream.
+   */
+  static abortStream(stream) {
+    if (stream instanceof FabricRewindableInputStream) {
+      stream.rewindState.abortFromInterrupt();
+    } else if (stream instanceof FabricForwarder) {
+      try {
+        stream.forward('close', [], StreamProtocol.#NO_KEYWORDS);
+      } catch {
+        // Best-effort close on a forwarder.
+      }
+    }
+  }
+
+  /**
    * Decodes a complete single-chunk UTF-8 slice without allocating a decoder.
    *
    * @param {Uint8Array} slice The bytes.

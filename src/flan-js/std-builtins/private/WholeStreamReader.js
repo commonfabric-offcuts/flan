@@ -1,6 +1,6 @@
 import { FlanSyntaxError } from '@this/error';
 import {
-  FabricForwarder, FabricInputStream, FabricRewindableInputStream
+  ActiveReads, FabricForwarder, FabricInputStream, FabricRewindableInputStream
 } from '@this/std-core';
 import { LineTally, Utf8Decoder } from '@this/util';
 
@@ -30,6 +30,37 @@ export class WholeStreamReader {
    * @returns {string} The decoded text (possibly empty).
    */
   static readRestText(stream) {
+    if (ActiveReads.active) {
+      return WholeStreamReader.#runTracked(
+        stream, () => WholeStreamReader.#readRestText(stream));
+    }
+
+    return WholeStreamReader.#readRestText(stream);
+  }
+
+  /**
+   * Reads the whole rest of an input stream (or forwarder) as exactly one
+   * value in a format (for `.readToEnd()`), parsing incrementally as chunks
+   * arrive.
+   *
+   * @param {FabricInputStream|FabricForwarder} stream The stream.
+   * @param {StreamParser} parser The format's parser.
+   * @returns {BaseFabricValue} The value.
+   */
+  static readWhole(stream, parser) {
+    if (ActiveReads.active) {
+      return WholeStreamReader.#runTracked(
+        stream, () => WholeStreamReader.#readWhole(stream, parser));
+    }
+
+    return WholeStreamReader.#readWhole(stream, parser);
+  }
+
+  /**
+   * @param {FabricInputStream|FabricForwarder} stream The stream.
+   * @returns {string} The decoded text.
+   */
+  static #readRestText(stream) {
     const path      = stream.name;
     const origin    = WholeStreamReader.#originForWhole(stream);
     const collector = new TextCollector(origin, path);
@@ -56,15 +87,11 @@ export class WholeStreamReader {
   }
 
   /**
-   * Reads the whole rest of an input stream (or forwarder) as exactly one
-   * value in a format (for `.readToEnd()`), parsing incrementally as chunks
-   * arrive.
-   *
    * @param {FabricInputStream|FabricForwarder} stream The stream.
    * @param {StreamParser} parser The format's parser.
    * @returns {BaseFabricValue} The value.
    */
-  static readWhole(stream, parser) {
+  static #readWhole(stream, parser) {
     const path   = stream.name;
     const origin = WholeStreamReader.#originForWhole(stream);
 
@@ -198,6 +225,25 @@ export class WholeStreamReader {
     }
 
     return StreamProtocol.getLocationElseDefault(stream);
+  }
+
+  /**
+   * Runs `fn` under {@link ActiveReads} when `stream` is a rewindable wrapper
+   * or a `Forwarder` (plain `InputStream`s such as `stdin` stay open).
+   *
+   * @template T
+   * @param {FabricInputStream|FabricForwarder} stream The stream.
+   * @param {() => T} fn The reading work.
+   * @returns {T} What `fn` returns.
+   */
+  static #runTracked(stream, fn) {
+    if ((stream instanceof FabricRewindableInputStream)
+        || (stream instanceof FabricForwarder)) {
+      return ActiveReads.run(
+        { abortFromInterrupt: () => StreamProtocol.abortStream(stream) }, fn);
+    }
+
+    return fn();
   }
 
   static {

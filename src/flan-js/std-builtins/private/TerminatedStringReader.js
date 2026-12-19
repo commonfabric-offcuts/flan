@@ -1,4 +1,4 @@
-import { FlanRuntimeError } from '@this/error';
+import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import { FabricRewindableInputStream } from '@this/std-core';
 import { StringUtil } from '@this/util';
 
@@ -186,7 +186,12 @@ export class TerminatedStringReader {
 
         try {
           text = StreamProtocol.decodeSingle(slice);
-        } catch {
+        } catch (e) {
+          if (!(e instanceof FlanSyntaxError)
+              && ((/** @type {*} */ (e))?.name !== 'TypeError')) {
+            throw e;
+          }
+
           throw StreamProtocol.invalidUtf8From(
             state.origin, false, slice, path);
         }

@@ -837,6 +837,19 @@ export class ProblemCatalog {
           return `Cannot read from ${stream}: ${f.why}.`;
         }],
 
+      ['StreamReadStopped', 'objectName?:symbol kind:symbol',
+        (f) => {
+          const what = (f.kind === 'reader')
+            ? 'this reader'
+            : 'this rewindable stream';
+          const target = (f.objectName === null)
+            ? what
+            : `${what} of \`${f.objectName}\``;
+
+          return `Cannot read from ${target}: a read of it was stopped.`
+            + ' Make a new one.';
+        }],
+
       ['SuperLacksMethod', 'className:symbol name:symbol',
         (f) => {
           // As a getter call or a method call writes the name.

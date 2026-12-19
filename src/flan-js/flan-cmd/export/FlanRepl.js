@@ -20,9 +20,9 @@ import { PrintFormat, TextPrintSink } from '@this/std-print';
  * and {@link ReplSession}, parses each entry with `FlanParser.parseReplEntry()`
  * and the command-line prelude, prints non-`void` values in the `debug` form
  * with objects' state (styled per `--tty`), formats syntax and runtime errors
- * without ending the session, resets the vat on vat-ending errors (limits or
- * engine failures such as stack overflow), and reports `intrinsics.exit`
- * status codes.
+ * without ending the session, restores the pre-entry checkpoint on vat-ending
+ * errors (limits or engine failures such as stack overflow) and `Ctrl-C`
+ * interrupts, and reports `intrinsics.exit` status codes.
  */
 export class FlanRepl {
   /** @type {object} The host I/O environment (see `FlanCmd.run()`). */
@@ -310,8 +310,13 @@ export class FlanRepl {
     }
 
     if ((/** @type {*} */ (error))?.code === 'ERR_SCRIPT_EXECUTION_INTERRUPTED') {
-      this.#writeError(
-        printing ? 'Interrupted while printing.' : 'Interrupted.');
+      if (printing) {
+        this.#writeError('Interrupted while printing.');
+      } else {
+        this.#writeError('Interrupted.');
+        this.#writeError(FlanRepl.#RESTORED_NOTE);
+      }
+
       return this.#result(null);
     }
 
@@ -321,10 +326,11 @@ export class FlanRepl {
         : FlanRuntimeError.engineFailure(error).message;
 
       this.#writeError(line);
-      this.#endVat();
-      this.#sources.clear();
-      this.#startVat();
-      this.#writeError('flan: Vat ended; session reset.');
+
+      if (!printing) {
+        this.#writeError(FlanRepl.#RESTORED_NOTE);
+      }
+
       return this.#result(null);
     }
 
@@ -424,6 +430,12 @@ export class FlanRepl {
     '  Ctrl-D          Exit the session (on an empty line)',
     ''
   ].join('\n');
+
+  /**
+   * @type {string} Note written to stderr whenever an entry's checkpoint is
+   * restored (on a vat-ending crash or `Ctrl-C` during evaluation).
+   */
+  static #RESTORED_NOTE = 'Note: Checkpoint restored from before this entry.';
 
   /**
    * @type {PrintFormat} The format printed entry values use: `debug`, indented,

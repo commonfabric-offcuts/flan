@@ -298,6 +298,18 @@ const IO_FORMATS_AND_OPTIONS = [
     'Cannot read from `stdin`: it is closed.'],
   [() => FlanRuntimeError.streamClosed(null, false), 'StreamClosed',
     'Cannot write to an output stream: it is closed.'],
+  [() => FlanRuntimeError.streamReadStopped('stdin', true), 'StreamReadStopped',
+    'Cannot read from this reader of `stdin`: a read of it was stopped.'
+    + ' Make a new one.'],
+  [() => FlanRuntimeError.streamReadStopped(null, true), 'StreamReadStopped',
+    'Cannot read from this reader: a read of it was stopped. Make a new one.'],
+  [() => FlanRuntimeError.streamReadStopped('stdin', false),
+    'StreamReadStopped',
+    'Cannot read from this rewindable stream of `stdin`: a read of it was'
+    + ' stopped. Make a new one.'],
+  [() => FlanRuntimeError.streamReadStopped(null, false), 'StreamReadStopped',
+    'Cannot read from this rewindable stream: a read of it was stopped.'
+    + ' Make a new one.'],
   [() => FlanRuntimeError.cannotRead('EIO'), 'ReadFailed',
     'Cannot read: EIO.'],
   [() => FlanRuntimeError.cannotOpenFile('ENOENT'), 'FileOpenFailed',

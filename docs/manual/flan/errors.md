@@ -2125,6 +2125,28 @@ A read from an [input stream](../runtime/streams.md#input-streams) which failed
 in the host. _objectName_ is the stream's name, absent for one with none; _why_
 is the host's error code.
 
+#### StreamReadStopped
+
+Problem: `core.problem.StreamReadStopped@1 { objectName? :: Symbol,
+kind :: Symbol }`.
+
+* ``Cannot read from this reader of `<objectName>`: a read of it was stopped.
+  Make a new one.``
+* `Cannot read from this reader: a read of it was stopped. Make a new one.`
+* ``Cannot read from this rewindable stream of `<objectName>`: a read of it was
+  stopped. Make a new one.``
+* `Cannot read from this rewindable stream: a read of it was stopped. Make a new
+  one.`
+
+A read of a [`FormatReader`](../runtime/data-formats.md#formatreader) or
+[`RewindableInputStream`](../runtime/streams.md#rewindable-input-streams) which
+an [interactive session](../flan-cmd/README.md#interactive-session) closed
+because an earlier read of it was stopped partway by a crash or `Ctrl-C`. It can
+only come up in an interactive session; the underlying stream (such as `stdin`)
+stays open, so making a new wrapper or reader over it works. _kind_ is `reader`
+or `stream`, and _objectName_ is the underlying stream's name, absent for one
+with none. Located at the method call.
+
 #### SuperLacksMethod
 
 Problem: `core.problem.SuperLacksMethod@1 { className :: Symbol, name :: Symbol

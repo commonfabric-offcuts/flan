@@ -4,6 +4,7 @@ import {
 import { FlanArgError } from '@this/error';
 
 import { RewindableState } from '#p/RewindableState';
+import { ActiveReads } from '#x/ActiveReads';
 
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('#p/RewindableState').RewindMark} RewindMark */
@@ -60,6 +61,13 @@ export class FabricStreamMark extends FabricObject {
    * Idempotent.
    */
   release() {
+    if (ActiveReads.active) {
+      ActiveReads.run(this.#rewindState, () => {
+        this.#rewindState.release(this.#mark);
+      });
+      return;
+    }
+
     this.#rewindState.release(this.#mark);
   }
 
@@ -68,6 +76,13 @@ export class FabricStreamMark extends FabricObject {
    * and invalidating marks strictly past its position.
    */
   rewind() {
+    if (ActiveReads.active) {
+      ActiveReads.run(this.#rewindState, () => {
+        this.#rewindState.rewind(this.#mark, this.#path);
+      });
+      return;
+    }
+
     this.#rewindState.rewind(this.#mark, this.#path);
   }
 

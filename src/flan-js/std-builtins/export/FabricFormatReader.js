@@ -1,12 +1,13 @@
 import {
   FabricClass, FabricObject, FabricString
 } from '@this/data-model';
-import { FlanArgError, FlanSyntaxError } from '@this/error';
+import { FlanArgError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import {
-  FabricForwarder, FabricRewindableInputStream
+  ActiveReads, FabricForwarder, FabricRewindableInputStream
 } from '@this/std-core';
 
 import { SeparatedStringReader } from '#p/SeparatedStringReader';
+import { StreamProtocol } from '#p/StreamProtocol';
 import { TerminatedStringReader } from '#p/TerminatedStringReader';
 import { ValueStreamReader } from '#p/ValueStreamReader';
 
@@ -55,6 +56,13 @@ export class FabricFormatReader extends FabricObject {
   #newline;
 
   /**
+   * @type {boolean} Whether a read of this reader was stopped partway by a
+   * vat-ending crash or `Ctrl-C`; subsequent reads refuse with
+   * `StreamReadStopped`.
+   */
+  #aborted = false;
+
+  /**
    * Constructs an instance. Use {@link FabricFormatReader.forValue} or
    * {@link FabricFormatReader.forString}.
    *
@@ -82,12 +90,32 @@ export class FabricFormatReader extends FabricObject {
   //
 
   /**
+   * Marks this reader closed after an interrupted read and closes its
+   * underlying rewindable stream wrapper (without closing a plain stream such
+   * as `stdin`).
+   */
+  abortFromInterrupt() {
+    this.#aborted = true;
+    this.#series  = null;
+    StreamProtocol.abortStream(this.#stream);
+  }
+
+  /**
    * Reads the next item using ONLY public stream/mark methods. Exposed for
    * unit tests comparing the same-vat shortcut against the public path.
    *
    * @returns {?BaseFabricValue} The next value, or `null` at EOF.
    */
   readPublic() {
+    if (this.#aborted) {
+      throw FlanRuntimeError.streamReadStopped(this.#stream.name, true);
+    }
+
+    if (ActiveReads.active) {
+      return ActiveReads.run(
+        this, () => this.#inFormat(() => this.#readNext(true)));
+    }
+
     return this.#inFormat(() => this.#readNext(true));
   }
 
@@ -98,6 +126,15 @@ export class FabricFormatReader extends FabricObject {
    * @returns {?BaseFabricValue} The value, or `null` (`void`) at the end.
    */
   _model_read() {
+    if (this.#aborted) {
+      throw FlanRuntimeError.streamReadStopped(this.#stream.name, true);
+    }
+
+    if (ActiveReads.active) {
+      return ActiveReads.run(
+        this, () => this.#inFormat(() => this.#readNext(false)));
+    }
+
     return this.#inFormat(() => this.#readNext(false));
   }
 

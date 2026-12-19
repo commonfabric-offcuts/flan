@@ -172,6 +172,17 @@ export class GuardedCell {
   }
 
   /**
+   * Restores a previously recorded value during REPL checkpoint rollback
+   * without re-invoking the guard (the old value was already accepted when
+   * it was stored).
+   *
+   * @param {?BaseFabricValue} value The saved value, or `null` for `void`.
+   */
+  restoreValue(value) {
+    this.#value = value;
+  }
+
+  /**
    * Checks any non-`void` value against the cell's guard and stores it in the
    * cell. If the check fails, the error is located at `span` and the cell
    * keeps its previous value.

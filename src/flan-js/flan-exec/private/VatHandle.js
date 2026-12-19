@@ -74,6 +74,13 @@ export class VatHandle {
   #ending = null;
 
   /**
+   * @type {boolean} Whether {@link #init} is currently running; if a `Ctrl-C`
+   * interrupt skips its `catch`, a later access notices this and ends the vat
+   * with `VatInitFailed`.
+   */
+  #initializing = false;
+
+  /**
    * @type {?FabricPickle} The problem which ended the vat, as a value, made
    * when first asked for; `null` before then.
    */
@@ -109,11 +116,13 @@ export class VatHandle {
 
   /** @returns {boolean} Whether the vat has ended. */
   get ended() {
+    this.#checkInterruptedInit();
     return this.#ending !== null;
   }
 
   /** @returns {boolean} Whether the vat has been initialized. */
   get initialized() {
+    this.#checkInterruptedInit();
     return (this.#init === null) && (this.#ending === null);
   }
 
@@ -186,6 +195,8 @@ export class VatHandle {
    *   ended.
    */
   endReasonElseNull() {
+    this.#checkInterruptedInit();
+
     if (this.#ending === null) {
       return null;
     }
@@ -245,6 +256,8 @@ export class VatHandle {
    *   in which case the vat ends too (`VatInitFailed`).
    */
   init(args, keywords, callerIotas = this.#callerIotas) {
+    this.#checkInterruptedInit();
+
     if (this.#ending !== null) {
       throw this.#endedError(callerIotas);
     } else if (this.#init === null) {
@@ -253,11 +266,17 @@ export class VatHandle {
 
     const init = this.#init;
 
-    this.#init = null;
+    this.#init         = null;
+    this.#initializing = true;
 
     try {
-      return this.#invoke(init, args, keywords, callerIotas);
+      const result = this.#invoke(init, args, keywords, callerIotas);
+
+      this.#initializing = false;
+      return result;
     } catch (e) {
+      this.#initializing = false;
+
       // A vat whose initialization did not finish is in no state to run:
       // it ends, and the error reaches the caller.
       if (this.#ending === null) {
@@ -265,6 +284,20 @@ export class VatHandle {
       }
 
       throw e;
+    }
+  }
+
+  /**
+   * Ends the vat with `VatInitFailed` if an earlier {@link #init} call was
+   * interrupted mid-flight by `Ctrl-C` (skipping its `catch`).
+   */
+  #checkInterruptedInit() {
+    if (this.#initializing) {
+      this.#initializing = false;
+
+      if (this.#ending === null) {
+        this.#end({ name: 'VatInitFailed', facts: {} });
+      }
     }
   }
 

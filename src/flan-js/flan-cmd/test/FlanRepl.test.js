@@ -155,26 +155,43 @@ describe('FlanRepl', () => {
     repl.close();
   });
 
-  test('resets the vat on stack overflow and closes open files', () => {
+  test('restores checkpoint on stack overflow: reverts variables, keeps earlier files/vats, closes new ones', () => {
     const { repl, take, events } = makeRepl();
 
     repl.evaluate('const kept = 123');
-    repl.evaluate('const f = fileSystem.openWrite("tmp.txt")');
+    repl.evaluate('let n = 10');
+    repl.evaluate('const earlier = fileSystem.openWrite("earlier.txt")');
+    repl.evaluate(
+      'const v1 = vats.make(dataFormats.flanCode.parse("fn main() => fn () => 7")); '
+      + 'const f1 = v1.init()');
     expect(take()).toEqual({ stdout: '', stderr: '' });
 
-    repl.evaluate('(fn spin(n) => spin(n + 1))(0)');
+    repl.evaluate(
+      'n = 999\n'
+      + 'const newer = fileSystem.openWrite("newer.txt")\n'
+      + 'const v2 = vats.make(dataFormats.flanCode.parse("fn main() => fn () => 8"))\n'
+      + 'const f2 = v2.init()\n'
+      + 'f2()\n'
+      + '(fn spin(k) => spin(k + 1))(0)');
     expect(take()).toEqual({
       stdout: '',
-      stderr: 'The engine failed: the stack overflowed.\nflan: Vat ended; session reset.\n'
+      stderr: 'The engine failed: the stack overflowed.\n'
+        + 'Note: Checkpoint restored from before this entry.\n'
     });
-    expect(events).toEqual(['open tmp.txt', 'close tmp.txt']);
+    // Only the crashing entry's file was closed; earlier stays open.
+    expect(events).toEqual([
+      'open earlier.txt', 'open newer.txt', 'close newer.txt'
+    ]);
 
-    // Previous bindings are gone after vat reset, and the new session works.
-    repl.evaluate('kept');
-    expect(take().stderr).toMatch(/Unbound variable: `kept`\./);
-    repl.evaluate('2 + 3');
-    expect(take()).toEqual({ stdout: '5\n', stderr: '' });
+    // Earlier bindings, variables, files, and vats remain intact.
+    repl.evaluate('[kept, n, f1(), v1.ended]');
+    expect(take().stdout).toBe('[\n  123,\n  10,\n  7,\n  false\n]\n');
+
     repl.close();
+    expect(events).toEqual([
+      'open earlier.txt', 'open newer.txt', 'close newer.txt',
+      'close earlier.txt'
+    ]);
   });
 
   test('ends the session with status on `intrinsics.exit.break()` and closes files', () => {
@@ -202,7 +219,23 @@ describe('FlanRepl', () => {
     expect(complete.wrotePartialLine).toBe(false);
     expect(take()).toEqual({ stdout: 'ok\n', stderr: '' });
 
-    const interrupted = repl.evaluate('1 + 1', {
+    // Ordinary runtime errors unwind normally without restoring a checkpoint.
+    repl.evaluate('let ordinary = 1');
+    expect(take()).toEqual({ stdout: '', stderr: '' });
+    repl.evaluate('ordinary = 2; [1][@x]');
+    const ordinaryErr = take();
+
+    expect(ordinaryErr.stdout).toBe('');
+    expect(ordinaryErr.stderr).toContain('Index must be an `Int`');
+    expect(ordinaryErr.stderr).not.toContain('Checkpoint restored');
+    repl.evaluate('ordinary');
+    expect(take()).toEqual({ stdout: '2\n', stderr: '' });
+
+    // `Ctrl-C` during evaluation prints `Interrupted.` and the restore note.
+    repl.evaluate('let counter = 5');
+    expect(take()).toEqual({ stdout: '', stderr: '' });
+
+    const interrupted = repl.evaluate('counter = 99; 1 + 1', {
       run: () => {
         const err = new Error('Script execution was interrupted by `SIGINT`');
 
@@ -212,9 +245,14 @@ describe('FlanRepl', () => {
     });
 
     expect(interrupted.exitStatus).toBeNull();
-    expect(take()).toEqual({ stdout: '', stderr: 'Interrupted.\n' });
+    expect(take()).toEqual({
+      stdout: '',
+      stderr: 'Interrupted.\nNote: Checkpoint restored from before this entry.\n'
+    });
+    repl.evaluate('counter');
+    expect(take()).toEqual({ stdout: '5\n', stderr: '' });
 
-    // Interrupting while printing keeps the completed entry's bindings and `_`.
+    // Interrupting while printing keeps bindings and `_`, with no restore note.
     let calls = 0;
     const printInterrupted = repl.evaluate('const saved = 99; saved + 1', {
       run: (fn) => {
