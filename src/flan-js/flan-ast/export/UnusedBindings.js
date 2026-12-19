@@ -84,11 +84,36 @@ export class UnusedBindings {
 
   /**
    * @type {Set<*>} The definitions which are read by definition: a module's
-   * exported ones, and a program's top-level `main`.
+   * exported ones, a program's top-level `main`, and (for a REPL entry) any
+   * top-level definition not marked `unused`.
    */
   #readAnyway = new Set();
 
-  // @defaultConstructor
+  /**
+   * @type {boolean} Whether a program's top-level definitions count as read
+   * by definition (for a REPL block entry whose bindings persist to later
+   * entries).
+   */
+  #allowUnusedTopDefs = false;
+
+  /**
+   * @type {boolean} Whether a program's top-level imports count as read by
+   * definition (for a REPL entry whose imports persist to later entries).
+   */
+  #allowUnusedImports = false;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {boolean} [allowUnusedTopDefs] Whether top-level definitions count
+   *   as read by definition (`false` by default).
+   * @param {boolean} [allowUnusedImports] Whether top-level imports count as
+   *   read by definition (`false` by default).
+   */
+  constructor(allowUnusedTopDefs = false, allowUnusedImports = false) {
+    this.#allowUnusedTopDefs = allowUnusedTopDefs;
+    this.#allowUnusedImports = allowUnusedImports;
+  }
 
   //
   // Instance members
@@ -368,13 +393,15 @@ export class UnusedBindings {
     const { body } = node;
 
     if (body.kind === 'block') {
-      // A module's exports, and the function `main` a program's vat calls,
-      // are read by definition.
+      // A module's exports, the function `main` a program's vat calls, and
+      // (for a REPL entry) unmarked top-level definitions are read by
+      // definition.
       const exported = new Set(node.exports);
 
       for (const d of TopLevelBlocks.definitionsOf(body)) {
         if (exported.has(d.name)
-            || ((d.kind === 'function') && (d.name === UnusedBindings.#MAIN))) {
+            || ((d.kind === 'function') && (d.name === UnusedBindings.#MAIN))
+            || (this.#allowUnusedTopDefs && !d.unused)) {
           this.#readAnyway.add(d);
         }
       }
@@ -389,18 +416,23 @@ export class UnusedBindings {
 
       if (imp.namespace !== null) {
         // A namespace import's bindings are its references: it is read if
-        // it has any.
+        // it has any (or in a REPL entry, where later entries may use it).
         const binding = this.#declare(imp.namespace, 'import', false, at,
           impSpan);
 
         if (binding !== null) {
-          binding.used = (imp.bindings.length !== 0);
+          binding.used = this.#allowUnusedImports
+            || (imp.bindings.length !== 0);
         }
       }
 
       for (const { name } of imp.bindings) {
-        this.#declare(name, (imp.namespace === null) ? 'import' : null,
-          false, at, impSpan);
+        const binding = this.#declare(name,
+          (imp.namespace === null) ? 'import' : null, false, at, impSpan);
+
+        if ((binding !== null) && this.#allowUnusedImports) {
+          binding.used = true;
+        }
       }
     }
 
@@ -606,14 +638,18 @@ export class UnusedBindings {
    * breaks the rule, as the class header describes it.
    *
    * @param {FlanNode} node The root.
+   * @param {{ allowUnusedTopDefs?: boolean, allowUnusedImports?: boolean }}
+   *   [options] Options for REPL entries whose top-level definitions or
+   *   imports persist to later entries (both `false` by default).
    * @returns {?UnusedBinding} The first, or `null` if there is none.
    */
-  static firstOf(node) {
+  static firstOf(node, options = {}) {
     if (typeof node?.kind !== 'string') {
       throw FlanArgError.mustBe('node', 'a node of a parsed program');
     }
 
-    const walker = new UnusedBindings();
+    const { allowUnusedTopDefs = false, allowUnusedImports = false } = options;
+    const walker = new UnusedBindings(allowUnusedTopDefs, allowUnusedImports);
 
     walker.#scopes.push(new Map());
     walker.#walk(node, [], null);
