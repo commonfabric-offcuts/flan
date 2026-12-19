@@ -18,6 +18,9 @@ import { SuperConstruction } from '#p/SuperConstruction';
 /** @typedef {import('#p/ExecFrame').CaptureSpec} CaptureSpec */
 /** @typedef {import('#p/FunctionExec').FunctionExec} FunctionExec */
 /** @typedef {import('#p/FunctionExec').ResolvedGuards} ResolvedGuards */
+/**
+ * @typedef {import('#p/LoggedVarSetExec').LoggedVarSetExec} LoggedVarSetExec
+ */
 /** @typedef {import('#p/VarSetExec').VarSetExec} VarSetExec */
 /**
  * @typedef {{
@@ -69,8 +72,8 @@ import { SuperConstruction } from '#p/SuperConstruction';
  * slot is a deferred {@link GuardedCell}).
  */
 /**
- * @typedef {{ inits: ReadonlyArray<VarSetExec>,
- *   post: ReadonlyArray<VarSetExec>, pass: boolean,
+ * @typedef {{ inits: ReadonlyArray<VarSetExec|LoggedVarSetExec>,
+ *   post: ReadonlyArray<VarSetExec|LoggedVarSetExec>, pass: boolean,
  *   superSpan: ?FlanSpan }} SimpleConstructor
  * A constructor run with no function made or called (see `ClassExec`): the
  * assignments of instance variables it makes before its call of the

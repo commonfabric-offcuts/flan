@@ -155,6 +155,33 @@ describe('FlanRepl', () => {
     repl.close();
   });
 
+  test('makes objects of classes that initialize their instance variables, in the same entry or a later one', () => {
+    const { repl, take } = makeRepl();
+
+    repl.evaluate('class A { const x = 3; public getX() => x }');
+    repl.evaluate('new A().getX()');
+    expect(take()).toEqual({ stdout: '3\n', stderr: '' });
+
+    repl.evaluate(
+      'class B { let n :: Int = 1; public bump() { n += 1; => n } }; '
+      + 'const b = new B(); b.bump()');
+    expect(take()).toEqual({ stdout: '2\n', stderr: '' });
+
+    repl.evaluate('b.bump()');
+    expect(take()).toEqual({ stdout: '3\n', stderr: '' });
+
+    repl.evaluate('b.bump(); new A(); (fn spin(k) => spin(k + 1))(0)');
+    expect(take()).toEqual({
+      stdout: '',
+      stderr: 'The engine failed: the stack overflowed.\n'
+        + 'Note: Checkpoint restored from before this entry.\n'
+    });
+
+    repl.evaluate('b.bump()');
+    expect(take()).toEqual({ stdout: '4\n', stderr: '' });
+    repl.close();
+  });
+
   test('restores checkpoint on stack overflow: reverts variables, keeps earlier files/vats, closes new ones', () => {
     const { repl, take, events } = makeRepl();
 
