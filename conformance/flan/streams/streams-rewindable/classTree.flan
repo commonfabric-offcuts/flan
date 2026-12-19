@@ -1,0 +1,17 @@
+import { InputStream, RewindableInputStream, StreamMark } from core:base
+import { fval1 } from core:dataFormats
+
+const r = new RewindableInputStream(stdin)
+const m = r.mark()
+fval1.write(stdout, [
+  RewindableInputStream.superclass == InputStream,
+  RewindableInputStream.class.superclass == InputStream.class,
+  StreamMark.superclass == Object,
+  r instanceof RewindableInputStream,
+  r instanceof InputStream,
+  r instanceof Object,
+  stdin instanceof RewindableInputStream,
+  m instanceof StreamMark,
+  m instanceof Object,
+  m.isLive
+])

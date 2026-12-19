@@ -244,18 +244,16 @@ stands for it there is the receiving vat's own:
   order; a [`RewindableInputStream`](./streams.md#rewindable-input-streams)
   made again likewise shares its rewindable state (marks, history, rewinds,
   and releases) across vats. Either kind of stream made again is closed with
-  its original: closing
-  either one (or the evaluating context closing it, or ending the vat which
-  opened the file) closes both, and a later read or write through the other is
-  the error of a closed stream.
+  its original: closing either one (or the evaluating context closing it, or
+  ending the vat which opened the file) closes both, and a later read or write
+  through the other is the error of a closed stream.
 * **A built-in every vat shares** (a built-in class, a function of `core:tty`,
   `core:errors`, or `core:guards`) crosses as itself: it is the same in every
   vat already. The intrinsics object is not one: each vat has its own, whose
   `iota()` makes that vat's `iota`s, so it crosses as any other object does.
 * **Any other object**, such as a function, an object of a class a program
   defines, a [`StreamMark`](./streams.md#streammark), or a breaker (an exit
-  breaker among them), crosses as a
-  **forwarder**: an object of the receiving
+  breaker among them), crosses as a **forwarder**: an object of the receiving
   vat, of the class `Forwarder`, whose `iota` is a fresh one of that vat's
   own, named as the object's is. It answers the methods every object has
   itself (`iota`, `class`, `==`, and the rest) but `op as`, which an

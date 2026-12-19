@@ -3,6 +3,7 @@ import {
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 
+import { InputStreamState } from '#p/InputStreamState';
 import { RewindableState } from '#p/RewindableState';
 import { FabricInputStream } from '#x/FabricInputStream';
 import { FabricStreamMark } from '#x/FabricStreamMark';
@@ -10,9 +11,6 @@ import { FabricStreamMark } from '#x/FabricStreamMark';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('#p/InputStreamState').ByteSource} ByteSource */
-/**
- * @typedef {import('#p/InputStreamState').InputStreamState} InputStreamState
- */
 
 /**
  * A rewindable wrapper around an input stream, per the manual's runtime
@@ -43,22 +41,28 @@ export class FabricRewindableInputStream extends FabricInputStream {
    *   a shared {@link RewindableState} (internal, for {@link #remake}).
    */
   constructor(iota, iotaFactory, source) {
-    super(iota, null);
-
     if (!(iotaFactory instanceof IotaFactory)) {
       throw FlanArgError.mustBe('iotaFactory', 'IotaFactory');
     }
 
+    let rewindState;
+
     if (source instanceof RewindableState) {
-      this.#rewindState = source;
+      rewindState = source;
     } else if (source instanceof FabricRewindableInputStream) {
-      this.#rewindState = source.#rewindState;
+      rewindState = source.#rewindState;
     } else if (source instanceof FabricInputStream) {
-      this.#rewindState = new RewindableState(source.state, iota.name);
+      rewindState = new RewindableState(source.state, iota.name);
     } else {
       throw FlanArgError.mustBe('source', 'FabricInputStream');
     }
 
+    // Hand the superclass a shared 0-byte placeholder state so no stream is
+    // ever built without one, while avoiding pinning an old `#inner` buffer
+    // across `rewind()`; every read routes through the overridden `state`.
+    super(iota, FabricRewindableInputStream.#UNUSED_STATE);
+
+    this.#rewindState = rewindState;
     this.#iotaFactory = iotaFactory;
   }
 
@@ -80,6 +84,14 @@ export class FabricRewindableInputStream extends FabricInputStream {
    */
   get source() {
     return this.#rewindState.source;
+  }
+
+  /**
+   * @override
+   * @returns {InputStreamState} The wrapper's current inner reading state.
+   */
+  get state() {
+    return this.#rewindState.inner;
   }
 
   /**
@@ -105,14 +117,6 @@ export class FabricRewindableInputStream extends FabricInputStream {
   remake(iota, iotaFactory = this.#iotaFactory) {
     return new FabricRewindableInputStream(
       iota, iotaFactory, this.#rewindState);
-  }
-
-  /**
-   * @override
-   * @returns {InputStreamState} The wrapper's current inner reading state.
-   */
-  get _impl_state() {
-    return this.#rewindState.inner;
   }
 
   /**
@@ -176,6 +180,12 @@ export class FabricRewindableInputStream extends FabricInputStream {
    */
   static CLASS = FabricClass.define(
     'RewindableInputStream', FabricInputStream.CLASS);
+
+  /**
+   * @type {InputStreamState} Shared 0-byte placeholder state passed to
+   * `super()`, never read (this subclass overrides `get state()`).
+   */
+  static #UNUSED_STATE = new InputStreamState({ read: () => 0 });
 
   static {
     this._prot_keywordArgs('mark', ['maxBytes']);

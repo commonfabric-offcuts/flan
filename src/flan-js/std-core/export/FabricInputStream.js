@@ -48,40 +48,22 @@ import { InputStreamState } from '#p/InputStreamState';
  * lazily when the buffer lets go of them or when a value read starts.
  */
 export class FabricInputStream extends FabricObject {
-  /** @type {?InputStreamState} The stream's shared mutable state. */
+  /** @type {InputStreamState} The stream's shared mutable state. */
   #state;
 
   /**
    * Constructs an instance.
    *
    * @param {FabricIota} iota The stream's `iota`.
-   * @param {?(ByteSource|InputStreamState)} source Where the bytes come from,
-   *   a shared {@link InputStreamState} (internal), or `null` when a subclass
-   *   supplies {@link #_impl_state} itself.
+   * @param {ByteSource|InputStreamState} source Where the bytes come from, or
+   *   a shared {@link InputStreamState} (internal).
    */
   constructor(iota, source) {
     super(iota);
 
-    if ((source === null) && (new.target !== FabricInputStream)) {
-      this.#state = null;
-    } else {
-      this.#state = (source instanceof InputStreamState)
-        ? source
-        : new InputStreamState(/** @type {ByteSource} */ (source));
-    }
-  }
-
-  //
-  // Subclass contract
-  //
-
-  /**
-   * @returns {InputStreamState} The active reading state for this stream.
-   * Subclasses that wrap another stream override this to supply their own
-   * inner state.
-   */
-  get _impl_state() {
-    return /** @type {InputStreamState} */ (this.#state);
+    this.#state = (source instanceof InputStreamState)
+      ? source
+      : new InputStreamState(source);
   }
 
   //
@@ -94,7 +76,7 @@ export class FabricInputStream extends FabricObject {
    * says so through the source's `closed`.
    */
   get closed() {
-    return this._impl_state.closed;
+    return this.state.closed;
   }
 
   /**
@@ -103,16 +85,18 @@ export class FabricInputStream extends FabricObject {
    * #remake}).
    */
   get source() {
-    return this._impl_state.source;
+    return this.state.source;
   }
 
   /**
    * Internal: for `FabricRewindableInputStream` only.
    *
-   * @returns {InputStreamState} The stream's underlying reading state.
+   * @returns {InputStreamState} The active reading state for this stream.
+   * Subclasses that wrap another stream override this to supply their own
+   * inner state.
    */
   get state() {
-    return this._impl_state;
+    return this.#state;
   }
 
   /**
@@ -122,7 +106,7 @@ export class FabricInputStream extends FabricObject {
    * closed stream does nothing.
    */
   close() {
-    this._impl_state.close();
+    this.state.close();
   }
 
   /**
@@ -142,7 +126,7 @@ export class FabricInputStream extends FabricObject {
    *   not well-formed in the format, located in the input as a whole.
    */
   readNext(parser) {
-    return this._impl_state.readNext(parser, this.name);
+    return this.state.readNext(parser, this.name);
   }
 
   /**
@@ -157,7 +141,7 @@ export class FabricInputStream extends FabricObject {
    *   not well-formed UTF-8, located in the input as a whole.
    */
   readRestText() {
-    return this._impl_state.readRestText(this.name);
+    return this.state.readRestText(this.name);
   }
 
   /**
@@ -177,7 +161,7 @@ export class FabricInputStream extends FabricObject {
    *   source fails to read.
    */
   readSplit(newline, terminated) {
-    const text = this._impl_state.readSplit(newline, terminated, this.name);
+    const text = this.state.readSplit(newline, terminated, this.name);
 
     return (text === null) ? null : new FabricString(text);
   }
@@ -201,7 +185,7 @@ export class FabricInputStream extends FabricObject {
    *   as a whole.
    */
   readWhole(parser) {
-    return this._impl_state.readWhole(parser, this.name);
+    return this.state.readWhole(parser, this.name);
   }
 
   /**
@@ -217,7 +201,7 @@ export class FabricInputStream extends FabricObject {
    * @returns {FabricInputStream} The remade stream.
    */
   remake(iota, iotaFactory_unused = undefined) {
-    return new FabricInputStream(iota, this._impl_state);
+    return new FabricInputStream(iota, this.state);
   }
 
   /**
@@ -228,7 +212,7 @@ export class FabricInputStream extends FabricObject {
    * @returns {FabricBoolean} The answer.
    */
   ['_model_get isTerminal']() {
-    return this._impl_state.isTerminal
+    return this.state.isTerminal
       ? FabricBoolean.TRUE
       : FabricBoolean.FALSE;
   }
@@ -250,7 +234,7 @@ export class FabricInputStream extends FabricObject {
    * @returns {FabricBlob} The bytes, possibly none.
    */
   _model_readAll() {
-    return this._impl_state.readAll(this.name);
+    return this.state.readAll(this.name);
   }
 
   /**
@@ -260,7 +244,7 @@ export class FabricInputStream extends FabricObject {
    *   input.
    */
   _model_readByte() {
-    const byte = this._impl_state.readByte(this.name);
+    const byte = this.state.readByte(this.name);
 
     return (byte === null) ? null : FabricInt.from(byte);
   }
@@ -283,7 +267,7 @@ export class FabricInputStream extends FabricObject {
         'readBytes', 1, 'Int', count.className);
     }
 
-    this._impl_state.checkOpen(this.name);
+    this.state.checkOpen(this.name);
 
     const wanted = count.value;
 
@@ -299,7 +283,7 @@ export class FabricInputStream extends FabricObject {
       ? Number.MAX_SAFE_INTEGER
       : Number(wanted);
 
-    return this._impl_state.readBytes(limit, this.name);
+    return this.state.readBytes(limit, this.name);
   }
 
   /**
@@ -309,7 +293,7 @@ export class FabricInputStream extends FabricObject {
    * @returns {number} The buffer's length, in bytes.
    */
   _testing_bufferLength() {
-    return this._impl_state.bufferLength;
+    return this.state.bufferLength;
   }
 
   //

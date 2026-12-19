@@ -28,7 +28,7 @@ nums.txt: values
 # Class tree, `instanceof`, guards, sealing/finality, and `debug` form.
 #
 
-$ flan --eval 'import { InputStream, RewindableInputStream, StreamMark } from core:base; const r = new RewindableInputStream(stdin); const m = r.mark(); => [RewindableInputStream.superclass == InputStream, RewindableInputStream.class.superclass == InputStream.class, StreamMark.superclass == Object, r instanceof RewindableInputStream, r instanceof InputStream, r instanceof Object, stdin instanceof RewindableInputStream, m instanceof StreamMark, m instanceof Object, m.isLive]' < empty.txt
+$ flan classTree.flan < empty.txt
 [
   true,
   true,
@@ -121,7 +121,7 @@ $ flan locations.flan < badUtf8.txt
 # peeked byte.
 #
 
-$ flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const r = new RewindableInputStream(stdin); const m5 = r.mark(maxBytes: 5); const e = try { => fval1.read(r) } catch (err) { => err.problem }; m5.rewind(); m5.release(); const m6 = r.mark(maxBytes: 6); const v1 = fval1.read(r); const sp = r.readByte(); const e2 = try { => r.readByte() } catch (err) { => err.problem }; m6.release(); const v2 = fval1.read(r); => [e, v1, sp, e2, v2]' < nums.txt
+$ flan limits.flan < nums.txt
 [
   #core.problem.MarkLimitExceeded@1 {
     limit: 5
@@ -135,7 +135,7 @@ $ flan --eval 'import { RewindableInputStream } from core:base; import { fval1 }
 ]
 --
 
-$ flan --eval 'import { RewindableInputStream } from core:base; const r = new RewindableInputStream(stdin); const m0 = r.mark(maxBytes: 0); const e0 = try { => r.readByte() } catch (err) { => err.problem }; const zero = r.readBytes(0); m0.release(); const all = r.readAll(); const mEnd = r.mark(maxBytes: 0); const end = r.readByte() ?? @end; mEnd.release(); => [e0, zero, all, end]' < alpha.txt
+$ flan zeroLimit.flan < alpha.txt
 [
   #core.problem.MarkLimitExceeded@1 {
     limit: 0
@@ -165,7 +165,7 @@ exit 1
 # past its position (`MarkReleased`); releasing is idempotent.
 #
 
-$ flan --eval 'import { RewindableInputStream } from core:base; const r = new RewindableInputStream(stdin); const m1 = r.mark(); const a = r.readBytes(2); const m2 = r.mark(); const b = r.readBytes(2); m1.rewind(); const live1 = m1.isLive; const live2 = m2.isLive; const e2 = try { => m2.rewind() } catch (err) { => err.problem }; const again = r.readBytes(3); m1.release(); m1.release(); const live1After = m1.isLive; const e1 = try { => m1.rewind() } catch (err) { => err.problem }; => [a, b, live1, live2, e2, again, live1After, e1]' < alpha.txt
+$ flan multipleMarks.flan < alpha.txt
 [
   #0x[6162],
   #0x[6364],
@@ -183,7 +183,7 @@ $ flan --eval 'import { RewindableInputStream } from core:base; const r = new Re
 # invalidates live marks.
 #
 
-$ flan --eval 'import { RewindableInputStream } from core:base; const r1 = new RewindableInputStream(stdin); const r2 = new RewindableInputStream(r1); const m = r2.mark(); const b1 = r2.readByte(); const b2 = r1.readByte(); m.rewind(); const b3 = r1.readByte(); stdin.close(); const liveAfterClose = m.isLive; const e = try { => m.rewind() } catch (err) { => err.problem }; => [r1 != r2, b1, b2, b3, liveAfterClose, e, r1.isTerminal]' < alpha.txt
+$ flan wrapAndClose.flan < alpha.txt
 [
   true,
   97,

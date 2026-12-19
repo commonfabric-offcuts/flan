@@ -331,7 +331,35 @@ As with `NotWellFormed`, how much input a failed value or string read took is
 unspecified until you rewind or release.
 
 ```console
-$ printf 'header\n{"a": 1}\n{ b: 2 }\nrest' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1, json, string } from core:dataFormats; fn readOne(s :: RewindableInputStream) { const m = s.mark(maxBytes: 1024); try { return ?json.read(s) } catch (e) { if ((e.problem.tag != @core.problem.NotWellFormed@1) && (e.problem.tag != @core.problem.MarkLimitExceeded@1)) { throw e }; m.rewind(); return ?fval1.read(s) } finally { m.release() } }; const header = string.read(stdin); const r = new RewindableInputStream(stdin); => [header, readOne(r), readOne(r), r.readByte(), string.read(r)]'
+$ printf 'header\n{"a": 1}\n{ b: 2 }\nrest' | flan --eval '
+import { RewindableInputStream } from core:base
+import { fval1, json, string } from core:dataFormats
+
+fn readOne(stream :: RewindableInputStream) {
+  const m = stream.mark(maxBytes: 1024)
+
+  try {
+    return ?json.read(stream)
+  } catch (e) {
+    if ((e.problem.tag != @core.problem.NotWellFormed@1)
+        && (e.problem.tag != @core.problem.MarkLimitExceeded@1)) {
+      throw e
+    }
+
+    m.rewind()
+    return ?fval1.read(stream)
+  } finally {
+    m.release()
+  }
+}
+
+const header = string.read(stdin)
+const r      = new RewindableInputStream(stdin)
+const first  = readOne(r)
+const second = readOne(r)
+const nl     = r.readByte()
+const tail   = string.read(r)
+=> [header, first, second, nl, tail]'
 [
   "header",
   {
@@ -346,7 +374,21 @@ $ printf 'header\n{"a": 1}\n{ b: 2 }\nrest' | flan --eval 'import { RewindableIn
 ```
 
 ```console
-$ printf '1\n\xff' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1, json } from core:dataFormats; import { messageOf } from core:errors; const one = fval1.read(stdin); const r = new RewindableInputStream(stdin); const m = r.mark(maxBytes: 2); const e1 = try { => fval1.read(r) } catch (e) { => messageOf(e) }; m.rewind(); const e2 = try { => json.read(r) } catch (e) { => messageOf(e) }; m.rewind(); const raw = r.readAll(); m.release(); => [one, e1, e2, raw]'
+$ printf '1\n\xff' | flan --eval '
+import { RewindableInputStream } from core:base
+import { fval1, json } from core:dataFormats
+import { messageOf } from core:errors
+
+const one  = fval1.read(stdin)
+const r    = new RewindableInputStream(stdin)
+const m    = r.mark(maxBytes: 2)
+const err1 = try { => fval1.read(r) } catch (e) { => messageOf(e) }
+m.rewind()
+const err2 = try { => json.read(r) } catch (e) { => messageOf(e) }
+m.rewind()
+const raw  = r.readAll()
+m.release()
+=> [one, err1, err2, raw]'
 [
   1,
   "stdin:2:1: Invalid UTF-8 byte sequence at byte 2.",

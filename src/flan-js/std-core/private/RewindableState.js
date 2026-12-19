@@ -170,6 +170,14 @@ export class RewindableState {
   }
 
   /**
+   * @returns {number} Number of 64 KiB backing blocks currently allocated in
+   * `#history`.
+   */
+  get historyBlockCount() {
+    return this.#history.length;
+  }
+
+  /**
    * @returns {number} Number of recorded bytes currently retained in
    * `#history`.
    */
@@ -359,26 +367,6 @@ export class RewindableState {
     this.#marks  = kept;
     this.#inner  = new InputStreamState(this.#replaySource, record.snapshot);
     this.#cursor = record.position;
-  }
-
-  /**
-   * Gets the number of 64 KiB backing blocks currently allocated in
-   * `#history`. For unit tests verifying block packing and freeing.
-   *
-   * @returns {number} Number of retained history blocks.
-   */
-  _testing_historyBlockCount() {
-    return this.#history.length;
-  }
-
-  /**
-   * Gets the number of recorded bytes currently retained in `#history`. For
-   * unit tests verifying history retention and memory bounds.
-   *
-   * @returns {number} Retained history bytes.
-   */
-  _testing_historyBytes() {
-    return this.#historyEnd - this.#historyStart;
   }
 
   /**
