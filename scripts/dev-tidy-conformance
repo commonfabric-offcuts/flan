@@ -6,11 +6,11 @@
 #     scripts/dev-tidy-conformance [--check] [--only=<text>]
 #
 # In each hand-written case under `conformance/`, moves files between sections
-# of the case file, `main.txt`, and files beside it, as "Where a case's files
-# go" in `conformance/README.md` says, with
-# `src/tester/conformance/tidy-cases.js`, against a fresh `--js` build. If any
-# case has a problem, reports it and changes nothing. Review the result with
-# `git diff`.
+# of the case file and files beside it, as "Where a case's files go" in
+# `conformance/README.md` says, with `src/tester/conformance/tidy-cases.js`,
+# against a fresh `--js` build. A case with files beside its case file becomes a
+# directory, and any other a single file. If any case has a problem, reports it
+# and changes nothing. Review the result with `git diff`.
 #
 # `--check` changes nothing, and instead reports each case which a run
 # without it would change, and exits nonzero if there is one. `--only`
