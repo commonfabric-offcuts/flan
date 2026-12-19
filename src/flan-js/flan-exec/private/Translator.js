@@ -1,7 +1,7 @@
 import { FlanInternalError, FlanRuntimeError } from '@this/error';
 import {
   BreakPaths, Call, Class, ClassRefs, FreeVariables, Function as FunctionNode,
-  TailBreaks, UniversalPrelude, VarRef
+  TailBreaks, TopLevelBlocks, UniversalPrelude, VarRef
 } from '@this/flan-ast';
 
 import { ApplyExec } from '#p/ApplyExec';
@@ -82,6 +82,26 @@ import { VoidWranglerExec } from '#p/VoidWranglerExec';
  * }} TranslatedRoot
  * A translated root expression or program, with the local slot count and
  * external variable names needed to construct its root `ExecFrame`.
+ */
+/**
+ * @typedef {{
+ *   name: string,
+ *   kind: 'const'|'let'|'let?'|'function'|'class',
+ *   slot: number
+ * }} ExportedReplDef
+ * A top-level definition of a REPL entry, with its slot in the root frame's
+ * `locals` array so `ReplSession` can commit it after evaluation succeeds.
+ */
+/**
+ * @typedef {{
+ *   exec: ExpressionExec,
+ *   frameSize: number,
+ *   externalNames: ReadonlyArray<string>,
+ *   exportedDefs: ReadonlyArray<ExportedReplDef>,
+ *   importBindings: ReadonlyArray<[string, BaseFabricValue]>
+ * }} TranslatedReplRoot
+ * A translated REPL entry, with its root frame layout, top-level definitions
+ * to export into the session environment, and resolved import bindings.
  */
 /**
  * @typedef {{
@@ -239,6 +259,55 @@ export class Translator {
       exec,
       frameSize:     scope.frameSize,
       externalNames: scope.externalNames
+    };
+  }
+
+  /**
+   * Translates a parsed REPL entry: resolves its imports as compile-time
+   * constants, marks external `let` names in the root `LexicalScope` so guard
+   * references to them fail with `MutableGuard`, boxes every top-level `let`
+   * and `fn` in a `Cell` (or `GuardedCell`), keeps top-level slots distinct
+   * across the `TopLevelBlocks` chain, and returns the list of top-level
+   * definitions to commit to the session environment after evaluation.
+   *
+   * @param {Program} program The parsed entry.
+   * @param {boolean} isExpression Whether the entry is a single expression
+   *   (rather than a top-level block of statements).
+   * @param {Readonly<Set<string>>} externalLetNames Names bound as mutable
+   *   `let` variables in the session environment.
+   * @returns {TranslatedReplRoot} The translated entry and metadata.
+   * @throws {FlanRuntimeError} Thrown if an import source or name is missing,
+   *   or if a guard references a `let` variable.
+   */
+  translateReplProgram(program, isExpression, externalLetNames) {
+    const span     = Translator.#spanOf(program, null);
+    const path     = span?.path ?? null;
+    const bindings = this.importBindingsOf(program);
+    const scope    = new LexicalScope(null, null, false, externalLetNames);
+
+    for (const [name, value] of bindings) {
+      scope.declareConstant(name, value);
+    }
+
+    /** @type {Array<ExportedReplDef>} */
+    const exportedDefs = [];
+    let   exec;
+
+    if (isExpression || (program.body.kind !== 'block')) {
+      exec = this.#translateExpression(program.body, path, scope);
+    } else {
+      const topChain = new Set(TopLevelBlocks.chainOf(program.body));
+
+      exec = this.#translateReplBlock(
+        program.body, path, scope, topChain, exportedDefs);
+    }
+
+    return {
+      exec,
+      frameSize:      scope.frameSize,
+      externalNames:  scope.externalNames,
+      exportedDefs:   Object.freeze(exportedDefs),
+      importBindings: Object.freeze(bindings)
     };
   }
 
@@ -1737,39 +1806,49 @@ export class Translator {
    *   staticScope: ?LexicalScope,
    *   staticMemberNames: ?Readonly<Set<string>> }} [guardEnv] Guard resolution
    *   scopes for a class's helper functions, or `null` for a block run.
+   * @param {boolean} [forceCells] Whether to box every definition in a `Cell`
+   *   even when the run has no classes (for top-level REPL `fn` statements
+   *   whose redeclaration updates the cell in place); `false` by default.
    * @returns {?FuncsExec} Their translation, or `null` if there are none.
    */
-  #translateFuncs(funcs, span, path, scope, guardEnv = null) {
+  #translateFuncs(funcs, span, path, scope, guardEnv = null,
+      forceCells = false) {
     if (funcs.length === 0) {
       return null;
     }
 
-    const hasClasses = funcs.some((f) => (f.kind === 'class'));
-    const slots      = funcs.map((f) => scope.declareLocal(
+    const useCells = forceCells || funcs.some((f) => (f.kind === 'class'));
+    const slots    = funcs.map((f) => scope.declareLocal(
       /** @type {string} */ (f.name),
-      hasClasses
+      useCells
         ? { cell: true, mutable: false, opt: true, mayBePending: true }
         : { cell: false, mutable: false }));
     const defs = funcs.map((f) => (f.kind === 'class')
       ? this.#translateClass(f, path, scope, false)
       : this.#translateFunction(f, path, scope, false, null, guardEnv));
 
-    return new FuncsExec(defs, slots, hasClasses, span);
+    return new FuncsExec(defs, slots, useCells, span);
   }
 
   /**
    * Translates a block's `vars`, evaluating each initializer before binding
    * its name in `scope`. Mutable declarations (`let`) start as unboxed local
-   * slots and are registered in their `SlotRef#promotables` list so
-   * `LexicalScope` promotes them to `Cell`s if a nested function or
-   * class captures them during the same translation pass.
+   * slots (unless `forceBoxedLet` is `true`, for top-level REPL entries) and
+   * are registered in their `SlotRef#promotables` list so `LexicalScope`
+   * promotes them to `Cell`s if a nested function or class captures them
+   * during the same translation pass.
    *
    * @param {ReadonlyArray<VarDef>} vars The variable definitions.
    * @param {?string} path The path their spans inherit, or `null` for none.
    * @param {LexicalScope} scope The current lexical scope.
+   * @param {boolean} [forceBoxedLet] Whether to allocate every `let` as a
+   *   boxed `Cell` from the start (`false` by default).
+   * @param {?Array<ExportedReplDef>} [exportedDefs] When non-null, appends
+   *   each variable's export record in order.
    * @returns {Array<VarDefExec>} Their translations.
    */
-  #translateVars(vars, path, scope) {
+  #translateVars(vars, path, scope, forceBoxedLet = false,
+      exportedDefs = null) {
     return vars.map((v) => {
       const defSpan    = Translator.#spanOf(v, path);
       const inner      = defSpan?.path ?? path;
@@ -1778,22 +1857,104 @@ export class Translator {
         : this.#translateGuardRef(v.guard, inner, scope, false);
       const expr       = this.#translateExpression(v.expr, inner, scope);
       const guardedLet = v.mutable && (guard !== null);
+      const boxed      = guardedLet || (forceBoxedLet && v.mutable);
       const slotRef    = scope.declareLocalRef(v.name, {
-        cell:    guardedLet,
+        cell:    boxed,
         mutable: v.mutable,
         isLet:   v.mutable,
         opt:     v.opt,
         guarded: guardedLet
       });
       const exec       = new VarDefExec(
-        slotRef.slot, expr, defSpan, v.opt, v.mutable, guardedLet, guard);
+        slotRef.slot, expr, defSpan, v.opt, v.mutable, boxed, guard);
 
       if (slotRef.promotables !== null) {
         slotRef.promotables.push(exec);
       }
 
+      if (exportedDefs !== null) {
+        /** @type {'const'|'let'|'let?'} */
+        let kind = 'const';
+
+        if (v.mutable) {
+          kind = v.opt ? 'let?' : 'let';
+        }
+
+        exportedDefs.push(Object.freeze({
+          name: v.name,
+          kind,
+          slot: slotRef.slot
+        }));
+      }
+
       return exec;
     });
+  }
+
+  /**
+   * Translates a block belonging to a REPL entry's `TopLevelBlocks` chain:
+   * keeps all top-level slots distinct without calling `leaveBlock()`, boxes
+   * all top-level `let`s and `fn`s in cells, and records each definition in
+   * `exportedDefs`.
+   *
+   * @param {Block} node The block.
+   * @param {?string} path The path its span inherits, or `null` for none.
+   * @param {LexicalScope} scope The root lexical scope.
+   * @param {Set<Block>} topChain All blocks in the entry's `TopLevelBlocks`
+   *   chain.
+   * @param {Array<ExportedReplDef>} exportedDefs Output list of top-level
+   *   definitions to export.
+   * @returns {ExpressionExec} Its translation.
+   */
+  #translateReplBlock(node, path, scope, topChain, exportedDefs) {
+    const span  = Translator.#spanOf(node, path);
+    const inner = span?.path ?? path;
+
+    scope.enterBlock();
+
+    const vars  = this.#translateVars(node.vars, inner, scope, true,
+      exportedDefs);
+    const funcs = this.#translateFuncs(node.funcs, span, inner, scope, null,
+      true);
+
+    if (funcs !== null) {
+      for (let i = 0; i < node.funcs.length; i++) {
+        const f = node.funcs[i];
+
+        exportedDefs.push(Object.freeze({
+          name: /** @type {string} */ (f.name),
+          kind: (f.kind === 'class') ? 'class' : 'function',
+          slot: funcs.slots[i]
+        }));
+      }
+    }
+
+    const rawStmts = node.statements;
+    const lastStmt = rawStmts.at(-1) ?? null;
+    let   stmts;
+
+    if ((lastStmt !== null) && (lastStmt.kind === 'block')
+        && topChain.has(/** @type {Block} */ (lastStmt))) {
+      stmts = this.#blockStatements(rawStmts.slice(0, -1), inner, scope);
+      stmts.push(this.#translateReplBlock(
+        /** @type {Block} */ (lastStmt), inner, scope, topChain, exportedDefs));
+    } else {
+      stmts = this.#blockStatements(rawStmts, inner, scope);
+    }
+
+    let result = null;
+
+    if (node.result !== null) {
+      result = ((node.result.kind === 'block')
+          && topChain.has(/** @type {Block} */ (node.result)))
+        ? this.#translateReplBlock(
+          /** @type {Block} */ (node.result), inner, scope, topChain,
+          exportedDefs)
+        : this.#translateExpression(node.result, inner, scope);
+    }
+
+    return this.#resultChecked(node, new BlockExec(vars, funcs, stmts,
+      result, span, this.#checksOf(rawStmts)), inner);
   }
 
   /**

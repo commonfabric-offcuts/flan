@@ -101,6 +101,13 @@ export class LexicalScope {
   #externalMap = new Map();
 
   /**
+   * @type {?Readonly<Set<string>>} External names bound as mutable `let`s in
+   * a REPL session, so guard references to them are rejected at translation
+   * time (`MutableGuard`), or `null` when none are known.
+   */
+  #externalLetNames;
+
+  /**
    * Constructs an instance.
    *
    * @param {?LexicalScope} [parent] The enclosing closure boundary, or `null`
@@ -109,11 +116,15 @@ export class LexicalScope {
    *   or `null` (the default) for none.
    * @param {boolean} [sharesParentCaptures] Whether this boundary shares its
    *   parent's runtime capture array (`false` by default).
+   * @param {?Readonly<Set<string>>} [externalLetNames] External names that are
+   *   mutable `let` variables (for REPL entries), or `null` (the default).
    */
-  constructor(parent = null, selfName = null, sharesParentCaptures = false) {
+  constructor(parent = null, selfName = null, sharesParentCaptures = false,
+      externalLetNames = null) {
     this.#parent               = parent;
     this.#selfName             = selfName;
     this.#sharesParentCaptures = sharesParentCaptures;
+    this.#externalLetNames     = externalLetNames;
   }
 
   //
@@ -469,11 +480,14 @@ export class LexicalScope {
       this.#externalMap.set(name, slot);
     }
 
+    const isLet = (this.#externalLetNames !== null)
+      && this.#externalLetNames.has(name);
+
     return Object.freeze({
       kind:         'external',
       slot,
       mutable:      true,
-      isLet:        false,
+      isLet,
       opt:          true,
       guarded:      false,
       mayBePending: false,

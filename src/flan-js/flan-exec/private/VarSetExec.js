@@ -5,12 +5,12 @@ import { Cell } from '#p/Cell';
 import { Environment } from '#p/Environment';
 import { Evaluation } from '#p/Evaluation';
 import { GuardCheck } from '#p/GuardCheck';
+import { GuardedCell } from '#p/GuardedCell';
 
 /** @typedef {import('#p/Evaluation').ExpressionExec} ExpressionExec */
 /** @typedef {import('#p/Evaluation').FlanSpan} FlanSpan */
 /** @typedef {import('#p/ExecFrame').ExecFrame} ExecFrame */
 /** @typedef {import('#p/LexicalScope').SlotRef} SlotRef */
-/** @typedef {import('#p/GuardedCell').GuardedCell} GuardedCell */
 
 /**
  * The executable form of a `VarSet`: what evaluating an assignment does,
@@ -240,6 +240,9 @@ export class VarSetExec {
           if (bound === Environment.UNBOUND) {
             throw FlanRuntimeError.unboundVariable(
               VarRef.referenceTextOf(this.#name));
+          } else if (bound instanceof GuardedCell) {
+            this.#assignGuardedCell(bound, frame);
+            break;
           } else if (!(bound instanceof Cell)) {
             throw FlanRuntimeError.notAVariable(
               VarRef.referenceTextOf(this.#name));

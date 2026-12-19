@@ -3,6 +3,7 @@ import { VarRef } from '@this/flan-ast';
 
 import { Cell } from '#p/Cell';
 import { Environment } from '#p/Environment';
+import { GuardedCell } from '#p/GuardedCell';
 import { PendingCells } from '#p/PendingCells';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
@@ -146,6 +147,10 @@ export class VarRefExec {
       throw FlanRuntimeError.withSpan(
         FlanRuntimeError.unboundVariable(VarRef.referenceTextOf(this.#name)),
         this.#span);
+    }
+
+    if (bound instanceof GuardedCell) {
+      return bound.value;
     }
 
     if (bound instanceof Cell) {

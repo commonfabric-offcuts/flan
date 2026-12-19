@@ -2,6 +2,7 @@ import { BaseFabricValue } from '@this/data-model';
 import { FlanArgError } from '@this/error';
 
 import { Cell } from '#p/Cell';
+import { GuardedCell } from '#p/GuardedCell';
 
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 
@@ -23,8 +24,8 @@ import { Cell } from '#p/Cell';
  */
 export class Environment {
   /**
-   * @type {Map<string, ?(BaseFabricValue|Cell)>} The bindings, `null`
-   * for a name bound to `void`.
+   * @type {Map<string, ?(BaseFabricValue|Cell|GuardedCell)>} The bindings,
+   * `null` for a name bound to `void`.
    */
   #bindings;
 
@@ -46,7 +47,7 @@ export class Environment {
    * {@link Environment.fromBindings}, and {@link #with} rather than calling
    * this directly.
    *
-   * @param {Map<string, ?(BaseFabricValue|Cell)>} bindings The
+   * @param {Map<string, ?(BaseFabricValue|Cell|GuardedCell)>} bindings The
    *   bindings, `null` for a name bound to `void`, which this instance takes
    *   ownership of.
    * @param {?IotaFactory} [iotaFactory] The maker of the `iota`s of the vat
@@ -133,7 +134,8 @@ export class Environment {
   lookupElseNull(name) {
     const bound = this.#bindings.get(Environment.#checkName(name)) ?? null;
 
-    if (this.#hasCells && (bound instanceof Cell)) {
+    if (this.#hasCells
+        && ((bound instanceof Cell) || (bound instanceof GuardedCell))) {
       return bound.value;
     }
 
@@ -148,7 +150,7 @@ export class Environment {
    * a root `ExecFrame` from a host environment.
    *
    * @param {string} name The name.
-   * @returns {?(BaseFabricValue|Cell|symbol)} The raw binding, or
+   * @returns {?(BaseFabricValue|Cell|GuardedCell|symbol)} The raw binding, or
    *   {@link Environment.UNBOUND} if the name is not bound.
    */
   rawBindingOf(name) {
@@ -190,6 +192,29 @@ export class Environment {
 
     if (!(cell instanceof Cell)) {
       throw FlanArgError.mustBe('cell', 'Cell');
+    }
+
+    const bindings = new Map(this.#bindings);
+
+    bindings.set(name, cell);
+    return new Environment(bindings, this.#iotaFactory, true);
+  }
+
+  /**
+   * Makes an environment like this one, with the given name bound to the
+   * given guarded cell (replacing any existing binding of that name):
+   * referring to the name produces the cell's value at the time, and
+   * assignments check the cell's guard.
+   *
+   * @param {string} name The name, any string.
+   * @param {GuardedCell} cell The guarded cell.
+   * @returns {Environment} The new environment.
+   */
+  withGuardedCell(name, cell) {
+    Environment.#checkName(name);
+
+    if (!(cell instanceof GuardedCell)) {
+      throw FlanArgError.mustBe('cell', 'GuardedCell');
     }
 
     const bindings = new Map(this.#bindings);
