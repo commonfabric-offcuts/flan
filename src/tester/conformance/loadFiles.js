@@ -25,7 +25,7 @@ function textOf(bytes) {
 /**
  * Reads every file under the given directory (every entry but the
  * directories), in the shape that `CaseFile.parseAll()` takes, which tells
- * the case files, and the files of their case directories, from the others.
+ * the cases' files from the others.
  * Paths in the result are relative to that directory, using `/` as the
  * separator, and sorted. A file which is not valid UTF-8 has `null` as its
  * text, which is how the parser, wherever it runs, reports it as an error. So

@@ -1,7 +1,7 @@
 Conformance
 ===========
 
-This directory holds the conformance suite: case files which any
+This directory holds the conformance suite: cases which any
 implementation of `fvi` must pass, and, for one which has a `flan`, its `flan`
 too. The format of a case file and the harness
 that runs one are specified here, and nowhere else; every tool that reads or
@@ -32,7 +32,7 @@ The top level groups the areas by what their cases are mostly about:
   method calls in general (`flan/method/`), calls (`flan/call/`),
   identity-bearing objects (`flan/identity/`), every value's class and the
   class tree (`flan/classes/`), how `as` and `instanceof` stand beside each
-  other and other operators (`flan/coercion/coercion-cluster.txt`), the
+  other and other operators (`flan/coercion/coercion-cluster/`), the
   streams and their
   printing (`flan/streams/`), terminal palettes, `core.tty`
   (`flan/coreTty/`), the system Flan modules' functions
@@ -69,16 +69,31 @@ The top level groups the areas by what their cases are mostly about:
   `provenance.json`.
 
 The grouping is organizational only: every case states for itself how its
-input is read, and the tooling finds case files by their area directory and
-name wherever they sit.
+input is read, and the tooling finds cases by their area and name wherever they
+sit.
 
 Within a group, the cases are separated into directories named for the general
-area being tested, each <code><i>area</i>/<i>area</i>-<i>what</i>.txt</code>;
-the area is a lowerCamel identifier (an ASCII lowercase letter, and then ASCII
-letters and digits), its directory holds no other area, and the file name
-repeats it. _what_ is one or more ASCII letters, digits, and `-`s. Every such
-file is a case file in the one format below, and every file begins with a header
-comment stating what it demonstrates. _what_ names that too. Five names recur:
+area being tested, and each case is a directory there, its _case directory_,
+named <code><i>area</i>/<i>area</i>-<i>what</i></code>. In it is the _case
+file_, always named `main.txt`, which states what the case's commands are and
+what they must produce. The files which the commands read are given in the case
+file itself, or are in the case directory with it:
+
+```
+flan/vats/                         an area
+flan/vats/vats-driver/             a case
+flan/vats/vats-driver/main.txt     its case file
+flan/vats/vats-driver/driver.flan  a file its commands read
+flan/vats/vats-driver/user.flan    another
+```
+
+The area is a lowerCamel identifier (an ASCII lowercase letter, and then ASCII
+letters and digits), its directory holds no other area, and the name of each of
+its cases repeats it. _what_ is one or more ASCII letters, digits, and `-`s. So
+the name of a case always has a `-` in it, and the name of an area never does.
+
+Every case file is in the one format below, and begins with a header comment
+stating what the case demonstrates. _what_ names that too. Five names recur:
 `round-trips` (canonical text is stable in both output forms), `conversions`
 (non-canonical input and the canonical output it produces), `rejects` (texts
 that are syntax errors: each command reading one expects the error on stderr and
@@ -87,34 +102,19 @@ to write, with the error on stderr and a nonzero exit status), and `methods`
 (methods evaluated against values of the area, successes and runtime errors
 together, one file per value). Where an area tests something else, the name
 states what: `comments-parsing`, `method-calls`, `series-reading`, `tty-fvj1`,
-and so on. The generated areas under `labs/` are the exception: their files are
-numbered in fixture order, and each file's header names the fixture entry it
-came from.
+and so on. The generated areas under `labs/` are the exception: their cases are
+numbered in fixture order, and each case file's header names the fixture entry
+it came from.
 
-The files which a case's commands read are given in the case file itself, or
-are in its _case directory_, which is beside the case file and is named as it
-is, without the `.txt`:
-
-```
-flan/vats/vats-driver.txt           the case file
-flan/vats/vats-driver/              its case directory
-flan/vats/vats-driver/driver.flan   a file of the case, named `driver.flan`
-flan/vats/vats-driver/user.flan     another, named `user.flan`
-```
-
-[The case directory](#the-case-directory), below, states what may be in one. A
-case with no files there has no case directory. The name of a case directory
-always has a `-` in it, and the name of an area never does, so neither can be
-taken for the other.
-
-Every file here is a case file, or a file in a case directory, or one of the
-others kept here on purpose: a `README.md`, in any directory but a case
-directory, and the three files under `labs/` named above. Any other file is an
-error: every run of the suite (the runner and the in-process run, below) fails
-before running a case, with a message naming the file:
+Every file here is in a case directory, or is one of the others kept here on
+purpose: a `README.md`, in any directory but a case directory, and the three
+files under `labs/` named above. Any other file is an error, and so is a case
+directory with no `main.txt`: every run of the suite (the runner and the
+in-process run, below) fails before running a case, with a message naming the
+file:
 
 ```
-fval1/types/array/notes.txt: Not a case file path: expected <area>/<area>-<what>.txt, or <area>/<area>-<what>/<name> for a file of that case, with <area> a lowerCamel directory holding no other area.
+fval1/types/array/notes.txt: Not in a case directory: expected <area>/<area>-<what>/main.txt for a case file, or <area>/<area>-<what>/<name> for another file of the case, with <area> a lowerCamel directory holding no other area.
 ```
 
 Two things are passed over, since a person at work leaves them without meaning
@@ -168,7 +168,8 @@ one, for a file which does not end with a newline. The content is exactly
 those bytes, as UTF-8.
 
 A name is of ASCII letters and digits, `.`, `_`, and `-`, begins with a letter
-or a digit, and may not be `stderr`. No two files of a case may have the same
+or a digit, and may not be `stderr`, nor `main.txt`, which is the case file, in
+whatever case its letters are. No two files of a case may have the same
 name, or names which differ only by case, since some file systems take those for
 the same name.
 
@@ -203,21 +204,19 @@ own syntax. The harness decodes these sections with its own
 parser of FVAL1, so a few trivial `values` cases come early in
 the suite, as a preflight of that parser.
 
-### The case directory
+### The other files in a case directory
 
-Every file in a case's directory is a file of the case: its name is the file's
-name, and its content is the file's bytes, exactly. The commands read it as they
-do a file section, and nothing in the case file has to declare it. So the
-commands of `flan/vats/vats-driver.txt` run `driver.flan`, which is
-`flan/vats/vats-driver/driver.flan`, and that program opens `user.flan`, beside
-it.
+Every file in a case directory, other than the case file itself, is a file of
+the case: its name is the file's name, and its content is the file's bytes,
+exactly. The commands read it as they do a file section, and nothing in the case
+file has to declare it. So the command in `flan/vats/vats-driver/main.txt` runs
+`driver.flan`, which is next to it, and that program opens `user.flan`.
 
-What is in a case directory meets these requirements, and anything which does
-not is an error, as a malformed case file is:
+These files meet the following requirements, and one which does not is an error,
+as a malformed case file is:
 
-* The case file is beside the directory.
 * The directory has no subdirectory, and no `README.md`: there is nothing in it
-  but files of the case.
+  but the case.
 * Each file's name is one that a file section may have, and ends with one of the
   suffixes above. It may not be the name of a file section of the case file too,
   or differ from one only by case.
@@ -234,25 +233,25 @@ not is an error, as a malformed case file is:
   * begins with a byte-order mark.
 
 ```
-fvj1/core/core-reading/one.fvj1: Cannot be in a case directory: it does not end with a newline. It must be a file section of the case file.
+fvj1/core/core-depth/one.fvj1: Cannot be a file of its own: it does not end with a newline. It must be a file section of the case file.
 ```
 
-Unlike a file section, a file in a case directory may have a line which reads as
-a terminator, such as `--`.
+Unlike a file section, a file of its own may have a line which reads as a
+terminator, such as `--`.
 
 #### Where a case's files go
 
 This is a convention of this suite, for whoever writes a case. It is not part of
-the format, and a runner does not check it. A case's files go in its case
-directory, except for:
+the format, and a runner does not check it. The files which a case's commands
+read are files of their own in its case directory, except for:
 
 * a `values` section;
-* a text which may not be in a case directory, by the list above; and
+* a text which may not be a file of its own, by the list above; and
 * the files of the cases in the generated areas, under `labs/`.
 
-A case whose other files are each a single line may keep them all in the case
-file, where a table of short inputs is easier to read beside the commands which
-use them. The choice is made for a case and not for each file, so that the two
+A case in which each of the others is a single line may keep them all in the
+case file, where a table of short inputs is easier to read beside the commands
+which use them. The choice is made for a case and not for each file, so that the two
 texts of a round trip stay together.
 
 ### Commands
@@ -272,8 +271,8 @@ compared bytewise with the command's stdout; `-- no-newline` leaves the last
 line without one, and an empty block (the terminator right after the `$`
 line) expects no output at all. A terminator of <code>-- &lt; <i>name</i></code>
 instead expects exactly the content of the case's file of that name, which is
-either a file section, which must come earlier in the case file, or a file in
-the case directory; that is how a canonical round trip is stated.
+either a file section, which must come earlier in the case file, or another file
+in the case directory; that is how a canonical round trip is stated.
 
 A command line that ends in a backslash continues on the next line, as it
 does in the shell: the lines are handed to the shell exactly as written, and
@@ -320,9 +319,9 @@ the status must be 0. Each of these follows the one before it directly, in that
 order, with no blank line or comment between them. Outside a block, a `stderr:`
 line or an `exit` line anywhere else is an error.
 
-Here is a case file exercising every form. (It has no case directory. If
-`indented.fval` were a file in one, the case file would have no section for it,
-and would otherwise be the same.)
+Here is a case file exercising every form. (If `indented.fval` were a file of
+its own in the case directory, the case file would have no section for it, and
+would otherwise be the same.)
 
 ```
 value.fval:
@@ -380,11 +379,11 @@ which the runner for every implementation
 (`src/tester/conformance/run-cli.js`) implements and a runner in another
 language must implement alike:
 
-* Each case file gets a fresh temporary directory as the working directory,
-  holding the case's files by name, both its file sections and a copy of each
-  file in its case directory, so that `< value.fval` and
-  `--read-from=value.fval` find them. The commands never run in the case
-  directory itself, since some write files. A case file of the area
+* Each case gets a fresh temporary directory as the working directory, holding
+  its files by name, both the file sections and a copy of each other file in the
+  case directory, so that `< value.fval` and `--read-from=value.fval` find them.
+  The case file itself is not copied. The commands never run in the case
+  directory, since some write files. A case of the area
   `flan/systemFlan/` also gets a copy of the system Flan modules there
   (`src/flan-system/`, the same for every implementation), as
   `flan-system/`, so that it can run a module's functions through `flan`.
@@ -443,8 +442,9 @@ that run covers the whole generated suite.
 
 `scripts/dev-conformance` runs every case here against the built `fvi`
 implementations (see `docs/development/building.md`), through the runner
-above; <code>--only=<i>text</i></code> restricts it to files whose path contains
-the text, and `--shell-only` to the command lines that the in-process run skips.
+above; <code>--only=<i>text</i></code> restricts it to the cases whose case
+file's path contains the text (so <code><i>area</i>-<i>what</i>/</code> names one
+case), and `--shell-only` to the command lines that the in-process run skips.
 
 ### Updating expectations
 
@@ -453,8 +453,8 @@ runs every command through that implementation and then rewrites each case
 file in place so that its expectations state what was observed: each command's
 expected output, `stderr:` block (present only when something was written to
 stderr), and `exit` line (present only for a nonzero status) are replaced,
-and nothing else in the file is touched. An update never writes a file in a case
-directory. Two expectations are not rewritten: one taken from one of the case's
+and nothing else in the file is touched. An update writes no file but case files:
+the other files of a case stay as they are. Two expectations are not rewritten: one taken from one of the case's
 files (<code>-- &lt; <i>name</i></code>) stays as the reference when the output
 still matches that file, and is kept as written and reported when it does not,
 since a reference states intent; and one that cannot be written in this format
@@ -496,7 +496,7 @@ describe the decoded value (each a path and what is found there) or, as
 and `value-probes.md` beside the fixture in `labs` define that notation. The
 converter writes:
 
-* One case file per probed entry, <code>fvj1Fixture-<i>N</i>.txt</code>,
+* One case per probed entry, <code>fvj1Fixture-<i>N</i></code>,
   numbered in the fixture's order among those entries, with the entry's text as
   a `value.fvj1` section, then one command per probe, each reading the file as
   FVJ1:
@@ -537,7 +537,7 @@ converter writes:
   * Last, the re-encode step: a command writing the value as FVJ1 and
     expecting the entry's `canonical` text where it has one and its `text`
     otherwise.
-* `fvj1Fixture-rejects.txt`: for each `refused` entry, a
+* The case `fvj1Fixture-rejects`: for each `refused` entry, a
   <code>reject-<i>N</i>.fvj1</code> section holding the text without a trailing
   newline, and a command reading it as one FVJ1 value, expecting the stderr the
   reference implementation writes at generation time and exit 1.
@@ -573,8 +573,8 @@ hash conformance fixture, a copy of which is kept as `labs/hash-fixture.json`,
 by `src/tester/conformance/import-hash-fixture.js`; regenerate rather than
 edit, as for `labs/fvj1Fixture/` (see there for how). The fixture states,
 per entry, an FVJ1 text and its `fid1` hash (the byte stream, the digest, and
-the string form); the converter writes one case file per entry,
-<code>hashFixture-<i>N</i>.txt</code>, numbered in the fixture's order among the
+the string form); the converter writes one case per entry,
+<code>hashFixture-<i>N</i></code>, numbered in the fixture's order among the
 entries written, with the text as a `value.fvj1` section and a command reading
 it as FVJ1 and evaluating `it.hash(@fid1)`, expecting the entry's hash in
 compact form, `#base64[fid1:...]`. The reference implementation's unit tests

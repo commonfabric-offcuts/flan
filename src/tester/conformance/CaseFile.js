@@ -790,7 +790,7 @@ export class CaseFile {
         const fragility = CaseFile.fragilityOf(text);
 
         if (fragility !== null) {
-          throw error(`Cannot be in a case directory: ${fragility}. It must be a file section of the case file.`);
+          throw error(`Cannot be a file of its own: ${fragility}. It must be a file section of the case file.`);
         }
 
         result.set(name, new NamedFile(

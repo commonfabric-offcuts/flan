@@ -1,7 +1,7 @@
 /**
- * Writer of case files in the format `conformance/README.md` specifies, for
- * the tools that generate them (the fixture converters): file sections,
- * commands with their expectations, and comments, rendered as text.
+ * Writer of the text of case files, in the format `conformance/README.md`
+ * specifies, for the tools that generate them (the fixture converters): file
+ * sections, commands with their expectations, and comments, rendered as text.
  * Runtime-neutral.
  */
 export class CaseWriter {

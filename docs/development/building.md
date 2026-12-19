@@ -583,10 +583,10 @@ the network; see "No networking" above. The two caches outside `out` that
 `scripts/dev-install-deps` fills (Playwright's and Cargo's) are shared by
 every checkout on the machine.
 
-The corollary governs `.gitignore`: it holds only `/out/` and `/.worktrees`.
-Needing another entry in `.gitignore` means something is writing into the
-source tree where it should not; fix the writer rather than adding to the
-ignore list.
+The corollary governs `.gitignore`: it holds only `/out/`, `/.worktrees`, and
+`.DS_Store`, which the macOS Finder makes. Needing another entry in `.gitignore`
+means something is writing into the source tree where it should not; fix the
+writer rather than adding to the ignore list.
 
 ## Checking a change
 
@@ -1100,7 +1100,7 @@ Runs the conformance cases in `conformance/` against the built `fvi`
 implementations, by default all three: the JS CLI, the native Rust CLI, and
 the Rust `wasip2` CLI under `wasmtime`. <code>--fvi=<i>path</i></code> runs
 against any other executable instead. <code>--only=<i>text</i></code> restricts
-the run to case files whose path contains the text (an area path such as
+the run to cases whose case file's path contains the text (an area path such as
 `fval1/types/float/` or a group such as `fvj1/` is the usual choice);
 `--shell-only` restricts it to the command lines that the in-process run (see
 below) skips, which only a real shell checks; and
@@ -1604,10 +1604,10 @@ one before it counts once:
   `.flan` file) is read in each format a command of its case reads it in, on
   stdin or by `--read-from`, with its `--read-format`. The suite is this tree's
   `conformance/`, or the one `--corpus-from` names (`none` for none): after a
-  syntax change, the suite of the tree before the change holds what the
-  baseline reads. A case file that
-  does not parse, and a `values` section that this tree's library does not
-  decode, are left out, with a note.
+  syntax change, the suite of the tree before the change holds what the baseline
+  reads. A directory with no cases in it is a usage error. A case that does not
+  parse, and a `values` section that this tree's library does not decode, are
+  left out, with a note.
 * The files under <code>--corpus=<i>dir</i></code>, each read in the format its
   extension names, or all in `--read-format`.
 * Generated items, from each generator `--generate` names (`all` for every

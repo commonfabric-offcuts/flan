@@ -1,6 +1,7 @@
 /**
  * One of a case's files: a named file the commands may read, given by a file
- * section of the case file or by a file in the case directory.
+ * section of the case file or by another file in the case directory. Below, "a
+ * file in the case directory" is one of the latter.
  */
 export class NamedFile {
   /** @type {string} The name. */

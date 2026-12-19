@@ -1,8 +1,7 @@
 /**
- * Writes every file under the conformance directory (the case files, the files
- * in their case directories, and the others kept beside them) into a JS
- * module, so that unit tests can get at them without filesystem access
- * (notably, in the browser bundle).
+ * Writes every file under the conformance directory (the cases' files, and the
+ * others kept there) into a JS module, so that unit tests can get at them
+ * without filesystem access (notably, in the browser bundle).
  * Usage: `node generate-files.js <conformance-dir> <output-file>`. The module
  * exports `CONFORMANCE_FILES`, an array of `{ path, text }` in the shape that
  * `CaseFile.parseAll()` takes, with `null` as the text of one which is not a

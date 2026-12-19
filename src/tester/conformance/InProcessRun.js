@@ -62,12 +62,12 @@ function inputOver(bytes) {
 
 /**
  * Runner of conformance commands in-process, through the library's `Fvi.run()`
- * (and `FlanCmd.run()`, for a `flan` command),
- * as `conformance/README.md` ("The in-process run") describes: a command line
- * `CommandLine` recognizes, with a case's files (its file sections and those
- * in its case directory) as its inputs and no file to write, and `| quote` as
- * a second run. Built over the library (whichever copy the caller has), like
- * `QuotedOutput`, so that this tooling does not import the library itself.
+ * (and `FlanCmd.run()`, for a `flan` command), as `conformance/README.md` ("The
+ * in-process run") describes: a command line `CommandLine` recognizes, with a
+ * case's files (its file sections and the others in its case directory) as its
+ * inputs and no file to write, and `| quote` as a second run. Built over the
+ * library (whichever copy the caller has), like `QuotedOutput`, so that this
+ * tooling does not import the library itself.
  */
 export class InProcessRun {
   //

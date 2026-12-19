@@ -341,7 +341,7 @@ describe('parse(), with a case directory', () => {
     ${'README.md'} | ${'1\n'}     | ${SUFFIXES}
     ${'stderr'}    | ${'1\n'}     | ${SUFFIXES}
     ${'b.fval'}    | ${null}      | ${'Not a regular file of valid UTF-8. Bytes which are not text must be in a `values` section of the case file.'}
-    ${'b.fval'}    | ${'1'}       | ${'Cannot be in a case directory: it does not end with a newline. It must be a file section of the case file.'}
+    ${'b.fval'}    | ${'1'}       | ${'Cannot be a file of its own: it does not end with a newline. It must be a file section of the case file.'}
   `('throws for a file that may not be there: $name: $message', ({ name, content, message }) => {
     expect(() => CaseFile.parse('g/a/a-1/main.txt', '$ one\n--\n', values,
       [file(name, content)])).toThrow(`g/a/a-1/${name}: ${message}`);
