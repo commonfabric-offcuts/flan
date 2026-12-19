@@ -152,17 +152,14 @@ Past a bound, where the size is known before the work is done, the value or text
 is an error of its own, as each entry below states; so are text nested past the
 limit on nesting, a value nested too deep to write, and values nested too deep
 to compare. Each such error ends the run: no `try` catches it (see [errors past
-the limits](./flan/errors.md#errors-which-end-the-run)). Otherwise the engine's
-own error may surface, as the engine reports it, and how it looks is not part of
-what is promised: past the other bounds on nesting depth, or where the engine
-reaches a bound of its own first (as the entries below say), `fvi` ends with the
-engine's error as a stack trace on stderr, and status `1`, except that a stack
-overflow in evaluating the program is reported as the engine's failure, `The
-engine failed: the stack overflowed.` (see
-[`EngineFailure`](./flan/errors.md#enginefailure)), with status `1` too; and
-when the heap is exhausted, it ends with status `134`. Either way, output already written for
-earlier values stays written, as for any
-[error](./fvi/README.md#errors-and-exit-status).
+the limits](./flan/errors.md#errors-which-end-the-run)). Otherwise an
+implementation-specific error may surface, and how it looks is not part of what
+is promised: past the other bounds on nesting depth (but for the stack overflows
+which have a message of their own: see [nesting depth](#nesting-depth)), or
+where the engine reaches a bound of its own first (as the entries below say).
+The exit status is that of any other error at the same point, or `134` when the
+heap is exhausted. Either way, output already written for earlier values stays
+written, as for any [error](./fvi/README.md#errors-and-exit-status).
 
 ### Stated guarantees
 
@@ -229,8 +226,8 @@ about 1,140 calls deep, by the shape of the function's body.
   a method call's or a call's arguments, a bracket form's key, a block, an
   `if`, an operator's operands), is not counted that way: it recurses, and is
   guaranteed to **256 levels**, the limit on Flan source nesting. Deeper may
-  work or may not; past what the engine's call stack holds, the run ends with
-  the engine's own error, as below. So a value nested deeper than 256 levels
+  work or may not; past what the engine's call stack holds, the run ends as
+  "Everything else", below, states. So a value nested deeper than 256 levels
   through pickles is read from input or built, not written as one literal.
 * **Comparing values.** Equality (the comparisons `:==:` and `:!=:`, the
   method `op :==:`, and the library's `equals()`, which are one
@@ -264,12 +261,11 @@ about 1,140 calls deep, by the shape of the function's body.
   recursive, so the depth they handle is bounded by the engine's call stack
   (for calls of Flan functions, see [recursion depth](#recursion-depth));
   so is a writer called with less of the stack free than it needs. Past the
-  bound, the run ends with the engine's failure: in evaluating the program,
+  bound, the run ends with an error: in evaluating the program, or in writing
+  its value (a result of `fvi`, or what `flan --eval` prints),
   `The engine failed: the stack overflowed.` (see
-  [`EngineFailure`](./flan/errors.md#enginefailure)); elsewhere, the engine's
-  own error, as the engine reports it: V8's is usually `RangeError: Maximum
-  call stack size exceeded`, and sometimes a `SyntaxError` about a regular
-  expression. With
+  [`EngineFailure`](./flan/errors.md#enginefailure)); and elsewhere, as in
+  parsing the program, an implementation-specific error. With
   `--incremental-writes=on`, a value whose writing ends that way has had its
   text before that point written, and a newline after it.
 

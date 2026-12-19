@@ -245,6 +245,18 @@ describe('run()', () => {
     expect(result.stderr).toBe('The engine failed: the stack overflowed.\n');
   });
 
+  test('reports a value too deep to print with `--eval` as a failure of the engine, with status 1', () => {
+    const result = run(['--eval',
+      'stdout.printStr("x\\n"); let a = []; let i = 0; '
+      + 'while (i < 200000) { a = [a]; i += 1 }; => a']);
+
+    expect(result).toEqual({
+      status: 1,
+      stdout: 'x\n',
+      stderr: 'The engine failed: the stack overflowed.\n'
+    });
+  });
+
   test.each([
     [['--eval', 'stdout.printStr("a\\n"); intrinsics.exit.break(3); stdout.printStr("b")'], 3, 'a\n'],
     [['--eval', 'intrinsics.exit.break()'], 0, ''],

@@ -14,9 +14,6 @@ import { FabricFileSystem, FabricVats } from '@this/std-core';
 import { PrintFormat, TextPrintSink, ValuePrinter } from '@this/std-print';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
-/**
- * @typedef {import('@this/flan-exec').PreparedExpression} PreparedExpression
- */
 /** @typedef {import('@this/std-print').PrintTextStyle} PrintTextStyle */
 /** @typedef {import('@this/flan-ast').Program} Program */
 
@@ -179,30 +176,6 @@ failed as it ran; 2 for a usage error.`;
   static #fail(io, message) {
     io.write(2, `${message}\n`);
     throw new Exit(1);
-  }
-
-  /**
-   * Evaluates the program. A failure of the engine (an error which is no
-   * `FlanError` and no `exit`, such as a stack overflow's `RangeError`) is
-   * thrown as the runtime error it is in the language, the problem
-   * `EngineFailure`, as a vat's controller sees it.
-   *
-   * @param {PreparedExpression} prepared The program, prepared.
-   * @param {Vat} vat The vat it runs in, whose grant the program takes
-   *   through the names it uses free.
-   * @param {Program} program The program, unprepared.
-   * @returns {?BaseFabricValue} Its value, or `null` for none.
-   */
-  static #evaluate(prepared, vat, program) {
-    try {
-      return prepared.evaluateElseNull(vat.environmentFor(program));
-    } catch (e) {
-      if ((e instanceof FlanError) || (vat.exitStatusOf(e) !== null)) {
-        throw e;
-      }
-
-      throw FlanRuntimeError.engineFailure(e);
-    }
   }
 
   /**
@@ -483,7 +456,7 @@ failed as it ran; 2 for a usage error.`;
     const vats       = vat.capabilityElseNull('vats');
 
     try {
-      const value = FlanRunner.#evaluate(prepared, vat, program);
+      const value = prepared.evaluateElseNull(vat.environmentFor(program));
 
       if (evaluate && (value !== null)) {
         stdout.printValue(value, FlanRunner.#RESULT_FORMAT);
@@ -493,11 +466,18 @@ failed as it ran; 2 for a usage error.`;
 
       if (status !== null) {
         return status;
-      } else if (e instanceof FlanError) {
-        return FlanRunner.#fail(io,
-          SpanLocations.messageOf(e, sourceText, sourcePath));
       }
-      throw e;
+
+      // An error which is no `FlanError`, such as a stack overflow's
+      // `RangeError`, is a failure of the engine, in evaluating the program or
+      // in printing its value. We report it as the runtime error it is in the
+      // language, the problem `EngineFailure`, as a vat's controller sees it.
+      const error = (e instanceof FlanError)
+        ? e
+        : FlanRuntimeError.engineFailure(e);
+
+      return FlanRunner.#fail(io,
+        SpanLocations.messageOf(error, sourceText, sourcePath));
     } finally {
       vat.finish();
 

@@ -7,7 +7,7 @@ message would otherwise be unbounded:
 
 * **Deep values in the `debug` form.** Writing the `debug` form has no
   depth limit and is recursive, so a value nested past about 3,600 levels
-  ends the run with the engine's own stack error (see
+  ends the run with a stack overflow (see
   [nesting depth](../limits.md#nesting-depth)) instead of a value cut
   short.
 * **Long strings, `blob`s, and arrays in the `debug` form,** if the same

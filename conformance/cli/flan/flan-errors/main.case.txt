@@ -55,6 +55,21 @@ The engine failed: the stack overflowed.
 --
 exit 1
 
+#
+# Printing the value of `--eval` can run out of stack too: the text of an object
+# which holds itself, written with its state, has no end. What the program
+# printed before it stays written.
+#
+
+$ flan --eval 'stdout.printStr("before\n"); '\
+'class Loop { unused const self = this }; => new Loop()'
+before
+--
+stderr:
+The engine failed: the stack overflowed.
+--
+exit 1
+
 $ flan --eval -
 --
 stderr:
