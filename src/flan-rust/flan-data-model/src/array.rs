@@ -1,25 +1,21 @@
 //! Immutable Flan `array` values, supporting holes (`None`).
-//!
-//! Storage is encapsulated behind [`FabricArray`] so a sparse representation
-//! for very long hole runs can replace the flat `Vec<Option<Value>>` without
-//! changing callers.
 
 use std::sync::Arc;
 
-use crate::value::Value;
+use crate::value::{Value, drop_array_slice};
 
 /// An immutable Flan `array`: an ordered sequence of slots, each either a
 /// present [`Value`] or a hole (`None`).
 #[derive(Clone, Debug)]
 pub struct FabricArray {
-    elements: Arc<[Option<Value>]>,
+    elements: Option<Arc<Box<[Option<Value>]>>>,
 }
 
 impl FabricArray {
     /// Creates an empty array.
     pub fn empty() -> Self {
         Self {
-            elements: Arc::from([]),
+            elements: Some(Arc::new(Box::from([]))),
         }
     }
 
@@ -29,7 +25,7 @@ impl FabricArray {
             return Self::empty();
         }
         Self {
-            elements: Arc::from(slots),
+            elements: Some(Arc::new(slots.into_boxed_slice())),
         }
     }
 
@@ -40,72 +36,71 @@ impl FabricArray {
         }
         let slots: Vec<Option<Value>> = values.into_iter().map(Some).collect();
         Self {
-            elements: Arc::from(slots),
+            elements: Some(Arc::new(slots.into_boxed_slice())),
         }
     }
 
     /// Returns the array's length, holes included.
     pub fn len(&self) -> usize {
-        self.elements.len()
+        self.as_slots().len()
     }
 
     /// Returns `true` if the array has length 0.
     pub fn is_empty(&self) -> bool {
-        self.elements.is_empty()
-    }
-
-    /// Returns the number of present (non-hole) elements (`.size` in Flan).
-    pub fn present_count(&self) -> usize {
-        self.elements.iter().filter(|slot| slot.is_some()).count()
-    }
-
-    /// Returns `true` if the array contains at least one hole.
-    pub fn has_holes(&self) -> bool {
-        self.elements.iter().any(Option::is_none)
+        self.as_slots().is_empty()
     }
 
     /// Returns the element at `index`, or `None` if `index` is out of bounds
     /// or holds a hole.
     pub fn get(&self, index: usize) -> Option<&Value> {
-        self.elements.get(index).and_then(Option::as_ref)
-    }
-
-    /// Returns `true` if `index` is within bounds and holds a hole.
-    pub fn is_hole(&self, index: usize) -> bool {
-        matches!(self.elements.get(index), Some(None))
+        self.as_slots().get(index).and_then(Option::as_ref)
     }
 
     /// Iterates over all slots (`Some(&Value)` or `None` for a hole).
     pub fn iter(&self) -> impl Iterator<Item = Option<&Value>> {
-        self.elements.iter().map(Option::as_ref)
+        self.as_slots().iter().map(Option::as_ref)
     }
 
     /// Returns the underlying slice of slots.
     pub fn as_slots(&self) -> &[Option<Value>] {
-        &self.elements
+        self.elements.as_deref().map_or(&[], |boxed| boxed)
     }
 
-    /// Consumes the array and extracts its owned child values if this is the
-    /// sole reference (used by `Value`'s iterative `Drop`).
-    pub(crate) fn into_unique_values(self) -> Vec<Value> {
-        // `Arc<[T]>` has no `into_inner` into a `Vec`, so we only drain when
-        // uniquely owned via `Arc::get_mut`.
-        let mut arc = self.elements;
-        let Some(slice) = Arc::get_mut(&mut arc) else {
-            return Vec::new();
-        };
-        let mut out = Vec::new();
-        for slot in slice.iter_mut() {
-            if let Some(val) = slot.take() {
-                out.push(val);
-            }
+    /// Returns `true` if `self` and `other` share the same underlying storage.
+    pub(crate) fn ptr_eq(&self, other: &Self) -> bool {
+        match (&self.elements, &other.elements) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            _ => false,
         }
-        out
+    }
+
+    /// Returns `true` if this handle is the sole owner of its backing storage.
+    pub(crate) fn is_unique(&self) -> bool {
+        self.elements
+            .as_ref()
+            .is_some_and(|arc| Arc::strong_count(arc) == 1 && Arc::weak_count(arc) == 0)
+    }
+
+    /// Moves out the owned slice if this is the sole handle, leaving `self`
+    /// empty so its `Drop` is a no-op.
+    pub(crate) fn into_unique_inner(mut self) -> Option<Box<[Option<Value>]>> {
+        let arc = self.elements.take()?;
+        Arc::into_inner(arc)
     }
 }
 
 impl Default for FabricArray {
     fn default() -> Self {
         Self::empty()
+    }
+}
+
+impl Drop for FabricArray {
+    fn drop(&mut self) {
+        if let Some(arc) = self.elements.take()
+            && let Some(boxed) = Arc::into_inner(arc)
+        {
+            drop_array_slice(boxed);
+        }
     }
 }

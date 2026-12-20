@@ -128,48 +128,73 @@ impl Problem {
     }
 }
 
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct RuntimeErrorInner {
+    problem: Problem,
+    span: Option<Span>,
+}
+
 /// A runtime error carrying a structured [`Problem`] and an optional source
 /// [`Span`].
+///
+/// The payload is boxed so `Result<T, RuntimeError>` stays pointer-sized on
+/// the stack.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RuntimeError {
-    /// The underlying catalog problem.
-    pub problem: Problem,
-    /// Optional source span where the error arose.
-    pub span: Option<Span>,
+    inner: Box<RuntimeErrorInner>,
 }
 
 impl RuntimeError {
     /// Creates a runtime error from `problem` with no span.
-    pub const fn new(problem: Problem) -> Self {
+    pub fn new(problem: Problem) -> Self {
         Self {
-            problem,
-            span: None,
+            inner: Box::new(RuntimeErrorInner {
+                problem,
+                span: None,
+            }),
         }
+    }
+
+    /// Creates a `SymbolTooLong` error for [`MAX_SYMBOL_LENGTH`].
+    pub fn symbol_too_long() -> Self {
+        Self::new(Problem::SymbolTooLong {
+            max: MAX_SYMBOL_LENGTH,
+        })
     }
 
     /// Attaches `span` if this error does not already carry one.
     pub fn with_span(mut self, span: Span) -> Self {
-        if self.span.is_none() {
-            self.span = Some(span);
+        if self.inner.span.is_none() {
+            self.inner.span = Some(span);
         }
         self
     }
 
+    /// Returns the underlying [`Problem`].
+    pub fn problem(&self) -> &Problem {
+        &self.inner.problem
+    }
+
+    /// Returns the optional source [`Span`].
+    pub fn span(&self) -> Option<&Span> {
+        self.inner.span.as_ref()
+    }
+
     /// Returns whether this error ends the run.
-    pub const fn ends_run(&self) -> bool {
-        self.problem.ends_run()
+    pub fn ends_run(&self) -> bool {
+        self.inner.problem.ends_run()
     }
 
     /// Returns the error's message without any location prefix.
     pub fn message(&self) -> String {
-        self.problem.message()
+        self.inner.problem.message()
     }
 
     /// Formats the error with its span resolved against `text` (or
     /// `<path>@<start>+<length>` when `text` is `None`).
     pub fn format_with_source(&self, text: Option<&str>, default_path: Option<&str>) -> String {
-        let msg = self.problem.message();
-        match &self.span {
+        let msg = self.inner.problem.message();
+        match &self.inner.span {
             Some(span) => match format_span_location(text, default_path, span) {
                 Some(loc) if !loc.is_empty() => format!("{loc}: {msg}"),
                 _ => msg,
@@ -206,7 +231,7 @@ mod tests {
             classes.message(),
             "Cannot compare a value of class `Int` with one of class `Float`."
         );
-        assert!(matches!(classes.to_pickle(), Value::Pickle { .. }));
+        assert!(matches!(classes.to_pickle(), Value::Pickle(_)));
 
         let units = Problem::ComparedUnitsDiffer {
             first: Wtf8String::from("m"),

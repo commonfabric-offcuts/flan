@@ -7,5 +7,4 @@ publish.workspace = true
 
 [dependencies]
 flan-data-model.workspace = true
-flan-text-width.workspace = true
 flan-util.workspace = true
