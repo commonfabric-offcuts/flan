@@ -386,12 +386,16 @@ export class NodeIo {
   /**
    * Gives the error to report for a file which could not be opened: the
    * tools' message with the host's error code (such as `ENOENT`), if it gave
-   * one, and without it otherwise.
+   * one, and without it otherwise. A failure of the engine is given as it is.
    *
    * @param {*} error The error opening threw.
-   * @returns {FlanRuntimeError} The error to report.
+   * @returns {*} The error to throw.
    */
   static #openFailureOf(error) {
+    if (FlanRuntimeError.isEngineError(error)) {
+      return error;
+    }
+
     const code = error?.code;
 
     return FlanRuntimeError.cannotOpenFile(

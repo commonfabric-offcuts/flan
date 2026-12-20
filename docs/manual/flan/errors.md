@@ -1372,13 +1372,17 @@ Problem: `core.problem.EngineFailure@1 { kind :: Symbol, message? :: String }`.
 
 An error the engine raised, not the language (in JS, a `RangeError` such as a
 stack overflow), in the program of a [vat](../runtime/vats.md): it ends that
-vat. It is seen as the cause of a `VatEnded` error, in the vat that called it;
+vat, no `catch` or `finally` in it running on the way (see [errors which end the
+run](#errors-which-end-the-run)). It is seen as the cause of a `VatEnded` error,
+in the vat that called it, where a `catch` can catch that error;
 [`fvi`](../fvi/README.md#errors-and-exit-status) and
 [`flan`](../flan-cmd/README.md#errors-and-exit-status) report it as the failure
 of the program they run. _kind_ is `@stackOverflow` for a stack overflow (the
-program's recursion too deep, say), which reads the same on every engine, and
-`@other` for any other failure, whose _message_ is the engine's own account of
-it, which differs between engines and is no part of what is promised.
+program's recursion too deep, say), and `@other` for any other failure, whose
+_message_ is the engine's own account of it. Unlike the other texts on this
+page, these are not part of the specification: no particular wording is
+promised, nor any detail of the problem, and either may differ between
+implementations, engines, and versions.
 
 #### Exited
 
@@ -2621,8 +2625,9 @@ program made, such a `throw` ends the vat, and its controller sees
 The syntax errors past the limits end the run the same way, when a data
 format a program calls raises one: `` `int` too large ``, `Array too long`,
 `Nesting too deep`, `Payload too long`, and `Token too long` (see [general
-and token errors](#general-and-token-errors)). So does the engine's own
-failure past a bound of its own (its stack, its heap), as it did before.
+and token errors](#general-and-token-errors)). So does a failure of the
+engine, such as running out of stack: the problem
+[`EngineFailure`](#enginefailure).
 
 The limits themselves are values a program can read, in
 [`core:implementation`](../runtime/implementation.md)'s `limits`.

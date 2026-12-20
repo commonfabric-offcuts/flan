@@ -198,6 +198,18 @@ describe('FabricFileSystem', () => {
       .toThrow(new FlanRuntimeError('Cannot open file: EISDIR.'));
   });
 
+  test('a failure of the engine in opening goes as it is', () => {
+    const thrown = new RangeError('Maximum call stack size exceeded');
+    const fs     = new FabricFileSystem(
+      new FabricIota(-14n, 'fileSystem'), new IotaFactory(), {
+        openSource: () => { throw thrown; },
+        openOutput: () => { throw thrown; }
+      });
+
+    expect(() => fs._model_openRead(new FabricString('x'))).toThrow(thrown);
+    expect(() => fs._model_openWrite(new FabricString('x'))).toThrow(thrown);
+  });
+
   test('an opener\'s failure without a code is `Cannot open file.`; its `FlanError` goes as it is', () => {
     const iota    = new FabricIota(-14n, 'fileSystem');
     const plain   = new FabricFileSystem(iota, new IotaFactory(), {

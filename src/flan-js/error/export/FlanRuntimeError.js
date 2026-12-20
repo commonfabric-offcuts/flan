@@ -596,9 +596,10 @@ export class FlanRuntimeError extends FlanError {
    * value: an error which is no `FlanError`, such as a stack overflow's
    * `RangeError`, or an internal error. It ends the vat whose program it
    * arose in, and a host which runs a program reports it as this. A stack
-   * overflow is the kind `stackOverflow`, which says no more, so that it
-   * reads the same on every engine; any other failure is the kind `other`,
-   * with the engine's own text.
+   * overflow is the kind `stackOverflow`, with no text of the engine's; any
+   * other failure is the kind `other`, with the engine's own text. Neither
+   * the wording nor the details are promised (see `EngineFailure` in the
+   * manual's errors page).
    *
    * @param {*} error The engine's error.
    * @returns {FlanRuntimeError} The error.
@@ -608,6 +609,24 @@ export class FlanRuntimeError extends FlanError {
       ? FlanRuntimeError.ofProblem('EngineFailure', { kind: 'stackOverflow' })
       : FlanRuntimeError.ofProblem('EngineFailure',
         { kind: 'other', message: String(error) });
+  }
+
+  /**
+   * Indicates whether an error which an operation of the host's threw is the
+   * engine's own, for running out of something such as its stack, and not the
+   * host's report that the operation failed: a `RangeError`, or
+   * SpiderMonkey's `InternalError`, without the `code` an error of a host's
+   * has. One which is goes on as it is, rather than becoming an error which a
+   * program can catch.
+   *
+   * @param {*} error What was thrown.
+   * @returns {boolean} `true` if it is the engine's own.
+   */
+  static isEngineError(error) {
+    const { code, name } = error ?? {};
+
+    return ((name === 'RangeError') || (name === 'InternalError'))
+      && (typeof code !== 'string');
   }
 
   /**

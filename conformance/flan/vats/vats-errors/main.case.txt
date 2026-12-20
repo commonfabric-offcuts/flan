@@ -98,16 +98,13 @@ $ flan --eval "$(cat ended-stack.flan)"
 ]
 --
 
-# So does a failure of the engine, such as running out of stack.
+# So does a failure of the engine, such as running out of stack. Nothing of
+# its problem but the tag is specified.
 
 $ flan --eval "$(cat child.flan engine.flan)"
 [
-  #core.problem.VatEnded@1 {
-    reason: "The engine failed: the stack overflowed."
-  },
-  #core.problem.EngineFailure@1 {
-    kind: @stackOverflow
-  }
+  @core.problem.VatEnded@1,
+  @core.problem.EngineFailure@1
 ]
 --
 

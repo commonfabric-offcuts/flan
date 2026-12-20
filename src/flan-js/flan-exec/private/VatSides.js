@@ -1,5 +1,5 @@
 import { FabricIota } from '@this/data-model';
-import { FlanError, FlanRuntimeError } from '@this/error';
+import { FlanRuntimeError } from '@this/error';
 import { FabricDebugger, FabricDebuggerFormat } from '@this/std-builtins';
 import {
   FabricBreaker, FabricError, FabricFileSystem, FabricForwarder,
@@ -359,9 +359,8 @@ export class VatSides {
 
     if (handle !== null) {
       return handle.errorForCaller(e, callerSide.iotaFactory);
-    } else if (ErrorValues.endsRun(e) || !(e instanceof FlanError)) {
-      // An error which ends the run of a vat a host made itself, or a
-      // failure of the engine, goes on as it is, to its host.
+    } else if (ErrorValues.endsVat(e)) {
+      // What ends a vat a host made itself goes on as it is, to its host.
       return e;
     }
 

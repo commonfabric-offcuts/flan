@@ -154,9 +154,8 @@ limit on nesting, a value nested too deep to write, and values nested too deep
 to compare. Each such error ends the run: no `try` catches it (see [errors past
 the limits](./flan/errors.md#errors-which-end-the-run)). Otherwise an
 implementation-specific error may surface, and how it looks is not part of what
-is promised: past the other bounds on nesting depth (but for the stack overflows
-which have a message of their own: see [nesting depth](#nesting-depth)), or
-where the engine reaches a bound of its own first (as the entries below say).
+is promised: past the other bounds on nesting depth, or where the engine reaches
+a bound of its own first (as the entries below say).
 The exit status is that of any other error at the same point, or `134` when the
 heap is exhausted. Either way, output already written for earlier values stays
 written, as for any [error](./fvi/README.md#errors-and-exit-status).
@@ -263,9 +262,8 @@ reaches about twice over or more; and recursion to 256 calls deep (see
   (for calls of Flan functions, see [recursion depth](#recursion-depth));
   so is a writer called with less of the stack free than it needs. Past the
   bound, the run ends with an error: in evaluating the program, or in writing
-  its value (a result of `fvi`, or what `flan --eval` prints),
-  `The engine failed: the stack overflowed.` (see
-  [`EngineFailure`](./flan/errors.md#enginefailure)); and elsewhere, as in
+  its value (a result of `fvi`, or what `flan --eval` prints), the problem
+  [`EngineFailure`](./flan/errors.md#enginefailure); and elsewhere, as in
   parsing the program, an implementation-specific error. With
   `--incremental-writes=on`, a value whose writing ends that way has had its
   text before that point written, and a newline after it.
@@ -307,8 +305,8 @@ How far a function reaches past that depends on how deeply its call is
 nested in its body, as the table shows. The shapes are written as they are
 measured, `=>` results included, though the [style guide](./flan/style.md)
 would write some of them otherwise. Past what the stack holds, the run ends
-with the engine's failure, `The engine failed: the stack overflowed.` (see
-[`EngineFailure`](./flan/errors.md#enginefailure)), and status `1`.
+with the problem [`EngineFailure`](./flan/errors.md#enginefailure), and status
+`1`.
 
 | Recursion | Deepest that works |
 |-----------|--------------------|

@@ -6,7 +6,7 @@ import {
   FlanArgError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
 } from '@this/error';
 import { Call } from '@this/flan-ast';
-import { FabricError } from '@this/std-core';
+import { FabricBreaker, FabricError } from '@this/std-core';
 
 import { Frames } from '#p/Frames';
 
@@ -150,6 +150,28 @@ export class ErrorValues {
     } else {
       return false;
     }
+  }
+
+  /**
+   * Indicates whether something thrown ends the vat it was thrown in, with no
+   * more of the vat's program run: an error which ends the run (see {@link
+   * #endsRun}), a failure of the engine, or any other error of which no
+   * `Error` is made (an internal error, say). A breaker's escape is none of
+   * these, a vat's `exit` included: it ends what it ends once each `finally`
+   * on its way has run.
+   *
+   * @param {*} thrown What was thrown.
+   * @returns {boolean} `true` if it ends the vat.
+   */
+  static endsVat(thrown) {
+    if (thrown instanceof FlanRuntimeError) {
+      return ErrorValues.endsRun(thrown)
+        || ((thrown.value === null) && (thrown.problem === null));
+    } else if (thrown instanceof FlanSyntaxError) {
+      return thrown.endsRun;
+    }
+
+    return FabricBreaker.escapeBreakerElseNull(thrown) === null;
   }
 
   /**

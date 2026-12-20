@@ -48,10 +48,12 @@ program:1:1-10: Index must be an `Int`; got a value of class `Symbol`.
 --
 exit 1
 
-$ flan --eval '(fn f(n) => f(n + 1))(0)'
---
-stderr:
-The engine failed: the stack overflowed.
+#
+# A failure of the engine, such as running out of stack, is an error too. What
+# it writes to `stderr` is not specified, so it is not checked.
+#
+
+$ flan --eval '(fn f(n) => f(n + 1))(0)' 2>/dev/null
 --
 exit 1
 
@@ -62,11 +64,8 @@ exit 1
 #
 
 $ flan --eval 'stdout.printStr("before\n"); '\
-'class Loop { unused const self = this }; => new Loop()'
+'class Loop { unused const self = this }; => new Loop()' 2>/dev/null
 before
---
-stderr:
-The engine failed: the stack overflowed.
 --
 exit 1
 

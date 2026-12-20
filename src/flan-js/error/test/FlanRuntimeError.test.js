@@ -175,6 +175,18 @@ describe('the engine\'s failure', () => {
     return result;
   };
 
+  test.each([
+    ['a stack overflow', overflow, true],
+    ['`too much recursion`',
+      () => engineError('InternalError', 'too much recursion'), true],
+    ['a `RangeError` with a host\'s code',
+      () => Object.assign(new RangeError('x'), { code: 'ERR_X' }), false],
+    ['a host\'s error', () => new Error('x'), false],
+    ['`null`', () => null, false]
+  ])('`isEngineError()` of %s is right', (label_unused, make, expected) => {
+    expect(FlanRuntimeError.isEngineError(make())).toBe(expected);
+  });
+
   test('is the kind `stackOverflow` for a stack overflow, with no text of the engine\'s', () => {
     const error = FlanRuntimeError.engineFailure(overflow());
 

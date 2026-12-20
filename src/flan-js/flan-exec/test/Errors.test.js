@@ -1,9 +1,10 @@
 import {
-  FabricInt, FabricPickle, FabricRecord, FabricString, FabricSymbol,
-  IotaFactory
+  FabricFunction, FabricInt, FabricPickle, FabricRecord, FabricString,
+  FabricSymbol, IotaFactory
 } from '@this/data-model';
 import {
-  FlanArgError, FlanAstError, FlanRuntimeError, FlanSyntaxError
+  FlanArgError, FlanAstError, FlanInternalError, FlanRuntimeError,
+  FlanSyntaxError
 } from '@this/error';
 import {
   Arg, Block, FlanAst, FreeVariables, IgnoredResults, Literal, Throw, Try
@@ -11,7 +12,7 @@ import {
 import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { FabricDataFormats } from '@this/std-builtins';
-import { FabricError } from '@this/std-core';
+import { FabricBreaker, FabricError } from '@this/std-core';
 
 import { Environment } from '#p/Environment';
 import { ErrorValues } from '#p/ErrorValues';
@@ -368,6 +369,70 @@ describe('evaluation', () => {
     expect(() => runOut('=> try { => [1][@x] } finally { stdout.printStr("fin") }'))
       .toThrow();
     expect(printed).toEqual(['fin']);
+  });
+
+  describe('a failure of the engine', () => {
+    const overflow = 'fn overflow(n) => overflow(n + 1)\n';
+
+    test.each([
+      ['a `return`',
+        'fn f() { try { overflow(0) } finally { ran = true; return 1 } }\nf()'],
+      ['a `break`',
+        'while (true) { try { overflow(0) } finally { ran = true; break } }'],
+      ['a named block\'s `break`',
+        'block k { try { overflow(0) } finally { ran = true; break k } }'],
+      ['a `throw`',
+        'try { try { overflow(0) } finally { ran = true; throw #a@1(1) } } '
+        + 'catch { ran = true }'],
+      ['a `catch` beside it',
+        'try { overflow(0) } catch { ran = true } finally { ran = true }'],
+      ['a `try` around its own',
+        'try { try { overflow(0) } finally { ran = true } } '
+        + 'catch { ran = true } finally { ran = true }'],
+      ['a built-in method\'s callback',
+        'fn g() { try { overflow(0) } finally { ran = true; return 1 } }\n'
+        + 'try { [1].forEach(fn (-, -) { g() }) } finally { ran = true }'],
+      ['a constructor',
+        'class C { constructor() { try { overflow(0) } finally '
+        + '{ ran = true } } }\n'
+        + 'try { new C() } catch { ran = true }']
+    ])('passes by a `finally` with %s', (label_unused, text) => {
+      const log     = [];
+      const note    = new FabricFunction(new IotaFactory().makeIota('note'), 0,
+        () => {
+          log.push('ran');
+          return null;
+        });
+      const program = FlanParser.parseEvalProgram(
+        `${overflow}${text.replaceAll('ran = true', 'note()')}\nnote()`, 'program');
+
+      expect(() => coreVat.prepareProgram(program).evaluateElseNull(
+        envOf(coreVat).with('note', note))).toThrow(RangeError);
+      expect(log).toEqual([]);
+    });
+  });
+
+  test.each([
+    ['a limit error', () => FlanRuntimeError.intTooLarge(524288), true],
+    ['an engine\'s error', () => new RangeError('nope'), true],
+    ['an internal error',
+      () => FlanInternalError.systemFlan('m', 'It failed.'), true],
+    ['a catchable error', () => FlanRuntimeError.divisionByZero(), false]
+  ])('`endsVat()` of %s is right', (label_unused, make, expected) => {
+    expect(ErrorValues.endsVat(make())).toBe(expected);
+  });
+
+  test('`endsVat()` of a breaker\'s escape is `false`, an exit\'s included', () => {
+    const iotas = new IotaFactory();
+
+    for (const breaker of [
+      new FabricBreaker(iotas.makeIota(), 'k'),
+      FabricBreaker.makeExit(iotas.makeIota())
+    ]) {
+      const escape = thrown(() => breaker._model_break());
+
+      expect(ErrorValues.endsVat(escape)).toBe(false);
+    }
   });
 
   test('breakers pass through, and `finally` runs on each way out', () => {

@@ -319,7 +319,7 @@ export class FlanRepl {
       return this.#result(null);
     }
 
-    if (ReplSession.endsVat(error) || !(error instanceof FlanError)) {
+    if (ReplSession.endsVat(error)) {
       const line = (error instanceof FlanError)
         ? this.#formatError(error, path)
         : FlanRuntimeError.engineFailure(error).message;

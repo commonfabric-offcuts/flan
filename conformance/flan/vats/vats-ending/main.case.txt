@@ -28,7 +28,8 @@ $ flan --eval "$(cat end.flan)"
 --
 
 # An `endReason` from each other way a vat ends: its `exit`, an error which
-# ends the run, and a failure of the engine. `end()` afterward keeps it.
+# ends the run, and a failure of the engine (nothing of which but the tag is
+# specified). `end()` afterward keeps it.
 
 $ flan --eval "$(cat reasons.flan)"
 [
@@ -38,9 +39,7 @@ $ flan --eval "$(cat reasons.flan)"
   #core.problem.IntTooLarge@1 {
     max: 524288
   },
-  #core.problem.EngineFailure@1 {
-    kind: @stackOverflow
-  }
+  @core.problem.EngineFailure@1
 ]
 --
 

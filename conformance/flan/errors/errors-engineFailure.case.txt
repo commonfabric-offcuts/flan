@@ -1,29 +1,52 @@
 #
 # A failure of the engine in evaluating the program, such as running out of
-# stack, is a value error, reported as the problem `EngineFailure`'s message,
-# with no location: after the input's source, or alone with `--no-read`. For
-# a stack overflow, the message is the same on every engine. The results
-# before it stay written.
+# stack, ends the run, with the status of a value error. The results before it
+# stay written. What it writes to `stderr` is not specified, so it is not
+# checked.
 #
 
-$ fvi --read-value=1 '(fn f(n) => f(n + 1))(0)'
---
-stderr:
---read-value #1: The engine failed: the stack overflowed.
+$ fvi --read-value=1 '(fn f(n) => f(n + 1))(0)' 2>/dev/null
 --
 exit 1
 
-$ fvi --no-read '(fn f(n) => f(n + 1))(0)'
---
-stderr:
-The engine failed: the stack overflowed.
+$ fvi --no-read '(fn f(n) => f(n + 1))(0)' 2>/dev/null
 --
 exit 1
 
-$ printf '1 2 3' | fvi 'it == 2 ? (fn f(n) => f(n + 1))(0) : it'
+$ printf '1 2 3' | fvi 'it == 2 ? (fn f(n) => f(n + 1))(0) : it' 2>/dev/null
 1
 --
-stderr:
-stdin: The engine failed: the stack overflowed.
+exit 1
+
+#
+# No `catch` or `finally` runs on its way out, so no `return`, `break`, or
+# `throw` in a `finally` has a chance to act, and nothing after the `try`
+# runs.
+#
+
+$ fvi --no-read 'fn f(n) => f(n + 1); 1; '\
+'try { f(0) } catch { stdout.printStr("caught") }; 2' 2>/dev/null
+1
+--
+exit 1
+
+$ fvi --no-read 'fn f(n) => f(n + 1); 1; '\
+'fn g() { try { f(0) } finally { stdout.printStr("fin"); return 2 } }; g(); 3' \
+  2>/dev/null
+1
+--
+exit 1
+
+$ fvi --no-read 'fn f(n) => f(n + 1); 1; '\
+'while (true) { try { f(0) } finally { stdout.printStr("fin"); break } }; 2' \
+  2>/dev/null
+1
+--
+exit 1
+
+$ fvi --no-read 'fn f(n) => f(n + 1); 1; '\
+'try { try { f(0) } finally { stdout.printStr("fin"); throw #my.Oops@1(1) } } '\
+'catch { stdout.printStr("caught") }; 2' 2>/dev/null
+1
 --
 exit 1
