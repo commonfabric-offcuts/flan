@@ -35,6 +35,14 @@ An argument may be any value, an
 included, as an array's element may: a message holding one is a value like any
 other, but it is not data, and no interchange format writes it.
 
+```console
+$ flan
+> #.write(stdout)
+#.write(
+  #OutputStream(stdout)
+)
+```
+
 A message is a level of [nesting](../limits.md#nesting-depth), and its
 arguments are another, as the elements of an array and the values of a record
 within it: `#.m([1])` is three levels deep, and so is its FVJ1 form.
@@ -274,56 +282,11 @@ entry9:1:12: Cannot apply a message in a method call: to apply one to the value 
 
 These are the methods of the [class](../runtime/class.md) `Message`, which every
 message is of; `Message` is under `Value`. Besides the [universal
-methods](README.md#universal-methods), a message has these. A message has no
+methods](README.md#universal-methods), a message has the getters `.name`,
+`.args`, and `.keywords`, which the class's [reference
+page](../../reference/core/base/Message.md) specifies. A message has no
 `.length`, `.size`, or bracket form of its own; use `.args` or `.keywords` and
 then access the resulting value.
-
-### `.args`
-
-```
-.args :: Array
-```
-
-The positional arguments, an array with no holes.
-
-### `.keywords`
-
-```
-.keywords :: Record
-```
-
-The keyword arguments, a record of each keyword and its value.
-
-### `.name`
-
-```
-.name :: Symbol
-```
-
-The name, a [`symbol`](symbol.md); `.name.string` gets it as a string.
-
-### Examples
-
-```console
-$ flan
-> const msg = #.round(2, mode: @half)
-> msg.class.name
-@Message
-> msg.name
-@round
-> msg.args
-[
-  2
-]
-> msg.keywords
-{
-  mode: @half
-}
-> #.write(stdout)
-#.write(
-  #OutputStream(stdout)
-)
-```
 
 ## References
 

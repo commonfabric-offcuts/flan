@@ -1,0 +1,37 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+---
+A `symbol`, a name used as a value, which stands for itself rather than for
+text. The manual's page on the type
+[`symbol`](../../../../../docs/manual/data-model/symbol.md) specifies it, with
+the forms a literal may have.
+
+A program writes one as a literal, such as `@name`, `@core.DataFormat`, or
+`@"any text"`. The keys of a record, the tag of a pickle or of a hash, the name
+of a message, and the unit of a quant are each a symbol too.
+
+Two symbols are equal when their strings are, and are ordered as their strings
+are. A symbol is never equal to a string. The string is at most 1024 code points
+long.
+---
+export final class Symbol extends Value {
+  ---
+  The symbol's string (its "key string"), which is its name as text. A symbol
+  has no `.length` or bracket form of its own, and this string has both.
+
+  In a literal, a `.` which a name follows is part of the symbol, so one in
+  front of `.string` goes in parentheses.
+
+  ```console
+  $ flan
+  > (@florp).string
+  "florp"
+  > @florp.string
+  @florp.string
+  ```
+  ---
+  public "get string"() :: String {
+    throw #core.DocSkeleton@1 {}
+  }
+}

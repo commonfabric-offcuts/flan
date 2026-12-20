@@ -145,41 +145,10 @@ entry2:1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
 
 These are the methods of the [class](../runtime/class.md) `Hash`, which every
 value of type `hash` is of; `Hash` is under `Value`. Besides the [universal
-methods](README.md#universal-methods), a hash has these. A hash has no
-`.length`, `.size`, `.payload`, or bracket form; use `.blob` and then access the
-resulting `blob`.
-
-### `.tag`
-
-```
-.tag :: Symbol
-```
-
-The algorithm tag, a [`symbol`](symbol.md) whose string is the algorithm
-name; `.tag.string` gets that name as a string.
-
-### `.blob`
-
-```
-.blob :: Blob
-```
-
-The payload, a [`blob`](blob.md).
-
-### Examples
-
-```console
-$ flan
-> const x = #base64[goodHash7: AAECAwQFBgcI]
-> x.tag
-@goodHash7
-> x.tag.string
-"goodHash7"
-> x.blob
-#0x[00010203 04050607 08]
-> x.blob.length
-9
-```
+methods](README.md#universal-methods), a hash has the getters `.tag` and
+`.blob`, which the class's [reference page](../../reference/core/base/Hash.md)
+specifies. A hash has no `.length`, `.size`, `.payload`, or bracket form; use
+`.blob` and then access the resulting `blob`.
 
 ## References
 

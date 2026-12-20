@@ -104,8 +104,6 @@ within a symbol's limit of 1024 code points (below).
 * An FVJ1 base64url state may carry RFC 4648 padding, exactly as that RFC writes
   it, and is otherwise canonical. Defined in: [FVJ1
   reading](./formats/fvj1.md#reading).
-* A `hash` payload is at least one byte. Defined in:
-  [`hash`](./data-model/hash.md#fval1-syntax).
 * A `KeyPair@1` algorithm is a non-empty string, where FVJ1 takes one. Defined
   in: [Standard pickle tags](./data-model/standard-pickle-tags.md#keypair1).
 

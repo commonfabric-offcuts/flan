@@ -1,0 +1,18 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+---
+The one value `undefined`, which is the `undefined` of JavaScript. The manual's
+page on the type
+[`undefined`](../../../../../docs/manual/data-model/undefined.md) specifies it.
+
+A program writes it as `undefined`. It is equal to itself and to nothing else:
+[`null`](./Null.flan) is a different value. A record's property or an array's
+element may be `undefined`, and is still there. It is not
+[`void`](../../../../../docs/manual/flan/evaluation.md#producing-void), which is
+no value at all.
+
+The class defines no methods of its own. `undefined` has just the ones which
+every value has.
+---
+export final class Undefined extends Value {}
