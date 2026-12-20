@@ -24,6 +24,9 @@ export class ReferenceNamespace {
    */
   #sourcePath;
 
+  /** @type {string} The text of the module's file, to find a doc in. */
+  #sourceText;
+
   /** @type {string} The text of the module's doc comment. */
   #doc;
 
@@ -55,19 +58,22 @@ export class ReferenceNamespace {
   /**
    * Constructs an instance.
    *
-   * @param {{ scheme: string, name: string, sourcePath: string, doc: string,
+   * @param {{ scheme: string, name: string, sourcePath: string,
+   *   sourceText?: string, doc: string,
    *   exports: Array<ReferenceConst|ReferenceFunction>,
    *   isSkeleton: boolean, skeleton?: ?ReferenceNamespace,
    *   classes?: ReadonlyArray<ReferenceClass> }} fields What it is made of
-   *   (see the fields); the classes are a skeleton's, and none by default.
+   *   (see the fields); the classes are a skeleton's, and none by default, and
+   *   the file's text is empty, by default.
    */
   constructor({
-    scheme, name, sourcePath, doc, exports, isSkeleton, skeleton = null,
-    classes = []
+    scheme, name, sourcePath, sourceText = '', doc, exports, isSkeleton,
+    skeleton = null, classes = []
   }) {
     this.#scheme     = scheme;
     this.#name       = name;
     this.#sourcePath = sourcePath;
+    this.#sourceText = sourceText;
     this.#doc        = doc;
     this.#exports    = Object.freeze([...exports]);
     this.#isSkeleton = isSkeleton;
@@ -137,6 +143,11 @@ export class ReferenceNamespace {
   /** @returns {string} The path of the module's file. */
   get sourcePath() {
     return this.#sourcePath;
+  }
+
+  /** @returns {string} The text of the module's file. */
+  get sourceText() {
+    return this.#sourceText;
   }
 
   static {

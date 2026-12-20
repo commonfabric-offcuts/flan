@@ -542,7 +542,8 @@ export class MarkdownReader {
   /**
    * @type {ReadonlyMap<TypeCodeKind, ReadonlyArray<TypeLanguage>>} The
    * languages which each kind of block may be in. One of type `other` may be a
-   * signature, and one of FVAL1 the shape of a value, with types in it.
+   * signature, which Markdown does not tell from anything else, and one of
+   * FVAL1 the shape of a value, with types in it.
    */
   static #LANGUAGES = new Map([
     ['flan',  ['flan']],

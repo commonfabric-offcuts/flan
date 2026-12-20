@@ -1,8 +1,8 @@
 /**
- * @typedef {'flan' | 'fval1' | 'types' | 'console' | 'other'} TypeCodeKind What
- *   a block of code is: a program in Flan, a value in FVAL1, a declaration of a
- *   type, a session at a shell, or something else, such as a signature or a
- *   grammar.
+ * @typedef {'flan' | 'fval1' | 'types' | 'signature' | 'console'
+ *   | 'other'} TypeCodeKind What a block of code is: a program in Flan, a value
+ *   in FVAL1, a declaration of a type, the signature of a function or of a
+ *   value, a session at a shell, or something else, such as a grammar.
  */
 /**
  * @typedef {'flan' | 'fval1' | 'types'} TypeLanguage A language which code can

@@ -121,6 +121,16 @@ export class DocNode {
     return Object.hasOwn(this.#attributes, name);
   }
 
+  /**
+   * Makes a node like this one, but for what it holds.
+   *
+   * @param {Array<DocNode>} children The nodes for it to hold.
+   * @returns {DocNode} The node.
+   */
+  withChildren(children) {
+    return new DocNode(this.#type, this.#attributes, children);
+  }
+
   //
   // Static members
   //

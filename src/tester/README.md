@@ -167,8 +167,10 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `DocFiles.js`: loads the project's Markdown files, and finds the
     example files under `docs/` (Node).
 * `reference/`: the generator of the reference, `docs/reference/`, from the doc
-  comments of the system Flan modules and skeletons. `generate-reference.js`
-  (Node) is the command, which `scripts/dev-lint --docs` runs. It works in two
+  comments of the system Flan modules and skeletons, and the model which the
+  site's pages of the reference are made from too (see `site/`).
+  `generate-reference.js` (Node) is the command, which `scripts/dev-lint --docs`
+  runs. It works in two
   steps, with a model between them, all of it runtime-neutral but for what
   touches files:
   * Reading: `ProjectReader.js` (Node) finds the modules, the skeletons, and what
@@ -218,18 +220,27 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `docs/development/building.md`). `build-site.js` (Node) is the command. It
   works in two steps, with a document tree between them, all of it
   runtime-neutral but for what runs a program or touches files:
-  * Reading: `MarkdownReader.js` reads a `MarkdownDoc` into the tree. It is the
-    only part which has to do with Markdown, and the only one which uses the
-    Markdown library. The tree is a `SiteDoc.js`, of `DocNode.js`s, whose header
-    has the types of node; a block of code is in `CodePart.js`s, which tell what
-    a person types from what a command writes.
+  * The tree: `SiteDoc.js`, a page, with its place on the site and what it is
+    made from, is of `DocNode.js`s, whose header has the types of node. A block
+    of code is in `CodePart.js`s, which tell what a person types from what a
+    command writes.
+  * Reading Markdown: `MarkdownReader.js` reads a `MarkdownDoc`, all of a file or
+    a part of one, into nodes. It is the only part which has to do with Markdown,
+    and the only one which uses the Markdown library.
+  * Laying out the reference: `ReferencePages.js` makes the pages of the
+    namespaces and the index from the model of `reference/`, as `ProjectReader`
+    reads it, and `ReferenceClassPage.js` that of a class, with
+    `ReferenceEntry.js` for the entries of both, over `NodeUtil.js`, which makes
+    nodes. The prose of the doc comments is Markdown: `DocCommentReader.js` reads
+    it, each into a `DocComment.js`, which has the parts of one (its first
+    sentence, a record's fields, and its examples).
   * Rendering: `HtmlRenderer.js` renders nodes, and `PageLayout.js` a whole page.
     `SitePaths.js` finds where a link leads, on the site or on GitHub, and
-    `SiteNav.js` makes the navigation, of `NavNode.js`s, from the documents'
-    paths and the contents they list. `Highlighter.js` (Node) runs the
-    Tree-sitter CLI, whose output `HighlightedCode.js` holds, and
-    `TypeNotation.js` is how the Flan grammar highlights a signature or a type.
-    `HtmlUtil.js` is what they share, and `style.css` the style sheet.
+    `SiteNav.js` makes the navigation, of `NavNode.js`s, from the pages' paths
+    and the contents they list. `Highlighter.js` (Node) runs the Tree-sitter CLI,
+    whose output `HighlightedCode.js` holds, and `TypeNotation.js` is how the
+    Flan grammar highlights a signature or a type. `HtmlUtil.js` is what they
+    share, and `style.css` the style sheet.
 
   `SiteChecker.js` then checks the links of the built pages.
 * `bench/`: the generic benchmark plumbing; the cases themselves live in
