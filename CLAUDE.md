@@ -26,10 +26,10 @@ This project's ground truth comes from `labs`:
 
 ## This project's own rules
 
-* The manual (`docs/manual/`), together with the generated reference
-  (`docs/reference/`), is the authority on syntax and behavior. "What goes
-  where" in `docs/development/documentation-guidelines.md` has which of them
-  states what.
+* The manual (`docs/manual/`), together with the reference, which is the doc
+  comments of `src/flan-system/`, is the authority on syntax and behavior. "What
+  goes where" in `docs/development/documentation-guidelines.md` has which of
+  them states what.
 * How code is written: the `writing-code` skill.
 * How a change is built, checked, and landed: the `development-process` skill.
 
