@@ -62,12 +62,9 @@ true
 
 ## Methods
 
-Each comparison, arithmetic, bitwise, and coercion method, and `pickle`,
-takes two arguments, `emptyArray`
-takes one, `iota` takes none, `array` takes any number, `interpolate` takes
-one or more, and `record` takes any even number;
-each argument must be a value. A call with another number of arguments is a
-[runtime error](../flan/errors.md#runtime-error-catalog).
+Each argument of a method must be a value. A call with a number of arguments
+which the method does not take is a [runtime
+error](../flan/errors.md#runtime-error-catalog).
 
 The comparison and arithmetic methods are named for their operators with
 `infix ` before them, not `op `, because every value, this object included,
@@ -321,9 +318,9 @@ error](../flan/errors.md#runtime-error-catalog).
 ```
 
 Makes a [record](../data-model/record.md) from pairs of a key (a `symbol`, or a
-`string` naming the key) and its value, a later pair winning over an earlier one
-of the same key: `intrinsics.record(@a, 1)` is `{ a: 1 }`, and
-`intrinsics.record()` is `{}`. It is the record method
+`string` naming the key) and its value, so from an even number of arguments, a
+later pair winning over an earlier one of the same key: `intrinsics.record(@a,
+1)` is `{ a: 1 }`, and `intrinsics.record()` is `{}`. It is the record method
 [`.with()`](../data-model/record.md#with) of an empty record.
 
 ### `.Any`, `.Array`, and the like

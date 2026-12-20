@@ -99,11 +99,12 @@ raises [`StreamNotRewindable`](../flan/errors.md#streamnotrewindable).
 ### `.parse()`
 
 ```
-.parse(text :: String, path: ?path :: String) :: Any
+.parse(text :: String | Blob, path: ?path :: String) :: Any
 ```
 
 Parses a whole text as exactly one value of the format, as `.readToEnd()` reads
-the rest of a stream: see [parsing text](#parsing-text).
+the rest of a stream: see [parsing text](#parsing-text), which also has the
+further keyword arguments that `flanCode`'s `parse` takes.
 
 ### `.write()`
 
