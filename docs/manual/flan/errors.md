@@ -446,14 +446,13 @@ Each of these is located at the start of the offending token.
   unit, whose
   <code>@<i>version</i></code> is not a decimal integer of at least 1 with no
   leading zero, such as `Abc@0`, `Abc@01`, or `Abc@`.
-* ``Cannot use the pickle tag `<tag>` in FVAL1: it is not a valid type tag.``
-  -- In FVAL1, a pickle tag outside the
-  [type tag syntax](../data-model/README.md#tags): any quoted tag
-  (`"Odd Tag"`, and `"Abc@1"` too), which Flan reads; or an unquoted one
-  with no version, such as `core.DataFormat`, which Flan reads too, or `widget`,
-  which Flan reports as the next entry states. _tag_ is as written, quotes
-  included. A tag malformed in both syntaxes is `Invalid tag` or `Invalid tag
-  version` instead.
+* ``Cannot use the pickle tag `<tag>` in FVAL1: it is not a valid type tag.`` --
+  In FVAL1, a pickle tag outside the [type tag
+  syntax](../data-model/README.md#tags): any quoted tag (`"Odd Tag"`, and
+  `"Abc@1"` too), which Flan reads; or an unquoted one with no version, such as
+  `com.example.Draft`, which Flan reads too, or `widget`, which Flan reports as
+  the next entry states. _tag_ is as written, quotes included. A tag malformed
+  in both syntaxes is `Invalid tag` or `Invalid tag version` instead.
 * ``The pickle tag `<word>` must be quoted: write `#"<word>"`.`` -- In
   Flan, a `#` followed by an identifier other than
   `base64` and `quant` (which begin a [`blob`](../data-model/blob.md) or
@@ -917,7 +916,7 @@ Some objects' methods raise several of these, as follows:
   `RewindableInputStream`; got a value of class `<class>`. ``, or
   [`StreamNotRewindable`](#streamnotrewindable) for a plain `InputStream`;
   for the keyword argument `split` of
-  [`string.reader`](../../reference/core/dataFormats.md#reader-of-string),
+  [`string.reader`](../../reference/core/base/StringFormat.md#reader),
   besides the runtime's `` Method `.reader()` takes no keyword argument
   `<key>`. `` (or `.readToEnd()`) for one it does not take (`format` included,
   since the format is the one whose method is called, and `split` for any format
@@ -1790,9 +1789,9 @@ Problem: `core.problem.NotExtendable@1 { className :: Symbol, sealed :: ?Boolean
 
 A class statement's `extends` which gives a class no class may extend (see
 [subclasses](./classes.md#subclasses)): one declared `final`, a built-in class
-but `Object`, or a metaclass, which are final; or `Value`, `Any`, or
-`InputStream`, which are sealed (their subclasses are the built-in ones alone),
-for which _sealed_ is `true`.
+but `Object`, or a metaclass, which are final; or `Value`, `Any`, `DataFormat`,
+or `InputStream`, which are sealed (their subclasses are the built-in ones
+alone), for which _sealed_ is `true`.
 
 #### NotHashable
 
@@ -2668,14 +2667,13 @@ and [`ReadFailed`](#readfailed).
 Writing a value as FVAL1 is a runtime error for a value with a pickle tag
 outside the [type tag syntax](../data-model/README.md#tags)
 (<code>(<i>prefix</i>.)&#42;<i>name</i>@<i>version</i></code>): one with no
-version, such as `widget` or `core.DataFormat`, or one which only the quoted
+version, such as `widget` or `com.example.Draft`, or one which only the quoted
 syntax can write; and for one with a hash tag outside the [tag
 syntax](../data-model/README.md#tags)
 (<code>(<i>prefix</i>.)&#42;<i>name</i>(@<i>version</i>)?</code>, the version
 required when there is a prefix), or with a `quant` unit outside the tag syntax.
-The [runtime library](../runtime)'s values are errors this way. The [`debug`
-form](../formats/debug.md) writes all of them. The message has a location only
-when it comes from a method call, such as a data format's `write`:
+The [`debug` form](../formats/debug.md) writes all of them. The message has a
+location only when it comes from a method call, such as a data format's `write`:
 
 * `` Cannot write the pickle tag `<tag>` as FVAL1. `` -- A pickle's tag. Its
   problem is `core.problem.TagNotWritable@1 { formatName :: Symbol, kind ::
@@ -2701,9 +2699,9 @@ message has a location only when it comes from a method call:
 * `` Cannot write the pickle tag `<tag>` as FVJ1. `` -- The tag is outside the
   [type tag syntax](../data-model/README.md#tags), as for FVAL1 above. The names
   of FVJ1's own forms (`hole`, `object`, `quote`), having no version, are errors
-  this way, and so are the [runtime library](../runtime)'s values. Its problem
-  is `core.problem.TagNotWritable@1 { formatName :: Symbol, kind :: Symbol,
-  tag :: Symbol }`, with `formatName: @fvj1` and `kind: @pickle`.
+  this way. Its problem is `core.problem.TagNotWritable@1 { formatName ::
+  Symbol, kind :: Symbol, tag :: Symbol }`, with `formatName: @fvj1` and
+  `kind: @pickle`.
 * `` Cannot write a value of class `<class>` as FVJ1. `` -- An
   [identity-bearing object](../runtime/README.md#identity-bearing-objects), as
   for FVAL1 above. Its problem is `core.problem.ClassNotWritable@1 {
@@ -2776,8 +2774,7 @@ has a location only when it comes from a method call:
 
 * `` Cannot write a value of class `<class>` as JSON. `` -- The class's values
   have no JSON form: `Int` (JSON has only floats), `Undefined`, `Symbol`,
-  `Blob`, `Hash`, `Pickle` (the [runtime library](../runtime)'s values
-  included), `Iota`, and the classes of objects. Its problem is
+  `Blob`, `Hash`, `Pickle`, `Iota`, and the classes of objects. Its problem is
   `core.problem.ClassNotWritable@1 { formatName :: Symbol, className ::
   Symbol }`, with `formatName: @json`.
 * `` Cannot write the float `<text>` as JSON. `` -- The float is `nan`,

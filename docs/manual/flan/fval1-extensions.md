@@ -44,7 +44,8 @@ chapter specifies them. The additions:
 * **Tags beyond the tag rule.** A pickle or hash tag, or a `quant` unit,
   in a literal may be outside its FVAL1
   [tag syntax](../data-model/README.md#tags), unquoted or quoted
-  (`#core.DataFormat {}`, `#"widget"(1)`, `#"Odd Tag"(1)`, `#quant["a b": 1]`),
+  (`#com.example.Draft {}`, `#"widget"(1)`, `#"Odd Tag"(1)`,
+  `#quant["a b": 1]`),
   as the [`pickle`](../data-model/pickle.md#flan-syntax),
   [`hash`](../data-model/hash.md#flan-syntax), and
   [`quant`](../data-model/quant.md#flan-syntax) pages describe. Such a value is
