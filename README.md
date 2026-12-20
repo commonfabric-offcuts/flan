@@ -84,6 +84,9 @@ $ flan
 22
 ```
 
+To build it and try it yourself, see the
+[quick start](./docs/development/README.md#quick-start).
+
 ## Where to look
 
 * [`docs/manual`](./docs/manual): the manual, covering the
@@ -99,8 +102,8 @@ $ flan
   [`flan` library](./docs/manual/library.md), and the
   [limits](./docs/manual/limits.md) of the formats and of this
   implementation.
-* [`docs/development`](./docs/development): building, testing, coding
-  guidelines, and implementation notes.
+* [`docs/development`](./docs/development): a quick start, building, testing,
+  coding guidelines, and implementation notes.
 * [`conformance`](./conformance): the implementation-independent conformance
   suite, which every implementation of `fvi` must pass.
 * `src/*/README.md`: what each source tree delivers: the implementations, the
