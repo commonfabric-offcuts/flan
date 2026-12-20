@@ -510,7 +510,7 @@ $ flan --debug-ast --eval 'x'
 ## Terminal output
 
 <code>--tty=<i>record</i></code> takes the same values as `fvi`'s
-[`--tty` option](../fvi/fvi-tty.md#the---tty-option): a record,
+[`--tty` option](../terminal-output.md#the---tty-option): a record,
 <code>@<i>path</i></code> for a file holding one, or `none`, with the same
 meanings and errors. It applies to output the program does not specifically
 direct: what `flan` writes itself (the AST that `--debug-ast` writes), and what

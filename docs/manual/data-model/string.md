@@ -318,7 +318,7 @@ A string's display width, its
 [`.displayWidth`](../../../src/flan-system/skeletons/core/base/String.flan#displaywidth),
 is the number of monospace cells the string occupies when written on one line.
 It is measured as the `fvi` manual's [terminal output
-page](../fvi/fvi-tty.md#the-right-margin) defines columns (grapheme clusters,
+page](../formats/styled-output.md#the-right-margin) defines columns (grapheme clusters,
 Unicode East Asian Width and emoji data), so that a wide character counts two, a
 combining mark counts none, and an emoji sequence counts two as one cluster.
 Where `.length` counts code points, `.displayWidth` counts cells: `"é"` is `1`

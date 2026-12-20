@@ -8,7 +8,7 @@
  * * The two default palettes: the record texts `LIGHT_TEXT` and `DARK_TEXT`
  *   in `src/flan-js/std-tty/export/DefaultPalette.js` must appear verbatim
  *   as the fenced blocks following "The `light` palette:" and "The `dark`
- *   palette:" in `docs/manual/fvi/fvi-tty.md`.
+ *   palette:" in `docs/manual/runtime/tty.md`.
  * * Flan's reserved words: the words of `WORDS` in
  *   `src/flan-js/flan-parse/export/ReservedWords.js` must be exactly the
  *   words in the table of the "Reserved words" section of
@@ -126,7 +126,7 @@ function main() {
 
   const paletteSource = readFileSync(
     `${projectDir}/src/flan-js/std-tty/export/DefaultPalette.js`, 'utf-8');
-  const manual = readFileSync(`${projectDir}/docs/manual/fvi/fvi-tty.md`, 'utf-8');
+  const manual = readFileSync(`${projectDir}/docs/manual/runtime/tty.md`, 'utf-8');
   const checks = [
     ['LIGHT_TEXT', 'The `light` palette:'],
     ['DARK_TEXT',  'The `dark` palette:']
@@ -139,7 +139,7 @@ function main() {
 
     if (code !== docs) {
       problems++;
-      console.error(`docs/manual/fvi/fvi-tty.md: the block after "${leadIn}" differs from \`${name}\`.`);
+      console.error(`docs/manual/runtime/tty.md: the block after "${leadIn}" differs from \`${name}\`.`);
     }
   }
 

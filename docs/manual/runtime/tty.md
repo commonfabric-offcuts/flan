@@ -73,10 +73,10 @@ $ flan
 ## Palette records
 
 The palettes here are
-[palette records](../fvi/fvi-tty.md#the-color-mode-and-the-default-palettes)
+[palette records](#the-default-palettes)
 of `fvi`'s kind: each key is a span kind or `default`, each member a style
 record (with any of `bold`, `dim`, `color`, and `background`) or `null`, and
-each color is one of the [forms `fvi` takes](../fvi/fvi-tty.md#colors),
+each color is one of the [forms `fvi` takes](#colors),
 including a record giving the color per depth. A data format's `write` takes
 a palette record whose colors are each one color; `resolvePalette` makes one
 of those from one of these.
@@ -85,12 +85,12 @@ of those from one of these.
 
 * `defaultPalettes :: { light :: Record, dark :: Record }` -- A record of
   two palette records, `fvi`'s
-  [default palettes](../fvi/fvi-tty.md#the-color-mode-and-the-default-palettes)
+  [default palettes](#the-default-palettes)
   for that color mode, colors per depth included.
 * `resolvePalette(palette :: Record, depth :: @ansi16 | @xterm256 | @rgb) ::
   Record` -- The palette record _palette_ with each color, the `color` and the
   `background` of each style record, replaced by the one color it is at _depth_,
-  as `fvi` [resolves](../fvi/fvi-tty.md#colors) its palette's colors before
+  as `fvi` [resolves](#colors) its palette's colors before
   printing. _depth_ is one of the depths of the `--tty` option's `color`.
   Everything else in the record is kept as it is, a `null` in place of a color
   or a style record included. A color given at the depth is that color; one not
@@ -99,7 +99,7 @@ of those from one of these.
 * `overlayPalette(palette :: Record, overrides :: Record) :: Record` -- The
   palette
   record _overrides_ laid over the palette record _palette_, as `fvi` lays its
-  [`paletteOverrides`](../fvi/fvi-tty.md#palette-overrides) over its default
+  [`paletteOverrides`](../terminal-output.md#palette-overrides) over its default
   palette: name by name and property by property. For each name the
   overrides give a style record, each property it gives replaces the
   palette's, each it gives as `null` is removed, and each it leaves out is
@@ -154,6 +154,102 @@ $ flan
 @light
 ```
 
+## The default palettes
+
+These records, in FVAL, are the two palettes; `paletteOverrides` takes the
+same form. A program reaches them as `core:tty`'s `defaultPalettes`, beside
+the steps below as functions ([the value](#the-value)).
+The `light` palette:
+
+```json5
+{
+  default:      {},
+  key:          { bold: true, color: "red" },
+  string:       { color: "xterm28" },
+  int:          { color: "blue" },
+  float:        { color: "blue" },
+  boolean:      { bold: true, color: { ansi16: "blue", rgb: "#5454b4" } },
+  null:         { bold: true, color: { ansi16: "blue", rgb: "#5454b4" } },
+  keyword:      { bold: true,
+                color: { ansi16: "brightBlack", rgb: "#8c7458" } },
+  type:         { bold: true, color: "xterm28" },
+  blob:         { color: { ansi16: "magenta", rgb: "#a000a0" } },
+  symbol:       { color: "xterm28" },
+  prefix:       { bold: true,
+                color: { ansi16: "brightBlack", rgb: "#8c7458" } },
+  continuation: { dim: true, color: "yellow" }
+}
+```
+
+The `dark` palette:
+
+```json5
+{
+  default:      {},
+  key:          { bold: true, color: { ansi16: "red", rgb: "#ee4444" } },
+  string:       { color: "green" },
+  int:          { color: { ansi16: "brightBlue", rgb: "#8484e0" } },
+  float:        { color: { ansi16: "brightBlue", rgb: "#8484e0" } },
+  boolean:      { bold: true, color: { ansi16: "brightBlue", rgb: "#8484e0" } },
+  null:         { bold: true, color: { ansi16: "brightBlue", rgb: "#8484e0" } },
+  keyword:      { bold: true,
+                color: { ansi16: "brightBlack", rgb: "#a89060" } },
+  type:         { bold: true, color: "green" },
+  blob:         { color: { ansi16: "brightMagenta", rgb: "#e070e0" } },
+  symbol:       { color: "green" },
+  prefix:       { bold: true,
+                color: { ansi16: "brightBlack", rgb: "#a89060" } },
+  continuation: { dim: true, color: "yellow" }
+}
+```
+
+## Colors
+
+A `color` or `background` in a palette of `fvi`'s, which is to say in a
+default palette or in the overrides, is one of:
+
+* A string naming a standard color: `black`, `red`, `green`, `yellow`, `blue`,
+  `magenta`, `cyan`, or `white`, or the bright one of those, named with
+  `bright` in front and the color capitalized, such as `brightGreen`.
+* A string <code>xterm<i>N</i></code>, where _N_ is `0` through `255` with no
+  leading zeros, such as `xterm28`: the 256-color index _N_.
+* A CSS-style RGB string: `#` and exactly six or exactly three hex digits, in
+  either case, such as `"#a6e22e"` or `"#fff"`; three digits stand for six
+  with each doubled, so `"#fff"` is `"#ffffff"`.
+* A record giving the color per depth, with any of the keys `ansi16` (a name),
+  `xterm256` (an <code>xterm<i>N</i></code> string), and `rgb` (an RGB string).
+
+Each of the first three is one color, in the form of one depth; the fourth
+gives the color at each depth it names. Before the results are printed, `fvi`
+resolves every color of the palette to the one color it is at the depth in
+force, so that what prints is given exactly the colors to write (a palette
+given to a data format's [`write`](./data-formats.md#the-style-keyword-arguments) is of that
+kind already: each of its colors is one of the first three forms, written as
+given, and the fourth is not accepted there). At a depth the color gives
+outright, that is the color. A depth it does not give is derived from the
+most precise one it does (`rgb`, else `xterm256`, else `ansi16`): upward, a name
+or an <code>xterm<i>N</i></code> is its xterm value, the sixteen names being
+indices `0` through `15` and the rest the 6x6x6 cube (levels 0, 95, 135, 175,
+215, 255) and the grayscale ramp (8 through 238 in steps of 10); downward, an
+RGB value goes to the nearest of the 240 cube and ramp colors for `xterm256`,
+and anything goes to the nearest of the sixteen xterm values for `ansi16`,
+nearest meaning the least Euclidean distance in RGB, with the lowest index
+winning a tie. Derivation downward is lossy, and at `ansi16` coarse: two light
+grays such as `#eee` and `#ccc` both become `white` there, though they are
+distinct at `xterm256` and `rgb`. The sixteen standard colors, with their xterm
+values, are:
+
+```
+black    0 000000   brightBlack    8 7f7f7f
+red      1 cd0000   brightRed      9 ff0000
+green    2 00cd00   brightGreen   10 00ff00
+yellow   3 cdcd00   brightYellow  11 ffff00
+blue     4 0000ee   brightBlue    12 5c5cff
+magenta  5 cd00cd   brightMagenta 13 ff00ff
+cyan     6 00cdcd   brightCyan    14 00ffff
+white    7 e5e5e5   brightWhite   15 ffffff
+```
+
 ## Errors
 
 Each function's arguments are checked, and a wrong one is a
@@ -174,6 +270,28 @@ entry2:1:1-49: Argument 1 of `resolvePalette()` must be a palette record: Invali
 > resolvePalette({}, @none)
 entry3:1:1-25: Argument 2 of `resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got `@none`.
 ```
+
+## The demo renderings
+
+The manual's own `style-demo.fval`, beside this page, holds a value
+with every kind in it, for trying a palette: <code>fvi --read-from=<i>that
+file</i></code>. These are its renderings in the two default palettes, made from
+that file by `scripts/dev-render-docs` in `fval1:prefixed` form, with a
+`default` background added:
+
+| <img src="style-demo-light.png" width="100%" alt="The default light palette"> | <img src="style-demo-dark.png" width="100%" alt="The default dark palette"> |
+|:--:|:--:|
+| The default light palette. | The default dark palette. |
+
+A smaller companion, `style-demo-debug.flan`, is a Flan program whose value
+holds forms that FVAL1 cannot write: hashes and pickles whose tags are
+outside the FVAL1 tag syntaxes. These are its renderings in
+[`debug`](../formats/debug.md) form, which is colored as FVAL1 is:
+<code>fvi --no-read --load-from=<i>that file</i> --write-format=debug</code>.
+
+| <img src="style-demo-debug-light.png" width="100%" alt="The debug form in the default light palette"> | <img src="style-demo-debug-dark.png" width="100%" alt="The debug form in the default dark palette"> |
+|:--:|:--:|
+| `debug` form, the default light palette. | `debug` form, the default dark palette. |
 
 ## References
 

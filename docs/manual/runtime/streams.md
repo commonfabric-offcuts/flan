@@ -74,7 +74,7 @@ which it may be given or not, is:
 In detail:
 
 * **`style`** is a style record, as an entry of a
-  [palette](../fvi/fvi-tty.md#the-color-mode-and-the-default-palettes) is:
+  [palette](../formats/styled-output.md#style-records) is:
   any of `bold` and `dim` (booleans), `color` (the foreground), and
   `background`, each color exactly one color, written in its own form, as
   [in a palette given to a data format's `write`](./data-formats.md#the-style-keyword-arguments).

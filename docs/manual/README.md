@@ -39,7 +39,7 @@ Contents:
   beyond Flan itself, such as the `core:` import sources, and what a vat is
   granted.
 * [`fvi` CLI tool](./fvi/README.md)
-  * [Terminal output](./fvi/fvi-tty.md): color, palettes, width, and
+  * [Terminal output](./terminal-output.md): color, palettes, width, and
     wrapping when `fvi` writes to a terminal.
 * [`flan` command](./flan-cmd/README.md): running a Flan program, as a script
   or interactively.

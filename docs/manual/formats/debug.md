@@ -120,5 +120,5 @@ with it. Text it writes need not read back. Today it does, as a Flan program,
 except for an identity-bearing object (in FVAL1 itself, its tags are a
 syntax error).
 
-When [terminal output](../fvi/fvi-tty.md) is colored, `debug` output is colored
+When [terminal output](../terminal-output.md) is colored, `debug` output is colored
 as FVAL is.

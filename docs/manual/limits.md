@@ -497,7 +497,7 @@ carry its state from one time round to the next.
   before these. Writing a string with color keeps no data per character
   beyond the string and the output in progress: a string of 128 million
   ASCII characters writes in about 1 second and 0.8 GiB at an unlimited
-  [output width](./fvi/fvi-tty.md#the-output-width) (the default when the
+  [output width](./terminal-output.md#the-output-width) (the default when the
   output is not a terminal), and in about 2 seconds and 0.9 GiB at a width
   of 80; one of 8 million characters outside ASCII, at a width of 80, in
   about 2 seconds and 0.3 GiB. A value printed with a
@@ -510,13 +510,13 @@ carry its state from one time round to the next.
 ### `fvi` options and the terminal
 
 * **The output width.** 50 through 10000 columns, or unlimited: see [the
-  output width](./fvi/fvi-tty.md#the-output-width).
+  output width](./terminal-output.md#the-output-width).
 * **Colors.** A palette's <code>xterm<i>N</i></code> index is `0` through `255`,
   and an RGB color has exactly three or six hex digits: see
-  [colors](./fvi/fvi-tty.md#colors).
+  [colors](./runtime/tty.md#colors).
 * **The terminal query.** With a `colorMode` of `@auto`, `fvi` waits up to
   one second for a terminal that answers neither query: see [the color
-  mode](./fvi/fvi-tty.md#the-color-mode-and-the-default-palettes).
+  mode](./terminal-output.md#the-color-mode).
 
 ## References
 
@@ -537,7 +537,7 @@ carry its state from one time round to the next.
   model](./data-model/README.md) and its type pages,
   [FVAL1](./formats/fval1/README.md), [FVJ1](./formats/fvj1.md), [JSON and
   JSONC](./formats/json.md), the [`fvi` CLI tool](./fvi/README.md), and its
-  [terminal output](./fvi/fvi-tty.md).
+  [terminal output](./terminal-output.md).
 * SpiderMonkey and JavaScriptCore: the bound on a `bigint`, which with V8's
   sets the integer limit. SpiderMonkey's `BigInt::MaxBitLength`, in
   `js/src/vm/BigIntType.h`, and JavaScriptCore's `JSBigInt::maxLengthBits`,

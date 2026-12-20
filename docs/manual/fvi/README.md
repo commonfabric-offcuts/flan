@@ -87,7 +87,7 @@ Output:
   default: `on` when the output is treated as a terminal, `off` otherwise). See
   [Incremental writing](#incremental-writing).
 
-Terminal output (see [terminal output](./fvi-tty.md)):
+Terminal output (see [terminal output](../terminal-output.md)):
 
 * <code>--tty=<i>record</i></code>: The tty options, as a record, or
   <code>@<i>path</i></code>, a file holding one, or `none` to treat the output
@@ -95,7 +95,7 @@ Terminal output (see [terminal output](./fvi-tty.md)):
   optional, are `color` (when to color, and at what depth), `colorMode`
   (which default palette), `paletteOverrides` (changes to that palette), and
   `width` (the output width that results are laid out to). See
-  [the `--tty` option](./fvi-tty.md#the---tty-option).
+  [the `--tty` option](../terminal-output.md#the---tty-option).
 
 The first non-option argument is a top-level program (statements, each an
 expression, a declaration, or an assignment, one per line or separated by
@@ -852,7 +852,7 @@ stdout, and <code>--append-to=<i>path</i></code> appends them to one. A _path_
 of `-` means stdout, for either option, and stdout is the output when neither is
 given; a file named `-` is given as `./-`. Whichever names it, the file is the
 output: what [incremental writing](#incremental-writing) and
-[terminal output](./fvi-tty.md) (color, the width, the background query)
+[terminal output](../terminal-output.md) (color, the width, the background query)
 decide by is whether the output is a terminal, not whether stdout is.
 `--help`, `--version`, and every message are not results, and go to stdout
 and stderr as always.
@@ -898,7 +898,7 @@ is written:
   Default.
 
 `auto` goes by [whether the output is treated as a
-terminal](./fvi-tty.md#whether-the-output-is-a-terminal), which is one
+terminal](../terminal-output.md#whether-the-output-is-a-terminal), which is one
 determination, the same one that the detection of color and of the width goes
 by: the output (stdout, or the file `--write-to` or `--append-to` names) is
 treated as a terminal when it is one, unless `--tty=none` says to treat it as
@@ -911,7 +911,7 @@ Either way, the results are written one at a time, in order, each followed by
 a newline, and the text written for a result is the same, byte for byte. With
 `on`, a result's text goes out in batches as it is made, so that the start
 of a large result is written before its end has been made. With color, output
-is made a line at a time, since a line is [wrapped](./fvi-tty.md#wrapping) as
+is made a line at a time, since a line is [wrapped](../formats/styled-output.md#wrapping) as
 a whole: each line goes out when it is complete. With `off`, a result's text
 goes out in one write, never split into several, so that a reader of the
 output sees each result as a unit as far as the operating system allows
@@ -977,7 +977,7 @@ a data format's `write` and a stream's methods: a width or a
 [style](../runtime/data-formats.md#the-style-keyword-arguments) for a value, or a
 [style](../runtime/streams.md#the-style-of-a-printed-string) for a string. The
 results themselves are printed as a data format's `write` prints, with the
-options that `fvi` resolves for them (see [terminal output](./fvi-tty.md)).
+options that `fvi` resolves for them (see [terminal output](../terminal-output.md)).
 
 ```console
 $ fvi --write-format=compact 'import { debug } from core:dataFormats; stdout.printStr("before\n"); it; debug.write(stdout, it.length)' <<<'[1, 2]'
@@ -993,7 +993,7 @@ When the output is a terminal, it is laid out to the terminal's width
 [incremental writing](#incremental-writing)); the
 `--tty` option controls all of it, and `--tty=none` turns all of it off, by
 treating the output as not a terminal. The
-[terminal output](./fvi-tty.md) page specifies that in full.
+[terminal output](../terminal-output.md) page specifies that in full.
 
 ## Help and version
 
@@ -1078,7 +1078,7 @@ A usage error (status `2`) is any of:
   variants, a splitting variant on anything but `string` with `multi`,
   variants on `fvj1`, or `prefixed` on `json` or `debug`), or
   `--incremental-writes` has a malformed value, or `--tty` is repeated or is
-  not [as that option takes it](./fvi-tty.md#the---tty-option), or
+  not [as that option takes it](../terminal-output.md#the---tty-option), or
   `--arg-format` names an unknown format or has variants.
 * `--load-from` has no path, is repeated, names stdin (`-`), or names a file
   that cannot be opened.

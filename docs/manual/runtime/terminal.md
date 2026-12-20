@@ -46,7 +46,7 @@ $ flan --eval 'import { modeOf } from core:tty
 ## Asking the terminal
 
 `.queryBackground()` asks as `fvi` does for its
-[`colorMode: auto`](../fvi/fvi-tty.md#the-color-mode-and-the-default-palettes),
+[`colorMode: auto`](../terminal-output.md#the-color-mode),
 by the same exchange: it writes the xterm query for the background color
 (OSC 11) and then a request for the terminal's attributes (DA1), and reads
 the replies from the terminal until the second reply arrives, or for at most
