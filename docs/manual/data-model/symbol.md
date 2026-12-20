@@ -24,10 +24,10 @@ or text that writes one is a syntax error, and making one at run time (a
 record key given by a string, say) is a catchable error, ``\`symbol\` too
 long: more than 1024 code points.``, problem `core.problem.SymbolTooLong@1`.
 
-Tags are symbols: the `.tag` of a [`pickle`](pickle.md) (its type tag)
-and of a [`hash`](hash.md) (its algorithm tag) is a symbol whose string is
-the tag's text, and [`.hash()`](./hashing.md#hash) names its algorithm with
-a symbol. A tag is written in its own syntax after a pickle's `#` and
+Tags are symbols: the `.tag` of a [`pickle`](pickle.md) (its type tag) and of a
+[`hash`](hash.md) (its algorithm tag) is a symbol whose string is the tag's
+text, and [`.hash()`](../../reference/core/base/Any.md#hash) names its algorithm
+with a symbol. A tag is written in its own syntax after a pickle's `#` and
 before a hash's `:`, never as a symbol literal there.
 
 A [`record`](record.md)'s keys are symbols too. A key is written as its

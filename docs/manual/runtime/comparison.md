@@ -130,24 +130,6 @@ true
 false
 ```
 
-### The method `op :==:`
-
-Every value has the method `op :==:`, one of the
-[universal methods](../data-model/README.md#universal-methods). It takes one
-argument, and yields whether the receiver and the argument are
-[equal](../data-model/README.md#equality), a `boolean`. An argument of
-another type is not equal to the receiver, so the answer for it is `false`.
-
-```console
-$ flan
-> [1, 2]."op :==:"([1, 2])
-true
-> "a"."op :==:"("b")
-false
-> "a"."op :==:"(1)
-false
-```
-
 ## The inter-type ordering comparisons
 
 Each says how its two operands stand in the
@@ -305,43 +287,6 @@ true
 true
 > stdout.iota :<: f.iota
 true
-```
-
-### The method `op :<=>:`
-
-Every value has the method `op :<=>:`, the trinary compare, one of the
-[universal methods](../data-model/README.md#universal-methods). It takes one
-argument, which must be of the receiver's type, and yields how the receiver
-and the argument stand in the [order](../data-model/README.md#order), as a
-symbol: `@"<"` if the receiver is before the argument, `@"=="` if the two
-are equal, and `@">"` if the receiver is after it. It yields `@"=="` exactly
-when the receiver's method `op :==:` yields `true` for the same argument.
-
-An argument of another type is a
-[runtime error](../flan/errors.md#runtime-error-catalog): ordering values of
-two types is what the comparisons do, and the method does not do it over.
-
-```console
-$ flan
-> (1)."op :<=>:"(2)
-@"<"
-> "b"."op :<=>:"("a")
-@">"
-> nan."op :<=>:"(nan)
-@"=="
-> [1]."op :<=>:"([1, 0])
-@"<"
-> (1)."op :<=>:"(2.0)
-entry5:1:1-19: Cannot compare a value of class `Int` with one of class `Float`.
-```
-
-Of the comparisons, values have only the methods `op :==:` and `op :<=>:`,
-and `op ==` and `op <=>`: the others are the intrinsics object's alone.
-
-```console
-$ flan
-> (1)."op :<:"(2)
-entry1:1:1-15: Cannot call `."op :<:"()` on a value of class `Int`.
 ```
 
 ## The intra-type comparisons
@@ -583,43 +528,48 @@ true
 true
 ```
 
-### The methods `op ==` and `op <=>`
+## The methods which they call
 
-Every value has the methods `op ==` and `op <=>`, two of the
-[universal methods](../data-model/README.md#universal-methods). Each takes
-one argument, which must be of the receiver's type (and of its unit, for a
-`quant`). `op ==` yields a
-`boolean`, whether the receiver and the argument are equal by the intra-type
-comparison; and `op <=>`, the quaternary compare, yields `@"<"`, `@"=="`, or
-`@">"`, or `void` if the two are unordered. `op <=>` yields `@"=="`
-exactly when `op ==` yields `true`. An argument of another type is the
-runtime error the comparisons give.
+Every value has the four methods which the comparisons call, of its [universal
+methods](../data-model/README.md#universal-methods), and the reference specifies
+each one:
+
+* [`op :==:`](../../reference/core/base/Any.md#data-model-equality-operators-x--y-and-x--y),
+  of the inter-type equality comparisons.
+* [`op :<=>:`](../../reference/core/base/Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
+  of the inter-type ordering comparisons.
+* [`op ==`](../../reference/core/base/Any.md#intra-type-equality-operators-x--y-and-x--y)
+  and
+  [`op <=>`](../../reference/core/base/Any.md#quaternary-compare-operators-x--y-x--y-and-the-like),
+  of the intra-type comparisons.
+
+A program may call one directly. It differs from the comparison of the same name
+only in the inter-type order: to order values of two types is what the
+comparisons do, and for `op :<=>:`, an argument of another type is an error.
 
 ```console
 $ flan
-> "a"."op =="("a")
-true
-> "a"."op <=>"("b")
-@"<"
-> nan."op =="(nan)
+> "a"."op :==:"(1)
 false
-> nan."op <=>"(nan) ?? @unordered
-@unordered
-> "a"."op =="(1)
-entry5:1:1-14: Cannot compare a value of class `String` with one of class `Int`.
+> "a" :<=>: 1
+@">"
+> "a"."op :<=>:"(1)
+entry3:1:1-17: Cannot compare a value of class `String` with one of class `Int`.
 > [1]."op <=>"({ a: 1 })
-entry6:1:1-22: Cannot compare a value of class `Array` with one of class `Record`.
+entry4:1:1-22: Cannot compare a value of class `Array` with one of class `Record`.
 ```
 
-No value has a method `op !=`, `op <`, `op <=`, `op >`, or `op >=`: those
-are the intrinsics object's alone.
+Values have no other method for comparing. The rest of the comparisons are the
+intrinsics object's alone:
 
 ```console
 $ flan
+> (1)."op :<:"(2)
+entry1:1:1-15: Cannot call `."op :<:"()` on a value of class `Int`.
 > (1)."op !="(2)
-entry1:1:1-14: Cannot call `."op !="()` on a value of class `Int`.
+entry2:1:1-14: Cannot call `."op !="()` on a value of class `Int`.
 > (1)."op <"(2)
-entry2:1:1-13: Cannot call `."op <"()` on a value of class `Int`.
+entry3:1:1-13: Cannot call `."op <"()` on a value of class `Int`.
 ```
 
 ## Errors

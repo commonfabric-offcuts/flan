@@ -23,20 +23,25 @@ types. Its import of any other is on that class's page.
 
 ## Classes
 
+* [`Any`](./base/Any.md): The class which every other class is under, so that
+  every value is an instance of it.
 * [`InputStream`](./base/InputStream.md): A place which a program reads bytes
   from, such as `stdin`, the standard input.
 * [`Iota`](./base/Iota.md): The least thing which has identity: a sequence
   number, which is its identity, and possibly a name.
+* [`Object`](./base/Object.md): The class which the classes of all objects are
+  under.
 * [`RewindableInputStream`](./base/RewindableInputStream.md): An input stream
   which a program can rewind, made by wrapping another.
 * [`String`](./base/String.md): A `string`, a sequence of zero or more Unicode
   code points.
+* [`Value`](./base/Value.md): The class of the values which have no identity,
+  and are compared by their contents.
 
 These others have no page here. The manual's [class
 tree](../../manual/runtime/class.md#the-class-tree) has a link to what it states
 about each one.
 
-* `Any`
 * `Array`
 * `Blob`
 * `Boolean`
@@ -56,7 +61,6 @@ about each one.
 * `Intrinsics`
 * `Message`
 * `Null`
-* `Object`
 * `OutputStream`
 * `Pickle`
 * `Quant`
@@ -65,6 +69,5 @@ about each one.
 * `Symbol`
 * `Terminal`
 * `Undefined`
-* `Value`
 * `Vat`
 * `Vats`

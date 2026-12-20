@@ -73,15 +73,14 @@ What "the same content" means for each type:
   any other.
 * [`symbol`](symbol.md) -- The same string.
 
-A value's parts (an array's elements, a record's values, a pickle's tag
-and payload, a message's name and arguments, a `quant`'s unit and value, a
-`hash`'s tag and payload) are
-compared by this same definition, each with the part at its position in the
-other value: two parts of different types are not equal, and for two of one
-type, the answer is that of the first one's own method
-[`op :==:`](#universal-methods), given the second. So where two values have
-parts of different types at a position, those are not equal, and neither are
-the values that contain them.
+A value's parts (an array's elements, a record's values, a pickle's tag and
+payload, a message's name and arguments, a `quant`'s unit and value, a `hash`'s
+tag and payload) are compared by this same definition, each with the part at its
+position in the other value: two parts of different types are not equal, and for
+two of one type, the answer is that of the first one's own method
+[`op :==:`](../../reference/core/base/Any.md#data-model-equality-operators-x--y-and-x--y),
+given the second. So where two values have parts of different types at a
+position, those are not equal, and neither are the values that contain them.
 
 This implementation compares values nested up to 512 levels, each array,
 record, pickle, and message a level, and a message's arguments another. Past
@@ -96,7 +95,7 @@ either is equal only to itself.
 
 In Flan, the [comparisons](../runtime/comparison.md) `:==:` and `:!=:` say
 whether two values are equal, and so does the universal method
-[`op :==:`](#universal-methods).
+[`op :==:`](../../reference/core/base/Any.md#data-model-equality-operators-x--y-and-x--y).
 
 ## Order
 
@@ -147,11 +146,12 @@ Two values of one type are in the order the type defines:
 * [`symbol`](symbol.md) -- As the two symbols' strings are. This is the
   order a record's keys are in.
 
-A value's parts are compared by this same definition, each with the part at
-its position in the other value: two parts of different types are in the
-order of their types, as above, and for two of one type, the answer is that
-of the first one's own method [`op :<=>:`](#universal-methods), given the
-second.
+A value's parts are compared by this same definition, each with the part at its
+position in the other value: two parts of different types are in the order of
+their types, as above, and for two of one type, the answer is that of the first
+one's own method
+[`op :<=>:`](../../reference/core/base/Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
+given the second.
 
 The types of the [runtime library](../runtime/README.md) which are not data
 are ordered by identity. Two [`iota`](../runtime/iota.md)s are in the order
@@ -167,9 +167,10 @@ too: values nested more than 512 levels are a runtime error to compare, if
 the comparison gets that far down.
 
 In Flan, the [comparisons](../runtime/comparison.md) `:<=>:` (the trinary
-compare), `:<:`, `:<=:`, `:>:`, and `:>=:` say how two values are ordered,
-and so does the universal method
-[`op :<=>:`](#universal-methods) for two values of one type.
+compare), `:<:`, `:<=:`, `:>:`, and `:>=:` say how two values are ordered, and
+so does the universal method
+[`op :<=>:`](../../reference/core/base/Any.md#trinary-compare-operators-x--y-x--y-and-the-like)
+for two values of one type.
 
 A method or comparison which says where one value stands against another,
 in this order or in the [intra-type](#the-intra-type-comparisons) one,
@@ -227,11 +228,13 @@ levels are a runtime error to compare, if the comparison gets that far
 down.
 
 In Flan, the [comparison operators](../flan/operators.md#comparison-operators)
-`==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>` (the quaternary compare), which
-call the [intrinsics object](../runtime/intrinsics.md)'s
-[comparison methods](../runtime/comparison.md), are the intra-type
-comparisons, and so are the universal methods
-[`op ==` and `op <=>`](#universal-methods).
+`==`, `!=`, `<`, `<=`, `>`, `>=`, and `<=>` (the quaternary compare), which call
+the [intrinsics object](../runtime/intrinsics.md)'s [comparison
+methods](../runtime/comparison.md), are the intra-type comparisons, and so are
+the universal methods
+[`op ==`](../../reference/core/base/Any.md#intra-type-equality-operators-x--y-and-x--y)
+and
+[`op <=>`](../../reference/core/base/Any.md#quaternary-compare-operators-x--y-x--y-and-the-like).
 
 ## Types
 
@@ -641,116 +644,36 @@ itself. Written with no start (`[..end]`), a slice starts at `0`.
 
 ### Universal methods
 
-Every value has these eight. The methods `op ==` and `op <=>` of an array, a
-record, a pickle, or a message compare each pair of parts as the methods
-`op :==:` and `op :<=>:` do; those of a `quant` compare its value by the
-value's own method of the same name.
+Every value has the methods of the [class](../runtime/class.md) `Any`, which
+every other class is under. The class's [reference
+page](../../reference/core/base/Any.md) specifies them:
 
-#### `.class`
+* [`.class`](../../reference/core/base/Any.md#class) and
+  [`.hash()`](../../reference/core/base/Any.md#hash), which give the value's
+  class and its [hash](./hashing.md).
+* [`.objectReady`](../../reference/core/base/Any.md#objectready), which tells
+  whether the value is [ready](../flan/initialization.md#readiness) for use.
+  Every value is, but for an object of a class which a program defines, or such
+  a class itself, until it is made in full.
+* Four which compare it with another value:
+  [`op :==:`](../../reference/core/base/Any.md#data-model-equality-operators-x--y-and-x--y)
+  and
+  [`op :<=>:`](../../reference/core/base/Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
+  by the data model's [equality](#equality) and [order](#order), and
+  [`op ==`](../../reference/core/base/Any.md#intra-type-equality-operators-x--y-and-x--y)
+  and
+  [`op <=>`](../../reference/core/base/Any.md#quaternary-compare-operators-x--y-x--y-and-the-like),
+  by the [intra-type comparisons](#the-intra-type-comparisons).
+* [`op as`](../../reference/core/base/Any.md#coercion-operator-x-as-c), the
+  value's side of the [coercion
+  operator](../flan/operators.md#the-coercion-operator-as) `as`.
 
-```
-.class :: Class
-```
+A class's own page has an entry for one of these only if the class defines it
+anew, as some do `op as`.
 
-The method `get class`: the value's [class](../runtime/class.md), which says
-what it does, as its methods: for a value of a data type, its type's class
-(`Int` for an `int`, and so on; `Pickle` for every pickle, whatever its tag),
-and for an `iota`, `Iota`.
-
-#### `.objectReady`
-
-```
-.objectReady :: Boolean
-```
-
-The method `get objectReady`: whether the value is ready for use. Every
-value is, but an object of a user-defined class whose construction is not
-complete (one `new` has not yet returned, or whose construction failed),
-and a user-defined class whose static initialization is not (see
-[readiness](../flan/initialization.md#readiness)). Asking is never a use of
-the object, so it may be asked of one which is not ready.
-
-#### `.hash()`
-
-```
-.hash(algorithm :: Symbol) :: Hash
-```
-
-The value's hash under the named algorithm (`.hash(@fid1)`), a `hash` value
-whose tag is that symbol. Any other name, or an argument of another class
-(a string included), is an error. The [hashing](./hashing.md) page specifies
-`.hash()` and how each algorithm hashes each type.
-
-#### Data-model equality operator `x :==: y`
-
-```
-."op :==:"(other :: Any) :: Boolean
-```
-
-Whether the value is [equal](#equality) to _other_. For an argument of
-another type, that is `false`. The [comparison](../runtime/comparison.md)
-`:==:` calls this method when its two operands are of one type, and the
-method of a value with parts compares each pair of parts as that comparison
-does.
-
-#### Trinary compare operator `x :<=>: y`
-
-```
-."op :<=>:"(other :: Any) :: Ordering
-```
-
-How the value and _other_ stand in the [order](#order), as a
-[`symbol`](symbol.md): `@"<"` if the value is before _other_, `@"=="` if the
-two are equal, and `@">"` if the value is after it. _other_ must be of the
-value's type: an argument of another type is an error. (The comparisons are
-what order values of two types.) The answer is `@"=="` exactly when the
-method `op :==:` yields `true`. The ordering
-[comparisons](../runtime/comparison.md) call this method when their two
-operands are of one type, and the method of a value with parts orders each
-pair of parts as those comparisons do.
-
-#### Intra-type equality operators `x == y` and `x != y`
-
-```
-."op =="(other :: Any) :: Boolean
-```
-
-Whether the value is [equal to _other_ by the intra-type
-comparison](#the-intra-type-comparisons). _other_ must be of the value's type
-(and of its unit, for a `quant`): an argument of another type is an error.
-The comparisons `==` and `!=` call this method, the second for the opposite
-of what it yields. (There is no method `op !=`.)
-
-#### Quaternary compare operators `x <=> y`, `x < y`, and the like
-
-```
-."op <=>"(other :: Any) :: ?Ordering
-```
-
-How the value and _other_ stand in the [intra-type
-order](#the-intra-type-comparisons), as a `symbol`: `@"<"` if the value is
-before _other_, `@"=="` if the two are equal, and `@">"` if the value is
-after it; and `void` if the two are unordered (which only `float`s and
-`quant`s can be). _other_ must be as for `op ==`. The answer is `@"=="`
-exactly when the method `op ==` yields `true`. The comparisons `<`, `<=`,
-`>`, `>=`, and `<=>` call this method. (There are no methods `op <`, `op
-<=`, `op >`, or `op >=`.)
-
-#### Coercion operator `x as C`
-
-```
-."op as"(class :: Class) :: ?Any
-```
-
-The value's side of the
-[coercion operator](../flan/operators.md#the-coercion-operator-as) `as`
-(<code><i>value</i> as <i>class</i></code>): the value converted to the
-class, or `void`, which is no answer. Every value has the method, and by
-default it gives no answer; the class of a type with conversions (`int`,
-`float`, `string`, `blob`, `array`, and `record`) has its own, listed on
-the type's page, and a [class a program
-defines](../flan/classes.md#getters-and-operators) may define its objects'
-own.
+The methods `op ==` and `op <=>` of an array, a record, a pickle, or a message
+compare each pair of parts as the methods `op :==:` and `op :<=>:` do. Those of
+a `quant` compare its value by the value's own method of the same name.
 
 ### Methods of each type
 

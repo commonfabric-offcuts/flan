@@ -1,0 +1,40 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import { Iota } from core:base
+
+---
+The class which the classes of all objects are under. An object is a value with
+an identity of its own, its `.iota`, such as a function, a stream, or a class.
+The manual's page on [objects](../../../../../docs/manual/runtime/object.md)
+specifies what they share, and which are built in.
+
+A class which a program defines is under this one, whether or not its [class
+statement](../../../../../docs/manual/flan/classes.md) has an `extends`. No
+value's own class is `Object`, and `new Object()` makes none.
+
+An object is equal only to itself. Objects are after every other value in the
+[order](../../../../../docs/manual/data-model/README.md#order) of all values, and
+among themselves are ordered by their classes' names first.
+---
+export class Object extends Any {
+  ---
+  The object's [`Iota`](./Iota.flan), which is its identity. Its `.sequence` is
+  the object's sequence number, and its `.name` is the object's name, by which
+  messages and the `debug` form refer to it. An `iota` is not an object, and has
+  no `.iota`.
+
+  ```console
+  $ flan
+  > stdout.iota.name
+  "stdout"
+  > stdout.iota == stderr.iota
+  false
+  > stdout :==: stdout.iota
+  false
+  ```
+  ---
+  public "get iota"() :: Iota {
+    throw #core.DocSkeleton@1 {}
+  }
+}
