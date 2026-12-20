@@ -119,6 +119,8 @@ guidelines](../../docs/development/coding-guidelines/flan.md#skeletons).
 * `skeletons/core/errors.flan` -- `core:errors`, the rendering of the parts of
   an error as text
   ([`docs/manual/runtime/errors.md`](../../docs/manual/runtime/errors.md)).
+* `skeletons/core/guards.flan` -- `core:guards`, the constructors of guards
+  ([`docs/manual/runtime/guards.md`](../../docs/manual/runtime/guards.md)).
 * `skeletons/core/implementation.flan` -- `core:implementation`, the
   implementation's build and its limits
   ([`docs/manual/runtime/implementation.md`](../../docs/manual/runtime/implementation.md)).

@@ -15,6 +15,8 @@ by its name.
 
 * [`core:errors`](./core/errors.md): Rendering the parts of an error as text, as
   a host reports an uncaught one.
+* [`core:guards`](./core/guards.md): Constructors of guards, the values which a
+  program names after `::` to check an argument, a result, or a variable.
 * [`core:implementation`](./core/implementation.md): What the implementation
   running a program states of itself, as values which the program can read.
 * [`core:options`](./core/options.md): Parsing of a command's arguments against
@@ -28,7 +30,6 @@ holds, with a link to its documentation.
 
 * `core:base`
 * `core:dataFormats`
-* `core:guards`
 * `core:intrinsics`
 
 ## `sys:`

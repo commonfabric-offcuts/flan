@@ -282,7 +282,9 @@ of its own.
     each with its type and its doc, and then its examples. An argument or a
     result with no guard is written with no type. A guard which is a `const` of
     the module is written as the type it stands for: `Int | @none`, not
-    `WidthOrNone`.
+    `WidthOrNone`. The page's summary has each function's arguments with no
+    types, and there a keyword argument whose name is its keyword is in Flan's
+    shorthand: `exact(value, :name?, :span?)`.
 * The Flan in an example follows the manual's
   [style guide](../manual/flan/style.md). An example which departs from it
   on purpose says why, in the prose around it or in a Flan comment (see the

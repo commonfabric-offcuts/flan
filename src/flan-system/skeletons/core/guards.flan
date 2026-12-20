@@ -1,0 +1,223 @@
+---
+Constructors of guards, the values which a program names after `::` to check an
+argument, a result, or a variable. The manual's page on [the
+constructors](../../../../docs/manual/runtime/guards.md) specifies them, and its
+page on [guards](../../../../docs/manual/flan/guards.md) covers where a guard is
+written and when it is checked.
+
+What follows a `::` is a bare name, so a guard made here is bound with `const`
+and then named there. Except for some results of [`union()`](#union), it is an
+object of the class
+[`Guard`](../../../../docs/manual/runtime/guards.md#the-guard-class), whose
+`.accepts()` and `.assertAccepts()` check a value directly.
+
+Where a function here takes a guard, it takes any of these: a class, a `Guard`,
+a forwarder, or an object whose class defines both `.accepts()` and
+`.assertAccepts()`.
+
+**Naming a guard.** A `Guard` has a name, its `.name`, which is in the message
+of the [`NotAccepted`](../../../../docs/manual/flan/errors.md#notaccepted) error
+for a value it does not accept. Each function takes the keyword arguments `name`
+and `span`, to set it. The name is the first of these which there is:
+
+* The `name` given.
+* The location of the `span` given, in the form which
+  [`locationOf()`](./errors.flan#locationof) gives without the source text, such
+  as `app.flan@10+12`. A span with neither a `path` nor a `start` has no
+  location.
+* For a guard made by `from()`, the name of the function given, if that is a
+  `Function` which has one.
+* A neutral name for its kind: `(array guard)`, `(exact guard)`, `(predicate
+  guard)`, or `(union guard)`.
+---
+
+// This is a skeleton, not code which runs: it declares the built-in functions
+// for the reference. See "Skeletons" in `src/flan-system/README.md`. It imports
+// two of those functions for its own guards, by other names, since it declares
+// each one by its own name.
+
+import { Guard } from core:base
+import { arrayOf: makeArrayOf, union: makeUnion } from core:guards
+
+---
+What a guard's name may be given as.
+---
+const Name = makeUnion(Symbol, String)
+
+---
+Several guards. Whatever can be a guard is an `Object`, and nothing narrower
+covers them all.
+---
+const Guards = makeArrayOf(Object)
+
+---
+Makes a guard which accepts an `array` with no holes, if another guard accepts
+each of its elements. The elements are checked in index order.
+
+```console
+$ flan
+> import { arrayOf } from core:guards
+> const Ints = arrayOf(Int, name: @Ints)
+> fn count(xs :: Ints) :: Int => xs.length
+> count([1, 2, 3])
+3
+> count([1, "two"])
+...: The value must be accepted by `Ints`; got a value of class `Array`.
+> Ints.accepts([1, hole])
+false
+```
+
+* args:
+  * element: The guard for the elements.
+  * name: The guard's name.
+  * span: Where the guard is made, a record with the fields of a
+    [`Span`](../../../../docs/manual/flan/ast/spans.md).
+* returns: The guard.
+---
+export fn arrayOf(
+  unused element :: Object, unused :name :: ?Name, unused :span :: ?Record
+) :: Guard {
+  throw #core.DocSkeleton@1 {}
+}
+
+---
+Makes a guard which accepts just one value. It accepts whatever is equal to that
+value by [data-model
+equality](../../../../docs/manual/data-model/README.md#equality) (`:==:`).
+
+```console
+$ flan
+> import { exact, union } from core:guards
+> const Width = union(Int, exact(@auto), name: @Width)
+> Width.accepts(@auto)
+true
+> Width.accepts(@none)
+false
+> exact([1, 2]).accepts([1, 2])
+true
+> exact(1).accepts(1.0)
+false
+```
+
+* args:
+  * value: The value.
+  * name: The guard's name.
+  * span: Where the guard is made, a record with the fields of a
+    [`Span`](../../../../docs/manual/flan/ast/spans.md).
+* returns: The guard.
+---
+export fn exact(
+  unused value, unused :name :: ?Name, unused :span :: ?Record
+) :: Guard {
+  throw #core.DocSkeleton@1 {}
+}
+
+---
+Makes a guard which accepts the values for which a function returns `true`. To
+check a value, the guard calls the function with it. An error which the function
+throws is thrown by the check, and a result which is not a `boolean` is a
+[`GivenFunctionResult`](../../../../docs/manual/flan/errors.md#givenfunctionresult)
+error.
+
+```console
+$ flan
+> import { from } from core:guards
+> fn isPositive(n) => (n instanceof Int) && (n > 0)
+> const Positive = from(isPositive)
+> Positive.accepts(3)
+true
+> Positive.assertAccepts(-3)
+...: The value must be accepted by `isPositive`; got a value of class `Int`.
+```
+
+* args:
+  * predicate: The function, or any other
+    [callable](../../../../docs/manual/runtime/function.md#callables).
+  * name: The guard's name.
+  * span: Where the guard is made, a record with the fields of a
+    [`Span`](../../../../docs/manual/flan/ast/spans.md).
+* returns: The guard.
+---
+export fn from(
+  unused predicate :: Object, unused :name :: ?Name, unused :span :: ?Record
+) :: Guard {
+  throw #core.DocSkeleton@1 {}
+}
+
+---
+Makes a guard which accepts any of the values given. It is a union of a guard
+for each, made as [`exact()`](#exact) makes one, without the duplicates. For
+just one value, it is the exact guard itself.
+
+```console
+$ flan
+> import { oneOf } from core:guards
+> const Mode = oneOf(@light, @dark, name: @Mode)
+> Mode.accepts(@dark)
+true
+> Mode.assertAccepts(@auto)
+...: The value must be accepted by `Mode`; got a value of class `Symbol`.
+```
+
+* args:
+  * value: The first value.
+  * more: Any other values.
+  * name: The guard's name.
+  * span: Where the guard is made, a record with the fields of a
+    [`Span`](../../../../docs/manual/flan/ast/spans.md).
+* returns: The guard.
+---
+export fn oneOf(
+  unused value, unused ...more, unused :name :: ?Name, unused :span :: ?Record
+) :: Guard {
+  throw #core.DocSkeleton@1 {}
+}
+
+---
+Makes a guard which accepts whatever any of its members accepts. The members are
+tried in order, up to the first which accepts the value.
+
+The guard's members are the guards given, as one list with no duplicates:
+
+* A union made by `union()` or `oneOf()` is replaced by its own members.
+* A guard which is in the list already is left out, and so is an exact guard for
+  a value which the list has one for.
+
+With a `name`, or a `span` which has a location, the result is always a new
+guard. Otherwise, an existing guard is the result where one will do:
+
+* If the list has just one member, it is that member.
+* If one of the guards given is a union with the same list, in the same order,
+  it is the first such union.
+
+```console
+$ flan
+> import { union } from core:guards
+> const IntOrString = union(Int, String, name: @IntOrString)
+> IntOrString.accepts("x")
+true
+> IntOrString.assertAccepts(@x)
+...: The value must be accepted by `IntOrString`; got a value of class `Symbol`.
+> union(Int, Int) == Int
+true
+> union(Int, IntOrString) == IntOrString
+true
+> union(Int, IntOrString, name: @Other) == IntOrString
+false
+```
+
+* args:
+  * member: The first guard.
+  * more: Any other guards.
+  * name: The guard's name.
+  * span: Where the guard is made, a record with the fields of a
+    [`Span`](../../../../docs/manual/flan/ast/spans.md).
+* returns: The guard. It is a `Guard`, unless it is a lone member which is some
+  other kind of guard.
+---
+export fn union(
+  unused member :: Object, unused ...more :: Guards, unused :name :: ?Name,
+  unused :span :: ?Record
+) :: Object {
+  throw #core.DocSkeleton@1 {}
+}
