@@ -166,6 +166,36 @@ failed as it ran; 2 for a usage error.`;
   }
 
   /**
+   * Makes the printer of a program's AST on stdout: FVAL1 in the default
+   * layout, styled and laid out per `--tty` and what the output is.
+   *
+   * @param {TtyOptions} tty The tty options.
+   * @param {object} io The I/O environment.
+   * @param {() => ?{ r: number, g: number, b: number }} queryBackground
+   *   Asks the terminal for its background color.
+   * @returns {ValuePrinter} The printer.
+   * @throws {Exit} Thrown if the tty options cannot be drawn on the output,
+   *   which is a usage error.
+   */
+  static #astPrinterFor(tty, io, queryBackground) {
+    try {
+      const record = tty.printOptions(WriteFormat.DEFAULT, {
+        isTTY:   io.isTTY ?? false,
+        columns: io.columns ?? null,
+        env:     io.env ?? {},
+        queryBackground
+      });
+
+      return new ValuePrinter(PrintFormat.fromOptions(record, null, 'print'));
+    } catch (e) {
+      if (e instanceof FlanRuntimeError) {
+        return FlanRunner.#TOOL.usageError(io, `--tty: ${e.message}`);
+      }
+      throw e;
+    }
+  }
+
+  /**
    * Ends the run with status 1, having reported a failure of the program.
    *
    * @param {object} io The I/O environment.
@@ -176,6 +206,36 @@ failed as it ran; 2 for a usage error.`;
   static #fail(io, message) {
     io.write(2, `${message}\n`);
     throw new Exit(1);
+  }
+
+  /**
+   * Ends the run with status 1, reporting an error thrown in handling the
+   * program: in parsing it, checking it, running it, or writing its value or
+   * its AST. An error which is no `FlanError`, such as a stack overflow's
+   * `RangeError`, is a failure of the engine, and is reported as the runtime
+   * error it is in the language, the problem `EngineFailure`, as a vat's
+   * controller sees it. An {@link Exit} is the end of a run whose failure has
+   * been reported, and is thrown again as it is.
+   *
+   * @param {object} io The I/O environment.
+   * @param {*} error What was thrown.
+   * @param {?string} sourceText The program's text, or `null` if this run does
+   *   not have it.
+   * @param {string} sourcePath The program's path, as its spans name it.
+   * @returns {never} Never returns.
+   * @throws {Exit} Always.
+   */
+  static #failWith(io, error, sourceText, sourcePath) {
+    if (error instanceof Exit) {
+      throw error;
+    }
+
+    const flanError = (error instanceof FlanError)
+      ? error
+      : FlanRuntimeError.engineFailure(error);
+
+    FlanRunner.#fail(io,
+      SpanLocations.messageOf(flanError, sourceText, sourcePath));
   }
 
   /**
@@ -392,12 +452,9 @@ failed as it ran; 2 for a usage error.`;
           : FlanParser.parseProgram(text, name, { docs });
       }
     } catch (e) {
-      if (e instanceof FlanSyntaxError) {
-        return FlanRunner.#fail(io, e.message);
-      } else if (e instanceof FlanAstError) {
-        return FlanRunner.#fail(io, `${name}: ${e.message}`);
-      }
-      throw e;
+      return (e instanceof FlanAstError)
+        ? FlanRunner.#fail(io, `${name}: ${e.message}`)
+        : FlanRunner.#failWith(io, e, isAst ? null : text, name);
     }
 
     // Where the program's spans point: into the text, or, for an AST, into
@@ -408,76 +465,58 @@ failed as it ran; 2 for a usage error.`;
     const sourcePath = isAst ? (program.span?.path ?? name) : name;
 
     if (debugAst) {
-      FlanRunner.#writeAst(program, tty, io, queryBackground);
+      const printer = FlanRunner.#astPrinterFor(tty, io, queryBackground);
+
+      try {
+        printer.print(program, (t) => io.write(1, t));
+      } catch (e) {
+        return FlanRunner.#failWith(io, e, sourceText, sourcePath);
+      }
+
       return 0;
     }
 
-    // The program takes the vat's grant through the names it uses free:
-    // each one the grant has is bound to that member of it.
-    const vat     = new Vat(imports);
-    const unbound = ProgramChecks.unboundOf(program, vat.grant.keys());
-
-    if (unbound !== null) {
-      const location = (unbound.span === null)
-        ? null
-        : SpanLocations.locationOf(sourceText, sourcePath, unbound.span);
-
-      FlanRunner.#fail(io, (location === null)
-        ? `flan: ${unbound.message}`
-        : `${location}: ${unbound.message}`);
-    }
-
-    // The program is translated with the vat's intrinsics and import sources;
-    // an import of a source or a name which is not there is located in the
-    // program, as an unbound variable is.
-    let prepared;
-
-    try {
-      prepared = vat.prepareProgram(program);
-    } catch (e) {
-      if (e instanceof FlanRuntimeError) {
-        return FlanRunner.#fail(io,
-          SpanLocations.messageOf(e, sourceText, sourcePath));
-      }
-      throw e;
-    }
-
-    // With `--eval`, the program's value, if it produces one, is printed to
-    // `stdout` as the program's own `core.dataFormats.debug.write(stdout, v)`
-    // would with no options, except that an object of a user-defined class
-    // shows its state (the host's own rendering, as tooling, may): the
-    // expression's, or the block's (its `=>` result). A program run from a
-    // file prints only what it prints itself.
     // The vat releases what it holds when the program ends, however it
     // ends, as any vat does: the files the program opened and left open are
     // closed, and the vats it made end. A call of `exit.break(...)` ends it
     // at once, with the status given (and prints no value).
+    const vat        = new Vat(imports);
     const fileSystem = vat.capabilityElseNull('fileSystem');
     const vats       = vat.capabilityElseNull('vats');
 
     try {
-      const value = prepared.evaluateElseNull(vat.environmentFor(program));
+      // The program takes the vat's grant through the names it uses free:
+      // each one the grant has is bound to that member of it.
+      const unbound = ProgramChecks.unboundOf(program, vat.grant.keys());
 
+      if (unbound !== null) {
+        const location = (unbound.span === null)
+          ? null
+          : SpanLocations.locationOf(sourceText, sourcePath, unbound.span);
+
+        FlanRunner.#fail(io, (location === null)
+          ? `flan: ${unbound.message}`
+          : `${location}: ${unbound.message}`);
+      }
+
+      // The program is translated with the vat's intrinsics and import
+      // sources; an import of a source or a name which is not there is
+      // located in the program, as an unbound variable is.
+      const prepared = vat.prepareProgram(program);
+      const value    = prepared.evaluateElseNull(vat.environmentFor(program));
+
+      // With `--eval`, the program's value, if it produces one, is printed to
+      // `stdout` as the program's own `core.dataFormats.debug.write(stdout,
+      // v)` would with no options, except that an object of a user-defined
+      // class shows its state (the host's own rendering, as tooling, may): the
+      // expression's, or the block's (its `=>` result). A program run from a
+      // file prints only what it prints itself.
       if (evaluate && (value !== null)) {
         stdout.printValue(value, FlanRunner.#RESULT_FORMAT);
       }
     } catch (e) {
-      const status = vat.exitStatusOf(e);
-
-      if (status !== null) {
-        return status;
-      }
-
-      // An error which is no `FlanError`, such as a stack overflow's
-      // `RangeError`, is a failure of the engine, in evaluating the program or
-      // in printing its value. We report it as the runtime error it is in the
-      // language, the problem `EngineFailure`, as a vat's controller sees it.
-      const error = (e instanceof FlanError)
-        ? e
-        : FlanRuntimeError.engineFailure(e);
-
-      return FlanRunner.#fail(io,
-        SpanLocations.messageOf(error, sourceText, sourcePath));
+      return vat.exitStatusOf(e)
+        ?? FlanRunner.#failWith(io, e, sourceText, sourcePath);
     } finally {
       vat.finish();
 
@@ -491,39 +530,6 @@ failed as it ran; 2 for a usage error.`;
     }
 
     return 0;
-  }
-
-  /**
-   * Writes the program's AST to stdout, as FVAL1 in the default layout,
-   * styled and laid out per `--tty` and what the output is.
-   *
-   * @param {Program} program The program.
-   * @param {TtyOptions} tty The tty options.
-   * @param {object} io The I/O environment.
-   * @param {() => ?{ r: number, g: number, b: number }} queryBackground
-   *   Asks the terminal for its background color.
-   */
-  static #writeAst(program, tty, io, queryBackground) {
-    let printer;
-
-    try {
-      const record = tty.printOptions(WriteFormat.DEFAULT, {
-        isTTY:   io.isTTY ?? false,
-        columns: io.columns ?? null,
-        env:     io.env ?? {},
-        queryBackground
-      });
-
-      printer = new ValuePrinter(
-        PrintFormat.fromOptions(record, null, 'print'));
-    } catch (e) {
-      if (e instanceof FlanRuntimeError) {
-        FlanRunner.#TOOL.usageError(io, `--tty: ${e.message}`);
-      }
-      throw e;
-    }
-
-    printer.print(program, (t) => io.write(1, t));
   }
 
   /**

@@ -152,10 +152,11 @@ Past a bound, where the size is known before the work is done, the value or text
 is an error of its own, as each entry below states; so are text nested past the
 limit on nesting, a value nested too deep to write, and values nested too deep
 to compare. Each such error ends the run: no `try` catches it (see [errors past
-the limits](./flan/errors.md#errors-which-end-the-run)). Otherwise an
-implementation-specific error may surface, and how it looks is not part of what
-is promised: past the other bounds on nesting depth, or where the engine reaches
-a bound of its own first (as the entries below say).
+the limits](./flan/errors.md#errors-which-end-the-run)). Otherwise, past the
+other bounds on nesting depth, or where the engine reaches a bound of its own
+first (as the entries below say), the failure is the engine's: it is reported as
+an error, but how that error looks is specific to the implementation, and not
+part of what is promised.
 The exit status is that of any other error at the same point, or `134` when the
 heap is exhausted. Either way, output already written for earlier values stays
 written, as for any [error](./fvi/README.md#errors-and-exit-status).
@@ -257,16 +258,17 @@ reaches about twice over or more; and recursion to 256 calls deep (see
 * **Crossing between vats.** A value
   [crosses](./runtime/vats.md#what-crosses) into another vat whatever its
   depth, bounded only by memory, in the same way.
-* **Everything else.** Writing the `debug` form and evaluation are
-  recursive, so the depth they handle is bounded by the engine's call stack
+* **Everything else.** Parsing Flan, evaluation, and writing the `debug` form
+  are recursive, so the depth they handle is bounded by the engine's call stack
   (for calls of Flan functions, see [recursion depth](#recursion-depth));
   so is a writer called with less of the stack free than it needs. Past the
-  bound, the run ends with an error: in evaluating the program, or in writing
-  its value (a result of `fvi`, or what `flan --eval` prints), the problem
-  [`EngineFailure`](./flan/errors.md#enginefailure); and elsewhere, as in
-  parsing the program, an implementation-specific error. With
-  `--incremental-writes=on`, a value whose writing ends that way has had its
-  text before that point written, and a newline after it.
+  bound, the run ends with an error, the problem
+  [`EngineFailure`](./flan/errors.md#enginefailure): in parsing the program, or
+  an argument or input of `fvi` which is Flan (`flan-code`); in evaluating the
+  program; or in writing its value (a result of `fvi`, or what `flan --eval`
+  prints) or its AST (`flan --debug-ast`). With `--incremental-writes=on`, a
+  value whose writing ends that way has had its text before that point written,
+  and a newline after it.
 
 | Nesting | Deepest that works |
 |---------|--------------------|

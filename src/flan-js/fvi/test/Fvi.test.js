@@ -1471,6 +1471,18 @@ describe('`args`, `argv`, and `env`', () => {
     }
   });
 
+  test.each([
+    ['nested parentheses', `${'('.repeat(20000)}1${')'.repeat(20000)}`],
+    ['a flat sum, whose AST is deep', `1${' + 1'.repeat(20000)}`]
+  ])('reports a failure of the engine in parsing an argument, naming it, with status 2: %s', (label_unused, arg) => {
+    expect(run(['--no-read', '--arg-format=flan-code', 'args', '1', arg]))
+      .toStrictEqual({
+        status: 2,
+        stdout: '',
+        stderr: 'argument #2: The engine failed: the stack overflowed.\n'
+      });
+  });
+
   test('is a usage error for a malformed `--arg-format`', () => {
     for (const [arg, message] of [
       ['--arg-format', '`--arg-format` needs a format.'],

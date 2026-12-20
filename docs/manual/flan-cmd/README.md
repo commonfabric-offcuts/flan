@@ -416,9 +416,10 @@ $ flan --eval 'it'
 program:1:1-2: Unbound variable: `it`.
 ```
 
-A failure of the engine in running the program, or in printing its value with
-`--eval`, such as running out of stack, has no location, and is reported as its
-message alone, as `fvi` reports one with `--no-read` (the problem
+A failure of the engine in parsing the program, in running it, or in writing its
+value (with `--eval`) or its AST (with `--debug-ast`), such as running out of
+stack, has no location, and is reported as its message alone, as `fvi` reports
+one with `--no-read` (the problem
 [`EngineFailure`](../flan/errors.md#enginefailure)):
 
 ```console
@@ -480,7 +481,10 @@ With `--debug-ast`, `flan` parses the program and writes its AST, the
 [`Program`](../flan/ast/ProgramAst.md)), as one FVAL1 value in the
 [indented form](../formats/fval1/README.md#output-forms), with spans (the
 root's naming the program), and runs nothing. A program that does not parse
-is reported as when running it. The AST leaves out the text of the program's
+is reported as when running it, and so, with nothing written, is an AST nested
+too deep to write as FVAL1 (see [nesting depth](../limits.md#nesting-depth)):
+an AST nests several levels for each level of its program's source. The AST
+leaves out the text of the program's
 [doc comments](../flan/doc-comments.md#doc-comments), unless the option is
 `--debug-ast=docs`, which keeps each one's text as the `doc` of what it
 documents.

@@ -1377,12 +1377,13 @@ run](#errors-which-end-the-run)). It is seen as the cause of a `VatEnded` error,
 in the vat that called it, where a `catch` can catch that error;
 [`fvi`](../fvi/README.md#errors-and-exit-status) and
 [`flan`](../flan-cmd/README.md#errors-and-exit-status) report it as the failure
-of the program they run. _kind_ is `@stackOverflow` for a stack overflow (the
-program's recursion too deep, say), and `@other` for any other failure, whose
-_message_ is the engine's own account of it. Unlike the other texts on this
-page, these are not part of the specification: no particular wording is
-promised, nor any detail of the problem, and either may differ between
-implementations, engines, and versions.
+of the program they run, whether it arose in parsing the program, its arguments,
+or its input, in evaluating the program, or in writing its value or its AST.
+_kind_ is `@stackOverflow` for a stack overflow (the program's recursion too
+deep, say), and `@other` for any other failure, whose _message_ is the engine's
+own account of it. Unlike the other texts on this page, these are not part of
+the specification: no particular wording is promised, nor any detail of the
+problem, and either may differ between implementations, engines, and versions.
 
 #### Exited
 
