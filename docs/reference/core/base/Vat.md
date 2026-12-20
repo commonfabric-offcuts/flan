@@ -173,8 +173,8 @@ the problem [`VatInitFailed`](../../../manual/flan/errors.md#vatinitfailed).
 
 * `grant :: ?Any` (optional): What the vat is given, which [crosses into
   it](../../../manual/runtime/vats.md#what-crosses). For a program which takes
-  its grant through the names it uses free, it must be a record, and none is the
-  same as an empty one.
+  its grant through the names it uses free, it must be a record with an entry
+  for each of them, and none is the same as an empty one.
 
 **Returns** `?Any`: The vat's face, which crosses out of it, or `void` if its
 program gives none.

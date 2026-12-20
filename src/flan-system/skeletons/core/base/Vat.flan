@@ -135,7 +135,8 @@ export final class Vat extends Object {
     * grant: What the vat is given, which [crosses into
       it](../../../../../docs/manual/runtime/vats.md#what-crosses). For a
       program which takes its grant through the names it uses free, it must be a
-      record, and none is the same as an empty one.
+      record with an entry for each of them, and none is the same as an empty
+      one.
   * returns: The vat's face, which crosses out of it, or `void` if its program
     gives none.
   ---
