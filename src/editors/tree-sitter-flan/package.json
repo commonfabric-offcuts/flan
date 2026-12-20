@@ -2,7 +2,7 @@
   "name": "tree-sitter-flan",
   "version": "0.1.0",
   "description": "Flan grammar for tree-sitter",
-  "license": "Apache-2.0",
+  "license": "0BSD",
   "repository": {
     "type": "git",
     "url": "https://github.com/commonfabric-offcuts/flan",
