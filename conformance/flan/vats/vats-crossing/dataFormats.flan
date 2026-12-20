@@ -1,0 +1,36 @@
+import { flanCode, fval1, json } from core:dataFormats
+import { dataFormats: all } from core:
+
+const program = flanCode.parse("""
+  import { DataFormat, RewindableInputStream } from core:base
+  import { fval1, json } from core:dataFormats
+  import { dataFormats: all } from core:
+
+  fn main(g :: Record) :: Record => {
+    here: [
+      g[@json] == json,
+      g[@all] :==: all,
+      g[@json] instanceof DataFormat,
+      g[@json].class.name,
+      g[@fval1].parse("[1]"),
+      g[@json].reader(new RewindableInputStream(g[@stdin])).class.name
+    ],
+    debuggers: [
+      g[@format].class.name,
+      g[@format].name,
+      g[@format] instanceof DataFormat
+    ],
+    echo: g,
+    own: fval1
+  }
+  """)
+const sent = { :all, :fval1, :json, :stdin, format: debugger.format }
+const got = vats.make(program).init(sent)
+fval1.write(stdout, [
+  got[@here],
+  got[@own] == fval1,
+  got[@echo][@json] == json,
+  got[@echo][@all] :==: all,
+  got[@debuggers],
+  got[@echo][@format] == debugger.format
+])

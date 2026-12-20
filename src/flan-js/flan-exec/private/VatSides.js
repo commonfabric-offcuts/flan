@@ -181,8 +181,9 @@ export class VatSide {
  *   state; for an output stream: its print sink and closed state), so reads
  *   and writes interleave in order and closing either closes both.
  * * The built-in objects every vat shares (built-in classes, metaclasses,
- *   shared `core:` functions, and `core:intrinsics`'s standard set, identified
- *   by `sequence < 0n`) cross as themselves. A vat's own intrinsics take an
+ *   shared `core:` functions, the data formats of `core:dataFormats`, and
+ *   `core:intrinsics`'s standard set, identified by `sequence < 0n`) cross as
+ *   themselves. A vat's own intrinsics take an
  *   ordinary `0+` `iota` and cross as a forwarder.
  * * Any other object (an exit breaker or a block's breaker among them)
  *   becomes a forwarder (`FabricForwarder`) in the receiving vat, and any

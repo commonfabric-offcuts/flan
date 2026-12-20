@@ -5,7 +5,9 @@ import {
 } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import {
-  BuiltIns, FabricDebugger, FabricDebuggerFormat, FabricFormatReader
+  BuiltIns, FabricDataFormat, FabricDataFormats, FabricDebugFormat,
+  FabricDebugger, FabricDebuggerFormat, FabricFlanCodeFormat,
+  FabricFormatReader, FabricStringFormat, FabricValueFormat
 } from '@this/std-builtins';
 import {
   FabricBreaker, FabricError, FabricErrors, FabricFileSystem, FabricForwarder,
@@ -63,18 +65,21 @@ describe('BuiltIns', () => {
       FabricRewindableInputStream.CLASS, FabricStreamMark.CLASS,
       FabricTerminal.CLASS, FabricVat.CLASS, FabricVats.CLASS,
       FabricForwarder.CLASS, FabricDebugger.CLASS, FabricDebuggerFormat.CLASS,
-      FabricFormatReader.CLASS
+      FabricDataFormat.CLASS, FabricDebugFormat.CLASS,
+      FabricFlanCodeFormat.CLASS, FabricStringFormat.CLASS,
+      FabricValueFormat.CLASS, FabricFormatReader.CLASS
     ];
-    const sharedFunctions = [
+    const sharedObjects = [
       FabricTty.RECORD.getElseNull('modeOf'),
       ...FabricErrors.RECORD.values(),
-      ...FabricGuards.RECORD.values()
+      ...FabricGuards.RECORD.values(),
+      ...FabricDataFormats.RECORD.values()
     ];
     const sharedSeqs = [
       ...classes.flatMap(
         (cls) => [cls.iota.sequence, cls.metaclass.iota.sequence]),
-      ...sharedFunctions.map(
-        (fn) => /** @type {FabricObject} */ (fn).iota.sequence),
+      ...sharedObjects.map(
+        (obj) => /** @type {FabricObject} */ (obj).iota.sequence),
       FabricIntrinsics.INSTANCE.iota.sequence,
       derived.iota.sequence
     ];

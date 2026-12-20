@@ -1,7 +1,10 @@
-import { BaseFabricValue, FabricClass, FabricObject } from '@this/data-model';
+import { BaseFabricValue, FabricClass } from '@this/data-model';
 import { PrintFormat } from '@this/std-print';
 
 import { FabricDataFormat } from '#x/FabricDataFormat';
+
+/** @typedef {import('@this/data-model').FabricIota} FabricIota */
+/** @typedef {import('@this/data-model').FabricObject} FabricObject */
 
 /**
  * The data format of a `debugger` (see the manual's page on `debugger`),
@@ -11,19 +14,19 @@ import { FabricDataFormat } from '#x/FabricDataFormat';
  * defines, as `debugger`'s `inspectTo` does. It has a data format's `write`
  * and nothing more (no `reader`, `readToEnd`, or `parse`, as `debug` has
  * none), so that it stands where a data format does, as a host writes its
- * results with it.
- * Being a capability, it is an object, not data; it crosses into another
- * vat by being made again there, as the format of its `debugger` made again
- * (see `VatSides`).
+ * results with it. Being a capability, it is of its own vat, not one which
+ * every vat shares, as the formats of `core:dataFormats` are: it crosses into
+ * another vat by being made again there, as the format of its `debugger` made
+ * again (see `VatSides`).
  */
-export class FabricDebuggerFormat extends FabricObject {
+export class FabricDebuggerFormat extends FabricDataFormat {
   /** @type {FabricObject} The `debugger` this is the format of. */
   #debugger;
 
   /**
    * Constructs an instance.
    *
-   * @param {import('@this/data-model').FabricIota} iota The `iota`.
+   * @param {FabricIota} iota The `iota`.
    * @param {FabricObject} debuggerObj The `debugger` this is the format of.
    */
   constructor(iota, debuggerObj) {
@@ -54,7 +57,8 @@ export class FabricDebuggerFormat extends FabricObject {
    * @returns {null} `void`.
    */
   _model_write(stream, value, keywords = null) {
-    return FabricDebuggerFormat.writeTo('write', 1, stream, value, keywords);
+    return FabricDebuggerFormat.writeWithStateTo(
+      'write', 1, stream, value, keywords);
   }
 
   //
@@ -65,7 +69,8 @@ export class FabricDebuggerFormat extends FabricObject {
   static CLASS_NAME = 'DebuggerFormat';
 
   /** @type {FabricClass} The class of these objects, `DebuggerFormat`. */
-  static CLASS = FabricClass.define('DebuggerFormat');
+  static CLASS = FabricClass.define(
+    'DebuggerFormat', FabricDataFormat.CLASS);
 
   /** @type {string} The name of the `iota` of the host's one. */
   static NAME = 'debuggerFormat';
@@ -91,7 +96,7 @@ export class FabricDebuggerFormat extends FabricObject {
    *   arguments, or `null` for none.
    * @returns {null} `void`.
    */
-  static writeTo(method, index, stream, value, keywords) {
+  static writeWithStateTo(method, index, stream, value, keywords) {
     const output = FabricDataFormat.outputStreamArg(method, index, stream);
 
     BaseFabricValue.mustBeValue(value);

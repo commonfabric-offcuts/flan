@@ -159,6 +159,6 @@ exit 1
 $ flan --eval 'import { debug } from core:dataFormats; debug.parse("1")'
 --
 stderr:
-program:1:41-56: Cannot call `.parse()` on a value of class `Pickle`.
+program:1:41-56: Cannot call `.parse()` on `debug`: it has no such method.
 --
 exit 1

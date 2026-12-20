@@ -13,7 +13,8 @@ import { FabricIota } from '#x/FabricIota';
  * one made first has the smaller number.
  *
  * Process-wide shared built-in objects (built-in classes, metaclasses,
- * shared `core:` functions, `core:intrinsics`, and shared guards) take
+ * shared `core:` functions, the data formats, `core:intrinsics`, and shared
+ * guards) take
  * negative sequence numbers from `-1` downward via {@link
  * IotaFactory.makeShared}, so they never collide with any vat's `0+`
  * sequence and cross between vats as themselves.
@@ -54,10 +55,10 @@ export class IotaFactory {
 
   /**
    * Makes an `iota` for a process-wide shared built-in singleton (a built-in
-   * class, metaclass, shared `core:` function, `core:intrinsics`, or shared
-   * guard), allocating the next negative sequence number from `-1` downward.
-   * Negative numbers never collide with any vat's `0+` sequence and identify
-   * shared singletons when crossing between vats.
+   * class, metaclass, shared `core:` function, data format, `core:intrinsics`,
+   * or shared guard), allocating the next negative sequence number from `-1`
+   * downward. Negative numbers never collide with any vat's `0+` sequence and
+   * identify shared singletons when crossing between vats.
    *
    * Every call must happen at module load (or during host setup, such as
    * deriving a host intrinsics set), never in response to a running program:

@@ -24,9 +24,10 @@ the built package, never in the source tree), and the implementation's
 recursion and source nesting, the stated guarantee), and its `fvj1`, the FVJ1
 guarantees, from `@this/codec-fvj1`'s `Fvj1Guarantees`.
 `FabricDataFormats.RECORD` is `core:dataFormats`, the data formats by name,
-each a `FabricDataFormat`, a `pickle` tagged `core.DataFormat`: readable
-formats have `readToEnd()` (reading the rest of any `InputStream` or forwarder
-as one value) and series formats have `reader()` (making a `FabricFormatReader`
+objects which every vat shares, each of a subclass of `FabricDataFormat` for its
+methods (`FabricValueFormat`, `FabricFlanCodeFormat`, `FabricStringFormat`, or
+`FabricDebugFormat`): readable formats have `readToEnd()` (reading the rest of
+any `InputStream` or forwarder as one value) and series formats have `reader()` (making a `FabricFormatReader`
 of class `FormatReader` over a `RewindableInputStream` or forwarder, reading
 values in FVAL1, FVJ1, JSON, and JSON with comments through the codecs' parsers,
 or `string` split into strings; `flanCode` has only `readToEnd()` and `parse()`,

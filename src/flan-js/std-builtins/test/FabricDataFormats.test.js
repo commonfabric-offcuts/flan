@@ -1,9 +1,14 @@
 import {
-  FabricArray, FabricBlob, FabricInt, FabricRecord, FabricString,
-  FabricSymbol
+  FabricArray, FabricBlob, FabricInt, FabricObject, FabricRecord,
+  FabricString, FabricSymbol, IotaFactory
 } from '@this/data-model';
-import { FlanRuntimeError, FlanSyntaxError } from '@this/error';
-import { FabricDataFormat, FabricDataFormats } from '@this/std-builtins';
+import {
+  FlanArgError, FlanRuntimeError, FlanSyntaxError
+} from '@this/error';
+import {
+  FabricDataFormat, FabricDataFormats, FabricDebugFormat,
+  FabricFlanCodeFormat, FabricStringFormat, FabricValueFormat
+} from '@this/std-builtins';
 
 /**
  * Gets a format by name, as `core:dataFormats` holds it.
@@ -32,12 +37,44 @@ describe('FabricDataFormats', () => {
       expect(format.formatName).toBe(name);
       expect(payload.getElseNull(name)).toBe(format);
       expect(FabricDataFormats.forNameElseNull(name)).toBe(format);
-      expect(format.tag).toStrictEqual(new FabricSymbol('core.DataFormat'));
-      expect(format.payload).toStrictEqual(
-        new FabricRecord([['name', new FabricSymbol(name)]]));
     }
 
     expect(FabricDataFormats.forNameElseNull('yaml')).toBeNull();
+  });
+
+  test.each`
+    name          | cls
+    ${'debug'}    | ${FabricDebugFormat}
+    ${'flanCode'} | ${FabricFlanCodeFormat}
+    ${'fval1'}    | ${FabricValueFormat}
+    ${'fvj1'}     | ${FabricValueFormat}
+    ${'json'}     | ${FabricValueFormat}
+    ${'jsonc'}    | ${FabricValueFormat}
+    ${'string'}   | ${FabricStringFormat}
+  `('`$name` is an object which every vat shares, of a class under `DataFormat`', ({ name, cls }) => {
+    const format = getter(name);
+
+    expect(format).toBeInstanceOf(FabricObject);
+    expect(format['_model_get class']()).toBe(cls.CLASS);
+    expect(cls.CLASS.superclass).toBe(FabricDataFormat.CLASS);
+    expect(cls.CLASS.isSealed).toBe(false);
+    expect(format['_model_get name']()).toStrictEqual(new FabricSymbol(name));
+    expect(format.iota.name).toBe(name);
+    expect(format.iota.sequence).toBeLessThan(0n);
+  });
+
+  test('a format is equal only to itself', () => {
+    const formats = [...FabricDataFormats.RECORD.values()];
+
+    for (const a of formats) {
+      expect(formats.filter((b) => a.equals(b))).toStrictEqual([a]);
+    }
+  });
+
+  test('`FabricDataFormat` is abstract, and its class sealed', () => {
+    expect(() => new FabricDataFormat(new IotaFactory().makeIota('x')))
+      .toThrow(FlanArgError);
+    expect(FabricDataFormat.CLASS.isSealed).toBe(true);
   });
 
   test.each`

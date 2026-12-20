@@ -23,14 +23,15 @@ describe('CoreSources.recordElseNull()', () => {
     const record = recordOf('base');
 
     expect([...record.keys()].sort()).toStrictEqual([
-      'Any', 'Array', 'Blob', 'Boolean', 'Breaker', 'Class', 'Debugger',
-      'DebuggerFormat', 'Error',
-      'FileSystem', 'Float', 'FormatReader', 'Forwarder', 'Function', 'Guard',
+      'Any', 'Array', 'Blob', 'Boolean', 'Breaker', 'Class', 'DataFormat',
+      'DebugFormat', 'Debugger', 'DebuggerFormat', 'Error', 'FileSystem',
+      'FlanCodeFormat', 'Float', 'FormatReader', 'Forwarder', 'Function',
+      'Guard',
       'Hash',
       'InputStream', 'Int', 'Intrinsics', 'Iota', 'Message', 'Null', 'Object',
       'OutputStream', 'Pickle', 'Quant', 'Record', 'RewindableInputStream',
-      'StreamMark', 'String', 'Symbol', 'Terminal', 'Undefined', 'Value',
-      'Vat', 'Vats'
+      'StreamMark', 'String', 'StringFormat', 'Symbol', 'Terminal',
+      'Undefined', 'Value', 'ValueFormat', 'Vat', 'Vats'
     ]);
     expect([...record.values()].every((v) => v instanceof FabricClass))
       .toBe(true);

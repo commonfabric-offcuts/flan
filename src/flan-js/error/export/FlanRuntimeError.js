@@ -868,9 +868,7 @@ export class FlanRuntimeError extends FlanError {
 
   /**
    * A pickle whose tag does not fit the type tag syntax
-   * (`(<prefix>.)*<name>@<version>`), and so cannot be written as FVAL1. A
-   * runtime value, such as a data format (tagged `core.DataFormat`), gets
-   * this error.
+   * (`(<prefix>.)*<name>@<version>`), and so cannot be written as FVAL1.
    *
    * @param {string} tag The tag.
    * @returns {FlanRuntimeError} The error.
@@ -1679,8 +1677,8 @@ export class FlanRuntimeError extends FlanError {
    * A class statement whose superclass (what its `extends` expression gives)
    * is a class which no class may extend: one declared `final`, a built-in
    * class (all but `Object` are final), or a metaclass; or `Value`, `Any`,
-   * or `InputStream`, which are sealed (their subclasses are the built-in
-   * ones alone).
+   * `DataFormat`, or `InputStream`, which are sealed (their subclasses are the
+   * built-in ones alone).
    *
    * @param {string} className The superclass's name.
    * @param {boolean} [sealed] Whether the class is sealed, not final;

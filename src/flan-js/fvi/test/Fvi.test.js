@@ -1502,21 +1502,21 @@ describe('`args`, `argv`, and `env`', () => {
       .toStrictEqual({ status: 0, stdout: '[]\n', stderr: '' });
   });
 
-  test('writes a runtime value as a pickle in `debug`, and exits with status 1 for FVAL1 and FVJ1 (its tag) and JSON', () => {
+  test('writes an object in `debug`, and exits with status 1 for FVAL1, FVJ1, and JSON, which have no form for one', () => {
     const json    = 'import { json } from core:dataFormats; json';
     const written = run(['--no-read', '--write-format=debug:compact', json]);
 
     expect(written).toStrictEqual({
       status: 0,
-      stdout: '#core.DataFormat{name:@json}\n',
+      stdout: '#ValueFormat(json)\n',
       stderr: ''
     });
 
     for (const [format, message] of [
-      ['fval1', 'Cannot write the pickle tag `core.DataFormat` as FVAL1.'],
-      ['fvj1', 'Cannot write the pickle tag `core.DataFormat` as FVJ1.'],
-      ['json', 'Cannot write a value of class `Pickle` as JSON.'],
-      ['jsonc', 'Cannot write a value of class `Pickle` as JSON.']
+      ['fval1', 'Cannot write a value of class `ValueFormat` as FVAL1.'],
+      ['fvj1', 'Cannot write a value of class `ValueFormat` as FVJ1.'],
+      ['json', 'Cannot write a value of class `ValueFormat` as JSON.'],
+      ['jsonc', 'Cannot write a value of class `ValueFormat` as JSON.']
     ]) {
       const result = run(['--no-read', `--write-format=${format}`,
         'import { json } from core:dataFormats; 1.0; json']);
@@ -2351,7 +2351,7 @@ describe('the command-line prelude', () => {
 
     expect(result.stderr).toBe('');
     expect(result.stdout).toBe('[["x"],@OutputStream,false,@Record,5]\n'
-      + '[@Function,@Pickle,@light,@Intrinsics]\n');
+      + '[@Function,@ValueFormat,@light,@Intrinsics]\n');
   });
 
   test('makes its names imports, which a program may not declare again', () => {

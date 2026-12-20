@@ -1,3 +1,4 @@
+import { FabricClass, IotaFactory } from '@this/data-model';
 import { PrintFormat } from '@this/std-print';
 
 import { FabricDataFormat } from '#x/FabricDataFormat';
@@ -5,16 +6,21 @@ import { FabricDataFormat } from '#x/FabricDataFormat';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /**
- * The `debug` form, as a data format: write-only, since nothing reads it
- * back, so it has `write` and no `reader`, `readToEnd`, or `parse`.
+ * The `debug` form, as a data format, of class `DebugFormat`: write-only,
+ * since nothing reads it back, so it has `write` and no `reader`, `readToEnd`,
+ * or `parse`.
  */
-export class DebugDataFormat extends FabricDataFormat {
+export class FabricDebugFormat extends FabricDataFormat {
   /**
    * Constructs an instance.
    */
   constructor() {
-    super(PrintFormat.DEBUG);
+    super(IotaFactory.makeShared(PrintFormat.DEBUG));
   }
+
+  //
+  // Instance members
+  //
 
   /**
    * Applies the model method `write`: writes a value to an output stream in
@@ -30,6 +36,16 @@ export class DebugDataFormat extends FabricDataFormat {
   _model_write(stream, value, keywords = null) {
     return FabricDataFormat.writeTo(this.formatName, stream, value, keywords);
   }
+
+  //
+  // Static members
+  //
+
+  /** @override */
+  static CLASS_NAME = 'DebugFormat';
+
+  /** @type {FabricClass} The class of these objects, `DebugFormat`. */
+  static CLASS = FabricClass.define('DebugFormat', FabricDataFormat.CLASS);
 
   static {
     this._prot_keywordArgs('write',

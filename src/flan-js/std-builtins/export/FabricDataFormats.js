@@ -4,18 +4,19 @@ import { JsonParser, JsoncParser } from '@this/codec-json';
 import { FabricRecord } from '@this/data-model';
 import { PrintFormat } from '@this/std-print';
 
-import { DebugDataFormat } from '#p/DebugDataFormat';
-import { FlanCodeDataFormat } from '#p/FlanCodeDataFormat';
-import { StringDataFormat } from '#p/StringDataFormat';
-import { ValueDataFormat } from '#p/ValueDataFormat';
 import { FabricDataFormat } from '#x/FabricDataFormat';
+import { FabricDebugFormat } from '#x/FabricDebugFormat';
+import { FabricFlanCodeFormat } from '#x/FabricFlanCodeFormat';
+import { FabricStringFormat } from '#x/FabricStringFormat';
+import { FabricValueFormat } from '#x/FabricValueFormat';
 
 /**
  * The data formats (see {@link FabricDataFormat}), by name: what the import
  * source `core:dataFormats` holds ({@link FabricDataFormats.RECORD}), and how
  * tools that read and write outside a program find the format an option
- * names ({@link FabricDataFormats.forNameElseNull}). The formats are shared
- * by every vat.
+ * names ({@link FabricDataFormats.forNameElseNull}). The formats are objects
+ * which every vat shares, each made here, once, as this module loads, with an
+ * `iota` from `IotaFactory.makeShared()`.
  */
 export class FabricDataFormats {
   // @defaultConstructor
@@ -24,26 +25,26 @@ export class FabricDataFormats {
   // Static members
   //
 
-  /** @type {DebugDataFormat} The `debug` form, write-only. */
-  static #DEBUG = new DebugDataFormat();
+  /** @type {FabricDebugFormat} The `debug` form, write-only. */
+  static #DEBUG = new FabricDebugFormat();
 
-  /** @type {FlanCodeDataFormat} Flan code, read as its AST. */
-  static #FLAN_CODE = new FlanCodeDataFormat();
+  /** @type {FabricFlanCodeFormat} Flan code, read as its AST. */
+  static #FLAN_CODE = new FabricFlanCodeFormat();
 
-  /** @type {ValueDataFormat} FVAL1. */
-  static #FVAL1 = new ValueDataFormat(PrintFormat.FVAL1, Fval1Parser);
+  /** @type {FabricValueFormat} FVAL1. */
+  static #FVAL1 = new FabricValueFormat(PrintFormat.FVAL1, Fval1Parser);
 
-  /** @type {ValueDataFormat} FVJ1. */
-  static #FVJ1 = new ValueDataFormat(PrintFormat.FVJ1, Fvj1Parser);
+  /** @type {FabricValueFormat} FVJ1. */
+  static #FVJ1 = new FabricValueFormat(PrintFormat.FVJ1, Fvj1Parser);
 
-  /** @type {ValueDataFormat} JSON. */
-  static #JSON = new ValueDataFormat(PrintFormat.JSON, JsonParser);
+  /** @type {FabricValueFormat} JSON. */
+  static #JSON = new FabricValueFormat(PrintFormat.JSON, JsonParser);
 
-  /** @type {ValueDataFormat} JSON with comments. */
-  static #JSONC = new ValueDataFormat(PrintFormat.JSONC, JsoncParser);
+  /** @type {FabricValueFormat} JSON with comments. */
+  static #JSONC = new FabricValueFormat(PrintFormat.JSONC, JsoncParser);
 
-  /** @type {StringDataFormat} `string`: text, as strings. */
-  static #STRING = new StringDataFormat();
+  /** @type {FabricStringFormat} `string`: text, as strings. */
+  static #STRING = new FabricStringFormat();
 
   /** @type {ReadonlyArray<FabricDataFormat>} The formats, in name order. */
   static #FORMATS = Object.freeze([

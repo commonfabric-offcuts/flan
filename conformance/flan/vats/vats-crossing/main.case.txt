@@ -333,6 +333,37 @@ $ flan --eval "$(cat shared.flan)"
 --
 
 #
+# So does each data format of `core:dataFormats`, which is the one which the
+# other vat imports, in both directions, alone or in a value. One reads there and
+# makes its reader there, as an object of that vat. `debugger.format` is made
+# again there, with its name.
+#
+
+$ flan dataFormats.flan
+[
+  [
+    true,
+    true,
+    true,
+    @ValueFormat,
+    [
+      1
+    ],
+    @FormatReader
+  ],
+  true,
+  true,
+  true,
+  [
+    @DebuggerFormat,
+    @debuggerFormat,
+    true
+  ],
+  true
+]
+--
+
+#
 # Every built-in capability object sent into a vat and back is the original
 # again, and a user-defined object or function named like a built-in crosses
 # as a forwarder rather than being taken for that built-in.

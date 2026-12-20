@@ -1,3 +1,5 @@
+import { FabricClass, IotaFactory } from '@this/data-model';
+
 import { WholeStreamReader } from '#p/WholeStreamReader';
 import { FabricDataFormat } from '#x/FabricDataFormat';
 import { FabricFormatReader } from '#x/FabricFormatReader';
@@ -6,11 +8,11 @@ import { FabricFormatReader } from '#x/FabricFormatReader';
 /** @typedef {import('#x/FabricDataFormat').StreamParser} StreamParser */
 
 /**
- * A value format, as a data format: FVAL1, FVJ1, JSON, or JSON with
- * comments, which reads values with its codec's parser and writes them as
- * an output stream's print sink does.
+ * A value format, as a data format, of class `ValueFormat`: FVAL1, FVJ1, JSON,
+ * or JSON with comments, which reads values with its codec's parser and writes
+ * them as an output stream's print sink does.
  */
-export class ValueDataFormat extends FabricDataFormat {
+export class FabricValueFormat extends FabricDataFormat {
   /** @type {StreamParser} The codec's parser. */
   #parser;
 
@@ -22,10 +24,14 @@ export class ValueDataFormat extends FabricDataFormat {
    * @param {StreamParser} parser The codec's parser.
    */
   constructor(name, parser) {
-    super(name);
+    super(IotaFactory.makeShared(name));
 
     this.#parser = parser;
   }
+
+  //
+  // Instance members
+  //
 
   /** @override */
   get parser() {
@@ -101,6 +107,16 @@ export class ValueDataFormat extends FabricDataFormat {
   _model_write(stream, value, keywords = null) {
     return FabricDataFormat.writeTo(this.formatName, stream, value, keywords);
   }
+
+  //
+  // Static members
+  //
+
+  /** @override */
+  static CLASS_NAME = 'ValueFormat';
+
+  /** @type {FabricClass} The class of these objects, `ValueFormat`. */
+  static CLASS = FabricClass.define('ValueFormat', FabricDataFormat.CLASS);
 
   static {
     this._prot_keywordArgs('parse', ['path']);

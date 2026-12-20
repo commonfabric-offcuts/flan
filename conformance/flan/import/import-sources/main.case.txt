@@ -46,21 +46,11 @@ $ flan --eval 'import { json, fval1 } from core:dataFormats; json.write(stdout, 
 
 $ flan --eval 'import { debug, flanCode, fvj1, jsonc, string } from core:dataFormats; => [debug, flanCode, fvj1, jsonc, string]'
 [
-  #core.DataFormat {
-    name: @debug
-  },
-  #core.DataFormat {
-    name: @flanCode
-  },
-  #core.DataFormat {
-    name: @fvj1
-  },
-  #core.DataFormat {
-    name: @jsonc
-  },
-  #core.DataFormat {
-    name: @string
-  }
+  #DebugFormat(debug),
+  #FlanCodeFormat(flanCode),
+  #ValueFormat(fvj1),
+  #ValueFormat(jsonc),
+  #StringFormat(string)
 ]
 --
 
