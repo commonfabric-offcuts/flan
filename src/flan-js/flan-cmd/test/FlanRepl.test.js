@@ -182,6 +182,28 @@ describe('FlanRepl', () => {
     repl.close();
   });
 
+  test('reports an entry too deep for the engine to parse, and goes on', () => {
+    const { repl, take } = makeRepl();
+
+    repl.evaluate('let n = 10');
+
+    for (const entry of [
+      `n = ${'('.repeat(20000)}1${')'.repeat(20000)}`,
+      `n = 1${' + 1'.repeat(20000)}`
+    ]) {
+      expect(repl.evaluate(entry))
+        .toEqual({ exitStatus: null, wrotePartialLine: false });
+      expect(take()).toEqual({
+        stdout: '',
+        stderr: 'The engine failed: the stack overflowed.\n'
+      });
+    }
+
+    repl.evaluate('n');
+    expect(take()).toEqual({ stdout: '10\n', stderr: '' });
+    repl.close();
+  });
+
   test('restores checkpoint on stack overflow which a `finally` would swallow, and goes on', () => {
     const { repl, take } = makeRepl();
 

@@ -372,6 +372,23 @@ program:1:4: Expected a value.
 exit 1
 
 #
+# An AST nests several levels for each level of its program's source, so that
+# of a program within the 64 levels which are guaranteed (here, records) may be
+# past the 512 levels FVAL1 is written to. It is then an error, with none of
+# the AST written.
+#
+# Style departure: `deep.flan` is on one line, past 80 columns, since how deep
+# it nests is what it shows.
+#
+
+$ flan --debug-ast deep.flan
+--
+stderr:
+Cannot write the value: nesting too deep: more than 512 levels.
+--
+exit 1
+
+#
 # `--tty` applies to `--debug-ast`'s output.
 #
 

@@ -257,6 +257,44 @@ describe('run()', () => {
     });
   });
 
+  describe('a program too deep for the engine to parse', () => {
+    test.each([
+      ['nested parentheses', `${'('.repeat(20000)}1${')'.repeat(20000)}`],
+      ['a flat sum, whose AST is deep', `1${' + 1'.repeat(20000)}`]
+    ])('reports a failure of the engine as its message, with status 1: %s', (label_unused, program) => {
+      const files = { 'p.flan': program };
+
+      for (const args of [
+        ['--eval', program], ['p.flan'],
+        ['--debug-ast', '--eval', program], ['--debug-ast', 'p.flan']
+      ]) {
+        expect(run(args, { files })).toEqual({
+          status: 1,
+          stdout: '',
+          stderr: 'The engine failed: the stack overflowed.\n'
+        });
+      }
+    });
+  });
+
+  test('reports an AST too deep to write with `--debug-ast`, writing none of it, with status 1', () => {
+    const program = `${'(1 + '.repeat(200)}1${')'.repeat(200)}`;
+    const files   = { 'p.flan': program };
+
+    expect(run(['--eval', program]))
+      .toEqual({ status: 0, stdout: '201\n', stderr: '' });
+
+    for (const args of [['--eval', program], ['p.flan']]) {
+      for (const isTTY of [false, true]) {
+        expect(run(['--debug-ast', ...args], { files, isTTY })).toEqual({
+          status: 1,
+          stdout: '',
+          stderr: 'Cannot write the value: nesting too deep: more than 512 levels.\n'
+        });
+      }
+    }
+  });
+
   test.each([
     [['--eval', 'stdout.printStr("a\\n"); intrinsics.exit.break(3); stdout.printStr("b")'], 3, 'a\n'],
     [['--eval', 'intrinsics.exit.break()'], 0, ''],

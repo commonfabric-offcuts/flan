@@ -2,9 +2,7 @@ import {
   CommandLinePrelude, HostGrants, ProgramChecks, SpanLocations, StreamStyles,
   TtyOptions
 } from '@this/cli-common';
-import {
-  FlanArgError, FlanError, FlanRuntimeError, FlanSyntaxError
-} from '@this/error';
+import { FlanArgError, FlanError, FlanRuntimeError } from '@this/error';
 import {
   ReplSession, StandardImports, Vat, VatMaker
 } from '@this/flan-exec';
@@ -183,20 +181,19 @@ export class FlanRepl {
     ];
 
     let parsed;
+    let unbound;
 
     try {
-      parsed = FlanParser.parseReplEntry(
+      parsed  = FlanParser.parseReplEntry(
         text, path, session.priorBindings, prelude);
+      unbound = ProgramChecks.unboundOf(parsed.program, session.boundNames);
     } catch (e) {
-      if (e instanceof FlanSyntaxError) {
-        this.#writeError(e.message);
-        return this.#result(null);
-      }
-      throw e;
+      // Nothing of the entry has run, so there is no checkpoint to restore.
+      this.#writeError(this.#formatError(e, path));
+      return this.#result(null);
     }
 
     const { program, topBlocks } = parsed;
-    const unbound = ProgramChecks.unboundOf(program, session.boundNames);
 
     if (unbound !== null) {
       const location = (unbound.span === null)
@@ -271,16 +268,20 @@ export class FlanRepl {
   }
 
   /**
-   * Formats a runtime error, looking up the source text of the entry where the
+   * Formats an error, looking up the source text of the entry where a runtime
    * error's span originated (including functions defined in earlier entries). A
    * span of any other source, such as a child vat's program, has no text here.
+   * An error which is no `FlanError`, such as a stack overflow's `RangeError`,
+   * is a failure of the engine, formatted as the problem `EngineFailure`.
    *
-   * @param {FlanError} error The error.
+   * @param {*} error The thrown value.
    * @param {string} currentPath The current entry's path.
    * @returns {string} The formatted error line.
    */
   #formatError(error, currentPath) {
-    if ((error instanceof FlanRuntimeError) && (error.span !== null)) {
+    if (!(error instanceof FlanError)) {
+      return FlanRuntimeError.engineFailure(error).message;
+    } else if ((error instanceof FlanRuntimeError) && (error.span !== null)) {
       const spanPath = error.span.path ?? currentPath;
       const text     = this.#sources.get(spanPath) ?? null;
 
@@ -320,11 +321,7 @@ export class FlanRepl {
     }
 
     if (ReplSession.endsVat(error)) {
-      const line = (error instanceof FlanError)
-        ? this.#formatError(error, path)
-        : FlanRuntimeError.engineFailure(error).message;
-
-      this.#writeError(line);
+      this.#writeError(this.#formatError(error, path));
 
       if (!printing) {
         this.#writeError(FlanRepl.#RESTORED_NOTE);

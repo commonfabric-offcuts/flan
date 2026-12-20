@@ -592,12 +592,12 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * A failure of the engine in evaluating a program, or in printing its
-   * value: an error which is no `FlanError`, such as a stack overflow's
-   * `RangeError`, or an internal error. It ends the vat whose program it
-   * arose in, and a host which runs a program reports it as this. A stack
-   * overflow is the kind `stackOverflow`, with no text of the engine's; any
-   * other failure is the kind `other`, with the engine's own text. Neither
+   * A failure of the engine in parsing a program, in evaluating it, or in
+   * writing its value or its AST: an error which is no `FlanError`, such as a
+   * stack overflow's `RangeError`, or an internal error. It ends the vat whose
+   * program it arose in, and a host which runs a program reports it as this. A
+   * stack overflow is the kind `stackOverflow`, with no text of the engine's;
+   * any other failure is the kind `other`, with the engine's own text. Neither
    * the wording nor the details are promised (see `EngineFailure` in the
    * manual's errors page).
    *
