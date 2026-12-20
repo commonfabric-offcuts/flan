@@ -526,12 +526,19 @@ export class LanguageParser extends LanguageValueParser {
    *   not bind (none, by default).
    * @param {ReadonlyArray<Import>} [prelude] The imports of the prelude, in
    *   order (none, by default).
+   * @param {ReadonlyArray<string>} [without] The names which the universal
+   *   prelude is to lack, `intrinsics` if it is among them (none, by default).
    */
-  openImports(boundInside = [], prelude = []) {
+  openImports(boundInside = [], prelude = [], without = []) {
+    const intrinsics = UniversalPrelude.INTRINSICS_NAME;
+
     this.#importsOpen = true;
     this.#boundInside = boundInside;
-    this.#preludeDeclared.push(
-      [UniversalPrelude.INTRINSICS_NAME, LanguageParser.#IMPORT_DECLARATION]);
+
+    if (!without.includes(intrinsics)) {
+      this.#preludeDeclared.push(
+        [intrinsics, LanguageParser.#IMPORT_DECLARATION]);
+    }
 
     for (const node of prelude) {
       if (node.namespace === null) {

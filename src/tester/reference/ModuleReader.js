@@ -83,8 +83,8 @@ export class ModuleReader {
     this.#text    = new ModuleText(text);
     this.#program =
       library.FlanParser.parseModule(text, sourcePath, {
-        docs:           true,
-        builtInClasses: (builtInClass === null) ? [] : [builtInClass.name]
+        docs:     true,
+        builtIns: (builtInClass === null) ? [] : [builtInClass.name]
       });
 
     const definitions =
