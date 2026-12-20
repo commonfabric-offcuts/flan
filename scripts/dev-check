@@ -11,9 +11,10 @@
 # standalone binary, then lints, typechecks, runs the unit tests (which run
 # the conformance suite in-process, but for the command lines only a shell
 # can run), checks the editor tooling's grammars against the repository
-# (`dev-check-editors`, a few seconds), and runs through the standalone
-# binary the conformance suite's `cli/` area and those command lines
-# (`dev-conformance --shell-only`).
+# (`dev-check-editors`, a few seconds), builds the manual and the reference as
+# a site, which checks their Markdown and their links (`dev-build-site`, a few
+# seconds), and runs through the standalone binary the conformance suite's
+# `cli/` area and those command lines (`dev-conformance --shell-only`).
 #
 # `--full` runs the whole set, which takes about twenty minutes: it builds
 # everything (the Rust tree included), runs the whole conformance suite
@@ -128,8 +129,8 @@ function run-update-step {
 # lists all of it: the `sea` scope (the JS trees and the standalone binary,
 # and the linter's and typechecker's trees), the `browser` scope (the unit
 # tests in the browser), the `rust` scope (the Rust lint and tests), the
-# `editors` scope (the grammar checks), and for the full set, what the Rust
-# build adds.
+# `editors` scope (the grammar checks, and the site's build), and for the full
+# set, what the Rust build adds.
 require-scope sea
 require-scope browser
 require-scope rust
@@ -154,6 +155,7 @@ run-step dev-lint
 run-step dev-typecheck
 run-step dev-test
 run-step dev-check-editors
+run-step dev-build-site
 
 # The unit tests run the conformance suite in-process (all but the command
 # lines of `--shell-only`), so the everyday set runs through the binary only

@@ -635,6 +635,8 @@ case. They are, as the change calls for them:
   `--node`, `--rust`, or `--tree` (see "Testing" below).
 * The lint for the kinds of files in it (`scripts/dev-lint` with `--js`,
   `--rust`, or `--docs`), and for JavaScript, `scripts/dev-typecheck`.
+* For the manual, the reference, or the top-level `README.md`,
+  `scripts/dev-build-site`.
 * The conformance cases it adds or changes: <code>scripts/dev-conformance --js
   --only=<i>text</i></code>.
 
@@ -673,9 +675,10 @@ is in place (see "Scopes"), so that one message lists anything missing.
 * Without `--full`, it runs the everyday set, which takes about two and a
   half minutes on an otherwise idle machine: it builds the JS trees and the
   standalone binary, lints, typechecks, runs the unit tests, checks the
-  editor tooling's grammars (see "Checking the editor grammars" below), and
-  runs part of the conformance suite against the standalone binary: the
-  `cli/` area, and the command lines that only a shell can run
+  editor tooling's grammars (see "Checking the editor grammars" below), builds
+  the manual and the reference as a site (see "Building the manual as a site"
+  below), and runs part of the conformance suite against the standalone binary:
+  the `cli/` area, and the command lines that only a shell can run
   (`--shell-only`; see "Conformance" below). The unit tests run the rest of
   the suite in-process, in Node and in the browser, through the library's
   `Fvi.run()`, in a few seconds; through a binary, the suite starts a
@@ -766,6 +769,8 @@ steps, with networking denied as it is locally:
   one Cargo build.
 * Editor grammars: `scripts/dev-check-editors`, with the runner's own C
   compiler.
+* Site: `scripts/dev-build-site`, with the runner's own C compiler. The job
+  fails on a problem in the Markdown or on a broken link.
 * Conformance (standalone binary): in the everyday set,
   `scripts/dev-conformance --sea` with `--only=cli/` and with
   `--shell-only`; otherwise the whole suite as an update,
@@ -845,6 +850,38 @@ in-process bench case for a moment, `scripts/dev-bench --time=1`, as
 `scripts/dev-check --full` does: its figures mean nothing, but a case that
 can no longer run (an input past a limit of the implementation, say) fails
 the run, where otherwise only a full bench run by hand would find it.
+
+### Deploying the site
+
+The workflow `.github/workflows/site.yml` builds the manual and the reference
+as a site, with `scripts/dev-build-site` (see "Building the manual as a site"
+below), and deploys it to GitHub Pages. It runs on each push to `main`, which is
+to say after each merge, and does not wait for the checks of that push. To run
+it by hand, on the head of `main`, the one branch which it deploys:
+
+```
+gh workflow run site.yml
+```
+
+It does nothing in a fork. It has two jobs, so that the one which runs the
+repository's code has no write permission:
+
+* Build: builds the site, and keeps it for a day as an artifact of the run.
+* Deploy: deploys that artifact, in the environment `github-pages`, and runs
+  none of the repository's code.
+
+One run goes at a time. A later one waits for the run in progress to finish, and
+takes the place of any other which is waiting, so the newest goes next.
+
+It needs two of the repository's settings: the source of Pages is GitHub
+Actions, and the environment `github-pages` allows deployment from `main` alone,
+so that no workflow on another branch can deploy. Where Pages is off, the Build
+job succeeds and the Deploy job fails, with a message which says to turn it on.
+
+When only the Deploy job has failed, re-run the failed job, within the day for
+which the artifact is kept, or start a new run by hand. Re-running all of a
+run's jobs makes a second artifact of the same name, which the deployment
+refuses.
 
 ## Linting
 
