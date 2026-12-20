@@ -1,3 +1,5 @@
+/** @typedef {import('./ModuleText.js').ModuleText} ModuleText */
+
 /**
  * The guards which a module's text names, as types in the docs' notation (see
  * "Form" in `docs/development/documentation-guidelines.md`). A class of
@@ -8,7 +10,7 @@
  * evaluated. Runtime-neutral.
  */
 export class GuardTypes {
-  /** @type {string} The module's text. */
+  /** @type {ModuleText} The module's text. */
   #text;
 
   /**
@@ -23,7 +25,7 @@ export class GuardTypes {
   /**
    * Constructs an instance.
    *
-   * @param {string} text The module's text.
+   * @param {ModuleText} text The module's text.
    * @param {*} program The module's `Program` node.
    * @param {Array<*>} definitions The nodes of its top-level definitions.
    */
@@ -153,10 +155,7 @@ export class GuardTypes {
       return null;
     }
 
-    // A span counts code points.
-    return [[...this.#text]
-      .slice(span.start, span.start + span.length)
-      .join('')];
+    return [this.#text.textAt(span)];
   }
 
   //

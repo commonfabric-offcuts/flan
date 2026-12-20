@@ -1,33 +1,47 @@
 import { DocText } from './DocText.js';
 import { GuardTypes } from './GuardTypes.js';
+import { ModuleText } from './ModuleText.js';
 import { ReferenceArg } from './ReferenceArg.js';
 import { ReferenceConst } from './ReferenceConst.js';
 import { ReferenceFunction } from './ReferenceFunction.js';
 import { ReferenceNamespace } from './ReferenceNamespace.js';
 import { ReferenceProblems } from './ReferenceProblems.js';
+import { SkeletonChecker } from './SkeletonChecker.js';
 
 /**
- * @typedef {{ FlanParser: *, TopLevelBlocks: * }} ReaderLibrary
- * The classes of the `flan` library which a reader uses: `@this/flan-parse`'s
- * `FlanParser` and `@this/flan-ast`'s `TopLevelBlocks`.
+ * @typedef {{ FabricFunction: *, FlanParser: *, TopLevelBlocks: * }}
+ * ReaderLibrary
+ * The classes of the `flan` library which a reader uses: `@this/data-model`'s
+ * `FabricFunction`, `@this/flan-parse`'s `FlanParser`, and `@this/flan-ast`'s
+ * `TopLevelBlocks`.
  */
 /**
  * @typedef {{ scheme: string, name: string, sourcePath: string, text: string,
- *   builtInNames: ReadonlyArray<string> }} TypeModuleFacts
+ *   builtInNames: ReadonlyArray<string>,
+ *   skeletonOf?: ?ReadonlyMap<string, *> }} TypeModuleFacts
  * A module to read: its source's scheme and name, the path of its file
- * relative to the project directory, its text, and the names of the built-in
- * members its source has beside what it exports.
+ * relative to the project directory, its text, the names of the built-in
+ * members its source has beside what it exports, and, for a skeleton, the
+ * built-in members it declares, by name (`null`, the default, for a module
+ * which is no skeleton).
  */
 
 /**
  * The reading of one system Flan module into the reference's model, a
  * `ReferenceNamespace`, from its AST, with the docs. It checks that nothing
- * exported is without its docs. Runtime-neutral: callers hand in the parts of
- * the library it uses.
+ * exported is without its docs, and that a skeleton declares what is built in
+ * (see `SkeletonChecker`). Runtime-neutral: callers hand in the parts of the
+ * library it uses.
  */
 export class ModuleReader {
+  /** @type {ReaderLibrary} The library. */
+  #library;
+
   /** @type {TypeModuleFacts} The module. */
   #module;
+
+  /** @type {ModuleText} Its text. */
+  #text;
 
   /** @type {*} The module's `Program` node. */
   #program;
@@ -48,18 +62,20 @@ export class ModuleReader {
    * @param {TypeModuleFacts} module The module.
    */
   constructor(library, module) {
-    const { scheme, name, text } = module;
+    const { sourcePath, text } = module;
 
+    this.#library = library;
     this.#module  = module;
+    this.#text    = new ModuleText(text);
     this.#program =
-      library.FlanParser.parseModule(text, `${scheme}:${name}`, { docs: true });
+      library.FlanParser.parseModule(text, sourcePath, { docs: true });
 
     const definitions =
       library.TopLevelBlocks.definitionsOf(this.#program.body);
 
     this.#definitions =
       new Map(definitions.map((node) => [node.name, node]));
-    this.#guardTypes  = new GuardTypes(text, this.#program, definitions);
+    this.#guardTypes  = new GuardTypes(this.#text, this.#program, definitions);
 
     Object.freeze(this);
   }
@@ -72,17 +88,30 @@ export class ModuleReader {
    *   the module as it is.
    */
   read() {
-    const { scheme, name, sourcePath, builtInNames } = this.#module;
+    const {
+      scheme, name, sourcePath, builtInNames, skeletonOf = null
+    } = this.#module;
     const doc     = this.#docOf(this.#program.doc, 'the module');
     const exports = this.#program.exports
       .map((exported) => this.#exportOf(this.#definitions.get(exported)));
+
+    if (skeletonOf !== null) {
+      new SkeletonChecker(this.#library, {
+        program:    this.#program,
+        text:       this.#text,
+        guardTypes: this.#guardTypes,
+        builtIns:   skeletonOf
+      }).problems().forEach((problem) => this.#addProblem(problem));
+    }
 
     if (this.#problems.length !== 0) {
       throw new ReferenceProblems(this.#problems);
     }
 
-    return new ReferenceNamespace(
-      { scheme, name, sourcePath, doc, exports, builtInNames });
+    return new ReferenceNamespace({
+      scheme, name, sourcePath, doc, exports, builtInNames,
+      isSkeleton: skeletonOf !== null
+    });
   }
 
   /**

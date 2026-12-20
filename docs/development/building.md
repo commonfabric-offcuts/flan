@@ -900,11 +900,15 @@ Docs: five checks over the project's Markdown files (every `*.md` outside
 It also checks, with `src/tester/reference/generate-reference.js --check`, that
 the [reference](../reference/README.md), every file under `docs/reference/`, is
 what that script makes of the doc comments of the system Flan modules in
-`src/flan-system/`. A file which is out of date, missing, or left over is an
-error, and so is a module which the reference cannot be made from, such as one
-with no doc comment, or which exports a function whose arguments have no docs.
-The modules are those the built JS tree holds. After changing a module, rebuild,
-and then regenerate the reference:
+`src/flan-system/`, and of the skeletons there, which declare what is built in.
+A file which is out of date, missing, or left over is an error, and so is a
+module which the reference cannot be made from, such as one with no doc comment,
+or which exports a function whose arguments have no docs. A skeleton is also
+checked against the built-in members it declares, and an error names each
+difference (see "Skeletons" in the [Flan coding
+guidelines](./coding-guidelines/flan.md#skeletons)). The modules, and the
+built-in members, are those the built JS tree holds; the skeletons are read from
+`src/`. After changing any of them, rebuild, and then regenerate the reference:
 
 ```
 scripts/dev-build --js

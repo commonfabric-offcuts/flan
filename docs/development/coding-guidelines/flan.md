@@ -50,3 +50,31 @@ docs](../../manual/flan/style.md#guards-and-their-docs), has it.
     code block made by indentation, since a fence does that.
 * **Generated cases** (the areas under `conformance/labs/`) are as their
   generators make them.
+
+## Skeletons
+
+The reference's page for a `core:` source which is built in is made from a
+**skeleton**, <code>src/flan-system/skeletons/core/<i>name</i>.flan</code>: a
+module which declares what the source has, for the docs alone, and never runs.
+
+* It is written as any module is, and its doc comments by the rules above. The
+  manual remains the authority on what it declares, and the module's doc comment
+  links to the manual's page. A comment after it says that it is a skeleton.
+* It exports each built-in member of the source, and nothing else. Each is a
+  function: there is no form for any other member.
+* The body of each function is `{ throw #core.DocSkeleton@1 {} }`, which may be
+  written over lines. So each argument is marked `unused`, which its page does
+  not show.
+* A guard which is not a class is a `const`, made as a module's is, with the
+  constructors of `core:guards`: `const PickleOrError = union(Pickle, Error)`.
+  The skeleton has nothing else which it does not export.
+* A record of a documented shape, such as a
+  [`Span`](../../manual/flan/ast/spans.md), has the guard `Record`, and its
+  doc links to where the shape is documented.
+
+The reference's generator checks all of that form, and checks the skeleton
+against the built JS tree: the names of the members, and how many arguments each
+function takes, which of them may be left out, and which are keyword arguments
+or a rest argument. It cannot check the arguments' names, the guards, the
+result, or the text, which a function object has no record of, so a change to a
+built-in function brings its skeleton along.

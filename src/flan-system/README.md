@@ -49,8 +49,8 @@ one:
   ([`docs/manual/runtime/tty.md`](../../docs/manual/runtime/tty.md)),
   beside the source's built-in members, `defaultPalettes` and `modeOf`.
 
-The [reference](../../docs/reference/README.md) has a page for each module,
-generated from its doc comments (see the [Flan coding
+The [reference](../../docs/reference/README.md) has a page for each module and
+each skeleton, generated from its doc comments (see the [Flan coding
 guidelines](../../docs/development/coding-guidelines/flan.md)).
 
 Beside the modules are the system **programs**, in `programs/`, each
@@ -61,6 +61,9 @@ which it runs in vats of their own (see [below](#programs)):
   as data, it parses the user's program, makes and initializes its vat,
   reads the input, runs the program against each value, and reports what
   goes wrong, with the statuses `fvi` exits with.
+
+In `skeletons/` are files which are written as modules are, but are for the docs
+alone, and never run (see [below](#skeletons)).
 
 ## The module format
 
@@ -101,6 +104,21 @@ intrinsics' `iota()` or `exit`: it is prepared once for every vat, with
 the standard intrinsics, which have neither. (What it makes as it runs,
 its functions and classes, is the vat's own all the same.)
 
+## Skeletons
+
+Most `core:` sources are built in, and so have no Flan which the reference could
+take their docs from. A **skeleton**,
+<code>skeletons/core/<i>name</i>.flan</code>, declares the built-in members of
+the source <code>core:<i>name</i></code>, with their doc comments, for the
+reference alone. It is not code which runs: no build holds it, nothing can
+import it, and each function's body is a `throw` which stands in for what the
+implementation does. The docs lint checks it against the JavaScript
+implementation. Its form is in the [Flan coding
+guidelines](../../docs/development/coding-guidelines/flan.md#skeletons).
+
+* `skeletons/core/errors.flan` -- `core:errors`, the rendering of the parts of
+  an error as text
+  ([`docs/manual/runtime/errors.md`](../../docs/manual/runtime/errors.md)).
 
 ## Programs
 
@@ -131,8 +149,8 @@ fn main(grant :: Record) :: Object {
 
 ## How an implementation uses them
 
-An implementation ships every module and program here with each of its
-builds, and reads none of them from the file system as it runs. The
+An implementation ships every module and program here, but no skeleton, with
+each of its builds, and reads none of them from the file system as it runs. The
 JavaScript implementation embeds their text when it is built, loads a
 module the first time a vat uses it (each vat evaluating its own, though
 the module is parsed and prepared only once per process), and makes a

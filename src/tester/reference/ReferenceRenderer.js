@@ -27,7 +27,7 @@ export class ReferenceRenderer {
 
   /**
    * @type {ReadonlyArray<string>} The `core:` sources which no module gives
-   * anything to, and which so have no page, sorted.
+   * anything to and no skeleton declares, and which so have no page, sorted.
    */
   #sourcesWithNoPage;
 
@@ -39,8 +39,8 @@ export class ReferenceRenderer {
    *
    * @param {Array<ReferenceNamespace>} namespaces The namespaces, in the order
    *   the index has them.
-   * @param {Array<string>} sourcesWithNoPage The `core:` sources which no
-   *   module gives anything to.
+   * @param {Array<string>} sourcesWithNoPage The `core:` sources which have
+   *   no namespace among them.
    */
   constructor(namespaces, sourcesWithNoPage) {
     this.#namespaces        = Object.freeze([...namespaces]);
@@ -152,9 +152,9 @@ export class ReferenceRenderer {
       '=========',
       '',
       ...MarkdownFiller.fill('The namespaces a Flan program imports from, and '
-        + 'what each one exports. There is a page for each namespace which is '
-        + 'written in Flan, in whole or in part, made from the doc comments of '
-        + 'its source. The manual\'s page on '
+        + 'what each one exports. Each page is made from doc comments in Flan: '
+        + 'those of the namespace\'s source, or, for one which is built in, '
+        + 'those of a skeleton which declares it. The manual\'s page on '
         + `[import sources](${PageLinks.relative(path,
           ReferenceRenderer.#MANUAL_PATH)}) covers importing.`),
       '',
@@ -167,9 +167,9 @@ export class ReferenceRenderer {
     ];
 
     if (this.#sourcesWithNoPage.length !== 0) {
-      lines.push('', ...MarkdownFiller.fill('These others have no page here, '
-        + `since they are not written in Flan. ${coreManual} in the manual `
-        + 'states what each one holds, with a link to its documentation.'), '');
+      lines.push('', ...MarkdownFiller.fill('These others, which are built in, '
+        + `have no page here. ${coreManual} in the manual states what each one `
+        + 'holds, with a link to its documentation.'), '');
 
       for (const source of this.#sourcesWithNoPage) {
         lines.push(`* ${ReferenceRenderer.#codeSpan(source)}`);
@@ -209,15 +209,18 @@ export class ReferenceRenderer {
   /**
    * Renders the page of one namespace: what to import, for a source which a
    * program can import from, or else the notice that it is internal; a link to
-   * the module's file; the module's doc; a summary of the exports; and then an
-   * entry for each, the constants before the functions, and each of the two in
-   * the order of {@link ReferenceRenderer.#compareNames}.
+   * the module's file, as the source or as a skeleton; the module's doc; a
+   * summary of the exports; and then an entry for each, the constants before
+   * the functions, and each of the two in the order of
+   * {@link ReferenceRenderer.#compareNames}.
    *
    * @param {ReferenceNamespace} namespace The namespace.
    * @returns {string} Its text.
    */
   #page(namespace) {
-    const { source, sourcePath, scheme } = namespace;
+    const { source, sourcePath, scheme, isSkeleton } = namespace;
+    const fileLink = PageLinks.relative(
+      ReferenceRenderer.#pathOf(namespace), sourcePath);
     const exports  = namespace.exports.toSorted(
       (a, b) => ReferenceRenderer.#compareNames(a.name, b.name));
     const path     = ReferenceRenderer.#pathOf(namespace);
@@ -242,7 +245,10 @@ export class ReferenceRenderer {
     }
 
     lines.push(
-      '', `Source: [\`${sourcePath}\`](${PageLinks.relative(path, sourcePath)})`,
+      '',
+      isSkeleton
+        ? `Source: built in, and declared for these docs by a [skeleton](${fileLink})`
+        : `Source: [\`${sourcePath}\`](${fileLink})`,
       '', ...MarkdownFiller.fill(linked(namespace.doc)));
 
     // An anchor depends on the headings before its own, all of which are

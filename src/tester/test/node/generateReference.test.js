@@ -36,6 +36,20 @@ afterEach(() => {
 });
 
 /**
+ * Writes a skeleton into the test's directory.
+ *
+ * @param {string} name The name of its source.
+ * @param {string} text Its text, after the module's doc comment.
+ */
+function writeSkeleton(name, text) {
+  const skeletonDir = join(dir, 'src', 'flan-system', 'skeletons', 'core');
+
+  mkdirSync(skeletonDir, { recursive: true });
+  writeFileSync(join(skeletonDir, `${name}.flan`),
+    `---\nA module.\n---\n\n${text}`);
+}
+
+/**
  * Runs the command on the test's directory.
  *
  * @param {...string} args The options.
@@ -88,6 +102,60 @@ test('`--check` reports every file where there are none', () => {
   expect(status).toBe(1);
   expect(stdout).toContain('FAIL `docs/reference/README.md`: missing');
   expect(existsSync(referenceDir)).toBe(false);
+});
+
+describe('with a skeleton', () => {
+  const body       = '{ throw #core.DocSkeleton@1 {} }';
+  const locationOf =
+    `---\nAn l.\n---\nexport fn locationOf(-, ?-) :: void ${body}\n`;
+  const messageOf  =
+    `---\nAn m.\n---\nexport fn messageOf(-) :: void ${body}\n`;
+
+  test('writes its page, and lists it', () => {
+    writeSkeleton('errors', `${locationOf}\n${messageOf}`);
+
+    expect(run()).toMatchObject({ status: 0, stdout: '' });
+    expect(existsSync(join(referenceDir, 'core', 'errors.md'))).toBe(true);
+
+    const index = readFileSync(join(referenceDir, 'README.md'), 'utf-8');
+
+    expect(index).toContain('* [`core:errors`](./core/errors.md): A module.');
+    expect(index).not.toContain('* `core:errors`');
+  });
+
+  test('reports one which differs from the implementation', () => {
+    writeSkeleton('errors', locationOf.replace(', ?-', ''));
+
+    const { status, stdout } = run();
+
+    expect(status).toBe(1);
+    expect(stdout.split('\n')).toStrictEqual([
+      'FAIL `core:errors`: The skeleton declares `locationOf()` with the '
+        + 'arguments `(-)`; the built-in function takes `(-, ?-)`.',
+      'FAIL `core:errors`: The skeleton must declare `messageOf`, which is '
+        + 'built in.',
+      ''
+    ]);
+    expect(existsSync(referenceDir)).toBe(false);
+  });
+
+  test('reports one of a source which a module gives members to', () => {
+    writeSkeleton('tty', locationOf);
+    expect(run()).toMatchObject({
+      status: 1,
+      stdout: 'FAIL `core:tty`: Cannot have a skeleton as well as a module.\n'
+    });
+  });
+
+  test('reports a syntax error, by the skeleton\'s file', () => {
+    writeSkeleton('errors', 'export fn');
+
+    const { status, stdout } = run();
+
+    expect(status).toBe(1);
+    expect(stdout).toMatch(
+      /^FAIL src\/flan-system\/skeletons\/core\/errors\.flan:5:10: [^\n]*\n$/);
+  });
 });
 
 test('reports a usage problem', () => {
