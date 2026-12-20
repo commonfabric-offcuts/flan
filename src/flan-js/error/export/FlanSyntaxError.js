@@ -1574,7 +1574,7 @@ export class FlanSyntaxError extends FlanError {
    *
    * @param {'constructor'|'voidResultGuard'|'noResult'|'voidBody'} reason Why:
    *   it is a constructor, its result guard is `:: void`, its body is a block
-   *   with no result, or its body is `void`.
+   *   with no result (which does not plainly throw), or its body is `void`.
    * @param {object} location Where (`returns`).
    * @returns {FlanSyntaxError} The error.
    */

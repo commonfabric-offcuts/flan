@@ -365,6 +365,64 @@ describe('the `* args:` and `* returns:` section of a function\'s doc comment', 
       + 'unused fn f() => throw #core.problem.Oops@1 {}').doc).toBeNull();
   });
 
+  describe.each`
+    label                       | guard
+    ${'with no result guard'}   | ${''}
+    ${'with a result guard'}    | ${' :: Int'}
+  `('`* returns:` of a function whose body is a block, $label', ({ guard }) => {
+    const THROW  = 'throw #core.problem.Oops@1 {}';
+    const textOf = (/** @type {string} */ body) =>
+      `---\n* returns: R.\n---\nunused fn f()${guard} ${body}`;
+
+    test.each`
+      label                                      | body
+      ${'a `throw`'}                             | ${`{ ${THROW} }`}
+      ${'a `throw` after another statement'}     | ${`{ [1].forEach(fn (-, -) {}); ${THROW} }`}
+      ${'a `throw` in a declaration'}            | ${`{ unused const x = ${THROW} }`}
+      ${'an `if` and `else` which throw'}        | ${`{ if (true) { ${THROW} } else { ${THROW} } }`}
+      ${'a `try` and `catch` which throw'}       | ${`{ try { ${THROW} } catch { ${THROW} } }`}
+      ${'a `try` which throws, and a `finally`'} | ${`{ try { ${THROW} } finally { unused const x = 1 } }`}
+      ${'a `finally` which throws'}              | ${`{ try { unused const x = 1 } finally { ${THROW} } }`}
+    `('is kept for one which plainly throws: $label', ({ body }) => {
+      expect(funcOf(textOf(body)).resultDoc).toBe('R.\n');
+    });
+
+    test.each`
+      label                                      | body
+      ${'nothing'}                               | ${'{}'}
+      ${'an `if` which throws, with no `else`'}  | ${`{ if (true) { ${THROW} } }`}
+      ${'an `if` whose `else` does not throw'}   | ${`{ if (true) { ${THROW} } else { unused const x = 1 } }`}
+      ${'a `catch` which does not throw'}        | ${`{ try { ${THROW} } catch { unused const x = 1 } }`}
+      ${'a `while` loop which throws'}           | ${`{ while (true) { ${THROW} } }`}
+      ${'a named block which throws'}            | ${`{ block b { if (true) { break b }; ${THROW} } }`}
+      ${'a call of a function which throws'}     | ${`{ const g = fn () { ${THROW} }; g() }`}
+    `('is an error for one which does not plainly throw: $label', ({ body }) => {
+      // With a result guard, the guard's own error comes first.
+      expect(errorOf(() => program(`${textOf(body)}\n=> 1`))).toBe(
+        (guard === '')
+          ? 'p:2:3: Cannot use `* returns:` in the doc comment of a function '
+            + 'whose body has no result, which always produces `void`.'
+          : 'p:4:22: Cannot give a result guard to a function whose body has '
+            + 'no result.');
+    });
+  });
+
+  test('`* returns:` in each kind of class member whose body plainly throws', () => {
+    const stub = (/** @type {string} */ decl) =>
+      `  ---\n  * returns: R.\n  ---\n  ${decl} { throw #core.problem.Oops@1 {} }\n`;
+    const cls = /** @type {*} */ (program('unused class C {\n'
+      + stub('public m()')
+      + stub('unused fn h() :: Int')
+      + stub('static public s() :: Int')
+      + stub('unused static fn t()')
+      + '}', true).body).funcs[0];
+
+    expect([
+      ...cls.instanceMethods, ...cls.instanceFuncs, ...cls.staticMethods,
+      ...cls.staticFuncs
+    ].map((f) => f.resultDoc)).toEqual(['R.\n', 'R.\n', 'R.\n', 'R.\n']);
+  });
+
   test('`* returns:` is kept only with `docs: true`', () => {
     const func = /** @type {*} */ (program('---\n* returns: R.\n---\n'
       + 'unused fn f() :: Int => 1\n=> 1').body).funcs[0];
@@ -428,8 +486,8 @@ describe('the `* args:` and `* returns:` section of a function\'s doc comment', 
 
   const fn  = (/** @type {string} */ section, decl = 'unused fn f(a, b) => a') =>
     `---\nF.\n\n${section}---\n${decl}\n=> 1`;
-  const ctor = (/** @type {string} */ section) =>
-    `unused class C {\n  ---\n${section}  ---\n  constructor() {}\n}\n=> 1`;
+  const ctor = (/** @type {string} */ section, body = '{}') =>
+    `unused class C {\n  ---\n${section}  ---\n  constructor() ${body}\n}\n=> 1`;
 
   test.each`
     label                                  | text                                                                 | message
@@ -454,6 +512,8 @@ describe('the `* args:` and `* returns:` section of a function\'s doc comment', 
     ${'text after the section'}            | ${fn('* returns: R.\n\nMore.\n')}                                    | ${'p:6:1: Unexpected text after a doc comment\'s `* args:` or `* returns:` section, which ends the doc comment.'}
     ${'`* returns:`, no result'}           | ${fn('* returns: R.\n', 'unused fn f() {}')}                         | ${'p:4:3: Cannot use `* returns:` in the doc comment of a function whose body has no result, which always produces `void`.'}
     ${'`* returns:`, `:: void`'}           | ${fn('* returns: R.\n', 'unused fn f() :: void { return }')}         | ${'p:4:3: Cannot use `* returns:` in the doc comment of a function whose result guard is `:: void`, which always produces `void`.'}
+    ${'`* returns:`, a `:: void` stub'}    | ${fn('* returns: R.\n', 'unused fn f() :: void { throw #core.problem.Oops@1 {} }')} | ${'p:4:3: Cannot use `* returns:` in the doc comment of a function whose result guard is `:: void`, which always produces `void`.'}
+    ${'`* returns:`, a constructor stub'}  | ${ctor('  * returns: R.\n', '{ throw #core.problem.Oops@1 {} }')}    | ${'p:3:5: Cannot use `* returns:` in the doc comment of a constructor, which always produces `void`.'}
     ${'`* returns:`, a constructor'}       | ${ctor('  * returns: R.\n')}                                         | ${'p:3:5: Cannot use `* returns:` in the doc comment of a constructor, which always produces `void`.'}
     ${'an entry with no `:`'}              | ${fn('* args:\n  * a The a.\n')}                                     | ${'p:5:3: The entry of `a` in `* args:` must be written `* a: <text>`, with the name right after the `* ` and the `:` right after the name.'}
     ${'an entry with a space before `:`'}  | ${fn('* args:\n  * a : The a.\n')}                                   | ${'p:5:3: The entry of `a` in `* args:` must be written `* a: <text>`, with the name right after the `* ` and the `:` right after the name.'}
@@ -465,7 +525,6 @@ describe('the `* args:` and `* returns:` section of a function\'s doc comment', 
     ${'an entry indented with a tab'}      | ${fn('* args:\n\t* a: A.\n')}                                        | ${'p:5:1: Cannot indent a line of a doc comment\'s `* args:` or `* returns:` section with a tab; indent it with spaces.'}
     ${'an entry\'s line with a tab'}       | ${fn('* args:\n  * a: A,\n  \tmore.\n')}                            | ${'p:6:3: Cannot indent a line of a doc comment\'s `* args:` or `* returns:` section with a tab; indent it with spaces.'}
     ${'`* returns:`, a `void` body'}       | ${fn('* returns: R.\n', 'unused fn f() => void')}                    | ${'p:4:3: Cannot use `* returns:` in the doc comment of a function whose body is `void`, which always produces `void`.'}
-    ${'`* returns:`, a body which throws'} | ${fn('* returns: R.\n', 'unused fn f() { throw #core.problem.Oops@1 {} }')} | ${'p:4:3: Cannot use `* returns:` in the doc comment of a function whose body has no result, which always produces `void`.'}
     ${'located past an indentation'}       | ${'unused class C {\n  ---\n  C.\n\n  * args:\n    * b: B.\n  ---\n  public m(a) => a\n}\n=> 1'} | ${'p:6:7: Expected the argument `a` in `* args:`; got `b`.'}
   `('$label', ({ text, message }) => {
     expect(errorOf(() => program(text))).toBe(message);

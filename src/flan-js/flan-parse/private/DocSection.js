@@ -14,7 +14,7 @@ import { VarRef } from '@this/flan-ast';
  * @typedef {'constructor'|'voidResultGuard'|'noResult'|'voidBody'} VoidReason
  * Why the parse can tell that a function always produces `void`: it is a
  * constructor, its result guard is `:: void`, its body is a block with no
- * result, or its body is `void`.
+ * result which does not plainly throw, or its body is `void`.
  */
 
 /**

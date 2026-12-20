@@ -1,0 +1,19 @@
+---
+* returns: The size, once there is one.
+---
+unused fn size() {
+  throw #test.Unimplemented@1 {}
+}
+
+---
+* args:
+  * wide: Whether it is wide.
+* returns: The width.
+---
+unused fn width(wide :: Boolean) :: Int {
+  if (wide) {
+    throw #test.TooWide@1 {}
+  } else {
+    throw #test.Unimplemented@1 {}
+  }
+}
