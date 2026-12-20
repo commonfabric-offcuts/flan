@@ -2,8 +2,9 @@
  * Runs `TerminalQuery`, and the `flan` and `fvi` CLIs which ask through it,
  * as programs whose controlling terminal is a pseudo-terminal that answers
  * the background query, with a line typed ahead at it, to check where that
- * line goes: to stdin when stdin is the terminal, whichever output the answer
- * is for, and nowhere otherwise. The pseudo-terminal comes from Python's
+ * line goes: to whatever reads the terminal next (stdin when stdin is the
+ * terminal, or a file opened as `/dev/tty`), whichever output the answer is
+ * for. The pseudo-terminal comes from Python's
  * `pty` module, since Node has no way to make one; where there is no
  * `python3`, the tests are skipped, and one test, named for the reason, stands
  * in for them. This package is Node-only, so these tests never run in a
@@ -163,31 +164,69 @@ function runOnTerminal(cmd, spec) {
 }
 
 /**
- * Runs `TerminalQuery.queryBackground()` in a program of its own under the
- * driver, with stdout a pipe.
+ * Runs a script which uses `TerminalQuery` in a program of its own under the
+ * driver, with stdout a pipe, and gets what it writes there.
  *
+ * @param {Array<string>} lines The script's lines, after the import of
+ *   `TerminalQuery`. It writes its result to stdout as JSON.
  * @param {string} stdin What stdin is: `terminal` or `null`.
- * @returns {{ color: ?{ r: number, g: number, b: number },
- *   input: string }} What the query gave: the color, and the input kept for
- *   stdin, as text.
+ * @returns {{ queries: number, result: * }} How many background queries the
+ *   script made, and its result.
  */
-function queryBackground(stdin) {
+function runTerminalQuery(lines, stdin) {
   const script = [
     'const { TerminalQuery } =',
     `  await import(${JSON.stringify(TERMINAL_QUERY_MODULE)});`,
-    'const { color, stdinInput } = TerminalQuery.queryBackground();',
-    'process.stdout.write(JSON.stringify({',
-    '  color, input: new TextDecoder().decode(stdinInput)',
-    '}));'
+    ...lines
   ].join('\n');
   const result = runOnTerminal(
     [process.execPath, '--input-type=module', '-e', script],
     { stdin, stdout: 'pipe', stderr: 'terminal', typed: 'typed\n' });
 
   expect(result.status).toBe(0);
-  expect(result.queries).toBe(1);
 
-  return JSON.parse(result.stdout);
+  return { queries: result.queries, result: JSON.parse(result.stdout) };
+}
+
+/**
+ * Runs `TerminalQuery.queryBackground()` under the driver.
+ *
+ * @param {string} stdin What stdin is: `terminal` or `null`.
+ * @returns {{ color: ?{ r: number, g: number, b: number },
+ *   input: string }} What the query gave: the color, and the user's input,
+ *   as text.
+ */
+function queryBackground(stdin) {
+  const { queries, result } = runTerminalQuery([
+    'const { color, input } = TerminalQuery.queryBackground();',
+    'process.stdout.write(JSON.stringify({',
+    '  color, input: new TextDecoder().decode(input)',
+    '}));'
+  ], stdin);
+
+  expect(queries).toBe(1);
+
+  return result;
+}
+
+/**
+ * Runs `TerminalQuery.readsTerminal()` under the driver, on stdin and on
+ * descriptors opened on `/dev/tty` and on `/dev/null`.
+ *
+ * @param {string} stdin What stdin is: `terminal` or `null`.
+ * @returns {Array<boolean>} What it gave for each, in that order.
+ */
+function readsTerminal(stdin) {
+  const { queries, result } = runTerminalQuery([
+    'const fs = await import("node:fs");',
+    'process.stdout.write(JSON.stringify([',
+    '  0, fs.openSync("/dev/tty", "r"), fs.openSync("/dev/null", "r")',
+    '].map((fd) => TerminalQuery.readsTerminal(fd))));'
+  ], stdin);
+
+  expect(queries).toBe(0);
+
+  return result;
 }
 
 /**
@@ -212,18 +251,18 @@ describe('with a terminal which answers', () => {
     return;
   }
 
-  test('`queryBackground()` keeps the input it reads for stdin, when stdin is a terminal', () => {
-    expect(queryBackground('terminal')).toStrictEqual({
-      color: { r: 0x12, g: 0x34, b: 0x56 },
-      input: 'typed\n'
-    });
+  test('`queryBackground()` gives back the input it reads, whatever stdin is', () => {
+    for (const stdin of ['terminal', 'null']) {
+      expect(queryBackground(stdin)).toStrictEqual({
+        color: { r: 0x12, g: 0x34, b: 0x56 },
+        input: 'typed\n'
+      });
+    }
   });
 
-  test('`queryBackground()` keeps none of the input it reads, when stdin is not a terminal', () => {
-    expect(queryBackground('null')).toStrictEqual({
-      color: { r: 0x12, g: 0x34, b: 0x56 },
-      input: ''
-    });
+  test('`readsTerminal()` is true of `/dev/tty`, and of stdin when it is a terminal', () => {
+    expect(readsTerminal('terminal')).toStrictEqual([true, true, false]);
+    expect(readsTerminal('null')).toStrictEqual([false, true, false]);
   });
 
   test('`flan` gives a program\'s stdin what was typed ahead, when it asks for the program\'s stderr with stdout piped', () => {
@@ -237,6 +276,23 @@ describe('with a terminal which answers', () => {
     expect(result.queries).toBe(1);
     // The bytes of `typed\n`.
     expect(result.stdout).toBe('#0x[74797065 640a]\n');
+  });
+
+  test('`fvi --read-from=/dev/tty` reads what was typed ahead, whatever stdin is', () => {
+    for (const stdin of ['terminal', 'null']) {
+      const result = runOnTerminal([process.execPath, FVI,
+        '--read-format=string', '--write-format=compact', '--read-from=/dev/tty'
+      ], {
+        stdin, stdout: 'terminal', stderr: 'terminal', typed: 'typed\n',
+        later: 'later\n\x04'
+      });
+      const shown = withoutColor(result.terminal);
+
+      expect(result.status).toBe(0);
+      expect(result.queries).toBe(1);
+      expect(shown).toContain('"typed"\r\n');
+      expect(shown).toContain('"later"\r\n');
+    }
   });
 
   test('`fvi --write-to=/dev/tty` reads what was typed ahead as its input', () => {

@@ -71,10 +71,11 @@ during the exchange itself is not echoed, and gets no line editing: a backspace
 or end-of-file key arrives as an ordinary character. The exchange takes one
 round trip, so this is seldom noticeable.
 
-When the standard input is a terminal, taken to be the same one, the input which
-the exchange reads is kept for the standard input, which delivers it before
-anything else. Otherwise it is lost, as input typed ahead for whatever runs next
-is.
+The input which the exchange reads is kept for whatever reads the terminal next,
+which delivers it before anything else: the standard input, when it is a
+terminal, which is taken to be the same one; or a file opened as `/dev/tty`,
+which is the terminal itself. Where nothing reads the terminal, it is lost, as
+input typed ahead for whatever runs next is.
 
 ## References
 

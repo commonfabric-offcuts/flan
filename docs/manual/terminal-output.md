@@ -207,8 +207,8 @@ follows:
   an AST. For a program's streams, either tool asks when the program first
   prints a value to a terminal without giving its `palette`.
 * **How often.** Once in a run, whatever number of outputs need the answer.
-* **What the user has typed.** Input waiting at the terminal is kept for stdin,
-  or lost, as when [the terminal object
+* **What the user has typed.** Input waiting at the terminal is kept for
+  whatever reads the terminal, or lost, as when [the terminal object
   asks](./runtime/terminal.md#asking-the-terminal), whichever output the answer
   is for.
 

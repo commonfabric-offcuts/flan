@@ -39,9 +39,10 @@ import { TerminalQuery } from '#x/TerminalQuery';
  *
  * Output goes out synchronously and whole, pausing while a non-blocking pipe
  * is full; a reader that has gone away (`EPIPE`) ends the process quietly.
- * Input is read the same way. When the terminal background query reads the
- * user's typing on stdin's behalf (stdin being the terminal), stdin delivers
- * that first.
+ * Input is read the same way. The user's typing which the terminal
+ * background query reads is for whatever reads the controlling terminal
+ * next: an input which reads that terminal (`TerminalQuery.readsTerminal()`)
+ * delivers it first.
  */
 export class NodeIo {
   /** @type {Int32Array} A cell to wait on, for {@link #pause}. */
@@ -57,10 +58,10 @@ export class NodeIo {
   #writeBuffer;
 
   /**
-   * @type {Uint8Array} Input the terminal query read on stdin's behalf, not
-   * yet delivered.
+   * @type {Uint8Array} Input the terminal query read from the controlling
+   * terminal, not yet delivered.
    */
-  #stdinPending = new Uint8Array(0);
+  #terminalPending = new Uint8Array(0);
 
   /**
    * Constructs an instance.
@@ -150,13 +151,13 @@ export class NodeIo {
       throw NodeIo.#openFailureOf(e);
     }
 
-    const asStdin = (fd === 0) || this.#isStdinTerminal(fd);
+    const fromTerminal = TerminalQuery.readsTerminal(fd);
 
     return {
       read: (buffer) => {
         try {
-          return asStdin
-            ? this.#readStdin(fd, buffer)
+          return fromTerminal
+            ? this.#readTerminal(fd, buffer)
             : this.#readSome(fd, buffer);
         } catch (e) {
           throw NodeIo.#readFailureOf(e);
@@ -200,22 +201,22 @@ export class NodeIo {
   }
 
   /**
-   * Asks the controlling terminal for its background color. Input the
-   * exchange read on stdin's behalf, when stdin is a terminal (see
-   * `TerminalQuery`), is kept for stdin to deliver first.
+   * Asks the controlling terminal for its background color. The user's
+   * input which the exchange read is kept for whatever reads that terminal
+   * next to deliver first.
    *
    * @returns {?{ r: number, g: number, b: number }} The color, or `null`.
    */
   queryBackground() {
-    const { color, stdinInput } = TerminalQuery.queryBackground();
+    const { color, input } = TerminalQuery.queryBackground();
 
-    if (stdinInput.length !== 0) {
-      const pending = this.#stdinPending;
-      const joined  = new Uint8Array(pending.length + stdinInput.length);
+    if (input.length !== 0) {
+      const pending = this.#terminalPending;
+      const joined  = new Uint8Array(pending.length + input.length);
 
       joined.set(pending, 0);
-      joined.set(stdinInput, pending.length);
-      this.#stdinPending = joined;
+      joined.set(input, pending.length);
+      this.#terminalPending = joined;
     }
 
     return color;
@@ -292,28 +293,6 @@ export class NodeIo {
   }
 
   /**
-   * Tells whether a descriptor is the same terminal as stdin, for an input
-   * named by path that is the terminal stdin reads.
-   *
-   * @param {number} fd The descriptor.
-   * @returns {boolean} Whether it is.
-   */
-  #isStdinTerminal(fd) {
-    try {
-      if (!tty.isatty(0) || !tty.isatty(fd)) {
-        return false;
-      }
-
-      const stdinStat = fs.fstatSync(0);
-      const fdStat    = fs.fstatSync(fd);
-
-      return stdinStat.isCharacterDevice() && (stdinStat.rdev === fdStat.rdev);
-    } catch {
-      return false;
-    }
-  }
-
-  /**
    * Pauses, for {@link SyncIoUtil}'s retries.
    *
    * @param {number} msec How long, in milliseconds.
@@ -323,14 +302,15 @@ export class NodeIo {
   }
 
   /**
-   * Reads stdin, delivering first what the terminal query kept.
+   * Reads an input which reads the controlling terminal, delivering first
+   * what the terminal query kept.
    *
    * @param {number} fd The descriptor.
    * @param {Uint8Array} buffer Where to read to.
    * @returns {number} How many bytes.
    */
-  #readStdin(fd, buffer) {
-    const pending = this.#stdinPending;
+  #readTerminal(fd, buffer) {
+    const pending = this.#terminalPending;
 
     if ((pending.length === 0) || (buffer.length === 0)) {
       return this.#readSome(fd, buffer);
@@ -339,7 +319,7 @@ export class NodeIo {
     const count = Math.min(buffer.length, pending.length);
 
     buffer.set(pending.subarray(0, count));
-    this.#stdinPending = pending.subarray(count);
+    this.#terminalPending = pending.subarray(count);
 
     return count;
   }
