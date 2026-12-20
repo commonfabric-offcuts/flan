@@ -8,12 +8,15 @@ from the [universal
 prelude](../../../manual/runtime/imports.md#the-universal-prelude).
 
 * **Superclass:** [`Any`](./Any.md)
-* **Subclasses:** `Breaker`, [`Class`](./Class.md), `Debugger`,
-  `DebuggerFormat`, `Error`, `FileSystem`, `FormatReader`,
-  [`Forwarder`](./Forwarder.md), [`Function`](./Function.md),
-  [`Guard`](./Guard.md), [`InputStream`](./InputStream.md),
-  [`Intrinsics`](./Intrinsics.md), `OutputStream`, `StreamMark`, `Terminal`,
-  `Vat`, `Vats`. A class which a program defines can extend it.
+* **Subclasses:** [`Breaker`](./Breaker.md), [`Class`](./Class.md),
+  [`Debugger`](./Debugger.md), [`DebuggerFormat`](./DebuggerFormat.md),
+  [`Error`](./Error.md), [`FileSystem`](./FileSystem.md),
+  [`FormatReader`](./FormatReader.md), [`Forwarder`](./Forwarder.md),
+  [`Function`](./Function.md), [`Guard`](./Guard.md),
+  [`InputStream`](./InputStream.md), [`Intrinsics`](./Intrinsics.md),
+  [`OutputStream`](./OutputStream.md), [`StreamMark`](./StreamMark.md),
+  [`Terminal`](./Terminal.md), [`Vat`](./Vat.md), [`Vats`](./Vats.md). A class
+  which a program defines can extend it.
 * **Constructor:** None. A use of `new Object()` is an error.
 
 Source: built in, and declared for these docs by a [skeleton](../../../../src/flan-system/skeletons/core/base/Object.flan)

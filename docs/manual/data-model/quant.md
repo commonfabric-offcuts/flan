@@ -189,40 +189,10 @@ entry2:1:20: Unexpected token `(`; expected a number.
 
 These are the methods of the [class](../runtime/class.md) `Quant`, which every
 value of type `quant` is of; `Quant` is under `Value`. Besides the [universal
-methods](README.md#universal-methods), a `quant` has these. A `quant` has no
-`.length`, `.size`, `.tag`, `.payload`, or bracket form.
-
-### `.unit`
-
-```
-.unit :: Symbol
-```
-
-The unit, as a [`symbol`](symbol.md) whose string is the unit's name;
-`.unit.string` gets that name as a string.
-
-### `.value`
-
-```
-.value :: Int | Float
-```
-
-The value.
-
-### Examples
-
-```console
-$ flan
-> const x = #quant[durationNsec: 123123456]
-> x.class.name
-@Quant
-> x.unit
-@durationNsec
-> x.value
-123123456
-> #quant[epochDay: 7.0].value.class.name
-@Float
-```
+methods](README.md#universal-methods), a `quant` has the getters `.unit` and
+`.value`, which the class's [reference
+page](../../reference/core/base/Quant.md) specifies. A `quant` has no `.length`,
+`.size`, `.tag`, `.payload`, or bracket form.
 
 ## References
 

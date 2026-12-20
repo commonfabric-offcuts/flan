@@ -1,0 +1,57 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import { union } from core:guards
+
+const IntOrFloat = union(Int, Float)
+
+---
+A `quant` ("quantity"), a number with a unit, which names what the number counts
+or measures. The manual's page on the type
+[`quant`](../../../../../docs/manual/data-model/quant.md) specifies it, and the
+four [standard quant
+units](../../../../../docs/manual/data-model/quant.md#overview-and-semantics),
+which are for times.
+
+A program writes one as a literal, such as `#quant[epochDay: 20000]` or
+`#quant[si.meter@1: 1.5]`. Neither part of it can be an expression.
+
+A quant has no arithmetic and no conversion to another unit. A program works
+with its `.value`, which is a number like any other.
+
+Two quants are equal when their units and their values are. They are ordered by
+unit, and two of one unit by value. The comparisons `==` and `<`, and the others
+like them, take only two of one unit, whose values are both an `int` or both a
+`float`.
+---
+export final class Quant extends Value {
+  ---
+  The unit, as a symbol. `.unit.string` gets its name as a string.
+
+  ```console
+  $ flan
+  > #quant[durationNsec: 123123456].unit
+  @durationNsec
+  > #quant[durationNsec: 123123456].unit.string
+  "durationNsec"
+  ```
+  ---
+  public "get unit"() :: Symbol {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The value, which is the number itself, of the type it was written as.
+
+  ```console
+  $ flan
+  > #quant[epochDay: 7].value + 1
+  8
+  > #quant[epochDay: 7.0].value
+  7.0
+  ```
+  ---
+  public "get value"() :: IntOrFloat {
+    throw #core.DocSkeleton@1 {}
+  }
+}

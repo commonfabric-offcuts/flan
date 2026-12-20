@@ -1,0 +1,114 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+---
+A place which a program prints to, such as `stdout`, the standard output. The
+manual's page on [streams](../../../../../docs/manual/runtime/streams.md)
+specifies it.
+
+A program gets one from its
+[grant](../../../../../docs/manual/runtime/imports.md#the-grant), as `stdout` and
+`stderr`, where the evaluating context has them, or by opening a file with a
+[`FileSystem`](./FileSystem.flan).
+
+* Printing or writing to a closed stream is the error
+  [`StreamClosed`](../../../../../docs/manual/flan/errors.md#streamclosed),
+  located at the call. The evaluating context may close a stream, as well as the
+  program.
+* `.columns` and `.isTerminal` are what the evaluating context says of where the
+  output goes. In `flan` and `fvi`, those of `stdout` and `stderr` are of the
+  process's standard output and standard error. They may be asked of a closed
+  stream.
+
+The stream knows no format. A program prints a value to it with the `.write()`
+of a [data format](../../../../../docs/manual/runtime/data-formats.md#write).
+---
+export final class OutputStream extends Object {
+  ---
+  Closes the stream, so that printing or writing to it is an error from then on.
+  Closing a closed stream does nothing. Any output stream may be closed, `stdout`
+  and `stderr` included, and what follows from that is the program's to live
+  with, such as an error message with nowhere to go. The evaluating context
+  closes any which a file system opened and which is still open when the program
+  ends.
+
+  ```console
+  $ flan --eval 'stdout.close(); stdout.printStr("Hello!\n")'
+  program:1:17-43: Cannot write to `stdout`: it is closed.
+  ```
+  ---
+  public close() :: void {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The width in columns of the terminal which the output goes to. It is `void` if
+  the output does not go to a terminal, as that of a file never does, or if the
+  evaluating context does not know the width.
+
+  ```console
+  $ flan --eval 'stdout.columns ?? 80' | cat
+  80
+  ```
+  ---
+  public "get columns"() :: ?Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Whether the output goes to a terminal, as the evaluating context says. It is
+  `false` where the context does not say, and for a stream which a file system
+  opens.
+
+  ```console
+  $ flan --eval 'stdout.isTerminal' | cat
+  false
+  ```
+  ---
+  public "get isTerminal"() :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Prints a string's content as it is, with no quotes and no escapes. Nothing is
+  added, so there is no newline but one which the string has.
+
+  ```console
+  $ flan
+  > stdout.printStr("Say \"hello\"!\n")
+  Say "hello"!
+
+  $ flan --eval 'stdout.printStr("done\n", style: { color: "green" })' | cat -v
+  ^[[32mdone^[[0m
+  ```
+
+  * args:
+    * string: The string. One with an unpaired surrogate is an error, since text
+      is written as UTF-8.
+    * style: The [style](../../../../../docs/manual/runtime/streams.md#the-style-of-a-printed-string)
+      to print the string in, a record of any of `bold`, `dim`, `color`, and
+      `background`. By default, the string is plain, whatever the stream.
+  ---
+  public printStr(
+    unused string :: String,
+    unused :style :: ?Record
+  ) :: void {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Writes bytes as they are, with nothing added and in no style.
+
+  ```console
+  $ flan --eval 'stdout.writeBytes(#0x[48 69 0a])'
+  Hi
+  ```
+
+  * args:
+    * blob: The bytes. Where the evaluating context has no way to write bytes to
+      the stream, they go to it as text, and so must be UTF-8.
+  ---
+  public writeBytes(unused blob :: Blob) :: void {
+    throw #core.DocSkeleton@1 {}
+  }
+}

@@ -215,9 +215,9 @@ sep: ", " }}` quotes each name. `array`'s value is a record of:
   default, `open` and `close` together.
 * `map`: a [callable](../runtime/function.md#callables), called for each
   element, with its index and the element, as an array's
-  [`map`](../data-model/array.md#map) calls one; what it gives is rendered
-  in the element's place, by the hole's directive. It must give a value:
-  `void` is an error.
+  [`map`](../../reference/core/base/Array.md#map) calls one; what it gives is
+  rendered in the element's place, by the hole's directive. It must give a
+  value: `void` is an error.
 
 Each is a `string` but `map`, and each is optional but `sep`. They are
 values of the hole's expression, not template text, so a string literal

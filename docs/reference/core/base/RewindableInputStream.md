@@ -23,7 +23,8 @@ it.
 
 It has the methods of an [`InputStream`](./InputStream.md), and works wherever
 one does within its vat. To go back, a program places a mark with
-[`.mark()`](#mark), reads, and then calls the mark's `.rewind()`.
+[`.mark()`](#mark), reads, and then calls the mark's
+[`.rewind()`](./StreamMark.md#rewind).
 
 * Read through the wrapper alone, once there is one. It reads ahead from the
   wrapped stream, so that a direct read of that one misses bytes.
@@ -131,8 +132,7 @@ them is released.
   [`MarkLimitExceeded`](../../../manual/flan/errors.md#marklimitexceeded). A
   read of a value may look at the character after it, which counts.
 
-**Returns** `StreamMark`: The mark, whose methods are in the manual's section on
-[`StreamMark`](../../../manual/runtime/streams.md#streammark).
+**Returns** `StreamMark`: The mark, a [`StreamMark`](./StreamMark.md).
 
 **Example:**
 

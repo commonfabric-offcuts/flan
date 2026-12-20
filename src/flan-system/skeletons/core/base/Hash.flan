@@ -1,0 +1,50 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+---
+A `hash`, a cryptographic hash or a similar digest: an algorithm tag, which
+names what kind of hash it is, and a payload, which is its bytes. The manual's
+page on the type [`hash`](../../../../../docs/manual/data-model/hash.md)
+specifies it, with the forms a literal may have.
+
+A program gets one by calling the method [`.hash()`](./Any.flan#hash), which
+every value has, or writes one as a literal, such as `#base64[fid1: AQID]` or
+`#0x[fid1: 010203]`. A hash which is written may have any tag, and a payload of
+any length, even of no bytes, since nothing checks it against its algorithm.
+
+Two hashes are equal when their tags and their payloads are. They are ordered by
+tag, and two of one tag by payload.
+---
+export final class Hash extends Value {
+  ---
+  The payload, the bytes of the hash itself. A hash has no `.length` or bracket
+  form of its own, and this `blob` has both.
+
+  ```console
+  $ flan
+  > #base64[goodHash7: AAECAwQFBgcI].blob
+  #0x[00010203 04050607 08]
+  > "abc".hash(@fid1).blob.length
+  32
+  ```
+  ---
+  public "get blob"() :: Blob {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The algorithm tag, as a symbol. Its string, `.tag.string`, is the algorithm's
+  name.
+
+  ```console
+  $ flan
+  > #base64[goodHash7: AAECAwQFBgcI].tag
+  @goodHash7
+  > "abc".hash(@fid1).tag.string
+  "fid1"
+  ```
+  ---
+  public "get tag"() :: Symbol {
+    throw #core.DocSkeleton@1 {}
+  }
+}

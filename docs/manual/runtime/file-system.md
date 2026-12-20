@@ -18,7 +18,11 @@ The file system is an [object](./object.md) of the [class](./class.md)
 
 ## Methods
 
-Besides [an object's](./object.md#methods), the file system has these.
+Besides [an object's](./object.md#methods), the file system has two methods,
+`.openRead()` and `.openWrite()`, which the class's [reference
+page](../../reference/core/base/FileSystem.md) specifies. `.openRead()` gives an
+[input stream](./streams.md#input-streams), and `.openWrite()` an [output
+stream](./streams.md).
 
 A path is a `string`, which the evaluating context resolves, as relative to
 the current directory for `flan`; nothing in it is expanded, and `-` is a
@@ -35,30 +39,6 @@ styled or laid out only as the program's keyword arguments say; and its
 read is never a terminal either: its `.isTerminal` is `false`. Close a
 stream with its `.close()`; the evaluating context closes the ones still
 open when the program ends.
-
-### `.openRead()`
-
-```
-.openRead(path :: String) :: InputStream
-```
-
-Opens the file at a path to read, as an [input
-stream](./streams.md#input-streams).
-
-### `.openWrite()`
-
-```
-.openWrite(path :: String, append: append :: ?Boolean) :: OutputStream
-```
-
-Opens the file at a path to write, as an [output stream](./streams.md): emptying
-it first, or, with the [keyword
-argument](../flan/functions.md#keyword-arguments) `append: true`, adding to its
-end. A file which is not there is created. `append` may be left out (as
-`false`); another class, or another keyword, is a [runtime
-error](../flan/errors.md#runtime-error-catalog).
-
-### Examples
 
 ```console
 $ flan

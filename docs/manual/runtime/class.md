@@ -89,7 +89,7 @@ The classes under `Object`:
   [what crosses](./vats.md#what-crosses)).
 * `Debugger` -- [`debugger`](./debugger.md), the capability which shows
   objects' state.
-* `DebuggerFormat` -- [`debugger.format`](./debugger.md#format), the data
+* `DebuggerFormat` -- [`debugger.format`](./debugger.md#debuggerformat), the data
   format which writes showing objects' state.
 * `FormatReader` -- A [format reader](./data-formats.md#formatreader) returned
   by `format.reader(...)` to read a series of values or strings from a

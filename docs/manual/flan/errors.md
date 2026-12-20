@@ -807,8 +807,8 @@ unbound variable:
   span :: ?Span }`. A program can catch it where it arises as the program
   runs (from an AST made otherwise than by parsing); one found before the
   program runs is not catchable by the program. One which
-  [`vats.make()`](../runtime/vats.md#make) finds in the program it is
-  given is an error of that call, which the making program can catch, with
+  [`vats.make()`](../../reference/core/base/Vats.md#make) finds in the program
+  it is given is an error of that call, which the making program can catch, with
   the variable's span in the given program as `span`.
 
 Four runtime errors are found when a program is prepared, before any of it
@@ -838,8 +838,8 @@ Their problems are [`ImportNoSource`](#importnosource),
 [`ImportNoName`](#importnoname),
 [`ImportNoNamespaceName`](#importnonamespacename), and
 [`MutableGuard`](#mutableguard). As with an unbound variable, one which
-[`vats.make()`](../runtime/vats.md#make) finds in the program it is given
-is an error of that call, which the making program can catch, with the
+[`vats.make()`](../../reference/core/base/Vats.md#make) finds in the program it
+is given is an error of that call, which the making program can catch, with the
 import's (or the reference's) span in the given program as `span`.
 
 An AST made otherwise than by parsing (see [Flan AST types](./ast/README.md)) may
@@ -1507,8 +1507,8 @@ span :: ?Span }`.
 An [import](./imports.md#imports) of a name its source does not bind, found when
 the program is prepared, before any of it is evaluated. _name_ is the source's
 binding's name, as the import writes it before any renaming. _span_, present
-where [`vats.make()`](../runtime/vats.md#make) raises it, is the import's span
-in the program the vat is made of.
+where [`vats.make()`](../../reference/core/base/Vats.md#make) raises it, is the
+import's span in the program the vat is made of.
 
 #### ImportNoNamespaceName
 
@@ -1520,8 +1520,8 @@ name :: Symbol, source :: String, span :: ?Span }`.
 A reference to a namespace [import](./imports.md#imports)'s binding of a name
 its source does not bind, found when the program is prepared, before any of it
 is evaluated. Located at the first such reference. _span_, present where
-[`vats.make()`](../runtime/vats.md#make) raises it, is that reference's span in
-the program the vat is made of.
+[`vats.make()`](../../reference/core/base/Vats.md#make) raises it, is that
+reference's span in the program the vat is made of.
 
 #### ImportNoSource
 
@@ -1532,8 +1532,8 @@ Problem: `core.problem.ImportNoSource@1 { source :: String, span :: ?Span }`.
 An [import](./imports.md#imports) from a source which the context the program is
 prepared in does not offer (see [import sources](../runtime/imports.md)): one no
 context has, or one this one leaves out, such as `sys:` in a user program.
-_span_, present where [`vats.make()`](../runtime/vats.md#make) raises it, is the
-import's span in the program the vat is made of.
+_span_, present where [`vats.make()`](../../reference/core/base/Vats.md#make)
+raises it, is the import's span in the program the vat is made of.
 
 #### IndexNotInt
 
@@ -1613,8 +1613,9 @@ Problem: `core.problem.MarkReleased@1 {}`.
 
 * `Cannot rewind to a released mark.`
 
-`.rewind()` on a [`StreamMark`](../runtime/streams.md#streammark) that has
-already been released or invalidated by rewinding to an earlier mark.
+[`.rewind()`](../../reference/core/base/StreamMark.md#rewind) on a
+[`StreamMark`](../runtime/streams.md#streammark) that has already been released
+or invalidated by rewinding to an earlier mark.
 
 #### MethodNotOverridable
 
@@ -1654,8 +1655,9 @@ A [guard](./guards.md#names-in-a-guard) whose name refers to a mutable
 [`let`](./declarations.md#let-declarations-and-assignments) variable (in a
 block, at the top level, or as a class's instance or static variable). Found
 when the program is prepared, before any of it is evaluated. Located at the
-guard name. _span_, present where [`vats.make()`](../runtime/vats.md#make)
-raises it, is that reference's span in the program the vat is made of.
+guard name. _span_, present where
+[`vats.make()`](../../reference/core/base/Vats.md#make) raises it, is that
+reference's span in the program the vat is made of.
 
 #### NegativeExponent
 
@@ -2101,8 +2103,8 @@ Problem: `core.problem.StreamClosed@1 { objectName :: ?Symbol, kind :: Symbol
 * `Cannot read from an input stream: it is closed.`
 
 A read of an input stream, or a print or write to an output stream, which is
-[closed](../runtime/streams.md#close-of-outputstream): by the program, or by the
-evaluating context, as a tool closes stdin once it has read it itself (see
+[closed](../../reference/core/base/OutputStream.md#close): by the program, or by
+the evaluating context, as a tool closes stdin once it has read it itself (see
 [input streams](../runtime/streams.md#input-streams)). Located at the method
 call.
 
@@ -2386,8 +2388,8 @@ use `args`, `argv`, or `env`, as the vat grants them ``; for `iota`, ``; make an
 `intrinsics.exit` ``. (A name the vat grants, such as `stdout`, is never unbound
 in a program which takes its grant through its free names: see
 [vats](../runtime/vats.md).) _span_, present where
-[`vats.make()`](../runtime/vats.md#make) raises it, is the variable's span in
-the program the vat is made of.
+[`vats.make()`](../../reference/core/base/Vats.md#make) raises it, is the
+variable's span in the program the vat is made of.
 
 #### UnpairedSurrogateNotPrintable
 
@@ -2545,8 +2547,8 @@ run](#errors-which-end-the-run)), as do a program's own syntax and AST
 errors, and the errors found when a program is prepared (an unbound variable
 `fvi` finds first, an import of what is not there), which arise before it
 runs. Those found in a program a vat is made of are errors of the
-[`vats.make()`](../runtime/vats.md#methods) call, which the making program
-can catch.
+[`vats.make()`](../../reference/core/base/Vats.md#make) call, which the making
+program can catch.
 
 A problem's name for why something failed, and the direction for errors no
 `catch` in a vat can catch (below), follow E's broken references: in E, a

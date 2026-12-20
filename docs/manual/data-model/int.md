@@ -104,202 +104,24 @@ $ flan
 
 These are the methods of the [class](../runtime/class.md) `Int`, which every
 value of type `int` is of; `Int` is under `Value`. Besides the [universal
-methods](README.md#universal-methods), an `int` has these.
+methods](README.md#universal-methods), an `int` has the ones which the class's
+[reference page](../../reference/core/base/Int.md) specifies.
 
-The operators' methods are what the [arithmetic
+Those are what the [arithmetic
 operators](../flan/operators.md#arithmetic-operators), the [bitwise
-operators](../flan/operators.md#bitwise-operators), and the [prefix
-operators](../flan/operators.md#prefix-operators) call. The argument of each
-binary one must be an `int`: one of another class is a runtime error
-(``Cannot multiply a value of class `Int` and one of class `Float`.``), as is a
-result too large for an `int` (see [limits](../limits.md)). The bitwise ones
-read an `int` as an unbounded two's complement, as a JS `bigint` is: a
-non-negative value has infinitely many leading zero bits, and a negative one
-infinitely many leading one bits.
+operators](../flan/operators.md#bitwise-operators), the [prefix
+operators](../flan/operators.md#prefix-operators) but for `!`, and the [coercion
+operator](../flan/operators.md#the-coercion-operator-as) call. These rules are
+shared by several of them:
 
-### Plus operators `+x` and `x + y`
-
-```
-."op +"(other :: ?Int) :: Int
-```
-
-With no argument, what the prefix operator `+` calls
-(<code>+<i>value</i></code>): the value itself. With one, what the arithmetic
-operator `+` calls (<code><i>value</i> + <i>other</i></code>): the sum of the
-two.
-
-### Minus operators `-x` and `x - y`
-
-```
-."op -"(other :: ?Int) :: Int
-```
-
-With no argument, what the prefix operator `-` calls
-(<code>-<i>value</i></code>): the negation of the value (`-0` is `0`). With
-one, what the arithmetic operator `-` calls (<code><i>value</i> -
-<i>other</i></code>): the difference of the two.
-
-### Multiplication operator `x * y`
-
-```
-."op *"(other :: Int) :: Int
-```
-
-What the arithmetic operator `*` calls (<code><i>value</i> &#42;
-<i>other</i></code>): the product of the two.
-
-### Division operator `x / y`
-
-```
-."op /"(other :: Int) :: Int
-```
-
-What the arithmetic operator `/` calls (<code><i>value</i> /
-<i>other</i></code>): the quotient of the two, truncated toward zero, so that
-`7 / 2` is `3`, `-7 / 2` is `-3`, and `7 / -2` is `-3`. An argument of `0` is
-a runtime error.
-
-### Remainder operator `x % y`
-
-```
-."op %"(other :: Int) :: Int
-```
-
-What the arithmetic operator `%` calls (<code><i>value</i> %
-<i>other</i></code>): the remainder of dividing the value by the argument,
-with the value's sign (the quotient being truncated toward zero, as for `/`),
-so that `7 % 2` is `1`, `-7 % 2` is `-1`, and `7 % -2` is `1`. An argument of
-`0` is a runtime error.
-
-### Exponentiation operator `x ** y`
-
-```
-."op **"(other :: Int) :: Int
-```
-
-What the arithmetic operator `**` calls (<code><i>value</i> &#42;&#42;
-<i>other</i></code>): the value raised to the power of the argument, so that
-`2 ** 10` is `1024`, and `0 ** 0` is `1`. A negative argument is a runtime
-error (``Exponent must not be negative; got `-1`.``), since an `int` cannot
-hold the result.
-
-### Left shift operator `x << y`
-
-```
-."op <<"(other :: Int) :: Int
-```
-
-What the bitwise operator `<<` calls (<code><i>value</i> &lt;&lt;
-<i>other</i></code>): the value shifted left by the argument's number of
-bits, so that `1 << 4` is `16`. A negative argument shifts right: `1 << -1`
-is `0`.
-
-### Right shift operator `x >> y`
-
-```
-."op >>"(other :: Int) :: Int
-```
-
-What the bitwise operator `>>` calls (<code><i>value</i> >>
-<i>other</i></code>): the value shifted right by the argument's number of
-bits, so that `-5 >> 1` is `-3`. A negative argument shifts left.
-
-### Bitwise and operator `x & y`
-
-```
-."op &"(other :: Int) :: Int
-```
-
-What the bitwise operator `&` calls (<code><i>value</i> &amp;
-<i>other</i></code>): the bitwise "and" of the two, so that `12 & 10` is `8`.
-
-### Bitwise exclusive or operator `x ^ y`
-
-```
-."op ^"(other :: Int) :: Int
-```
-
-What the bitwise operator `^` calls (<code><i>value</i> ^
-<i>other</i></code>): the bitwise "exclusive or" of the two, so that `-1 ^ 5`
-is `-6`.
-
-### Bitwise or operator `x | y`
-
-```
-."op |"(other :: Int) :: Int
-```
-
-What the bitwise operator `|` calls (<code><i>value</i> |
-<i>other</i></code>): the bitwise "or" of the two, so that `-8 | 3` is `-5`.
-
-### Bitwise not operator `~x`
-
-```
-."op ~"() :: Int
-```
-
-What the prefix operator `~` calls (<code>&#126;<i>value</i></code>): the
-bitwise "not", or ones' complement, of the value. The complement inverts
-every bit, and so `~n` is `-n - 1`: `~5` is `-6`, `~-6` is `5`, `~0` is `-1`,
-and `~-1` is `0`.
-
-### Coercion operator `x as C`
-
-```
-."op as"(class :: Class) :: ?Float
-```
-
-What the [coercion operator](../flan/operators.md#the-coercion-operator-as)
-`as` calls (<code><i>value</i> as Float</code>): given the class `Float`, the
-value as a `float`, exactly, so `5 as Float` is `5.0`. A value which a `float`
-cannot hold exactly is a runtime error (``Cannot convert a value of class
-`Int` to class `Float`: it is too large to be exact.``): every `int` from
-`-(2 ** 53)` through `2 ** 53` converts, and beyond them only some do. Given
-anything else, it produces `void`, which is no answer (see the coercion
-operator).
-
-### Examples
-
-```console
-$ flan
-> const n = 5
-> -n
--5
-> +n
-5
-> - -n
-5
-> -(0)
-0
-> -(-0x10)
-16
-> (5)."op -"()
--5
-
-$ flan
-> ~5
--6
-> ~-6
-5
-> ~0
--1
-> ~-1
-0
-> ~0xff
--256
-> ~~18446744073709551616
-18446744073709551616
-> (5)."op ~"()
--6
-
-$ flan
-> 5 as Float
-5.0
-> -9007199254740992 as Float
--9007199254740992.0
-> (5)."op as"(String) ?? @none
-@none
-```
+* **One class.** The argument of each binary operator's method must be an `int`:
+  one of another class is a runtime error (``Cannot multiply a value of class
+  `Int` and one of class `Float`.``).
+* **Size.** A result too large for an `int` is a runtime error (see
+  [limits](../limits.md)).
+* **Bits.** The bitwise methods read an `int` as an unbounded two's complement,
+  as a JS `bigint` is: a non-negative value has infinitely many leading zero
+  bits, and a negative one infinitely many leading one bits.
 
 ## References
 

@@ -32,31 +32,12 @@ Flan adds nothing to the FVAL1 syntax of a `boolean`.
 
 These are the methods of the [class](../runtime/class.md) `Boolean`, which every
 value of type `boolean` is of; `Boolean` is under `Value`. Besides the
-[universal methods](README.md#universal-methods), a `boolean` has these.
+[universal methods](README.md#universal-methods), a `boolean` has the one which
+the class's [reference page](../../reference/core/base/Boolean.md) specifies,
+the logical "not" (`!x`).
 
-### Logical not operator `!x`
-
-```
-."op !"() :: Boolean
-```
-
-What the [prefix operator](../flan/operators.md#prefix-operators) `!` calls
-(<code>!<i>value</i></code>): the logical "not" of the value, `false` for
-`true` and `true` for `false`.
-
-### Examples
-
-```console
-$ flan
-> !true
-false
-> !false
-true
-> !!true
-true
-> true."op !"()
-false
-```
+The [boolean operators](../flan/operators.md#boolean-operators) `&&` and `||`
+are not methods.
 
 ## References
 

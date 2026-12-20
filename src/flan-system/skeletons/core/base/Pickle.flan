@@ -1,0 +1,52 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+---
+A `pickle`, a type-tagged value: a type tag, which names what kind of thing it
+is, and a payload, which is any value. The manual's page on the type
+[`pickle`](../../../../../docs/manual/data-model/pickle.md) specifies it, with
+the forms a literal may have.
+
+A program writes one as `#Donut@2 { filled: false }`, or `#Count@1(5)` for a
+payload which is not an array or a record, or makes one of a computed tag with
+[`intrinsics.pickle()`](../../../../../docs/manual/data-model/pickle.md#the-method-pickle).
+
+Whatever its tag, a pickle is of this class, and has just its methods: the tag
+means only what a program takes it to mean. Two pickles are equal when their
+tags and their payloads are. They are ordered by tag, and two of one tag by
+payload.
+---
+export final class Pickle extends Value {
+  ---
+  The payload, which may be any value. A pickle has no `.length`, `.size`, or
+  bracket form of its own, so a program gets the payload first.
+
+  ```console
+  $ flan
+  > const donut = #Donut@2 { filled: false, coated: true }
+  > donut.payload[@filled]
+  false
+  ```
+  ---
+  public "get payload"() :: Any {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The type tag, as a symbol, whose string is the whole tag, the version
+  included. `.tag.string` gets it as a string.
+
+  ```console
+  $ flan
+  > #Donut@2 { filled: false }.tag
+  @Donut@2
+  > #Donut@2 { filled: false }.tag.string
+  "Donut@2"
+  > #"widget"(1).tag
+  @widget
+  ```
+  ---
+  public "get tag"() :: Symbol {
+    throw #core.DocSkeleton@1 {}
+  }
+}

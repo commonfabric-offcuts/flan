@@ -27,32 +27,19 @@ finished once that `block` has produced its result, whether by a `break` or
 not. A breaker may be passed along, stored, and returned like any value,
 but only a live one can break.
 
-## Methods
-
-Besides [an object's](./object.md#methods), a breaker has this one.
-
-### `.break()` of `Breaker`
-
-```
-.break(value :: ?Any) :: void
-```
-
-Ends the evaluation of the `block` which made this breaker, which then produces
-the value, or `void` if none is given. It never returns: whatever was being
-evaluated inside that `block`, however deeply, is abandoned, including any inner
-`block`. If the breaker is finished, it is a [runtime
-error](../flan/errors.md#runtime-error-catalog), located at the call.
-
-### Examples
-
 ```console
 $ flan
-> block k { const b = breaker k; b.break(@early); => @late }
-@early
 > const b = block k { => breaker k }
 > b.class == base.Breaker
 true
 ```
+
+## Methods
+
+Besides [an object's](./object.md#methods), a breaker has one method, `.break()`,
+which ends the evaluation of its `block`. The class's [reference
+page](../../reference/core/base/Breaker.md) specifies it. That of the [exit
+breaker](#the-exit-breaker) is different, and is below.
 
 ## The exit breaker
 

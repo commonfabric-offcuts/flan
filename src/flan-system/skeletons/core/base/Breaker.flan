@@ -1,0 +1,48 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+---
+What ends the evaluation of a block early. The manual's page on
+[breakers](../../../../../docs/manual/runtime/breaker.md) specifies it.
+
+Each evaluation of a
+[`block`](../../../../../docs/manual/flan/blocks.md#named-blocks-and-break)
+makes a new one, which `breaker name` gives as a value inside the block named
+`name`. `break name` is a call of its one method. The blocks which a `while`,
+and a function which uses `return`, are made of have breakers too, which
+`break`, `continue`, and `return` call.
+
+A breaker may be passed along, stored, and returned like any value, but it can
+break only until its block has produced a result. After that, it is finished.
+
+`intrinsics.exit` is a breaker too, the [exit
+breaker](../../../../../docs/manual/runtime/breaker.md#the-exit-breaker), whose
+block is the whole program. Its `.break()` is different, in that it takes only
+an exit status.
+---
+export final class Breaker extends Object {
+  ---
+  Ends the evaluation of the `block` which made this breaker, which then
+  produces the value. The call never returns: whatever was being evaluated
+  inside that `block`, however deeply, is abandoned, including any inner
+  `block`. If the breaker is finished, the call is the error
+  [`BreakerFinished`](../../../../../docs/manual/flan/errors.md#breakerfinished),
+  located at the call.
+
+  ```console
+  $ flan
+  > block k { const b = breaker k; b.break(@early); => @late }
+  @early
+  > const b = block k { => breaker k }
+  > b.break(@early)
+  entry3:1:1-15: Cannot `break`: its block has finished.
+  ```
+
+  * args:
+    * value: What the `block` is to produce. Without it, the `block` produces
+      `void`.
+  ---
+  public break(unused value :: ?Any) :: void {
+    throw #core.DocSkeleton@1 {}
+  }
+}

@@ -52,7 +52,7 @@ by name. A format is a [runtime value](./README.md#runtime-values) tagged
 `core.DataFormat`, whose payload is the record <code>{ name: <i>its name</i>
 }</code>. Being data, neither has an `iota`, and each is the same in every vat.
 
-One data format is not data: [`debugger.format`](./debugger.md#format),
+One data format is not data: [`debugger.format`](./debugger.md#debuggerformat),
 which writes the `debug` form showing objects' state, a capability a vat is
 granted with `debugger`. It is an object, with the method `write` of a
 format here, and stands wherever a data format is wanted.
@@ -153,8 +153,9 @@ by `format.reader(stream)`. Its `iota` is of the vat that called `reader()`,
 and across vats it crosses as a [`Forwarder`](./vats.md#what-crosses), as any
 object does.
 
-It has one method besides the universal object methods, [`.read()`](#read). In
-detail:
+Besides [an object's](./object.md#methods), it has one method, `.read()`, which
+the class's [reference page](../../reference/core/base/FormatReader.md)
+specifies. In detail:
 
 * A value format's reader (`fval1`, `fvj1`, `json`, `jsonc`) reads the next
   value of a series, as `fvi` reads a series: the whitespace (and the comments,
@@ -191,15 +192,6 @@ detail:
   end-of-input and returned its final string, it keeps returning `void` on
   every call even if the stream is rewound. After a failed `.read()`, what the
   stream and reader give is unspecified until the stream is rewound.
-
-### `.read()`
-
-```
-.read() :: ?Any
-```
-
-Reads the next value or string of the series from the underlying stream, or
-`void` when the end of the series is reached.
 
 ## Reading to the end
 

@@ -1,0 +1,62 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import { OutputStream } from core:base
+import { exact, oneOf, union } from core:guards
+
+const Layout      = oneOf(@compact, @indented)
+const WidthOrNone = union(Int, exact(@none))
+
+---
+The data format which shows the state of objects, a `debugger`'s
+[`.format`](./Debugger.flan#format). The manual's section on
+[`DebuggerFormat`](../../../../../docs/manual/runtime/debugger.md#debuggerformat)
+specifies it.
+
+It works wherever a [data
+format](../../../../../docs/manual/runtime/data-formats.md) does which is only
+written with. Like the format `debug`, it has no method to read or parse. Unlike
+the data formats of `core:dataFormats`, it is an object, and not data, since what
+it shows is a capability.
+---
+export final class DebuggerFormat extends Object {
+  ---
+  Writes a value to a stream in the `debug` form, showing the state of objects,
+  and then a newline. It is the `debugger`'s
+  [`.inspectTo()`](./Debugger.flan#inspectto), with the stream before the value,
+  as a data format's `.write()` has them.
+
+  ```console
+  $ flan
+  > class Point {
+  |   unused const x
+  |   unused const y
+  |   constructor(x :: Int, y :: Int) {}
+  | }
+  > debugger.format.write(stdout, new Point(3, 4), layout: @compact)
+  #Point(...) {x:3,y:4}
+  ```
+
+  * args:
+    * stream: The stream to write to.
+    * value: The value.
+    * layout: As `.inspectTo()` takes it.
+    * indent: As `.inspectTo()` takes it.
+    * prefixed: An error if given, as it is for `.inspectTo()`.
+    * incrementalWrites: As `.inspectTo()` takes it.
+    * palette: As `.inspectTo()` takes it.
+    * width: As `.inspectTo()` takes it.
+  ---
+  public write(
+    unused stream             :: OutputStream,
+    unused value              :: Any,
+    unused :layout            :: ?Layout,
+    unused :indent            :: ?Int,
+    unused :prefixed          :: ?Boolean,
+    unused :incrementalWrites :: ?Boolean,
+    unused :palette           :: ?Record,
+    unused :width             :: ?WidthOrNone
+  ) :: void {
+    throw #core.DocSkeleton@1 {}
+  }
+}

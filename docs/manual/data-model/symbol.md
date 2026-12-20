@@ -121,25 +121,10 @@ takes, and its string is the tag: `#(@Tag@1)(1)` is `#Tag@1(1)`.
 
 These are the methods of the [class](../runtime/class.md) `Symbol`, which every
 value of type `symbol` is of; `Symbol` is under `Value`. Besides the [universal
-methods](README.md#universal-methods), a symbol has these. A symbol has no
-`.length`, `.size`, or bracket form; use `.string` and then access the resulting
-string.
-
-### `.string`
-
-```
-.string :: String
-```
-
-The symbol's string (its "key string").
-
-### Examples
-
-```console
-$ flan
-> (@florp).string
-"florp"
-```
+methods](README.md#universal-methods), a symbol has the getter `.string`, which
+the class's [reference page](../../reference/core/base/Symbol.md) specifies. A
+symbol has no `.length`, `.size`, or bracket form; use `.string` and then access
+the resulting string.
 
 ## References
 

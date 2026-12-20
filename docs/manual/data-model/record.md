@@ -234,210 +234,23 @@ $ flan
 
 These are the methods of the [class](../runtime/class.md) `Record`, which every
 value of type `record` is of; `Record` is under `Value`. Besides the [universal
-methods](README.md#universal-methods), a record has these.
+methods](README.md#universal-methods), a record has the ones which the class's
+[reference page](../../reference/core/base/Record.md) specifies.
 
 Properties are always accessed with bracket syntax (`["key"]`), not dot
 syntax (not `.key`). The dot syntax is reserved for the methods of its class,
 so `it.size` is the count of properties even if the record happens to have a
 property named `size`; that property is `it[@size]`. A key is a `symbol` or,
 for familiarity, a `string` naming it: `it[@x]` and `it["x"]` are the same
-property. A record has no `.length`, since its properties are unordered. The
-methods which visit properties do so in the order of the keys' names
-(Unicode code point order, the order in which records are written). The
-intrinsics object's
-[`record()`](../../reference/core/base/Intrinsics.md#record) makes a record from
-pairs as `.with()` does, starting from an empty record.
+property. Nothing else names a key, so `it[10]` is an error, and not the same as
+`it["10"]`. A record has no `.length`, since its properties are unordered.
 
-### Index operator `x[k]`
-
-```
-."op []"(key :: Symbol | String) :: ?Any
-```
-
-What the bracket form `["key"]` calls: the value of the property with the
-given key, or, where the key isn't present, it [produces `void`](../flan/evaluation.md#producing-void), so that `??` gives a
-default (`it[k] ?? d`). Nothing else names a key, so an `int` in the brackets
-is an error: `it[10]` on a record is not the same as `it["10"]` (or
-`it[@"10"]`), but an error.
-
-### Coercion operator `x as C`
-
-```
-."op as"(class :: Class) :: ?Array
-```
-
-What the [coercion operator](../flan/operators.md#the-coercion-operator-as)
-`as` calls (<code><i>value</i> as Array</code>), and an [array
-spread](../flan/operators.md#spreads-and-as) of a record uses: given the class
-`Array`, the record's properties, in key order, each a record <code>{ key:
-<i>symbol</i>, value: <i>value</i> }</code>, so `{ b: 2, a: 1 } as Array` is
-`[{ key: @a, value: 1 }, { key: @b, value: 2 }]`. Given anything else, it
-produces `void`, which is no answer. (Such an array converts back with `as
-Record`; see [`array`](./array.md#methods).)
-
-### `.filter()`
-
-```
-.filter(function :: Callable) :: Record
-```
-
-A record of the properties for which the function, called as `forEach` calls
-it, yields `true`, each with its key. The function must yield a `boolean`;
-anything else, `void` included, is an error. Where nothing is left out, the
-result is this record itself.
-
-### `.forEach()`
-
-```
-.forEach(function :: Callable) :: void
-```
-
-Calls the function once for each property, in key order, with two arguments:
-the key (a `symbol`) and the value. It is a call like any other: the function
-must take two arguments, an escape from it (`break`, `return`, and the like)
-passes through, and calls made one after another do not deepen the
-[recursion](../limits.md) the way nested calls do. It [produces
-`void`](../flan/evaluation.md#producing-void). (A record is immutable, so
-nothing the function does can change what is visited.)
-
-### `.keys()`
-
-```
-.keys() :: [...Symbol]
-```
-
-An array of this record's keys, in key order, as `.forEach()` visits them.
-
-### `.map()`
-
-```
-.map(function :: Callable) :: Record
-```
-
-A record of the results of calling the function as `forEach` does, each
-result the value of its property's key. A result of `void` leaves the key
-out. (A function's result is `void` only by an explicit `?`, as in
-`=> ?d[k]`; see [producing `void`](../flan/evaluation.md#producing-void).)
-Where every result is the value it was called with, the result is this
-record itself.
-
-### `.overlay()`
-
-```
-.overlay(...records :: [...Record]) :: Record
-```
-
-A record of this one's properties with each argument's laid over them, in
-order, so that a later record's property wins over an earlier one's of the
-same key. It takes any number of arguments, none included (it converts
-nothing: a record spread's conversion is the syntax's, before the call).
-
-### `.size`
-
-```
-.size :: Int
-```
-
-The count of properties.
-
-### `.with()`
-
-```
-.with(...pairs :: [...Any]) :: Record
-```
-
-A record of this one's properties with the given ones laid over them. The
-arguments are pairs, a key (a `symbol`, or a `string` naming the key) and its
-value, any number of them, none included; a later pair wins over an earlier
-one of the same key. Exactly one argument, a key alone, is that key paired
-with no value, which lays nothing: the result is this record (the key must
-still be a `symbol` or a `string`). Any other odd number of arguments is an
-error. (An optional entry of a record literal, `k: ?v`, is a call of
-`.with(@k, ?v)`, so where `v` produces `void` it is `.with(@k)`.)
-
-### `.without()`
-
-```
-.without(...keys :: [...(Symbol | String)]) :: Record
-```
-
-A record of this one's properties but those of the given keys. It takes any
-number of arguments, none included; a key the record lacks is no matter.
-
-### Examples
-
-```console
-$ flan
-> const point = { x: 10.2, y: 56.7 }
-> point[@x]
-10.2
-> point[@z] ?? 0
-0
-> point.size
-2
-> { 10: "ten" }["10"]
-"ten"
-```
-
-```console
-$ flan
-> { a: 1 }.with(@b, 2, "a", 3)
-{
-  a: 3,
-  b: 2
-}
-> { a: 1 }.with(@a)
-{
-  a: 1
-}
-> { a: 1, b: 2, c: 3 }.without(@a, "c")
-{
-  b: 2
-}
-> { a: 1, b: 2 }.overlay({ b: 3 }, { c: 4 })
-{
-  a: 1,
-  b: 3,
-  c: 4
-}
-> { zip: 3, apple: 1 }.keys()
-[
-  @apple,
-  @zip
-]
-```
-
-```console
-$ flan
-> let total = 0
-> { a: 1, b: 2, c: 3 }.forEach(fn (-, v) { total += v })
-> total
-6
-```
-
-```console
-$ flan
-> { a: 1, b: 2 }.map(fn (-, v) => v * 10)
-{
-  a: 10,
-  b: 20
-}
-> const keep = { a: 1, c: 3 }
-> { a: 10, b: 20, c: 30 }.map(fn (k, -) => ?keep[k])
-{
-  a: 1,
-  c: 3
-}
-```
-
-```console
-$ flan
-> { a: 1, b: 20, c: 3 }.filter(fn (-, v) => v < 10)
-{
-  a: 1,
-  c: 3
-}
-```
+The [visiting methods](README.md#the-visiting-methods) (`forEach`, `map`, and
+`filter`) and `.keys()` have the properties in the order of the keys' names
+(Unicode code point order, the order in which records are written). The methods
+which make [changed copies](README.md#changed-copies) are `with`, `without`, and
+`overlay`. The intrinsics object's [`record()`](../../reference/core/base/Intrinsics.md#record)
+makes a record from pairs as `.with()` does, starting from an empty record.
 
 ## References
 

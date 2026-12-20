@@ -8,9 +8,13 @@ from the [universal
 prelude](../../../manual/runtime/imports.md#the-universal-prelude).
 
 * **Superclass:** [`Any`](./Any.md)
-* **Subclasses:** `Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Message`,
-  `Null`, `Pickle`, `Quant`, `Record`, [`String`](./String.md), `Symbol`,
-  `Undefined`. It is sealed: no class which a program defines can extend it.
+* **Subclasses:** [`Array`](./Array.md), [`Blob`](./Blob.md),
+  [`Boolean`](./Boolean.md), [`Float`](./Float.md), [`Hash`](./Hash.md),
+  [`Int`](./Int.md), [`Message`](./Message.md), [`Null`](./Null.md),
+  [`Pickle`](./Pickle.md), [`Quant`](./Quant.md), [`Record`](./Record.md),
+  [`String`](./String.md), [`Symbol`](./Symbol.md),
+  [`Undefined`](./Undefined.md). It is sealed: no class which a program defines
+  can extend it.
 * **Constructor:** None. A use of `new Value()` is an error.
 
 Source: built in, and declared for these docs by a [skeleton](../../../../src/flan-system/skeletons/core/base/Value.flan)

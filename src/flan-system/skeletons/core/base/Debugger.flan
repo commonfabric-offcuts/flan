@@ -1,0 +1,131 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import { DebuggerFormat, OutputStream } from core:base
+import { exact, oneOf, union } from core:guards
+
+const Layout      = oneOf(@compact, @indented)
+const WidthOrNone = union(Int, exact(@none))
+
+---
+The capability which shows the state of objects. The manual's page on
+[`debugger`](../../../../../docs/manual/runtime/debugger.md) specifies it.
+
+There is one in each vat whose host or maker grants it, as `debugger`. `flan`
+and `fvi` grant it to the program which they run.
+
+Its methods write a value in the [`debug`
+form](../../../../../docs/manual/formats/debug.md), as the `debug` data format
+does, but with the state of each object of a class which a program defines: a
+record of its instance variables, after the object. The [print keyword
+arguments](../../../../../docs/manual/runtime/data-formats.md#the-print-keyword-arguments)
+and [style keyword
+arguments](../../../../../docs/manual/runtime/data-formats.md#the-style-keyword-arguments)
+which they take are those of a data format's `.write()`. There is no method to
+read that form.
+---
+export final class Debugger extends Object {
+  ---
+  The data format which writes as [`.inspectTo()`](#inspectto) does. It is for
+  where a data format is wanted, as in the grant of a [top-level
+  program](../../../../../docs/manual/runtime/vats.md#top-level-programs). It is
+  the same object each time.
+
+  ```console
+  $ flan
+  > debugger.format.write(stdout, [1, "x"], layout: @compact)
+  [1,"x"]
+  ```
+  ---
+  public "get format"() :: DebuggerFormat {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Gives a value's text in the `debug` form, showing the state of objects. The
+  text is plain, since a string has no terminal to style it for. So there is no
+  keyword argument `palette`. There is no `incrementalWrites` either, since the
+  string is made whole, and no `prefixed`, since the form has no prefix.
+
+  ```console
+  $ flan
+  > class Point {
+  |   unused const x
+  |   unused const y
+  |   constructor(x :: Int, y :: Int) {}
+  | }
+  > debugger.inspect(new Point(3, 4), layout: @compact)
+  "#Point(...) {x:3,y:4}"
+  ```
+
+  * args:
+    * value: The value.
+    * layout: `@indented`, with a member to a line, or `@compact`, with no
+      whitespace; by default, `@indented`.
+    * indent: The number of spaces for each level of the indented layout, from
+      `1` through `16`; by default, `2`. It is an error with `layout: @compact`.
+    * width: The number of columns to lay the text out to, from `50` through
+      `10000`, or `@none`, for no limit; by default, `@none`.
+  * returns: The text, with no newline after it.
+  ---
+  public inspect(
+    unused value   :: Any,
+    unused :layout :: ?Layout,
+    unused :indent :: ?Int,
+    unused :width  :: ?WidthOrNone
+  ) :: String {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Writes a value to a stream in the `debug` form, showing the state of objects,
+  and then a newline. Where the keyword arguments do not say how it is styled
+  and laid out, the stream's host does, as it does for a data format's
+  `.write()`.
+
+  ```console
+  $ flan
+  > class Point {
+  |   unused const x
+  |   unused const y
+  |   constructor(x :: Int, y :: Int) {}
+  | }
+  > const p = new Point(3, 4)
+  > debugger.inspectTo([p, 1], stdout, layout: @compact)
+  [#Point(...) {x:3,y:4},1]
+  > dataFormats.debug.write(stdout, [p, 1], layout: @compact)
+  [#Point(...),1]
+  ```
+
+  * args:
+    * value: The value.
+    * stream: The stream to write to.
+    * layout: `@indented`, with a member to a line, or `@compact`, with no
+      whitespace; by default, `@indented`.
+    * indent: The number of spaces for each level of the indented layout, from
+      `1` through `16`; by default, `2`. It is an error with `layout: @compact`.
+    * prefixed: An error if given, whatever its value, since the `debug` form
+      has no prefix.
+    * incrementalWrites: Whether to write the text as it is made, rather than
+      all at once when it is whole; by default, `false`.
+    * palette: The
+      [palette](../../../../../docs/manual/runtime/data-formats.md#the-style-keyword-arguments)
+      to style the text by; by default, the host's for the stream, if it has
+      one, and otherwise the text is plain.
+    * width: The number of columns to lay the text out to, from `50` through
+      `10000`, or `@none`, for no limit; by default, the host's for the stream,
+      if it has one, and otherwise `@none`.
+  ---
+  public inspectTo(
+    unused value              :: Any,
+    unused stream             :: OutputStream,
+    unused :layout            :: ?Layout,
+    unused :indent            :: ?Int,
+    unused :prefixed          :: ?Boolean,
+    unused :incrementalWrites :: ?Boolean,
+    unused :palette           :: ?Record,
+    unused :width             :: ?WidthOrNone
+  ) :: void {
+    throw #core.DocSkeleton@1 {}
+  }
+}

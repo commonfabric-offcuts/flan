@@ -115,13 +115,13 @@ $ fvi --write-format=compact <<<'#0x[01AB 99 27]'
 
 ## Flan syntax
 
-Flan adds nothing to the FVAL1 syntax of a `blob`. Nothing inside its
-brackets is a value position: its digits are never a
+Flan adds nothing to the FVAL1 syntax of a `blob`. Nothing inside its brackets
+is a value position: its digits are never a
 [part](../flan/expressions.md#expressions), and a `(` among them is a syntax
-error. After an expression, `[start..end]` and `[start..!end]` are the
-[slice
-forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
-(see the methods `op [..]` and `op [..!]` below).
+error. After an expression, `[start..end]` and `[start..!end]` are the [slice
+forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
+which call the methods `op [..]` and `op [..!]` (see
+[slices](README.md#slices)).
 
 ```console
 $ flan
@@ -136,210 +136,16 @@ $ flan
 
 These are the methods of the [class](../runtime/class.md) `Blob`, which every
 value of type `blob` is of; `Blob` is under `Value`. Besides the [universal
-methods](README.md#universal-methods), a `blob` has these.
+methods](README.md#universal-methods), a `blob` has the ones which the class's
+[reference page](../../reference/core/base/Blob.md) specifies.
 
 A blob's elements are its bytes, each an `int` from 0 through 255, indexed from
-zero. The [search methods](README.md#the-search-methods) (`locate` and the rest)
-and the [slices](README.md#slices) are those of the array-like types, whose
-overview gives `from:`, the clamping of a slice's ends, and the edge cases. An
-item to look for that is not an `int` from 0 to 255, and a sequence that is not
-a `blob`, are errors.
-
-### Index operator `x[i]`
-
-```
-."op []"(index :: Int) :: ?Int
-```
-
-What the bracket form `[index]` calls: the byte at the given index, or, where
-the index is negative or at or beyond the length, it [produces `void`](../flan/evaluation.md#producing-void), so that `??` gives a
-default (`it[i] ?? d`). A key that is not an `int` is an error.
-
-### Coercion operator `x as C`
-
-```
-."op as"(class :: Class) :: ?Array
-```
-
-What the [coercion operator](../flan/operators.md#the-coercion-operator-as)
-`as` calls (<code><i>value</i> as Array</code>), and a
-[spread](../flan/operators.md#spreads-and-as) of a blob uses: given the class
-`Array`, the blob's bytes, in order, so `#0x[01ff] as Array` is `[1, 255]`.
-Given anything else, it produces `void`, which is no answer. (An array of
-bytes converts back with `as Blob`; see [`array`](./array.md#methods).)
-
-### Inclusive slice operator `x[i..j]`
-
-```
-."op [..]"(start :: Int, end :: ?Int) :: Blob
-```
-
-What the [slice
-form](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
-`[start..end]` calls: a blob of this one's bytes from index `start` through
-`end`, `end` included. With the start alone (written `[start..]`), the slice
-runs to the end. The start must be a non-negative `int` and the end an `int`
-not less than the start. A slice of the whole value is the value itself.
-
-### Exclusive slice operator `x[i..!j]`
-
-```
-."op [..!]"(start :: Int, end :: ?Int) :: Blob
-```
-
-What the slice form `[start..!end]` calls: as `op [..]`, with `end` not
-included.
-
-### `.endsWith()`
-
-```
-.endsWith(item :: Int) :: Boolean
-```
-
-Whether this blob ends with the given byte.
-
-### `.endsWithSeq()`
-
-```
-.endsWithSeq(blob :: Blob) :: Boolean
-```
-
-Whether this blob ends with the bytes of the given blob. Every blob ends with
-`#0x[]`.
-
-### `.forEach()`
-
-```
-.forEach(function :: Callable) :: void
-```
-
-Calls the function once for each byte, in order, with two arguments: the
-index and the byte. It is a call like any other, as with an
-[array](array.md#methods)'s `forEach`, and it [produces
-`void`](../flan/evaluation.md#producing-void).
-
-### `.keys()`
-
-```
-.keys() :: [...Int]
-```
-
-An array of this blob's indices, `0` through one less than the length.
-
-### `.length`
-
-```
-.length :: Int
-```
-
-The length in bytes.
-
-### `.locate()`
-
-```
-.locate(item :: Int, from: from :: ?Int) :: ?Int
-```
-
-The index of the first occurrence of the given byte, at or after `from:`, or
-`void` where there is none.
-
-### `.locateLast()`
-
-```
-.locateLast(item :: Int, from: from :: ?Int) :: ?Int
-```
-
-The index of the last occurrence of the given byte, at or before `from:`, or
-`void` where there is none.
-
-### `.locateSeq()`
-
-```
-.locateSeq(blob :: Blob, from: from :: ?Int) :: ?Int
-```
-
-The index of the first place the bytes of the given blob occur in this one,
-starting at or after `from:`, or `void` where there is none.
-
-### `.locateLastSeq()`
-
-```
-.locateLastSeq(blob :: Blob, from: from :: ?Int) :: ?Int
-```
-
-The index of the last place the bytes of the given blob occur in this one,
-starting at or before `from:`, or `void` where there is none.
-
-### `.map()`
-
-```
-.map(function :: Callable) :: Blob
-```
-
-A blob of the results of calling the function as `forEach` does, each result
-in its byte's place. Each result must be an `int` from 0 to 255; `void` and
-anything else are errors. Where every result is the byte it was called with,
-the result is this blob itself.
-
-### `.size`
-
-```
-.size :: Int
-```
-
-The length in bytes, the same as `.length`.
-
-### `.startsWith()`
-
-```
-.startsWith(item :: Int) :: Boolean
-```
-
-Whether this blob starts with the given byte.
-
-### `.startsWithSeq()`
-
-```
-.startsWithSeq(blob :: Blob) :: Boolean
-```
-
-Whether this blob starts with the bytes of the given blob. Every blob starts
-with `#0x[]`.
-
-### Examples
-
-```console
-$ flan
-> const x = #0x[00ff10]
-> x[1]
-255
-> x[3] ?? -1
--1
-> x.length
-3
-> x.keys()
-[
-  0,
-  1,
-  2
-]
-> let sum = 0
-> x.forEach(fn (-, b) { sum += b })
-> sum
-271
-> x.map(fn (-, b) => 255 - b)
-#0x[ff00ef]
-> x.locate(255)
-1
-> x.locateSeq(#0x[ff10])
-1
-> x.locate(7) ?? -1
--1
-> x.startsWith(0)
-true
-> x.endsWithSeq(#0x[10])
-true
-```
+zero. The [visiting methods](README.md#the-visiting-methods) (`forEach` and
+`map`), the [search methods](README.md#the-search-methods) (`locate` and the
+rest), and the [slices](README.md#slices) are those of the array-like types,
+whose overview gives the rules for a function's calls, `from:`, the clamping of
+a slice's ends, and the edge cases. An item to look for that is not an `int`
+from 0 to 255, and a sequence that is not a `blob`, are errors.
 
 ## References
 

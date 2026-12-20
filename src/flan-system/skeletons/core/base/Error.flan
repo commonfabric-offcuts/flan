@@ -1,0 +1,121 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import { arrayOf } from core:guards
+
+const Records = arrayOf(Record)
+
+---
+What a `throw` throws, and a `catch` catches. The manual's page on
+[errors](../../../../../docs/manual/runtime/error.md) specifies it.
+
+A program gets one by catching it, or makes one with `new`. The system makes
+those for its own errors, and a
+[`throw`](../../../../../docs/manual/flan/try-and-throw.md#errors-as-values-try-and-throw)
+of a pickle makes one of that pickle.
+
+An error has a [`.problem`](#problem), which is a pickle of what went wrong; a
+[`.stack`](#stack), of the calls which were being evaluated; and a
+[`.cause`](#cause), if it wraps another error. The functions of
+[`core:errors`](../errors.flan) make text of them.
+
+It is equal only to itself, and throwing it again throws the same object, with
+its stack unchanged.
+---
+export final class Error extends Object {
+  ---
+  The error which this one wraps, or `void` if it was made with none.
+
+  ```console
+  $ flan
+  > const inner = new Error(#"app.NoFile" {})
+  > const outer = new Error(#"app.NoConfig" {}, cause: inner)
+  > outer.cause == inner
+  true
+  > inner.cause?
+  false
+  ```
+  ---
+  public "get cause"() :: ?Error {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes an error, without throwing it. Its stack is captured here, unless one is
+  given, and its first frame is the `new` itself. Capturing one takes time in
+  proportion to how deep the calls are.
+
+  ```console
+  $ flan
+  > const e = new Error(#"app.NoUser" { id: 7 })
+  > throw e
+  entry1:1:11-44: #app.NoUser{id:7}
+  > new Error("no user 7")
+  entry3:1:11-21: Argument 1 of `."op new"()` must be a `Pickle`; got a value of class `String`.
+  ```
+
+  * args:
+    * problem: What went wrong, as a pickle with any tag.
+    * cause: The error which this one wraps; by default, none.
+    * stack: The stack to have instead of the captured one, `[]` for none. Each
+      element is a frame, as [`.stack`](#stack) has them: a record with a `span`
+      and an optional `name`, where the `span` has only the fields which a
+      [span](../../../../../docs/manual/flan/ast/spans.md) does.
+  ---
+  constructor(
+    unused problem :: Pickle,
+    unused :cause  :: ?Error,
+    unused :stack  :: ?Records
+  ) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  What went wrong, as data. The system's problems are tagged
+  <code>core.problem.<i>Name</i>@1</code>, and the [errors
+  catalog](../../../../../docs/manual/flan/errors.md#runtime-errors) has each
+  one. A program's own may have any tag.
+
+  ```console
+  $ flan
+  > const e = try { => [1][@x] } catch (e) { => e }
+  > e.problem
+  #core.problem.IndexNotInt@1 {
+    className: @Symbol
+  }
+  ```
+  ---
+  public "get problem"() :: Pickle {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The calls which were being evaluated where the error was made, from the
+  innermost out. Each is a frame, a record of these:
+
+  * The `span` is the [span](../../../../../docs/manual/flan/ast/spans.md) of
+    what was being evaluated in the frame. In the first frame, that is where the
+    error arose, and in each later one, it is the call of the frame before it.
+  * The `name` is that of the function which the frame is a call of, as a
+    symbol. It is absent at the top of the program, and for an anonymous
+    function.
+
+  The array is empty if the error was made with `stack: []`. It is made the
+  first time it is asked for, and is the same value each time after.
+
+  ```console
+  $ flan
+  > fn fail() { throw #"app.Oops" {} }
+  > const e = try { => fail() } catch (e) { => e }
+  > e.stack.length
+  2
+  > e.stack[0][@name]
+  @fail
+  > e.stack[1][@name]?
+  false
+  ```
+  ---
+  public "get stack"() :: Records {
+    throw #core.DocSkeleton@1 {}
+  }
+}
