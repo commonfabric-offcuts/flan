@@ -1876,8 +1876,8 @@ export class FlanRuntimeError extends FlanError {
    * @returns {string} The hint, beginning with `; `, or `''` for a name
    *   which is not one of those.
    */
-  static importHintOf(name) {
-    return ProblemCatalog.importHintOf(name);
+  static unboundHintOf(name) {
+    return ProblemCatalog.unboundHintOf(name);
   }
 
   /**

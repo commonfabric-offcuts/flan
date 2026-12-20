@@ -24,7 +24,7 @@ file it was loaded from), and `text`, its source text.
   span, as a message writes it.
 * [`runErrorLine(error, program, sourceName?)`](#runerrorline): The line for an
   error the program raised as it ran.
-* [`unboundHintOf(name, itemName, noRead, importHint)`](#unboundhintof): The
+* [`unboundHintOf(name, itemName, noRead, runtimeHint)`](#unboundhintof): The
   hint an unbound variable's message gives, just before its final period.
 
 ## Functions
@@ -103,7 +103,7 @@ unboundHintOf(
   name :: String,
   itemName :: String,
   noRead :: Boolean,
-  importHint :: String
+  runtimeHint :: String
 ) :: String
 ```
 
@@ -117,6 +117,6 @@ instead.
 * `name :: String`: The variable's name.
 * `itemName :: String`: The name the value read is bound under (`it`).
 * `noRead :: Boolean`: Whether there is no input (`--no-read`).
-* `importHint :: String`: The runtime's hint for the name, possibly empty.
+* `runtimeHint :: String`: The runtime's hint for the name, possibly empty.
 
 **Returns** `String`: The hint, or `""` for none.

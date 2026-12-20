@@ -593,13 +593,13 @@ describe('the errors of values and calls', () => {
     expect(result.problem?.name).toBe('DivisionByZero');
   });
 
-  test('`importHintOf()` is the catalog\'s', () => {
-    expect(FlanRuntimeError.importHintOf('core'))
-      .toBe(ProblemCatalog.importHintOf('core'));
-    expect(FlanRuntimeError.importHintOf('nope')).toBe('');
+  test('`unboundHintOf()` is the catalog\'s', () => {
+    expect(FlanRuntimeError.unboundHintOf('core'))
+      .toBe(ProblemCatalog.unboundHintOf('core'));
+    expect(FlanRuntimeError.unboundHintOf('nope')).toBe('');
 
     // A name a vat grants has none: it is never unbound where it is granted.
-    expect(FlanRuntimeError.importHintOf('stdout')).toBe('');
+    expect(FlanRuntimeError.unboundHintOf('stdout')).toBe('');
   });
 });
 

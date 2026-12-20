@@ -148,12 +148,12 @@ instead.
   * name: The variable's name.
   * itemName: The name the value read is bound under (`it`).
   * noRead: Whether there is no input (`--no-read`).
-  * importHint: The runtime's hint for the name, possibly empty.
+  * runtimeHint: The runtime's hint for the name, possibly empty.
 * returns: The hint, or `""` for none.
 ---
 export fn unboundHintOf(
   name :: String,
   itemName :: String,
   noRead :: Boolean,
-  importHint :: String
-) :: String => (noRead && (name == itemName)) ? NO_INPUT_HINT : importHint
+  runtimeHint :: String
+) :: String => (noRead && (name == itemName)) ? NO_INPUT_HINT : runtimeHint

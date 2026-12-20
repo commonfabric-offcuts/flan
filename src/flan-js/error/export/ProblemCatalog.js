@@ -150,7 +150,7 @@ export class ProblemCatalog {
    * @returns {string} The hint, beginning with `; `, or `''` for a name
    *   which is not one of those.
    */
-  static importHintOf(name) {
+  static unboundHintOf(name) {
     switch (name) {
       case 'iota': {
         return '; make an `iota` with `intrinsics.iota()`';
@@ -929,7 +929,7 @@ export class ProblemCatalog {
       // `span` is as for the imports' problems.
       ['UnboundVariable', 'reference:string span?:span',
         (f) => `Unbound variable: \`${f.reference}\``
-          + `${ProblemCatalog.importHintOf(f.reference)}.`],
+          + `${ProblemCatalog.unboundHintOf(f.reference)}.`],
 
       ['UnpairedSurrogateNotPrintable', '',
         () => 'Cannot print a string with an unpaired surrogate.'],
