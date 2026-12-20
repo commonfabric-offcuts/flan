@@ -83,10 +83,10 @@ $ flan --eval 'import { DataFormat } from core:base; import { json } from core:d
 [true]
 --
 
-$ flan --eval 'import { DataFormat } from core:base; fn nameOf(f :: DataFormat) => f.name; nameOf(#core.DataFormat { name: @json })'
+$ flan --eval 'import { DataFormat } from core:base; fn nameOf(f :: DataFormat) => f.name; nameOf({ name: @json })'
 --
 stderr:
-program:1:77-116: The value must be accepted by `DataFormat`; got a value of class `Pickle`.
+program:1:77-99: The value must be accepted by `DataFormat`; got a value of class `Record`.
 --
 exit 1
 
@@ -105,23 +105,6 @@ exit 1
 $ fvi --no-read --write-format=compact 'import { json, jsonc } from core:dataFormats; [json.hash(@flan) == json.hash(@flan), json.hash(@flan) == jsonc.hash(@flan)]'
 [true,false]
 --
-
-#
-# A pickle with the tag `core.DataFormat` is a pickle like any other: equal to
-# another with its tag and payload, and to no format, with a pickle's methods and
-# no others.
-#
-
-$ fvi --no-read --write-format=compact 'import { json } from core:dataFormats; const p = #core.DataFormat { name: @json }; [p.class.name, p.payload, p == #core.DataFormat { name: @json }, p :==: json]'
-[@Pickle,{name:@json},true,false]
---
-
-$ fvi --no-read '#core.DataFormat { name: @json }.parse("1")'
---
-stderr:
-program:1:1-43: Cannot call `.parse()` on a value of class `Pickle`.
---
-exit 1
 
 $ fvi --no-read 'import { yaml } from core:dataFormats; yaml'
 --

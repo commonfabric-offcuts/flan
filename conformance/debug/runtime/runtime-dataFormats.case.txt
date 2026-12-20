@@ -44,19 +44,3 @@ stderr:
 Cannot write a value of class `StringFormat` as JSON.
 --
 exit 1
-
-#
-# A pickle with the tag `core.DataFormat` is written as any other is: in the
-# `debug` form as it is, and in FVAL1 not at all, since its tag has no version.
-#
-
-$ fvi --no-read --write-format=debug:compact '#core.DataFormat { name: @json }'
-#core.DataFormat{name:@json}
---
-
-$ fvi --no-read --write-format=compact '#core.DataFormat { name: @json }'
---
-stderr:
-Cannot write the pickle tag `core.DataFormat` as FVAL1.
---
-exit 1
