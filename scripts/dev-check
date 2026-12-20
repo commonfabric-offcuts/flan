@@ -1,6 +1,8 @@
 #!/bin/bash
 #
-# Runs the checks that a change gets before it is merged.
+# Runs a whole set of the project's checks at once, locally. A change does not
+# need this before its pull request, whose CI runs the everyday set: see
+# "Checking a change" in `docs/development/building.md`.
 #
 #     scripts/dev-check [--full] [--unrestricted]
 #
@@ -13,19 +15,18 @@
 # binary the conformance suite's `cli/` area and those command lines
 # (`dev-conformance --shell-only`).
 #
-# `--full` runs the whole set, which takes about twenty minutes, and is
-# worth running about once a day: it builds everything (the Rust tree
-# included), runs the whole conformance suite against the standalone binary
-# and against the JS build, each as an update, which must change nothing (so
-# every case passes, and the updater has nothing to update), and regenerates
-# the cases made from the `labs` fixtures at the `labs` commit that
-# `conformance/labs/provenance.json` records (`dev-sync-labs-fixtures
-# --recorded`), which must change nothing either. That step reads the
-# sibling `labs` checkout (`../labs` beside this project's top-level
-# repository), and is skipped, with a note saying so, if the checkout is not
-# there or lacks that commit. Last, it runs every in-process bench case for
-# a moment (`dev-bench --time=1`), so that a case which can no longer run
-# fails the check.
+# `--full` runs the whole set, which takes about twenty minutes: it builds
+# everything (the Rust tree included), runs the whole conformance suite
+# against the standalone binary and against the JS build, each as an update,
+# which must change nothing (so every case passes, and the updater has nothing
+# to update), and regenerates the cases made from the `labs` fixtures at the
+# `labs` commit that `conformance/labs/provenance.json` records
+# (`dev-sync-labs-fixtures --recorded`), which must change nothing either.
+# That step reads the sibling `labs` checkout (`../labs` beside this project's
+# top-level repository), and is skipped, with a note saying so, if the
+# checkout is not there or lacks that commit. Last, it runs every in-process
+# bench case for a moment (`dev-bench --time=1`), so that a case which can no
+# longer run fails the check.
 #
 # Before the first step, checks that what all the steps need is in place,
 # at both layers (for the everyday set, the `sea`, `browser`, `rust`, and

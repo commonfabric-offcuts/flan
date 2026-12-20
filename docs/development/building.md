@@ -624,15 +624,49 @@ writer rather than adding to the ignore list.
 
 ## Checking a change
 
+Before opening a pull request, run the checks that bear on the change, enough
+for confidence in it, and leave the rest to the pull request's CI (see
+"Continuous integration" below), which must pass before the merge in any
+case. They are, as the change calls for them:
+
+* The unit tests of what it touches: `scripts/dev-test`, narrowed with
+  `--node`, `--rust`, or `--tree` (see "Testing" below).
+* The lint for the kinds of files in it (`scripts/dev-lint` with `--js`,
+  `--rust`, or `--docs`), and for JavaScript, `scripts/dev-typecheck`.
+* The conformance cases it adds or changes: <code>scripts/dev-conformance --js
+  --only=<i>text</i></code>.
+
+The same goes for a commit, and for each later push to the pull request.
+
+CI on a pull request does not run everything, so a change to one of these
+calls for a local run before the merge:
+
+* The CLIs' own code (argument and environment handling, the reading and
+  writing of real files and streams, the exit status), which the in-process
+  run of the conformance suite goes around: the whole suite against the
+  standalone binary, `scripts/dev-conformance --sea`.
+* Anything that could behave differently in the JS build and the standalone
+  binary: the suite against the JS build, `scripts/dev-conformance --js`.
+* The importers of the `labs` fixtures, or the fixtures:
+  `scripts/dev-sync-labs-fixtures --recorded`.
+* The Rust tree: `scripts/dev-build --rust`, since CI only lints and tests it.
+* The bench cases, or a limit that their inputs could exceed:
+  `scripts/dev-bench --time=1`.
+* What runs only on macOS (listed under "Continuous integration"): the script
+  concerned, on macOS.
+
+### Running every check at once
+
 ```
 scripts/dev-check [--full]
 ```
 
-Runs the checks that a change gets before it is merged, each of them one of
-the scripts described below, stopping at the first that fails. The first,
-in either set, is `scripts/dev-check-network` (see "No networking" above).
-Before the first, it checks that what all of them need is in place (see
-"Scopes"), so that one message lists anything missing.
+Runs a whole set of checks locally, each of them one of the scripts described
+below, stopping at the first that fails. It is for when that is wanted, as
+when CI is not available or a change is far-reaching, and not a step of every
+change. The first check, in either set, is `scripts/dev-check-network` (see
+"No networking" above). Before the first, it checks that what all of them need
+is in place (see "Scopes"), so that one message lists anything missing.
 
 * Without `--full`, it runs the everyday set, which takes about two and a
   half minutes on an otherwise idle machine: it builds the JS trees and the
@@ -644,30 +678,20 @@ Before the first, it checks that what all of them need is in place (see
   the suite in-process, in Node and in the browser, through the library's
   `Fvi.run()`, in a few seconds; through a binary, the suite starts a
   process for each of its commands, and takes about three minutes.
-* With `--full`, it runs the whole set, which takes about twenty minutes and
-  is worth running about once a day: it builds everything, the Rust tree
-  included, and besides the steps of the everyday set it runs the whole
-  conformance suite against the standalone binary and against the JS build,
-  each as an update (`scripts/dev-conformance --update --sea` and `--update
-  --js`), and regenerates the cases made from the `labs` fixtures at the
-  `labs` commit the last import recorded (`scripts/dev-sync-labs-fixtures
-  --recorded`, as CI runs it; see "Syncing the labs fixtures" below), and
-  runs every in-process bench case for a moment (`scripts/dev-bench
-  --time=1`; see "Benchmarks in CI" below). An update must change nothing
-  under `conformance/`: one which exits 0 and changes nothing is a run in
-  which every case passed and the updater has nothing to update, so it says
-  all that a plain run does, and more. The fixture sync reads the sibling
-  `labs` checkout, and is skipped, with a note saying so, where that
-  checkout is absent or lacks the recorded commit.
-
-A change calls for a step of the full set by itself when that step is about
-what the change touches: the fixture sync after a change to the importers or
-the fixtures; the conformance suite against the JS build after a change
-that could behave differently in the two builds; and the whole suite against
-the standalone binary (`scripts/dev-conformance --sea`) after a change to the
-CLI's own code, which the in-process run goes around: its argument and
-environment handling, its reading and writing of real files and streams, and
-its exit status.
+* With `--full`, it runs the whole set, which takes about twenty minutes: it
+  builds everything, the Rust tree included, and besides the steps of the
+  everyday set it runs the whole conformance suite against the standalone binary
+  and against the JS build, each as an update (`scripts/dev-conformance --update
+  --sea` and `--update --js`), and regenerates the cases made from the `labs`
+  fixtures at the `labs` commit the last import recorded
+  (`scripts/dev-sync-labs-fixtures --recorded`, as CI runs it; see "Syncing the
+  labs fixtures" below), and runs every in-process bench case for a moment
+  (`scripts/dev-bench --time=1`; see "Benchmarks in CI" below). An update must
+  change nothing under `conformance/`: one which exits 0 and changes nothing is
+  a run in which every case passed and the updater has nothing to update, so it
+  says all that a plain run does, and more. The fixture sync reads the sibling
+  `labs` checkout, and is skipped, with a note saying so, where that checkout is
+  absent or lacks the recorded commit.
 
 ### Checking the editor grammars
 
@@ -687,12 +711,12 @@ or `MISSING` node. So a change to the syntax of Flan, of FVAL1, or of the
 case files fails the check until the grammars follow it.
 
 The three take a few seconds together, the parsers' compilation included, so
-they are in the everyday set, and run locally as well as in CI. What they
-need (the `editors` scope: the Tree-sitter CLI, which
-`scripts/dev-install-deps` installs with no scope as with `--editors`, and a
-C compiler) is checked with the rest before `scripts/dev-check`'s first
-step. The C compiler is the one system tool the scope adds, and a machine
-that builds the Rust tree has one already: Rust links with it.
+they are in the everyday set. What they need (the `editors` scope: the
+Tree-sitter CLI, which `scripts/dev-install-deps` installs with no scope as with
+`--editors`, and a C compiler) is checked with the rest before
+`scripts/dev-check`'s first step. The C compiler is the one system tool the
+scope adds, and a machine that builds the Rust tree has one already: Rust links
+with it.
 
 ### Continuous integration
 
