@@ -156,6 +156,8 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * `run-session.py`: runs one interactive session for `check-examples.js`, in
     a pseudo-terminal, and writes its transcript. It is in Python for the
     reason given under "Python" in `docs/development/building.md`.
+  * `HeadingAnchors.js`: the anchors which GitHub makes from a page's headings.
+    Runtime-neutral.
   * `MarkdownDoc.js`: a Markdown file read as far as those checks need: its
     fenced blocks (`FencedBlock`), the links in its prose (`MarkdownLink`),
     and its headings, with their anchors (`MarkdownHeading`). Runtime-neutral.
@@ -167,8 +169,10 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
 * `reference/`: the generator of the reference, `docs/reference/`, from the doc
   comments of the system Flan modules and skeletons. `generate-reference.js`
   (Node) is the command, which `scripts/dev-lint --docs` runs. It works in two
-  steps, with a model between them, all of it runtime-neutral:
-  * Reading: `NamespaceReader.js` reads a source's module, its skeleton, or
+  steps, with a model between them, all of it runtime-neutral but for what
+  touches files:
+  * Reading: `ProjectReader.js` (Node) finds the modules, the skeletons, and what
+    is built in. `NamespaceReader.js` reads a source's module, its skeleton, or
     both, and the skeletons of its classes, into the model, and checks that each
     member is in one of them. `ModuleReader.js` reads the AST of one file, and
     checks that its docs are all there (`ReferenceProblems.js` is the error the
@@ -183,14 +187,15 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * The model: `ReferenceNamespace.js`, which has the module's exports, each a
     `ReferenceFunction.js` (with its `ReferenceArg.js`s) or a
     `ReferenceConst.js`, and the source's classes, each a `ReferenceClass.js`.
-    It has nothing of the layout.
+    It has nothing of the layout. Over it are `NameOrder.js` (the order of
+    names), `SignatureText.js` (the text of a signature), and `MethodName.js`
+    (how a method's name is written), whatever the reference is rendered as.
   * Rendering: `ReferenceRenderer.js` has the layout of the namespaces' pages
     and the index, `ClassRenderer.js` that of a class's page, and
-    `LayoutUtil.js` what they share. They are over `MethodName.js` (how a
-    method's name is written), `PageAnchors.js` (a page's anchors), `DocText.js`
-    (a doc's first sentence and its examples), `RecordFields.js`, `PageLinks.js`
-    (the rewriting of a doc's links for a page), and `MarkdownFiller.js` (the
-    wrapping of its text).
+    `LayoutUtil.js` what they share. They are over `PageAnchors.js` (a page's
+    anchors), `DocText.js` (a doc's first sentence and its examples),
+    `RecordFields.js`, `PageLinks.js` (the rewriting of a doc's links for a
+    page), and `MarkdownFiller.js` (the wrapping of its text).
 
   `ReferenceFiles.js` (Node) compares the directory with the rendered pages, and
   writes it. The unit tests of the reading are in the library tree:
@@ -388,9 +393,9 @@ directory.
   whose lexer `site/MarkdownReader.js` uses.
 * [`github-slugger`](https://github.com/Flet/github-slugger) (Dan Flettre,
   ISC; version 2.0.0): a reimplementation of the anchors GitHub makes from
-  headings. `MarkdownDoc.slugOf()` is based on its `slug()` (lowercase, remove
-  the characters of some Unicode categories, make spaces hyphens), and the
-  numbering of a repeat (`-1`, `-2`) in `#findHeadings()` on its
+  headings. `HeadingAnchors.slugOf()` is based on its `slug()` (lowercase,
+  remove the characters of some Unicode categories, make spaces hyphens), and
+  the numbering of a repeat (`-1`, `-2`) in its `add()` on
   `BananaSlug.slug()`. `slugOf()` removes what `github-slugger`'s
   `script/generate-regex.js` removes, which is drawn from its Unicode 13
   tables where `slugOf()` uses the JS engine's.

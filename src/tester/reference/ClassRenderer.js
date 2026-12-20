@@ -4,6 +4,7 @@ import { MarkdownFiller } from './MarkdownFiller.js';
 import { MethodName } from './MethodName.js';
 import { PageAnchors } from './PageAnchors.js';
 import { PageLinks } from './PageLinks.js';
+import { SignatureText } from './SignatureText.js';
 
 /** @typedef {import('./BuiltInClass.js').TypeInherited} TypeInherited */
 /** @typedef {import('./ReferenceClass.js').ReferenceClass} ReferenceClass */
@@ -107,7 +108,7 @@ export class ClassRenderer {
     if (construct !== null) {
       lines.push('', '## Constructor',
         ...LayoutUtil.functionEntry(construct, this.#linked,
-          LayoutUtil.signatureOf(construct, `new ${name}`)));
+          SignatureText.signatureOf(construct, `new ${name}`)));
     }
 
     lines.push(
@@ -178,7 +179,7 @@ export class ClassRenderer {
 
     items.push(`* **Constructor:** ${(construct === null)
       ? `None. A use of \`new ${name}()\` is an error.`
-      : `[\`new ${name}${LayoutUtil.briefArgsOf(construct)}\`](#constructor)`}`);
+      : `[\`new ${name}${SignatureText.briefArgsOf(construct)}\`](#constructor)`}`);
 
     return items.flatMap((item) => MarkdownFiller.fill(item));
   }
@@ -251,10 +252,10 @@ export class ClassRenderer {
       ...entries.flatMap(({ name, item, heading: entryHeading }) => [
         '', `### ${entryHeading}`,
         ...(name.isGetter
-          ? LayoutUtil.valueEntry(item.doc, LayoutUtil.typed(
+          ? LayoutUtil.valueEntry(item.doc, SignatureText.typed(
             name.called, item.resultType, item.resultIsOptional), this.#linked)
           : LayoutUtil.functionEntry(
-            item, this.#linked, LayoutUtil.signatureOf(item, name.called)))
+            item, this.#linked, SignatureText.signatureOf(item, name.called)))
       ])
     ];
   }
@@ -276,7 +277,7 @@ export class ClassRenderer {
     for (const { name, item, anchor } of entries) {
       const brief    = (name.isOperator || name.isGetter)
         ? name.uses.map((use) => `\`${use}\``).join(', ')
-        : `\`${name.called}${LayoutUtil.briefArgsOf(item)}\``;
+        : `\`${name.called}${SignatureText.briefArgsOf(item)}\``;
       const sentence = new DocText(this.#linked(item.doc)).firstSentence;
 
       lines.push(...MarkdownFiller.fill(
@@ -347,20 +348,6 @@ export class ClassRenderer {
   }
 
   /**
-   * Compares two methods' names for sorting: the ones which operators call are
-   * first, and either sort is in alphabetical order.
-   *
-   * @param {MethodName} a One name.
-   * @param {MethodName} b The other.
-   * @returns {number} Negative, positive, or zero, as `sort()` takes it.
-   */
-  static #compare(a, b) {
-    return (a.isOperator === b.isOperator)
-      ? LayoutUtil.compareNames(a.sortKey, b.sortKey)
-      : (Number(b.isOperator) - Number(a.isOperator));
-  }
-
-  /**
    * Gets a class's methods with their names, in the page's order.
    *
    * @param {ReferenceClass} cls The class.
@@ -368,22 +355,9 @@ export class ClassRenderer {
    *   methods.
    */
   static #namesOf(cls) {
-    const countOf = (args, kind) =>
-      args.filter((arg) => arg.kind === kind).length;
-
     return cls.methods
-      .map((item) => {
-        // For some operators, how the name is written is by the arguments too.
-        const { name, args } = item;
-        const counts = {
-          arity: countOf(args, 'required'), optCount: countOf(args, 'opt')
-        };
-
-        return {
-          name: new MethodName(name, counts, args[0]?.name ?? null), item
-        };
-      })
-      .sort((a, b) => ClassRenderer.#compare(a.name, b.name));
+      .map((item) => ({ name: MethodName.of(item), item }))
+      .sort((a, b) => MethodName.compare(a.name, b.name));
   }
 
   static {

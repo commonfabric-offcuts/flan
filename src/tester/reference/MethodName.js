@@ -1,3 +1,10 @@
+import { NameOrder } from './NameOrder.js';
+
+/**
+ * @typedef {import('./ReferenceFunction.js').ReferenceFunction}
+ *   ReferenceFunction
+ */
+
 /**
  * A method's name, as the reference writes it: in the heading of its entry, in
  * a summary, and in its signature (see "A method reference" in
@@ -66,6 +73,14 @@ export class MethodName {
     return /^[A-Za-z_$][\w$]*$/.test(name) ? `.${name}` : `."${name}"`;
   }
 
+  /**
+   * @returns {boolean} Whether there are others of the forms which call it, as
+   * `uses` does not say.
+   */
+  get hasMoreUses() {
+    return this.#operator?.isMore ?? false;
+  }
+
   /** @returns {boolean} Whether it is a getter. */
   get isGetter() {
     return this.#name.startsWith(MethodName.#GETTER_PREFIX);
@@ -95,6 +110,14 @@ export class MethodName {
     return (this.#operator === null)
       ? [this.isGetter ? this.called : `${this.called}()`]
       : this.#operator.uses;
+  }
+
+  /**
+   * @returns {?string} The name in words of the operator which calls it, or
+   * `null` for a method which none calls.
+   */
+  get words() {
+    return this.#operator?.words ?? null;
   }
 
   //
@@ -168,6 +191,35 @@ export class MethodName {
     ['<=>',             ['x <=> y', 'x < y']],
     [':<=>:',           ['x :<=>: y', 'x :<: y']]
   ]);
+
+  /**
+   * Compares two methods' names for sorting: the ones which operators call are
+   * first, and either sort is in alphabetical order.
+   *
+   * @param {MethodName} a One name.
+   * @param {MethodName} b The other.
+   * @returns {number} Negative, positive, or zero, as `sort()` takes it.
+   */
+  static compare(a, b) {
+    return (a.isOperator === b.isOperator)
+      ? NameOrder.compare(a.sortKey, b.sortKey)
+      : (Number(b.isOperator) - Number(a.isOperator));
+  }
+
+  /**
+   * Makes the name of a method. For some operators, how the name is written is
+   * by the arguments too.
+   *
+   * @param {ReferenceFunction} method The method, named as Flan names it.
+   * @returns {MethodName} The name.
+   */
+  static of({ name, args }) {
+    const countOf = (kind) => args.filter((arg) => arg.kind === kind).length;
+
+    return new MethodName(
+      name, { arity: countOf('required'), optCount: countOf('opt') },
+      args[0]?.name ?? null);
+  }
 
   /**
    * Finds the operator which calls a method of a name.

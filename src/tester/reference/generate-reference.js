@@ -4,18 +4,10 @@
  *
  *     node generate-reference.js [--check] <project-dir>
  *
- * There is a page for each import source which a module in `src/flan-system/`
- * gives members to, `core:` and `sys:` alike, or which a skeleton there
- * declares, and an index. The modules are the ones the built JS tree,
- * `out/flan-js/`, holds, whose texts it has embedded, and its parser reads them
- * (so build first, with `scripts/dev-build --js`). No build holds the
- * skeletons, so they are read from `src/flan-system/skeletons/core/`: one for a
- * source, and one for each of its built-in classes, in a directory of the
- * source's name beside it, each of which has a page of its own. The built-in
- * members of a source, which its skeletons are checked against, and the names
- * of the sources, are from the library's own records. We read each source's
- * files into a `ReferenceNamespace` (see `NamespaceReader`), and then render
- * them all (see `ReferenceRenderer`).
+ * There is a page for each import source and each of its built-in classes, and
+ * an index. We read the project into the reference's model (see
+ * `ProjectReader`, which needs the built JS tree), and then render it (see
+ * `ReferenceRenderer`).
  *
  * Without `--check`, we write each file which differs, and remove each file of
  * the directory which is not one of them. With `--check`, we write nothing,
@@ -26,53 +18,12 @@
  * skeleton does not declare just what is built in, 2 on usage problems.
  */
 
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
 import { argv, exit, stderr } from 'node:process';
-import { pathToFileURL } from 'node:url';
 
-import { BuiltInClasses } from './BuiltInClasses.js';
-import { NamespaceReader } from './NamespaceReader.js';
+import { ProjectReader } from './ProjectReader.js';
 import { ReferenceFiles } from './ReferenceFiles.js';
 import { ReferenceProblems } from './ReferenceProblems.js';
 import { ReferenceRenderer } from './ReferenceRenderer.js';
-
-/** The directory of the skeletons, relative to the project directory. */
-const SKELETON_DIR = 'src/flan-system/skeletons/core';
-
-/**
- * Finds the sources which have a directory of their classes' skeletons.
- *
- * @param {string} projectDir The project directory.
- * @returns {Array<string>} The sources' names.
- */
-function readClassDirs(projectDir) {
-  const dir = join(projectDir, SKELETON_DIR);
-
-  return (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : [])
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name);
-}
-
-/**
- * Reads the skeletons of a directory.
- *
- * @param {string} projectDir The project directory.
- * @param {string} dir The directory, relative to the project's.
- * @returns {Map<string, { sourcePath: string, text: string }>} Each one's path
- *   and text, by the name of what it declares, in the order of the names.
- */
-function readSkeletons(projectDir, dir) {
-  const full = join(projectDir, dir);
-
-  return new Map((existsSync(full) ? readdirSync(full) : [])
-    .filter((file) => file.endsWith('.flan'))
-    .sort()
-    .map((file) => [basename(file, '.flan'), {
-      sourcePath: `${dir}/${file}`,
-      text:       readFileSync(join(full, file), 'utf-8')
-    }]));
-}
 
 /**
  * Runs the tool.
@@ -91,88 +42,16 @@ async function main(args) {
   }
 
   const [projectDir] = rest;
-  const load         = async (path) => import(pathToFileURL(
-    join(projectDir, 'out/flan-js/node_modules/@this', path)).href);
+  let   namespaces;
 
-  const dataModel   = await load('data-model/index.js');
-  const errors      = await load('error/index.js');
-  const flanAst     = await load('flan-ast/index.js');
-  const flanParse   = await load('flan-parse/index.js');
-  const stdBuiltins = await load('std-builtins/index.js');
-  const stdCore     = await load('std-core/index.js');
-
-  // Loading this also registers the constructors of the built-in classes, which
-  // `BuiltInClasses` asks about.
-  const flanExec = await load('flan-exec/index.js');
-
-  const { CORE_FLAN_SOURCES } = await load('flan-exec/generated/core-sources.js');
-  const { SYS_FLAN_SOURCES }  = await load('flan-exec/generated/sys-sources.js');
-
-  const library    = {
-    ...dataModel, ...errors, ...flanAst, ...flanExec, ...flanParse, ...stdCore
-  };
-  const membersOf  = (name) => {
-    const record = stdBuiltins.CoreSources.recordElseNull(
-      name, stdCore.FabricIntrinsics.STANDARD);
-
-    return (record === null)
-      ? []
-      : [...record.keys()].map((key) => [key, record.getElseNull(key)]);
-  };
-  const classFacts = new BuiltInClasses(library,
-    membersOf('base').map(([, cls]) => cls),
-    [dataModel, stdBuiltins, stdCore].flatMap((m) => Object.values(m))).facts();
-  const builtInsOf = (name) => new Map(membersOf(name).map(([key, member]) => {
-    const isClass = (member instanceof library.FabricClass);
-
-    return [key, isClass ? classFacts.get(key) : member];
-  }));
-  const modules    = new Map(Object.entries(CORE_FLAN_SOURCES));
-  const skeletons  = readSkeletons(projectDir, SKELETON_DIR);
-  const coreNames  = [...new Set([
-    ...membersOf('').map(([name]) => name), ...modules.keys(),
-    ...skeletons.keys(), ...readClassDirs(projectDir)
-  ])];
-  const sources    = [
-    ...coreNames.sort().map((name) => ({
-      scheme:   'core',
-      name,
-      module:   modules.has(name)
-        ? {
-          sourcePath: `src/flan-system/core/${name}.flan`,
-          text:       String(modules.get(name))
-        }
-        : null,
-      skeleton: skeletons.get(name) ?? null,
-      builtIns: builtInsOf(name),
-
-      classSkeletons: readSkeletons(projectDir, `${SKELETON_DIR}/${name}`)
-    })),
-    ...Object.entries(SYS_FLAN_SOURCES).map(([name, text]) => ({
-      scheme:   'sys',
-      name,
-      module:   { sourcePath: `src/flan-system/${name}.flan`, text: String(text) },
-      skeleton: null,
-      builtIns: new Map()
-    }))
-  ];
-  const namespaces = [];
-  const problems   = [];
-
-  for (const source of sources) {
-    try {
-      namespaces.push(new NamespaceReader(library, source).read());
-    } catch (e) {
-      if (e instanceof ReferenceProblems) {
-        problems.push(...e.problems);
-      } else {
-        throw e;
-      }
+  try {
+    namespaces = await ProjectReader.read(projectDir);
+  } catch (e) {
+    if (!(e instanceof ReferenceProblems)) {
+      throw e;
     }
-  }
 
-  if (problems.length !== 0) {
-    for (const problem of problems) {
+    for (const problem of e.problems) {
       console.log(`FAIL ${problem}`);
     }
 

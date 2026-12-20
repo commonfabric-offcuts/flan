@@ -1,5 +1,7 @@
 import { MarkdownDoc } from 'flan-tester/lint/MarkdownDoc.js';
 import { MethodName } from 'flan-tester/reference/MethodName.js';
+import { ReferenceArg } from 'flan-tester/reference/ReferenceArg.js';
+import { ReferenceFunction } from 'flan-tester/reference/ReferenceFunction.js';
 
 describe('a heading', () => {
   test.each([
@@ -56,4 +58,40 @@ test('a name is called as a program calls it', () => {
   expect(new MethodName('op []').called).toBe('."op []"');
   expect(new MethodName('op []').uses).toStrictEqual(['x[i]']);
   expect(new MethodName('keys').uses).toStrictEqual(['.keys()']);
+});
+
+test('the operator is in words, with whether it has more uses', () => {
+  expect(new MethodName('op <=>')).toMatchObject(
+    { words: 'Quaternary compare', hasMoreUses: true });
+  expect(new MethodName('op /')).toMatchObject(
+    { words: 'Division', hasMoreUses: false });
+  expect(new MethodName('keys')).toMatchObject(
+    { words: null, hasMoreUses: false });
+});
+
+describe('of()', () => {
+  const usesOf = (name, ...kinds) => MethodName.of(new ReferenceFunction({
+    name,
+    args:             kinds.map((kind) => new ReferenceArg(
+      { name: 'key', kind, key: null, type: null, doc: 'A key.' })),
+    resultType:       null,
+    resultIsOptional: false,
+    doc:              'Does it.',
+    resultDoc:        null
+  })).uses;
+
+  test('goes by the method\'s arguments', () => {
+    expect(usesOf('op []', 'required')).toStrictEqual(['x[k]']);
+    expect(usesOf('op +', 'required')).toStrictEqual(['x + y']);
+    expect(usesOf('op +', 'opt')).toStrictEqual(['+x', 'x + y']);
+    expect(usesOf('op +')).toStrictEqual(['+x']);
+  });
+});
+
+test('compare() has the operators first, each part in order', () => {
+  const names = ['keys', 'op /', 'get Alpha', 'op as']
+    .map((name) => new MethodName(name));
+
+  expect(names.sort(MethodName.compare).map((name) => name.called))
+    .toStrictEqual(['."op as"', '."op /"', '.Alpha', '.keys']);
 });
