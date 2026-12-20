@@ -45,19 +45,51 @@ $ flan --eval 'import { modeOf } from core:tty
 
 ## Asking the terminal
 
-`.queryBackground()` asks as `fvi` does for its
-[`colorMode: auto`](../fvi/fvi-tty.md#the-color-mode-and-the-default-palettes),
-by the same exchange: it writes the xterm query for the background color
-(OSC 11) and then a request for the terminal's attributes (DA1), and reads
-the replies from the terminal until the second reply arrives, or for at most
-one second. A terminal that answers both, as most do, takes one round trip;
-one that answers neither takes the whole second. Each component of the
-color in the reply, one to four hex digits, is taken to 8 bits as the top
-two digits of its four-digit form: `f` is `ff`, `1e` is `1e`, and `1e2f` is
-`1e`.
+`.queryBackground()` asks by the exchange which `fvi` and `flan` use for their
+own palettes, where their [color mode](../terminal-output.md#the-color-mode) is
+detected. It puts the terminal in raw mode, and restores it after, whatever
+comes of it. Nothing is printed, and nothing is reported: a terminal which does
+not answer, or whose answer is not understood, has given no color.
 
-The replies come back mixed with whatever the user has typed at the terminal
-and no program has read yet, and reading them reads that too. When the
-standard input is a terminal, taken to be the same one, that input is kept
-for the standard input, which delivers it before anything else; otherwise it
-is lost.
+* **What is sent.** The xterm query for the background color, OSC 11
+  (`ESC ] 11 ; ? BEL`), and right after it a request for the terminal's
+  attributes, the Primary Device Attributes query, DA1 (`ESC [ c`).
+* **The reply with the color.** <code>ESC &#93; 11 ;
+  rgb:<i>R</i>/<i>G</i>/<i>B</i></code>, ended by `BEL` or by `ESC \`. Each
+  component is one to four hex digits, and is taken to 8 bits as the top two
+  digits of its four-digit form: `f` is `ff`, `1e` is `1e`, and `1e2f` is `1e`.
+* **The reply which ends it.** Virtually every terminal answers DA1 (<code>ESC
+  &#91; ? <i>params</i> c</code>), and answers queries in order, so its reply
+  means that the terminal has sent all of its replies, and the waiting stops. A
+  terminal that answers both, as most do, takes one round trip. One that answers
+  neither is waited for up to one second. A reply which arrives after the
+  waiting has stopped is left on the terminal's input.
+
+The replies come back mixed with whatever the user has typed at the terminal and
+no program has read yet, and reading them reads that too. Input that arrives
+during the exchange itself is not echoed, and gets no line editing: a backspace
+or end-of-file key arrives as an ordinary character. The exchange takes one
+round trip, so this is seldom noticeable.
+
+When the standard input is a terminal, taken to be the same one, the input which
+the exchange reads is kept for the standard input, which delivers it before
+anything else. Otherwise it is lost, as input typed ahead for whatever runs next
+is. When the tools ask for themselves, they keep it on a narrower condition (see
+[the color mode](../terminal-output.md#the-color-mode)).
+
+## References
+
+* xterm's [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html):
+  OSC 11, whose `?` queries the background color, and the Primary Device
+  Attributes query, DA1.
+* Xlib's [color
+  strings](https://www.x.org/releases/current/doc/libX11/libX11/libX11.html#Color_Strings),
+  "RGB Device String Specification": the
+  <code>rgb:<i>R</i>/<i>G</i>/<i>B</i></code> form of the reply to OSC 11, each
+  component one to four hex digits, a value scaled to 4, 8, 12, or 16 bits.
+* terminal-colorsaurus's [feature
+  detection](https://github.com/tautropfli/terminal-colorsaurus/blob/main/doc/feature-detection.md)
+  (Apache-2.0 or MIT): the design of the exchange, the OSC 11 query followed by
+  DA1, so that no timeout is needed to tell a terminal which does not answer OSC
+  11.
+

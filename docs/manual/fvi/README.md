@@ -87,7 +87,7 @@ Output:
   default: `on` when the output is treated as a terminal, `off` otherwise). See
   [Incremental writing](#incremental-writing).
 
-Terminal output (see [terminal output](./fvi-tty.md)):
+Terminal output (see [terminal output](#terminal-output)):
 
 * <code>--tty=<i>record</i></code>: The tty options, as a record, or
   <code>@<i>path</i></code>, a file holding one, or `none` to treat the output
@@ -95,7 +95,7 @@ Terminal output (see [terminal output](./fvi-tty.md)):
   optional, are `color` (when to color, and at what depth), `colorMode`
   (which default palette), `paletteOverrides` (changes to that palette), and
   `width` (the output width that results are laid out to). See
-  [the `--tty` option](./fvi-tty.md#the---tty-option).
+  [the `--tty` option](../terminal-output.md#the---tty-option).
 
 The first non-option argument is a top-level program (statements, each an
 expression, a declaration, or an assignment, one per line or separated by
@@ -851,11 +851,10 @@ stdin: Cannot write a value of class `Int` as JSON.
 stdout, and <code>--append-to=<i>path</i></code> appends them to one. A _path_
 of `-` means stdout, for either option, and stdout is the output when neither is
 given; a file named `-` is given as `./-`. Whichever names it, the file is the
-output: what [incremental writing](#incremental-writing) and
-[terminal output](./fvi-tty.md) (color, the width, the background query)
-decide by is whether the output is a terminal, not whether stdout is.
-`--help`, `--version`, and every message are not results, and go to stdout
-and stderr as always.
+output: what [incremental writing](#incremental-writing) and [terminal
+output](#terminal-output) (color, the width, the background query) decide by is
+whether the output is a terminal, not whether stdout is. `--help`, `--version`,
+and every message are not results, and go to stdout and stderr as always.
 
 The file is opened once, after every other check of the command line and
 before any input is read, and created if it does not exist: `--write-to`
@@ -898,7 +897,7 @@ is written:
   Default.
 
 `auto` goes by [whether the output is treated as a
-terminal](./fvi-tty.md#whether-the-output-is-a-terminal), which is one
+terminal](../terminal-output.md#whether-the-output-is-a-terminal), which is one
 determination, the same one that the detection of color and of the width goes
 by: the output (stdout, or the file `--write-to` or `--append-to` names) is
 treated as a terminal when it is one, unless `--tty=none` says to treat it as
@@ -910,30 +909,30 @@ stdout redirected. Any other _mode_, or none, is a usage error.
 Either way, the results are written one at a time, in order, each followed by
 a newline, and the text written for a result is the same, byte for byte. With
 `on`, a result's text goes out in batches as it is made, so that the start
-of a large result is written before its end has been made. With color, output
-is made a line at a time, since a line is [wrapped](./fvi-tty.md#wrapping) as
-a whole: each line goes out when it is complete. With `off`, a result's text
-goes out in one write, never split into several, so that a reader of the
-output sees each result as a unit as far as the operating system allows
-(POSIX makes a pipe write indivisible only up to `PIPE_BUF` bytes). It is
-each result that is made whole, not the run: the results before one that
-cannot be written stay written under either setting.
+of a large result is written before its end has been made. Text which is styled
+or laid out (as it is at a terminal, by default) is made a line at a time, since
+a line is [wrapped](../formats/styled-output.md#wrapping) as a whole: each line
+goes out when it is complete. With `off`, a result's text goes out in one write,
+never split into several, so that a reader of the output sees each result as a
+unit as far as the operating system allows (POSIX makes a pipe write indivisible
+only up to `PIPE_BUF` bytes). It is each result that is made whole, not the run:
+the results before one that cannot be written stay written under either setting.
 
 The two settings differ when a result cannot be written: when it nests too deep,
 has a tag the format cannot carry, has no form in JSON, or has text too long for
 a string (see below). With `off`, none of its text is written. With `on`, the
-text made before the point of failure is written. With color, that is the lines
-completed before the failure, since colored output is made a line at a time: the
-line in progress is not written, so a compact colored result, which is one line,
-writes none of its text. Nothing else marks the text as partial: `fvi` writes
-that text, then, when the output is treated as a terminal, a newline if the text does not
-end with one, so that the error message that follows on the terminal starts on a
-line of its own, and then the error message on stderr, and exits with status
-`1`. All of that text and its newline is written to the output before anything
-is written to stderr. To an output that is not treated as a terminal, the
-partial text ends where it ends. So with `on`, a value nested one level too deep is written as
-the openers of its first 512 levels, and a JSON array with an `int` in it as its
-text before the `int`:
+text made before the point of failure is written. Where the text is styled or
+laid out, that is the lines completed before the failure, since it is made a
+line at a time: the line in progress is not written, so a compact result, which
+is one line, writes none of its text. Nothing else marks the text as partial:
+`fvi` writes that text, then, when the output is treated as a terminal, a
+newline if the text does not end with one, so that the error message that
+follows on the terminal starts on a line of its own, and then the error message
+on stderr, and exits with status `1`. All of that text and its newline is
+written to the output before anything is written to stderr. To an output that is
+not treated as a terminal, the partial text ends where it ends. So with `on`, a
+value nested one level too deep is written as the openers of its first 512
+levels, and a JSON array with an `int` in it as its text before the `int`:
 
 ```console
 $ fvi --incremental-writes=on --write-format=json:compact --read-value='[1.5, 2]' 2>&1
@@ -970,14 +969,15 @@ data format's `write` is written whole, or as it is made, as the
 argument of that call says, wherever it is printed to; `--incremental-writes` is about the
 results, and has no part in it.
 
-What a program prints is not [colored](#terminal-output) or laid out for a
-terminal by `fvi`, whatever the stream is and whatever the `--tty` option is: it
-is plain text as it stands, unless the program asks for more with the options of
-a data format's `write` and a stream's methods: a width or a
-[style](../runtime/data-formats.md#the-style-keyword-arguments) for a value, or a
-[style](../runtime/streams.md#the-style-of-a-printed-string) for a string. The
-results themselves are printed as a data format's `write` prints, with the
-options that `fvi` resolves for them (see [terminal output](./fvi-tty.md)).
+A value which a program prints to `stdout` or `stderr` takes `fvi`'s settings
+for that stream where the program does not say how: one printed with no
+[`palette` or no
+`width`](../runtime/data-formats.md#the-style-keyword-arguments) of its own is
+colored and laid out as the `--tty` option and where the stream goes decide (see
+[terminal output](../terminal-output.md#what-it-applies-to)), whatever the
+results are, and wherever they go. A string which it prints is plain, unless the
+program gives it a [style](../runtime/streams.md#the-style-of-a-printed-string).
+The results themselves are printed as [below](#terminal-output).
 
 ```console
 $ fvi --write-format=compact 'import { debug } from core:dataFormats; stdout.printStr("before\n"); it; debug.write(stdout, it.length)' <<<'[1, 2]'
@@ -988,12 +988,31 @@ before
 
 ### Terminal output
 
-When the output is a terminal, it is laid out to the terminal's width
-(wrapped by `fvi` itself), colored by default, and written as it is made (see
-[incremental writing](#incremental-writing)); the
-`--tty` option controls all of it, and `--tty=none` turns all of it off, by
-treating the output as not a terminal. The
-[terminal output](./fvi-tty.md) page specifies that in full.
+`fvi`'s results, and what its program prints, are colored and laid out to suit
+where they go, by the `--tty` option. The page on [terminal
+output](../terminal-output.md) specifies that for `fvi` and `flan` together.
+What is `fvi`'s alone:
+
+* **The output is where the results go:** stdout, or the file which `--write-to`
+  or `--append-to` names. What the results are decided by is whether the output
+  is a terminal, not whether stdout is. So results written with
+  `--write-to=/dev/tty` are laid out and colored for the terminal with stdout
+  redirected, and those written to an ordinary file are plain, though stdout is
+  a terminal.
+* **It is decided once,** as the output is opened, before any input is read:
+  whether the output is treated as a terminal, its width, and its palette, the
+  terminal asked for its background where that is needed. That is so however
+  many results there turn out to be, none included.
+* **The results are printed as a data format's `write` prints.** `fvi` works its
+  write format, its `--tty` option, its `--incremental-writes` option, and what
+  it detects out into a format, and the keyword arguments which that format's
+  [`write`](../runtime/data-formats.md#the-print-keyword-arguments) takes: a
+  layout, a prefix or none, a width or none, whether the text is written as it
+  is made, and a palette or none. So a program which calls that format's `write`
+  with the same keyword arguments writes exactly what `fvi` writes for a result.
+* **A result which cannot be written** is ended with a newline when the output
+  is a terminal, and the text before it is written or not as [incremental
+  writing](#incremental-writing) says.
 
 ## Help and version
 
@@ -1078,7 +1097,7 @@ A usage error (status `2`) is any of:
   variants, a splitting variant on anything but `string` with `multi`,
   variants on `fvj1`, or `prefixed` on `json` or `debug`), or
   `--incremental-writes` has a malformed value, or `--tty` is repeated or is
-  not [as that option takes it](./fvi-tty.md#the---tty-option), or
+  not [as that option takes it](../terminal-output.md#the---tty-option), or
   `--arg-format` names an unknown format or has variants.
 * `--load-from` has no path, is repeated, names stdin (`-`), or names a file
   that cannot be opened.

@@ -2,15 +2,15 @@
 =============
 
 Tty rendering: the layout of `@this/output`'s spans to a width and their
-styling with ANSI SGR color, as the manual's `fvi/fvi-tty.md` specifies,
-whether or not the text goes to a terminal. `AnsiRenderer` renders a value's
-spans whole, and `AnsiPassSink` is an output sink that renders a line at a
-time as a writer makes the text and passes the result on, by the same
+styling with ANSI SGR color, as the manual's `formats/styled-output.md`
+specifies, whether or not the text goes to a terminal. `AnsiRenderer` renders a
+value's spans whole, and `AnsiPassSink` is an output sink that renders a line at
+a time as a writer makes the text and passes the result on, by the same
 rendering. Spans are styled through a `Palette` of `Style`s (bold, dim, a
 `Color`, and a background `Color`). A `Color` is exactly one color, in one of
-three forms (a standard color's name, a 256-color index, an RGB value), and
-is written in that form: the renderer has no color depth and derives no
-color from another.
+three forms (a standard color's name, a 256-color index, an RGB value), and is
+written in that form: the renderer has no color depth and derives no color from
+another.
 
 Choosing a palette for a terminal is here too, apart from the rendering, as
 depth-aware palette records, which `core:tty` offers programs and `fvi` uses:
@@ -24,8 +24,10 @@ which `@this/cli-common` calls for `fvi`'s and `flan`'s own palettes.
 
 ## References
 
-* The manual's `docs/manual/fvi/fvi-tty.md`: the span kinds, the SGR byte rules,
-  the palette record form, and the layout rules this package implements.
+* The manual's `docs/manual/formats/styled-output.md`: the span kinds, the SGR
+  byte rules, the palette record form, and the layout rules this package
+  implements; and `docs/manual/runtime/tty.md`: the default palettes, and colors
+  per depth.
 * [ECMA-48](https://ecma-international.org/publications-and-standards/standards/ecma-48/)
   (5th edition, 1991; ISO/IEC 6429), section 8.3.117: the SGR control sequence,
   its attribute and reset codes, and the codes of the eight normal colors

@@ -7,7 +7,7 @@ import { FlanArgError } from '@this/error';
  * The palettes `fvi` colors output with, with any `paletteOverrides` of the
  * `--tty` option laid over them: one for each color mode, `light` for a light
  * terminal background and `dark` for a dark one. Each is defined as a record
- * in FVAL1, so that the manual's `fvi/fvi-tty.md` can state it verbatim. Its
+ * in FVAL1, so that the manual's `runtime/tty.md` can state it verbatim. Its
  * colors are `fvi`'s own kind, which may give a color per depth (see
  * `DepthColor`); `core:tty`'s `resolvePalette()`, written in Flan, resolves
  * them for the depth in force, into a palette record of the kind a renderer

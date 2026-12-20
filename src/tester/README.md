@@ -145,7 +145,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     in (see `reference/` below, whose reading makes the checks).
   * `check-docs.js`: the manual restates code exactly where it quotes it:
     the two default palette texts in `DefaultPalette.js` must appear verbatim
-    in `docs/manual/fvi/fvi-tty.md`, and the reserved words of
+    in `docs/manual/runtime/tty.md`, and the reserved words of
     `ReservedWords.js` must be those of `docs/manual/flan/grammar.md`'s
     table.
   * `check-changelog.js`: `CHANGELOG.md` has a section for released

@@ -8,7 +8,7 @@ import { Style } from '#x/Style';
 
 /**
  * Renderer of spans to text with ANSI SGR styling, by the rules the manual's
- * `fvi/fvi-tty.md` states: a styled span begins with one SGR sequence
+ * `formats/styled-output.md` states: a styled span begins with one SGR sequence
  * (attributes, then foreground, then background, each color written in its
  * own form) and ends with the reset sequence; an unstyled span is its text
  * alone; a span which is a newline is always its text alone; spans are never

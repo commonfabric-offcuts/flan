@@ -73,22 +73,20 @@ which it may be given or not, is:
 
 In detail:
 
-* **`style`** is a style record, as an entry of a
-  [palette](../fvi/fvi-tty.md#the-color-mode-and-the-default-palettes) is:
-  any of `bold` and `dim` (booleans), `color` (the foreground), and
-  `background`, each color exactly one color, written in its own form, as
-  [in a palette given to a data format's `write`](./data-formats.md#the-style-keyword-arguments).
+* **`style`** is a [style record](../formats/styled-output.md#style-records), as
+  an entry of a palette is: any of `bold` and `dim` (booleans), `color` (the
+  foreground), and `background`, each color exactly [one
+  color](../formats/styled-output.md#colors).
 
 The whole string is printed in the style: each line of it begins with the
-style's escape sequence and ends reset, with the newline between two lines
-written bare, so that the style never runs past a line's end or into what
-is printed next. Nothing else changes: nothing is added, the text is not
-wrapped or padded (there is no width), and an empty string prints nothing.
-A style which gives no property a value prints the string plain, with no
-escape sequence. Unlike a data format's `write`, it takes nothing from the
-host:
-with no `style`, the string is plain, whatever the stream and the `--tty`
-option.
+style's [escape sequence](../formats/styled-output.md#how-a-span-is-written) and
+ends reset, with the newline between two lines written bare, so that the style
+never runs past a line's end or into what is printed next. Nothing else changes:
+nothing is added, the text is not wrapped or padded (there is no width), and an
+empty string prints nothing. A style which gives no property a value prints the
+string plain, with no escape sequence. Unlike a data format's `write`, it takes
+nothing from the host: with no `style`, the string is plain, whatever the stream
+is, and whatever settings the host has for it.
 
 ```console
 $ flan --eval 'stdout.printStr("warning: ", style: { bold: true, color: "red" }); stdout.printStr("two\nlines\n", style: { color: "#888", dim: true })' | cat -v

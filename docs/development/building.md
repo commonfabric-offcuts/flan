@@ -952,10 +952,10 @@ made from, each a script in `src/tester/lint/`:
   `scripts/dev-build --js`; the skeletons are read from `src/`.
 * `check-docs.js`: the manual quotes code exactly where it does so. The
   default palettes in `src/flan-js/std-tty/export/DefaultPalette.js` are the
-  source, and the fenced records in `docs/manual/fvi/fvi-tty.md` must match
-  them byte for byte; and the reserved words of
-  `src/flan-js/flan-parse/export/ReservedWords.js` must be those of the
-  table in `docs/manual/flan/grammar.md`, in the same order.
+  source, and the fenced records in `docs/manual/runtime/tty.md` must match them
+  byte for byte; and the reserved words of
+  `src/flan-js/flan-parse/export/ReservedWords.js` must be those of the table in
+  `docs/manual/flan/grammar.md`, in the same order.
 * `check-changelog.js`: every section of `CHANGELOG.md` is a release's,
   <code>## <i>version</i> (<i>date</i>)</code>: it has no section for
   unreleased changes (see "Historical records" in the
@@ -970,11 +970,11 @@ made from, each a script in `src/tester/lint/`:
 * `check-examples.js`: the command examples, in the Markdown files and in those
   doc comments, show what the commands do (see "Command examples" below), and
   `fvi` takes each example file under `docs/`: a value (`*.fval`, such as the
-  style demo `docs/manual/fvi/style-demo.fval`) reads as FVAL1, and a program
-  (`*.flan`) runs, its value written in `debug` form. They run against the built
-  JS CLI, so the docs check needs `scripts/dev-build --js` first, and reports it
-  if not built. The interactive sessions among the examples need Python (see
-  "Python" above).
+  style demo `docs/manual/runtime/style-demo.fval`) reads as FVAL1, and a
+  program (`*.flan`) runs, its value written in `debug` form. They run against
+  the built JS CLI, so the docs check needs `scripts/dev-build --js` first, and
+  reports it if not built. The interactive sessions among the examples need
+  Python (see "Python" above).
 * `problem-reference.js --check`: the manual's runtime error catalog, the
   generated part of `docs/manual/flan/errors.md`, is what the code makes of
   `ProblemCatalog` and `ProblemDocs` (in `src/flan-js/error/export/`): each
@@ -1404,12 +1404,12 @@ installed). Options set the page background and
 the color of unstyled text (`--background`, `--foreground`, as `#rrggbb`),
 the font size (`--font-size`, pixels), and the device scale factor
 (`--scale`). `scripts/dev-render-docs` makes the manual's images of the style
-demo (`docs/manual/fvi/style-demo-*.png`) with it, running the built `fvi` on
-`docs/manual/fvi/style-demo.fval` once per default color mode with a
+demo (`docs/manual/runtime/style-demo-*.png`) with it, running the built `fvi`
+on `docs/manual/runtime/style-demo.fval` once per default color mode with a
 `default` background added. It also evaluates the Flan program
-`docs/manual/fvi/style-demo-debug.flan`, whose value holds forms that FVAL1
+`docs/manual/runtime/style-demo-debug.flan`, whose value holds forms that FVAL1
 cannot write, and renders it in `debug` form
-(`docs/manual/fvi/style-demo-debug-*.png`). The images are committed; re-run
+(`docs/manual/runtime/style-demo-debug-*.png`). The images are committed; re-run
 that after a change to a default palette, to the span kinds, or to a demo, and
 commit the result.
 

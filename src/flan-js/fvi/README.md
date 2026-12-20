@@ -8,15 +8,15 @@ conformance tests run it. What it shares with the other command-line tools
 (the `--tty` option, the default palettes, the write formats, the terminal
 background query, and so on) is in `@this/cli-common`.
 
-The manual's `docs/manual/fvi/style-demo.fval` is a value that exercises every
-span kind the stringifiers emit, for seeing a palette in situ:
-`fvi --read-from=docs/manual/fvi/style-demo.fval`, and with
-`--tty='{ paletteOverrides: { border: { background: "#eee" }, rightMargin:
-{ background: "#ddd" } } }'` for the two kinds only the renderer adds.
+The manual's `docs/manual/runtime/style-demo.fval` is a value that exercises
+every span kind the stringifiers emit, for seeing a palette in situ:
+`fvi --read-from=docs/manual/runtime/style-demo.fval`, and with `--tty='{
+paletteOverrides: { border: { background: "#eee" }, rightMargin: { background:
+"#ddd" } } }'` for the two kinds only the renderer adds.
 
 ## References
 
-* The manual's `docs/manual/fvi/README.md` and `fvi/fvi-tty.md`: the CLI's
+* The manual's `docs/manual/fvi/README.md` and `terminal-output.md`: the CLI's
   specification, and its terminal output.
 * Node's [single-executable
   applications](https://nodejs.org/api/single-executable-applications.html): the

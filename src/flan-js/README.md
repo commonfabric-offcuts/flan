@@ -119,14 +119,14 @@ order, each depending only on those before it:
   (`Fvj1Decoder`) of the format's reserved forms; and `Fvj1Guarantees`, this
   implementation's FVJ1 guarantees, as the manual's `fvj1.md` states them.
 * `std-tty/` (`@this/std-tty`): tty rendering, as the manual's
-  `fvi/fvi-tty.md` specifies: `AnsiRenderer`, which lays spans out to a width
-  and colors them with ANSI SGR sequences through a `Palette` of `Style`s
-  (`Color`, each exactly one color written in its own form, plus bold or
-  dim), and `AnsiPassSink`, the sink that renders the text as it is made.
+  `formats/styled-output.md` specifies: `AnsiRenderer`, which lays spans out to
+  a width and colors them with ANSI SGR sequences through a `Palette` of
+  `Style`s (`Color`, each exactly one color written in its own form, plus bold
+  or dim), and `AnsiPassSink`, the sink that renders the text as it is made.
   Also the default palettes, which `fvi` colors output with and `core:tty`
-  serves as `defaultPalettes` (`DefaultPalette`), whose colors may be given
-  per depth (`DepthColor`), and the judgment of a terminal's background as
-  light or dark (`ColorLuma`).
+  serves as `defaultPalettes` (`DefaultPalette`), whose colors may be given per
+  depth (`DepthColor`), and the judgment of a terminal's background as light or
+  dark (`ColorLuma`).
 * `std-print/` (`@this/std-print`): printing, the one path by which a value
   becomes printed text, for a data format's `write()` and for a host which
   writes values of its own. `PrintFormat` is how a value is printed, as a data

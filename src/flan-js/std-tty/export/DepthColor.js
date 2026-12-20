@@ -8,7 +8,7 @@ import { Color } from '#x/Color';
  * known at each of the three depths a terminal may be colored at, of which
  * {@link #atDepth} yields the one color to write. It may be given at any one
  * depth or at several; a depth not given is derived from the most precise
- * one that is, by the rules the manual's `fvi/fvi-tty.md` states (the xterm
+ * one that is, by the rules the manual's `runtime/tty.md` states (the xterm
  * tables upward, the nearest color downward). This is policy for whoever
  * chooses a palette: what prints (a data format's `write()`) takes each
  * color as exactly one, and derives nothing. It judges a color for

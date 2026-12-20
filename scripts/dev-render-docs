@@ -4,12 +4,12 @@
 #
 #     scripts/dev-render-docs
 #
-# Renders `docs/manual/fvi/style-demo.fval` through the built `fvi` (in prefixed
-# indented form, so the `prefix` style shows), once
+# Renders `docs/manual/runtime/style-demo.fval` through the built `fvi` (in
+# prefixed indented form, so the `prefix` style shows), once
 # in each default color mode with a `default` background added, into
-# `docs/manual/fvi/style-demo-light.png` and `style-demo-dark.png`,
+# `docs/manual/runtime/style-demo-light.png` and `style-demo-dark.png`,
 # through `scripts/dev-render-png`, against a fresh `--js` build. Likewise
-# evaluates the Flan program `docs/manual/fvi/style-demo-debug.flan`, whose
+# evaluates the Flan program `docs/manual/runtime/style-demo-debug.flan`, whose
 # value holds forms that FVAL1 cannot write, and renders it in `debug` form
 # into `style-demo-debug-light.png` and `style-demo-debug-dark.png`. Re-run it
 # after a change to a default palette, to the span kinds, or to a demo.
@@ -50,10 +50,10 @@ done
 "${projectDir}/scripts/dev-build" --js || exit "$?"
 
 fvi="${outDir}/flan-js/bin/fvi.js"
-demo="${projectDir}/docs/manual/fvi/style-demo.fval"
-imagesDir="${projectDir}/docs/manual/fvi"
+demo="${projectDir}/docs/manual/runtime/style-demo.fval"
+imagesDir="${projectDir}/docs/manual/runtime"
 
-debugDemo="${projectDir}/docs/manual/fvi/style-demo-debug.flan"
+debugDemo="${projectDir}/docs/manual/runtime/style-demo-debug.flan"
 
 # Renders one mode: `$1` is the mode, `$2` the page background, `$3` the color
 # of unstyled text.
