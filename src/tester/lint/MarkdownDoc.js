@@ -1,9 +1,10 @@
 import { FencedBlock } from './FencedBlock.js';
+import { MarkdownHeading } from './MarkdownHeading.js';
 import { MarkdownLink } from './MarkdownLink.js';
 
 /**
- * A Markdown file, read as far as the documentation checks need: its fenced
- * code blocks, the links in its prose, and the anchors its headings make.
+ * A Markdown file, read as far as the documentation tools need: its fenced
+ * code blocks, the links in its prose, and its headings, with their anchors.
  * Runtime-neutral (no file access): callers hand in the path and text.
  *
  * This is not a full CommonMark parser. A fence is a line of three or more
@@ -30,8 +31,8 @@ export class MarkdownDoc {
   /** @type {ReadonlyArray<MarkdownLink>} The links, in order. */
   #links;
 
-  /** @type {Set<string>} The anchors the headings make. */
-  #anchors;
+  /** @type {ReadonlyArray<MarkdownHeading>} The headings, in order. */
+  #headings;
 
   /**
    * Constructs an instance.
@@ -49,8 +50,9 @@ export class MarkdownDoc {
 
     const proseText = MarkdownDoc.#blankOut(prose.join('\n'));
 
-    this.#links   = Object.freeze(MarkdownDoc.#findLinks(proseText));
-    this.#anchors = MarkdownDoc.#findAnchors(proseText.split('\n'), prose);
+    this.#links    = Object.freeze(MarkdownDoc.#findLinks(proseText));
+    this.#headings = Object.freeze(
+      MarkdownDoc.#findHeadings(proseText.split('\n'), prose));
 
     Object.freeze(this);
   }
@@ -64,12 +66,17 @@ export class MarkdownDoc {
    * each call.
    */
   get anchors() {
-    return new Set(this.#anchors);
+    return new Set(this.#headings.map((heading) => heading.anchor));
   }
 
   /** @returns {ReadonlyArray<FencedBlock>} The fenced blocks, in order. */
   get blocks() {
     return this.#blocks;
+  }
+
+  /** @returns {ReadonlyArray<MarkdownHeading>} The headings, in order. */
+  get headings() {
+    return this.#headings;
   }
 
   /** @returns {ReadonlyArray<MarkdownLink>} The links, in order. */
@@ -119,10 +126,10 @@ export class MarkdownDoc {
     /\]\(\s*(<[^<>\n]*>|[^\s()<]*(?:\([^\s()]*\)[^\s()]*)*)(?:\s+(?:"[^"]*"|'[^']*'))?\s*\)|\b(?:src|href)="([^"]*)"/g;
 
   /** @type {RegExp} Matcher for an ATX heading. */
-  static #ATX_REGEX = /^ {0,3}#{1,6}(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
+  static #ATX_REGEX = /^ {0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
 
   /** @type {RegExp} Matcher for a setext heading's underline. */
-  static #SETEXT_REGEX = /^ {0,3}(?:=+|-+)[ \t]*$/;
+  static #SETEXT_REGEX = /^ {0,3}(=+|-+)[ \t]*$/;
 
   /**
    * Makes the anchor (GitHub's "slug") for a heading's text, before any
@@ -347,25 +354,26 @@ export class MarkdownDoc {
   }
 
   /**
-   * Finds the anchors the headings make.
+   * Finds the headings.
    *
    * @param {Array<string>} lines The prose lines, blanked out (so that a
    *   heading's code spans are gone), for finding headings.
    * @param {Array<string>} prose The prose lines as written, for their text.
-   * @returns {Set<string>} The anchors.
+   * @returns {Array<MarkdownHeading>} The headings.
    */
-  static #findAnchors(lines, prose) {
-    const anchors = new Set();
-    const counts  = new Map();
+  static #findHeadings(lines, prose) {
+    const headings = [];
+    const counts   = new Map();
 
     // The numbering of a repeat is based on `github-slugger`'s
     // `BananaSlug.slug()`.
-    const add = (heading) => {
-      const slug  = MarkdownDoc.slugOf(heading);
+    const add = (level, text) => {
+      const slug  = MarkdownDoc.slugOf(text);
       const count = counts.get(slug) ?? 0;
 
       counts.set(slug, count + 1);
-      anchors.add((count === 0) ? slug : `${slug}-${count}`);
+      headings.push(new MarkdownHeading(
+        level, text, (count === 0) ? slug : `${slug}-${count}`));
     };
 
     for (let i = 0; i < lines.length; i++) {
@@ -373,19 +381,19 @@ export class MarkdownDoc {
 
       if (atx) {
         const match = MarkdownDoc.#ATX_REGEX.exec(prose[i]);
-        add(match?.[1] ?? '');
+        add(atx[1].length, match?.[2] ?? '');
       } else if ((i + 1 < lines.length)
           // As written, since a title may be nothing but a code span.
           && (prose[i].trim() !== '')
           && !/^\s*([*+-]|\d+\.)\s/.test(lines[i])
           && ((i === 0) || (lines[i - 1].trim() === ''))
           && MarkdownDoc.#SETEXT_REGEX.test(lines[i + 1])) {
-        add(prose[i].trim());
+        add(lines[i + 1].trim().startsWith('=') ? 1 : 2, prose[i].trim());
         i++;
       }
     }
 
-    return anchors;
+    return headings;
   }
 
   static {

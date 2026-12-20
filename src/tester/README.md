@@ -158,7 +158,7 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     reason given under "Python" in `docs/development/building.md`.
   * `MarkdownDoc.js`: a Markdown file read as far as those checks need: its
     fenced blocks (`FencedBlock`), the links in its prose (`MarkdownLink`),
-    and its headings' anchors. Runtime-neutral.
+    and its headings, with their anchors (`MarkdownHeading`). Runtime-neutral.
   * `CommandExampleBlock.js`: the example blocks of a `MarkdownDoc`, and the
     skip marker; `CommandExample.js`: one example in a block, its command and
     expected output. Runtime-neutral.
@@ -369,7 +369,7 @@ directory.
   ISC; version 2.0.0): a reimplementation of the anchors GitHub makes from
   headings. `MarkdownDoc.slugOf()` is based on its `slug()` (lowercase, remove
   the characters of some Unicode categories, make spaces hyphens), and the
-  numbering of a repeat (`-1`, `-2`) in `#findAnchors()` on its
+  numbering of a repeat (`-1`, `-2`) in `#findHeadings()` on its
   `BananaSlug.slug()`. `slugOf()` removes what `github-slugger`'s
   `script/generate-regex.js` removes, which is drawn from its Unicode 13
   tables where `slugOf()` uses the JS engine's.

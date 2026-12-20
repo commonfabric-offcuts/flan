@@ -108,6 +108,23 @@ describe('links', () => {
   });
 });
 
+describe('headings', () => {
+  test('has each heading\'s level, text, and anchor, in order', () => {
+    const doc = new MarkdownDoc('x.md', [
+      'The `a` page', '============', '', 'B', '-', '', '### `c` ###', '',
+      '```', '# no', '```', '', '## B', ''
+    ].join('\n'));
+
+    expect(doc.headings.map((h) => [h.level, h.text, h.anchor]))
+      .toStrictEqual([
+        [1, 'The `a` page', 'the-a-page'],
+        [2, 'B',            'b'],
+        [3, '`c`',          'c'],
+        [2, 'B',            'b-1']
+      ]);
+  });
+});
+
 describe('slugOf()', () => {
   test.each`
     heading                              | expected
