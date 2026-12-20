@@ -258,6 +258,9 @@ other, which may be written out.
 
 * `Error` makes an error from a problem, with an optional cause and stack:
   `new Error(problem, cause: c, stack: s)` (see [`Error`](./error.md#how-errors-are-made)).
+* `RewindableInputStream` makes a [rewindable input
+  stream](./streams.md#rewindable-input-streams) from the stream it wraps:
+  `new RewindableInputStream(stream)`.
 * A class a program defines makes an object, of the arguments its
   constructor takes (see [classes](../flan/classes.md#objects)).
 * Every other class makes no instance this way, and its `op new` is an
