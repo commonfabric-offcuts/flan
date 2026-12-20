@@ -1,39 +1,40 @@
 Rust implementation of `flan` / `fvi`
 =====================================
 
-This includes:
+The Rust workspace under `src/flan-rust/` is being built out in layers,
+mirroring the architecture of `src/flan-js/`:
 
-* implementations of the `flan` library for parsing, stringifying, and
-  accessing `FabricValue` values.
-  * a direct implementation in Rust, for use by other Rust code.
-  * a WASM Component Model library, including a matched pair of `.wasm` and
-    `.wit` files.
-* implementations of the CLI tool `fvi`, as described in the top-level
-  `README.md` for this project.
-  * a direct implementation in Rust.
-  * a WASM-targeted implementation, using `wasip2`, runnable via `wasmtime`.
+* Library crates (pure Rust, no OS I/O, targeting native hosts and
+  `wasm32-wasip2`):
+  * `flan-util/`: foundational utilities (WTF-8 strings, identifier and tag
+    syntax predicates, source spans and line/column tracking, strict hex and
+    unpadded base64url codecs, format limits, and error types).
+  * `flan/`: the umbrella library crate, re-exporting the public API.
+* `fvi/`: placeholder CLI binary, built both natively and for `wasm32-wasip2`.
+  The full `fvi` runs the system Flan program
+  `src/flan-system/programs/fviMain.flan` once the Rust language runtime is in
+  place.
+* `flan-wasm/`: placeholder WASM Component Model build (`wit/flan.wit` bound
+  with `wit-bindgen`). Only builds for `wasm32-wasip2`, so it is not a default
+  workspace member: plain `cargo build` and `cargo test` skip it.
 
-## Layout
+## What the Rust build covers so far
 
-A Cargo workspace (`Cargo.toml` here) of three crates:
+* `flan-util`: WTF-8 string storage and code-point operations, identifier and
+  tag syntax validation, source span and line/column location tracking, strict
+  hex and base64url byte codecs, and structured syntax/runtime error types.
+* The data model, FVAL1 codec, Flan parser and evaluator, terminal styling, and
+  the `flan` binary are not yet implemented.
 
-* `flan/`: the library. Unit tests live beside the code in `#[cfg(test)]`
-  modules.
-* `fvi/`: the CLI, a thin binary over the library. Built both natively and for
-  `wasm32-wasip2`.
-* `flan-wasm/`: the component. `wit/flan.wit` is the interface (text
-  in, text out); `src/lib.rs` binds it with `wit-bindgen`. For now a stub that
-  does not use the library, so it does not depend on `flan`; it will
-  delegate to the library, and depend on it, once implemented. Only builds
-  for `wasm32-wasip2`, so it is not a default workspace member: plain
-  `cargo build` and `cargo test` skip it.
+## Layout and build output
 
 Cargo's output goes to `out/rust-target` (see `.cargo/config.toml`), and
-`scripts/dev-build` collects the deliverables into `out/flan-rust/`:
-`fvi`, `fvi.wasm`, `flan.wasm`, and the extracted `flan.wit`. The one
-file a build may write here is `Cargo.lock`, which is checked in.
+`scripts/dev-build --rust` collects the deliverables into `out/flan-rust/`:
+`fvi`, `fvi.wasm`, `flan.wasm`, and the extracted `flan.wit`. The one file a
+build may write here is `Cargo.lock`, which is checked in.
 
-See `docs/development/building.md` for the commands.
+Unit tests live beside the code in `#[cfg(test)]` modules. See
+`docs/development/building.md` for the build, lint, and test commands.
 
 ## References
 

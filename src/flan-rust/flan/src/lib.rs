@@ -1,7 +1,5 @@
-//! `flan`: reading, writing, access, and modification of `FabricValue`
-//! data. See the project's top-level `README.md` for the data model and its
-//! syntax. This crate is a stub, until the Rust library is implemented.
+//! `flan`: umbrella library crate for reading, writing, and evaluating
+//! `FabricValue` data and Flan programs. See the project's top-level
+//! `README.md` for the data model and its syntax.
 
-pub mod identifier;
-
-pub use identifier::is_identifier;
+pub use flan_util::{self as util, identifier, is_identifier};
