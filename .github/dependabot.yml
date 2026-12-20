@@ -1,0 +1,32 @@
+# Has Dependabot propose updates of the GitHub Actions that the workflows and
+# the composite actions use, each of which is pinned to a commit (see "The
+# GitHub Actions" in `docs/development/building.md`).
+#
+# The GitHub Actions alone: not `npm` or Cargo, since
+# `scripts/dev-install-deps` is the one way to update those lockfiles (see
+# "Installing, checking, and updating" there).
+
+version: 2
+
+updates:
+  - package-ecosystem: github-actions
+    # `/` stands for `.github/workflows/` (and an `action.yml` at the top
+    # level), and not for the composite actions, so their directories are named
+    # too.
+    directories:
+      - /
+      - /.github/actions/*
+    schedule:
+      interval: weekly
+    # A release is proposed only once it is this old, since one which was
+    # tampered with tends to be found out within days.
+    cooldown:
+      default-days: 5
+    # One pull request for all the updates of a round.
+    groups:
+      actions:
+        patterns:
+          - '*'
+    # Dependabot adds the colon which follows.
+    commit-message:
+      prefix: ci(deps)

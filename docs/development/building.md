@@ -331,6 +331,8 @@ In short:
 * The Node of the standalone binary: one version, named in source with the
   SHA-256 of its official archive for each platform (see "The Node of the
   standalone build" below).
+* The GitHub Actions that CI runs: each to a full commit SHA, in the workflow or
+  composite action that uses it (see "The GitHub Actions" below).
 * The Node that runs the dev scripts: not pinned, but bounded from below: it
   is of the oldest release line the project supports or a newer one (see
   "Node" below), at whatever minor and patch version is installed.
@@ -370,6 +372,34 @@ To change the version (after `scripts/dev-install-deps --update=editors` or
   install is held to.)
 * Run `scripts/dev-install-deps --editors`, then the editor tooling's scripts,
   and commit the lockfile and `TreeSitterCliRelease.js` together.
+
+### The GitHub Actions
+
+The workflows in `.github/workflows/` and the composite action
+`.github/actions/setup` name each action they use by the full SHA of a commit,
+with the version that the commit is in a comment beside it:
+
+```yaml
+uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+```
+
+A tag such as `v7` or `v7.0.1` can be moved to other code, which would then run
+in CI with no change here; a commit's SHA always names the same code.
+
+Dependabot proposes the updates, as `.github/dependabot.yml` configures it: once
+a week, one pull request with every action that has a newer release, the SHA and
+the comment both changed. The checks of a pull request run only the actions that
+the checks use, so read the release notes of any other.
+
+To add an action, or update one by hand, look up the commit of its release:
+
+<pre>
+gh api repos/<i>owner</i>/<i>repo</i>/commits/<i>tag</i> --jq .sha
+</pre>
+
+Then write that SHA and, in the comment, the tag, everywhere the action is used.
+Dependabot changes a comment only if it ends with the version that the SHA
+beside it is of, so keep the two in step.
 
 ## Prerequisites
 
