@@ -31,6 +31,7 @@ name = "flan"
 version = "0.0.1"
 dependencies = [
  "flan-data-model",
+ "flan-fval1",
  "flan-text-width",
  "flan-util",
 ]
@@ -40,6 +41,15 @@ name = "flan-data-model"
 version = "0.0.1"
 dependencies = [
  "flan-text-width",
+ "flan-util",
+ "num-bigint",
+]
+
+[[package]]
+name = "flan-fval1"
+version = "0.0.1"
+dependencies = [
+ "flan-data-model",
  "flan-util",
  "num-bigint",
 ]

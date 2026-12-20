@@ -24,8 +24,12 @@ Unit tests live beside the code they test, in a `#[cfg(test)] mod tests` at the
 bottom of the module. Integration tests, when there are any, go in a crate's
 `tests/` directory. `scripts/dev-test --rust` runs them all.
 
-## Placeholder
+## Crate design
 
-The Rust library, the `fvi` CLI, and the WASM component are placeholders,
-yet to be built out: none of them reads, writes, or evaluates anything yet.
-More to come as the implementation settles its shape.
+* Library crates (`flan-util`, `flan-text-width`, `flan-data-model`,
+  `flan-fval1`, and `flan`) are pure Rust with no OS I/O and use `BTreeMap`
+  rather than `HashMap`, so they compile cleanly for both native hosts and
+  `wasm32-wasip2`.
+* Traversals of values and interchange-format readers use explicit stacks
+  rather than call-stack recursion, so deeply nested values and inputs at the
+  stated limits cannot overflow the thread stack.

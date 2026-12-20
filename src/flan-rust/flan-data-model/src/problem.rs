@@ -48,6 +48,33 @@ pub enum Problem {
         /// The maximum permitted nesting depth.
         max: usize,
     },
+    /// Writing a value exceeded the format's maximum nesting depth.
+    WrittenTooDeep {
+        /// The maximum permitted nesting depth.
+        max: usize,
+    },
+    /// A pickle tag, hash tag, or quant unit cannot be written in `format_name`.
+    TagNotWritable {
+        /// Format name (e.g., `"fval1"`).
+        format_name: &'static str,
+        /// Tag kind (`"pickle"`, `"hash"`, or `"quant unit"`).
+        kind: &'static str,
+        /// The offending tag.
+        tag: Wtf8String,
+    },
+    /// Input text was not well-formed in a data format.
+    NotWellFormed {
+        /// Optional format name (`"fval1"`, etc.).
+        format_name: Option<&'static str>,
+        /// Syntax error message without location prefix.
+        message: String,
+        /// Optional source path.
+        path: Option<String>,
+        /// Optional 1-based line number.
+        line: Option<usize>,
+        /// Optional 1-based column number.
+        column: Option<usize>,
+    },
 }
 
 impl Problem {
@@ -59,6 +86,9 @@ impl Problem {
             Self::ComparedClassesDiffer { .. } => "ComparedClassesDiffer",
             Self::ComparedUnitsDiffer { .. } => "ComparedUnitsDiffer",
             Self::ComparedTooDeep { .. } => "ComparedTooDeep",
+            Self::WrittenTooDeep { .. } => "WrittenTooDeep",
+            Self::TagNotWritable { .. } => "TagNotWritable",
+            Self::NotWellFormed { .. } => "NotWellFormed",
         }
     }
 
@@ -69,7 +99,10 @@ impl Problem {
 
     /// Returns whether this problem ends the run (cannot be caught by `try`).
     pub const fn ends_run(&self) -> bool {
-        matches!(self, Self::ComparedTooDeep { .. })
+        matches!(
+            self,
+            Self::ComparedTooDeep { .. } | Self::WrittenTooDeep { .. }
+        )
     }
 
     /// Renders the problem's catalog message from its facts.
@@ -92,6 +125,29 @@ impl Problem {
             Self::ComparedTooDeep { max } => {
                 format!("Cannot compare the values: nesting too deep: more than {max} levels.")
             }
+            Self::WrittenTooDeep { max } => {
+                format!("Cannot write the value: nesting too deep: more than {max} levels.")
+            }
+            Self::TagNotWritable {
+                format_name,
+                kind,
+                tag,
+            } => format!(
+                "Cannot write the {kind} tag `{}` as {}.",
+                tag.to_string_lossy(),
+                format_name.to_ascii_uppercase()
+            ),
+            Self::NotWellFormed {
+                message,
+                path,
+                line,
+                column,
+                ..
+            } => match (path, line, column) {
+                (Some(p), Some(l), Some(c)) => format!("{p}:{l}:{c}: {message}"),
+                (None, Some(l), Some(c)) => format!("{l}:{c}: {message}"),
+                _ => message.clone(),
+            },
         }
     }
 
@@ -100,7 +156,9 @@ impl Problem {
     pub fn to_pickle(&self) -> Value {
         let mut fields = BTreeMap::new();
         match self {
-            Self::SymbolTooLong { max } | Self::ComparedTooDeep { max } => {
+            Self::SymbolTooLong { max }
+            | Self::ComparedTooDeep { max }
+            | Self::WrittenTooDeep { max } => {
                 fields.insert(Wtf8String::from("max"), Value::int(*max));
             }
             Self::ComparedClassesDiffer {
@@ -120,6 +178,51 @@ impl Problem {
                 fields.insert(Wtf8String::from("first"), Value::Symbol(first.clone()));
                 fields.insert(Wtf8String::from("second"), Value::Symbol(second.clone()));
             }
+            Self::TagNotWritable {
+                format_name,
+                kind,
+                tag,
+            } => {
+                fields.insert(
+                    Wtf8String::from("formatName"),
+                    Value::Symbol(Wtf8String::from(*format_name)),
+                );
+                fields.insert(
+                    Wtf8String::from("kind"),
+                    Value::Symbol(Wtf8String::from(*kind)),
+                );
+                fields.insert(Wtf8String::from("tag"), Value::Symbol(tag.clone()));
+            }
+            Self::NotWellFormed {
+                format_name,
+                message,
+                path,
+                line,
+                column,
+            } => {
+                if let Some(fmt) = format_name {
+                    fields.insert(
+                        Wtf8String::from("formatName"),
+                        Value::Symbol(Wtf8String::from(*fmt)),
+                    );
+                }
+                fields.insert(
+                    Wtf8String::from("message"),
+                    Value::String(Wtf8String::from(message.as_str())),
+                );
+                if let Some(p) = path {
+                    fields.insert(
+                        Wtf8String::from("path"),
+                        Value::String(Wtf8String::from(p.as_str())),
+                    );
+                }
+                if let Some(l) = line {
+                    fields.insert(Wtf8String::from("line"), Value::int(*l));
+                }
+                if let Some(c) = column {
+                    fields.insert(Wtf8String::from("column"), Value::int(*c));
+                }
+            }
         }
         let payload = FabricRecord::from_map(fields)
             .expect("problem payload keys are short ASCII identifiers");
@@ -129,47 +232,63 @@ impl Problem {
 }
 
 /// A runtime error carrying a structured [`Problem`] and an optional source
-/// [`Span`].
+/// [`Span`], boxed so `Result<T, RuntimeError>` stays pointer-sized on the
+/// no-error path.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct RuntimeError {
-    /// The underlying catalog problem.
-    pub problem: Problem,
-    /// Optional source span where the error arose.
-    pub span: Option<Span>,
+    inner: Box<RuntimeErrorInner>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+struct RuntimeErrorInner {
+    problem: Problem,
+    span: Option<Span>,
 }
 
 impl RuntimeError {
     /// Creates a runtime error from `problem` with no span.
-    pub const fn new(problem: Problem) -> Self {
+    pub fn new(problem: Problem) -> Self {
         Self {
-            problem,
-            span: None,
+            inner: Box::new(RuntimeErrorInner {
+                problem,
+                span: None,
+            }),
         }
+    }
+
+    /// Returns the underlying catalog [`Problem`].
+    pub fn problem(&self) -> &Problem {
+        &self.inner.problem
+    }
+
+    /// Returns the optional source [`Span`].
+    pub fn span(&self) -> Option<&Span> {
+        self.inner.span.as_ref()
     }
 
     /// Attaches `span` if this error does not already carry one.
     pub fn with_span(mut self, span: Span) -> Self {
-        if self.span.is_none() {
-            self.span = Some(span);
+        if self.inner.span.is_none() {
+            self.inner.span = Some(span);
         }
         self
     }
 
     /// Returns whether this error ends the run.
-    pub const fn ends_run(&self) -> bool {
-        self.problem.ends_run()
+    pub fn ends_run(&self) -> bool {
+        self.inner.problem.ends_run()
     }
 
     /// Returns the error's message without any location prefix.
     pub fn message(&self) -> String {
-        self.problem.message()
+        self.inner.problem.message()
     }
 
     /// Formats the error with its span resolved against `text` (or
     /// `<path>@<start>+<length>` when `text` is `None`).
     pub fn format_with_source(&self, text: Option<&str>, default_path: Option<&str>) -> String {
-        let msg = self.problem.message();
-        match &self.span {
+        let msg = self.inner.problem.message();
+        match &self.inner.span {
             Some(span) => match format_span_location(text, default_path, span) {
                 Some(loc) if !loc.is_empty() => format!("{loc}: {msg}"),
                 _ => msg,
