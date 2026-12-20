@@ -104,7 +104,7 @@ describe('DebugStringifier', () => {
   });
 
   test('writes a tag that fits the unquoted syntax Flan reads in its place as it is, and quotes the rest', () => {
-    expect(parsed('#core.DataFormat {}')).toBe('#core.DataFormat{}');
+    expect(parsed('#com.example.Draft {}')).toBe('#com.example.Draft{}');
     expect(parsed('#"a.b"(1)')).toBe('#a.b(1)');
     expect(parsed('#"widget"(1)')).toBe('#"widget"(1)');
     expect(parsed('#"widget@1"(1)')).toBe('#widget@1(1)');
@@ -142,8 +142,8 @@ describe('DebugStringifier', () => {
       .toBe('{"01":5,10:4,Tag@1:1,"a.b":2,a.b@1:3,"x y":6}');
     expect(DebugStringifier.stringify(value))
       .toBe(Fval1Stringifier.stringify(value));
-    expect(parsed('#core.DataFormat { p.q@1: 1, "p.q": 2 }'))
-      .toBe('#core.DataFormat{"p.q":2,p.q@1:1}');
+    expect(parsed('#com.example.Draft { p.q@1: 1, "p.q": 2 }'))
+      .toBe('#com.example.Draft{"p.q":2,p.q@1:1}');
   });
 
   test('writes a pickle tag of any length or content', () => {
@@ -175,19 +175,19 @@ describe('DebugStringifier', () => {
   });
 
   test('writes a pickle with a prefixed, unversioned tag as the pickle it is', () => {
-    const value  = new FabricPickle(new FabricSymbol('core.DataFormat'),
-      new FabricRecord([['name', new FabricSymbol('json')]]));
+    const value  = new FabricPickle(new FabricSymbol('com.example.Draft'),
+      new FabricRecord([['name', new FabricSymbol('florp')]]));
     const inside = new FabricRecord([['g', new FabricArray([value])]]);
 
-    expect(compact(value)).toBe('#core.DataFormat{name:@json}');
-    expect(compact(inside)).toBe('{g:[#core.DataFormat{name:@json}]}');
+    expect(compact(value)).toBe('#com.example.Draft{name:@florp}');
+    expect(compact(inside)).toBe('{g:[#com.example.Draft{name:@florp}]}');
     expect(DebugStringifier.stringify(value)).toBe(
-      '#core.DataFormat {\n  name: @json\n}');
+      '#com.example.Draft {\n  name: @florp\n}');
   });
 
   test('has spans whose text is what stringify() writes', () => {
     const value =
-      program('[#"Odd Tag"(#base64 ["x-y": AQ]), #core.DataFormat(1)]');
+      program('[#"Odd Tag"(#base64 ["x-y": AQ]), #com.example.Draft(1)]');
 
     for (const format of DebugStringifier.FORMATS) {
       const spans = DebugStringifier.spans(value, format);

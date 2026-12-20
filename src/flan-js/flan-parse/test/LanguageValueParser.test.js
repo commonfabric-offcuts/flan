@@ -100,7 +100,7 @@ describe('LanguageValueParser', () => {
     ${'#"0x" [1]'}             | ${'0x'}
     ${'#"Abc@1" [1]'}          | ${'Abc@1'}
     ${'#"widget" [1]'}         | ${'widget'}
-    ${'#core.DataFormat [1]'}     | ${'core.DataFormat'}
+    ${'#com.example.Draft [1]'}   | ${'com.example.Draft'}
     ${'#a.b.c [1]'}            | ${'a.b.c'}
   `('reads the pickle tag of $text, beyond FVAL1 or not', ({ text, tag }) => {
     const expected = new FabricPickle(

@@ -17,7 +17,7 @@ import { TagSyntax } from '@this/util';
  * by the format prefix `fval1:`) and the FVAL1 tag rule: a pickle tag must
  * fit the type tag syntax and a hash tag the tag syntax (both `@this/util`'s
  * `TagSyntax`), written unquoted. A quoted tag, or an unquoted one beyond its
- * syntax (`widget` for a pickle, `core.DataFormat` for either), is a syntax
+ * syntax (`widget` for a pickle, `com.example.Draft` for either), is a syntax
  * error here; such tags are Flan's, which reads them in an expression. FVAL1
  * admits no parts inside a compound literal (it leaves
  * {@link BaseValueParser#_impl_parsePart} unimplemented), so a `(` is the

@@ -162,7 +162,7 @@ describe('parseOne()', () => {
     ${'#"Abc"(1)'}               | ${'1:2: Cannot use the pickle tag `"Abc"` in FVAL1: it is not a valid type tag.'}
     ${'#"Odd Tag"(1)'}           | ${'1:2: Cannot use the pickle tag `"Odd Tag"` in FVAL1: it is not a valid type tag.'}
     ${'#""(1)'}                  | ${'1:2: Cannot use the pickle tag `""` in FVAL1: it is not a valid type tag.'}
-    ${'#core.DataFormat(1)'}        | ${'1:2: Cannot use the pickle tag `core.DataFormat` in FVAL1: it is not a valid type tag.'}
+    ${'#com.example.Draft(1)'}      | ${'1:2: Cannot use the pickle tag `com.example.Draft` in FVAL1: it is not a valid type tag.'}
     ${'#Abc(1)'}                 | ${'1:2: Cannot use the pickle tag `Abc` in FVAL1: it is not a valid type tag.'}
     ${'#widget(1)'}              | ${'1:2: Cannot use the pickle tag `widget` in FVAL1: it is not a valid type tag.'}
     ${'#fid1(1)'}                | ${'1:2: Cannot use the pickle tag `fid1` in FVAL1: it is not a valid type tag.'}
