@@ -234,12 +234,12 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     has the parts of one (its first sentence, a record's fields, and its
     examples).
   * Rendering: `HtmlRenderer.js` renders nodes, and `PageLayout.js` a whole page.
-    `SitePaths.js` finds where a link leads, on the site or on GitHub, and
-    `SiteNav.js` makes the navigation, of `NavNode.js`s, from the pages' paths
-    and the contents they list. `Highlighter.js` (Node) runs the Tree-sitter
-    CLI, whose output `HighlightedCode.js` holds, and `TypeNotation.js` is how
-    the Flan grammar highlights a signature or a type. `HtmlUtil.js` is what
-    they share, and `style.css` the style sheet.
+    `SitePaths.js` finds where a link leads, on the site or on GitHub, over
+    `RelativeLink.js`, and `SiteNav.js` makes the navigation, of `NavNode.js`s,
+    from the pages' paths and the contents they list. `Highlighter.js` (Node)
+    runs the Tree-sitter CLI, whose output `HighlightedCode.js` holds, and
+    `TypeNotation.js` is how the Flan grammar highlights a signature or a type.
+    `HtmlUtil.js` is what they share, and `style.css` the style sheet.
 
   `SiteChecker.js` then checks the links of the built pages.
 * `bench/`: the generic benchmark plumbing; the cases themselves live in

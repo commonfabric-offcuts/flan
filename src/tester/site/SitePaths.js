@@ -1,4 +1,4 @@
-import { PageLinks } from '../reference/PageLinks.js';
+import { RelativeLink } from './RelativeLink.js';
 
 /** @typedef {import('./DocNode.js').DocNode} DocNode */
 /**
@@ -128,7 +128,7 @@ export class SitePaths {
    * @returns {string} The link.
    */
   static hrefOfPage(from, to) {
-    return PageLinks.relative(from, to);
+    return RelativeLink.between(from, to);
   }
 
   /**
