@@ -26,8 +26,6 @@ import { TerminalQuery } from '#x/TerminalQuery';
  * @property {() => void} close Closes the file.
  * @property {boolean} isTTY Whether the file is a terminal.
  * @property {?number} columns The terminal's width, or `null`.
- * @property {() => ?{ r: number, g: number, b: number }} queryBackground Asks
- *   the terminal for its background color.
  */
 
 /**
@@ -193,12 +191,11 @@ export class NodeIo {
     const stream = tty.isatty(fd) ? new tty.WriteStream(fd) : null;
 
     return {
-      write:           (text) => this.write(fd, text),
-      writeBytes:      (bytes) => this.writeBytes(fd, bytes),
-      close:           () => fs.closeSync(fd),
-      isTTY:           stream !== null,
-      columns:         stream?.columns ?? null,
-      queryBackground: () => this.queryBackground()
+      write:      (text) => this.write(fd, text),
+      writeBytes: (bytes) => this.writeBytes(fd, bytes),
+      close:      () => fs.closeSync(fd),
+      isTTY:      stream !== null,
+      columns:    stream?.columns ?? null
     };
   }
 

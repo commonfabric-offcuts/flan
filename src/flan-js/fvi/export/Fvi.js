@@ -57,11 +57,10 @@ export class Fvi {
    *   could not be opened; and `openOutput(path, append)`, which opens a file
    *   for the results of `--write-to` (emptied first) or, with `append`,
    *   `--append-to` (its contents kept), creating it if absent, as `{
-   *   write(text), writeBytes(bytes), close(), isTTY, columns,
-   *   queryBackground() }` (`writeBytes` optional, as for `io`; the last
-   *   three as for stdout, `queryBackground()` asking that terminal; all
-   *   three optional, for a file that is no terminal), or throws an `Error`
-   *   as `openSource()` does. The output is written in batches, each
+   *   write(text), writeBytes(bytes), close(), isTTY, columns }`
+   *   (`writeBytes` optional, as for `io`; the last two as for stdout, both
+   *   optional, for a file that is no terminal), or throws an `Error` as
+   *   `openSource()` does. The output is written in batches, each
    *   `write()` carrying many results, and all of it before `run()` returns
    *   or throws.
    * @returns {number} The exit status.

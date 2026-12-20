@@ -208,8 +208,6 @@ follows:
   prints a value to a terminal without giving both its `palette` and its
   `width`.
 * **How often.** Once in a run, whatever number of outputs need the answer.
-  There is one exception: in `fvi`, a file named by `--write-to` or
-  `--append-to` which is a terminal is asked about by itself.
 * **What the user has typed.** Input waiting at the terminal is kept for stdin,
   or lost, as when [the terminal object
   asks](./runtime/terminal.md#asking-the-terminal), whichever output the answer

@@ -2,7 +2,7 @@
  * Where a run of `fvi` writes its results: stdout, or the file named by
  * `--write-to` or `--append-to`, opened through the I/O environment; with the
  * facts about it that decide how results are written: whether it is a
- * terminal, the terminal's width, and the terminal's background color.
+ * terminal, and the terminal's width.
  */
 export class Destination {
   /** @type {(text: string) => void} Function that writes text to it. */
@@ -27,29 +27,19 @@ export class Destination {
   #columns;
 
   /**
-   * @type {() => ?{ r: number, g: number, b: number }} Function that asks
-   * the terminal for its background color, returning `null` for no answer.
-   */
-  #queryBackground;
-
-  /**
    * Constructs an instance. Use {@link Destination.open}, which makes one.
    *
    * @param {object} parts The parts, as named by the fields: `write`,
-   *   `writeBytes` (optional), `close`, `isTTY`, `columns`, and
-   *   `queryBackground`.
+   *   `writeBytes` (optional), `close`, `isTTY`, and `columns`.
    */
   constructor(parts) {
-    const {
-      write, writeBytes = null, close, isTTY, columns, queryBackground
-    } = parts;
+    const { write, writeBytes = null, close, isTTY, columns } = parts;
 
-    this.#write           = write;
-    this.#writeBytes      = writeBytes;
-    this.#close           = close;
-    this.#isTTY           = isTTY;
-    this.#columns         = columns;
-    this.#queryBackground = queryBackground;
+    this.#write      = write;
+    this.#writeBytes = writeBytes;
+    this.#close      = close;
+    this.#isTTY      = isTTY;
+    this.#columns    = columns;
     Object.freeze(this);
   }
 
@@ -75,17 +65,6 @@ export class Destination {
    */
   close() {
     this.#close();
-  }
-
-  /**
-   * Asks the terminal for its background color. Called only when it is a
-   * terminal.
-   *
-   * @returns {?{ r: number, g: number, b: number }} The color, or `null` if
-   *   there was no usable answer.
-   */
-  queryBackground() {
-    return this.#queryBackground();
   }
 
   /**
@@ -132,20 +111,17 @@ export class Destination {
    *   with a message stating why.
    */
   static open(io, path, append) {
-    const noAnswer = () => null;
-
     if (path === '-') {
       const isTTY = Boolean(io.isTTY);
 
       return new Destination({
-        write:           (text) => io.write(1, text),
-        writeBytes:      (typeof io.writeBytes === 'function')
+        write:      (text) => io.write(1, text),
+        writeBytes: (typeof io.writeBytes === 'function')
           ? (bytes) => io.writeBytes(1, bytes)
           : null,
-        close:           () => null,
+        close:      () => null,
         isTTY,
-        columns:         isTTY ? (io.columns ?? null) : null,
-        queryBackground: () => io.queryBackground?.() ?? null
+        columns:    isTTY ? (io.columns ?? null) : null
       });
     }
 
@@ -153,16 +129,13 @@ export class Destination {
     const isTTY  = Boolean(opened.isTTY);
 
     return new Destination({
-      write:           (text) => opened.write(text),
-      writeBytes:      (typeof opened.writeBytes === 'function')
+      write:      (text) => opened.write(text),
+      writeBytes: (typeof opened.writeBytes === 'function')
         ? (bytes) => opened.writeBytes(bytes)
         : null,
-      close:           () => opened.close(),
+      close:      () => opened.close(),
       isTTY,
-      columns:         isTTY ? (opened.columns ?? null) : null,
-      queryBackground: (typeof opened.queryBackground === 'function')
-        ? () => opened.queryBackground() ?? null
-        : noAnswer
+      columns:    isTTY ? (opened.columns ?? null) : null
     });
   }
 
