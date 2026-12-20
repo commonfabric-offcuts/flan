@@ -27,7 +27,6 @@
     "@this/std-builtins": "*",
     "@this/std-core": "*",
     "@this/std-print": "*",
-    "@this/std-tty": "*",
     "@this/util": "*"
   }
 }
