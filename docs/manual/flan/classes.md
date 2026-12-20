@@ -322,9 +322,8 @@ no value: `new` gives the object.
 
 An object is **ready** once `new` returns it. Its constructor may refer to
 `this` anywhere, but a call of one of its methods (or of `super.<name>` on
-it) before it is ready ends the run, and `.objectReady` says whether a
-value is ready. The rules, and why the error is not catchable, are on the
-[initialization](./initialization.md#readiness) page.
+it) before it is ready ends the run. The rules, and why the error is not
+catchable, are on the [initialization](./initialization.md#readiness) page.
 
 ## Methods
 

@@ -7,13 +7,13 @@
 # private static state from outside its own static code (`class.<name>`, or
 # the class's name, in its objects' code), end the run: no `catch` catches
 # it, and no `finally` runs. The methods every class has (`op new`, `op
-# instanceof from`, `.name`, `.superclass`) and the methods every value has
-# work on a class which is not ready, so `new` of the class in its own static
-# initialization makes an object.
+# instanceof from`, `.name`, `.superclass`) and the methods every value has,
+# but for `op as`, work on a class which is not ready, so `new` of the class in
+# its own static initialization makes an object.
 #
 
 $ fvi --no-read --load-from=origin.flan --write-format=compact
-[0,[@Point,@Object,false],true,true]
+[0,[@Point,@Object],true]
 --
 
 # A static method called before the class is ready ends the run: the
@@ -46,26 +46,33 @@ program:1:88-96: Cannot use class `B` before its initialization is complete.
 --
 exit 1
 
+# So does `as` of the class, whose `op as` it may define as a static method.
+
+$ flan --eval 'unused class A { static { unused const n = try { => this as Int } catch { => 0 } } }'
+--
+stderr:
+program:1:53-63: Cannot use class `A` before its initialization is complete.
+--
+exit 1
+
 # Once ready, a class's static methods (its inherited ones included) and
 # `super.<name>` work as ever.
 
-$ flan --eval 'class A { static public m() => @a }; class B extends A { static public m() => [@b, super.m()] }; => [B.m(), A.objectReady, B.objectReady]'
+$ flan --eval 'class A { static public m() => @a }; class B extends A { static public m() => [@b, super.m()] }; => [A.m(), B.m()]'
 [
+  @a,
   [
     @b,
     @a
-  ],
-  true,
-  true
+  ]
 ]
 --
 
 # A class whose static initialization throws is never ready.
 
-$ flan --eval 'let ?saved; const r = try { => (class C { static { saved = this; throw #x.Y@1 {} }; static public m() => 1 }) } catch { => @caught }; => [r, saved.objectReady, saved.name]'
+$ flan --eval 'let ?saved; const r = try { => (class C { static { saved = this; throw #x.Y@1 {} }; static public m() => 1 }) } catch { => @caught }; => [r, saved.name]'
 [
   @caught,
-  false,
   @C
 ]
 --
@@ -133,12 +140,13 @@ $ flan --eval 'class O { unused static const K = 1; static class I {}; static cl
 true
 --
 
-# A built-in class is always ready.
+# A built-in class is always ready, so a call of a method which it lacks is
+# an error which a `catch` catches.
 
-$ flan --eval 'import { Class } from core:base; => [Int.objectReady, Class.objectReady, Object.objectReady]'
+$ flan --eval 'import { Class } from core:base; fn tagOf(cls, unused index) => try { => cls.bogus() } catch (e) { => e.problem.tag }; => [Int, Class, Object].map(tagOf)'
 [
-  true,
-  true,
-  true
+  @core.problem.ClassLacksMethod@1,
+  @core.problem.ClassLacksMethod@1,
+  @core.problem.ClassLacksMethod@1
 ]
 --

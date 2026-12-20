@@ -164,17 +164,16 @@ const p = new Point(1, 2)
       .toThrow('Cannot use an object of class `R` before its construction is '
         + 'complete.');
     expect(runJs(`let ?seen
-      let during = null
       class R {
         const x
-        constructor(x) { during = this.objectReady; seen = this }
+        constructor(x) { seen = this }
         static public made(x) {
           const r = new R(x)
-          return [r.m(), seen.m(), r.objectReady]
+          return [r.m(), seen.m()]
         }
         public m() => x
       }
-      => [R.made(3), during]`)).toStrictEqual([[3n, 3n, true], false]);
+      => R.made(3)`)).toStrictEqual([3n, 3n]);
   });
 
   test('`this` and members may be used in a constructor', () => {
@@ -522,7 +521,7 @@ describe('static members', () => {
 
   test('a class is ready once its static constructor returns, and stays '
     + 'not ready if it throws', () => {
-    expect(runJs(`
+    const [result, failed, made] = runJs(`
       let saved = null
       const r = try {
         => (class C {
@@ -535,8 +534,11 @@ describe('static members', () => {
         => 0
       }
       class D { unused static const k = 1 }
-      => [r, saved.objectReady, D.objectReady]`)).toStrictEqual(
-      [0n, false, true]);
+      => [r, saved, D]`);
+
+    expect(result).toBe(0n);
+    expect(failed.objectReady).toBe(false);
+    expect(made.objectReady).toBe(true);
   });
 
   test('a `void` read is still a `void` read, after a failed initializer', () => {

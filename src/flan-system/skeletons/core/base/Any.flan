@@ -84,39 +84,6 @@ export class Any {
   }
 
   ---
-  Whether the value is ready for use. Every value is, but for two, each of which
-  becomes ready when it has been made in full (see
-  [readiness](../../../../../docs/manual/flan/initialization.md#readiness)):
-
-  * An object of a class which a program defines, while `new` is making it, or
-    if its construction failed.
-  * A class which a program defines, until its static initialization is
-    complete.
-
-  Until then, a call of a method which a class statement can define, `op as`
-  among them, is an error which ends the run. The other methods which every
-  value has may be called, this one included.
-
-  ```console
-  $ flan
-  > "abc".objectReady
-  true
-  > let wasReady = true
-  > class Widget {
-  |   constructor() { wasReady = this.objectReady }
-  | }
-  > const widget = new Widget()
-  > wasReady
-  false
-  > widget.objectReady
-  true
-  ```
-  ---
-  public "get objectReady"() :: Boolean {
-    throw #core.DocSkeleton@1 {}
-  }
-
-  ---
   Tells whether the value is
   [equal](../../../../../docs/manual/data-model/README.md#equality) to another.
   The operators `:==:` and `:!=:` call this when their two operands are of one

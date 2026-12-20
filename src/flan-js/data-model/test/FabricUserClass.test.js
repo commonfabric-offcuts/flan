@@ -1,5 +1,5 @@
 import {
-  FabricBoolean, FabricClass, FabricFunction, FabricInt, FabricIota,
+  FabricClass, FabricFunction, FabricInt, FabricIota,
   FabricObject, FabricSymbol, FabricUserClass, FabricUserObject
 } from '@this/data-model';
 import {
@@ -306,7 +306,6 @@ describe('FabricUserObject', () => {
     const get = new FabricFunction(new FabricIota(22n), 0, () => ONE);
 
     expect(obj.objectReady).toBe(false);
-    expect(obj['_model_get objectReady']()).toBe(FabricBoolean.FALSE);
     expect(() => obj.markReady()).toThrow(FlanInternalError);
 
     obj.setUp(new Map(), new Map([['get', get]]));
@@ -321,7 +320,6 @@ describe('FabricUserObject', () => {
 
     obj.markReady();
     expect(obj.objectReady).toBe(true);
-    expect(obj['_model_get objectReady']()).toBe(FabricBoolean.TRUE);
     expect(obj.methodElseNull('get')).toBe(get);
     expect(obj.methodElseNull('nope')).toBeNull();
     expect(obj.superMethodElseNull(FabricClass.OBJECT, 'get')).toBeNull();
