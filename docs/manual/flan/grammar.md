@@ -19,6 +19,24 @@ which the `,` or the closing bracket after it ends; a `property`'s key and a
 take a `spread`; and `formPayload`, a pickle's payload, takes an `expression`
 between its parentheses.
 
+What Flan adds to each type's literal, and what each of its positions takes, is
+on the type's page, under "Flan syntax":
+[`array`](../../../src/flan-system/skeletons/core/base/Array.flan#flan-syntax),
+[`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan#flan-syntax),
+[`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan#flan-syntax),
+[`float`](../../../src/flan-system/skeletons/core/base/Float.flan#flan-syntax),
+[`hash`](../../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax),
+[`int`](../../../src/flan-system/skeletons/core/base/Int.flan#flan-syntax),
+[`message`](../../../src/flan-system/skeletons/core/base/Message.flan#flan-syntax),
+[`null`](../../../src/flan-system/skeletons/core/base/Null.flan#flan-syntax),
+[`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax),
+[`quant`](../../../src/flan-system/skeletons/core/base/Quant.flan#flan-syntax),
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax),
+[`string`](../../../src/flan-system/skeletons/core/base/String.flan#flan-syntax),
+[`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan#flan-syntax),
+and
+[`undefined`](../../../src/flan-system/skeletons/core/base/Undefined.flan#flan-syntax).
+
 ## Reserved words
 
 A reserved word names nothing a program names with an identifier: no

@@ -4,19 +4,20 @@ Data model
 The **interchange data model** is the set of values that the `flan` library and
 the `fvi` tool read, write, and compute with. A value of the model is a
 `FabricValue`: a piece of data drawn from a fixed set of types, each of which
-has a page of its own in this chapter. The model follows the data model of the
-Common Fabric [`labs`](https://github.com/commonfabric/labs) project
+has a page of its own, its class's page in the
+[reference](../../../src/flan-system/skeletons/core/base.flan). The model
+follows the data model of the Common Fabric
+[`labs`](https://github.com/commonfabric/labs) project
 ([`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md)),
 and each type's page names the part of that model it corresponds to.
 
 [FVAL1](../formats/fval1/README.md) is the model's native textual
-representation, and this chapter states each type's syntax and output in its
-terms. The other formats, [FVJ1](../formats/fvj1.md),
-[JSON and JSONC](../formats/json.md), and the [`debug`
-form](../formats/debug.md), map values onto syntaxes of their own.
-[Flan](../flan/README.md), the language, extends FVAL1's syntax so that a
-program can compute values, and reaches into values through the
-[methods](#methods) of their classes.
+representation, and each type's page states its syntax and output in its terms.
+The other formats, [FVJ1](../formats/fvj1.md), [JSON and
+JSONC](../formats/json.md), and the [`debug` form](../formats/debug.md), map
+values onto syntaxes of their own. [Flan](../flan/README.md), the language,
+extends FVAL1's syntax so that a program can compute values, and reaches into
+values through the [methods](#methods) of their classes.
 
 Contents:
 
@@ -310,7 +311,7 @@ Taken together, these cover:
 Other sensible basic types may be added over time. See
 [Future types](#future-types) below.
 
-Each type's page has the same five sections, in the same order:
+Each type's page has these sections, in this order, after a list of them:
 
 * **Overview and semantics**: what a value of the type is, and the part of the
   `labs` data model it corresponds to.
@@ -323,10 +324,13 @@ Each type's page has the same five sections, in the same order:
   [output forms](../formats/fval1/README.md#output-forms).
 * **Flan syntax**: what [Flan](../flan/README.md) adds to the type's FVAL1
   syntax.
-* **Methods**: the type's class, the rules which its methods share, and a link
-  to the class's page in the
-  [reference](../../../src/flan-system/skeletons/core/base.flan), which
-  specifies each method.
+* A topic of the type's own, if it has one, such as the display width of a
+  [`string`](../../../src/flan-system/skeletons/core/base/String.flan#display-width).
+* **What the methods share**: the type's class, and the rules which its methods
+  share.
+* The summary of the class's methods, and an entry for each.
+* **References**: what the page draws on, the part of the `labs` data model's
+  specification among them.
 
 ## Common definitions
 

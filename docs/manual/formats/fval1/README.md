@@ -13,10 +13,12 @@ text takes the suffix `.fval`, and identifies its version by the `fval1:`
 prefix rather than by its suffix, so a future `fval2` could share the suffix.
 
 This page specifies the format itself: how a text is laid out, its lexical
-structure, its output forms, and its [grammar](#grammar). Each type's syntax
-and rules, and the text written for a value of each type, are on that type's
-page in the [data model](../../data-model/README.md) chapter, and the grammar
-here collects their productions.
+structure, its output forms, and its [grammar](#grammar). Each type's syntax and
+rules, and the text written for a value of each type, are on that type's page,
+the page of its class in the
+[reference](../../../../src/flan-system/skeletons/core/base.flan), which the
+[data model](../../data-model/README.md) chapter lists, and the grammar here
+collects their productions.
 
 FVAL1 is a syntax for values only. Navigating within a value, computing a
 value, and referring to a variable belong to [Flan](../../flan/README.md),

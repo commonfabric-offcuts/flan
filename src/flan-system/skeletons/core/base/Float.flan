@@ -238,9 +238,8 @@ export final class Float extends Value {
   ---
   Rounds the value up, to a whole number, as JavaScript's `Math.ceil()` does.
 
-  The manual's section on
-  [methods](#what-the-methods-share) has the rule for `nan`, the infinities, and
-  zeros.
+  The section [what the methods share](#what-the-methods-share), above, has the
+  rule for `nan`, the infinities, and zeros.
 
   ```console
   $ flan
@@ -259,9 +258,8 @@ export final class Float extends Value {
   ---
   Rounds the value down, to a whole number, as JavaScript's `Math.floor()` does.
 
-  The manual's section on
-  [methods](#what-the-methods-share) has the rule for `nan`, the infinities, and
-  zeros.
+  The section [what the methods share](#what-the-methods-share), above, has the
+  rule for `nan`, the infinities, and zeros.
 
   ```console
   $ flan
@@ -453,9 +451,8 @@ export final class Float extends Value {
   Rounds the value to the nearest whole number, as JavaScript's `Math.round()`
   does.
 
-  The manual's section on
-  [methods](#what-the-methods-share) has the rule for `nan`, the infinities, and
-  zeros.
+  The section [what the methods share](#what-the-methods-share), above, has the
+  rule for `nan`, the infinities, and zeros.
 
   ```console
   $ flan
@@ -478,9 +475,8 @@ export final class Float extends Value {
   Rounds the value toward zero, to a whole number, as JavaScript's
   `Math.trunc()` does.
 
-  The manual's section on
-  [methods](#what-the-methods-share) has the rule for `nan`, the infinities, and
-  zeros.
+  The section [what the methods share](#what-the-methods-share), above, has the
+  rule for `nan`, the infinities, and zeros.
 
   ```console
   $ flan

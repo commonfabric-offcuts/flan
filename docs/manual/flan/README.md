@@ -28,12 +28,12 @@ its programs and expressions, how it extends FVAL1, how programs are evaluated,
 how they fail, and its grammar. What parsing a program produces is on the [Flan
 AST types](./ast/README.md) page, and what each form is made of, the methods it
 calls included, on the [desugaring](./desugaring.md) page. What it adds to the
-syntax of each type is on that type's page in the [data
-model](../data-model/README.md) chapter, under "Flan syntax". The methods of
-each type's class are in the
-[reference](../../../src/flan-system/skeletons/core/base.flan), and the
-chapter's overview gives the meaning of each method that more than one class has
-and the [universal methods](../data-model/README.md#universal-methods). The
+syntax of each type is on that type's page, under "Flan syntax", with the
+methods of its class: the page of the class in the
+[reference](../../../src/flan-system/skeletons/core/base.flan). The [data
+model](../data-model/README.md) chapter's overview gives the meaning of each
+method that more than one class has and the [universal
+methods](../data-model/README.md#universal-methods). The
 [runtime](../runtime/README.md) chapter describes the objects a program works
 with, and the import sources it gets them from. How `fvi` evaluates a program
 against each value read is described in the [`fvi`
