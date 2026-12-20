@@ -119,18 +119,22 @@ async function main(args) {
       ? []
       : [...record.keys()].map((key) => [key, record.getElseNull(key)]);
   };
-  const classFacts = new BuiltInClasses(library,
+  const classes    = new BuiltInClasses(library,
     membersOf('base').map(([, cls]) => cls),
-    [dataModel, stdBuiltins, stdCore].flatMap((m) => Object.values(m))).facts();
+    [dataModel, stdBuiltins, stdCore].flatMap((m) => Object.values(m)));
+  const classFacts = classes.facts();
   const builtInsOf = (name) => new Map(membersOf(name).map(([key, member]) => {
     const isClass = (member instanceof library.FabricClass);
 
-    return [key, isClass ? classFacts.get(key) : member];
+    return [key, isClass
+      ? classFacts.get(key)
+      : (classes.valueElseNull(member) ?? member)];
   }));
   const modules    = new Map(Object.entries(CORE_FLAN_SOURCES));
   const skeletons  = readSkeletons(projectDir, SKELETON_DIR);
   const coreNames  = [...new Set([
-    ...modules.keys(), ...skeletons.keys(), ...readClassDirs(projectDir)
+    ...membersOf('').map(([name]) => name), ...modules.keys(),
+    ...skeletons.keys(), ...readClassDirs(projectDir)
   ])];
   const sources    = [
     ...coreNames.sort().map((name) => ({
@@ -178,11 +182,8 @@ async function main(args) {
     return 1;
   }
 
-  const sourcesWithNoPage = [...builtInsOf('').keys()]
-    .filter((name) => !coreNames.includes(name))
-    .map((name) => `core:${name}`);
   const files = new ReferenceFiles(projectDir, ReferenceRenderer.DIR,
-    new ReferenceRenderer(namespaces, sourcesWithNoPage).render());
+    new ReferenceRenderer(namespaces).render());
 
   if (!check) {
     files.write();

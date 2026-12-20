@@ -4,6 +4,7 @@
  * @typedef {import('./ReferenceFunction.js').ReferenceFunction}
  *   ReferenceFunction
  */
+/** @typedef {import('./ReferenceKind.js').ReferenceKind} ReferenceKind */
 
 /**
  * A namespace, an import source which a system Flan module gives its
@@ -34,6 +35,12 @@ export class ReferenceNamespace {
   #exports;
 
   /**
+   * @type {ReadonlyArray<ReferenceKind>} The kinds of value among the constants
+   * of a skeleton which have methods beyond those of their classes.
+   */
+  #kinds;
+
+  /**
    * @type {boolean} Whether the module is a skeleton, so that what it exports
    * is built in, and it just declares it.
    */
@@ -57,19 +64,22 @@ export class ReferenceNamespace {
    *
    * @param {{ scheme: string, name: string, sourcePath: string, doc: string,
    *   exports: Array<ReferenceConst|ReferenceFunction>,
-   *   isSkeleton: boolean, skeleton?: ?ReferenceNamespace,
+   *   isSkeleton: boolean, kinds?: ReadonlyArray<ReferenceKind>,
+   *   skeleton?: ?ReferenceNamespace,
    *   classes?: ReadonlyArray<ReferenceClass> }} fields What it is made of
-   *   (see the fields); the classes are a skeleton's, and none by default.
+   *   (see the fields); the kinds and the classes are a skeleton's, and none by
+   *   default.
    */
   constructor({
-    scheme, name, sourcePath, doc, exports, isSkeleton, skeleton = null,
-    classes = []
+    scheme, name, sourcePath, doc, exports, isSkeleton, kinds = [],
+    skeleton = null, classes = []
   }) {
     this.#scheme     = scheme;
     this.#name       = name;
     this.#sourcePath = sourcePath;
     this.#doc        = doc;
     this.#exports    = Object.freeze([...exports]);
+    this.#kinds      = Object.freeze([...kinds]);
     this.#isSkeleton = isSkeleton;
     this.#skeleton   = skeleton;
     this.#classes    = Object.freeze([...classes]);
@@ -100,6 +110,14 @@ export class ReferenceNamespace {
   /** @returns {boolean} Whether the module is a skeleton. */
   get isSkeleton() {
     return this.#isSkeleton;
+  }
+
+  /**
+   * @returns {ReadonlyArray<ReferenceKind>} The kinds of value among the
+   * constants which have methods beyond those of their classes.
+   */
+  get kinds() {
+    return this.#kinds;
   }
 
   /** @returns {string} The name. */

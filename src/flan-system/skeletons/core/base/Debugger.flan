@@ -16,9 +16,10 @@ A program has one, as `debugger`, only where its
 and `fvi` grant it.
 
 Its methods write a value in the [`debug`
-form](../../../../../docs/manual/formats/debug.md), as the `debug` data format
-does, but with the state of each object of a class which a program defines: a
-record of its instance variables, after the object. The [print keyword
+form](../../../../../docs/manual/formats/debug.md), as the [`debug` data
+format](../dataFormats.flan#write-of-debug) does, but with the state of each
+object of a class which a program defines: a record of its instance variables,
+after the object. The [print keyword
 arguments](../../../../../docs/manual/runtime/data-formats.md#the-print-keyword-arguments)
 and [style keyword
 arguments](../../../../../docs/manual/runtime/data-formats.md#the-style-keyword-arguments)

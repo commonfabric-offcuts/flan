@@ -251,9 +251,9 @@ describe('FlanParser', () => {
       expect(module.body.statements).toStrictEqual([]);
     });
 
-    describe('with `builtInClasses`', () => {
-      const parse = (text, builtInClasses) => /** @type {*} */ (
-        FlanParser.parseModule(text, 'm', { builtInClasses }));
+    describe('with `builtIns`', () => {
+      const parse = (text, builtIns) => /** @type {*} */ (
+        FlanParser.parseModule(text, 'm', { builtIns }));
 
       test('lets the module declare the classes named', () => {
         const text = 'export class String extends Value {\n'
@@ -269,6 +269,15 @@ describe('FlanParser', () => {
           .toMatchObject([
             ['core:base', [{ name: 'Value' }, { name: 'Int' }]]
           ]);
+      });
+
+      test('lets the module declare `intrinsics`', () => {
+        const text = 'export const intrinsics = 1';
+
+        expect(() => parse(text, ['String']))
+          .toThrow('Cannot declare `intrinsics` twice.');
+        expect(parse(text, ['intrinsics']).exports)
+          .toStrictEqual(['intrinsics']);
       });
 
       test('leaves a name which the module does not declare unbound', () => {

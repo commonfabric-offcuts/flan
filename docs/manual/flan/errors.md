@@ -45,7 +45,8 @@ with that name and a colon instead: <code><i>path</i>:<i>line</i>:<i>column</i>:
 available to a program as data, apart from the message.
 
 A syntax error which a data format raises as a program runs (its `parse` or
-`read`, see [data formats](../runtime/data-formats.md)) is an
+`readToEnd`, or its reader's `read`, see [data
+formats](../runtime/data-formats.md)) is an
 [`Error`](./try-and-throw.md#errors-as-values-try-and-throw) a `catch` catches.
 Its problem is `core.problem.NotWellFormed@1 { formatName?, message, path?,
 line?, column? }`: `formatName` the format's name (`@fval1`, `@flanCode`,
@@ -915,8 +916,8 @@ Some objects' methods raise several of these, as follows:
   `RewindableInputStream`, `` Argument 1 of `.reader()` must be a
   `RewindableInputStream`; got a value of class `<class>`. ``, or
   [`StreamNotRewindable`](#streamnotrewindable) for a plain `InputStream`;
-  for the keyword argument `split` of `string.reader`
-  ([`FormatReader`](../runtime/data-formats.md#formatreader)),
+  for the keyword argument `split` of
+  [`string.reader`](../../reference/core/dataFormats.md#reader-of-string),
   besides the runtime's `` Method `.reader()` takes no keyword argument
   `<key>`. `` (or `.readToEnd()`) for one it does not take (`format` included,
   since the format is the one whose method is called, and `split` for any format

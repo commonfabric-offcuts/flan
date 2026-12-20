@@ -116,6 +116,9 @@ which stands in for what the implementation has. The docs lint checks it against
 the JavaScript implementation. Its form is in the [Flan coding
 guidelines](../../docs/development/coding-guidelines/flan.md#skeletons).
 
+* `skeletons/core/dataFormats.flan` -- `core:dataFormats`, the data formats, with
+  the methods which each has
+  ([`docs/manual/runtime/data-formats.md`](../../docs/manual/runtime/data-formats.md)).
 * `skeletons/core/errors.flan` -- `core:errors`, the rendering of the parts of
   an error as text
   ([`docs/manual/runtime/errors.md`](../../docs/manual/runtime/errors.md)).
@@ -127,6 +130,9 @@ guidelines](../../docs/development/coding-guidelines/flan.md#skeletons).
 * `skeletons/core/implementation.flan` -- `core:implementation`, the
   implementation's build and its limits
   ([`docs/manual/runtime/implementation.md`](../../docs/manual/runtime/implementation.md)).
+* `skeletons/core/intrinsics.flan` -- `core:intrinsics`, the standard set of
+  intrinsics
+  ([`docs/manual/runtime/intrinsics.md`](../../docs/manual/runtime/intrinsics.md)).
 * `skeletons/core/tty.flan` -- `core:tty`'s built-in members, `defaultPalettes`
   and `modeOf`, beside the module `core/tty.flan`, which has the rest.
 

@@ -32,7 +32,7 @@ where the evaluating context has them, or by opening a file with a
   stream.
 
 The stream knows no format. A program prints a value to it with the `.write()`
-of a [data format](../../../manual/runtime/data-formats.md#write).
+of a [data format](../dataFormats.md).
 
 ## Summary
 

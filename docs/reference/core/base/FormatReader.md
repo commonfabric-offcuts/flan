@@ -20,8 +20,7 @@ section on
 [`FormatReader`](../../../manual/runtime/data-formats.md#formatreader) specifies
 it.
 
-A program makes one with a [data
-format](../../../manual/runtime/data-formats.md#reader)'s `.reader()`, of a
+A program makes one with a [data format](../dataFormats.md)'s `.reader()`, of a
 [`RewindableInputStream`](./RewindableInputStream.md), and calls its one method
 until that produces `void`.
 

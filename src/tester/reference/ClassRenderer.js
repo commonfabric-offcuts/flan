@@ -1,11 +1,12 @@
 import { DocText } from './DocText.js';
 import { LayoutUtil } from './LayoutUtil.js';
 import { MarkdownFiller } from './MarkdownFiller.js';
-import { MethodName } from './MethodName.js';
+import { MethodLayout } from './MethodLayout.js';
 import { PageAnchors } from './PageAnchors.js';
 import { PageLinks } from './PageLinks.js';
 
 /** @typedef {import('./BuiltInClass.js').TypeInherited} TypeInherited */
+/** @typedef {import('./MethodName.js').MethodName} MethodName */
 /** @typedef {import('./ReferenceClass.js').ReferenceClass} ReferenceClass */
 /**
  * @typedef {import('./ReferenceFunction.js').ReferenceFunction}
@@ -250,11 +251,7 @@ export class ClassRenderer {
       '', `## ${heading}`,
       ...entries.flatMap(({ name, item, heading: entryHeading }) => [
         '', `### ${entryHeading}`,
-        ...(name.isGetter
-          ? LayoutUtil.valueEntry(item.doc, LayoutUtil.typed(
-            name.called, item.resultType, item.resultIsOptional), this.#linked)
-          : LayoutUtil.functionEntry(
-            item, this.#linked, LayoutUtil.signatureOf(item, name.called)))
+        ...MethodLayout.entryOf(name, item, this.#linked)
       ])
     ];
   }
@@ -274,9 +271,7 @@ export class ClassRenderer {
     }
 
     for (const { name, item, anchor } of entries) {
-      const brief    = (name.isOperator || name.isGetter)
-        ? name.uses.map((use) => `\`${use}\``).join(', ')
-        : `\`${name.called}${LayoutUtil.briefArgsOf(item)}\``;
+      const brief    = MethodLayout.briefOf(name, item);
       const sentence = new DocText(this.#linked(item.doc)).firstSentence;
 
       lines.push(...MarkdownFiller.fill(
@@ -350,13 +345,7 @@ export class ClassRenderer {
    */
   static #namesOf(cls) {
     return cls.methods
-      .map((item) => {
-        const shape = cls.builtIn.methods.get(item.name) ?? null;
-
-        const argName = item.args[0]?.name ?? null;
-
-        return { name: new MethodName(item.name, shape, argName), item };
-      })
+      .map((item) => ({ name: MethodLayout.nameOf(item), item }))
       .sort((a, b) => ClassRenderer.#compare(a.name, b.name));
   }
 

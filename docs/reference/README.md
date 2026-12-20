@@ -37,23 +37,20 @@ by its name.
     [`Terminal`](./core/base/Terminal.md),
     [`Undefined`](./core/base/Undefined.md), [`Value`](./core/base/Value.md),
     [`Vat`](./core/base/Vat.md), [`Vats`](./core/base/Vats.md)
+* [`core:dataFormats`](./core/dataFormats.md): The data formats, each by its
+  name: the ways a program reads values from text, and writes them as text.
 * [`core:errors`](./core/errors.md): Rendering the parts of an error as text, as
   a host reports an uncaught one.
 * [`core:guards`](./core/guards.md): Constructors of guards, the values which a
   program names after `::` to check an argument, a result, or a variable.
 * [`core:implementation`](./core/implementation.md): What the implementation
   running a program states of itself, as values which the program can read.
+* [`core:intrinsics`](./core/intrinsics.md): The standard set of intrinsics, the
+  same in every vat.
 * [`core:options`](./core/options.md): Parsing of a command's arguments against
   a description of its options.
 * [`core:tty`](./core/tty.md): Choosing the palette for what is written to a
   terminal, as `fvi` does.
-
-These others, which are built in, have no page here.
-[`core:`](../manual/runtime/imports.md#core) in the manual states what each one
-holds, with a link to its documentation.
-
-* `core:dataFormats`
-* `core:intrinsics`
 
 ## `sys:`
 

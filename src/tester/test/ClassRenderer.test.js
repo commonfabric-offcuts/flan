@@ -64,7 +64,7 @@ function pagesOf(classes) {
   const pages = new ReferenceRenderer([new ReferenceNamespace({
     scheme: 'core', name: 'n', sourcePath: 'src/n.flan', doc: 'A namespace.',
     exports: [], isSkeleton: true, classes: [ANY, ...classes]
-  })], []).render();
+  })]).render();
 
   return (path) => pages.get(`docs/reference/${path}`) ?? '';
 }

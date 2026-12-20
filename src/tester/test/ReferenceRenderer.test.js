@@ -54,7 +54,7 @@ function pageOf(fields = {}) {
     ...fields
   });
 
-  return new ReferenceRenderer([namespace], []).render()
+  return new ReferenceRenderer([namespace]).render()
     .get(`docs/reference/${namespace.scheme}/n.md`) ?? '';
 }
 
@@ -186,6 +186,14 @@ $ x
       /^=+\n\n\*\*Internal:\*\* [^]*\n\nSource: [^\n]*\n\nA namespace\./m);
     expect(page).not.toContain('```scala');
     expect(pageOf()).not.toContain('**Internal:**');
+  });
+
+  test('imports a constant whose name is in the prelude by another', () => {
+    const constOf = (name, isInPrelude) => new ReferenceConst(
+      { name, type: 'Int', isOptional: false, doc: 'A.', isInPrelude });
+
+    expect(pageOf({ exports: [constOf('x', true), constOf('y', false)] }))
+      .toContain('```scala\nimport { x: coreX, y } from core:n\n```');
   });
 
   test('imports the namespace where the names do not fit on a line', () => {
@@ -331,7 +339,7 @@ describe('a signature', () => {
 });
 
 describe('the index', () => {
-  test('lists the namespaces by scheme, and the sources with no page', () => {
+  test('lists the namespaces by scheme', () => {
     const namespaceOf = (scheme) => new ReferenceNamespace({
       scheme,
       name:       'n',
@@ -341,11 +349,11 @@ describe('the index', () => {
       isSkeleton: false
     });
     const index = new ReferenceRenderer(
-      [namespaceOf('core'), namespaceOf('sys')],
-      ['core:b', 'core:a']).render().get('docs/reference/README.md');
+      [namespaceOf('core'), namespaceOf('sys')])
+      .render().get('docs/reference/README.md');
 
     expect(index).toMatch(
-      /^## `core:`$[^]*^\* \[`core:n`\][^]*^\* `core:a`\n\* `core:b`$[^]*^## `sys:`$[^]*^\*\*Internal:\*\*[^]*^\* \[`sys:n`\]/m);
+      /^## `core:`$[^]*^\* \[`core:n`\][^]*^## `sys:`$[^]*^\*\*Internal:\*\*[^]*^\* \[`sys:n`\]/m);
     expect(index).toContain(
       '* [`core:n`](./core/n.md): About core, see [it](./core/n.md#f).');
   });

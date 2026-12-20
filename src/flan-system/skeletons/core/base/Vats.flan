@@ -39,9 +39,9 @@ export final class Vats extends Object {
   * args:
     * program: The program, as its AST, a
       [`ProgramAst`](../../../../../docs/manual/flan/ast/ProgramAst.md). That is
-      what the [`.parse()` and
-      `.readToEnd()`](../../../../../docs/manual/runtime/data-formats.md#reading-flan-code)
-      of `dataFormats.flanCode` give. One made from data is checked as text is.
+      what the [`.parse()`](../dataFormats.flan#parse-of-flancode) and
+      [`.readToEnd()`](../dataFormats.flan#readtoend-of-flancode) of
+      `dataFormats.flanCode` give. One made from data is checked as text is.
     * grantNames: The names which the grant will have. With them, a name which
       the program uses free, and which is not among them, is an unbound variable
       now, the first in the order the program uses them. Without them, it is a

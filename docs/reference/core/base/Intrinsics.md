@@ -1002,8 +1002,8 @@ entry2:1:23-24: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
 The vat's [exit breaker](../../../manual/runtime/breaker.md#the-exit-breaker),
 whose `.break()` ends the run of the program. Each vat has its own.
 
-The object which [`core:intrinsics`](../../../manual/runtime/imports.md#core)
-exports is of no vat, and has no `.exit`.
+The object which [`core:intrinsics`](../intrinsics.md) exports is of no vat, and
+has no `.exit`.
 
 **Example:**
 
@@ -1124,8 +1124,8 @@ true
 Makes a new [`Iota`](./Iota.md), which is equal to nothing but itself. It takes
 the next sequence number of the vat, and has no name.
 
-The object which [`core:intrinsics`](../../../manual/runtime/imports.md#core)
-exports is of no vat, and to call this on it is an error.
+The object which [`core:intrinsics`](../intrinsics.md) exports is of no vat, and
+to call this on it is an error.
 
 **Returns** `Iota`: The `iota`.
 

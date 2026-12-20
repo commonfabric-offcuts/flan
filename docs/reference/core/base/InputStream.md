@@ -35,9 +35,8 @@ evaluating context has it, or by opening a file with a
   as well as the program.
 
 The stream knows no format. A program reads values from it with a [data
-format](../../../manual/runtime/data-formats.md). One which is to read in one
-format and then go back wraps the stream in a
-[`RewindableInputStream`](./RewindableInputStream.md).
+format](../dataFormats.md). One which is to read in one format and then go back
+wraps the stream in a [`RewindableInputStream`](./RewindableInputStream.md).
 
 ## Summary
 

@@ -151,6 +151,14 @@ describe('read()', () => {
       ]);
     });
 
+    test('reports a source which has none, beside its classes', () => {
+      expect(problemsOf(null, null, ['C', 'D'], { C: classText('C') }))
+        .toStrictEqual([
+          '`core:n`: The source must have a skeleton, `n.flan`.',
+          '`core:n`: The class `D` must have a skeleton, `n/D.flan`.'
+        ]);
+    });
+
     test('reports the problems of each, and one of no class', () => {
       expect(problemsOf(null, `${DOC}// A skeleton.\n`, ['C', 'D'], {
         C: classText('C', 'class'), D: 'export class', E: classText('E')
@@ -166,7 +174,12 @@ describe('read()', () => {
     [
       'a built-in member where there is no skeleton',
       [`${DOC}${declared('f', '{}')}`, null, ['g', 'h']],
-      ['`core:n`: A skeleton must declare what is built in beside the module: `g`, `h`.']
+      ['`core:n`: The source must have a skeleton, `n.flan`.']
+    ],
+    [
+      'a source which has neither',
+      [null, null, ['g', 'h']],
+      ['`core:n`: The source must have a skeleton, `n.flan`.']
     ],
     [
       'a built-in member which neither declares',

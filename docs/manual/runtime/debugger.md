@@ -38,9 +38,10 @@ page](../../reference/core/base/Debugger.md) specifies: `.inspect()`, which
 gives a value's text as a string; `.inspectTo()`, which writes it to a stream;
 and `.format`, its [data format](#debuggerformat).
 
-Each renders the value as [`debug`'s `write`](./data-formats.md#write) does, with
-the keyword arguments of that `write` which it takes, but showing the state of
-each object of a class a program defines. `debugger` has no `read` or `parse`.
+Each renders the value as [`debug`'s
+`write`](../../reference/core/dataFormats.md#write-of-debug) does, with the
+keyword arguments of that `write` which it takes, but showing the state of each
+object of a class a program defines. `debugger` has no `read` or `parse`.
 
 ## `DebuggerFormat`
 

@@ -45,8 +45,7 @@ The `core:` sources, each a namespace:
 | `core:intrinsics`  | `intrinsics`: the standard set of [intrinsics](./intrinsics.md), of no vat (a program's own `intrinsics`, which the [universal prelude](#the-universal-prelude) binds, are its vat's) |
 
 The [reference](../../reference/README.md), generated from the doc comments of
-the system's Flan, has a page for each source written in Flan, and for some of
-the built-in ones.
+the system's Flan, has a page for each source.
 
 The naked scheme, `core:`, binds those namespaces, each under its name
 (`base`, `dataFormats`, `errors`, `guards`, `implementation`, `options`, `tty`,

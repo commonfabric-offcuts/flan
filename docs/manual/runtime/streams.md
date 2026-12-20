@@ -132,10 +132,11 @@ page](../../reference/core/base/InputStream.md) specifies: reads of bytes,
 `.close()`, and `.isTerminal`. It has no `.columns`.
 
 The stream knows no format: a program reads a value from it with a
-[data format](./data-formats.md)'s `read`, which takes the stream as an
-argument. The reads share one position in the input: each starts where the
-last one stopped, whichever method or format made it, so that a program can
-mix reads of bytes and of values (see [mixing reads](#mixing-reads)).
+[data format](./data-formats.md)'s `readToEnd`, which takes the stream as an
+argument, or a series of them with a reader which the format's `reader` makes.
+The reads share one position in the input: each starts where the last one
+stopped, whichever method or format made it, so that a program can mix reads of
+bytes and of values (see [mixing reads](#mixing-reads)).
 
 ### Mixing reads
 

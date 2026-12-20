@@ -1,7 +1,9 @@
 import { BuiltInClass } from './BuiltInClass.js';
+import { BuiltInValue } from './BuiltInValue.js';
 import { ClassSkeletonChecker } from './ClassSkeletonChecker.js';
 import { ConstChecker } from './ConstChecker.js';
 import { GuardValues } from './GuardValues.js';
+import { KindChecker } from './KindChecker.js';
 import { SkeletonUtil } from './SkeletonUtil.js';
 
 /** @typedef {import('./GuardTypes.js').GuardTypes} GuardTypes */
@@ -14,11 +16,12 @@ import { SkeletonUtil } from './SkeletonUtil.js';
  * these compare it with the members themselves: it exports each of them and
  * nothing else, but for the classes, each of which may have a skeleton of its
  * own; a function's arguments are as many, and as optional, as the built-in
- * function takes; a constant is as its value is (see `ConstChecker`); and a
- * class, in its own skeleton, is as the built-in one is (see
+ * function takes; a constant is as its value is (see `ConstChecker`), with the
+ * methods which its value has beyond those of its class (see `KindChecker`);
+ * and a class, in its own skeleton, is as the built-in one is (see
  * `ClassSkeletonChecker`). They also check its form: each function's body is
  * just the `throw` of a `core.DocSkeleton@1`, as each constant's value is, and
- * the rest of it is just guards.
+ * the rest of it is just guards, and the classes which declare those methods.
  *
  * What the function objects have no record of is not checked: the names of the
  * arguments, their guards, and the result. Runtime-neutral.
@@ -38,9 +41,16 @@ export class SkeletonChecker {
 
   /**
    * @type {ReadonlyMap<string, *>} The built-in members, by name, a class's as
-   * its `BuiltInClass`.
+   * its `BuiltInClass`, and a value's with methods of its own as its
+   * `BuiltInValue`.
    */
   #builtIns;
+
+  /**
+   * @type {ReadonlyMap<string, *>} The `Class` nodes which it does not export,
+   * by name.
+   */
+  #kinds;
 
   /** @type {Array<string>} The problems found so far. */
   #problems = [];
@@ -59,6 +69,11 @@ export class SkeletonChecker {
     this.#text       = text;
     this.#guardTypes = guardTypes;
     this.#builtIns   = builtIns;
+    this.#kinds      = new Map(
+      library.TopLevelBlocks.definitionsOf(program.body)
+        .filter(({ kind, name }) =>
+          (kind === 'class') && !program.exports.includes(name))
+        .map((node) => [node.name, node]));
     Object.freeze(this);
   }
 
@@ -72,15 +87,27 @@ export class SkeletonChecker {
     const { body, exports }  = this.#program;
     const exported           = new Set(exports);
     const blocks             = TopLevelBlocks.chainOf(body);
+    const definitions        = TopLevelBlocks.definitionsOf(body);
 
-    for (const node of TopLevelBlocks.definitionsOf(body)) {
+    for (const node of definitions) {
       if (exported.has(node.name)) {
         this.#checkExport(node);
-      } else if ((node.kind !== 'varDef') || !this.#isGuard(node.name)) {
+      } else if (!(this.#kinds.has(node.name)
+          || ((node.kind === 'varDef') && this.#isGuard(node.name)))) {
         this.#problems.push(`Cannot have \`${node.name}\` in a skeleton: what `
           + 'it does not export must be a guard');
       }
     }
+
+    this.#problems.push(...new KindChecker({
+      text:       this.#text,
+      guardTypes: this.#guardTypes,
+      kinds:      [...this.#kinds.values()],
+      constants:  definitions
+        .filter(({ kind, name }) => (kind === 'varDef') && exported.has(name)
+          && this.#builtIns.has(name))
+        .map((node) => ({ node, builtIn: this.#builtIns.get(node.name) }))
+    }).problems());
 
     // A block of the chain is a statement of the one around it.
     if (blocks.some(({ statements }) =>
@@ -114,14 +141,17 @@ export class SkeletonChecker {
     }
 
     const { body, exports, imports } = this.#program;
-    const guards = this.#library.TopLevelBlocks.definitionsOf(body).filter(
-      (def) => !exports.includes(def.name) && this.#isGuard(def.name));
+    const builtIn = this.#builtIns.get(name);
+    const guards  = this.#library.TopLevelBlocks.definitionsOf(body).filter(
+      (def) => (def.kind === 'varDef') && !exports.includes(def.name)
+        && this.#isGuard(def.name));
 
     this.#problems.push(...new ConstChecker(this.#library, {
       text:        this.#text,
       guardValues: new GuardValues(this.#library, imports, guards),
       node,
-      value:       this.#builtIns.get(name)
+      value:       (builtIn instanceof BuiltInValue) ? builtIn.value : builtIn,
+      isOfKind:    this.#kinds.has(guard?.name)
     }).problems());
   }
 

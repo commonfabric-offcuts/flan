@@ -6,7 +6,7 @@
 
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync,
+  cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync,
   writeFileSync
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -18,17 +18,18 @@ import { fileURLToPath } from 'node:url';
 const TESTER_DIR =
   join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
+/** The skeletons, which the built trees lack. */
+const SKELETONS_DIR = join(
+  TESTER_DIR, '..', '..', 'src', 'flan-system', 'skeletons', 'core');
+
 /** What each function's body is in a skeleton, between its braces. */
 const THROW = 'throw #core.DocSkeleton@1 {}';
 
-/** A skeleton of what is built in of `core:tty`. */
-const TTY_SKELETON = '---\nA d.\n\n* `dark :: Record`: A d.\n'
-  + `* \`light :: Record\`: An l.\n---\n`
-  + `export const defaultPalettes :: Record = ${THROW}\n\n`
-  + `---\nAn m.\n---\nexport fn modeOf(-) :: void { ${THROW} }\n`;
-
 /** The project directory of the running test. */
 let dir = '';
+
+/** The directory of the skeletons in it. */
+let skeletonsDir = '';
 
 /** The directory of the reference in it. */
 let referenceDir = '';
@@ -36,11 +37,12 @@ let referenceDir = '';
 beforeEach(() => {
   dir          = mkdtempSync(join(tmpdir(), 'flan-reference-'));
   referenceDir = join(dir, 'docs', 'reference');
+  skeletonsDir = join(dir, 'src', 'flan-system', 'skeletons', 'core');
   mkdirSync(join(dir, 'out'));
   symlinkSync(join(TESTER_DIR, '..', 'flan-js'), join(dir, 'out', 'flan-js'));
 
-  // `core:tty` has a module, and so must have this.
-  writeSkeleton('tty', TTY_SKELETON, '');
+  // Each source must have its own, so a test changes just the ones it is about.
+  cpSync(SKELETONS_DIR, skeletonsDir, { recursive: true });
 });
 
 afterEach(() => {
@@ -55,8 +57,7 @@ afterEach(() => {
  * @param {string} [doc] The doc comment.
  */
 function writeSkeleton(name, text, doc = '---\nA module.\n---\n\n') {
-  const path =
-    join(dir, 'src', 'flan-system', 'skeletons', 'core', `${name}.flan`);
+  const path = join(skeletonsDir, `${name}.flan`);
 
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, `${doc}${text}`);
@@ -161,13 +162,43 @@ describe('with a skeleton', () => {
       ['defaultPalettes', 'modeOf', 'overlayPalette', 'resolvePalette']);
   });
 
-  test('reports a module whose source needs one, and has none', () => {
-    rmSync(join(dir, 'src'), { recursive: true });
+  test('reports a source which needs one, and has none', () => {
+    rmSync(join(skeletonsDir, 'intrinsics.flan'));
+    rmSync(join(skeletonsDir, 'tty.flan'));
     expect(run()).toMatchObject({
       status: 1,
-      stdout: 'FAIL `core:tty`: A skeleton must declare what is built in beside '
-        + 'the module: `defaultPalettes`, `modeOf`.\n'
+      stdout: 'FAIL `core:intrinsics`: The source must have a skeleton, '
+        + '`intrinsics.flan`.\n'
+        + 'FAIL `core:tty`: The source must have a skeleton, `tty.flan`.\n'
     });
+  });
+
+  test('reports a constant whose methods it does not declare', () => {
+    const path = join(skeletonsDir, 'dataFormats.flan');
+
+    writeFileSync(path, readFileSync(path, 'utf-8')
+      .replace('const json :: ValueFormat', 'const json :: Pickle')
+      .replace('const jsonc :: ValueFormat', 'const jsonc :: StringFormat')
+      .replace('unused :split', 'unused split'));
+
+    const { status, stdout } = run();
+
+    expect(status).toBe(1);
+    expect(stdout.split('\n')).toStrictEqual([
+      'FAIL `core:dataFormats`: The guard of `json` in a skeleton must be a '
+        + 'class which the skeleton declares, under `Pickle`, with the methods '
+        + 'it has beyond that one\'s: `parse`, `reader`, `readToEnd`, and '
+        + '`write`.',
+      'FAIL `core:dataFormats`: The skeleton declares the method `reader` of '
+        + '`StringFormat` with the arguments `(-, ?-)`; the built-in '
+        + 'method takes `(-)` (for `jsonc`).',
+      'FAIL `core:dataFormats`: The skeleton must declare the method `write` '
+        + 'of `StringFormat`, which is built in (for `jsonc`).',
+      'FAIL `core:dataFormats`: The skeleton declares the method `reader` of '
+        + '`StringFormat` with the arguments `(-, ?-)`; the built-in '
+        + 'method takes `(-, split: ?-)` (for `string`).',
+      ''
+    ]);
   });
 
   test('reports a syntax error, by the skeleton\'s file', () => {
@@ -182,6 +213,11 @@ describe('with a skeleton', () => {
 });
 
 describe('with the skeletons of classes', () => {
+  beforeEach(() => {
+    rmSync(join(skeletonsDir, 'base'), { recursive: true });
+    rmSync(join(skeletonsDir, 'base.flan'));
+  });
+
   const nullClass = '---\nA null.\n---\nexport final class Null extends Value {}\n';
 
   test('reports each class which has none', () => {
@@ -216,8 +252,8 @@ describe('with the skeletons of classes', () => {
     const { status, stdout } = run();
 
     expect(status).toBe(1);
-    expect(stdout).toContain('FAIL `core:base`: Cannot have skeletons of '
-      + 'classes without one of the source, `base.flan`.\n');
+    expect(stdout).toContain('FAIL `core:base`: The source must have a '
+      + 'skeleton, `base.flan`.\n');
   });
 });
 

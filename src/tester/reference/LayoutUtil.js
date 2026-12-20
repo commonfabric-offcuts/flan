@@ -236,15 +236,17 @@ export class LayoutUtil {
   /**
    * Renders the entry of a value, a constant or what a getter gives: its
    * signature, its description, the fields its doc lists, if it is a record,
-   * and then the examples.
+   * any other facts of it, and then the examples.
    *
    * @param {string} doc Its doc.
    * @param {?string} signature Its signature, or `null` for none.
    * @param {(text: string) => string} linked Function which rewrites a doc's
    *   links for the page.
+   * @param {Array<string>} [facts] The lines of the other facts, by default
+   *   none.
    * @returns {Array<string>} The lines after the entry's heading.
    */
-  static valueEntry(doc, signature, linked) {
+  static valueEntry(doc, signature, linked, facts = []) {
     const parts = new DocText(linked(doc)).parts;
     const { description, list } = new RecordFields(parts.description);
 
@@ -254,6 +256,7 @@ export class LayoutUtil {
       ...((list === '')
         ? []
         : ['', '**Fields:**', '', ...MarkdownFiller.fill(list)]),
+      ...facts,
       ...LayoutUtil.examplesOf(parts.examples)
     ];
   }
