@@ -786,7 +786,9 @@ three longest jobs a pull request waits for (Lint, Unit tests (JS), and
 Conformance (standalone binary), in the everyday set), and the conformance
 update through the JS build in every set (51 minutes on a standard runner),
 run on the runner that the repository variable `FLAN_CI_PR_HEAVY_RUNNER`
-names, when it is set: a larger runner, which the organization provides.
+names, when it is set: a larger runner, which the organization provides. It
+is billed by the minute, so every job for a pull request from a fork runs on a
+standard runner.
 
 Node is of the release line that the standalone binary holds (see "The
 Node of the standalone build" below), the Rust toolchain is `rustup`'s
@@ -830,9 +832,11 @@ writing of the data formats, which matter most (see "Benchmarking" below),
 `fval1-indented`, `fval1-read`, and `fvi-incremental`, which leave out the
 memory cases of one long token. A change to how Flan is read or evaluated is
 benched with `only=lang-`. Giving a pull request the label `bench`
-starts it for that pull request too. The comparison table goes to the run's
-summary, and, for a pull request, to a comment on it, which a separate job
-posts, so that the job running the change's code has no write permission.
+starts it for that pull request too, on a standard runner if the pull request
+is from a fork; a run started by hand does not make that distinction. The
+comparison table goes to the run's summary, and, for a pull request, to a
+comment on it, which a separate job posts, so that the job running the
+change's code has no write permission.
 
 Apart from that workflow, the daily run of the full set runs every
 in-process bench case for a moment, `scripts/dev-bench --time=1`, as

@@ -78,8 +78,17 @@ jobs:
       github.event_name != 'pull_request'
       || github.event.label.name == 'bench'
     # The larger runner, which a pull request's heavy checks run on, where
-    # the repository variable names one.
-    runs-on: ${{ vars.FLAN_CI_PR_HEAVY_RUNNER || 'ubuntu-latest' }}
+    # the repository variable names one. It is billed by the minute, so a
+    # pull request from a fork that is given the label has a standard runner
+    # (one whose fork has been deleted has a `head.repo` of `null`, and counts
+    # as from a fork). A run started by hand has the larger runner wherever
+    # its pull request is from: its event holds only the number, and someone
+    # with write access to this repository asked for it.
+    runs-on: >-
+      ${{ (github.event_name != 'pull_request'
+          || github.event.pull_request.head.repo.full_name == github.repository)
+        && vars.FLAN_CI_PR_HEAVY_RUNNER
+        || 'ubuntu-latest' }}
     timeout-minutes: 120
     permissions:
       contents: read

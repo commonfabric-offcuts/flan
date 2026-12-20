@@ -68,10 +68,24 @@ permissions:
 # a pull request waits for, run on the runner that the repository variable
 # `FLAN_CI_PR_HEAVY_RUNNER` names, if it is set: a larger runner, for a
 # quicker result. So does `conformance-update`, in every set.
+#
+# The larger runner is billed by the minute, so a pull request from a fork
+# has the standard runners alone. The `github` context here is that of the
+# workflow which calls this one, so it holds the pull request. One whose fork
+# has been deleted has a `head.repo` of `null`, which is not equal to this
+# repository's name, and so counts as from a fork.
 env:
   RUNNER: &runner ubuntu-latest
   HEAVY_RUNNER: &heavy-runner >-
-    ${{ inputs.set == 'everyday' && vars.FLAN_CI_PR_HEAVY_RUNNER
+    ${{ inputs.set == 'everyday'
+      && (github.event_name != 'pull_request'
+        || github.event.pull_request.head.repo.full_name == github.repository)
+      && vars.FLAN_CI_PR_HEAVY_RUNNER
+      || 'ubuntu-latest' }}
+  UPDATE_RUNNER: &update-runner >-
+    ${{ (github.event_name != 'pull_request'
+        || github.event.pull_request.head.repo.full_name == github.repository)
+      && vars.FLAN_CI_PR_HEAVY_RUNNER
       || 'ubuntu-latest' }}
 
 defaults:
@@ -227,7 +241,7 @@ jobs:
     # The larger runner, where the repository variable names one, in every
     # set: the whole suite through the JS build took 51 minutes on a
     # standard runner (2026-12-13).
-    runs-on: ${{ vars.FLAN_CI_PR_HEAVY_RUNNER || 'ubuntu-latest' }}
+    runs-on: *update-runner
     timeout-minutes: 90
     steps:
       - name: Check out
