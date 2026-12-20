@@ -82,18 +82,17 @@ export class ReferenceRenderer {
   }
 
   /**
-   * Renders the list of a namespace's classes, as its page has it, with the
-   * names of the ones which have no page.
+   * Renders the list of a namespace's classes, as its page has it.
    *
    * @param {ReferenceNamespace} namespace The namespace.
    * @returns {Array<string>} The lines, none if it has no classes.
    */
   #classList(namespace) {
-    const { classes, undeclaredClassNames } = namespace;
+    const { classes } = namespace;
     const path  = ReferenceRenderer.#pathOf(namespace);
     const lines = [];
 
-    if ((classes.length + undeclaredClassNames.length) === 0) {
+    if (classes.length === 0) {
       return [];
     }
 
@@ -107,17 +106,7 @@ export class ReferenceRenderer {
         `* [\`${name}\`](${PageLinks.relative(path, page)}): ${sentence}`));
     }
 
-    if (undeclaredClassNames.length !== 0) {
-      lines.push('', ...MarkdownFiller.fill('These others have no page here. '
-        + `The manual's ${ReferenceRenderer.#classTreeLink(path)} has a link `
-        + 'to what it states about each one.'), '');
-
-      for (const name of undeclaredClassNames) {
-        lines.push(`* ${LayoutUtil.codeSpan(name)}`);
-      }
-    }
-
-    return ['', '## Classes', '', ...lines.slice(lines[0] === '' ? 1 : 0)];
+    return ['', '## Classes', '', ...lines];
   }
 
   /**
@@ -129,10 +118,10 @@ export class ReferenceRenderer {
   #classPages(namespace) {
     const sourcePage = ReferenceRenderer.#pathOf(namespace);
     const context    = {
-      source:     namespace.source,
+      source:  namespace.source,
       sourcePage,
-      documented: new Map(namespace.classes.map((cls) => [cls.name, cls])),
-      links:      this.#links
+      classes: new Map(namespace.classes.map((cls) => [cls.name, cls])),
+      links:   this.#links
     };
 
     return namespace.classes.map((cls) => [
@@ -203,7 +192,7 @@ export class ReferenceRenderer {
     const from = ReferenceRenderer.#INDEX_PATH;
     const page = ReferenceRenderer.#pathOf(namespace);
     const doc  = this.#links.rewrite(namespace.doc, namespace.sourcePath, from);
-    const { classes, undeclaredClassNames } = namespace;
+    const { classes } = namespace;
     const lines = MarkdownFiller.fill(
       `* [\`${namespace.source}\`](${PageLinks.relative(from, page)}): `
         + `${new DocText(doc).firstSentence}`);
@@ -216,12 +205,6 @@ export class ReferenceRenderer {
       });
 
       lines.push(...MarkdownFiller.fill(`  * Classes: ${links.join(', ')}`));
-    }
-
-    if (undeclaredClassNames.length !== 0) {
-      lines.push(...MarkdownFiller.fill('  * Classes with no page here, which '
-        + `the manual's ${ReferenceRenderer.#classTreeLink(from)} has links `
-        + `for: ${LayoutUtil.listOf(undeclaredClassNames)}`));
     }
 
     return lines;
@@ -363,19 +346,6 @@ export class ReferenceRenderer {
       (type === null) ? null : LayoutUtil.typed(name, type, isOptional);
 
     return LayoutUtil.valueEntry(doc, signature, linked);
-  }
-
-  /**
-   * Makes a link to the manual's class tree, which lists every built-in class
-   * with a link to what the manual states about it.
-   *
-   * @param {string} path The path of the page it is for.
-   * @returns {string} The link.
-   */
-  static #classTreeLink(path) {
-    const manual = PageLinks.relative(path, 'docs/manual/runtime/class.md');
-
-    return `[class tree](${manual}#the-class-tree)`;
   }
 
   /**

@@ -12,9 +12,9 @@ govern documentation as much as code.
 
 * The [manual](../manual/README.md) is the authority on the syntaxes, their
   semantics, the error texts, and `fvi`'s command line, and on everything else a
-  program can rely on but for what the reference is the authority on. A question the manual
-  leaves open, once settled, is written into the manual page it concerns, with
-  conformance cases to match, not into a README.
+  program can rely on but for what the reference is the authority on. A question
+  the manual leaves open, once settled, is written into the manual page it
+  concerns, with conformance cases to match, not into a README.
 * Each [future direction](../manual/future-directions/README.md) has a page of
   its own in the manual. The README there lists them, each link being the page's
   title, and says nothing of what is in any one of them.
@@ -22,11 +22,10 @@ govern documentation as much as code.
   the system Flan modules, and of the
   [skeletons](./coding-guidelines/flan.md#skeletons) which declare what is built
   in, and is never edited by hand (see "Linting" in
-  [building](./building.md#linting)). For a built-in class which has a page
-  there, it is the authority on what each of the class's methods does, its
-  constructor included. The manual is the authority on the rest of what the
-  reference covers. [What goes where](#what-goes-where) has the rule for each
-  kind of statement.
+  [building](./building.md#linting)). It is the authority on what each method of
+  a built-in class does, the constructor included. The manual is the authority on
+  the rest of what the reference covers. [What goes where](#what-goes-where) has
+  the rule for each kind of statement.
 * Each <code>src/<i>tree</i>/README.md</code> is the authority on what that tree
   delivers: the library, the CLI, and the environments they run in.
 * The top-level `README.md` is an overview, with pointers and a few examples.
@@ -41,9 +40,8 @@ govern documentation as much as code.
 
 ### What goes where
 
-A type or a class has a page in the manual, or a section of one, and its class
-may have a page in the reference. Where it has both, each statement is in one of
-them:
+A type or a built-in class has a page in the manual, or a section of one, and its
+class has a page in the reference. Each statement is in one of them:
 
 * **The reference's entry for a method** has all that is about that method
   alone: which form calls it, its arguments and their limits, its result, when it
@@ -70,9 +68,9 @@ them:
 * **A link** about a method is to its entry in the reference. One about the type,
   or a rule, is to the manual.
 
-A class with no page in the reference has its methods' entries in the manual, in
-the "Methods" section of its type's page, in the [same shape](#form). So has an
-object whose methods differ from its class's.
+The methods of what is not an instance of a built-in class, such as a data
+format, have their entries in the manual, in the [same shape](#form). So does a
+method which an object has in place of its class's, as `exit` does.
 
 ## Live documentation
 
@@ -262,15 +260,15 @@ of its own.
     tag's name, "an `If`", "the `Block`'s `result`", and uses the type's
     name where it is about the type, "checked against `ProgramAst`".
 * A method reference (a class's page in the generated
-  [reference](../reference/README.md), or a "Methods" section of the manual: see
-  [what goes where](#what-goes-where)) gives each method an entry of its own, in
-  one shape: a heading one level below its section's; then the method's
-  signature, in a fenced block, in the type notation above; then its
-  description, minimal but sufficient. In the manual, that is a short paragraph.
-  In the reference, its arguments, its result, and an example follow it, each
-  apart. A signature
-  which does not fit on one line has one argument per line, as a list in Flan
-  does, with the `)` and the result on a line of their own. In detail:
+  [reference](../reference/README.md), or a section of the manual for methods
+  which no built-in class has: see [what goes where](#what-goes-where)) gives
+  each method an entry of its own, in one shape: a heading one level below its
+  section's; then the method's signature, in a fenced block, in the type
+  notation above; then its description, minimal but sufficient. In the manual,
+  that is a short paragraph. In the reference, its arguments, its result, and an
+  example follow it, each apart. A signature which does not fit on one line has
+  one argument per line, as a list in Flan does, with the `)` and the result on a
+  line of their own. In detail:
   * **Headings.** The heading is the method's name as called, with `()` for a
     method and without for a getter (`.filter()`, `.length`); a method whose
     name is not an identifier (an operator's or a bracket form's) is headed by
@@ -294,19 +292,16 @@ of its own.
     method (`."op /"(other :: Int) :: Int`).
   * **One method per entry,** in the order the page has them, with no
     other per-entry variation.
-  * **Several classes on a page** each have a section, with their entries
-    under it, as does an object whose methods differ from its class's. Where
-    two of them have a method of one name, each one's heading adds whose it
-    is: `.close()` of `InputStream`, `.break()` of `exit`. So an entry's
-    anchor (`#close-of-inputstream`) never depends on the entries before it,
-    as the numbered anchor of a repeated heading does. The headings "Methods"
-    and "Examples" do repeat, so a link to all of a class's methods is to the
-    class's section.
+  * **Whose a method is.** In the manual, where a method is an object's own, in
+    place of its class's, the heading of its entry adds whose it is: `.break()`
+    of `exit`. So does each of two on a page which have one name, so that an
+    entry's anchor (`#break-of-exit`) never depends on the entries before it, as
+    the numbered anchor of a repeated heading does.
   * **What is not an entry.** What applies to several of a type's methods (which
     other methods it has, shared rules, the order a method visits in) is stated
-    once, in the opening paragraphs of the manual's "Methods" section. Where
-    that section has the entries, its examples follow them, under an "Examples"
-    heading.
+    once, in the opening paragraphs of the manual's "Methods" section. Where a
+    section of the manual has entries, its examples follow them, under an
+    "Examples" heading.
   * **Functions and constants** which a namespace exports, in the generated
     [reference](../reference/README.md), have entries of the same shape, under
     "Constants" and "Functions", each in alphabetical order, with case ignored.
@@ -331,8 +326,8 @@ of its own.
     import a program writes, or the statement that it needs none; then a list of
     its superclass, its subclasses, and its constructor; then its description.
     A summary follows, of each method, with the names of the inherited ones by
-    the class which defines them, each a link where that class has a page. Then
-    come its constructor, its "Operators" (the methods headed in words, in the
+    the class which defines them, each a link to its entry. Then come its
+    constructor, its "Operators" (the methods headed in words, in the
     alphabetical order of the words), and its "Methods" (the rest, getters among
     them, in alphabetical order). A method's entry has the shape of a function's,
     and a getter's that of a constant's, since its description is of its value.

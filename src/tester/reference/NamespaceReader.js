@@ -31,8 +31,7 @@ import { ReferenceProblems } from './ReferenceProblems.js';
  * declares what is built in, the module defines the rest, and the namespace's
  * doc is the module's. So each member of the source is in just one of them,
  * which we check here, but for what `SkeletonChecker` does. A built-in class is
- * in neither: it has a skeleton of its own, or is noted as having none.
- * Runtime-neutral.
+ * in neither: it must have a skeleton of its own. Runtime-neutral.
  */
 export class NamespaceReader {
   /** @type {ReaderLibrary} The library. */
@@ -69,13 +68,9 @@ export class NamespaceReader {
     } = this.#facts;
     const classes    = this.#readClasses(classSkeletons);
     const ofSkeleton = this.#readFile(skeleton, {
-      skeletonOf:           builtIns,
-      isBesideModule:       module !== null,
-      classes,
-      undeclaredClassNames: [...builtIns]
-        .filter(([key, member]) =>
-          (member instanceof BuiltInClass) && !classSkeletons.has(key))
-        .map(([key]) => key)
+      skeletonOf:     builtIns,
+      isBesideModule: module !== null,
+      classes
     });
     const ofModule   = this.#readFile(module, { skeleton: ofSkeleton });
 
@@ -128,7 +123,8 @@ export class NamespaceReader {
   }
 
   /**
-   * Reads the skeletons of the classes, noting any problems.
+   * Reads the skeletons of the classes, noting any problems, a class with none
+   * among them.
    *
    * @param {ReadonlyMap<string, TypeSourceFile>} files The files, by the
    *   classes' names.
@@ -142,6 +138,13 @@ export class NamespaceReader {
     if ((files.size !== 0) && (skeleton === null)) {
       this.#problems.push(`${source}: Cannot have skeletons of classes without `
         + `one of the source, \`${name}.flan\`.`);
+    }
+
+    for (const [key, member] of builtIns) {
+      if ((member instanceof BuiltInClass) && !files.has(key)) {
+        this.#problems.push(`${source}: The class \`${key}\` must have a `
+          + `skeleton, \`${name}/${key}.flan\`.`);
+      }
     }
 
     for (const [className, file] of files) {

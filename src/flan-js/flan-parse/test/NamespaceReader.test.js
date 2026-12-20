@@ -128,21 +128,27 @@ describe('read()', () => {
     const classText = (name, header = 'final class') =>
       `---\nA ${name}.\n---\nexport ${header} ${name} extends Value {}\n`;
 
-    test('reads each class, and notes the ones which have none', () => {
+    test('reads each class', () => {
       const namespace = read(null, `${DOC}${declared('f')}`,
-        ['f', 'D', 'C', 'B'], { C: classText('C') });
+        ['f', 'D', 'C'], { C: classText('C'), D: classText('D') });
 
       expect(namespace.classes.map((cls) => [cls.name, cls.sourcePath]))
-        .toStrictEqual([['C', 'n/C.flan']]);
-      expect(namespace.undeclaredClassNames).toStrictEqual(['B', 'D']);
+        .toStrictEqual([['C', 'n/C.flan'], ['D', 'n/D.flan']]);
     });
 
     test('reads them where there is a module too', () => {
       const namespace = read(`${DOC}${declared('f', '{}')}`, declared('g'),
-        ['g', 'C', 'D'], { C: classText('C') });
+        ['g', 'C'], { C: classText('C') });
 
       expect(namespace.classes.map((cls) => cls.name)).toStrictEqual(['C']);
-      expect(namespace.undeclaredClassNames).toStrictEqual(['D']);
+    });
+
+    test('reports each class which has none', () => {
+      expect(problemsOf(null, `${DOC}${declared('f')}`,
+        ['f', 'D', 'C', 'B'], { C: classText('C') })).toStrictEqual([
+        '`core:n`: The class `D` must have a skeleton, `n/D.flan`.',
+        '`core:n`: The class `B` must have a skeleton, `n/B.flan`.'
+      ]);
     });
 
     test('reports the problems of each, and one of no class', () => {

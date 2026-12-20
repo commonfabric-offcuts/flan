@@ -11,12 +11,11 @@
  * (so build first, with `scripts/dev-build --js`). No build holds the
  * skeletons, so they are read from `src/flan-system/skeletons/core/`: one for a
  * source, and one for each of its built-in classes, in a directory of the
- * source's name beside it, each of which has a page of its own. A class may
- * have no skeleton, which the pages state. The built-in members of a source,
- * which its skeletons are checked against, and the names of the sources, are
- * from the library's own records. We read each source's files into a
- * `ReferenceNamespace` (see `NamespaceReader`), and then render them all (see
- * `ReferenceRenderer`).
+ * source's name beside it, each of which has a page of its own. The built-in
+ * members of a source, which its skeletons are checked against, and the names
+ * of the sources, are from the library's own records. We read each source's
+ * files into a `ReferenceNamespace` (see `NamespaceReader`), and then render
+ * them all (see `ReferenceRenderer`).
  *
  * Without `--check`, we write each file which differs, and remove each file of
  * the directory which is not one of them. With `--check`, we write nothing,
