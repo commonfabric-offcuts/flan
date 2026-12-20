@@ -146,6 +146,26 @@ export class ProjectReader {
   }
 
   /**
+   * Reads the project, as {@link ProjectReader.read} does, for a check of what
+   * is in the docs, which has nothing to check if they cannot be read.
+   *
+   * @param {string} projectDir The project directory.
+   * @returns {Promise<?Array<ReferenceNamespace>>} The namespaces, or `null` if
+   *   there are problems, which are `check-reference.js`'s to report.
+   */
+  static async readElseNull(projectDir) {
+    try {
+      return await ProjectReader.read(projectDir);
+    } catch (e) {
+      if (e instanceof ReferenceProblems) {
+        return null;
+      }
+
+      throw e;
+    }
+  }
+
+  /**
    * Finds the sources which have a directory of their classes' skeletons.
    *
    * @param {string} projectDir The project directory.

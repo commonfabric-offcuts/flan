@@ -1,15 +1,16 @@
 /**
- * Runs the command examples in the project's Markdown files against an
- * `fvi`, and reports where a page shows something other than what the
- * commands do. Usage:
+ * Runs the command examples in the project's Markdown files, and in the doc
+ * comments which the reference is made from, against an `fvi`, and reports
+ * where one shows something other than what the commands do. Usage:
  *
  *     node check-examples.js [--jobs=<n>] [--only=<text>] [--flan=<path>] \
  *         <project-dir> <command> [<arg>...]
  *
  * The examples are as `CommandExampleBlock` reads them, from every Markdown
- * file in the project (see `DocFiles`); `docs/development/building.md`
- * ("Command examples") states how a page writes one, and how it marks a
- * block to skip.
+ * file in the project (see `DocFiles`), and from every doc of the system Flan
+ * modules and the skeletons (see `ProjectReader`, which needs the built JS
+ * tree); `docs/development/building.md` ("Command examples") states how a page
+ * writes one, and how it marks a block to skip.
  * `<command>` plus `<arg>`s is how to run `fvi`, as for the conformance
  * runner, whose harness (`ShellHarness`) this uses: `fvi` and `quote` (and
  * `flan`, which `--flan` names, a `.js` file running under Node) first on
@@ -47,6 +48,8 @@ import { argv, exit, hrtime } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import { ShellHarness } from '../conformance/ShellHarness.js';
+import { DocCommentFile } from '../reference/DocCommentFile.js';
+import { ProjectReader } from '../reference/ProjectReader.js';
 import { CommandExampleBlock } from './CommandExampleBlock.js';
 import { DocFiles } from './DocFiles.js';
 
@@ -227,8 +230,12 @@ async function main() {
     return 2;
   }
 
-  const docs = (await DocFiles.load(projectDir))
-    .filter((doc) => (only === null) || doc.path.includes(only));
+  const namespaces = await ProjectReader.readElseNull(projectDir);
+
+  const docs = [
+    ...await DocFiles.load(projectDir),
+    ...DocCommentFile.allDocs(namespaces ?? [])
+  ].filter((doc) => (only === null) || doc.path.includes(only));
 
   const files = (await DocFiles.examplePaths(projectDir))
     .filter((path) => (only === null) || path.includes(only));
@@ -243,6 +250,10 @@ async function main() {
       malformed++;
       console.log(`FAIL ${(e instanceof Error) ? e.message : String(e)}`);
     }
+  }
+
+  if (namespaces === null) {
+    console.log('FAIL The examples in the doc comments of system Flan were not run: see the problems which `check-reference.js` reports.');
   }
 
   const toRun       = blocks.filter((b) => b.skipReason === null);
@@ -281,7 +292,10 @@ async function main() {
   console.log(`Examples: ${ran + count(skipped)} in ${blocks.length} block(s); ran ${ran}: ${ran - failed} passed, ${failed} failed; skipped ${count(skipped)} in ${skipped.length} marked block(s).${malformed ? ` ${malformed} malformed page(s).` : ''} (${seconds.toFixed(1)}s)`);
   console.log(`Example files: ${files.length}; ${files.length - filesFailed} taken, ${filesFailed} failed.`);
 
-  return ((failed === 0) && (filesFailed === 0) && (malformed === 0)) ? 0 : 1;
+  return ((failed === 0) && (filesFailed === 0) && (malformed === 0)
+      && (namespaces !== null))
+    ? 0
+    : 1;
 }
 
 exit(await main());

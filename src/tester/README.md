@@ -140,6 +140,9 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `scripts/dev-lint` runs, it reports whether the committed file is current.
 * The documentation checks in `lint/`, which `scripts/dev-lint --docs` runs
   (`docs/development/building.md`, "Linting", states what each checks):
+  * `check-reference.js`: the reference can be made from the doc comments of the
+    system Flan modules and skeletons, and each skeleton declares what is built
+    in (see `reference/` below, whose reading makes the checks).
   * `check-docs.js`: the manual restates code exactly where it quotes it:
     the two default palette texts in `DefaultPalette.js` must appear verbatim
     in `docs/manual/fvi/fvi-tty.md`, and the reserved words of
@@ -147,12 +150,12 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     table.
   * `check-changelog.js`: `CHANGELOG.md` has a section for released
     versions only, none for unreleased changes.
-  * `check-links.js`: every relative link in the Markdown files resolves,
-    anchors included.
-  * `check-examples.js`: runs the command examples in the Markdown files
-    against an `fvi` and a `flan`, through `ShellHarness`, and compares what
-    they show; and checks that the `fvi` takes each example file under `docs/`
-    (a `.fval` value, a `.flan` program).
+  * `check-links.js`: every relative link in the Markdown files, and in those
+    doc comments, resolves, anchors included.
+  * `check-examples.js`: runs the command examples in the Markdown files, and in
+    those doc comments, against an `fvi` and a `flan`, through `ShellHarness`,
+    and compares what they show; and checks that the `fvi` takes each example
+    file under `docs/` (a `.fval` value, a `.flan` program).
   * `run-session.py`: runs one interactive session for `check-examples.js`, in
     a pseudo-terminal, and writes its transcript. It is in Python for the
     reason given under "Python" in `docs/development/building.md`.
@@ -191,8 +194,9 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     `ReferenceConst.js`, and the source's classes, each a `ReferenceClass.js`.
     It has nothing of the layout. Over it are `NameOrder.js` (the order of
     names), `SignatureText.js` (the text of a signature), `MethodName.js` (how a
-    method's name is written), and `PageOutline.js` (the sections and the
-    entries of a page, with their anchors).
+    method's name is written), `PageOutline.js` (the sections and the entries of
+    a page, with their anchors), and `DocCommentFile.js` (the docs, each as
+    Markdown at its place in its `.flan` file).
   * Rendering: `ReferenceRenderer.js` has the layout of the namespaces' pages
     and the index, `ClassRenderer.js` that of a class's page, and
     `LayoutUtil.js` what they share. They are over `PageAnchors.js` (a page's
