@@ -1391,26 +1391,18 @@ not among the known differences); see `conformance/README.md`.
 
 <pre>
 scripts/dev-render-png --out=<i>png</i> [<i>option</i>...] [<i>file</i>]
-scripts/dev-render-docs
 </pre>
 
 `scripts/dev-render-png` renders ANSI-colored text, such as colored `fvi`
 output piped in or given as a file, as a PNG:
 `src/tester/docs/render-ansi-png.js` turns the SGR subset `fvi` emits at every
-depth into HTML and has headless Chromium take a screenshot of it (the script
-checks that the tester's dependencies and Playwright's Chromium are
-installed). Options set the page background and
-the color of unstyled text (`--background`, `--foreground`, as `#rrggbb`),
-the font size (`--font-size`, pixels), and the device scale factor
-(`--scale`). `scripts/dev-render-docs` makes the manual's images of the style
-demo (`docs/manual/runtime/style-demo-*.png`) with it, running the built `fvi`
-on `docs/manual/runtime/style-demo.fval` once per default color mode with a
-`default` background added. It also evaluates the Flan program
-`docs/manual/runtime/style-demo-debug.flan`, whose value holds forms that FVAL1
-cannot write, and renders it in `debug` form
-(`docs/manual/runtime/style-demo-debug-*.png`). The images are committed; re-run
-that after a change to a default palette, to the span kinds, or to a demo, and
-commit the result.
+depth into HTML, as the site does (`src/tester/site/AnsiText.js`), and has
+headless Chromium take a screenshot of it (the script checks that the tester's
+dependencies and Playwright's Chromium are installed). Options set the page
+background and the color of unstyled text (`--background`, `--foreground`, as
+`#rrggbb`), the font size (`--font-size`, pixels), and the device scale factor
+(`--scale`). Nothing in the build uses it: it is for making an image of colored
+output by hand.
 
 ### Rendering the package diagram
 
@@ -1455,9 +1447,16 @@ command to run. It takes a few seconds, and the same input makes the same files.
   built code too, `ProblemCatalog` and `ProblemDocs` (in
   `src/flan-js/error/export/`), by `ErrorCatalog.js`, and are put on their page
   in place of the paragraph which links to them on the site, by its URL; the
-  repository has no copy of them either. The navigation lists a directory's
-  pages in the order in which its `index.html` does. A directory with no
-  `index.html` needs a label, in `SiteNav.js`.
+  repository has no copy of them either. A paragraph which is nothing but a link
+  to a value (`.fval`) or a program (`.flan`) beside a page of the manual is a
+  style demo, as on the page of [terminal
+  palettes](../manual/runtime/tty.md#the-demo-renderings): the site shows it in
+  each default palette, as colored text, which the built `fvi` writes (a value
+  as FVAL1, with its prefix, and a program's value in `debug` form) at the depth
+  `rgb` and the width 80, with the palette's `default` given a background which
+  suits it (see `StyleDemo.js`). The navigation lists a directory's pages in the
+  order in which its `index.html` does. A directory with no `index.html` needs a
+  label, in `SiteNav.js`.
 * **Links.** A link from one page to another is relative, so that the site can
   be served from any path, and a link to any other file is to that file on
   GitHub, on `main`. A link to the `.flan` file of a module or a skeleton, in

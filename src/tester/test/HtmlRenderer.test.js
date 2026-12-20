@@ -56,6 +56,18 @@ describe('render()', () => {
   });
 });
 
+test('renders text as a terminal shows it, in its own colors', () => {
+  const node = new DocNode('styledText', {
+    text: '\x1b[1ma\x1b[0m <b>', background: '#1e1e1e', foreground: '#e5e5e5',
+    caption: 'A <dark> one.'
+  });
+
+  expect(RENDERER.render([node])).toBe('<figure class="styled-text">\n'
+    + '<pre style="background-color: #1e1e1e; color: #e5e5e5">'
+    + '<span style="font-weight: bold">a</span> &lt;b&gt;</pre>\n'
+    + '<figcaption>A &lt;dark&gt; one.</figcaption>\n</figure>\n');
+});
+
 describe('labelOf()', () => {
   test('has just the text of a link', () => {
     expect(HtmlRenderer.labelOf([new DocNode('link', { url: 'x' },

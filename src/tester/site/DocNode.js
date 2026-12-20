@@ -1,7 +1,8 @@
 /**
  * @typedef {'heading' | 'paragraph' | 'list' | 'item' | 'table' | 'row'
- *   | 'cell' | 'codeBlock' | 'synopsis' | 'text' | 'code' | 'variable'
- *   | 'emphasis' | 'strong' | 'link' | 'image'} TypeNodeType A type of node.
+ *   | 'cell' | 'codeBlock' | 'synopsis' | 'styledText' | 'text' | 'code'
+ *   | 'variable' | 'emphasis' | 'strong' | 'link' | 'image'} TypeNodeType A
+ *   type of node.
  */
 
 /**
@@ -24,6 +25,10 @@
  *   `CodePart`s (see `CodePart.js` for both).
  * * `synopsis`: The form of a construct, its line breaks and spaces as they
  *   are. It holds inline nodes.
+ * * `styledText`: Text as a terminal shows it: `text`, with the SGR sequences
+ *   which color it (see `AnsiText`); `background` and `foreground`, the
+ *   terminal's own colors, as CSS colors; and `caption`, a line of text which
+ *   says what it is.
  *
  * And the inline nodes:
  *

@@ -1,3 +1,4 @@
+import { AnsiText } from './AnsiText.js';
 import { HighlightedCode } from './HighlightedCode.js';
 import { HtmlUtil } from './HtmlUtil.js';
 
@@ -60,19 +61,20 @@ export class HtmlRenderer {
    */
   #render(node) {
     switch (node.type) {
-      case 'code':      return this.#element('code', node);
-      case 'codeBlock': return this.#codeBlock(node);
-      case 'emphasis':  return this.#element('em', node);
-      case 'heading':   return this.#heading(node);
-      case 'image':     return this.#image(node);
-      case 'link':      return this.#link(node);
-      case 'list':      return this.#list(node);
-      case 'paragraph': return `${this.#element('p', node)}\n`;
-      case 'strong':    return this.#element('strong', node);
-      case 'synopsis':  return `${this.#element('pre', node)}\n`;
-      case 'table':     return this.#table(node);
-      case 'text':      return HtmlUtil.escape(node.get('text'));
-      case 'variable':  return this.#element('var', node);
+      case 'code':       return this.#element('code', node);
+      case 'codeBlock':  return this.#codeBlock(node);
+      case 'emphasis':   return this.#element('em', node);
+      case 'heading':    return this.#heading(node);
+      case 'image':      return this.#image(node);
+      case 'link':       return this.#link(node);
+      case 'list':       return this.#list(node);
+      case 'paragraph':  return `${this.#element('p', node)}\n`;
+      case 'strong':     return this.#element('strong', node);
+      case 'styledText': return HtmlRenderer.#styledText(node);
+      case 'synopsis':   return `${this.#element('pre', node)}\n`;
+      case 'table':      return this.#table(node);
+      case 'text':       return HtmlUtil.escape(node.get('text'));
+      case 'variable':   return this.#element('var', node);
     }
 
     throw new Error(`Unexpected \`${node.type}\`.`);
@@ -251,6 +253,23 @@ export class HtmlRenderer {
    */
   static #span(className, text) {
     return `<span class="${className}">${HtmlUtil.escape(text)}</span>`;
+  }
+
+  /**
+   * Renders a `styledText`: a figure of its text, in the colors of the
+   * terminal it is for, whatever the page's are, and its caption.
+   *
+   * @param {DocNode} node The node.
+   * @returns {string} The HTML.
+   */
+  static #styledText(node) {
+    const colors = `background-color: ${node.get('background')}; `
+      + `color: ${node.get('foreground')}`;
+
+    return `<figure class="styled-text">\n<pre style="${HtmlUtil.escape(colors)}">`
+      + `${AnsiText.htmlOf(node.get('text'))}</pre>\n`
+      + `<figcaption>${HtmlUtil.escape(node.get('caption'))}</figcaption>\n`
+      + '</figure>\n';
   }
 
   static {

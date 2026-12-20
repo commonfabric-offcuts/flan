@@ -191,21 +191,18 @@ The `dark` palette:
 ### The demo renderings
 
 [`style-demo.fval`](./style-demo.fval) holds a value with every kind in it, for
-trying a palette. These are its renderings in the two default palettes, as FVAL1
-with its prefix, with a `default` background added:
+trying a palette. Its renderings in the two default palettes, as FVAL1 with its
+prefix, with a `default` background added, are made from it when the site is
+built:
 
-| <img src="style-demo-light.png" width="100%" alt="The default light palette"> | <img src="style-demo-dark.png" width="100%" alt="The default dark palette"> |
-|:--:|:--:|
-| The default light palette. | The default dark palette. |
+[`style-demo.fval`, in each default palette](./style-demo.fval)
 
 A smaller companion, [`style-demo-debug.flan`](./style-demo-debug.flan), is a
 Flan program whose value holds forms that FVAL1 cannot write: hashes and pickles
-whose tags are outside the FVAL1 tag syntaxes. These are its renderings in
+whose tags are outside the FVAL1 tag syntaxes. Its renderings are in
 [`debug`](../formats/debug.md) form:
 
-| <img src="style-demo-debug-light.png" width="100%" alt="The debug form in the default light palette"> | <img src="style-demo-debug-dark.png" width="100%" alt="The debug form in the default dark palette"> |
-|:--:|:--:|
-| `debug` form, the default light palette. | `debug` form, the default dark palette. |
+[`style-demo-debug.flan`, in each default palette](./style-demo-debug.flan)
 
 To see the two in a terminal, in the directory which has them:
 

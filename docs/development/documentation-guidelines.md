@@ -206,6 +206,14 @@ of its own.
   or the members of a small set with their numbers. A table cell is on one
   line and never continues onto another row, and a table whose cells need
   sentences is a list.
+* A paragraph which is nothing but a link to a value (`.fval`) or a program
+  (`.flan`) beside a page of the manual is a style demo: the site shows the
+  value, or the program's value, in each default palette, as colored text, in
+  place of the paragraph (see "Building the manual as a site" in
+  [building](./building.md#building-the-manual-as-a-site)). Its link's text says
+  so, for a reader of the file, as `` [`style-demo.fval`, in each default
+  palette](./style-demo.fval) `` does. A link to such a file which is not to
+  show it has other text in its paragraph.
 * A fenced block whose first line begins with `$ ` is a command example, which
   `scripts/dev-lint --docs` runs, and is tagged `console`: see "Command
   examples" in [building](./building.md#command-examples).

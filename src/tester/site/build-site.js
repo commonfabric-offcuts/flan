@@ -8,11 +8,12 @@
  * comments of the system Flan modules and skeletons (see `ProjectReader`, which
  * needs the built JS tree, and `ReferencePages`). The entries of the manual's
  * catalog of runtime errors are made from the built code too, and put in their
- * place on that page (see `ErrorCatalog`). It writes the site to
- * `<site-dir>`, which is made anew. `<tree-sitter>` is the path of the
- * Tree-sitter CLI, which it highlights code with, by way of files in
- * `<work-dir>`; the built grammars are in `<project-dir>/out/`. Then it checks
- * the links of what it made.
+ * place on that page (see `ErrorCatalog`). So are the style demos which a page
+ * shows, each where a paragraph is nothing but a link to it (see `StyleDemo`).
+ * It writes the site to `<site-dir>`, which is made anew. `<tree-sitter>` is
+ * the path of the Tree-sitter CLI, which it highlights code with, by way of
+ * files in `<work-dir>`; the built grammars are in `<project-dir>/out/`. Then
+ * it checks the links of what it made.
  *
  * It prints each problem in the Markdown, that of the doc comments included
  * (see `MarkdownReader`), and in what it made, all of them in one run, and a
@@ -43,6 +44,7 @@ import { SiteChecker } from './SiteChecker.js';
 import { SiteDoc } from './SiteDoc.js';
 import { SiteNav } from './SiteNav.js';
 import { SitePaths } from './SitePaths.js';
+import { StyleDemo } from './StyleDemo.js';
 
 /** The Markdown which the site has a page for each file of. */
 const MARKDOWN_REGEX = /^(?:README\.md$|docs\/manual\/)/;
@@ -149,11 +151,28 @@ async function main() {
   });
 
   const reference = new ReferencePages(namespaces, pageOf);
+
+  // A paragraph which is nothing but a link to a style demo is the demo.
+  const demoProblems = [];
+  const withDemos    = (path, blocks) => blocks.flatMap((block) => {
+    const demo = StyleDemo.pathOf(block);
+
+    if (demo === null) {
+      return [block];
+    }
+
+    try {
+      return StyleDemo.blocksOf(projectDir, demo);
+    } catch (e) {
+      demoProblems.push(`${path}: ${(e instanceof Error) ? e.message : String(e)}`);
+      return [block];
+    }
+  });
   const docs      = [
     ...files.map(({ path }, i) =>
       new SiteDoc(SitePaths.placeOf(path), (path === ErrorCatalog.PAGE)
         ? [path, ErrorCatalog.CATALOG_SOURCE, ErrorCatalog.SOURCE]
-        : [path], readers[i].read())),
+        : [path], withDemos(path, readers[i].read()))),
     ...reference.render()
   ];
 
@@ -207,7 +226,7 @@ async function main() {
   ])).problems();
   const problems     = [
     ...readers.flatMap((reader) => reader.problems), ...reference.problems,
-    ...catalogProblems,
+    ...catalogProblems, ...demoProblems,
     ...linkProblems
   ];
 
