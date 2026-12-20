@@ -47,20 +47,36 @@ Each vat has an intrinsics object of its own.
 * [`x | y`](#bitwise-or-operator-x--y): Calls the first value's method `op |`
   with the second.
 * [`x as C`](#coercion-operator-x-as-c): Converts a value to a class.
-* [`x :!=: y`](#data-model-equality-operator-x--y): Tells whether two values are
-  not equal.
-* [`x :==: y`](#data-model-equality-operator-x--y-1): Tells whether two values
-  are equal.
+* [`x :==: y`](#data-model-equality-operator-x--y): Tells whether two values are
+  equal.
+* [`x :>=: y`](#data-model-greater-or-equal-operator-x--y): Tells whether one
+  value is after another, or equal to it, in the order of all values.
+* [`x :>: y`](#data-model-greater-than-operator-x--y): Tells whether one value
+  is after another in the order of all values.
+* [`x :!=: y`](#data-model-inequality-operator-x--y): Tells whether two values
+  are not equal.
+* [`x :<=: y`](#data-model-less-or-equal-operator-x--y): Tells whether one value
+  is before another, or equal to it, in the order of all values.
+* [`x :<: y`](#data-model-less-than-operator-x--y): Tells whether one value is
+  before another in the order of all values.
 * [`x / y`](#division-operator-x--y): Calls the first value's method `op /` with
   the second.
 * [`x ** y`](#exponentiation-operator-x--y): Calls the first value's method
   `op **` with the second.
 * [`x instanceof C`](#instance-test-operator-x-instanceof-c): Tells whether a
   value is an instance of a class.
-* [`x != y`](#intra-type-equality-operator-x--y): Tells whether two values of
-  one type are not equal.
-* [`x == y`](#intra-type-equality-operator-x--y-1): Tells whether two values of
+* [`x == y`](#intra-type-equality-operator-x--y): Tells whether two values of
   one type are equal.
+* [`x >= y`](#intra-type-greater-or-equal-operator-x--y): Tells whether one
+  value is after another of its type, or equal to it, in that type's order.
+* [`x > y`](#intra-type-greater-than-operator-x--y): Tells whether one value is
+  after another of its type in that type's order.
+* [`x != y`](#intra-type-inequality-operator-x--y): Tells whether two values of
+  one type are not equal.
+* [`x <= y`](#intra-type-less-or-equal-operator-x--y): Tells whether one value
+  is before another of its type, or equal to it, in that type's order.
+* [`x < y`](#intra-type-less-than-operator-x--y): Tells whether one value is
+  before another of its type in that type's order.
 * [`x << y`](#left-shift-operator-x--y): Calls the first value's method `op <<`
   with the second.
 * [`x - y`](#minus-operator-x---y): Calls the first value's method `op -` with
@@ -69,30 +85,14 @@ Each vat has an intrinsics object of its own.
   `op *` with the second.
 * [`x + y`](#plus-operator-x--y): Calls the first value's method `op +` with the
   second.
-* [`x < y`](#quaternary-compare-operator-x--y): Tells whether one value is
-  before another of its type in that type's order.
-* [`x <= y`](#quaternary-compare-operator-x--y-1): Tells whether one value is
-  before another of its type, or equal to it, in that type's order.
-* [`x <=> y`](#quaternary-compare-operator-x--y-2): Tells how two values of one
+* [`x <=> y`](#quaternary-compare-operator-x--y): Tells how two values of one
   type stand in that type's order.
-* [`x > y`](#quaternary-compare-operator-x--y-3): Tells whether one value is
-  after another of its type in that type's order.
-* [`x >= y`](#quaternary-compare-operator-x--y-4): Tells whether one value is
-  after another of its type, or equal to it, in that type's order.
 * [`x % y`](#remainder-operator-x--y): Calls the first value's method `op %`
   with the second.
 * [`x >> y`](#right-shift-operator-x--y): Calls the first value's method `op >>`
   with the second.
-* [`x :<: y`](#trinary-compare-operator-x--y): Tells whether one value is before
-  another in the order of all values.
-* [`x :<=: y`](#trinary-compare-operator-x--y-1): Tells whether one value is
-  before another, or equal to it, in the order of all values.
-* [`x :<=>: y`](#trinary-compare-operator-x--y-2): Tells how two values stand in
+* [`x :<=>: y`](#trinary-compare-operator-x--y): Tells how two values stand in
   the order of all values.
-* [`x :>: y`](#trinary-compare-operator-x--y-3): Tells whether one value is
-  after another in the order of all values.
-* [`x :>=: y`](#trinary-compare-operator-x--y-4): Tells whether one value is
-  after another, or equal to it, in the order of all values.
 * [`.Any`](#any): The class [`Any`](./Any.md), for the calls which parsing
   generates.
 * [`.Array`](#array): The class [`Array`](../../../manual/data-model/array.md),
@@ -256,7 +256,88 @@ $ flan
 ...: Cannot convert a value of class `String` to class `Int`.
 ```
 
-### Data-model equality operator `x :!=: y`
+### Data-model equality operator `x :==: y`
+
+```
+."infix :==:"(a, b) :: Boolean
+```
+
+Tells whether two values are equal. The operator `:==:` calls this, one of the
+[inter-type equality
+comparisons](../../../manual/runtime/comparison.md#the-inter-type-equality-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second.
+
+**Returns** `Boolean`: Whether they are equal. Two of different types are not.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix :==:"([1], [1])
+true
+> intrinsics."infix :==:"(1, 1.0)
+false
+```
+
+### Data-model greater-or-equal operator `x :>=: y`
+
+```
+."infix :>=:"(a, b) :: Boolean
+```
+
+Tells whether one value is after another, or equal to it, in the order of all
+values. The operator `:>=:` calls this, one of the [inter-type ordering
+comparisons](../../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second.
+
+**Returns** `Boolean`: Whether `a` is after `b` or equal to it.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix :>=:"(2, 2)
+true
+> intrinsics."infix :>=:"(1, 2)
+false
+```
+
+### Data-model greater-than operator `x :>: y`
+
+```
+."infix :>:"(a, b) :: Boolean
+```
+
+Tells whether one value is after another in the order of all values. The
+operator `:>:` calls this, one of the [inter-type ordering
+comparisons](../../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second.
+
+**Returns** `Boolean`: Whether `a` is after `b`.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix :>:"(2, 1)
+true
+> intrinsics."infix :>:"(2, 2)
+false
+```
+
+### Data-model inequality operator `x :!=: y`
 
 ```
 ."infix :!=:"(a, b) :: Boolean
@@ -283,30 +364,57 @@ true
 true
 ```
 
-### Data-model equality operator `x :==: y`
+### Data-model less-or-equal operator `x :<=: y`
 
 ```
-."infix :==:"(a, b) :: Boolean
+."infix :<=:"(a, b) :: Boolean
 ```
 
-Tells whether two values are equal. The operator `:==:` calls this, one of the
-[inter-type equality
-comparisons](../../../manual/runtime/comparison.md#the-inter-type-equality-comparisons).
+Tells whether one value is before another, or equal to it, in the order of all
+values. The operator `:<=:` calls this, one of the [inter-type ordering
+comparisons](../../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
 
 **Arguments:**
 
 * `a`: The first value.
 * `b`: The second.
 
-**Returns** `Boolean`: Whether they are equal. Two of different types are not.
+**Returns** `Boolean`: Whether `a` is before `b` or equal to it.
 
 **Example:**
 
 ```console
 $ flan
-> intrinsics."infix :==:"([1], [1])
+> intrinsics."infix :<=:"(2, 2)
 true
-> intrinsics."infix :==:"(1, 1.0)
+> intrinsics."infix :<=:"(3, 2)
+false
+```
+
+### Data-model less-than operator `x :<: y`
+
+```
+."infix :<:"(a, b) :: Boolean
+```
+
+Tells whether one value is before another in the order of all values. The
+operator `:<:` calls this, one of the [inter-type ordering
+comparisons](../../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second.
+
+**Returns** `Boolean`: Whether `a` is before `b`.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix :<:"(1, 2)
+true
+> intrinsics."infix :<:"(2, 2)
 false
 ```
 
@@ -389,33 +497,6 @@ true
 ...: Cannot use `instanceof` with a value of class `Int`: it is not a class.
 ```
 
-### Intra-type equality operator `x != y`
-
-```
-."infix !="(a, b) :: Boolean
-```
-
-Tells whether two values of one type are not equal. The operator `!=` calls
-this, one of the [intra-type
-comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second, which must be of the same type, or it is an error.
-
-**Returns** `Boolean`: Whether they are not equal, the opposite of `infix ==`.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix !="(1, 2)
-true
-> intrinsics."infix !="(nan, nan)
-true
-```
-
 ### Intra-type equality operator `x == y`
 
 ```
@@ -443,6 +524,145 @@ true
 false
 > intrinsics."infix =="(1, 1.0)
 ...: Cannot compare a value of class `Int` with one of class `Float`.
+```
+
+### Intra-type greater-or-equal operator `x >= y`
+
+```
+."infix >="(a, b) :: Boolean
+```
+
+Tells whether one value is after another of its type, or equal to it, in that
+type's order. The operator `>=` calls this, one of the [intra-type
+comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second, which must be of the same type, or it is an error.
+
+**Returns** `Boolean`: Whether `a` is after `b` or equal to it, which is `false`
+for two which are unordered.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix >="(2, 2)
+true
+> intrinsics."infix >="(nan, 1.0)
+false
+```
+
+### Intra-type greater-than operator `x > y`
+
+```
+."infix >"(a, b) :: Boolean
+```
+
+Tells whether one value is after another of its type in that type's order. The
+operator `>` calls this, one of the [intra-type
+comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second, which must be of the same type, or it is an error.
+
+**Returns** `Boolean`: Whether `a` is after `b`, which is `false` for two which
+are unordered.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix >"(2, 1)
+true
+> intrinsics."infix >"(nan, 1.0)
+false
+```
+
+### Intra-type inequality operator `x != y`
+
+```
+."infix !="(a, b) :: Boolean
+```
+
+Tells whether two values of one type are not equal. The operator `!=` calls
+this, one of the [intra-type
+comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second, which must be of the same type, or it is an error.
+
+**Returns** `Boolean`: Whether they are not equal, the opposite of `infix ==`.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix !="(1, 2)
+true
+> intrinsics."infix !="(nan, nan)
+true
+```
+
+### Intra-type less-or-equal operator `x <= y`
+
+```
+."infix <="(a, b) :: Boolean
+```
+
+Tells whether one value is before another of its type, or equal to it, in that
+type's order. The operator `<=` calls this, one of the [intra-type
+comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second, which must be of the same type, or it is an error.
+
+**Returns** `Boolean`: Whether `a` is before `b` or equal to it, which is
+`false` for two which are unordered.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix <="(2, 2)
+true
+> intrinsics."infix <="(nan, 1.0)
+false
+```
+
+### Intra-type less-than operator `x < y`
+
+```
+."infix <"(a, b) :: Boolean
+```
+
+Tells whether one value is before another of its type in that type's order. The
+operator `<` calls this, one of the [intra-type
+comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second, which must be of the same type, or it is an error.
+
+**Returns** `Boolean`: Whether `a` is before `b`, which is `false` for two which
+are unordered.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix <"(1, 2)
+true
+> intrinsics."infix <"(nan, 1.0)
+false
 ```
 
 ### Left shift operator `x << y`
@@ -546,62 +766,6 @@ $ flan
 ...: Cannot call `."op +"()` on a value of class `String`.
 ```
 
-### Quaternary compare operator `x < y`
-
-```
-."infix <"(a, b) :: Boolean
-```
-
-Tells whether one value is before another of its type in that type's order. The
-operator `<` calls this, one of the [intra-type
-comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second, which must be of the same type, or it is an error.
-
-**Returns** `Boolean`: Whether `a` is before `b`, which is `false` for two which
-are unordered.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix <"(1, 2)
-true
-> intrinsics."infix <"(nan, 1.0)
-false
-```
-
-### Quaternary compare operator `x <= y`
-
-```
-."infix <="(a, b) :: Boolean
-```
-
-Tells whether one value is before another of its type, or equal to it, in that
-type's order. The operator `<=` calls this, one of the [intra-type
-comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second, which must be of the same type, or it is an error.
-
-**Returns** `Boolean`: Whether `a` is before `b` or equal to it, which is
-`false` for two which are unordered.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix <="(2, 2)
-true
-> intrinsics."infix <="(nan, 1.0)
-false
-```
-
 ### Quaternary compare operator `x <=> y`
 
 ```
@@ -629,62 +793,6 @@ $ flan
 @"<"
 > intrinsics."infix <=>"(nan, 1.0) ?? @unordered
 @unordered
-```
-
-### Quaternary compare operator `x > y`
-
-```
-."infix >"(a, b) :: Boolean
-```
-
-Tells whether one value is after another of its type in that type's order. The
-operator `>` calls this, one of the [intra-type
-comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second, which must be of the same type, or it is an error.
-
-**Returns** `Boolean`: Whether `a` is after `b`, which is `false` for two which
-are unordered.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix >"(2, 1)
-true
-> intrinsics."infix >"(nan, 1.0)
-false
-```
-
-### Quaternary compare operator `x >= y`
-
-```
-."infix >="(a, b) :: Boolean
-```
-
-Tells whether one value is after another of its type, or equal to it, in that
-type's order. The operator `>=` calls this, one of the [intra-type
-comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second, which must be of the same type, or it is an error.
-
-**Returns** `Boolean`: Whether `a` is after `b` or equal to it, which is `false`
-for two which are unordered.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix >="(2, 2)
-true
-> intrinsics."infix >="(nan, 1.0)
-false
 ```
 
 ### Remainder operator `x % y`
@@ -736,60 +844,6 @@ $ flan
 1
 ```
 
-### Trinary compare operator `x :<: y`
-
-```
-."infix :<:"(a, b) :: Boolean
-```
-
-Tells whether one value is before another in the order of all values. The
-operator `:<:` calls this, one of the [inter-type ordering
-comparisons](../../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second.
-
-**Returns** `Boolean`: Whether `a` is before `b`.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix :<:"(1, 2)
-true
-> intrinsics."infix :<:"(2, 2)
-false
-```
-
-### Trinary compare operator `x :<=: y`
-
-```
-."infix :<=:"(a, b) :: Boolean
-```
-
-Tells whether one value is before another, or equal to it, in the order of all
-values. The operator `:<=:` calls this, one of the [inter-type ordering
-comparisons](../../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second.
-
-**Returns** `Boolean`: Whether `a` is before `b` or equal to it.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix :<=:"(2, 2)
-true
-> intrinsics."infix :<=:"(3, 2)
-false
-```
-
 ### Trinary compare operator `x :<=>: y`
 
 ```
@@ -816,60 +870,6 @@ $ flan
 @"<"
 > intrinsics."infix :<=>:"(1, 2.0)
 @">"
-```
-
-### Trinary compare operator `x :>: y`
-
-```
-."infix :>:"(a, b) :: Boolean
-```
-
-Tells whether one value is after another in the order of all values. The
-operator `:>:` calls this, one of the [inter-type ordering
-comparisons](../../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second.
-
-**Returns** `Boolean`: Whether `a` is after `b`.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix :>:"(2, 1)
-true
-> intrinsics."infix :>:"(2, 2)
-false
-```
-
-### Trinary compare operator `x :>=: y`
-
-```
-."infix :>=:"(a, b) :: Boolean
-```
-
-Tells whether one value is after another, or equal to it, in the order of all
-values. The operator `:>=:` calls this, one of the [inter-type ordering
-comparisons](../../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second.
-
-**Returns** `Boolean`: Whether `a` is after `b` or equal to it.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix :>=:"(2, 2)
-true
-> intrinsics."infix :>=:"(1, 2)
-false
 ```
 
 ## Methods

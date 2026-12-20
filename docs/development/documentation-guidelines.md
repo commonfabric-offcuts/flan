@@ -275,24 +275,25 @@ of its own.
     method and without for a getter (`.filter()`, `.length`); a method whose
     name is not an identifier (an operator's or a bracket form's) is headed by
     the operator's name in words, then its uses, with simple variable names:
-    Index operator `x[i]`, Coercion operator `x as C`, Call operator `f(x)`,
-    Division operator `x / y`, Plus operators `+x` and `x + y`. The words come
-    from a fixed table of the operator methods' names (Index, Optional index,
-    Call, Coercion, Instance-test, Inclusive slice, Exclusive slice, Plus,
-    Minus, Multiplication, Division, Remainder, Exponentiation, Left shift,
-    Right shift, Bitwise and, Bitwise exclusive or, Bitwise or, Bitwise not,
-    Logical not, Construction, and, for the comparison methods, Data-model
-    equality, Trinary compare, Intra-type equality, Quaternary compare), which a
-    generator uses too; with the words leading, each heading's anchor is unique
-    on its page (`#division-operator-x--y`). The signature names the method
-    (`."op /"(other :: Int) :: Int`).
+    Index operator `x[i]` (or `x[k]`, where the argument is a key), Coercion
+    operator `x as C`, Call operator `f(x)`, Division operator `x / y`, Plus
+    operators `+x` and `x + y`. The words come from a fixed table of the
+    operator methods' names, which a generator uses too:
+    * Index, Inclusive slice, Exclusive slice, Call, Construction, Coercion,
+      Class-side coercion (`op as from`), Instance-test.
+    * Plus, Minus, Multiplication, Division, Remainder, Exponentiation, Left
+      shift, Right shift, Bitwise and, Bitwise exclusive or, Bitwise or, Bitwise
+      not, Logical not.
+    * For the comparison methods which every value has, Data-model equality,
+      Trinary compare, Intra-type equality, Quaternary compare.
+    * For the intrinsics object's others, Data-model or Intra-type, and then
+      inequality, less-than, less-or-equal, greater-than, or greater-or-equal.
+
+    An anchor has no punctuation, so the words alone make each operator's anchor
+    unique on its page (`#division-operator-x--y`). The signature names the
+    method (`."op /"(other :: Int) :: Int`).
   * **One method per entry,** in the order the page has them, with no
-    other per-entry variation. The exception is a family of methods which
-    one description covers: the intrinsics object's comparisons, by the word
-    of the table each is under, and its getters for the classes. A family is
-    one entry, headed by its first members (Trinary compare operators
-    `x :<=>: y`, `x :<: y`, and the like), with every member's signature in
-    the block, each on a line of its own.
+    other per-entry variation.
   * **Several classes on a page** each have a section, with their entries
     under it, as does an object whose methods differ from its class's. Where
     two of them have a method of one name, each one's heading adds whose it

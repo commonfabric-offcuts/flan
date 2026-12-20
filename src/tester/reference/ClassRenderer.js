@@ -360,7 +360,9 @@ export class ClassRenderer {
       .map((item) => {
         const shape = cls.builtIn.methods.get(item.name) ?? null;
 
-        return { name: new MethodName(item.name, shape), item };
+        const argName = item.args[0]?.name ?? null;
+
+        return { name: new MethodName(item.name, shape, argName), item };
       })
       .sort((a, b) => ClassRenderer.#compare(a.name, b.name));
   }

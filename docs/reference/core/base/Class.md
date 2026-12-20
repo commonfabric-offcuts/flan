@@ -35,8 +35,8 @@ A class is equal only to itself.
 
 ## Summary
 
-* [`x as C`](#coercion-operator-x-as-c): Converts a value to the class, if the
-  class has a conversion from it.
+* [`x as C`](#class-side-coercion-operator-x-as-c): Converts a value to the
+  class, if the class has a conversion from it.
 * [`new C(x)`](#construction-operator-new-cx): Makes an instance of the class.
 * [`x instanceof C`](#instance-test-operator-x-instanceof-c): Tells whether a
   value is an instance of the class: whether the value's own class is this one,
@@ -62,7 +62,7 @@ y`](./Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
 
 ## Operators
 
-### Coercion operator `x as C`
+### Class-side coercion operator `x as C`
 
 ```
 ."op as from"(value)

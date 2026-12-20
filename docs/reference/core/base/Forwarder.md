@@ -55,10 +55,10 @@ A call through a forwarder whose object's vat has ended is the error
 
 ## Summary
 
+* [`x as C`](#class-side-coercion-operator-x-as-c): Converts a value to the
+  class which the forwarder stands for, by that class's own `op as from`.
 * [`x as C`](#coercion-operator-x-as-c): Converts the object to a class, by the
   object's own `op as`.
-* [`x as C`](#coercion-operator-x-as-c-1): Converts a value to the class which
-  the forwarder stands for, by that class's own `op as from`.
 * [`x instanceof C`](#instance-test-operator-x-instanceof-c): Tells whether a
   value is an instance of the class which the forwarder stands for.
 
@@ -74,33 +74,7 @@ y`](./Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
 
 ## Operators
 
-### Coercion operator `x as C`
-
-```
-."op as"(target :: Class)
-```
-
-Converts the object to a class, by the object's own `op as`. The [coercion
-operator](../../../manual/flan/operators.md#the-coercion-operator-as) calls this
-for the value's side, as in `f as C`.
-
-**Arguments:**
-
-* `target :: Class`: The class to convert to.
-
-**Returns:** The converted value, or `void`, which is no answer.
-
-**Example:**
-
-```console
-$ flan
-> const text = "class Dozen { public \"op as\"(-) => 12 }\n=> new Dozen()"
-> const dozen = vats.make(dataFormats.flanCode.parse(text)).init()
-> dozen as Int
-12
-```
-
-### Coercion operator `x as C`
+### Class-side coercion operator `x as C`
 
 ```
 ."op as from"(value)
@@ -134,6 +108,32 @@ $ flan
 > const Meters = vats.make(program).init()
 > (5 as Meters).count
 5
+```
+
+### Coercion operator `x as C`
+
+```
+."op as"(target :: Class)
+```
+
+Converts the object to a class, by the object's own `op as`. The [coercion
+operator](../../../manual/flan/operators.md#the-coercion-operator-as) calls this
+for the value's side, as in `f as C`.
+
+**Arguments:**
+
+* `target :: Class`: The class to convert to.
+
+**Returns:** The converted value, or `void`, which is no answer.
+
+**Example:**
+
+```console
+$ flan
+> const text = "class Dozen { public \"op as\"(-) => 12 }\n=> new Dozen()"
+> const dozen = vats.make(dataFormats.flanCode.parse(text)).init()
+> dozen as Int
+12
 ```
 
 ### Instance-test operator `x instanceof C`
