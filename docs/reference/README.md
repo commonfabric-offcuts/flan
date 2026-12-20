@@ -3,29 +3,30 @@
 Reference
 =========
 
-The namespaces a Flan program imports from, and what each one exports. There is
-a page for each namespace which is written in Flan, in whole or in part, made
-from the doc comments of its source. The manual's page on [import
-sources](../manual/runtime/imports.md) covers importing.
+The namespaces a Flan program imports from, and what each one exports. Each page
+is made from doc comments in Flan: those of the namespace's source, or, for one
+which is built in, those of a skeleton which declares it. The manual's page on
+[import sources](../manual/runtime/imports.md) covers importing.
 
 ## `core:`
 
 Any program can import from these, and from `core:` itself, which binds each one
 by its name.
 
+* [`core:errors`](./core/errors.md): Rendering the parts of an error as text, as
+  a host reports an uncaught one.
 * [`core:options`](./core/options.md): Parsing of a command's arguments against
   a description of its options.
 * [`core:tty`](./core/tty.md): Operations on terminal palettes: resolving one
   for a color depth, and laying one over another. Its page does not cover what
   is built in: `defaultPalettes` and `modeOf`.
 
-These others have no page here, since they are not written in Flan.
+These others, which are built in, have no page here.
 [`core:`](../manual/runtime/imports.md#core) in the manual states what each one
 holds, with a link to its documentation.
 
 * `core:base`
 * `core:dataFormats`
-* `core:errors`
 * `core:guards`
 * `core:implementation`
 * `core:intrinsics`

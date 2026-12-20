@@ -51,6 +51,7 @@ function pageOf(fields = {}) {
     doc:          'A namespace. And more.',
     exports:      [functionOf()],
     builtInNames: [],
+    isSkeleton:   false,
     ...fields
   });
 
@@ -142,6 +143,11 @@ $ x
     expect(pageOf({ builtInNames: ['a'] })).toContain(
       '**Not on this page:** `core:n` also has `a`, which is built in');
     expect(pageOf()).not.toContain('Not on this page');
+  });
+
+  test('has a skeleton\'s file as one, and not as the source', () => {
+    expect(pageOf({ isSkeleton: true })).toContain('\n\nSource: built in, and '
+      + 'declared for these docs by a [skeleton](../../../src/n.flan)\n\n');
   });
 
   test('has a notice for `sys:`, in place of an import', () => {
@@ -258,6 +264,7 @@ describe('the index', () => {
       sourcePath: `src/${scheme}/n.flan`,
       doc:        `About ${scheme}, see [it](#f). And more.`,
       exports:    [],
+      isSkeleton: false,
       builtInNames
     });
     const index = new ReferenceRenderer(

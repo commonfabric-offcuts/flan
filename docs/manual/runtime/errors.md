@@ -34,6 +34,9 @@ $ flan
 An uncaught error is reported, by `fvi` and `flan`, as <code><i>location</i>:
 <i>message</i></code>, with these for its stack's first frame and its problem.
 
+Both functions are built in, and have a [reference
+page](../../reference/core/errors.md).
+
 ## The value
 
 `core:errors` is a [`record`](../data-model/record.md), the same in every

@@ -6,8 +6,9 @@
 
 /**
  * A namespace, an import source which a system Flan module gives its
- * members, as the reference documents it. This and what it holds are the
- * reference's content, with nothing of how a page lays it out.
+ * members, or a skeleton declares them, as the reference documents it. This
+ * and what it holds are the reference's content, with nothing of how a page
+ * lays it out.
  */
 export class ReferenceNamespace {
   /** @type {string} The scheme: `core` or `sys`. */
@@ -38,20 +39,28 @@ export class ReferenceNamespace {
   #builtInNames;
 
   /**
+   * @type {boolean} Whether the module is a skeleton, so that what it exports
+   * is built in, and it just declares it.
+   */
+  #isSkeleton;
+
+  /**
    * Constructs an instance.
    *
    * @param {{ scheme: string, name: string, sourcePath: string, doc: string,
    *   exports: Array<ReferenceConst|ReferenceFunction>,
-   *   builtInNames: ReadonlyArray<string> }} fields What it is made of (see
-   *   the fields).
+   *   builtInNames: ReadonlyArray<string>, isSkeleton: boolean }} fields What
+   *   it is made of (see the fields).
    */
-  constructor({ scheme, name, sourcePath, doc, exports, builtInNames }) {
+  constructor(
+      { scheme, name, sourcePath, doc, exports, builtInNames, isSkeleton }) {
     this.#scheme       = scheme;
     this.#name         = name;
     this.#sourcePath   = sourcePath;
     this.#doc          = doc;
     this.#exports      = Object.freeze([...exports]);
     this.#builtInNames = Object.freeze([...builtInNames].sort());
+    this.#isSkeleton   = isSkeleton;
     Object.freeze(this);
   }
 
@@ -71,6 +80,11 @@ export class ReferenceNamespace {
    */
   get exports() {
     return this.#exports;
+  }
+
+  /** @returns {boolean} Whether the module is a skeleton. */
+  get isSkeleton() {
+    return this.#isSkeleton;
   }
 
   /** @returns {string} The name. */

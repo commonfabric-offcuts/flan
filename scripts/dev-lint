@@ -32,7 +32,8 @@
 # what the code generates; `--fix` regenerates it). Before those,
 # `src/tester/reference/generate-reference.js --check` (the reference,
 # `docs/reference/`, is what the doc comments of the built system Flan modules
-# generate; `--fix` regenerates it). Also, that each conformance case's files
+# and of the skeletons generate, and each skeleton declares what is built in;
+# `--fix` regenerates it). Also, that each conformance case's files
 # are in their places, as `scripts/dev-tidy-conformance --check` does (`--fix`
 # puts them there). See "Linting" in `docs/development/building.md`.
 #

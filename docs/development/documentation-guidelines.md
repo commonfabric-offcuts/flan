@@ -18,7 +18,9 @@ govern documentation as much as code.
   its own in the manual. The README there lists them, each link being the page's
   title, and says nothing of what is in any one of them.
 * The [reference](../reference/README.md) is generated from the doc comments of
-  the system Flan modules, and is never edited by hand (see "Linting" in
+  the system Flan modules, and of the
+  [skeletons](./coding-guidelines/flan.md#skeletons) which declare what is built
+  in, and is never edited by hand (see "Linting" in
   [building](./building.md#linting)). The manual remains the authority on what
   the reference covers too.
 * Each <code>src/<i>tree</i>/README.md</code> is the authority on what that tree
@@ -269,7 +271,8 @@ of its own.
     "Constants" and "Functions", each in alphabetical order, with case ignored.
     A namespace's page begins with the import a program writes (none for a
     `sys:` source, which no program of a user's can import from) and a link to
-    the module's source file. A function's heading has no dot before its name,
+    the module's source file, or, for a source which is built in, to the
+    skeleton which declares it. A function's heading has no dot before its name,
     since it is not a method (`parse()`). After its description come its
     arguments, as a list, each with its type, "(optional)" if it may be left
     out, and its doc; then its result; and then its examples. A constant's

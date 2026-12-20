@@ -4,6 +4,7 @@
  * and its AST.
  */
 
+import { FabricFunction } from '@this/data-model';
 import { TopLevelBlocks } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
 import { ModuleReader } from 'flan-tester/reference/ModuleReader.js';
@@ -22,7 +23,7 @@ const MODULE_DOC = '---\nA module.\n---\n\n';
  *   .ReferenceNamespace} The namespace.
  */
 function read(text) {
-  return new ModuleReader({ FlanParser, TopLevelBlocks }, {
+  return new ModuleReader({ FabricFunction, FlanParser, TopLevelBlocks }, {
     scheme:       'core',
     name:         'm',
     sourcePath:   'src/m.flan',
@@ -92,6 +93,7 @@ describe('read()', () => {
     expect(namespace.doc).toBe('A module.\n\nMore.');
     expect(namespace.exports.map((item) => item.name)).toStrictEqual(['f', 'c']);
     expect(namespace.builtInNames).toStrictEqual(['y', 'z']);
+    expect(namespace.isSkeleton).toBe(false);
   });
 
   test('reads a function, and its arguments of every kind', () => {
