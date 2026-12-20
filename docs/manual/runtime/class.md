@@ -151,15 +151,18 @@ false
 
 ## Methods
 
-Every value has [`.class`](../../reference/core/base/Any.md#class), which gives
-the value's class. A class itself has [an object's
-methods](../../reference/core/base/Object.md), those of the class `Class`, which
-its [reference page](../../reference/core/base/Class.md) specifies, and any
-which are its [metaclass](#metaclasses)'s own.
+Every value has
+[`.class`](../../../src/flan-system/skeletons/core/base/Any.flan#class), which
+gives the value's class. A class itself has [an object's
+methods](../../../src/flan-system/skeletons/core/base/Object.flan), those of the
+class `Class`, which its [reference
+page](../../../src/flan-system/skeletons/core/base/Class.flan) specifies, and
+any which are its [metaclass](#metaclasses)'s own.
 
-[`.accepts()`](../../reference/core/base/Class.md#accepts) and
-[`.assertAccepts()`](../../reference/core/base/Class.md#assertaccepts) are the
-**guard protocol**. An object with these two methods (a
+[`.accepts()`](../../../src/flan-system/skeletons/core/base/Class.flan#accepts)
+and
+[`.assertAccepts()`](../../../src/flan-system/skeletons/core/base/Class.flan#assertaccepts)
+are the **guard protocol**. An object with these two methods (a
 [`Forwarder`](./vats.md#what-crosses) included) is a [guard](../flan/guards.md),
 and can stand after `::`. The manual's fuller [type
 notation](../../development/documentation-guidelines.md#form) keeps the word

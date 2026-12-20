@@ -29,7 +29,8 @@ Flan adds nothing to the FVAL1 syntax of `null`.
 ## Methods
 
 `null` is of the [class](../runtime/class.md) `Null`, which is under `Value`,
-and whose [reference page](../../reference/core/base/Null.md) lists what it
+and whose [reference
+page](../../../src/flan-system/skeletons/core/base/Null.flan) lists what it
 inherits. `null` has only the [universal methods](README.md#universal-methods).
 
 ## References

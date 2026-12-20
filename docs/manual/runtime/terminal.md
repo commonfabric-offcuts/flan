@@ -23,10 +23,12 @@ The terminal object is an [object](./object.md) of the [class](./class.md)
 
 ## Methods
 
-Besides [an object's](../../reference/core/base/Object.md), the terminal object
-has `.isPresent`, which is whether there is a controlling terminal, and
-`.queryBackground()`, which asks it for its background color. The class's
-[reference page](../../reference/core/base/Terminal.md) specifies them.
+Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
+the terminal object has `.isPresent`, which is whether there is a controlling
+terminal, and `.queryBackground()`, which asks it for its background color. The
+class's [reference
+page](../../../src/flan-system/skeletons/core/base/Terminal.flan) specifies
+them.
 
 Nothing about the terminal itself is an error: where there is no terminal, or one
 which does not answer, `.queryBackground()` [produces

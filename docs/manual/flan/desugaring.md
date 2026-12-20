@@ -147,8 +147,8 @@ no bearing on what an operator does (see
 
 * An arithmetic or bitwise operator's method calls the first operand's method
   of the same operator with the second, and that method is its class's (see
-  [`Int`](../../reference/core/base/Int.md#operators) and
-  [`Float`](../../reference/core/base/Float.md#operators)).
+  [`Int`](../../../src/flan-system/skeletons/core/base/Int.flan#operators) and
+  [`Float`](../../../src/flan-system/skeletons/core/base/Float.flan#operators)).
 * A comparison's method compares the two values itself, as
   [the comparisons' page](../runtime/comparison.md) describes; the values'
   methods it uses are `op :==:`, `op :<=>:`, `op ==`, and `op <=>`, which
@@ -207,13 +207,13 @@ they build:
 * A pickle with anything but a literal payload is
   <code>intrinsics.pickle(<i>tag</i>, <i>payload</i>)</code>, a call of the
   intrinsics object's method
-  [`.pickle()`](../../reference/core/base/Intrinsics.md#pickle).
+  [`.pickle()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#pickle).
 * A [message](../data-model/message.md#flan-syntax) whose name is computed or
   whose arguments are not plain (see [the core](#the-core)) is
   <code>intrinsics.message(<i>name</i>, <i>args</i>, <i>keywords</i>)</code>, a
   call of the intrinsics object's method
-  [`.message()`](../../reference/core/base/Intrinsics.md#message), its
-  positional arguments the array literal of the same items, and its keyword
+  [`.message()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#message),
+  its positional arguments the array literal of the same items, and its keyword
   arguments the record literal of the same entries, left out where it has none:
   `#.m(a, ...xs, k: b)` is `intrinsics.message(@m, [a, ...xs], { k: b })`.
 * An array or record literal is a chain of calls of the intrinsics object's

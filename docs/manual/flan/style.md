@@ -543,5 +543,5 @@ $ flan
 * **One blank line** separates the parts of a function body that do
   different things; never two in a row.
 
-The system's [tty policy module](../../../src/flan-system/ttyPolicy.flan) is
-written this way.
+The source of the system's [tty policy
+module](../../../src/flan-system/ttyPolicy.flan) is written this way.

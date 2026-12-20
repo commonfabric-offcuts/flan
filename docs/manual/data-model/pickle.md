@@ -213,13 +213,13 @@ tag         ::= (component ".")+ component ("@" version)?
   `#Tag@1 { size: it.length }`.
 * A pickle with an expression in it (in its tag or its payload) is a call
   of the [intrinsics object](../runtime/intrinsics.md)'s method
-  [`.pickle()`](../../reference/core/base/Intrinsics.md#pickle) with its tag and
-  its payload: `#Tag@1(it.length)` means
+  [`.pickle()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#pickle)
+  with its tag and its payload: `#Tag@1(it.length)` means
   `intrinsics.pickle(@Tag@1, it.length)`, and `#(t) [1, it]` means
-  `intrinsics.pickle(t, [1, it])`, but with the intrinsics object
-  itself, whatever a program binds the name `intrinsics` to. So its tag is
-  evaluated before its payload, and a runtime error in either is located as
-  a call's: at the whole pickle.
+  `intrinsics.pickle(t, [1, it])`, but with the intrinsics object itself,
+  whatever a program binds the name `intrinsics` to. So its tag is evaluated
+  before its payload, and a runtime error in either is located as a call's: at
+  the whole pickle.
 * A getter call or a bracket form written after a pickle applies to the
   pickle, whichever form its payload takes: `#Bag@1 [1, 2].payload[0]` is `1`, and
   `#Bag@1 [1, 2][0]` is an error, since a pickle has no bracket form.
@@ -260,9 +260,9 @@ These are the methods of the [class](../runtime/class.md) `Pickle`, which every
 pickle is of, whatever its tag; `Pickle` is under `Value`. Besides the
 [universal methods](README.md#universal-methods), a pickle has the getters
 `.tag` and `.payload`, which the class's [reference
-page](../../reference/core/base/Pickle.md) specifies. A pickle has no `.length`,
-`.size`, or bracket form of its own; use `.payload` and then access the
-resulting value.
+page](../../../src/flan-system/skeletons/core/base/Pickle.flan) specifies. A
+pickle has no `.length`, `.size`, or bracket form of its own; use `.payload` and
+then access the resulting value.
 
 ## References
 

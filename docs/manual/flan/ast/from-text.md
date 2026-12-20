@@ -340,9 +340,8 @@ An array literal with an expression, a spread, a run of holes counted by
 an expression, or an indexed entry in it is a chain of method calls: of the
 intrinsics object's methods `array` and `emptyArray`, and of arrays' methods
 [`append`, `concat`, `with`, and
-`without`](../../../reference/core/base/Array.md#methods).
-Its items fall into pieces, each standing for a stretch of the literal's
-text:
+`without`](../../../../src/flan-system/skeletons/core/base/Array.flan#methods).
+Its items fall into pieces, each standing for a stretch of the literal's text:
 
 | Stretch                                              | Piece                                      |
 |:-----------------------------------------------------|:-------------------------------------------|
@@ -400,8 +399,8 @@ parentheses are all literals, such as `[(1)]`, is a `Literal` itself.
 A record literal with an expression, a spread, or a `delete` entry in it is a
 chain of method calls in the same way: of the intrinsics object's method
 `record`, and of records' methods [`with`, `without`, and
-`overlay`](../../../reference/core/base/Record.md#methods). Its entries fall
-into pieces, each standing for a stretch of the literal's text:
+`overlay`](../../../../src/flan-system/skeletons/core/base/Record.flan#methods).
+Its entries fall into pieces, each standing for a stretch of the literal's text:
 
 | Stretch                                           | Piece                                   |
 |:--------------------------------------------------|:----------------------------------------|

@@ -1,9 +1,9 @@
 import { CommandExampleBlock } from '../lint/CommandExampleBlock.js';
 import { MarkdownDoc } from '../lint/MarkdownDoc.js';
-import { PageLinks } from '../reference/PageLinks.js';
 import { CodePart } from './CodePart.js';
 import { DocNode } from './DocNode.js';
 import { HtmlUtil } from './HtmlUtil.js';
+import { RelativeLink } from './RelativeLink.js';
 import { marked } from 'marked';
 
 /** @typedef {import('./CodePart.js').TypeCodeKind} TypeCodeKind */
@@ -466,7 +466,7 @@ export class MarkdownReader {
    * @returns {string} The path, relative to the project directory.
    */
   #pathOf(destination) {
-    return PageLinks.resolve(
+    return RelativeLink.resolve(
       this.#doc.path, decodeURIComponent(destination)).replace(/\/$/, '');
   }
 

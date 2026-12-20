@@ -6,6 +6,11 @@ import { NameOrder } from './NameOrder.js';
  */
 
 /**
+ * @typedef {{ text: string, isCode: boolean }} TypeHeadingPart A part of a
+ *   heading: its text, and whether that is code.
+ */
+
+/**
  * A method's name, as the reference writes it: in the heading of its entry, in
  * a summary, and in its signature (see "A method reference" in
  * `docs/development/documentation-guidelines.md`). A method which an operator
@@ -46,21 +51,6 @@ export class MethodName {
   // Instance members
   //
 
-  /** @returns {string} The heading of its entry. */
-  get heading() {
-    if (this.#operator === null) {
-      return `\`${this.isGetter ? this.called : `${this.called}()`}\``;
-    }
-
-    const { words, uses, isMore } = this.#operator;
-    const isOne  = (uses.length === 1) && !isMore;
-    const listed = uses.map((use) => `\`${use}\``)
-      .join(isMore ? ', ' : ' and ');
-
-    return `${words} operator${isOne ? '' : 's'} ${listed}`
-      + `${isMore ? ', and the like' : ''}`;
-  }
-
   /**
    * @returns {string} The name as a call or a signature writes it, with the
    * dot: `.length`, `.locate`, or `."op []"`.
@@ -74,11 +64,27 @@ export class MethodName {
   }
 
   /**
-   * @returns {boolean} Whether there are others of the forms which call it, as
-   * `uses` does not say.
+   * @returns {Array<TypeHeadingPart>} The heading of its entry, in parts: the
+   * name as it is called; or for a method which an operator calls, the
+   * operator's name in words, and then its uses.
    */
-  get hasMoreUses() {
-    return this.#operator?.isMore ?? false;
+  get headingParts() {
+    const codes = this.uses.map((text) => ({ text, isCode: true }));
+
+    if (this.#operator === null) {
+      return codes;
+    }
+
+    const prose = (text) => ({ text, isCode: false });
+    const { words, isMore } = this.#operator;
+    const isOne = (codes.length === 1) && !isMore;
+
+    return [
+      prose(`${words} operator${isOne ? '' : 's'} `),
+      ...codes.flatMap((code, i) =>
+        (i === 0) ? [code] : [prose(isMore ? ', ' : ' and '), code]),
+      ...(isMore ? [prose(', and the like')] : [])
+    ];
   }
 
   /** @returns {boolean} Whether it is a getter. */
@@ -110,14 +116,6 @@ export class MethodName {
     return (this.#operator === null)
       ? [this.isGetter ? this.called : `${this.called}()`]
       : this.#operator.uses;
-  }
-
-  /**
-   * @returns {?string} The name in words of the operator which calls it, or
-   * `null` for a method which none calls.
-   */
-  get words() {
-    return this.#operator?.words ?? null;
   }
 
   //

@@ -93,7 +93,7 @@ $ flan
 ```
 
 Both are built in, and have a [reference
-page](../../reference/core/implementation.md).
+page](../../../src/flan-system/skeletons/core/implementation.flan).
 
 ## The value
 

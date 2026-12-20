@@ -191,8 +191,8 @@ These are the methods of the [class](../runtime/class.md) `Quant`, which every
 value of type `quant` is of; `Quant` is under `Value`. Besides the [universal
 methods](README.md#universal-methods), a `quant` has the getters `.unit` and
 `.value`, which the class's [reference
-page](../../reference/core/base/Quant.md) specifies. A `quant` has no `.length`,
-`.size`, `.tag`, `.payload`, or bracket form.
+page](../../../src/flan-system/skeletons/core/base/Quant.flan) specifies. A
+`quant` has no `.length`, `.size`, `.tag`, `.payload`, or bracket form.
 
 ## References
 

@@ -19,8 +19,9 @@ $ flan
 
 ## Methods
 
-One method exposes hashing, [`.hash()`](../../reference/core/base/Any.md#hash),
-and every value has it: it is one of the [universal
+One method exposes hashing,
+[`.hash()`](../../../src/flan-system/skeletons/core/base/Any.flan#hash), and
+every value has it: it is one of the [universal
 methods](./README.md#universal-methods). There is no default algorithm: the
 method call always names one, as in `.hash(@fid1)`, so a hash written down with
 it means the same thing wherever it is read. An algorithm's name is the string

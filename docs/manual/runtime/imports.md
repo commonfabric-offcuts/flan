@@ -44,8 +44,8 @@ The `core:` sources, each a namespace:
 | `core:tty`         | [Terminal palettes](./tty.md): `defaultPalettes`, and the functions `modeOf`, `overlayPalette`, and `resolvePalette` (the last two written in Flan) |
 | `core:intrinsics`  | `intrinsics`: the standard set of [intrinsics](./intrinsics.md), of no vat (a program's own `intrinsics`, which the [universal prelude](#the-universal-prelude) binds, are its vat's) |
 
-The [reference](../../reference/README.md), generated from the doc comments of
-the system's Flan, has a page for each source.
+The [reference](../../../src/flan-system/), made from the doc comments of the
+system's Flan, has a page for each source.
 
 The naked scheme, `core:`, binds those namespaces, each under its name
 (`base`, `dataFormats`, `errors`, `guards`, `implementation`, `options`, `tty`,
@@ -241,8 +241,9 @@ and the run's [`args`, `argv`, and `env`](./args.md). So a program of `fvi`'s or
 `flan`'s just uses those names. It holds no way to make an `iota`, or the vat's
 exit breaker: the intrinsics of the vat the program runs in, which every program
 has, hold those
-([`intrinsics.iota()`](../../reference/core/base/Intrinsics.md#iota) and
-[`intrinsics.exit`](../../reference/core/base/Intrinsics.md#exit)).
+([`intrinsics.iota()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota)
+and
+[`intrinsics.exit`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#exit)).
 
 ```console
 $ fvi --no-read --arg-format=fval1 'args
@@ -319,7 +320,8 @@ the data types, and `Error` and `Function`, by their names, so that a program
 converts and tests values (`x as Float`, `x instanceof Record`) and makes errors
 (`new Error(p)`) with no import; and the [intrinsics object](./intrinsics.md),
 as `intrinsics`, which in a vat is the vat's own, so that a program makes an
-`iota` with [`intrinsics.iota()`](../../reference/core/base/Intrinsics.md#iota).
+`iota` with
+[`intrinsics.iota()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota).
 For the classes, it is as if the program began with:
 
 ```scala

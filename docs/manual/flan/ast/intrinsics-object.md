@@ -32,16 +32,17 @@ The methods the forms call are the AST's **intrinsics**:
 * `get Array`, `get Record`: the classes `Array` and `Record`, for the
   spreads' conversions (see [Arrays](./from-text.md#arrays) and [Records](./from-text.md#records)).
 * `pickle`: the method
-  [`.pickle()`](../../../reference/core/base/Intrinsics.md#pickle).
+  [`.pickle()`](../../../../src/flan-system/skeletons/core/base/Intrinsics.flan#pickle).
 * `message`: the method
-  [`.message()`](../../../reference/core/base/Intrinsics.md#message).
+  [`.message()`](../../../../src/flan-system/skeletons/core/base/Intrinsics.flan#message).
 * `interpolate`: the method
-  [`.interpolate()`](../../../reference/core/base/Intrinsics.md#interpolate),
+  [`.interpolate()`](../../../../src/flan-system/skeletons/core/base/Intrinsics.flan#interpolate),
   which renders a [template](../templates.md#templates).
 * `array`, `emptyArray`, `record`: the methods
-  [`.array()`](../../../reference/core/base/Intrinsics.md#array-1),
-  [`.emptyArray()`](../../../reference/core/base/Intrinsics.md#emptyarray), and
-  [`.record()`](../../../reference/core/base/Intrinsics.md#record-1).
+  [`.array()`](../../../../src/flan-system/skeletons/core/base/Intrinsics.flan#array-1),
+  [`.emptyArray()`](../../../../src/flan-system/skeletons/core/base/Intrinsics.flan#emptyarray),
+  and
+  [`.record()`](../../../../src/flan-system/skeletons/core/base/Intrinsics.flan#record-1).
 
 An array literal also calls arrays' own methods `append`, `concat`, `with`,
 and `without`, and

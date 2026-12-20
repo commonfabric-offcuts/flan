@@ -359,19 +359,27 @@ describe('the index', () => {
   });
 });
 
-test('pagesOf() has each page, and no other', () => {
+test('pagesOf() has each page, by each thing it is made from', () => {
+  const skeleton   = namespaceOf({
+    sourcePath: 'src/skel/n.flan', isSkeleton: true, doc: null,
+    classes:    [classOf('Any')]
+  });
   const namespaces = [
-    namespaceOf({ isSkeleton: true, classes: [classOf('Any')] }),
+    namespaceOf({ skeleton }),
     namespaceOf({ scheme: 'sys', sourcePath: 'src/m.flan' })
   ];
-  const pages      = new ReferencePages(namespaces, () => null);
+  const result     = ReferencePages.pagesOf(namespaces);
+  const docs       = new ReferencePages(namespaces, () => null).render();
 
-  expect(ReferencePages.pagesOf(namespaces)).toStrictEqual([
-    'reference/index.html', 'reference/core/n.html',
-    'reference/core/n/Any.html', 'reference/sys/n.html'
+  expect([...result]).toStrictEqual([
+    ['src/flan-system', 'reference/index.html'],
+    ['src/n.flan', 'reference/core/n.html'],
+    ['src/skel/n.flan', 'reference/core/n.html'],
+    ['src/n/Any.flan', 'reference/core/n/Any.html'],
+    ['src/m.flan', 'reference/sys/n.html']
   ]);
-  expect(pages.render().map((doc) => doc.page))
-    .toStrictEqual(ReferencePages.pagesOf(namespaces));
+  expect(docs.flatMap(({ page, sources }) =>
+    sources.map((source) => [source, page]))).toStrictEqual([...result]);
 });
 
 test('`problems` has each in a doc comment once, at its file\'s line', () => {

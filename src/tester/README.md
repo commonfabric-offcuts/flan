@@ -140,6 +140,9 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `scripts/dev-lint` runs, it reports whether the committed file is current.
 * The documentation checks in `lint/`, which `scripts/dev-lint --docs` runs
   (`docs/development/building.md`, "Linting", states what each checks):
+  * `check-reference.js`: the reference can be made from the doc comments of the
+    system Flan modules and skeletons, and each skeleton declares what is built
+    in (see `reference/` below, whose reading makes the checks).
   * `check-docs.js`: the manual restates code exactly where it quotes it:
     the two default palette texts in `DefaultPalette.js` must appear verbatim
     in `docs/manual/fvi/fvi-tty.md`, and the reserved words of
@@ -147,12 +150,12 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     table.
   * `check-changelog.js`: `CHANGELOG.md` has a section for released
     versions only, none for unreleased changes.
-  * `check-links.js`: every relative link in the Markdown files resolves,
-    anchors included.
-  * `check-examples.js`: runs the command examples in the Markdown files
-    against an `fvi` and a `flan`, through `ShellHarness`, and compares what
-    they show; and checks that the `fvi` takes each example file under `docs/`
-    (a `.fval` value, a `.flan` program).
+  * `check-links.js`: every relative link in the Markdown files, and in those
+    doc comments, resolves, anchors included.
+  * `check-examples.js`: runs the command examples in the Markdown files, and in
+    those doc comments, against an `fvi` and a `flan`, through `ShellHarness`,
+    and compares what they show; and checks that the `fvi` takes each example
+    file under `docs/` (a `.fval` value, a `.flan` program).
   * `run-session.py`: runs one interactive session for `check-examples.js`, in
     a pseudo-terminal, and writes its transcript. It is in Python for the
     reason given under "Python" in `docs/development/building.md`.
@@ -166,13 +169,12 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     expected output. Runtime-neutral.
   * `DocFiles.js`: loads the project's Markdown files, and finds the
     example files under `docs/` (Node).
-* `reference/`: the generator of the reference, `docs/reference/`, from the doc
-  comments of the system Flan modules and skeletons, and the model which the
-  site's pages of the reference are made from too (see `site/`).
-  `generate-reference.js` (Node) is the command, which `scripts/dev-lint --docs`
-  runs. It works in two
-  steps, with a model between them, all of it runtime-neutral but for what
-  touches files:
+* `reference/`: the model of the reference, and its reading from the doc
+  comments of the system Flan modules and skeletons. The site's pages of the
+  reference are made from it (see `site/`), and the documentation checks use it:
+  the reading checks the docs and the skeletons, and the links and the examples
+  in the docs are checked at their places in their files. All of it is
+  runtime-neutral but for what touches files:
   * Reading: `ProjectReader.js` (Node) finds the modules, the skeletons, and what
     is built in. `NamespaceReader.js` reads a source's module, its skeleton, or
     both, and the skeletons of its classes, into the model, and checks that each
@@ -190,18 +192,14 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     `ReferenceFunction.js` (with its `ReferenceArg.js`s) or a
     `ReferenceConst.js`, and the source's classes, each a `ReferenceClass.js`.
     It has nothing of the layout. Over it are `NameOrder.js` (the order of
-    names), `SignatureText.js` (the text of a signature), and `MethodName.js`
-    (how a method's name is written), whatever the reference is rendered as.
-  * Rendering: `ReferenceRenderer.js` has the layout of the namespaces' pages
-    and the index, `ClassRenderer.js` that of a class's page, and
-    `LayoutUtil.js` what they share. They are over `PageAnchors.js` (a page's
-    anchors), `DocText.js` (a doc's first sentence and its examples),
-    `RecordFields.js`, `PageLinks.js` (the rewriting of a doc's links for a
-    page), and `MarkdownFiller.js` (the wrapping of its text).
+    names), `SignatureText.js` (the text of a signature), `MethodName.js` (how a
+    method's name is written), `PageOutline.js` (the sections and the entries of
+    a page, with their anchors), `DocText.js` (a doc's description and its
+    examples), and `DocCommentFile.js` (the docs, each as Markdown at its place
+    in its `.flan` file).
 
-  `ReferenceFiles.js` (Node) compares the directory with the rendered pages, and
-  writes it. The unit tests of the reading are in the library tree:
-  `ModuleReader.test.js`, `SkeletonChecker.test.js`, `ConstChecker.test.js`,
+  The unit tests of the reading are in the library tree: `ModuleReader.test.js`,
+  `SkeletonChecker.test.js`, `ConstChecker.test.js`,
   `ClassSkeletonChecker.test.js`, and `NamespaceReader.test.js` in
   `flan-parse/test/`, since they need the parser, and `BuiltInClasses.test.js`
   in `flan-exec/test/`, since it needs the classes.
@@ -230,17 +228,18 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   * Laying out the reference: `ReferencePages.js` makes the pages of the
     namespaces and the index from the model of `reference/`, as `ProjectReader`
     reads it, and `ReferenceClassPage.js` that of a class, with
-    `ReferenceEntry.js` for the entries of both, over `NodeUtil.js`, which makes
-    nodes. The prose of the doc comments is Markdown: `DocCommentReader.js` reads
-    it, each into a `DocComment.js`, which has the parts of one (its first
-    sentence, a record's fields, and its examples).
+    `ReferenceEntry.js` for the entries of both, by the pages' `PageOutline`s,
+    and over `NodeUtil.js`, which makes nodes. The prose of the doc comments is
+    Markdown: `DocCommentReader.js` reads it, each into a `DocComment.js`, which
+    has the parts of one (its first sentence, a record's fields, and its
+    examples).
   * Rendering: `HtmlRenderer.js` renders nodes, and `PageLayout.js` a whole page.
-    `SitePaths.js` finds where a link leads, on the site or on GitHub, and
-    `SiteNav.js` makes the navigation, of `NavNode.js`s, from the pages' paths
-    and the contents they list. `Highlighter.js` (Node) runs the Tree-sitter CLI,
-    whose output `HighlightedCode.js` holds, and `TypeNotation.js` is how the
-    Flan grammar highlights a signature or a type. `HtmlUtil.js` is what they
-    share, and `style.css` the style sheet.
+    `SitePaths.js` finds where a link leads, on the site or on GitHub, over
+    `RelativeLink.js`, and `SiteNav.js` makes the navigation, of `NavNode.js`s,
+    from the pages' paths and the contents they list. `Highlighter.js` (Node)
+    runs the Tree-sitter CLI, whose output `HighlightedCode.js` holds, and
+    `TypeNotation.js` is how the Flan grammar highlights a signature or a type.
+    `HtmlUtil.js` is what they share, and `style.css` the style sheet.
 
   `SiteChecker.js` then checks the links of the built pages.
 * `bench/`: the generic benchmark plumbing; the cases themselves live in

@@ -24,12 +24,13 @@ docs](../../manual/flan/style.md#guards-and-their-docs), has it.
   which adds or touches Flan writes it to the guide, and a change to the
   guide brings the existing Flan to it in the same change.
 * **A system Flan module's doc comments are also its page** in the
-  [reference](../../reference/README.md), which is generated from them (see
-  "Linting" in [building](../building.md#linting)). So those of the module and
-  of what it exports are written for a reader who has only the page, as well as
-  for one of the source:
+  [reference](../../../src/flan-system/), which is made from them when the
+  [site](../building.md#building-the-manual-as-a-site) is built. So those of the
+  module and of what it exports are written for a reader who has only the page,
+  as well as for one of the source:
   * The module, each export, and each export's arguments and result have docs.
-    The generator reports any which is missing.
+    The docs lint reports any which is missing (see
+    [Linting](../building.md#linting)).
   * The first sentence stands on its own, since the summaries have it alone. It
     ends at the first `.`, `!`, or `?` before a space, so it has no abbreviation
     such as "e.g." in it.
@@ -41,11 +42,10 @@ docs](../../manual/flan/style.md#guards-and-their-docs), has it.
   * An example is a fenced `console` block at the end of the description. The
     page has it last, after the arguments and the result, and the docs lint runs
     it as it does any [command example](../building.md#command-examples).
-  * A relative link is relative to the source file, and the generator rewrites
-    it for the page. A link to another module's file becomes one to that
-    module's page, where each export's entry is an anchor
-    (`./core/options.flan#parse`), and a link which is just an anchor
-    (`#widthof`) is to the module's own page.
+  * A relative link is relative to the source file. A link to another module's
+    file leads, on the page, to that module's page, where each export's entry is
+    an anchor (`./core/options.flan#parse`), and a link which is just an anchor
+    (`#widthof`) is to the module's own page. The docs lint checks each.
   * There are no headings, since a page's headings are its entries. There is no
     code block made by indentation, since a fence does that.
 * **Generated cases** (the areas under `conformance/labs/`) are as their
@@ -85,8 +85,8 @@ module which declares what the source has, for the docs alone, and never runs.
   [`Span`](../../manual/flan/ast/spans.md), has the guard `Record`, and its
   doc links to where the shape is documented.
 
-The reference's generator checks all of that form, and checks the skeleton
-against the built JS tree:
+The docs lint checks all of that form, and checks the skeleton against the built
+JS tree:
 
 * The names of the members, and which of them are functions.
 * How many arguments each function takes, which of them may be left out, and
@@ -108,15 +108,15 @@ and all of the members in alphabetical order. The namespace's doc comment is the
 module's, written to cover both. The skeleton has none, and begins with the
 comment which says that it is a skeleton, and which names the module.
 
-The generator reports a member which both export, or a built-in one which neither
-does, and so a source which has built-in members but no skeleton.
+The docs lint reports a member which both export, or a built-in one which
+neither does, and so a source which has built-in members but no skeleton.
 
 ### Skeletons of classes
 
 Each built-in class has a file of its own,
 <code>src/flan-system/skeletons/core/<i>name</i>/<i>ClassName</i>.flan</code>,
 and a page of its own. The source's own skeleton, beside the directory, has the
-doc of the source. The generator reports a class with no file. The skeleton is
+doc of the source. The docs lint reports a class with no file. The skeleton is
 where its methods are specified, and the documentation guidelines state [what
 goes there](../documentation-guidelines.md#what-goes-where), and what goes into
 the manual.
@@ -148,7 +148,7 @@ the manual.
   its methods, and links to the manual's page. It has an example only of the
   class as a whole, which is rare.
 * Each method, and the constructor, has an example, which ends the description
-  in its doc comment. The generator reports one with none.
+  in its doc comment. The docs lint reports one with none.
   * It is one to three entries of a session, mostly, with no more set up than
     the method needs. It shows what the method does, and the edge which matters,
     if there is one, such as a `void` for what is not found.
@@ -159,7 +159,7 @@ the manual.
 * Its methods may be in any order, as the page sorts them. Alphabetical order,
   without the `get`, is the one to write.
 
-The generator checks the class against the built-in one: its superclass, whether
+The docs lint checks the class against the built-in one: its superclass, whether
 it is `final`, whether it has a constructor, the names of its methods, and the
 arguments of each, as it checks a function's. It cannot check a constructor's
 arguments, which the implementation has no record of, or a getter's guard or

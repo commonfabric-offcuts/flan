@@ -146,9 +146,10 @@ entry2:1:5: Unexpected token `(`; expected hex digits, a tag, or `]`.
 These are the methods of the [class](../runtime/class.md) `Hash`, which every
 value of type `hash` is of; `Hash` is under `Value`. Besides the [universal
 methods](README.md#universal-methods), a hash has the getters `.tag` and
-`.blob`, which the class's [reference page](../../reference/core/base/Hash.md)
-specifies. A hash has no `.length`, `.size`, `.payload`, or bracket form; use
-`.blob` and then access the resulting `blob`.
+`.blob`, which the class's [reference
+page](../../../src/flan-system/skeletons/core/base/Hash.flan) specifies. A hash
+has no `.length`, `.size`, `.payload`, or bracket form; use `.blob` and then
+access the resulting `blob`.
 
 ## References
 

@@ -133,17 +133,6 @@ export class MarkdownDoc {
   static #SETEXT_REGEX = /^ {0,3}(=+|-+)[ \t]*$/;
 
   /**
-   * Makes the anchor for a heading, before any de-duplicating suffix (see
-   * `HeadingAnchors`).
-   *
-   * @param {string} heading The heading's text, as written in Markdown.
-   * @returns {string} The anchor.
-   */
-  static slugOf(heading) {
-    return HeadingAnchors.slugOf(MarkdownDoc.#plainTextOf(heading));
-  }
-
-  /**
    * Finds the fenced blocks, and blanks their lines (fences included, each
    * character made a space, so that offsets stay as they were) in the given
    * copy of the lines, leaving the prose.

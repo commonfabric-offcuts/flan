@@ -33,11 +33,12 @@ type `object` whatever its class.
 
 Every object is of a **class**, as every value is: a [function](./function.md)
 and a [stream](./streams.md) are both objects, and
-[`.class`](../../reference/core/base/Any.md#class) tells them apart. A class is
-itself an object (see [classes](./class.md)). The classes of objects, and only
-they, are under `Object`, so <code><i>x</i> instanceof Object</code> holds of
-every object and of nothing else (not of an `iota`: `Iota` is beside `Object`).
-They are these, each by name in [`core:base`](./imports.md#core):
+[`.class`](../../../src/flan-system/skeletons/core/base/Any.flan#class) tells
+them apart. A class is itself an object (see [classes](./class.md)). The classes
+of objects, and only they, are under `Object`, so <code><i>x</i> instanceof
+Object</code> holds of every object and of nothing else (not of an `iota`:
+`Iota` is beside `Object`). They are these, each by name in
+[`core:base`](./imports.md#core):
 
 * `Function` -- A [function](./function.md).
 * `Guard` -- A built-in [guard](./guards.md).
@@ -68,8 +69,9 @@ They are these, each by name in [`core:base`](./imports.md#core):
 
 What an object does is a matter of its class, which is to say its methods.
 Besides the [methods every object has](#methods), an object has those which its
-class's page in the [reference](../../reference/core/base.md) has entries for. A
-method an object does not have is a [runtime
+class's page in the
+[reference](../../../src/flan-system/skeletons/core/base.flan) has entries for.
+A method an object does not have is a [runtime
 error](../flan/errors.md#runtime-error-catalog), as it is for any value.
 
 An object's name is its `iota`'s: `.iota.name`. A built-in object's `iota`
@@ -98,9 +100,10 @@ true
 ## Methods
 
 Every object has the methods of the class `Object`, which the class's [reference
-page](../../reference/core/base/Object.md) specifies. Those are the [universal
-methods](../data-model/README.md#universal-methods), which `Object` inherits
-from `Any`, and [`.iota`](../../reference/core/base/Object.md#iota), the
+page](../../../src/flan-system/skeletons/core/base/Object.flan) specifies. Those
+are the [universal methods](../data-model/README.md#universal-methods), which
+`Object` inherits from `Any`, and
+[`.iota`](../../../src/flan-system/skeletons/core/base/Object.flan#iota), the
 object's identity.
 
 ## Output forms

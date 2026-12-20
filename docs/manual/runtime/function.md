@@ -37,12 +37,13 @@ where the function is described. A call may produce
 
 ## Methods
 
-Besides [an object's](../../reference/core/base/Object.md), a function has the
-methods of the class `Function`, which its [reference
-page](../../reference/core/base/Function.md) specifies:
-[`op ()`](../../reference/core/base/Function.md#call-operator-fx), which a call
-calls, and [`.name`](../../reference/core/base/Function.md#name). Its `iota` has
-the same name, as a `string`, or none for a function with no name.
+Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
+a function has the methods of the class `Function`, which its [reference
+page](../../../src/flan-system/skeletons/core/base/Function.flan) specifies:
+[`op ()`](../../../src/flan-system/skeletons/core/base/Function.flan#call-operator-fx),
+which a call calls, and
+[`.name`](../../../src/flan-system/skeletons/core/base/Function.flan#name). Its
+`iota` has the same name, as a `string`, or none for a function with no name.
 
 ```console
 $ flan
@@ -67,11 +68,11 @@ a [forwarder](./vats.md#what-crosses), whose call is a cross-vat call, as
 its other methods' are. No value of a data type is one.
 
 A built-in method which takes something to call (an array's
-[`map`](../../reference/core/base/Array.md#map), say) takes any callable, and
-calls it as a call does, by its method `op ()`: so a forwarder for a function of
-another vat serves as well as the function itself. Its argument's type is
-written `Callable`, which names this description, not a class. An argument which
-is not a callable is the error a call of it raises,
+[`map`](../../../src/flan-system/skeletons/core/base/Array.flan#map), say) takes
+any callable, and calls it as a call does, by its method `op ()`: so a forwarder
+for a function of another vat serves as well as the function itself. Its
+argument's type is written `Callable`, which names this description, not a
+class. An argument which is not a callable is the error a call of it raises,
 [`NotCallable`](../flan/errors.md#notcallable), or
 [`ObjectLacksMethod`](../flan/errors.md#objectlacksmethod) for an object,
 located at the argument, before anything is called.

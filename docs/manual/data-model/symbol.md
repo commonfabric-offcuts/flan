@@ -26,9 +26,10 @@ long: more than 1024 code points.``, problem `core.problem.SymbolTooLong@1`.
 
 Tags are symbols: the `.tag` of a [`pickle`](pickle.md) (its type tag) and of a
 [`hash`](hash.md) (its algorithm tag) is a symbol whose string is the tag's
-text, and [`.hash()`](../../reference/core/base/Any.md#hash) names its algorithm
-with a symbol. A tag is written in its own syntax after a pickle's `#` and
-before a hash's `:`, never as a symbol literal there.
+text, and
+[`.hash()`](../../../src/flan-system/skeletons/core/base/Any.flan#hash) names
+its algorithm with a symbol. A tag is written in its own syntax after a pickle's
+`#` and before a hash's `:`, never as a symbol literal there.
 
 A [`record`](record.md)'s keys are symbols too. A key is written as its
 name, in a record's own key syntax (`{ a: 1, "x y": 2 }`), never as a
@@ -122,7 +123,8 @@ takes, and its string is the tag: `#(@Tag@1)(1)` is `#Tag@1(1)`.
 These are the methods of the [class](../runtime/class.md) `Symbol`, which every
 value of type `symbol` is of; `Symbol` is under `Value`. Besides the [universal
 methods](README.md#universal-methods), a symbol has the getter `.string`, which
-the class's [reference page](../../reference/core/base/Symbol.md) specifies. A
+the class's [reference
+page](../../../src/flan-system/skeletons/core/base/Symbol.flan) specifies. A
 symbol has no `.length`, `.size`, or bracket form; use `.string` and then access
 the resulting string.
 

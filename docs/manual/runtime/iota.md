@@ -4,8 +4,8 @@ Runtime library: `iota`
 An `iota` is the least thing that has identity: an [identity-bearing
 object](./README.md#identity-bearing-objects) with a sequence number, which is
 its identity, and possibly a name. A program makes one, with
-[`intrinsics.iota()`](../../reference/core/base/Intrinsics.md#iota), where it
-needs something that is equal to itself and to nothing else.
+[`intrinsics.iota()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota),
+where it needs something that is equal to itself and to nothing else.
 
 ## The value
 
@@ -40,16 +40,17 @@ An `iota` is of the [class](./class.md) `Iota`, which is directly under `Any`,
 beside `Value` and `Object` (an `iota` is not an object). It has the [universal
 methods](../data-model/README.md#universal-methods), and the getters `.sequence`
 and `.name`, which the class's [reference
-page](../../reference/core/base/Iota.md) specifies. It has no `.iota`, which an
-object has: an `iota` is an identity, rather than having one.
+page](../../../src/flan-system/skeletons/core/base/Iota.flan) specifies. It has
+no `.iota`, which an object has: an `iota` is an identity, rather than having
+one.
 
 ## Making one
 
-[`intrinsics.iota()`](../../reference/core/base/Intrinsics.md#iota) makes an
-`iota`, with the next sequence number of the [vat](./README.md#vats) it is
-evaluated in, as making an object there takes one. Each vat has an [intrinsics
-object](./intrinsics.md) of its own, which makes the vat's `iota`s, and which
-every program has as `intrinsics` without importing it.
+[`intrinsics.iota()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota)
+makes an `iota`, with the next sequence number of the [vat](./README.md#vats) it
+is evaluated in, as making an object there takes one. Each vat has an
+[intrinsics object](./intrinsics.md) of its own, which makes the vat's `iota`s,
+and which every program has as `intrinsics` without importing it.
 
 ```console
 $ flan

@@ -48,9 +48,10 @@ made.
 * By [<code>new Error(<i>problem</i>, cause: <i>c</i>, stack:
   <i>s</i>)</code>](../flan/expressions.md#construction-new),
   the class's `op new`, whose arguments its [reference
-  entry](../../reference/core/base/Error.md#constructor) specifies. It captures
-  the stack at the `new` unless given one, its first frame the `new` itself. A
-  wrong argument is a catchable error, as any method's is.
+  entry](../../../src/flan-system/skeletons/core/base/Error.flan#constructor)
+  specifies. It captures the stack at the `new` unless given one, its first
+  frame the `new` itself. A wrong argument is a catchable error, as any method's
+  is.
 * By a `throw` of a pickle, or the braced <code>throw { <i>problem</i>, cause:
   <i>c</i>, stack: <i>s</i> }</code>, which is the same construction:
   <code>throw <i>pickle</i></code> makes what <code>throw new
@@ -83,7 +84,8 @@ calls are; throwing one already made does not.
 
 ## Methods
 
-Besides [an object's](../../reference/core/base/Object.md), an error has the
-getters `.problem`, `.stack`, and `.cause`, which give what it carries. The
-class's [reference page](../../reference/core/base/Error.md) specifies them, and
-the constructor.
+Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
+an error has the getters `.problem`, `.stack`, and `.cause`, which give what it
+carries. The class's [reference
+page](../../../src/flan-system/skeletons/core/base/Error.flan) specifies them,
+and the constructor.

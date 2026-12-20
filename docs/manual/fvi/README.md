@@ -589,7 +589,7 @@ passing `it`, which is why the examples above simply echo their input back in
 canonical form. Flan itself (variables, literals, getter calls, method calls,
 bracket forms, and calls, and what each yields) is specified in the
 [Flan](../flan/README.md) page, and the methods of each type's class in the
-[reference](../../reference/core/base.md).
+[reference](../../../src/flan-system/skeletons/core/base.flan).
 
 For each value read, every expression of the list is evaluated in order and
 each result is written, so the output is grouped by value. That holds for an

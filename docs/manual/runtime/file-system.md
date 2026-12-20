@@ -18,11 +18,12 @@ The file system is an [object](./object.md) of the [class](./class.md)
 
 ## Methods
 
-Besides [an object's](../../reference/core/base/Object.md), the file system has
-two methods, `.openRead()` and `.openWrite()`, which the class's [reference
-page](../../reference/core/base/FileSystem.md) specifies. `.openRead()` gives an
-[input stream](./streams.md#input-streams), and `.openWrite()` an [output
-stream](./streams.md).
+Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
+the file system has two methods, `.openRead()` and `.openWrite()`, which the
+class's [reference
+page](../../../src/flan-system/skeletons/core/base/FileSystem.flan) specifies.
+`.openRead()` gives an [input stream](./streams.md#input-streams), and
+`.openWrite()` an [output stream](./streams.md).
 
 A path is a `string`, which the evaluating context resolves, as relative to
 the current directory for `flan`; nothing in it is expanded, and `-` is a

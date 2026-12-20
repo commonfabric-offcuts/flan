@@ -14,8 +14,6 @@ describe('constructor()', () => {
     const list   = '* `a :: Int`: An a,\n  over lines.\n\n* `b :: X | @y`:\n  A b.';
     const fields = new RecordFields(`A. B.\n\n${list}`);
 
-    expect(fields.description).toBe('A. B.');
-    expect(fields.list).toBe(list);
     expect(fields.malformed).toStrictEqual([]);
     expect(fields.fields)
       .toStrictEqual([fieldOf('a', 'Int'), fieldOf('b', 'X | @y')]);
@@ -45,11 +43,7 @@ describe('constructor()', () => {
     ['a list which is not of fields', 'A.\n\n* `b`: A b.\n* C.'],
     ['a list of fields which does not end it', 'A.\n\n* `b :: Int`: A b.\n\nC.']
   ])('finds no fields in a description with %s', (what_unused, text) => {
-    const fields = new RecordFields(text);
-
-    expect(fields.description).toBe(text);
-    expect(fields.list).toBe('');
-    expect(fields.fields).toStrictEqual([]);
+    expect(new RecordFields(text).fields).toStrictEqual([]);
   });
 
   test('notes each item of a list of fields which is not one', () => {

@@ -361,18 +361,17 @@ its operands, and each a call of the first operand's method for the operator
   hold the result.
 
 `int` and `float` have the methods (see the classes
-[`Int`](../../reference/core/base/Int.md#operators) and
-[`Float`](../../reference/core/base/Float.md#operators)). The two operands must be of
-one class: an `int` and a `float`, or either with a value of another class,
-are a runtime error (``Cannot add a value of class `Int` and one of class
-`Float`.``), and a first operand whose class has no such method is the
-runtime error of a method call of a method its class does not have. On
+[`Int`](../../../src/flan-system/skeletons/core/base/Int.flan#operators) and
+[`Float`](../../../src/flan-system/skeletons/core/base/Float.flan#operators)).
+The two operands must be of one class: an `int` and a `float`, or either with a
+value of another class, are a runtime error (``Cannot add a value of class `Int`
+and one of class `Float`.``), and a first operand whose class has no such method
+is the runtime error of a method call of a method its class does not have. On
 `int`s, a result too large is a runtime error, as a literal too large is a
 syntax error (see [limits](../limits.md)). On `float`s, the operators follow
-IEEE 754, as JS's do, so nothing is an error: dividing by zero gives an
-infinity or `nan` (and a remainder by zero, `nan`), a result too large gives
-an infinity, `-0.0` is kept, and `**` takes any exponent (`2.0 ** -1.0` is
-`0.5`).
+IEEE 754, as JS's do, so nothing is an error: dividing by zero gives an infinity
+or `nan` (and a remainder by zero, `nan`), a result too large gives an infinity,
+`-0.0` is kept, and `**` takes any exponent (`2.0 ** -1.0` is `0.5`).
 
 * `**` binds tightest, then `*`, `/`, and `%`, then `+` and `-`. Operators
   of one level join from the left, but `**` joins from the right:
@@ -531,16 +530,16 @@ method for the operator:
 * `a | b`: the bitwise "or".
 
 `int` has the methods (see the class
-[`Int`](../../reference/core/base/Int.md#operators)), and they
-work as JS's on `bigint`s do: an `int` is read as an unbounded two's
-complement, so `-8 & 7` is `0` and `-1 ^ 5` is `-6`; a negative amount
-shifts the other way (`1 << -1` is `0`). There is no `>>>`, which has no
-meaning on unbounded numbers. A second operand of another class is a runtime
-error (``Cannot bitwise-and a value of class `Int` and one of class `Float`.``,
-and "shift", "bitwise-or", and "bitwise-xor" likewise), and a left shift
-whose result would be too large is the runtime error for an `int` too large,
-before anything is computed. The prefix operator `~`, the bitwise "not",
-is a [prefix operator](#prefix-operators).
+[`Int`](../../../src/flan-system/skeletons/core/base/Int.flan#operators)), and
+they work as JS's on `bigint`s do: an `int` is read as an unbounded two's
+complement, so `-8 & 7` is `0` and `-1 ^ 5` is `-6`; a negative amount shifts
+the other way (`1 << -1` is `0`). There is no `>>>`, which has no meaning on
+unbounded numbers. A second operand of another class is a runtime error
+(``Cannot bitwise-and a value of class `Int` and one of class `Float`.``, and
+"shift", "bitwise-or", and "bitwise-xor" likewise), and a left shift whose
+result would be too large is the runtime error for an `int` too large, before
+anything is computed. The prefix operator `~`, the bitwise "not", is a [prefix
+operator](#prefix-operators).
 
 `<<` and `>>` bind tightest, then `&`, then `^`, then `|`, as in JS, and
 operators of one level join from the left: `1 | 2 ^ 3 & 4 << 1` is
@@ -758,15 +757,17 @@ expression has a value is written after it; see [the `?`
 operator](#the--operator).)
 
 * `!a`: on a `boolean`, the logical "not" (see
-  [`Boolean`](../../reference/core/base/Boolean.md#logical-not-operator-x)).
+  [`Boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan#logical-not-operator-x)).
 * `~a`: on an `int`, the bitwise "not", the ones' complement (see
-  [`Int`](../../reference/core/base/Int.md#bitwise-not-operator-x)).
+  [`Int`](../../../src/flan-system/skeletons/core/base/Int.flan#bitwise-not-operator-x)).
 * `+a`: on an `int` or a `float`, the value itself (see
-  [`Int`](../../reference/core/base/Int.md#plus-operators-x-and-x--y) and
-  [`Float`](../../reference/core/base/Float.md#plus-operators-x-and-x--y)).
+  [`Int`](../../../src/flan-system/skeletons/core/base/Int.flan#plus-operators-x-and-x--y)
+  and
+  [`Float`](../../../src/flan-system/skeletons/core/base/Float.flan#plus-operators-x-and-x--y)).
 * `-a`: on an `int` or a `float`, the negation (see
-  [`Int`](../../reference/core/base/Int.md#minus-operators--x-and-x---y) and
-  [`Float`](../../reference/core/base/Float.md#minus-operators--x-and-x---y)).
+  [`Int`](../../../src/flan-system/skeletons/core/base/Int.flan#minus-operators--x-and-x---y)
+  and
+  [`Float`](../../../src/flan-system/skeletons/core/base/Float.flan#minus-operators--x-and-x---y)).
 
 No other class has any of these methods, so `!1`, `~true`, and `-"a"` are runtime
 errors, of a method call of a method the receiver's class does not have, which

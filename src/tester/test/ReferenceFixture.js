@@ -140,8 +140,12 @@ export class ReferenceFixture {
    *   `reference/`.
    */
   static render(namespaces) {
-    const pages = new ReferencePages(namespaces, (path) =>
-      (path === 'docs/manual/runtime/imports.md') ? 'imports.html' : null);
+    const paths = new Map([
+      ['docs/manual/runtime/imports.md', 'imports.html'],
+      ...ReferencePages.pagesOf(namespaces)
+    ]);
+    const pages =
+      new ReferencePages(namespaces, (path) => paths.get(path) ?? null);
     const docs  = new Map(pages.render().map((doc) => [doc.page, doc]));
 
     const docAt = (page) =>

@@ -105,7 +105,8 @@ $ flan
 These are the methods of the [class](../runtime/class.md) `Int`, which every
 value of type `int` is of; `Int` is under `Value`. Besides the [universal
 methods](README.md#universal-methods), an `int` has the ones which the class's
-[reference page](../../reference/core/base/Int.md) specifies.
+[reference page](../../../src/flan-system/skeletons/core/base/Int.flan)
+specifies.
 
 Those are what the [arithmetic
 operators](../flan/operators.md#arithmetic-operators), the [bitwise

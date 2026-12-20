@@ -142,19 +142,20 @@ $ flan
 
 ## Methods
 
-Besides [an object's](../../reference/core/base/Object.md), `vats` has one
-method, `.make()`, which makes a vat of a program's AST, a
+Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
+`vats` has one method, `.make()`, which makes a vat of a program's AST, a
 [`ProgramAst`](../flan/ast/ProgramAst.md). The class `Vats`' [reference
-page](../../reference/core/base/Vats.md) specifies it. The vat is granted
-nothing yet: that is its `init`'s.
+page](../../../src/flan-system/skeletons/core/base/Vats.flan) specifies it. The
+vat is granted nothing yet: that is its `init`'s.
 
 ## The `Vat` class
 
 A made vat is an object of the class `Vat`, whose methods the class's [reference
-page](../../reference/core/base/Vat.md) specifies. Its main method is `init`; the
-others are for its **controller**, the program holding it: `.end()`, `.ended`,
-and `.endReason`, which are about its [ending](#ending), and `.children` and
-`.reap()`, which are about [the vats it made](#the-controllers-power-over-its-tree).
+page](../../../src/flan-system/skeletons/core/base/Vat.flan) specifies. Its main
+method is `init`; the others are for its **controller**, the program holding it:
+`.end()`, `.ended`, and `.endReason`, which are about its [ending](#ending), and
+`.children` and `.reap()`, which are about [the vats it
+made](#the-controllers-power-over-its-tree).
 
 ```console
 $ flan
@@ -229,18 +230,19 @@ stands for it there is the receiving vat's own:
   a [`StreamMark`](./streams.md#streammark), a
   [`FormatReader`](./data-formats.md#formatreader), or a breaker (an exit
   breaker among them), crosses as a **forwarder**: an object of the receiving
-  vat, of the class [`Forwarder`](../../reference/core/base/Forwarder.md), whose
-  `iota` is a fresh one of that vat's own, named as the object's is. It answers the
-  methods every object has itself (`iota`, `class`, `==`, and the rest) but `op
-  as`, which an object may define as its
-  own; and every other method call, a call of it included, is a **cross-vat
-  call** (so is an operator's call of one of its methods: `f + 1`, `f as C`,
-  `x as f`, and `x instanceof f`): the object's method, called in the object's
-  own vat, synchronously, its arguments crossing into that vat and its result
-  back, as here. An `iota` the method makes is of the object's vat. So a
-  forwarder for a function is a [callable](./function.md#callables) like the
-  function, which a built-in method that calls what it is given
-  (`[1, 2].map(f)`) calls across the vats in the same way.
+  vat, of the class
+  [`Forwarder`](../../../src/flan-system/skeletons/core/base/Forwarder.flan),
+  whose `iota` is a fresh one of that vat's own, named as the object's is. It
+  answers the methods every object has itself (`iota`, `class`, `==`, and the
+  rest) but `op as`, which an object may define as its own; and every other
+  method call, a call of it included, is a **cross-vat call** (so is an
+  operator's call of one of its methods: `f + 1`, `f as C`, `x as f`, and
+  `x instanceof f`): the object's method, called in the object's own vat,
+  synchronously, its arguments crossing into that vat and its result back, as
+  here. An `iota` the method makes is of the object's vat. So a forwarder for a
+  function is a [callable](./function.md#callables) like the function, which a
+  built-in method that calls what it is given (`[1, 2].map(f)`) calls across the
+  vats in the same way.
 * **Any other `iota`** crosses as a stand-in: an `iota` of the receiving
   vat's own, named as the original is.
 
@@ -271,11 +273,12 @@ there: a vat which passes its own `exit` lets the receiver end it, and a
 ## Errors
 
 * A program given to
-  [`.make()`](../../reference/core/base/Vats.md#make) which is not one, an unbound variable
-  (in a program which declares `main`, or one `grantNames` rules out), and an
-  import of what is not there are runtime errors of the call, which the caller
-  can catch, the unbound variable found first. The last two are located in the
-  given program, not the caller's, by the fact `span` of their problems (see
+  [`.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make) which
+  is not one, an unbound variable (in a program which declares `main`, or one
+  `grantNames` rules out), and an import of what is not there are runtime errors
+  of the call, which the caller can catch, the unbound variable found first. The
+  last two are located in the given program, not the caller's, by the fact
+  `span` of their problems (see
   [`UnboundVariable`](../flan/errors.md#unboundvariable) and
   [`ImportNoName`](../flan/errors.md#importnoname) and its kin), a record as a
   stack frame's `span` is, which `core:errors`' `locationOf()` gives by lines
@@ -337,13 +340,14 @@ $ flan
 
 ### The controller's power over its tree
 
-Through [`.children`](../../reference/core/base/Vat.md#children), a controller
-reaches the whole tree of vats beneath it, much as a POSIX process manages its
-children, and it has full power over every one: it can end each one, not only
-watch it. That is no more than it could arrange anyway: it could grant the vat
-it makes a `vats` of its own making, one which hands it every vat made through
-it, and hold exactly this power. `.children` makes that power plain rather than
-hard to get.
+Through
+[`.children`](../../../src/flan-system/skeletons/core/base/Vat.flan#children), a
+controller reaches the whole tree of vats beneath it, much as a POSIX process
+manages its children, and it has full power over every one: it can end each one,
+not only watch it. That is no more than it could arrange anyway: it could grant
+the vat it makes a `vats` of its own making, one which hands it every vat made
+through it, and hold exactly this power. `.children` makes that power plain
+rather than hard to get.
 
 ### Ending
 
@@ -356,9 +360,10 @@ only what reporting it takes (why it ended, and its children), and a
 forwarder in another vat for one of its objects lets go of the object, as a
 call through it raises `VatEnded` anyway. An ended vat stays listed among
 its maker's children until its controller reaps it
-([`.reap()`](../../reference/core/base/Vat.md#reap)), as a POSIX process reaps a
-child. Nothing reaps one by itself, so a long-lived controller making many
-short-lived vats keeps a growing list unless it reaps them.
+([`.reap()`](../../../src/flan-system/skeletons/core/base/Vat.flan#reap)), as a
+POSIX process reaps a child. Nothing reaps one by itself, so a long-lived
+controller making many short-lived vats keeps a growing list unless it reaps
+them.
 
 What is uncatchable in a vat is catchable in the vat which made it: the
 erroring vat ends, and whatever has it observes that.
@@ -373,7 +378,7 @@ first step there.
 
 ## See also
 
-* [`.parse()`](../../reference/core/base/FlanCodeFormat.md#parse) of
-  `dataFormats.flanCode`: parsing a program, its `form:`, and a `prelude:` of
+* [`.parse()`](../../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#parse)
+  of `dataFormats.flanCode`: parsing a program, its `form:`, and a `prelude:` of
   imports.
 * [Vats](./README.md#vats), and what a program is granted.

@@ -13,10 +13,15 @@ const KINDS = new Map([
 ]);
 
 const PATHS = new SitePaths(
-  [
-    'index.html', 'manual/index.html', 'manual/a/b.html', 'ref/x.html',
-    'ref/index.html'
-  ],
+  new Map([
+    ['README.md', 'index.html'],
+    ['docs/manual/README.md', 'manual/index.html'],
+    ['docs/manual/a/b.md', 'manual/a/b.html'],
+    ['src/ref', 'ref/index.html'],
+    ['src/ref/README.md', 'other.html'],
+    ['src/ref/x.flan', 'ref/x.html'],
+    ['src/ref/skel/x.flan', 'ref/x.html']
+  ]),
   (path) => /** @type {?('file' | 'dir')} */ (KINDS.get(path) ?? null));
 
 const GITHUB = 'https://github.com/commonfabric-offcuts/flan';
@@ -36,15 +41,16 @@ describe('placeOf()', () => {
 describe('pageOf()', () => {
   // No file need be there for a page to stand for its path.
   test.each`
-    path                    | expected
-    ${'README.md'}          | ${'index.html'}
-    ${'docs/manual'}        | ${'manual/index.html'}
-    ${'docs/manual/a/b.md'} | ${'manual/a/b.html'}
-    ${'docs/ref/x.md'}      | ${'ref/x.html'}
-    ${'docs/ref'}           | ${'ref/index.html'}
-    ${'docs/ref/y.md'}      | ${null}
-    ${'docs/manual/a'}      | ${null}
-    ${'src/x.flan'}         | ${null}
+    path                     | expected
+    ${'README.md'}           | ${'index.html'}
+    ${'docs/manual'}         | ${'manual/index.html'}
+    ${'docs/manual/a/b.md'}  | ${'manual/a/b.html'}
+    ${'src/ref/x.flan'}      | ${'ref/x.html'}
+    ${'src/ref/skel/x.flan'} | ${'ref/x.html'}
+    ${'src/ref'}             | ${'ref/index.html'}
+    ${'src/ref/skel'}        | ${null}
+    ${'docs/manual/a'}       | ${null}
+    ${'src/x.flan'}          | ${null}
   `('is `$expected` for `$path`', ({ path, expected }) => {
     expect(PATHS.pageOf(path)).toBe(expected);
   });

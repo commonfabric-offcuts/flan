@@ -78,7 +78,7 @@ payload, a message's name and arguments, a `quant`'s unit and value, a `hash`'s
 tag and payload) are compared by this same definition, each with the part at its
 position in the other value: two parts of different types are not equal, and for
 two of one type, the answer is that of the first one's own method
-[`op :==:`](../../reference/core/base/Any.md#data-model-equality-operators-x--y-and-x--y),
+[`op :==:`](../../../src/flan-system/skeletons/core/base/Any.flan#data-model-equality-operators-x--y-and-x--y),
 given the second. So where two values have parts of different types at a
 position, those are not equal, and neither are the values that contain them.
 
@@ -95,7 +95,7 @@ either is equal only to itself.
 
 In Flan, the [comparisons](../runtime/comparison.md) `:==:` and `:!=:` say
 whether two values are equal, and so does the universal method
-[`op :==:`](../../reference/core/base/Any.md#data-model-equality-operators-x--y-and-x--y).
+[`op :==:`](../../../src/flan-system/skeletons/core/base/Any.flan#data-model-equality-operators-x--y-and-x--y).
 
 ## Order
 
@@ -150,7 +150,7 @@ A value's parts are compared by this same definition, each with the part at its
 position in the other value: two parts of different types are in the order of
 their types, as above, and for two of one type, the answer is that of the first
 one's own method
-[`op :<=>:`](../../reference/core/base/Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
+[`op :<=>:`](../../../src/flan-system/skeletons/core/base/Any.flan#trinary-compare-operators-x--y-x--y-and-the-like),
 given the second.
 
 The types of the [runtime library](../runtime/README.md) which are not data
@@ -169,7 +169,7 @@ the comparison gets that far down.
 In Flan, the [comparisons](../runtime/comparison.md) `:<=>:` (the trinary
 compare), `:<:`, `:<=:`, `:>:`, and `:>=:` say how two values are ordered, and
 so does the universal method
-[`op :<=>:`](../../reference/core/base/Any.md#trinary-compare-operators-x--y-x--y-and-the-like)
+[`op :<=>:`](../../../src/flan-system/skeletons/core/base/Any.flan#trinary-compare-operators-x--y-x--y-and-the-like)
 for two values of one type.
 
 A method or comparison which says where one value stands against another,
@@ -232,9 +232,9 @@ In Flan, the [comparison operators](../flan/operators.md#comparison-operators)
 the [intrinsics object](../runtime/intrinsics.md)'s [comparison
 methods](../runtime/comparison.md), are the intra-type comparisons, and so are
 the universal methods
-[`op ==`](../../reference/core/base/Any.md#intra-type-equality-operators-x--y-and-x--y)
+[`op ==`](../../../src/flan-system/skeletons/core/base/Any.flan#intra-type-equality-operators-x--y-and-x--y)
 and
-[`op <=>`](../../reference/core/base/Any.md#quaternary-compare-operators-x--y-x--y-and-the-like).
+[`op <=>`](../../../src/flan-system/skeletons/core/base/Any.flan#quaternary-compare-operators-x--y-x--y-and-the-like).
 
 ## Types
 
@@ -289,7 +289,8 @@ Each type's page has the same five sections, in the same order:
 * **Flan syntax**: what [Flan](../flan/README.md) adds to the type's FVAL1
   syntax.
 * **Methods**: the type's class, the rules which its methods share, and a link
-  to the class's page in the [reference](../../reference/core/base.md), which
+  to the class's page in the
+  [reference](../../../src/flan-system/skeletons/core/base.flan), which
   specifies each method.
 
 ## Common definitions
@@ -464,17 +465,17 @@ first operand's method of the same name (`a + b` calls `op +`), as Flan's
 [desugaring](../flan/desugaring.md) states.
 
 The class of each type has a page in the
-[reference](../../reference/core/base.md), with an entry for each of its
-methods. A method the class does not have is a runtime error. An entry gives the
-method's signature in the manual's type notation. That of an operator or a
-bracket form is headed by its name in words, and has the method's own name in
-its signature, as in `."op []"(index :: Int)`.
+[reference](../../../src/flan-system/skeletons/core/base.flan), with an entry
+for each of its methods. A method the class does not have is a runtime error. An
+entry gives the method's signature in the manual's type notation. That of an
+operator or a bracket form is headed by its name in words, and has the method's
+own name in its signature, as in `."op []"(index :: Int)`.
 
 ### Methods several types share
 
 A method means the same wherever it applies. The class's page in the
-[reference](../../reference/core/base.md) specifies what it does for one type,
-and this section has the rules which the types share.
+[reference](../../../src/flan-system/skeletons/core/base.flan) specifies what it
+does for one type, and this section has the rules which the types share.
 
 Most of these methods yield a value, so that one can be followed by another. A
 lookup, which is `op []` or one of the `locate` methods, may [produce
@@ -613,22 +614,22 @@ itself included by `op [..]` and not by `op [..!]`.
 
 Every value has the methods of the [class](../runtime/class.md) `Any`, which
 every other class is under. The class's [reference
-page](../../reference/core/base/Any.md) specifies them:
+page](../../../src/flan-system/skeletons/core/base/Any.flan) specifies them:
 
-* [`.class`](../../reference/core/base/Any.md#class) and
-  [`.hash()`](../../reference/core/base/Any.md#hash), which give the value's
-  class and its [hash](./hashing.md).
+* [`.class`](../../../src/flan-system/skeletons/core/base/Any.flan#class) and
+  [`.hash()`](../../../src/flan-system/skeletons/core/base/Any.flan#hash), which
+  give the value's class and its [hash](./hashing.md).
 * Four which compare it with another value:
-  [`op :==:`](../../reference/core/base/Any.md#data-model-equality-operators-x--y-and-x--y)
+  [`op :==:`](../../../src/flan-system/skeletons/core/base/Any.flan#data-model-equality-operators-x--y-and-x--y)
   and
-  [`op :<=>:`](../../reference/core/base/Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
+  [`op :<=>:`](../../../src/flan-system/skeletons/core/base/Any.flan#trinary-compare-operators-x--y-x--y-and-the-like),
   by the data model's [equality](#equality) and [order](#order), and
-  [`op ==`](../../reference/core/base/Any.md#intra-type-equality-operators-x--y-and-x--y)
+  [`op ==`](../../../src/flan-system/skeletons/core/base/Any.flan#intra-type-equality-operators-x--y-and-x--y)
   and
-  [`op <=>`](../../reference/core/base/Any.md#quaternary-compare-operators-x--y-x--y-and-the-like),
+  [`op <=>`](../../../src/flan-system/skeletons/core/base/Any.flan#quaternary-compare-operators-x--y-x--y-and-the-like),
   by the [intra-type comparisons](#the-intra-type-comparisons).
-* [`op as`](../../reference/core/base/Any.md#coercion-operator-x-as-c), the
-  value's side of the [coercion
+* [`op as`](../../../src/flan-system/skeletons/core/base/Any.flan#coercion-operator-x-as-c),
+  the value's side of the [coercion
   operator](../flan/operators.md#the-coercion-operator-as) `as`.
 
 A class's own page has an entry for one of these only if the class defines it
@@ -642,23 +643,23 @@ a `quant` compare its value by the value's own method of the same name.
 
 The reference specifies the methods of each type on the page of its class, and
 every value has the universal methods too:
-[`Array`](../../reference/core/base/Array.md),
-[`Blob`](../../reference/core/base/Blob.md),
-[`Boolean`](../../reference/core/base/Boolean.md),
-[`Float`](../../reference/core/base/Float.md),
-[`Hash`](../../reference/core/base/Hash.md),
-[`Int`](../../reference/core/base/Int.md),
-[`Message`](../../reference/core/base/Message.md),
-[`Null`](../../reference/core/base/Null.md),
-[`Pickle`](../../reference/core/base/Pickle.md),
-[`Quant`](../../reference/core/base/Quant.md),
-[`Record`](../../reference/core/base/Record.md),
-[`String`](../../reference/core/base/String.md),
-[`Symbol`](../../reference/core/base/Symbol.md), and
-[`Undefined`](../../reference/core/base/Undefined.md). Where the methods of a
-type share rules of their own, its page here has them, under "Methods". The
-classes of the [runtime](../runtime/README.md)'s objects have pages in the
-reference too.
+[`Array`](../../../src/flan-system/skeletons/core/base/Array.flan),
+[`Blob`](../../../src/flan-system/skeletons/core/base/Blob.flan),
+[`Boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan),
+[`Float`](../../../src/flan-system/skeletons/core/base/Float.flan),
+[`Hash`](../../../src/flan-system/skeletons/core/base/Hash.flan),
+[`Int`](../../../src/flan-system/skeletons/core/base/Int.flan),
+[`Message`](../../../src/flan-system/skeletons/core/base/Message.flan),
+[`Null`](../../../src/flan-system/skeletons/core/base/Null.flan),
+[`Pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan),
+[`Quant`](../../../src/flan-system/skeletons/core/base/Quant.flan),
+[`Record`](../../../src/flan-system/skeletons/core/base/Record.flan),
+[`String`](../../../src/flan-system/skeletons/core/base/String.flan),
+[`Symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan), and
+[`Undefined`](../../../src/flan-system/skeletons/core/base/Undefined.flan).
+Where the methods of a type share rules of their own, its page here has them,
+under "Methods". The classes of the [runtime](../runtime/README.md)'s objects
+have pages in the reference too.
 
 ## Future types
 

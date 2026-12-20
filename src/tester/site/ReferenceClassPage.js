@@ -1,5 +1,5 @@
-import { HeadingAnchors } from '../lint/HeadingAnchors.js';
 import { MethodName } from '../reference/MethodName.js';
+import { PageOutline } from '../reference/PageOutline.js';
 import { SignatureText } from '../reference/SignatureText.js';
 import { DocNode } from './DocNode.js';
 import { NodeUtil } from './NodeUtil.js';
@@ -8,6 +8,10 @@ import { SiteDoc } from './SiteDoc.js';
 
 /**
  * @typedef {import('../reference/BuiltInClass.js').TypeInherited} TypeInherited
+ */
+/**
+ * @typedef {import('../reference/PageOutline.js').TypeOutlineEntry}
+ *   TypeOutlineEntry
  */
 /**
  * @typedef {import('../reference/ReferenceClass.js').ReferenceClass}
@@ -39,13 +43,12 @@ import { SiteDoc } from './SiteDoc.js';
  */
 
 /**
- * The page of one built-in class, whose whole layout is here. It has, in order:
+ * The page of one built-in class. Its sections and their entries are as
+ * `PageOutline` has them, and the rest of its layout is here. It has, in order:
  * how a program names the class, and what it extends, what extends it, and what
  * makes an instance of it; the class's doc; a summary of its methods, with the
- * names of the ones it inherits; its constructor, if it has one; the methods
- * which operators call, in the order of the operators' names in words; and its
- * other methods, the getters among them, in the order of their names.
- * Runtime-neutral.
+ * names of the ones it inherits; its constructor, if it has one; and its
+ * methods. Runtime-neutral.
  */
 export class ReferenceClassPage {
   /** @type {ReferenceClass} The class. */
@@ -54,8 +57,8 @@ export class ReferenceClassPage {
   /** @type {TypeClassContext} Where it is. */
   #context;
 
-  /** @type {HeadingAnchors} The anchors of the page's headings so far. */
-  #anchors = new HeadingAnchors();
+  /** @type {PageOutline} The page's outline. */
+  #outline;
 
   /**
    * Constructs an instance.
@@ -66,6 +69,7 @@ export class ReferenceClassPage {
   constructor(cls, context) {
     this.#cls     = cls;
     this.#context = context;
+    this.#outline = PageOutline.ofClass(cls);
     Object.freeze(this);
   }
 
@@ -80,39 +84,25 @@ export class ReferenceClassPage {
    */
   render() {
     const { name, sourcePath, doc, construct } = this.#cls;
-    const title   = this.#heading(1, NodeUtil.code(name));
-    const summary = this.#heading(2, 'Summary');
-
-    // The anchors are made in the order in which the headings are on the page.
     const constructor = (construct === null)
       ? []
-      : [
-        this.#heading(2, 'Constructor'),
-        ...ReferenceEntry.ofFunction(construct, (text) => this.#docOf(text),
-          SignatureText.signatureOf(construct, `new ${name}`))
-      ];
-
-    const methods   = ReferenceClassPage.#methodsOf(this.#cls);
-    const operators = this.#section('Operators',
-      methods.filter((method) => method.name.isOperator));
-    const others    = this.#section('Methods',
-      methods.filter((method) => !method.name.isOperator));
+      : ReferenceEntry.ofFunction(construct, (text) => this.#docOf(text),
+        SignatureText.signatureOf(construct, `new ${name}`));
 
     return new SiteDoc(
       ReferenceClassPage.placeOf(this.#context.sourcePage, name), [sourcePath],
       [
-        title,
+        NodeUtil.heading(1, this.#outline.title, NodeUtil.code(name)),
         ...this.#naming(),
         this.#facts(),
         NodeUtil.paragraph(
           'Source: built in, and declared for these docs by a ',
           NodeUtil.linkToFile(sourcePath, 'skeleton')),
         ...this.#docOf(doc).blocks,
-        summary,
-        ...this.#summary([...operators.entries, ...others.entries]),
-        ...constructor,
-        ...operators.blocks,
-        ...others.blocks
+        ...this.#section('Summary', this.#summary()),
+        ...this.#section('Constructor', constructor),
+        ...this.#section('Operators'),
+        ...this.#section('Methods')
       ]);
   }
 
@@ -180,15 +170,24 @@ export class ReferenceClassPage {
   }
 
   /**
-   * Makes the page's next heading.
+   * Makes the entry of one of the class's methods.
    *
-   * @param {number} level Its level.
-   * @param {...TypeInline} parts What it holds.
-   * @returns {DocNode} The heading.
+   * @param {TypeOutlineEntry} entry The entry.
+   * @returns {Array<DocNode>} The blocks.
    */
-  #heading(level, ...parts) {
-    return NodeUtil.heading(level,
-      this.#anchors.add(ReferenceClassPage.#textOf(parts)), ...parts);
+  #entry(entry) {
+    const { name, item, anchor } = ReferenceClassPage.#methodOf(entry);
+    const heading = name.headingParts.map(({ text, isCode }) =>
+      isCode ? NodeUtil.code(text) : text);
+
+    return [
+      NodeUtil.heading(3, anchor, ...heading),
+      ...(name.isGetter
+        ? ReferenceEntry.ofValue(this.#docOf(item.doc), SignatureText.typed(
+          name.called, item.resultType, item.resultIsOptional))
+        : ReferenceEntry.ofFunction(item, (text) => this.#docOf(text),
+          SignatureText.signatureOf(item, name.called)))
+    ];
   }
 
   /**
@@ -202,7 +201,8 @@ export class ReferenceClassPage {
     const over   = /** @type {ReferenceClass} */ (
       this.#context.classes.get(className));
     const wanted = new Set(methodNames);
-    const links  = ReferenceClassPage.#anchorsOf(over)
+    const links  = PageOutline.ofClass(over).entries
+      .map((entry) => ReferenceClassPage.#methodOf(entry))
       .filter(({ item }) => wanted.has(item.name))
       .map(({ name, anchor }) =>
         this.#classLink(className, anchor, name.uses[0]));
@@ -226,8 +226,7 @@ export class ReferenceClassPage {
 
     return builtIn.isInPrelude
       ? [NodeUtil.paragraph(
-        'A class of ', sourceLink,
-        '. Every program has it without an import, from the ',
+        'A class of ', sourceLink, '. Included in the ',
         preludeLink('universal prelude'), '.')]
       : [
         NodeUtil.codeBlock('flan', 'flan', `import { ${name} } from ${source}`),
@@ -236,48 +235,35 @@ export class ReferenceClassPage {
   }
 
   /**
-   * Makes a section of entries, adding its headings to the page's.
+   * Makes a section, if the page has it.
    *
-   * @param {string} heading Its heading.
-   * @param {Array<{ name: MethodName, item: ReferenceFunction }>} methods The
-   *   methods which it has, in order.
-   * @returns {{ entries: Array<TypeMethodEntry>, blocks: Array<DocNode> }} Its
-   *   entries, for the summary, and its blocks; none, for no methods.
+   * @param {string} name Its name.
+   * @param {Array<DocNode>} [blocks] What it holds other than entries, by
+   *   default nothing.
+   * @returns {Array<DocNode>} Its blocks; none, if the page does not have it.
    */
-  #section(heading, methods) {
-    if (methods.length === 0) {
-      return { entries: [], blocks: [] };
-    }
+  #section(name, blocks = []) {
+    const section = this.#outline.section(name);
 
-    const entries = [];
-    const blocks  = [this.#heading(2, heading)];
-
-    for (const { name, item } of methods) {
-      const entryHeading =
-        this.#heading(3, ...ReferenceClassPage.#headingOf(name));
-
-      entries.push({ name, item, anchor: entryHeading.get('anchor') });
-      blocks.push(entryHeading, ...(name.isGetter
-        ? ReferenceEntry.ofValue(this.#docOf(item.doc), SignatureText.typed(
-          name.called, item.resultType, item.resultIsOptional))
-        : ReferenceEntry.ofFunction(item, (text) => this.#docOf(text),
-          SignatureText.signatureOf(item, name.called))));
-    }
-
-    return { entries, blocks };
+    return (section === null)
+      ? []
+      : [
+        NodeUtil.heading(2, section.anchor, name), ...blocks,
+        ...section.entries.flatMap((entry) => this.#entry(entry))
+      ];
   }
 
   /**
    * Makes the summary: each method, with the first sentence of its doc, and
    * then the names of those it inherits.
    *
-   * @param {Array<TypeMethodEntry>} entries The entries of its methods.
    * @returns {Array<DocNode>} The blocks.
    */
-  #summary(entries) {
+  #summary() {
     const page  = ReferenceClassPage.placeOf(
       this.#context.sourcePage, this.#cls.name);
-    const items = entries.map(({ name, item, anchor }) => {
+    const items = this.#outline.entries.map((entry) => {
+      const { name, item, anchor } = ReferenceClassPage.#methodOf(entry);
       const brief = (name.isOperator || name.isGetter)
         ? NodeUtil.joined(name.uses.map((use) => NodeUtil.code(use)))
         : [NodeUtil.code(`${name.called}${SignatureText.briefArgsOf(item)}`)];
@@ -306,7 +292,8 @@ export class ReferenceClassPage {
    * @returns {Array<DocNode>} The blocks, none if it defines no methods.
    */
   static methodList(cls, page) {
-    const links = ReferenceClassPage.#anchorsOf(cls)
+    const links = PageOutline.ofClass(cls).entries
+      .map((entry) => ReferenceClassPage.#methodOf(entry))
       .flatMap(({ name, anchor }) => name.uses.map((use) =>
         NodeUtil.linkToPage(page, anchor, NodeUtil.code(use))));
     const label = NodeUtil.strong('Methods of ',
@@ -330,68 +317,15 @@ export class ReferenceClassPage {
   }
 
   /**
-   * Gets the entries of a class's methods on its own page.
+   * Gets what the entry of a method is about.
    *
-   * @param {ReferenceClass} cls The class.
-   * @returns {Array<TypeMethodEntry>} The entries, in the page's order.
+   * @param {TypeOutlineEntry} entry The entry.
+   * @returns {TypeMethodEntry} The method.
    */
-  static #anchorsOf(cls) {
-    // The entries' headings are unlike the sections', so an entry's anchor
-    // is the same whatever is before it.
-    const anchors = new HeadingAnchors();
+  static #methodOf({ item, anchor }) {
+    const method = /** @type {ReferenceFunction} */ (item);
 
-    return ReferenceClassPage.#methodsOf(cls).map(({ name, item }) => ({
-      name, item,
-      anchor: anchors.add(
-        ReferenceClassPage.#textOf(ReferenceClassPage.#headingOf(name)))
-    }));
-  }
-
-  /**
-   * Makes what the heading of a method's entry holds: the method's name as it
-   * is called; or for one which an operator calls, the operator's name in
-   * words, and then its uses.
-   *
-   * @param {MethodName} name The method's name.
-   * @returns {Array<TypeInline>} The parts.
-   */
-  static #headingOf({ words, uses, hasMoreUses }) {
-    const codes = uses.map((use) => NodeUtil.code(use));
-
-    if (words === null) {
-      return codes;
-    }
-
-    const isOne = (uses.length === 1) && !hasMoreUses;
-
-    return [
-      `${words} operator${isOne ? '' : 's'} `,
-      ...NodeUtil.joined(codes, hasMoreUses ? ', ' : ' and '),
-      ...(hasMoreUses ? [', and the like'] : [])
-    ];
-  }
-
-  /**
-   * Gets a class's methods with their names, in the page's order.
-   *
-   * @param {ReferenceClass} cls The class.
-   * @returns {Array<{ name: MethodName, item: ReferenceFunction }>} The
-   *   methods.
-   */
-  static #methodsOf(cls) {
-    return cls.methods
-      .map((item) => ({ name: MethodName.of(item), item }))
-      .sort((a, b) => MethodName.compare(a.name, b.name));
-  }
-
-  /**
-   * Gets the text of a run of inline nodes.
-   *
-   * @param {Array<TypeInline>} parts The nodes.
-   * @returns {string} The text.
-   */
-  static #textOf(parts) {
-    return NodeUtil.inlines(parts).map((node) => node.plainText).join('');
+    return { name: MethodName.of(method), item: method, anchor };
   }
 
   static {

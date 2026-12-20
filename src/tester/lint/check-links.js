@@ -1,16 +1,23 @@
 /**
- * Checks the relative links in the project's Markdown files. Usage:
+ * Checks the relative links in the project's Markdown files, and in the doc
+ * comments which the reference is made from. Usage:
  *
  *     node check-links.js <project-dir>
  *
- * We read every Markdown file in the project (see `DocFiles`) for its links
- * (see `MarkdownDoc`, which also states what counts as a link: code spans
- * and fenced code are not prose), and leave alone a link with a URL scheme
- * (`https:`, `mailto:`, ...). Any other must name a file or directory that
- * exists, relative to the linking file (or the linking file itself, for a
- * bare `#anchor`); a directory stands for its `README.md`, which must exist.
+ * We read every Markdown file in the project (see `DocFiles`), and every doc of
+ * the system Flan modules and the skeletons (see `ProjectReader`, which needs
+ * the built JS tree), for its links (see `MarkdownDoc`, which also states what
+ * counts as a link: code spans and fenced code are not prose), and leave alone
+ * a link with a URL scheme (`https:`, `mailto:`, ...). Any other must name a
+ * file or directory that exists, relative to the linking file (or the linking
+ * file itself, for a bare `#anchor`); a directory stands for its `README.md`,
+ * which must exist.
+ *
  * An anchor must be one the target Markdown file's headings make, by GitHub's
- * rules; an anchor on anything else is a problem.
+ * rules. A `.flan` file which a page of the reference is made from stands for
+ * the page, and an anchor on it must be that of a section of the page, or of
+ * the entry of something which the file itself declares (see `PageOutline`). An
+ * anchor on anything else is a problem.
  *
  * Exits 0 if all is well, 1 with a report if not, 2 on usage problems.
  */
@@ -19,6 +26,9 @@ import { readFile, stat } from 'node:fs/promises';
 import { posix } from 'node:path';
 import { argv, exit } from 'node:process';
 
+import { DocCommentFile } from '../reference/DocCommentFile.js';
+import { PageOutline } from '../reference/PageOutline.js';
+import { ProjectReader } from '../reference/ProjectReader.js';
 import { DocFiles } from './DocFiles.js';
 import { MarkdownDoc } from './MarkdownDoc.js';
 
@@ -46,12 +56,15 @@ async function kindOf(path) {
  * @param {string} projectDir The project directory.
  * @param {Map<string, MarkdownDoc>} docs The loaded files, by path, to
  *   which a file read for its anchors is added.
+ * @param {?Map<string, Set<string>>} entries The anchors on each file which the
+ *   reference is made from, by path, or `null` if they are not known, and so
+ *   not checked.
  * @param {MarkdownDoc} doc The linking file.
  * @param {string} destination The link's destination.
  * @returns {Promise<?string>} A problem description, or `null` if the link
  *   is good.
  */
-async function problemOf(projectDir, docs, doc, destination) {
+async function problemOf(projectDir, docs, entries, doc, destination) {
   if (destination === '') {
     return 'empty destination';
   } else if (destination.startsWith('/')) {
@@ -85,8 +98,18 @@ async function problemOf(projectDir, docs, doc, destination) {
 
   if (anchor === null) {
     return null;
+  } else if (target.endsWith('.flan')) {
+    if (entries === null) {
+      return null;
+    } else if (!entries.has(target)) {
+      return 'anchor on a file which the reference is not made from';
+    }
+
+    return entries.get(target)?.has(anchor)
+      ? null
+      : `the reference has no entry \`#${anchor}\` for what \`${target}\` declares`;
   } else if (!target.endsWith('.md')) {
-    return 'anchor on a file which is not Markdown';
+    return 'anchor on a file which is neither Markdown nor Flan';
   }
 
   let targetDoc = docs.get(target);
@@ -115,12 +138,22 @@ async function main() {
     return 2;
   }
 
-  const files    = await DocFiles.load(projectDir);
-  const docs     = new Map(files.map((doc) => [doc.path, doc]));
-  let   checked  = 0;
-  let   problems = 0;
+  const files      = await DocFiles.load(projectDir);
+  const docs       = new Map(files.map((doc) => [doc.path, doc]));
+  const namespaces = await ProjectReader.readElseNull(projectDir);
+  const comments   = DocCommentFile.allDocs(namespaces ?? []);
+  const entries    = namespaces && new Map(PageOutline.allOf(namespaces)
+    .flatMap((outline) => outline.sourcePaths.map((path) =>
+      /** @type {[string, Set<string>]} */ ([path, outline.anchorsOf(path)]))));
+  let   checked    = 0;
+  let   problems   = 0;
 
-  for (const doc of files) {
+  if (namespaces === null) {
+    problems++;
+    console.log('FAIL The links in the doc comments of system Flan, and the anchors of those to them, were not checked: see the problems which `check-reference.js` reports.');
+  }
+
+  for (const doc of [...files, ...comments]) {
     for (const { line, destination } of doc.links) {
       if (SCHEME_REGEX.test(destination)) {
         continue;
@@ -128,7 +161,8 @@ async function main() {
 
       checked++;
 
-      const problem = await problemOf(projectDir, docs, doc, destination);
+      const problem =
+        await problemOf(projectDir, docs, entries, doc, destination);
 
       if (problem !== null) {
         problems++;
@@ -137,7 +171,7 @@ async function main() {
     }
   }
 
-  console.log(`Links: ${checked} relative link(s) in ${files.length} file(s); ${problems} problem(s).`);
+  console.log(`Links: ${checked} relative link(s) in ${files.length} file(s) and ${comments.length} doc(s) of system Flan; ${problems} problem(s).`);
 
   return (problems === 0) ? 0 : 1;
 }

@@ -30,7 +30,8 @@ AST types](./ast/README.md) page, and what each form is made of, the methods it
 calls included, on the [desugaring](./desugaring.md) page. What it adds to the
 syntax of each type is on that type's page in the [data
 model](../data-model/README.md) chapter, under "Flan syntax". The methods of
-each type's class are in the [reference](../../reference/core/base.md), and the
+each type's class are in the
+[reference](../../../src/flan-system/skeletons/core/base.flan), and the
 chapter's overview gives the meaning of each method that more than one class has
 and the [universal methods](../data-model/README.md#universal-methods). The
 [runtime](../runtime/README.md) chapter describes the objects a program works

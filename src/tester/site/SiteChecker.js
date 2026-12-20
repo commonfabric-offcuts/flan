@@ -1,5 +1,5 @@
-import { PageLinks } from '../reference/PageLinks.js';
 import { HtmlUtil } from './HtmlUtil.js';
+import { RelativeLink } from './RelativeLink.js';
 
 /**
  * Checks a built site, as it is: that every link in it is to something which is
@@ -85,7 +85,7 @@ export class SiteChecker {
 
     const [linked, anchor] = link.split('#').map(decodeURIComponent);
     const path             =
-      (linked === '') ? from : PageLinks.resolve(from, linked);
+      (linked === '') ? from : RelativeLink.resolve(from, linked);
 
     if (!this.#files.has(path)) {
       return 'no such file on the site';

@@ -162,8 +162,8 @@ of them:
 Sequence numbers are given out by the vat, in the order user code makes its
 `iota`s, with built-in objects' numbers before any a program makes (see
 [sequence numbers](./iota.md#sequence-numbers));
-[`intrinsics.iota()`](../../reference/core/base/Intrinsics.md#iota) is the one
-method that makes an `iota` alone.
+[`intrinsics.iota()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota)
+is the one method that makes an `iota` alone.
 
 ```console
 $ flan
