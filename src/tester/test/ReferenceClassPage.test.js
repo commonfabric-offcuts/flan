@@ -123,7 +123,7 @@ describe('what a class\'s page begins with', () => {
   test('is no import for a class of the prelude', () => {
     const html = startOf({ isInPrelude: true });
 
-    expect(html).toContain('Every program has it without an import, from the '
+    expect(html).toContain('. Included in the '
       + '<a href="imports.html#the-universal-prelude">universal prelude</a>.');
     expect(html).not.toContain('<pre>');
   });

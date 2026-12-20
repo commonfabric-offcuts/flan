@@ -226,8 +226,7 @@ export class ReferenceClassPage {
 
     return builtIn.isInPrelude
       ? [NodeUtil.paragraph(
-        'A class of ', sourceLink,
-        '. Every program has it without an import, from the ',
+        'A class of ', sourceLink, '. Included in the ',
         preludeLink('universal prelude'), '.')]
       : [
         NodeUtil.codeBlock('flan', 'flan', `import { ${name} } from ${source}`),
