@@ -302,9 +302,10 @@ Where each group's productions and rules are defined:
   [minimal whole numbers](../../data-model/README.md#minimal-whole-numbers),
   and [tags](../../data-model/README.md#tags): the data model's common
   definitions.
-* [`null`](../../data-model/null.md#fval1-syntax),
-  [`undefined`](../../data-model/undefined.md#fval1-syntax), and
-  [`boolean`](../../data-model/boolean.md#fval1-syntax).
+* [`null`](../../../../src/flan-system/skeletons/core/base/Null.flan#fval1-syntax),
+  [`undefined`](../../../../src/flan-system/skeletons/core/base/Undefined.flan#fval1-syntax),
+  and
+  [`boolean`](../../../../src/flan-system/skeletons/core/base/Boolean.flan#fval1-syntax).
 * [`int`](../../../../src/flan-system/skeletons/core/base/Int.flan#fval1-syntax):
   signs, prefixes, `_` spacing, and leading zeros.
 * [`float`](../../data-model/float.md#fval1-syntax): the dot, exponents, `_`

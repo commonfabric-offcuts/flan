@@ -704,15 +704,16 @@ entry5:1:5: Cannot convert a value of class `Int` to class `Array`.
 The **instance-test operator** `instanceof`, written between two expressions as
 `x instanceof C`, says whether a value is an instance of a
 [class](../runtime/class.md): whether its class is `C` or a class under it, a
-[`boolean`](../data-model/boolean.md). Every value has a class, so any value may
-be tested: `1 instanceof Int`, `1 instanceof Value`, and `1 instanceof Any` are
-`true`, and `1 instanceof Object` is `false`. `C` answers the test, by its
-method `op instanceof from` (see
+[`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan). Every
+value has a class, so any value may be tested: `1 instanceof Int`,
+`1 instanceof Value`, and `1 instanceof Any` are `true`, and
+`1 instanceof Object` is `false`. `C` answers the test, by its method
+`op instanceof from` (see
 [desugaring](./desugaring.md#binary-operators-and-the-intrinsics-object)): a
-class by its own, and a [forwarder](../runtime/vats.md#what-crosses) for a
-class of another vat by a cross-vat call to it. A `C` which does not answer is
-a runtime error (``Cannot use `instanceof` with a value of class `Int`: it is
-not a class.``), located at `C`.
+class by its own, and a [forwarder](../runtime/vats.md#what-crosses) for a class
+of another vat by a cross-vat call to it. A `C` which does not answer is a
+runtime error (``Cannot use `instanceof` with a value of class `Int`: it is not
+a class.``), located at `C`.
 
 `instanceof` is a [comparison operator](#comparison-operators), for the
 syntax, and is written as one is: it does not chain, so

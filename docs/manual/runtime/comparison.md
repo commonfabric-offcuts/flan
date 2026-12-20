@@ -75,7 +75,7 @@ with any other number of arguments is a
 [runtime error](../flan/errors.md#runtime-error-catalog), and so is an
 argument which [produces `void`](../flan/evaluation.md#producing-void). The
 result
-is a [`boolean`](../data-model/boolean.md).
+is a [`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan).
 
 `:==:` looks first at the types of the two values:
 
@@ -200,8 +200,8 @@ $ flan
 Each method takes two arguments, each of which must be a value, as the
 equality methods do. The result of `:<=>:` is a
 [`symbol`](../data-model/symbol.md), and that of each of the others is a
-[`boolean`](../data-model/boolean.md). Each looks first at the types of the
-two values:
+[`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan). Each
+looks first at the types of the two values:
 
 * If the types differ, the two values are in the
   [order](../data-model/README.md#order) of their types, and that decides

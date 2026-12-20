@@ -51,7 +51,8 @@ What "the same content" means for each type:
   a hole, or both have an element and the two elements are equal. A hole is
   equal to no element, `undefined` and `null` included.
 * [`blob`](blob.md) -- The same bytes, in the same order.
-* [`boolean`](boolean.md) -- The same truth value.
+* [`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan) -- The
+  same truth value.
 * [`float`](float.md) -- The same number, where `nan` is equal to `nan`, and
   `-0.0` is not equal to `0.0`. (IEEE 754's own comparison says the opposite
   of both.) Two floats are equal exactly when FVAL1 writes them the same.
@@ -60,8 +61,9 @@ What "the same content" means for each type:
   integer.
 * [`message`](message.md) -- Equal names, equal positional arguments, and
   equal keyword arguments.
-* [`null`](null.md) and [`undefined`](undefined.md) -- Each type's one value
-  is equal to itself.
+* [`null`](../../../src/flan-system/skeletons/core/base/Null.flan) and
+  [`undefined`](../../../src/flan-system/skeletons/core/base/Undefined.flan) --
+  Each type's one value is equal to itself.
 * [`pickle`](pickle.md) -- Equal tags, and equal payloads.
 * [`quant`](quant.md) -- Equal units, and equal values. The values are equal
   as an `int` or a `float` is, so a `quant` with an `int` value is not equal
@@ -122,15 +124,17 @@ Two values of one type are in the order the type defines:
   which is the beginning of another is before it.
 * [`blob`](blob.md) -- By the first byte at which the two differ, the lesser
   byte first. A `blob` which is the beginning of another is before it.
-* [`boolean`](boolean.md) -- `false` is before `true`.
+* [`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan) --
+  `false` is before `true`.
 * [`float`](float.md) -- By number, from `-infinity` up to `+infinity`, with
   `-0.0` before `0.0`, and with `nan` after every other `float`.
 * [`hash`](hash.md) -- By algorithm tag, and for two of one tag, by payload.
 * [`int`](../../../src/flan-system/skeletons/core/base/Int.flan) -- By number.
 * [`message`](message.md) -- By name, then by positional arguments, and then
   by keyword arguments, each as its type orders them.
-* [`null`](null.md) and [`undefined`](undefined.md) -- Each type has one
-  value, which is equal to itself.
+* [`null`](../../../src/flan-system/skeletons/core/base/Null.flan) and
+  [`undefined`](../../../src/flan-system/skeletons/core/base/Undefined.flan) --
+  Each type has one value, which is equal to itself.
 * [`pickle`](pickle.md) -- By tag, and for two of one tag, by payload.
 * [`quant`](quant.md) -- By unit, and for two of one unit, by value. The
   values are in the order of any two values, so of two `quant`s of one unit,
@@ -242,19 +246,21 @@ and
 
 * [`array`](array.md) -- `[1, "x", null]`
 * [`blob`](blob.md) -- `#0x[01ab9927 5678]`
-* [`boolean`](boolean.md) -- `true`
+* [`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan) --
+  `true`
 * [`float`](float.md) -- `3.14159`
 * [`hash`](hash.md) -- `#base64[md5: CY9rzUYh03PK3k6DJie09g]`
 * [`int`](../../../src/flan-system/skeletons/core/base/Int.flan) -- `76543`
 * [`message`](message.md) -- `#.round(2, mode: @half)`
-* [`null`](null.md) -- `null`
+* [`null`](../../../src/flan-system/skeletons/core/base/Null.flan) -- `null`
 * [`pickle`](pickle.md) -- `#MyType@123 { x: 876 }`
 * [`quant`](quant.md) -- `#quant[durationNsec: 123123456]`
 * [`record`](record.md) -- `{ key: "value", otherKey: ["other", "value"] }`
 * [`string`](../../../src/flan-system/skeletons/core/base/String.flan) --
   `"I am stringy!"`
 * [`symbol`](symbol.md) -- `@MySymbol`
-* [`undefined`](undefined.md) -- `undefined`
+* [`undefined`](../../../src/flan-system/skeletons/core/base/Undefined.flan) --
+  `undefined`
 
 Taken together, these cover:
 

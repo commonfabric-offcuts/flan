@@ -131,17 +131,20 @@ Defined in: [`record`](../data-model/record.md#overview-and-semantics).
 ### `undefined` and `null` are ordinary values
 
 Flan keeps both of JavaScript's empty values, as values of types of their
-own, [`undefined`](../data-model/undefined.md) and
-[`null`](../data-model/null.md), each equal only to itself. Neither means
-that something is missing: a record property whose value is `undefined` is
-a property, and `null ?? 1` is `null`. Absence is [`void`](#absence-void).
+own, [`undefined`](../../../src/flan-system/skeletons/core/base/Undefined.flan)
+and [`null`](../../../src/flan-system/skeletons/core/base/Null.flan), each equal
+only to itself. Neither means that something is missing: a record property whose
+value is `undefined` is a property, and `null ?? 1` is `null`. Absence is
+[`void`](#absence-void).
 
 Why: the data model represents what JavaScript programs hold, `undefined`
 and `null` included, so a value is carried as it is; and absence, which
 JavaScript writes with those values, is not a value at all in Flan.
 
-Defined in: [`undefined`](../data-model/undefined.md),
-[`null`](../data-model/null.md), [Types](../data-model/README.md#types).
+Defined in:
+[`undefined`](../../../src/flan-system/skeletons/core/base/Undefined.flan),
+[`null`](../../../src/flan-system/skeletons/core/base/Null.flan),
+[Types](../data-model/README.md#types).
 
 ### Holes in arrays are written `hole`
 
