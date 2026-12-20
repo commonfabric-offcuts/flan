@@ -635,6 +635,8 @@ case. They are, as the change calls for them:
   `--node`, `--rust`, or `--tree` (see "Testing" below).
 * The lint for the kinds of files in it (`scripts/dev-lint` with `--js`,
   `--rust`, or `--docs`), and for JavaScript, `scripts/dev-typecheck`.
+* For the manual, the reference, or the top-level `README.md`,
+  `scripts/dev-build-site`.
 * The conformance cases it adds or changes: <code>scripts/dev-conformance --js
   --only=<i>text</i></code>.
 
@@ -673,9 +675,10 @@ is in place (see "Scopes"), so that one message lists anything missing.
 * Without `--full`, it runs the everyday set, which takes about two and a
   half minutes on an otherwise idle machine: it builds the JS trees and the
   standalone binary, lints, typechecks, runs the unit tests, checks the
-  editor tooling's grammars (see "Checking the editor grammars" below), and
-  runs part of the conformance suite against the standalone binary: the
-  `cli/` area, and the command lines that only a shell can run
+  editor tooling's grammars (see "Checking the editor grammars" below), builds
+  the manual and the reference as a site (see "Building the manual as a site"
+  below), and runs part of the conformance suite against the standalone binary:
+  the `cli/` area, and the command lines that only a shell can run
   (`--shell-only`; see "Conformance" below). The unit tests run the rest of
   the suite in-process, in Node and in the browser, through the library's
   `Fvi.run()`, in a few seconds; through a binary, the suite starts a
@@ -766,6 +769,8 @@ steps, with networking denied as it is locally:
   one Cargo build.
 * Editor grammars: `scripts/dev-check-editors`, with the runner's own C
   compiler.
+* Site: `scripts/dev-build-site`, with the runner's own C compiler. The job
+  fails on a problem in the Markdown or on a broken link.
 * Conformance (standalone binary): in the everyday set,
   `scripts/dev-conformance --sea` with `--only=cli/` and with
   `--shell-only`; otherwise the whole suite as an update,

@@ -24,6 +24,9 @@
 # * `editors` (everyday, main, full): `scripts/dev-check-editors`, the editor
 #   tooling's grammars checked against the repository, so that a change to
 #   the syntax which leaves them behind fails.
+# * `site` (everyday, main, full): `scripts/dev-build-site`, which builds the
+#   manual and the reference as a static site, and fails on a problem in their
+#   Markdown or on a broken link. The site is not kept.
 # * `conformance-sea` (everyday, main, full): `scripts/dev-build --js --sea`,
 #   then, in the everyday set, `scripts/dev-conformance --sea` with
 #   `--only=cli/` and with `--shell-only`; otherwise the whole suite as an
@@ -195,6 +198,27 @@ jobs:
       - name: Check the grammars
         run: scripts/dev-check-editors
 
+  site:
+    name: Site
+    if: inputs.set != 'js'
+    runs-on: *runner
+    timeout-minutes: 15
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      # `js` for the tester's `npm` tree, and `editors` for the Tree-sitter
+      # CLI, which highlights the code. The C compiler, which the CLI compiles
+      # the parsers with, is preinstalled on the runner.
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          scopes: js editors
+      - name: Build the site
+        run: scripts/dev-build-site
+
   conformance-sea:
     name: Conformance (standalone binary)
     if: inputs.set != 'js'
@@ -344,6 +368,7 @@ jobs:
       - test
       - rust
       - editors
+      - site
       - conformance-sea
       - conformance-update
       - labs-sync
