@@ -255,8 +255,12 @@ from pairs as `.with()` does, starting from an empty record.
 
 ## References
 
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/1-fabric-values.md` sections 1.2 and
-  1.5: the plain object. There, a key is a string; here, it is the symbol
-  of that name. The two correspond one for one, by name, so the difference
-  is in description only: every format, and every hash, is the same.
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
+  sections
+  [1.2](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#12-type-universe)
+  and
+  [1.5](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#15-plain-containers):
+  the plain object. There, a key is a string; here, it is the symbol of that
+  name. The two correspond one for one, by name, so the difference is in
+  description only: every format, and every hash, is the same.

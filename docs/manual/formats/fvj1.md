@@ -6,8 +6,9 @@ Fabric data model: the text `fvj1:` followed by JSON, in which the types JSON
 cannot carry directly appear as single-key objects whose key is a type tag with
 a `/` in front, such as `{"/Bytes@1":"AQID"}`. The wire format itself is
 specified by the Common Fabric [`labs`](https://github.com/commonfabric/labs)
-project, in `docs/specs/space-model-formal-spec/3-json-encoding.md`; that
-document is the authority on what the text means. This page specifies how
+project, in
+[`3-json-encoding.md`](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md);
+that document is the authority on what the text means. This page specifies how
 `FabricValue`s map onto it in both directions, which texts an implementation
 writes, and which are errors.
 
@@ -109,11 +110,13 @@ as a pickle under the tag, its payload made from the state:
   `array` with no holes and a `record` (an object which reads as a value of
   another type, a tagged form, is a syntax error), and `name` a string of at
   most 1024 code points, as a `Symbol@1` state is. Read as
-  [`message`](../data-model/message.md), of that name, positional arguments,
-  and keyword arguments. The wire format reserves this type and its state for
-  a message (section 3). An implementation without messages reads it as a
-  value of a type it does not know, which is an instance, with an instance's
-  hash and depth rather than a message's.
+  [`message`](../data-model/message.md), of that name, positional arguments, and
+  keyword arguments. The wire format reserves this type and its state for a
+  message ([section
+  3](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#3-standard-type-encodings)).
+  An implementation without messages reads it as a value of a type it does not
+  know, which is an instance, with an instance's hash and depth rather than a
+  message's.
 * `EpochNsec@1`, `EpochDay@1`, `DurationNsec@1`, `DurationDay@1`: The state is
   as `BigInt@1`. Read as `quant` of the unit `epochNsec`, `epochDay`,
   `durationNsec`, or `durationDay` respectively, with the `int` as its value.
@@ -130,13 +133,14 @@ as a pickle under the tag, its payload made from the state:
   a record of `string`s.
 
 The state of a standard type is no level of
-[nesting](../limits.md#nesting-depth), and neither is the value read from
-one, a `quant` included, but for a message: a `Message@1` is a level, and its
-`args` and `keywords` are levels within it, as a message and its arguments
-are in FVAL1 and as the wire format counts them (section 12).
-The state of a `KeyPair@1` or `Unavailable@1` is
-read as any pickle's payload is, so that the pickle and its record are two levels, in FVJ1 as in FVAL1,
-and each key of a key pair, a `Bytes@1`, is none.
+[nesting](../limits.md#nesting-depth), and neither is the value read from one, a
+`quant` included, but for a message: a `Message@1` is a level, and its `args`
+and `keywords` are levels within it, as a message and its arguments are in FVAL1
+and as the wire format counts them ([section
+12](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#12-implementation-guarantees)).
+The state of a `KeyPair@1` or `Unavailable@1` is read as any pickle's payload
+is, so that the pickle and its record are two levels, in FVJ1 as in FVAL1, and
+each key of a key pair, a `Bytes@1`, is none.
 
 A state of the wrong shape (a string where an object is required, a number where
 a string is), with a missing or extra property, or with a value outside its
@@ -182,12 +186,11 @@ key, and writes back without it.
 
 ## Implementation guarantees
 
-Section 12 of the wire-format specification has an implementation state how
-large a value it guarantees to encode and decode, by six measures, each with
-a floor. This implementation guarantees exactly the floors, and states one
-further guarantee of its own, for the size of an `int`'s state, which it
-intends for the specification as a seventh measure, with a floor that every
-major JavaScript engine's `bigint` holds:
+[Section
+12](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#12-implementation-guarantees)
+of the wire-format specification has an implementation state how large a value
+it guarantees to encode and decode, by eight measures, each with a floor. This
+implementation guarantees exactly the floors:
 
 | Measure | Guarantee |
 |---------|-----------|
@@ -196,35 +199,38 @@ major JavaScript engine's `bigint` holds:
 | Length of a string, in code points | 2^24 (16,777,216) |
 | Length of a byte sequence | 2^24 (16,777,216) bytes |
 | Length of a symbol's key, in code points | 2^10 (1,024) |
+| Length of a record's key, in code points | 2^10 (1,024) |
 | Depth, in containers | 2^9 (512) |
 | Size of an integer's minimal two's-complement state, in bytes | 2^16 (65,536) bytes (2^19 bits) |
 
 A program can read these figures as values: `core:implementation`'s
 [`limits[@fvj1]`](../runtime/implementation.md) holds each, by the names
 `arrayLength`, `recordProperties`, `stringLength`, `blobLength`,
-`symbolLength`, `nestingDepth`, and `intBits` (in bits), in the order of the
-table.
+`symbolLength` (for both kinds of key), `nestingDepth`, and `intBits` (in bits),
+in the order of the table.
 
 Past a guarantee the implementation may still handle the value, and the manual
 promises nothing either way, except for depth: a value nested deeper is a syntax
 error as it is read and a runtime error as it is written (see [nesting
-depth](../limits.md#nesting-depth)); and for a symbol's key, whose figure is
-the format's limit as well as its floor, so that a longer one is refused.
+depth](../limits.md#nesting-depth)); and for a key, a symbol's or a record's,
+whose figure is the format's limit as well as its floor, so that every
+implementation refuses a longer one. A record's keys are symbols here, so the
+one limit of a [symbol](../data-model/symbol.md#overview-and-semantics) holds
+for both.
 
-In this implementation a record's keys are symbols, so a record key is held to
-the same limit of 1024 code points, where the format holds keys only to its
-guarantee for strings: Flan refuses an FVJ1 text with a longer key, which other
-implementations, `labs` among them, accept. A `labs` fixture entry whose `requires`
-names a figure past one of these does not apply to this implementation, and the
-conformance tooling skips it.
+A `labs` fixture entry whose `requires` names a figure past one of these does
+not apply to this implementation, and the conformance tooling skips it.
 
 ## Writing
 
-An implementation writes exactly one text for a given value, the canonical
-text that section 11 of the wire-format specification defines: `fvj1:` and
-then JSON with no whitespace, by this mapping. The choice between `/quote` and
-`/object` for a record with a key beginning with `/` is the one section 6 of
-that specification requires, not a preference.
+An implementation writes exactly one text for a given value, the canonical text
+that [section
+11](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#11-canonical-text)
+of the wire-format specification defines: `fvj1:` and then JSON with no
+whitespace, by this mapping. The choice between `/quote` and `/object` for a
+record with a key beginning with `/` is the one [section
+6](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#6-escaping)
+of that specification requires, not a preference.
 
 * `null`, `boolean`: `null`, `true`, `false`.
 * `string`: a JSON string; see below for the escaping.
@@ -285,14 +291,27 @@ writes one exactly when FVAL1 can.
 
 ## References
 
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/3-json-encoding.md`: the FVJ1 wire format,
-  the authority this page maps onto `FabricValue`s, and in particular its
-  section 3, the standard types' states, `Message@1`'s among them; section 12,
-  the depth of a value, a message's included; and sections 2 and 9, the key
-  convention and the reservation of keys beginning with `/`; and sections
-  2.5.1 through 2.5.3 of `1-fabric-values.md`, the tag and type tag syntaxes
-  the format shares with every other interchange format, and section 1.4.9
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`3-json-encoding.md`](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md):
+  the FVJ1 wire format, the authority this page maps onto `FabricValue`s, and in
+  particular its [section
+  3](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#3-standard-type-encodings),
+  the standard types' states, `Message@1`'s among them; [section
+  12](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#12-implementation-guarantees),
+  the depth of a value, a message's included; and sections
+  [2](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#2-key-convention-typeversion)
+  and
+  [9](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#9--key-reservation-rule),
+  the key convention and the reservation of keys beginning with `/`; and
+  sections
+  [2.5.1](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#251-syntax)
+  through
+  [2.5.3](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#253-interchange-and-implementation-latitude)
+  of
+  [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
+  the tag and type tag syntaxes the format shares with every other interchange
+  format, and [section
+  1.4.9](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#149-fabrichash)
   there, the tag syntax of a `Hash@1` state's algorithm tag.
 * [RFC 8259](https://www.rfc-editor.org/rfc/rfc8259): JSON, the layer under
   this format; the [JSON page](./json.md) specifies that layer on its own.
@@ -300,8 +319,9 @@ writes one exactly when FVAL1 can.
   ](https://tc39.es/ecma262/#sec-numeric-types-number-tostring): the digits
   of a number, the same as the JSON page's.
 * ECMA-262 [`QuoteJSONString`](https://tc39.es/ecma262/#sec-quotejsonstring):
-  the escaping of a string, which section 11.3 of the wire-format
-  specification requires, the same as the JSON page's.
+  the escaping of a string, which [section
+  11.3](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#113-strings)
+  of the wire-format specification requires, the same as the JSON page's.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url;
   sections 3.2 and 4, its padding; and section 3.5, the zero bits past the
   last whole byte.

@@ -17,7 +17,8 @@ export class Fvj1Util {
 
   /**
    * @type {string} The tag of the standard type of a message, which the
-   * format reserves for one (`labs`' `3-json-encoding.md` section 3).
+   * format reserves for one (section 3 of
+   * `archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md`).
    */
   static MESSAGE_TAG = 'Message@1';
 

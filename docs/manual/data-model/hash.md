@@ -152,12 +152,19 @@ specifies. A hash has no `.length`, `.size`, `.payload`, or bracket form; use
 
 ## References
 
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/1-fabric-values.md` section 1.4.9:
-  `FabricHash`; and sections 2.5.1 through 2.5.3: the general tag syntax of
-  an algorithm tag in the interchange formats, and the convention reserving a
-  tag with no prefix for the algorithms the specifications define.
-* The same project's `docs/specs/space-model-formal-spec/2-hash-byte-format.md`:
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
+  [section
+  1.4.9](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#149-fabrichash):
+  `FabricHash`; and sections
+  [2.5.1](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#251-syntax)
+  through
+  [2.5.3](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#253-interchange-and-implementation-latitude):
+  the general tag syntax of an algorithm tag in the interchange formats, and the
+  convention reserving a tag with no prefix for the algorithms the
+  specifications define.
+* The same project's
+  [`2-hash-byte-format.md`](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md):
   the `fid1` algorithm (see the [hashing](./hashing.md) page).
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: the base64url
   payload form.

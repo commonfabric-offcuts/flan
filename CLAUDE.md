@@ -14,11 +14,12 @@ In `labs` and other Common Fabric contexts, describe Flan as an experimental
 prototype that helps drive the main implementations, not as a second
 implementation of the data model.
 
-`labs` is also where this project's ground truth lives:
+This project's ground truth comes from `labs`:
 
-* The data model's specification: `docs/specs/space-model-formal-spec/` in
-  `labs` (`1-fabric-values.md` for the values, `2-hash-byte-format.md`,
-  `3-json-encoding.md` for FVJ1).
+* The data model's specification, of which this project has a copy:
+  `archive/labs/docs/specs/space-model-formal-spec/` (`1-fabric-values.md` for
+  the values, `2-hash-byte-format.md` for FID1, `3-json-encoding.md` for FVJ1;
+  see `archive/README.md`).
 * The conformance fixtures this project imports:
   `base/data-model/test/fixtures/` in `labs`, brought into `conformance/labs/`
   by `scripts/dev-sync-labs-fixtures`.

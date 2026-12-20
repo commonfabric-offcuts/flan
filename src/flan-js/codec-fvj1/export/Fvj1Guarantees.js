@@ -5,12 +5,13 @@ import { FormatLimits } from '@this/util';
  * This implementation's FVJ1 guarantees (the manual's `fvj1.md`,
  * "Implementation guarantees"): how large a value it guarantees to encode
  * and decode, by the measures section 12 of the wire-format specification
- * names, each at the specification's floor, plus the size of an `int`,
- * which this implementation states ahead of the specification. Past one of
- * these the implementation may still handle a value; only depth and a
- * symbol's length are limits the reader and writer check, the very figures
+ * names, each at the specification's floor. Past one of these the
+ * implementation may still handle a value; only depth and a symbol's length
+ * are limits the reader and writer check, the very figures
  * `FormatLimits.MAX_DEPTH` and `FabricSymbol.MAX_LENGTH` (a symbol's length
- * being the format's limit as well as its floor).
+ * being the format's limit as well as its floor). The specification measures a
+ * record's key apart from a symbol's, at the same figure; a record's keys are
+ * symbols here, so {@link #SYMBOL_LENGTH} is for both.
  * `core:implementation`'s `limits` serves these as its `fvj1` record.
  */
 export class Fvj1Guarantees {

@@ -37,10 +37,12 @@ digest, and a hash can itself be hashed.
 stream which encodes the value unambiguously, and its result is a `hash` tagged
 `fid1` with a 32-byte payload. The byte stream is the one the Fabric data model
 specifies, in the Common Fabric [`labs`](https://github.com/commonfabric/labs)
-project's `docs/specs/space-model-formal-spec/2-hash-byte-format.md` (the "hash
-byte format"), which also lists the tag bytes, in its section 2. That document
-is the authority on the stream; this section specifies how the data model's
-types map onto it, and restates the stream itself so that an
+project's
+[`2-hash-byte-format.md`](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md)
+(the "hash byte format"), which also lists the tag bytes, in its [section
+2](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#2-type-tag-bytes).
+That document is the authority on the stream; this section specifies how the
+data model's types map onto it, and restates the stream itself so that an
 implementation can be written from this page, with the format's section numbers
 for reference. Where the two disagree, the format wins and this page is wrong.
 
@@ -56,16 +58,18 @@ for reference. Where the two disagree, the format wins and this page is wrong.
   fewest bytes that hold it with its sign, preceded by its byte count as a
   length: `0` is `01 00`, `127` is `01 7f`, `128` is `02 00 80`, `-1` is
   `01 ff`, `-128` is `01 80`, and `-129` is `02 ff 7f`.
-* A **string** (format section 4.4) is fed as its UTF-8 bytes, generalized so
-  that an [unpaired surrogate](../formats/fval1/README.md#text-encoding) is
-  encoded as the three bytes its code unit value would take (the WTF-8
-  generalization; a string with no unpaired surrogate encodes exactly as UTF-8).
-  When those bytes number 64 or fewer, the string is fed in the **direct form**,
-  the tag `24`, the byte count as a length, and the bytes; when they number more
-  than 64, in the **hashed form**, the tag `f0` and the 32-byte SHA-256 of the
-  bytes, with no length. The two forms have different tags, so they cannot
-  collide. Every string the stream carries, including record keys, tags, and
-  names, uses this rule, each string on its own.
+* A **string** (format [section
+  4.4](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#44-string))
+  is fed as its UTF-8 bytes, generalized so that an [unpaired
+  surrogate](../formats/fval1/README.md#text-encoding) is encoded as the three
+  bytes its code unit value would take (the WTF-8 generalization; a string with
+  no unpaired surrogate encodes exactly as UTF-8). When those bytes number 64 or
+  fewer, the string is fed in the **direct form**, the tag `24`, the byte count
+  as a length, and the bytes; when they number more than 64, in the **hashed
+  form**, the tag `f0` and the 32-byte SHA-256 of the bytes, with no length. The
+  two forms have different tags, so they cannot collide. Every string the stream
+  carries, including record keys, tags, and names, uses this rule, each string
+  on its own.
 
 ### Encoding by type
 
@@ -104,23 +108,29 @@ Details the table abbreviates:
 * **`float`** writes `-0` with its sign bit (`23 80 00 00 00 00 00 00 00`),
   the infinities as their IEEE 754 bits, and every NaN as the one canonical
   quiet NaN, `23 7f f8 00 00 00 00 00 00`.
-* **Array holes** (section 4.15) are not values: a run of one or more
-  consecutive holes is fed as the byte `01` and the run's length as a length,
-  and a run is always as long as it can be. `[1, hole, 3]`, `[1, undefined,
-  3]`, and `[1, null, 3]` therefore hash differently, with `01 01`, `21`, and
-  `20` respectively in the middle.
-* **Record keys** are fed in order of their code points (equivalently, of
-  their UTF-8 bytes; section 5), with an unpaired surrogate taking its own
-  code unit's value. That is not the order of UTF-16 code units: a key
-  starting with a supplementary character sorts after every key starting
-  with a character of the Basic Multilingual Plane.
+* **Array holes** ([section
+  4.15](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#415-holes-sparse-array-elements))
+  are not values: a run of one or more consecutive holes is fed as the byte `01`
+  and the run's length as a length, and a run is always as long as it can be.
+  `[1, hole, 3]`, `[1, undefined, 3]`, and `[1, null, 3]` therefore hash
+  differently, with `01 01`, `21`, and `20` respectively in the middle.
+* **Record keys** are fed in order of their code points (equivalently, of their
+  UTF-8 bytes; [section
+  5](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#5-object-key-sorting)),
+  with an unpaired surrogate taking its own code unit's value. That is not the
+  order of UTF-16 code units: a key starting with a supplementary character
+  sorts after every key starting with a character of the Basic Multilingual
+  Plane.
 * **Tags**, of a pickle or a hash, and the unit of a `quant`, are fed as
   their text, the string of the tag's symbol, never as a `symbol` value:
   `#Map@1 []` is `12 24 05 4d 61 70 40 31 10 00`, with no `2a`.
 
-The format's cycle references (section 4.19) and refusals (section 8) do not
-arise: a value in this language is a tree. Every value of the data model has
-a `fid1` hash.
+The format's cycle references ([section
+4.19](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#419-cycles))
+and refusals ([section
+8](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#8-rejected-values))
+do not arise: a value in this language is a tree. Every value of the data model
+has a `fid1` hash.
 
 `fid1` hashes data. An
 [identity-bearing object](../runtime/README.md#identity-bearing-objects) is
@@ -163,15 +173,17 @@ $ flan
 
 ### Other `quant`s
 
-Every other `quant` (one whose unit is not a standard quant unit, or whose
-value is a `float`) is fed under the tag byte `30`, `TAG_QUANT`, which the
-hash byte format reserves for a unit and a number (section 4.22, with the
-worked examples of section 7.24): the tag byte, then the unit as a
-[string](#stream-conventions), exactly as a hash's algorithm tag is fed (so
-in the hashed form when its UTF-8 is more than 64 bytes), and then
-the value as a complete value, exactly as it is fed standing alone (its own
-tag byte, `26` or `23`, and its payload, a `float` by the rules above: every
-NaN as the one canonical NaN, and `-0.0` with its sign bit). So
+Every other `quant` (one whose unit is not a standard quant unit, or whose value
+is a `float`) is fed under the tag byte `30`, `TAG_QUANT`, which the hash byte
+format reserves for a unit and a number ([section
+4.22](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#422-unit-and-number-values-reserved),
+with the worked examples of [section
+7.24](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#724-unit-and-number-values)):
+the tag byte, then the unit as a [string](#stream-conventions), exactly as a
+hash's algorithm tag is fed (so in the hashed form when its UTF-8 is more than
+64 bytes), and then the value as a complete value, exactly as it is fed standing
+alone (its own tag byte, `26` or `23`, and its payload, a `float` by the rules
+above: every NaN as the one canonical NaN, and `-0.0` with its sign bit). So
 `#quant[si.m@1: 1]` is `30 24 06 73 69 2e 6d 40 31 26 01 01`, and
 `#quant[epochDay: 7.0]` is
 `30 24 08 65 70 6f 63 68 44 61 79 23 40 1c 00 00 00 00 00 00`.
@@ -184,18 +196,21 @@ of the data model gives another unit a type of its own, so that the hash of a
 
 ### Messages
 
-A [`message`](./message.md) is fed under the tag byte `13`, `TAG_MESSAGE`,
-which the hash byte format reserves for a message (section 4.23, with the
-worked examples of section 7.25), as it reserves `30` for [other
-`quant`s](#other-quants). The tag byte is followed by the name as a
-[string](#stream-conventions), as a pickle's tag is, and then the positional
-arguments and the keyword arguments, each as the complete value it is (an
-array, with its end byte, and then a record, with its own), so that the
-message needs no end byte of its own. So `#.m(1)` is
-`13 24 01 6d 10 26 01 01 00 11 00`. An implementation without messages reads
-a message's [FVJ1](../formats/fvj1.md) form, `Message@1`, as a value of a
-type it does not know, and hashes that as an instance (section 4.14), as
-this one does a pickle, so that its hash is not the message's.
+A [`message`](./message.md) is fed under the tag byte `13`, `TAG_MESSAGE`, which
+the hash byte format reserves for a message ([section
+4.23](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#423-messages-reserved),
+with the worked examples of [section
+7.25](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#725-messages)),
+as it reserves `30` for [other `quant`s](#other-quants). The tag byte is
+followed by the name as a [string](#stream-conventions), as a pickle's tag is,
+and then the positional arguments and the keyword arguments, each as the
+complete value it is (an array, with its end byte, and then a record, with its
+own), so that the message needs no end byte of its own. So `#.m(1)` is
+`13 24 01 6d 10 26 01 01 00 11 00`. An implementation without messages reads a
+message's [FVJ1](../formats/fvj1.md) form, `Message@1`, as a value of a type it
+does not know, and hashes that as an instance ([section
+4.14](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#414-fabricinstance)),
+as this one does a pickle, so that its hash is not the message's.
 
 ```console
 $ flan
@@ -205,8 +220,11 @@ $ flan
 
 ### Examples
 
-The stream for `"hello"` is `24 05 68 65 6c 6c 6f` (format section 7.6), and
-for `42.0` is `23 40 45 00 00 00 00 00 00` (section 7.4), so:
+The stream for `"hello"` is `24 05 68 65 6c 6c 6f` (format [section
+7.6](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#76-hello-string)),
+and for `42.0` is `23 40 45 00 00 00 00 00 00` ([section
+7.4](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#74-42-number)),
+so:
 
 ```console
 $ flan
@@ -216,8 +234,10 @@ $ flan
 #base64[fid1: 3oNNy39dLGS2oBIidY0nagVH6ltJPTq82PUZlHDilws]
 ```
 
-The stream for `{ a: 1.0, b: 2.0 }` (section 7.16) is the record tag, the key
-`"a"` and its value, the key `"b"` and its value, and the end byte:
+The stream for `{ a: 1.0, b: 2.0 }` ([section
+7.16](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#716--a-1-b-2--object))
+is the record tag, the key `"a"` and its value, the key `"b"` and its value, and
+the end byte:
 
 ```json5
 11
@@ -226,13 +246,14 @@ The stream for `{ a: 1.0, b: 2.0 }` (section 7.16) is the record tag, the key
 00
 ```
 
-The conformance suite checks the hash of every type (each type's area), of
-each standard pickle tag (in the `pickle` type's area), of each standard
-quant unit and of other `quant`s (in the `quant` type's area), of messages
-(in the `message` type's area), and of
-every entry of the format's own fixture (`conformance/labs/hashFixture/`),
-and the reference implementation's unit tests check the byte streams of the
-format's section 7 examples.
+The conformance suite checks the hash of every type (each type's area), of each
+standard pickle tag (in the `pickle` type's area), of each standard quant unit
+and of other `quant`s (in the `quant` type's area), of messages (in the
+`message` type's area), and of every entry of the format's own fixture
+(`conformance/labs/hashFixture/`), and the reference implementation's unit tests
+check the byte streams of the format's [section
+7](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#7-illustrative-examples)
+examples.
 
 ## The `flan` algorithm
 
@@ -325,13 +346,16 @@ entry2:1:1-19: Cannot hash a value of class `String` with `sha256`.
 
 ## References
 
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/2-hash-byte-format.md`: the byte stream
-  `fid1` digests and its tag values, which this page maps the data model's
-  types onto, and section 4.23, the tag byte `TAG_MESSAGE` (`0x13`) this
-  page feeds a message under; section 6 of `1-fabric-values.md`, the hashing
-  rules; and
-  `base/content-hash`, the SHA-256 digest primitive.
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`2-hash-byte-format.md`](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md):
+  the byte stream `fid1` digests and its tag values, which this page maps the
+  data model's types onto, and [section
+  4.23](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#423-messages-reserved),
+  the tag byte `TAG_MESSAGE` (`0x13`) this page feeds a message under; [section
+  6](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#6-hashing)
+  of
+  [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
+  the hashing rules; and `base/content-hash`, the SHA-256 digest primitive.
 * [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final): SHA-256,
   the digest of both algorithms.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url.

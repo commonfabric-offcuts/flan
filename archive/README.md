@@ -10,14 +10,15 @@ mistakes included. The project's checks of its own documentation leave them out.
 ## `labs/`
 
 From the Common Fabric [`labs`](https://github.com/commonfabric/labs) project:
-the specification of its data model, which is this project's too, and the
-fixtures by which an implementation of FVJ1 or of FID1 can be checked.
+the specification of its data model, which is this project's too; the fixtures
+by which an implementation of FVJ1 or of FID1 can be checked; and a document on
+arrays with holes, which this project's arrays follow.
 
 Every file is as it was at commit
 [`0038f47fce3bf14f2f4ca7d244e632d51051ef65`](https://github.com/commonfabric/labs/tree/0038f47fce3bf14f2f4ca7d244e632d51051ef65),
 of 2026-12-19, and at the same path here, under `labs/`, as it was there. It is
-the last commit before the specification was moved out of the project's active
-documents, to `docs/history/specs/`, by
+the last commit before the specification and the document on arrays were moved
+out of the project's active documents, to `docs/history/specs/`, by
 [`08fa7a23e2429f3653839c5113b3d929d7bd41d8`](https://github.com/commonfabric/labs/commit/08fa7a23e2429f3653839c5113b3d929d7bd41d8).
 That commit left the fixtures where they were.
 
@@ -32,6 +33,9 @@ That commit left the fixtures where they were.
   * [`4-realm-encoding.md`](./labs/docs/specs/space-model-formal-spec/4-realm-encoding.md):
     an encoding for passing values between JavaScript realms, which this project
     has no counterpart of.
+* [`docs/specs/sparse-array-preservation.md`](./labs/docs/specs/sparse-array-preservation.md):
+  what a hole in an array is in JavaScript, and how the code of `labs` keeps one
+  from becoming an `undefined`.
 * `base/data-model/test/fixtures/`: the conformance fixtures, each a JSON file
   with a document which describes it.
   * `fvj1-conformance.json`, for FVJ1: see

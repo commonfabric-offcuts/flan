@@ -116,13 +116,13 @@ within a symbol's limit of 1024 code points (below).
   [`record`](./data-model/record.md#fval1-syntax).
 * An FVJ1 implementation states the sizes it guarantees, each at or above a
   floor: arrays of 2^24 elements, records of 2^14 members, strings and byte
-  sequences of 2^24, symbol keys of 2^10 code points, depth of 2^9 (512)
-  containers, and (this project's addition) an integer's minimal
-  two's-complement state of 2^16 bytes (2^19 bits). Defined in: [Implementation
+  sequences of 2^24, symbol keys and record keys of 2^10 code points, depth of
+  2^9 (512) containers, and an integer's minimal two's-complement state of 2^16
+  bytes (2^19 bits). Defined in: [Implementation
   guarantees](./formats/fvj1.md#implementation-guarantees).
-* An FVJ1 `Symbol@1` state is at most 2^10 code points: the format's limit,
-  not only its floor. Defined in: [Implementation
-  guarantees](./formats/fvj1.md#implementation-guarantees).
+* An FVJ1 `Symbol@1` state is at most 2^10 code points, and so is the key of a
+  record: each is the format's limit, not only its floor. Defined in:
+  [Implementation guarantees](./formats/fvj1.md#implementation-guarantees).
 
 ## Limits of this implementation
 
@@ -520,11 +520,16 @@ carry its state from one time round to the next.
 
 ## References
 
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/3-json-encoding.md` section 12: the
-  FVJ1 implementation guarantees and their floors, through the
-  [FVJ1](./formats/fvj1.md) page; and `1-fabric-values.md` section 2.5.1: the
-  size limits of a tag. The other limits of the data model and formats are
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`3-json-encoding.md`](../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md),
+  [section
+  12](../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#12-implementation-guarantees):
+  the FVJ1 implementation guarantees and their floors, through the
+  [FVJ1](./formats/fvj1.md) page; and
+  [`1-fabric-values.md`](../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
+  [section
+  2.5.1](../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#251-syntax):
+  the size limits of a tag. The other limits of the data model and formats are
   this manual's, on the pages each entry links.
 * [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) binary64: the
   range of a `float`.

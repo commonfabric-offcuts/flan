@@ -266,10 +266,17 @@ resulting value.
 
 ## References
 
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/1-fabric-values.md` sections 1.4.6 and
-  2.4: `FabricInstance` (its name for a pickle), and the type tag and state
-  a pickle is encoded as; and sections 2.5.1 through 2.5.3: the type tag
-  syntax of the data model's
-  interchange formats, which FVAL1 uses as it is, and the conventions for tags
-  described under [tags in interchange](README.md#tags-in-interchange).
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
+  sections
+  [1.4.6](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#146-fabricprimitive-fabricinstance-and-fabricspecialobject)
+  and
+  [2.4](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#24-codec-protocol):
+  `FabricInstance` (its name for a pickle), and the type tag and state a pickle
+  is encoded as; and sections
+  [2.5.1](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#251-syntax)
+  through
+  [2.5.3](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#253-interchange-and-implementation-latitude):
+  the type tag syntax of the data model's interchange formats, which FVAL1 uses
+  as it is, and the conventions for tags described under [tags in
+  interchange](README.md#tags-in-interchange).

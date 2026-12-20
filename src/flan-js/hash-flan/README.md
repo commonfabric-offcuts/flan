@@ -17,9 +17,10 @@ packages below the umbrella on their own registers it the same way, through
 
 * The manual's `docs/manual/data-model/hashing.md`: the `flan` algorithm,
   which this package implements.
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/2-hash-byte-format.md`: the `fid1` byte
-  stream that follows the prefix, and (its section 2) the tag bytes it
-  assigns, which the two identity tag bytes stay clear of.
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`2-hash-byte-format.md`](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md):
+  the `fid1` byte stream that follows the prefix, and (its [section
+  2](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#2-type-tag-bytes))
+  the tag bytes it assigns, which the two identity tag bytes stay clear of.
 * [FIPS 180-4](https://csrc.nist.gov/pubs/fips/180-4/upd1/final): SHA-256,
   the digest (through `@this/sha256`).

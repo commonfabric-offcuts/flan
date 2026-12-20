@@ -88,11 +88,12 @@ const PAYLOAD_FIELDS = new Map([
  * @type {ReadonlyMap<string, { field: string, scale: number }>} For each size
  * measure of section 12 of the format, keyed as `requires` names it, the
  * field of `core:implementation`'s `limits[@fvj1]` holding this project's
- * guarantee for it (the floors, including the size of an integer, which this
- * project states ahead of the specification), and the factor taking that
- * field's figure to the measure's unit: `bigintBytes` is in bytes, where the
- * field `intBits` is in bits. The figures themselves are read from `fvi`
- * (see {@link guaranteesOf}), so they are the implementation's own.
+ * guarantee for it (the floors), and the factor taking that field's figure to
+ * the measure's unit: `bigintBytes` is in bytes, where the field `intBits` is
+ * in bits. The length of a record's key, `recordKeyLength`, is left out, since
+ * no entry requires it (`value-probes.md`, "Requirements"). The figures
+ * themselves are read from `fvi` (see {@link guaranteesOf}), so they are the
+ * implementation's own.
  */
 const GUARANTEE_FIELDS = new Map([
   ['arrayLength',     { field: 'arrayLength',      scale: 1 }],

@@ -348,9 +348,11 @@ $ flan
 
 ## References
 
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/1-fabric-values.md` section 1.3: the
-  primitive types, `string` among them.
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
+  [section
+  1.3](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#13-primitive-types):
+  the primitive types, `string` among them.
 * The Unicode Standard: code points and surrogate code units, which the content
   and escape rules are stated in terms of.
 * For `.displayWidth`: the `fvi` terminal output page's references, UAX #11

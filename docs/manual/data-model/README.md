@@ -1,13 +1,13 @@
 Data model
 ==========
 
-The **interchange data model** is the set of values that the `flan`
-library and the `fvi` tool read, write, and compute with. A value of the model
-is a `FabricValue`: a piece of data drawn from a fixed set of types, each of
-which has a page of its own in this chapter. The model follows the data model
-of the Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-(`docs/specs/space-model-formal-spec/1-fabric-values.md`), and each type's page
-names the part of that model it corresponds to.
+The **interchange data model** is the set of values that the `flan` library and
+the `fvi` tool read, write, and compute with. A value of the model is a
+`FabricValue`: a piece of data drawn from a fixed set of types, each of which
+has a page of its own in this chapter. The model follows the data model of the
+Common Fabric [`labs`](https://github.com/commonfabric/labs) project
+([`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md)),
+and each type's page names the part of that model it corresponds to.
 
 [FVAL1](../formats/fval1/README.md) is the model's native textual
 representation, and this chapter states each type's syntax and output in its
@@ -673,14 +673,23 @@ possibilities, not commitments.
 
 ## References
 
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/1-fabric-values.md`: section 1, the
-  data model's types, which this chapter's types follow; sections 2.5.1
-  through 2.5.3, the tag and type tag syntaxes of the interchange formats,
-  their size limits included, and the conventions for tags described under
-  [tags in interchange](#tags-in-interchange); and section 6.7, value
-  equality, with which [equality](#equality) here agrees, `nan` equal to
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md):
+  [section
+  1](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#1-fabric-value-types),
+  the data model's types, which this chapter's types follow; sections
+  [2.5.1](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#251-syntax)
+  through
+  [2.5.3](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#253-interchange-and-implementation-latitude),
+  the tag and type tag syntaxes of the interchange formats, their size limits
+  included, and the conventions for tags described under [tags in
+  interchange](#tags-in-interchange); and [section
+  6.7](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#67-value-equality),
+  value equality, with which [equality](#equality) here agrees, `nan` equal to
   itself and `-0.0` not equal to `0.0` among the rest.
-* The same project's `docs/specs/space-model-formal-spec/2-hash-byte-format.md`
-  section 5: object keys in the order of their UTF-8 bytes, which is the code
-  point order of a [`record`](record.md)'s keys in the [order](#order).
+* The same project's
+  [`2-hash-byte-format.md`](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md),
+  [section
+  5](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#5-object-key-sorting):
+  object keys in the order of their UTF-8 bytes, which is the code point order
+  of a [`record`](record.md)'s keys in the [order](#order).

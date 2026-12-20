@@ -16,31 +16,33 @@ prefix before the value's stream, and can feed an identity-bearing object (an
 for one. `@this/hash-flan`'s `FlanHash` is made of it.
 
 The walk writes the stream into a private `ByteSink`, a buffer of 4096 bytes
-which goes to the hasher each time it fills, so no array of the whole stream
-is built: the sink writes tags, lengths, floats, and strings of up to 64 bytes
-into the buffer in place, and copies an array of bytes (an integer's, or a
-`blob` value's own buffer, which `FabricBlob._unsafe_borrowBuffer()` lends
-uncopied) into the buffer if it fits in the space left, and otherwise sends it
-to the hasher as it is. The sink digests a stream which fits in the buffer in
-one call, which for a small value costs less than making a hasher. The walk
-feeds a string longer than 64 bytes as the SHA-256 of its bytes, encoded a
-chunk at a time when it is long. A `quant` under one of the four standard
-quant units with an `int` value is fed in the stream form of its unit's value,
-from its description in `@this/standard-pickles`; any other `quant` is fed
-as the format's unit-and-number value. A `message` is fed under the tag
-byte `13`, which the format reserves for a message (section 4.23): its
-name as a string, then its arguments as an array and a record, which the walk
-feeds in turn. `Fid1.streamOf()` builds the whole
-stream, for
-checking it against the format's examples and fixtures.
+which goes to the hasher each time it fills, so no array of the whole stream is
+built: the sink writes tags, lengths, floats, and strings of up to 64 bytes into
+the buffer in place, and copies an array of bytes (an integer's, or a `blob`
+value's own buffer, which `FabricBlob._unsafe_borrowBuffer()` lends uncopied)
+into the buffer if it fits in the space left, and otherwise sends it to the
+hasher as it is. The sink digests a stream which fits in the buffer in one call,
+which for a small value costs less than making a hasher. The walk feeds a string
+longer than 64 bytes as the SHA-256 of its bytes, encoded a chunk at a time when
+it is long. A `quant` under one of the four standard quant units with an `int`
+value is fed in the stream form of its unit's value, from its description in
+`@this/standard-pickles`; any other `quant` is fed as the format's
+unit-and-number value. A `message` is fed under the tag byte `13`, which the
+format reserves for a message ([section
+4.23](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#423-messages-reserved)):
+its name as a string, then its arguments as an array and a record, which the
+walk feeds in turn. `Fid1.streamOf()` builds the whole stream, for checking it
+against the format's examples and fixtures.
 
 ## References
 
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/2-hash-byte-format.md`: the `fid1` byte
-  stream this package produces, section by section, with the tag values of
-  its section 2; the `labs` hash conformance fixture is imported into the
-  suite and checked byte for byte.
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`2-hash-byte-format.md`](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md):
+  the `fid1` byte stream this package produces, section by section, with the tag
+  values of its [section
+  2](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#2-type-tag-bytes);
+  the `labs` hash conformance fixture is imported into the suite and checked
+  byte for byte.
 * `labs` `base/data-model/src/value-hash/ValueHasher.ts`: feeding the stream
   to one SHA-256 context as the value is walked; and `float64BytesOf.ts`
   there: a float's bytes formed in one reused buffer.

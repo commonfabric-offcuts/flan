@@ -37,9 +37,11 @@ form with FVAL1's layout.
   manual's `float` page.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: base64url,
   for hash payloads.
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/1-fabric-values.md` section 2.5: the
-  type-tag syntax of the data model's wire formats, on which the tag syntax
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
+  [section
+  2.5](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#25-type-tags):
+  the type-tag syntax of the data model's wire formats, on which the tag syntax
   the writer enforces is based (through `@this/util`'s `TagSyntax`).
 * Tommy Ettinger's `mulberry32` (dedicated to the public domain under CC0),
   the pseudo-random number generator `test/Fval1Stringifier.test.js`

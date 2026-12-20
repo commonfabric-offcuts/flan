@@ -405,10 +405,11 @@ export class Fid1Encoder {
    */
   static #TEXT_CHUNK = 64 * 1024;
 
-  // The tag bytes: the values of `labs`
-  // `docs/specs/space-model-formal-spec/2-hash-byte-format.md` section 2, under
-  // this project's names for the types, except those of the standard quant
-  // units, which their descriptions give; the feeding below follows that
+  // The tag bytes: the values of section 2 of the `labs` project's
+  // specification of the stream
+  // (`archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md`),
+  // under this project's names for the types, except those of the standard
+  // quant units, which their descriptions give; the feeding below follows that
   // document section by section.
   static #TAG_END         = 0x00;
   static #TAG_HOLE        = 0x01;
