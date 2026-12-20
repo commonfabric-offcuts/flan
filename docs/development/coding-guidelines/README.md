@@ -121,7 +121,10 @@ settled that way, the `lactoserv` form stands.
 
 Source files carry no copyright or license header comments, in any language.
 The project's license is in [`LICENSE.md`](../../../LICENSE.md) at the top of
-the repository, and covers every file.
+the repository, and covers every file, except for what is marked otherwise. Code
+imported from elsewhere stays under its own license, and is marked with it: in
+the comment that [attribution](#attribution) requires, or, for a whole package,
+in the `license` field of its manifest.
 
 ## Attribution
 
