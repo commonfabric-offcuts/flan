@@ -2,10 +2,9 @@ class Point {
   const x
   constructor(x) {}
   static const ORIGIN = new Point(0)
-  static const NAME = [this.name, this.superclass.name, this.objectReady]
+  static const NAME = [this.name, this.superclass.name]
   static public origin() :: Point => ORIGIN
   static public name2() :: Array => NAME
   public getX() :: Int => x
 }
-[Point.origin().getX(), Point.name2(), Point.objectReady,
-  Point.origin() instanceof Point]
+[Point.origin().getX(), Point.name2(), Point.origin() instanceof Point]

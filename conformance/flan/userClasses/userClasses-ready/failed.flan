@@ -1,8 +1,8 @@
 let ?kept
-let during = null
+let during = []
 class A {
   constructor() {
-    during = this.objectReady
+    during = [this == this, this.class.name, this instanceof A]
     kept = this
     throw #my.Failed@1(1)
   }
@@ -10,5 +10,5 @@ class A {
 }
 const r = try { => new A() } catch { => @failed }
 const k = kept
-[r, during, k.objectReady, k == k, k :==: k, k <=> k, k.class.name,
-  k instanceof A, k.class.name, [k][0] == k]
+[r, during, k == k, k :==: k, k <=> k, k.class.name, k.iota.name,
+  k instanceof A, k.hash(@flan) == k.hash(@flan), [k][0] == k]

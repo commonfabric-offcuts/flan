@@ -37,8 +37,7 @@ tag, and two of one tag by payload.
 [`x == y`](./Any.md#intra-type-equality-operators-x--y-and-x--y), [`x <=>
 y`](./Any.md#quaternary-compare-operators-x--y-x--y-and-the-like), [`x :<=>:
 y`](./Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
-[`.class`](./Any.md#class), [`.hash()`](./Any.md#hash),
-[`.objectReady`](./Any.md#objectready)
+[`.class`](./Any.md#class), [`.hash()`](./Any.md#hash)
 
 ## Methods
 

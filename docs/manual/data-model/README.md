@@ -618,10 +618,6 @@ page](../../reference/core/base/Any.md) specifies them:
 * [`.class`](../../reference/core/base/Any.md#class) and
   [`.hash()`](../../reference/core/base/Any.md#hash), which give the value's
   class and its [hash](./hashing.md).
-* [`.objectReady`](../../reference/core/base/Any.md#objectready), which tells
-  whether the value is [ready](../flan/initialization.md#readiness) for use.
-  Every value is, but for an object of a class which a program defines, or such
-  a class itself, until it is made in full.
 * Four which compare it with another value:
   [`op :==:`](../../reference/core/base/Any.md#data-model-equality-operators-x--y-and-x--y)
   and

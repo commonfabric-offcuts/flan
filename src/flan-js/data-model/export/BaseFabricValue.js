@@ -39,8 +39,7 @@ import { FlanArgError, FlanInternalError, FlanRuntimeError } from '@this/error';
  *   with `_prot_variadic()`: the method `op ()` (the member
  *   `['_model_op ()']()`, which a call calls), since how many a call takes is
  *   a matter of the value called, and the intrinsics object's `array`. This
- *   base class defines only `['_model_get class']()`,
- *   `['_model_get objectReady']()`, `_model_hash()`,
+ *   base class defines only `['_model_get class']()`, `_model_hash()`,
  *   `['_model_op :==:']()`, `['_model_op :<=>:']()`, `['_model_op ==']()`,
  *   `['_model_op <=>']()`, and `['_model_op as']()`, the methods every value
  *   has; the last is a default, which gives no answer, and which a type
@@ -369,14 +368,6 @@ export class BaseFabricValue {
    */
   ['_model_get class']() {
     return BaseFabricValue.typeClassOf(this.typeName);
-  }
-
-  /**
-   * @returns {BaseFabricValue} The model method `get objectReady`: whether
-   * this value is ready for use, a `boolean` (see {@link #objectReady}).
-   */
-  ['_model_get objectReady']() {
-    return BaseFabricValue.#booleanValueFor(this.objectReady);
   }
 
   /**

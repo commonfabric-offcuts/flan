@@ -155,8 +155,8 @@ object:
 * An object whose construction fails, by a `throw`, is never ready.
 * A reference to an object which is not ready may still be compared (`==`,
   `:==:`, `<=>`, and the rest), stored and passed, and asked what every
-  value answers: `.class`, `.iota`, `instanceof`, and `.objectReady`, the
-  universal getter which says whether a value is ready.
+  object answers: `.class`, `.iota`, `.hash()`, and `instanceof`. `op as` is
+  not one of these, since a class may define it.
 
 So a superclass's constructor never runs a subclass's method on a
 half-made object, which could read state the subclass had not yet assigned
@@ -336,9 +336,9 @@ ready. Before then:
 * The methods every class has work: `op new` (so `new C(...)` in `C`'s own
   static initialization makes an object), `op instanceof from`,
   `.accepts()`, `.assertAccepts()`, `.name`, and `.superclass`, and the
-  methods every value has, `.objectReady` among them. Anything these run
-  which uses the class's static methods or state, such as a constructor
-  which calls a static method, is refused as above.
+  methods every value has, but for `op as`. Anything these run which uses the
+  class's static methods or state, such as a constructor which calls a static
+  method, is refused as above.
 * A class whose static initialization fails, by a `throw`, is never ready.
 
 ```console
@@ -347,17 +347,18 @@ $ flan
 |   const x
 |   constructor(x :: Int) {}
 |   static const ORIGIN = new Point(0)
-|   static const READY = this.objectReady
 |   static public origin() :: Point => ORIGIN
-|   static public wasReady() :: Boolean => READY
 |   public getX() :: Int => x
 | }
 > Point.origin().getX()
 0
-> Point.wasReady()
-false
-> Point.objectReady
-true
+> class Counter {
+|   static const FIRST = this.start()
+|   static public start() :: Int => 1
+|   static public first() :: Int => FIRST
+| }
+entry3:2:24-35: Cannot use class `Counter` before its initialization is complete.
+Note: Checkpoint restored from before this entry.
 ```
 
 ## Errors

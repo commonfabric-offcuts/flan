@@ -29,7 +29,7 @@ A forwarder answers just these calls itself:
 
 * `.iota`, which is its own, with the name of the object's.
 * `.class`, which is `Forwarder`, whatever the object's class.
-* The comparisons, `.hash()`, and `.objectReady`, which are about the forwarder.
+* The comparisons and `.hash()`, which are about the forwarder.
 
 A call of any other method, whatever its name, is a **cross-vat call**: it calls
 the object's method, in the object's vat. The arguments cross into that vat, and
@@ -69,8 +69,7 @@ A call through a forwarder whose object's vat has ended is the error
 [`x == y`](./Any.md#intra-type-equality-operators-x--y-and-x--y), [`x <=>
 y`](./Any.md#quaternary-compare-operators-x--y-x--y-and-the-like), [`x :<=>:
 y`](./Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
-[`.class`](./Any.md#class), [`.hash()`](./Any.md#hash),
-[`.objectReady`](./Any.md#objectready)
+[`.class`](./Any.md#class), [`.hash()`](./Any.md#hash)
 
 ## Operators
 
