@@ -15,13 +15,15 @@ import { TtyOptions } from '#x/TtyOptions';
  * The settings a command-line tool prints a program's `stdout` and `stderr`
  * with, where the program does not give them itself: for each stream, the
  * width and the palette which the tool's `--tty` options and the facts about
- * that stream resolve to ({@link TtyOptions#stylingFor}), as for the tool's
- * own output. Detection goes by each stream's own facts, so one may be a
- * terminal and the other not; an option which decides without detecting
- * decides for both. A stream's settings are worked out the first time
- * something is printed to it, so the terminal is asked for its background
- * color only where styled output needs it, and at most once in all
- * (it is the controlling terminal that is asked, whichever stream it is for).
+ * that stream resolve to ({@link TtyOptions#widthFor},
+ * {@link TtyOptions#paletteFor}), as for the tool's own output. Detection
+ * goes by each stream's own facts, so one may be a terminal and the other
+ * not; an option which decides without detecting decides for both. Each of
+ * a stream's two settings is worked out the first time a value printed there
+ * leaves it to the stream, so the terminal is asked for its background color
+ * only where a palette is to be filled in for styled output, and at most
+ * once in all (it is the controlling terminal that is asked, whichever
+ * stream it is for).
  */
 export class StreamStyles {
   /** @type {TtyOptions} The `--tty` options. */
@@ -40,10 +42,15 @@ export class StreamStyles {
   #queryBackground;
 
   /**
-   * @type {Map<number, { palette: ?Palette, width: number }>} The settings
-   * worked out so far, by descriptor.
+   * @type {Map<number, number>} The widths worked out so far, by descriptor.
    */
-  #settings = new Map();
+  #widths = new Map();
+
+  /**
+   * @type {Map<number, ?Palette>} The palettes worked out so far, by
+   * descriptor, `null` for a stream which is not colored.
+   */
+  #palettes = new Map();
 
   /**
    * Constructs an instance.
@@ -81,11 +88,12 @@ export class StreamStyles {
   /**
    * Gets the format to print a value to a stream in: the program's, with
    * the stream's settings filled in where the program gave no palette or no
-   * width ({@link PrintFormat#withDefaults}). A palette which names `border`
-   * needs a width of a number of columns; where the width comes to no limit
-   * (the stream is not a terminal and `--tty` gives no width, or the
-   * program gives `width: @none`), the stream's palette is used without its
-   * `border` entry, so that nothing about the stream itself is an error.
+   * width ({@link PrintFormat#withDefaults}), each of them worked out only
+   * then. A palette which names `border` needs a width of a number of
+   * columns; where the width comes to no limit (the stream is not a terminal
+   * and `--tty` gives no width, or the program gives `width: @none`), the
+   * stream's palette is used without its `border` entry, so that nothing
+   * about the stream itself is an error.
    *
    * @param {number} fd The stream: `1` for stdout, `2` for stderr.
    * @param {PrintFormat} format The program's format.
@@ -98,15 +106,17 @@ export class StreamStyles {
       return format;
     }
 
-    const { palette, width } = this.#settingsOf(fd);
-    const finalWidth = unspecified.includes(PrintFormat.KEY_WIDTH)
-      ? width
+    const width   = unspecified.includes(PrintFormat.KEY_WIDTH)
+      ? this.#widthOf(fd)
       : format.width;
-    let   style      = null;
+    const palette = unspecified.includes(PrintStyle.KEY_PALETTE)
+      ? this.#paletteOf(fd)
+      : null;
+    let   style   = null;
 
     if (palette !== null) {
       const border = SpanKind.BORDER.name;
-      const drawn  = ((finalWidth === PrintFormat.UNLIMITED_WIDTH)
+      const drawn  = ((width === PrintFormat.UNLIMITED_WIDTH)
           && palette.has(border))
         ? palette.withOverrides(new Palette([[border, null]]))
         : palette;
@@ -118,30 +128,60 @@ export class StreamStyles {
   }
 
   /**
-   * Gets a stream's settings, working them out the first time.
+   * Gets the facts about a stream, as {@link TtyOptions} takes them.
    *
    * @param {number} fd The stream.
-   * @returns {{ palette: ?Palette, width: number }} The settings.
+   * @returns {{ isTTY: boolean, columns: ?number, env: object,
+   *   queryBackground: () => ?{ r: number, g: number, b: number } }} The
+   *   facts.
    */
-  #settingsOf(fd) {
-    let settings = this.#settings.get(fd);
+  #factsFor(fd) {
+    const facts = this.#facts.get(fd);
 
-    if (settings === undefined) {
-      const facts = this.#facts.get(fd);
-
-      if (facts === undefined) {
-        throw FlanArgError.mustBeOneOf('fd', ['1', '2']);
-      }
-
-      settings = this.#tty.stylingFor({
-        ...facts,
-        env:             this.#env,
-        queryBackground: this.#queryBackground
-      });
-      this.#settings.set(fd, settings);
+    if (facts === undefined) {
+      throw FlanArgError.mustBeOneOf('fd', ['1', '2']);
     }
 
-    return settings;
+    return {
+      ...facts,
+      env:             this.#env,
+      queryBackground: this.#queryBackground
+    };
+  }
+
+  /**
+   * Gets a stream's palette, working it out the first time.
+   *
+   * @param {number} fd The stream.
+   * @returns {?Palette} The palette, or `null` for none.
+   */
+  #paletteOf(fd) {
+    let palette = this.#palettes.get(fd);
+
+    if (palette === undefined) {
+      palette = this.#tty.paletteFor(this.#factsFor(fd));
+      this.#palettes.set(fd, palette);
+    }
+
+    return palette;
+  }
+
+  /**
+   * Gets a stream's width, working it out the first time.
+   *
+   * @param {number} fd The stream.
+   * @returns {number} The width, possibly
+   *   {@link PrintFormat.UNLIMITED_WIDTH}.
+   */
+  #widthOf(fd) {
+    let width = this.#widths.get(fd);
+
+    if (width === undefined) {
+      width = this.#tty.widthFor(this.#factsFor(fd));
+      this.#widths.set(fd, width);
+    }
+
+    return width;
   }
 
   //

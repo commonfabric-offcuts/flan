@@ -2301,6 +2301,26 @@ describe('the streams `stdout` and `stderr`', () => {
     expect(asked).toBe(0);
   });
 
+  test('leave the terminal unasked for a value printed with a palette, and fill in the width', () => {
+    let asked = 0;
+    const terminal = {
+      isTTY: false, stderrIsTTY: true, stderrColumns: 60,
+      queryBackground: () => {
+        asked++;
+        return null;
+      }
+    };
+    const result = run(['--no-read',
+      'import { debug } from core:dataFormats; '
+        + `debug.write(stderr, "${'x'.repeat(100)}", palette: {})`],
+    {}, {}, terminal);
+
+    expect(result.status).toBe(0);
+    expect(asked).toBe(0);
+    expect(result.stderr).not.toContain('\x1b');
+    expect(result.stderr.split('\n')[0]).toHaveLength(60);
+  });
+
   test('leave out a `border` a stream has no width to draw', () => {
     const result = run(['--no-read',
       '--tty={ color: @ansi16, paletteOverrides: { border: { background: "white" } } }',

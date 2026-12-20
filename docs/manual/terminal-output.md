@@ -205,8 +205,7 @@ follows:
 * **When.** `fvi` asks for its results as it opens the output, before it reads
   any input. `flan` asks as an interactive session starts, or before it writes
   an AST. For a program's streams, either tool asks when the program first
-  prints a value to a terminal without giving both its `palette` and its
-  `width`.
+  prints a value to a terminal without giving its `palette`.
 * **How often.** Once in a run, whatever number of outputs need the answer.
 * **What the user has typed.** Input waiting at the terminal is kept for stdin,
   or lost, as when [the terminal object
