@@ -1162,16 +1162,15 @@ the manual's [errors page](../flan/errors.md) specifies exactly, so every
 implementation of `fvi` reports the same text. A failure of the engine in
 evaluating the program, or in writing a result, has no line and column, and is
 reported with the message of the problem
-[`EngineFailure`](../flan/errors.md#enginefailure): for running out of stack, as
-a program whose recursion is too deep does,
-<code><i>source</i>: The engine failed: the stack overflowed.</code>, the same
-on every implementation; and for any other failure, <code><i>source</i>: The
-engine failed: <i>what</i>.</code>, where _what_ is the engine's own account
-of it, which differs between implementations. A program that does not parse is
-reported with a usage error's exit status, but located rather than begun with
-`fvi:`, and with no second line: <code>program:<i>line</i>:<i>column</i>:
-<i>message</i></code>, the same _message_ the errors page specifies; for a
-program loaded with `--load-from`, the location is
+[`EngineFailure`](../flan/errors.md#enginefailure), whose entry states what is
+promised of it: for running out of stack, as a program whose recursion is too
+deep does, this implementation reports
+<code><i>source</i>: The engine failed: the stack overflowed.</code>. A program
+that does not parse is reported with a usage error's exit status, but located
+rather than begun with `fvi:`, and with no second line:
+<code>program:<i>line</i>:<i>column</i>: <i>message</i></code>, the same
+_message_ the errors page specifies; for a program loaded with `--load-from`,
+the location is
 <code><i>path</i>:<i>line</i>:<i>column</i></code>. An argument's value that
 does not parse (`--arg-format`) is reported the same way, located in the
 argument (<code>argument #<i>N</i>:<i>line</i>:<i>column</i>:

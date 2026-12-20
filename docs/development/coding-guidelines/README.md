@@ -423,10 +423,11 @@ added whose purpose is to shape, catch, relabel, or make uniform the failure
 beyond the limit: no `try`/`catch` around an engine operation to translate its
 error, no recognizer of engine errors (taking every regular expression error for
 a stack overflow, say), no translation layer. There the implementation shows
-through, and the engine's own error, as the engine reports it, is an acceptable
-outcome. Tests and documentation likewise neither pin nor promise the exact
-failure beyond a limit; the manual's [limits](../../manual/limits.md) page
-states what is promised.
+through, and an implementation-specific error is an acceptable outcome. The one
+place where an engine's failure is given a form is the host which runs a program
+(see [recursion depth](#recursion-depth)). Tests and documentation likewise
+neither pin nor promise the exact failure beyond a limit; the manual's
+[limits](../../manual/limits.md) page states what is promised.
 
 Within the stated limits the reverse holds: an engine error, heap exhaustion,
 or a wrong or unhelpful message on input the guarantee covers is a defect, and
@@ -460,8 +461,17 @@ iterative, parsing first. Catching and translating the overflow is not one.
   documentation states that. A stack overflow under a deep caller (Flan code
   that recurses and, deep inside, parses or decodes a value) is an unavoidable
   consequence of how computers work, and the project does not pretend
-  otherwise: the engine's own error, platform-specific text and all, surfaces
-  as it is, neither caught nor made uniform across engines.
+  otherwise.
+* A host which runs a program (`flan`, `fvi`, an interactive session, and a vat
+  for its controller) reports an engine's failure, such as a stack overflow, in
+  evaluating the program or in writing its value, as the problem
+  `EngineFailure`, whose [entry](../../manual/flan/errors.md#enginefailure) in
+  the manual states what is promised of it. Nothing below the host catches one
+  in order to translate it, and code which catches every error to put its own
+  state in order (to release a stream's mark, say) throws it again as it is.
+  Where any failure of an operation is reported as one error, as in opening a
+  file (`FileOpenFailed`) or loading a module of system Flan, an engine's
+  failure within the operation is reported as that error too.
 
 ## Engine-neutral code
 

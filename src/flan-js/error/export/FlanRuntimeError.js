@@ -596,9 +596,10 @@ export class FlanRuntimeError extends FlanError {
    * value: an error which is no `FlanError`, such as a stack overflow's
    * `RangeError`, or an internal error. It ends the vat whose program it
    * arose in, and a host which runs a program reports it as this. A stack
-   * overflow is the kind `stackOverflow`, which says no more, so that it
-   * reads the same on every engine; any other failure is the kind `other`,
-   * with the engine's own text.
+   * overflow is the kind `stackOverflow`, with no text of the engine's; any
+   * other failure is the kind `other`, with the engine's own text. Neither
+   * the wording nor the details are promised (see `EngineFailure` in the
+   * manual's errors page).
    *
    * @param {*} error The engine's error.
    * @returns {FlanRuntimeError} The error.
