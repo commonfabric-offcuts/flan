@@ -39,8 +39,8 @@ summary, and `--version` the version, to stdout.
 _program-path_ names the file holding the program, which is read as UTF-8.
 A program is a [block](../flan/blocks.md#blocks) without its braces: its
 statements, and optionally a final `=>` statement. With `--eval`, it may
-instead be one expression: a single statement which is an expression, with no
-`;` and no `=>` (a [function
+instead be one expression, after any [imports](../flan/imports.md#imports): a
+single statement which is an expression, with no `;` and no `=>` (a [function
 statement](../flan/functions.md#function-statements) is no expression). The path
 `-` means stdin. With `--eval`, _program_ is the
 program's text itself, and `-` is then just that text.

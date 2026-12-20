@@ -32,21 +32,29 @@ Each is data, written and hashed as any value of its type is.
 
 ## Examples
 
-From `fvi`:
+From `flan`, and, for arguments read as FVAL1, from `fvi`:
 
 ```console
-$ fvi --no-read --write-format=compact 'args' one '[2]'
-["one","[2]"]
+$ flan --eval 'args' one '[2]'
+[
+  "one",
+  "[2]"
+]
 
 $ fvi --no-read --arg-format=fval1 --write-format=compact 'args' '"one"' '[2]'
 ["one",[2]]
 
-$ FOO=bar fvi --no-read 'env[@FOO]'
+$ FOO=bar flan --eval 'env[@FOO]'
 "bar"
 
-$ fvi --no-read 'argv[1]'
-"--no-read"
+$ flan --eval 'argv[1]'
+"--eval"
 
-$ fvi --no-read --write-format=compact '[args.class.name, argv.class.name, env.class.name]'
-[@Array,@Array,@Record]
+$ flan
+> args.class.name
+@Array
+> argv.class.name
+@Array
+> env.class.name
+@Record
 ```
