@@ -401,9 +401,9 @@ $ flan --eval 'it'
 program:1:1-2: Unbound variable: `it`.
 ```
 
-A failure of the engine in running the program, such as running out of
-stack, has no location, and is reported as its message alone, as `fvi`
-reports one with `--no-read` (the problem
+A failure of the engine in running the program, or in printing its value with
+`--eval`, such as running out of stack, has no location, and is reported as its
+message alone, as `fvi` reports one with `--no-read` (the problem
 [`EngineFailure`](../flan/errors.md#enginefailure)):
 
 ```console

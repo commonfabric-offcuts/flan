@@ -1160,9 +1160,10 @@ and a part of one character is located by its start alone,
 page](../flan/errors.md#runtime-errors)). The rest is the error's message, which
 the manual's [errors page](../flan/errors.md) specifies exactly, so every
 implementation of `fvi` reports the same text. A failure of the engine in
-evaluating the program has no line and column, and is reported with the
-message of the problem [`EngineFailure`](../flan/errors.md#enginefailure): for
-running out of stack, as a program whose recursion is too deep does,
+evaluating the program, or in writing a result, has no line and column, and is
+reported with the message of the problem
+[`EngineFailure`](../flan/errors.md#enginefailure): for running out of stack, as
+a program whose recursion is too deep does,
 <code><i>source</i>: The engine failed: the stack overflowed.</code>, the same
 on every implementation; and for any other failure, <code><i>source</i>: The
 engine failed: <i>what</i>.</code>, where _what_ is the engine's own account
