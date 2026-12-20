@@ -42,12 +42,19 @@ Besides [an object's](./object.md#methods):
   Each call asks anew. Whether the color suits light or dark text is
   [`core:tty`'s `modeOf()`](./tty.md#what-it-holds)'s to judge, not this method's.
 
-```console
-$ fvi --no-read --write-format=compact 'import { modeOf } from core:tty
+Run with no controlling terminal:
 
-const color = terminal.queryBackground() ?? "#ffffff"
-[terminal.isPresent, color, modeOf(color)]'
-[false,"#ffffff",@light]
+```console
+$ flan --eval 'terminal.isPresent'
+false
+
+$ flan --eval 'terminal.queryBackground() ?? "#ffffff"'
+"#ffffff"
+
+$ flan --eval 'import { modeOf } from core:tty
+
+=> modeOf(terminal.queryBackground() ?? "#ffffff")'
+@light
 ```
 
 ### Asking the terminal
