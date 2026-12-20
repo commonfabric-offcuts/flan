@@ -73,18 +73,19 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   those are.
 
   ```console
-  $ fvi --write-format=compact '#ident("it").length; [#ident("it")[0], it[0]]' <<<'[7, 8]'
-  2
-  [7,7]
-
   $ flan
+  > const xs = [7, 8]
+  > #ident("xs").length
+  2
+  > xs.length
+  2
   > const #ident("two words") = 5
   > #ident("two words") + 1
   6
   > #ident("three little words")
-  entry3:1:1-28: Unbound variable: `#ident("three little words")`.
+  entry6:1:1-28: Unbound variable: `#ident("three little words")`.
   > #ident(it)
-  entry4:1:8: Unexpected token `it`; expected a string.
+  entry7:1:8: Unexpected token `it`; expected a string.
   ```
 * A `literal` is any value written in the value syntax, of any type, with
   comments and whitespace inside it as that syntax allows, but without the
@@ -434,12 +435,16 @@ entry2:1:1-10: Cannot make an instance of class `Int` with `new`.
 
 ## Examples
 
-From `flan`, and from `fvi`, which binds the variable `it` to each value
-read:
+Getter calls and bracket forms, alone and in chains:
 
 ```console
 $ flan
-> ["a", "b", "c", "d"][2]
+> const xs = ["a", "b", "c", "d"]
+> xs.length
+4
+> xs.class.name
+@Array
+> xs[2]
 "c"
 > { x: 10.2, y: 56.7 }[@x]
 10.2
@@ -447,28 +452,25 @@ $ flan
 20
 > #Donut@2 { filled: false, coated: true }.payload[@filled]
 false
-
-$ fvi 'it.class.name; it.length' <<<'["a", "b"]'
-@Array
-2
 ```
 
 A key or a method's argument is an expression, evaluated in the same
 environment:
 
 ```console
-$ fvi 'it[@items][it[@n]]
-it[it[@k]].length
-it[@data].hash(it[@algorithm]).tag
-it[@data].hash(...[it[@algorithm]]).tag' <<<'{ algorithm: @fid1, data: [1], items: [7, 8, 9], k: "items", n: 1 }'
+$ flan
+> const r = { algorithm: @fid1, data: [1], items: [7, 8, 9], k: @items, n: 1 }
+> r[@items][r[@n]]
 8
+> r[r[@k]].length
 3
+> r[@data].hash(r[@algorithm]).tag
 @fid1
+> r[@data].hash(...[r[@algorithm]]).tag
 @fid1
 ```
 
-A getter call or a bracket form applies to a literal as to any expression, and
-the variable `it` need not appear at all:
+A getter call or a bracket form applies to a literal as to any expression:
 
 ```console
 $ flan

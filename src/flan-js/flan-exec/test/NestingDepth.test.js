@@ -1,28 +1,24 @@
 import { FabricInt } from '@this/data-model';
-import { ImportSources, StandardImports, Vat } from '@this/flan-exec';
+import { StandardImports, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
-
-/** The vat this file's code is prepared in and evaluated in. */
-const coreVat = new Vat(ImportSources.CORE);
 
 /**
  * The depth to which Flan source nesting is guaranteed (see the manual's
  * `limits.md`, "Nesting depth").
  */
-const DEPTH = 256;
+const DEPTH = 64;
 
 /**
- * Parses and evaluates an expression in a new vat's standard global
- * environment.
+ * Parses and evaluates a program, as `flan --eval` does, in a new vat.
  *
- * @param {string} text The expression.
+ * @param {string} text The program.
  * @returns {*} The result value.
  */
 const run = (text) => {
-  const vat = new Vat(StandardImports.of({}));
+  const vat     = new Vat(StandardImports.of({}));
+  const program = FlanParser.parseEvalProgram(text);
 
-  return coreVat.prepareExpression(FlanParser.parseExpression(text))
-    .evaluate(vat.globalEnvironment);
+  return vat.prepareProgram(program).evaluate(vat.environmentFor(program));
 };
 
 /**
@@ -38,15 +34,31 @@ const nested = (open, inner, close) =>
 
 describe(`Flan source nesting to ${DEPTH} levels`, () => {
   test.each`
-    label                    | text
-    ${'parentheses'}         | ${nested('(', '1', ')')}
-    ${'computed values'}       | ${nested('[(', '1', ')]')}
-    ${'pickle payloads'}     | ${nested('#T@1(', '1', ')')}
-    ${'method calls'}        | ${nested('[0]."op []"(', '0', ')')}
-    ${'bracket keys'}        | ${nested('[0][', '0', ']')}
-    ${'blocks'}              | ${nested('{ => ', '1', ' }')}
-    ${'ifs'}                 | ${nested('if (true) { => ', '1', ' }')}
-    ${'arithmetic'}          | ${nested('(1 + ', '0', ')')}
+    label                       | text
+    ${'parentheses'}            | ${nested('(', '1', ')')}
+    ${'computed values'}        | ${nested('[(', '1', ')]')}
+    ${'array spreads'}          | ${nested('[...(', '[1]', ')]')}
+    ${'record values'}          | ${nested('{a: (', '1', ')}')}
+    ${'optional record values'} | ${nested('{a: ?', '1', '}')}
+    ${'record spreads'}         | ${nested('{...{a: ?', '1', '}}')}
+    ${'pickle payloads'}        | ${nested('#T@1(', '1', ')')}
+    ${'message arguments'}      | ${nested('#.foo(', '1', ')')}
+    ${'templates'}              | ${nested('`a${', '1', '}b`')}
+    ${'method calls'}           | ${nested('[0]."op []"(', '0', ')')}
+    ${'call spreads'}           | ${nested('[0].concat(...[', '[1]', '])')}
+    ${'keyword arguments'}      | ${nested('(fn(a: ?x) => x)(a: ?', '1', ')')}
+    ${'bracket keys'}           | ${nested('[0][', '0', ']')}
+    ${'functions'}              | ${nested('(fn() { return ', '1', ' })()')}
+    ${'classes'}                | ${nested('new (class { public f() { return ', '1', ' } })().f()')}
+    ${'blocks'}                 | ${nested('{ => ', '1', ' }')}
+    ${'named blocks'}           | ${nested('block b { break b ', '1', ' }')}
+    ${'ifs'}                    | ${nested('if (true) { => ', '1', ' }')}
+    ${'else ifs'}               | ${nested('if (false) { => 0 } else ', '{ => 1 }', '')}
+    ${'whiles'}                 | ${nested('while (true) { break ', '1', ' }')}
+    ${'tries'}                  | ${nested('try { => ', '1', ' } catch { => 0 } finally { 0 }')}
+    ${'conditionals'}           | ${nested('true ? ', '1', ' : 0')}
+    ${'arithmetic'}             | ${nested('(1 + ', '0', ')')}
+    ${'prefix operators'}       | ${nested('-(', '1', ')')}
   `('parses and evaluates nested $label', ({ text }) => {
     expect(() => run(text)).not.toThrow();
   });

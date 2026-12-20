@@ -175,11 +175,11 @@ integer of 2^19 bits reads from an FVAL1 hex literal, writes as FVJ1, and
 reads back from FVJ1, each in a fraction of a second; and a value nested 512 levels
 deep, the guarantee for depth, reads and writes in FVAL1, FVJ1, and JSON
 alike (see [nesting depth](#nesting-depth)). For Flan programs it states
-source nesting to 256 levels, through every form that nests (see the same
-section), which the conformance suite tests and which is met with about twice
-that to spare; and recursion to 256 calls deep (see [recursion
-depth](#recursion-depth)), which the shapes tested reach from about 360 to
-about 1,140 calls deep, by the shape of the function's body.
+source nesting to 64 levels, through every form that nests (see the same
+section), which the conformance suite tests and which each form measured
+reaches about twice over or more; and recursion to 256 calls deep (see
+[recursion depth](#recursion-depth)), which the shapes tested reach from about
+360 to about 1,140 calls deep, by the shape of the function's body.
 
 ### Nesting depth
 
@@ -222,11 +222,12 @@ about 1,140 calls deep, by the shape of the function's body.
   the same syntax error. Nesting through what the expression grammar reads,
   inside a literal or outside one (parentheses, an expression that begins with
   a variable, a pickle literal's parenthesized payload, a spread's operand,
-  a method call's or a call's arguments, a bracket form's key, a block, an
-  `if`, an operator's operands), is not counted that way: it recurses, and is
-  guaranteed to **256 levels**, the limit on Flan source nesting. Deeper may
+  a method call's or a call's arguments, a bracket form's key, a template's
+  hole, a function, a class, a block, an `if`, a `while`, a `try`, an
+  operator's operands), is not counted that way: it recurses, and is
+  guaranteed to **64 levels**, the limit on Flan source nesting. Deeper may
   work or may not; past what the engine's call stack holds, the run ends as
-  "Everything else", below, states. So a value nested deeper than 256 levels
+  "Everything else", below, states. So a value nested deeper than 64 levels
   through pickles is read from input or built, not written as one literal.
 * **Comparing values.** Equality (the comparisons `:==:` and `:!=:`, the
   method `op :==:`, and the library's `equals()`, which are one
@@ -270,17 +271,23 @@ about 1,140 calls deep, by the shape of the function's body.
 | Nesting | Deepest that works |
 |---------|--------------------|
 | A value of nested arrays, written in the `debug` form | about 3,600 levels |
-| A Flan program: nested parentheses | about 1,050 levels |
-| A Flan program: nested computed values, as in `[([(...)])]` | about 520 levels |
-| A Flan program: nested pickle payloads, as in `#T@1(#T@1(...))`   | about 520 levels |
-| A Flan program: nested method calls, as in `[0]."op []"([0]."op []"(...))` | about 1,050 levels |
-| A Flan program: nested bracket keys, as in `[0][[0][...]]` | about 1,050 levels |
-| A Flan program: nested blocks, as in `{ => { => ... } }` | about 780 levels |
-| A Flan program: nested `if`s or operators, as in `(1 + (1 + ...))` | about 670 levels |
+| A Flan program: nested parentheses | about 1,010 levels |
+| A Flan program: nested computed values, as in `[([(...)])]` | about 470 levels |
+| A Flan program: nested pickle payloads, as in `#T@1(#T@1(...))` | about 500 levels |
+| A Flan program: nested method calls, as in `[0]."op []"([0]."op []"(...))` | about 730 levels |
+| A Flan program: nested bracket keys, as in `[0][[0][...]]` | about 740 levels |
+| A Flan program: nested blocks, as in `{ => { => ... } }` | about 660 levels |
+| A Flan program: nested operators, as in `(1 + (1 + ...))` | about 630 levels |
+| A Flan program: nested `if`s, as in `if (true) { => if (true) { => ... } }` | about 510 levels |
+| A Flan program: nested `while`s, as in `while (false) { while (false) { ... } }` | about 190 levels |
+| A Flan program: nested `while`s which give values, as in `while (true) { break while (true) { break ... } }` | about 150 levels |
+| A Flan program: nested calls of functions which `return`, as in `(fn() { return (fn() { return ... })() })()` | about 190 levels |
+| A Flan program: nested optional keyword arguments, as in `(fn(a: ?x) => x)(a: ?(fn(a: ?x) => x)(a: ?...))` | about 140 levels |
+| A Flan program: nested record spreads of optional values, as in `{...{a: ?{...{a: ?...}}}}` | about 130 levels |
 
 Text is read only to 512 levels, so the figure for the `debug` form is for a
 value built through the library, on the same engine as the binary. The Flan
-figures are for the binary; only the 256 levels above are promised.
+figures are for the binary; only the 64 levels above are promised.
 
 ### Recursion depth
 

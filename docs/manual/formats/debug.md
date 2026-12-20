@@ -29,12 +29,21 @@ same layout:
 * An [identity-bearing object](#identity-bearing-objects) is written in a
   form of its own.
 
-```console
-$ fvi --no-read --write-format=debug:compact '[#"Odd Tag"(1), #base64["x-y": AA], #quant["a b": 1]]'
-[#"Odd Tag"(1),#base64["x-y":AA],#quant["a b":1]]
+An [interactive session](../flan-cmd/README.md#interactive-session) of `flan`
+prints each entry's value in this form:
 
-$ fvi --no-read --write-format=debug:compact 'import { json } from core:dataFormats; json'
-#core.DataFormat{name:@json}
+```console
+$ flan
+> #"Odd Tag"(1)
+#"Odd Tag"(1)
+> #base64["x-y": AA]
+#base64["x-y": AA]
+> #quant["a b": 1]
+#quant["a b": 1]
+> dataFormats.json
+#core.DataFormat {
+  name: @json
+}
 ```
 
 ## Identity-bearing objects
@@ -69,14 +78,26 @@ Written with [`debugger`](../runtime/debugger.md), the capability a
 host may grant, an object of a class a program defines has its state after
 it, a record of its instance variables: `#Point(7) { x: 3, y: 4 }`.
 That is how [`fvi`](../fvi/README.md#debug) writes its results in this
-form, and how [`flan --eval`](../flan-cmd/README.md) prints its value.
+form, and how [`flan`](../flan-cmd/README.md) prints the value of a program
+given with `--eval`, or of an entry of an interactive session.
 What a program writes in this form with `core:dataFormats`' `debug`, which
 is data anyone can have, never shows state.
 
 <!-- examples: skip: exact sequence numbers are not specified -->
 ```console
-$ fvi --no-read --write-format=debug:compact '[stdout, intrinsics.iota(), { a: intrinsics.iota() }, stdout.iota, stdout.class]'
-[#OutputStream(stdout),#Iota(10),{a:#Iota(11)},#Iota(stdout),#Class(OutputStream)]
+$ flan
+> stdout
+#OutputStream(stdout)
+> stdout.iota
+#Iota(stdout)
+> stdout.class
+#Class(OutputStream)
+> intrinsics.iota()
+#Iota(10)
+> { a: intrinsics.iota() }
+{
+  a: #Iota(11)
+}
 ```
 
 Flan does not read the form of one whose class's name is an identifier: an

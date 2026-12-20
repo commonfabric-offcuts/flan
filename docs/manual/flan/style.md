@@ -36,7 +36,7 @@ while (i < xs.length) {
 => total'
 16
 
-$ fvi --no-read 'const n = 3; n * n'
+$ flan --eval 'const n = 3; => n * n'
 9
 ```
 
