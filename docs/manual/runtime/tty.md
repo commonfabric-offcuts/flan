@@ -233,7 +233,10 @@ strings green and adds the background, and `{ key: { color: null } }` leaves
 keys bold in the terminal's own color.
 
 A color is taken whole, one color or one per depth, so laying over and then
-resolving for a depth gives what resolving each and then laying over would.
+resolving for a depth gives what resolving each and then laying over would. The
+per-mode records which the tools'
+[`paletteOverrides`](../terminal-output.md#palette-overrides) may be are not
+taken here: the caller picks the palette for its mode.
 
 ```console
 $ flan

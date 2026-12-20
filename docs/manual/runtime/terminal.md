@@ -76,3 +76,20 @@ the exchange reads is kept for the standard input, which delivers it before
 anything else. Otherwise it is lost, as input typed ahead for whatever runs next
 is. When the tools ask for themselves, they keep it on a narrower condition (see
 [the color mode](../terminal-output.md#the-color-mode)).
+
+## References
+
+* xterm's [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html):
+  OSC 11, whose `?` queries the background color, and the Primary Device
+  Attributes query, DA1.
+* Xlib's [color
+  strings](https://www.x.org/releases/current/doc/libX11/libX11/libX11.html#Color_Strings),
+  "RGB Device String Specification": the
+  <code>rgb:<i>R</i>/<i>G</i>/<i>B</i></code> form of the reply to OSC 11, each
+  component one to four hex digits, a value scaled to 4, 8, 12, or 16 bits.
+* terminal-colorsaurus's [feature
+  detection](https://github.com/tautropfli/terminal-colorsaurus/blob/main/doc/feature-detection.md)
+  (Apache-2.0 or MIT): the design of the exchange, the OSC 11 query followed by
+  DA1, so that no timeout is needed to tell a terminal which does not answer OSC
+  11.
+
