@@ -1868,9 +1868,9 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
-   * Gets the hint an unbound variable's error gives for a name which was
-   * once bound in every program's global environment, and is now imported:
-   * how to import it, to add to the message just before its final period.
+   * Gets the hint an unbound variable's error gives for one of the few
+   * names which a program might be written to use as if it had them: what to
+   * use instead, to add to the message just before its final period.
    *
    * @param {string} name The name.
    * @returns {string} The hint, beginning with `; `, or `''` for a name

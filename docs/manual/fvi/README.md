@@ -581,7 +581,7 @@ A variable in the program which is not `it`, and which no declaration before
 it in the list declares (nor import binds, the prelude's included, if the
 program has it), is a usage error, ``program:<line>:<column>-<endColumn>: Unbound
 variable: `<name>`.``, naming the first such variable in the order written
-(and, for a name an import source binds, how to import it; see the
+(and, for a few names, what to do instead; see the
 [error catalog](../flan/errors.md#runtime-error-catalog)), located where it
 first appears, and found before any input is read. (A declaration may give a name which is bound
 already, `it` included, for the statements after it.) Passing no expression argument is the same as just

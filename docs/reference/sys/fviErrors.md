@@ -109,7 +109,8 @@ unboundHintOf(
 
 The hint an unbound variable's message gives, just before its final period. With
 `--no-read`, for the name of the value read, it is that there is no input.
-Otherwise, it is the runtime's hint for the name, which tells how to import it.
+Otherwise, it is the runtime's hint for the name, which tells what to use
+instead.
 
 **Arguments:**
 
