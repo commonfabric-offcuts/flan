@@ -1,0 +1,82 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+---
+A guard which a function of [`core:guards`](../guards.flan) made, such as
+`union()`. The manual's section on [the `Guard`
+class](../../../../../docs/manual/runtime/guards.md#the-guard-class) specifies
+it, and its page on [guards](../../../../../docs/manual/flan/guards.md) covers
+what a guard is for, and where a program writes one.
+
+Not every guard is a `Guard`. Every class is a guard too, and so is an object of
+a class which a program defines, if it has the methods `.accepts()` and
+`.assertAccepts()`, and a [`Forwarder`](./Forwarder.flan) for any guard.
+
+Two guards which accept the same values are not equal, as no two objects are.
+---
+export final class Guard extends Object {
+  ---
+  Tells whether the guard accepts an item.
+
+  ```console
+  $ flan
+  > import { exact, union } from core:guards
+  > const Width = union(Int, exact(@none), name: @Width)
+  > Width.accepts(@none)
+  true
+  > Width.accepts("x")
+  false
+  ```
+
+  * args:
+    * item: The item, which may be any value.
+  * returns: Whether the guard accepts it.
+  ---
+  public accepts(unused item) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Checks that the guard accepts an item. If it does not, this is the error
+  [`NotAccepted`](../../../../../docs/manual/flan/errors.md#notaccepted), whose
+  message has the guard's name, or, for one which is named by its `span`, the
+  location.
+
+  ```console
+  $ flan
+  > import { exact, union } from core:guards
+  > const Width = union(Int, exact(@none), name: @Width)
+  > Width.assertAccepts(5)
+  > Width.assertAccepts("x")
+  ...: The value must be accepted by `Width`; got a value of class `String`.
+  > const span = { path: "app.flan", start: 4, length: 9 }
+  > union(Int, exact(@none), :span).assertAccepts("x")
+  ...: The value must be accepted by the guard made at `app.flan@4+9`; got a value of class `String`.
+  ```
+
+  * args:
+    * item: The item, which may be any value.
+  ---
+  public assertAccepts(unused item) :: void {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The guard's name. It is the one which the program gave, if any, and is
+  otherwise chosen as [`core:guards`](../guards.flan) states: from the `span`
+  which the program gave, from the name of the function given to `from()`, or by
+  the kind of the guard.
+
+  ```console
+  $ flan
+  > import { exact, oneOf } from core:guards
+  > oneOf(@light, @dark, name: @Mode).name
+  @Mode
+  > exact(5).name
+  @"(exact guard)"
+  ```
+  ---
+  public "get name"() :: Symbol {
+    throw #core.DocSkeleton@1 {}
+  }
+}

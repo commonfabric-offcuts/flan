@@ -249,7 +249,7 @@ The [visiting methods](README.md#the-visiting-methods) (`forEach`, `map`, and
 `filter`) and `.keys()` have the properties in the order of the keys' names
 (Unicode code point order, the order in which records are written). The methods
 which make [changed copies](README.md#changed-copies) are `with`, `without`, and
-`overlay`. The intrinsics object's [`record()`](../runtime/intrinsics.md#record)
+`overlay`. The intrinsics object's [`record()`](../../reference/core/base/Intrinsics.md#record)
 makes a record from pairs as `.with()` does, starting from an empty record.
 
 ## References

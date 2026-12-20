@@ -9,7 +9,7 @@ import { Breaker } from core:base
 
 A class of [`core:base`](../base.md).
 
-* **Superclass:** `Object`
+* **Superclass:** [`Object`](./Object.md)
 * **Subclasses:** None. It is `final`.
 * **Constructor:** None. A use of `new Breaker()` is an error.
 
@@ -38,10 +38,16 @@ status.
 * [`.break(value?)`](#break): Ends the evaluation of the `block` which made this
   breaker, which then produces the value.
 
-**Inherited from `Object`:** `.iota`
+**Inherited from [`Object`](./Object.md):** [`.iota`](./Object.md#iota)
 
-**Inherited from `Any`:** `x as C`, `x :==: y`, `x == y`, `x <=> y`,
-`x :<=>: y`, `.class`, `.hash()`, `.objectReady`
+**Inherited from [`Any`](./Any.md):**
+[`x as C`](./Any.md#coercion-operator-x-as-c),
+[`x :==: y`](./Any.md#data-model-equality-operators-x--y-and-x--y),
+[`x == y`](./Any.md#intra-type-equality-operators-x--y-and-x--y), [`x <=>
+y`](./Any.md#quaternary-compare-operators-x--y-x--y-and-the-like), [`x :<=>:
+y`](./Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
+[`.class`](./Any.md#class), [`.hash()`](./Any.md#hash),
+[`.objectReady`](./Any.md#objectready)
 
 ## Methods
 

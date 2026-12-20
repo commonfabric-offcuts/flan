@@ -1,0 +1,190 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+---
+A class, which is what the `.class` of every value gives. A class is an object
+itself. The manual's page on
+[classes](../../../../../docs/manual/runtime/class.md) specifies it, with the
+tree of the built-in ones.
+
+A program makes one with a [class
+statement](../../../../../docs/manual/flan/classes.md), or a class expression.
+Every class is an instance of `Class`, and each but a metaclass is the one
+instance of its own
+[metaclass](../../../../../docs/manual/runtime/class.md#metaclasses).
+
+The methods here are those of every class. A class may have others, such as the
+static methods which its class statement defines.
+
+A class is a [guard](../../../../../docs/manual/flan/guards.md) which accepts
+its own instances, so one can stand after `::`, as in `x :: Int`. `.accepts()`
+and `.assertAccepts()` are the two methods which make an object a guard.
+
+A class is equal only to itself.
+---
+export final class Class extends Object {
+  ---
+  Tells whether the class, as a
+  [guard](../../../../../docs/manual/flan/guards.md), accepts an item, which is
+  whether the item is an instance of it. `C.accepts(x)` is always the same as
+  `x instanceof C`.
+
+  ```console
+  $ flan
+  > Int.accepts(1)
+  true
+  > Int.accepts(1.0)
+  false
+  > Value.accepts(1)
+  true
+  ```
+
+  * args:
+    * item: The item, which may be any value.
+  * returns: Whether the class accepts it.
+  ---
+  public accepts(unused item) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Checks that the class, as a
+  [guard](../../../../../docs/manual/flan/guards.md), accepts an item. If it
+  does not, this is the error
+  [`NotAccepted`](../../../../../docs/manual/flan/errors.md#notaccepted).
+
+  ```console
+  $ flan
+  > Int.assertAccepts(1)
+  > Int.assertAccepts("a")
+  ...: The value must be accepted by `Int`; got a value of class `String`.
+  ```
+
+  * args:
+    * item: The item, which may be any value.
+  ---
+  public assertAccepts(unused item) :: void {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The class's name. That of a metaclass is `metaclass` and then the name of the
+  class it is of, and that of a class made by an expression with no name is
+  `(anonymous)`. Two classes may have the same name.
+
+  ```console
+  $ flan
+  > Int.name
+  @Int
+  > Int.class.name
+  @"metaclass Int"
+  > (class {}).name
+  @"(anonymous)"
+  ```
+  ---
+  public "get name"() :: Symbol {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Converts a value to the class, if the class has a conversion from it. This is
+  the class's side of the [coercion
+  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  `as`, which calls it when the value's own `op as` gives no answer.
+
+  By default, there is no conversion, and the result is always `void`. A [class
+  which a program
+  defines](../../../../../docs/manual/flan/classes.md#getters-and-operators) may
+  have one, as a static method.
+
+  ```console
+  $ flan
+  > class Celsius {
+  |   const degrees
+  |   constructor(degrees :: Int) {}
+  |   public "get degrees"() :: Int => degrees
+  |   static public "op as from"(value :: Int) :: Celsius => new Celsius(value)
+  | }
+  > (21 as Celsius).degrees
+  21
+  > Int."op as from"("21") ?? "no answer"
+  "no answer"
+  ```
+
+  * args:
+    * value: The value to convert.
+  * returns: The converted value, or `void`, which is no answer.
+  ---
+  public "op as from"(unused value) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether a value is an instance of the class: whether the value's own
+  class is this one, or one under it. The [instance-test
+  operator](../../../../../docs/manual/flan/operators.md#the-instance-test-operator-instanceof)
+  `instanceof` calls this, and is how the test is usually written.
+
+  ```console
+  $ flan
+  > 1 instanceof Value
+  true
+  > 1 instanceof Object
+  false
+  > Int."op instanceof from"(1)
+  true
+  ```
+
+  * args:
+    * value: The value.
+  * returns: Whether it is an instance.
+  ---
+  public "op instanceof from"(unused value) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes an instance of the class. The
+  [`new`](../../../../../docs/manual/flan/expressions.md#construction-new) form
+  calls this. The classes which can make one are `Error`,
+  `RewindableInputStream`, and any which a program defines. For any other, this
+  is the error
+  [`NotConstructable`](../../../../../docs/manual/flan/errors.md#notconstructable).
+  The manual's section on
+  [construction](../../../../../docs/manual/runtime/class.md#construction) has
+  the details.
+
+  ```console
+  $ flan
+  > new Error(#my.Problem@1(5)).problem
+  #my.Problem@1(5)
+  > Error."op new"(#my.Problem@1(5)).problem
+  #my.Problem@1(5)
+  > new Int(5)
+  ...: Cannot make an instance of class `Int` with `new`.
+  ```
+
+  * args:
+    * args: The arguments which the class's constructor takes.
+    * keywords: The keyword arguments which it takes.
+  * returns: The new instance.
+  ---
+  public "op new"(unused ...args, unused ...: keywords) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The class's superclass. It is `void` for just one class, `Any`.
+
+  ```console
+  $ flan
+  > Int.superclass
+  #Class(Value)
+  > Any.superclass ?? @none
+  @none
+  ```
+  ---
+  public "get superclass"() :: ?Class {
+    throw #core.DocSkeleton@1 {}
+  }
+}

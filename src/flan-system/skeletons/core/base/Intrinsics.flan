@@ -1,0 +1,982 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import { Breaker, Class, Forwarder, Iota } from core:base
+import { arrayOf, oneOf, union } from core:guards
+
+const ClassOrForwarder = union(Class, Forwarder)
+const Ordering         = oneOf(@"<", @"==", @">")
+const Records          = arrayOf(Record)
+const Strings          = arrayOf(String)
+
+---
+The object whose methods the operators call, as do the other forms of Flan which
+are not calls of a value's own methods. The manual's page on [the intrinsics
+object](../../../../../docs/manual/runtime/intrinsics.md) specifies it, and
+[desugaring](../../../../../docs/manual/flan/desugaring.md#binary-operators-and-the-intrinsics-object)
+has the call which each form is.
+
+Every program has it as `intrinsics`, without an import. Most of it is for the
+calls which parsing generates, and a program mostly writes the form instead:
+`a + b`, and not `intrinsics."infix +"(a, b)`. These two are for a program to
+call:
+
+* [`.iota()`](#iota), which makes an `iota`.
+* [`.exit`](#exit), the breaker which ends the program's run.
+
+The getters for the classes are for those same calls. A program names a class
+from the universal prelude, or from [`core:base`](../base.flan).
+
+A method of an operator is named `infix `, and then the operator. The object has
+other methods which are named `op ` and the operator, such as `op ==`, and those
+compare the object itself with another value, as for any value.
+
+Each vat has an intrinsics object of its own.
+---
+export final class Intrinsics extends Object {
+  ---
+  The class [`Any`](./Any.flan), for the calls which parsing generates.
+
+  ```console
+  $ flan
+  > intrinsics.Any == Any
+  true
+  ```
+  ---
+  public "get Any"() :: Class {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The class [`Array`](../../../../../docs/manual/data-model/array.md), for the
+  calls which parsing generates. The
+  [spreads](../../../../../docs/manual/flan/operators.md#spreads-and-as) which
+  make an array convert with it.
+
+  ```console
+  $ flan
+  > intrinsics.Array == Array
+  true
+  ```
+  ---
+  public "get Array"() :: Class {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes an [`array`](../../../../../docs/manual/data-model/array.md) of the
+  arguments, in order. An [array
+  literal](../../../../../docs/manual/data-model/array.md#flan-syntax) such as
+  `[x, y]` calls this.
+
+  ```console
+  $ flan
+  > intrinsics.array(1, "a")
+  [
+    1,
+    "a"
+  ]
+  > intrinsics.array(0, ...[1, 2]).length
+  3
+  > intrinsics.array()
+  []
+  ```
+
+  * args:
+    * items: The elements. There may be none.
+  * returns: The array, which has no holes.
+  ---
+  public array(unused ...items) :: Array {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The class [`Breaker`](../../../../../docs/manual/runtime/breaker.md), for the
+  calls which parsing generates.
+
+  ```console
+  $ flan
+  > intrinsics.Breaker == base.Breaker
+  true
+  ```
+  ---
+  public "get Breaker"() :: Class {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The class [`Class`](./Class.flan), for the calls which parsing generates.
+
+  ```console
+  $ flan
+  > intrinsics.Class == base.Class
+  true
+  ```
+  ---
+  public "get Class"() :: Class {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes an [`array`](../../../../../docs/manual/data-model/array.md) of holes.
+  An array literal with holes counted by an expression, such as `[hole * n]`,
+  calls this.
+
+  ```console
+  $ flan
+  > intrinsics.emptyArray(3)
+  [
+    hole * 3
+  ]
+  > intrinsics.emptyArray(-1)
+  ...: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
+  ```
+
+  * args:
+    * length: How many holes, from `0` through the [most elements which an array
+      may have](../../../../../docs/manual/limits.md#sizes).
+  * returns: The array.
+  ---
+  public emptyArray(unused length :: Int) :: Array {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The vat's [exit
+  breaker](../../../../../docs/manual/runtime/breaker.md#the-exit-breaker),
+  whose `.break()` ends the run of the program. Each vat has its own.
+
+  The object which
+  [`core:intrinsics`](../../../../../docs/manual/runtime/imports.md#core)
+  exports is of no vat, and has no `.exit`.
+
+  ```console
+  $ flan
+  > intrinsics.exit.class.name
+  @Breaker
+  ```
+  ---
+  public "get exit"() :: Breaker {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The class [`FileSystem`](../../../../../docs/manual/runtime/file-system.md),
+  for the calls which parsing generates.
+
+  ```console
+  $ flan
+  > intrinsics.FileSystem == base.FileSystem
+  true
+  ```
+  ---
+  public "get FileSystem"() :: Class {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The class [`Function`](./Function.flan), for the calls which parsing
+  generates.
+
+  ```console
+  $ flan
+  > intrinsics.Function == Function
+  true
+  ```
+  ---
+  public "get Function"() :: Class {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether two values of one type are not equal. The operator `!=` calls
+  this, one of the [intra-type
+  comparisons](../../../../../docs/manual/runtime/comparison.md#the-intra-type-comparisons).
+
+  ```console
+  $ flan
+  > intrinsics."infix !="(1, 2)
+  true
+  > intrinsics."infix !="(nan, nan)
+  true
+  ```
+
+  * args:
+    * a: The first value.
+    * b: The second, which must be of the same type, or it is an error.
+  * returns: Whether they are not equal, the opposite of `infix ==`.
+  ---
+  public "infix !="(unused a, unused b) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Calls the first value's method `op %` with the second. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `%` calls this.
+
+  ```console
+  $ flan
+  > intrinsics."infix %"(7, 4)
+  3
+  ```
+
+  * args:
+    * a: The first value. One whose class has no such method is an error.
+    * b: The second.
+  * returns: The method's result.
+  ---
+  public "infix %"(unused a, unused b) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Calls the first value's method `op &` with the second. The [bitwise
+  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `&`
+  calls this.
+
+  ```console
+  $ flan
+  > intrinsics."infix &"(6, 3)
+  2
+  ```
+
+  * args:
+    * a: The first value. One whose class has no such method is an error.
+    * b: The second.
+  * returns: The method's result.
+  ---
+  public "infix &"(unused a, unused b) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Calls the first value's method `op *` with the second. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `*` calls this.
+
+  ```console
+  $ flan
+  > intrinsics."infix *"(2, 3)
+  6
+  ```
+
+  * args:
+    * a: The first value. One whose class has no such method is an error.
+    * b: The second.
+  * returns: The method's result.
+  ---
+  public "infix *"(unused a, unused b) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Calls the first value's method `op **` with the second. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `**` calls this.
+
+  ```console
+  $ flan
+  > intrinsics."infix **"(2, 10)
+  1024
+  ```
+
+  * args:
+    * a: The first value. One whose class has no such method is an error.
+    * b: The second.
+  * returns: The method's result.
+  ---
+  public "infix **"(unused a, unused b) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Calls the first value's method `op +` with the second. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `+` calls this.
+
+  ```console
+  $ flan
+  > intrinsics."infix +"(2, 3)
+  5
+  > intrinsics."infix +"("a", "b")
+  ...: Cannot call `."op +"()` on a value of class `String`.
+  ```
+
+  * args:
+    * a: The first value. One whose class has no such method is an error.
+    * b: The second.
+  * returns: The method's result.
+  ---
+  public "infix +"(unused a, unused b) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Calls the first value's method `op -` with the second. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `-` calls this.
+
+  ```console
+  $ flan
+  > intrinsics."infix -"(9, 4)
+  5
+  ```
+
+  * args:
+    * a: The first value. One whose class has no such method is an error.
+    * b: The second.
+  * returns: The method's result.
+  ---
+  public "infix -"(unused a, unused b) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Calls the first value's method `op /` with the second. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `/` calls this.
+
+  ```console
+  $ flan
+  > intrinsics."infix /"(7.0, 2.0)
+  3.5
+  ```
+
+  * args:
+    * a: The first value. One whose class has no such method is an error.
+    * b: The second.
+  * returns: The method's result.
+  ---
+  public "infix /"(unused a, unused b) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether two values are not equal. The operator `:!=:` calls this, one of
+  the [inter-type equality
+  comparisons](../../../../../docs/manual/runtime/comparison.md#the-inter-type-equality-comparisons).
+
+  ```console
+  $ flan
+  > intrinsics."infix :!=:"(1, 2)
+  true
+  > intrinsics."infix :!=:"(1, 1.0)
+  true
+  ```
+
+  * args:
+    * a: The first value.
+    * b: The second.
+  * returns: Whether they are not equal, the opposite of `infix :==:`.
+  ---
+  public "infix :!=:"(unused a, unused b) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether one value is before another in the order of all values. The
+  operator `:<:` calls this, one of the [inter-type ordering
+  comparisons](../../../../../docs/manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+
+  ```console
+  $ flan
+  > intrinsics."infix :<:"(1, 2)
+  true
+  > intrinsics."infix :<:"(2, 2)
+  false
+  ```
+
+  * args:
+    * a: The first value.
+    * b: The second.
+  * returns: Whether `a` is before `b`.
+  ---
+  public "infix :<:"(unused a, unused b) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether one value is before another, or equal to it, in the order of all
+  values. The operator `:<=:` calls this, one of the [inter-type ordering
+  comparisons](../../../../../docs/manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+
+  ```console
+  $ flan
+  > intrinsics."infix :<=:"(2, 2)
+  true
+  > intrinsics."infix :<=:"(3, 2)
+  false
+  ```
+
+  * args:
+    * a: The first value.
+    * b: The second.
+  * returns: Whether `a` is before `b` or equal to it.
+  ---
+  public "infix :<=:"(unused a, unused b) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells how two values stand in the order of all values. This is the trinary
+  compare. The operator `:<=>:` calls this, one of the [inter-type ordering
+  comparisons](../../../../../docs/manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+
+  ```console
+  $ flan
+  > intrinsics."infix :<=>:"(1, 2)
+  @"<"
+  > intrinsics."infix :<=>:"(1, 2.0)
+  @">"
+  ```
+
+  * args:
+    * a: The first value.
+    * b: The second.
+  * returns: `@"<"` if `a` is before `b`, `@">"` if it is after it, and `@"=="`
+    if the two are equal.
+  ---
+  public "infix :<=>:"(unused a, unused b) :: Ordering {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether two values are equal. The operator `:==:` calls this, one of the
+  [inter-type equality
+  comparisons](../../../../../docs/manual/runtime/comparison.md#the-inter-type-equality-comparisons).
+
+  ```console
+  $ flan
+  > intrinsics."infix :==:"([1], [1])
+  true
+  > intrinsics."infix :==:"(1, 1.0)
+  false
+  ```
+
+  * args:
+    * a: The first value.
+    * b: The second.
+  * returns: Whether they are equal. Two of different types are not.
+  ---
+  public "infix :==:"(unused a, unused b) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether one value is after another in the order of all values. The
+  operator `:>:` calls this, one of the [inter-type ordering
+  comparisons](../../../../../docs/manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+
+  ```console
+  $ flan
+  > intrinsics."infix :>:"(2, 1)
+  true
+  > intrinsics."infix :>:"(2, 2)
+  false
+  ```
+
+  * args:
+    * a: The first value.
+    * b: The second.
+  * returns: Whether `a` is after `b`.
+  ---
+  public "infix :>:"(unused a, unused b) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether one value is after another, or equal to it, in the order of all
+  values. The operator `:>=:` calls this, one of the [inter-type ordering
+  comparisons](../../../../../docs/manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+
+  ```console
+  $ flan
+  > intrinsics."infix :>=:"(2, 2)
+  true
+  > intrinsics."infix :>=:"(1, 2)
+  false
+  ```
+
+  * args:
+    * a: The first value.
+    * b: The second.
+  * returns: Whether `a` is after `b` or equal to it.
+  ---
+  public "infix :>=:"(unused a, unused b) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether one value is before another of its type in that type's order.
+  The operator `<` calls this, one of the [intra-type
+  comparisons](../../../../../docs/manual/runtime/comparison.md#the-intra-type-comparisons).
+
+  ```console
+  $ flan
+  > intrinsics."infix <"(1, 2)
+  true
+  > intrinsics."infix <"(nan, 1.0)
+  false
+  ```
+
+  * args:
+    * a: The first value.
+    * b: The second, which must be of the same type, or it is an error.
+  * returns: Whether `a` is before `b`, which is `false` for two which are
+    unordered.
+  ---
+  public "infix <"(unused a, unused b) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Calls the first value's method `op <<` with the second. The [bitwise
+  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `<<`
+  calls this.
+
+  ```console
+  $ flan
+  > intrinsics."infix <<"(1, 4)
+  16
+  ```
+
+  * args:
+    * a: The first value. One whose class has no such method is an error.
+    * b: The second.
+  * returns: The method's result.
+  ---
+  public "infix <<"(unused a, unused b) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether one value is before another of its type, or equal to it, in that
+  type's order. The operator `<=` calls this, one of the [intra-type
+  comparisons](../../../../../docs/manual/runtime/comparison.md#the-intra-type-comparisons).
+
+  ```console
+  $ flan
+  > intrinsics."infix <="(2, 2)
+  true
+  > intrinsics."infix <="(nan, 1.0)
+  false
+  ```
+
+  * args:
+    * a: The first value.
+    * b: The second, which must be of the same type, or it is an error.
+  * returns: Whether `a` is before `b` or equal to it, which is `false` for two
+    which are unordered.
+  ---
+  public "infix <="(unused a, unused b) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells how two values of one type stand in that type's order. This is the
+  quaternary compare. The operator `<=>` calls this, one of the [intra-type
+  comparisons](../../../../../docs/manual/runtime/comparison.md#the-intra-type-comparisons).
+
+  ```console
+  $ flan
+  > intrinsics."infix <=>"(1, 2)
+  @"<"
+  > intrinsics."infix <=>"(nan, 1.0) ?? @unordered
+  @unordered
+  ```
+
+  * args:
+    * a: The first value.
+    * b: The second, which must be of the same type, or it is an error.
+  * returns: `@"<"` if `a` is before `b`, `@">"` if it is after it, and `@"=="`
+    if the two are equal. It is `void` if they are unordered, as a `nan` is with
+    any `float`.
+  ---
+  public "infix <=>"(unused a, unused b) :: ?Ordering {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether two values of one type are equal. The operator `==` calls this,
+  one of the [intra-type
+  comparisons](../../../../../docs/manual/runtime/comparison.md#the-intra-type-comparisons).
+
+  ```console
+  $ flan
+  > intrinsics."infix =="("a", "a")
+  true
+  > intrinsics."infix =="(nan, nan)
+  false
+  > intrinsics."infix =="(1, 1.0)
+  ...: Cannot compare a value of class `Int` with one of class `Float`.
+  ```
+
+  * args:
+    * a: The first value.
+    * b: The second, which must be of the same type, or it is an error.
+  * returns: Whether they are equal.
+  ---
+  public "infix =="(unused a, unused b) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether one value is after another of its type in that type's order. The
+  operator `>` calls this, one of the [intra-type
+  comparisons](../../../../../docs/manual/runtime/comparison.md#the-intra-type-comparisons).
+
+  ```console
+  $ flan
+  > intrinsics."infix >"(2, 1)
+  true
+  > intrinsics."infix >"(nan, 1.0)
+  false
+  ```
+
+  * args:
+    * a: The first value.
+    * b: The second, which must be of the same type, or it is an error.
+  * returns: Whether `a` is after `b`, which is `false` for two which are
+    unordered.
+  ---
+  public "infix >"(unused a, unused b) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether one value is after another of its type, or equal to it, in that
+  type's order. The operator `>=` calls this, one of the [intra-type
+  comparisons](../../../../../docs/manual/runtime/comparison.md#the-intra-type-comparisons).
+
+  ```console
+  $ flan
+  > intrinsics."infix >="(2, 2)
+  true
+  > intrinsics."infix >="(nan, 1.0)
+  false
+  ```
+
+  * args:
+    * a: The first value.
+    * b: The second, which must be of the same type, or it is an error.
+  * returns: Whether `a` is after `b` or equal to it, which is `false` for two
+    which are unordered.
+  ---
+  public "infix >="(unused a, unused b) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Calls the first value's method `op >>` with the second. The [bitwise
+  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `>>`
+  calls this.
+
+  ```console
+  $ flan
+  > intrinsics."infix >>"(16, 4)
+  1
+  ```
+
+  * args:
+    * a: The first value. One whose class has no such method is an error.
+    * b: The second.
+  * returns: The method's result.
+  ---
+  public "infix >>"(unused a, unused b) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Calls the first value's method `op ^` with the second. The [bitwise
+  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `^`
+  calls this.
+
+  ```console
+  $ flan
+  > intrinsics."infix ^"(6, 3)
+  5
+  ```
+
+  * args:
+    * a: The first value. One whose class has no such method is an error.
+    * b: The second.
+  * returns: The method's result.
+  ---
+  public "infix ^"(unused a, unused b) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Converts a value to a class. The [coercion
+  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  `as` calls this, and its section of the manual specifies the conversion. A
+  value which is an instance of the class is the result itself. Otherwise the
+  value's method `op as` is called with the class, and if that gives `void`, the
+  class's method `op as from` with the value.
+
+  ```console
+  $ flan
+  > intrinsics."infix as"(4.0, Int)
+  4
+  > intrinsics."infix as"("4", Int)
+  ...: Cannot convert a value of class `String` to class `Int`.
+  ```
+
+  * args:
+    * value: The value to convert.
+    * target: The class to convert to, or a [forwarder](./Forwarder.flan) for a
+      class of another vat. Anything else is an error.
+  * returns: The converted value. It is an error if neither method gives one, or
+    if what one gives is not an instance of the class.
+  ---
+  public "infix as"(unused value, unused target :: ClassOrForwarder) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether a value is an instance of a class. The [instance-test
+  operator](../../../../../docs/manual/flan/operators.md#the-instance-test-operator-instanceof)
+  `instanceof` calls this, which calls the class's method `op instanceof from`
+  with the value.
+
+  ```console
+  $ flan
+  > intrinsics."infix instanceof"(1, Value)
+  true
+  > intrinsics."infix instanceof"(1, 2)
+  ...: Cannot use `instanceof` with a value of class `Int`: it is not a class.
+  ```
+
+  * args:
+    * value: The value.
+    * target: The class, or a [forwarder](./Forwarder.flan) for a class of
+      another vat. Anything else is an error.
+  * returns: Whether the value is an instance of it.
+  ---
+  public "infix instanceof"(unused value, unused target) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Calls the first value's method `op |` with the second. The [bitwise
+  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `|`
+  calls this.
+
+  ```console
+  $ flan
+  > intrinsics."infix |"(6, 3)
+  7
+  ```
+
+  * args:
+    * a: The first value. One whose class has no such method is an error.
+    * b: The second.
+  * returns: The method's result.
+  ---
+  public "infix |"(unused a, unused b) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The class [`InputStream`](./InputStream.flan), for the calls which parsing
+  generates.
+
+  ```console
+  $ flan
+  > intrinsics.InputStream == base.InputStream
+  true
+  ```
+  ---
+  public "get InputStream"() :: Class {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes the text of a
+  [template](../../../../../docs/manual/flan/templates.md#templates), which
+  calls this. The text is the pieces, with each hole's text between the two
+  around it.
+
+  ```console
+  $ flan
+  > intrinsics.interpolate(["a", "b"], { value: 1 })
+  "a1b"
+  > const wide = { keywords: { minWidth: 3 }, value: "x" }
+  > intrinsics.interpolate(["[", "]"], wide)
+  "[x  ]"
+  ```
+
+  * args:
+    * pieces: The template's literal text, in pieces, one more than there are
+      holes. Each is as the template has it, with its backslash escapes not yet
+      replaced.
+    * holes: The holes, each a record with just these keys, all optional. A hole
+      which cannot be rendered is an error.
+      * `value`: The hole's value, left out for a [`?`
+        hole](../../../../../docs/manual/flan/templates.md#templates) whose
+        expression produced `void`.
+      * `name`: The name of its directive, a symbol.
+      * `keywords`: The directive's keyword arguments, a record.
+  * returns: The text.
+  ---
+  public interpolate(
+    unused pieces :: Strings, unused ...holes :: Records
+  ) :: String {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The class `Intrinsics`, for the calls which parsing generates.
+
+  ```console
+  $ flan
+  > intrinsics.Intrinsics == base.Intrinsics
+  true
+  ```
+  ---
+  public "get Intrinsics"() :: Class {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes a new [`Iota`](./Iota.flan), which is equal to nothing but itself. It
+  takes the next sequence number of the vat, and has no name.
+
+  The object which
+  [`core:intrinsics`](../../../../../docs/manual/runtime/imports.md#core)
+  exports is of no vat, and to call this on it is an error.
+
+  ```console
+  $ flan
+  > const a = intrinsics.iota()
+  > const b = intrinsics.iota()
+  > a == b
+  false
+  > a.sequence < b.sequence
+  true
+  ```
+
+  * returns: The `iota`.
+  ---
+  public iota() :: Iota {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes a [`message`](../../../../../docs/manual/data-model/message.md) of its
+  parts. A
+  [message](../../../../../docs/manual/data-model/message.md#flan-syntax) with
+  an expression in it calls this.
+
+  ```console
+  $ flan
+  > intrinsics.message(@round, [2], { mode: @half })
+  #.round(
+    2,
+    mode: @half
+  )
+  ```
+
+  * args:
+    * name: The name.
+    * args: The positional arguments. An array with a hole is an error.
+    * keywords: The keyword arguments; by default, none.
+  * returns: The message.
+  ---
+  public message(
+    unused name :: Symbol, unused args :: Array, unused keywords :: ?Record
+  ) :: Message {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The class [`OutputStream`](../../../../../docs/manual/runtime/streams.md), for
+  the calls which parsing generates.
+
+  ```console
+  $ flan
+  > intrinsics.OutputStream == base.OutputStream
+  true
+  ```
+  ---
+  public "get OutputStream"() :: Class {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes a [`pickle`](../../../../../docs/manual/data-model/pickle.md) of a tag
+  and a payload. A [pickle
+  literal](../../../../../docs/manual/data-model/pickle.md#flan-syntax) with an
+  expression in it calls this.
+
+  ```console
+  $ flan
+  > intrinsics.pickle(@Count@1, 3)
+  #Count@1(3)
+  ```
+
+  * args:
+    * tag: The tag, which may be any symbol.
+    * payload: The payload, which may be any value.
+  * returns: The pickle.
+  ---
+  public pickle(unused tag :: Symbol, unused payload) :: Pickle {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The class [`Record`](../../../../../docs/manual/data-model/record.md), for the
+  calls which parsing generates. The
+  [spreads](../../../../../docs/manual/flan/operators.md#spreads-and-as) which
+  make a record convert with it.
+
+  ```console
+  $ flan
+  > intrinsics.Record == Record
+  true
+  ```
+  ---
+  public "get Record"() :: Class {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes a [`record`](../../../../../docs/manual/data-model/record.md) of keys
+  and values. A record literal such as `{ a: x }` calls this.
+
+  ```console
+  $ flan
+  > intrinsics.record(@a, 1, "b", 2, @a, 3)
+  {
+    a: 3,
+    b: 2
+  }
+  > intrinsics.record()
+  {}
+  ```
+
+  * args:
+    * pairs: Each key, followed by its value. A key is a symbol, or a string of
+      one. The last value given for a key is the one used. An odd number of
+      arguments is an error.
+  * returns: The record.
+  ---
+  public record(unused ...pairs) :: Record {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The class [`Terminal`](../../../../../docs/manual/runtime/terminal.md), for
+  the calls which parsing generates.
+
+  ```console
+  $ flan
+  > intrinsics.Terminal == base.Terminal
+  true
+  ```
+  ---
+  public "get Terminal"() :: Class {
+    throw #core.DocSkeleton@1 {}
+  }
+}

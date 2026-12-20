@@ -1,0 +1,252 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import { Class } from core:base
+import { oneOf } from core:guards
+
+const Ordering = oneOf(@"<", @"==", @">")
+
+---
+The class which every other class is under, so that every value is an instance
+of it. No value's own class is `Any`. The manual's section on [the class
+tree](../../../../../docs/manual/runtime/class.md#the-class-tree) has the place
+of every built-in class.
+
+Its methods are the [universal
+methods](../../../../../docs/manual/data-model/README.md#universal-methods),
+which every value has. They give a value's class and its hash, and compare it
+with another value. An object of a class which a program defines has them too,
+and the class can define just one of them anew, `op as`.
+
+**Comparing.** There are two ways to compare values, and a pair of methods for
+each:
+
+* By the data model's
+  [equality](../../../../../docs/manual/data-model/README.md#equality) and
+  [order](../../../../../docs/manual/data-model/README.md#order), which are
+  defined for any two values: `op :==:` and `op :<=>:`.
+* By the [intra-type
+  comparisons](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons),
+  which are defined only for two values of one type, and which compare `float`s
+  as IEEE 754 does: `op ==` and `op <=>`.
+
+A program mostly compares with the operators, such as `==` and `:<:`. The
+manual's page on [comparisons](../../../../../docs/manual/runtime/comparison.md)
+specifies them, with how each one uses these methods.
+---
+export class Any {
+  ---
+  The value's [class](../../../../../docs/manual/runtime/class.md), whose
+  methods are what the value does. That of a value of a data type is the type's,
+  such as `Int` for an `int`, and `Pickle` for every pickle, whatever its tag.
+  That of an `iota` is `Iota`, and that of a class is its
+  [metaclass](../../../../../docs/manual/runtime/class.md#metaclasses).
+
+  ```console
+  $ flan
+  > (1).class
+  #Class(Int)
+  > (1).class == (2).class
+  true
+  > stdout.class.name
+  @OutputStream
+  ```
+  ---
+  public "get class"() :: Class {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes the value's hash, with an algorithm which the call names. Values which
+  are [equal](../../../../../docs/manual/data-model/README.md#equality) have the
+  same hash. The manual's page on
+  [hashing](../../../../../docs/manual/data-model/hashing.md) specifies the
+  algorithms, and which values each one can hash.
+
+  ```console
+  $ flan
+  > "abc".hash(@fid1).tag
+  @fid1
+  > { a: 1, b: 2 }.hash(@fid1) == { b: 2, a: 1 }.hash(@fid1)
+  true
+  > "abc".hash(@florp)
+  ...: Unknown hash algorithm: `florp`.
+  ```
+
+  * args:
+    * algorithm: The algorithm's name: `@fid1`, `@flan`, or `@sha256`. Any other
+      is an error, and so is a string.
+  * returns: The hash, whose `.tag` is `algorithm`, and whose `.blob` is the
+    digest.
+  ---
+  public hash(unused algorithm :: Symbol) :: Hash {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Whether the value is ready for use. Every value is, but for two, each of which
+  becomes ready when it has been made in full (see
+  [readiness](../../../../../docs/manual/flan/initialization.md#readiness)):
+
+  * An object of a class which a program defines, while `new` is making it, or
+    if its construction failed.
+  * A class which a program defines, until its static initialization is
+    complete.
+
+  Until then, a call of a method which a class statement can define, `op as`
+  among them, is an error which ends the run. The other methods which every
+  value has may be called, this one included.
+
+  ```console
+  $ flan
+  > "abc".objectReady
+  true
+  > let wasReady = true
+  > class Widget {
+  |   constructor() { wasReady = this.objectReady }
+  | }
+  > const widget = new Widget()
+  > wasReady
+  false
+  > widget.objectReady
+  true
+  ```
+  ---
+  public "get objectReady"() :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether the value is
+  [equal](../../../../../docs/manual/data-model/README.md#equality) to another.
+  The operators `:==:` and `:!=:` call this when their two operands are of one
+  type. Where the value has parts, each is compared with the other value's as
+  `:==:` compares them.
+
+  ```console
+  $ flan
+  > [1, 2]."op :==:"([1, 2])
+  true
+  > (1)."op :==:"(1.0)
+  false
+  > nan."op :==:"(nan)
+  true
+  ```
+
+  * args:
+    * other: The other value.
+  * returns: Whether they are equal, which is `false` for two of different
+    types.
+  ---
+  public "op :==:"(unused other) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells how the value and another of its type stand in the
+  [order](../../../../../docs/manual/data-model/README.md#order) of all values.
+  The operators `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:` call this when their
+  two operands are of one type, and order two of different types themselves.
+  Where the value has parts, each is ordered with the other value's as those
+  operators order them.
+
+  ```console
+  $ flan
+  > "a"."op :<=>:"("b")
+  @"<"
+  > nan."op :<=>:"(nan)
+  @"=="
+  > (1)."op :<=>:"(2.0)
+  ...: Cannot compare a value of class `Int` with one of class `Float`.
+  ```
+
+  * args:
+    * other: The other value. One of another type is an error.
+  * returns: `@"<"` if the value is before `other`, `@">"` if it is after it,
+    and `@"=="` if the two are equal, which is just when `op :==:` gives `true`.
+  ---
+  public "op :<=>:"(unused other) :: Ordering {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells how the value and another of its type stand in the [intra-type
+  order](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons).
+  The operators `<=>`, `<`, `<=`, `>`, and `>=` call this, and there is no
+  method for any of the last four.
+
+  ```console
+  $ flan
+  > (2)."op <=>"(1)
+  @">"
+  > nan."op <=>"(1.0) ?? @unordered
+  @unordered
+  ```
+
+  * args:
+    * other: The other value. One of another type is an error, and so is a
+      `quant` of another unit.
+  * returns: `@"<"` if the value is before `other`, `@">"` if it is after it,
+    and `@"=="` if the two are equal, which is just when `op ==` gives `true`.
+    It is `void` if the two are unordered, as only `float`s and `quant`s can be.
+  ---
+  public "op <=>"(unused other) :: ?Ordering {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether the value is equal to another of its type by the [intra-type
+  comparison](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons).
+  The operator `==` calls this, and so does `!=`, for the opposite of the
+  result. There is no method `op !=`.
+
+  ```console
+  $ flan
+  > "a"."op =="("a")
+  true
+  > nan."op =="(nan)
+  false
+  > "a"."op =="(@a)
+  ...: Cannot compare a value of class `String` with one of class `Symbol`.
+  ```
+
+  * args:
+    * other: The other value. One of another type is an error, and so is a
+      `quant` of another unit.
+  * returns: Whether they are equal.
+  ---
+  public "op =="(unused other) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Converts the value to a class, if the value's own class has a conversion to
+  it. This is the value's side of the [coercion
+  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  `as`, which asks the class it converts to if this gives no answer, and which
+  needs neither for a value which is of that class already.
+
+  By default, there is no conversion, and the result is always `void`. The
+  classes `Array`, `Blob`, `Float`, `Int`, `Record`, and `String` each have a
+  method of their own, and a [class which a program
+  defines](../../../../../docs/manual/flan/classes.md#getters-and-operators) may
+  have one.
+
+  ```console
+  $ flan
+  > (5)."op as"(Float)
+  5.0
+  > true."op as"(Int) ?? "no answer"
+  "no answer"
+  > true as Int
+  ...: Cannot convert a value of class `Boolean` to class `Int`.
+  ```
+
+  * args:
+    * target: The class to convert to.
+  * returns: The converted value, or `void`, which is no answer.
+  ---
+  public "op as"(unused target :: Class) {
+    throw #core.DocSkeleton@1 {}
+  }
+}

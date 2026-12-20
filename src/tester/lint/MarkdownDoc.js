@@ -375,7 +375,8 @@ export class MarkdownDoc {
         const match = MarkdownDoc.#ATX_REGEX.exec(prose[i]);
         add(match?.[1] ?? '');
       } else if ((i + 1 < lines.length)
-          && (lines[i].trim() !== '')
+          // As written, since a title may be nothing but a code span.
+          && (prose[i].trim() !== '')
           && !/^\s*([*+-]|\d+\.)\s/.test(lines[i])
           && ((i === 0) || (lines[i - 1].trim() === ''))
           && MarkdownDoc.#SETEXT_REGEX.test(lines[i + 1])) {

@@ -9,7 +9,7 @@ import { Debugger } from core:base
 
 A class of [`core:base`](../base.md).
 
-* **Superclass:** `Object`
+* **Superclass:** [`Object`](./Object.md)
 * **Subclasses:** None. It is `final`.
 * **Constructor:** None. A use of `new Debugger()` is an error.
 
@@ -42,10 +42,16 @@ read that form.
   :width?)`](#inspectto): Writes a value to a stream in the `debug` form,
   showing the state of objects, and then a newline.
 
-**Inherited from `Object`:** `.iota`
+**Inherited from [`Object`](./Object.md):** [`.iota`](./Object.md#iota)
 
-**Inherited from `Any`:** `x as C`, `x :==: y`, `x == y`, `x <=> y`,
-`x :<=>: y`, `.class`, `.hash()`, `.objectReady`
+**Inherited from [`Any`](./Any.md):**
+[`x as C`](./Any.md#coercion-operator-x-as-c),
+[`x :==: y`](./Any.md#data-model-equality-operators-x--y-and-x--y),
+[`x == y`](./Any.md#intra-type-equality-operators-x--y-and-x--y), [`x <=>
+y`](./Any.md#quaternary-compare-operators-x--y-x--y-and-the-like), [`x :<=>:
+y`](./Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
+[`.class`](./Any.md#class), [`.hash()`](./Any.md#hash),
+[`.objectReady`](./Any.md#objectready)
 
 ## Methods
 

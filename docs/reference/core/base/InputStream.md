@@ -9,7 +9,7 @@ import { InputStream } from core:base
 
 A class of [`core:base`](../base.md).
 
-* **Superclass:** `Object`
+* **Superclass:** [`Object`](./Object.md)
 * **Subclasses:** [`RewindableInputStream`](./RewindableInputStream.md). It is
   sealed: no class which a program defines can extend it.
 * **Constructor:** None. A use of `new InputStream()` is an error.
@@ -51,10 +51,16 @@ format and then go back wraps the stream in a
 * [`.readSome(maxBytes)`](#readsome): Reads the bytes which have arrived, up to
   a count of them.
 
-**Inherited from `Object`:** `.iota`
+**Inherited from [`Object`](./Object.md):** [`.iota`](./Object.md#iota)
 
-**Inherited from `Any`:** `x as C`, `x :==: y`, `x == y`, `x <=> y`,
-`x :<=>: y`, `.class`, `.hash()`, `.objectReady`
+**Inherited from [`Any`](./Any.md):**
+[`x as C`](./Any.md#coercion-operator-x-as-c),
+[`x :==: y`](./Any.md#data-model-equality-operators-x--y-and-x--y),
+[`x == y`](./Any.md#intra-type-equality-operators-x--y-and-x--y), [`x <=>
+y`](./Any.md#quaternary-compare-operators-x--y-x--y-and-the-like), [`x :<=>:
+y`](./Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
+[`.class`](./Any.md#class), [`.hash()`](./Any.md#hash),
+[`.objectReady`](./Any.md#objectready)
 
 ## Methods
 

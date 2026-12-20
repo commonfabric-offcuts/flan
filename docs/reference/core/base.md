@@ -23,12 +23,16 @@ types. Its import of any other is on that class's page.
 
 ## Classes
 
+* [`Any`](./base/Any.md): The class which every other class is under, so that
+  every value is an instance of it.
 * [`Array`](./base/Array.md): An `array`, an ordered sequence of zero or more
   elements, each a value of any type.
 * [`Blob`](./base/Blob.md): A `blob`, a sequence of zero or more bytes.
 * [`Boolean`](./base/Boolean.md): A `boolean`, one of the two truth values,
   `true` and `false`.
 * [`Breaker`](./base/Breaker.md): What ends the evaluation of a block early.
+* [`Class`](./base/Class.md): A class, which is what the `.class` of every value
+  gives.
 * [`Debugger`](./base/Debugger.md): The capability which shows the state of
   objects.
 * [`DebuggerFormat`](./base/DebuggerFormat.md): The data format which shows the
@@ -40,18 +44,30 @@ types. Its import of any other is on that class's page.
   number, the infinities and `nan` included.
 * [`FormatReader`](./base/FormatReader.md): What reads a series of values from
   an input, in one data format.
+* [`Forwarder`](./base/Forwarder.md): What stands in one
+  [vat](../../manual/runtime/README.md#vats) for an object of another, and
+  passes on the calls made to it.
+* [`Function`](./base/Function.md): A function, which is an object that a
+  program can call.
+* [`Guard`](./base/Guard.md): A guard which a function of
+  [`core:guards`](./guards.md) made, such as `union()`.
 * [`Hash`](./base/Hash.md): A `hash`, a cryptographic hash or a similar digest:
   an algorithm tag, which names what kind of hash it is, and a payload, which is
   its bytes.
 * [`InputStream`](./base/InputStream.md): A place which a program reads bytes
   from, such as `stdin`, the standard input.
 * [`Int`](./base/Int.md): An `int`, an integer of any size, with no fixed width.
+* [`Intrinsics`](./base/Intrinsics.md): The object whose methods the operators
+  call, as do the other forms of Flan which are not calls of a value's own
+  methods.
 * [`Iota`](./base/Iota.md): The least thing which has identity: a sequence
   number, which is its identity, and possibly a name.
 * [`Message`](./base/Message.md): A `message`, a method call with its target
   taken away: the name of a method, and the arguments to call it with, as data.
 * [`Null`](./base/Null.md): The one value `null`, which is the `null` of JSON
   and JavaScript.
+* [`Object`](./base/Object.md): The class which the classes of all objects are
+  under.
 * [`OutputStream`](./base/OutputStream.md): A place which a program prints to,
   such as `stdout`, the standard output.
 * [`Pickle`](./base/Pickle.md): A `pickle`, a type-tagged value: a type tag,
@@ -73,19 +89,8 @@ types. Its import of any other is on that class's page.
   streams go to it.
 * [`Undefined`](./base/Undefined.md): The one value `undefined`, which is the
   `undefined` of JavaScript.
+* [`Value`](./base/Value.md): The class of the values which have no identity,
+  and are compared by their contents.
 * [`Vat`](./base/Vat.md): A vat, as the program which made it has it.
 * [`Vats`](./base/Vats.md): The capability to make vats, each of which runs
   another program, with only the capabilities it is granted.
-
-These others have no page here. The manual's [class
-tree](../../manual/runtime/class.md#the-class-tree) has a link to what it states
-about each one.
-
-* `Any`
-* `Class`
-* `Forwarder`
-* `Function`
-* `Guard`
-* `Intrinsics`
-* `Object`
-* `Value`

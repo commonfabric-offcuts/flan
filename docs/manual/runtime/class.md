@@ -104,83 +104,6 @@ imports. The classes are built-in objects shared by every [vat](./README.md#vats
 each has a name, and its `iota` is minted before anything a program makes
 (see [identity-bearing objects](./README.md#identity-bearing-objects)).
 
-## Methods
-
-Every value has `.class`, one of the [universal
-methods](../data-model/README.md#universal-methods): the value's class. A class
-itself has what every object has, and these.
-
-`.accepts()` and `.assertAccepts()` are the **guard protocol**. An object with
-these two methods (a [`Forwarder`](./vats.md#what-crosses) included) is a
-[guard](../flan/guards.md), and can stand after `::`. The manual's
-fuller [type notation](../../development/documentation-guidelines.md#form)
-keeps the word "type" for programmer familiarity and precedent with
-TypeScript, though it is meant to grow into the same guards.
-
-### `.name`
-
-```
-.name :: Symbol
-```
-
-The class's name, a [`symbol`](../data-model/symbol.md): `@Function`, `@Int`,
-and so on.
-
-### `.superclass`
-
-```
-.superclass :: ?Class
-```
-
-The class's superclass, or `void` for `Any`.
-
-### Coercion operator `x as C`
-
-```
-."op as from"(value :: Any) :: ?Any
-```
-
-The value converted to this class, or `void` for no answer: the class's side of
-the [coercion operator](../flan/operators.md#the-coercion-operator-as), which
-calls it when the value's own `op as` gives no answer. By default it gives none;
-a [class a program defines](../flan/classes.md#getters-and-operators) may define
-its own, as a static method.
-
-### Instance-test operator `x instanceof C`
-
-```
-."op instanceof from"(value :: Any) :: Boolean
-```
-
-Whether the value's class is this class or a class under it: the class's side of
-the [instance-test
-operator](../flan/operators.md#the-instance-test-operator-instanceof),
-<code><i>value</i> instanceof <i>class</i></code>, which calls it, and which is
-how it is usually written.
-
-### `.accepts()`
-
-```
-.accepts(item :: Any) :: Boolean
-```
-
-Whether the class, as a guard, accepts the item: for a class, whether the item
-is an instance of it, as `op instanceof from` says, so that `C.accepts(x)` and
-`x instanceof C` always agree.
-
-### `.assertAccepts()`
-
-```
-.assertAccepts(item :: Any) :: void
-```
-
-Produces `void` if the class accepts the item, and is otherwise an error, ``The
-value must be accepted by `<guardName>`; got <value>.``, the problem
-[`NotAccepted`](../flan/errors.md#notaccepted), with _guardName_ the class's
-name.
-
-### Examples
-
 ```console
 $ flan
 > (1).class
@@ -220,22 +143,24 @@ true
 true
 > 1 instanceof Object
 false
-
-$ flan
-> Int.accepts(1)
-true
-> Value.accepts(stdout)
-false
-> Any.accepts(stdout)
-true
-> Int.assertAccepts("a")
-entry4:1:1-22: The value must be accepted by `Int`; got a value of class `String`.
-> try { => Int.assertAccepts("a") } catch (e) { => e.problem }
-#core.problem.NotAccepted@1 {
-  className: @String,
-  guardName: @Int
-}
 ```
+
+## Methods
+
+Every value has [`.class`](../../reference/core/base/Any.md#class), which gives
+the value's class. A class itself has [an object's
+methods](./object.md#methods), those of the class `Class`, which its [reference
+page](../../reference/core/base/Class.md) specifies, and any which are its
+[metaclass](#metaclasses)'s own.
+
+[`.accepts()`](../../reference/core/base/Class.md#accepts) and
+[`.assertAccepts()`](../../reference/core/base/Class.md#assertaccepts) are the
+**guard protocol**. An object with these two methods (a
+[`Forwarder`](./vats.md#what-crosses) included) is a [guard](../flan/guards.md),
+and can stand after `::`. The manual's fuller [type
+notation](../../development/documentation-guidelines.md#form) keeps the word
+"type" for programmer familiarity and precedent with TypeScript, though it is
+meant to grow into the same guards.
 
 ## Metaclasses
 
@@ -333,6 +258,9 @@ other, which may be written out.
 
 * `Error` makes an error from a problem, with an optional cause and stack:
   `new Error(problem, cause: c, stack: s)` (see [`Error`](./error.md#how-errors-are-made)).
+* `RewindableInputStream` makes a [rewindable input
+  stream](./streams.md#rewindable-input-streams) from the stream it wraps:
+  `new RewindableInputStream(stream)`.
 * A class a program defines makes an object, of the arguments its
   constructor takes (see [classes](../flan/classes.md#objects)).
 * Every other class makes no instance this way, and its `op new` is an

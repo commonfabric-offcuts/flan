@@ -415,8 +415,9 @@ expression operator is what may follow an expression to go on with it.
 
 Which classes make instances, and of what arguments, is a matter of the class
 (see [construction](../runtime/class.md#construction)): of the built-in
-classes, today the one is [`Error`](../runtime/error.md); and a class a
-program defines with a [class statement](./classes.md) makes its objects
+classes, today the two are [`Error`](../runtime/error.md) and
+[`RewindableInputStream`](../runtime/streams.md#rewindable-input-streams); and a
+class a program defines with a [class statement](./classes.md) makes its objects
 this way. A `new` of a class which makes none (the
 abstract classes, the classes of the data types, and the classes of objects
 only the system makes) is a runtime error, and so is a `new` of a value

@@ -49,10 +49,16 @@ one does within its vat. To go back, a program places a mark with
 [`.readBytes()`](./InputStream.md#readbytes),
 [`.readSome()`](./InputStream.md#readsome)
 
-**Inherited from `Object`:** `.iota`
+**Inherited from [`Object`](./Object.md):** [`.iota`](./Object.md#iota)
 
-**Inherited from `Any`:** `x as C`, `x :==: y`, `x == y`, `x <=> y`,
-`x :<=>: y`, `.class`, `.hash()`, `.objectReady`
+**Inherited from [`Any`](./Any.md):**
+[`x as C`](./Any.md#coercion-operator-x-as-c),
+[`x :==: y`](./Any.md#data-model-equality-operators-x--y-and-x--y),
+[`x == y`](./Any.md#intra-type-equality-operators-x--y-and-x--y), [`x <=>
+y`](./Any.md#quaternary-compare-operators-x--y-x--y-and-the-like), [`x :<=>:
+y`](./Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
+[`.class`](./Any.md#class), [`.hash()`](./Any.md#hash),
+[`.objectReady`](./Any.md#objectready)
 
 ## Constructor
 

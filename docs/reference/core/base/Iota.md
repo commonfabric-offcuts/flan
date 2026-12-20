@@ -9,7 +9,7 @@ import { Iota } from core:base
 
 A class of [`core:base`](../base.md).
 
-* **Superclass:** `Any`
+* **Superclass:** [`Any`](./Any.md)
 * **Subclasses:** None. It is `final`.
 * **Constructor:** None. A use of `new Iota()` is an error.
 
@@ -33,8 +33,14 @@ ordered by their sequence numbers.
   if it has none.
 * [`.sequence`](#sequence): The sequence number.
 
-**Inherited from `Any`:** `x as C`, `x :==: y`, `x == y`, `x <=> y`,
-`x :<=>: y`, `.class`, `.hash()`, `.objectReady`
+**Inherited from [`Any`](./Any.md):**
+[`x as C`](./Any.md#coercion-operator-x-as-c),
+[`x :==: y`](./Any.md#data-model-equality-operators-x--y-and-x--y),
+[`x == y`](./Any.md#intra-type-equality-operators-x--y-and-x--y), [`x <=>
+y`](./Any.md#quaternary-compare-operators-x--y-x--y-and-the-like), [`x :<=>:
+y`](./Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
+[`.class`](./Any.md#class), [`.hash()`](./Any.md#hash),
+[`.objectReady`](./Any.md#objectready)
 
 ## Methods
 

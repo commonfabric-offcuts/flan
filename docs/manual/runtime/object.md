@@ -31,13 +31,13 @@ The [intra-type comparisons](../data-model/README.md#the-intra-type-comparisons)
 compare two objects the same way, whatever their classes: an object is of
 type `object` whatever its class.
 
-Every object is of a **class**, as every value is: a
-[function](./function.md) and a [stream](./streams.md) are both objects,
-and [`.class`](#class) tells them apart. A class is itself an object (see
-[classes](./class.md)). The classes of objects, and only they, are under
-`Object`, so <code><i>x</i> instanceof Object</code> holds of every object
-and of nothing else (not of an `iota`: `Iota` is beside `Object`). They are
-these, each by name in [`core:base`](./imports.md#core):
+Every object is of a **class**, as every value is: a [function](./function.md)
+and a [stream](./streams.md) are both objects, and
+[`.class`](../../reference/core/base/Any.md#class) tells them apart. A class is
+itself an object (see [classes](./class.md)). The classes of objects, and only
+they, are under `Object`, so <code><i>x</i> instanceof Object</code> holds of
+every object and of nothing else (not of an `iota`: `Iota` is beside `Object`).
+They are these, each by name in [`core:base`](./imports.md#core):
 
 * `Function` -- A [function](./function.md).
 * `Guard` -- A built-in [guard](./guards.md).
@@ -76,42 +76,6 @@ has one, the name the import source binds the object under.
 The name is how the object is written in the `debug` form and named in
 messages.
 
-## Methods
-
-Every object has these, and the [universal
-methods](../data-model/README.md#universal-methods).
-
-### `.class`
-
-```
-.class :: Class
-```
-
-The object's [class](./class.md), itself an object (as for any value: `.class`
-is one of the [universal methods](../data-model/README.md#universal-methods)).
-
-### `.objectReady`
-
-```
-.objectReady :: Boolean
-```
-
-Whether the object is ready: `true` but for an object of a user-defined class
-whose construction is not complete, or a user-defined class whose static
-initialization is not (see [readiness](../flan/initialization.md#readiness)),
-whose methods may not be called until it is.
-
-### `.iota`
-
-```
-.iota :: Iota
-```
-
-The object's [`iota`](./iota.md), which is its identity: `.iota.sequence` is the
-object's sequence number, and `.iota.name` its name.
-
-### Examples
-
 ```console
 $ flan
 > stdout instanceof Object
@@ -129,6 +93,14 @@ true
 > errors.messageOf.class == Function
 true
 ```
+
+## Methods
+
+Every object has the methods of the class `Object`, which the class's [reference
+page](../../reference/core/base/Object.md) specifies. Those are the [universal
+methods](../data-model/README.md#universal-methods), which `Object` inherits
+from `Any`, and [`.iota`](../../reference/core/base/Object.md#iota), the
+object's identity.
 
 ## Output forms
 

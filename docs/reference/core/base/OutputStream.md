@@ -9,7 +9,7 @@ import { OutputStream } from core:base
 
 A class of [`core:base`](../base.md).
 
-* **Superclass:** `Object`
+* **Superclass:** [`Object`](./Object.md)
 * **Subclasses:** None. It is `final`.
 * **Constructor:** None. A use of `new OutputStream()` is an error.
 
@@ -47,10 +47,16 @@ of a [data format](../../../manual/runtime/data-formats.md#write).
 * [`.writeBytes(blob)`](#writebytes): Writes bytes as they are, with nothing
   added and in no style.
 
-**Inherited from `Object`:** `.iota`
+**Inherited from [`Object`](./Object.md):** [`.iota`](./Object.md#iota)
 
-**Inherited from `Any`:** `x as C`, `x :==: y`, `x == y`, `x <=> y`,
-`x :<=>: y`, `.class`, `.hash()`, `.objectReady`
+**Inherited from [`Any`](./Any.md):**
+[`x as C`](./Any.md#coercion-operator-x-as-c),
+[`x :==: y`](./Any.md#data-model-equality-operators-x--y-and-x--y),
+[`x == y`](./Any.md#intra-type-equality-operators-x--y-and-x--y), [`x <=>
+y`](./Any.md#quaternary-compare-operators-x--y-x--y-and-the-like), [`x :<=>:
+y`](./Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
+[`.class`](./Any.md#class), [`.hash()`](./Any.md#hash),
+[`.objectReady`](./Any.md#objectready)
 
 ## Methods
 

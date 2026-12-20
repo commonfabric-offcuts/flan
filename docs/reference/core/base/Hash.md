@@ -7,7 +7,7 @@ A class of [`core:base`](../base.md). Every program has it without an import,
 from the [universal
 prelude](../../../manual/runtime/imports.md#the-universal-prelude).
 
-* **Superclass:** `Value`
+* **Superclass:** [`Value`](./Value.md)
 * **Subclasses:** None. It is `final`.
 * **Constructor:** None. A use of `new Hash()` is an error.
 
@@ -18,9 +18,8 @@ names what kind of hash it is, and a payload, which is its bytes. The manual's
 page on the type [`hash`](../../../manual/data-model/hash.md) specifies it, with
 the forms a literal may have.
 
-A program gets one by calling the method
-[`.hash()`](../../../manual/data-model/hashing.md#hash), which every value has,
-or writes one as a literal, such as `#base64[fid1: AQID]` or
+A program gets one by calling the method [`.hash()`](./Any.md#hash), which every
+value has, or writes one as a literal, such as `#base64[fid1: AQID]` or
 `#0x[fid1: 010203]`. A hash which is written may have any tag, and a payload of
 any length, even of no bytes, since nothing checks it against its algorithm.
 
@@ -32,8 +31,14 @@ tag, and two of one tag by payload.
 * [`.blob`](#blob): The payload, the bytes of the hash itself.
 * [`.tag`](#tag): The algorithm tag, as a symbol.
 
-**Inherited from `Any`:** `x as C`, `x :==: y`, `x == y`, `x <=> y`,
-`x :<=>: y`, `.class`, `.hash()`, `.objectReady`
+**Inherited from [`Any`](./Any.md):**
+[`x as C`](./Any.md#coercion-operator-x-as-c),
+[`x :==: y`](./Any.md#data-model-equality-operators-x--y-and-x--y),
+[`x == y`](./Any.md#intra-type-equality-operators-x--y-and-x--y), [`x <=>
+y`](./Any.md#quaternary-compare-operators-x--y-x--y-and-the-like), [`x :<=>:
+y`](./Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
+[`.class`](./Any.md#class), [`.hash()`](./Any.md#hash),
+[`.objectReady`](./Any.md#objectready)
 
 ## Methods
 

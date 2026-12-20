@@ -1,0 +1,71 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+---
+A function, which is an object that a program can call. The manual's page on
+[functions](../../../../../docs/manual/runtime/function.md) specifies it.
+
+A program makes one with a [function
+expression](../../../../../docs/manual/flan/functions.md#functions) or a
+function statement, each time it is evaluated. Others are built in, such as
+those of [`core:tty`](../tty.flan).
+
+A value need not be a `Function` to be called. Anything which has the method
+`op ()` is a
+[callable](../../../../../docs/manual/runtime/function.md#callables), and is
+accepted wherever a built-in method takes a function.
+---
+export final class Function extends Object {
+  ---
+  The function's name, which is the one that its `fn` gives, or a built-in
+  function's own. One with no name has `(anonymous)`.
+
+  ```console
+  $ flan
+  > fn add(a, b) => a + b
+  > add.name
+  @add
+  > (fn (x) => x).name
+  @"(anonymous)"
+  > errors.messageOf.name
+  @messageOf
+  ```
+  ---
+  public "get name"() :: Symbol {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Calls the function. A
+  [call](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
+  `f(x)`, calls this. As in any call, the arguments may include spreads, as in
+  `f(...xs, ...: options)`, and [arguments marked with
+  `?`](../../../../../docs/manual/flan/evaluation.md#producing-void).
+
+  ```console
+  $ flan
+  > fn scale(x :: Int, :by :: ?Int) => x * (by ?? 10)
+  > scale(3)
+  30
+  > scale(...[3], by: 2)
+  6
+  > scale."op ()"(3)
+  30
+  > scale(3, 2)
+  ...: Function `scale` takes 1 argument; got 2.
+  ```
+
+  * args:
+    * args: The function's arguments, as many as [it
+      takes](../../../../../docs/manual/runtime/function.md#the-value). Any
+      other number is an error.
+    * keywords: Its [keyword
+      arguments](../../../../../docs/manual/flan/functions.md#keyword-arguments).
+      To leave out a required one is an error, and so is to give one which it
+      does not take.
+  * returns: The function's result, which may be `void`.
+  ---
+  public "op ()"(unused ...args, unused ...: keywords) {
+    throw #core.DocSkeleton@1 {}
+  }
+}

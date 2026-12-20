@@ -136,6 +136,12 @@ describe('anchors', () => {
       ['title', 'part-one', 'sub', 'code']);
   });
 
+  test('come from a setext heading which is just a code span', () => {
+    const doc = new MarkdownDoc('x.md', '`Thing`\n=======\n\n### `.Thing`\n');
+
+    expect([...doc.anchors]).toStrictEqual(['thing', 'thing-1']);
+  });
+
   test('number repeated headings', () => {
     const doc = new MarkdownDoc('x.md', '## Notes\n\n## Notes\n\n## Notes\n');
 

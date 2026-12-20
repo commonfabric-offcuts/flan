@@ -7,7 +7,7 @@ A class of [`core:base`](../base.md). Every program has it without an import,
 from the [universal
 prelude](../../../manual/runtime/imports.md#the-universal-prelude).
 
-* **Superclass:** `Value`
+* **Superclass:** [`Value`](./Value.md)
 * **Subclasses:** None. It is `final`.
 * **Constructor:** None. A use of `new Record()` is an error.
 
@@ -58,8 +58,13 @@ properties are the first ones of another is before it.
 * [`.without(...keys)`](#without): Makes a record which leaves out the
   properties with the given keys.
 
-**Inherited from `Any`:** `x :==: y`, `x == y`, `x <=> y`, `x :<=>: y`,
-`.class`, `.hash()`, `.objectReady`
+**Inherited from [`Any`](./Any.md):**
+[`x :==: y`](./Any.md#data-model-equality-operators-x--y-and-x--y),
+[`x == y`](./Any.md#intra-type-equality-operators-x--y-and-x--y), [`x <=>
+y`](./Any.md#quaternary-compare-operators-x--y-x--y-and-the-like), [`x :<=>:
+y`](./Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
+[`.class`](./Any.md#class), [`.hash()`](./Any.md#hash),
+[`.objectReady`](./Any.md#objectready)
 
 ## Operators
 

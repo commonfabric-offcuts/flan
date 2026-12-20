@@ -14,16 +14,20 @@ Any program can import from these, and from `core:` itself, which binds each one
 by its name.
 
 * [`core:base`](./core/base.md): The built-in classes, each by its name.
-  * Classes: [`Array`](./core/base/Array.md), [`Blob`](./core/base/Blob.md),
-    [`Boolean`](./core/base/Boolean.md), [`Breaker`](./core/base/Breaker.md),
+  * Classes: [`Any`](./core/base/Any.md), [`Array`](./core/base/Array.md),
+    [`Blob`](./core/base/Blob.md), [`Boolean`](./core/base/Boolean.md),
+    [`Breaker`](./core/base/Breaker.md), [`Class`](./core/base/Class.md),
     [`Debugger`](./core/base/Debugger.md),
     [`DebuggerFormat`](./core/base/DebuggerFormat.md),
     [`Error`](./core/base/Error.md), [`FileSystem`](./core/base/FileSystem.md),
     [`Float`](./core/base/Float.md),
     [`FormatReader`](./core/base/FormatReader.md),
+    [`Forwarder`](./core/base/Forwarder.md),
+    [`Function`](./core/base/Function.md), [`Guard`](./core/base/Guard.md),
     [`Hash`](./core/base/Hash.md), [`InputStream`](./core/base/InputStream.md),
-    [`Int`](./core/base/Int.md), [`Iota`](./core/base/Iota.md),
-    [`Message`](./core/base/Message.md), [`Null`](./core/base/Null.md),
+    [`Int`](./core/base/Int.md), [`Intrinsics`](./core/base/Intrinsics.md),
+    [`Iota`](./core/base/Iota.md), [`Message`](./core/base/Message.md),
+    [`Null`](./core/base/Null.md), [`Object`](./core/base/Object.md),
     [`OutputStream`](./core/base/OutputStream.md),
     [`Pickle`](./core/base/Pickle.md), [`Quant`](./core/base/Quant.md),
     [`Record`](./core/base/Record.md),
@@ -31,12 +35,8 @@ by its name.
     [`StreamMark`](./core/base/StreamMark.md),
     [`String`](./core/base/String.md), [`Symbol`](./core/base/Symbol.md),
     [`Terminal`](./core/base/Terminal.md),
-    [`Undefined`](./core/base/Undefined.md), [`Vat`](./core/base/Vat.md),
-    [`Vats`](./core/base/Vats.md)
-  * Classes with no page here, which the manual's [class
-    tree](../manual/runtime/class.md#the-class-tree) has links for: `Any`,
-    `Class`, `Forwarder`, `Function`, `Guard`, `Intrinsics`, `Object`, and
-    `Value`
+    [`Undefined`](./core/base/Undefined.md), [`Value`](./core/base/Value.md),
+    [`Vat`](./core/base/Vat.md), [`Vats`](./core/base/Vats.md)
 * [`core:errors`](./core/errors.md): Rendering the parts of an error as text, as
   a host reports an uncaught one.
 * [`core:guards`](./core/guards.md): Constructors of guards, the values which a

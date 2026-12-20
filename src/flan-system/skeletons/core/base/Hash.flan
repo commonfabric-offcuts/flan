@@ -7,9 +7,8 @@ names what kind of hash it is, and a payload, which is its bytes. The manual's
 page on the type [`hash`](../../../../../docs/manual/data-model/hash.md)
 specifies it, with the forms a literal may have.
 
-A program gets one by calling the method
-[`.hash()`](../../../../../docs/manual/data-model/hashing.md#hash), which every
-value has, or writes one as a literal, such as `#base64[fid1: AQID]` or
+A program gets one by calling the method [`.hash()`](./Any.flan#hash), which
+every value has, or writes one as a literal, such as `#base64[fid1: AQID]` or
 `#0x[fid1: 010203]`. A hash which is written may have any tag, and a payload of
 any length, even of no bytes, since nothing checks it against its algorithm.
 
