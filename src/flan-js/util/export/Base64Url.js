@@ -13,8 +13,8 @@ import { StringUtil } from '#x/StringUtil';
  * plain ECMAScript (`PortableByteCodec`). Both give exactly the same results.
  * The class's shape (static `decode()` and `encode()`) is based on
  * `lactoserv`'s `src/net-util/export/Base64Url.js`
- * (<https://github.com/danfuzz/lactoserv>); the validation rules follow RFC
- * 4648 section 5 and the `labs` FVJ1 base64url convention.
+ * (<https://github.com/danfuzz/lactoserv>, Apache-2.0); the validation rules
+ * follow RFC 4648 section 5 and the `labs` FVJ1 base64url convention.
  */
 export class Base64Url {
   //
