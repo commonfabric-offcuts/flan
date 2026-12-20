@@ -1,0 +1,92 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import { DataFormat, Forwarder, InputStream } from core:base
+import { oneOf, union } from core:guards
+
+const Form             = oneOf(@program, @topLevel, @expression)
+const InputOrForwarder = union(InputStream, Forwarder)
+const StringOrBlob     = union(String, Blob)
+
+---
+The class of the data format [`flanCode`](../dataFormats.flan#flancode), which
+reads [Flan](../../../../../docs/manual/flan/README.md) code. The manual's
+section on [reading Flan
+code](../../../../../docs/manual/runtime/data-formats.md#reading-flan-code)
+specifies it.
+
+A program imports the one object of this class: `import { flanCode } from
+core:dataFormats`.
+
+Either method gives the AST of a whole program, a
+[`ProgramAst`](../../../../../docs/manual/flan/ast/ProgramAst.md), which is what
+[`vats.make()`](./Vats.flan#make) takes. There is no `.reader()`, since a program
+is never one of a series, and no `.write()`. Text which is not a well-formed
+program is the error
+[`NotWellFormed`](../../../../../docs/manual/flan/errors.md#notwellformed).
+---
+export final class FlanCodeFormat extends DataFormat {
+  ---
+  Parses a whole text as a Flan program, of any of three forms.
+
+  ```console
+  $ flan
+  > import { flanCode } from core:dataFormats
+  > const program = flanCode.parse("1 + 1", form: @expression)
+  > program.tag
+  @core.flan.ast.Program@1
+  > vats.make(program).init()
+  2
+  ```
+
+  * args:
+    * text: The text. A `blob` is decoded as UTF-8.
+    * path: What to call the text. It begins the location of a syntax error, and
+      is the `path` of the AST's spans. By default, it is `"text"`.
+    * form: The form of program which the text is of:
+      * `@program`, the default: a program as a file which `flan` runs is. Its
+        body is a `Block`, and an empty text is a program too.
+      * `@topLevel`: a [top-level
+        program](../../../../../docs/manual/runtime/vats.md#top-level-programs), as
+        `fvi` runs one, which writes its own results.
+      * `@expression`: a program whose body is one expression. Text of statements
+        is an error.
+    * itemName: The name which a top-level program has for the value it is run
+      against, as `fvi` has `@it`. Without it, the program is run against no
+      value. It is an error with any other form.
+    * prelude: Import statements, and nothing else, which the program is parsed
+      after, as if it began with them. The program's imports then include those
+      which it uses.
+  * returns: The program's AST.
+  ---
+  public parse(
+    unused text      :: StringOrBlob,
+    unused :path     :: ?String,
+    unused :form     :: ?Form,
+    unused :itemName :: ?Symbol,
+    unused :prelude  :: ?String
+  ) :: Pickle {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Reads all the rest of a stream as a Flan program, of the form `@program`. The
+  manual has [the
+  details](../../../../../docs/manual/runtime/data-formats.md#reading-flan-code).
+
+  ```console
+  $ printf '=> [1, 2]' | flan --eval '
+  import { flanCode } from core:dataFormats
+  => flanCode.readToEnd(stdin).tag'
+  @core.flan.ast.Program@1
+  ```
+
+  * args:
+    * stream: The stream, or a [forwarder](./Forwarder.flan) to one. Its
+      name is the `path` of the AST's spans.
+  * returns: The program's AST.
+  ---
+  public readToEnd(unused stream :: InputOrForwarder) :: Pickle {
+    throw #core.DocSkeleton@1 {}
+  }
+}

@@ -1,0 +1,64 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import { DataFormat, OutputStream } from core:base
+import { exact, oneOf, union } from core:guards
+
+const Layout      = oneOf(@compact, @indented)
+const WidthOrNone = union(Int, exact(@none))
+
+---
+The class of the data format [`debug`](../dataFormats.flan#debug), which writes
+the [`debug` form](../../../../../docs/manual/formats/debug.md). The manual's
+page on [data formats](../../../../../docs/manual/runtime/data-formats.md)
+specifies it.
+
+A program imports the one object of this class: `import { debug } from
+core:dataFormats`. It is only written with, so it has nothing which reads or
+parses.
+---
+export final class DebugFormat extends DataFormat {
+  ---
+  Writes a value to a stream in the `debug` form, and then a newline. Any value
+  can be written. How the text is laid out and styled is as for [every
+  format](../../../../../docs/manual/runtime/data-formats.md#the-print-keyword-arguments).
+
+  ```console
+  $ flan
+  > import { debug } from core:dataFormats
+  > debug.write(stdout, { a: 1, out: stdout }, layout: @compact)
+  {a:1,out:#OutputStream(stdout)}
+  ```
+
+  * args:
+    * stream: The stream to write to.
+    * value: The value.
+    * layout: `@indented`, with a member to a line, or `@compact`, with no
+      whitespace; by default, `@indented`.
+    * indent: The number of spaces for each level of the indented layout, from
+      `1` through `16`; by default, `2`. It is an error with `layout: @compact`.
+    * prefixed: An error if given, whatever its value, since the `debug` form
+      has no prefix.
+    * incrementalWrites: Whether to write the text as it is made, rather than
+      all at once when it is whole; by default, `false`.
+    * palette: The
+      [palette](../../../../../docs/manual/runtime/data-formats.md#the-style-keyword-arguments)
+      to style the text by; by default, the host's for the stream, if it has
+      one, and otherwise the text is plain.
+    * width: The number of columns to lay the text out to, from `50` through
+      `10000`, or `@none`, for no limit; by default, the host's for the stream,
+      if it has one, and otherwise `@none`.
+  ---
+  public write(
+    unused stream             :: OutputStream,
+    unused value              :: Any,
+    unused :layout            :: ?Layout,
+    unused :indent            :: ?Int,
+    unused :prefixed          :: ?Boolean,
+    unused :incrementalWrites :: ?Boolean,
+    unused :palette           :: ?Record,
+    unused :width             :: ?WidthOrNone
+  ) :: void {
+    throw #core.DocSkeleton@1 {}
+  }
+}

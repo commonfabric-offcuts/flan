@@ -1,0 +1,122 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import {
+  DataFormat, FormatReader, Forwarder, InputStream, RewindableInputStream
+} from core:base
+import { oneOf, union } from core:guards
+
+const InputOrForwarder    = union(InputStream, Forwarder)
+const RewindableForwarder = union(RewindableInputStream, Forwarder)
+const Split               = oneOf(
+  @newlineSeparated, @newlineTerminated, @nullSeparated, @nullTerminated
+)
+const StringOrBlob        = union(String, Blob)
+
+---
+The class of the data format [`string`](../dataFormats.flan#string), which reads
+text as [strings](../../../../../docs/manual/data-model/string.md). The manual's
+page on [data formats](../../../../../docs/manual/runtime/data-formats.md)
+specifies it.
+
+A program imports the one object of this class: `import { string } from
+core:dataFormats`.
+
+Text in this format is any text at all, so the only text which is not
+well-formed is a `blob` or an input which is not UTF-8. That is the error
+[`NotWellFormed`](../../../../../docs/manual/flan/errors.md#notwellformed). There
+is no `.write()`: a program writes a string to a stream with the stream's
+[`.printStr()`](./OutputStream.flan#printstr).
+---
+export final class StringFormat extends DataFormat {
+  ---
+  Gives a whole text as one string. So this is how a program decodes a `blob` of
+  UTF-8.
+
+  ```console
+  $ flan
+  > import { string } from core:dataFormats
+  > string.parse(#0x[6869])
+  "hi"
+  > string.parse(#0x[68ff], path: "greeting")
+  greeting:1:2: Invalid UTF-8 byte sequence at byte 1.
+  ```
+
+  * args:
+    * text: The text. A `string` is the result as it is, and a `blob` is
+      decoded.
+    * path: What to call the text in the location of a syntax error; by default,
+      `"text"`.
+  * returns: The string.
+  ---
+  public parse(
+    unused text  :: StringOrBlob,
+    unused :path :: ?String
+  ) :: String {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes a reader of the text of a stream as a series of strings, divided at
+  newlines or at nulls. A newline is `\n`, `\r`, or `\r\n`, and a null is the
+  byte `0x00`. The manual's section on
+  [`FormatReader`](../../../../../docs/manual/runtime/data-formats.md#formatreader)
+  has the details.
+
+  ```console
+  $ printf 'a\nb\n' | flan --eval '
+  import { RewindableInputStream } from core:base
+  import { string } from core:dataFormats
+  const r = string.reader(new RewindableInputStream(stdin))
+  => [r.read(), r.read(), r.read(), r.read() ?? @end]'
+  [
+    "a",
+    "b",
+    "",
+    @end
+  ]
+  ```
+
+  * args:
+    * stream: The stream, or a [forwarder](./Forwarder.flan) to one. A
+      plain `InputStream` is the error
+      [`StreamNotRewindable`](../../../../../docs/manual/flan/errors.md#streamnotrewindable).
+    * split: How the text is divided:
+      * `@newlineSeparated`, the default, and `@nullSeparated`: a string is what
+        is before the next separator, or the end, without the separator. So text
+        which ends with one has an empty string last, and an empty input is one
+        empty string.
+      * `@newlineTerminated` and `@nullTerminated`: a string is what is before
+        the next terminator, with the terminator, or else the rest of the text.
+        An empty input has no strings.
+  * returns: The reader, whose
+    [`.read()`](./FormatReader.flan#read) gives the next string.
+  ---
+  public reader(
+    unused stream :: RewindableForwarder,
+    unused :split :: ?Split
+  ) :: FormatReader {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Reads all the rest of a stream as one string.
+
+  ```console
+  $ printf 'one\ntwo' | flan --eval '
+  import { string } from core:dataFormats
+  => string.readToEnd(stdin)'
+  """
+  one
+  two
+  -"""
+  ```
+
+  * args:
+    * stream: The stream, or a [forwarder](./Forwarder.flan) to one.
+  * returns: The string, which is empty if the stream is at its end.
+  ---
+  public readToEnd(unused stream :: InputOrForwarder) :: String {
+    throw #core.DocSkeleton@1 {}
+  }
+}

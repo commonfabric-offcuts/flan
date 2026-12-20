@@ -33,6 +33,11 @@ types. Its import of any other is on that class's page.
 * [`Breaker`](./base/Breaker.md): What ends the evaluation of a block early.
 * [`Class`](./base/Class.md): A class, which is what the `.class` of every value
   gives.
+* [`DataFormat`](./base/DataFormat.md): The class which every data format's
+  class is under: a way of reading values from text, or of writing them as text.
+* [`DebugFormat`](./base/DebugFormat.md): The class of the data format
+  [`debug`](./dataFormats.md#debug), which writes the [`debug`
+  form](../../manual/formats/debug.md).
 * [`Debugger`](./base/Debugger.md): The capability which shows the state of
   objects.
 * [`DebuggerFormat`](./base/DebuggerFormat.md): The data format which shows the
@@ -40,6 +45,9 @@ types. Its import of any other is on that class's page.
 * [`Error`](./base/Error.md): What a `throw` throws, and a `catch` catches.
 * [`FileSystem`](./base/FileSystem.md): The capability to open files, each as a
   stream.
+* [`FlanCodeFormat`](./base/FlanCodeFormat.md): The class of the data format
+  [`flanCode`](./dataFormats.md#flancode), which reads
+  [Flan](../../manual/flan/README.md) code.
 * [`Float`](./base/Float.md): A `float`, an IEEE 754 64-bit floating-point
   number, the infinities and `nan` included.
 * [`FormatReader`](./base/FormatReader.md): What reads a series of values from
@@ -82,6 +90,9 @@ types. Its import of any other is on that class's page.
   which the stream can be rewound to.
 * [`String`](./base/String.md): A `string`, a sequence of zero or more Unicode
   code points.
+* [`StringFormat`](./base/StringFormat.md): The class of the data format
+  [`string`](./dataFormats.md#string), which reads text as
+  [strings](../../manual/data-model/string.md).
 * [`Symbol`](./base/Symbol.md): A `symbol`, a name used as a value, which stands
   for itself rather than for text.
 * [`Terminal`](./base/Terminal.md): The way to the controlling terminal, which
@@ -91,6 +102,8 @@ types. Its import of any other is on that class's page.
   `undefined` of JavaScript.
 * [`Value`](./base/Value.md): The class of the values which have no identity,
   and are compared by their contents.
+* [`ValueFormat`](./base/ValueFormat.md): The class of the data formats which
+  values are both read and written in.
 * [`Vat`](./base/Vat.md): A vat, as the program which made it has it.
 * [`Vats`](./base/Vats.md): The capability to make vats, each of which runs
   another program, with only the capabilities it is granted.

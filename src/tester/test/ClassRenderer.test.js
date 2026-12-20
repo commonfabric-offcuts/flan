@@ -1,6 +1,7 @@
 import { BuiltInClass } from 'flan-tester/reference/BuiltInClass.js';
 import { ReferenceArg } from 'flan-tester/reference/ReferenceArg.js';
 import { ReferenceClass } from 'flan-tester/reference/ReferenceClass.js';
+import { ReferenceConst } from 'flan-tester/reference/ReferenceConst.js';
 import { ReferenceFunction } from 'flan-tester/reference/ReferenceFunction.js';
 import { ReferenceNamespace } from 'flan-tester/reference/ReferenceNamespace.js';
 import { ReferenceRenderer } from 'flan-tester/reference/ReferenceRenderer.js';
@@ -229,4 +230,64 @@ test('a namespace\'s page and the index name every class', () => {
       + '* [`b`](./n/b.md): A b.\n');
   expect(pageAt('README.md')).toContain('  * Classes: [`A`](./core/n/A.md), '
     + '[`Any`](./core/n/Any.md),\n    [`b`](./core/n/b.md)\n');
+});
+
+describe('the entry of a constant of a class with a page', () => {
+  /** The constant's doc, with an example. */
+  const DOC = 'An x.\n\n```console\n$ x\n```';
+
+  /**
+   * Renders the page of a namespace which has one constant, `x`, of the class
+   * `C` of another namespace.
+   *
+   * @param {Array<ReferenceFunction>} methods The methods of `C`.
+   * @param {object} [facts] The facts of `C` which differ.
+   * @param {string} [doc] The constant's doc, by default `DOC`.
+   * @returns {string} The page.
+   */
+  const pageOf = (methods, facts = {}, doc = DOC) => {
+    const classes = new ReferenceNamespace({
+      scheme: 'core', name: 'n', sourcePath: 'src/n.flan', doc: 'Classes.',
+      exports: [], isSkeleton: true,
+      classes: [ANY, classOf('C', methods, facts)]
+    });
+    const values  = new ReferenceNamespace({
+      scheme: 'core', name: 'm', sourcePath: 'src/m.flan', doc: 'Values.',
+      exports: [new ReferenceConst(
+        { name: 'x', type: 'C', isOptional: false, doc })],
+      isSkeleton: true
+    });
+
+    return new ReferenceRenderer([classes, values]).render()
+      .get('docs/reference/core/m.md') ?? '';
+  };
+
+  test('lists the methods which the class defines, each a link', () => {
+    const page = pageOf(
+      [methodOf('zap'), methodOf('get all'), methodOf('op ==')]);
+
+    expect(page.slice(page.indexOf('An x.', page.indexOf('### ')))).toBe(`\
+An x.
+
+**Methods of [\`C\`](./n/C.md):**
+[\`x == y\`](./n/C.md#intra-type-equality-operators-x--y-and-x--y),
+[\`x != y\`](./n/C.md#intra-type-equality-operators-x--y-and-x--y),
+[\`.all\`](./n/C.md#all), [\`.zap()\`](./n/C.md#zap)
+
+**Example:**
+
+\`\`\`console
+$ x
+\`\`\`
+`);
+  });
+
+  test.each`
+    what                                     | methods            | facts                    | doc
+    ${'of a class which every program has'}  | ${[methodOf('f')]} | ${{ isInPrelude: true }} | ${'An x.'}
+    ${'whose class defines no methods'}      | ${[]}              | ${{}}                    | ${'An x.'}
+    ${'whose doc links to the class\'s page'} | ${[methodOf('f')]} | ${{}}                    | ${'An x, as [C](./n/C.flan).'}
+  `('has no list for one $what', ({ methods, facts, doc }) => {
+    expect(pageOf(methods, facts, doc)).not.toContain('**Methods');
+  });
 });

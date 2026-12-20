@@ -1,0 +1,170 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import {
+  DataFormat, FormatReader, Forwarder, InputStream, OutputStream,
+  RewindableInputStream
+} from core:base
+import { exact, oneOf, union } from core:guards
+
+const InputOrForwarder    = union(InputStream, Forwarder)
+const Layout              = oneOf(@compact, @indented)
+const RewindableForwarder = union(RewindableInputStream, Forwarder)
+const StringOrBlob        = union(String, Blob)
+const WidthOrNone         = union(Int, exact(@none))
+
+---
+The class of the data formats which values are both read and written in. The
+manual's page on [data
+formats](../../../../../docs/manual/runtime/data-formats.md) specifies it.
+
+There are four objects of it, which a program imports from
+[`core:dataFormats`](../dataFormats.flan):
+[`fval1`](../dataFormats.flan#fval1), [`fvj1`](../dataFormats.flan#fvj1),
+[`json`](../dataFormats.flan#json), and [`jsonc`](../dataFormats.flan#jsonc).
+They differ in which text is well-formed, which values can be written, and which
+of the keyword arguments `.write()` takes.
+
+Text which is not well-formed in the format is the error
+[`NotWellFormed`](../../../../../docs/manual/flan/errors.md#notwellformed),
+whether it is parsed or read.
+---
+export final class ValueFormat extends DataFormat {
+  ---
+  Parses a whole text as exactly one value. Text with none, or with more than
+  one, is not well-formed.
+
+  ```console
+  $ flan
+  > import { fval1, json } from core:dataFormats
+  > fval1.parse("{ a: @x }")
+  {
+    a: @x
+  }
+  > json.parse("[1,", path: "settings")
+  settings:1:4: Expected a value.
+  ```
+
+  * args:
+    * text: The text. A `blob` is decoded as UTF-8.
+    * path: What to call the text in the location of a syntax error; by default,
+      `"text"`.
+  * returns: The value.
+  ---
+  public parse(
+    unused text  :: StringOrBlob,
+    unused :path :: ?String
+  ) :: Any {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes a reader of the text of a stream as a series of values, one after
+  another, with whitespace and any comments between them.
+
+  ```console
+  $ printf '1 [2]' | flan --eval '
+  import { RewindableInputStream } from core:base
+  import { json } from core:dataFormats
+  const r = json.reader(new RewindableInputStream(stdin))
+  => [r.read(), r.read(), r.read() ?? @end]'
+  [
+    1.0,
+    [
+      2.0
+    ],
+    @end
+  ]
+  ```
+
+  * args:
+    * stream: The stream, or a [forwarder](./Forwarder.flan) to one. A
+      plain `InputStream` is the error
+      [`StreamNotRewindable`](../../../../../docs/manual/flan/errors.md#streamnotrewindable).
+  * returns: The reader, whose
+    [`.read()`](./FormatReader.flan#read) gives the next value.
+  ---
+  public reader(unused stream :: RewindableForwarder) :: FormatReader {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Reads all the rest of a stream as exactly one value. Text with none, or with
+  more than one, is not well-formed. The manual has [the
+  details](../../../../../docs/manual/runtime/data-formats.md#reading-to-the-end).
+
+  ```console
+  $ printf '{"port": 8080}\n' | flan --eval '
+  import { json } from core:dataFormats
+  => json.readToEnd(stdin)'
+  {
+    port: 8080.0
+  }
+  ```
+
+  * args:
+    * stream: The stream, or a [forwarder](./Forwarder.flan) to one.
+  * returns: The value.
+  ---
+  public readToEnd(unused stream :: InputOrForwarder) :: Any {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Writes a value to a stream in the format, and then a newline. A value which
+  the format has no text for is an error. Nothing is written then, except with
+  `incrementalWrites`, the text which was made before the error. The manual has
+  the details of the keyword arguments, for [the
+  text](../../../../../docs/manual/runtime/data-formats.md#the-print-keyword-arguments)
+  and for [its
+  style](../../../../../docs/manual/runtime/data-formats.md#the-style-keyword-arguments).
+
+  ```console
+  $ flan
+  > import { json, jsonc } from core:dataFormats
+  > json.write(stdout, { a: [1.5, "x"] }, layout: @compact)
+  {"a":[1.5,"x"]}
+  > json.write(stdout, { a: @x })
+  entry3:1:1-29: Cannot write a value of class `Symbol` as JSON.
+  > jsonc.write(stdout, [true], prefixed: true)
+  // -*- jsonc -*-
+  [
+    true
+  ]
+  ```
+
+  * args:
+    * stream: The stream to write to.
+    * value: The value.
+    * layout: `@indented`, with a member to a line, or `@compact`, with no
+      whitespace; by default, `@indented`. It is an error with `fvj1`, which has
+      one layout.
+    * indent: The number of spaces for each level of the indented layout, from
+      `1` through `16`; by default, `2`. It is an error with `layout: @compact`,
+      and with `fvj1`.
+    * prefixed: Whether to write the format's prefix first: `fval1:`, or for
+      `jsonc`, the line `// -*- jsonc -*-`; by default, `false`. It is an error
+      with `fvj1` and `json`, whatever its value.
+    * incrementalWrites: Whether to write the text as it is made, rather than
+      all at once when it is whole; by default, `false`.
+    * palette: The
+      [palette](../../../../../docs/manual/runtime/data-formats.md#the-style-keyword-arguments)
+      to style the text by; by default, the host's for the stream, if it has
+      one, and otherwise the text is plain.
+    * width: The number of columns to lay the text out to, from `50` through
+      `10000`, or `@none`, for no limit; by default, the host's for the stream,
+      if it has one, and otherwise `@none`.
+  ---
+  public write(
+    unused stream             :: OutputStream,
+    unused value              :: Any,
+    unused :layout            :: ?Layout,
+    unused :indent            :: ?Int,
+    unused :prefixed          :: ?Boolean,
+    unused :incrementalWrites :: ?Boolean,
+    unused :palette           :: ?Record,
+    unused :width             :: ?WidthOrNone
+  ) :: void {
+    throw #core.DocSkeleton@1 {}
+  }
+}

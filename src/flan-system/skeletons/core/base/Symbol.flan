@@ -7,7 +7,7 @@ text. The manual's page on the type
 [`symbol`](../../../../../docs/manual/data-model/symbol.md) specifies it, with
 the forms a literal may have.
 
-A program writes one as a literal, such as `@name`, `@core.DataFormat`, or
+A program writes one as a literal, such as `@name`, `@com.example.Draft`, or
 `@"any text"`. The keys of a record, the tag of a pickle or of a hash, the name
 of a message, and the unit of a quant are each a symbol too.
 

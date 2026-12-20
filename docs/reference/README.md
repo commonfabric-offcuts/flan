@@ -17,9 +17,12 @@ by its name.
   * Classes: [`Any`](./core/base/Any.md), [`Array`](./core/base/Array.md),
     [`Blob`](./core/base/Blob.md), [`Boolean`](./core/base/Boolean.md),
     [`Breaker`](./core/base/Breaker.md), [`Class`](./core/base/Class.md),
+    [`DataFormat`](./core/base/DataFormat.md),
+    [`DebugFormat`](./core/base/DebugFormat.md),
     [`Debugger`](./core/base/Debugger.md),
     [`DebuggerFormat`](./core/base/DebuggerFormat.md),
     [`Error`](./core/base/Error.md), [`FileSystem`](./core/base/FileSystem.md),
+    [`FlanCodeFormat`](./core/base/FlanCodeFormat.md),
     [`Float`](./core/base/Float.md),
     [`FormatReader`](./core/base/FormatReader.md),
     [`Forwarder`](./core/base/Forwarder.md),
@@ -33,10 +36,12 @@ by its name.
     [`Record`](./core/base/Record.md),
     [`RewindableInputStream`](./core/base/RewindableInputStream.md),
     [`StreamMark`](./core/base/StreamMark.md),
-    [`String`](./core/base/String.md), [`Symbol`](./core/base/Symbol.md),
-    [`Terminal`](./core/base/Terminal.md),
+    [`String`](./core/base/String.md),
+    [`StringFormat`](./core/base/StringFormat.md),
+    [`Symbol`](./core/base/Symbol.md), [`Terminal`](./core/base/Terminal.md),
     [`Undefined`](./core/base/Undefined.md), [`Value`](./core/base/Value.md),
-    [`Vat`](./core/base/Vat.md), [`Vats`](./core/base/Vats.md)
+    [`ValueFormat`](./core/base/ValueFormat.md), [`Vat`](./core/base/Vat.md),
+    [`Vats`](./core/base/Vats.md)
 * [`core:dataFormats`](./core/dataFormats.md): The data formats, each by its
   name: the ways a program reads values from text, and writes them as text.
 * [`core:errors`](./core/errors.md): Rendering the parts of an error as text, as

@@ -1,6 +1,5 @@
 import { ClassRenderer } from './ClassRenderer.js';
 import { DocText } from './DocText.js';
-import { KindRenderer } from './KindRenderer.js';
 import { LayoutUtil } from './LayoutUtil.js';
 import { MarkdownFiller } from './MarkdownFiller.js';
 import { PageAnchors } from './PageAnchors.js';
@@ -12,6 +11,7 @@ import { ReferenceFunction } from './ReferenceFunction.js';
  * @typedef {import('./ReferenceNamespace.js').ReferenceNamespace}
  *   ReferenceNamespace
  */
+/** @typedef {import('./ReferenceClass.js').ReferenceClass} ReferenceClass */
 /** @typedef {ReferenceConst|ReferenceFunction} ReferenceExport */
 
 /**
@@ -32,6 +32,12 @@ export class ReferenceRenderer {
   #links;
 
   /**
+   * @type {ReadonlyMap<string, { cls: ReferenceClass, page: string }>} The
+   * built-in classes, each with the path of its page, by name.
+   */
+  #classes;
+
+  /**
    * Constructs an instance.
    *
    * @param {Array<ReferenceNamespace>} namespaces The namespaces, in the order
@@ -39,6 +45,10 @@ export class ReferenceRenderer {
    */
   constructor(namespaces) {
     this.#namespaces = Object.freeze([...namespaces]);
+    this.#classes    = new Map(namespaces.flatMap((ns) =>
+      ns.classes.map((cls) => [cls.name, {
+        cls, page: ClassRenderer.pathOf(ReferenceRenderer.#pathOf(ns), cls.name)
+      }])));
     this.#links      = new PageLinks(new Map(namespaces.flatMap((ns) => {
       const path = ReferenceRenderer.#pathOf(ns);
 
@@ -123,6 +133,35 @@ export class ReferenceRenderer {
   }
 
   /**
+   * Renders the entry of one constant. One which is of a class that not every
+   * program has, and so one whose name may mean nothing to a reader yet, has a
+   * list of the class's methods, unless its doc links to the class's page, and
+   * so states itself what it has of them.
+   *
+   * @param {ReferenceConst} item The constant.
+   * @param {(text: string) => string} linked Function which rewrites a doc's
+   *   links for the page.
+   * @param {string} path The path of the page.
+   * @returns {Array<string>} The lines after the entry's heading.
+   */
+  #constEntry({ name, type, isOptional, doc }, linked, path) {
+    const signature =
+      (type === null) ? null : LayoutUtil.typed(name, type, isOptional);
+    const found     = this.#classes.get(type ?? '') ?? null;
+    const facts     = [];
+
+    if ((found !== null) && !found.cls.builtIn.isInPrelude) {
+      const page = PageLinks.relative(path, found.page);
+
+      if (!linked(doc).includes(`](${page})`)) {
+        facts.push('', ...ClassRenderer.methodList(found.cls, page));
+      }
+    }
+
+    return LayoutUtil.valueEntry(doc, signature, linked, facts);
+  }
+
+  /**
    * Renders the index.
    *
    * @returns {string} Its text.
@@ -193,11 +232,9 @@ export class ReferenceRenderer {
    * program can import from, or else the notice that it is internal; a link to
    * the module's file, as the source or as a skeleton, or to both; its doc; a
    * summary of the exports; the list of the classes, each of which has a page
-   * of its own; then an entry for each export, the constants before the
-   * functions, and each of the two in the order of
-   * {@link LayoutUtil.compareNames}; and then a section for each kind of value
-   * which has methods of its own (see `KindRenderer`), in the order of its
-   * first constant.
+   * of its own; and then an entry for each export, the constants before
+   * the functions, and each of the two in the order of
+   * {@link LayoutUtil.compareNames}.
    *
    * @param {ReferenceNamespace} namespace The namespace.
    * @returns {string} Its text.
@@ -212,15 +249,6 @@ export class ReferenceRenderer {
     const linkedOf = (sourcePath) =>
       (text) => this.#links.rewrite(text, sourcePath, path);
     const exports  = ReferenceRenderer.#sorted([...pathFrom.keys()]);
-    const kindOf   = new Map(parts.flatMap(({ kinds, sourcePath }) =>
-      kinds.flatMap((kind) => {
-        const renderer = new KindRenderer(kind, linkedOf(sourcePath));
-
-        return kind.constantNames.map((name) =>
-          /** @type {[string, KindRenderer]} */ ([name, renderer]));
-      })));
-    const kinds    = new Set(exports.flatMap(({ name }) =>
-      kindOf.get(name) ?? []));
     const title    = `\`${source}\``;
     const lines    = [
       LayoutUtil.marker(
@@ -281,14 +309,8 @@ export class ReferenceRenderer {
           `* [\`${brief}\`](#${anchor}): ${sentence}`));
         entries.push('', `### ${entryHeading}`, ...((item instanceof ReferenceFunction)
           ? LayoutUtil.functionEntry(item, linked)
-          : ReferenceRenderer.#constEntry(
-            item, linked, kindOf.get(item.name)?.methodList())));
+          : this.#constEntry(item, linked, path)));
       }
-    }
-
-    for (const kind of kinds) {
-      summary.push(...kind.summary());
-      entries.push(...kind.section());
     }
 
     if (exports.length !== 0) {
@@ -326,23 +348,6 @@ export class ReferenceRenderer {
     }
 
     return `${item.name}${LayoutUtil.briefArgsOf(item)}`;
-  }
-
-  /**
-   * Renders the entry of one constant.
-   *
-   * @param {ReferenceConst} item The constant.
-   * @param {(text: string) => string} linked Function which rewrites a doc's
-   *   links for the page.
-   * @param {Array<string>} [methodList] The lines which list its own methods,
-   *   by default none.
-   * @returns {Array<string>} The lines after the entry's heading.
-   */
-  static #constEntry({ name, type, isOptional, doc }, linked, methodList) {
-    const signature =
-      (type === null) ? null : LayoutUtil.typed(name, type, isOptional);
-
-    return LayoutUtil.valueEntry(doc, signature, linked, methodList);
   }
 
   /**

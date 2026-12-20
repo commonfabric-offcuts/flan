@@ -173,32 +173,16 @@ describe('with a skeleton', () => {
     });
   });
 
-  test('reports a constant whose methods it does not declare', () => {
+  test('reports a constant whose guard does not accept it', () => {
     const path = join(skeletonsDir, 'dataFormats.flan');
 
     writeFileSync(path, readFileSync(path, 'utf-8')
-      .replace('const json :: ValueFormat', 'const json :: Pickle')
-      .replace('const jsonc :: ValueFormat', 'const jsonc :: StringFormat')
-      .replace('unused :split', 'unused split'));
-
-    const { status, stdout } = run();
-
-    expect(status).toBe(1);
-    expect(stdout.split('\n')).toStrictEqual([
-      'FAIL `core:dataFormats`: The guard of `json` in a skeleton must be a '
-        + 'class which the skeleton declares, under `Pickle`, with the methods '
-        + 'it has beyond that one\'s: `parse`, `reader`, `readToEnd`, and '
-        + '`write`.',
-      'FAIL `core:dataFormats`: The skeleton declares the method `reader` of '
-        + '`StringFormat` with the arguments `(-, ?-)`; the built-in '
-        + 'method takes `(-)` (for `jsonc`).',
-      'FAIL `core:dataFormats`: The skeleton must declare the method `write` '
-        + 'of `StringFormat`, which is built in (for `jsonc`).',
-      'FAIL `core:dataFormats`: The skeleton declares the method `reader` of '
-        + '`StringFormat` with the arguments `(-, ?-)`; the built-in '
-        + 'method takes `(-, split: ?-)` (for `string`).',
-      ''
-    ]);
+      .replace('const json :: ValueFormat', 'const json :: StringFormat'));
+    expect(run()).toMatchObject({
+      status: 1,
+      stdout: 'FAIL `core:dataFormats`: The guard `StringFormat` of `json` '
+        + 'must accept the built-in member, which is of class `ValueFormat`.\n'
+    });
   });
 
   test('reports a syntax error, by the skeleton\'s file', () => {

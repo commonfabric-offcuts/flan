@@ -8,7 +8,6 @@ import { ReferenceArg } from './ReferenceArg.js';
 import { ReferenceClass } from './ReferenceClass.js';
 import { ReferenceConst } from './ReferenceConst.js';
 import { ReferenceFunction } from './ReferenceFunction.js';
-import { ReferenceKind } from './ReferenceKind.js';
 import { ReferenceNamespace } from './ReferenceNamespace.js';
 import { ReferenceProblems } from './ReferenceProblems.js';
 import { SkeletonChecker } from './SkeletonChecker.js';
@@ -33,9 +32,8 @@ import { SkeletonChecker } from './SkeletonChecker.js';
  * module it is, and left out for the others:
  *
  * * For a source's skeleton, the built-in members it declares, by name, a class
- *   as its `BuiltInClass`, and a value which has methods beyond those of its
- *   class as its `BuiltInValue`; whether there is a module beside it (`false`
- *   by default); and the source's classes, each as read from its own skeleton.
+ *   as its `BuiltInClass`; whether there is a module beside it (`false` by
+ *   default); and the source's classes, each as read from its own skeleton.
  * * For a module beside a skeleton, what was read of the skeleton.
  * * For the skeleton of one class, the class.
  */
@@ -118,7 +116,6 @@ export class ModuleReader {
       : this.#docOf(this.#program.doc, 'the module');
     const exports = this.#program.exports
       .map((exported) => this.#exportOf(this.#definitions.get(exported)));
-    const kinds   = (skeletonOf === null) ? [] : this.#kinds();
 
     if (skeletonOf !== null) {
       this.#checkSkeleton(skeletonOf);
@@ -127,7 +124,7 @@ export class ModuleReader {
     this.#throwIfProblems();
 
     return new ReferenceNamespace({
-      scheme, name, sourcePath, doc, exports, kinds, skeleton, classes,
+      scheme, name, sourcePath, doc, exports, skeleton, classes,
       isSkeleton: skeletonOf !== null
     });
   }
@@ -302,14 +299,10 @@ export class ModuleReader {
 
       case 'varDef': {
         const owner = `\`${node.name}\``;
-        // No value is of a kind's class, so we give the one which it extends,
-        // which is the value's. The parser gives a class with no `extends` a
-        // superclass with no span.
-        const over  = this.#kindOf(node)?.superclass;
 
         return new ReferenceConst({
           name:       node.name,
-          type:       this.#typeOf(over?.span ? over : node.guard, owner),
+          type:       this.#typeOf(node.guard, owner),
           isOptional: node.opt,
           doc:        this.#valueDocOf(node.doc, owner),
 
@@ -359,42 +352,6 @@ export class ModuleReader {
         ? null
         : new DocText(resultDoc).text
     });
-  }
-
-  /**
-   * Gets the kind of value which a constant of a skeleton is.
-   *
-   * @param {*} node The constant's `VarDef` node.
-   * @returns {*} The kind's `Class` node, or `null` if the constant has no
-   *   methods beyond those of its class.
-   */
-  #kindOf({ guard }) {
-    const node = this.#definitions.get(guard?.name);
-
-    return ((node?.kind === 'class')
-        && !this.#program.exports.includes(node.name))
-      ? node
-      : null;
-  }
-
-  /**
-   * Reads the kinds of value which a skeleton declares (see `ReferenceKind`),
-   * each a class which it does not export.
-   *
-   * @returns {Array<ReferenceKind>} The kinds.
-   */
-  #kinds() {
-    const { exports } = this.#program;
-
-    return [...this.#definitions.values()]
-      .filter(({ kind, name }) => (kind === 'class') && !exports.includes(name))
-      .map((node) => new ReferenceKind({
-        constantNames: exports.filter((name) =>
-          this.#kindOf(this.#definitions.get(name)) === node),
-        doc:           this.#docOf(node.doc, `\`${node.name}\``),
-        methods:       node.instanceMethods.map((m) =>
-          this.#methodOf(m, node.name))
-      }));
   }
 
   /**

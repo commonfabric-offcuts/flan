@@ -31,12 +31,6 @@ export class ConstChecker {
   /** @type {*} The built-in member. */
   #value;
 
-  /**
-   * @type {boolean} Whether its guard is a class which the skeleton declares,
-   * which `KindChecker` checks, and which there is no such value as to ask.
-   */
-  #isOfKind;
-
   /** @type {Array<string>} The problems found so far. */
   #problems = [];
 
@@ -45,16 +39,15 @@ export class ConstChecker {
    *
    * @param {ReaderLibrary} library The library.
    * @param {{ text: ModuleText, guardValues: GuardValues, node: *,
-   *   value: *, isOfKind: boolean }} fields The skeleton, and the constant (see
-   *   the fields). If the constant has a guard, it is one which has a type.
+   *   value: * }} fields The skeleton, and the constant (see the fields). If
+   *   the constant has a guard, it is one which has a type.
    */
-  constructor(library, { text, guardValues, node, value, isOfKind }) {
+  constructor(library, { text, guardValues, node, value }) {
     this.#library     = library;
     this.#text        = text;
     this.#guardValues = guardValues;
     this.#node        = node;
     this.#value       = value;
-    this.#isOfKind    = isOfKind;
     Object.freeze(this);
   }
 
@@ -81,7 +74,7 @@ export class ConstChecker {
     if ((guard === null) || opt) {
       this.#problems.push(`The constant \`${name}\` in a skeleton must have a `
         + 'guard, with no `?`');
-    } else if (!this.#isOfKind) {
+    } else {
       const accepts = this.#guardValues.acceptsElseNull(guard.name, value);
 
       if (accepts === null) {
