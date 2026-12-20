@@ -18,15 +18,15 @@ A `blob`, a sequence of zero or more bytes. The manual's page on the type
 forms a literal may have.
 
 A program writes one as a literal, in hex or in base64, `#0x[01ab]` or
-`#base64[Aas]`, or makes one of an array of bytes with `as Blob`. A `blob` never
+`#base64[Aas]`, or makes one of an array of bytes with `as Blob`. A blob never
 changes: a method which makes a different one, such as `.map()`, leaves this one
 as it is.
 
 A blob's elements are its bytes, each given as an `int` from `0` through `255`,
 and indexed from zero.
 
-Two `blob`s are equal when they have the same bytes in the same order. They are
-ordered by the first byte at which they differ, and a `blob` which is the
+Two blobs are equal when they have the same bytes in the same order. They are
+ordered by the first byte at which they differ, and a blob which is the
 beginning of another is before it.
 ---
 export final class Blob extends Value {

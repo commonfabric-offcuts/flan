@@ -11,8 +11,9 @@ const WidthOrNone = union(Int, exact(@none))
 The capability which shows the state of objects. The manual's page on
 [`debugger`](../../../../../docs/manual/runtime/debugger.md) specifies it.
 
-There is one in each vat whose host or maker grants it, as `debugger`. `flan`
-and `fvi` grant it to the program which they run.
+A program has one, as `debugger`, only where its
+[grant](../../../../../docs/manual/runtime/imports.md#the-grant) has it. `flan`
+and `fvi` grant it.
 
 Its methods write a value in the [`debug`
 form](../../../../../docs/manual/formats/debug.md), as the `debug` data format

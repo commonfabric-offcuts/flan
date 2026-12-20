@@ -16,8 +16,8 @@ specifies it.
 It works wherever a [data
 format](../../../../../docs/manual/runtime/data-formats.md) does which is only
 written with. Like the format `debug`, it has no method to read or parse. Unlike
-the data formats of `core:dataFormats`, it is an object, and not data, since what
-it shows is a capability.
+the data formats of `core:dataFormats`, it is an object, and not data, since
+what it shows is a capability.
 ---
 export final class DebuggerFormat extends Object {
   ---

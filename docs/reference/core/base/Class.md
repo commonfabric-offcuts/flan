@@ -130,7 +130,7 @@ $ flan
 > Error."op new"(#my.Problem@1(5)).problem
 #my.Problem@1(5)
 > new Int(5)
-...: Cannot make an instance of class `Int` with `new`.
+entry3:1:1-10: Cannot make an instance of class `Int` with `new`.
 ```
 
 ### Instance-test operator `x instanceof C`
@@ -212,7 +212,7 @@ item. If it does not, this is the error
 $ flan
 > Int.assertAccepts(1)
 > Int.assertAccepts("a")
-...: The value must be accepted by `Int`; got a value of class `String`.
+entry2:1:1-22: The value must be accepted by `Int`; got a value of class `String`.
 ```
 
 ### `.name`

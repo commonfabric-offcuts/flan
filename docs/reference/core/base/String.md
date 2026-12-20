@@ -86,7 +86,7 @@ y`](./Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
 
 Converts the string to an array of its code points. The [coercion
 operator](../../../manual/flan/operators.md#the-coercion-operator-as) calls
-this, as `s as Array`, and so does a
+this, as `x as Array`, and so does a
 [spread](../../../manual/flan/operators.md#spreads-and-as) of a string. An array
 of one-code-point strings converts back with
 [`as String`](./Array.md#coercion-operator-x-as-c).
@@ -124,7 +124,7 @@ $ flan
 
 Gets a slice which leaves out its end. The [slice
 form](../../../manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
-`s[start..!end]` calls this.
+`x[start..!end]` calls this.
 
 **Arguments:**
 
@@ -152,7 +152,7 @@ $ flan
 
 Gets a slice which includes its end. The [slice
 form](../../../manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
-`s[start..end]` calls this, and so does `s[start..]`, which has no end.
+`x[start..end]` calls this, and so does `x[start..]`, which has no end.
 
 **Arguments:**
 
@@ -180,8 +180,8 @@ $ flan
 ."op []"(index :: Int) :: ?String
 ```
 
-Gets the code point at an index. The bracket form `s[index]` calls this, and
-`s[index] ?? d` gives a default where there is none.
+Gets the code point at an index. The bracket form `x[index]` calls this, and
+`x[index] ?? d` gives a default where there is none.
 
 **Arguments:**
 
@@ -275,7 +275,10 @@ false
 .forEach(function :: Callable) :: void
 ```
 
-Calls a function once for each code point, in order.
+Calls a function once for each code point, in order. The manual's section on
+[the visiting
+methods](../../../manual/data-model/README.md#the-visiting-methods) has the
+rules for the calls, such as how to stop early.
 
 **Arguments:**
 
@@ -458,8 +461,8 @@ Makes a string of what a function gives for each code point.
 
 * `function :: Callable`: The function, or any other
   [callable](../../../manual/runtime/function.md#callables). It is called as
-  `.forEach()` calls it, and each result must be a string of one code point.
-  Anything else is an error, `void` included.
+  [`.forEach()`](#foreach) calls it, and each result must be a string of one
+  code point. Anything else is an error, `void` included.
 
 **Returns** `String`: The string, with each result in its code point's place.
 Where every result is the code point it was called with, it is this string

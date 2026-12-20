@@ -23,7 +23,6 @@ true
 false
 ```
 
-It has no methods of its own.
+The class defines no methods of its own.
 ---
-export class Value extends Any {
-}
+export class Value extends Any {}

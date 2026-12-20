@@ -247,7 +247,7 @@ $ flan
 > intrinsics."infix as"(4.0, Int)
 4
 > intrinsics."infix as"("4", Int)
-...: Cannot convert a value of class `String` to class `Int`.
+entry2:1:1-31: Cannot convert a value of class `String` to class `Int`.
 ```
 
 ### Data-model equality operator `x :==: y`
@@ -488,7 +488,7 @@ $ flan
 > intrinsics."infix instanceof"(1, Value)
 true
 > intrinsics."infix instanceof"(1, 2)
-...: Cannot use `instanceof` with a value of class `Int`: it is not a class.
+entry2:1:34: Cannot use `instanceof` with a value of class `Int`: it is not a class.
 ```
 
 ### Intra-type equality operator `x == y`
@@ -517,7 +517,7 @@ true
 > intrinsics."infix =="(nan, nan)
 false
 > intrinsics."infix =="(1, 1.0)
-...: Cannot compare a value of class `Int` with one of class `Float`.
+entry3:1:1-29: Cannot compare a value of class `Int` with one of class `Float`.
 ```
 
 ### Intra-type greater-or-equal operator `x >= y`
@@ -757,7 +757,7 @@ $ flan
 > intrinsics."infix +"(2, 3)
 5
 > intrinsics."infix +"("a", "b")
-...: Cannot call `."op +"()` on a value of class `String`.
+entry2:1:1-30: Cannot call `."op +"()` on a value of class `String`.
 ```
 
 ### Quaternary compare operator `x <=> y`
@@ -990,7 +990,7 @@ $ flan
   hole * 3
 ]
 > intrinsics.emptyArray(-1)
-...: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
+entry2:1:23-24: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
 ```
 
 ### `.exit`

@@ -98,16 +98,13 @@ which is not a class, this is an error.
 $ flan
 > const program = dataFormats.flanCode.parse("""
 |   class Meters {
-|     const count
-|     constructor(count :: Int) {}
-|     public "get count"() => count
-|     static public "op as from"(value) => new Meters(value)
+|     static public "op as from"(-) => new Meters()
 |   }
 |   => Meters
 |   """)
 > const Meters = vats.make(program).init()
-> (5 as Meters).count
-5
+> (5 as Meters) instanceof Meters
+true
 ```
 
 ### Coercion operator `x as C`
