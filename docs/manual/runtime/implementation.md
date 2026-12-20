@@ -90,6 +90,9 @@ $ flan
 }
 ```
 
+Both are built in, and have a [reference
+page](../../reference/core/implementation.md).
+
 ## The value
 
 `core:implementation` is a [`record`](../data-model/record.md), the same in

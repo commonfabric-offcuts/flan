@@ -168,23 +168,29 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   comments of the system Flan modules and skeletons. `generate-reference.js`
   (Node) is the command, which `scripts/dev-lint --docs` runs. It works in two
   steps, with a model between them, all of it runtime-neutral:
-  * Reading: `ModuleReader.js` reads a module's AST into the model, and checks
-    that its docs are all there (`ReferenceProblems.js` is the error it throws
-    if not). `GuardTypes.js` works out the type which a guard stands for, and
+  * Reading: `NamespaceReader.js` reads a source's module, its skeleton, or
+    both, into the model, and checks that each member is in one of them.
+    `ModuleReader.js` reads the AST of one, and checks that its docs are all
+    there (`ReferenceProblems.js` is the error the two throw if not).
+    `GuardTypes.js` works out the type which a guard stands for, and
     `ModuleText.js` has the text of a node. `SkeletonChecker.js` checks a
-    skeleton's form, and what it declares against what is built in.
+    skeleton's form, and what it declares against what is built in, with
+    `ConstChecker.js` for the constants, over `GuardValues.js` (the guards as
+    values, to ask what they accept) and `RecordFields.js` (the fields of a
+    record which a doc lists).
   * The model: `ReferenceNamespace.js`, which has the module's exports, each a
     `ReferenceFunction.js` (with its `ReferenceArg.js`s) or a
     `ReferenceConst.js`. It has nothing of the layout.
   * Rendering: `ReferenceRenderer.js` has the whole layout of the pages and the
     index, over `DocText.js` (a doc's first sentence and its examples),
-    `PageLinks.js` (the rewriting of a doc's links for a page), and
-    `MarkdownFiller.js` (the wrapping of its text).
+    `RecordFields.js`, `PageLinks.js` (the rewriting of a doc's links for a
+    page), and `MarkdownFiller.js` (the wrapping of its text).
 
   `ReferenceFiles.js` (Node) compares the directory with the rendered pages, and
   writes it. The unit tests of the reading are in the library tree,
-  `ModuleReader.test.js` and `SkeletonChecker.test.js` in `flan-parse/test/`,
-  since they need the parser.
+  `ModuleReader.test.js`, `SkeletonChecker.test.js`, `ConstChecker.test.js`,
+  and `NamespaceReader.test.js` in `flan-parse/test/`, since they need the
+  parser.
 * `typecheck/filter-diagnostics.js`: filters the TypeScript compiler's output
   for `scripts/dev-typecheck`, suppressing (and ratcheting the count of) the
   diagnostic categories whose only fix would be an inline annotation; its

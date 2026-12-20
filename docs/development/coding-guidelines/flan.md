@@ -61,10 +61,15 @@ module which declares what the source has, for the docs alone, and never runs.
   manual remains the authority on what it declares, and the module's doc comment
   links to the manual's page. A comment after it says that it is a skeleton.
 * It exports each built-in member of the source, and nothing else. Each is a
-  function: there is no form for any other member.
+  function or a constant: there is no form for any other member.
 * The body of each function is `{ throw #core.DocSkeleton@1 {} }`, which may be
   written over lines. So each argument is marked `unused`, which its page does
   not show.
+* The value of each constant is the same `throw`, and it has a guard: `export
+  const build :: Record = throw #core.DocSkeleton@1 {}`.
+* The doc of a constant which is a record lists the record's
+  [fields](#a-records-fields), all of them. Its text has no value which can
+  change from one version to another.
 * A guard which is not a class is a `const`, made as a module's is, with the
   constructors of `core:guards`: `const PickleOrError = union(Pickle, Error)`.
   The skeleton has nothing else which it does not export.
@@ -73,8 +78,51 @@ module which declares what the source has, for the docs alone, and never runs.
   doc links to where the shape is documented.
 
 The reference's generator checks all of that form, and checks the skeleton
-against the built JS tree: the names of the members, and how many arguments each
-function takes, which of them may be left out, and which are keyword arguments
-or a rest argument. It cannot check the arguments' names, the guards, the
-result, or the text, which a function object has no record of, so a change to a
-built-in function brings its skeleton along.
+against the built JS tree:
+
+* The names of the members, and which of them are functions.
+* How many arguments each function takes, which of them may be left out, and
+  which are keyword arguments or a rest argument.
+* That each constant's guard accepts its value.
+* That the fields which the doc of a record lists are the ones it has, each of
+  the class which the doc gives it.
+
+It cannot check a function's arguments' names, their guards, or its result,
+which a function object has no record of, or the text of any doc. So a change to
+what is built in brings its skeleton along.
+
+### A source with a module too
+
+Some of a source's members may be built in, and the rest written in Flan, as
+`core:tty`'s are. Then it has both a skeleton, which exports just what is built
+in, and a module, which exports the rest. The two make one page, with one import
+and all of the members in alphabetical order. The namespace's doc comment is the
+module's, written to cover both. The skeleton has none, and begins with the
+comment which says that it is a skeleton, and which names the module.
+
+The generator reports a member which both export, or a built-in one which neither
+does, and so a module whose source has built-in members but no skeleton.
+
+## A record's fields
+
+A guard does not state a record's fields. So the doc of a constant which is a
+record of a fixed shape lists them, in a Markdown list which ends its
+description, before any examples:
+
+```
+---
+The build which is running.
+
+* `name :: String`: The implementation's name.
+* `version :: String`: The version of the build's packages.
+---
+```
+
+* Each item begins with the field's name and type, in one code span, and a `:`.
+  In a skeleton, the type is the name of a class of `core:base`.
+* A field which is itself such a record has its own fields in a list nested in
+  its item.
+* The fields are in alphabetical order.
+
+The page has the list under "Fields". A list is taken for one of fields if any
+item of it begins that way, and then each of them must.

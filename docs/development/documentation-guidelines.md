@@ -272,14 +272,17 @@ of its own.
     A namespace's page begins with the import a program writes (none for a
     `sys:` source, which no program of a user's can import from) and a link to
     the module's source file, or, for a source which is built in, to the
-    skeleton which declares it. A function's heading has no dot before its name,
-    since it is not a method (`parse()`). After its description come its
-    arguments, as a list, each with its type, "(optional)" if it may be left
-    out, and its doc; then its result; and then its examples. A constant's
-    heading is its name alone, and its signature is its name and type, left out
-    if it has no guard. An argument or a result with no guard is written with no
-    type. A guard which is a `const` of the module is written as the type it
-    stands for: `Int | @none`, not `WidthOrNone`.
+    skeleton which declares it, or to both, for a source with some members of
+    each kind. A function's heading has no dot before its name, since it is not
+    a method (`parse()`). After its description come its arguments, as a list,
+    each with its type, "(optional)" if it may be left out, and its doc; then
+    its result; and then its examples. A constant's heading is its name alone,
+    and its signature is its name and type, left out if it has no guard. After
+    the description of a constant which is a record come its fields, as a list,
+    each with its type and its doc, and then its examples. An argument or a
+    result with no guard is written with no type. A guard which is a `const` of
+    the module is written as the type it stands for: `Int | @none`, not
+    `WidthOrNone`.
 * The Flan in an example follows the manual's
   [style guide](../manual/flan/style.md). An example which departs from it
   on purpose says why, in the prose around it or in a Flan comment (see the

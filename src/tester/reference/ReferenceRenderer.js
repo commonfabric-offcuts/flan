@@ -2,6 +2,7 @@ import { MarkdownDoc } from '../lint/MarkdownDoc.js';
 import { DocText } from './DocText.js';
 import { MarkdownFiller } from './MarkdownFiller.js';
 import { PageLinks } from './PageLinks.js';
+import { RecordFields } from './RecordFields.js';
 import { ReferenceConst } from './ReferenceConst.js';
 import { ReferenceFunction } from './ReferenceFunction.js';
 
@@ -45,8 +46,10 @@ export class ReferenceRenderer {
   constructor(namespaces, sourcesWithNoPage) {
     this.#namespaces        = Object.freeze([...namespaces]);
     this.#sourcesWithNoPage = Object.freeze([...sourcesWithNoPage].sort());
-    this.#links             = new PageLinks(new Map(namespaces.map(
-      (ns) => [ns.sourcePath, ReferenceRenderer.#pathOf(ns)])));
+    this.#links             = new PageLinks(new Map(namespaces.flatMap(
+      (ns) => ns.parts.map(({ sourcePath }) =>
+        /** @type {[string, string]} */ (
+          [sourcePath, ReferenceRenderer.#pathOf(ns)])))));
     Object.freeze(this);
   }
 
@@ -69,7 +72,8 @@ export class ReferenceRenderer {
   }
 
   /**
-   * Renders the entry of one constant.
+   * Renders the entry of one constant: its signature, its description, the
+   * fields its doc lists, if it is a record, and then the examples.
    *
    * @param {ReferenceConst} item The constant.
    * @param {(text: string) => string} linked Function which rewrites a doc's
@@ -81,8 +85,17 @@ export class ReferenceRenderer {
       ? []
       : ['', '```', ReferenceRenderer.#typed(item.name, item.type, item.isOptional),
         '```'];
+    const parts     = new DocText(linked(item.doc)).parts;
+    const { description, list } = new RecordFields(parts.description);
 
-    return [...signature, '', ...MarkdownFiller.fill(linked(item.doc))];
+    return [
+      ...signature,
+      '', ...MarkdownFiller.fill(description),
+      ...((list === '')
+        ? []
+        : ['', '**Fields:**', '', ...MarkdownFiller.fill(list)]),
+      ...ReferenceRenderer.#examplesOf(parts.examples)
+    ];
   }
 
   /**
@@ -127,11 +140,7 @@ export class ReferenceRenderer {
       lines.push('', ...MarkdownFiller.fill(start + linked(item.resultDoc)));
     }
 
-    if (examples !== '') {
-      lines.push('', '**Example:**', '', ...examples.split('\n'));
-    }
-
-    return lines;
+    return [...lines, ...ReferenceRenderer.#examplesOf(examples)];
   }
 
   /**
@@ -209,7 +218,7 @@ export class ReferenceRenderer {
   /**
    * Renders the page of one namespace: what to import, for a source which a
    * program can import from, or else the notice that it is internal; a link to
-   * the module's file, as the source or as a skeleton; the module's doc; a
+   * the module's file, as the source or as a skeleton, or to both; its doc; a
    * summary of the exports; and then an entry for each, the constants before
    * the functions, and each of the two in the order of
    * {@link ReferenceRenderer.#compareNames}.
@@ -218,16 +227,20 @@ export class ReferenceRenderer {
    * @returns {string} Its text.
    */
   #page(namespace) {
-    const { source, sourcePath, scheme, isSkeleton } = namespace;
-    const fileLink = PageLinks.relative(
-      ReferenceRenderer.#pathOf(namespace), sourcePath);
-    const exports  = namespace.exports.toSorted(
-      (a, b) => ReferenceRenderer.#compareNames(a.name, b.name));
+    const { source, scheme, parts } = namespace;
     const path     = ReferenceRenderer.#pathOf(namespace);
-    const linked   = (text) => this.#links.rewrite(text, sourcePath, path);
+
+    // The links of each export's doc are relative to the file it is in.
+    const pathFrom = new Map(parts.flatMap((part) =>
+      part.exports.map((item) => [item, part.sourcePath])));
+    const linkedOf = (sourcePath) =>
+      (text) => this.#links.rewrite(text, sourcePath, path);
+    const exports  = [...pathFrom.keys()].sort(
+      (a, b) => ReferenceRenderer.#compareNames(a.name, b.name));
     const title    = `\`${source}\``;
     const lines    = [
-      ReferenceRenderer.#marker(`\`${sourcePath}\``),
+      ReferenceRenderer.#marker(
+        parts.map(({ sourcePath }) => `\`${sourcePath}\``).join(' and ')),
       '', title, '='.repeat(title.length)
     ];
     /** @type {Array<[string, Array<ReferenceExport>]>} */
@@ -245,11 +258,9 @@ export class ReferenceRenderer {
     }
 
     lines.push(
+      '', ...ReferenceRenderer.#sourceLine(namespace),
       '',
-      isSkeleton
-        ? `Source: built in, and declared for these docs by a [skeleton](${fileLink})`
-        : `Source: [\`${sourcePath}\`](${fileLink})`,
-      '', ...MarkdownFiller.fill(linked(namespace.doc)));
+      ...MarkdownFiller.fill(linkedOf(namespace.sourcePath)(namespace.doc)));
 
     // An anchor depends on the headings before its own, all of which are
     // the ones written here.
@@ -277,6 +288,7 @@ export class ReferenceRenderer {
       entries.push('', `## ${heading}`);
 
       for (const item of items) {
+        const linked       = linkedOf(pathFrom.get(item));
         const isFunction   = (item instanceof ReferenceFunction);
         const entryHeading = `\`${item.name}${isFunction ? '()' : ''}\``;
         const anchor       = anchorOf(entryHeading);
@@ -405,6 +417,18 @@ export class ReferenceRenderer {
   }
 
   /**
+   * Writes the examples of an entry, under their label.
+   *
+   * @param {string} examples The examples, or the empty string for none.
+   * @returns {Array<string>} The lines; none, for no examples.
+   */
+  static #examplesOf(examples) {
+    return (examples === '')
+      ? []
+      : ['', '**Example:**', '', ...examples.split('\n')];
+  }
+
+  /**
    * Writes the import of what a page documents: by name, if that fits on a
    * line; or else, for a namespace with many exports, of the namespace.
    *
@@ -510,6 +534,36 @@ export class ReferenceRenderer {
         `  ${arg}${(i === written.length - 1) ? '' : ','}`),
       `)${result}`
     ];
+  }
+
+  /**
+   * Writes the line which has the files that a page is made from.
+   *
+   * @param {ReferenceNamespace} namespace The namespace.
+   * @returns {Array<string>} The line, over as many as it needs.
+   */
+  static #sourceLine(namespace) {
+    const { sourcePath, isSkeleton, skeleton } = namespace;
+    const path       = ReferenceRenderer.#pathOf(namespace);
+    const fileLink   = PageLinks.relative(path, sourcePath);
+    const sourceLink = `[\`${sourcePath}\`](${fileLink})`;
+
+    if (isSkeleton) {
+      return ['Source: built in, and declared for these docs by a '
+        + `[skeleton](${fileLink})`];
+    } else if (skeleton === null) {
+      return [`Source: ${sourceLink}`];
+    }
+
+    const names        = skeleton.exports.map((item) => item.name);
+    const listed       = ReferenceRenderer.#listOf(
+      names.sort(ReferenceRenderer.#compareNames));
+    const isOne        = (names.length === 1);
+    const skeletonLink = PageLinks.relative(path, skeleton.sourcePath);
+
+    return MarkdownFiller.fill(`Source: ${sourceLink}, but for ${listed}, `
+      + `which ${isOne ? 'is' : 'are'} built in, and declared for these docs by `
+      + `a [skeleton](${skeletonLink})`);
   }
 
   /**

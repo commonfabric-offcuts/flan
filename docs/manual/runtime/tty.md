@@ -29,12 +29,11 @@ $ flan
 ```
 
 `resolvePalette` and `overlayPalette` are [written in
-Flan](./imports.md#sources-written-in-flan), and have a [reference
-page](../../reference/core/tty.md) generated from their source;
-`defaultPalettes` and `modeOf` are built in. The way `fvi` decides the depth
-(from the environment) is not here; asking the terminal for its background,
-which `modeOf` judges, is the [terminal object](./terminal.md)'s
-`queryBackground()`:
+Flan](./imports.md#sources-written-in-flan); `defaultPalettes` and `modeOf` are
+built in. All four are on the source's [reference
+page](../../reference/core/tty.md). The way `fvi` decides the depth (from the
+environment) is not here; asking the terminal for its background, which `modeOf`
+judges, is the [terminal object](./terminal.md)'s `queryBackground()`:
 
 ```console
 $ flan --eval 'import { modeOf } from core:tty; modeOf(terminal.queryBackground() ?? "#ffffff")'
