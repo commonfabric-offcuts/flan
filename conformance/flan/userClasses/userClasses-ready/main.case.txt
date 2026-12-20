@@ -3,12 +3,11 @@
 # construction is complete, when `new` returns it. Its constructor may use
 # `this` anywhere (store it, pass it, capture it), but a call of one of its
 # methods (a getter included), or of `super.<name>` on it, before it is
-# ready ends the run: no `catch` catches it, and no `finally` runs. The
-# universal getter `.objectReady` says whether a value is ready.
+# ready ends the run: no `catch` catches it, and no `finally` runs.
 #
 
 $ fvi --no-read --load-from=escaped.flan --write-format=compact
-[true,5,true,true]
+[true,5,5]
 --
 
 # A call of a method of the object before it is ready ends the run: the
@@ -41,10 +40,10 @@ exit 1
 
 # An object is not ready while its construction runs, and one whose
 # construction failed never is: a reference to it may still be compared,
-# stored, and asked its class and its readiness.
+# hashed, stored, and asked its class and its `iota`.
 
 $ fvi --no-read --load-from=failed.flan --write-format=compact
-[@failed,false,false,true,true,@"==",@A,true,@A,true]
+[@failed,[true,@A,true],true,true,@"==",@A,"A",true,true,true]
 --
 
 $ flan --eval 'let ?kept; class A { constructor() { kept = this; throw #my.Failed@1(1) }; public m() => 1 }; unused const r = try { => new A() } catch { => 0 }; kept.m()'
@@ -61,11 +60,20 @@ $ fvi --no-read --load-from=members.flan --write-format=compact
 12
 --
 
+# `op as` is a method which a class may define, so `as` ends the run too.
+
+$ flan --eval 'class A { constructor() { unused const n = try { => this as Int } catch { => 0 } } }; new A()'
+--
+stderr:
+program:1:53-63: Cannot use an object of class `A` before its construction is complete.
+--
+exit 1
+
 # A member class's superclass expression is constructor code (or, for a
 # static member class, static code), so it may use `this`, but not the
 # object until it is ready.
 
-$ flan --eval 'class O { class I extends (this.objectReady ? Array : Object) {}; public i() => I }; => new O().i().superclass.name'
+$ flan --eval 'class O { class I extends ((this instanceof O) ? Object : Array) {}; public i() => I }; => new O().i().superclass.name'
 @Object
 --
 

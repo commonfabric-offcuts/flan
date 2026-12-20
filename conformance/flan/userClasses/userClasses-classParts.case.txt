@@ -23,17 +23,15 @@ $ flan --eval 'class A { static let count = 0; static public bump() { count += 1
 # the topmost down, with `this` the class being made, which is not ready
 # until the last returns.
 
-$ flan --eval 'let log = []; class A { unused static const TAG = this.name; static { log = [...log, [@A, this.name, this.objectReady]] } }; class B extends A { static { log = [...log, [@B, this.name]] } }; unused class C extends B {}; => log'
+$ flan --eval 'let log = []; class A { unused static const TAG = this.name; static { log = [...log, [@A, this.name]] } }; class B extends A { static { log = [...log, [@B, this.name]] } }; unused class C extends B {}; => log'
 [
   [
     @A,
-    @A,
-    false
+    @A
   ],
   [
     @A,
-    @B,
-    false
+    @B
   ],
   [
     @B,
@@ -41,8 +39,7 @@ $ flan --eval 'let log = []; class A { unused static const TAG = this.name; stat
   ],
   [
     @A,
-    @C,
-    false
+    @C
   ],
   [
     @B,
@@ -50,6 +47,13 @@ $ flan --eval 'let log = []; class A { unused static const TAG = this.name; stat
   ]
 ]
 --
+
+$ flan --eval 'class A { static { if (this.name == @B) { this.m() } }; static public m() => 1 }; A.m(); unused class B extends A {}'
+--
+stderr:
+program:1:43-50: Cannot use class `B` before its initialization is complete.
+--
+exit 1
 
 # A static member class is made in its part, in the text's order: each class
 # has its own.
