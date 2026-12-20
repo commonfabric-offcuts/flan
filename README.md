@@ -11,6 +11,10 @@ The Fabric Value tools implement reading, writing, access, and modification of
 programs in the language Flan. `fvi` is notionally like `jq` but for
 `FabricValue`.
 
+The [manual](https://commonfabric-offcuts.github.io/flan/manual/) and the
+[reference](https://commonfabric-offcuts.github.io/flan/reference/) are
+published on the web, with Flan highlighted.
+
 "Flan" is short for "Flannel", a nod to the fabric theme that runs through
 the system. It is also the name of a tasty treat loved by @danfuzz, which is
 not entirely a coincidence.

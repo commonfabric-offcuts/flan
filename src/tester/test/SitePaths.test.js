@@ -54,6 +54,26 @@ describe('hrefOf()', () => {
       .toBe('https://x/?y');
   });
 
+  test.each`
+    from                    | rest                  | expected
+    ${'README.md'}          | ${''}                 | ${'./index.html'}
+    ${'README.md'}          | ${'manual/'}          | ${'./manual/index.html'}
+    ${'README.md'}          | ${'manual/#x'}        | ${'./manual/index.html#x'}
+    ${'docs/manual/a/b.md'} | ${'r/s.html#%C3%A9'}  | ${'../../r/s.html#%C3%A9'}
+    ${'docs/manual/a/b.md'} | ${''}                 | ${'../../index.html'}
+    ${'docs/manual/a/b.md'} | ${'manual/a/b.html#x'} | ${'#x'}
+  `('is `$expected` from `$from`, for the site\'s `$rest`', ({ from, rest, expected }) => {
+    const url = `${SitePaths.SITE_URL}${rest}`;
+
+    expect(PATHS.hrefOf(from, new DocNode('link', { url }))).toBe(expected);
+  });
+
+  test('is a URL as it is, if it only begins like the site\'s', () => {
+    const url = `${SitePaths.SITE_URL.slice(0, -1)}-x/`;
+
+    expect(PATHS.hrefOf('README.md', new DocNode('link', { url }))).toBe(url);
+  });
+
   test('throws for a link to nothing', () => {
     expect(() => PATHS.hrefOf('README.md',
       new DocNode('link', { path: 'docs/x.md', anchor: null }))).toThrow();

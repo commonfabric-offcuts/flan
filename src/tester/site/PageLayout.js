@@ -8,8 +8,9 @@ import { SitePaths } from './SitePaths.js';
 /** @typedef {import('./SiteNav.js').SiteNav} SiteNav */
 
 /**
- * The layout which every page of the site has: a header, the navigation, the
- * document, and a link to its source. Runtime-neutral.
+ * The layout which every page of the site has: a header, with a link to the
+ * project's repository, the navigation, the document, and a link to its source.
+ * Runtime-neutral.
  *
  * There is no script. Where the window is too narrow for the navigation to
  * stand beside the document, it is a popover, which the header's button opens,
@@ -81,7 +82,8 @@ export class PageLayout {
 <body>
 <a class="skip" href="#site:main">Skip to the page</a>
 <header>
-<a href="${hrefOf(PageLayout.HOME_PATH)}">${PageLayout.#SITE_NAME}</a>
+<a class="home" href="${hrefOf(PageLayout.HOME_PATH)}">${PageLayout.#SITE_NAME}</a>
+<a href="${SitePaths.REPOSITORY_URL}">GitHub</a>
 <button type="button" popovertarget="site:nav">Contents</button>
 </header>
 <nav id="site:nav" popover aria-label="Contents">
