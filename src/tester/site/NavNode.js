@@ -2,7 +2,8 @@
 
 /**
  * A place in the site's navigation: a page, or a group of pages which has no
- * page of its own, and the places under it.
+ * page of its own, and the places under it. A page may also be listed in a
+ * place which is not its own, as a link to it.
  */
 export class NavNode {
   /** @type {?SiteDoc} The document of the page, or `null` for a group. */
@@ -15,16 +16,26 @@ export class NavNode {
   #children;
 
   /**
+   * @type {boolean} Whether its page's own place is elsewhere in the
+   * navigation, so that this one is a link to it.
+   */
+  #isElsewhere;
+
+  /**
    * Constructs an instance.
    *
    * @param {?SiteDoc} doc The document of the page, or `null` for a group.
    * @param {string} label The label, as HTML.
    * @param {Array<NavNode>} children The places under it, in order.
+   * @param {boolean} [isElsewhere] Whether its page's own place is elsewhere
+   *   in the navigation, so that this one is a link to it, with nothing under
+   *   it.
    */
-  constructor(doc, label, children) {
-    this.#doc      = doc;
-    this.#label    = label;
-    this.#children = Object.freeze([...children]);
+  constructor(doc, label, children, isElsewhere = false) {
+    this.#doc         = doc;
+    this.#label       = label;
+    this.#children    = Object.freeze([...children]);
+    this.#isElsewhere = isElsewhere;
     Object.freeze(this);
   }
 
@@ -38,20 +49,30 @@ export class NavNode {
     return this.#doc;
   }
 
+  /**
+   * @returns {boolean} Whether its page's own place is elsewhere in the
+   * navigation, so that this one is a link to it.
+   */
+  get isElsewhere() {
+    return this.#isElsewhere;
+  }
+
   /** @returns {string} The label, as HTML. */
   get label() {
     return this.#label;
   }
 
   /**
-   * Finds the way to a page.
+   * Finds the way to a page, to its own place.
    *
    * @param {string} page The path of the page.
    * @returns {Array<NavNode>} The places from this one to the page's, both
    *   included; empty if the page is not here.
    */
   trailTo(page) {
-    if (this.#doc?.page === page) {
+    if (this.#isElsewhere) {
+      return [];
+    } else if (this.#doc?.page === page) {
       return [this];
     }
 
