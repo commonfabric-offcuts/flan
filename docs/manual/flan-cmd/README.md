@@ -197,7 +197,7 @@ program and exit with status 2 if none is given. When stdin is not a terminal,
 program from stdin.
 
 ```
-flan 0.2.0 (Opt-Enter for a new line, /exit to exit)
+flan 0.3.0 (Opt-Enter for a new line, /exit to exit)
 > const z = 10; z + 5
 15
 > _ * 2

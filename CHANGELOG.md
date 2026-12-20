@@ -11,6 +11,32 @@ records, left as written. See "Historical records" in the
 `scripts/dev-lint --docs` checks that every section is a release's.
 -->
 
+## 0.3.0 (2026-12-20)
+
+Flan is now a language to explore interactively, and more of the system is
+written in it. In brief:
+
+* **An interactive mode**: `flan` with no program starts a session, with
+  multi-line entries, history, and a checkpoint to return to when an entry
+  crashes. Most of the manual's examples are now transcripts of sessions.
+* **Guards**: `::` on arguments, results, and declarations, checked as the
+  program runs. Every class is a guard, `core:guards` makes others, and a
+  program can define its own.
+* **Vats that work together**: objects cross between vats as forwarders, whose
+  calls run in the vat each object came from, and a vat holds only what it's
+  granted as it's initialized.
+* **A system written in Flan**: the top level of `fvi`, the option parser, and
+  the terminal palettes are Flan modules, which state what they offer with
+  `export`.
+* **Messages and streams**: the `message`, a new type of value, is a method call
+  as data, to apply to any target. Input streams can be rewound, and the data
+  formats read from them one value at a time.
+* **A stricter, plainer language**: unused bindings are errors; a hole and a
+  removed key are the words `hole` and `delete`; and a value's class, rather
+  than a separate type, is what says its kind.
+* **Editor support**: Tree-sitter grammars for Flan and FVAL1, and an extension
+  for Zed.
+
 ## 0.2.0 (2026-12-10)
 
 Expressions over values have grown into a programming language. In brief:
