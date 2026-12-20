@@ -338,7 +338,8 @@ export class ReferenceRenderer {
 
   /**
    * Writes an export as the summary has it: a constant's name, or a
-   * function's with its arguments, with no types.
+   * function's with its arguments, with no types. A keyword argument whose
+   * name is its keyword is in the shorthand for that, `:name`.
    *
    * @param {ReferenceExport} item The export.
    * @returns {string} The text.
@@ -348,7 +349,13 @@ export class ReferenceRenderer {
       return item.name;
     }
 
-    const args = item.args.map((arg) => ReferenceRenderer.#argOf(arg, null));
+    const args = item.args.map((arg) => {
+      const { name, key, isOptional } = arg;
+
+      return ((key !== null) && (key === name))
+        ? `:${ReferenceRenderer.#typed(name, null, isOptional)}`
+        : ReferenceRenderer.#argOf(arg, null);
+    });
 
     return `${item.name}(${args.join(', ')})`;
   }

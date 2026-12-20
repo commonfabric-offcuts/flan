@@ -186,6 +186,22 @@ $ x
     expect(page).toContain('import { a, B, b, C, F, g } from core:n');
   });
 
+  test('has the arguments in the summary, with no types', () => {
+    const page = pageOf({
+      exports: [functionOf({
+        args: [
+          argOf('a', 'required', 'Int'),
+          argOf('b', 'rest', 'Array'),
+          argOf('c', 'keyword', 'Int', 'c'),
+          argOf('d', 'optKeyword', 'Int', 'd'),
+          argOf('e', 'optKeyword', 'Int', 'k')
+        ]
+      })]
+    });
+
+    expect(page).toContain('* [`f(a, ...b, :c, :d?, k: e?)`](#f): Does it.');
+  });
+
   test('links to the anchors of names which differ only in case', () => {
     const page = pageOf({
       exports: [

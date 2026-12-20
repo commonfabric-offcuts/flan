@@ -49,6 +49,9 @@ below):
   [`GivenFunctionResult`](../flan/errors.md#givenfunctionresult)); any error
   `predicate` throws propagates unchanged.
 
+The constructors are built in, and have a [reference
+page](../../reference/core/guards.md).
+
 ## Naming
 
 Built-in guards are named by where they are made or by a name the program
