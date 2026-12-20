@@ -189,11 +189,8 @@ key, and writes back without it.
 [Section
 12](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#12-implementation-guarantees)
 of the wire-format specification has an implementation state how large a value
-it guarantees to encode and decode, by six measures, each with a floor. This
-implementation guarantees exactly the floors, and states one further guarantee
-of its own, for the size of an `int`'s state, which it intends for the
-specification as a seventh measure, with a floor that every major JavaScript
-engine's `bigint` holds:
+it guarantees to encode and decode, by eight measures, each with a floor. This
+implementation guarantees exactly the floors:
 
 | Measure | Guarantee |
 |---------|-----------|
@@ -202,27 +199,27 @@ engine's `bigint` holds:
 | Length of a string, in code points | 2^24 (16,777,216) |
 | Length of a byte sequence | 2^24 (16,777,216) bytes |
 | Length of a symbol's key, in code points | 2^10 (1,024) |
+| Length of a record's key, in code points | 2^10 (1,024) |
 | Depth, in containers | 2^9 (512) |
 | Size of an integer's minimal two's-complement state, in bytes | 2^16 (65,536) bytes (2^19 bits) |
 
 A program can read these figures as values: `core:implementation`'s
 [`limits[@fvj1]`](../runtime/implementation.md) holds each, by the names
 `arrayLength`, `recordProperties`, `stringLength`, `blobLength`,
-`symbolLength`, `nestingDepth`, and `intBits` (in bits), in the order of the
-table.
+`symbolLength` (for both kinds of key), `nestingDepth`, and `intBits` (in bits),
+in the order of the table.
 
 Past a guarantee the implementation may still handle the value, and the manual
 promises nothing either way, except for depth: a value nested deeper is a syntax
 error as it is read and a runtime error as it is written (see [nesting
-depth](../limits.md#nesting-depth)); and for a symbol's key, whose figure is
-the format's limit as well as its floor, so that a longer one is refused.
+depth](../limits.md#nesting-depth)); and for a key, a symbol's or a record's,
+whose figure is the format's limit as well as its floor, so that every
+implementation refuses a longer one. A record's keys are symbols here, so the
+one limit of a [symbol](../data-model/symbol.md#overview-and-semantics) holds
+for both.
 
-In this implementation a record's keys are symbols, so a record key is held to
-the same limit of 1024 code points, where the format holds keys only to its
-guarantee for strings: Flan refuses an FVJ1 text with a longer key, which other
-implementations, `labs` among them, accept. A `labs` fixture entry whose `requires`
-names a figure past one of these does not apply to this implementation, and the
-conformance tooling skips it.
+A `labs` fixture entry whose `requires` names a figure past one of these does
+not apply to this implementation, and the conformance tooling skips it.
 
 ## Writing
 

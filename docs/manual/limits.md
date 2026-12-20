@@ -116,13 +116,13 @@ within a symbol's limit of 1024 code points (below).
   [`record`](./data-model/record.md#fval1-syntax).
 * An FVJ1 implementation states the sizes it guarantees, each at or above a
   floor: arrays of 2^24 elements, records of 2^14 members, strings and byte
-  sequences of 2^24, symbol keys of 2^10 code points, depth of 2^9 (512)
-  containers, and (this project's addition) an integer's minimal
-  two's-complement state of 2^16 bytes (2^19 bits). Defined in: [Implementation
+  sequences of 2^24, symbol keys and record keys of 2^10 code points, depth of
+  2^9 (512) containers, and an integer's minimal two's-complement state of 2^16
+  bytes (2^19 bits). Defined in: [Implementation
   guarantees](./formats/fvj1.md#implementation-guarantees).
-* An FVJ1 `Symbol@1` state is at most 2^10 code points: the format's limit,
-  not only its floor. Defined in: [Implementation
-  guarantees](./formats/fvj1.md#implementation-guarantees).
+* An FVJ1 `Symbol@1` state is at most 2^10 code points, and so is the key of a
+  record: each is the format's limit, not only its floor. Defined in:
+  [Implementation guarantees](./formats/fvj1.md#implementation-guarantees).
 
 ## Limits of this implementation
 
