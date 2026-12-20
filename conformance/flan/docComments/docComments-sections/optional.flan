@@ -1,0 +1,16 @@
+---
+* args:
+  * xs: The array.
+* returns: The index of the first `1`, or `void` if there is none.
+---
+unused fn firstOne(xs :: Array) :: ?Int => ?xs.locate(1)
+
+---
+* returns: The name, once there is one.
+---
+unused fn name() :: ?String {}
+
+---
+* returns: The size, once there is one.
+---
+unused fn size() :: ?Int => void

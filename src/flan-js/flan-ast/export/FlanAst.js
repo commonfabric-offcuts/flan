@@ -14,6 +14,7 @@ import { IsVoid } from '#x/IsVoid';
 import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
 import { Message } from '#x/Message';
+import { OptionalGuard } from '#x/OptionalGuard';
 import { Program } from '#x/Program';
 import { StaticRef } from '#x/StaticRef';
 import { Super } from '#x/Super';
@@ -361,6 +362,10 @@ export class FlanAst {
       case 'import': {
         return new Import(node.source, [...node.bindings], span,
           node.namespace);
+      }
+
+      case 'optionalGuard': {
+        return OptionalGuard.of(/** @type {*} */ (map(node.guard)), span);
       }
 
       case 'program': {

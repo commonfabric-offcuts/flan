@@ -341,6 +341,55 @@ const r = fn self() :: void { return }
           (return_expression))))))
 
 ==================
+Optional result guards
+==================
+
+fn f() :: ?Int {}
+fn g(?x :: Int) :: ? Int => ?x
+const h = fn () :: ?#ident("my int") { return }
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    args: (arg_decls)
+    result_guard: (result_guard_annotation
+      guard: (optional_guard
+        (optional_marker)
+        guard: (identifier)))
+    body: (block))
+  (function_declaration
+    name: (identifier)
+    args: (arg_decls
+      (positional_arg_decl
+        optional: (optional_marker)
+        name: (identifier)
+        guard: (guard_annotation
+          guard: (identifier))))
+    result_guard: (result_guard_annotation
+      guard: (optional_guard
+        (optional_marker)
+        guard: (identifier)))
+    body: (result
+      (optional_value
+        (optional_marker)
+        value: (identifier))))
+  (variable_declaration
+    name: (identifier)
+    value: (function_expression
+      args: (arg_decls)
+      result_guard: (result_guard_annotation
+        guard: (optional_guard
+          (optional_marker)
+          guard: (ident_form
+            name: (quoted_name
+              (string_content)))))
+      body: (block
+        (expression_statement
+          (return_expression))))))
+
+==================
 Const guards
 ==================
 

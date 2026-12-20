@@ -153,6 +153,7 @@ the bracket form, saying that it produced `void` where a value is required.
 |---|---|
 | the operand of the `?` operator (`x[k]?`), and each operand of `??` but the last (`x[k] ?? d`) | yes |
 | an operand marked with `?`: an argument, a keyword argument, an array element, a record entry's value, an optional declaration's or assignment's expression, a result, and an escape's value (`f(?x[k])`, `[?x[k]]`, `const ?v = x[k]`, `v = ?x[k]`, `=> ?x[k]`, `fn () => ?x[k]`, `return ?x[k]`) | yes |
+| the `=>` body of a function with an optional result guard (`fn () :: ?Int => x[k]`) | yes |
 | a statement whose value is not used, and a top-level statement | yes |
 | anything else, where a value is required: the target of a call or a bracket form (`x[a][b] ?? d` fails for a missing `a`), an argument, element, or entry without `?`, an operand of any other operator, a test, a `const`'s or a `let`'s value, an assignment's value, and a result (`=> x[k]`, `fn () => x[k]`), `return`, or `break` without `?` | no |
 
@@ -162,8 +163,9 @@ A block, a program, or a function whose result is unmarked must produce a
 value, whether its result gives none or an escape out of it gives none (a
 `break` or `return` with no value); one which produces `void` is a runtime
 error, as a `return` of `void` without `?` is. A function or a program
-which may produce `void` says so with `=> ?`; a function with a block, and
-a program with no `=>`, produce what their blocks do.
+which may produce `void` says so with `=> ?`, or, for a function, with an
+[optional result guard](./functions.md#optional-result-guards); a function with
+a block, and a program with no `=>`, produce what their blocks do.
 
 A top-level statement passes a `void` on to the context which runs the
 program, which decides what it means there: `fvi` writes no result for

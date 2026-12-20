@@ -303,7 +303,8 @@ argument-count or missing-keyword error); nothing wraps or relabels it.
 ## Result guards
 
 A [result guard](./functions.md#result-guards) stays on its
-[`Function`](./ast/FunctionAst.md) node as `resultGuard` (a `VarRef` or a
+[`Function`](./ast/FunctionAst.md) node as `resultGuard` (a `VarRef`, an
+[`OptionalGuard`](./ast/OptionalGuardAst.md), or a
 [`VoidGuard`](./ast/VoidGuardAst.md)) rather than being rewritten away at parse
 time.
 
@@ -333,6 +334,18 @@ with ``Cannot return `void` from this function.``
 <code><i>Guard</i>.assertAccepts(<i>r</i>)</code> throws, located at the result
 guard inside the function (nothing wraps or relabels it). Throws and outer
 named `break`s bypass the check.
+
+For an `OptionalGuard`, _Guard_ is the one inside it, evaluated at the same time
+and kept the same way, and only a result which is a value is checked against it:
+
+```scala
+fn f(x) :: ?Int { body }   means (with R = Int once)
+fn f(x) {
+  const ?r = block return { body }
+  if (r?) { R.assertAccepts(r) }
+  => ?r
+}
+```
 
 For `:: void` (`VoidGuard`), all rules are enforced at parse time (and when
 reading AST data): the body cannot have a result expression or a `return` with

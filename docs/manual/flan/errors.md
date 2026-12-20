@@ -547,15 +547,15 @@ keyword:
 * ``Unknown Flan AST type `<tag>`.`` -- a pickle of a tag in the
   namespace which names no type, or another version of one.
 * ``Expected an expression; got a `<type>`.`` -- a `VarDef`, a `VarSet`,
-  an `Import`, a `VoidGuard`, or a `Program` where an expression must be (a
-  `Program` stands only at the root, and a `VoidGuard` only as a `Function`'s
-  `resultGuard`); also ``Expected an expression or a `VarSet`; ...`` for a
-  block's statement, ``Expected a `VarDef`; ...`` for one of its `vars`,
-  ``Expected a `VarRef`; ...`` for an `Arg`'s, a `VarDef`'s, or a
-  `ClassVar`'s `guard`,
-  ``Expected a `VarRef` or a `VoidGuard`; ...`` for a `Function`'s
-  `resultGuard`, and ``Expected an `Import`; ...`` for one of a program's
-  `imports`.
+  an `Import`, an `OptionalGuard`, a `VoidGuard`, or a `Program` where an
+  expression must be (a `Program` stands only at the root, and an
+  `OptionalGuard` or a `VoidGuard` only as a `Function`'s `resultGuard`); also
+  ``Expected an expression or a `VarSet`; ...`` for a block's statement,
+  ``Expected a `VarDef`; ...`` for one of its `vars`, ``Expected a `VarRef`;
+  ...`` for an `Arg`'s, a `VarDef`'s, a `ClassVar`'s, or an `OptionalGuard`'s
+  `guard`, ``Expected a `VarRef`, an `OptionalGuard`, or a `VoidGuard`; ...``
+  for a `Function`'s `resultGuard`, and ``Expected an `Import`; ...`` for one of
+  a program's `imports`.
 * ``Expected a `Program`; got a `<type>`.`` -- a root which is not a
   `Program`, where a program to run must be one (a bare `Block`, say).
 * ``Expected a `Function` with a `name`; got one without.`` -- one of a
@@ -2442,13 +2442,13 @@ Problem: `core.problem.VoidResult@1 {}`.
 
 * ``Cannot return `void` from this function.``
 
-A function with a [result guard](./functions.md#result-guards) whose body
-produced `void` at run time (for example, by falling off the end of a block, or
-via `=> ?x`, `return ?x`, or `=> void`). Where the parse sees a bare `return` or
-a block body with no `=>` result and no `return`, it is a syntax error instead
-unless the body plainly throws -- a `throw`, an unnamed block containing one, or
-an `if`/`else` or `try` each of whose ways throws, with other non-finishing
-bodies not exempt (see [function errors](./functions.md#errors)).
+A function with a [named result guard](./functions.md#named-result-guards) whose
+body produced `void` at run time (for example, by falling off the end of a
+block, or via `=> ?x`, `return ?x`, or `=> void`). Where the parse sees a bare
+`return` or a block body with no `=>` result and no `return`, it is a syntax
+error instead unless the body plainly throws -- a `throw`, an unnamed block
+containing one, or an `if`/`else` or `try` each of whose ways throws, with other
+non-finishing bodies not exempt (see [function errors](./functions.md#errors)).
 
 #### VoidUsed
 

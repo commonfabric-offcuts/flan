@@ -15,6 +15,7 @@ import { VarRef } from '#x/VarRef';
 /** @typedef {import('#x/Literal').Literal} Literal */
 /** @typedef {import('#x/Loop').Loop} Loop */
 /** @typedef {import('#x/Message').Message} Message */
+/** @typedef {import('#x/OptionalGuard').OptionalGuard} OptionalGuard */
 /** @typedef {import('#x/Program').Program} Program */
 /** @typedef {import('#x/StaticRef').StaticRef} StaticRef */
 /** @typedef {import('#x/Super').Super} Super */
@@ -29,7 +30,7 @@ import { VarRef } from '#x/VarRef';
 
 /**
  * @typedef {Arg|Block|Call|Class|ClassVar|FlanFunction|If|Import|Intrinsics
- *   |IsVoid|Literal|Loop|Message|Program|StaticRef|Super
+ *   |IsVoid|Literal|Loop|Message|OptionalGuard|Program|StaticRef|Super
  *   |SuperConstruct|Throw|Try|VarDef|VarRef|VarSet|VoidGuard|VoidWrangler}
  *   FlanNode
  * A node of a parsed program or expression.
@@ -203,6 +204,11 @@ export class FreeVariables {
         if (node.guard !== null) {
           this.#add(node.guard);
         }
+        break;
+      }
+
+      case 'optionalGuard': {
+        this.#add(node.guard);
         break;
       }
 

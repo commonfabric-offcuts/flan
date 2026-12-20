@@ -1,0 +1,24 @@
+import { from } from core:guards
+
+let count = 0
+const Small = from(fn (n) {
+  count += 1
+  => n < 10
+}, name: @Small)
+
+fn small(?x) :: ?Small => ?x
+fn shadowed(unused Small) :: ?Small => 1
+fn make(flag) :: ?Part => flag ? (new Part()) : void
+
+class Part {
+  static const Size = Int
+  public self() :: ?Part => this
+  static public size(?x) :: ?Size => ?x
+}
+
+small()
+[count, small(5), count]
+shadowed("x")
+[make(true) instanceof Part, make(false)?, make(true).self()?]
+[Part.size(3), Part.size()?]
+try { => Part.size("x") } catch (e) { => e.problem }

@@ -166,6 +166,12 @@ export class FunctionExec {
   #resultGuard;
 
   /**
+   * @type {boolean} Whether a call of a function with a result guard may
+   * produce `void`, which the guard is not asked about.
+   */
+  #resultGuardOpt;
+
+  /**
    * @type {boolean} Whether {@link #resultGuard} names a static member of the
    * enclosing class (evaluated at the end of the static declaration phase).
    */
@@ -215,10 +221,13 @@ export class FunctionExec {
    *   or `null` (the default) when the function has none.
    * @param {boolean} [resultDeferStatic] Whether `resultGuard` names a static
    *   member of the enclosing class (default `false`).
+   * @param {boolean} [resultGuardOpt] Whether a call of a function with a
+   *   result guard may produce `void`, as one with an `OptionalGuard` may
+   *   (default `false`).
    */
   constructor(name, argLayout, frameSize, captureSpecs, expr, span,
       selfCaptureSlot = -1, resultOpt = true, argChecks = null,
-      resultGuard = null, resultDeferStatic = false) {
+      resultGuard = null, resultDeferStatic = false, resultGuardOpt = false) {
     this.#name              = name;
     this.#requiredCount     = argLayout.requiredCount;
     this.#requiredSlots     = (argLayout.requiredSlots === null)
@@ -251,6 +260,7 @@ export class FunctionExec {
       ? null
       : Object.freeze(argChecks.map((c) => Object.freeze({ ...c })));
     this.#resultGuard       = resultGuard;
+    this.#resultGuardOpt    = resultGuardOpt;
     this.#resultDeferStatic = resultDeferStatic;
     this.#resultSpan        = (resultGuard === null)
       ? null
@@ -849,12 +859,17 @@ export class FunctionExec {
    * @param {BaseFabricValue} guard The pre-evaluated result guard.
    * @param {?BaseFabricValue} result The value the body produced, or `null`
    *   for `void`.
-   * @returns {BaseFabricValue} The accepted result.
+   * @returns {?BaseFabricValue} The accepted result, or `null` for `void`,
+   *   where the function may produce it.
    */
   #checkResult(guard, result) {
     const span = this.#resultSpan;
 
     if (result === null) {
+      if (this.#resultGuardOpt) {
+        return null;
+      }
+
       throw FlanRuntimeError.withSpan(FlanRuntimeError.voidResult(), span);
     }
 

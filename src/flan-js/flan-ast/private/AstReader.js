@@ -24,6 +24,7 @@ import { Literal } from '#x/Literal';
 import { Loop } from '#x/Loop';
 import { LoopBreaks } from '#x/LoopBreaks';
 import { Message } from '#x/Message';
+import { OptionalGuard } from '#x/OptionalGuard';
 import { OwnDeclarationUses } from '#x/OwnDeclarationUses';
 import { Program } from '#x/Program';
 import { StaticRef } from '#x/StaticRef';
@@ -51,7 +52,8 @@ import { VoidWrangler } from '#x/VoidWrangler';
  *   Want
  * What may stand at a place in a tree: any node (at the root alone); an
  * expression; an expression or a `VarSet` (a block's statement); a
- * `VarDef`; a `VarRef` (an argument's guard); a `VarRef` or a `VoidGuard` (a
+ * `VarDef`; a `VarRef` (an argument's guard, or the one in an
+ * `OptionalGuard`); a `VarRef`, an `OptionalGuard`, or a `VoidGuard` (a
  * function's result guard); a `Function` with a `name` (a
  * class's method or helper); a `Function` with no name (a class's
  * constructor); a named `Function` or a `Class` (a block's `funcs`); an
@@ -103,6 +105,7 @@ export class AstReader {
     ['Literal',      AstReader.#type('literal', 'value')],
     ['Loop',         AstReader.#type('loop', 'expr')],
     ['Message',      AstReader.#type('message', 'name args keywords?')],
+    ['OptionalGuard', AstReader.#type('optionalGuard', 'guard')],
     ['Program',      AstReader.#type('program',
       'imports? body exports? doc?')],
     ['StaticRef',    AstReader.#type('staticRef', 'target name')],
@@ -685,9 +688,9 @@ export class AstReader {
       }
 
       case 'resultGuard': {
-        if ((kind !== 'varRef') && (kind !== 'voidGuard')) {
+        if (!Function.RESULT_GUARD_KINDS.includes(kind)) {
           throw FlanAstErrors.wrongKind(FlanAstErrors.pathText(path),
-            'a `VarRef` or a `VoidGuard`', typeName);
+            'a `VarRef`, an `OptionalGuard`, or a `VoidGuard`', typeName);
         }
         break;
       }
@@ -975,7 +978,7 @@ export class AstReader {
         const args        = AstReader.#args(req('args'), at('args'));
         const resultGuard = (get('resultGuard') === null)
           ? null
-          : /** @type {VarRef|VoidGuard} */ (AstReader.#node(
+          : /** @type {VarRef|OptionalGuard|VoidGuard} */ (AstReader.#node(
             req('resultGuard'), at('resultGuard'), 'resultGuard'));
         const body        = expr('expr');
 
@@ -1125,6 +1128,11 @@ export class AstReader {
 
       case 'Super': {
         return Super.of(span);
+      }
+
+      case 'OptionalGuard': {
+        return OptionalGuard.of(/** @type {VarRef} */ (AstReader.#node(
+          req('guard'), at('guard'), 'varRef')), span);
       }
 
       case 'VoidGuard': {

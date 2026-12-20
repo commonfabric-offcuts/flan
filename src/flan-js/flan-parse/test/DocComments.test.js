@@ -407,6 +407,17 @@ describe('the `* args:` and `* returns:` section of a function\'s doc comment', 
     });
   });
 
+  test.each`
+    label                           | body
+    ${'a block with no result'}     | ${'{}'}
+    ${'a block with `return` only'} | ${'{ return }'}
+    ${'the expression `void`'}      | ${'=> void'}
+    ${'an expression'}              | ${'=> 1'}
+  `('`* returns:` is kept with a `:: ?<guard>` result, whatever the body is: $label', ({ body }) => {
+    expect(funcOf('---\n* returns: R.\n---\n'
+      + `unused fn f() :: ?Int ${body}`).resultDoc).toBe('R.\n');
+  });
+
   test('`* returns:` in each kind of class member whose body plainly throws', () => {
     const stub = (/** @type {string} */ decl) =>
       `  ---\n  * returns: R.\n  ---\n  ${decl} { throw #core.problem.Oops@1 {} }\n`;

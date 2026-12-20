@@ -117,13 +117,15 @@ shape is known as written has it, and a call written
   <code><i>name</i> = <i>expression</i></code> is a `VarSet`, and
   <code><i>name</i> = ?<i>operand</i></code> one with `opt`.
 * <code>fn <i>name</i>(<i>args</i>) <i>block</i></code> (with an optional
-  <code>:: <i>name</i></code> or `:: void` before the body) is a `Function`,
-  its `name` the name if there is one, its `args` the declared arguments in
-  order (`?` marking the `opt` ones, `...` the `rest` one, and <code>::
-  <i>name</i></code> as the `Arg`'s `guard`, a `VarRef`), its `resultGuard`
-  the result guard's `VarRef` or `VoidGuard` if there is one, and its `expr`
-  the block; with <code>=> <i>expression</i></code> in place of the block (not
-  allowed with `:: void`), its `expr` is the expression. If the body uses `return` (not counting the bodies of
+  <code>:: <i>name</i></code>, <code>:: ?<i>name</i></code>, or `:: void` before
+  the body) is a `Function`, its `name` the name if there is one, its `args` the
+  declared arguments in order (`?` marking the `opt` ones, `...` the `rest` one,
+  and <code>:: <i>name</i></code> as the `Arg`'s `guard`, a `VarRef`), its
+  `resultGuard` the result guard's `VarRef`, `OptionalGuard` (whose `guard` is
+  the `VarRef`, and whose span begins at the `?`), or `VoidGuard` if there is
+  one, and its `expr` the block; with <code>=> <i>expression</i></code> in place
+  of the block (not allowed with `:: void`), its `expr` is the expression. If
+  the body uses `return` (not counting the bodies of
   functions inside it), the `expr` is instead a `Block` whose `breakerName` is
   `break return`, with no statements, and whose `result` is the block or
   expression; `return` and <code>return

@@ -331,13 +331,13 @@ value is ready. The rules, and why the error is not catchable, are on the
 
 A public method, <code>public <i>name</i>(<i>args</i>) <i>body</i></code> (or
 with a [result guard](./functions.md#result-guards),
-<code>:: <i>Guard</i></code> or `:: void`, before the body), is what the
-class's objects answer to by name: `p.plus(q)` calls `p`'s `plus`. Its
-arguments, result guard, and body are a function's (as are those of getters,
-operator methods, `final` methods, static methods, and helper functions); in
-its body, the object's instance variables and helper functions are in scope by
-name, and `this` is the object. A method's or helper function's
-[argument guards](./functions.md#argument-guards) and
+<code>:: <i>Guard</i></code>, <code>:: ?<i>Guard</i></code>, or `:: void`,
+before the body), is what the class's objects answer to by name: `p.plus(q)`
+calls `p`'s `plus`. Its arguments, result guard, and body are a function's (as
+are those of getters, operator methods, `final` methods, static methods, and
+helper functions); in its body, the object's instance variables and helper
+functions are in scope by name, and `this` is the object. A method's or helper
+function's [argument guards](./functions.md#argument-guards) and
 [result guard](./functions.md#result-guards) are evaluated once when the class
 (or its [run](./functions.md#function-statements)) settles, before static
 initialization runs, and shared across all objects of the class (no per-object

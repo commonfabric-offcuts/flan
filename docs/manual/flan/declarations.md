@@ -64,7 +64,8 @@ one expression is wanted.
   guard's name resolves in the same scope as the expression, so the declared
   name itself is not available there (`const G :: G = ...` is the same
   own-declaration error as using `G` in its initializer). Writing `:: void` on
-  a declaration is a syntax error (a declaration binds a value). `const` class
+  a declaration is a syntax error (a declaration binds a value), as is a `?`
+  after the `::` (it goes before the name, `const ?x :: G`). `const` class
   member variables (instance and static) also take a guard, checked wherever
   the member is assigned (see
   [instance variables](./classes.md#instance-variables) and
@@ -184,8 +185,8 @@ let ?<i>name</i> :: <i>Guard</i>
   at an optional assignment (`x = ?operand`). A failed check throws whatever
   `.assertAccepts()` throws (for a class, `NotAccepted`), located at the guard
   for the declaration and at the assignment for an assignment, leaving the
-  variable's previous value unchanged. As for `const`, `:: void` is a syntax
-  error.
+  variable's previous value unchanged. As for `const`, `:: void` and a `?` after
+  the `::` are syntax errors.
 * **An assignment** is the variable's name (an identifier, or
   <code>#ident("<i>name</i>")</code>), an `=`, and an expression, to the end of
   the statement. It evaluates the expression and gives the variable its value,
@@ -407,6 +408,10 @@ are reported.
   `const` or `let` declaration declares in the declaration's own guard or
   expression (see [`const` declarations](#const-declarations)): a variable, or
   an assignment. Located at the variable, or at the assignment's name.
+* ``Cannot use `?` in a declaration guard: write it before the declared name for
+  one which may be `void`.`` -- A `?` right after the `::` of a `const` or `let`
+  declaration, a class's variable included (`const x :: ?Int = 1`). Located at
+  the `?`.
 * ``Cannot use `void` as a declaration guard.`` -- `:: void` on a `const` or
   `let` declaration (`const x :: void = 1`, `let ?x :: void`). Located at
   `void`.

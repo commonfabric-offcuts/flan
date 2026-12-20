@@ -118,7 +118,7 @@ keywordArgDecl ::= ("unused"? memberName ":" "?"? name
                  | memberName ":" "?"? "-") argGuard?
 argGuard       ::= "::" name
 declGuard      ::= "::" name
-resultGuard    ::= "::" (name | "void")
+resultGuard    ::= "::" ("?"? name | "void")
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
 conjunct       ::= comparison | operand
@@ -266,9 +266,10 @@ An `argGuard` gives a declared argument its
 [class member](./classes.md#instance-variables) (`const` or `let`, instance or
 static) its guard (a `name`, never `void`, on the same line as the name and any
 `=`), and a `resultGuard` gives a function, method, or helper function its
-[result guard](./functions.md#result-guards) (a `constructor` takes none; a
-`:: void` function takes a `block` body with no result expression and no
-`return` with a value, not `=>`); `::` is one token, tried ahead of `:`.
+[result guard](./functions.md#result-guards) (a `constructor` takes none; its
+`?`, which applies to the whole of the guard after it, lets the function produce
+`void`; a `:: void` function takes a `block` body with no result expression and
+no `return` with a value, not `=>`); `::` is one token, tried ahead of `:`.
 
 A `template` is one form, its text read character by character as
 [templates](./templates.md#templates) states, not as tokens: a `templateText` is

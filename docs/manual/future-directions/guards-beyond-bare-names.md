@@ -6,9 +6,10 @@ Today [argument guards](../flan/functions.md#argument-guards),
 [`let`](../flan/declarations.md#let-declarations-and-assignments) declarations,
 and [class members](../flan/classes.md#instance-variables) (`const` and `let`,
 instance and static) take a bare guard name after `::`, and
-[result guards](../flan/functions.md#result-guards) take a bare guard name or
-`void` (`fn f(x :: Int, - :: String, from: ?start :: Int, ...xs :: Array, ...:
-opts :: Record) :: Int => x`, `fn log(x :: String) :: void { ... }`,
+[result guards](../flan/functions.md#result-guards) take a bare guard name, a
+`?` and a bare guard name, or `void` (`fn f(x :: Int, - :: String, from: ?start
+:: Int, ...xs :: Array, ...: opts :: Record) :: Int => x`, `fn find(xs :: Array,
+x) :: ?Int { ... }`, `fn log(x :: String) :: void { ... }`,
 `const n :: Int = 1`, `let ?s :: String`, `const x :: Int`, `let n :: Int =
 0`). The rest of the manual's [type
 notation](../../development/documentation-guidelines.md#form) (named "type" for
@@ -16,7 +17,7 @@ programmer familiarity and precedent with TypeScript, even as it is meant to
 grow into Flan's guards) is documentation notation, not Flan syntax:
 
 * **Guard expressions**: literal guards (`true`, `@light`), unions (`Int |
-  String`, `Int | void`), array element guards (`[...Int]`), namespace
+  String`), array element guards (`[...Int]`), namespace
   references (`base.Int`), and other compound guard expressions.
 * **Other positions**: catch names (every variable and member declaration form
   takes a guard).
@@ -30,9 +31,11 @@ guards are constructed and cached.
 Decided so far: every value guard checks its value through the guard protocol
 (`.accepts()` and `.assertAccepts()`), `:: void` on results is enforced at
 parse time with no runtime check, `::` is the delimiter everywhere a guard is
-written, and argument and result guards are evaluated once per function
-construction (or once a run settles, or at the end of the static declaration
-phase for static-member-scoped static method/helper guards).
+written, the `?` right after a result's `::` applies to the whole of the guard
+expression after it (a result declared `:: ?Int | String` is an `Int`, a
+`String`, or `void`), and argument and result guards are evaluated once per
+function construction (or once a run settles, or at the end of the static
+declaration phase for static-member-scoped static method/helper guards).
 
 Open: the syntax and evaluation rules for compound guard expressions (and how
 they distinguish `|` from bitwise OR and `[...G]` from an array spread);

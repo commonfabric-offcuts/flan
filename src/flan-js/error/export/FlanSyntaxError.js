@@ -659,8 +659,22 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A bare `return` (with no value) inside a function that declares a result
-   * guard, which cannot produce `void`.
+   * A result guard `:: ?void`: `?` is for a guard whose function may also
+   * produce `void`, and `void` is no guard.
+   *
+   * @param {object} location Where `void` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static optVoidResultGuard(location) {
+    return new FlanSyntaxError(
+      'Cannot use `void` after `?` in a result guard: write `:: void` for a '
+      + 'function which has no result.',
+      location);
+  }
+
+  /**
+   * A bare `return` (with no value) inside a function whose result guard does
+   * not let it produce `void`.
    *
    * @param {object} location Where the `return` is.
    * @returns {FlanSyntaxError} The error.
@@ -671,8 +685,9 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A function with a result guard whose block body has no `=>` result and no
-   * `return` with a value (and does not plainly throw).
+   * A function whose result guard does not let it produce `void`, and whose
+   * block body has no `=>` result and no `return` with a value (and does not
+   * plainly throw).
    *
    * @param {object} location Where the block's `{` is.
    * @returns {FlanSyntaxError} The error.
@@ -718,6 +733,34 @@ export class FlanSyntaxError extends FlanError {
     return new FlanSyntaxError(
       'Cannot use `void` as an argument guard: write `?` for an optional '
       + 'argument.',
+      location);
+  }
+
+  /**
+   * A `?` right after the `::` of an argument declaration, where only a guard
+   * name is allowed (a `?` before the argument's name marks it optional).
+   *
+   * @param {object} location Where the `?` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static optArgGuard(location) {
+    return new FlanSyntaxError(
+      'Cannot use `?` in an argument guard: write it before the argument\'s '
+      + 'name for an optional argument.',
+      location);
+  }
+
+  /**
+   * A `?` right after the `::` of a declaration, where only a guard name is
+   * allowed (a `?` before the declared name lets it be bound to `void`).
+   *
+   * @param {object} location Where the `?` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static optDeclGuard(location) {
+    return new FlanSyntaxError(
+      'Cannot use `?` in a declaration guard: write it before the declared '
+      + 'name for one which may be `void`.',
       location);
   }
 

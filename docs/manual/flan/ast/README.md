@@ -57,9 +57,9 @@ Flan syntax (in Flan itself, `::` appears on
 [`const`](../declarations.md#const-declarations) and
 [`let`](../declarations.md#let-declarations-and-assignments) declarations with
 a single guard name, and on [function results](../functions.md#result-guards)
-with a single guard name or `void`; the documentation keeps `type Name = ...`
-and the word "type" here for programmer familiarity and precedent with
-TypeScript). A type's name is its tag's name
+with a single guard name, which may have a `?` before it, or `void`; the
+documentation keeps `type Name = ...` and the word "type" here for programmer
+familiarity and precedent with TypeScript). A type's name is its tag's name
 followed by `Ast`, and a node of it is called by its tag's name: a node of
 the type `IfAst` is an `If`. Each type's payload has exactly the fields its
 shape lists, and `span` if the node has one, which the shapes leave out:
@@ -75,7 +75,7 @@ type ExpressionAst =
 
 type ClassCodeExpressionAst = StaticRefAst | SuperAst | SuperConstructAst
 
-type ResultGuardAst = VarRefAst | VoidGuardAst
+type ResultGuardAst = VarRefAst | OptionalGuardAst | VoidGuardAst
 ```
 
 An **expression**, an `ExpressionAst`, is a node which evaluates to a value
@@ -85,10 +85,10 @@ statement. A `ClassCodeExpressionAst` stands only in a class's code, where
 the rules of [classes](../classes.md) let it (see [`Class`](./ClassAst.md)): a
 `Super` only as the `target` of a `Call`, and a `SuperConstruct` only as a
 statement of an `instanceConstructor`. A `ResultGuardAst` stands as a
-[`Function`](./FunctionAst.md)'s `resultGuard` (and a
-[`VoidGuard`](./VoidGuardAst.md) nowhere else). Each of the other types stands
-only where a shape names it, and a `Program`, which none names, only at the
-root of a tree.
+[`Function`](./FunctionAst.md)'s `resultGuard` (and an
+[`OptionalGuard`](./OptionalGuardAst.md) or a [`VoidGuard`](./VoidGuardAst.md)
+nowhere else). Each of the other types stands only where a shape names it, and a
+`Program`, which none names, only at the root of a tree.
 
 The types, each on a page of its own:
 
@@ -105,6 +105,7 @@ The types, each on a page of its own:
 * [`LiteralAst`](./LiteralAst.md)
 * [`LoopAst`](./LoopAst.md)
 * [`MessageAst`](./MessageAst.md)
+* [`OptionalGuardAst`](./OptionalGuardAst.md)
 * [`ProgramAst`](./ProgramAst.md)
 * [`StaticRefAst`](./StaticRefAst.md)
 * [`SuperAst`](./SuperAst.md)

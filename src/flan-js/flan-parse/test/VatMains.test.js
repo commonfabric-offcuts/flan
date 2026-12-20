@@ -1,6 +1,6 @@
 import { FlanAstError } from '@this/error';
 import {
-  Block, Call, Function as FunctionNode, Program, VarRef
+  Block, Call, Function as FunctionNode, OptionalGuard, Program, VarRef
 } from '@this/flan-ast';
 import { FlanParser, VatMains } from '@this/flan-parse';
 
@@ -118,11 +118,14 @@ describe('VatMains.programOf()', () => {
       expect(writing.args[0].name).toBe('vatResultFile2');
     });
 
-    test('does not treat a top-level `Function` with a `resultGuard` as top-level', () => {
+    test.each([
+      ['a `VarRef`', VarRef.of('Int')],
+      ['an `OptionalGuard`', OptionalGuard.of(VarRef.of('Int'))]
+    ])('does not treat a top-level `Function` with a `resultGuard` as top-level: %s', (label_unused, guard) => {
       const parsed  = FlanParser.parseTopLevelProgram('1');
       const func    = /** @type {FunctionNode} */ (parsed.body);
       const guarded = Program.of([], FunctionNode.of(null, func.args, func.expr,
-        null, null, true, false, VarRef.of('Int')));
+        null, null, true, false, guard));
       const out     = VatMains.programOf(guarded);
 
       // Not wrapped as a top-level `VatFace` program: no `Object` import added.

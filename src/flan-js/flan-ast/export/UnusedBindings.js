@@ -352,6 +352,11 @@ export class UnusedBindings {
         break;
       }
 
+      case 'optionalGuard': {
+        walk(node.guard, 'guard');
+        break;
+      }
+
       case 'import':
       case 'intrinsics':
       case 'literal':

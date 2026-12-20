@@ -39,8 +39,9 @@ without one which a `keyword` argument requires.
   then the `opt` ones, then at most one `rest`, then the keyword ones in any
   order, then at most one `keywordRest`; no two with the same `name` (but
   any number with none, placeholders), and no two with the same `key`.
-* `resultGuard`: the [result guard](../functions.md#result-guards), either a
-  `VarRef` or a [`VoidGuard`](./VoidGuardAst.md):
+* `resultGuard`: the [result guard](../functions.md#result-guards), a `VarRef`,
+  an [`OptionalGuard`](./OptionalGuardAst.md), or a
+  [`VoidGuard`](./VoidGuardAst.md):
   * A `VarRef` names a guard, resolved in the scope around the function (not
     among its own `args` or a function expression's own name). Every normal
     result a call produces is checked once against
@@ -49,6 +50,9 @@ without one which a `keyword` argument requires.
     function.`` ([`VoidResult`](../errors.md#voidresult)); both a `void`
     result and a failed check are located at `resultGuard` inside this
     function (or at `expr` if `resultGuard` has no span).
+  * An `OptionalGuard` states <code>:: ?<i>name</i></code>: its `guard`, a
+    `VarRef`, is resolved, and checks every result which is a value, as a
+    `VarRef` `resultGuard` does, and a call may produce `void`.
   * A `VoidGuard` states `:: void`: calls always produce `void`. Its rules are
     enforced when parsing text or reading AST data (`expr` must be a `Block`
     with no `result` -- directly, or inside its `break return` wrapper block
@@ -67,6 +71,8 @@ without one which a `keyword` argument requires.
   block saying what it produces). Without it, a call whose `expr` produces
   `void` is a runtime error, ``Cannot use an expression which produces `void`
   as the result of this function.``, located at `expr`.
+  Where `resultGuard` is a `VarRef` or an `OptionalGuard`, that alone says
+  whether a call may produce `void`.
 * `unused`: `true` for a function statement, or a class's helper
   function, marked [unused](../declarations.md#unused-bindings), whose name
   nothing reads; only a `Function` with a `name` may have it.

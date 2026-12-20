@@ -5,7 +5,7 @@ import {
 } from '@this/error';
 import {
   Block, Class, FlanAst, FreeVariables, Function as FunctionNode, Import,
-  Literal, Program, VarRef, VoidGuard
+  Literal, OptionalGuard, Program, VarRef, VoidGuard
 } from '@this/flan-ast';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -736,5 +736,216 @@ describe('`:: void` result guards', () => {
       topFunc.expr, null, null, true, false, VoidGuard.of()));
 
     expect(() => vat.prepareTopLevelProgram(topGuarded)).toThrow(FlanArgError);
+  });
+});
+
+describe('`:: ?<guard>` result guards', () => {
+  const NOT_INT =
+    'The value must be accepted by `Int`; got a value of class `String`.';
+
+  /**
+   * Runs a program and returns its result's compact FVAL1 text.
+   *
+   * @param {string} text The program text.
+   * @returns {string} The text.
+   */
+  const textOf = (text) =>
+    Fval1Stringifier.stringify(runProgram(text), Fval1Stringifier.COMPACT);
+
+  test.each([
+    ['falling off the end of a body with no result', 'fn f() :: ?Int {}'],
+    ['falling off the end of a body with a `return`', 'fn f(?x) :: ?Int { if (x?) { return 1 } }'],
+    ['a bare `return`', 'fn f() :: ?Int { return }'],
+    ['a bare `return` in a loop', 'fn f() :: ?Int { while (true) { return } }'],
+    ['`return ?<operand>`', 'fn f(?x) :: ?Int { return ?x }'],
+    ['`=> ?<operand>`', 'fn f(?x) :: ?Int => ?x'],
+    ['`=> ?<operand>` in a block', 'fn f(?x) :: ?Int { => ?x }'],
+    ['`=> void`', 'fn f() :: ?Int => void'],
+    ['`=>` and an operand which produces `void`', 'fn f(?x) :: ?Int => x']
+  ])('allows `void` from %s', (label_unused, func) => {
+    expect(textOf(`${func}\n=> [f()?]`)).toBe('[false]');
+  });
+
+  test('checks a value in every form of function', () => {
+    expect(textOf(`
+      fn stmt(?x) :: ?Int => ?x
+      const anon = fn (?x) :: ?Int { return ?x }
+      const named = fn rec(?x) :: ?Int { => ?x }
+      class Box {
+        const ?value
+        constructor(?value) {}
+        fn helper() :: ?Int => ?value
+        static fn sHelper(?x) :: ?Int => ?x
+        public "get size"() :: ?Int => helper()
+        public get() :: ?Int => ?value
+        public "op +"(?x) :: ?Int => ?x
+        static public of(?x) :: ?Int => sHelper(?x)
+      }
+      fn problemOf(f) :: Symbol {
+        try {
+          f()
+          return @none
+        } catch (e) {
+          return e.problem.payload[@className]
+        }
+      }
+      const good = new Box(1)
+      const none = new Box()
+      const bad  = new Box("x")
+      => [
+        [stmt(1), anon(1), named(1), good.size, good.get(), good + 1,
+          Box.of(1)],
+        [stmt()?, anon()?, named()?, none.size?, none.get()?, Box.of()?],
+        [
+          problemOf(fn () => stmt("x")),
+          problemOf(fn () => anon("x")),
+          problemOf(fn () => named("x")),
+          problemOf(fn () => bad.size),
+          problemOf(fn () => bad.get()),
+          problemOf(fn () => bad + "x"),
+          problemOf(fn () => Box.of("x"))
+        ]
+      ]
+    `)).toBe('[[1,1,1,1,1,1,1],[false,false,false,false,false,false],'
+      + '[@String,@String,@String,@String,@String,@String,@String]]');
+  });
+
+  test('locates a value which the guard does not accept at the guard', () => {
+    const src = 'fn f() :: ?Int => "bad"\n=> f()';
+    const err = errorOf(src);
+
+    expect(err.catalogMessage).toBe(NOT_INT);
+    expect(err.span).toEqual(
+      { path: 'p', start: src.indexOf('Int'), length: 3 });
+  });
+
+  test('evaluates the guard once, as the function is constructed', () => {
+    expect(textOf(`
+      import { from } from core:guards
+      let count = 0
+      const Small = from(fn (n) {
+        count += 1
+        => n < 10
+      }, name: @Small)
+      fn f(?x) :: ?Small => ?x
+      f()
+      const before = count
+      => [before, f(5), count]
+    `)).toBe('[0,5,1]');
+
+    // An unbound or `void` guard fails though the function is never called.
+    expect(errorOf('const ?T = void\nunused fn f() :: ?T => 1\n=> 2')
+      .catalogMessage).toBe('Cannot use an expression which produces `void` '
+      + 'as the receiver of a method call.');
+    expect(() => runProgram('unused fn f() :: ?Nope => 1\n=> 2'))
+      .toThrow(/Unbound variable: `Nope`/);
+  });
+
+  test('resolves the guard\'s name by the rules for any guard', () => {
+    // In the scope around the function, not among its arguments.
+    expect(textOf('const G = Int\nfn f(unused G) :: ?G => 1\n=> f("x")'))
+      .toBe('1');
+
+    // In a run, at a class's static variable, and at a class itself.
+    expect(textOf(`
+      fn make(flag) :: ?C => flag ? (new C()) : void
+      class C {
+        static const G = Int
+        public self() :: ?C => this
+        static public pick(?x) :: ?G => ?x
+      }
+      => [make(true) instanceof C, make(false)?, make(true).self()?,
+        C.pick(3), C.pick()?]
+    `)).toBe('[true,false,true,3,false]');
+    expect(errorOf(`
+      class C {
+        static const G = Int
+        static public pick(x) :: ?G => x
+      }
+      => C.pick("x")
+    `).catalogMessage).toBe(NOT_INT);
+
+    // Not a `let` variable, nor an object's own member.
+    expect(() => runProgram('let G = Int\nfn f() :: ?G => 1\n=> f()'))
+      .toThrow('Cannot use `G` as a guard: it is a `let` variable.');
+    expect(() => FlanParser.parseProgram(`
+      class C {
+        const G = Int
+        public m() :: ?G => 1
+      }
+      => C
+    `)).toThrow(/Cannot use instance variable `G` in a method's guard/);
+    expect(() => FlanParser.parseProgram('const G = fn () :: ?G => 1\n=> G'))
+      .toThrow(/Cannot use `G` in its own declaration/);
+  });
+
+  test('counts as a use of the guard\'s name', () => {
+    const fnExpr = FlanParser.parseExpression('fn (G) :: ?G => G');
+
+    expect(FreeVariables.of(fnExpr)).toEqual(['G']);
+    expect(() => FlanParser.parseExpression(
+      '{ const G = Int; => fn () :: ?G => 1 }'
+    )).not.toThrow();
+  });
+
+  test.each([
+    ['`:: ?void`', 'fn f() :: ?void {}', 'Cannot use `void` after `?` in a result guard: write `:: void` for a function which has no result.'],
+    ['two marks', 'fn f() :: ? ?Int {}', 'Unexpected token `?`; expected an identifier.'],
+    ['no guard', 'fn f() :: ? {}', 'Unexpected token `{`; expected an identifier.'],
+    ['a compound guard', 'fn f() :: ?Int | String {}', 'Unexpected token `|`; expected `{` or `=>`.'],
+    ['a line break after `?`', 'fn f() :: ?\nInt => 1', 'Expected an identifier.'],
+    ['a constructor', 'class C { constructor() :: ?Int {} }', 'Cannot put a result guard on a constructor.'],
+    ['an argument', 'fn f(x :: ?Int) {}', 'Cannot use `?` in an argument guard: write it before the argument\'s name for an optional argument.'],
+    ['a keyword argument', 'fn f(k: v :: ?Int) {}', 'Cannot use `?` in an argument guard: write it before the argument\'s name for an optional argument.'],
+    ['a `const`', 'const x :: ?Int = 1', 'Cannot use `?` in a declaration guard: write it before the declared name for one which may be `void`.'],
+    ['a `let`', 'let x :: ?Int', 'Cannot use `?` in a declaration guard: write it before the declared name for one which may be `void`.'],
+    ['an instance variable', 'class C { const x :: ?Int = 1 }', 'Cannot use `?` in a declaration guard: write it before the declared name for one which may be `void`.'],
+    ['a static variable', 'class C { static let x :: ?Int = 1 }', 'Cannot use `?` in a declaration guard: write it before the declared name for one which may be `void`.']
+  ])('rejects invalid syntax: %s', (label_unused, text, message) => {
+    expect(() => FlanParser.parseProgram(text)).toThrow(message);
+  });
+
+  test('is an `OptionalGuard` in the AST, which reads back from data', () => {
+    const ast = FlanParser.parseProgram(
+      '---\nMaybe.\n---\nunused fn f() :: ?Int => 1\n=> 1', 'p',
+      { docs: true });
+    const round = FlanAst.programFromValue(Fval1Parser.parseOne(
+      Fval1Stringifier.stringify(ast, Fval1Stringifier.COMPACT)));
+
+    expect(round.equals(ast)).toBe(true);
+
+    const fn    = /** @type {FunctionNode} */ (
+      /** @type {Block} */ (round.body).funcs[0]);
+    const guard = /** @type {OptionalGuard} */ (fn.resultGuard);
+
+    expect(guard).toBeInstanceOf(OptionalGuard);
+    expect(guard.kind).toBe('optionalGuard');
+    expect(guard.span).toMatchObject({ length: 4 });
+    expect(guard.guard.name).toBe('Int');
+    expect(guard.guard.span).toMatchObject({ length: 3 });
+    expect(fn.resultGuardRef).toBe(guard.guard);
+    expect(fn.unused).toBe(true);
+    expect(FlanAst.withoutSpans(ast).equals(FlanAst.withoutSpans(round)))
+      .toBe(true);
+    expect(/** @type {*} */ (FlanAst.withoutSpans(guard)).guard.span)
+      .toBeNull();
+  });
+
+  test('is made only of a `VarRef`', () => {
+    expect(() => OptionalGuard.of(/** @type {*} */ (VoidGuard.of())))
+      .toThrow(FlanArgError);
+    expect(() => OptionalGuard.of(
+      /** @type {*} */ ({ kind: 'varRef', name: 'Int' })))
+      .toThrow(FlanArgError);
+  });
+
+  test('is rejected on a top-level program\'s `Function`', () => {
+    const vat     = new Vat(ImportSources.CORE);
+    const topFunc = /** @type {FunctionNode} */ (
+      FlanParser.parseTopLevelProgram('1', 'p').body);
+
+    expect(() => vat.prepareTopLevelProgram(Program.of([],
+      FunctionNode.of(null, topFunc.args, topFunc.expr, null, null, true,
+        false, OptionalGuard.of(VarRef.of('Int')))))).toThrow(FlanArgError);
   });
 });

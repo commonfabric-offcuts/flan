@@ -1,0 +1,337 @@
+#
+# `:: ?<guard>` result guards: a function which gives a value that the guard
+# accepts, or produces `void`. A value is checked as with `:: <guard>`, and
+# `void` is allowed, however it comes about.
+#
+# Style departure: a function expression is bound with `const` where an
+# expression form is what a case shows, and an optional result is given in
+# several ways, and a body has no result, where that is what a case shows.
+#
+
+#
+# Every place which takes one: function statements and expressions, methods,
+# getters, operator methods, final methods, static methods, and helper
+# functions. Each gives a value, produces `void`, and gives a value which the
+# guard does not accept.
+#
+
+$ fvi --no-read --write-format=compact --load-from=forms.flan
+[1,3,1,4,5,1,1,6]
+[false,false,false,false,false,false,false,false,false]
+[{className:@String,guardName:@Int},{className:@String,guardName:@Int},{className:@String,guardName:@Int},{className:@String,guardName:@Int},{className:@String,guardName:@Int},{className:@String,guardName:@Box},{className:@String,guardName:@Int}]
+--
+
+#
+# Each way to produce `void`.
+#
+
+$ fvi --no-read --write-format=compact --load-from=void-ways.flan
+[false,false,false,false,false,false,false,false,false]
+--
+
+$ fvi --no-read 'fn f() :: ?Int { => void }; f()'
+--
+stderr:
+program:1:21-24: Cannot use an expression which produces `void` as the result of this block.
+--
+exit 1
+
+#
+# A value which the guard does not accept: located at the guard, whose `?` is
+# not part of it.
+#
+
+$ fvi --no-read 'fn f(x) :: ?Int => x; f("bad")'
+--
+stderr:
+program:1:13-15: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ fvi --no-read 'fn f(x) :: ?Int { return ?x }; f("bad")'
+--
+stderr:
+program:1:13-15: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ fvi --no-read 'fn f(x) :: ? Int { => x }; f("bad")'
+--
+stderr:
+program:1:14-16: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+#
+# The guard's name is resolved as that of any result guard is, and the guard is
+# evaluated once, when the function is constructed.
+#
+
+$ fvi --no-read --write-format=compact --load-from=guard-names.flan
+[0,5,1]
+1
+[true,false,true]
+[3,false]
+#core.problem.NotAccepted@1{className:@String,guardName:@Int}
+--
+
+$ fvi --no-read 'const ?G = void; unused fn f() :: ?G => 1; 2'
+--
+stderr:
+program:1:36: Cannot use an expression which produces `void` as the receiver of a method call.
+--
+exit 1
+
+$ fvi --no-read 'const NotAGuard = 42; fn f(?x) :: ?NotAGuard => ?x; f()?; f(1)'
+false
+--
+stderr:
+program:1:36-44: Cannot call `.assertAccepts()` on a value of class `Int`.
+--
+exit 1
+
+$ fvi --no-read 'let G = Int; fn f() :: ?G => 1; f()'
+--
+stderr:
+program:1:25: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 2
+
+$ fvi --no-read 'class C { static let G = Int; static public m() :: ?G => 1 }; C.m()'
+--
+stderr:
+program:1:53: Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 2
+
+$ fvi --no-read 'class C { const G = Int; public m() :: ?G => 1 }; new C().m()'
+--
+stderr:
+program:1:41: Cannot use instance variable `G` in a method's guard.
+--
+exit 2
+
+$ fvi --no-read 'const G = fn () :: ?G => 1; G()'
+--
+stderr:
+program:1:21: Cannot use `G` in its own declaration.
+--
+exit 2
+
+$ fvi --no-read 'unused fn f() :: ?Nope {}; 1'
+--
+stderr:
+program:1:19-22: Unbound variable: `Nope`.
+--
+exit 2
+
+#
+# Syntax errors: `:: ?void`, more than one `?`, no guard, a compound guard, a
+# line break after the `?`, and a constructor.
+#
+
+$ fvi --no-read 'fn f() :: ?void {}'
+--
+stderr:
+program:1:12: Cannot use `void` after `?` in a result guard: write `:: void` for a function which has no result.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: ??Int {}'
+--
+stderr:
+program:1:11: Unexpected token `??`; expected an identifier.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: ? ?Int {}'
+--
+stderr:
+program:1:13: Unexpected token `?`; expected an identifier.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: ? {}'
+--
+stderr:
+program:1:13: Unexpected token `{`; expected an identifier.
+--
+exit 2
+
+$ fvi --no-read 'fn f() :: ?Int | String {}'
+--
+stderr:
+program:1:16: Unexpected token `|`; expected `{` or `=>`.
+--
+exit 2
+
+$ flan line-break.flan
+--
+stderr:
+line-break.flan:1:12: Expected an identifier.
+--
+exit 1
+
+$ fvi --no-read 'class C { constructor() :: ?Int {} }'
+--
+stderr:
+program:1:25: Cannot put a result guard on a constructor.
+--
+exit 2
+
+#
+# Syntax errors: `?` right after the `::` of an argument or a declaration.
+#
+
+$ fvi --no-read 'fn f(x :: ?Int) {}'
+--
+stderr:
+program:1:11: Cannot use `?` in an argument guard: write it before the argument's name for an optional argument.
+--
+exit 2
+
+$ fvi --no-read 'fn f(k: v :: ?Int) {}'
+--
+stderr:
+program:1:14: Cannot use `?` in an argument guard: write it before the argument's name for an optional argument.
+--
+exit 2
+
+$ fvi --no-read 'fn f(- :: ?Int) {}'
+--
+stderr:
+program:1:11: Cannot use `?` in an argument guard: write it before the argument's name for an optional argument.
+--
+exit 2
+
+$ fvi --no-read 'const x :: ?Int = 1'
+--
+stderr:
+program:1:12: Cannot use `?` in a declaration guard: write it before the declared name for one which may be `void`.
+--
+exit 2
+
+$ fvi --no-read 'let x :: ?Int'
+--
+stderr:
+program:1:10: Cannot use `?` in a declaration guard: write it before the declared name for one which may be `void`.
+--
+exit 2
+
+$ fvi --no-read 'class C { const x :: ?Int = 1 }'
+--
+stderr:
+program:1:22: Cannot use `?` in a declaration guard: write it before the declared name for one which may be `void`.
+--
+exit 2
+
+$ fvi --no-read 'class C { static let x :: ?Int }'
+--
+stderr:
+program:1:27: Cannot use `?` in a declaration guard: write it before the declared name for one which may be `void`.
+--
+exit 2
+
+#
+# AST representation: `Function` keeps `resultGuard` as an
+# `#core.flan.ast.OptionalGuard@1`, and `fval1:` ASTs are executed, and checked,
+# alike.
+#
+
+$ flan --debug-ast --eval '(fn () :: ?Int => 1)'
+#core.flan.ast.Program@1 {
+  body: #core.flan.ast.Function@1 {
+    args: [],
+    expr: #core.flan.ast.Literal@1 {
+      span: {
+        length: 1,
+        start: 18
+      },
+      value: 1
+    },
+    resultGuard: #core.flan.ast.OptionalGuard@1 {
+      guard: #core.flan.ast.VarRef@1 {
+        name: @Int,
+        span: {
+          length: 3,
+          start: 11
+        }
+      },
+      span: {
+        length: 4,
+        start: 10
+      }
+    },
+    span: {
+      length: 18,
+      start: 1
+    }
+  },
+  imports: [
+    #core.flan.ast.Import@1 {
+      bindings: [
+        {
+          key: @Int,
+          name: @Int
+        }
+      ],
+      source: "core:base"
+    }
+  ],
+  span: {
+    length: 18,
+    path: "program",
+    start: 1
+  }
+}
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { name: @Int } }, expr: #core.flan.ast.Literal@1 { value: 7 } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }'
+7
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { name: @Int } }, expr: #core.flan.ast.Literal@1 { value: "no" } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } }'
+--
+stderr:
+The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.IsVoid@1 { expr: #core.flan.ast.Call@1 { target: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { name: @Int } }, expr: #core.flan.ast.Block@1 { statements: [] } }, message: #core.flan.ast.Message@1 { name: @"op ()", args: [] } } } }'
+true
+--
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.OptionalGuard@1 {}, expr: #core.flan.ast.Literal@1 { value: 1 } } }'
+--
+stderr:
+program: At `body.resultGuard`: Missing field `guard` of an `OptionalGuard`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VoidGuard@1 {} }, expr: #core.flan.ast.Literal@1 { value: 1 } } }'
+--
+stderr:
+program: At `body.resultGuard.guard`: Expected a `VarRef`; got a `VoidGuard`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [#core.flan.ast.Arg@1 { kind: @required, name: @x, guard: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { name: @Int } } }], expr: #core.flan.ast.VarRef@1 { name: @x } } }'
+--
+stderr:
+program: At `body.args[0].guard`: Expected a `VarRef`; got an `OptionalGuard`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { name: @Int } } }'
+--
+stderr:
+program: At `body`: Expected an expression; got an `OptionalGuard`.
+--
+exit 1
+
+$ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Block@1 { vars: [#core.flan.ast.VarDef@1 { name: @G, expr: #core.flan.ast.Literal@1 { value: 1 }, mutable: true }], statements: [], result: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.OptionalGuard@1 { guard: #core.flan.ast.VarRef@1 { name: @G } }, expr: #core.flan.ast.Literal@1 { value: 1 } } } }'
+--
+stderr:
+Cannot use `G` as a guard: it is a `let` variable.
+--
+exit 1

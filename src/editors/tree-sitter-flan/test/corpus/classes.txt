@@ -240,6 +240,54 @@ class Sink {
             (return_expression)))))))
 
 ==================
+Class members with optional result guards
+==================
+
+class Finder {
+  public "get first"() :: ?Int {}
+  static public find(x) :: ?Finder { return }
+  fn helper() :: ?Int {}
+}
+
+---
+
+(source_file
+  (class_declaration
+    name: (identifier)
+    body: (class_body
+      (method_declaration
+        name: (member_name
+          (quoted_name
+            (string_content)))
+        args: (arg_decls)
+        result_guard: (result_guard_annotation
+          guard: (optional_guard
+            (optional_marker)
+            guard: (identifier)))
+        body: (block))
+      (method_declaration
+        name: (member_name
+          (member_identifier))
+        args: (arg_decls
+          (positional_arg_decl
+            name: (identifier)))
+        result_guard: (result_guard_annotation
+          guard: (optional_guard
+            (optional_marker)
+            guard: (identifier)))
+        body: (block
+          (expression_statement
+            (return_expression))))
+      (helper_function_declaration
+        name: (identifier)
+        args: (arg_decls)
+        result_guard: (result_guard_annotation
+          guard: (optional_guard
+            (optional_marker)
+            guard: (identifier)))
+        body: (block)))))
+
+==================
 Class const member guards
 ==================
 

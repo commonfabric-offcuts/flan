@@ -16,6 +16,11 @@ const g = fn (x) :: myPred => x
 //               ^ punctuation.delimiter
 //                  ^ type
 
+fn find(xs :: Array, x) :: ?Int => ?xs.locate(x)
+//                      ^ punctuation.delimiter
+//                         ^ operator
+//                          ^ type
+
 const noop = fn () :: void {}
 //                 ^ punctuation.delimiter
 //                    ^ type.builtin
@@ -30,6 +35,10 @@ class Box {
   public clear() :: void {}
   //             ^ punctuation.delimiter
   //                ^ type.builtin
+  public "get first"() :: ?#ident("my int") {}
+  //                   ^ punctuation.delimiter
+  //                      ^ operator
+  //                               ^ type
   fn helper() :: ALL_CAPS => 1
   //          ^ punctuation.delimiter
   //             ^ type
