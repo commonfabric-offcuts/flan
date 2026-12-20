@@ -71,17 +71,17 @@ the brackets or braces it already has.
   per line, and its closing delimiter on a line of its own.
 
 ```console
-$ flan --eval 'const width = 120
-const isWide = ((width > 100)
-  && (width <= 10000))
-=> isWide'
+$ flan
+> const width = 120
+> const isWide = ((width > 100)
+|   && (width <= 10000))
+> isWide
 true
-
-$ flan --eval 'const totals = [
-  [1, 2, 3].length,
-  { a: 1, b: 2 }.keys().length
-]
-=> totals[0] + totals[1]'
+> const totals = [
+|   [1, 2, 3].length,
+|   { a: 1, b: 2 }.keys().length
+| ]
+> totals[0] + totals[1]
 5
 ```
 
@@ -123,14 +123,15 @@ $ flan --eval 'const totals = [
   assignment gives one later, such as a search's result.
 
 ```console
-$ flan --eval 'let ?found
-const xs = [3, 8, 5]
-let i = 0
-while (i < xs.length) {
-  if (xs[i] > 4) { found = xs[i]; break }
-  i += 1
-}
-=> found ?? @none'
+$ flan
+> let ?found
+> const xs = [3, 8, 5]
+> let i = 0
+> while (i < xs.length) {
+|   if (xs[i] > 4) { found = xs[i]; break }
+|   i += 1
+| }
+> found ?? @none
 8
 ```
 
@@ -158,20 +159,18 @@ while (i < xs.length) {
   for an optional one.
 
 ```console
-$ flan --eval 'fn half(n :: Int) :: Int => n / 2
-fn sizeOf(w :: Int, :unit :: Symbol) :: Array => [w, unit]
-const unit = @cm
-=> [half(10), sizeOf(2, :unit), { :unit }]'
-[
-  5,
-  [
-    2,
-    @cm
-  ],
-  {
-    unit: @cm
-  }
-]
+$ flan
+> fn half(n :: Int) :: Int => n / 2
+> half(10)
+5
+> fn sizeOf(w :: Int, :unit :: Symbol) :: String => `${w} ${unit}`
+> const unit = @cm
+> sizeOf(2, :unit)
+"2 @cm"
+> { :unit }
+{
+  unit: @cm
+}
 ```
 
 ## Guards and their docs
@@ -266,26 +265,25 @@ program:32:4-32: The value must be accepted by `Side`; got a value of class `Sym
   there is no other way.
 
 ```console
-$ flan --eval 'class Point {
-  const x
-  const y
-
-  constructor(x :: Int, y :: Int) {}
-
-  public getX() :: Int => x
-  public getY() :: Int => y
-  public plus(other :: Point) :: Point => new Point(
-    x + other.getX(),
-    y + other.getY()
-  )
-}
-
-const sum = new Point(1, 2).plus(new Point(3, 4))
-=> [sum.getX(), sum.getY()]'
-[
-  4,
-  6
-]
+$ flan
+> class Point {
+|   const x
+|   const y
+|
+|   constructor(x :: Int, y :: Int) {}
+|
+|   public getX() :: Int => x
+|   public getY() :: Int => y
+|   public plus(other :: Point) :: Point => new Point(
+|     x + other.getX(),
+|     y + other.getY()
+|   )
+| }
+> const sum = new Point(1, 2).plus(new Point(3, 4))
+> sum.getX()
+4
+> sum.getY()
+6
 ```
 
 ## Results and early exits
@@ -334,68 +332,65 @@ const sum = new Point(1, 2).plus(new Point(3, 4))
   word:** a line break right after the word means no value, as in JS.
 
 ```console
-$ flan --eval 'fn clamp(n :: Int) :: Int {
-  if (n < 50) {
-    return 50
-  } else if (n > 100) {
-    return 100
-  }
+$ flan
+> fn clamp(n :: Int) :: Int {
+|   if (n < 50) {
+|     return 50
+|   } else if (n > 100) {
+|     return 100
+|   }
+|
+|   return n
+| }
+> clamp(7)
+50
+> clamp(70)
+70
+> clamp(700)
+100
 
-  return n
-}
-=> [clamp(7), clamp(70), clamp(700)]'
-[
-  50,
-  70,
-  100
-]
+$ flan
+> fn sizeOf(xs :: Array) :: Symbol {
+|   if (xs.length == 0) {
+|     return @empty
+|   }
+|
+|   const n = xs.length
+|
+|   return (n > 2) ? @many : @few
+| }
+> sizeOf([])
+@empty
+> sizeOf([1])
+@few
+> sizeOf([1, 2, 3])
+@many
 
-$ flan --eval 'fn sizeOf(xs :: Array) :: Symbol {
-  if (xs.length == 0) {
-    return @empty
-  }
+$ flan
+> fn parsed(text :: String) {
+|   try {
+|     return dataFormats.fval1.parse(text)
+|   } catch (e) {
+|     if (e.problem.tag != @core.problem.NotWellFormed@1) {
+|       throw e
+|     }
+|
+|     return @malformed
+|   }
+| }
+> parsed("12")
+12
+> parsed("[1,")
+@malformed
 
-  const n = xs.length
-
-  return (n > 2) ? @many : @few
-}
-=> [sizeOf([]), sizeOf([1]), sizeOf([1, 2, 3])]'
-[
-  @empty,
-  @few,
-  @many
-]
-
-$ flan --eval 'fn parsed(text :: String) {
-  try {
-    return dataFormats.fval1.parse(text)
-  } catch (e) {
-    if (e.problem.tag != @core.problem.NotWellFormed@1) {
-      throw e
-    }
-
-    return @malformed
-  }
-}
-=> [parsed("[1, 2]"), parsed("[1,")]'
-[
-  [
-    1,
-    2
-  ],
-  @malformed
-]
-
-$ flan --eval 'fn twice(x :: Int) :: Array {
-  const y = { const t = x * 2; => t + 1 }
-
-  return [x, y]
-}
-=> twice(5)'
-[
-  5,
-  11
-]
+$ flan
+> fn total(x :: Int) :: Int {
+|   const y = { const t = x * 2; => t + 1 }
+|
+|   return x + y
+| }
+> total(5)
+16
 ```
 
 ## Operators and comparisons
@@ -461,18 +456,15 @@ These rules are provisional, as errors as values are new.
   a list with `,`.``).
 
 ```console
-$ flan --eval 'const r = { a: 1, b: 2 }
-=> [
-  r[@a] + r[@b],
-  r
-]'
-[
-  3,
-  {
-    a: 1,
-    b: 2
-  }
-]
+$ flan
+> const r = { a: 1, b: 2 }
+> r[@a] + r[@b]
+3
+> r
+{
+  a: 1,
+  b: 2
+}
 ```
 
 ## Strings and templates
@@ -482,8 +474,9 @@ $ flan --eval 'const r = { a: 1, b: 2 }
   rather than a chain of concatenations.
 
 ```console
-$ flan --eval 'const name = "Flan"
-=> `hello, ${name}`'
+$ flan
+> const name = "Flan"
+> `hello, ${name}`
 "hello, Flan"
 ```
 

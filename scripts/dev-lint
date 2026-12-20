@@ -24,13 +24,14 @@
 # code exactly where it quotes it), `check-changelog.js` (`CHANGELOG.md` has
 # no section for unreleased changes), `check-links.js` (every relative link
 # and anchor resolves), `check-examples.js` (every command example not marked
-# to skip shows what the command does, and `fvi` takes every example file
-# under `docs/`, a `.fval` value or a `.flan` program; run against the built
-# JS CLI, `out/flan-js/bin/fvi.js`, so build first, with `scripts/dev-build
-# --js`), and `problem-reference.js --check` (the manual's runtime error
-# catalog is what the code generates; `--fix` regenerates it). Also, that each
-# conformance case's files are in their places, as `scripts/dev-tidy-conformance
-# --check` does (`--fix` puts them there). See "Linting" in
+# to skip shows what the command does, an interactive session included, which
+# takes Python to run, and `fvi` takes every example file under `docs/`, a
+# `.fval` value or a `.flan` program; run against the built JS CLI,
+# `out/flan-js/bin/fvi.js`, so build first, with `scripts/dev-build --js`),
+# and `problem-reference.js --check` (the manual's runtime error catalog is
+# what the code generates; `--fix` regenerates it). Also, that each conformance
+# case's files are in their places, as `scripts/dev-tidy-conformance --check`
+# does (`--fix` puts them there). See "Linting" in
 # `docs/development/building.md`.
 #
 # Rust: `cargo fmt --check` and `cargo clippy` (warnings are errors) over the
@@ -45,9 +46,10 @@
 # Reaches no network. Checks first that what the requested sides need is in
 # place: Node and `npm`, and the linter's `npm` packages (as
 # `scripts/lib/lint/` declares and locks them); the `rustup`-managed Rust
-# toolchain and the Rust crates; and, for the docs, the built JS CLI and its
-# `npm` packages. If anything is missing, lists it, at both layers, with the
-# commands that install it and build the CLI, and exits nonzero.
+# toolchain and the Rust crates; and, for the docs, Python (`python3`), the
+# built JS CLI, and its `npm` packages. If anything is missing, lists it, at
+# both layers, with the commands that install it and build the CLI, and exits
+# nonzero.
 #
 # Runs with networking denied; `--unrestricted` opts out (see "No networking"
 # in `docs/development/building.md`).
@@ -120,6 +122,7 @@ fi
 fviJs="${outDir}/flan-js/bin/fvi.js"
 
 if (( doDocs )); then
+    require-tool python3
     require-npm-tree flan-js
     if [[ ! -r ${fviJs} ]]; then
         note-not-built 'scripts/dev-build --js'

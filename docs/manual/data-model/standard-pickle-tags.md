@@ -9,14 +9,18 @@ value under one of them is a [`pickle`](pickle.md) like any other: its
 class is `Pickle`, its parts are its `.tag` and its `.payload`, FVAL1
 reads and writes it as it does every pickle, and it is equal to a pickle
 with the same tag and an equal payload, and to nothing else. Flan gives such
-a pickle no methods of its own: `it.payload[@reason]` is the reason
+a pickle no methods of its own: `x.payload[@reason]` is the reason
 of an `Unavailable@1`. It [hashes](./hashing.md) as any pickle does, which
 is the hash `labs` gives the value.
 
 ```console
-$ fvi --write-format=compact 'it.class.name; it.tag; it.payload[@reason]' <<<'#Unavailable@1 { reason: "pending" }'
+$ flan
+> const x = #Unavailable@1 { reason: "pending" }
+> x.class.name
 @Pickle
+> x.tag
 @Unavailable@1
+> x.payload[@reason]
 "pending"
 ```
 

@@ -264,6 +264,21 @@ to earlier `let` variables, opened files, created child vats, and I/O that ran
 before the error remain, while the failing entry's new top-level declarations
 and imports are not committed.
 
+```console
+$ flan
+> let total = 0
+> fn add(n) { total += 1; total += n }
+> add(4)
+> total
+5
+> add("x")
+entry2:1:25-34: Cannot add a value of class `Int` and one of class `String`.
+> total
+6
+> _ * 2
+12
+```
+
 Before each entry runs, the session takes a checkpoint. If an error which [ends
 the run](../flan/errors.md#errors-which-end-the-run) or an engine failure (such
 as a stack overflow) stops the entry, or `Ctrl-C` interrupts its evaluation, the

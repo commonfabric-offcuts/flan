@@ -12,7 +12,8 @@ the runtime library as well; and `sha256`, which hashes a
 [`blob`](./blob.md) value's content alone.
 
 ```console
-$ flan --eval '{ a: 1, b: "two" }.hash(@fid1)'
+$ flan
+> { a: 1, b: "two" }.hash(@fid1)
 #base64[fid1: x8OTdXw2rMDGi3X-QhMaNkdwkJP-EHga3XjJGcznkho]
 ```
 
@@ -136,8 +137,9 @@ one anywhere inside it, is a runtime error naming the object's class; [the
 `flan` algorithm](#the-flan-algorithm) hashes those.
 
 ```console
-$ flan --eval '[1, { a: intrinsics.iota() }].hash(@fid1)'
-program:1:1-41: Cannot hash a value of class `Iota` with `fid1`.
+$ flan
+> [1, { a: intrinsics.iota() }].hash(@fid1)
+entry1:1:1-41: Cannot hash a value of class `Iota` with `fid1`.
 ```
 
 ### FVAL1 forms and the stream
@@ -162,7 +164,8 @@ the unit's text nor the value's own tag: `#quant[epochDay: 42]` is
 31 26 01 2a` and `42` is `26 01 2a`.
 
 ```console
-$ flan --eval '#quant[epochDay: 42].hash(@fid1)'
+$ flan
+> #quant[epochDay: 42].hash(@fid1)
 #base64[fid1: exhxWDjUGzu2bJbAVVjJH46Cupn6r1D8e5jqBK1S3jE]
 ```
 
@@ -203,7 +206,8 @@ type it does not know, and hashes that as an instance (section 4.14), as
 this one does a pickle, so that its hash is not the message's.
 
 ```console
-$ flan --eval '#.m(1).hash(@fid1)'
+$ flan
+> #.m(1).hash(@fid1)
 #base64[fid1: Hks9Hrl19LAo6R1orLfwRahpos9a-Rakp8RuhoWm8OU]
 ```
 
@@ -213,10 +217,10 @@ The stream for `"hello"` is `24 05 68 65 6c 6c 6f` (format section 7.6), and
 for `42.0` is `23 40 45 00 00 00 00 00 00` (section 7.4), so:
 
 ```console
-$ flan --eval '"hello".hash(@fid1)'
+$ flan
+> "hello".hash(@fid1)
 #base64[fid1: 2IxvmWPweRKKD2eL2THcYIqbomz9-khrbwtPSIf7aDg]
-
-$ flan --eval '(42.0).hash(@fid1)'
+> (42.0).hash(@fid1)
 #base64[fid1: 3oNNy39dLGS2oBIidY0nagVH6ltJPTq82PUZlHDilws]
 ```
 
@@ -264,15 +268,17 @@ sequence number `0` is `66 6c 61 6e 3a 80 01 00`; and that of an object whose
 `iota` has the sequence number `-1` is `66 6c 61 6e 3a 81 80 01 ff`.
 
 ```console
-$ flan --eval 'const a = intrinsics.iota()
-const b = intrinsics.iota()
-=> [(1).hash(@flan), a.hash(@flan) == a.hash(@flan), a.hash(@flan) != b.hash(@flan), a.hash(@flan) != a.sequence.hash(@flan)]'
-[
-  #base64[flan: MJqsg5yLqCVil1A8r8w85C8obGG2ZMeAflJkt_LAD2k],
-  true,
-  true,
-  true
-]
+$ flan
+> (1).hash(@flan)
+#base64[flan: MJqsg5yLqCVil1A8r8w85C8obGG2ZMeAflJkt_LAD2k]
+> const a = intrinsics.iota()
+> const b = intrinsics.iota()
+> a.hash(@flan) == a.hash(@flan)
+true
+> a.hash(@flan) == b.hash(@flan)
+false
+> a.hash(@flan) == a.sequence.hash(@flan)
+false
 ```
 
 What follows from the definition:
@@ -307,11 +313,11 @@ the value's byte stream.) A `hash` tagged `sha256` is a valid value whatever
 produced it, <code>#base64&#91;sha256: <i>base64url</i>&#93;</code> included.
 
 ```console
-$ flan --eval '#0x[616263].hash(@sha256)'
+$ flan
+> #0x[616263].hash(@sha256)
 #base64[sha256: ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0]
-
-$ fvi 'it.hash(@sha256)' <<<'"abc"'
-stdin: program:1:1-16: Cannot hash a value of class `String` with `sha256`.
+> "abc".hash(@sha256)
+entry2:1:1-19: Cannot hash a value of class `String` with `sha256`.
 ```
 
 ## Errors

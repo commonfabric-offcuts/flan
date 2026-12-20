@@ -25,6 +25,10 @@
  * path contains the given text; `--jobs` sets how many blocks run at once
  * (default 8).
  *
+ * An interactive session (see `CommandExample`) runs in a pseudo-terminal,
+ * which `run-session.py` makes: Node has no way to make one by itself. It types
+ * the page's entries into `flan`, and writes the transcript we compare.
+ *
  * Likewise, each example file under `docs/` (see `DocFiles.examplePaths()`)
  * must be one `fvi` takes: a value (`.fval`) must read as FVAL1, a whole
  * file, and a program (`.flan`) must run, its value written in `debug` form,
@@ -40,22 +44,44 @@ import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { argv, exit, hrtime } from 'node:process';
+import { fileURLToPath } from 'node:url';
 
 import { ShellHarness } from '../conformance/ShellHarness.js';
 import { CommandExampleBlock } from './CommandExampleBlock.js';
 import { DocFiles } from './DocFiles.js';
 
 /**
- * @type {string} What the script writes after each command, to separate
- * the commands' outputs: an ASCII record separator, which no example's
- * output holds.
+ * @type {string} What the script writes after each command, and again after
+ * the command's status, to separate them: an ASCII record separator, which no
+ * example's output holds.
  */
 const SEPARATOR = '\x1e';
 
+/** @type {string} The path of the script which runs an interactive session. */
+const RUN_SESSION =
+  fileURLToPath(new URL('./run-session.py', import.meta.url));
+
+/**
+ * Makes the shell command which runs an example.
+ *
+ * @param {import('./CommandExample.js').CommandExample} example The example.
+ * @returns {string} The command.
+ */
+function commandOf(example) {
+  if (example.entries === null) {
+    return example.text;
+  }
+
+  const words = ['python3', RUN_SESSION, JSON.stringify(example.entries)]
+    .map(ShellHarness.shellQuote);
+
+  return `${words.join(' ')} ${example.text}`;
+}
+
 /**
  * Makes the shell script which runs an example block: stderr joined to
- * stdout, then each command followed by the separator, with the command's
- * status kept as `$?` for the next one.
+ * stdout, then each command followed by the separator, the command's status
+ * (kept as `$?` for the next one), and the separator again.
  *
  * @param {CommandExampleBlock} block The block.
  * @returns {string} The script.
@@ -64,8 +90,8 @@ function scriptOf(block) {
   const lines = ['set +o pipefail', 'exec 2>&1'];
 
   for (const example of block.examples) {
-    lines.push(example.text);
-    lines.push('__exampleStatus=$?; printf \'\\036\'; (exit "${__exampleStatus}")');
+    lines.push(commandOf(example));
+    lines.push('__exampleStatus=$?; printf \'\\036%s\\036\' "${__exampleStatus}"; (exit "${__exampleStatus}")');
   }
 
   return `${lines.join('\n')}\n`;
@@ -101,15 +127,20 @@ async function runBlock(harness, workDir, block) {
   let   failed  = 0;
 
   for (const [i, example] of block.examples.entries()) {
-    const actual = outputs[i] ?? '';
+    const actual = outputs[i * 2] ?? '';
+    const status = outputs[(i * 2) + 1];
 
-    if (example.matches(actual)) {
+    // The transcript of a session which failed ends with a line saying how,
+    // which an elision would match.
+    const sessionFailed = (example.entries !== null) && (status !== '0');
+
+    if (example.matches(actual) && !sessionFailed) {
       continue;
     }
 
     failed++;
     console.log([
-      `FAIL ${block.path}:${example.line}`,
+      `FAIL ${block.path}:${example.lineOfMismatch(actual)}`,
       `  command: ${example.text.replace(/\n/g, '\n           ')}`,
       `  expected:\n${show(example.output.join('\n'))}`,
       `  actual:\n${show(actual)}`

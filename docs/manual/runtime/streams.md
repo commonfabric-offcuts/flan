@@ -11,7 +11,8 @@ standard input, which the grant likewise holds where the context has it (see
 [file system](./file-system.md) opens files as streams of both kinds.
 
 ```console
-$ flan --eval 'stdout.printStr("Hello!\n")'
+$ flan
+> stdout.printStr("Hello!\n")
 Hello!
 ```
 
@@ -83,18 +84,18 @@ and styled as the [print keyword arguments](./data-formats.md#the-print-keyword-
 the stream's host settings say.
 
 ```console
-$ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, { a: [1, "x"] })'
+$ flan
+> import { debug, fval1 } from core:dataFormats
+> debug.write(stdout, { a: [1, "x"] })
 {
   a: [
     1,
     "x"
   ]
 }
-
-$ flan --eval 'import { fval1 } from core:dataFormats; fval1.write(stdout, { a: [1, "x"] }, layout: @compact)'
+> fval1.write(stdout, { a: [1, "x"] }, layout: @compact)
 {a:[1,"x"]}
-
-$ flan --eval 'stderr.printStr("to the standard error\n")' 2>&1
+> stderr.printStr("to the standard error\n")
 to the standard error
 ```
 

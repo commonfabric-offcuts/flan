@@ -77,11 +77,14 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   2
   [7,7]
 
-  $ flan --eval '#ident("two words")'
-  program:1:1-19: Unbound variable: `#ident("two words")`.
-
-  $ flan --eval '#ident(it)'
-  program:1:8: Unexpected token `it`; expected a string.
+  $ flan
+  > const #ident("two words") = 5
+  > #ident("two words") + 1
+  6
+  > #ident("three little words")
+  entry3:1:1-28: Unbound variable: `#ident("three little words")`.
+  > #ident(it)
+  entry4:1:8: Unexpected token `it`; expected a string.
   ```
 * A `literal` is any value written in the value syntax, of any type, with
   comments and whitespace inside it as that syntax allows, but without the
@@ -345,18 +348,20 @@ expression operator is what may follow an expression to go on with it.
   `...`.
 
   ```console
-  $ flan --eval '[[10, 20, 30, 40][1..2], "abcdef"[2..!4], #0x[010203][1..], [1, 2, 3][..!2]]'
+  $ flan
+  > [10, 20, 30, 40][1..2]
   [
-    [
-      20,
-      30
-    ],
-    "cd",
-    #0x[0203],
-    [
-      1,
-      2
-    ]
+    20,
+    30
+  ]
+  > "abcdef"[2..!4]
+  "cd"
+  > #0x[010203][1..]
+  #0x[0203]
+  > [1, 2, 3][..!2]
+  [
+    1,
+    2
   ]
   ```
 * `(arguments)` is a **call**: it calls the receiver. The arguments are a
@@ -418,13 +423,13 @@ only the system makes) is a runtime error, and so is a `new` of a value
 which is not a class.
 
 ```console
-$ flan --eval 'new Error(#my.Oops@1 { x: 1 }).problem'
+$ flan
+> new Error(#my.Oops@1 { x: 1 }).problem
 #my.Oops@1 {
   x: 1
 }
-
-$ flan --eval 'new Int(1)'
-program:1:1-10: Cannot make an instance of class `Int` with `new`.
+> new Int(1)
+entry2:1:1-10: Cannot make an instance of class `Int` with `new`.
 ```
 
 ## Examples
@@ -433,16 +438,14 @@ From `flan`, and from `fvi`, which binds the variable `it` to each value
 read:
 
 ```console
-$ flan --eval '["a", "b", "c", "d"][2]'
+$ flan
+> ["a", "b", "c", "d"][2]
 "c"
-
-$ flan --eval '{ x: 10.2, y: 56.7 }[@x]'
+> { x: 10.2, y: 56.7 }[@x]
 10.2
-
-$ flan --eval '[null, { x: [0, 10, 20] }][1][@x][2]'
+> [null, { x: [0, 10, 20] }][1][@x][2]
 20
-
-$ flan --eval '#Donut@2 { filled: false, coated: true }.payload[@filled]'
+> #Donut@2 { filled: false, coated: true }.payload[@filled]
 false
 
 $ fvi 'it.class.name; it.length' <<<'["a", "b"]'
@@ -468,49 +471,47 @@ A getter call or a bracket form applies to a literal as to any expression, and
 the variable `it` need not appear at all:
 
 ```console
-$ flan --eval '[1, 2, 3].length'
+$ flan
+> [1, 2, 3].length
 3
-
-$ fvi '{ a: 1 }[@a]
-"漢字".displayWidth
-it' <<<'"x"'
+> { a: 1 }[@a]
 1
+> "漢字".displayWidth
 4
-"x"
-
-$ flan --eval '#0x[0102].hash(@fid1)'
+> #0x[0102].hash(@fid1)
 #base64[fid1: KdJr7hLONnD0-f-2ePfvTurFHof7Lrmo6rFbiXoDqig]
 ```
 
 A getter call applies to a parenthesized expression:
 
 ```console
-$ fvi '(1).class.name; (-42).class.name' <<<'null'
+$ flan
+> (1).class.name
 @Int
+> (-42).class.name
 @Int
-
-$ fvi '(it[@a]).length
-((it)[@a])[1]' <<<'{ a: [1, 2] }'
+> const r = { a: [1, 2] }
+> (r[@a]).length
 2
+> ((r)[@a])[1]
 2
-
-$ flan --eval '[(@sym).string, @sym.string]'
-[
-  "sym",
-  @sym.string
-]
+> (@sym).string
+"sym"
+> @sym.string
+@sym.string
 ```
 
 Expressions in a literal make it a computed value, built when it is evaluated:
 
 ```console
-$ flan --eval 'const x = [10, 20]; => { first: x[0], n: x.length }'
+$ flan
+> const x = [10, 20]
+> { first: x[0], n: x.length }
 {
   first: 10,
   n: 2
 }
-
-$ flan --eval '[hole * 2, [1, 2].length]'
+> [hole * 2, [1, 2].length]
 [
   hole * 2,
   2
@@ -521,7 +522,9 @@ Spread entries place an array's elements, or a record's properties, among the
 literal's own:
 
 ```console
-$ flan --eval 'const x = { a: [1, hole] }; => [...x[@a], 3, ...x[@a]]'
+$ flan
+> const xs = [1, hole]
+> [...xs, 3, ...xs]
 [
   1,
   hole,
@@ -529,14 +532,12 @@ $ flan --eval 'const x = { a: [1, hole] }; => [...x[@a], 3, ...x[@a]]'
   1,
   hole
 ]
-
-$ flan --eval '{ ...{ a: 1, b: 2, c: 3 }, b: 3, c: delete }'
+> { ...{ a: 1, b: 2, c: 3 }, b: 3, c: delete }
 {
   a: 1,
   b: 3
 }
-
-$ flan --eval '#Pair@1 [...[1, 2], ...args]'
+> #Pair@1 [...[1, 2], ...args]
 #Pair@1 [
   1,
   2

@@ -323,7 +323,8 @@ unset devUnrestricted devWantsHelp
 # `scripts/dev-test` names its browser run, and, for the editor tooling under
 # `src/editors/`, `editors`:
 #
-# * `js`: Node and `npm`; the `npm` trees of the JS build and its checks.
+# * `js`: Node, `npm`, and Python; the `npm` trees of the JS build and its
+#   checks.
 # * `sea`: what `js` has, and the Node for the standalone build.
 # * `browser`: what `js` has, and Playwright's Chromium.
 # * `rust`: the `rustup`-managed Rust toolchain (with no Homebrew `rust`
@@ -353,7 +354,7 @@ allScopes=(js sea browser rust wasm editors)
 
 # The system tools, in the order they are checked and installed: each may be
 # a precondition of those after it.
-allTools=(node rust wasm-target wasm-tools wasmtime cc)
+allTools=(node python3 rust wasm-target wasm-tools wasmtime cc)
 
 # The versions of Node the project supports, as a pattern for what
 # `node --version` prints, and as words: line 26, which is the oldest that
@@ -366,9 +367,11 @@ nodeVersionLabel='26 or later'
 
 # The oldest supported versions of the other system tools: for each, the
 # oldest that its own project still supports, or a newer one where that is
-# as far back as the checks here have been run. None has an upper bound.
+# as far back as the checks here have been run; for Python, the oldest that
+# has what the one script in it uses. None has an upper bound.
 # ("Prerequisites" in the doc gives the reason for each.)
 npmMinVersion='11'
+pythonMinVersion='3.6'
 rustMinVersion='1.99'
 wasmToolsMinVersion='1.262'
 wasmtimeMinVersion='50'
@@ -458,15 +461,15 @@ function exit-if-not-built {
 function scope-needs {
     case "$1" in
         js)
-            scopeTools='node'
+            scopeTools='node python3'
             scopeItems="${npmTrees[*]/#/npm:}"
             ;;
         sea)
-            scopeTools='node'
+            scopeTools='node python3'
             scopeItems="${npmTrees[*]/#/npm:} sea-node"
             ;;
         browser)
-            scopeTools='node'
+            scopeTools='node python3'
             scopeItems="${npmTrees[*]/#/npm:} playwright"
             ;;
         rust)
@@ -490,7 +493,7 @@ function scope-needs {
 function need-scope {
     case "$1" in
         cc|npm:editors|tree-sitter)      needScope='editors' ;;
-        node|npm:*)                      needScope='js' ;;
+        node|npm:*|python3)              needScope='js' ;;
         sea-node)                        needScope='sea' ;;
         playwright)                      needScope='browser' ;;
         rust|cargo)                      needScope='rust' ;;
@@ -564,14 +567,19 @@ function use-dev-setup {
 
 # Whether the given system tool is present, judged cheaply: by what is on
 # `PATH` (and, for the WASM target, a toolchain directory), running nothing
-# but `node --version` (once per run), since a Node of a version the project
-# does not support counts as not present. The full checks are the `check-*`
-# functions below.
+# but a tool's own `--version` (Node's once per run), since a tool of a version
+# the project does not support counts as not present. The full checks are the
+# `check-*` functions below.
 function tool-is-present {
     case "$1" in
         node)
             command -v node > /dev/null && command -v npm > /dev/null \
                 && [[ $(running-node-version) =~ ${nodeVersionRegex} ]]
+            ;;
+        python3)
+            python-is-present \
+                && version-at-least "$(python3 --version 2>/dev/null)" \
+                    "${pythonMinVersion}"
             ;;
         rust)
             use-dev-setup
@@ -826,6 +834,7 @@ fi
 function tool-checks {
     case "$1" in
         node)        toolChecks='check-node check-npm' ;;
+        python3)     toolChecks='check-python' ;;
         rust)
             toolChecks='check-no-brew-rust check-rustup check-toolchain'
             ;;
@@ -945,6 +954,42 @@ function check-npm {
     else
         itemStatus='manual'
         itemDetail="comes with Node; ${docPointer}"
+    fi
+}
+
+# Whether there is a Python to run as `python3`. On macOS,
+# `/usr/bin/python3` is there even without a developer directory, as a stub
+# that offers to install Xcode's command-line tools, so if that is the one on
+# `PATH`, the developer directory must be there too.
+function python-is-present {
+    local path
+    path="$(command -v python3)" || return 1
+
+    if [[ ${platform} == 'mac' && ${path} == '/usr/bin/python3' ]]; then
+        xcode-select -p > /dev/null 2>&1
+    fi
+}
+
+# Python, which runs the interactive sessions among the docs' examples.
+function check-python {
+    reset-item 'python3'
+    if python-is-present; then
+        itemDetail="$(version-of python3 --version)"
+        if version-at-least "${itemDetail}" "${pythonMinVersion}"; then
+            return
+        fi
+        itemDetail+="; \`python3\` must be version ${pythonMinVersion} or later"
+    else
+        itemDetail='not found'
+    fi
+
+    if [[ ${platform} == 'mac' ]]; then
+        itemStatus='missing'
+        itemFix='brew install python3'
+    else
+        itemStatus='manual'
+        itemDetail+=$'; install your distribution\'s `python3` package;'
+        itemDetail+=" ${docPointer}"
     fi
 }
 

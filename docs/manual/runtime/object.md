@@ -91,22 +91,21 @@ messages.
   name.
 
 ```console
-$ flan --eval '[stdout instanceof Object, stderr instanceof Object, stdout.iota :<: intrinsics.iota(), stdout.iota.name]'
-[
-  true,
-  true,
-  true,
-  "stdout"
-]
-```
-
-```console
-$ flan --eval '[errors.messageOf.class == Function, stdout.class == stderr.class, stdout.class.name]'
-[
-  true,
-  true,
-  @OutputStream
-]
+$ flan
+> stdout instanceof Object
+true
+> stderr instanceof Object
+true
+> stdout.iota :<: intrinsics.iota()
+true
+> stdout.iota.name
+"stdout"
+> stdout.class.name
+@OutputStream
+> stdout.class == stderr.class
+true
+> errors.messageOf.class == Function
+true
 ```
 
 ## Output forms
@@ -117,6 +116,11 @@ and its `iota`'s name. The interchange formats do not write one (see
 [identity-bearing objects](./README.md#identity-bearing-objects)).
 
 ```console
-$ fvi --no-read --write-format=debug:compact '[stderr, stdout, stdout.iota]'
-[#OutputStream(stderr),#OutputStream(stdout),#Iota(stdout)]
+$ flan
+> stderr
+#OutputStream(stderr)
+> stdout
+#OutputStream(stdout)
+> stdout.iota
+#Iota(stdout)
 ```

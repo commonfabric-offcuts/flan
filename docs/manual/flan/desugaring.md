@@ -46,23 +46,26 @@ These are core too, each a node of the AST with a meaning of its own:
 Every other form is defined by a transformation into the core rather than by a
 meaning of its own, most as a call of a method whose name the form gives. A
 form means what its core form means, and the core form may always be written
-out instead: `it.length`, `it."get length"()`, and
-`it(*#."get length"())` are the same method call.
+out instead: `xs.length`, `xs."get length"()`, and
+`xs(*#."get length"())` are the same method call.
 
 ```console
-$ fvi --write-format=compact 'it.length
-it."get length"()
-it(*#."get length"())
-it[1]
-it."op []"(1)
-(fn (x) => x * 2)(3)
-(fn (x) => x * 2)."op ()"(3)' <<<'["a", "b"]'
+$ flan
+> const xs = ["a", "b"]
+> xs.length
 2
+> xs."get length"()
 2
+> xs(*#."get length"())
 2
+> xs[1]
 "b"
+> xs."op []"(1)
 "b"
+> const double = fn (x) => x * 2
+> double(3)
 6
+> double."op ()"(3)
 6
 ```
 

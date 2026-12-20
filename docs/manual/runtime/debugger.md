@@ -73,14 +73,19 @@ each object of a class a program defines. It has no `read` or `parse`.
 
 <!-- examples: skip: exact sequence numbers are not specified -->
 ```console
-$ flan --eval 'class Point { unused const x = 3; unused const y = 4 }
-const p = new Point()
-debugger.inspectTo([p, 1], stdout, layout: @compact)
-dataFormats.debug.write(stdout, [p, 1], layout: @compact)
-stdout.printStr(`${debugger.inspect(p, layout: @compact)}!\n`)
-debugger.format.write(stdout, p, layout: @compact)'
-[#Point(2) {x:3,y:4},1]
-[#Point(2),1]
-#Point(2) {x:3,y:4}!
-#Point(2) {x:3,y:4}
+$ flan
+> class Point {
+|   unused const x
+|   unused const y
+|   constructor(x :: Int, y :: Int) {}
+| }
+> const p = new Point(3, 4)
+> debugger.inspectTo([p, 1], stdout, layout: @compact)
+[#Point(12) {x:3,y:4},1]
+> dataFormats.debug.write(stdout, [p, 1], layout: @compact)
+[#Point(12),1]
+> debugger.inspect(p, layout: @compact)
+"#Point(12) {x:3,y:4}"
+> debugger.format.write(stdout, p, layout: @compact)
+#Point(12) {x:3,y:4}
 ```

@@ -18,11 +18,14 @@ whole, with each color exactly one color.
   suits a terminal of a background color.
 
 ```console
-$ fvi --no-read --write-format=compact 'import { defaultPalettes, overlayPalette, resolvePalette } from core:tty
-
-const p = overlayPalette(defaultPalettes[@dark], { int: { bold: true } })
-resolvePalette(p, @ansi16)[@int]'
-{bold:true,color:"brightBlue"}
+$ flan
+> import { defaultPalettes, overlayPalette, resolvePalette } from core:tty
+> const p = overlayPalette(defaultPalettes[@dark], { int: { bold: true } })
+> resolvePalette(p, @ansi16)[@int]
+{
+  bold: true,
+  color: "brightBlue"
+}
 ```
 
 `resolvePalette` and `overlayPalette` are [written in
@@ -48,19 +51,21 @@ Flan, are each vat's own, made the first time a program of the vat imports
 `resolvePalette`.
 
 ```console
-$ flan --eval 'import { tty: t } from core:; [t.class.name, t.keys(), tty.defaultPalettes.keys()]'
+$ flan
+> import { tty: t } from core:
+> t.class.name
+@Record
+> t.keys()
 [
-  @Record,
-  [
-    @defaultPalettes,
-    @modeOf,
-    @overlayPalette,
-    @resolvePalette
-  ],
-  [
-    @dark,
-    @light
-  ]
+  @defaultPalettes,
+  @modeOf,
+  @overlayPalette,
+  @resolvePalette
+]
+> tty.defaultPalettes.keys()
+[
+  @dark,
+  @light
 ]
 ```
 
@@ -113,7 +118,13 @@ of those from one of these.
   colors per depth by its RGB value, given or derived.
 
 ```console
-$ flan --eval 'import { resolvePalette } from core:tty; resolvePalette({ int: { color: "#a6e22e" }, key: { color: { ansi16: "blue", rgb: "#5454b4" } } }, @xterm256)'
+$ flan
+> import { modeOf, overlayPalette, resolvePalette } from core:tty
+> const palette = {
+|   int: { color: "#a6e22e" },
+|   key: { color: { ansi16: "blue", rgb: "#5454b4" } }
+| }
+> resolvePalette(palette, @xterm256)
 {
   int: {
     color: "xterm148"
@@ -122,8 +133,10 @@ $ flan --eval 'import { resolvePalette } from core:tty; resolvePalette({ int: { 
     color: "xterm61"
   }
 }
-
-$ flan --eval 'import { overlayPalette } from core:tty; overlayPalette({ int: { bold: true, color: "red" }, key: { dim: true } }, { float: { color: "blue" }, int: { color: null }, key: null })'
+> overlayPalette(
+|   { int: { bold: true, color: "red" }, key: { dim: true } },
+|   { float: { color: "blue" }, int: { color: null }, key: null }
+| )
 {
   float: {
     color: "blue"
@@ -132,13 +145,12 @@ $ flan --eval 'import { overlayPalette } from core:tty; overlayPalette({ int: { 
     bold: true
   }
 }
-
-$ flan --eval 'import { modeOf } from core:tty; [modeOf("#808080"), modeOf("#7f7f7f"), modeOf("brightWhite")]'
-[
-  @light,
-  @dark,
-  @light
-]
+> modeOf("#808080")
+@light
+> modeOf("#7f7f7f")
+@dark
+> modeOf("brightWhite")
+@light
 ```
 
 ## Errors
@@ -154,11 +166,12 @@ _what_ being `a palette record` or `a color`, and _problem_ what is
 wrong with it.
 
 ```console
-$ flan --eval 'import { resolvePalette } from core:tty; resolvePalette({ int: { color: "bogus" } }, @rgb)'
-program:1:42-90: Argument 1 of `resolvePalette()` must be a palette record: Invalid color: `"bogus"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
-
-$ flan --eval 'import { resolvePalette } from core:tty; resolvePalette({}, @none)'
-program:1:42-66: Argument 2 of `resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got `@none`.
+$ flan
+> import { resolvePalette } from core:tty
+> resolvePalette({ int: { color: "bogus" } }, @rgb)
+entry2:1:1-49: Argument 1 of `resolvePalette()` must be a palette record: Invalid color: `"bogus"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits).
+> resolvePalette({}, @none)
+entry3:1:1-25: Argument 2 of `resolvePalette()` must be `@ansi16`, `@xterm256`, or `@rgb`; got `@none`.
 ```
 
 ## References

@@ -26,8 +26,8 @@ in order (on macOS through Homebrew; on Linux, what `rustup` and `cargo`
 install). It asks before anything destructive, and the one such step is
 removing Homebrew's `rust` formula, which conflicts with `rustup`; so run it
 from a terminal. What it does not install is installed by hand first:
-Homebrew itself on macOS, Node and `rustup` on Linux, and on both, the C
-compiler that the editor tooling needs.
+Homebrew itself on macOS, Node, Python, and `rustup` on Linux, and on both, the
+C compiler that the editor tooling needs.
 
 Without `--prerequisites`, `scripts/dev-install-deps` reports the system tools
 without installing any, then installs each project-local item whose own system
@@ -46,9 +46,9 @@ scopes that `scripts/dev-build` and `scripts/dev-conformance` take, the
 `--browser` that `scripts/dev-test` takes, and `--editors`, for the editor
 tooling, as options, and with none, act on every scope:
 
-* `--js`: The system tools are Node and `npm`. The project-local items are the
-  `npm` trees of the JS build and its checks (test tooling, library, linter,
-  typechecker).
+* `--js`: The system tools are Node, `npm`, and Python. The project-local items
+  are the `npm` trees of the JS build and its checks (test tooling, library,
+  linter, typechecker).
 * `--sea`: The system tools are those of `--js`. The project-local items are
   those of `--js`; the Node for the standalone build.
 * `--browser`: The system tools are those of `--js`. The project-local items
@@ -68,13 +68,15 @@ tooling, as options, and with none, act on every scope:
 script states exactly what it needs of them:
 
 * `scripts/dev-build`: for `--js` and `--sea`, what those scopes have,
-  except the linter's and the typechecker's trees; for `--rust`, the Rust
-  toolchain, the crates, the `wasm32-wasip2` target, and `wasm-tools`.
+  except Python and the linter's and the typechecker's trees; for `--rust`,
+  the Rust toolchain, the crates, the `wasm32-wasip2` target, and
+  `wasm-tools`.
 * `scripts/dev-test`: Node, `npm`, the tested trees' `npm` packages (and
   Playwright's Chromium, for the browser runs); for `--rust`, the Rust
   toolchain and the crates.
 * `scripts/dev-lint`: Node, `npm`, and the linter's tree (and for the docs,
-  the library tree); for the Rust, the Rust toolchain and the crates.
+  Python and the library tree); for the Rust, the Rust toolchain and the
+  crates.
 * `scripts/dev-conformance`: Node, for the runner; the library tree with
   `--js`; `wasmtime` with `--wasm`.
 * `scripts/dev-check`: everything of `--sea`, `--browser`, `--rust`, and
@@ -94,7 +96,7 @@ script states exactly what it needs of them:
 
 So `scripts/dev-build --js --sea` needs no Rust or WASM tools, and
 `scripts/dev-install-deps --sea` installs everything it needs on a machine
-with Node and `npm` alone.
+with Node, `npm`, and Python alone.
 
 ### What a dev script reports as missing
 
@@ -330,10 +332,11 @@ In short:
 * The Node that runs the dev scripts: not pinned, but bounded from below: it
   is of the oldest release line the project supports or a newer one (see
   "Node" below), at whatever minor and patch version is installed.
-* Not pinned, but bounded from below: `npm`, the Rust toolchain (`rustup`'s
-  `stable`), and the WASM tooling. `scripts/dev-check-prerequisites` checks
-  that each is at least the oldest version the project supports (see
-  "Prerequisites"), and so does every dev script that uses one.
+* Not pinned, but bounded from below: `npm`, Python, the Rust toolchain
+  (`rustup`'s `stable`), and the WASM tooling.
+  `scripts/dev-check-prerequisites` checks that each is at least the oldest
+  version the project supports (see "Prerequisites"), and so does every dev
+  script that uses one.
 
 ### The Tree-sitter CLI
 
@@ -376,7 +379,8 @@ Each tool has an oldest supported version and no newest one: a version newer
 than any the checks have been run on is accepted. The oldest is never older
 than what the tool's own project still supports, and is newer than that
 where a feature the project uses needs it, or where the checks have not been
-run on anything older; each section says which.
+run on anything older; each section says which. Python is the exception, and its
+section gives the reason.
 
 ### Node
 
@@ -445,6 +449,35 @@ section below.)
   supported line, so that the typecheck reports a use of anything newer.
   When the oldest line changes, change that range to its major version and
   run `scripts/dev-install-deps --update=typecheck`.
+
+### Python
+
+Python 3.6 or later, as `python3`, with its standard library and no other
+package.
+
+`scripts/dev-lint --docs` requires it for one thing: running the examples
+which are interactive `flan` sessions (see "Interactive sessions" below).
+`flan` starts a session only when stdin is a terminal, so the check needs a
+pseudo-terminal to run one in. Node has no way to make one by itself, and
+Python's standard library does (the `pty` module). The unit tests of
+`NodeRepl` use Python for the same reason where it is present; where it is
+not, those that need a pseudo-terminal are skipped.
+
+The project avoids using Python unless it is really the best option or the only
+one. Tooling is written in JavaScript, or in `bash` under `scripts/`, and a new
+use of Python needs a reason as strong as this one, stated here.
+
+* macOS: the `python3` of Xcode's command-line tools will do. Without them,
+  `/usr/bin/python3` is only a stub that offers to install them, and the check
+  counts it as missing; `brew install python3` installs another.
+* Linux: your distribution's `python3` package.
+
+The oldest version, `pythonMinVersion` in `scripts/lib/dev-common.sh`, is the
+one which introduced the newest feature that `src/tester/lint/run-session.py`
+uses (f-strings), though Python's own project no longer supports it. The
+`python3` of Xcode's command-line tools is also older than what that project
+supports, and one small script is not worth having a second Python installed
+for. The checks last ran on 3.9.6.
 
 ### Rust
 
@@ -552,9 +585,9 @@ options (see "Scopes" above) the tools of those scopes, and reports each item
 as present or missing, with the reason and the install command beside each
 miss. With `--install` it performs the automatable missing steps (asking
 before anything destructive); add `--dry-run` to see what it would do. On
-Linux it does not install Node or `rustup` itself, only what those two can
-then install. `scripts/dev-install-deps` reports the same checks first, and
-with `--prerequisites` runs this script with `--install`.
+Linux it does not install Node, Python, or `rustup` itself, only what Node
+and `rustup` can then install. `scripts/dev-install-deps` reports the same
+checks first, and with `--prerequisites` runs this script with `--install`.
 
 By hand, with `scripts/dev-setup.sh` sourced, each of these should print a
 version, and `cargo` should be a `rustup` proxy, not a distribution or Homebrew
@@ -563,6 +596,7 @@ version, and `cargo` should be a `rustup` proxy, not a distribution or Homebrew
 ```
 node --version
 npm --version
+python3 --version
 which cargo              # expect a rustup proxy, per the note above
 cargo --version
 rustup target list --installed   # expect a line: wasm32-wasip2
@@ -698,7 +732,7 @@ job needs, runs `scripts/dev-install-deps` for those scopes, and runs
 `scripts/dev-check-network`. Then the job builds what it needs and runs its
 steps, with networking denied as it is locally:
 
-* Lint: `scripts/dev-lint --js --docs`.
+* Lint: `scripts/dev-lint --js --docs`, with the runner's own Python.
 * Typecheck: `scripts/dev-typecheck`.
 * Unit tests (JS): `scripts/dev-test --node --browser`.
 * Rust: `scripts/dev-lint --rust` and `scripts/dev-test --rust`, and
@@ -826,7 +860,8 @@ Docs: five checks over the project's Markdown files (every `*.md` outside
   a value (`*.fval`, such as the style demo `docs/manual/fvi/style-demo.fval`)
   reads as FVAL1, and a program (`*.flan`) runs, its value written in `debug`
   form. They run against the built JS CLI, so the docs check needs
-  `scripts/dev-build --js` first, and reports it if not built.
+  `scripts/dev-build --js` first, and reports it if not built. The interactive
+  sessions among the examples need Python (see "Python" above).
 * `problem-reference.js --check`: the manual's runtime error catalog, the
   generated part of `docs/manual/flan/errors.md`, is what the code makes of
   `ProblemCatalog` and `ProblemDocs` (in `src/flan-js/error/export/`): each
@@ -875,6 +910,41 @@ show:
 The reason is required. A marker skips its whole block, so a page puts
 host-dependent examples in a block of their own. The check reports how many
 examples it ran and skipped.
+
+#### Interactive sessions
+
+An example whose command is just `flan` is a transcript of an interactive
+session (see "Interactive session" in the
+[`flan` page](../manual/flan-cmd/README.md#interactive-session)):
+
+```console
+$ flan
+> const add = fn (x, y) => x + y
+> add(2, 3)
+5
+> fn twice(x) {
+|   return add(x, x)
+| }
+> twice("a", "b")
+entry4:1:1-15: Function `twice` takes 1 argument; got 2.
+```
+
+* An entry starts on a line beginning with `> `, and each further line of it
+  begins with `| ` (or is just `|`, for an empty line). What the entry prints
+  follows it, as in any other example.
+* The transcript leaves out the line which `flan` prints as it starts, and it
+  has no `/exit`: the session is over when the transcript is. An entry which
+  ends the session fails the check.
+* As with any example, a blank line ends the transcript, and the next command of
+  the block, if it is `flan`, starts a new session.
+* In what an entry prints, `...` elides any text, as in any other example. It
+  is how to show output which has a blank line in it, or a line beginning with
+  `> `. In an entry itself, `...` is not an elision but Flan's own `...`.
+
+The check types the entries, each as a paste followed by Enter, into a `flan`
+running in a pseudo-terminal 80 columns wide, with `NO_COLOR` set, and compares
+the transcript. An entry has 30 seconds to finish. A failure is reported at the
+line of the first entry whose output differs.
 
 ## Building
 

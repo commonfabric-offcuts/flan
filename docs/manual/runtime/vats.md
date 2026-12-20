@@ -19,14 +19,18 @@ whose calls run in the vat; data as it is. The state a program keeps
 between calls lives in its face's closure, inside the vat.
 
 ```console
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("let n = 0\nfn main() => fn (k) { n += k; return n }"))
-const add = v.init()
-=> [add(1), add(2), add(10)]'
-[
-  1,
-  3,
-  13
-]
+$ flan
+> const program = dataFormats.flanCode.parse(
+|   "let n = 0\nfn main() => fn (k) { n += k; return n }"
+| )
+> const v = vats.make(program)
+> const add = v.init()
+> add(1)
+1
+> add(2)
+3
+> add(10)
+13
 ```
 
 ## Initialization and the face
@@ -51,8 +55,9 @@ What `init` does depends on the program's kind:
   writing its results itself: see [below](#top-level-programs).
 
 ```console
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("=> config[@n] * 2"))
-=> v.init({ config: { n: 21 } })'
+$ flan
+> const v = vats.make(dataFormats.flanCode.parse("=> config[@n] * 2"))
+> v.init({ config: { n: 21 } })
 42
 ```
 
@@ -99,15 +104,20 @@ a vat of its own, granted the capabilities its page lists, its result
 file, and the format `--write-format` names.
 
 ```console
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("it + 1; void; it * 10", form: @topLevel, itemName: @it))
-const face = v.init({ resultFile: stdout, format: dataFormats.fval1 })
-face.run(5)
-=> face.run(7) ?? @void'
+$ flan
+> const program = dataFormats.flanCode.parse(
+|   "it + 1; void; it * 10",
+|   form: @topLevel,
+|   itemName: @it
+| )
+> const v = vats.make(program)
+> const face = v.init({ format: dataFormats.fval1, resultFile: stdout })
+> face.run(5)
 6
 50
+> face.run(7)
 8
 70
-@void
 ```
 
 ## Methods
@@ -137,20 +147,31 @@ Besides [an object's](./object.md#methods), `vats` has one:
   by lines and columns with the program's text (as below).
 
 ```console
-$ flan --eval 'const text = "fn main() => 1\nunused fn f() => zork"
-=> try { vats.make(dataFormats.flanCode.parse(text)) } catch (e) { => [errors.messageOf(e), errors.locationOf(e.problem.payload[@span], text)] }'
-[
-  "Unbound variable: `zork`.",
-  "text:2:18-21"
-]
+$ flan
+> const text = "fn main() => 1\nunused fn f() => zork"
+> const program = dataFormats.flanCode.parse(text)
+> const e = try { => vats.make(program) } catch (e) { => e }
+> errors.messageOf(e)
+"Unbound variable: `zork`."
+> errors.locationOf(e.problem.payload[@span], text)
+"text:2:18-21"
 
-$ flan --eval 'const text = "it + rate\nit * tax"
-const program = dataFormats.flanCode.parse(text, form: @topLevel, itemName: @it)
-=> try { vats.make(program, grantNames: [@rate]) } catch (e) { => [errors.messageOf(e), errors.locationOf(e.problem.payload[@span], text)] }'
-[
-  "Unbound variable: `tax`.",
-  "text:2:6-8"
-]
+$ flan
+> const text = "it + rate\nit * tax"
+> const program = dataFormats.flanCode.parse(
+|   text,
+|   form: @topLevel,
+|   itemName: @it
+| )
+> const e = try {
+|   => vats.make(program, grantNames: [@rate])
+| } catch (e) {
+|   => e
+| }
+> errors.messageOf(e)
+"Unbound variable: `tax`."
+> errors.locationOf(e.problem.payload[@span], text)
+"text:2:6-8"
 ```
 
 A made vat is an object of the class `Vat`. Its main method is `init`; the
@@ -186,19 +207,21 @@ others are for its **controller**, the program holding it:
   reaping two acts. The `Vat` given still answers as an ended vat.
 
 ```console
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("fn main() => fn (x) => x"))
-const f = v.init()
-const before = [v.ended, f(5)]
-v.end()
-=> [before, v.ended, v.endReason]'
-[
-  [
-    false,
-    5
-  ],
-  true,
-  #core.problem.EndedByController@1 {}
-]
+$ flan
+> const program = dataFormats.flanCode.parse("fn main() => fn (x) => x")
+> const v = vats.make(program)
+> const f = v.init()
+> v.ended
+false
+> f(5)
+5
+> v.end()
+> v.ended
+true
+> v.endReason
+#core.problem.EndedByController@1 {}
+> f(5)
+entry9:1:1-4: The vat has ended: The vat was ended by its controller.
 ```
 
 ## What a vat is granted
@@ -277,13 +300,13 @@ third vat stands there for the original, not for what stood for it in the
 second. Within a vat, no two `iota`s have the same number.
 
 ```console
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("=> [f(20), f.class.name]"))
-fn twice(x :: Int) :: Int => x * 2
-=> v.init({ f: twice })'
-[
-  40,
-  @Forwarder
-]
+$ flan
+> fn twice(x :: Int) :: Int => x * 2
+> const program = dataFormats.flanCode.parse(
+|   "=> `${f(20)}, ${f.class.name}`"
+| )
+> vats.make(program).init({ f: twice })
+"40, @Forwarder"
 ```
 
 An error a cross-vat call raises is made again in the calling vat, as a

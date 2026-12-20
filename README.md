@@ -39,41 +39,49 @@ in the `src` subdirectories for more detail.)
 
 ## A taste
 
-`flan` runs a program, and writes the value it produces in canonical form:
+`flan` runs a program, or, given none, starts an interactive session, which
+writes the value of each entry in canonical form:
 
 ```console
-$ flan --eval '#Donut@2 { filled: false, coated: true, id: 0x2a }'
+$ flan
+> #Donut@2 { filled: false, coated: true, id: 0x2a }
 #Donut@2 {
   coated: true,
   filled: false,
   id: 42
 }
-
-$ flan --eval 'fn square(x :: Int) :: Int => x * x
-=> [1, 2, 3].map(fn (-, x) => square(x))'
+> fn square(x :: Int) :: Int => x * x
+> square(12)
+144
+> [1, 2, 3].map(fn (-, x) => square(x))
 [
   1,
   4,
   9
 ]
+> square("x")
+entry5:1:1-11: The value must be accepted by `Int`; got a value of class `String`.
 ```
 
 Classes define their own methods and operators:
 
 ```console
-$ flan --eval 'class Point {
-  const x; const y
-  constructor(x :: Int, y :: Int) {}
-  public "op +"(p :: Point) :: Point => new Point(x + p.x, y + p.y)
-  public "get x"() :: Int => x
-  public "get y"() :: Int => y
-}
-const p = new Point(1, 2) + new Point(10, 20)
-=> [p.x, p.y]'
-[
-  11,
-  22
-]
+$ flan
+> class Point {
+|   const x
+|   const y
+|
+|   constructor(x :: Int, y :: Int) {}
+|
+|   public "op +"(p :: Point) :: Point => new Point(x + p.x, y + p.y)
+|   public "get x"() :: Int => x
+|   public "get y"() :: Int => y
+| }
+> const p = new Point(1, 2) + new Point(10, 20)
+> p.x
+11
+> p.y
+22
 ```
 
 ## Where to look

@@ -152,11 +152,11 @@ call can follow a float literal directly: `1.5.class` is a getter call on
 `1.5`, and `-0.0.class` one on `-0.0`.
 
 ```console
-$ flan --eval '[1.5.class.name, -0.0.class.name]'
-[
-  @Float,
-  @Float
-]
+$ flan
+> 1.5.class.name
+@Float
+> -0.0.class.name
+@Float
 ```
 
 ## Methods
@@ -293,41 +293,56 @@ the coercion operator).
 ### Examples
 
 ```console
-$ flan --eval 'const z = 0.0; => [[-z, - -z, -(1.5), +(-1.5), - infinity, -(-infinity), - nan], (1.5)."op -"()]'
-[
-  [
-    -0.0,
-    0.0,
-    -1.5,
-    -1.5,
-    -infinity,
-    infinity,
-    nan
-  ],
-  -1.5
-]
-$ flan --eval '[1.5 + 2.25, 7.0 / 2.0, 1.0 / 0.0, 0.0 / 0.0, 2.0 ** -1.0]'
-[
-  3.75,
-  3.5,
-  infinity,
-  nan,
-  0.5
-]
-$ flan --eval '[(2.5).round(), (-2.5).round(), (2.7).floor(), (-2.7).trunc()]'
-[
-  3.0,
-  -2.0,
-  2.0,
-  -2.0
-]
-$ flan --eval '[4.0 as Int, -0.0 as Int, (2.7).round() as Int, 1e20 as Int]'
-[
-  4,
-  0,
-  3,
-  100000000000000000000
-]
+$ flan
+> const z = 0.0
+> -z
+-0.0
+> - -z
+0.0
+> -(1.5)
+-1.5
+> +(-1.5)
+-1.5
+> - infinity
+-infinity
+> -(-infinity)
+infinity
+> - nan
+nan
+> (1.5)."op -"()
+-1.5
+
+$ flan
+> 1.5 + 2.25
+3.75
+> 7.0 / 2.0
+3.5
+> 1.0 / 0.0
+infinity
+> 0.0 / 0.0
+nan
+> 2.0 ** -1.0
+0.5
+
+$ flan
+> (2.5).round()
+3.0
+> (-2.5).round()
+-2.0
+> (2.7).floor()
+2.0
+> (-2.7).trunc()
+-2.0
+
+$ flan
+> 4.0 as Int
+4
+> -0.0 as Int
+0
+> (2.7).round() as Int
+3
+> 1e20 as Int
+100000000000000000000
 ```
 
 ## References

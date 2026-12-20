@@ -147,17 +147,14 @@ face runs it, [writing its results](../runtime/vats.md#top-level-programs)
 itself to a stream its grant has.
 
 ```console
-$ flan --eval 'const v = vats.make(dataFormats.flanCode.parse("let calls = 0\nfn main() => fn (x) { calls += 1; return [calls, x] }"))
-const f = v.init()
-=> [f(@a), f(@b)]'
-[
-  [
-    1,
-    @a
-  ],
-  [
-    2,
-    @b
-  ]
-]
+$ flan
+> const program = dataFormats.flanCode.parse(
+|   "let calls = 0; fn main() => fn (x) { calls += 1; return `${x} ${calls}` }"
+| )
+> const v = vats.make(program)
+> const f = v.init()
+> f(@a)
+"@a 1"
+> f(@b)
+"@b 2"
 ```

@@ -161,7 +161,8 @@ implementation](./implementation.md) says of itself; and `core:tty` the
 [terminal palettes](./tty.md). Each is a record, the same in every vat.
 
 ```console
-$ flan --eval 'stdout.class == base.OutputStream'
+$ flan
+> stdout.class == base.OutputStream
 true
 ```
 
@@ -190,11 +191,11 @@ Sequence numbers are given out by the vat, in the order user code makes its
 an `iota` alone.
 
 ```console
-$ flan --eval '[intrinsics.iota().sequence < intrinsics.iota().sequence, stdout.iota :<: intrinsics.iota()]'
-[
-  true,
-  true
-]
+$ flan
+> intrinsics.iota().sequence < intrinsics.iota().sequence
+true
+> stdout.iota :<: intrinsics.iota()
+true
 ```
 
 An identity-bearing object is a value like any other in most respects: it

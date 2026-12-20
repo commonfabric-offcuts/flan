@@ -33,7 +33,9 @@ continues it; a `-` before the closing run, after a last line which ends
 so, is a syntax error, there being no newline to take off.
 
 ```console
-$ fvi --no-read --write-format=compact 'const n = 5; `n is ${n},\tand "this" is $`code$``'
+$ flan
+> const n = 5
+> `n is ${n},\tand "this" is $`code$``
 "n is 5,\tand \"this\" is `code`"
 ```
 
@@ -117,29 +119,43 @@ template is, with each hole's value among its arguments, is on
 [desugaring](./desugaring.md#templates).
 
 ```console
-$ flan --eval '`[${"ab", minWidth: 4}] [${"abcdef", maxWidth: 3}] [${[1, 2]}] [${?{}[@k]}]`'
-"[ab  ] [abc] [[1,2]] []"
-
-$ flan --eval '`$$${1} $5 $${x}`'
+$ flan
+> `[${"ab", minWidth: 4}]`
+"[ab  ]"
+> `[${"abcdef", maxWidth: 3}]`
+"[abc]"
+> `[${[1, 2]}]`
+"[[1,2]]"
+> `[${?{}[@k]}]`
+"[]"
+> `$$${1} $5 $${x}`
 "$1 $5 ${x}"
+> `a ${void} b`
+entry6:1:6-9: Cannot use an expression which produces `void` as a method argument.
+> `a ${1, minWidth: 5, maxWidth: 2} b`
+entry7:1:4-33: Keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`.
 
-$ flan --eval '`a ${void} b`'
-program:1:6-9: Cannot use an expression which produces `void` as a method argument.
-
-$ flan --eval '`a ${1, minWidth: 5, maxWidth: 2} b`'
-program:1:4-33: Keyword argument `maxWidth` must not be less than `minWidth` (`5`); got `2`.
-
-$ flan --eval '`$quote{"a\"b"} $fval1{[1, "x"]} $json{{ a: [1.5] }} $debug{"s"} ${"s"}`'
-"\"a\\\"b\" [1,\"x\"] {\"a\":[1.5]} \"s\" s"
-
-$ fvi --no-read --write-format=compact '`$fval1{{ a: [1] }, layout: @indented}`'
-"{\n  a: [\n    1\n  ]\n}"
-
-$ flan --eval '`$quote{5}`'
-program:1:2-10: Template directive `quote` needs a `String`; got a value of class `Int`.
-
-$ flan --eval '`$nope{5}`'
-program:1:2-9: Unknown template directive: `nope`.
+$ flan
+> `$quote{"a\"b"}`
+"\"a\\\"b\""
+> `$fval1{[1, "x"]}`
+"[1,\"x\"]"
+> `$json{{ a: [1.5] }}`
+"{\"a\":[1.5]}"
+> `$debug{"s"} ${"s"}`
+"\"s\" s"
+> `$fval1{{ a: [1] }, layout: @indented}`
+"""
+{
+  a: [
+    1
+  ]
+}
+-"""
+> `$quote{5}`
+entry6:1:2-10: Template directive `quote` needs a `String`; got a value of class `Int`.
+> `$nope{5}`
+entry7:1:2-9: Unknown template directive: `nope`.
 ```
 
 ````scala
@@ -167,18 +183,18 @@ backtick included (`` `\${x}` `` is one, and so is `` `\` ``): a backslash
 escapes nothing the syntax reads.
 
 ```console
-$ flan --eval '[`$$5 and $`tick$``, `tab\there, \u{e9}, \\`, `a\nb`]'
-[
-  "$5 and `tick`",
-  "tab\there, é, \\",
-  """
-    a
-    b
-    -"""
-]
-
-$ flan --eval '`cost: \$5`'
-program:1:8: Invalid escape: `\$`.
+$ flan
+> `$$5 and $`tick$``
+"$5 and `tick`"
+> `tab\there, \u{e9}, \\`
+"tab\there, é, \\"
+> `a\nb`
+"""
+a
+b
+-"""
+> `cost: \$5`
+entry4:1:8: Invalid escape: `\$`.
 ```
 
 ## Rendering an array
@@ -212,30 +228,25 @@ hole's value must be an `array` with no holes; a hole which takes `void`
 (`${?x, array: ...}`) renders as nothing where it gets none, as any does.
 
 ```console
-$ flan --eval 'const names = ["ann", "bo", "cy"]
-const list = { lastSep: ", and ", pairSep: " and ", sep: ", " }
-=> [
-  `${names, array: list}`,
-  `${names[0..1], array: list}`,
-  `$quote{names, array: { close: "]", open: "[", sep: " | " }}`,
-  `${[], array: { close: ":]", empty: "[:]", open: "[:", sep: ", " }}`,
-  `${names, array: { map: fn (i, n) => `${i + 1}.${n}`, sep: " " }}`,
-  `${names, array: { sep: ", " }, maxWidth: 7}`
-]'
-[
-  "ann, bo, and cy",
-  "ann and bo",
-  "[\"ann\" | \"bo\" | \"cy\"]",
-  "[:]",
-  "1.ann 2.bo 3.cy",
-  "ann, bo"
-]
-
-$ flan --eval '`${[1].with(2, 3), array: { sep: "," }}`'
-program:1:2-39: Template keyword `array` needs an `array` with no holes; index 1 is a hole.
-
-$ flan --eval '`${[1], array: { lastSep: "," }}`'
-program:1:2-32: Keyword argument `array` must be a record of how to render an array: It has no `sep`.
+$ flan
+> const names = ["ann", "bo", "cy"]
+> const list = { lastSep: ", and ", pairSep: " and ", sep: ", " }
+> `${names, array: list}`
+"ann, bo, and cy"
+> `${names[0..1], array: list}`
+"ann and bo"
+> `$quote{names, array: { close: "]", open: "[", sep: " | " }}`
+"[\"ann\" | \"bo\" | \"cy\"]"
+> `${[], array: { close: ":]", empty: "[:]", open: "[:", sep: ", " }}`
+"[:]"
+> `${names, array: { map: fn (i, n) => `${i + 1}.${n}`, sep: " " }}`
+"1.ann 2.bo 3.cy"
+> `${names, array: { sep: ", " }, maxWidth: 7}`
+"ann, bo"
+> `${[1].with(2, 3), array: { sep: "," }}`
+entry9:1:2-39: Template keyword `array` needs an `array` with no holes; index 1 is a hole.
+> `${[1], array: { lastSep: "," }}`
+entry10:1:2-32: Keyword argument `array` must be a record of how to render an array: It has no `sep`.
 ```
 
 ## Errors

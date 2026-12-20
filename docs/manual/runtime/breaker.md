@@ -40,12 +40,11 @@ Besides [an object's](./object.md#methods):
   call.
 
 ```console
-$ fvi --no-read --write-format=compact 'import { Breaker } from core:base
-
-block k { const b = breaker k; b.break(@early); => @late }
-const b = block k { => breaker k }
-b.class == Breaker'
+$ flan
+> block k { const b = breaker k; b.break(@early); => @late }
 @early
+> const b = block k { => breaker k }
+> b.class == base.Breaker
 true
 ```
 

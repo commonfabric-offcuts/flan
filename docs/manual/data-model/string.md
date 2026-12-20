@@ -285,12 +285,13 @@ which slice a string by code points (see the methods `op [..]` and
 `op [..!]` below).
 
 ```console
-$ flan --eval '["abcdef"[1..3], "abcdef"[..!2], "a\u{1f600}b"[1..]]'
-[
-  "bcd",
-  "ab",
-  "😀b"
-]
+$ flan
+> "abcdef"[1..3]
+"bcd"
+> "abcdef"[..!2]
+"ab"
+> "a\u{1f600}b"[1..]
+"😀b"
 ```
 
 ## Methods
@@ -514,88 +515,83 @@ Whether this string starts with the given string. Every string starts with
 ### Examples
 
 ```console
-$ flan --eval '"aé🎉"[1]'
+$ flan
+> const x = "aé🎉"
+> x[1]
 "é"
-
-$ flan --eval '"aé🎉"[3] ?? ""'
+> x[3] ?? ""
 ""
-
-$ flan --eval '"aé🎉".length'
+> x.length
 3
-
-$ flan --eval '"aé🎉".displayWidth'
+> x.displayWidth
 4
-
-$ flan --eval '"ab\e]0;title".displayWidth'
+> "ab\e]0;title".displayWidth
 2
-
-$ flan --eval 'const x = "🎉bab"; => [x.locate("b"), x.locateLast("b"), x.locateSeq("ab")]'
-[
-  1,
-  3,
-  2
-]
-
-$ flan --eval '"abc".locateSeq("z") ?? -1'
--1
-
-$ flan --eval 'const x = "abc"; => [x.locateSeq("bc")?, x.locateSeq("z")?]'
-[
-  true,
-  false
-]
-
-$ flan --eval 'const x = "abab"; => [x.locate("a", from: 1), x.locateLast("a", from: 2)]'
-[
-  2,
-  2
-]
-
-$ flan --eval 'const x = "abc"; => [x.startsWith("a"), x.startsWithSeq("ab"), x.endsWithSeq("ab")]'
-[
-  true,
-  true,
-  false
-]
-
-$ flan --eval '"aé🎉".keys()'
+> x.keys()
 [
   0,
   1,
   2
 ]
 
-$ fvi --write-format=compact 'let n = 0; it.forEach(fn (-, c) { if (c == "l") { n = n + 1 } }); n' <<<'"hello"'
+$ flan
+> const x = "🎉bab"
+> x.locate("b")
+1
+> x.locateLast("b")
+3
+> x.locateSeq("ab")
 2
+> x.locateSeq("z") ?? -1
+-1
+> x.locateSeq("ab")?
+true
+> x.locateSeq("z")?
+false
+> const y = "abab"
+> y.locate("a", from: 1)
+2
+> y.locateLast("a", from: 2)
+2
+> y.startsWith("a")
+true
+> y.startsWithSeq("ab")
+true
+> y.endsWithSeq("ba")
+false
 
-$ flan --eval '"hello".map(fn (-, c) => (c == "l") ? "L" : c)'
+$ flan
+> let n = 0
+> "hello".forEach(fn (-, c) { if (c == "l") { n += 1 } })
+> n
+2
+> "hello".map(fn (-, c) => (c == "l") ? "L" : c)
 "heLLo"
 
-$ flan --eval '"a,,b,".split(",")'
+$ flan
+> "a,,b,".split(",")
 [
   "a",
   "",
   "b",
   ""
 ]
-
-$ flan --eval '"aé🎉".split("")'
+> "aé🎉".split("")
 [
   "a",
   "é",
   "🎉"
 ]
-
-$ flan --eval '["abc".split("x"), "".split(","), "".split("")]'
+> "abc".split("x")
 [
-  [
-    "abc"
-  ],
-  [
-    ""
-  ],
-  []
+  "abc"
 ]
+> "".split(",")
+[
+  ""
+]
+> "".split("")
+[]
 ```
 
 ## References

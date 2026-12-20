@@ -135,21 +135,19 @@ may depend on more than the value, such as a limit which changes as the program
 runs:
 
 ```console
-$ flan --eval 'import { from } from core:guards
-import { messageOf } from core:errors
-
-let limit = 10
-const WithinLimit = from(fn (n) => (n instanceof Int) && (n <= limit), name: @WithinLimit)
-fn reserve(n :: WithinLimit) => n
-
-const before = reserve(8)
-limit = 5
-const after = try { => reserve(8) } catch (e) { => messageOf(e) }
-=> [before, after]'
-[
-  8,
-  "The value must be accepted by `WithinLimit`; got a value of class `Int`."
-]
+$ flan
+> import { from } from core:guards
+> let limit = 10
+> const WithinLimit = from(
+|   fn (n) => (n instanceof Int) && (n <= limit),
+|   name: @WithinLimit
+| )
+> fn reserve(n :: WithinLimit) => n
+> reserve(8)
+8
+> limit = 5
+> reserve(8)
+entry7:1:1-10: The value must be accepted by `WithinLimit`; got a value of class `Int`.
 ```
 
 So `n :: WithinLimit` does not state that `n` is of some type. It states that

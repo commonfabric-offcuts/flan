@@ -49,13 +49,15 @@ vat has its own, an intrinsics object passed from one vat to another
 forwarder.
 
 ```console
-$ flan --eval '[intrinsics instanceof Object, intrinsics.class.name, intrinsics.iota.name, intrinsics :==: intrinsics]'
-[
-  true,
-  @Intrinsics,
-  "intrinsics",
-  true
-]
+$ flan
+> intrinsics instanceof Object
+true
+> intrinsics.class.name
+@Intrinsics
+> intrinsics.iota.name
+"intrinsics"
+> intrinsics :==: intrinsics
+true
 ```
 
 ## Methods
@@ -173,41 +175,34 @@ of one argument: the receiver's own comparison with another value. (An
 arithmetic method calls the operand's method named with `op `.)
 
 ```console
-$ flan --eval '[intrinsics."infix :<:"(1, 2), intrinsics."infix =="("a", "a"), intrinsics.pickle(@Pair@1, [1, 2])]'
+$ flan
+> intrinsics."infix :<:"(1, 2)
+true
+> intrinsics."infix =="("a", "a")
+true
+> intrinsics."infix =="(1)
+entry3:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
+> intrinsics.pickle(@Count@1, 3)
+#Count@1(3)
+> intrinsics.array(1, ...[2, 3])
 [
-  true,
-  true,
-  #Pair@1 [
-    1,
-    2
-  ]
+  1,
+  2,
+  3
 ]
-
-$ flan --eval 'intrinsics."infix =="(1)'
-program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
-
-$ flan --eval '[intrinsics.array(1, ...[2, 3]), intrinsics.emptyArray(2)]'
+> intrinsics.emptyArray(2)
 [
-  [
-    1,
-    2,
-    3
-  ],
-  [
-    hole * 2
-  ]
+  hole * 2
 ]
-
-$ flan --eval 'intrinsics.emptyArray(-1)'
-program:1:23-24: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
-
-$ flan --eval 'intrinsics.record(@a, 1, "b", 2, @a, 3)'
+> intrinsics.emptyArray(-1)
+entry7:1:23-24: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
+> intrinsics.record(@a, 1, "b", 2, @a, 3)
 {
   a: 3,
   b: 2
 }
-
-$ flan --eval 'intrinsics.interpolate(["a", "b", "c"], { value: 1 }, { keywords: { minWidth: 3 }, value: "x" })'
+> const x = { keywords: { minWidth: 3 }, value: "x" }
+> intrinsics.interpolate(["a", "b", "c"], { value: 1 }, x)
 "a1bx  c"
 ```
 
@@ -223,12 +218,10 @@ declared again.) In a program's
 `Intrinsics` node, which stands for the object itself.
 
 ```console
-$ flan --eval '(fn (intrinsics) => [intrinsics, 1 :<: 2, 1 == 1])(5)'
-[
-  5,
-  true,
-  true
-]
+$ flan
+> fn f(intrinsics) => `${intrinsics}, ${1 :<: 2}, ${1 == 1}`
+> f(5)
+"5, true, true"
 ```
 
 ## References

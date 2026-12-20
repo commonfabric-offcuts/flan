@@ -12,16 +12,15 @@ function:
   (see [problems](#problems)).
 
 ```console
-$ flan --eval 'import { parse } from core:options
-
-const description = {
-  options: {
-    count:   { long: "count", short: "n", takes: "a number" },
-    verbose: { long: "verbose", repeat: @all, short: "v" }
-  }
-}
-
-=> parse(description, ["-vv", "--count=3", "file.txt", "-x"])'
+$ flan
+> import { parse } from core:options
+> const description = {
+|   options: {
+|     count:   { long: "count", short: "n", takes: "a number" },
+|     verbose: { long: "verbose", repeat: @all, short: "v" }
+|   }
+| }
+> parse(description, ["-vv", "--count=3", "file.txt", "-x"])
 {
   args: [
     "file.txt",
@@ -79,47 +78,42 @@ utilities' and Go's `flag` package's, for instance): `--help` works
 whatever follows it, and a mistake before it is still reported.
 
 ```console
-$ flan --eval 'import { parse } from core:options
-
-const description = {
+$ flan
+> import { parse } from core:options
+> const description = {
+|   options: {
+|     help:    { long: "help", short: "h", stops: true },
+|     out:     { long: "out", short: "o", takes: "a path" },
+|     version: { long: "version", stops: true }
+|   }
+| }
+> parse(description, ["-ofile", "--help", "--bogus"])
+{
+  args: [
+    "--bogus"
+  ],
   options: {
-    help:    { long: "help", short: "h", stops: true },
-    out:     { long: "out", short: "o", takes: "a path" },
-    version: { long: "version", stops: true }
+    help: true,
+    out: "file"
   }
 }
-
-=> [
-  parse(description, ["-ofile", "--help", "--bogus"]),
-  parse(description, ["--version", "--help"]),
-  parse(description, ["file", "--help"])
-]'
-[
-  {
-    args: [
-      "--bogus"
-    ],
-    options: {
-      help: true,
-      out: "file"
-    }
-  },
-  {
-    args: [
-      "--help"
-    ],
-    options: {
-      version: true
-    }
-  },
-  {
-    args: [
-      "file",
-      "--help"
-    ],
-    options: {}
+> parse(description, ["--version", "--help"])
+{
+  args: [
+    "--help"
+  ],
+  options: {
+    version: true
   }
-]
+}
+> parse(description, ["file", "--help"])
+{
+  args: [
+    "file",
+    "--help"
+  ],
+  options: {}
+}
 ```
 
 ## The description
@@ -151,9 +145,10 @@ described here, or arguments which are not an array of strings, are a
 of the program rather than of its user:
 
 ```console
-$ flan --eval 'import { parse } from core:options
-parse({ options: { all: { short: "all" } } }, [])'
-program:2:1-49: Argument 1 of `parse()` must be an options description: Option `all`'s `short` is not one character.
+$ flan
+> import { parse } from core:options
+> parse({ options: { all: { short: "all" } } }, [])
+entry2:1:1-49: Argument 1 of `parse()` must be an options description: Option `all`'s `short` is not one character.
 ```
 
 ## The result
@@ -173,17 +168,16 @@ program:2:1-49: Argument 1 of `parse()` must be an options description: Option `
   the words after it.
 
 ```console
-$ flan --eval 'import { parse } from core:options
-
-const description = {
-  options: {
-    debug: { long: "debug", optional: true, takes: "a topic" },
-    input: { long: "input", repeat: @all, short: "i", takes: "a path" },
-    quiet: { long: "quiet", repeat: @last, short: "q" }
-  }
-}
-
-=> parse(description, ["-qia", "--input=b", "--debug", "-q", "--", "-z"])'
+$ flan
+> import { parse } from core:options
+> const description = {
+|   options: {
+|     debug: { long: "debug", optional: true, takes: "a topic" },
+|     input: { long: "input", repeat: @all, short: "i", takes: "a path" },
+|     quiet: { long: "quiet", repeat: @last, short: "q" }
+|   }
+| }
+> parse(description, ["-qia", "--input=b", "--debug", "-q", "--", "-z"])
 {
   args: [
     "-z"
@@ -230,36 +224,24 @@ anything which depends on more than one option's value, are the program's
 to check after it.
 
 ```console
-$ flan --eval 'import { parse } from core:options
-import { messageOf } from core:errors
-
-const description = {
-  conflicts: [[@out, @append]],
-  options:   {
-    append: { long: "append", takes: "a path" },
-    out:    { long: "out", short: "o", takes: "a path" }
-  }
+$ flan
+> import { parse } from core:options
+> const description = {
+|   conflicts: [[@out, @append]],
+|   options:   {
+|     append: { long: "append", takes: "a path" },
+|     out:    { long: "out", short: "o", takes: "a path" }
+|   }
+| }
+> parse(description, ["--out"])
+entry3:1:1-29: `--out` needs a path.
+> parse(description, ["-oa", "--append=b"])
+entry4:1:1-41: Cannot combine `--out` with `--append`.
+> try { => parse(description, ["--out"]) } catch (e) { => e.problem }
+#core.problem.CommandOptionNeedsValue@1 {
+  needs: "a path",
+  option: "--out"
 }
-
-fn check(args :: Array) {
-  try {
-    parse(description, args)
-  } catch (e) {
-    return [e.problem.tag, messageOf(e)]
-  }
-}
-
-=> [check(["--out"]), check(["-oa", "--append=b"])]'
-[
-  [
-    @core.problem.CommandOptionNeedsValue@1,
-    "`--out` needs a path."
-  ],
-  [
-    @core.problem.CommandOptionsConflict@1,
-    "Cannot combine `--out` with `--append`."
-  ]
-]
 ```
 
 ## The value

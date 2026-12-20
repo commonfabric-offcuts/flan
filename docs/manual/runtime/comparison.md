@@ -30,25 +30,19 @@ model](../data-model/README.md#equality) defines:
   compared as their values are.
 
 ```console
-$ flan --eval '[[nan :==: nan, nan == nan], [-0.0 :==: 0.0, -0.0 == 0.0], [1.0 :==: 1.0, 1.0 == 1.0]]'
-[
-  [
-    true,
-    false
-  ],
-  [
-    false,
-    true
-  ],
-  [
-    true,
-    true
-  ]
-]
-
-$ fvi --no-read --write-format=compact '1 :==: 1.0; 1 == 1.0'
+$ flan
+> nan :==: nan
+true
+> nan == nan
 false
-program:1:13-20: Cannot compare a value of class `Int` with one of class `Float`.
+> -0.0 :==: 0.0
+false
+> -0.0 == 0.0
+true
+> 1 :==: 1.0
+false
+> 1 == 1.0
+entry6:1:1-8: Cannot compare a value of class `Int` with one of class `Float`.
 ```
 
 ## The inter-type equality comparisons
@@ -61,18 +55,17 @@ program:1:13-20: Cannot compare a value of class `Int` with one of class `Float`
   equal, and `true` if not. It is the opposite of `:==:` for every pair.
 
 ```console
-$ flan --eval '[[1, "a"] :==: [1, "a"], 1 :==: 2, 1 :!=: 2]'
-[
-  true,
-  false,
-  true
-]
-
-$ flan --eval '[intrinsics."infix :==:"([1, "a"], [1, "a"]), intrinsics."infix :!=:"(1, 2)]'
-[
-  true,
-  true
-]
+$ flan
+> [1, "a"] :==: [1, "a"]
+true
+> 1 :==: 2
+false
+> 1 :!=: 2
+true
+> intrinsics."infix :==:"([1, "a"], [1, "a"])
+true
+> intrinsics."infix :!=:"(1, 2)
+true
 ```
 
 ### What the inter-type equality comparisons do
@@ -97,13 +90,15 @@ is a [`boolean`](../data-model/boolean.md).
 `op :!=:`.
 
 ```console
-$ flan --eval '[1 :==: 1.0, "abc" :==: @abc, null :==: undefined, stdout :==: stdout.iota]'
-[
-  false,
-  false,
-  false,
-  false
-]
+$ flan
+> 1 :==: 1.0
+false
+> "abc" :==: @abc
+false
+> null :==: undefined
+false
+> stdout :==: stdout.iota
+false
 ```
 
 The values inside an array, a record, a pickle, or a message are compared
@@ -112,30 +107,27 @@ contain them are not equal, and that is not an error; two of one type are
 compared by the method `op :==:` of the first.
 
 ```console
-$ flan --eval '[{ a: [1, 2.0] } :==: { a: [1, 2] }, { a: [1, 2.0], b: nan } :==: { b: nan, a: [1, 2.0] }]'
-[
-  false,
-  true
-]
+$ flan
+> { a: [1, 2.0] } :==: { a: [1, 2] }
+false
+> { a: [1, 2.0], b: nan } :==: { b: nan, a: [1, 2.0] }
+true
 ```
 
 An [identity-bearing object](./README.md#identity-bearing-objects) is equal
 only to itself:
 
 ```console
-$ flan --eval 'const mine = intrinsics.iota()
-=> [
-  mine :==: mine,
-  mine :==: intrinsics.iota(),
-  stdout :==: stdout,
-  stdout :==: stderr
-]'
-[
-  true,
-  false,
-  true,
-  false
-]
+$ flan
+> const mine = intrinsics.iota()
+> mine :==: mine
+true
+> mine :==: intrinsics.iota()
+false
+> stdout :==: stdout
+true
+> stdout :==: stderr
+false
 ```
 
 ### The method `op :==:`
@@ -147,12 +139,13 @@ argument, and yields whether the receiver and the argument are
 another type is not equal to the receiver, so the answer for it is `false`.
 
 ```console
-$ flan --eval '[[1, 2]."op :==:"([1, 2]), "a"."op :==:"("b"), "a"."op :==:"(1)]'
-[
-  true,
-  false,
-  false
-]
+$ flan
+> [1, 2]."op :==:"([1, 2])
+true
+> "a"."op :==:"("b")
+false
+> "a"."op :==:"(1)
+false
 ```
 
 ## The inter-type ordering comparisons
@@ -176,28 +169,31 @@ Each says how its two operands stand in the
   to it, and `false` if not.
 
 ```console
-$ flan --eval '[1 :<=>: 2, 2 :<=>: 2, 3 :<=>: 2]'
-[
-  @"<",
-  @"==",
-  @">"
-]
+$ flan
+> 1 :<=>: 2
+@"<"
+> 2 :<=>: 2
+@"=="
+> 3 :<=>: 2
+@">"
 
-$ flan --eval '[[1 :<: 2, 1 :<=: 2, 1 :>: 2, 1 :>=: 2], [2 :<: 2, 2 :<=: 2, 2 :>: 2, 2 :>=: 2]]'
-[
-  [
-    true,
-    true,
-    false,
-    false
-  ],
-  [
-    false,
-    true,
-    false,
-    true
-  ]
-]
+$ flan
+> 1 :<: 2
+true
+> 1 :<=: 2
+true
+> 1 :>: 2
+false
+> 1 :>=: 2
+false
+> 2 :<: 2
+false
+> 2 :<=: 2
+true
+> 2 :>: 2
+false
+> 2 :>=: 2
+true
 ```
 
 The order is total, so the trinary compare has an answer for every two
@@ -206,13 +202,15 @@ equal. `nan` is equal to itself and after every other `float`, and `-0.0` is
 before `0.0`:
 
 ```console
-$ flan --eval '[-0.0 :<=>: 0.0, 0.0 :<=>: -0.0, +infinity :<=>: nan, nan :<=>: nan]'
-[
-  @"<",
-  @">",
-  @"<",
-  @"=="
-]
+$ flan
+> -0.0 :<=>: 0.0
+@"<"
+> 0.0 :<=>: -0.0
+@">"
+> +infinity :<=>: nan
+@"<"
+> nan :<=>: nan
+@"=="
 ```
 
 ### What the inter-type ordering comparisons do
@@ -234,26 +232,21 @@ two values:
   `:>:` for `@">"`, and `:>=:` for `@">"` and `@"=="`.
 
 ```console
-$ flan --eval '[
-  [2.0 :<=>: 1, 1 :<=>: 2.0, [9] :<=>: "a", "z" :<=>: @a, null :<=>: undefined],
-  [2.0 :<: 1, 1 :<: 2.0, [9] :<: "a", "z" :<: @a, null :<: undefined]
-]'
-[
-  [
-    @"<",
-    @">",
-    @"<",
-    @"<",
-    @"<"
-  ],
-  [
-    true,
-    false,
-    true,
-    true,
-    true
-  ]
-]
+$ flan
+> 2.0 :<=>: 1
+@"<"
+> 2.0 :<: 1
+true
+> 1 :<=>: 2.0
+@">"
+> 1 :<: 2.0
+false
+> [9] :<=>: "a"
+@"<"
+> "z" :<=>: @a
+@"<"
+> null :<=>: undefined
+@"<"
 ```
 
 The [data model](../data-model/README.md#order) states the order within
@@ -263,29 +256,29 @@ are in the order of their types, which is not an error, and two of one type
 are ordered by the method `op :<=>:` of the first.
 
 ```console
-$ flan --eval '[
-  [[1, 2] :<: [1, 3], [1] :<: [1, 0], [hole, 5] :<: [0, 5], [1, "a"] :<: [1, 2]],
-  [{ a: 1 } :<: { a: 2 }, { a: 9 } :<: { b: 0 }, { a: 1 } :<: { a: 1, b: 0 }],
-  ["abc" :<: "abd", "ab" :<: "abc", #quant[m: 2.0] :<: #quant[m: 1]]
-]'
-[
-  [
-    true,
-    true,
-    true,
-    false
-  ],
-  [
-    true,
-    true,
-    true
-  ],
-  [
-    true,
-    true,
-    true
-  ]
-]
+$ flan
+> [1, 2] :<: [1, 3]
+true
+> [1] :<: [1, 0]
+true
+> [hole, 5] :<: [0, 5]
+true
+> [1, "a"] :<: [1, 2]
+false
+
+$ flan
+> { a: 1 } :<: { a: 2 }
+true
+> { a: 9 } :<: { b: 0 }
+true
+> { a: 1 } :<: { a: 1, b: 0 }
+true
+> "abc" :<: "abd"
+true
+> "ab" :<: "abc"
+true
+> #quant[m: 2.0] :<: #quant[m: 1]
+true
 ```
 
 An `iota` is ordered by its sequence number: those a program makes in the
@@ -298,11 +291,20 @@ before `stdout`, of the class `OutputStream`, though `stdout` is made
 first:
 
 ```console
-$ fvi --no-read --write-format=compact 'const one = intrinsics.iota()
-const two = intrinsics.iota()
-const f = fn () => 1
-[one :<: two, two :<: one, stdout.iota :<: one, f :<: stdout, stdout.iota :<: f.iota]'
-[true,false,true,true,true]
+$ flan
+> const one = intrinsics.iota()
+> const two = intrinsics.iota()
+> one :<: two
+true
+> two :<: one
+false
+> stdout.iota :<: one
+true
+> const f = fn () => 1
+> f :<: stdout
+true
+> stdout.iota :<: f.iota
+true
 ```
 
 ### The method `op :<=>:`
@@ -320,24 +322,26 @@ An argument of another type is a
 two types is what the comparisons do, and the method does not do it over.
 
 ```console
-$ flan --eval '[(1)."op :<=>:"(2), "b"."op :<=>:"("a"), nan."op :<=>:"(nan), [1]."op :<=>:"([1, 0])]'
-[
-  @"<",
-  @">",
-  @"==",
-  @"<"
-]
-
-$ flan --eval '(1)."op :<=>:"(2.0)'
-program:1:1-19: Cannot compare a value of class `Int` with one of class `Float`.
+$ flan
+> (1)."op :<=>:"(2)
+@"<"
+> "b"."op :<=>:"("a")
+@">"
+> nan."op :<=>:"(nan)
+@"=="
+> [1]."op :<=>:"([1, 0])
+@"<"
+> (1)."op :<=>:"(2.0)
+entry5:1:1-19: Cannot compare a value of class `Int` with one of class `Float`.
 ```
 
 Of the comparisons, values have only the methods `op :==:` and `op :<=>:`,
 and `op ==` and `op <=>`: the others are the intrinsics object's alone.
 
 ```console
-$ flan --eval '(1)."op :<:"(2)'
-program:1:1-15: Cannot call `."op :<:"()` on a value of class `Int`.
+$ flan
+> (1)."op :<:"(2)
+entry1:1:1-15: Cannot call `."op :<:"()` on a value of class `Int`.
 ```
 
 ## The intra-type comparisons
@@ -382,32 +386,33 @@ are `false` for an unordered pair, and "not before" does not mean "equal or
 after."
 
 ```console
-$ flan --eval '["a" == "a", 1 == 2, 1 != 2, [1, 2] == [1, 2]]'
-[
-  true,
-  false,
-  true,
-  true
-]
+$ flan
+> "a" == "a"
+true
+> 1 == 2
+false
+> 1 != 2
+true
+> [1, 2] == [1, 2]
+true
 
-$ flan --eval '[
-  [1 < 2, 1 >= 2, 1 <=> 2, 2 <=> 2, 3 <=> 2],
-  [nan < 1.0, nan >= 1.0, (nan <=> 1.0) ?? @unordered]
-]'
-[
-  [
-    true,
-    false,
-    @"<",
-    @"==",
-    @">"
-  ],
-  [
-    false,
-    false,
-    @unordered
-  ]
-]
+$ flan
+> 1 < 2
+true
+> 1 >= 2
+false
+> 1 <=> 2
+@"<"
+> 2 <=> 2
+@"=="
+> 3 <=> 2
+@">"
+> nan < 1.0
+false
+> nan >= 1.0
+false
+> (nan <=> 1.0) ?? @unordered
+@unordered
 ```
 
 An operator and a `??` together need parentheses, so the quaternary compare
@@ -433,11 +438,11 @@ with a `float`, a string with a symbol, or an [object](./object.md) with
 its own `iota`.
 
 ```console
-$ flan --eval '"abc" != @abc'
-program:1:1-13: Cannot compare a value of class `String` with one of class `Symbol`.
-
-$ flan --eval '1 < 1.0'
-program:1:1-7: Cannot compare a value of class `Int` with one of class `Float`.
+$ flan
+> "abc" != @abc
+entry1:1:1-13: Cannot compare a value of class `String` with one of class `Symbol`.
+> 1 < 1.0
+entry2:1:1-7: Cannot compare a value of class `Int` with one of class `Float`.
 ```
 
 Two values of one type, type by type:
@@ -458,100 +463,99 @@ Two values of one type, type by type:
   [classes](./object.md#the-value).
 
 ```console
-$ flan --eval '[
-  [[1, 2] == [1, 2, 3], [1, 2] == [], [] == [], [1, "x"] == [2, 5]],
-  [[1] < [1, 0], { a: 9 } < { b: 0 }, #T@1(9) < #U@1(0), [1, "x"] < [2, 5]],
-  [[nan] == [nan], [-0.0] == [0.0], [-0.0] < [0.0], ([nan, 1] <=> [nan, 2]) ?? @unordered]
-]'
-[
-  [
-    false,
-    false,
-    true,
-    false
-  ],
-  [
-    true,
-    true,
-    true,
-    true
-  ],
-  [
-    true,
-    false,
-    true,
-    @"<"
-  ]
-]
+$ flan
+> [1, 2] == [1, 2, 3]
+false
+> [1, 2] == []
+false
+> [] == []
+true
+> [1, "x"] == [2, 5]
+false
+> [1, [2, 3]] == [1, [2, 3]]
+true
+> [hole, 1] == [hole, 1]
+true
+> [hole, 1] == [0, 1]
+false
+> { a: 1, b: 2 } == { b: 2, a: 1 }
+true
 
-$ flan --eval '[
-  [[1, [2, 3]] == [1, [2, 3]], { a: 1, b: 2 } == { b: 2, a: 1 }, [hole, 1] == [hole, 1], [hole, 1] == [0, 1]],
-  [[1, 2] < [1, 3], { a: 1, b: 9 } < { a: 2, b: 0 }, [hole, 2] < [0, 1], #T@1(2) <=> #T@1(1)]
-]'
-[
-  [
-    true,
-    true,
-    true,
-    false
-  ],
-  [
-    true,
-    true,
-    true,
-    @">"
-  ]
-]
+$ flan
+> [1] < [1, 0]
+true
+> [1, 2] < [1, 3]
+true
+> [1, "x"] < [2, 5]
+true
+> [hole, 2] < [0, 1]
+true
+> { a: 9 } < { b: 0 }
+true
+> { a: 1, b: 9 } < { a: 2, b: 0 }
+true
+> #T@1(9) < #U@1(0)
+true
+> #T@1(2) <=> #T@1(1)
+@">"
 
-$ flan --eval '#quant[m: 1.0] == #quant[s: 1.0]'
-program:1:1-32: Cannot compare quants of different units: `m`, `s`.
+$ flan
+> [nan] == [nan]
+true
+> [nan, 1] <=> [nan, 2]
+@"<"
+> [-0.0] == [0.0]
+false
+> [-0.0] < [0.0]
+true
 
-$ flan --eval '#quant[m: 1] == #quant[m: 1.0]'
-program:1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
-
-$ flan --eval '[1] == { a: 1 }'
-program:1:1-15: Cannot compare a value of class `Array` with one of class `Record`.
+$ flan
+> #quant[m: 1.0] == #quant[s: 1.0]
+entry1:1:1-32: Cannot compare quants of different units: `m`, `s`.
+> #quant[m: 1] == #quant[m: 1.0]
+entry2:1:1-30: Cannot compare a value of class `Int` with one of class `Float`.
+> [1] == { a: 1 }
+entry3:1:1-15: Cannot compare a value of class `Array` with one of class `Record`.
 ```
 
 `float`s, and `quant`s whose values are `float`s, beside what the inter-type
 comparisons say of them:
 
 ```console
-$ flan --eval '[
-  [nan :==: nan, nan == nan, nan != nan],
-  [-0.0 :==: 0.0, -0.0 == 0.0],
-  [#quant[m: nan] :==: #quant[m: nan], #quant[m: nan] == #quant[m: nan]],
-  [#quant[m: -0.0] :==: #quant[m: 0.0], #quant[m: -0.0] == #quant[m: 0.0]]
-]'
-[
-  [
-    true,
-    false,
-    true
-  ],
-  [
-    false,
-    true
-  ],
-  [
-    true,
-    false
-  ],
-  [
-    false,
-    true
-  ]
-]
+$ flan
+> nan :==: nan
+true
+> nan == nan
+false
+> nan != nan
+true
+> -0.0 :==: 0.0
+false
+> -0.0 == 0.0
+true
+
+$ flan
+> #quant[m: nan] :==: #quant[m: nan]
+true
+> #quant[m: nan] == #quant[m: nan]
+false
+> #quant[m: -0.0] :==: #quant[m: 0.0]
+false
+> #quant[m: -0.0] == #quant[m: 0.0]
+true
 ```
 
 Two [hashes](../data-model/hash.md) of different algorithm tags are
 unequal, and ordered by their tags.
 
 ```console
-$ fvi --no-read --write-format=compact 'const one = #0x[01].hash(@sha256)
-const two = #0x[01].hash(@flan)
-[one == two, two < one]'
-[false,true]
+$ flan
+> const one = #0x[01].hash(@sha256)
+> const two = #0x[01].hash(@flan)
+> one == two
+false
+> two < one
+true
 ```
 
 An [identity-bearing object](./README.md#identity-bearing-objects) is equal
@@ -559,27 +563,24 @@ only to itself, and is ordered as the inter-type comparisons order it,
 whatever its class:
 
 ```console
-$ flan --eval 'const mine = intrinsics.iota()
-const f1 = fn () => 1
-const f2 = fn () => 1
-=> [
-  mine == mine,
-  mine == intrinsics.iota(),
-  stdout == stdout,
-  stdout == stderr,
-  f1 < f2,
-  stdin < stdout,
-  stdout == stdin
-]'
-[
-  true,
-  false,
-  true,
-  false,
-  true,
-  true,
-  false
-]
+$ flan
+> const mine = intrinsics.iota()
+> mine == mine
+true
+> mine == intrinsics.iota()
+false
+> stdout == stdout
+true
+> stdout == stderr
+false
+> stdin == stdout
+false
+> stdin < stdout
+true
+> const f1 = fn () => 1
+> const f2 = fn () => 1
+> f1 < f2
+true
 ```
 
 ### The methods `op ==` and `op <=>`
@@ -595,30 +596,30 @@ exactly when `op ==` yields `true`. An argument of another type is the
 runtime error the comparisons give.
 
 ```console
-$ flan --eval '["a"."op =="("a"), "a"."op <=>"("b"), nan."op =="(nan), nan."op <=>"(nan) ?? @unordered]'
-[
-  true,
-  @"<",
-  false,
-  @unordered
-]
-
-$ flan --eval '"a"."op =="(1)'
-program:1:1-14: Cannot compare a value of class `String` with one of class `Int`.
-
-$ flan --eval '[1]."op <=>"({ a: 1 })'
-program:1:1-22: Cannot compare a value of class `Array` with one of class `Record`.
+$ flan
+> "a"."op =="("a")
+true
+> "a"."op <=>"("b")
+@"<"
+> nan."op =="(nan)
+false
+> nan."op <=>"(nan) ?? @unordered
+@unordered
+> "a"."op =="(1)
+entry5:1:1-14: Cannot compare a value of class `String` with one of class `Int`.
+> [1]."op <=>"({ a: 1 })
+entry6:1:1-22: Cannot compare a value of class `Array` with one of class `Record`.
 ```
 
 No value has a method `op !=`, `op <`, `op <=`, `op >`, or `op >=`: those
 are the intrinsics object's alone.
 
 ```console
-$ flan --eval '(1)."op !="(2)'
-program:1:1-14: Cannot call `."op !="()` on a value of class `Int`.
-
-$ flan --eval '(1)."op <"(2)'
-program:1:1-13: Cannot call `."op <"()` on a value of class `Int`.
+$ flan
+> (1)."op !="(2)
+entry1:1:1-14: Cannot call `."op !="()` on a value of class `Int`.
+> (1)."op <"(2)
+entry2:1:1-13: Cannot call `."op <"()` on a value of class `Int`.
 ```
 
 ## Errors
@@ -627,14 +628,13 @@ An operand which produces `void` is a runtime error, as is a direct call
 of one of the methods with any number of arguments but two:
 
 ```console
-$ flan --eval '1 :!=: intrinsics.iota().name'
-program:1:8-29: Cannot use an expression which produces `void` as a method argument.
-
-$ flan --eval 'intrinsics."infix :==:"(1)'
-program:1:1-26: Method `."infix :==:"()` takes 2 arguments; got 1.
-
-$ flan --eval 'intrinsics."infix =="(1)'
-program:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
+$ flan
+> 1 :!=: intrinsics.iota().name
+entry1:1:8-29: Cannot use an expression which produces `void` as a method argument.
+> intrinsics."infix :==:"(1)
+entry2:1:1-26: Method `."infix :==:"()` takes 2 arguments; got 1.
+> intrinsics."infix =="(1)
+entry3:1:1-24: Method `."infix =="()` takes 2 arguments; got 1.
 ```
 
 Comparing values nested more than 512 levels (each array, record, pickle,

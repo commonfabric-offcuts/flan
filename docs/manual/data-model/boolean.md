@@ -47,13 +47,15 @@ What the [prefix operator](../flan/operators.md#prefix-operators) `!` calls
 ### Examples
 
 ```console
-$ flan --eval '[!true, !false, !!true, true."op !"()]'
-[
-  false,
-  true,
-  true,
-  false
-]
+$ flan
+> !true
+false
+> !false
+true
+> !!true
+true
+> true."op !"()
+false
 ```
 
 ## References

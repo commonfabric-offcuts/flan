@@ -162,14 +162,15 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
   details.
 
 ```console
-$ flan --eval '[1 .class.name, hole * [1, 2].length, "x"]'
+$ flan
+> [1 .class.name, hole * [1, 2].length, "x"]
 [
   @Int,
   hole * 2,
   "x"
 ]
-
-$ flan --eval 'const x = [hole, 1, hole]; => [...x, ...x, hole]'
+> const x = [hole, 1, hole]
+> [...x, ...x, hole]
 [
   hole,
   1,
@@ -177,8 +178,8 @@ $ flan --eval 'const x = [hole, 1, hole]; => [...x, ...x, hole]'
   1,
   hole * 2
 ]
-
-$ flan --eval 'const x = [1, 2, 3]; => [...x, 0: @first, (x.length + 1): @after]'
+> const y = [1, 2, 3]
+> [...y, 0: @first, (y.length + 1): @after]
 [
   @first,
   2,
@@ -195,8 +196,30 @@ forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
 expression, `[` always begins an array literal.
 
 ```console
-$ fvi --write-format=compact '[it[1..2], it[1..!2], it[2..], it[..!1], [hole, 1, hole * 2][1..]]' <<<'[10, 20, 30]'
-[[20,30],[20],[30],[10],[1,hole*2]]
+$ flan
+> const x = [10, 20, 30]
+> x[1..2]
+[
+  20,
+  30
+]
+> x[1..!2]
+[
+  20
+]
+> x[2..]
+[
+  30
+]
+> x[..!1]
+[
+  10
+]
+> [hole, 1, hole * 2][1..]
+[
+  1,
+  hole * 2
+]
 ```
 
 ## Methods
@@ -471,23 +494,29 @@ include it, with holes. It takes any number of arguments, none included.
 ### Examples
 
 ```console
-$ flan --eval '["a", "b", "c", "d"][2]'
+$ flan
+> ["a", "b", "c", "d"][2]
 "c"
-
-$ flan --eval 'const x = ["a", hole]; => [x[0] ?? @none, x[1] ?? @hole, x[5] ?? @none]'
+> const x = ["a", hole]
+> x[0] ?? @none
+"a"
+> x[1] ?? @hole
+@hole
+> x[5] ?? @none
+@none
+> const y = [hole, hole, 1]
+> y.length
+3
+> y.size
+1
+> [@a, hole * 2, @b].keys()
 [
-  "a",
-  @hole,
-  @none
+  0,
+  3
 ]
 
-$ flan --eval '[hole, hole, 1].length'
-3
-
-$ flan --eval '[hole, hole, 1].size'
-1
-
-$ flan --eval '[hole, 1].append(2, [3])'
+$ flan
+> [hole, 1].append(2, [3])
 [
   hole,
   1,
@@ -496,8 +525,7 @@ $ flan --eval '[hole, 1].append(2, [3])'
     3
   ]
 ]
-
-$ flan --eval '[1, 2].concat([3, 4], intrinsics.emptyArray(2), [5, 6])'
+> [1, 2].concat([3, 4], intrinsics.emptyArray(2), [5, 6])
 [
   1,
   2,
@@ -507,8 +535,7 @@ $ flan --eval '[1, 2].concat([3, 4], intrinsics.emptyArray(2), [5, 6])'
   5,
   6
 ]
-
-$ flan --eval '[hole, 1, hole].concat([hole * 2, [2]])'
+> [hole, 1, hole].concat([hole * 2, [2]])
 [
   hole,
   1,
@@ -517,8 +544,7 @@ $ flan --eval '[hole, 1, hole].concat([hole * 2, [2]])'
     2
   ]
 ]
-
-$ flan --eval '[1, 2, 3].with(1, @a, 5, @b)'
+> [1, 2, 3].with(1, @a, 5, @b)
 [
   1,
   @a,
@@ -526,44 +552,39 @@ $ flan --eval '[1, 2, 3].with(1, @a, 5, @b)'
   hole * 2,
   @b
 ]
-
-$ flan --eval '[1, 2, 3].without(0, 4)'
+> [1, 2, 3].without(0, 4)
 [
   hole,
   2,
   3,
   hole * 2
 ]
-
-$ flan --eval '[1, hole, 3].overlay([hole, 9], [hole * 3, 4])'
+> [1, hole, 3].overlay([hole, 9], [hole * 3, 4])
 [
   1,
   9,
   3,
   4
 ]
-
-$ flan --eval '[@a, hole * 2, @b].keys()'
-[
-  0,
-  3
-]
 ```
 
 ```console
-$ flan --eval 'let sum = 0; [10, hole, 30].forEach(fn (-, v) { sum = sum + v }); => sum'
+$ flan
+> let sum = 0
+> [10, hole, 30].forEach(fn (-, v) { sum += v })
+> sum
 40
 ```
 
 ```console
-$ flan --eval '[1, hole, 3].map(fn (-, v) => v * 2)'
+$ flan
+> [1, hole, 3].map(fn (-, v) => v * 2)
 [
   2,
   hole,
   6
 ]
-
-$ flan --eval '[1, 2, 3, 4].map(fn (-, v) => ?(((v % 2) == 0) ? v : (void)))'
+> [1, 2, 3, 4].map(fn (-, v) => ?(((v % 2) == 0) ? v : (void)))
 [
   hole,
   2,
@@ -573,7 +594,8 @@ $ flan --eval '[1, 2, 3, 4].map(fn (-, v) => ?(((v % 2) == 0) ? v : (void)))'
 ```
 
 ```console
-$ flan --eval '[1, hole, 2, 3, 4].filter(fn (-, v) => (v % 2) == 0)'
+$ flan
+> [1, hole, 2, 3, 4].filter(fn (-, v) => (v % 2) == 0)
 [
   2,
   4
@@ -581,24 +603,23 @@ $ flan --eval '[1, hole, 2, 3, 4].filter(fn (-, v) => (v % 2) == 0)'
 ```
 
 ```console
-$ flan --eval '[[1, "1", 2, "1"].locate("1"), [1, "1", 2, "1"].locateLast("1")]'
-[
-  1,
-  3
-]
-
-$ flan --eval '[[1, 2, hole, 1, 2].locateSeq([1, 2], from: 1), [1, hole, 2].locateSeq([1, 2]) ?? @none]'
-[
-  3,
-  @none
-]
-
-$ flan --eval '[[@a, @b].startsWith(@a), [@a, @b].endsWithSeq([@a, @b]), [].endsWith(@a)]'
-[
-  true,
-  true,
-  false
-]
+$ flan
+> const x = [1, "1", 2, "1"]
+> x.locate("1")
+1
+> x.locateLast("1")
+3
+> [1, 2, hole, 1, 2].locateSeq([1, 2], from: 1)
+3
+> [1, hole, 2].locateSeq([1, 2]) ?? @none
+@none
+> const y = [@a, @b]
+> y.startsWith(@a)
+true
+> y.endsWithSeq([@a, @b])
+true
+> [].endsWith(@a)
+false
 ```
 
 ## References

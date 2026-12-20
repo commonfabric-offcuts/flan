@@ -88,18 +88,35 @@ multiple guards at one site (such as a loop or a helper function) can pass
 `name:` or `span:` to make them distinguishable in error messages.
 
 ```console
-$ fvi --no-read --write-format=compact 'import guards from core:guards
-const Mode = guards.oneOf(@light, @dark, name: @Mode)
-const IntOrStr = guards.union(Int, String, span: { path: "app.flan", start: 10, length: 12 })
-const Ints = guards.arrayOf(Int)
-const Pos = guards.from(fn (n) => (n instanceof Int) && (n > 0), name: @Positive)
-fn show(m :: Mode, v :: IntOrStr, xs :: Ints, n :: Pos) :: IntOrStr => [m, v, xs, n].length
-[Mode.name, IntOrStr.name, Ints.name, Pos.name]
-show(@light, "ok", [1, 2], 3)
-[Ints.accepts([1, hole, 2]), Mode.accepts(@auto), Pos.accepts(-1)]'
-[@Mode,@"app.flan@10+12",@"(array guard)",@Positive]
-4
-[false,false,false]
+$ flan
+> import guards from core:guards
+> const Mode = guards.oneOf(@light, @dark, name: @Mode)
+> Mode.name
+@Mode
+> Mode.accepts(@auto)
+false
+> const site = { path: "app.flan", start: 10, length: 12 }
+> const IntOrStr = guards.union(Int, String, span: site)
+> IntOrStr.name
+@"app.flan@10+12"
+> const Ints = guards.arrayOf(Int)
+> Ints.name
+@"(array guard)"
+> Ints.accepts([1, hole, 2])
+false
+> const Pos = guards.from(
+|   fn (n) => (n instanceof Int) && (n > 0),
+|   name: @Positive
+| )
+> Pos.name
+@Positive
+> Pos.accepts(-1)
+false
+> fn show(m :: Mode, v :: IntOrStr, xs :: Ints, n :: Pos) :: IntOrStr => (
+|   `${m}, ${v}, ${xs}, ${n}`
+| )
+> show(@light, "ok", [1, 2], 3)
+"@light, ok, [1,2], 3"
 ```
 
 ## The `Guard` class
@@ -128,16 +145,39 @@ Besides [an object's](./object.md#methods), a `Guard` has:
   when identified by `span:`.
 
 ```console
-$ fvi --no-read --write-format=compact 'import { Guard } from core:base
-import { exact, union } from core:guards
-const IntOrNone = union(Int, exact(@none), name: @IntOrNone)
-const Sited = union(Int, exact(@none), span: { path: "app.flan", start: 4, length: 9 })
-[IntOrNone instanceof Guard, IntOrNone instanceof Object, IntOrNone.accepts(1), IntOrNone.accepts(@none), IntOrNone.accepts("x")]
-try { => IntOrNone.assertAccepts("x") } catch (e) { => [e.problem, errors.messageOf(e)] }
-try { => Sited.assertAccepts("x") } catch (e) { => [e.problem, errors.messageOf(e)] }'
-[true,true,true,true,false]
-[#core.problem.NotAccepted@1{className:@String,guardName:@IntOrNone},"The value must be accepted by `IntOrNone`; got a value of class `String`."]
-[#core.problem.NotAccepted@1{className:@String,span:{length:9,path:"app.flan",start:4}},"The value must be accepted by the guard made at `app.flan@4+9`; got a value of class `String`."]
+$ flan
+> import { exact, union } from core:guards
+> const IntOrNone = union(Int, exact(@none), name: @IntOrNone)
+> IntOrNone instanceof base.Guard
+true
+> IntOrNone instanceof Object
+true
+> IntOrNone.accepts(1)
+true
+> IntOrNone.accepts(@none)
+true
+> IntOrNone.accepts("x")
+false
+> IntOrNone.assertAccepts("x")
+entry8:1:1-28: The value must be accepted by `IntOrNone`; got a value of class `String`.
+> try { => IntOrNone.assertAccepts("x") } catch (e) { => e.problem }
+#core.problem.NotAccepted@1 {
+  className: @String,
+  guardName: @IntOrNone
+}
+> const span = { path: "app.flan", start: 4, length: 9 }
+> const Sited = union(Int, exact(@none), :span)
+> Sited.assertAccepts("x")
+entry12:1:1-24: The value must be accepted by the guard made at `app.flan@4+9`; got a value of class `String`.
+> try { => Sited.assertAccepts("x") } catch (e) { => e.problem }
+#core.problem.NotAccepted@1 {
+  className: @String,
+  span: {
+    length: 9,
+    path: "app.flan",
+    start: 4
+  }
+}
 ```
 
 ## The value
@@ -154,12 +194,12 @@ returning a non-`Boolean`, or a custom guard whose `.accepts()` returns a
 non-`Boolean` is a runtime error:
 
 ```console
-$ flan --eval 'import { union } from core:guards; union(Int, 42)'
-program:1:36-49: Argument 2 of `union()` must be a guard; got a value of class `Int`.
-
-$ flan --eval 'import { exact } from core:guards; exact(1, span: { start: -1 })'
-program:1:36-64: Keyword argument `span` must be a span record: `start` must be an `int`, not negative.
-
-$ flan --eval 'import { from } from core:guards; const G = from(fn (-) => 1); G.accepts(0)'
-program:1:64-75: The result of the function given to `from()` must be a `Boolean`; got a value of class `Int`.
+$ flan
+> import { exact, from, union } from core:guards
+> union(Int, 42)
+entry2:1:1-14: Argument 2 of `union()` must be a guard; got a value of class `Int`.
+> exact(1, span: { start: -1 })
+entry3:1:1-29: Keyword argument `span` must be a span record: `start` must be an `int`, not negative.
+> from(fn (-) => 1).accepts(0)
+entry4:1:1-28: The result of the function given to `from()` must be a `Boolean`; got a value of class `Int`.
 ```

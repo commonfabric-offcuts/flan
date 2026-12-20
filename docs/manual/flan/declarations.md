@@ -99,49 +99,51 @@ only on where the name is written.
 Any value can be bound, an object included:
 
 ```console
-$ fvi --no-read --write-format=compact 'const n = [1, 2, 3].length
-[n, n]
-const make = fn () => intrinsics.iota()
-const first = make()
-const second = make()
-[first == first, first != second, second.sequence - first.sequence]
-const shown = first.name ?? "(unnamed)"
-shown'
-[3,3]
-[true,true,1]
+$ flan
+> const n = [1, 2, 3].length
+> n * n
+9
+> const make = fn () => intrinsics.iota()
+> const first = make()
+> const second = make()
+> first == first
+true
+> first != second
+true
+> const shown = first.name ?? "(unnamed)"
+> shown
 "(unnamed)"
+> x; const x = 1
+entry10:1:1: Unbound variable: `x`.
+> const x = 1
+> { const x = x + 1; => x }
+entry12:1:13: Cannot use `x` in its own declaration.
+> const x = 2
+entry13:1:7: Cannot declare `x` twice.
+> [const y = 1]
+entry14:1:2: Cannot use `const` except to begin a statement.
+
+$ flan
+> const n :: Int = 42
+> n
+42
+> const ?s :: String = void
+> s?
+false
+> const ?t :: String = "hi"
+> t
+"hi"
+> const m :: Int = "no"
+entry7:1:12-14: The value must be accepted by `Int`; got a value of class `String`.
+> const G :: G = 1
+entry8:1:12: Cannot use `G` in its own declaration.
+> let G = Int
+> const x :: G = 1
+entry10:1:12: Cannot use `G` as a guard: it is a `let` variable.
 
 $ fvi --write-format=compact 'it; const items = it[@a]; const it = items.length; it' <<<'{ a: [1, 2] }'
 {a:[1,2]}
 2
-
-$ flan --eval 'x; unused const x = 1'
-program:1:1: Unbound variable: `x`.
-
-$ flan --eval 'const x = 1; => { const x = x + 1; => x }'
-program:1:29: Cannot use `x` in its own declaration.
-
-$ flan --eval 'const x = 1; const x = 2'
-program:1:20: Cannot declare `x` twice.
-
-$ flan --eval '[const x = 1]'
-program:1:2: Cannot use `const` except to begin a statement.
-
-$ fvi --no-read --write-format=compact 'const n :: Int = 42
-const ?s :: String = void
-const ?t :: String = "hi"
-[n, s?, t]'
-[42,false,"hi"]
-
-$ fvi --no-read --write-format=compact 'const n :: Int = "no"
-n'
-program:1:12-14: The value must be accepted by `Int`; got a value of class `String`.
-
-$ flan --eval 'const G :: G = 1; => G'
-program:1:12: Cannot use `G` in its own declaration.
-
-$ flan --eval 'let G = Int; const x :: G = 1; => x'
-program:1:25: Cannot use `G` as a guard: it is a `let` variable.
 ```
 
 ## `let` declarations and assignments
@@ -241,64 +243,61 @@ let ?<i>name</i> :: <i>Guard</i>
   variable.
 
 ```console
-$ flan --eval 'let n = 0
-let i = 1
-while (i <= 100) {
-  n = n + i
-  i = i + 1
-}
-=> n'
+$ flan
+> let n = 0
+> let i = 1
+> while (i <= 100) {
+|   n = n + i
+|   i = i + 1
+| }
+> n
 5050
-
-$ flan --eval 'let n = 0
-let i = 1
-while (i <= 100) {
-  n += i
-  i += 1
-}
-=> n'
+> n = 0
+> i = 1
+> while (i <= 100) {
+|   n += i
+|   i += 1
+| }
+> n
 5050
+> fn counter() :: Function {
+|   let n = 0
+|   return fn () :: Int { n = n + 1; return n }
+| }
+> const next = counter()
+> next()
+1
+> next()
+2
+> const c = 1
+> c = 2
+entry14:1:1: Cannot bind `const c`.
 
-$ flan --eval 'fn counter() :: Function {
-  let n = 0
-  return fn () :: Int { n = n + 1; return n }
-}
-const next = counter()
-next()
-next()
-=> next()'
-3
-
-$ flan --eval 'let ?found
-const xs = [3, 8, 5]
-let i = 0
-while (i < xs.length) {
-  if (xs[i] > 4) { found = xs[i]; break }
-  i = i + 1
-}
-=> found ?? @none'
+$ flan
+> let ?found
+> const xs = [3, 8, 5]
+> let i = 0
+> while (i < xs.length) {
+|   if (xs[i] > 4) { found = xs[i]; break }
+|   i = i + 1
+| }
+> found ?? @none
 8
 
-$ flan --eval 'const c = 1; c = 2'
-program:1:14: Cannot bind `const c`.
-
-$ flan --eval 'let n :: Int = 1
-n += 4
-=> n'
+$ flan
+> let n :: Int = 1
+> n += 4
+> n
 5
-
-$ flan --eval 'let ?s :: String
-s = "ok"
-const a = s
-s = ?void
-=> [a, s?]'
-[
-  "ok",
-  false
-]
-
-$ flan --eval 'let n :: Int = 1; n = "no"; => n'
-program:1:19-26: The value must be accepted by `Int`; got a value of class `String`.
+> n = "no"
+entry4:1:1-8: The value must be accepted by `Int`; got a value of class `String`.
+> let ?s :: String
+> s = "ok"
+> s
+"ok"
+> s = ?void
+> s?
+false
 ```
 
 ## Unused bindings

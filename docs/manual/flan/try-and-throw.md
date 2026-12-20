@@ -73,18 +73,18 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   and it may stand wherever one may.
 
 ```console
-$ flan --eval 'try { => [1][@x] } catch (e) { => e.problem }'
+$ flan
+> try { => [1][@x] } catch (e) { => e.problem }
 #core.problem.IndexNotInt@1 {
   className: @Symbol
 }
-
-$ flan --eval 'try { throw #my.Oops@1 { x: 1 } } catch (e) { => [e.problem, e.cause ?? @none] }'
-[
-  #my.Oops@1 {
-    x: 1
-  },
-  @none
-]
+> const error = try { throw #my.Oops@1 { x: 1 } } catch (e) { => e }
+> error.problem
+#my.Oops@1 {
+  x: 1
+}
+> error.cause ?? @none
+@none
 ```
 
 **The stack** is captured when an error is made, as JS does it: the frames
@@ -97,21 +97,23 @@ takes time in proportion to the depth of the calls; throwing an error
 already made does not.
 
 ```console
-$ flan --eval 'fn f() { throw #a@1(1) }; => try { => f() } catch (e) { => e.stack }'
+$ flan
+> fn f() { throw #a@1(1) }
+> try { => f() } catch (e) { => e.stack }
 [
   {
     name: @f,
     span: {
       length: 13,
-      path: "program",
+      path: "entry1",
       start: 9
     }
   },
   {
     span: {
       length: 3,
-      path: "program",
-      start: 38
+      path: "entry2",
+      start: 9
     }
   }
 ]
@@ -126,8 +128,9 @@ other pickle. [`core:errors`](../runtime/errors.md) has the functions which
 render these, `messageOf()` and `locationOf()`.
 
 ```console
-$ flan --eval 'throw #my.Oops@1 { x: 1 }'
-program:1:1-25: #my.Oops@1{x:1}
+$ flan
+> throw #my.Oops@1 { x: 1 }
+entry1:1:1-25: #my.Oops@1{x:1}
 ```
 
 **What a `catch` catches:** a `catch` catches every `Error` a `throw`

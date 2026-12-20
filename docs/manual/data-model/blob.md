@@ -124,11 +124,12 @@ forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
 (see the methods `op [..]` and `op [..!]` below).
 
 ```console
-$ flan --eval '[#0x[01020304][1..2], #0x[01020304][..!1]]'
-[
-  #0x[0203],
-  #0x[01]
-]
+$ flan
+> const x = #0x[01020304]
+> x[1..2]
+#0x[0203]
+> x[..!1]
+#0x[01]
 ```
 
 ## Methods
@@ -308,40 +309,36 @@ with `#0x[]`.
 ### Examples
 
 ```console
-$ flan --eval '#0x[00ff10][1]'
+$ flan
+> const x = #0x[00ff10]
+> x[1]
 255
-
-$ flan --eval '#0x[00ff10][3] ?? -1'
+> x[3] ?? -1
 -1
-
-$ flan --eval '#0x[00ff10].length'
+> x.length
 3
-
-$ flan --eval '#0x[00ff10].keys()'
+> x.keys()
 [
   0,
   1,
   2
 ]
-
-$ fvi 'let sum = 0; it.forEach(fn (-, b) { sum = sum + b }); sum' <<<'#0x[00ff10]'
+> let sum = 0
+> x.forEach(fn (-, b) { sum += b })
+> sum
 271
-
-$ flan --eval '#0x[00ff10].map(fn (-, b) => 255 - b)'
+> x.map(fn (-, b) => 255 - b)
 #0x[ff00ef]
-
-$ flan --eval 'const x = #0x[00ff10]; => [x.locate(255), x.locateSeq(#0x[ff10]), x.locate(7) ?? -1]'
-[
-  1,
-  1,
-  -1
-]
-
-$ flan --eval 'const x = #0x[00ff10]; => [x.startsWith(0), x.endsWithSeq(#0x[10])]'
-[
-  true,
-  true
-]
+> x.locate(255)
+1
+> x.locateSeq(#0x[ff10])
+1
+> x.locate(7) ?? -1
+-1
+> x.startsWith(0)
+true
+> x.endsWithSeq(#0x[10])
+true
 ```
 
 ## References

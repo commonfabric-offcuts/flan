@@ -41,22 +41,23 @@ When `C`'s construction returns, the object is [ready](#readiness), and
 `new` gives it.
 
 ```console
-$ flan --eval 'let log = []
-fn note(x :: Symbol) :: Symbol { log = log.append(x); return x }
-class A {
-  unused const a = note(@a)
-  constructor() { note(@aBody) }
-}
-class B extends A {
-  unused const b = note(@b)
-  constructor() {
-    note(@bBody)
-    super()
-    note(@bAfter)
-  }
-}
-unused const obj = new B()
-=> log'
+$ flan
+> let log = []
+> fn note(x :: Symbol) :: Symbol { log = log.append(x); return x }
+> class A {
+|   unused const a = note(@a)
+|   constructor() { note(@aBody) }
+| }
+> class B extends A {
+|   unused const b = note(@b)
+|   constructor() {
+|     note(@bBody)
+|     super()
+|     note(@bAfter)
+|   }
+| }
+> const obj = new B()
+> log
 [
   @b,
   @bBody,
@@ -168,25 +169,23 @@ Work which needs the whole object, such as calling its methods, goes in a
 static method which calls `new` and then works with the result:
 
 ```console
-$ flan --eval 'class Account {
-  const owner
-  const balance
-
-  constructor(owner :: Symbol, balance :: Int) {}
-
-  static public opened(owner :: Symbol) :: Account {
-    const a = new Account(owner, 0)
-    a.audit()
-    return a
-  }
-
-  public audit() :: Array => [owner, balance]
-}
-=> Account.opened(@ann).audit()'
-[
-  @ann,
-  0
-]
+$ flan
+> class Account {
+|   const owner
+|   const balance
+|
+|   constructor(owner :: Symbol, balance :: Int) {}
+|
+|   static public opened(owner :: Symbol) :: Account {
+|     const a = new Account(owner, 0)
+|     a.audit()
+|     return a
+|   }
+|
+|   public audit() :: String => `${owner} has ${balance}`
+| }
+> Account.opened(@ann).audit()
+"@ann has 0"
 ```
 
 ## Class initialization
@@ -220,28 +219,20 @@ part of `C`, from the topmost down, then its own, each with `this` the class
 the last returns, `C` is [ready](#class-readiness).
 
 ```console
-$ flan --eval 'let log = []
-class A {
-  static const TAG = this.name
-  static { log = [...log, [@A, TAG]] }
-}
-unused class B extends A {
-  static { log = [...log, [@B, this.name]] }
-}
-=> log'
+$ flan
+> let log = []
+> class A {
+|   static const TAG = this.name
+|   static { log = log.append(`A for ${TAG}`) }
+| }
+> class B extends A {
+|   static { log = log.append(`B for ${this.name}`) }
+| }
+> log
 [
-  [
-    @A,
-    @A
-  ],
-  [
-    @A,
-    @B
-  ],
-  [
-    @B,
-    @B
-  ]
+  "A for @A",
+  "A for @B",
+  "B for @B"
 ]
 ```
 
@@ -262,19 +253,19 @@ which should exist once for a whole hierarchy has a place of its own, the
 scope outside the class:
 
 ```console
-$ flan --eval 'let made = 0
-class Shape {
-  constructor() { made += 1 }
-  static public made() :: Int => made
-}
-class Square extends Shape {}
-new Shape()
-new Square()
-=> [Shape.made(), Square.made()]'
-[
-  2,
-  2
-]
+$ flan
+> let made = 0
+> class Shape {
+|   constructor() { made += 1 }
+|   static public made() :: Int => made
+| }
+> class Square extends Shape {}
+> const shape = new Shape()
+> const square = new Square()
+> Shape.made()
+2
+> Square.made()
+2
 ```
 
 ### Static definite assignment
@@ -307,12 +298,13 @@ the static constructor uses a static helper function or a static member
 class only once every static variable is assigned.
 
 ```console
-$ flan --eval 'class P {
-  static const K = 1
-  static fn h() :: Int => K
-  static const J = h()
-}'
-program:4:20: Cannot use static helper function `h` before every static variable is assigned.
+$ flan
+> class P {
+|   static const K = 1
+|   static fn h() :: Int => K
+|   static const J = h()
+| }
+entry1:4:20: Cannot use static helper function `h` before every static variable is assigned.
 ```
 
 ### Static member classes
@@ -350,22 +342,22 @@ ready. Before then:
 * A class whose static initialization fails, by a `throw`, is never ready.
 
 ```console
-$ flan --eval 'class Point {
-  const x
-  constructor(x :: Int) {}
-  static const ORIGIN = new Point(0)
-  static const READY = this.objectReady
-  static public origin() :: Array => [ORIGIN.getX(), READY]
-  public getX() :: Int => x
-}
-=> [Point.origin(), Point.objectReady]'
-[
-  [
-    0,
-    false
-  ],
-  true
-]
+$ flan
+> class Point {
+|   const x
+|   constructor(x :: Int) {}
+|   static const ORIGIN = new Point(0)
+|   static const READY = this.objectReady
+|   static public origin() :: Point => ORIGIN
+|   static public wasReady() :: Boolean => READY
+|   public getX() :: Int => x
+| }
+> Point.origin().getX()
+0
+> Point.wasReady()
+false
+> Point.objectReady
+true
 ```
 
 ## Errors
