@@ -47,11 +47,10 @@ made.
 
 * By [<code>new Error(<i>problem</i>, cause: <i>c</i>, stack:
   <i>s</i>)</code>](../flan/expressions.md#construction-new),
-  the class's `op new`: `problem` a pickle, `cause` an `Error`, and `stack`
-  an `array` of frames, each a record `{ span, name? }` as above, its span
-  holding only the fields a span has (`[]` for none), the keyword arguments
-  each optional. It captures the stack at the `new` unless given one, its
-  first frame the `new` itself. A wrong argument is a catchable error, as any method's is.
+  the class's `op new`, whose arguments its [reference
+  entry](../../reference/core/base/Error.md#constructor) specifies. It captures
+  the stack at the `new` unless given one, its first frame the `new` itself. A
+  wrong argument is a catchable error, as any method's is.
 * By a `throw` of a pickle, or the braced <code>throw { <i>problem</i>, cause:
   <i>c</i>, stack: <i>s</i> }</code>, which is the same construction:
   <code>throw <i>pickle</i></code> makes what <code>throw new
@@ -84,30 +83,6 @@ calls are; throwing one already made does not.
 
 ## Methods
 
-Besides those every object has (see [objects](./object.md)), `.class`, which is
-`Error`, and `.iota`, an error has these.
-
-### `.problem`
-
-```
-.problem :: Pickle
-```
-
-The problem.
-
-### `.stack`
-
-```
-.stack :: [...Record]
-```
-
-The frames. It is made the first time it is read, and is the same value each
-time after.
-
-### `.cause`
-
-```
-.cause :: ?Error
-```
-
-The error this one wraps, or `void`.
+Besides [an object's](./object.md#methods), an error has the getters `.problem`,
+`.stack`, and `.cause`, which give what it carries. The class's [reference
+page](../../reference/core/base/Error.md) specifies them, and the constructor.

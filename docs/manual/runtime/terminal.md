@@ -23,48 +23,18 @@ The terminal object is an [object](./object.md) of the [class](./class.md)
 
 ## Methods
 
-Besides [an object's](./object.md#methods), the terminal object has these.
+Besides [an object's](./object.md#methods), the terminal object has `.isPresent`,
+which is whether there is a controlling terminal, and `.queryBackground()`,
+which asks it for its background color. The class's [reference
+page](../../reference/core/base/Terminal.md) specifies them.
 
-### `.isPresent`
-
-```
-.isPresent :: Boolean
-```
-
-`true` if there is a controlling terminal, and `false` if not. For `fvi` and
-`flan`, there is one when the device `/dev/tty` can be opened, which is the
-first step of asking the terminal anything: a process started without one (by a
-service manager or `cron`, or in a new session, as with `setsid`) has none, even
-if a standard stream is a terminal. Whether a standard stream is a terminal is
-the stream's [`.isTerminal`](./streams.md#isterminal-of-outputstream). The
-answer is found the first time it is read, and stays the same for the rest of
-the run.
-
-### `.queryBackground()`
-
-```
-.queryBackground() :: ?String
-```
-
-Asks the controlling terminal for its background color, and gives it as
-`"#rrggbb"`: `#` and two lowercase hex digits for each of red, green, and blue.
-It [produces `void`](../flan/evaluation.md#producing-void) if there is no
-answer: if there is no controlling terminal (`.isPresent` is `false`), if the
-terminal does not answer in time, or if its answer is not understood. Each call
-asks anew. Whether the color suits light or dark text is [`core:tty`'s
-`modeOf()`](./tty.md#what-it-holds)'s to judge, not this method's.
-
-### Examples
+Nothing about the terminal itself is an error: where there is no terminal, or one
+which does not answer, `.queryBackground()` [produces
+`void`](../flan/evaluation.md#producing-void).
 
 Run with no controlling terminal:
 
 ```console
-$ flan --eval 'terminal.isPresent'
-false
-
-$ flan --eval 'terminal.queryBackground() ?? "#ffffff"'
-"#ffffff"
-
 $ flan --eval 'import { modeOf } from core:tty
 
 => modeOf(terminal.queryBackground() ?? "#ffffff")'
@@ -89,15 +59,3 @@ and no program has read yet, and reading them reads that too. When the
 standard input is a terminal, taken to be the same one, that input is kept
 for the standard input, which delivers it before anything else; otherwise it
 is lost.
-
-## Errors
-
-`.queryBackground()` takes no arguments: an argument is a
-[runtime error](../flan/errors.md#runtime-error-catalog), as for any method
-called with too many. Nothing about the terminal itself is an error: no
-terminal, or one which does not answer, is `void`.
-
-```console
-$ flan --eval 'terminal.queryBackground(1)'
-program:1:1-27: Method `.queryBackground()` takes 0 arguments; got 1.
-```

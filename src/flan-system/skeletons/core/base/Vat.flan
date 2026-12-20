@@ -1,0 +1,177 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import { arrayOf } from core:guards
+
+const Vats = arrayOf(Vat)
+
+---
+A vat, as the program which made it has it. A vat runs another program, with
+identities of its own, and with only the capabilities which it is granted. The
+program which has the `Vat` is its **controller**. The manual's page on [making
+vats](../../../../../docs/manual/runtime/vats.md) specifies it.
+
+A program makes one with [`vats.make()`](./Vats.flan#make), and then initializes
+it, once, with [`.init()`](#init). That gives the vat's **face**, which is what
+the program calls from then on. The other methods are for controlling the vat: to
+end it, to find out why it ended, and to reach the vats which it made.
+
+A vat ends when its controller ends it, or when the controller itself ends, when
+its initialization fails, when its program calls `exit` or raises an error which
+[ends the run](../../../../../docs/manual/flan/errors.md#errors-which-end-the-run),
+or when the engine fails. Every call into it from then on is the error
+[`VatEnded`](../../../../../docs/manual/flan/errors.md#vatended). It keeps
+nothing but why it ended, and its children.
+---
+export final class Vat extends Object {
+  ---
+  The vats which this vat made, in the order made, as `Vat`s of the controller's
+  own. Each may be controlled as this one is, so that the controller reaches the
+  whole tree of vats beneath it, whatever state each is in. It is the same object
+  for a child each time.
+
+  An ended child is among them until the controller drops it, with
+  [`.reap()`](#reap). A vat which was not granted `vats` has no children.
+
+  ```console
+  $ flan
+  > const child  = dataFormats.flanCode.parse("=> 1")
+  > const parent = dataFormats.flanCode.parse("=> vats.make(child).init()")
+  > const v = vats.make(parent)
+  > v.init({ :child, :vats })
+  1
+  > v.children.length
+  1
+  > v.children[0].ended
+  false
+  ```
+  ---
+  public "get children"() :: Vats {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Ends the vat, with the problem
+  [`EndedByController`](../../../../../docs/manual/flan/errors.md#endedbycontroller).
+  No more of its program runs, and it releases what it holds: the files which it
+  opened are closed, and the vats which it made end too. On a vat which has
+  ended, it does nothing, and `.endReason` stays what it was.
+
+  ```console
+  $ flan
+  > const program = dataFormats.flanCode.parse("=> fn (x) => x")
+  > const v = vats.make(program)
+  > const f = v.init()
+  > v.end()
+  > f(5)
+  entry5:1:1-4: The vat has ended: The vat was ended by its controller.
+  ```
+  ---
+  public end() :: void {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Whether the vat has ended.
+
+  ```console
+  $ flan
+  > const v = vats.make(dataFormats.flanCode.parse("=> 1"))
+  > v.ended
+  false
+  > v.end()
+  > v.ended
+  true
+  ```
+  ---
+  public "get ended"() :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The problem which ended the vat, or `void` while it has not ended. It is data,
+  and so may be passed on, to another vat included. The manual's section on
+  [errors](../../../../../docs/manual/runtime/vats.md#errors) has what they are.
+
+  ```console
+  $ flan
+  > const v = vats.make(dataFormats.flanCode.parse("=> 1"))
+  > v.endReason?
+  false
+  > v.end()
+  > v.endReason
+  #core.problem.EndedByController@1 {}
+  ```
+  ---
+  public "get endReason"() :: ?Pickle {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Initializes the vat: hands it its grant, and runs its program's
+  initialization. The manual's section on [initialization and the
+  face](../../../../../docs/manual/runtime/vats.md#initialization-and-the-face)
+  has what that is for each kind of program.
+
+  It may be called once. A second call is the error
+  [`VatAlreadyInitialized`](../../../../../docs/manual/flan/errors.md#vatalreadyinitialized).
+  An error which the initialization raises is raised here, and ends the vat, with
+  the problem
+  [`VatInitFailed`](../../../../../docs/manual/flan/errors.md#vatinitfailed).
+
+  ```console
+  $ flan
+  > const program = dataFormats.flanCode.parse("=> fn (x) => x + n")
+  > const v = vats.make(program)
+  > const add = v.init({ n: 10 })
+  > add(5)
+  15
+  > v.init({ n: 20 })
+  entry5:1:1-17: Cannot initialize a vat twice.
+  ```
+
+  * args:
+    * grant: What the vat is given, which [crosses into
+      it](../../../../../docs/manual/runtime/vats.md#what-crosses). For a program
+      which takes its grant through the names it uses free, it must be a record,
+      and none is the same as an empty one.
+  * returns: The vat's face, which crosses out of it, or `void` if its program
+    gives none.
+  ---
+  public init(unused grant :: ?Any) :: ?Any {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Drops an ended child from [`.children`](#children), and with it everything
+  beneath it. Nothing else drops one, so a program which runs for long, and makes
+  many vats, reaps each when it is done with it. The `Vat` which was dropped still
+  tells that it ended, and why.
+
+  ```console
+  $ flan
+  > const child  = dataFormats.flanCode.parse("=> 1")
+  > const parent = dataFormats.flanCode.parse("=> vats.make(child).init()")
+  > const v = vats.make(parent)
+  > v.init({ :child, :vats })
+  1
+  > const c = v.children[0]
+  > v.reap(c)
+  entry6:1:1-9: Cannot reap a vat which has not ended.
+  > c.end()
+  > v.reap(c)
+  > v.children
+  []
+  ```
+
+  * args:
+    * child: The child. One which has not ended is the error
+      [`VatNotEnded`](../../../../../docs/manual/flan/errors.md#vatnotended), so
+      a controller ends it first. A vat which is not in `.children`, such as one
+      which was reaped already, is the error
+      [`NotAChildVat`](../../../../../docs/manual/flan/errors.md#notachildvat).
+  ---
+  public reap(unused child :: Vat) :: void {
+    throw #core.DocSkeleton@1 {}
+  }
+}

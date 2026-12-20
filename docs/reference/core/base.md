@@ -23,14 +23,34 @@ types. Its import of any other is on that class's page.
 
 ## Classes
 
+* [`Breaker`](./base/Breaker.md): What ends the evaluation of a block early.
+* [`Debugger`](./base/Debugger.md): The capability which shows the state of
+  objects.
+* [`DebuggerFormat`](./base/DebuggerFormat.md): The data format which shows the
+  state of objects, a `debugger`'s [`.format`](./base/Debugger.md#format).
+* [`Error`](./base/Error.md): What a `throw` throws, and a `catch` catches.
+* [`FileSystem`](./base/FileSystem.md): The capability to open files, each as a
+  stream.
+* [`FormatReader`](./base/FormatReader.md): What reads a series of values from
+  an input, in one data format.
 * [`InputStream`](./base/InputStream.md): A place which a program reads bytes
   from, such as `stdin`, the standard input.
 * [`Iota`](./base/Iota.md): The least thing which has identity: a sequence
   number, which is its identity, and possibly a name.
+* [`OutputStream`](./base/OutputStream.md): A place which a program prints to,
+  such as `stdout`, the standard output.
 * [`RewindableInputStream`](./base/RewindableInputStream.md): An input stream
   which a program can rewind, made by wrapping another.
+* [`StreamMark`](./base/StreamMark.md): A place in a rewindable input stream,
+  which the stream can be rewound to.
 * [`String`](./base/String.md): A `string`, a sequence of zero or more Unicode
   code points.
+* [`Terminal`](./base/Terminal.md): The way to the controlling terminal, which
+  is the terminal that the process runs under, whether or not its standard
+  streams go to it.
+* [`Vat`](./base/Vat.md): A vat, as the program which made it has it.
+* [`Vats`](./base/Vats.md): The capability to make vats, each of which runs
+  another program, with only the capabilities it is granted.
 
 These others have no page here. The manual's [class
 tree](../../manual/runtime/class.md#the-class-tree) has a link to what it states
@@ -40,14 +60,8 @@ about each one.
 * `Array`
 * `Blob`
 * `Boolean`
-* `Breaker`
 * `Class`
-* `Debugger`
-* `DebuggerFormat`
-* `Error`
-* `FileSystem`
 * `Float`
-* `FormatReader`
 * `Forwarder`
 * `Function`
 * `Guard`
@@ -57,14 +71,9 @@ about each one.
 * `Message`
 * `Null`
 * `Object`
-* `OutputStream`
 * `Pickle`
 * `Quant`
 * `Record`
-* `StreamMark`
 * `Symbol`
-* `Terminal`
 * `Undefined`
 * `Value`
-* `Vat`
-* `Vats`
