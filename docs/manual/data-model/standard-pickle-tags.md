@@ -67,7 +67,8 @@ Crypto normalized spelling, such as `Ed25519` or `RSA-PSS`.
 The payload is a [`record`](record.md) of exactly three properties:
 `algorithm`, a non-empty
 [`string`](../../../src/flan-system/skeletons/core/base/String.flan), and
-`publicKey` and `privateKey`, each a [`blob`](blob.md).
+`publicKey` and `privateKey`, each a
+[`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan).
 
 ```json5
 #KeyPair@1 {

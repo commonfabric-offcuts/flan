@@ -82,29 +82,31 @@ JavaScript has one number type, the IEEE 754 double, beside the separate
 `bigint`, and its arithmetic converts strings and booleans to numbers
 freely, though it does not mix a `bigint` with a number. In Flan, an
 [`int`](../../../src/flan-system/skeletons/core/base/Int.flan) is an integer of
-any size and a [`float`](../data-model/float.md) is a double: `1` and `1.0` are
-values of different types, and never equal. Arithmetic does not mix them:
-`1 + 1.0` is a runtime error, and so is `1 == 1.0`. `/` on two `int`s gives an
-`int`, truncated toward zero, as in the C family. A conversion is written with
-[`as`](./operators.md#the-coercion-operator-as), and is exact or an error: a
-lossy one is written out, as `x.round() as Int`.
+any size and a
+[`float`](../../../src/flan-system/skeletons/core/base/Float.flan) is a double:
+`1` and `1.0` are values of different types, and never equal. Arithmetic does
+not mix them: `1 + 1.0` is a runtime error, and so is `1 == 1.0`. `/` on two
+`int`s gives an `int`, truncated toward zero, as in the C family. A conversion
+is written with [`as`](./operators.md#the-coercion-operator-as), and is exact or
+an error: a lossy one is written out, as `x.round() as Int`.
 
 Why: a `float` may carry error from its own computation, so an `int` and a
 `float` that look alike may not be the same number, and mixing them is
 made loud rather than quietly right or wrong ("death before confusion").
 
 Defined in: [`int`](../../../src/flan-system/skeletons/core/base/Int.flan),
-[`float`](../data-model/float.md), [Arithmetic
+[`float`](../../../src/flan-system/skeletons/core/base/Float.flan), [Arithmetic
 operators](./operators.md#arithmetic-operators).
 
 ### Symbols are names, and have a literal
 
 JavaScript's `Symbol.for("name")` makes a registered symbol, which has no
 literal syntax and is rarely used as data. Flan's
-[`symbol`](../data-model/symbol.md) is a name used as a value, written
-`@name` (or `@"any name"`), and is everywhere a name is: every record key
-is a symbol, as are a class's name, a pickle's tag, and a message's
-name. A symbol is not a string: `@abc` and `"abc"` are different values.
+[`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan) is a name
+used as a value, written `@name` (or `@"any name"`), and is everywhere a name
+is: every record key is a symbol, as are a class's name, a pickle's tag, and a
+message's name. A symbol is not a string: `@abc` and `"abc"` are different
+values.
 
 Why: a `symbol` is for the program's own names, behind the scenes, and a
 `string` is for text a person reads. A symbol's length is limited (1024
@@ -112,7 +114,8 @@ code points) so that symbols stay names and are not used as strings of
 another type. A `string` is still accepted where a key is given by an
 expression (`r["a"]`, `{ ("a"): 1 }`), for familiarity.
 
-Defined in: [`symbol`](../data-model/symbol.md),
+Defined in:
+[`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan),
 [`record`](../data-model/record.md).
 
 ### A record's keys have no order
@@ -270,7 +273,7 @@ strings](../../../src/flan-system/skeletons/core/base/String.flan#multi-line-str
 
 Defined in:
 [`int`](../../../src/flan-system/skeletons/core/base/Int.flan#fval1-syntax),
-[`float`](../data-model/float.md#fval1-syntax).
+[`float`](../../../src/flan-system/skeletons/core/base/Float.flan#fval1-syntax).
 
 ### No trailing commas
 

@@ -17,8 +17,8 @@ overflow. It corresponds to JavaScript's `BigInt`, which the Common
 Fabric [`labs`](https://github.com/commonfabric/labs) project's data model
 carries as `bigint`.
 
-`int` and [`float`](../../../../../docs/manual/data-model/float.md) are distinct
-types: `1` is an `int` and `1.0` is a `float`.
+`int` and [`float`](./Float.flan) are distinct types: `1` is an `int` and `1.0`
+is a `float`.
 
 Two `int`s are [equal](../../../../../docs/manual/data-model/README.md#equality)
 when they are the same integer. An `int` is never equal to a `float`.

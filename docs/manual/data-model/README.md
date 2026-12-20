@@ -50,12 +50,14 @@ What "the same content" means for each type:
 * [`array`](array.md) -- The same length, and at each index either both have
   a hole, or both have an element and the two elements are equal. A hole is
   equal to no element, `undefined` and `null` included.
-* [`blob`](blob.md) -- The same bytes, in the same order.
+* [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan) -- The same
+  bytes, in the same order.
 * [`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan) -- The
   same truth value.
-* [`float`](float.md) -- The same number, where `nan` is equal to `nan`, and
-  `-0.0` is not equal to `0.0`. (IEEE 754's own comparison says the opposite
-  of both.) Two floats are equal exactly when FVAL1 writes them the same.
+* [`float`](../../../src/flan-system/skeletons/core/base/Float.flan) -- The same
+  number, where `nan` is equal to `nan`, and `-0.0` is not equal to `0.0`. (IEEE
+  754's own comparison says the opposite of both.) Two floats are equal exactly
+  when FVAL1 writes them the same.
 * [`hash`](hash.md) -- Equal algorithm tags, and equal payloads.
 * [`int`](../../../src/flan-system/skeletons/core/base/Int.flan) -- The same
   integer.
@@ -74,7 +76,8 @@ What "the same content" means for each type:
   same code points, in the same order. Nothing is normalized: a letter with an
   accent is not equal to the same letter followed by a combining accent. An
   unpaired surrogate is a code point like any other.
-* [`symbol`](symbol.md) -- The same string.
+* [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan) -- The
+  same string.
 
 A value's parts (an array's elements, a record's values, a pickle's tag and
 payload, a message's name and arguments, a `quant`'s unit and value, a `hash`'s
@@ -122,12 +125,14 @@ Two values of one type are in the order the type defines:
 * [`array`](array.md) -- By the first index at which the two differ: a hole
   is before any element, and two elements are in their own order. An array
   which is the beginning of another is before it.
-* [`blob`](blob.md) -- By the first byte at which the two differ, the lesser
-  byte first. A `blob` which is the beginning of another is before it.
+* [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan) -- By the
+  first byte at which the two differ, the lesser byte first. A `blob` which is
+  the beginning of another is before it.
 * [`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan) --
   `false` is before `true`.
-* [`float`](float.md) -- By number, from `-infinity` up to `+infinity`, with
-  `-0.0` before `0.0`, and with `nan` after every other `float`.
+* [`float`](../../../src/flan-system/skeletons/core/base/Float.flan) -- By
+  number, from `-infinity` up to `+infinity`, with `-0.0` before `0.0`, and with
+  `nan` after every other `float`.
 * [`hash`](hash.md) -- By algorithm tag, and for two of one tag, by payload.
 * [`int`](../../../src/flan-system/skeletons/core/base/Int.flan) -- By number.
 * [`message`](message.md) -- By name, then by positional arguments, and then
@@ -149,8 +154,8 @@ Two values of one type are in the order the type defines:
   first code point at which the two differ, the lesser code point first, an
   unpaired surrogate being a code point like any other. A string which is the
   beginning of another is before it.
-* [`symbol`](symbol.md) -- As the two symbols' strings are. This is the
-  order a record's keys are in.
+* [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan) -- As the
+  two symbols' strings are. This is the order a record's keys are in.
 
 A value's parts are compared by this same definition, each with the part at its
 position in the other value: two parts of different types are in the order of
@@ -211,10 +216,10 @@ and are compared by identity, and ordered by class and sequence number, as
 
 The two types compared their own way:
 
-* [`float`](float.md) -- As IEEE 754 compares them: `nan` is equal to no
-  `float`, itself included, and `-0.0` is equal to `0.0`; and by number,
-  with `nan` **unordered** with every `float`, itself included: neither
-  before, equal to, nor after it.
+* [`float`](../../../src/flan-system/skeletons/core/base/Float.flan) -- As IEEE
+  754 compares them: `nan` is equal to no `float`, itself included, and `-0.0`
+  is equal to `0.0`; and by number, with `nan` **unordered** with every `float`,
+  itself included: neither before, equal to, nor after it.
 * [`quant`](quant.md) -- The two must be of one unit: two of different
   units are an error to compare. Two of one unit are compared as their
   values are by the intra-type comparisons: so two with `float` values as
@@ -245,10 +250,12 @@ and
 ## Types
 
 * [`array`](array.md) -- `[1, "x", null]`
-* [`blob`](blob.md) -- `#0x[01ab9927 5678]`
+* [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan) --
+  `#0x[01ab9927 5678]`
 * [`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan) --
   `true`
-* [`float`](float.md) -- `3.14159`
+* [`float`](../../../src/flan-system/skeletons/core/base/Float.flan) --
+  `3.14159`
 * [`hash`](hash.md) -- `#base64[md5: CY9rzUYh03PK3k6DJie09g]`
 * [`int`](../../../src/flan-system/skeletons/core/base/Int.flan) -- `76543`
 * [`message`](message.md) -- `#.round(2, mode: @half)`
@@ -258,7 +265,8 @@ and
 * [`record`](record.md) -- `{ key: "value", otherKey: ["other", "value"] }`
 * [`string`](../../../src/flan-system/skeletons/core/base/String.flan) --
   `"I am stringy!"`
-* [`symbol`](symbol.md) -- `@MySymbol`
+* [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan) --
+  `@MySymbol`
 * [`undefined`](../../../src/flan-system/skeletons/core/base/Undefined.flan) --
   `undefined`
 
@@ -387,8 +395,9 @@ component ::= identifier
   `a.b.c.d.e.f.g.h.i.j@1` and `Abc@1234567890` are tags, while
   `a.b.c.d.e.f.g.h.i.j.k@1`, `Abc@12345678901`, and a name longer than any
   identifier are not. The same limits bound each unquoted form built from
-  components: Flan's broader unquoted tags, unquoted [symbols](symbol.md)
-  (with a version or without), and unquoted [record keys](record.md).
+  components: Flan's broader unquoted tags, unquoted
+  [symbols](../../../src/flan-system/skeletons/core/base/Symbol.flan) (with a
+  version or without), and unquoted [record keys](record.md).
 * Text past a limit is outside the syntax, like any other text that does not
   fit it: a syntax error where it is read unquoted, and written quoted where
   a quoted form exists, as for a long symbol or record key. FVAL1 cannot
@@ -403,9 +412,10 @@ component ::= identifier
   version. FVAL1 cannot write a value with such a tag, and the
   [`debug` form](../formats/debug.md) can.
 
-A tag's text is the string of the [`symbol`](symbol.md) that the getter call
-`.tag` yields, and a symbol whose string is a tag is written unquoted:
-`@Donut@2`, `@fid1`.
+A tag's text is the string of the
+[`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan) that the
+getter call `.tag` yields, and a symbol whose string is a tag is written
+unquoted: `@Donut@2`, `@fid1`.
 
 The tag syntax is also the unquoted syntax of a [record key](record.md), along
 with minimal whole numbers: `{ Tag@1: 1, com.example.Thing@2: 2, a: 3 }`. The

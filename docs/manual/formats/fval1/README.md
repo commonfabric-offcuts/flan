@@ -160,7 +160,8 @@ indented form:
 * An empty structured value (`[]`, `{}`, and `#0x[]`) is written the same way
   in both forms.
 * A `blob` of 32 or fewer bytes is written on a single line; see
-  [`blob`](../../data-model/blob.md#canonical-output-syntax) for longer ones.
+  [`blob`](../../../../src/flan-system/skeletons/core/base/Blob.flan#canonical-output-syntax)
+  for longer ones.
 * A hash, which has internal structure (a tag and a payload), is written on a
   single line when its payload is 48 or fewer characters, in both forms; see
   [`hash`](../../data-model/hash.md#canonical-output-syntax) for longer ones.
@@ -308,15 +309,15 @@ Where each group's productions and rules are defined:
   [`boolean`](../../../../src/flan-system/skeletons/core/base/Boolean.flan#fval1-syntax).
 * [`int`](../../../../src/flan-system/skeletons/core/base/Int.flan#fval1-syntax):
   signs, prefixes, `_` spacing, and leading zeros.
-* [`float`](../../data-model/float.md#fval1-syntax): the dot, exponents, `_`
-  spacing, and the non-finite values.
+* [`float`](../../../../src/flan-system/skeletons/core/base/Float.flan#fval1-syntax):
+  the dot, exponents, `_` spacing, and the non-finite values.
 * [`string`](../../../../src/flan-system/skeletons/core/base/String.flan#fval1-syntax):
   the characters that stand for themselves, what each escape means, and the
   lines, indentation, and quotes of a multi-line string.
-* [`symbol`](../../data-model/symbol.md#fval1-syntax): where an unquoted
-  name ends.
-* [`blob`](../../data-model/blob.md#fval1-syntax): bases, digits, and
-  whitespace.
+* [`symbol`](../../../../src/flan-system/skeletons/core/base/Symbol.flan#fval1-syntax):
+  where an unquoted name ends.
+* [`blob`](../../../../src/flan-system/skeletons/core/base/Blob.flan#fval1-syntax):
+  bases, digits, and whitespace.
 * [`hash`](../../data-model/hash.md#fval1-syntax): the tag, its `:`, and
   telling a hash from a `blob`.
 * [`quant`](../../data-model/quant.md#fval1-syntax): the word `quant`, the

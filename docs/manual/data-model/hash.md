@@ -35,11 +35,13 @@ tag by payload.
 hash ::= "#" base "[" tag ":" byteDigits "]"
 ```
 
-A hash is written in the form of a [`blob`](blob.md), with its algorithm tag
-and a `:` before the digits of its payload: `#base64[fid1:AQID]` in base64,
-and `#0x[fid1:010203]` in hex. The base and the digits follow the rules of a
-[`blob`](blob.md#fval1-syntax), and the payload may be empty:
-`#base64[fid1:]` is a hash of no bytes.
+A hash is written in the form of a
+[`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan), with its
+algorithm tag and a `:` before the digits of its payload: `#base64[fid1:AQID]`
+in base64, and `#0x[fid1:010203]` in hex. The base and the digits follow the
+rules of a
+[`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan#fval1-syntax),
+and the payload may be empty: `#base64[fid1:]` is a hash of no bytes.
 
 * The algorithm tag is in the [tag syntax](README.md#tags), written unquoted
   (`fid1`, `sha256`, `com.example.digest@2`). FVAL1 reads a hash only if its
@@ -88,10 +90,11 @@ stdin:1:9: Cannot use the hash tag `"abc def"` in FVAL1: it is not a valid tag.
 * In compact form there is no whitespace: `#base64[tag:payload]`, and
   `#base64[tag:]` for a hash of no bytes.
 * In indented form, nothing comes between the base and the `[`, as
-  for a [`blob`](blob.md#canonical-output-syntax), and a space
-  separates the `:` from the payload, as a record's `:` from its value. With
-  a payload of 48 characters or fewer, the value is on a single line:
-  `#base64[tag: payload]`, and `#base64[tag:]` for a hash of no bytes.
+  for a
+  [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan#canonical-output-syntax),
+  and a space separates the `:` from the payload, as a record's `:` from its
+  value. With a payload of 48 characters or fewer, the value is on a single
+  line: `#base64[tag: payload]`, and `#base64[tag:]` for a hash of no bytes.
 * In indented form, with a payload of more than 48 characters:
   * `#base64[tag:` ending the first line.
   * Payload lines at one deeper indentation level, with up to 48 characters

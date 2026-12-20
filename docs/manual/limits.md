@@ -31,7 +31,8 @@ and points to where it is defined or where it comes from.
 * A tag with a prefix has a version; a pickle's tag (a type tag) always does.
   Defined in: [Tags](./data-model/README.md#tags).
 * An unquoted symbol is at most 10 identifiers and a version, under the tag
-  limits. Defined in: [`symbol`](./data-model/symbol.md#fval1-syntax),
+  limits. Defined in:
+  [`symbol`](../../src/flan-system/skeletons/core/base/Symbol.flan#fval1-syntax),
   [Tags](./data-model/README.md#tags).
 * An unquoted record key is in the tag syntax, under its limits, or is a minimal
   whole number of up to 1024 digits, a symbol's limit. Defined in:
@@ -49,10 +50,10 @@ within a symbol's limit of 1024 code points (below).
   [`int`](../../src/flan-system/skeletons/core/base/Int.flan#overview-and-semantics).
 * A `float` is an IEEE 754 binary64 value: finite magnitudes from `5e-324` to
   `1.7976931348623157e+308`, plus `-0.0`, the infinities, and `nan`. Defined in:
-  [`float`](./data-model/float.md#overview-and-semantics).
+  [`float`](../../src/flan-system/skeletons/core/base/Float.flan#overview-and-semantics).
 * An FVAL1 float literal that would round to an infinity, or a nonzero one that
   would round to zero, is a syntax error. Defined in:
-  [`float`](./data-model/float.md#fval1-syntax).
+  [`float`](../../src/flan-system/skeletons/core/base/Float.flan#fval1-syntax).
 * A hole run <code>hole &#42; <i>N</i></code> has _N_ of at least 1, with no
   maximum. Defined in: [`array`](./data-model/array.md#fval1-syntax).
 * A JSON number too large in magnitude for a double is a syntax error, and one
@@ -90,17 +91,17 @@ within a symbol's limit of 1024 code points (below).
   is held to the same limit. The limit keeps symbols to names and keys;
   arbitrary text belongs in strings. It is a rule of the data model, so of
   FVAL1, FVJ1, JSON, and Flan alike. Defined in:
-  [`symbol`](./data-model/symbol.md#overview-and-semantics).
+  [`symbol`](../../src/flan-system/skeletons/core/base/Symbol.flan#overview-and-semantics).
 
 ### Blobs, hashes, and key pairs
 
 * Each byte of a `blob` value is 0 through 255. Defined in:
-  [`blob`](./data-model/blob.md#overview-and-semantics).
+  [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan#overview-and-semantics).
 * Hex digits come in an even number. Defined in:
-  [`blob`](./data-model/blob.md#fval1-syntax).
+  [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan#fval1-syntax).
 * Base64 digits are canonical: URL-safe alphabet, no padding, leftover bits
   zero, never one more than a multiple of four. Defined in:
-  [`blob`](./data-model/blob.md#fval1-syntax),
+  [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan#fval1-syntax),
   [`hash`](./data-model/hash.md#fval1-syntax).
 * An FVJ1 base64url state may carry RFC 4648 padding, exactly as that RFC writes
   it, and is otherwise canonical. Defined in: [FVJ1

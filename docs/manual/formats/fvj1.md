@@ -215,8 +215,9 @@ error as it is read and a runtime error as it is written (see [nesting
 depth](../limits.md#nesting-depth)); and for a key, a symbol's or a record's,
 whose figure is the format's limit as well as its floor, so that every
 implementation refuses a longer one. A record's keys are symbols here, so the
-one limit of a [symbol](../data-model/symbol.md#overview-and-semantics) holds
-for both.
+one limit of a
+[symbol](../../../src/flan-system/skeletons/core/base/Symbol.flan#overview-and-semantics)
+holds for both.
 
 A `labs` fixture entry whose `requires` names a figure past one of these does
 not apply to this implementation, and the conformance tooling skips it.
@@ -235,8 +236,9 @@ of that specification requires, not a preference.
 * `null`, `boolean`: `null`, `true`, `false`.
 * `string`: a JSON string; see below for the escaping.
 * `float`, finite and not negative zero: a JSON number, in the same shortest
-  round-trip digits as [FVAL](../data-model/float.md) writes, without that
-  syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324`.
+  round-trip digits as
+  [FVAL](../../../src/flan-system/skeletons/core/base/Float.flan) writes,
+  without that syntax's trailing dot: `42`, `0.1`, `1e+21`, `5e-324`.
 * `float`, otherwise: `{"/SpecialNumber@1":"-0"}`, `"NaN"`, `"+Infinity"`, or
   `"-Infinity"`.
 * `int`: <code>{"/BigInt@1":<i>base64url</i>}</code>, unpadded.

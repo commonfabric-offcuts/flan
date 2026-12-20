@@ -199,7 +199,8 @@ $ flan
 
 Each method takes two arguments, each of which must be a value, as the
 equality methods do. The result of `:<=>:` is a
-[`symbol`](../data-model/symbol.md), and that of each of the others is a
+[`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan), and that
+of each of the others is a
 [`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan). Each
 looks first at the types of the two values:
 
@@ -392,7 +393,8 @@ entry2:1:1-7: Cannot compare a value of class `Int` with one of class `Float`.
 
 Two values of one type, type by type:
 
-* [`float`](../data-model/float.md) -- As IEEE 754 compares them.
+* [`float`](../../../src/flan-system/skeletons/core/base/Float.flan) -- As IEEE
+  754 compares them.
 * [`quant`](../data-model/quant.md) -- The two must be of one unit, and are
   compared as their values are by these comparisons: so two with `float`
   values, as those `float`s are. Two of different units are a runtime

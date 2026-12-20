@@ -7,8 +7,8 @@ A `quant` ("quantity") is a number with a unit. It pairs a **unit**, which
 names what is being counted or measured (`durationNsec`, `epochDay`, and so
 on), with a **value**, which is the number itself, an
 [`int`](../../../src/flan-system/skeletons/core/base/Int.flan) or a
-[`float`](float.md). Any `float` will do, `nan`, the infinities, and `-0.0`
-included.
+[`float`](../../../src/flan-system/skeletons/core/base/Float.flan). Any `float`
+will do, `nan`, the infinities, and `-0.0` included.
 
 The data model attaches no meaning to a unit as such: a `quant` with any unit
 is a value, and nothing in the language does arithmetic on one, converts it
@@ -93,8 +93,9 @@ brackets, separated by a `:`: `#quant[durationNsec: 123123456]`.
   comments) is a syntax error: `#quant(1)` is
   ``Unexpected token `(`; expected `[`.``. Any other word after a `#`
   (`#Quant`, `#quants`, `#quant_`) is a pickle's tag, except `base64`, which
-  begins a [`blob`](blob.md#fval1-syntax) or [`hash`](hash.md) value in
-  base64.
+  begins a
+  [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan#fval1-syntax)
+  or [`hash`](hash.md) value in base64.
 * The unit is in the [tag syntax](README.md#tags), written unquoted
   (`epochDay`, `si.meter@1`, `com.example.Furlong@2`), as a hash's algorithm tag
   is. FVAL1 reads a `quant` only if its unit is in the tag syntax: any other
@@ -102,10 +103,12 @@ brackets, separated by a `:`: `#quant[durationNsec: 123123456]`.
   (``Cannot use the quant unit `<unit>` in FVAL1: it is not a valid tag.``).
 * The value is exactly one number literal, an
   [`int`](../../../src/flan-system/skeletons/core/base/Int.flan#fval1-syntax) or
-  a [`float`](float.md#fval1-syntax), in any of the forms those types have:
-  `0x2a`, `-1_000`, `0.5`, `-0.0`, `nan`, and `-infinity` are all values. A
-  `quant` with no value, or with more than one, is a syntax error, and so is one
-  whose value is not a number (`#quant[si.meter@1: "1"]`).
+  a
+  [`float`](../../../src/flan-system/skeletons/core/base/Float.flan#fval1-syntax),
+  in any of the forms those types have: `0x2a`, `-1_000`, `0.5`, `-0.0`, `nan`,
+  and `-infinity` are all values. A `quant` with no value, or with more than
+  one, is a syntax error, and so is one whose value is not a number
+  (`#quant[si.meter@1: "1"]`).
 * Whitespace and comments may come between the `quant` and the `[`, and
   anywhere among the brackets, the unit, the `:`, and the value, but not
   inside the unit or the number, each of which is a token:

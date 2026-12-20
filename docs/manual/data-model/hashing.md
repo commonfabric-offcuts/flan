@@ -9,7 +9,8 @@ three hash algorithms: `fid1`, which hashes every value of the data model;
 `flan`, which hashes those and the
 [identity-bearing objects](../runtime/README.md#identity-bearing-objects) of
 the runtime library as well; and `sha256`, which hashes a
-[`blob`](./blob.md) value's content alone.
+[`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan) value's content
+alone.
 
 ```console
 $ flan

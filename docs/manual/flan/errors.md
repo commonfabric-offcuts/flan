@@ -114,17 +114,17 @@ ordinary syntax are:
   (`@a.b.c@2` is one token). A `.` that ends the name or doubles another is
   not part of the symbol.
 
-The base of a [`blob`](../data-model/blob.md#fval1-syntax) or
-[`hash`](../data-model/hash.md#fval1-syntax) value comes right after the
-`#`: `0x` is read from the text itself, and `base64` is a word. Inside the
-brackets, the tokens are runs of digits and punctuation: for hex, runs of word
-characters (validated as hex digits, the runs taken together); for base64,
-runs of base64url characters, extended with `+`, `/` (where it begins no
-comment), and `=` so that digits written in standard base64 or with padding
-are reported as such.
-The first run inside the brackets also takes in a `.` or `@` and what follows
-it, as a tag would, and is a hash's tag if a `:` follows it. Whitespace and
-comments between tokens are not tokens. A character which begins no token at
+The base of a
+[`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan#fval1-syntax) or
+[`hash`](../data-model/hash.md#fval1-syntax) value comes right after the `#`:
+`0x` is read from the text itself, and `base64` is a word. Inside the brackets,
+the tokens are runs of digits and punctuation: for hex, runs of word characters
+(validated as hex digits, the runs taken together); for base64, runs of
+base64url characters, extended with `+`, `/` (where it begins no comment), and
+`=` so that digits written in standard base64 or with padding are reported as
+such. The first run inside the brackets also takes in a `.` or `@` and what
+follows it, as a tag would, and is a hash's tag if a `:` follows it. Whitespace
+and comments between tokens are not tokens. A character which begins no token at
 all (such as `'`, `$`, or a lone `=`) is an error in itself.
 
 ### Location
@@ -415,9 +415,9 @@ Each of these is located at the start of the offending token.
 * `` `symbol` too long: more than <max> code points. `` -- A symbol, record
   key, pickle tag, or name (`#ident(...)`, or a string literal after `.` or as
   a method's name) whose string is longer than a symbol may be (see
-  [`symbol`](../data-model/symbol.md#overview-and-semantics)); _max_ is 1024.
-  The same text for an object key in JSON, JSONC, or FVJ1 text. Located at the
-  literal or key. Made at run time, the same is the catchable
+  [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan#overview-and-semantics));
+  _max_ is 1024. The same text for an object key in JSON, JSONC, or FVJ1 text.
+  Located at the literal or key. Made at run time, the same is the catchable
   [`SymbolTooLong`](#symboltoolong).
 * ``Invalid record key: `<word>`.`` -- An unquoted record key (a word or number
   token) which is neither in the tag syntax nor a minimal whole number, such
@@ -437,11 +437,10 @@ Each of these is located at the start of the offending token.
   `.`-joined sequence of identifiers, such as `a.1` or `a.1_`, or, for a
   hash, `x-y` or a run of digits written before a `:` (`#0x[01:02]`). Also a
   `#` followed by a decimal digit, which begins a
-  [`blob`](../data-model/blob.md#fval1-syntax) or
-  [`hash`](../data-model/hash.md#fval1-syntax) value in hex, with something
-  other than its base `0x` (`#0X[01]`, `#0b[01]`, `#1abc(1)`); there _word_
-  is the run of letters, digits, and `_` after the `#`, located just past the
-  `#`.
+  [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan#fval1-syntax)
+  or [`hash`](../data-model/hash.md#fval1-syntax) value in hex, with something
+  other than its base `0x` (`#0X[01]`, `#0b[01]`, `#1abc(1)`); there _word_ is
+  the run of letters, digits, and `_` after the `#`, located just past the `#`.
 * ``Invalid tag version: `<word>`.`` -- A pickle or hash tag, or `quant`
   unit, whose
   <code>@<i>version</i></code> is not a decimal integer of at least 1 with no
@@ -455,13 +454,13 @@ Each of these is located at the start of the offending token.
   in both syntaxes is `Invalid tag` or `Invalid tag version` instead.
 * ``The pickle tag `<word>` must be quoted: write `#"<word>"`.`` -- In
   Flan, a `#` followed by an identifier other than
-  `base64` and `quant` (which begin a [`blob`](../data-model/blob.md) or
+  `base64` and `quant` (which begin a
+  [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan) or
   [`hash`](../data-model/hash.md) value in base64 and a
-  [`quant`](../data-model/quant.md)), an unquoted tag of a single component
-  with no version, whatever comes after it:
-  `#widget(1)`, `#Foo`, and `#Foo + 1` alike. Such a pickle tag is written
-  quoted (see [`pickle`](../data-model/pickle.md#flan-syntax)). _word_
-  is as written.
+  [`quant`](../data-model/quant.md)), an unquoted tag of a single component with
+  no version, whatever comes after it: `#widget(1)`, `#Foo`, and `#Foo + 1`
+  alike. Such a pickle tag is written quoted (see
+  [`pickle`](../data-model/pickle.md#flan-syntax)). _word_ is as written.
 * ``Cannot use the hash tag `<tag>` in FVAL1: it is not a valid tag.`` -- The
   same, for a hash's algorithm tag outside the
   [tag syntax](../data-model/README.md#tags), such as `"x-y"` or `a.b`.
@@ -658,7 +657,8 @@ token (a key's location is that of the key):
 
 * `` Number out of range: `<token>`. `` -- A number literal too large in
   magnitude for a double. (An FVAL1 float literal out of a double's range has
-  the same message; see [`float`](../data-model/float.md#fval1-syntax).)
+  the same message; see
+  [`float`](../../../src/flan-system/skeletons/core/base/Float.flan#fval1-syntax).)
 * `` Invalid `\u` escape; four hex digits must follow. `` -- A `\u` not
   followed by four hex digits. Located at the backslash.
 * `Control character in a string must be escaped.` -- A character below U+0020

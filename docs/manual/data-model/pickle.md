@@ -31,8 +31,8 @@ the payload. It is up to the producer and consumer of a value to agree on
 those. The version that every type tag carries is a convention for evolving
 such agreements over time: the [tag syntax](README.md#tags) requires it, but
 gives no version a meaning. A pickle tagged `Bytes@1` is a pickle, not a
-[`blob`](blob.md) value, whatever its payload, and its class is `Pickle`,
-never one named for its tag.
+[`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan) value, whatever
+its payload, and its class is `Pickle`, never one named for its tag.
 
 Two pickles are [equal](README.md#equality) when their tags are equal and
 their payloads are equal.
@@ -104,12 +104,13 @@ record itself, written right after the tag with its own brackets: `#Tag@1 [1,
   `#Abc@1` and `#Abc@1()` are syntax errors. A payload other than an array
   or a record takes the parentheses: `#Abc@1 1` and `#Abc@1 #0x[01]` are
   syntax errors, where `#Abc@1(1)` and `#Abc@1(#0x[01])` are not.
-* A `#` followed by a digit begins a [`blob`](blob.md) or
-  [`hash`](hash.md) value in hex (`#0x[01]`), since a tag begins with a
-  letter or `_`, and one followed by a `.` (but for `..`) begins a
-  [`message`](message.md) (`#.size()`). Two words right after a `#` begin
-  forms of their own, never a pickle: `base64` begins a `blob` or `hash`
-  value in base64 (`#base64[AQID]`), and `quant` a [`quant`](quant.md) value
+* A `#` followed by a digit begins a
+  [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan) or
+  [`hash`](hash.md) value in hex (`#0x[01]`), since a tag begins with a letter
+  or `_`, and one followed by a `.` (but for `..`) begins a
+  [`message`](message.md) (`#.size()`). Two words right after a `#` begin forms
+  of their own, never a pickle: `base64` begins a `blob` or `hash` value in
+  base64 (`#base64[AQID]`), and `quant` a [`quant`](quant.md) value
   (`#quant[epochDay: 7]`).
 
 Examples:
@@ -203,9 +204,10 @@ tag         ::= (component ".")+ component ("@" version)?
 * The tag may be a [part](../flan/expressions.md#expressions), a parenthesized
   expression, followed by the payload in either form: `#(t)(1)` or
   `#(t) [1]`. The parentheses are required, since a word there is the tag
-  itself. It takes a [`symbol`](symbol.md), whose string is the tag, and
-  any symbol will do: whether the tag is a type tag matters only when the
-  value is written in a format that requires one.
+  itself. It takes a
+  [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan), whose
+  string is the tag, and any symbol will do: whether the tag is a type tag
+  matters only when the value is written in a format that requires one.
 * The parentheses of the payload hold an expression, so `#Tag@1(it.length)`
   is made each time it is evaluated, except that an expression which is a
   literal by itself is just that value: `#Tag@1(1)` is a value, as in FVAL1.

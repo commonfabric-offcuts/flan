@@ -53,7 +53,8 @@ of itself, as values a program can read. Its bindings, as a record's shape:
     [sizes](../limits.md#sizes)).
   * `symbolLength`: the most code points a symbol's string has, a record
     key's included: a rule of the data model, not of this implementation
-    alone (see [`symbol`](../data-model/symbol.md#overview-and-semantics)).
+    alone (see
+    [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan#overview-and-semantics)).
 
 ```console
 $ flan

@@ -262,11 +262,13 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   unquoted symbol, and a `.` can belong to the token of a symbol:
   `@sym.string` is a single token, not a getter call on a literal.
   Parentheses, `(@sym).string`, set the literal apart from the getter call,
-  as the [`symbol`](../data-model/symbol.md#flan-syntax) page describes. A
-  number takes a `.` only where a digit directly follows it, so `1.class`
-  and `1.5.class` are getter calls on `1` and `1.5`, as the
+  as the
+  [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan#flan-syntax)
+  page describes. A number takes a `.` only where a digit directly follows it,
+  so `1.class` and `1.5.class` are getter calls on `1` and `1.5`, as the
   [`int`](../../../src/flan-system/skeletons/core/base/Int.flan#flan-syntax) and
-  [`float`](../data-model/float.md#flan-syntax) pages describe.
+  [`float`](../../../src/flan-system/skeletons/core/base/Float.flan#flan-syntax)
+  pages describe.
 
 ## Getter calls, method calls, bracket forms, and calls
 
@@ -321,20 +323,21 @@ expression operator is what may follow an expression to go on with it.
 * `[start..end]` and `[start..!end]` are the **slice forms**: on an
   [array](../data-model/array.md), a
   [string](../../../src/flan-system/skeletons/core/base/String.flan), or a
-  [`blob`](../data-model/blob.md), each yields a value of the receiver's type
-  holding its elements (code points, bytes) from index `start` through `end`,
-  included with `..` and not included with `..!`. With no end (`[start..]`,
-  `[start..!]`), the slice runs to the end of the value; with no start
-  (`[..end]`, `[..!end]`), the start is `0`. A slice with neither (`[..]`,
-  `[..!]`) is a syntax error, since it would be the value itself. The start and
-  the end are each one expression, which a `..`, a `..!`, or the `]` ends, so
-  `it[n - 1..n + 1]` needs no parentheses; `..` and `..!` are each one token,
-  and not operators, so an inclusive end which is a negation is written in
-  parentheses (`it[0..(!x)]`). The start must be a non-negative `int`, and the
-  end an `int` not less than the start; both ends are clamped to the length, as
-  the [data model](../data-model/README.md#slices) defines them. A slice form is
-  never in a position which [accepts `void`](./evaluation.md#producing-void) on
-  its own account: it has no form which produces `void`.
+  [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan), each yields
+  a value of the receiver's type holding its elements (code points, bytes) from
+  index `start` through `end`, included with `..` and not included with `..!`.
+  With no end (`[start..]`, `[start..!]`), the slice runs to the end of the
+  value; with no start (`[..end]`, `[..!end]`), the start is `0`. A slice with
+  neither (`[..]`, `[..!]`) is a syntax error, since it would be the value
+  itself. The start and the end are each one expression, which a `..`, a `..!`,
+  or the `]` ends, so `it[n - 1..n + 1]` needs no parentheses; `..` and `..!`
+  are each one token, and not operators, so an inclusive end which is a negation
+  is written in parentheses (`it[0..(!x)]`). The start must be a non-negative
+  `int`, and the end an `int` not less than the start; both ends are clamped to
+  the length, as the [data model](../data-model/README.md#slices) defines them.
+  A slice form is never in a position which [accepts
+  `void`](./evaluation.md#producing-void) on its own account: it has no form
+  which produces `void`.
 
   A number takes a `.` only where a digit directly follows it, so `0..3` is
   `0`, `..`, and `3`, and a slice form needs no spaces around its

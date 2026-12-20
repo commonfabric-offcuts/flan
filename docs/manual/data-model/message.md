@@ -6,7 +6,9 @@ Types: `message`
 A `message` is a method call with its target taken away: the name of a method,
 and the arguments to call it with, as data. It has three parts:
 
-* The **name**, a [`symbol`](symbol.md), any symbol, which names the method.
+* The **name**, a
+  [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan), any
+  symbol, which names the method.
 * The **positional arguments**, an [`array`](array.md) with no holes, in order.
 * The **keyword arguments**, a [`record`](record.md), each of whose keys is a
   keyword, with its value.

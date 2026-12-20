@@ -614,9 +614,10 @@ exact: a `float` converts to an `int` only if it is finite and integral
 (so a lossy conversion is spelled out, as `x.round() as Int`), and an
 `int` converts to a `float` only if a `float` holds it exactly (see the
 [`int`](../../../src/flan-system/skeletons/core/base/Int.flan) and
-[`float`](../data-model/float.md) pages), and between arrays and the types whose
-elements or entries an array can hold (see [spreads and `as`](#spreads-and-as)).
-Converting between text and numbers is not coercion, and `as` does not do it.
+[`float`](../../../src/flan-system/skeletons/core/base/Float.flan) pages), and
+between arrays and the types whose elements or entries an array can hold (see
+[spreads and `as`](#spreads-and-as)). Converting between text and numbers is not
+coercion, and `as` does not do it.
 
 `as` is a cluster of operators of its own (see
 [operator clusters](#operator-clusters)). A chain of `as` joins from the
@@ -816,13 +817,14 @@ may the binary operators' methods.
   `+1.5`, `-0.5`, and `-infinity` are literals (`+1` is the `int` `1`), and
   `-nan` is an invalid number, as in FVAL1 (see
   [`int`](../../../src/flan-system/skeletons/core/base/Int.flan#fval1-syntax)
-  and [`float`](../data-model/float.md#fval1-syntax)). The `-` of `- 1`, `-x`,
-  and `-(1)` is the operator, and so is the first `-` of `--1` and of `- -1`,
-  applied to the literal `-1`, as `~` is in `~-1`. The sign and the operator
-  make the same value (`- 1` is `-1`), but differ in what follows them: in
-  `-1.class.name`, the getter calls apply to the literal `-1`, and give `@Int`,
-  while in `-x.class.name` the operator applies to `x.class.name`, a `symbol`,
-  which has no `op -`.
+  and
+  [`float`](../../../src/flan-system/skeletons/core/base/Float.flan#fval1-syntax)).
+  The `-` of `- 1`, `-x`, and `-(1)` is the operator, and so is the first `-` of
+  `--1` and of `- -1`, applied to the literal `-1`, as `~` is in `~-1`. The sign
+  and the operator make the same value (`- 1` is `-1`), but differ in what
+  follows them: in `-1.class.name`, the getter calls apply to the literal `-1`,
+  and give `@Int`, while in `-x.class.name` the operator applies to
+  `x.class.name`, a `symbol`, which has no `op -`.
 * A prefix operator's form is an expression like any other, wherever an
   expression is, as a [`void` wrangler](#the-void-wrangler) is.
 * An operand which [produces `void`](./evaluation.md#producing-void) is a
