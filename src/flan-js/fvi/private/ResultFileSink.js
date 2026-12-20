@@ -211,12 +211,12 @@ export class ResultFileSink {
       () => Destination.open(io, outputPath, appendOutput));
 
     // The terminal is asked for its background color at most once, for
-    // whatever needs the answer: the results, when they go to stdout, and
-    // the program's streams.
+    // whatever needs the answer: the results, wherever they go, and the
+    // program's streams.
     const queryBackground = StreamStyles.backgroundQueryOf(io);
     const toStdout        = (outputPath === '-');
-    const record          = ResultFileSink.#printOptionsOf(options, io, output,
-      toStdout ? queryBackground : () => output.queryBackground());
+    const record          =
+      ResultFileSink.#printOptionsOf(options, io, output, queryBackground);
     const streamStyles    =
       StreamStyles.forIo(options.tty, io, queryBackground);
     const buffer          = new OutputBuffer(
@@ -400,7 +400,8 @@ export class ResultFileSink {
    * @param {object} io The I/O environment, for its environment variables.
    * @param {Destination} output The output.
    * @param {() => ?{ r: number, g: number, b: number }} queryBackground
-   *   Asks the output's terminal for its background color.
+   *   Asks the terminal for its background color, at most once
+   *   (`StreamStyles.backgroundQueryOf()`).
    * @returns {FabricRecord} The options record.
    */
   static #printOptionsOf(options, io, output, queryBackground) {

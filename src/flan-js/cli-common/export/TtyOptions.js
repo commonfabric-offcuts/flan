@@ -284,7 +284,8 @@ export class TtyOptions {
     this.checkStyling(facts);
 
     const { format, indent, indented, prefixed } = writeFormat;
-    const { width, palette } = this.stylingFor(facts);
+    const width   = this.widthFor(facts);
+    const palette = this.paletteFor(facts);
     /** @type {Array<[string, BaseFabricValue]>} */
     const entries = [
       [PrintFormat.KEY_FORMAT, new FabricSymbol(format)],
@@ -315,37 +316,32 @@ export class TtyOptions {
   }
 
   /**
-   * Resolves these options and the facts about an output into how a value
-   * printed there is styled and laid out: the width ({@link #widthFor}),
-   * and, when the output is colored ({@link #depthFor}), the whole palette,
-   * as {@link #printOptions} describes it. This is what both a tool's own
-   * output and the defaults of a program's streams come to. It does not
-   * check that a palette naming `border` has a width to draw it at
-   * ({@link #checkStyling}): a tool's own output refuses such a palette, and
-   * a stream's defaults leave the `border` out.
+   * Resolves these options and the facts about an output into the palette
+   * a value printed there is styled by: when the output is colored
+   * ({@link #depthFor}), the whole palette, as {@link #printOptions}
+   * describes it, and otherwise none. With the width ({@link #widthFor}),
+   * this is what both a tool's own output and the defaults of a program's
+   * streams come to. It does not check that a palette naming `border` has a
+   * width to draw it at ({@link #checkStyling}): a tool's own output refuses
+   * such a palette, and a stream's defaults leave the `border` out.
    *
-   * @param {{ isTTY: boolean, columns: ?number, env: object,
+   * @param {{ isTTY: boolean, env: object,
    *   queryBackground: () => ?{ r: number, g: number, b: number } }} facts
    *   The facts (see {@link #printOptions}).
-   * @returns {{ width: number, palette: ?Palette }} The width, possibly
-   *   `AnsiRenderer.UNLIMITED_WIDTH`, and the palette, or `null` for none.
+   * @returns {?Palette} The palette, or `null` for none.
    */
-  stylingFor(facts) {
-    const width = this.widthFor(facts);
+  paletteFor(facts) {
     const depth = this.depthFor(facts);
 
-    return {
-      width,
-      palette: (depth === null) ? null : this.#paletteFor(facts, depth)
-    };
+    return (depth === null) ? null : this.#paletteAtDepth(facts, depth);
   }
 
   /**
    * Checks that these options and the facts about an output resolve to a
-   * styling which can be drawn ({@link #stylingFor}), without resolving it,
-   * and so without asking the terminal anything: a palette which names
-   * `border` needs a width of a number of columns. The default palettes
-   * name no `border`, so only the overrides can.
+   * styling which can be drawn ({@link #widthFor}, {@link #paletteFor}),
+   * without resolving it, and so without asking the terminal anything: a
+   * palette which names `border` needs a width of a number of columns. The
+   * default palettes name no `border`, so only the overrides can.
    *
    * @param {{ isTTY: boolean, columns: ?number, env: object }} facts The
    *   facts (see {@link #printOptions}).
@@ -382,7 +378,7 @@ export class TtyOptions {
    * @param {string} depth The depth to color at.
    * @returns {Palette} The palette.
    */
-  #paletteFor(facts, depth) {
+  #paletteAtDepth(facts, depth) {
     const mode     = this.#colorModeFor(facts);
     const base     =
       PaletteOverride.paletteOf(DefaultPalette.recordForMode(mode), depth);

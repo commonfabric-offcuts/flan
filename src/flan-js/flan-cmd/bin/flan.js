@@ -25,7 +25,7 @@ async function main() {
   const envIo   = {
     ...io.facts,
     version,
-    queryBackground: () => io.queryBackground(1),
+    queryBackground: () => io.queryBackground(),
     terminal:        io.terminal,
     write:           io.write,
     writeBytes:      io.writeBytes,
@@ -40,7 +40,10 @@ async function main() {
       io.exit(replOpts.exitStatus);
     } else if (replOpts.interactive) {
       const session = new FlanRepl(envIo, { tty: replOpts.tty ?? undefined });
-      const status  = await NodeRepl.run(session, { version });
+      const status  = await NodeRepl.run(session, {
+        version,
+        takeTerminalInput: () => io.takeTerminalInput()
+      });
 
       io.exit(status);
     }

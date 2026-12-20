@@ -1977,19 +1977,20 @@ describe('--write-to and --append-to', () => {
    * Runs with output files, logging the I/O in the order done: `<fd>: <text>`
    * for each write to stdout or stderr, `open <path> <mode>` and `<path>:
    * <text>` and `close <path>` for an output file, `read` for each read of an
-   * input, and `query <where>` for each background query.
+   * input, and `query` for each background query.
    *
    * @param {Array<string>} args The arguments.
    * @param {object} [options] Options: `files`, the files that may be read,
    *   name to text; `outputs`, the files that may be written, name to their
    *   contents at the start (`''` for an absent file); `ttys`, the names of
-   *   the outputs that are terminals; `isTTY`, whether stdout is a terminal.
+   *   the outputs that are terminals; `isTTY` and `stderrIsTTY`, whether
+   *   stdout and stderr are terminals.
    * @returns {{ status: number, events: Array<string>, contents: object }}
    *   The status, the log, and each output's contents at the end.
    */
   function runWith(args, options = {}) {
     const {
-      files = {}, outputs = {}, ttys = [], isTTY = false
+      files = {}, outputs = {}, ttys = [], isTTY = false, stderrIsTTY = false
     } = options;
     const events   = [];
     const contents = { ...outputs };
@@ -1998,9 +1999,11 @@ describe('--write-to and --append-to', () => {
       argv:            ['fvi', ...args],
       isTTY,
       columns:         isTTY ? 80 : null,
+      stderrIsTTY,
+      stderrColumns:   stderrIsTTY ? 80 : null,
       env:             {},
       queryBackground: () => {
-        events.push('query stdout');
+        events.push('query');
         return null;
       },
       write:      (fd, text) => events.push(`${fd}: ${text}`),
@@ -2034,13 +2037,9 @@ describe('--write-to and --append-to', () => {
             events.push(`${path}: ${text}`);
             contents[path] += text;
           },
-          close:           () => events.push(`close ${path}`),
-          isTTY:           ttys.includes(path),
-          columns:         ttys.includes(path) ? 60 : null,
-          queryBackground: () => {
-            events.push(`query ${path}`);
-            return null;
-          }
+          close:   () => events.push(`close ${path}`),
+          isTTY:   ttys.includes(path),
+          columns: ttys.includes(path) ? 60 : null
         };
       }
     });
@@ -2153,7 +2152,7 @@ describe('--write-to and --append-to', () => {
     expect(onToFile.contents.out).toBe(`x\n${'['.repeat(512)}`);
   });
 
-  test('colors by the output, takes its width from it, and asks its terminal for the background', () => {
+  test('colors by the output, takes its width from it, and asks the terminal for the background', () => {
     const args   = ['--write-format=compact', '--read-value=[1]'];
     const toTty  = runWith([...args, '--write-to=tty'],
       { outputs: { tty: '' }, ttys: ['tty'] });
@@ -2161,10 +2160,9 @@ describe('--write-to and --append-to', () => {
       { outputs: { out: '' }, isTTY: true });
 
     expect(toTty.contents.tty).toBe('[\x1b[34m1\x1b[0m]\n');
-    expect(toTty.events).toContain('query tty');
-    expect(toTty.events).not.toContain('query stdout');
+    expect(toTty.events).toContain('query');
     expect(toFile.contents.out).toBe('[1]\n');
-    expect(toFile.events.some((e) => e.startsWith('query'))).toBe(false);
+    expect(toFile.events).not.toContain('query');
 
     // The border's top line is as wide as the output's terminal.
     const framed = runWith([...args, '--write-to=tty',
@@ -2172,6 +2170,18 @@ describe('--write-to and --append-to', () => {
     { outputs: { tty: '' }, ttys: ['tty'] });
 
     expect(framed.contents.tty.split('\n')[0]).toBe(' '.repeat(60));
+  });
+
+  test('asks the terminal for the background once, for an output which is a terminal and for the program\'s streams', () => {
+    const result = runWith(['--write-format=compact', '--read-value=[1]',
+      '--write-to=tty',
+      'import { debug } from core:dataFormats; debug.write(stderr, it); it'],
+    { outputs: { tty: '' }, ttys: ['tty'], stderrIsTTY: true });
+
+    expect(result.status).toBe(0);
+    expect(result.contents.tty).toBe('[\x1b[34m1\x1b[0m]\n');
+    expect(result.events).toContain('2: [\n  \x1b[34m1\x1b[0m\n]\n');
+    expect(result.events.filter((e) => e === 'query')).toHaveLength(1);
   });
 });
 
@@ -2289,6 +2299,26 @@ describe('the streams `stdout` and `stderr`', () => {
 
     expect(run(['--no-read', '1'], {}, {}, terminal).status).toBe(0);
     expect(asked).toBe(0);
+  });
+
+  test('leave the terminal unasked for a value printed with a palette, and fill in the width', () => {
+    let asked = 0;
+    const terminal = {
+      isTTY: false, stderrIsTTY: true, stderrColumns: 60,
+      queryBackground: () => {
+        asked++;
+        return null;
+      }
+    };
+    const result = run(['--no-read',
+      'import { debug } from core:dataFormats; '
+        + `debug.write(stderr, "${'x'.repeat(100)}", palette: {})`],
+    {}, {}, terminal);
+
+    expect(result.status).toBe(0);
+    expect(asked).toBe(0);
+    expect(result.stderr).not.toContain('\x1b');
+    expect(result.stderr.split('\n')[0]).toHaveLength(60);
   });
 
   test('leave out a `border` a stream has no width to draw', () => {

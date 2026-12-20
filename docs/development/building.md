@@ -492,8 +492,9 @@ which are interactive `flan` sessions (see "Interactive sessions" below).
 `flan` starts a session only when stdin is a terminal, so the check needs a
 pseudo-terminal to run one in. Node has no way to make one by itself, and
 Python's standard library does (the `pty` module). The unit tests of
-`NodeRepl` use Python for the same reason where it is present; where it is
-not, those that need a pseudo-terminal are skipped.
+`NodeRepl` and of `TerminalQuery` use Python for the same reason where it is
+present, the latter for a terminal which answers the background query; where
+it is not, those that need a pseudo-terminal are skipped.
 
 The project avoids using Python unless it is really the best option or the only
 one. Tooling is written in JavaScript, or in `bash` under `scripts/`, and a new

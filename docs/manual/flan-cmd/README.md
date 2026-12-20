@@ -256,6 +256,13 @@ than one value sits on the same line (such as `1 2` read through
 that `RewindableInputStream`; reuse one wrapper and reader across entries if you
 want subsequent reads to consume it.
 
+What is typed ahead of a prompt appears at it, as in a shell, also where the
+terminal is [asked](../runtime/terminal.md#asking-the-terminal) for its
+background color in the meantime, as the session asks as it starts and an entry
+may with `terminal.queryBackground()`. The input which the asking reads is kept
+for stdin, which the session reads at its prompt, so that what an entry does not
+read of it from `stdin` appears at the next prompt.
+
 Syntax errors, unbound-variable errors, and ordinary runtime errors are written
 to `stderr` without ending the session. Entries are named `entry1`, `entry2`,
 and so on, and runtime errors inside functions defined by earlier entries
