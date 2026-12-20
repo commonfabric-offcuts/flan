@@ -190,8 +190,9 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     `ReferenceFunction.js` (with its `ReferenceArg.js`s) or a
     `ReferenceConst.js`, and the source's classes, each a `ReferenceClass.js`.
     It has nothing of the layout. Over it are `NameOrder.js` (the order of
-    names), `SignatureText.js` (the text of a signature), and `MethodName.js`
-    (how a method's name is written), whatever the reference is rendered as.
+    names), `SignatureText.js` (the text of a signature), `MethodName.js` (how a
+    method's name is written), and `PageOutline.js` (the sections and the
+    entries of a page, with their anchors).
   * Rendering: `ReferenceRenderer.js` has the layout of the namespaces' pages
     and the index, `ClassRenderer.js` that of a class's page, and
     `LayoutUtil.js` what they share. They are over `PageAnchors.js` (a page's

@@ -60,13 +60,19 @@ test('a name is called as a program calls it', () => {
   expect(new MethodName('keys').uses).toStrictEqual(['.keys()']);
 });
 
-test('the operator is in words, with whether it has more uses', () => {
-  expect(new MethodName('op <=>')).toMatchObject(
-    { words: 'Quaternary compare', hasMoreUses: true });
-  expect(new MethodName('op /')).toMatchObject(
-    { words: 'Division', hasMoreUses: false });
-  expect(new MethodName('keys')).toMatchObject(
-    { words: null, hasMoreUses: false });
+test('a heading\'s parts are its prose and its code', () => {
+  const partsOf = (name) => new MethodName(name).headingParts
+    .map(({ text, isCode }) => isCode ? [text] : text);
+
+  expect(partsOf('op <=>')).toStrictEqual([
+    'Quaternary compare operators ', ['x <=> y'], ', ', ['x < y'],
+    ', and the like'
+  ]);
+  expect(partsOf('op ==')).toStrictEqual(
+    ['Intra-type equality operators ', ['x == y'], ' and ', ['x != y']]);
+  expect(partsOf('op /')).toStrictEqual(['Division operator ', ['x / y']]);
+  expect(partsOf('keys')).toStrictEqual([['.keys()']]);
+  expect(partsOf('get length')).toStrictEqual([['.length']]);
 });
 
 describe('of()', () => {

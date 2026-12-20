@@ -1,0 +1,107 @@
+import { PageOutline } from 'flan-tester/reference/PageOutline.js';
+import { ReferenceFixture } from 'flan-tester/test/ReferenceFixture.js';
+
+const { argOf, classOf, constOf, functionOf, namespaceOf } = ReferenceFixture;
+
+/** A namespace with a module and a skeleton, each of which has some of it. */
+const BOTH = namespaceOf({
+  exports:  [functionOf('b'), functionOf('F')],
+  skeleton: namespaceOf({
+    sourcePath: 'src/skel/n.flan', isSkeleton: true, doc: null,
+    exports:    [constOf('f'), functionOf('A')]
+  })
+});
+
+/** A class with a constructor, and methods of either sort. */
+const CLASS = classOf('C', [
+  functionOf('summary'), functionOf('op /', { args: [argOf('other')] }),
+  functionOf('get Alpha')
+], {}, { construct: functionOf('constructor') });
+
+/**
+ * Lists the sections of an outline which there are, with their entries.
+ *
+ * @param {PageOutline} outline The outline.
+ * @returns {Array<[string, string, ...Array<string>]>} Each section's name, its
+ *   anchor, and its entries' anchors.
+ */
+function sectionsOf(outline) {
+  return [
+    'Summary', 'Classes', 'Constructor', 'Constants', 'Functions', 'Operators',
+    'Methods'
+  ].flatMap((name) => {
+    const section = outline.section(name);
+
+    return (section === null)
+      ? []
+      : [[
+        name, section.anchor, ...section.entries.map(({ anchor }) => anchor)
+      ]];
+  });
+}
+
+describe('ofNamespace()', () => {
+  test('has the constants, and then the functions, each in order', () => {
+    const outline = PageOutline.ofNamespace(BOTH);
+
+    expect(outline.title).toBe('coren');
+    expect(outline.sourcePaths).toStrictEqual(
+      ['src/n.flan', 'src/skel/n.flan']);
+
+    // Two names which differ only in case have anchors which do not.
+    expect(sectionsOf(outline)).toStrictEqual([
+      ['Summary', 'summary'], ['Constants', 'constants', 'f'],
+      ['Functions', 'functions', 'a', 'b', 'f-1']
+    ]);
+    expect(outline.entries.map(({ item, part }) =>
+      [item.name, part.sourcePath])).toStrictEqual([
+      ['f', 'src/skel/n.flan'], ['A', 'src/skel/n.flan'], ['b', 'src/n.flan'],
+      ['F', 'src/n.flan']
+    ]);
+  });
+
+  test('has no section which would be empty', () => {
+    expect(sectionsOf(PageOutline.ofNamespace(namespaceOf())))
+      .toStrictEqual([]);
+    expect(sectionsOf(PageOutline.ofNamespace(
+      namespaceOf({ classes: [CLASS] })))).toStrictEqual(
+      [['Classes', 'classes']]);
+  });
+});
+
+describe('ofClass()', () => {
+  test('has the operators, and then the other methods, each in order', () => {
+    const outline = PageOutline.ofClass(CLASS);
+
+    expect(outline.title).toBe('c');
+    expect(sectionsOf(outline)).toStrictEqual([
+      ['Summary', 'summary'], ['Constructor', 'constructor'],
+      ['Operators', 'operators', 'division-operator-x--y'],
+      ['Methods', 'methods', 'alpha', 'summary-1']
+    ]);
+  });
+
+  test('has no section which would be empty, but for the summary', () => {
+    expect(sectionsOf(PageOutline.ofClass(classOf('D'))))
+      .toStrictEqual([['Summary', 'summary']]);
+  });
+});
+
+test('allOf() has a namespace\'s page before its classes\'', () => {
+  const outlines =
+    PageOutline.allOf([namespaceOf({ classes: [CLASS] }), BOTH]);
+
+  expect(outlines.map(({ title }) => title))
+    .toStrictEqual(['coren', 'c', 'coren']);
+});
+
+describe('anchorsOf()', () => {
+  test('has the entries of just what the file declares', () => {
+    const outline = PageOutline.ofNamespace(BOTH);
+
+    expect([...outline.anchorsOf('src/n.flan')]).toStrictEqual(
+      ['coren', 'summary', 'constants', 'functions', 'b', 'f-1']);
+    expect([...outline.anchorsOf('src/skel/n.flan')]).toStrictEqual(
+      ['coren', 'summary', 'constants', 'functions', 'f', 'a']);
+  });
+});
