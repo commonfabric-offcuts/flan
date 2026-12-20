@@ -1,3 +1,4 @@
+/** @typedef {import('./ReferenceClass.js').ReferenceClass} ReferenceClass */
 /** @typedef {import('./ReferenceConst.js').ReferenceConst} ReferenceConst */
 /**
  * @typedef {import('./ReferenceFunction.js').ReferenceFunction}
@@ -33,12 +34,6 @@ export class ReferenceNamespace {
   #exports;
 
   /**
-   * @type {ReadonlyArray<string>} The names of the source's built-in members,
-   * which the module does not define, sorted.
-   */
-  #builtInNames;
-
-  /**
    * @type {boolean} Whether the module is a skeleton, so that what it exports
    * is built in, and it just declares it.
    */
@@ -52,32 +47,52 @@ export class ReferenceNamespace {
   #skeleton;
 
   /**
+   * @type {ReadonlyArray<ReferenceClass>} The built-in classes which have a
+   * skeleton, each in a file of its own.
+   */
+  #classes;
+
+  /**
+   * @type {ReadonlyArray<string>} The names of the built-in classes which have
+   * none, sorted.
+   */
+  #undeclaredClassNames;
+
+  /**
    * Constructs an instance.
    *
    * @param {{ scheme: string, name: string, sourcePath: string, doc: string,
    *   exports: Array<ReferenceConst|ReferenceFunction>,
-   *   builtInNames: ReadonlyArray<string>, isSkeleton: boolean,
-   *   skeleton?: ?ReferenceNamespace }} fields What it is made of (see the
-   *   fields).
+   *   isSkeleton: boolean, skeleton?: ?ReferenceNamespace,
+   *   classes?: ReadonlyArray<ReferenceClass>,
+   *   undeclaredClassNames?: ReadonlyArray<string> }} fields What it is made
+   *   of (see the fields); the classes are a skeleton's, and none by default.
    */
   constructor({
-    scheme, name, sourcePath, doc, exports, builtInNames, isSkeleton,
-    skeleton = null
+    scheme, name, sourcePath, doc, exports, isSkeleton, skeleton = null,
+    classes = [], undeclaredClassNames = []
   }) {
-    this.#scheme       = scheme;
-    this.#name         = name;
-    this.#sourcePath   = sourcePath;
-    this.#doc          = doc;
-    this.#exports      = Object.freeze([...exports]);
-    this.#builtInNames = Object.freeze([...builtInNames].sort());
-    this.#isSkeleton   = isSkeleton;
-    this.#skeleton     = skeleton;
+    this.#scheme     = scheme;
+    this.#name       = name;
+    this.#sourcePath = sourcePath;
+    this.#doc        = doc;
+    this.#exports    = Object.freeze([...exports]);
+    this.#isSkeleton = isSkeleton;
+    this.#skeleton   = skeleton;
+    this.#classes    = Object.freeze([...classes]);
+
+    this.#undeclaredClassNames =
+      Object.freeze([...undeclaredClassNames].sort());
+
     Object.freeze(this);
   }
 
-  /** @returns {ReadonlyArray<string>} The built-in members' names, sorted. */
-  get builtInNames() {
-    return this.#builtInNames;
+  /**
+   * @returns {ReadonlyArray<ReferenceClass>} The built-in classes of the source
+   * which have a skeleton.
+   */
+  get classes() {
+    return this.#skeleton?.classes ?? this.#classes;
   }
 
   /** @returns {string} The text of the module's doc comment. */
@@ -133,6 +148,14 @@ export class ReferenceNamespace {
   /** @returns {string} The path of the module's file. */
   get sourcePath() {
     return this.#sourcePath;
+  }
+
+  /**
+   * @returns {ReadonlyArray<string>} The names of the built-in classes of the
+   * source which have no skeleton, sorted.
+   */
+  get undeclaredClassNames() {
+    return this.#skeleton?.undeclaredClassNames ?? this.#undeclaredClassNames;
   }
 
   static {

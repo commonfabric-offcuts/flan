@@ -58,10 +58,12 @@ The reference's page for a `core:` source which is built in is made from a
 module which declares what the source has, for the docs alone, and never runs.
 
 * It is written as any module is, and its doc comments by the rules above. The
-  manual remains the authority on what it declares, and the module's doc comment
-  links to the manual's page. A comment after it says that it is a skeleton.
-* It exports each built-in member of the source, and nothing else. Each is a
-  function or a constant: there is no form for any other member.
+  manual is the authority on what it declares, but for the methods of a
+  [class](#skeletons-of-classes), and the module's doc comment links to the
+  manual's page. A comment after it says that it is a skeleton.
+* It exports each built-in member of the source, and nothing else, but for its
+  classes, each of which has a [file of its own](#skeletons-of-classes). Each
+  is a function or a constant: there is no form for any other member.
 * The body of each function is `{ throw #core.DocSkeleton@1 {} }`, which may be
   written over lines. So each argument is marked `unused`, which its page does
   not show.
@@ -73,6 +75,12 @@ module which declares what the source has, for the docs alone, and never runs.
 * A guard which is not a class is a `const`, made as a module's is, with the
   constructors of `core:guards`: `const PickleOrError = union(Pickle, Error)`.
   The skeleton has nothing else which it does not export.
+* A type which no class or union states, such as `Callable`, is such a `const`
+  too, made with `from()` of a function with the same body:
+  `const Callable = from(fn (-) { throw #core.DocSkeleton@1 {} })`. The pages
+  have it by its name, and the doc of an argument with it links to where the
+  manual describes it. It cannot be asked what it accepts, so it is not for a
+  constant.
 * A record of a documented shape, such as a
   [`Span`](../../manual/flan/ast/spans.md), has the guard `Record`, and its
   doc links to where the shape is documented.
@@ -103,11 +111,66 @@ comment which says that it is a skeleton, and which names the module.
 The generator reports a member which both export, or a built-in one which neither
 does, and so a module whose source has built-in members but no skeleton.
 
+### Skeletons of classes
+
+A built-in class has a file of its own,
+<code>src/flan-system/skeletons/core/<i>name</i>/<i>ClassName</i>.flan</code>,
+and a page of its own. The source's own skeleton, beside the directory, has the
+doc of the source. A class with no file is not an error: the pages name it, with
+a link to the manual. The skeleton is where its methods are specified, and the
+documentation guidelines state [what goes
+there](../documentation-guidelines.md#what-goes-where), and what goes into the
+manual.
+
+* It exports the one class, as a program declares one: `export final class
+  String extends Value { ... }`. It has an `extends`, always written, but for
+  `Any`, which is the root. It is `final` unless another class extends it, or
+  can.
+* A name of the [universal
+  prelude](../../manual/runtime/imports.md#the-universal-prelude) needs no
+  import, as in any module, and any other class is imported from `core:base`:
+  `import { InputStream } from core:base`. The class's own name is the class
+  itself.
+* It has just the methods which the class itself defines, each `public`, with
+  its doc comment, its guards, and the body of a skeleton's function. A getter
+  is `public "get length"()`, and an operator's method is named as the operator
+  calls it: `public "op []"(unused index :: Int)`. What every value or every
+  object has is in `Any` and `Object`, and what a class inherits is in the class
+  which defines it, even where the implementation does it another way. The
+  exception is `op as` and `op as from`, defaults which a class defines anew.
+* A getter's doc comment is about its value, as a constant's is, and has no
+  `* returns:`. Where the value is a record of a fixed shape, it lists the
+  record's [fields](#a-records-fields).
+* It has a `constructor`, with its doc comment, if `new` makes instances of the
+  class, and otherwise none. The class's doc states how else a program comes by
+  one.
+* The doc comment is the class's, and the file has none. It summarizes what a
+  value of the class is, how a program gets one, and what applies to several of
+  its methods, and links to the manual's page. It has an example only of the
+  class as a whole, which is rare.
+* Each method, and the constructor, has an example, which ends the description
+  in its doc comment. The generator reports one with none.
+  * It is one to three entries of a session, mostly, with no more set up than
+    the method needs. It shows what the method does, and the edge which matters,
+    if there is one, such as a `void` for what is not found.
+  * One which needs an input is a command with a pipe, since a session has no
+    `stdin` to read: `$ printf 'abc' | flan --eval 'stdin.readAll()'`.
+  * One of several methods together, such as a mark, a read, and a rewind, is
+    with the method which it is most about.
+* Its methods may be in any order, as the page sorts them. Alphabetical order,
+  without the `get`, is the one to write.
+
+The generator checks the class against the built-in one: its superclass, whether
+it is `final`, whether it has a constructor, the names of its methods, and the
+arguments of each, as it checks a function's. It cannot check a constructor's
+arguments, which the implementation has no record of, or a getter's guard or
+fields, since it has no object to ask for the value.
+
 ## A record's fields
 
 A guard does not state a record's fields. So the doc of a constant which is a
-record of a fixed shape lists them, in a Markdown list which ends its
-description, before any examples:
+record of a fixed shape, or of a getter which gives one, lists them, in a
+Markdown list which ends its description, before any examples:
 
 ```
 ---

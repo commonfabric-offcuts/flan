@@ -130,7 +130,7 @@ false
 
 ```
 from(
-  predicate :: Object,
+  predicate :: Callable,
   name: name :: ?Symbol | String,
   span: span :: ?Record
 ) :: Guard
@@ -143,7 +143,7 @@ throws is thrown by the check, and a result which is not a `boolean` is a
 
 **Arguments:**
 
-* `predicate :: Object`: The function, or any other
+* `predicate :: Callable`: The function, or any other
   [callable](../../manual/runtime/function.md#callables).
 * `name: name :: ?Symbol | String` (optional): The guard's name.
 * `span: span :: ?Record` (optional): Where the guard is made, a record with the

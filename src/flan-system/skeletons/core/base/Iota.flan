@@ -1,0 +1,53 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+---
+The least thing which has identity: a sequence number, which is its identity,
+and possibly a name. The manual's page on
+[`iota`](../../../../../docs/manual/runtime/iota.md) specifies it.
+
+A program makes one with
+[`intrinsics.iota()`](../../../../../docs/manual/runtime/iota.md#making-one),
+where it needs something which is equal to itself and to nothing else. Every
+object has one too, its `.iota`. An `iota` is not an object, and has no `.iota`.
+
+Two `iota`s are never equal, whatever their numbers and names, and they are
+ordered by their sequence numbers.
+---
+export final class Iota extends Any {
+  ---
+  The name, which says what this is the `iota` of, or `void` if it has none. The
+  `iota` of a built-in object has the object's name, and one which a program
+  makes with `intrinsics.iota()` has none. The name is no part of the identity.
+
+  ```console
+  $ flan
+  > stdout.iota.name
+  "stdout"
+  > intrinsics.iota().name ?? "(unnamed)"
+  "(unnamed)"
+  ```
+  ---
+  public "get name"() :: ?String {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The sequence number. No other `iota` of the
+  [vat](../../../../../docs/manual/runtime/README.md#vats) has the same one. Of
+  two which a program makes, the one made first has the smaller number. The
+  [exact numbers](../../../../../docs/manual/runtime/iota.md#sequence-numbers)
+  are not specified.
+
+  ```console
+  $ flan
+  > const a = intrinsics.iota()
+  > const b = intrinsics.iota()
+  > a.sequence < b.sequence
+  true
+  ```
+  ---
+  public "get sequence"() :: Int {
+    throw #core.DocSkeleton@1 {}
+  }
+}

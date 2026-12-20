@@ -55,10 +55,11 @@ afterEach(() => {
  * @param {string} [doc] The doc comment.
  */
 function writeSkeleton(name, text, doc = '---\nA module.\n---\n\n') {
-  const skeletonDir = join(dir, 'src', 'flan-system', 'skeletons', 'core');
+  const path =
+    join(dir, 'src', 'flan-system', 'skeletons', 'core', `${name}.flan`);
 
-  mkdirSync(skeletonDir, { recursive: true });
-  writeFileSync(join(skeletonDir, `${name}.flan`), `${doc}${text}`);
+  mkdirSync(dirname(path), { recursive: true });
+  writeFileSync(path, `${doc}${text}`);
 }
 
 /**
@@ -177,6 +178,47 @@ describe('with a skeleton', () => {
     expect(status).toBe(1);
     expect(stdout).toMatch(
       /^FAIL src\/flan-system\/skeletons\/core\/errors\.flan:5:10: [^\n]*\n$/);
+  });
+});
+
+describe('with the skeletons of classes', () => {
+  const nullClass = '---\nA null.\n---\nexport final class Null extends Value {}\n';
+
+  test('writes a page for each, and names the classes which have none', () => {
+    writeSkeleton('base', '// A skeleton.\n');
+    writeSkeleton('base/Null', nullClass, '');
+
+    expect(run()).toMatchObject({ status: 0, stdout: '' });
+
+    const page = readFileSync(join(referenceDir, 'core', 'base.md'), 'utf-8');
+
+    expect(page).toContain('* [`Null`](./base/Null.md): A null.');
+    expect(page).toContain('* `String`');
+    expect(page).not.toContain('* `Null`');
+    expect(existsSync(join(referenceDir, 'core', 'base', 'Null.md'))).toBe(true);
+  });
+
+  test('reports one which differs, and one of no class', () => {
+    writeSkeleton('base', '// A skeleton.\n');
+    writeSkeleton('base/Null', nullClass.replace('final ', ''), '');
+    writeSkeleton('base/Nope', nullClass.replace('Null', 'Nope'), '');
+
+    expect(run()).toMatchObject({
+      status: 1,
+      stdout: 'FAIL `core:base`: Cannot have a skeleton of the class `Nope`: '
+        + 'it has no such class.\n'
+        + 'FAIL `core:base`: The skeleton must declare `Null` as `final`.\n'
+    });
+  });
+
+  test('reports classes whose source has no skeleton', () => {
+    writeSkeleton('base/Null', nullClass, '');
+
+    expect(run()).toMatchObject({
+      status: 1,
+      stdout: 'FAIL `core:base`: Cannot have skeletons of classes without one '
+        + 'of the source, `base.flan`.\n'
+    });
   });
 });
 

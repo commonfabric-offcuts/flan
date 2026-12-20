@@ -1,0 +1,90 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import { InputStream, StreamMark } from core:base
+
+---
+An input stream which a program can rewind, made by wrapping another. It is for
+trying to read in one format and then in another, or for looking ahead. The
+manual's section on [rewindable input
+streams](../../../../../docs/manual/runtime/streams.md#rewindable-input-streams)
+specifies it.
+
+It has the methods of an [`InputStream`](./InputStream.flan), and works wherever
+one does within its vat. To go back, a program places a mark with
+[`.mark()`](#mark), reads, and then calls the mark's `.rewind()`.
+
+* Read through the wrapper alone, once there is one. It reads ahead from the
+  wrapped stream, so that a direct read of that one misses bytes.
+* Closing either stream closes both, and ends every mark.
+* It [crosses between
+  vats](../../../../../docs/manual/runtime/streams.md#crossing-between-vats) as
+  a `Forwarder`, as a plain `InputStream` does not.
+---
+export final class RewindableInputStream extends InputStream {
+  ---
+  Wraps an input stream. The new stream's `.location` starts at byte `0`,
+  whatever was read from the wrapped one before. Wrapping a closed stream makes a
+  closed one. Wrapping a `RewindableInputStream` makes another which shares its
+  position, its `.location`, and its marks.
+
+  ```console
+  $ printf 'abc' | flan --eval 'new base.RewindableInputStream(stdin).readAll()'
+  #0x[616263]
+  ```
+
+  * args:
+    * stream: The stream to wrap.
+  ---
+  constructor(unused stream :: InputStream) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The place of the next byte to be read, counted from where the first wrapper of
+  the input started, in the form which [error
+  locations](../../../../../docs/manual/flan/errors.md#location) use. `\n`, `\r`,
+  and `\r\n` are each one line break, the last even where two reads split it.
+  Every byte is a column but for a UTF-8 continuation byte, so that a character
+  is one column. It may be asked of a closed stream.
+
+  * `byte :: Int`: The offset in bytes, from `0`.
+  * `column :: Int`: The column, from `1`.
+  * `line :: Int`: The line, from `1`.
+
+  ```console
+  $ printf 'a\nbc' | flan --eval 'const r = new base.RewindableInputStream(stdin); r.readBytes(3); => r.location'
+  {
+    byte: 3,
+    column: 2,
+    line: 2
+  }
+  ```
+  ---
+  public "get location"() :: Record {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Places a mark at the current position, which the stream can be rewound to. The
+  stream keeps the bytes read after the mark until every live mark at or before
+  them is released.
+
+  ```console
+  $ printf 'abc' | flan --eval 'const r = new base.RewindableInputStream(stdin); const m = r.mark(); r.readBytes(2); m.rewind(); => r.readAll()'
+  #0x[616263]
+  ```
+
+  * args:
+    * maxBytes: The most bytes past the mark which reads may look at, at least
+      `0`; without it, there is no limit. While the mark is live, a read past
+      the limit is the error
+      [`MarkLimitExceeded`](../../../../../docs/manual/flan/errors.md#marklimitexceeded).
+      A read of a value may look at the character after it, which counts.
+  * returns: The mark, whose methods are in the manual's section on
+    [`StreamMark`](../../../../../docs/manual/runtime/streams.md#streammark).
+  ---
+  public mark(unused :maxBytes :: ?Int) :: StreamMark {
+    throw #core.DocSkeleton@1 {}
+  }
+}

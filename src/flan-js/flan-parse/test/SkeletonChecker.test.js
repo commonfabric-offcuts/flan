@@ -39,7 +39,6 @@ function read(text, builtIns) {
     name:         'm',
     sourcePath:   'src/m.flan',
     text:         `---\nA module.\n---\n\n${text}`,
-    builtInNames: [],
     skeletonOf:   new Map(Object.entries(builtIns))
   }).read();
 }

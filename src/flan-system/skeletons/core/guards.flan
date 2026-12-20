@@ -33,11 +33,19 @@ and `span`, to set it. The name is the first of these which there is:
 
 // This is a skeleton, not code which runs: it declares the built-in functions
 // for the reference. See "Skeletons" in `src/flan-system/README.md`. It imports
-// two of those functions for its own guards, by other names, since it declares
+// three of those functions for its own guards, by other names, since it declares
 // each one by its own name.
 
 import { Guard } from core:base
-import { arrayOf: makeArrayOf, union: makeUnion } from core:guards
+import {
+  arrayOf: makeArrayOf, from: makeFrom, union: makeUnion
+} from core:guards
+
+---
+What can be called: a value with the method `op ()`. No class or union of them
+is that, so this is a type which is described.
+---
+const Callable = makeFrom(fn (-) { throw #core.DocSkeleton@1 {} })
 
 ---
 What a guard's name may be given as.
@@ -139,7 +147,7 @@ true
 * returns: The guard.
 ---
 export fn from(
-  unused predicate :: Object, unused :name :: ?Name, unused :span :: ?Record
+  unused predicate :: Callable, unused :name :: ?Name, unused :span :: ?Record
 ) :: Guard {
   throw #core.DocSkeleton@1 {}
 }

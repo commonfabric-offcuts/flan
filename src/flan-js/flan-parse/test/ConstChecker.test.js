@@ -6,6 +6,7 @@
 
 import { Fval1Parser } from '@this/codec-fval1';
 import { FabricFunction, FabricRecord, IotaFactory } from '@this/data-model';
+import { FlanRuntimeError } from '@this/error';
 import { Block, Program, TopLevelBlocks, VarRef } from '@this/flan-ast';
 import { ImportSources, Vat } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
@@ -18,8 +19,8 @@ const VALUE = 'throw #core.DocSkeleton@1 {}';
 
 /** The parts of the library which the reading uses. */
 const LIBRARY = {
-  Block, FabricFunction, FabricGuard, FabricRecord, FlanParser, ImportSources,
-  Program, TopLevelBlocks, VarRef, Vat
+  Block, FabricFunction, FabricGuard, FabricRecord, FlanParser,
+  FlanRuntimeError, ImportSources, Program, TopLevelBlocks, VarRef, Vat
 };
 
 /**
@@ -40,7 +41,6 @@ function problemsOf(text, value) {
       name:         'm',
       sourcePath:   'src/m.flan',
       text:         `---\nA module.\n---\n\n${text}`,
-      builtInNames: [],
       skeletonOf:   new Map([['x', member]])
     }).read();
   } catch (e) {
@@ -109,6 +109,15 @@ describe('the guard', () => {
 
     expect(problemsOf(declared(''), '1')).toStrictEqual(problems);
     expect(problemsOf(declared(':: ?Int'), '1')).toStrictEqual(problems);
+  });
+
+  test('is a problem where it just describes a type', () => {
+    expect(problemsOf('import { from } from core:guards\n'
+      + `const Callable = from(fn (-) { ${VALUE} })\n${declared(':: Callable')}`,
+    '1')).toStrictEqual([
+      'The guard `Callable` of `x` must be one which can be asked about the '
+        + 'built-in member, and not one which just describes a type.'
+    ]);
   });
 
   test('is one problem where it has no type', () => {

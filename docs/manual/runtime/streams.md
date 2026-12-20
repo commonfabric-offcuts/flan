@@ -179,106 +179,20 @@ At the end of the input, a read produces `void`, so that
 A stream may be closed by the evaluating context as well as by the program:
 a tool which reads stdin itself, as `flan` reads a program given as `-` and
 `fvi` reads its input values, closes it once that reading is done, for the
-program too. Reading a closed
-stream is an error, not the end of the input (see
-[`.close()`](#close-of-inputstream)).
+program too. Reading a closed stream is an error, not the end of the input (see
+[`.close()`](../../reference/core/base/InputStream.md#close)).
 
 ### Methods
 
-Besides [an object's](./object.md#methods), an input stream has these. It has no
-`.columns`.
+Besides [an object's](./object.md#methods), an input stream has the methods which
+the class's [reference page](../../reference/core/base/InputStream.md)
+specifies: reads of bytes, `.close()`, and `.isTerminal`. It has no `.columns`.
 
 The stream knows no format: a program reads a value from it with a
 [data format](./data-formats.md)'s `read`, which takes the stream as an
 argument. The reads share one position in the input: each starts where the
 last one stopped, whichever method or format made it, so that a program can
 mix reads of bytes and of values (see [mixing reads](#mixing-reads)).
-
-#### `.readByte()`
-
-```
-.readByte() :: ?Int
-```
-
-The next byte, an [`int`](../data-model/int.md) from 0 through 255, or `void` at
-the end of the input.
-
-#### `.readBytes()`
-
-```
-.readBytes(count :: Int) :: ?Blob
-```
-
-The next bytes, at most _count_ of them, as a [`blob`](../data-model/blob.md):
-fewer only at the end of the input, and `void` if the input has already ended.
-_count_ is at least `0`; with `0`, the result is an empty `blob`, and nothing is
-read.
-
-#### `.readSome()`
-
-```
-.readSome(maxBytes :: Int) :: ?Blob
-```
-
-Whatever bytes have arrived, at least one byte and at most _maxBytes_ of them,
-as a [`blob`](../data-model/blob.md), waiting only if nothing has arrived, and
-`void` at the end of the input. _maxBytes_ is at least `0`; with `0`, the result
-is an empty `blob`, and nothing is read.
-
-#### `.readAll()`
-
-```
-.readAll() :: Blob
-```
-
-The rest of the input, empty if the input has already ended.
-
-#### `.close()` of `InputStream`
-
-```
-.close() :: void
-```
-
-Closes the stream: after it, reading from it is a [runtime
-error](../flan/errors.md#runtime-error-catalog), located at the call, and what
-was read but not yet handed out is let go of. Closing a closed stream does
-nothing, and any input stream may be closed, `stdin` included. The evaluating
-context closes the streams a [file system](./file-system.md) opened which are
-still open when the program ends.
-
-#### `.isTerminal` of `InputStream`
-
-```
-.isTerminal :: Boolean
-```
-
-Whether the stream's bytes come from a terminal, as the evaluating context says:
-`false` where the context says nothing. It is readable whether or not the stream
-is closed. In `flan`, `stdin`'s is that of the process's standard input. A
-stream a file system opens is never a terminal.
-
-#### Examples
-
-```console
-$ printf 'hey' | flan --eval '[stdin.readByte(), stdin.readBytes(5), stdin.readAll(), stdin.readByte() ?? @end]'
-[
-  104,
-  #0x[6579],
-  #0x[],
-  @end
-]
-
-$ printf '[1, 2] "x"\nrest' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const s = new RewindableInputStream(stdin); const r = fval1.reader(s); => [r.read(), r.read(), s.readByte(), s.readAll()]'
-[
-  [
-    1,
-    2
-  ],
-  "x",
-  10,
-  #0x[72657374]
-]
-```
 
 ### Mixing reads
 
@@ -312,6 +226,17 @@ waits for the next byte (or end of input) to see whether a `\n` follows
 skips a following `\n` on its next `.read()`).
 
 ```console
+$ printf '[1, 2] "x"\nrest' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const s = new RewindableInputStream(stdin); const r = fval1.reader(s); => [r.read(), r.read(), s.readByte(), s.readAll()]'
+[
+  [
+    1,
+    2
+  ],
+  "x",
+  10,
+  #0x[72657374]
+]
+
 $ printf '42\n#0x[ff]' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const s = new RewindableInputStream(stdin); const r = fval1.reader(s); => [r.read(), s.readByte(), r.read()]'
 [
   42,
@@ -339,8 +264,9 @@ A wrapper pulls bytes lazily from the wrapped stream (at most one underlying
 read at a time, so interactive inputs and pipes do not block waiting for a full
 block). It counts bytes, lines, and columns from its own start (`byte: 0`,
 `line: 1`, `column: 1`), whatever was read from the wrapped stream before
-wrapping, and its syntax error locations agree with that: a program that wants
-locations in the whole input wraps the stream before reading anything.
+wrapping, unless that is itself a `RewindableInputStream`, whose position and
+count it shares. Its syntax error locations agree with that: a program that
+wants locations in the whole input wraps the stream before reading anything.
 
 Three things to keep in mind when wrapping a stream:
 
@@ -364,32 +290,9 @@ Three things to keep in mind when wrapping a stream:
 ### Methods
 
 Besides everything [`InputStream`](#input-streams) has, a rewindable input
-stream has these.
-
-#### `.mark()`
-
-```
-.mark(maxBytes: n :: ?Int) :: StreamMark
-```
-
-Places a [`StreamMark`](#streammark) at the current reading position and begins
-retaining bytes read through the wrapper until all live marks at or before them
-are released. The optional keyword argument `maxBytes` (an `int` at least `0`;
-omitted means unbounded) limits how many bytes past this mark reads may look at
-(see [below](#streammark)).
-
-#### `.location`
-
-```
-.location :: Record
-```
-
-`{ byte, column, line }`: the 0-based byte offset and 1-based line and column of
-the next byte to be read, counted from where the wrapper started, in the form
-[error locations](../flan/errors.md#location) use (`\n`, `\r`, and `\r\n` each
-count as one line break, including a `\r\n` split across two reads; each byte
-other than a UTF-8 continuation byte counts as one column). Readable whether or
-not the stream is closed.
+stream has `.mark()`, which places a [`StreamMark`](#streammark), and
+`.location`, which the class's [reference
+page](../../reference/core/base/RewindableInputStream.md) specifies.
 
 ### Crossing between vats
 
@@ -411,7 +314,8 @@ to the vat that created it:
 ### StreamMark
 
 A `StreamMark` (in [`core:base`](./imports.md#core), directly under `Object`,
-not constructable with `new`) is a handle returned by [`.mark()`](#mark).
+not constructable with `new`) is a handle returned by
+[`.mark()`](../../reference/core/base/RewindableInputStream.md#mark).
 
 Within the limit a mark is given, `maxBytes: n`, byte reads (`readByte()`,
 `readBytes()`) are exact: all _n_ bytes may be read, and reading past _n_ when

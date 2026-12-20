@@ -1,5 +1,5 @@
 import { FabricArray, FabricInt, FabricString } from '@this/data-model';
-import { FlanSyntaxError } from '@this/error';
+import { FlanArgError, FlanSyntaxError } from '@this/error';
 import {
   Call, FlanAst, FreeVariables, Function as FunctionNode, Intrinsics, Literal,
   Message, Program, VarDef
@@ -249,6 +249,55 @@ describe('FlanParser', () => {
       expect(module.exports).toStrictEqual([]);
       expect(module.imports).toStrictEqual([]);
       expect(module.body.statements).toStrictEqual([]);
+    });
+
+    describe('with `builtInClasses`', () => {
+      const parse = (text, builtInClasses) => /** @type {*} */ (
+        FlanParser.parseModule(text, 'm', { builtInClasses }));
+
+      test('lets the module declare the classes named', () => {
+        const text = 'export class String extends Value {\n'
+          + '  public f(unused x :: String) :: Int => 1\n}';
+
+        expect(() => parse(text, [])).toThrow('Cannot declare `String` twice.');
+
+        const module = parse(text, ['String']);
+
+        // The other names are the prelude's as ever.
+        expect(module.exports).toStrictEqual(['String']);
+        expect(module.imports.map((i) => [i.source, i.bindings]))
+          .toMatchObject([
+            ['core:base', [{ name: 'Value' }, { name: 'Int' }]]
+          ]);
+      });
+
+      test('leaves a name which the module does not declare unbound', () => {
+        expect(parse('export const x = String', ['String']).imports)
+          .toStrictEqual([]);
+        expect(() => parse('export const Int = 1', ['String']))
+          .toThrow('Cannot declare `Int` twice.');
+      });
+
+      test.each`
+        name                    | args
+        ${'get class'}          | ${''}
+        ${'hash'}               | ${'-'}
+        ${'op :==:'}            | ${'-'}
+        ${'op <=>'}             | ${'-'}
+        ${'op as from'}         | ${'-'}
+        ${'op instanceof from'} | ${'-'}
+        ${'op new'}             | ${'...-'}
+      `('lets just those classes define `$name`', ({ name, args }) => {
+        const text = `export class Any { public "${name}"(${args}) => 1 }`;
+
+        expect(() => parse(text, ['Any'])).not.toThrow();
+        expect(() => parse(text.replace('Any', 'C'), ['Any']))
+          .toThrow('Cannot define method');
+      });
+
+      test.each([[null], ['String'], [[1]]])('rejects `%j`', (arg) => {
+        expect(() => parse('', arg)).toThrow(FlanArgError);
+      });
     });
 
     test('`export` is a syntax error in any other parse', () => {

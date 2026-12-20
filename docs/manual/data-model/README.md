@@ -15,8 +15,8 @@ terms. The other formats, [FVJ1](../formats/fvj1.md),
 [JSON and JSONC](../formats/json.md), and the [`debug`
 form](../formats/debug.md), map values onto syntaxes of their own.
 [Flan](../flan/README.md), the language, extends FVAL1's syntax so that a
-program can compute values, and reaches into values through the methods
-each type's page lists.
+program can compute values, and reaches into values through the
+[methods](#methods) of their classes.
 
 Contents:
 
@@ -459,8 +459,9 @@ operator (`!a` calls `op !`), and an arithmetic or bitwise operator the
 first operand's method of the same name (`a + b` calls `op +`), as Flan's
 [desugaring](../flan/desugaring.md) states.
 
-Each type's page lists the methods of its class, each in the form a program
-writes, and a method the class does not have is a runtime error. Each method
+Each type's page has the methods of its class, or a link to the class's page in
+the [reference](../../reference/core/base.md), which has them, each in the form a
+program writes. A method the class does not have is a runtime error. Each method
 entry gives the method's signature in the manual's type notation, with an
 operator's or a bracket form's method headed by its name in words and called
 by its method name, as `."op []"(index :: Int)`.
@@ -753,8 +754,8 @@ own.
 
 ### Methods of each type
 
-Each type's page lists all of its methods, under "Methods", along with the
-universal methods, which every value has: [`array`](array.md#methods),
+Each type's page has its methods, or a link to them, under "Methods", and every
+value has the universal methods too: [`array`](array.md#methods),
 [`blob`](blob.md#methods), [`boolean`](boolean.md#methods),
 [`float`](float.md#methods), [`hash`](hash.md#methods),
 [`pickle`](pickle.md#methods), [`int`](int.md#methods),

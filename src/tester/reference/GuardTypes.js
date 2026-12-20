@@ -1,3 +1,5 @@
+import { SkeletonUtil } from './SkeletonUtil.js';
+
 /** @typedef {import('./ModuleText.js').ModuleText} ModuleText */
 
 /**
@@ -6,8 +8,11 @@
  * `core:base` is its name. A `const` of the module means nothing to a reader
  * of the reference by its name, and so is what it accepts, worked out from
  * its expression where that is calls of `core:guards`' `union()`, `oneOf()`,
- * `exact()` (of a literal), and `arrayOf()`: `Int | @none`. Nothing is
- * evaluated. Runtime-neutral.
+ * `exact()` (of a literal), and `arrayOf()`: `Int | @none`. A class which the
+ * module declares is its name, and so, in a skeleton, is a `const` which stands
+ * for a type which is described rather than made of others, such as
+ * `Callable`: one made with `from()`, whose predicate has the body of a
+ * skeleton's function. Nothing is evaluated. Runtime-neutral.
  */
 export class GuardTypes {
   /** @type {ModuleText} The module's text. */
@@ -57,6 +62,25 @@ export class GuardTypes {
     const members = this.#membersOfName(name);
 
     return (members === null) ? null : members.join(' | ');
+  }
+
+  /**
+   * Indicates whether an expression makes the guard of a type which a skeleton
+   * describes: `from()` of a function with the body of a skeleton's.
+   *
+   * @param {*} node The expression's node.
+   * @returns {boolean} Whether it does.
+   */
+  #isDescribed({ target, name, args }) {
+    const callee = ((target?.kind === 'varRef') && (name === 'op ()'))
+      ? this.#imports.get(target.name)
+      : null;
+
+    return (callee?.source === GuardTypes.#GUARDS_SOURCE)
+      && (callee.key === 'from')
+      && (args?.length === 1)
+      && (args[0].kind === 'function')
+      && SkeletonUtil.hasBody(this.#text, args[0].expr.span);
   }
 
   /**
@@ -130,10 +154,25 @@ export class GuardTypes {
   #membersOfName(name) {
     const definition = this.#definitions.get(name);
 
-    if (definition) {
-      return (definition.kind === 'varDef')
-        ? this.#membersOfExpr(definition.expr)
-        : null;
+    switch (definition?.kind) {
+      case undefined: {
+        // Not defined here, and so perhaps imported.
+        break;
+      }
+
+      case 'class': {
+        return [name];
+      }
+
+      case 'varDef': {
+        return this.#isDescribed(definition.expr)
+          ? [name]
+          : this.#membersOfExpr(definition.expr);
+      }
+
+      default: {
+        return null;
+      }
     }
 
     const imported = this.#imports.get(name);

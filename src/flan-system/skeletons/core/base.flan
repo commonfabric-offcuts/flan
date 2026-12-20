@@ -1,0 +1,19 @@
+---
+The built-in classes, each by its name. Every value is of one of them, or of a
+class which a program defines with a [class
+statement](../../../../docs/manual/flan/classes.md), but for a class itself,
+which is of its
+[metaclass](../../../../docs/manual/runtime/class.md#metaclasses). What a value
+does is its class's methods, with those of the classes over it. The manual's
+page on [classes](../../../../docs/manual/runtime/class.md) has the whole tree
+of them.
+
+Every program has some of the classes without importing them, from the
+[universal prelude](../../../../docs/manual/runtime/imports.md#the-universal-prelude):
+`Any`, `Value`, `Object`, `Error`, `Function`, and the classes of the data
+types. Its import of any other is on that class's page.
+---
+
+// This is a skeleton, not code which runs: it declares what is built in for the
+// reference. Each class has a file of its own, in `base/`. See "Skeletons" in
+// `src/flan-system/README.md`.

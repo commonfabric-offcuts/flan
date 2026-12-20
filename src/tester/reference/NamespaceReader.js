@@ -1,7 +1,9 @@
+import { BuiltInClass } from './BuiltInClass.js';
 import { ModuleReader } from './ModuleReader.js';
 import { ReferenceProblems } from './ReferenceProblems.js';
 
 /** @typedef {import('./ModuleReader.js').ReaderLibrary} ReaderLibrary */
+/** @typedef {import('./ReferenceClass.js').ReferenceClass} ReferenceClass */
 /**
  * @typedef {import('./ReferenceNamespace.js').ReferenceNamespace}
  *   ReferenceNamespace
@@ -13,19 +15,23 @@ import { ReferenceProblems } from './ReferenceProblems.js';
  */
 /**
  * @typedef {{ scheme: string, name: string, module: ?TypeSourceFile,
- *   skeleton: ?TypeSourceFile, builtIns: ReadonlyMap<string, *> }}
- *   TypeNamespaceFacts
- * An import source to read: its scheme and name, its module and its skeleton
- * (each `null` if it has none, but not both), and its built-in members, by
- * name.
+ *   skeleton: ?TypeSourceFile,
+ *   classSkeletons?: ReadonlyMap<string, TypeSourceFile>,
+ *   builtIns: ReadonlyMap<string, *> }} TypeNamespaceFacts
+ * An import source to read: its scheme and name; its module and its skeleton
+ * (each `null` if it has none, but not both); the skeletons of its built-in
+ * classes, by the classes' names (none, by default); and its built-in members,
+ * by name, a class as its `BuiltInClass`.
  */
 
 /**
  * The reading of one import source into the reference's model, a
- * `ReferenceNamespace`, from its module, its skeleton, or both. With both, the
- * skeleton declares what is built in, the module defines the rest, and the
- * namespace's doc is the module's. So each member of the source is in just one
- * of them, which we check here, but for what `SkeletonChecker` does.
+ * `ReferenceNamespace`, from its module, its skeleton, or both, and the
+ * skeletons of its classes. With both a module and a skeleton, the skeleton
+ * declares what is built in, the module defines the rest, and the namespace's
+ * doc is the module's. So each member of the source is in just one of them,
+ * which we check here, but for what `SkeletonChecker` does. A built-in class is
+ * in neither: it has a skeleton of its own, or is noted as having none.
  * Runtime-neutral.
  */
 export class NamespaceReader {
@@ -58,10 +64,18 @@ export class NamespaceReader {
    *   its files as they are.
    */
   read() {
-    const { scheme, name, module, skeleton, builtIns } = this.#facts;
+    const {
+      scheme, name, module, skeleton, classSkeletons = new Map(), builtIns
+    } = this.#facts;
+    const classes    = this.#readClasses(classSkeletons);
     const ofSkeleton = this.#readFile(skeleton, {
-      skeletonOf:     builtIns,
-      isBesideModule: module !== null
+      skeletonOf:           builtIns,
+      isBesideModule:       module !== null,
+      classes,
+      undeclaredClassNames: [...builtIns]
+        .filter(([key, member]) =>
+          (member instanceof BuiltInClass) && !classSkeletons.has(key))
+        .map(([key]) => key)
     });
     const ofModule   = this.#readFile(module, { skeleton: ofSkeleton });
 
@@ -91,6 +105,66 @@ export class NamespaceReader {
   }
 
   /**
+   * Does a reading, noting any problems.
+   *
+   * @template T
+   * @param {() => T} read Function which does it.
+   * @returns {?T} What it gives, or `null` if it has problems.
+   */
+  #noting(read) {
+    try {
+      return read();
+    } catch (e) {
+      if (e instanceof ReferenceProblems) {
+        this.#problems.push(...e.problems);
+      } else if (e instanceof this.#library.FlanSyntaxError) {
+        this.#problems.push(/** @type {*} */ (e).message);
+      } else {
+        throw e;
+      }
+
+      return null;
+    }
+  }
+
+  /**
+   * Reads the skeletons of the classes, noting any problems.
+   *
+   * @param {ReadonlyMap<string, TypeSourceFile>} files The files, by the
+   *   classes' names.
+   * @returns {Array<ReferenceClass>} The classes which have no problems.
+   */
+  #readClasses(files) {
+    const { scheme, name, skeleton, builtIns } = this.#facts;
+    const source = `\`${scheme}:${name}\``;
+    const result = [];
+
+    if ((files.size !== 0) && (skeleton === null)) {
+      this.#problems.push(`${source}: Cannot have skeletons of classes without `
+        + `one of the source, \`${name}.flan\`.`);
+    }
+
+    for (const [className, file] of files) {
+      const builtInClass = builtIns.get(className);
+
+      if (!(builtInClass instanceof BuiltInClass)) {
+        this.#problems.push(`${source}: Cannot have a skeleton of the class `
+          + `\`${className}\`: it has no such class.`);
+        continue;
+      }
+
+      const cls = this.#noting(() => new ModuleReader(
+        this.#library, { scheme, name, ...file, builtInClass }).readClass());
+
+      if (cls !== null) {
+        result.push(cls);
+      }
+    }
+
+    return result;
+  }
+
+  /**
    * Reads one of the files, noting any problems.
    *
    * @param {?TypeSourceFile} file The file, or `null` for none.
@@ -106,20 +180,8 @@ export class NamespaceReader {
 
     const { scheme, name } = this.#facts;
 
-    try {
-      return new ModuleReader(this.#library,
-        { scheme, name, ...file, builtInNames: [], ...facts }).read();
-    } catch (e) {
-      if (e instanceof ReferenceProblems) {
-        this.#problems.push(...e.problems);
-      } else if (e instanceof this.#library.FlanSyntaxError) {
-        this.#problems.push(/** @type {*} */ (e).message);
-      } else {
-        throw e;
-      }
-
-      return null;
-    }
+    return this.#noting(() => new ModuleReader(
+      this.#library, { scheme, name, ...file, ...facts }).read());
   }
 
   static {

@@ -11,7 +11,8 @@ govern documentation as much as code.
 ## Where things are stated
 
 * The [manual](../manual/README.md) is the authority on the syntaxes, their
-  semantics, the error texts, and `fvi`'s command line. A question the manual
+  semantics, the error texts, and `fvi`'s command line, and on everything else a
+  program can rely on but for what the reference is the authority on. A question the manual
   leaves open, once settled, is written into the manual page it concerns, with
   conformance cases to match, not into a README.
 * Each [future direction](../manual/future-directions/README.md) has a page of
@@ -21,8 +22,11 @@ govern documentation as much as code.
   the system Flan modules, and of the
   [skeletons](./coding-guidelines/flan.md#skeletons) which declare what is built
   in, and is never edited by hand (see "Linting" in
-  [building](./building.md#linting)). The manual remains the authority on what
-  the reference covers too.
+  [building](./building.md#linting)). For a built-in class which has a page
+  there, it is the authority on what each of the class's methods does, its
+  constructor included. The manual is the authority on the rest of what the
+  reference covers. [What goes where](#what-goes-where) has the rule for each
+  kind of statement.
 * Each <code>src/<i>tree</i>/README.md</code> is the authority on what that tree
   delivers: the library, the CLI, and the environments they run in.
 * The top-level `README.md` is an overview, with pointers and a few examples.
@@ -34,6 +38,41 @@ govern documentation as much as code.
   describing that mechanism says so, with a citation. The manual's
   top-level References only names the languages Flan takes direction from,
   without per-language details.
+
+### What goes where
+
+A type or a class has a page in the manual, or a section of one, and its class
+may have a page in the reference. Where it has both, each statement is in one of
+them:
+
+* **The reference's entry for a method** has all that is about that method
+  alone: which form calls it, its arguments and their limits, its result, when it
+  is an error, and whatever it does differently from what its name suggests.
+* **The manual** has what is about the type as a whole: what a value of it is,
+  its equality and order, its syntax, its output forms, how a program gets one,
+  and whatever happens to it other than by a method. It also has a rule which
+  several methods share, or which several types do, and an entry which relies on
+  one does not repeat it but for its gist.
+* **The manual's "Methods" section** for the type names the class, states the
+  rules its methods share, and links to the class's page in the reference. It has
+  no entries.
+* **A topic too long for an entry** is a section of the manual, outside
+  "Methods", named for the topic. The entry has the gist, and links to it, as
+  that of `.displayWidth` does to [display
+  width](../manual/data-model/string.md#display-width).
+* **The reference's description of the class** is a summary for a reader who
+  has only that page, with a link to the manual's page, which specifies what it
+  summarizes. Nothing is stated there alone.
+* **An example** is with what it shows: of a method, in its entry, and of the
+  type or of a topic, in the manual. Every entry of the reference for a class's
+  member has one (see [skeletons of
+  classes](./coding-guidelines/flan.md#skeletons-of-classes)).
+* **A link** about a method is to its entry in the reference. One about the type,
+  or a rule, is to the manual.
+
+A class with no page in the reference has its methods' entries in the manual, in
+the "Methods" section of its type's page, in the [same shape](#form). So has an
+object whose methods differ from its class's.
 
 ## Live documentation
 
@@ -222,12 +261,14 @@ of its own.
     [README](../manual/flan/ast/README.md#types). Prose calls a node by its
     tag's name, "an `If`", "the `Block`'s `result`", and uses the type's
     name where it is about the type, "checked against `ProgramAst`".
-* A method reference (the "Methods" sections of the data model's and the
-  runtime's pages) gives each method an entry of its own, in one shape, which
-  is meant to become generated from doc comments (in Flan code, or in
-  declaration skeletons for classes written in JS): a heading one level below
-  its section's; then the method's signature, in a fenced block, in the type
-  notation above; then a short paragraph, minimal but sufficient. A signature
+* A method reference (a class's page in the generated
+  [reference](../reference/README.md), or a "Methods" section of the manual: see
+  [what goes where](#what-goes-where)) gives each method an entry of its own, in
+  one shape: a heading one level below its section's; then the method's
+  signature, in a fenced block, in the type notation above; then its
+  description, minimal but sufficient. In the manual, that is a short paragraph.
+  In the reference, its arguments, its result, and an example follow it, each
+  apart. A signature
   which does not fit on one line has one argument per line, as a list in Flan
   does, with the `)` and the result on a line of their own. In detail:
   * **Headings.** The heading is the method's name as called, with `()` for a
@@ -240,12 +281,12 @@ of its own.
     Call, Coercion, Instance-test, Inclusive slice, Exclusive slice, Plus,
     Minus, Multiplication, Division, Remainder, Exponentiation, Left shift,
     Right shift, Bitwise and, Bitwise exclusive or, Bitwise or, Bitwise not,
-    Logical not, and, for the comparison methods, Data-model equality, Trinary
-    compare, Intra-type equality, Quaternary compare), which a generator uses
-    too; with the words leading, each heading's anchor is unique on its page
-    (`#division-operator-x--y`). The signature names the method
+    Logical not, Construction, and, for the comparison methods, Data-model
+    equality, Trinary compare, Intra-type equality, Quaternary compare), which a
+    generator uses too; with the words leading, each heading's anchor is unique
+    on its page (`#division-operator-x--y`). The signature names the method
     (`."op /"(other :: Int) :: Int`).
-  * **One method per entry,** in the order the type's page has them, with no
+  * **One method per entry,** in the order the page has them, with no
     other per-entry variation. The exception is a family of methods which
     one description covers: the intrinsics object's comparisons, by the word
     of the table each is under, and its getters for the classes. A family is
@@ -260,12 +301,11 @@ of its own.
     as the numbered anchor of a repeated heading does. The headings "Methods"
     and "Examples" do repeat, so a link to all of a class's methods is to the
     class's section.
-  * **What is not an entry.** What applies to a whole type or to several of
-    its methods (which other methods it has, shared rules, the order a method
-    visits in) is stated once, in the section's opening paragraphs, and the
-    section's examples follow its entries under an "Examples" heading. A topic
-    too long for an entry has a section of its own, outside the methods'
-    section, which the entry links to.
+  * **What is not an entry.** What applies to several of a type's methods (which
+    other methods it has, shared rules, the order a method visits in) is stated
+    once, in the opening paragraphs of the manual's "Methods" section. Where
+    that section has the entries, its examples follow them, under an "Examples"
+    heading.
   * **Functions and constants** which a namespace exports, in the generated
     [reference](../reference/README.md), have entries of the same shape, under
     "Constants" and "Functions", each in alphabetical order, with case ignored.
@@ -285,6 +325,17 @@ of its own.
     `WidthOrNone`. The page's summary has each function's arguments with no
     types, and there a keyword argument whose name is its keyword is in Flan's
     shorthand: `exact(value, :name?, :span?)`.
+  * **Built-in classes,** in the generated reference, each have a page, beside
+    the page of the namespace, which lists them. A class's page begins with the
+    import a program writes, or the statement that it needs none; then a list of
+    its superclass, its subclasses, and its constructor; then its description.
+    A summary follows, of each method, with the names of the inherited ones by
+    the class which defines them, each a link where that class has a page. Then
+    come its constructor, its "Operators" (the methods headed in words, in the
+    alphabetical order of the words), and its "Methods" (the rest, getters among
+    them, in alphabetical order). A method's entry has the shape of a function's,
+    and a getter's that of a constant's, since its description is of its value.
+    Each has an example.
 * The Flan in an example follows the manual's
   [style guide](../manual/flan/style.md). An example which departs from it
   on purpose says why, in the prose around it or in a Flan comment (see the

@@ -169,28 +169,35 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   (Node) is the command, which `scripts/dev-lint --docs` runs. It works in two
   steps, with a model between them, all of it runtime-neutral:
   * Reading: `NamespaceReader.js` reads a source's module, its skeleton, or
-    both, into the model, and checks that each member is in one of them.
-    `ModuleReader.js` reads the AST of one, and checks that its docs are all
-    there (`ReferenceProblems.js` is the error the two throw if not).
-    `GuardTypes.js` works out the type which a guard stands for, and
-    `ModuleText.js` has the text of a node. `SkeletonChecker.js` checks a
+    both, and the skeletons of its classes, into the model, and checks that each
+    member is in one of them. `ModuleReader.js` reads the AST of one file, and
+    checks that its docs are all there (`ReferenceProblems.js` is the error the
+    two throw if not). `GuardTypes.js` works out the type which a guard stands
+    for, and `ModuleText.js` has the text of a node. `SkeletonChecker.js` checks a
     skeleton's form, and what it declares against what is built in, with
-    `ConstChecker.js` for the constants, over `GuardValues.js` (the guards as
+    `ConstChecker.js` for a constant, over `GuardValues.js` (the guards as
     values, to ask what they accept) and `RecordFields.js` (the fields of a
-    record which a doc lists).
+    record which a doc lists); `ClassSkeletonChecker.js` for a class; and
+    `SkeletonUtil.js` for what they share. `BuiltInClasses.js` reads the facts
+    of the built-in classes from the library, each a `BuiltInClass.js`.
   * The model: `ReferenceNamespace.js`, which has the module's exports, each a
     `ReferenceFunction.js` (with its `ReferenceArg.js`s) or a
-    `ReferenceConst.js`. It has nothing of the layout.
-  * Rendering: `ReferenceRenderer.js` has the whole layout of the pages and the
-    index, over `DocText.js` (a doc's first sentence and its examples),
-    `RecordFields.js`, `PageLinks.js` (the rewriting of a doc's links for a
-    page), and `MarkdownFiller.js` (the wrapping of its text).
+    `ReferenceConst.js`, and the source's classes, each a `ReferenceClass.js`.
+    It has nothing of the layout.
+  * Rendering: `ReferenceRenderer.js` has the layout of the namespaces' pages
+    and the index, `ClassRenderer.js` that of a class's page, and
+    `LayoutUtil.js` what they share. They are over `MethodName.js` (how a
+    method's name is written), `PageAnchors.js` (a page's anchors), `DocText.js`
+    (a doc's first sentence and its examples), `RecordFields.js`, `PageLinks.js`
+    (the rewriting of a doc's links for a page), and `MarkdownFiller.js` (the
+    wrapping of its text).
 
   `ReferenceFiles.js` (Node) compares the directory with the rendered pages, and
-  writes it. The unit tests of the reading are in the library tree,
+  writes it. The unit tests of the reading are in the library tree:
   `ModuleReader.test.js`, `SkeletonChecker.test.js`, `ConstChecker.test.js`,
-  and `NamespaceReader.test.js` in `flan-parse/test/`, since they need the
-  parser.
+  `ClassSkeletonChecker.test.js`, and `NamespaceReader.test.js` in
+  `flan-parse/test/`, since they need the parser, and `BuiltInClasses.test.js`
+  in `flan-exec/test/`, since it needs the classes.
 * `typecheck/filter-diagnostics.js`: filters the TypeScript compiler's output
   for `scripts/dev-typecheck`, suppressing (and ratcheting the count of) the
   diagnostic categories whose only fix would be an inline annotation; its

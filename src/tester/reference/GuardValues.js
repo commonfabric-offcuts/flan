@@ -37,18 +37,27 @@ export class GuardValues {
    *
    * @param {string} name The guard's name, as the skeleton's text has it.
    * @param {*} value The value.
-   * @returns {boolean} Whether it does.
+   * @returns {?boolean} Whether it does, or `null` if it cannot be asked: it
+   *   throws, as one which just describes a type does (see `GuardTypes`).
    */
-  accepts(name, value) {
+  acceptsElseNull(name, value) {
     const {
-      Block, FabricGuard, ImportSources, Program, VarRef, Vat
+      Block, FabricGuard, FlanRuntimeError, ImportSources, Program, VarRef, Vat
     } = this.#library;
     const vat     = new Vat(ImportSources.CORE);
     const program = Program.of([...this.#imports], Block.of(
       [], VarRef.of(name), null, null, [...this.#guards]));
     const guard   = vat.prepareProgram(program).evaluate(vat.globalEnvironment);
 
-    return FabricGuard.memberAccepts(guard, value);
+    try {
+      return FabricGuard.memberAccepts(guard, value);
+    } catch (e) {
+      if (e instanceof FlanRuntimeError) {
+        return null;
+      }
+
+      throw e;
+    }
   }
 
   static {

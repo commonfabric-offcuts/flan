@@ -50,7 +50,6 @@ function pageOf(fields = {}) {
     sourcePath:   'src/n.flan',
     doc:          'A namespace. And more.',
     exports:      [functionOf()],
-    builtInNames: [],
     isSkeleton:   false,
     ...fields
   });
@@ -137,14 +136,6 @@ $ x
 `);
   });
 
-  test('names the built-in members, which it has no entries for', () => {
-    expect(pageOf({ builtInNames: ['c', 'a', 'b'] })).toContain(
-      '**Not on this page:** `core:n` also has `a`, `b`, and `c`, which are');
-    expect(pageOf({ builtInNames: ['a'] })).toContain(
-      '**Not on this page:** `core:n` also has `a`, which is built in');
-    expect(pageOf()).not.toContain('Not on this page');
-  });
-
   test('has a skeleton\'s file as one, and not as the source', () => {
     expect(pageOf({ isSkeleton: true })).toContain('\n\nSource: built in, and '
       + 'declared for these docs by a [skeleton](../../../src/n.flan)\n\n');
@@ -162,7 +153,6 @@ $ x
           name: 'A', type: 'Int', isOptional: false, doc: 'See [x](./x.md).'
         })
       ],
-      builtInNames: [],
       isSkeleton:   true
     });
     const page     = pageOf({
@@ -331,23 +321,21 @@ describe('a signature', () => {
 
 describe('the index', () => {
   test('lists the namespaces by scheme, and the sources with no page', () => {
-    const namespaceOf = (scheme, builtInNames) => new ReferenceNamespace({
+    const namespaceOf = (scheme) => new ReferenceNamespace({
       scheme,
       name:       'n',
       sourcePath: `src/${scheme}/n.flan`,
       doc:        `About ${scheme}, see [it](#f). And more.`,
       exports:    [],
-      isSkeleton: false,
-      builtInNames
+      isSkeleton: false
     });
     const index = new ReferenceRenderer(
-      [namespaceOf('core', ['x']), namespaceOf('sys', [])],
+      [namespaceOf('core'), namespaceOf('sys')],
       ['core:b', 'core:a']).render().get('docs/reference/README.md');
 
     expect(index).toMatch(
       /^## `core:`$[^]*^\* \[`core:n`\][^]*^\* `core:a`\n\* `core:b`$[^]*^## `sys:`$[^]*^\*\*Internal:\*\*[^]*^\* \[`sys:n`\]/m);
     expect(index).toContain(
       '* [`core:n`](./core/n.md): About core, see [it](./core/n.md#f).');
-    expect(index).toContain('is built in: `x`.');
   });
 });

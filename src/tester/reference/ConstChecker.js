@@ -1,5 +1,6 @@
 import { DocText } from './DocText.js';
 import { RecordFields } from './RecordFields.js';
+import { SkeletonUtil } from './SkeletonUtil.js';
 
 /** @typedef {import('./GuardValues.js').GuardValues} GuardValues */
 /** @typedef {import('./ModuleReader.js').ReaderLibrary} ReaderLibrary */
@@ -50,10 +51,6 @@ export class ConstChecker {
     Object.freeze(this);
   }
 
-  //
-  // Instance members
-  //
-
   /**
    * Finds what is wrong with the constant.
    *
@@ -62,38 +59,40 @@ export class ConstChecker {
   problems() {
     const { FabricFunction, FabricRecord } = this.#library;
     const { name, guard, opt, expr, doc }  = this.#node;
-    const value   = this.#value;
-    const written = this.#text.textAt(expr.span);
+    const value = this.#value;
 
     if (value instanceof FabricFunction) {
       return [`Cannot declare \`${name}\` as a constant in a skeleton: the `
         + 'built-in member is a function'];
     }
 
-    if (written !== ConstChecker.#VALUE) {
+    if (this.#text.textAt(expr.span) !== SkeletonUtil.VALUE) {
       this.#problems.push(`The value of \`${name}\` in a skeleton must be `
-        + `\`${ConstChecker.#VALUE}\``);
+        + `\`${SkeletonUtil.VALUE}\``);
     }
 
     if ((guard === null) || opt) {
       this.#problems.push(`The constant \`${name}\` in a skeleton must have a `
         + 'guard, with no `?`');
-    } else if (!this.#guardValues.accepts(guard.name, value)) {
-      this.#problems.push(`The guard \`${guard.name}\` of \`${name}\` must `
-        + `accept the built-in member, which is of class \`${value.className}\``);
+    } else {
+      const accepts = this.#guardValues.acceptsElseNull(guard.name, value);
+
+      if (accepts === null) {
+        this.#problems.push(`The guard \`${guard.name}\` of \`${name}\` must `
+          + 'be one which can be asked about the built-in member, and not one '
+          + 'which just describes a type');
+      } else if (!accepts) {
+        this.#problems.push(`The guard \`${guard.name}\` of \`${name}\` must `
+          + 'accept the built-in member, which is of class '
+          + `\`${value.className}\``);
+      }
     }
 
     if (value instanceof FabricRecord) {
       const { description } = new DocText(doc ?? '').parts;
-      const { fields, malformed } = new RecordFields(description);
 
-      for (const item of malformed) {
-        this.#problems.push(`The doc of \`${name}\` has \`\` ${item} \`\` in a `
-          + 'list of fields, where each item must begin with the field\'s key '
-          + 'and type');
-      }
-
-      this.#checkFields(name, name, fields, value);
+      this.#checkFields(
+        name, name, new RecordFields(description).fields, value);
     }
 
     return this.#problems;
@@ -143,13 +142,6 @@ export class ConstChecker {
       }
     }
   }
-
-  //
-  // Static members
-  //
-
-  /** @type {string} The text of the value of a skeleton's constant. */
-  static #VALUE = 'throw #core.DocSkeleton@1 {}';
 
   static {
     Object.freeze(this);

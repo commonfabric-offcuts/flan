@@ -1,13 +1,14 @@
 /**
  * Tests the reading of an import source for the reference, from its module,
- * its skeleton, or both: the test tooling's `NamespaceReader`, over this
- * package's parser and its AST.
+ * its skeleton, or both, and the skeletons of its classes: the test tooling's
+ * `NamespaceReader`, over this package's parser and its AST.
  */
 
 import { FabricFunction, IotaFactory } from '@this/data-model';
 import { FlanSyntaxError } from '@this/error';
 import { TopLevelBlocks } from '@this/flan-ast';
 import { FlanParser } from '@this/flan-parse';
+import { BuiltInClass } from 'flan-tester/reference/BuiltInClass.js';
 import { NamespaceReader } from 'flan-tester/reference/NamespaceReader.js';
 import { ReferenceProblems } from 'flan-tester/reference/ReferenceProblems.js';
 
@@ -29,16 +30,31 @@ function declared(name, body = '{ throw #core.DocSkeleton@1 {} }') {
 }
 
 /**
+ * Makes the facts of a final class which has nothing of its own.
+ *
+ * @param {string} name The class's name.
+ * @returns {BuiltInClass} The facts.
+ */
+function classOf(name) {
+  return new BuiltInClass({
+    name, superclassName: 'Value', subclassNames: [], isSealed: false,
+    isExtendable: false, isConstructable: false, isInPrelude: false,
+    methods: new Map(), inherited: []
+  });
+}
+
+/**
  * Reads an import source.
  *
  * @param {?string} module The module's text, or `null` for none.
  * @param {?string} skeleton The skeleton's, likewise.
  * @param {Array<string>} builtInNames The names of its built-in members, each
- *   a function with no arguments.
+ *   a function with no arguments, or, with a capital, a class.
+ * @param {object} [classTexts] The texts of its classes' skeletons, by name.
  * @returns {import('flan-tester/reference/ReferenceNamespace.js')
  *   .ReferenceNamespace} The namespace.
  */
-function read(module, skeleton, builtInNames) {
+function read(module, skeleton, builtInNames, classTexts = {}) {
   const library = {
     FabricFunction, FlanParser, FlanSyntaxError, TopLevelBlocks
   };
@@ -52,7 +68,11 @@ function read(module, skeleton, builtInNames) {
     skeleton: (skeleton === null)
       ? null
       : { sourcePath: 's.flan', text: skeleton },
-    builtIns: new Map(builtInNames.map((name) => [name, FUNCTION]))
+    builtIns: new Map(builtInNames.map(
+      (name) => [name, /^[A-Z]/.test(name) ? classOf(name) : FUNCTION])),
+
+    classSkeletons: new Map(Object.entries(classTexts).map(
+      ([name, text]) => [name, { sourcePath: `n/${name}.flan`, text }]))
   }).read();
 }
 
@@ -102,6 +122,38 @@ describe('read()', () => {
     expect(namespace.parts.map(({ sourcePath, exports }) =>
       [sourcePath, exports.map((item) => item.name)]))
       .toStrictEqual([['m.flan', ['f']], ['s.flan', ['g']]]);
+  });
+
+  describe('with skeletons of classes', () => {
+    const classText = (name, header = 'final class') =>
+      `---\nA ${name}.\n---\nexport ${header} ${name} extends Value {}\n`;
+
+    test('reads each class, and notes the ones which have none', () => {
+      const namespace = read(null, `${DOC}${declared('f')}`,
+        ['f', 'D', 'C', 'B'], { C: classText('C') });
+
+      expect(namespace.classes.map((cls) => [cls.name, cls.sourcePath]))
+        .toStrictEqual([['C', 'n/C.flan']]);
+      expect(namespace.undeclaredClassNames).toStrictEqual(['B', 'D']);
+    });
+
+    test('reads them where there is a module too', () => {
+      const namespace = read(`${DOC}${declared('f', '{}')}`, declared('g'),
+        ['g', 'C', 'D'], { C: classText('C') });
+
+      expect(namespace.classes.map((cls) => cls.name)).toStrictEqual(['C']);
+      expect(namespace.undeclaredClassNames).toStrictEqual(['D']);
+    });
+
+    test('reports the problems of each, and one of no class', () => {
+      expect(problemsOf(null, `${DOC}// A skeleton.\n`, ['C', 'D'], {
+        C: classText('C', 'class'), D: 'export class', E: classText('E')
+      })).toStrictEqual([
+        '`core:n`: The skeleton must declare `C` as `final`.',
+        expect.stringMatching(/^n\/D\.flan:1:/),
+        '`core:n`: Cannot have a skeleton of the class `E`: it has no such class.'
+      ]);
+    });
   });
 
   test.each([
