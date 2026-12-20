@@ -9,9 +9,12 @@
  * declares, and an index. The modules are the ones the built JS tree,
  * `out/flan-js/`, holds, whose texts it has embedded, and its parser reads them
  * (so build first, with `scripts/dev-build --js`). No build holds the
- * skeletons, so they are read from `src/flan-system/skeletons/core/`. The
- * built-in members of a source, which its skeleton is checked against, and the
- * names of the sources, are from the library's own records. We read each module
+ * skeletons, so they are read from `src/flan-system/skeletons/core/`: one for a
+ * source, and one for each of its built-in classes, in a directory of the
+ * source's name beside it, each of which has a page of its own. A class may
+ * have no skeleton, which the pages state. The built-in members of a source,
+ * which its skeletons are checked against, and the names of the sources, are
+ * from the library's own records. We read each module
  * into a `ReferenceNamespace` (see `ModuleReader`), and then render them all
  * (see `ReferenceRenderer`, which has the whole layout).
  *
@@ -29,6 +32,8 @@ import { basename, join } from 'node:path';
 import { argv, exit, stderr } from 'node:process';
 import { pathToFileURL } from 'node:url';
 
+import { BuiltInClass } from './BuiltInClass.js';
+import { BuiltInClasses } from './BuiltInClasses.js';
 import { ModuleReader } from './ModuleReader.js';
 import { ReferenceFiles } from './ReferenceFiles.js';
 import { ReferenceProblems } from './ReferenceProblems.js';
@@ -38,17 +43,35 @@ import { ReferenceRenderer } from './ReferenceRenderer.js';
 const SKELETON_DIR = 'src/flan-system/skeletons/core';
 
 /**
- * Reads the texts of the skeletons.
+ * Finds the sources which have a directory of their classes' skeletons.
  *
  * @param {string} projectDir The project directory.
- * @returns {Array<[string, string]>} The name of each one's source, and its
- *   text.
+ * @returns {Array<string>} The sources' names, sorted.
  */
-function readSkeletons(projectDir) {
+function readClassDirs(projectDir) {
   const dir = join(projectDir, SKELETON_DIR);
+
+  return (existsSync(dir) ? readdirSync(dir, { withFileTypes: true }) : [])
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => entry.name)
+    .sort();
+}
+
+/**
+ * Reads the texts of the skeletons of a directory.
+ *
+ * @param {string} projectDir The project directory.
+ * @param {string} [sourceName] The name of the source whose classes' skeletons
+ *   to read; by default, we read those of the sources themselves.
+ * @returns {Array<[string, string]>} The name of what each one declares, and
+ *   its text, in the order of the names.
+ */
+function readSkeletons(projectDir, sourceName = '') {
+  const dir = join(projectDir, SKELETON_DIR, sourceName);
 
   return (existsSync(dir) ? readdirSync(dir) : [])
     .filter((file) => file.endsWith('.flan'))
+    .sort()
     .map((file) =>
       [basename(file, '.flan'), readFileSync(join(dir, file), 'utf-8')]);
 }
@@ -73,24 +96,36 @@ async function main(args) {
   const load         = async (path) => import(pathToFileURL(
     join(projectDir, 'out/flan-js/node_modules/@this', path)).href);
 
-  const { FabricFunction }    = await load('data-model/index.js');
+  const dataModel             = await load('data-model/index.js');
   const { FlanSyntaxError }   = await load('error/index.js');
-  const { TopLevelBlocks }    = await load('flan-ast/index.js');
+  const flanAst               = await load('flan-ast/index.js');
   const { FlanParser }        = await load('flan-parse/index.js');
-  const { CoreSources }       = await load('std-builtins/index.js');
-  const { FabricIntrinsics }  = await load('std-core/index.js');
+  const stdBuiltins           = await load('std-builtins/index.js');
+  const stdCore               = await load('std-core/index.js');
   const { CORE_FLAN_SOURCES } = await load('flan-exec/generated/core-sources.js');
   const { SYS_FLAN_SOURCES }  = await load('flan-exec/generated/sys-sources.js');
 
-  const library     = { FabricFunction, FlanParser, TopLevelBlocks };
-  const builtInsOf  = (name) => {
-    const record =
-      CoreSources.recordElseNull(name, FabricIntrinsics.STANDARD);
+  // Loading this registers the constructors of the built-in classes, which
+  // `BuiltInClasses` asks about.
+  await load('flan-exec/index.js');
 
-    return new Map((record === null)
+  const { FabricClass, FabricFunction } = dataModel;
+  const { TopLevelBlocks }              = flanAst;
+
+  const library     = { FabricFunction, FlanParser, TopLevelBlocks };
+  const membersOf   = (name) => {
+    const record = stdBuiltins.CoreSources.recordElseNull(
+      name, stdCore.FabricIntrinsics.STANDARD);
+
+    return (record === null)
       ? []
-      : [...record.keys()].map((key) => [key, record.getElseNull(key)]));
+      : [...record.keys()].map((key) => [key, record.getElseNull(key)]);
   };
+  const classFacts  = new BuiltInClasses({ ...dataModel, ...flanAst },
+    membersOf('base').map(([, cls]) => cls),
+    [dataModel, stdCore, stdBuiltins].flatMap((m) => Object.values(m))).facts();
+  const builtInsOf  = (name) => new Map(membersOf(name).map(([key, member]) =>
+    [key, (member instanceof FabricClass) ? classFacts.get(key) : member]));
   const namespaces  = [];
   const problems    = [];
   const skeletons   = readSkeletons(projectDir).filter(([name]) => {
@@ -103,6 +138,14 @@ async function main(args) {
 
     return isAlone;
   });
+
+  for (const name of readClassDirs(projectDir)) {
+    if (!skeletons.some(([key]) => key === name)) {
+      problems.push(`\`core:${name}\`: Cannot have skeletons of classes `
+        + `without one of the source, \`${name}.flan\`.`);
+    }
+  }
+
   const coreModules = [
     ...Object.entries(CORE_FLAN_SOURCES).map(([name, text]) => ({
       scheme:       'core',
@@ -117,7 +160,8 @@ async function main(args) {
       sourcePath:   `${SKELETON_DIR}/${name}.flan`,
       text,
       builtInNames: [],
-      skeletonOf:   builtInsOf(name)
+      skeletonOf:   builtInsOf(name),
+      classTexts:   readSkeletons(projectDir, name)
     }))
   ].sort((a, b) => (a.name < b.name) ? -1 : 1);
   const modules     = [
@@ -131,9 +175,10 @@ async function main(args) {
     }))
   ];
 
-  for (const module of modules) {
+  // Runs a reading, noting its problems if it has any, and then giving `null`.
+  const readElseNull = (read) => {
     try {
-      namespaces.push(new ModuleReader(library, module).read());
+      return read();
     } catch (e) {
       if (e instanceof ReferenceProblems) {
         problems.push(...e.problems);
@@ -142,7 +187,36 @@ async function main(args) {
       } else {
         throw e;
       }
+
+      return null;
     }
+  };
+
+  for (const module of modules) {
+    const { classTexts = [], skeletonOf = null } = /** @type {*} */ (module);
+    const classes = classTexts.map(([name, text]) => {
+      const builtInClass = skeletonOf.get(name);
+
+      if (!(builtInClass instanceof BuiltInClass)) {
+        problems.push(`\`core:${module.name}\`: Cannot have a skeleton of the `
+          + `class \`${name}\`: it has no such class.`);
+        return null;
+      }
+
+      return readElseNull(() => new ModuleReader(library, {
+        scheme:       module.scheme,
+        name:         module.name,
+        sourcePath:   `${SKELETON_DIR}/${module.name}/${name}.flan`,
+        text,
+        builtInNames: [],
+        builtInClass
+      }).readClass());
+    });
+    const namespace = readElseNull(() => new ModuleReader(library, {
+      ...module, classes: classes.filter((cls) => cls !== null)
+    }).read());
+
+    namespaces.push(namespace);
   }
 
   if (problems.length !== 0) {

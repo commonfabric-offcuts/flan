@@ -240,10 +240,10 @@ of its own.
     Call, Coercion, Instance-test, Inclusive slice, Exclusive slice, Plus,
     Minus, Multiplication, Division, Remainder, Exponentiation, Left shift,
     Right shift, Bitwise and, Bitwise exclusive or, Bitwise or, Bitwise not,
-    Logical not, and, for the comparison methods, Data-model equality, Trinary
-    compare, Intra-type equality, Quaternary compare), which a generator uses
-    too; with the words leading, each heading's anchor is unique on its page
-    (`#division-operator-x--y`). The signature names the method
+    Logical not, Construction, and, for the comparison methods, Data-model
+    equality, Trinary compare, Intra-type equality, Quaternary compare), which a
+    generator uses too; with the words leading, each heading's anchor is unique
+    on its page (`#division-operator-x--y`). The signature names the method
     (`."op /"(other :: Int) :: Int`).
   * **One method per entry,** in the order the type's page has them, with no
     other per-entry variation. The exception is a family of methods which
@@ -280,6 +280,17 @@ of its own.
     if it has no guard. An argument or a result with no guard is written with no
     type. A guard which is a `const` of the module is written as the type it
     stands for: `Int | @none`, not `WidthOrNone`.
+  * **Built-in classes,** in the generated reference, each have a page, beside
+    the page of the namespace, which lists them. A class's page begins with the
+    import a program writes, or the statement that it needs none; then a list of
+    its superclass, its subclasses, and its constructor; then its description.
+    A summary follows, of each method, with the names of the inherited ones by
+    the class which defines them, each a link where that class has a page. Then
+    come its constructor, its "Operators" (the methods headed in words, in the
+    alphabetical order of the words), its "Methods" (the rest, getters among
+    them, in alphabetical order), and its "Examples". An entry has the shape of
+    a function's. A getter's description is of its value, and it has no
+    "Returns".
 * The Flan in an example follows the manual's
   [style guide](../manual/flan/style.md). An example which departs from it
   on purpose says why, in the prose around it or in a Flan comment (see the

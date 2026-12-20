@@ -186,7 +186,8 @@ stream is an error, not the end of the input (see
 ### Methods
 
 Besides [an object's](./object.md#methods), an input stream has these. It has no
-`.columns`.
+`.columns`. The class has a [reference
+page](../../reference/core/base/InputStream.md) too.
 
 The stream knows no format: a program reads a value from it with a
 [data format](./data-formats.md)'s `read`, which takes the stream as an
@@ -364,7 +365,8 @@ Three things to keep in mind when wrapping a stream:
 ### Methods
 
 Besides everything [`InputStream`](#input-streams) has, a rewindable input
-stream has these.
+stream has these. The class has a [reference
+page](../../reference/core/base/RewindableInputStream.md) too.
 
 #### `.mark()`
 

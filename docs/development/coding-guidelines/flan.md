@@ -60,14 +60,20 @@ module which declares what the source has, for the docs alone, and never runs.
 * It is written as any module is, and its doc comments by the rules above. The
   manual remains the authority on what it declares, and the module's doc comment
   links to the manual's page. A comment after it says that it is a skeleton.
-* It exports each built-in member of the source, and nothing else. Each is a
-  function: there is no form for any other member.
+* It exports each built-in member of the source, and nothing else, but for its
+  classes, each of which has a [file of its own](#skeletons-of-classes). Each
+  is a function: there is no form for any other member.
 * The body of each function is `{ throw #core.DocSkeleton@1 {} }`, which may be
   written over lines. So each argument is marked `unused`, which its page does
   not show.
 * A guard which is not a class is a `const`, made as a module's is, with the
   constructors of `core:guards`: `const PickleOrError = union(Pickle, Error)`.
   The skeleton has nothing else which it does not export.
+* A type which no class or union states, such as `Callable`, is such a `const`
+  too, made with `from()` of a function with the same body:
+  `const Callable = from(fn (-) { throw #core.DocSkeleton@1 {} })`. The pages
+  have it by its name, and the doc of an argument with it links to where the
+  manual describes it.
 * A record of a documented shape, such as a
   [`Span`](../../manual/flan/ast/spans.md), has the guard `Record`, and its
   doc links to where the shape is documented.
@@ -78,3 +84,43 @@ function takes, which of them may be left out, and which are keyword arguments
 or a rest argument. It cannot check the arguments' names, the guards, the
 result, or the text, which a function object has no record of, so a change to a
 built-in function brings its skeleton along.
+
+### Skeletons of classes
+
+A built-in class has a file of its own,
+<code>src/flan-system/skeletons/core/<i>name</i>/<i>ClassName</i>.flan</code>,
+and a page of its own. The source's own skeleton, beside the directory, has the
+doc of the source. A class with no file is not an error: the pages name it, with
+a link to the manual.
+
+* It exports the one class, as a program declares one: `export final class
+  String extends Value { ... }`. It has an `extends`, always written, but for
+  `Any`, which is the root. It is `final` unless another class extends it, or
+  can.
+* A name of the [universal
+  prelude](../../manual/runtime/imports.md#the-universal-prelude) needs no
+  import, as in any module, and any other class is imported from `core:base`:
+  `import { InputStream } from core:base`. The class's own name is the class
+  itself.
+* It has just the methods which the class itself defines, each `public`, with
+  its doc comment, its guards, and the body of a skeleton's function. A getter
+  is `public "get length"()`, and an operator's method is named as the operator
+  calls it: `public "op []"(unused index :: Int)`. What every value or every
+  object has is in `Any` and `Object`, and what a class inherits is in the class
+  which defines it, even where the implementation does it another way. The
+  exception is `op as` and `op as from`, defaults which a class defines anew.
+* A getter's doc comment is about its value, and has no `* returns:`.
+* It has a `constructor`, with its doc comment, if `new` makes instances of the
+  class, and otherwise none. The class's doc states how else a program comes by
+  one.
+* The doc comment is the class's, and the file has none. It says what a value of
+  the class is, how a program gets one, and what applies to several of its
+  methods. The examples at its end are the page's: one or two sessions, which
+  use the methods together.
+* Its methods may be in any order, as the page sorts them. Alphabetical order,
+  without the `get`, is the one to write.
+
+The generator checks the class against the built-in one: its superclass, whether
+it is `final`, whether it has a constructor, the names of its methods, and the
+arguments of each, as it checks a function's. The implementation has no record
+of a constructor's arguments, so it cannot check those.

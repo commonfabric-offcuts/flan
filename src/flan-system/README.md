@@ -119,6 +119,10 @@ guidelines](../../docs/development/coding-guidelines/flan.md#skeletons).
 * `skeletons/core/errors.flan` -- `core:errors`, the rendering of the parts of
   an error as text
   ([`docs/manual/runtime/errors.md`](../../docs/manual/runtime/errors.md)).
+* `skeletons/core/base.flan` -- `core:base`, the built-in classes
+  ([`docs/manual/runtime/class.md`](../../docs/manual/runtime/class.md)). Each
+  class has a file of its own, <code>skeletons/core/base/<i>Name</i>.flan</code>.
+  A class may have none, and then the reference names it and has no page for it.
 
 ## Programs
 

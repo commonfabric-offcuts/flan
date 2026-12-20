@@ -1,3 +1,4 @@
+/** @typedef {import('./ReferenceClass.js').ReferenceClass} ReferenceClass */
 /** @typedef {import('./ReferenceConst.js').ReferenceConst} ReferenceConst */
 /**
  * @typedef {import('./ReferenceFunction.js').ReferenceFunction}
@@ -45,15 +46,31 @@ export class ReferenceNamespace {
   #isSkeleton;
 
   /**
+   * @type {ReadonlyArray<ReferenceClass>} The built-in classes of the source
+   * which have a skeleton, each in a file of its own.
+   */
+  #classes;
+
+  /**
+   * @type {ReadonlyArray<string>} The names of its built-in classes which have
+   * none, sorted.
+   */
+  #undeclaredClassNames;
+
+  /**
    * Constructs an instance.
    *
    * @param {{ scheme: string, name: string, sourcePath: string, doc: string,
    *   exports: Array<ReferenceConst|ReferenceFunction>,
-   *   builtInNames: ReadonlyArray<string>, isSkeleton: boolean }} fields What
-   *   it is made of (see the fields).
+   *   builtInNames: ReadonlyArray<string>, isSkeleton: boolean,
+   *   classes?: ReadonlyArray<ReferenceClass>,
+   *   undeclaredClassNames?: ReadonlyArray<string> }} fields What it is made
+   *   of (see the fields); no classes, by default.
    */
-  constructor(
-      { scheme, name, sourcePath, doc, exports, builtInNames, isSkeleton }) {
+  constructor({
+    scheme, name, sourcePath, doc, exports, builtInNames, isSkeleton,
+    classes = [], undeclaredClassNames = []
+  }) {
     this.#scheme       = scheme;
     this.#name         = name;
     this.#sourcePath   = sourcePath;
@@ -61,12 +78,22 @@ export class ReferenceNamespace {
     this.#exports      = Object.freeze([...exports]);
     this.#builtInNames = Object.freeze([...builtInNames].sort());
     this.#isSkeleton   = isSkeleton;
+    this.#classes      = Object.freeze([...classes]);
+
+    this.#undeclaredClassNames =
+      Object.freeze([...undeclaredClassNames].sort());
+
     Object.freeze(this);
   }
 
   /** @returns {ReadonlyArray<string>} The built-in members' names, sorted. */
   get builtInNames() {
     return this.#builtInNames;
+  }
+
+  /** @returns {ReadonlyArray<ReferenceClass>} The classes with a skeleton. */
+  get classes() {
+    return this.#classes;
   }
 
   /** @returns {string} The text of the module's doc comment. */
@@ -105,6 +132,14 @@ export class ReferenceNamespace {
   /** @returns {string} The path of the module's file. */
   get sourcePath() {
     return this.#sourcePath;
+  }
+
+  /**
+   * @returns {ReadonlyArray<string>} The names of the classes with no skeleton,
+   * sorted.
+   */
+  get undeclaredClassNames() {
+    return this.#undeclaredClassNames;
   }
 
   static {

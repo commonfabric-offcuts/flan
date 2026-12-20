@@ -28,7 +28,8 @@ bearing on equality or on [hashing](../data-model/hashing.md#the-flan-algorithm)
 An `iota` is of the [class](./class.md) `Iota`, which is directly under `Any`,
 beside `Value` and `Object` (an `iota` is not an object), and has the [universal
 methods](../data-model/README.md#universal-methods) and these (but no `.iota`,
-which an object has: an `iota` is an identity, rather than having one).
+which an object has: an `iota` is an identity, rather than having one). The class
+has a [reference page](../../reference/core/base/Iota.md) too.
 
 ### `.sequence`
 

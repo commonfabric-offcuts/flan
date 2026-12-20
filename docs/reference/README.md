@@ -13,6 +13,18 @@ which is built in, those of a skeleton which declares it. The manual's page on
 Any program can import from these, and from `core:` itself, which binds each one
 by its name.
 
+* [`core:base`](./core/base.md): The built-in classes, each by its name.
+  * Classes: [`InputStream`](./core/base/InputStream.md),
+    [`Iota`](./core/base/Iota.md),
+    [`RewindableInputStream`](./core/base/RewindableInputStream.md),
+    [`String`](./core/base/String.md)
+  * Classes with no page here, which the manual's [class
+    tree](../manual/runtime/class.md#the-class-tree) has links for: `Any`,
+    `Array`, `Blob`, `Boolean`, `Breaker`, `Class`, `Debugger`,
+    `DebuggerFormat`, `Error`, `FileSystem`, `Float`, `FormatReader`,
+    `Forwarder`, `Function`, `Guard`, `Hash`, `Int`, `Intrinsics`, `Message`,
+    `Null`, `Object`, `OutputStream`, `Pickle`, `Quant`, `Record`, `StreamMark`,
+    `Symbol`, `Terminal`, `Undefined`, `Value`, `Vat`, and `Vats`
 * [`core:errors`](./core/errors.md): Rendering the parts of an error as text, as
   a host reports an uncaught one.
 * [`core:options`](./core/options.md): Parsing of a command's arguments against
@@ -25,7 +37,6 @@ These others, which are built in, have no page here.
 [`core:`](../manual/runtime/imports.md#core) in the manual states what each one
 holds, with a link to its documentation.
 
-* `core:base`
 * `core:dataFormats`
 * `core:guards`
 * `core:implementation`
