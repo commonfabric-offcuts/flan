@@ -61,8 +61,10 @@ immutable value. The linter allows
   5](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#5-object-key-sorting):
   a record's keys in the order of their UTF-8 bytes, which is the code point
   order `FabricRecord` keeps them in.
-* The `labs` project `docs/specs/sparse-array-preservation.md`: arrays with
-  holes as JS arrays with absent indices, which `FabricArray` follows.
+* The `labs` project's
+  [`sparse-array-preservation.md`](../../../archive/labs/docs/specs/sparse-array-preservation.md):
+  arrays with holes as JS arrays with absent indices, which `FabricArray`
+  follows.
 * The `labs` project `base/bytes/src/buffers.ts`: `toOwnedUint8Array()`,
   whose conditions for taking over a ceded buffer
   `FabricBlob._unsafe_adoptBuffer()` follows.
