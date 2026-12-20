@@ -37,32 +37,12 @@ where the function is described. A call may produce
 
 ## Methods
 
-Besides [an object's](./object.md#methods), a function has these.
-
-### `.name`
-
-```
-.name :: Symbol
-```
-
-The function's name: the name its `fn` gives, the name of a built-in function
-(`@messageOf`), or `@"(anonymous)"` for a function with no name.
-
-### Call operator `f(x)`
-
-```
-."op ()"(...arguments :: [...Any]) :: Any
-```
-
-What a call (<code><i>function</i>(<i>arguments</i>)</code>) calls: calls the
-function with the arguments, and yields its result. It takes as many arguments
-as the function does, and the keyword arguments it does. As with any call, the
-arguments may include spreads (`f(...xs)` calls `f` with the elements of `xs`),
-[`?`-marked arguments](../flan/evaluation.md#producing-void), and [keyword
-arguments](../flan/functions.md#keyword-arguments) (`f(1, k: 2)`), keyword
-spreads included (`f(1, ...: opts)`).
-
-### Examples
+Besides [an object's](./object.md#methods), a function has the methods of the
+class `Function`, which its [reference
+page](../../reference/core/base/Function.md) specifies:
+[`op ()`](../../reference/core/base/Function.md#call-operator-fx), which a call
+calls, and [`.name`](../../reference/core/base/Function.md#name). Its `iota` has
+the same name, as a `string`, or none for a function with no name.
 
 ```console
 $ flan

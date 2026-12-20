@@ -244,8 +244,9 @@ for familiarity, a `string` naming it: `it[@x]` and `it["x"]` are the same
 property. A record has no `.length`, since its properties are unordered. The
 methods which visit properties do so in the order of the keys' names
 (Unicode code point order, the order in which records are written). The
-intrinsics object's [`record()`](../runtime/intrinsics.md#record) makes a record
-from pairs as `.with()` does, starting from an empty record.
+intrinsics object's
+[`record()`](../../reference/core/base/Intrinsics.md#record) makes a record from
+pairs as `.with()` does, starting from an empty record.
 
 ### Index operator `x[k]`
 

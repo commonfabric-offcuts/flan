@@ -14,8 +14,8 @@ statement](../../../../../docs/manual/flan/classes.md) has an `extends`. No
 value's own class is `Object`, and `new Object()` makes none.
 
 An object is equal only to itself. Objects are after every other value in the
-[order](../../../../../docs/manual/data-model/README.md#order) of all values, and
-among themselves are ordered by their classes' names first.
+[order](../../../../../docs/manual/data-model/README.md#order) of all values,
+and among themselves are ordered by their classes' names first.
 ---
 export class Object extends Any {
   ---

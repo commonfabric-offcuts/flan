@@ -8,10 +8,12 @@ from the [universal
 prelude](../../../manual/runtime/imports.md#the-universal-prelude).
 
 * **Superclass:** [`Any`](./Any.md)
-* **Subclasses:** `Breaker`, `Class`, `Debugger`, `DebuggerFormat`, `Error`,
-  `FileSystem`, `FormatReader`, `Forwarder`, `Function`, `Guard`,
-  [`InputStream`](./InputStream.md), `Intrinsics`, `OutputStream`, `StreamMark`,
-  `Terminal`, `Vat`, `Vats`. A class which a program defines can extend it.
+* **Subclasses:** `Breaker`, [`Class`](./Class.md), `Debugger`,
+  `DebuggerFormat`, `Error`, `FileSystem`, `FormatReader`,
+  [`Forwarder`](./Forwarder.md), [`Function`](./Function.md),
+  [`Guard`](./Guard.md), [`InputStream`](./InputStream.md),
+  [`Intrinsics`](./Intrinsics.md), `OutputStream`, `StreamMark`, `Terminal`,
+  `Vat`, `Vats`. A class which a program defines can extend it.
 * **Constructor:** None. A use of `new Object()` is an error.
 
 Source: built in, and declared for these docs by a [skeleton](../../../../src/flan-system/skeletons/core/base/Object.flan)

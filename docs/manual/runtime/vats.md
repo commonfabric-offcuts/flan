@@ -326,10 +326,10 @@ stands for it there is the receiving vat's own:
   a [`StreamMark`](./streams.md#streammark), a
   [`FormatReader`](./data-formats.md#formatreader), or a breaker (an exit
   breaker among them), crosses as a **forwarder**: an object of the receiving
-  vat, of
-  the class `Forwarder`, whose `iota` is a fresh one of that vat's own, named
-  as the object's is. It answers the methods every object has itself (`iota`,
-  `class`, `==`, and the rest) but `op as`, which an object may define as its
+  vat, of the class [`Forwarder`](../../reference/core/base/Forwarder.md), whose
+  `iota` is a fresh one of that vat's own, named as the object's is. It answers the
+  methods every object has itself (`iota`, `class`, `==`, and the rest) but `op
+  as`, which an object may define as its
   own; and every other method call, a call of it included, is a **cross-vat
   call** (so is an operator's call of one of its methods: `f + 1`, `f as C`,
   `x as f`, and `x instanceof f`): the object's method, called in the object's

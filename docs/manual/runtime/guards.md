@@ -135,38 +135,12 @@ already match the flattened, deduplicated result in order (so `union(u1)`,
 `u1`, whereas two separate calls to `guards.union(Int, String)` produce two
 distinct objects).
 
-Besides [an object's](./object.md#methods), a `Guard` has these.
-
-### `.name`
-
-```
-.name :: Symbol
-```
-
-The guard's display name (from `name:`, `span:`, a named predicate function, or
-the neutral kind name).
-
-### `.accepts()`
-
-```
-.accepts(item :: Any) :: Boolean
-```
-
-Whether this guard accepts `item`.
-
-### `.assertAccepts()`
-
-```
-.assertAccepts(item :: Any) :: void
-```
-
-Produces `void` if this guard accepts `item`, and otherwise throws
-[`NotAccepted`](../flan/errors.md#notaccepted): ``The value must be accepted by
-`<guardName>`; got <value>.`` when named (or using a neutral kind name), or
-``The value must be accepted by the guard made at `<span>`; got <value>.`` when
-identified by `span:`.
-
-### Examples
+Besides [an object's](./object.md#methods), a `Guard` has the methods of the
+guard protocol, [`.accepts()`](../../reference/core/base/Guard.md#accepts) and
+[`.assertAccepts()`](../../reference/core/base/Guard.md#assertaccepts), and
+[`.name`](../../reference/core/base/Guard.md#name), which gives the name chosen
+as [above](#naming). The class's [reference
+page](../../reference/core/base/Guard.md) specifies them.
 
 ```console
 $ flan
@@ -176,14 +150,6 @@ $ flan
 true
 > IntOrNone instanceof Object
 true
-> IntOrNone.accepts(1)
-true
-> IntOrNone.accepts(@none)
-true
-> IntOrNone.accepts("x")
-false
-> IntOrNone.assertAccepts("x")
-entry8:1:1-28: The value must be accepted by `IntOrNone`; got a value of class `String`.
 > try { => IntOrNone.assertAccepts("x") } catch (e) { => e.problem }
 #core.problem.NotAccepted@1 {
   className: @String,
@@ -191,8 +157,6 @@ entry8:1:1-28: The value must be accepted by `IntOrNone`; got a value of class `
 }
 > const span = { path: "app.flan", start: 4, length: 9 }
 > const Sited = union(Int, exact(@none), :span)
-> Sited.assertAccepts("x")
-entry12:1:1-24: The value must be accepted by the guard made at `app.flan@4+9`; got a value of class `String`.
 > try { => Sited.assertAccepts("x") } catch (e) { => e.problem }
 #core.problem.NotAccepted@1 {
   className: @String,

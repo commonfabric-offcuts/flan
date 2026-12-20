@@ -25,8 +25,20 @@ types. Its import of any other is on that class's page.
 
 * [`Any`](./base/Any.md): The class which every other class is under, so that
   every value is an instance of it.
+* [`Class`](./base/Class.md): A class, which is what the `.class` of every value
+  gives.
+* [`Forwarder`](./base/Forwarder.md): What stands in one
+  [vat](../../manual/runtime/README.md#vats) for an object of another, and
+  passes on the calls made to it.
+* [`Function`](./base/Function.md): A function, which is an object that a
+  program can call.
+* [`Guard`](./base/Guard.md): A guard which a function of
+  [`core:guards`](./guards.md) made, such as `union()`.
 * [`InputStream`](./base/InputStream.md): A place which a program reads bytes
   from, such as `stdin`, the standard input.
+* [`Intrinsics`](./base/Intrinsics.md): The object whose methods the operators
+  call, as do the other forms of Flan which are not calls of a value's own
+  methods.
 * [`Iota`](./base/Iota.md): The least thing which has identity: a sequence
   number, which is its identity, and possibly a name.
 * [`Object`](./base/Object.md): The class which the classes of all objects are
@@ -46,19 +58,14 @@ about each one.
 * `Blob`
 * `Boolean`
 * `Breaker`
-* `Class`
 * `Debugger`
 * `DebuggerFormat`
 * `Error`
 * `FileSystem`
 * `Float`
 * `FormatReader`
-* `Forwarder`
-* `Function`
-* `Guard`
 * `Hash`
 * `Int`
-* `Intrinsics`
 * `Message`
 * `Null`
 * `OutputStream`

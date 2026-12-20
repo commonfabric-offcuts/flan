@@ -1,0 +1,123 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import { Class } from core:base
+
+---
+What stands in one [vat](../../../../../docs/manual/runtime/README.md#vats) for
+an object of another, and passes on the calls made to it. The manual's section
+on [what crosses between
+vats](../../../../../docs/manual/runtime/vats.md#what-crosses) specifies it,
+with the objects which cross some other way.
+
+A program gets one when an object, such as a function, comes to its vat from
+another one: in the grant, or as an argument or a result of a call. An object
+which crosses twice has the same forwarder both times, and one which crosses
+back is itself again.
+
+A forwarder answers just these calls itself:
+
+* `.iota`, which is its own, with the name of the object's.
+* `.class`, which is `Forwarder`, whatever the object's class.
+* The comparisons, `.hash()`, and `.objectReady`, which are about the forwarder.
+
+A call of any other method, whatever its name, is a **cross-vat call**: it calls
+the object's method, in the object's vat. The arguments cross into that vat, and
+the result crosses back. So a forwarder has whatever other methods its object
+has, with `op ()` among them if the object can be called. The methods below are
+the ones which operators call on any value, or on any class, and they are passed
+on too.
+
+```console
+$ flan
+> const text = "fn double(x) => x * 2\n=> double"
+> const double = vats.make(dataFormats.flanCode.parse(text)).init()
+> double(21)
+42
+> double.name
+@double
+> double.class
+#Class(Forwarder)
+```
+
+A call through a forwarder whose object's vat has ended is the error
+[`VatEnded`](../../../../../docs/manual/flan/errors.md#vatended).
+---
+export final class Forwarder extends Object {
+  ---
+  Converts the object to a class, by the object's own `op as`. The [coercion
+  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  calls this for the value's side, as in `f as C`.
+
+  ```console
+  $ flan
+  > const text = "class Dozen { public \"op as\"(-) => 12 }\n=> new Dozen()"
+  > const dozen = vats.make(dataFormats.flanCode.parse(text)).init()
+  > dozen as Int
+  12
+  ```
+
+  * args:
+    * target: The class to convert to.
+  * returns: The converted value, or `void`, which is no answer.
+  ---
+  public "op as"(unused target :: Class) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Converts a value to the class which the forwarder stands for, by that class's
+  own `op as from`. The [coercion
+  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  calls this for the class's side, as in `x as f`.
+
+  ```console
+  $ flan
+  > const program = dataFormats.flanCode.parse("""
+  |   class Meters {
+  |     const count
+  |     constructor(count :: Int) {}
+  |     public "get count"() => count
+  |     static public "op as from"(value) => new Meters(value)
+  |   }
+  |   => Meters
+  |   """)
+  > const Meters = vats.make(program).init()
+  > (5 as Meters).count
+  5
+  ```
+
+  * args:
+    * value: The value to convert.
+  * returns: The converted value, or `void`, which is no answer. For an object
+    which is not a class, this is an error.
+  ---
+  public "op as from"(unused value) {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether a value is an instance of the class which the forwarder stands
+  for. The [instance-test
+  operator](../../../../../docs/manual/flan/operators.md#the-instance-test-operator-instanceof)
+  calls this, as in `x instanceof f`.
+
+  ```console
+  $ flan
+  > const program = dataFormats.flanCode.parse("class Thing {}\n=> Thing")
+  > const Thing = vats.make(program).init()
+  > new Thing() instanceof Thing
+  true
+  > 5 instanceof Thing
+  false
+  ```
+
+  * args:
+    * value: The value.
+  * returns: Whether it is an instance. For an object which is not a class, this
+    is an error.
+  ---
+  public "op instanceof from"(unused value) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+}

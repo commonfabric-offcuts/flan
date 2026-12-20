@@ -17,8 +17,8 @@ it is checked.
 
 What follows a `::` is a bare name, so a guard made here is bound with `const`
 and then named there. Except for some results of [`union()`](#union), it is an
-object of the class [`Guard`](../../manual/runtime/guards.md#the-guard-class),
-whose `.accepts()` and `.assertAccepts()` check a value directly.
+object of the class [`Guard`](./base/Guard.md), whose `.accepts()` and
+`.assertAccepts()` check a value directly.
 
 Where a function here takes a guard, it takes any of these: a class, a `Guard`,
 a forwarder, or an object whose class defines both `.accepts()` and

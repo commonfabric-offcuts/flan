@@ -7,8 +7,8 @@ import { oneOf } from core:guards
 const Ordering = oneOf(@"<", @"==", @">")
 
 ---
-The class which every other class is under, so that every value is an instance of
-it. No value's own class is `Any`. The manual's section on [the class
+The class which every other class is under, so that every value is an instance
+of it. No value's own class is `Any`. The manual's section on [the class
 tree](../../../../../docs/manual/runtime/class.md#the-class-tree) has the place
 of every built-in class.
 
@@ -36,10 +36,10 @@ specifies them, with how each one uses these methods.
 ---
 export class Any {
   ---
-  The value's [class](../../../../../docs/manual/runtime/class.md), whose methods
-  are what the value does. That of a value of a data type is the type's, such as
-  `Int` for an `int`, and `Pickle` for every pickle, whatever its tag. That of an
-  `iota` is `Iota`, and that of a class is its
+  The value's [class](../../../../../docs/manual/runtime/class.md), whose
+  methods are what the value does. That of a value of a data type is the type's,
+  such as `Int` for an `int`, and `Pickle` for every pickle, whatever its tag.
+  That of an `iota` is `Iota`, and that of a class is its
   [metaclass](../../../../../docs/manual/runtime/class.md#metaclasses).
 
   ```console
@@ -88,13 +88,14 @@ export class Any {
   becomes ready when it has been made in full (see
   [readiness](../../../../../docs/manual/flan/initialization.md#readiness)):
 
-  * An object of a class which a program defines, while `new` is making it, or if
-    its construction failed.
-  * A class which a program defines, until its static initialization is complete.
+  * An object of a class which a program defines, while `new` is making it, or
+    if its construction failed.
+  * A class which a program defines, until its static initialization is
+    complete.
 
-  Until then, a call of a method which a class statement can define, `op as` among
-  them, is an error which ends the run. The other methods which every value has
-  may be called, this one included.
+  Until then, a call of a method which a class statement can define, `op as`
+  among them, is an error which ends the run. The other methods which every
+  value has may be called, this one included.
 
   ```console
   $ flan
@@ -134,7 +135,8 @@ export class Any {
 
   * args:
     * other: The other value.
-  * returns: Whether they are equal, which is `false` for two of different types.
+  * returns: Whether they are equal, which is `false` for two of different
+    types.
   ---
   public "op :==:"(unused other) :: Boolean {
     throw #core.DocSkeleton@1 {}
@@ -143,10 +145,10 @@ export class Any {
   ---
   Tells how the value and another of its type stand in the
   [order](../../../../../docs/manual/data-model/README.md#order) of all values.
-  The operators `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:` call this when their two
-  operands are of one type, and order two of different types themselves. Where the
-  value has parts, each is ordered with the other value's as those operators order
-  them.
+  The operators `:<=>:`, `:<:`, `:<=:`, `:>:`, and `:>=:` call this when their
+  two operands are of one type, and order two of different types themselves.
+  Where the value has parts, each is ordered with the other value's as those
+  operators order them.
 
   ```console
   $ flan
@@ -160,8 +162,8 @@ export class Any {
 
   * args:
     * other: The other value. One of another type is an error.
-  * returns: `@"<"` if the value is before `other`, `@">"` if it is after it, and
-    `@"=="` if the two are equal, which is just when `op :==:` gives `true`.
+  * returns: `@"<"` if the value is before `other`, `@">"` if it is after it,
+    and `@"=="` if the two are equal, which is just when `op :==:` gives `true`.
   ---
   public "op :<=>:"(unused other) :: Ordering {
     throw #core.DocSkeleton@1 {}
@@ -170,8 +172,8 @@ export class Any {
   ---
   Tells how the value and another of its type stand in the [intra-type
   order](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons).
-  The operators `<=>`, `<`, `<=`, `>`, and `>=` call this, and there is no method
-  for any of the last four.
+  The operators `<=>`, `<`, `<=`, `>`, and `>=` call this, and there is no
+  method for any of the last four.
 
   ```console
   $ flan
@@ -182,11 +184,11 @@ export class Any {
   ```
 
   * args:
-    * other: The other value. One of another type is an error, and so is a `quant`
-      of another unit.
-  * returns: `@"<"` if the value is before `other`, `@">"` if it is after it, and
-    `@"=="` if the two are equal, which is just when `op ==` gives `true`. It is
-    `void` if the two are unordered, as only `float`s and `quant`s can be.
+    * other: The other value. One of another type is an error, and so is a
+      `quant` of another unit.
+  * returns: `@"<"` if the value is before `other`, `@">"` if it is after it,
+    and `@"=="` if the two are equal, which is just when `op ==` gives `true`.
+    It is `void` if the two are unordered, as only `float`s and `quant`s can be.
   ---
   public "op <=>"(unused other) :: ?Ordering {
     throw #core.DocSkeleton@1 {}
@@ -195,8 +197,8 @@ export class Any {
   ---
   Tells whether the value is equal to another of its type by the [intra-type
   comparison](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons).
-  The operator `==` calls this, and so does `!=`, for the opposite of the result.
-  There is no method `op !=`.
+  The operator `==` calls this, and so does `!=`, for the opposite of the
+  result. There is no method `op !=`.
 
   ```console
   $ flan
@@ -209,8 +211,8 @@ export class Any {
   ```
 
   * args:
-    * other: The other value. One of another type is an error, and so is a `quant`
-      of another unit.
+    * other: The other value. One of another type is an error, and so is a
+      `quant` of another unit.
   * returns: Whether they are equal.
   ---
   public "op =="(unused other) :: Boolean {
@@ -218,15 +220,15 @@ export class Any {
   }
 
   ---
-  Converts the value to a class, if the value's own class has a conversion to it.
-  This is the value's side of the [coercion
+  Converts the value to a class, if the value's own class has a conversion to
+  it. This is the value's side of the [coercion
   operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
   `as`, which asks the class it converts to if this gives no answer, and which
   needs neither for a value which is of that class already.
 
-  By default, there is no conversion, and the result is always `void`. The classes
-  `Array`, `Blob`, `Float`, `Int`, `Record`, and `String` each have a method of
-  their own, and a [class which a program
+  By default, there is no conversion, and the result is always `void`. The
+  classes `Array`, `Blob`, `Float`, `Int`, `Record`, and `String` each have a
+  method of their own, and a [class which a program
   defines](../../../../../docs/manual/flan/classes.md#getters-and-operators) may
   have one.
 
