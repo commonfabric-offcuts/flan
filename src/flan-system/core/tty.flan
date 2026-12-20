@@ -1,7 +1,6 @@
 ---
-Choosing the palette for what is written to a terminal, as `fvi` does. The
-manual's page on [terminal palettes](../../../docs/manual/runtime/tty.md)
-specifies it.
+Choosing the palette for what is written to a terminal. The manual's page on
+[terminal palettes](../../../docs/manual/runtime/tty.md) specifies it.
 
 A program takes one of `defaultPalettes`, by the mode which `modeOf()` gives for
 the terminal's background. It lays any changes over that with

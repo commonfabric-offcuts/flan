@@ -223,7 +223,7 @@ The color mode, which of the default palettes the output is colored by. It is
 `@none` when the output is not colored, which [`depthOf()`](#depthof) decides.
 Otherwise, it is the `colorMode` option when that is `@light` or `@dark`. For
 `@auto`, it is the judgment of the terminal's background color by its luma, as
-`core:tty`'s [`modeOf()`](../../docs/manual/runtime/tty.md#what-it-holds) makes
+`core:tty`'s [`modeOf()`](../../docs/manual/runtime/tty.md#light-or-dark) makes
 it, when the background is [needed](#needsbackground) and known, else `@light`.
 
 * args:

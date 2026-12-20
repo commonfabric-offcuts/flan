@@ -30,8 +30,8 @@ Contents:
   `debug` form showing objects' state, a capability a host may grant.
 * [Data formats](./data-formats.md): `core:dataFormats`, the formats a
   program reads values from a stream in, and prints them to one in.
-* [Terminal palettes](./tty.md): `core:tty`, the default palettes and what
-  a program needs to choose a palette for a terminal as `fvi` does.
+* [Terminal palettes](./tty.md): `core:tty`, the default palettes, and what a
+  program needs to choose a palette for a terminal.
 * [Breakers](./breaker.md): the objects a `block` makes, whose `break`
   ends it early.
 * [Errors](./error.md): the objects a `throw` throws and a `catch` catches,
