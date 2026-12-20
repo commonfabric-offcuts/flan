@@ -210,12 +210,10 @@ follows:
 * **How often.** Once in a run, whatever number of outputs need the answer.
   There is one exception: in `fvi`, a file named by `--write-to` or
   `--append-to` which is a terminal is asked about by itself.
-* **What the user has typed.** Input waiting at the terminal is kept for stdin
-  when stdin is the same terminal as stdout, or as the file which `fvi`'s
-  results go to. Otherwise it is lost, as any which is typed ahead for whatever
-  runs next is. A file given as `/dev/tty` itself is not recognized as stdin's
-  terminal, so with `--write-to=/dev/tty` the input is lost even when stdin is
-  the terminal.
+* **What the user has typed.** Input waiting at the terminal is kept for stdin,
+  or lost, as when [the terminal object
+  asks](./runtime/terminal.md#asking-the-terminal), whichever output the answer
+  is for.
 
 To avoid the exchange altogether, give a `colorMode` of `@light` or `@dark`.
 

@@ -117,13 +117,12 @@ export class NodeIo {
    *   program's terminal object reaches it (see `@this/std-core`'s
    *   `FabricTerminal`): `isPresent()`, whether there is one (whether
    *   `/dev/tty` can be opened); and `queryBackground()`, which asks it for
-   *   its background color on behalf of no output in particular, keeping
-   *   input the exchange read for stdin if stdin is a terminal.
+   *   its background color, as {@link #queryBackground} does.
    */
   get terminal() {
     return Object.freeze({
       isPresent:       () => TerminalQuery.isPresent(),
-      queryBackground: () => this.queryBackground(0)
+      queryBackground: () => this.queryBackground()
     });
   }
 
@@ -199,21 +198,19 @@ export class NodeIo {
       close:           () => fs.closeSync(fd),
       isTTY:           stream !== null,
       columns:         stream?.columns ?? null,
-      queryBackground: () => this.queryBackground(fd)
+      queryBackground: () => this.queryBackground()
     };
   }
 
   /**
-   * Asks the controlling terminal for its background color, for an output
-   * on the given descriptor. Input the exchange read on stdin's behalf is
-   * kept for stdin to deliver first.
+   * Asks the controlling terminal for its background color. Input the
+   * exchange read on stdin's behalf, when stdin is a terminal (see
+   * `TerminalQuery`), is kept for stdin to deliver first.
    *
-   * @param {number} outputFd The output's descriptor, or stdin's (`0`) for
-   *   a query on behalf of no output (see `TerminalQuery`).
    * @returns {?{ r: number, g: number, b: number }} The color, or `null`.
    */
-  queryBackground(outputFd) {
-    const { color, stdinInput } = TerminalQuery.queryBackground(outputFd);
+  queryBackground() {
+    const { color, stdinInput } = TerminalQuery.queryBackground();
 
     if (stdinInput.length !== 0) {
       const pending = this.#stdinPending;

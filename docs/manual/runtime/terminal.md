@@ -74,8 +74,7 @@ round trip, so this is seldom noticeable.
 When the standard input is a terminal, taken to be the same one, the input which
 the exchange reads is kept for the standard input, which delivers it before
 anything else. Otherwise it is lost, as input typed ahead for whatever runs next
-is. When the tools ask for themselves, they keep it on a narrower condition (see
-[the color mode](../terminal-output.md#the-color-mode)).
+is.
 
 ## References
 

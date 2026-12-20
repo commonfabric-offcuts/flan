@@ -25,7 +25,7 @@ async function main() {
   const envIo   = {
     ...io.facts,
     version,
-    queryBackground: () => io.queryBackground(1),
+    queryBackground: () => io.queryBackground(),
     terminal:        io.terminal,
     write:           io.write,
     writeBytes:      io.writeBytes,

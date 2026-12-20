@@ -1,0 +1,256 @@
+/**
+ * Runs `TerminalQuery`, and the `flan` and `fvi` CLIs which ask through it,
+ * as programs whose controlling terminal is a pseudo-terminal that answers
+ * the background query, with a line typed ahead at it, to check where that
+ * line goes: to stdin when stdin is the terminal, whichever output the answer
+ * is for, and nowhere otherwise. The pseudo-terminal comes from Python's
+ * `pty` module, since Node has no way to make one; where there is no
+ * `python3`, the tests are skipped, and one test, named for the reason, stands
+ * in for them. This package is Node-only, so these tests never run in a
+ * browser.
+ */
+
+import * as childProcess from 'node:child_process';
+import process from 'node:process';
+import { URL, fileURLToPath } from 'node:url';
+
+/** @type {string} The path of the `flan` CLI, in its package's `bin/`. */
+const FLAN = fileURLToPath(
+  new URL('../../flan-cmd/bin/flan.js', import.meta.url));
+
+/** @type {string} The path of the `fvi` CLI, in its package's `bin/`. */
+const FVI = fileURLToPath(new URL('../../fvi/bin/fvi.js', import.meta.url));
+
+/** @type {string} The path of `@this/cli-node`'s `TerminalQuery` module. */
+const TERMINAL_QUERY_MODULE = fileURLToPath(
+  new URL('../export/TerminalQuery.js', import.meta.url));
+
+/**
+ * @type {string} The terminal's answer to the query: the background color
+ * `#123456`, and then the reply to DA1, which ends the exchange.
+ */
+const ANSWER = '\x1b]11;rgb:1212/3434/5656\x07\x1b[?62;22c';
+
+/**
+ * @type {string} Python program that runs a command (given, with the rest of
+ * the spec, as JSON in `argv[1]`) with a new pseudo-terminal as its
+ * controlling terminal, and each of its stdin, stdout, and stderr the
+ * terminal, a pipe, or `/dev/null`. Before the command starts, it types a
+ * line at the terminal. It answers each background query as `answer` says,
+ * and once the terminal is back in canonical mode after the first, types
+ * `later`, if given, so that a read of the terminal which the typed-ahead line
+ * did not satisfy still ends. It prints a JSON object `{ status, queries,
+ * terminal, stdout }`: the exit status, how many queries the command made,
+ * and what the command wrote to the terminal and to a stdout pipe.
+ */
+const PTY_DRIVER = [
+  'import fcntl, json, os, pty, select, subprocess, sys, termios, time',
+  'spec = json.loads(sys.argv[1])',
+  'query = b"\\x1b]11;?\\x07\\x1b[c"',
+  'answer = spec["answer"].encode("utf-8")',
+  'later = spec.get("later")',
+  'master, slave = pty.openpty()',
+  'env = {"PATH": os.environ.get("PATH", ""), "TERM": "xterm-256color"}',
+  'def setup_ctty():',
+  '  os.setsid()',
+  '  fcntl.ioctl(slave, termios.TIOCSCTTY, 0)',
+  'def stream(kind):',
+  '  return {"terminal": slave, "pipe": subprocess.PIPE,',
+  '    "null": subprocess.DEVNULL}[kind]',
+  'os.write(master, spec["typed"].encode("utf-8"))',
+  'proc = subprocess.Popen(spec["cmd"], stdin=stream(spec["stdin"]),',
+  '  stdout=stream(spec["stdout"]), stderr=stream(spec["stderr"]),',
+  '  close_fds=True, env=env, preexec_fn=setup_ctty)',
+  'os.close(slave)',
+  'chunks = {master: []}',
+  'names = {master: "terminal"}',
+  'for name in ("stdout", "stderr"):',
+  '  pipe = getattr(proc, name)',
+  '  if pipe is not None:',
+  '    chunks[pipe.fileno()] = []',
+  '    names[pipe.fileno()] = name',
+  'reading = list(chunks)',
+  'queries = 0',
+  'scanned = 0',
+  'later_sent = later is None',
+  'deadline = time.time() + 30',
+  'def canonical():',
+  '  try:',
+  '    return bool(termios.tcgetattr(master)[3] & termios.ICANON)',
+  '  except termios.error:',
+  '    return False',
+  'while reading and (time.time() < deadline):',
+  '  exited = proc.poll() is not None',
+  '  r, _, _ = select.select(reading, [], [], 0.2 if exited else 0.01)',
+  '  if exited and not r:',
+  '    break',
+  '  for fd in r:',
+  '    try:',
+  '      data = os.read(fd, 65536)',
+  '    except OSError:',
+  '      data = b""',
+  '    if data:',
+  '      chunks[fd].append(data)',
+  '    else:',
+  '      reading.remove(fd)',
+  '  written = b"".join(chunks[master])',
+  '  found = written.find(query, scanned)',
+  '  while found != -1:',
+  '    scanned = found + len(query)',
+  '    queries += 1',
+  '    os.write(master, answer)',
+  '    found = written.find(query, scanned)',
+  '  if (not later_sent) and (queries > 0) and canonical():',
+  '    os.write(master, later.encode("utf-8"))',
+  '    later_sent = True',
+  'if proc.poll() is None:',
+  '  proc.kill()',
+  'status = proc.wait()',
+  'os.close(master)',
+  'def text(fd):',
+  '  return b"".join(chunks.get(fd, [])).decode("utf-8", "replace")',
+  'print(json.dumps({',
+  '  "status": status,',
+  '  "queries": queries,',
+  '  "terminal": text(master),',
+  '  "stdout": text(proc.stdout.fileno()) if proc.stdout else ""',
+  '}))'
+].join('\n');
+
+/**
+ * Finds why the tests here cannot run, if they cannot.
+ *
+ * @returns {?string} The reason, or `null` if they can run.
+ */
+function skipReason() {
+  const probe = childProcess.spawnSync(
+    'python3',
+    ['-c', 'import os, pty; m, s = pty.openpty(); os.close(m); os.close(s)'],
+    { encoding: 'utf-8', timeout: 10_000 });
+
+  if (probe.error) {
+    return `\`python3\` could not be run (${probe.error.message})`;
+  } else if (probe.status !== 0) {
+    return `\`python3\` could not make a pseudo-terminal (status ${probe.status})`;
+  }
+
+  return null;
+}
+
+/**
+ * Runs a command under the driver.
+ *
+ * @param {Array<string>} cmd The command and its arguments.
+ * @param {{ stdin: string, stdout: string, stderr: string, typed: string,
+ *   later?: string }} spec What each of the standard streams is
+ *   (`terminal`, `pipe`, or `null`), the line typed ahead, and what is typed
+ *   once the first exchange is over, if anything.
+ * @returns {{ status: number, queries: number, terminal: string,
+ *   stdout: string }} What happened.
+ */
+function runOnTerminal(cmd, spec) {
+  const json   = JSON.stringify({ ...spec, cmd, answer: ANSWER });
+  const result = childProcess.spawnSync('python3', ['-c', PTY_DRIVER, json], {
+    encoding: 'utf-8',
+    timeout:  60_000
+  });
+
+  if (result.status !== 0) {
+    throw new Error(`The driver failed (${result.status}): ${result.stderr}`);
+  }
+
+  return JSON.parse(result.stdout);
+}
+
+/**
+ * Runs `TerminalQuery.queryBackground()` in a program of its own under the
+ * driver, with stdout a pipe.
+ *
+ * @param {string} stdin What stdin is: `terminal` or `null`.
+ * @returns {{ color: ?{ r: number, g: number, b: number },
+ *   input: string }} What the query gave: the color, and the input kept for
+ *   stdin, as text.
+ */
+function queryBackground(stdin) {
+  const script = [
+    'const { TerminalQuery } =',
+    `  await import(${JSON.stringify(TERMINAL_QUERY_MODULE)});`,
+    'const { color, stdinInput } = TerminalQuery.queryBackground();',
+    'process.stdout.write(JSON.stringify({',
+    '  color, input: new TextDecoder().decode(stdinInput)',
+    '}));'
+  ].join('\n');
+  const result = runOnTerminal(
+    [process.execPath, '--input-type=module', '-e', script],
+    { stdin, stdout: 'pipe', stderr: 'terminal', typed: 'typed\n' });
+
+  expect(result.status).toBe(0);
+  expect(result.queries).toBe(1);
+
+  return JSON.parse(result.stdout);
+}
+
+/**
+ * Removes the SGR sequences, which set colors, from text written to a
+ * terminal.
+ *
+ * @param {string} text The text.
+ * @returns {string} The text without them.
+ */
+function withoutColor(text) {
+  // eslint-disable-next-line no-control-regex
+  return text.replaceAll(/\x1b\[[0-9;]*m/g, '');
+}
+
+describe('with a terminal which answers', () => {
+  const reason = skipReason();
+
+  if (reason !== null) {
+    test(`is skipped: ${reason}`, () => {
+      expect(reason).not.toBeNull();
+    });
+    return;
+  }
+
+  test('`queryBackground()` keeps the input it reads for stdin, when stdin is a terminal', () => {
+    expect(queryBackground('terminal')).toStrictEqual({
+      color: { r: 0x12, g: 0x34, b: 0x56 },
+      input: 'typed\n'
+    });
+  });
+
+  test('`queryBackground()` keeps none of the input it reads, when stdin is not a terminal', () => {
+    expect(queryBackground('null')).toStrictEqual({
+      color: { r: 0x12, g: 0x34, b: 0x56 },
+      input: ''
+    });
+  });
+
+  test('`flan` gives a program\'s stdin what was typed ahead, when it asks for the program\'s stderr with stdout piped', () => {
+    const result = runOnTerminal([process.execPath, FLAN, '--eval',
+      'dataFormats.debug.write(stderr, 1); => stdin.readSome(100)'], {
+      stdin: 'terminal', stdout: 'pipe', stderr: 'terminal', typed: 'typed\n',
+      later: 'later\n'
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.queries).toBe(1);
+    // The bytes of `typed\n`.
+    expect(result.stdout).toBe('#0x[74797065 640a]\n');
+  });
+
+  test('`fvi --write-to=/dev/tty` reads what was typed ahead as its input', () => {
+    const result = runOnTerminal([process.execPath, FVI,
+      '--read-format=string', '--write-format=compact', '--write-to=/dev/tty'
+    ], {
+      stdin: 'terminal', stdout: 'pipe', stderr: 'terminal', typed: 'typed\n',
+      later: 'later\n\x04'
+    });
+    const shown = withoutColor(result.terminal);
+
+    expect(result.status).toBe(0);
+    expect(result.queries).toBe(1);
+    expect(shown).toContain('"typed"\r\n');
+    expect(shown).toContain('"later"\r\n');
+  });
+});

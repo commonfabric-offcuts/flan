@@ -14,8 +14,9 @@ import { TerminalReply } from '@this/cli-common';
  */
 
 /**
- * The one conversation `fvi` has with the controlling terminal: asking it for
- * its background color. We send the query to `/dev/tty` and read the replies
+ * The one conversation `fvi` and `flan` have with the controlling terminal,
+ * for themselves and for a program's terminal object: asking it for its
+ * background color. We send the query to `/dev/tty` and read the replies
  * back from it, so neither stdin nor the output need be the terminal. What is
  * sent, and how the bytes read back are sorted into replies and other input, is
  * {@link TerminalReply}; this class is the I/O around it.
@@ -32,9 +33,9 @@ import { TerminalReply } from '@this/cli-common';
  * input the user has typed or pasted that no program has read yet. Reading
  * the replies reads that input too. It cannot be put back (there is no
  * portable way to push bytes into a terminal's input queue), so it goes to
- * whoever reads stdin, if that is the same terminal. Otherwise it is lost,
- * just as it would be if the user typed it into a program that read and
- * discarded it.
+ * whoever reads stdin, if that is the same terminal (see
+ * {@link #stdinIsTerminal}). Otherwise it is lost, just as it would be if
+ * the user typed it into a program that read and discarded it.
  *
  * Input that the user typed before the exchange has already been through the
  * terminal's line discipline: it was echoed, and backspaces and the like
@@ -108,18 +109,13 @@ export class TerminalQuery {
   }
 
   /**
-   * Asks the controlling terminal for its background color, on behalf of the
-   * terminal that a tool's output goes to (or of stdin, for a program's own
-   * query, which is for no output in particular), keeping any of the user's
-   * input that the exchange read, for stdin if stdin is the terminal.
+   * Asks the controlling terminal for its background color, keeping any of
+   * the user's input that the exchange read, for stdin if stdin is the
+   * terminal.
    *
-   * @param {number} outputFd The descriptor of the output, a terminal: stdout,
-   *   or the file named by `--write-to` or `--append-to`; or stdin's, `0`,
-   *   for a query on behalf of no output, in which case the input read is
-   *   for stdin whenever stdin is a terminal.
    * @returns {QueryResult} The color, and input for stdin.
    */
-  static queryBackground(outputFd) {
+  static queryBackground() {
     const fd = TerminalQuery.#openElseNull();
 
     if (fd === null) {
@@ -153,7 +149,7 @@ export class TerminalQuery {
     }
 
     const { color, input } = TerminalReply.scan(bytes);
-    const forStdin         = TerminalQuery.#stdinIsTerminal(outputFd);
+    const forStdin         = TerminalQuery.#stdinIsTerminal();
 
     return { color, stdinInput: forStdin ? input : TerminalQuery.#EMPTY };
   }
@@ -241,36 +237,18 @@ export class TerminalQuery {
    *
    * The direct comparison does not work: a descriptor opened on `/dev/tty`
    * describes (to `fstat()`) the `/dev/tty` node itself, an indirection to
-   * "this process's controlling terminal," not the device behind it. So the
-   * output stands in: the exchange happens only when the output is a
-   * terminal, and the answer is only meaningful when that terminal is the
-   * controlling one (the color is for the output's terminal, but the query
-   * goes to `/dev/tty`), which is the usual case for a program run from a
-   * shell. Stdin is the terminal when it is the same device as the output,
-   * by the device number (`rdev`) that identifies a terminal however it was
-   * opened. Two cases fool this: stdin and the output both some other
-   * terminal than the controlling one, which is exotic enough to ignore; and
-   * an output opened as `/dev/tty` itself (`--write-to=/dev/tty`), which is
-   * that node and so never stdin's device, so that input the exchange reads
-   * is lost even when stdin is the terminal.
+   * "this process's controlling terminal," not the device behind it, and
+   * nothing portable that Node offers names the device behind it. So stdin
+   * is taken to be the controlling terminal whenever it is a terminal, as it
+   * is for a program run from a shell. Only a stdin which is some other
+   * terminal than the controlling one fools this, which is exotic enough to
+   * ignore: what was typed at the controlling terminal is then read as if
+   * from stdin.
    *
-   * @param {number} outputFd The descriptor of the output.
    * @returns {boolean} Whether stdin is the terminal.
    */
-  static #stdinIsTerminal(outputFd) {
-    try {
-      if (!nodeTty.isatty(0) || !nodeTty.isatty(outputFd)) {
-        return false;
-      }
-
-      const stdinStat  = nodeFs.fstatSync(0);
-      const outputStat = nodeFs.fstatSync(outputFd);
-
-      return stdinStat.isCharacterDevice()
-        && (stdinStat.rdev === outputStat.rdev);
-    } catch {
-      return false;
-    }
+  static #stdinIsTerminal() {
+    return nodeTty.isatty(0);
   }
 
   static {
