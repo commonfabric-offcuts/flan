@@ -32,10 +32,11 @@ order, each depending only on those before it:
   `FlanArgError` (misuse of this library's API),
   `FlanInternalError` (a bug in this library), and `FlanAstError` (a value
   given as a Flan AST which is not one); `ProblemCatalog`, the catalog of the
-  system's problems (each one's payload and the message it renders);
-  `SpanText`, the text of where a span is, as error messages give it; and
-  `StandardPayloadProblem`, what is wrong with the payload of a pickle under a
-  standard pickle tag.
+  system's problems (each one's payload and the message it renders), and
+  `ProblemDocs`, the description of each, from which the site makes the manual's
+  catalog of runtime errors; `SpanText`, the text of where a span is, as error
+  messages give it; and `StandardPayloadProblem`, what is wrong with the payload
+  of a pickle under a standard pickle tag.
 * `util/` (`@this/util`): general utilities with no `FabricValue` knowledge:
   `Base64Url`, `Hex`, `StringUtil`, `TagSyntax` (the interchange tag
   syntax, which FVAL1 and FVJ1 share), `TwosComplement`, `Utf8`, and

@@ -29,6 +29,16 @@ govern documentation as much as code.
   method of a built-in class does, the constructor included. The manual is the
   authority on the rest of what the reference covers. [What goes
   where](#what-goes-where) has the rule for each kind of statement.
+* The entries of the manual's [catalog of runtime
+  errors](../manual/flan/errors.md#runtime-error-catalog) are made from the code
+  when the site is built: each problem's tag, fields, and messages from
+  `ProblemCatalog`, and its description from `ProblemDocs`, both in
+  `src/flan-js/error/export/`. A description is written there, as Markdown, with
+  its links relative to `docs/manual/flan/errors.md`; the docs lint checks its
+  links and examples there (see "Linting" in [building](./building.md#linting)).
+  The page itself has, in place of the entries, a paragraph which links to them
+  on the site, by its URL, so that a reader of the file on GitHub knows where to
+  read them.
 * Each <code>src/<i>tree</i>/README.md</code> is the authority on what that tree
   delivers: the library, the CLI, and the environments they run in.
 * The top-level `README.md` is an overview, with pointers and a few examples.

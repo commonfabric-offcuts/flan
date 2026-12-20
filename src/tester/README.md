@@ -233,6 +233,12 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
     Markdown: `DocCommentReader.js` reads it, each into a `DocComment.js`, which
     has the parts of one (its first sentence, a record's fields, and its
     examples).
+    * The catalog of runtime errors: `ErrorCatalog.js` makes the entries of the
+      manual's catalog from the library's `ProblemCatalog` and `ProblemDocs`, as
+      Markdown, and puts them in the text of their page,
+      `docs/manual/flan/errors.md`, in place of the paragraph which links to
+      them on the site. `ErrorCatalogReader.js` (Node) loads the two from the
+      built JS tree. The docs lint checks the entries' links and examples by it.
   * Rendering: `HtmlRenderer.js` renders nodes, and `PageLayout.js` a whole page.
     `SitePaths.js` finds where a link leads, on the site or on GitHub, over
     `RelativeLink.js`, and `SiteNav.js` makes the navigation, of `NavNode.js`s,

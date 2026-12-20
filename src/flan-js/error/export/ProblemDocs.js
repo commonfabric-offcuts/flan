@@ -9,10 +9,11 @@ import { ProblemCatalog } from '#x/ProblemCatalog';
  */
 
 /**
- * The documentation of the problems in {@link ProblemCatalog}, which the
- * manual's runtime error catalog is generated from (by
- * `src/tester/lint/problem-reference.js`). Nothing at run time loads this
- * module: the package's entry point does not export it.
+ * The documentation of the problems in {@link ProblemCatalog}, from which the
+ * site makes the entries of the manual's catalog of runtime errors, on the page
+ * `docs/manual/flan/errors.md` (by the tester's `site/ErrorCatalog.js`). The
+ * docs lint checks the links and the examples in it. Nothing at run time loads
+ * this module: the package's entry point does not export it.
  */
 export class ProblemDocs {
   // @defaultConstructor
