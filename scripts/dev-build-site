@@ -1,0 +1,64 @@
+#!/bin/bash
+#
+# Builds the manual and the reference as a static HTML site. See
+# `docs/development/building.md`.
+#
+#     scripts/dev-build-site
+#
+# Renders the Markdown of `docs/manual/` and `docs/reference/`, and the
+# top-level `README.md` as the front page, into `out/site/`, with
+# `src/tester/site/build-site.js`, run from a fresh copy in `out/tester`. Flan
+# and FVAL1 are highlighted by the editor tooling's Tree-sitter grammars, which
+# this builds first. Then checks the links of what it built, and exits nonzero
+# if one is broken. Open `out/site/index.html` in a browser to read it.
+#
+# Reaches no network. Needs the tester's `npm` packages and the `editors`
+# scope: the Tree-sitter CLI, and a C compiler (`cc`), with which the CLI
+# compiles the parsers. If anything is missing, lists it, with the command that
+# installs it, and exits nonzero.
+#
+# Runs with networking denied; `--unrestricted` opts out (see "No networking"
+# in `docs/development/building.md`).
+
+. "$(dirname "$0")/lib/dev-common.sh" || exit "$?"
+
+
+#
+# Argument parsing
+#
+
+for arg in "$@"; do
+    case "${arg}" in
+        --help|-h)
+            sed -n '3,/^$/p' "$0" | sed 's/^# \{0,1\}//'
+            exit 0
+            ;;
+        *)
+            echo "Unknown option: ${arg}" 1>&2
+            exit 2
+            ;;
+    esac
+done
+
+
+#
+# Main script
+#
+
+sync-tree tester || exit "$?"
+require-npm-tree tester
+require-scope editors
+exit-if-missing-deps
+
+echo '=== Building the grammars'
+for grammar in flan fval1; do
+    "${srcDir}/editors/tree-sitter-${grammar}/build-grammar.sh" || exit "$?"
+done
+
+echo '=== Building the site'
+XDG_CACHE_HOME="${treeSitterCacheDir}" \
+    node "${outDir}/tester/site/build-site.js" \
+    "${projectDir}" "${outDir}/site" "${outDir}/site-work" "${treeSitterCli}" \
+|| exit "$?"
+
+echo 'Build complete!'

@@ -208,6 +208,25 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   `render-dot-svg.js`, which renders a DOT file as SVG with Graphviz compiled
   to WASM (`@viz-js/viz`); `scripts/dev-render-graph` uses it for the package
   dependency diagram.
+* `site/`: builds the manual and the reference as a static HTML site, which
+  `scripts/dev-build-site` runs (see "Building the manual as a site" in
+  `docs/development/building.md`). `build-site.js` (Node) is the command. It
+  works in two steps, with a document tree between them, all of it
+  runtime-neutral but for what runs a program or touches files:
+  * Reading: `MarkdownReader.js` reads a `MarkdownDoc` into the tree. It is the
+    only part which has to do with Markdown, and the only one which uses the
+    Markdown library. The tree is a `SiteDoc.js`, of `DocNode.js`s, whose header
+    has the types of node; a block of code is in `CodePart.js`s, which tell what
+    a person types from what a command writes.
+  * Rendering: `HtmlRenderer.js` renders nodes, and `PageLayout.js` a whole page.
+    `SitePaths.js` finds where a link leads, on the site or on GitHub, and
+    `SiteNav.js` makes the navigation, of `NavNode.js`s, from the documents'
+    paths and the contents they list. `Highlighter.js` (Node) runs the
+    Tree-sitter CLI, whose output `HighlightedCode.js` holds, and
+    `TypeNotation.js` is how the Flan grammar highlights a signature or a type.
+    `HtmlUtil.js` is what they share, and `style.css` the style sheet.
+
+  `SiteChecker.js` then checks the links of the built pages.
 * `bench/`: the generic benchmark plumbing; the cases themselves live in
   each package's `bench/` (<code><i>Subject</i>.bench.js</code>, exporting
   `CASES`). `documents.js` generates the documents they are timed over (a
@@ -365,6 +384,8 @@ directory.
 * The [CommonMark spec](https://spec.commonmark.org/0.31.2/) (version
   0.31.2): the fenced code blocks, code spans, inline links, and ATX and
   setext headings of which `lint/MarkdownDoc.js` reads a subset.
+* [`marked`](https://github.com/markedjs/marked) (MIT), the Markdown library
+  whose lexer `site/MarkdownReader.js` uses.
 * [`github-slugger`](https://github.com/Flet/github-slugger) (Dan Flettre,
   ISC; version 2.0.0): a reimplementation of the anchors GitHub makes from
   headings. `MarkdownDoc.slugOf()` is based on its `slug()` (lowercase, remove

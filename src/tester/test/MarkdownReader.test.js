@@ -1,0 +1,168 @@
+import { MarkdownDoc } from 'flan-tester/lint/MarkdownDoc.js';
+import { HtmlRenderer } from 'flan-tester/site/HtmlRenderer.js';
+import { MarkdownReader } from 'flan-tester/site/MarkdownReader.js';
+
+/** @typedef {import('flan-tester/site/DocNode.js').DocNode} DocNode */
+
+/**
+ * Reads a page.
+ *
+ * @param {string} text The Markdown after the page's title.
+ * @param {string} [path] The path of the page.
+ * @returns {{ nodes: Array<DocNode>, problems: Array<string> }} The blocks
+ *   after the title, and the problems.
+ */
+function read(text, path = 'docs/manual/x.md') {
+  const reader = new MarkdownReader(
+    new MarkdownDoc(path, `Title\n=====\n\n${text}\n`));
+  const doc    = reader.read();
+
+  return { nodes: doc.blocks.slice(1), problems: reader.problems };
+}
+
+/**
+ * Reads a page, and writes its blocks as HTML, with no link or color.
+ *
+ * @param {string} text The Markdown after the page's title.
+ * @returns {string} The HTML.
+ */
+function htmlOf(text) {
+  return HtmlRenderer.labelOf(read(text).nodes);
+}
+
+describe('read()', () => {
+  test('gives each heading its level and the anchor GitHub makes', () => {
+    const { nodes } = read('## A `b`\n\n## A `b`\n\n### C');
+
+    expect(nodes.map((node) => [node.get('level'), node.get('anchor')]))
+      .toStrictEqual([[2, 'a-b'], [2, 'a-b-1'], [3, 'c']]);
+  });
+
+  test('reads marked text, and character references', () => {
+    expect(htmlOf('_a_ **b** `<c>` &lt;&#42; \\* ``d ` e``')).toBe(
+      '<p><em>a</em> <strong>b</strong> <code>&lt;c&gt;</code> &lt;* * '
+      + '<code>d ` e</code></p>\n');
+  });
+
+  test('reads code with metavariables', () => {
+    expect(htmlOf('<code>let <i>name</i> = &lt;</code>'))
+      .toBe('<p><code>let <var>name</var> = &lt;</code></p>\n');
+  });
+
+  test('reads a synopsis, in which Markdown is not interpreted', () => {
+    expect(htmlOf('<pre>\nfn <i>f</i>(_a_) `\n  => &lt;b\n</pre>'))
+      .toBe('<pre>fn <var>f</var>(_a_) `\n  =&gt; &lt;b</pre>\n');
+  });
+
+  test('leaves out HTML comments', () => {
+    expect(htmlOf('<!-- a\nb -->\n\nc <!-- d -->e')).toBe('<p>c e</p>\n');
+  });
+
+  test('reads lists, tight and loose, nested and numbered', () => {
+    expect(htmlOf('* a\n  * b\n* c')).toBe(
+      '<ul>\n<li>a\n<ul>\n<li>b</li>\n</ul></li>\n<li>c</li>\n</ul>\n');
+    expect(htmlOf('* a\n\n* b')).toBe(
+      '<ul>\n<li><p>a</p></li>\n<li><p>b</p></li>\n</ul>\n');
+    expect(htmlOf('3. a\n4. b')).toBe(
+      '<ol start="3">\n<li>a</li>\n<li>b</li>\n</ol>\n');
+  });
+
+  test('reads a table', () => {
+    expect(htmlOf('| a | b |\n|:--|--:|\n| `c` | d |')).toBe(
+      '<div class="table"><table>\n'
+      + '<thead>\n<tr><th class="left">a</th><th class="right">b</th></tr>\n</thead>\n'
+      + '<tbody>\n<tr><td class="left"><code>c</code></td><td class="right">d</td></tr>\n</tbody>\n'
+      + '</table></div>\n');
+  });
+
+  test.each`
+    destination           | expected
+    ${'https://x.y/#z'}   | ${{ url: 'https://x.y/#z' }}
+    ${'#z'}               | ${{ path: 'docs/manual/a/b.md', anchor: 'z' }}
+    ${'./c.md'}           | ${{ path: 'docs/manual/a/c.md', anchor: null }}
+    ${'../README.md#q'}   | ${{ path: 'docs/manual/README.md', anchor: 'q' }}
+    ${'../../../src/'}    | ${{ path: 'src', anchor: null }}
+  `('resolves the link `$destination`', ({ destination, expected }) => {
+    const { nodes } = read(`[a](${destination})`, 'docs/manual/a/b.md');
+    const link      = nodes[0].children[0];
+
+    for (const [name, value] of Object.entries(expected)) {
+      expect(link.get(name)).toBe(value);
+    }
+    expect(link.has('url')).toBe('url' in expected);
+  });
+
+  test('reads an image', () => {
+    const { nodes } =
+      read('a <img src="a.png" width="50%" alt="A &quot;b&quot;">');
+    const image     = nodes[0].children[1];
+
+    expect(image.get('path')).toBe('docs/manual/a.png');
+    expect(image.get('alt')).toBe('A "b"');
+    expect(image.get('width')).toBe('50%');
+  });
+
+  test.each`
+    info         | kind         | languages
+    ${''}        | ${'other'}   | ${['types']}
+    ${'json5'}   | ${'fval1'}   | ${['fval1', 'types']}
+    ${'scala'}   | ${'flan'}    | ${['flan']}
+    ${'ts'}      | ${'types'}   | ${['types']}
+  `('reads a block with the info string `$info`', ({ info, kind, languages }) => {
+    const { nodes } = read(`\`\`\`${info}\na\n\n  b\n\`\`\``);
+
+    expect(nodes[0].get('kind')).toBe(kind);
+    expect(nodes[0].get('parts').map((part) => part.segments))
+      .toStrictEqual([[{ text: 'a\n\n  b', languages }]]);
+  });
+
+  test('reads a command example in a list', () => {
+    const { nodes } = read('* a\n\n  ```console\n  $ flan\n  > 1\n  1\n  ```');
+    const block     = nodes[0].children[0].children[1];
+
+    expect(block.get('kind')).toBe('console');
+    expect(block.get('parts').map((part) => part.prompt))
+      .toStrictEqual(['$ ', '> ', '']);
+  });
+});
+
+describe('problems', () => {
+  test('is empty for a page with none', () => {
+    expect(read('## a\n\n`b` <code><i>c</i></code>').problems)
+      .toStrictEqual([]);
+  });
+
+  test('has a line which begins with `>`, whose text is still read', () => {
+    const { nodes, problems } = read('* a <code>b\n  >= c</code> d');
+
+    expect(problems).toStrictEqual([
+      'docs/manual/x.md: HTML element which is not closed: <code>',
+      'docs/manual/x.md: Line which begins with `>`, and so is a quotation: >= c</code> d',
+      'docs/manual/x.md: Closing tag of an element which is not open: </code>'
+    ]);
+    expect(nodes[0].plainText).toBe('a b= c d');
+  });
+
+  test('has a backtick which is not a code span\'s', () => {
+    expect(read('a `b \\`c\\`.` d').problems.length).toBe(1);
+  });
+
+  test('has a second title', () => {
+    expect(read('# b').problems)
+      .toStrictEqual(['docs/manual/x.md: Second title: # b']);
+  });
+});
+
+describe('what it does not read', () => {
+  test.each`
+    what                        | text
+    ${'another element'}        | ${'a <b>b</b>'}
+    ${'a block of HTML'}        | ${'<div>a</div>'}
+    ${'an info string'}         | ${'```python\na\n```'}
+    ${'a rule'}                 | ${'a\n\n***\n\nb'}
+    ${'an absolute link'}       | ${'[a](/b)'}
+    ${'a character reference'}  | ${'&eacute;'}
+  `('throws for $what', ({ text }) => {
+    expect(() => read(text)).toThrow();
+  });
+});
