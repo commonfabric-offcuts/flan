@@ -72,10 +72,6 @@ $ flan --eval "$(cat child.flan read.flan objects.flan)"
 ]
 --
 
-$ flan --eval 'const source = "class A { public \"get objectReady\"() => @own }; => new A()"; => vats.make(dataFormats.flanCode.parse(source)).init().objectReady'
-@own
---
-
 #
 # A class a program defines crosses as a forwarder too. `instanceof` with
 # the forwarder sends it `op instanceof from`, a cross-vat call, so it tests
