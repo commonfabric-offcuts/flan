@@ -1,0 +1,9 @@
+"\u{1100}"             // A leading jamo alone, wide: two.
+"\u{1100, 1161}"       // A syllable of a leading and a vowel jamo: two.
+"\u{1100, 1161, 11a8}" // And a trailing jamo: two.
+"\u{1161}"             // A vowel jamo alone: one.
+"\u{11a7}"             // Another.
+"\u{11a8}"             // A trailing jamo alone: one.
+"\u{1161, 11a8}"       // A vowel and a trailing jamo: two.
+"\u{115f, 1161}"       // The choseong filler, not visible, and a vowel: one.
+"\u{ac00}"             // A precomposed syllable, wide: two.
