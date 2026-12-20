@@ -29,53 +29,15 @@ a stream it gives none for is not bound. A stream a
 
 ## Methods
 
-Besides [an object's](./object.md#methods):
+Besides [an object's](./object.md#methods), an output stream has these. Every
+method but the getters produces [`void`](../flan/evaluation.md#producing-void):
+a call of one is for what it does.
 
-* `.printStr(string :: String, style: ?style :: Record) :: void` -- Prints a
-  [`string`](../data-model/string.md)'s content as it is: no quotes, no escapes,
-  and nothing added, so no newline but one the string has. A string with an
-  unpaired surrogate is an error, since text is written as UTF-8. The optional
-  [keyword argument](../flan/functions.md#keyword-arguments) `style` asks for
-  the text to be [in a style](#the-style-of-a-printed-string).
-* `.writeBytes(blob :: Blob) :: void` -- Writes a
-  [`blob`](../data-model/blob.md)'s bytes as they are: nothing added, and in no
-  style. (Where the evaluating context has no way to write bytes to the stream,
-  they go to it as text, and must then be UTF-8.)
-* `.close() :: void` -- Closes the stream: after it, printing or writing to the
-  stream is a [runtime error](../flan/errors.md#runtime-error-catalog),
-  located at the call. Closing a closed stream does nothing. Any stream may
-  be closed, `stdout` and `stderr` included, with what follows from that
-  (an error message with nowhere to go, say) being the program's to live
-  with. The evaluating context closes the streams a file system opened
-  which are still open when the program ends.
-
-Every method produces
-[`void`](../flan/evaluation.md#producing-void): a call of one is for what it
-does.
-
-### Getters
-
-* `.isTerminal :: Boolean` -- Whether what the stream prints goes to a
-  terminal, as the evaluating context says: `false` where the context says
-  nothing.
-* `.columns :: Int | void` -- The width of that terminal, in columns, as the
-  evaluating context says, or `void` if the output is not a terminal or the
-  context does not know its width.
-
-They are facts about where the output goes, which the evaluating context
+The getters are facts about where the output goes, which the evaluating context
 gives the stream; they are readable whether or not the stream is closed. In
-`fvi` and `flan`, `stdout`'s and `stderr`'s are those of the process's
-standard output and standard error. A stream a
-[file system](./file-system.md) opens is never a terminal: its
-`isTerminal` is `false`, and its `columns` is `void`.
-
-```console
-$ flan --eval '[stdout.isTerminal, stdout.columns ?? @none]' | cat
-[
-  false,
-  @none
-]
-```
+`fvi` and `flan`, `stdout`'s and `stderr`'s are those of the process's standard
+output and standard error. A stream a [file system](./file-system.md) opens is
+never a terminal: its `isTerminal` is `false`, and its `columns` is `void`.
 
 The stream knows no format: a program prints a value to it with a
 [data format](./data-formats.md)'s `write`, which takes the stream as an
@@ -83,7 +45,68 @@ argument and prints the value in its format, and then a newline, laid out
 and styled as the [print keyword arguments](./data-formats.md#the-print-keyword-arguments) and
 the stream's host settings say.
 
+### `.printStr()`
+
+```
+.printStr(string :: String, style: ?style :: Record) :: void
+```
+
+Prints a [`string`](../data-model/string.md)'s content as it is: no quotes, no
+escapes, and nothing added, so no newline but one the string has. A string with
+an unpaired surrogate is an error, since text is written as UTF-8. The optional
+[keyword argument](../flan/functions.md#keyword-arguments) `style` asks for the
+text to be [in a style](#the-style-of-a-printed-string).
+
+### `.writeBytes()`
+
+```
+.writeBytes(blob :: Blob) :: void
+```
+
+Writes a [`blob`](../data-model/blob.md)'s bytes as they are: nothing added, and
+in no style. (Where the evaluating context has no way to write bytes to the
+stream, they go to it as text, and must then be UTF-8.)
+
+### `.close()` of `OutputStream`
+
+```
+.close() :: void
+```
+
+Closes the stream: after it, printing or writing to the stream is a [runtime
+error](../flan/errors.md#runtime-error-catalog), located at the call. Closing a
+closed stream does nothing. Any stream may be closed, `stdout` and `stderr`
+included, with what follows from that (an error message with nowhere to go, say)
+being the program's to live with. The evaluating context closes the streams a
+file system opened which are still open when the program ends.
+
+### `.isTerminal` of `OutputStream`
+
+```
+.isTerminal :: Boolean
+```
+
+Whether what the stream prints goes to a terminal, as the evaluating context
+says: `false` where the context says nothing.
+
+### `.columns`
+
+```
+.columns :: Int | void
+```
+
+The width of that terminal, in columns, as the evaluating context says, or
+`void` if the output is not a terminal or the context does not know its width.
+
+### Examples
+
 ```console
+$ flan --eval '[stdout.isTerminal, stdout.columns ?? @none]' | cat
+[
+  false,
+  @none
+]
+
 $ flan
 > import { debug, fval1 } from core:dataFormats
 > debug.write(stdout, { a: [1, "x"] })
@@ -157,39 +180,12 @@ A stream may be closed by the evaluating context as well as by the program:
 a tool which reads stdin itself, as `flan` reads a program given as `-` and
 `fvi` reads its input values, closes it once that reading is done, for the
 program too. Reading a closed
-stream is an error, not the end of the input (see `.close()` below).
+stream is an error, not the end of the input (see
+[`.close()`](#close-of-inputstream)).
 
 ### Methods
 
-Besides [an object's](./object.md#methods):
-
-* `.readByte() :: Int | void` -- The next byte, an
-  [`int`](../data-model/int.md) from 0 through 255, or `void` at the end of
-  the input.
-* `.readBytes(count :: Int) :: Blob | void` -- The next bytes, at most
-  _count_ of them, as a [`blob`](../data-model/blob.md): fewer only at the end
-  of the input, and `void` if the input has already ended. _count_ is at
-  least `0`; with `0`, the result is an empty `blob`, and nothing is read.
-* `.readSome(maxBytes :: Int) :: Blob | void` -- Whatever bytes have arrived,
-  at least one byte and at most _maxBytes_ of them, as a
-  [`blob`](../data-model/blob.md), waiting only if nothing has arrived, and
-  `void` at the end of the input. _maxBytes_ is at least `0`; with `0`, the
-  result is an empty `blob`, and nothing is read.
-* `.readAll() :: Blob` -- The rest of the input, empty if the input has
-  already ended.
-* `.close() :: void` -- Closes the stream: after it, reading from it is a
-  [runtime error](../flan/errors.md#runtime-error-catalog), located at the
-  call, and what was read but not yet handed out is let go of. Closing a
-  closed stream does nothing, and any input stream may be closed, `stdin`
-  included. The evaluating context closes the streams a
-  [file system](./file-system.md) opened which are still open when the
-  program ends.
-
-An input stream also has the getter `.isTerminal`: whether its bytes come
-from a terminal, as the evaluating context says (a `boolean`, `false` where
-the context says nothing, and readable whether or not the stream is
-closed). In `flan`, `stdin`'s is that of the process's standard input. A
-stream a file system opens is never a terminal. An input stream has no
+Besides [an object's](./object.md#methods), an input stream has these. It has no
 `.columns`.
 
 The stream knows no format: a program reads a value from it with a
@@ -197,6 +193,71 @@ The stream knows no format: a program reads a value from it with a
 argument. The reads share one position in the input: each starts where the
 last one stopped, whichever method or format made it, so that a program can
 mix reads of bytes and of values (see [mixing reads](#mixing-reads)).
+
+#### `.readByte()`
+
+```
+.readByte() :: Int | void
+```
+
+The next byte, an [`int`](../data-model/int.md) from 0 through 255, or `void` at
+the end of the input.
+
+#### `.readBytes()`
+
+```
+.readBytes(count :: Int) :: Blob | void
+```
+
+The next bytes, at most _count_ of them, as a [`blob`](../data-model/blob.md):
+fewer only at the end of the input, and `void` if the input has already ended.
+_count_ is at least `0`; with `0`, the result is an empty `blob`, and nothing is
+read.
+
+#### `.readSome()`
+
+```
+.readSome(maxBytes :: Int) :: Blob | void
+```
+
+Whatever bytes have arrived, at least one byte and at most _maxBytes_ of them,
+as a [`blob`](../data-model/blob.md), waiting only if nothing has arrived, and
+`void` at the end of the input. _maxBytes_ is at least `0`; with `0`, the result
+is an empty `blob`, and nothing is read.
+
+#### `.readAll()`
+
+```
+.readAll() :: Blob
+```
+
+The rest of the input, empty if the input has already ended.
+
+#### `.close()` of `InputStream`
+
+```
+.close() :: void
+```
+
+Closes the stream: after it, reading from it is a [runtime
+error](../flan/errors.md#runtime-error-catalog), located at the call, and what
+was read but not yet handed out is let go of. Closing a closed stream does
+nothing, and any input stream may be closed, `stdin` included. The evaluating
+context closes the streams a [file system](./file-system.md) opened which are
+still open when the program ends.
+
+#### `.isTerminal` of `InputStream`
+
+```
+.isTerminal :: Boolean
+```
+
+Whether the stream's bytes come from a terminal, as the evaluating context says:
+`false` where the context says nothing. It is readable whether or not the stream
+is closed. In `flan`, `stdin`'s is that of the process's standard input. A
+stream a file system opens is never a terminal.
+
+#### Examples
 
 ```console
 $ printf 'hey' | flan --eval '[stdin.readByte(), stdin.readBytes(5), stdin.readAll(), stdin.readByte() ?? @end]'
@@ -206,9 +267,7 @@ $ printf 'hey' | flan --eval '[stdin.readByte(), stdin.readBytes(5), stdin.readA
   #0x[],
   @end
 ]
-```
 
-```console
 $ printf '[1, 2] "x"\nrest' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const s = new RewindableInputStream(stdin); const r = fval1.reader(s); => [r.read(), r.read(), s.readByte(), s.readAll()]'
 [
   [
@@ -304,28 +363,33 @@ Three things to keep in mind when wrapping a stream:
 
 ### Methods
 
-Besides everything [`InputStream`](#methods-1) has:
+Besides everything [`InputStream`](#input-streams) has, a rewindable input
+stream has these.
 
-* `.mark(maxBytes: ?n :: Int) :: StreamMark` -- Places a
-  [`StreamMark`](#streammark) at the current reading position and begins
-  retaining bytes read through the wrapper until all live marks at or before
-  them are released. The optional keyword argument `maxBytes` (an `int` at
-  least `0`; omitted means unbounded) limits how many bytes past this mark
-  reads may look at. Byte reads (`readByte()`, `readBytes()`) are exact: all
-  _n_ bytes may be read, and reading past _n_ when input remains fails with
-  [`MarkLimitExceeded`](../flan/errors.md#marklimitexceeded) (`{ limit }`).
-  `readSome()` obeys marks and their limits the same way.
-  `maxBytes: 0` is allowed: 0-byte and end-of-input reads succeed, and any byte
-  read when input remains fails with `MarkLimitExceeded { limit: 0 }`. Multiple
-  marks may be live at once, each with its own limit or none; the tightest
-  active limit governs reads, and releasing a tighter mark restores a looser
-  mark's remaining budget.
-* `.location :: Record` (getter) -- `{ byte, column, line }`: the 0-based byte
-  offset and 1-based line and column of the next byte to be read, counted from
-  where the wrapper started, in the form [error locations](../flan/errors.md#location)
-  use (`\n`, `\r`, and `\r\n` each count as one line break, including a `\r\n`
-  split across two reads; each byte other than a UTF-8 continuation byte counts
-  as one column). Readable whether or not the stream is closed.
+#### `.mark()`
+
+```
+.mark(maxBytes: ?n :: Int) :: StreamMark
+```
+
+Places a [`StreamMark`](#streammark) at the current reading position and begins
+retaining bytes read through the wrapper until all live marks at or before them
+are released. The optional keyword argument `maxBytes` (an `int` at least `0`;
+omitted means unbounded) limits how many bytes past this mark reads may look at
+(see [below](#streammark)).
+
+#### `.location`
+
+```
+.location :: Record
+```
+
+`{ byte, column, line }`: the 0-based byte offset and 1-based line and column of
+the next byte to be read, counted from where the wrapper started, in the form
+[error locations](../flan/errors.md#location) use (`\n`, `\r`, and `\r\n` each
+count as one line break, including a `\r\n` split across two reads; each byte
+other than a UTF-8 continuation byte counts as one column). Readable whether or
+not the stream is closed.
 
 ### Crossing between vats
 
@@ -347,25 +411,56 @@ to the vat that created it:
 ### StreamMark
 
 A `StreamMark` (in [`core:base`](./imports.md#core), directly under `Object`,
-not constructable with `new`) is a handle returned by `.mark()`:
+not constructable with `new`) is a handle returned by [`.mark()`](#mark).
 
-* `.rewind() :: void` -- Resets the wrapper's reading position and line and
-  column counts back to where the mark was placed. The mark stays live (so one
-  mark can try several formats in a `try` / `finally` block) and any live marks
-  strictly past its position are invalidated. Rewinding a released or
-  invalidated mark throws [`MarkReleased`](../flan/errors.md#markreleased); on
-  a closed stream, it throws [`StreamClosed`](../flan/errors.md#streamclosed).
-* `.release() :: void` -- Releases the mark, letting the wrapper free any
-  recorded bytes no longer needed by earlier live marks. Idempotent, and a
-  no-op on a closed stream.
-* `.isLive :: Boolean` -- Whether the mark has not been released or invalidated
-  and the stream is still open.
+Within the limit a mark is given, `maxBytes: n`, byte reads (`readByte()`,
+`readBytes()`) are exact: all _n_ bytes may be read, and reading past _n_ when
+input remains fails with
+[`MarkLimitExceeded`](../flan/errors.md#marklimitexceeded) (`{ limit }`).
+`readSome()` obeys marks and their limits the same way. `maxBytes: 0` is
+allowed: 0-byte and end-of-input reads succeed, and any byte read when input
+remains fails with `MarkLimitExceeded { limit: 0 }`. Multiple marks may be live
+at once, each with its own limit or none; the tightest active limit governs
+reads, and releasing a tighter mark restores a looser mark's remaining budget.
 
 When a read hits `MarkLimitExceeded`, every live mark stays intact and
 rewindable: a program can catch the error, rewind, and try another format, or
 release the mark to keep reading (the peeked byte past the limit is not lost).
 As with `NotWellFormed`, how much input a failed value or string read took is
 unspecified until you rewind or release.
+
+#### `.rewind()`
+
+```
+.rewind() :: void
+```
+
+Resets the wrapper's reading position and line and column counts back to where
+the mark was placed. The mark stays live (so one mark can try several formats in
+a `try` / `finally` block) and any live marks strictly past its position are
+invalidated. Rewinding a released or invalidated mark throws
+[`MarkReleased`](../flan/errors.md#markreleased); on a closed stream, it throws
+[`StreamClosed`](../flan/errors.md#streamclosed).
+
+#### `.release()`
+
+```
+.release() :: void
+```
+
+Releases the mark, letting the wrapper free any recorded bytes no longer needed
+by earlier live marks. Idempotent, and a no-op on a closed stream.
+
+#### `.isLive`
+
+```
+.isLive :: Boolean
+```
+
+Whether the mark has not been released or invalidated and the stream is still
+open.
+
+#### Examples
 
 ```console
 $ printf 'header\n{"a": 1}\n{ b: 2 }\nrest' | flan --eval '
@@ -409,9 +504,7 @@ const tail   = lines.read()
   10,
   "rest"
 ]
-```
 
-```console
 $ printf '1\n\xff' | flan --eval '
 import { RewindableInputStream } from core:base
 import { fval1, json } from core:dataFormats
@@ -446,4 +539,3 @@ m.release()
   }
 ]
 ```
-

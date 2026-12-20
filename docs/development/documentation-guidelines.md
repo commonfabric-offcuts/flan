@@ -214,31 +214,50 @@ of its own.
     [README](../manual/flan/ast/README.md#types). Prose calls a node by its
     tag's name, "an `If`", "the `Block`'s `result`", and uses the type's
     name where it is about the type, "checked against `ProgramAst`".
-* A method reference (the data model's "Methods" sections) gives each method
-  an entry of its own, in one shape, which is meant to become generated from
-  doc comments (in Flan code, or in declaration skeletons for classes written
-  in JS): a heading one level below its section's; then the method's
-  signature, in a fenced block, in the type notation above; then a short
-  paragraph, minimal but sufficient. The heading is the method's name as
-  called, with `()` for a method and without for a getter (`.filter()`,
-  `.length`); a method whose name is not an identifier (an operator's or a
-  bracket form's) is headed by the operator's name in words, then its uses,
-  with simple variable names: Index operator `x[i]`, Coercion operator
-  `x as C`, Division operator `x / y`, Plus operators `+x` and `x + y`. The
-  words come from a fixed table of the operator methods' names (Index,
-  Optional index, Coercion, Inclusive slice, Exclusive slice, Plus, Minus,
-  Multiplication, Division, Remainder, Exponentiation, Left shift, Right
-  shift, Bitwise and, Bitwise exclusive or, Bitwise or, Bitwise not, Logical
-  not, and, for the comparison methods, Data-model equality, Trinary compare,
-  Intra-type equality, Quaternary compare), which a generator uses too; with
-  the words leading, each heading's anchor is unique on its page
-  (`#division-operator-x--y`). The signature names the method
-  (`."op /"(other :: Int) :: Int`). Entries are in the order the type's page
-  has them, one method per entry, with no other per-entry variation. What
-  applies to a whole type or to several of its methods (shared rules, the
-  order a method visits in) is stated once, in the section's opening
-  paragraphs, and the section's examples follow its entries under an
-  "Examples" heading.
+* A method reference (the "Methods" sections of the data model's and the
+  runtime's pages) gives each method an entry of its own, in one shape, which
+  is meant to become generated from doc comments (in Flan code, or in
+  declaration skeletons for classes written in JS): a heading one level below
+  its section's; then the method's signature, in a fenced block, in the type
+  notation above; then a short paragraph, minimal but sufficient. A signature
+  which does not fit on one line has one argument per line, as a list in Flan
+  does, with the `)` and the result on a line of their own. In detail:
+  * **Headings.** The heading is the method's name as called, with `()` for a
+    method and without for a getter (`.filter()`, `.length`); a method whose
+    name is not an identifier (an operator's or a bracket form's) is headed by
+    the operator's name in words, then its uses, with simple variable names:
+    Index operator `x[i]`, Coercion operator `x as C`, Call operator `f(x)`,
+    Division operator `x / y`, Plus operators `+x` and `x + y`. The words come
+    from a fixed table of the operator methods' names (Index, Optional index,
+    Call, Coercion, Instance-test, Inclusive slice, Exclusive slice, Plus,
+    Minus, Multiplication, Division, Remainder, Exponentiation, Left shift,
+    Right shift, Bitwise and, Bitwise exclusive or, Bitwise or, Bitwise not,
+    Logical not, and, for the comparison methods, Data-model equality, Trinary
+    compare, Intra-type equality, Quaternary compare), which a generator uses
+    too; with the words leading, each heading's anchor is unique on its page
+    (`#division-operator-x--y`). The signature names the method
+    (`."op /"(other :: Int) :: Int`).
+  * **One method per entry,** in the order the type's page has them, with no
+    other per-entry variation. The exception is a family of methods which
+    one description covers: the intrinsics object's comparisons, by the word
+    of the table each is under, and its getters for the classes. A family is
+    one entry, headed by its first members (Trinary compare operators
+    `x :<=>: y`, `x :<: y`, and the like), with every member's signature in
+    the block, each on a line of its own.
+  * **Several classes on a page** each have a section, with their entries
+    under it, as does an object whose methods differ from its class's. Where
+    two of them have a method of one name, each one's heading adds whose it
+    is: `.close()` of `InputStream`, `.break()` of `exit`. So an entry's
+    anchor (`#close-of-inputstream`) never depends on the entries before it,
+    as the numbered anchor of a repeated heading does. The headings "Methods"
+    and "Examples" do repeat, so a link to all of a class's methods is to the
+    class's section.
+  * **What is not an entry.** What applies to a whole type or to several of
+    its methods (which other methods it has, shared rules, the order a method
+    visits in) is stated once, in the section's opening paragraphs, and the
+    section's examples follow its entries under an "Examples" heading. A topic
+    too long for an entry has a section of its own, outside the methods'
+    section, which the entry links to.
 * The Flan in an example follows the manual's
   [style guide](../manual/flan/style.md). An example which departs from it
   on purpose says why, in the prose around it or in a Flan comment (see the

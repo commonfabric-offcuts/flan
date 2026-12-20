@@ -807,7 +807,7 @@ unbound variable:
   span? :: Span }`. A program can catch it where it arises as the program
   runs (from an AST made otherwise than by parsing); one found before the
   program runs is not catchable by the program. One which
-  [`vats.make()`](../runtime/vats.md#methods) finds in the program it is
+  [`vats.make()`](../runtime/vats.md#make) finds in the program it is
   given is an error of that call, which the making program can catch, with
   the variable's span in the given program as `span`.
 
@@ -838,7 +838,7 @@ Their problems are [`ImportNoSource`](#importnosource),
 [`ImportNoName`](#importnoname),
 [`ImportNoNamespaceName`](#importnonamespacename), and
 [`MutableGuard`](#mutableguard). As with an unbound variable, one which
-[`vats.make()`](../runtime/vats.md#methods) finds in the program it is given
+[`vats.make()`](../runtime/vats.md#make) finds in the program it is given
 is an error of that call, which the making program can catch, with the
 import's (or the reference's) span in the given program as `span`.
 
@@ -1507,8 +1507,8 @@ span? :: Span }`.
 An [import](./imports.md#imports) of a name its source does not bind, found when
 the program is prepared, before any of it is evaluated. _name_ is the source's
 binding's name, as the import writes it before any renaming. _span_, present
-where [`vats.make()`](../runtime/vats.md#methods) raises it, is the import's
-span in the program the vat is made of.
+where [`vats.make()`](../runtime/vats.md#make) raises it, is the import's span
+in the program the vat is made of.
 
 #### ImportNoNamespaceName
 
@@ -1520,8 +1520,8 @@ name :: Symbol, source :: String, span? :: Span }`.
 A reference to a namespace [import](./imports.md#imports)'s binding of a name
 its source does not bind, found when the program is prepared, before any of it
 is evaluated. Located at the first such reference. _span_, present where
-[`vats.make()`](../runtime/vats.md#methods) raises it, is that reference's span
-in the program the vat is made of.
+[`vats.make()`](../runtime/vats.md#make) raises it, is that reference's span in
+the program the vat is made of.
 
 #### ImportNoSource
 
@@ -1532,8 +1532,8 @@ Problem: `core.problem.ImportNoSource@1 { source :: String, span? :: Span }`.
 An [import](./imports.md#imports) from a source which the context the program is
 prepared in does not offer (see [import sources](../runtime/imports.md)): one no
 context has, or one this one leaves out, such as `sys:` in a user program.
-_span_, present where [`vats.make()`](../runtime/vats.md#methods) raises it, is
-the import's span in the program the vat is made of.
+_span_, present where [`vats.make()`](../runtime/vats.md#make) raises it, is the
+import's span in the program the vat is made of.
 
 #### IndexNotInt
 
@@ -1654,7 +1654,7 @@ A [guard](./guards.md#names-in-a-guard) whose name refers to a mutable
 [`let`](./declarations.md#let-declarations-and-assignments) variable (in a
 block, at the top level, or as a class's instance or static variable). Found
 when the program is prepared, before any of it is evaluated. Located at the
-guard name. _span_, present where [`vats.make()`](../runtime/vats.md#methods)
+guard name. _span_, present where [`vats.make()`](../runtime/vats.md#make)
 raises it, is that reference's span in the program the vat is made of.
 
 #### NegativeExponent
@@ -2101,9 +2101,10 @@ Problem: `core.problem.StreamClosed@1 { objectName? :: Symbol, kind :: Symbol
 * `Cannot read from an input stream: it is closed.`
 
 A read of an input stream, or a print or write to an output stream, which is
-[closed](../runtime/streams.md#methods): by the program, or by the evaluating
-context, as a tool closes stdin once it has read it itself (see [input
-streams](../runtime/streams.md#input-streams)). Located at the method call.
+[closed](../runtime/streams.md#close-of-outputstream): by the program, or by the
+evaluating context, as a tool closes stdin once it has read it itself (see
+[input streams](../runtime/streams.md#input-streams)). Located at the method
+call.
 
 #### StreamNotRewindable
 
@@ -2385,7 +2386,7 @@ use `args`, `argv`, or `env`, as the vat grants them ``; for `iota`, ``; make an
 `intrinsics.exit` ``. (A name the vat grants, such as `stdout`, is never unbound
 in a program which takes its grant through its free names: see
 [vats](../runtime/vats.md).) _span_, present where
-[`vats.make()`](../runtime/vats.md#methods) raises it, is the variable's span in
+[`vats.make()`](../runtime/vats.md#make) raises it, is the variable's span in
 the program the vat is made of.
 
 #### UnpairedSurrogateNotPrintable

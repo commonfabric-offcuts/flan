@@ -37,19 +37,32 @@ where the function is described. A call may produce
 
 ## Methods
 
-Besides [an object's](./object.md#methods):
+Besides [an object's](./object.md#methods), a function has these.
 
-* `.name :: Symbol` -- The function's name: the name its `fn` gives, the
-  name of a built-in function (`@messageOf`), or `@"(anonymous)"` for a function
-  with no name.
-* `."op ()"(...arguments :: [...Any]) :: Any` -- What a call
-  (<code><i>function</i>(<i>arguments</i>)</code>) calls: calls the function
-  with the arguments, and yields its result. It takes as many arguments as the
-  function does, and the keyword arguments it does. As with any call, the
-  arguments may include spreads (`f(...xs)` calls `f` with the elements of
-  `xs`), [`?`-marked arguments](../flan/evaluation.md#producing-void), and
-  [keyword arguments](../flan/functions.md#keyword-arguments) (`f(1, k: 2)`),
-  keyword spreads included (`f(1, ...: opts)`).
+### `.name`
+
+```
+.name :: Symbol
+```
+
+The function's name: the name its `fn` gives, the name of a built-in function
+(`@messageOf`), or `@"(anonymous)"` for a function with no name.
+
+### Call operator `f(x)`
+
+```
+."op ()"(...arguments :: [...Any]) :: Any
+```
+
+What a call (<code><i>function</i>(<i>arguments</i>)</code>) calls: calls the
+function with the arguments, and yields its result. It takes as many arguments
+as the function does, and the keyword arguments it does. As with any call, the
+arguments may include spreads (`f(...xs)` calls `f` with the elements of `xs`),
+[`?`-marked arguments](../flan/evaluation.md#producing-void), and [keyword
+arguments](../flan/functions.md#keyword-arguments) (`f(1, k: 2)`), keyword
+spreads included (`f(1, ...: opts)`).
+
+### Examples
 
 ```console
 $ flan

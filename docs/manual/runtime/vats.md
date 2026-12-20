@@ -75,19 +75,13 @@ Its grant has, besides the names the program uses free:
 * `resultFile` -- The [output stream](./streams.md) the results are written
   to.
 * `format` -- The [data format](./data-formats.md) they are written in,
-  such as [`debugger.format`](./debugger.md#methods), which shows objects'
+  such as [`debugger.format`](./debugger.md#format), which shows objects'
   state.
 * `print` (optional) -- A record of the keyword arguments of the writing,
   such as `layout`; none if it is left out.
 
-A grant which lacks `resultFile` or `format` fails the initialization. The
-face is an object with one method:
-
-* `.run(item?) :: void` -- Runs the program against `item`, which is given
-  exactly when the program runs against a value, writing each result as it
-  is made, with <code><i>format</i>.write(<i>resultFile</i>, <i>value</i>,
-  ...: <i>print</i>)</code>. A statement which produces `void` writes
-  nothing. Each run is the whole program again.
+A grant which lacks `resultFile` or `format` fails the initialization. The face
+is an object with one method, [`.run()`](#run).
 
 The emit function, `#ident("emit result")`, writes a result from anywhere,
 such as a nested function or a loop, at once: the results and what the
@@ -102,6 +96,20 @@ The face and its class are the program's, made by its
 vat's sequence numbers, before any the program's own text takes. [`fvi`](../fvi/README.md#expressions) runs its program this way, in
 a vat of its own, granted the capabilities its page lists, its result
 file, and the format `--write-format` names.
+
+#### `.run()`
+
+```
+.run(item? :: Any) :: void
+```
+
+Runs the program against `item`, which is given exactly when the program runs
+against a value, writing each result as it is made, with
+<code><i>format</i>.write(<i>resultFile</i>, <i>value</i>, ...:
+<i>print</i>)</code>. A statement which produces `void` writes nothing. Each run
+is the whole program again.
+
+#### Examples
 
 ```console
 $ flan
@@ -122,29 +130,28 @@ $ flan
 
 ## Methods
 
-Besides [an object's](./object.md#methods), `vats` has one:
+Besides [an object's](./object.md#methods), `vats` has one.
 
-* `.make(program :: ProgramAst, grantNames: ?names :: [...(Symbol |
-  String)]) :: Vat` -- Makes a vat of a program: its AST, a
-  [`ProgramAst`](../flan/ast/ProgramAst.md)
-  (as [`dataFormats.flanCode`](./data-formats.md#reading-flan-code)'s
-  `parse` or `read` gives one, or one from data, which is checked as text
-  is). It is granted nothing yet: that is its `init`'s. With `grantNames`,
-  the names the grant it will be initialized with is to have, a name the
-  program uses free which is not among them is an unbound variable now,
-  rather than a missing keyword argument at `init`: the first such name, in
-  the order the program first uses them. (A program which declares `main`
-  has no free names to check.) A program which is
-  not one, an unbound variable (in a program which declares `main`, or
-  one `grantNames` rules out), and an
-  import of what is not there are runtime errors of the call, which the
-  caller can catch, the unbound variable found first. The last two are
-  located in the given program, not the caller's, by the fact `span` of
-  their problems (see
-  [`UnboundVariable`](../flan/errors.md#unboundvariable) and
-  [`ImportNoName`](../flan/errors.md#importnoname) and its kin), a record
-  as a stack frame's `span` is, which `core:errors`' `locationOf()` gives
-  by lines and columns with the program's text (as below).
+### `.make()`
+
+```
+.make(
+  program :: ProgramAst,
+  grantNames: ?names :: [...(Symbol | String)]
+) :: Vat
+```
+
+Makes a vat of a program: its AST, a [`ProgramAst`](../flan/ast/ProgramAst.md)
+(as [`dataFormats.flanCode`](./data-formats.md#reading-flan-code)'s `parse` or
+`readToEnd` gives one, or one from data, which is checked as text is). It is
+granted nothing yet: that is its `init`'s. With `grantNames`, the names the
+grant it will be initialized with is to have, a name the program uses free which
+is not among them is an unbound variable now, rather than a missing keyword
+argument at `init`: the first such name, in the order the program first uses
+them. (A program which declares `main` has no free names to check.) A program
+which a vat cannot be made of is an error of the call (see [errors](#errors)).
+
+### Examples
 
 ```console
 $ flan
@@ -174,37 +181,78 @@ $ flan
 "text:2:6-8"
 ```
 
-A made vat is an object of the class `Vat`. Its main method is `init`; the
-others are for its **controller**, the program holding it:
+## The `Vat` class
 
-* `.init(grant? :: Any) :: Any | void` -- Initializes the vat, as
-  [above](#initialization-and-the-face), with the grant if one is given,
-  and gives its face. It is called once; a second call is the error
-  `VatAlreadyInitialized`. An error which the initialization raises reaches
-  the caller, and ends the vat (it is in no state to run), with the problem
-  `VatInitFailed`.
-* `.ended :: Boolean` -- Whether the vat has ended.
-* `.endReason :: Pickle | void` -- The problem which ended the vat (see
-  [errors](#errors)), or `void` while it has not ended. It is data, so it
-  may be passed on, to another vat included.
-* `.end() :: void` -- Ends the vat, if it has not ended, with the problem
-  `EndedByController`: no more of its program runs, and it releases what
-  it holds, as an ending of any kind does (see [ending](#ending)). Every
-  later call into it (an `init`, or a call through a forwarder) raises
-  `VatEnded`. On a vat which has ended, it does nothing, and the end reason
-  stays what it was.
-* `.children :: [...Vat]` -- The vats this vat made, in the order made,
-  ended ones included, each a `Vat` of the controller's own (the same
-  object for a child each time), as controllable as this one. Through them
-  the controller reaches the whole tree of vats beneath it, whatever state
-  each is in, much as a POSIX process manages its children. A vat granted
-  no `vats` has none. A child stays listed until the controller reaps it.
-* `.reap(child :: Vat) :: void` -- Drops an ended child from `.children`,
-  and with it everything beneath it, as a POSIX process reaps a child. It is
-  the only way one is dropped. The child must be one of `.children`, else
-  `NotAChildVat` (so reaping one twice is that error), and must have ended,
-  else `VatNotEnded`: a controller ends a child first, keeping ending and
-  reaping two acts. The `Vat` given still answers as an ended vat.
+A made vat is an object of the class `Vat`. Its main method is `init`; the
+others are for its **controller**, the program holding it.
+
+### `.init()`
+
+```
+.init(grant? :: Any) :: Any | void
+```
+
+Initializes the vat, as [above](#initialization-and-the-face), with the grant if
+one is given, and gives its face. It is called once; a second call is the error
+`VatAlreadyInitialized`. An error which the initialization raises reaches the
+caller, and ends the vat (it is in no state to run), with the problem
+`VatInitFailed`.
+
+### `.ended`
+
+```
+.ended :: Boolean
+```
+
+Whether the vat has ended.
+
+### `.endReason`
+
+```
+.endReason :: Pickle | void
+```
+
+The problem which ended the vat (see [errors](#errors)), or `void` while it has
+not ended. It is data, so it may be passed on, to another vat included.
+
+### `.end()`
+
+```
+.end() :: void
+```
+
+Ends the vat, if it has not ended, with the problem `EndedByController`: no more
+of its program runs, and it releases what it holds, as an ending of any kind
+does (see [ending](#ending)). Every later call into it (an `init`, or a call
+through a forwarder) raises `VatEnded`. On a vat which has ended, it does
+nothing, and the end reason stays what it was.
+
+### `.children`
+
+```
+.children :: [...Vat]
+```
+
+The vats this vat made, in the order made, ended ones included, each a `Vat` of
+the controller's own (the same object for a child each time), as controllable as
+this one. Through them the controller reaches the whole tree of vats beneath it,
+whatever state each is in, much as a POSIX process manages its children. A vat
+granted no `vats` has none. A child stays listed until the controller reaps it.
+
+### `.reap()`
+
+```
+.reap(child :: Vat) :: void
+```
+
+Drops an ended child from `.children`, and with it everything beneath it, as a
+POSIX process reaps a child. It is the only way one is dropped. The child must
+be one of `.children`, else `NotAChildVat` (so reaping one twice is that error),
+and must have ended, else `VatNotEnded`: a controller ends a child first,
+keeping ending and reaping two acts. The `Vat` given still answers as an ended
+vat.
+
+### Examples
 
 ```console
 $ flan
@@ -319,6 +367,16 @@ there: a vat which passes its own `exit` lets the receiver end it, and a
 
 ## Errors
 
+* A program given to [`.make()`](#make) which is not one, an unbound variable
+  (in a program which declares `main`, or one `grantNames` rules out), and an
+  import of what is not there are runtime errors of the call, which the caller
+  can catch, the unbound variable found first. The last two are located in the
+  given program, not the caller's, by the fact `span` of their problems (see
+  [`UnboundVariable`](../flan/errors.md#unboundvariable) and
+  [`ImportNoName`](../flan/errors.md#importnoname) and its kin), a record as a
+  stack frame's `span` is, which `core:errors`' `locationOf()` gives by lines
+  and columns with the program's text (as in the examples under [`vats`'
+  methods](#methods)).
 * An error which the vat's program raises and does not catch ends the call:
   it crosses into the calling vat as an `Error` does
   ([above](#what-crosses)), made again there, and the calling program can

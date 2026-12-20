@@ -52,50 +52,84 @@ by name. A format is a [runtime value](./README.md#runtime-values) tagged
 `core.DataFormat`, whose payload is the record <code>{ name: <i>its name</i>
 }</code>. Being data, neither has an `iota`, and each is the same in every vat.
 
-One data format is not data: [`debugger.format`](./debugger.md#methods),
+One data format is not data: [`debugger.format`](./debugger.md#format),
 which writes the `debug` form showing objects' state, a capability a vat is
 granted with `debugger`. It is an object, with the method `write` of a
 format here, and stands wherever a data format is wanted.
 
 ## Methods
 
-Besides [a pickle's](../data-model/pickle.md#methods):
-
-* `.readToEnd(stream :: InputStream) :: Any` -- Reads the whole rest of an
-  [`InputStream`](./streams.md#input-streams) (or a forwarder to one) as
-  exactly one value of the format, leaving the stream at its end on success.
-  All six readable formats (`fval1`, `fvj1`, `json`, `jsonc`, `string`, and
-  `flanCode`) have it, with no keyword arguments. See
-  [reading to the end](#reading-to-the-end).
-* `.reader(stream :: RewindableInputStream, split: ?split :: Symbol) ::
-  FormatReader` -- Makes a [`FormatReader`](#formatreader) whose `.read()`
-  reads the next value of a series from a
-  [`RewindableInputStream`](./streams.md#rewindable-input-streams) (or a
-  forwarder to one), producing `void` at the end and on every call after. The
-  five series formats (`fval1`, `fvj1`, `json`, `jsonc`, and `string`) have it;
-  `flanCode` does not. Only `string.reader()` takes the optional keyword
-  argument `split`, which chooses how text splits into strings
-  (`@newlineSeparated` by default). Giving a plain `InputStream` to `.reader()`
-  raises [`StreamNotRewindable`](../flan/errors.md#streamnotrewindable).
-* `.parse(text :: String, path: ?path :: String) :: Any` -- Parses a whole text
-  as exactly one value of the format, as `.readToEnd()` reads the rest of a
-  stream: see [parsing text](#parsing-text).
-* `.write(stream :: OutputStream, value :: Any, layout: ?layout :: Symbol,
-  indent: ?indent :: Int, prefixed: ?prefixed :: Boolean, incrementalWrites:
-  ?incrementalWrites :: Boolean, palette: ?palette :: Record, width: ?width ::
-  Int | @none) :: void` -- Prints a value to an output stream, in the format, and
-  then a newline, producing `void`. It takes the keyword arguments
-  [below](#the-print-keyword-arguments), all optional, which may also ask
-  for the value to be [styled](#the-style-keyword-arguments). A value which the format cannot write is
-  the format's runtime error. The text of a value is made whole before any
-  of it is written, so that none of such a value is printed, unless the
-  keyword argument `incrementalWrites` says to write it as it is made. The `debug`
-  form, indented, writes every value.
+Besides [a pickle's](../data-model/pickle.md#methods), a data format has these.
 
 A read starts where the stream's last read stopped, whichever method made
 it, and takes only the bytes of what it consumed, so that a program can mix
 reads of bytes and of values, or interleave two readers of different formats on
 one stream (see [mixing reads](./streams.md#mixing-reads)).
+
+### `.readToEnd()`
+
+```
+.readToEnd(stream :: InputStream) :: Any
+```
+
+Reads the whole rest of an [`InputStream`](./streams.md#input-streams) (or a
+forwarder to one) as exactly one value of the format, leaving the stream at its
+end on success. All six readable formats (`fval1`, `fvj1`, `json`, `jsonc`,
+`string`, and `flanCode`) have it, with no keyword arguments. See [reading to
+the end](#reading-to-the-end).
+
+### `.reader()`
+
+```
+.reader(
+  stream :: RewindableInputStream,
+  split: ?split :: Symbol
+) :: FormatReader
+```
+
+Makes a [`FormatReader`](#formatreader) whose `.read()` reads the next value of
+a series from a [`RewindableInputStream`](./streams.md#rewindable-input-streams)
+(or a forwarder to one), producing `void` at the end and on every call after.
+The five series formats (`fval1`, `fvj1`, `json`, `jsonc`, and `string`) have
+it; `flanCode` does not. Only `string.reader()` takes the optional keyword
+argument `split`, which chooses how text splits into strings
+(`@newlineSeparated` by default). Giving a plain `InputStream` to `.reader()`
+raises [`StreamNotRewindable`](../flan/errors.md#streamnotrewindable).
+
+### `.parse()`
+
+```
+.parse(text :: String, path: ?path :: String) :: Any
+```
+
+Parses a whole text as exactly one value of the format, as `.readToEnd()` reads
+the rest of a stream: see [parsing text](#parsing-text).
+
+### `.write()`
+
+```
+.write(
+  stream :: OutputStream,
+  value :: Any,
+  layout: ?layout :: Symbol,
+  indent: ?indent :: Int,
+  prefixed: ?prefixed :: Boolean,
+  incrementalWrites: ?incrementalWrites :: Boolean,
+  palette: ?palette :: Record,
+  width: ?width :: Int | @none
+) :: void
+```
+
+Prints a value to an output stream, in the format, and then a newline, producing
+`void`. It takes the keyword arguments [below](#the-print-keyword-arguments),
+all optional, which may also ask for the value to be
+[styled](#the-style-keyword-arguments). A value which the format cannot write is
+the format's runtime error. The text of a value is made whole before any of it
+is written, so that none of such a value is printed, unless the keyword argument
+`incrementalWrites` says to write it as it is made. The `debug` form, indented,
+writes every value.
+
+### Examples
 
 ```console
 $ printf '[1, 2] "x"\nrest' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const s = new RewindableInputStream(stdin); const r = fval1.reader(s); => [r.read(), r.read(), s.readByte(), s.readAll()]'
@@ -110,7 +144,7 @@ $ printf '[1, 2] "x"\nrest' | flan --eval 'import { RewindableInputStream } from
 ]
 ```
 
-### `FormatReader`
+## `FormatReader`
 
 `FormatReader` (in [`core:base`](./imports.md#core), directly under `Object`,
 final, not constructable with `new`) is the class of the reader object returned
@@ -118,12 +152,8 @@ by `format.reader(stream)`. Its `iota` is of the vat that called `reader()`,
 and across vats it crosses as a [`Forwarder`](./vats.md#what-crosses), as any
 object does.
 
-It has one method besides the universal object methods:
-
-* `.read() :: Any | void` -- Reads the next value or string of the series from
-  the underlying stream, or `void` when the end of the series is reached.
-
-In detail:
+It has one method besides the universal object methods, [`.read()`](#read). In
+detail:
 
 * A value format's reader (`fval1`, `fvj1`, `json`, `jsonc`) reads the next
   value of a series, as `fvi` reads a series: the whitespace (and the comments,
@@ -161,7 +191,16 @@ In detail:
   every call even if the stream is rewound. After a failed `.read()`, what the
   stream and reader give is unspecified until the stream is rewound.
 
-### Reading to the end
+### `.read()`
+
+```
+.read() :: Any | void
+```
+
+Reads the next value or string of the series from the underlying stream, or
+`void` when the end of the series is reached.
+
+## Reading to the end
 
 <code>format.readToEnd(<i>stream</i>)</code> reads the whole rest of an
 `InputStream` (or forwarder) as one value, as `fvi`'s
@@ -254,7 +293,7 @@ while (true) {
 ]
 ```
 
-### Reading Flan code
+## Reading Flan code
 
 <code>flanCode.readToEnd(<i>stream</i>)</code> reads the whole rest of the
 input as the text of a Flan program, a block without its braces as a
@@ -280,7 +319,7 @@ x + ]' | flan --eval 'import { flanCode } from core:dataFormats; flanCode.readTo
 stdin:2:5: Unmatched `]`.
 ```
 
-### Parsing text
+## Parsing text
 
 <code>parse(<i>text</i>, path: <i>path</i>)</code> parses a whole text as
 exactly one value of the format, as `.readToEnd()` reads the rest of a stream:
@@ -355,7 +394,7 @@ $ flan
 }
 ```
 
-### The print keyword arguments
+## The print keyword arguments
 
 The keyword arguments of `write`, each optional, are these, and the
 [style keyword arguments](#the-style-keyword-arguments). The format is not
@@ -451,7 +490,7 @@ $ flan --eval 'import { json } from core:dataFormats; json.write(stdout, [1.5, 2
 [1.5,program:1:40-110: Cannot write a value of class `Int` as JSON.
 ```
 
-### The style keyword arguments
+## The style keyword arguments
 
 A printed value is laid out to a width, and styled, which is to say colored
 with ANSI escape sequences as `fvi` styles its results for a terminal, as

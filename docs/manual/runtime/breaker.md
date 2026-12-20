@@ -29,15 +29,21 @@ but only a live one can break.
 
 ## Methods
 
-Besides [an object's](./object.md#methods):
+Besides [an object's](./object.md#methods), a breaker has this one.
 
-* `.break(value? :: Any) :: void` -- Ends the evaluation of the
-  `block` which made this breaker, which then produces the value, or `void` if
-  none is given. It never returns: whatever was being evaluated inside that
-  `block`, however deeply, is abandoned, including any inner `block`. If
-  the breaker is finished, it is a
-  [runtime error](../flan/errors.md#runtime-error-catalog), located at the
-  call.
+### `.break()` of `Breaker`
+
+```
+.break(value? :: Any) :: void
+```
+
+Ends the evaluation of the `block` which made this breaker, which then produces
+the value, or `void` if none is given. It never returns: whatever was being
+evaluated inside that `block`, however deeply, is abandoned, including any inner
+`block`. If the breaker is finished, it is a [runtime
+error](../flan/errors.md#runtime-error-catalog), located at the call.
+
+### Examples
 
 ```console
 $ flan
@@ -50,20 +56,13 @@ true
 
 ## The exit breaker
 
-Every [vat](./vats.md) has its own **exit breaker**: the breaker of the
-program as a whole, made when the vat is, which the vat's
-[intrinsics](./intrinsics.md) hold as `exit`, so that a program reaches it
-as `intrinsics.exit`. A top-level program, as `fvi` runs one, has it as
-`exit` too (see [below](#exit-in-a-top-level-program)). It is a breaker
-like any other, of class `Breaker`, live while the program runs; its
-`break` ends the whole program at once, from wherever it is called, and
-the context ends with an exit status:
-
-* `.break(status? :: Int) :: void` -- Ends the program, with the status, from 0
-  to 255, or 0 if none is given. A status of another
-  class, or outside that range, is a
-  [runtime error](../flan/errors.md#runtime-error-catalog), located at the
-  argument, and ends nothing.
+Every [vat](./vats.md) has its own **exit breaker**: the breaker of the program
+as a whole, made when the vat is, which the vat's [intrinsics](./intrinsics.md)
+hold as `exit`, so that a program reaches it as `intrinsics.exit`. A top-level
+program, as `fvi` runs one, has it as `exit` too (see
+[below](#exit-in-a-top-level-program)). It is a breaker like any other, of class
+`Breaker`, live while the program runs; its `break` ends the whole program at
+once, from wherever it is called, and the context ends with an exit status.
 
 The context then does what it does when the program ends otherwise: what
 was written stays written, and the files the program left open are
@@ -71,6 +70,19 @@ closed. In a vat another vat made, the vat ends, and a call into it raises
 `VatEnded` (see [vats](./vats.md#errors)). It is not in a vat's
 [grant](./imports.md#the-grant), and no context grants it: a vat's exit is
 its own.
+
+### `.break()` of `exit`
+
+```
+.break(status? :: Int) :: void
+```
+
+Ends the program, with the status, from 0 to 255, or 0 if none is given. A
+status of another class, or outside that range, is a [runtime
+error](../flan/errors.md#runtime-error-catalog), located at the argument, and
+ends nothing.
+
+### Examples
 
 ```console
 $ flan --eval 'fn check(n :: Int) :: Int { if (n > 2) { intrinsics.exit.break(4) }; return n }
