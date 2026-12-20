@@ -409,6 +409,11 @@ $ flan
 * **`x instanceof C` to ask whether a value is of a kind**, which a class
   under `C` satisfies too; `x.class == C` only when the exact class is the
   point.
+* **`x :==: null` to ask whether a value is `null`,** and `x :!=: null` for
+  the negation, rather than `x instanceof Null`; and the same for
+  `undefined`. Each is the only value of its class, so the comparison asks
+  the same thing more plainly, and it is `:==:` because the value's class
+  varies on purpose there.
 
 ## `void` and `?`
 
