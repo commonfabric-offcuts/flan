@@ -897,13 +897,27 @@ Docs: five checks over the project's Markdown files (every `*.md` outside
   built JS tree. After changing a problem or its description, regenerate the
   catalog with `scripts/dev-lint --docs --fix`.
 
-It also checks that each conformance case's files are in their places (see
+It also checks, with `src/tester/reference/generate-reference.js --check`, that
+the [reference](../reference/README.md), every file under `docs/reference/`, is
+what that script makes of the doc comments of the system Flan modules in
+`src/flan-system/`. A file which is out of date, missing, or left over is an
+error, and so is a module which the reference cannot be made from, such as one
+with no doc comment, or which exports a function whose arguments have no docs.
+The modules are those the built JS tree holds. After changing a module, rebuild,
+and then regenerate the reference:
+
+```
+scripts/dev-build --js
+scripts/dev-lint --docs --fix
+```
+
+The last check is that each conformance case's files are in their places (see
 "Tidying the cases' files" below).
 
 `--js`, `--rust`, or `--docs` runs just that part. `--fix` applies ESLint's
-automatic fixes, runs `rustfmt`, regenerates the runtime error catalog, and
-tidies the conformance cases' files. See the coding guidelines under
-`docs/development/coding-guidelines/` for what the rules mean.
+automatic fixes, runs `rustfmt`, regenerates the reference and the runtime error
+catalog, and tidies the conformance cases' files. See the coding guidelines
+under `docs/development/coding-guidelines/` for what the rules mean.
 
 ### Command examples
 

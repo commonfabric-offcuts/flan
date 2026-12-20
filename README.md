@@ -102,6 +102,8 @@ To build it and try it yourself, see the
   [`flan` library](./docs/manual/library.md), and the
   [limits](./docs/manual/limits.md) of the formats and of this
   implementation.
+* [`docs/reference`](./docs/reference): a reference to the namespaces written in
+  Flan, generated from their doc comments.
 * [`docs/development`](./docs/development): a quick start, building, testing,
   coding guidelines, and implementation notes.
 * [`conformance`](./conformance): the implementation-independent conformance
