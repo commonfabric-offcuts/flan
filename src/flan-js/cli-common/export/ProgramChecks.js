@@ -47,15 +47,15 @@ export class ProgramChecks {
 
   /**
    * Gets the text an unbound variable's error adds for a name, just before
-   * its final period: for a name which was once bound in every program's
-   * global environment, how to import it (as the runtime's error for an
-   * unbound variable says), and otherwise nothing.
+   * its final period: the runtime's hint of what to use instead, for the few
+   * names which have one (see `FlanRuntimeError.unboundHintOf()`), and
+   * otherwise nothing.
    *
    * @param {string} name The name.
    * @returns {string} The text, possibly empty.
    */
   static hintOf(name) {
-    return FlanRuntimeError.importHintOf(name);
+    return FlanRuntimeError.unboundHintOf(name);
   }
 
   static {

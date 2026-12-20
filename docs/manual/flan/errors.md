@@ -796,9 +796,8 @@ unbound variable:
   _reference_ is the variable as a program writes it: the name, or
   <code>#ident("<i>name</i>")</code> for a name which is not an identifier or
   which is a reserved word. For a few names, the message adds, before its
-  period, what to do instead: for `intrinsics`, ``; import it with `import {
-  intrinsics } from core:intrinsics` ``; for `core`, ``; import what is used
-  from a `core:` source, such as `import { json } from core:dataFormats` ``;
+  period, what to do instead: for `core`, ``; import what is used from a
+  `core:` source, such as `import { json } from core:dataFormats` ``;
   for `globals`, ``; use `args`, `argv`, or `env`, as the vat grants them
   ``; for `iota`, ``; make an `iota` with `intrinsics.iota()` ``; and for
   `exit`, ``; use the vat's own, `intrinsics.exit` ``. A name the vat grants,
@@ -2384,10 +2383,9 @@ a usage error instead, located where the variable first appears.) _reference_ is
 the variable as a program writes it: the name, or
 <code>#ident("<i>name</i>")</code> for a name which is not an identifier or
 which is a reserved word. For a few names, the message adds, before its period,
-what to do instead: for `intrinsics`, ``; import it with `import { intrinsics }
-from core:intrinsics` ``; for `core`, ``; import what is used from a `core:`
-source, such as `import { json } from core:dataFormats` ``; for `globals`, ``;
-use `args`, `argv`, or `env`, as the vat grants them ``; for `iota`, ``; make an
+what to do instead: for `core`, ``; import what is used from a `core:` source,
+such as `import { json } from core:dataFormats` ``; for `globals`, ``; use
+`args`, `argv`, or `env`, as the vat grants them ``; for `iota`, ``; make an
 `iota` with `intrinsics.iota()` ``; and for `exit`, ``; use the vat's own,
 `intrinsics.exit` ``. (A name the vat grants, such as `stdout`, is never unbound
 in a program which takes its grant through its free names: see

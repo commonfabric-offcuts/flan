@@ -1,7 +1,7 @@
 import { fval1 } from core:dataFormats
 const rules = fviErrors()
-fn show(name, noRead, importHint) :: void {
-  fval1.write(stdout, rules[@unboundHintOf](name, "it", noRead, importHint),
+fn show(name, noRead, runtimeHint) :: void {
+  fval1.write(stdout, rules[@unboundHintOf](name, "it", noRead, runtimeHint),
     layout: @compact)
 }
 // `it` with `--no-read`: there is no input.
