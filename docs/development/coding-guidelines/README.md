@@ -468,15 +468,15 @@ iterative, parsing first. Catching and translating the overflow is not one.
 * A host which runs a program (`flan`, `fvi`, an interactive session, and a vat
   for its controller) reports an engine's failure, such as a stack overflow, in
   parsing the program, in evaluating it, or in writing its value or its AST, as
-  the problem `EngineFailure`, whose [entry](../../manual/flan/errors.md#enginefailure) in
-  the manual states what is promised of it. Nothing below the host makes an
-  error which a program can catch of one. Code which catches every error to put
-  its own state in order (to release a stream's mark, say) throws it again as it
-  is, and code which reports a failure of the host's as a problem, such as
-  `FileOpenFailed`, first lets the engine's own through
-  (`FlanRuntimeError.isEngineError()`). An engine's failure in loading or
-  calling the implementation's own Flan modules becomes an internal error, which
-  no program can catch either.
+  the problem `EngineFailure`, whose
+  [entry](../../manual/flan/errors.md#enginefailure) in the manual states what
+  is promised of it. Nothing below the host makes an error which a program can
+  catch of one. Code which catches every error to put its own state in order (to
+  release a stream's mark, say) throws it again as it is, and code which reports
+  a failure of the host's as a problem, such as `FileOpenFailed`, first lets the
+  engine's own through (`FlanRuntimeError.isEngineError()`). An engine's failure
+  in loading or calling the implementation's own Flan modules becomes an
+  internal error, which no program can catch either.
 
 ## Engine-neutral code
 
