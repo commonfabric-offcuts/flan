@@ -561,7 +561,7 @@ entry8:1:18: Cannot return a value from this function.
 entry9:1:11: Cannot use `void` as an argument guard: write `?` for an optional argument.
 ```
 
-# Function statements
+## Function statements
 
 A statement which is a named function expression and nothing else (nothing
 after it in the statement, and not in parentheses) is a **function

@@ -349,8 +349,8 @@ kind of problem it reports:
   so, with "must": `A line of a multi-line string must match the indentation
   of its closing quotes.`, ``The pickle tag `widget` must be quoted: write
   `#"widget"`.`` Where the requirement is on a value's class or on a count,
-  it also says what it got: "<what> must be ...; got ...", or "... takes <n>
-  arguments; got <m>."
+  it also says what it got: <code><i>what</i> must be ...; got ...</code>, or
+  <code>... takes <i>n</i> arguments; got <i>m</i>.</code>
 * **Something other than what the reader was looking for,** at a point in
   the text: "Expected ...", "Unexpected ...", "Unterminated ...", or
   "Unmatched ...", naming what was required or what was met. An expectation
@@ -366,10 +366,10 @@ kind of problem it reports:
   which mistake it is.
 * **A name that names nothing:** "Unknown ...", "No such ...", or "Unbound
   variable ...", with the name.
-* **A token that is not a well-formed one of its kind:** "Invalid <kind>:"
-  and the token.
-* **A size or a number past a limit or outside a range:** "<thing> too long"
-  or "too large" with the limit, or "out of range".
+* **A token that is not a well-formed one of its kind:** <code>Invalid
+  <i>kind</i>:</code> and the token.
+* **A size or a number past a limit or outside a range:** <code><i>thing</i>
+  too long</code> or "too large" with the limit, or "out of range".
 
 Adding a form to a language adds its own messages and edits no other: if a
 new form would have to be added to the wording of existing messages, those

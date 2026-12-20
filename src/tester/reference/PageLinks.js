@@ -46,7 +46,7 @@ export class PageLinks {
       const anchor  = destination.slice(path.length);
       const target  = (path === '')
         ? sourcePath
-        : PageLinks.#resolve(sourcePath, path);
+        : PageLinks.resolve(sourcePath, path);
       const page    = this.#pages.get(target) ?? target;
 
       return ((page === pagePath) && (anchor !== ''))
@@ -94,7 +94,7 @@ export class PageLinks {
    * @param {string} path The relative path.
    * @returns {string} The path.
    */
-  static #resolve(from, path) {
+  static resolve(from, path) {
     const result = from.split('/').slice(0, -1);
 
     for (const part of path.split('/')) {

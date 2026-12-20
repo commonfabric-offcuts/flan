@@ -919,9 +919,9 @@ parentheses. Within a cluster, from the tightest-binding:
 | Cluster | Operators, tightest first | Joining |
 |:--------|:--------------------------|:--------|
 | arithmetic | `**`; then `*`, `/`, `%`; then `+`, `-` | `**` from the right; the others from the left |
-| bitwise | `<<`, `>>`; then `&`; then `^`; then `|` | from the left |
+| bitwise | `<<`, `>>`; then `&`; then `^`; then `\|` | from the left |
 | coercion | `as` | from the left |
-| comparison and boolean | the comparison operators, `instanceof` among them; then `&&`; then `||` | comparisons do not chain; `&&` and `||` from the left |
+| comparison and boolean | the comparison operators, `instanceof` among them; then `&&`; then `\|\|` | comparisons do not chain; `&&` and `\|\|` from the left |
 | `void` wrangler | `??` | a chain of any length |
 
 A prefix operator (`!`, `~`, `+`, `-`), or a presence test (`a?`), is in no

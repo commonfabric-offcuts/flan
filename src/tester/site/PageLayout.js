@@ -1,0 +1,136 @@
+import { HtmlRenderer } from './HtmlRenderer.js';
+import { HtmlUtil } from './HtmlUtil.js';
+import { SitePaths } from './SitePaths.js';
+
+/** @typedef {import('./CodePart.js').TypeSegment} TypeSegment */
+/** @typedef {import('./HighlightedCode.js').HighlightedCode} HighlightedCode */
+/** @typedef {import('./SiteDoc.js').SiteDoc} SiteDoc */
+/** @typedef {import('./SiteNav.js').SiteNav} SiteNav */
+
+/**
+ * The layout which every page of the site has: a header, the navigation, the
+ * document, and a link to its source. Runtime-neutral.
+ *
+ * There is no script. Where the window is too narrow for the navigation to
+ * stand beside the document, it is a popover, which the header's button opens,
+ * both being HTML's own; `style.css` has the rest. An `id` here has a `:` in
+ * it, which no heading's anchor can.
+ */
+export class PageLayout {
+  /** @type {SitePaths} Where everything is. */
+  #paths;
+
+  /** @type {SiteNav} The navigation. */
+  #nav;
+
+  /**
+   * @type {(segment: TypeSegment) => ?HighlightedCode} Function which gets a
+   * segment of code as highlighted, or `null` if it has no highlighting.
+   */
+  #highlight;
+
+  /**
+   * Constructs an instance.
+   *
+   * @param {SitePaths} paths Where everything is.
+   * @param {SiteNav} nav The navigation.
+   * @param {(segment: TypeSegment) => ?HighlightedCode} highlight Function
+   *   which gets a segment of code as highlighted, or `null` if it has no
+   *   highlighting.
+   */
+  constructor(paths, nav, highlight) {
+    this.#paths     = paths;
+    this.#nav       = nav;
+    this.#highlight = highlight;
+    Object.freeze(this);
+  }
+
+  //
+  // Instance members
+  //
+
+  /**
+   * Renders a page.
+   *
+   * @param {SiteDoc} doc The document.
+   * @returns {string} The HTML.
+   */
+  render(doc) {
+    const hrefOf   = (path) => this.#paths.hrefOfSource(doc.path, path);
+    const renderer = new HtmlRenderer(
+      (node) => this.#paths.hrefOf(doc.path, node), this.#highlight);
+    const above    = this.#nav.trailTo(doc.path).slice(0, -1);
+    const titles   = [
+      doc.title.plainText,
+      ...above.flatMap(({ doc: each }) => each?.title.plainText ?? [])
+    ];
+
+    if (titles.at(-1) !== PageLayout.#SITE_NAME) {
+      titles.push(PageLayout.#SITE_NAME);
+    }
+
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${HtmlUtil.escape(titles.join(' - '))}</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="${hrefOf(PageLayout.STYLE_PATH)}">
+</head>
+<body>
+<a class="skip" href="#site:main">Skip to the page</a>
+<header>
+<a href="${hrefOf(PageLayout.HOME_PATH)}">${PageLayout.#SITE_NAME}</a>
+<button type="button" popovertarget="site:nav">Contents</button>
+</header>
+<nav id="site:nav" popover aria-label="Contents">
+${this.#nav.htmlFor(doc, hrefOf)}</nav>
+<main id="site:main" tabindex="-1">
+${this.#trailOf(above, hrefOf)}${renderer.render(doc.blocks)}</main>
+<footer>
+<a href="${HtmlUtil.escape(SitePaths.githubUrlOf(doc.path))}">Source of this page</a>
+</footer>
+</body>
+</html>
+`;
+  }
+
+  /**
+   * Renders the way to a page, for a reader who cannot see the navigation.
+   *
+   * @param {Array<import('./NavNode.js').NavNode>} above The places above it.
+   * @param {(path: string) => string} hrefOf Function which gets the link to
+   *   the page of a source.
+   * @returns {string} The HTML, empty if there are none.
+   */
+  #trailOf(above, hrefOf) {
+    const items = above.map(({ doc, label }) => doc
+      ? `<li><a href="${HtmlUtil.escape(hrefOf(doc.path))}">${label}</a></li>\n`
+      : `<li>${label}</li>\n`);
+
+    return (items.length === 0)
+      ? ''
+      : `<nav class="trail" aria-label="Above this page">\n<ol>\n${items.join('')}</ol>\n</nav>\n`;
+  }
+
+  //
+  // Static members
+  //
+
+  /** @type {string} The path of the source of the front page. */
+  static HOME_PATH = 'README.md';
+
+  /**
+   * @type {string} The path of the style sheet, as for a source: it is at the
+   * site's top.
+   */
+  static STYLE_PATH = 'docs/style.css';
+
+  /** @type {string} The name of the site. */
+  static #SITE_NAME = 'Flan';
+
+  static {
+    Object.freeze(this);
+  }
+}

@@ -82,6 +82,8 @@ script states exactly what it needs of them:
 * `scripts/dev-check`: everything of `--sea`, `--browser`, `--rust`, and
   `--editors`, checked before its first step; `--full` adds the
   `wasm32-wasip2` target and `wasm-tools`.
+* `scripts/dev-build-site`: Node, `npm`, and the tester's `npm` tree, and
+  everything of `--editors`.
 * The others (`scripts/dev-typecheck`, `scripts/dev-bench`,
   `scripts/dev-diff`, `scripts/dev-render-png`): Node, `npm`, and the `npm`
   trees they run from (and Playwright's Chromium, for
@@ -1366,6 +1368,43 @@ it after a change to any package's `@this/*` dependencies, and commit both
 files. `scripts/dev-lint` runs the same generator with `--check` and fails if
 the committed DOT differs from what it makes; it does not check the SVG, whose
 exact text depends on the renderer's version.
+
+### Building the manual as a site
+
+```
+scripts/dev-build-site
+```
+
+Builds the [manual](../manual/README.md) and the
+[reference](../reference/README.md) as a static HTML site, in `out/site/`, with
+`src/tester/site/build-site.js`. To read it, open `out/site/index.html` in a
+browser; it needs no server. It takes a few seconds, and the same input makes
+the same files.
+
+* **Pages.** Each Markdown page of the two has an HTML page at the matching path,
+  a `README.md`'s being its directory's `index.html`, and the top-level
+  `README.md` is the front page. The navigation lists a directory's pages in the
+  order in which its `README.md` does. A directory with no `README.md` needs a
+  label, in `SiteNav.js`.
+* **Links.** A link from one page to another is relative, so that the site can be
+  served from any path, and a link to any other file is to that file on GitHub,
+  on `main`. The script checks every link and anchor of the pages it built, and
+  exits with status 1 if one is broken.
+* **Highlighting.** Flan and FVAL1 are highlighted by the [editor
+  tooling](../../src/editors/README.md)'s Tree-sitter grammars, each block by its
+  info string (see "Form" in the [documentation
+  guidelines](./documentation-guidelines.md#form)), as are the entries of an
+  [interactive session](#interactive-sessions), the program given to a command's
+  `--eval`, and, through a stand-in which is Flan, signatures and type
+  declarations. What does not parse is shown plain. The script prints how many
+  there are of each.
+* **Markdown.** The script reads the Markdown which the docs use, and stops with
+  an error at a construct which they do not. Text which Markdown surely takes as
+  something other than what its author meant is a problem: a line of a paragraph
+  which begins with `>`, a backslash before a backtick in a code span, a `|` in
+  a code span in a table (write `\|`), or a `<name>` meant as text. The script
+  lists every such problem, with its line, and exits with status 1 if there is
+  one.
 
 ## Benchmarking
 

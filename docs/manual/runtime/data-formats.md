@@ -194,7 +194,7 @@ The input is decoded as UTF-8 (see [Text
 encoding](../formats/fval1/README.md#text-encoding)). Input which is not
 well-formed in the format, an invalid byte sequence included, is a [syntax
 error](../flan/errors.md#syntax-errors), whose location begins with the
-stream's name (`stdin:2:5: Unmatched \`]\`.`) and is counted from the stream's
+stream's name (``stdin:2:5: Unmatched `]`.``) and is counted from the stream's
 `.location` on a `RewindableInputStream`, or from where the read began on a
 plain `InputStream`. After a read fails with a syntax error, how much of the
 input it took is unspecified, so what a later read of that stream gives is
