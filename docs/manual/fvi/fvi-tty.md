@@ -239,7 +239,7 @@ The output is a sequence of spans, each of one kind:
   value has these: they are drawn when the palette names this kind, and only
   then.
 * `prefix`: FVJ1's `fvj1:`, and FVAL's `fval1:` when a format writes it.
-* `continuation`: The `\\` which ends a piece of a wrapped line that goes on on
+* `continuation`: The `\` which ends a piece of a wrapped line that goes on on
   the next. No value has these: they are written when output is wrapped, and
   only then.
 
@@ -497,7 +497,7 @@ Cuts fall at column boundaries, inside a token if need be; a span cut in two
 is written as two spans in the same style, so no escape sequence is ever
 split and every line still ends reset, and a whitespace span cut at the
 boundary is simply shortened. Every piece that is continued on the next ends
-with a `\\`, written as a `continuation` span (so the palette styles it
+with a `\`, written as a `continuation` span (so the palette styles it
 when there is color); it
 takes one column, so such a piece holds at most one column less of text than
 the content width, while the last piece may fill the width. Each

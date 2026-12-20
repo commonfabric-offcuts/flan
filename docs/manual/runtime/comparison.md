@@ -318,8 +318,8 @@ unordered:
 * `intrinsics."infix >"(a :: Any, b :: Any) :: Boolean` -- What <code><i>a</i> >
   <i>b</i></code> calls: `true` if _a_ is after _b_, and `false` if not.
 * `intrinsics."infix >="(a :: Any, b :: Any) :: Boolean` -- What <code><i>a</i>
-  >= <i>b</i></code> calls: `true` if _a_ is after _b_ or the two are equal, and
-  `false` if not.
+  &gt;= <i>b</i></code> calls: `true` if _a_ is after _b_ or the two are equal,
+  and `false` if not.
 
 The trinary compare `:<=>:` has three answers because the order of all
 values is total: of any two values, one is before the other or they are
