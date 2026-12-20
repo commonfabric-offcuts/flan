@@ -1,0 +1,87 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+---
+A place in a rewindable input stream, which the stream can be rewound to. The
+manual's section on
+[`StreamMark`](../../../../../docs/manual/runtime/streams.md#streammark)
+specifies it.
+
+A program places one with the
+[`.mark()`](./RewindableInputStream.flan#mark) of a `RewindableInputStream`,
+which may give it a limit on how far past it reads may look.
+
+A mark is live from then on, until it is released, or the stream is rewound to
+an earlier place, or the stream is closed. The stream keeps the bytes read since
+its earliest live mark, so a program releases each one when it is done with it.
+Several marks may be live at once, and the tightest of their limits is the one
+which holds.
+---
+export final class StreamMark extends Object {
+  ---
+  Whether the mark is live: not released, not ended by a rewind to an earlier
+  place, and of a stream which is open.
+
+  ```console
+  $ printf 'abc' | flan --eval '
+  const r     = new base.RewindableInputStream(stdin)
+  const early = r.mark()
+  r.readByte()
+  const late = r.mark()
+  early.rewind()
+  => [early.isLive, late.isLive]'
+  [
+    true,
+    false
+  ]
+  ```
+  ---
+  public "get isLive"() :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Releases the mark, so that the stream need not keep bytes for it any more. Its
+  limit, if it has one, no longer holds. It does nothing to a mark which is not
+  live, or whose stream is closed.
+
+  ```console
+  $ printf 'abc' | flan --eval '
+  const r = new base.RewindableInputStream(stdin)
+  const m = r.mark(maxBytes: 1)
+  m.release()
+  => r.readBytes(3)'
+  #0x[616263]
+  ```
+  ---
+  public release() :: void {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Takes the stream back to where the mark was placed, with its `.location`. The
+  mark stays live, so that one mark can try several formats in turn. Any other
+  mark which is further on ends, but not one at the same place.
+
+  On a mark which is not live, it is the error
+  [`MarkReleased`](../../../../../docs/manual/flan/errors.md#markreleased), or,
+  if the stream is closed,
+  [`StreamClosed`](../../../../../docs/manual/flan/errors.md#streamclosed).
+
+  ```console
+  $ printf 'abc' | flan --eval '
+  const r     = new base.RewindableInputStream(stdin)
+  const m     = r.mark()
+  const first = r.readBytes(2)
+  m.rewind()
+  => [first, r.readAll()]'
+  [
+    #0x[6162],
+    #0x[616263]
+  ]
+  ```
+  ---
+  public rewind() :: void {
+    throw #core.DocSkeleton@1 {}
+  }
+}

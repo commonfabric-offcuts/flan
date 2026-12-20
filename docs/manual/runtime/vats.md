@@ -75,7 +75,7 @@ Its grant has, besides the names the program uses free:
 * `resultFile` -- The [output stream](./streams.md) the results are written
   to.
 * `format` -- The [data format](./data-formats.md) they are written in,
-  such as [`debugger.format`](./debugger.md#format), which shows objects'
+  such as [`debugger.format`](./debugger.md#debuggerformat), which shows objects'
   state.
 * `print` (optional) -- A record of the keyword arguments of the writing,
   such as `layout`; none if it is left out.
@@ -130,129 +130,18 @@ $ flan
 
 ## Methods
 
-Besides [an object's](./object.md#methods), `vats` has one.
-
-### `.make()`
-
-```
-.make(
-  program :: ProgramAst,
-  grantNames: names :: ?[...(Symbol | String)]
-) :: Vat
-```
-
-Makes a vat of a program: its AST, a [`ProgramAst`](../flan/ast/ProgramAst.md)
-(as [`dataFormats.flanCode`](./data-formats.md#reading-flan-code)'s `parse` or
-`readToEnd` gives one, or one from data, which is checked as text is). It is
-granted nothing yet: that is its `init`'s. With `grantNames`, the names the
-grant it will be initialized with is to have, a name the program uses free which
-is not among them is an unbound variable now, rather than a missing keyword
-argument at `init`: the first such name, in the order the program first uses
-them. (A program which declares `main` has no free names to check.) A program
-which a vat cannot be made of is an error of the call (see [errors](#errors)).
-
-### Examples
-
-```console
-$ flan
-> const text = "fn main() => 1\nunused fn f() => zork"
-> const program = dataFormats.flanCode.parse(text)
-> const e = try { => vats.make(program) } catch (e) { => e }
-> errors.messageOf(e)
-"Unbound variable: `zork`."
-> errors.locationOf(e.problem.payload[@span], text)
-"text:2:18-21"
-
-$ flan
-> const text = "it + rate\nit * tax"
-> const program = dataFormats.flanCode.parse(
-|   text,
-|   form: @topLevel,
-|   itemName: @it
-| )
-> const e = try {
-|   => vats.make(program, grantNames: [@rate])
-| } catch (e) {
-|   => e
-| }
-> errors.messageOf(e)
-"Unbound variable: `tax`."
-> errors.locationOf(e.problem.payload[@span], text)
-"text:2:6-8"
-```
+Besides [an object's](./object.md#methods), `vats` has one method, `.make()`,
+which makes a vat of a program's AST, a [`ProgramAst`](../flan/ast/ProgramAst.md).
+The class `Vats`' [reference page](../../reference/core/base/Vats.md) specifies
+it. The vat is granted nothing yet: that is its `init`'s.
 
 ## The `Vat` class
 
-A made vat is an object of the class `Vat`. Its main method is `init`; the
-others are for its **controller**, the program holding it.
-
-### `.init()`
-
-```
-.init(grant :: ?Any) :: ?Any
-```
-
-Initializes the vat, as [above](#initialization-and-the-face), with the grant if
-one is given, and gives its face. It is called once; a second call is the error
-`VatAlreadyInitialized`. An error which the initialization raises reaches the
-caller, and ends the vat (it is in no state to run), with the problem
-`VatInitFailed`.
-
-### `.ended`
-
-```
-.ended :: Boolean
-```
-
-Whether the vat has ended.
-
-### `.endReason`
-
-```
-.endReason :: ?Pickle
-```
-
-The problem which ended the vat (see [errors](#errors)), or `void` while it has
-not ended. It is data, so it may be passed on, to another vat included.
-
-### `.end()`
-
-```
-.end() :: void
-```
-
-Ends the vat, if it has not ended, with the problem `EndedByController`: no more
-of its program runs, and it releases what it holds, as an ending of any kind
-does (see [ending](#ending)). Every later call into it (an `init`, or a call
-through a forwarder) raises `VatEnded`. On a vat which has ended, it does
-nothing, and the end reason stays what it was.
-
-### `.children`
-
-```
-.children :: [...Vat]
-```
-
-The vats this vat made, in the order made, ended ones included, each a `Vat` of
-the controller's own (the same object for a child each time), as controllable as
-this one. Through them the controller reaches the whole tree of vats beneath it,
-whatever state each is in, much as a POSIX process manages its children. A vat
-granted no `vats` has none. A child stays listed until the controller reaps it.
-
-### `.reap()`
-
-```
-.reap(child :: Vat) :: void
-```
-
-Drops an ended child from `.children`, and with it everything beneath it, as a
-POSIX process reaps a child. It is the only way one is dropped. The child must
-be one of `.children`, else `NotAChildVat` (so reaping one twice is that error),
-and must have ended, else `VatNotEnded`: a controller ends a child first,
-keeping ending and reaping two acts. The `Vat` given still answers as an ended
-vat.
-
-### Examples
+A made vat is an object of the class `Vat`, whose methods the class's [reference
+page](../../reference/core/base/Vat.md) specifies. Its main method is `init`; the
+others are for its **controller**, the program holding it: `.end()`, `.ended`,
+and `.endReason`, which are about its [ending](#ending), and `.children` and
+`.reap()`, which are about [the vats it made](#the-controllers-power-over-its-tree).
 
 ```console
 $ flan
@@ -367,7 +256,8 @@ there: a vat which passes its own `exit` lets the receiver end it, and a
 
 ## Errors
 
-* A program given to [`.make()`](#make) which is not one, an unbound variable
+* A program given to
+  [`.make()`](../../reference/core/base/Vats.md#make) which is not one, an unbound variable
   (in a program which declares `main`, or one `grantNames` rules out), and an
   import of what is not there are runtime errors of the call, which the caller
   can catch, the unbound variable found first. The last two are located in the
@@ -375,8 +265,8 @@ there: a vat which passes its own `exit` lets the receiver end it, and a
   [`UnboundVariable`](../flan/errors.md#unboundvariable) and
   [`ImportNoName`](../flan/errors.md#importnoname) and its kin), a record as a
   stack frame's `span` is, which `core:errors`' `locationOf()` gives by lines
-  and columns with the program's text (as in the examples under [`vats`'
-  methods](#methods)).
+  and columns with the program's text (see [errors of
+  `.make()`](#errors-of-make)).
 * An error which the vat's program raises and does not catch ends the call:
   it crosses into the calling vat as an `Error` does
   ([above](#what-crosses)), made again there, and the calling program can
@@ -397,14 +287,49 @@ there: a vat which passes its own `exit` lets the receiver end it, and a
 * Its controller can end it, with `.end()` (the problem
   `EndedByController`).
 
+### Errors of `.make()`
+
+Here a program which declares `main` has an unbound variable, and then one which
+does not has a name which `grantNames` rules out. Each is located in the text of
+the program given.
+
+```console
+$ flan
+> const text = "fn main() => 1\nunused fn f() => zork"
+> const program = dataFormats.flanCode.parse(text)
+> const e = try { => vats.make(program) } catch (e) { => e }
+> errors.messageOf(e)
+"Unbound variable: `zork`."
+> errors.locationOf(e.problem.payload[@span], text)
+"text:2:18-21"
+
+$ flan
+> const text = "it + rate\nit * tax"
+> const program = dataFormats.flanCode.parse(
+|   text,
+|   form: @topLevel,
+|   itemName: @it
+| )
+> const e = try {
+|   => vats.make(program, grantNames: [@rate])
+| } catch (e) {
+|   => e
+| }
+> errors.messageOf(e)
+"Unbound variable: `tax`."
+> errors.locationOf(e.problem.payload[@span], text)
+"text:2:6-8"
+```
+
 ### The controller's power over its tree
 
-A controller has full power over every vat beneath it: through
-`.children`, it can end each one, not only watch it. That is no
-more than it could arrange anyway: it could grant the vat it makes a `vats`
-of its own making, one which hands it every vat made through it, and hold
-exactly this power. `.children` makes that power plain rather than hard to
-get.
+Through [`.children`](../../reference/core/base/Vat.md#children), a controller
+reaches the whole tree of vats beneath it, much as a POSIX process manages its
+children, and it has full power over every one: it can end each one, not only
+watch it. That is no more than it could arrange anyway: it could grant the vat
+it makes a `vats` of its own making, one which hands it every vat made through
+it, and hold exactly this power. `.children` makes that power plain rather than
+hard to get.
 
 ### Ending
 
@@ -416,9 +341,10 @@ process ends; its controller can end it to release them. An ended vat keeps
 only what reporting it takes (why it ended, and its children), and a
 forwarder in another vat for one of its objects lets go of the object, as a
 call through it raises `VatEnded` anyway. An ended vat stays listed among
-its maker's children until its controller reaps it (`.reap()`). Nothing
-reaps one by itself, so a long-lived controller making many short-lived
-vats keeps a growing list unless it reaps them.
+its maker's children until its controller reaps it
+([`.reap()`](../../reference/core/base/Vat.md#reap)), as a POSIX process reaps a
+child. Nothing reaps one by itself, so a long-lived controller making many
+short-lived vats keeps a growing list unless it reaps them.
 
 What is uncatchable in a vat is catchable in the vat which made it: the
 erroring vat ends, and whatever has it observes that.

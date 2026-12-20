@@ -58,7 +58,7 @@ these, each by name in [`core:base`](./imports.md#core):
   [what crosses](./vats.md#what-crosses)).
 * `Debugger` -- [`debugger`](./debugger.md), the capability which shows
   objects' state.
-* `DebuggerFormat` -- [`debugger.format`](./debugger.md#format), the data
+* `DebuggerFormat` -- [`debugger.format`](./debugger.md#debuggerformat), the data
   format which writes showing objects' state.
 * `FormatReader` -- A [format reader](./data-formats.md#formatreader) returned
   by `format.reader(...)`.

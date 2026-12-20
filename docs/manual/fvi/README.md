@@ -789,7 +789,7 @@ form](../formats/debug.md), which can write any value: FVAL1 for every value
 FVAL1 can write, and otherwise the same layout with the tags FVAL1 cannot carry
 written anyway. It takes `indented` (the default) and `compact`, but not
 `prefixed`. It writes with
-[`debugger.format`](../runtime/debugger.md#format), in the program's own
+[`debugger.format`](../runtime/debugger.md#debuggerformat), in the program's own
 vat, so that an object of a [class a program
 defines](../flan/classes.md#output-forms) is written with its instance
 variables, `#P(12) {x:1}`; what a program writes with

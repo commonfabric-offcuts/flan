@@ -29,9 +29,12 @@ a stream it gives none for is not bound. A stream a
 
 ## Methods
 
-Besides [an object's](./object.md#methods), an output stream has these. Every
-method but the getters produces [`void`](../flan/evaluation.md#producing-void):
-a call of one is for what it does.
+Besides [an object's](./object.md#methods), an output stream has the methods
+which the class's [reference page](../../reference/core/base/OutputStream.md)
+specifies: `.printStr()` and `.writeBytes()`, `.close()`, and the getters
+`.isTerminal` and `.columns`. Every method but the getters produces
+[`void`](../flan/evaluation.md#producing-void): a call of one is for what it
+does.
 
 The getters are facts about where the output goes, which the evaluating context
 gives the stream; they are readable whether or not the stream is closed. In
@@ -45,68 +48,7 @@ argument and prints the value in its format, and then a newline, laid out
 and styled as the [print keyword arguments](./data-formats.md#the-print-keyword-arguments) and
 the stream's host settings say.
 
-### `.printStr()`
-
-```
-.printStr(string :: String, style: style :: ?Record) :: void
-```
-
-Prints a [`string`](../data-model/string.md)'s content as it is: no quotes, no
-escapes, and nothing added, so no newline but one the string has. A string with
-an unpaired surrogate is an error, since text is written as UTF-8. The optional
-[keyword argument](../flan/functions.md#keyword-arguments) `style` asks for the
-text to be [in a style](#the-style-of-a-printed-string).
-
-### `.writeBytes()`
-
-```
-.writeBytes(blob :: Blob) :: void
-```
-
-Writes a [`blob`](../data-model/blob.md)'s bytes as they are: nothing added, and
-in no style. (Where the evaluating context has no way to write bytes to the
-stream, they go to it as text, and must then be UTF-8.)
-
-### `.close()` of `OutputStream`
-
-```
-.close() :: void
-```
-
-Closes the stream: after it, printing or writing to the stream is a [runtime
-error](../flan/errors.md#runtime-error-catalog), located at the call. Closing a
-closed stream does nothing. Any stream may be closed, `stdout` and `stderr`
-included, with what follows from that (an error message with nowhere to go, say)
-being the program's to live with. The evaluating context closes the streams a
-file system opened which are still open when the program ends.
-
-### `.isTerminal` of `OutputStream`
-
-```
-.isTerminal :: Boolean
-```
-
-Whether what the stream prints goes to a terminal, as the evaluating context
-says: `false` where the context says nothing.
-
-### `.columns`
-
-```
-.columns :: ?Int
-```
-
-The width of that terminal, in columns, as the evaluating context says, or
-`void` if the output is not a terminal or the context does not know its width.
-
-### Examples
-
 ```console
-$ flan --eval '[stdout.isTerminal, stdout.columns ?? @none]' | cat
-[
-  false,
-  @none
-]
-
 $ flan
 > import { debug, fval1 } from core:dataFormats
 > debug.write(stdout, { a: [1, "x"] })
@@ -118,13 +60,13 @@ $ flan
 }
 > fval1.write(stdout, { a: [1, "x"] }, layout: @compact)
 {a:[1,"x"]}
-> stderr.printStr("to the standard error\n")
-to the standard error
 ```
 
 ## The style of a printed string
 
-The keyword argument of `printStr`, which it may be given or not, is:
+The keyword argument of
+[`.printStr()`](../../reference/core/base/OutputStream.md#printstr), which it may
+be given or not, is:
 
 * `style :: ?Record`: the style. Without it, the output is plain.
 
@@ -333,38 +275,14 @@ release the mark to keep reading (the peeked byte past the limit is not lost).
 As with `NotWellFormed`, how much input a failed value or string read took is
 unspecified until you rewind or release.
 
-#### `.rewind()`
+#### Methods
 
-```
-.rewind() :: void
-```
+Besides [an object's](./object.md#methods), a mark has `.rewind()`, `.release()`,
+and `.isLive`, which the class's [reference
+page](../../reference/core/base/StreamMark.md) specifies.
 
-Resets the wrapper's reading position and line and column counts back to where
-the mark was placed. The mark stays live (so one mark can try several formats in
-a `try` / `finally` block) and any live marks strictly past its position are
-invalidated. Rewinding a released or invalidated mark throws
-[`MarkReleased`](../flan/errors.md#markreleased); on a closed stream, it throws
-[`StreamClosed`](../flan/errors.md#streamclosed).
-
-#### `.release()`
-
-```
-.release() :: void
-```
-
-Releases the mark, letting the wrapper free any recorded bytes no longer needed
-by earlier live marks. Idempotent, and a no-op on a closed stream.
-
-#### `.isLive`
-
-```
-.isLive :: Boolean
-```
-
-Whether the mark has not been released or invalidated and the stream is still
-open.
-
-#### Examples
+A program which tries one format and then another rewinds between them, and
+releases the mark however the trying ends:
 
 ```console
 $ printf 'header\n{"a": 1}\n{ b: 2 }\nrest' | flan --eval '
