@@ -27,15 +27,16 @@ impl fmt::Display for LineCol {
     }
 }
 
-/// A source span in code-point offsets, matching Flan AST spans.
+/// A source span in code-point offsets, matching `docs/manual/flan/ast/spans.md`
+/// (`type Span = { path :: ?String, start :: ?Int, length :: ?Int }`).
 #[derive(Clone, Debug, Default, Eq, PartialEq, Hash)]
 pub struct Span {
     /// Optional source path (e.g., `"program"`, `"stdin"`, `"entry1"`).
     pub path: Option<String>,
-    /// 0-based start offset in Unicode code points.
+    /// Optional 0-based start offset in Unicode code points.
     pub start: Option<usize>,
-    /// Length of the span in Unicode code points.
-    pub length: usize,
+    /// Optional length of the span in Unicode code points.
+    pub length: Option<usize>,
 }
 
 impl Span {
@@ -44,7 +45,7 @@ impl Span {
         Self {
             path: None,
             start: Some(start),
-            length,
+            length: Some(length),
         }
     }
 
@@ -53,33 +54,7 @@ impl Span {
         Self {
             path: Some(path.into()),
             start: Some(start),
-            length,
-        }
-    }
-
-    /// Returns a copy of this span carrying `path`.
-    pub fn in_path(mut self, path: impl Into<String>) -> Self {
-        self.path = Some(path.into());
-        self
-    }
-
-    /// Returns the smallest span covering both `self` and `other` when both
-    /// have start offsets.
-    pub fn merge(&self, other: &Self) -> Self {
-        let (start, length) = match (self.start, other.start) {
-            (Some(a), Some(b)) => {
-                let lo = a.min(b);
-                let hi = (a + self.length).max(b + other.length);
-                (Some(lo), hi - lo)
-            }
-            (Some(a), None) => (Some(a), self.length),
-            (None, Some(b)) => (Some(b), other.length),
-            (None, None) => (None, 0),
-        };
-        Self {
-            path: self.path.clone().or_else(|| other.path.clone()),
-            start,
-            length,
+            length: Some(length),
         }
     }
 }
@@ -189,24 +164,26 @@ pub fn position_of(text: &str, index: usize) -> LineCol {
 ///
 /// * With `text`: `<path>:<line>:<column>` (or `<line>:<column>` if there is
 ///   no path), plus `-<end_column>` on the same line or
-///   `-<end_line>:<end_column>` across lines when `span.length > 1`. Returns
-///   `None` if `span.path` and `default_path` are both present and differ.
+///   `-<end_line>:<end_column>` across lines when `span.length` is `Some(n)`
+///   with `n > 1`. Returns `None` if `span.path` and `default_path` are both
+///   present and differ.
 /// * Without `text`: `<path>@<start>+<length>` (omitting `+<length>` when
-///   `length == 0`).
+///   `length` is `None` or `Some(0)`).
 pub fn format_span_location(
     text: Option<&str>,
     default_path: Option<&str>,
     span: &Span,
 ) -> Option<String> {
     let where_path = span.path.as_deref().or(default_path);
+    let length = span.length.unwrap_or(0);
 
     let Some(text) = text else {
         return match span.start {
             None => where_path.map(ToOwned::to_owned),
             Some(start) => {
                 let prefix = where_path.unwrap_or("");
-                if span.length > 0 {
-                    Some(format!("{prefix}@{start}+{}", span.length))
+                if length > 0 {
+                    Some(format!("{prefix}@{start}+{length}"))
                 } else {
                     Some(format!("{prefix}@{start}"))
                 }
@@ -230,11 +207,11 @@ pub fn format_span_location(
         None => format!("{}:{}", start.line, start.column),
     };
 
-    if span.length <= 1 {
+    if length <= 1 {
         return Some(head);
     }
 
-    let end = position_of(text, start_index + span.length - 1);
+    let end = position_of(text, start_index + length - 1);
     if end.line == start.line {
         Some(format!("{head}-{}", end.column))
     } else {
@@ -295,21 +272,25 @@ mod tests {
             format_span_location(None, Some("stdin"), &Span::new(3, 7)),
             Some("stdin@3+7".to_string())
         );
+        // Optional length omitted preserves `{ start: 3 }` without inventing
+        // `length: 0`.
+        let start_only = Span {
+            path: None,
+            start: Some(3),
+            length: None,
+        };
         assert_eq!(
-            format_span_location(None, Some("stdin"), &Span::new(3, 0)),
+            format_span_location(None, Some("stdin"), &start_only),
             Some("stdin@3".to_string())
+        );
+        assert_eq!(
+            format_span_location(Some(text), Some("prog.flan"), &start_only),
+            Some("prog.flan:1:4".to_string())
         );
         // Span belonging to a different path returns None when text is given.
         assert_eq!(
             format_span_location(Some(text), Some("a.flan"), &Span::with_path("b.flan", 0, 1)),
             None
         );
-    }
-
-    #[test]
-    fn merges_spans() {
-        let a = Span::new(2, 3);
-        let b = Span::new(7, 4);
-        assert_eq!(a.merge(&b), Span::new(2, 9));
     }
 }

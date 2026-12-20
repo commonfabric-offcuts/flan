@@ -9,8 +9,9 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use flan_util::{MAX_SYMBOL_LENGTH, RuntimeError, Wtf8String};
+use flan_util::Wtf8String;
 
+use crate::problem::{MAX_SYMBOL_LENGTH, Problem, RuntimeError};
 use crate::value::Value;
 
 /// An immutable Flan `record`: a map from symbol keys (stored as
@@ -35,10 +36,9 @@ impl FabricRecord {
     pub fn from_map(map: BTreeMap<Wtf8String, Value>) -> Result<Self, RuntimeError> {
         for key in map.keys() {
             if key.code_point_len() > MAX_SYMBOL_LENGTH {
-                return Err(RuntimeError::new(format!(
-                    "Symbol too long: {} code points (max {MAX_SYMBOL_LENGTH}).",
-                    key.code_point_len()
-                )));
+                return Err(RuntimeError::new(Problem::SymbolTooLong {
+                    max: MAX_SYMBOL_LENGTH,
+                }));
             }
         }
         Ok(Self {

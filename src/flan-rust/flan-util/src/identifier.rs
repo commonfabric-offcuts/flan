@@ -30,9 +30,6 @@ pub const MAX_TAG_COMPONENTS: usize = 10;
 /// The most digits a tag version may have.
 pub const MAX_VERSION_DIGITS: usize = 10;
 
-/// The most Unicode code points a `symbol` (or record key) may have.
-pub const MAX_SYMBOL_LENGTH: usize = 1024;
-
 /// Indicates whether the given string is an identifier.
 pub fn is_identifier(s: &str) -> bool {
     is_identifier_bytes(s.as_bytes())
@@ -73,15 +70,6 @@ pub fn is_type_tag(s: &str) -> bool {
 /// unquoted symbols and unquoted Flan hash tags.
 pub fn is_unquoted_tag(s: &str) -> bool {
     scan_unquoted(s.as_bytes()).is_some()
-}
-
-/// Indicates whether the given string is an unquoted name with no version
-/// (`<ident>(.<ident>)*`, within the tag limits).
-pub fn is_unquoted_name(s: &str) -> bool {
-    match scan_unquoted(s.as_bytes()) {
-        Some(shape) => !shape.has_version,
-        None => false,
-    }
 }
 
 /// Indicates whether the given string may be written unquoted as a pickle tag in
@@ -170,9 +158,9 @@ fn scan_unquoted(bytes: &[u8]) -> Option<UnquotedShape> {
 #[cfg(test)]
 mod tests {
     use super::{
-        MAX_IDENTIFIER_LENGTH, MAX_SYMBOL_LENGTH, MAX_TAG_COMPONENTS, MAX_VERSION_DIGITS,
-        is_identifier, is_minimal_whole_number, is_tag, is_type_tag, is_unquoted_key,
-        is_unquoted_name, is_unquoted_pickle_tag, is_unquoted_tag,
+        MAX_IDENTIFIER_LENGTH, MAX_TAG_COMPONENTS, MAX_VERSION_DIGITS, is_identifier,
+        is_minimal_whole_number, is_tag, is_type_tag, is_unquoted_key, is_unquoted_pickle_tag,
+        is_unquoted_tag,
     };
 
     #[test]
@@ -180,7 +168,6 @@ mod tests {
         assert_eq!(MAX_IDENTIFIER_LENGTH, 100);
         assert_eq!(MAX_TAG_COMPONENTS, 10);
         assert_eq!(MAX_VERSION_DIGITS, 10);
-        assert_eq!(MAX_SYMBOL_LENGTH, 1024);
     }
 
     #[test]
@@ -260,10 +247,6 @@ mod tests {
         assert!(is_unquoted_tag("fid1"));
         assert!(is_unquoted_tag("com.example.Draft"));
         assert!(is_unquoted_tag("a.b.Widget@2"));
-
-        assert!(is_unquoted_name("fid1"));
-        assert!(is_unquoted_name("com.example.Draft"));
-        assert!(!is_unquoted_name("Bytes@1"));
 
         assert!(!is_unquoted_pickle_tag("widget"));
         assert!(is_unquoted_pickle_tag("Bytes@1"));

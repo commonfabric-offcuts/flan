@@ -2,8 +2,9 @@
 
 use std::sync::Arc;
 
-use flan_util::{MAX_SYMBOL_LENGTH, RuntimeError, Wtf8String};
+use flan_util::Wtf8String;
 
+use crate::problem::{MAX_SYMBOL_LENGTH, Problem, RuntimeError};
 use crate::record::FabricRecord;
 use crate::value::Value;
 
@@ -26,10 +27,9 @@ impl FabricMessage {
         keywords: FabricRecord,
     ) -> Result<Self, RuntimeError> {
         if name.code_point_len() > MAX_SYMBOL_LENGTH {
-            return Err(RuntimeError::new(format!(
-                "Symbol too long: {} code points (max {MAX_SYMBOL_LENGTH}).",
-                name.code_point_len()
-            )));
+            return Err(RuntimeError::new(Problem::SymbolTooLong {
+                max: MAX_SYMBOL_LENGTH,
+            }));
         }
         Ok(Self {
             name,

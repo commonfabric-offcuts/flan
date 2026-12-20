@@ -5,11 +5,12 @@
 use std::cmp::Ordering;
 use std::sync::Arc;
 
-use flan_util::{FormatLimits, MAX_SYMBOL_LENGTH, RuntimeError, Wtf8String};
+use flan_util::Wtf8String;
 use num_bigint::BigInt;
 
 use crate::array::FabricArray;
 use crate::message::FabricMessage;
+use crate::problem::{MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError};
 use crate::record::FabricRecord;
 
 /// The 14 types of the Flan interchange data model, ordered in the manual's
@@ -207,7 +208,7 @@ impl Value {
     pub fn symbol(s: impl Into<Wtf8String>) -> Result<Self, RuntimeError> {
         let s = s.into();
         if s.code_point_len() > MAX_SYMBOL_LENGTH {
-            return Err(symbol_too_long_error(s.code_point_len()));
+            return Err(symbol_too_long_error());
         }
         Ok(Self::Symbol(s))
     }
@@ -224,7 +225,7 @@ impl Value {
     ) -> Result<Self, RuntimeError> {
         let tag = tag.into();
         if tag.code_point_len() > MAX_SYMBOL_LENGTH {
-            return Err(symbol_too_long_error(tag.code_point_len()));
+            return Err(symbol_too_long_error());
         }
         Ok(Self::Hash {
             tag,
@@ -236,7 +237,7 @@ impl Value {
     pub fn quant(unit: impl Into<Wtf8String>, value: QuantNumber) -> Result<Self, RuntimeError> {
         let unit = unit.into();
         if unit.code_point_len() > MAX_SYMBOL_LENGTH {
-            return Err(symbol_too_long_error(unit.code_point_len()));
+            return Err(symbol_too_long_error());
         }
         Ok(Self::Quant { unit, value })
     }
@@ -245,7 +246,7 @@ impl Value {
     pub fn pickle(tag: impl Into<Wtf8String>, payload: Value) -> Result<Self, RuntimeError> {
         let tag = tag.into();
         if tag.code_point_len() > MAX_SYMBOL_LENGTH {
-            return Err(symbol_too_long_error(tag.code_point_len()));
+            return Err(symbol_too_long_error());
         }
         Ok(Self::Pickle {
             tag,
@@ -336,11 +337,10 @@ impl Value {
                 },
             ) => {
                 if u1 != u2 {
-                    return Err(RuntimeError::new(format!(
-                        "Cannot compare `quant` values with different units: `{}` and `{}`.",
-                        u1.to_string_lossy(),
-                        u2.to_string_lossy()
-                    )));
+                    return Err(RuntimeError::new(Problem::ComparedUnitsDiffer {
+                        first: u1.clone(),
+                        second: u2.clone(),
+                    }));
                 }
                 match (v1, v2) {
                     (QuantNumber::Int(a), QuantNumber::Int(b)) => Ok(a == b),
@@ -380,11 +380,10 @@ impl Value {
                 },
             ) => {
                 if u1 != u2 {
-                    return Err(RuntimeError::new(format!(
-                        "Cannot compare `quant` values with different units: `{}` and `{}`.",
-                        u1.to_string_lossy(),
-                        u2.to_string_lossy()
-                    )));
+                    return Err(RuntimeError::new(Problem::ComparedUnitsDiffer {
+                        first: u1.clone(),
+                        second: u2.clone(),
+                    }));
                 }
                 match (v1, v2) {
                     (QuantNumber::Int(a), QuantNumber::Int(b)) => Ok(a.cmp(b).into()),
@@ -450,25 +449,28 @@ fn float_intra_compare(a: f64, b: f64) -> IntraCompare {
 }
 
 fn check_compare_depth(depth: usize) -> Result<(), RuntimeError> {
-    if depth > FormatLimits::MAX_DEPTH {
-        return Err(RuntimeError::new(format!(
-            "Cannot compare the values: nesting too deep: more than {} levels.",
-            FormatLimits::MAX_DEPTH
-        )));
+    if depth > MAX_COMPARE_DEPTH {
+        return Err(RuntimeError::new(Problem::ComparedTooDeep {
+            max: MAX_COMPARE_DEPTH,
+        }));
     }
     Ok(())
 }
 
-fn symbol_too_long_error(len: usize) -> RuntimeError {
-    RuntimeError::new(format!(
-        "Symbol too long: {len} code points (max {MAX_SYMBOL_LENGTH})."
-    ))
+fn symbol_too_long_error() -> RuntimeError {
+    RuntimeError::new(Problem::SymbolTooLong {
+        max: MAX_SYMBOL_LENGTH,
+    })
 }
 
-fn cannot_compare_classes_error(left: &str, right: &str) -> RuntimeError {
-    RuntimeError::new(format!(
-        "Cannot compare a value of class `{left}` and one of class `{right}`."
-    ))
+fn cannot_compare_classes_error(
+    first_class_name: &'static str,
+    second_class_name: &'static str,
+) -> RuntimeError {
+    RuntimeError::new(Problem::ComparedClassesDiffer {
+        first_class_name,
+        second_class_name,
+    })
 }
 
 impl Drop for Value {
@@ -805,12 +807,13 @@ mod tests {
     use std::cmp::Ordering;
     use std::collections::BTreeMap;
 
-    use flan_util::{FormatLimits, MAX_SYMBOL_LENGTH, Wtf8String};
+    use flan_util::Wtf8String;
     use num_bigint::BigInt;
 
     use super::{IntraCompare, QuantNumber, Value};
     use crate::array::FabricArray;
     use crate::message::FabricMessage;
+    use crate::problem::{MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH};
     use crate::record::FabricRecord;
 
     #[test]
@@ -939,7 +942,7 @@ mod tests {
         assert!(Value::symbol("a".repeat(MAX_SYMBOL_LENGTH + 1)).is_err());
 
         let mut at_limit = Value::int(1);
-        for _ in 0..FormatLimits::MAX_DEPTH {
+        for _ in 0..MAX_COMPARE_DEPTH {
             at_limit = Value::Array(FabricArray::from_values(vec![at_limit]));
         }
         assert!(at_limit.data_equals(&at_limit).unwrap());

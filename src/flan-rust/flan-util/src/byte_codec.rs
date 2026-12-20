@@ -10,12 +10,12 @@ const HEX_LOWER: &[u8; 16] = b"0123456789abcdef";
 const BASE64URL_ALPHABET: &[u8; 64] =
     b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 
-/// Sentinel for an invalid byte in decode lookup tables.
+/// Sentinel for an invalid byte in decode lookup tables (bit 7 set).
 const INVALID: u8 = 0xff;
 
 /// Reverse lookup table for ASCII hex digits (either case).
-const HEX_DECODE: [u8; 128] = {
-    let mut table = [INVALID; 128];
+const HEX_DECODE: [u8; 256] = {
+    let mut table = [INVALID; 256];
     let mut i = 0u8;
     while i < 10 {
         table[(b'0' + i) as usize] = i;
@@ -31,8 +31,8 @@ const HEX_DECODE: [u8; 128] = {
 };
 
 /// Reverse lookup table for ASCII base64url digits.
-const BASE64URL_DECODE: [u8; 128] = {
-    let mut table = [INVALID; 128];
+const BASE64URL_DECODE: [u8; 256] = {
+    let mut table = [INVALID; 256];
     let mut i = 0usize;
     while i < 64 {
         table[BASE64URL_ALPHABET[i] as usize] = i as u8;
@@ -94,29 +94,38 @@ pub fn encode_hex(bytes: &[u8]) -> String {
     out
 }
 
-/// Decodes hexadecimal digits (either case), two per byte.
+/// Decodes hexadecimal digits (either case), two per byte, in a single pass.
 ///
-/// Rejects any non-hex character or odd length.
+/// On error, reports the first character that is not an ASCII hex digit as
+/// [`HexError::BadCharacter`], or [`HexError::OddLength`] if all characters are
+/// hex digits and the length is odd.
 pub fn decode_hex(text: &str) -> Result<Vec<u8>, HexError> {
-    for ch in text.chars() {
-        if !ch.is_ascii_hexdigit() {
-            return Err(HexError::BadCharacter(ch));
-        }
-    }
-
     let bytes = text.as_bytes();
-    if !bytes.len().is_multiple_of(2) {
-        return Err(HexError::OddLength);
+    let (pairs, remainder) = bytes.as_chunks::<2>();
+    if !remainder.is_empty() {
+        return Err(diagnose_hex_error(text));
     }
 
-    let mut out = Vec::with_capacity(bytes.len() / 2);
-    let (pairs, _) = bytes.as_chunks::<2>();
+    let mut out = Vec::with_capacity(pairs.len());
     for &[b0, b1] in pairs {
         let hi = HEX_DECODE[b0 as usize];
         let lo = HEX_DECODE[b1 as usize];
+        if ((hi | lo) & 0x80) != 0 {
+            return Err(diagnose_hex_error(text));
+        }
         out.push((hi << 4) | lo);
     }
     Ok(out)
+}
+
+#[cold]
+fn diagnose_hex_error(text: &str) -> HexError {
+    for ch in text.chars() {
+        if !ch.is_ascii_hexdigit() {
+            return HexError::BadCharacter(ch);
+        }
+    }
+    HexError::OddLength
 }
 
 /// Encodes `bytes` as canonical unpadded base64url (RFC 4648 section 5).
@@ -152,38 +161,34 @@ pub fn encode_base64url(bytes: &[u8]) -> String {
     out
 }
 
-/// Decodes canonical unpadded base64url text (RFC 4648 section 5).
+/// Decodes canonical unpadded base64url text (RFC 4648 section 5) in a single
+/// pass over the input bytes.
 ///
-/// Checks length (`len % 4 == 1` -> [`Base64UrlError::BadLength`]), then
-/// alphabet membership ([`Base64UrlError::BadCharacter`]), then canonical zero
-/// leftover bits in a trailing 2- or 3-character group
-/// ([`Base64UrlError::NonCanonical`]).
+/// On error, reports the first character outside `[A-Za-z0-9_-]` as
+/// [`Base64UrlError::BadCharacter`]; if all characters are in the alphabet,
+/// reports [`Base64UrlError::BadLength`] when `len % 4 == 1`, or
+/// [`Base64UrlError::NonCanonical`] when the final partial group carries
+/// non-zero leftover bits.
+///
+/// A caller implementing the FVAL1 reader checks for `+`, `/`, and `=` before
+/// length so that inputs like `AAAA=` report padding or standard-base64 errors
+/// per `docs/manual/flan/errors.md`.
 pub fn decode_base64url(text: &str) -> Result<Vec<u8>, Base64UrlError> {
-    // Check length in UTF-8/ASCII terms after verifying length % 4 == 1 only
-    // if ASCII, or check code points? In base64url, every valid char is ASCII,
-    // and checking `chars().count() % 4 == 1` matches JS's `length % 4 === 1`
-    // for ASCII and reports `BadCharacter` cleanly for non-ASCII.
-    let mut values = Vec::with_capacity(text.len());
-    let char_count = text.chars().count();
-    if char_count % 4 == 1 {
-        return Err(Base64UrlError::BadLength);
+    let bytes = text.as_bytes();
+    let (chunks, remainder) = bytes.as_chunks::<4>();
+    if remainder.len() == 1 {
+        return Err(diagnose_base64url_error(text));
     }
 
-    for ch in text.chars() {
-        let code = ch as u32;
-        if code >= 128 {
-            return Err(Base64UrlError::BadCharacter(ch));
+    let mut out = Vec::with_capacity((bytes.len() * 3) / 4);
+    for &[b0, b1, b2, b3] in chunks {
+        let v0 = BASE64URL_DECODE[b0 as usize];
+        let v1 = BASE64URL_DECODE[b1 as usize];
+        let v2 = BASE64URL_DECODE[b2 as usize];
+        let v3 = BASE64URL_DECODE[b3 as usize];
+        if ((v0 | v1 | v2 | v3) & 0x80) != 0 {
+            return Err(diagnose_base64url_error(text));
         }
-        let v = BASE64URL_DECODE[code as usize];
-        if v == INVALID {
-            return Err(Base64UrlError::BadCharacter(ch));
-        }
-        values.push(v);
-    }
-
-    let mut out = Vec::with_capacity((values.len() * 3) / 4);
-    let (chunks, remainder) = values.as_chunks::<4>();
-    for &[v0, v1, v2, v3] in chunks {
         let n =
             (u32::from(v0) << 18) | (u32::from(v1) << 12) | (u32::from(v2) << 6) | u32::from(v3);
         out.push((n >> 16) as u8);
@@ -193,23 +198,45 @@ pub fn decode_base64url(text: &str) -> Result<Vec<u8>, Base64UrlError> {
 
     match remainder {
         [] => {}
-        [v0, v1] => {
+        [b0, b1] => {
+            let v0 = BASE64URL_DECODE[*b0 as usize];
+            let v1 = BASE64URL_DECODE[*b1 as usize];
+            if ((v0 | v1) & 0x80) != 0 {
+                return Err(diagnose_base64url_error(text));
+            }
             if (v1 & 0x0f) != 0 {
                 return Err(Base64UrlError::NonCanonical);
             }
             out.push((v0 << 2) | (v1 >> 4));
         }
-        [v0, v1, v2] => {
+        [b0, b1, b2] => {
+            let v0 = BASE64URL_DECODE[*b0 as usize];
+            let v1 = BASE64URL_DECODE[*b1 as usize];
+            let v2 = BASE64URL_DECODE[*b2 as usize];
+            if ((v0 | v1 | v2) & 0x80) != 0 {
+                return Err(diagnose_base64url_error(text));
+            }
             if (v2 & 0x03) != 0 {
                 return Err(Base64UrlError::NonCanonical);
             }
             out.push((v0 << 2) | (v1 >> 4));
             out.push((v1 << 4) | (v2 >> 2));
         }
-        _ => unreachable!("char_count % 4 != 1 was already checked"),
+        _ => unreachable!("remainder.len() == 1 was already checked"),
     }
 
     Ok(out)
+}
+
+#[cold]
+fn diagnose_base64url_error(text: &str) -> Base64UrlError {
+    for ch in text.chars() {
+        let code = ch as u32;
+        if code >= 128 || BASE64URL_DECODE[code as usize] == INVALID {
+            return Base64UrlError::BadCharacter(ch);
+        }
+    }
+    Base64UrlError::BadLength
 }
 
 #[cfg(test)]
@@ -227,6 +254,7 @@ mod tests {
         assert_eq!(decode_hex("abc"), Err(HexError::OddLength));
         assert_eq!(decode_hex("0g"), Err(HexError::BadCharacter('g')));
         assert_eq!(decode_hex("0 "), Err(HexError::BadCharacter(' ')));
+        assert_eq!(decode_hex("0g1"), Err(HexError::BadCharacter('g')));
     }
 
     #[test]
@@ -251,7 +279,12 @@ mod tests {
     fn base64url_rejects_bad_length_chars_and_non_canonical() {
         assert_eq!(decode_base64url("A"), Err(Base64UrlError::BadLength));
         assert_eq!(decode_base64url("AAAAA"), Err(Base64UrlError::BadLength));
-        // Standard base64 characters and padding are rejected.
+        // Standard base64 characters, padding, and non-ASCII characters report
+        // `BadCharacter` even when the byte length is 1 mod 4.
+        assert_eq!(
+            decode_base64url("AAAA="),
+            Err(Base64UrlError::BadCharacter('='))
+        );
         assert_eq!(
             decode_base64url("Zg=="),
             Err(Base64UrlError::BadCharacter('='))
@@ -265,8 +298,8 @@ mod tests {
             Err(Base64UrlError::BadCharacter('/'))
         );
         assert_eq!(
-            decode_base64url("abé0"),
-            Err(Base64UrlError::BadCharacter('é'))
+            decode_base64url("AAA😀"),
+            Err(Base64UrlError::BadCharacter('😀'))
         );
         // Non-zero trailing bits in 2-char and 3-char final groups.
         assert_eq!(decode_base64url("AB"), Err(Base64UrlError::NonCanonical));
