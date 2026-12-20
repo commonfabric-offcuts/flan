@@ -26,7 +26,8 @@ Options:
 * `--debug-ast`, `--debug-ast=docs`: write the program's AST instead of
   running it, with `=docs` keeping its doc comments' text (see
   [below](#writing-the-ast)).
-* <code>--tty=<i>record</i></code>: the tty options, as `fvi` takes them (see
+* <code>--tty=<i>record</i></code>: the tty options, a record,
+  <code>@<i>path</i></code> for a file holding one, or `none` (see
   [below](#terminal-output)).
 
 The options come before the program; everything after it is an argument of
@@ -509,19 +510,13 @@ $ flan --debug-ast --eval 'x'
 
 ## Terminal output
 
-<code>--tty=<i>record</i></code> takes the same values as `fvi`'s
-[`--tty` option](../terminal-output.md#the---tty-option): a record,
-<code>@<i>path</i></code> for a file holding one, or `none`, with the same
-meanings and errors. It applies to output the program does not specifically
-direct: what `flan` writes itself (the AST that `--debug-ast` writes), and what
-the program prints to `stdout` and `stderr` without saying how. A value printed
-with no `palette` or no `width` of its own takes them from `flan`'s settings for
-that stream, worked out as `fvi` works out its results' (see
-[the style keyword arguments](../runtime/data-formats.md#the-style-keyword-arguments)): detection,
-under `--tty`'s `@auto`, goes by each stream separately, so one can be a
-terminal and the other not, while a `--tty` which sets a value sets it for
-both. What the program gives itself is used as given, and `printStr` is
-styled only as the program says.
+What `flan` prints is colored and laid out to suit where it goes, by the `--tty`
+option. That option takes the same values as `fvi`'s, with the same meanings and
+errors, and the page on [terminal output](../terminal-output.md) specifies it
+for both. In `flan`, it applies to what the program prints to `stdout` and
+`stderr` without saying how, to the value which `--eval` prints, to each value
+which an [interactive session](#interactive-session) prints, and to the AST
+which [`--debug-ast`](#writing-the-ast) writes. `flan`'s own messages are plain.
 
 ## References
 

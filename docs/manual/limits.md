@@ -507,16 +507,17 @@ carry its state from one time round to the next.
   token within a few dozen code units of the bound on strings, and ends with
   `RangeError: Invalid string length`.
 
-### `fvi` options and the terminal
+### Terminal output
 
 * **The output width.** 50 through 10000 columns, or unlimited: see [the
   output width](./terminal-output.md#the-output-width).
 * **Colors.** A palette's <code>xterm<i>N</i></code> index is `0` through `255`,
   and an RGB color has exactly three or six hex digits: see
-  [colors](./runtime/tty.md#colors-per-depth).
-* **The terminal query.** With a `colorMode` of `@auto`, `fvi` waits up to
-  one second for a terminal that answers neither query: see [the color
-  mode](./terminal-output.md#the-color-mode).
+  [colors](./formats/styled-output.md#colors).
+* **The terminal query.** A terminal that answers neither query is waited for up
+  to one second, by `queryBackground()`, and by `fvi` and `flan` where the color
+  mode is detected: see [asking the
+  terminal](./runtime/terminal.md#asking-the-terminal).
 
 ## References
 
@@ -536,7 +537,7 @@ carry its state from one time round to the next.
 * This manual's pages that define the limits collected here: the [data
   model](./data-model/README.md) and its type pages,
   [FVAL1](./formats/fval1/README.md), [FVJ1](./formats/fvj1.md), [JSON and
-  JSONC](./formats/json.md), the [`fvi` CLI tool](./fvi/README.md), and its
+  JSONC](./formats/json.md), the [`fvi` CLI tool](./fvi/README.md), and
   [terminal output](./terminal-output.md).
 * SpiderMonkey and JavaScriptCore: the bound on a `bigint`, which with V8's
   sets the integer limit. SpiderMonkey's `BigInt::MaxBitLength`, in
