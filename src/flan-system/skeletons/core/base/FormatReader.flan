@@ -7,10 +7,9 @@ section on
 [`FormatReader`](../../../../../docs/manual/runtime/data-formats.md#formatreader)
 specifies it.
 
-A program makes one with a [data
-format](../../../../../docs/manual/runtime/data-formats.md#reader)'s
-`.reader()`, of a [`RewindableInputStream`](./RewindableInputStream.flan), and
-calls its one method until that produces `void`.
+A program makes one with a [data format](../dataFormats.flan)'s `.reader()`, of a
+[`RewindableInputStream`](./RewindableInputStream.flan), and calls its one method
+until that produces `void`.
 
 Each read takes only the bytes of what it gives, and starts from wherever the
 stream is then. So a program may read the stream in other ways between two reads,

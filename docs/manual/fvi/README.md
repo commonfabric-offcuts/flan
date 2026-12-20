@@ -561,7 +561,7 @@ The program reads stdin through `stdin`, an
 [input stream](../runtime/streams.md#input-streams), as a program run by
 [`flan`](../flan-cmd/README.md) does. Where `fvi` reads its input from stdin
 too, the two share it: `fvi` reads it through the same `stdin`, with
-[`core:dataFormats`](../runtime/data-formats.md)' `read`, as a program
+the methods of [`core:dataFormats`](../runtime/data-formats.md), as a program
 would, and each read, the program's or `fvi`'s, takes bytes the other has
 not, so a program which reads `stdin` while `fvi` reads values from it
 takes some of the input from under `fvi`. Which bytes each gets is not

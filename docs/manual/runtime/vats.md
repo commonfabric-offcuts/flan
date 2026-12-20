@@ -359,6 +359,7 @@ first step there.
 
 ## See also
 
-* [`dataFormats.flanCode`](./data-formats.md#reading-flan-code): parsing a
-  program, its `form:`, and a `prelude:` of imports.
+* [`.parse()`](../../reference/core/dataFormats.md#parse-of-flancode) of
+  `dataFormats.flanCode`: parsing a program, its `form:`, and a `prelude:` of
+  imports.
 * [Vats](./README.md#vats), and what a program is granted.

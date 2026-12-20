@@ -10,15 +10,15 @@ writes bytes and text, and a data format reads a value from a stream, or
 writes one to it, taking the stream as an argument. The formats are in
 `core:dataFormats`, each by its name:
 
-| Name       | Format                                                    | `read`, `parse` | `write` |
-|:-----------|:----------------------------------------------------------|:---------------:|:-------:|
-| `debug`    | The [`debug` form](../formats/debug.md)                   |                 | yes     |
-| `flanCode` | [Flan](../flan/README.md) code, read as its AST           | yes             |         |
-| `fval1`    | [FVAL1](../formats/fval1/README.md)                       | yes             | yes     |
-| `fvj1`     | [FVJ1](../formats/fvj1.md)                                | yes             | yes     |
-| `json`     | [JSON](../formats/json.md)                                | yes             | yes     |
-| `jsonc`    | JSON with comments                                        | yes             | yes     |
-| `string`   | Text, as [`string`](../data-model/string.md) values       | yes             |         |
+| Name       | Format                                                    | Read | Written |
+|:-----------|:----------------------------------------------------------|:----:|:-------:|
+| `debug`    | The [`debug` form](../formats/debug.md)                   |      | yes     |
+| `flanCode` | [Flan](../flan/README.md) code, read as its AST           | yes  |         |
+| `fval1`    | [FVAL1](../formats/fval1/README.md)                       | yes  | yes     |
+| `fvj1`     | [FVJ1](../formats/fvj1.md)                                | yes  | yes     |
+| `json`     | [JSON](../formats/json.md)                                | yes  | yes     |
+| `jsonc`    | JSON with comments                                        | yes  | yes     |
+| `string`   | Text, as [`string`](../data-model/string.md) values       | yes  |         |
 
 These are the formats of `fvi`'s
 [`--read-format`](../fvi/README.md#the-read-format-and-its-variants) and
@@ -59,91 +59,25 @@ format here, and stands wherever a data format is wanted.
 
 ## Methods
 
-Besides [a pickle's](../data-model/pickle.md#methods), a data format has these.
+Besides [a pickle's](../data-model/pickle.md#methods), a data format has some of
+the methods below. The [reference
+page](../../reference/core/dataFormats.md) of `core:dataFormats` lists the ones
+which each format has, and specifies them:
+
+* `.parse()` parses a value from a `string` or a `blob`: see [parsing
+  text](#parsing-text).
+* `.readToEnd()` reads the whole rest of a stream as one value: see [reading to
+  the end](#reading-to-the-end).
+* `.reader()` makes a [`FormatReader`](#formatreader), which reads a series of
+  values from a stream, one at a time.
+* `.write()` prints a value to a stream, with [keyword
+  arguments](#the-print-keyword-arguments) for the text, and
+  [others](#the-style-keyword-arguments) for its style.
 
 A read starts where the stream's last read stopped, whichever method made
 it, and takes only the bytes of what it consumed, so that a program can mix
 reads of bytes and of values, or interleave two readers of different formats on
 one stream (see [mixing reads](./streams.md#mixing-reads)).
-
-### `.readToEnd()`
-
-```
-.readToEnd(stream :: InputStream) :: Any
-```
-
-Reads the whole rest of an [`InputStream`](./streams.md#input-streams) (or a
-forwarder to one) as exactly one value of the format, leaving the stream at its
-end on success. All six readable formats (`fval1`, `fvj1`, `json`, `jsonc`,
-`string`, and `flanCode`) have it, with no keyword arguments. See [reading to
-the end](#reading-to-the-end).
-
-### `.reader()`
-
-```
-.reader(
-  stream :: RewindableInputStream,
-  split: split :: ?Symbol
-) :: FormatReader
-```
-
-Makes a [`FormatReader`](#formatreader) whose `.read()` reads the next value of
-a series from a [`RewindableInputStream`](./streams.md#rewindable-input-streams)
-(or a forwarder to one), producing `void` at the end and on every call after.
-The five series formats (`fval1`, `fvj1`, `json`, `jsonc`, and `string`) have
-it; `flanCode` does not. Only `string.reader()` takes the optional keyword
-argument `split`, which chooses how text splits into strings
-(`@newlineSeparated` by default). Giving a plain `InputStream` to `.reader()`
-raises [`StreamNotRewindable`](../flan/errors.md#streamnotrewindable).
-
-### `.parse()`
-
-```
-.parse(text :: String | Blob, path: path :: ?String) :: Any
-```
-
-Parses a whole text as exactly one value of the format, as `.readToEnd()` reads
-the rest of a stream: see [parsing text](#parsing-text), which also has the
-further keyword arguments that `flanCode`'s `parse` takes.
-
-### `.write()`
-
-```
-.write(
-  stream :: OutputStream,
-  value :: Any,
-  layout: layout :: ?Symbol,
-  indent: indent :: ?Int,
-  prefixed: prefixed :: ?Boolean,
-  incrementalWrites: incrementalWrites :: ?Boolean,
-  palette: palette :: ?Record,
-  width: width :: ?Int | @none
-) :: void
-```
-
-Prints a value to an output stream, in the format, and then a newline, producing
-`void`. It takes the keyword arguments [below](#the-print-keyword-arguments),
-all optional, which may also ask for the value to be
-[styled](#the-style-keyword-arguments). A value which the format cannot write is
-the format's runtime error. The text of a value is made whole before any of it
-is written, so that none of such a value is printed, unless the keyword argument
-`incrementalWrites` says to write it as it is made. The `debug` form, indented,
-writes every value.
-
-### Examples
-
-```console
-$ printf '[1, 2] "x"\nrest' | flan --eval 'import { RewindableInputStream } from core:base; import { fval1 } from core:dataFormats; const s = new RewindableInputStream(stdin); const r = fval1.reader(s); => [r.read(), r.read(), s.readByte(), s.readAll()]'
-[
-  [
-    1,
-    2
-  ],
-  "x",
-  10,
-  #0x[72657374]
-]
-```
 
 ## `FormatReader`
 
@@ -329,22 +263,10 @@ stream's name does: a syntax error in the text is located in it, under that
 designation (`text` without it), as one in a stream's input is located under the
 stream's name; and the spans of a `flanCode` AST carry it as their `path`.
 
-`flanCode`'s `parse` takes three more, which say what the text is a
-program of, as a maker of [vats](./vats.md) needs:
-
-* `form :: ?@program | @topLevel | @expression`: `@program` (without it),
-  a program as a `flan` program file is, its body a `Block`; `@topLevel`, a
-  top-level program as `fvi` runs one, which a vat runs
-  [writing its own results](./vats.md#top-level-programs); or
-  `@expression`, a program whose body is one expression (text of
-  statements is an error).
-* `itemName :: ?Symbol`: for `@topLevel` only (with another form, it is an
-  error), the name the value a top-level program runs against is bound
-  under (as `fvi` binds `it`). Without it, the program runs against no
-  value.
-* `prelude :: ?String`: import statements, and nothing else, which the
-  program is parsed after, as if it began with them; the imports of them it
-  uses are the program's own.
+`flanCode`'s `parse` takes three more, `form`, `itemName`, and `prelude`, which
+say what the text is a program of, as a maker of [vats](./vats.md) needs. Its
+[entry](../../reference/core/dataFormats.md#parse-of-flancode) in the reference
+specifies them.
 
 ```console
 $ flan

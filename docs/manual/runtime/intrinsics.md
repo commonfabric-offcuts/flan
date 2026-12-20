@@ -35,7 +35,8 @@ with no import. The [import source](./imports.md) `core:intrinsics` holds the
 standard set itself, as `intrinsics`, the same in every vat, which the `core:`
 sources' own code is evaluated with. It is of no vat, so it has no `iota` to
 make, and no `exit`: a call of either is the error for a method or a getter
-which the object lacks.
+which the object lacks. Its [reference
+page](../../reference/core/intrinsics.md) has an example.
 
 ## The value
 

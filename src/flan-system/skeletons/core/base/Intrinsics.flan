@@ -146,9 +146,8 @@ export final class Intrinsics extends Object {
   breaker](../../../../../docs/manual/runtime/breaker.md#the-exit-breaker),
   whose `.break()` ends the run of the program. Each vat has its own.
 
-  The object which
-  [`core:intrinsics`](../../../../../docs/manual/runtime/imports.md#core)
-  exports is of no vat, and has no `.exit`.
+  The object which [`core:intrinsics`](../intrinsics.flan) exports is of no vat,
+  and has no `.exit`.
 
   ```console
   $ flan
@@ -843,9 +842,8 @@ export final class Intrinsics extends Object {
   Makes a new [`Iota`](./Iota.flan), which is equal to nothing but itself. It
   takes the next sequence number of the vat, and has no name.
 
-  The object which
-  [`core:intrinsics`](../../../../../docs/manual/runtime/imports.md#core)
-  exports is of no vat, and to call this on it is an error.
+  The object which [`core:intrinsics`](../intrinsics.flan) exports is of no vat,
+  and to call this on it is an error.
 
   ```console
   $ flan

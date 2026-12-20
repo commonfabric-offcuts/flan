@@ -21,7 +21,7 @@ A program gets one from its
   stream.
 
 The stream knows no format. A program prints a value to it with the `.write()`
-of a [data format](../../../../../docs/manual/runtime/data-formats.md#write).
+of a [data format](../dataFormats.flan).
 ---
 export final class OutputStream extends Object {
   ---
