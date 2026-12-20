@@ -87,3 +87,43 @@ exit 1
 $ flan --eval 'class O { static class S extends ((this == O) ? Object : Array) {}; static public s() => S }; => O.s().superclass.name'
 @Object
 --
+
+# `.objectReady` is a name like any other, which a value has only if its class
+# defines it. Where nothing does, a call of it is the error for a getter which
+# a value lacks, or, on an object which is not ready, the one which ends the
+# run.
+
+$ flan --eval '(1).objectReady'
+--
+stderr:
+program:1:1-15: Cannot get `.objectReady` of a value of class `Int`.
+--
+exit 1
+
+$ flan --eval 'class A {}; new A().objectReady'
+--
+stderr:
+program:1:13-31: Cannot get `.objectReady` of `A`: it has no such getter.
+--
+exit 1
+
+$ flan --eval 'class A {}; A.objectReady'
+--
+stderr:
+program:1:13-25: Cannot get `.objectReady` of `A`: it has no such getter.
+--
+exit 1
+
+$ flan --eval 'class A { constructor() { this.objectReady } }; new A()'
+--
+stderr:
+program:1:27-42: Cannot use an object of class `A` before its construction is complete.
+--
+exit 1
+
+# A class may define it, as a method or a getter, for its objects or for
+# itself.
+
+$ fvi --no-read --load-from=ownNames.flan --write-format=compact
+[false,true,[@method,1],@static]
+--

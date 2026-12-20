@@ -19,7 +19,7 @@ A forwarder answers just these calls itself:
 
 * `.iota`, which is its own, with the name of the object's.
 * `.class`, which is `Forwarder`, whatever the object's class.
-* The comparisons, `.hash()`, and `.objectReady`, which are about the forwarder.
+* The comparisons and `.hash()`, which are about the forwarder.
 
 A call of any other method, whatever its name, is a **cross-vat call**: it calls
 the object's method, in the object's vat. The arguments cross into that vat, and

@@ -1,0 +1,9 @@
+class Task {
+  const isDone
+  constructor(isDone :: Boolean) {}
+  public "get objectReady"() :: Boolean => isDone
+  public objectReady(x :: Int) :: Array => [@method, x]
+  static public "get objectReady"() :: Symbol => @static
+}
+[new Task(false).objectReady, new Task(true).objectReady,
+  new Task(true).objectReady(1), Task.objectReady]

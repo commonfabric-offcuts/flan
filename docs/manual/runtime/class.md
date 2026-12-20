@@ -318,10 +318,9 @@ A class a program defines is **ready** once its static initialization is
 complete; every built-in class always is. Until then, its static methods
 may not be called, but the methods every class has (`op new`, `op
 instanceof from`, `.accepts()`, `.assertAccepts()`, `.name`, and
-`.superclass`) and the methods every value has (`.objectReady` among them)
-work, so `new` of the class in its own static initialization makes an
-object. See [class
-readiness](../flan/initialization.md#class-readiness).
+`.superclass`) and the methods every value has, but for `op as`, work, so
+`new` of the class in its own static initialization makes an object. See
+[class readiness](../flan/initialization.md#class-readiness).
 
 ## Output forms
 
