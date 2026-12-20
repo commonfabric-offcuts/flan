@@ -25,16 +25,30 @@ bearing on equality or on [hashing](../data-model/hashing.md#the-flan-algorithm)
 
 ## Methods
 
-An `iota` is of the [class](./class.md) `Iota`, which is directly under
-`Any`, beside `Value` and `Object` (an `iota` is not an object), and has
-the [universal methods](../data-model/README.md#universal-methods) and
-these (but no `.iota`, which an object has: an `iota` is an identity,
-rather than having one):
+An `iota` is of the [class](./class.md) `Iota`, which is directly under `Any`,
+beside `Value` and `Object` (an `iota` is not an object), and has the [universal
+methods](../data-model/README.md#universal-methods) and these (but no `.iota`,
+which an object has: an `iota` is an identity, rather than having one).
 
-* `.sequence :: Int` -- The [sequence number](#sequence-numbers), an `int`
-  unique within the [vat](./README.md#vats).
-* `.name :: String | void` -- The name. For an `iota`
-  which has none, it [produces `void`](../flan/evaluation.md#producing-void).
+### `.sequence`
+
+```
+.sequence :: Int
+```
+
+The [sequence number](#sequence-numbers), an `int` unique within the
+[vat](./README.md#vats).
+
+### `.name`
+
+```
+.name :: String | void
+```
+
+The name. For an `iota` which has none, it [produces
+`void`](../flan/evaluation.md#producing-void).
+
+### Examples
 
 ```console
 $ flan

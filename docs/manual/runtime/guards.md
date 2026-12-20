@@ -132,17 +132,38 @@ already match the flattened, deduplicated result in order (so `union(u1)`,
 `u1`, whereas two separate calls to `guards.union(Int, String)` produce two
 distinct objects).
 
-Besides [an object's](./object.md#methods), a `Guard` has:
+Besides [an object's](./object.md#methods), a `Guard` has these.
 
-* `.name :: Symbol` -- The guard's display name (from `name:`, `span:`, a named
-  predicate function, or the neutral kind name).
-* `.accepts(item :: Any) :: Boolean` -- Whether this guard accepts `item`.
-* `.assertAccepts(item :: Any) :: void` -- Produces `void` if this guard
-  accepts `item`, and otherwise throws
-  [`NotAccepted`](../flan/errors.md#notaccepted): ``The value must be accepted
-  by `<guardName>`; got <value>.`` when named (or using a neutral kind name), or
-  ``The value must be accepted by the guard made at `<span>`; got <value>.``
-  when identified by `span:`.
+### `.name`
+
+```
+.name :: Symbol
+```
+
+The guard's display name (from `name:`, `span:`, a named predicate function, or
+the neutral kind name).
+
+### `.accepts()`
+
+```
+.accepts(item :: Any) :: Boolean
+```
+
+Whether this guard accepts `item`.
+
+### `.assertAccepts()`
+
+```
+.assertAccepts(item :: Any) :: void
+```
+
+Produces `void` if this guard accepts `item`, and otherwise throws
+[`NotAccepted`](../flan/errors.md#notaccepted): ``The value must be accepted by
+`<guardName>`; got <value>.`` when named (or using a neutral kind name), or
+``The value must be accepted by the guard made at `<span>`; got <value>.`` when
+identified by `span:`.
+
+### Examples
 
 ```console
 $ flan

@@ -561,7 +561,7 @@ export class ProblemDocs {
           + 'bind, found when the program is prepared, before any of it is '
           + 'evaluated. _name_ is the source\'s binding\'s name, as the '
           + 'import writes it before any renaming. _span_, present where '
-          + '[`vats.make()`](../runtime/vats.md#methods) raises it, is the '
+          + '[`vats.make()`](../runtime/vats.md#make) raises it, is the '
           + 'import\'s span in the program the vat is made of.'
       }],
 
@@ -571,7 +571,7 @@ export class ProblemDocs {
           + 'binding of a name its source does not bind, found when the '
           + 'program is prepared, before any of it is evaluated. Located at '
           + 'the first such reference. _span_, present where '
-          + '[`vats.make()`](../runtime/vats.md#methods) raises it, is that '
+          + '[`vats.make()`](../runtime/vats.md#make) raises it, is that '
           + 'reference\'s span in the program the vat is made of.'
       }],
 
@@ -582,7 +582,7 @@ export class ProblemDocs {
           + 'sources](../runtime/imports.md)): one no context has, or one '
           + 'this one leaves out, such as `sys:` in a user program. '
           + '_span_, present where '
-          + '[`vats.make()`](../runtime/vats.md#methods) raises it, is the '
+          + '[`vats.make()`](../runtime/vats.md#make) raises it, is the '
           + 'import\'s span in the program the vat is made of.'
       }],
 
@@ -667,7 +667,7 @@ export class ProblemDocs {
           + 'instance or static variable). Found when the program is '
           + 'prepared, before any of it is evaluated. Located at the guard '
           + 'name. _span_, present where '
-          + '[`vats.make()`](../runtime/vats.md#methods) raises it, is that '
+          + '[`vats.make()`](../runtime/vats.md#make) raises it, is that '
           + 'reference\'s span in the program the vat is made of.'
       }],
 
@@ -1009,7 +1009,8 @@ export class ProblemDocs {
       ['StreamClosed', {
         doc:
           'A read of an input stream, or a print or write to an output '
-          + 'stream, which is [closed](../runtime/streams.md#methods): by the '
+          + 'stream, which is '
+          + '[closed](../runtime/streams.md#close-of-outputstream): by the '
           + 'program, or by the evaluating context, as a tool closes stdin '
           + 'once it has read it itself (see [input '
           + 'streams](../runtime/streams.md#input-streams)). Located at the '
@@ -1223,7 +1224,7 @@ export class ProblemDocs {
           + '`intrinsics.exit` ``. (A name the vat grants, such as `stdout`, '
           + 'is never unbound in a program which takes its grant through its '
           + 'free names: see [vats](../runtime/vats.md).) _span_, present where '
-          + '[`vats.make()`](../runtime/vats.md#methods) raises it, is the '
+          + '[`vats.make()`](../runtime/vats.md#make) raises it, is the '
           + 'variable\'s span in the program the vat is made of.'
       }],
 
