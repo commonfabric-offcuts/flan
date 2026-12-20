@@ -851,6 +851,38 @@ in-process bench case for a moment, `scripts/dev-bench --time=1`, as
 can no longer run (an input past a limit of the implementation, say) fails
 the run, where otherwise only a full bench run by hand would find it.
 
+### Deploying the site
+
+The workflow `.github/workflows/site.yml` builds the manual and the reference
+as a site, with `scripts/dev-build-site` (see "Building the manual as a site"
+below), and deploys it to GitHub Pages. It runs on each push to `main`, which is
+to say after each merge, and does not wait for the checks of that push. To run
+it by hand, on the head of `main`, the one branch which it deploys:
+
+```
+gh workflow run site.yml
+```
+
+It does nothing in a fork. It has two jobs, so that the one which runs the
+repository's code has no write permission:
+
+* Build: builds the site, and keeps it for a day as an artifact of the run.
+* Deploy: deploys that artifact, in the environment `github-pages`, and runs
+  none of the repository's code.
+
+One run goes at a time. A later one waits for the run in progress to finish, and
+takes the place of any other which is waiting, so the newest goes next.
+
+It needs two of the repository's settings: the source of Pages is GitHub
+Actions, and the environment `github-pages` allows deployment from `main` alone,
+so that no workflow on another branch can deploy. Where Pages is off, the Build
+job succeeds and the Deploy job fails, with a message which says to turn it on.
+
+When only the Deploy job has failed, re-run the failed job, within the day for
+which the artifact is kept, or start a new run by hand. Re-running all of a
+run's jobs makes a second artifact of the same name, which the deployment
+refuses.
+
 ## Linting
 
 ```

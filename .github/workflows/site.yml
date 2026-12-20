@@ -1,0 +1,101 @@
+# Deploys the manual and the reference, as `scripts/dev-build-site` builds
+# them, to GitHub Pages (see "Deploying the site" in
+# `docs/development/building.md`):
+#
+# * On each push to `main`, which is to say after each merge.
+# * Started by hand (`workflow_dispatch`), on the head of `main`. Started on
+#   any other branch, it does nothing.
+#
+# The job that builds runs the repository's code, and can write nothing. The
+# job that deploys has the permissions for that and no others, and runs none
+# of the repository's code: it has no checkout, and takes only the files that
+# the first job made.
+#
+# It needs the repository's Pages to have GitHub Actions as the source.
+# Without that, the site is built, and the deployment fails with a message
+# saying so.
+
+name: Site
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+# One deployment at a time. A run waits for the one in progress, and does not
+# cancel it, since that could stop a deployment partway. At most one run waits:
+# a newer one takes the place of the one waiting, which is cancelled, so the
+# newest goes next. The group is of the whole run, and not only of the job that
+# deploys, so that an older commit whose build takes longer cannot be deployed
+# over a newer one. The ref is in its name so that a run started on another
+# branch, which does nothing, does not take the place of one of `main`.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+# The runner of the jobs here. (This is how a workflow names a value that a
+# YAML alias can refer to; nothing reads the variable.)
+env:
+  RUNNER: &runner ubuntu-latest
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build:
+    name: Build
+    # Not in a fork, and not from any other branch. Skipping this job skips
+    # the one that needs it.
+    if: >-
+      github.repository == 'commonfabric-offcuts/flan'
+      && github.ref == 'refs/heads/main'
+    runs-on: *runner
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # As for the `site` job of `checks.yml`.
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          scopes: js editors
+      - name: Build the site
+        run: scripts/dev-build-site
+      # As the artifact `github-pages`, which is the one that the deployment
+      # takes. It is kept for a day.
+      - name: Keep the site
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: out/site
+
+  # The one job with write permission, which runs none of the repository's
+  # code.
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: *runner
+    # More than the ten minutes after which the action gives up and cancels
+    # the deployment itself.
+    timeout-minutes: 15
+    permissions:
+      # To make the deployment.
+      pages: write
+      # For the token by which Pages verifies which workflow and branch the
+      # deployment is from.
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

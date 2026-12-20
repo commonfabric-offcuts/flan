@@ -26,7 +26,8 @@
 #   the syntax which leaves them behind fails.
 # * `site` (everyday, main, full): `scripts/dev-build-site`, which builds the
 #   manual and the reference as a static site, and fails on a problem in their
-#   Markdown or on a broken link. The site is not kept.
+#   Markdown or on a broken link. The site is not kept; `site.yml` is what
+#   deploys one.
 # * `conformance-sea` (everyday, main, full): `scripts/dev-build --js --sea`,
 #   then, in the everyday set, `scripts/dev-conformance --sea` with
 #   `--only=cli/` and with `--shell-only`; otherwise the whole suite as an
