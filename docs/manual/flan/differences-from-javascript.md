@@ -776,7 +776,7 @@ Defined in: [The constructor](./classes.md#the-constructor).
 JavaScript has no way to keep a class from being extended, or a method from
 being replaced. Flan's `final` does both: no class extends a `final` class,
 and no subclass defines a `final` method. Every built-in class but `Object`
-is final, or, for `Value`, `Any`, and `InputStream`, sealed.
+is final, or, for `Value`, `Any`, `DataFormat`, and `InputStream`, sealed.
 
 Why: a class closed to extension, or a method closed to replacement, does
 what its own text says, so code holding one of its objects can rely on it,

@@ -1,6 +1,6 @@
 import {
-  BaseFabricValue, FabricBlob, FabricPickle, FabricRecord, FabricString,
-  FabricSymbol
+  BaseFabricValue, FabricBlob, FabricClass, FabricObject, FabricRecord,
+  FabricString, FabricSymbol
 } from '@this/data-model';
 import { FlanArgError, FlanRuntimeError, FlanSyntaxError } from '@this/error';
 import {
@@ -10,6 +10,7 @@ import {
 import { PrintFormat } from '@this/std-print';
 import { Utf8Decoder } from '@this/util';
 
+/** @typedef {import('@this/data-model').FabricIota} FabricIota */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
 /**
  * @typedef {{ parseNext: (source: Iterator<string>, path?: ?string,
@@ -23,39 +24,34 @@ import { Utf8Decoder } from '@this/util';
  */
 
 /**
- * A data format, per the manual's runtime chapter: one of the formats a
- * program reads values from an input stream in, or writes them to an
- * output stream in, as `core:dataFormats` has them by name. A readable format
- * has `readToEnd` (and `reader` for formats that read a series), taking the
- * stream as its argument, and a writable format has `write`, likewise; a
- * format lacks the methods for a direction it does not go. The streams know
- * no format: a format reads through the streams' public methods (with a
- * same-vat shortcut) and writes through an output stream's interface.
+ * A data format, per the manual's runtime chapter: an `object` of a class
+ * under `DataFormat`, one of the formats a program reads values from an input
+ * stream in, or writes them to an output stream in. A readable format has
+ * `readToEnd` (and `reader` for formats that read a series), taking the stream
+ * as its argument, and a writable format has `write`, likewise; a format lacks
+ * the methods for a direction it does not go. The streams know no format: a
+ * format reads through the streams' public methods (with a same-vat shortcut)
+ * and writes through an output stream's interface.
  *
- * Like `core`, a format is a runtime value, not a type of its own: a
- * `pickle` tagged {@link FabricDataFormat.TAG}, whose payload is the
- * record `{ name: <its name> }`, with no `iota`. This class is the base of
- * the formats' classes, which `FabricDataFormats` makes one pickle of
- * each of, shared by every vat.
+ * This class is abstract, and has what every format does, its name, which is
+ * also its `iota`'s. There is a subclass for each set of methods. The formats
+ * of `core:dataFormats` are shared by every vat (see `FabricDataFormats`), and
+ * a `debugger`'s is of its own vat (see `FabricDebuggerFormat`).
  */
-export class FabricDataFormat extends FabricPickle {
-  /** @type {string} The format's name. */
-  #name;
-
+export class FabricDataFormat extends FabricObject {
   /**
    * Constructs an instance. Only subclasses may be instantiated.
    *
-   * @param {string} name The format's name, as a symbol's string.
+   * @param {FabricIota} iota The format's `iota`, which must have a name.
    */
-  constructor(name) {
+  constructor(iota) {
+    super(iota);
+
     if (new.target === FabricDataFormat) {
-      throw FlanArgError.mustBe('class', 'a subclass');
+      throw FlanArgError.abstractClass('FabricDataFormat');
+    } else if (iota.name === null) {
+      throw FlanArgError.mustBe('iota', 'an `iota` with a name');
     }
-
-    super(FabricDataFormat.TAG,
-      new FabricRecord([['name', new FabricSymbol(name)]]));
-
-    this.#name = name;
   }
 
   //
@@ -64,7 +60,7 @@ export class FabricDataFormat extends FabricPickle {
 
   /** @returns {string} The format's name. */
   get formatName() {
-    return this.#name;
+    return /** @type {string} */ (this.name);
   }
 
   /**
@@ -95,6 +91,15 @@ export class FabricDataFormat extends FabricPickle {
   }
 
   /**
+   * Applies the model method `get name`: the format's name.
+   *
+   * @returns {FabricSymbol} The name, as a `symbol`.
+   */
+  ['_model_get name']() {
+    return new FabricSymbol(this.formatName);
+  }
+
+  /**
    * Does the work of one of this format's methods, as a program calls it:
    * a syntax error the work raises is given this format's name (see
    * `FlanSyntaxError.withFormat()`), so that a program which catches it
@@ -109,7 +114,7 @@ export class FabricDataFormat extends FabricPickle {
       return work();
     } catch (e) {
       throw (e instanceof FlanSyntaxError)
-        ? FlanSyntaxError.withFormat(e, this.#name)
+        ? FlanSyntaxError.withFormat(e, this.formatName)
         : e;
     }
   }
@@ -118,11 +123,15 @@ export class FabricDataFormat extends FabricPickle {
   // Static members
   //
 
+  /** @override */
+  static CLASS_NAME = 'DataFormat';
+
   /**
-   * @type {FabricSymbol} The tag, `@core.DataFormat`: in the `core.`
-   * namespace, with no version, since it is not for interchange.
+   * @type {FabricClass} The class over those of these objects, `DataFormat`,
+   * sealed so only built-in classes may extend it.
    */
-  static TAG = new FabricSymbol('core.DataFormat');
+  static CLASS = FabricClass.define(
+    'DataFormat', FabricClass.OBJECT, { sealed: true });
 
   /** @type {FabricRecord} No options, as an options record. */
   static #NO_OPTIONS = new FabricRecord([]);
@@ -364,7 +373,6 @@ export class FabricDataFormat extends FabricPickle {
   }
 
   static {
-    // Deliberately not registered: this is a `pickle`, not a type.
     Object.freeze(this);
   }
 }

@@ -1,20 +1,109 @@
 #
-# `core:dataFormats`: the data formats by name, each a runtime value
-# (`#core.DataFormat { name: <name> }`), which reads from an input stream
-# with `read` and writes to an output stream with `write`, as the format
-# goes. A direction a format does not go is a method it does not have.
+# `core:dataFormats`: the data formats by name, each an object, which reads
+# from an input stream with `reader` and `readToEnd`, and writes to an output
+# stream with `write`, as the format goes. A direction a format does not go is a
+# method it does not have.
 #
 
 $ fvi --no-read --write-format=debug:compact 'import { dataFormats: d } from core:; d'
-{debug:#core.DataFormat{name:@debug},flanCode:#core.DataFormat{name:@flanCode},fval1:#core.DataFormat{name:@fval1},fvj1:#core.DataFormat{name:@fvj1},json:#core.DataFormat{name:@json},jsonc:#core.DataFormat{name:@jsonc},string:#core.DataFormat{name:@string}}
+{debug:#DebugFormat(debug),flanCode:#FlanCodeFormat(flanCode),fval1:#ValueFormat(fval1),fvj1:#ValueFormat(fvj1),json:#ValueFormat(json),jsonc:#ValueFormat(jsonc),string:#StringFormat(string)}
 --
 
-$ fvi --no-read --write-format=debug:compact 'import { fval1 } from core:dataFormats; [fval1.class.name, fval1.tag, fval1.payload]'
-[@Pickle,@core.DataFormat,{name:@fval1}]
+#
+# Each has a name, a symbol, which its `iota` has too.
+#
+
+$ fvi --no-read --write-format=compact 'import { dataFormats: d } from core:; d.map(fn (-, f) => f.name); d.map(fn (-, f) => f.iota.name == f.name.string); debugger.format.name'
+{debug:@debug,flanCode:@flanCode,fval1:@fval1,fvj1:@fvj1,json:@json,jsonc:@jsonc,string:@string}
+{debug:true,flanCode:true,fval1:true,fvj1:true,json:true,jsonc:true,string:true}
+@debuggerFormat
 --
 
-$ fvi --no-read --write-format=compact 'import { json } from core:dataFormats; json == #core.DataFormat { name: @json }'
+#
+# A format is equal only to itself, as any object is, and is the same one
+# however a program comes by it.
+#
+
+$ fvi --no-read --write-format=compact 'import { fval1, json } from core:dataFormats; import { dataFormats: d } from core:; [json == json, json == d[@json], json :==: d[@json], json == fval1, json :==: fval1, json :==: json.iota]'
+[true,true,true,false,false,false]
+--
+
+#
+# The classes: one under `DataFormat` for each set of methods, the class of
+# `debugger.format` among them.
+#
+
+$ fvi --no-read --write-format=compact 'import { dataFormats: d } from core:; d.map(fn (-, f) => f.class.name)'
+{debug:@DebugFormat,flanCode:@FlanCodeFormat,fval1:@ValueFormat,fvj1:@ValueFormat,json:@ValueFormat,jsonc:@ValueFormat,string:@StringFormat}
+--
+
+$ fvi --no-read --write-format=compact 'import { DataFormat, DebugFormat, DebuggerFormat, FlanCodeFormat, StringFormat, ValueFormat } from core:base; [DebugFormat, DebuggerFormat, FlanCodeFormat, StringFormat, ValueFormat].map(fn (-, c) => c.superclass == DataFormat); DataFormat.superclass == Object'
+[true,true,true,true,true]
 true
+--
+
+$ fvi --no-read --write-format=compact 'import { DataFormat, ValueFormat } from core:base; import { json, string } from core:dataFormats; [json, string, debugger.format, @json, stdout].map(fn (-, v) => [v instanceof DataFormat, v instanceof ValueFormat, v instanceof Object])'
+[[true,true,true],[true,false,true],[true,false,true],[false,false,false],[false,false,true]]
+--
+
+$ fvi --no-read 'new base.DataFormat()'
+--
+stderr:
+program:1:1-21: Cannot make an instance of class `DataFormat` with `new`.
+--
+exit 1
+
+$ fvi --no-read 'new base.ValueFormat()'
+--
+stderr:
+program:1:1-22: Cannot make an instance of class `ValueFormat` with `new`.
+--
+exit 1
+
+$ fvi --no-read 'import { DataFormat } from core:base; class F extends DataFormat {}; F'
+--
+stderr:
+program:1:55-64: Cannot extend class `DataFormat`: it is sealed.
+--
+exit 1
+
+$ fvi --no-read 'import { ValueFormat } from core:base; class F extends ValueFormat {}; F'
+--
+stderr:
+program:1:56-66: Cannot extend class `ValueFormat`: it is final.
+--
+exit 1
+
+#
+# The classes as guards.
+#
+
+$ flan --eval 'import { DataFormat } from core:base; import { json } from core:dataFormats; fn show(f :: DataFormat) :: void { f.write(stdout, [true], layout: @compact) }; show(json); show(debugger.format)'
+[true]
+[true]
+--
+
+$ flan --eval 'import { DataFormat } from core:base; fn nameOf(f :: DataFormat) => f.name; nameOf({ name: @json })'
+--
+stderr:
+program:1:77-99: The value must be accepted by `DataFormat`; got a value of class `Record`.
+--
+exit 1
+
+#
+# It is not data: `fid1` does not hash one, or a value which holds one, and
+# `flan` does.
+#
+
+$ fvi --no-read 'import { json } from core:dataFormats; [json].hash(@fid1)'
+--
+stderr:
+program:1:40-57: Cannot hash a value of class `ValueFormat` with `fid1`.
+--
+exit 1
+
+$ fvi --no-read --write-format=compact 'import { json, jsonc } from core:dataFormats; [json.hash(@flan) == json.hash(@flan), json.hash(@flan) == jsonc.hash(@flan)]'
+[true,false]
 --
 
 $ fvi --no-read 'import { yaml } from core:dataFormats; yaml'
@@ -32,35 +121,35 @@ exit 2
 $ flan --eval 'import { debug } from core:dataFormats; debug.readToEnd(stdin)' < /dev/null
 --
 stderr:
-program:1:41-62: Cannot call `.readToEnd()` on a value of class `Pickle`.
+program:1:41-62: Cannot call `.readToEnd()` on `debug`: it has no such method.
 --
 exit 1
 
 $ flan --eval 'import { fval1 } from core:dataFormats; fval1.read(stdin)' < /dev/null
 --
 stderr:
-program:1:41-57: Cannot call `.read()` on a value of class `Pickle`.
+program:1:41-57: Cannot call `.read()` on `fval1`: it has no such method.
 --
 exit 1
 
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.reader(stdin)' < /dev/null
 --
 stderr:
-program:1:44-65: Cannot call `.reader()` on a value of class `Pickle`.
+program:1:44-65: Cannot call `.reader()` on `flanCode`: it has no such method.
 --
 exit 1
 
 $ flan --eval 'import { string } from core:dataFormats; string.write(stdout, "x")'
 --
 stderr:
-program:1:42-66: Cannot call `.write()` on a value of class `Pickle`.
+program:1:42-66: Cannot call `.write()` on `string`: it has no such method.
 --
 exit 1
 
 $ flan --eval 'import { flanCode } from core:dataFormats; flanCode.write(stdout, 1)'
 --
 stderr:
-program:1:44-68: Cannot call `.write()` on a value of class `Pickle`.
+program:1:44-68: Cannot call `.write()` on `flanCode`: it has no such method.
 --
 exit 1
 

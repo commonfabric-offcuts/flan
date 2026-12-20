@@ -50,7 +50,7 @@ import { WithoutItem } from '#p/WithoutItem';
  * errors in FVAL1, are admitted: a pickle or hash tag may be any string
  * literal (`"Odd Tag"`), or an unquoted `.`-joined run of identifiers with an
  * optional version of at least 1, including those the tag syntax leaves out
- * (`core.DataFormat`, `a.b`), except that an unquoted pickle tag that is a
+ * (`com.example.Draft`, `a.b`), except that an unquoted pickle tag that is a
  * single identifier with no version (`#widget`) is a syntax error
  * (`@this/util`'s `TagSyntax.isUnquotedPickleTag()`). And an expression
  * is admitted at each value position of a compound literal: written as it

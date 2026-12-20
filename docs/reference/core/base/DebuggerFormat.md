@@ -9,7 +9,7 @@ import { DebuggerFormat } from core:base
 
 A class of [`core:base`](../base.md).
 
-* **Superclass:** [`Object`](./Object.md)
+* **Superclass:** [`DataFormat`](./DataFormat.md)
 * **Subclasses:** None. It is `final`.
 * **Constructor:** None. A use of `new DebuggerFormat()` is an error.
 
@@ -22,14 +22,17 @@ it.
 
 It works wherever a [data format](../dataFormats.md) does which is only written
 with. Like the format [`debug`](../dataFormats.md#debug), it has no method to
-read or parse. Unlike the data formats of `core:dataFormats`, it is an object,
-and not data, since what it shows is a capability.
+read or parse. Unlike the data formats of `core:dataFormats`, it is of one vat,
+and no program can import it, since what it shows is a capability.
 
 ## Summary
 
 * [`.write(stream, value, :layout?, :indent?, :prefixed?, :incrementalWrites?,
   :palette?, :width?)`](#write): Writes a value to a stream in the `debug` form,
   showing the state of objects, and then a newline.
+
+**Inherited from [`DataFormat`](./DataFormat.md):**
+[`.name`](./DataFormat.md#name)
 
 **Inherited from [`Object`](./Object.md):** [`.iota`](./Object.md#iota)
 

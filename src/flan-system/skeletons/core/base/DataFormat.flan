@@ -1,0 +1,40 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+---
+The class which every data format's class is under: a way of reading values from
+text, or of writing them as text. The manual's page on [data
+formats](../../../../../docs/manual/runtime/data-formats.md) specifies it.
+
+No object is of this class itself. A program imports the formats from
+[`core:dataFormats`](../dataFormats.flan), and has one more, its
+[`debugger.format`](./Debugger.flan#format), where it is granted a `debugger`.
+Each is of a class which has the methods for what that format does:
+
+* [`ValueFormat`](./ValueFormat.flan), for `fval1`, `fvj1`, `json`, and `jsonc`.
+* [`FlanCodeFormat`](./FlanCodeFormat.flan), for `flanCode`.
+* [`StringFormat`](./StringFormat.flan), for `string`.
+* [`DebugFormat`](./DebugFormat.flan), for `debug`.
+* [`DebuggerFormat`](./DebuggerFormat.flan), for `debugger.format`.
+
+So this is the guard of what may be any data format, and `x instanceof
+DataFormat` tells whether a value is one.
+---
+export class DataFormat extends Object {
+  ---
+  The format's name. A format of `core:dataFormats` has the name which it is
+  imported by.
+
+  ```console
+  $ flan
+  > import { json } from core:dataFormats
+  > json.name
+  @json
+  > debugger.format.name
+  @debuggerFormat
+  ```
+  ---
+  public "get name"() :: Symbol {
+    throw #core.DocSkeleton@1 {}
+  }
+}

@@ -17,7 +17,7 @@ import { Fval1Writer } from '#x/Fval1Writer';
  * plain path builds no spans at all.
  *
  * FVAL1 is strict: a value with a tag outside its syntax (a pickle tagged
- * `widget`, `core.DataFormat`, or `"Odd Tag"`, none a type tag; a hash tagged
+ * `widget`, `com.example.Draft`, or `"Odd Tag"`, none a type tag; a hash tagged
  * `"x-y"`, not a tag) is a runtime error, not quoted. A value nested deeper
  * than FVAL1 is read (`FormatLimits.MAX_DEPTH` levels, counted as the reader
  * counts them) is a runtime error too, so that what is written reads back.

@@ -27,7 +27,7 @@ describe('isTag()', () => {
     ${'x__y@1'}               | ${true}
     ${'A.b_c.D_@2'}           | ${true}
     ${''}                     | ${false}
-    ${'core.DataFormat'}         | ${false}
+    ${'com.example.Draft'}       | ${false}
     ${'a.b'}                  | ${false}
     ${'_.x'}                  | ${false}
     ${'Donut@0'}              | ${false}
@@ -62,7 +62,7 @@ describe('isTypeTag()', () => {
     ${'Sys.Boop@1'}           | ${true}
     ${'sys.beep.Boop@1'}      | ${true}
     ${'a.widget@99'}          | ${true}
-    ${'core.DataFormat@1'}       | ${true}
+    ${'com.example.Draft@1'}     | ${true}
     ${'sys_x.Boop@1'}         | ${true}
     ${'a_b@1'}                | ${true}
     ${'_@1'}                  | ${true}
@@ -74,7 +74,7 @@ describe('isTypeTag()', () => {
     ${'fid1'}                 | ${false}
     ${'sha256'}               | ${false}
     ${'sys.Boop'}             | ${false}
-    ${'core.DataFormat'}         | ${false}
+    ${'com.example.Draft'}       | ${false}
     ${'sys$x.Boop@1'}         | ${false}
     ${'By-tes@1'}             | ${false}
     ${'1Bytes@1'}             | ${false}
@@ -100,7 +100,7 @@ describe('isUnquoted() and unquotedFlaw()', () => {
     ${'fid1'}                 | ${null}
     ${'Tag@1'}                | ${null}
     ${'a.b.c@2'}              | ${null}
-    ${'core.DataFormat'}         | ${null}
+    ${'com.example.Draft'}       | ${null}
     ${'a.b'}                  | ${null}
     ${'sym.x@2'}              | ${null}
     ${'a_b'}                  | ${null}
@@ -137,9 +137,9 @@ describe('isUnquotedPickleTag()', () => {
     text                      | expected
     ${'Tag@1'}                | ${true}
     ${'a.b.c@2'}              | ${true}
-    ${'core.DataFormat@1'}       | ${true}
+    ${'com.example.Draft@1'}     | ${true}
     ${'a.b'}                  | ${true}
-    ${'core.DataFormat'}         | ${true}
+    ${'com.example.Draft'}       | ${true}
     ${'_x@1'}                 | ${true}
     ${'_.x'}                  | ${true}
     ${'widget'}               | ${false}
@@ -174,7 +174,7 @@ describe('isUnquotedKey()', () => {
     ${'_x.y@1'}                  | ${true}
     ${''}                        | ${false}
     ${'a.b'}                     | ${false}
-    ${'core.DataFormat'}            | ${false}
+    ${'com.example.Draft'}          | ${false}
     ${'a@0'}                     | ${false}
     ${'a@01'}                    | ${false}
     ${'a@1.b'}                   | ${false}

@@ -85,8 +85,8 @@ describe('JsonStringifier.stringify()', () => {
   });
 
   test('throws a runtime error for a prefixed, unversioned tag, as the pickle it is, alone or inside a value', () => {
-    const globals = new FabricPickle(new FabricSymbol('core.DataFormat'),
-      new FabricRecord([['name', new FabricSymbol('json')]]));
+    const globals = new FabricPickle(new FabricSymbol('com.example.Draft'),
+      new FabricRecord([['name', new FabricSymbol('florp')]]));
 
     for (const value of [globals, new FabricArray([globals])]) {
       for (const form of JsonStringifier.FORMS) {

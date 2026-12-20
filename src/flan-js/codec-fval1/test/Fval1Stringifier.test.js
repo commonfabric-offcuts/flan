@@ -143,7 +143,7 @@ describe('stringify()', () => {
     ${'1_0'}                  | ${'"1_0"'}
     ${'a$b'}                  | ${'"a$b"'}
     ${'a.b'}                  | ${'"a.b"'}
-    ${'core.DataFormat'}         | ${'"core.DataFormat"'}
+    ${'com.example.Draft'}       | ${'"com.example.Draft"'}
     ${'a@0'}                  | ${'"a@0"'}
     ${'a@1.b'}                | ${'"a@1.b"'}
     ${'@sym'}                 | ${'"@sym"'}
@@ -492,7 +492,7 @@ describe('stringify()', () => {
     string            | expected
     ${'florp'}        | ${'@florp'}
     ${'Tag@1'}        | ${'@Tag@1'}
-    ${'core.DataFormat'} | ${'@core.DataFormat'}
+    ${'com.example.Draft'} | ${'@com.example.Draft'}
     ${'a.b.c@2'}      | ${'@a.b.c@2'}
     ${''}             | ${'@""'}
     ${'a..b'}         | ${'@"a..b"'}
@@ -532,7 +532,7 @@ describe('stringify()', () => {
 
   test.each`
     text                          | message
-    ${'#core.DataFormat {}'}         | ${'Cannot write the pickle tag `core.DataFormat` as FVAL1.'}
+    ${'#com.example.Draft {}'}       | ${'Cannot write the pickle tag `com.example.Draft` as FVAL1.'}
     ${'#"widget"(1)'}             | ${'Cannot write the pickle tag `widget` as FVAL1.'}
     ${'#"fid1"(1)'}               | ${'Cannot write the pickle tag `fid1` as FVAL1.'}
     ${'#"a.b"(1)'}                | ${'Cannot write the pickle tag `a.b` as FVAL1.'}
@@ -558,10 +558,10 @@ describe('stringify()', () => {
   });
 
   test('throws a runtime error for a prefixed, unversioned tag, alone or inside a value', () => {
-    const globals = new FabricPickle(new FabricSymbol('core.DataFormat'),
-      new FabricRecord([['name', new FabricSymbol('json')]]));
+    const globals = new FabricPickle(new FabricSymbol('com.example.Draft'),
+      new FabricRecord([['name', new FabricSymbol('florp')]]));
     const inside  = new FabricRecord([['g', new FabricArray([globals])]]);
-    const message = 'Cannot write the pickle tag `core.DataFormat` as FVAL1.';
+    const message = 'Cannot write the pickle tag `com.example.Draft` as FVAL1.';
 
     expect(() => Fval1Stringifier.stringify(globals)).toThrow(message);
     expect(() => Fval1Stringifier.stringify(inside, Fval1Stringifier.COMPACT))

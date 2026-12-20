@@ -62,9 +62,9 @@ program it is.
 
 * `program :: Pickle`: The program, as its AST, a
   [`ProgramAst`](../../../manual/flan/ast/ProgramAst.md). That is what the
-  [`.parse()`](../dataFormats.md#parse-of-flancode) and
-  [`.readToEnd()`](../dataFormats.md#readtoend-of-flancode) of
-  `dataFormats.flanCode` give. One made from data is checked as text is.
+  [`.parse()`](./FlanCodeFormat.md#parse) and
+  [`.readToEnd()`](./FlanCodeFormat.md#readtoend) of `dataFormats.flanCode`
+  give. One made from data is checked as text is.
 * `grantNames: grantNames :: ?[...(Symbol | String)]` (optional): The names
   which the grant will have. With them, a name which the program uses free, and
   which is not among them, is an unbound variable now, the first in the order

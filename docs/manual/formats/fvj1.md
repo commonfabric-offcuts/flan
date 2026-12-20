@@ -279,10 +279,9 @@ a pickle, is an error to write, since FVJ1's `EpochDay@1` is the form of
 FVJ1 can too, but for those cases: `#com.example.Widget@2(1.0)` is written as
 `fvj1:{"/com.example.Widget@2":1}`, and `#quote@1(1.0)` as
 `fvj1:{"/quote@1":1}`, a type tag rather than the escape. A tag outside the rule is an error: one with
-no version, such as `widget`, the special forms' names, and `core.DataFormat` (and
-so the [runtime library](../runtime)'s values), and one which only the quoted
-syntax can write. The same goes for a hash: FVJ1 writes one exactly when FVAL1
-can.
+no version, such as `widget`, the special forms' names, and `com.example.Draft`,
+and one which only the quoted syntax can write. The same goes for a hash: FVJ1
+writes one exactly when FVAL1 can.
 
 ## References
 

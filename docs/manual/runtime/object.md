@@ -2,18 +2,18 @@ Runtime library: `object`
 =========================
 
 An `object` is a thing which has an [`iota`](./iota.md): the `iota` is its
-identity, and the object is whatever else it is besides. Some objects are
-built in, which a program is granted or imports: in its vat's
-[grant](./imports.md#the-grant), the streams `stdout`, `stderr`, and
-`stdin`, the [file system](./file-system.md) where the context gives one,
-and the [terminal object](./terminal.md); from the [`core:` sources](./imports.md#core),
-the [intrinsics object](./intrinsics.md), the [classes](./class.md), and the
-functions of [`core:tty`](./tty.md), [`core:errors`](./errors.md), and
-[`core:guards`](./guards.md). Others a program makes as it runs: a
-[function](./function.md) for each evaluation of an `fn`, a
-[breaker](./breaker.md) for each `block` (and for each `while`, and each call
-of a function that uses `return`), and a [stream](./streams.md) for each file
-the file system opens.
+identity, and the object is whatever else it is besides. Some objects are built
+in, which a program is granted or imports: in its vat's
+[grant](./imports.md#the-grant), the streams `stdout`, `stderr`, and `stdin`,
+the [file system](./file-system.md) where the context gives one, and the
+[terminal object](./terminal.md); from the [`core:` sources](./imports.md#core),
+the [intrinsics object](./intrinsics.md), the [classes](./class.md), the [data
+formats](./data-formats.md), and the functions of [`core:tty`](./tty.md),
+[`core:errors`](./errors.md), and [`core:guards`](./guards.md). Others a program
+makes as it runs: a [function](./function.md) for each evaluation of an `fn`, a
+[breaker](./breaker.md) for each `block` (and for each `while`, and each call of
+a function that uses `return`), and a [stream](./streams.md) for each file the
+file system opens.
 
 ## The value
 
@@ -58,8 +58,10 @@ They are these, each by name in [`core:base`](./imports.md#core):
   [what crosses](./vats.md#what-crosses)).
 * `Debugger` -- [`debugger`](./debugger.md), the capability which shows
   objects' state.
-* `DebuggerFormat` -- [`debugger.format`](./debugger.md#debuggerformat), the data
-  format which writes showing objects' state.
+* `DataFormat` -- [Data formats](./data-formats.md), each of which is of a class
+  under it: `DebugFormat`, `DebuggerFormat`
+  ([`debugger.format`](./debugger.md#debuggerformat)), `FlanCodeFormat`,
+  `StringFormat`, or `ValueFormat`.
 * `FormatReader` -- A [format reader](./data-formats.md#formatreader) returned
   by `format.reader(...)`.
 * `Class` -- A [class](./class.md).

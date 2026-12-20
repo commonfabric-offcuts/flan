@@ -60,31 +60,6 @@ Contents:
   which say how two values are ordered; and `==`, `!=`, `<`, `<=`, `>`,
   `>=`, and `<=>`, which compare two values of one type.
 
-## Runtime values
-
-A runtime value is a [`pickle`](../data-model/pickle.md) whose tag is in
-the `core.` namespace, which is reserved by convention for the system rather
-than applications (see [the `core.`
-namespace](../data-model/pickle.md#the-core-namespace)), and whose payload is
-a record of what it describes. It is a pickle so that it
-needs no type of its own: its class is `Pickle`, and `.tag` and `.payload`
-work as for any pickle. Each page here also names shortcut getters for the
-payload's fields.
-
-Being a pickle, a runtime value is hashed and compared like any other: it has
-a hash, and a pickle written in a program with the same tag and payload is
-equal to it and indistinguishable from it afterward. It is not meant for
-interchange, and its tag has a prefix and no version, the recommended form of a
-tag outside interchange. Such a tag is outside the interchange syntax, since the
-[type tag syntax](../data-model/README.md#tags) of the interchange formats
-requires a version: so FVAL1 and [FVJ1](../formats/fvj1.md) both report an error
-on writing it, by the tag alone, and the [`debug` form](../formats/debug.md) is
-how it is written out (for debugging). FVAL1 does not read it either; a program
-can write it, since Flan reads such tags. The `core.` convention is only that:
-Flan accepts a `core.` tag like any other, a `core.` tag with a version is a
-type tag that FVAL1 and FVJ1 carry, and the bare name `core` has no special
-meaning.
-
 ## Vats
 
 A **vat** is where a program runs: one thread of control, and the
@@ -177,12 +152,12 @@ of them:
 * An [`iota`](./iota.md) is an identity and nothing more. It has a **sequence
   number**, an [`int`](../data-model/int.md), which `.sequence` yields, and
   it may have a name, which `.name` yields.
-* An [`object`](./object.md) has an `iota` of its own, which `.iota` yields,
-  and the object's sequence number is that `iota`'s. A
-  [function](./function.md) is an object, and so are a
-  [stream](./streams.md), the [intrinsics object](./intrinsics.md), and a
-  [class](./class.md); which of them an object is, is its class, which
-  `.class` yields.
+* An [`object`](./object.md) has an `iota` of its own, which `.iota` yields, and
+  the object's sequence number is that `iota`'s. A [function](./function.md) is
+  an object, and so are a [stream](./streams.md), a [data
+  format](./data-formats.md), the [intrinsics object](./intrinsics.md), and a
+  [class](./class.md); which of them an object is, is its class, which `.class`
+  yields.
 
 Sequence numbers are given out by the vat, in the order user code makes its
 `iota`s, with built-in objects' numbers before any a program makes (see

@@ -775,9 +775,9 @@ export class ProblemDocs {
           'A class statement\'s `extends` which gives a class no class may '
           + 'extend (see [subclasses](./classes.md#subclasses)): one declared '
           + '`final`, a built-in class but `Object`, or a metaclass, which '
-          + 'are final; or `Value`, `Any`, or `InputStream`, which are sealed '
-          + '(their subclasses are the built-in ones alone), for which '
-          + '_sealed_ is `true`.',
+          + 'are final; or `Value`, `Any`, `DataFormat`, or `InputStream`, '
+          + 'which are sealed (their subclasses are the built-in ones alone), '
+          + 'for which _sealed_ is `true`.',
         forms: [{}, { sealed: true }]
       }],
 

@@ -185,8 +185,8 @@ order, each depending only on those before it:
   codecs and `@this/flan-parse`: `BuiltIns`, the table of the built-in
   objects, which makes those a host makes and those a vat makes;
   `CoreSources`, the `core:` import sources' built-in members;
-  `FabricDataFormats`, the data formats (`core:dataFormats`), each a
-  `FabricDataFormat`; `FabricDebugger`, `debugger`, and
+  `FabricDataFormats`, the data formats (`core:dataFormats`), each an object
+  of a subclass of `FabricDataFormat`; `FabricDebugger`, `debugger`, and
   `FabricDebuggerFormat`, its `format`; and
   `FabricImplementation`, `core:implementation`.
 * `flan-exec/` (`@this/flan-exec`): Flan's evaluation, whose only way in

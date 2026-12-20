@@ -47,22 +47,67 @@ $ printf '[1, 2] {"a": 3}' | flan --eval 'import { RewindableInputStream } from 
 
 ## The value
 
-`core:dataFormats` is a [`record`](../data-model/record.md) of the formats
-by name. A format is a [runtime value](./README.md#runtime-values) tagged
-`core.DataFormat`, whose payload is the record <code>{ name: <i>its name</i>
-}</code>. Being data, neither has an `iota`, and each is the same in every vat.
+A data format is an [object](./object.md), whose `iota` is named as the format
+is. So it is [equal](../data-model/README.md#equality) only to itself, and the
+[`debug` form](../formats/debug.md) alone writes it, as `#ValueFormat(json)`.
 
-One data format is not data: [`debugger.format`](./debugger.md#debuggerformat),
-which writes the `debug` form showing objects' state, a capability a vat is
-granted with `debugger`. It is an object, with the method `write` of a
-format here, and stands wherever a data format is wanted.
+Its [class](./class.md) is under `DataFormat`, so <code><i>x</i> instanceof
+DataFormat</code> holds of every data format, and `:: DataFormat` is the guard
+for one. The classes under `DataFormat` differ in their methods:
+
+* `ValueFormat` -- The formats which values are both read and written in:
+  `fval1`, `fvj1`, `json`, and `jsonc`.
+* `FlanCodeFormat` -- `flanCode`.
+* `StringFormat` -- `string`.
+* `DebugFormat` -- `debug`.
+* `DebuggerFormat` -- [`debugger.format`](./debugger.md#debuggerformat), which
+  writes the `debug` form showing objects' state.
+
+All of them are in [`core:base`](./imports.md#core). None is constructable with
+`new`, and no class statement may extend one: `DataFormat` is sealed, and the
+others are final.
+
+`core:dataFormats` is a [`record`](../data-model/record.md) of the formats by
+name. Those are built-in objects which every vat shares, so the record is the
+same in every vat, and each of them [crosses between
+vats](./vats.md#what-crosses) as itself. `debugger.format` is not among them: it
+is a capability, which a vat is granted with its `debugger`, and has the method
+`write` of a format here, so that it stands wherever a format to write in is
+wanted.
+
+```console
+$ flan
+> import { DataFormat } from core:base
+> import { fval1, json } from core:dataFormats
+> json
+#ValueFormat(json)
+> json.name
+@json
+> json instanceof DataFormat
+true
+> json == fval1
+false
+> json == dataFormats.json
+true
+> fn show(format :: DataFormat, value) {
+|   format.write(stdout, value, layout: @compact)
+| }
+> show(json, [true])
+[true]
+> show(@json, [true])
+entry10:1:1-19: The value must be accepted by `DataFormat`; got a value of class `Symbol`.
+```
 
 ## Methods
 
-Besides [a pickle's](../../reference/core/base/Pickle.md), a data format has some
-of the methods below. The [reference
-page](../../reference/core/dataFormats.md) of `core:dataFormats` lists the ones
-which each format has, and specifies them:
+Besides [an object's](../../reference/core/base/Object.md), every data format
+has the getter `.name`, which gives its name, a `symbol`, as the [reference
+page](../../reference/core/base/DataFormat.md) of `DataFormat` specifies. Each
+has some of the methods below, which the pages of the classes under it specify:
+[`ValueFormat`](../../reference/core/base/ValueFormat.md),
+[`FlanCodeFormat`](../../reference/core/base/FlanCodeFormat.md),
+[`StringFormat`](../../reference/core/base/StringFormat.md), and
+[`DebugFormat`](../../reference/core/base/DebugFormat.md).
 
 * `.parse()` parses a value from a `string` or a `blob`: see [parsing
   text](#parsing-text).
@@ -265,7 +310,7 @@ stream's name; and the spans of a `flanCode` AST carry it as their `path`.
 
 `flanCode`'s `parse` takes three more, `form`, `itemName`, and `prelude`, which
 say what the text is a program of, as a maker of [vats](./vats.md) needs. Its
-[entry](../../reference/core/dataFormats.md#parse-of-flancode) in the reference
+[entry](../../reference/core/base/FlanCodeFormat.md#parse) in the reference
 specifies them.
 
 ```console

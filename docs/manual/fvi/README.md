@@ -695,9 +695,10 @@ message gives the form with the colon: `--write-format=fvj1,indented` is
 refused with a suggestion of `fvj1:indented`.
 
 A result FVAL1 cannot write, a value with a pickle tag outside the
-[type tag syntax](../data-model/README.md#tags) (such as a data format,
-tagged `core.DataFormat`) or a hash tag outside the
-[tag syntax](../data-model/README.md#tags), is a runtime error,
+[type tag syntax](../data-model/README.md#tags) (such as `com.example.Draft`,
+which has no version) or a hash tag outside the [tag
+syntax](../data-model/README.md#tags), or an [identity-bearing
+object](../runtime/README.md#identity-bearing-objects), is a runtime error,
 reported like an access error and stopping the run; `--write-format=debug`
 writes it.
 
@@ -799,9 +800,7 @@ $ fvi --no-read --write-format=debug:compact '#"Odd Tag"(#base64["x-y": AA])'
 #"Odd Tag"(#base64["x-y":AA])
 
 $ fvi --no-read --write-format=debug 'import { json } from core:dataFormats; json'
-#core.DataFormat {
-  name: @json
-}
+#ValueFormat(json)
 ```
 
 ### FVJ1

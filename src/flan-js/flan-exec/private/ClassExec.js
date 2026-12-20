@@ -821,7 +821,7 @@ export class ClassExec {
             || value.isMetaclass)) {
         // A built-in class (but `Object`) or a metaclass is final, as is a
         // class declared so; sealed built-in classes (`Any`, `Value`,
-        // `InputStream`) report `sealed: true`.
+        // `DataFormat`, `InputStream`) report `sealed: true`.
         throw FlanRuntimeError.notExtendable(
           value.classNameString, value.isSealed);
       }

@@ -1,4 +1,4 @@
-import { FabricString } from '@this/data-model';
+import { FabricClass, FabricString, IotaFactory } from '@this/data-model';
 import { FlanRuntimeError } from '@this/error';
 import { PrintFormat } from '@this/std-print';
 
@@ -9,16 +9,16 @@ import { FabricFormatReader } from '#x/FabricFormatReader';
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 
 /**
- * The format `string`, as a data format: text, read as `string` values, via
- * `.reader(stream, split: ?split)` a string at a time, or `.readToEnd(stream)`
- * for all the text left as one string.
+ * The format `string`, as a data format, of class `StringFormat`: text, read as
+ * `string` values, via `.reader(stream, split: ?split)` a string at a time, or
+ * `.readToEnd(stream)` for all the text left as one string.
  */
-export class StringDataFormat extends FabricDataFormat {
+export class FabricStringFormat extends FabricDataFormat {
   /**
    * Constructs an instance.
    */
   constructor() {
-    super(StringDataFormat.NAME);
+    super(IotaFactory.makeShared(FabricStringFormat.NAME));
   }
 
   //
@@ -57,14 +57,14 @@ export class StringDataFormat extends FabricDataFormat {
    * @returns {FabricFormatReader} The reader object.
    */
   _model_reader(stream, keywords = null) {
-    let split = StringDataFormat.#NEWLINE_SEPARATED;
+    let split = FabricStringFormat.#NEWLINE_SEPARATED;
 
     if (keywords !== null) {
       for (const [key, value] of keywords) {
         if (key === 'split') {
           split = PrintFormat.symbolOption(key, value, 'keyword');
 
-          if (!StringDataFormat.#SPLITS.includes(split)) {
+          if (!FabricStringFormat.#SPLITS.includes(split)) {
             throw FlanRuntimeError.unknownReadSplit(split);
           }
         } else {
@@ -100,6 +100,12 @@ export class StringDataFormat extends FabricDataFormat {
   // Static members
   //
 
+  /** @override */
+  static CLASS_NAME = 'StringFormat';
+
+  /** @type {FabricClass} The class of these objects, `StringFormat`. */
+  static CLASS = FabricClass.define('StringFormat', FabricDataFormat.CLASS);
+
   /** @type {string} This format's name. */
   static NAME = 'string';
 
@@ -108,7 +114,7 @@ export class StringDataFormat extends FabricDataFormat {
 
   /** @type {ReadonlyArray<string>} Valid `split:` symbol names. */
   static #SPLITS = Object.freeze([
-    StringDataFormat.#NEWLINE_SEPARATED, 'newlineTerminated',
+    FabricStringFormat.#NEWLINE_SEPARATED, 'newlineTerminated',
     'nullSeparated', 'nullTerminated'
   ]);
 

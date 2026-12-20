@@ -357,9 +357,9 @@ describe('RewindableInputStream and StreamMark in Flan', () => {
     expect(out.getElseNull(0)).toBe(FabricBoolean.TRUE);
     expect(out.getElseNull(1)).toBe(FabricBoolean.TRUE);
     expect(/** @type {FabricSymbol} */ (out.getElseNull(2)).string)
-      .toBe('core.problem.ClassLacksMethod@1');
+      .toBe('core.problem.ObjectLacksMethod@1');
     expect(/** @type {FabricSymbol} */ (out.getElseNull(3)).string)
-      .toBe('core.problem.ClassLacksMethod@1');
+      .toBe('core.problem.ObjectLacksMethod@1');
     expect(/** @type {FabricInt} */ (out.getElseNull(4)).value).toBe(1n);
     expect(out.getElseNull(6)).toStrictEqual(new FabricString(''));
     expect(out.getElseNull(7)).toBe(FabricBoolean.TRUE);

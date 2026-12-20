@@ -25,7 +25,7 @@ The top level groups the areas by what their cases are mostly about:
 * `json/` holds the areas for JSON and JSONC (`json/core/`, `json/jsonc/`).
 * `debug/` holds the areas for the `debug` output form: values that are an error
   to write as FVAL1, by their tags (`debug/tags/`, whose values come from
-  programs, since FVAL1 cannot express them), runtime values (`debug/runtime/`),
+  programs, since FVAL1 cannot express them), the data formats (`debug/runtime/`),
   identity-bearing objects (`debug/identity/`), and its agreement with FVAL1
   for everything else (`debug/core/`).
 * `flan/` holds the areas for Flan: the language itself, such as the

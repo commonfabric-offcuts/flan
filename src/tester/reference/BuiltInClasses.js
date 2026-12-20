@@ -1,5 +1,4 @@
 import { BuiltInClass } from './BuiltInClass.js';
-import { BuiltInValue } from './BuiltInValue.js';
 
 /** @typedef {import('./BuiltInClass.js').TypeInherited} TypeInherited */
 /** @typedef {import('./SkeletonUtil.js').TypeArgShape} TypeArgShape */
@@ -19,11 +18,7 @@ import { BuiltInValue } from './BuiltInValue.js';
  * itself, a `FabricClass`, has no record of them. One which a built-in class
  * over it defines too is inherited, as Flan has it, since it is the same method
  * done another way, but for a default, such as `op as`, which is there to be
- * defined anew.
- *
- * A value may be an instance of a JS class under that of its class's instances,
- * as each data format is, and so have more methods than its class does. This
- * reads those too (see `BuiltInValue`). Runtime-neutral.
+ * defined anew. Runtime-neutral.
  */
 export class BuiltInClasses {
   /** @type {ClassLibrary} The library. */
@@ -85,31 +80,6 @@ export class BuiltInClasses {
   }
 
   /**
-   * Reads the facts of a value which has methods beyond those of its class.
-   *
-   * @param {*} value The value, of a built-in class.
-   * @returns {?BuiltInValue} The facts, or `null` if it has no such methods.
-   */
-  valueElseNull(value) {
-    const cls = value['_model_get class']();
-
-    if (this.#jsClasses.get(cls) === value.constructor) {
-      return null;
-    }
-
-    const methods = this.#methodsFrom(value.constructor);
-
-    return (methods.size === 0)
-      ? null
-      : new BuiltInValue({
-        value,
-        className: cls.classNameString,
-        methods,
-        inherited: this.#inheritedFrom(cls, methods)
-      });
-  }
-
-  /**
    * Reads the facts of one class.
    *
    * @param {*} cls The class.
@@ -119,6 +89,19 @@ export class BuiltInClasses {
     const { FabricClass, UniversalPrelude } = this.#library;
     const name    = cls.classNameString;
     const methods = this.#methodsOf(cls);
+    const seen    = new Set(methods.keys());
+    /** @type {Array<TypeInherited>} */
+    const inherited = [];
+
+    for (let over = cls.superclass; over !== null; over = over.superclass) {
+      const methodNames =
+        [...this.#methodsOf(over).keys()].filter((key) => !seen.has(key));
+
+      if (methodNames.length !== 0) {
+        inherited.push({ className: over.classNameString, methodNames });
+        methodNames.forEach((key) => seen.add(key));
+      }
+    }
 
     return new BuiltInClass({
       name,
@@ -130,34 +113,8 @@ export class BuiltInClasses {
       isConstructable: BuiltInClasses.#isConstructable(cls),
       isInPrelude:     UniversalPrelude.has(name),
       methods,
-      inherited:       this.#inheritedFrom(cls.superclass, methods)
+      inherited
     });
-  }
-
-  /**
-   * Finds the methods which something has from a class and those over it.
-   *
-   * @param {?*} cls The class, or `null` for none.
-   * @param {ReadonlyMap<string, TypeArgShape>} methods The methods which it has
-   *   itself, by their names.
-   * @returns {Array<TypeInherited>} The others, the nearest class's first.
-   */
-  #inheritedFrom(cls, methods) {
-    const seen   = new Set(methods.keys());
-    /** @type {Array<TypeInherited>} */
-    const result = [];
-
-    for (let over = cls; over !== null; over = over.superclass) {
-      const methodNames =
-        [...this.#methodsOf(over).keys()].filter((key) => !seen.has(key));
-
-      if (methodNames.length !== 0) {
-        result.push({ className: over.classNameString, methodNames });
-        methodNames.forEach((key) => seen.add(key));
-      }
-    }
-
-    return result;
   }
 
   /**
@@ -167,23 +124,15 @@ export class BuiltInClasses {
    * @returns {Map<string, TypeArgShape>} The arguments of each, by its name.
    */
   #methodsOf(cls) {
-    const jsClass = this.#jsClasses.get(cls);
-
-    // An abstract class which no JS class stands for, `Value`, has none.
-    return (jsClass === undefined) ? new Map() : this.#methodsFrom(jsClass);
-  }
-
-  /**
-   * Finds the methods which a JS class defines, and those which the JS classes
-   * over it do, up to that of a built-in class.
-   *
-   * @param {Function} jsClass The JS class.
-   * @returns {Map<string, TypeArgShape>} The arguments of each, by its name.
-   */
-  #methodsFrom(jsClass) {
     const { BaseFabricValue } = this.#library;
-    const others = new Set(this.#jsClasses.values());
-    const result = new Map();
+    const jsClass = this.#jsClasses.get(cls);
+    const others  = new Set(this.#jsClasses.values());
+    const result  = new Map();
+
+    if (jsClass === undefined) {
+      // An abstract class which no JS class stands for, `Value`, has none.
+      return result;
+    }
 
     others.delete(jsClass);
 

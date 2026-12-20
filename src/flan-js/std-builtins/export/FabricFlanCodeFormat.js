@@ -1,4 +1,6 @@
-import { FabricString, FabricSymbol } from '@this/data-model';
+import {
+  FabricClass, FabricString, FabricSymbol, IotaFactory
+} from '@this/data-model';
 import { FlanArgError, FlanRuntimeError } from '@this/error';
 import { FlanParser } from '@this/flan-parse';
 
@@ -9,19 +11,20 @@ import { FabricDataFormat } from '#x/FabricDataFormat';
 /** @typedef {import('#x/FabricDataFormat').StreamParser} StreamParser */
 
 /**
- * Flan code, as a data format: read-only, since nothing writes Flan source
- * from values (yet), so it has `readToEnd` and `parse`, and no `reader` or
- * `write`. `readToEnd` takes the whole rest of the input as the text of a Flan
- * program, a block without its braces as a `flan` program file is, and gives
- * its AST, the `Program` node the text parses to (its imports, and its body, a
- * `Block`), as a value, with spans whose `path` is the stream's name.
+ * Flan code, as a data format, of class `FlanCodeFormat`: read-only, since
+ * nothing writes Flan source from values (yet), so it has `readToEnd` and
+ * `parse`, and no `reader` or `write`. `readToEnd` takes the whole rest of the
+ * input as the text of a Flan program, a block without its braces as a `flan`
+ * program file is, and gives its AST, the `Program` node the text parses to
+ * (its imports, and its body, a `Block`), as a value, with spans whose `path`
+ * is the stream's name.
  */
-export class FlanCodeDataFormat extends FabricDataFormat {
+export class FabricFlanCodeFormat extends FabricDataFormat {
   /**
    * Constructs an instance.
    */
   constructor() {
-    super(FlanCodeDataFormat.NAME);
+    super(IotaFactory.makeShared(FabricFlanCodeFormat.NAME));
   }
 
   //
@@ -57,9 +60,9 @@ export class FlanCodeDataFormat extends FabricDataFormat {
   _model_parse(text, keywords = null) {
     return this._prot_inFormat(() => {
       const args     = FabricDataFormat.parseArgs(text, keywords);
-      const form     = FlanCodeDataFormat.#formOf(keywords);
-      const prelude  = FlanCodeDataFormat.#preludeOf(keywords);
-      const itemName = FlanCodeDataFormat.#itemNameOf(keywords, form);
+      const form     = FabricFlanCodeFormat.#formOf(keywords);
+      const prelude  = FabricFlanCodeFormat.#preludeOf(keywords);
+      const itemName = FabricFlanCodeFormat.#itemNameOf(keywords, form);
 
       switch (form) {
         case 'topLevel': {
@@ -101,12 +104,18 @@ export class FlanCodeDataFormat extends FabricDataFormat {
     const input = FabricDataFormat.inputStreamArg('readToEnd', 1, stream);
 
     return this._prot_inFormat(
-      () => WholeStreamReader.readWhole(input, FlanCodeDataFormat.#PARSER));
+      () => WholeStreamReader.readWhole(input, FabricFlanCodeFormat.#PARSER));
   }
 
   //
   // Static members
   //
+
+  /** @override */
+  static CLASS_NAME = 'FlanCodeFormat';
+
+  /** @type {FabricClass} The class of these objects, `FlanCodeFormat`. */
+  static CLASS = FabricClass.define('FlanCodeFormat', FabricDataFormat.CLASS);
 
   /** @type {string} The format's name. */
   static NAME = 'flanCode';
@@ -143,7 +152,7 @@ export class FlanCodeDataFormat extends FabricDataFormat {
     } else if (!(value instanceof FabricSymbol)) {
       throw FlanRuntimeError.optionClass(
         'form', ['Symbol'], value.className, 'keyword');
-    } else if (!FlanCodeDataFormat.#FORMS.includes(value.string)) {
+    } else if (!FabricFlanCodeFormat.#FORMS.includes(value.string)) {
       throw FlanRuntimeError.optionWrongValue('form',
         '`@program`, `@topLevel`, or `@expression`',
         `\`@${value.string}\``, 'keyword');

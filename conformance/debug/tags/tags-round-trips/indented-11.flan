@@ -1,6 +1,6 @@
 [
   #"widget"(1),
   #"Odd Tag" [
-    #core.DataFormat {}
+    #com.example.Draft {}
   ]
 ]

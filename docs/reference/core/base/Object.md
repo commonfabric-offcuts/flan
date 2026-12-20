@@ -9,7 +9,7 @@ prelude](../../../manual/runtime/imports.md#the-universal-prelude).
 
 * **Superclass:** [`Any`](./Any.md)
 * **Subclasses:** [`Breaker`](./Breaker.md), [`Class`](./Class.md),
-  [`Debugger`](./Debugger.md), [`DebuggerFormat`](./DebuggerFormat.md),
+  [`DataFormat`](./DataFormat.md), [`Debugger`](./Debugger.md),
   [`Error`](./Error.md), [`FileSystem`](./FileSystem.md),
   [`FormatReader`](./FormatReader.md), [`Forwarder`](./Forwarder.md),
   [`Function`](./Function.md), [`Guard`](./Guard.md),

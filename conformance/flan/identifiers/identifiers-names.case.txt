@@ -44,7 +44,7 @@ $ fvi --no-read --write-format=compact '[try { throw #a@1{} } catch (#ident("e f
 #
 
 $ fvi --no-read --write-format=compact 'import { json: #ident("j j"), #ident("fval1") } from core:dataFormats; import #ident("d f") from core:dataFormats; [#ident("j j").class.name, fval1.class.name, #ident("d f").json.class.name]'
-[@Pickle,@Pickle,@Pickle]
+[@ValueFormat,@ValueFormat,@ValueFormat]
 --
 
 #
@@ -104,7 +104,7 @@ $ fvi --no-read --write-format=compact 'fn f(...: k) => k; fn g("a b": x, if: y)
 --
 
 $ fvi --no-read --write-format=compact 'import { "json": j } from core:dataFormats; j.class.name'
-@Pickle
+@ValueFormat
 --
 
 #

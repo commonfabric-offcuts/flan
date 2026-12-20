@@ -7,7 +7,7 @@ an object of a [class a program defines](../flan/classes.md) with its state
 after it, a record of its instance variables, `#Point(2) { x: 3, y: 4 }`.
 The `debug` [data format](./data-formats.md) of `core:dataFormats` never
 shows it: an object's state is its own, and a value which reveals it is a
-**capability**, one a vat is granted, not data anyone could make. So
+**capability**, one a vat is granted, not one which any program can import. So
 `debugger` is in a vat's [grant](./imports.md#the-grant) only where its
 host grants it, and is meant only for code the vat trusts.
 
@@ -39,7 +39,7 @@ gives a value's text as a string; `.inspectTo()`, which writes it to a stream;
 and `.format`, its [data format](#debuggerformat).
 
 Each renders the value as [`debug`'s
-`write`](../../reference/core/dataFormats.md#write-of-debug) does, with the
+`write`](../../reference/core/base/DebugFormat.md#write) does, with the
 keyword arguments of that `write` which it takes, but showing the state of each
 object of a class a program defines. `debugger` has no `read` or `parse`.
 
@@ -52,13 +52,15 @@ which made them, as `fvi` does with
 [`--write-format=debug`](../fvi/README.md#debug) (see [top-level
 programs](./vats.md#top-level-programs)).
 
-Being a capability, it is not data, as the formats of `core:dataFormats` are: it
-is an [object](./object.md), of the class `DebuggerFormat`, which `core:base`
-holds, and each `debugger` has its own. It crosses into another vat by being made
+It is an [object](./object.md), as every data format is, of the class
+`DebuggerFormat`, which is under [`DataFormat`](./data-formats.md#the-value).
+Its name, which its `iota` has too, is `debuggerFormat`. Being a capability, it
+is not one object which every vat shares, as the formats of `core:dataFormats`
+are: each `debugger` has its own. It crosses into another vat by being made
 again there, as the format of its `debugger` made again: that vat's own, showing
 that vat's objects.
 
-Besides [an object's](../../reference/core/base/Object.md), it has one method,
-`.write()`, which the class's [reference
+Besides [a data format's `.name`](../../reference/core/base/DataFormat.md#name),
+it has one method, `.write()`, which the class's [reference
 page](../../reference/core/base/DebuggerFormat.md) specifies. Like `debug`, it
 has no `read` or `parse`.

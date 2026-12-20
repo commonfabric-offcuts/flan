@@ -17,8 +17,8 @@ import { FabricDebuggerFormat } from '#x/FabricDebuggerFormat';
  * an output stream (`inspectTo`); and whose getter `format` gives the data
  * format which writes so (`FabricDebuggerFormat`), as a host writes its
  * results with it. Showing state is a powerful capability, so this is an
- * object a vat is granted, not a data format value (those are data, which
- * anyone could make). It crosses into another vat by being made again
+ * object a vat is granted, not one which any program can import, as the formats
+ * of `core:dataFormats` are. It crosses into another vat by being made again
  * there, so it renders that vat's own objects.
  */
 export class FabricDebugger extends FabricObject {
@@ -94,7 +94,7 @@ export class FabricDebugger extends FabricObject {
    * @returns {null} `void`.
    */
   _model_inspectTo(value, stream, keywords = null) {
-    return FabricDebuggerFormat.writeTo(
+    return FabricDebuggerFormat.writeWithStateTo(
       'inspectTo', 2, stream, value, keywords);
   }
 

@@ -3,414 +3,35 @@ The data formats, each by its name: the ways a program reads values from text,
 and writes them as text. The manual's page on [data
 formats](../../../../docs/manual/runtime/data-formats.md) specifies them.
 
-No format does everything. The entry of each, below, lists the methods it has.
+Each format is an object of a class under
+[`DataFormat`](./base/DataFormat.flan), and the same object in every vat. No
+format does everything: each one's class has the methods for what it does, and
+the entry of each, below, lists them.
 
 A stream knows no format, so a program gives the stream to the format's method,
 as `json.readToEnd(stdin)`. A read starts where the last read of the stream
 stopped, and takes just the bytes of what it reads. So a program may read one
 stream in several formats, or by bytes between reads of values.
-
-Each format is data, the same in every vat: a
-[`Pickle`](./base/Pickle.flan) with the tag `core.DataFormat`, which has a
-pickle's methods besides its own.
 ---
 
 // This is a skeleton, not code which runs: it declares the built-in constants
-// for the reference. Each class here declares the methods of some of them, and
-// is no class which a program can name. See "Skeletons" in
-// `src/flan-system/README.md`.
+// for the reference. See "Skeletons" in `src/flan-system/README.md`.
 
 import {
-  FormatReader, Forwarder, InputStream, OutputStream, RewindableInputStream
+  DebugFormat, FlanCodeFormat, StringFormat, ValueFormat
 } from core:base
-import { exact, oneOf, union } from core:guards
-
-const Form                = oneOf(@program, @topLevel, @expression)
-const InputOrForwarder    = union(InputStream, Forwarder)
-const Layout              = oneOf(@compact, @indented)
-const RewindableForwarder = union(RewindableInputStream, Forwarder)
-const Split               = oneOf(
-  @newlineSeparated, @newlineTerminated, @nullSeparated, @nullTerminated
-)
-const StringOrBlob        = union(String, Blob)
-const WidthOrNone         = union(Int, exact(@none))
-
----
-This format is only written, so it has nothing which reads or parses.
----
-final class DebugFormat extends Pickle {
-  ---
-  Writes a value to a stream in the `debug` form, and then a newline. Any value
-  can be written. How the text is laid out and styled is as for [every
-  format](../../../../docs/manual/runtime/data-formats.md#the-print-keyword-arguments).
-
-  ```console
-  $ flan
-  > import { debug } from core:dataFormats
-  > debug.write(stdout, { a: 1, out: stdout }, layout: @compact)
-  {a:1,out:#OutputStream(stdout)}
-  ```
-
-  * args:
-    * stream: The stream to write to.
-    * value: The value.
-    * layout: `@indented`, with a member to a line, or `@compact`, with no
-      whitespace; by default, `@indented`.
-    * indent: The number of spaces for each level of the indented layout, from
-      `1` through `16`; by default, `2`. It is an error with `layout: @compact`.
-    * prefixed: An error if given, whatever its value, since the `debug` form
-      has no prefix.
-    * incrementalWrites: Whether to write the text as it is made, rather than
-      all at once when it is whole; by default, `false`.
-    * palette: The
-      [palette](../../../../docs/manual/runtime/data-formats.md#the-style-keyword-arguments)
-      to style the text by; by default, the host's for the stream, if it has
-      one, and otherwise the text is plain.
-    * width: The number of columns to lay the text out to, from `50` through
-      `10000`, or `@none`, for no limit; by default, the host's for the stream,
-      if it has one, and otherwise `@none`.
-  ---
-  public write(
-    unused stream             :: OutputStream,
-    unused value              :: Any,
-    unused :layout            :: ?Layout,
-    unused :indent            :: ?Int,
-    unused :prefixed          :: ?Boolean,
-    unused :incrementalWrites :: ?Boolean,
-    unused :palette           :: ?Record,
-    unused :width             :: ?WidthOrNone
-  ) :: void {
-    throw #core.DocSkeleton@1 {}
-  }
-}
-
----
-Either method gives the AST of a whole program, a
-[`ProgramAst`](../../../../docs/manual/flan/ast/ProgramAst.md), which is what
-[`vats.make()`](./base/Vats.flan#make) takes. There is no `.reader()`, since a
-program is never one of a series, and no `.write()`. Text which is not a
-well-formed program is the error
-[`NotWellFormed`](../../../../docs/manual/flan/errors.md#notwellformed).
----
-final class FlanCodeFormat extends Pickle {
-  ---
-  Parses a whole text as a Flan program, of any of three forms.
-
-  ```console
-  $ flan
-  > import { flanCode } from core:dataFormats
-  > const program = flanCode.parse("1 + 1", form: @expression)
-  > program.tag
-  @core.flan.ast.Program@1
-  > vats.make(program).init()
-  2
-  ```
-
-  * args:
-    * text: The text. A `blob` is decoded as UTF-8.
-    * path: What to call the text. It begins the location of a syntax error, and
-      is the `path` of the AST's spans. By default, it is `"text"`.
-    * form: The form of program which the text is of:
-      * `@program`, the default: a program as a file which `flan` runs is. Its
-        body is a `Block`, and an empty text is a program too.
-      * `@topLevel`: a [top-level
-        program](../../../../docs/manual/runtime/vats.md#top-level-programs), as
-        `fvi` runs one, which writes its own results.
-      * `@expression`: a program whose body is one expression. Text of statements
-        is an error.
-    * itemName: The name which a top-level program has for the value it is run
-      against, as `fvi` has `@it`. Without it, the program is run against no
-      value. It is an error with any other form.
-    * prelude: Import statements, and nothing else, which the program is parsed
-      after, as if it began with them. The program's imports then include those
-      which it uses.
-  * returns: The program's AST.
-  ---
-  public parse(
-    unused text      :: StringOrBlob,
-    unused :path     :: ?String,
-    unused :form     :: ?Form,
-    unused :itemName :: ?Symbol,
-    unused :prelude  :: ?String
-  ) :: Pickle {
-    throw #core.DocSkeleton@1 {}
-  }
-
-  ---
-  Reads all the rest of a stream as a Flan program, of the form `@program`. The
-  manual has [the
-  details](../../../../docs/manual/runtime/data-formats.md#reading-flan-code).
-
-  ```console
-  $ printf '=> [1, 2]' | flan --eval '
-  import { flanCode } from core:dataFormats
-  => flanCode.readToEnd(stdin).tag'
-  @core.flan.ast.Program@1
-  ```
-
-  * args:
-    * stream: The stream, or a [forwarder](./base/Forwarder.flan) to one. Its
-      name is the `path` of the AST's spans.
-  * returns: The program's AST.
-  ---
-  public readToEnd(unused stream :: InputOrForwarder) :: Pickle {
-    throw #core.DocSkeleton@1 {}
-  }
-}
-
----
-Text in this format is any text at all, so the only text which is not
-well-formed is a `blob` or an input which is not UTF-8. That is the error
-[`NotWellFormed`](../../../../docs/manual/flan/errors.md#notwellformed). There
-is no `.write()`: a program writes a string to a stream with the stream's
-[`.printStr()`](./base/OutputStream.flan#printstr).
----
-final class StringFormat extends Pickle {
-  ---
-  Gives a whole text as one string. So this is how a program decodes a `blob` of
-  UTF-8.
-
-  ```console
-  $ flan
-  > import { string } from core:dataFormats
-  > string.parse(#0x[6869])
-  "hi"
-  > string.parse(#0x[68ff], path: "greeting")
-  greeting:1:2: Invalid UTF-8 byte sequence at byte 1.
-  ```
-
-  * args:
-    * text: The text. A `string` is the result as it is, and a `blob` is
-      decoded.
-    * path: What to call the text in the location of a syntax error; by default,
-      `"text"`.
-  * returns: The string.
-  ---
-  public parse(
-    unused text  :: StringOrBlob,
-    unused :path :: ?String
-  ) :: String {
-    throw #core.DocSkeleton@1 {}
-  }
-
-  ---
-  Makes a reader of the text of a stream as a series of strings, divided at
-  newlines or at nulls. A newline is `\n`, `\r`, or `\r\n`, and a null is the byte `0x00`. The
-  manual's section on
-  [`FormatReader`](../../../../docs/manual/runtime/data-formats.md#formatreader)
-  has the details.
-
-  ```console
-  $ printf 'a\nb\n' | flan --eval '
-  import { RewindableInputStream } from core:base
-  import { string } from core:dataFormats
-  const r = string.reader(new RewindableInputStream(stdin))
-  => [r.read(), r.read(), r.read(), r.read() ?? @end]'
-  [
-    "a",
-    "b",
-    "",
-    @end
-  ]
-  ```
-
-  * args:
-    * stream: The stream, or a [forwarder](./base/Forwarder.flan) to one. A
-      plain `InputStream` is the error
-      [`StreamNotRewindable`](../../../../docs/manual/flan/errors.md#streamnotrewindable).
-    * split: How the text is divided:
-      * `@newlineSeparated`, the default, and `@nullSeparated`: a string is what
-        is before the next separator, or the end, without the separator. So text
-        which ends with one has an empty string last, and an empty input is one
-        empty string.
-      * `@newlineTerminated` and `@nullTerminated`: a string is what is before
-        the next terminator, with the terminator, or else the rest of the text.
-        An empty input has no strings.
-  * returns: The reader, whose
-    [`.read()`](./base/FormatReader.flan#read) gives the next string.
-  ---
-  public reader(
-    unused stream :: RewindableForwarder,
-    unused :split :: ?Split
-  ) :: FormatReader {
-    throw #core.DocSkeleton@1 {}
-  }
-
-  ---
-  Reads all the rest of a stream as one string.
-
-  ```console
-  $ printf 'one\ntwo' | flan --eval '
-  import { string } from core:dataFormats
-  => string.readToEnd(stdin)'
-  """
-  one
-  two
-  -"""
-  ```
-
-  * args:
-    * stream: The stream, or a [forwarder](./base/Forwarder.flan) to one.
-  * returns: The string, which is empty if the stream is at its end.
-  ---
-  public readToEnd(unused stream :: InputOrForwarder) :: String {
-    throw #core.DocSkeleton@1 {}
-  }
-}
-
----
-These four are the formats which values are both read and written in. They have
-the same methods, and differ in which text is well-formed, which values can be
-written, and which of the keyword arguments `.write()` takes.
-
-Text which is not well-formed in the format is the error
-[`NotWellFormed`](../../../../docs/manual/flan/errors.md#notwellformed), whether
-it is parsed or read.
----
-final class ValueFormat extends Pickle {
-  ---
-  Parses a whole text as exactly one value. Text with none, or with more than
-  one, is not well-formed.
-
-  ```console
-  $ flan
-  > import { fval1, json } from core:dataFormats
-  > fval1.parse("{ a: @x }")
-  {
-    a: @x
-  }
-  > json.parse("[1,", path: "settings")
-  settings:1:4: Expected a value.
-  ```
-
-  * args:
-    * text: The text. A `blob` is decoded as UTF-8.
-    * path: What to call the text in the location of a syntax error; by default,
-      `"text"`.
-  * returns: The value.
-  ---
-  public parse(
-    unused text  :: StringOrBlob,
-    unused :path :: ?String
-  ) :: Any {
-    throw #core.DocSkeleton@1 {}
-  }
-
-  ---
-  Makes a reader of the text of a stream as a series of values, one after
-  another, with whitespace and any comments between them.
-
-  ```console
-  $ printf '1 [2]' | flan --eval '
-  import { RewindableInputStream } from core:base
-  import { json } from core:dataFormats
-  const r = json.reader(new RewindableInputStream(stdin))
-  => [r.read(), r.read(), r.read() ?? @end]'
-  [
-    1.0,
-    [
-      2.0
-    ],
-    @end
-  ]
-  ```
-
-  * args:
-    * stream: The stream, or a [forwarder](./base/Forwarder.flan) to one. A
-      plain `InputStream` is the error
-      [`StreamNotRewindable`](../../../../docs/manual/flan/errors.md#streamnotrewindable).
-  * returns: The reader, whose
-    [`.read()`](./base/FormatReader.flan#read) gives the next value.
-  ---
-  public reader(unused stream :: RewindableForwarder) :: FormatReader {
-    throw #core.DocSkeleton@1 {}
-  }
-
-  ---
-  Reads all the rest of a stream as exactly one value. Text with none, or with
-  more than one, is not well-formed. The manual has [the
-  details](../../../../docs/manual/runtime/data-formats.md#reading-to-the-end).
-
-  ```console
-  $ printf '{"port": 8080}\n' | flan --eval '
-  import { json } from core:dataFormats
-  => json.readToEnd(stdin)'
-  {
-    port: 8080.0
-  }
-  ```
-
-  * args:
-    * stream: The stream, or a [forwarder](./base/Forwarder.flan) to one.
-  * returns: The value.
-  ---
-  public readToEnd(unused stream :: InputOrForwarder) :: Any {
-    throw #core.DocSkeleton@1 {}
-  }
-
-  ---
-  Writes a value to a stream in the format, and then a newline. A value which
-  the format has no text for is an error. Nothing is written then, except with
-  `incrementalWrites`, the text which was made before the error. The manual has
-  the details of the keyword arguments, for [the
-  text](../../../../docs/manual/runtime/data-formats.md#the-print-keyword-arguments)
-  and for [its
-  style](../../../../docs/manual/runtime/data-formats.md#the-style-keyword-arguments).
-
-  ```console
-  $ flan
-  > import { json, jsonc } from core:dataFormats
-  > json.write(stdout, { a: [1.5, "x"] }, layout: @compact)
-  {"a":[1.5,"x"]}
-  > json.write(stdout, { a: @x })
-  entry3:1:1-29: Cannot write a value of class `Symbol` as JSON.
-  > jsonc.write(stdout, [true], prefixed: true)
-  // -*- jsonc -*-
-  [
-    true
-  ]
-  ```
-
-  * args:
-    * stream: The stream to write to.
-    * value: The value.
-    * layout: `@indented`, with a member to a line, or `@compact`, with no
-      whitespace; by default, `@indented`. It is an error with `fvj1`, which has
-      one layout.
-    * indent: The number of spaces for each level of the indented layout, from
-      `1` through `16`; by default, `2`. It is an error with `layout: @compact`,
-      and with `fvj1`.
-    * prefixed: Whether to write the format's prefix first: `fval1:`, or for
-      `jsonc`, the line `// -*- jsonc -*-`; by default, `false`. It is an error
-      with `fvj1` and `json`, whatever its value.
-    * incrementalWrites: Whether to write the text as it is made, rather than
-      all at once when it is whole; by default, `false`.
-    * palette: The
-      [palette](../../../../docs/manual/runtime/data-formats.md#the-style-keyword-arguments)
-      to style the text by; by default, the host's for the stream, if it has
-      one, and otherwise the text is plain.
-    * width: The number of columns to lay the text out to, from `50` through
-      `10000`, or `@none`, for no limit; by default, the host's for the stream,
-      if it has one, and otherwise `@none`.
-  ---
-  public write(
-    unused stream             :: OutputStream,
-    unused value              :: Any,
-    unused :layout            :: ?Layout,
-    unused :indent            :: ?Int,
-    unused :prefixed          :: ?Boolean,
-    unused :incrementalWrites :: ?Boolean,
-    unused :palette           :: ?Record,
-    unused :width             :: ?WidthOrNone
-  ) :: void {
-    throw #core.DocSkeleton@1 {}
-  }
-}
 
 ---
 The [`debug` form](../../../../docs/manual/formats/debug.md), which has text for
 any value at all, for a person to read. It does not show the state of an object.
 A [`DebuggerFormat`](./base/DebuggerFormat.flan) does.
+
+```console
+$ flan
+> import { debug } from core:dataFormats
+> debug.write(stdout, { a: 1, out: stdout }, layout: @compact)
+{a:1,out:#OutputStream(stdout)}
+```
 ---
 export const debug :: DebugFormat = throw #core.DocSkeleton@1 {}
 
@@ -418,6 +39,13 @@ export const debug :: DebugFormat = throw #core.DocSkeleton@1 {}
 [Flan](../../../../docs/manual/flan/README.md) code, read as its
 [AST](../../../../docs/manual/flan/ast/README.md). The options of `fvi` call
 this format `flan-code`.
+
+```console
+$ flan
+> import { flanCode } from core:dataFormats
+> flanCode.parse("=> [1, 2]").tag
+@core.flan.ast.Program@1
+```
 ---
 export const flanCode :: FlanCodeFormat = throw #core.DocSkeleton@1 {}
 
@@ -484,5 +112,12 @@ export const jsonc :: ValueFormat = throw #core.DocSkeleton@1 {}
 ---
 Text, read as [strings](../../../../docs/manual/data-model/string.md): all of it
 as one, or divided at newlines or nulls.
+
+```console
+$ flan
+> import { string } from core:dataFormats
+> string.parse(#0x[6869])
+"hi"
+```
 ---
 export const string :: StringFormat = throw #core.DocSkeleton@1 {}

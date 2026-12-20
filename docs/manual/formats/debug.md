@@ -20,12 +20,10 @@ same layout:
   [tag syntax](../data-model/README.md#tags) for a hash and for a `quant`'s
   unit) is written as it is when it fits the unquoted syntax Flan reads in
   its place (a `.`-joined sequence of identifiers with an optional version of
-  at least 1, such as `core.DataFormat` or `a.b`, and for a hash or a unit also
-  a single identifier such as `fid1`), and quoted as a
+  at least 1, such as `com.example.Draft` or `a.b`, and for a hash or a unit
+  also a single identifier such as `fid1`), and quoted as a
   [string](../data-model/string.md) otherwise (`"Odd Tag"`, `"x-y"`, and as
   a pickle tag, `"widget"`).
-* A [runtime value](../runtime/README.md#runtime-values), such as a data
-  format, is written as the pickle it is.
 * An [identity-bearing object](#identity-bearing-objects) is written in a
   form of its own.
 
@@ -40,10 +38,12 @@ $ flan
 #base64["x-y": AA]
 > #quant["a b": 1]
 #quant["a b": 1]
-> dataFormats.json
-#core.DataFormat {
-  name: @json
+> #com.example.Draft { name: @florp }
+#com.example.Draft {
+  name: @florp
 }
+> dataFormats.json
+#ValueFormat(json)
 ```
 
 ## Identity-bearing objects
@@ -58,10 +58,11 @@ otherwise), or, for an `iota` with no name, its sequence number in decimal.
 * An [`iota`](../runtime/iota.md) is <code>#Iota(<i>name</i>)</code>, or
   <code>#Iota(<i>sequence</i>)</code> if it has no name: `#Iota(stdout)`,
   `#Iota(0)`.
-* An [object](../runtime/object.md) is written with its own `iota`'s name
-  or number: `#OutputStream(stdout)`, `#Function(f)`, and `#Function(12)`
-  for an anonymous function. A [forwarder](../runtime/vats.md#what-crosses)
-  is `#Forwarder(...)`, with the name of what it stands for.
+* An [object](../runtime/object.md) is written with its own `iota`'s name or
+  number: `#OutputStream(stdout)`, `#ValueFormat(json)`, `#Function(f)`, and
+  `#Function(12)` for an anonymous function. A
+  [forwarder](../runtime/vats.md#what-crosses) is `#Forwarder(...)`, with the
+  name of what it stands for.
 * A [class](../runtime/class.md) is <code>#Class(<i>name</i>)</code>,
   whatever its own class (its metaclass): `#Class(Int)`, `#Class(Point)`,
   `#Class(5)` for an anonymous class (whose `iota` has no name), and

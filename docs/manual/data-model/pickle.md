@@ -58,21 +58,22 @@ other, which FVJ1 has no form for.
 By convention, a tag whose first component is `core` is reserved for the
 system: the language, its runtimes, and the types they define, as opposed to
 anything an application defines (see [tags in
-interchange](README.md#tags-in-interchange)). Some `core.` tags are specified
-alike for every implementation, and some are an implementation's own. Those
-specified alike include the [Flan AST types](../flan/ast/README.md), in the
-`core.flan.ast` namespace, whose tags have versions. The other `core.` tags in
-use here are the standard execution environment's: the values a runtime
-provides to an evaluation, which the manual's [runtime library](../runtime)
-section describes. Such values are
-for a running evaluation, not for interchange, and their tags
-(`core.DataFormat`) have a prefix and no version, the form expected of such a
-tag. That puts them outside the interchange syntax, so FVAL1 neither reads
-nor writes them, by the type tag syntax alone; the
-[`debug` form](../formats/debug.md) shows them. A `core.` tag with a version
-(`core.Anything@1`) is a type tag like any other, which FVAL1 reads and
-writes, and which another implementation reads as a type it does not define.
-The bare name `core` (with no `.`) has no special meaning.
+interchange](README.md#tags-in-interchange)). The system makes pickles of two
+kinds under such tags, each with a record as its payload:
+
+* A node of a Flan AST, under a tag in the `core.flan.ast` namespace: see [Flan
+  AST types](../flan/ast/README.md).
+* A problem, which states what an error is about, under a tag in the
+  `core.problem` namespace: see the [runtime error
+  catalog](../flan/errors.md#runtime-error-catalog).
+
+The `core.` convention is only that. Such a pickle is of the class `Pickle`,
+with its methods and no others, and is hashed and compared like any other. One
+which a program writes with the same tag and payload is equal to it, and
+indistinguishable from it. These tags have versions, so they are type tags like
+any other: FVAL1 and FVJ1 carry them, and another implementation may read one as
+a type it does not define. The bare name `core` (with no `.`) has no special
+meaning.
 
 ## FVAL1 syntax
 
@@ -186,7 +187,7 @@ tag         ::= (component ".")+ component ("@" version)?
 
 * The tag may be outside the type tag syntax, for values that are not for
   interchange: an unquoted tag with prefixes and no version
-  (`core.DataFormat`, `a.b`), or an arbitrary double-quoted
+  (`com.example.Draft`, `a.b`), or an arbitrary double-quoted
   [`string`](string.md), whose content is the tag (including the empty
   string, and a string whose content is a type tag, which is then just that
   tag). Such a pickle is a value like any other, but FVAL1 cannot write
@@ -227,7 +228,7 @@ Examples, which only a program can write:
 
 ```scala
 #"widget"(1)
-#core.DataFormat { name: @json }
+#com.example.Draft { name: @florp }
 #"not an identifier" [1, 2, 3]
 #""(null)
 #(it.tag)(it.payload)

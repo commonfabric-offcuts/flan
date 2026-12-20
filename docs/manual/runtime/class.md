@@ -21,9 +21,10 @@ Any
 ├── Value     Array, Blob, Boolean, Float, Hash, Int, Message, Null,
 │             Pickle, Quant, Record, String, Symbol, Undefined
 ├── Iota
-└── Object    Breaker, Class, Debugger, DebuggerFormat, Error,
-              FileSystem, FormatReader, Forwarder, Function, Guard,
-              InputStream (RewindableInputStream), Intrinsics,
+└── Object    Breaker, Class, DataFormat (DebugFormat, DebuggerFormat,
+              FlanCodeFormat, StringFormat, ValueFormat), Debugger,
+              Error, FileSystem, FormatReader, Forwarder, Function,
+              Guard, InputStream (RewindableInputStream), Intrinsics,
               OutputStream, StreamMark, Terminal, Vat, Vats
 ```
 
@@ -42,9 +43,10 @@ Any
 * `Object` -- [Objects](./object.md), the identity-bearing values which
   have an `iota` of their own: the classes of objects are under it.
 
-`Value` and `Object` are abstract: no value's class is either of them.
-`Any`, `Value`, and `InputStream` are **sealed**: their subclasses are the
-built-in classes alone, and a class statement may not extend them (see
+`Value`, `Object`, and `DataFormat` are abstract: no value's class is any of
+them. `Any`, `Value`, `DataFormat`, and `InputStream` are **sealed**: their
+subclasses are the built-in classes alone, and a class statement may not extend
+them (see
 [subclasses](../flan/classes.md#subclasses)). A class statement extends
 `Object`, or a class under it.
 
@@ -89,8 +91,10 @@ The classes under `Object`:
   [what crosses](./vats.md#what-crosses)).
 * `Debugger` -- [`debugger`](./debugger.md), the capability which shows
   objects' state.
-* `DebuggerFormat` -- [`debugger.format`](./debugger.md#debuggerformat), the data
-  format which writes showing objects' state.
+* `DataFormat` -- [Data formats](./data-formats.md), each of which is of a class
+  under it (sealed): `DebugFormat`, `DebuggerFormat`
+  ([`debugger.format`](./debugger.md#debuggerformat)), `FlanCodeFormat`,
+  `StringFormat`, or `ValueFormat`.
 * `FormatReader` -- A [format reader](./data-formats.md#formatreader) returned
   by `format.reader(...)` to read a series of values or strings from a
   `RewindableInputStream`.

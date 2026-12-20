@@ -1107,7 +1107,7 @@ export class Fval1Writer {
    * Converts a symbol's string to the symbol's output text: `@` and the
    * string unquoted if it is in the unquoted form (`@this/util`'s
    * `TagSyntax`, the form a tag may take unquoted: `@Tag@1`,
-   * `@core.DataFormat`), and `@` and the string quoted otherwise.
+   * `@com.example.Draft`), and `@` and the string quoted otherwise.
    *
    * @param {string} string The symbol's string.
    * @param {boolean} spaced Whether the output is indented.

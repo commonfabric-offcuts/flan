@@ -1,1 +1,1 @@
-[ #a.b(1), #a.b.c [1], #core.DataFormat { a: 1 } ]
+[ #a.b(1), #a.b.c [1], #com.example.Draft { a: 1 } ]

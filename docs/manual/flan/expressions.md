@@ -92,7 +92,7 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   `fval1:` format prefix (writing one is a syntax error). The value syntax here
   is Flan's, which is FVAL1's with one extension: a pickle or hash tag, or a
   `quant` unit, may be outside its FVAL1 syntax, quoted or unquoted
-  (`#"Odd Tag"(1)`, `#"widget"(1)`, `#core.DataFormat {}`), as the
+  (`#"Odd Tag"(1)`, `#"widget"(1)`, `#com.example.Draft {}`), as the
   [`pickle`](../data-model/pickle.md#flan-syntax) page describes. In FVAL1
   input, such tags are a syntax error.
 * The **value positions** of a compound literal are an array element, the

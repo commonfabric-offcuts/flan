@@ -35,7 +35,7 @@ The `core:` sources, each a namespace:
 
 | Source             | What it binds |
 |:-------------------|:--------------|
-| `core:base`        | The built-in [classes](./class.md), each by name: `Any`, `Value`, `Object`; the data types' classes (`Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Message`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`); and `Breaker`, `Class`, `Debugger`, `DebuggerFormat`, `Error`, `FileSystem`, `FormatReader`, `Forwarder`, `Function`, `Guard`, `InputStream`, `Intrinsics`, `Iota`, `OutputStream`, `RewindableInputStream`, `StreamMark`, `Terminal`, `Vat`, and `Vats` |
+| `core:base`        | The built-in [classes](./class.md), each by name: `Any`, `Value`, `Object`; the data types' classes (`Array`, `Blob`, `Boolean`, `Float`, `Hash`, `Int`, `Message`, `Null`, `Pickle`, `Quant`, `Record`, `String`, `Symbol`, `Undefined`); and `Breaker`, `Class`, `DataFormat`, `DebugFormat`, `Debugger`, `DebuggerFormat`, `Error`, `FileSystem`, `FlanCodeFormat`, `FormatReader`, `Forwarder`, `Function`, `Guard`, `InputStream`, `Intrinsics`, `Iota`, `OutputStream`, `RewindableInputStream`, `StreamMark`, `StringFormat`, `Terminal`, `ValueFormat`, `Vat`, and `Vats` |
 | `core:dataFormats` | The [data formats](./data-formats.md), each by name: `debug`, `flanCode`, `fval1`, `fvj1`, `json`, `jsonc`, and `string` |
 | `core:errors`      | [Rendering errors](./errors.md): the functions `locationOf` and `messageOf` |
 | `core:guards`      | [Guards](./guards.md): the guard constructors `arrayOf`, `exact`, `from`, `oneOf`, and `union` |
@@ -97,9 +97,9 @@ method `write` of the binding `formats.json`.
 
 The built-in functions of `core:errors`, `core:guards`, and `core:tty`
 (`locationOf`, `messageOf`, `arrayOf`, `exact`, `from`, `oneOf`, `union`, and
-`modeOf`) are [built-in objects](./README.md#vats) of their own, shared by
-every vat, as the classes are; `core:tty`'s functions written in Flan are each
-vat's own (see below).
+`modeOf`) are [built-in objects](./README.md#vats) of their own, shared by every
+vat, as the classes and the data formats are; `core:tty`'s functions written in
+Flan are each vat's own (see below).
 
 ### Sources written in Flan
 

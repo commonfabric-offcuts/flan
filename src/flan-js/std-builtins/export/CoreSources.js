@@ -6,11 +6,16 @@ import {
   FabricTerminal, FabricTty, FabricVat, FabricVats
 } from '@this/std-core';
 
+import { FabricDataFormat } from '#x/FabricDataFormat';
 import { FabricDataFormats } from '#x/FabricDataFormats';
+import { FabricDebugFormat } from '#x/FabricDebugFormat';
 import { FabricDebugger } from '#x/FabricDebugger';
 import { FabricDebuggerFormat } from '#x/FabricDebuggerFormat';
+import { FabricFlanCodeFormat } from '#x/FabricFlanCodeFormat';
 import { FabricFormatReader } from '#x/FabricFormatReader';
 import { FabricImplementation } from '#x/FabricImplementation';
+import { FabricStringFormat } from '#x/FabricStringFormat';
+import { FabricValueFormat } from '#x/FabricValueFormat';
 
 /**
  * The `core:` import sources, per the manual's runtime chapter: the system's
@@ -49,10 +54,13 @@ export class CoreSources {
     ['Any',                   FabricClass.ANY],
     ['Breaker',               FabricBreaker.CLASS],
     ['Class',                 FabricClass.CLASS],
+    ['DataFormat',            FabricDataFormat.CLASS],
+    ['DebugFormat',           FabricDebugFormat.CLASS],
     ['Debugger',              FabricDebugger.CLASS],
     ['DebuggerFormat',        FabricDebuggerFormat.CLASS],
     ['Error',                 FabricError.CLASS],
     ['FileSystem',            FabricFileSystem.CLASS],
+    ['FlanCodeFormat',        FabricFlanCodeFormat.CLASS],
     ['FormatReader',          FabricFormatReader.CLASS],
     ['Forwarder',             FabricForwarder.CLASS],
     ['Function',              FabricFunction.CLASS],
@@ -63,8 +71,10 @@ export class CoreSources {
     ['OutputStream',          FabricOutputStream.CLASS],
     ['RewindableInputStream', FabricRewindableInputStream.CLASS],
     ['StreamMark',            FabricStreamMark.CLASS],
+    ['StringFormat',          FabricStringFormat.CLASS],
     ['Terminal',              FabricTerminal.CLASS],
     ['Value',                 FabricClass.VALUE],
+    ['ValueFormat',           FabricValueFormat.CLASS],
     ['Vat',                   FabricVat.CLASS],
     ['Vats',                  FabricVats.CLASS],
     ...FabricClass.TYPE_CLASSES.map((cls) => [cls.classNameString, cls])

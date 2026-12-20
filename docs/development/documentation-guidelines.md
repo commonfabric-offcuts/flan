@@ -23,10 +23,9 @@ govern documentation as much as code.
   [skeletons](./coding-guidelines/flan.md#skeletons) which declare what is built
   in, and is never edited by hand (see "Linting" in
   [building](./building.md#linting)). It is the authority on what each method of
-  a built-in class does, the constructor included, and each method which a
-  constant of a `core:` source has of its own. The manual is the authority on the
-  rest of what the reference covers. [What goes where](#what-goes-where) has the
-  rule for each kind of statement.
+  a built-in class does, the constructor included. The manual is the authority
+  on the rest of what the reference covers. [What goes where](#what-goes-where)
+  has the rule for each kind of statement.
 * Each <code>src/<i>tree</i>/README.md</code> is the authority on what that tree
   delivers: the library, the CLI, and the environments they run in.
 * The top-level `README.md` is an overview, with pointers and a few examples.
@@ -69,11 +68,7 @@ class has a page in the reference. Each statement is in one of them:
 * **A link** about a method is to its entry in the reference. One about the type,
   or a rule, is to the manual.
 
-A constant of a `core:` source may have methods which its class does not, as each
-data format does. They have their entries in the reference too, on the source's
-page, and all of the above is so of them as of a class's methods.
-
-Any other method which no built-in class has is in the manual, its entry in the
+A method which no built-in class has is in the manual, its entry in the
 [same shape](#form): one which an object has in place of its class's, as `exit`
 does, or one of an object whose class no program can name, as the face of a
 [top-level program](../manual/runtime/vats.md#run) is.
@@ -329,16 +324,12 @@ of its own.
     shorthand: `exact(value, :name?, :span?)`. The import gives another name to
     a constant whose own is in the universal prelude: `import { intrinsics:
     coreIntrinsics } from core:intrinsics`.
-  * **Constants with methods of their own,** beyond those of their class, as the
-    data formats have, in the generated reference: after the description of the
-    constant, and any fields, its entry lists its methods, each a link. Their
-    entries are in a section after the functions, one for all the constants which
-    have the same methods, headed by the constants' names: "Methods of `fval1`,
-    `fvj1`, `json`, and `jsonc`". The section begins with what applies to several
-    of the methods. The heading of an entry has the same names after the
-    method's, as in `.parse()` of `flanCode`, and the entry has the shape of one
-    for a class's method. The page's summary lists the methods after the
-    constants and functions, under each section's heading.
+  * **Constants of a class which a program imports,** as the data formats are,
+    in the generated reference: after the description of the constant, and any
+    fields, its entry names its class and lists the methods which that class
+    defines, each a link to its entry on the class's page. One whose doc links
+    to that page has no such list, since the doc itself states what the constant
+    has of the class's methods, as that of `core:intrinsics`' does.
   * **Built-in classes,** in the generated reference, each have a page, beside
     the page of the namespace, which lists them. A class's page begins with the
     import a program writes, or the statement that it needs none; then a list of

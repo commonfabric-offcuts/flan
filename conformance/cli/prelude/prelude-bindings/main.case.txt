@@ -219,11 +219,8 @@ unimported.flan:1:1-11: Unbound variable: `dataFormats`.
 exit 2
 
 $ fvi --no-read --load-from=imported.flan
+@json
 --
-stderr:
-imported.flan:2:1-21: Cannot get `.name` of a value of class `Pickle`.
---
-exit 1
 
 $ flan unimported.flan
 --

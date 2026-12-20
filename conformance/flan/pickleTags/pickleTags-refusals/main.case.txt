@@ -1,8 +1,8 @@
 #
 # Pickles whose tags fall outside the type tag syntax,
 # `(<prefix>.)*<name>@<version>`: quoted tags, unversioned tags (`widget`,
-# which is quoted, and with a prefix `core.DataFormat`, the tag of a runtime
-# value such as a data format), and version `0`, which only the quoted syntax can write.
+# which is quoted, and with a prefix, `com.example.Draft`), and version `0`,
+# which only the quoted syntax can write.
 # Flan reads each as a program, which evaluates fine; writing the result as
 # FVAL1 is an error, and the `debug` form writes it. The same text as FVAL1
 # input is a syntax error. Unquoted, a version of `0` is a syntax error both in
@@ -108,18 +108,18 @@ exit 1
 $ fvi --no-read --load-from=prefixUnversioned.flan
 --
 stderr:
-Cannot write the pickle tag `core.DataFormat` as FVAL1.
+Cannot write the pickle tag `com.example.Draft` as FVAL1.
 --
 exit 1
 
 $ fvi --no-read --write-format=debug:compact --load-from=prefixUnversioned.flan
-#core.DataFormat(3)
+#com.example.Draft(3)
 --
 
 $ fvi < prefixUnversioned.flan
 --
 stderr:
-stdin:1:2: Cannot use the pickle tag `core.DataFormat` in FVAL1: it is not a valid type tag.
+stdin:1:2: Cannot use the pickle tag `com.example.Draft` in FVAL1: it is not a valid type tag.
 --
 exit 1
 

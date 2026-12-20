@@ -46,8 +46,8 @@ and `FabricIota`, which `FabricFunction` reaches through `FabricClass`, make
 the strings their `.string` and `.name` produce through the base
 (`_prot_newString()`) rather than importing `FabricString`.
 
-Where the project defines data of its own (AST payloads, runtime values,
-options records), a `symbol` holds names and other things meant for programs,
+Where the project defines data of its own (AST payloads, problems, options
+records), a `symbol` holds names and other things meant for programs,
 and a `string` holds text meant for people. So a Flan AST's variable, getter,
 and method names are `symbol`s, and a span's `path` is a `string`; and a
 `record`'s keys are `symbol`s. A key is kept as its name, a JS string, inside
@@ -637,20 +637,20 @@ shared singletons (< 0)  <  vat built-ins (0..)  <  program / desugaring / modul
   sequence numbers.
 * **Shared process-wide singletons** (built-in classes, built-in metaclasses,
   shared `core:` functions such as `core:tty`'s `modeOf`, `core:errors`'s
-  `messageOf`/`locationOf`, and `core:guards`'s constructors, shared guard
-  singletons, and `core:intrinsics`'s vat-independent standard set) take
-  dynamic negative sequence numbers (`< 0`), allocated downward from `-1` by
-  `IotaFactory.makeShared(name)` at module load. Every shared `iota`
-  (including each built-in class's metaclass `iota`, even though the metaclass
-  object itself is created lazily on first `.class`) must be allocated at
-  module load (or during host setup) and never in response to program
-  execution: vats in one process share that counter, so runtime allocation
-  would let one vat observe what another did and break vat isolation. Being
-  negative guarantees shared singletons never collide with any vat's `0+`
+  `messageOf`/`locationOf`, and `core:guards`'s constructors, the data formats
+  of `core:dataFormats`, shared guard singletons, and `core:intrinsics`'s
+  vat-independent standard set) take dynamic negative sequence numbers (`< 0`),
+  allocated downward from `-1` by `IotaFactory.makeShared(name)` at module load.
+  Every shared `iota` (including each built-in class's metaclass `iota`, even
+  though the metaclass object itself is created lazily on first `.class`) must
+  be allocated at module load (or during host setup) and never in response to
+  program execution: vats in one process share that counter, so runtime
+  allocation would let one vat observe what another did and break vat isolation.
+  Being negative guarantees shared singletons never collide with any vat's `0+`
   sequence and lets `VatSides` identify them with a single `sequence < 0n`
   check. There is no hand-assigned numbering registry: adding a new built-in
-  class (`FabricClass.define(name)`), shared function, or shared guard
-  requires no numbering step.
+  class (`FabricClass.define(name)`), shared function, data format, or shared
+  guard requires no numbering step.
 
 A built-in capability object made again in another vat, as values cross
 between vats (`VatSides`, in `@this/flan-exec`), always takes a fresh `0+`

@@ -25,7 +25,7 @@ prefixUnversioned.flan:
 --
 
 globals.flan:
-#core.DataFormat(1)
+#com.example.Draft(1)
 --
 
 zeroVersion.flan:
@@ -83,7 +83,7 @@ exit 1
 $ fvi --no-read --write-format=fvj1 --load-from=globals.flan
 --
 stderr:
-Cannot write the pickle tag `core.DataFormat` as FVJ1.
+Cannot write the pickle tag `com.example.Draft` as FVJ1.
 --
 exit 1
 

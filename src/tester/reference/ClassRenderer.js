@@ -1,12 +1,11 @@
 import { DocText } from './DocText.js';
 import { LayoutUtil } from './LayoutUtil.js';
 import { MarkdownFiller } from './MarkdownFiller.js';
-import { MethodLayout } from './MethodLayout.js';
+import { MethodName } from './MethodName.js';
 import { PageAnchors } from './PageAnchors.js';
 import { PageLinks } from './PageLinks.js';
 
 /** @typedef {import('./BuiltInClass.js').TypeInherited} TypeInherited */
-/** @typedef {import('./MethodName.js').MethodName} MethodName */
 /** @typedef {import('./ReferenceClass.js').ReferenceClass} ReferenceClass */
 /**
  * @typedef {import('./ReferenceFunction.js').ReferenceFunction}
@@ -251,7 +250,11 @@ export class ClassRenderer {
       '', `## ${heading}`,
       ...entries.flatMap(({ name, item, heading: entryHeading }) => [
         '', `### ${entryHeading}`,
-        ...MethodLayout.entryOf(name, item, this.#linked)
+        ...(name.isGetter
+          ? LayoutUtil.valueEntry(item.doc, LayoutUtil.typed(
+            name.called, item.resultType, item.resultIsOptional), this.#linked)
+          : LayoutUtil.functionEntry(
+            item, this.#linked, LayoutUtil.signatureOf(item, name.called)))
       ])
     ];
   }
@@ -271,7 +274,9 @@ export class ClassRenderer {
     }
 
     for (const { name, item, anchor } of entries) {
-      const brief    = MethodLayout.briefOf(name, item);
+      const brief    = (name.isOperator || name.isGetter)
+        ? name.uses.map((use) => `\`${use}\``).join(', ')
+        : `\`${name.called}${LayoutUtil.briefArgsOf(item)}\``;
       const sentence = new DocText(this.#linked(item.doc)).firstSentence;
 
       lines.push(...MarkdownFiller.fill(
@@ -292,6 +297,25 @@ export class ClassRenderer {
   /** @type {string} The path of the manual's section on the prelude. */
   static #PRELUDE_PATH =
     'docs/manual/runtime/imports.md#the-universal-prelude';
+
+  /**
+   * Writes the list of the methods which a class itself defines, each a link to
+   * its entry, for another page.
+   *
+   * @param {ReferenceClass} cls The class.
+   * @param {string} page The link from the other page to the class's.
+   * @returns {Array<string>} The lines, none if it defines no methods.
+   */
+  static methodList(cls, page) {
+    const links = ClassRenderer.#anchorsOf(cls).flatMap(({ name, anchor }) =>
+      name.uses.map((use) =>
+        `[${LayoutUtil.codeSpan(use)}](${page}#${anchor})`));
+
+    return (links.length === 0)
+      ? []
+      : MarkdownFiller.fill(`**Methods of [${LayoutUtil.codeSpan(cls.name)}](${
+        page}):** ${links.join(', ')}`);
+  }
 
   /**
    * Gets the path of a class's page: in a directory beside its source's page,
@@ -344,8 +368,21 @@ export class ClassRenderer {
    *   methods.
    */
   static #namesOf(cls) {
+    const countOf = (args, kind) =>
+      args.filter((arg) => arg.kind === kind).length;
+
     return cls.methods
-      .map((item) => ({ name: MethodLayout.nameOf(item), item }))
+      .map((item) => {
+        // For some operators, how the name is written is by the arguments too.
+        const { name, args } = item;
+        const counts = {
+          arity: countOf(args, 'required'), optCount: countOf(args, 'opt')
+        };
+
+        return {
+          name: new MethodName(name, counts, args[0]?.name ?? null), item
+        };
+      })
       .sort((a, b) => ClassRenderer.#compare(a.name, b.name));
   }
 
