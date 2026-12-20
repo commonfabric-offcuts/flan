@@ -1,0 +1,11 @@
+[package]
+name = "flan-data-model"
+description = "Flan interchange data model: FabricValue types, equality, ordering, and float formatting"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+flan-text-width.workspace = true
+flan-util.workspace = true
+num-bigint.workspace = true

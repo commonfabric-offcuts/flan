@@ -4,12 +4,25 @@
 
 [workspace]
 resolver = "3"
-members = ["flan-util", "flan", "fvi", "flan-wasm"]
+members = [
+    "flan-util",
+    "flan-text-width",
+    "flan-data-model",
+    "flan",
+    "fvi",
+    "flan-wasm",
+]
 
 # The component only builds for `wasm32-wasip2`, so a plain `cargo build` or
 # `cargo test` (for the host) leaves it out. `scripts/dev-build` builds it with
 # `--target wasm32-wasip2 -p flan-wasm`.
-default-members = ["flan-util", "flan", "fvi"]
+default-members = [
+    "flan-util",
+    "flan-text-width",
+    "flan-data-model",
+    "flan",
+    "fvi",
+]
 
 [workspace.package]
 version = "0.0.1"
@@ -18,5 +31,10 @@ publish = false
 
 [workspace.dependencies]
 flan = { path = "flan" }
+flan-data-model = { path = "flan-data-model" }
+flan-text-width = { path = "flan-text-width" }
 flan-util = { path = "flan-util" }
+num-bigint = "0.4"
+unicode-segmentation = "1.12"
+unicode-width = "0.2"
 wit-bindgen = "0.63"

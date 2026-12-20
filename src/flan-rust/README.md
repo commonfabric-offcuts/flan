@@ -9,6 +9,11 @@ mirroring the architecture of `src/flan-js/`:
   * `flan-util/`: foundational utilities (WTF-8 strings, identifier and tag
     syntax predicates, source spans and line/column tracking, strict hex and
     unpadded base64url codecs, format limits, and error types).
+  * `flan-text-width/`: terminal display width by grapheme cluster, skipping
+    standard terminal escape sequences.
+  * `flan-data-model/`: all 14 interchange `FabricValue` types, data-model
+    equality and total order, intra-type comparisons, and ECMA-262 `float`
+    formatting.
   * `flan/`: the umbrella library crate, re-exporting the public API.
 * `fvi/`: placeholder CLI binary, built both natively and for `wasm32-wasip2`.
   The full `fvi` runs the system Flan program
@@ -23,8 +28,15 @@ mirroring the architecture of `src/flan-js/`:
 * `flan-util`: WTF-8 string storage and code-point operations, identifier and
   tag syntax validation, source span and line/column location tracking, strict
   hex and base64url byte codecs, and structured syntax/runtime error types.
-* The data model, FVAL1 codec, Flan parser and evaluator, terminal styling, and
-  the `flan` binary are not yet implemented.
+* `flan-text-width`: grapheme-cluster terminal display width and escape
+  sequence scanning.
+* `flan-data-model`: all 14 interchange data types (`null`, `undefined`,
+  `boolean`, arbitrary-precision `int`, IEEE 754 `float`, WTF-8 `string`,
+  `symbol`, `blob`, `hash`, `quant`, `array` with holes, sorted `record`,
+  `pickle`, `message`), data-model equality and ordering, intra-type
+  comparisons, and canonical `float` formatting.
+* The FVAL1 codec, Flan parser and evaluator, terminal styling, and the `flan`
+  binary are not yet implemented.
 
 ## Layout and build output
 
