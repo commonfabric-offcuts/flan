@@ -73,8 +73,9 @@ method call's are: `#.round(2, mode: @half)`.
   followed by `..` begins no message.
 * The name and each keyword are an [identifier](README.md#identifiers), a word
   which is a value or a reserved word included (`#.if(null: true)`), or a
-  [`string`](string.md) literal, whose content is the name, for any other
-  (`#."op +"(1)`, `#."get size"()`, `#.""()`).
+  [`string`](../../../src/flan-system/skeletons/core/base/String.flan) literal,
+  whose content is the name, for any other (`#."op +"(1)`, `#."get size"()`,
+  `#.""()`).
 * The positional arguments come first, each a value, and then the keyword
   arguments, each a keyword, a `:`, and a value. A positional argument after a
   keyword argument is a syntax error, and so is a keyword given twice, and a

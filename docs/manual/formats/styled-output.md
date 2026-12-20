@@ -146,7 +146,8 @@ The text is laid out when the width is a number of columns, with a palette or
 without one. A right margin and a border are a palette's, so text with no
 palette has neither: it is wrapped, and that is all.
 
-A line's columns are its [display width](../data-model/string.md#display-width),
+A line's columns are its [display
+width](../../../src/flan-system/skeletons/core/base/String.flan#display-width),
 so a wide character takes two, and a grapheme cluster is one unit, which is
 never split.
 

@@ -56,7 +56,8 @@ What "the same content" means for each type:
   `-0.0` is not equal to `0.0`. (IEEE 754's own comparison says the opposite
   of both.) Two floats are equal exactly when FVAL1 writes them the same.
 * [`hash`](hash.md) -- Equal algorithm tags, and equal payloads.
-* [`int`](int.md) -- The same integer.
+* [`int`](../../../src/flan-system/skeletons/core/base/Int.flan) -- The same
+  integer.
 * [`message`](message.md) -- Equal names, equal positional arguments, and
   equal keyword arguments.
 * [`null`](null.md) and [`undefined`](undefined.md) -- Each type's one value
@@ -67,10 +68,10 @@ What "the same content" means for each type:
   to one with a `float` value.
 * [`record`](record.md) -- The same keys, and under each key, equal values.
   Properties have no order, so the order they were written in has no bearing.
-* [`string`](string.md) -- The same code points, in the same order. Nothing
-  is normalized: a letter with an accent is not equal to the same letter
-  followed by a combining accent. An unpaired surrogate is a code point like
-  any other.
+* [`string`](../../../src/flan-system/skeletons/core/base/String.flan) -- The
+  same code points, in the same order. Nothing is normalized: a letter with an
+  accent is not equal to the same letter followed by a combining accent. An
+  unpaired surrogate is a code point like any other.
 * [`symbol`](symbol.md) -- The same string.
 
 A value's parts (an array's elements, a record's values, a pickle's tag and
@@ -125,7 +126,7 @@ Two values of one type are in the order the type defines:
 * [`float`](float.md) -- By number, from `-infinity` up to `+infinity`, with
   `-0.0` before `0.0`, and with `nan` after every other `float`.
 * [`hash`](hash.md) -- By algorithm tag, and for two of one tag, by payload.
-* [`int`](int.md) -- By number.
+* [`int`](../../../src/flan-system/skeletons/core/base/Int.flan) -- By number.
 * [`message`](message.md) -- By name, then by positional arguments, and then
   by keyword arguments, each as its type orders them.
 * [`null`](null.md) and [`undefined`](undefined.md) -- Each type has one
@@ -140,9 +141,10 @@ Two values of one type are in the order the type defines:
   which is before the other's is before the other, and if the keys are the
   same, the two values are in their own order. A record whose properties are the first ones of another is before
   it.
-* [`string`](string.md) -- By the first code point at which the two differ,
-  the lesser code point first, an unpaired surrogate being a code point like
-  any other. A string which is the beginning of another is before it.
+* [`string`](../../../src/flan-system/skeletons/core/base/String.flan) -- By the
+  first code point at which the two differ, the lesser code point first, an
+  unpaired surrogate being a code point like any other. A string which is the
+  beginning of another is before it.
 * [`symbol`](symbol.md) -- As the two symbols' strings are. This is the
   order a record's keys are in.
 
@@ -243,13 +245,14 @@ and
 * [`boolean`](boolean.md) -- `true`
 * [`float`](float.md) -- `3.14159`
 * [`hash`](hash.md) -- `#base64[md5: CY9rzUYh03PK3k6DJie09g]`
-* [`int`](int.md) -- `76543`
+* [`int`](../../../src/flan-system/skeletons/core/base/Int.flan) -- `76543`
 * [`message`](message.md) -- `#.round(2, mode: @half)`
 * [`null`](null.md) -- `null`
 * [`pickle`](pickle.md) -- `#MyType@123 { x: 876 }`
 * [`quant`](quant.md) -- `#quant[durationNsec: 123123456]`
 * [`record`](record.md) -- `{ key: "value", otherKey: ["other", "value"] }`
-* [`string`](string.md) -- `"I am stringy!"`
+* [`string`](../../../src/flan-system/skeletons/core/base/String.flan) --
+  `"I am stringy!"`
 * [`symbol`](symbol.md) -- `@MySymbol`
 * [`undefined`](undefined.md) -- `undefined`
 
@@ -318,9 +321,10 @@ An identifier is a token: it cannot contain whitespace or comments.
 Identifiers are used for unquoted symbol names, and the components of
 [tags](#tags) follow the same rule, so an identifier is also a tag (one with
 no prefix and no version) and may be an unquoted record key. For a record key
-or a symbol name, a quoted [`string`](string.md) is also accepted, which is
-how a name that doesn't fit the unquoted syntax (including the empty string)
-gets written.
+or a symbol name, a quoted
+[`string`](../../../src/flan-system/skeletons/core/base/String.flan) is also
+accepted, which is how a name that doesn't fit the unquoted syntax (including
+the empty string) gets written.
 
 ### Minimal whole numbers
 

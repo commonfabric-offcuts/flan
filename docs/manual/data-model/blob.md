@@ -35,9 +35,9 @@ the digits, and these rules for the base and the digits are a hash's too.
 
 * The base is `0x` for hex or `base64` for base64, in lowercase, right after
   the `#` with no whitespace or comment between, as a pickle's tag follows
-  its `#`. The hex base is the prefix of a hex [`int`](int.md#fval1-syntax)
-  literal; base64, for which number literals have no prefix, has a word
-  instead.
+  its `#`. The hex base is the prefix of a hex
+  [`int`](../../../src/flan-system/skeletons/core/base/Int.flan#fval1-syntax)
+  literal; base64, for which number literals have no prefix, has a word instead.
 * A tag begins with a letter or `_`, so a `#` followed by a digit begins no
   tag, and anything there other than the base `0x` is a syntax error,
   reported as an invalid tag: `#0X[01]` is ``Invalid tag: `0X`.``, and

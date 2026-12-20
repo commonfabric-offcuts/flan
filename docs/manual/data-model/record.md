@@ -52,12 +52,12 @@ recordKey ::= tag | wholeNumber | string
 * A key, written quoted or not, is the symbol of that name: `{ 10: "x" }`
   has the single key `@"10"`, `{ Tag@1: 1 }` the single key `@Tag@1`, and
   `{ "a b": 1 }` the single key `@"a b"`. A quoted key looks like a
-  [`string`](string.md) but is a symbol all the same. The words the value
-  syntax reserves are keys like any other identifier: `{ true: 1 }` has the
-  key `@true`.
-* Quoted [`string`](string.md) syntax for keys can be used to write any key
-  name, including ones with spaces or other characters outside the unquoted
-  syntax, and the empty name.
+  [`string`](../../../src/flan-system/skeletons/core/base/String.flan) but is a
+  symbol all the same. The words the value syntax reserves are keys like any
+  other identifier: `{ true: 1 }` has the key `@true`.
+* Quoted [`string`](../../../src/flan-system/skeletons/core/base/String.flan)
+  syntax for keys can be used to write any key name, including ones with spaces
+  or other characters outside the unquoted syntax, and the empty name.
 * A key may appear only once, however it is written: `{ a: 1, a: 2 }` and
   `{ 10: 1, "10": 2 }` are syntax errors, as a duplicate key is in
   [FVJ1](../formats/fvj1.md) and [JSON](../formats/json.md) text.

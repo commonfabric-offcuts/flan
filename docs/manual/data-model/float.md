@@ -9,9 +9,9 @@ corresponds to the JavaScript `number` of the Common Fabric
 [`labs`](https://github.com/commonfabric/labs) project's data model, which
 likewise includes `-0`, the infinities, and NaN.
 
-`float` and [`int`](int.md) are distinct types: `1` is an `int` and `1.0` is a
-`float`. Every float is written in a way that cannot be mistaken for an `int`,
-and vice versa.
+`float` and [`int`](../../../src/flan-system/skeletons/core/base/Int.flan) are
+distinct types: `1` is an `int` and `1.0` is a `float`. Every float is written
+in a way that cannot be mistaken for an `int`, and vice versa.
 
 Two `float`s are [equal](README.md#equality) when they are the same number, with
 `nan` equal to `nan`, and `-0.0` not equal to `0.0`. A `float` is never equal to

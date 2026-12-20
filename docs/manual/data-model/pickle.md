@@ -188,11 +188,12 @@ tag         ::= (component ".")+ component ("@" version)?
 * The tag may be outside the type tag syntax, for values that are not for
   interchange: an unquoted tag with prefixes and no version
   (`com.example.Draft`, `a.b`), or an arbitrary double-quoted
-  [`string`](string.md), whose content is the tag (including the empty
-  string, and a string whose content is a type tag, which is then just that
-  tag). Such a pickle is a value like any other, but FVAL1 cannot write
-  it. The rules of the unquoted [tag syntax](README.md#tags) still apply:
-  `a..b` and `Abc@0` are syntax errors in Flan too.
+  [`string`](../../../src/flan-system/skeletons/core/base/String.flan), whose
+  content is the tag (including the empty string, and a string whose content is
+  a type tag, which is then just that tag). Such a pickle is a value like any
+  other, but FVAL1 cannot write it. The rules of the unquoted [tag
+  syntax](README.md#tags) still apply: `a..b` and `Abc@0` are syntax errors in
+  Flan too.
 * An unquoted tag of a single component needs a version, as in FVAL1: a `#`
   followed by an identifier other than `base64` and `quant` (which begin
   forms of their own), such as `#widget(1)`, `#_x(1)`, or `#widget` alone, is

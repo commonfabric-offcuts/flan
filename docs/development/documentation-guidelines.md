@@ -70,7 +70,7 @@ class has a page in the reference. Each statement is in one of them:
 * **A topic too long for an entry** is a section of the manual, outside
   "Methods", named for the topic. The entry has the gist, and links to it, as
   that of `.displayWidth` does to [display
-  width](../manual/data-model/string.md#display-width).
+  width](../../src/flan-system/skeletons/core/base/String.flan#display-width).
 * **The reference's description of the class** is a summary for a reader who
   has only that page, with a link to the manual's page, which specifies what it
   summarizes. Nothing is stated there alone.

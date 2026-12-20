@@ -73,8 +73,9 @@ alike.
   error, located at the start of the sequence; it is never read as a
   replacement character.
 * An unpaired surrogate cannot appear in well-formed UTF-8, so the only way to
-  write one in a [`string`](../../data-model/string.md) is in a `\u{...}`
-  escape; on output it is always written in one.
+  write one in a
+  [`string`](../../../../src/flan-system/skeletons/core/base/String.flan) is in
+  a `\u{...}` escape; on output it is always written in one.
 * UTF-8 text carries no byte order mark. A leading `U+FEFF` is an ordinary
   character, which begins no token and so is a syntax error (`Unexpected
   character`).
@@ -168,7 +169,7 @@ indented form:
   [`quant`](../../data-model/quant.md#canonical-output-syntax).
 * A `string` with a newline in it, though unstructured, is written across
   lines, as a multi-line string; see
-  [`string`](../../data-model/string.md#canonical-output-syntax).
+  [`string`](../../../../src/flan-system/skeletons/core/base/String.flan#canonical-output-syntax).
 
 Neither form writes the [format prefix](#format-prefix) by default. Either may
 be asked to (`fvi --write-format=compact,prefixed` or `--write-format=prefixed`
@@ -304,13 +305,13 @@ Where each group's productions and rules are defined:
 * [`null`](../../data-model/null.md#fval1-syntax),
   [`undefined`](../../data-model/undefined.md#fval1-syntax), and
   [`boolean`](../../data-model/boolean.md#fval1-syntax).
-* [`int`](../../data-model/int.md#fval1-syntax): signs, prefixes,
-  `_` spacing, and leading zeros.
+* [`int`](../../../../src/flan-system/skeletons/core/base/Int.flan#fval1-syntax):
+  signs, prefixes, `_` spacing, and leading zeros.
 * [`float`](../../data-model/float.md#fval1-syntax): the dot, exponents, `_`
   spacing, and the non-finite values.
-* [`string`](../../data-model/string.md#fval1-syntax): the characters that
-  stand for themselves, what each escape means, and the lines, indentation,
-  and quotes of a multi-line string.
+* [`string`](../../../../src/flan-system/skeletons/core/base/String.flan#fval1-syntax):
+  the characters that stand for themselves, what each escape means, and the
+  lines, indentation, and quotes of a multi-line string.
 * [`symbol`](../../data-model/symbol.md#fval1-syntax): where an unquoted
   name ends.
 * [`blob`](../../data-model/blob.md#fval1-syntax): bases, digits, and

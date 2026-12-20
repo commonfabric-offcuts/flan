@@ -46,7 +46,7 @@ within a symbol's limit of 1024 code points (below).
 ### Numbers
 
 * An `int` has arbitrary precision: no fixed width and no overflow. Defined in:
-  [`int`](./data-model/int.md#overview-and-semantics).
+  [`int`](../../src/flan-system/skeletons/core/base/Int.flan#overview-and-semantics).
 * A `float` is an IEEE 754 binary64 value: finite magnitudes from `5e-324` to
   `1.7976931348623157e+308`, plus `-0.0`, the infinities, and `nan`. Defined in:
   [`float`](./data-model/float.md#overview-and-semantics).
@@ -72,15 +72,16 @@ within a symbol's limit of 1024 code points (below).
   in: [Text encoding](./formats/fval1/README.md#text-encoding).
 * A `string` holds any code points from `0` through `10ffff`, unpaired
   surrogates included. Defined in:
-  [`string`](./data-model/string.md#overview-and-semantics).
+  [`string`](../../src/flan-system/skeletons/core/base/String.flan#overview-and-semantics).
 * A `\u{...}` escape holds one or more code points, each of one or more hex
   digits and at most `10ffff`. Defined in:
-  [`string`](./data-model/string.md#fval1-syntax).
+  [`string`](../../src/flan-system/skeletons/core/base/String.flan#fval1-syntax).
 * In a string literal, no ASCII control character appears raw except tab, and
   the line breaks that end the lines of a multi-line string. Defined in:
-  [`string`](./data-model/string.md#fval1-syntax).
+  [`string`](../../src/flan-system/skeletons/core/base/String.flan#fval1-syntax).
 * An unpaired surrogate appears in text only in a `\u{...}` escape. Defined
-  in: [`string`](./data-model/string.md#fval1-syntax).
+  in:
+  [`string`](../../src/flan-system/skeletons/core/base/String.flan#fval1-syntax).
 * A JSON `\u` escape has exactly four hex digits, and no character below U+0020
   appears raw in a JSON string. Defined in: [JSON
   grammars](./formats/json.md#the-grammars).
@@ -427,21 +428,22 @@ carry its state from one time round to the next.
     its length: 150 million newlines write as compact FVAL1 in about 3
     seconds and 1.0 GiB, as JSON in about 7 seconds and 1.8 GiB, and as
     indented FVAL1, where the string is a
-    [multi-line string](./data-model/string.md#multi-line-strings) of that
-    many lines, in about 6.5 seconds and 750 MiB. A `blob` value is written as two hex digits per byte
-    in FVAL1 and as four base64 digits per three bytes in FVJ1, so it is that
-    error past about 268 million bytes as FVAL1 and about 402 million as FVJ1:
-    one of 150 million bytes writes as compact FVAL1 in under a second and 1.2
-    GiB, and as indented FVAL1 in about 1.3 seconds and 1.3 GiB, and one of
-    300 million is that error as FVAL1 and writes as FVJ1 in about a second
-    and 1.9 GiB. With `on`, a `blob` value's digits are still one piece in
-    compact FVAL1 and in FVJ1, so those bounds hold there; in indented FVAL1
-    they are made a slice of lines at a time, so that the one of 300 million
-    bytes writes as indented FVAL1 in about 2.2 seconds and 1.2 GiB, where
-    with `off` it is that error. Likewise with `on`, an array of 270 strings
-    of 2 million characters each writes as compact FVAL1 (540 million
-    characters) in about 1.4 seconds and 1.2 GiB, where with `off` it is
-    that error.
+    [multi-line
+    string](../../src/flan-system/skeletons/core/base/String.flan#multi-line-strings)
+    of that many lines, in about 6.5 seconds and 750 MiB. A `blob` value is
+    written as two hex digits per byte in FVAL1 and as four base64 digits per
+    three bytes in FVJ1, so it is that error past about 268 million bytes as
+    FVAL1 and about 402 million as FVJ1: one of 150 million bytes writes as
+    compact FVAL1 in under a second and 1.2 GiB, and as indented FVAL1 in about
+    1.3 seconds and 1.3 GiB, and one of 300 million is that error as FVAL1 and
+    writes as FVJ1 in about a second and 1.9 GiB. With `on`, a `blob` value's
+    digits are still one piece in compact FVAL1 and in FVJ1, so those bounds
+    hold there; in indented FVAL1 they are made a slice of lines at a time, so
+    that the one of 300 million bytes writes as indented FVAL1 in about 2.2
+    seconds and 1.2 GiB, where with `off` it is that error. Likewise with `on`,
+    an array of 270 strings of 2 million characters each writes as compact FVAL1
+    (540 million characters) in about 1.4 seconds and 1.2 GiB, where with `off`
+    it is that error.
 
   A string literal of 536,870,886 ASCII characters reads in under a second and
   about 0.7 GiB, and one of 2^27 code points outside the Basic Multilingual

@@ -110,7 +110,7 @@ true
 export const jsonc :: ValueFormat = throw #core.DocSkeleton@1 {}
 
 ---
-Text, read as [strings](../../../../docs/manual/data-model/string.md): all of it
+Text, read as [strings](./base/String.flan): all of it
 as one, or divided at newlines or nulls.
 
 ```console
