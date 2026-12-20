@@ -57,11 +57,12 @@ those four are tags like any other.
 
 ## `KeyPair@1`
 
-An asymmetric cryptographic key pair, as the name of its algorithm and the
-raw bytes of its public and private keys: `FabricKeyPair` in `labs` (section
-1.4.11), in the state that holds the key bytes. Nothing attaches a meaning to
-the algorithm name or checks the key bytes against it; the convention is the
-Web Crypto normalized spelling, such as `Ed25519` or `RSA-PSS`.
+An asymmetric cryptographic key pair, as the name of its algorithm and the raw
+bytes of its public and private keys: `FabricKeyPair` in `labs` ([section
+1.4.11](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#1411-fabrickeypair)),
+in the state that holds the key bytes. Nothing attaches a meaning to the
+algorithm name or checks the key bytes against it; the convention is the Web
+Crypto normalized spelling, such as `Ed25519` or `RSA-PSS`.
 
 The payload is a [`record`](record.md) of exactly three properties:
 `algorithm`, a non-empty [`string`](string.md), and `publicKey` and
@@ -87,9 +88,10 @@ fvj1:{"/KeyPair@1":{"algorithm":"Ed25519","privateKey":{"/Bytes@1":"Aw"},"public
 ## `Unavailable@1`
 
 A marker standing in for data that is not available, saying why:
-`FabricUnavailable` in `labs` (section 1.4.12). A system can carry one where
-a value is expected, so that a consumer can tell "not yet" from "never" from
-"broken".
+`FabricUnavailable` in `labs` ([section
+1.4.12](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#1412-fabricunavailable)).
+A system can carry one where a value is expected, so that a consumer can tell
+"not yet" from "never" from "broken".
 
 The payload is a [`record`](record.md) of [`string`](string.md)s:
 
@@ -129,12 +131,23 @@ $ fvi --read-format=fvj1 'it.payload[@reason]' <<<'fvj1:{"/Unavailable@1":{"reas
 
 ## References
 
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/1-fabric-values.md`, sections 1.4.11
-  (`FabricKeyPair`) and 1.4.12 (`FabricUnavailable`): the kinds of value the
-  two tags stand for; `3-json-encoding.md` section 3: the FVJ1 state of each,
-  and the states a reader takes; and `2-hash-byte-format.md` sections 4.17
-  and 4.18: `KeyPair@1` and `Unavailable@1` hashed as pickles.
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
+  sections
+  [1.4.11](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#1411-fabrickeypair)
+  (`FabricKeyPair`) and
+  [1.4.12](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#1412-fabricunavailable)
+  (`FabricUnavailable`): the kinds of value the two tags stand for;
+  [`3-json-encoding.md`](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md),
+  [section
+  3](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#3-standard-type-encodings):
+  the FVJ1 state of each, and the states a reader takes; and
+  [`2-hash-byte-format.md`](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md),
+  sections
+  [4.17](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#417-fabrickeypair)
+  and
+  [4.18](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#418-fabricunavailable):
+  `KeyPair@1` and `Unavailable@1` hashed as pickles.
 * The W3C [Web Cryptography API Level 2](https://www.w3.org/TR/webcrypto-2/)
   (First Public Working Draft, 22 April 2025), section
   [Algorithm normalization](https://www.w3.org/TR/webcrypto-2/#algorithm-normalization):

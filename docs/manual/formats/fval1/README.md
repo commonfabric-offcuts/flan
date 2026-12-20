@@ -348,7 +348,10 @@ See also:
   which the encoding section requires.
 * The Unicode Standard: code points, surrogates, and the character categories
   the syntax refers to.
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/1-fabric-values.md`: the data model
-  whose values FVAL1 writes, and sections 2.5.1 through 2.5.3, the tag
-  syntaxes it carries.
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`1-fabric-values.md`](../../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md):
+  the data model whose values FVAL1 writes, and sections
+  [2.5.1](../../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#251-syntax)
+  through
+  [2.5.3](../../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#253-interchange-and-implementation-latitude),
+  the tag syntaxes it carries.

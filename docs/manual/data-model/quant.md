@@ -196,17 +196,37 @@ page](../../reference/core/base/Quant.md) specifies. A `quant` has no `.length`,
 
 ## References
 
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/1-fabric-values.md`, sections 1.4.7
-  (`FabricEpochNsec`), 1.4.8 (`FabricEpochDay`), 1.4.13
-  (`FabricDurationNsec`), and 1.4.14 (`FabricDurationDay`): the kinds of value
-  the standard quant units stand for, and section 1.2: the reserved kinds of
-  value, a unit-and-number value among them; `3-json-encoding.md` section 3:
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
+  sections
+  [1.4.7](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#147-fabricepochnsec)
+  (`FabricEpochNsec`),
+  [1.4.8](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#148-fabricepochday)
+  (`FabricEpochDay`),
+  [1.4.13](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#1413-fabricdurationnsec)
+  (`FabricDurationNsec`), and
+  [1.4.14](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#1414-fabricdurationday)
+  (`FabricDurationDay`): the kinds of value the standard quant units stand for,
+  and [section
+  1.2](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#12-type-universe):
+  the reserved kinds of value, a unit-and-number value among them;
+  [`3-json-encoding.md`](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md),
+  [section
+  3](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#3-standard-type-encodings):
   the FVJ1 state of each standard quant unit's kind; and
-  `2-hash-byte-format.md` sections 4.9, 4.10, 4.20, and
-  4.21: the hash stream of each, and section 4.22: the tag byte `TAG_QUANT`
-  (`0x30`) and the stream of every other `quant`, with section 7.24's worked
-  examples.
+  [`2-hash-byte-format.md`](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md),
+  sections
+  [4.9](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#49-fabricepochnsec),
+  [4.10](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#410-fabricepochday),
+  [4.20](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#420-fabricdurationnsec),
+  and
+  [4.21](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#421-fabricdurationday):
+  the hash stream of each, and [section
+  4.22](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#422-unit-and-number-values-reserved):
+  the tag byte `TAG_QUANT` (`0x30`) and the stream of every other `quant`, with
+  [section
+  7.24](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#724-unit-and-number-values)'s
+  worked examples.
 * POSIX (IEEE Std 1003.1-2024), Base Definitions, [section
   3.125](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap03.html),
   Epoch: 1970-01-01T00:00:00Z, the instant `epochNsec` and `epochDay` count

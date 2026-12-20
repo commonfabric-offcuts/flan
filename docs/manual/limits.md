@@ -520,11 +520,16 @@ carry its state from one time round to the next.
 
 ## References
 
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/3-json-encoding.md` section 12: the
-  FVJ1 implementation guarantees and their floors, through the
-  [FVJ1](./formats/fvj1.md) page; and `1-fabric-values.md` section 2.5.1: the
-  size limits of a tag. The other limits of the data model and formats are
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`3-json-encoding.md`](../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md),
+  [section
+  12](../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#12-implementation-guarantees):
+  the FVJ1 implementation guarantees and their floors, through the
+  [FVJ1](./formats/fvj1.md) page; and
+  [`1-fabric-values.md`](../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
+  [section
+  2.5.1](../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#251-syntax):
+  the size limits of a tag. The other limits of the data model and formats are
   this manual's, on the pages each entry links.
 * [IEEE 754-2019](https://standards.ieee.org/ieee/754/6210/) binary64: the
   range of a `float`.

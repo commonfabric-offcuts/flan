@@ -265,10 +265,20 @@ then access the resulting value.
 
 ## References
 
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/1-fabric-values.md` section 1.2: the
-  reserved kinds of value, a message among them; `2-hash-byte-format.md`
-  section 4.23: the tag byte `TAG_MESSAGE` (`0x13`) and a message's stream,
-  with section 7.25's worked examples; and `3-json-encoding.md` section 3:
-  the FVJ1 standard type `Message@1` and its state, and section 12: a
-  message's depth.
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
+  [section
+  1.2](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#12-type-universe):
+  the reserved kinds of value, a message among them;
+  [`2-hash-byte-format.md`](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md),
+  [section
+  4.23](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#423-messages-reserved):
+  the tag byte `TAG_MESSAGE` (`0x13`) and a message's stream, with [section
+  7.25](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#725-messages)'s
+  worked examples; and
+  [`3-json-encoding.md`](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md),
+  [section
+  3](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#3-standard-type-encodings):
+  the FVJ1 standard type `Message@1` and its state, and [section
+  12](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#12-implementation-guarantees):
+  a message's depth.

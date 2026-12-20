@@ -48,14 +48,19 @@ immutable value. The linter allows
 
 ## References
 
-* The `labs` project
-  `docs/specs/space-model-formal-spec/1-fabric-values.md`: the data model this
-  package represents, its type set, and its equality rules (section 6.7,
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md):
+  the data model this package represents, its type set, and its equality rules
+  ([section
+  6.7](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#67-value-equality),
   under which `nan` equals itself and `-0.0` does not equal `0.0`, as
   `Object.is()` has it).
-* The `labs` project `docs/specs/space-model-formal-spec/2-hash-byte-format.md`
-  section 5: a record's keys in the order of their UTF-8 bytes, which is the
-  code point order `FabricRecord` keeps them in.
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`2-hash-byte-format.md`](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md),
+  [section
+  5](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#5-object-key-sorting):
+  a record's keys in the order of their UTF-8 bytes, which is the code point
+  order `FabricRecord` keeps them in.
 * The `labs` project `docs/specs/sparse-array-preservation.md`: arrays with
   holes as JS arrays with absent indices, which `FabricArray` follows.
 * The `labs` project `base/bytes/src/buffers.ts`: `toOwnedUint8Array()`,

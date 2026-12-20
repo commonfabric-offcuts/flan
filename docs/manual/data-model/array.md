@@ -248,6 +248,10 @@ A method which makes an array of this one keeps its holes as holes, but for
 
 ## References
 
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/1-fabric-values.md` sections 1.2 and
-  1.5: the plain array, and its holes.
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
+  sections
+  [1.2](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#12-type-universe)
+  and
+  [1.5](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#15-plain-containers):
+  the plain array, and its holes.

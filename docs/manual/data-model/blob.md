@@ -149,8 +149,10 @@ from 0 to 255, and a sequence that is not a `blob`, are errors.
 
 ## References
 
-* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project
-  `docs/specs/space-model-formal-spec/1-fabric-values.md` section 1.4.10:
+* The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
+  [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
+  [section
+  1.4.10](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#1410-fabricbytes):
   `FabricBytes`.
 * [RFC 4648](https://www.rfc-editor.org/rfc/rfc4648) section 5: the base64url
   alphabet the `base64` base uses, unpadded.

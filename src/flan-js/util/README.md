@@ -68,11 +68,18 @@ hex methods (`Uint8Array.fromBase64()` and the rest), `Base64Url`, `Hex`, and
 * The `Uint8Array` base64 and hex methods (TC39's `arraybuffer-base64`
   proposal, part of ECMAScript 2026), which `HostByteCodec` uses where the
   host has them.
-* `labs` `docs/specs/space-model-formal-spec/3-json-encoding.md` (`BigInt@1`): the
-  minimal two's complement encoding; and section 2.5 of `1-fabric-values.md`,
-  the type-tag syntax on which `TagSyntax` is based (it admits any case in
-  each component, and needs no version on a tag with no prefix), with the
-  size limits of its section 2.5.1.
+* The data model's specification, from `labs`:
+  [`3-json-encoding.md`](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md),
+  [section
+  3](../../../archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md#3-standard-type-encodings)
+  (`BigInt@1`), the minimal two's complement encoding; and [section
+  2.5](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#25-type-tags)
+  of
+  [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
+  the type-tag syntax on which `TagSyntax` is based (it admits any case in each
+  component, and needs no version on a tag with no prefix), with the size limits
+  of its [section
+  2.5.1](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md#251-syntax).
 * V8's `String::kMaxLength`, in `include/v8-primitive.h` (V8 14.6, the engine
   of Node 26): `(1 << 29) - 24` code units on a 64-bit host, the bound that
   `StringUtil.MAX_LENGTH` is.

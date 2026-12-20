@@ -133,6 +133,11 @@ of its own.
   Fabric [`labs`](https://github.com/commonfabric/labs) project". After that,
   `labs` alone does. The rule is for documentation files only: in a source
   file, its doc comments included, `labs` alone does throughout.
+* The specification of the data model is from `labs`, and is cited by its copy
+  in the [archive](../../archive/README.md). A documentation file names a
+  document of it by its file name, as a link to the copy, and links each section
+  which it cites to its heading there, so that the link check verifies both. A
+  source file gives the copy's path from the top of the project.
 * A documentation file which names something in code is named for it, in
   that name's case and style (`IfAst.md`, `debugger.md`), as the coding
   guidelines' [naming](./coding-guidelines/README.md#naming) rule states.
