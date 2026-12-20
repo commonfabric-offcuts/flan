@@ -67,14 +67,16 @@ $ flan
 ```
 
 Each limit but `recursionDepth`, `sourceNestingDepth`, and those in `fvj1`
-is one the implementation checks: past it, the value or text is an error
-which ends the run (see [errors past the
-limits](../flan/errors.md#errors-which-end-the-run)), and the figure here is the
-very one it checks against. `recursionDepth` and `sourceNestingDepth` are what
-is guaranteed, which the conformance suite tests: deeper may work, unchecked,
-until the engine's own bound ends the run. The figures in `fvj1` are
-guarantees too: past one, the implementation may still handle a value, except
-for depth, where `fvj1[@nestingDepth]` is the very limit `nestingDepth` names.
+is one the implementation checks, and the figure here is the very one it checks
+against. Past it, the value or text is an error which ends the run (see [errors
+past the limits](../flan/errors.md#errors-which-end-the-run)), but for
+`symbolLength`, past which it is an error that a `catch` can catch.
+`recursionDepth` and `sourceNestingDepth` are what is guaranteed, which the
+conformance suite tests: deeper may work, unchecked, until the engine's own
+bound ends the run. The figures in `fvj1` are guarantees too: past one, the
+implementation may still handle a value, except for `fvj1[@nestingDepth]` and
+`fvj1[@symbolLength]`, which are the very limits that `nestingDepth` and
+`symbolLength` name.
 
 ```console
 $ flan
