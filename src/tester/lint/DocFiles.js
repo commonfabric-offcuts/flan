@@ -20,6 +20,13 @@ export class DocFiles {
   static #SKIPPED_DIRS = new Set(['.git', 'node_modules', 'out']);
 
   /**
+   * @type {Set<string>} Directories never descended into, by path relative to
+   * the project directory: copies of another project's files, which are kept as
+   * they are there, and so are not this project's to check.
+   */
+  static #SKIPPED_PATHS = new Set(['archive/labs']);
+
+  /**
    * @type {Array<string>} The suffixes of the example files under `docs/`:
    * FVAL1 values (`.fval`) and Flan programs (`.flan`).
    */
@@ -41,9 +48,9 @@ export class DocFiles {
 
   /**
    * Loads every Markdown file (`*.md`) under the project directory, except
-   * under the directories named in {@link DocFiles.#SKIPPED_DIRS}. Paths are
-   * relative to the project directory, using `/` as the separator, and the
-   * result is sorted by path.
+   * under the directories in {@link DocFiles.#SKIPPED_DIRS} and
+   * {@link DocFiles.#SKIPPED_PATHS}. Paths are relative to the project
+   * directory, using `/` as the separator, and the result is sorted by path.
    *
    * @param {string} projectDir The project directory.
    * @returns {Promise<Array<MarkdownDoc>>} The files.
@@ -64,7 +71,8 @@ export class DocFiles {
 
   /**
    * Finds the files under a directory whose names pass a test, except under
-   * the directories named in {@link DocFiles.#SKIPPED_DIRS}.
+   * the directories in {@link DocFiles.#SKIPPED_DIRS} and
+   * {@link DocFiles.#SKIPPED_PATHS}.
    *
    * @param {string} projectDir The project directory, which the paths are
    *   relative to, using `/` as the separator.
@@ -73,7 +81,8 @@ export class DocFiles {
    * @returns {Promise<Array<string>>} The files' paths, sorted.
    */
   static async #pathsUnder(projectDir, dir, test) {
-    const paths = [];
+    const paths  = [];
+    const pathOf = (full) => relative(projectDir, full).split('\\').join('/');
 
     const walk = async (current) => {
       const entries = await readdir(current, { withFileTypes: true });
@@ -82,11 +91,12 @@ export class DocFiles {
         const full = join(current, entry.name);
 
         if (entry.isDirectory()) {
-          if (!DocFiles.#SKIPPED_DIRS.has(entry.name)) {
+          if (!(DocFiles.#SKIPPED_DIRS.has(entry.name)
+              || DocFiles.#SKIPPED_PATHS.has(pathOf(full)))) {
             await walk(full);
           }
         } else if (entry.isFile() && test(entry.name)) {
-          paths.push(relative(projectDir, full).split('\\').join('/'));
+          paths.push(pathOf(full));
         }
       }
     };

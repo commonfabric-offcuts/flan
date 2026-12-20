@@ -935,8 +935,8 @@ Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors, and the
 same check of each `TODO`.
 
 Docs: five checks over the project's Markdown files (every `*.md` outside
-`out/`) and the example files the manual ships beside them, each a script in
-`src/tester/lint/`:
+`out/` and `archive/labs/`, whose files are copies of another project's) and the
+example files the manual ships beside them, each a script in `src/tester/lint/`:
 
 * `check-docs.js`: the manual quotes code exactly where it does so. The
   default palettes in `src/flan-js/std-tty/export/DefaultPalette.js` are the

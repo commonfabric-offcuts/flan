@@ -116,6 +116,9 @@ To build it and try it yourself, see the
   test tooling (`src/tester`), and the editor tooling (`src/editors`), with
   Tree-sitter grammars for Flan, FVAL1, and the conformance case files, and a
   Zed extension.
+* [`archive`](./archive): copies of the specification of the data model, and of
+  its conformance fixtures, from the Common Fabric
+  [`labs`](https://github.com/commonfabric/labs) project.
 
 ## References
 
