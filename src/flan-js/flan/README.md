@@ -48,9 +48,10 @@ hashing: it is already fulfilled under Node, and elsewhere fulfills once
   `IsVoid`, `Literal`, `Loop`, `Message`, `StaticRef`, `Super`,
   `SuperConstruct`, `Throw`, `Try`, `VarDef`, `VarRef`, `VarSet`, and
   `VoidWrangler`).
-* Printing: `PrintFormat`, `PrintStyle`, and `PrintTextStyle`, how a value or
-  text is printed; `ValueFormatter` and `ValuePrinter`, which print values;
-  and `TextPrintSink`, a vat's print sink which writes text to a function.
+* Printing, by the rules of the manual's `docs/manual/formats/styled-output.md`:
+  `PrintFormat`, `PrintStyle`, and `PrintTextStyle`, how a value or text is
+  printed; `ValueFormatter` and `ValuePrinter`, which print values; and
+  `TextPrintSink`, a vat's print sink which writes text to a function.
 
 A public class may still have members which are not for hosts, each marked as
 such (`ImportSources.SYSTEM`, `VatMaker.SYSTEM`, and the `_testing_` members).

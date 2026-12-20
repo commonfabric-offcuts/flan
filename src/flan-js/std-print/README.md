@@ -16,6 +16,8 @@ nothing more to decide.
 
 ## References
 
-* The manual's `docs/manual/runtime/streams.md`: the print options, which
-  `PrintFormat`, `PrintStyle`, and `PrintTextStyle` represent, and what a
-  printed value and printed text are.
+* The manual's `docs/manual/runtime/data-formats.md`: the keyword arguments of a
+  data format's `write()`, which `PrintFormat` and `PrintStyle` represent;
+  `docs/manual/runtime/streams.md`: the style of `printStr()`, which
+  `PrintTextStyle` represents; and `docs/manual/formats/styled-output.md`: what
+  styled and laid out text is.

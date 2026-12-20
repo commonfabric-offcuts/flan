@@ -20,7 +20,7 @@ It resolves the write format, the `--tty` option, the
 detects into a format and the keyword arguments that its
 [`write`](./runtime/data-formats.md#the-print-keyword-arguments) takes: a layout, a
 prefix or none, a width or none, whether the text is written as it is made, and
-for color one whole palette, each of its colors [resolved](./runtime/tty.md#colors) to exactly
+for color one whole palette, each of its colors [resolved](./runtime/tty.md#colors-per-depth) to exactly
 the color to write. Each result is then printed with those, by what prints
 for a data format's `write`. So a program which calls that format's `write`
 with the same keyword arguments writes exactly what `fvi` writes for a

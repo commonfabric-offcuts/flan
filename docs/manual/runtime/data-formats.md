@@ -455,103 +455,42 @@ $ flan --eval 'import { json } from core:dataFormats; json.write(stdout, [1.5, 2
 
 ## The style keyword arguments
 
-A printed value is laid out to a width, and styled, which is to say colored
-with ANSI escape sequences as `fvi` styles its results for a terminal, as
-the keyword arguments say. Where they do not say, the host decides: a value
-the program prints to `stdout` or `stderr` without a `palette` or a `width`
-takes them from the host's settings for that stream. `fvi` and
-[`flan`](../flan-cmd/README.md) work these out for each stream as `fvi`
-does for its results, from their [`--tty` option](../terminal-output.md) and
-what they detect about where the stream goes (so a stream which is not a
-terminal is plain, and not laid out, unless `--tty` says otherwise); a host
-with no such settings prints such a value plain, and not laid out, and so
-does a stream a [file system](./file-system.md) opens, which is never a
-terminal and has no settings. What the
-keyword arguments give is used as given: the program gives the palette to style by,
-each of its colors exactly the color to write, and no color is worked out
-from another.
+Two more of `write`'s keyword arguments have the value's text styled, which is
+to say colored with ANSI escape sequences, and laid out to a width. They are for
+every format, and [styled output](../formats/styled-output.md) specifies what
+each does to the text.
 
-The style keyword arguments are two more of `write`'s:
+* `palette :: ?Record`: the [palette](../formats/styled-output.md#palettes) to
+  style the text by. Without it, the host's palette for the stream, if it has
+  one; else the text is plain.
+* `width :: ?Int | @none`: the number of columns, from 50 through 10000, to [lay
+  the text out](../formats/styled-output.md#layout) to; or `@none`, for no
+  limit, with which it is not laid out at all. Without it, the host's width for
+  the stream, if it has one; else `@none`.
 
-* `palette :: ?Record`: the palette. Without it, the host's palette for the
-  stream, if it has one; else the output is plain.
-* `width :: ?Int | @none`: from 50 through 10000, or `@none`. Without
-  it, the host's width for the stream, if it has one; else `@none`.
+Each is used as given. No color is worked out from another, so it is for the
+program to give colors which the terminal it writes to can show. There is no
+keyword argument for a color depth, and a color given per depth is not a color
+here: [`core:tty`](./tty.md) has what a program needs to make a palette for a
+terminal, and for its depth.
 
-In detail:
+What a program leaves out, the host decides, for `stdout` and `stderr`, and for
+each by itself:
 
-* **`palette`** is what turns styling on, and is the palette the value is
-  styled by: a
-  [palette record](../formats/styled-output.md#style-records),
-  whose keys are span kinds and `default` and whose members are style
-  records, as the terminal-output page defines them. It is the whole
-  palette, used as given: a kind it does not name takes its style from the
-  `default` entry, and is not styled if there is none, and so an empty
-  record styles nothing. A member which is `null` is no entry for its kind.
-  With no `palette`, the value is styled by the host's palette for the
-  stream, or printed plain.
-* **`width`** is the [output width](../terminal-output.md#the-output-width), in
-  columns, to which the value is laid out by the
-  [layout rules](../formats/styled-output.md#layout), with or without a palette: each
-  line is wrapped there, a piece which is continued ending with `\`. With
-  `@none` there is no limit, and the text is not laid out at all. A right
-  margin and a border are a palette's, so plain text has neither; a palette
-  the program gives which names `border` needs a width of a number of
-  columns, and is an error without one. The host's palette is used without
-  its `border` where the width comes to `@none`.
+* `flan` and `fvi` work a palette and a width out from where the stream goes,
+  and from their [`--tty` option](../terminal-output.md). So a stream which is
+  not a terminal is plain, and not laid out, unless that option says otherwise.
+* A host with no such settings prints the value plain, and not laid out. No host
+  has any for a stream which a [file system](./file-system.md) opens, which is
+  never a terminal.
 
-A color in the palette, the `color` or the `background` of a style record, is
-exactly one color, and its form is how it is written:
-
-* A string naming a standard color (`"red"`, `"brightGreen"`, and the rest of
-  [the sixteen](./tty.md#colors)) is written as that color's own
-  code.
-* A string <code>xterm<i>N</i></code>, with _N_ from `0` through `255`, is
-  written as the 256-color index _N_.
-* A CSS-style RGB string, `#` and three or six hex digits, is written as
-  direct (24-bit) color.
-
-[How a span is written](../formats/styled-output.md#how-a-span-is-written) gives the
-escape sequence of each. Colors of different forms may be in one palette and
-in one style, and each is written as given: nothing is changed to suit a
-terminal, so it is for the program to give colors which the terminal it
-writes to can show. There is no keyword argument for a color depth, and the
-record
-which gives a color per depth, which `fvi`'s own palettes may hold, is not a
-color here.
-
-`width` is the key of that name in the record of `fvi`'s
-[`--tty` option](../terminal-output.md#the---tty-option), without what that
-option detects: there is no `@auto`, and with no `width` the width is the
-host's, which is how a terminal's comes in. `palette` has no counterpart there:
-that option's `color` picks or detects a depth, its `colorMode` chooses
-between `fvi`'s own default palettes, and its `paletteOverrides` are laid
-over the one chosen, all of which is `fvi` deciding what to print with;
-`write` takes a palette whole and has no depths, defaults, or modes.
-
-These keyword arguments are what `fvi` itself prints its results with: it
-resolves its write format, its `--tty` option, and what it detects about the
-output into the keyword arguments on this page, its palette's colors each
-[resolved](./tty.md#colors) to one color of the depth in force, and
-each result is printed as its format's `write` would print it with them.
-
-Every format is styled, as every write format of `fvi` is. Each styled span
-ends reset, so that what is printed does not change the style of what
-follows it.
+A palette which names `border` needs a width which is a number of columns, and
+is an error without one. The host's own palette is no error there: it is used
+without its `border` where the width comes to `@none`.
 
 ```console
 $ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, { a: [1, "x", true] }, layout: @compact, palette: { int: { color: "blue" }, key: { bold: true }, string: { color: "green" } })' | cat -v
 {^[[1ma^[[0m:[^[[34m1^[[0m,^[[32m"x"^[[0m,true]}
-
-$ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, { a: [1, "x"] }, layout: @compact, palette: { int: { color: "xterm28" }, key: { color: "red" }, string: { background: "brightBlack", color: "#a6e22e" } })' | cat -v
-{^[[31ma^[[0m:[^[[38;5;28m1^[[0m,^[[38;2;166;226;46;100m"x"^[[0m]}
-
-$ flan --eval 'import { debug } from core:dataFormats; debug.write(stdout, { a: 1 }, width: 50, palette: { border: { background: "white" }, key: { color: "red" } })' | cat -v
-^[[47m                                                  ^[[0m
-^[[47m ^[[0m{                                               ^[[47m ^[[0m
-^[[47m ^[[0m  ^[[31ma^[[0m: 1                                          ^[[47m ^[[0m
-^[[47m ^[[0m}                                               ^[[47m ^[[0m
-^[[47m                                                  ^[[0m
 
 $ flan
 > import { debug } from core:dataFormats
@@ -564,10 +503,9 @@ $ flan
 entry5:1:1-52: Print option `palette` must be a palette record: Invalid color: must be one color, as a string; got a value of class `Record`.
 ```
 
-A style keyword argument of the wrong class, a symbol which names no width,
-a width
-outside the range, a record which is not a well-formed palette record (a
-per-mode record of `fvi`'s among them, and a palette with a color which is
-not one color), or a `border` with no width of a number of columns is a
-[runtime error](../flan/errors.md#runtime-error-catalog), and nothing of the
-value is printed.
+A style keyword argument of the wrong class, a symbol which names no width, a
+width outside the range, a record which is not a well-formed palette (one with a
+color which is not exactly one color among them), or a `border` with no width of
+a number of columns is a [runtime
+error](../flan/errors.md#runtime-error-catalog), and nothing of the value is
+printed.

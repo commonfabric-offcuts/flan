@@ -317,13 +317,18 @@ not a one-code-point string, and a sequence that is not a `string`, are errors.
 A string's display width, its
 [`.displayWidth`](../../../src/flan-system/skeletons/core/base/String.flan#displaywidth),
 is the number of monospace cells the string occupies when written on one line.
-It is measured as the `fvi` manual's [terminal output
-page](../formats/styled-output.md#the-right-margin) defines columns (grapheme clusters,
-Unicode East Asian Width and emoji data), so that a wide character counts two, a
-combining mark counts none, and an emoji sequence counts two as one cluster.
-Where `.length` counts code points, `.displayWidth` counts cells: `"é"` is `1`
-whether written as one code point or as `e` plus a combining accent.
+It is also what the columns of [styled
+output](../formats/styled-output.md#layout) are counted by. Where `.length`
+counts code points, `.displayWidth` counts cells: `"é"` is `1` whether written
+as one code point or as `e` plus a combining accent.
 
+* **Characters.** Most characters count one; an East Asian wide or fullwidth
+  character, two, and so does one with emoji presentation; and a combining mark
+  or another non-spacing character, none. A grapheme cluster (a base character
+  with its marks, a flag, an emoji sequence) counts as one unit, so an emoji
+  sequence counts two. The measure follows Unicode's East Asian Width and emoji
+  data. Terminals vary, so one may draw a character in more cells than it
+  counts, or in fewer.
 * **Control characters.** A newline or other control character counts none (the
   measure is of cells, not of lines), except `SUB` (`\u{1a}`), which counts one
   because xterm displays it as an error character.
@@ -356,15 +361,17 @@ $ flan
   the primitive types, `string` among them.
 * The Unicode Standard: code points and surrogate code units, which the content
   and escape rules are stated in terms of.
-* For `.displayWidth`: the `fvi` terminal output page's references, UAX #11
-  (East Asian Width), UTS #51 (Unicode Emoji), UAX #29 (grapheme clusters),
-  and `string-width`, the measure's implementation; ECMA-48 (ISO/IEC 6429)
-  for the forms of control sequences and control strings; and, for the other
-  escape sequences and for where a control string or other escape sequence
-  ends, Paul Williams' description of the DEC terminal parser
-  ([vt100.net](https://vt100.net/emu/dec_ansi_parser)), xterm's
-  [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html) and
-  source, and the parsers of Alacritty, WezTerm, and GNOME VTE; xterm's
+* For `.displayWidth`: Unicode [UAX #11](https://www.unicode.org/reports/tr11/)
+  (East Asian Width), [UTS #51](https://www.unicode.org/reports/tr51/) (Unicode
+  Emoji), and [UAX #29](https://www.unicode.org/reports/tr29/) (grapheme
+  clusters), through
+  [`string-width`](https://github.com/sindresorhus/string-width) (MIT) and
+  `Intl.Segmenter`; ECMA-48 (ISO/IEC 6429) for the forms of control sequences
+  and control strings; and, for the other escape sequences and for where a
+  control string or other escape sequence ends, Paul Williams' description of
+  the DEC terminal parser ([vt100.net](https://vt100.net/emu/dec_ansi_parser)),
+  xterm's [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html)
+  and source, and the parsers of Alacritty, WezTerm, and GNOME VTE; xterm's
   source also for `SUB`'s column.
 * Swift's multiline string literals (_The Swift Programming Language_, Swift
   6.4, "Strings and Characters",

@@ -76,7 +76,7 @@ The palettes here are
 [palette records](#the-default-palettes)
 of `fvi`'s kind: each key is a span kind or `default`, each member a style
 record (with any of `bold`, `dim`, `color`, and `background`) or `null`, and
-each color is one of the [forms `fvi` takes](#colors),
+each color is one of the [forms `fvi` takes](#colors-per-depth),
 including a record giving the color per depth. A data format's `write` takes
 a palette record whose colors are each one color; `resolvePalette` makes one
 of those from one of these.
@@ -90,7 +90,7 @@ of those from one of these.
 * `resolvePalette(palette :: Record, depth :: @ansi16 | @xterm256 | @rgb) ::
   Record` -- The palette record _palette_ with each color, the `color` and the
   `background` of each style record, replaced by the one color it is at _depth_,
-  as `fvi` [resolves](#colors) its palette's colors before
+  as `fvi` [resolves](#colors-per-depth) its palette's colors before
   printing. _depth_ is one of the depths of the `--tty` option's `color`.
   Everything else in the record is kept as it is, a `null` in place of a color
   or a style record included. A color given at the depth is that color; one not
@@ -203,7 +203,7 @@ The `dark` palette:
 }
 ```
 
-## Colors
+## Colors per depth
 
 A `color` or `background` in a palette of `fvi`'s, which is to say in a
 default palette or in the overrides, is one of:

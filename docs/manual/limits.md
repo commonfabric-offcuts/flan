@@ -513,7 +513,7 @@ carry its state from one time round to the next.
   output width](./terminal-output.md#the-output-width).
 * **Colors.** A palette's <code>xterm<i>N</i></code> index is `0` through `255`,
   and an RGB color has exactly three or six hex digits: see
-  [colors](./runtime/tty.md#colors).
+  [colors](./runtime/tty.md#colors-per-depth).
 * **The terminal query.** With a `colorMode` of `@auto`, `fvi` waits up to
   one second for a terminal that answers neither query: see [the color
   mode](./terminal-output.md#the-color-mode).
