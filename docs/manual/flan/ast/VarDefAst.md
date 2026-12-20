@@ -48,7 +48,8 @@ type VarDefAst = #core.flan.ast.VarDef@1 {
   [doc comment](../doc-comments.md#doc-comments). An optional declaration is
   written
   <code>const ?<i>name</i> = <i>expression</i></code> or <code>let ?<i>name</i>
-  = <i>expression</i></code>, and an [optional
+  = <i>expression</i></code> (with a `guard`, <code>const <i>name</i> ::
+  ?<i>guard</i> = <i>expression</i></code>), and an [optional
   argument](../expressions.md#expressions) desugars to one, as in [calls whose message is made as they run](./CallAst.md#calls-whose-message-is-made-as-they-run). A
   mutable optional declaration's variable may hold `void`, and may be given it
   by an optional `VarSet`.

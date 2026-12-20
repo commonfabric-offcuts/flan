@@ -150,13 +150,13 @@ describe('immutable guard-name rule (`MutableGuard`)', () => {
       const catchDirect = try {
         throw #test.Wrap@1 {}
       } catch (E) {
-        const ?skipped :: E = void
+        const skipped :: ?E = void
         => !skipped?
       }
 
       // Function statement name in a guard position (passes translation).
       fn fnName() :: Int => 1
-      const ?fnSkipped :: fnName = void
+      const fnSkipped :: ?fnName = void
 
       // Class with const instance var, static const var, helper, and
       // instance/static member classes.
@@ -179,7 +179,7 @@ describe('immutable guard-name rule (`MutableGuard`)', () => {
         public useInstance(a, b) :: Int {
           const check = fn (x :: IT, inner :: Inner) :: IT {
             const y :: IT = x + inner.v
-            const ?h :: helper = void
+            const h :: ?helper = void
             return h ?? y
           }
           return check(a, b)
@@ -187,7 +187,7 @@ describe('immutable guard-name rule (`MutableGuard`)', () => {
 
         static public useStatic(s :: ST, inner :: SInner) :: ST {
           const y :: ST = s
-          const ?h :: sHelper = void
+          const h :: ?sHelper = void
           return h ?? \`\${y}:\${inner.s}\`
         }
 

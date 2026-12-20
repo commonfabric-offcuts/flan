@@ -49,7 +49,7 @@ topLevelProgram ::= (import ";")* statement (";" statement)* ";"?
 module         ::= (import ";")* moduleStmt (";" moduleStmt)* ";"?
                  | (import (";" import)* ";"?)?
 moduleStmt     ::= statement
-                 | "export" ("const" "?"? name declGuard? "=" expression
+                 | "export" ("const" boundName "=" expression
                    | functionStmt | classStmt)
 import         ::= "import" "{" binding ("," binding)* "}" "from" source
                  | "import" name "from" source
@@ -58,9 +58,9 @@ source         ::= identifier ":" identifier?
 statement      ::= declaration | assignment | functionStmt | classStmt
                  | "unused" (declaration | functionStmt | classStmt)
                  | expression
-declaration    ::= "const" "?"? name declGuard? "=" expression
-                 | "let" "?"? name declGuard? "=" expression
-                 | "let" "?" name declGuard?
+declaration    ::= "const" boundName "=" expression
+                 | "let" boundName "=" expression
+                 | "let" ("?" name | name "::" "?" name)
 assignment     ::= name "=" (expression | "?" operand)
                  | name compoundOp expression
 compoundOp     ::= "+=" | "-=" | "*=" | "/=" | "%=" | "**=" | "<<=" | ">>="
@@ -71,16 +71,16 @@ classStmt      ::= "final"? "class" name ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
 classExpr      ::= "final"? "class" name? ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
-member         ::= "const" "?"? name declGuard? ("=" expression)?
-                 | "let" "?"? name declGuard? ("=" expression)?
+member         ::= "const" boundName ("=" expression)?
+                 | "let" boundName ("=" expression)?
                  | "constructor" "(" argDecls? ")" (block | "=>" result)
                  | "final"? "public" memberName "(" argDecls? ")" resultGuard?
                    (block | "=>" result)
                  | "fn" name "(" argDecls? ")" resultGuard? (block | "=>" result)
                  | "final"? "class" name ("extends" postfixed)?
                    "{" (member (";" member)* ";"?)? "}"
-                 | "static" "const" "?"? name declGuard? ("=" expression)?
-                 | "static" "let" "?"? name declGuard? ("=" expression)?
+                 | "static" "const" boundName ("=" expression)?
+                 | "static" "let" boundName ("=" expression)?
                  | "static" "final"? "public" memberName "(" argDecls? ")"
                    resultGuard? (block | "=>" result)
                  | "static" "fn" name "(" argDecls? ")" resultGuard?
@@ -108,17 +108,19 @@ argDecls       ::= positionals ("," keywordArgDecl)* ("," keywordRestArgDecl)?
                  | keywordArgDecl ("," keywordArgDecl)*
                    ("," keywordRestArgDecl)?
                  | keywordRestArgDecl
-keywordRestArgDecl ::= ("unused"? "..." ":" name | "..." ":" "-") argGuard?
+keywordRestArgDecl ::= ("unused"? "..." ":" name | "..." ":" "-") restGuard?
 positionals    ::= argDecl ("," argDecl)* ("," restArgDecl)?
                  | restArgDecl
-restArgDecl    ::= ("unused"? "..." name | "..." "-") argGuard?
-argDecl        ::= ("unused"? "?"? name | "?"? "-") argGuard?
-keywordArgDecl ::= ("unused"? memberName ":" "?"? name
-                 | "unused"? ":" "?"? name
-                 | memberName ":" "?"? "-") argGuard?
-argGuard       ::= "::" name
-declGuard      ::= "::" name
-resultGuard    ::= "::" ("?"? name | "void")
+restArgDecl    ::= ("unused"? "..." name | "..." "-") restGuard?
+argDecl        ::= "unused"? boundName | boundNothing
+keywordArgDecl ::= "unused"? memberName ":" boundName
+                 | "unused"? ":" boundName
+                 | memberName ":" boundNothing
+boundName      ::= "?"? name | name guard
+boundNothing   ::= "?"? "-" | "-" guard
+guard          ::= "::" "?"? name
+restGuard      ::= "::" name
+resultGuard    ::= guard | "::" "void"
 comparison     ::= operand comparisonOp operand
 logical        ::= conjunct (("&&" | "||") conjunct)+
 conjunct       ::= comparison | operand
@@ -259,17 +261,20 @@ and which are
 computed values is as the [expressions](./expressions.md#expressions) section
 states.
 
-An `argGuard` gives a declared argument its
-[argument guard](./functions.md#argument-guards) (a `name`, never `void`), a
-`declGuard` gives a [`const`](./declarations.md#const-declarations) or
-[`let`](./declarations.md#let-declarations-and-assignments) declaration or a
+A `guard` gives what it follows its [guard](./guards.md), a `name`, never
+`void`. Its `?`, which applies to the whole of the guard after it, [allows
+`void`](./guards.md#guards-which-allow-void); so does the `?` of a `boundName`
+or a `boundNothing` which has no `guard`. A `boundName` is what an
+[argument](./functions.md#argument-guards), a
+[`const`](./declarations.md#const-declarations) or
+[`let`](./declarations.md#let-declarations-and-assignments) declaration, or a
 [class member](./classes.md#instance-variables) (`const` or `let`, instance or
-static) its guard (a `name`, never `void`, on the same line as the name and any
-`=`), and a `resultGuard` gives a function, method, or helper function its
-[result guard](./functions.md#result-guards) (a `constructor` takes none; its
-`?`, which applies to the whole of the guard after it, lets the function produce
-`void`; a `:: void` function takes a `block` body with no result expression and
-no `return` with a value, not `=>`); `::` is one token, tried ahead of `:`.
+static) binds, and in all but an argument its `guard` is on the same line as the
+name and any `=`. A `restGuard` is the `guard` of a rest argument, which is
+never `void`. A `resultGuard` gives a function, method, or helper function its
+[result guard](./functions.md#result-guards) (a `constructor` takes none; a `::
+void` function takes a `block` body with no result expression and no `return`
+with a value, not `=>`). `::` is one token, tried ahead of `:`.
 
 A `template` is one form, its text read character by character as
 [templates](./templates.md#templates) states, not as tokens: a `templateText` is

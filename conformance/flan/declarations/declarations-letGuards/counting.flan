@@ -6,7 +6,7 @@ class CountingInt {
   }
 }
 const CI = new CountingInt()
-let ?x :: CI
+let x :: ?CI
 const c0 = checks
 x = 10
 x += 5

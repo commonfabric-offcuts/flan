@@ -87,33 +87,33 @@ describe('`const` guards', () => {
     )).toEqual(new FabricInt(7n));
   });
 
-  test('skips checking when `const ?x :: G = e` produces `void` and checks values', () => {
+  test('skips checking when `const x :: ?G = e` produces `void` and checks values', () => {
     expect(runProgram(
-      'const ?x :: Int = void\n=> x?'
+      'const x :: ?Int = void\n=> x?'
     ).value).toBe(false);
     expect(runProgram(
-      'const ?x :: Int = 5\n=> x ?? 0'
+      'const x :: ?Int = 5\n=> x ?? 0'
     )).toEqual(new FabricInt(5n));
 
     // Non-guard value (`42`) is accepted at declaration when `void` skips
     // the check, whereas a `void` or unbound guard fails at the guard's span.
     expect(runProgram(
-      'const bad = 42\nconst ?x :: bad = void\n=> x?'
+      'const bad = 42\nconst x :: ?bad = void\n=> x?'
     ).value).toBe(false);
 
     const voidGuardErr = errorOf(
-      'const ?G = void\nconst ?x :: G = void\n=> x?');
+      'const ?G = void\nconst x :: ?G = void\n=> x?');
 
     expect(voidGuardErr.message).toMatch(/produces `void`/);
     expect(voidGuardErr.span).toEqual({ path: 'p', start: 28, length: 1 });
 
-    const missingOptErr = errorOf('const ?x :: Missing = void\n=> x?');
+    const missingOptErr = errorOf('const x :: ?Missing = void\n=> x?');
 
     expect(missingOptErr.problem?.name).toBe('UnboundVariable');
     expect(missingOptErr.span).toEqual({ path: 'p', start: 12, length: 7 });
 
-    // Non-void bad value on `const ?x :: Int` fails at `Int`.
-    const err = errorOf('const ?x :: Int = "nope"\n=> x?');
+    // Non-void bad value on `const x :: ?Int` fails at `Int`.
+    const err = errorOf('const x :: ?Int = "nope"\n=> x?');
 
     expect(err.message).toBe(
       'p@12+3: The value must be accepted by `Int`; got a value of class `String`.');
@@ -135,9 +135,9 @@ describe('`const` guards', () => {
     const freshEnv = () =>
       Environment.fromBindings(new Map(), new IotaFactory());
     const mod = FlanModules._testing_loadText('core', 'ok',
-      'const ?missing :: Int = void\n'
+      'const missing :: ?Int = void\n'
       + 'export const answer :: Int = missing ?? 42\n'
-      + 'export const ?present :: Int = 7\n',
+      + 'export const present :: ?Int = 7\n',
       freshEnv());
 
     expect(mod.getElseNull('answer')).toEqual(new FabricInt(42n));
@@ -242,7 +242,7 @@ describe('`const` guards', () => {
   test('rejects `:: void`, reserved words, and line breaks', () => {
     for (const src of [
       'const x :: void = 1\n=> x',
-      'const ?x :: void = void\n=> x?'
+      '=> { const x :: void = 1; => x }'
     ]) {
       expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
       expect(() => FlanParser.parseProgram(src, 'p'))

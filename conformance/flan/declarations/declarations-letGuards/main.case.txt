@@ -73,7 +73,7 @@ program:1:70-75: The value must be accepted by `N`; got a value of class `String
 --
 exit 1
 
-$ flan --eval 'let ?x :: Int; const a = x?; x = 5; const b = x ?? 0; x = ?void; const c = x?; x = ?9; => [a, b, c, x ?? 0]'
+$ flan --eval 'let x :: ?Int; const a = x?; x = 5; const b = x ?? 0; x = ?void; const c = x?; x = ?9; => [a, b, c, x ?? 0]'
 [
   false,
   5,
@@ -82,22 +82,22 @@ $ flan --eval 'let ?x :: Int; const a = x?; x = 5; const b = x ?? 0; x = ?void; 
 ]
 --
 
-$ flan --eval 'let ?x :: Int = void; => x?'
+$ flan --eval 'let x :: ?Int = void; => x?'
 false
 --
 
-$ flan --eval 'let ?x :: Int = 7; => x ?? 0'
+$ flan --eval 'let x :: ?Int = 7; => x ?? 0'
 7
 --
 
-$ flan --eval 'let ?x :: Int; x = "no"; => x?'
+$ flan --eval 'let x :: ?Int; x = "no"; => x?'
 --
 stderr:
 program:1:16-23: The value must be accepted by `Int`; got a value of class `String`.
 --
 exit 1
 
-$ flan --eval 'let ?x :: Int = 1; x = ?"no"; => x?'
+$ flan --eval 'let x :: ?Int = 1; x = ?"no"; => x?'
 --
 stderr:
 program:1:20-28: The value must be accepted by `Int`; got a value of class `String`.
@@ -154,14 +154,14 @@ program:1:10-16: Unbound variable: `Missing`.
 --
 exit 1
 
-$ flan --eval 'let ?x :: Missing; => x?'
+$ flan --eval 'let x :: ?Missing; => x?'
 --
 stderr:
 program:1:11-17: Unbound variable: `Missing`.
 --
 exit 1
 
-$ flan --eval 'const ?T = void; let ?x :: T; => x?'
+$ flan --eval 'const ?T = void; let x :: ?T; => x?'
 --
 stderr:
 program:1:28: Cannot use an expression which produces `void` as the receiver of a method call.
@@ -175,11 +175,11 @@ program:1:27: Cannot use an expression which produces `void` as the receiver of 
 --
 exit 1
 
-$ flan --eval 'const five = 5; let ?x :: five; => x?'
+$ flan --eval 'const five = 5; let x :: ?five; => x?'
 false
 --
 
-$ flan --eval 'const five = 5; let ?x :: five; x = 1; => x?'
+$ flan --eval 'const five = 5; let x :: ?five; x = 1; => x?'
 --
 stderr:
 program:1:33-37: Cannot call `.assertAccepts()` on a value of class `Int`.
@@ -188,7 +188,7 @@ exit 1
 
 #
 # Writes from class methods, static blocks, loops, try/catch/finally, deep
-# closures, and `let ?x :: Int; x += 1`.
+# closures, and `let x :: ?Int; x += 1`.
 #
 
 $ flan --eval 'let x :: Int = 1; class C { static { x = 2 }; public bump(v) { x = v } }; const c = new C(); c.bump(3); => x'
@@ -209,7 +209,7 @@ program:1:56-60: The value must be accepted by `Int`; got a value of class `Stri
 --
 exit 1
 
-$ flan --eval 'let ?x :: Int; x += 1; => x?'
+$ flan --eval 'let x :: ?Int; x += 1; => x?'
 --
 stderr:
 program:1:16: Cannot use an expression which produces `void` as a method argument.
@@ -228,10 +228,10 @@ program:1:10: Cannot use `void` as a declaration guard.
 --
 exit 1
 
-$ flan --eval 'let ?x :: void; => x?'
+$ flan --eval 'let x :: ?void; => x?'
 --
 stderr:
-program:1:11: Cannot use `void` as a declaration guard.
+program:1:11: Cannot use `void` after `?` in a declaration guard: write `?` before the declared name, and no guard, for one which may be any value or `void`.
 --
 exit 1
 
@@ -245,7 +245,7 @@ exit 1
 $ flan --eval 'let x :: Int; => x'
 --
 stderr:
-program:1:5: Cannot declare `x` without a value: only `let ?x` may omit it.
+program:1:5: Cannot declare `x` without a value: only `let x :: ?Int` may omit it.
 --
 exit 1
 
@@ -257,10 +257,36 @@ program:1:10: Cannot use `G` in its own declaration.
 exit 1
 
 #
+# Syntax errors: a `?` before the name where there is a guard, whether or not
+# the guard has one too.
+#
+
+$ flan --eval 'let ?x :: Int = 1; => x?'
+--
+stderr:
+program:1:5: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
+--
+exit 1
+
+$ flan --eval 'let ?x :: Int; => x?'
+--
+stderr:
+program:1:5: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
+--
+exit 1
+
+$ flan --eval 'let ?x :: ?Int; => x?'
+--
+stderr:
+program:1:5: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
+--
+exit 1
+
+#
 # AST representation and AST-from-data execution.
 #
 
-$ flan --debug-ast --eval 'let ?x :: Int; => x?'
+$ flan --debug-ast --eval 'let x :: ?Int; => x?'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Block@1 {
     result: #core.flan.ast.Call@1 {

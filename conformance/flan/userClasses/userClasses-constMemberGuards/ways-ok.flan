@@ -2,8 +2,8 @@ class Item {
   const tag :: Symbol = @item
   const count :: Int
   const label :: String
-  const ?note :: String
-  const ?extra :: Int = void
+  const note :: ?String
+  const extra :: ?Int = void
 
   constructor(count, labelText, ?note) {
     if (count > 0) {

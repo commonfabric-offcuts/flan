@@ -155,8 +155,8 @@ const r = f(1, ...xs, unit: @cm, :?label, (key): 3, ...: opts)
 Argument guards
 ==================
 
-fn f(a :: Int, unused ?b :: String, ...xs :: Any, from: ?start :: Int, :?label :: myPred, ...: kws :: #ident("My Rec")) => a
-fn g(- :: Int, ?- :: String, ...- :: Array, k: - :: Int, m: ?- :: String, ...: - :: Record) => 1
+fn f(a :: Int, unused b :: ?String, ...xs :: Any, from: start :: ?Int, :label :: ?myPred, ...: kws :: #ident("My Rec")) => a
+fn g(- :: Int, - :: ?String, ...- :: Array, k: - :: Int, m: - :: ?String, ...: - :: Record) => 1
 
 ---
 
@@ -169,10 +169,11 @@ fn g(- :: Int, ?- :: String, ...- :: Array, k: - :: Int, m: ?- :: String, ...: -
         guard: (guard_annotation
           guard: (identifier)))
       (positional_arg_decl
-        optional: (optional_marker)
         name: (identifier)
         guard: (guard_annotation
-          guard: (identifier)))
+          guard: (optional_guard
+            (optional_marker)
+            guard: (identifier))))
       (rest_arg_decl
         name: (identifier)
         guard: (guard_annotation
@@ -180,15 +181,17 @@ fn g(- :: Int, ?- :: String, ...- :: Array, k: - :: Int, m: ?- :: String, ...: -
       (keyword_arg_decl
         keyword: (member_name
           (member_identifier))
-        optional: (optional_marker)
         name: (identifier)
         guard: (guard_annotation
-          guard: (identifier)))
+          guard: (optional_guard
+            (optional_marker)
+            guard: (identifier))))
       (keyword_arg_decl
-        optional: (optional_marker)
         name: (identifier)
         guard: (guard_annotation
-          guard: (identifier)))
+          guard: (optional_guard
+            (optional_marker)
+            guard: (identifier))))
       (keyword_rest_arg_decl
         name: (identifier)
         guard: (guard_annotation
@@ -205,10 +208,11 @@ fn g(- :: Int, ?- :: String, ...- :: Array, k: - :: Int, m: ?- :: String, ...: -
         guard: (guard_annotation
           guard: (identifier)))
       (positional_arg_decl
-        optional: (optional_marker)
         name: (placeholder)
         guard: (guard_annotation
-          guard: (identifier)))
+          guard: (optional_guard
+            (optional_marker)
+            guard: (identifier))))
       (rest_arg_decl
         name: (placeholder)
         guard: (guard_annotation
@@ -222,10 +226,11 @@ fn g(- :: Int, ?- :: String, ...- :: Array, k: - :: Int, m: ?- :: String, ...: -
       (keyword_arg_decl
         keyword: (member_name
           (member_identifier))
-        optional: (optional_marker)
         name: (placeholder)
         guard: (guard_annotation
-          guard: (identifier)))
+          guard: (optional_guard
+            (optional_marker)
+            guard: (identifier))))
       (keyword_rest_arg_decl
         name: (placeholder)
         guard: (guard_annotation
@@ -345,7 +350,7 @@ Optional result guards
 ==================
 
 fn f() :: ?Int {}
-fn g(?x :: Int) :: ? Int => ?x
+fn g(x :: ?Int) :: ? Int => ?x
 const h = fn () :: ?#ident("my int") { return }
 
 ---
@@ -363,10 +368,11 @@ const h = fn () :: ?#ident("my int") { return }
     name: (identifier)
     args: (arg_decls
       (positional_arg_decl
-        optional: (optional_marker)
         name: (identifier)
         guard: (guard_annotation
-          guard: (identifier))))
+          guard: (optional_guard
+            (optional_marker)
+            guard: (identifier)))))
     result_guard: (result_guard_annotation
       guard: (optional_guard
         (optional_marker)
@@ -390,11 +396,56 @@ const h = fn () :: ?#ident("my int") { return }
           (return_expression))))))
 
 ==================
+Optional arguments and declarations, with no guard
+==================
+
+fn f(?a, ?-, k: ?b, :?c, m: ?-) => 1
+const ?x = maybe()
+let ?y
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    args: (arg_decls
+      (positional_arg_decl
+        optional: (optional_marker)
+        name: (identifier))
+      (positional_arg_decl
+        optional: (optional_marker)
+        name: (placeholder))
+      (keyword_arg_decl
+        keyword: (member_name
+          (member_identifier))
+        optional: (optional_marker)
+        name: (identifier))
+      (keyword_arg_decl
+        optional: (optional_marker)
+        name: (identifier))
+      (keyword_arg_decl
+        keyword: (member_name
+          (member_identifier))
+        optional: (optional_marker)
+        name: (placeholder)))
+    body: (result
+      (int_literal)))
+  (variable_declaration
+    optional: (optional_marker)
+    name: (identifier)
+    value: (call_expression
+      function: (identifier)
+      arguments: (arguments)))
+  (variable_declaration
+    optional: (optional_marker)
+    name: (identifier)))
+
+==================
 Const guards
 ==================
 
 const a :: Int = 1
-const ?b :: String = maybe()
+const b :: ?String = maybe()
 unused const c :: #ident("my int") = 2
 export const d :: from = 3
 
@@ -407,10 +458,11 @@ export const d :: from = 3
       guard: (identifier))
     value: (int_literal))
   (variable_declaration
-    optional: (optional_marker)
     name: (identifier)
     guard: (guard_annotation
-      guard: (identifier))
+      guard: (optional_guard
+        (optional_marker)
+        guard: (identifier)))
     value: (call_expression
       function: (identifier)
       arguments: (arguments)))
@@ -433,8 +485,8 @@ Let guards
 ==================
 
 let a :: Int = 1
-let ?b :: String = maybe()
-let ?c :: String
+let b :: ?String = maybe()
+let c :: ?String
 unused let d :: #ident("my int") = 2
 let e :: from = 3
 
@@ -447,18 +499,20 @@ let e :: from = 3
       guard: (identifier))
     value: (int_literal))
   (variable_declaration
-    optional: (optional_marker)
     name: (identifier)
     guard: (guard_annotation
-      guard: (identifier))
+      guard: (optional_guard
+        (optional_marker)
+        guard: (identifier)))
     value: (call_expression
       function: (identifier)
       arguments: (arguments)))
   (variable_declaration
-    optional: (optional_marker)
     name: (identifier)
     guard: (guard_annotation
-      guard: (identifier)))
+      guard: (optional_guard
+        (optional_marker)
+        guard: (identifier))))
   (variable_declaration
     name: (identifier)
     guard: (guard_annotation
@@ -470,4 +524,64 @@ let e :: from = 3
     name: (identifier)
     guard: (guard_annotation
       guard: (contextual_identifier))
+    value: (int_literal)))
+
+==================
+A `?` where it may not go is an error which does not spread
+==================
+
+fn f(a, ?b :: Int, c :: ?Int) => c
+fn g(...xs :: ?Array, k: v :: Int) => v
+const ?x :: Int = 1
+const after :: ?Int = 2
+
+---
+
+(source_file
+  (function_declaration
+    name: (identifier)
+    args: (arg_decls
+      (positional_arg_decl
+        name: (identifier))
+      (positional_arg_decl
+        optional: (optional_marker)
+        (ERROR
+          (identifier))
+        name: (identifier))
+      (positional_arg_decl
+        name: (identifier)
+        guard: (guard_annotation
+          guard: (optional_guard
+            (optional_marker)
+            guard: (identifier)))))
+    body: (result
+      (identifier)))
+  (function_declaration
+    name: (identifier)
+    args: (arg_decls
+      (rest_arg_decl
+        name: (identifier)
+        guard: (guard_annotation
+          (ERROR)
+          guard: (identifier)))
+      (keyword_arg_decl
+        keyword: (member_name
+          (member_identifier))
+        name: (identifier)
+        guard: (guard_annotation
+          guard: (identifier))))
+    body: (result
+      (identifier)))
+  (variable_declaration
+    optional: (optional_marker)
+    (ERROR
+      (identifier))
+    name: (identifier)
+    value: (int_literal))
+  (variable_declaration
+    name: (identifier)
+    guard: (guard_annotation
+      guard: (optional_guard
+        (optional_marker)
+        guard: (identifier)))
     value: (int_literal)))

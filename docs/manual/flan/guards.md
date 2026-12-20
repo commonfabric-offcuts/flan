@@ -39,10 +39,9 @@ Each of these takes a guard, written `::` and a name:
 * An [argument guard](./functions.md#argument-guards), on an argument of a
   function, method, or constructor: `fn f(x :: Int)`.
 * A [result guard](./functions.md#result-guards), on the result of a function or
-  method: `fn f() :: Int`, or, for a result which may also be `void`, [`fn f()
-  :: ?Int`](./functions.md#optional-result-guards). In its place,
-  [`:: void`](./functions.md#-void-results) states that there is no result, which
-  is not a guard but a rule for the parser.
+  method: `fn f() :: Int`. In its place, [`::
+  void`](./functions.md#-void-results) states that there is no result, which is
+  not a guard but a rule for the parser.
 * A **declaration guard**, on a
   [`const`](./declarations.md#const-declarations) or
   [`let`](./declarations.md#let-declarations-and-assignments) declaration
@@ -50,6 +49,54 @@ Each of these takes a guard, written `::` and a name:
   [instance variable](./classes.md#instance-variables) or
   [static variable](./classes.md#static-variables). A guard on a `let` checks
   every later assignment too.
+
+Where what has the guard may be `void` instead of a value, the guard has a
+[`?`](#guards-which-allow-void) before it.
+
+## Guards which allow `void`
+
+A `?` right after the `::` states that what has the guard may be `void`: the
+guard checks a value as it would without the `?`, and `void` is not checked.
+The `?` applies to the whole of the guard after it.
+
+* `fn f(x :: ?Int)`, `fn f(- :: ?Int)`, `fn f(k: x :: ?Int)`, and `fn f(:label
+  :: ?Int)`: an [optional argument](./functions.md#functions), which a call may
+  omit.
+* `const x :: ?Int = y`, `let x :: ?Int = y`, and `let x :: ?Int`: an [optional
+  declaration](./declarations.md#const-declarations), and likewise a class's
+  instance or static variable. As the mark is for what the name is bound to, the
+  expression after the `=` has no `?` of its own.
+* `fn f() :: ?Int`: a function which may produce `void` (see [optional result
+  guards](./functions.md#optional-result-guards)).
+
+An argument or a declaration with no guard has its `?` before its name instead:
+`?x`, `?-`, `k: ?x`, `:?label`, `const ?x = y`, `let ?x`. The two mean the same
+but for the guard, and only one of them is ever right: a `?` before a name which
+has a guard is a syntax error, whether the guard has one too (`?x :: ?Int`) or
+not (`?x :: Int`).
+
+Two more things are syntax errors. The guard of a rest argument (`...xs ::
+Array`, `...: opts :: Record`) takes no `?`, since a rest argument is never
+`void`. And `void` is no guard, so there is no `:: ?void`.
+
+```console
+$ flan
+> fn area(w :: Int, h :: ?Int) :: Int => w * (h ?? w)
+> area(3)
+9
+> area(3, 4)
+12
+> area(3, "4")
+entry4:1:1-12: The value must be accepted by `Int`; got a value of class `String`.
+> let last :: ?Int
+> last?
+false
+> last = 5
+> last
+5
+> fn f(?x :: Int) => x?
+entry9:1:6: Cannot use `?` before the name of an argument which has a guard: write it before the guard, right after the `::`.
+```
 
 ## Names in a guard
 

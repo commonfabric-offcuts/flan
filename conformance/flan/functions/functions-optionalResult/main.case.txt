@@ -180,59 +180,6 @@ program:1:25: Cannot put a result guard on a constructor.
 exit 2
 
 #
-# Syntax errors: `?` right after the `::` of an argument or a declaration.
-#
-
-$ fvi --no-read 'fn f(x :: ?Int) {}'
---
-stderr:
-program:1:11: Cannot use `?` in an argument guard: write it before the argument's name for an optional argument.
---
-exit 2
-
-$ fvi --no-read 'fn f(k: v :: ?Int) {}'
---
-stderr:
-program:1:14: Cannot use `?` in an argument guard: write it before the argument's name for an optional argument.
---
-exit 2
-
-$ fvi --no-read 'fn f(- :: ?Int) {}'
---
-stderr:
-program:1:11: Cannot use `?` in an argument guard: write it before the argument's name for an optional argument.
---
-exit 2
-
-$ fvi --no-read 'const x :: ?Int = 1'
---
-stderr:
-program:1:12: Cannot use `?` in a declaration guard: write it before the declared name for one which may be `void`.
---
-exit 2
-
-$ fvi --no-read 'let x :: ?Int'
---
-stderr:
-program:1:10: Cannot use `?` in a declaration guard: write it before the declared name for one which may be `void`.
---
-exit 2
-
-$ fvi --no-read 'class C { const x :: ?Int = 1 }'
---
-stderr:
-program:1:22: Cannot use `?` in a declaration guard: write it before the declared name for one which may be `void`.
---
-exit 2
-
-$ fvi --no-read 'class C { static let x :: ?Int }'
---
-stderr:
-program:1:27: Cannot use `?` in a declaration guard: write it before the declared name for one which may be `void`.
---
-exit 2
-
-#
 # AST representation: `Function` keeps `resultGuard` as an
 # `#core.flan.ast.OptionalGuard@1`, and `fval1:` ASTs are executed, and checked,
 # alike.

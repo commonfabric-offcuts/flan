@@ -152,7 +152,7 @@ describe('construction-time evaluation of argument and result guards', () => {
     () => {
       // Function-only run sees later functions in the same run.
       expect(runProgram(`
-        fn f(?x :: g) :: Boolean => x?
+        fn f(x :: ?g) :: Boolean => x?
         fn g() :: Int => 1
         => f()
       `).value).toBe(false);

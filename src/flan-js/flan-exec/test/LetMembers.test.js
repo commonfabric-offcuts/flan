@@ -103,7 +103,7 @@ describe('`::` guards on `let` class members', () => {
       const res = runProgram(`
         class Counter {
           let count :: Int = 0
-          let ?label :: String
+          let label :: ?String
 
           public bump(n) :: Int {
             count += n
@@ -182,7 +182,7 @@ describe('`::` guards on `let` class members', () => {
     const argOk = runProgram(`
       class Box {
         let x :: Int
-        let ?y :: String
+        let y :: ?String
         constructor(x, ?y) {}
         public setX(v) :: void { x = v }
         public setY(v) :: void { y = ?v }
@@ -215,11 +215,11 @@ describe('`::` guards on `let` class members', () => {
       path: 'p', start: argSrc.indexOf('(x)') + 1, length: 1
     });
 
-    // Optional typed `let ?x :: Int` with `constructor(?x)` checks non-void
+    // Optional typed `let x :: ?Int` with `constructor(?x)` checks non-void
     // argument and locates error at the argument.
     const optArgSrc =
       'class OptBox {\n'
-      + '  let ?x :: Int\n'
+      + '  let x :: ?Int\n'
       + '  constructor(?x) {}\n'
       + '  public get() => ?x\n'
       + '}\n'
@@ -232,14 +232,14 @@ describe('`::` guards on `let` class members', () => {
 
     // Explicit initializer + constructor argument of the same name is rejected
     // as double assignment; optional argument on non-optional `let` advises
-    // `let ?`.
+    // `let x :: ?Int`.
     expect(() => FlanParser.parseProgram(
       'class Both { let x :: Int = 0; constructor(x) {}; public get() => x }\n=> Both',
       'p')).toThrow('Cannot assign instance variable `x` twice.');
     expect(() => FlanParser.parseProgram(
       'class OptBad { let x :: Int; constructor(?x) {}; public get() => x }\n=> OptBad',
       'p')).toThrow(
-      'Cannot bind instance variable `x` to an optional argument: declare it `let ?x`.');
+      'Cannot bind instance variable `x` to an optional argument: declare it `let x :: ?Int`.');
 
     // Constructor body assignments on each branch of `if` and multiple writes.
     const bodyOk = runProgram(`
@@ -285,7 +285,7 @@ describe('`::` guards on `let` class members', () => {
     const kwRestOk = runProgram(`
       class Bag {
         let x :: Int
-        let ?y :: String
+        let y :: ?String
         let xs :: Array
         constructor(...xs, :x, :?y) {}
         public state() :: Array => [x, ?y, xs]
@@ -377,7 +377,7 @@ describe('`::` guards on `let` class members', () => {
       const res = runProgram(`
         class Store {
           static let count :: Int = 0
-          static let ?tag :: String
+          static let tag :: ?String
           static let total :: Int
 
           static {
@@ -565,7 +565,7 @@ describe('`::` guards on `let` class members', () => {
         .toBe('[@core.problem.VoidUsed@1,[1]]');
 
       // Custom guard throws its own error unwrapped, and non-guard
-      // values on `let ?x :: NotAGuard` fail only when a value is checked.
+      // values on `let x :: ?NotAGuard` fail only when a value is checked.
       const custom = runProgram(`
         class Positive {
           public assertAccepts(v) :: void {
@@ -578,7 +578,7 @@ describe('`::` guards on `let` class members', () => {
         const NotAGuard = 42
         class Box {
           let n :: Pos = 1
-          let ?lazy :: NotAGuard
+          let lazy :: ?NotAGuard
           public setN(v) :: void { n = v }
           public setLazy(v) :: void { lazy = v }
           public get() :: Array => [n, ?lazy]
@@ -606,7 +606,7 @@ describe('`::` guards on `let` class members', () => {
         }
         class Base {
           static const G = pickGuard()
-          static let ?last :: G
+          static let last :: ?G
           let x :: Int = 1
 
           static public setLast(v) :: void { last = v }
@@ -666,7 +666,7 @@ describe('`::` guards on `let` class members', () => {
     const syntaxBad = [
       ['class C { let x :: void = 1; public get() => x }\n=> C',
         /Cannot use `void` as a declaration guard\./],
-      ['class C { static let ?x :: void; static public get() => ?x }\n=> C',
+      ['class C { static let x :: void = 1; static public get() => x }\n=> C',
         /Cannot use `void` as a declaration guard\./],
       ['class C { let G :: G = 1; public get() => G }\n=> C',
         /Cannot use instance variable `G` before it is assigned\./],
@@ -706,7 +706,7 @@ describe('`::` guards on `let` class members', () => {
         'class C {\n'
         + '  ---\n  Count.\n  ---\n'
         + '  unused let x :: Int = 1\n'
-        + '  unused static let ?s :: String\n'
+        + '  unused static let s :: ?String\n'
         + '}\n=> C',
         'p', { docs: true });
       const text  = Fval1Stringifier.stringify(ast, Fval1Stringifier.COMPACT);

@@ -184,7 +184,7 @@ and same-boundary `VarRefExec`/`VarSetExec` nodes are tracked in the binding's
 `promotables` list until the block closes; if any nested function or class
 resolves that binding across a closure boundary, `LexicalScope` immediately
 promotes the binding and all of its tracked nodes to `Cell`s. A guarded `let`
-(`let x :: G = e`, `let ?x :: G = e`, or `let ?x :: G`) is always boxed in a
+(`let x :: G = e`, `let x :: ?G = e`, or `let x :: ?G`) is always boxed in a
 `GuardedCell` from the start:
 
 * **Uncaptured unguarded `let`.** When no nested function or class resolves the
@@ -221,8 +221,8 @@ promotes the binding and all of its tracked nodes to `Cell`s. A guarded `let`
 * **Guarded `let` class members (`GuardedCell.deferred`).** Because an object's
   (or class part's) member slots are allocated in `ClassExec#makeLevel()` /
   `#makeStaticLevel()` before initializers run, each guarded `let` instance or
-  static variable allocates `GuardedCell.deferred(v.opt)`, whose `#guard`
-  starts `null` while `#opt` records whether the member was declared `?` --
+  static variable allocates `GuardedCell.deferred(v.opt)`, whose `#guard` starts
+  `null` while `#opt` records whether the member was declared with `?` --
   keeping "guard not yet set" distinct from "declared optional". Any
   `setChecked()` before the guard is set fails as an internal error. When the
   member's declaration runs in text order:

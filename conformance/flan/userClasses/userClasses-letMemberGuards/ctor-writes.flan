@@ -1,7 +1,7 @@
 class Box {
   let x :: Int
   let y :: Int
-  let ?z :: String
+  let z :: ?String
 
   constructor(x, flag, ?z) {
     if (flag) {

@@ -161,10 +161,10 @@ program:1:11: Cannot use `void` as an argument guard: write `?` for an optional 
 --
 exit 2
 
-$ fvi --no-read 'fn f(k: ?v :: void) {}'
+$ fvi --no-read 'fn f(k: v :: ?void) {}'
 --
 stderr:
-program:1:15: Cannot use `void` as an argument guard: write `?` for an optional argument.
+program:1:15: Cannot use `void` after `?` in an argument guard: write `?` before the argument's name, and no guard, for an optional argument of any value.
 --
 exit 2
 

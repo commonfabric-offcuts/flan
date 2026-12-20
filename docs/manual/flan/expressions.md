@@ -164,19 +164,18 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   moving up: with `x` producing `void`, `f(?x, 1)` is `f(1)`, and `1` is the
   first argument. So a function passes on an optional argument it received or
   not: `fn g(a, ?b) => f(a, ?b)`. The `?` before the operand marks it as one
-  which may produce `void`, as the `?` before a declared
-  [optional argument](./functions.md#functions)'s name marks one which may be
-  omitted;
-  `f(b)` with an omitted `b` is the error for a `void` argument. The operand
-  is evaluated once, and it is a single operand, with what follows it (a
-  variable, a literal, a getter call, a method call, a bracket form, a call,
-  a prefix operator's form, or a parenthesized expression): a binary
-  operator or a conditional there is a syntax error, and is written in
-  parentheses (`f(?(a ?? b))`). Whitespace may stand between the `?` and its
-  operand. Since the arguments after an omitted one move up, an optional
-  argument among a method's paired arguments re-pairs those after it:
-  `r.with(@a, ?x, @b, 1)` with `x` producing `void` is
-  `r.with(@a, @b, 1)`, whose pairs are `@a, @b` and then `1` alone.
+  which may produce `void`, as the `?` of a declared [optional
+  argument](./functions.md#functions) marks one which may be omitted; `f(b)`
+  with an omitted `b` is the error for a `void` argument. The operand is
+  evaluated once, and it is a single operand, with what follows it (a variable,
+  a literal, a getter call, a method call, a bracket form, a call, a prefix
+  operator's form, or a parenthesized expression): a binary operator or a
+  conditional there is a syntax error, and is written in parentheses (`f(?(a ??
+  b))`). Whitespace may stand between the `?` and its operand. Since the
+  arguments after an omitted one move up, an optional argument among a method's
+  paired arguments re-pairs those after it: `r.with(@a, ?x, @b, 1)` with `x`
+  producing `void` is `r.with(@a, @b, 1)`, whose pairs are `@a, @b` and then `1`
+  alone.
 * Among a method call's or a call's arguments, after all the positional
   ones, a keyword, `:`, and an expression is a **keyword argument**, and a
   keyword, `:`, `?`, and one operand an optional keyword argument, left out

@@ -10,7 +10,7 @@ A **`const` declaration** is a statement, not an expression: the word
 const <i>name</i> = <i>expression</i>
 const <i>name</i> :: <i>Guard</i> = <i>expression</i>
 const ?<i>name</i> = <i>expression</i>
-const ?<i>name</i> :: <i>Guard</i> = <i>expression</i>
+const <i>name</i> :: ?<i>Guard</i> = <i>expression</i>
 </pre>
 
 It evaluates the expression and binds the name to its value, and it yields no
@@ -38,38 +38,37 @@ one expression is wanted.
   is bound: a reference to it then produces
   `void`, which is the usual error where a value is required, and takes
   `??` (`x ?? 0`), the [presence test](./operators.md#the--operator) (`x?`), or
-  an
-  [optional argument](./expressions.md#expressions) (`f(?x)`). The `?` before
-  the name marks
-  it as one which may be `void`, as it does an argument's. Where the
-  expression produces a value, the declaration is like any other.
+  an [optional argument](./expressions.md#expressions) (`f(?x)`). The `?` marks
+  the name as one which may be `void`, as it does an argument's, and goes before
+  the guard of a declaration which has one (see [guards which allow
+  `void`](./guards.md#guards-which-allow-void)). Where the expression produces a
+  value, the declaration is like any other.
 * **Scope.** The name is in scope in the statements after the declaration,
   through the end of the sequence, and nowhere else. It is not in scope in the
   statements before it: a variable of that name there refers to whatever
   binding is in scope there, and with none it is an unbound variable.
-* **Guard.** A `const` declaration (including `const ?x`, `unused const`, and
-  `export const` in a module) may carry a [guard](./guards.md) after its name:
-  <code>:: <i>name</i></code>. When the
-  declaration runs, the guard is evaluated first, just before the initializer:
-  an unbound name or a guard that produces `void` fails right there at the
-  guard (even on `const ?x :: G = void` and before the initializer runs).
-  After the initializer is evaluated and before the name is bound, its value is
-  checked by calling <code><i>Guard</i>.assertAccepts(<i>value</i>)</code>. On
-  an optional declaration (`const ?x :: G = e`), a `void` initializer skips the
-  check, as an omitted [optional argument](./functions.md#argument-guards)
-  does, so a guard whose value is not a guard (such as `const bad = 42;
-  const ?x :: bad = void`) is found only when a value is checked. A failed
-  check throws whatever `.assertAccepts()` throws (for a class, `NotAccepted`),
-  located at the guard; a declaration marked `unused` is still checked. The
-  guard's name resolves in the same scope as the expression, so the declared
-  name itself is not available there (`const G :: G = ...` is the same
-  own-declaration error as using `G` in its initializer). Writing `:: void` on
-  a declaration is a syntax error (a declaration binds a value), as is a `?`
-  after the `::` (it goes before the name, `const ?x :: G`). `const` class
-  member variables (instance and static) also take a guard, checked wherever
-  the member is assigned (see
-  [instance variables](./classes.md#instance-variables) and
-  [static variables](./classes.md#static-variables)).
+* **Guard.** A `const` declaration (including `unused const`, and `export const`
+  in a module) may carry a [guard](./guards.md) after its name: <code>::
+  <i>name</i></code>, or, for an optional declaration, <code>::
+  ?<i>name</i></code>. When the declaration runs, the guard is evaluated first,
+  just before the initializer: an unbound name or a guard that produces `void`
+  fails right there at the guard (even on `const x :: ?G = void` and before the
+  initializer runs). After the initializer is evaluated and before the name is
+  bound, its value is checked by calling
+  <code><i>Guard</i>.assertAccepts(<i>value</i>)</code>. On an optional
+  declaration (`const x :: ?G = e`), a `void` initializer skips the check, as an
+  omitted [optional argument](./functions.md#argument-guards) does, so a guard
+  whose value is not a guard (such as `const bad = 42; const x :: ?bad = void`)
+  is found only when a value is checked. A failed check throws whatever
+  `.assertAccepts()` throws (for a class, `NotAccepted`), located at the guard;
+  a declaration marked `unused` is still checked. The guard's name resolves in
+  the same scope as the expression, so the declared name itself is not available
+  there (`const G :: G = ...` is the same own-declaration error as using `G` in
+  its initializer). Writing `:: void` on a declaration is a syntax error (a
+  declaration binds a value). `const` class member variables (instance and
+  static) also take a guard, checked wherever the member is assigned (see
+  [instance variables](./classes.md#instance-variables) and [static
+  variables](./classes.md#static-variables)).
 * **Not in its own expression or guard.** The declaration's own guard and
   expression may not use the name it declares, by a variable or by an
   [assignment](#let-declarations-and-assignments), anywhere in it, a
@@ -128,10 +127,10 @@ $ flan
 > const n :: Int = 42
 > n
 42
-> const ?s :: String = void
+> const s :: ?String = void
 > s?
 false
-> const ?t :: String = "hi"
+> const t :: ?String = "hi"
 > t
 "hi"
 > const m :: Int = "no"
@@ -157,9 +156,9 @@ expressions.
 let <i>name</i> = <i>expression</i>
 let <i>name</i> :: <i>Guard</i> = <i>expression</i>
 let ?<i>name</i> = <i>expression</i>
-let ?<i>name</i> :: <i>Guard</i> = <i>expression</i>
+let <i>name</i> :: ?<i>Guard</i> = <i>expression</i>
 let ?<i>name</i>
-let ?<i>name</i> :: <i>Guard</i>
+let <i>name</i> :: ?<i>Guard</i>
 <i>name</i> = <i>expression</i>
 <i>name</i> = ?<i>operand</i>
 <i>name</i> <i>op</i>= <i>expression</i>
@@ -169,24 +168,23 @@ let ?<i>name</i> :: <i>Guard</i>
   but for the word, with the same rules for its name, its expression, its
   scope, and declaring a name once per sequence or block. What it binds the
   name to is a variable holding the expression's value.
-* **Guard.** A `let` declaration (`let x :: G = e`, `let ?x :: G = e`, or
-  `let ?x :: G`, including `unused`) may carry a [guard](./guards.md) after its
-  name: <code>:: <i>name</i></code>. When the declaration runs, the guard
-  is evaluated once, just before the initializer is evaluated (even for
-  `let ?x :: G` with no initializer): an unbound name or a guard that produces
-  `void` fails right there, at the guard, whereas a guard that evaluates to a
-  non-guard value (such as `const five = 5; let ?x :: five`) is found only when
-  a value is first checked. Then the initializer's value -- and every later
-  assignment to the variable, whether plain (`x = e`), compound (`x += e` and
-  the rest, checking the new value), optional (`x = ?operand`), or from inside
-  a closure -- is checked by calling
-  <code><i>Guard</i>.assertAccepts(<i>value</i>)</code>. On an optional
-  variable (`let ?x :: G`), `void` skips the check both at the declaration and
-  at an optional assignment (`x = ?operand`). A failed check throws whatever
-  `.assertAccepts()` throws (for a class, `NotAccepted`), located at the guard
-  for the declaration and at the assignment for an assignment, leaving the
-  variable's previous value unchanged. As for `const`, `:: void` and a `?` after
-  the `::` are syntax errors.
+* **Guard.** A `let` declaration (`let x :: G = e`, `let x :: ?G = e`, or `let x
+  :: ?G`, including `unused`) may carry a [guard](./guards.md) after its name,
+  as a `const` does. When the declaration runs, the guard is evaluated once,
+  just before the initializer is evaluated (even for `let x :: ?G` with no
+  initializer): an unbound name or a guard that produces `void` fails right
+  there, at the guard, whereas a guard that evaluates to a non-guard value (such
+  as `const five = 5; let x :: ?five`) is found only when a value is first
+  checked. Then the initializer's value -- and every later assignment to the
+  variable, whether plain (`x = e`), compound (`x += e` and the rest, checking
+  the new value), optional (`x = ?operand`), or from inside a closure -- is
+  checked by calling <code><i>Guard</i>.assertAccepts(<i>value</i>)</code>. On
+  an optional variable (`let x :: ?G`), `void` skips the check both at the
+  declaration and at an optional assignment (`x = ?operand`). A failed check
+  throws whatever `.assertAccepts()` throws (for a class, `NotAccepted`),
+  located at the guard for the declaration and at the assignment for an
+  assignment, leaving the variable's previous value unchanged. As for `const`,
+  `:: void` is a syntax error.
 * **An assignment** is the variable's name (an identifier, or
   <code>#ident("<i>name</i>")</code>), an `=`, and an expression, to the end of
   the statement. It evaluates the expression and gives the variable its value,
@@ -206,7 +204,8 @@ let ?<i>name</i> :: <i>Guard</i>
   is a syntax error, as is one after a statement's expression which is no
   variable's name alone (`x.y = 1`, `(x) = 1`), since only a variable is
   assigned.
-* **`void`.** A variable declared <code>let ?<i>name</i></code> may hold `void`:
+* **`void`.** A variable declared <code>let ?<i>name</i></code>, or with a
+  guard, <code>let <i>name</i> :: ?<i>guard</i></code>, may hold `void`:
   its declaration's expression may produce `void`, as an
   [optional declaration's](#const-declarations) may, and it may omit the
   `=` and the expression, holding `void` from the start. Giving it `void`
@@ -292,7 +291,7 @@ $ flan
 5
 > n = "no"
 entry4:1:1-8: The value must be accepted by `Int`; got a value of class `String`.
-> let ?s :: String
+> let s :: ?String
 > s = "ok"
 > s
 "ok"
@@ -387,7 +386,9 @@ are reported.
 * ``Cannot assign with `?` to `<name>`: it is declared without `?`, so it
   may not hold `void`.`` -- An optional assignment, <code><i>name</i> =
   ?<i>operand</i></code>, to a variable declared <code>let <i>name</i></code>
-  rather than <code>let ?<i>name</i></code>. Located at the `?`.
+  rather than <code>let ?<i>name</i></code> (or <code>let <i>name</i> ::
+  <i>guard</i></code> rather than <code>let <i>name</i> ::
+  ?<i>guard</i></code>). Located at the `?`.
 * ``Cannot declare `<name>` twice.`` -- A
   [`const` declaration](#const-declarations), a
   [`let` declaration](#let-declarations-and-assignments), a
@@ -401,20 +402,27 @@ are reported.
 * ``Cannot declare `<word>`: it is a reserved word.`` -- A declaration
   (of a variable, an argument, a function, or a class) whose name is a
   [reserved word](./grammar.md#reserved-words). Located at the word.
-* ``Cannot declare `<name>` without a value: only `let ?<name>` may omit
-  it.`` -- A `let` declaration with no `=` and expression, of a name not
-  marked with `?`. Located at the name.
+* ``Cannot declare `<name>` without a value: only `let ?<name>` may omit it.``,
+  and ``Cannot declare `<name>` without a value: only `let <name> :: ?<guard>`
+  may omit it.`` -- A `let` declaration with no `=` and expression, and with no
+  `?`, the second where it has a guard. Located at the name.
 * ``Cannot use `<name>` in its own declaration.`` -- A use of the name a
   `const` or `let` declaration declares in the declaration's own guard or
   expression (see [`const` declarations](#const-declarations)): a variable, or
   an assignment. Located at the variable, or at the assignment's name.
-* ``Cannot use `?` in a declaration guard: write it before the declared name for
-  one which may be `void`.`` -- A `?` right after the `::` of a `const` or `let`
-  declaration, a class's variable included (`const x :: ?Int = 1`). Located at
-  the `?`.
+* ``Cannot use `?` before the name in a declaration which has a guard: write it
+  before the guard, right after the `::`.`` -- A `?` before the name of a
+  `const` or `let` declaration, a class's variable included, with a
+  [guard](./guards.md#guards-which-allow-void), whether or not there is one in
+  the guard (`const ?x :: Int = 1`, `let ?x :: ?Int`). Located at the `?` before
+  the name.
+* ``Cannot use `void` after `?` in a declaration guard: write `?` before the
+  declared name, and no guard, for one which may be any value or `void`.`` --
+  `:: ?void` on a `const` or `let` declaration, a class's variable included
+  (`let x :: ?void`). Located at `void`.
 * ``Cannot use `void` as a declaration guard.`` -- `:: void` on a `const` or
-  `let` declaration (`const x :: void = 1`, `let ?x :: void`). Located at
-  `void`.
+  `let` declaration, a class's variable included (`const x :: void = 1`).
+  Located at `void`.
 * ``Cannot use `<op>` in an expression.`` -- An `=`, or a compound
   assignment operator such as `+=` (_op_), inside an expression: an
   [assignment](#let-declarations-and-assignments) is a

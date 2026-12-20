@@ -72,7 +72,7 @@ one.
 export fn runErrorLine(
   error :: Error,
   program :: Record,
-  ?sourceName :: String
+  sourceName :: ?String
 ) :: String {
   const head  = sourceName? ? `${sourceName}: ` : ""
   const stack = error.stack

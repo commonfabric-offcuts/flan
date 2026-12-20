@@ -1,17 +1,17 @@
 #
 # `::` guards on `let` class members (instance and static):
 #
-# * `let x :: G`, `let ?x :: G`, `let x :: G = e`, and `static let` forms.
+# * `let x :: G`, `let x :: ?G`, `let x :: G = e`, and `static let` forms.
 # * Evaluated once in text order where the declaration stands, stored in a
 #   `GuardedCell` on the object (or class part) so every write checks against
 #   it: initializer, constructor argument, constructor body, methods, helpers,
 #   closures, static initializer, static block, static methods, static helpers.
-# * `void` passes on `?` members initially and on optional assignments.
+# * `void` passes on optional members initially and on optional assignments.
 #
 
 #
 # Instance `let`: initializer, methods, helpers, compound assignment, closures,
-# and optional `?` members with `void`.
+# and optional members with `void`.
 #
 
 $ fvi --no-read --load-from=instance-writes.flan --write-format=compact
@@ -51,7 +51,7 @@ exit 1
 $ flan --eval 'class C { let x :: Int; constructor(?x) {}; public get() => x }'
 --
 stderr:
-program:1:37: Cannot bind instance variable `x` to an optional argument: declare it `let ?x`.
+program:1:37: Cannot bind instance variable `x` to an optional argument: declare it `let x :: ?Int`.
 --
 exit 1
 
@@ -162,10 +162,24 @@ program:1:20: Cannot use `void` as a declaration guard.
 --
 exit 1
 
-$ flan --eval 'class C { static let ?x :: void; static public get() => ?x }; => C'
+$ flan --eval 'class C { static let x :: ?void; static public get() => ?x }; => C'
 --
 stderr:
-program:1:28: Cannot use `void` as a declaration guard.
+program:1:28: Cannot use `void` after `?` in a declaration guard: write `?` before the declared name, and no guard, for one which may be any value or `void`.
+--
+exit 1
+
+$ flan --eval 'class C { let ?x :: Int }; => C'
+--
+stderr:
+program:1:15: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
+--
+exit 1
+
+$ flan --eval 'class C { static let ?x :: ?Int = 1 }; => C'
+--
+stderr:
+program:1:22: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
 --
 exit 1
 

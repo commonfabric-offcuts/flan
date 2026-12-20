@@ -288,7 +288,7 @@ declaration order against the stored guard's
 call omits it:
 
 ```scala
-fn f(x :: Int, ?y :: String) { body }   means (with G1 = Int, G2 = String once)
+fn f(x :: Int, y :: ?String) { body }   means (with G1 = Int, G2 = String once)
 fn f(x, ?y) {
   G1.assertAccepts(x)
   if (y?) { G2.assertAccepts(y) }
@@ -361,18 +361,18 @@ on its [`VarDef`](./ast/VarDefAst.md) node as `guard` (a `VarRef`) rather than
 being rewritten away at parse time. When the declaration runs, it evaluates its
 guard once just before its initializer (failing at the guard if the name is
 unbound or produces `void`), checks the initializer's value against the guard
-(skipping `void` on `const ?x` or `let ?x`), and then binds the name:
+(skipping `void` on an optional declaration), and then binds the name:
 
 ```scala
 const x :: Int = expr          means
 const x = { const G = Int; const v = expr; G.assertAccepts(v); => v }
 
-const ?y :: String = expr      means
+const y :: ?String = expr      means
 const ?y = { const G = String; const ?v = expr; if (v?) { G.assertAccepts(v) }; => ?v }
 ```
 
-For a guarded `let` declaration (`let x :: G = expr`, `let ?x :: G = expr`, or
-`let ?x :: G`, whose initializer is the empty block producing `void`), the guard
+For a guarded `let` declaration (`let x :: G = expr`, `let x :: ?G = expr`, or
+`let x :: ?G`, whose initializer is the empty block producing `void`), the guard
 is evaluated once when the declaration runs, just before the initializer, and
 every write to the variable -- the initializer's value and every later
 [`VarSet`](./ast/VarSetAst.md) targeting that variable (plain, compound `+=`
@@ -445,8 +445,8 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
   a hidden local of the constructor's frame checked when the assignment runs
   (with no per-object or per-class storage). A guarded `let` member keeps its
   evaluated guard in its slot so every assignment checks against it. A `void`
-  value skips the check for a `?` member. Unguarded members incur no check and
-  no extra cost.
+  value skips the check for an optional member. Unguarded members incur no check
+  and no extra cost.
 * A [member class](./classes.md#member-classes) is a slot of each object,
   an instance variable marked `memberClass`, and its making is an
   assignment in the constructor, among the initializers in the text's

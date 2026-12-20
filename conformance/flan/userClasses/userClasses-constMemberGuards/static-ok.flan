@@ -1,8 +1,8 @@
 class Config {
   static const version :: Int = 2
   static const name :: String
-  static const ?tag :: Symbol = void
-  static const ?alt :: Symbol
+  static const tag :: ?Symbol = void
+  static const alt :: ?Symbol
 
   static {
     name = "flan"

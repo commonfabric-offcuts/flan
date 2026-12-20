@@ -25,27 +25,28 @@ arguments](#keyword-arguments)), in any order: a required one,
 <code>:<i>name</i></code> and <code>:?<i>name</i></code> for a keyword which is
 the same as the name it binds. Last of all may come a **keyword rest**
 argument, <code>...: <i>name</i></code>. A `?` before a name marks what may be
-`void`, here an argument a call may omit; a `?` after an operand asks whether
-it has a value (see [the `?` operator](./operators.md#the--operator)). No two
-argument declarations bind the same name, and no two keyword ones have the same
-keyword. The function's name and each name an argument declaration binds is a
-[`name`](./grammar.md#productions), as everywhere a name is declared: an
-identifier which is not a [reserved word](./grammar.md#reserved-words), or
-[<code>#ident("<i>name</i>")</code>](./expressions.md#expressions), which
-may be any name. A keyword is a `memberName`, as after a `.`: an
-identifier, a reserved word included, or a string, which may be any name
-(`fn f("a b": x) => x`). In place of a name, an argument declaration may have
-the **placeholder** `-` (see [placeholder arguments](#placeholder-arguments)).
-Any argument declaration (a placeholder included) may be followed by an
-[argument guard](#argument-guards), <code>:: <i>name</i></code>.
-A function is a [keyword
-form](./blocks.md#keyword-forms), and its block, or its `=>`, must be on the
-line of its `)` where a line break ends a statement. A body marked with a `?`,
-<code>=> ?<i>operand</i></code>, is in a position which [accepts
-`void`](./evaluation.md#producing-void), as a block's marked
-result is; a call of a function written with an unmarked `=>` must produce a
-value, and one which produces `void` (as a `return` with no value out of it
-does) is a runtime error, unless the function has an [optional result
+`void`, here an argument a call may omit, and goes before the guard of an
+argument which has one (see [guards which allow
+`void`](./guards.md#guards-which-allow-void)); a `?` after an operand asks
+whether it has a value (see [the `?` operator](./operators.md#the--operator)).
+No two argument declarations bind the same name, and no two keyword ones have
+the same keyword. The function's name and each name an argument declaration
+binds is a [`name`](./grammar.md#productions), as everywhere a name is declared:
+an identifier which is not a [reserved word](./grammar.md#reserved-words), or
+[<code>#ident("<i>name</i>")</code>](./expressions.md#expressions), which may be
+any name. A keyword is a `memberName`, as after a `.`: an identifier, a reserved
+word included, or a string, which may be any name (`fn f("a b": x) => x`). In
+place of a name, an argument declaration may have the **placeholder** `-` (see
+[placeholder arguments](#placeholder-arguments)). Any argument declaration (a
+placeholder included) may be followed by an [argument guard](#argument-guards),
+<code>:: <i>name</i></code>, or, for an optional argument, <code>::
+?<i>name</i></code>. A function is a [keyword form](./blocks.md#keyword-forms),
+and its block, or its `=>`, must be on the line of its `)` where a line break
+ends a statement. A body marked with a `?`, <code>=> ?<i>operand</i></code>, is
+in a position which [accepts `void`](./evaluation.md#producing-void), as a
+block's marked result is; a call of a function written with an unmarked `=>`
+must produce a value, and one which produces `void` (as a `return` with no value
+out of it does) is a runtime error, unless the function has an [optional result
 guard](#optional-result-guards). A function with a block produces what its block
 does.
 
@@ -131,7 +132,7 @@ nothing can read it:
 A placeholder is not marked `unused` (it binds nothing to be unused) and has no
 entry in its function's [doc comment](./doc-comments.md#arguments-and-result);
 it may still carry an [argument guard](#argument-guards) (`- ::
-Int`, `k: ?- :: String`), checking the value passed without binding it. The
+Int`, `k: - :: ?String`), checking the value passed without binding it. The
 shorthand `:-` (or `:?-`) is no keyword argument declaration, since it names no
 keyword. `-` is a placeholder only in an argument list a function declares: a
 `catch`, which binds a name or none (`catch { ... }`), has none, and an
@@ -321,20 +322,22 @@ entry4:1:37: Cannot use `break` here: no loop encloses it in this function.
 ## Argument guards
 
 Any argument a function, method, or constructor declares (a
-[placeholder](#placeholder-arguments) included) may carry an **argument
-guard**: `::` followed by a `name`, which names a [guard](./guards.md).
+[placeholder](#placeholder-arguments) included) may carry an **argument guard**:
+`::` followed by a `name`, which names a [guard](./guards.md). The guard of an
+optional argument has a `?` before it, <code>:: ?<i>name</i></code> (see [guards
+which allow `void`](./guards.md#guards-which-allow-void)).
 
 <pre>
-fn f(x :: Int, ?y :: String, ...xs :: Array) { ... }
-fn g(from: ?start :: Int, :?label :: String, ...: opts :: Record) { ... }
-fn h(- :: Int, ?- :: String, k: - :: Int) { ... }
+fn f(x :: Int, y :: ?String, ...xs :: Array) { ... }
+fn g(from: start :: ?Int, :label :: ?String, ...: opts :: Record) { ... }
+fn h(- :: Int, - :: ?String, k: - :: Int) { ... }
 </pre>
 
 Each kind of argument declaration takes an argument guard after its name or
-placeholder: positional (`x :: Int`, `?x :: Int`, `unused x :: Int`, `- :: Int`,
-`?- :: Int`), rest (`...xs :: Array`, `...- :: Array`), keyword (`from: start ::
-Int`, `from: ?start :: Int`, `:from :: Int`, `:?from :: Int`, `from: - :: Int`,
-`from: ?- :: Int`), and keyword rest (`...: opts :: Record`, `...: - ::
+placeholder: positional (`x :: Int`, `x :: ?Int`, `unused x :: Int`, `- :: Int`,
+`- :: ?Int`), rest (`...xs :: Array`, `...- :: Array`), keyword (`from: start ::
+Int`, `from: start :: ?Int`, `:from :: Int`, `:from :: ?Int`, `from: - :: Int`,
+`from: - :: ?Int`), and keyword rest (`...: opts :: Record`, `...: - ::
 Record`). A `catch`'s name does not take an argument guard.
 
 Argument guards are evaluated **once when the function is constructed**, in
@@ -348,11 +351,10 @@ omitted; a non-guard value fails only when a value is checked. On each call,
 after the passed values are bound and before the body runs, each guarded
 argument is checked in declaration order by calling
 <code><i>Guard</i>.assertAccepts(<i>value</i>)</code> against the stored guard.
-An omitted optional argument (`?y`, `?-`, `from: ?start`, `from: ?-`,
-`:?label`) is skipped. A failed check throws whatever `.assertAccepts()` throws
-(for a class, `NotAccepted`, located at the call like an argument-count or
-missing-keyword error). An argument marked `unused` or written as a placeholder
-is still checked when it has a guard.
+An omitted optional argument is skipped. A failed check throws whatever
+`.assertAccepts()` throws (for a class, `NotAccepted`, located at the call like
+an argument-count or missing-keyword error). An argument marked `unused` or
+written as a placeholder is still checked when it has a guard.
 
 The guard's name is resolved in the scope around the function, not among the
 function's own arguments or a function expression's own name: in
@@ -368,7 +370,7 @@ $ flan
 42
 > double("x")
 entry3:1:1-11: The value must be accepted by `Int`; got a value of class `String`.
-> fn greet(name :: String, ?prefix :: String) :: String => (
+> fn greet(name :: String, prefix :: ?String) :: String => (
 |   `${prefix ?? "hi"} ${name}`
 | )
 > greet("Flan")
@@ -471,8 +473,8 @@ entry8:1:17: Cannot use `return` without a value in this function.
 ### Optional result guards
 
 With a `?` right after the `::`, <code>:: ?<i>name</i></code>, the function may
-produce `void`, as an argument declared with a `?` may be `void`. The `?`
-applies to the whole of the guard after it. Every value which the function
+produce `void` (see [guards which allow
+`void`](./guards.md#guards-which-allow-void)). Every value which the function
 returns is checked as with a [named result guard](#named-result-guards), by a
 guard which is evaluated at the same time and whose name resolves by the same
 rules; and `void` is not checked, so producing it is no error:
@@ -480,9 +482,9 @@ rules; and `void` is not checked, so producing it is no error:
 * A bare `return` is allowed, and so is a body with no result at all.
 * An `=>` body needs no `?` of its own to produce `void`. The one in the result
   guard, right before the body, states already that the function's result may be
-  `void`, as the one in `const ?x = y` does for the value of `y`. A second one is
-  allowed, and adds nothing: `fn (x) :: ?Int => x` and `fn (x) :: ?Int => ?x`
-  mean the same.
+  `void`, as the one in `const x :: ?Int = y` does for the value of `y`. A
+  second one is allowed, and adds nothing: `fn (x) :: ?Int => x` and `fn (x) ::
+  ?Int => ?x` mean the same.
 * Within a block, each place which gives a result [needs its
   own](./evaluation.md#producing-void) `?`, as in any function: `return x`, or
   the block's final `=> x`, must give a value, and `return ?x` or `=> ?x` may
@@ -515,12 +517,8 @@ entry9:1:39-48: Cannot use an expression which produces `void` as the result of 
 false
 ```
 
-The `?` goes after the `::` on a result only, as a result has no name to put it
-before: an [argument](#argument-guards) or a
-[declaration](./declarations.md#const-declarations) which may be `void` has its
-`?` before its name, `?x :: Int`. And it goes before a guard, so `:: ?void` is a
-syntax error: a function which always produces `void` has the result guard
-`:: void`.
+A function which always produces `void` has the result guard `:: void`, with no
+`?`.
 
 ### `:: void` results
 
@@ -697,9 +695,18 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
 * ``Cannot use `return` without a value in this function.`` -- A bare
   `return` inside a function with a [named result guard](#named-result-guards).
   Located at `return`.
-* ``Cannot use `?` in an argument guard: write it before the argument's name
-  for an optional argument.`` -- A `?` right after the `::` of a declared
-  argument (`fn f(x :: ?Int) {}`). Located at the `?`.
+* ``Cannot use `?` before the name of an argument which has a guard: write it
+  before the guard, right after the `::`.`` -- A `?` before the name, or the
+  placeholder, of a declared argument with a
+  [guard](./guards.md#guards-which-allow-void), whether or not there is one in
+  the guard (`fn f(?x :: Int) {}`, `fn f(k: ?x :: ?Int) {}`). Located at the `?`
+  before the name.
+* ``Cannot use `?` in the guard of a rest argument, which is never `void`.`` --
+  A `?` right after the `::` of a rest argument or a keyword rest argument
+  (`fn f(...xs :: ?Array) {}`). Located at the `?`.
+* ``Cannot use `void` after `?` in an argument guard: write `?` before the
+  argument's name, and no guard, for an optional argument of any value.`` --
+  `:: ?void` on a declared argument (`fn f(x :: ?void) {}`). Located at `void`.
 * ``Cannot use `void` after `?` in a result guard: write `:: void` for a
   function which has no result.`` -- A function declared `:: ?void`. Located at
   `void`.

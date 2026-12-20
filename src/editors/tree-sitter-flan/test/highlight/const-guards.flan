@@ -6,8 +6,9 @@ const a :: Int = 1
 //      ^ punctuation.delimiter
 //         ^ type
 
-const ?b :: myPred = void
-//       ^ punctuation.delimiter
+const b :: ?myPred = void
+//      ^ punctuation.delimiter
+//         ^ operator
 //          ^ type
 
 unused const c :: #ident("my int") = 2

@@ -87,8 +87,8 @@ discarded. It is
 a test of presence where a [`void` wrangler](#the-void-wrangler) would not
 do, as for an optional argument whose being given matters, not only its
 value (`if (x?) { ... }`). The `?` asks its question after what it asks
-about; a `?` *before* a name marks one that may be `void`, as an
-[optional argument](./functions.md#functions) (`fn (?x)`) is.
+about; a `?` *before* a name or a guard marks what may be `void`, as an
+[optional argument](./functions.md#functions) (`fn (?x)`, `fn (x :: ?Int)`) is.
 
 * What `a?` is made of is on [desugaring](./desugaring.md#forms-of-void).
 * An error in `a` is an error of the whole expression, as anywhere, and so

@@ -57,11 +57,11 @@ describe('argument guards', () => {
       fn f(
         a :: Int,
         unused b :: String,
-        ?c :: Int,
+        c :: ?Int,
         ...rest :: OnlyInts,
-        from: ?start :: Int,
+        from: start :: ?Int,
         :flag :: Boolean,
-        :?label :: String,
+        :label :: ?String,
         ...: kws :: OnlyStrings
       ) :: Array => [a, c ?? 0, rest, start ?? -1, flag, label ?? "none", kws]
       => [
@@ -77,7 +77,7 @@ describe('argument guards', () => {
   test('omitted optional arguments are not checked', () => {
     const result = runProgram(`
       const NotAType = 42
-      fn f(?x :: NotAType, k: ?v :: NotAType) :: Array => [x?, v?]
+      fn f(x :: ?NotAType, k: v :: ?NotAType) :: Array => [x?, v?]
       => [f(), f(k: ?void)]
     `);
 
@@ -86,7 +86,7 @@ describe('argument guards', () => {
 
     // A `void` guard still fails when the function is constructed,
     // even if every call would omit the optional argument.
-    const err = errorOf('const ?Unset = void\nfn f(?x :: Unset) => x?\n=> f()');
+    const err = errorOf('const ?Unset = void\nfn f(x :: ?Unset) => x?\n=> f()');
 
     expect(err.catalogMessage).toBe(
       'Cannot use an expression which produces `void` as the receiver of a '
@@ -307,7 +307,7 @@ describe('argument guards', () => {
 
   test('checks guarded placeholders without binding them', () => {
     const ok = runProgram(`
-      fn all(- :: Int, ?- :: String, ...- :: Array, k: - :: Int, m: ?- :: String, ...: - :: Record) :: Symbol => @ok
+      fn all(- :: Int, - :: ?String, ...- :: Array, k: - :: Int, m: - :: ?String, ...: - :: Record) :: Symbol => @ok
       => [
         all(1, k: 2),
         all(1, "s", 3, 4, k: 2, m: "t", extra: true),
@@ -323,7 +323,7 @@ describe('argument guards', () => {
     expect(posErr.catalogMessage)
       .toBe('The value must be accepted by `Int`; got a value of class `String`.');
 
-    const optErr = errorOf('fn f(?- :: Int) :: Int => 1\n=> f("no")');
+    const optErr = errorOf('fn f(- :: ?Int) :: Int => 1\n=> f("no")');
 
     expect(optErr.catalogMessage)
       .toBe('The value must be accepted by `Int`; got a value of class `String`.');
@@ -343,7 +343,7 @@ describe('argument guards', () => {
     expect(kwErr.catalogMessage).toBe(
       'The value must be accepted by `Int`; got a value of class `String`.');
 
-    const optKwErr = errorOf('fn f(k: ?- :: Int) :: Int => 1\n=> f(k: "no")');
+    const optKwErr = errorOf('fn f(k: - :: ?Int) :: Int => 1\n=> f(k: "no")');
 
     expect(optKwErr.catalogMessage).toBe(
       'The value must be accepted by `Int`; got a value of class `String`.');

@@ -687,7 +687,7 @@ describe('`:: void` result guards', () => {
 
     for (const src of [
       'fn f(x :: void) {}',
-      'fn f(?x :: void) {}',
+      'fn f(:k :: void) {}',
       'fn f(...xs :: void) {}',
       'fn f(k: v :: void) {}',
       'fn f(- :: void) {}',
@@ -894,13 +894,7 @@ describe('`:: ?<guard>` result guards', () => {
     ['no guard', 'fn f() :: ? {}', 'Unexpected token `{`; expected an identifier.'],
     ['a compound guard', 'fn f() :: ?Int | String {}', 'Unexpected token `|`; expected `{` or `=>`.'],
     ['a line break after `?`', 'fn f() :: ?\nInt => 1', 'Expected an identifier.'],
-    ['a constructor', 'class C { constructor() :: ?Int {} }', 'Cannot put a result guard on a constructor.'],
-    ['an argument', 'fn f(x :: ?Int) {}', 'Cannot use `?` in an argument guard: write it before the argument\'s name for an optional argument.'],
-    ['a keyword argument', 'fn f(k: v :: ?Int) {}', 'Cannot use `?` in an argument guard: write it before the argument\'s name for an optional argument.'],
-    ['a `const`', 'const x :: ?Int = 1', 'Cannot use `?` in a declaration guard: write it before the declared name for one which may be `void`.'],
-    ['a `let`', 'let x :: ?Int', 'Cannot use `?` in a declaration guard: write it before the declared name for one which may be `void`.'],
-    ['an instance variable', 'class C { const x :: ?Int = 1 }', 'Cannot use `?` in a declaration guard: write it before the declared name for one which may be `void`.'],
-    ['a static variable', 'class C { static let x :: ?Int = 1 }', 'Cannot use `?` in a declaration guard: write it before the declared name for one which may be `void`.']
+    ['a constructor', 'class C { constructor() :: ?Int {} }', 'Cannot put a result guard on a constructor.']
   ])('rejects invalid syntax: %s', (label_unused, text, message) => {
     expect(() => FlanParser.parseProgram(text)).toThrow(message);
   });

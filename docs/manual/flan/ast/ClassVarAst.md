@@ -17,9 +17,10 @@ it: it is a
 
 * `name`: the variable's name.
 * `guard`: the [guard](../classes.md#instance-variables) on a `const` or `let`
-  variable (`:: <name>`), a [`VarRef`](./VarRefAst.md). Not allowed on a
-  `memberClass` slot.
-* `opt`: `true` for one which may hold `void` (`const ?x`, `let ?x`).
+  variable, the name after its `::`, a [`VarRef`](./VarRefAst.md). Not allowed
+  on a `memberClass` slot.
+* `opt`: `true` for one which may hold `void` (`const ?x`, `let ?x`, or with a
+  `guard`, `const x :: ?Int`).
 * `mutable`: `true` for one declared `let`, which the class's methods and
   helper functions may assign.
 * `memberClass`: `true` for a [member class](../classes.md#member-classes)'s
