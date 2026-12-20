@@ -82,12 +82,32 @@ made.
 Making an error, with its stack, takes time in proportion to how deep the
 calls are; throwing one already made does not.
 
-## Getters
+## Methods
 
-* `.problem :: Pickle`: the problem.
-* `.stack :: [...Record]`: the frames. It is made the first time it
-  is read, and is the same value each time after.
-* `.cause :: Error | void`: the error this one wraps, or `void`.
+Besides those every object has (see [objects](./object.md)), `.class`, which is
+`Error`, and `.iota`, an error has these.
 
-And those every object has (see [objects](./object.md)): `.class`, which is
-`Error`, and `.iota`.
+### `.problem`
+
+```
+.problem :: Pickle
+```
+
+The problem.
+
+### `.stack`
+
+```
+.stack :: [...Record]
+```
+
+The frames. It is made the first time it is read, and is the same value each
+time after.
+
+### `.cause`
+
+```
+.cause :: Error | void
+```
+
+The error this one wraps, or `void`.

@@ -33,7 +33,7 @@ type `object` whatever its class.
 
 Every object is of a **class**, as every value is: a
 [function](./function.md) and a [stream](./streams.md) are both objects,
-and [`.class`](#methods) tells them apart. A class is itself an object (see
+and [`.class`](#class) tells them apart. A class is itself an object (see
 [classes](./class.md)). The classes of objects, and only they, are under
 `Object`, so <code><i>x</i> instanceof Object</code> holds of every object
 and of nothing else (not of an `iota`: `Iota` is beside `Object`). They are
@@ -58,18 +58,17 @@ these, each by name in [`core:base`](./imports.md#core):
   [what crosses](./vats.md#what-crosses)).
 * `Debugger` -- [`debugger`](./debugger.md), the capability which shows
   objects' state.
-* `DebuggerFormat` -- [`debugger.format`](./debugger.md#methods), the data
+* `DebuggerFormat` -- [`debugger.format`](./debugger.md#format), the data
   format which writes showing objects' state.
 * `FormatReader` -- A [format reader](./data-formats.md#formatreader) returned
   by `format.reader(...)`.
 * `Class` -- A [class](./class.md).
 
 What an object does is a matter of its class, which is to say its methods.
-Every object has the methods below and the
-[universal methods](../data-model/README.md#universal-methods); each class's
-page lists what else an object of that class has, and a method an object
-does not have is a [runtime error](../flan/errors.md#runtime-error-catalog),
-as it is for any value.
+Besides the [methods every object has](#methods), each class's page lists what
+else an object of that class has, and a method an object does not have is a
+[runtime error](../flan/errors.md#runtime-error-catalog), as it is for any
+value.
 
 An object's name is its `iota`'s: `.iota.name`. A built-in object's `iota`
 has one, the name the import source binds the object under.
@@ -78,17 +77,39 @@ messages.
 
 ## Methods
 
-* `.class :: Class` -- The object's [class](./class.md), itself an object (as
-  for any value: `.class` is one of the
-  [universal methods](../data-model/README.md#universal-methods)).
-* `.objectReady :: Boolean` -- Whether the object is ready: `true` but for
-  an object of a user-defined class whose construction is not complete, or
-  a user-defined class whose static initialization is not (see
-  [readiness](../flan/initialization.md#readiness)), whose methods may not
-  be called until it is.
-* `.iota :: Iota` -- The object's [`iota`](./iota.md), which is its identity:
-  `.iota.sequence` is the object's sequence number, and `.iota.name` its
-  name.
+Every object has these, and the [universal
+methods](../data-model/README.md#universal-methods).
+
+### `.class`
+
+```
+.class :: Class
+```
+
+The object's [class](./class.md), itself an object (as for any value: `.class`
+is one of the [universal methods](../data-model/README.md#universal-methods)).
+
+### `.objectReady`
+
+```
+.objectReady :: Boolean
+```
+
+Whether the object is ready: `true` but for an object of a user-defined class
+whose construction is not complete, or a user-defined class whose static
+initialization is not (see [readiness](../flan/initialization.md#readiness)),
+whose methods may not be called until it is.
+
+### `.iota`
+
+```
+.iota :: Iota
+```
+
+The object's [`iota`](./iota.md), which is its identity: `.iota.sequence` is the
+object's sequence number, and `.iota.name` its name.
+
+### Examples
 
 ```console
 $ flan
