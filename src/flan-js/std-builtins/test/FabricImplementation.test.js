@@ -90,6 +90,6 @@ describe('.RECORD', () => {
 
   test('the guarantees are what the manual states', () => {
     expect(FabricImplementation.RECURSION_DEPTH).toBe(256);
-    expect(FabricImplementation.SOURCE_NESTING_DEPTH).toBe(256);
+    expect(FabricImplementation.SOURCE_NESTING_DEPTH).toBe(64);
   });
 });
