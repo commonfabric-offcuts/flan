@@ -18,6 +18,15 @@ import { fileURLToPath } from 'node:url';
 const TESTER_DIR =
   join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
+/** What each function's body is in a skeleton, between its braces. */
+const THROW = 'throw #core.DocSkeleton@1 {}';
+
+/** A skeleton of what is built in of `core:tty`. */
+const TTY_SKELETON = '---\nA d.\n\n* `dark :: Record`: A d.\n'
+  + `* \`light :: Record\`: An l.\n---\n`
+  + `export const defaultPalettes :: Record = ${THROW}\n\n`
+  + `---\nAn m.\n---\nexport fn modeOf(-) :: void { ${THROW} }\n`;
+
 /** The project directory of the running test. */
 let dir = '';
 
@@ -29,6 +38,9 @@ beforeEach(() => {
   referenceDir = join(dir, 'docs', 'reference');
   mkdirSync(join(dir, 'out'));
   symlinkSync(join(TESTER_DIR, '..', 'flan-js'), join(dir, 'out', 'flan-js'));
+
+  // `core:tty` has a module, and so must have this.
+  writeSkeleton('tty', TTY_SKELETON, '');
 });
 
 afterEach(() => {
@@ -40,7 +52,7 @@ afterEach(() => {
  *
  * @param {string} name The name of its source.
  * @param {string} text Its text, after the module's doc comment.
- * @param {string} [doc] The module's doc comment, with what follows it.
+ * @param {string} [doc] The doc comment.
  */
 function writeSkeleton(name, text, doc = '---\nA module.\n---\n\n') {
   const path =
@@ -106,7 +118,7 @@ test('`--check` reports every file where there are none', () => {
 });
 
 describe('with a skeleton', () => {
-  const body       = '{ throw #core.DocSkeleton@1 {} }';
+  const body       = `{ ${THROW} }`;
   const locationOf =
     `---\nAn l.\n---\nexport fn locationOf(-, ?-) :: void ${body}\n`;
   const messageOf  =
@@ -140,11 +152,21 @@ describe('with a skeleton', () => {
     expect(existsSync(referenceDir)).toBe(false);
   });
 
-  test('reports one of a source which a module gives members to', () => {
-    writeSkeleton('tty', locationOf);
+  test('puts one beside a module on the module\'s page', () => {
+    expect(run()).toMatchObject({ status: 0, stdout: '' });
+
+    const page = readFileSync(join(referenceDir, 'core', 'tty.md'), 'utf-8');
+
+    expect([...page.matchAll(/^### `(\w+)/gm)].map((m) => m[1])).toStrictEqual(
+      ['defaultPalettes', 'modeOf', 'overlayPalette', 'resolvePalette']);
+  });
+
+  test('reports a module whose source needs one, and has none', () => {
+    rmSync(join(dir, 'src'), { recursive: true });
     expect(run()).toMatchObject({
       status: 1,
-      stdout: 'FAIL `core:tty`: Cannot have a skeleton as well as a module.\n'
+      stdout: 'FAIL `core:tty`: A skeleton must declare what is built in beside '
+        + 'the module: `defaultPalettes`, `modeOf`.\n'
     });
   });
 

@@ -27,19 +27,20 @@ by its name.
     `Symbol`, `Terminal`, `Undefined`, `Value`, `Vat`, and `Vats`
 * [`core:errors`](./core/errors.md): Rendering the parts of an error as text, as
   a host reports an uncaught one.
+* [`core:guards`](./core/guards.md): Constructors of guards, the values which a
+  program names after `::` to check an argument, a result, or a variable.
+* [`core:implementation`](./core/implementation.md): What the implementation
+  running a program states of itself, as values which the program can read.
 * [`core:options`](./core/options.md): Parsing of a command's arguments against
   a description of its options.
-* [`core:tty`](./core/tty.md): Operations on terminal palettes: resolving one
-  for a color depth, and laying one over another. Its page does not cover what
-  is built in: `defaultPalettes` and `modeOf`.
+* [`core:tty`](./core/tty.md): Choosing the palette for what is written to a
+  terminal, as `fvi` does.
 
 These others, which are built in, have no page here.
 [`core:`](../manual/runtime/imports.md#core) in the manual states what each one
 holds, with a link to its documentation.
 
 * `core:dataFormats`
-* `core:guards`
-* `core:implementation`
 * `core:intrinsics`
 
 ## `sys:`

@@ -49,13 +49,13 @@ differ, and a string which is the beginning of another is before it.
   order.
 * [`.keys()`](#keys): Gives the string's indices.
 * [`.length`](#length): The length in code points.
-* [`.locate(item, from: from?)`](#locate): Finds the first occurrence of a code
+* [`.locate(item, :from?)`](#locate): Finds the first occurrence of a code
   point.
-* [`.locateLast(item, from: from?)`](#locatelast): Finds the last occurrence of
-  a code point.
-* [`.locateLastSeq(string, from: from?)`](#locatelastseq): Finds the last
-  occurrence of another string.
-* [`.locateSeq(string, from: from?)`](#locateseq): Finds the first occurrence of
+* [`.locateLast(item, :from?)`](#locatelast): Finds the last occurrence of a
+  code point.
+* [`.locateLastSeq(string, :from?)`](#locatelastseq): Finds the last occurrence
+  of another string.
+* [`.locateSeq(string, :from?)`](#locateseq): Finds the first occurrence of
   another string.
 * [`.map(function)`](#map): Makes a string of what a function gives for each
   code point.

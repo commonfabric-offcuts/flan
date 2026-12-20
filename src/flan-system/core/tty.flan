@@ -1,8 +1,14 @@
 ---
-Operations on terminal palettes: resolving one for a color depth, and laying
-one over another. The manual's page on [terminal
-palettes](../../../docs/manual/runtime/tty.md) specifies them, and the
-source's built-in members, `defaultPalettes` and `modeOf`.
+Choosing the palette for what is written to a terminal, as `fvi` does. The
+manual's page on [terminal palettes](../../../docs/manual/runtime/tty.md)
+specifies it.
+
+A program takes one of `defaultPalettes`, by the mode which `modeOf()` gives for
+the terminal's background. It lays any changes over that with
+`overlayPalette()`. Then `resolvePalette()` fits the palette's colors to the
+terminal's color depth, which makes it one that a data format's
+[`write`](../../../docs/manual/runtime/data-formats.md#the-style-keyword-arguments)
+takes.
 
 A **palette record** maps each span kind (or `default`) to a **style
 record**, or `null`. A style record has any of `bold` and `dim` (each a

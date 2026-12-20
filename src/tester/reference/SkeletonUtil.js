@@ -9,10 +9,10 @@
  */
 
 /**
- * What the checks of a skeleton's functions and of its classes' methods share:
- * the body which stands in for the implementation, and the form in which the
- * arguments a declaration has are compared with the ones which what is built
- * in takes. Runtime-neutral.
+ * What the checks of a skeleton's functions, constants, and classes share: what
+ * stands in for the implementation, and the form in which the arguments a
+ * declaration has are compared with the ones which what is built in takes.
+ * Runtime-neutral.
  */
 export class SkeletonUtil {
   // @defaultConstructor
@@ -21,8 +21,11 @@ export class SkeletonUtil {
   // Static members
   //
 
+  /** @type {string} The value of a skeleton's constant. */
+  static VALUE = 'throw #core.DocSkeleton@1 {}';
+
   /** @type {string} The body of a skeleton's function, on one line. */
-  static BODY = '{ throw #core.DocSkeleton@1 {} }';
+  static BODY = `{ ${SkeletonUtil.VALUE} }`;
 
   /**
    * Writes the arguments a declaration has as a list, as

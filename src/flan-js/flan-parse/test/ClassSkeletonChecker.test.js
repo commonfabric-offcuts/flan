@@ -57,7 +57,6 @@ function read(text, builtInClass) {
     name:         'm',
     sourcePath:   'src/m/C.flan',
     text,
-    builtInNames: [],
     builtInClass
   }).readClass();
 }
@@ -252,6 +251,15 @@ describe('problems', () => {
       [
         'Cannot have `* returns:` in the doc comment of the method `get x` of '
           + '`C`: a getter\'s doc comment is about its value'
+      ]
+    ],
+    [
+      'a getter\'s list of fields with another item',
+      declared(GETTER.replace('An x.', 'An x.\n\n* `a :: Int`: An a.\n* More.')),
+      {},
+      [
+        'The doc of the method `get x` of `C` has `` * More. `` in a list of '
+          + 'fields, where each item must begin with the field\'s key and type'
       ]
     ],
     [

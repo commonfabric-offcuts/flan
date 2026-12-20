@@ -60,7 +60,7 @@ function classOf(name, methods, facts = {}, fields = {}) {
 function pagesOf(classes, undeclaredClassNames = []) {
   const pages = new ReferenceRenderer([new ReferenceNamespace({
     scheme: 'core', name: 'n', sourcePath: 'src/n.flan', doc: 'A namespace.',
-    exports: [], builtInNames: [], isSkeleton: true, classes,
+    exports: [], isSkeleton: true, classes,
     undeclaredClassNames
   })], []).render();
 
@@ -166,6 +166,19 @@ Doc of zap. And more.
 $ x
 \`\`\`
 `);
+});
+
+test('a getter of a record has its fields, and a keyword is shortened', () => {
+  const keyword = new ReferenceArg(
+    { name: 'k', kind: 'optKeyword', key: 'k', type: 'Int', doc: 'A k.' });
+  const page    = pagesOf([classOf('C', [
+    methodOf('f', { args: [keyword] }),
+    methodOf('get x', { doc: 'An x.\n\n* `a :: Int`: An a.' })
+  ])])('core/n/C.md');
+
+  expect(page).toContain('* [`.f(:k?)`](#f): ');
+  expect(page).toContain(
+    '.x :: Int\n```\n\nAn x.\n\n**Fields:**\n\n* `a :: Int`: An a.\n');
 });
 
 describe('what a class\'s page begins with', () => {

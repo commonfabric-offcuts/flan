@@ -112,7 +112,6 @@ test.each(NAMES)('a skeleton can declare `%s`', (name) => {
       text:         `${imports}${doc}export ${facts.isFinal ? 'final ' : ''}class ${
         name}${(over === null) ? '' : ` extends ${over}`} {\n${
         members.join('\n\n')}\n}\n`,
-      builtInNames: [],
       builtInClass: facts
     }).readClass();
 

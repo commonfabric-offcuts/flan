@@ -3,6 +3,7 @@ import { ClassSkeletonChecker } from './ClassSkeletonChecker.js';
 import { DocText } from './DocText.js';
 import { GuardTypes } from './GuardTypes.js';
 import { ModuleText } from './ModuleText.js';
+import { RecordFields } from './RecordFields.js';
 import { ReferenceArg } from './ReferenceArg.js';
 import { ReferenceClass } from './ReferenceClass.js';
 import { ReferenceConst } from './ReferenceConst.js';
@@ -12,25 +13,31 @@ import { ReferenceProblems } from './ReferenceProblems.js';
 import { SkeletonChecker } from './SkeletonChecker.js';
 
 /**
- * @typedef {{ FabricFunction: *, FlanParser: *, TopLevelBlocks: * }}
- * ReaderLibrary
- * The classes of the `flan` library which a reader uses: `@this/data-model`'s
- * `FabricFunction`, `@this/flan-parse`'s `FlanParser`, and `@this/flan-ast`'s
- * `TopLevelBlocks`.
+ * @typedef {{ FabricFunction: *, FlanParser: *, TopLevelBlocks: *,
+ *   Block?: *, FabricGuard?: *, FabricRecord?: *, FlanRuntimeError?: *,
+ *   FlanSyntaxError?: *, ImportSources?: *, Program?: *, VarRef?: *,
+ *   Vat?: * }} ReaderLibrary
+ * The classes of the `flan` library which the readers use. Those which may be
+ * left out are just for a skeleton's constants, but for `FlanSyntaxError`,
+ * which is for `NamespaceReader`.
  */
 /**
  * @typedef {{ scheme: string, name: string, sourcePath: string, text: string,
- *   builtInNames: ReadonlyArray<string>,
- *   skeletonOf?: ?ReadonlyMap<string, *>,
- *   builtInClass?: ?BuiltInClass,
- *   classes?: ReadonlyArray<ReferenceClass> }} TypeModuleFacts
+ *   skeletonOf?: ?ReadonlyMap<string, *>, isBesideModule?: boolean,
+ *   classes?: ReadonlyArray<ReferenceClass>,
+ *   undeclaredClassNames?: ReadonlyArray<string>,
+ *   skeleton?: ?ReferenceNamespace,
+ *   builtInClass?: ?BuiltInClass }} TypeModuleFacts
  * A module to read: its source's scheme and name, the path of its file
- * relative to the project directory, its text, the names of the built-in
- * members its source has beside what it exports; for a skeleton, the built-in
- * members it declares, by name, a class as its `BuiltInClass` (`null`, the
- * default, for a module which is no skeleton); for a skeleton of one class, the
- * class (`null`, the default, for any other module); and the source's classes
- * which have a skeleton, as read from it (none, by default).
+ * relative to the project directory, and its text. The rest is by what kind of
+ * module it is, and left out for the others:
+ *
+ * * For a source's skeleton, the built-in members it declares, by name, a class
+ *   as its `BuiltInClass`; whether there is a module beside it (`false` by
+ *   default); and the source's classes, those which have a skeleton, as read
+ *   from it, and the names of those which have none.
+ * * For a module beside a skeleton, what was read of the skeleton.
+ * * For the skeleton of one class, the class.
  */
 
 /**
@@ -99,9 +106,12 @@ export class ModuleReader {
    */
   read() {
     const {
-      scheme, name, sourcePath, builtInNames, skeletonOf = null, classes = []
+      scheme, name, sourcePath, skeletonOf = null, isBesideModule = false,
+      classes, undeclaredClassNames, skeleton
     } = this.#module;
-    const doc     = this.#docOf(this.#program.doc, 'the module');
+    const doc     = isBesideModule
+      ? this.#noDocOf(this.#program.doc)
+      : this.#docOf(this.#program.doc, 'the module');
     const exports = this.#program.exports
       .map((exported) => this.#exportOf(this.#definitions.get(exported)));
 
@@ -111,16 +121,10 @@ export class ModuleReader {
 
     this.#throwIfProblems();
 
-    const hasSkeleton = new Set(classes.map((cls) => cls.name));
-
     return new ReferenceNamespace({
-      scheme, name, sourcePath, doc, exports, builtInNames,
-      isSkeleton:           skeletonOf !== null,
-      classes,
-      undeclaredClassNames: [...(skeletonOf ?? [])]
-        .filter(([key, member]) =>
-          (member instanceof BuiltInClass) && !hasSkeleton.has(key))
-        .map(([key]) => key)
+      scheme, name, sourcePath, doc, exports, skeleton, classes,
+      undeclaredClassNames,
+      isSkeleton: skeletonOf !== null
     });
   }
 
@@ -162,7 +166,7 @@ export class ModuleReader {
       doc:       this.#docOf(node.doc, owner),
       construct: (construct === null)
         ? null
-        : this.#functionOf(construct, `the constructor of ${owner}`, false),
+        : this.#constructorOf(construct, owner),
       methods:   node.instanceMethods.map((m) => this.#methodOf(m, name))
     };
 
@@ -218,6 +222,27 @@ export class ModuleReader {
   }
 
   /**
+   * Reads a class's constructor. It gives no value, and so has no doc of a
+   * result.
+   *
+   * @param {*} node The `Function` node.
+   * @param {string} className The class, as a problem names it.
+   * @returns {ReferenceFunction} The constructor, named `constructor`.
+   */
+  #constructorOf({ args, doc }, className) {
+    const owner = `the constructor of ${className}`;
+
+    return new ReferenceFunction({
+      name:             'constructor',
+      args:             args.map((arg) => this.#argOf(arg, owner)),
+      resultType:       null,
+      resultIsOptional: false,
+      doc:              this.#docOf(doc, owner),
+      resultDoc:        null
+    });
+  }
+
+  /**
    * Gets the text of a doc comment, checking that there is one, and that the
    * reference can use it.
    *
@@ -261,7 +286,7 @@ export class ModuleReader {
           name:       node.name,
           type:       this.#typeOf(node.guard, owner),
           isOptional: node.opt,
-          doc:        this.#docOf(node.doc, owner)
+          doc:        this.#valueDocOf(node.doc, owner)
         });
       }
 
@@ -278,29 +303,31 @@ export class ModuleReader {
    *
    * @param {*} node The `Function` node.
    * @param {string} [owner] The function, as a problem names it.
-   * @param {boolean} [needsResultDoc] Whether its result must have a doc, if
-   *   it has a result (`true`, by default).
+   * @param {boolean} [isValueDoc] Whether its doc is about what it gives, as a
+   *   getter's is, so that its result needs no doc (`false`, by default).
    * @returns {ReferenceFunction} The function.
    */
   #functionOf({ name, args, resultGuard, resultOpt, doc, resultDoc },
-      owner = `\`${name}()\``, needsResultDoc = true) {
+      owner = `\`${name}()\``, isValueDoc = false) {
     const isVoid     = (resultGuard?.kind === 'voidGuard');
     const isOptional = (resultGuard?.kind === 'optionalGuard');
     const guard      = isOptional ? resultGuard.guard : resultGuard;
 
     // With no result guard, `resultOpt` says whether a call may produce
     // `void`, and so whether there may be nothing to document.
-    if (needsResultDoc && (resultDoc === null)
+    if (!isValueDoc && (resultDoc === null)
         && !(isVoid || ((resultGuard === null) && resultOpt))) {
       this.#addProblem(`No doc of the result of ${owner}`);
     }
 
     return new ReferenceFunction({
-      name:             name ?? 'constructor',
+      name,
       args:             args.map((arg) => this.#argOf(arg, owner)),
       resultType:       isVoid ? 'void' : this.#typeOf(guard, owner),
       resultIsOptional: isOptional,
-      doc:              this.#docOf(doc, owner),
+      doc:              isValueDoc
+        ? this.#valueDocOf(doc, owner)
+        : this.#docOf(doc, owner),
       resultDoc:        (resultDoc === null)
         ? null
         : new DocText(resultDoc).text
@@ -324,7 +351,22 @@ export class ModuleReader {
         owner}: a getter's doc comment is about its value`);
     }
 
-    return this.#functionOf(node, owner, !isGetter);
+    return this.#functionOf(node, owner, isGetter);
+  }
+
+  /**
+   * Checks that a skeleton beside a module has no doc comment of its own.
+   *
+   * @param {?string} doc Its text, or `null` if there is none.
+   * @returns {string} The empty string.
+   */
+  #noDocOf(doc) {
+    if (doc !== null) {
+      this.#addProblem('Cannot have a doc comment on the skeleton beside a '
+        + 'module: the namespace\'s is the module\'s');
+    }
+
+    return '';
   }
 
   /** Throws the problems found so far, if there are any. */
@@ -355,6 +397,27 @@ export class ModuleReader {
     }
 
     return result;
+  }
+
+  /**
+   * Gets the text of the doc comment of a value, a constant or what a getter
+   * gives, as {@link ModuleReader.#docOf} does, checking also the list of the
+   * value's fields, if the text has one (see `RecordFields`).
+   *
+   * @param {?string} doc The text, or `null` if there is none.
+   * @param {string} owner What it documents, as a problem names it.
+   * @returns {string} The text, without blank lines at its ends.
+   */
+  #valueDocOf(doc, owner) {
+    const { description } = new DocText(doc ?? '').parts;
+
+    for (const item of new RecordFields(description).malformed) {
+      this.#addProblem(`The doc of ${owner} has \`\` ${item} \`\` in a list `
+        + 'of fields, where each item must begin with the field\'s key and '
+        + 'type');
+    }
+
+    return this.#docOf(doc, owner);
   }
 
   static {

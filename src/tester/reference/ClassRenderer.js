@@ -264,10 +264,11 @@ export class ClassRenderer {
       '', `## ${heading}`,
       ...entries.flatMap(({ name, item, heading: entryHeading }) => [
         '', `### ${entryHeading}`,
-        ...LayoutUtil.functionEntry(item, this.#linked, name.isGetter
-          ? [LayoutUtil.typed(
-            name.called, item.resultType, item.resultIsOptional)]
-          : LayoutUtil.signatureOf(item, name.called))
+        ...(name.isGetter
+          ? LayoutUtil.valueEntry(item.doc, LayoutUtil.typed(
+            name.called, item.resultType, item.resultIsOptional), this.#linked)
+          : LayoutUtil.functionEntry(
+            item, this.#linked, LayoutUtil.signatureOf(item, name.called)))
       ])
     ];
   }

@@ -1,5 +1,6 @@
 import { DocText } from './DocText.js';
 import { MarkdownFiller } from './MarkdownFiller.js';
+import { RecordFields } from './RecordFields.js';
 
 /** @typedef {import('./ReferenceArg.js').ReferenceArg} ReferenceArg */
 /**
@@ -41,13 +42,21 @@ export class LayoutUtil {
   }
 
   /**
-   * Writes a function's arguments as a summary has them, with no types.
+   * Writes a function's arguments as a summary has them, with no types. A
+   * keyword argument whose name is its keyword is in the shorthand for that,
+   * `:name`.
    *
    * @param {ReferenceFunction} item The function.
    * @returns {string} The arguments, in their parentheses.
    */
   static briefArgsOf(item) {
-    const args = item.args.map((arg) => LayoutUtil.argOf(arg, null));
+    const args = item.args.map((arg) => {
+      const { name, key, isOptional } = arg;
+
+      return ((key !== null) && (key === name))
+        ? `:${LayoutUtil.typed(name, null, isOptional)}`
+        : LayoutUtil.argOf(arg, null);
+    });
 
     return `(${args.join(', ')})`;
   }
@@ -82,6 +91,18 @@ export class LayoutUtil {
     }
 
     return (keyA < keyB) ? -1 : 1;
+  }
+
+  /**
+   * Writes the examples of an entry, under their label.
+   *
+   * @param {string} examples The examples, or the empty string for none.
+   * @returns {Array<string>} The lines; none, for no examples.
+   */
+  static examplesOf(examples) {
+    return (examples === '')
+      ? []
+      : ['', '**Example:**', '', ...examples.split('\n')];
   }
 
   /**
@@ -128,11 +149,7 @@ export class LayoutUtil {
       lines.push('', ...MarkdownFiller.fill(start + linked(item.resultDoc)));
     }
 
-    if (examples !== '') {
-      lines.push('', '**Example:**', '', ...examples.split('\n'));
-    }
-
-    return lines;
+    return [...lines, ...LayoutUtil.examplesOf(examples)];
   }
 
   /**
@@ -211,6 +228,31 @@ export class LayoutUtil {
     const opt = isOptional ? '?' : '';
 
     return (type === null) ? `${name}${opt}` : `${name} :: ${opt}${type}`;
+  }
+
+  /**
+   * Renders the entry of a value, a constant or what a getter gives: its
+   * signature, its description, the fields its doc lists, if it is a record,
+   * and then the examples.
+   *
+   * @param {string} doc Its doc.
+   * @param {?string} signature Its signature, or `null` for none.
+   * @param {(text: string) => string} linked Function which rewrites a doc's
+   *   links for the page.
+   * @returns {Array<string>} The lines after the entry's heading.
+   */
+  static valueEntry(doc, signature, linked) {
+    const parts = new DocText(linked(doc)).parts;
+    const { description, list } = new RecordFields(parts.description);
+
+    return [
+      ...((signature === null) ? [] : ['', '```', signature, '```']),
+      '', ...MarkdownFiller.fill(description),
+      ...((list === '')
+        ? []
+        : ['', '**Fields:**', '', ...MarkdownFiller.fill(list)]),
+      ...LayoutUtil.examplesOf(parts.examples)
+    ];
   }
 
   static {

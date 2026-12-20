@@ -39,7 +39,6 @@ function read(text, builtIns) {
     name:         'm',
     sourcePath:   'src/m.flan',
     text:         `---\nA module.\n---\n\n${text}`,
-    builtInNames: [],
     skeletonOf:   new Map(Object.entries(builtIns))
   }).read();
 }
@@ -143,11 +142,6 @@ describe('problems', () => {
       'a function which is built in as something else',
       declared(''), { f: FabricInt.from(1) },
       'Cannot declare `f` as a function in a skeleton: the built-in member is not one.'
-    ],
-    [
-      'a constant',
-      '---\nAn f.\n---\nexport const f = 1', { f: FabricInt.from(1) },
-      'Cannot declare `f` in a skeleton except as a function.'
     ],
     [
       'a function it does not export',

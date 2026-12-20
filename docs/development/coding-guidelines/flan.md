@@ -62,10 +62,15 @@ module which declares what the source has, for the docs alone, and never runs.
   links to the manual's page. A comment after it says that it is a skeleton.
 * It exports each built-in member of the source, and nothing else, but for its
   classes, each of which has a [file of its own](#skeletons-of-classes). Each
-  is a function: there is no form for any other member.
+  is a function or a constant: there is no form for any other member.
 * The body of each function is `{ throw #core.DocSkeleton@1 {} }`, which may be
   written over lines. So each argument is marked `unused`, which its page does
   not show.
+* The value of each constant is the same `throw`, and it has a guard: `export
+  const build :: Record = throw #core.DocSkeleton@1 {}`.
+* The doc of a constant which is a record lists the record's
+  [fields](#a-records-fields), all of them. Its text has no value which can
+  change from one version to another.
 * A guard which is not a class is a `const`, made as a module's is, with the
   constructors of `core:guards`: `const PickleOrError = union(Pickle, Error)`.
   The skeleton has nothing else which it does not export.
@@ -73,17 +78,37 @@ module which declares what the source has, for the docs alone, and never runs.
   too, made with `from()` of a function with the same body:
   `const Callable = from(fn (-) { throw #core.DocSkeleton@1 {} })`. The pages
   have it by its name, and the doc of an argument with it links to where the
-  manual describes it.
+  manual describes it. It cannot be asked what it accepts, so it is not for a
+  constant.
 * A record of a documented shape, such as a
   [`Span`](../../manual/flan/ast/spans.md), has the guard `Record`, and its
   doc links to where the shape is documented.
 
 The reference's generator checks all of that form, and checks the skeleton
-against the built JS tree: the names of the members, and how many arguments each
-function takes, which of them may be left out, and which are keyword arguments
-or a rest argument. It cannot check the arguments' names, the guards, the
-result, or the text, which a function object has no record of, so a change to a
-built-in function brings its skeleton along.
+against the built JS tree:
+
+* The names of the members, and which of them are functions.
+* How many arguments each function takes, which of them may be left out, and
+  which are keyword arguments or a rest argument.
+* That each constant's guard accepts its value.
+* That the fields which the doc of a record lists are the ones it has, each of
+  the class which the doc gives it.
+
+It cannot check a function's arguments' names, their guards, or its result,
+which a function object has no record of, or the text of any doc. So a change to
+what is built in brings its skeleton along.
+
+### A source with a module too
+
+Some of a source's members may be built in, and the rest written in Flan, as
+`core:tty`'s are. Then it has both a skeleton, which exports just what is built
+in, and a module, which exports the rest. The two make one page, with one import
+and all of the members in alphabetical order. The namespace's doc comment is the
+module's, written to cover both. The skeleton has none, and begins with the
+comment which says that it is a skeleton, and which names the module.
+
+The generator reports a member which both export, or a built-in one which neither
+does, and so a module whose source has built-in members but no skeleton.
 
 ### Skeletons of classes
 
@@ -109,7 +134,9 @@ a link to the manual.
   object has is in `Any` and `Object`, and what a class inherits is in the class
   which defines it, even where the implementation does it another way. The
   exception is `op as` and `op as from`, defaults which a class defines anew.
-* A getter's doc comment is about its value, and has no `* returns:`.
+* A getter's doc comment is about its value, as a constant's is, and has no
+  `* returns:`. Where the value is a record of a fixed shape, it lists the
+  record's [fields](#a-records-fields).
 * It has a `constructor`, with its doc comment, if `new` makes instances of the
   class, and otherwise none. The class's doc states how else a program comes by
   one.
@@ -122,5 +149,30 @@ a link to the manual.
 
 The generator checks the class against the built-in one: its superclass, whether
 it is `final`, whether it has a constructor, the names of its methods, and the
-arguments of each, as it checks a function's. The implementation has no record
-of a constructor's arguments, so it cannot check those.
+arguments of each, as it checks a function's. It cannot check a constructor's
+arguments, which the implementation has no record of, or a getter's guard or
+fields, since it has no object to ask for the value.
+
+## A record's fields
+
+A guard does not state a record's fields. So the doc of a constant which is a
+record of a fixed shape, or of a getter which gives one, lists them, in a
+Markdown list which ends its description, before any examples:
+
+```
+---
+The build which is running.
+
+* `name :: String`: The implementation's name.
+* `version :: String`: The version of the build's packages.
+---
+```
+
+* Each item begins with the field's name and type, in one code span, and a `:`.
+  In a skeleton, the type is the name of a class of `core:base`.
+* A field which is itself such a record has its own fields in a list nested in
+  its item.
+* The fields are in alphabetical order.
+
+The page has the list under "Fields". A list is taken for one of fields if any
+item of it begins that way, and then each of them must.

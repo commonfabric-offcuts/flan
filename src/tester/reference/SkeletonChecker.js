@@ -1,5 +1,7 @@
 import { BuiltInClass } from './BuiltInClass.js';
 import { ClassSkeletonChecker } from './ClassSkeletonChecker.js';
+import { ConstChecker } from './ConstChecker.js';
+import { GuardValues } from './GuardValues.js';
 import { SkeletonUtil } from './SkeletonUtil.js';
 
 /** @typedef {import('./GuardTypes.js').GuardTypes} GuardTypes */
@@ -10,13 +12,16 @@ import { SkeletonUtil } from './SkeletonUtil.js';
  * The checks of a declaration skeleton, a module which declares the built-in
  * members of a `core:` source for the reference alone. Nothing runs one, so
  * these compare it with the members themselves: it exports each of them and
- * nothing else, and a function's arguments are as many, and as optional, as
- * the built-in function takes. A class's checks are `ClassSkeletonChecker`'s.
- * They also check its form: each function's body is just the `throw` of a
- * `core.DocSkeleton@1`, and the rest of it is just guards.
+ * nothing else, but for the classes, each of which may have a skeleton of its
+ * own; a function's arguments are as many, and as optional, as the built-in
+ * function takes; a constant is as its value is (see `ConstChecker`); and a
+ * class, in its own skeleton, is as the built-in one is (see
+ * `ClassSkeletonChecker`). They also check its form: each function's body is
+ * just the `throw` of a `core.DocSkeleton@1`, as each constant's value is, and
+ * the rest of it is just guards.
  *
  * What the function objects have no record of is not checked: the names of the
- * arguments, the guards, and the result. Runtime-neutral.
+ * arguments, their guards, and the result. Runtime-neutral.
  */
 export class SkeletonChecker {
   /** @type {ReaderLibrary} The library. */
@@ -71,8 +76,7 @@ export class SkeletonChecker {
     for (const node of TopLevelBlocks.definitionsOf(body)) {
       if (exported.has(node.name)) {
         this.#checkExport(node);
-      } else if ((node.kind !== 'varDef')
-          || (this.#guardTypes.typeElseNull(node.name) === null)) {
+      } else if ((node.kind !== 'varDef') || !this.#isGuard(node.name)) {
         this.#problems.push(`Cannot have \`${node.name}\` in a skeleton: what `
           + 'it does not export must be a guard');
       }
@@ -97,6 +101,31 @@ export class SkeletonChecker {
   }
 
   /**
+   * Checks a constant which is built in.
+   *
+   * @param {*} node Its `VarDef` node.
+   */
+  #checkConst(node) {
+    const { name, guard } = node;
+
+    // What reads the guard reports one which has no type.
+    if ((guard !== null) && !this.#isGuard(guard.name)) {
+      return;
+    }
+
+    const { body, exports, imports } = this.#program;
+    const guards = this.#library.TopLevelBlocks.definitionsOf(body).filter(
+      (def) => !exports.includes(def.name) && this.#isGuard(def.name));
+
+    this.#problems.push(...new ConstChecker(this.#library, {
+      text:        this.#text,
+      guardValues: new GuardValues(this.#library, imports, guards),
+      node,
+      value:       this.#builtIns.get(name)
+    }).problems());
+  }
+
+  /**
    * Checks an export.
    *
    * @param {*} node The node of its definition.
@@ -112,9 +141,11 @@ export class SkeletonChecker {
       this.#problems.push(...new ClassSkeletonChecker(node, {
         text: this.#text, guardTypes: this.#guardTypes, builtIn
       }).problems());
+    } else if (kind === 'varDef') {
+      this.#checkConst(node);
     } else if (kind !== 'function') {
       this.#problems.push(`Cannot declare \`${name}\` in a skeleton except as `
-        + 'a function');
+        + 'a function or a constant');
     } else if (!(builtIn instanceof this.#library.FabricFunction)) {
       this.#problems.push(`Cannot declare \`${name}\` as a function in a `
         + 'skeleton: the built-in member is not one');
@@ -141,6 +172,16 @@ export class SkeletonChecker {
       this.#problems.push(`The body of \`${name}()\` in a skeleton must be `
         + `\`${SkeletonUtil.BODY}\``);
     }
+  }
+
+  /**
+   * Finds whether a name is a guard's which can be written as a type.
+   *
+   * @param {string} name The name.
+   * @returns {boolean} Whether it is.
+   */
+  #isGuard(name) {
+    return this.#guardTypes.typeElseNull(name) !== null;
   }
 
   static {

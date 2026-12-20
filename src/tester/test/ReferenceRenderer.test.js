@@ -50,7 +50,6 @@ function pageOf(fields = {}) {
     sourcePath:   'src/n.flan',
     doc:          'A namespace. And more.',
     exports:      [functionOf()],
-    builtInNames: [],
     isSkeleton:   false,
     ...fields
   });
@@ -137,17 +136,47 @@ $ x
 `);
   });
 
-  test('names the built-in members, which it has no entries for', () => {
-    expect(pageOf({ builtInNames: ['c', 'a', 'b'] })).toContain(
-      '**Not on this page:** `core:n` also has `a`, `b`, and `c`, which are');
-    expect(pageOf({ builtInNames: ['a'] })).toContain(
-      '**Not on this page:** `core:n` also has `a`, which is built in');
-    expect(pageOf()).not.toContain('Not on this page');
-  });
-
   test('has a skeleton\'s file as one, and not as the source', () => {
     expect(pageOf({ isSkeleton: true })).toContain('\n\nSource: built in, and '
       + 'declared for these docs by a [skeleton](../../../src/n.flan)\n\n');
+  });
+
+  test('has the exports of a module and its skeleton together', () => {
+    const skeleton = new ReferenceNamespace({
+      scheme:       'core',
+      name:         'n',
+      sourcePath:   'src/s/n.flan',
+      doc:          '',
+      exports:      [
+        functionOf({ name: 'g', doc: 'See [f](../n.flan#f).' }),
+        new ReferenceConst({
+          name: 'A', type: 'Int', isOptional: false, doc: 'See [x](./x.md).'
+        })
+      ],
+      isSkeleton:   true
+    });
+    const page     = pageOf({
+      exports: [
+        functionOf({ name: 'h', doc: 'See [g](./s/n.flan#g).' }),
+        functionOf({ doc: 'See [x](./x.md).' })
+      ],
+      skeleton
+    });
+
+    expect(page).toContain('from `src/n.flan` and `src/s/n.flan`; do not edit.');
+    expect(page).toContain('import { A, f, g, h } from core:n');
+    expect(page.replace(/\s+/g, ' ')).toContain(
+      'Source: [`src/n.flan`](../../../src/n.flan), but for `A` and `g`, which '
+        + 'are built in, and declared for these docs by a '
+        + '[skeleton](../../../src/s/n.flan) A namespace. And more. ## Summary');
+    expect([...page.matchAll(/^### `(\w+)/gm)].map((m) => m[1]))
+      .toStrictEqual(['A', 'f', 'g', 'h']);
+
+    // Each doc's links are relative to the file it is in.
+    expect(page).toContain('* [`A`](#a): See [x](../../../src/s/x.md).');
+    expect(page).toContain('* [`f()`](#f): See [x](../../../src/x.md).');
+    expect(page).toContain('* [`g()`](#g): See [f](#f).');
+    expect(page).toContain('* [`h()`](#h): See [g](#g).');
   });
 
   test('has a notice for `sys:`, in place of an import', () => {
@@ -186,6 +215,22 @@ $ x
     expect(page).toContain('import { a, B, b, C, F, g } from core:n');
   });
 
+  test('has the arguments in the summary, with no types', () => {
+    const page = pageOf({
+      exports: [functionOf({
+        args: [
+          argOf('a', 'required', 'Int'),
+          argOf('b', 'rest', 'Array'),
+          argOf('c', 'keyword', 'Int', 'c'),
+          argOf('d', 'optKeyword', 'Int', 'd'),
+          argOf('e', 'optKeyword', 'Int', 'k')
+        ]
+      })]
+    });
+
+    expect(page).toContain('* [`f(a, ...b, :c, :d?, k: e?)`](#f): Does it.');
+  });
+
   test('links to the anchors of names which differ only in case', () => {
     const page = pageOf({
       exports: [
@@ -199,6 +244,24 @@ $ x
     expect(page).toContain('[`F`](#f)');
     expect(page).toContain('[`f()`](#f-1)');
     expect(page).toContain('[`functions()`](#functions-1)');
+  });
+});
+
+describe('a constant\'s entry', () => {
+  const entryOf = (doc) => pageOf({
+    exports: [
+      new ReferenceConst({ name: 'X', type: 'Record', isOptional: false, doc })
+    ]
+  }).replace(/^[^]*^### [^]*?\n```\n\n/m, '');
+
+  test('has the fields which its doc lists, and then the examples', () => {
+    expect(entryOf('An X.\n\n* `a :: Int`: An a.\n\n```console\n$ x\n```'))
+      .toBe('An X.\n\n**Fields:**\n\n* `a :: Int`: An a.\n\n'
+        + '**Example:**\n\n```console\n$ x\n```\n');
+  });
+
+  test('has any other list as it is', () => {
+    expect(entryOf('An X.\n\n* `a`: An a.')).toBe('An X.\n\n* `a`: An a.\n');
   });
 });
 
@@ -258,23 +321,21 @@ describe('a signature', () => {
 
 describe('the index', () => {
   test('lists the namespaces by scheme, and the sources with no page', () => {
-    const namespaceOf = (scheme, builtInNames) => new ReferenceNamespace({
+    const namespaceOf = (scheme) => new ReferenceNamespace({
       scheme,
       name:       'n',
       sourcePath: `src/${scheme}/n.flan`,
       doc:        `About ${scheme}, see [it](#f). And more.`,
       exports:    [],
-      isSkeleton: false,
-      builtInNames
+      isSkeleton: false
     });
     const index = new ReferenceRenderer(
-      [namespaceOf('core', ['x']), namespaceOf('sys', [])],
+      [namespaceOf('core'), namespaceOf('sys')],
       ['core:b', 'core:a']).render().get('docs/reference/README.md');
 
     expect(index).toMatch(
       /^## `core:`$[^]*^\* \[`core:n`\][^]*^\* `core:a`\n\* `core:b`$[^]*^## `sys:`$[^]*^\*\*Internal:\*\*[^]*^\* \[`sys:n`\]/m);
     expect(index).toContain(
       '* [`core:n`](./core/n.md): About core, see [it](./core/n.md#f).');
-    expect(index).toContain('is built in: `x`.');
   });
 });

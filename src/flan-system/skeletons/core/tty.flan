@@ -1,0 +1,71 @@
+// This is a skeleton, not code which runs: it declares the source's built-in
+// members for the reference. The rest of the source is the module
+// `src/flan-system/core/tty.flan`, whose doc comment is the namespace's. See
+// "Skeletons" in `src/flan-system/README.md`.
+
+import { oneOf, union } from core:guards
+
+---
+What `modeOf()` takes.
+---
+const Color = union(String, Record)
+
+---
+What `modeOf()` gives.
+---
+const Mode = oneOf(@light, @dark)
+
+---
+The default palettes of `fvi` and `flan`, one for each color mode. Each is a
+palette record which is not yet resolved: some of its colors are given per
+depth. The manual has
+[both](../../../../docs/manual/fvi/fvi-tty.md#the-color-mode-and-the-default-palettes)
+in full.
+
+* `dark :: Record`: The palette for a terminal with a dark background.
+* `light :: Record`: The palette for one with a light background.
+
+```console
+$ flan
+> import { defaultPalettes } from core:tty
+> defaultPalettes[@light][@boolean]
+{
+  bold: true,
+  color: {
+    ansi16: "blue",
+    rgb: "#5454b4"
+  }
+}
+```
+---
+export const defaultPalettes :: Record = throw #core.DocSkeleton@1 {}
+
+---
+Gives the color mode which suits a terminal, by the color of its background.
+The mode is the key, in `defaultPalettes`, of the palette to use there.
+
+It goes by how bright the color is, its luma: `0.299 R + 0.587 G + 0.114 B`,
+with each component from `0` through `255`. The mode is `@light` for a luma of
+at least `128`, and `@dark` for any other.
+
+```console
+$ flan
+> import { modeOf } from core:tty
+> modeOf("#808080")
+@light
+> modeOf("#7f7f7f")
+@dark
+> modeOf("brightWhite")
+@light
+```
+
+* args:
+  * color: The color, in any form which a palette record has one in. A standard
+    color's name or an `xterm<N>` index is judged by its RGB value in the xterm
+    tables, and a record of the color per depth by its RGB value, derived if it
+    is not given.
+* returns: The mode.
+---
+export fn modeOf(unused color :: Color) :: Mode {
+  throw #core.DocSkeleton@1 {}
+}

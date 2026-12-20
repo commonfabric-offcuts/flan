@@ -27,8 +27,7 @@ function read(text) {
     scheme:       'core',
     name:         'm',
     sourcePath:   'src/m.flan',
-    text,
-    builtInNames: ['z', 'y']
+    text
   }).read();
 }
 
@@ -92,7 +91,6 @@ describe('read()', () => {
     expect(namespace.sourcePath).toBe('src/m.flan');
     expect(namespace.doc).toBe('A module.\n\nMore.');
     expect(namespace.exports.map((item) => item.name)).toStrictEqual(['f', 'c']);
-    expect(namespace.builtInNames).toStrictEqual(['y', 'z']);
     expect(namespace.isSkeleton).toBe(false);
   });
 

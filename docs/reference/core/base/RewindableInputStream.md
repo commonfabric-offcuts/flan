@@ -34,10 +34,10 @@ one does within its vat. To go back, a program places a mark with
 
 ## Summary
 
-* [`.location`](#location): The place of the next byte to be read, as the record
-  `{ byte :: Int, column :: Int, line :: Int }`.
-* [`.mark(maxBytes: maxBytes?)`](#mark): Places a mark at the current position,
-  which the stream can be rewound to.
+* [`.location`](#location): The place of the next byte to be read, counted from
+  where the first wrapper of the input started.
+* [`.mark(:maxBytes?)`](#mark): Places a mark at the current position, which the
+  stream can be rewound to.
 
 **Inherited from [`InputStream`](./InputStream.md):**
 [`.close()`](./InputStream.md#close),
@@ -75,12 +75,16 @@ its `.location`, and its marks.
 .location :: Record
 ```
 
-The place of the next byte to be read, as the record
-`{ byte :: Int, column :: Int, line :: Int }`. `byte` counts from 0, and
-`column` and `line` from 1, each from where the first wrapper of the input
-started. `\n`, `\r`, and `\r\n` are each one line break, and every byte is a
-column but for a UTF-8 continuation byte, so that a character is one column. It
-may be asked of a closed stream.
+The place of the next byte to be read, counted from where the first wrapper of
+the input started. `\n`, `\r`, and `\r\n` are each one line break, and every
+byte is a column but for a UTF-8 continuation byte, so that a character is one
+column. It may be asked of a closed stream.
+
+**Fields:**
+
+* `byte :: Int`: The offset in bytes, from `0`.
+* `column :: Int`: The column, from `1`.
+* `line :: Int`: The line, from `1`.
 
 ### `.mark()`
 
