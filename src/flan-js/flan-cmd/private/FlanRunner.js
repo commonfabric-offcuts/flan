@@ -80,12 +80,16 @@ Options:
   --debug-ast[=docs]        Write the program's AST, as FVAL1, instead of
                             running it; with \`=docs\`, with the text of its
                             doc comments.
-  --tty=<record>            The tty options, as \`fvi\` takes them: a record
-                            in FVAL, \`@<path>\` to read the record from a
-                            file, or \`none\`. They style what \`flan\` writes
-                            itself (\`--debug-ast\`'s output), and what the
-                            program prints to \`stdout\` and \`stderr\` where
-                            it does not say how.
+  --tty=<record>            The tty options: a record in FVAL, \`@<path>\` to
+                            read the record from a file, or \`none\` to treat
+                            stdout and stderr as not terminals (no color and
+                            no layout). Keys, all optional:
+${TtyOptions.HELP_KEYS}
+                            They apply to what the program prints to \`stdout\`
+                            and \`stderr\` without saying how, and to what
+                            \`flan\` writes itself: the value \`--eval\` prints,
+                            the values of an interactive session, and the AST
+                            \`--debug-ast\` writes.
 
 Exit status: 0 on success; 1 if the program could not be read or parsed, or
 failed as it ran; 2 for a usage error.`;

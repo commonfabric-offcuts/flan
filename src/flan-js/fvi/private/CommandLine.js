@@ -6,7 +6,6 @@ import {
   FlanArgError, FlanError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
 } from '@this/error';
 import { SystemFlan } from '@this/flan-system';
-import { AnsiRenderer } from '@this/std-tty';
 
 import { ArgFormat } from '#p/ArgFormat';
 import { IncrementalWrites } from '#p/IncrementalWrites';
@@ -98,14 +97,7 @@ Terminal output:
                             \`@<path>\` to read the record from a file, or
                             \`none\` to treat the output as not a terminal
                             (no color and no layout). Keys, all optional:
-                              color: \`@auto\` (default), \`@none\`, or a depth
-                                (\`@ansi16\`, \`@xterm256\`, \`@rgb\`).
-                              colorMode: \`@auto\` (default), \`@light\`, or
-                                \`@dark\`: which default palette.
-                              paletteOverrides: a palette record, laid
-                                over the default palette.
-                              width: \`@auto\` (default: the terminal's),
-                                \`@none\`, or ${AnsiRenderer.MIN_WIDTH} through ${AnsiRenderer.MAX_WIDTH} columns.
+${TtyOptions.HELP_KEYS}
 
 Exit status: 0 on success; 1 if a value could not be read, parsed, or
 evaluated; 2 for a usage error.`;

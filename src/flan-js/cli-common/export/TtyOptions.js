@@ -506,6 +506,22 @@ export class TtyOptions {
   /** @type {string} Options key: the output width. */
   static KEY_WIDTH = PrintFormat.KEY_WIDTH;
 
+  /**
+   * @type {string} The keys of the `--tty` record, as a tool's `--help` lists
+   * them: two lines for each, indented to stand under the description of the
+   * option, which begins in column 29. It has no newline at its end.
+   */
+  static HELP_KEYS = [
+    'color: `@auto` (default), `@none`, or a depth',
+    '  (`@ansi16`, `@xterm256`, `@rgb`).',
+    'colorMode: `@auto` (default), `@light`, or',
+    '  `@dark`: which default palette.',
+    'paletteOverrides: a palette record, laid',
+    '  over the default palette.',
+    'width: `@auto` (default: the terminal\'s),',
+    `  \`@none\`, or ${AnsiRenderer.MIN_WIDTH} through ${AnsiRenderer.MAX_WIDTH} columns.`
+  ].map((line) => `${' '.repeat(30)}${line}`).join('\n');
+
   /** @type {TtyOptions} The options when `--tty` is not given. */
   static DEFAULT = new TtyOptions();
 
