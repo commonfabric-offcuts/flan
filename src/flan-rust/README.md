@@ -1,30 +1,21 @@
 Rust implementation of `flan` / `fvi`
 =====================================
 
-The Rust workspace under `src/flan-rust/` is being built out in layers,
-mirroring the architecture of `src/flan-js/`:
+A Cargo workspace (`Cargo.toml` here) of four crates:
 
-* Library crates (pure Rust, no OS I/O, targeting native hosts and
-  `wasm32-wasip2`):
-  * `flan-util/`: foundational utilities (WTF-8 strings, identifier and tag
-    syntax predicates, source spans and line/column tracking, strict hex and
-    unpadded base64url codecs, format limits, and error types).
-  * `flan/`: the umbrella library crate, re-exporting the public API.
-* `fvi/`: placeholder CLI binary, built both natively and for `wasm32-wasip2`.
-  The full `fvi` runs the system Flan program
-  `src/flan-system/programs/fviMain.flan` once the Rust language runtime is in
-  place.
-* `flan-wasm/`: placeholder WASM Component Model build (`wit/flan.wit` bound
-  with `wit-bindgen`). Only builds for `wasm32-wasip2`, so it is not a default
-  workspace member: plain `cargo build` and `cargo test` skip it.
+* `flan-util/`: pure-Rust shared utilities with no OS I/O (WTF-8 strings,
+  identifier and tag syntax predicates, source spans and line/column tracking,
+  and strict hex and unpadded base64url codecs).
+* `flan/`: the umbrella library crate, which re-exports `flan-util`.
+* `fvi/`: a placeholder CLI binary, built both natively and for
+  `wasm32-wasip2`. It is intended to run the system Flan program
+  `src/flan-system/programs/fviMain.flan`.
+* `flan-wasm/`: a placeholder WASM Component Model build (`wit/flan.wit` bound
+  with `wit-bindgen`). It only builds for `wasm32-wasip2`, so it is not a
+  default workspace member: plain `cargo build` and `cargo test` skip it.
 
-## What the Rust build covers so far
-
-* `flan-util`: WTF-8 string storage and code-point operations, identifier and
-  tag syntax validation, source span and line/column location tracking, strict
-  hex and base64url byte codecs, and structured syntax/runtime error types.
-* The data model, FVAL1 codec, Flan parser and evaluator, terminal styling, and
-  the `flan` binary are not yet implemented.
+The data model, FVAL1 codec, Flan parser and evaluator, terminal styling, and
+the `flan` binary are intended work, not yet implemented.
 
 ## Layout and build output
 

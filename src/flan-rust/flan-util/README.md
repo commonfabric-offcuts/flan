@@ -12,8 +12,6 @@ external dependencies and no OS I/O:
 * `location`: source spans (`Span`), 1-based line and column positions
   (`LineCol`, `LineTally`), and span location formatting.
 * `byte_codec`: strict hex and unpadded base64url encoding and decoding.
-* `error`: format depth limits and structured syntax, runtime, and CLI error
-  types.
 
 ## References
 
@@ -25,3 +23,12 @@ external dependencies and no OS I/O:
 * The Common Fabric [`labs`](https://github.com/commonfabric/labs) project's
   [`1-fabric-values.md`](../../../archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md),
   sections 2.5.1 through 2.5.3: the tag and type tag syntaxes and limits.
+
+### Possibly recalled
+
+* POSSIBLY-RECALLED: `src/wtf8.rs` closely resembles the Rust standard
+  library's internal WTF-8 module (originally by Simon Sapin, MIT OR
+  Apache-2.0): the type and method names (`Wtf8Buf`, `Wtf8CodePoints`,
+  `push_wtf8`, `push_code_point`, `to_string_lossy`), the boundary
+  surrogate-pair merge (`truncate(len - 3)` followed by `push_char`), and the
+  `Debug` escape formatting. No source was consulted directly while writing it.

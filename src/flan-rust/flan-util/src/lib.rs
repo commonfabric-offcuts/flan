@@ -10,10 +10,8 @@
 //! * [`location`]: Source spans, 1-based line/column tracking, and formatted
 //!   error locations.
 //! * [`byte_codec`]: Strict hex and unpadded base64url encoding and decoding.
-//! * [`error`]: Format depth limits and structured error types.
 
 pub mod byte_codec;
-pub mod error;
 pub mod identifier;
 pub mod location;
 pub mod wtf8;
@@ -21,11 +19,10 @@ pub mod wtf8;
 pub use byte_codec::{
     Base64UrlError, HexError, decode_base64url, decode_hex, encode_base64url, encode_hex,
 };
-pub use error::{FlanError, FormatLimits, RuntimeError, SyntaxError, SyntaxLocation};
 pub use identifier::{
-    MAX_IDENTIFIER_LENGTH, MAX_SYMBOL_LENGTH, MAX_TAG_COMPONENTS, MAX_VERSION_DIGITS,
-    is_identifier, is_minimal_whole_number, is_tag, is_type_tag, is_unquoted_key, is_unquoted_name,
-    is_unquoted_pickle_tag, is_unquoted_tag,
+    MAX_IDENTIFIER_LENGTH, MAX_TAG_COMPONENTS, MAX_VERSION_DIGITS, is_identifier,
+    is_minimal_whole_number, is_tag, is_type_tag, is_unquoted_key, is_unquoted_pickle_tag,
+    is_unquoted_tag,
 };
 pub use location::{LineCol, LineTally, Span, format_span_location, position_of};
 pub use wtf8::{InvalidCodePoint, Wtf8Buf, Wtf8CodePoints, Wtf8String};
