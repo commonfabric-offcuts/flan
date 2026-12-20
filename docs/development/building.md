@@ -934,7 +934,7 @@ guidelines), and that the package diagram's source,
 Rust: `cargo fmt --check` and `cargo clippy` with warnings as errors, and the
 same check of each `TODO`.
 
-Docs: six checks over the project's Markdown files (every `*.md` outside `out/`
+Docs: five checks over the project's Markdown files (every `*.md` outside `out/`
 and `archive/labs/`, whose files are copies of another project's), the example
 files the manual ships beside them, and the doc comments of the system Flan
 modules in `src/flan-system/` and of the skeletons there, which the reference is
@@ -960,35 +960,34 @@ made from, each a script in `src/tester/lint/`:
   <code>## <i>version</i> (<i>date</i>)</code>: it has no section for
   unreleased changes (see "Historical records" in the
   [documentation guidelines](./documentation-guidelines.md#historical-records)).
-* `check-links.js`: every relative link resolves, in the Markdown files and in
-  those doc comments. A link's target must exist, relative to the linking file;
-  a directory stands for its `README.md`, which must exist; an anchor must be
-  one the target's headings make, by GitHub's rules. An anchor on the `.flan`
-  file of a module or a skeleton must be that of an entry of something which the
-  file declares, or of a section, on the reference's page which is made from it.
-  Links inside code spans and fenced code are not links.
-* `check-examples.js`: the command examples, in the Markdown files and in those
-  doc comments, show what the commands do (see "Command examples" below), and
-  `fvi` takes each example file under `docs/`: a value (`*.fval`, such as the
-  style demo `docs/manual/runtime/style-demo.fval`) reads as FVAL1, and a
-  program (`*.flan`) runs, its value written in `debug` form. They run against
-  the built JS CLI, so the docs check needs `scripts/dev-build --js` first, and
-  reports it if not built. The interactive sessions among the examples need
-  Python (see "Python" above).
-* `problem-reference.js --check`: the manual's runtime error catalog, the
-  generated part of `docs/manual/flan/errors.md`, is what the code makes of
-  `ProblemCatalog` and `ProblemDocs` (in `src/flan-js/error/export/`): each
-  problem's tag, fields, message templates, and description. It reads the
-  built JS tree. After changing a problem or its description, regenerate the
-  catalog with `scripts/dev-lint --docs --fix`.
+* `check-links.js`: every relative link resolves, in the Markdown files, in
+  those doc comments, and in the entries of the manual's catalog of runtime
+  errors, which are made from the code (see "Building the manual as a site"
+  below). A link's target must exist, relative to the linking file; a directory
+  stands for its `README.md`, which must exist; an anchor must be one the
+  target's headings make, by GitHub's rules. An anchor on the `.flan` file of a
+  module or a skeleton must be that of an entry of something which the file
+  declares, or of a section, on the reference's page which is made from it. The
+  anchors of the catalog's page, `docs/manual/flan/errors.md`, are those of the
+  page with its entries, and a problem in an entry is reported at its problem's
+  name and the line of `ProblemDocs.js` where its docs begin. Links inside code
+  spans and fenced code are not links.
+* `check-examples.js`: the command examples, in the Markdown files, in those doc
+  comments, and in the entries of the catalog, show what the commands do (see
+  "Command examples" below), and `fvi` takes each example file under `docs/`: a
+  value (`*.fval`, such as the style demo `docs/manual/runtime/style-demo.fval`)
+  reads as FVAL1, and a program (`*.flan`) runs, its value written in `debug`
+  form. They run against the built JS CLI, so the docs check needs
+  `scripts/dev-build --js` first, and reports it if not built. The interactive
+  sessions among the examples need Python (see "Python" above).
 
 The last check is that each conformance case's files are in their places (see
 "Tidying the cases' files" below).
 
 `--js`, `--rust`, or `--docs` runs just that part. `--fix` applies ESLint's
-automatic fixes, runs `rustfmt`, regenerates the runtime error catalog, and
-tidies the conformance cases' files. See the coding guidelines under
-`docs/development/coding-guidelines/` for what the rules mean.
+automatic fixes, runs `rustfmt`, and tidies the conformance cases' files. See
+the coding guidelines under `docs/development/coding-guidelines/` for what the
+rules mean.
 
 ### Command examples
 
@@ -1451,9 +1450,14 @@ command to run. It takes a few seconds, and the same input makes the same files.
   doc comments in `src/flan-system/`, those of the system Flan modules and of
   the [skeletons](./coding-guidelines/flan.md#skeletons): one for each import
   source, one for each built-in class, and an index. The repository has none of
-  those pages. The navigation lists a directory's pages in the order in which
-  its `index.html` does. A directory with no `index.html` needs a label, in
-  `SiteNav.js`.
+  those pages. The entries of the manual's [catalog of runtime
+  errors](../manual/flan/errors.md#runtime-error-catalog) are made from the
+  built code too, `ProblemCatalog` and `ProblemDocs` (in
+  `src/flan-js/error/export/`), by `ErrorCatalog.js`, and are put on their page
+  in place of the paragraph which links to them on the site, by its URL; the
+  repository has no copy of them either. The navigation lists a directory's
+  pages in the order in which its `index.html` does. A directory with no
+  `index.html` needs a label, in `SiteNav.js`.
 * **Links.** A link from one page to another is relative, so that the site can
   be served from any path, and a link to any other file is to that file on
   GitHub, on `main`. A link to the `.flan` file of a module or a skeleton, in

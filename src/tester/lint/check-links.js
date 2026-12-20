@@ -1,6 +1,7 @@
 /**
- * Checks the relative links in the project's Markdown files, and in the doc
- * comments which the reference is made from. Usage:
+ * Checks the relative links in the project's Markdown files, in the doc
+ * comments which the reference is made from, and in the entries of the error
+ * catalog. Usage:
  *
  *     node check-links.js <project-dir>
  *
@@ -11,13 +12,17 @@
  * a link with a URL scheme (`https:`, `mailto:`, ...). Any other must name a
  * file or directory that exists, relative to the linking file (or the linking
  * file itself, for a bare `#anchor`); a directory stands for its `README.md`,
- * which must exist.
+ * which must exist. The entries of the manual's catalog of runtime errors are
+ * made from the code (see `ErrorCatalog`, which needs the built JS tree too),
+ * and a link in one is relative to the catalog's page, but a problem with it is
+ * reported at the problem's docs, in `ProblemDocs.js`.
  *
  * An anchor must be one the target Markdown file's headings make, by GitHub's
- * rules. A `.flan` file which a page of the reference is made from stands for
- * the page, and an anchor on it must be that of a section of the page, or of
- * the entry of something which the file itself declares (see `PageOutline`). An
- * anchor on anything else is a problem.
+ * rules, those of the catalog's page with its entries in it. A `.flan` file
+ * which a page of the reference is made from stands for the page, and an anchor
+ * on it must be that of a section of the page, or of the entry of something
+ * which the file itself declares (see `PageOutline`). An anchor on anything
+ * else is a problem.
  *
  * Exits 0 if all is well, 1 with a report if not, 2 on usage problems.
  */
@@ -29,6 +34,8 @@ import { argv, exit } from 'node:process';
 import { DocCommentFile } from '../reference/DocCommentFile.js';
 import { PageOutline } from '../reference/PageOutline.js';
 import { ProjectReader } from '../reference/ProjectReader.js';
+import { ErrorCatalog } from '../site/ErrorCatalog.js';
+import { ErrorCatalogReader } from '../site/ErrorCatalogReader.js';
 import { DocFiles } from './DocFiles.js';
 import { MarkdownDoc } from './MarkdownDoc.js';
 
@@ -153,6 +160,45 @@ async function main() {
     console.log('FAIL The links in the doc comments of system Flan, and the anchors of those to them, were not checked: see the problems which `check-reference.js` reports.');
   }
 
+  // The manual's catalog of runtime errors has its entries, which are made
+  // from the code, on the site; a link to the page is to that page.
+  const catalog  = await ErrorCatalogReader.read(projectDir);
+  const pageText = docs.get(ErrorCatalog.PAGE)?.text
+    ?? await readFile(posix.join(projectDir, ErrorCatalog.PAGE), 'utf8');
+
+  for (const problem of catalog.problems) {
+    problems++;
+    console.log(`FAIL ${problem}`);
+  }
+
+  try {
+    docs.set(ErrorCatalog.PAGE, new MarkdownDoc(
+      ErrorCatalog.PAGE, catalog.pageOf(pageText).text));
+  } catch (e) {
+    problems++;
+    console.log(`FAIL ${(e instanceof Error) ? e.message : String(e)}`);
+  }
+
+  for (const entry of catalog.entries) {
+    const doc = new MarkdownDoc(ErrorCatalog.PAGE, entry.text);
+
+    for (const { destination } of doc.links) {
+      if (SCHEME_REGEX.test(destination)) {
+        continue;
+      }
+
+      checked++;
+
+      const problem =
+        await problemOf(projectDir, docs, entries, doc, destination);
+
+      if (problem !== null) {
+        problems++;
+        console.log(`FAIL ${catalog.placeOf(entry)}: \`${destination}\`: ${problem}`);
+      }
+    }
+  }
+
   for (const doc of [...files, ...comments]) {
     for (const { line, destination } of doc.links) {
       if (SCHEME_REGEX.test(destination)) {
@@ -171,7 +217,7 @@ async function main() {
     }
   }
 
-  console.log(`Links: ${checked} relative link(s) in ${files.length} file(s) and ${comments.length} doc(s) of system Flan; ${problems} problem(s).`);
+  console.log(`Links: ${checked} relative link(s) in ${files.length} file(s), ${comments.length} doc(s) of system Flan, and ${catalog.entries.length} entries of the error catalog; ${problems} problem(s).`);
 
   return (problems === 0) ? 0 : 1;
 }

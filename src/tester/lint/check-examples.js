@@ -9,8 +9,11 @@
  * The examples are as `CommandExampleBlock` reads them, from every Markdown
  * file in the project (see `DocFiles`), and from every doc of the system Flan
  * modules and the skeletons (see `ProjectReader`, which needs the built JS
- * tree); `docs/development/building.md` ("Command examples") states how a page
- * writes one, and how it marks a block to skip.
+ * tree), and from the entries of the manual's catalog of runtime errors, made
+ * from the code (see `ErrorCatalog`), each reported at the line of
+ * `ProblemDocs.js` where its problem's docs begin;
+ * `docs/development/building.md` ("Command examples") states how a page writes
+ * one, and how it marks a block to skip.
  * `<command>` plus `<arg>`s is how to run `fvi`, as for the conformance
  * runner, whose harness (`ShellHarness`) this uses: `fvi` and `quote` (and
  * `flan`, which `--flan` names, a `.js` file running under Node) first on
@@ -50,8 +53,11 @@ import { fileURLToPath } from 'node:url';
 import { ShellHarness } from '../conformance/ShellHarness.js';
 import { DocCommentFile } from '../reference/DocCommentFile.js';
 import { ProjectReader } from '../reference/ProjectReader.js';
+import { ErrorCatalog } from '../site/ErrorCatalog.js';
+import { ErrorCatalogReader } from '../site/ErrorCatalogReader.js';
 import { CommandExampleBlock } from './CommandExampleBlock.js';
 import { DocFiles } from './DocFiles.js';
+import { MarkdownDoc } from './MarkdownDoc.js';
 
 /**
  * @type {string} What the script writes after each command, and again after
@@ -232,9 +238,15 @@ async function main() {
 
   const namespaces = await ProjectReader.readElseNull(projectDir);
 
+  // The entries of the error catalog, each at the line of `ProblemDocs.js`
+  // where its problem's docs begin.
+  const catalog = await ErrorCatalogReader.read(projectDir);
+
   const docs = [
     ...await DocFiles.load(projectDir),
-    ...DocCommentFile.allDocs(namespaces ?? [])
+    ...DocCommentFile.allDocs(namespaces ?? []),
+    ...catalog.entries.map(({ line, text }) => new MarkdownDoc(
+      ErrorCatalog.SOURCE, `${'\n'.repeat(Math.max(0, line - 1))}${text}`))
   ].filter((doc) => (only === null) || doc.path.includes(only));
 
   const files = (await DocFiles.examplePaths(projectDir))

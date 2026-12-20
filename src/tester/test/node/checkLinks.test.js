@@ -34,6 +34,10 @@ beforeEach(() => {
   // The docs are what the doc comments link to. Their own links are not read,
   // since they are beyond a symlink.
   symlinkSync(join(PROJECT_DIR, 'docs'), join(dir, 'docs'));
+
+  // The code which the catalog of runtime errors is made from.
+  mkdirSync(join(dir, 'src'));
+  symlinkSync(join(PROJECT_DIR, 'src', 'flan-js'), join(dir, 'src', 'flan-js'));
   cpSync(join(PROJECT_DIR, 'src', 'flan-system'),
     join(dir, 'src', 'flan-system'), {
       recursive: true,

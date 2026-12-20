@@ -118,7 +118,7 @@ export class ProblemCatalog {
 
   /**
    * Gets the names of the problems in the catalog, in order by name. For
-   * tooling, such as the manual's generated reference.
+   * tooling, such as what makes the manual's catalog of runtime errors.
    *
    * @returns {Array<string>} The names.
    */
@@ -129,8 +129,9 @@ export class ProblemCatalog {
   /**
    * Renders a problem's message template from facts as given, without
    * normalizing them, so that text may stand for any fact. For tooling,
-   * such as the manual's generated reference, which renders a template with
-   * a placeholder for each field; {@link #messageOf} renders a problem.
+   * such as what makes the manual's catalog of runtime errors, which renders a
+   * template with a placeholder for each field; {@link #messageOf} renders a
+   * problem.
    *
    * @param {string} name The problem's name.
    * @param {Readonly<Record<string, *>>} facts The facts.

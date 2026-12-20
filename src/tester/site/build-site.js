@@ -6,7 +6,9 @@
  * It reads the Markdown of `docs/manual/`, and of the project's `README.md`,
  * which is the front page, and it makes the pages of the reference from the doc
  * comments of the system Flan modules and skeletons (see `ProjectReader`, which
- * needs the built JS tree, and `ReferencePages`). It writes the site to
+ * needs the built JS tree, and `ReferencePages`). The entries of the manual's
+ * catalog of runtime errors are made from the built code too, and put in their
+ * place on that page (see `ErrorCatalog`). It writes the site to
  * `<site-dir>`, which is made anew. `<tree-sitter>` is the path of the
  * Tree-sitter CLI, which it highlights code with, by way of files in
  * `<work-dir>`; the built grammars are in `<project-dir>/out/`. Then it checks
@@ -28,8 +30,11 @@ import { argv, exit } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import { DocFiles } from '../lint/DocFiles.js';
+import { MarkdownDoc } from '../lint/MarkdownDoc.js';
 import { ProjectReader } from '../reference/ProjectReader.js';
 import { ReferenceProblems } from '../reference/ReferenceProblems.js';
+import { ErrorCatalog } from './ErrorCatalog.js';
+import { ErrorCatalogReader } from './ErrorCatalogReader.js';
 import { Highlighter } from './Highlighter.js';
 import { MarkdownReader } from './MarkdownReader.js';
 import { PageLayout } from './PageLayout.js';
@@ -124,12 +129,31 @@ async function main() {
       return stats.isDirectory() ? 'dir' : 'file';
     });
   const pageOf  = (path) => paths.pageOf(path);
-  const readers = files.map((file) => new MarkdownReader(file, pageOf));
+  const catalog = await ErrorCatalogReader.read(projectDir);
+  const catalogProblems = [...catalog.problems];
+  const readers = files.map((file) => {
+    if (file.path !== ErrorCatalog.PAGE) {
+      return new MarkdownReader(file, pageOf);
+    }
+
+    // The catalog's page is read with its entries in it.
+    try {
+      const { text, placeOf } = catalog.pageOf(file.text);
+
+      return new MarkdownReader(
+        new MarkdownDoc(file.path, text), pageOf, placeOf);
+    } catch (e) {
+      catalogProblems.push((e instanceof Error) ? e.message : String(e));
+      return new MarkdownReader(file, pageOf);
+    }
+  });
 
   const reference = new ReferencePages(namespaces, pageOf);
   const docs      = [
     ...files.map(({ path }, i) =>
-      new SiteDoc(SitePaths.placeOf(path), [path], readers[i].read())),
+      new SiteDoc(SitePaths.placeOf(path), (path === ErrorCatalog.PAGE)
+        ? [path, ErrorCatalog.CATALOG_SOURCE, ErrorCatalog.SOURCE]
+        : [path], readers[i].read())),
     ...reference.render()
   ];
 
@@ -183,6 +207,7 @@ async function main() {
   ])).problems();
   const problems     = [
     ...readers.flatMap((reader) => reader.problems), ...reference.problems,
+    ...catalogProblems,
     ...linkProblems
   ];
 
