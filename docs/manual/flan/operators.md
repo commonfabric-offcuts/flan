@@ -360,8 +360,9 @@ its operands, and each a call of the first operand's method for the operator
   `1`, and a negative exponent is a runtime error, since an `int` cannot
   hold the result.
 
-`int` and `float` have the methods (see [`int`](../data-model/int.md#methods)
-and [`float`](../data-model/float.md#methods)). The two operands must be of
+`int` and `float` have the methods (see the classes
+[`Int`](../../reference/core/base/Int.md#operators) and
+[`Float`](../../reference/core/base/Float.md#operators)). The two operands must be of
 one class: an `int` and a `float`, or either with a value of another class,
 are a runtime error (``Cannot add a value of class `Int` and one of class
 `Float`.``), and a first operand whose class has no such method is the
@@ -529,7 +530,8 @@ method for the operator:
 * `a ^ b`: the bitwise "exclusive or".
 * `a | b`: the bitwise "or".
 
-`int` has the methods (see [`int`](../data-model/int.md#methods)), and they
+`int` has the methods (see the class
+[`Int`](../../reference/core/base/Int.md#operators)), and they
 work as JS's on `bigint`s do: an `int` is read as an unbounded two's
 complement, so `-8 & 7` is `0` and `-1 ^ 5` is `-6`; a negative amount
 shifts the other way (`1 << -1` is `0`). There is no `>>>`, which has no
@@ -756,15 +758,15 @@ expression has a value is written after it; see [the `?`
 operator](#the--operator).)
 
 * `!a`: on a `boolean`, the logical "not" (see
-  [`boolean`](../data-model/boolean.md#methods)).
+  [`Boolean`](../../reference/core/base/Boolean.md#logical-not-operator-x)).
 * `~a`: on an `int`, the bitwise "not", the ones' complement (see
-  [`int`](../data-model/int.md#methods)).
+  [`Int`](../../reference/core/base/Int.md#bitwise-not-operator-x)).
 * `+a`: on an `int` or a `float`, the value itself (see
-  [`int`](../data-model/int.md#methods) and
-  [`float`](../data-model/float.md#methods)).
+  [`Int`](../../reference/core/base/Int.md#plus-operators-x-and-x--y) and
+  [`Float`](../../reference/core/base/Float.md#plus-operators-x-and-x--y)).
 * `-a`: on an `int` or a `float`, the negation (see
-  [`int`](../data-model/int.md#methods) and
-  [`float`](../data-model/float.md#methods)).
+  [`Int`](../../reference/core/base/Int.md#minus-operators--x-and-x---y) and
+  [`Float`](../../reference/core/base/Float.md#minus-operators--x-and-x---y)).
 
 No other class has any of these methods, so `!1`, `~true`, and `-"a"` are runtime
 errors, of a method call of a method the receiver's class does not have, which

@@ -147,8 +147,8 @@ no bearing on what an operator does (see
 
 * An arithmetic or bitwise operator's method calls the first operand's method
   of the same operator with the second, and that method is its class's (see
-  [`int`](../data-model/int.md#methods) and
-  [`float`](../data-model/float.md#methods)).
+  [`Int`](../../reference/core/base/Int.md#operators) and
+  [`Float`](../../reference/core/base/Float.md#operators)).
 * A comparison's method compares the two values itself, as
   [the comparisons' page](../runtime/comparison.md) describes; the values'
   methods it uses are `op :==:`, `op :<=>:`, `op ==`, and `op <=>`, which

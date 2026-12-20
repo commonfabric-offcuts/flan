@@ -321,7 +321,7 @@ Makes a [record](../data-model/record.md) from pairs of a key (a `symbol`, or a
 `string` naming the key) and its value, so from an even number of arguments, a
 later pair winning over an earlier one of the same key: `intrinsics.record(@a,
 1)` is `{ a: 1 }`, and `intrinsics.record()` is `{}`. It is the record method
-[`.with()`](../data-model/record.md#with) of an empty record.
+[`.with()`](../../reference/core/base/Record.md#with) of an empty record.
 
 ### `.Any`, `.Array`, and the like
 

@@ -15,9 +15,9 @@ arguments' values.
 * `name`: the method's name.
 * `args`: the positional arguments, in order.
 * `keywords`: the keyword arguments as pairs, in the order written: each
-  keyword, a `symbol`, followed by its expression,
-  as [`.with()`](../../data-model/record.md#methods) takes its arguments. An
-  even number of elements, with no keyword twice. Not present if the message
+  keyword, a `symbol`, followed by its expression, as
+  [`.with()`](../../../reference/core/base/Record.md#with) takes its arguments.
+  An even number of elements, with no keyword twice. Not present if the message
   has none.
 
 Each of `args` is evaluated, then each expression of `keywords`, in order. An
