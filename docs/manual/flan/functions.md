@@ -478,10 +478,15 @@ guard which is evaluated at the same time and whose name resolves by the same
 rules; and `void` is not checked, so producing it is no error:
 
 * A bare `return` is allowed, and so is a body with no result at all.
-* An `=>` body needs no `?` to produce `void` (`=> x` and `=> ?x` mean the
-  same). Within the body, what [accepts `void`](./evaluation.md#producing-void)
-  is as in any function: `return x`, or a block's final `=> x`, must give a
-  value, and `return ?x` or `=> ?x` may produce `void`.
+* An `=>` body needs no `?` of its own to produce `void`. The one in the result
+  guard, right before the body, states already that the function's result may be
+  `void`, as the one in `const ?x = y` does for the value of `y`. A second one is
+  allowed, and adds nothing: `fn (x) :: ?Int => x` and `fn (x) :: ?Int => ?x`
+  mean the same.
+* Within a block, each place which gives a result [needs its
+  own](./evaluation.md#producing-void) `?`, as in any function: `return x`, or
+  the block's final `=> x`, must give a value, and `return ?x` or `=> ?x` may
+  produce `void`.
 
 ```console
 $ flan
@@ -502,6 +507,12 @@ false
 false
 > nameOf({ name: 12 })
 entry5:1:31-36: The value must be accepted by `String`; got a value of class `Int`.
+> fn ageOf(user :: Record) :: ?Int { => user[@age] }
+> ageOf({})
+entry9:1:39-48: Cannot use an expression which produces `void` as the result of this block.
+> fn markedAgeOf(user :: Record) :: ?Int { => ?user[@age] }
+> markedAgeOf({})?
+false
 ```
 
 The `?` goes after the `::` on a result only, as a result has no name to put it
