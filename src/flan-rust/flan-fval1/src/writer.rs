@@ -211,12 +211,13 @@ fn write_one<'a>(
             check_write_depth(next_depth, max_depth)?;
             push_record(rec, indent_level, next_depth, indented, sink, stack);
         }
-        Value::Pickle { tag, payload } => {
+        Value::Pickle(pickle) => {
             let next_depth = depth + 1;
             check_write_depth(next_depth, max_depth)?;
-            let tag_text = format_tag(tag, TagKind::Pickle, indented, mode)?;
+            let tag_text = format_tag(pickle.tag(), TagKind::Pickle, indented, mode)?;
+            let payload = pickle.payload();
             sink.emit(SpanKind::Type, &format!("#{tag_text}"));
-            if matches!(payload.as_ref(), Value::Array(_) | Value::Record(_)) {
+            if matches!(payload, Value::Array(_) | Value::Record(_)) {
                 if indented {
                     sink.emit(SpanKind::Whitespace, " ");
                 }
@@ -304,16 +305,22 @@ fn format_tag(
                     return Ok(utf8.to_string());
                 }
             }
-            let kind_name = match kind {
-                TagKind::Pickle => "pickle",
-                TagKind::Hash => "hash",
-                TagKind::QuantUnit => "quant unit",
-            };
-            Err(RuntimeError::new(Problem::TagNotWritable {
-                format_name: "fval1",
-                kind: kind_name,
-                tag: tag.clone(),
-            }))
+            match kind {
+                TagKind::Pickle => Err(RuntimeError::new(Problem::TagNotWritable {
+                    format_name: "fval1",
+                    kind: "pickle",
+                    tag: tag.clone(),
+                })),
+                TagKind::Hash => Err(RuntimeError::new(Problem::TagNotWritable {
+                    format_name: "fval1",
+                    kind: "hash",
+                    tag: tag.clone(),
+                })),
+                TagKind::QuantUnit => Err(RuntimeError::new(Problem::QuantUnitNotWritable {
+                    format_name: "fval1",
+                    unit: tag.clone(),
+                })),
+            }
         }
         FormatMode::Debug => {
             if let Some(utf8) = tag.as_str() {

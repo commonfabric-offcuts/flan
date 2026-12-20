@@ -751,17 +751,14 @@ impl<'a> Parser<'a> {
                     return Err(self.lexer.error(close.line, close.column, "Expected `)`."));
                 }
                 self.depth -= 1;
-                Ok(Some(Value::Pickle {
-                    tag,
-                    payload: std::sync::Arc::new(val),
-                }))
+                let pickle = Value::pickle(tag, val)
+                    .map_err(|e| self.lexer.error(close.line, close.column, e.message()))?;
+                Ok(Some(pickle))
             }
             ContainerFrame::PickleDirect { tag } => {
                 self.depth -= 1;
-                Ok(Some(Value::Pickle {
-                    tag,
-                    payload: std::sync::Arc::new(val),
-                }))
+                let pickle = Value::pickle(tag, val).expect("parsed tag already validated");
+                Ok(Some(pickle))
             }
             ContainerFrame::Message {
                 ref mut args,

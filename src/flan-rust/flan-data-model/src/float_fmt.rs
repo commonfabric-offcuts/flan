@@ -1,10 +1,10 @@
 //! Canonical formatting of Flan `float` values.
 //!
-//! Follows ECMA-262 `Number::toString(x, 10)` for finite values, appending `.0`
-//! whenever the decimal string would otherwise contain neither a dot nor an
-//! exponent (so every `float` is syntactically distinct from an `int`).
-//! Non-finite values format as `infinity`, `-infinity`, and `nan`; negative
-//! zero formats as `-0.0`.
+//! Follows ECMA-262 `Number::toString(x, 10)` via `ryu-js` for finite values,
+//! appending `.0` whenever the decimal string would otherwise contain neither
+//! a dot nor an exponent (so every `float` is syntactically distinct from an
+//! `int`). Non-finite values format as `infinity`, `-infinity`, and `nan`;
+//! negative zero formats as `-0.0`.
 
 /// Formats an IEEE 754 `f64` in Flan's canonical output form.
 pub fn format_float(x: f64) -> String {
@@ -26,67 +26,16 @@ pub fn format_float(x: f64) -> String {
         };
     }
 
-    let neg = x.is_sign_negative();
-    let abs = x.abs();
-
-    // Rust's `{:e}` emits shortest round-trip digits (ties-to-even) in the
-    // form `<d>[.<rest>]e<exp>`, matching ECMA-262's digit selection.
-    let sci = format!("{abs:e}");
-    let (mantissa, exp_str) = sci
-        .split_once('e')
-        .expect("scientific float formatting always contains 'e'");
-    let exp: i32 = exp_str
-        .parse()
-        .expect("scientific float formatting exponent is a valid i32");
-
-    let mut digits = String::with_capacity(mantissa.len());
-    for b in mantissa.bytes() {
-        if b != b'.' {
-            digits.push(b as char);
-        }
-    }
-
-    let k = digits.len() as i32;
-    let n = exp + 1;
-
-    let mut out = String::with_capacity(digits.len() + 12);
-    if neg {
-        out.push('-');
-    }
-
-    if k <= n && n <= 21 {
-        out.push_str(&digits);
-        for _ in 0..(n - k) {
-            out.push('0');
-        }
-        out.push_str(".0");
-    } else if 0 < n && n <= 21 {
-        let split = n as usize;
-        out.push_str(&digits[..split]);
-        out.push('.');
-        out.push_str(&digits[split..]);
-    } else if -6 < n && n <= 0 {
-        out.push_str("0.");
-        for _ in 0..(-n) {
-            out.push('0');
-        }
-        out.push_str(&digits);
+    let mut buf = ryu_js::Buffer::new();
+    let s = buf.format_finite(x);
+    if s.contains('.') || s.contains('e') {
+        s.to_string()
     } else {
-        if k == 1 {
-            out.push_str(&digits);
-        } else {
-            out.push_str(&digits[..1]);
-            out.push('.');
-            out.push_str(&digits[1..]);
-        }
-        out.push('e');
-        if exp >= 0 {
-            out.push('+');
-        }
-        out.push_str(&exp.to_string());
+        let mut out = String::with_capacity(s.len() + 2);
+        out.push_str(s);
+        out.push_str(".0");
+        out
     }
-
-    out
 }
 
 #[cfg(test)]
@@ -104,7 +53,7 @@ mod tests {
     }
 
     #[test]
-    fn matches_ecma262_thresholds_and_dot_zero() {
+    fn matches_ecma262_thresholds_ties_and_dot_zero() {
         // Cases from `docs/manual/data-model/float.md` and
         // `conformance/fval1/types/float/`.
         assert_eq!(format_float(1.0), "1.0");
@@ -123,5 +72,11 @@ mod tests {
         assert_eq!(format_float(5e-324), "5e-324");
         assert_eq!(format_float(f64::MAX), "1.7976931348623157e+308");
         assert_eq!(format_float(1e15), "1000000000000000.0");
+
+        // Exact ties must round to even final digit (ECMA-262 / `Number::toString`):
+        // 2^50 + 0.25 == 1125899906842624.25.
+        let tie = ((1u64 << 50) as f64) + 0.25;
+        assert_eq!(format_float(tie), "1125899906842624.2");
+        assert_eq!(format_float(-tie), "-1125899906842624.2");
     }
 }

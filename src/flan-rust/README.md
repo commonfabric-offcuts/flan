@@ -1,21 +1,19 @@
 Rust implementation of `flan` / `fvi`
 =====================================
 
-A Cargo workspace (`Cargo.toml` here) of seven crates:
+A Cargo workspace (`Cargo.toml` here) of six crates:
 
 * `flan-util/`: pure-Rust shared utilities with no OS I/O (WTF-8 strings,
   identifier and tag syntax predicates, source spans and line/column tracking,
   and strict hex and unpadded base64url codecs).
-* `flan-text-width/`: terminal display width by grapheme cluster, skipping
-  standard terminal escape sequences.
 * `flan-data-model/`: all 14 interchange `FabricValue` types, iterative
-  data-model equality, total order, and drop, intra-type comparisons,
+  data-model equality, total order, and container drop, intra-type comparisons,
   structured catalog problems, and ECMA-262 `float` formatting.
 * `flan-fval1/`: hand-written FVAL1 lexer, iterative FVAL1 parser (single-value
   and series, 512-level nesting limit), span-based output abstraction,
   iterative canonical FVAL1 writer, and `debug` writer for data values.
 * `flan/`: the umbrella library crate, which re-exports `flan-util`,
-  `flan-text-width`, `flan-data-model`, and `flan-fval1`.
+  `flan-data-model`, and `flan-fval1`.
 * `fvi/`: a placeholder CLI binary, built both natively and for
   `wasm32-wasip2`. It is intended to run the system Flan program
   `src/flan-system/programs/fviMain.flan`.
@@ -23,8 +21,13 @@ A Cargo workspace (`Cargo.toml` here) of seven crates:
   with `wit-bindgen`). It only builds for `wasm32-wasip2`, so it is not a
   default workspace member: plain `cargo build` and `cargo test` skip it.
 
-The Flan parser and evaluator, terminal styling, and the `flan` binary are
-intended work, not yet implemented.
+Known difference from the JavaScript implementation: `FabricArray` stores a
+flat `Option<Value>` per slot (48 bytes per slot), so long runs of holes cost
+memory in proportion to their length rather than constant space as described
+in `docs/manual/limits.md`.
+
+The Flan parser and evaluator, terminal display width and styling, and the
+`flan` binary are intended work, not yet implemented.
 
 ## Layout and build output
 

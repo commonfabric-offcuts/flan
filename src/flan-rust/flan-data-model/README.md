@@ -8,12 +8,15 @@ and canonical ECMA-262 `float` formatting.
 * `Value`: enum covering `null`, `undefined`, `boolean`, `int`, `float`,
   `string`, `symbol`, `blob`, `hash`, `quant`, `array`, `record`, `pickle`, and
   `message`.
-* `FabricArray`: opaque array type holding elements and holes (`Option<Value>`).
-* `FabricRecord`: `BTreeMap<Wtf8String, Value>` keeping keys in code-point
-  order without `HashMap` (WASM-safe).
+* `FabricArray`: immutable array holding elements and holes (`Option<Value>`).
+* `FabricRecord`: `BTreeMap<Wtf8String, Value>` keeping keys in canonical
+  code-point order.
+* `FabricPickle`: pickle tag and payload value.
 * `FabricMessage`: message name, positional arguments, and keyword arguments.
-* `float_fmt`: canonical ECMA-262 `Number::toString` output plus `.0` when
-  required to distinguish a `float` from an `int`.
+* `Problem` / `RuntimeError`: structured catalog problems
+  (`#core.problem.<Name>@1`) and located runtime errors.
+* `float_fmt`: canonical ECMA-262 `Number::toString` output via `ryu-js`, plus
+  `.0` when required to distinguish a `float` from an `int`.
 
 ## References
 
@@ -25,3 +28,5 @@ and canonical ECMA-262 `float` formatting.
   canonical finite `float` formatting thresholds and minimal round-trip digits.
 * [`num-bigint`](https://crates.io/crates/num-bigint) (MIT OR Apache-2.0):
   arbitrary-precision `int` storage and arithmetic.
+* [`ryu-js`](https://crates.io/crates/ryu-js) (Apache-2.0 OR BSL-1.0):
+  ECMA-262 `Number::toString` formatting for finite `f64` values.

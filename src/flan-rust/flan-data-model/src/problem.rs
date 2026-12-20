@@ -53,14 +53,21 @@ pub enum Problem {
         /// The maximum permitted nesting depth.
         max: usize,
     },
-    /// A pickle tag, hash tag, or quant unit cannot be written in `format_name`.
+    /// A pickle or hash tag cannot be written in `format_name`.
     TagNotWritable {
         /// Format name (e.g., `"fval1"`).
         format_name: &'static str,
-        /// Tag kind (`"pickle"`, `"hash"`, or `"quant unit"`).
+        /// Tag kind (`"pickle"` or `"hash"`).
         kind: &'static str,
         /// The offending tag.
         tag: Wtf8String,
+    },
+    /// A quant unit cannot be written in `format_name`.
+    QuantUnitNotWritable {
+        /// Format name (e.g., `"fval1"`).
+        format_name: &'static str,
+        /// The offending quant unit.
+        unit: Wtf8String,
     },
     /// Input text was not well-formed in a data format.
     NotWellFormed {
@@ -88,6 +95,7 @@ impl Problem {
             Self::ComparedTooDeep { .. } => "ComparedTooDeep",
             Self::WrittenTooDeep { .. } => "WrittenTooDeep",
             Self::TagNotWritable { .. } => "TagNotWritable",
+            Self::QuantUnitNotWritable { .. } => "QuantUnitNotWritable",
             Self::NotWellFormed { .. } => "NotWellFormed",
         }
     }
@@ -135,6 +143,11 @@ impl Problem {
             } => format!(
                 "Cannot write the {kind} tag `{}` as {}.",
                 tag.to_string_lossy(),
+                format_name.to_ascii_uppercase()
+            ),
+            Self::QuantUnitNotWritable { format_name, unit } => format!(
+                "Cannot write the quant unit `{}` as {}.",
+                unit.to_string_lossy(),
                 format_name.to_ascii_uppercase()
             ),
             Self::NotWellFormed {
@@ -193,6 +206,13 @@ impl Problem {
                 );
                 fields.insert(Wtf8String::from("tag"), Value::Symbol(tag.clone()));
             }
+            Self::QuantUnitNotWritable { format_name, unit } => {
+                fields.insert(
+                    Wtf8String::from("formatName"),
+                    Value::Symbol(Wtf8String::from(*format_name)),
+                );
+                fields.insert(Wtf8String::from("unit"), Value::Symbol(unit.clone()));
+            }
             Self::NotWellFormed {
                 format_name,
                 message,
@@ -231,18 +251,20 @@ impl Problem {
     }
 }
 
-/// A runtime error carrying a structured [`Problem`] and an optional source
-/// [`Span`], boxed so `Result<T, RuntimeError>` stays pointer-sized on the
-/// no-error path.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct RuntimeError {
-    inner: Box<RuntimeErrorInner>,
-}
-
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct RuntimeErrorInner {
     problem: Problem,
     span: Option<Span>,
+}
+
+/// A runtime error carrying a structured [`Problem`] and an optional source
+/// [`Span`].
+///
+/// The payload is boxed so `Result<T, RuntimeError>` stays pointer-sized on
+/// the stack.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct RuntimeError {
+    inner: Box<RuntimeErrorInner>,
 }
 
 impl RuntimeError {
@@ -256,14 +278,11 @@ impl RuntimeError {
         }
     }
 
-    /// Returns the underlying catalog [`Problem`].
-    pub fn problem(&self) -> &Problem {
-        &self.inner.problem
-    }
-
-    /// Returns the optional source [`Span`].
-    pub fn span(&self) -> Option<&Span> {
-        self.inner.span.as_ref()
+    /// Creates a `SymbolTooLong` error for [`MAX_SYMBOL_LENGTH`].
+    pub fn symbol_too_long() -> Self {
+        Self::new(Problem::SymbolTooLong {
+            max: MAX_SYMBOL_LENGTH,
+        })
     }
 
     /// Attaches `span` if this error does not already carry one.
@@ -272,6 +291,16 @@ impl RuntimeError {
             self.inner.span = Some(span);
         }
         self
+    }
+
+    /// Returns the underlying [`Problem`].
+    pub fn problem(&self) -> &Problem {
+        &self.inner.problem
+    }
+
+    /// Returns the optional source [`Span`].
+    pub fn span(&self) -> Option<&Span> {
+        self.inner.span.as_ref()
     }
 
     /// Returns whether this error ends the run.
@@ -325,7 +354,7 @@ mod tests {
             classes.message(),
             "Cannot compare a value of class `Int` with one of class `Float`."
         );
-        assert!(matches!(classes.to_pickle(), Value::Pickle { .. }));
+        assert!(matches!(classes.to_pickle(), Value::Pickle(_)));
 
         let units = Problem::ComparedUnitsDiffer {
             first: Wtf8String::from("m"),

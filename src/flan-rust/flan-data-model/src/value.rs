@@ -3,13 +3,15 @@
 //! intra-type comparisons (`==`, `<=>`).
 
 use std::cmp::Ordering;
+use std::collections::{BTreeMap, btree_map};
 use std::sync::Arc;
 
 use flan_util::Wtf8String;
 use num_bigint::BigInt;
 
 use crate::array::FabricArray;
-use crate::message::FabricMessage;
+use crate::message::{FabricMessage, MessageInner};
+use crate::pickle::{FabricPickle, PickleInner};
 use crate::problem::{MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem, RuntimeError};
 use crate::record::FabricRecord;
 
@@ -117,21 +119,8 @@ pub enum IntraCompare {
     Equal,
     /// Left is after right (`@">"`).
     Greater,
-    /// Values are unordered (for `nan` or a `quant` with `nan`; `@"?"`).
+    /// Values are unordered (for `nan` or a `quant` with `nan`; `void`).
     Unordered,
-}
-
-impl IntraCompare {
-    /// Returns the Flan symbol string for this ordering (`"<"`, `"=="`, `">"`,
-    /// or `"?"`).
-    pub const fn as_symbol_str(self) -> &'static str {
-        match self {
-            Self::Less => "<",
-            Self::Equal => "==",
-            Self::Greater => ">",
-            Self::Unordered => "?",
-        }
-    }
 }
 
 impl From<Ordering> for IntraCompare {
@@ -183,14 +172,9 @@ pub enum Value {
     /// `record` (code-point-sorted symbol keys to values)
     Record(FabricRecord),
     /// `pickle` (tag symbol and payload value)
-    Pickle {
-        /// Pickle tag.
-        tag: Wtf8String,
-        /// Payload value.
-        payload: Arc<Value>,
-    },
+    Pickle(FabricPickle),
     /// `message` (method name, positional args, keyword args)
-    Message(Arc<FabricMessage>),
+    Message(FabricMessage),
 }
 
 impl Value {
@@ -208,7 +192,7 @@ impl Value {
     pub fn symbol(s: impl Into<Wtf8String>) -> Result<Self, RuntimeError> {
         let s = s.into();
         if s.code_point_len() > MAX_SYMBOL_LENGTH {
-            return Err(symbol_too_long_error());
+            return Err(RuntimeError::symbol_too_long());
         }
         Ok(Self::Symbol(s))
     }
@@ -225,7 +209,7 @@ impl Value {
     ) -> Result<Self, RuntimeError> {
         let tag = tag.into();
         if tag.code_point_len() > MAX_SYMBOL_LENGTH {
-            return Err(symbol_too_long_error());
+            return Err(RuntimeError::symbol_too_long());
         }
         Ok(Self::Hash {
             tag,
@@ -237,26 +221,19 @@ impl Value {
     pub fn quant(unit: impl Into<Wtf8String>, value: QuantNumber) -> Result<Self, RuntimeError> {
         let unit = unit.into();
         if unit.code_point_len() > MAX_SYMBOL_LENGTH {
-            return Err(symbol_too_long_error());
+            return Err(RuntimeError::symbol_too_long());
         }
         Ok(Self::Quant { unit, value })
     }
 
     /// Creates a `Value::Pickle`, enforcing [`MAX_SYMBOL_LENGTH`] on `tag`.
     pub fn pickle(tag: impl Into<Wtf8String>, payload: Value) -> Result<Self, RuntimeError> {
-        let tag = tag.into();
-        if tag.code_point_len() > MAX_SYMBOL_LENGTH {
-            return Err(symbol_too_long_error());
-        }
-        Ok(Self::Pickle {
-            tag,
-            payload: Arc::new(payload),
-        })
+        Ok(Self::Pickle(FabricPickle::new(tag, payload)?))
     }
 
     /// Creates a `Value::Message`.
     pub fn message(msg: FabricMessage) -> Self {
-        Self::Message(Arc::new(msg))
+        Self::Message(msg)
     }
 
     /// Returns this value's [`ValueType`].
@@ -270,7 +247,7 @@ impl Value {
             Self::Int(_) => ValueType::Int,
             Self::Message(_) => ValueType::Message,
             Self::Null => ValueType::Null,
-            Self::Pickle { .. } => ValueType::Pickle,
+            Self::Pickle(_) => ValueType::Pickle,
             Self::Quant { .. } => ValueType::Quant,
             Self::Record(_) => ValueType::Record,
             Self::String(_) => ValueType::String,
@@ -284,20 +261,12 @@ impl Value {
         self.value_type().class_name()
     }
 
-    /// Returns the terminal display width in columns for a `Value::String`, or
-    /// `None` for any other type.
-    pub fn string_display_width(&self) -> Option<usize> {
-        match self {
-            Self::String(s) => Some(flan_text_width::display_width(&s.to_string_lossy())),
-            _ => None,
-        }
-    }
-
     /// Data-model equality (`:==:`).
     ///
     /// Never fails for values of different types (`false`), treats `nan` as
-    /// equal to `nan`, `-0.0` as distinct from `0.0`, and enforces the 512-level
-    /// nesting limit iteratively without overflowing the call stack.
+    /// equal to `nan`, `-0.0` as distinct from `0.0`, treats identical or
+    /// shared values as equal at any depth, and enforces the 512-level nesting
+    /// limit iteratively without overflowing the call stack.
     pub fn data_equals(&self, other: &Self) -> Result<bool, RuntimeError> {
         data_equals_iter(self, other)
     }
@@ -305,8 +274,9 @@ impl Value {
     /// Data-model total order (`:<=>:`).
     ///
     /// Orders values of different types by class name, orders `-0.0` before
-    /// `0.0` and `nan` after `+infinity`, and enforces the 512-level nesting
-    /// limit iteratively without overflowing the call stack.
+    /// `0.0` and `nan` after `+infinity`, treats identical or shared values as
+    /// equal at any depth, and enforces the 512-level nesting limit iteratively
+    /// without overflowing the call stack.
     pub fn data_compare(&self, other: &Self) -> Result<Ordering, RuntimeError> {
         data_compare_iter(self, other)
     }
@@ -457,12 +427,6 @@ fn check_compare_depth(depth: usize) -> Result<(), RuntimeError> {
     Ok(())
 }
 
-fn symbol_too_long_error() -> RuntimeError {
-    RuntimeError::new(Problem::SymbolTooLong {
-        max: MAX_SYMBOL_LENGTH,
-    })
-}
-
 fn cannot_compare_classes_error(
     first_class_name: &'static str,
     second_class_name: &'static str,
@@ -473,333 +437,643 @@ fn cannot_compare_classes_error(
     })
 }
 
-impl Drop for Value {
-    fn drop(&mut self) {
-        if !matches!(
-            self,
-            Self::Array(_) | Self::Record(_) | Self::Pickle { .. } | Self::Message(_)
-        ) {
-            return;
+// ---------------------------------------------------------------------------
+// Iterative drop for container types (without `impl Drop for Value`)
+// ---------------------------------------------------------------------------
+
+enum DropWork {
+    Array(Box<[Option<Value>]>),
+    Record(BTreeMap<Wtf8String, Value>),
+    Pickle(PickleInner),
+    Message(MessageInner),
+}
+
+pub(crate) fn drop_array_slice(mut slice: Box<[Option<Value>]>) {
+    let mut stack = Vec::new();
+    for slot in slice.iter_mut() {
+        if let Some(val) = slot.as_mut() {
+            push_unique_container(val, &mut stack);
         }
-        let mut stack = Vec::new();
-        take_children(self, &mut stack);
-        while let Some(mut val) = stack.pop() {
-            take_children(&mut val, &mut stack);
+    }
+    drop(slice);
+    drain_drop_stack(stack);
+}
+
+pub(crate) fn drop_record_map(mut map: BTreeMap<Wtf8String, Value>) {
+    let mut stack = Vec::new();
+    for val in map.values_mut() {
+        push_unique_container(val, &mut stack);
+    }
+    drop(map);
+    drain_drop_stack(stack);
+}
+
+pub(crate) fn drop_pickle_inner(mut inner: PickleInner) {
+    let mut stack = Vec::new();
+    push_unique_container(&mut inner.payload, &mut stack);
+    drop(inner);
+    drain_drop_stack(stack);
+}
+
+pub(crate) fn drop_message_inner(mut inner: MessageInner) {
+    let mut stack = Vec::new();
+    if let Some(args) = Arc::get_mut(&mut inner.args) {
+        for val in args.iter_mut() {
+            push_unique_container(val, &mut stack);
+        }
+    }
+    if inner.keywords.is_unique()
+        && let Some(map) = std::mem::take(&mut inner.keywords).into_unique_inner()
+    {
+        stack.push(DropWork::Record(map));
+    }
+    drop(inner);
+    drain_drop_stack(stack);
+}
+
+/// If `val` is a uniquely-owned container, detaches its unwrapped backing
+/// storage onto `stack` and leaves `Value::Null` in place. Leaf values and
+/// shared containers are left untouched and dropped in place without heap
+/// queueing.
+fn push_unique_container(val: &mut Value, stack: &mut Vec<DropWork>) {
+    let is_unique = match val {
+        Value::Array(a) => a.is_unique(),
+        Value::Record(r) => r.is_unique(),
+        Value::Pickle(p) => p.is_unique(),
+        Value::Message(m) => m.is_unique(),
+        _ => return,
+    };
+    if !is_unique {
+        return;
+    }
+    let work = match std::mem::replace(val, Value::Null) {
+        Value::Array(a) => a.into_unique_inner().map(DropWork::Array),
+        Value::Record(r) => r.into_unique_inner().map(DropWork::Record),
+        Value::Pickle(p) => p.into_unique_inner().map(DropWork::Pickle),
+        Value::Message(m) => m.into_unique_inner().map(DropWork::Message),
+        _ => None,
+    };
+    if let Some(item) = work {
+        stack.push(item);
+    }
+}
+
+fn drain_drop_stack(mut stack: Vec<DropWork>) {
+    while let Some(work) = stack.pop() {
+        match work {
+            DropWork::Array(mut slice) => {
+                for slot in slice.iter_mut() {
+                    if let Some(val) = slot.as_mut() {
+                        push_unique_container(val, &mut stack);
+                    }
+                }
+            }
+            DropWork::Record(mut map) => {
+                for val in map.values_mut() {
+                    push_unique_container(val, &mut stack);
+                }
+            }
+            DropWork::Pickle(mut inner) => {
+                push_unique_container(&mut inner.payload, &mut stack);
+            }
+            DropWork::Message(mut inner) => {
+                if let Some(args) = Arc::get_mut(&mut inner.args) {
+                    for val in args.iter_mut() {
+                        push_unique_container(val, &mut stack);
+                    }
+                }
+                if inner.keywords.is_unique()
+                    && let Some(map) = std::mem::take(&mut inner.keywords).into_unique_inner()
+                {
+                    stack.push(DropWork::Record(map));
+                }
+            }
         }
     }
 }
 
-/// Detaches direct child [`Value`]s from a uniquely owned container `val` and
-/// pushes them onto `stack`, leaving `val` holding empty/null placeholders so
-/// its own drop does not recurse.
-fn take_children(val: &mut Value, stack: &mut Vec<Value>) {
-    match val {
-        Value::Array(arr) => stack.extend(std::mem::take(arr).into_unique_values()),
-        Value::Record(rec) => stack.extend(std::mem::take(rec).into_unique_values()),
-        Value::Pickle { payload, .. } => {
-            if let Some(inner) = Arc::get_mut(payload) {
-                stack.push(std::mem::replace(inner, Value::Null));
-            }
-        }
-        Value::Message(msg) => {
-            if let Some(inner) = Arc::get_mut(msg) {
-                stack.extend(inner.drain_unique_values());
-            }
-        }
-        _ => {}
-    }
+// ---------------------------------------------------------------------------
+// Streaming iterative comparisons (`:==:` and `:<=>:`)
+// ---------------------------------------------------------------------------
+
+enum EqFrame<'a> {
+    Array {
+        a: &'a [Option<Value>],
+        b: &'a [Option<Value>],
+        index: usize,
+        depth: usize,
+    },
+    Slice {
+        a: &'a [Value],
+        b: &'a [Value],
+        index: usize,
+        depth: usize,
+    },
+    Record {
+        a: btree_map::Iter<'a, Wtf8String, Value>,
+        b: btree_map::Iter<'a, Wtf8String, Value>,
+        depth: usize,
+    },
+    MessageKeywords {
+        a_kw: &'a FabricRecord,
+        b_kw: &'a FabricRecord,
+        msg_depth: usize,
+    },
 }
 
 fn data_equals_iter(root_a: &Value, root_b: &Value) -> Result<bool, RuntimeError> {
-    let mut stack = vec![(root_a, root_b, 0usize)];
+    let mut frames: Vec<EqFrame<'_>> = Vec::new();
+    let mut a = root_a;
+    let mut b = root_b;
+    let mut depth = 0usize;
 
-    while let Some((a, b, depth)) = stack.pop() {
-        match (a, b) {
-            (Value::Null, Value::Null) | (Value::Undefined, Value::Undefined) => {}
-            (Value::Boolean(x), Value::Boolean(y)) => {
-                if x != y {
-                    return Ok(false);
-                }
-            }
-            (Value::Int(x), Value::Int(y)) => {
-                if x != y {
-                    return Ok(false);
-                }
-            }
-            (Value::Float(x), Value::Float(y)) => {
-                if !float_data_equals(*x, *y) {
-                    return Ok(false);
-                }
-            }
-            (Value::String(x), Value::String(y)) | (Value::Symbol(x), Value::Symbol(y)) => {
-                if x != y {
-                    return Ok(false);
-                }
-            }
-            (Value::Blob(x), Value::Blob(y)) => {
-                if x != y {
-                    return Ok(false);
-                }
-            }
-            (
-                Value::Hash {
-                    tag: t1,
-                    payload: p1,
-                },
-                Value::Hash {
-                    tag: t2,
-                    payload: p2,
-                },
-            ) => {
-                if t1 != t2 || p1 != p2 {
-                    return Ok(false);
-                }
-            }
-            (
-                Value::Quant {
-                    unit: u1,
-                    value: v1,
-                },
-                Value::Quant {
-                    unit: u2,
-                    value: v2,
-                },
-            ) => {
-                if u1 != u2 || !v1.data_equals(v2) {
-                    return Ok(false);
-                }
-            }
-            (Value::Array(x), Value::Array(y)) => {
-                let next = depth + 1;
-                check_compare_depth(next)?;
-                if x.len() != y.len() {
-                    return Ok(false);
-                }
-                for (s1, s2) in x.as_slots().iter().zip(y.as_slots().iter()).rev() {
-                    match (s1, s2) {
-                        (None, None) => {}
-                        (Some(v1), Some(v2)) => stack.push((v1, v2, next)),
-                        _ => return Ok(false),
-                    }
-                }
-            }
-            (Value::Record(x), Value::Record(y)) => {
-                let next = depth + 1;
-                check_compare_depth(next)?;
-                if x.len() != y.len() {
-                    return Ok(false);
-                }
-                for ((k1, v1), (k2, v2)) in x.iter().zip(y.iter()) {
-                    if k1 != k2 {
+    loop {
+        if !std::ptr::eq(a, b) {
+            match (a, b) {
+                (Value::Null, Value::Null) | (Value::Undefined, Value::Undefined) => {}
+                (Value::Boolean(x), Value::Boolean(y)) => {
+                    if x != y {
                         return Ok(false);
                     }
-                    stack.push((v1, v2, next));
                 }
-            }
-            (
-                Value::Pickle {
-                    tag: t1,
-                    payload: p1,
-                },
-                Value::Pickle {
-                    tag: t2,
-                    payload: p2,
-                },
-            ) => {
-                let next = depth + 1;
-                check_compare_depth(next)?;
-                if t1 != t2 {
-                    return Ok(false);
-                }
-                stack.push((p1, p2, next));
-            }
-            (Value::Message(x), Value::Message(y)) => {
-                // A message is one level, and its argument lists are another.
-                let msg_depth = depth + 1;
-                check_compare_depth(msg_depth)?;
-                if x.name() != y.name()
-                    || x.args().len() != y.args().len()
-                    || x.keywords().len() != y.keywords().len()
-                {
-                    return Ok(false);
-                }
-                let args_depth = msg_depth + 1;
-                if !x.args().is_empty() || !x.keywords().is_empty() {
-                    check_compare_depth(args_depth)?;
-                }
-                for ((k1, v1), (k2, v2)) in x.keywords().iter().zip(y.keywords().iter()) {
-                    if k1 != k2 {
+                (Value::Int(x), Value::Int(y)) => {
+                    if x != y {
                         return Ok(false);
                     }
-                    stack.push((v1, v2, args_depth));
                 }
-                for (v1, v2) in x.args().iter().zip(y.args().iter()).rev() {
-                    stack.push((v1, v2, args_depth));
+                (Value::Float(x), Value::Float(y)) => {
+                    if !float_data_equals(*x, *y) {
+                        return Ok(false);
+                    }
+                }
+                (Value::String(x), Value::String(y)) | (Value::Symbol(x), Value::Symbol(y)) => {
+                    if x != y {
+                        return Ok(false);
+                    }
+                }
+                (Value::Blob(x), Value::Blob(y)) => {
+                    if x != y {
+                        return Ok(false);
+                    }
+                }
+                (
+                    Value::Hash {
+                        tag: t1,
+                        payload: p1,
+                    },
+                    Value::Hash {
+                        tag: t2,
+                        payload: p2,
+                    },
+                ) => {
+                    if t1 != t2 || p1 != p2 {
+                        return Ok(false);
+                    }
+                }
+                (
+                    Value::Quant {
+                        unit: u1,
+                        value: v1,
+                    },
+                    Value::Quant {
+                        unit: u2,
+                        value: v2,
+                    },
+                ) => {
+                    if u1 != u2 || !v1.data_equals(v2) {
+                        return Ok(false);
+                    }
+                }
+                (Value::Array(x), Value::Array(y)) => {
+                    if !x.ptr_eq(y) {
+                        let next = depth + 1;
+                        check_compare_depth(next)?;
+                        if x.len() != y.len() {
+                            return Ok(false);
+                        }
+                        frames.push(EqFrame::Array {
+                            a: x.as_slots(),
+                            b: y.as_slots(),
+                            index: 0,
+                            depth: next,
+                        });
+                    }
+                }
+                (Value::Record(x), Value::Record(y)) => {
+                    if !x.ptr_eq(y) {
+                        let next = depth + 1;
+                        check_compare_depth(next)?;
+                        if x.len() != y.len() {
+                            return Ok(false);
+                        }
+                        frames.push(EqFrame::Record {
+                            a: x.iter(),
+                            b: y.iter(),
+                            depth: next,
+                        });
+                    }
+                }
+                (Value::Pickle(x), Value::Pickle(y)) => {
+                    if !x.ptr_eq(y) {
+                        let next = depth + 1;
+                        check_compare_depth(next)?;
+                        if x.tag() != y.tag() {
+                            return Ok(false);
+                        }
+                        a = x.payload();
+                        b = y.payload();
+                        depth = next;
+                        continue;
+                    }
+                }
+                (Value::Message(x), Value::Message(y)) => {
+                    if !x.ptr_eq(y) {
+                        let msg_depth = depth + 1;
+                        check_compare_depth(msg_depth)?;
+                        if x.name() != y.name() {
+                            return Ok(false);
+                        }
+                        frames.push(EqFrame::MessageKeywords {
+                            a_kw: x.keywords(),
+                            b_kw: y.keywords(),
+                            msg_depth,
+                        });
+                        if !x.args_ptr_eq(y) {
+                            let args_depth = msg_depth + 1;
+                            check_compare_depth(args_depth)?;
+                            if x.args().len() != y.args().len() {
+                                return Ok(false);
+                            }
+                            frames.push(EqFrame::Slice {
+                                a: x.args(),
+                                b: y.args(),
+                                index: 0,
+                                depth: args_depth,
+                            });
+                        }
+                    }
+                }
+                _ => return Ok(false),
+            }
+        }
+
+        // Advance to the next pending pair in the active container frame.
+        let mut next_pair = None;
+        while let Some(frame) = frames.last_mut() {
+            match frame {
+                EqFrame::Array {
+                    a: sa,
+                    b: sb,
+                    index,
+                    depth: d,
+                } => {
+                    while *index < sa.len() {
+                        let i = *index;
+                        *index += 1;
+                        match (&sa[i], &sb[i]) {
+                            (None, None) => {}
+                            (Some(v1), Some(v2)) => {
+                                next_pair = Some((v1, v2, *d));
+                                break;
+                            }
+                            _ => return Ok(false),
+                        }
+                    }
+                    if next_pair.is_some() {
+                        break;
+                    }
+                    frames.pop();
+                }
+                EqFrame::Slice {
+                    a: sa,
+                    b: sb,
+                    index,
+                    depth: d,
+                } => {
+                    if *index < sa.len() {
+                        let i = *index;
+                        *index += 1;
+                        next_pair = Some((&sa[i], &sb[i], *d));
+                        break;
+                    }
+                    frames.pop();
+                }
+                EqFrame::Record {
+                    a: ia,
+                    b: ib,
+                    depth: d,
+                } => {
+                    if let (Some((k1, v1)), Some((k2, v2))) = (ia.next(), ib.next()) {
+                        if k1 != k2 {
+                            return Ok(false);
+                        }
+                        next_pair = Some((v1, v2, *d));
+                        break;
+                    }
+                    frames.pop();
+                }
+                EqFrame::MessageKeywords {
+                    a_kw,
+                    b_kw,
+                    msg_depth,
+                } => {
+                    let (ak, bk, md) = (*a_kw, *b_kw, *msg_depth);
+                    frames.pop();
+                    if ak.ptr_eq(bk) {
+                        continue;
+                    }
+                    let kw_depth = md + 1;
+                    check_compare_depth(kw_depth)?;
+                    if ak.len() != bk.len() {
+                        return Ok(false);
+                    }
+                    frames.push(EqFrame::Record {
+                        a: ak.iter(),
+                        b: bk.iter(),
+                        depth: kw_depth,
+                    });
                 }
             }
-            _ => return Ok(false),
+        }
+
+        match next_pair {
+            Some((na, nb, nd)) => {
+                a = na;
+                b = nb;
+                depth = nd;
+            }
+            None => return Ok(true),
         }
     }
-
-    Ok(true)
 }
 
-enum CompareTask<'a> {
-    Values(&'a Value, &'a Value, usize),
-    Order(Ordering),
+enum CmpFrame<'a> {
+    Array {
+        a: &'a [Option<Value>],
+        b: &'a [Option<Value>],
+        index: usize,
+        depth: usize,
+    },
+    Slice {
+        a: &'a [Value],
+        b: &'a [Value],
+        index: usize,
+        depth: usize,
+    },
+    Record {
+        a: btree_map::Iter<'a, Wtf8String, Value>,
+        b: btree_map::Iter<'a, Wtf8String, Value>,
+        depth: usize,
+    },
+    MessageKeywords {
+        a_kw: &'a FabricRecord,
+        b_kw: &'a FabricRecord,
+        msg_depth: usize,
+    },
 }
 
 fn data_compare_iter(root_a: &Value, root_b: &Value) -> Result<Ordering, RuntimeError> {
-    let mut stack = vec![CompareTask::Values(root_a, root_b, 0)];
+    let mut frames: Vec<CmpFrame<'_>> = Vec::new();
+    let mut a = root_a;
+    let mut b = root_b;
+    let mut depth = 0usize;
 
-    while let Some(task) = stack.pop() {
-        let (a, b, depth) = match task {
-            CompareTask::Order(Ordering::Equal) => continue,
-            CompareTask::Order(ord) => return Ok(ord),
-            CompareTask::Values(a, b, depth) => (a, b, depth),
-        };
+    loop {
+        if !std::ptr::eq(a, b) {
+            let type_ord = a.value_type().cmp(&b.value_type());
+            if type_ord != Ordering::Equal {
+                return Ok(type_ord);
+            }
 
-        let type_ord = a.value_type().cmp(&b.value_type());
-        if type_ord != Ordering::Equal {
-            return Ok(type_ord);
-        }
-
-        match (a, b) {
-            (Value::Null, Value::Null) | (Value::Undefined, Value::Undefined) => {}
-            (Value::Boolean(x), Value::Boolean(y)) => {
-                let ord = x.cmp(y);
-                if ord != Ordering::Equal {
-                    return Ok(ord);
-                }
-            }
-            (Value::Int(x), Value::Int(y)) => {
-                let ord = x.cmp(y);
-                if ord != Ordering::Equal {
-                    return Ok(ord);
-                }
-            }
-            (Value::Float(x), Value::Float(y)) => {
-                let ord = float_data_compare(*x, *y);
-                if ord != Ordering::Equal {
-                    return Ok(ord);
-                }
-            }
-            (Value::String(x), Value::String(y)) | (Value::Symbol(x), Value::Symbol(y)) => {
-                let ord = x.cmp(y);
-                if ord != Ordering::Equal {
-                    return Ok(ord);
-                }
-            }
-            (Value::Blob(x), Value::Blob(y)) => {
-                let ord = x.as_ref().cmp(y.as_ref());
-                if ord != Ordering::Equal {
-                    return Ok(ord);
-                }
-            }
-            (
-                Value::Hash {
-                    tag: t1,
-                    payload: p1,
-                },
-                Value::Hash {
-                    tag: t2,
-                    payload: p2,
-                },
-            ) => {
-                let ord = t1.cmp(t2).then_with(|| p1.as_ref().cmp(p2.as_ref()));
-                if ord != Ordering::Equal {
-                    return Ok(ord);
-                }
-            }
-            (
-                Value::Quant {
-                    unit: u1,
-                    value: v1,
-                },
-                Value::Quant {
-                    unit: u2,
-                    value: v2,
-                },
-            ) => {
-                let ord = u1.cmp(u2).then_with(|| v1.data_compare(v2));
-                if ord != Ordering::Equal {
-                    return Ok(ord);
-                }
-            }
-            (Value::Array(x), Value::Array(y)) => {
-                let next = depth + 1;
-                check_compare_depth(next)?;
-                stack.push(CompareTask::Order(x.len().cmp(&y.len())));
-                for (s1, s2) in x.as_slots().iter().zip(y.as_slots().iter()).rev() {
-                    match (s1, s2) {
-                        (None, None) => {}
-                        (None, Some(_)) => stack.push(CompareTask::Order(Ordering::Less)),
-                        (Some(_), None) => stack.push(CompareTask::Order(Ordering::Greater)),
-                        (Some(v1), Some(v2)) => stack.push(CompareTask::Values(v1, v2, next)),
+            match (a, b) {
+                (Value::Null, Value::Null) | (Value::Undefined, Value::Undefined) => {}
+                (Value::Boolean(x), Value::Boolean(y)) => {
+                    let ord = x.cmp(y);
+                    if ord != Ordering::Equal {
+                        return Ok(ord);
                     }
                 }
-            }
-            (Value::Record(x), Value::Record(y)) => {
-                let next = depth + 1;
-                check_compare_depth(next)?;
-                stack.push(CompareTask::Order(x.len().cmp(&y.len())));
-                let pairs: Vec<_> = x.iter().zip(y.iter()).collect();
-                for ((k1, v1), (k2, v2)) in pairs.into_iter().rev() {
-                    stack.push(CompareTask::Values(v1, v2, next));
-                    stack.push(CompareTask::Order(k1.cmp(k2)));
+                (Value::Int(x), Value::Int(y)) => {
+                    let ord = x.cmp(y);
+                    if ord != Ordering::Equal {
+                        return Ok(ord);
+                    }
                 }
+                (Value::Float(x), Value::Float(y)) => {
+                    let ord = float_data_compare(*x, *y);
+                    if ord != Ordering::Equal {
+                        return Ok(ord);
+                    }
+                }
+                (Value::String(x), Value::String(y)) | (Value::Symbol(x), Value::Symbol(y)) => {
+                    let ord = x.cmp(y);
+                    if ord != Ordering::Equal {
+                        return Ok(ord);
+                    }
+                }
+                (Value::Blob(x), Value::Blob(y)) => {
+                    let ord = x.as_ref().cmp(y.as_ref());
+                    if ord != Ordering::Equal {
+                        return Ok(ord);
+                    }
+                }
+                (
+                    Value::Hash {
+                        tag: t1,
+                        payload: p1,
+                    },
+                    Value::Hash {
+                        tag: t2,
+                        payload: p2,
+                    },
+                ) => {
+                    let ord = t1.cmp(t2).then_with(|| p1.as_ref().cmp(p2.as_ref()));
+                    if ord != Ordering::Equal {
+                        return Ok(ord);
+                    }
+                }
+                (
+                    Value::Quant {
+                        unit: u1,
+                        value: v1,
+                    },
+                    Value::Quant {
+                        unit: u2,
+                        value: v2,
+                    },
+                ) => {
+                    let ord = u1.cmp(u2).then_with(|| v1.data_compare(v2));
+                    if ord != Ordering::Equal {
+                        return Ok(ord);
+                    }
+                }
+                (Value::Array(x), Value::Array(y)) => {
+                    if !x.ptr_eq(y) {
+                        let next = depth + 1;
+                        check_compare_depth(next)?;
+                        frames.push(CmpFrame::Array {
+                            a: x.as_slots(),
+                            b: y.as_slots(),
+                            index: 0,
+                            depth: next,
+                        });
+                    }
+                }
+                (Value::Record(x), Value::Record(y)) => {
+                    if !x.ptr_eq(y) {
+                        let next = depth + 1;
+                        check_compare_depth(next)?;
+                        frames.push(CmpFrame::Record {
+                            a: x.iter(),
+                            b: y.iter(),
+                            depth: next,
+                        });
+                    }
+                }
+                (Value::Pickle(x), Value::Pickle(y)) => {
+                    if !x.ptr_eq(y) {
+                        let next = depth + 1;
+                        check_compare_depth(next)?;
+                        let tag_ord = x.tag().cmp(y.tag());
+                        if tag_ord != Ordering::Equal {
+                            return Ok(tag_ord);
+                        }
+                        a = x.payload();
+                        b = y.payload();
+                        depth = next;
+                        continue;
+                    }
+                }
+                (Value::Message(x), Value::Message(y)) => {
+                    if !x.ptr_eq(y) {
+                        let msg_depth = depth + 1;
+                        check_compare_depth(msg_depth)?;
+                        let name_ord = x.name().cmp(y.name());
+                        if name_ord != Ordering::Equal {
+                            return Ok(name_ord);
+                        }
+                        frames.push(CmpFrame::MessageKeywords {
+                            a_kw: x.keywords(),
+                            b_kw: y.keywords(),
+                            msg_depth,
+                        });
+                        if !x.args_ptr_eq(y) {
+                            let args_depth = msg_depth + 1;
+                            check_compare_depth(args_depth)?;
+                            frames.push(CmpFrame::Slice {
+                                a: x.args(),
+                                b: y.args(),
+                                index: 0,
+                                depth: args_depth,
+                            });
+                        }
+                    }
+                }
+                _ => unreachable!("same ValueType already checked"),
             }
-            (
-                Value::Pickle {
-                    tag: t1,
-                    payload: p1,
+        }
+
+        // Advance to the next pending pair in the active container frame.
+        let mut next_pair = None;
+        while let Some(frame) = frames.last_mut() {
+            match frame {
+                CmpFrame::Array {
+                    a: sa,
+                    b: sb,
+                    index,
+                    depth: d,
+                } => {
+                    let min_len = sa.len().min(sb.len());
+                    while *index < min_len {
+                        let i = *index;
+                        *index += 1;
+                        match (&sa[i], &sb[i]) {
+                            (None, None) => {}
+                            (None, Some(_)) => return Ok(Ordering::Less),
+                            (Some(_), None) => return Ok(Ordering::Greater),
+                            (Some(v1), Some(v2)) => {
+                                next_pair = Some((v1, v2, *d));
+                                break;
+                            }
+                        }
+                    }
+                    if next_pair.is_some() {
+                        break;
+                    }
+                    let len_ord = sa.len().cmp(&sb.len());
+                    if len_ord != Ordering::Equal {
+                        return Ok(len_ord);
+                    }
+                    frames.pop();
+                }
+                CmpFrame::Slice {
+                    a: sa,
+                    b: sb,
+                    index,
+                    depth: d,
+                } => {
+                    let min_len = sa.len().min(sb.len());
+                    if *index < min_len {
+                        let i = *index;
+                        *index += 1;
+                        next_pair = Some((&sa[i], &sb[i], *d));
+                        break;
+                    }
+                    let len_ord = sa.len().cmp(&sb.len());
+                    if len_ord != Ordering::Equal {
+                        return Ok(len_ord);
+                    }
+                    frames.pop();
+                }
+                CmpFrame::Record {
+                    a: ia,
+                    b: ib,
+                    depth: d,
+                } => match (ia.next(), ib.next()) {
+                    (Some((k1, v1)), Some((k2, v2))) => {
+                        let key_ord = k1.cmp(k2);
+                        if key_ord != Ordering::Equal {
+                            return Ok(key_ord);
+                        }
+                        next_pair = Some((v1, v2, *d));
+                        break;
+                    }
+                    (None, Some(_)) => return Ok(Ordering::Less),
+                    (Some(_), None) => return Ok(Ordering::Greater),
+                    (None, None) => {
+                        frames.pop();
+                    }
                 },
-                Value::Pickle {
-                    tag: t2,
-                    payload: p2,
-                },
-            ) => {
-                let next = depth + 1;
-                check_compare_depth(next)?;
-                let tag_ord = t1.cmp(t2);
-                if tag_ord != Ordering::Equal {
-                    return Ok(tag_ord);
-                }
-                stack.push(CompareTask::Values(p1, p2, next));
-            }
-            (Value::Message(x), Value::Message(y)) => {
-                let msg_depth = depth + 1;
-                check_compare_depth(msg_depth)?;
-                let name_ord = x.name().cmp(y.name());
-                if name_ord != Ordering::Equal {
-                    return Ok(name_ord);
-                }
-                let args_depth = msg_depth + 1;
-                if !x.args().is_empty()
-                    || !y.args().is_empty()
-                    || !x.keywords().is_empty()
-                    || !y.keywords().is_empty()
-                {
-                    check_compare_depth(args_depth)?;
-                }
-                stack.push(CompareTask::Order(
-                    x.keywords().len().cmp(&y.keywords().len()),
-                ));
-                let kw_pairs: Vec<_> = x.keywords().iter().zip(y.keywords().iter()).collect();
-                for ((k1, v1), (k2, v2)) in kw_pairs.into_iter().rev() {
-                    stack.push(CompareTask::Values(v1, v2, args_depth));
-                    stack.push(CompareTask::Order(k1.cmp(k2)));
-                }
-                stack.push(CompareTask::Order(x.args().len().cmp(&y.args().len())));
-                for (v1, v2) in x.args().iter().zip(y.args().iter()).rev() {
-                    stack.push(CompareTask::Values(v1, v2, args_depth));
+                CmpFrame::MessageKeywords {
+                    a_kw,
+                    b_kw,
+                    msg_depth,
+                } => {
+                    let (ak, bk, md) = (*a_kw, *b_kw, *msg_depth);
+                    frames.pop();
+                    if ak.ptr_eq(bk) {
+                        continue;
+                    }
+                    let kw_depth = md + 1;
+                    check_compare_depth(kw_depth)?;
+                    frames.push(CmpFrame::Record {
+                        a: ak.iter(),
+                        b: bk.iter(),
+                        depth: kw_depth,
+                    });
                 }
             }
-            _ => unreachable!("same ValueType already checked"),
+        }
+
+        match next_pair {
+            Some((na, nb, nd)) => {
+                a = na;
+                b = nb;
+                depth = nd;
+            }
+            None => return Ok(Ordering::Equal),
         }
     }
-
-    Ok(Ordering::Equal)
 }
 
 #[cfg(test)]
@@ -813,8 +1087,16 @@ mod tests {
     use super::{IntraCompare, QuantNumber, Value};
     use crate::array::FabricArray;
     use crate::message::FabricMessage;
-    use crate::problem::{MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH};
+    use crate::problem::{MAX_COMPARE_DEPTH, MAX_SYMBOL_LENGTH, Problem};
     use crate::record::FabricRecord;
+
+    fn nested_arrays(depth: usize, leaf: Value) -> Value {
+        let mut v = leaf;
+        for _ in 0..depth {
+            v = Value::Array(FabricArray::from_values(vec![v]));
+        }
+        v
+    }
 
     #[test]
     fn cross_type_order_matches_manual() {
@@ -877,7 +1159,7 @@ mod tests {
         assert_eq!(inf.data_compare(&nan).unwrap(), Ordering::Less);
         assert_eq!(neg_inf.data_compare(&neg_zero).unwrap(), Ordering::Less);
 
-        // Intra-type IEEE 754 comparisons.
+        // Intra-type IEEE 754 comparisons (even when compared with self).
         assert!(neg_zero.intra_equals(&pos_zero).unwrap());
         assert_eq!(
             neg_zero.intra_compare(&pos_zero).unwrap(),
@@ -937,29 +1219,103 @@ mod tests {
     }
 
     #[test]
-    fn enforces_symbol_limit_and_nesting_limit() {
+    fn enforces_symbol_limit_nesting_limit_and_self_comparison() {
         assert!(Value::symbol("a".repeat(MAX_SYMBOL_LENGTH)).is_ok());
         assert!(Value::symbol("a".repeat(MAX_SYMBOL_LENGTH + 1)).is_err());
 
-        let mut at_limit = Value::int(1);
-        for _ in 0..MAX_COMPARE_DEPTH {
-            at_limit = Value::Array(FabricArray::from_values(vec![at_limit]));
-        }
-        assert!(at_limit.data_equals(&at_limit).unwrap());
-        assert_eq!(at_limit.data_compare(&at_limit).unwrap(), Ordering::Equal);
+        // Depth 512 succeeds for distinct trees.
+        let at_limit_a = nested_arrays(MAX_COMPARE_DEPTH, Value::int(1));
+        let at_limit_b = nested_arrays(MAX_COMPARE_DEPTH, Value::int(1));
+        assert!(at_limit_a.data_equals(&at_limit_b).unwrap());
+        assert_eq!(
+            at_limit_a.data_compare(&at_limit_b).unwrap(),
+            Ordering::Equal
+        );
 
-        let past_limit = Value::Array(FabricArray::from_values(vec![at_limit]));
-        assert!(past_limit.data_equals(&past_limit).is_err());
-        assert!(past_limit.data_compare(&past_limit).is_err());
+        // Depth 513 compared with itself (or shared via Arc) must NOT error.
+        let deep = nested_arrays(MAX_COMPARE_DEPTH + 1, Value::int(1));
+        assert!(deep.data_equals(&deep).unwrap());
+        assert_eq!(deep.data_compare(&deep).unwrap(), Ordering::Equal);
+        assert!(deep.intra_equals(&deep).unwrap());
+        assert_eq!(deep.intra_compare(&deep).unwrap(), IntraCompare::Equal);
 
-        // Dropping a very deeply nested value also works iteratively.
-        let mut very_deep = Value::int(0);
+        let wrapped_a = Value::Array(FabricArray::from_values(vec![deep.clone()]));
+        let wrapped_b = Value::Array(FabricArray::from_values(vec![deep.clone()]));
+        assert!(wrapped_a.data_equals(&wrapped_b).unwrap());
+        assert_eq!(wrapped_a.data_compare(&wrapped_b).unwrap(), Ordering::Equal);
+
+        // Two distinct depth-513 trees must fail with `ComparedTooDeep` (ends_run).
+        let deep_other = nested_arrays(MAX_COMPARE_DEPTH + 1, Value::int(1));
+        let eq_err = deep.data_equals(&deep_other).unwrap_err();
+        assert_eq!(
+            eq_err.problem(),
+            &Problem::ComparedTooDeep {
+                max: MAX_COMPARE_DEPTH
+            }
+        );
+        assert!(eq_err.ends_run());
+        assert!(deep.data_compare(&deep_other).is_err());
+
+        // Records are compared in canonical key order: `{a: deep, b: 1}` vs
+        // `{a: deep_other, b: 2}` visits `a` before `b` and fails on depth.
+        let mut r1 = BTreeMap::new();
+        r1.insert(Wtf8String::from("a"), deep.clone());
+        r1.insert(Wtf8String::from("b"), Value::int(1));
+        let mut r2 = BTreeMap::new();
+        r2.insert(Wtf8String::from("a"), deep_other.clone());
+        r2.insert(Wtf8String::from("b"), Value::int(2));
+        let rec1 = Value::Record(FabricRecord::from_map(r1).unwrap());
+        let rec2 = Value::Record(FabricRecord::from_map(r2).unwrap());
+        assert!(rec1.data_equals(&rec2).is_err());
+        assert!(rec1.data_compare(&rec2).is_err());
+
+        // A 0-arg message still counts its argument list as a nesting level:
+        // 511 outer arrays + 1 message + 1 args list = 513 -> error.
+        let msg_a = Value::message(
+            FabricMessage::new(Wtf8String::from("m"), vec![], FabricRecord::empty()).unwrap(),
+        );
+        let msg_b = Value::message(
+            FabricMessage::new(Wtf8String::from("m"), vec![], FabricRecord::empty()).unwrap(),
+        );
+        let deep_msg_a = nested_arrays(MAX_COMPARE_DEPTH - 1, msg_a);
+        let deep_msg_b = nested_arrays(MAX_COMPARE_DEPTH - 1, msg_b);
+        assert!(deep_msg_a.data_equals(&deep_msg_b).is_err());
+        assert!(deep_msg_a.data_compare(&deep_msg_b).is_err());
+
+        // Moving fields out of `Value` in a match works (no `impl Drop for Value`).
+        let moved = match Value::string("ok") {
+            Value::String(s) => s,
+            _ => unreachable!(),
+        };
+        assert_eq!(moved.as_str(), Some("ok"));
+    }
+
+    #[test]
+    fn iterative_container_drop_handles_deep_structures() {
+        let deep_arr = nested_arrays(2000, Value::int(0));
+        drop(deep_arr);
+
+        let mut deep_pickle = Value::Null;
         for _ in 0..2000 {
-            very_deep = Value::Array(FabricArray::from_values(vec![very_deep]));
+            deep_pickle = Value::pickle("P@1", deep_pickle).unwrap();
         }
-        drop(very_deep);
+        drop(deep_pickle);
 
-        assert_eq!(Value::string("漢字").string_display_width(), Some(4));
-        assert_eq!(Value::int(1).string_display_width(), None);
+        let mut deep_rec = Value::Null;
+        for _ in 0..2000 {
+            let mut m = BTreeMap::new();
+            m.insert(Wtf8String::from("k"), deep_rec);
+            deep_rec = Value::Record(FabricRecord::from_map(m).unwrap());
+        }
+        drop(deep_rec);
+
+        let mut deep_msg = Value::Null;
+        for _ in 0..2000 {
+            deep_msg = Value::message(
+                FabricMessage::new(Wtf8String::from("m"), vec![deep_msg], FabricRecord::empty())
+                    .unwrap(),
+            );
+        }
+        drop(deep_msg);
     }
 }
