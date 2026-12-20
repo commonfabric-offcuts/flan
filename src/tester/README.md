@@ -207,12 +207,11 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
   for `scripts/dev-typecheck`, suppressing (and ratcheting the count of) the
   diagnostic categories whose only fix would be an inline annotation; its
   header states the policy.
-* `docs/`: `render-ansi-png.js`, which renders ANSI-colored text as a PNG;
-  `scripts/dev-render-png` wraps it for hand use, and `scripts/dev-render-docs`
-  uses it to make the manual's images of the style demo. And
-  `render-dot-svg.js`, which renders a DOT file as SVG with Graphviz compiled
-  to WASM (`@viz-js/viz`); `scripts/dev-render-graph` uses it for the package
-  dependency diagram.
+* `docs/`: `render-ansi-png.js`, which renders ANSI-colored text as a PNG, by
+  the HTML which `site/AnsiText.js` makes of it; `scripts/dev-render-png` wraps
+  it for hand use. And `render-dot-svg.js`, which renders a DOT file as SVG with
+  Graphviz compiled to WASM (`@viz-js/viz`); `scripts/dev-render-graph` uses it
+  for the package dependency diagram.
 * `site/`: builds the manual and the reference as a static HTML site, which
   `scripts/dev-build-site` runs (see "Building the manual as a site" in
   `docs/development/building.md`). `build-site.js` (Node) is the command. It
@@ -239,6 +238,11 @@ Test tooling for the JavaScript trees. Nothing in here is part of the product;
       `docs/manual/flan/errors.md`, in place of the paragraph which links to
       them on the site. `ErrorCatalogReader.js` (Node) loads the two from the
       built JS tree. The docs lint checks the entries' links and examples by it.
+  * The style demos: `StyleDemo.js` (Node) runs the built `fvi` on each demo
+    which a page links to as nothing but a link, in each default palette, and
+    `AnsiText.js` makes HTML of the colored text it writes, by `SgrState.js`
+    (the style which SGR sequences set) and `XtermColors.js` (the xterm color
+    table). `docs/render-ansi-png.js` uses `AnsiText.js` too.
   * Rendering: `HtmlRenderer.js` renders nodes, and `PageLayout.js` a whole page.
     `SitePaths.js` finds where a link leads, on the site or on GitHub, over
     `RelativeLink.js`, and `SiteNav.js` makes the navigation, of `NavNode.js`s,
@@ -416,20 +420,18 @@ directory.
   `script/generate-regex.js` removes, which is drawn from its Unicode 13
   tables where `slugOf()` uses the JS engine's.
 * [ECMA-48](https://ecma-international.org/publications-and-standards/standards/ecma-48/)
-  (5th edition, 1991), the SGR control sequences that
-  `docs/render-ansi-png.js` interprets and `conformance/QuotedOutput.js`
-  splits text at; and xterm's
-  [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html), for
-  the `38;5`/`48;5` indexed and `38;2`/`48;2` direct colors (after
-  ISO/IEC 8613-6).
+  (5th edition, 1991), the SGR control sequences that `site/SgrState.js`
+  interprets and `conformance/QuotedOutput.js` splits text at; and xterm's
+  [`ctlseqs`](https://invisible-island.net/xterm/ctlseqs/ctlseqs.html), for the
+  `38;5`/`48;5` indexed and `38;2`/`48;2` direct colors (after ISO/IEC 8613-6).
 * xterm's 256-color extension (`256colres.pl` in the xterm distribution), for
-  the color table in `render-ansi-png.js`, whose sixteen standard colors are
-  xterm's default `color0` through `color15` (`XTerm-col.ad`, at the values
-  of X11's `rgb.txt`).
+  the color table in `site/XtermColors.js`, whose sixteen standard colors are
+  xterm's default `color0` through `color15` (`XTerm-col.ad`, at the values of
+  X11's `rgb.txt`).
 * [`ansi_up`](https://github.com/drudru/ansi_up) (Dru Nelson, MIT) and
   [`ansi-to-html`](https://github.com/rburns/ansi-to-html) (Rob Burns, MIT):
-  representative ANSI-to-HTML converters, which like `render-ansi-png.js`
-  turn SGR sequences into *span*s with inline styles; they are stateful
-  streaming parsers, where this project's is a one-pass regex scan.
+  representative ANSI-to-HTML converters, which like `site/AnsiText.js` turn SGR
+  sequences into *span*s with inline styles; they are stateful streaming
+  parsers, where this project's is a one-pass regex scan.
 * [`lactoserv`](https://github.com/danfuzz/lactoserv): the lint configuration
   this project's is adapted from.
