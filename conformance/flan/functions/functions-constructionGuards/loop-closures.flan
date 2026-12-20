@@ -3,7 +3,7 @@ let i = 0
 while (i < 2) {
   const T = (i == 0) ? Int : String
   const f = fn (x :: T) :: T => x
-  fns = fns.append(f)
+  fns = [...fns, f]
   i += 1
 }
 [

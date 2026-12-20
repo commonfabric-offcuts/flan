@@ -1,5 +1,5 @@
 let log = []
-fn note(v) { log = log.append(v); return v }
+fn note(v) { log = [...log, v]; return v }
 const ?VoidT = void
 class C {
   const a = note(1)

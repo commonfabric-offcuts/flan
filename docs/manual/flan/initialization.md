@@ -43,7 +43,7 @@ When `C`'s construction returns, the object is [ready](#readiness), and
 ```console
 $ flan
 > let log = []
-> fn note(x :: Symbol) :: Symbol { log = log.append(x); return x }
+> fn note(x :: Symbol) :: Symbol { log = [...log, x]; return x }
 > class A {
 |   unused const a = note(@a)
 |   constructor() { note(@aBody) }
@@ -223,10 +223,10 @@ $ flan
 > let log = []
 > class A {
 |   static const TAG = this.name
-|   static { log = log.append(`A for ${TAG}`) }
+|   static { log = [...log, `A for ${TAG}`] }
 | }
 > class B extends A {
-|   static { log = log.append(`B for ${this.name}`) }
+|   static { log = [...log, `B for ${this.name}`] }
 | }
 > log
 [

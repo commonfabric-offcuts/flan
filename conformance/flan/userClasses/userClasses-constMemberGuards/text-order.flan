@@ -1,5 +1,5 @@
 let log = []
-fn note(x) { log = log.append(x); return x }
+fn note(x) { log = [...log, x]; return x }
 const ?NoGuard = void
 
 class InstBody {

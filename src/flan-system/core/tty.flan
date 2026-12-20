@@ -280,19 +280,19 @@ fn partsOf(value, fail :: Function) :: Record {
         fail("`ansi16` must be a standard color name")
       }
 
-      parts = parts.with(@name, color[@name])
+      parts = { ...parts, name: color[@name] }
     } else if (key == @xterm256) {
       if (!color[@index]?) {
         fail(`$`xterm256$` must be ${AN_XTERM_INDEX}`)
       }
 
-      parts = parts.with(@index, color[@index])
+      parts = { ...parts, index: color[@index] }
     } else if (key == @rgb) {
       if (!color[@rgb]?) {
         fail(`$`rgb$` must be ${AN_RGB_VALUE}`)
       }
 
-      parts = parts.with(@rgb, color[@rgb])
+      parts = { ...parts, rgb: color[@rgb] }
     } else {
       fail(`unknown depth $`${key.string}$``)
     }
@@ -594,10 +594,10 @@ export fn overlayPalette(palette, overrides) :: Record {
     style.forEach(fn (key, value) {
       props = ((value instanceof Null)
         ? props.without(key)
-        : props.with(key, value))
+        : { ...props, (key): value })
     })
 
-    result = result.with(name, props)
+    result = { ...result, (name): props }
   })
 
   return result
