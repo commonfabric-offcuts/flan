@@ -1,29 +1,33 @@
 ---
-The tty policy: what `fvi` and `flan` decide about an output from the tty
-options and the facts about the output. A system Flan module (see this
-directory's `README.md`), which exports its functions.
+The decisions `fvi` and `flan` make about an output, from the tty options and
+the facts about the output.
 
-Each function takes the same two records:
+Each function takes the same two records. The options are `tty`, whose members
+may each be absent:
 
-* `tty`, the options: `notTerminal`, a `boolean` (`false` when absent),
-  whether the output is treated as not a terminal whatever it is (as
-  `--tty=none` says); `width`, `@auto` (the default), `@none`, or an `int`
-  from 50 through 10000, the number of columns; `incrementalWrites`,
-  `@auto` (the default), `@on`, or `@off` (as `fvi --incremental-writes`
-  says); `color`, `@auto` (the default), `@none`, or a depth, `@ansi16`,
-  `@xterm256`, or `@rgb`; and `colorMode`, `@auto` (the default),
-  `@light`, or `@dark`.
-* `facts`, the facts about the output: `isTerminal`, a `boolean`, whether
-  it is a terminal; `columns`, an `int`, the terminal's column count,
-  absent when it reports none; `env`, a record of the environment
-  variables, of which only `TERM`, `COLORTERM`, and `NO_COLOR` are read
-  (absent is no variables); and `background`, the terminal's background
-  color as a string `"#rrggbb"`, absent when it is not known. The
-  background is asked of the terminal only when `needsBackground()` says
-  so, since asking takes the user's typing for a moment.
+* `notTerminal`: a `boolean`, whether the output is treated as not a terminal
+  whatever it is, as `--tty=none` says; `false` by default.
+* `width`: the number of columns, an `int` from 50 through 10000; `@none`, for
+  no limit; or `@auto`, the default.
+* `incrementalWrites`: `@on`, `@off`, or `@auto`, the default, as `fvi
+  --incremental-writes` says.
+* `color`: a depth, `@ansi16`, `@xterm256`, or `@rgb`; `@none`, for no color;
+  or `@auto`, the default.
+* `colorMode`: `@light`, `@dark`, or `@auto`, the default.
 
-The caller checks the options; a value other than those listed is not
-one these functions were written for.
+The caller checks the options: a value other than those listed is not one
+these functions were written for.
+
+The facts about the output are `facts`:
+
+* `isTerminal`: a `boolean`, whether it is a terminal.
+* `columns`: an `int`, the terminal's column count, absent when it reports none.
+* `env`: a record of the environment variables, of which only `TERM`,
+  `COLORTERM`, and `NO_COLOR` are read; absent for no variables.
+* `background`: the terminal's background color, as a string `"#rrggbb"`,
+  absent when it is not known. The caller asks the terminal for it only when
+  [`needsBackground()`](#needsbackground) says so, since asking takes the user's
+  typing for a moment.
 ---
 
 import { exact, oneOf, union } from core:guards
@@ -61,14 +65,13 @@ A color mode, which of the default palettes the output is colored by, or
 const ColorModeOrNone = oneOf(@light, @dark, @none, name: @ColorModeOrNone)
 
 ---
-Whether the output is treated as a terminal: it is one, unless the options
+Whether the output is treated as a terminal. It is one, unless the options
 say to treat it as not one. Everything here which depends on the output
 being a terminal goes by this.
 
 * args:
-  * tty: The tty options, as the module's doc comment describes them.
-  * facts: The facts about the output, as the module's doc comment describes
-    them.
+  * tty: The tty options, as described at the top.
+  * facts: The facts about the output, as described at the top.
 * returns: Whether it is treated as one.
 ---
 export fn isTerminal(tty :: Record, facts :: Record) :: Boolean => (
@@ -92,15 +95,15 @@ fn clampWidth(columns :: Int) :: Int {
 }
 
 ---
-The output width: the `width` option when it gives one (an `int`, or
-`@none` for no limit). Otherwise, for a terminal, its column count when it
-reports a positive one, clamped, else `DEFAULT_WIDTH`. Otherwise, `@none`.
+The output's width. It is the `width` option when that gives one (an `int`, or
+`@none` for no limit). Otherwise, for a terminal, it is the column count when
+the terminal reports a positive one, clamped to 50 through 10000, else 80.
+Otherwise, it is `@none`.
 
 * args:
-  * tty: The tty options, as the module's doc comment describes them.
-  * facts: The facts about the output, as the module's doc comment describes
-    them.
-* returns: The width, an `int` or `@none`.
+  * tty: The tty options, as described at the top.
+  * facts: The facts about the output, as described at the top.
+* returns: The width, or `@none` for no limit.
 ---
 export fn widthOf(tty :: Record, facts :: Record) :: WidthOrNone {
   const width = tty[@width] ?? @auto
@@ -118,14 +121,14 @@ export fn widthOf(tty :: Record, facts :: Record) :: WidthOrNone {
 }
 
 ---
-Whether each result's text is written as it is made (else it is made
-whole, and then written): `@on` always, `@off` never, and `@auto` exactly
-when the output is treated as a terminal.
+Whether each result's text is written as it is made. If not, it is made whole,
+and then written. The `incrementalWrites` option decides: `@on` is always,
+`@off` is never, and `@auto` is exactly when the output is treated as a
+terminal.
 
 * args:
-  * tty: The tty options, as the module's doc comment describes them.
-  * facts: The facts about the output, as the module's doc comment describes
-    them.
+  * tty: The tty options, as described at the top.
+  * facts: The facts about the output, as described at the top.
 * returns: Whether it is.
 ---
 export fn incrementalWritesOf(tty :: Record, facts :: Record) :: Boolean {
@@ -160,17 +163,18 @@ fn envVar(facts :: Record, name :: Symbol) :: String {
 }
 
 ---
-The depth to color at, or `@none` for no color. The `color` option when
-it is `@none` or a depth. For `@auto`: no color unless the output is
-treated as a terminal, `TERM` is not exactly `dumb`, and `NO_COLOR` is
-unset or empty; then `@rgb` if `COLORTERM` is exactly `truecolor` or
-`24bit`, else `@xterm256` if `TERM` contains `256color`, else `@ansi16`.
+The depth to color at, or `@none` for no color. It is the `color` option when
+that is `@none` or a depth. For `@auto`:
+
+* It is `@none` unless the output is treated as a terminal, `TERM` is not
+  exactly `dumb`, and `NO_COLOR` is unset or empty.
+* Otherwise, it is `@rgb` if `COLORTERM` is exactly `truecolor` or `24bit`, else
+  `@xterm256` if `TERM` contains `256color`, else `@ansi16`.
 
 * args:
-  * tty: The tty options, as the module's doc comment describes them.
-  * facts: The facts about the output, as the module's doc comment describes
-    them.
-* returns: The depth (`@ansi16`, `@xterm256`, or `@rgb`), or `@none`.
+  * tty: The tty options, as described at the top.
+  * facts: The facts about the output, as described at the top.
+* returns: The depth, or `@none`.
 ---
 export fn depthOf(tty :: Record, facts :: Record) :: DepthOrNone {
   const color = tty[@color] ?? @auto
@@ -199,15 +203,14 @@ export fn depthOf(tty :: Record, facts :: Record) :: DepthOrNone {
 }
 
 ---
-Whether deciding the color mode needs the terminal's background color:
+Whether deciding the color mode needs the terminal's background color. It does
 exactly when the output is colored, the `colorMode` option is `@auto`, and
 the output is treated as a terminal. The caller asks the terminal only
 then, and passes the answer, if any, as the fact `background`.
 
 * args:
-  * tty: The tty options, as the module's doc comment describes them.
-  * facts: The facts about the output, as the module's doc comment describes
-    them.
+  * tty: The tty options, as described at the top.
+  * facts: The facts about the output, as described at the top.
 * returns: Whether it does.
 ---
 export fn needsBackground(tty :: Record, facts :: Record) :: Boolean => (
@@ -216,17 +219,17 @@ export fn needsBackground(tty :: Record, facts :: Record) :: Boolean => (
     && isTerminal(tty, facts))
 
 ---
-The color mode, which of the default palettes the output is colored by:
-`@none` when the output is not colored. Otherwise the `colorMode` option
-when it is `@light` or `@dark`. For `@auto`: the judgment of the
-terminal's background color by its luma (`core:tty`'s `modeOf()`) when
-the background is needed and known, else `@light`.
+The color mode, which of the default palettes the output is colored by. It is
+`@none` when the output is not colored. Otherwise, it is the `colorMode` option
+when that is `@light` or `@dark`. For `@auto`, it is the judgment of the
+terminal's background color by its luma, as `core:tty`'s
+[`modeOf()`](../../docs/manual/runtime/tty.md#what-it-holds) makes it, when the
+background is needed and known, else `@light`.
 
 * args:
-  * tty: The tty options, as the module's doc comment describes them.
-  * facts: The facts about the output, as the module's doc comment describes
-    them.
-* returns: The color mode, `@light` or `@dark`, or `@none`.
+  * tty: The tty options, as described at the top.
+  * facts: The facts about the output, as described at the top.
+* returns: The color mode, or `@none`.
 ---
 export fn colorModeOf(tty :: Record, facts :: Record) :: ColorModeOrNone {
   const mode = tty[@colorMode] ?? @auto
@@ -249,14 +252,13 @@ export fn colorModeOf(tty :: Record, facts :: Record) :: ColorModeOrNone {
 }
 
 ---
-All the decisions, as a record of `colorMode`, `depth`,
-`incrementalWrites`, `isTerminal`, and `width`.
+All of the decisions about an output, in one record.
 
 * args:
-  * tty: The tty options, as the module's doc comment describes them.
-  * facts: The facts about the output, as the module's doc comment describes
-    them.
-* returns: The record of the decisions.
+  * tty: The tty options, as described at the top.
+  * facts: The facts about the output, as described at the top.
+* returns: A record of `colorMode`, `depth`, `incrementalWrites`,
+  `isTerminal`, and `width`, each as its own function here gives it.
 ---
 export fn decide(tty :: Record, facts :: Record) :: Record => {
   colorMode:         colorModeOf(tty, facts),

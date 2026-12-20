@@ -1,13 +1,14 @@
 ---
-Command-line option parsing: `core:options`, a system Flan module which
-programs import (see `../README.md`; the manual's `runtime/options.md`
-specifies it). It exports `parse`.
+Parsing of a command's arguments against a description of its options. The
+manual's page on [command-line
+options](../../../docs/manual/runtime/options.md) specifies it, with more
+examples.
 
-An argument list is parsed against a description of a command's options,
-in the POSIX utility syntax with GNU long options, values attached only:
-`--name`, `--name=value`, `-x`, a cluster `-xyz`, and `-xvalue`. The
-options end at `--` (which is dropped) or at the first word which is not
-an option word (`-` included), which begins the positional arguments.
+The arguments are in the POSIX utility syntax with GNU long options, values
+attached only: `--name`, `--name=value`, `-x`, a cluster `-xyz`, and
+`-xvalue`. The positional arguments begin after `--`, at the first word which
+is not an option word (`-` is not one), or after an option whose description
+has `stops`.
 ---
 
 import { Class } from core:base
@@ -279,14 +280,37 @@ fn nameOf(option :: Record) :: String {
 }
 
 ---
-Parses an argument list against a description of a command's options. The
-manual's `core:options` page gives the description, the result, and the
-problems thrown.
+Parses a command's arguments against a description of its options. The
+manual gives the whole of [the
+description](../../../docs/manual/runtime/options.md#the-description), [the
+result](../../../docs/manual/runtime/options.md#the-result), and [the problems
+thrown](../../../docs/manual/runtime/options.md#problems).
+
+```console
+$ flan
+> import { parse } from core:options
+> const description = {
+|   options: {
+|     all: { long: "all", short: "a" },
+|     out: { long: "out", takes: "a path" }
+|   }
+| }
+> parse(description, ["-a", "--out=b.txt", "c.txt"])
+{
+  args: [
+    "c.txt"
+  ],
+  options: {
+    all: true,
+    out: "b.txt"
+  }
+}
+```
 
 * args:
   * description: The description: a record of `options`, each option's
     description by its key, and optionally `conflicts`, an array of pairs of
-    option keys.
+    the keys of options which may not both be given.
   * args: The arguments, an array of strings.
 * returns: A record of `options`, the options given, by key, and `args`, the
   positional arguments.

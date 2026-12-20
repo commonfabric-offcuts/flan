@@ -1,7 +1,6 @@
 ---
-`fvi`'s error messages: the one line it writes to stderr for each kind of
-thing which goes wrong in a run. A system Flan module (see this
-directory's `README.md`), which exports its functions.
+The messages `fvi` writes to stderr, one line for each kind of thing which goes
+wrong in a run.
 
 Several functions take `program`, a record of the user's program: `path`,
 the path its spans name (`program` for a program given on the command
@@ -33,15 +32,15 @@ read, with `--no-read`, where there is none.
 const NO_INPUT_HINT = " (there is no input with `--no-read`)"
 
 ---
-Where a span is in the program: by lines and columns of its text (see
-`core:errors`' `locationOf()`), a span with no path being the program's;
-or, for a span of another source than the program, where it is there, by
-code points.
+The location of a span, as a message writes it. A span of the program, as one
+with no path is, is located by the lines and columns of the program's text,
+and a span of another source by code points: the two forms which `core:errors`'
+[`locationOf()`](../../docs/manual/runtime/errors.md) has.
 
 * args:
   * span: The span: a record of a `string` `path` and `int`s `start` and
     `length`, any of which may be absent.
-  * program: The program, as the module's doc comment describes it.
+  * program: The program, as described at the top.
 * returns: The location, or `void` for a span with neither a path nor a
   start.
 ---
@@ -54,16 +53,17 @@ export fn programLocationOf(span :: Record, program :: Record) :: ?String {
 }
 
 ---
-The line for an error the program raised as it ran, which reaches `fvi`
-as an `Error`: its problem's message, located by its stack's first frame's
-span (see `spanWhere()`), but for a syntax error the
-program's call raised, whose message is located already; and, before
-that, the name of the source of the value it ran against, if there is
-one.
+The line for an error the program raised as it ran. It has, in order:
+
+* the name of the source of the value the program ran against, if there is one;
+* the location of the first frame of the error's stack, if it has one, but not
+  for a syntax error which a call of the program's raised, whose message is
+  located already;
+* the message of the error's problem.
 
 * args:
-  * error: The error, an `Error`.
-  * program: The program, as the module's doc comment describes it.
+  * error: The error, which reached `fvi` as an `Error`.
+  * program: The program, as described at the top.
   * sourceName: The name of the input source of the value the program ran
     against (`stdin`, a file's path, or `--read-value #<n>`), or nothing with
     `--no-read`.
@@ -106,12 +106,14 @@ fn spanWhere(span :: Record, program :: Record) :: String {
 }
 
 ---
-The line for an error in reading the input, by its problem: a syntax
-error's message, which is located in the input already; for a file which
-cannot be opened, the message after `fvi: ` and the file's path, as the
-error is no doing of the input's; for a stream which cannot be read, the
-message of reading which failed (`Cannot read: <why>.`), after the
-source's name; and any other's message after the source's name.
+The line for an error in reading the input. What it has depends on the problem:
+
+* For a syntax error, it is the message, which is located in the input already.
+* For a file which cannot be opened, it is `fvi`, the file's path, and the
+  message, since the error is no doing of the input's.
+* For a stream which cannot be read, it is the source's name, and the message
+  of a read which failed, `Cannot read: <why>.`
+* For any other problem, it is the source's name and the message.
 
 * args:
   * problem: The problem: a pickle, `core.problem.<name>@1`.
@@ -137,10 +139,9 @@ export fn inputErrorLine(problem :: Pickle, sourceName :: String) :: String {
 }
 
 ---
-The hint an unbound variable's message gives, just before its final
-period: with `--no-read`, for the name of the value read, that there is
-no input; else the hint the runtime gives for the name (how to import a
-name once bound in every program's global environment).
+The hint an unbound variable's message gives, just before its final period.
+With `--no-read`, for the name of the value read, it is that there is no input.
+Otherwise, it is the runtime's hint for the name, which tells how to import it.
 
 * args:
   * name: The variable's name.
