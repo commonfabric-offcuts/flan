@@ -1088,11 +1088,11 @@ around it.
   not yet replaced.
 * `...holes :: [...Record]`: The holes, each a record with just these keys, all
   optional. A hole which cannot be rendered is an error.
-* `value`: The hole's value, left out for a [`?`
-  hole](../../../manual/flan/templates.md#templates) whose expression produced
-  `void`.
-* `name`: The name of its directive, a symbol.
-* `keywords`: The directive's keyword arguments, a record.
+  * `value`: The hole's value, left out for a [`?`
+    hole](../../../manual/flan/templates.md#templates) whose expression produced
+    `void`.
+  * `name`: The name of its directive, a symbol.
+  * `keywords`: The directive's keyword arguments, a record.
 
 **Returns** `String`: The text.
 
