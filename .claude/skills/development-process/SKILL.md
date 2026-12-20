@@ -14,10 +14,10 @@ named for each step.
 * **Setup** ("First-time setup", "Prerequisites"): `scripts/dev-install-deps`
   installs what the other scripts need. They run with networking denied.
 * **Work in a worktree**, under `.worktrees/`, on a branch of its own.
-* **Check** ("Checking a change"): `scripts/dev-check` runs the everyday set
-  before a commit is merged; `scripts/dev-check --full` runs everything, for
-  releases. After a change to the CLIs' own code, also run
-  `scripts/dev-conformance --sea`, the whole suite through the binary.
+* **Check** ("Checking a change"): run the checks that bear on the change,
+  not a whole set, and leave the rest to the pull request's CI. That section
+  also lists the changes which call for a check that CI on a pull request does
+  not run.
 * **Conformance** ("Conformance", and `conformance/README.md`): a change in
   behavior comes with conformance cases; the manual's examples are run by
   `scripts/dev-lint --docs`.
@@ -27,12 +27,11 @@ named for each step.
 * **Benchmark** ("Benchmarking"): `scripts/dev-bench` for a change that could
   affect speed, measured at a calm load; a regression is explained, removed,
   or accepted explicitly.
-* **Land through a pull request**: with the branch's check passing, push
-  the branch and open a pull request into `main`. CI ("Continuous
-  integration") runs the everyday set on the pull request merged with
-  `main`, again on each push, and the full set but for the JS build's
-  conformance runs once it is merged. A person merges it; an agent does
-  not.
+* **Land through a pull request**: with those checks passing, push the branch
+  and open a pull request into `main`. CI ("Continuous integration") runs the
+  everyday set on the pull request merged with `main`, again on each push, and
+  the full set but for the JS build's conformance runs once it is merged. A
+  person merges it; an agent does not.
 
 ## For comparison
 
