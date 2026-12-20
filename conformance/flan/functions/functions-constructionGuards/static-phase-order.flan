@@ -1,5 +1,5 @@
 let log = []
-fn note(x) :: Int { log = log.append(x); return x }
+fn note(x) :: Int { log = [...log, x]; return x }
 const tag = try {
   unused const c = (class D {
     static const a = note(1)

@@ -238,8 +238,8 @@ fn indexOf(description) :: Record {
       badDescription(`Two options have the $`short$` ${code(short)}.`)
     }
 
-    longs  = long? ? longs.with(long, key) : longs
-    shorts = short? ? shorts.with(short, key) : shorts
+    longs  = long? ? { ...longs, (long): key } : longs
+    shorts = short? ? { ...shorts, (short): key } : shorts
   })
 
   const conflicts = description[@conflicts] ?? []
@@ -337,12 +337,14 @@ export fn parse(description, args) :: Record {
     stopped = option[@stops] ?? false
 
     if (repeat == @all) {
-      found = found.with(key,
-        isFlag ? ((prior ?? 0) + 1) : [...(prior ?? []), value])
+      found = {
+        ...found,
+        (key): isFlag ? ((prior ?? 0) + 1) : [...(prior ?? []), value]
+      }
     } else if (prior? && (repeat == @error)) {
       raise(#core.problem.CommandOptionRepeated@1 { option: written })
     } else {
-      found = found.with(key, value)
+      found = { ...found, (key): value }
     }
   }
 

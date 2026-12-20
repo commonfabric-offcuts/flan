@@ -488,7 +488,7 @@ object's instance variables and helper functions.
 ```console
 $ flan
 > let log = []
-> fn note(x :: Symbol) :: Symbol { log = log.append(x); return x }
+> fn note(x :: Symbol) :: Symbol { log = [...log, x]; return x }
 > class O {
 |   unused const a = note(@a)
 |   unused class I { static { note(@I) } }

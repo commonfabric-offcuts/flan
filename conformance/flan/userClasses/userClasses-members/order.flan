@@ -1,5 +1,5 @@
 let log = []
-fn note(x) :: Symbol { log = log.append(x); return x }
+fn note(x) :: Symbol { log = [...log, x]; return x }
 fn sup(tag) { note(tag); return Object }
 class O {
   unused const a = note(@a)

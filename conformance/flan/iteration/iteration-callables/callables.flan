@@ -16,7 +16,7 @@ let seen = []
 
 class Noter {
   public "op ()"(k, -) :: void {
-    seen = seen.append(k)
+    seen = [...seen, k]
   }
 }
 

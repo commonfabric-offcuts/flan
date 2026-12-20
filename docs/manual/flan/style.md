@@ -409,6 +409,11 @@ $ flan
 * **`x instanceof C` to ask whether a value is of a kind**, which a class
   under `C` satisfies too; `x.class == C` only when the exact class is the
   point.
+* **`x :==: null` to ask whether a value is `null`,** and `x :!=: null` for
+  the negation, rather than `x instanceof Null`; and the same for
+  `undefined`. Each is the only value of its class, so the comparison asks
+  the same thing more plainly, and it is `:==:` because the value's class
+  varies on purpose there.
 
 ## `void` and `?`
 
@@ -450,6 +455,15 @@ These rules are provisional, as errors as values are new.
 * **A literal which fits stays on one line,** with a space inside each
   brace of a record (`{ a: 1, b: 2 }`) and none inside an array's brackets
   (`[1, 2]`). One which does not has an entry per line.
+* **Build a changed record or array with a literal,** not a method:
+  `{ ...r, b: 2 }` rather than `r.with(@b, 2)`, and `[...xs, x]` rather than
+  `xs.append(x)`; likewise `{ ...a, ...b }`, `[...xs, ...ys]`, and
+  `{ ...r, a: delete }`. The spread comes first, since a later entry wins.
+  A method is for what a literal cannot say plainly, such as removing keys
+  which are computed (`r.without(...keys)`), and for the end of a chain of
+  calls (`xs.map(f).append(y)`). It is also for where a value of the wrong
+  class is to be an error, since a spread
+  [converts its operand](./operators.md#spreads-and-as).
 * **Entries are in key order** where order carries no meaning, as a record
   is written out; one entry per line may line up its values in a column.
 * **No trailing comma:** it is a syntax error, in every list (``Cannot end
@@ -464,6 +478,11 @@ $ flan
 {
   a: 1,
   b: 2
+}
+> { ...r, b: 3 }
+{
+  a: 1,
+  b: 3
 }
 ```
 

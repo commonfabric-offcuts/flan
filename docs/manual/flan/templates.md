@@ -243,8 +243,8 @@ $ flan
 "1.ann 2.bo 3.cy"
 > `${names, array: { sep: ", " }, maxWidth: 7}`
 "ann, bo"
-> `${[1].with(2, 3), array: { sep: "," }}`
-entry9:1:2-39: Template keyword `array` needs an `array` with no holes; index 1 is a hole.
+> `${[1, hole, 3], array: { sep: "," }}`
+entry9:1:2-37: Template keyword `array` needs an `array` with no holes; index 1 is a hole.
 > `${[1], array: { lastSep: "," }}`
 entry10:1:2-32: Keyword argument `array` must be a record of how to render an array: It has no `sep`.
 ```

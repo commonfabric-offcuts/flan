@@ -56,8 +56,9 @@ In JavaScript, an array or an object is a mutable thing with identity: two
 arrays with the same elements are different arrays, and either can be
 changed in place. In Flan, an `array`, a `record`, and every other value
 of the data model is data: it is its content, equal to every value with the
-same content, and never changed in place. A method such as
-[`.with()`](../data-model/README.md#with) makes a new value; there is no
+same content, and never changed in place. A literal such as
+`{ ...r, x: v }`, or a method such as
+[`.with()`](../data-model/README.md#with), makes a new value; there is no
 `a[i] = v` and no `r.x = v`. What has identity, and may have changing
 state, is an [`object`](../runtime/object.md) (a function, a stream, an
 object of a class a program defines), which is equal only to itself.

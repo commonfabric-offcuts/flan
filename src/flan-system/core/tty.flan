@@ -280,19 +280,19 @@ fn partsOf(value, fail :: Function) :: Record {
         fail("`ansi16` must be a standard color name")
       }
 
-      parts = parts.with(@name, color[@name])
+      parts = { ...parts, name: color[@name] }
     } else if (key == @xterm256) {
       if (!color[@index]?) {
         fail(`$`xterm256$` must be ${AN_XTERM_INDEX}`)
       }
 
-      parts = parts.with(@index, color[@index])
+      parts = { ...parts, index: color[@index] }
     } else if (key == @rgb) {
       if (!color[@rgb]?) {
         fail(`$`rgb$` must be ${AN_RGB_VALUE}`)
       }
 
-      parts = parts.with(@rgb, color[@rgb])
+      parts = { ...parts, rgb: color[@rgb] }
     } else {
       fail(`unknown depth $`${key.string}$``)
     }
@@ -490,7 +490,7 @@ fn checkPalette(facts :: Record, index :: Int, palette) :: void {
   palette.forEach(fn (-, style) {
     if (style instanceof Record) {
       style.forEach(fn (key, member) {
-        if (COLOR_KEYS.locate(key)? && !(member instanceof Null)) {
+        if (COLOR_KEYS.locate(key)? && (member :!=: null)) {
           partsOf(member, fail)
         }
       })
@@ -498,7 +498,7 @@ fn checkPalette(facts :: Record, index :: Int, palette) :: void {
   })
 
   palette.forEach(fn (-, style) {
-    if (style instanceof Null) {
+    if (style :==: null) {
       return
     } else if (!(style instanceof Record)) {
       badPalette(facts, index, "`style` must be a `Record` or a `Null`.")
@@ -506,7 +506,7 @@ fn checkPalette(facts :: Record, index :: Int, palette) :: void {
 
     style.forEach(fn (key, member) {
       if (FLAG_KEYS.locate(key)?) {
-        if (!(member instanceof Boolean) && !(member instanceof Null)) {
+        if (!(member instanceof Boolean) && (member :!=: null)) {
           badPalette(facts, index,
             `$`${key.string}$` must be a $`Boolean$` or a $`Null$`.`)
         }
@@ -558,7 +558,7 @@ export fn resolvePalette(palette, depth) :: Record {
   return palette.map(fn (-, style) => (!(style instanceof Record)
     ? style
     : style.map(fn (key, member) =>
-      ((COLOR_KEYS.locate(key)? && !(member instanceof Null))
+      ((COLOR_KEYS.locate(key)? && (member :!=: null))
         ? atDepth(partsOf(member, fail), depth)
         : member))))
 }
@@ -583,7 +583,7 @@ export fn overlayPalette(palette, overrides) :: Record {
   let result = palette
 
   overrides.forEach(fn (name, style) {
-    if (style instanceof Null) {
+    if (style :==: null) {
       result = result.without(name)
       return
     }
@@ -592,12 +592,12 @@ export fn overlayPalette(palette, overrides) :: Record {
     let   props = (under instanceof Record) ? under : {}
 
     style.forEach(fn (key, value) {
-      props = ((value instanceof Null)
+      props = ((value :==: null)
         ? props.without(key)
-        : props.with(key, value))
+        : { ...props, (key): value })
     })
 
-    result = result.with(name, props)
+    result = { ...result, (name): props }
   })
 
   return result
