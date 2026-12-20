@@ -346,10 +346,10 @@ $ flan
 
 The same visit over an array's elements (or a string's, a `blob`'s, or a
 record's properties) is the method
-[`forEach`](../data-model/array.md#methods), which calls a function with
-each index (or key) and value, skipping holes. A `break` or `continue` in
-that function is a syntax error, since its scope stops at the function (to
-stop early, name a `block` around the call and `break` it):
+[`forEach`](../data-model/README.md#the-visiting-methods), which calls a
+function with each index (or key) and value, skipping holes. A `break` or
+`continue` in that function is a syntax error, since its scope stops at the
+function (to stop early, name a `block` around the call and `break` it):
 
 ```console
 $ flan
@@ -359,10 +359,9 @@ $ flan
 31
 ```
 
-Its companion [`map`](../data-model/README.md#map) makes a value of the
-same type from the function's results, as in
-`[1, 2, 3].map(fn (-, v) => v * 2)`, and `filter` keeps the entries
-of a record or an array for which the function yields `true`, as in
+Its companion `map` makes a value of the same type from the function's results,
+as in `[1, 2, 3].map(fn (-, v) => v * 2)`, and `filter` keeps the entries of a
+record or an array for which the function yields `true`, as in
 `[1, 2, 3].filter(fn (-, v) => v != 2)`.
 
 ## Errors

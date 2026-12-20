@@ -1,0 +1,592 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import { Class } from core:base
+import { arrayOf, from, union } from core:guards
+
+const Anys      = arrayOf(Any)
+const Arrays    = arrayOf(Array)
+const Converted = union(String, Blob, Record)
+const Ints      = arrayOf(Int)
+
+---
+What can be called: a value with the method `op ()`. No class or union of them
+is that, so this is a type which is described.
+---
+const Callable = from(fn (-) { throw #core.DocSkeleton@1 {} })
+
+---
+An `array`, an ordered sequence of zero or more elements, each a value of any
+type. The manual's page on the type
+[`array`](../../../../../docs/manual/data-model/array.md) specifies it, with the
+forms a literal may have.
+
+A program writes one as a literal, `[1, "two", @three]`, or converts a `string`,
+a `blob`, or a `record` to one with `as Array`. An array never changes: a method
+which makes a different one, such as `.append()`, leaves this one as it is.
+
+An array's elements are indexed from zero. It may also have holes, written
+`hole`: a hole is an index with no value. Holes count toward the `.length`, but
+not toward the `.size`. The methods which visit the elements skip them, and a
+search never finds one.
+
+Two arrays are equal when they have the same length, with holes at the same
+indices and equal elements at the others. They are ordered by the first index at
+which they differ, where a hole is before any element, and an array which is the
+beginning of another is before it.
+
+A method whose result would be longer than an array may be (see
+[limits](../../../../../docs/manual/limits.md#sizes)) is an error.
+---
+export final class Array extends Value {
+  ---
+  Makes an array with elements added at the end.
+
+  ```console
+  $ flan
+  > [1, hole].append(2, [3, 4]).length
+  4
+  > [1].append(2)
+  [
+    1,
+    2
+  ]
+  ```
+
+  * args:
+    * items: The elements to add, any number of them, even none. One which is an
+      array is one element, and is not flattened.
+  * returns: This array's elements and holes, followed by the items, in order.
+  ---
+  public append(unused ...items :: Anys) :: Array {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes an array of this one followed by others.
+
+  ```console
+  $ flan
+  > [1].concat([hole, 2], [[3]])
+  [
+    1,
+    hole,
+    2,
+    [
+      3
+    ]
+  ]
+  ```
+
+  * args:
+    * arrays: The other arrays, any number of them, even none. Anything else is
+      an error. Unlike a
+      [spread](../../../../../docs/manual/flan/operators.md#spreads-and-as),
+      this converts nothing.
+  * returns: This array's elements and holes, followed by those of each other
+    one, in order. A hole stays a hole. An element which is itself an array is
+    not flattened.
+  ---
+  public concat(unused ...arrays :: Arrays) :: Array {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether the array ends with a value.
+
+  ```console
+  $ flan
+  > [1, 2].endsWith(2)
+  true
+  > [1, hole].endsWith(1)
+  false
+  ```
+
+  * args:
+    * item: The value.
+  * returns: Whether the last element is equal to it. That is `false` where the
+    array ends with a hole, or is empty.
+  ---
+  public endsWith(unused item :: Any) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether the array ends with the elements of another.
+
+  ```console
+  $ flan
+  > [1, 2, 3].endsWithSeq([2, 3])
+  true
+  > [1, 2, 3].endsWithSeq([])
+  true
+  ```
+
+  * args:
+    * array: The other array, which may not have holes.
+  * returns: Whether it does, which is always so of `[]`.
+  ---
+  public endsWithSeq(unused array :: Array) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes an array of just the elements for which a function gives `true`.
+
+  ```console
+  $ flan
+  > [1, hole, 20, 3].filter(fn (-, v) => v < 10)
+  [
+    1,
+    3
+  ]
+  ```
+
+  * args:
+    * function: The function, or any other
+      [callable](../../../../../docs/manual/runtime/function.md#callables). It
+      is called as [`.forEach()`](#foreach) calls it, and each result must be a
+      `boolean`. Anything else is an error, `void` included.
+  * returns: The elements, in order and with no holes, so that they may have
+    different indices than they do here. Where nothing is left out, and there
+    are no holes, it is this array itself.
+  ---
+  public filter(unused function :: Callable) :: Array {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Calls a function once for each element, in order of index. Holes are skipped.
+  The manual's section on [the visiting
+  methods](../../../../../docs/manual/data-model/README.md#the-visiting-methods)
+  has the rules for the calls, such as how to stop early.
+
+  ```console
+  $ flan
+  > let sum = 0
+  > [10, hole, 30].forEach(fn (-, v) { sum += v })
+  > sum
+  40
+  ```
+
+  * args:
+    * function: The function, or any other
+      [callable](../../../../../docs/manual/runtime/function.md#callables). It
+      is called with two arguments, the index and the element, and its result is
+      not used.
+  ---
+  public forEach(unused function :: Callable) :: void {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Gives the indices of the elements, which leaves out those of the holes.
+
+  ```console
+  $ flan
+  > [@a, hole * 2, @b].keys()
+  [
+    0,
+    3
+  ]
+  ```
+
+  * returns: The indices, in order.
+  ---
+  public keys() :: Ints {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The length, which includes the holes. The [`.size`](#size) does not.
+
+  ```console
+  $ flan
+  > [hole, hole, 1].length
+  3
+  ```
+  ---
+  public "get length"() :: Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Finds the first element which is equal to a value.
+
+  ```console
+  $ flan
+  > [1, "1", 2, "1"].locate("1")
+  1
+  > [1, "1", 2, "1"].locate("1", from: 2)
+  3
+  > [1, 2].locate(3) ?? @none
+  @none
+  ```
+
+  * args:
+    * item: The value. One of another type than an element is simply not equal
+      to it.
+    * from: The index to start from, not negative; by default, `0`. One past the
+      length is the length.
+  * returns: The index of the first such element at or after `from`, or `void`
+    if there is none.
+  ---
+  public locate(unused item :: Any, unused :from :: ?Int) :: ?Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Finds the last element which is equal to a value.
+
+  ```console
+  $ flan
+  > [@a, @b, @a].locateLast(@a)
+  2
+  > [@a, @b, @a].locateLast(@a, from: 1)
+  0
+  ```
+
+  * args:
+    * item: The value. One of another type than an element is simply not equal
+      to it.
+    * from: The index to search backward from, not negative; by default, the
+      length. One past the length is the length.
+  * returns: The index of the last such element at or before `from`, or `void`
+    if there is none.
+  ---
+  public locateLast(unused item :: Any, unused :from :: ?Int) :: ?Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Finds the last place where the elements of another array occur in this one, in
+  order and with no hole among them.
+
+  ```console
+  $ flan
+  > [1, 2, hole, 1, 2].locateLastSeq([1, 2])
+  3
+  > [1, 2, hole, 1, 2].locateLastSeq([1, 2], from: 2)
+  0
+  ```
+
+  * args:
+    * array: The array to find, which may not have holes. An empty one is found
+      at `from`.
+    * from: The index to search backward from, not negative; by default, the
+      length. One past the length is the length.
+  * returns: The index at which the last occurrence starts, of those which start
+    at or before `from`, or `void` if there is none.
+  ---
+  public locateLastSeq(unused array :: Array, unused :from :: ?Int) :: ?Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Finds the first place where the elements of another array occur in this one,
+  in order and with no hole among them.
+
+  ```console
+  $ flan
+  > [1, 2, hole, 1, 2].locateSeq([1, 2], from: 1)
+  3
+  > [1, hole, 2].locateSeq([1, 2]) ?? @none
+  @none
+  ```
+
+  * args:
+    * array: The array to find, which may not have holes. An empty one is found
+      at `from`.
+    * from: The index to start from, not negative; by default, `0`. One past the
+      length is the length.
+  * returns: The index at which the first occurrence starts, of those which
+    start at or after `from`, or `void` if there is none.
+  ---
+  public locateSeq(unused array :: Array, unused :from :: ?Int) :: ?Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes an array of what a function gives for each element. A hole stays a hole.
+
+  ```console
+  $ flan
+  > [1, hole, 3].map(fn (-, v) => v * 2)
+  [
+    2,
+    hole,
+    6
+  ]
+  > const names = { a: "Ann" }
+  > [@a, @b].map(fn (-, k) => ?names[k])
+  [
+    "Ann",
+    hole
+  ]
+  ```
+
+  * args:
+    * function: The function, or any other
+      [callable](../../../../../docs/manual/runtime/function.md#callables). It
+      is called as [`.forEach()`](#foreach) calls it. A result of `void` makes a
+      hole, and a function gives `void` only by an explicit `?`, as in `=>
+      ?names[k]` (see [producing
+      `void`](../../../../../docs/manual/flan/evaluation.md#producing-void)).
+  * returns: The array, with each result at its element's index. Where every
+    result is the element it was called with, it is this array itself.
+  ---
+  public map(unused function :: Callable) :: Array {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Gets the element at an index. The bracket form `x[index]` calls this, and
+  `x[index] ?? d` gives a default where there is none.
+
+  ```console
+  $ flan
+  > ["a", "b", hole][1]
+  "b"
+  > ["a", "b", hole][2] ?? @none
+  @none
+  ```
+
+  * args:
+    * index: The index. One which is not an `int` is an error.
+  * returns: The element, or `void` where the index is negative, is that of a
+    hole, or is the length or more.
+  ---
+  public "op []"(unused index :: Int) :: ?Any {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Gets a slice which leaves out its end. The [slice
+  form](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
+  `x[start..!end]` calls this.
+
+  ```console
+  $ flan
+  > [10, 20, 30, 40][1..!3]
+  [
+    20,
+    30
+  ]
+  ```
+
+  * args:
+    * start: The index to start at, not negative. At or past the length, the
+      slice is empty.
+    * end: The index after the slice's last one, not less than `start`; by
+      default, the length. One past the length is the length.
+  * returns: The array of the elements and holes from `start` up to, but not
+    including, `end`, indexed from `0`. A slice of the whole array is the array
+    itself.
+  ---
+  public "op [..!]"(unused start :: Int, unused end :: ?Int) :: Array {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Gets a slice which includes its end. The [slice
+  form](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
+  `x[start..end]` calls this, and so does `x[start..]`, which has no end.
+
+  ```console
+  $ flan
+  > [10, 20, 30, 40][1..2]
+  [
+    20,
+    30
+  ]
+  > [1, hole, 3][1..]
+  [
+    hole,
+    3
+  ]
+  ```
+
+  * args:
+    * start: The index to start at, not negative. At or past the length, the
+      slice is empty.
+    * end: The index of the slice's last element or hole, not less than `start`;
+      by default, the last of the array. One past that is the same.
+  * returns: The array of the elements and holes from `start` through `end`,
+    indexed from `0`. A slice of the whole array is the array itself.
+  ---
+  public "op [..]"(unused start :: Int, unused end :: ?Int) :: Array {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Converts the array to a `string`, a `blob`, or a `record`. The [coercion
+  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  calls this, as `x as String`, `x as Blob`, and `x as Record`. A
+  [spread](../../../../../docs/manual/flan/operators.md#spreads-and-as) of an
+  array in a record, `{ ...pairs }`, uses `as Record`. Each of the three
+  converts back with `as Array`.
+
+  Each conversion takes elements of one kind. Any other element is an error, and
+  so is a hole:
+
+  * `String`: Each is a string of one code point.
+  * `Blob`: Each is an `int` from `0` through `255`.
+  * `Record`: Each is a record of exactly two properties, `key`, a `symbol`, and
+    `value`. No two have the same key.
+
+  ```console
+  $ flan
+  > ["a", "😀"] as String
+  "a😀"
+  > [1, 255] as Blob
+  #0x[01ff]
+  > [{ key: @a, value: 1 }] as Record
+  {
+    a: 1
+  }
+  > [1, 256] as Blob
+  entry4:1:1-16: Cannot convert a value of class `Array` to class `Blob`: element 1 is not an `int` from 0 to 255.
+  ```
+
+  * args:
+    * target: The class to convert to.
+  * returns: Where `target` is `String`, the elements, joined. Where it is
+    `Blob`, the elements as bytes. Where it is `Record`, a record of the
+    properties which the elements describe. Otherwise `void`, which is no
+    answer.
+  ---
+  public "op as"(unused target :: Class) :: ?Converted {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes an array with the elements of others laid over this one's, each at its
+  own index. A hole lays nothing.
+
+  ```console
+  $ flan
+  > [1, hole, 3].overlay([hole, 9], [hole * 3, 4])
+  [
+    1,
+    9,
+    3,
+    4
+  ]
+  ```
+
+  * args:
+    * arrays: The arrays to lay over this one, any number of them, in order.
+      Where two have an element at one index, the later one's is in the result.
+  * returns: The array, which is as long as the longest of this one and the
+    others.
+  ---
+  public overlay(unused ...arrays :: Arrays) :: Array {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The count of the elements, which does not include the holes. The
+  [`.length`](#length) does.
+
+  ```console
+  $ flan
+  > [hole, hole, 1].size
+  1
+  ```
+  ---
+  public "get size"() :: Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether the array starts with a value.
+
+  ```console
+  $ flan
+  > [@a, @b].startsWith(@a)
+  true
+  ```
+
+  * args:
+    * item: The value.
+  * returns: Whether the first element is equal to it. That is `false` where the
+    array starts with a hole, or is empty.
+  ---
+  public startsWith(unused item :: Any) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Tells whether the array starts with the elements of another.
+
+  ```console
+  $ flan
+  > [1, 2, 3].startsWithSeq([1, 2])
+  true
+  ```
+
+  * args:
+    * array: The other array, which may not have holes.
+  * returns: Whether it does, which is always so of `[]`.
+  ---
+  public startsWithSeq(unused array :: Array) :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes an array with elements set at given indices. Unlike JavaScript's
+  `with()`, it takes any number of pairs, and an index may be past the end.
+
+  ```console
+  $ flan
+  > [1, 2, 3].with(1, @a, 4, @b)
+  [
+    1,
+    @a,
+    3,
+    hole,
+    @b
+  ]
+  > [1, 2].with(0)
+  [
+    1,
+    2
+  ]
+  ```
+
+  * args:
+    * pairs: Each index, an `int` which is not negative, followed by its
+      element. There may be any number of pairs, and a later one wins over an
+      earlier one of the same index. One argument alone is an index with no
+      element, and sets nothing. Any other odd number of arguments is an error.
+  * returns: The array. Where an index is the length or more, it is longer than
+    this one, with holes before that index. An index alone does not lengthen it.
+  ---
+  public with(unused ...pairs :: Anys) :: Array {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes an array with a hole at each of the given indices. The other elements
+  keep their indices.
+
+  ```console
+  $ flan
+  > [1, 2, 3].without(0, 4)
+  [
+    hole,
+    2,
+    3,
+    hole * 2
+  ]
+  ```
+
+  * args:
+    * indices: The indices, any number of them, each not negative.
+  * returns: The array. Where an index is the length or more, it is longer than
+    this one, with holes through that index.
+  ---
+  public without(unused ...indices :: Ints) :: Array {
+    throw #core.DocSkeleton@1 {}
+  }
+}

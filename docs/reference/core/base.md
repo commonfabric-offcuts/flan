@@ -23,6 +23,9 @@ types. Its import of any other is on that class's page.
 
 ## Classes
 
+* [`Array`](./base/Array.md): An `array`, an ordered sequence of zero or more
+  elements, each a value of any type.
+* [`Blob`](./base/Blob.md): A `blob`, a sequence of zero or more bytes.
 * [`Boolean`](./base/Boolean.md): A `boolean`, one of the two truth values,
   `true` and `false`.
 * [`Float`](./base/Float.md): A `float`, an IEEE 754 64-bit floating-point
@@ -43,6 +46,8 @@ types. Its import of any other is on that class's page.
   which names what kind of thing it is, and a payload, which is any value.
 * [`Quant`](./base/Quant.md): A `quant` ("quantity"), a number with a unit,
   which names what the number counts or measures.
+* [`Record`](./base/Record.md): A `record`, a collection of named properties,
+  each a value of any type.
 * [`RewindableInputStream`](./base/RewindableInputStream.md): An input stream
   which a program can rewind, made by wrapping another.
 * [`String`](./base/String.md): A `string`, a sequence of zero or more Unicode
@@ -57,8 +62,6 @@ tree](../../manual/runtime/class.md#the-class-tree) has a link to what it states
 about each one.
 
 * `Any`
-* `Array`
-* `Blob`
 * `Breaker`
 * `Class`
 * `Debugger`
@@ -72,7 +75,6 @@ about each one.
 * `Intrinsics`
 * `Object`
 * `OutputStream`
-* `Record`
 * `StreamMark`
 * `Terminal`
 * `Value`

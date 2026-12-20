@@ -334,7 +334,7 @@ expression operator is what may follow an expression to go on with it.
   written in parentheses (`it[0..(!x)]`). The start must be a non-negative
   `int`, and the end an `int` not less than the start; both ends are
   clamped to the length, as the [data
-  model](../data-model/README.md#methods-of-each-type)
+  model](../data-model/README.md#slices)
   defines them. A slice form is never in a position which
   [accepts `void`](./evaluation.md#producing-void) on its own account: it has no
   form
