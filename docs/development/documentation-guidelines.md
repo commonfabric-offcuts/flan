@@ -266,15 +266,17 @@ of its own.
     section, which the entry links to.
   * **Functions and constants** which a namespace exports, in the generated
     [reference](../reference/README.md), have entries of the same shape, under
-    "Constants" and "Functions", in the order the module defines them. A
-    function's heading has no dot before its name, since it is not a method
-    (`parse()`). After its description come its arguments, as a list, each with
-    its type, "(optional)" if it may be left out, and its doc; then its result;
-    and then its examples. A constant's heading is its name alone, and its
-    signature is its name and type, left out if it has no guard. An argument or
-    a result with no guard is written with no type. A guard which is a `const`
-    of the module is written as the type it stands for: `Int | @none`, not
-    `WidthOrNone`.
+    "Constants" and "Functions", each in alphabetical order, with case ignored.
+    A namespace's page begins with the import a program writes (none for a
+    `sys:` source, which no program of a user's can import from) and a link to
+    the module's source file. A function's heading has no dot before its name,
+    since it is not a method (`parse()`). After its description come its
+    arguments, as a list, each with its type, "(optional)" if it may be left
+    out, and its doc; then its result; and then its examples. A constant's
+    heading is its name alone, and its signature is its name and type, left out
+    if it has no guard. An argument or a result with no guard is written with no
+    type. A guard which is a `const` of the module is written as the type it
+    stands for: `Int | @none`, not `WidthOrNone`.
 * The Flan in an example follows the manual's
   [style guide](../manual/flan/style.md). An example which departs from it
   on purpose says why, in the prose around it or in a Flan comment (see the

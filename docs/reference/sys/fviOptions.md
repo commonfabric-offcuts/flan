@@ -7,6 +7,8 @@
 own Flan can import from it, and no program of a user's can. It can change at
 any time. See [`sys:`](../../manual/runtime/imports.md#sys) in the manual.
 
+Source: [`src/flan-system/fviOptions.flan`](../../../src/flan-system/fviOptions.flan)
+
 The command line of `fvi`, as data: the description of its options, which it
 parses its arguments by. What each option means is in the manual's page on
 [`fvi`](../../manual/fvi/README.md).

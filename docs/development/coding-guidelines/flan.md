@@ -36,6 +36,8 @@ docs](../../manual/flan/style.md#guards-and-their-docs), has it.
   * The text does not refer to what only the source shows, such as a constant or
     a function which is not exported. What is about the file rather than the
     module goes into an ordinary comment.
+  * The text does not depend on the order of the module's definitions, since a
+    page has its exports in alphabetical order.
   * An example is a fenced `console` block at the end of the description. The
     page has it last, after the arguments and the result, and the docs lint runs
     it as it does any [command example](../building.md#command-examples).

@@ -7,6 +7,8 @@
 own Flan can import from it, and no program of a user's can. It can change at
 any time. See [`sys:`](../../manual/runtime/imports.md#sys) in the manual.
 
+Source: [`src/flan-system/fviErrors.flan`](../../../src/flan-system/fviErrors.flan)
+
 The messages `fvi` writes to stderr, one line for each kind of thing which goes
 wrong in a run.
 
@@ -16,16 +18,39 @@ file it was loaded from), and `text`, its source text.
 
 ## Summary
 
+* [`inputErrorLine(problem, sourceName)`](#inputerrorline): The line for an
+  error in reading the input.
 * [`programLocationOf(span, program)`](#programlocationof): The location of a
   span, as a message writes it.
 * [`runErrorLine(error, program, sourceName?)`](#runerrorline): The line for an
   error the program raised as it ran.
-* [`inputErrorLine(problem, sourceName)`](#inputerrorline): The line for an
-  error in reading the input.
 * [`unboundHintOf(name, itemName, noRead, importHint)`](#unboundhintof): The
   hint an unbound variable's message gives, just before its final period.
 
 ## Functions
+
+### `inputErrorLine()`
+
+```
+inputErrorLine(problem :: Pickle, sourceName :: String) :: String
+```
+
+The line for an error in reading the input. What it has depends on the problem:
+
+* For a syntax error, it is the message, which is located in the input already.
+* For a file which cannot be opened, it is `fvi`, the file's path, and the
+  message, since the error is no doing of the input's.
+* For a stream which cannot be read, it is the source's name, and the message of
+  a read which failed, `Cannot read: <why>.`
+* For any other problem, it is the source's name and the message.
+
+**Arguments:**
+
+* `problem :: Pickle`: The problem: a pickle, `core.problem.<name>@1`.
+* `sourceName :: String`: The name of the input source (`stdin`, a file's path,
+  or `--read-value #<n>`).
+
+**Returns** `String`: The line, without its newline.
 
 ### `programLocationOf()`
 
@@ -68,29 +93,6 @@ The line for an error the program raised as it ran. It has, in order:
 * `sourceName :: ?String` (optional): The name of the input source of the value
   the program ran against (`stdin`, a file's path, or `--read-value #<n>`), or
   nothing with `--no-read`.
-
-**Returns** `String`: The line, without its newline.
-
-### `inputErrorLine()`
-
-```
-inputErrorLine(problem :: Pickle, sourceName :: String) :: String
-```
-
-The line for an error in reading the input. What it has depends on the problem:
-
-* For a syntax error, it is the message, which is located in the input already.
-* For a file which cannot be opened, it is `fvi`, the file's path, and the
-  message, since the error is no doing of the input's.
-* For a stream which cannot be read, it is the source's name, and the message of
-  a read which failed, `Cannot read: <why>.`
-* For any other problem, it is the source's name and the message.
-
-**Arguments:**
-
-* `problem :: Pickle`: The problem: a pickle, `core.problem.<name>@1`.
-* `sourceName :: String`: The name of the input source (`stdin`, a file's path,
-  or `--read-value #<n>`).
 
 **Returns** `String`: The line, without its newline.
 

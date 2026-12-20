@@ -7,6 +7,8 @@
 own Flan can import from it, and no program of a user's can. It can change at
 any time. See [`sys:`](../../manual/runtime/imports.md#sys) in the manual.
 
+Source: [`src/flan-system/ttyPolicy.flan`](../../../src/flan-system/ttyPolicy.flan)
+
 The decisions `fvi` and `flan` make about an output, from the tty options and
 the facts about the output.
 
@@ -39,113 +41,21 @@ The facts about the output are `facts`:
 
 ## Summary
 
-* [`isTerminal(tty, facts)`](#isterminal): Whether the output is treated as a
-  terminal.
-* [`widthOf(tty, facts)`](#widthof): The output's width.
-* [`incrementalWritesOf(tty, facts)`](#incrementalwritesof): Whether each
-  result's text is written as it is made.
-* [`depthOf(tty, facts)`](#depthof): The depth to color at, or `@none` for no
-  color.
-* [`needsBackground(tty, facts)`](#needsbackground): Whether deciding the color
-  mode needs the terminal's background color.
 * [`colorModeOf(tty, facts)`](#colormodeof): The color mode, which of the
   default palettes the output is colored by.
 * [`decide(tty, facts)`](#decide): All of the decisions about an output, in one
   record.
+* [`depthOf(tty, facts)`](#depthof): The depth to color at, or `@none` for no
+  color.
+* [`incrementalWritesOf(tty, facts)`](#incrementalwritesof): Whether each
+  result's text is written as it is made.
+* [`isTerminal(tty, facts)`](#isterminal): Whether the output is treated as a
+  terminal.
+* [`needsBackground(tty, facts)`](#needsbackground): Whether deciding the color
+  mode needs the terminal's background color.
+* [`widthOf(tty, facts)`](#widthof): The output's width.
 
 ## Functions
-
-### `isTerminal()`
-
-```
-isTerminal(tty :: Record, facts :: Record) :: Boolean
-```
-
-Whether the output is treated as a terminal. It is one, unless the options say
-to treat it as not one. Everything here which depends on the output being a
-terminal goes by this.
-
-**Arguments:**
-
-* `tty :: Record`: The tty options, as described at the top.
-* `facts :: Record`: The facts about the output, as described at the top.
-
-**Returns** `Boolean`: Whether it is treated as one.
-
-### `widthOf()`
-
-```
-widthOf(tty :: Record, facts :: Record) :: Int | @none
-```
-
-The output's width. It is the `width` option when that gives one (an `int`, or
-`@none` for no limit). Otherwise, for a terminal, it is the column count when
-the terminal reports a positive one, clamped to 50 through 10000, else 80.
-Otherwise, it is `@none`.
-
-**Arguments:**
-
-* `tty :: Record`: The tty options, as described at the top.
-* `facts :: Record`: The facts about the output, as described at the top.
-
-**Returns** `Int | @none`: The width, or `@none` for no limit.
-
-### `incrementalWritesOf()`
-
-```
-incrementalWritesOf(tty :: Record, facts :: Record) :: Boolean
-```
-
-Whether each result's text is written as it is made. If not, it is made whole,
-and then written. The `incrementalWrites` option decides: `@on` is always,
-`@off` is never, and `@auto` is exactly when the output is treated as a
-terminal.
-
-**Arguments:**
-
-* `tty :: Record`: The tty options, as described at the top.
-* `facts :: Record`: The facts about the output, as described at the top.
-
-**Returns** `Boolean`: Whether it is.
-
-### `depthOf()`
-
-```
-depthOf(tty :: Record, facts :: Record) :: @ansi16 | @xterm256 | @rgb | @none
-```
-
-The depth to color at, or `@none` for no color. It is the `color` option when
-that is `@none` or a depth. For `@auto`:
-
-* It is `@none` unless the output is treated as a terminal, `TERM` is not
-  exactly `dumb`, and `NO_COLOR` is unset or empty.
-* Otherwise, it is `@rgb` if `COLORTERM` is exactly `truecolor` or `24bit`, else
-  `@xterm256` if `TERM` contains `256color`, else `@ansi16`.
-
-**Arguments:**
-
-* `tty :: Record`: The tty options, as described at the top.
-* `facts :: Record`: The facts about the output, as described at the top.
-
-**Returns** `@ansi16 | @xterm256 | @rgb | @none`: The depth, or `@none`.
-
-### `needsBackground()`
-
-```
-needsBackground(tty :: Record, facts :: Record) :: Boolean
-```
-
-Whether deciding the color mode needs the terminal's background color. It does
-exactly when the output is colored, the `colorMode` option is `@auto`, and the
-output is treated as a terminal. The caller asks the terminal only then, and
-passes the answer, if any, as the fact `background`.
-
-**Arguments:**
-
-* `tty :: Record`: The tty options, as described at the top.
-* `facts :: Record`: The facts about the output, as described at the top.
-
-**Returns** `Boolean`: Whether it does.
 
 ### `colorModeOf()`
 
@@ -154,11 +64,11 @@ colorModeOf(tty :: Record, facts :: Record) :: @light | @dark | @none
 ```
 
 The color mode, which of the default palettes the output is colored by. It is
-`@none` when the output is not colored. Otherwise, it is the `colorMode` option
-when that is `@light` or `@dark`. For `@auto`, it is the judgment of the
-terminal's background color by its luma, as `core:tty`'s
-[`modeOf()`](../../manual/runtime/tty.md#what-it-holds) makes it, when the
-background is needed and known, else `@light`.
+`@none` when the output is not colored, which [`depthOf()`](#depthof) decides.
+Otherwise, it is the `colorMode` option when that is `@light` or `@dark`. For
+`@auto`, it is the judgment of the terminal's background color by its luma, as
+`core:tty`'s [`modeOf()`](../../manual/runtime/tty.md#what-it-holds) makes it,
+when the background is [needed](#needsbackground) and known, else `@light`.
 
 **Arguments:**
 
@@ -182,3 +92,95 @@ All of the decisions about an output, in one record.
 
 **Returns** `Record`: A record of `colorMode`, `depth`, `incrementalWrites`,
 `isTerminal`, and `width`, each as its own function here gives it.
+
+### `depthOf()`
+
+```
+depthOf(tty :: Record, facts :: Record) :: @ansi16 | @xterm256 | @rgb | @none
+```
+
+The depth to color at, or `@none` for no color. It is the `color` option when
+that is `@none` or a depth. For `@auto`:
+
+* It is `@none` unless the output is [treated as a terminal](#isterminal),
+  `TERM` is not exactly `dumb`, and `NO_COLOR` is unset or empty.
+* Otherwise, it is `@rgb` if `COLORTERM` is exactly `truecolor` or `24bit`, else
+  `@xterm256` if `TERM` contains `256color`, else `@ansi16`.
+
+**Arguments:**
+
+* `tty :: Record`: The tty options, as described at the top.
+* `facts :: Record`: The facts about the output, as described at the top.
+
+**Returns** `@ansi16 | @xterm256 | @rgb | @none`: The depth, or `@none`.
+
+### `incrementalWritesOf()`
+
+```
+incrementalWritesOf(tty :: Record, facts :: Record) :: Boolean
+```
+
+Whether each result's text is written as it is made. If not, it is made whole,
+and then written. The `incrementalWrites` option decides: `@on` is always,
+`@off` is never, and `@auto` is exactly when the output is [treated as a
+terminal](#isterminal).
+
+**Arguments:**
+
+* `tty :: Record`: The tty options, as described at the top.
+* `facts :: Record`: The facts about the output, as described at the top.
+
+**Returns** `Boolean`: Whether it is.
+
+### `isTerminal()`
+
+```
+isTerminal(tty :: Record, facts :: Record) :: Boolean
+```
+
+Whether the output is treated as a terminal. It is one, unless the options say
+to treat it as not one. Everything here which depends on the output being a
+terminal goes by this.
+
+**Arguments:**
+
+* `tty :: Record`: The tty options, as described at the top.
+* `facts :: Record`: The facts about the output, as described at the top.
+
+**Returns** `Boolean`: Whether it is treated as one.
+
+### `needsBackground()`
+
+```
+needsBackground(tty :: Record, facts :: Record) :: Boolean
+```
+
+Whether deciding the color mode needs the terminal's background color. It does
+exactly when the output is colored, the `colorMode` option is `@auto`, and the
+output is treated as a terminal. The caller asks the terminal only then, and
+passes the answer, if any, as the fact `background`.
+
+**Arguments:**
+
+* `tty :: Record`: The tty options, as described at the top.
+* `facts :: Record`: The facts about the output, as described at the top.
+
+**Returns** `Boolean`: Whether it does.
+
+### `widthOf()`
+
+```
+widthOf(tty :: Record, facts :: Record) :: Int | @none
+```
+
+The output's width. It is the `width` option when that gives one (an `int`, or
+`@none` for no limit). Otherwise, for a terminal, it is the column count when
+the terminal reports a positive one, clamped to 50 through 10000, else 80.
+Otherwise, it is `@none`.
+
+**Arguments:**
+
+* `tty :: Record`: The tty options, as described at the top.
+* `facts :: Record`: The facts about the output, as described at the top.
+
+**Returns** `Int | @none`: The width, or `@none` for no limit.

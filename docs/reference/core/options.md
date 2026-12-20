@@ -3,6 +3,12 @@
 `core:options`
 ==============
 
+```scala
+import { parse } from core:options
+```
+
+Source: [`src/flan-system/core/options.flan`](../../../src/flan-system/core/options.flan)
+
 Parsing of a command's arguments against a description of its options. The
 manual's page on [command-line options](../../manual/runtime/options.md)
 specifies it, with more examples.

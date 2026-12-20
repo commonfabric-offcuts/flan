@@ -207,13 +207,19 @@ export class ReferenceRenderer {
   }
 
   /**
-   * Renders the page of one namespace.
+   * Renders the page of one namespace: what to import, for a source which a
+   * program can import from, or else the notice that it is internal; a link to
+   * the module's file; the module's doc; a summary of the exports; and then an
+   * entry for each, the constants before the functions, and each of the two in
+   * the order of {@link ReferenceRenderer.#compareNames}.
    *
    * @param {ReferenceNamespace} namespace The namespace.
    * @returns {string} Its text.
    */
   #page(namespace) {
-    const { source, sourcePath, exports, scheme } = namespace;
+    const { source, sourcePath, scheme } = namespace;
+    const exports  = namespace.exports.toSorted(
+      (a, b) => ReferenceRenderer.#compareNames(a.name, b.name));
     const path     = ReferenceRenderer.#pathOf(namespace);
     const linked   = (text) => this.#links.rewrite(text, sourcePath, path);
     const title    = `\`${source}\``;
@@ -230,9 +236,14 @@ export class ReferenceRenderer {
     if (scheme === 'sys') {
       lines.push('', ...MarkdownFiller.fill(ReferenceRenderer.#internalNotice(
         path, 'This namespace is', 'it', 'It')));
+    } else {
+      lines.push(
+        '', '```scala', ReferenceRenderer.#importOf(namespace, exports), '```');
     }
 
-    lines.push('', ...MarkdownFiller.fill(linked(namespace.doc)));
+    lines.push(
+      '', `Source: [\`${sourcePath}\`](${PageLinks.relative(path, sourcePath)})`,
+      '', ...MarkdownFiller.fill(linked(namespace.doc)));
 
     // An anchor depends on the headings before its own, all of which are
     // the ones written here.
@@ -350,7 +361,8 @@ export class ReferenceRenderer {
     const manual = ReferenceRenderer.#manualLink(path, 'core');
 
     return `**Not on this page:** \`${source}\` also has ${listed}, which `
-      + `${isOne ? 'is' : 'are'} built in, not written in Flan. The manual `
+      + `${isOne ? 'is' : 'are'} built in, not written in Flan. A program `
+      + `imports ${isOne ? 'it' : 'them'} in the same way. The manual `
       + `documents ${isOne ? 'it' : 'them'}: see ${manual} there.`;
   }
 
@@ -362,6 +374,45 @@ export class ReferenceRenderer {
    */
   static #codeSpan(text) {
     return text.includes('`') ? `\`\` ${text} \`\`` : `\`${text}\``;
+  }
+
+  /**
+   * Compares two names for sorting. Case is ignored, so that `Zebra` is after
+   * `apple`, except between names which differ in nothing else, of which the
+   * one with the first upper-case letter is first. It goes by the characters'
+   * codes, and not by any locale's rules, so the result is the same wherever
+   * this runs.
+   *
+   * @param {string} a One name.
+   * @param {string} b The other.
+   * @returns {number} Negative, positive, or zero, as `sort()` takes it.
+   */
+  static #compareNames(a, b) {
+    const [lowerA, lowerB] = [a.toLowerCase(), b.toLowerCase()];
+    const [keyA, keyB]     = (lowerA === lowerB) ? [a, b] : [lowerA, lowerB];
+
+    if (keyA === keyB) {
+      return 0;
+    }
+
+    return (keyA < keyB) ? -1 : 1;
+  }
+
+  /**
+   * Writes the import of what a page documents: by name, if that fits on a
+   * line; or else, for a namespace with many exports, of the namespace.
+   *
+   * @param {ReferenceNamespace} namespace The namespace.
+   * @param {Array<ReferenceExport>} exports Its exports, in the page's order.
+   * @returns {string} The import.
+   */
+  static #importOf({ name, source }, exports) {
+    const names  = exports.map((item) => item.name);
+    const byName = `import { ${names.join(', ')} } from ${source}`;
+
+    return ((names.length !== 0) && (byName.length <= MarkdownFiller.WIDTH))
+      ? byName
+      : `import ${name} from ${source}`;
   }
 
   /**

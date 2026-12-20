@@ -123,8 +123,8 @@ export fn widthOf(tty :: Record, facts :: Record) :: WidthOrNone {
 ---
 Whether each result's text is written as it is made. If not, it is made whole,
 and then written. The `incrementalWrites` option decides: `@on` is always,
-`@off` is never, and `@auto` is exactly when the output is treated as a
-terminal.
+`@off` is never, and `@auto` is exactly when the output is [treated as a
+terminal](#isterminal).
 
 * args:
   * tty: The tty options, as described at the top.
@@ -166,8 +166,8 @@ fn envVar(facts :: Record, name :: Symbol) :: String {
 The depth to color at, or `@none` for no color. It is the `color` option when
 that is `@none` or a depth. For `@auto`:
 
-* It is `@none` unless the output is treated as a terminal, `TERM` is not
-  exactly `dumb`, and `NO_COLOR` is unset or empty.
+* It is `@none` unless the output is [treated as a terminal](#isterminal),
+  `TERM` is not exactly `dumb`, and `NO_COLOR` is unset or empty.
 * Otherwise, it is `@rgb` if `COLORTERM` is exactly `truecolor` or `24bit`, else
   `@xterm256` if `TERM` contains `256color`, else `@ansi16`.
 
@@ -220,11 +220,11 @@ export fn needsBackground(tty :: Record, facts :: Record) :: Boolean => (
 
 ---
 The color mode, which of the default palettes the output is colored by. It is
-`@none` when the output is not colored. Otherwise, it is the `colorMode` option
-when that is `@light` or `@dark`. For `@auto`, it is the judgment of the
-terminal's background color by its luma, as `core:tty`'s
-[`modeOf()`](../../docs/manual/runtime/tty.md#what-it-holds) makes it, when the
-background is needed and known, else `@light`.
+`@none` when the output is not colored, which [`depthOf()`](#depthof) decides.
+Otherwise, it is the `colorMode` option when that is `@light` or `@dark`. For
+`@auto`, it is the judgment of the terminal's background color by its luma, as
+`core:tty`'s [`modeOf()`](../../docs/manual/runtime/tty.md#what-it-holds) makes
+it, when the background is [needed](#needsbackground) and known, else `@light`.
 
 * args:
   * tty: The tty options, as described at the top.

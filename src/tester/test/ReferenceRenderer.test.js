@@ -65,13 +65,16 @@ function pageOf(fields = {}) {
  * @returns {?string} The signature, or `null` if there is none.
  */
 function signatureOf(item) {
-  const match = /^```\n([^]*?)\n```$/m.exec(pageOf({ exports: [item] }));
+  const entry = pageOf({ exports: [item] }).replace(/^[^]*^### /m, '');
+  const match = /^```\n([^]*?)\n```$/m.exec(entry);
 
   return match && match[1];
 }
 
 describe('a namespace\'s page', () => {
   test('has the whole layout', () => {
+    const importBlock = '```scala\nimport { f, X } from core:n\n```';
+
     expect(pageOf({
       exports: [
         functionOf({
@@ -86,6 +89,10 @@ describe('a namespace\'s page', () => {
 
 \`core:n\`
 ========
+
+${importBlock}
+
+Source: [\`src/n.flan\`](../../../src/n.flan)
 
 A namespace. And more.
 
@@ -137,10 +144,40 @@ $ x
     expect(pageOf()).not.toContain('Not on this page');
   });
 
-  test('has the notice of what is internal for `sys:` alone', () => {
-    expect(pageOf({ scheme: 'sys' })).toMatch(
-      /^=+\n\n\*\*Internal:\*\* [^]*\n\nA namespace\./m);
+  test('has a notice for `sys:`, in place of an import', () => {
+    const page = pageOf({ scheme: 'sys' });
+
+    expect(page).toMatch(
+      /^=+\n\n\*\*Internal:\*\* [^]*\n\nSource: [^\n]*\n\nA namespace\./m);
+    expect(page).not.toContain('```scala');
     expect(pageOf()).not.toContain('**Internal:**');
+  });
+
+  test('imports the namespace where the names do not fit on a line', () => {
+    const exportsOf = (name) => [functionOf({ name })];
+
+    // Each line is `import { <name> } from core:n`, of 23 characters more.
+    expect(pageOf({ exports: exportsOf('a'.repeat(57)) }))
+      .toContain(`\`\`\`scala\nimport { ${'a'.repeat(57)} } from core:n\n`);
+    expect(pageOf({ exports: exportsOf('a'.repeat(58)) }))
+      .toContain('```scala\nimport n from core:n\n```');
+  });
+
+  test('sorts each section by name, with case ignored', () => {
+    const constOf = (name) => new ReferenceConst(
+      { name, type: null, isOptional: false, doc: 'A.' });
+    const page    = pageOf({
+      exports: [
+        functionOf({ name: 'g' }), constOf('b'), constOf('a'), constOf('C'),
+        functionOf({ name: 'F' }), constOf('B')
+      ]
+    });
+
+    expect([...page.matchAll(/^\* \[`(\w+)/gm)].map((m) => m[1]))
+      .toStrictEqual(['a', 'B', 'b', 'C', 'F', 'g']);
+    expect([...page.matchAll(/^### `(\w+)/gm)].map((m) => m[1]))
+      .toStrictEqual(['a', 'B', 'b', 'C', 'F', 'g']);
+    expect(page).toContain('import { a, B, b, C, F, g } from core:n');
   });
 
   test('links to the anchors of names which differ only in case', () => {

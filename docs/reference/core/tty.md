@@ -3,6 +3,12 @@
 `core:tty`
 ==========
 
+```scala
+import { overlayPalette, resolvePalette } from core:tty
+```
+
+Source: [`src/flan-system/core/tty.flan`](../../../src/flan-system/core/tty.flan)
+
 Operations on terminal palettes: resolving one for a color depth, and laying one
 over another. The manual's page on [terminal
 palettes](../../manual/runtime/tty.md) specifies them, and the source's built-in
@@ -20,37 +26,17 @@ color's name), `xterm256` (an `xterm<N>` index), and `rgb` (an RGB value).
 
 ## Summary
 
-* [`resolvePalette(palette, depth)`](#resolvepalette): Resolves the colors of a
-  palette record for a depth.
 * [`overlayPalette(palette, overrides)`](#overlaypalette): Lays one palette
   record over another, name by name and property by property.
+* [`resolvePalette(palette, depth)`](#resolvepalette): Resolves the colors of a
+  palette record for a depth.
 
 **Not on this page:** `core:tty` also has `defaultPalettes` and `modeOf`, which
-are built in, not written in Flan. The manual documents them: see
-[`core:`](../../manual/runtime/imports.md#core) there.
+are built in, not written in Flan. A program imports them in the same way. The
+manual documents them: see [`core:`](../../manual/runtime/imports.md#core)
+there.
 
 ## Functions
-
-### `resolvePalette()`
-
-```
-resolvePalette(palette, depth) :: Record
-```
-
-Resolves the colors of a palette record for a depth. Each color, the `color` and
-the `background` of each style record, is replaced by the one color it is at the
-depth, and everything else is kept as it is.
-
-A color given at the depth is that color. One not given there is derived from
-the most precise one given: by the xterm tables to a more precise depth, and as
-the nearest color to a less precise one.
-
-**Arguments:**
-
-* `palette`: The palette record.
-* `depth`: The depth: `@ansi16`, `@xterm256`, or `@rgb`.
-
-**Returns** `Record`: The palette record, with its colors resolved.
 
 ### `overlayPalette()`
 
@@ -73,3 +59,24 @@ What the result has for a name depends on what the overrides have for it:
 * `overrides`: The palette record laid over it.
 
 **Returns** `Record`: The palette record which results.
+
+### `resolvePalette()`
+
+```
+resolvePalette(palette, depth) :: Record
+```
+
+Resolves the colors of a palette record for a depth. Each color, the `color` and
+the `background` of each style record, is replaced by the one color it is at the
+depth, and everything else is kept as it is.
+
+A color given at the depth is that color. One not given there is derived from
+the most precise one given: by the xterm tables to a more precise depth, and as
+the nearest color to a less precise one.
+
+**Arguments:**
+
+* `palette`: The palette record.
+* `depth`: The depth: `@ansi16`, `@xterm256`, or `@rgb`.
+
+**Returns** `Record`: The palette record, with its colors resolved.

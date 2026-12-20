@@ -7,6 +7,8 @@
 own Flan can import from it, and no program of a user's can. It can change at
 any time. See [`sys:`](../../manual/runtime/imports.md#sys) in the manual.
 
+Source: [`src/flan-system/moduleErrors.flan`](../../../src/flan-system/moduleErrors.flan)
+
 Throwing an error located at the call into a module, as a built-in function's
 error is. The modules of the `core:` sources throw their problems this way.
 
