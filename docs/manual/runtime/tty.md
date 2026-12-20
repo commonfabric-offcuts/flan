@@ -29,12 +29,11 @@ $ flan
 ```
 
 `resolvePalette` and `overlayPalette` are [written in
-Flan](./imports.md#sources-written-in-flan), and have a [reference
-page](../../reference/core/tty.md) generated from their source;
-`defaultPalettes` and `modeOf` are built in. The way `fvi` decides the depth
-(from the environment) is not here; asking the terminal for its background,
-which `modeOf` judges, is the [terminal object](./terminal.md)'s
-`queryBackground()`:
+Flan](./imports.md#sources-written-in-flan); `defaultPalettes` and `modeOf` are
+built in. All four are on the source's [reference
+page](../../reference/core/tty.md). The way `fvi` decides the depth (from the
+environment) is not here; asking the terminal for its background, which `modeOf`
+judges, is the [terminal object](./terminal.md)'s `queryBackground()`:
 
 ```console
 $ flan --eval 'import { modeOf } from core:tty; modeOf(terminal.queryBackground() ?? "#ffffff")'
@@ -110,11 +109,11 @@ of those from one of these.
   gives what resolving each and then laying over would. Either record may
   have colors per depth. `fvi`'s per-mode form of overrides, `{ light, dark
   }`, is not taken here: the caller picks the half for its mode.
-* `modeOf(color :: Any) :: @light | @dark` -- `@light` if _color_ suits a light
-  terminal background, and `@dark` if a dark one, as `fvi` judges the background
-  color a terminal reports: `@light` when the luma, `0.299 R + 0.587 G + 0.114
-  B` on components 0 to 255 (computed exactly), is at least 128. _color_ is a
-  color in any form a palette takes; a standard color's name or an
+* `modeOf(color :: String | Record) :: @light | @dark` -- `@light` if _color_
+  suits a light terminal background, and `@dark` if a dark one, as `fvi` judges
+  the background color a terminal reports: `@light` when the luma, `0.299 R +
+  0.587 G + 0.114 B` on components 0 to 255 (computed exactly), is at least 128.
+  _color_ is a color in any form a palette takes; a standard color's name or an
   <code>xterm<i>N</i></code> is judged by its xterm RGB value, and a record of
   colors per depth by its RGB value, given or derived.
 

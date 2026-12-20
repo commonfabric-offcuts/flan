@@ -145,11 +145,6 @@ describe('problems', () => {
       'Cannot declare `f` as a function in a skeleton: the built-in member is not one.'
     ],
     [
-      'a constant',
-      '---\nAn f.\n---\nexport const f = 1', { f: FabricInt.from(1) },
-      'Cannot declare `f` in a skeleton except as a function.'
-    ],
-    [
       'a function it does not export',
       `unused fn g() => 1\n\n${declared('')}`, { f },
       'Cannot have `g` in a skeleton: what it does not export must be a guard.'

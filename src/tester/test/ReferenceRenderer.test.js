@@ -150,6 +150,45 @@ $ x
       + 'declared for these docs by a [skeleton](../../../src/n.flan)\n\n');
   });
 
+  test('has the exports of a module and its skeleton together', () => {
+    const skeleton = new ReferenceNamespace({
+      scheme:       'core',
+      name:         'n',
+      sourcePath:   'src/s/n.flan',
+      doc:          '',
+      exports:      [
+        functionOf({ name: 'g', doc: 'See [f](../n.flan#f).' }),
+        new ReferenceConst({
+          name: 'A', type: 'Int', isOptional: false, doc: 'See [x](./x.md).'
+        })
+      ],
+      builtInNames: [],
+      isSkeleton:   true
+    });
+    const page     = pageOf({
+      exports: [
+        functionOf({ name: 'h', doc: 'See [g](./s/n.flan#g).' }),
+        functionOf({ doc: 'See [x](./x.md).' })
+      ],
+      skeleton
+    });
+
+    expect(page).toContain('from `src/n.flan` and `src/s/n.flan`; do not edit.');
+    expect(page).toContain('import { A, f, g, h } from core:n');
+    expect(page.replace(/\s+/g, ' ')).toContain(
+      'Source: [`src/n.flan`](../../../src/n.flan), but for `A` and `g`, which '
+        + 'are built in, and declared for these docs by a '
+        + '[skeleton](../../../src/s/n.flan) A namespace. And more. ## Summary');
+    expect([...page.matchAll(/^### `(\w+)/gm)].map((m) => m[1]))
+      .toStrictEqual(['A', 'f', 'g', 'h']);
+
+    // Each doc's links are relative to the file it is in.
+    expect(page).toContain('* [`A`](#a): See [x](../../../src/s/x.md).');
+    expect(page).toContain('* [`f()`](#f): See [x](../../../src/x.md).');
+    expect(page).toContain('* [`g()`](#g): See [f](#f).');
+    expect(page).toContain('* [`h()`](#h): See [g](#g).');
+  });
+
   test('has a notice for `sys:`, in place of an import', () => {
     const page = pageOf({ scheme: 'sys' });
 
@@ -215,6 +254,24 @@ $ x
     expect(page).toContain('[`F`](#f)');
     expect(page).toContain('[`f()`](#f-1)');
     expect(page).toContain('[`functions()`](#functions-1)');
+  });
+});
+
+describe('a constant\'s entry', () => {
+  const entryOf = (doc) => pageOf({
+    exports: [
+      new ReferenceConst({ name: 'X', type: 'Record', isOptional: false, doc })
+    ]
+  }).replace(/^[^]*^### [^]*?\n```\n\n/m, '');
+
+  test('has the fields which its doc lists, and then the examples', () => {
+    expect(entryOf('An X.\n\n* `a :: Int`: An a.\n\n```console\n$ x\n```'))
+      .toBe('An X.\n\n**Fields:**\n\n* `a :: Int`: An a.\n\n'
+        + '**Example:**\n\n```console\n$ x\n```\n');
+  });
+
+  test('has any other list as it is', () => {
+    expect(entryOf('An X.\n\n* `a`: An a.')).toBe('An X.\n\n* `a`: An a.\n');
   });
 });
 

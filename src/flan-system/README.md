@@ -49,9 +49,9 @@ one:
   ([`docs/manual/runtime/tty.md`](../../docs/manual/runtime/tty.md)),
   beside the source's built-in members, `defaultPalettes` and `modeOf`.
 
-The [reference](../../docs/reference/README.md) has a page for each module and
-each skeleton, generated from its doc comments (see the [Flan coding
-guidelines](../../docs/development/coding-guidelines/flan.md)).
+The [reference](../../docs/reference/README.md) has a page for each source which
+has a module, a skeleton, or both, generated from their doc comments (see the
+[Flan coding guidelines](../../docs/development/coding-guidelines/flan.md)).
 
 Beside the modules are the system **programs**, in `programs/`, each
 <code>programs/<i>name</i>.flan</code>: the implementation's own programs,
@@ -111,9 +111,9 @@ take their docs from. A **skeleton**,
 <code>skeletons/core/<i>name</i>.flan</code>, declares the built-in members of
 the source <code>core:<i>name</i></code>, with their doc comments, for the
 reference alone. It is not code which runs: no build holds it, nothing can
-import it, and each function's body is a `throw` which stands in for what the
-implementation does. The docs lint checks it against the JavaScript
-implementation. Its form is in the [Flan coding
+import it, and each function's body, and each constant's value, is a `throw`
+which stands in for what the implementation has. The docs lint checks it against
+the JavaScript implementation. Its form is in the [Flan coding
 guidelines](../../docs/development/coding-guidelines/flan.md#skeletons).
 
 * `skeletons/core/errors.flan` -- `core:errors`, the rendering of the parts of
@@ -121,6 +121,11 @@ guidelines](../../docs/development/coding-guidelines/flan.md#skeletons).
   ([`docs/manual/runtime/errors.md`](../../docs/manual/runtime/errors.md)).
 * `skeletons/core/guards.flan` -- `core:guards`, the constructors of guards
   ([`docs/manual/runtime/guards.md`](../../docs/manual/runtime/guards.md)).
+* `skeletons/core/implementation.flan` -- `core:implementation`, the
+  implementation's build and its limits
+  ([`docs/manual/runtime/implementation.md`](../../docs/manual/runtime/implementation.md)).
+* `skeletons/core/tty.flan` -- `core:tty`'s built-in members, `defaultPalettes`
+  and `modeOf`, beside the module `core/tty.flan`, which has the rest.
 
 ## Programs
 

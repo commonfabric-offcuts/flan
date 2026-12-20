@@ -1,0 +1,148 @@
+/**
+ * Tests the reading of an import source for the reference, from its module,
+ * its skeleton, or both: the test tooling's `NamespaceReader`, over this
+ * package's parser and its AST.
+ */
+
+import { FabricFunction, IotaFactory } from '@this/data-model';
+import { FlanSyntaxError } from '@this/error';
+import { TopLevelBlocks } from '@this/flan-ast';
+import { FlanParser } from '@this/flan-parse';
+import { NamespaceReader } from 'flan-tester/reference/NamespaceReader.js';
+import { ReferenceProblems } from 'flan-tester/reference/ReferenceProblems.js';
+
+/** A module's doc comment. */
+const DOC = '---\nA module.\n---\n\n';
+
+/** A built-in function, with no arguments. */
+const FUNCTION = new FabricFunction(IotaFactory.makeShared('f'), 0, () => null);
+
+/**
+ * Writes the export of a function.
+ *
+ * @param {string} name The function's name.
+ * @param {string} [body] Its body.
+ * @returns {string} The text.
+ */
+function declared(name, body = '{ throw #core.DocSkeleton@1 {} }') {
+  return `---\nAn ${name}.\n---\nexport fn ${name}() :: void ${body}\n\n`;
+}
+
+/**
+ * Reads an import source.
+ *
+ * @param {?string} module The module's text, or `null` for none.
+ * @param {?string} skeleton The skeleton's, likewise.
+ * @param {Array<string>} builtInNames The names of its built-in members, each
+ *   a function with no arguments.
+ * @returns {import('flan-tester/reference/ReferenceNamespace.js')
+ *   .ReferenceNamespace} The namespace.
+ */
+function read(module, skeleton, builtInNames) {
+  const library = {
+    FabricFunction, FlanParser, FlanSyntaxError, TopLevelBlocks
+  };
+
+  return new NamespaceReader(library, {
+    scheme:   'core',
+    name:     'n',
+    module:   (module === null)
+      ? null
+      : { sourcePath: 'm.flan', text: module },
+    skeleton: (skeleton === null)
+      ? null
+      : { sourcePath: 's.flan', text: skeleton },
+    builtIns: new Map(builtInNames.map((name) => [name, FUNCTION]))
+  }).read();
+}
+
+/**
+ * Gets the problems which an import source is reported with.
+ *
+ * @param {Parameters<typeof read>} args What {@link read} takes.
+ * @returns {ReadonlyArray<string>} The problems.
+ */
+function problemsOf(...args) {
+  try {
+    read(...args);
+  } catch (e) {
+    if (e instanceof ReferenceProblems) {
+      return e.problems;
+    }
+
+    throw e;
+  }
+
+  return [];
+}
+
+describe('read()', () => {
+  test('reads a module alone', () => {
+    const namespace = read(`${DOC}${declared('f', '{}')}`, null, []);
+
+    expect(namespace.isSkeleton).toBe(false);
+    expect(namespace.sourcePath).toBe('m.flan');
+    expect(namespace.parts).toStrictEqual([namespace]);
+  });
+
+  test('reads a skeleton alone', () => {
+    const namespace = read(null, `${DOC}${declared('f')}`, ['f']);
+
+    expect(namespace.isSkeleton).toBe(true);
+    expect(namespace.sourcePath).toBe('s.flan');
+    expect(namespace.parts).toStrictEqual([namespace]);
+  });
+
+  test('reads both, with the module\'s doc', () => {
+    const namespace =
+      read(`${DOC}${declared('f', '{}')}`, declared('g'), ['g']);
+
+    expect(namespace.isSkeleton).toBe(false);
+    expect(namespace.doc).toBe('A module.');
+    expect(namespace.parts.map(({ sourcePath, exports }) =>
+      [sourcePath, exports.map((item) => item.name)]))
+      .toStrictEqual([['m.flan', ['f']], ['s.flan', ['g']]]);
+  });
+
+  test.each([
+    [
+      'a built-in member where there is no skeleton',
+      [`${DOC}${declared('f', '{}')}`, null, ['g', 'h']],
+      ['`core:n`: A skeleton must declare what is built in beside the module: `g`, `h`.']
+    ],
+    [
+      'a built-in member which neither declares',
+      [`${DOC}${declared('f', '{}')}`, declared('g'), ['g', 'h']],
+      ['`core:n`: The skeleton must declare `h`, which is built in.']
+    ],
+    [
+      'a built-in member which both declare',
+      [`${DOC}${declared('f', '{}')}`, declared('f'), ['f']],
+      ['`core:n`: Cannot export `f` from the module: it is built in.']
+    ],
+    [
+      'a member of the module\'s which both declare',
+      [`${DOC}${declared('f', '{}')}`, `${declared('f')}${declared('g')}`, ['g']],
+      ['`core:n`: Cannot declare `f` in a skeleton: it is not built in.']
+    ],
+    [
+      'a doc comment on the skeleton beside a module',
+      [`${DOC}${declared('f', '{}')}`, `${DOC}${declared('g')}`, ['g']],
+      ['`core:n`: Cannot have a doc comment on the skeleton beside a module: '
+        + 'the namespace\'s is the module\'s.']
+    ],
+    [
+      'the problems of each file, a syntax error among them',
+      [declared('f', '{}'), 'export fn', ['g']],
+      [
+        expect.stringMatching(/^s\.flan:1:10: /),
+        '`core:n`: No doc comment on the module.'
+      ]
+    ]
+  ])('reports %s', (what_unused, args, problems) => {
+    const [module, skeleton, builtInNames] =
+      /** @type {Parameters<typeof read>} */ (args);
+
+    expect(problemsOf(module, skeleton, builtInNames)).toStrictEqual(problems);
+  });
+});

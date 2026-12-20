@@ -6,9 +6,9 @@
 
 /**
  * A namespace, an import source which a system Flan module gives its
- * members, or a skeleton declares them, as the reference documents it. This
- * and what it holds are the reference's content, with nothing of how a page
- * lays it out.
+ * members, or a skeleton declares them, or each of the two some of them, as the
+ * reference documents it. This and what it holds are the reference's content,
+ * with nothing of how a page lays it out.
  */
 export class ReferenceNamespace {
   /** @type {string} The scheme: `core` or `sys`. */
@@ -45,15 +45,25 @@ export class ReferenceNamespace {
   #isSkeleton;
 
   /**
+   * @type {?ReferenceNamespace} What the skeleton beside the module declares,
+   * the source's built-in members; or `null` if there is no such skeleton. Its
+   * doc is empty, since this one's is the namespace's.
+   */
+  #skeleton;
+
+  /**
    * Constructs an instance.
    *
    * @param {{ scheme: string, name: string, sourcePath: string, doc: string,
    *   exports: Array<ReferenceConst|ReferenceFunction>,
-   *   builtInNames: ReadonlyArray<string>, isSkeleton: boolean }} fields What
-   *   it is made of (see the fields).
+   *   builtInNames: ReadonlyArray<string>, isSkeleton: boolean,
+   *   skeleton?: ?ReferenceNamespace }} fields What it is made of (see the
+   *   fields).
    */
-  constructor(
-      { scheme, name, sourcePath, doc, exports, builtInNames, isSkeleton }) {
+  constructor({
+    scheme, name, sourcePath, doc, exports, builtInNames, isSkeleton,
+    skeleton = null
+  }) {
     this.#scheme       = scheme;
     this.#name         = name;
     this.#sourcePath   = sourcePath;
@@ -61,6 +71,7 @@ export class ReferenceNamespace {
     this.#exports      = Object.freeze([...exports]);
     this.#builtInNames = Object.freeze([...builtInNames].sort());
     this.#isSkeleton   = isSkeleton;
+    this.#skeleton     = skeleton;
     Object.freeze(this);
   }
 
@@ -92,9 +103,26 @@ export class ReferenceNamespace {
     return this.#name;
   }
 
+  /**
+   * @returns {ReadonlyArray<ReferenceNamespace>} This, and then what the
+   * skeleton beside the module declares, if there is one. The namespace's
+   * exports are those of both.
+   */
+  get parts() {
+    return (this.#skeleton === null) ? [this] : [this, this.#skeleton];
+  }
+
   /** @returns {string} The scheme. */
   get scheme() {
     return this.#scheme;
+  }
+
+  /**
+   * @returns {?ReferenceNamespace} What the skeleton beside the module
+   * declares, or `null` if there is none.
+   */
+  get skeleton() {
+    return this.#skeleton;
   }
 
   /** @returns {string} The source, as an import writes it. */

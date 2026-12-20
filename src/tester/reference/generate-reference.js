@@ -11,9 +11,10 @@
  * (so build first, with `scripts/dev-build --js`). No build holds the
  * skeletons, so they are read from `src/flan-system/skeletons/core/`. The
  * built-in members of a source, which its skeleton is checked against, and the
- * names of the sources, are from the library's own records. We read each module
- * into a `ReferenceNamespace` (see `ModuleReader`), and then render them all
- * (see `ReferenceRenderer`, which has the whole layout).
+ * names of the sources, are from the library's own records. We read each
+ * source's module, skeleton, or both into a `ReferenceNamespace` (see
+ * `NamespaceReader`), and then render them all (see `ReferenceRenderer`, which
+ * has the whole layout).
  *
  * Without `--check`, we write each file which differs, and remove each file of
  * the directory which is not one of them. With `--check`, we write nothing,
@@ -29,7 +30,7 @@ import { basename, join } from 'node:path';
 import { argv, exit, stderr } from 'node:process';
 import { pathToFileURL } from 'node:url';
 
-import { ModuleReader } from './ModuleReader.js';
+import { NamespaceReader } from './NamespaceReader.js';
 import { ReferenceFiles } from './ReferenceFiles.js';
 import { ReferenceProblems } from './ReferenceProblems.js';
 import { ReferenceRenderer } from './ReferenceRenderer.js';
@@ -73,17 +74,22 @@ async function main(args) {
   const load         = async (path) => import(pathToFileURL(
     join(projectDir, 'out/flan-js/node_modules/@this', path)).href);
 
-  const { FabricFunction }    = await load('data-model/index.js');
+  const { FabricFunction, FabricRecord } = await load('data-model/index.js');
   const { FlanSyntaxError }   = await load('error/index.js');
-  const { TopLevelBlocks }    = await load('flan-ast/index.js');
+  const { Block, Program, TopLevelBlocks, VarRef } =
+    await load('flan-ast/index.js');
+  const { ImportSources, Vat } = await load('flan-exec/index.js');
   const { FlanParser }        = await load('flan-parse/index.js');
   const { CoreSources }       = await load('std-builtins/index.js');
-  const { FabricIntrinsics }  = await load('std-core/index.js');
+  const { FabricGuard, FabricIntrinsics } = await load('std-core/index.js');
   const { CORE_FLAN_SOURCES } = await load('flan-exec/generated/core-sources.js');
   const { SYS_FLAN_SOURCES }  = await load('flan-exec/generated/sys-sources.js');
 
-  const library     = { FabricFunction, FlanParser, TopLevelBlocks };
-  const builtInsOf  = (name) => {
+  const library    = {
+    Block, FabricFunction, FabricGuard, FabricRecord, FlanParser,
+    FlanSyntaxError, ImportSources, Program, TopLevelBlocks, VarRef, Vat
+  };
+  const builtInsOf = (name) => {
     const record =
       CoreSources.recordElseNull(name, FabricIntrinsics.STANDARD);
 
@@ -91,54 +97,37 @@ async function main(args) {
       ? []
       : [...record.keys()].map((key) => [key, record.getElseNull(key)]));
   };
-  const namespaces  = [];
-  const problems    = [];
-  const skeletons   = readSkeletons(projectDir).filter(([name]) => {
-    const isAlone = !Object.hasOwn(CORE_FLAN_SOURCES, name);
-
-    if (!isAlone) {
-      problems.push(`\`core:${name}\`: Cannot have a skeleton as well as a `
-        + 'module.');
-    }
-
-    return isAlone;
-  });
-  const coreModules = [
-    ...Object.entries(CORE_FLAN_SOURCES).map(([name, text]) => ({
-      scheme:       'core',
+  const modules    = new Map(Object.entries(CORE_FLAN_SOURCES));
+  const skeletons  = new Map(readSkeletons(projectDir));
+  const coreNames  = [...new Set([...modules.keys(), ...skeletons.keys()])];
+  const fileOf     = (dir, texts, name) => (texts.has(name)
+    ? { sourcePath: `${dir}/${name}.flan`, text: String(texts.get(name)) }
+    : null);
+  const sources    = [
+    ...coreNames.sort().map((name) => ({
+      scheme:   'core',
       name,
-      sourcePath:   `src/flan-system/core/${name}.flan`,
-      text:         String(text),
-      builtInNames: [...builtInsOf(name).keys()]
+      module:   fileOf('src/flan-system/core', modules, name),
+      skeleton: fileOf(SKELETON_DIR, skeletons, name),
+      builtIns: builtInsOf(name)
     })),
-    ...skeletons.map(([name, text]) => ({
-      scheme:       'core',
-      name,
-      sourcePath:   `${SKELETON_DIR}/${name}.flan`,
-      text,
-      builtInNames: [],
-      skeletonOf:   builtInsOf(name)
-    }))
-  ].sort((a, b) => (a.name < b.name) ? -1 : 1);
-  const modules     = [
-    ...coreModules,
     ...Object.entries(SYS_FLAN_SOURCES).map(([name, text]) => ({
-      scheme:       'sys',
+      scheme:   'sys',
       name,
-      sourcePath:   `src/flan-system/${name}.flan`,
-      text:         String(text),
-      builtInNames: []
+      module:   { sourcePath: `src/flan-system/${name}.flan`, text: String(text) },
+      skeleton: null,
+      builtIns: new Map()
     }))
   ];
+  const namespaces = [];
+  const problems   = [];
 
-  for (const module of modules) {
+  for (const source of sources) {
     try {
-      namespaces.push(new ModuleReader(library, module).read());
+      namespaces.push(new NamespaceReader(library, source).read());
     } catch (e) {
       if (e instanceof ReferenceProblems) {
         problems.push(...e.problems);
-      } else if (e instanceof FlanSyntaxError) {
-        problems.push(/** @type {*} */ (e).message);
       } else {
         throw e;
       }
@@ -154,7 +143,7 @@ async function main(args) {
   }
 
   const sourcesWithNoPage = [...builtInsOf('').keys()]
-    .filter((name) => !coreModules.some((module) => module.name === name))
+    .filter((name) => !coreNames.includes(name))
     .map((name) => `core:${name}`);
   const files = new ReferenceFiles(projectDir, ReferenceRenderer.DIR,
     new ReferenceRenderer(namespaces, sourcesWithNoPage).render());

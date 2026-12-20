@@ -9,21 +9,25 @@ import { ReferenceProblems } from './ReferenceProblems.js';
 import { SkeletonChecker } from './SkeletonChecker.js';
 
 /**
- * @typedef {{ FabricFunction: *, FlanParser: *, TopLevelBlocks: * }}
- * ReaderLibrary
- * The classes of the `flan` library which a reader uses: `@this/data-model`'s
- * `FabricFunction`, `@this/flan-parse`'s `FlanParser`, and `@this/flan-ast`'s
- * `TopLevelBlocks`.
+ * @typedef {{ FabricFunction: *, FlanParser: *, TopLevelBlocks: *,
+ *   Block?: *, FabricGuard?: *, FabricRecord?: *, FlanSyntaxError?: *,
+ *   ImportSources?: *, Program?: *, VarRef?: *, Vat?: * }} ReaderLibrary
+ * The classes of the `flan` library which the readers use. Those which may be
+ * left out are just for a skeleton's constants, but for `FlanSyntaxError`,
+ * which is for `NamespaceReader`.
  */
 /**
  * @typedef {{ scheme: string, name: string, sourcePath: string, text: string,
  *   builtInNames: ReadonlyArray<string>,
- *   skeletonOf?: ?ReadonlyMap<string, *> }} TypeModuleFacts
+ *   skeletonOf?: ?ReadonlyMap<string, *>, isBesideModule?: boolean,
+ *   skeleton?: ?ReferenceNamespace }} TypeModuleFacts
  * A module to read: its source's scheme and name, the path of its file
  * relative to the project directory, its text, the names of the built-in
  * members its source has beside what it exports, and, for a skeleton, the
  * built-in members it declares, by name (`null`, the default, for a module
- * which is no skeleton).
+ * which is no skeleton). For a source with both a module and a skeleton, also
+ * whether this is the skeleton (`false` by default), or, for the module, what
+ * was read of the skeleton (`null` by default).
  */
 
 /**
@@ -89,9 +93,12 @@ export class ModuleReader {
    */
   read() {
     const {
-      scheme, name, sourcePath, builtInNames, skeletonOf = null
+      scheme, name, sourcePath, builtInNames, skeletonOf = null,
+      isBesideModule = false, skeleton = null
     } = this.#module;
-    const doc     = this.#docOf(this.#program.doc, 'the module');
+    const doc     = isBesideModule
+      ? this.#noDocOf(this.#program.doc)
+      : this.#docOf(this.#program.doc, 'the module');
     const exports = this.#program.exports
       .map((exported) => this.#exportOf(this.#definitions.get(exported)));
 
@@ -110,7 +117,8 @@ export class ModuleReader {
 
     return new ReferenceNamespace({
       scheme, name, sourcePath, doc, exports, builtInNames,
-      isSkeleton: skeletonOf !== null
+      isSkeleton: skeletonOf !== null,
+      skeleton
     });
   }
 
@@ -231,6 +239,21 @@ export class ModuleReader {
         ? null
         : new DocText(resultDoc).text
     });
+  }
+
+  /**
+   * Checks that a skeleton beside a module has no doc comment of its own.
+   *
+   * @param {?string} doc Its text, or `null` if there is none.
+   * @returns {string} The empty string.
+   */
+  #noDocOf(doc) {
+    if (doc !== null) {
+      this.#addProblem('Cannot have a doc comment on the skeleton beside a '
+        + 'module: the namespace\'s is the module\'s');
+    }
+
+    return '';
   }
 
   /**

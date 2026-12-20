@@ -904,8 +904,8 @@ what that script makes of the doc comments of the system Flan modules in
 A file which is out of date, missing, or left over is an error, and so is a
 module which the reference cannot be made from, such as one with no doc comment,
 or which exports a function whose arguments have no docs. A skeleton is also
-checked against the built-in members it declares, and an error names each
-difference (see "Skeletons" in the [Flan coding
+checked against the built-in members it declares, their values included, and an
+error names each difference (see "Skeletons" in the [Flan coding
 guidelines](./coding-guidelines/flan.md#skeletons)). The modules, and the
 built-in members, are those the built JS tree holds; the skeletons are read from
 `src/`. After changing any of them, rebuild, and then regenerate the reference:
