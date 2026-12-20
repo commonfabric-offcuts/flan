@@ -171,7 +171,7 @@ bytes converts back with `as Blob`; see [`array`](./array.md#methods).)
 ### Inclusive slice operator `x[i..j]`
 
 ```
-."op [..]"(start :: Int, end? :: Int) :: Blob
+."op [..]"(start :: Int, end :: ?Int) :: Blob
 ```
 
 What the [slice
@@ -184,7 +184,7 @@ not less than the start. A slice of the whole value is the value itself.
 ### Exclusive slice operator `x[i..!j]`
 
 ```
-."op [..!]"(start :: Int, end? :: Int) :: Blob
+."op [..!]"(start :: Int, end :: ?Int) :: Blob
 ```
 
 What the slice form `[start..!end]` calls: as `op [..]`, with `end` not
@@ -237,7 +237,7 @@ The length in bytes.
 ### `.locate()`
 
 ```
-.locate(item :: Int, from: ?from :: Int) :: ?Int
+.locate(item :: Int, from: from :: ?Int) :: ?Int
 ```
 
 The index of the first occurrence of the given byte, at or after `from:`, or
@@ -246,7 +246,7 @@ The index of the first occurrence of the given byte, at or after `from:`, or
 ### `.locateLast()`
 
 ```
-.locateLast(item :: Int, from: ?from :: Int) :: ?Int
+.locateLast(item :: Int, from: from :: ?Int) :: ?Int
 ```
 
 The index of the last occurrence of the given byte, at or before `from:`, or
@@ -255,7 +255,7 @@ The index of the last occurrence of the given byte, at or before `from:`, or
 ### `.locateSeq()`
 
 ```
-.locateSeq(blob :: Blob, from: ?from :: Int) :: ?Int
+.locateSeq(blob :: Blob, from: from :: ?Int) :: ?Int
 ```
 
 The index of the first place the bytes of the given blob occur in this one,
@@ -264,7 +264,7 @@ starting at or after `from:`, or `void` where there is none.
 ### `.locateLastSeq()`
 
 ```
-.locateLastSeq(blob :: Blob, from: ?from :: Int) :: ?Int
+.locateLastSeq(blob :: Blob, from: from :: ?Int) :: ?Int
 ```
 
 The index of the last place the bytes of the given blob occur in this one,

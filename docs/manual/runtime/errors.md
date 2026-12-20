@@ -9,7 +9,7 @@ Runtime library: rendering errors
   catalog has), the catalog's message, from its facts; for any other pickle, and
   for a system problem whose payload lacks a fact, its compact `debug` form.
   Given an `Error`, its problem's message.
-* `locationOf(span :: Span, text? :: String) :: ?String`: where a
+* `locationOf(span :: Span, text :: ?String) :: ?String`: where a
   span is. With the source text, by lines and columns,
   <code><i>path</i>:<i>line</i>:<i>column</i></code>, then
   <code>-<i>column</i></code> (or <code>-<i>line</i>:<i>column</i></code>) for

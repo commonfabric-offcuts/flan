@@ -63,9 +63,9 @@ programs](./vats.md#top-level-programs)). Like `debug`, it has `write` and no
 ```
 .inspect(
   value :: Any,
-  layout: ?layout :: Symbol,
-  indent: ?indent :: Int,
-  width: ?width :: Int | @none
+  layout: layout :: ?Symbol,
+  indent: indent :: ?Int,
+  width: width :: ?Int | @none
 ) :: String
 ```
 
@@ -84,12 +84,12 @@ style for; no `incrementalWrites`, the string being made whole; and no
 .inspectTo(
   value :: Any,
   stream :: OutputStream,
-  layout: ?layout :: Symbol,
-  indent: ?indent :: Int,
-  prefixed: ?prefixed :: Boolean,
-  incrementalWrites: ?incrementalWrites :: Boolean,
-  palette: ?palette :: Record,
-  width: ?width :: Int | @none
+  layout: layout :: ?Symbol,
+  indent: indent :: ?Int,
+  prefixed: prefixed :: ?Boolean,
+  incrementalWrites: incrementalWrites :: ?Boolean,
+  palette: palette :: ?Record,
+  width: width :: ?Int | @none
 ) :: void
 ```
 

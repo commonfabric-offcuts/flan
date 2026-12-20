@@ -3,8 +3,8 @@ Flan AST types: `ProgramAst`
 
 ```ts
 type ProgramAst = #core.flan.ast.Program@1 {
-  imports? :: [...ImportAst], body :: ExpressionAst, exports? :: [...Symbol],
-  doc? :: String
+  imports :: ?[...ImportAst], body :: ExpressionAst, exports :: ?[...Symbol],
+  doc :: ?String
 }
 ```
 

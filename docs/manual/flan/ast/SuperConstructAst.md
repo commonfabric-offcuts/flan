@@ -3,7 +3,7 @@ Flan AST types: `SuperConstructAst`
 
 ```ts
 type SuperConstructAst = #core.flan.ast.SuperConstruct@1 {
-  args :: ExpressionAst, keywords? :: ExpressionAst
+  args :: ExpressionAst, keywords :: ?ExpressionAst
 }
 ```
 

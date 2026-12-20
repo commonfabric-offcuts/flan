@@ -4,7 +4,7 @@ Flan AST types: `MessageAst`
 ```ts
 type MessageAst = #core.flan.ast.Message@1 {
   name :: Symbol, args :: [...ExpressionAst],
-  keywords? :: [...(Symbol | ExpressionAst)]
+  keywords :: ?[...(Symbol | ExpressionAst)]
 }
 ```
 

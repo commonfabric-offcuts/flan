@@ -176,7 +176,7 @@ infinity, and `-0.0` is kept (`-0.0 * 1.0` is `-0.0`).
 ### Plus operators `+x` and `x + y`
 
 ```
-."op +"(other? :: Float) :: Float
+."op +"(other :: ?Float) :: Float
 ```
 
 With no argument, what the prefix operator `+` calls
@@ -186,7 +186,7 @@ operator `+` calls (<code><i>value</i> + <i>other</i></code>): the sum.
 ### Minus operators `-x` and `x - y`
 
 ```
-."op -"(other? :: Float) :: Float
+."op -"(other :: ?Float) :: Float
 ```
 
 With no argument, what the prefix operator `-` calls

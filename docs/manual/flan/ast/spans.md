@@ -6,7 +6,7 @@ the node is. It is a `Span`, a record of up to three fields, each of which
 may be left out:
 
 ```ts
-type Span = { path? :: String, start? :: Int, length? :: Int }
+type Span = { path :: ?String, start :: ?Int, length :: ?Int }
 ```
 
 * `path`: the source's path as it was used when the source was

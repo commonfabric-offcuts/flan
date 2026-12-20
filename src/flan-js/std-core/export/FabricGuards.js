@@ -120,7 +120,7 @@ export class FabricGuards {
 
   /**
    * Validates a `span:` keyword argument as a `Span` record
-   * (`{ path? :: String, start? :: Int, length? :: Int }`).
+   * (`{ path :: ?String, start :: ?Int, length :: ?Int }`).
    *
    * @param {BaseFabricValue} value The keyword's value.
    * @returns {ErrorSpan} The validated, frozen span.

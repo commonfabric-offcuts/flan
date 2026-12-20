@@ -3,8 +3,8 @@ Flan AST types: `ClassVarAst`
 
 ```ts
 type ClassVarAst = #core.flan.ast.ClassVar@1 {
-  name :: Symbol, guard? :: VarRefAst, opt? :: true, mutable? :: true,
-  memberClass? :: true, unused? :: true, doc? :: String
+  name :: Symbol, guard :: ?VarRefAst, opt :: ?true, mutable :: ?true,
+  memberClass :: ?true, unused :: ?true, doc :: ?String
 }
 ```
 

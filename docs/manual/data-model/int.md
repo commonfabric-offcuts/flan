@@ -120,7 +120,7 @@ infinitely many leading one bits.
 ### Plus operators `+x` and `x + y`
 
 ```
-."op +"(other? :: Int) :: Int
+."op +"(other :: ?Int) :: Int
 ```
 
 With no argument, what the prefix operator `+` calls
@@ -131,7 +131,7 @@ two.
 ### Minus operators `-x` and `x - y`
 
 ```
-."op -"(other? :: Int) :: Int
+."op -"(other :: ?Int) :: Int
 ```
 
 With no argument, what the prefix operator `-` calls

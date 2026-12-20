@@ -48,7 +48,7 @@ the stream's host settings say.
 ### `.printStr()`
 
 ```
-.printStr(string :: String, style: ?style :: Record) :: void
+.printStr(string :: String, style: style :: ?Record) :: void
 ```
 
 Prints a [`string`](../data-model/string.md)'s content as it is: no quotes, no
@@ -126,7 +126,7 @@ to the standard error
 
 The keyword argument of `printStr`, which it may be given or not, is:
 
-* `style? :: Record`: the style. Without it, the output is plain.
+* `style :: ?Record`: the style. Without it, the output is plain.
 
 In detail:
 
@@ -369,7 +369,7 @@ stream has these.
 #### `.mark()`
 
 ```
-.mark(maxBytes: ?n :: Int) :: StreamMark
+.mark(maxBytes: n :: ?Int) :: StreamMark
 ```
 
 Places a [`StreamMark`](#streammark) at the current reading position and begins

@@ -281,7 +281,7 @@ payload, which a pickle literal with an expression in it calls.
 ### `.message()`
 
 ```
-.message(name :: Symbol, args :: Array, keywords? :: Record) :: Message
+.message(name :: Symbol, args :: Array, keywords :: ?Record) :: Message
 ```
 
 [Makes a message](../data-model/message.md#the-method-message) from a name,

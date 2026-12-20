@@ -94,8 +94,8 @@ a value is expected, so that a consumer can tell "not yet" from "never" from
 The payload is a [`record`](record.md) of [`string`](string.md)s:
 
 ```json5
-{ reason :: "pending" | "syncing" | "error", errorKind? :: String,
-  message? :: String }
+{ reason :: "pending" | "syncing" | "error", errorKind :: ?String,
+  message :: ?String }
 ```
 
 * `reason`, which is always present, is one of:

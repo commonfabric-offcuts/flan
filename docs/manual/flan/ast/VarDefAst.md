@@ -3,8 +3,8 @@ Flan AST types: `VarDefAst`
 
 ```ts
 type VarDefAst = #core.flan.ast.VarDef@1 {
-  name :: Symbol, guard? :: VarRefAst, expr :: ExpressionAst, mutable? :: true,
-  opt? :: true, unused? :: true, doc? :: String
+  name :: Symbol, guard :: ?VarRefAst, expr :: ExpressionAst, mutable :: ?true,
+  opt :: ?true, unused :: ?true, doc :: ?String
 }
 ```
 

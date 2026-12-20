@@ -83,7 +83,7 @@ the end](#reading-to-the-end).
 ```
 .reader(
   stream :: RewindableInputStream,
-  split: ?split :: Symbol
+  split: split :: ?Symbol
 ) :: FormatReader
 ```
 
@@ -99,7 +99,7 @@ raises [`StreamNotRewindable`](../flan/errors.md#streamnotrewindable).
 ### `.parse()`
 
 ```
-.parse(text :: String | Blob, path: ?path :: String) :: Any
+.parse(text :: String | Blob, path: path :: ?String) :: Any
 ```
 
 Parses a whole text as exactly one value of the format, as `.readToEnd()` reads
@@ -112,12 +112,12 @@ further keyword arguments that `flanCode`'s `parse` takes.
 .write(
   stream :: OutputStream,
   value :: Any,
-  layout: ?layout :: Symbol,
-  indent: ?indent :: Int,
-  prefixed: ?prefixed :: Boolean,
-  incrementalWrites: ?incrementalWrites :: Boolean,
-  palette: ?palette :: Record,
-  width: ?width :: Int | @none
+  layout: layout :: ?Symbol,
+  indent: indent :: ?Int,
+  prefixed: prefixed :: ?Boolean,
+  incrementalWrites: incrementalWrites :: ?Boolean,
+  palette: palette :: ?Record,
+  width: width :: ?Int | @none
 ) :: void
 ```
 
@@ -332,26 +332,25 @@ text itself (so <code>string.parse(<i>blob</i>)</code> decodes a blob); and for
 `flanCode`, it is the program's AST, as from
 [reading Flan code](#reading-flan-code).
 
-The keyword argument `path? :: String` designates the text's
-source, as a stream's name does: a syntax error in the text is
-located in it, under that designation (`text` without it), as one in a
-stream's input is located under the stream's name; and the spans of a
-`flanCode` AST carry it as their `path`.
+The keyword argument `path :: ?String` designates the text's source, as a
+stream's name does: a syntax error in the text is located in it, under that
+designation (`text` without it), as one in a stream's input is located under the
+stream's name; and the spans of a `flanCode` AST carry it as their `path`.
 
 `flanCode`'s `parse` takes three more, which say what the text is a
 program of, as a maker of [vats](./vats.md) needs:
 
-* `form? :: @program | @topLevel | @expression`: `@program` (without it),
+* `form :: ?@program | @topLevel | @expression`: `@program` (without it),
   a program as a `flan` program file is, its body a `Block`; `@topLevel`, a
   top-level program as `fvi` runs one, which a vat runs
   [writing its own results](./vats.md#top-level-programs); or
   `@expression`, a program whose body is one expression (text of
   statements is an error).
-* `itemName? :: Symbol`: for `@topLevel` only (with another form, it is an
+* `itemName :: ?Symbol`: for `@topLevel` only (with another form, it is an
   error), the name the value a top-level program runs against is bound
   under (as `fvi` binds `it`). Without it, the program runs against no
   value.
-* `prelude? :: String`: import statements, and nothing else, which the
+* `prelude :: ?String`: import statements, and nothing else, which the
   program is parsed after, as if it began with them; the imports of them it
   uses are the program's own.
 
@@ -401,13 +400,13 @@ The keyword arguments of `write`, each optional, are these, and the
 [style keyword arguments](#the-style-keyword-arguments). The format is not
 among them: it is the format whose `write` is called.
 
-* `layout? :: Symbol`: `@compact` or `@indented`. Without it:
+* `layout :: ?Symbol`: `@compact` or `@indented`. Without it:
   `@indented`.
-* `indent? :: Int`: from 1 through 16, the number of spaces per level of
+* `indent :: ?Int`: from 1 through 16, the number of spaces per level of
   the indented layout. Without it: `2`.
-* `prefixed? :: Boolean`: whether to write the format's prefix. Without it:
+* `prefixed :: ?Boolean`: whether to write the format's prefix. Without it:
   `false`.
-* `incrementalWrites? :: Boolean`: whether to write the text as it is made.
+* `incrementalWrites :: ?Boolean`: whether to write the text as it is made.
   Without it: `false`.
 
 In detail:
@@ -511,9 +510,9 @@ from another.
 
 The style keyword arguments are two more of `write`'s:
 
-* `palette? :: Record`: the palette. Without it, the host's palette for the
+* `palette :: ?Record`: the palette. Without it, the host's palette for the
   stream, if it has one; else the output is plain.
-* `width? :: Int | @none`: from 50 through 10000, or `@none`. Without
+* `width :: ?Int | @none`: from 50 through 10000, or `@none`. Without
   it, the host's width for the stream, if it has one; else `@none`.
 
 In detail:

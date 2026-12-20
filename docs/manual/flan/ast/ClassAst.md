@@ -3,14 +3,14 @@ Flan AST types: `ClassAst`
 
 ```ts
 type ClassAst = #core.flan.ast.Class@1 {
-  name? :: Symbol, doc? :: String, final? :: true, superclass :: ExpressionAst,
-  instanceVars? :: [...ClassVarAst],
-  instanceConstructor :: FunctionAst, instanceMethods? :: [...FunctionAst],
-  finalMethodNames? :: [...Symbol], instanceFuncs? :: [...FunctionAst],
-  staticVars? :: [...ClassVarAst],
-  staticConstructor :: FunctionAst, staticMethods? :: [...FunctionAst],
-  staticFinalMethodNames? :: [...Symbol], staticFuncs? :: [...FunctionAst],
-  unused? :: true
+  name :: ?Symbol, doc :: ?String, final :: ?true, superclass :: ExpressionAst,
+  instanceVars :: ?[...ClassVarAst],
+  instanceConstructor :: FunctionAst, instanceMethods :: ?[...FunctionAst],
+  finalMethodNames :: ?[...Symbol], instanceFuncs :: ?[...FunctionAst],
+  staticVars :: ?[...ClassVarAst],
+  staticConstructor :: FunctionAst, staticMethods :: ?[...FunctionAst],
+  staticFinalMethodNames :: ?[...Symbol], staticFuncs :: ?[...FunctionAst],
+  unused :: ?true
 }
 ```
 

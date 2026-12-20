@@ -3,8 +3,8 @@ Flan AST types: `ImportAst`
 
 ```ts
 type ImportAst = #core.flan.ast.Import@1 {
-  source :: String, namespace? :: Symbol,
-  bindings? :: [...{ key :: Symbol, name :: Symbol }]
+  source :: String, namespace :: ?Symbol,
+  bindings :: ?[...{ key :: Symbol, name :: Symbol }]
 }
 ```
 

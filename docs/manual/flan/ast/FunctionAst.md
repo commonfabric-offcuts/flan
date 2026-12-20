@@ -3,9 +3,9 @@ Flan AST types: `FunctionAst`
 
 ```ts
 type FunctionAst = #core.flan.ast.Function@1 {
-  name? :: Symbol, args :: [...ArgAst], resultGuard? :: ResultGuardAst,
-  expr :: ExpressionAst, doc? :: String, resultDoc? :: String,
-  resultOpt? :: true, unused? :: true
+  name :: ?Symbol, args :: [...ArgAst], resultGuard :: ?ResultGuardAst,
+  expr :: ExpressionAst, doc :: ?String, resultDoc :: ?String,
+  resultOpt :: ?true, unused :: ?true
 }
 ```
 

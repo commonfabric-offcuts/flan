@@ -3,9 +3,9 @@ Flan AST types: `ArgAst`
 
 ```ts
 type ArgAst = #core.flan.ast.Arg@1 {
-  name? :: Symbol,
+  name :: ?Symbol,
   kind :: @required | @opt | @rest | @keyword | @optKeyword | @keywordRest,
-  key? :: Symbol, doc? :: String, unused? :: true, guard? :: VarRefAst
+  key :: ?Symbol, doc :: ?String, unused :: ?true, guard :: ?VarRefAst
 }
 ```
 

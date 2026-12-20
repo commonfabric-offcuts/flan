@@ -275,7 +275,7 @@ Record`: `{ ...pairs }`. (The reverses are `string`'s, `blob`'s, and
 ### Inclusive slice operator `x[i..j]`
 
 ```
-."op [..]"(start :: Int, end? :: Int) :: Array
+."op [..]"(start :: Int, end :: ?Int) :: Array
 ```
 
 What the [slice
@@ -289,7 +289,7 @@ start. A slice of the whole value is the value itself.
 ### Exclusive slice operator `x[i..!j]`
 
 ```
-."op [..!]"(start :: Int, end? :: Int) :: Array
+."op [..!]"(start :: Int, end :: ?Int) :: Array
 ```
 
 What the slice form `[start..!end]` calls: as `op [..]`, with `end` not
@@ -377,7 +377,7 @@ The length, which includes holes.
 ### `.locate()`
 
 ```
-.locate(item :: Any, from: ?from :: Int) :: ?Int
+.locate(item :: Any, from: from :: ?Int) :: ?Int
 ```
 
 The index of the first element equal to the given value, at or after `from:`,
@@ -386,7 +386,7 @@ or `void` where there is none.
 ### `.locateLast()`
 
 ```
-.locateLast(item :: Any, from: ?from :: Int) :: ?Int
+.locateLast(item :: Any, from: from :: ?Int) :: ?Int
 ```
 
 The index of the last element equal to the given value, at or before `from:`,
@@ -395,7 +395,7 @@ or `void` where there is none.
 ### `.locateSeq()`
 
 ```
-.locateSeq(array :: Array, from: ?from :: Int) :: ?Int
+.locateSeq(array :: Array, from: from :: ?Int) :: ?Int
 ```
 
 The index of the first place the elements of the given array occur in this
@@ -405,7 +405,7 @@ one, in order and with no hole among them, starting at or after `from:`, or
 ### `.locateLastSeq()`
 
 ```
-.locateLastSeq(array :: Array, from: ?from :: Int) :: ?Int
+.locateLastSeq(array :: Array, from: from :: ?Int) :: ?Int
 ```
 
 The index of the last place the elements of the given array occur in this
