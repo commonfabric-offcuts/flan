@@ -62,7 +62,7 @@ function pagesOf(classes, undeclaredClassNames = []) {
     scheme: 'core', name: 'n', sourcePath: 'src/n.flan', doc: 'A namespace.',
     exports: [], isSkeleton: true, classes,
     undeclaredClassNames
-  })], []).render();
+  })]).render();
 
   return (path) => pages.get(`docs/reference/${path}`) ?? '';
 }

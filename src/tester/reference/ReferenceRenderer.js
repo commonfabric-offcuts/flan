@@ -28,12 +28,6 @@ export class ReferenceRenderer {
   /** @type {ReadonlyArray<ReferenceNamespace>} The namespaces, in order. */
   #namespaces;
 
-  /**
-   * @type {ReadonlyArray<string>} The `core:` sources which no module gives
-   * anything to and no skeleton declares, and which so have no page, sorted.
-   */
-  #sourcesWithNoPage;
-
   /** @type {PageLinks} The links from the docs' text. */
   #links;
 
@@ -42,13 +36,10 @@ export class ReferenceRenderer {
    *
    * @param {Array<ReferenceNamespace>} namespaces The namespaces, in the order
    *   the index has them.
-   * @param {Array<string>} sourcesWithNoPage The `core:` sources which have
-   *   no namespace among them.
    */
-  constructor(namespaces, sourcesWithNoPage) {
-    this.#namespaces        = Object.freeze([...namespaces]);
-    this.#sourcesWithNoPage = Object.freeze([...sourcesWithNoPage].sort());
-    this.#links             = new PageLinks(new Map(namespaces.flatMap((ns) => {
+  constructor(namespaces) {
+    this.#namespaces = Object.freeze([...namespaces]);
+    this.#links      = new PageLinks(new Map(namespaces.flatMap((ns) => {
       const path = ReferenceRenderer.#pathOf(ns);
 
       return [
@@ -148,12 +139,12 @@ export class ReferenceRenderer {
    * @returns {string} Its text.
    */
   #index() {
-    const path       = ReferenceRenderer.#INDEX_PATH;
-    const coreManual = ReferenceRenderer.#manualLink(path, 'core');
-    const itemsOf    = (scheme) => this.#namespaces
+    const path    = ReferenceRenderer.#INDEX_PATH;
+    const itemsOf = (scheme) => this.#namespaces
       .filter((ns) => ns.scheme === scheme)
       .flatMap((ns) => this.#indexItem(ns));
-    const lines      = [
+
+    return LayoutUtil.textOf([
       LayoutUtil.marker('the modules in `src/flan-system/`'),
       '',
       'Reference',
@@ -171,26 +162,12 @@ export class ReferenceRenderer {
       ...MarkdownFiller.fill('Any program can import from these, and from '
         + '`core:` itself, which binds each one by its name.'),
       '',
-      ...itemsOf('core')
-    ];
-
-    if (this.#sourcesWithNoPage.length !== 0) {
-      lines.push('', ...MarkdownFiller.fill('These others, which are built in, '
-        + `have no page here. ${coreManual} in the manual states what each one `
-        + 'holds, with a link to its documentation.'), '');
-
-      for (const source of this.#sourcesWithNoPage) {
-        lines.push(`* ${LayoutUtil.codeSpan(source)}`);
-      }
-    }
-
-    lines.push(
+      ...itemsOf('core'),
       '', '## `sys:`', '',
       ...MarkdownFiller.fill(ReferenceRenderer.#internalNotice(path,
         'These namespaces are', 'any of them', 'They')),
-      '', ...itemsOf('sys'));
-
-    return LayoutUtil.textOf(lines);
+      '', ...itemsOf('sys')
+    ]);
   }
 
   /**

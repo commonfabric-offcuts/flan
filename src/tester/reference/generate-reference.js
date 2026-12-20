@@ -12,7 +12,8 @@
  * skeletons, so they are read from `src/flan-system/skeletons/core/`: one for a
  * source, and one for each of its built-in classes, in a directory of the
  * source's name beside it, each of which has a page of its own. A class may
- * have no skeleton, which the pages state. The built-in members of a source,
+ * have no skeleton, which the pages state, but a source whose members are built
+ * in must have one. The built-in members of a source,
  * which its skeletons are checked against, and the names of the sources, are
  * from the library's own records. We read each source's files into a
  * `ReferenceNamespace` (see `NamespaceReader`), and then render them all (see
@@ -134,7 +135,8 @@ async function main(args) {
   const modules    = new Map(Object.entries(CORE_FLAN_SOURCES));
   const skeletons  = readSkeletons(projectDir, SKELETON_DIR);
   const coreNames  = [...new Set([
-    ...modules.keys(), ...skeletons.keys(), ...readClassDirs(projectDir)
+    ...membersOf('').map(([name]) => name), ...modules.keys(),
+    ...skeletons.keys(), ...readClassDirs(projectDir)
   ])];
   const sources    = [
     ...coreNames.sort().map((name) => ({
@@ -182,11 +184,8 @@ async function main(args) {
     return 1;
   }
 
-  const sourcesWithNoPage = [...builtInsOf('').keys()]
-    .filter((name) => !coreNames.includes(name))
-    .map((name) => `core:${name}`);
   const files = new ReferenceFiles(projectDir, ReferenceRenderer.DIR,
-    new ReferenceRenderer(namespaces, sourcesWithNoPage).render());
+    new ReferenceRenderer(namespaces).render());
 
   if (!check) {
     files.write();

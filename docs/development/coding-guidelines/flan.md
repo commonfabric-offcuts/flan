@@ -148,7 +148,7 @@ module's, written to cover both. The skeleton has none, and begins with the
 comment which says that it is a skeleton, and which names the module.
 
 The generator reports a member which both export, or a built-in one which neither
-does, and so a module whose source has built-in members but no skeleton.
+does, and so a source which has built-in members but no skeleton.
 
 ### Skeletons of classes
 

@@ -163,6 +163,11 @@ describe('read()', () => {
       ['`core:n`: A skeleton must declare what is built in beside the module: `g`, `h`.']
     ],
     [
+      'a source which has neither',
+      [null, null, ['g', 'h']],
+      ['`core:n`: A skeleton must declare what is built in: `g`, `h`.']
+    ],
+    [
       'a built-in member which neither declares',
       [`${DOC}${declared('f', '{}')}`, declared('g'), ['g', 'h']],
       ['`core:n`: The skeleton must declare `h`, which is built in.']

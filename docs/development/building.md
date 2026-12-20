@@ -906,7 +906,8 @@ module which the reference cannot be made from, such as one with no doc comment,
 or which exports a function whose arguments have no docs. A skeleton is also
 checked against the built-in members it declares, their values included, and an
 error names each difference (see "Skeletons" in the [Flan coding
-guidelines](./coding-guidelines/flan.md#skeletons)). A built-in class which has
+guidelines](./coding-guidelines/flan.md#skeletons)). A `core:` source which has
+built-in members and no skeleton is an error. A built-in class which has
 no skeleton is not an error, and the pages name it. The modules, and the
 built-in members, are those the built JS tree holds; the skeletons are read from
 `src/`. After changing any of them, rebuild, and then regenerate the reference:

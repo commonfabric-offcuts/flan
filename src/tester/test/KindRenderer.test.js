@@ -38,7 +38,7 @@ function pageOf(names, kinds, fields = {}) {
     kinds, isSkeleton: true, ...fields
   });
 
-  return new ReferenceRenderer([namespace], []).render()
+  return new ReferenceRenderer([namespace]).render()
     .get('docs/reference/core/n.md') ?? '';
 }
 

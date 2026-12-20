@@ -19,7 +19,7 @@ import { ReferenceProblems } from './ReferenceProblems.js';
  *   classSkeletons?: ReadonlyMap<string, TypeSourceFile>,
  *   builtIns: ReadonlyMap<string, *> }} TypeNamespaceFacts
  * An import source to read: its scheme and name; its module and its skeleton
- * (each `null` if it has none, but not both); the skeletons of its built-in
+ * (each `null` if it has none); the skeletons of its built-in
  * classes, by the classes' names (none, by default); and its built-in members,
  * by name, a class as its `BuiltInClass`, and a value which has methods beyond
  * those of its class as its `BuiltInValue`.
@@ -80,21 +80,22 @@ export class NamespaceReader {
     });
     const ofModule   = this.#readFile(module, { skeleton: ofSkeleton });
 
-    if (module !== null) {
-      const source = `\`${scheme}:${name}\``;
+    const source     = `\`${scheme}:${name}\``;
 
-      if ((skeleton === null) && (builtIns.size !== 0)) {
-        const names = [...builtIns.keys()].map((key) => `\`${key}\``);
+    // With the skeletons of classes, `#readClasses()` has noted it.
+    if ((skeleton === null) && (builtIns.size !== 0)
+        && (classSkeletons.size === 0)) {
+      const names = [...builtIns.keys()].map((key) => `\`${key}\``);
 
-        this.#problems.push(`${source}: A skeleton must declare what is built `
-          + `in beside the module: ${names.join(', ')}.`);
-      }
+      this.#problems.push(`${source}: A skeleton must declare what is built in`
+        + `${(module === null) ? '' : ' beside the module'}: `
+        + `${names.join(', ')}.`);
+    }
 
-      for (const item of ofModule?.exports ?? []) {
-        if (builtIns.has(item.name)) {
-          this.#problems.push(`${source}: Cannot export \`${item.name}\` from `
-            + 'the module: it is built in.');
-        }
+    for (const item of ofModule?.exports ?? []) {
+      if (builtIns.has(item.name)) {
+        this.#problems.push(`${source}: Cannot export \`${item.name}\` from `
+          + 'the module: it is built in.');
       }
     }
 

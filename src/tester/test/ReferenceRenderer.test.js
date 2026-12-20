@@ -54,7 +54,7 @@ function pageOf(fields = {}) {
     ...fields
   });
 
-  return new ReferenceRenderer([namespace], []).render()
+  return new ReferenceRenderer([namespace]).render()
     .get(`docs/reference/${namespace.scheme}/n.md`) ?? '';
 }
 
@@ -328,7 +328,7 @@ describe('a signature', () => {
 });
 
 describe('the index', () => {
-  test('lists the namespaces by scheme, and the sources with no page', () => {
+  test('lists the namespaces by scheme', () => {
     const namespaceOf = (scheme) => new ReferenceNamespace({
       scheme,
       name:       'n',
@@ -338,11 +338,11 @@ describe('the index', () => {
       isSkeleton: false
     });
     const index = new ReferenceRenderer(
-      [namespaceOf('core'), namespaceOf('sys')],
-      ['core:b', 'core:a']).render().get('docs/reference/README.md');
+      [namespaceOf('core'), namespaceOf('sys')])
+      .render().get('docs/reference/README.md');
 
     expect(index).toMatch(
-      /^## `core:`$[^]*^\* \[`core:n`\][^]*^\* `core:a`\n\* `core:b`$[^]*^## `sys:`$[^]*^\*\*Internal:\*\*[^]*^\* \[`sys:n`\]/m);
+      /^## `core:`$[^]*^\* \[`core:n`\][^]*^## `sys:`$[^]*^\*\*Internal:\*\*[^]*^\* \[`sys:n`\]/m);
     expect(index).toContain(
       '* [`core:n`](./core/n.md): About core, see [it](./core/n.md#f).');
   });
