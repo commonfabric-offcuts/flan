@@ -18,14 +18,17 @@ govern documentation as much as code.
 * Each [future direction](../manual/future-directions/README.md) has a page of
   its own in the manual. The README there lists them, each link being the page's
   title, and says nothing of what is in any one of them.
-* The [reference](../../src/flan-system/) is generated from the doc comments of
-  the system Flan modules, and of the
-  [skeletons](./coding-guidelines/flan.md#skeletons) which declare what is built
-  in, and is never edited by hand (see "Linting" in
-  [building](./building.md#linting)). It is the authority on what each method of
-  a built-in class does, the constructor included. The manual is the authority
-  on the rest of what the reference covers. [What goes where](#what-goes-where)
-  has the rule for each kind of statement.
+* The [reference](../../src/flan-system/) is the doc comments of the system Flan
+  modules, and of the [skeletons](./coding-guidelines/flan.md#skeletons) which
+  declare what is built in. Its pages are made from them when the site is built,
+  and are not in the repository. So it is read on the
+  [site](https://commonfabric-offcuts.github.io/flan/reference/), in a local
+  build of it with `scripts/dev-build-site` (see
+  [building](./building.md#building-the-manual-as-a-site)), or in the `.flan`
+  files themselves, which have the same text. It is the authority on what each
+  method of a built-in class does, the constructor included. The manual is the
+  authority on the rest of what the reference covers. [What goes
+  where](#what-goes-where) has the rule for each kind of statement.
 * Each <code>src/<i>tree</i>/README.md</code> is the authority on what that tree
   delivers: the library, the CLI, and the environments they run in.
 * The top-level `README.md` is an overview, with pointers and a few examples.
@@ -282,16 +285,15 @@ of its own.
     [README](../manual/flan/ast/README.md#types). Prose calls a node by its
     tag's name, "an `If`", "the `Block`'s `result`", and uses the type's
     name where it is about the type, "checked against `ProgramAst`".
-* A method reference (a class's page in the generated
-  [reference](../../src/flan-system/), or a section of a page there or in the
-  manual for other methods: see [what goes where](#what-goes-where)) gives each
-  method an entry of its own, in one shape: a heading one level below its
-  section's; then the method's signature, in a fenced block, in the type
-  notation above; then its description, minimal but sufficient. In the manual,
-  that is a short paragraph. In the reference, its arguments, its result, and an
-  example follow it, each apart. A signature which does not fit on one line has
-  one argument per line, as a list in Flan does, with the `)` and the result on
-  a line of their own. In detail:
+* A method reference (a class's page in the [reference](../../src/flan-system/),
+  or a section of a page there or in the manual for other methods: see [what
+  goes where](#what-goes-where)) gives each method an entry of its own, in one
+  shape: a heading one level below its section's; then the method's signature,
+  in a fenced block, in the type notation above; then its description, minimal
+  but sufficient. In the manual, that is a short paragraph. In the reference,
+  its arguments, its result, and an example follow it, each apart. A signature
+  which does not fit on one line has one argument per line, as a list in Flan
+  does, with the `)` and the result on a line of their own. In detail:
   * **Headings.** The heading is the method's name as called, with `()` for a
     method and without for a getter (`.filter()`, `.length`); a method whose
     name is not an identifier (an operator's or a bracket form's) is headed by
@@ -299,7 +301,7 @@ of its own.
     Index operator `x[i]` (or `x[k]`, where the argument is a key), Coercion
     operator `x as C`, Call operator `f(x)`, Division operator `x / y`, Plus
     operators `+x` and `x + y`. The words come from a fixed table of the
-    operator methods' names, which a generator uses too:
+    operator methods' names, which the reference's pages are made with too:
     * Index, Inclusive slice, Exclusive slice, Call, Construction, Coercion,
       Class-side coercion (`op as from`), Instance-test.
     * Plus, Minus, Multiplication, Division, Remainder, Exponentiation, Left
@@ -325,7 +327,7 @@ of its own.
     once, in the opening paragraphs of the manual's "Methods" section. Where a
     section of the manual has entries, its examples follow them, under an
     "Examples" heading.
-  * **Functions and constants** which a namespace exports, in the generated
+  * **Functions and constants** which a namespace exports, in the
     [reference](../../src/flan-system/), have entries of the same shape, under
     "Constants" and "Functions", each in alphabetical order, with case ignored.
     A namespace's page begins with the import a program writes (none for a
@@ -347,22 +349,22 @@ of its own.
     a constant whose own is in the universal prelude: `import { intrinsics:
     coreIntrinsics } from core:intrinsics`.
   * **Constants of a class which a program imports,** as the data formats are,
-    in the generated reference: after the description of the constant, and any
-    fields, its entry names its class and lists the methods which that class
-    defines, each a link to its entry on the class's page. One whose doc links
-    to that page has no such list, since the doc itself states what the constant
-    has of the class's methods, as that of `core:intrinsics`' does.
-  * **Built-in classes,** in the generated reference, each have a page, beside
-    the page of the namespace, which lists them. A class's page begins with the
-    import a program writes, or the statement that it needs none; then a list of
-    its superclass, its subclasses, and its constructor; then its description.
-    A summary follows, of each method, with the names of the inherited ones by
-    the class which defines them, each a link to its entry. Then come its
+    in the reference: after the description of the constant, and any fields, its
+    entry names its class and lists the methods which that class defines, each a
+    link to its entry on the class's page. One whose doc links to that page has
+    no such list, since the doc itself states what the constant has of the
+    class's methods, as that of `core:intrinsics`' does.
+  * **Built-in classes,** in the reference, each have a page, beside the page of
+    the namespace, which lists them. A class's page begins with the import a
+    program writes, or the statement that it needs none; then a list of its
+    superclass, its subclasses, and its constructor; then its description. A
+    summary follows, of each method, with the names of the inherited ones by the
+    class which defines them, each a link to its entry. Then come its
     constructor, its "Operators" (the methods headed in words, in the
     alphabetical order of the words), and its "Methods" (the rest, getters among
-    them, in alphabetical order). A method's entry has the shape of a function's,
-    and a getter's that of a constant's, since its description is of its value.
-    Each has an example.
+    them, in alphabetical order). A method's entry has the shape of a
+    function's, and a getter's that of a constant's, since its description is of
+    its value. Each has an example.
 * The Flan in an example follows the manual's
   [style guide](../manual/flan/style.md). An example which departs from it
   on purpose says why, in the prose around it or in a Flan comment (see the

@@ -982,25 +982,13 @@ made from, each a script in `src/tester/lint/`:
   built JS tree. After changing a problem or its description, regenerate the
   catalog with `scripts/dev-lint --docs --fix`.
 
-It also checks, with `src/tester/reference/generate-reference.js --check`, that
-the [reference](../../src/flan-system/), every file under `docs/reference/`, is
-what that script makes of the doc comments of the system Flan modules in
-`src/flan-system/`, and of the skeletons there, which declare what is built in.
-A file which is out of date, missing, or left over is an error. After changing
-any of them, rebuild, and then regenerate the reference:
-
-```
-scripts/dev-build --js
-scripts/dev-lint --docs --fix
-```
-
 The last check is that each conformance case's files are in their places (see
 "Tidying the cases' files" below).
 
 `--js`, `--rust`, or `--docs` runs just that part. `--fix` applies ESLint's
-automatic fixes, runs `rustfmt`, regenerates the reference and the runtime error
-catalog, and tidies the conformance cases' files. See the coding guidelines
-under `docs/development/coding-guidelines/` for what the rules mean.
+automatic fixes, runs `rustfmt`, regenerates the runtime error catalog, and
+tidies the conformance cases' files. See the coding guidelines under
+`docs/development/coding-guidelines/` for what the rules mean.
 
 ### Command examples
 
@@ -1460,9 +1448,10 @@ command to run. It takes a few seconds, and the same input makes the same files.
 * **Pages.** Each Markdown page of the manual has an HTML page at the matching
   path, a `README.md`'s being its directory's `index.html`, and the top-level
   `README.md` is the front page. The pages of the reference are made from the
-  doc comments in `src/flan-system/`, as `docs/reference/` is (see
-  [Linting](#linting)), and not from the files there, though each is at the
-  matching path. The navigation lists a directory's pages in the order in which
+  doc comments in `src/flan-system/`, those of the system Flan modules and of
+  the [skeletons](./coding-guidelines/flan.md#skeletons): one for each import
+  source, one for each built-in class, and an index. The repository has none of
+  those pages. The navigation lists a directory's pages in the order in which
   its `index.html` does. A directory with no `index.html` needs a label, in
   `SiteNav.js`.
 * **Links.** A link from one page to another is relative, so that the site can

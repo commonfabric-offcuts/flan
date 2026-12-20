@@ -20,12 +20,6 @@
  * A list is one of fields if any item of it begins that way. Runtime-neutral.
  */
 export class RecordFields {
-  /** @type {string} The description before the list. */
-  #description;
-
-  /** @type {string} The list's text; empty if there is no such list. */
-  #list;
-
   /** @type {ReadonlyArray<TypeRecordField>} The fields, in order. */
   #fields;
 
@@ -41,14 +35,9 @@ export class RecordFields {
    * @param {string} description The description, with no examples.
    */
   constructor(description) {
-    const lines  = description.split('\n');
-    const start  = RecordFields.#listStart(lines);
-    const fields = this.#fieldsIn(lines.slice(start));
-    const end    = (fields.length === 0) ? lines.length : start;
+    const lines = description.split('\n');
 
-    this.#description = lines.slice(0, end).join('\n').trimEnd();
-    this.#list        = lines.slice(end).join('\n');
-    this.#fields      = fields;
+    this.#fields = this.#fieldsIn(lines.slice(RecordFields.#listStart(lines)));
     Object.freeze(this.#malformed);
     Object.freeze(this);
   }
@@ -57,19 +46,9 @@ export class RecordFields {
   // Instance members
   //
 
-  /** @returns {string} The description before the list. */
-  get description() {
-    return this.#description;
-  }
-
   /** @returns {ReadonlyArray<TypeRecordField>} The fields, in order. */
   get fields() {
     return this.#fields;
-  }
-
-  /** @returns {string} The list's text; empty if there is no such list. */
-  get list() {
-    return this.#list;
   }
 
   /**

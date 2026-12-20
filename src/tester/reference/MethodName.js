@@ -51,21 +51,6 @@ export class MethodName {
   // Instance members
   //
 
-  /** @returns {string} The heading of its entry. */
-  get heading() {
-    if (this.#operator === null) {
-      return `\`${this.isGetter ? this.called : `${this.called}()`}\``;
-    }
-
-    const { words, uses, isMore } = this.#operator;
-    const isOne  = (uses.length === 1) && !isMore;
-    const listed = uses.map((use) => `\`${use}\``)
-      .join(isMore ? ', ' : ' and ');
-
-    return `${words} operator${isOne ? '' : 's'} ${listed}`
-      + `${isMore ? ', and the like' : ''}`;
-  }
-
   /**
    * @returns {string} The name as a call or a signature writes it, with the
    * dot: `.length`, `.locate`, or `."op []"`.

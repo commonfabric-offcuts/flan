@@ -1,7 +1,20 @@
-import { MarkdownDoc } from 'flan-tester/lint/MarkdownDoc.js';
+import { HeadingAnchors } from 'flan-tester/lint/HeadingAnchors.js';
 import { MethodName } from 'flan-tester/reference/MethodName.js';
 import { ReferenceArg } from 'flan-tester/reference/ReferenceArg.js';
 import { ReferenceFunction } from 'flan-tester/reference/ReferenceFunction.js';
+
+/**
+ * Writes the heading of a method's entry as Markdown has it, with its code in
+ * backticks.
+ *
+ * @param {MethodName} name The method's name.
+ * @returns {string} The heading.
+ */
+function headingOf(name) {
+  return name.headingParts
+    .map(({ text, isCode }) => isCode ? `\`${text}\`` : text)
+    .join('');
+}
 
 describe('a heading', () => {
   test.each([
@@ -31,12 +44,12 @@ describe('a heading', () => {
   ])('of `%s`, with the arguments %j, is right', (name, args, heading) => {
     const shape = args && { arity: args[0], optCount: args[1] };
 
-    expect(new MethodName(name, shape).heading).toBe(heading);
+    expect(headingOf(new MethodName(name, shape))).toBe(heading);
   });
 });
 
 test('the index operator has the first letter of its argument', () => {
-  expect(new MethodName('op []', null, 'key').heading)
+  expect(headingOf(new MethodName('op []', null, 'key')))
     .toBe('Index operator `x[k]`');
   expect(new MethodName('op []', null, 'index').uses).toStrictEqual(['x[i]']);
 });
@@ -47,8 +60,8 @@ test('the intrinsics object\'s operators each have an anchor of their own', () =
     '<', '<=', '>', '>=', '+', '-', '*', '/', '%', '**', '<<', '>>', '&', '^',
     '|', 'as', 'instanceof'
   ];
-  const anchors   = operators.map((operator) => MarkdownDoc.slugOf(
-    new MethodName(`infix ${operator}`).heading));
+  const anchors   = operators.map((operator) => HeadingAnchors.slugOf(
+    headingOf(new MethodName(`infix ${operator}`))));
 
   expect(new Set(anchors).size).toBe(operators.length);
 });
@@ -58,21 +71,6 @@ test('a name is called as a program calls it', () => {
   expect(new MethodName('op []').called).toBe('."op []"');
   expect(new MethodName('op []').uses).toStrictEqual(['x[i]']);
   expect(new MethodName('keys').uses).toStrictEqual(['.keys()']);
-});
-
-test('a heading\'s parts are its prose and its code', () => {
-  const partsOf = (name) => new MethodName(name).headingParts
-    .map(({ text, isCode }) => isCode ? [text] : text);
-
-  expect(partsOf('op <=>')).toStrictEqual([
-    'Quaternary compare operators ', ['x <=> y'], ', ', ['x < y'],
-    ', and the like'
-  ]);
-  expect(partsOf('op ==')).toStrictEqual(
-    ['Intra-type equality operators ', ['x == y'], ' and ', ['x != y']]);
-  expect(partsOf('op /')).toStrictEqual(['Division operator ', ['x / y']]);
-  expect(partsOf('keys')).toStrictEqual([['.keys()']]);
-  expect(partsOf('get length')).toStrictEqual([['.length']]);
 });
 
 describe('of()', () => {

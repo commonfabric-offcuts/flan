@@ -125,7 +125,7 @@ describe('headings', () => {
   });
 });
 
-describe('slugOf()', () => {
+describe('anchors', () => {
   test.each`
     heading                              | expected
     ${'Reading strings'}                 | ${'reading-strings'}
@@ -139,12 +139,11 @@ describe('slugOf()', () => {
     ${'Area in m² and ½ cup'}            | ${'area-in-m-and--cup'}
     ${'Roman Ⅻ and circled Ⓐ'}           | ${'roman-ⅻ-and-circled-ⓐ'}
     ${'Arrows → and ★ stars'}            | ${'arrows--and--stars'}
-  `('slugs $heading as $expected', ({ heading, expected }) => {
-    expect(MarkdownDoc.slugOf(heading)).toBe(expected);
+  `('are `$expected` for $heading', ({ heading, expected }) => {
+    expect([...new MarkdownDoc('x.md', `# ${heading}`).anchors])
+      .toStrictEqual([expected]);
   });
-});
 
-describe('anchors', () => {
   test('come from ATX and setext headings', () => {
     const doc = new MarkdownDoc(
       'x.md', 'Title\n=====\n\n## Part one ##\n\nSub\n---\n\n### `code`\n');

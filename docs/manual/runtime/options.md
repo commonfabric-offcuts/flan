@@ -33,8 +33,8 @@ $ flan
 }
 ```
 
-Its [reference page](../../../src/flan-system/core/options.flan) is generated
-from its source. It is written in Flan, as [system
+Its [reference page](../../../src/flan-system/core/options.flan) is made from
+its source. It is written in Flan, as [system
 Flan](../../../src/flan-system/README.md), the same for every implementation,
 and it is pure: what it gives depends only on its arguments. A program imports
 it from its [import source](./imports.md#sources-written-in-flan),
