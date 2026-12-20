@@ -35,7 +35,8 @@ one does within its vat. To go back, a program places a mark with
 ## Summary
 
 * [`.location`](#location): The place of the next byte to be read, counted from
-  where the first wrapper of the input started.
+  where the first wrapper of the input started, in the form which [error
+  locations](../../../manual/flan/errors.md#location) use.
 * [`.mark(:maxBytes?)`](#mark): Places a mark at the current position, which the
   stream can be rewound to.
 
@@ -67,6 +68,13 @@ its `.location`, and its marks.
 
 * `stream :: InputStream`: The stream to wrap.
 
+**Example:**
+
+```console
+$ printf 'abc' | flan --eval 'new base.RewindableInputStream(stdin).readAll()'
+#0x[616263]
+```
+
 ## Methods
 
 ### `.location`
@@ -76,15 +84,28 @@ its `.location`, and its marks.
 ```
 
 The place of the next byte to be read, counted from where the first wrapper of
-the input started. `\n`, `\r`, and `\r\n` are each one line break, and every
-byte is a column but for a UTF-8 continuation byte, so that a character is one
-column. It may be asked of a closed stream.
+the input started, in the form which [error
+locations](../../../manual/flan/errors.md#location) use. `\n`, `\r`, and `\r\n`
+are each one line break, the last even where two reads split it. Every byte is a
+column but for a UTF-8 continuation byte, so that a character is one column. It
+may be asked of a closed stream.
 
 **Fields:**
 
 * `byte :: Int`: The offset in bytes, from `0`.
 * `column :: Int`: The column, from `1`.
 * `line :: Int`: The line, from `1`.
+
+**Example:**
+
+```console
+$ printf 'a\nbc' | flan --eval 'const r = new base.RewindableInputStream(stdin); r.readBytes(3); => r.location'
+{
+  byte: 3,
+  column: 2,
+  line: 2
+}
+```
 
 ### `.mark()`
 
@@ -93,7 +114,8 @@ column. It may be asked of a closed stream.
 ```
 
 Places a mark at the current position, which the stream can be rewound to. The
-stream keeps the bytes read after the mark until the mark is released.
+stream keeps the bytes read after the mark until every live mark at or before
+them is released.
 
 **Arguments:**
 
@@ -106,26 +128,9 @@ stream keeps the bytes read after the mark until the mark is released.
 **Returns** `StreamMark`: The mark, whose methods are in the manual's section on
 [`StreamMark`](../../../manual/runtime/streams.md#streammark).
 
-## Examples
+**Example:**
 
 ```console
-$ printf 'one two' | flan --eval '
-import { RewindableInputStream } from core:base
-
-const stream = new RewindableInputStream(stdin)
-const mark   = stream.mark()
-const ahead  = stream.readBytes(3)
-const there  = stream.location
-mark.rewind()
-mark.release()
-=> [ahead, there, stream.readAll()]'
-[
-  #0x[6f6e65],
-  {
-    byte: 3,
-    column: 4,
-    line: 1
-  },
-  #0x[6f6e6520 74776f]
-]
+$ printf 'abc' | flan --eval 'const r = new base.RewindableInputStream(stdin); const m = r.mark(); r.readBytes(2); m.rewind(); => r.readAll()'
+#0x[616263]
 ```

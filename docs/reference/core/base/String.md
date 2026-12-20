@@ -45,10 +45,11 @@ differ, and a string which is the beginning of another is before it.
   point.
 * [`.endsWithSeq(string)`](#endswithseq): Tells whether the string ends with
   another.
-* [`.forEach(function)`](#foreach): Calls a function with each code point, in
-  order.
+* [`.forEach(function)`](#foreach): Calls a function once for each code point,
+  in order.
 * [`.keys()`](#keys): Gives the string's indices.
-* [`.length`](#length): The length in code points.
+* [`.length`](#length): The length in code points, which is not that in UTF-8
+  bytes or in UTF-16 code units.
 * [`.locate(item, :from?)`](#locate): Finds the first occurrence of a code
   point.
 * [`.locateLast(item, :from?)`](#locatelast): Finds the last occurrence of a
@@ -61,7 +62,7 @@ differ, and a string which is the beginning of another is before it.
   code point.
 * [`.size`](#size): The length in code points, the same as `.length`.
 * [`.split(separator)`](#split): Splits the string at each occurrence of a
-  separator.
+  separator, as JavaScript's `split()` does, but with no argument for a limit.
 * [`.startsWith(item)`](#startswith): Tells whether the string starts with a
   code point.
 * [`.startsWithSeq(string)`](#startswithseq): Tells whether the string starts
@@ -79,8 +80,10 @@ differ, and a string which is the beginning of another is before it.
 ```
 
 Converts the string to an array of its code points. The [coercion
-operator](../../../manual/flan/operators.md#the-coercion-operator-as) `as` calls
-this, and so does a spread of a string, `[..."ab"]`.
+operator](../../../manual/flan/operators.md#the-coercion-operator-as) calls
+this, as `s as Array`, and so does a
+[spread](../../../manual/flan/operators.md#spreads-and-as) of a string. An array
+of one-code-point strings converts back with `as String`.
 
 **Arguments:**
 
@@ -89,13 +92,33 @@ this, and so does a spread of a string, `[..."ab"]`.
 **Returns** `?Array`: Where `target` is `Array`, the code points, in order, each
 a string. Otherwise `void`, which is no answer.
 
+**Example:**
+
+```console
+$ flan
+> "a😀b" as Array
+[
+  "a",
+  "😀",
+  "b"
+]
+> [..."ab", "c"]
+[
+  "a",
+  "b",
+  "c"
+]
+```
+
 ### Exclusive slice operator `x[i..!j]`
 
 ```
 ."op [..!]"(start :: Int, end :: ?Int) :: String
 ```
 
-Gets a slice which leaves out its end.
+Gets a slice which leaves out its end. The [slice
+form](../../../manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
+`s[start..!end]` calls this.
 
 **Arguments:**
 
@@ -105,7 +128,15 @@ Gets a slice which leaves out its end.
   by default, the length. One past the length is the length.
 
 **Returns** `String`: The string of the code points from `start` up to, but not
-including, `end`.
+including, `end`. A slice of the whole string is the string itself.
+
+**Example:**
+
+```console
+$ flan
+> "abcdef"[1..!3]
+"bc"
+```
 
 ### Inclusive slice operator `x[i..j]`
 
@@ -113,7 +144,9 @@ including, `end`.
 ."op [..]"(start :: Int, end :: ?Int) :: String
 ```
 
-Gets a slice which includes its end.
+Gets a slice which includes its end. The [slice
+form](../../../manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
+`s[start..end]` calls this, and so does `s[start..]`, which has no end.
 
 **Arguments:**
 
@@ -123,6 +156,17 @@ Gets a slice which includes its end.
   default, the last of the string. One past that is the same.
 
 **Returns** `String`: The string of the code points from `start` through `end`.
+A slice of the whole string is the string itself.
+
+**Example:**
+
+```console
+$ flan
+> "abcdef"[1..3]
+"bcd"
+> "abcdef"[4..]
+"ef"
+```
 
 ### Index operator `x[i]`
 
@@ -130,14 +174,25 @@ Gets a slice which includes its end.
 ."op []"(index :: Int) :: ?String
 ```
 
-Gets the code point at an index.
+Gets the code point at an index. The bracket form `s[index]` calls this, and
+`s[index] ?? d` gives a default where there is none.
 
 **Arguments:**
 
-* `index :: Int`: The index.
+* `index :: Int`: The index. One which is not an `int` is an error.
 
 **Returns** `?String`: The code point, as a string, or `void` where the index is
 negative, or is the length or more.
+
+**Example:**
+
+```console
+$ flan
+> "aé🎉"[1]
+"é"
+> "aé🎉"[3] ?? ""
+""
+```
 
 ## Methods
 
@@ -151,10 +206,16 @@ The display width in columns: how many cells of a terminal the string takes when
 written on one line. A wide character counts two, a combining mark none, and an
 emoji sequence two. A control character counts none, a newline included, but for
 `SUB` (`\u{1a}`), which counts one. A terminal escape sequence counts none. The
-manual's page on [terminal
-output](../../../manual/fvi/fvi-tty.md#the-right-margin) defines columns, and
-its page on [`string`](../../../manual/data-model/string.md#displaywidth) has
-the details.
+manual's section on [display
+width](../../../manual/data-model/string.md#display-width) has the details.
+
+**Example:**
+
+```console
+$ flan
+> "aé🎉".displayWidth
+4
+```
 
 ### `.endsWith()`
 
@@ -170,6 +231,14 @@ Tells whether the string ends with a code point.
 
 **Returns** `Boolean`: Whether it does.
 
+**Example:**
+
+```console
+$ flan
+> "abc".endsWith("c")
+true
+```
+
 ### `.endsWithSeq()`
 
 ```
@@ -184,19 +253,39 @@ Tells whether the string ends with another.
 
 **Returns** `Boolean`: Whether it does, which is always so of `""`.
 
+**Example:**
+
+```console
+$ flan
+> "abab".endsWithSeq("ab")
+true
+> "abab".endsWithSeq("ba")
+false
+```
+
 ### `.forEach()`
 
 ```
 .forEach(function :: Callable) :: void
 ```
 
-Calls a function with each code point, in order.
+Calls a function once for each code point, in order.
 
 **Arguments:**
 
 * `function :: Callable`: The function, or any other
   [callable](../../../manual/runtime/function.md#callables). It is called with
   two arguments, the index and the code point, and its result is not used.
+
+**Example:**
+
+```console
+$ flan
+> let n = 0
+> "hello".forEach(fn (-, c) { if (c == "l") { n += 1 } })
+> n
+2
+```
 
 ### `.keys()`
 
@@ -209,13 +298,34 @@ Gives the string's indices.
 **Returns** `[...Int]`: The indices in order, from `0` through one less than the
 length.
 
+**Example:**
+
+```console
+$ flan
+> "aé🎉".keys()
+[
+  0,
+  1,
+  2
+]
+```
+
 ### `.length`
 
 ```
 .length :: Int
 ```
 
-The length in code points.
+The length in code points, which is not that in UTF-8 bytes or in UTF-16 code
+units.
+
+**Example:**
+
+```console
+$ flan
+> "aé🎉".length
+3
+```
 
 ### `.locate()`
 
@@ -234,6 +344,18 @@ Finds the first occurrence of a code point.
 **Returns** `?Int`: The index of the first occurrence at or after `from`, or
 `void` if there is none.
 
+**Example:**
+
+```console
+$ flan
+> "🎉bab".locate("b")
+1
+> "🎉bab".locate("b", from: 2)
+3
+> "🎉bab".locate("z") ?? -1
+-1
+```
+
 ### `.locateLast()`
 
 ```
@@ -250,6 +372,16 @@ Finds the last occurrence of a code point.
 
 **Returns** `?Int`: The index of the last occurrence at or before `from`, or
 `void` if there is none.
+
+**Example:**
+
+```console
+$ flan
+> "abab".locateLast("a")
+2
+> "abab".locateLast("a", from: 1)
+0
+```
 
 ### `.locateLastSeq()`
 
@@ -268,13 +400,24 @@ Finds the last occurrence of another string.
 **Returns** `?Int`: The index at which the last occurrence starts, of those
 which start at or before `from`, or `void` if there is none.
 
+**Example:**
+
+```console
+$ flan
+> "abab".locateLastSeq("ab")
+2
+> "abab".locateLastSeq("ab", from: 1)
+0
+```
+
 ### `.locateSeq()`
 
 ```
 .locateSeq(string :: String, from: from :: ?Int) :: ?Int
 ```
 
-Finds the first occurrence of another string.
+Finds the first occurrence of another string. With a `?`, it is a test:
+`s.locateSeq(t)?` is whether `s` holds `t`.
 
 **Arguments:**
 
@@ -284,6 +427,18 @@ Finds the first occurrence of another string.
 
 **Returns** `?Int`: The index at which the first occurrence starts, of those
 which start at or after `from`, or `void` if there is none.
+
+**Example:**
+
+```console
+$ flan
+> "🎉bab".locateSeq("ab")
+2
+> "🎉bab".locateSeq("z") ?? -1
+-1
+> "🎉bab".locateSeq("z")?
+false
+```
 
 ### `.map()`
 
@@ -298,8 +453,19 @@ Makes a string of what a function gives for each code point.
 * `function :: Callable`: The function, or any other
   [callable](../../../manual/runtime/function.md#callables). It is called as
   `.forEach()` calls it, and each result must be a string of one code point.
+  Anything else is an error, `void` included.
 
 **Returns** `String`: The string, with each result in its code point's place.
+Where every result is the code point it was called with, it is this string
+itself.
+
+**Example:**
+
+```console
+$ flan
+> "hello".map(fn (-, c) => (c == "l") ? "L" : c)
+"heLLo"
+```
 
 ### `.size`
 
@@ -309,13 +475,23 @@ Makes a string of what a function gives for each code point.
 
 The length in code points, the same as `.length`.
 
+**Example:**
+
+```console
+$ flan
+> "aé🎉".size
+3
+```
+
 ### `.split()`
 
 ```
 .split(separator :: String) :: [...String]
 ```
 
-Splits the string at each occurrence of a separator.
+Splits the string at each occurrence of a separator, as JavaScript's `split()`
+does, but with no argument for a limit. An occurrence counts only whole code
+points.
 
 **Arguments:**
 
@@ -323,8 +499,28 @@ Splits the string at each occurrence of a separator.
   into its code points.
 
 **Returns** `[...String]`: The pieces between the occurrences, in order, the
-empty ones included. With no occurrence, the whole string is the one piece. With
+empty ones included, so that a separator at the start or the end gives an empty
+first or last piece. With no occurrence, the whole string is the one piece. With
 an empty separator, an empty string has no pieces.
+
+**Example:**
+
+```console
+$ flan
+> "a,,b,".split(",")
+[
+  "a",
+  "",
+  "b",
+  ""
+]
+> "aé🎉".split("")
+[
+  "a",
+  "é",
+  "🎉"
+]
+```
 
 ### `.startsWith()`
 
@@ -340,6 +536,14 @@ Tells whether the string starts with a code point.
 
 **Returns** `Boolean`: Whether it does.
 
+**Example:**
+
+```console
+$ flan
+> "abab".startsWith("a")
+true
+```
+
 ### `.startsWithSeq()`
 
 ```
@@ -354,35 +558,10 @@ Tells whether the string starts with another.
 
 **Returns** `Boolean`: Whether it does, which is always so of `""`.
 
-## Examples
+**Example:**
 
 ```console
 $ flan
-> const x = "🎉bab"
-> x.length
-4
-> x[0]
-"🎉"
-> x[1..2]
-"ba"
-> x.locate("b")
-1
-> x.locate("b", from: 2)
-3
-> x.locateSeq("z") ?? -1
--1
-> x.locateSeq("ab")?
+> "abab".startsWithSeq("ab")
 true
-
-$ flan
-> "a,,b".split(",")
-[
-  "a",
-  "",
-  "b"
-]
-> "hello".map(fn (-, c) => (c == "l") ? "L" : c)
-"heLLo"
-> ["a", "b"] as String
-"ab"
 ```

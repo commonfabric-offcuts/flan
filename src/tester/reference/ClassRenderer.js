@@ -24,9 +24,8 @@ import { PageLinks } from './PageLinks.js';
  * extends it, and what makes an instance of it; the class's doc; a summary of
  * its methods, with the names of the ones it inherits; its constructor, if it
  * has one; the methods which operators call, in the order of the operators'
- * names in words; its other methods, the getters among them, in the order of
- * their names; and the examples which the class's doc ends with.
- * Runtime-neutral.
+ * names in words; and its other methods, the getters among them, in the order
+ * of their names. Runtime-neutral.
  */
 export class ClassRenderer {
   /** @type {ReferenceClass} The class. */
@@ -78,7 +77,6 @@ export class ClassRenderer {
    */
   render() {
     const { name, sourcePath, doc, construct } = this.#cls;
-    const { description, examples } = new DocText(this.#linked(doc)).parts;
     const title = `\`${name}\``;
     const lines = [
       LayoutUtil.marker(`\`${sourcePath}\``),
@@ -88,7 +86,7 @@ export class ClassRenderer {
       '',
       'Source: built in, and declared for these docs by a '
         + `[skeleton](${this.#linkTo(sourcePath)})`,
-      '', ...MarkdownFiller.fill(description)
+      '', ...MarkdownFiller.fill(this.#linked(doc))
     ];
 
     this.#anchors.add(title);
@@ -115,10 +113,6 @@ export class ClassRenderer {
     lines.push(
       ...this.#section('Operators', operators),
       ...this.#section('Methods', others));
-
-    if (examples !== '') {
-      lines.push('', '## Examples', '', ...examples.split('\n'));
-    }
 
     return LayoutUtil.textOf(lines);
   }

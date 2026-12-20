@@ -40,7 +40,8 @@ format and then go back wraps the stream in a
 ## Summary
 
 * [`.close()`](#close): Closes the stream, so that a read of it is an error from
-  then on.
+  then on, [`StreamClosed`](../../../manual/flan/errors.md#streamclosed),
+  located at the call.
 * [`.isTerminal`](#isterminal): Whether the stream's bytes come from a terminal,
   as the evaluating context says.
 * [`.readAll()`](#readall): Reads the rest of the input.
@@ -63,11 +64,19 @@ format and then go back wraps the stream in a
 .close() :: void
 ```
 
-Closes the stream, so that a read of it is an error from then on. What was read
-from the input but not yet given to the program is lost. Closing a closed stream
-does nothing. Any input stream may be closed, `stdin` included. The evaluating
-context closes any which a file system opened and which is still open when the
-program ends.
+Closes the stream, so that a read of it is an error from then on,
+[`StreamClosed`](../../../manual/flan/errors.md#streamclosed), located at the
+call. What was read from the input but not yet given to the program is lost.
+Closing a closed stream does nothing. Any input stream may be closed, `stdin`
+included. The evaluating context closes any which a file system opened and which
+is still open when the program ends.
+
+**Example:**
+
+```console
+$ printf 'abc' | flan --eval 'stdin.close(); stdin.readByte()'
+program:1:16-31: Cannot read from `stdin`: it is closed.
+```
 
 ### `.isTerminal`
 
@@ -80,6 +89,13 @@ It is `false` where the context does not say, and for a stream which a file
 system opens. In `flan`, `stdin`'s is that of the process's standard input. It
 may be asked of a closed stream.
 
+**Example:**
+
+```console
+$ printf 'abc' | flan --eval 'stdin.isTerminal'
+false
+```
+
 ### `.readAll()`
 
 ```
@@ -89,6 +105,16 @@ may be asked of a closed stream.
 Reads the rest of the input.
 
 **Returns** `Blob`: The bytes, none if the input has already ended.
+
+**Example:**
+
+```console
+$ printf 'abc' | flan --eval '[stdin.readAll(), stdin.readAll()]'
+[
+  #0x[616263],
+  #0x[]
+]
+```
 
 ### `.readByte()`
 
@@ -100,6 +126,16 @@ Reads the next byte.
 
 **Returns** `?Int`: The byte, from 0 through 255, or `void` at the end of the
 input.
+
+**Example:**
+
+```console
+$ printf 'a' | flan --eval '[stdin.readByte(), stdin.readByte() ?? @end]'
+[
+  97,
+  @end
+]
+```
 
 ### `.readBytes()`
 
@@ -118,6 +154,17 @@ the input has ended.
 **Returns** `?Blob`: The bytes, fewer than `count` only at the end of the input,
 or `void` if the input has already ended.
 
+**Example:**
+
+```console
+$ printf 'abc' | flan --eval '[stdin.readBytes(2), stdin.readBytes(2), stdin.readBytes(2) ?? @end]'
+[
+  #0x[6162],
+  #0x[63],
+  @end
+]
+```
+
 ### `.readSome()`
 
 ```
@@ -135,14 +182,12 @@ has arrived, until one has or the input has ended.
 **Returns** `?Blob`: The bytes, at least one if `maxBytes` is not `0`, or `void`
 at the end of the input.
 
-## Examples
+**Example:**
 
 ```console
-$ printf 'hey' | flan --eval '[stdin.readByte(), stdin.readBytes(5), stdin.readAll(), stdin.readByte() ?? @end]'
+$ printf 'abc' | flan --eval '[stdin.readSome(100), stdin.readSome(100) ?? @end]'
 [
-  104,
-  #0x[6579],
-  #0x[],
+  #0x[616263],
   @end
 ]
 ```

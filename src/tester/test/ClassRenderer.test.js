@@ -75,7 +75,8 @@ test('a class\'s page has the whole layout', () => {
   const base  = classOf('B', [methodOf('close')],
     { subclassNames: ['C'], isSealed: true });
   const cls   = classOf('C', [
-    methodOf('zap'), methodOf('get Alpha'), methodOf('op []', { args: [index] })
+    methodOf('zap', { doc: 'Doc of zap. And more.\n\n```console\n$ y\n```' }),
+    methodOf('get Alpha'), methodOf('op []', { args: [index] })
   ], {
     superclassName:  'B',
     isConstructable: true,
@@ -105,6 +106,10 @@ A class of [\`core:n\`](../n.md).
 Source: built in, and declared for these docs by a [skeleton](../../../../src/n/C.flan)
 
 A C, not a [B](./B.md#close).
+
+\`\`\`console
+$ x
+\`\`\`
 
 ## Summary
 
@@ -160,10 +165,10 @@ Doc of get Alpha. And more.
 
 Doc of zap. And more.
 
-## Examples
+**Example:**
 
 \`\`\`console
-$ x
+$ y
 \`\`\`
 `);
 });

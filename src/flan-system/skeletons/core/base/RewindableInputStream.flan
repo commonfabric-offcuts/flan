@@ -20,28 +20,6 @@ one does within its vat. To go back, a program places a mark with
 * It [crosses between
   vats](../../../../../docs/manual/runtime/streams.md#crossing-between-vats) as
   a `Forwarder`, as a plain `InputStream` does not.
-
-```console
-$ printf 'one two' | flan --eval '
-import { RewindableInputStream } from core:base
-
-const stream = new RewindableInputStream(stdin)
-const mark   = stream.mark()
-const ahead  = stream.readBytes(3)
-const there  = stream.location
-mark.rewind()
-mark.release()
-=> [ahead, there, stream.readAll()]'
-[
-  #0x[6f6e65],
-  {
-    byte: 3,
-    column: 4,
-    line: 1
-  },
-  #0x[6f6e6520 74776f]
-]
-```
 ---
 export final class RewindableInputStream extends InputStream {
   ---
@@ -49,6 +27,11 @@ export final class RewindableInputStream extends InputStream {
   whatever was read from the wrapped one before. Wrapping a closed stream makes a
   closed one. Wrapping a `RewindableInputStream` makes another which shares its
   position, its `.location`, and its marks.
+
+  ```console
+  $ printf 'abc' | flan --eval 'new base.RewindableInputStream(stdin).readAll()'
+  #0x[616263]
+  ```
 
   * args:
     * stream: The stream to wrap.
@@ -59,13 +42,24 @@ export final class RewindableInputStream extends InputStream {
 
   ---
   The place of the next byte to be read, counted from where the first wrapper of
-  the input started. `\n`, `\r`, and `\r\n` are each one line break, and every
-  byte is a column but for a UTF-8 continuation byte, so that a character is one
-  column. It may be asked of a closed stream.
+  the input started, in the form which [error
+  locations](../../../../../docs/manual/flan/errors.md#location) use. `\n`, `\r`,
+  and `\r\n` are each one line break, the last even where two reads split it.
+  Every byte is a column but for a UTF-8 continuation byte, so that a character
+  is one column. It may be asked of a closed stream.
 
   * `byte :: Int`: The offset in bytes, from `0`.
   * `column :: Int`: The column, from `1`.
   * `line :: Int`: The line, from `1`.
+
+  ```console
+  $ printf 'a\nbc' | flan --eval 'const r = new base.RewindableInputStream(stdin); r.readBytes(3); => r.location'
+  {
+    byte: 3,
+    column: 2,
+    line: 2
+  }
+  ```
   ---
   public "get location"() :: Record {
     throw #core.DocSkeleton@1 {}
@@ -73,7 +67,13 @@ export final class RewindableInputStream extends InputStream {
 
   ---
   Places a mark at the current position, which the stream can be rewound to. The
-  stream keeps the bytes read after the mark until the mark is released.
+  stream keeps the bytes read after the mark until every live mark at or before
+  them is released.
+
+  ```console
+  $ printf 'abc' | flan --eval 'const r = new base.RewindableInputStream(stdin); const m = r.mark(); r.readBytes(2); m.rewind(); => r.readAll()'
+  #0x[616263]
+  ```
 
   * args:
     * maxBytes: The most bytes past the mark which reads may look at, at least

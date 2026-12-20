@@ -298,8 +298,8 @@ $ flan
 
 These are the methods of the [class](../runtime/class.md) `String`, which every
 value of type `string` is of; `String` is under `Value`. Besides the [universal
-methods](README.md#universal-methods), a string has these. The class has a
-[reference page](../../reference/core/base/String.md) too.
+methods](README.md#universal-methods), a string has the ones which the class's
+[reference page](../../reference/core/base/String.md) specifies.
 
 A string's elements are its code points, each given as a one-code-point string
 (a lone surrogate counting as one), and indexed from zero counting code points,
@@ -312,287 +312,39 @@ half of a pair is not found in a string holding the whole pair, though an
 unpaired surrogate is found where it stands alone. An item to look for that is
 not a one-code-point string, and a sequence that is not a `string`, are errors.
 
-### Index operator `x[i]`
+## Display width
 
-```
-."op []"(index :: Int) :: ?String
-```
+A string's display width, its
+[`.displayWidth`](../../reference/core/base/String.md#displaywidth), is the
+number of monospace cells the string occupies when written on one line. It is
+measured as the `fvi` manual's [terminal output
+page](../fvi/fvi-tty.md#the-right-margin) defines columns (grapheme clusters,
+Unicode East Asian Width and emoji data), so that a wide character counts two, a
+combining mark counts none, and an emoji sequence counts two as one cluster.
+Where `.length` counts code points, `.displayWidth` counts cells: `"é"` is `1`
+whether written as one code point or as `e` plus a combining accent.
 
-What the bracket form `[index]` calls: the code point at the given index, or,
-where the index is negative or at or beyond the length, it [produces `void`](../flan/evaluation.md#producing-void), so that `??`
-gives a default (`it[i] ?? d`). A key that is not an `int` is an error.
-
-### Coercion operator `x as C`
-
-```
-."op as"(class :: Class) :: ?Array
-```
-
-What the [coercion operator](../flan/operators.md#the-coercion-operator-as)
-`as` calls (<code><i>value</i> as Array</code>), and a
-[spread](../flan/operators.md#spreads-and-as) of a string uses: given the
-class `Array`, the string's code points, in order, so `"a😀b" as Array` is
-`["a", "😀", "b"]` and `[..."ab", "c"]` is `["a", "b", "c"]`. Given anything
-else, it produces `void`, which is no answer. (An array of one-code-point
-strings converts back with `as String`; see [`array`](./array.md#methods).)
-
-### Inclusive slice operator `x[i..j]`
-
-```
-."op [..]"(start :: Int, end :: ?Int) :: String
-```
-
-What the [slice
-form](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
-`[start..end]` calls: a string of this one's code points from index `start`
-through `end`, `end` included. With the start alone (written `[start..]`), the
-slice runs to the end. The start must be a non-negative `int` and the end an
-`int` not less than the start. A slice of the whole value is the value itself.
-
-### Exclusive slice operator `x[i..!j]`
-
-```
-."op [..!]"(start :: Int, end :: ?Int) :: String
-```
-
-What the slice form `[start..!end]` calls: as `op [..]`, with `end` not
-included.
-
-### `.displayWidth`
-
-```
-.displayWidth :: Int
-```
-
-The display width in columns: the number of monospace cells the string
-occupies when written on one line, measured as the `fvi` manual's [terminal
-output page](../fvi/fvi-tty.md#the-right-margin) defines columns (grapheme
-clusters, Unicode East Asian Width and emoji data), so that a wide character
-counts two, a combining mark counts none, and an emoji sequence counts two as
-one cluster. Where `.length` counts code points, `.displayWidth` counts cells:
-`"é"` is `1` whether written as one code point or as `e` plus a combining
-accent. A newline or other control character counts none (the measure is of
-cells, not of lines), except `SUB` (`\u{1a}`), which counts one because xterm
-displays it as an error character. A standard terminal escape sequence counts
-none too, recognized by its general form (ECMA-48's control sequences and
-control strings, and the shorter sequences of `ESC`, any intermediate bytes,
-and a final byte, such as `\e(B` and `\e7`) rather than parsed. A terminal
-never shows a control string's payload, so a control string counts none
-through its end: its terminator (`ESC \`, or `BEL` for an operating system
-command), or else just before the next `ESC`, `CAN`, or `SUB`, or else the
-end of the string. An unterminated title or hyperlink sequence thus counts
-none, payload and all.
-
-### `.endsWith()`
-
-```
-.endsWith(item :: String) :: Boolean
-```
-
-Whether this string ends with the given code point.
-
-### `.endsWithSeq()`
-
-```
-.endsWithSeq(string :: String) :: Boolean
-```
-
-Whether this string ends with the given string. Every string ends with `""`.
-
-### `.forEach()`
-
-```
-.forEach(function :: Callable) :: void
-```
-
-Calls the function once for each code point, in order, with two arguments:
-the index and the code point. It is a call like any other, as with an
-[array](array.md#methods)'s `forEach`, and it [produces
-`void`](../flan/evaluation.md#producing-void).
-
-### `.keys()`
-
-```
-.keys() :: [...Int]
-```
-
-An array of this string's indices, `0` through one less than the length.
-
-### `.length`
-
-```
-.length :: Int
-```
-
-The length in code points (notably, not the UTF-8 or UTF-16 length).
-
-### `.locate()`
-
-```
-.locate(item :: String, from: from :: ?Int) :: ?Int
-```
-
-The index of the first occurrence of the given code point, at or after
-`from:`, or `void` where there is none.
-
-### `.locateLast()`
-
-```
-.locateLast(item :: String, from: from :: ?Int) :: ?Int
-```
-
-The index of the last occurrence of the given code point, at or before
-`from:`, or `void` where there is none.
-
-### `.locateSeq()`
-
-```
-.locateSeq(string :: String, from: from :: ?Int) :: ?Int
-```
-
-The index of the first place the given string occurs in this one, starting
-at or after `from:`, or `void` where there is none, so that `??` gives a
-default and `?` makes a test (`s.locateSeq(t)?` is whether `s` holds `t`).
-
-### `.locateLastSeq()`
-
-```
-.locateLastSeq(string :: String, from: from :: ?Int) :: ?Int
-```
-
-The index of the last place the given string occurs in this one, starting at
-or before `from:`, or `void` where there is none.
-
-### `.map()`
-
-```
-.map(function :: Callable) :: String
-```
-
-A string of the results of calling the function as `forEach` does, each
-result in its code point's place. Each result must be a string of one code
-point; `void` and anything else are errors. Where every result is the code
-point it was called with, the result is this string itself.
-
-### `.size`
-
-```
-.size :: Int
-```
-
-The length in code points, the same as `.length`.
-
-### `.split()`
-
-```
-.split(separator :: String) :: [...String]
-```
-
-An array of the pieces of this string between the occurrences of
-`separator`, as JavaScript's `split()` makes it: empty pieces are kept
-(`"a,,b"` gives `"a"`, `""`, and `"b"`; a leading or trailing separator gives
-an empty first or last piece), and a string with no occurrence gives itself,
-alone. As with the search methods, an occurrence counts only whole code
-points. An empty separator splits this string into its code points, so `""`
-gives an empty array. There is no limit argument.
-
-### `.startsWith()`
-
-```
-.startsWith(item :: String) :: Boolean
-```
-
-Whether this string starts with the given code point.
-
-### `.startsWithSeq()`
-
-```
-.startsWithSeq(string :: String) :: Boolean
-```
-
-Whether this string starts with the given string. Every string starts with
-`""`.
-
-### Examples
+* **Control characters.** A newline or other control character counts none (the
+  measure is of cells, not of lines), except `SUB` (`\u{1a}`), which counts one
+  because xterm displays it as an error character.
+* **Escape sequences.** A standard terminal escape sequence counts none too,
+  recognized by its general form (ECMA-48's control sequences and control
+  strings, and the shorter sequences of `ESC`, any intermediate bytes, and a
+  final byte, such as `\e(B` and `\e7`) rather than parsed.
+* **Control strings.** A terminal never shows a control string's payload, so a
+  control string counts none through its end: its terminator (`ESC \`, or `BEL`
+  for an operating system command), or else just before the next `ESC`, `CAN`,
+  or `SUB`, or else the end of the string. An unterminated title or hyperlink
+  sequence thus counts none, payload and all.
 
 ```console
 $ flan
-> const x = "aé🎉"
-> x[1]
-"é"
-> x[3] ?? ""
-""
-> x.length
-3
-> x.displayWidth
-4
+> "e\u{301}".displayWidth
+1
+> "a\nb".displayWidth
+2
 > "ab\e]0;title".displayWidth
 2
-> x.keys()
-[
-  0,
-  1,
-  2
-]
-
-$ flan
-> const x = "🎉bab"
-> x.locate("b")
-1
-> x.locateLast("b")
-3
-> x.locateSeq("ab")
-2
-> x.locateSeq("z") ?? -1
--1
-> x.locateSeq("ab")?
-true
-> x.locateSeq("z")?
-false
-> const y = "abab"
-> y.locate("a", from: 1)
-2
-> y.locateLast("a", from: 2)
-2
-> y.startsWith("a")
-true
-> y.startsWithSeq("ab")
-true
-> y.endsWithSeq("ba")
-false
-
-$ flan
-> let n = 0
-> "hello".forEach(fn (-, c) { if (c == "l") { n += 1 } })
-> n
-2
-> "hello".map(fn (-, c) => (c == "l") ? "L" : c)
-"heLLo"
-
-$ flan
-> "a,,b,".split(",")
-[
-  "a",
-  "",
-  "b",
-  ""
-]
-> "aé🎉".split("")
-[
-  "a",
-  "é",
-  "🎉"
-]
-> "abc".split("x")
-[
-  "abc"
-]
-> "".split(",")
-[
-  ""
-]
-> "".split("")
-[]
 ```
 
 ## References

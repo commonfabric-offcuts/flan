@@ -92,15 +92,16 @@ test.each(NAMES)('a skeleton can declare `%s`', (name) => {
   const facts   = factsOf(name);
   const body    = SkeletonUtil.BODY;
   const doc     = '---\nA doc.\n---\n';
+  const memberDoc = '---\nA doc.\n\n```console\n$ x\n```\n---\n';
   const over    = facts.superclassName;
   const imports = ((over === null) || factsOf(over).isInPrelude)
     ? ''
     : `import { ${over} } from core:base\n\n`;
   const members = [...facts.methods].map(([key, shape]) =>
-    `${doc}public "${key}"${SkeletonUtil.argsWritten(shape)} :: void ${body}`);
+    `${memberDoc}public "${key}"${SkeletonUtil.argsWritten(shape)} :: void ${body}`);
 
   if (facts.isConstructable) {
-    members.unshift(`${doc}constructor() ${body}`);
+    members.unshift(`${memberDoc}constructor() ${body}`);
   }
 
   const cls = new ModuleReader(

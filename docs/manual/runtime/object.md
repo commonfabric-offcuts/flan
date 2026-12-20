@@ -65,8 +65,9 @@ these, each by name in [`core:base`](./imports.md#core):
 * `Class` -- A [class](./class.md).
 
 What an object does is a matter of its class, which is to say its methods.
-Besides the [methods every object has](#methods), each class's page lists what
-else an object of that class has, and a method an object does not have is a
+Besides the [methods every object has](#methods), an object has those which its
+class's page, here or in the [reference](../../reference/core/base.md), has
+entries for. A method an object does not have is a
 [runtime error](../flan/errors.md#runtime-error-catalog), as it is for any
 value.
 

@@ -14,13 +14,16 @@ import { ReferenceProblems } from 'flan-tester/reference/ReferenceProblems.js';
 /** The body of a skeleton's method. */
 const BODY = '{ throw #core.DocSkeleton@1 {} }';
 
+/** An example, which ends the description of each member. */
+const EXAMPLE = '\n\n```console\n$ x\n```\n';
+
 /** The arguments of a method which takes none. */
 const NO_ARGS = Object.freeze({
   arity: 0, optCount: 0, hasRest: false, keywords: [], hasKeywordRest: false
 });
 
 /** A getter, which the class `C` has. */
-const GETTER = `---\nAn x.\n---\npublic "get x"() :: Int ${BODY}`;
+const GETTER = `---\nAn x.${EXAMPLE}---\npublic "get x"() :: Int ${BODY}`;
 
 /**
  * Makes the facts of a class `C`, which has the getter `x`.
@@ -106,16 +109,14 @@ const Callable = from(fn (-) ${BODY})
 
 ${declared(`${GETTER}
 ---
-Makes one.
-
+Makes one.${EXAMPLE}
 * args:
   * c: Another.
 ---
 constructor(unused c :: C) ${BODY}
 
 ---
-Does it.
-
+Does it.${EXAMPLE}
 * args:
   * g: A g.
   * k: A k.
@@ -124,7 +125,7 @@ Does it.
 public f(unused g :: Callable, unused :k :: ?Int) :: C ${BODY}`)}`, facts);
 
   expect(cls.doc).toBe('A class.');
-  expect(cls.construct?.doc).toBe('Makes one.');
+  expect(cls.construct?.doc).toBe(`Makes one.${EXAMPLE}`.trimEnd());
   expect(cls.construct?.args[0].type).toBe('C');
   expect(cls.methods.map((m) => m.name)).toStrictEqual(['get x', 'f']);
   expect(cls.methods[1].args.map((a) => a.type))
@@ -147,8 +148,8 @@ test('the root has no `extends`', () => {
 });
 
 describe('problems', () => {
-  const construct = `---\nMakes one.\n---\nconstructor() ${BODY}`;
-  const g         = `---\nA g.\n---\npublic g() :: void ${BODY}`;
+  const construct = `---\nMakes one.${EXAMPLE}---\nconstructor() ${BODY}`;
+  const g         = `---\nA g.${EXAMPLE}---\npublic g() :: void ${BODY}`;
 
   test.each([
     [
@@ -247,7 +248,7 @@ describe('problems', () => {
     ],
     [
       'a getter\'s result with a doc',
-      declared(GETTER.replace('An x.', 'An x.\n* returns: It.')), {},
+      declared(GETTER.replace(EXAMPLE, `${EXAMPLE}* returns: It.\n`)), {},
       [
         'Cannot have `* returns:` in the doc comment of the method `get x` of '
           + '`C`: a getter\'s doc comment is about its value'
@@ -260,6 +261,22 @@ describe('problems', () => {
       [
         'The doc of the method `get x` of `C` has `` * More. `` in a list of '
           + 'fields, where each item must begin with the field\'s key and type'
+      ]
+    ],
+    [
+      'a method with no example', declared(GETTER.replace(EXAMPLE, '\n')), {},
+      [
+        'No example in the doc comment of the method `get x` of `C`: a '
+          + '`console` block must end its description'
+      ]
+    ],
+    [
+      'a constructor whose example is not a command',
+      declared(`${construct.replace('console', 'scala')}\n\n${GETTER}`),
+      { isConstructable: true },
+      [
+        'No example in the doc comment of the constructor of `C`: a `console` '
+          + 'block must end its description'
       ]
     ],
     [

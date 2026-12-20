@@ -222,6 +222,21 @@ export class ModuleReader {
   }
 
   /**
+   * Checks that the doc comment of a class's member ends with an example.
+   *
+   * @param {?string} doc The text, or `null` if there is none, which is
+   *   reported as such.
+   * @param {string} owner What it documents, as a problem names it.
+   */
+  #checkExample(doc, owner) {
+    if ((doc !== null)
+        && !/^ *(?:`{3,}|~{3,})console$/m.test(new DocText(doc).parts.examples)) {
+      this.#addProblem(`No example in the doc comment of ${owner}: a `
+        + '`console` block must end its description');
+    }
+  }
+
+  /**
    * Reads a class's constructor. It gives no value, and so has no doc of a
    * result.
    *
@@ -231,6 +246,8 @@ export class ModuleReader {
    */
   #constructorOf({ args, doc }, className) {
     const owner = `the constructor of ${className}`;
+
+    this.#checkExample(doc, owner);
 
     return new ReferenceFunction({
       name:             'constructor',
@@ -350,6 +367,8 @@ export class ModuleReader {
       this.#addProblem(`Cannot have \`* returns:\` in the doc comment of ${
         owner}: a getter's doc comment is about its value`);
     }
+
+    this.#checkExample(node.doc, owner);
 
     return this.#functionOf(node, owner, isGetter);
   }

@@ -58,8 +58,9 @@ The reference's page for a `core:` source which is built in is made from a
 module which declares what the source has, for the docs alone, and never runs.
 
 * It is written as any module is, and its doc comments by the rules above. The
-  manual remains the authority on what it declares, and the module's doc comment
-  links to the manual's page. A comment after it says that it is a skeleton.
+  manual is the authority on what it declares, but for the methods of a
+  [class](#skeletons-of-classes), and the module's doc comment links to the
+  manual's page. A comment after it says that it is a skeleton.
 * It exports each built-in member of the source, and nothing else, but for its
   classes, each of which has a [file of its own](#skeletons-of-classes). Each
   is a function or a constant: there is no form for any other member.
@@ -116,7 +117,10 @@ A built-in class has a file of its own,
 <code>src/flan-system/skeletons/core/<i>name</i>/<i>ClassName</i>.flan</code>,
 and a page of its own. The source's own skeleton, beside the directory, has the
 doc of the source. A class with no file is not an error: the pages name it, with
-a link to the manual.
+a link to the manual. The skeleton is where its methods are specified, and the
+documentation guidelines state [what goes
+there](../documentation-guidelines.md#what-goes-where), and what goes into the
+manual.
 
 * It exports the one class, as a program declares one: `export final class
   String extends Value { ... }`. It has an `extends`, always written, but for
@@ -140,10 +144,19 @@ a link to the manual.
 * It has a `constructor`, with its doc comment, if `new` makes instances of the
   class, and otherwise none. The class's doc states how else a program comes by
   one.
-* The doc comment is the class's, and the file has none. It says what a value of
-  the class is, how a program gets one, and what applies to several of its
-  methods. The examples at its end are the page's: one or two sessions, which
-  use the methods together.
+* The doc comment is the class's, and the file has none. It summarizes what a
+  value of the class is, how a program gets one, and what applies to several of
+  its methods, and links to the manual's page. It has an example only of the
+  class as a whole, which is rare.
+* Each method, and the constructor, has an example, which ends the description
+  in its doc comment. The generator reports one with none.
+  * It is one to three entries of a session, mostly, with no more set up than
+    the method needs. It shows what the method does, and the edge which matters,
+    if there is one, such as a `void` for what is not found.
+  * One which needs an input is a command with a pipe, since a session has no
+    `stdin` to read: `$ printf 'abc' | flan --eval 'stdin.readAll()'`.
+  * One of several methods together, such as a mark, a read, and a rewind, is
+    with the method which it is most about.
 * Its methods may be in any order, as the page sorts them. Alphabetical order,
   without the `get`, is the one to write.
 

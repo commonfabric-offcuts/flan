@@ -23,63 +23,25 @@ under
 name says what an `iota` is the `iota` of, and is no part of its identity: it has no
 bearing on equality or on [hashing](../data-model/hashing.md#the-flan-algorithm).
 
-## Methods
-
-An `iota` is of the [class](./class.md) `Iota`, which is directly under `Any`,
-beside `Value` and `Object` (an `iota` is not an object), and has the [universal
-methods](../data-model/README.md#universal-methods) and these (but no `.iota`,
-which an object has: an `iota` is an identity, rather than having one). The class
-has a [reference page](../../reference/core/base/Iota.md) too.
-
-### `.sequence`
-
-```
-.sequence :: Int
-```
-
-The [sequence number](#sequence-numbers), an `int` unique within the
-[vat](./README.md#vats).
-
-### `.name`
-
-```
-.name :: ?String
-```
-
-The name. For an `iota` which has none, it [produces
-`void`](../flan/evaluation.md#producing-void).
-
-### Examples
-
-```console
-$ flan
-> stdout.iota.name
-"stdout"
-> stderr.iota.name
-"stderr"
-> intrinsics.iota().name
-> const name = intrinsics.iota().name
-entry4:1:14-35: Cannot use an expression which produces `void` as the value of a `const`.
-> intrinsics.iota().name ?? "(unnamed)"
-"(unnamed)"
-```
-
-A [`void` wrangler](../flan/operators.md#the-void-wrangler) gives the name an
-alternative, as in the last of those. With a
-[`const` declaration](../flan/declarations.md#const-declarations), an `iota` can
-be
-kept and used more than once:
-
 ```console
 $ flan
 > const mine = intrinsics.iota()
 > mine == mine
 true
-> mine.name ?? "(unnamed)"
-"(unnamed)"
+> mine == intrinsics.iota()
+false
 > mine.sequence == mine.sequence
 true
 ```
+
+## Methods
+
+An `iota` is of the [class](./class.md) `Iota`, which is directly under `Any`,
+beside `Value` and `Object` (an `iota` is not an object). It has the [universal
+methods](../data-model/README.md#universal-methods), and the getters `.sequence`
+and `.name`, which the class's [reference
+page](../../reference/core/base/Iota.md) specifies. It has no `.iota`, which an
+object has: an `iota` is an identity, rather than having one.
 
 ## Making one
 

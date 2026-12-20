@@ -48,6 +48,16 @@ The name, which says what this is the `iota` of, or `void` if it has none. The
 `iota` of a built-in object has the object's name, and one which a program makes
 with `intrinsics.iota()` has none. The name is no part of the identity.
 
+**Example:**
+
+```console
+$ flan
+> stdout.iota.name
+"stdout"
+> intrinsics.iota().name ?? "(unnamed)"
+"(unnamed)"
+```
+
 ### `.sequence`
 
 ```
@@ -59,18 +69,12 @@ The sequence number. No other `iota` of the
 program makes, the one made first has the smaller number. The [exact
 numbers](../../../manual/runtime/iota.md#sequence-numbers) are not specified.
 
-## Examples
+**Example:**
 
 ```console
 $ flan
 > const a = intrinsics.iota()
 > const b = intrinsics.iota()
-> a == b
-false
-> a < b
+> a.sequence < b.sequence
 true
-> a.name ?? "(unnamed)"
-"(unnamed)"
-> stdout.iota.name
-"stdout"
 ```
