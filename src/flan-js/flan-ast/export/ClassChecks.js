@@ -1019,12 +1019,18 @@ export class ClassChecks {
       }
     }
 
-    if ((fn.resultGuard !== null) && (fn.resultGuard.kind === 'varRef')) {
-      return visit(fn.resultGuard, AstWalk.step(fnPath, 'resultGuard'),
-        fnSpan);
+    const { resultGuard, resultGuardRef } = fn;
+
+    if (resultGuardRef === null) {
+      return null;
     }
 
-    return null;
+    const guardPath = AstWalk.step(fnPath, 'resultGuard');
+
+    return (resultGuardRef === resultGuard)
+      ? visit(resultGuardRef, guardPath, fnSpan)
+      : visit(resultGuardRef, AstWalk.step(guardPath, 'guard'),
+        resultGuard?.span ?? fnSpan);
   }
 
   /**
@@ -1149,8 +1155,7 @@ export class ClassChecks {
           }
         }
 
-        if ((fn.resultGuard !== null) && (fn.resultGuard.kind === 'varRef')
-            && ivars.has(fn.resultGuard.name)) {
+        if ((fn.resultGuardRef !== null) && ivars.has(fn.resultGuardRef.name)) {
           return true;
         }
       }

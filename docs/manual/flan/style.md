@@ -185,11 +185,12 @@ function and a method, in a program and in a module alike.
   `:: String`, or a class the program defines); with a guard from
   [`core:guards`](../runtime/guards.md), bound by a `const`, where it is
   one of a few values (`oneOf`), of one of a few kinds (`union`), or an
-  array of one kind (`arrayOf`); and with [`:: void`](./functions.md#-void-results)
-  for a function called for its effect. Leave a guard off only for an
-  argument which any value will do for, or which the function checks
-  itself to throw a problem of its own, and for a result which may be
-  `void`.
+  array of one kind (`arrayOf`); with a [`?` before the
+  guard](./functions.md#optional-result-guards) (`:: ?Int`) for a result which
+  may be `void`; and with [`:: void`](./functions.md#-void-results) for a
+  function called for its effect. Leave a guard off only for an argument or a
+  result which may be any value, and for an argument which the function checks
+  itself to throw a problem of its own.
 * **Document each argument and the result** in the function's doc comment,
   in its [`* args:` and `* returns:`](./doc-comments.md#arguments-and-result).
 * **A function expression given as an argument needs neither,** a

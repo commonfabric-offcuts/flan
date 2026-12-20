@@ -149,7 +149,10 @@ unused fn inputErrorLine(problem :: Pickle, source :: String) :: String => (
   `return` (but for one which plainly throws, the same exception as for a
   [named result guard](./functions.md#named-result-guards)), and one whose
   body is `void` (`=> void`). Where the parse cannot tell, as for a body with
-  a `return`, it may have one, as a function written `=> throw ...` may.
+  a `return`, it may have one, as a function written `=> throw ...` may; and a
+  function with an [optional result
+  guard](./functions.md#optional-result-guards), which is declared to give a
+  value or `void`, may have one whatever its body is.
 
 The section is checked when the program is parsed, whether or not the doc
 comments' text is kept, in the text's order with the rest of the function:
@@ -283,7 +286,8 @@ the doc comment, at the place named:
   no arguments, or only placeholders. Located at `args`.
 * ``Cannot use `* returns:` in the doc comment of <what>, which always
   produces `void`.`` -- `* returns:` in the doc comment of a function which
-  the parse can tell always produces `void`, where _what_ is `a
+  the parse can tell always produces `void`, and which has no [optional result
+  guard](./functions.md#optional-result-guards), where _what_ is `a
   constructor`, ``a function whose result guard is `:: void` ``, `a function
   whose body has no result` (one which would also be an error with a [named
   result guard](./functions.md#named-result-guards)), or ``a function whose

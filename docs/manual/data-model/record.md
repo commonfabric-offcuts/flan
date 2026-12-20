@@ -250,7 +250,7 @@ from pairs as `.with()` does, starting from an empty record.
 ### Index operator `x[k]`
 
 ```
-."op []"(key :: Symbol | String) :: Any | void
+."op []"(key :: Symbol | String) :: ?Any
 ```
 
 What the bracket form `["key"]` calls: the value of the property with the
@@ -262,7 +262,7 @@ is an error: `it[10]` on a record is not the same as `it["10"]` (or
 ### Coercion operator `x as C`
 
 ```
-."op as"(class :: Class) :: Array | void
+."op as"(class :: Class) :: ?Array
 ```
 
 What the [coercion operator](../flan/operators.md#the-coercion-operator-as)

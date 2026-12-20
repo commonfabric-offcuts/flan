@@ -385,7 +385,7 @@ exit 1
 $ flan --eval 'fval1: #core.flan.ast.Program@1 { body: #core.flan.ast.Function@1 { args: [], resultGuard: #core.flan.ast.Literal@1 { value: 1 }, expr: #core.flan.ast.Literal@1 { value: 1 } } }'
 --
 stderr:
-program: At `body.resultGuard`: Expected a `VarRef` or a `VoidGuard`; got a `Literal`.
+program: At `body.resultGuard`: Expected a `VarRef`, an `OptionalGuard`, or a `VoidGuard`; got a `Literal`.
 --
 exit 1
 

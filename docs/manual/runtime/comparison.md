@@ -360,7 +360,7 @@ The other five say how two values of one type stand in the
 which two values are equal, or one is before the other, or the two are
 unordered:
 
-* `intrinsics."infix <=>"(a :: Any, b :: Any) :: Ordering | void` -- What
+* `intrinsics."infix <=>"(a :: Any, b :: Any) :: ?Ordering` -- What
   <code><i>a</i> &lt;=> <i>b</i></code> calls: **the quaternary compare**: the
   symbol `@"<"` if _a_ is before _b_, `@"=="` if the two are equal, and `@">"`
   if _a_ is after _b_; and [`void`](../flan/operators.md#the-void-wrangler) if

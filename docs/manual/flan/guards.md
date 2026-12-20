@@ -39,7 +39,8 @@ Each of these takes a guard, written `::` and a name:
 * An [argument guard](./functions.md#argument-guards), on an argument of a
   function, method, or constructor: `fn f(x :: Int)`.
 * A [result guard](./functions.md#result-guards), on the result of a function or
-  method: `fn f() :: Int`. In its place,
+  method: `fn f() :: Int`, or, for a result which may also be `void`, [`fn f()
+  :: ?Int`](./functions.md#optional-result-guards). In its place,
   [`:: void`](./functions.md#-void-results) states that there is no result, which
   is not a guard but a rule for the parser.
 * A **declaration guard**, on a

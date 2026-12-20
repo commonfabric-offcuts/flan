@@ -480,7 +480,12 @@ module.exports = grammar({
 
     result_guard_annotation: $ => seq(
       '::',
-      field('guard', choice($._name, $.void_guard)),
+      field('guard', choice($._name, $.optional_guard, $.void_guard)),
+    ),
+
+    optional_guard: $ => seq(
+      $.optional_marker,
+      field('guard', $._name),
     ),
 
     void_guard: _ => 'void',

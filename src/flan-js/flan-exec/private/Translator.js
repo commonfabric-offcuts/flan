@@ -652,11 +652,12 @@ export class Translator {
       outerScope,
       (bindSelf && node.bindsOwnName) ? node.ownName : null);
 
-    const resolveFnGuard = (/** @type {VarRef} */ varRef) => {
+    const resolveFnGuard = (/** @type {VarRef} */ varRef,
+        guardPath = inner) => {
       if ((guardEnv !== null) && (guardEnv.staticMemberNames !== null)
           && guardEnv.staticMemberNames.has(varRef.name)) {
         return {
-          guard:       this.#translateGuardRef(varRef, inner,
+          guard:       this.#translateGuardRef(varRef, guardPath,
             /** @type {LexicalScope} */ (guardEnv.staticScope), false),
           deferStatic: true
         };
@@ -667,7 +668,8 @@ export class Translator {
         : guardEnv.classScope;
 
       return {
-        guard:       this.#translateGuardRef(varRef, inner, targetScope, false),
+        guard:       this.#translateGuardRef(varRef, guardPath, targetScope,
+          false),
         deferStatic: false
       };
     };
@@ -753,8 +755,9 @@ export class Translator {
     let resultGuard       = null;
     let resultDeferStatic = false;
 
-    if ((node.resultGuard !== null) && (node.resultGuard.kind === 'varRef')) {
-      const resolved = resolveFnGuard(node.resultGuard);
+    if (node.resultGuardRef !== null) {
+      const resolved = resolveFnGuard(node.resultGuardRef,
+        Translator.#resultGuardPathOf(node, inner));
 
       resultGuard       = resolved.guard;
       resultDeferStatic = resolved.deferStatic;
@@ -786,7 +789,8 @@ export class Translator {
       node.resultOpt,
       (argChecks.length === 0) ? null : argChecks,
       resultGuard,
-      resultDeferStatic);
+      resultDeferStatic,
+      node.resultGuard?.kind === 'optionalGuard');
   }
 
   /**
@@ -1337,9 +1341,12 @@ export class Translator {
             }
           }
 
-          if ((fn.resultGuard !== null) && (fn.resultGuard.kind === 'varRef')
-              && staticMemberNames.has(fn.resultGuard.name)) {
-            staticMemberGuardRefs.push({ ref: fn.resultGuard, path: fnPath });
+          if ((fn.resultGuardRef !== null)
+              && staticMemberNames.has(fn.resultGuardRef.name)) {
+            staticMemberGuardRefs.push({
+              ref:  fn.resultGuardRef,
+              path: Translator.#resultGuardPathOf(fn, fnPath)
+            });
           }
         }
       }
@@ -2500,6 +2507,23 @@ export class Translator {
     }
 
     return def.expr;
+  }
+
+  /**
+   * Gets the path which the reference in a function's result guard inherits
+   * (see `Function.resultGuardRef`): the function's, unless the guard is an
+   * `OptionalGuard` whose span has a path of its own.
+   *
+   * @param {FlanFunction} node The function, which has a guard reference.
+   * @param {?string} path The path of the function's nodes, or `null`.
+   * @returns {?string} The path, or `null` for none.
+   */
+  static #resultGuardPathOf(node, path) {
+    const { resultGuard, resultGuardRef } = node;
+
+    return ((resultGuard === null) || (resultGuard === resultGuardRef))
+      ? path
+      : (resultGuard.span?.path ?? path);
   }
 
   /**

@@ -43,7 +43,7 @@ the run.
 ### `.queryBackground()`
 
 ```
-.queryBackground() :: String | void
+.queryBackground() :: ?String
 ```
 
 Asks the controlling terminal for its background color, and gives it as

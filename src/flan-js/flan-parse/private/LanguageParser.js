@@ -6,9 +6,9 @@ import { FlanSyntaxError } from '@this/error';
 import {
   Arg, Block, Call, Class, ClassChecks, ClassRefs, ClassVar, FlanAst,
   FreeVariables, Function as FunctionNode, If, Import, Intrinsics, IsVoid,
-  Literal, Loop, Message, Program, StaticRef, Super, SuperConstruct,
-  Throw, Try, UniversalPrelude, UnusedBindings, VarDef, VarRef, VarSet,
-  VoidGuard, VoidWrangler
+  Literal, Loop, Message, OptionalGuard, Program, StaticRef, Super,
+  SuperConstruct, Throw, Try, UniversalPrelude, UnusedBindings, VarDef, VarRef,
+  VarSet, VoidGuard, VoidWrangler
 } from '@this/flan-ast';
 import { IdentifierUtil } from '@this/text-syntax';
 
@@ -26,6 +26,14 @@ import { ReservedWords } from '#x/ReservedWords';
 /** @typedef {import('#p/WithoutItem').WithoutItem} WithoutItem */
 /** @typedef {import('#p/DocCommentTokenizer').DocComment} DocComment */
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
+/** @typedef {VarRef|OptionalGuard|VoidGuard} ResultGuard */
+/**
+ * @typedef {{ used: boolean, resultKind: ?ResultGuard['kind'] }} ReturnUses
+ *   Whether a function's body uses `return`, and the kind of the function's
+ *   result guard (`null` for none), which says what a `return` in it may be:
+ *   with a `varRef` (`:: Name`), not one without a value; and with a
+ *   `voidGuard` (`:: void`), not one with a value.
+ */
 
 /**
  * @typedef {Literal|VarRef|Call|Message|VoidWrangler|Intrinsics|Block|If
@@ -219,13 +227,11 @@ export class LanguageParser extends LanguageValueParser {
   /**
    * For each function (or static block) being parsed, innermost last,
    * whether its body (not counting the bodies of functions inside it) uses
-   * `return`, and the function's result guard kind: `'none'` (no result
-   * guard), `'guard'` (`:: Name`, where a bare `return` is a syntax error), or
-   * `'void'` (`:: void`, where `return` with a value is a syntax error). Empty
+   * `return`, and the kind of the function's result guard, if it has one. Empty
    * outside every function and static block, where a `return` is a syntax
    * error.
    *
-   * @type {Array<{ used: boolean, resultKind: 'none'|'guard'|'void' }>}
+   * @type {Array<ReturnUses>}
    */
   #returnUses = [];
 
@@ -1666,14 +1672,7 @@ export class LanguageParser extends LanguageValueParser {
 
     if (guardColon !== null) {
       this._prot_endAtLineBreaks();
-
-      const next = this._prot_peek();
-
-      if ((next.kind === 'word') && (next.text === LanguageParser.#VOID_WORD)) {
-        throw FlanSyntaxError.voidDeclGuard(next.location);
-      }
-
-      guard = this.#parseGuardName();
+      guard = this.#parseDeclGuard();
       this._prot_endAtLineBreaks();
     }
 
@@ -3147,7 +3146,7 @@ export class LanguageParser extends LanguageValueParser {
       this._prot_endAtLineBreaks();
     }
 
-    /** @type {?(VarRef|VoidGuard)} */
+    /** @type {?ResultGuard} */
     let   resultGuard = null;
     const guardColon  = this._prot_consumePunctuation('::');
 
@@ -3160,33 +3159,21 @@ export class LanguageParser extends LanguageValueParser {
         this._prot_endAtLineBreaks();
       }
 
-      const next = this._prot_peek();
-
-      if ((next.kind === 'word') && (next.text === LanguageParser.#VOID_WORD)) {
-        const voidToken = this._prot_next();
-
-        resultGuard = VoidGuard.of(this.#spanOf(voidToken.position));
-      } else {
-        resultGuard = this.#parseGuardName();
-      }
+      resultGuard = this.#parseResultGuard(inList);
 
       if (inList) {
         this._prot_endAtLineBreaks();
       }
     }
 
-    const isVoidResult = (resultGuard !== null)
-      && (resultGuard.kind === 'voidGuard');
-    /** @type {'none'|'guard'|'void'} */
-    let   resultKind   = 'none';
+    const resultKind   = resultGuard?.kind ?? null;
+    const isVoidResult = (resultKind === 'voidGuard');
 
     if (isVoidResult) {
-      resultKind = 'void';
       section?.checkReturns('voidResultGuard');
-    } else if (resultGuard !== null) {
-      resultKind = 'guard';
     }
-    const token        = this._prot_next();
+
+    const token = this._prot_next();
     let   expr;
 
     let usesReturn;
@@ -3236,17 +3223,20 @@ export class LanguageParser extends LanguageValueParser {
     } finally {
       this.#nesting--;
       usesReturn =
-        /** @type {{ used: boolean, resultKind: 'none'|'guard'|'void' }} */ (
-          this.#returnUses.pop()).used;
+        /** @type {ReturnUses} */ (this.#returnUses.pop()).used;
       this.#declared = /** @type {Map<string, string>} */ (
         this.#outerScopes.pop());
     }
 
-    if ((resultKind === 'guard') || (section !== null)) {
+    // With an `OptionalGuard`, the function is declared to give a value or
+    // `void`, so its body may have no result, and its doc comment may say
+    // what the function returns.
+    if ((resultKind !== 'optionalGuard')
+        && ((resultKind === 'varRef') || (section !== null))) {
       const voidReason =
         LanguageParser.#voidBodyReasonOf(token, expr, usesReturn);
 
-      if ((resultKind === 'guard') && (voidReason === 'noResult')) {
+      if ((resultKind === 'varRef') && (voidReason === 'noResult')) {
         throw FlanSyntaxError.noResultWithResultGuard(token.location);
       }
 
@@ -4098,9 +4088,7 @@ export class LanguageParser extends LanguageValueParser {
           fns.flatMap((f) => [
             ...f.args.flatMap((/** @type {*} */ a) =>
               (a.guard === null) ? [] : [a.guard]),
-            ...(((f.resultGuard !== null) && (f.resultGuard.kind === 'varRef'))
-              ? [f.resultGuard]
-              : [])
+            ...((f.resultGuardRef === null) ? [] : [f.resultGuardRef])
           ]);
 
         for (const ref of fnGuardRefsOf([expr.instanceConstructor,
@@ -4182,14 +4170,7 @@ export class LanguageParser extends LanguageValueParser {
 
     if (guardColon !== null) {
       this._prot_endAtLineBreaks();
-
-      const next = this._prot_peek();
-
-      if ((next.kind === 'word') && (next.text === LanguageParser.#VOID_WORD)) {
-        throw FlanSyntaxError.voidDeclGuard(next.location);
-      }
-
-      result.guard = this.#parseGuardName();
+      result.guard = this.#parseDeclGuard();
       this._prot_endAtLineBreaks();
     }
 
@@ -4405,7 +4386,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {FlanExpression} The block.
    */
   #parseStaticBlockRest(keyword, open) {
-    this.#returnUses.push({ used: false, resultKind: 'none' });
+    this.#returnUses.push({ used: false, resultKind: null });
     this.#thisAllowed = true;
 
     let block;
@@ -4416,8 +4397,7 @@ export class LanguageParser extends LanguageValueParser {
     } finally {
       this.#thisAllowed = false;
       usesReturn        =
-        /** @type {{ used: boolean, resultKind: 'none'|'guard'|'void' }} */ (
-          this.#returnUses.pop()).used;
+        /** @type {ReturnUses} */ (this.#returnUses.pop()).used;
     }
 
     if (usesReturn) {
@@ -4603,8 +4583,29 @@ export class LanguageParser extends LanguageValueParser {
 
     const next = this._prot_peek();
 
-    if ((next.kind === 'word') && (next.text === LanguageParser.#VOID_WORD)) {
+    if (LanguageParser.#isVoidWord(next)) {
       throw FlanSyntaxError.voidArgGuard(next.location);
+    } else if (next.isPunctuation('?')) {
+      throw FlanSyntaxError.optArgGuard(next.location);
+    }
+
+    return this.#parseGuardName();
+  }
+
+  /**
+   * Parses the guard of a declaration (a `const` or `let`, or a class's
+   * instance or static variable), after its `::`: a bare `name`, as an
+   * argument's guard is (see {@link #parseArgGuardElseNull}).
+   *
+   * @returns {VarRef} The guard reference.
+   */
+  #parseDeclGuard() {
+    const next = this._prot_peek();
+
+    if (LanguageParser.#isVoidWord(next)) {
+      throw FlanSyntaxError.voidDeclGuard(next.location);
+    } else if (next.isPunctuation('?')) {
+      throw FlanSyntaxError.optDeclGuard(next.location);
     }
 
     return this.#parseGuardName();
@@ -4628,6 +4629,41 @@ export class LanguageParser extends LanguageValueParser {
     }
 
     return VarRef.of(name, this.#spanOf(token.position));
+  }
+
+  /**
+   * Parses a function's result guard, after its `::`: `void`, or a bare `name`
+   * (see {@link #parseGuardName}), with a `?` before it if the function may
+   * also produce `void`.
+   *
+   * @param {boolean} inList Whether the function is in a list, where a line
+   *   break ends it.
+   * @returns {ResultGuard} The result guard.
+   */
+  #parseResultGuard(inList) {
+    const mark = this._prot_consumePunctuation('?');
+
+    if ((mark !== null) && inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    const next = this._prot_peek();
+
+    if (LanguageParser.#isVoidWord(next)) {
+      if (mark !== null) {
+        throw FlanSyntaxError.optVoidResultGuard(next.location);
+      }
+
+      this._prot_next();
+
+      return VoidGuard.of(this.#spanOf(next.position));
+    }
+
+    const guard = this.#parseGuardName();
+
+    return (mark === null)
+      ? guard
+      : OptionalGuard.of(guard, this.#spanOf(mark.position));
   }
 
   /**
@@ -4820,9 +4856,9 @@ export class LanguageParser extends LanguageValueParser {
 
     const value = this.#breakValueAfter(word, inList, closer, commaEnds);
 
-    if ((value === null) && (entry.resultKind === 'guard')) {
+    if ((value === null) && (entry.resultKind === 'varRef')) {
       throw FlanSyntaxError.bareReturnWithResultGuard(keyword.location);
-    } else if ((value !== null) && (entry.resultKind === 'void')) {
+    } else if ((value !== null) && (entry.resultKind === 'voidGuard')) {
       throw FlanSyntaxError.returnValueInVoidFunction(keyword.location);
     }
 
@@ -6565,7 +6601,8 @@ export class LanguageParser extends LanguageValueParser {
    * (a block with no result and no breaker, so that no `break` out of it
    * gives a value). A function with such a body may have no `* returns:` in
    * its doc comment (see `DocSection`), and with one of the first kind, no
-   * named result guard.
+   * named result guard, unless the guard lets it produce `void` (an
+   * `OptionalGuard`).
    *
    * @param {Token} token The body's first token: its `{`, or the `=>`.
    * @param {FlanExpression} expr The body, as parsed.
@@ -6805,6 +6842,16 @@ export class LanguageParser extends LanguageValueParser {
    */
   static #isIdentifier(token) {
     return token.isIdentifier || IdentifierUtil.isIdentifier(token.text);
+  }
+
+  /**
+   * Indicates whether a token is the word `void`.
+   *
+   * @param {Token} token The token.
+   * @returns {boolean} Whether it is.
+   */
+  static #isVoidWord(token) {
+    return (token.kind === 'word') && (token.text === LanguageParser.#VOID_WORD);
   }
 
   /**

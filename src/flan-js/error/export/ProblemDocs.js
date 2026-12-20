@@ -1266,10 +1266,10 @@ export class ProblemDocs {
 
       ['VoidResult', {
         doc:
-          'A function with a [result guard](./functions.md#result-guards) '
-          + 'whose body produced `void` at run time (for example, by falling '
-          + 'off the end of a block, or via `=> ?x`, `return ?x`, or `=> '
-          + 'void`). Where the parse sees a bare `return` or a block body '
+          'A function with a [named result '
+          + 'guard](./functions.md#named-result-guards) whose body produced '
+          + '`void` at run time (for example, by falling off the end of a '
+          + 'block, or via `=> ?x`, `return ?x`, or `=> void`). Where the parse sees a bare `return` or a block body '
           + 'with no `=>` result and no `return`, it is a syntax error '
           + 'instead unless the body plainly throws -- a `throw`, an unnamed '
           + 'block containing one, or an `if`/`else` or `try` each of whose '

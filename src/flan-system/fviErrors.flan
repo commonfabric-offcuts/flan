@@ -45,7 +45,7 @@ code points.
 * returns: The location, or `void` for a span with neither a path nor a
   start.
 ---
-export fn programLocationOf(span :: Record, program :: Record) {
+export fn programLocationOf(span :: Record, program :: Record) :: ?String {
   const path = program[@path]
 
   return ?((span[@path]? && (span[@path] != path))

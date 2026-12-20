@@ -245,6 +245,9 @@
 (result_guard_annotation
   guard: [(identifier) (contextual_identifier) (ident_form)] @type)
 
+(optional_guard
+  guard: [(identifier) (contextual_identifier) (ident_form)] @type)
+
 (result_guard_annotation
   guard: (void_guard) @type.builtin)
 

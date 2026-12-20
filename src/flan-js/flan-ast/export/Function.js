@@ -8,8 +8,14 @@ import { Arg } from '#x/Arg';
 /** @typedef {import('#p/AstPayload').FlanSpan} FlanSpan */
 
 /** @typedef {import('#x/Call').FlanExpression} FlanExpression */
+/** @typedef {import('#x/OptionalGuard').OptionalGuard} OptionalGuard */
 /** @typedef {import('#x/VarRef').VarRef} VarRef */
 /** @typedef {import('#x/VoidGuard').VoidGuard} VoidGuard */
+
+/**
+ * @typedef {VarRef|OptionalGuard|VoidGuard} ResultGuard What a function's
+ *   `resultGuard` may be.
+ */
 
 /**
  * @typedef {import('#x/Function').Function} FlanFunction This class, by a
@@ -23,14 +29,17 @@ import { Arg } from '#x/Arg';
  * passed for it, in a scope inside that environment, and produces what the
  * function's expression produces there, value or `void`. A named one also
  * binds its own name to itself, in that scope, so that it can call itself.
- * The syntax is `fn <name>?(<args>) (:: (<guard>|void))? <block>`, or with
- * `=> <expression>` in place of the block (for a function without `:: void`).
+ * The syntax is `fn <name>?(<args>) (:: (<guard>|?<guard>|void))? <block>`, or
+ * with `=> <expression>` in place of the block (for a function without
+ * `:: void`).
  * A call must produce a value, unless the function may produce `void`
  * (`resultOpt`), as one written `=> ?<expression>`, or with a block (whose
  * own result says), may; a function with a `VarRef` `resultGuard` checks every
- * result against that guard and rejects `void`, and one with a `VoidGuard`
- * `resultGuard` always produces `void` (enforced at parse and AST read time,
- * with no runtime check). Make one with {@link Function.of}.
+ * result against that guard and rejects `void`, one with an `OptionalGuard`
+ * checks every result which is a value against the guard inside it and may
+ * produce `void`, and one with a `VoidGuard` always produces `void` (enforced
+ * at parse and AST read time, with no runtime check). Make one with
+ * {@link Function.of}.
  *
  * A function statement (or a class's member) may carry its doc comment's
  * text, its `doc`, and the text of the doc comment's `* returns:`, its
@@ -43,9 +52,10 @@ import { Arg } from '#x/Arg';
  * As a value, it is the pickle `core.flan.ast.Function@1 { name?, args,
  * resultGuard?, expr, doc?, resultDoc?, resultOpt?, unused? }`, `resultOpt`
  * and `unused` (`true`) only if so, whose `name` is a `symbol`, whose `args`
- * is an array of `Arg`s, whose `resultGuard` is a `VarRef` or a `VoidGuard`,
- * and whose `doc` and `resultDoc` are `string`s (see the manual's page on
- * Flan AST types); the getters give the names as strings.
+ * is an array of `Arg`s, whose `resultGuard` is a `VarRef`, an
+ * `OptionalGuard`, or a `VoidGuard`, and whose `doc` and `resultDoc` are
+ * `string`s (see the manual's page on Flan AST types); the getters give the
+ * names as strings.
  */
 export class Function extends FabricPickle {
   /** @type {?FlanSpan} The span, or `null` for none. */
@@ -60,10 +70,7 @@ export class Function extends FabricPickle {
   /** @type {ReadonlyArray<Arg>} The argument declarations, in order. */
   #args;
 
-  /**
-   * @type {?(VarRef|VoidGuard)} The result guard (`VarRef` or `VoidGuard`), or
-   * `null` for none.
-   */
+  /** @type {?ResultGuard} The result guard, or `null` for none. */
   #resultGuard;
 
   /** @type {FlanExpression} The expression a call evaluates. */
@@ -101,8 +108,8 @@ export class Function extends FabricPickle {
    *   value.
    * @param {boolean} [unused] Whether the function is marked unused (default
    *   `false`); only a named one may be.
-   * @param {?(VarRef|VoidGuard)} [resultGuard] The result guard (`VarRef` or
-   *   `VoidGuard`), or `null` (the default) for none.
+   * @param {?ResultGuard} [resultGuard] The result guard, or `null` (the
+   *   default) for none.
    * @param {?string} [resultDoc] The text of the doc comment's `* returns:`,
    *   or `null` (the default) for none.
    */
@@ -123,9 +130,10 @@ export class Function extends FabricPickle {
       throw FlanArgError.mustBe('unused', 'boolean, `false` without a name');
     } else if ((resultGuard !== null)
         && (!(resultGuard instanceof FabricPickle)
-          || ((/** @type {*} */ (resultGuard).kind !== 'varRef')
-            && (/** @type {*} */ (resultGuard).kind !== 'voidGuard')))) {
-      throw FlanArgError.mustBe('resultGuard', 'VarRef|VoidGuard|null');
+          || !Function.RESULT_GUARD_KINDS.includes(
+            /** @type {*} */ (resultGuard).kind))) {
+      throw FlanArgError.mustBe('resultGuard',
+        'VarRef|OptionalGuard|VoidGuard|null');
     } else if ((resultGuard !== null)
         && (/** @type {*} */ (resultGuard).kind === 'voidGuard')
         && !resultOpt) {
@@ -207,12 +215,24 @@ export class Function extends FabricPickle {
     return this.#resultDoc;
   }
 
-  /**
-   * @returns {?(VarRef|VoidGuard)} The result guard (`VarRef` or `VoidGuard`),
-   * or `null` if the function has none.
-   */
+  /** @returns {?ResultGuard} The result guard, or `null` for none. */
   get resultGuard() {
     return this.#resultGuard;
+  }
+
+  /**
+   * @returns {?VarRef} The reference to the guard which the function's result
+   * is checked against: its `resultGuard`, or the one inside it if it is an
+   * `OptionalGuard`; or `null` if the result is checked against none.
+   */
+  get resultGuardRef() {
+    const guard = this.#resultGuard;
+
+    switch (guard?.kind) {
+      case 'optionalGuard': return guard.guard;
+      case 'varRef':        return guard;
+      default:              return null;
+    }
   }
 
   /**
@@ -282,6 +302,13 @@ export class Function extends FabricPickle {
   static KEYWORD = 'fn';
 
   /**
+   * @type {ReadonlyArray<string>} The kinds of node which may be a function's
+   * `resultGuard`.
+   */
+  static RESULT_GUARD_KINDS = Object.freeze(
+    ['varRef', 'optionalGuard', 'voidGuard']);
+
+  /**
    * @type {string} The word which escapes the innermost function around it:
    * `return`, an invocation of the breaker a function whose body uses it
    * binds under `break return`.
@@ -317,8 +344,8 @@ export class Function extends FabricPickle {
    *   `false`).
    * @param {boolean} [unused] Whether the function is marked unused (default
    *   `false`); only a named one may be.
-   * @param {?(VarRef|VoidGuard)} [resultGuard] The result guard (`VarRef` or
-   *   `VoidGuard`), or `null` (the default) for none.
+   * @param {?ResultGuard} [resultGuard] The result guard, or `null` (the
+   *   default) for none.
    * @param {?string} [resultDoc] The text of the doc comment's `* returns:`,
    *   or `null` (the default) for none.
    * @returns {FlanFunction} The instance.

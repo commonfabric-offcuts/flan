@@ -330,6 +330,12 @@ resolves its own name without an argument shadowing it, the translator reserves
 a slot in the function's `captures` array and `FunctionExec` stores the newly
 constructed `FabricFunction` there once when the closure is created.
 
+The guard in an `OptionalGuard` (`:: ?G`) is resolved, held, and called as a
+`VarRef`'s is. That the function may produce `void` is a flag of its
+`FunctionExec`, which a call reads only once its result is `void`, so that
+neither a function with no result guard nor one whose result is a value pays for
+it.
+
 #### `this` and class scopes
 
 A `Class` introduces a class capture boundary (`classCaptures`), captured once

@@ -55,7 +55,8 @@
  * each in a program of its own. It reports nanoseconds per call.
  *
  * `lang-result-guard-eval` calls (without parsing) a function with no result
- * guard, with a class result guard (`:: Int`), or with a user-defined guard.
+ * guard, with a class result guard (`:: Int`), with an optional one
+ * (`:: ?Int`), or with a user-defined guard.
  *
  * `lang-const-guard-eval` calls (without parsing) a function whose body binds
  * a `const` with no guard, with a class guard (`const x :: Int = n`), with an
@@ -448,7 +449,8 @@ const ARG_GUARD_PROGRAMS = Object.freeze([
  * @type {ReadonlyArray<{ name: string, input: string }>} The programs which
  *   `lang-result-guard-eval` evaluates, each with its name for the report:
  *   unguarded (0-local and 1-local), class-guarded (0-local, 1-local, and
- *   with `return`), and user-defined guard.
+ *   with `return`), optional class guard (giving a value, and `void`), and
+ *   user-defined guard.
  */
 const RESULT_GUARD_PROGRAMS = Object.freeze([
   {
@@ -470,6 +472,14 @@ const RESULT_GUARD_PROGRAMS = Object.freeze([
   {
     name:  'class-guard-return',
     input: 'fn f(n) :: Int { return n }\n=> fn () => f(1)'
+  },
+  {
+    name:  'optional-class-guard',
+    input: 'fn f(n) :: ?Int => n\n=> fn () => f(1)'
+  },
+  {
+    name:  'optional-class-guard-void',
+    input: 'fn f(unused n) :: ?Int {}\n=> fn () => f(1) ?? 0'
   },
   {
     name:  'custom-guard',

@@ -195,7 +195,7 @@ detail:
 ### `.read()`
 
 ```
-.read() :: Any | void
+.read() :: ?Any
 ```
 
 Reads the next value or string of the series from the underlying stream, or

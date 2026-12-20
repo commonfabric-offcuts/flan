@@ -45,7 +45,8 @@ line of its `)` where a line break ends a statement. A body marked with a `?`,
 `void`](./evaluation.md#producing-void), as a block's marked
 result is; a call of a function written with an unmarked `=>` must produce a
 value, and one which produces `void` (as a `return` with no value out of it
-does) is a runtime error. A function with a block produces what its block
+does) is a runtime error, unless the function has an [optional result
+guard](#optional-result-guards). A function with a block produces what its block
 does.
 
 Evaluating a function expression makes a new
@@ -399,13 +400,15 @@ entry8:5:7-8:7: The value must be accepted by `Positive`; got a value of class `
 
 A function, method, getter, operator method, or helper function may carry a
 **result guard** after its argument list and before its body: `::` followed by
-a `name` naming a [guard](./guards.md), or `:: void`. A
-[constructor](./classes.md#the-constructor) takes no result guard (including
-`:: void`), because it gives no value.
+a `name` naming a [guard](./guards.md), where every call gives a value; `::`
+followed by `?` and such a `name`, where a call may also produce `void`; or `::
+void`, where every call does. A [constructor](./classes.md#the-constructor)
+takes no result guard (including `:: void`), because it gives no value.
 
 <pre>
 fn f(x :: Int) :: Int => x + 1
 fn g(x :: Int) :: String { ... }
+fn find(xs :: Array, x) :: ?Int { ... }
 fn h(x :: Int) :: void { ... }
 const k = fn (x) :: Int => x
 </pre>
@@ -464,6 +467,60 @@ entry5:1:19-21: Cannot return `void` from this function.
 > fn f() :: Int { return }
 entry8:1:17: Cannot use `return` without a value in this function.
 ```
+
+### Optional result guards
+
+With a `?` right after the `::`, <code>:: ?<i>name</i></code>, the function may
+produce `void`, as an argument declared with a `?` may be `void`. The `?`
+applies to the whole of the guard after it. Every value which the function
+returns is checked as with a [named result guard](#named-result-guards), by a
+guard which is evaluated at the same time and whose name resolves by the same
+rules; and `void` is not checked, so producing it is no error:
+
+* A bare `return` is allowed, and so is a body with no result at all.
+* An `=>` body needs no `?` of its own to produce `void`. The one in the result
+  guard, right before the body, states already that the function's result may be
+  `void`, as the one in `const ?x = y` does for the value of `y`. A second one is
+  allowed, and adds nothing: `fn (x) :: ?Int => x` and `fn (x) :: ?Int => ?x`
+  mean the same.
+* Within a block, each place which gives a result [needs its
+  own](./evaluation.md#producing-void) `?`, as in any function: `return x`, or
+  the block's final `=> x`, must give a value, and `return ?x` or `=> ?x` may
+  produce `void`.
+
+```console
+$ flan
+> fn find(xs :: Array, x) :: ?Int {
+|   if (xs.length == 0) { return }
+|   => ?xs.locate(x)
+| }
+> find([1, 2, 3], 3)
+2
+> find([1, 2, 3], 4) ?? "none"
+"none"
+> find([], 1)?
+false
+> fn nameOf(user :: Record) :: ?String => user[@name]
+> nameOf({ name: "Fern" })
+"Fern"
+> nameOf({})?
+false
+> nameOf({ name: 12 })
+entry5:1:31-36: The value must be accepted by `String`; got a value of class `Int`.
+> fn ageOf(user :: Record) :: ?Int { => user[@age] }
+> ageOf({})
+entry9:1:39-48: Cannot use an expression which produces `void` as the result of this block.
+> fn markedAgeOf(user :: Record) :: ?Int { => ?user[@age] }
+> markedAgeOf({})?
+false
+```
+
+The `?` goes after the `::` on a result only, as a result has no name to put it
+before: an [argument](#argument-guards) or a
+[declaration](./declarations.md#const-declarations) which may be `void` has its
+`?` before its name, `?x :: Int`. And it goes before a guard, so `:: ?void` is a
+syntax error: a function which always produces `void` has the result guard
+`:: void`.
 
 ### `:: void` results
 
@@ -599,8 +656,8 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   `=>` body or a body block whose final statement is `=> ...` (including
   `=> ?x`, `=> void`, and `=> ?void`). Located at `=>`.
 * ``Cannot give a result guard to a function whose body has no result.`` -- A
-  function with a named [result guard](#result-guards) whose block body has no
-  `=>` result and no `return`, except for a body that plainly throws: a
+  function with a [named result guard](#named-result-guards) whose block body
+  has no `=>` result and no `return`, except for a body that plainly throws: a
   `throw`, an unnamed block containing one, or an `if`/`else` or `try` each of
   whose ways throws. (Other bodies that never finish normally -- a `while`
   loop, a named `block`, a call to a throwing helper, or a named `break` out
@@ -638,8 +695,14 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   [function](#functions) around it, in its body. Located at the
   word.
 * ``Cannot use `return` without a value in this function.`` -- A bare
-  `return` inside a function with a named [result guard](#result-guards).
+  `return` inside a function with a [named result guard](#named-result-guards).
   Located at `return`.
+* ``Cannot use `?` in an argument guard: write it before the argument's name
+  for an optional argument.`` -- A `?` right after the `::` of a declared
+  argument (`fn f(x :: ?Int) {}`). Located at the `?`.
+* ``Cannot use `void` after `?` in a result guard: write `:: void` for a
+  function which has no result.`` -- A function declared `:: ?void`. Located at
+  `void`.
 * ``Cannot use `void` as an argument guard: write `?` for an optional
   argument.`` -- `:: void` on a declared argument (`fn f(x :: void) {}`).
   Located at `void`.

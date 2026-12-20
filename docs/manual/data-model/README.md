@@ -485,7 +485,7 @@ that make a changed copy (`.with()`, `.without()`, `.overlay()`, and
 #### Index operator `x[k]`
 
 ```
-."op []"(key :: Any) :: Any | void
+."op []"(key :: Any) :: ?Any
 ```
 
 What the bracket form `[key]` calls: an element or property by key or index,
@@ -723,7 +723,7 @@ of what it yields. (There is no method `op !=`.)
 #### Quaternary compare operators `x <=> y`, `x < y`, and the like
 
 ```
-."op <=>"(other :: Any) :: Ordering | void
+."op <=>"(other :: Any) :: ?Ordering
 ```
 
 How the value and _other_ stand in the [intra-type
@@ -738,7 +738,7 @@ exactly when the method `op ==` yields `true`. The comparisons `<`, `<=`,
 #### Coercion operator `x as C`
 
 ```
-."op as"(class :: Class) :: Any | void
+."op as"(class :: Class) :: ?Any
 ```
 
 The value's side of the

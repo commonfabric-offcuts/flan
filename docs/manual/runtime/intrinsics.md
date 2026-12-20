@@ -112,7 +112,7 @@ equality, which `==` and `!=` call.
 ### Quaternary compare operators `x <=> y`, `x < y`, and the like
 
 ```
-."infix <=>"(a :: Any, b :: Any) :: Ordering | void
+."infix <=>"(a :: Any, b :: Any) :: ?Ordering
 ."infix <"(a :: Any, b :: Any) :: Boolean
 ."infix <="(a :: Any, b :: Any) :: Boolean
 ."infix >"(a :: Any, b :: Any) :: Boolean

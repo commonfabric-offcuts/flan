@@ -881,12 +881,13 @@ write a guard (or documentation type) after `::`, `index :: Int`. On function,
 method, and constructor arguments, on `const` and `let` declarations, and on
 `const` and `let` class members, `::` followed by a guard name is Flan syntax,
 checked on each call, declaration, or assignment; on function and method
-results, `::` followed by a guard name (checked on each call) or `:: void`
-(enforced at parse time, with no runtime cost) is Flan syntax. Compound forms
-(`|`, `[...Type]`, including `T | void`), field types, and `type` declarations
-remain the manual's notation; the manual keeps `type Name = ...` and the word
-"type" for that notation out of programmer familiarity and precedent with
-TypeScript, even as the syntax is meant to grow into Flan's guards.
+results, `::` followed by a guard name (checked on each call), with a `?` before
+it for a result which may be `void`, or `:: void` (enforced at parse time, with
+no runtime cost) is Flan syntax. Compound forms (`|`, `[...Type]`), field types,
+and `type` declarations remain the manual's notation; the manual keeps `type
+Name = ...` and the word "type" for that notation out of programmer familiarity
+and precedent with TypeScript, even as the syntax is meant to grow into Flan's
+guards.
 
 Why: `:` is taken. It separates a keyword from its argument and a record key
 from its value, `f(x, unit: @cm)`, so a guard written with `:` would read as

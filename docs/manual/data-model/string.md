@@ -314,7 +314,7 @@ not a one-code-point string, and a sequence that is not a `string`, are errors.
 ### Index operator `x[i]`
 
 ```
-."op []"(index :: Int) :: String | void
+."op []"(index :: Int) :: ?String
 ```
 
 What the bracket form `[index]` calls: the code point at the given index, or,
@@ -324,7 +324,7 @@ gives a default (`it[i] ?? d`). A key that is not an `int` is an error.
 ### Coercion operator `x as C`
 
 ```
-."op as"(class :: Class) :: Array | void
+."op as"(class :: Class) :: ?Array
 ```
 
 What the [coercion operator](../flan/operators.md#the-coercion-operator-as)
@@ -428,7 +428,7 @@ The length in code points (notably, not the UTF-8 or UTF-16 length).
 ### `.locate()`
 
 ```
-.locate(item :: String, from: ?from :: Int) :: Int | void
+.locate(item :: String, from: ?from :: Int) :: ?Int
 ```
 
 The index of the first occurrence of the given code point, at or after
@@ -437,7 +437,7 @@ The index of the first occurrence of the given code point, at or after
 ### `.locateLast()`
 
 ```
-.locateLast(item :: String, from: ?from :: Int) :: Int | void
+.locateLast(item :: String, from: ?from :: Int) :: ?Int
 ```
 
 The index of the last occurrence of the given code point, at or before
@@ -446,7 +446,7 @@ The index of the last occurrence of the given code point, at or before
 ### `.locateSeq()`
 
 ```
-.locateSeq(string :: String, from: ?from :: Int) :: Int | void
+.locateSeq(string :: String, from: ?from :: Int) :: ?Int
 ```
 
 The index of the first place the given string occurs in this one, starting
@@ -456,7 +456,7 @@ default and `?` makes a test (`s.locateSeq(t)?` is whether `s` holds `t`).
 ### `.locateLastSeq()`
 
 ```
-.locateLastSeq(string :: String, from: ?from :: Int) :: Int | void
+.locateLastSeq(string :: String, from: ?from :: Int) :: ?Int
 ```
 
 The index of the last place the given string occurs in this one, starting at

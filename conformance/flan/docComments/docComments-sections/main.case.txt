@@ -35,6 +35,15 @@ $ flan --debug-ast=docs stubs.flan | fvi --write-format=compact --load-from=docs
 --
 
 #
+# A function with the result guard `:: ?<guard>` may have a `* returns:`,
+# whatever its body is.
+#
+
+$ flan --debug-ast=docs optional.flan | fvi --write-format=compact --load-from=docs.flan
+[[@none,["The array.\n"],"The index of the first `1`, or `void` if there is none.\n"],[@none,[],"The name, once there is one.\n"],[@none,[],"The size, once there is one.\n"]]
+--
+
+#
 # The errors.
 #
 

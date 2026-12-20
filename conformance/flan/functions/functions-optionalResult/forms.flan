@@ -1,0 +1,49 @@
+fn find(xs :: Array, x) :: ?Int {
+  if (xs.length == 0) { return }
+  => ?xs.locate(x)
+}
+
+const anon = fn (?x) :: ?Int => ?x
+const named = fn rec(n :: Int) :: ?Int {
+  if (n > 0) { return ?rec(n - 1) }
+}
+
+class Box {
+  const ?value
+  constructor(?value) {}
+  fn helper() :: ?Int => ?value
+  static fn staticHelper(?x) :: ?Int => ?x
+  public "get size"() :: ?Int => ?value
+  public plus(?x) :: ?Int => ?x
+  public "op +"(?x) :: ?Int => ?x
+  final public last() :: ?Int => ?helper()
+  static public of(?x) :: ?Box => ?x
+  static final public pick(?x) :: ?Int => ?staticHelper(?x)
+}
+
+fn problemOf(f) {
+  try {
+    f()
+    return @none
+  } catch (e) {
+    return e.problem
+  }
+}
+
+const good = new Box(1)
+const none = new Box()
+const bad = new Box("x")
+
+[find([1, 2], 2), anon(3), good.size, good.plus(4), good + 5, good.last(),
+  Box.of(good).size, Box.pick(6)]
+[find([], 1)?, find([1], 2)?, anon()?, named(2)?, none.size?, none.plus()?,
+  none.last()?, Box.of()?, Box.pick()?]
+[
+  problemOf(fn () => anon("x")),
+  problemOf(fn () => bad.size),
+  problemOf(fn () => bad.plus("x")),
+  problemOf(fn () => bad + "x"),
+  problemOf(fn () => bad.last()),
+  problemOf(fn () => Box.of("x")),
+  problemOf(fn () => Box.pick("x"))
+].map(fn (-, p) => p.payload)

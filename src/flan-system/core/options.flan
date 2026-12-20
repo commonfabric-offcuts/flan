@@ -483,7 +483,7 @@ export fn parse(description, args) :: Record {
     options end, at a positional argument or `--` (or after an option which
     stops the parsing).
   ---
-  fn parseAt(at :: Int) {
+  fn parseAt(at :: Int) :: ?Int {
     const ?arg = args[at]
 
     if (!arg? || (arg == "--")) {

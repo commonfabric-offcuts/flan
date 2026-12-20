@@ -18,8 +18,8 @@ queries for Flan, following the
 * `queries/`: `highlights.scm`, `brackets.scm`, `indents.scm`, `outline.scm`,
   and `overrides.scm` (the single copy of the queries, shared with
   [`../zed/`](../zed/) when staging). In `highlights.scm`, Flan's guards
-  (`:: Name`, `:: void`) use the `@type` and `@type.builtin` captures for
-  compatibility with editors' standard theme vocabulary. `overrides.scm` marks
+  (`:: Name`, `:: ?Name`, `:: void`) use the `@type` and `@type.builtin`
+  captures for compatibility with editors' standard theme vocabulary. `overrides.scm` marks
   comments, strings, and templates as Zed's `comment` and `string` scopes, in
   which `config.toml`'s auto-closing `"` and `` ` `` are off.
 * `test/corpus/`: Tree-sitter corpus tests covering Flan constructs.

@@ -18,6 +18,7 @@ export { Literal } from '#x/Literal';
 export { Loop } from '#x/Loop';
 export { LoopBreaks } from '#x/LoopBreaks';
 export { Message } from '#x/Message';
+export { OptionalGuard } from '#x/OptionalGuard';
 export { OwnDeclarationUses } from '#x/OwnDeclarationUses';
 export { Program } from '#x/Program';
 export { StaticRef } from '#x/StaticRef';
