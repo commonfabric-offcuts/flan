@@ -202,9 +202,14 @@ export class ClassChecks {
    * each node's field order.
    *
    * @param {FlanNode} root The tree's root.
+   * @param {ReadonlyArray<string>} [builtInClasses] The names of the classes
+   *   in it which declare built-in ones (none, by default), as a declaration
+   *   skeleton's do. Such a class may have the methods which every object has,
+   *   or which are a class's own, since it may be the class which defines
+   *   them.
    * @returns {?ClassProblem} The first rule broken, or `null` if none.
    */
-  static firstOf(root) {
+  static firstOf(root, builtInClasses = []) {
     if (typeof root?.kind !== 'string') {
       throw FlanArgError.mustBe('root', 'a node of a parsed program');
     }
@@ -212,9 +217,9 @@ export class ClassChecks {
     // Find, making no paths for an error's sake (and keeping no names in
     // scope, which nothing outside a class needs); then, only if something
     // is found, walk again with paths, to say where.
-    return (ClassChecks.#find(root, null) === null)
+    return (ClassChecks.#find(root, null, builtInClasses) === null)
       ? null
-      : ClassChecks.#find(root, []);
+      : ClassChecks.#find(root, [], builtInClasses);
   }
 
   /**
@@ -238,9 +243,11 @@ export class ClassChecks {
    * @param {FlanNode} root The tree's root.
    * @param {?Array<string|number>} path The root's path (`[]`) when saying
    *   where, or `null` when only finding.
+   * @param {ReadonlyArray<string>} builtInClasses The names of the classes
+   *   which declare built-in ones (see {@link ClassChecks.firstOf}).
    * @returns {?ClassProblem} The first rule broken, or `null` if none.
    */
-  static #find(root, path) {
+  static #find(root, path, builtInClasses) {
     // The `StaticRef`s the classes' checks find refer to them; any other is
     // outside its class's body (which no text can write).
     /** @type {Set<object>} */
@@ -248,7 +255,8 @@ export class ClassChecks {
 
     return ClassChecks.#walk(root, path, null, null,
       (node, at) => (node.kind === 'class')
-        ? ClassChecks.#checkClass(/** @type {Class} */ (node), at, claimed)
+        ? ClassChecks.#checkClass(/** @type {Class} */ (node), at, claimed,
+          (node.name !== null) && builtInClasses.includes(node.name))
         : null)
       ?? ClassChecks.#walk(root, path, null, null,
         (node, at, sh_unused, where) =>
@@ -270,9 +278,11 @@ export class ClassChecks {
    *   only finding.
    * @param {Set<object>} claimed The `StaticRef`s found to refer to a class,
    *   added to.
+   * @param {boolean} isBuiltIn Whether it declares a built-in class (see
+   *   {@link ClassChecks.firstOf}).
    * @returns {?ClassProblem} The first rule it breaks, or `null` if none.
    */
-  static #checkClass(node, path, claimed) {
+  static #checkClass(node, path, claimed, isBuiltIn) {
     const span    = node.span;
     // The instance variables, member classes' slots among them.
     const ivars   = new Map(node.instanceVars.map((v) => [v.name, v]));
@@ -304,12 +314,14 @@ export class ClassChecks {
         return problem(`Cannot name method \`${shown}\` like `
           + `${ClassChecks.#varWordOf(
             /** @type {ClassVar} */ (ivars.get(name)), true)}.`, m.span, at);
-      } else if (ClassRefs.objectMethodNames().has(name)) {
+      } else if (!isBuiltIn && ClassRefs.objectMethodNames().has(name)) {
         return problem(`Cannot define method \`${shown}\`: every object has `
           + 'a method of that name.', m.span, at);
       }
 
-      const kindProblem = ClassChecks.#methodKindProblemOf(m, shown, false);
+      const kindProblem = isBuiltIn
+        ? null
+        : ClassChecks.#methodKindProblemOf(m, shown, false);
 
       if (kindProblem !== null) {
         return problem(kindProblem, m.span, at);

@@ -237,19 +237,37 @@ export class FlanParser {
    * has no `=>` statement at its top level. The program's `exports` are the
    * names exported, in order.
    *
+   * The option `builtInClasses` is for a module which declares built-in
+   * classes, as a declaration skeleton does: the names of the ones it
+   * declares. The universal prelude of the module lacks those names, so that
+   * the module can declare them, and the classes so named may have the methods
+   * which no other class may define (see `ClassChecks.firstOf()`). It is the
+   * library's alone: no program can ask for it. `javac` has the like for the
+   * classes of `java.lang`, which every Java program has without importing
+   * them.
+   *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it (see `CharStream`).
    * @param {?string} [path] The source's designation, for error locations;
    *   `null` if it has none.
-   * @param {{ origin?: object, docs?: boolean }} [options] The read and
-   *   parse options; see {@link #parseProgram}.
+   * @param {{ origin?: object, docs?: boolean,
+   *   builtInClasses?: ReadonlyArray<string> }} [options] The read and
+   *   parse options (see {@link #parseProgram}), and `builtInClasses` (none,
+   *   by default).
    * @returns {Program} The parsed module.
    * @throws {Error} Thrown (as a `FlanSyntaxError`) if the text is not a
    *   valid module.
    */
   static parseModule(source, path = null, options = {}) {
-    const parser = FlanParser.#parserOf(source, path, options);
-    const whole  = FlanParser.#preludeOf([]);
+    const { builtInClasses = [], ...parseOptions } = options ?? {};
+
+    if (!(Array.isArray(builtInClasses)
+        && builtInClasses.every((name) => (typeof name === 'string')))) {
+      throw FlanArgError.mustBe('builtInClasses', 'Array<string>');
+    }
+
+    const parser = FlanParser.#parserOf(source, path, parseOptions);
+    const whole  = FlanParser.#preludeOf([], builtInClasses);
 
     parser.openImports([], whole);
     parser.openModule();
@@ -261,7 +279,7 @@ export class FlanParser {
       FlanParser.#programOf(
         FlanParser.#importsOf(parser, whole, parsed.imports, body),
         parsed.imports, body, parser.fileDoc, parsed.exports),
-      path);
+      path, {}, builtInClasses);
   }
 
   /**
@@ -508,10 +526,17 @@ export class FlanParser {
    * prelude's.
    *
    * @param {ReadonlyArray<Import>} prelude The given prelude's imports.
+   * @param {ReadonlyArray<string>} [without] The names which the universal
+   *   prelude is to lack (none, by default).
    * @returns {Array<Import>} The whole prelude's imports, in order.
    */
-  static #preludeOf(prelude) {
-    return [...UniversalPrelude.IMPORTS, ...prelude];
+  static #preludeOf(prelude, without = []) {
+    const universal = (without.length === 0)
+      ? UniversalPrelude.IMPORTS
+      : UniversalPrelude.importsOfUsed(
+        UniversalPrelude.CLASS_NAMES, new Set(without));
+
+    return [...universal, ...prelude];
   }
 
   /**
@@ -584,10 +609,13 @@ export class FlanParser {
    * @param {{ allowUnusedTopBlocks?: ?Readonly<Set<Block>>,
    *   allowUnusedImports?: boolean }} [unusedOptions] Options for
    *   `UnusedBindings.firstOf()` (none by default).
+   * @param {ReadonlyArray<string>} [builtInClasses] The names of the built-in
+   *   classes it declares, for `ClassChecks.firstOf()` (none by default).
    * @returns {T} The root, with the path in its span if there is one.
    * @throws {FlanSyntaxError} Thrown if a check fails.
    */
-  static #rooted(parser, root, path, unusedOptions = {}) {
+  static #rooted(parser, root, path, unusedOptions = {},
+      builtInClasses = []) {
     const locationOf = (/** @type {*} */ span) => {
       const start = span?.start ?? null;
 
@@ -610,7 +638,8 @@ export class FlanParser {
         locationOf(found.span));
     }
 
-    const classProblem = ClassChecks.firstOf(/** @type {*} */ (root));
+    const classProblem =
+      ClassChecks.firstOf(/** @type {*} */ (root), builtInClasses);
 
     if (classProblem !== null) {
       throw FlanSyntaxError.classRule(classProblem.message,
