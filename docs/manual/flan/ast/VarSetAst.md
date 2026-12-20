@@ -3,7 +3,7 @@ Flan AST types: `VarSetAst`
 
 ```ts
 type VarSetAst = #core.flan.ast.VarSet@1 {
-  name :: Symbol, expr :: ExpressionAst, opt? :: true
+  name :: Symbol, expr :: ExpressionAst, opt :: ?true
 }
 ```
 

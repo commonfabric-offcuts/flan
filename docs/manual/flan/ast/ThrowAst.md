@@ -3,7 +3,7 @@ Flan AST types: `ThrowAst`
 
 ```ts
 type ThrowAst = #core.flan.ast.Throw@1 {
-  problem :: ExpressionAst, keywords? :: ExpressionAst
+  problem :: ExpressionAst, keywords :: ?ExpressionAst
 }
 ```
 

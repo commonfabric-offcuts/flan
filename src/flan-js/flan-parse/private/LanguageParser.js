@@ -28,6 +28,11 @@ import { ReservedWords } from '#x/ReservedWords';
 /** @typedef {import('@this/flan-ast').Function} FlanFunction */
 /** @typedef {VarRef|OptionalGuard|VoidGuard} ResultGuard */
 /**
+ * @typedef {{ guard: ?VarRef, opt: boolean }} BindingGuard The guard of an
+ *   argument or a declaration (`null` for none), and whether it may be bound
+ *   to `void`.
+ */
+/**
  * @typedef {{ used: boolean, resultKind: ?ResultGuard['kind'] }} ReturnUses
  *   Whether a function's body uses `return`, and the kind of the function's
  *   result guard (`null` for none), which says what a `return` in it may be:
@@ -1636,10 +1641,11 @@ export class LanguageParser extends LanguageValueParser {
    * through what ends the statement, which is left unconsumed. The name is
    * an identifier which is not a reserved word, or any name at all written
    * as `#ident("<name>")`, and one which the list has not declared already.
-   * A `?` before the name makes the declaration optional: the name is bound
-   * to `void` where the expression produces `void` (see `VarDef`). A `let`
-   * declares a variable, which an assignment may change; a `let ?` may omit
-   * the `=` and expression, and its variable starts out holding `void`.
+   * A `?`, before the name or, where there is a guard, before that, makes the
+   * declaration optional: the name is bound to `void` where the expression
+   * produces `void` (see `VarDef`). A `let` declares a variable, which an
+   * assignment may change; an optional one may omit the `=` and expression,
+   * and its variable starts out holding `void`.
    *
    * @param {Token} keyword The `const` or `let`.
    * @param {?string} closer The closing delimiter of the block the
@@ -1653,7 +1659,7 @@ export class LanguageParser extends LanguageValueParser {
 
     this._prot_endAtLineBreaks();
 
-    const opt       = this._prot_consumePunctuation('?') !== null;
+    const nameMark  = this._prot_consumePunctuation('?');
     const nameToken = this._prot_next();
     const name      = this.#nameFrom(nameToken);
 
@@ -1664,17 +1670,7 @@ export class LanguageParser extends LanguageValueParser {
 
     this.#checkNotBlockName(name, nameToken.location);
 
-    this._prot_endAtLineBreaks();
-
-    /** @type {?VarRef} */
-    let   guard      = null;
-    const guardColon = this._prot_consumePunctuation('::');
-
-    if (guardColon !== null) {
-      this._prot_endAtLineBreaks();
-      guard = this.#parseDeclGuard();
-      this._prot_endAtLineBreaks();
-    }
+    const { guard, opt } = this.#parseDeclGuard(nameMark);
 
     let kind = VarDef.KEYWORD;
 
@@ -1687,11 +1683,14 @@ export class LanguageParser extends LanguageValueParser {
     if (mutable && !this._prot_peek().isPunctuation('=')) {
       if (!opt) {
         throw FlanSyntaxError.letWithoutValue(
-          VarRef.referenceTextOf(name), nameToken.location);
+          VarRef.referenceTextOf(name),
+          (guard === null) ? null : VarRef.referenceTextOf(guard.name),
+          nameToken.location);
       }
 
-      // `let ?<name>` alone: the variable starts out holding `void`, as the
-      // expression `void` (the empty block) produces.
+      // `let ?<name>` (or `let <name> :: ?<guard>`) alone: the variable
+      // starts out holding `void`, as the expression `void` (the empty block)
+      // produces.
       const span = this.#spanOf(keyword.position);
 
       this.#declared.set(name, kind);
@@ -3002,7 +3001,7 @@ export class LanguageParser extends LanguageValueParser {
 
         const nameToken = this._prot_next();
         const restName  = this.#argNameOf(nameToken, mark);
-        const guard     = this.#parseArgGuardElseNull();
+        const { guard } = this.#parseArgGuard(null, true);
         const restSpan  = this.#spanOf(token.position);
 
         if (restName !== null) {
@@ -3036,9 +3035,9 @@ export class LanguageParser extends LanguageValueParser {
       const keywordArgDecl = this.#keywordArgDeclFrom(token);
 
       if (keywordArgDecl !== null) {
-        const { key, name: binding, opt, namePosition } = keywordArgDecl;
-        const guard   = this.#parseArgGuardElseNull();
-        const argSpan = this.#spanOf(token.position);
+        const { key, name: binding, nameMark, namePosition } = keywordArgDecl;
+        const { guard, opt } = this.#parseArgGuard(nameMark, false);
+        const argSpan        = this.#spanOf(token.position);
 
         if ((binding === null) && (mark !== null)) {
           throw FlanSyntaxError.placeholderArgMarked(mark.location);
@@ -3080,17 +3079,17 @@ export class LanguageParser extends LanguageValueParser {
       }
 
       const isRest   = token.isPunctuation('...');
-      const isOpt    = !isRest && token.isPunctuation('?');
+      const nameMark = token.isPunctuation('?') ? token : null;
       const argStart = token.position;
 
-      if (isRest || isOpt) {
+      if (isRest || (nameMark !== null)) {
         token = this._prot_next();
       }
 
-      const argName   = this.#argNameOf(token, mark);
-      const guard     = this.#parseArgGuardElseNull();
-      const argSpan   = this.#spanOf(argStart);
-      const shownName = (argName === null)
+      const argName        = this.#argNameOf(token, mark);
+      const { guard, opt } = this.#parseArgGuard(nameMark, isRest);
+      const argSpan        = this.#spanOf(argStart);
+      const shownName      = (argName === null)
         ? Arg.PLACEHOLDER
         : argName;
 
@@ -3113,8 +3112,8 @@ export class LanguageParser extends LanguageValueParser {
       if (isRest) {
         kind    = 'rest';
         hadRest = true;
-      } else if (isOpt) {
-        kind        = 'opt';
+      } else if (opt) {
+        kind   = 'opt';
         hadOpt = true;
       } else if (hadOpt) {
         throw FlanSyntaxError.requiredAfterOpt(
@@ -3153,10 +3152,6 @@ export class LanguageParser extends LanguageValueParser {
     if (guardColon !== null) {
       if (isConstructor) {
         throw FlanSyntaxError.resultGuardOnConstructor(guardColon.location);
-      }
-
-      if (inList) {
-        this._prot_endAtLineBreaks();
       }
 
       resultGuard = this.#parseResultGuard(inList);
@@ -3780,11 +3775,14 @@ export class LanguageParser extends LanguageValueParser {
       const opt = (a.argKind === 'opt') || (a.argKind === 'optKeyword');
 
       if (opt && !v.opt) {
-        const kw = v.mutable ? VarDef.LET_KEYWORD : VarDef.KEYWORD;
+        const kw      = v.mutable ? VarDef.LET_KEYWORD : VarDef.KEYWORD;
+        const optForm = (v.guard === undefined)
+          ? `?${a.name}`
+          : `${a.name} :: ?${VarRef.referenceTextOf(v.guard.name)}`;
 
         throw FlanSyntaxError.classRule(`Cannot bind instance variable `
           + `\`${a.name}\` to an optional argument: declare it `
-          + `\`${kw} ?${a.name}\`.`, location(a));
+          + `\`${kw} ${optForm}\`.`, location(a));
       } else if (a.unused) {
         // The assignment of the variable reads the argument.
         throw FlanSyntaxError.unusedBinding(UnusedBindings.messageOf({
@@ -4124,8 +4122,9 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Parses an instance variable of a class's body, after its `const`:
-   * `?` if it may hold `void`, its name, and an optional initializer, `=
-   * <expr>`; or a static variable, after its `static const`, the same, but
+   * its name, with a `?` before it if it may hold `void`; or its name and its
+   * guard, with the `?` before the guard; and then an optional initializer,
+   * `= <expr>`; or a static variable, after its `static const`, the same, but
    * with `this` (the class) usable in its initializer. Its name is declared
    * for the members after it.
    *
@@ -4141,7 +4140,7 @@ export class LanguageParser extends LanguageValueParser {
     this._prot_endAtLineBreaks();
 
     const mutable   = (word === VarDef.LET_KEYWORD);
-    const opt       = this._prot_consumePunctuation('?') !== null;
+    const nameMark  = this._prot_consumePunctuation('?');
     const nameToken = this._prot_next();
 
     this.#checkStaticNotAfter(word, nameToken);
@@ -4152,6 +4151,8 @@ export class LanguageParser extends LanguageValueParser {
       throw FlanSyntaxError.redeclaration(
         VarRef.referenceTextOf(name), nameToken.location);
     }
+
+    const { guard, opt } = this.#parseDeclGuard(nameMark);
 
     /** @type {*} */
     const result = { name };
@@ -4164,14 +4165,8 @@ export class LanguageParser extends LanguageValueParser {
       result.mutable = true;
     }
 
-    this._prot_endAtLineBreaks();
-
-    const guardColon = this._prot_consumePunctuation('::');
-
-    if (guardColon !== null) {
-      this._prot_endAtLineBreaks();
-      result.guard = this.#parseDeclGuard();
-      this._prot_endAtLineBreaks();
+    if (guard !== null) {
+      result.guard = guard;
     }
 
     if (this._prot_consumePunctuation('=') !== null) {
@@ -4186,9 +4181,10 @@ export class LanguageParser extends LanguageValueParser {
         this.#thisAllowed = false;
       }
     } else if (mutable && opt) {
-      // `let ?<name>` alone: the variable starts out holding `void`, as a
-      // local `let ?` does, by an initializer of the expression `void` (the
-      // empty block), unless a constructor argument binds it.
+      // `let ?<name>` (or `let <name> :: ?<guard>`) alone: the variable
+      // starts out holding `void`, as a local one does, by an initializer of
+      // the expression `void` (the empty block), unless a constructor argument
+      // binds it.
       result.expr = Block.of([], null, null);
 
       if (!isStaticVar) {
@@ -4485,16 +4481,18 @@ export class LanguageParser extends LanguageValueParser {
    * Parses a keyword argument declaration, if the given token begins one:
    * `<key>:` (the key a `memberName`, see {@link #memberNameFrom}) and then
    * the name it binds (or the placeholder `-`, which binds nothing), or `?`
-   * and the name (or `-`) for an optional one (where the `:` may be written
-   * right after the key, where it tokenizes as a format prefix would); or
-   * one of the shorthands `:<name>` and `:?<name>`, for `<name>: <name>` and
-   * `<name>: ?<name>`. If the token begins none, nothing more is read.
+   * and the name (or `-`) for an optional one with no guard (where the `:` may
+   * be written right after the key, where it tokenizes as a format prefix
+   * would); or one of the shorthands `:<name>` and `:?<name>`, for
+   * `<name>: <name>` and `<name>: ?<name>`. Its guard, if it has one, is left
+   * unread. If the token begins none, nothing more is read.
    *
    * @param {Token} token The argument declaration's first token, just read.
-   * @returns {?{ key: string, name: ?string, opt: boolean,
-   *   namePosition: number }} The keyword argument declaration (with where
-   *   its name is; its name `null` for a placeholder), or `null` if the
-   *   token begins none.
+   * @returns {?{ key: string, name: ?string, nameMark: ?Token,
+   *   namePosition: number }} The keyword argument declaration up to its
+   *   guard, if it has one (with the `?` before its name, or `null` for none,
+   *   and where its name is; its name `null` for a placeholder), or `null` if
+   *   the token begins none.
    */
   #keywordArgDeclFrom(token) {
     let key = null;
@@ -4514,7 +4512,7 @@ export class LanguageParser extends LanguageValueParser {
       key = this.#memberNameFrom(token);
     }
 
-    const opt       = (this._prot_consumePunctuation('?') !== null);
+    const nameMark  = this._prot_consumePunctuation('?');
     const nameToken = this._prot_next();
     // A shorthand's name is its key, so it has no placeholder.
     const name      = (key === null)
@@ -4524,7 +4522,7 @@ export class LanguageParser extends LanguageValueParser {
     return {
       key:  key ?? /** @type {string} */ (name),
       name,
-      opt,
+      nameMark,
       namePosition: nameToken.position
     };
   }
@@ -4569,46 +4567,99 @@ export class LanguageParser extends LanguageValueParser {
   }
 
   /**
-   * Parses an argument's optional guard, `:: <name>`, if `::` is next. The
-   * guard is a bare `name` (an identifier or `#ident("<name>")`), never a
-   * namespace reference or another expression; it becomes a `VarRef` spanning
-   * the name.
+   * Parses the guard of an argument declaration, if it has one, `:: <guard>`
+   * or `:: ?<guard>` (see {@link #parseBindingGuard}).
    *
-   * @returns {?VarRef} The guard reference, or `null` if no `::` follows.
+   * @param {?Token} nameMark The `?` before the argument's name, or `null` for
+   *   none.
+   * @param {boolean} isRest Whether it is a rest argument, positional or
+   *   keyword, which is never `void`.
+   * @returns {BindingGuard} The guard, if any, and whether the argument is
+   *   optional.
    */
-  #parseArgGuardElseNull() {
-    if (this._prot_consumePunctuation('::') === null) {
-      return null;
-    }
-
-    const next = this._prot_peek();
-
-    if (LanguageParser.#isVoidWord(next)) {
-      throw FlanSyntaxError.voidArgGuard(next.location);
-    } else if (next.isPunctuation('?')) {
-      throw FlanSyntaxError.optArgGuard(next.location);
-    }
-
-    return this.#parseGuardName();
+  #parseArgGuard(nameMark, isRest) {
+    return this.#parseBindingGuard(
+      nameMark, isRest ? 'restArgument' : 'argument');
   }
 
   /**
    * Parses the guard of a declaration (a `const` or `let`, or a class's
-   * instance or static variable), after its `::`: a bare `name`, as an
-   * argument's guard is (see {@link #parseArgGuardElseNull}).
+   * instance or static variable), if it has one, `:: <guard>` or
+   * `:: ?<guard>` (see {@link #parseBindingGuard}), which a line break ends.
    *
-   * @returns {VarRef} The guard reference.
+   * @param {?Token} nameMark The `?` before the declared name, or `null` for
+   *   none.
+   * @returns {BindingGuard} The guard, if any, and whether the name may be
+   *   bound to `void`.
    */
-  #parseDeclGuard() {
-    const next = this._prot_peek();
+  #parseDeclGuard(nameMark) {
+    this._prot_endAtLineBreaks();
 
-    if (LanguageParser.#isVoidWord(next)) {
-      throw FlanSyntaxError.voidDeclGuard(next.location);
-    } else if (next.isPunctuation('?')) {
-      throw FlanSyntaxError.optDeclGuard(next.location);
+    const result = this.#parseBindingGuard(nameMark, 'declaration');
+
+    this._prot_endAtLineBreaks();
+
+    return result;
+  }
+
+  /**
+   * Parses what may follow a name being bound, its guard, if `::` is next: a
+   * bare `name` (see {@link #parseGuardName}), with a `?` before it if `void`
+   * may be bound instead. The `?` which says so is before the name being bound
+   * where there is no guard, and only there.
+   *
+   * @param {?Token} nameMark The `?` before the name being bound, or `null`
+   *   for none.
+   * @param {'argument'|'restArgument'|'declaration'} binder What binds the
+   *   name.
+   * @returns {BindingGuard} The guard, if any, and whether `void` may be
+   *   bound.
+   */
+  #parseBindingGuard(nameMark, binder) {
+    if (this._prot_consumePunctuation('::') === null) {
+      return { guard: null, opt: (nameMark !== null) };
     }
 
-    return this.#parseGuardName();
+    const isDecl = (binder === 'declaration');
+    const mark   = this.#parseGuardMark(isDecl);
+    const next   = this._prot_peek();
+
+    if ((mark !== null) && (binder === 'restArgument')) {
+      throw FlanSyntaxError.optRestArgGuard(mark.location);
+    } else if (LanguageParser.#isVoidWord(next)) {
+      throw isDecl
+        ? FlanSyntaxError.voidDeclGuard(mark !== null, next.location)
+        : FlanSyntaxError.voidArgGuard(mark !== null, next.location);
+    } else if (nameMark !== null) {
+      throw isDecl
+        ? FlanSyntaxError.optNameInGuardedDecl(nameMark.location)
+        : FlanSyntaxError.optNameInGuardedArg(nameMark.location);
+    }
+
+    return { guard: this.#parseGuardName(), opt: (mark !== null) };
+  }
+
+  /**
+   * Parses the `?` which may begin what follows the `::` of a guard, an
+   * argument's, a declaration's, or a function's result's. It applies to all
+   * of the guard after it.
+   *
+   * @param {boolean} inList Whether what has the guard is in a list, where a
+   *   line break ends it.
+   * @returns {?Token} The `?`, or `null` for none.
+   */
+  #parseGuardMark(inList) {
+    if (inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    const mark = this._prot_consumePunctuation('?');
+
+    if ((mark !== null) && inList) {
+      this._prot_endAtLineBreaks();
+    }
+
+    return mark;
   }
 
   /**
@@ -4641,12 +4692,7 @@ export class LanguageParser extends LanguageValueParser {
    * @returns {ResultGuard} The result guard.
    */
   #parseResultGuard(inList) {
-    const mark = this._prot_consumePunctuation('?');
-
-    if ((mark !== null) && inList) {
-      this._prot_endAtLineBreaks();
-    }
-
+    const mark = this.#parseGuardMark(inList);
     const next = this._prot_peek();
 
     if (LanguageParser.#isVoidWord(next)) {

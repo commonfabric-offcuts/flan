@@ -13,39 +13,39 @@ guard is bound with `const` and then named in an
 
 ## Constructors
 
-Every constructor accepts optional keyword arguments
-`name: ?name :: Symbol | String` and `span: ?span :: Span` to identify the
-guard (see [naming](#naming) below):
+Every constructor accepts optional keyword arguments `name: name :: ?Symbol |
+String` and `span: span :: ?Span` to identify the guard (see [naming](#naming)
+below):
 
-* `exact(value :: Any, name: ?name :: Symbol | String, span: ?span :: Span) :: Guard`:
-  a guard that accepts only values equal to `value` by
-  [data-model equality](../data-model/README.md#equality) (`:==:`).
-* `union(...members :: [...Any], name: ?name :: Symbol | String, span: ?span :: Span) :: Any`:
-  a guard that accepts a value if any member accepts it, tested left to right.
-  Takes at least one argument, each of which must be a guard (a class, a
-  `Guard`, a `Forwarder`, or an object whose class defines both `.accepts()`
-  and `.assertAccepts()`). Nested built-in unions are flattened and duplicate
-  members are removed by identity (and exact guards by `:==:` of their values,
-  keeping the first occurrence). When neither `name:` nor a locatable `span:`
-  is given, either a single remaining member or an argument union guard whose
-  members already match the flattened, deduplicated result in order is returned
-  directly (`union(Int)` and `union(Int, Int)` return `Int`; `union(u1)`,
-  `union(u1, u1)`, `union(u1, Int, String)`, and `union(Int, u1)` all return
-  `u1`). When `name:` or a locatable `span:` is given, `union()` constructs a
-  new `Guard` carrying that name or span even for a single remaining member or
-  matching input union.
-* `oneOf(...values :: [...Any], name: ?name :: Symbol | String, span: ?span :: Span) :: Guard`:
-  a union of exact guards for one or more values, deduplicated by `:==:`
-  (keeping the first). One unique value gives an exact guard; two or more give
-  a union of exact guards, which flattens when passed to `union()`.
-* `arrayOf(element :: Any, name: ?name :: Symbol | String, span: ?span :: Span) :: Guard`:
-  a guard that accepts an [`array`](../data-model/array.md) with no holes whose
-  elements are all accepted by `element`, tested in index order. `element` must
-  be a guard.
-* `from(predicate :: Callable, name: ?name :: Symbol | String, span: ?span :: Span) :: Guard`:
-  a guard that wraps a [callable](./function.md#callables) returning a
-  `Boolean`. `.accepts(item)` calls `predicate(item)` and requires a `Boolean`
-  result (a non-`Boolean` or `void` result is a runtime error,
+* `exact(value :: Any, name: name :: ?Symbol | String, span: span :: ?Span) ::
+  Guard`: a guard that accepts only values equal to `value` by [data-model
+  equality](../data-model/README.md#equality) (`:==:`).
+* `union(...members :: [...Any], name: name :: ?Symbol | String, span: span ::
+  ?Span) :: Any`: a guard that accepts a value if any member accepts it, tested
+  left to right. Takes at least one argument, each of which must be a guard (a
+  class, a `Guard`, a `Forwarder`, or an object whose class defines both
+  `.accepts()` and `.assertAccepts()`). Nested built-in unions are flattened and
+  duplicate members are removed by identity (and exact guards by `:==:` of their
+  values, keeping the first occurrence). When neither `name:` nor a locatable
+  `span:` is given, either a single remaining member or an argument union guard
+  whose members already match the flattened, deduplicated result in order is
+  returned directly (`union(Int)` and `union(Int, Int)` return `Int`;
+  `union(u1)`, `union(u1, u1)`, `union(u1, Int, String)`, and `union(Int, u1)`
+  all return `u1`). When `name:` or a locatable `span:` is given, `union()`
+  constructs a new `Guard` carrying that name or span even for a single
+  remaining member or matching input union.
+* `oneOf(...values :: [...Any], name: name :: ?Symbol | String, span: span ::
+  ?Span) :: Guard`: a union of exact guards for one or more values, deduplicated
+  by `:==:` (keeping the first). One unique value gives an exact guard; two or
+  more give a union of exact guards, which flattens when passed to `union()`.
+* `arrayOf(element :: Any, name: name :: ?Symbol | String, span: span :: ?Span)
+  :: Guard`: a guard that accepts an [`array`](../data-model/array.md) with no
+  holes whose elements are all accepted by `element`, tested in index order.
+  `element` must be a guard.
+* `from(predicate :: Callable, name: name :: ?Symbol | String, span: span ::
+  ?Span) :: Guard`: a guard that wraps a [callable](./function.md#callables)
+  returning a `Boolean`. `.accepts(item)` calls `predicate(item)` and requires a
+  `Boolean` result (a non-`Boolean` or `void` result is a runtime error,
   [`GivenFunctionResult`](../flan/errors.md#givenfunctionresult)); any error
   `predicate` throws propagates unchanged.
 
@@ -54,9 +54,9 @@ guard (see [naming](#naming) below):
 Built-in guards are named by where they are made or by a name the program
 gives, never synthesized from values or member guards. Every constructor takes:
 
-* `name: ?name :: Symbol | String` -- an explicit name for the guard.
-* `span: ?span :: Span` -- a [`Span`](../flan/ast/spans.md) record
-  (`{ path? :: String, start? :: Int, length? :: Int }`, with `start` and
+* `name: name :: ?Symbol | String` -- an explicit name for the guard.
+* `span: span :: ?Span` -- a [`Span`](../flan/ast/spans.md) record
+  (`{ path :: ?String, start :: ?Int, length :: ?Int }`, with `start` and
   `length` non-negative `int`s and no other keys) naming where the guard was
   made. `span:` exists for code that constructs guards and for guard syntax,
   whose parser will pass each annotation's span to the constructors it desugars

@@ -9,12 +9,12 @@ fn make(T) :: Function => fn (x :: T) :: T {
 }
 
 fn fnPred() :: Int => 1
-const ?skipFn :: fnPred = void
+const skipFn :: ?fnPred = void
 
 const catchOk = try {
   throw #test.E@1 {}
 } catch (E) {
-  const ?skipCatch :: E = void
+  const skipCatch :: ?E = void
   => !skipCatch?
 }
 
@@ -37,7 +37,7 @@ class Box {
   public inst(a, b) :: Int {
     const check = fn (x :: IT, i :: Inner) :: IT {
       const y :: IT = x + i.v
-      const ?h :: helper = void
+      const h :: ?helper = void
       return h ?? y
     }
     return check(a, b)
@@ -45,7 +45,7 @@ class Box {
 
   static public stat(s :: ST, i :: SInner) :: ST {
     const y :: ST = s
-    const ?h :: sHelper = void
+    const h :: ?sHelper = void
     return h ?? `${y}:${i.s}`
   }
 

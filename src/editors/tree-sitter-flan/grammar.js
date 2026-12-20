@@ -200,17 +200,13 @@ module.exports = grammar({
       choice(
         seq(
           field('kind', 'const'),
-          optional(field('optional', $.optional_marker)),
-          field('name', $._name),
-          optional(field('guard', $.guard_annotation)),
+          boundName($, $._name),
           '=',
           field('value', $._expression),
         ),
         seq(
           field('kind', 'let'),
-          optional(field('optional', $.optional_marker)),
-          field('name', $._name),
-          optional(field('guard', $.guard_annotation)),
+          boundName($, $._name),
           optional(seq(
             '=',
             field('value', $._expression),
@@ -325,9 +321,7 @@ module.exports = grammar({
       optional('unused'),
       optional('static'),
       field('kind', choice('const', 'let')),
-      optional(field('optional', $.optional_marker)),
-      field('name', $._name),
-      optional(field('guard', $.guard_annotation)),
+      boundName($, $._name),
       optional(seq('=', field('value', $._expression))),
       $._semicolon,
     ),
@@ -407,14 +401,10 @@ module.exports = grammar({
     positional_arg_decl: $ => choice(
       seq(
         optional('unused'),
-        optional(field('optional', $.optional_marker)),
-        field('name', $._name),
-        optional(field('guard', $.guard_annotation)),
+        boundName($, $._name),
       ),
       seq(
-        optional(field('optional', $.optional_marker)),
-        field('name', $.placeholder),
-        optional(field('guard', $.guard_annotation)),
+        boundName($, $.placeholder),
       ),
     ),
 
@@ -423,12 +413,14 @@ module.exports = grammar({
         optional('unused'),
         '...',
         field('name', $._name),
-        optional(field('guard', $.guard_annotation)),
+        optional(field('guard',
+          alias($.rest_guard_annotation, $.guard_annotation))),
       ),
       seq(
         '...',
         field('name', $.placeholder),
-        optional(field('guard', $.guard_annotation)),
+        optional(field('guard',
+          alias($.rest_guard_annotation, $.guard_annotation))),
       ),
     ),
 
@@ -437,23 +429,17 @@ module.exports = grammar({
         optional('unused'),
         field('keyword', $.member_name),
         ':',
-        optional(field('optional', $.optional_marker)),
-        field('name', $._name),
-        optional(field('guard', $.guard_annotation)),
+        boundName($, $._name),
       ),
       seq(
         field('keyword', $.member_name),
         ':',
-        optional(field('optional', $.optional_marker)),
-        field('name', $.placeholder),
-        optional(field('guard', $.guard_annotation)),
+        boundName($, $.placeholder),
       ),
       prec(1, seq(
         optional('unused'),
         ':',
-        optional(field('optional', $.optional_marker)),
-        field('name', $._name),
-        optional(field('guard', $.guard_annotation)),
+        boundName($, $._name),
       )),
     ),
 
@@ -463,17 +449,25 @@ module.exports = grammar({
         '...',
         ':',
         field('name', $._name),
-        optional(field('guard', $.guard_annotation)),
+        optional(field('guard',
+          alias($.rest_guard_annotation, $.guard_annotation))),
       ),
       seq(
         '...',
         ':',
         field('name', $.placeholder),
-        optional(field('guard', $.guard_annotation)),
+        optional(field('guard',
+          alias($.rest_guard_annotation, $.guard_annotation))),
       ),
     ),
 
     guard_annotation: $ => seq(
+      '::',
+      field('guard', choice($._name, $.optional_guard)),
+    ),
+
+    // A rest argument is never `void`, so its guard has no `?`.
+    rest_guard_annotation: $ => seq(
       '::',
       field('guard', $._name),
     ),
@@ -1222,4 +1216,25 @@ function commaSep(rule) {
  */
 function commaSep1(rule) {
   return seq(rule, repeat(seq(',', rule)));
+}
+
+/**
+ * A name which an argument or a declaration binds, and its guard, if it has
+ * one. The `?` of one which may be `void` is before the name where there is no
+ * guard, and otherwise before the guard (an `optional_guard`).
+ *
+ * @param {GrammarSymbols<string>} $ The grammar's symbols.
+ * @param {RuleOrLiteral} name The name's rule.
+ */
+function boundName($, name) {
+  return choice(
+    seq(
+      optional(field('optional', $.optional_marker)),
+      field('name', name),
+    ),
+    seq(
+      field('name', name),
+      field('guard', $.guard_annotation),
+    ),
+  );
 }

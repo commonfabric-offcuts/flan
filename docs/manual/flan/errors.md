@@ -804,7 +804,7 @@ unbound variable:
   such as `stdout`, is never unbound in a program which takes its grant
   through its free names (see [vats](../runtime/vats.md)).
   Its problem is `core.problem.UnboundVariable@1 { reference :: String,
-  span? :: Span }`. A program can catch it where it arises as the program
+  span :: ?Span }`. A program can catch it where it arises as the program
   runs (from an AST made otherwise than by parsing); one found before the
   program runs is not catchable by the program. One which
   [`vats.make()`](../runtime/vats.md#make) finds in the program it is
@@ -861,7 +861,7 @@ evaluated:
 
 Each runtime error's problem is one of these, by name: its tag and fields
 (each field as <code><i>name</i> :: <i>Type</i></code>, the class of its
-values, with `?` after the name for one which may be absent, and
+values, with `?` before the class for one which may be absent, and
 <code>[...<i>Type</i>]</code> for an array of them), the templates of its
 message, with `<...>` standing for a part filled in from a field, and
 when it is raised. A program reads the fields of an `Error`'s problem (see
@@ -972,8 +972,8 @@ Some objects' methods raise several of these, as follows:
 
 #### ArgCount
 
-Problem: `core.problem.ArgCount@1 { callee :: Symbol, name? :: Symbol,
-min :: Int, max? :: Int, actual :: Int }`.
+Problem: `core.problem.ArgCount@1 { callee :: Symbol, name :: ?Symbol,
+min :: Int, max :: ?Int, actual :: Int }`.
 
 * ``Method `.<name>()` takes at least <min> arguments; got <actual>.``
 * ``Method `.<name>()` takes <min> arguments; got <actual>.``
@@ -1154,7 +1154,7 @@ columns.
 
 #### BreakerFinished
 
-Problem: `core.problem.BreakerFinished@1 { breakerName? :: Symbol }`.
+Problem: `core.problem.BreakerFinished@1 { breakerName :: ?Symbol }`.
 
 * `Cannot return: its function call has finished.`
 * ``Cannot `break`: its loop has finished.``
@@ -1255,7 +1255,7 @@ A command-line option given more than once, which its description does not allow
 #### CommandOptionTakesNoValue
 
 Problem: `core.problem.CommandOptionTakesNoValue@1 { option :: String,
-choices? :: [...String] }`.
+choices :: ?[...String] }`.
 
 * `` `<option>` takes no value. ``
 * `` `<option>` takes no value, or `<choice>`. ``
@@ -1365,7 +1365,7 @@ as the cause of a `VatEnded` error.
 
 #### EngineFailure
 
-Problem: `core.problem.EngineFailure@1 { kind :: Symbol, message? :: String }`.
+Problem: `core.problem.EngineFailure@1 { kind :: Symbol, message :: ?String }`.
 
 * `The engine failed: the stack overflowed.`
 * `The engine failed: <message>.`
@@ -1396,7 +1396,7 @@ seen only as the cause of a `VatEnded` error, in the vat that called it.
 
 #### FileOpenFailed
 
-Problem: `core.problem.FileOpenFailed@1 { why? :: String }`.
+Problem: `core.problem.FileOpenFailed@1 { why :: ?String }`.
 
 * `Cannot open file: <why>.`
 * `Cannot open file.`
@@ -1500,7 +1500,7 @@ defines. _name_ is that string, not the symbol's syntax: `.hash(@md5)` reports
 #### ImportNoName
 
 Problem: `core.problem.ImportNoName@1 { name :: Symbol, source :: String,
-span? :: Span }`.
+span :: ?Span }`.
 
 * ``Cannot import `<name>` from `<source>`: it has no `<name>`.``
 
@@ -1513,7 +1513,7 @@ in the program the vat is made of.
 #### ImportNoNamespaceName
 
 Problem: `core.problem.ImportNoNamespaceName@1 { namespace :: Symbol,
-name :: Symbol, source :: String, span? :: Span }`.
+name :: Symbol, source :: String, span :: ?Span }`.
 
 * ``Cannot import `<namespace>.<name>`: `<source>` has no `<name>`.``
 
@@ -1525,7 +1525,7 @@ the program the vat is made of.
 
 #### ImportNoSource
 
-Problem: `core.problem.ImportNoSource@1 { source :: String, span? :: Span }`.
+Problem: `core.problem.ImportNoSource@1 { source :: String, span :: ?Span }`.
 
 * ``Cannot import from `<source>`: no such source.``
 
@@ -1574,7 +1574,7 @@ Writing as JSON an array with holes, which JSON has no form for.
 
 #### KeywordMissing
 
-Problem: `core.problem.KeywordMissing@1 { callee :: Symbol, name? :: Symbol,
+Problem: `core.problem.KeywordMissing@1 { callee :: Symbol, name :: ?Symbol,
 key :: Symbol }`.
 
 * ``Method `.<name>()` requires the keyword argument `<key>`.``
@@ -1585,7 +1585,7 @@ A call of a function without a required keyword argument the function declares
 
 #### KeywordUnknown
 
-Problem: `core.problem.KeywordUnknown@1 { callee :: Symbol, name? :: Symbol,
+Problem: `core.problem.KeywordUnknown@1 { callee :: Symbol, name :: ?Symbol,
 key :: Symbol }`.
 
 * ``Method `.<name>()` takes no keyword argument `<key>`.``
@@ -1619,7 +1619,7 @@ already been released or invalidated by rewinding to an earlier mark.
 #### MethodNotOverridable
 
 Problem: `core.problem.MethodNotOverridable@1 { className :: Symbol,
-name :: Symbol, superclassName :: Symbol, static? :: Boolean }`.
+name :: Symbol, superclassName :: Symbol, static :: ?Boolean }`.
 
 * ``Cannot override final method `<name>` of class `<superclassName>` in class
   `<className>`.``
@@ -1646,7 +1646,7 @@ guarded call, result guard, declaration, or assignment).
 
 #### MutableGuard
 
-Problem: `core.problem.MutableGuard@1 { reference :: String, span? :: Span }`.
+Problem: `core.problem.MutableGuard@1 { reference :: String, span :: ?Span }`.
 
 * ``Cannot use `<reference>` as a guard: it is a `let` variable.``
 
@@ -1708,8 +1708,8 @@ an expression which produces `void` as the value of a variable not declared with
 
 #### NotAccepted
 
-Problem: `core.problem.NotAccepted@1 { guardName? :: Symbol,
-className :: Symbol, span? :: Span }`.
+Problem: `core.problem.NotAccepted@1 { guardName :: ?Symbol,
+className :: Symbol, span :: ?Span }`.
 
 * ``The value must be accepted by `<guardName>`; got a value of class
   `<className>`.``
@@ -1779,7 +1779,7 @@ not hold exactly, to `float`.
 
 #### NotExtendable
 
-Problem: `core.problem.NotExtendable@1 { className :: Symbol, sealed? :: Boolean
+Problem: `core.problem.NotExtendable@1 { className :: Symbol, sealed :: ?Boolean
 }`.
 
 * ``Cannot extend class `<className>`: it is final.``
@@ -1827,8 +1827,8 @@ method (one which is not an array, a string, or a `blob`).
 
 #### NotWellFormed
 
-Problem: `core.problem.NotWellFormed@1 { formatName? :: Symbol,
-message :: String, path? :: String, line? :: Int, column? :: Int }`.
+Problem: `core.problem.NotWellFormed@1 { formatName :: ?Symbol,
+message :: String, path :: ?String, line :: ?Int, column :: ?Int }`.
 
 * `<path>:<line>:<column>: <message>`
 * `<line>:<column>: <message>`
@@ -1841,7 +1841,7 @@ errors](#syntax-errors).
 #### ObjectLacksMethod
 
 Problem: `core.problem.ObjectLacksMethod@1 { form :: Symbol,
-objectName? :: Symbol, name? :: Symbol }`.
+objectName :: ?Symbol, name :: ?Symbol }`.
 
 * ``Cannot get `.<name>` of `<objectName>`: it has no such getter.``
 * ``Cannot call `.<name>()` on `<objectName>`: it has no such method.``
@@ -1862,7 +1862,7 @@ has no method `op ()`. ``, and likewise for the others.
 #### ObjectNotReady
 
 Problem: `core.problem.ObjectNotReady@1 { className :: Symbol,
-static? :: Boolean }`.
+static :: ?Boolean }`.
 
 * ``Cannot use an object of class `<className>` before its construction is
   complete.``
@@ -2093,7 +2093,7 @@ A slice whose start is less than `0`. Located at the start.
 
 #### StreamClosed
 
-Problem: `core.problem.StreamClosed@1 { objectName? :: Symbol, kind :: Symbol
+Problem: `core.problem.StreamClosed@1 { objectName :: ?Symbol, kind :: Symbol
 }`.
 
 * ``Cannot read from `<objectName>`: it is closed.``
@@ -2121,7 +2121,7 @@ read the whole rest of the input. Located at the call.
 
 #### StreamReadFailed
 
-Problem: `core.problem.StreamReadFailed@1 { objectName? :: Symbol, why :: String
+Problem: `core.problem.StreamReadFailed@1 { objectName :: ?Symbol, why :: String
 }`.
 
 * ``Cannot read from `<objectName>`: <why>.``
@@ -2133,7 +2133,7 @@ is the host's error code.
 
 #### StreamReadStopped
 
-Problem: `core.problem.StreamReadStopped@1 { objectName? :: Symbol,
+Problem: `core.problem.StreamReadStopped@1 { objectName :: ?Symbol,
 kind :: Symbol }`.
 
 * ``Cannot read from this reader of `<objectName>`: a read of it was stopped.
@@ -2246,7 +2246,7 @@ Its other arguments' shapes are checked as any method's are, with ``Argument
 
 #### TemplateKeywordUnknown
 
-Problem: `core.problem.TemplateKeywordUnknown@1 { directive? :: Symbol,
+Problem: `core.problem.TemplateKeywordUnknown@1 { directive :: ?Symbol,
 key :: Symbol }`.
 
 * ``Template directive `<directive>` takes no keyword argument `<key>`.``
@@ -2362,7 +2362,7 @@ It ends the run (see [errors which end the run](#errors-which-end-the-run)).
 
 #### UnboundVariable
 
-Problem: `core.problem.UnboundVariable@1 { reference :: String, span? :: Span
+Problem: `core.problem.UnboundVariable@1 { reference :: String, span :: ?Span
 }`.
 
 * ``Unbound variable: `<reference>`.``

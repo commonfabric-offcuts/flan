@@ -1,6 +1,6 @@
 class Counter {
   let count :: Int = 0
-  let ?label :: String
+  let label :: ?String
 
   public bump(n) :: Int {
     count += n

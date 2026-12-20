@@ -48,7 +48,7 @@ stream](./streams.md#input-streams).
 ### `.openWrite()`
 
 ```
-.openWrite(path :: String, append: ?append :: Boolean) :: OutputStream
+.openWrite(path :: String, append: append :: ?Boolean) :: OutputStream
 ```
 
 Opens the file at a path to write, as an [output stream](./streams.md): emptying

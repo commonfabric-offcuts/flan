@@ -47,23 +47,23 @@ Every node may have a `span`, saying where its text is in its source: see
 
 Each type's page starts with its **shape**, a declaration,
 <code>type <i>Name</i> = <i>shape</i></code>, which names the type and writes
-the node as a pickle literal with each field given its type, as `field ::
-Type`, `?` after the name of a field which may be left out,
-<code>[...<i>Type</i>]</code> for an array of <i>Type</i>s, `X | Y` for
-either type, and `Any` for any value. The `type` declarations and compound type
-forms (`|`, `[...Type]`, field types) are the documentation's notation, not
-Flan syntax (in Flan itself, `::` appears on
-[function arguments](../functions.md#argument-guards) and
+the node as a pickle literal with each field given its type, as `field :: Type`,
+`field :: ?Type` for a field which may be left out,
+<code>[...<i>Type</i>]</code> for an array of <i>Type</i>s, `X | Y` for either
+type, and `Any` for any value. The `type` declarations and compound type forms
+(`|`, `[...Type]`, field types) are the documentation's notation, not Flan
+syntax (in Flan itself, `::` appears on [function
+arguments](../functions.md#argument-guards) and
 [`const`](../declarations.md#const-declarations) and
-[`let`](../declarations.md#let-declarations-and-assignments) declarations with
-a single guard name, and on [function results](../functions.md#result-guards)
-with a single guard name, which may have a `?` before it, or `void`; the
-documentation keeps `type Name = ...` and the word "type" here for programmer
-familiarity and precedent with TypeScript). A type's name is its tag's name
-followed by `Ast`, and a node of it is called by its tag's name: a node of
-the type `IfAst` is an `If`. Each type's payload has exactly the fields its
-shape lists, and `span` if the node has one, which the shapes leave out:
-`span? :: Span` (see [spans](./spans.md)).
+[`let`](../declarations.md#let-declarations-and-assignments) declarations with a
+single guard name, which may have a [`?`](../guards.md#guards-which-allow-void)
+before it, and on [function results](../functions.md#result-guards) with the
+same or `void`; the documentation keeps `type Name = ...` and the word "type"
+here for programmer familiarity and precedent with TypeScript). A type's name is
+its tag's name followed by `Ast`, and a node of it is called by its tag's name:
+a node of the type `IfAst` is an `If`. Each type's payload has exactly the
+fields its shape lists, and `span` if the node has one, which the shapes leave
+out: `span :: ?Span` (see [spans](./spans.md)).
 
 These unions name the types of nodes which may stand in the same places:
 

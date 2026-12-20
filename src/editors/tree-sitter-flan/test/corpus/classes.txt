@@ -293,10 +293,10 @@ Class const member guards
 
 class Typed {
   const x :: Int = 1
-  const ?y :: String
+  const y :: ?String
   unused const z :: #ident("my int") = 2
   static const a :: Int = 3
-  static const ?b :: Number
+  static const b :: ?Number
   unused static const c :: from = 4
   constructor(y) {}
 }
@@ -313,10 +313,11 @@ class Typed {
           guard: (identifier))
         value: (int_literal))
       (field_declaration
-        optional: (optional_marker)
         name: (identifier)
         guard: (guard_annotation
-          guard: (identifier)))
+          guard: (optional_guard
+            (optional_marker)
+            guard: (identifier))))
       (field_declaration
         name: (identifier)
         guard: (guard_annotation
@@ -330,10 +331,11 @@ class Typed {
           guard: (identifier))
         value: (int_literal))
       (field_declaration
-        optional: (optional_marker)
         name: (identifier)
         guard: (guard_annotation
-          guard: (identifier)))
+          guard: (optional_guard
+            (optional_marker)
+            guard: (identifier))))
       (field_declaration
         name: (identifier)
         guard: (guard_annotation
@@ -351,10 +353,10 @@ Class let member guards
 
 class MutableTyped {
   let x :: Int = 1
-  let ?y :: String
+  let y :: ?String
   unused let z :: #ident("my int") = 2
   static let a :: Int = 3
-  static let ?b :: Number
+  static let b :: ?Number
   unused static let c :: from = 4
   constructor(y) {}
 }
@@ -371,10 +373,11 @@ class MutableTyped {
           guard: (identifier))
         value: (int_literal))
       (field_declaration
-        optional: (optional_marker)
         name: (identifier)
         guard: (guard_annotation
-          guard: (identifier)))
+          guard: (optional_guard
+            (optional_marker)
+            guard: (identifier))))
       (field_declaration
         name: (identifier)
         guard: (guard_annotation
@@ -388,10 +391,11 @@ class MutableTyped {
           guard: (identifier))
         value: (int_literal))
       (field_declaration
-        optional: (optional_marker)
         name: (identifier)
         guard: (guard_annotation
-          guard: (identifier)))
+          guard: (optional_guard
+            (optional_marker)
+            guard: (identifier))))
       (field_declaration
         name: (identifier)
         guard: (guard_annotation

@@ -155,8 +155,8 @@ $ flan
   [placeholder](./functions.md#placeholder-arguments): `xs.map(fn (-, x)
   => x * 2)`, and an optional one is `?-`. A function statement's, a
   method's, or a constructor's keeps its name, which documents what the
-  function takes: `fn onClick(unused event) { ... }`, and `unused ?name`
-  for an optional one.
+  function takes: `fn onClick(unused event) { ... }`, and `unused ?name` (or
+  `unused name :: ?String`) for an optional one.
 
 ```console
 $ flan
@@ -186,11 +186,12 @@ function and a method, in a program and in a module alike.
   [`core:guards`](../runtime/guards.md), bound by a `const`, where it is
   one of a few values (`oneOf`), of one of a few kinds (`union`), or an
   array of one kind (`arrayOf`); with a [`?` before the
-  guard](./functions.md#optional-result-guards) (`:: ?Int`) for a result which
-  may be `void`; and with [`:: void`](./functions.md#-void-results) for a
-  function called for its effect. Leave a guard off only for an argument or a
-  result which may be any value, and for an argument which the function checks
-  itself to throw a problem of its own.
+  guard](./guards.md#guards-which-allow-void) (`h :: ?Int`, `:: ?Int`) for an
+  argument or a result which may be `void`; and with [`::
+  void`](./functions.md#-void-results) for a function called for its effect.
+  Leave a guard off only for an argument or a result which may be any value, and
+  for an argument which the function checks itself to throw a problem of its
+  own.
 * **Document each argument and the result** in the function's doc comment,
   in its [`* args:` and `* returns:`](./doc-comments.md#arguments-and-result).
 * **A function expression given as an argument needs neither,** a
@@ -424,8 +425,9 @@ $ flan
   one in its place.
 * **Pass a maybe-`void` value on with `?`** (`f(?x)`, `label: ?l`) rather
   than testing it and calling twice.
-* **<code>const ?<i>name</i></code> and <code>let ?<i>name</i></code>** mark a
-  variable which may hold `void`; a plain `const` is the default.
+* **<code>const ?<i>name</i></code> and <code>let ?<i>name</i></code>** (or with
+  a guard, <code>const <i>name</i> :: ?<i>guard</i></code>) mark a variable
+  which may hold `void`; a plain `const` is the default.
 
 ## Errors
 

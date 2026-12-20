@@ -109,18 +109,20 @@ shape is known as written has it, and a call written
   A program that `flan` runs is a `Block` too, whose text has no braces.
 * <code>const <i>name</i> = <i>expression</i></code> is a `VarDef`, and
   <code>let <i>name</i> = <i>expression</i></code> one with `mutable`; either
-  may carry <code>:: <i>name</i></code> after the name, becoming the
-  `VarDef`'s `guard` (a `VarRef`), and `?` before the name gives it `opt`.
-  <code>let ?<i>name</i></code> alone (with or without
-  <code>:: <i>name</i></code>) is a mutable, optional `VarDef` whose `expr`
+  may carry <code>:: <i>guard</i></code> after the name, the name _guard_
+  becoming the `VarDef`'s `guard`, a `VarRef` which covers only that name. A `?`
+  gives it `opt`, whether it is before the name, with no guard, or before the
+  guard. <code>let ?<i>name</i></code> or <code>let <i>name</i> ::
+  ?<i>guard</i></code> alone is a mutable, optional `VarDef` whose `expr`
   is the empty `Block` (what `void` is).
   <code><i>name</i> = <i>expression</i></code> is a `VarSet`, and
   <code><i>name</i> = ?<i>operand</i></code> one with `opt`.
 * <code>fn <i>name</i>(<i>args</i>) <i>block</i></code> (with an optional
   <code>:: <i>name</i></code>, <code>:: ?<i>name</i></code>, or `:: void` before
   the body) is a `Function`, its `name` the name if there is one, its `args` the
-  declared arguments in order (`?` marking the `opt` ones, `...` the `rest` one,
-  and <code>:: <i>name</i></code> as the `Arg`'s `guard`, a `VarRef`), its
+  declared arguments in order (`?`, before the name or the guard, marking the
+  `opt` ones, `...` the `rest` one, and the name after `::` as the `Arg`'s
+  `guard`, a `VarRef` which covers only that name), its
   `resultGuard` the result guard's `VarRef`, `OptionalGuard` (whose `guard` is
   the `VarRef`, and whose span begins at the `?`), or `VoidGuard` if there is
   one, and its `expr` the block; with <code>=> <i>expression</i></code> in place
@@ -137,17 +139,17 @@ shape is known as written has it, and a call written
   a function statement is (or, where an operand is wanted, and for a class
   with no name, in expression position, as a function expression is, with
   no `name` for an anonymous class), with `final` for `final class`: its
-  `instanceVars` its `const` and `let` members (each `:: <name>` giving
-  `guard`, a `VarRef`), and a slot (with
-  `memberClass`) for each of its `class` members, in order, each `?` giving
-  `opt`; its `instanceMethods` the `Function`s of its `public` members, each
+  `instanceVars` its `const` and `let` members (the name after each `::` giving
+  `guard`, a `VarRef`, and each `?`, before the name or the guard, giving
+  `opt`), and a slot (with `memberClass`) for each of its `class` members, in
+  order; its `instanceMethods` the `Function`s of its `public` members, each
   made as <code>fn <i>name</i>(...)</code>'s is; and its `instanceFuncs` those
   of its `fn` members, in order. Its `staticVars`, `staticMethods`, and
-  `staticFuncs` are the same of its `static const` and `static let`,
-  `static public`, and `static fn` members, and its `staticVars` also has a
-  slot (with `memberClass`) for each of its `static class` members.
-  Its `superclass` is the expression after <code>extends</code>, or, with
-  no `extends`, a `VarRef` of `Object` (with no span).
+  `staticFuncs` are the same of its `static const` and `static let`, `static
+  public`, and `static fn` members, and its `staticVars` also has a slot (with
+  `memberClass`) for each of its `static class` members. Its `superclass` is the
+  expression after <code>extends</code>, or, with no `extends`, a `VarRef` of
+  `Object` (with no span).
 
   Initializers are sugar for assignments in the constructor of their side,
   and every class has both constructors. Its `instanceConstructor` is the
@@ -161,48 +163,42 @@ shape is known as written has it, and a call written
   have initializers, or the class has member classes, the `expr` is a
   `Block` whose `statements` are a `VarSet` of each of them, <code>=
   <i>expression</i></code> (for a member class, its slot `=` the `Class`), in
-  the order of the text (with `opt` for <code>const ?<i>name</i></code>), and
-  whose
-  `result` is the `expr` made as above. An argument named like an instance
-  variable is renamed, and that `Block`'s `statements` begin with a `VarSet`
-  of the variable, from a `VarRef` of the new name (with `opt` for an
-  optional argument), in the order of the argument declarations; a keyword
-  argument keeps its keyword, as `key`, and an argument with a guard keeps its
-  `guard`. With no `constructor`, its `args`
-  are a rest argument and a keyword rest argument, and its `expr` (after the
-  initializers' `VarSet`s, as above) is a `Block` whose one statement is the
-  `SuperConstruct` with references to those as its `args` and `keywords`: it
-  passes all of `new`'s arguments to `super(...)`. The
-  parser makes up the names of these arguments, and of a renamed one:
-  `new args`, `new keywords`, and <code>arg <i>name</i></code>. Each has a
-  space in it, so only `#ident(...)` can write it; where the text writes one
-  that way, the made-up name is the same followed by a space and the first
-  number from 2 which the text does not write (`new args 2`), so that none
-  hides or is hidden by a name of the text. Its
-  `staticConstructor` is a `Function` with no `name` and no `args` whose
-  `expr` is a `Block` whose `statements` are a `VarSet` of each static variable
-  with an initializer (with `opt` for <code>static const ?<i>name</i></code>)
+  the order of the text (with `opt` for a variable which may hold `void`), and
+  whose `result` is the `expr` made as above. An argument named like an instance
+  variable is renamed, and that `Block`'s `statements` begin with a `VarSet` of
+  the variable, from a `VarRef` of the new name (with `opt` for an optional
+  argument), in the order of the argument declarations; a keyword argument keeps
+  its keyword, as `key`, and an argument with a guard keeps its `guard`. With no
+  `constructor`, its `args` are a rest argument and a keyword rest argument, and
+  its `expr` (after the initializers' `VarSet`s, as above) is a `Block` whose
+  one statement is the `SuperConstruct` with references to those as its `args`
+  and `keywords`: it passes all of `new`'s arguments to `super(...)`. The parser
+  makes up the names of these arguments, and of a renamed one: `new args`, `new
+  keywords`, and <code>arg <i>name</i></code>. Each has a space in it, so only
+  `#ident(...)` can write it; where the text writes one that way, the made-up
+  name is the same followed by a space and the first number from 2 which the
+  text does not write (`new args 2`), so that none hides or is hidden by a name
+  of the text. Its `staticConstructor` is a `Function` with no `name` and no
+  `args` whose `expr` is a `Block` whose `statements` are a `VarSet` of each
+  static variable with an initializer (with `opt` for one which may hold `void`)
   and each static member class, in the order of the text, and whose `result` is
   the class's static block, <code>static { <i>statements</i> }</code> (with
   `resultOpt` set), when it has one -- even when `statements` is empty, so that
-  static initializers and the static block stay structurally distinct -- or
-  with no `result` when it has no static block (an empty `Block` when it has
-  neither). `this`
-  is a `VarRef` of `this`, and a
-  class-side reference, <code>class.<i>name</i></code> or
-  <code>class.<i>name</i>(<i>args</i>)</code>, the getter call or method call on
-  a `VarRef` of `class` (spanning the word) that
-  <code><i>x</i>.<i>name</i></code> or
+  static initializers and the static block stay structurally distinct -- or with
+  no `result` when it has no static block (an empty `Block` when it has
+  neither). `this` is a `VarRef` of `this`, and a class-side reference,
+  <code>class.<i>name</i></code> or <code>class.<i>name</i>(<i>args</i>)</code>,
+  the getter call or method call on a `VarRef` of `class` (spanning the word)
+  that <code><i>x</i>.<i>name</i></code> or
   <code><i>x</i>.<i>name</i>(<i>args</i>)</code> is on _x_; once the class's
-  body is complete, one which reaches its static state (by `class`, or by
-  the class's name) is a `StaticRef`, or the `Call` of `op ()` on one, as
-  above.
+  body is complete, one which reaches its static state (by `class`, or by the
+  class's name) is a `StaticRef`, or the `Call` of `op ()` on one, as above.
   <code>super(<i>args</i>)</code> is a `SuperConstruct` (spanning from the
   word), whose `args` and `keywords` are the expressions a call of the same
   arguments, its message made as it runs, would have (see
-  [`Call`](./CallAst.md#calls-whose-message-is-made-as-they-run)), and <code>super.<i>name</i></code> and
-  <code>super.<i>name</i>(<i>args</i>)</code> the getter call and method
-  call on a `Super` (spanning the word).
+  [`Call`](./CallAst.md#calls-whose-message-is-made-as-they-run)), and
+  <code>super.<i>name</i></code> and <code>super.<i>name</i>(<i>args</i>)</code>
+  the getter call and method call on a `Super` (spanning the word).
 * An `if` is an `If`, its test the parenthesized expression, `then` its
   first block, and `else` its `else` block, or the `If` of an `else if`.
 * A `try` is a `Try`, its `body` its first block, its `handler` the

@@ -178,7 +178,7 @@ fn main(grant :: Record) :: Object {
     * name: The name of the source of the value it ran against, or nothing with
       `--no-read`.
   ---
-  fn runFailed(error :: Error, ?name :: String) :: void {
+  fn runFailed(error :: Error, name :: ?String) :: void {
     const ended = (error.problem.tag == VAT_ENDED) && error.cause?
     const cause = ended ? error.cause : error
 
@@ -199,7 +199,7 @@ fn main(grant :: Record) :: Object {
     * value: The value, or nothing with `--no-read`.
     * name: The name of the value's source, or nothing with `--no-read`.
   ---
-  fn runOn(face :: Forwarder, ?value, ?name :: String) :: void {
+  fn runOn(face :: Forwarder, ?value, name :: ?String) :: void {
     try {
       face.run(?value)
     } catch (e) {

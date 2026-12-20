@@ -155,32 +155,32 @@ An instance variable is declared by a `const` or a `let` at the top level
 of the class's body: `const x`, or <code>const x = <i>expression</i></code>
 with an initializer. `const ?x` declares one which may hold `void`, as a
 `const ?` declaration's variable may. Any instance variable (`const` or `let`,
-including `?x` and `unused`) may carry a [guard](./guards.md)
-after its name: <code>const x :: <i>Guard</i></code>,
-<code>let ?x :: <i>Guard</i></code>, or
-<code>let x :: <i>Guard</i> = <i>expression</i></code>. Following the general
-[evaluation order](./guards.md#when-a-guard-is-evaluated), the guard is
-evaluated where the
+`unused` or not) may carry a [guard](./guards.md) after its name: <code>const x
+:: <i>Guard</i></code>, or <code>let x :: <i>Guard</i> =
+<i>expression</i></code>, or, for one which may hold `void`, <code>let x ::
+?<i>Guard</i></code> (see [guards which allow
+`void`](./guards.md#guards-which-allow-void)). Following the general [evaluation
+order](./guards.md#when-a-guard-is-evaluated), the guard is evaluated where the
 variable's declaration stands in the initializer phase (before its initializer,
 if it has one), and every non-`void` value is checked by calling
 <code><i>Guard</i>.assertAccepts(<i>value</i>)</code> when it exists (skipping
-`void` on a `?` variable): right away for an initializer or a constructor
-argument named like the variable, when the constructor's body assigns it, and
-(for `let`) on every later assignment by the class's methods, helper functions,
-or closures inside them (a `const` member holds the evaluated guard only for
-construction; a guarded `let` member keeps the guard in its slot). A failed
-check throws whatever `.assertAccepts()` throws, located at the guard for an
-initializer, at the argument for a constructor argument, or at the assignment
-for any other assignment (leaving a `let` member's previous value unchanged).
-The guard name resolves as an initializer at that declaration would (in the
-class body's scope, under the rules for what an initializer may name, never
-shadowed by constructor locals, and never the variable's own name). `:: void`
-is a syntax error. A `let` declares a **mutable** one, which the class's
-methods and helper functions may assign after the object is made (see
-[mutable instance variables](#mutable-instance-variables)); a `const` one never
-changes after the constructor assigns it. The instance variables a class
-declares are its metadata, fixed by its text: each of its objects has the same
-ones, in the order declared.
+`void` on a variable which may hold it): right away for an initializer or a
+constructor argument named like the variable, when the constructor's body
+assigns it, and (for `let`) on every later assignment by the class's methods,
+helper functions, or closures inside them (a `const` member holds the evaluated
+guard only for construction; a guarded `let` member keeps the guard in its
+slot). A failed check throws whatever `.assertAccepts()` throws, located at the
+guard for an initializer, at the argument for a constructor argument, or at the
+assignment for any other assignment (leaving a `let` member's previous value
+unchanged). The guard name resolves as an initializer at that declaration would
+(in the class body's scope, under the rules for what an initializer may name,
+never shadowed by constructor locals, and never the variable's own name). `::
+void` is a syntax error. A `let` declares a **mutable** one, which the class's
+methods and helper functions may assign after the object is made (see [mutable
+instance variables](#mutable-instance-variables)); a `const` one never changes
+after the constructor assigns it. The instance variables a class declares are
+its metadata, fixed by its text: each of its objects has the same ones, in the
+order declared.
 
 In the class's code (its constructor, its methods, and its helper
 functions, and the functions inside them), an instance variable is named by
@@ -199,17 +199,17 @@ assignments, are on the [initialization](./initialization.md) page.
 ### Mutable instance variables
 
 A `let` instance variable, `let x` or <code>let x = <i>expression</i></code>
-(with an optional [guard](#instance-variables),
-<code>let x :: <i>Guard</i></code> or <code>let ?x :: <i>Guard</i></code>),
-is assigned when the object is made, as a `const` one is, and may be assigned
-again after: `let x` is assigned by its initializer or by the constructor, on
-every path, and never holds `void`; `let ?x` may hold `void`, and without an
-initializer starts out holding it, as a local `let ?x` does. When a `let`
-instance variable has a guard, the guard is evaluated once at its declaration
-during construction and stored with the object's slot, so every write --
-initializer, constructor argument, constructor body, method, helper function,
-compound assignment, or closure -- checks any non-`void` value against it
-(leaving the previous value unchanged on failure).
+(with an optional [guard](#instance-variables), <code>let x ::
+<i>Guard</i></code> or <code>let x :: ?<i>Guard</i></code>), is assigned when
+the object is made, as a `const` one is, and may be assigned again after: `let
+x` is assigned by its initializer or by the constructor, on every path, and
+never holds `void`; `let ?x` (or <code>let x :: ?<i>Guard</i></code>) may hold
+`void`, and without an initializer starts out holding it, as a local `let ?x`
+does. When a `let` instance variable has a guard, the guard is evaluated once at
+its declaration during construction and stored with the object's slot, so every
+write -- initializer, constructor argument, constructor body, method, helper
+function, compound assignment, or closure -- checks any non-`void` value against
+it (leaving the previous value unchanged on failure).
 
 * In the constructor, a `let` instance variable is assigned at least once
   on every path (see [definite
@@ -277,17 +277,16 @@ arguments. (CoffeeScript's class constructors have a similar form,
 variable.) If the instance variable has a `::` guard, its guard is evaluated
 and the bound value is checked when the variable's declaration is reached in
 the initializer phase (located at the constructor argument, and skipping `void`
-when an optional `?x` argument is omitted); if the argument also has an
-[argument guard](./functions.md#argument-guards) (`constructor(x :: Base)`),
-the argument's check runs first at the call. An argument named like
-an instance variable with an initializer
-binds it twice, which is an error; an optional one (`?x`, or a keyword
-argument `:?x`) is that only for an instance variable declared `const ?x` or
-`let ?x`.
-Since the value passed binds the variable, the argument is read, and is not
-marked [`unused`](./declarations.md#unused-bindings) (the variable may be:
-`unused const x`). Any other argument is the constructor's own, as a function's
-is, and no other declaration in the constructor has an instance variable's name.
+when an optional argument is omitted); if the argument also has an [argument
+guard](./functions.md#argument-guards) (`constructor(x :: Base)`), the
+argument's check runs first at the call. An argument named like an instance
+variable with an initializer binds it twice, which is an error; an optional one
+(`?x`, or a keyword argument `:?x`) is that only for an instance variable which
+may hold `void` (`const ?x`, or `let x :: ?Int`). Since the value passed binds
+the variable, the argument is read, and is not marked
+[`unused`](./declarations.md#unused-bindings) (the variable may be: `unused
+const x`). Any other argument is the constructor's own, as a function's is, and
+no other declaration in the constructor has an instance variable's name.
 
 The constructor's body assigns each other instance variable without an
 initializer, <code><i>name</i> = <i>expression</i></code>, exactly once on
@@ -1274,10 +1273,11 @@ reader](./errors.md#flan-ast-errors) reports of a class given as data too.
   assigns it.`` -- an instance variable without an initializer which no
   argument or assignment of the constructor assigns, or a class with no
   constructor. Located at the variable.
-* ``Cannot bind instance variable `<name>` to an optional argument:
-  declare it `const ?<name>`.`` (or `` `let ?<name>` ``) -- a constructor's
-  optional argument named like an instance variable which may not hold
-  `void`. Located at the argument.
+* ``Cannot bind instance variable `<name>` to an optional argument: declare it
+  `const ?<name>`.`` (or `` `let ?<name>` ``, or for one with a guard, `` `const
+  <name> :: ?<guard>` `` or `` `let <name> :: ?<guard>` ``) -- a constructor's
+  optional argument named like an instance variable which may not hold `void`.
+  Located at the argument.
 * ``Cannot declare `<name>` in the constructor: it is an instance
   variable's name.`` -- a declaration in the constructor (a `const`, a
   `let`, or a function statement) of an instance variable's name.

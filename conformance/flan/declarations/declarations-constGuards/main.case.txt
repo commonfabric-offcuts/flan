@@ -21,26 +21,26 @@ $ fvi --no-read --write-format=compact 'const x :: Int = 7; const y :: Int = x *
 42
 --
 
-$ flan --eval 'const ?x :: Int = void; => x?'
+$ flan --eval 'const x :: ?Int = void; => x?'
 false
 --
 
-$ flan --eval 'const ?x :: Int = 5; => x ?? 0'
+$ flan --eval 'const x :: ?Int = 5; => x ?? 0'
 5
 --
 
-$ flan --eval 'const bad = 42; const ?x :: bad = void; => x?'
+$ flan --eval 'const bad = 42; const x :: ?bad = void; => x?'
 false
 --
 
-$ flan --eval 'const ?T = void; const ?x :: T = void; => x?'
+$ flan --eval 'const ?T = void; const x :: ?T = void; => x?'
 --
 stderr:
 program:1:30: Cannot use an expression which produces `void` as the receiver of a method call.
 --
 exit 1
 
-$ flan --eval 'const ?x :: Missing = void; => x?'
+$ flan --eval 'const x :: ?Missing = void; => x?'
 --
 stderr:
 program:1:13-19: Unbound variable: `Missing`.
@@ -92,7 +92,7 @@ program:1:12-14: The value must be accepted by `Int`; got a value of class `Stri
 --
 exit 1
 
-$ flan --eval 'const ?x :: Int = "no"; => x?'
+$ flan --eval 'const x :: ?Int = "no"; => x?'
 --
 stderr:
 program:1:13-15: The value must be accepted by `Int`; got a value of class `String`.
@@ -186,10 +186,10 @@ program:1:12: Cannot use `void` as a declaration guard.
 --
 exit 1
 
-$ flan --eval 'const ?x :: void = void; => x?'
+$ flan --eval 'const x :: ?void = void; => x?'
 --
 stderr:
-program:1:13: Cannot use `void` as a declaration guard.
+program:1:13: Cannot use `void` after `?` in a declaration guard: write `?` before the declared name, and no guard, for one which may be any value or `void`.
 --
 exit 1
 
@@ -197,6 +197,25 @@ $ flan --eval 'const x :: this = 1; => x'
 --
 stderr:
 program:1:12: Cannot use `this` as a name: it is a reserved word.
+--
+exit 1
+
+#
+# Syntax errors: a `?` before the name where there is a guard, whether or not
+# the guard has one too.
+#
+
+$ flan --eval 'const ?x :: Int = 1; => x?'
+--
+stderr:
+program:1:7: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
+--
+exit 1
+
+$ flan --eval 'const ?x :: ?Int = 1; => x?'
+--
+stderr:
+program:1:7: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
 --
 exit 1
 

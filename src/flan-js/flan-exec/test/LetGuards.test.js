@@ -87,7 +87,7 @@ describe('`let` guards', () => {
   test('supports `unused`, `#ident(...)`, and contextual words as guard names', () => {
     expect(runProgram(
       'unused let a :: Int = 1\n'
-      + 'unused let ?b :: Int\n'
+      + 'unused let b :: ?Int\n'
       + 'const from = Int\n'
       + 'let x :: from = 3\n'
       + 'let y :: #ident("Int") = 4\n'
@@ -160,11 +160,11 @@ describe('`let` guards', () => {
     expect(clsErr.span).toEqual({ path: 'p', start: 77, length: 6 });
   });
 
-  test('supports `let ?x :: G` with and without initializer and optional assignment', () => {
+  test('supports `let x :: ?G` with and without initializer and optional assignment', () => {
     // No initializer: starts as `void`, accepts value, resets to `void` via
     // `=?`.
     const res = runProgram(`
-      let ?x :: Int
+      let x :: ?Int
       const a = x?
       x = 5
       const b = x?
@@ -180,25 +180,25 @@ describe('`let` guards', () => {
       .toBe('[false,true,5,false,9]');
 
     // Initializer producing `void` skips check; non-void initializer checks.
-    expect(runProgram('let ?x :: Int = void\n=> x?').value).toBe(false);
-    expect(runProgram('let ?x :: Int = 7\n=> x ?? 0').value).toBe(7n);
+    expect(runProgram('let x :: ?Int = void\n=> x?').value).toBe(false);
+    expect(runProgram('let x :: ?Int = 7\n=> x ?? 0').value).toBe(7n);
 
-    // Failed assignment to `let ?x :: Int` (plain or optional) fails at the
+    // Failed assignment to `let x :: ?Int` (plain or optional) fails at the
     // assignment span and keeps prior `void` or value.
-    const err1 = errorOf('let ?x :: Int\nx = "no"\n=> x?');
+    const err1 = errorOf('let x :: ?Int\nx = "no"\n=> x?');
 
     expect(err1.message).toBe(
       'p@14+8: The value must be accepted by `Int`; got a value of class `String`.');
     expect(err1.span).toEqual({ path: 'p', start: 14, length: 8 });
 
-    const err2 = errorOf('let ?x :: Int = 1\nx = ?"no"\n=> x?');
+    const err2 = errorOf('let x :: ?Int = 1\nx = ?"no"\n=> x?');
 
     expect(err2.message).toBe(
       'p@18+9: The value must be accepted by `Int`; got a value of class `String`.');
     expect(err2.span).toEqual({ path: 'p', start: 18, length: 9 });
 
     expect(runProgram(
-      'let ?x :: Int\ntry { x = "no" } catch (unused e) {}\n=> x?'
+      'let x :: ?Int\ntry { x = "no" } catch (unused e) {}\n=> x?'
     ).value).toBe(false);
   });
 
@@ -245,9 +245,9 @@ describe('`let` guards', () => {
     expect(Fval1Stringifier.stringify(perCall, Fval1Stringifier.COMPACT))
       .toBe('[2,"b",@core.problem.NotAccepted@1,@core.problem.NotAccepted@1]');
 
-    // Captured `let ?x :: Int` with `x = ?void` inside a closure.
+    // Captured `let x :: ?Int` with `x = ?void` inside a closure.
     const optClosure = runProgram(`
-      let ?x :: Int
+      let x :: ?Int
       const setOpt = fn (?v) { x = ?v }
       setOpt(4)
       const a = x ?? 0
@@ -269,9 +269,9 @@ describe('`let` guards', () => {
     expect(beforeInit.problem?.name).toBe('UnboundVariable');
     expect(beforeInit.span).toEqual({ path: 'p', start: 9, length: 7 });
 
-    // `let ?x :: Missing` with no initializer still evaluates `Missing` at
+    // `let x :: ?Missing` with no initializer still evaluates `Missing` at
     // the declaration and fails there.
-    const noInit = errorOf('let ?x :: Missing\n=> x?');
+    const noInit = errorOf('let x :: ?Missing\n=> x?');
 
     expect(noInit.problem?.name).toBe('UnboundVariable');
     expect(noInit.span).toEqual({ path: 'p', start: 10, length: 7 });
@@ -303,7 +303,7 @@ describe('`let` guards', () => {
 
     // Counting guard: `assertAccepts` is invoked at non-void declaration
     // and every non-void assignment (plain, compound, closure), and skipped
-    // for `let ?x :: p` with `void` and `x = ?void`.
+    // for `let x :: ?p` with `void` and `x = ?void`.
     const counted = runProgram(`
       let checks = 0
       class CountingInt {
@@ -313,7 +313,7 @@ describe('`let` guards', () => {
         }
       }
       const CI = new CountingInt()
-      let ?x :: CI
+      let x :: ?CI
       const c0 = checks
       x = 10
       x += 5
@@ -327,10 +327,10 @@ describe('`let` guards', () => {
     expect(Fval1Stringifier.stringify(counted, Fval1Stringifier.COMPACT))
       .toBe('[0,3,false]');
 
-    // `void` guard fails immediately at the declaration (even on `let ?x :: G`
+    // `void` guard fails immediately at the declaration (even on `let x :: ?G`
     // and before the initializer runs). A non-guard value (`42`) is caught
     // only when a non-`void` value is first checked.
-    const voidGuardErr = errorOf('const ?G = void\nlet ?x :: G\n=> x?');
+    const voidGuardErr = errorOf('const ?G = void\nlet x :: ?G\n=> x?');
 
     expect(voidGuardErr.message).toMatch(/produces `void`/);
     expect(voidGuardErr.span).toEqual({ path: 'p', start: 26, length: 1 });
@@ -341,9 +341,9 @@ describe('`let` guards', () => {
     expect(voidBeforeInit.message).toMatch(/produces `void`/);
     expect(voidBeforeInit.span).toEqual({ path: 'p', start: 25, length: 1 });
 
-    expect(runProgram('const G = 42\nlet ?x :: G\n=> x?').value).toBe(false);
+    expect(runProgram('const G = 42\nlet x :: ?G\n=> x?').value).toBe(false);
 
-    const nonGuardErr = errorOf('const G = 42\nlet ?x :: G\nx = 1\n=> x?');
+    const nonGuardErr = errorOf('const G = 42\nlet x :: ?G\nx = 1\n=> x?');
 
     expect(nonGuardErr.message).toMatch(/assertAccepts/);
     expect(nonGuardErr.span).toEqual({ path: 'p', start: 25, length: 5 });
@@ -352,8 +352,7 @@ describe('`let` guards', () => {
   test('rejects `:: void`, `let` guard names, own-declaration use, and missing initializer', () => {
     for (const src of [
       'let x :: void = 1\n=> x',
-      'let ?x :: void\n=> x?',
-      'let ?x :: void = void\n=> x?'
+      'let x :: void\n=> x'
     ]) {
       expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
       expect(() => FlanParser.parseProgram(src, 'p'))
@@ -381,7 +380,7 @@ describe('`let` guards', () => {
     // Doc comment + `unused` + FVAL1 round-trip on guarded `let` (with and
     // without `=`).
     const ast = FlanParser.parseProgram(
-      '---\nCounter.\n---\nunused let ?x :: Int\n=> 1',
+      '---\nCounter.\n---\nunused let x :: ?Int\n=> 1',
       'p', { docs: true });
     const text  = Fval1Stringifier.stringify(ast, Fval1Stringifier.COMPACT);
     const round = FlanAst.programFromValue(Fval1Parser.parseOne(text));
@@ -400,12 +399,12 @@ describe('`let` guards', () => {
 
     // `FreeVariables` includes `G` from mutable `VarDef.guard`.
     expect(FreeVariables.of(
-      FlanParser.parseExpression('{ let ?x :: G; => x? }')
+      FlanParser.parseExpression('{ let x :: ?G; => x? }')
     )).toEqual(['G']);
 
     // `UnusedBindings` treats `G` as used when referenced only in `let x :: G`.
     expect(() => FlanParser.parseProgram(
-      'const G = Int\nlet ?x :: G\n=> x?', 'p'
+      'const G = Int\nlet x :: ?G\n=> x?', 'p'
     )).not.toThrow();
 
     // `VarDef.of` accepts `guard` on `mutable: true`, still validates `guard`.
@@ -497,8 +496,8 @@ describe('`let` guards', () => {
     expect(deep.message).toBe(
       'p@54+5: The value must be accepted by `Int`; got a value of class `String`.');
 
-    // `let ?x :: Int; x += 1` fails on `void` left operand.
-    const voidCompound = errorOf('let ?x :: Int\nx += 1\n=> x?');
+    // `let x :: ?Int; x += 1` fails on `void` left operand.
+    const voidCompound = errorOf('let x :: ?Int\nx += 1\n=> x?');
 
     expect(voidCompound.problem?.name).toBe('VoidUsed');
 

@@ -16,7 +16,7 @@
 # shorthand), and keyword rest arguments.
 #
 
-$ fvi --no-read --write-format=compact 'fn f(a :: Int, ?b :: String, ...xs :: Array, from: ?start :: Int, :?label :: String, ...: kws :: Record) => [a, b ?? @none, xs, start ?? @none, label ?? @none, kws]; f(1); f(1, "hi", 2, 3, from: 4, label: "ok", extra: true); f(1, 2)'
+$ fvi --no-read --write-format=compact 'fn f(a :: Int, b :: ?String, ...xs :: Array, from: start :: ?Int, :label :: ?String, ...: kws :: Record) => [a, b ?? @none, xs, start ?? @none, label ?? @none, kws]; f(1); f(1, "hi", 2, 3, from: 4, label: "ok", extra: true); f(1, 2)'
 [1,@none,[],@none,@none,{}]
 [1,"hi",[2,3],4,"ok",{extra:true}]
 --
@@ -53,7 +53,7 @@ exit 1
 # guard check is skipped.
 #
 
-$ fvi --no-read --write-format=compact 'fn f(?x :: Int, k: ?y :: String) => [x ?? 0, y ?? "none"]; f(?void, k: ?void)'
+$ fvi --no-read --write-format=compact 'fn f(x :: ?Int, k: y :: ?String) => [x ?? 0, y ?? "none"]; f(?void, k: ?void)'
 [0,"none"]
 --
 
@@ -186,7 +186,7 @@ exit 1
 # guarded `catchArg`).
 #
 
-$ flan --debug-ast --eval '(fn (x :: Int, ?y :: String) => [x, y?])'
+$ flan --debug-ast --eval '(fn (x :: Int, y :: ?String) => [x, y?])'
 #core.flan.ast.Program@1 {
   body: #core.flan.ast.Function@1 {
     args: [
@@ -341,7 +341,7 @@ program:1:77-83: The value must be accepted by `Int`; got a value of class `Stri
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'fn f(?- :: Int) => @ok; f(); f(?void); f(1); f("no")'
+$ fvi --no-read --write-format=compact 'fn f(- :: ?Int) => @ok; f(); f(?void); f(1); f("no")'
 @ok
 @ok
 @ok
@@ -369,7 +369,7 @@ program:1:86-95: The value must be accepted by `Int`; got a value of class `Stri
 --
 exit 1
 
-$ fvi --no-read --write-format=compact 'fn f(k: ?- :: Int) => @ok; f(); f(k: ?void); f(k: 1); f(k: "no")'
+$ fvi --no-read --write-format=compact 'fn f(k: - :: ?Int) => @ok; f(); f(k: ?void); f(k: 1); f(k: "no")'
 @ok
 @ok
 @ok
@@ -387,6 +387,104 @@ stderr:
 program:1:79-87: The value must be accepted by `Int`; got a value of class `Record`.
 --
 exit 1
+
+#
+# Optional arguments, with a guard and with none: with one, the `?` is right
+# after the `::`, and with none, before the name. They mix in any order, after
+# the required arguments.
+#
+
+$ fvi --no-read --write-format=compact 'fn f(a, ?b, c :: ?Int, ?-, - :: ?Int, k: ?d, m: e :: ?Int, :?g, :h :: ?Int) => [a, b?, c?, d?, e?, g?, h?]; f(1); f(1, 2, 3, 4, 5, k: 6, m: 7, g: 8, h: 9); f(1, "b", "c")'
+[1,false,false,false,false,false,false]
+[1,true,true,true,true,true,true]
+--
+stderr:
+program:1:157-170: The value must be accepted by `Int`; got a value of class `String`.
+--
+exit 1
+
+$ fvi --no-read 'fn f(x :: ?Int, y) => [x?, y]'
+--
+stderr:
+program:1:17: Cannot put the required argument `y` after an optional one.
+--
+exit 2
+
+#
+# Syntax errors: a `?` before the name of an argument with a guard, whether or
+# not the guard has one too; a `?` in the guard of a rest argument; and `void`
+# after the `?`.
+#
+
+$ fvi --no-read 'fn f(?x :: Int) {}'
+--
+stderr:
+program:1:6: Cannot use `?` before the name of an argument which has a guard: write it before the guard, right after the `::`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(?x :: ?Int) {}'
+--
+stderr:
+program:1:6: Cannot use `?` before the name of an argument which has a guard: write it before the guard, right after the `::`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(?- :: Int) {}'
+--
+stderr:
+program:1:6: Cannot use `?` before the name of an argument which has a guard: write it before the guard, right after the `::`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(k: ?x :: Int) {}'
+--
+stderr:
+program:1:9: Cannot use `?` before the name of an argument which has a guard: write it before the guard, right after the `::`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(k: ?- :: Int) {}'
+--
+stderr:
+program:1:9: Cannot use `?` before the name of an argument which has a guard: write it before the guard, right after the `::`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(:?label :: Int) {}'
+--
+stderr:
+program:1:7: Cannot use `?` before the name of an argument which has a guard: write it before the guard, right after the `::`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(...xs :: ?Array) {}'
+--
+stderr:
+program:1:15: Cannot use `?` in the guard of a rest argument, which is never `void`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(...: opts :: ?Record) {}'
+--
+stderr:
+program:1:19: Cannot use `?` in the guard of a rest argument, which is never `void`.
+--
+exit 2
+
+$ fvi --no-read 'fn f(x :: ?void) {}'
+--
+stderr:
+program:1:12: Cannot use `void` after `?` in an argument guard: write `?` before the argument's name, and no guard, for an optional argument of any value.
+--
+exit 2
+
+$ fvi --no-read 'fn f(k: v :: ?void) {}'
+--
+stderr:
+program:1:15: Cannot use `void` after `?` in an argument guard: write `?` before the argument's name, and no guard, for an optional argument of any value.
+--
+exit 2
 
 #
 # Syntax errors: `catch`, compound guards, namespace references, literals, and

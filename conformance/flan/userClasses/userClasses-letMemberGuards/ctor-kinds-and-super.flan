@@ -1,6 +1,6 @@
 class Bag {
   let x :: Int
-  let ?y :: String
+  let y :: ?String
   let xs :: Array
   constructor(...xs, :x, :?y) {}
   public state() :: Array => [x, ?y, xs]

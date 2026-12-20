@@ -75,7 +75,7 @@ describe('ReplSession', () => {
     const session = new ReplSession(new Vat(ImportSources.CORE));
 
     evalEntry(session, 'let n :: Int = 1');
-    evalEntry(session, 'let ?m :: String');
+    evalEntry(session, 'let m :: ?String');
     evalEntry(session, 'fn setN(v) { n = v }');
     evalEntry(session, 'fn getN() => n');
 

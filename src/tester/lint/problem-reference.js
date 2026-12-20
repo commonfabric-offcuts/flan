@@ -150,7 +150,7 @@ function referenceLines(ProblemCatalog, ProblemDocs) {
 
   for (const name of ProblemCatalog.names()) {
     const fields = ProblemCatalog.fieldsOf(name)
-      .map((f) => `${f.name}${f.opt ? '?' : ''} :: ${typeNameOf(f.kind)}`);
+      .map((f) => `${f.name} :: ${f.opt ? '?' : ''}${typeNameOf(f.kind)}`);
     const tag    = ProblemCatalog.tagOf(name);
     const sig    = (fields.length === 0)
       ? `${tag} {}`

@@ -7,8 +7,9 @@ class MutableTyped {
   //    ^ punctuation.delimiter
   //       ^ type
 
-  let ?b :: myPred
-  //     ^ punctuation.delimiter
+  let b :: ?myPred
+  //    ^ punctuation.delimiter
+  //       ^ operator
   //        ^ type
 
   unused let c :: #ident("my int") = 2
@@ -19,7 +20,8 @@ class MutableTyped {
   //           ^ punctuation.delimiter
   //              ^ type
 
-  static let ?e :: ALL_CAPS = void
-  //            ^ punctuation.delimiter
+  static let e :: ?ALL_CAPS = void
+  //           ^ punctuation.delimiter
+  //              ^ operator
   //               ^ type
 }

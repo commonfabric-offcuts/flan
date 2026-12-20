@@ -338,7 +338,7 @@ strings converts back with `as String`; see [`array`](./array.md#methods).)
 ### Inclusive slice operator `x[i..j]`
 
 ```
-."op [..]"(start :: Int, end? :: Int) :: String
+."op [..]"(start :: Int, end :: ?Int) :: String
 ```
 
 What the [slice
@@ -351,7 +351,7 @@ slice runs to the end. The start must be a non-negative `int` and the end an
 ### Exclusive slice operator `x[i..!j]`
 
 ```
-."op [..!]"(start :: Int, end? :: Int) :: String
+."op [..!]"(start :: Int, end :: ?Int) :: String
 ```
 
 What the slice form `[start..!end]` calls: as `op [..]`, with `end` not
@@ -428,7 +428,7 @@ The length in code points (notably, not the UTF-8 or UTF-16 length).
 ### `.locate()`
 
 ```
-.locate(item :: String, from: ?from :: Int) :: ?Int
+.locate(item :: String, from: from :: ?Int) :: ?Int
 ```
 
 The index of the first occurrence of the given code point, at or after
@@ -437,7 +437,7 @@ The index of the first occurrence of the given code point, at or after
 ### `.locateLast()`
 
 ```
-.locateLast(item :: String, from: ?from :: Int) :: ?Int
+.locateLast(item :: String, from: from :: ?Int) :: ?Int
 ```
 
 The index of the last occurrence of the given code point, at or before
@@ -446,7 +446,7 @@ The index of the last occurrence of the given code point, at or before
 ### `.locateSeq()`
 
 ```
-.locateSeq(string :: String, from: ?from :: Int) :: ?Int
+.locateSeq(string :: String, from: from :: ?Int) :: ?Int
 ```
 
 The index of the first place the given string occurs in this one, starting
@@ -456,7 +456,7 @@ default and `?` makes a test (`s.locateSeq(t)?` is whether `s` holds `t`).
 ### `.locateLastSeq()`
 
 ```
-.locateLastSeq(string :: String, from: ?from :: Int) :: ?Int
+.locateLastSeq(string :: String, from: from :: ?Int) :: ?Int
 ```
 
 The index of the last place the given string occurs in this one, starting at

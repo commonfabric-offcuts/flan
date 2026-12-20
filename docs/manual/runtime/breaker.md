@@ -34,7 +34,7 @@ Besides [an object's](./object.md#methods), a breaker has this one.
 ### `.break()` of `Breaker`
 
 ```
-.break(value? :: Any) :: void
+.break(value :: ?Any) :: void
 ```
 
 Ends the evaluation of the `block` which made this breaker, which then produces
@@ -74,7 +74,7 @@ its own.
 ### `.break()` of `exit`
 
 ```
-.break(status? :: Int) :: void
+.break(status :: ?Int) :: void
 ```
 
 Ends the program, with the status, from 0 to 255, or 0 if none is given. A

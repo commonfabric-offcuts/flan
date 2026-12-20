@@ -87,7 +87,7 @@ program:1:43-50: The value must be accepted by `Int`; got a value of class `Stri
 --
 exit 1
 
-$ flan --eval 'class C { const ?x :: Int = "no"; public get() => x? }; => new C().get()'
+$ flan --eval 'class C { const x :: ?Int = "no"; public get() => x? }; => new C().get()'
 --
 stderr:
 program:1:23-25: The value must be accepted by `Int`; got a value of class `String`.
@@ -242,10 +242,10 @@ program:1:22: Cannot use `void` as a declaration guard.
 --
 exit 1
 
-$ flan --eval 'class C { static const ?x :: void }; => C'
+$ flan --eval 'class C { static const x :: ?void }; => C'
 --
 stderr:
-program:1:30: Cannot use `void` as a declaration guard.
+program:1:30: Cannot use `void` after `?` in a declaration guard: write `?` before the declared name, and no guard, for one which may be any value or `void`.
 --
 exit 1
 
@@ -253,6 +253,25 @@ $ flan --eval 'class C { const x :: this = 1 }; => C'
 --
 stderr:
 program:1:22: Cannot use `this` as a name: it is a reserved word.
+--
+exit 1
+
+#
+# Syntax errors: a `?` before the name where there is a guard, whether or not
+# the guard has one too.
+#
+
+$ flan --eval 'class C { const ?x :: Int = 1 }; => C'
+--
+stderr:
+program:1:17: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
+--
+exit 1
+
+$ flan --eval 'class C { static const ?x :: ?Int = 1 }; => C'
+--
+stderr:
+program:1:24: Cannot use `?` before the name in a declaration which has a guard: write it before the guard, right after the `::`.
 --
 exit 1
 

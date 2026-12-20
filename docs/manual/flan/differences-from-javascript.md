@@ -201,11 +201,11 @@ JavaScript's `??` gives a default for `null` and `undefined`, and its
 optional arguments default to `undefined`. In Flan, each place that
 accepts `void` is marked: `a ?? b`, the [`void`
 wrangler](./operators.md#the-void-wrangler), yields `b` only where `a`
-produces `void` (so `null ?? 1` is `null`); `x?` tests whether `x` has a
-value; and a `?` before a name or an operand marks an optional argument
-(`fn (?x)` or `f(?x)`), declaration (`const ?x = ...`), element, entry, or
-result. `x?.y` is not optional chaining: it calls `y` on the
-`boolean` that `x?` produces, and is written `(x?).y`.
+produces `void` (so `null ?? 1` is `null`); `x?` tests whether `x` has a value;
+and a `?` before a name, an operand, or a guard marks an optional argument (`fn
+(?x)`, `fn (x :: ?Int)`, or `f(?x)`), declaration (`const ?x = ...`), element,
+entry, or result. `x?.y` is not optional chaining: it calls `y` on the `boolean`
+that `x?` produces, and is written `(x?).y`.
 
 Why: accepting `void` is an explicit act, written where it is done, as
 above. JavaScript's `?.`, where the value before it is `null` or
@@ -881,13 +881,14 @@ write a guard (or documentation type) after `::`, `index :: Int`. On function,
 method, and constructor arguments, on `const` and `let` declarations, and on
 `const` and `let` class members, `::` followed by a guard name is Flan syntax,
 checked on each call, declaration, or assignment; on function and method
-results, `::` followed by a guard name (checked on each call), with a `?` before
-it for a result which may be `void`, or `:: void` (enforced at parse time, with
-no runtime cost) is Flan syntax. Compound forms (`|`, `[...Type]`), field types,
-and `type` declarations remain the manual's notation; the manual keeps `type
-Name = ...` and the word "type" for that notation out of programmer familiarity
-and precedent with TypeScript, even as the syntax is meant to grow into Flan's
-guards.
+results, `::` followed by a guard name (checked on each call) or `:: void`
+(enforced at parse time, with no runtime cost) is Flan syntax. A `?` before the
+guard, `index :: ?Int`, [allows `void`](./guards.md#guards-which-allow-void),
+where TypeScript writes an optional argument's `?` after its name, `index?:
+number`. Compound forms (`|`, `[...Type]`), field types, and `type` declarations
+remain the manual's notation; the manual keeps `type Name = ...` and the word
+"type" for that notation out of programmer familiarity and precedent with
+TypeScript, even as the syntax is meant to grow into Flan's guards.
 
 Why: `:` is taken. It separates a keyword from its argument and a record key
 from its value, `f(x, unit: @cm)`, so a guard written with `:` would read as

@@ -3,10 +3,10 @@ Flan AST types: `BlockAst`
 
 ```ts
 type BlockAst = #core.flan.ast.Block@1 {
-  breakerName? :: Symbol, vars? :: [...VarDefAst],
-  funcs? :: [...(FunctionAst | ClassAst)],
-  statements :: [...(ExpressionAst | VarSetAst)], result? :: ExpressionAst,
-  resultOpt? :: true
+  breakerName :: ?Symbol, vars :: ?[...VarDefAst],
+  funcs :: ?[...(FunctionAst | ClassAst)],
+  statements :: [...(ExpressionAst | VarSetAst)], result :: ?ExpressionAst,
+  resultOpt :: ?true
 }
 ```
 

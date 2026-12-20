@@ -24,7 +24,7 @@ program:1:44: Cannot use an expression which produces `void` as the receiver of 
 --
 exit 1
 
-$ flan --eval 'const ?T = void; fn f(?x :: T) => x?; => f()'
+$ flan --eval 'const ?T = void; fn f(x :: ?T) => x?; => f()'
 --
 stderr:
 program:1:29: Cannot use an expression which produces `void` as the receiver of a method call.
@@ -43,7 +43,7 @@ exit 1
 # argument is omitted; fails when a value is checked.
 #
 
-$ fvi --no-read --write-format=compact 'const NotAGuard = 42; fn f(?x :: NotAGuard) => x?; f()'
+$ fvi --no-read --write-format=compact 'const NotAGuard = 42; fn f(x :: ?NotAGuard) => x?; f()'
 false
 --
 

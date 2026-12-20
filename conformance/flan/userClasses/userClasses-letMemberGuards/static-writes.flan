@@ -1,6 +1,6 @@
 class Store {
   static let count :: Int = 0
-  static let ?note :: String
+  static let note :: ?String
   static let total :: Int
 
   static {

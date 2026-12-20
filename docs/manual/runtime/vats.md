@@ -100,7 +100,7 @@ file, and the format `--write-format` names.
 #### `.run()`
 
 ```
-.run(item? :: Any) :: void
+.run(item :: ?Any) :: void
 ```
 
 Runs the program against `item`, which is given exactly when the program runs
@@ -137,7 +137,7 @@ Besides [an object's](./object.md#methods), `vats` has one.
 ```
 .make(
   program :: ProgramAst,
-  grantNames: ?names :: [...(Symbol | String)]
+  grantNames: names :: ?[...(Symbol | String)]
 ) :: Vat
 ```
 
@@ -189,7 +189,7 @@ others are for its **controller**, the program holding it.
 ### `.init()`
 
 ```
-.init(grant? :: Any) :: ?Any
+.init(grant :: ?Any) :: ?Any
 ```
 
 Initializes the vat, as [above](#initialization-and-the-face), with the grant if

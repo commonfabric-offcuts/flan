@@ -3,7 +3,7 @@ Flan AST types: `IfAst`
 
 ```ts
 type IfAst = #core.flan.ast.If@1 {
-  test :: ExpressionAst, then :: ExpressionAst, else? :: ExpressionAst
+  test :: ExpressionAst, then :: ExpressionAst, else :: ?ExpressionAst
 }
 ```
 

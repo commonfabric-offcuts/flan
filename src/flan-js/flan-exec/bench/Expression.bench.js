@@ -60,7 +60,7 @@
  *
  * `lang-const-guard-eval` calls (without parsing) a function whose body binds
  * a `const` with no guard, with a class guard (`const x :: Int = n`), with an
- * optional `void` or value (`const ?x :: Int = ...`), or with a user-defined
+ * optional `void` or value (`const x :: ?Int = ...`), or with a user-defined
  * guard, each in a program of its own. It reports nanoseconds per call.
  *
  * `lang-const-member-guard-eval` compares constructing objects of classes
@@ -435,7 +435,7 @@ const ARG_GUARD_PROGRAMS = Object.freeze([
   },
   {
     name:  'opt-omitted',
-    input: 'fn f(n, unused ?s :: String) => n\n=> fn () => f(1)'
+    input: 'fn f(n, unused s :: ?String) => n\n=> fn () => f(1)'
   },
   {
     name:  'custom-guard',
@@ -506,11 +506,11 @@ const CONST_GUARD_PROGRAMS = Object.freeze([
   },
   {
     name:  'opt-void',
-    input: 'fn f() { const ?x :: Int = void; return x? }\n=> fn () => f()'
+    input: 'fn f() { const x :: ?Int = void; return x? }\n=> fn () => f()'
   },
   {
     name:  'opt-value',
-    input: 'fn f(n) { const ?x :: Int = n; return x ?? 0 }\n=> fn () => f(1)'
+    input: 'fn f(n) { const x :: ?Int = n; return x ?? 0 }\n=> fn () => f(1)'
   },
   {
     name:  'custom-guard',

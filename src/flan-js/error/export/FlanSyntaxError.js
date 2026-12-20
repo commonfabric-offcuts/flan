@@ -723,56 +723,81 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * `:: void` written on an argument declaration, where only a guard name is
-   * allowed (`?` marks an optional argument).
+   * `void` written as the guard of an argument declaration, `:: void` or
+   * `:: ?void`, where only a guard's name is allowed.
    *
+   * @param {boolean} marked Whether there is a `?` before the `void`.
    * @param {object} location Where `void` is.
    * @returns {FlanSyntaxError} The error.
    */
-  static voidArgGuard(location) {
+  static voidArgGuard(marked, location) {
     return new FlanSyntaxError(
-      'Cannot use `void` as an argument guard: write `?` for an optional '
-      + 'argument.',
+      marked
+        ? 'Cannot use `void` after `?` in an argument guard: write `?` before '
+          + 'the argument\'s name, and no guard, for an optional argument of '
+          + 'any value.'
+        : 'Cannot use `void` as an argument guard: write `?` for an optional '
+          + 'argument.',
       location);
   }
 
   /**
-   * A `?` right after the `::` of an argument declaration, where only a guard
-   * name is allowed (a `?` before the argument's name marks it optional).
+   * A `?` before the name of an argument which has a guard, where the `?` of
+   * an optional argument goes before the guard.
    *
    * @param {object} location Where the `?` is.
    * @returns {FlanSyntaxError} The error.
    */
-  static optArgGuard(location) {
+  static optNameInGuardedArg(location) {
     return new FlanSyntaxError(
-      'Cannot use `?` in an argument guard: write it before the argument\'s '
-      + 'name for an optional argument.',
+      'Cannot use `?` before the name of an argument which has a guard: write '
+      + 'it before the guard, right after the `::`.',
       location);
   }
 
   /**
-   * A `?` right after the `::` of a declaration, where only a guard name is
-   * allowed (a `?` before the declared name lets it be bound to `void`).
+   * A `?` in the guard of a rest argument, positional or keyword, which is
+   * bound to an array or a record in every call.
    *
    * @param {object} location Where the `?` is.
    * @returns {FlanSyntaxError} The error.
    */
-  static optDeclGuard(location) {
+  static optRestArgGuard(location) {
     return new FlanSyntaxError(
-      'Cannot use `?` in a declaration guard: write it before the declared '
-      + 'name for one which may be `void`.',
+      'Cannot use `?` in the guard of a rest argument, which is never `void`.',
       location);
   }
 
   /**
-   * `:: void` written on a declaration, where only a guard name is allowed.
+   * A `?` before the name in a declaration which has a guard, where the `?` of
+   * one which may be `void` goes before the guard.
    *
+   * @param {object} location Where the `?` is.
+   * @returns {FlanSyntaxError} The error.
+   */
+  static optNameInGuardedDecl(location) {
+    return new FlanSyntaxError(
+      'Cannot use `?` before the name in a declaration which has a guard: '
+      + 'write it before the guard, right after the `::`.',
+      location);
+  }
+
+  /**
+   * `void` written as the guard of a declaration, `:: void` or `:: ?void`,
+   * where only a guard's name is allowed.
+   *
+   * @param {boolean} marked Whether there is a `?` before the `void`.
    * @param {object} location Where `void` is.
    * @returns {FlanSyntaxError} The error.
    */
-  static voidDeclGuard(location) {
+  static voidDeclGuard(marked, location) {
     return new FlanSyntaxError(
-      'Cannot use `void` as a declaration guard.', location);
+      marked
+        ? 'Cannot use `void` after `?` in a declaration guard: write `?` '
+          + 'before the declared name, and no guard, for one which may be any '
+          + 'value or `void`.'
+        : 'Cannot use `void` as a declaration guard.',
+      location);
   }
 
   /**
@@ -1927,17 +1952,23 @@ export class FlanSyntaxError extends FlanError {
   }
 
   /**
-   * A `let` declaration with no `=` and expression, of a name not marked
-   * with `?`: only a variable which may hold `void` (`let ?<name>`) may start
-   * out without a value.
+   * A `let` declaration with no `=` and expression, and no `?`: only a
+   * variable which may hold `void` (`let ?<name>`, or with a guard,
+   * `let <name> :: ?<guard>`) may start out without a value.
    *
    * @param {string} name The name, as a program writes a reference to it.
+   * @param {?string} guardName The name of its guard, written the same way, or
+   *   `null` if it has none.
    * @param {object} location Where the name is.
    * @returns {FlanSyntaxError} The error.
    */
-  static letWithoutValue(name, location) {
+  static letWithoutValue(name, guardName, location) {
+    const optForm = (guardName === null)
+      ? `let ?${name}`
+      : `let ${name} :: ?${guardName}`;
+
     return new FlanSyntaxError(
-      `Cannot declare \`${name}\` without a value: only \`let ?${name}\` `
+      `Cannot declare \`${name}\` without a value: only \`${optForm}\` `
         + 'may omit it.',
       location);
   }
@@ -2098,8 +2129,8 @@ export class FlanSyntaxError extends FlanError {
 
   /**
    * An optional assignment (`<name> = ?<expr>`) to a variable not declared
-   * optional (`let <name>` rather than `let ?<name>`), which may not hold
-   * `void`.
+   * optional (`let <name>` rather than `let ?<name>`, or the same with a
+   * guard), which may not hold `void`.
    *
    * @param {string} name The name, as a program writes a reference to it.
    * @param {object} location Where the `?` is.

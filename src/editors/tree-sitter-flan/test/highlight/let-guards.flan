@@ -6,12 +6,14 @@ let a :: Int = 1
 //    ^ punctuation.delimiter
 //       ^ type
 
-let ?b :: myPred = void
-//     ^ punctuation.delimiter
+let b :: ?myPred = void
+//    ^ punctuation.delimiter
+//       ^ operator
 //        ^ type
 
-let ?c :: String
-//     ^ punctuation.delimiter
+let c :: ?String
+//    ^ punctuation.delimiter
+//       ^ operator
 //        ^ type
 
 unused let d :: #ident("my int") = 2

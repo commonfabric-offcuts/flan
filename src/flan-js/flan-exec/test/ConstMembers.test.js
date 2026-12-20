@@ -72,7 +72,7 @@ describe('`const` class member guards', () => {
     expect(runProgram(
       'class P {\n'
       + '  const x :: Int\n'
-      + '  const ?y :: String\n'
+      + '  const y :: ?String\n'
       + '  constructor(x, ?y) {}\n'
       + '  public pair() :: Array => [x, y ?? "none"]\n'
       + '}\n'
@@ -258,13 +258,13 @@ describe('`const` class member guards', () => {
     });
   });
 
-  test('skips checking `void` on `?` members and evaluates guard before value', () => {
+  test('skips checking `void` on optional members and evaluates guard before value', () => {
     expect(runProgram(
       'class C {\n'
-      + '  const ?a :: Int = void\n'
-      + '  const ?b :: Int\n'
-      + '  static const ?c :: Int = void\n'
-      + '  static const ?d :: Int\n'
+      + '  const a :: ?Int = void\n'
+      + '  const b :: ?Int\n'
+      + '  static const c :: ?Int = void\n'
+      + '  static const d :: ?Int\n'
       + '  static { d = ?void }\n'
       + '  constructor() { b = ?void }\n'
       + '  public flags() :: Array => [a?, b?, class.c?, class.d?]\n'
@@ -277,16 +277,16 @@ describe('`const` class member guards', () => {
     // value is `void` or throws.
     expect(runProgram(
       'const bad = 42\n'
-      + 'class C { const ?x :: bad = void; public has() :: Boolean => x? }\n'
+      + 'class C { const x :: ?bad = void; public has() :: Boolean => x? }\n'
       + '=> new C().has()'
     ).value).toBe(false);
 
-    const voidGuardSrc = 'const ?G = void\nclass C { const ?x :: G = void; public has() => x? }\n=> new C()';
+    const voidGuardSrc = 'const ?G = void\nclass C { const x :: ?G = void; public has() => x? }\n=> new C()';
     const voidGuardErr = errorOf(voidGuardSrc);
 
     expect(voidGuardErr.message).toMatch(/produces `void`/);
     expect(voidGuardErr.span).toEqual({
-      path: 'p', start: voidGuardSrc.indexOf(':: G') + 3, length: 1
+      path: 'p', start: voidGuardSrc.indexOf(':: ?G') + 4, length: 1
     });
 
     const missingBeforeThrow = errorOf(
@@ -396,7 +396,7 @@ describe('`const` class member guards', () => {
     // fail when `void` skips the check on a `?` static member.
     expect(runProgram(
       'const bad = 42\n'
-      + 'class C { static const ?x :: bad; static { x = ?void }; static public has() :: Boolean => x? }\n'
+      + 'class C { static const x :: ?bad; static { x = ?void }; static public has() :: Boolean => x? }\n'
       + '=> C.has()'
     ).value).toBe(false);
   });
@@ -570,9 +570,7 @@ describe('`const` class member guards', () => {
   test('rejects `:: void`, reserved words, and line breaks', () => {
     for (const src of [
       'class C { const x :: void = 1 }\n=> C',
-      'class C { const ?x :: void = void }\n=> C',
-      'class C { static const x :: void = 1 }\n=> C',
-      'class C { static const ?x :: void }\n=> C'
+      'class C { static const x :: void = 1 }\n=> C'
     ]) {
       expect(() => FlanParser.parseProgram(src, 'p')).toThrow(FlanSyntaxError);
       expect(() => FlanParser.parseProgram(src, 'p'))

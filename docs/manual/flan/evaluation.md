@@ -131,18 +131,17 @@ give produces
   Choosing to accept a possible `void` where a value is otherwise required is
   an explicit act, made where it is produced: a `?` before what may be `void`
   marks each place that takes one,
-  an [optional argument](./functions.md#functions) declared by a function
-  (`fn (?x)`, `fn (k: ?x)`) or [passed in a call](./expressions.md#expressions)
-  (`f(?x)`, `f(k: ?x)`), an
-  [optional declaration](./declarations.md#const-declarations)
-  (`const ?x = ...`, `let ?x = ...`, and `let ?x` alone), an [optional
+  an [optional argument](./functions.md#functions) declared by a function (`fn
+  (?x)`, `fn (k: ?x)`, `fn (x :: ?Int)`) or [passed in a
+  call](./expressions.md#expressions) (`f(?x)`, `f(k: ?x)`), an [optional
+  declaration](./declarations.md#const-declarations) (`const ?x = ...`, `let ?x
+  = ...`, `const x :: ?Int = ...`, and `let ?x` alone), an [optional
   assignment](./declarations.md#let-declarations-and-assignments) (`x = ?y`), an
   [optional element, entry, or indexed value](./expressions.md#expressions)
-  (`[?x]`, `{ k: ?x }`, `[(i): ?x]`), a marked result (a block's or a
-  program's `=> ?x`, a function's `=> ?x`), and a marked escape (`return ?x`,
-  `break ?x`, `break k ?x`); and `??` and the `?` operator take one by what
-  they are. A statement whose value is not used takes one as it is, and has
-  no mark.
+  (`[?x]`, `{ k: ?x }`, `[(i): ?x]`), a marked result (a block's or a program's
+  `=> ?x`, a function's `=> ?x`), and a marked escape (`return ?x`, `break ?x`,
+  `break k ?x`); and `??` and the `?` operator take one by what they are. A
+  statement whose value is not used takes one as it is, and has no mark.
 
 **Positions which accept `void`.** Where an expression stands decides, by
 the syntax alone, whether a `void` it produces is accepted there or is an

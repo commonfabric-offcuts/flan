@@ -7,7 +7,7 @@ fn pickGuard() {
 }
 class Base {
   static const G = pickGuard()
-  static let ?last :: G
+  static let last :: ?G
   let x :: Int = 1
 
   static public setLast(v) :: void { last = v }

@@ -3,8 +3,8 @@ Flan AST types: `TryAst`
 
 ```ts
 type TryAst = #core.flan.ast.Try@1 {
-  body :: ExpressionAst, catchArg? :: ArgAst, handler? :: ExpressionAst,
-  finally? :: ExpressionAst
+  body :: ExpressionAst, catchArg :: ?ArgAst, handler :: ?ExpressionAst,
+  finally :: ?ExpressionAst
 }
 ```
 

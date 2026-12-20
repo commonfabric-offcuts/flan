@@ -159,18 +159,21 @@ of its own.
 * Types are written as follows (a trial), with each class capitalized as it
   is named, `Any` for any value, and <code>[...<i>Type</i>]</code> for an
   array of <i>Type</i>s:
-  * Wherever a name or key is given a type, it is written `name :: Type`,
-    with `?` after the name for one which may be absent: `index :: Int`,
-    `why? :: String`. That covers function arguments, and the fields of a
-    record's, a pickle's, or an AST node's shape, written as a literal of the
-    value with each field given its type: `{ name :: Symbol, version ::
-    String }`, `#core.flan.ast.If@1 { test :: ExpressionAst, then ::
-    ExpressionAst, else? :: ExpressionAst }`. `::` reads as "such that", and
-    is distinct from the `:` of TypeScript and of Flan's own records and
-    keyword arguments. On function arguments and `const`/`let` declarations,
-    `::` with a single guard name is Flan syntax, and on function results, `::`
-    with a single guard name, which may have a `?` before it, or `:: void` is
-    Flan syntax (see [argument
+  * Wherever a name or key is given a type, it is written `name :: Type`, or
+    `name :: ?Type` for one which may be absent: `index :: Int`, `why ::
+    ?String`. The `?` applies to the whole of the type after it, as it does to a
+    [guard](../manual/flan/guards.md#guards-which-allow-void) in Flan: `width ::
+    ?Int | @none` is an `Int`, `@none`, or absent. One which may be absent and
+    is given no type is written `name?`, as in `{ span, name? }`. That covers
+    function arguments, and the fields of a record's, a pickle's, or an AST
+    node's shape, written as a literal of the value with each field given its
+    type: `{ name :: Symbol, version :: String }`, `#core.flan.ast.If@1 { test
+    :: ExpressionAst, then :: ExpressionAst, else :: ?ExpressionAst }`. `::`
+    reads as "such that", and is distinct from the `:` of TypeScript and of
+    Flan's own records and keyword arguments. On function arguments and
+    `const`/`let` declarations, `::` with a single guard name, which may have a
+    `?` before it, is Flan syntax, and on function results, the same or `::
+    void` is (see [argument
     guards](../manual/flan/functions.md#argument-guards),
     [guards](../manual/flan/guards.md), and [result
     guards](../manual/flan/functions.md#result-guards)); compound forms and
@@ -181,25 +184,23 @@ of its own.
   * A method's or function's result is written after its arguments, `) ::
     Type`, and a rest argument as an array: `.append(...items :: [...Any])
     :: Array`. A getter is `.length :: Int`. A keyword argument is written
-    in Flan's own form, `from: ?from :: Int`. An operator or a bracket form
+    in Flan's own form, `from: from :: ?Int`. An operator or a bracket form
     is headed by the method it calls, `."op +"(other :: Int) :: Int`,
     `."op []"(index :: Int) :: Any`, with the form itself in the prose.
   * A literal value as a type means exactly that value, as in TypeScript:
-    `opt? :: true`, `@light | @dark`.
-  * `x | y` is a union, either type, as in TypeScript: `width? :: Int |
-    @none`. A result which may be `void` is written with a `?` right after its
-    `::`, as in `.locate(item :: Any, from: ?from :: Int) :: ?Int`. The `?`
-    applies to the whole of the type after it, so `:: ?Int | @none` is an `Int`,
-    `@none`, or `void`. A result which is always `void`, that of a method called
-    for its effect, is written `:: void`: `.forEach(function :: Callable) ::
-    void`. Every signature states its result. Parentheses group a union within
-    an array: `[...(Symbol | String)]`.
+    `opt :: ?true`, `@light | @dark`.
+  * `x | y` is a union, either type, as in TypeScript: `width :: ?Int | @none`.
+    A result which may be `void` is written with a `?` likewise, as in
+    `.locate(item :: Any, from: from :: ?Int) :: ?Int`. A result which is always
+    `void`, that of a method called for its effect, is written `:: void`:
+    `.forEach(function :: Callable) :: void`. Every signature states its result.
+    Parentheses group a union within an array: `[...(Symbol | String)]`.
   * A type may be given a name, capitalized as a class is, by a declaration
     `type Name = Type`, as in TypeScript, in a fenced block (tagged `ts`) on
-    the page which defines what it names: `type Span = { path? :: String,
-    start? :: Int, length? :: Int }`. The name then stands for the type
-    wherever a type is written, and in prose about the type: `span? ::
-    Span`. A name is worth declaring where it makes a recurring type, or a
+    the page which defines what it names: `type Span = { path :: ?String,
+    start :: ?Int, length :: ?Int }`. The name then stands for the type
+    wherever a type is written, and in prose about the type: `span ::
+    ?Span`. A name is worth declaring where it makes a recurring type, or a
     long union, legible: `type Ordering = @"<" | @"==" | @">"`. A `type`
     declaration is documentation's notation, not Flan syntax.
   * `Callable` is a type named by a description rather than a declaration:
