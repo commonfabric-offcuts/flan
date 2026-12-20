@@ -114,7 +114,10 @@ evaluated; 2 for a usage error.`;
    * Translates the arguments after the expression into the values of
    * `args` (granted), per `--arg-format`: each is one string as given, or is
    * parsed as exactly one value of the format. One that does not parse is a
-   * usage error, naming the argument by its position.
+   * usage error, naming the argument by its position, and so is one which the
+   * engine fails in parsing, as by running out of stack. That is reported as
+   * the problem `EngineFailure`, as a vat reports such a failure of its
+   * program; these are parsed by the host, in no vat.
    *
    * @param {Options} options The options.
    * @param {object} io The I/O environment, for reporting a usage error.
@@ -130,15 +133,20 @@ evaluated; 2 for a usage error.`;
     const dataFormat = ReadFormat.dataFormatFor(format);
 
     return options.args.map((arg, i) => {
+      const name = `argument #${i + 1}`;
+
       try {
-        return dataFormat.parseWhole(arg, `argument #${i + 1}`);
+        return dataFormat.parseWhole(arg, name);
       } catch (e) {
         if (e instanceof FlanSyntaxError) {
           return CommandLine.TOOL.locatedError(io, e.message);
         } else if (e instanceof FlanError) {
           return CommandLine.TOOL.usageError(io, e.message);
         }
-        throw e;
+
+        const { message } = FlanRuntimeError.engineFailure(e);
+
+        return CommandLine.TOOL.locatedError(io, `${name}: ${message}`);
       }
     });
   }

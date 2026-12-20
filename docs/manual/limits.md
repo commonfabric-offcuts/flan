@@ -262,14 +262,13 @@ reaches about twice over or more; and recursion to 256 calls deep (see
   are recursive, so the depth they handle is bounded by the engine's call stack
   (for calls of Flan functions, see [recursion depth](#recursion-depth));
   so is a writer called with less of the stack free than it needs. Past the
-  bound, the run ends with an error: in parsing the program, in evaluating it,
-  or in writing its value (a result of `fvi`, or what `flan --eval` prints) or
-  its AST (`flan --debug-ast`), the problem
-  [`EngineFailure`](./flan/errors.md#enginefailure); and elsewhere, as in
-  parsing an argument of `fvi` with `--arg-format=flan-code`, an
-  implementation-specific error. With
-  `--incremental-writes=on`, a value whose writing ends that way has had its
-  text before that point written, and a newline after it.
+  bound, the run ends with an error, the problem
+  [`EngineFailure`](./flan/errors.md#enginefailure): in parsing the program, or
+  an argument or input of `fvi` which is Flan (`flan-code`); in evaluating the
+  program; or in writing its value (a result of `fvi`, or what `flan --eval`
+  prints) or its AST (`flan --debug-ast`). With `--incremental-writes=on`, a
+  value whose writing ends that way has had its text before that point written,
+  and a newline after it.
 
 | Nesting | Deepest that works |
 |---------|--------------------|
