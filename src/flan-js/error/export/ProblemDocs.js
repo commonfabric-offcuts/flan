@@ -1009,8 +1009,9 @@ export class ProblemDocs {
 
       ['StreamClosed', {
         doc:
-          'A read of an input stream, or a print or write to an output '
-          + 'stream, which is '
+          'A read of an input stream, a rewind of one to a '
+          + '[`StreamMark`](../../reference/core/base/StreamMark.md#rewind), or '
+          + 'a print or write to an output stream, where the stream is '
           + '[closed](../../reference/core/base/OutputStream.md#close): by the '
           + 'program, or by the evaluating context, as a tool closes stdin '
           + 'once it has read it itself (see [input '
