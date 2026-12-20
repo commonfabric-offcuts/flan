@@ -22,15 +22,17 @@ specifies it.
 
 A program gets one from its
 [grant](../../../manual/runtime/imports.md#the-grant), as `stdin`, where the
-evaluating context has it, or by opening a file with a [file
-system](../../../manual/runtime/file-system.md).
+evaluating context has it, or by opening a file with a
+[`FileSystem`](./FileSystem.md).
 
 * Each read starts where the one before it stopped, whichever method made it.
 * A read waits until its bytes are there or the input has ended. At the end of
   the input, a read produces `void`, but for `.readAll()`, whose result is
   empty.
-* A read of a closed stream is an error, and not the end of the input. The
-  evaluating context may close a stream, as well as the program.
+* A read of a closed stream is the error
+  [`StreamClosed`](../../../manual/flan/errors.md#streamclosed), located at the
+  call, and not the end of the input. The evaluating context may close a stream,
+  as well as the program.
 
 The stream knows no format. A program reads values from it with a [data
 format](../../../manual/runtime/data-formats.md). One which is to read in one
@@ -40,8 +42,7 @@ format and then go back wraps the stream in a
 ## Summary
 
 * [`.close()`](#close): Closes the stream, so that a read of it is an error from
-  then on, [`StreamClosed`](../../../manual/flan/errors.md#streamclosed),
-  located at the call.
+  then on.
 * [`.isTerminal`](#isterminal): Whether the stream's bytes come from a terminal,
   as the evaluating context says.
 * [`.readAll()`](#readall): Reads the rest of the input.
@@ -70,12 +71,11 @@ y`](./Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
 .close() :: void
 ```
 
-Closes the stream, so that a read of it is an error from then on,
-[`StreamClosed`](../../../manual/flan/errors.md#streamclosed), located at the
-call. What was read from the input but not yet given to the program is lost.
-Closing a closed stream does nothing. Any input stream may be closed, `stdin`
-included. The evaluating context closes any which a file system opened and which
-is still open when the program ends.
+Closes the stream, so that a read of it is an error from then on. What was read
+from the input but not yet given to the program is lost. Closing a closed stream
+does nothing. Any input stream may be closed, `stdin` included. The evaluating
+context closes any which a file system opened and which is still open when the
+program ends.
 
 **Example:**
 
@@ -163,7 +163,8 @@ or `void` if the input has already ended.
 **Example:**
 
 ```console
-$ printf 'abc' | flan --eval '[stdin.readBytes(2), stdin.readBytes(2), stdin.readBytes(2) ?? @end]'
+$ printf 'abc' | flan --eval '
+[stdin.readBytes(2), stdin.readBytes(2), stdin.readBytes(2) ?? @end]'
 [
   #0x[6162],
   #0x[63],

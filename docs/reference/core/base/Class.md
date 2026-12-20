@@ -35,8 +35,8 @@ A class is equal only to itself.
 
 ## Summary
 
-* [`x as C`](#coercion-operator-x-as-c): Converts a value to the class, if the
-  class has a conversion from it.
+* [`x as C`](#class-side-coercion-operator-x-as-c): Converts a value to the
+  class, if the class has a conversion from it.
 * [`new C(x)`](#construction-operator-new-cx): Makes an instance of the class.
 * [`x instanceof C`](#instance-test-operator-x-instanceof-c): Tells whether a
   value is an instance of the class: whether the value's own class is this one,
@@ -62,7 +62,7 @@ y`](./Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
 
 ## Operators
 
-### Coercion operator `x as C`
+### Class-side coercion operator `x as C`
 
 ```
 ."op as from"(value)
@@ -107,8 +107,9 @@ $ flan
 
 Makes an instance of the class. The
 [`new`](../../../manual/flan/expressions.md#construction-new) form calls this.
-The classes which can make one are `Error`, `RewindableInputStream`, and any
-which a program defines. For any other, this is the error
+The classes which can make one are [`Error`](./Error.md),
+[`RewindableInputStream`](./RewindableInputStream.md), and any which a program
+defines. For any other, this is the error
 [`NotConstructable`](../../../manual/flan/errors.md#notconstructable). The
 manual's section on
 [construction](../../../manual/runtime/class.md#construction) has the details.
@@ -129,7 +130,7 @@ $ flan
 > Error."op new"(#my.Problem@1(5)).problem
 #my.Problem@1(5)
 > new Int(5)
-...: Cannot make an instance of class `Int` with `new`.
+entry3:1:1-10: Cannot make an instance of class `Int` with `new`.
 ```
 
 ### Instance-test operator `x instanceof C`
@@ -211,7 +212,7 @@ item. If it does not, this is the error
 $ flan
 > Int.assertAccepts(1)
 > Int.assertAccepts("a")
-...: The value must be accepted by `Int`; got a value of class `String`.
+entry2:1:1-22: The value must be accepted by `Int`; got a value of class `String`.
 ```
 
 ### `.name`

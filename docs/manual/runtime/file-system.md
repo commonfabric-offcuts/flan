@@ -18,8 +18,8 @@ The file system is an [object](./object.md) of the [class](./class.md)
 
 ## Methods
 
-Besides [an object's](./object.md#methods), the file system has two methods,
-`.openRead()` and `.openWrite()`, which the class's [reference
+Besides [an object's](../../reference/core/base/Object.md), the file system has
+two methods, `.openRead()` and `.openWrite()`, which the class's [reference
 page](../../reference/core/base/FileSystem.md) specifies. `.openRead()` gives an
 [input stream](./streams.md#input-streams), and `.openWrite()` an [output
 stream](./streams.md).

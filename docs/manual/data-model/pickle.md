@@ -211,9 +211,9 @@ tag         ::= (component ".")+ component ("@" version)?
   positions of its own, each holding an expression: `#Tag@1 [it]`,
   `#Tag@1 { size: it.length }`.
 * A pickle with an expression in it (in its tag or its payload) is a call
-  of the [intrinsics object](../runtime/intrinsics.md)'s
-  [method `pickle`](#the-method-pickle) with its tag and its
-  payload: `#Tag@1(it.length)` means
+  of the [intrinsics object](../runtime/intrinsics.md)'s method
+  [`.pickle()`](../../reference/core/base/Intrinsics.md#pickle) with its tag and
+  its payload: `#Tag@1(it.length)` means
   `intrinsics.pickle(@Tag@1, it.length)`, and `#(t) [1, it]` means
   `intrinsics.pickle(t, [1, it])`, but with the intrinsics object
   itself, whatever a program binds the name `intrinsics` to. So its tag is
@@ -222,24 +222,6 @@ tag         ::= (component ".")+ component ("@" version)?
 * A getter call or a bracket form written after a pickle applies to the
   pickle, whichever form its payload takes: `#Bag@1 [1, 2].payload[0]` is `1`, and
   `#Bag@1 [1, 2][0]` is an error, since a pickle has no bracket form.
-
-### The method `pickle`
-
-`pickle` is a method of the
-[intrinsics object](../runtime/intrinsics.md), of two arguments, a tag and a
-payload, which makes the pickle with that tag and that payload. The tag must be a [`symbol`](symbol.md), any symbol, whose
-string is the pickle's tag; the payload may be any value. A tag of another
-class is the runtime error
-`` Pickle tag must be a `Symbol`; got a value of class `<class>`. ``
-
-```console
-$ flan
-> intrinsics.pickle(@Tag@1, [1, 2])
-#Tag@1 [
-  1,
-  2
-]
-```
 
 Examples, which only a program can write:
 

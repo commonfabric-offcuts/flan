@@ -31,15 +31,17 @@ The methods the forms call are the AST's **intrinsics**:
   method.
 * `get Array`, `get Record`: the classes `Array` and `Record`, for the
   spreads' conversions (see [Arrays](./from-text.md#arrays) and [Records](./from-text.md#records)).
-* `pickle`: the
-  [method `pickle`](../../data-model/pickle.md#the-method-pickle).
-* `message`: the
-  [method `message`](../../data-model/message.md#the-method-message).
-* `interpolate`: the method `interpolate` of the
-  [intrinsics object](../../runtime/intrinsics.md), which renders a
-  [template](../templates.md#templates).
-* `array`, `emptyArray`, `record`: the methods `array`, `emptyArray`, and
-  `record` of the [intrinsics object](../../runtime/intrinsics.md).
+* `pickle`: the method
+  [`.pickle()`](../../../reference/core/base/Intrinsics.md#pickle).
+* `message`: the method
+  [`.message()`](../../../reference/core/base/Intrinsics.md#message).
+* `interpolate`: the method
+  [`.interpolate()`](../../../reference/core/base/Intrinsics.md#interpolate),
+  which renders a [template](../templates.md#templates).
+* `array`, `emptyArray`, `record`: the methods
+  [`.array()`](../../../reference/core/base/Intrinsics.md#array-1),
+  [`.emptyArray()`](../../../reference/core/base/Intrinsics.md#emptyarray), and
+  [`.record()`](../../../reference/core/base/Intrinsics.md#record-1).
 
 An array literal also calls arrays' own methods `append`, `concat`, `with`,
 and `without`, and

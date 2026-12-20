@@ -8,7 +8,7 @@ the arguments to call it with, as data. The manual's page on the type
 
 A program writes one as `#.round(2, mode: @half)`, or makes one of its parts
 with
-[`intrinsics.message()`](../../../../../docs/manual/data-model/message.md#the-method-message).
+[`intrinsics.message()`](./Intrinsics.flan#message).
 To make the call, it [applies the
 message](../../../../../docs/manual/data-model/message.md#applying-a-message) to
 a target, as `target(*message)`.

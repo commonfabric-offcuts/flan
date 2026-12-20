@@ -7,7 +7,7 @@ and possibly a name. The manual's page on
 [`iota`](../../../../../docs/manual/runtime/iota.md) specifies it.
 
 A program makes one with
-[`intrinsics.iota()`](../../../../../docs/manual/runtime/iota.md#making-one),
+[`intrinsics.iota()`](./Intrinsics.flan#iota),
 where it needs something which is equal to itself and to nothing else. Every
 object has one too, its `.iota`. An `iota` is not an object, and has no `.iota`.
 

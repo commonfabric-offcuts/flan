@@ -149,9 +149,9 @@ false
 
 Every value has [`.class`](../../reference/core/base/Any.md#class), which gives
 the value's class. A class itself has [an object's
-methods](./object.md#methods), those of the class `Class`, which its [reference
-page](../../reference/core/base/Class.md) specifies, and any which are its
-[metaclass](#metaclasses)'s own.
+methods](../../reference/core/base/Object.md), those of the class `Class`, which
+its [reference page](../../reference/core/base/Class.md) specifies, and any
+which are its [metaclass](#metaclasses)'s own.
 
 [`.accepts()`](../../reference/core/base/Class.md#accepts) and
 [`.assertAccepts()`](../../reference/core/base/Class.md#assertaccepts) are the

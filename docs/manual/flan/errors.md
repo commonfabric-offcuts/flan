@@ -1985,7 +1985,7 @@ expected :: [...Symbol], className :: Symbol }`.
 
 A part of a construct whose result is of a class it does not take. A call whose
 message is made as it runs, and the [method
-`message`](../data-model/message.md#the-method-message), report positional
+`message`](../../reference/core/base/Intrinsics.md#message), report positional
 arguments which are not an `array` as `Arguments`, and keyword arguments which
 are not a `record` as `Keyword arguments`, at that expression (or the call); and
 an application of a message reports a message which is not a `message` as
@@ -2003,14 +2003,15 @@ literal's computed keys and hole counts are arguments of the methods the literal
 desugars to, whose own messages report them: `{ (1): 1 }` reports `` Argument 1
 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`. ``,
 at the argument.) The [method
-`pickle`](../data-model/pickle.md#the-method-pickle) reports a tag which is not
-a `symbol` the same way, as `Pickle tag`, at the call: `#(1)(2)` reports ``
+`pickle`](../../reference/core/base/Intrinsics.md#pickle) reports a tag which is
+not a `symbol` the same way, as `Pickle tag`, at the call: `#(1)(2)` reports ``
 Pickle tag must be a `Symbol`; got a value of class `Int`. `` So does the
-[method `message`](../data-model/message.md#the-method-message) a name which is
-not a `symbol`, as `Message name`: `#.(1)()` reports `` Message name must be a
-`Symbol`; got a value of class `Int`. `` An [`if`](./blocks.md#if)'s test which
-produces a value other than a `boolean` reports `If test`, at the test: `if (1)
-{ => 2 }` reports `` If test must be a `Boolean`; got a value of class `Int`. ``
+[method `message`](../../reference/core/base/Intrinsics.md#message) a name which
+is not a `symbol`, as `Message name`: `#.(1)()` reports `` Message name must be
+a `Symbol`; got a value of class `Int`. `` An [`if`](./blocks.md#if)'s test
+which produces a value other than a `boolean` reports `If test`, at the test:
+`if (1) { => 2 }` reports `` If test must be a `Boolean`; got a value of class
+`Int`. ``
 
 #### PrintFormatUnknown
 
@@ -2102,7 +2103,9 @@ Problem: `core.problem.StreamClosed@1 { objectName :: ?Symbol, kind :: Symbol
 * ``Cannot write to `<objectName>`: it is closed.``
 * `Cannot read from an input stream: it is closed.`
 
-A read of an input stream, or a print or write to an output stream, which is
+A read of an input stream, a rewind of one to a
+[`StreamMark`](../../reference/core/base/StreamMark.md#rewind), or a print or
+write to an output stream, where the stream is
 [closed](../../reference/core/base/OutputStream.md#close): by the program, or by
 the evaluating context, as a tool closes stdin once it has read it itself (see
 [input streams](../runtime/streams.md#input-streams)). Located at the method

@@ -7,14 +7,14 @@ syntax of every literal value, as the [FVAL1](../formats/fval1/README.md)
 chapter specifies them. The additions:
 
 * **Method calls.** A value may be followed by a method call
-  (`.name(arguments)`), or by one of the forms that stand for one, a
-  getter call (`.name`), a bracket form (`[key]`), or a call (`(arguments)`),
-  each of which picks out something about the value before it, and may
-  itself be followed by another: `[1, 2, 3].length`, `it[@x][2]`. A
-  method call's or a call's arguments and a bracket form's key are
-  expressions: `it[@items][it[@n]]`. FVAL1 has none of these; the
-  methods are Flan's, and each type's page has the ones of its class, or a link
-  to them.
+  (`.name(arguments)`), or by one of the forms that stand for one, a getter call
+  (`.name`), a bracket form (`[key]`), or a call (`(arguments)`), each of which
+  picks out something about the value before it, and may itself be followed by
+  another: `[1, 2, 3].length`, `it[@x][2]`. A method call's or a call's
+  arguments and a bracket form's key are expressions: `it[@items][it[@n]]`.
+  FVAL1 has none of these; the methods are Flan's, and the
+  [reference](../../reference/core/base.md) specifies those of each type's
+  class.
 * **Variables.** An identifier where a value could begin, other than one of
   the [reserved words](./grammar.md#reserved-words) (the value syntax's and
   Flan's own), is a variable: a reference to a binding, such as `it` or

@@ -20,7 +20,7 @@ literal may have.
 
 A program writes one as `#Donut@2 { filled: false }`, or `#Count@1(5)` for a
 payload which is not an array or a record, or makes one of a computed tag with
-[`intrinsics.pickle()`](../../../manual/data-model/pickle.md#the-method-pickle).
+[`intrinsics.pickle()`](./Intrinsics.md#pickle).
 
 Whatever its tag, a pickle is of this class, and has just its methods: the tag
 means only what a program takes it to mean. Two pickles are equal when their

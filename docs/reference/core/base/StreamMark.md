@@ -107,7 +107,7 @@ Takes the stream back to where the mark was placed, with its `.location`. The
 mark stays live, so that one mark can try several formats in turn. Any other
 mark which is further on ends, but not one at the same place.
 
-On a mark which is not live, it is the error
+On a mark which is not live, this is the error
 [`MarkReleased`](../../../manual/flan/errors.md#markreleased), or, if the stream
 is closed, [`StreamClosed`](../../../manual/flan/errors.md#streamclosed).
 

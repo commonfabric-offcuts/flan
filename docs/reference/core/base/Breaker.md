@@ -21,9 +21,9 @@ What ends the evaluation of a block early. The manual's page on
 Each evaluation of a
 [`block`](../../../manual/flan/blocks.md#named-blocks-and-break) makes a new
 one, which `breaker name` gives as a value inside the block named `name`.
-`break name` is a call of its one method. The blocks which a `while`, and a
-function which uses `return`, are made of have breakers too, which `break`,
-`continue`, and `return` call.
+`break name` is a call of its one method. A `while` is made of such blocks too,
+and so is a function which uses `return`, and it is their breakers which a plain
+`break`, a `continue`, and a `return` call.
 
 A breaker may be passed along, stored, and returned like any value, but it can
 break only until its block has produced a result. After that, it is finished.

@@ -47,16 +47,10 @@ export class ReferenceNamespace {
   #skeleton;
 
   /**
-   * @type {ReadonlyArray<ReferenceClass>} The built-in classes which have a
-   * skeleton, each in a file of its own.
+   * @type {ReadonlyArray<ReferenceClass>} The built-in classes, each of which
+   * has a skeleton in a file of its own.
    */
   #classes;
-
-  /**
-   * @type {ReadonlyArray<string>} The names of the built-in classes which have
-   * none, sorted.
-   */
-  #undeclaredClassNames;
 
   /**
    * Constructs an instance.
@@ -64,13 +58,12 @@ export class ReferenceNamespace {
    * @param {{ scheme: string, name: string, sourcePath: string, doc: string,
    *   exports: Array<ReferenceConst|ReferenceFunction>,
    *   isSkeleton: boolean, skeleton?: ?ReferenceNamespace,
-   *   classes?: ReadonlyArray<ReferenceClass>,
-   *   undeclaredClassNames?: ReadonlyArray<string> }} fields What it is made
-   *   of (see the fields); the classes are a skeleton's, and none by default.
+   *   classes?: ReadonlyArray<ReferenceClass> }} fields What it is made of
+   *   (see the fields); the classes are a skeleton's, and none by default.
    */
   constructor({
     scheme, name, sourcePath, doc, exports, isSkeleton, skeleton = null,
-    classes = [], undeclaredClassNames = []
+    classes = []
   }) {
     this.#scheme     = scheme;
     this.#name       = name;
@@ -80,16 +73,12 @@ export class ReferenceNamespace {
     this.#isSkeleton = isSkeleton;
     this.#skeleton   = skeleton;
     this.#classes    = Object.freeze([...classes]);
-
-    this.#undeclaredClassNames =
-      Object.freeze([...undeclaredClassNames].sort());
-
     Object.freeze(this);
   }
 
   /**
-   * @returns {ReadonlyArray<ReferenceClass>} The built-in classes of the source
-   * which have a skeleton.
+   * @returns {ReadonlyArray<ReferenceClass>} The built-in classes of the
+   * source.
    */
   get classes() {
     return this.#skeleton?.classes ?? this.#classes;
@@ -148,14 +137,6 @@ export class ReferenceNamespace {
   /** @returns {string} The path of the module's file. */
   get sourcePath() {
     return this.#sourcePath;
-  }
-
-  /**
-   * @returns {ReadonlyArray<string>} The names of the built-in classes of the
-   * source which have no skeleton, sorted.
-   */
-  get undeclaredClassNames() {
-    return this.#skeleton?.undeclaredClassNames ?? this.#undeclaredClassNames;
   }
 
   static {

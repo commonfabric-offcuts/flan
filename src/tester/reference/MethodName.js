@@ -25,10 +25,13 @@ export class MethodName {
    *   arguments it has, required and optional, which tell the prefix use of
    *   `+` and `-` from the binary one; or `null` (the default) if that is not
    *   known, for both.
+   * @param {?string} [argName] The name of its first argument, whose first
+   *   letter is what the use of the index operator has in its brackets: `x[k]`
+   *   for `key`; or `null` (the default) if that is not known, for `x[i]`.
    */
-  constructor(name, args = null) {
+  constructor(name, args = null, argName = null) {
     this.#name     = name;
-    this.#operator = MethodName.#operatorOf(name, args);
+    this.#operator = MethodName.#operatorOf(name, args, argName);
     Object.freeze(this);
   }
 
@@ -103,7 +106,8 @@ export class MethodName {
 
   /**
    * @type {ReadonlyMap<string, string>} The names in words of the operators,
-   * and of the forms which are written like none.
+   * and of the forms which are written like none. An anchor has no punctuation,
+   * so it is the words which make that of each entry on a page its own.
    */
   static #WORDS = new Map([
     ['[]',              'Index'],
@@ -112,7 +116,7 @@ export class MethodName {
     ['()',              'Call'],
     ['new',             'Construction'],
     ['as',              'Coercion'],
-    ['as from',         'Coercion'],
+    ['as from',         'Class-side coercion'],
     ['instanceof',      'Instance-test'],
     ['instanceof from', 'Instance-test'],
     ['+',               'Plus'],
@@ -129,19 +133,19 @@ export class MethodName {
     ['~',               'Bitwise not'],
     ['!',               'Logical not'],
     [':==:',            'Data-model equality'],
-    [':!=:',            'Data-model equality'],
+    [':!=:',            'Data-model inequality'],
     [':<=>:',           'Trinary compare'],
-    [':<:',             'Trinary compare'],
-    [':<=:',            'Trinary compare'],
-    [':>:',             'Trinary compare'],
-    [':>=:',            'Trinary compare'],
+    [':<:',             'Data-model less-than'],
+    [':<=:',            'Data-model less-or-equal'],
+    [':>:',             'Data-model greater-than'],
+    [':>=:',            'Data-model greater-or-equal'],
     ['==',              'Intra-type equality'],
-    ['!=',              'Intra-type equality'],
+    ['!=',              'Intra-type inequality'],
     ['<=>',             'Quaternary compare'],
-    ['<',               'Quaternary compare'],
-    ['<=',              'Quaternary compare'],
-    ['>',               'Quaternary compare'],
-    ['>=',              'Quaternary compare']
+    ['<',               'Intra-type less-than'],
+    ['<=',              'Intra-type less-or-equal'],
+    ['>',               'Intra-type greater-than'],
+    ['>=',              'Intra-type greater-or-equal']
   ]);
 
   /**
@@ -171,10 +175,11 @@ export class MethodName {
    * @param {string} name The name.
    * @param {?{ arity: number, optCount: number }} args How many arguments it
    *   has, or `null`.
+   * @param {?string} argName The name of its first argument, or `null`.
    * @returns {?{ words: string, uses: ReadonlyArray<string>,
    *   isMore: boolean }} What the field says.
    */
-  static #operatorOf(name, args) {
+  static #operatorOf(name, args, argName) {
     const [, kind, operator] = /^(op|infix) (.*)$/.exec(name) ?? [];
     const words              = MethodName.#WORDS.get(operator);
 
@@ -185,6 +190,8 @@ export class MethodName {
       const use = `x ${operator} ${/^[a-z]/.test(operator) ? 'C' : 'y'}`;
 
       return { words, uses: [use], isMore: false };
+    } else if ((operator === '[]') && (argName !== null)) {
+      return { words, uses: [`x[${argName[0]}]`], isMore: false };
     }
 
     const uses = MethodName.#USES.get(operator);

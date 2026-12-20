@@ -113,14 +113,13 @@ does, and so a module whose source has built-in members but no skeleton.
 
 ### Skeletons of classes
 
-A built-in class has a file of its own,
+Each built-in class has a file of its own,
 <code>src/flan-system/skeletons/core/<i>name</i>/<i>ClassName</i>.flan</code>,
 and a page of its own. The source's own skeleton, beside the directory, has the
-doc of the source. A class with no file is not an error: the pages name it, with
-a link to the manual. The skeleton is where its methods are specified, and the
-documentation guidelines state [what goes
-there](../documentation-guidelines.md#what-goes-where), and what goes into the
-manual.
+doc of the source. The generator reports a class with no file. The skeleton is
+where its methods are specified, and the documentation guidelines state [what
+goes there](../documentation-guidelines.md#what-goes-where), and what goes into
+the manual.
 
 * It exports the one class, as a program declares one: `export final class
   String extends Value { ... }`. It has an `extends`, always written, but for

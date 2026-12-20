@@ -40,7 +40,7 @@ true
 false
 ```
 
-It has no methods of its own.
+The class defines no methods of its own.
 
 ## Summary
 

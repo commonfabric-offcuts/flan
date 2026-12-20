@@ -588,9 +588,8 @@ already, `it` included, for the statements after it.) Passing no expression argu
 passing `it`, which is why the examples above simply echo their input back in
 canonical form. Flan itself (variables, literals, getter calls, method calls,
 bracket forms, and calls, and what each yields) is specified in the
-[Flan](../flan/README.md) page, and each type's page in the
-[data model](../data-model/README.md) chapter lists the methods of that
-type's class.
+[Flan](../flan/README.md) page, and the methods of each type's class in the
+[reference](../../reference/core/base.md).
 
 For each value read, every expression of the list is evaluated in order and
 each result is written, so the output is grouped by value. That holds for an

@@ -42,7 +42,7 @@ properties are the first ones of another is before it.
 
 * [`x as C`](#coercion-operator-x-as-c): Converts the record to an array of its
   properties.
-* [`x[i]`](#index-operator-xi): Gets the value of the property with a key.
+* [`x[k]`](#index-operator-xk): Gets the value of the property with a key.
 * [`.filter(function)`](#filter): Makes a record of just the properties for
   which a function gives `true`.
 * [`.forEach(function)`](#foreach): Calls a function once for each property, in
@@ -106,7 +106,7 @@ $ flan
 ]
 ```
 
-### Index operator `x[i]`
+### Index operator `x[k]`
 
 ```
 ."op []"(key :: Symbol | String) :: ?Any

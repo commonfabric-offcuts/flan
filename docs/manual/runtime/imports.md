@@ -229,22 +229,21 @@ entry1:1:1-33: Cannot import from `sys:options`: no such source.
 
 ## The grant
 
-What a vat is granted is no import source: there is no `cap:`, and no
-import reaches a capability. A program gets its vat's grant only as it is
-handed it, as its [vat's](./vats.md#initialization-and-the-face) `init`
-hands it over: a program which declares `main` gets it as `main`'s
-argument, and any other program through the names it uses **free**, each
-bound to the grant's member of that name. In a vat which a context such as
-`fvi` or `flan` makes, the grant holds the vat's [built-in
-objects](./README.md#the-global-environment), of those the vat has: `stdin`,
-`stdout`, `stderr`, `fileSystem`, `terminal`, `vats`, and `debugger`
-(`terminal` though it answers as "no terminal" where there is none); and
-the run's [`args`,
-`argv`, and `env`](./args.md). So a program of `fvi`'s or `flan`'s just
-uses those names. It holds no way to make an `iota`, or the vat's exit
-breaker: the intrinsics of the vat the program runs in, which every program
-has, hold those ([`intrinsics.iota()`](./iota.md#making-one) and
-[`intrinsics.exit`](./breaker.md#the-exit-breaker)).
+What a vat is granted is no import source: there is no `cap:`, and no import
+reaches a capability. A program gets its vat's grant only as it is handed it, as
+its [vat's](./vats.md#initialization-and-the-face) `init` hands it over: a
+program which declares `main` gets it as `main`'s argument, and any other
+program through the names it uses **free**, each bound to the grant's member of
+that name. In a vat which a context such as `fvi` or `flan` makes, the grant
+holds the vat's [built-in objects](./README.md#the-global-environment), of those
+the vat has: `stdin`, `stdout`, `stderr`, `fileSystem`, `terminal`, `vats`, and
+`debugger` (`terminal` though it answers as "no terminal" where there is none);
+and the run's [`args`, `argv`, and `env`](./args.md). So a program of `fvi`'s or
+`flan`'s just uses those names. It holds no way to make an `iota`, or the vat's
+exit breaker: the intrinsics of the vat the program runs in, which every program
+has, hold those
+([`intrinsics.iota()`](../../reference/core/base/Intrinsics.md#iota) and
+[`intrinsics.exit`](../../reference/core/base/Intrinsics.md#exit)).
 
 ```console
 $ fvi --no-read --arg-format=fval1 'args
@@ -315,15 +314,14 @@ granted
 
 ## The universal prelude
 
-Every program, however it is given (on a command line, from a file, or as
-an AST), has the **universal prelude**: the bases of the class tree, the
-classes of the data types, and `Error` and `Function`, by their names, so
-that a program converts and tests values (`x as Float`,
-`x instanceof Record`) and makes errors (`new Error(p)`) with no import; and
-the [intrinsics object](./intrinsics.md), as `intrinsics`, which in a vat is
-the vat's own, so that a program makes an `iota` with
-[`intrinsics.iota()`](./iota.md#making-one). For the classes, it is as if
-the program began with:
+Every program, however it is given (on a command line, from a file, or as an
+AST), has the **universal prelude**: the bases of the class tree, the classes of
+the data types, and `Error` and `Function`, by their names, so that a program
+converts and tests values (`x as Float`, `x instanceof Record`) and makes errors
+(`new Error(p)`) with no import; and the [intrinsics object](./intrinsics.md),
+as `intrinsics`, which in a vat is the vat's own, so that a program makes an
+`iota` with [`intrinsics.iota()`](../../reference/core/base/Intrinsics.md#iota).
+For the classes, it is as if the program began with:
 
 ```scala
 import { Any, Value, Object, Array, Blob, Boolean, Float, Hash, Int,

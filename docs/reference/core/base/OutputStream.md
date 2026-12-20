@@ -129,7 +129,8 @@ added, so there is no newline but one which the string has.
 * `style: style :: ?Record` (optional): The
   [style](../../../manual/runtime/streams.md#the-style-of-a-printed-string) to
   print the string in, a record of any of `bold`, `dim`, `color`, and
-  `background`. By default, the string is plain, whatever the stream.
+  `background`; by default, none, so that the string is plain, whatever the
+  stream.
 
 **Example:**
 

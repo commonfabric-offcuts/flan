@@ -55,10 +55,10 @@ A call through a forwarder whose object's vat has ended is the error
 
 ## Summary
 
+* [`x as C`](#class-side-coercion-operator-x-as-c): Converts a value to the
+  class which the forwarder stands for, by that class's own `op as from`.
 * [`x as C`](#coercion-operator-x-as-c): Converts the object to a class, by the
   object's own `op as`.
-* [`x as C`](#coercion-operator-x-as-c-1): Converts a value to the class which
-  the forwarder stands for, by that class's own `op as from`.
 * [`x instanceof C`](#instance-test-operator-x-instanceof-c): Tells whether a
   value is an instance of the class which the forwarder stands for.
 
@@ -73,6 +73,39 @@ y`](./Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
 [`.objectReady`](./Any.md#objectready)
 
 ## Operators
+
+### Class-side coercion operator `x as C`
+
+```
+."op as from"(value)
+```
+
+Converts a value to the class which the forwarder stands for, by that class's
+own `op as from`. The [coercion
+operator](../../../manual/flan/operators.md#the-coercion-operator-as) calls this
+for the class's side, as in `x as f`.
+
+**Arguments:**
+
+* `value`: The value to convert.
+
+**Returns:** The converted value, or `void`, which is no answer. For an object
+which is not a class, this is an error.
+
+**Example:**
+
+```console
+$ flan
+> const program = dataFormats.flanCode.parse("""
+|   class Meters {
+|     static public "op as from"(-) => new Meters()
+|   }
+|   => Meters
+|   """)
+> const Meters = vats.make(program).init()
+> (5 as Meters) instanceof Meters
+true
+```
 
 ### Coercion operator `x as C`
 
@@ -98,42 +131,6 @@ $ flan
 > const dozen = vats.make(dataFormats.flanCode.parse(text)).init()
 > dozen as Int
 12
-```
-
-### Coercion operator `x as C`
-
-```
-."op as from"(value)
-```
-
-Converts a value to the class which the forwarder stands for, by that class's
-own `op as from`. The [coercion
-operator](../../../manual/flan/operators.md#the-coercion-operator-as) calls this
-for the class's side, as in `x as f`.
-
-**Arguments:**
-
-* `value`: The value to convert.
-
-**Returns:** The converted value, or `void`, which is no answer. For an object
-which is not a class, this is an error.
-
-**Example:**
-
-```console
-$ flan
-> const program = dataFormats.flanCode.parse("""
-|   class Meters {
-|     const count
-|     constructor(count :: Int) {}
-|     public "get count"() => count
-|     static public "op as from"(value) => new Meters(value)
-|   }
-|   => Meters
-|   """)
-> const Meters = vats.make(program).init()
-> (5 as Meters).count
-5
 ```
 
 ### Instance-test operator `x instanceof C`

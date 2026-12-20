@@ -184,18 +184,17 @@ describe('with a skeleton', () => {
 describe('with the skeletons of classes', () => {
   const nullClass = '---\nA null.\n---\nexport final class Null extends Value {}\n';
 
-  test('writes a page for each, and names the classes which have none', () => {
+  test('reports each class which has none', () => {
     writeSkeleton('base', '// A skeleton.\n');
     writeSkeleton('base/Null', nullClass, '');
 
-    expect(run()).toMatchObject({ status: 0, stdout: '' });
+    const { status, stdout } = run();
 
-    const page = readFileSync(join(referenceDir, 'core', 'base.md'), 'utf-8');
-
-    expect(page).toContain('* [`Null`](./base/Null.md): A null.');
-    expect(page).toContain('* `String`');
-    expect(page).not.toContain('* `Null`');
-    expect(existsSync(join(referenceDir, 'core', 'base', 'Null.md'))).toBe(true);
+    expect(status).toBe(1);
+    expect(stdout).toContain('FAIL `core:base`: The class `String` must have a '
+      + 'skeleton, `base/String.flan`.\n');
+    expect(stdout).not.toContain('`Null`');
+    expect(existsSync(referenceDir)).toBe(false);
   });
 
   test('reports one which differs, and one of no class', () => {
@@ -203,22 +202,22 @@ describe('with the skeletons of classes', () => {
     writeSkeleton('base/Null', nullClass.replace('final ', ''), '');
     writeSkeleton('base/Nope', nullClass.replace('Null', 'Nope'), '');
 
-    expect(run()).toMatchObject({
-      status: 1,
-      stdout: 'FAIL `core:base`: Cannot have a skeleton of the class `Nope`: '
-        + 'it has no such class.\n'
-        + 'FAIL `core:base`: The skeleton must declare `Null` as `final`.\n'
-    });
+    const { status, stdout } = run();
+
+    expect(status).toBe(1);
+    expect(stdout).toContain('FAIL `core:base`: Cannot have a skeleton of the '
+      + 'class `Nope`: it has no such class.\n'
+      + 'FAIL `core:base`: The skeleton must declare `Null` as `final`.\n');
   });
 
   test('reports classes whose source has no skeleton', () => {
     writeSkeleton('base/Null', nullClass, '');
 
-    expect(run()).toMatchObject({
-      status: 1,
-      stdout: 'FAIL `core:base`: Cannot have skeletons of classes without one '
-        + 'of the source, `base.flan`.\n'
-    });
+    const { status, stdout } = run();
+
+    expect(status).toBe(1);
+    expect(stdout).toContain('FAIL `core:base`: Cannot have skeletons of '
+      + 'classes without one of the source, `base.flan`.\n');
   });
 });
 

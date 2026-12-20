@@ -18,8 +18,9 @@ Source: built in, and declared for these docs by a [skeleton](../../../../src/fl
 The capability which shows the state of objects. The manual's page on
 [`debugger`](../../../manual/runtime/debugger.md) specifies it.
 
-There is one in each vat whose host or maker grants it, as `debugger`. `flan`
-and `fvi` grant it to the program which they run.
+A program has one, as `debugger`, only where its
+[grant](../../../manual/runtime/imports.md#the-grant) has it. `flan` and `fvi`
+grant it.
 
 Its methods write a value in the [`debug`
 form](../../../manual/formats/debug.md), as the `debug` data format does, but

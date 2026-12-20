@@ -97,7 +97,7 @@ $ flan
 > true."op as"(Int) ?? "no answer"
 "no answer"
 > true as Int
-...: Cannot convert a value of class `Boolean` to class `Int`.
+entry3:1:1-11: Cannot convert a value of class `Boolean` to class `Int`.
 ```
 
 ### Data-model equality operators `x :==: y` and `x :!=: y`
@@ -158,7 +158,7 @@ true
 > nan."op =="(nan)
 false
 > "a"."op =="(@a)
-...: Cannot compare a value of class `String` with one of class `Symbol`.
+entry3:1:1-15: Cannot compare a value of class `String` with one of class `Symbol`.
 ```
 
 ### Quaternary compare operators `x <=> y`, `x < y`, and the like
@@ -221,7 +221,7 @@ $ flan
 > nan."op :<=>:"(nan)
 @"=="
 > (1)."op :<=>:"(2.0)
-...: Cannot compare a value of class `Int` with one of class `Float`.
+entry3:1:1-19: Cannot compare a value of class `Int` with one of class `Float`.
 ```
 
 ## Methods
@@ -278,7 +278,7 @@ $ flan
 > { a: 1, b: 2 }.hash(@fid1) == { b: 2, a: 1 }.hash(@fid1)
 true
 > "abc".hash(@florp)
-...: Unknown hash algorithm: `florp`.
+entry3:1:1-18: Unknown hash algorithm: `florp`.
 ```
 
 ### `.objectReady`

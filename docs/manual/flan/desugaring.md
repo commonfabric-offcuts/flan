@@ -207,14 +207,14 @@ they build:
 * A pickle with anything but a literal payload is
   <code>intrinsics.pickle(<i>tag</i>, <i>payload</i>)</code>, a call of the
   intrinsics object's method
-  [`pickle`](../data-model/pickle.md#the-method-pickle).
+  [`.pickle()`](../../reference/core/base/Intrinsics.md#pickle).
 * A [message](../data-model/message.md#flan-syntax) whose name is computed or
   whose arguments are not plain (see [the core](#the-core)) is
-  <code>intrinsics.message(<i>name</i>, <i>args</i>,
-  <i>keywords</i>)</code>, a call of the intrinsics object's method
-  [`message`](../data-model/message.md#the-method-message), its positional
-  arguments the array literal of the same items, and its keyword arguments
-  the record literal of the same entries, left out where it has none:
+  <code>intrinsics.message(<i>name</i>, <i>args</i>, <i>keywords</i>)</code>, a
+  call of the intrinsics object's method
+  [`.message()`](../../reference/core/base/Intrinsics.md#message), its
+  positional arguments the array literal of the same items, and its keyword
+  arguments the record literal of the same entries, left out where it has none:
   `#.m(a, ...xs, k: b)` is `intrinsics.message(@m, [a, ...xs], { k: b })`.
 * An array or record literal is a chain of calls of the intrinsics object's
   methods `array`, `emptyArray`, and `record`, and of arrays' `append`,

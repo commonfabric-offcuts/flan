@@ -130,10 +130,11 @@ $ flan
 
 ## Methods
 
-Besides [an object's](./object.md#methods), `vats` has one method, `.make()`,
-which makes a vat of a program's AST, a [`ProgramAst`](../flan/ast/ProgramAst.md).
-The class `Vats`' [reference page](../../reference/core/base/Vats.md) specifies
-it. The vat is granted nothing yet: that is its `init`'s.
+Besides [an object's](../../reference/core/base/Object.md), `vats` has one
+method, `.make()`, which makes a vat of a program's AST, a
+[`ProgramAst`](../flan/ast/ProgramAst.md). The class `Vats`' [reference
+page](../../reference/core/base/Vats.md) specifies it. The vat is granted
+nothing yet: that is its `init`'s.
 
 ## The `Vat` class
 

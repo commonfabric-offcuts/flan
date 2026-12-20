@@ -88,7 +88,10 @@ export final class String extends Value {
   }
 
   ---
-  Calls a function once for each code point, in order.
+  Calls a function once for each code point, in order. The manual's section on
+  [the visiting
+  methods](../../../../../docs/manual/data-model/README.md#the-visiting-methods)
+  has the rules for the calls, such as how to stop early.
 
   ```console
   $ flan
@@ -227,8 +230,8 @@ export final class String extends Value {
     * string: The string to find. An empty one is found at `from`.
     * from: The index to start from, not negative; by default, `0`. One past the
       length is the length.
-  * returns: The index at which the first occurrence starts, of those which start
-    at or after `from`, or `void` if there is none.
+  * returns: The index at which the first occurrence starts, of those which
+    start at or after `from`, or `void` if there is none.
   ---
   public locateSeq(unused string :: String, unused :from :: ?Int) :: ?Int {
     throw #core.DocSkeleton@1 {}
@@ -246,8 +249,8 @@ export final class String extends Value {
   * args:
     * function: The function, or any other
       [callable](../../../../../docs/manual/runtime/function.md#callables). It
-      is called as `.forEach()` calls it, and each result must be a string of
-      one code point. Anything else is an error, `void` included.
+      is called as [`.forEach()`](#foreach) calls it, and each result must be a
+      string of one code point. Anything else is an error, `void` included.
   * returns: The string, with each result in its code point's place. Where every
     result is the code point it was called with, it is this string itself.
   ---
@@ -256,8 +259,8 @@ export final class String extends Value {
   }
 
   ---
-  Gets the code point at an index. The bracket form `s[index]` calls this, and
-  `s[index] ?? d` gives a default where there is none.
+  Gets the code point at an index. The bracket form `x[index]` calls this, and
+  `x[index] ?? d` gives a default where there is none.
 
   ```console
   $ flan
@@ -279,7 +282,7 @@ export final class String extends Value {
   ---
   Gets a slice which leaves out its end. The [slice
   form](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
-  `s[start..!end]` calls this.
+  `x[start..!end]` calls this.
 
   ```console
   $ flan
@@ -302,7 +305,7 @@ export final class String extends Value {
   ---
   Gets a slice which includes its end. The [slice
   form](../../../../../docs/manual/flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls)
-  `s[start..end]` calls this, and so does `s[start..]`, which has no end.
+  `x[start..end]` calls this, and so does `x[start..]`, which has no end.
 
   ```console
   $ flan
@@ -317,8 +320,8 @@ export final class String extends Value {
       the length, the slice is empty.
     * end: The index of its last one, not less than `start`; by default, the
       last of the string. One past that is the same.
-  * returns: The string of the code points from `start` through `end`. A slice of
-    the whole string is the string itself.
+  * returns: The string of the code points from `start` through `end`. A slice
+    of the whole string is the string itself.
   ---
   public "op [..]"(unused start :: Int, unused end :: ?Int) :: String {
     throw #core.DocSkeleton@1 {}
@@ -327,9 +330,10 @@ export final class String extends Value {
   ---
   Converts the string to an array of its code points. The [coercion
   operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
-  calls this, as `s as Array`, and so does a
+  calls this, as `x as Array`, and so does a
   [spread](../../../../../docs/manual/flan/operators.md#spreads-and-as) of a
-  string. An array of one-code-point strings converts back with `as String`.
+  string. An array of one-code-point strings converts back with
+  [`as String`](./Array.flan#coercion-operator-x-as-c).
 
   ```console
   $ flan
@@ -349,8 +353,8 @@ export final class String extends Value {
 
   * args:
     * target: The class to convert to.
-  * returns: Where `target` is `Array`, the code points, in order, each a string.
-    Otherwise `void`, which is no answer.
+  * returns: Where `target` is `Array`, the code points, in order, each a
+    string. Otherwise `void`, which is no answer.
   ---
   public "op as"(unused target :: Class) :: ?Array {
     throw #core.DocSkeleton@1 {}

@@ -66,10 +66,9 @@ They are these, each by name in [`core:base`](./imports.md#core):
 
 What an object does is a matter of its class, which is to say its methods.
 Besides the [methods every object has](#methods), an object has those which its
-class's page, here or in the [reference](../../reference/core/base.md), has
-entries for. A method an object does not have is a
-[runtime error](../flan/errors.md#runtime-error-catalog), as it is for any
-value.
+class's page in the [reference](../../reference/core/base.md) has entries for. A
+method an object does not have is a [runtime
+error](../flan/errors.md#runtime-error-catalog), as it is for any value.
 
 An object's name is its `iota`'s: `.iota.name`. A built-in object's `iota`
 has one, the name the import source binds the object under.

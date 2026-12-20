@@ -95,10 +95,10 @@ $ flan
 > const Width = union(Int, exact(@none), name: @Width)
 > Width.assertAccepts(5)
 > Width.assertAccepts("x")
-...: The value must be accepted by `Width`; got a value of class `String`.
+entry4:1:1-24: The value must be accepted by `Width`; got a value of class `String`.
 > const span = { path: "app.flan", start: 4, length: 9 }
 > union(Int, exact(@none), :span).assertAccepts("x")
-...: The value must be accepted by the guard made at `app.flan@4+9`; got a value of class `String`.
+entry6:1:1-50: The value must be accepted by the guard made at `app.flan@4+9`; got a value of class `String`.
 ```
 
 ### `.name`

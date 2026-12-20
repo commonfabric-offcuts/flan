@@ -133,8 +133,11 @@ export class LayoutUtil {
         const code    = LayoutUtil.codeSpan(written);
         const start   = `* ${code}${arg.isOptional ? ' (optional)' : ''}: `;
 
-        lines.push(
-          ...MarkdownFiller.fill(start + linked(arg.doc ?? ''), '', ''));
+        // Each later line of the doc is in the argument's item too, so that a
+        // list in it is nested in the item.
+        const doc = linked(arg.doc ?? '').replace(/\n(?!\n)/g, '\n  ');
+
+        lines.push(...MarkdownFiller.fill(start + doc));
       }
     }
 
