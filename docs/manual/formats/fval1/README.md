@@ -164,10 +164,11 @@ indented form:
   for longer ones.
 * A hash, which has internal structure (a tag and a payload), is written on a
   single line when its payload is 48 or fewer characters, in both forms; see
-  [`hash`](../../data-model/hash.md#canonical-output-syntax) for longer ones.
+  [`hash`](../../../../src/flan-system/skeletons/core/base/Hash.flan#canonical-output-syntax)
+  for longer ones.
 * A `quant`, which has internal structure too (a unit and a value), is always
   written on a single line, in both forms; see
-  [`quant`](../../data-model/quant.md#canonical-output-syntax).
+  [`quant`](../../../../src/flan-system/skeletons/core/base/Quant.flan#canonical-output-syntax).
 * A `string` with a newline in it, though unstructured, is written across
   lines, as a multi-line string; see
   [`string`](../../../../src/flan-system/skeletons/core/base/String.flan#canonical-output-syntax).
@@ -318,18 +319,18 @@ Where each group's productions and rules are defined:
   where an unquoted name ends.
 * [`blob`](../../../../src/flan-system/skeletons/core/base/Blob.flan#fval1-syntax):
   bases, digits, and whitespace.
-* [`hash`](../../data-model/hash.md#fval1-syntax): the tag, its `:`, and
-  telling a hash from a `blob`.
-* [`quant`](../../data-model/quant.md#fval1-syntax): the word `quant`, the
-  unit, and the one number.
+* [`hash`](../../../../src/flan-system/skeletons/core/base/Hash.flan#fval1-syntax):
+  the tag, its `:`, and telling a hash from a `blob`.
+* [`quant`](../../../../src/flan-system/skeletons/core/base/Quant.flan#fval1-syntax):
+  the word `quant`, the unit, and the one number.
 * [`array`](../../../../src/flan-system/skeletons/core/base/Array.flan#fval1-syntax):
   elements and holes.
 * [`record`](../../../../src/flan-system/skeletons/core/base/Record.flan#fval1-syntax):
   keys, quoting, and duplicates.
-* [`pickle`](../../data-model/pickle.md#fval1-syntax): the tag and the
-  payload.
-* [`message`](../../data-model/message.md#fval1-syntax): the `#.`, the name,
-  and the arguments, positional and keyword.
+* [`pickle`](../../../../src/flan-system/skeletons/core/base/Pickle.flan#fval1-syntax):
+  the tag and the payload.
+* [`message`](../../../../src/flan-system/skeletons/core/base/Message.flan#fval1-syntax):
+  the `#.`, the name, and the arguments, positional and keyword.
 
 See also:
 

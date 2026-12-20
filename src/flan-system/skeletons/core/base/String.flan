@@ -300,8 +300,7 @@ template.
 Flan uses the string syntax in places of its own, each time with the
 string's content as what is meant: a quoted member name after a `.`
 (`it."length"` is `it.length`), and a quoted tag of a
-[pickle](../../../../../docs/manual/data-model/pickle.md#flan-syntax) or a
-[hash](../../../../../docs/manual/data-model/hash.md#flan-syntax).
+[pickle](./Pickle.flan#flan-syntax) or a [hash](./Hash.flan#flan-syntax).
 
 After an expression, `[start..end]` and `[start..!end]` are the
 [slice

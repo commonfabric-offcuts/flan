@@ -103,11 +103,12 @@ $ flan
 
 Flan does not read the form of one whose class's name is an identifier: an
 unquoted pickle tag which is a single identifier with no version is a
-[syntax error](../data-model/pickle.md#flan-syntax), and the form writes a
-pickle with such a tag quoted (`#"Iota"(0)`), so the two cannot be
-confused. A class's name which is not an identifier is quoted as such a
-tag is, so `#"(anonymous)"(7)` is also how a pickle tagged `(anonymous)`
-with the payload `7` is written.
+[syntax
+error](../../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax),
+and the form writes a pickle with such a tag quoted (`#"Iota"(0)`), so the two
+cannot be confused. A class's name which is not an identifier is quoted as such
+a tag is, so `#"(anonymous)"(7)` is also how a pickle tagged `(anonymous)` with
+the payload `7` is written.
 
 ## Stability
 

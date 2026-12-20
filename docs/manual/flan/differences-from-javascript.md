@@ -172,17 +172,18 @@ Defined in:
 
 JavaScript gives typed data its type with a class and a prototype. In
 Flan's data, the type of a value beyond the built-in ones is a tag: a
-[`pickle`](../data-model/pickle.md) pairs a tag, with a version, with a
-payload of any value, as in `#Point@1 { x: 1, y: 2 }`. A pickle is never
-mistaken for a value of another type, and an
-[error](./try-and-throw.md#errors-as-values-try-and-throw)'s problem is
-one.
+[`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan) pairs a
+tag, with a version, with a payload of any value, as in
+`#Point@1 { x: 1, y: 2 }`. A pickle is never mistaken for a value of another
+type, and an [error](./try-and-throw.md#errors-as-values-try-and-throw)'s
+problem is one.
 
 Why: values are data. A tag and a payload are what is carried between
 programs and implementations; what the tag means is for the programs which
 exchange it to agree on, and the version is how that agreement evolves.
 
-Defined in: [`pickle`](../data-model/pickle.md),
+Defined in:
+[`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan),
 [Tags](../data-model/README.md#tags).
 
 ## Absence: `void`
@@ -651,17 +652,19 @@ calls](./expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
 
 JavaScript has no value for a method call itself: a call can be made, but
 not held, passed, or taken apart (short of a function which makes it).
-Flan's [`message`](../data-model/message.md) is a method call with its
-target taken away, `#.round(2, mode: @half)`, as data, and
-<code><i>target</i>(&#42;<i>message</i>)</code> applies one: it is
-written as the call it is, with a `*` before the message, as C writes the
-following of a pointer.
+Flan's [`message`](../../../src/flan-system/skeletons/core/base/Message.flan) is
+a method call with its target taken away, `#.round(2, mode: @half)`, as data,
+and <code><i>target</i>(&#42;<i>message</i>)</code> applies one: it is written
+as the call it is, with a `*` before the message, as C writes the following of a
+pointer.
 
 Why: so that a call can be held, passed, compared, and taken apart, as any
 value can.
 
-Defined in: [`message`](../data-model/message.md),
-[Applying a message](../data-model/message.md#applying-a-message).
+Defined in:
+[`message`](../../../src/flan-system/skeletons/core/base/Message.flan),
+[Applying a
+message](../../../src/flan-system/skeletons/core/base/Message.flan#applying-a-message).
 
 ## Errors
 
@@ -670,9 +673,9 @@ Defined in: [`message`](../data-model/message.md),
 JavaScript throws any value. Flan throws an [`Error`](../runtime/error.md):
 `throw` takes an `Error`, or a pickle, which becomes the problem of a new
 one, and anything else is an error. An error's problem is a
-[pickle](../data-model/pickle.md), data which says what went wrong: the
-system's own are tagged <code>core.problem.<i>Name</i>@1</code>. `try` is
-an expression.
+[pickle](../../../src/flan-system/skeletons/core/base/Pickle.flan), data which
+says what went wrong: the system's own are tagged
+<code>core.problem.<i>Name</i>@1</code>. `try` is an expression.
 
 Why: what a `catch` catches is known by its class, with no test of its
 shape; and what went wrong is said by a tagged, versioned value, data a

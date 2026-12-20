@@ -35,11 +35,11 @@ record key given by a string, say) is a catchable error, ``\`symbol\` too
 long: more than 1024 code points.``, problem `core.problem.SymbolTooLong@1`.
 
 Tags are symbols: the `.tag` of a
-[`pickle`](../../../../../docs/manual/data-model/pickle.md) (its type tag) and
-of a [`hash`](../../../../../docs/manual/data-model/hash.md) (its algorithm tag)
-is a symbol whose string is the tag's text, and [`.hash()`](./Any.flan#hash)
-names its algorithm with a symbol. A tag is written in its own syntax after a
-pickle's `#` and before a hash's `:`, never as a symbol literal there.
+[`pickle`](./Pickle.flan) (its type tag) and of a [`hash`](./Hash.flan) (its
+algorithm tag) is a symbol whose string is the tag's text, and
+[`.hash()`](./Any.flan#hash) names its algorithm with a symbol. A tag is written
+in its own syntax after a pickle's `#` and before a hash's `:`, never as a
+symbol literal there.
 
 A [`record`](./Record.flan)'s keys are symbols too. A key is written as its
 name, in a record's own key syntax (`{ a: 1, "x y": 2 }`), never as a symbol
@@ -128,9 +128,8 @@ $ flan
 A symbol is what a
 [part](../../../../../docs/manual/flan/expressions.md#expressions) at the tag
 position of a
-[pickle](../../../../../docs/manual/data-model/pickle.md#flan-syntax) or a
-[hash](../../../../../docs/manual/data-model/hash.md#flan-syntax) takes, and its
-string is the tag: `#(@Tag@1)(1)` is `#Tag@1(1)`.
+[pickle](./Pickle.flan#flan-syntax) or a [hash](./Hash.flan#flan-syntax) takes,
+and its string is the tag: `#(@Tag@1)(1)` is `#Tag@1(1)`.
 
 ## What the methods share
 

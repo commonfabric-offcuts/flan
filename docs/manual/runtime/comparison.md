@@ -395,12 +395,12 @@ Two values of one type, type by type:
 
 * [`float`](../../../src/flan-system/skeletons/core/base/Float.flan) -- As IEEE
   754 compares them.
-* [`quant`](../data-model/quant.md) -- The two must be of one unit, and are
-  compared as their values are by these comparisons: so two with `float`
-  values, as those `float`s are. Two of different units are a runtime
-  error, ``Cannot compare quants of different units: `<unit>`, `<unit>`.``,
-  and two of one unit whose values are an `int` and a `float` are the error
-  of two types, for those values.
+* [`quant`](../../../src/flan-system/skeletons/core/base/Quant.flan) -- The two
+  must be of one unit, and are compared as their values are by these
+  comparisons: so two with `float` values, as those `float`s are. Two of
+  different units are a runtime error, ``Cannot compare quants of different
+  units: `<unit>`, `<unit>`.``, and two of one unit whose values are an `int`
+  and a `float` are the error of two types, for those values.
 * Every other type -- As the inter-type comparisons compare them, parts and
   all. So two arrays of different lengths, two records of different keys,
   and two pickles of different tags are compared, and are not equal;
@@ -492,8 +492,8 @@ false
 true
 ```
 
-Two [hashes](../data-model/hash.md) of different algorithm tags are
-unequal, and ordered by their tags.
+Two [hashes](../../../src/flan-system/skeletons/core/base/Hash.flan) of
+different algorithm tags are unequal, and ordered by their tags.
 
 ```console
 $ flan

@@ -93,8 +93,8 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   is Flan's, which is FVAL1's with one extension: a pickle or hash tag, or a
   `quant` unit, may be outside its FVAL1 syntax, quoted or unquoted
   (`#"Odd Tag"(1)`, `#"widget"(1)`, `#com.example.Draft {}`), as the
-  [`pickle`](../data-model/pickle.md#flan-syntax) page describes. In FVAL1
-  input, such tags are a syntax error.
+  [`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax)
+  page describes. In FVAL1 input, such tags are a syntax error.
 * The **value positions** of a compound literal are an array element, the
   count of a hole run, and a record value, and each holds an expression,
   written as it stands, which ends at the `,` or the closing bracket after it:
@@ -256,7 +256,7 @@ backticks below are those of the [grammar](./grammar.md#grammar).
 * What follows a literal applies to the literal's value, as a whole: after a
   pickle with an array or record payload, a getter call applies to the
   pickle, not the payload (see
-  [`pickle`](../data-model/pickle.md#flan-syntax)).
+  [`pickle`](../../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax)).
 * Whitespace is allowed between any two tokens of an expression, so `it [1]`
   and `it[ 1 ]` mean the same as `it[1]`. As with values, a string
   or a number is a single token, in which whitespace is no separator. So is an
@@ -380,10 +380,11 @@ expression operator is what may follow an expression to go on with it.
   it calls the receiver's method which the message names, with the
   message's arguments, as the method call written out would; the message
   is an expression, and the only thing in the parentheses (see
-  [applying a message](../data-model/message.md#applying-a-message)):
-  `it(*m)`, `it(*#.hash(@fid1))`, `it(*ms[0])`. After a method call's
-  name, the parentheses hold its arguments, never a message:
-  `(it.length)(*m)` applies one to a getter's value.
+  [applying a
+  message](../../../src/flan-system/skeletons/core/base/Message.flan#applying-a-message)):
+  `it(*m)`, `it(*#.hash(@fid1))`, `it(*ms[0])`. After a method call's name, the
+  parentheses hold its arguments, never a message: `(it.length)(*m)` applies one
+  to a getter's value.
 * In a method call and in a getter call, the `name` after the `.` is an
   identifier or a string literal, the quoted form a record key, a tag, or a
   symbol's name may also take: the string's content is the name, so
@@ -558,9 +559,10 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   message. Located at the `*`.
 * ``Cannot use `*` except as the only argument of a call, as
   `<target>(*<message>)`.`` -- An
-  [application of a message](../data-model/message.md#applying-a-message)
-  with other arguments (`f(*msg, 1)`, `f(1, *msg)`), or a `*` in the
-  arguments of a `new` or of a message. Located at the `*`.
+  [application of a
+  message](../../../src/flan-system/skeletons/core/base/Message.flan#applying-a-message)
+  with other arguments (`f(*msg, 1)`, `f(1, *msg)`), or a `*` in the arguments
+  of a `new` or of a message. Located at the `*`.
 * ``A slice needs a start, an end, or both; `x[<separator>]` would be `x`
   itself.`` -- A [slice
   form](#getter-calls-method-calls-bracket-forms-and-calls)

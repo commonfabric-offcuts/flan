@@ -103,7 +103,7 @@ within a symbol's limit of 1024 code points (below).
 * Base64 digits are canonical: URL-safe alphabet, no padding, leftover bits
   zero, never one more than a multiple of four. Defined in:
   [`blob`](../../src/flan-system/skeletons/core/base/Blob.flan#fval1-syntax),
-  [`hash`](./data-model/hash.md#fval1-syntax).
+  [`hash`](../../src/flan-system/skeletons/core/base/Hash.flan#fval1-syntax).
 * An FVJ1 base64url state may carry RFC 4648 padding, exactly as that RFC writes
   it, and is otherwise canonical. Defined in: [FVJ1
   reading](./formats/fvj1.md#reading).

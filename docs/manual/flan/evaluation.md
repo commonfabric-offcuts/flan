@@ -19,8 +19,11 @@ Evaluation
   elements, hole counts, and spread entries, a
   [record](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)'s
   keys and values (including what a repeated key, a `delete` entry, and a spread
-  entry mean), a [pickle](../data-model/pickle.md#flan-syntax)'s tag and
-  payload, and a [hash](../data-model/hash.md#flan-syntax)'s tag.
+  entry mean), a
+  [pickle](../../../src/flan-system/skeletons/core/base/Pickle.flan#flan-syntax)'s
+  tag and payload, and a
+  [hash](../../../src/flan-system/skeletons/core/base/Hash.flan#flan-syntax)'s
+  tag.
 * An expression followed by a getter call, a method call, a bracket form, or a
   call evaluates the expression first, and the form applies to its result,
   the receiver. So a chain is applied left to right: `it[1][@x][2]` gets

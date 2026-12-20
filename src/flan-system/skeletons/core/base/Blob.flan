@@ -52,9 +52,8 @@ base64Digit ::= "A" | ... | "Z" | "a" | ... | "z" | "0" | ... | "9" | "-" | "_"
 
 A `blob` is written as a `#`, a **base**, and the digits of the bytes in that
 base, in brackets: `#0x[01ab]` in hex, and `#base64[AQID]` in base64. A
-[`hash`](../../../../../docs/manual/data-model/hash.md) is written in the same
-form, with its tag and a `:` before the digits, and these rules for the base and
-the digits are a hash's too.
+[`hash`](./Hash.flan) is written in the same form, with its tag and a `:` before
+the digits, and these rules for the base and the digits are a hash's too.
 
 * The base is `0x` for hex or `base64` for base64, in lowercase, right after
   the `#` with no whitespace or comment between, as a pickle's tag follows
@@ -88,8 +87,8 @@ the digits are a hash's too.
 * With no digits, the value is the empty `blob`: `#0x[]` and `#base64[]`.
 * A `:` after the first run of digits (and any whitespace and comments) makes
   that run a hash's tag, and the value a
-  [`hash`](../../../../../docs/manual/data-model/hash.md#fval1-syntax). A `:`
-  anywhere else among the digits is a syntax error.
+  [`hash`](./Hash.flan#fval1-syntax). A `:` anywhere else among the digits is a
+  syntax error.
 
 Examples:
 
