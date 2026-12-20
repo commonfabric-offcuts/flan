@@ -68,9 +68,9 @@ program it is.
 * `grantNames: grantNames :: ?[...(Symbol | String)]` (optional): The names
   which the grant will have. With them, a name which the program uses free, and
   which is not among them, is an unbound variable now, the first in the order
-  the program uses them. Without them, it is a missing keyword argument at
-  `.init()`. They make no difference to a program which declares `main`, since
-  it has no free names.
+  the program uses them. Without them, a name which the grant lacks is an error
+  of [`.init()`](./Vat.md#init). They make no difference to a program which
+  declares `main`, since it has no free names.
 
 **Returns** `Vat`: The vat.
 

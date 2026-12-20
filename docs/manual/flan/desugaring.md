@@ -539,7 +539,8 @@ Error(<i>problem</i>, <i>keyword arguments</i>)</code> makes (see
     :<i>b</i>, ...: <i>rest</i>) { <i>body</i> })(...:
     <i>grant</i> ?? {})</code>, whose keyword arguments are the names the
     program uses free, in the order they first appear. The body's result
-    is the face.
+    is the face. A grant with which that call is an error is reported as an
+    [error of `vat.init(...)`](../runtime/vats.md#initialization-and-the-face).
   * For a top-level program, the init function first takes from the grant
     the keyword arguments `resultFile`, `format`, and, optionally, `print`,
     and gives the rest of it to the function of the free names: it is

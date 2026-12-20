@@ -1486,6 +1486,31 @@ of the function given to `.map()` must be an `int` from 0 to 255; got `256`. ``
 1)` is `` The result of the function given to `.filter()` must be a `Boolean`;
 got a value of class `Int`. ``
 
+#### GrantNameMissing
+
+Problem: `core.problem.GrantNameMissing@1 { name :: Symbol }`.
+
+* ``The vat's grant must have an entry named `<name>`.``
+
+A [vat](../runtime/vats.md)'s `init()` with a grant which lacks an entry the vat
+needs: one for a name its program uses free, or, for a top-level program,
+`resultFile` or `format` (see [initialization and the
+face](../runtime/vats.md#initialization-and-the-face)). With no grant at all,
+every entry is lacking. Located at the call of `init()`.
+
+#### GrantNameTaken
+
+Problem: `core.problem.GrantNameTaken@1 { name :: Symbol }`.
+
+* ``Cannot give a top-level program `<name>` from the vat's grant: that entry is
+  for writing its results.``
+
+The `init()` of a [vat](../runtime/vats.md) of a [top-level
+program](../runtime/vats.md#top-level-programs) which uses free the name
+`resultFile`, `format`, or `print`: the vat takes the grant's entry of that name
+for writing the program's results, and gives the program none. Located at the
+call of `init()`.
+
 #### HashAlgorithmUnknown
 
 Problem: `core.problem.HashAlgorithmUnknown@1 { algorithm :: Symbol }`.
@@ -2010,7 +2035,9 @@ is not a `symbol`, as `Message name`: `#.(1)()` reports `` Message name must be
 a `Symbol`; got a value of class `Int`. `` An [`if`](./blocks.md#if)'s test
 which produces a value other than a `boolean` reports `If test`, at the test:
 `if (1) { => 2 }` reports `` If test must be a `Boolean`; got a value of class
-`Int`. ``
+`Int`. `` A [vat](../runtime/vats.md)'s `init()` reports a grant which is not a
+`record`, where its program takes it through the names it uses free, as `The
+vat's grant`, at the call.
 
 #### PrintFormatUnknown
 

@@ -46,9 +46,12 @@ What `init` does depends on the program's kind:
   each one is bound to the grant's entry of that name, as if the program's
   body were a function declaring those names as keyword arguments, called
   with the grant's entries as its keyword arguments. The grant must then
-  be a record (or nothing, which is an empty one); its other entries are no
-  harm, and a free name it lacks is the error of a missing keyword
-  argument, which fails the initialization. Such a program's result is
+  be a record (or nothing, which is an empty one) with an entry for each
+  free name; its other entries are no harm. A grant which does not fit is an
+  error of the call of `init`, located there
+  ([`PartWrongClass`](../flan/errors.md#partwrongclass) or
+  [`GrantNameMissing`](../flan/errors.md#grantnamemissing)), which fails the
+  initialization before any of the program runs. Such a program's result is
   the face.
 * A top-level program (one parsed with `form: @topLevel`, as `fvi` runs
   one) takes its grant so too, and its face is an object which runs it,
@@ -59,6 +62,11 @@ $ flan
 > const v = vats.make(dataFormats.flanCode.parse("=> config[@n] * 2"))
 > v.init({ config: { n: 21 } })
 42
+> const w = vats.make(dataFormats.flanCode.parse("=> config[@n] * 2"))
+> w.init({ n: 21 })
+entry4:1:1-17: The vat's grant must have an entry named `config`.
+> w.endReason
+#core.problem.VatInitFailed@1 {}
 ```
 
 A program is made into the form a vat runs by
@@ -80,8 +88,12 @@ Its grant has, besides the names the program uses free:
 * `print` (optional) -- A record of the keyword arguments of the writing,
   such as `layout`; none if it is left out.
 
-A grant which lacks `resultFile` or `format` fails the initialization. The face
-is an object with one method, [`.run()`](#run).
+A grant which lacks `resultFile` or `format` fails the initialization, as one
+which lacks a free name does. These three entries are for the writing alone: a
+program which uses one of their names free is not given it, and its
+initialization fails
+([`GrantNameTaken`](../flan/errors.md#grantnametaken)). The face is an object
+with one method, [`.run()`](#run).
 
 The emit function, `#ident("emit result")`, writes a result from anywhere,
 such as a nested function or a loop, at once: the results and what the

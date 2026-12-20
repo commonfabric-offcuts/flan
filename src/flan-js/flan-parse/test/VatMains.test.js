@@ -1,3 +1,4 @@
+import { FabricInt, FabricRecord } from '@this/data-model';
 import { FlanAstError } from '@this/error';
 import {
   Block, Call, Function as FunctionNode, OptionalGuard, Program, VarRef
@@ -162,5 +163,71 @@ describe('FlanParser.parseImports()', () => {
   test('refuses anything else', () => {
     expect(() => FlanParser.parseImports('import base from core:base\n1'))
       .toThrow();
+  });
+});
+
+describe('VatMains.grantErrorElseNull()', () => {
+  /**
+   * Makes a grant with an entry for each of the given names.
+   *
+   * @param {...string} names The names.
+   * @returns {FabricRecord} The grant.
+   */
+  const grantOf = (...names) =>
+    new FabricRecord(names.map((n) => [n, new FabricInt(1n)]));
+
+  /**
+   * Gets the problem of a grant, as its name and facts.
+   *
+   * @param {*} program The program.
+   * @param {*} grant The grant, or `null` for none.
+   * @returns {?[string, *]} The problem, or `null` if the grant fits.
+   */
+  const problemOf = (program, grant) => {
+    const problem = VatMains.grantErrorElseNull(program, grant)?.problem;
+
+    return problem ? [problem.name, problem.facts] : null;
+  };
+
+  test.each([
+    ['every name', '=> a + b', grantOf('a', 'b')],
+    ['other names too', '=> a', grantOf('a', 'b')],
+    ['nothing, for a program with no free names', '=> 1', null],
+    ['anything, for a program with `main`', 'fn main(x) => x', new FabricInt(1n)]
+  ])('is `null` for a grant of %s', (label_unused, text, grant) => {
+    expect(problemOf(FlanParser.parseProgram(text), grant)).toBeNull();
+  });
+
+  test('reports the first name missing, in the order the program uses them', () => {
+    const program = FlanParser.parseProgram('=> [c, a, b]');
+
+    expect(problemOf(program, grantOf('c')))
+      .toEqual(['GrantNameMissing', { name: 'a' }]);
+    expect(problemOf(program, null))
+      .toEqual(['GrantNameMissing', { name: 'c' }]);
+  });
+
+  test('reports a grant which is not a record, whatever the program uses', () => {
+    expect(problemOf(FlanParser.parseProgram('=> 1'), new FabricInt(1n)))
+      .toEqual(['PartWrongClass',
+        { part: 'the vat\'s grant', expected: ['Record'], className: 'Int' }]);
+  });
+
+  test.each([
+    ['a', [], 'GrantNameMissing', 'resultFile'],
+    ['a', ['a', 'resultFile'], 'GrantNameMissing', 'format'],
+    ['a', ['format', 'resultFile'], 'GrantNameMissing', 'a'],
+    ['format', ['format', 'resultFile'], 'GrantNameTaken', 'format'],
+    ['print', ['format', 'resultFile'], 'GrantNameTaken', 'print']
+  ])('for the top-level program `%s`, with a grant of %j, reports %s of `%s`',
+    (text, names, problem, name) => {
+      expect(problemOf(
+        FlanParser.parseTopLevelProgram(text), grantOf(...names)))
+        .toEqual([problem, { name }]);
+    });
+
+  test('is `null` for a top-level program\'s grant without `print`', () => {
+    expect(problemOf(FlanParser.parseTopLevelProgram('a'),
+      grantOf('a', 'format', 'resultFile'))).toBeNull();
   });
 });

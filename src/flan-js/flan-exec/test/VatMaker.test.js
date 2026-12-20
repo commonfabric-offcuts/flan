@@ -803,7 +803,7 @@ describe('VatMaker', () => {
     // Any other program takes its free names from its grant, and fails at
     // its initialization for one the grant lacks.
     expect(problemOf(() => make('=> x', null, false))).toBeNull();
-    expect(problemOf(() => make('=> x'))).toBe('core.problem.KeywordMissing@1');
+    expect(problemOf(() => make('=> x'))).toBe('GrantNameMissing');
   });
 
   test.each([
@@ -865,6 +865,37 @@ describe('initializing a vat', () => {
 
     expect(handle.init([new FabricInt(10n)], null))
       .toStrictEqual(new FabricInt(12n));
+  });
+
+  test.each([
+    ['a missing name', '=> a + b', new FabricRecord([['a', new FabricInt(1n)]]),
+      'GrantNameMissing', 'The vat\'s grant must have an entry named `b`.'],
+    ['no grant', '=> a + b', null,
+      'GrantNameMissing', 'The vat\'s grant must have an entry named `a`.'],
+    ['a grant which is not a record', '=> 1', new FabricInt(1n),
+      'PartWrongClass',
+      'The vat\'s grant must be a `Record`; got a value of class `Int`.']
+  ])('a grant which does not fit is an error for the call to locate, and ends the vat: %s',
+    (label_unused, text, grant, name, message) => {
+      const { handle } = make(text, null, false);
+      const error      = errorOf(
+        () => handle.init((grant === null) ? [] : [grant], null));
+
+      // A problem which is no `Error` yet, with no span, as a built-in
+      // method's own error is.
+      expect(error.value).toBeNull();
+      expect(error.span).toBeNull();
+      expect(error.problem?.name).toBe(name);
+      expect(error.message).toBe(message);
+      expect(handle.endReasonElseNull().tag.string)
+        .toBe('core.problem.VatInitFailed@1');
+    });
+
+  test('a missing keyword argument in the program is the program\'s error', () => {
+    const { handle } = make('const f = fn (k: k) => k\n=> f()', null, false);
+
+    expect(problemOf(() => handle.init([], null)))
+      .toBe('core.problem.KeywordMissing@1');
   });
 
   test('an initialization which fails ends the vat', () => {
