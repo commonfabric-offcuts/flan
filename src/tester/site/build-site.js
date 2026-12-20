@@ -10,8 +10,8 @@
  * `<work-dir>`; the built grammars are in `<project-dir>/out/`. Then it checks
  * the links of what it made.
  *
- * What it prints is the problems it finds in the Markdown, which do not stop
- * it, a count of what is highlighted, and any problem in what it made.
+ * It prints each problem in the Markdown (see `MarkdownReader`) and in what it
+ * made, all of them in one run, and a count of what is highlighted.
  *
  * Exits 0 if all is well, 1 with a report if not, 2 on usage problems.
  */
@@ -87,10 +87,6 @@ async function main() {
     .map((doc) => new MarkdownReader(doc));
   const docs    = readers.map((reader) => reader.read());
 
-  for (const problem of readers.flatMap((reader) => reader.problems)) {
-    console.log(`Note: ${problem}`);
-  }
-
   const highlighter =
     new Highlighter(cliPath, join(projectDir, 'out'), workDir);
 
@@ -144,13 +140,15 @@ async function main() {
   }
 
   // The check is of what was written, read back.
-  const problems = new SiteChecker(new Map([
+  const linkProblems = new SiteChecker(new Map([
     ...[...copies.keys()].map((path) =>
       /** @type {[string, ?string]} */ ([path, null])),
     ...[...pages.keys()].map((path) =>
       /** @type {[string, ?string]} */ (
         [path, readFileSync(join(siteDir, path), 'utf-8')]))
   ])).problems();
+  const problems     =
+    [...readers.flatMap((reader) => reader.problems), ...linkProblems];
 
   for (const problem of problems) {
     console.log(`FAIL ${problem}`);

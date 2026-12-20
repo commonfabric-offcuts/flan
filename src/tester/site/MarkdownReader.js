@@ -19,9 +19,11 @@ import { marked } from 'marked';
  *
  * It reads what the docs use, and throws an error for a construct which they do
  * not. Text which is valid Markdown, but is surely not what its author meant,
- * is a problem, which it notes, and then goes on: a line which begins with a
- * `>`, which makes a quotation; an HTML element which is not closed where it
- * was opened; a backtick which is not a code span's; and a second title.
+ * is a problem. It notes each, and goes on, so that one reading finds them all:
+ * a line which begins with a `>`, which makes a quotation; a tag in a paragraph
+ * which is none of those below, such as a `<name>` meant as text; an HTML
+ * element which is not closed where it was opened; a backtick which is not a
+ * code span's; and a second title.
  *
  * The HTML which the docs use where Markdown has no form (see "Form" in
  * `docs/development/documentation-guidelines.md`) becomes nodes as the rest
@@ -41,7 +43,19 @@ export class MarkdownReader {
   /** @type {Map<number, CommandExampleBlock>} The example blocks, by line. */
   #examples;
 
-  /** @type {Array<string>} The problems found, each with the file's path. */
+  /** @type {string} The file's text. */
+  #text;
+
+  /** @type {number} Where in the text the block being read ends. */
+  #blockEnd = 0;
+
+  /** @type {number} How far in the text the reading has come. */
+  #at = 0;
+
+  /**
+   * @type {Array<string>} The problems found, each with the file's path and a
+   * line.
+   */
   #problems = [];
 
   /**
@@ -51,6 +65,7 @@ export class MarkdownReader {
    */
   constructor(doc) {
     this.#doc      = doc;
+    this.#text     = doc.textWithLinks((destination) => destination);
     this.#examples = new Map(
       CommandExampleBlock.allIn(doc).map((block) => [block.line, block]));
   }
@@ -59,7 +74,10 @@ export class MarkdownReader {
   // Instance members
   //
 
-  /** @returns {Array<string>} The problems found, each with the file's path. */
+  /**
+   * @returns {Array<string>} The problems found, each with the file's path and
+   * a line.
+   */
   get problems() {
     return [...this.#problems];
   }
@@ -70,8 +88,14 @@ export class MarkdownReader {
    * @returns {SiteDoc} The document.
    */
   read() {
-    const text   = this.#doc.textWithLinks((destination) => destination);
-    const blocks = this.#blocksFrom(marked.lexer(text));
+    const blocks = [];
+
+    // The text of these tokens, one after another, is the file's.
+    for (const token of marked.lexer(this.#text)) {
+      this.#at       = this.#blockEnd;
+      this.#blockEnd = this.#at + token.raw.length;
+      blocks.push(...this.#blockFrom(token));
+    }
 
     // Each is numbered as it is read, so a miscount here means that some block
     // has the anchor, or the code, of another.
@@ -81,6 +105,22 @@ export class MarkdownReader {
     }
 
     return new SiteDoc(this.#doc.path, blocks);
+  }
+
+  /**
+   * Takes the reading past a piece of text, so that what is like it later on is
+   * not taken for it.
+   *
+   * @param {string} raw The text, as the library has it.
+   */
+  #advancePast(raw) {
+    for (const line of raw.split('\n')) {
+      const found = this.#find(line);
+
+      if (found !== null) {
+        this.#at = found + line.trim().length;
+      }
+    }
   }
 
   /**
@@ -106,7 +146,7 @@ export class MarkdownReader {
 
       // The docs quote nothing, so this is text whose line begins with a `>`.
       case 'blockquote': {
-        this.#noteProblem('Line which begins with `>`, and so is a quotation', token.raw);
+        this.#noteProblem('A line which begins with `>` is a quotation', token.raw);
 
         return this.#blocksFrom(token.tokens);
       }
@@ -166,6 +206,7 @@ export class MarkdownReader {
     }
 
     this.#blockCount++;
+    this.#advancePast(token.raw);
 
     const kind     = MarkdownReader.#CODE_KINDS.get(block.info);
     const examples = this.#examples.get(block.line)?.examples;
@@ -198,7 +239,21 @@ export class MarkdownReader {
   #error(what, raw) {
     const start = (raw === '') ? '' : `: ${raw.trim().slice(0, 60)}`;
 
-    return new Error(`${this.#doc.path}: ${what}, which the site's reader of Markdown does not take${start}`);
+    return new Error(`${this.#placeOf(raw)}: ${what}, which the site's reader of Markdown does not take${start}`);
+  }
+
+  /**
+   * Finds a piece of text in the rest of the block being read. The library does
+   * not tell where a token is, and takes the indentation of a list's item off
+   * the lines of what is in it, so this looks for a line at a time.
+   *
+   * @param {string} line The text, of one line.
+   * @returns {?number} Where it begins, or `null` if it is not there.
+   */
+  #find(line) {
+    const found = this.#text.indexOf(line.trim(), this.#at);
+
+    return ((found < 0) || (found >= this.#blockEnd)) ? null : found;
   }
 
   /**
@@ -216,7 +271,7 @@ export class MarkdownReader {
     }
 
     if ((heading.level === 1) && (this.#headingCount !== 0)) {
-      this.#noteProblem('Second title', token.raw);
+      this.#noteProblem('A page has one title', token.raw);
     }
 
     this.#headingCount++;
@@ -304,19 +359,25 @@ export class MarkdownReader {
       } else if (tag === '') {
         top.nodes.push(this.#inlineFrom(token));
       } else if (!MarkdownReader.#ELEMENTS.has(tag.replace(/^<\/?|>$/g, ''))) {
-        throw this.#error('HTML', tag);
+        this.#noteProblem('The docs do not use this HTML tag', tag);
       } else if (!tag.startsWith('</')) {
         open.push({ tag: tag.slice(1, -1), nodes: [] });
       } else if (tag === `</${top.tag}>`) {
         close();
       } else {
-        this.#noteProblem('Closing tag of an element which is not open', tag);
+        this.#noteProblem('No such element is open', tag);
+      }
+
+      // What a token with others in it has is advanced past as each is read.
+      if (!token.tokens) {
+        this.#advancePast(token.raw);
       }
     }
 
     while (open.length !== 1) {
-      this.#noteProblem('HTML element which is not closed',
-        `<${open[open.length - 1].tag}>`);
+      const { tag } = open[open.length - 1];
+
+      this.#noteProblem(`\`<${tag}>\` is not closed before the end of its paragraph`, '');
       close();
     }
 
@@ -350,7 +411,7 @@ export class MarkdownReader {
 
       // Text in which Markdown is not interpreted (see `#htmlBlockFrom()`).
       case 'literal': {
-        return DocNode.text(HtmlUtil.unescape(token.raw));
+        return this.#textFrom(token);
       }
 
       case 'strong': {
@@ -359,10 +420,10 @@ export class MarkdownReader {
 
       case 'text': {
         if (token.raw.includes('`')) {
-          this.#noteProblem('Backtick which is not a code span\'s', token.raw);
+          this.#noteProblem('A backtick here is not a code span\'s', token.raw);
         }
 
-        return DocNode.text(HtmlUtil.unescape(token.raw));
+        return this.#textFrom(token);
       }
 
       default: {
@@ -386,11 +447,28 @@ export class MarkdownReader {
    * Notes a problem.
    *
    * @param {string} what What it is.
-   * @param {string} raw The text of it.
+   * @param {string} raw The text of it, or the empty string if it is none in
+   *   particular.
    */
   #noteProblem(what, raw) {
-    this.#problems.push(
-      `${this.#doc.path}: ${what}: ${raw.trim().split('\n')[0].slice(0, 60)}`);
+    const [line] = raw.trim().split('\n');
+    const shown  = (line === '') ? '.' : `: ${line.slice(0, 60)}`;
+
+    this.#problems.push(`${this.#placeOf(raw)}: ${what}${shown}`);
+  }
+
+  /**
+   * Gets the place of a piece of text, for a report.
+   *
+   * @param {string} raw The text, which has not been advanced past.
+   * @returns {string} The file's path, and the line, which is that of where the
+   *   reading has come to if the text is not found as it is.
+   */
+  #placeOf(raw) {
+    const at   = this.#find(raw.trim().split('\n')[0]) ?? this.#at;
+    const line = this.#text.slice(0, at).split('\n').length;
+
+    return `${this.#doc.path}:${line}`;
   }
 
   /**
@@ -415,6 +493,20 @@ export class MarkdownReader {
         : PageLinks.resolve(this.#doc.path, path).replace(/\/$/, ''),
       anchor: anchor ?? null
     };
+  }
+
+  /**
+   * Reads text.
+   *
+   * @param {*} token The library's token.
+   * @returns {DocNode} The node.
+   */
+  #textFrom(token) {
+    try {
+      return DocNode.text(HtmlUtil.unescape(token.raw));
+    } catch {
+      throw this.#error('Unknown character reference', token.raw);
+    }
   }
 
   //

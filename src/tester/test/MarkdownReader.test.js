@@ -136,33 +136,50 @@ describe('problems', () => {
     const { nodes, problems } = read('* a <code>b\n  >= c</code> d');
 
     expect(problems).toStrictEqual([
-      'docs/manual/x.md: HTML element which is not closed: <code>',
-      'docs/manual/x.md: Line which begins with `>`, and so is a quotation: >= c</code> d',
-      'docs/manual/x.md: Closing tag of an element which is not open: </code>'
+      'docs/manual/x.md:4: `<code>` is not closed before the end of its paragraph.',
+      'docs/manual/x.md:5: A line which begins with `>` is a quotation: >= c</code> d',
+      'docs/manual/x.md:5: No such element is open: </code>'
     ]);
     expect(nodes[0].plainText).toBe('a b= c d');
   });
 
   test('has a backtick which is not a code span\'s', () => {
-    expect(read('a `b \\`c\\`.` d').problems.length).toBe(1);
+    expect(read('`a`\nb `c \\`d\\`.` e').problems).toStrictEqual(
+      ['docs/manual/x.md:5: A backtick here is not a code span\'s: .` e']);
+  });
+
+  test('has a `|` in a code span in a table, which ends the cell', () => {
+    const { problems } = read('| a | b |\n|---|---|\n| c | d |\n| `|` | e |');
+
+    expect(problems.length).not.toBe(0);
+    expect(problems[0]).toMatch(/^docs\/manual\/x\.md:7: /);
+    expect(read('| a | b |\n|---|---|\n| `\\|` | e |').problems)
+      .toStrictEqual([]);
+  });
+
+  test('has a tag which the docs do not use, with the line of each', () => {
+    expect(read('a `<b>` <i>c</i>\n\n* d <b>\n* e\n  <b>').problems)
+      .toStrictEqual([
+        'docs/manual/x.md:6: The docs do not use this HTML tag: <b>',
+        'docs/manual/x.md:8: The docs do not use this HTML tag: <b>'
+      ]);
   });
 
   test('has a second title', () => {
     expect(read('# b').problems)
-      .toStrictEqual(['docs/manual/x.md: Second title: # b']);
+      .toStrictEqual(['docs/manual/x.md:4: A page has one title: # b']);
   });
 });
 
 describe('what it does not read', () => {
   test.each`
     what                        | text
-    ${'another element'}        | ${'a <b>b</b>'}
     ${'a block of HTML'}        | ${'<div>a</div>'}
     ${'an info string'}         | ${'```python\na\n```'}
     ${'a rule'}                 | ${'a\n\n***\n\nb'}
     ${'an absolute link'}       | ${'[a](/b)'}
     ${'a character reference'}  | ${'&eacute;'}
   `('throws for $what', ({ text }) => {
-    expect(() => read(text)).toThrow();
+    expect(() => read(text)).toThrow(/^docs\/manual\/x\.md:\d+: /);
   });
 });

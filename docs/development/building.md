@@ -1398,11 +1398,13 @@ the same files.
   `--eval`, and, through a stand-in which is Flan, signatures and type
   declarations. What does not parse is shown plain. The script prints how many
   there are of each.
-* **Markdown.** The script reads the Markdown which the docs use, and fails on a
-  construct which they do not. It prints a note for text which Markdown surely
-  takes as something other than what its author meant, such as a line of a
-  paragraph which begins with `>`, or a backslash before a backtick in a code
-  span. The page has what GitHub's would.
+* **Markdown.** The script reads the Markdown which the docs use, and stops with
+  an error at a construct which they do not. Text which Markdown surely takes as
+  something other than what its author meant is a problem: a line of a paragraph
+  which begins with `>`, a backslash before a backtick in a code span, a `|` in
+  a code span in a table (write `\|`), or a `<name>` meant as text. The script
+  lists every such problem, with its line, and exits with status 1 if there is
+  one.
 
 ## Benchmarking
 
