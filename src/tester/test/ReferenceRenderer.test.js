@@ -188,6 +188,14 @@ $ x
     expect(pageOf()).not.toContain('**Internal:**');
   });
 
+  test('imports a constant whose name is in the prelude by another', () => {
+    const constOf = (name, isInPrelude) => new ReferenceConst(
+      { name, type: 'Int', isOptional: false, doc: 'A.', isInPrelude });
+
+    expect(pageOf({ exports: [constOf('x', true), constOf('y', false)] }))
+      .toContain('```scala\nimport { x: coreX, y } from core:n\n```');
+  });
+
   test('imports the namespace where the names do not fit on a line', () => {
     const exportsOf = (name) => [functionOf({ name })];
 

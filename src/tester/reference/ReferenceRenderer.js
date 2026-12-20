@@ -1,5 +1,6 @@
 import { ClassRenderer } from './ClassRenderer.js';
 import { DocText } from './DocText.js';
+import { KindRenderer } from './KindRenderer.js';
 import { LayoutUtil } from './LayoutUtil.js';
 import { MarkdownFiller } from './MarkdownFiller.js';
 import { PageAnchors } from './PageAnchors.js';
@@ -232,9 +233,11 @@ export class ReferenceRenderer {
    * program can import from, or else the notice that it is internal; a link to
    * the module's file, as the source or as a skeleton, or to both; its doc; a
    * summary of the exports; the list of the classes, each of which has a page
-   * of its own; and then an entry for each export, the constants before
-   * the functions, and each of the two in the order of
-   * {@link LayoutUtil.compareNames}.
+   * of its own; then an entry for each export, the constants before the
+   * functions, and each of the two in the order of
+   * {@link LayoutUtil.compareNames}; and then a section for each kind of value
+   * which has methods of its own (see `KindRenderer`), in the order of its
+   * first constant.
    *
    * @param {ReferenceNamespace} namespace The namespace.
    * @returns {string} Its text.
@@ -249,6 +252,15 @@ export class ReferenceRenderer {
     const linkedOf = (sourcePath) =>
       (text) => this.#links.rewrite(text, sourcePath, path);
     const exports  = ReferenceRenderer.#sorted([...pathFrom.keys()]);
+    const kindOf   = new Map(parts.flatMap(({ kinds, sourcePath }) =>
+      kinds.flatMap((kind) => {
+        const renderer = new KindRenderer(kind, linkedOf(sourcePath));
+
+        return kind.constantNames.map((name) =>
+          /** @type {[string, KindRenderer]} */ ([name, renderer]));
+      })));
+    const kinds    = new Set(exports.flatMap(({ name }) =>
+      kindOf.get(name) ?? []));
     const title    = `\`${source}\``;
     const lines    = [
       LayoutUtil.marker(
@@ -309,8 +321,14 @@ export class ReferenceRenderer {
           `* [\`${brief}\`](#${anchor}): ${sentence}`));
         entries.push('', `### ${entryHeading}`, ...((item instanceof ReferenceFunction)
           ? LayoutUtil.functionEntry(item, linked)
-          : ReferenceRenderer.#constEntry(item, linked)));
+          : ReferenceRenderer.#constEntry(
+            item, linked, kindOf.get(item.name)?.methodList())));
       }
+    }
+
+    for (const kind of kinds) {
+      summary.push(...kind.summary());
+      entries.push(...kind.section());
     }
 
     if (exports.length !== 0) {
@@ -356,13 +374,15 @@ export class ReferenceRenderer {
    * @param {ReferenceConst} item The constant.
    * @param {(text: string) => string} linked Function which rewrites a doc's
    *   links for the page.
+   * @param {Array<string>} [methodList] The lines which list its own methods,
+   *   by default none.
    * @returns {Array<string>} The lines after the entry's heading.
    */
-  static #constEntry({ name, type, isOptional, doc }, linked) {
+  static #constEntry({ name, type, isOptional, doc }, linked, methodList) {
     const signature =
       (type === null) ? null : LayoutUtil.typed(name, type, isOptional);
 
-    return LayoutUtil.valueEntry(doc, signature, linked);
+    return LayoutUtil.valueEntry(doc, signature, linked, methodList);
   }
 
   /**
@@ -381,14 +401,19 @@ export class ReferenceRenderer {
   /**
    * Writes the import of what a page documents: by name, if that fits on a
    * line; or else, for a namespace with many exports, or with classes, each of
-   * whose pages has its import, of the namespace.
+   * whose pages has its import, of the namespace. A constant whose name the
+   * universal prelude binds is given another, with the scheme's before it.
    *
    * @param {ReferenceNamespace} namespace The namespace.
    * @param {Array<ReferenceExport>} exports Its exports, in the page's order.
    * @returns {string} The import.
    */
-  static #importOf({ name, source, classes }, exports) {
-    const names  = exports.map((item) => item.name);
+  static #importOf({ name, scheme, source, classes }, exports) {
+    const names  = exports.map((item) =>
+      ((item instanceof ReferenceConst) && item.isInPrelude)
+        ? `${item.name}: ${scheme}${item.name[0].toUpperCase()}${
+          item.name.slice(1)}`
+        : item.name);
     const byName = `import { ${names.join(', ')} } from ${source}`;
 
     return ((names.length !== 0) && (classes.length === 0)

@@ -74,7 +74,8 @@ module which declares what the source has, for the docs alone, and never runs.
   change from one version to another.
 * A guard which is not a class is a `const`, made as a module's is, with the
   constructors of `core:guards`: `const PickleOrError = union(Pickle, Error)`.
-  The skeleton has nothing else which it does not export.
+  The skeleton has nothing else which it does not export, but for the classes
+  which declare [a constant's own methods](#a-constants-own-methods).
 * A type which no class or union states, such as `Callable`, is such a `const`
   too, made with `from()` of a function with the same body:
   `const Callable = from(fn (-) { throw #core.DocSkeleton@1 {} })`. The pages
@@ -94,10 +95,48 @@ against the built JS tree:
 * That each constant's guard accepts its value.
 * That the fields which the doc of a record lists are the ones it has, each of
   the class which the doc gives it.
+* That a constant has just the methods which its class has, and those which the
+  skeleton declares for it, each with the arguments it takes.
 
 It cannot check a function's arguments' names, their guards, or its result,
 which a function object has no record of, or the text of any doc. So a change to
 what is built in brings its skeleton along.
+
+### A constant's own methods
+
+The value of a constant may have methods which its class does not, as each data
+format does, which is a `Pickle`. Then the skeleton declares a class with those
+methods, which it does not export, and which is the guard of each constant that
+has them:
+
+```scala
+---
+This format is only written, so it has nothing which reads or parses.
+---
+final class DebugFormat extends Pickle {
+  // The methods.
+}
+
+---
+The `debug` form, which has text for any value at all, for a person to read.
+---
+export const debug :: DebugFormat = throw #core.DocSkeleton@1 {}
+```
+
+* The class is `final`, extends the constants' own class, and has no
+  constructor. It has just the methods which that class does not, each written as
+  a [built-in class's](#skeletons-of-classes) is, with an example.
+* No program can name the class, and the page does not. It gives each constant
+  the class which its value is of, and names the methods by the constants which
+  have them.
+* Constants whose methods have the same names and arguments share one such class.
+  The doc of an argument, or of the constant, states what differs from one to
+  another, such as a keyword argument which is an error with one of them.
+* The class's doc comment begins the section of the page which has the methods'
+  entries, and has what applies to several of them.
+
+The generator reports a constant which has methods of its own and no such class,
+and whatever the class has which is not so of each of its constants.
 
 ### A source with a module too
 

@@ -1,6 +1,7 @@
 import { DocText } from './DocText.js';
 import { LayoutUtil } from './LayoutUtil.js';
 import { MarkdownFiller } from './MarkdownFiller.js';
+import { MethodLayout } from './MethodLayout.js';
 import { MethodName } from './MethodName.js';
 import { PageAnchors } from './PageAnchors.js';
 import { PageLinks } from './PageLinks.js';
@@ -258,11 +259,7 @@ export class ClassRenderer {
       '', `## ${heading}`,
       ...entries.flatMap(({ name, item, heading: entryHeading }) => [
         '', `### ${entryHeading}`,
-        ...(name.isGetter
-          ? LayoutUtil.valueEntry(item.doc, LayoutUtil.typed(
-            name.called, item.resultType, item.resultIsOptional), this.#linked)
-          : LayoutUtil.functionEntry(
-            item, this.#linked, LayoutUtil.signatureOf(item, name.called)))
+        ...MethodLayout.entryOf(name, item, this.#linked)
       ])
     ];
   }
@@ -282,9 +279,7 @@ export class ClassRenderer {
     }
 
     for (const { name, item, anchor } of entries) {
-      const brief    = (name.isOperator || name.isGetter)
-        ? name.uses.map((use) => `\`${use}\``).join(', ')
-        : `\`${name.called}${LayoutUtil.briefArgsOf(item)}\``;
+      const brief    = MethodLayout.briefOf(name, item);
       const sentence = new DocText(this.#linked(item.doc)).firstSentence;
 
       lines.push(...MarkdownFiller.fill(

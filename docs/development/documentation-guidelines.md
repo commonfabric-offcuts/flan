@@ -72,7 +72,9 @@ them:
 
 A class with no page in the reference has its methods' entries in the manual, in
 the "Methods" section of its type's page, in the [same shape](#form). So has an
-object whose methods differ from its class's.
+object whose methods differ from its class's, but for a constant of a `core:`
+source, such as a data format. The page of the source has that one's methods, and
+is the authority on them as a class's page is on the class's.
 
 ## Live documentation
 
@@ -324,7 +326,19 @@ of its own.
     the module is written as the type it stands for: `Int | @none`, not
     `WidthOrNone`. The page's summary has each function's arguments with no
     types, and there a keyword argument whose name is its keyword is in Flan's
-    shorthand: `exact(value, :name?, :span?)`.
+    shorthand: `exact(value, :name?, :span?)`. The import gives another name to
+    a constant whose own is in the universal prelude: `import { intrinsics:
+    coreIntrinsics } from core:intrinsics`.
+  * **Constants with methods of their own,** beyond those of their class, as the
+    data formats have, in the generated reference: after the description of the
+    constant, and any fields, its entry lists its methods, each a link. Their
+    entries are in a section after the functions, one for all the constants which
+    have the same methods, headed by the constants' names: "Methods of `fval1`,
+    `fvj1`, `json`, and `jsonc`". The section begins with what applies to several
+    of the methods. The heading of an entry has the same names after the
+    method's, as in `.parse()` of `flanCode`, and the entry has the shape of one
+    for a class's method. The page's summary lists the methods after the
+    constants and functions, under each section's heading.
   * **Built-in classes,** in the generated reference, each have a page, beside
     the page of the namespace, which lists them. A class's page begins with the
     import a program writes, or the statement that it needs none; then a list of

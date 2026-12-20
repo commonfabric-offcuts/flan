@@ -21,7 +21,8 @@ import { ReferenceProblems } from './ReferenceProblems.js';
  * An import source to read: its scheme and name; its module and its skeleton
  * (each `null` if it has none, but not both); the skeletons of its built-in
  * classes, by the classes' names (none, by default); and its built-in members,
- * by name, a class as its `BuiltInClass`.
+ * by name, a class as its `BuiltInClass`, and a value which has methods beyond
+ * those of its class as its `BuiltInValue`.
  */
 
 /**

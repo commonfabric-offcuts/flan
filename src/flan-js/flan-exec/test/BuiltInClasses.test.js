@@ -18,10 +18,13 @@ import { SkeletonUtil } from 'flan-tester/reference/SkeletonUtil.js';
 const RECORD = /** @type {*} */ (stdBuiltins.CoreSources.recordElseNull(
   'base', stdCore.FabricIntrinsics.STANDARD));
 
-/** The facts of every built-in class, by name. */
-const FACTS = new BuiltInClasses({ ...dataModel, UniversalPrelude },
+/** The reader of the facts. */
+const CLASSES = new BuiltInClasses({ ...dataModel, UniversalPrelude },
   [...RECORD.keys()].map((key) => RECORD.getElseNull(key)),
-  [dataModel, stdBuiltins, stdCore].flatMap((m) => Object.values(m))).facts();
+  [dataModel, stdBuiltins, stdCore].flatMap((m) => Object.values(m)));
+
+/** The facts of every built-in class, by name. */
+const FACTS = CLASSES.facts();
 
 /** The names of every one. */
 const NAMES = [...FACTS.keys()];
@@ -86,6 +89,39 @@ test('a method has the arguments which the runtime checks', () => {
   expect(shapeOf('String', 'locate')).toBe('(-, from: ?-)');
   expect(shapeOf('Array', 'append')).toBe('(...-)');
   expect(shapeOf('Function', 'op ()')).toBe('(...-, ...: -)');
+});
+
+test.each`
+  name          | methods
+  ${'debug'}    | ${['write(-, -, incrementalWrites: ?-, indent: ?-, layout: ?-, palette: ?-, prefixed: ?-, width: ?-)']}
+  ${'flanCode'} | ${['parse(-, form: ?-, itemName: ?-, path: ?-, prelude: ?-)', 'readToEnd(-)']}
+  ${'json'}     | ${['parse(-, path: ?-)', 'readToEnd(-)', 'reader(-)', 'write(-, -, incrementalWrites: ?-, indent: ?-, layout: ?-, palette: ?-, prefixed: ?-, width: ?-)']}
+  ${'string'}   | ${['parse(-, path: ?-)', 'readToEnd(-)', 'reader(-, split: ?-)']}
+`('the data format `$name` has methods beyond those of `Pickle`', ({ name, methods }) => {
+  const value = stdBuiltins.FabricDataFormats.forNameElseNull(name);
+  const facts = /** @type {*} */ (CLASSES.valueElseNull(value));
+
+  expect(facts.value).toBe(value);
+  expect(facts.className).toBe('Pickle');
+  expect([...facts.methods].map(([key, shape]) =>
+    `${key}${SkeletonUtil.argsWritten(shape)}`).toSorted())
+    .toStrictEqual(methods);
+
+  const cls = facts.asClass('K');
+
+  expect(cls).toMatchObject(
+    { name: 'K', superclassName: 'Pickle', isFinal: true });
+  expect(cls.inherited.map((i) => i.className)).toStrictEqual(['Pickle', 'Any']);
+  expect(cls.inherited[0].methodNames).toContain('get tag');
+});
+
+test('a value whose methods are its class\'s has no facts', () => {
+  for (const value of [
+    dataModel.FabricInt.from(1), new dataModel.FabricRecord([]),
+    stdCore.FabricIntrinsics.STANDARD
+  ]) {
+    expect(CLASSES.valueElseNull(value)).toBeNull();
+  }
 });
 
 test.each(NAMES)('a skeleton can declare `%s`', (name) => {
