@@ -14,54 +14,85 @@ const KINDS = new Map([
 
 const PATHS = new SitePaths(
   [
-    'README.md', 'docs/manual/README.md', 'docs/manual/a/b.md',
-    'docs/manual/a/c.png'
+    'index.html', 'manual/index.html', 'manual/a/b.html', 'ref/x.html',
+    'ref/index.html'
   ],
   (path) => /** @type {?('file' | 'dir')} */ (KINDS.get(path) ?? null));
 
 const GITHUB = 'https://github.com/commonfabric-offcuts/flan';
 
-describe('sitePathOf()', () => {
+describe('placeOf()', () => {
   test.each`
-    source                     | expected
+    path                       | expected
     ${'README.md'}             | ${'index.html'}
     ${'docs/manual/README.md'} | ${'manual/index.html'}
     ${'docs/manual/a/b.md'}    | ${'manual/a/b.html'}
     ${'docs/manual/a/c.png'}   | ${'manual/a/c.png'}
-  `('is `$expected` for `$source`', ({ source, expected }) => {
-    expect(SitePaths.sitePathOf(source)).toBe(expected);
+  `('is `$expected` for `$path`', ({ path, expected }) => {
+    expect(SitePaths.placeOf(path)).toBe(expected);
+  });
+});
+
+describe('pageOf()', () => {
+  // No file need be there for a page to stand for its path.
+  test.each`
+    path                    | expected
+    ${'README.md'}          | ${'index.html'}
+    ${'docs/manual'}        | ${'manual/index.html'}
+    ${'docs/manual/a/b.md'} | ${'manual/a/b.html'}
+    ${'docs/ref/x.md'}      | ${'ref/x.html'}
+    ${'docs/ref'}           | ${'ref/index.html'}
+    ${'docs/ref/y.md'}      | ${null}
+    ${'docs/manual/a'}      | ${null}
+    ${'src/x.flan'}         | ${null}
+  `('is `$expected` for `$path`', ({ path, expected }) => {
+    expect(PATHS.pageOf(path)).toBe(expected);
   });
 });
 
 describe('hrefOf()', () => {
   test.each`
-    from                    | path                       | anchor    | expected
-    ${'docs/manual/a/b.md'} | ${'docs/manual/README.md'} | ${'x'}    | ${'../index.html#x'}
-    ${'docs/manual/a/b.md'} | ${'docs/manual'}           | ${null}   | ${'../index.html'}
-    ${'docs/manual/a/b.md'} | ${'README.md'}             | ${null}   | ${'../../index.html'}
-    ${'docs/manual/a/b.md'} | ${'docs/manual/a/c.png'}   | ${null}   | ${'./c.png'}
-    ${'docs/manual/a/b.md'} | ${'docs/manual/a/b.md'}    | ${'x'}    | ${'#x'}
-    ${'README.md'}          | ${'docs/manual/a/b.md'}    | ${'é'}    | ${'./manual/a/b.html#%C3%A9'}
-    ${'README.md'}          | ${'docs/manual/a/d.fval'}  | ${null}   | ${`${GITHUB}/blob/main/docs/manual/a/d.fval`}
-    ${'README.md'}          | ${'src'}                   | ${null}   | ${`${GITHUB}/tree/main/src`}
-  `('is `$expected` from `$from`', ({ from, path, anchor, expected }) => {
-    expect(PATHS.hrefOf(from, new DocNode('link', { path, anchor })))
+    from                 | page                   | anchor  | expected
+    ${'manual/a/b.html'} | ${'manual/index.html'} | ${'x'}  | ${'../index.html#x'}
+    ${'manual/a/b.html'} | ${'index.html'}        | ${null} | ${'../../index.html'}
+    ${'manual/a/b.html'} | ${'manual/a/b.html'}   | ${'x'}  | ${'#x'}
+    ${'manual/a/b.html'} | ${'manual/a/b.html'}   | ${null} | ${'./b.html'}
+    ${'index.html'}      | ${'manual/a/b.html'}   | ${'é'}  | ${'./manual/a/b.html#%C3%A9'}
+  `('is `$expected` from `$from`, for a page', ({ from, page, anchor, expected }) => {
+    expect(PATHS.hrefOf(from, new DocNode('link', { page, anchor })))
       .toBe(expected);
   });
 
+  test.each`
+    path                      | anchor   | expected
+    ${'docs/manual/a/d.fval'} | ${null}  | ${'/blob/main/docs/manual/a/d.fval'}
+    ${'docs/manual/a/b.md'}   | ${'x'}   | ${'/blob/main/docs/manual/a/b.md#x'}
+    ${'src'}                  | ${null}  | ${'/tree/main/src'}
+  `('is `$expected` on GitHub, for a file', ({ path, anchor, expected }) => {
+    expect(PATHS.hrefOf('index.html', new DocNode('link', { path, anchor })))
+      .toBe(`${GITHUB}${expected}`);
+  });
+
+  test('is the place on the site of an image', () => {
+    const image = new DocNode(
+      'image', { path: 'docs/manual/a/c.png', alt: 'C', width: null });
+
+    expect(PATHS.hrefOf('index.html', image)).toBe('./manual/a/c.png');
+  });
+
   test('is a URL as it is', () => {
-    expect(PATHS.hrefOf('README.md', new DocNode('link', { url: 'https://x/?y' })))
+    expect(PATHS.hrefOf('index.html', new DocNode('link', { url: 'https://x/?y' })))
       .toBe('https://x/?y');
   });
 
   test.each`
-    from                    | rest                  | expected
-    ${'README.md'}          | ${''}                 | ${'./index.html'}
-    ${'README.md'}          | ${'manual/'}          | ${'./manual/index.html'}
-    ${'README.md'}          | ${'manual/#x'}        | ${'./manual/index.html#x'}
-    ${'docs/manual/a/b.md'} | ${'r/s.html#%C3%A9'}  | ${'../../r/s.html#%C3%A9'}
-    ${'docs/manual/a/b.md'} | ${''}                 | ${'../../index.html'}
-    ${'docs/manual/a/b.md'} | ${'manual/a/b.html#x'} | ${'#x'}
+    from                 | rest                  | expected
+    ${'index.html'}      | ${''}                 | ${'./index.html'}
+    ${'index.html'}      | ${'manual/'}          | ${'./manual/index.html'}
+    ${'index.html'}      | ${'manual/#x'}        | ${'./manual/index.html#x'}
+    ${'manual/a/b.html'} | ${'r/s.html#%C3%A9'}  | ${'../../r/s.html#%C3%A9'}
+    ${'manual/a/b.html'} | ${''}                 | ${'../../index.html'}
+    ${'manual/a/b.html'} | ${'manual/a/b.html#x'} | ${'#x'}
   `('is `$expected` from `$from`, for the site\'s `$rest`', ({ from, rest, expected }) => {
     const url = `${SitePaths.SITE_URL}${rest}`;
 
@@ -71,11 +102,11 @@ describe('hrefOf()', () => {
   test('is a URL as it is, if it only begins like the site\'s', () => {
     const url = `${SitePaths.SITE_URL.slice(0, -1)}-x/`;
 
-    expect(PATHS.hrefOf('README.md', new DocNode('link', { url }))).toBe(url);
+    expect(PATHS.hrefOf('index.html', new DocNode('link', { url }))).toBe(url);
   });
 
   test('throws for a link to nothing', () => {
-    expect(() => PATHS.hrefOf('README.md',
+    expect(() => PATHS.hrefOf('index.html',
       new DocNode('link', { path: 'docs/x.md', anchor: null }))).toThrow();
   });
 });

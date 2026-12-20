@@ -28,13 +28,15 @@ import { Highlighter } from './Highlighter.js';
 import { MarkdownReader } from './MarkdownReader.js';
 import { PageLayout } from './PageLayout.js';
 import { SiteChecker } from './SiteChecker.js';
+import { SiteDoc } from './SiteDoc.js';
 import { SiteNav } from './SiteNav.js';
 import { SitePaths } from './SitePaths.js';
 
-/** @typedef {import('./SiteDoc.js').SiteDoc} SiteDoc */
+/** The Markdown which the site has a page for each file of. */
+const MARKDOWN_REGEX = /^(?:README\.md$|docs\/(?:manual|reference)\/)/;
 
-/** The directories whose pages the site has, in order. */
-const ROOT_DIRS = ['docs/manual', 'docs/reference'];
+/** The directories of the site which the navigation has at its top. */
+const ROOT_DIRS = ['manual', 'reference'];
 
 /**
  * Counts what is highlighted, by the kind of block it is in.
@@ -81,11 +83,23 @@ async function main() {
     return 2;
   }
 
-  const readers = (await DocFiles.load(projectDir))
-    .filter(({ path }) => (path === PageLayout.HOME_PATH)
-      || ROOT_DIRS.some((dir) => path.startsWith(`${dir}/`)))
-    .map((doc) => new MarkdownReader(doc));
-  const docs    = readers.map((reader) => reader.read());
+  const files   = (await DocFiles.load(projectDir))
+    .filter(({ path }) => MARKDOWN_REGEX.test(path));
+  const paths   = new SitePaths(
+    files.map(({ path }) => SitePaths.placeOf(path)),
+    (path) => {
+      const stats = statSync(join(projectDir, path), { throwIfNoEntry: false });
+
+      if (!stats) {
+        return null;
+      }
+
+      return stats.isDirectory() ? 'dir' : 'file';
+    });
+  const readers = files.map(
+    (file) => new MarkdownReader(file, (path) => paths.pageOf(path)));
+  const docs    = files.map(({ path }, i) =>
+    new SiteDoc(SitePaths.placeOf(path), [path], readers[i].read()));
 
   const highlighter =
     new Highlighter(cliPath, join(projectDir, 'out'), workDir);
@@ -98,32 +112,20 @@ async function main() {
   const images = new Set(docs
     .flatMap((doc) => doc.nodesOf('image'))
     .map((node) => node.get('path')));
-  const paths  = new SitePaths(
-    [...docs.map((doc) => doc.path), ...images],
-    (path) => {
-      const stats = statSync(join(projectDir, path), { throwIfNoEntry: false });
-
-      if (!stats) {
-        return null;
-      }
-
-      return stats.isDirectory() ? 'dir' : 'file';
-    });
   const layout = new PageLayout(paths, new SiteNav(docs, ROOT_DIRS),
     (segment) => highlighter.get(segment));
 
   // What to copy to each path on the site, and the pages there.
   const copies = new Map([
     [
-      SitePaths.sitePathOf(PageLayout.STYLE_PATH),
+      PageLayout.STYLE_PLACE,
       join(dirname(fileURLToPath(import.meta.url)), 'style.css')
     ],
     ...[...images].map((path) =>
       /** @type {[string, string]} */ (
-        [SitePaths.sitePathOf(path), join(projectDir, path)]))
+        [SitePaths.placeOf(path), join(projectDir, path)]))
   ]);
-  const pages  = new Map(docs.map(
-    (doc) => [SitePaths.sitePathOf(doc.path), layout.render(doc)]));
+  const pages  = new Map(docs.map((doc) => [doc.page, layout.render(doc)]));
 
   rmSync(siteDir, { recursive: true, force: true });
 

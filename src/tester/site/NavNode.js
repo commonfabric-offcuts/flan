@@ -46,17 +46,17 @@ export class NavNode {
   /**
    * Finds the way to a page.
    *
-   * @param {string} path The path of the page's source.
+   * @param {string} page The path of the page.
    * @returns {Array<NavNode>} The places from this one to the page's, both
    *   included; empty if the page is not here.
    */
-  trailTo(path) {
-    if (this.#doc?.path === path) {
+  trailTo(page) {
+    if (this.#doc?.page === page) {
       return [this];
     }
 
     for (const child of this.#children) {
-      const trail = child.trailTo(path);
+      const trail = child.trailTo(page);
 
       if (trail.length !== 0) {
         return [this, ...trail];

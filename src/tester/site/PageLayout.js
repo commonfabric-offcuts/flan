@@ -9,8 +9,8 @@ import { SitePaths } from './SitePaths.js';
 
 /**
  * The layout which every page of the site has: a header, with a link to the
- * project's repository, the navigation, the document, and a link to its source.
- * Runtime-neutral.
+ * project's repository, the navigation, the document, and a link to what it is
+ * made from. Runtime-neutral.
  *
  * There is no script. Where the window is too narrow for the navigation to
  * stand beside the document, it is a popover, which the header's button opens,
@@ -57,10 +57,10 @@ export class PageLayout {
    * @returns {string} The HTML.
    */
   render(doc) {
-    const hrefOf   = (path) => this.#paths.hrefOfSource(doc.path, path);
+    const hrefOf   = (page) => SitePaths.hrefOfPage(doc.page, page);
     const renderer = new HtmlRenderer(
-      (node) => this.#paths.hrefOf(doc.path, node), this.#highlight);
-    const above    = this.#nav.trailTo(doc.path).slice(0, -1);
+      (node) => this.#paths.hrefOf(doc.page, node), this.#highlight);
+    const above    = this.#nav.trailTo(doc.page).slice(0, -1);
     const titles   = [
       doc.title.plainText,
       ...above.flatMap(({ doc: each }) => each?.title.plainText ?? [])
@@ -77,12 +77,12 @@ export class PageLayout {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${HtmlUtil.escape(titles.join(' - '))}</title>
 <link rel="icon" href="data:,">
-<link rel="stylesheet" href="${hrefOf(PageLayout.STYLE_PATH)}">
+<link rel="stylesheet" href="${hrefOf(PageLayout.STYLE_PLACE)}">
 </head>
 <body>
 <a class="skip" href="#site:main">Skip to the page</a>
 <header>
-<a class="home" href="${hrefOf(PageLayout.HOME_PATH)}">${PageLayout.#SITE_NAME}</a>
+<a class="home" href="${hrefOf(PageLayout.#HOME_PAGE)}">${PageLayout.#SITE_NAME}</a>
 <a href="${SitePaths.REPOSITORY_URL}">GitHub</a>
 <button type="button" popovertarget="site:nav">Contents</button>
 </header>
@@ -91,7 +91,7 @@ ${this.#nav.htmlFor(doc, hrefOf)}</nav>
 <main id="site:main" tabindex="-1">
 ${this.#trailOf(above, hrefOf)}${renderer.render(doc.blocks)}</main>
 <footer>
-<a href="${HtmlUtil.escape(SitePaths.githubUrlOf(doc.path))}">Source of this page</a>
+${this.#sourcesOf(doc)}
 </footer>
 </body>
 </html>
@@ -99,16 +99,32 @@ ${this.#trailOf(above, hrefOf)}${renderer.render(doc.blocks)}</main>
   }
 
   /**
+   * Renders the links to what a page is made from.
+   *
+   * @param {SiteDoc} doc The document.
+   * @returns {string} The HTML.
+   */
+  #sourcesOf({ sources }) {
+    const linkTo = (path, label) =>
+      `<a href="${HtmlUtil.escape(this.#paths.urlOfSource(path))}">${label}</a>`;
+
+    return (sources.length === 1)
+      ? linkTo(sources[0], 'Source of this page')
+      : `Sources of this page: ${sources.map((path) =>
+        linkTo(path, `<code>${HtmlUtil.escape(path)}</code>`)).join(', ')}`;
+  }
+
+  /**
    * Renders the way to a page, for a reader who cannot see the navigation.
    *
    * @param {Array<import('./NavNode.js').NavNode>} above The places above it.
-   * @param {(path: string) => string} hrefOf Function which gets the link to
-   *   the page of a source.
+   * @param {(page: string) => string} hrefOf Function which gets the link to
+   *   another page.
    * @returns {string} The HTML, empty if there are none.
    */
   #trailOf(above, hrefOf) {
     const items = above.map(({ doc, label }) => doc
-      ? `<li><a href="${HtmlUtil.escape(hrefOf(doc.path))}">${label}</a></li>\n`
+      ? `<li><a href="${HtmlUtil.escape(hrefOf(doc.page))}">${label}</a></li>\n`
       : `<li>${label}</li>\n`);
 
     return (items.length === 0)
@@ -120,14 +136,11 @@ ${this.#trailOf(above, hrefOf)}${renderer.render(doc.blocks)}</main>
   // Static members
   //
 
-  /** @type {string} The path of the source of the front page. */
-  static HOME_PATH = 'README.md';
+  /** @type {string} The path of the style sheet on the site. */
+  static STYLE_PLACE = 'style.css';
 
-  /**
-   * @type {string} The path of the style sheet, as for a source: it is at the
-   * site's top.
-   */
-  static STYLE_PATH = 'docs/style.css';
+  /** @type {string} The path of the front page. */
+  static #HOME_PAGE = 'index.html';
 
   /** @type {string} The name of the site. */
   static #SITE_NAME = 'Flan';

@@ -31,11 +31,16 @@
  *   `synopsis`.
  * * `code`, `emphasis`, `strong`: Each holds inline nodes.
  * * `variable`: A metavariable, in code. It holds inline nodes.
- * * `link`: Either `url`, or `path` and `anchor`: the path of the file it is
- *   to, relative to the project directory, and an anchor there, or `null`. It
- *   holds inline nodes.
- * * `image`: `path`, as for a link; `alt`, the text which stands for it; and
- *   `width`, as an HTML attribute has it, or `null`.
+ * * `link`: What it is to, which is one of these. It holds inline nodes.
+ *   * `url`: A URL.
+ *   * `page` and `anchor`: A page of the site, by its path there (see
+ *     `SiteDoc`), and an anchor on it, or `null`.
+ *   * `path` and `anchor`: A file or a directory of the project, as such, by
+ *     its path relative to the project directory, and an anchor there, or
+ *     `null`.
+ * * `image`: `path`, the path of its file, relative to the project directory;
+ *   `alt`, the text which stands for it; and `width`, as an HTML attribute has
+ *   it, or `null`.
  */
 export class DocNode {
   /** @type {TypeNodeType} The type. */

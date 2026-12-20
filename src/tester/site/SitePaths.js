@@ -1,16 +1,21 @@
 import { PageLinks } from '../reference/PageLinks.js';
 
 /** @typedef {import('./DocNode.js').DocNode} DocNode */
+/**
+ * @typedef {(path: string) => ?string} TypePageOf Function which gets the path
+ *   of the page which stands for a file or a directory of the project, given
+ *   its path, or `null` if none does.
+ */
 
 /**
- * Where each file of the project is for a reader of the site: on the site, or
- * else on GitHub. Paths of sources are relative to the project directory, and
- * those of the site's files to the site's top, with `/` as the separator.
+ * Where each thing is for a reader of the site: a page, on the site, and a file
+ * of the project, on GitHub. A page's path is relative to the site's top, and a
+ * file's to the project directory, with `/` as the separator in both.
  * Runtime-neutral.
  */
 export class SitePaths {
-  /** @type {Set<string>} The paths of the sources on the site. */
-  #sources;
+  /** @type {Set<string>} The paths of the site's pages. */
+  #pages;
 
   /**
    * @type {(path: string) => ?('file' | 'dir')} Function which gets the kind of
@@ -21,14 +26,13 @@ export class SitePaths {
   /**
    * Constructs an instance.
    *
-   * @param {Iterable<string>} sources The paths of the sources on the site,
-   *   the images included.
+   * @param {Iterable<string>} pages The paths of the site's pages.
    * @param {(path: string) => ?('file' | 'dir')} kindOf Function which gets the
    *   kind of thing at a path in the project, or `null`.
    */
-  constructor(sources, kindOf) {
-    this.#sources = new Set(sources);
-    this.#kindOf  = kindOf;
+  constructor(pages, kindOf) {
+    this.#pages  = new Set(pages);
+    this.#kindOf = kindOf;
     Object.freeze(this);
   }
 
@@ -38,47 +42,68 @@ export class SitePaths {
 
   /**
    * Gets the `href` for a link from a page to what a node names, a link or an
-   * image: relative, if it is on the site, whether the node names its source or
-   * has its URL there.
+   * image: relative, if that is on the site. Whether the site has such a page
+   * is for `SiteChecker` to find.
    *
-   * @param {string} from The path of the page's source.
+   * @param {string} from The path of the page.
    * @param {DocNode} node The node.
    * @returns {string} The `href`, not yet escaped as HTML.
-   * @throws {Error} Thrown if it names nothing which is there.
+   * @throws {Error} Thrown if it names a file which is not there.
    */
   hrefOf(from, node) {
-    if (node.has('url')) {
+    if (node.type === 'image') {
+      return encodeURI(
+        SitePaths.hrefOfPage(from, SitePaths.placeOf(node.get('path'))));
+    } else if (node.has('url')) {
       return SitePaths.#hrefOfUrl(from, node.get('url'));
     }
 
-    const path   = node.get('path');
-    const anchor = (node.has('anchor') && (node.get('anchor') !== null))
-      ? `#${encodeURIComponent(node.get('anchor'))}`
-      : '';
-    const kind   = this.#kindOf(path);
-    const source = (kind === 'dir') ? `${path}/README.md` : path;
+    const anchor = (node.get('anchor') === null)
+      ? ''
+      : `#${encodeURIComponent(node.get('anchor'))}`;
 
-    if (this.#sources.has(source)) {
-      return ((source === from) && (anchor !== ''))
-        ? anchor
-        : `${encodeURI(this.hrefOfSource(from, source))}${anchor}`;
-    } else if (kind === null) {
-      throw new Error(`${from}: Link to \`${path}\`, which is not there.`);
+    if (!node.has('page')) {
+      return `${this.urlOfSource(node.get('path'))}${anchor}`;
     }
 
-    return `${SitePaths.REPOSITORY_URL}/${(kind === 'dir') ? 'tree' : 'blob'}/main/${encodeURI(path)}${anchor}`;
+    const page = node.get('page');
+
+    return ((page === from) && (anchor !== ''))
+      ? anchor
+      : `${encodeURI(SitePaths.hrefOfPage(from, page))}${anchor}`;
   }
 
   /**
-   * Gets the relative link from one page to another, or to an image.
+   * Gets the page which stands for a file or a directory: that of a Markdown
+   * file which has one, in the place which {@link SitePaths.placeOf} gives, or
+   * of the `README.md` of a directory.
    *
-   * @param {string} from The path of the page's source.
-   * @param {string} to The path of the other's source.
-   * @returns {string} The link.
+   * @param {string} path The path of the file or the directory, which need not
+   *   be there.
+   * @returns {?string} The path of the page, or `null` if there is none.
    */
-  hrefOfSource(from, to) {
-    return PageLinks.relative(
-      SitePaths.sitePathOf(from), SitePaths.sitePathOf(to));
+  pageOf(path) {
+    const page = SitePaths.placeOf(
+      path.endsWith('.md') ? path : `${path}/README.md`);
+
+    return this.#pages.has(page) ? page : null;
+  }
+
+  /**
+   * Gets the URL of a file or a directory of the project, on GitHub.
+   *
+   * @param {string} path Its path.
+   * @returns {string} The URL.
+   * @throws {Error} Thrown if it is not there.
+   */
+  urlOfSource(path) {
+    const kind = this.#kindOf(path);
+
+    if (kind === null) {
+      throw new Error(`Link to \`${path}\`, which is not there.`);
+    }
+
+    return `${SitePaths.REPOSITORY_URL}/${(kind === 'dir') ? 'tree' : 'blob'}/main/${encodeURI(path)}`;
   }
 
   //
@@ -92,24 +117,27 @@ export class SitePaths {
   static SITE_URL = 'https://commonfabric-offcuts.github.io/flan/';
 
   /**
-   * Gets the URL of a source on GitHub.
+   * Gets the relative link from one page to another, or to any other file of
+   * the site.
    *
-   * @param {string} source The path of the source.
-   * @returns {string} The URL.
+   * @param {string} from The path of the page.
+   * @param {string} to The path of the other.
+   * @returns {string} The link.
    */
-  static githubUrlOf(source) {
-    return `${SitePaths.REPOSITORY_URL}/blob/main/${encodeURI(source)}`;
+  static hrefOfPage(from, to) {
+    return PageLinks.relative(from, to);
   }
 
   /**
-   * Gets the path on the site for a source. The site has what is in `docs/` at
-   * its top, and the page of each `README.md` is its directory's.
+   * Gets the place on the site for what is made from a file. The site has what
+   * is in `docs/` at its top, and the page of each `README.md` is its
+   * directory's.
    *
-   * @param {string} source The path of the source.
+   * @param {string} path The path of the file.
    * @returns {string} The path on the site.
    */
-  static sitePathOf(source) {
-    return source
+  static placeOf(path) {
+    return path
       .replace(/^docs\//, '')
       .replace(/(^|\/)README\.md$/, '$1index.html')
       .replace(/\.md$/, '.html');
@@ -117,9 +145,9 @@ export class SitePaths {
 
   /**
    * Gets the `href` for a link from a page to a URL: relative, if it is one of
-   * the site's. Whether the site has such a page is for `SiteChecker` to find.
+   * the site's.
    *
-   * @param {string} from The path of the page's source.
+   * @param {string} from The path of the page.
    * @param {string} url The URL.
    * @returns {string} The `href`.
    */
@@ -129,18 +157,17 @@ export class SitePaths {
     }
 
     const [path, anchor] = url.slice(SitePaths.SITE_URL.length).split('#');
-    const fromPath       = SitePaths.sitePathOf(from);
 
     // A URL which ends with a `/` is that of a directory's page.
-    const toPath = path.replace(/(^|\/)$/, '$1index.html');
+    const to = path.replace(/(^|\/)$/, '$1index.html');
 
     if (anchor === undefined) {
-      return PageLinks.relative(fromPath, toPath);
+      return SitePaths.hrefOfPage(from, to);
     }
 
-    return (toPath === fromPath)
+    return (to === from)
       ? `#${anchor}`
-      : `${PageLinks.relative(fromPath, toPath)}#${anchor}`;
+      : `${SitePaths.hrefOfPage(from, to)}#${anchor}`;
   }
 
   static {
