@@ -223,6 +223,23 @@ export class NodeIo {
   }
 
   /**
+   * Takes the input which the terminal query read from the controlling
+   * terminal and nothing has delivered yet, for a reader of that terminal
+   * which does not read through {@link #openSource}: an interactive
+   * session's line editor, which reads `process.stdin`. What it gives is not
+   * delivered again.
+   *
+   * @returns {Uint8Array} The input, possibly empty.
+   */
+  takeTerminalInput() {
+    const pending = this.#terminalPending;
+
+    this.#terminalPending = new Uint8Array(0);
+
+    return pending;
+  }
+
+  /**
    * Gets a tool's version: the one a standalone build defined, or else its
    * package manifest's.
    *

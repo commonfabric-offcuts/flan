@@ -3,8 +3,8 @@
  * as programs whose controlling terminal is a pseudo-terminal that answers
  * the background query, with a line typed ahead at it, to check where that
  * line goes: to whatever reads the terminal next (stdin when stdin is the
- * terminal, or a file opened as `/dev/tty`), whichever output the answer is
- * for. The pseudo-terminal comes from Python's
+ * terminal, a file opened as `/dev/tty`, or a `flan` session's prompt),
+ * whichever output the answer is for. The pseudo-terminal comes from Python's
  * `pty` module, since Node has no way to make one; where there is no
  * `python3`, the tests are skipped, and one test, named for the reason, stands
  * in for them. This package is Node-only, so these tests never run in a
@@ -36,20 +36,22 @@ const ANSWER = '\x1b]11;rgb:1212/3434/5656\x07\x1b[?62;22c';
  * @type {string} Python program that runs a command (given, with the rest of
  * the spec, as JSON in `argv[1]`) with a new pseudo-terminal as its
  * controlling terminal, and each of its stdin, stdout, and stderr the
- * terminal, a pipe, or `/dev/null`. Before the command starts, it types a
- * line at the terminal. It answers each background query as `answer` says,
- * and once the terminal is back in canonical mode after the first, types
- * `later`, if given, so that a read of the terminal which the typed-ahead line
- * did not satisfy still ends. It prints a JSON object `{ status, queries,
- * terminal, stdout }`: the exit status, how many queries the command made,
- * and what the command wrote to the terminal and to a stdout pipe.
+ * terminal, a pipe, or `/dev/null`. Before the command starts, it types
+ * `typed` at the terminal. It answers each background query as `answer`
+ * says, and types each of `steps` in turn, once what the step waits for has
+ * happened since the step before: a query (`afterQuery`), the terminal in
+ * canonical mode (`canonical`), and text written to the terminal (`until`).
+ * A step which waits for ten seconds ends the run. It prints a JSON object
+ * `{ status, queries, terminal, stdout }`: the exit status, how many queries
+ * the command made, and what the command wrote to the terminal and to a
+ * stdout pipe.
  */
 const PTY_DRIVER = [
   'import fcntl, json, os, pty, select, subprocess, sys, termios, time',
   'spec = json.loads(sys.argv[1])',
   'query = b"\\x1b]11;?\\x07\\x1b[c"',
   'answer = spec["answer"].encode("utf-8")',
-  'later = spec.get("later")',
+  'steps = spec["steps"]',
   'master, slave = pty.openpty()',
   'env = {"PATH": os.environ.get("PATH", ""), "TERM": "xterm-256color"}',
   'def setup_ctty():',
@@ -73,7 +75,10 @@ const PTY_DRIVER = [
   'reading = list(chunks)',
   'queries = 0',
   'scanned = 0',
-  'later_sent = later is None',
+  'step = 0',
+  'mark = 0',
+  'queries_at = 0',
+  'step_deadline = time.time() + 10',
   'deadline = time.time() + 30',
   'def canonical():',
   '  try:',
@@ -101,9 +106,21 @@ const PTY_DRIVER = [
   '    queries += 1',
   '    os.write(master, answer)',
   '    found = written.find(query, scanned)',
-  '  if (not later_sent) and (queries > 0) and canonical():',
-  '    os.write(master, later.encode("utf-8"))',
-  '    later_sent = True',
+  '  if step < len(steps):',
+  '    s = steps[step]',
+  '    ready = (not s.get("afterQuery")) or (queries > queries_at)',
+  '    if ready and ("until" in s):',
+  '      ready = s["until"].encode("utf-8") in written[mark:]',
+  '    if ready and s.get("canonical"):',
+  '      ready = canonical()',
+  '    if ready:',
+  '      os.write(master, s["send"].encode("utf-8"))',
+  '      step += 1',
+  '      mark = len(written)',
+  '      queries_at = queries',
+  '      step_deadline = time.time() + 10',
+  '    elif time.time() > step_deadline:',
+  '      break',
   'if proc.poll() is None:',
   '  proc.kill()',
   'status = proc.wait()',
@@ -139,18 +156,33 @@ function skipReason() {
 }
 
 /**
+ * @typedef {{ send: string, afterQuery?: boolean, canonical?: boolean,
+ *   until?: string }} Step What the driver types, and what it waits for
+ *   before typing it.
+ */
+
+/**
  * Runs a command under the driver.
  *
  * @param {Array<string>} cmd The command and its arguments.
  * @param {{ stdin: string, stdout: string, stderr: string, typed: string,
- *   later?: string }} spec What each of the standard streams is
- *   (`terminal`, `pipe`, or `null`), the line typed ahead, and what is typed
- *   once the first exchange is over, if anything.
+ *   later?: string, steps?: Array<Step> }} spec What each of the standard
+ *   streams is (`terminal`, `pipe`, or `null`), the line typed ahead, and
+ *   either what is typed once the first exchange is over (`later`, if
+ *   anything) or the steps.
  * @returns {{ status: number, queries: number, terminal: string,
  *   stdout: string }} What happened.
  */
 function runOnTerminal(cmd, spec) {
-  const json   = JSON.stringify({ ...spec, cmd, answer: ANSWER });
+  const { later, steps, ...rest } = spec;
+  const json   = JSON.stringify({
+    ...rest,
+    cmd,
+    answer: ANSWER,
+    steps:  steps ?? ((later === undefined)
+      ? []
+      : [{ afterQuery: true, canonical: true, send: later }])
+  });
   const result = childProcess.spawnSync('python3', ['-c', PTY_DRIVER, json], {
     encoding: 'utf-8',
     timeout:  60_000
@@ -230,15 +262,15 @@ function readsTerminal(stdin) {
 }
 
 /**
- * Removes the SGR sequences, which set colors, from text written to a
- * terminal.
+ * Removes the control sequences (CSI), which set colors and move the
+ * cursor, from text written to a terminal.
  *
  * @param {string} text The text.
  * @returns {string} The text without them.
  */
-function withoutColor(text) {
+function withoutControls(text) {
   // eslint-disable-next-line no-control-regex
-  return text.replaceAll(/\x1b\[[0-9;]*m/g, '');
+  return text.replaceAll(/\x1b\[[0-?]*[ -/]*[@-~]/g, '');
 }
 
 describe('with a terminal which answers', () => {
@@ -286,7 +318,7 @@ describe('with a terminal which answers', () => {
         stdin, stdout: 'terminal', stderr: 'terminal', typed: 'typed\n',
         later: 'later\n\x04'
       });
-      const shown = withoutColor(result.terminal);
+      const shown = withoutControls(result.terminal);
 
       expect(result.status).toBe(0);
       expect(result.queries).toBe(1);
@@ -302,11 +334,43 @@ describe('with a terminal which answers', () => {
       stdin: 'terminal', stdout: 'pipe', stderr: 'terminal', typed: 'typed\n',
       later: 'later\n\x04'
     });
-    const shown = withoutColor(result.terminal);
+    const shown = withoutControls(result.terminal);
 
     expect(result.status).toBe(0);
     expect(result.queries).toBe(1);
     expect(shown).toContain('"typed"\r\n');
     expect(shown).toContain('"later"\r\n');
+  });
+
+  test('a `flan` session shows at its first prompt what was typed ahead of the question it asks as it starts', () => {
+    const result = runOnTerminal([process.execPath, FLAN], {
+      stdin: 'terminal', stdout: 'terminal', stderr: 'terminal',
+      typed: '40 + 2\n', steps: [{ until: '42', send: '/exit\r' }]
+    });
+    const shown = withoutControls(result.terminal);
+
+    expect(result.status).toBe(0);
+    expect(result.queries).toBe(1);
+    expect(shown).toMatch(/> 40 \+ 2\r+\n42\r+\n/);
+  });
+
+  test('a `flan` session shows at the next prompt what was typed ahead of a question an entry asks', () => {
+    const result = runOnTerminal([process.execPath, FLAN], {
+      stdin: 'terminal', stdout: 'terminal', stderr: 'terminal', typed: '',
+      steps: [
+        {
+          until: '> ',
+          send:  'stdin.readSome(100); terminal.queryBackground(); "asked"\r'
+        },
+        // While the entry runs: a line for it to read, and one typed ahead.
+        { canonical: true, send: 'go\n40 + 2\n' },
+        { until: '42', send: '/exit\r' }
+      ]
+    });
+    const shown = withoutControls(result.terminal);
+
+    expect(result.status).toBe(0);
+    expect(result.queries).toBe(2);
+    expect(shown).toMatch(/"asked"\r+\n> 40 \+ 2\r+\n42\r+\n/);
   });
 });

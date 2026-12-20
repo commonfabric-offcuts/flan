@@ -210,7 +210,8 @@ follows:
 * **What the user has typed.** Input waiting at the terminal is kept for
   whatever reads the terminal, or lost, as when [the terminal object
   asks](./runtime/terminal.md#asking-the-terminal), whichever output the answer
-  is for.
+  is for. In `flan`'s [interactive
+  session](./flan-cmd/README.md#interactive-session), it appears at the prompt.
 
 To avoid the exchange altogether, give a `colorMode` of `@light` or `@dark`.
 

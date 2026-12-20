@@ -1,3 +1,5 @@
+/* global TextEncoder */
+
 import * as childProcess from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -166,7 +168,10 @@ function runFlanPty(args, steps, opts = {}) {
  *
  * @param {Array<string>} inputs Raw terminal chunks to write in sequence.
  * @param {{ onEval?: (entry: string) => { exitStatus: ?number,
- *   wrotePartialLine: boolean } }} [opts] Optional custom evaluator.
+ *   wrotePartialLine: boolean }, takeTerminalInput?: () => Uint8Array,
+ *   keepInputOpen?: boolean }} [opts] Optional custom evaluator; the
+ *   `takeTerminalInput` option of `NodeRepl.run()`; and whether to leave the
+ *   input open after the chunks, for a session which an entry ends.
  * @returns {Promise<{ status: number, entries: Array<string>,
  *   output: string }>} The session outcome.
  */
@@ -201,7 +206,8 @@ async function driveRepl(inputs, opts = {}) {
   };
 
   const done = NodeRepl.run(session, {
-    version: '0.2.0',
+    version:           '0.2.0',
+    takeTerminalInput: opts.takeTerminalInput,
     input,
     output
   });
@@ -210,7 +216,9 @@ async function driveRepl(inputs, opts = {}) {
     input.write(chunk);
   }
 
-  input.end();
+  if (!opts.keepInputOpen) {
+    input.end();
+  }
 
   const status = await done;
 
@@ -273,6 +281,21 @@ describe('NodeRepl (in-process)', () => {
     expect(result.output).toContain(
       '(To exit, press Ctrl+C again or Ctrl+D or type /exit)');
     expect(result.output).not.toContain('type .exit');
+  });
+
+  test('reads what `takeTerminalInput` gives before its input, as it starts and after each entry', async () => {
+    const taken  = ['1 + 2\r', '', 'exit\r'];
+    const result = await driveRepl(['3 + 4\r'], {
+      takeTerminalInput: () => new TextEncoder().encode(taken.shift() ?? ''),
+      onEval:            (entry) => ({
+        exitStatus: (entry === 'exit') ? 0 : null, wrotePartialLine: false
+      }),
+      keepInputOpen: true
+    });
+
+    expect(result.status).toBe(0);
+    expect(result.entries).toEqual(['1 + 2', '3 + 4', 'exit']);
+    expect(taken).toEqual([]);
   });
 
   test('propagates `exitStatus` from `session.evaluate()`', async () => {

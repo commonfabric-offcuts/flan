@@ -26,6 +26,12 @@ import { ReplInputFilter } from '#p/ReplInputFilter';
  * (`node:vm` `breakOnSigint`) both work, and resolves to the process exit
  * status.
  *
+ * What the user typed ahead of a prompt reaches it, as in a shell, even where
+ * a question to the terminal read it from the terminal in the meantime (the
+ * session's own, as it starts, or a program's, in an entry): each time the
+ * session is about to wait at the prompt, it puts what was read that way and
+ * not yet delivered back at the front of its input.
+ *
  * Node only, as is all of `@this/cli-node`.
  */
 export class NodeRepl {
@@ -77,13 +83,17 @@ export class NodeRepl {
    * @param {ReplSessionDriver} session The runtime-neutral session to drive.
    * @param {{
    *   version?: string,
+   *   takeTerminalInput?: () => Uint8Array,
    *   input?: import('node:stream').Readable & {
    *     isTTY?: boolean, setRawMode?: (mode: boolean) => void
    *   },
    *   output?: import('node:stream').Writable & {
    *     isTTY?: boolean, columns?: number
    *   }
-   * }} [options] Optional version banner string and streams (for testing).
+   * }} [options] Optional version banner string; a function which takes
+   *   the input which was read from the terminal that `input` reads, and
+   *   which nothing has delivered yet (`NodeIo#takeTerminalInput`), for the
+   *   session to read before anything else; and streams (for testing).
    * @returns {Promise<number>} The exit status.
    */
   static run(session, options = {}) {
@@ -91,6 +101,8 @@ export class NodeRepl {
     const output  = options.output ?? process.stdout;
     const version = options.version ?? null;
     const isTTY   = Boolean(input.isTTY && output.isTTY);
+    const takeTerminalInput =
+      options.takeTerminalInput ?? (() => new Uint8Array(0));
 
     // Resolve terminal colors/background while stdin is still in cooked mode.
     session.warmStyles();
@@ -178,6 +190,23 @@ export class NodeRepl {
     };
 
     /**
+     * Puts the input which was read from the terminal on the session's
+     * behalf, and which nothing has delivered yet, back at the front of
+     * `input`, so that it comes before anything `input` reads from then on.
+     * `input` is paused for that, so that it delivers the input later, as
+     * it delivers what it reads, and not in the middle of what is going on.
+     */
+    const restoreTerminalInput = () => {
+      const typed = takeTerminalInput();
+
+      if (typed.length !== 0) {
+        input.pause();
+        input.unshift(typed);
+        input.resume();
+      }
+    };
+
+    /**
      * Ends the proxy stream when `input` reaches EOF.
      */
     const onInputEnd = () => {
@@ -238,6 +267,7 @@ export class NodeRepl {
 
     input.on('data', onInputData);
     input.on('end', onInputEnd);
+    restoreTerminalInput();
 
     /**
      * Evaluates one entry submitted by `node:repl`.
@@ -275,6 +305,7 @@ export class NodeRepl {
       } finally {
         if (outcome?.exitStatus === null) {
           enterPromptMode();
+          restoreTerminalInput();
         }
       }
 
