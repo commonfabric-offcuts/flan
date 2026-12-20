@@ -10,7 +10,8 @@ import { Fvj1Util } from '#p/Fvj1Util';
 
 /**
  * Parser for the FVJ1 encoding: `fvj1:` followed by JSON, as the manual's
- * `fvj1.md` specifies and the `labs` project's `3-json-encoding.md` defines.
+ * `fvj1.md` specifies and the `labs` project's specification defines
+ * (`archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md`).
  * Use the static methods {@link #parseOne} and {@link #parseStream}; an
  * instance is the state of one parse. JSON whitespace may surround each
  * encoded value, including between the prefix and the JSON.

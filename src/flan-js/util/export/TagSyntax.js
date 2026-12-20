@@ -176,8 +176,9 @@ export class TagSyntax {
   /**
    * @type {TypeTextTest} Test for the type tag syntax: up to
    * {@link #MAX_COMPONENTS} components, the last with a required version.
-   * This is the type tag syntax of section 2.5.1 of the Common Fabric `labs`
-   * project's `docs/specs/space-model-formal-spec/1-fabric-values.md`, with
+   * This is the type tag syntax of the Common Fabric `labs` project, in
+   * section 2.5.1 of
+   * `archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md`, with
    * its size limits.
    */
   static #TYPE_TAG_TEST = TagSyntax.#testFor(
@@ -493,10 +494,10 @@ export class TagSyntax {
   /**
    * Makes the pattern source for the tag syntax, as alternatives to be
    * grouped: a single component with an optional version, or prefixed
-   * components with a required one. This is the tag syntax of section 2.5.1
-   * of the Common Fabric `labs` project's
-   * `docs/specs/space-model-formal-spec/1-fabric-values.md`, with its size
-   * limits.
+   * components with a required one. This is the tag syntax of the Common
+   * Fabric `labs` project, in section 2.5.1 of
+   * `archive/labs/docs/specs/space-model-formal-spec/1-fabric-values.md`, with
+   * its size limits.
    *
    * @param {string} component Pattern source for a component.
    * @returns {string} The pattern source.

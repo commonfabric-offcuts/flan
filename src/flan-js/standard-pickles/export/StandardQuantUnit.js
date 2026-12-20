@@ -61,9 +61,10 @@ export class StandardQuantUnit {
 
   /**
    * @type {ReadonlyArray<StandardQuantUnit>} All the descriptions, in the
-   * order of their hash tag bytes: the values of `labs`
-   * `docs/specs/space-model-formal-spec/2-hash-byte-format.md` section 2, and
-   * the tags of `3-json-encoding.md` section 3.
+   * order of their hash tag bytes: the values of section 2 of
+   * `archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md`,
+   * from the `labs` project, and the tags of section 3 of
+   * `archive/labs/docs/specs/space-model-formal-spec/3-json-encoding.md`.
    */
   static #ALL = Object.freeze([
     new StandardQuantUnit('epochNsec', 'EpochNsec@1', 0x27),
