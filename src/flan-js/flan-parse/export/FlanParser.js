@@ -242,9 +242,7 @@ export class FlanParser {
    * declares. The universal prelude of the module lacks those names, so that
    * the module can declare them, and the classes so named may have the methods
    * which no other class may define (see `ClassChecks.firstOf()`). It is the
-   * library's alone: no program can ask for it. `javac` has the like for the
-   * classes of `java.lang`, which every Java program has without importing
-   * them.
+   * library's alone: no program can ask for it.
    *
    * @param {string|Iterator<string>} source The text, or an iterator of
    *   chunks delivering it (see `CharStream`).

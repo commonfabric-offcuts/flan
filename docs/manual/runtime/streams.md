@@ -340,8 +340,9 @@ A wrapper pulls bytes lazily from the wrapped stream (at most one underlying
 read at a time, so interactive inputs and pipes do not block waiting for a full
 block). It counts bytes, lines, and columns from its own start (`byte: 0`,
 `line: 1`, `column: 1`), whatever was read from the wrapped stream before
-wrapping, and its syntax error locations agree with that: a program that wants
-locations in the whole input wraps the stream before reading anything.
+wrapping, unless that is itself a `RewindableInputStream`, whose position and
+count it shares. Its syntax error locations agree with that: a program that
+wants locations in the whole input wraps the stream before reading anything.
 
 Three things to keep in mind when wrapping a stream:
 
