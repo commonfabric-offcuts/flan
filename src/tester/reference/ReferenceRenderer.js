@@ -2,10 +2,12 @@ import { ClassRenderer } from './ClassRenderer.js';
 import { DocText } from './DocText.js';
 import { LayoutUtil } from './LayoutUtil.js';
 import { MarkdownFiller } from './MarkdownFiller.js';
+import { NameOrder } from './NameOrder.js';
 import { PageAnchors } from './PageAnchors.js';
 import { PageLinks } from './PageLinks.js';
 import { ReferenceConst } from './ReferenceConst.js';
 import { ReferenceFunction } from './ReferenceFunction.js';
+import { SignatureText } from './SignatureText.js';
 
 /**
  * @typedef {import('./ReferenceNamespace.js').ReferenceNamespace}
@@ -98,7 +100,7 @@ export class ReferenceRenderer {
       return [];
     }
 
-    for (const cls of ReferenceRenderer.#sorted(classes)) {
+    for (const cls of NameOrder.sorted(classes)) {
       const { name, sourcePath, doc } = cls;
       const page     = ClassRenderer.pathOf(path, name);
       const sentence =
@@ -146,7 +148,7 @@ export class ReferenceRenderer {
    */
   #constEntry({ name, type, isOptional, doc }, linked, path) {
     const signature =
-      (type === null) ? null : LayoutUtil.typed(name, type, isOptional);
+      (type === null) ? null : SignatureText.typed(name, type, isOptional);
     const found     = this.#classes.get(type ?? '') ?? null;
     const facts     = [];
 
@@ -215,7 +217,7 @@ export class ReferenceRenderer {
         + `${new DocText(doc).firstSentence}`);
 
     if (classes.length !== 0) {
-      const links = ReferenceRenderer.#sorted(classes).map(({ name }) => {
+      const links = NameOrder.sorted(classes).map(({ name }) => {
         const path = PageLinks.relative(from, ClassRenderer.pathOf(page, name));
 
         return `[\`${name}\`](${path})`;
@@ -234,7 +236,7 @@ export class ReferenceRenderer {
    * summary of the exports; the list of the classes, each of which has a page
    * of its own; and then an entry for each export, the constants before
    * the functions, and each of the two in the order of
-   * {@link LayoutUtil.compareNames}.
+   * {@link NameOrder.compare}.
    *
    * @param {ReferenceNamespace} namespace The namespace.
    * @returns {string} Its text.
@@ -248,7 +250,7 @@ export class ReferenceRenderer {
       part.exports.map((item) => [item, part.sourcePath])));
     const linkedOf = (sourcePath) =>
       (text) => this.#links.rewrite(text, sourcePath, path);
-    const exports  = ReferenceRenderer.#sorted([...pathFrom.keys()]);
+    const exports  = NameOrder.sorted([...pathFrom.keys()]);
     const title    = `\`${source}\``;
     const lines    = [
       LayoutUtil.marker(
@@ -347,7 +349,7 @@ export class ReferenceRenderer {
       return item.name;
     }
 
-    return `${item.name}${LayoutUtil.briefArgsOf(item)}`;
+    return `${item.name}${SignatureText.briefArgsOf(item)}`;
   }
 
   /**
@@ -414,18 +416,6 @@ export class ReferenceRenderer {
   }
 
   /**
-   * Sorts things by their names, in the order of
-   * {@link LayoutUtil.compareNames}.
-   *
-   * @template {{ name: string }} T
-   * @param {ReadonlyArray<T>} items The things.
-   * @returns {Array<T>} The same, sorted.
-   */
-  static #sorted(items) {
-    return items.toSorted((a, b) => LayoutUtil.compareNames(a.name, b.name));
-  }
-
-  /**
    * Writes the line which has the files that a page is made from.
    *
    * @param {ReferenceNamespace} namespace The namespace.
@@ -446,7 +436,7 @@ export class ReferenceRenderer {
 
     const names        = skeleton.exports.map((item) => item.name);
     const listed       = LayoutUtil.listOf(
-      names.sort(LayoutUtil.compareNames));
+      names.sort(NameOrder.compare));
     const isOne        = (names.length === 1);
     const skeletonLink = PageLinks.relative(path, skeleton.sourcePath);
 

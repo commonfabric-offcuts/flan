@@ -1,8 +1,8 @@
 import { DocText } from './DocText.js';
 import { MarkdownFiller } from './MarkdownFiller.js';
 import { RecordFields } from './RecordFields.js';
+import { SignatureText } from './SignatureText.js';
 
-/** @typedef {import('./ReferenceArg.js').ReferenceArg} ReferenceArg */
 /**
  * @typedef {import('./ReferenceFunction.js').ReferenceFunction}
  *   ReferenceFunction
@@ -21,47 +21,6 @@ export class LayoutUtil {
   //
 
   /**
-   * Writes an argument as a signature does.
-   *
-   * @param {ReferenceArg} arg The argument.
-   * @param {?string} [type] The type to give it: by default, its own; or
-   *   `null` for none.
-   * @returns {string} The text.
-   */
-  static argOf(arg, type = arg.type) {
-    const written = LayoutUtil.typed(
-      arg.name ?? '-', type, arg.isOptional);
-
-    switch (arg.kind) {
-      case 'rest':        return `...${written}`;
-      case 'keywordRest': return `...: ${written}`;
-      case 'keyword':     return `${arg.key}: ${written}`;
-      case 'optKeyword':  return `${arg.key}: ${written}`;
-      default:            return written;
-    }
-  }
-
-  /**
-   * Writes a function's arguments as a summary has them, with no types. A
-   * keyword argument whose name is its keyword is in the shorthand for that,
-   * `:name`.
-   *
-   * @param {ReferenceFunction} item The function.
-   * @returns {string} The arguments, in their parentheses.
-   */
-  static briefArgsOf(item) {
-    const args = item.args.map((arg) => {
-      const { name, key, isOptional } = arg;
-
-      return ((key !== null) && (key === name))
-        ? `:${LayoutUtil.typed(name, null, isOptional)}`
-        : LayoutUtil.argOf(arg, null);
-    });
-
-    return `(${args.join(', ')})`;
-  }
-
-  /**
    * Writes text as a code span.
    *
    * @param {string} text The text.
@@ -69,28 +28,6 @@ export class LayoutUtil {
    */
   static codeSpan(text) {
     return text.includes('`') ? `\`\` ${text} \`\`` : `\`${text}\``;
-  }
-
-  /**
-   * Compares two names for sorting. Case is ignored, so that `Zebra` is after
-   * `apple`, except between names which differ in nothing else, of which the
-   * one with the first upper-case letter is first. It goes by the characters'
-   * codes, and not by any locale's rules, so the result is the same wherever
-   * this runs.
-   *
-   * @param {string} a One name.
-   * @param {string} b The other.
-   * @returns {number} Negative, positive, or zero, as `sort()` takes it.
-   */
-  static compareNames(a, b) {
-    const [lowerA, lowerB] = [a.toLowerCase(), b.toLowerCase()];
-    const [keyA, keyB]     = (lowerA === lowerB) ? [a, b] : [lowerA, lowerB];
-
-    if (keyA === keyB) {
-      return 0;
-    }
-
-    return (keyA < keyB) ? -1 : 1;
   }
 
   /**
@@ -117,7 +54,8 @@ export class LayoutUtil {
    *   function's.
    * @returns {Array<string>} The lines after the entry's heading.
    */
-  static functionEntry(item, linked, signature = LayoutUtil.signatureOf(item)) {
+  static functionEntry(
+      item, linked, signature = SignatureText.signatureOf(item)) {
     const { description, examples } = new DocText(linked(item.doc)).parts;
     const named = item.args.filter((arg) => arg.name !== null);
     const lines = [
@@ -129,7 +67,7 @@ export class LayoutUtil {
       lines.push('', '**Arguments:**', '');
 
       for (const arg of named) {
-        const written = LayoutUtil.argOf(arg);
+        const written = SignatureText.argOf(arg);
         const code    = LayoutUtil.codeSpan(written);
         const start   = `* ${code}${arg.isOptional ? ' (optional)' : ''}: `;
 
@@ -181,34 +119,6 @@ export class LayoutUtil {
   }
 
   /**
-   * Writes a function's signature: on one line if it fits, and otherwise with
-   * an argument on each.
-   *
-   * @param {ReferenceFunction} item The function.
-   * @param {string} [name] The name to write, by default the function's.
-   * @returns {Array<string>} The lines.
-   */
-  static signatureOf(item, name = item.name) {
-    const { args, resultType, resultIsOptional } = item;
-    const written = args.map((arg) => LayoutUtil.argOf(arg));
-    const result  = (resultType === null)
-      ? ''
-      : ` :: ${resultIsOptional ? '?' : ''}${resultType}`;
-    const line    = `${name}(${written.join(', ')})${result}`;
-
-    if ((line.length <= MarkdownFiller.WIDTH) || (args.length === 0)) {
-      return [line];
-    }
-
-    return [
-      `${name}(`,
-      ...written.map((arg, i) =>
-        `  ${arg}${(i === written.length - 1) ? '' : ','}`),
-      `)${result}`
-    ];
-  }
-
-  /**
    * Makes a file's text from its lines.
    *
    * @param {Array<string>} lines The lines.
@@ -216,21 +126,6 @@ export class LayoutUtil {
    */
   static textOf(lines) {
     return `${lines.join('\n')}\n`;
-  }
-
-  /**
-   * Writes a name with its type, and with a `?` if it may be absent: before
-   * the type, or after the name if it has none.
-   *
-   * @param {string} name The name.
-   * @param {?string} type The type, or `null` for none.
-   * @param {boolean} isOptional Whether what it names may be absent.
-   * @returns {string} The text.
-   */
-  static typed(name, type, isOptional) {
-    const opt = isOptional ? '?' : '';
-
-    return (type === null) ? `${name}${opt}` : `${name} :: ${opt}${type}`;
   }
 
   /**

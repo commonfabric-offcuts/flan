@@ -1,4 +1,5 @@
 import { FencedBlock } from './FencedBlock.js';
+import { HeadingAnchors } from './HeadingAnchors.js';
 import { MarkdownHeading } from './MarkdownHeading.js';
 import { MarkdownLink } from './MarkdownLink.js';
 
@@ -132,37 +133,14 @@ export class MarkdownDoc {
   static #SETEXT_REGEX = /^ {0,3}(=+|-+)[ \t]*$/;
 
   /**
-   * Makes the anchor (GitHub's "slug") for a heading's text, before any
-   * de-duplicating suffix. Based on `github-slugger`'s `slug()` (see this
-   * tooling's `README.md`), and removing what its `script/generate-regex.js`
-   * removes: everything but letters, marks, decimal and letter numbers,
-   * connector punctuation, surrogates, the space, `-`, and anything
-   * alphabetic (such as a circled letter, a symbol). Its tables are Unicode
-   * 13's, and the regular expression here uses the engine's, so the two can
-   * differ only for characters assigned since.
+   * Makes the anchor for a heading, before any de-duplicating suffix (see
+   * `HeadingAnchors`).
    *
    * @param {string} heading The heading's text, as written in Markdown.
    * @returns {string} The anchor.
    */
   static slugOf(heading) {
-    const codes = [];
-    let   text  = heading.replace(/(`+)(.+?)\1/g, (...match) => {
-      codes.push(match[2]);
-      return `\uE000${codes.length - 1}\uE000`;
-    });
-
-    text = text
-      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-      .replace(/<[^>]*>/g, '')
-      .replace(/\*+/g, '')
-      .replace(/(^|[^\p{L}\p{N}])_+|_+(?=[^\p{L}\p{N}]|$)/gu, '$1')
-      .replace(/\uE000(\d+)\uE000/g, (...match) => codes[Number(match[1])]);
-
-    return text
-      .trim()
-      .toLowerCase()
-      .replace(/[^\p{L}\p{M}\p{Nd}\p{Nl}\p{Pc}\p{Cs}\p{Alphabetic} -]/gu, '')
-      .replace(/ /g, '-');
+    return HeadingAnchors.slugOf(MarkdownDoc.#plainTextOf(heading));
   }
 
   /**
@@ -363,17 +341,11 @@ export class MarkdownDoc {
    */
   static #findHeadings(lines, prose) {
     const headings = [];
-    const counts   = new Map();
+    const anchors  = new HeadingAnchors();
 
-    // The numbering of a repeat is based on `github-slugger`'s
-    // `BananaSlug.slug()`.
     const add = (level, text) => {
-      const slug  = MarkdownDoc.slugOf(text);
-      const count = counts.get(slug) ?? 0;
-
-      counts.set(slug, count + 1);
       headings.push(new MarkdownHeading(
-        level, text, (count === 0) ? slug : `${slug}-${count}`));
+        level, text, anchors.add(MarkdownDoc.#plainTextOf(text))));
     };
 
     for (let i = 0; i < lines.length; i++) {
@@ -394,6 +366,28 @@ export class MarkdownDoc {
     }
 
     return headings;
+  }
+
+  /**
+   * Gets the text of a heading, with nothing of how it is marked: no
+   * backticks, no link's destination, no HTML tag, and no emphasis.
+   *
+   * @param {string} heading The heading's text, as written in Markdown.
+   * @returns {string} The plain text.
+   */
+  static #plainTextOf(heading) {
+    const codes = [];
+    const text  = heading.replace(/(`+)(.+?)\1/g, (...match) => {
+      codes.push(match[2]);
+      return `\uE000${codes.length - 1}\uE000`;
+    });
+
+    return text
+      .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
+      .replace(/<[^>]*>/g, '')
+      .replace(/\*+/g, '')
+      .replace(/(^|[^\p{L}\p{N}])_+|_+(?=[^\p{L}\p{N}]|$)/gu, '$1')
+      .replace(/\uE000(\d+)\uE000/g, (...match) => codes[Number(match[1])]);
   }
 
   static {

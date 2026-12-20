@@ -3,15 +3,19 @@
  *
  *     node build-site.js <project-dir> <site-dir> <work-dir> <tree-sitter>
  *
- * It reads the Markdown of `docs/manual/` and `docs/reference/`, and the
- * project's `README.md`, which is the front page, and writes the site to
+ * It reads the Markdown of `docs/manual/`, and of the project's `README.md`,
+ * which is the front page, and it makes the pages of the reference from the doc
+ * comments of the system Flan modules and skeletons (see `ProjectReader`, which
+ * needs the built JS tree, and `ReferencePages`). It writes the site to
  * `<site-dir>`, which is made anew. `<tree-sitter>` is the path of the
  * Tree-sitter CLI, which it highlights code with, by way of files in
  * `<work-dir>`; the built grammars are in `<project-dir>/out/`. Then it checks
  * the links of what it made.
  *
- * It prints each problem in the Markdown (see `MarkdownReader`) and in what it
- * made, all of them in one run, and a count of what is highlighted.
+ * It prints each problem in the Markdown, that of the doc comments included
+ * (see `MarkdownReader`), and in what it made, all of them in one run, and a
+ * count of what is highlighted. If the reference cannot be made from the doc
+ * comments as they are, it prints why, and makes nothing.
  *
  * Exits 0 if all is well, 1 with a report if not, 2 on usage problems.
  */
@@ -24,17 +28,22 @@ import { argv, exit } from 'node:process';
 import { fileURLToPath } from 'node:url';
 
 import { DocFiles } from '../lint/DocFiles.js';
+import { ProjectReader } from '../reference/ProjectReader.js';
+import { ReferenceProblems } from '../reference/ReferenceProblems.js';
 import { Highlighter } from './Highlighter.js';
 import { MarkdownReader } from './MarkdownReader.js';
 import { PageLayout } from './PageLayout.js';
+import { ReferencePages } from './ReferencePages.js';
 import { SiteChecker } from './SiteChecker.js';
+import { SiteDoc } from './SiteDoc.js';
 import { SiteNav } from './SiteNav.js';
 import { SitePaths } from './SitePaths.js';
 
-/** @typedef {import('./SiteDoc.js').SiteDoc} SiteDoc */
+/** The Markdown which the site has a page for each file of. */
+const MARKDOWN_REGEX = /^(?:README\.md$|docs\/manual\/)/;
 
-/** The directories whose pages the site has, in order. */
-const ROOT_DIRS = ['docs/manual', 'docs/reference'];
+/** The directories of the site which the navigation has at its top. */
+const ROOT_DIRS = ['manual', 'reference'];
 
 /**
  * Counts what is highlighted, by the kind of block it is in.
@@ -81,11 +90,47 @@ async function main() {
     return 2;
   }
 
-  const readers = (await DocFiles.load(projectDir))
-    .filter(({ path }) => (path === PageLayout.HOME_PATH)
-      || ROOT_DIRS.some((dir) => path.startsWith(`${dir}/`)))
-    .map((doc) => new MarkdownReader(doc));
-  const docs    = readers.map((reader) => reader.read());
+  let namespaces;
+
+  try {
+    namespaces = await ProjectReader.read(projectDir);
+  } catch (e) {
+    if (!(e instanceof ReferenceProblems)) {
+      throw e;
+    }
+
+    for (const problem of e.problems) {
+      console.log(`FAIL ${problem}`);
+    }
+
+    return 1;
+  }
+
+  const files   = (await DocFiles.load(projectDir))
+    .filter(({ path }) => MARKDOWN_REGEX.test(path));
+  const paths   = new SitePaths(
+    [
+      ...files.map(({ path }) => SitePaths.placeOf(path)),
+      ...ReferencePages.pagesOf(namespaces)
+    ],
+    (path) => {
+      const stats = statSync(join(projectDir, path), { throwIfNoEntry: false });
+
+      if (!stats) {
+        return null;
+      }
+
+      return stats.isDirectory() ? 'dir' : 'file';
+    });
+  const pageOf  = (path) => paths.pageOf(path);
+  const readers = files.map((file) => new MarkdownReader(file, pageOf));
+
+  const reference = new ReferencePages(namespaces, pageOf);
+  const docs      = [
+    ...files.map(({ path }, i) =>
+      new SiteDoc(SitePaths.placeOf(path), [path], readers[i].read())),
+    ...reference.render()
+  ];
 
   const highlighter =
     new Highlighter(cliPath, join(projectDir, 'out'), workDir);
@@ -98,32 +143,20 @@ async function main() {
   const images = new Set(docs
     .flatMap((doc) => doc.nodesOf('image'))
     .map((node) => node.get('path')));
-  const paths  = new SitePaths(
-    [...docs.map((doc) => doc.path), ...images],
-    (path) => {
-      const stats = statSync(join(projectDir, path), { throwIfNoEntry: false });
-
-      if (!stats) {
-        return null;
-      }
-
-      return stats.isDirectory() ? 'dir' : 'file';
-    });
   const layout = new PageLayout(paths, new SiteNav(docs, ROOT_DIRS),
     (segment) => highlighter.get(segment));
 
   // What to copy to each path on the site, and the pages there.
   const copies = new Map([
     [
-      SitePaths.sitePathOf(PageLayout.STYLE_PATH),
+      PageLayout.STYLE_PLACE,
       join(dirname(fileURLToPath(import.meta.url)), 'style.css')
     ],
     ...[...images].map((path) =>
       /** @type {[string, string]} */ (
-        [SitePaths.sitePathOf(path), join(projectDir, path)]))
+        [SitePaths.placeOf(path), join(projectDir, path)]))
   ]);
-  const pages  = new Map(docs.map(
-    (doc) => [SitePaths.sitePathOf(doc.path), layout.render(doc)]));
+  const pages  = new Map(docs.map((doc) => [doc.page, layout.render(doc)]));
 
   rmSync(siteDir, { recursive: true, force: true });
 
@@ -147,8 +180,10 @@ async function main() {
       /** @type {[string, ?string]} */ (
         [path, readFileSync(join(siteDir, path), 'utf-8')]))
   ])).problems();
-  const problems     =
-    [...readers.flatMap((reader) => reader.problems), ...linkProblems];
+  const problems     = [
+    ...readers.flatMap((reader) => reader.problems), ...reference.problems,
+    ...linkProblems
+  ];
 
   for (const problem of problems) {
     console.log(`FAIL ${problem}`);

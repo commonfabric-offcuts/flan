@@ -5,16 +5,16 @@ import { NavNode } from './NavNode.js';
 /** @typedef {import('./SiteDoc.js').SiteDoc} SiteDoc */
 
 /**
- * The site's navigation, made from where the documents' sources are, and from
- * the contents which they list. Runtime-neutral.
+ * The site's navigation, made from where the pages are, and from the contents
+ * which they list. Runtime-neutral.
  *
- * The page of a directory's `README.md` has the directory's other pages under
- * it, and so does the page <code><i>name</i>.md</code> beside a directory
+ * A directory's `index.html` has the directory's other pages under it, and so
+ * does the page <code><i>name</i>.html</code> beside a directory
  * <code><i>name</i>/</code>. Pages are in the order in which the nearest
- * `README.md` above them lists them, and then come any it does not list.
+ * `index.html` above them lists them, and then come any it does not list.
  */
 export class SiteNav {
-  /** @type {ReadonlyMap<string, SiteDoc>} The documents, by path. */
+  /** @type {ReadonlyMap<string, SiteDoc>} The documents, by page. */
   #docs;
 
   /** @type {ReadonlyArray<NavNode>} The places at the top, in order. */
@@ -25,12 +25,12 @@ export class SiteNav {
    *
    * @param {Array<SiteDoc>} docs The documents.
    * @param {Array<string>} rootDirs The directories to have at the top, in
-   *   order. Each has a `README.md`.
+   *   order. Each has an `index.html`.
    */
   constructor(docs, rootDirs) {
-    this.#docs  = new Map(docs.map((doc) => [doc.path, doc]));
+    this.#docs  = new Map(docs.map((doc) => [doc.page, doc]));
     this.#roots = Object.freeze(rootDirs.map((dir) =>
-      this.#nodeOf(`${dir}/README.md`, dir, [])));
+      this.#nodeOf(`${dir}/index.html`, dir, [])));
     Object.freeze(this);
   }
 
@@ -49,12 +49,12 @@ export class SiteNav {
    * page's sections.
    *
    * @param {SiteDoc} doc The document of the page.
-   * @param {(path: string) => string} hrefOf Function which gets the link from
-   *   the page to the one of a source.
+   * @param {(page: string) => string} hrefOf Function which gets the link from
+   *   the page to another.
    * @returns {string} The HTML.
    */
   htmlFor(doc, hrefOf) {
-    const trail = new Set(this.trailTo(doc.path));
+    const trail = new Set(this.trailTo(doc.page));
 
     const listOf = (nodes, depth) => {
       const items = nodes.map((node) => {
@@ -63,7 +63,7 @@ export class SiteNav {
           (depth === 0) || (node.doc === null) || trail.has(node);
 
         return `<li>${node.doc
-          ? `<a href="${HtmlUtil.escape(hrefOf(node.doc.path))}"${isCurrent ? ' aria-current="page"' : ''}>${node.label}</a>`
+          ? `<a href="${HtmlUtil.escape(hrefOf(node.doc.page))}"${isCurrent ? ' aria-current="page"' : ''}>${node.label}</a>`
           : `<span>${node.label}</span>`
         }${isCurrent ? SiteNav.#sectionsOf(doc) : ''
         }${(isOpen && (node.children.length !== 0))
@@ -80,20 +80,20 @@ export class SiteNav {
   /**
    * Finds the way to a page.
    *
-   * @param {string} path The path of the page's source.
+   * @param {string} page The path of the page.
    * @returns {Array<NavNode>} The places from one at the top to the page's,
    *   both included; empty if the page is not in the navigation.
    */
-  trailTo(path) {
-    return this.#roots.flatMap((root) => root.trailTo(path));
+  trailTo(page) {
+    return this.#roots.flatMap((root) => root.trailTo(page));
   }
 
   /**
-   * Makes the places in a directory, but for the page of its `README.md`.
+   * Makes the places in a directory, but for its `index.html`.
    *
    * @param {string} dir The directory.
-   * @param {ReadonlyArray<string>} contents The paths which the nearest
-   *   `README.md` lists, in order.
+   * @param {ReadonlyArray<string>} contents The pages which the nearest
+   *   `index.html` lists, in order.
    * @returns {Array<NavNode>} The places, in order.
    */
   #nodesIn(dir, contents) {
@@ -102,12 +102,11 @@ export class SiteNav {
     // which has it.
     const names = new Map();
 
-    for (const path of this.#docs.keys()) {
-      if (path.startsWith(`${dir}/`) && (path !== `${dir}/README.md`)) {
-        const [name] = path.slice(dir.length + 1).split('/');
-        const base   = name.replace(/\.md$/, '');
-        const at     = contents.findIndex((listed) =>
-          (listed === path) || (path === `${listed}/README.md`));
+    for (const page of this.#docs.keys()) {
+      if (page.startsWith(`${dir}/`) && (page !== `${dir}/index.html`)) {
+        const [name] = page.slice(dir.length + 1).split('/');
+        const base   = name.replace(/\.html$/, '');
+        const at     = contents.indexOf(page);
 
         names.set(base, Math.min(
           names.get(base) ?? Infinity, (at < 0) ? Infinity : at));
@@ -119,9 +118,9 @@ export class SiteNav {
         ((a < b) || ((a === b) && (nameA < nameB))) ? -1 : 1)
       .map(([name]) => {
         const full = `${dir}/${name}`;
-        const page = this.#docs.has(`${full}.md`)
-          ? `${full}.md`
-          : `${full}/README.md`;
+        const page = this.#docs.has(`${full}.html`)
+          ? `${full}.html`
+          : `${full}/index.html`;
 
         return this.#nodeOf(page, full, contents);
       });
@@ -130,18 +129,18 @@ export class SiteNav {
   /**
    * Makes one place.
    *
-   * @param {string} path The path of its page's source, which need not exist.
+   * @param {string} page The path of its page, which need not exist.
    * @param {string} dir The directory of those under it, which need not exist.
-   * @param {ReadonlyArray<string>} contents The paths which the nearest
-   *   `README.md` above it lists, in order.
+   * @param {ReadonlyArray<string>} contents The pages which the nearest
+   *   `index.html` above it lists, in order.
    * @returns {NavNode} The place.
    */
-  #nodeOf(path, dir, contents) {
-    const doc = this.#docs.get(path);
+  #nodeOf(page, dir, contents) {
+    const doc = this.#docs.get(page);
 
     return doc
       ? new NavNode(doc, HtmlRenderer.labelOf(doc.title.children),
-        this.#nodesIn(dir, path.endsWith('/README.md') ? doc.contents : contents))
+        this.#nodesIn(dir, page.endsWith('/index.html') ? doc.contents : contents))
       : new NavNode(null, SiteNav.#groupLabelOf(dir),
         this.#nodesIn(dir, contents));
   }
@@ -155,9 +154,9 @@ export class SiteNav {
    * no page.
    */
   static #GROUP_LABELS = new Map([
-    ['docs/manual/formats',  'Formats'],
-    ['docs/reference/core',  '<code>core:</code>'],
-    ['docs/reference/sys',   '<code>sys:</code>']
+    ['manual/formats', 'Formats'],
+    ['reference/core', '<code>core:</code>'],
+    ['reference/sys',  '<code>sys:</code>']
   ]);
 
   /**
@@ -170,7 +169,7 @@ export class SiteNav {
     const label = SiteNav.#GROUP_LABELS.get(dir);
 
     if (label === undefined) {
-      throw new Error(`${dir}: Expected a \`README.md\`, or a label for it in \`SiteNav\`.`);
+      throw new Error(`${dir}: Expected an \`index.html\`, or a label for it in \`SiteNav\`.`);
     }
 
     return label;

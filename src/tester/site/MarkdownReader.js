@@ -4,18 +4,18 @@ import { PageLinks } from '../reference/PageLinks.js';
 import { CodePart } from './CodePart.js';
 import { DocNode } from './DocNode.js';
 import { HtmlUtil } from './HtmlUtil.js';
-import { SiteDoc } from './SiteDoc.js';
 import { marked } from 'marked';
 
 /** @typedef {import('./CodePart.js').TypeCodeKind} TypeCodeKind */
 /** @typedef {import('./CodePart.js').TypeLanguage} TypeLanguage */
 /** @typedef {import('./DocNode.js').TypeNodeType} TypeNodeType */
+/** @typedef {import('./SitePaths.js').TypePageOf} TypePageOf */
 
 /**
- * Reads a Markdown file into a document tree. This is the one part of the
- * site's tools which has to do with Markdown: it alone uses the Markdown
- * library (`marked`), and only for its lexer, and what it makes has nothing of
- * Markdown in it. Runtime-neutral.
+ * Reads Markdown, that of a whole file or of a part of one, into a document
+ * tree. This is the one part of the site's tools which has to do with Markdown:
+ * it alone uses the Markdown library (`marked`), and only for its lexer, and
+ * what it makes has nothing of Markdown in it. Runtime-neutral.
  *
  * It reads what the docs use, and throws an error for a construct which they do
  * not. Text which is valid Markdown, but is surely not what its author meant,
@@ -33,6 +33,9 @@ import { marked } from 'marked';
 export class MarkdownReader {
   /** @type {MarkdownDoc} The file, for its headings' anchors and its code. */
   #doc;
+
+  /** @type {TypePageOf} Function which gets the page a link's path means. */
+  #pageOf;
 
   /** @type {number} How many headings have been read. */
   #headingCount = 0;
@@ -61,10 +64,14 @@ export class MarkdownReader {
   /**
    * Constructs an instance.
    *
-   * @param {MarkdownDoc} doc The file.
+   * @param {MarkdownDoc} doc The file. Its links are relative to its path, and
+   *   a problem is reported at its path and its lines.
+   * @param {TypePageOf} pageOf Function which gets the page which a link to a
+   *   path means, or `null` if it means what is at the path.
    */
-  constructor(doc) {
+  constructor(doc, pageOf) {
     this.#doc      = doc;
+    this.#pageOf   = pageOf;
     this.#text     = doc.textWithLinks((destination) => destination);
     this.#examples = new Map(
       CommandExampleBlock.allIn(doc).map((block) => [block.line, block]));
@@ -83,9 +90,9 @@ export class MarkdownReader {
   }
 
   /**
-   * Reads the whole file.
+   * Reads all of it.
    *
-   * @returns {SiteDoc} The document.
+   * @returns {Array<DocNode>} The blocks, in order.
    */
   read() {
     const blocks = [];
@@ -104,7 +111,7 @@ export class MarkdownReader {
       throw this.#error('The headings or the fenced blocks are not those which `MarkdownDoc` finds', '');
     }
 
-    return new SiteDoc(this.#doc.path, blocks);
+    return blocks;
   }
 
   /**
@@ -316,14 +323,9 @@ export class MarkdownReader {
   #imageFrom(tag) {
     const attributes = new Map([...tag.matchAll(/\s([a-z]+)="([^"]*)"/g)]
       .map(([, name, value]) => [name, HtmlUtil.unescape(value)]));
-    const target = this.#targetOf(attributes.get('src') ?? '');
-
-    if (!('path' in target)) {
-      throw this.#error('Image which is not a file here', tag);
-    }
 
     return new DocNode('image', {
-      path:  target.path,
+      path:  this.#pathOf(attributes.get('src') ?? ''),
       alt:   attributes.get('alt') ?? '',
       width: attributes.get('width') ?? null
     });
@@ -458,6 +460,17 @@ export class MarkdownReader {
   }
 
   /**
+   * Gets the path which a relative destination names.
+   *
+   * @param {string} destination The destination, without any anchor.
+   * @returns {string} The path, relative to the project directory.
+   */
+  #pathOf(destination) {
+    return PageLinks.resolve(
+      this.#doc.path, decodeURIComponent(destination)).replace(/\/$/, '');
+  }
+
+  /**
    * Gets the place of a piece of text, for a report.
    *
    * @param {string} raw The text, which has not been advanced past.
@@ -475,8 +488,7 @@ export class MarkdownReader {
    * Gets what a link's destination names.
    *
    * @param {string} destination The destination.
-   * @returns {{ url: string } | { path: string, anchor: ?string }} The
-   *   attributes of a `link` to it.
+   * @returns {Record<string, ?string>} The attributes of a `link` to it.
    */
   #targetOf(destination) {
     if (/^[a-z][a-z0-9+.-]*:/i.test(destination)) {
@@ -485,14 +497,12 @@ export class MarkdownReader {
       throw this.#error('Link which is not relative', `(${destination})`);
     }
 
-    const [path, anchor] = destination.split('#').map(decodeURIComponent);
+    const [written, hash] = destination.split('#');
+    const path   = (written === '') ? this.#doc.path : this.#pathOf(written);
+    const anchor = (hash === undefined) ? null : decodeURIComponent(hash);
+    const page   = this.#pageOf(path);
 
-    return {
-      path: (path === '')
-        ? this.#doc.path
-        : PageLinks.resolve(this.#doc.path, path).replace(/\/$/, ''),
-      anchor: anchor ?? null
-    };
+    return (page === null) ? { path, anchor } : { page, anchor };
   }
 
   /**
@@ -532,7 +542,8 @@ export class MarkdownReader {
   /**
    * @type {ReadonlyMap<TypeCodeKind, ReadonlyArray<TypeLanguage>>} The
    * languages which each kind of block may be in. One of type `other` may be a
-   * signature, and one of FVAL1 the shape of a value, with types in it.
+   * signature, which Markdown does not tell from anything else, and one of
+   * FVAL1 the shape of a value, with types in it.
    */
   static #LANGUAGES = new Map([
     ['flan',  ['flan']],

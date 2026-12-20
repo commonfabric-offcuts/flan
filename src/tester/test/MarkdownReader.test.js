@@ -4,6 +4,13 @@ import { MarkdownReader } from 'flan-tester/site/MarkdownReader.js';
 
 /** @typedef {import('flan-tester/site/DocNode.js').DocNode} DocNode */
 
+/** The page for each path of a made-up project which has one. */
+const PAGES = new Map([
+  ['docs/manual/a/b.md', 'b.html'],
+  ['docs/manual/a/c.md', 'c.html'],
+  ['docs/manual/d', 'd.html']
+]);
+
 /**
  * Reads a page.
  *
@@ -14,10 +21,11 @@ import { MarkdownReader } from 'flan-tester/site/MarkdownReader.js';
  */
 function read(text, path = 'docs/manual/x.md') {
   const reader = new MarkdownReader(
-    new MarkdownDoc(path, `Title\n=====\n\n${text}\n`));
-  const doc    = reader.read();
+    new MarkdownDoc(path, `Title\n=====\n\n${text}\n`),
+    (each) => PAGES.get(each) ?? null);
+  const nodes  = reader.read().slice(1);
 
-  return { nodes: doc.blocks.slice(1), problems: reader.problems };
+  return { nodes, problems: reader.problems };
 }
 
 /**
@@ -78,18 +86,18 @@ describe('read()', () => {
   test.each`
     destination           | expected
     ${'https://x.y/#z'}   | ${{ url: 'https://x.y/#z' }}
-    ${'#z'}               | ${{ path: 'docs/manual/a/b.md', anchor: 'z' }}
-    ${'./c.md'}           | ${{ path: 'docs/manual/a/c.md', anchor: null }}
+    ${'#z'}               | ${{ page: 'b.html', anchor: 'z' }}
+    ${'./c.md'}           | ${{ page: 'c.html', anchor: null }}
+    ${'../d/#%C3%A9'}     | ${{ page: 'd.html', anchor: 'é' }}
     ${'../README.md#q'}   | ${{ path: 'docs/manual/README.md', anchor: 'q' }}
     ${'../../../src/'}    | ${{ path: 'src', anchor: null }}
   `('resolves the link `$destination`', ({ destination, expected }) => {
     const { nodes } = read(`[a](${destination})`, 'docs/manual/a/b.md');
     const link      = nodes[0].children[0];
 
-    for (const [name, value] of Object.entries(expected)) {
-      expect(link.get(name)).toBe(value);
+    for (const name of ['url', 'page', 'path', 'anchor']) {
+      expect(link.has(name) ? link.get(name) : undefined).toBe(expected[name]);
     }
-    expect(link.has('url')).toBe('url' in expected);
   });
 
   test('reads an image', () => {
@@ -169,6 +177,17 @@ describe('problems', () => {
     expect(read('# b').problems)
       .toStrictEqual(['docs/manual/x.md:4: A page has one title: # b']);
   });
+});
+
+test('reports a problem by its line, under blank lines too', () => {
+  const reader = new MarkdownReader(
+    new MarkdownDoc('src/x.flan', '\n\n\nAn x.\n\nOf `y\\`.` kind.'),
+    () => null);
+
+  expect(reader.read().map((node) => node.type))
+    .toStrictEqual(['paragraph', 'paragraph']);
+  expect(reader.problems.map((problem) => problem.split(': ')[0]))
+    .toStrictEqual(['src/x.flan:6']);
 });
 
 describe('what it does not read', () => {

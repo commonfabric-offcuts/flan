@@ -108,7 +108,7 @@ export class ModuleReader {
    */
   read() {
     const {
-      scheme, name, sourcePath, skeletonOf = null, isBesideModule = false,
+      scheme, name, sourcePath, text, skeletonOf = null, isBesideModule = false,
       classes, skeleton
     } = this.#module;
     const doc     = isBesideModule
@@ -125,6 +125,7 @@ export class ModuleReader {
 
     return new ReferenceNamespace({
       scheme, name, sourcePath, doc, exports, skeleton, classes,
+      sourceText: text,
       isSkeleton: skeletonOf !== null
     });
   }
@@ -137,7 +138,7 @@ export class ModuleReader {
    *   the skeleton as it is.
    */
   readClass() {
-    const { sourcePath, builtInClass } = this.#module;
+    const { sourcePath, text, builtInClass } = this.#module;
     const builtIn  = /** @type {BuiltInClass} */ (builtInClass);
     const { name } = builtIn;
     const node     = this.#definitions.get(name);
@@ -164,11 +165,12 @@ export class ModuleReader {
     const result    = {
       builtIn,
       sourcePath,
-      doc:       this.#docOf(node.doc, owner),
-      construct: (construct === null)
+      sourceText: text,
+      doc:        this.#docOf(node.doc, owner),
+      construct:  (construct === null)
         ? null
         : this.#constructorOf(construct, owner),
-      methods:   node.instanceMethods.map((m) => this.#methodOf(m, name))
+      methods:    node.instanceMethods.map((m) => this.#methodOf(m, name))
     };
 
     this.#throwIfProblems();

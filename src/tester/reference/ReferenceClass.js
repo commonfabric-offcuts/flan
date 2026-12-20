@@ -15,6 +15,9 @@ export class ReferenceClass {
    */
   #sourcePath;
 
+  /** @type {string} The text of its skeleton's file, to find a doc in. */
+  #sourceText;
+
   /** @type {string} The text of its doc comment. */
   #doc;
 
@@ -33,14 +36,17 @@ export class ReferenceClass {
   /**
    * Constructs an instance.
    *
-   * @param {{ builtIn: BuiltInClass, sourcePath: string, doc: string,
-   *   construct: ?ReferenceFunction,
+   * @param {{ builtIn: BuiltInClass, sourcePath: string, sourceText?: string,
+   *   doc: string, construct: ?ReferenceFunction,
    *   methods: Array<ReferenceFunction> }} fields What it is made of (see the
-   *   fields).
+   *   fields); the file's text is empty, by default.
    */
-  constructor({ builtIn, sourcePath, doc, construct, methods }) {
+  constructor({
+    builtIn, sourcePath, sourceText = '', doc, construct, methods
+  }) {
     this.#builtIn    = builtIn;
     this.#sourcePath = sourcePath;
+    this.#sourceText = sourceText;
     this.#doc        = doc;
     this.#construct  = construct;
     this.#methods    = Object.freeze([...methods]);
@@ -75,6 +81,11 @@ export class ReferenceClass {
   /** @returns {string} The path of its skeleton's file. */
   get sourcePath() {
     return this.#sourcePath;
+  }
+
+  /** @returns {string} The text of its skeleton's file. */
+  get sourceText() {
+    return this.#sourceText;
   }
 
   static {
