@@ -21,6 +21,9 @@ export class MarkdownDoc {
   /** @type {string} The path, as given. */
   #path;
 
+  /** @type {string} The text, as given. */
+  #text;
+
   /** @type {ReadonlyArray<FencedBlock>} The fenced blocks, in order. */
   #blocks;
 
@@ -41,6 +44,7 @@ export class MarkdownDoc {
     const prose = [...lines];
 
     this.#path   = path;
+    this.#text   = text;
     this.#blocks = Object.freeze(MarkdownDoc.#findBlocks(lines, prose));
 
     const proseText = MarkdownDoc.#blankOut(prose.join('\n'));
@@ -76,6 +80,25 @@ export class MarkdownDoc {
   /** @returns {string} The path. */
   get path() {
     return this.#path;
+  }
+
+  /**
+   * Gets the text with each link's destination replaced by what a function
+   * makes of it, and everything else as it was.
+   *
+   * @param {(destination: string) => string} replace The function.
+   * @returns {string} The text.
+   */
+  textWithLinks(replace) {
+    let result = '';
+    let at     = 0;
+
+    for (const { offset, destination } of this.#links) {
+      result += this.#text.slice(at, offset) + replace(destination);
+      at = offset + destination.length;
+    }
+
+    return result + this.#text.slice(at);
   }
 
   //
@@ -136,8 +159,9 @@ export class MarkdownDoc {
   }
 
   /**
-   * Finds the fenced blocks, and blanks their lines (fences included) in the
-   * given copy of the lines, leaving the prose.
+   * Finds the fenced blocks, and blanks their lines (fences included, each
+   * character made a space, so that offsets stay as they were) in the given
+   * copy of the lines, leaving the prose.
    *
    * @param {Array<string>} lines The lines.
    * @param {Array<string>} prose The copy to blank the blocks out of.
@@ -169,7 +193,7 @@ export class MarkdownDoc {
       }
 
       for (let i = start; (i <= at) && (i < lines.length); i++) {
-        prose[i] = '';
+        prose[i] = ' '.repeat(lines[i].length);
       }
 
       blocks.push(new FencedBlock(
@@ -316,7 +340,7 @@ export class MarkdownDoc {
       const offset = match.index + match[0].indexOf(destination);
       const line   = text.slice(0, offset).split('\n').length;
 
-      links.push(new MarkdownLink(line, destination));
+      links.push(new MarkdownLink(line, offset, destination));
     }
 
     return links;

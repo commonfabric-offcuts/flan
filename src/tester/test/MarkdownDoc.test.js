@@ -44,6 +44,21 @@ describe('blocks', () => {
   });
 });
 
+describe('textWithLinks()', () => {
+  test('replaces each destination, and nothing else', () => {
+    const text = [
+      '[a](one.md) `[b](one.md)` <a href="two.md">c</a>', '',
+      '```', '[d](one.md)', '```', '', '![e](<one two.md> "One")', ''
+    ].join('\n');
+
+    expect(new MarkdownDoc('x.md', text).textWithLinks((d) => `<${d}>`))
+      .toBe([
+        '[a](<one.md>) `[b](one.md)` <a href="<two.md>">c</a>', '',
+        '```', '[d](one.md)', '```', '', '![e](<<one two.md>> "One")', ''
+      ].join('\n'));
+  });
+});
+
 describe('links', () => {
   test('finds inline links and images, with titles and angle brackets', () => {
     expect(destinations(

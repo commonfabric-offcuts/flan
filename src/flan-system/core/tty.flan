@@ -1,18 +1,19 @@
 ---
-Terminal palettes: the members of `core:tty` written in Flan, a system
-Flan module (see `../README.md`; the manual's `runtime/tty.md` specifies
-it). It exports `resolvePalette` and `overlayPalette`, which join the
+Operations on terminal palettes: resolving one for a color depth, and laying
+one over another. The manual's page on [terminal
+palettes](../../../docs/manual/runtime/tty.md) specifies them, and the
 source's built-in members, `defaultPalettes` and `modeOf`.
 
-A palette record maps each span kind (or `default`) to a style record, or
-`null`; a style record has any of `bold` and `dim` (each a `boolean` or
-`null`), and `color` and `background` (each a color, or `null`). A color is
-one color, as a string: one of the sixteen standard colors' names, an
-`xterm<N>` index from `xterm0` through `xterm255`, or an RGB value, `#` and
-three or six hex digits. In a palette record which is not yet resolved, it
-may also be a record of the color per depth, with any of `ansi16` (a
-standard color's name), `xterm256` (an `xterm<N>` index), and `rgb` (an RGB
-value).
+A **palette record** maps each span kind (or `default`) to a **style
+record**, or `null`. A style record has any of `bold` and `dim` (each a
+`boolean` or `null`), and `color` and `background` (each a color, or `null`).
+
+A color is one color, as a string: one of the sixteen standard colors'
+names, an `xterm<N>` index from `xterm0` through `xterm255`, or an RGB value,
+`#` and three or six hex digits. In a palette record which is not yet
+resolved, it may also be a record of the color per depth, with any of
+`ansi16` (a standard color's name), `xterm256` (an `xterm<N>` index), and
+`rgb` (an RGB value).
 ---
 
 import { raise } from sys:moduleErrors
@@ -525,9 +526,13 @@ fn checkPalette(facts :: Record, index :: Int, palette) :: void {
 }
 
 ---
-Gives a palette record with each color, the `color` and the `background`
-of each style record, replaced by the one color it is at a depth (see
-`atDepth()`), everything else kept as it is.
+Resolves the colors of a palette record for a depth. Each color, the `color`
+and the `background` of each style record, is replaced by the one color it is
+at the depth, and everything else is kept as it is.
+
+A color given at the depth is that color. One not given there is derived from
+the most precise one given: by the xterm tables to a more precise depth, and as
+the nearest color to a less precise one.
 
 * args:
   * palette: The palette record.
@@ -564,12 +569,14 @@ export fn resolvePalette(palette, depth) :: Record {
 }
 
 ---
-Gives a palette record laid over another, name by name and property by
-property: for each name the overrides give a style record, each property
-it gives replaces the palette's, each it gives as `null` is removed, and
-each it leaves out is kept, over the palette's entry for the name or over
-the empty style; a name the overrides give as `null` has no entry in the
-result; and a name they leave out keeps the palette's entry.
+Lays one palette record over another, name by name and property by property.
+What the result has for a name depends on what the overrides have for it:
+
+* For a style record, the result has the palette's entry for the name, or the
+  empty style if it has none, changed by each property which the overrides
+  give: `null` removes the property, and any other value replaces it.
+* For `null`, the result has no entry for the name.
+* For a name they leave out, the result has the palette's entry.
 
 * args:
   * palette: The palette record.

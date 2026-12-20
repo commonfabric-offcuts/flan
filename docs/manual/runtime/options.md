@@ -33,11 +33,12 @@ $ flan
 }
 ```
 
-It is written in Flan, as [system Flan](../../../src/flan-system/README.md),
-the same for every implementation, and it is pure: what it gives depends
-only on its arguments. A program imports it from its [import
-source](./imports.md#sources-written-in-flan), `core:options`, which each
-vat makes its own of.
+Its [reference page](../../reference/core/options.md) is generated from its
+source. It is written in Flan, as [system
+Flan](../../../src/flan-system/README.md), the same for every implementation,
+and it is pure: what it gives depends only on its arguments. A program imports
+it from its [import source](./imports.md#sources-written-in-flan),
+`core:options`, which each vat makes its own of.
 
 ## The arguments
 

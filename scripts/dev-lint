@@ -29,10 +29,12 @@
 # `.fval` value or a `.flan` program; run against the built JS CLI,
 # `out/flan-js/bin/fvi.js`, so build first, with `scripts/dev-build --js`),
 # and `problem-reference.js --check` (the manual's runtime error catalog is
-# what the code generates; `--fix` regenerates it). Also, that each conformance
-# case's files are in their places, as `scripts/dev-tidy-conformance --check`
-# does (`--fix` puts them there). See "Linting" in
-# `docs/development/building.md`.
+# what the code generates; `--fix` regenerates it). Before those,
+# `src/tester/reference/generate-reference.js --check` (the reference,
+# `docs/reference/`, is what the doc comments of the built system Flan modules
+# generate; `--fix` regenerates it). Also, that each conformance case's files
+# are in their places, as `scripts/dev-tidy-conformance --check` does (`--fix`
+# puts them there). See "Linting" in `docs/development/building.md`.
 #
 # Rust: `cargo fmt --check` and `cargo clippy` (warnings are errors) over the
 # workspace. `--fix` runs `cargo fmt` instead of checking.
@@ -160,6 +162,15 @@ fi
 
 if (( doDocs )); then
     echo '=== Docs'
+    # The reference is generated from the system Flan's doc comments. This goes
+    # first, so that the checks below are of the files which `--fix` writes.
+    referenceArgs=("${projectDir}")
+    if (( !doFix )); then
+        referenceArgs=(--check "${referenceArgs[@]}")
+    fi
+    node "${srcDir}/tester/reference/generate-reference.js" \
+        "${referenceArgs[@]}" \
+    || (( errors++ ))
     # The manual must restate the code exactly where it quotes it.
     node "${srcDir}/tester/lint/check-docs.js" "${projectDir}" \
     || (( errors++ ))

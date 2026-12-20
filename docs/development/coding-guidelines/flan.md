@@ -23,5 +23,30 @@ docs](../../manual/flan/style.md#guards-and-their-docs), has it.
 * **The Flan stays consistent with the guide at every commit.** A change
   which adds or touches Flan writes it to the guide, and a change to the
   guide brings the existing Flan to it in the same change.
+* **A system Flan module's doc comments are also its page** in the
+  [reference](../../reference/README.md), which is generated from them (see
+  "Linting" in [building](../building.md#linting)). So those of the module and
+  of what it exports are written for a reader who has only the page, as well as
+  for one of the source:
+  * The module, each export, and each export's arguments and result have docs.
+    The generator reports any which is missing.
+  * The first sentence stands on its own, since the summaries have it alone. It
+    ends at the first `.`, `!`, or `?` before a space, so it has no abbreviation
+    such as "e.g." in it.
+  * The text does not refer to what only the source shows, such as a constant or
+    a function which is not exported. What is about the file rather than the
+    module goes into an ordinary comment.
+  * The text does not depend on the order of the module's definitions, since a
+    page has its exports in alphabetical order.
+  * An example is a fenced `console` block at the end of the description. The
+    page has it last, after the arguments and the result, and the docs lint runs
+    it as it does any [command example](../building.md#command-examples).
+  * A relative link is relative to the source file, and the generator rewrites
+    it for the page. A link to another module's file becomes one to that
+    module's page, where each export's entry is an anchor
+    (`./core/options.flan#parse`), and a link which is just an anchor
+    (`#widthof`) is to the module's own page.
+  * There are no headings, since a page's headings are its entries. There is no
+    code block made by indentation, since a fence does that.
 * **Generated cases** (the areas under `conformance/labs/`) are as their
   generators make them.

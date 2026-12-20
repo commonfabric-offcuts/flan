@@ -1,7 +1,6 @@
 ---
-The errors a module throws for its caller: a system Flan module (see this
-directory's `README.md`), which the modules in `core/` import, and which
-exports `raise`.
+Throwing an error located at the call into a module, as a built-in function's
+error is. The modules of the `core:` sources throw their problems this way.
 ---
 
 ---
@@ -24,9 +23,9 @@ frames whose span's path is not the given one.
 fn notIn(path :: String) :: Function => fn (-, frame) => (pathOf(frame) != path)
 
 ---
-Throws a problem, located at the call into the module which calls this: the
-error's stack leaves out the frames of this module's code and of the
-calling module's, so that its first frame is the call into the calling
+Throws a problem, located at the call into the module which calls this
+function. The error's stack leaves out the frames of this module's code and of
+the calling module's, so that its first frame is the call into the calling
 module, as a built-in function's error is located at its call.
 
 * args:

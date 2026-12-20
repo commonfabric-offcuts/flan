@@ -44,6 +44,9 @@ The `core:` sources, each a namespace:
 | `core:tty`         | [Terminal palettes](./tty.md): `defaultPalettes`, and the functions `modeOf`, `overlayPalette`, and `resolvePalette` (the last two written in Flan) |
 | `core:intrinsics`  | `intrinsics`: the standard set of [intrinsics](./intrinsics.md), of no vat (a program's own `intrinsics`, which the [universal prelude](#the-universal-prelude) binds, are its vat's) |
 
+The [reference](../../reference/README.md), generated from the doc comments of
+the system's Flan, has a page for each source written in Flan.
+
 The naked scheme, `core:`, binds those namespaces, each under its name
 (`base`, `dataFormats`, `errors`, `guards`, `implementation`, `options`, `tty`,
 and `intrinsics`), each the record its own source is, and nothing else. It may

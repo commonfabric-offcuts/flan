@@ -1,8 +1,7 @@
 ---
-`fvi`'s command line, as data: the description of its options which
-`core:options`' `parse()` takes (see the manual's `runtime/options.md`;
-`fvi`'s options are in `fvi/README.md`). A system Flan module (see this
-directory's `README.md`), which exports `description`.
+The command line of `fvi`, as data: the description of its options, which it
+parses its arguments by. What each option means is in the manual's page on
+[`fvi`](../../docs/manual/fvi/README.md).
 
 The parse checks each option's syntax: its name, whether it takes a value,
 and whether it may be given again. What a value must be (a format, a
@@ -61,8 +60,10 @@ const DESCRIPTION = {
 }
 
 ---
-The description of `fvi`'s options, for `core:options`' `parse()`.
+The description of `fvi`'s options, as `core:options`'
+[`parse()`](./core/options.flan#parse) takes one.
 
-* returns: The description, `DESCRIPTION`.
+* returns: The description. The key of each option is its long name in
+  lowerCamel, such as `readFormat` for `--read-format`.
 ---
 export fn description() :: Record => DESCRIPTION

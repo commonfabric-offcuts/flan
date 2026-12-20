@@ -49,6 +49,10 @@ one:
   ([`docs/manual/runtime/tty.md`](../../docs/manual/runtime/tty.md)),
   beside the source's built-in members, `defaultPalettes` and `modeOf`.
 
+The [reference](../../docs/reference/README.md) has a page for each module,
+generated from its doc comments (see the [Flan coding
+guidelines](../../docs/development/coding-guidelines/flan.md)).
+
 Beside the modules are the system **programs**, in `programs/`, each
 <code>programs/<i>name</i>.flan</code>: the implementation's own programs,
 which it runs in vats of their own (see [below](#programs)):
