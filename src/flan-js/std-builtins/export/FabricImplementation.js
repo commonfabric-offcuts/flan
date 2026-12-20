@@ -37,7 +37,7 @@ export class FabricImplementation {
    * manual's `limits.md`, "Nesting depth"), which the conformance suite
    * tests. Deeper may work; it is not checked.
    */
-  static SOURCE_NESTING_DEPTH = 256;
+  static SOURCE_NESTING_DEPTH = 64;
 
   /**
    * @type {number} The depth of recursion, in calls of Flan functions from

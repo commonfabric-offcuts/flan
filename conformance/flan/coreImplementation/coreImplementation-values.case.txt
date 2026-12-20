@@ -18,7 +18,7 @@ $ fvi --no-read --write-format=compact 'import { build } from core:implementatio
 --
 
 $ fvi --no-read --write-format=compact 'import { limits } from core:implementation; limits'
-{arrayLength:4294967295,comparisonDepth:512,fvj1:{arrayLength:16777216,blobLength:16777216,intBits:524288,nestingDepth:512,recordProperties:16384,stringLength:16777216,symbolLength:1024},intBits:524288,nestingDepth:512,recursionDepth:256,sourceNestingDepth:256,stringLength:536870888,symbolLength:1024}
+{arrayLength:4294967295,comparisonDepth:512,fvj1:{arrayLength:16777216,blobLength:16777216,intBits:524288,nestingDepth:512,recordProperties:16384,stringLength:16777216,symbolLength:1024},intBits:524288,nestingDepth:512,recursionDepth:256,sourceNestingDepth:64,stringLength:536870888,symbolLength:1024}
 --
 
 # `fvj1` holds the FVJ1 guarantees (fvj1.md, "Implementation guarantees"),
