@@ -189,7 +189,7 @@ others are for its **controller**, the program holding it.
 ### `.init()`
 
 ```
-.init(grant? :: Any) :: Any | void
+.init(grant? :: Any) :: ?Any
 ```
 
 Initializes the vat, as [above](#initialization-and-the-face), with the grant if
@@ -209,7 +209,7 @@ Whether the vat has ended.
 ### `.endReason`
 
 ```
-.endReason :: Pickle | void
+.endReason :: ?Pickle
 ```
 
 The problem which ended the vat (see [errors](#errors)), or `void` while it has

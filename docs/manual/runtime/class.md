@@ -129,7 +129,7 @@ and so on.
 ### `.superclass`
 
 ```
-.superclass :: Class | void
+.superclass :: ?Class
 ```
 
 The class's superclass, or `void` for `Any`.
@@ -137,7 +137,7 @@ The class's superclass, or `void` for `Any`.
 ### Coercion operator `x as C`
 
 ```
-."op as from"(value :: Any) :: Any | void
+."op as from"(value :: Any) :: ?Any
 ```
 
 The value converted to this class, or `void` for no answer: the class's side of

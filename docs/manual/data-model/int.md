@@ -246,7 +246,7 @@ and `~-1` is `0`.
 ### Coercion operator `x as C`
 
 ```
-."op as"(class :: Class) :: Float | void
+."op as"(class :: Class) :: ?Float
 ```
 
 What the [coercion operator](../flan/operators.md#the-coercion-operator-as)

@@ -148,7 +148,7 @@ a `blob`, are errors.
 ### Index operator `x[i]`
 
 ```
-."op []"(index :: Int) :: Int | void
+."op []"(index :: Int) :: ?Int
 ```
 
 What the bracket form `[index]` calls: the byte at the given index, or, where
@@ -158,7 +158,7 @@ default (`it[i] ?? d`). A key that is not an `int` is an error.
 ### Coercion operator `x as C`
 
 ```
-."op as"(class :: Class) :: Array | void
+."op as"(class :: Class) :: ?Array
 ```
 
 What the [coercion operator](../flan/operators.md#the-coercion-operator-as)
@@ -237,7 +237,7 @@ The length in bytes.
 ### `.locate()`
 
 ```
-.locate(item :: Int, from: ?from :: Int) :: Int | void
+.locate(item :: Int, from: ?from :: Int) :: ?Int
 ```
 
 The index of the first occurrence of the given byte, at or after `from:`, or
@@ -246,7 +246,7 @@ The index of the first occurrence of the given byte, at or after `from:`, or
 ### `.locateLast()`
 
 ```
-.locateLast(item :: Int, from: ?from :: Int) :: Int | void
+.locateLast(item :: Int, from: ?from :: Int) :: ?Int
 ```
 
 The index of the last occurrence of the given byte, at or before `from:`, or
@@ -255,7 +255,7 @@ The index of the last occurrence of the given byte, at or before `from:`, or
 ### `.locateSeq()`
 
 ```
-.locateSeq(blob :: Blob, from: ?from :: Int) :: Int | void
+.locateSeq(blob :: Blob, from: ?from :: Int) :: ?Int
 ```
 
 The index of the first place the bytes of the given blob occur in this one,
@@ -264,7 +264,7 @@ starting at or after `from:`, or `void` where there is none.
 ### `.locateLastSeq()`
 
 ```
-.locateLastSeq(blob :: Blob, from: ?from :: Int) :: Int | void
+.locateLastSeq(blob :: Blob, from: ?from :: Int) :: ?Int
 ```
 
 The index of the last place the bytes of the given blob occur in this one,

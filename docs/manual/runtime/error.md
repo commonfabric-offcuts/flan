@@ -107,7 +107,7 @@ time after.
 ### `.cause`
 
 ```
-.cause :: Error | void
+.cause :: ?Error
 ```
 
 The error this one wraps, or `void`.

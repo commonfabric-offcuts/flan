@@ -42,7 +42,7 @@ The [sequence number](#sequence-numbers), an `int` unique within the
 ### `.name`
 
 ```
-.name :: String | void
+.name :: ?String
 ```
 
 The name. For an `iota` which has none, it [produces

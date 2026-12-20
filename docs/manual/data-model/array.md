@@ -241,7 +241,7 @@ than an array may be (see [limits](../limits.md)) is an error.
 ### Index operator `x[i]`
 
 ```
-."op []"(index :: Int) :: Any | void
+."op []"(index :: Int) :: ?Any
 ```
 
 What the bracket form `[index]` calls: the element at the given index, or,
@@ -252,7 +252,7 @@ an `int` is an error.
 ### Coercion operator `x as C`
 
 ```
-."op as"(class :: Class) :: String | Blob | Record | void
+."op as"(class :: Class) :: ?String | Blob | Record
 ```
 
 What the [coercion operator](../flan/operators.md#the-coercion-operator-as)
@@ -377,7 +377,7 @@ The length, which includes holes.
 ### `.locate()`
 
 ```
-.locate(item :: Any, from: ?from :: Int) :: Int | void
+.locate(item :: Any, from: ?from :: Int) :: ?Int
 ```
 
 The index of the first element equal to the given value, at or after `from:`,
@@ -386,7 +386,7 @@ or `void` where there is none.
 ### `.locateLast()`
 
 ```
-.locateLast(item :: Any, from: ?from :: Int) :: Int | void
+.locateLast(item :: Any, from: ?from :: Int) :: ?Int
 ```
 
 The index of the last element equal to the given value, at or before `from:`,
@@ -395,7 +395,7 @@ or `void` where there is none.
 ### `.locateSeq()`
 
 ```
-.locateSeq(array :: Array, from: ?from :: Int) :: Int | void
+.locateSeq(array :: Array, from: ?from :: Int) :: ?Int
 ```
 
 The index of the first place the elements of the given array occur in this
@@ -405,7 +405,7 @@ one, in order and with no hole among them, starting at or after `from:`, or
 ### `.locateLastSeq()`
 
 ```
-.locateLastSeq(array :: Array, from: ?from :: Int) :: Int | void
+.locateLastSeq(array :: Array, from: ?from :: Int) :: ?Int
 ```
 
 The index of the last place the elements of the given array occur in this

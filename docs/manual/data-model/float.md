@@ -278,7 +278,7 @@ it, with `nan`, the infinities, and zeros as for `.floor()`.
 ### Coercion operator `x as C`
 
 ```
-."op as"(class :: Class) :: Int | void
+."op as"(class :: Class) :: ?Int
 ```
 
 What the [coercion operator](../flan/operators.md#the-coercion-operator-as)

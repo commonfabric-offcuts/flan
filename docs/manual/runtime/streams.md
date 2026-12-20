@@ -92,7 +92,7 @@ says: `false` where the context says nothing.
 ### `.columns`
 
 ```
-.columns :: Int | void
+.columns :: ?Int
 ```
 
 The width of that terminal, in columns, as the evaluating context says, or
@@ -197,7 +197,7 @@ mix reads of bytes and of values (see [mixing reads](#mixing-reads)).
 #### `.readByte()`
 
 ```
-.readByte() :: Int | void
+.readByte() :: ?Int
 ```
 
 The next byte, an [`int`](../data-model/int.md) from 0 through 255, or `void` at
@@ -206,7 +206,7 @@ the end of the input.
 #### `.readBytes()`
 
 ```
-.readBytes(count :: Int) :: Blob | void
+.readBytes(count :: Int) :: ?Blob
 ```
 
 The next bytes, at most _count_ of them, as a [`blob`](../data-model/blob.md):
@@ -217,7 +217,7 @@ read.
 #### `.readSome()`
 
 ```
-.readSome(maxBytes :: Int) :: Blob | void
+.readSome(maxBytes :: Int) :: ?Blob
 ```
 
 Whatever bytes have arrived, at least one byte and at most _maxBytes_ of them,

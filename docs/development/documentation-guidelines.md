@@ -169,14 +169,15 @@ of its own.
     is distinct from the `:` of TypeScript and of Flan's own records and
     keyword arguments. On function arguments and `const`/`let` declarations,
     `::` with a single guard name is Flan syntax, and on function results, `::`
-    with a single guard name or `:: void` is Flan syntax (see
-    [argument guards](../manual/flan/functions.md#argument-guards),
-    [guards](../manual/flan/guards.md),
-    and [result guards](../manual/flan/functions.md#result-guards)); compound
-    forms (including `T | void`) and shape fields remain documentation
-    notation. The documentation keeps the word "type" (and `type Name = ...`
-    below) for programmer familiarity and precedent with TypeScript, even
-    though that syntax is meant to grow into Flan guards.
+    with a single guard name, which may have a `?` before it, or `:: void` is
+    Flan syntax (see [argument
+    guards](../manual/flan/functions.md#argument-guards),
+    [guards](../manual/flan/guards.md), and [result
+    guards](../manual/flan/functions.md#result-guards)); compound forms and
+    shape fields remain documentation notation. The documentation keeps the word
+    "type" (and `type Name = ...` below) for programmer familiarity and
+    precedent with TypeScript, even though that syntax is meant to grow into
+    Flan guards.
   * A method's or function's result is written after its arguments, `) ::
     Type`, and a rest argument as an array: `.append(...items :: [...Any])
     :: Array`. A getter is `.length :: Int`. A keyword argument is written
@@ -186,13 +187,13 @@ of its own.
   * A literal value as a type means exactly that value, as in TypeScript:
     `opt? :: true`, `@light | @dark`.
   * `x | y` is a union, either type, as in TypeScript: `width? :: Int |
-    @none`. A result which may be `void` is written `:: T | void`, as in
-    `.locate(item :: Any, from: ?from :: Int) :: Int | void` (documentation
-    notation), and one which always produces `void`, a method called for its
-    effect, is written `:: void` (Flan syntax on results):
-    `.forEach(function :: Callable) :: void`. Every signature states
-    its result. Parentheses group a union within an array: `[...(Symbol |
-    String)]`.
+    @none`. A result which may be `void` is written with a `?` right after its
+    `::`, as in `.locate(item :: Any, from: ?from :: Int) :: ?Int`. The `?`
+    applies to the whole of the type after it, so `:: ?Int | @none` is an `Int`,
+    `@none`, or `void`. A result which is always `void`, that of a method called
+    for its effect, is written `:: void`: `.forEach(function :: Callable) ::
+    void`. Every signature states its result. Parentheses group a union within
+    an array: `[...(Symbol | String)]`.
   * A type may be given a name, capitalized as a class is, by a declaration
     `type Name = Type`, as in TypeScript, in a fenced block (tagged `ts`) on
     the page which defines what it names: `type Span = { path? :: String,
