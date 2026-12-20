@@ -1,0 +1,69 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+---
+A `message`, a method call with its target taken away: the name of a method, and
+the arguments to call it with, as data. The manual's page on the type
+[`message`](../../../../../docs/manual/data-model/message.md) specifies it.
+
+A program writes one as `#.round(2, mode: @half)`, or makes one of its parts
+with
+[`intrinsics.message()`](../../../../../docs/manual/data-model/message.md#the-method-message).
+To make the call, it [applies the
+message](../../../../../docs/manual/data-model/message.md#applying-a-message) to
+a target, as `target(*message)`.
+
+Two messages are equal when their names, their positional arguments, and their
+keyword arguments are. They are ordered by those three, in that order.
+---
+export final class Message extends Value {
+  ---
+  The positional arguments, in order. The array is empty if there are none, and
+  never has a hole. The keyword arguments are apart, in `.keywords`.
+
+  ```console
+  $ flan
+  > #.round(2, mode: @half).args
+  [
+    2
+  ]
+  ```
+  ---
+  public "get args"() :: Array {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The keyword arguments, as a record which has each keyword as a key, with its
+  value. It is the empty record if there are none.
+
+  ```console
+  $ flan
+  > #.round(2, mode: @half).keywords
+  {
+    mode: @half
+  }
+  > #.round(2).keywords
+  {}
+  ```
+  ---
+  public "get keywords"() :: Record {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The name of the method to call, as a symbol. `.name.string` gets it as a
+  string. A getter's name begins with `get`, and an operator's with `op`.
+
+  ```console
+  $ flan
+  > #.round(2, mode: @half).name
+  @round
+  > #."get size"().name.string
+  "get size"
+  ```
+  ---
+  public "get name"() :: Symbol {
+    throw #core.DocSkeleton@1 {}
+  }
+}

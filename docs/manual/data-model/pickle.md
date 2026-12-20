@@ -275,41 +275,11 @@ entry6:1:2: The pickle tag `widget` must be quoted: write `#"widget"`.
 
 These are the methods of the [class](../runtime/class.md) `Pickle`, which every
 pickle is of, whatever its tag; `Pickle` is under `Value`. Besides the
-[universal methods](README.md#universal-methods), a pickle has these. A pickle
-has no `.length`, `.size`, or bracket form of its own; use `.payload` and then
-access the resulting value.
-
-### `.tag`
-
-```
-.tag :: Symbol
-```
-
-The type tag, a [`symbol`](symbol.md) whose string is the whole tag, the
-version included. `.tag.string` gets the tag as a string.
-
-### `.payload`
-
-```
-.payload :: Any
-```
-
-The payload.
-
-### Examples
-
-```console
-$ flan
-> const donut = #Donut@2 { filled: false, coated: true }
-> donut.tag
-@Donut@2
-> donut.tag.string
-"Donut@2"
-> donut.payload[@filled]
-false
-> #"widget"(1).tag
-@widget
-```
+[universal methods](README.md#universal-methods), a pickle has the getters
+`.tag` and `.payload`, which the class's [reference
+page](../../reference/core/base/Pickle.md) specifies. A pickle has no `.length`,
+`.size`, or bracket form of its own; use `.payload` and then access the
+resulting value.
 
 ## References
 

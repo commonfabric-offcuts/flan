@@ -163,186 +163,36 @@ $ flan
 
 These are the methods of the [class](../runtime/class.md) `Float`, which every
 value of type `float` is of; `Float` is under `Value`. Besides the [universal
-methods](README.md#universal-methods), a `float` has these.
+methods](README.md#universal-methods), a `float` has the ones which the class's
+[reference page](../../reference/core/base/Float.md) specifies.
 
-The operators' methods are what the [arithmetic
-operators](../flan/operators.md#arithmetic-operators) and the [prefix
-operators](../flan/operators.md#prefix-operators) call, and the other operand
-of each binary one must be a `float`. The arithmetic is IEEE 754's, as JS's
-is: nothing is an error, so dividing by zero gives an infinity or `nan`
-(`1.0 / 0.0` is `infinity`, `0.0 / 0.0` is `nan`), a result too large gives an
-infinity, and `-0.0` is kept (`-0.0 * 1.0` is `-0.0`).
+Those are what the [arithmetic
+operators](../flan/operators.md#arithmetic-operators), the [prefix
+operators](../flan/operators.md#prefix-operators) `+` and `-`, and the [coercion
+operator](../flan/operators.md#the-coercion-operator-as) call, and four which
+round. These rules are shared by several of them:
 
-### Plus operators `+x` and `x + y`
-
-```
-."op +"(other :: ?Float) :: Float
-```
-
-With no argument, what the prefix operator `+` calls
-(<code>+<i>value</i></code>): the value itself. With one, what the arithmetic
-operator `+` calls (<code><i>value</i> + <i>other</i></code>): the sum.
-
-### Minus operators `-x` and `x - y`
-
-```
-."op -"(other :: ?Float) :: Float
-```
-
-With no argument, what the prefix operator `-` calls
-(<code>-<i>value</i></code>): the negation of the value, as IEEE 754 defines
-it, which changes the sign and nothing else. So `0.0` and `-0.0` are each the
-other's negation, as are `infinity` and `-infinity`, and the negation of
-`nan` is `nan`. With one argument (<code><i>value</i> - <i>other</i></code>):
-the difference.
-
-### Multiplication operator `x * y`
-
-```
-."op *"(other :: Float) :: Float
-```
-
-What the arithmetic operator `*` calls (<code><i>value</i> &#42;
-<i>other</i></code>): the product.
-
-### Division operator `x / y`
-
-```
-."op /"(other :: Float) :: Float
-```
-
-What the arithmetic operator `/` calls (<code><i>value</i> /
-<i>other</i></code>): the quotient.
-
-### Remainder operator `x % y`
-
-```
-."op %"(other :: Float) :: Float
-```
-
-What the arithmetic operator `%` calls (<code><i>value</i> %
-<i>other</i></code>): the remainder, as JS's `%` gives it: with the value's
-sign, `nan` for a divisor of zero or an infinite value, and the value itself
-for an infinite divisor, so `5.5 % 2.0` is `1.5` and `-5.5 % 2.0` is `-1.5`.
-
-### Exponentiation operator `x ** y`
-
-```
-."op **"(other :: Float) :: Float
-```
-
-What the arithmetic operator `**` calls (<code><i>value</i> &#42;&#42;
-<i>other</i></code>): the power, as JS's `**` gives it, which is IEEE 754's
-`pow` but for `1.0 ** nan` and `1.0` or `-1.0` to an infinite power, all `nan`
-in JS (IEEE 754 gives `1.0`).
-
-### `.floor()`
-
-```
-.floor() :: Float
-```
-
-The whole number at or below the value, as JS's `Math.floor()` gives it.
-`nan` and the infinities are themselves, and a zero result keeps the value's
-sign.
-
-### `.ceil()`
-
-```
-.ceil() :: Float
-```
-
-The whole number at or above the value, as JS's `Math.ceil()` gives it, with
-`nan`, the infinities, and zeros as for `.floor()`.
-
-### `.round()`
-
-```
-.round() :: Float
-```
-
-The whole number nearest to the value, as JS's `Math.round()` gives it: a
-value halfway between two whole numbers goes to the greater (so `2.5` gives
-`3.0` and `-2.5` gives `-2.0`). `nan`, the infinities, and zeros are as for
-`.floor()`, so `(-0.4).round()` is `-0.0`.
-
-### `.trunc()`
-
-```
-.trunc() :: Float
-```
-
-The whole number toward zero from the value, as JS's `Math.trunc()` gives
-it, with `nan`, the infinities, and zeros as for `.floor()`.
-
-### Coercion operator `x as C`
-
-```
-."op as"(class :: Class) :: ?Int
-```
-
-What the [coercion operator](../flan/operators.md#the-coercion-operator-as)
-`as` calls (<code><i>value</i> as Int</code>): given the class `Int`, the
-value as an `int`, exactly, so `4.0 as Int` is `4` and `-0.0 as Int` is `0`. A
-value which is not finite (`nan` and the infinities), or not integral, is a
-runtime error (``Cannot convert a value of class `Float` to class `Int`: it
-is not integral.``), so a lossy conversion is spelled out: `(2.7).round() as
-Int` is `3`. Given anything else, it produces `void`, which is no answer (see
-the coercion operator).
-
-### Examples
+* **One class.** The argument of each binary operator's method must be a
+  `float`: one of another class is a runtime error.
+* **Arithmetic.** It is IEEE 754's, as JS's is: nothing is an error, so dividing
+  by zero gives an infinity or `nan` (`1.0 / 0.0` is `infinity`, `0.0 / 0.0` is
+  `nan`), a result too large gives an infinity, and `-0.0` is kept (`-0.0 * 1.0`
+  is `-0.0`).
+* **Rounding.** `.ceil()`, `.floor()`, `.round()`, and `.trunc()` each give a
+  whole number, which is still a `float`. `nan` and the infinities are
+  themselves, and a zero result keeps the value's sign, so `(-0.4).round()` is
+  `-0.0`.
 
 ```console
 $ flan
-> const z = 0.0
-> -z
+> 1e308 * 10.0
+infinity
+> -0.0 * 1.0
 -0.0
-> - -z
-0.0
-> -(1.5)
--1.5
-> +(-1.5)
--1.5
-> - infinity
--infinity
-> -(-infinity)
-infinity
-> - nan
+> nan.floor()
 nan
-> (1.5)."op -"()
--1.5
-
-$ flan
-> 1.5 + 2.25
-3.75
-> 7.0 / 2.0
-3.5
-> 1.0 / 0.0
-infinity
-> 0.0 / 0.0
-nan
-> 2.0 ** -1.0
-0.5
-
-$ flan
-> (2.5).round()
-3.0
-> (-2.5).round()
--2.0
-> (2.7).floor()
-2.0
-> (-2.7).trunc()
--2.0
-
-$ flan
-> 4.0 as Int
-4
-> -0.0 as Int
-0
-> (2.7).round() as Int
-3
-> 1e20 as Int
-100000000000000000000
+> (-0.4).round()
+-0.0
 ```
 
 ## References

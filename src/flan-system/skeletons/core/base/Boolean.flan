@@ -1,0 +1,39 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+---
+A `boolean`, one of the two truth values, `true` and `false`. The manual's page
+on the type [`boolean`](../../../../../docs/manual/data-model/boolean.md)
+specifies it.
+
+A program writes one as `true` or `false`, or gets one from a
+[comparison](../../../../../docs/manual/flan/operators.md#comparison-operators)
+or from a method which tells whether something is so.
+
+Only a `boolean` is a test: the [boolean
+operators](../../../../../docs/manual/flan/operators.md#boolean-operators) `&&`
+and `||`, and the test of an `if`, take nothing else. Those are not methods.
+
+Two `boolean`s are equal when they are the same truth value, and `false` is
+before `true`.
+---
+export final class Boolean extends Value {
+  ---
+  Gives the logical "not" of the value. The [prefix
+  operator](../../../../../docs/manual/flan/operators.md#prefix-operators) `!`
+  calls this, as `!x`.
+
+  ```console
+  $ flan
+  > !true
+  false
+  > !(1 == 2)
+  true
+  ```
+
+  * returns: `false` for `true`, and `true` for `false`.
+  ---
+  public "op !"() :: Boolean {
+    throw #core.DocSkeleton@1 {}
+  }
+}
