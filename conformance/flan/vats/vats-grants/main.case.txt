@@ -25,10 +25,54 @@ $ flan --eval "$(cat extra.flan)"
 
 $ flan --eval "$(cat missing.flan)"
 [
-  "Function requires the keyword argument `b`.",
+  "The vat's grant must have an entry named `b`.",
   #core.problem.VatInitFailed@1 {}
 ]
 --
+
+# A grant which does not fit is the error of the call of `init`, located
+# there: one which lacks a name (with no grant, every name is lacking; the
+# first the program uses is the one reported), or one which is not a record.
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("b + a")).init()'
+--
+stderr:
+program:1:1-53: The vat's grant must have an entry named `b`.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("a + 1")).init(5)'
+--
+stderr:
+program:1:1-54: The vat's grant must be a `Record`; got a value of class `Int`.
+--
+exit 1
+
+# Its stack is the making program's, and it can be caught there. The vat has
+# ended, so it cannot be initialized again, with a grant which fits or not.
+
+$ flan --eval "$(cat misfit.flan)"
+[#core.problem.GrantNameMissing@1{name:@a},["program@87+13","program@173+15","program@449+11"],#core.problem.VatInitFailed@1{},"The vat has ended: The vat's initialization did not complete."]
+[#core.problem.PartWrongClass@1{className:@Function,expected:[@Record],part:"the vat's grant"},["program@87+13","program@173+15","program@512+19"],#core.problem.VatInitFailed@1{},"The vat has ended: The vat's initialization did not complete."]
+--
+
+# An error of a call in the vat's program is the program's own, located in
+# its text, and so is an error of its `main`, which takes the grant as its
+# argument.
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn f(k: k) => k\nf()", path: "kid")).init({ a: 1 })'
+--
+stderr:
+kid@16+3: Function `f` requires the keyword argument `k`.
+--
+exit 1
+
+$ flan --eval 'vats.make(dataFormats.flanCode.parse("fn main(g) => g", path: "kid")).init()'
+--
+stderr:
+kid@0+15: Function `main` takes 1 argument; got 0.
+--
+exit 1
 
 # With `grantNames`, `make` checks the program's free names against the
 # names the grant will have: the first one not among them, in the order the

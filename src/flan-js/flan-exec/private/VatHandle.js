@@ -1,6 +1,7 @@
 import {
   FlanRuntimeError, FlanSyntaxError, ProblemCatalog
 } from '@this/error';
+import { VatMains } from '@this/flan-parse';
 import {
   FabricBreaker, FabricError, FabricFileSystem, FabricVats
 } from '@this/std-core';
@@ -13,6 +14,7 @@ import { VatSides } from '#p/VatSides';
 /** @typedef {import('@this/data-model').FabricPickle} FabricPickle */
 /** @typedef {import('@this/data-model').FabricFunction} FabricFunction */
 /** @typedef {import('@this/data-model').IotaFactory} IotaFactory */
+/** @typedef {import('@this/flan-ast').Program} Program */
 /** @typedef {import('#p/Frames').RawFrame} RawFrame */
 /** @typedef {import('#x/Vat').Vat} Vat */
 /** @typedef {import('#p/VatSides').VatSide} VatSide */
@@ -44,6 +46,12 @@ export class VatHandle {
    * its children).
    */
   #vat;
+
+  /**
+   * @type {?Program} The program it was made of, as given, which says what
+   * its grant must have, or `null` once initialized (or once ended).
+   */
+  #program;
 
   /**
    * @type {?FabricFunction} Its init function, which its initialization
@@ -96,15 +104,17 @@ export class VatHandle {
    * Constructs an instance.
    *
    * @param {Vat} vat The vat.
+   * @param {Program} program The program it was made of, as given.
    * @param {FabricFunction} init Its init function, which gives its run
    *   function.
    * @param {IotaFactory} callerIotas The factory of the making vat's
    *   identities.
    */
-  constructor(vat, init, callerIotas) {
+  constructor(vat, program, init, callerIotas) {
     const vats = vat.capabilityElseNull(FabricVats.NAME);
 
     this.#vat         = vat;
+    this.#program     = program;
     this.#init        = init;
     this.#vats        = (vats instanceof FabricVats) ? vats : null;
     this.#callerIotas = callerIotas;
@@ -264,13 +274,16 @@ export class VatHandle {
       throw FlanRuntimeError.ofProblem('VatAlreadyInitialized', {});
     }
 
-    const init = this.#init;
+    const init    = this.#init;
+    const program = /** @type {Program} */ (this.#program);
 
     this.#init         = null;
+    this.#program      = null;
     this.#initializing = true;
 
     try {
-      const result = this.#invoke(init, args, keywords, callerIotas);
+      const result = this.#invoke(init, program, args, keywords,
+        callerIotas);
 
       this.#initializing = false;
       return result;
@@ -320,10 +333,11 @@ export class VatHandle {
   }
 
   /**
-   * Calls a function of the vat's program, the arguments crossing into the
-   * vat, and the result out of it, as values cross between vats.
+   * Calls the vat's init function, the arguments crossing into the vat, and
+   * the result out of it, as values cross between vats.
    *
-   * @param {FabricFunction} func The function.
+   * @param {FabricFunction} init The init function.
+   * @param {Program} program The program the vat was made of, as given.
    * @param {ReadonlyArray<BaseFabricValue>} args The positional arguments.
    * @param {?ReadonlyMap<string, BaseFabricValue>} keywords The keyword
    *   arguments, or `null` for none.
@@ -331,7 +345,7 @@ export class VatHandle {
    *   identities.
    * @returns {?BaseFabricValue} The result, or `null` for `void`.
    */
-  #invoke(func, args, keywords, callerIotas) {
+  #invoke(init, program, args, keywords, callerIotas) {
     const side       = this.#side;
     const callerSide = VatSides.of(callerIotas);
     const inArgs     = args.map((a) => VatSides.cross(a, callerSide, side));
@@ -354,12 +368,21 @@ export class VatHandle {
     let result;
 
     try {
-      result = func.call(inArgs, inKeywords);
+      result = init.call(inArgs, inKeywords);
     } catch (e) {
       state.top         = top;
       state.callSite    = callSite;
       state.iotaFactory = iotaFactory;
-      throw this.#errorFor(e, callerIotas);
+
+      // With a grant which does not fit the program, none of the program ran:
+      // the error arose in the desugaring's own code, which is no part of any
+      // program's text. It is an error of the caller's argument, so it is
+      // raised as one, for the call to locate. (What ends the vat, such as
+      // running out of stack, is not about the grant.)
+      throw (ErrorValues.endsVat(e)
+        ? null
+        : VatMains.grantErrorElseNull(program, args[0] ?? null))
+        ?? this.#errorFor(e, callerIotas);
     } finally {
       state.top         = top;
       state.callSite    = callSite;
@@ -465,6 +488,7 @@ export class VatHandle {
 
     // Nothing of the vat's program is needed any more.
     this.#vat      = null;
+    this.#program  = null;
     this.#side.vat = null;
     this.#init     = null;
 

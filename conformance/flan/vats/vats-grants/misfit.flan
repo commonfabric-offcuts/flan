@@ -1,0 +1,15 @@
+const program = dataFormats.flanCode.parse("a + 1", path: "kid")
+fn start(v, grant) => v.init(grant)
+fn failure(grant) {
+  const v = vats.make(program)
+  const e = try { => start(v, grant) } catch (e) { => e }
+  const again = try { => v.init({ a: 1 }) } catch (e) { => e }
+  return [
+    e.problem,
+    e.stack.map(fn (-, frame) => errors.locationOf(frame[@span])),
+    v.endReason,
+    errors.messageOf(again)
+  ]
+}
+dataFormats.fval1.write(stdout, failure({}), layout: @compact)
+dataFormats.fval1.write(stdout, failure(fn () => 1), layout: @compact)

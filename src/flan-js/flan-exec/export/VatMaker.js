@@ -125,7 +125,7 @@ export class VatMaker {
     const init = /** @type {FabricFunction} */
       (prepared.evaluateElseNull(vat.globalEnvironment));
 
-    return new VatHandle(vat, init, iotaFactory);
+    return new VatHandle(vat, given, init, iotaFactory);
   }
 
   //

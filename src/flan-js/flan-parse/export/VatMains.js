@@ -1,7 +1,7 @@
 import {
   FabricArray, FabricPickle, FabricRecord, FabricSymbol
 } from '@this/data-model';
-import { FlanAstError } from '@this/error';
+import { FlanAstError, FlanRuntimeError } from '@this/error';
 import {
   Arg, Block, Call, FlanAst, FreeVariables, Function as FunctionNode, Import,
   Literal, Program, TopLevelBlocks, UniversalPrelude, VarRef, VoidWrangler
@@ -85,6 +85,12 @@ export class VatMains {
    */
   static #WRITING_KEYS = Object.freeze(['resultFile', 'format', 'print']);
 
+  /**
+   * @type {ReadonlyArray<string>} The {@link #WRITING_KEYS} which the grant
+   * must have, in order.
+   */
+  static #REQUIRED_WRITING_KEYS = Object.freeze(['resultFile', 'format']);
+
   /** @type {string} The name of the class the face's class extends. */
   static #OBJECT_NAME = 'Object';
 
@@ -111,6 +117,53 @@ export class VatMains {
 
     return (body instanceof Block)
       && VatMains.#declares(body, VatMains.MAIN_NAME);
+  }
+
+  /**
+   * Gets the error of a grant which does not fit a program: one which is not
+   * a record, or which does not give the program a name its init function
+   * takes from it (see {@link #programOf}). The init function raises an error
+   * for exactly these grants, before any of the program's own code runs, but
+   * its error is about the desugaring's calls; this one is about the grant. So
+   * this is called only once the init function has raised an error.
+   *
+   * @param {Program} program The program, not desugared.
+   * @param {?BaseFabricValue} grant The grant, or `null` for none, which is
+   *   as an empty record.
+   * @returns {?FlanRuntimeError} The error, with no span, about the first
+   *   thing wrong, in the order the init function takes the names; or `null`
+   *   if the grant fits, as any does a program which declares `main`.
+   */
+  static grantErrorElseNull(program, grant) {
+    if (VatMains.declaresMain(program)) {
+      return null;
+    } else if ((grant !== null) && !(grant instanceof FabricRecord)) {
+      return FlanRuntimeError.partWrongClass(
+        'the vat\'s grant', 'Record', grant.className);
+    }
+
+    const isTopLevel = VatMains.#isTopLevel(program.body);
+    const isMissing  = (/** @type {string} */ name) =>
+      ((grant?.getElseNull(name) ?? null) === null);
+
+    if (isTopLevel) {
+      const missing = VatMains.#REQUIRED_WRITING_KEYS.find(isMissing);
+
+      if (missing !== undefined) {
+        return FlanRuntimeError.ofProblem('GrantNameMissing',
+          { name: missing });
+      }
+    }
+
+    for (const name of FreeVariables.of(program)) {
+      if (isTopLevel && VatMains.#WRITING_KEYS.includes(name)) {
+        return FlanRuntimeError.ofProblem('GrantNameTaken', { name });
+      } else if (isMissing(name)) {
+        return FlanRuntimeError.ofProblem('GrantNameMissing', { name });
+      }
+    }
+
+    return null;
   }
 
   /**
