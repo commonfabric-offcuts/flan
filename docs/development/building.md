@@ -1453,10 +1453,15 @@ the same files.
   `README.md` is the front page. The navigation lists a directory's pages in the
   order in which its `README.md` does. A directory with no `README.md` needs a
   label, in `SiteNav.js`.
-* **Links.** A link from one page to another is relative, so that the site can be
-  served from any path, and a link to any other file is to that file on GitHub,
-  on `main`. The script checks every link and anchor of the pages it built, and
-  exits with status 1 if one is broken.
+* **Links.** A link from one page to another is relative, so that the site can
+  be served from any path, and a link to any other file is to that file on
+  GitHub, on `main`. A link to a page by its URL on the web, under
+  `https://commonfabric-offcuts.github.io/flan/` (`SITE_URL`, in
+  `SitePaths.js`), is made relative too, so that the top-level `README.md`,
+  which is read on GitHub and as the front page, can link to the site. The
+  script checks every link and anchor of the pages it built, and exits with
+  status 1 if one is broken. Each page also has a link to the repository, in its
+  header, and one to its own source, at its end.
 * **Highlighting.** Flan and FVAL1 are highlighted by the [editor
   tooling](../../src/editors/README.md)'s Tree-sitter grammars, each block by its
   info string (see "Form" in the [documentation

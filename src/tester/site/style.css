@@ -102,19 +102,26 @@ main:focus {
 header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: 1rem;
   padding: 0.5rem 1rem;
   border-bottom: 1px solid var(--line);
 }
 
 header a {
+  padding: 0.25rem 0;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+
+header .home {
+  margin-right: auto;
   color: inherit;
   font-size: 1.125rem;
   font-weight: 700;
   text-decoration: none;
 }
 
-header a:hover {
+header .home:hover {
   text-decoration: underline;
 }
 

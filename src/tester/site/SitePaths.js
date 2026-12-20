@@ -38,7 +38,8 @@ export class SitePaths {
 
   /**
    * Gets the `href` for a link from a page to what a node names, a link or an
-   * image: relative, if it is on the site.
+   * image: relative, if it is on the site, whether the node names its source or
+   * has its URL there.
    *
    * @param {string} from The path of the page's source.
    * @param {DocNode} node The node.
@@ -47,7 +48,7 @@ export class SitePaths {
    */
   hrefOf(from, node) {
     if (node.has('url')) {
-      return node.get('url');
+      return SitePaths.#hrefOfUrl(from, node.get('url'));
     }
 
     const path   = node.get('path');
@@ -65,7 +66,7 @@ export class SitePaths {
       throw new Error(`${from}: Link to \`${path}\`, which is not there.`);
     }
 
-    return `${SitePaths.#GITHUB}/${(kind === 'dir') ? 'tree' : 'blob'}/main/${encodeURI(path)}${anchor}`;
+    return `${SitePaths.REPOSITORY_URL}/${(kind === 'dir') ? 'tree' : 'blob'}/main/${encodeURI(path)}${anchor}`;
   }
 
   /**
@@ -84,8 +85,11 @@ export class SitePaths {
   // Static members
   //
 
-  /** @type {string} The project's repository. */
-  static #GITHUB = 'https://github.com/commonfabric-offcuts/flan';
+  /** @type {string} The URL of the project's repository. */
+  static REPOSITORY_URL = 'https://github.com/commonfabric-offcuts/flan';
+
+  /** @type {string} The URL of the site, with which its pages' begin. */
+  static SITE_URL = 'https://commonfabric-offcuts.github.io/flan/';
 
   /**
    * Gets the URL of a source on GitHub.
@@ -94,7 +98,7 @@ export class SitePaths {
    * @returns {string} The URL.
    */
   static githubUrlOf(source) {
-    return `${SitePaths.#GITHUB}/blob/main/${encodeURI(source)}`;
+    return `${SitePaths.REPOSITORY_URL}/blob/main/${encodeURI(source)}`;
   }
 
   /**
@@ -109,6 +113,34 @@ export class SitePaths {
       .replace(/^docs\//, '')
       .replace(/(^|\/)README\.md$/, '$1index.html')
       .replace(/\.md$/, '.html');
+  }
+
+  /**
+   * Gets the `href` for a link from a page to a URL: relative, if it is one of
+   * the site's. Whether the site has such a page is for `SiteChecker` to find.
+   *
+   * @param {string} from The path of the page's source.
+   * @param {string} url The URL.
+   * @returns {string} The `href`.
+   */
+  static #hrefOfUrl(from, url) {
+    if (!url.startsWith(SitePaths.SITE_URL)) {
+      return url;
+    }
+
+    const [path, anchor] = url.slice(SitePaths.SITE_URL.length).split('#');
+    const fromPath       = SitePaths.sitePathOf(from);
+
+    // A URL which ends with a `/` is that of a directory's page.
+    const toPath = path.replace(/(^|\/)$/, '$1index.html');
+
+    if (anchor === undefined) {
+      return PageLinks.relative(fromPath, toPath);
+    }
+
+    return (toPath === fromPath)
+      ? `#${anchor}`
+      : `${PageLinks.relative(fromPath, toPath)}#${anchor}`;
   }
 
   static {
