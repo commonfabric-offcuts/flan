@@ -42,6 +42,32 @@ The [intra-type
 comparisons](../../../../../docs/manual/data-model/README.md#the-intra-type-comparisons)
 compare any two strings, as they are equal and ordered.
 
+### Lone surrogates
+
+An unpaired surrogate is a code point of its own only where its other half is
+not directly beside it. A lead surrogate (`d800` through `dbff`) directly
+followed by a trail surrogate (`dc00` through `dfff`) is not two code points but
+one, the one which the pair encodes, as in UTF-16.
+
+So wherever strings are joined, a lone lead at the end of one and a lone trail
+at the start of the next become one code point: escapes side by side
+(`"\u{d83d}\u{de00}"` and `"\u{d83d, de00}"` are both `"😀"`), a line of a
+multi-line string and the next, which a `\` at its end joins to it, an array's
+elements joined by [`as String`](./Array.flan#coercion-operator-x-as-c), a
+[template](../../../../../docs/manual/flan/templates.md)'s pieces and holes, and
+the results of [`.map()`](#map). A trail followed by a lead is two code points
+still.
+
+```console
+$ flan
+> ["\u{d83d}", "\u{de00}"] as String
+"😀"
+> (["\u{d83d}", "\u{de00}"] as String).length
+1
+> ["\u{de00}", "\u{d83d}"] as String
+"\u{de00, d83d}"
+```
+
 ## FVAL1 syntax
 
 ```
@@ -91,11 +117,12 @@ before it is a syntax error, with a `\` before the line break or without. Each
   required; the JavaScript forms `\u0041` and `\x41` are syntax errors, as is
   an empty `\u{}`.
 * One `\u{...}` escape may hold several code points in a row, separated by
-  commas: `\u{1b, 5b}` stands for what `\u{1b}\u{5b}` does. Any number of
-  spaces (and no other whitespace) may come before and after each comma, and
-  none directly inside the braces. Each code point is as in a single escape,
-  and none may be empty, so `\u{ 1b}`, `\u{1b }`, `\u{1b,}`, and `\u{1b,,5b}`
-  are syntax errors.
+  commas: `\u{1b, 5b}` stands for what `\u{1b}\u{5b}` does (and the halves of a
+  surrogate pair make one code point either way: see [lone
+  surrogates](#lone-surrogates)). Any number of spaces (and no other whitespace)
+  may come before and after each comma, and none directly inside the braces.
+  Each code point is as in a single escape, and none may be empty, so `\u{ 1b}`,
+  `\u{1b }`, `\u{1b,}`, and `\u{1b,,5b}` are syntax errors.
 * An unpaired surrogate can be written _only_ in a `\u{...}` escape: text is
   carried as UTF-8 (see [text
   encoding](../../../../../docs/manual/formats/fval1/README.md#text-encoding)),
@@ -631,8 +658,10 @@ export final class String extends Value {
       [callable](../../../../../docs/manual/runtime/function.md#callables). It
       is called as [`.forEach()`](#foreach) calls it, and each result must be a
       string of one code point. Anything else is an error, `void` included.
-  * returns: The string, with each result in its code point's place. Where every
-    result is the code point it was called with, it is this string itself.
+  * returns: The string, with each result in its code point's place, a lone lead
+    surrogate and a lone trail side by side making one code point (see [lone
+    surrogates](#lone-surrogates)). Where every result is the code point it was
+    called with, it is this string itself.
   ---
   public map(unused function :: Callable) :: String {
     throw #core.DocSkeleton@1 {}

@@ -662,7 +662,9 @@ spread's expression. The built-in conversions these use are:
 And back, each exact, an element which does not fit (a hole included)
 being a runtime error that says which and why:
 
-* `array as String`: every element a one-code-point `string`, joined.
+* `array as String`: every element a one-code-point `string`, joined, a lone
+  lead surrogate and a lone trail side by side making one code point (see [lone
+  surrogates](../../../src/flan-system/skeletons/core/base/String.flan#lone-surrogates)).
 * `array as Blob`: every element an `int` from 0 through 255.
 * `array as Record`: every element a record of exactly the two properties
   `key`, a `symbol`, and `value`, no two elements with the same key.
