@@ -15,17 +15,20 @@ by its name.
 
 * [`core:base`](./core/base.md): The built-in classes, each by its name.
   * Classes: [`Array`](./core/base/Array.md), [`Blob`](./core/base/Blob.md),
-    [`InputStream`](./core/base/InputStream.md), [`Iota`](./core/base/Iota.md),
+    [`Boolean`](./core/base/Boolean.md), [`Float`](./core/base/Float.md),
+    [`Hash`](./core/base/Hash.md), [`InputStream`](./core/base/InputStream.md),
+    [`Int`](./core/base/Int.md), [`Iota`](./core/base/Iota.md),
+    [`Message`](./core/base/Message.md), [`Null`](./core/base/Null.md),
+    [`Pickle`](./core/base/Pickle.md), [`Quant`](./core/base/Quant.md),
     [`Record`](./core/base/Record.md),
     [`RewindableInputStream`](./core/base/RewindableInputStream.md),
-    [`String`](./core/base/String.md)
+    [`String`](./core/base/String.md), [`Symbol`](./core/base/Symbol.md),
+    [`Undefined`](./core/base/Undefined.md)
   * Classes with no page here, which the manual's [class
     tree](../manual/runtime/class.md#the-class-tree) has links for: `Any`,
-    `Boolean`, `Breaker`, `Class`, `Debugger`, `DebuggerFormat`, `Error`,
-    `FileSystem`, `Float`, `FormatReader`, `Forwarder`, `Function`, `Guard`,
-    `Hash`, `Int`, `Intrinsics`, `Message`, `Null`, `Object`, `OutputStream`,
-    `Pickle`, `Quant`, `StreamMark`, `Symbol`, `Terminal`, `Undefined`, `Value`,
-    `Vat`, and `Vats`
+    `Breaker`, `Class`, `Debugger`, `DebuggerFormat`, `Error`, `FileSystem`,
+    `FormatReader`, `Forwarder`, `Function`, `Guard`, `Intrinsics`, `Object`,
+    `OutputStream`, `StreamMark`, `Terminal`, `Value`, `Vat`, and `Vats`
 * [`core:errors`](./core/errors.md): Rendering the parts of an error as text, as
   a host reports an uncaught one.
 * [`core:guards`](./core/guards.md): Constructors of guards, the values which a

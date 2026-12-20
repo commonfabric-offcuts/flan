@@ -26,47 +26,57 @@ types. Its import of any other is on that class's page.
 * [`Array`](./base/Array.md): An `array`, an ordered sequence of zero or more
   elements, each a value of any type.
 * [`Blob`](./base/Blob.md): A `blob`, a sequence of zero or more bytes.
+* [`Boolean`](./base/Boolean.md): A `boolean`, one of the two truth values,
+  `true` and `false`.
+* [`Float`](./base/Float.md): A `float`, an IEEE 754 64-bit floating-point
+  number, the infinities and `nan` included.
+* [`Hash`](./base/Hash.md): A `hash`, a cryptographic hash or a similar digest:
+  an algorithm tag, which names what kind of hash it is, and a payload, which is
+  its bytes.
 * [`InputStream`](./base/InputStream.md): A place which a program reads bytes
   from, such as `stdin`, the standard input.
+* [`Int`](./base/Int.md): An `int`, an integer of any size, with no fixed width.
 * [`Iota`](./base/Iota.md): The least thing which has identity: a sequence
   number, which is its identity, and possibly a name.
+* [`Message`](./base/Message.md): A `message`, a method call with its target
+  taken away: the name of a method, and the arguments to call it with, as data.
+* [`Null`](./base/Null.md): The one value `null`, which is the `null` of JSON
+  and JavaScript.
+* [`Pickle`](./base/Pickle.md): A `pickle`, a type-tagged value: a type tag,
+  which names what kind of thing it is, and a payload, which is any value.
+* [`Quant`](./base/Quant.md): A `quant` ("quantity"), a number with a unit,
+  which names what the number counts or measures.
 * [`Record`](./base/Record.md): A `record`, a collection of named properties,
   each a value of any type.
 * [`RewindableInputStream`](./base/RewindableInputStream.md): An input stream
   which a program can rewind, made by wrapping another.
 * [`String`](./base/String.md): A `string`, a sequence of zero or more Unicode
   code points.
+* [`Symbol`](./base/Symbol.md): A `symbol`, a name used as a value, which stands
+  for itself rather than for text.
+* [`Undefined`](./base/Undefined.md): The one value `undefined`, which is the
+  `undefined` of JavaScript.
 
 These others have no page here. The manual's [class
 tree](../../manual/runtime/class.md#the-class-tree) has a link to what it states
 about each one.
 
 * `Any`
-* `Boolean`
 * `Breaker`
 * `Class`
 * `Debugger`
 * `DebuggerFormat`
 * `Error`
 * `FileSystem`
-* `Float`
 * `FormatReader`
 * `Forwarder`
 * `Function`
 * `Guard`
-* `Hash`
-* `Int`
 * `Intrinsics`
-* `Message`
-* `Null`
 * `Object`
 * `OutputStream`
-* `Pickle`
-* `Quant`
 * `StreamMark`
-* `Symbol`
 * `Terminal`
-* `Undefined`
 * `Value`
 * `Vat`
 * `Vats`

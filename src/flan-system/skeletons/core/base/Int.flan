@@ -1,0 +1,321 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import { Class } from core:base
+
+---
+An `int`, an integer of any size, with no fixed width. The manual's page on the
+type [`int`](../../../../../docs/manual/data-model/int.md) specifies it, with
+the forms a literal may have.
+
+A program writes one as a literal, such as `42`, `-1_000`, or `0xff`, or
+converts a `float` with no fractional part to one, as
+[`4.0 as Int`](./Float.flan#coercion-operator-x-as-c) does.
+
+The operators of arithmetic and of bits take two `int`s, and give an `int`: one
+with a value of another class is an error, a `float` included. The manual's
+section on [methods](../../../../../docs/manual/data-model/int.md#methods) has
+the rules which they share.
+
+Two `int`s are equal when they are the same integer, and are ordered by number.
+An `int` is never equal to a `float`.
+---
+export final class Int extends Value {
+  ---
+  Gives the remainder of dividing the value by another. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `%` calls this, as `x % y`.
+
+  ```console
+  $ flan
+  > 7 % 2
+  1
+  > -7 % 2
+  -1
+  > 7 % -2
+  1
+  ```
+
+  * args:
+    * other: The divisor. `0` is an error.
+  * returns: The remainder, which is `0` or has the value's sign, since the
+    quotient is truncated toward zero, as that of `/` is.
+  ---
+  public "op %"(unused other :: Int) :: Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Gives the bitwise "and" of the value and another. The [bitwise
+  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `&`
+  calls this, as `x & y`.
+
+  ```console
+  $ flan
+  > 12 & 10
+  8
+  > -8 & 7
+  0
+  ```
+
+  * args:
+    * other: The other value.
+  * returns: The `int` with each bit which both have.
+  ---
+  public "op &"(unused other :: Int) :: Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Multiplies the value by another. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `*` calls this, as `x * y`.
+
+  ```console
+  $ flan
+  > 6 * 7
+  42
+  > 6 * 7.0
+  entry2:1:1-7: Cannot multiply a value of class `Int` and one of class `Float`.
+  ```
+
+  * args:
+    * other: The other value.
+  * returns: The product.
+  ---
+  public "op *"(unused other :: Int) :: Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Raises the value to a power. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `**` calls this, as `x ** y`.
+
+  ```console
+  $ flan
+  > 2 ** 10
+  1024
+  > 0 ** 0
+  1
+  > 2 ** -1
+  entry3:1:1-7: Exponent must not be negative; got `-1`.
+  ```
+
+  * args:
+    * other: The exponent. A negative one is an error, since an `int` cannot
+      hold the result.
+  * returns: The power, which is `1` for an exponent of `0`, whatever the value.
+  ---
+  public "op **"(unused other :: Int) :: Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Adds another to the value, or gives the value itself. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `+` calls this with an argument, as `x + y`, and the [prefix
+  operator](../../../../../docs/manual/flan/operators.md#prefix-operators) `+`
+  with none, as `+x`.
+
+  ```console
+  $ flan
+  > const n = 5
+  > n + 2
+  7
+  > +n
+  5
+  ```
+
+  * args:
+    * other: The other value.
+  * returns: The sum, or the value itself if there is no argument.
+  ---
+  public "op +"(unused other :: ?Int) :: Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Subtracts another from the value, or negates the value. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `-` calls this with an argument, as `x - y`, and the [prefix
+  operator](../../../../../docs/manual/flan/operators.md#prefix-operators) `-`
+  with none, as `-x`.
+
+  ```console
+  $ flan
+  > const n = 5
+  > n - 7
+  -2
+  > -n
+  -5
+  > -(0)
+  0
+  ```
+
+  * args:
+    * other: The value to subtract.
+  * returns: The difference, or the negation of the value if there is no
+    argument.
+  ---
+  public "op -"(unused other :: ?Int) :: Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Divides the value by another, and drops what is left over. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `/` calls this, as `x / y`.
+
+  ```console
+  $ flan
+  > 7 / 2
+  3
+  > -7 / 2
+  -3
+  > 7 / -2
+  -3
+  > 7 / 0
+  entry4:1:1-5: Division by zero.
+  ```
+
+  * args:
+    * other: The divisor. `0` is an error.
+  * returns: The quotient, truncated toward zero.
+  ---
+  public "op /"(unused other :: Int) :: Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Shifts the value left by a number of bits. The [bitwise
+  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `<<`
+  calls this, as `x << y`.
+
+  ```console
+  $ flan
+  > 1 << 4
+  16
+  > 1 << -1
+  0
+  ```
+
+  * args:
+    * other: The number of bits. A negative one shifts right, as `>>` does.
+  * returns: The shifted value, which is the value times two to the power
+    `other`, rounded toward negative infinity where `other` is negative.
+  ---
+  public "op <<"(unused other :: Int) :: Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Shifts the value right by a number of bits. The [bitwise
+  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `>>`
+  calls this, as `x >> y`.
+
+  ```console
+  $ flan
+  > 16 >> 4
+  1
+  > -5 >> 1
+  -3
+  ```
+
+  * args:
+    * other: The number of bits. A negative one shifts left, as `<<` does.
+  * returns: The shifted value, which is the quotient by two to the power
+    `other`, rounded toward negative infinity.
+  ---
+  public "op >>"(unused other :: Int) :: Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Gives the bitwise "exclusive or" of the value and another. The [bitwise
+  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `^`
+  calls this, as `x ^ y`.
+
+  ```console
+  $ flan
+  > 12 ^ 10
+  6
+  > -1 ^ 5
+  -6
+  ```
+
+  * args:
+    * other: The other value.
+  * returns: The `int` with each bit which just one of them has.
+  ---
+  public "op ^"(unused other :: Int) :: Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Converts the value to a `float`, exactly. The [coercion
+  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  calls this, as `x as Float`.
+
+  Every `int` from `-(2 ** 53)` through `2 ** 53` converts, and beyond them only
+  some do. One which a `float` cannot hold exactly is an error.
+
+  ```console
+  $ flan
+  > 5 as Float
+  5.0
+  > 9007199254740993 as Float
+  entry2:1:1-25: Cannot convert a value of class `Int` to class `Float`: it is too large to be exact.
+  ```
+
+  * args:
+    * target: The class to convert to.
+  * returns: Where `target` is `Float`, the `float`. Otherwise `void`, which is
+    no answer.
+  ---
+  public "op as"(unused target :: Class) :: ?Float {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Gives the bitwise "or" of the value and another. The [bitwise
+  operator](../../../../../docs/manual/flan/operators.md#bitwise-operators) `|`
+  calls this, as `x | y`.
+
+  ```console
+  $ flan
+  > 12 | 10
+  14
+  > -8 | 3
+  -5
+  ```
+
+  * args:
+    * other: The other value.
+  * returns: The `int` with each bit which either has.
+  ---
+  public "op |"(unused other :: Int) :: Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Gives the bitwise "not" of the value, its ones' complement. The [prefix
+  operator](../../../../../docs/manual/flan/operators.md#prefix-operators) `~`
+  calls this, as `~x`.
+
+  ```console
+  $ flan
+  > ~5
+  -6
+  > ~-6
+  5
+  > ~0
+  -1
+  ```
+
+  * returns: The `int` with every bit inverted, so that `~x` is `-x - 1`.
+  ---
+  public "op ~"() :: Int {
+    throw #core.DocSkeleton@1 {}
+  }
+}

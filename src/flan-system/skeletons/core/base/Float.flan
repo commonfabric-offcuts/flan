@@ -1,0 +1,289 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import { Class } from core:base
+
+---
+A `float`, an IEEE 754 64-bit floating-point number, the infinities and `nan`
+included. The manual's page on the type
+[`float`](../../../../../docs/manual/data-model/float.md) specifies it, with the
+forms a literal may have.
+
+A program writes one as a literal, which has a `.` or an exponent, such as
+`1.5`, `5.0`, or `1e10`, or is `infinity` or `nan`. It converts an `int` to one
+as [`5 as Float`](./Int.flan#coercion-operator-x-as-c) does.
+
+The operators of arithmetic take two `float`s, and give a `float`: one with a
+value of another class is an error, an `int` included. No result is an error:
+dividing by zero gives an infinity or `nan`. The manual's section on
+[methods](../../../../../docs/manual/data-model/float.md#methods) has the rules
+which they share, and those of the four methods which round.
+
+Two `float`s are equal when they are the same number, with `nan` equal to
+itself, and `-0.0` not equal to `0.0`. The comparisons `==` and `<`, and the
+others like them, are IEEE 754's instead, so `nan == nan` is `false`, and
+`-0.0 == 0.0` is `true`. A `float` is never equal to an `int`.
+---
+export final class Float extends Value {
+  ---
+  Rounds the value up, to a whole number, as JavaScript's `Math.ceil()` does.
+
+  The manual's section on
+  [methods](../../../../../docs/manual/data-model/float.md#methods) has the rule
+  for `nan`, the infinities, and zeros.
+
+  ```console
+  $ flan
+  > (2.1).ceil()
+  3.0
+  > (-2.7).ceil()
+  -2.0
+  ```
+
+  * returns: The least whole number at or above the value, still as a `float`.
+  ---
+  public ceil() :: Float {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Rounds the value down, to a whole number, as JavaScript's `Math.floor()` does.
+
+  The manual's section on
+  [methods](../../../../../docs/manual/data-model/float.md#methods) has the rule
+  for `nan`, the infinities, and zeros.
+
+  ```console
+  $ flan
+  > (2.7).floor()
+  2.0
+  > (-2.1).floor()
+  -3.0
+  ```
+
+  * returns: The greatest whole number at or below the value, still as a
+    `float`.
+  ---
+  public floor() :: Float {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Gives the remainder of dividing the value by another, as JavaScript's `%`
+  does. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `%` calls this, as `x % y`.
+
+  ```console
+  $ flan
+  > 5.5 % 2.0
+  1.5
+  > -5.5 % 2.0
+  -1.5
+  > 5.5 % 0.0
+  nan
+  ```
+
+  * args:
+    * other: The divisor.
+  * returns: The remainder, with the value's sign. It is `nan` where the divisor
+    is zero or the value is infinite, and the value itself where just the
+    divisor is infinite.
+  ---
+  public "op %"(unused other :: Float) :: Float {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Multiplies the value by another. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `*` calls this, as `x * y`.
+
+  ```console
+  $ flan
+  > 1.5 * 2.0
+  3.0
+  > 1.5 * 2
+  entry2:1:1-7: Cannot multiply a value of class `Float` and one of class `Int`.
+  ```
+
+  * args:
+    * other: The other value.
+  * returns: The product.
+  ---
+  public "op *"(unused other :: Float) :: Float {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Raises the value to a power, as JavaScript's `**` does. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `**` calls this, as `x ** y`.
+
+  ```console
+  $ flan
+  > 2.0 ** -1.0
+  0.5
+  > 1.0 ** nan
+  nan
+  ```
+
+  * args:
+    * other: The exponent, which may be any `float`.
+  * returns: The power, which is what IEEE 754's `pow` gives, but for three
+    cases. `1.0 ** nan`, and `1.0` or `-1.0` to an infinite power, are each
+    `nan`, where IEEE 754 gives `1.0`.
+  ---
+  public "op **"(unused other :: Float) :: Float {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Adds another to the value, or gives the value itself. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `+` calls this with an argument, as `x + y`, and the [prefix
+  operator](../../../../../docs/manual/flan/operators.md#prefix-operators) `+`
+  with none, as `+x`.
+
+  ```console
+  $ flan
+  > const x = 1.5
+  > x + 2.25
+  3.75
+  > +x
+  1.5
+  ```
+
+  * args:
+    * other: The other value.
+  * returns: The sum, or the value itself if there is no argument.
+  ---
+  public "op +"(unused other :: ?Float) :: Float {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Subtracts another from the value, or negates the value. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `-` calls this with an argument, as `x - y`, and the [prefix
+  operator](../../../../../docs/manual/flan/operators.md#prefix-operators) `-`
+  with none, as `-x`.
+
+  ```console
+  $ flan
+  > const zero = 0.0
+  > 1.5 - 2.25
+  -0.75
+  > -zero
+  -0.0
+  ```
+
+  * args:
+    * other: The value to subtract.
+  * returns: The difference, or the negation of the value if there is no
+    argument. Negation changes the sign and nothing else, so `0.0` and `-0.0`
+    are each the other's, as are the two infinities, and that of `nan` is `nan`.
+  ---
+  public "op -"(unused other :: ?Float) :: Float {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Divides the value by another. The [arithmetic
+  operator](../../../../../docs/manual/flan/operators.md#arithmetic-operators)
+  `/` calls this, as `x / y`.
+
+  ```console
+  $ flan
+  > 7.0 / 2.0
+  3.5
+  > 1.0 / 0.0
+  infinity
+  > 0.0 / 0.0
+  nan
+  ```
+
+  * args:
+    * other: The divisor, which may be zero.
+  * returns: The quotient.
+  ---
+  public "op /"(unused other :: Float) :: Float {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Converts the value to an `int`, exactly. The [coercion
+  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  calls this, as `x as Int`.
+
+  A value which is not a whole number is an error, and so are `nan` and the
+  infinities. To convert one with a fractional part, round it first, with
+  `.round()` or another of the methods which do.
+
+  ```console
+  $ flan
+  > 4.0 as Int
+  4
+  > 2.7 as Int
+  entry2:1:1-10: Cannot convert a value of class `Float` to class `Int`: it is not integral.
+  > (2.7).round() as Int
+  3
+  ```
+
+  * args:
+    * target: The class to convert to.
+  * returns: Where `target` is `Int`, the `int`, which is `0` for `-0.0`.
+    Otherwise `void`, which is no answer.
+  ---
+  public "op as"(unused target :: Class) :: ?Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Rounds the value to the nearest whole number, as JavaScript's `Math.round()`
+  does.
+
+  The manual's section on
+  [methods](../../../../../docs/manual/data-model/float.md#methods) has the rule
+  for `nan`, the infinities, and zeros.
+
+  ```console
+  $ flan
+  > (2.5).round()
+  3.0
+  > (-2.5).round()
+  -2.0
+  > (-0.4).round()
+  -0.0
+  ```
+
+  * returns: The whole number, still as a `float`. A value halfway between two
+    of them gives the greater.
+  ---
+  public round() :: Float {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Rounds the value toward zero, to a whole number, as JavaScript's
+  `Math.trunc()` does.
+
+  The manual's section on
+  [methods](../../../../../docs/manual/data-model/float.md#methods) has the rule
+  for `nan`, the infinities, and zeros.
+
+  ```console
+  $ flan
+  > (2.7).trunc()
+  2.0
+  > (-2.7).trunc()
+  -2.0
+  ```
+
+  * returns: The whole number which is left without the fractional part, still
+    as a `float`.
+  ---
+  public trunc() :: Float {
+    throw #core.DocSkeleton@1 {}
+  }
+}
