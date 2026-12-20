@@ -37,6 +37,12 @@ export class MarkdownReader {
   /** @type {TypePageOf} Function which gets the page a link's path means. */
   #pageOf;
 
+  /**
+   * @type {(line: number) => string} Function which gets the place of a line,
+   * for a report.
+   */
+  #placeOfLine;
+
   /** @type {number} How many headings have been read. */
   #headingCount = 0;
 
@@ -68,12 +74,16 @@ export class MarkdownReader {
    *   a problem is reported at its path and its lines.
    * @param {TypePageOf} pageOf Function which gets the page which a link to a
    *   path means, or `null` if it means what is at the path.
+   * @param {?(line: number) => string} [placeOfLine] Function which gets the
+   *   place of one of the file's lines, for a report, where that is other
+   *   than the file's path and the line; or `null` (the default) for none.
    */
-  constructor(doc, pageOf) {
-    this.#doc      = doc;
-    this.#pageOf   = pageOf;
-    this.#text     = doc.textWithLinks((destination) => destination);
-    this.#examples = new Map(
+  constructor(doc, pageOf, placeOfLine = null) {
+    this.#doc         = doc;
+    this.#pageOf      = pageOf;
+    this.#placeOfLine = placeOfLine ?? ((line) => `${doc.path}:${line}`);
+    this.#text        = doc.textWithLinks((destination) => destination);
+    this.#examples    = new Map(
       CommandExampleBlock.allIn(doc).map((block) => [block.line, block]));
   }
 
@@ -474,14 +484,15 @@ export class MarkdownReader {
    * Gets the place of a piece of text, for a report.
    *
    * @param {string} raw The text, which has not been advanced past.
-   * @returns {string} The file's path, and the line, which is that of where the
-   *   reading has come to if the text is not found as it is.
+   * @returns {string} The place of the line (by default the file's path, and
+   *   the line), which is that of where the reading has come to if the text is
+   *   not found as it is.
    */
   #placeOf(raw) {
     const at   = this.#find(raw.trim().split('\n')[0]) ?? this.#at;
     const line = this.#text.slice(0, at).split('\n').length;
 
-    return `${this.#doc.path}:${line}`;
+    return this.#placeOfLine(line);
   }
 
   /**

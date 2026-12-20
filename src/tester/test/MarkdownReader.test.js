@@ -140,6 +140,16 @@ describe('problems', () => {
       .toStrictEqual([]);
   });
 
+  test('has each at the place which the reader is given for its line', () => {
+    const reader = new MarkdownReader(
+      new MarkdownDoc('x.md', 'Title\n=====\n\nOne.\n\n> two\n'),
+      () => null, (line) => `y.js:${line * 10}: \`Y\``);
+
+    reader.read();
+    expect(reader.problems).toStrictEqual(
+      ['y.js:60: `Y`: A line which begins with `>` is a quotation: > two']);
+  });
+
   test('has a line which begins with `>`, whose text is still read', () => {
     const { nodes, problems } = read('* a <code>b\n  >= c</code> d');
 

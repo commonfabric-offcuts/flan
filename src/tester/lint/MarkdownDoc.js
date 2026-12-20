@@ -90,6 +90,11 @@ export class MarkdownDoc {
     return this.#path;
   }
 
+  /** @returns {string} The text, as given. */
+  get text() {
+    return this.#text;
+  }
+
   /**
    * Gets the text with each link's destination replaced by what a function
    * makes of it, and everything else as it was.
