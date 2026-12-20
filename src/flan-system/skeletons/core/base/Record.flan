@@ -1,0 +1,288 @@
+// This is a skeleton, not code which runs: it declares the built-in class for
+// the reference. See "Skeletons" in `src/flan-system/README.md`.
+
+import { Class } from core:base
+import { arrayOf, from, union } from core:guards
+
+const Anys    = arrayOf(Any)
+const Key     = union(Symbol, String)
+const Keys    = arrayOf(Key)
+const Records = arrayOf(Record)
+const Symbols = arrayOf(Symbol)
+
+---
+What can be called: a value with the method `op ()`. No class or union of them
+is that, so this is a type which is described.
+---
+const Callable = from(fn (-) { throw #core.DocSkeleton@1 {} })
+
+---
+A `record`, a collection of named properties, each a value of any type. The
+manual's page on the type
+[`record`](../../../../../docs/manual/data-model/record.md) specifies it, with
+the forms a literal may have.
+
+A program writes one as a literal, `{ name: "Ann", age: 41 }`, or makes one of
+an array of `{ key, value }` records with `as Record`. A record never changes: a
+method which makes a different one, such as `.with()`, leaves this one as it is.
+
+A key is a `symbol`, and a record has at most one property for each. Where a
+method here takes a key, it also takes a `string` which names the symbol, so
+that `x[@a]` and `x["a"]` are the same property.
+
+A property is always reached with brackets. A `.` is for the methods: `x.size`
+is the count of the properties, even where one is named `size`, and that one is
+`x[@size]`.
+
+The properties have no order of their own. The methods which visit them do so in
+key order, that of the keys' names by Unicode code point. So a record has no
+`.length`.
+
+Two records are equal when they have the same keys, and equal values under each.
+They are ordered by the first property, in key order, at which they differ: by
+the two keys if those differ, and otherwise by the two values. A record whose
+properties are the first ones of another is before it.
+---
+export final class Record extends Value {
+  ---
+  Makes a record of just the properties for which a function gives `true`.
+
+  ```console
+  $ flan
+  > { a: 1, b: 20, c: 3 }.filter(fn (-, v) => v < 10)
+  {
+    a: 1,
+    c: 3
+  }
+  ```
+
+  * args:
+    * function: The function, or any other
+      [callable](../../../../../docs/manual/runtime/function.md#callables). It
+      is called as [`.forEach()`](#foreach) calls it, and each result must be a
+      `boolean`. Anything else is an error, `void` included.
+  * returns: The properties, each with its key. Where nothing is left out, it is
+    this record itself.
+  ---
+  public filter(unused function :: Callable) :: Record {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Calls a function once for each property, in key order. The manual's section on
+  [the visiting
+  methods](../../../../../docs/manual/data-model/README.md#the-visiting-methods)
+  has the rules for the calls, such as how to stop early.
+
+  ```console
+  $ flan
+  > let keys = []
+  > { b: 2, a: 1 }.forEach(fn (k, -) { keys = [...keys, k] })
+  > keys
+  [
+    @a,
+    @b
+  ]
+  ```
+
+  * args:
+    * function: The function, or any other
+      [callable](../../../../../docs/manual/runtime/function.md#callables). It
+      is called with two arguments, the key, a `symbol`, and the value, and its
+      result is not used.
+  ---
+  public forEach(unused function :: Callable) :: void {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Gives the record's keys.
+
+  ```console
+  $ flan
+  > { zip: 3, apple: 1 }.keys()
+  [
+    @apple,
+    @zip
+  ]
+  ```
+
+  * returns: The keys, in key order.
+  ---
+  public keys() :: Symbols {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes a record of what a function gives for each property, under the same
+  keys.
+
+  ```console
+  $ flan
+  > { a: 1, b: 2 }.map(fn (-, v) => v * 10)
+  {
+    a: 10,
+    b: 20
+  }
+  > const keep = { a: 1 }
+  > { a: 10, b: 20 }.map(fn (k, -) => ?keep[k])
+  {
+    a: 1
+  }
+  ```
+
+  * args:
+    * function: The function, or any other
+      [callable](../../../../../docs/manual/runtime/function.md#callables). It
+      is called as [`.forEach()`](#foreach) calls it. A result of `void` leaves
+      the key out, and a function gives `void` only by an explicit `?`, as in
+      `=> ?keep[k]` (see [producing
+      `void`](../../../../../docs/manual/flan/evaluation.md#producing-void)).
+  * returns: The record, with each result the value of its property's key. Where
+    every result is the value it was called with, it is this record itself.
+  ---
+  public map(unused function :: Callable) :: Record {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Gets the value of the property with a key. The bracket form `x[key]` calls
+  this, and `x[key] ?? d` gives a default where there is none.
+
+  ```console
+  $ flan
+  > { x: 10, y: 20 }[@x]
+  10
+  > { x: 10, y: 20 }[@z] ?? 0
+  0
+  > { 10: "ten" }["10"]
+  "ten"
+  ```
+
+  * args:
+    * key: The key. Anything but a `symbol` or a `string` is an error, so
+      `x[10]` is one, rather than the same as `x["10"]`.
+  * returns: The value, or `void` where the record has no such property.
+  ---
+  public "op []"(unused key :: Key) :: ?Any {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Converts the record to an array of its properties. The [coercion
+  operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
+  calls this, as `x as Array`, and so does a
+  [spread](../../../../../docs/manual/flan/operators.md#spreads-and-as) of a
+  record in an array. Such an array converts back with
+  [`as Record`](./Array.flan#coercion-operator-x-as-c).
+
+  ```console
+  $ flan
+  > { b: 2, a: 1 } as Array
+  [
+    {
+      key: @a,
+      value: 1
+    },
+    {
+      key: @b,
+      value: 2
+    }
+  ]
+  ```
+
+  * args:
+    * target: The class to convert to.
+  * returns: Where `target` is `Array`, the properties, in key order, each a
+    record of its `key`, a `symbol`, and its `value`. Otherwise `void`, which is
+    no answer.
+  ---
+  public "op as"(unused target :: Class) :: ?Array {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes a record with the properties of others laid over this one's.
+
+  ```console
+  $ flan
+  > { a: 1, b: 2 }.overlay({ b: 3 }, { c: 4 })
+  {
+    a: 1,
+    b: 3,
+    c: 4
+  }
+  ```
+
+  * args:
+    * records: The records to lay over this one, any number of them, in order.
+      Where two have one key, the later one's value is in the result. Anything
+      but a record is an error. Unlike a
+      [spread](../../../../../docs/manual/flan/operators.md#spreads-and-as),
+      this converts nothing.
+  * returns: The record.
+  ---
+  public overlay(unused ...records :: Records) :: Record {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  The count of the properties.
+
+  ```console
+  $ flan
+  > { x: 10, y: 20 }.size
+  2
+  ```
+  ---
+  public "get size"() :: Int {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes a record with properties set to given values.
+
+  ```console
+  $ flan
+  > { a: 1 }.with(@b, 2, "a", 3)
+  {
+    a: 3,
+    b: 2
+  }
+  > { a: 1 }.with(@a)
+  {
+    a: 1
+  }
+  ```
+
+  * args:
+    * pairs: Each key, a `symbol` or a `string`, followed by its value. There
+      may be any number of pairs, and a later one wins over an earlier one of
+      the same key. One argument alone is a key with no value, and sets nothing.
+      Any other odd number of arguments is an error.
+  * returns: The record, with this one's other properties as they are.
+  ---
+  public with(unused ...pairs :: Anys) :: Record {
+    throw #core.DocSkeleton@1 {}
+  }
+
+  ---
+  Makes a record which leaves out the properties with the given keys.
+
+  ```console
+  $ flan
+  > { a: 1, b: 2, c: 3 }.without(@a, "c", @z)
+  {
+    b: 2
+  }
+  ```
+
+  * args:
+    * keys: The keys, any number of them. One which the record does not have
+      makes no difference.
+  * returns: The record of the other properties.
+  ---
+  public without(unused ...keys :: Keys) :: Record {
+    throw #core.DocSkeleton@1 {}
+  }
+}

@@ -14,17 +14,18 @@ Any program can import from these, and from `core:` itself, which binds each one
 by its name.
 
 * [`core:base`](./core/base.md): The built-in classes, each by its name.
-  * Classes: [`InputStream`](./core/base/InputStream.md),
-    [`Iota`](./core/base/Iota.md),
+  * Classes: [`Array`](./core/base/Array.md), [`Blob`](./core/base/Blob.md),
+    [`InputStream`](./core/base/InputStream.md), [`Iota`](./core/base/Iota.md),
+    [`Record`](./core/base/Record.md),
     [`RewindableInputStream`](./core/base/RewindableInputStream.md),
     [`String`](./core/base/String.md)
   * Classes with no page here, which the manual's [class
     tree](../manual/runtime/class.md#the-class-tree) has links for: `Any`,
-    `Array`, `Blob`, `Boolean`, `Breaker`, `Class`, `Debugger`,
-    `DebuggerFormat`, `Error`, `FileSystem`, `Float`, `FormatReader`,
-    `Forwarder`, `Function`, `Guard`, `Hash`, `Int`, `Intrinsics`, `Message`,
-    `Null`, `Object`, `OutputStream`, `Pickle`, `Quant`, `Record`, `StreamMark`,
-    `Symbol`, `Terminal`, `Undefined`, `Value`, `Vat`, and `Vats`
+    `Boolean`, `Breaker`, `Class`, `Debugger`, `DebuggerFormat`, `Error`,
+    `FileSystem`, `Float`, `FormatReader`, `Forwarder`, `Function`, `Guard`,
+    `Hash`, `Int`, `Intrinsics`, `Message`, `Null`, `Object`, `OutputStream`,
+    `Pickle`, `Quant`, `StreamMark`, `Symbol`, `Terminal`, `Undefined`, `Value`,
+    `Vat`, and `Vats`
 * [`core:errors`](./core/errors.md): Rendering the parts of an error as text, as
   a host reports an uncaught one.
 * [`core:guards`](./core/guards.md): Constructors of guards, the values which a

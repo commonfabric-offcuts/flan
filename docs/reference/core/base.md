@@ -23,10 +23,15 @@ types. Its import of any other is on that class's page.
 
 ## Classes
 
+* [`Array`](./base/Array.md): An `array`, an ordered sequence of zero or more
+  elements, each a value of any type.
+* [`Blob`](./base/Blob.md): A `blob`, a sequence of zero or more bytes.
 * [`InputStream`](./base/InputStream.md): A place which a program reads bytes
   from, such as `stdin`, the standard input.
 * [`Iota`](./base/Iota.md): The least thing which has identity: a sequence
   number, which is its identity, and possibly a name.
+* [`Record`](./base/Record.md): A `record`, a collection of named properties,
+  each a value of any type.
 * [`RewindableInputStream`](./base/RewindableInputStream.md): An input stream
   which a program can rewind, made by wrapping another.
 * [`String`](./base/String.md): A `string`, a sequence of zero or more Unicode
@@ -37,8 +42,6 @@ tree](../../manual/runtime/class.md#the-class-tree) has a link to what it states
 about each one.
 
 * `Any`
-* `Array`
-* `Blob`
 * `Boolean`
 * `Breaker`
 * `Class`
@@ -60,7 +63,6 @@ about each one.
 * `OutputStream`
 * `Pickle`
 * `Quant`
-* `Record`
 * `StreamMark`
 * `Symbol`
 * `Terminal`

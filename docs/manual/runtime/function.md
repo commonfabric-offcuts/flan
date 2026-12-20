@@ -87,11 +87,11 @@ a [forwarder](./vats.md#what-crosses), whose call is a cross-vat call, as
 its other methods' are. No value of a data type is one.
 
 A built-in method which takes something to call (an array's
-[`map`](../data-model/array.md#map), say) takes any callable, and calls it
-as a call does, by its method `op ()`: so a forwarder for a function of
+[`map`](../../reference/core/base/Array.md#map), say) takes any callable, and
+calls it as a call does, by its method `op ()`: so a forwarder for a function of
 another vat serves as well as the function itself. Its argument's type is
-written `Callable`, which names this description, not a class. An argument
-which is not a callable is the error a call of it raises,
+written `Callable`, which names this description, not a class. An argument which
+is not a callable is the error a call of it raises,
 [`NotCallable`](../flan/errors.md#notcallable), or
 [`ObjectLacksMethod`](../flan/errors.md#objectlacksmethod) for an object,
 located at the argument, before anything is called.
