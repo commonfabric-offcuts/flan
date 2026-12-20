@@ -3,22 +3,21 @@ Grammar
 
 The syntax, in the [notation](../formats/fval1/README.md#notation) of the
 FVAL1 chapter. The AST that each form parses to is given on the
-[Flan AST types](./ast/from-text.md) page. `identifier`, `string`,
-`int`, and `value` are those of
-FVAL1's [grammar](../formats/fval1/README.md#grammar), and `literal` is any
-`value`, except that within it the productions below from `array` on are
-Flan's own, in place of FVAL1's: `array`, an array's `element`, `hole`, and
-`indexed` entry, a record's
-`property`, `pickle`, `formPayload`, `message`, `hash`, and `quant`, and
-`tag`, which in
-Flan is the tag of a pickle and of a hash and a `quant`'s unit, in place of
-FVAL1's `typeTag` and `tag`. An `element`, a `hole`'s count, and a
-`property`'s value take an `expression`, which the `,` or the closing bracket
-after it ends; a `property`'s key and a `pickle`'s tag take a `part`, a
-parenthesized expression; `property` also takes `"delete"` as its value, a
-`delete` entry; `element` and `property` each also take a `spread`; and
-`formPayload`, a pickle's payload, takes an `expression` between its
-parentheses.
+[Flan AST types](./ast/from-text.md) page. `identifier`,
+[`string`](../../../src/flan-system/skeletons/core/base/String.flan#flan-syntax),
+[`int`](../../../src/flan-system/skeletons/core/base/Int.flan#flan-syntax), and
+`value` are those of FVAL1's [grammar](../formats/fval1/README.md#grammar), and
+`literal` is any `value`, except that within it the productions below from
+`array` on are Flan's own, in place of FVAL1's: `array`, an array's `element`,
+`hole`, and `indexed` entry, a record's `property`, `pickle`, `formPayload`,
+`message`, `hash`, and `quant`, and `tag`, which in Flan is the tag of a pickle
+and of a hash and a `quant`'s unit, in place of FVAL1's `typeTag` and `tag`. An
+`element`, a `hole`'s count, and a `property`'s value take an `expression`,
+which the `,` or the closing bracket after it ends; a `property`'s key and a
+`pickle`'s tag take a `part`, a parenthesized expression; `property` also takes
+`"delete"` as its value, a `delete` entry; `element` and `property` each also
+take a `spread`; and `formPayload`, a pickle's payload, takes an `expression`
+between its parentheses.
 
 ## Reserved words
 

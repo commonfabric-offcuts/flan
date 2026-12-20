@@ -18,7 +18,7 @@ writes one to it, taking the stream as an argument. The formats are in
 | `fvj1`     | [FVJ1](../formats/fvj1.md)                                | yes  | yes     |
 | `json`     | [JSON](../formats/json.md)                                | yes  | yes     |
 | `jsonc`    | JSON with comments                                        | yes  | yes     |
-| `string`   | Text, as [`string`](../data-model/string.md) values       | yes  |         |
+| `string`   | Text, as [`string`](../../../src/flan-system/skeletons/core/base/String.flan) values       | yes  |         |
 
 These are the formats of `fvi`'s
 [`--read-format`](../fvi/README.md#the-read-format-and-its-variants) and

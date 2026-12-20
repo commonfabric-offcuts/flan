@@ -12,6 +12,11 @@ import { NavNode } from './NavNode.js';
  * does the page <code><i>name</i>.html</code> beside a directory
  * <code><i>name</i>/</code>. Pages are in the order in which the nearest
  * `index.html` above them lists them, and then come any it does not list.
+ *
+ * An `index.html` also has under it each page of another place at the top which
+ * it lists, as a whole page, as the data model's lists the classes' pages of
+ * the types which they are the pages of. Such a place is a link to the page,
+ * labeled with the link's text, and the page's own place is where it is.
  */
 export class SiteNav {
   /** @type {ReadonlyMap<string, SiteDoc>} The documents, by page. */
@@ -58,7 +63,7 @@ export class SiteNav {
 
     const listOf = (nodes, depth) => {
       const items = nodes.map((node) => {
-        const isCurrent = (node.doc === doc);
+        const isCurrent = (node.doc === doc) && !node.isElsewhere;
         const isOpen    =
           (depth === 0) || (node.doc === null) || trail.has(node);
 
@@ -94,9 +99,12 @@ export class SiteNav {
    * @param {string} dir The directory.
    * @param {ReadonlyArray<string>} contents The pages which the nearest
    *   `index.html` lists, in order.
+   * @param {Array<{ page: string, label: string }>} [elsewhere] The pages
+   *   elsewhere which that `index.html` lists, if it is the directory's, each
+   *   with its label.
    * @returns {Array<NavNode>} The places, in order.
    */
-  #nodesIn(dir, contents) {
+  #nodesIn(dir, contents, elsewhere = []) {
     // The name of each page and of each directory, the same for a page and the
     // directory beside it, with the earliest place in the contents of anything
     // which has it.
@@ -113,17 +121,57 @@ export class SiteNav {
       }
     }
 
-    return [...names]
-      .sort(([nameA, a], [nameB, b]) =>
-        ((a < b) || ((a === b) && (nameA < nameB))) ? -1 : 1)
-      .map(([name]) => {
-        const full = `${dir}/${name}`;
-        const page = this.#docs.has(`${full}.html`)
-          ? `${full}.html`
-          : `${full}/index.html`;
+    const places = [
+      ...[...names].map(([name, at]) => ({
+        name, at,
+        make: () => {
+          const full = `${dir}/${name}`;
+          const page = this.#docs.has(`${full}.html`)
+            ? `${full}.html`
+            : `${full}/index.html`;
 
-        return this.#nodeOf(page, full, contents);
-      });
+          return this.#nodeOf(page, full, contents);
+        }
+      })),
+      ...elsewhere.map(({ page, label }) => ({
+        name: page,
+        at:   contents.indexOf(page),
+        make: () => new NavNode(this.#docs.get(page) ?? null, label, [], true)
+      }))
+    ];
+
+    return places
+      .sort(({ name: nameA, at: a }, { name: nameB, at: b }) =>
+        ((a < b) || ((a === b) && (nameA < nameB))) ? -1 : 1)
+      .map(({ make }) => make());
+  }
+
+  /**
+   * Finds the pages of other places at the top which an `index.html` lists as
+   * whole pages, each with the text of its first link there as its label.
+   *
+   * @param {SiteDoc} index The document of the `index.html`.
+   * @param {string} dir Its directory.
+   * @returns {Array<{ page: string, label: string }>} The pages, in order.
+   */
+  #elsewhereOf(index, dir) {
+    const top   = `${dir.split('/')[0]}/`;
+    const found = new Map();
+
+    for (const item of index.nodesOf('item')) {
+      const link = item.children[0]?.children[0];
+      const page = ((link?.type === 'link') && link.has('page'))
+        ? link.get('page')
+        : null;
+
+      if ((typeof page === 'string') && (link?.get('anchor') === null)
+          && this.#docs.has(page) && !page.startsWith(top)
+          && !found.has(page)) {
+        found.set(page, HtmlRenderer.labelOf(link.children));
+      }
+    }
+
+    return [...found].map(([page, label]) => ({ page, label }));
   }
 
   /**
@@ -138,11 +186,16 @@ export class SiteNav {
   #nodeOf(page, dir, contents) {
     const doc = this.#docs.get(page);
 
-    return doc
-      ? new NavNode(doc, HtmlRenderer.labelOf(doc.title.children),
-        this.#nodesIn(dir, page.endsWith('/index.html') ? doc.contents : contents))
-      : new NavNode(null, SiteNav.#groupLabelOf(dir),
+    if (!doc) {
+      return new NavNode(null, SiteNav.#groupLabelOf(dir),
         this.#nodesIn(dir, contents));
+    }
+
+    const isIndex = page.endsWith('/index.html');
+
+    return new NavNode(doc, HtmlRenderer.labelOf(doc.title.children),
+      this.#nodesIn(dir, isIndex ? doc.contents : contents,
+        isIndex ? this.#elsewhereOf(doc, dir) : []));
   }
 
   //

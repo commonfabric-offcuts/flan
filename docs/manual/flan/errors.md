@@ -96,11 +96,11 @@ ordinary syntax are:
   [prefix operator](./operators.md#prefix-operators)'s token, so `-x` is two
   tokens in a program and one invalid number in FVAL1 text.
 * A string, in either
-  [form](../data-model/string.md#fval1-syntax): a single-line string, from
-  `"` through the matching `"`, or a multi-line string, from its opening run
-  of quotes through its closing run. Its contents are tokenized as runs of
-  ordinary characters and escape sequences, so an invalid escape is located
-  at its backslash.
+  [form](../../../src/flan-system/skeletons/core/base/String.flan#fval1-syntax):
+  a single-line string, from `"` through the matching `"`, or a multi-line
+  string, from its opening run of quotes through its closing run. Its contents
+  are tokenized as runs of ordinary characters and escape sequences, so an
+  invalid escape is located at its backslash.
 * In a program, a [template](./templates.md#templates)'s opening backticks
   (and, for a multi-line one, the rest of its opener line). The template's
   text is read character by character after that, and its holes'
@@ -375,10 +375,10 @@ Each of these is located at the start of the offending token.
   the code point in minimal lower case hex. Located at the character.
 * <code>Cannot begin a line of a multi-line string with <i>count</i> quotes; the
   string opens with <i>opening</i>.</code> -- A line of a [multi-line
-  string](../data-model/string.md#multi-line-strings) begins, after any
-  spaces and tabs, with a longer run of quotes than the string opens with.
-  Located at the run. Where a `-` is directly before the run, the message
-  reads ``with `-` and <count> quotes``, and is located at the `-`.
+  string](../../../src/flan-system/skeletons/core/base/String.flan#multi-line-strings)
+  begins, after any spaces and tabs, with a longer run of quotes than the string
+  opens with. Located at the run. Where a `-` is directly before the run, the
+  message reads ``with `-` and <count> quotes``, and is located at the `-`.
 * ``Cannot use `-` to end a multi-line string with no lines.`` -- The
   closing run of a multi-line string has a `-` before it, which takes off the
   last content line's newline, and the string has no content lines. Located

@@ -28,6 +28,10 @@ import { SiteDoc } from './SiteDoc.js';
  */
 /** @typedef {import('./NodeUtil.js').TypeInline} TypeInline */
 /**
+ * @typedef {{ heading: DocNode, blocks: Array<DocNode> }} TypeDocSection A
+ *   section of a doc: its heading, and what it holds.
+ */
+/**
  * @typedef {{ name: MethodName, item: ReferenceFunction, anchor: string }}
  *   TypeMethodEntry A method, as a class's page has it: its name, what
  *   documents it, and its entry's anchor.
@@ -49,6 +53,12 @@ import { SiteDoc } from './SiteDoc.js';
  * makes an instance of it; the class's doc; a summary of its methods, with the
  * names of the ones it inherits; its constructor, if it has one; and its
  * methods. Runtime-neutral.
+ *
+ * The doc may have sections, as that of a class which the page specifies the
+ * type of does: its syntax, and what its values are. Then the page has, after
+ * the doc's introduction (what is before its first heading), a list of the
+ * page's sections, and the doc's sections, before the summary; but for its
+ * "References", which end the page, as they end every page of the manual.
  */
 export class ReferenceClassPage {
   /** @type {ReferenceClass} The class. */
@@ -89,6 +99,16 @@ export class ReferenceClassPage {
       : ReferenceEntry.ofFunction(construct, (text) => this.#docOf(text),
         SignatureText.signatureOf(construct, `new ${name}`));
 
+    // The doc's sections, but for the references, which end the page, come
+    // after its introduction.
+    const { intro, sections } =
+      ReferenceClassPage.#partsOf(this.#docOf(doc).blocks);
+    const atEnd  = sections.filter(({ heading }) =>
+      heading.plainText === ReferenceClassPage.#END_SECTION);
+    const inBody = sections.filter((section) => !atEnd.includes(section));
+    const blocksOf = (list) =>
+      list.flatMap(({ heading, blocks }) => [heading, ...blocks]);
+
     return new SiteDoc(
       ReferenceClassPage.placeOf(this.#context.sourcePage, name), [sourcePath],
       [
@@ -98,12 +118,46 @@ export class ReferenceClassPage {
         NodeUtil.paragraph(
           'Source: built in, and declared for these docs by a ',
           NodeUtil.linkToFile(sourcePath, 'skeleton')),
-        ...this.#docOf(doc).blocks,
+        ...intro,
+        ...((sections.length === 0) ? [] : [this.#contents(inBody, atEnd)]),
+        ...blocksOf(inBody),
         ...this.#section('Summary', this.#summary()),
         ...this.#section('Constructor', constructor),
         ...this.#section('Operators'),
-        ...this.#section('Methods')
+        ...this.#section('Methods'),
+        ...blocksOf(atEnd)
       ]);
+  }
+
+  /**
+   * Makes the paragraph which lists the page's sections, for a page whose doc
+   * has sections of its own: each a link to it, in the page's order.
+   *
+   * @param {Array<TypeDocSection>} inBody The doc's sections before the page's
+   *   own.
+   * @param {Array<TypeDocSection>} atEnd The doc's sections after them.
+   * @returns {DocNode} The paragraph.
+   */
+  #contents(inBody, atEnd) {
+    const page    = ReferenceClassPage.placeOf(
+      this.#context.sourcePage, this.#cls.name);
+    const docLink = ({ heading }) =>
+      NodeUtil.linkToPage(page, heading.get('anchor'), ...heading.children);
+    const ownLink = (name) => {
+      const section = this.#outline.section(name);
+
+      return (section === null)
+        ? []
+        : [NodeUtil.linkToPage(page, section.anchor, name)];
+    };
+    const links   = [
+      ...inBody.map(docLink),
+      ...['Summary', 'Constructor', 'Operators', 'Methods'].flatMap(ownLink),
+      ...atEnd.map(docLink)
+    ];
+
+    return NodeUtil.paragraph(NodeUtil.strong('On this page:'), ' ',
+      ...NodeUtil.joined(links));
   }
 
   /**
@@ -284,6 +338,12 @@ export class ReferenceClassPage {
   //
 
   /**
+   * @type {string} The heading of the doc's section which ends the page, after
+   * the entries, as the references end every page of the manual.
+   */
+  static #END_SECTION = 'References';
+
+  /**
    * Makes the list of the methods which a class itself defines, each a link to
    * its entry, for another page.
    *
@@ -314,6 +374,34 @@ export class ReferenceClassPage {
    */
   static placeOf(sourcePage, name) {
     return `${sourcePage.replace(/\.html$/, '')}/${name}.html`;
+  }
+
+  /**
+   * Divides the blocks of a doc into its introduction, which is what comes
+   * before its first heading, and its sections, each of which begins with a
+   * heading of level 2 and holds what comes before the next such heading.
+   *
+   * @param {ReadonlyArray<DocNode>} blocks The blocks.
+   * @returns {{ intro: Array<DocNode>, sections: Array<TypeDocSection> }} The
+   *   parts.
+   */
+  static #partsOf(blocks) {
+    /** @type {Array<DocNode>} */
+    const intro    = [];
+    /** @type {Array<TypeDocSection>} */
+    const sections = [];
+
+    for (const block of blocks) {
+      if ((block.type === 'heading') && (block.get('level') === 2)) {
+        sections.push({ heading: block, blocks: [] });
+      } else if (sections.length === 0) {
+        intro.push(block);
+      } else {
+        sections.at(-1)?.blocks.push(block);
+      }
+    }
+
+    return { intro, sections };
   }
 
   /**

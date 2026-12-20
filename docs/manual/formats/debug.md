@@ -22,8 +22,8 @@ same layout:
   its place (a `.`-joined sequence of identifiers with an optional version of
   at least 1, such as `com.example.Draft` or `a.b`, and for a hash or a unit
   also a single identifier such as `fid1`), and quoted as a
-  [string](../data-model/string.md) otherwise (`"Odd Tag"`, `"x-y"`, and as
-  a pickle tag, `"widget"`).
+  [string](../../../src/flan-system/skeletons/core/base/String.flan) otherwise
+  (`"Odd Tag"`, `"x-y"`, and as a pickle tag, `"widget"`).
 * An [identity-bearing object](#identity-bearing-objects) is written in a
   form of its own.
 

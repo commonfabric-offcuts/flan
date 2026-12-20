@@ -17,20 +17,21 @@ holds a backtick only as `` $` `` (a backtick alone would close it), and no
 line break. Two backticks alone are the empty template. A **multi-line template** opens
 with a run of three or more backticks, which ends its line, and its lines
 are laid out as a
-[multi-line string](../data-model/string.md#multi-line-strings)'s are: they
-run through the closing line, the first which begins, after its spaces and
-tabs, with a run of backticks as long as the opening run, or a `-` and such
-a run; that line's spaces and tabs are the indentation, which every content
-line begins with and which is not content (a line of nothing but spaces and
-tabs being an empty line); each content line stands for its text and a
-newline, however its line break is written; and a `-` before the closing
-run takes the last line's newline off. A line which begins with a shorter
-run of backticks is content, and one which begins with a longer run is a
-syntax error; `` $` `` is a backtick which begins no run, as `\"` is a quote
-which begins none in a multi-line string. As in a multi-line string, a `\`
-at the end of a line takes off its newline, so that the next line
-continues it; a `-` before the closing run, after a last line which ends
-so, is a syntax error, there being no newline to take off.
+[multi-line
+string](../../../src/flan-system/skeletons/core/base/String.flan#multi-line-strings)'s
+are: they run through the closing line, the first which begins, after its spaces
+and tabs, with a run of backticks as long as the opening run, or a `-` and such
+a run; that line's spaces and tabs are the indentation, which every content line
+begins with and which is not content (a line of nothing but spaces and tabs
+being an empty line); each content line stands for its text and a newline,
+however its line break is written; and a `-` before the closing run takes the
+last line's newline off. A line which begins with a shorter run of backticks is
+content, and one which begins with a longer run is a syntax error; `` $` `` is a
+backtick which begins no run, as `\"` is a quote which begins none in a
+multi-line string. As in a multi-line string, a `\` at the end of a line takes
+off its newline, so that the next line continues it; a `-` before the closing
+run, after a last line which ends so, is a syntax error, there being no newline
+to take off.
 
 ```console
 $ flan
@@ -175,10 +176,10 @@ with a `$` ends with `$$`: `` `a$$` `` is `"a$"`. (A template with a
 [declared hole marker](#templates) escapes a backtick with its marker.)
 
 Then the standard interpolator cooks the text between the holes by a
-[string](../data-model/string.md#single-line-strings)'s backslash escapes,
-`\\`, `\"`, `\n`, `\t`, `\r`, `\e`, and `\u{...}`, with their meanings, and,
-in a multi-line template, a `\` at a line's end (see above). Any other
-character after a `\` is a syntax error, as in a string, a `$` and a
+[string](../../../src/flan-system/skeletons/core/base/String.flan#single-line-strings)'s
+backslash escapes, `\\`, `\"`, `\n`, `\t`, `\r`, `\e`, and `\u{...}`, with their
+meanings, and, in a multi-line template, a `\` at a line's end (see above). Any
+other character after a `\` is a syntax error, as in a string, a `$` and a
 backtick included (`` `\${x}` `` is one, and so is `` `\` ``): a backslash
 escapes nothing the syntax reads.
 

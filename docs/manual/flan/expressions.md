@@ -62,15 +62,14 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   have no other spelling.
 
   The string is a literal, in either of its
-  [forms](../data-model/string.md#fval1-syntax), and nothing else: what is
-  between the parentheses is not an expression, so the name is fixed by the
-  text, as a quoted symbol's is, and is never computed. Whitespace and
-  comments may stand before the `(` and on either side of the string, as
-  they may within `#quant[...]`; none may stand between the `#` and the
-  word. Anything but one string between the parentheses is a syntax error.
-  `ident` is this form's word only when it is the whole of what follows the
-  `#`: `#ident@1(...)` and `#ident.x@1(...)` are pickles, whose tags
-  those are.
+  [forms](../../../src/flan-system/skeletons/core/base/String.flan#fval1-syntax),
+  and nothing else: what is between the parentheses is not an expression, so the
+  name is fixed by the text, as a quoted symbol's is, and is never computed.
+  Whitespace and comments may stand before the `(` and on either side of the
+  string, as they may within `#quant[...]`; none may stand between the `#` and
+  the word. Anything but one string between the parentheses is a syntax error.
+  `ident` is this form's word only when it is the whole of what follows the `#`:
+  `#ident@1(...)` and `#ident.x@1(...)` are pickles, whose tags those are.
 
   ```console
   $ flan
@@ -266,7 +265,7 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   as the [`symbol`](../data-model/symbol.md#flan-syntax) page describes. A
   number takes a `.` only where a digit directly follows it, so `1.class`
   and `1.5.class` are getter calls on `1` and `1.5`, as the
-  [`int`](../data-model/int.md#flan-syntax) and
+  [`int`](../../../src/flan-system/skeletons/core/base/Int.flan#flan-syntax) and
   [`float`](../data-model/float.md#flan-syntax) pages describe.
 
 ## Getter calls, method calls, bracket forms, and calls
@@ -320,7 +319,8 @@ expression operator is what may follow an expression to go on with it.
   default (`it[@name] ?? "anonymous"`), and anywhere a value is required, the
   `void` is the error it is there.
 * `[start..end]` and `[start..!end]` are the **slice forms**: on an
-  [array](../data-model/array.md), a [string](../data-model/string.md), or a
+  [array](../data-model/array.md), a
+  [string](../../../src/flan-system/skeletons/core/base/String.flan), or a
   [`blob`](../data-model/blob.md), each yields a value of the receiver's type
   holding its elements (code points, bytes) from index `start` through `end`,
   included with `..` and not included with `..!`. With no end (`[start..]`,
@@ -328,16 +328,13 @@ expression operator is what may follow an expression to go on with it.
   (`[..end]`, `[..!end]`), the start is `0`. A slice with neither (`[..]`,
   `[..!]`) is a syntax error, since it would be the value itself. The start and
   the end are each one expression, which a `..`, a `..!`, or the `]` ends, so
-  `it[n - 1..n + 1]` needs no parentheses; `..` and `..!` are each one
-  token, and not operators, so an inclusive end which is a negation is
-  written in parentheses (`it[0..(!x)]`). The start must be a non-negative
-  `int`, and the end an `int` not less than the start; both ends are
-  clamped to the length, as the [data
-  model](../data-model/README.md#slices)
-  defines them. A slice form is never in a position which
-  [accepts `void`](./evaluation.md#producing-void) on its own account: it has no
-  form
-  which produces `void`.
+  `it[n - 1..n + 1]` needs no parentheses; `..` and `..!` are each one token,
+  and not operators, so an inclusive end which is a negation is written in
+  parentheses (`it[0..(!x)]`). The start must be a non-negative `int`, and the
+  end an `int` not less than the start; both ends are clamped to the length, as
+  the [data model](../data-model/README.md#slices) defines them. A slice form is
+  never in a position which [accepts `void`](./evaluation.md#producing-void) on
+  its own account: it has no form which produces `void`.
 
   A number takes a `.` only where a digit directly follows it, so `0..3` is
   `0`, `..`, and `3`, and a slice form needs no spaces around its

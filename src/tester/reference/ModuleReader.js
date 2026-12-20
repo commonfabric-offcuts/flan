@@ -1,8 +1,10 @@
+import { MarkdownDoc } from '../lint/MarkdownDoc.js';
 import { BuiltInClass } from './BuiltInClass.js';
 import { ClassSkeletonChecker } from './ClassSkeletonChecker.js';
 import { DocText } from './DocText.js';
 import { GuardTypes } from './GuardTypes.js';
 import { ModuleText } from './ModuleText.js';
+import { PageOutline } from './PageOutline.js';
 import { RecordFields } from './RecordFields.js';
 import { ReferenceArg } from './ReferenceArg.js';
 import { ReferenceClass } from './ReferenceClass.js';
@@ -166,7 +168,7 @@ export class ModuleReader {
       builtIn,
       sourcePath,
       sourceText: text,
-      doc:        this.#docOf(node.doc, owner),
+      doc:        this.#docOf(node.doc, owner, true),
       construct:  (construct === null)
         ? null
         : this.#constructorOf(construct, owner),
@@ -175,7 +177,15 @@ export class ModuleReader {
 
     this.#throwIfProblems();
 
-    return new ReferenceClass(result);
+    const cls = new ReferenceClass(result);
+
+    for (const problem of PageOutline.ofClass(cls).problems) {
+      this.#addProblem(`${problem}, in \`${name}\``);
+    }
+
+    this.#throwIfProblems();
+
+    return cls;
   }
 
   /**
@@ -268,9 +278,12 @@ export class ModuleReader {
    *
    * @param {?string} doc The text, or `null` if there is none.
    * @param {string} owner What it documents, as a problem names it.
+   * @param {boolean} [hasSections] Whether it may have sections, with
+   *   headings, as a class's may: `##`, and `###` within one of those. By
+   *   default, it may not.
    * @returns {string} The text, without blank lines at its ends.
    */
-  #docOf(doc, owner) {
+  #docOf(doc, owner, hasSections = false) {
     const docText = new DocText(doc ?? '');
 
     if (docText.text === '') {
@@ -278,9 +291,18 @@ export class ModuleReader {
     } else if (docText.firstSentence === null) {
       this.#addProblem(`The doc comment of ${owner} must begin with a `
         + 'sentence, which the summaries use');
-    } else if (docText.hasHeading) {
+    } else if (docText.hasHeading && !hasSections) {
       this.#addProblem(`The doc comment of ${owner} cannot have a heading, `
         + 'since a page\'s headings are its entries');
+    } else if (hasSections) {
+      const levels = new MarkdownDoc('', docText.text).headings
+        .map(({ level }) => level);
+
+      if (!levels.every((level) => (level === 2) || (level === 3))
+          || (levels[0] === 3)) {
+        this.#addProblem(`The headings of the doc comment of ${owner} must `
+          + 'be `##`, or `###` within a section which has a `##`');
+      }
     }
 
     return docText.text;

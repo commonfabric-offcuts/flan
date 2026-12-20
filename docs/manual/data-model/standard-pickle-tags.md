@@ -65,8 +65,9 @@ algorithm name or checks the key bytes against it; the convention is the Web
 Crypto normalized spelling, such as `Ed25519` or `RSA-PSS`.
 
 The payload is a [`record`](record.md) of exactly three properties:
-`algorithm`, a non-empty [`string`](string.md), and `publicKey` and
-`privateKey`, each a [`blob`](blob.md).
+`algorithm`, a non-empty
+[`string`](../../../src/flan-system/skeletons/core/base/String.flan), and
+`publicKey` and `privateKey`, each a [`blob`](blob.md).
 
 ```json5
 #KeyPair@1 {
@@ -93,7 +94,8 @@ A marker standing in for data that is not available, saying why:
 A system can carry one where a value is expected, so that a consumer can tell
 "not yet" from "never" from "broken".
 
-The payload is a [`record`](record.md) of [`string`](string.md)s:
+The payload is a [`record`](record.md) of
+[`string`](../../../src/flan-system/skeletons/core/base/String.flan)s:
 
 ```json5
 { reason :: "pending" | "syncing" | "error", errorKind :: ?String,

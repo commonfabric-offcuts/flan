@@ -19,7 +19,8 @@ import { TextCell } from '#x/TextCell';
  * `SUB`; see {@link TextWidth.#widthOfCluster}), and `1` otherwise, East
  * Asian ambiguous characters counting as narrow. What a
  * particular terminal draws can still differ; this is the implementation's
- * expectation, which the manual's `data-model/string.md` states.
+ * expectation, which the skeleton of `String` states, in its "Display width"
+ * (`src/flan-system/skeletons/core/base/String.flan`).
  */
 export class TextWidth {
   //

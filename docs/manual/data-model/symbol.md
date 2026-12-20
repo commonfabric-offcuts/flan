@@ -61,8 +61,9 @@ symbolName ::= identifier ("." identifier)* ("@" version)?
   `@sym@`). A `.` that ends the name or doubles another (`@a.`, `@a..b`) is
   not part of the symbol, so it is whatever comes after the symbol `@a`: a
   syntax error in FVAL1.
-* The quoted syntax, `@` followed by a double-quoted [`string`](string.md),
-  can be used for arbitrary symbol values, including the empty symbol `@""`.
+* The quoted syntax, `@` followed by a double-quoted
+  [`string`](../../../src/flan-system/skeletons/core/base/String.flan), can be
+  used for arbitrary symbol values, including the empty symbol `@""`.
 
 Examples:
 

@@ -125,8 +125,9 @@ tag  ::= (component ".")* component ("@" version)? | string
 
 * The tag may be outside the tag syntax: an unquoted tag with prefixes and
   no version (`com.example.digest`), or an arbitrary double-quoted
-  [`string`](string.md) (`"abc def"`, `""`), whose content is the tag. Such a
-  hash is a value like any other, but FVAL1 cannot write it.
+  [`string`](../../../src/flan-system/skeletons/core/base/String.flan)
+  (`"abc def"`, `""`), whose content is the tag. Such a hash is a value like any
+  other, but FVAL1 cannot write it.
 * Nothing in a hash literal is a value position: neither the tag nor the
   digits may be a [part](../flan/expressions.md#expressions), and a `(` in
   either

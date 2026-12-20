@@ -5,9 +5,10 @@ Types: `quant`
 
 A `quant` ("quantity") is a number with a unit. It pairs a **unit**, which
 names what is being counted or measured (`durationNsec`, `epochDay`, and so
-on), with a **value**, which is the number itself, an [`int`](int.md)
-or a [`float`](float.md). Any `float` will do, `nan`, the infinities, and
-`-0.0` included.
+on), with a **value**, which is the number itself, an
+[`int`](../../../src/flan-system/skeletons/core/base/Int.flan) or a
+[`float`](float.md). Any `float` will do, `nan`, the infinities, and `-0.0`
+included.
 
 The data model attaches no meaning to a unit as such: a `quant` with any unit
 is a value, and nothing in the language does arithmetic on one, converts it
@@ -99,11 +100,12 @@ brackets, separated by a `:`: `#quant[durationNsec: 123123456]`.
   is. FVAL1 reads a `quant` only if its unit is in the tag syntax: any other
   unit, quoted or not, is a syntax error
   (``Cannot use the quant unit `<unit>` in FVAL1: it is not a valid tag.``).
-* The value is exactly one number literal, an [`int`](int.md#fval1-syntax) or
+* The value is exactly one number literal, an
+  [`int`](../../../src/flan-system/skeletons/core/base/Int.flan#fval1-syntax) or
   a [`float`](float.md#fval1-syntax), in any of the forms those types have:
   `0x2a`, `-1_000`, `0.5`, `-0.0`, `nan`, and `-infinity` are all values. A
-  `quant` with no value, or with more than one, is a syntax error, and so is
-  one whose value is not a number (`#quant[si.meter@1: "1"]`).
+  `quant` with no value, or with more than one, is a syntax error, and so is one
+  whose value is not a number (`#quant[si.meter@1: "1"]`).
 * Whitespace and comments may come between the `quant` and the `[`, and
   anywhere among the brackets, the unit, the `:`, and the value, but not
   inside the unit or the number, each of which is a token:
@@ -168,8 +170,9 @@ tag   ::= (component ".")* component ("@" version)? | string
 
 * The unit may be outside the tag syntax: an unquoted unit with prefixes and
   no version (`com.example.furlong`), or an arbitrary double-quoted
-  [`string`](string.md) (`"abc def"`, `""`), whose content is the unit. Such a
-  `quant` is a value like any other, but FVAL1 cannot write it.
+  [`string`](../../../src/flan-system/skeletons/core/base/String.flan)
+  (`"abc def"`, `""`), whose content is the unit. Such a `quant` is a value like
+  any other, but FVAL1 cannot write it.
 * Nothing in a `quant` is a value position: neither the unit nor the value
   may be a [part](../flan/expressions.md#expressions), and a `(` in either place
   is

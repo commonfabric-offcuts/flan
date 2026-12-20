@@ -21,8 +21,9 @@ library provides its own.
   translated per [`--arg-format`](../fvi/README.md#arguments); in `flan`, the
   arguments after the program, each a `string`.
 * `argv :: [...String]` -- The raw arguments of the invocation, as an array of
-  [`string`](../data-model/string.md)s: the program as the host
-  names it, then every argument exactly as given, options and all, in order.
+  [`string`](../../../src/flan-system/skeletons/core/base/String.flan)s: the
+  program as the host names it, then every argument exactly as given, options
+  and all, in order.
 * `env :: Record` -- The environment variables, as a
   [`record`](../data-model/record.md) whose keys are the variables'
   names and whose values are their values, all strings. As with any record,

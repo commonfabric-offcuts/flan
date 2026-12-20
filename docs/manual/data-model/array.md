@@ -43,8 +43,9 @@ hole    ::= "hole" | "hole" "*" int
   syntax error.
 * `hole` by itself is a single hole. <code>hole &#42; <i>N</i></code> is a run
   of _N_ holes, where _N_ is a positive integer in any of the accepted
-  [`int`](int.md) syntaxes (so, for example, `0x10` and `1_000` are
-  fine). `hole * 0` and negative counts are syntax errors.
+  [`int`](../../../src/flan-system/skeletons/core/base/Int.flan) syntaxes (so,
+  for example, `0x10` and `1_000` are fine). `hole * 0` and negative counts are
+  syntax errors.
 
 Examples:
 

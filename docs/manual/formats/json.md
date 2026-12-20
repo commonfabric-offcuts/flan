@@ -14,8 +14,9 @@ confusion!"**: a value is read or written as exactly what it is, or not at all.
 JSON has no form for most `FabricValue` types, and none is invented for them. In
 particular JSON has one kind of number, and it is the
 [`float`](../data-model/float.md): every JSON number reads as a float, and
-an [`int`](../data-model/int.md) cannot be written as JSON at all,
-because `1` on the way out would come back as `1.0`, a different value.
+an [`int`](../../../src/flan-system/skeletons/core/base/Int.flan) cannot be
+written as JSON at all, because `1` on the way out would come back as `1.0`, a
+different value.
 
 ## The grammars
 
@@ -53,7 +54,8 @@ A JSON value becomes a `FabricValue` by this mapping, and there is no other:
   to zero as a double does.
 * A string: `string`. A `\uXXXX` escape is one UTF-16 code unit, so a surrogate
   pair written as two escapes is one character, and a lone surrogate is the
-  [unpaired surrogate](../data-model/string.md) that FVAL writes as `\u{...}`.
+  [unpaired surrogate](../../../src/flan-system/skeletons/core/base/String.flan)
+  that FVAL writes as `\u{...}`.
 * An array: `array`, with no holes (JSON has none).
 * An object: `record`, with the keys as written. An object naming one key twice
   is a syntax error. A record's keys are symbols, at most 1024 code points

@@ -117,6 +117,22 @@ test.each`
     .toBe(heading);
 });
 
+test('a class whose doc has sections has them before its methods', () => {
+  const doc  = 'A C.\n\n## Syntax\n\nIt is.\n\n### Strings\n\nThey are.'
+    + '\n\n## References\n\n* A book.';
+  const html = pageOf(classOf('C', [functionOf('zap')], {}, { doc }));
+  const headings = [...html.matchAll(/<h([1-3]) id="([^"]*)"/g)]
+    .map((m) => `${m[1]} ${m[2]}`);
+
+  expect(headings).toStrictEqual([
+    '1 c', '2 syntax', '3 strings', '2 summary', '2 methods', '3 zap',
+    '2 references'
+  ]);
+  expect(html).toContain('<p>A C.</p>\n<p><strong>On this page:</strong> '
+    + '<a href="#syntax">Syntax</a>, <a href="#summary">Summary</a>, '
+    + '<a href="#methods">Methods</a>, <a href="#references">References</a></p>');
+});
+
 describe('what a class\'s page begins with', () => {
   const startOf = (facts) => pageOf(classOf('C', [], facts));
 
