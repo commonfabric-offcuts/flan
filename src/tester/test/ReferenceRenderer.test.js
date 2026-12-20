@@ -239,6 +239,17 @@ $ x
     expect(page).toContain('* [`f(a, ...b, :c, :d?, k: e?)`](#f): Does it.');
   });
 
+  test('nests what an argument\'s doc has in the argument\'s item', () => {
+    const arg  = new ReferenceArg({
+      name: 'a', kind: 'required', key: null, type: 'Int',
+      doc:  'An a. One\nof:\n* `x`: An x.\n  * A y.\n\nAnd more.'
+    });
+    const page = pageOf({ exports: [functionOf({ args: [arg] })] });
+
+    expect(page).toContain('* `a :: Int`: An a. One of:\n'
+      + '  * `x`: An x.\n    * A y.\n\n  And more.\n\n**Returns**');
+  });
+
   test('links to the anchors of names which differ only in case', () => {
     const page = pageOf({
       exports: [

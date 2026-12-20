@@ -47,20 +47,36 @@ Each vat has an intrinsics object of its own.
 * [`x | y`](#bitwise-or-operator-x--y): Calls the first value's method `op |`
   with the second.
 * [`x as C`](#coercion-operator-x-as-c): Converts a value to a class.
-* [`x :!=: y`](#data-model-equality-operator-x--y): Tells whether two values are
-  not equal.
-* [`x :==: y`](#data-model-equality-operator-x--y-1): Tells whether two values
-  are equal.
+* [`x :==: y`](#data-model-equality-operator-x--y): Tells whether two values are
+  equal.
+* [`x :>=: y`](#data-model-greater-or-equal-operator-x--y): Tells whether one
+  value is after another, or equal to it, in the order of all values.
+* [`x :>: y`](#data-model-greater-than-operator-x--y): Tells whether one value
+  is after another in the order of all values.
+* [`x :!=: y`](#data-model-inequality-operator-x--y): Tells whether two values
+  are not equal.
+* [`x :<=: y`](#data-model-less-or-equal-operator-x--y): Tells whether one value
+  is before another, or equal to it, in the order of all values.
+* [`x :<: y`](#data-model-less-than-operator-x--y): Tells whether one value is
+  before another in the order of all values.
 * [`x / y`](#division-operator-x--y): Calls the first value's method `op /` with
   the second.
 * [`x ** y`](#exponentiation-operator-x--y): Calls the first value's method
   `op **` with the second.
 * [`x instanceof C`](#instance-test-operator-x-instanceof-c): Tells whether a
   value is an instance of a class.
-* [`x != y`](#intra-type-equality-operator-x--y): Tells whether two values of
-  one type are not equal.
-* [`x == y`](#intra-type-equality-operator-x--y-1): Tells whether two values of
+* [`x == y`](#intra-type-equality-operator-x--y): Tells whether two values of
   one type are equal.
+* [`x >= y`](#intra-type-greater-or-equal-operator-x--y): Tells whether one
+  value is after another of its type, or equal to it, in that type's order.
+* [`x > y`](#intra-type-greater-than-operator-x--y): Tells whether one value is
+  after another of its type in that type's order.
+* [`x != y`](#intra-type-inequality-operator-x--y): Tells whether two values of
+  one type are not equal.
+* [`x <= y`](#intra-type-less-or-equal-operator-x--y): Tells whether one value
+  is before another of its type, or equal to it, in that type's order.
+* [`x < y`](#intra-type-less-than-operator-x--y): Tells whether one value is
+  before another of its type in that type's order.
 * [`x << y`](#left-shift-operator-x--y): Calls the first value's method `op <<`
   with the second.
 * [`x - y`](#minus-operator-x---y): Calls the first value's method `op -` with
@@ -69,49 +85,30 @@ Each vat has an intrinsics object of its own.
   `op *` with the second.
 * [`x + y`](#plus-operator-x--y): Calls the first value's method `op +` with the
   second.
-* [`x < y`](#quaternary-compare-operator-x--y): Tells whether one value is
-  before another of its type in that type's order.
-* [`x <= y`](#quaternary-compare-operator-x--y-1): Tells whether one value is
-  before another of its type, or equal to it, in that type's order.
-* [`x <=> y`](#quaternary-compare-operator-x--y-2): Tells how two values of one
+* [`x <=> y`](#quaternary-compare-operator-x--y): Tells how two values of one
   type stand in that type's order.
-* [`x > y`](#quaternary-compare-operator-x--y-3): Tells whether one value is
-  after another of its type in that type's order.
-* [`x >= y`](#quaternary-compare-operator-x--y-4): Tells whether one value is
-  after another of its type, or equal to it, in that type's order.
 * [`x % y`](#remainder-operator-x--y): Calls the first value's method `op %`
   with the second.
 * [`x >> y`](#right-shift-operator-x--y): Calls the first value's method `op >>`
   with the second.
-* [`x :<: y`](#trinary-compare-operator-x--y): Tells whether one value is before
-  another in the order of all values.
-* [`x :<=: y`](#trinary-compare-operator-x--y-1): Tells whether one value is
-  before another, or equal to it, in the order of all values.
-* [`x :<=>: y`](#trinary-compare-operator-x--y-2): Tells how two values stand in
+* [`x :<=>: y`](#trinary-compare-operator-x--y): Tells how two values stand in
   the order of all values.
-* [`x :>: y`](#trinary-compare-operator-x--y-3): Tells whether one value is
-  after another in the order of all values.
-* [`x :>=: y`](#trinary-compare-operator-x--y-4): Tells whether one value is
-  after another, or equal to it, in the order of all values.
 * [`.Any`](#any): The class [`Any`](./Any.md), for the calls which parsing
   generates.
-* [`.Array`](#array): The class [`Array`](../../../manual/data-model/array.md),
-  for the calls which parsing generates.
-* [`.array(...items)`](#array-1): Makes an
-  [`array`](../../../manual/data-model/array.md) of the arguments, in order.
-* [`.Breaker`](#breaker): The class
-  [`Breaker`](../../../manual/runtime/breaker.md), for the calls which parsing
-  generates.
+* [`.Array`](#array): The class [`Array`](./Array.md), for the calls which
+  parsing generates.
+* [`.array(...items)`](#array-1): Makes an [`array`](./Array.md) of the
+  arguments, in order.
+* [`.Breaker`](#breaker): The class [`Breaker`](./Breaker.md), for the calls
+  which parsing generates.
 * [`.Class`](#class): The class [`Class`](./Class.md), for the calls which
   parsing generates.
-* [`.emptyArray(length)`](#emptyarray): Makes an
-  [`array`](../../../manual/data-model/array.md) of holes.
+* [`.emptyArray(length)`](#emptyarray): Makes an [`array`](./Array.md) of holes.
 * [`.exit`](#exit): The vat's [exit
   breaker](../../../manual/runtime/breaker.md#the-exit-breaker), whose
   `.break()` ends the run of the program.
-* [`.FileSystem`](#filesystem): The class
-  [`FileSystem`](../../../manual/runtime/file-system.md), for the calls which
-  parsing generates.
+* [`.FileSystem`](#filesystem): The class [`FileSystem`](./FileSystem.md), for
+  the calls which parsing generates.
 * [`.Function`](#function): The class [`Function`](./Function.md), for the calls
   which parsing generates.
 * [`.InputStream`](#inputstream): The class [`InputStream`](./InputStream.md),
@@ -123,20 +120,17 @@ Each vat has an intrinsics object of its own.
 * [`.iota()`](#iota): Makes a new [`Iota`](./Iota.md), which is equal to nothing
   but itself.
 * [`.message(name, args, keywords?)`](#message): Makes a
-  [`message`](../../../manual/data-model/message.md) of its parts.
+  [`message`](./Message.md) of its parts.
 * [`.OutputStream`](#outputstream): The class
-  [`OutputStream`](../../../manual/runtime/streams.md), for the calls which
+  [`OutputStream`](./OutputStream.md), for the calls which parsing generates.
+* [`.pickle(tag, payload)`](#pickle): Makes a [`pickle`](./Pickle.md) of a tag
+  and a payload.
+* [`.Record`](#record): The class [`Record`](./Record.md), for the calls which
   parsing generates.
-* [`.pickle(tag, payload)`](#pickle): Makes a
-  [`pickle`](../../../manual/data-model/pickle.md) of a tag and a payload.
-* [`.Record`](#record): The class
-  [`Record`](../../../manual/data-model/record.md), for the calls which parsing
-  generates.
-* [`.record(...pairs)`](#record-1): Makes a
-  [`record`](../../../manual/data-model/record.md) of keys and values.
-* [`.Terminal`](#terminal): The class
-  [`Terminal`](../../../manual/runtime/terminal.md), for the calls which parsing
-  generates.
+* [`.record(...pairs)`](#record-1): Makes a [`record`](./Record.md) of keys and
+  values.
+* [`.Terminal`](#terminal): The class [`Terminal`](./Terminal.md), for the calls
+  which parsing generates.
 
 **Inherited from [`Object`](./Object.md):** [`.iota`](./Object.md#iota)
 
@@ -253,34 +247,7 @@ $ flan
 > intrinsics."infix as"(4.0, Int)
 4
 > intrinsics."infix as"("4", Int)
-...: Cannot convert a value of class `String` to class `Int`.
-```
-
-### Data-model equality operator `x :!=: y`
-
-```
-."infix :!=:"(a, b) :: Boolean
-```
-
-Tells whether two values are not equal. The operator `:!=:` calls this, one of
-the [inter-type equality
-comparisons](../../../manual/runtime/comparison.md#the-inter-type-equality-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second.
-
-**Returns** `Boolean`: Whether they are not equal, the opposite of `infix :==:`.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix :!=:"(1, 2)
-true
-> intrinsics."infix :!=:"(1, 1.0)
-true
+entry2:1:1-31: Cannot convert a value of class `String` to class `Int`.
 ```
 
 ### Data-model equality operator `x :==: y`
@@ -307,6 +274,141 @@ $ flan
 > intrinsics."infix :==:"([1], [1])
 true
 > intrinsics."infix :==:"(1, 1.0)
+false
+```
+
+### Data-model greater-or-equal operator `x :>=: y`
+
+```
+."infix :>=:"(a, b) :: Boolean
+```
+
+Tells whether one value is after another, or equal to it, in the order of all
+values. The operator `:>=:` calls this, one of the [inter-type ordering
+comparisons](../../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second.
+
+**Returns** `Boolean`: Whether `a` is after `b` or equal to it.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix :>=:"(2, 2)
+true
+> intrinsics."infix :>=:"(1, 2)
+false
+```
+
+### Data-model greater-than operator `x :>: y`
+
+```
+."infix :>:"(a, b) :: Boolean
+```
+
+Tells whether one value is after another in the order of all values. The
+operator `:>:` calls this, one of the [inter-type ordering
+comparisons](../../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second.
+
+**Returns** `Boolean`: Whether `a` is after `b`.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix :>:"(2, 1)
+true
+> intrinsics."infix :>:"(2, 2)
+false
+```
+
+### Data-model inequality operator `x :!=: y`
+
+```
+."infix :!=:"(a, b) :: Boolean
+```
+
+Tells whether two values are not equal. The operator `:!=:` calls this, one of
+the [inter-type equality
+comparisons](../../../manual/runtime/comparison.md#the-inter-type-equality-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second.
+
+**Returns** `Boolean`: Whether they are not equal, the opposite of `infix :==:`.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix :!=:"(1, 2)
+true
+> intrinsics."infix :!=:"(1, 1.0)
+true
+```
+
+### Data-model less-or-equal operator `x :<=: y`
+
+```
+."infix :<=:"(a, b) :: Boolean
+```
+
+Tells whether one value is before another, or equal to it, in the order of all
+values. The operator `:<=:` calls this, one of the [inter-type ordering
+comparisons](../../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second.
+
+**Returns** `Boolean`: Whether `a` is before `b` or equal to it.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix :<=:"(2, 2)
+true
+> intrinsics."infix :<=:"(3, 2)
+false
+```
+
+### Data-model less-than operator `x :<: y`
+
+```
+."infix :<:"(a, b) :: Boolean
+```
+
+Tells whether one value is before another in the order of all values. The
+operator `:<:` calls this, one of the [inter-type ordering
+comparisons](../../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second.
+
+**Returns** `Boolean`: Whether `a` is before `b`.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix :<:"(1, 2)
+true
+> intrinsics."infix :<:"(2, 2)
 false
 ```
 
@@ -386,34 +488,7 @@ $ flan
 > intrinsics."infix instanceof"(1, Value)
 true
 > intrinsics."infix instanceof"(1, 2)
-...: Cannot use `instanceof` with a value of class `Int`: it is not a class.
-```
-
-### Intra-type equality operator `x != y`
-
-```
-."infix !="(a, b) :: Boolean
-```
-
-Tells whether two values of one type are not equal. The operator `!=` calls
-this, one of the [intra-type
-comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second, which must be of the same type, or it is an error.
-
-**Returns** `Boolean`: Whether they are not equal, the opposite of `infix ==`.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix !="(1, 2)
-true
-> intrinsics."infix !="(nan, nan)
-true
+entry2:1:34: Cannot use `instanceof` with a value of class `Int`: it is not a class.
 ```
 
 ### Intra-type equality operator `x == y`
@@ -442,7 +517,146 @@ true
 > intrinsics."infix =="(nan, nan)
 false
 > intrinsics."infix =="(1, 1.0)
-...: Cannot compare a value of class `Int` with one of class `Float`.
+entry3:1:1-29: Cannot compare a value of class `Int` with one of class `Float`.
+```
+
+### Intra-type greater-or-equal operator `x >= y`
+
+```
+."infix >="(a, b) :: Boolean
+```
+
+Tells whether one value is after another of its type, or equal to it, in that
+type's order. The operator `>=` calls this, one of the [intra-type
+comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second, which must be of the same type, or it is an error.
+
+**Returns** `Boolean`: Whether `a` is after `b` or equal to it, which is `false`
+for two which are unordered.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix >="(2, 2)
+true
+> intrinsics."infix >="(nan, 1.0)
+false
+```
+
+### Intra-type greater-than operator `x > y`
+
+```
+."infix >"(a, b) :: Boolean
+```
+
+Tells whether one value is after another of its type in that type's order. The
+operator `>` calls this, one of the [intra-type
+comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second, which must be of the same type, or it is an error.
+
+**Returns** `Boolean`: Whether `a` is after `b`, which is `false` for two which
+are unordered.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix >"(2, 1)
+true
+> intrinsics."infix >"(nan, 1.0)
+false
+```
+
+### Intra-type inequality operator `x != y`
+
+```
+."infix !="(a, b) :: Boolean
+```
+
+Tells whether two values of one type are not equal. The operator `!=` calls
+this, one of the [intra-type
+comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second, which must be of the same type, or it is an error.
+
+**Returns** `Boolean`: Whether they are not equal, the opposite of `infix ==`.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix !="(1, 2)
+true
+> intrinsics."infix !="(nan, nan)
+true
+```
+
+### Intra-type less-or-equal operator `x <= y`
+
+```
+."infix <="(a, b) :: Boolean
+```
+
+Tells whether one value is before another of its type, or equal to it, in that
+type's order. The operator `<=` calls this, one of the [intra-type
+comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second, which must be of the same type, or it is an error.
+
+**Returns** `Boolean`: Whether `a` is before `b` or equal to it, which is
+`false` for two which are unordered.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix <="(2, 2)
+true
+> intrinsics."infix <="(nan, 1.0)
+false
+```
+
+### Intra-type less-than operator `x < y`
+
+```
+."infix <"(a, b) :: Boolean
+```
+
+Tells whether one value is before another of its type in that type's order. The
+operator `<` calls this, one of the [intra-type
+comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
+
+**Arguments:**
+
+* `a`: The first value.
+* `b`: The second, which must be of the same type, or it is an error.
+
+**Returns** `Boolean`: Whether `a` is before `b`, which is `false` for two which
+are unordered.
+
+**Example:**
+
+```console
+$ flan
+> intrinsics."infix <"(1, 2)
+true
+> intrinsics."infix <"(nan, 1.0)
+false
 ```
 
 ### Left shift operator `x << y`
@@ -543,63 +757,7 @@ $ flan
 > intrinsics."infix +"(2, 3)
 5
 > intrinsics."infix +"("a", "b")
-...: Cannot call `."op +"()` on a value of class `String`.
-```
-
-### Quaternary compare operator `x < y`
-
-```
-."infix <"(a, b) :: Boolean
-```
-
-Tells whether one value is before another of its type in that type's order. The
-operator `<` calls this, one of the [intra-type
-comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second, which must be of the same type, or it is an error.
-
-**Returns** `Boolean`: Whether `a` is before `b`, which is `false` for two which
-are unordered.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix <"(1, 2)
-true
-> intrinsics."infix <"(nan, 1.0)
-false
-```
-
-### Quaternary compare operator `x <= y`
-
-```
-."infix <="(a, b) :: Boolean
-```
-
-Tells whether one value is before another of its type, or equal to it, in that
-type's order. The operator `<=` calls this, one of the [intra-type
-comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second, which must be of the same type, or it is an error.
-
-**Returns** `Boolean`: Whether `a` is before `b` or equal to it, which is
-`false` for two which are unordered.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix <="(2, 2)
-true
-> intrinsics."infix <="(nan, 1.0)
-false
+entry2:1:1-30: Cannot call `."op +"()` on a value of class `String`.
 ```
 
 ### Quaternary compare operator `x <=> y`
@@ -629,62 +787,6 @@ $ flan
 @"<"
 > intrinsics."infix <=>"(nan, 1.0) ?? @unordered
 @unordered
-```
-
-### Quaternary compare operator `x > y`
-
-```
-."infix >"(a, b) :: Boolean
-```
-
-Tells whether one value is after another of its type in that type's order. The
-operator `>` calls this, one of the [intra-type
-comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second, which must be of the same type, or it is an error.
-
-**Returns** `Boolean`: Whether `a` is after `b`, which is `false` for two which
-are unordered.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix >"(2, 1)
-true
-> intrinsics."infix >"(nan, 1.0)
-false
-```
-
-### Quaternary compare operator `x >= y`
-
-```
-."infix >="(a, b) :: Boolean
-```
-
-Tells whether one value is after another of its type, or equal to it, in that
-type's order. The operator `>=` calls this, one of the [intra-type
-comparisons](../../../manual/runtime/comparison.md#the-intra-type-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second, which must be of the same type, or it is an error.
-
-**Returns** `Boolean`: Whether `a` is after `b` or equal to it, which is `false`
-for two which are unordered.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix >="(2, 2)
-true
-> intrinsics."infix >="(nan, 1.0)
-false
 ```
 
 ### Remainder operator `x % y`
@@ -736,60 +838,6 @@ $ flan
 1
 ```
 
-### Trinary compare operator `x :<: y`
-
-```
-."infix :<:"(a, b) :: Boolean
-```
-
-Tells whether one value is before another in the order of all values. The
-operator `:<:` calls this, one of the [inter-type ordering
-comparisons](../../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second.
-
-**Returns** `Boolean`: Whether `a` is before `b`.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix :<:"(1, 2)
-true
-> intrinsics."infix :<:"(2, 2)
-false
-```
-
-### Trinary compare operator `x :<=: y`
-
-```
-."infix :<=:"(a, b) :: Boolean
-```
-
-Tells whether one value is before another, or equal to it, in the order of all
-values. The operator `:<=:` calls this, one of the [inter-type ordering
-comparisons](../../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second.
-
-**Returns** `Boolean`: Whether `a` is before `b` or equal to it.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix :<=:"(2, 2)
-true
-> intrinsics."infix :<=:"(3, 2)
-false
-```
-
 ### Trinary compare operator `x :<=>: y`
 
 ```
@@ -818,60 +866,6 @@ $ flan
 @">"
 ```
 
-### Trinary compare operator `x :>: y`
-
-```
-."infix :>:"(a, b) :: Boolean
-```
-
-Tells whether one value is after another in the order of all values. The
-operator `:>:` calls this, one of the [inter-type ordering
-comparisons](../../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second.
-
-**Returns** `Boolean`: Whether `a` is after `b`.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix :>:"(2, 1)
-true
-> intrinsics."infix :>:"(2, 2)
-false
-```
-
-### Trinary compare operator `x :>=: y`
-
-```
-."infix :>=:"(a, b) :: Boolean
-```
-
-Tells whether one value is after another, or equal to it, in the order of all
-values. The operator `:>=:` calls this, one of the [inter-type ordering
-comparisons](../../../manual/runtime/comparison.md#the-inter-type-ordering-comparisons).
-
-**Arguments:**
-
-* `a`: The first value.
-* `b`: The second.
-
-**Returns** `Boolean`: Whether `a` is after `b` or equal to it.
-
-**Example:**
-
-```console
-$ flan
-> intrinsics."infix :>=:"(2, 2)
-true
-> intrinsics."infix :>=:"(1, 2)
-false
-```
-
 ## Methods
 
 ### `.Any`
@@ -896,8 +890,7 @@ true
 .Array :: Class
 ```
 
-The class [`Array`](../../../manual/data-model/array.md), for the calls which
-parsing generates. The
+The class [`Array`](./Array.md), for the calls which parsing generates. The
 [spreads](../../../manual/flan/operators.md#spreads-and-as) which make an array
 convert with it.
 
@@ -915,9 +908,9 @@ true
 .array(...items) :: Array
 ```
 
-Makes an [`array`](../../../manual/data-model/array.md) of the arguments, in
-order. An [array literal](../../../manual/data-model/array.md#flan-syntax) such
-as `[x, y]` calls this.
+Makes an [`array`](./Array.md) of the arguments, in order. An [array
+literal](../../../manual/data-model/array.md#flan-syntax) such as `[x, y]` calls
+this.
 
 **Arguments:**
 
@@ -946,8 +939,7 @@ $ flan
 .Breaker :: Class
 ```
 
-The class [`Breaker`](../../../manual/runtime/breaker.md), for the calls which
-parsing generates.
+The class [`Breaker`](./Breaker.md), for the calls which parsing generates.
 
 **Example:**
 
@@ -979,8 +971,8 @@ true
 .emptyArray(length :: Int) :: Array
 ```
 
-Makes an [`array`](../../../manual/data-model/array.md) of holes. An array
-literal with holes counted by an expression, such as `[hole * n]`, calls this.
+Makes an [`array`](./Array.md) of holes. An array literal with holes counted by
+an expression, such as `[hole * n]`, calls this.
 
 **Arguments:**
 
@@ -998,7 +990,7 @@ $ flan
   hole * 3
 ]
 > intrinsics.emptyArray(-1)
-...: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
+entry2:1:23-24: Argument 1 of `.emptyArray()` must not be negative; got `-1`.
 ```
 
 ### `.exit`
@@ -1027,8 +1019,8 @@ $ flan
 .FileSystem :: Class
 ```
 
-The class [`FileSystem`](../../../manual/runtime/file-system.md), for the calls
-which parsing generates.
+The class [`FileSystem`](./FileSystem.md), for the calls which parsing
+generates.
 
 **Example:**
 
@@ -1088,11 +1080,11 @@ around it.
   not yet replaced.
 * `...holes :: [...Record]`: The holes, each a record with just these keys, all
   optional. A hole which cannot be rendered is an error.
-* `value`: The hole's value, left out for a [`?`
-  hole](../../../manual/flan/templates.md#templates) whose expression produced
-  `void`.
-* `name`: The name of its directive, a symbol.
-* `keywords`: The directive's keyword arguments, a record.
+  * `value`: The hole's value, left out for a [`?`
+    hole](../../../manual/flan/templates.md#templates) whose expression produced
+    `void`.
+  * `name`: The name of its directive, a symbol.
+  * `keywords`: The directive's keyword arguments, a record.
 
 **Returns** `String`: The text.
 
@@ -1155,15 +1147,17 @@ true
 .message(name :: Symbol, args :: Array, keywords :: ?Record) :: Message
 ```
 
-Makes a [`message`](../../../manual/data-model/message.md) of its parts. A
+Makes a [`message`](./Message.md) of its parts. A
 [message](../../../manual/data-model/message.md#flan-syntax) with an expression
 in it calls this.
 
 **Arguments:**
 
-* `name :: Symbol`: The name.
-* `args :: Array`: The positional arguments. An array with a hole is an error.
-* `keywords :: ?Record` (optional): The keyword arguments; by default, none.
+* `name :: Symbol`: The name of the method, which may be any symbol.
+* `args :: Array`: The positional arguments, in order. An array with a hole is
+  an error.
+* `keywords :: ?Record` (optional): The keyword arguments, each under its
+  keyword; by default, none.
 
 **Returns** `Message`: The message.
 
@@ -1184,8 +1178,8 @@ $ flan
 .OutputStream :: Class
 ```
 
-The class [`OutputStream`](../../../manual/runtime/streams.md), for the calls
-which parsing generates.
+The class [`OutputStream`](./OutputStream.md), for the calls which parsing
+generates.
 
 **Example:**
 
@@ -1201,13 +1195,14 @@ true
 .pickle(tag :: Symbol, payload) :: Pickle
 ```
 
-Makes a [`pickle`](../../../manual/data-model/pickle.md) of a tag and a payload.
-A [pickle literal](../../../manual/data-model/pickle.md#flan-syntax) with an
-expression in it calls this.
+Makes a [`pickle`](./Pickle.md) of a tag and a payload. A [pickle
+literal](../../../manual/data-model/pickle.md#flan-syntax) with an expression in
+it calls this.
 
 **Arguments:**
 
-* `tag :: Symbol`: The tag, which may be any symbol.
+* `tag :: Symbol`: The tag, which may be any symbol, whether or not a format can
+  write it.
 * `payload`: The payload, which may be any value.
 
 **Returns** `Pickle`: The pickle.
@@ -1226,8 +1221,7 @@ $ flan
 .Record :: Class
 ```
 
-The class [`Record`](../../../manual/data-model/record.md), for the calls which
-parsing generates. The
+The class [`Record`](./Record.md), for the calls which parsing generates. The
 [spreads](../../../manual/flan/operators.md#spreads-and-as) which make a record
 convert with it.
 
@@ -1245,8 +1239,8 @@ true
 .record(...pairs) :: Record
 ```
 
-Makes a [`record`](../../../manual/data-model/record.md) of keys and values. A
-record literal such as `{ a: x }` calls this.
+Makes a [`record`](./Record.md) of keys and values. A record literal such as
+`{ a: x }` calls this.
 
 **Arguments:**
 
@@ -1275,8 +1269,7 @@ $ flan
 .Terminal :: Class
 ```
 
-The class [`Terminal`](../../../manual/runtime/terminal.md), for the calls which
-parsing generates.
+The class [`Terminal`](./Terminal.md), for the calls which parsing generates.
 
 **Example:**
 

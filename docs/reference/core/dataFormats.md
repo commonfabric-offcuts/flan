@@ -52,7 +52,8 @@ the tag `core.DataFormat`, which has a pickle's methods besides its own.
 **Methods of `flanCode`:**
 
 * [`.parse(text, :path?, :form?, :itemName?,
-  :prelude?)`](#parse-of-flancode): Parses a whole text as a Flan program.
+  :prelude?)`](#parse-of-flancode): Parses a whole text as a Flan program, of
+  any of three forms.
 * [`.readToEnd(stream)`](#readtoend-of-flancode): Reads all the rest of a stream
   as a Flan program, of the form `@program`.
 
@@ -74,7 +75,7 @@ the tag `core.DataFormat`, which has a pickle's methods besides its own.
 
 * [`.parse(text, :path?)`](#parse-of-string): Gives a whole text as one string.
 * [`.reader(stream, :split?)`](#reader-of-string): Makes a reader of the text of
-  a stream as a series of strings.
+  a stream as a series of strings, divided at newlines or at nulls.
 * [`.readToEnd(stream)`](#readtoend-of-string): Reads all the rest of a stream
   as one string.
 
@@ -291,16 +292,7 @@ well-formed program is the error
 ) :: Pickle
 ```
 
-Parses a whole text as a Flan program. What it is taken as a program of is its
-`form`:
-
-* `@program`, the default: a program as a file which `flan` runs is. Its body is
-  a `Block`, and an empty text is a program too.
-* `@topLevel`: a [top-level
-  program](../../manual/runtime/vats.md#top-level-programs), as `fvi` runs one,
-  which writes its own results.
-* `@expression`: a program whose body is one expression. Text of statements is
-  an error.
+Parses a whole text as a Flan program, of any of three forms.
 
 **Arguments:**
 
@@ -308,8 +300,15 @@ Parses a whole text as a Flan program. What it is taken as a program of is its
 * `path: path :: ?String` (optional): What to call the text. It begins the
   location of a syntax error, and is the `path` of the AST's spans. By default,
   it is `"text"`.
-* `form: form :: ?@program | @topLevel | @expression` (optional): What the text
-  is a program of.
+* `form: form :: ?@program | @topLevel | @expression` (optional): The form of
+  program which the text is of:
+  * `@program`, the default: a program as a file which `flan` runs is. Its body
+    is a `Block`, and an empty text is a program too.
+  * `@topLevel`: a [top-level
+    program](../../manual/runtime/vats.md#top-level-programs), as `fvi` runs
+    one, which writes its own results.
+  * `@expression`: a program whose body is one expression. Text of statements is
+    an error.
 * `itemName: itemName :: ?Symbol` (optional): The name which a top-level program
   has for the value it is run against, as `fvi` has `@it`. Without it, the
   program is run against no value. It is an error with any other form.
@@ -569,20 +568,11 @@ greeting:1:2: Invalid UTF-8 byte sequence at byte 1.
 ) :: FormatReader
 ```
 
-Makes a reader of the text of a stream as a series of strings. How the text is
-divided is its `split`:
-
-* `@newlineSeparated`, the default, and `@nullSeparated`: a string is what is
-  before the next separator, or the end, without the separator. So text which
-  ends with one has an empty string last, and an empty input is one empty
-  string.
-* `@newlineTerminated` and `@nullTerminated`: a string is what is before the
-  next terminator, with the terminator, or else the rest of the text. An empty
-  input has no strings.
-
-A newline is `\n`, `\r`, or `\r\n`, and a null is the byte `0x00`. The manual's
-section on [`FormatReader`](../../manual/runtime/data-formats.md#formatreader)
-has the details.
+Makes a reader of the text of a stream as a series of strings, divided at
+newlines or at nulls. A newline is `\n`, `\r`, or `\r\n`, and a null is the byte
+`0x00`. The manual's section on
+[`FormatReader`](../../manual/runtime/data-formats.md#formatreader) has the
+details.
 
 **Arguments:**
 
@@ -590,7 +580,14 @@ has the details.
   [forwarder](./base/Forwarder.md) to one. A plain `InputStream` is the error
   [`StreamNotRewindable`](../../manual/flan/errors.md#streamnotrewindable).
 * `split: split :: ?@newlineSeparated | @newlineTerminated | @nullSeparated |
-  @nullTerminated` (optional): How the text is divided.
+  @nullTerminated` (optional): How the text is divided:
+  * `@newlineSeparated`, the default, and `@nullSeparated`: a string is what is
+    before the next separator, or the end, without the separator. So text which
+    ends with one has an empty string last, and an empty input is one empty
+    string.
+  * `@newlineTerminated` and `@nullTerminated`: a string is what is before the
+    next terminator, with the terminator, or else the rest of the text. An empty
+    input has no strings.
 
 **Returns** `FormatReader`: The reader, whose
 [`.read()`](./base/FormatReader.md#read) gives the next string.

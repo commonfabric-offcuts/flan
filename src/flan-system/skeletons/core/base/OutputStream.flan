@@ -7,8 +7,8 @@ manual's page on [streams](../../../../../docs/manual/runtime/streams.md)
 specifies it.
 
 A program gets one from its
-[grant](../../../../../docs/manual/runtime/imports.md#the-grant), as `stdout` and
-`stderr`, where the evaluating context has them, or by opening a file with a
+[grant](../../../../../docs/manual/runtime/imports.md#the-grant), as `stdout`
+and `stderr`, where the evaluating context has them, or by opening a file with a
 [`FileSystem`](./FileSystem.flan).
 
 * Printing or writing to a closed stream is the error
@@ -26,9 +26,9 @@ of a [data format](../dataFormats.flan).
 export final class OutputStream extends Object {
   ---
   Closes the stream, so that printing or writing to it is an error from then on.
-  Closing a closed stream does nothing. Any output stream may be closed, `stdout`
-  and `stderr` included, and what follows from that is the program's to live
-  with, such as an error message with nowhere to go. The evaluating context
+  Closing a closed stream does nothing. Any output stream may be closed,
+  `stdout` and `stderr` included, and what follows from that is the program's to
+  live with, such as an error message with nowhere to go. The evaluating context
   closes any which a file system opened and which is still open when the program
   ends.
 
@@ -85,9 +85,11 @@ export final class OutputStream extends Object {
   * args:
     * string: The string. One with an unpaired surrogate is an error, since text
       is written as UTF-8.
-    * style: The [style](../../../../../docs/manual/runtime/streams.md#the-style-of-a-printed-string)
+    * style: The
+      [style](../../../../../docs/manual/runtime/streams.md#the-style-of-a-printed-string)
       to print the string in, a record of any of `bold`, `dim`, `color`, and
-      `background`. By default, the string is plain, whatever the stream.
+      `background`; by default, none, so that the string is plain, whatever the
+      stream.
   ---
   public printStr(
     unused string :: String,

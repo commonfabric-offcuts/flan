@@ -281,8 +281,7 @@ string's content as what is meant: a quoted member name after a `.`
 After an expression, `[start..end]` and `[start..!end]` are the
 [slice
 forms](../flan/expressions.md#getter-calls-method-calls-bracket-forms-and-calls),
-which slice a string by code points (see the methods `op [..]` and
-`op [..!]` below).
+which slice a string by code points (see [slices](README.md#slices)).
 
 ```console
 $ flan

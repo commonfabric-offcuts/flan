@@ -16,10 +16,10 @@ export final class Terminal extends Object {
   asked for, and stays the same for the rest of the run.
 
   In `flan` and `fvi`, there is one when the device `/dev/tty` can be opened,
-  which is also the first step of asking the terminal anything. A process which was started without one, as by `cron`, a service manager, or
-  `setsid`, has none, even if a standard stream is a terminal. Whether a standard
-  stream is one is that stream's
-  [`.isTerminal`](./OutputStream.flan#isterminal).
+  which is also the first step of asking the terminal anything. A process which
+  was started without one, as by `cron`, a service manager, or `setsid`, has
+  none, even if a standard stream is a terminal. Whether a standard stream is
+  one is that stream's [`.isTerminal`](./OutputStream.flan#isterminal).
 
   The example is run with no controlling terminal.
 
@@ -48,9 +48,9 @@ export final class Terminal extends Object {
   "#ffffff"
   ```
 
-  * returns: The color, as `"#rrggbb"`, with two lowercase hex digits for each of
-    red, green, and blue. It is `void` if there is no controlling terminal, if
-    the terminal does not answer in time, or if its answer is not understood.
+  * returns: The color, as `"#rrggbb"`, with two lowercase hex digits for each
+    of red, green, and blue. It is `void` if there is no controlling terminal,
+    if the terminal does not answer in time, or if its answer is not understood.
   ---
   public queryBackground() :: ?String {
     throw #core.DocSkeleton@1 {}

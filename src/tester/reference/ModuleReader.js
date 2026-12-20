@@ -26,7 +26,6 @@ import { SkeletonChecker } from './SkeletonChecker.js';
  * @typedef {{ scheme: string, name: string, sourcePath: string, text: string,
  *   skeletonOf?: ?ReadonlyMap<string, *>, isBesideModule?: boolean,
  *   classes?: ReadonlyArray<ReferenceClass>,
- *   undeclaredClassNames?: ReadonlyArray<string>,
  *   skeleton?: ?ReferenceNamespace,
  *   builtInClass?: ?BuiltInClass }} TypeModuleFacts
  * A module to read: its source's scheme and name, the path of its file
@@ -36,8 +35,7 @@ import { SkeletonChecker } from './SkeletonChecker.js';
  * * For a source's skeleton, the built-in members it declares, by name, a class
  *   as its `BuiltInClass`, and a value which has methods beyond those of its
  *   class as its `BuiltInValue`; whether there is a module beside it (`false`
- *   by default); and the source's classes, those which have a skeleton, as read
- *   from it, and the names of those which have none.
+ *   by default); and the source's classes, each as read from its own skeleton.
  * * For a module beside a skeleton, what was read of the skeleton.
  * * For the skeleton of one class, the class.
  */
@@ -113,7 +111,7 @@ export class ModuleReader {
   read() {
     const {
       scheme, name, sourcePath, skeletonOf = null, isBesideModule = false,
-      classes, undeclaredClassNames, skeleton
+      classes, skeleton
     } = this.#module;
     const doc     = isBesideModule
       ? this.#noDocOf(this.#program.doc)
@@ -130,7 +128,6 @@ export class ModuleReader {
 
     return new ReferenceNamespace({
       scheme, name, sourcePath, doc, exports, kinds, skeleton, classes,
-      undeclaredClassNames,
       isSkeleton: skeletonOf !== null
     });
   }

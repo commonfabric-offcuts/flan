@@ -9,27 +9,26 @@ it.
 
 A program gets one from its
 [grant](../../../../../docs/manual/runtime/imports.md#the-grant), as `stdin`,
-where the evaluating context has it, or by opening a file with a [file
-system](../../../../../docs/manual/runtime/file-system.md).
+where the evaluating context has it, or by opening a file with a
+[`FileSystem`](./FileSystem.flan).
 
 * Each read starts where the one before it stopped, whichever method made it.
 * A read waits until its bytes are there or the input has ended. At the end of
   the input, a read produces `void`, but for `.readAll()`, whose result is
   empty.
-* A read of a closed stream is an error, and not the end of the input. The
-  evaluating context may close a stream, as well as the program.
+* A read of a closed stream is the error
+  [`StreamClosed`](../../../../../docs/manual/flan/errors.md#streamclosed),
+  located at the call, and not the end of the input. The evaluating context may
+  close a stream, as well as the program.
 
 The stream knows no format. A program reads values from it with a [data
-format](../../../../../docs/manual/runtime/data-formats.md). One which is to
-read in one format and then go back wraps the stream in a
-[`RewindableInputStream`](./RewindableInputStream.flan).
+format](../dataFormats.flan). One which is to read in one format and then go back
+wraps the stream in a [`RewindableInputStream`](./RewindableInputStream.flan).
 ---
 export class InputStream extends Object {
   ---
-  Closes the stream, so that a read of it is an error from then on,
-  [`StreamClosed`](../../../../../docs/manual/flan/errors.md#streamclosed),
-  located at the call. What was read from the input but not yet given to the
-  program is lost. Closing a closed
+  Closes the stream, so that a read of it is an error from then on. What was
+  read from the input but not yet given to the program is lost. Closing a closed
   stream does nothing. Any input stream may be closed, `stdin` included. The
   evaluating context closes any which a file system opened and which is still
   open when the program ends.
@@ -97,7 +96,8 @@ export class InputStream extends Object {
   or the input has ended.
 
   ```console
-  $ printf 'abc' | flan --eval '[stdin.readBytes(2), stdin.readBytes(2), stdin.readBytes(2) ?? @end]'
+  $ printf 'abc' | flan --eval '
+  [stdin.readBytes(2), stdin.readBytes(2), stdin.readBytes(2) ?? @end]'
   [
     #0x[6162],
     #0x[63],

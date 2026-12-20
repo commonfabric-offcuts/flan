@@ -2,11 +2,11 @@ import { DocText } from './DocText.js';
 import { LayoutUtil } from './LayoutUtil.js';
 import { MarkdownFiller } from './MarkdownFiller.js';
 import { MethodLayout } from './MethodLayout.js';
-import { MethodName } from './MethodName.js';
 import { PageAnchors } from './PageAnchors.js';
 import { PageLinks } from './PageLinks.js';
 
 /** @typedef {import('./BuiltInClass.js').TypeInherited} TypeInherited */
+/** @typedef {import('./MethodName.js').MethodName} MethodName */
 /** @typedef {import('./ReferenceClass.js').ReferenceClass} ReferenceClass */
 /**
  * @typedef {import('./ReferenceFunction.js').ReferenceFunction}
@@ -38,8 +38,8 @@ export class ClassRenderer {
   /** @type {string} The path of that source's page. */
   #sourcePage;
 
-  /** @type {ReadonlyMap<string, ReferenceClass>} The classes with a page. */
-  #documented;
+  /** @type {ReadonlyMap<string, ReferenceClass>} The source's classes. */
+  #classes;
 
   /** @type {(text: string) => string} Function which rewrites doc links. */
   #linked;
@@ -52,16 +52,16 @@ export class ClassRenderer {
    *
    * @param {ReferenceClass} cls The class.
    * @param {{ source: string, sourcePage: string,
-   *   documented: ReadonlyMap<string, ReferenceClass>,
+   *   classes: ReadonlyMap<string, ReferenceClass>,
    *   links: PageLinks }} context Where it is: the source and the path of the
-   *   source's page, the source's classes which have a page, by name, and the
-   *   links from the docs' text.
+   *   source's page, the source's classes, by name, and the links from the
+   *   docs' text.
    */
-  constructor(cls, { source, sourcePage, documented, links }) {
+  constructor(cls, { source, sourcePage, classes, links }) {
     this.#cls        = cls;
     this.#source     = source;
     this.#sourcePage = sourcePage;
-    this.#documented = documented;
+    this.#classes    = classes;
     this.#linked     = (text) => links.rewrite(
       text, cls.sourcePath, ClassRenderer.pathOf(sourcePage, cls.name));
     Object.freeze(this);
@@ -119,7 +119,7 @@ export class ClassRenderer {
   }
 
   /**
-   * Writes the name of a class, as a link if it has a page.
+   * Writes the name of a class, as a link to its page.
    *
    * @param {string} name The name.
    * @param {string} [anchor] The anchor to link to, with its `#`; by default,
@@ -129,11 +129,8 @@ export class ClassRenderer {
    */
   #classLink(name, anchor = '', text = name) {
     const path = ClassRenderer.pathOf(this.#sourcePage, name);
-    const code = LayoutUtil.codeSpan(text);
 
-    return this.#documented.has(name)
-      ? `[${code}](${this.#linkTo(path)}${anchor})`
-      : code;
+    return `[${LayoutUtil.codeSpan(text)}](${this.#linkTo(path)}${anchor})`;
   }
 
   /**
@@ -189,21 +186,16 @@ export class ClassRenderer {
 
   /**
    * Writes the names of the methods which the class inherits from one class,
-   * each a link to its entry if that class has a page.
+   * each a link to its entry.
    *
    * @param {TypeInherited} inherited The methods.
    * @returns {Array<string>} The lines.
    */
   #inherited({ className, methodNames }) {
-    const over  = this.#documented.get(className) ?? null;
-    const names = (over === null)
-      ? methodNames.map((key) => ({ name: new MethodName(key), anchor: '' }))
-      : ClassRenderer.#anchorsOf(over);
-    const wanted = new Set(
-      methodNames.map((key) => new MethodName(key).sortKey));
-    const listed = names
-      .filter(({ name }) => wanted.has(name.sortKey))
-      .toSorted((a, b) => ClassRenderer.#compare(a.name, b.name))
+    const over   = /** @type {ReferenceClass} */ (this.#classes.get(className));
+    const wanted = new Set(methodNames);
+    const listed = ClassRenderer.#anchorsOf(over)
+      .filter(({ key }) => wanted.has(key))
       .map(({ name, anchor }) =>
         this.#classLink(className, `#${anchor}`, name.uses[0]));
 
@@ -317,16 +309,17 @@ export class ClassRenderer {
    * Gets the anchors of a class's methods on its own page.
    *
    * @param {ReferenceClass} cls The class.
-   * @returns {Array<{ name: MethodName, anchor: string }>} Each method's name
-   *   and anchor, in the page's order.
+   * @returns {Array<{ key: string, name: MethodName, anchor: string }>} Each
+   *   method's name as Flan has it, the same as the page writes it, and its
+   *   anchor, in the page's order.
    */
   static #anchorsOf(cls) {
     // The entries' headings are unlike the sections', so an entry's anchor
     // is the same whatever is before it.
     const anchors = new PageAnchors();
 
-    return ClassRenderer.#namesOf(cls)
-      .map(({ name }) => ({ name, anchor: anchors.add(name.heading) }));
+    return ClassRenderer.#namesOf(cls).map(({ name, item }) =>
+      ({ key: item.name, name, anchor: anchors.add(name.heading) }));
   }
 
   /**
@@ -352,11 +345,7 @@ export class ClassRenderer {
    */
   static #namesOf(cls) {
     return cls.methods
-      .map((item) => {
-        const shape = cls.builtIn.methods.get(item.name) ?? null;
-
-        return { name: new MethodName(item.name, shape), item };
-      })
+      .map((item) => ({ name: MethodLayout.nameOf(item), item }))
       .sort((a, b) => ClassRenderer.#compare(a.name, b.name));
   }
 

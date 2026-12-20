@@ -29,12 +29,12 @@ a stream it gives none for is not bound. A stream a
 
 ## Methods
 
-Besides [an object's](./object.md#methods), an output stream has the methods
-which the class's [reference page](../../reference/core/base/OutputStream.md)
-specifies: `.printStr()` and `.writeBytes()`, `.close()`, and the getters
-`.isTerminal` and `.columns`. Every method but the getters produces
-[`void`](../flan/evaluation.md#producing-void): a call of one is for what it
-does.
+Besides [an object's](../../reference/core/base/Object.md), an output stream has
+the methods which the class's [reference
+page](../../reference/core/base/OutputStream.md) specifies: `.printStr()` and
+`.writeBytes()`, `.close()`, and the getters `.isTerminal` and `.columns`. Every
+method but the getters produces [`void`](../flan/evaluation.md#producing-void):
+a call of one is for what it does.
 
 The getters are facts about where the output goes, which the evaluating context
 gives the stream; they are readable whether or not the stream is closed. In
@@ -126,9 +126,10 @@ program too. Reading a closed stream is an error, not the end of the input (see
 
 ### Methods
 
-Besides [an object's](./object.md#methods), an input stream has the methods which
-the class's [reference page](../../reference/core/base/InputStream.md)
-specifies: reads of bytes, `.close()`, and `.isTerminal`. It has no `.columns`.
+Besides [an object's](../../reference/core/base/Object.md), an input stream has
+the methods which the class's [reference
+page](../../reference/core/base/InputStream.md) specifies: reads of bytes,
+`.close()`, and `.isTerminal`. It has no `.columns`.
 
 The stream knows no format: a program reads a value from it with a
 [data format](./data-formats.md)'s `readToEnd`, which takes the stream as an
@@ -278,8 +279,8 @@ unspecified until you rewind or release.
 
 #### Methods
 
-Besides [an object's](./object.md#methods), a mark has `.rewind()`, `.release()`,
-and `.isLive`, which the class's [reference
+Besides [an object's](../../reference/core/base/Object.md), a mark has
+`.rewind()`, `.release()`, and `.isLive`, which the class's [reference
 page](../../reference/core/base/StreamMark.md) specifies.
 
 A program which tries one format and then another rewinds between them, and

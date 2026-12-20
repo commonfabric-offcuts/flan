@@ -144,8 +144,8 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
 * In an array, `void` is no hole: it is an expression, which produces no
   value, so as an element it is the usual runtime error.
 * An array can also be made by a method call: the intrinsics object's
-  [`array()`](../../reference/core/base/Intrinsics.md#array) makes a dense array
-  of its arguments, `intrinsics.array(1, it)`, and its
+  [`array()`](../../reference/core/base/Intrinsics.md#array-1) makes a dense
+  array of its arguments, `intrinsics.array(1, it)`, and its
   [`emptyArray()`](../../reference/core/base/Intrinsics.md#emptyarray) an array
   of holes of a computed length, `intrinsics.emptyArray(n)`.
 * An array literal with an expression in it means exactly a chain of those

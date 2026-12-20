@@ -12,9 +12,9 @@ govern documentation as much as code.
 
 * The [manual](../manual/README.md) is the authority on the syntaxes, their
   semantics, the error texts, and `fvi`'s command line, and on everything else a
-  program can rely on but for what the reference is the authority on. A question the manual
-  leaves open, once settled, is written into the manual page it concerns, with
-  conformance cases to match, not into a README.
+  program can rely on but for what the reference is the authority on. A question
+  the manual leaves open, once settled, is written into the manual page it
+  concerns, with conformance cases to match, not into a README.
 * Each [future direction](../manual/future-directions/README.md) has a page of
   its own in the manual. The README there lists them, each link being the page's
   title, and says nothing of what is in any one of them.
@@ -22,11 +22,11 @@ govern documentation as much as code.
   the system Flan modules, and of the
   [skeletons](./coding-guidelines/flan.md#skeletons) which declare what is built
   in, and is never edited by hand (see "Linting" in
-  [building](./building.md#linting)). For a built-in class which has a page
-  there, it is the authority on what each of the class's methods does, its
-  constructor included. The manual is the authority on the rest of what the
-  reference covers. [What goes where](#what-goes-where) has the rule for each
-  kind of statement.
+  [building](./building.md#linting)). It is the authority on what each method of
+  a built-in class does, the constructor included, and each method which a
+  constant of a `core:` source has of its own. The manual is the authority on the
+  rest of what the reference covers. [What goes where](#what-goes-where) has the
+  rule for each kind of statement.
 * Each <code>src/<i>tree</i>/README.md</code> is the authority on what that tree
   delivers: the library, the CLI, and the environments they run in.
 * The top-level `README.md` is an overview, with pointers and a few examples.
@@ -41,9 +41,8 @@ govern documentation as much as code.
 
 ### What goes where
 
-A type or a class has a page in the manual, or a section of one, and its class
-may have a page in the reference. Where it has both, each statement is in one of
-them:
+A type or a built-in class has a page in the manual, or a section of one, and its
+class has a page in the reference. Each statement is in one of them:
 
 * **The reference's entry for a method** has all that is about that method
   alone: which form calls it, its arguments and their limits, its result, when it
@@ -70,11 +69,14 @@ them:
 * **A link** about a method is to its entry in the reference. One about the type,
   or a rule, is to the manual.
 
-A class with no page in the reference has its methods' entries in the manual, in
-the "Methods" section of its type's page, in the [same shape](#form). So has an
-object whose methods differ from its class's, but for a constant of a `core:`
-source, such as a data format. The page of the source has that one's methods, and
-is the authority on them as a class's page is on the class's.
+A constant of a `core:` source may have methods which its class does not, as each
+data format does. They have their entries in the reference too, on the source's
+page, and all of the above is so of them as of a class's methods.
+
+Any other method which no built-in class has is in the manual, its entry in the
+[same shape](#form): one which an object has in place of its class's, as `exit`
+does, or one of an object whose class no program can name, as the face of a
+[top-level program](../manual/runtime/vats.md#run) is.
 
 ## Live documentation
 
@@ -264,50 +266,48 @@ of its own.
     tag's name, "an `If`", "the `Block`'s `result`", and uses the type's
     name where it is about the type, "checked against `ProgramAst`".
 * A method reference (a class's page in the generated
-  [reference](../reference/README.md), or a "Methods" section of the manual: see
-  [what goes where](#what-goes-where)) gives each method an entry of its own, in
-  one shape: a heading one level below its section's; then the method's
-  signature, in a fenced block, in the type notation above; then its
-  description, minimal but sufficient. In the manual, that is a short paragraph.
-  In the reference, its arguments, its result, and an example follow it, each
-  apart. A signature
-  which does not fit on one line has one argument per line, as a list in Flan
-  does, with the `)` and the result on a line of their own. In detail:
+  [reference](../reference/README.md), or a section of a page there or in the
+  manual for other methods: see [what goes where](#what-goes-where)) gives
+  each method an entry of its own, in one shape: a heading one level below its
+  section's; then the method's signature, in a fenced block, in the type
+  notation above; then its description, minimal but sufficient. In the manual,
+  that is a short paragraph. In the reference, its arguments, its result, and an
+  example follow it, each apart. A signature which does not fit on one line has
+  one argument per line, as a list in Flan does, with the `)` and the result on a
+  line of their own. In detail:
   * **Headings.** The heading is the method's name as called, with `()` for a
     method and without for a getter (`.filter()`, `.length`); a method whose
     name is not an identifier (an operator's or a bracket form's) is headed by
     the operator's name in words, then its uses, with simple variable names:
-    Index operator `x[i]`, Coercion operator `x as C`, Call operator `f(x)`,
-    Division operator `x / y`, Plus operators `+x` and `x + y`. The words come
-    from a fixed table of the operator methods' names (Index, Optional index,
-    Call, Coercion, Instance-test, Inclusive slice, Exclusive slice, Plus,
-    Minus, Multiplication, Division, Remainder, Exponentiation, Left shift,
-    Right shift, Bitwise and, Bitwise exclusive or, Bitwise or, Bitwise not,
-    Logical not, Construction, and, for the comparison methods, Data-model
-    equality, Trinary compare, Intra-type equality, Quaternary compare), which a
-    generator uses too; with the words leading, each heading's anchor is unique
-    on its page (`#division-operator-x--y`). The signature names the method
-    (`."op /"(other :: Int) :: Int`).
+    Index operator `x[i]` (or `x[k]`, where the argument is a key), Coercion
+    operator `x as C`, Call operator `f(x)`, Division operator `x / y`, Plus
+    operators `+x` and `x + y`. The words come from a fixed table of the
+    operator methods' names, which a generator uses too:
+    * Index, Inclusive slice, Exclusive slice, Call, Construction, Coercion,
+      Class-side coercion (`op as from`), Instance-test.
+    * Plus, Minus, Multiplication, Division, Remainder, Exponentiation, Left
+      shift, Right shift, Bitwise and, Bitwise exclusive or, Bitwise or, Bitwise
+      not, Logical not.
+    * For the comparison methods which every value has, Data-model equality,
+      Trinary compare, Intra-type equality, Quaternary compare.
+    * For the intrinsics object's others, Data-model or Intra-type, and then
+      inequality, less-than, less-or-equal, greater-than, or greater-or-equal.
+
+    An anchor has no punctuation, so the words alone make each operator's anchor
+    unique on its page (`#division-operator-x--y`). The signature names the
+    method (`."op /"(other :: Int) :: Int`).
   * **One method per entry,** in the order the page has them, with no
-    other per-entry variation. The exception is a family of methods which
-    one description covers: the intrinsics object's comparisons, by the word
-    of the table each is under, and its getters for the classes. A family is
-    one entry, headed by its first members (Trinary compare operators
-    `x :<=>: y`, `x :<: y`, and the like), with every member's signature in
-    the block, each on a line of its own.
-  * **Several classes on a page** each have a section, with their entries
-    under it, as does an object whose methods differ from its class's. Where
-    two of them have a method of one name, each one's heading adds whose it
-    is: `.close()` of `InputStream`, `.break()` of `exit`. So an entry's
-    anchor (`#close-of-inputstream`) never depends on the entries before it,
-    as the numbered anchor of a repeated heading does. The headings "Methods"
-    and "Examples" do repeat, so a link to all of a class's methods is to the
-    class's section.
+    other per-entry variation.
+  * **Whose a method is.** In the manual, where a method is an object's own, in
+    place of its class's, the heading of its entry adds whose it is: `.break()`
+    of `exit`. So does each of two on a page which have one name, so that an
+    entry's anchor (`#break-of-exit`) never depends on the entries before it, as
+    the numbered anchor of a repeated heading does.
   * **What is not an entry.** What applies to several of a type's methods (which
     other methods it has, shared rules, the order a method visits in) is stated
-    once, in the opening paragraphs of the manual's "Methods" section. Where
-    that section has the entries, its examples follow them, under an "Examples"
-    heading.
+    once, in the opening paragraphs of the manual's "Methods" section. Where a
+    section of the manual has entries, its examples follow them, under an
+    "Examples" heading.
   * **Functions and constants** which a namespace exports, in the generated
     [reference](../reference/README.md), have entries of the same shape, under
     "Constants" and "Functions", each in alphabetical order, with case ignored.
@@ -344,8 +344,8 @@ of its own.
     import a program writes, or the statement that it needs none; then a list of
     its superclass, its subclasses, and its constructor; then its description.
     A summary follows, of each method, with the names of the inherited ones by
-    the class which defines them, each a link where that class has a page. Then
-    come its constructor, its "Operators" (the methods headed in words, in the
+    the class which defines them, each a link to its entry. Then come its
+    constructor, its "Operators" (the methods headed in words, in the
     alphabetical order of the words), and its "Methods" (the rest, getters among
     them, in alphabetical order). A method's entry has the shape of a function's,
     and a getter's that of a constant's, since its description is of its value.

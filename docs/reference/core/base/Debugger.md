@@ -18,13 +18,15 @@ Source: built in, and declared for these docs by a [skeleton](../../../../src/fl
 The capability which shows the state of objects. The manual's page on
 [`debugger`](../../../manual/runtime/debugger.md) specifies it.
 
-There is one in each vat whose host or maker grants it, as `debugger`. `flan`
-and `fvi` grant it to the program which they run.
+A program has one, as `debugger`, only where its
+[grant](../../../manual/runtime/imports.md#the-grant) has it. `flan` and `fvi`
+grant it.
 
 Its methods write a value in the [`debug`
-form](../../../manual/formats/debug.md), as the `debug` data format does, but
-with the state of each object of a class which a program defines: a record of
-its instance variables, after the object. The [print keyword
+form](../../../manual/formats/debug.md), as the [`debug` data
+format](../dataFormats.md#write-of-debug) does, but with the state of each
+object of a class which a program defines: a record of its instance variables,
+after the object. The [print keyword
 arguments](../../../manual/runtime/data-formats.md#the-print-keyword-arguments)
 and [style keyword
 arguments](../../../manual/runtime/data-formats.md#the-style-keyword-arguments)

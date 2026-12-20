@@ -106,7 +106,10 @@ may be asked of a closed stream.
 **Example:**
 
 ```console
-$ printf 'a\nbc' | flan --eval 'const r = new base.RewindableInputStream(stdin); r.readBytes(3); => r.location'
+$ printf 'a\nbc' | flan --eval '
+const r = new base.RewindableInputStream(stdin)
+r.readBytes(3)
+=> r.location'
 {
   byte: 3,
   column: 2,
@@ -127,7 +130,7 @@ them is released.
 **Arguments:**
 
 * `maxBytes: maxBytes :: ?Int` (optional): The most bytes past the mark which
-  reads may look at, at least `0`; without it, there is no limit. While the mark
+  reads may look at, at least `0`; by default, there is no limit. While the mark
   is live, a read past the limit is the error
   [`MarkLimitExceeded`](../../../manual/flan/errors.md#marklimitexceeded). A
   read of a value may look at the character after it, which counts.
@@ -137,6 +140,11 @@ them is released.
 **Example:**
 
 ```console
-$ printf 'abc' | flan --eval 'const r = new base.RewindableInputStream(stdin); const m = r.mark(); r.readBytes(2); m.rewind(); => r.readAll()'
+$ printf 'abc' | flan --eval '
+const r = new base.RewindableInputStream(stdin)
+const m = r.mark()
+r.readBytes(2)
+m.rewind()
+=> r.readAll()'
 #0x[616263]
 ```

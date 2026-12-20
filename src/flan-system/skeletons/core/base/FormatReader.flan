@@ -12,8 +12,8 @@ A program makes one with a [data format](../dataFormats.flan)'s `.reader()`, of 
 until that produces `void`.
 
 Each read takes only the bytes of what it gives, and starts from wherever the
-stream is then. So a program may read the stream in other ways between two reads,
-with another reader or by bytes, or rewind it.
+stream is then. So a program may read the stream in other ways between two
+reads, with another reader or by bytes, or rewind it.
 ---
 export final class FormatReader extends Object {
   ---

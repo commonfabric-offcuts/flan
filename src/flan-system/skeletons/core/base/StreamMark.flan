@@ -63,7 +63,7 @@ export final class StreamMark extends Object {
   mark stays live, so that one mark can try several formats in turn. Any other
   mark which is further on ends, but not one at the same place.
 
-  On a mark which is not live, it is the error
+  On a mark which is not live, this is the error
   [`MarkReleased`](../../../../../docs/manual/flan/errors.md#markreleased), or,
   if the stream is closed,
   [`StreamClosed`](../../../../../docs/manual/flan/errors.md#streamclosed).

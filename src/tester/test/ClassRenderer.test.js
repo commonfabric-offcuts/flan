@@ -48,20 +48,22 @@ function classOf(name, methods, facts = {}, fields = {}) {
   });
 }
 
+/** The root class, with the methods which the other classes inherit. */
+const ANY = classOf(
+  'Any', [methodOf('hash'), methodOf('op =='), methodOf('get class')],
+  { superclassName: null, isSealed: true, inherited: [] });
+
 /**
- * Renders the pages of a namespace with some classes.
+ * Renders the pages of a namespace with some classes, and `Any`.
  *
- * @param {Array<ReferenceClass>} classes The classes.
- * @param {Array<string>} [undeclaredClassNames] The names of those which have
- *   no skeleton.
+ * @param {Array<ReferenceClass>} classes The other classes.
  * @returns {(path: string) => string} Function which gets a page, by its path
  *   in the reference.
  */
-function pagesOf(classes, undeclaredClassNames = []) {
+function pagesOf(classes) {
   const pages = new ReferenceRenderer([new ReferenceNamespace({
     scheme: 'core', name: 'n', sourcePath: 'src/n.flan', doc: 'A namespace.',
-    exports: [], isSkeleton: true, classes,
-    undeclaredClassNames
+    exports: [], isSkeleton: true, classes: [ANY, ...classes]
   })]).render();
 
   return (path) => pages.get(`docs/reference/${path}`) ?? '';
@@ -119,7 +121,9 @@ $ x
 
 **Inherited from [\`B\`](./B.md):** [\`.close()\`](./B.md#close)
 
-**Inherited from \`Any\`:** \`x == y\`, \`.class\`, \`.hash()\`
+**Inherited from [\`Any\`](./Any.md):**
+[\`x == y\`](./Any.md#intra-type-equality-operators-x--y-and-x--y),
+[\`.class\`](./Any.md#class), [\`.hash()\`](./Any.md#hash)
 
 ## Constructor
 
@@ -201,12 +205,12 @@ describe('what a class\'s page begins with', () => {
       superclassName: null, subclassNames: ['E', 'D'], isSealed: true,
       inherited: []
     })).toMatch(
-      /Superclass:\*\* None\.[^]*Subclasses:\*\* `D`, `E`\. It is sealed:/);
+      /Superclass:\*\* None\.[^]*Subclasses:\*\* \[`D`\]\(\.\/D\.md\), \[`E`\]\(\.\/E\.md\)\. It is\s+sealed:/);
   });
 
   test('is right for a class which a program can extend', () => {
-    expect(pageOf({ isExtendable: true, subclassNames: ['D'] }))
-      .toContain('* **Subclasses:** `D`. A class which a program defines can');
+    expect(pageOf({ isExtendable: true, subclassNames: ['D'] })).toContain(
+      '* **Subclasses:** [`D`](./D.md). A class which a program defines can');
   });
 
   test('says that there is no constructor', () => {
@@ -216,14 +220,13 @@ describe('what a class\'s page begins with', () => {
 });
 
 test('a namespace\'s page and the index name every class', () => {
-  const pageAt = pagesOf([classOf('b', []), classOf('A', [])], ['Z', 'Y']);
+  const pageAt = pagesOf([classOf('b', []), classOf('A', [])]);
 
   expect(pageAt('core/n.md')).toContain('```scala\nimport n from core:n\n```');
   expect(pageAt('core/n.md')).not.toContain('## Summary');
-  expect(pageAt('core/n.md')).toMatch(
-    /^## Classes\n\n\* \[`A`\]\(\.\/n\/A\.md\): A A\.\n\* \[`b`\][^]*no page here[^]*^\* `Y`\n\* `Z`$/m);
-  expect(pageAt('README.md')).toContain(
-    '  * Classes: [`A`](./core/n/A.md), [`b`](./core/n/b.md)\n');
-  expect(pageAt('README.md')).toMatch(
-    /Classes with no page here[^]*\s`Y` and\s+`Z`\n/);
+  expect(pageAt('core/n.md')).toContain(
+    '## Classes\n\n* [`A`](./n/A.md): A A.\n* [`Any`](./n/Any.md): A Any.\n'
+      + '* [`b`](./n/b.md): A b.\n');
+  expect(pageAt('README.md')).toContain('  * Classes: [`A`](./core/n/A.md), '
+    + '[`Any`](./core/n/Any.md),\n    [`b`](./core/n/b.md)\n');
 });

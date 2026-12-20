@@ -1,11 +1,11 @@
 Runtime library: `iota`
 =======================
 
-An `iota` is the least thing that has identity: an
-[identity-bearing object](./README.md#identity-bearing-objects) with a
-sequence number, which is its identity, and possibly a name. A program makes
-one, with [`intrinsics.iota()`](#making-one), where it needs something that
-is equal to itself and to nothing else.
+An `iota` is the least thing that has identity: an [identity-bearing
+object](./README.md#identity-bearing-objects) with a sequence number, which is
+its identity, and possibly a name. A program makes one, with
+[`intrinsics.iota()`](../../reference/core/base/Intrinsics.md#iota), where it
+needs something that is equal to itself and to nothing else.
 
 ## The value
 
@@ -45,12 +45,11 @@ object has: an `iota` is an identity, rather than having one.
 
 ## Making one
 
-<code>intrinsics.iota()</code> makes an `iota`, with the next sequence
-number of the [vat](./README.md#vats) it is evaluated in, as making an object
-there takes one. It is a method of the [intrinsics
-object](./intrinsics.md#methods), which every program has as
-`intrinsics` without importing it, and which each vat has its own of: the
-vat's intrinsics make the vat's `iota`s. It takes no arguments.
+[`intrinsics.iota()`](../../reference/core/base/Intrinsics.md#iota) makes an
+`iota`, with the next sequence number of the [vat](./README.md#vats) it is
+evaluated in, as making an object there takes one. Each vat has an [intrinsics
+object](./intrinsics.md) of its own, which makes the vat's `iota`s, and which
+every program has as `intrinsics` without importing it.
 
 ```console
 $ flan
@@ -60,10 +59,8 @@ $ flan
 @Iota
 > a.sequence < b.sequence
 true
-> intrinsics.iota(1)
-entry5:1:1-18: Method `.iota()` takes 0 arguments; got 1.
 > iota()
-entry6:1:1-4: Unbound variable: `iota`; make an `iota` with `intrinsics.iota()`.
+entry5:1:1-4: Unbound variable: `iota`; make an `iota` with `intrinsics.iota()`.
 ```
 
 ## Sequence numbers

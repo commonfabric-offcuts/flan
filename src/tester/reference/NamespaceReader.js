@@ -32,8 +32,7 @@ import { ReferenceProblems } from './ReferenceProblems.js';
  * declares what is built in, the module defines the rest, and the namespace's
  * doc is the module's. So each member of the source is in just one of them,
  * which we check here, but for what `SkeletonChecker` does. A built-in class is
- * in neither: it has a skeleton of its own, or is noted as having none.
- * Runtime-neutral.
+ * in neither: it must have a skeleton of its own. Runtime-neutral.
  */
 export class NamespaceReader {
   /** @type {ReaderLibrary} The library. */
@@ -68,34 +67,21 @@ export class NamespaceReader {
     const {
       scheme, name, module, skeleton, classSkeletons = new Map(), builtIns
     } = this.#facts;
+
+    this.#checkSkeletons();
+
     const classes    = this.#readClasses(classSkeletons);
     const ofSkeleton = this.#readFile(skeleton, {
-      skeletonOf:           builtIns,
-      isBesideModule:       module !== null,
-      classes,
-      undeclaredClassNames: [...builtIns]
-        .filter(([key, member]) =>
-          (member instanceof BuiltInClass) && !classSkeletons.has(key))
-        .map(([key]) => key)
+      skeletonOf:     builtIns,
+      isBesideModule: module !== null,
+      classes
     });
     const ofModule   = this.#readFile(module, { skeleton: ofSkeleton });
 
-    const source     = `\`${scheme}:${name}\``;
-
-    // With the skeletons of classes, `#readClasses()` has noted it.
-    if ((skeleton === null) && (builtIns.size !== 0)
-        && (classSkeletons.size === 0)) {
-      const names = [...builtIns.keys()].map((key) => `\`${key}\``);
-
-      this.#problems.push(`${source}: A skeleton must declare what is built in`
-        + `${(module === null) ? '' : ' beside the module'}: `
-        + `${names.join(', ')}.`);
-    }
-
     for (const item of ofModule?.exports ?? []) {
       if (builtIns.has(item.name)) {
-        this.#problems.push(`${source}: Cannot export \`${item.name}\` from `
-          + 'the module: it is built in.');
+        this.#problems.push(`\`${scheme}:${name}\`: Cannot export \`${
+          item.name}\` from the module: it is built in.`);
       }
     }
 
@@ -104,6 +90,29 @@ export class NamespaceReader {
     }
 
     return /** @type {ReferenceNamespace} */ (ofModule ?? ofSkeleton);
+  }
+
+  /**
+   * Notes each skeleton which there must be and is not: that of the source, if
+   * anything in it is built in, and that of each built-in class.
+   */
+  #checkSkeletons() {
+    const {
+      scheme, name, skeleton, classSkeletons = new Map(), builtIns
+    } = this.#facts;
+    const missing = [...builtIns]
+      .filter(([key, member]) =>
+        (member instanceof BuiltInClass) && !classSkeletons.has(key))
+      .map(([key]) => [`class \`${key}\``, `${name}/${key}`]);
+
+    if ((skeleton === null) && (builtIns.size !== 0)) {
+      missing.unshift(['source', name]);
+    }
+
+    for (const [what, path] of missing) {
+      this.#problems.push(`\`${scheme}:${name}\`: The ${what} must have a `
+        + `skeleton, \`${path}.flan\`.`);
+    }
   }
 
   /**
@@ -137,14 +146,9 @@ export class NamespaceReader {
    * @returns {Array<ReferenceClass>} The classes which have no problems.
    */
   #readClasses(files) {
-    const { scheme, name, skeleton, builtIns } = this.#facts;
+    const { scheme, name, builtIns } = this.#facts;
     const source = `\`${scheme}:${name}\``;
     const result = [];
-
-    if ((files.size !== 0) && (skeleton === null)) {
-      this.#problems.push(`${source}: Cannot have skeletons of classes without `
-        + `one of the source, \`${name}.flan\`.`);
-    }
 
     for (const [className, file] of files) {
       const builtInClass = builtIns.get(className);

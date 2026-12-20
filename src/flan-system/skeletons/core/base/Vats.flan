@@ -45,8 +45,8 @@ export final class Vats extends Object {
     * grantNames: The names which the grant will have. With them, a name which
       the program uses free, and which is not among them, is an unbound variable
       now, the first in the order the program uses them. Without them, it is a
-      missing keyword argument at `.init()`. They make no difference to a program
-      which declares `main`, since it has no free names.
+      missing keyword argument at `.init()`. They make no difference to a
+      program which declares `main`, since it has no free names.
   * returns: The vat.
   ---
   public make(

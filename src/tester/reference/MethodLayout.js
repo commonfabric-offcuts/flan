@@ -1,6 +1,6 @@
 import { LayoutUtil } from './LayoutUtil.js';
+import { MethodName } from './MethodName.js';
 
-/** @typedef {import('./MethodName.js').MethodName} MethodName */
 /**
  * @typedef {import('./ReferenceFunction.js').ReferenceFunction}
  *   ReferenceFunction
@@ -47,6 +47,21 @@ export class MethodLayout {
         name.called, item.resultType, item.resultIsOptional), linked)
       : LayoutUtil.functionEntry(
         item, linked, LayoutUtil.signatureOf(item, name.called));
+  }
+
+  /**
+   * Gets the name of a method, as the pages write it, which depends on its
+   * arguments too, for some operators'.
+   *
+   * @param {ReferenceFunction} item The method.
+   * @returns {MethodName} The name.
+   */
+  static nameOf({ name, args }) {
+    const countOf = (kind) => args.filter((arg) => arg.kind === kind).length;
+
+    return new MethodName(name,
+      { arity: countOf('required'), optCount: countOf('opt') },
+      args[0]?.name ?? null);
   }
 
   static {

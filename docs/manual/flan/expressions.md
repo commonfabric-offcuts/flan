@@ -290,14 +290,13 @@ expression operator is what may follow an expression to go on with it.
 
 * `.name(arguments)` is a **method call**. It applies a named method to the
   receiver, with zero or more arguments, each an expression or an argument
-  spread (see [expressions](#expressions)), whose result may be any value
-  (the method decides what it accepts): `it.hash(@fid1)`,
-  `it.hash(it[@algorithm])`, `it.hash(...it[@args])`. Which
-  methods a value has is a matter of its [class](../runtime/class.md): each
-  type's page in the [data model](../data-model/README.md) chapter lists the
-  methods of the type's class, and a method the receiver's class does not
-  have is a runtime error. A trailing comma in the argument list is a syntax
-  error.
+  spread (see [expressions](#expressions)), whose result may be any value (the
+  method decides what it accepts): `it.hash(@fid1)`, `it.hash(it[@algorithm])`,
+  `it.hash(...it[@args])`. Which methods a value has is a matter of its
+  [class](../runtime/class.md), whose page in the
+  [reference](../../reference/core/base.md) specifies them, and a method the
+  receiver's class does not have is a runtime error. A trailing comma in the
+  argument list is a syntax error.
 * `.name` is a **getter call**, which calls the receiver's **getter**, the
   method `get name`: it retrieves a named property of the receiver itself, such
   as its length or its class, as the getter of that name yields it. A getter

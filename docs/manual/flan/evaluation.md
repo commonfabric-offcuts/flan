@@ -65,12 +65,12 @@ Evaluation
   method gets.
 * A method call applies the method to the receiver with its arguments and
   yields a value, and so does each of the other forms, being a method call.
-  The methods Flan defines, and what each accepts, are listed on the type
-  pages, and the ones every value has, `.class` and `.hash()`, among the
-  [universal methods](../data-model/README.md#universal-methods). A method
-  may take optional arguments after its required ones, as a stream's
-  `printStr` does, and keyword arguments, as a data format's `write` does;
-  its page says so.
+  The [reference](../../reference/core/base.md) specifies the methods of each
+  built-in class, and what each accepts. The ones every value has, such as
+  `.class` and `.hash()`, are the [universal
+  methods](../data-model/README.md#universal-methods). A method may take
+  optional arguments after its required ones, as a breaker's `break` does, and
+  keyword arguments, as a stream's `printStr` does; its entry says so.
 * In a top-level program, the statements are evaluated in order, each once,
   as in a block. An expression is evaluated in the program's environment as
   it then stands, and emits its own result, or nothing if it produces

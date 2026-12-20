@@ -36,10 +36,10 @@ true
 
 ## Methods
 
-Besides [an object's](./object.md#methods), a breaker has one method, `.break()`,
-which ends the evaluation of its `block`. The class's [reference
-page](../../reference/core/base/Breaker.md) specifies it. That of the [exit
-breaker](#the-exit-breaker) is different, and is below.
+Besides [an object's](../../reference/core/base/Object.md), a breaker has one
+method, `.break()`, which ends the evaluation of its `block`. The class's
+[reference page](../../reference/core/base/Breaker.md) specifies it. That of the
+[exit breaker](#the-exit-breaker) is different, and is below.
 
 ## The exit breaker
 

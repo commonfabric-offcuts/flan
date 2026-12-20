@@ -2,9 +2,9 @@ import { DocText } from './DocText.js';
 import { LayoutUtil } from './LayoutUtil.js';
 import { MarkdownFiller } from './MarkdownFiller.js';
 import { MethodLayout } from './MethodLayout.js';
-import { MethodName } from './MethodName.js';
 import { PageAnchors } from './PageAnchors.js';
 
+/** @typedef {import('./MethodName.js').MethodName} MethodName */
 /**
  * @typedef {import('./ReferenceFunction.js').ReferenceFunction}
  *   ReferenceFunction
@@ -59,7 +59,7 @@ export class KindRenderer {
       kind.constantNames.toSorted(LayoutUtil.compareNames));
     this.#linked    = linked;
     this.#methods   = Object.freeze(kind.methods
-      .map((item) => ({ name: new MethodName(item.name), item }))
+      .map((item) => ({ name: MethodLayout.nameOf(item), item }))
       .sort((a, b) => LayoutUtil.compareNames(a.name.sortKey, b.name.sortKey))
       .map(({ name, item }) => {
         const heading = `${name.heading} of ${this.#constants}`;

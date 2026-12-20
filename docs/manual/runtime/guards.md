@@ -135,8 +135,9 @@ already match the flattened, deduplicated result in order (so `union(u1)`,
 `u1`, whereas two separate calls to `guards.union(Int, String)` produce two
 distinct objects).
 
-Besides [an object's](./object.md#methods), a `Guard` has the methods of the
-guard protocol, [`.accepts()`](../../reference/core/base/Guard.md#accepts) and
+Besides [an object's](../../reference/core/base/Object.md), a `Guard` has the
+methods of the guard protocol,
+[`.accepts()`](../../reference/core/base/Guard.md#accepts) and
 [`.assertAccepts()`](../../reference/core/base/Guard.md#assertaccepts), and
 [`.name`](../../reference/core/base/Guard.md#name), which gives the name chosen
 as [above](#naming). The class's [reference

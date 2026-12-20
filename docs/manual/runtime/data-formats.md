@@ -59,8 +59,8 @@ format here, and stands wherever a data format is wanted.
 
 ## Methods
 
-Besides [a pickle's](../data-model/pickle.md#methods), a data format has some of
-the methods below. The [reference
+Besides [a pickle's](../../reference/core/base/Pickle.md), a data format has some
+of the methods below. The [reference
 page](../../reference/core/dataFormats.md) of `core:dataFormats` lists the ones
 which each format has, and specifies them:
 
@@ -87,9 +87,9 @@ by `format.reader(stream)`. Its `iota` is of the vat that called `reader()`,
 and across vats it crosses as a [`Forwarder`](./vats.md#what-crosses), as any
 object does.
 
-Besides [an object's](./object.md#methods), it has one method, `.read()`, which
-the class's [reference page](../../reference/core/base/FormatReader.md)
-specifies. In detail:
+Besides [an object's](../../reference/core/base/Object.md), it has one method,
+`.read()`, which the class's [reference
+page](../../reference/core/base/FormatReader.md) specifies. In detail:
 
 * A value format's reader (`fval1`, `fvj1`, `json`, `jsonc`) reads the next
   value of a series, as `fvi` reads a series: the whitespace (and the comments,

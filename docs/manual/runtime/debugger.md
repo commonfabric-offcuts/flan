@@ -32,10 +32,11 @@ another vat receives shows that vat's own objects' state.
 
 ## Methods
 
-Besides [an object's](./object.md#methods), `debugger` has the methods which the
-class's [reference page](../../reference/core/base/Debugger.md) specifies:
-`.inspect()`, which gives a value's text as a string; `.inspectTo()`, which
-writes it to a stream; and `.format`, its [data format](#debuggerformat).
+Besides [an object's](../../reference/core/base/Object.md), `debugger` has the
+methods which the class's [reference
+page](../../reference/core/base/Debugger.md) specifies: `.inspect()`, which
+gives a value's text as a string; `.inspectTo()`, which writes it to a stream;
+and `.format`, its [data format](#debuggerformat).
 
 Each renders the value as [`debug`'s
 `write`](../../reference/core/dataFormats.md#write-of-debug) does, with the
@@ -57,6 +58,7 @@ holds, and each `debugger` has its own. It crosses into another vat by being mad
 again there, as the format of its `debugger` made again: that vat's own, showing
 that vat's objects.
 
-Besides [an object's](./object.md#methods), it has one method, `.write()`, which
-the class's [reference page](../../reference/core/base/DebuggerFormat.md)
-specifies. Like `debug`, it has no `read` or `parse`.
+Besides [an object's](../../reference/core/base/Object.md), it has one method,
+`.write()`, which the class's [reference
+page](../../reference/core/base/DebuggerFormat.md) specifies. Like `debug`, it
+has no `read` or `parse`.

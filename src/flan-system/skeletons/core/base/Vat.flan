@@ -13,13 +13,14 @@ vats](../../../../../docs/manual/runtime/vats.md) specifies it.
 
 A program makes one with [`vats.make()`](./Vats.flan#make), and then initializes
 it, once, with [`.init()`](#init). That gives the vat's **face**, which is what
-the program calls from then on. The other methods are for controlling the vat: to
-end it, to find out why it ended, and to reach the vats which it made.
+the program calls from then on. The other methods are for controlling the vat:
+to end it, to find out why it ended, and to reach the vats which it made.
 
 A vat ends when its controller ends it, or when the controller itself ends, when
 its initialization fails, when its program calls `exit` or raises an error which
-[ends the run](../../../../../docs/manual/flan/errors.md#errors-which-end-the-run),
-or when the engine fails. Every call into it from then on is the error
+[ends the
+run](../../../../../docs/manual/flan/errors.md#errors-which-end-the-run), or
+when the engine fails. Every call into it from then on is the error
 [`VatEnded`](../../../../../docs/manual/flan/errors.md#vatended). It keeps
 nothing but why it ended, and its children.
 ---
@@ -27,8 +28,8 @@ export final class Vat extends Object {
   ---
   The vats which this vat made, in the order made, as `Vat`s of the controller's
   own. Each may be controlled as this one is, so that the controller reaches the
-  whole tree of vats beneath it, whatever state each is in. It is the same object
-  for a child each time.
+  whole tree of vats beneath it, whatever state each is in. It is the same
+  object for a child each time.
 
   An ended child is among them until the controller drops it, with
   [`.reap()`](#reap). A vat which was not granted `vats` has no children.
@@ -115,8 +116,8 @@ export final class Vat extends Object {
 
   It may be called once. A second call is the error
   [`VatAlreadyInitialized`](../../../../../docs/manual/flan/errors.md#vatalreadyinitialized).
-  An error which the initialization raises is raised here, and ends the vat, with
-  the problem
+  An error which the initialization raises is raised here, and ends the vat,
+  with the problem
   [`VatInitFailed`](../../../../../docs/manual/flan/errors.md#vatinitfailed).
 
   ```console
@@ -132,9 +133,9 @@ export final class Vat extends Object {
 
   * args:
     * grant: What the vat is given, which [crosses into
-      it](../../../../../docs/manual/runtime/vats.md#what-crosses). For a program
-      which takes its grant through the names it uses free, it must be a record,
-      and none is the same as an empty one.
+      it](../../../../../docs/manual/runtime/vats.md#what-crosses). For a
+      program which takes its grant through the names it uses free, it must be a
+      record, and none is the same as an empty one.
   * returns: The vat's face, which crosses out of it, or `void` if its program
     gives none.
   ---
@@ -144,9 +145,9 @@ export final class Vat extends Object {
 
   ---
   Drops an ended child from [`.children`](#children), and with it everything
-  beneath it. Nothing else drops one, so a program which runs for long, and makes
-  many vats, reaps each when it is done with it. The `Vat` which was dropped still
-  tells that it ended, and why.
+  beneath it. Nothing else drops one, so a program which runs for long, and
+  makes many vats, reaps each when it is done with it. The `Vat` which was
+  dropped still tells that it ended, and why.
 
   ```console
   $ flan

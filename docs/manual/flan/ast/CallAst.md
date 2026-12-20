@@ -71,22 +71,21 @@ of `@"op []"` has as its `target` the `Call` of `@"get a"`.
 ## Calls whose message is made as they run
 
 A method call or a call whose shape is decided only as it runs, one with an
-[argument spread](../expressions.md#expressions) or an optional argument
-among its positional arguments, or with an optional or computed
-[keyword argument](../functions.md#keyword-arguments) (`k: ?e`, `:?k`,
-`(k): e`) or a keyword spread (`...: e`), is a `Call` whose `message` is the
-call of the intrinsics object's method
-[`message`](../../data-model/message.md#the-method-message): a `Call` whose
-`target` is an `Intrinsics` node, and whose message is a `Message` node of
-the name `message` whose `args` are a `Literal` of the name the form is
-defined as calling (as above), the positional arguments' expression, and, if
-the call has keyword arguments, the keyword arguments' expression, none of
-them with a span of its own. The positional arguments' expression is the
-spread's conversion, `intrinsics."infix as"(e, intrinsics.Array)` (see
-[Arrays](./from-text.md#arrays)), if the arguments are just one spread,
-`...e`, and otherwise the node an [array literal](./from-text.md#arrays) of
-the same items is, with the argument list's span, from its `(` through its
-`)`:
+[argument spread](../expressions.md#expressions) or an optional argument among
+its positional arguments, or with an optional or computed [keyword
+argument](../functions.md#keyword-arguments) (`k: ?e`, `:?k`, `(k): e`) or a
+keyword spread (`...: e`), is a `Call` whose `message` is the call of the
+intrinsics object's method
+[`.message()`](../../../reference/core/base/Intrinsics.md#message): a `Call`
+whose `target` is an `Intrinsics` node, and whose message is a `Message` node of
+the name `message` whose `args` are a `Literal` of the name the form is defined
+as calling (as above), the positional arguments' expression, and, if the call
+has keyword arguments, the keyword arguments' expression, none of them with a
+span of its own. The positional arguments' expression is the spread's
+conversion, `intrinsics."infix as"(e, intrinsics.Array)` (see
+[Arrays](./from-text.md#arrays)), if the arguments are just one spread, `...e`,
+and otherwise the node an [array literal](./from-text.md#arrays) of the same
+items is, with the argument list's span, from its `(` through its `)`:
 
 | Form                | name        | positional arguments                    |
 |:--------------------|:------------|:-----------------------------------------|

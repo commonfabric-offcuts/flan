@@ -83,6 +83,7 @@ calls are; throwing one already made does not.
 
 ## Methods
 
-Besides [an object's](./object.md#methods), an error has the getters `.problem`,
-`.stack`, and `.cause`, which give what it carries. The class's [reference
-page](../../reference/core/base/Error.md) specifies them, and the constructor.
+Besides [an object's](../../reference/core/base/Object.md), an error has the
+getters `.problem`, `.stack`, and `.cause`, which give what it carries. The
+class's [reference page](../../reference/core/base/Error.md) specifies them, and
+the constructor.

@@ -18,11 +18,9 @@ the arguments to call it with, as data. The manual's page on the type
 [`message`](../../../manual/data-model/message.md) specifies it.
 
 A program writes one as `#.round(2, mode: @half)`, or makes one of its parts
-with
-[`intrinsics.message()`](../../../manual/data-model/message.md#the-method-message).
-To make the call, it [applies the
-message](../../../manual/data-model/message.md#applying-a-message) to a target,
-as `target(*message)`.
+with [`intrinsics.message()`](./Intrinsics.md#message). To make the call, it
+[applies the message](../../../manual/data-model/message.md#applying-a-message)
+to a target, as `target(*message)`.
 
 Two messages are equal when their names, their positional arguments, and their
 keyword arguments are. They are ordered by those three, in that order.

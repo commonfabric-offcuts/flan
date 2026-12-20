@@ -63,8 +63,8 @@ true
 
 ## Methods
 
-Besides [an object's](./object.md#methods), the intrinsics object has the
-methods of the class `Intrinsics`, which its [reference
+Besides [an object's](../../reference/core/base/Object.md), the intrinsics
+object has the methods of the class `Intrinsics`, which its [reference
 page](../../reference/core/base/Intrinsics.md) specifies:
 
 * One for each binary operator of these sorts: comparison, arithmetic, bitwise,
@@ -74,9 +74,9 @@ page](../../reference/core/base/Intrinsics.md) specifies:
   [`.interpolate()`](../../reference/core/base/Intrinsics.md#interpolate),
   [`.pickle()`](../../reference/core/base/Intrinsics.md#pickle),
   [`.message()`](../../reference/core/base/Intrinsics.md#message),
-  [`.array()`](../../reference/core/base/Intrinsics.md#array),
+  [`.array()`](../../reference/core/base/Intrinsics.md#array-1),
   [`.emptyArray()`](../../reference/core/base/Intrinsics.md#emptyarray), and
-  [`.record()`](../../reference/core/base/Intrinsics.md#record).
+  [`.record()`](../../reference/core/base/Intrinsics.md#record-1).
 * A getter for each of some built-in classes, by the class's name, for the forms
   that parsing generates. A program reaches the classes through
   [`core:base`](./imports.md#core) instead.
