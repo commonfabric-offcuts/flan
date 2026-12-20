@@ -3242,15 +3242,15 @@ export class LanguageParser extends LanguageValueParser {
         this.#outerScopes.pop());
     }
 
-    if ((resultKind === 'guard') && token.isPunctuation('{')
-        && (/** @type {Block} */ (expr).result === null) && !usesReturn
-        && !LanguageParser.#alwaysExits(expr)) {
-      throw FlanSyntaxError.noResultWithResultGuard(token.location);
-    }
+    if ((resultKind === 'guard') || (section !== null)) {
+      const voidReason =
+        LanguageParser.#voidBodyReasonOf(token, expr, usesReturn);
 
-    if (section !== null) {
-      section.checkReturns(
-        LanguageParser.#voidBodyReasonOf(token, expr, usesReturn));
+      if ((resultKind === 'guard') && (voidReason === 'noResult')) {
+        throw FlanSyntaxError.noResultWithResultGuard(token.location);
+      }
+
+      section?.checkReturns(voidReason);
     }
 
     if (usesReturn) {
@@ -6560,9 +6560,12 @@ export class LanguageParser extends LanguageValueParser {
 
   /**
    * Tells why a function's body always produces `void`, if the parse can
-   * tell that it does (see `DocSection`): it is a block with no `=>` result
-   * and no `return`, or it is `void` (a block with no result and no
-   * breaker, so that no `break` out of it gives a value).
+   * tell that it does: it is a block with no `=>` result and no `return`,
+   * which does not plainly throw (see {@link #alwaysExits}), or it is `void`
+   * (a block with no result and no breaker, so that no `break` out of it
+   * gives a value). A function with such a body may have no `* returns:` in
+   * its doc comment (see `DocSection`), and with one of the first kind, no
+   * named result guard.
    *
    * @param {Token} token The body's first token: its `{`, or the `=>`.
    * @param {FlanExpression} expr The body, as parsed.
@@ -6578,7 +6581,10 @@ export class LanguageParser extends LanguageValueParser {
     const block = /** @type {Block} */ (expr);
 
     if (token.isPunctuation('{')) {
-      return ((block.result === null) && !usesReturn) ? 'noResult' : null;
+      return ((block.result === null) && !usesReturn
+          && !LanguageParser.#alwaysExits(block))
+        ? 'noResult'
+        : null;
     }
 
     return ((block.result === null) && (block.breakerName === null))

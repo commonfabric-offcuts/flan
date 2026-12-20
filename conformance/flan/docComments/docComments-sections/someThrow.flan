@@ -1,0 +1,10 @@
+---
+* returns: Nothing at all: the function may finish without throwing.
+---
+fn check(ok) {
+  if (!ok) {
+    throw #test.NotOk@1 {}
+  }
+}
+
+check(true)

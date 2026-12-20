@@ -25,6 +25,19 @@ $ flan --debug-ast=docs sections.flan | fvi --write-format=compact --load-from=d
 [["Scales a sum.\n",["The first number.\n",@none,"The second, which may be left out,\nin which case it counts as `0`.\n\nA second paragraph.\n",@none,"The scale.\n"],"The scaled sum.\n"],[@none,["A number.\n"],"Half of it: allowed, as the parse cannot tell what `return`\ngives.\n"]]
 --
 
+#
+# A function whose block plainly throws, such as a stub, may have a
+# `* returns:`, with a result guard or without one.
+#
+
+$ flan --debug-ast=docs stubs.flan | fvi --write-format=compact --load-from=docs.flan
+[[@none,[],"The size, once there is one.\n"],[@none,["Whether it is wide.\n"],"The width.\n"]]
+--
+
+#
+# The errors.
+#
+
 $ flan wrongName.flan
 --
 stderr:
@@ -64,6 +77,13 @@ $ flan noResult.flan
 --
 stderr:
 noResult.flan:2:3: Cannot use `* returns:` in the doc comment of a function whose body has no result, which always produces `void`.
+--
+exit 1
+
+$ flan someThrow.flan
+--
+stderr:
+someThrow.flan:2:3: Cannot use `* returns:` in the doc comment of a function whose body has no result, which always produces `void`.
 --
 exit 1
 
