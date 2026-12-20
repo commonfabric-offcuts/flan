@@ -61,7 +61,6 @@ them, with how each one uses these methods.
   whose methods are what the value does.
 * [`.hash(algorithm)`](#hash): Makes the value's hash, with an algorithm which
   the call names.
-* [`.objectReady`](#objectready): Whether the value is ready for use.
 
 ## Operators
 
@@ -279,39 +278,4 @@ $ flan
 true
 > "abc".hash(@florp)
 entry3:1:1-18: Unknown hash algorithm: `florp`.
-```
-
-### `.objectReady`
-
-```
-.objectReady :: Boolean
-```
-
-Whether the value is ready for use. Every value is, but for two, each of which
-becomes ready when it has been made in full (see
-[readiness](../../../manual/flan/initialization.md#readiness)):
-
-* An object of a class which a program defines, while `new` is making it, or if
-  its construction failed.
-* A class which a program defines, until its static initialization is complete.
-
-Until then, a call of a method which a class statement can define, `op as` among
-them, is an error which ends the run. The other methods which every value has
-may be called, this one included.
-
-**Example:**
-
-```console
-$ flan
-> "abc".objectReady
-true
-> let wasReady = true
-> class Widget {
-|   constructor() { wasReady = this.objectReady }
-| }
-> const widget = new Widget()
-> wasReady
-false
-> widget.objectReady
-true
 ```
