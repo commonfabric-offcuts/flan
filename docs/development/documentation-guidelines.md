@@ -81,6 +81,17 @@ class has a page in the reference. Each statement is in one of them:
 * **A link** about a method is to its entry in the reference. One about the
   type, or a rule, is to the manual.
 
+The value types [`int`](../../src/flan-system/skeletons/core/base/Int.flan) and
+[`string`](../../src/flan-system/skeletons/core/base/String.flan) have no page
+in the manual: the doc comments of their classes' skeletons are the one source
+of what is true of them, and each class's page in the reference is the type's
+page (see [skeletons of
+classes](./coding-guidelines/flan.md#skeletons-of-classes)). The doc comment
+begins with the summary which a class's description is, and then has the
+sections of a type's page, from "Overview and semantics" to "References", the
+manual's "Methods" being "What the methods share". What the rules above give the
+manual's page is on the class's. The other value types are still to move.
+
 A link to the reference, in any of the docs, is to the `.flan` file which the
 page is made from, the module or the skeleton, with the entry's anchor:
 `../../../src/flan-system/skeletons/core/base/Vat.flan#init`. The site makes it
@@ -382,7 +393,10 @@ of its own.
     alphabetical order of the words), and its "Methods" (the rest, getters among
     them, in alphabetical order). A method's entry has the shape of a
     function's, and a getter's that of a constant's, since its description is of
-    its value. Each has an example.
+    its value. Each has an example. A class whose description has the sections
+    of its type's page has them after its introduction, which a list of the
+    page's sections follows, and before the summary; but its "References" end
+    the page.
 * The Flan in an example follows the manual's
   [style guide](../manual/flan/style.md). An example which departs from it
   on purpose says why, in the prose around it or in a Flan comment (see the
