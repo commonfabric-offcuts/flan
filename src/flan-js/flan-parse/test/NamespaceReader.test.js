@@ -159,6 +159,25 @@ describe('read()', () => {
         ]);
     });
 
+    test('reads one whose doc has sections', () => {
+      const doc       = 'A C.\n\n## Syntax\n\nIt is.\n\n### Strings\n\nThey are.';
+      const namespace = read(null, `${DOC}// A skeleton.\n`, ['C'],
+        { C: `---\n${doc}\n---\nexport final class C extends Value {}\n` });
+
+      expect(namespace.classes[0].doc).toBe(doc);
+    });
+
+    test.each`
+      what                                   | doc                                | problem
+      ${'a heading of level 1'}              | ${'A C.\n\n# Syntax\n\nIt is.'}    | ${'The headings of the doc comment of `C` must be `##`, or `###` within a section which has a `##`.'}
+      ${'a first heading of level 3'}        | ${'A C.\n\n### Syntax\n\nIt is.'}  | ${'The headings of the doc comment of `C` must be `##`, or `###` within a section which has a `##`.'}
+      ${'a heading which the page has'}      | ${'A C.\n\n## Summary\n\nIt is.'}  | ${'The heading `Summary` of the doc comment has the anchor `#summary`, which another heading of the page has, in `C`.'}
+    `('reports $what in its doc', ({ doc, problem }) => {
+      expect(problemsOf(null, `${DOC}// A skeleton.\n`, ['C'], {
+        C: `---\n${doc}\n---\nexport final class C extends Value {}\n`
+      })).toStrictEqual([`\`core:n\`: ${problem}`]);
+    });
+
     test('reports the problems of each, and one of no class', () => {
       expect(problemsOf(null, `${DOC}// A skeleton.\n`, ['C', 'D'], {
         C: classText('C', 'class'), D: 'export class', E: classText('E')
