@@ -21,10 +21,11 @@ import { ErrorValues } from '#p/ErrorValues';
  * the `try` produces instead of the body's or handler's value or error, as
  * an escape thrown there would be.
  *
- * An error which ends the run (past one of the implementation's limits, see
- * {@link ErrorValues.endsRun}) passes straight through: neither the handler
- * nor the `finally` expression is evaluated, since once the run is ending,
- * as little of the program as possible runs before it ends.
+ * What ends the vat (an error past one of the implementation's limits, or a
+ * failure of the engine, say; see {@link ErrorValues.endsVat}) passes straight
+ * through: neither the handler nor the `finally` expression is evaluated,
+ * since once the run is ending, as little of the program as possible runs
+ * before it ends.
  */
 export class TryExec {
   /** @type {ExpressionExec} The body. */
@@ -100,7 +101,7 @@ export class TryExec {
     const finallyExec = this.#finally;
 
     if (finallyExec !== null) {
-      if ((thrown !== null) && ErrorValues.endsRun(thrown.error)) {
+      if ((thrown !== null) && ErrorValues.endsVat(thrown.error)) {
         // The run is ending: no more of the program runs.
         throw thrown.error;
       }

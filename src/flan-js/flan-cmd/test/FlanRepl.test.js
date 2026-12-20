@@ -182,6 +182,26 @@ describe('FlanRepl', () => {
     repl.close();
   });
 
+  test('restores checkpoint on stack overflow which a `finally` would swallow, and goes on', () => {
+    const { repl, take } = makeRepl();
+
+    repl.evaluate('let n = 10');
+    repl.evaluate('fn spin(k) => spin(k + 1)');
+    repl.evaluate('fn f() { try { spin(0) } finally { n = 30; return 1 } }');
+    expect(take()).toEqual({ stdout: '', stderr: '' });
+
+    expect(repl.evaluate('n = 20; f()').exitStatus).toBeNull();
+    expect(take()).toEqual({
+      stdout: '',
+      stderr: 'The engine failed: the stack overflowed.\n'
+        + 'Note: Checkpoint restored from before this entry.\n'
+    });
+
+    repl.evaluate('n');
+    expect(take()).toEqual({ stdout: '10\n', stderr: '' });
+    repl.close();
+  });
+
   test('restores checkpoint on stack overflow: reverts variables, keeps earlier files/vats, closes new ones', () => {
     const { repl, take, events } = makeRepl();
 

@@ -9,4 +9,4 @@ try { toExit(3) } catch { }
 try { toLimit() } catch { }
 try { toEngine() } catch { }
 exits.end()
-=> [exits.endReason, limit.endReason, engine.endReason]
+=> [exits.endReason, limit.endReason, engine.endReason.tag]

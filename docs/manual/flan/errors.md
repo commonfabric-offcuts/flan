@@ -1372,9 +1372,9 @@ Problem: `core.problem.EngineFailure@1 { kind :: Symbol, message? :: String }`.
 
 An error the engine raised, not the language (in JS, a `RangeError` such as a
 stack overflow), in the program of a [vat](../runtime/vats.md): it ends that
-vat. No `catch` in that vat catches it, though a `finally` which it passes is
-evaluated. It is seen as the cause of a `VatEnded` error, in the vat that called
-it, where a `catch` can catch that error;
+vat, no `catch` or `finally` in it running on the way (see [errors which end the
+run](#errors-which-end-the-run)). It is seen as the cause of a `VatEnded` error,
+in the vat that called it, where a `catch` can catch that error;
 [`fvi`](../fvi/README.md#errors-and-exit-status) and
 [`flan`](../flan-cmd/README.md#errors-and-exit-status) report it as the failure
 of the program they run. _kind_ is `@stackOverflow` for a stack overflow (the
@@ -2625,8 +2625,8 @@ program made, such a `throw` ends the vat, and its controller sees
 The syntax errors past the limits end the run the same way, when a data
 format a program calls raises one: `` `int` too large ``, `Array too long`,
 `Nesting too deep`, `Payload too long`, and `Token too long` (see [general
-and token errors](#general-and-token-errors)). A failure of the engine, such as
-running out of stack, is none of these errors, but the problem
+and token errors](#general-and-token-errors)). So does a failure of the
+engine, such as running out of stack: the problem
 [`EngineFailure`](#enginefailure).
 
 The limits themselves are values a program can read, in

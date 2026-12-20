@@ -1,4 +1,4 @@
-import { FlanArgError, FlanError } from '@this/error';
+import { FlanArgError } from '@this/error';
 import { Import } from '@this/flan-ast';
 import { ActiveReads, FabricFileSystem, FabricVats } from '@this/std-core';
 
@@ -256,10 +256,7 @@ export class ReplSession {
       return false;
     }
 
-    return ((/** @type {*} */ (error))?.code
-        === 'ERR_SCRIPT_EXECUTION_INTERRUPTED')
-      || ReplSession.endsVat(error)
-      || !(error instanceof FlanError);
+    return ReplSession.endsVat(error);
   }
 
   /**
@@ -374,14 +371,14 @@ export class ReplSession {
 
   /**
    * Indicates whether an error raised during evaluation ends the vat (a
-   * catalogued limit error that bypasses `try`, or an engine failure such as
-   * stack overflow).
+   * catalogued limit error that bypasses `try`, an engine failure such as
+   * stack overflow, an internal error, or a `Ctrl-C` interrupt).
    *
    * @param {*} error The thrown value.
    * @returns {boolean} `true` if the error ends the vat.
    */
   static endsVat(error) {
-    return ErrorValues.endsRun(error);
+    return ErrorValues.endsVat(error);
   }
 
   static {

@@ -1,5 +1,5 @@
 import {
-  FlanError, FlanRuntimeError, FlanSyntaxError, ProblemCatalog
+  FlanRuntimeError, FlanSyntaxError, ProblemCatalog
 } from '@this/error';
 import {
   FabricBreaker, FabricError, FabricFileSystem, FabricVats
@@ -407,7 +407,7 @@ export class VatHandle {
           stack
         }
         : { ...(/** @type {FlanRuntimeError} */ (e).problem), stack };
-    } else if (!(e instanceof FlanError)) {
+    } else if (ErrorValues.endsVat(e)) {
       ending = FlanRuntimeError.engineFailure(e).problem;
     }
 
@@ -417,19 +417,10 @@ export class VatHandle {
     }
 
     // An error which ends the call: as an `Error` of this vat, then made
-    // again in the calling vat. One which is no runtime error a program
-    // can catch (an internal error) ends the vat.
-    const carrier =
-      ErrorValues.carrierOf(e, vat.globalEnvironment.iotaFactory);
-    const error   = (carrier instanceof FlanRuntimeError)
-      ? carrier.value
-      : null;
-
-    if (!(error instanceof FabricError)) {
-      this.#end(/** @type {Ending} */
-        (FlanRuntimeError.engineFailure(e).problem));
-      return this.#endedError(callerIotas);
-    }
+    // again in the calling vat.
+    const carrier = /** @type {FlanRuntimeError} */ (
+      ErrorValues.carrierOf(e, vat.globalEnvironment.iotaFactory));
+    const error   = /** @type {FabricError} */ (carrier.value);
 
     return VatSides.remade(error, this.#side, VatSides.of(callerIotas))
       .carrier;

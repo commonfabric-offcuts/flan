@@ -357,8 +357,7 @@ export class InputStreamState {
       return this.#source.read(into);
     } catch (e) {
       if ((e instanceof FlanError)
-          || (e instanceof RangeError)
-          || ((/** @type {*} */ (e))?.name === 'RangeError')
+          || FlanRuntimeError.isEngineError(e)
           || ((/** @type {*} */ (e))?.code === 'ERR_SCRIPT_EXECUTION_INTERRUPTED')) {
         throw e;
       }

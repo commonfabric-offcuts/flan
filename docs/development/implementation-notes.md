@@ -991,7 +991,9 @@ manual's `try` and `throw`).
   a system problem, or a syntax error raised as the program runs, which it
   makes one of): breakers' signals and every other error pass through. Its
   `finally` runs after the body (and the handler), whatever they did, except
-  when an error which ends the run is passing: then neither the handler nor
+  when what is passing ends the vat (`ErrorValues.endsVat()`: an error which
+  ends the run, a failure of the engine, or any other error of which no
+  `Error` is made, but not a breaker's escape): then neither the handler nor
   the `finally` runs, and the error goes straight on, so that no more of the
   program runs once the run is ending. Nothing else runs program code as an
   error unwinds: the JS `finally` clauses on the way (frame and breaker

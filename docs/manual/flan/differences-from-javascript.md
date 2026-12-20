@@ -672,8 +672,9 @@ Defined in: [Errors as values](./try-and-throw.md#errors-as-values-try-and-throw
 In JavaScript, a `catch` catches everything thrown, and a `finally` runs
 however its `try` is left.
 In Flan, an error past one of the implementation's [limits](../limits.md),
-and a use of an object before its construction is complete, end the run:
-no `catch` catches them, and no `finally` runs.
+a failure of the engine (such as running out of stack), and a use of an object
+before its construction is complete end the run: no `catch` catches them, and no
+`finally` runs.
 
 Why: "death before confusion." Past a limit, the program is outside what
 is promised, so as little of it as possible runs; and a half-made object

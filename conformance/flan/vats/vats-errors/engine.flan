@@ -1,2 +1,2 @@
 const f = child("fn main() => fn () => (fn f(n) => f(n + 1))(0)")
-=> try { f() } catch (e) { => [e.problem, e.cause.problem] }
+=> try { f() } catch (e) { => [e.problem.tag, e.cause.problem.tag] }

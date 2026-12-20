@@ -757,6 +757,15 @@ describe('VatMaker', () => {
       .toBe('core.problem.EngineFailure@1');
   });
 
+  test('ends the vat on an engine\'s failure which a `finally` would swallow', () => {
+    const { handle, face } = make('fn overflow(n) => overflow(n + 1)\n'
+      + 'fn main() => fn () { try { overflow(0) } finally { return 1 } }');
+
+    expect(problemOf(() => call(face))).toBe('core.problem.VatEnded@1');
+    expect(handle.endReasonElseNull()?.tag.string)
+      .toBe('core.problem.EngineFailure@1');
+  });
+
   test('ends the vat on its `exit`, and not the making one', () => {
     const { face } = make('fn main() => fn () => intrinsics.exit.break(2)');
 

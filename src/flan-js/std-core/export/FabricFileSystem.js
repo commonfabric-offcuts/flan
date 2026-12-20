@@ -238,7 +238,8 @@ export class FabricFileSystem extends FabricObject {
    * Opens a file, through a function that does, reporting a failure as a
    * runtime error: one the opener threw as a `FlanError`, as it is; one
    * with a host's error code, as ``Cannot open file: <code>.``; and any
-   * other, as ``Cannot open file.``.
+   * other, as ``Cannot open file.``. A failure of the engine is not one of
+   * the opening, and goes on as it is.
    *
    * @template T
    * @param {() => T} open Function which opens the file.
@@ -249,7 +250,7 @@ export class FabricFileSystem extends FabricObject {
     try {
       return open();
     } catch (e) {
-      if (e instanceof FlanError) {
+      if ((e instanceof FlanError) || FlanRuntimeError.isEngineError(e)) {
         throw e;
       }
 

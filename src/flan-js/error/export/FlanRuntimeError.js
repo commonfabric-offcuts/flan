@@ -612,6 +612,24 @@ export class FlanRuntimeError extends FlanError {
   }
 
   /**
+   * Indicates whether an error which an operation of the host's threw is the
+   * engine's own, for running out of something such as its stack, and not the
+   * host's report that the operation failed: a `RangeError`, or
+   * SpiderMonkey's `InternalError`, without the `code` an error of a host's
+   * has. One which is goes on as it is, rather than becoming an error which a
+   * program can catch.
+   *
+   * @param {*} error What was thrown.
+   * @returns {boolean} `true` if it is the engine's own.
+   */
+  static isEngineError(error) {
+    const { code, name } = error ?? {};
+
+    return ((name === 'RangeError') || (name === 'InternalError'))
+      && (typeof code !== 'string');
+  }
+
+  /**
    * An exponentiation of an `int` whose exponent is negative, whose result
    * an `int` cannot hold.
    *

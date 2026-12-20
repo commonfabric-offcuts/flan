@@ -46,6 +46,8 @@ throw { <i>problem</i>, cause: <i>error</i>, stack: <i>frames</i> }
   returned it, or of a static method of a user-defined class before its
   static initialization is complete (see
   [readiness](./initialization.md#readiness)).
+* **A failure of the engine ends the run** the same way: running out of stack,
+  say (see [`EngineFailure`](./errors.md#enginefailure)).
 * **`throw x`** throws: an `Error` again as it is (the same error, its stack
   unchanged); and a pickle as the problem of a new `Error`, whose stack is
   captured at the `throw`. Anything else is a runtime error which

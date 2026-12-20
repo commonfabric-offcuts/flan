@@ -4,6 +4,18 @@ import { URL, fileURLToPath } from 'node:url';
 
 import { NodeIo } from '@this/cli-node';
 
+/**
+ * Makes a path which throws the engine's own error for running out of stack
+ * when Node reads it, as Node's code for opening a file can anywhere.
+ *
+ * @returns {{ path: *, error: Error }} The path, and what it throws.
+ */
+const overflowingPath = () => {
+  const error = new RangeError('Maximum call stack size exceeded');
+
+  return { path: { get href() { throw error; } }, error };
+};
+
 describe('openSource()', () => {
   test('reports a failed read by the host error code alone', () => {
     // A directory opens for reading, and each read of it fails (`EISDIR`): a
@@ -24,6 +36,12 @@ describe('openSource()', () => {
 
     expect(() => new NodeIo(16).openSource(missing))
       .toThrow(/^Cannot open file: ENOENT\.$/);
+  });
+
+  test('throws a failure of the engine as it is', () => {
+    const { path, error } = overflowingPath();
+
+    expect(() => new NodeIo(16).openSource(path)).toThrow(error);
   });
 
   test('reads a file', () => {
@@ -51,5 +69,11 @@ describe('openOutput()', () => {
       .toThrow(/^Cannot open file: EISDIR\.$/);
     expect(() => new NodeIo(16).openOutput(`${dir}no-such-dir/out`, true))
       .toThrow(/^Cannot open file: ENOENT\.$/);
+  });
+
+  test('throws a failure of the engine as it is', () => {
+    const { path, error } = overflowingPath();
+
+    expect(() => new NodeIo(16).openOutput(path, false)).toThrow(error);
   });
 });
