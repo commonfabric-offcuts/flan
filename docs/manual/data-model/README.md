@@ -288,8 +288,9 @@ Each type's page has the same five sections, in the same order:
   [output forms](../formats/fval1/README.md#output-forms).
 * **Flan syntax**: what [Flan](../flan/README.md) adds to the type's FVAL1
   syntax.
-* **Methods**: the methods of the type's class, besides the
-  [universal methods](#universal-methods).
+* **Methods**: the type's class, the rules which its methods share, and a link
+  to the class's page in the [reference](../../reference/core/base.md), which
+  specifies each method.
 
 ## Common definitions
 
@@ -462,18 +463,18 @@ operator (`!a` calls `op !`), and an arithmetic or bitwise operator the
 first operand's method of the same name (`a + b` calls `op +`), as Flan's
 [desugaring](../flan/desugaring.md) states.
 
-Each type's page has the methods of its class, or a link to the class's page in
-the [reference](../../reference/core/base.md), which has them, each in the form a
-program writes. A method the class does not have is a runtime error. Each method
-entry gives the method's signature in the manual's type notation, with an
-operator's or a bracket form's method headed by its name in words and called
-by its method name, as `."op []"(index :: Int)`.
+The class of each type has a page in the
+[reference](../../reference/core/base.md), with an entry for each of its
+methods. A method the class does not have is a runtime error. An entry gives the
+method's signature in the manual's type notation. That of an operator or a
+bracket form is headed by its name in words, and has the method's own name in
+its signature, as in `."op []"(index :: Int)`.
 
 ### Methods several types share
 
 A method means the same wherever it applies. The class's page in the
-[reference](../../reference/core/base.md), or its type's page here, specifies
-what it does for one type, and this section has the rules which the types share.
+[reference](../../reference/core/base.md) specifies what it does for one type,
+and this section has the rules which the types share.
 
 Most of these methods yield a value, so that one can be followed by another. A
 lookup, which is `op []` or one of the `locate` methods, may [produce
@@ -643,17 +644,25 @@ a `quant` compare its value by the value's own method of the same name.
 
 ### Methods of each type
 
-Each type's page has its methods, or a link to them, under "Methods", and every
-value has the universal methods too: [`array`](array.md#methods),
-[`blob`](blob.md#methods), [`boolean`](boolean.md#methods),
-[`float`](float.md#methods), [`hash`](hash.md#methods),
-[`pickle`](pickle.md#methods), [`int`](int.md#methods),
-[`message`](message.md#methods), [`null`](null.md#methods),
-[`quant`](quant.md#methods),
-[`record`](record.md#methods), [`string`](string.md#methods),
-[`symbol`](symbol.md#methods), and [`undefined`](undefined.md#methods). The
-[runtime](../runtime/README.md) chapter's pages list the methods of the
-runtime's objects.
+The reference specifies the methods of each type on the page of its class, and
+every value has the universal methods too:
+[`Array`](../../reference/core/base/Array.md),
+[`Blob`](../../reference/core/base/Blob.md),
+[`Boolean`](../../reference/core/base/Boolean.md),
+[`Float`](../../reference/core/base/Float.md),
+[`Hash`](../../reference/core/base/Hash.md),
+[`Int`](../../reference/core/base/Int.md),
+[`Message`](../../reference/core/base/Message.md),
+[`Null`](../../reference/core/base/Null.md),
+[`Pickle`](../../reference/core/base/Pickle.md),
+[`Quant`](../../reference/core/base/Quant.md),
+[`Record`](../../reference/core/base/Record.md),
+[`String`](../../reference/core/base/String.md),
+[`Symbol`](../../reference/core/base/Symbol.md), and
+[`Undefined`](../../reference/core/base/Undefined.md). Where the methods of a
+type share rules of their own, its page here has them, under "Methods". The
+classes of the [runtime](../runtime/README.md)'s objects have pages in the
+reference too.
 
 ## Future types
 

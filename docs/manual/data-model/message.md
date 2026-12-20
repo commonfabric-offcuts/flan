@@ -153,16 +153,16 @@ message ::= "#." (memberName | part) "(" args? ")"
   plain (no spread, optional argument, computed keyword, or keyword spread) is
   core: the AST's [`Message`](../flan/ast/MessageAst.md) node, which makes the
   message of its name and its arguments' values, the arguments evaluated in
-  order. Any other is the call of the
-  [intrinsics object](../runtime/intrinsics.md)'s
-  [method `message`](#the-method-message) with its name, its positional
-  arguments as an array, and its keyword arguments, if it has any, as a
-  record, each of the last two the [array or
-  record literal](../flan/desugaring.md) of the same items: `#.m(a, ...xs, k:
-  b)` means `intrinsics.message(@m, [a, ...xs], { k: b })`, but with the
-  intrinsics object itself, whatever a program binds the name `intrinsics` to.
-  Either way its name is evaluated first, then its arguments, in order, and a
-  runtime error in any is located as a call's is.
+  order. Any other is the call of the [intrinsics
+  object](../runtime/intrinsics.md)'s method
+  [`.message()`](../../reference/core/base/Intrinsics.md#message) with its name,
+  its positional arguments as an array, and its keyword arguments, if it has
+  any, as a record, each of the last two the [array or record
+  literal](../flan/desugaring.md) of the same items: `#.m(a, ...xs, k: b)` means
+  `intrinsics.message(@m, [a, ...xs], { k: b })`, but with the intrinsics object
+  itself, whatever a program binds the name `intrinsics` to. Either way its name
+  is evaluated first, then its arguments, in order, and a runtime error in any
+  is located as a call's is.
 * A message is never a literal by itself: even one whose arguments are all
   literals is made as it is evaluated, wherever it is written, an array
   element or a record value included.
@@ -190,31 +190,6 @@ $ flan
 #.m()
 > #.(1)()
 entry8:1:1-7: Message name must be a `Symbol`; got a value of class `Int`.
-```
-
-### The method `message`
-
-`message` is a method of the [intrinsics object](../runtime/intrinsics.md), of
-two or three arguments, a name, positional arguments, and keyword arguments,
-which makes the message of those parts. The name must be a `symbol`, any
-symbol; the positional arguments an `array` with no holes; and the keyword
-arguments, if given, a `record`, the empty record if left out. A name of
-another class is the runtime error ``Message name must be a `Symbol`; got a
-value of class `<class>`.``, and the other parts are reported as a call's
-arguments given as one array and one record are: ``Arguments must be an
-`Array`; got a value of class `<class>`.``, ``Keyword arguments must be a
-`Record`; got a value of class `<class>`.``, and ``Arguments must not have holes; index
-<index> is a hole.``
-
-```console
-$ flan
-> intrinsics.message(@m, [1], { k: 2 })
-#.m(
-  1,
-  k: 2
-)
-> intrinsics.message(@m, [1, hole])
-entry2:1:1-33: Arguments must not have holes; index 1 is a hole.
 ```
 
 ## Applying a message

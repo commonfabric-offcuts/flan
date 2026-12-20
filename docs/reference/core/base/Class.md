@@ -107,8 +107,9 @@ $ flan
 
 Makes an instance of the class. The
 [`new`](../../../manual/flan/expressions.md#construction-new) form calls this.
-The classes which can make one are `Error`, `RewindableInputStream`, and any
-which a program defines. For any other, this is the error
+The classes which can make one are [`Error`](./Error.md),
+[`RewindableInputStream`](./RewindableInputStream.md), and any which a program
+defines. For any other, this is the error
 [`NotConstructable`](../../../manual/flan/errors.md#notconstructable). The
 manual's section on
 [construction](../../../manual/runtime/class.md#construction) has the details.

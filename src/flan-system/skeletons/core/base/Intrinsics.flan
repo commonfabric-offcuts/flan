@@ -48,8 +48,7 @@ export final class Intrinsics extends Object {
   }
 
   ---
-  The class [`Array`](../../../../../docs/manual/data-model/array.md), for the
-  calls which parsing generates. The
+  The class [`Array`](./Array.flan), for the calls which parsing generates. The
   [spreads](../../../../../docs/manual/flan/operators.md#spreads-and-as) which
   make an array convert with it.
 
@@ -64,8 +63,7 @@ export final class Intrinsics extends Object {
   }
 
   ---
-  Makes an [`array`](../../../../../docs/manual/data-model/array.md) of the
-  arguments, in order. An [array
+  Makes an [`array`](./Array.flan) of the arguments, in order. An [array
   literal](../../../../../docs/manual/data-model/array.md#flan-syntax) such as
   `[x, y]` calls this.
 
@@ -91,8 +89,7 @@ export final class Intrinsics extends Object {
   }
 
   ---
-  The class [`Breaker`](../../../../../docs/manual/runtime/breaker.md), for the
-  calls which parsing generates.
+  The class [`Breaker`](./Breaker.flan), for the calls which parsing generates.
 
   ```console
   $ flan
@@ -118,9 +115,8 @@ export final class Intrinsics extends Object {
   }
 
   ---
-  Makes an [`array`](../../../../../docs/manual/data-model/array.md) of holes.
-  An array literal with holes counted by an expression, such as `[hole * n]`,
-  calls this.
+  Makes an [`array`](./Array.flan) of holes. An array literal with holes counted
+  by an expression, such as `[hole * n]`, calls this.
 
   ```console
   $ flan
@@ -161,8 +157,8 @@ export final class Intrinsics extends Object {
   }
 
   ---
-  The class [`FileSystem`](../../../../../docs/manual/runtime/file-system.md),
-  for the calls which parsing generates.
+  The class [`FileSystem`](./FileSystem.flan), for the calls which parsing
+  generates.
 
   ```console
   $ flan
@@ -864,8 +860,7 @@ export final class Intrinsics extends Object {
   }
 
   ---
-  Makes a [`message`](../../../../../docs/manual/data-model/message.md) of its
-  parts. A
+  Makes a [`message`](./Message.flan) of its parts. A
   [message](../../../../../docs/manual/data-model/message.md#flan-syntax) with
   an expression in it calls this.
 
@@ -879,9 +874,10 @@ export final class Intrinsics extends Object {
   ```
 
   * args:
-    * name: The name.
-    * args: The positional arguments. An array with a hole is an error.
-    * keywords: The keyword arguments; by default, none.
+    * name: The name of the method, which may be any symbol.
+    * args: The positional arguments, in order. An array with a hole is an
+      error.
+    * keywords: The keyword arguments, each under its keyword; by default, none.
   * returns: The message.
   ---
   public message(
@@ -891,8 +887,8 @@ export final class Intrinsics extends Object {
   }
 
   ---
-  The class [`OutputStream`](../../../../../docs/manual/runtime/streams.md), for
-  the calls which parsing generates.
+  The class [`OutputStream`](./OutputStream.flan), for the calls which parsing
+  generates.
 
   ```console
   $ flan
@@ -905,8 +901,7 @@ export final class Intrinsics extends Object {
   }
 
   ---
-  Makes a [`pickle`](../../../../../docs/manual/data-model/pickle.md) of a tag
-  and a payload. A [pickle
+  Makes a [`pickle`](./Pickle.flan) of a tag and a payload. A [pickle
   literal](../../../../../docs/manual/data-model/pickle.md#flan-syntax) with an
   expression in it calls this.
 
@@ -917,7 +912,8 @@ export final class Intrinsics extends Object {
   ```
 
   * args:
-    * tag: The tag, which may be any symbol.
+    * tag: The tag, which may be any symbol, whether or not a format can write
+      it.
     * payload: The payload, which may be any value.
   * returns: The pickle.
   ---
@@ -926,10 +922,9 @@ export final class Intrinsics extends Object {
   }
 
   ---
-  The class [`Record`](../../../../../docs/manual/data-model/record.md), for the
-  calls which parsing generates. The
-  [spreads](../../../../../docs/manual/flan/operators.md#spreads-and-as) which
-  make a record convert with it.
+  The class [`Record`](./Record.flan), for the calls which parsing generates.
+  The [spreads](../../../../../docs/manual/flan/operators.md#spreads-and-as)
+  which make a record convert with it.
 
   ```console
   $ flan
@@ -942,8 +937,8 @@ export final class Intrinsics extends Object {
   }
 
   ---
-  Makes a [`record`](../../../../../docs/manual/data-model/record.md) of keys
-  and values. A record literal such as `{ a: x }` calls this.
+  Makes a [`record`](./Record.flan) of keys and values. A record literal such as
+  `{ a: x }` calls this.
 
   ```console
   $ flan
@@ -967,8 +962,8 @@ export final class Intrinsics extends Object {
   }
 
   ---
-  The class [`Terminal`](../../../../../docs/manual/runtime/terminal.md), for
-  the calls which parsing generates.
+  The class [`Terminal`](./Terminal.flan), for the calls which parsing
+  generates.
 
   ```console
   $ flan

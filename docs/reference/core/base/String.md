@@ -88,7 +88,8 @@ Converts the string to an array of its code points. The [coercion
 operator](../../../manual/flan/operators.md#the-coercion-operator-as) calls
 this, as `s as Array`, and so does a
 [spread](../../../manual/flan/operators.md#spreads-and-as) of a string. An array
-of one-code-point strings converts back with `as String`.
+of one-code-point strings converts back with
+[`as String`](./Array.md#coercion-operator-x-as-c).
 
 **Arguments:**
 

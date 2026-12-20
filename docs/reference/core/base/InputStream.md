@@ -22,8 +22,8 @@ specifies it.
 
 A program gets one from its
 [grant](../../../manual/runtime/imports.md#the-grant), as `stdin`, where the
-evaluating context has it, or by opening a file with a [file
-system](../../../manual/runtime/file-system.md).
+evaluating context has it, or by opening a file with a
+[`FileSystem`](./FileSystem.md).
 
 * Each read starts where the one before it stopped, whichever method made it.
 * A read waits until its bytes are there or the input has ended. At the end of

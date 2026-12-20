@@ -329,7 +329,8 @@ export final class String extends Value {
   operator](../../../../../docs/manual/flan/operators.md#the-coercion-operator-as)
   calls this, as `s as Array`, and so does a
   [spread](../../../../../docs/manual/flan/operators.md#spreads-and-as) of a
-  string. An array of one-code-point strings converts back with `as String`.
+  string. An array of one-code-point strings converts back with
+  [`as String`](./Array.flan#coercion-operator-x-as-c).
 
   ```console
   $ flan

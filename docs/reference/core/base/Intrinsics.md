@@ -95,23 +95,20 @@ Each vat has an intrinsics object of its own.
   the order of all values.
 * [`.Any`](#any): The class [`Any`](./Any.md), for the calls which parsing
   generates.
-* [`.Array`](#array): The class [`Array`](../../../manual/data-model/array.md),
-  for the calls which parsing generates.
-* [`.array(...items)`](#array-1): Makes an
-  [`array`](../../../manual/data-model/array.md) of the arguments, in order.
-* [`.Breaker`](#breaker): The class
-  [`Breaker`](../../../manual/runtime/breaker.md), for the calls which parsing
-  generates.
+* [`.Array`](#array): The class [`Array`](./Array.md), for the calls which
+  parsing generates.
+* [`.array(...items)`](#array-1): Makes an [`array`](./Array.md) of the
+  arguments, in order.
+* [`.Breaker`](#breaker): The class [`Breaker`](./Breaker.md), for the calls
+  which parsing generates.
 * [`.Class`](#class): The class [`Class`](./Class.md), for the calls which
   parsing generates.
-* [`.emptyArray(length)`](#emptyarray): Makes an
-  [`array`](../../../manual/data-model/array.md) of holes.
+* [`.emptyArray(length)`](#emptyarray): Makes an [`array`](./Array.md) of holes.
 * [`.exit`](#exit): The vat's [exit
   breaker](../../../manual/runtime/breaker.md#the-exit-breaker), whose
   `.break()` ends the run of the program.
-* [`.FileSystem`](#filesystem): The class
-  [`FileSystem`](../../../manual/runtime/file-system.md), for the calls which
-  parsing generates.
+* [`.FileSystem`](#filesystem): The class [`FileSystem`](./FileSystem.md), for
+  the calls which parsing generates.
 * [`.Function`](#function): The class [`Function`](./Function.md), for the calls
   which parsing generates.
 * [`.InputStream`](#inputstream): The class [`InputStream`](./InputStream.md),
@@ -123,20 +120,17 @@ Each vat has an intrinsics object of its own.
 * [`.iota()`](#iota): Makes a new [`Iota`](./Iota.md), which is equal to nothing
   but itself.
 * [`.message(name, args, keywords?)`](#message): Makes a
-  [`message`](../../../manual/data-model/message.md) of its parts.
+  [`message`](./Message.md) of its parts.
 * [`.OutputStream`](#outputstream): The class
-  [`OutputStream`](../../../manual/runtime/streams.md), for the calls which
+  [`OutputStream`](./OutputStream.md), for the calls which parsing generates.
+* [`.pickle(tag, payload)`](#pickle): Makes a [`pickle`](./Pickle.md) of a tag
+  and a payload.
+* [`.Record`](#record): The class [`Record`](./Record.md), for the calls which
   parsing generates.
-* [`.pickle(tag, payload)`](#pickle): Makes a
-  [`pickle`](../../../manual/data-model/pickle.md) of a tag and a payload.
-* [`.Record`](#record): The class
-  [`Record`](../../../manual/data-model/record.md), for the calls which parsing
-  generates.
-* [`.record(...pairs)`](#record-1): Makes a
-  [`record`](../../../manual/data-model/record.md) of keys and values.
-* [`.Terminal`](#terminal): The class
-  [`Terminal`](../../../manual/runtime/terminal.md), for the calls which parsing
-  generates.
+* [`.record(...pairs)`](#record-1): Makes a [`record`](./Record.md) of keys and
+  values.
+* [`.Terminal`](#terminal): The class [`Terminal`](./Terminal.md), for the calls
+  which parsing generates.
 
 **Inherited from [`Object`](./Object.md):** [`.iota`](./Object.md#iota)
 
@@ -896,8 +890,7 @@ true
 .Array :: Class
 ```
 
-The class [`Array`](../../../manual/data-model/array.md), for the calls which
-parsing generates. The
+The class [`Array`](./Array.md), for the calls which parsing generates. The
 [spreads](../../../manual/flan/operators.md#spreads-and-as) which make an array
 convert with it.
 
@@ -915,9 +908,9 @@ true
 .array(...items) :: Array
 ```
 
-Makes an [`array`](../../../manual/data-model/array.md) of the arguments, in
-order. An [array literal](../../../manual/data-model/array.md#flan-syntax) such
-as `[x, y]` calls this.
+Makes an [`array`](./Array.md) of the arguments, in order. An [array
+literal](../../../manual/data-model/array.md#flan-syntax) such as `[x, y]` calls
+this.
 
 **Arguments:**
 
@@ -946,8 +939,7 @@ $ flan
 .Breaker :: Class
 ```
 
-The class [`Breaker`](../../../manual/runtime/breaker.md), for the calls which
-parsing generates.
+The class [`Breaker`](./Breaker.md), for the calls which parsing generates.
 
 **Example:**
 
@@ -979,8 +971,8 @@ true
 .emptyArray(length :: Int) :: Array
 ```
 
-Makes an [`array`](../../../manual/data-model/array.md) of holes. An array
-literal with holes counted by an expression, such as `[hole * n]`, calls this.
+Makes an [`array`](./Array.md) of holes. An array literal with holes counted by
+an expression, such as `[hole * n]`, calls this.
 
 **Arguments:**
 
@@ -1027,8 +1019,8 @@ $ flan
 .FileSystem :: Class
 ```
 
-The class [`FileSystem`](../../../manual/runtime/file-system.md), for the calls
-which parsing generates.
+The class [`FileSystem`](./FileSystem.md), for the calls which parsing
+generates.
 
 **Example:**
 
@@ -1155,15 +1147,17 @@ true
 .message(name :: Symbol, args :: Array, keywords :: ?Record) :: Message
 ```
 
-Makes a [`message`](../../../manual/data-model/message.md) of its parts. A
+Makes a [`message`](./Message.md) of its parts. A
 [message](../../../manual/data-model/message.md#flan-syntax) with an expression
 in it calls this.
 
 **Arguments:**
 
-* `name :: Symbol`: The name.
-* `args :: Array`: The positional arguments. An array with a hole is an error.
-* `keywords :: ?Record` (optional): The keyword arguments; by default, none.
+* `name :: Symbol`: The name of the method, which may be any symbol.
+* `args :: Array`: The positional arguments, in order. An array with a hole is
+  an error.
+* `keywords :: ?Record` (optional): The keyword arguments, each under its
+  keyword; by default, none.
 
 **Returns** `Message`: The message.
 
@@ -1184,8 +1178,8 @@ $ flan
 .OutputStream :: Class
 ```
 
-The class [`OutputStream`](../../../manual/runtime/streams.md), for the calls
-which parsing generates.
+The class [`OutputStream`](./OutputStream.md), for the calls which parsing
+generates.
 
 **Example:**
 
@@ -1201,13 +1195,14 @@ true
 .pickle(tag :: Symbol, payload) :: Pickle
 ```
 
-Makes a [`pickle`](../../../manual/data-model/pickle.md) of a tag and a payload.
-A [pickle literal](../../../manual/data-model/pickle.md#flan-syntax) with an
-expression in it calls this.
+Makes a [`pickle`](./Pickle.md) of a tag and a payload. A [pickle
+literal](../../../manual/data-model/pickle.md#flan-syntax) with an expression in
+it calls this.
 
 **Arguments:**
 
-* `tag :: Symbol`: The tag, which may be any symbol.
+* `tag :: Symbol`: The tag, which may be any symbol, whether or not a format can
+  write it.
 * `payload`: The payload, which may be any value.
 
 **Returns** `Pickle`: The pickle.
@@ -1226,8 +1221,7 @@ $ flan
 .Record :: Class
 ```
 
-The class [`Record`](../../../manual/data-model/record.md), for the calls which
-parsing generates. The
+The class [`Record`](./Record.md), for the calls which parsing generates. The
 [spreads](../../../manual/flan/operators.md#spreads-and-as) which make a record
 convert with it.
 
@@ -1245,8 +1239,8 @@ true
 .record(...pairs) :: Record
 ```
 
-Makes a [`record`](../../../manual/data-model/record.md) of keys and values. A
-record literal such as `{ a: x }` calls this.
+Makes a [`record`](./Record.md) of keys and values. A record literal such as
+`{ a: x }` calls this.
 
 **Arguments:**
 
@@ -1275,8 +1269,7 @@ $ flan
 .Terminal :: Class
 ```
 
-The class [`Terminal`](../../../manual/runtime/terminal.md), for the calls which
-parsing generates.
+The class [`Terminal`](./Terminal.md), for the calls which parsing generates.
 
 **Example:**
 

@@ -19,8 +19,7 @@ The least thing which has identity: a sequence number, which is its identity,
 and possibly a name. The manual's page on
 [`iota`](../../../manual/runtime/iota.md) specifies it.
 
-A program makes one with
-[`intrinsics.iota()`](../../../manual/runtime/iota.md#making-one), where it
+A program makes one with [`intrinsics.iota()`](./Intrinsics.md#iota), where it
 needs something which is equal to itself and to nothing else. Every object has
 one too, its `.iota`. An `iota` is not an object, and has no `.iota`.
 

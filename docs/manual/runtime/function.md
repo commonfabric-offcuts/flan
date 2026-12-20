@@ -37,8 +37,8 @@ where the function is described. A call may produce
 
 ## Methods
 
-Besides [an object's](./object.md#methods), a function has the methods of the
-class `Function`, which its [reference
+Besides [an object's](../../reference/core/base/Object.md), a function has the
+methods of the class `Function`, which its [reference
 page](../../reference/core/base/Function.md) specifies:
 [`op ()`](../../reference/core/base/Function.md#call-operator-fx), which a call
 calls, and [`.name`](../../reference/core/base/Function.md#name). Its `iota` has

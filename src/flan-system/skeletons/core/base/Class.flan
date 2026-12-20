@@ -146,9 +146,9 @@ export final class Class extends Object {
   ---
   Makes an instance of the class. The
   [`new`](../../../../../docs/manual/flan/expressions.md#construction-new) form
-  calls this. The classes which can make one are `Error`,
-  `RewindableInputStream`, and any which a program defines. For any other, this
-  is the error
+  calls this. The classes which can make one are [`Error`](./Error.flan),
+  [`RewindableInputStream`](./RewindableInputStream.flan), and any which a
+  program defines. For any other, this is the error
   [`NotConstructable`](../../../../../docs/manual/flan/errors.md#notconstructable).
   The manual's section on
   [construction](../../../../../docs/manual/runtime/class.md#construction) has
