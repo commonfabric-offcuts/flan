@@ -109,10 +109,11 @@ async function main() {
   const files   = (await DocFiles.load(projectDir))
     .filter(({ path }) => MARKDOWN_REGEX.test(path));
   const paths   = new SitePaths(
-    [
-      ...files.map(({ path }) => SitePaths.placeOf(path)),
+    new Map([
+      ...files.map(({ path }) =>
+        /** @type {[string, string]} */ ([path, SitePaths.placeOf(path)])),
       ...ReferencePages.pagesOf(namespaces)
-    ],
+    ]),
     (path) => {
       const stats = statSync(join(projectDir, path), { throwIfNoEntry: false });
 

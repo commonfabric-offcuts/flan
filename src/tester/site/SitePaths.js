@@ -14,7 +14,10 @@ import { PageLinks } from '../reference/PageLinks.js';
  * Runtime-neutral.
  */
 export class SitePaths {
-  /** @type {Set<string>} The paths of the site's pages. */
+  /**
+   * @type {ReadonlyMap<string, string>} The path of the page which stands for
+   * each file or directory of the project which has one, by its path.
+   */
   #pages;
 
   /**
@@ -26,12 +29,15 @@ export class SitePaths {
   /**
    * Constructs an instance.
    *
-   * @param {Iterable<string>} pages The paths of the site's pages.
+   * @param {ReadonlyMap<string, string>} pages The path of the page which
+   *   stands for each file or directory of the project which has one, by its
+   *   path. One for a `README.md` stands for its directory too, unless another
+   *   does.
    * @param {(path: string) => ?('file' | 'dir')} kindOf Function which gets the
    *   kind of thing at a path in the project, or `null`.
    */
   constructor(pages, kindOf) {
-    this.#pages  = new Set(pages);
+    this.#pages  = new Map(pages);
     this.#kindOf = kindOf;
     Object.freeze(this);
   }
@@ -74,19 +80,16 @@ export class SitePaths {
   }
 
   /**
-   * Gets the page which stands for a file or a directory: that of a Markdown
-   * file which has one, in the place which {@link SitePaths.placeOf} gives, or
-   * of the `README.md` of a directory.
+   * Gets the page which stands for a file or a directory: its own, or that of
+   * the `README.md` of a directory.
    *
    * @param {string} path The path of the file or the directory, which need not
    *   be there.
    * @returns {?string} The path of the page, or `null` if there is none.
    */
   pageOf(path) {
-    const page = SitePaths.placeOf(
-      path.endsWith('.md') ? path : `${path}/README.md`);
-
-    return this.#pages.has(page) ? page : null;
+    return this.#pages.get(path) ?? this.#pages.get(`${path}/README.md`)
+      ?? null;
   }
 
   /**

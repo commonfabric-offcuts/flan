@@ -235,7 +235,8 @@ $ flan
 These are the methods of the [class](../runtime/class.md) `Record`, which every
 value of type `record` is of; `Record` is under `Value`. Besides the [universal
 methods](README.md#universal-methods), a record has the ones which the class's
-[reference page](../../reference/core/base/Record.md) specifies.
+[reference page](../../../src/flan-system/skeletons/core/base/Record.flan)
+specifies.
 
 Properties are always accessed with bracket syntax (`["key"]`), not dot
 syntax (not `.key`). The dot syntax is reserved for the methods of its class,
@@ -250,8 +251,8 @@ The [visiting methods](README.md#the-visiting-methods) (`forEach`, `map`, and
 (Unicode code point order, the order in which records are written). The methods
 which make [changed copies](README.md#changed-copies) are `with`, `without`, and
 `overlay`. The intrinsics object's
-[`record()`](../../reference/core/base/Intrinsics.md#record-1) makes a record
-from pairs as `.with()` does, starting from an empty record.
+[`record()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#record-1)
+makes a record from pairs as `.with()` does, starting from an empty record.
 
 ## References
 

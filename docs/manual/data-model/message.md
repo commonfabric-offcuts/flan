@@ -155,14 +155,14 @@ message ::= "#." (memberName | part) "(" args? ")"
   message of its name and its arguments' values, the arguments evaluated in
   order. Any other is the call of the [intrinsics
   object](../runtime/intrinsics.md)'s method
-  [`.message()`](../../reference/core/base/Intrinsics.md#message) with its name,
-  its positional arguments as an array, and its keyword arguments, if it has
-  any, as a record, each of the last two the [array or record
-  literal](../flan/desugaring.md) of the same items: `#.m(a, ...xs, k: b)` means
-  `intrinsics.message(@m, [a, ...xs], { k: b })`, but with the intrinsics object
-  itself, whatever a program binds the name `intrinsics` to. Either way its name
-  is evaluated first, then its arguments, in order, and a runtime error in any
-  is located as a call's is.
+  [`.message()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#message)
+  with its name, its positional arguments as an array, and its keyword
+  arguments, if it has any, as a record, each of the last two the [array or
+  record literal](../flan/desugaring.md) of the same items:
+  `#.m(a, ...xs, k: b)` means `intrinsics.message(@m, [a, ...xs], { k: b })`,
+  but with the intrinsics object itself, whatever a program binds the name
+  `intrinsics` to. Either way its name is evaluated first, then its arguments,
+  in order, and a runtime error in any is located as a call's is.
 * A message is never a literal by itself: even one whose arguments are all
   literals is made as it is evaluated, wherever it is written, an array
   element or a record value included.
@@ -259,9 +259,9 @@ These are the methods of the [class](../runtime/class.md) `Message`, which every
 message is of; `Message` is under `Value`. Besides the [universal
 methods](README.md#universal-methods), a message has the getters `.name`,
 `.args`, and `.keywords`, which the class's [reference
-page](../../reference/core/base/Message.md) specifies. A message has no
-`.length`, `.size`, or bracket form of its own; use `.args` or `.keywords` and
-then access the resulting value.
+page](../../../src/flan-system/skeletons/core/base/Message.flan) specifies. A
+message has no `.length`, `.size`, or bracket form of its own; use `.args` or
+`.keywords` and then access the resulting value.
 
 ## References
 

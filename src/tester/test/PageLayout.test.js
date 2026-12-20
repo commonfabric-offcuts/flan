@@ -19,7 +19,7 @@ function endsOf(page, sources) {
   ]);
   const docs   = [docOf('m/index.html', ['m.md']), docOf(page, sources)];
   const layout = new PageLayout(
-    new SitePaths(docs.map((doc) => doc.page),
+    new SitePaths(new Map(),
       (path) => path.includes('.') ? 'file' : 'dir'),
     new SiteNav(docs, ['m']), () => null);
   const html   = layout.render(docs[1]);

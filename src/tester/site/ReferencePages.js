@@ -34,14 +34,13 @@ import { SiteDoc } from './SiteDoc.js';
  * `ReferenceEntry`), and nothing here depends on how the model was made.
  * Runtime-neutral.
  *
- * The prose of the doc comments is Markdown, which `DocCommentReader` reads. A
- * link in one to a module's file means the module's page.
+ * The prose of the doc comments is Markdown, which `DocCommentReader` reads.
  */
 export class ReferencePages {
   /** @type {ReadonlyArray<ReferenceNamespace>} The namespaces, in order. */
   #namespaces;
 
-  /** @type {TypePageOf} Function which gets the page of any other file. */
+  /** @type {TypePageOf} Function which gets the page a link's path means. */
   #pageOf;
 
   /**
@@ -59,24 +58,16 @@ export class ReferencePages {
    * @param {Array<ReferenceNamespace>} namespaces The namespaces, in the order
    *   the index has them.
    * @param {TypePageOf} pageOf Function which gets the page which stands for a
-   *   file or a directory other than a module's or a skeleton's, or `null`.
+   *   file or a directory, or `null`. It has those which
+   *   {@link ReferencePages.pagesOf} gives.
    */
   constructor(namespaces, pageOf) {
-    const pages = new Map(namespaces.flatMap((ns) => [
-      ...ns.parts.map(({ sourcePath }) =>
-        /** @type {[string, string]} */ (
-          [sourcePath, ReferencePages.#placeOf(ns)])),
-      ...ns.classes.map((cls) => /** @type {[string, string]} */ (
-        [cls.sourcePath, ReferencePages.#placeOfClass(ns, cls)]))
-    ]));
-
     this.#namespaces = Object.freeze([...namespaces]);
     this.#pageOf     = pageOf;
     this.#classes    = new Map(namespaces.flatMap((ns) =>
       ns.classes.map((cls) =>
         [cls.name, { cls, page: ReferencePages.#placeOfClass(ns, cls) }])));
-    this.#docs       =
-      new DocCommentReader((path) => pages.get(path) ?? pageOf(path));
+    this.#docs       = new DocCommentReader(pageOf);
     Object.freeze(this);
   }
 
@@ -199,8 +190,9 @@ export class ReferencePages {
     const listOf    = (scheme) => NodeUtil.list(this.#namespaces
       .filter((ns) => ns.scheme === scheme)
       .map((ns) => this.#indexItem(ns)));
+    const sources   = [ReferencePages.#SOURCE_DIR];
 
-    return new SiteDoc(ReferencePages.#INDEX_PAGE, ['src/flan-system'], [
+    return new SiteDoc(ReferencePages.#INDEX_PAGE, sources, [
       headingOf(1, 'Reference'),
       NodeUtil.paragraph(
         'The namespaces a Flan program imports from, and what each one '
@@ -327,20 +319,28 @@ export class ReferencePages {
   /** @type {string} The path of the manual's page on import sources. */
   static #IMPORTS_PATH = 'docs/manual/runtime/imports.md';
 
+  /** @type {string} The path of the directory which the index stands for. */
+  static #SOURCE_DIR = 'src/flan-system';
+
   /**
-   * Gets the paths of the pages which the reference has.
+   * Gets the pages which the reference has, by what each stands for: the index,
+   * for the directory of system Flan; and any other, for the module or the
+   * skeleton it is made from, or for both.
    *
    * @param {Array<ReferenceNamespace>} namespaces The namespaces.
-   * @returns {Array<string>} The paths.
+   * @returns {Map<string, string>} The path of the page which stands for each
+   *   path.
    */
   static pagesOf(namespaces) {
-    return [
-      ReferencePages.#INDEX_PAGE,
+    return new Map([
+      [ReferencePages.#SOURCE_DIR, ReferencePages.#INDEX_PAGE],
       ...namespaces.flatMap((ns) => [
-        ReferencePages.#placeOf(ns),
-        ...ns.classes.map((cls) => ReferencePages.#placeOfClass(ns, cls))
+        ...ns.parts.map(({ sourcePath }) => /** @type {[string, string]} */ (
+          [sourcePath, ReferencePages.#placeOf(ns)])),
+        ...ns.classes.map((cls) => /** @type {[string, string]} */ (
+          [cls.sourcePath, ReferencePages.#placeOfClass(ns, cls)]))
       ])
-    ];
+    ]);
   }
 
   /**

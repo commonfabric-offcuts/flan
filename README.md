@@ -106,8 +106,10 @@ To build it and try it yourself, see the
   [`flan` library](./docs/manual/library.md), and the
   [limits](./docs/manual/limits.md) of the formats and of this
   implementation.
-* [`docs/reference`](./docs/reference): a reference to the namespaces which a
-  Flan program imports from, generated from doc comments in Flan.
+* [`src/flan-system`](./src/flan-system): Flan source which is part of the
+  implementation, whose doc comments are the
+  [reference](https://commonfabric-offcuts.github.io/flan/reference/) to the
+  namespaces which a Flan program imports from.
 * [`docs/development`](./docs/development): a quick start, building, testing,
   coding guidelines, and implementation notes.
 * [`conformance`](./conformance): the implementation-independent conformance

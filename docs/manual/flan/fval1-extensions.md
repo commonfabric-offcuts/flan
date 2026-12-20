@@ -13,8 +13,8 @@ chapter specifies them. The additions:
   another: `[1, 2, 3].length`, `it[@x][2]`. A method call's or a call's
   arguments and a bracket form's key are expressions: `it[@items][it[@n]]`.
   FVAL1 has none of these; the methods are Flan's, and the
-  [reference](../../reference/core/base.md) specifies those of each type's
-  class.
+  [reference](../../../src/flan-system/skeletons/core/base.flan) specifies those
+  of each type's class.
 * **Variables.** An identifier where a value could begin, other than one of
   the [reserved words](./grammar.md#reserved-words) (the value syntax's and
   Flan's own), is a variable: a reference to a binding, such as `it` or

@@ -7,6 +7,16 @@ and any other), and so kept here, beside `flan-js` and `flan-rust`,
 rather than in either. Each file is one **module**,
 <code><i>name</i>.flan</code>.
 
+The doc comments of these files are also the **reference** to the namespaces
+which a Flan program imports from, which has a page for each source with a
+module, a [skeleton](#skeletons), or both. It is read on the
+[site](https://commonfabric-offcuts.github.io/flan/reference/), in a local build
+of the site (see
+[building](../../docs/development/building.md#building-the-manual-as-a-site)),
+or here, since the files have the same text. The [Flan coding
+guidelines](../../docs/development/coding-guidelines/flan.md) have the rules for
+writing it.
+
 * `fviErrors.flan` -- `fvi`'s error messages: the one line it writes for
   an error the program raised as it ran (located in the program, after the
   input's source), for an error in reading the input, and for where in the
@@ -48,10 +58,6 @@ one:
   one palette record over another
   ([`docs/manual/runtime/tty.md`](../../docs/manual/runtime/tty.md)),
   beside the source's built-in members, `defaultPalettes` and `modeOf`.
-
-The [reference](../../docs/reference/README.md) has a page for each source which
-has a module, a skeleton, or both, generated from their doc comments (see the
-[Flan coding guidelines](../../docs/development/coding-guidelines/flan.md)).
 
 Beside the modules are the system **programs**, in `programs/`, each
 <code>programs/<i>name</i>.flan</code>: the implementation's own programs,

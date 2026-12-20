@@ -100,14 +100,17 @@ entry10:1:1-19: The value must be accepted by `DataFormat`; got a value of class
 
 ## Methods
 
-Besides [an object's](../../reference/core/base/Object.md), every data format
-has the getter `.name`, which gives its name, a `symbol`, as the [reference
-page](../../reference/core/base/DataFormat.md) of `DataFormat` specifies. Each
-has some of the methods below, which the pages of the classes under it specify:
-[`ValueFormat`](../../reference/core/base/ValueFormat.md),
-[`FlanCodeFormat`](../../reference/core/base/FlanCodeFormat.md),
-[`StringFormat`](../../reference/core/base/StringFormat.md), and
-[`DebugFormat`](../../reference/core/base/DebugFormat.md).
+Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
+every data format has the getter `.name`, which gives its name, a `symbol`, as
+the [reference
+page](../../../src/flan-system/skeletons/core/base/DataFormat.flan) of
+`DataFormat` specifies. Each has some of the methods below, which the pages of
+the classes under it specify:
+[`ValueFormat`](../../../src/flan-system/skeletons/core/base/ValueFormat.flan),
+[`FlanCodeFormat`](../../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan),
+[`StringFormat`](../../../src/flan-system/skeletons/core/base/StringFormat.flan),
+and
+[`DebugFormat`](../../../src/flan-system/skeletons/core/base/DebugFormat.flan).
 
 * `.parse()` parses a value from a `string` or a `blob`: see [parsing
   text](#parsing-text).
@@ -132,9 +135,10 @@ by `format.reader(stream)`. Its `iota` is of the vat that called `reader()`,
 and across vats it crosses as a [`Forwarder`](./vats.md#what-crosses), as any
 object does.
 
-Besides [an object's](../../reference/core/base/Object.md), it has one method,
-`.read()`, which the class's [reference
-page](../../reference/core/base/FormatReader.md) specifies. In detail:
+Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
+it has one method, `.read()`, which the class's [reference
+page](../../../src/flan-system/skeletons/core/base/FormatReader.flan) specifies.
+In detail:
 
 * A value format's reader (`fval1`, `fvj1`, `json`, `jsonc`) reads the next
   value of a series, as `fvi` reads a series: the whitespace (and the comments,
@@ -310,8 +314,8 @@ stream's name; and the spans of a `flanCode` AST carry it as their `path`.
 
 `flanCode`'s `parse` takes three more, `form`, `itemName`, and `prelude`, which
 say what the text is a program of, as a maker of [vats](./vats.md) needs. Its
-[entry](../../reference/core/base/FlanCodeFormat.md#parse) in the reference
-specifies them.
+[entry](../../../src/flan-system/skeletons/core/base/FlanCodeFormat.flan#parse)
+in the reference specifies them.
 
 ```console
 $ flan

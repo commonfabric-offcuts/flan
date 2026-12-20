@@ -164,7 +164,8 @@ $ flan
 These are the methods of the [class](../runtime/class.md) `Float`, which every
 value of type `float` is of; `Float` is under `Value`. Besides the [universal
 methods](README.md#universal-methods), a `float` has the ones which the class's
-[reference page](../../reference/core/base/Float.md) specifies.
+[reference page](../../../src/flan-system/skeletons/core/base/Float.flan)
+specifies.
 
 Those are what the [arithmetic
 operators](../flan/operators.md#arithmetic-operators), the [prefix

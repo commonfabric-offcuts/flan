@@ -35,7 +35,7 @@ An uncaught error is reported, by `fvi` and `flan`, as <code><i>location</i>:
 <i>message</i></code>, with these for its stack's first frame and its problem.
 
 Both functions are built in, and have a [reference
-page](../../reference/core/errors.md).
+page](../../../src/flan-system/skeletons/core/errors.flan).
 
 ## The value
 

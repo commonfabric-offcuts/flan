@@ -135,16 +135,17 @@ it[@b]
 
 ## Programs in vats
 
-A program [`vats.make`](../../reference/core/base/Vats.md#make) makes a vat of
-is initialized once, by `vat.init(grant)`, which gives the vat's **face**, what
-the outside then calls. A program which declares a function `main` at its top
-level has its other top-level code run by `init`, and then `main` called with
-the grant, its result the face. A program which declares `main` has no `=>`
-result of its own. Any other program takes its grant through the names it uses
-free, and its result is the face. A [top-level program](#top-level-programs)
-takes its grant so too, and its face runs it, [writing its
-results](../runtime/vats.md#top-level-programs) itself to a stream its grant
-has.
+A program
+[`vats.make`](../../../src/flan-system/skeletons/core/base/Vats.flan#make) makes
+a vat of is initialized once, by `vat.init(grant)`, which gives the vat's
+**face**, what the outside then calls. A program which declares a function
+`main` at its top level has its other top-level code run by `init`, and then
+`main` called with the grant, its result the face. A program which declares
+`main` has no `=>` result of its own. Any other program takes its grant through
+the names it uses free, and its result is the face. A [top-level
+program](#top-level-programs) takes its grant so too, and its face runs it,
+[writing its results](../runtime/vats.md#top-level-programs) itself to a stream
+its grant has.
 
 ```console
 $ flan

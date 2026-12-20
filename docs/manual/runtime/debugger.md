@@ -32,16 +32,17 @@ another vat receives shows that vat's own objects' state.
 
 ## Methods
 
-Besides [an object's](../../reference/core/base/Object.md), `debugger` has the
-methods which the class's [reference
-page](../../reference/core/base/Debugger.md) specifies: `.inspect()`, which
-gives a value's text as a string; `.inspectTo()`, which writes it to a stream;
-and `.format`, its [data format](#debuggerformat).
+Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
+`debugger` has the methods which the class's [reference
+page](../../../src/flan-system/skeletons/core/base/Debugger.flan) specifies:
+`.inspect()`, which gives a value's text as a string; `.inspectTo()`, which
+writes it to a stream; and `.format`, its [data format](#debuggerformat).
 
 Each renders the value as [`debug`'s
-`write`](../../reference/core/base/DebugFormat.md#write) does, with the
-keyword arguments of that `write` which it takes, but showing the state of each
-object of a class a program defines. `debugger` has no `read` or `parse`.
+`write`](../../../src/flan-system/skeletons/core/base/DebugFormat.flan#write)
+does, with the keyword arguments of that `write` which it takes, but showing the
+state of each object of a class a program defines. `debugger` has no `read` or
+`parse`.
 
 ## `DebuggerFormat`
 
@@ -60,7 +61,8 @@ are: each `debugger` has its own. It crosses into another vat by being made
 again there, as the format of its `debugger` made again: that vat's own, showing
 that vat's objects.
 
-Besides [a data format's `.name`](../../reference/core/base/DataFormat.md#name),
-it has one method, `.write()`, which the class's [reference
-page](../../reference/core/base/DebuggerFormat.md) specifies. Like `debug`, it
-has no `read` or `parse`.
+Besides [a data format's
+`.name`](../../../src/flan-system/skeletons/core/base/DataFormat.flan#name), it
+has one method, `.write()`, which the class's [reference
+page](../../../src/flan-system/skeletons/core/base/DebuggerFormat.flan)
+specifies. Like `debug`, it has no `read` or `parse`.

@@ -983,7 +983,7 @@ made from, each a script in `src/tester/lint/`:
   catalog with `scripts/dev-lint --docs --fix`.
 
 It also checks, with `src/tester/reference/generate-reference.js --check`, that
-the [reference](../reference/README.md), every file under `docs/reference/`, is
+the [reference](../../src/flan-system/), every file under `docs/reference/`, is
 what that script makes of the doc comments of the system Flan modules in
 `src/flan-system/`, and of the skeletons there, which declare what is built in.
 A file which is out of date, missing, or left over is an error. After changing
@@ -1451,7 +1451,7 @@ scripts/dev-build-site
 ```
 
 Builds the [manual](../manual/README.md) and the
-[reference](../reference/README.md) as a static HTML site, in `out/site/`, with
+[reference](../../src/flan-system/) as a static HTML site, in `out/site/`, with
 `src/tester/site/build-site.js`. To read it, open `out/site/index.html` in a
 browser; it needs no server. It builds what it needs first, the JS tree
 (`scripts/dev-build --js`) and the editor tooling's grammars, so it is the one
@@ -1467,9 +1467,10 @@ command to run. It takes a few seconds, and the same input makes the same files.
   `SiteNav.js`.
 * **Links.** A link from one page to another is relative, so that the site can
   be served from any path, and a link to any other file is to that file on
-  GitHub, on `main`. A link to a file of `docs/reference/` leads to the page
-  which is at its path, and in a doc comment, so does one to a module's `.flan`
-  file. A link to a page by its URL on the web, under
+  GitHub, on `main`. A link to the `.flan` file of a module or a skeleton, in
+  the manual or in a doc comment, leads to the page of the reference which is
+  made from it, and one to the directory, `src/flan-system/`, to the reference's
+  index. A link to a page by its URL on the web, under
   `https://commonfabric-offcuts.github.io/flan/` (`SITE_URL`, in
   `SitePaths.js`), is made relative too, so that the top-level `README.md`,
   which is read on GitHub and as the front page, can link to the site. The

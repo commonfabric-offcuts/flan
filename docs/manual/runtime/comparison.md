@@ -534,13 +534,13 @@ Every value has the four methods which the comparisons call, of its [universal
 methods](../data-model/README.md#universal-methods), and the reference specifies
 each one:
 
-* [`op :==:`](../../reference/core/base/Any.md#data-model-equality-operators-x--y-and-x--y),
+* [`op :==:`](../../../src/flan-system/skeletons/core/base/Any.flan#data-model-equality-operators-x--y-and-x--y),
   of the inter-type equality comparisons.
-* [`op :<=>:`](../../reference/core/base/Any.md#trinary-compare-operators-x--y-x--y-and-the-like),
+* [`op :<=>:`](../../../src/flan-system/skeletons/core/base/Any.flan#trinary-compare-operators-x--y-x--y-and-the-like),
   of the inter-type ordering comparisons.
-* [`op ==`](../../reference/core/base/Any.md#intra-type-equality-operators-x--y-and-x--y)
+* [`op ==`](../../../src/flan-system/skeletons/core/base/Any.flan#intra-type-equality-operators-x--y-and-x--y)
   and
-  [`op <=>`](../../reference/core/base/Any.md#quaternary-compare-operators-x--y-x--y-and-the-like),
+  [`op <=>`](../../../src/flan-system/skeletons/core/base/Any.flan#quaternary-compare-operators-x--y-x--y-and-the-like),
   of the intra-type comparisons.
 
 A program may call one directly. It differs from the comparison of the same name

@@ -24,7 +24,7 @@ docs](../../manual/flan/style.md#guards-and-their-docs), has it.
   which adds or touches Flan writes it to the guide, and a change to the
   guide brings the existing Flan to it in the same change.
 * **A system Flan module's doc comments are also its page** in the
-  [reference](../../reference/README.md), which is generated from them (see
+  [reference](../../../src/flan-system/), which is generated from them (see
   "Linting" in [building](../building.md#linting)). So those of the module and
   of what it exports are written for a reader who has only the page, as well as
   for one of the source:

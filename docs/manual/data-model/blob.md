@@ -137,7 +137,8 @@ $ flan
 These are the methods of the [class](../runtime/class.md) `Blob`, which every
 value of type `blob` is of; `Blob` is under `Value`. Besides the [universal
 methods](README.md#universal-methods), a `blob` has the ones which the class's
-[reference page](../../reference/core/base/Blob.md) specifies.
+[reference page](../../../src/flan-system/skeletons/core/base/Blob.flan)
+specifies.
 
 A blob's elements are its bytes, each an `int` from 0 through 255, indexed from
 zero. The [visiting methods](README.md#the-visiting-methods) (`forEach` and

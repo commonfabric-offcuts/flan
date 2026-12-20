@@ -50,7 +50,7 @@ below):
   `predicate` throws propagates unchanged.
 
 The constructors are built in, and have a [reference
-page](../../reference/core/guards.md).
+page](../../../src/flan-system/skeletons/core/guards.flan).
 
 ## Naming
 
@@ -135,13 +135,14 @@ already match the flattened, deduplicated result in order (so `union(u1)`,
 `u1`, whereas two separate calls to `guards.union(Int, String)` produce two
 distinct objects).
 
-Besides [an object's](../../reference/core/base/Object.md), a `Guard` has the
-methods of the guard protocol,
-[`.accepts()`](../../reference/core/base/Guard.md#accepts) and
-[`.assertAccepts()`](../../reference/core/base/Guard.md#assertaccepts), and
-[`.name`](../../reference/core/base/Guard.md#name), which gives the name chosen
-as [above](#naming). The class's [reference
-page](../../reference/core/base/Guard.md) specifies them.
+Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
+a `Guard` has the methods of the guard protocol,
+[`.accepts()`](../../../src/flan-system/skeletons/core/base/Guard.flan#accepts)
+and
+[`.assertAccepts()`](../../../src/flan-system/skeletons/core/base/Guard.flan#assertaccepts),
+and [`.name`](../../../src/flan-system/skeletons/core/base/Guard.flan#name),
+which gives the name chosen as [above](#naming). The class's [reference
+page](../../../src/flan-system/skeletons/core/base/Guard.flan) specifies them.
 
 ```console
 $ flan

@@ -136,18 +136,20 @@ indexed ::= (int | part) ":" (expression | "hole" | "?" operand)
   two entries of the same index wins; <code><i>index</i>: hole</code> puts a
   hole at the index; and an entry with an optional value `(i): ?x` whose
   operand produces `void` is omitted, as an optional entry of a record is.
-  They are calls of [`.with()`](../../reference/core/base/Array.md#with) and
-  [`.without()`](../../reference/core/base/Array.md#without), so a computed
-  index of the wrong class, or a negative one, is their runtime error.
+  They are calls of
+  [`.with()`](../../../src/flan-system/skeletons/core/base/Array.flan#with) and
+  [`.without()`](../../../src/flan-system/skeletons/core/base/Array.flan#without),
+  so a computed index of the wrong class, or a negative one, is their runtime
+  error.
 * An element that is itself an array, a record, or a pickle may hold
   expressions of its own, at any depth: `[[it]]`.
 * In an array, `void` is no hole: it is an expression, which produces no
   value, so as an element it is the usual runtime error.
 * An array can also be made by a method call: the intrinsics object's
-  [`array()`](../../reference/core/base/Intrinsics.md#array-1) makes a dense
-  array of its arguments, `intrinsics.array(1, it)`, and its
-  [`emptyArray()`](../../reference/core/base/Intrinsics.md#emptyarray) an array
-  of holes of a computed length, `intrinsics.emptyArray(n)`.
+  [`array()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#array-1)
+  makes a dense array of its arguments, `intrinsics.array(1, it)`, and its
+  [`emptyArray()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#emptyarray)
+  an array of holes of a computed length, `intrinsics.emptyArray(n)`.
 * An array literal with an expression in it means exactly a chain of those
   calls, left to right: each stretch of literal items is an array of them,
   each stretch of other elements is added by `.append()` (or, first, makes a
@@ -229,7 +231,8 @@ $ flan
 These are the methods of the [class](../runtime/class.md) `Array`, which every
 value of type `array` is of; `Array` is under `Value`. Besides the [universal
 methods](README.md#universal-methods), an array has the ones which the class's
-[reference page](../../reference/core/base/Array.md) specifies.
+[reference page](../../../src/flan-system/skeletons/core/base/Array.flan)
+specifies.
 
 An array's elements are indexed from zero, and may have holes, which the methods
 that visit elements skip. An array has the [visiting

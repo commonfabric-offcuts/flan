@@ -39,8 +39,9 @@ Flan adds nothing to the FVAL1 syntax of `undefined`.
 ## Methods
 
 `undefined` is of the [class](../runtime/class.md) `Undefined`, which is under
-`Value`, and whose [reference page](../../reference/core/base/Undefined.md)
-lists what it inherits. `undefined` has only the [universal
+`Value`, and whose [reference
+page](../../../src/flan-system/skeletons/core/base/Undefined.flan) lists what it
+inherits. `undefined` has only the [universal
 methods](README.md#universal-methods).
 
 ## References

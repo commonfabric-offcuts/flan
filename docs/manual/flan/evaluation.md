@@ -65,9 +65,9 @@ Evaluation
   method gets.
 * A method call applies the method to the receiver with its arguments and
   yields a value, and so does each of the other forms, being a method call.
-  The [reference](../../reference/core/base.md) specifies the methods of each
-  built-in class, and what each accepts. The ones every value has, such as
-  `.class` and `.hash()`, are the [universal
+  The [reference](../../../src/flan-system/skeletons/core/base.flan) specifies
+  the methods of each built-in class, and what each accepts. The ones every
+  value has, such as `.class` and `.hash()`, are the [universal
   methods](../data-model/README.md#universal-methods). A method may take
   optional arguments after its required ones, as a breaker's `break` does, and
   keyword arguments, as a stream's `printStr` does; its entry says so.

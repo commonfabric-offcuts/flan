@@ -18,7 +18,7 @@ govern documentation as much as code.
 * Each [future direction](../manual/future-directions/README.md) has a page of
   its own in the manual. The README there lists them, each link being the page's
   title, and says nothing of what is in any one of them.
-* The [reference](../reference/README.md) is generated from the doc comments of
+* The [reference](../../src/flan-system/) is generated from the doc comments of
   the system Flan modules, and of the
   [skeletons](./coding-guidelines/flan.md#skeletons) which declare what is built
   in, and is never edited by hand (see "Linting" in
@@ -65,8 +65,25 @@ class has a page in the reference. Each statement is in one of them:
   type or of a topic, in the manual. Every entry of the reference for a class's
   member has one (see [skeletons of
   classes](./coding-guidelines/flan.md#skeletons-of-classes)).
-* **A link** about a method is to its entry in the reference. One about the type,
-  or a rule, is to the manual.
+* **A link** about a method is to its entry in the reference. One about the
+  type, or a rule, is to the manual.
+
+A link to the reference, in any of the docs, is to the `.flan` file which the
+page is made from, the module or the skeleton, with the entry's anchor:
+`../../../src/flan-system/skeletons/core/base/Vat.flan#init`. The site makes it
+a link to the page, and on GitHub it leads to the file, which has the same text.
+
+* An entry's anchor is the one which GitHub's rules make from its heading (see
+  [Form](#form)), so a name is all in lowercase. A section of the page, such as
+  `#methods`, has one too.
+* A source with both a module and a skeleton has one page. A link to an entry
+  there is to whichever of the two declares it, and one to the whole page is to
+  the module.
+* A link to the reference as a whole is to the directory, `src/flan-system/`.
+* A link which is about a module's source leads to the page all the same, and
+  the page links to the source. So the text names the source as what it is
+  about: "The source of the [tty policy
+  module](../../src/flan-system/ttyPolicy.flan)".
 
 A method which no built-in class has is in the manual, its entry in the
 [same shape](#form): one which an object has in place of its class's, as `exit`
@@ -266,15 +283,15 @@ of its own.
     tag's name, "an `If`", "the `Block`'s `result`", and uses the type's
     name where it is about the type, "checked against `ProgramAst`".
 * A method reference (a class's page in the generated
-  [reference](../reference/README.md), or a section of a page there or in the
-  manual for other methods: see [what goes where](#what-goes-where)) gives
-  each method an entry of its own, in one shape: a heading one level below its
+  [reference](../../src/flan-system/), or a section of a page there or in the
+  manual for other methods: see [what goes where](#what-goes-where)) gives each
+  method an entry of its own, in one shape: a heading one level below its
   section's; then the method's signature, in a fenced block, in the type
   notation above; then its description, minimal but sufficient. In the manual,
   that is a short paragraph. In the reference, its arguments, its result, and an
   example follow it, each apart. A signature which does not fit on one line has
-  one argument per line, as a list in Flan does, with the `)` and the result on a
-  line of their own. In detail:
+  one argument per line, as a list in Flan does, with the `)` and the result on
+  a line of their own. In detail:
   * **Headings.** The heading is the method's name as called, with `()` for a
     method and without for a getter (`.filter()`, `.length`); a method whose
     name is not an identifier (an operator's or a bracket form's) is headed by
@@ -309,7 +326,7 @@ of its own.
     section of the manual has entries, its examples follow them, under an
     "Examples" heading.
   * **Functions and constants** which a namespace exports, in the generated
-    [reference](../reference/README.md), have entries of the same shape, under
+    [reference](../../src/flan-system/), have entries of the same shape, under
     "Constants" and "Functions", each in alphabetical order, with case ignored.
     A namespace's page begins with the import a program writes (none for a
     `sys:` source, which no program of a user's can import from) and a link to

@@ -581,8 +581,9 @@ export class ProblemDocs {
           + 'bind, found when the program is prepared, before any of it is '
           + 'evaluated. _name_ is the source\'s binding\'s name, as the '
           + 'import writes it before any renaming. _span_, present where '
-          + '[`vats.make()`](../../reference/core/base/Vats.md#make) raises '
-          + 'it, is the import\'s span in the program the vat is made of.'
+          + '[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make) '
+          + 'raises it, is the import\'s span in the program the vat is made '
+          + 'of.'
       }],
 
       ['ImportNoNamespaceName', {
@@ -591,8 +592,9 @@ export class ProblemDocs {
           + 'binding of a name its source does not bind, found when the '
           + 'program is prepared, before any of it is evaluated. Located at '
           + 'the first such reference. _span_, present where '
-          + '[`vats.make()`](../../reference/core/base/Vats.md#make) raises '
-          + 'it, is that reference\'s span in the program the vat is made of.'
+          + '[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make) '
+          + 'raises it, is that reference\'s span in the program the vat is '
+          + 'made of.'
       }],
 
       ['ImportNoSource', {
@@ -602,8 +604,9 @@ export class ProblemDocs {
           + 'sources](../runtime/imports.md)): one no context has, or one '
           + 'this one leaves out, such as `sys:` in a user program. '
           + '_span_, present where '
-          + '[`vats.make()`](../../reference/core/base/Vats.md#make) raises '
-          + 'it, is the import\'s span in the program the vat is made of.'
+          + '[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make) '
+          + 'raises it, is the import\'s span in the program the vat is made '
+          + 'of.'
       }],
 
       ['IntTooLarge', {
@@ -654,10 +657,10 @@ export class ProblemDocs {
 
       ['MarkReleased', {
         doc:
-          '[`.rewind()`](../../reference/core/base/StreamMark.md#rewind) on a '
-          + '[`StreamMark`](../runtime/streams.md#streammark) '
-          + 'that has already been released or invalidated by rewinding to an '
-          + 'earlier mark.'
+          '[`.rewind()`](../../../src/flan-system/skeletons/core/base/StreamMark.flan#rewind) '
+          + 'on a [`StreamMark`](../runtime/streams.md#streammark) that has '
+          + 'already been released or invalidated by rewinding to an earlier '
+          + 'mark.'
       }],
 
       ['MethodNotOverridable', {
@@ -688,8 +691,9 @@ export class ProblemDocs {
           + 'instance or static variable). Found when the program is '
           + 'prepared, before any of it is evaluated. Located at the guard '
           + 'name. _span_, present where '
-          + '[`vats.make()`](../../reference/core/base/Vats.md#make) raises '
-          + 'it, is that reference\'s span in the program the vat is made of.'
+          + '[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make) '
+          + 'raises it, is that reference\'s span in the program the vat is '
+          + 'made of.'
       }],
 
       ['NegativeExponent', {
@@ -940,41 +944,43 @@ export class ProblemDocs {
         doc:
           'A part of a construct whose result is of a class it does not '
           + 'take. A call whose message is made as it runs, and the [method '
-          + '`message`](../../reference/core/base/Intrinsics.md#message), report '
-          + 'positional arguments which are not an `array` as `Arguments`, '
-          + 'and keyword arguments which are not a `record` as `Keyword '
-          + 'arguments`, at that expression (or the call); and an application '
-          + 'of a message reports a message which is not a `message` as '
-          + '`Message to apply`, at the message: `[1](*1)` reports `` Message '
-          + 'to apply must be a `Message`; got a value of class `Int`. `` (A '
-          + 'spread is not such a part: an argument spread, an array or record '
-          + 'literal\'s spread, and a keyword spread convert a value of '
-          + 'another class with the intrinsics object\'s `infix as` first, so '
-          + '`f(...1)`, `[...1]`, and `{ ...1 }` report the conversion\'s '
-          + 'error, ``Cannot convert a value of class `Int` to class '
-          + '`Array`.`` or ``…to class `Record`.``, at the spread\'s '
-          + 'expression; see [spreads and `as`](./operators.md#spreads-and-as). '
-          + 'Called directly, `concat` and `overlay` convert nothing: '
-          + '`[1].concat(2)` reports `` Argument 1 of `.concat()` must be an '
-          + '`Array`; got a value of class `Int`. `` at the argument. An array '
-          + 'or record literal\'s computed keys and hole counts are arguments '
-          + 'of the methods the literal desugars to, whose own messages report '
-          + 'them: `{ (1): 1 }` reports `` Argument 1 of `.record()` must be a '
-          + '`Symbol` or a `String`; got a value of class `Int`. ``, at the '
-          + 'argument.) The [method '
-          + '`pickle`](../../reference/core/base/Intrinsics.md#pickle) reports a '
-          + 'tag which is not a `symbol` the same way, as `Pickle tag`, at the '
-          + 'call: `#(1)(2)` reports `` Pickle tag must be a `Symbol`; got a '
-          + 'value of class `Int`. `` So does the [method '
-          + '`message`](../../reference/core/base/Intrinsics.md#message) a name '
-          + 'which is not a `symbol`, as `Message name`: `#.(1)()` reports `` '
-          + 'Message name must be a `Symbol`; got a value of class `Int`. `` '
-          + 'An [`if`](./blocks.md#if)\'s test which produces a value other '
-          + 'than a `boolean` reports `If test`, at the test: `if (1) { => 2 '
-          + '}` reports `` If test must be a `Boolean`; got a value of class '
-          + '`Int`. `` A [vat](../runtime/vats.md)\'s `init()` reports a grant '
-          + 'which is not a `record`, where its program takes it through the '
-          + 'names it uses free, as `The vat\'s grant`, at the call.'
+          + '`message`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#message), '
+          + 'report positional arguments which are not an `array` as '
+          + '`Arguments`, and keyword arguments which are not a `record` as '
+          + '`Keyword arguments`, at that expression (or the call); and an '
+          + 'application of a message reports a message which is not a '
+          + '`message` as `Message to apply`, at the message: `[1](*1)` '
+          + 'reports `` Message to apply must be a `Message`; got a value of '
+          + 'class `Int`. `` (A spread is not such a part: an argument spread, '
+          + 'an array or record literal\'s spread, and a keyword spread '
+          + 'convert a value of another class with the intrinsics object\'s '
+          + '`infix as` first, so `f(...1)`, `[...1]`, and `{ ...1 }` report '
+          + 'the conversion\'s error, ``Cannot convert a value of class `Int` '
+          + 'to class `Array`.`` or ``…to class `Record`.``, at the spread\'s '
+          + 'expression; see [spreads and '
+          + '`as`](./operators.md#spreads-and-as). Called directly, `concat` '
+          + 'and `overlay` convert nothing: `[1].concat(2)` reports `` '
+          + 'Argument 1 of `.concat()` must be an `Array`; got a value of '
+          + 'class `Int`. `` at the argument. An array or record literal\'s '
+          + 'computed keys and hole counts are arguments of the methods the '
+          + 'literal desugars to, whose own messages report them: `{ (1): 1 }` '
+          + 'reports `` Argument 1 of `.record()` must be a `Symbol` or a '
+          + '`String`; got a value of class `Int`. ``, at the argument.) The '
+          + '[method '
+          + '`pickle`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#pickle) '
+          + 'reports a tag which is not a `symbol` the same way, as `Pickle '
+          + 'tag`, at the call: `#(1)(2)` reports `` Pickle tag must be a '
+          + '`Symbol`; got a value of class `Int`. `` So does the [method '
+          + '`message`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#message) '
+          + 'a name which is not a `symbol`, as `Message name`: `#.(1)()` '
+          + 'reports `` Message name must be a `Symbol`; got a value of class '
+          + '`Int`. `` An [`if`](./blocks.md#if)\'s test which produces a '
+          + 'value other than a `boolean` reports `If test`, at the test: `if '
+          + '(1) { => 2 }` reports `` If test must be a `Boolean`; got a value '
+          + 'of class `Int`. `` A [vat](../runtime/vats.md)\'s `init()` '
+          + 'reports a grant which is not a `record`, where its program takes '
+          + 'it through the names it uses free, as `The vat\'s grant`, at the '
+          + 'call.'
       }],
 
       ['PrintFormatUnknown', {
@@ -1032,11 +1038,11 @@ export class ProblemDocs {
       ['StreamClosed', {
         doc:
           'A read of an input stream, a rewind of one to a '
-          + '[`StreamMark`](../../reference/core/base/StreamMark.md#rewind), or '
-          + 'a print or write to an output stream, where the stream is '
-          + '[closed](../../reference/core/base/OutputStream.md#close): by the '
-          + 'program, or by the evaluating context, as a tool closes stdin '
-          + 'once it has read it itself (see [input '
+          + '[`StreamMark`](../../../src/flan-system/skeletons/core/base/StreamMark.flan#rewind), '
+          + 'or a print or write to an output stream, where the stream is '
+          + '[closed](../../../src/flan-system/skeletons/core/base/OutputStream.flan#close): '
+          + 'by the program, or by the evaluating context, as a tool closes '
+          + 'stdin once it has read it itself (see [input '
           + 'streams](../runtime/streams.md#input-streams)). Located at the '
           + 'method call.',
         forms: [
@@ -1247,8 +1253,9 @@ export class ProblemDocs {
           + '`intrinsics.exit` ``. (A name the vat grants, such as `stdout`, '
           + 'is never unbound in a program which takes its grant through its '
           + 'free names: see [vats](../runtime/vats.md).) _span_, present where '
-          + '[`vats.make()`](../../reference/core/base/Vats.md#make) raises '
-          + 'it, is the variable\'s span in the program the vat is made of.'
+          + '[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make) '
+          + 'raises it, is the variable\'s span in the program the vat is made '
+          + 'of.'
       }],
 
       ['UnpairedSurrogateNotPrintable', {

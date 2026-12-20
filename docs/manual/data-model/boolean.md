@@ -33,8 +33,9 @@ Flan adds nothing to the FVAL1 syntax of a `boolean`.
 These are the methods of the [class](../runtime/class.md) `Boolean`, which every
 value of type `boolean` is of; `Boolean` is under `Value`. Besides the
 [universal methods](README.md#universal-methods), a `boolean` has the one which
-the class's [reference page](../../reference/core/base/Boolean.md) specifies,
-the logical "not" (`!x`).
+the class's [reference
+page](../../../src/flan-system/skeletons/core/base/Boolean.flan) specifies, the
+logical "not" (`!x`).
 
 The [boolean operators](../flan/operators.md#boolean-operators) `&&` and `||`
 are not methods.

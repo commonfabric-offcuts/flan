@@ -13,8 +13,9 @@ each [message](../data-model/message.md#flan-syntax), and each array and record
 literal with an expression, a spread, or a `delete` entry in it begins with a
 call of its methods that make arrays and records. It also has getters for some
 of the built-in classes; the method
-[`.iota()`](../../reference/core/base/Intrinsics.md#iota), which makes an
-`iota`; and the getter [`.exit`](../../reference/core/base/Intrinsics.md#exit),
+[`.iota()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota),
+which makes an `iota`; and the getter
+[`.exit`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#exit),
 the vat's exit breaker. It is a [built-in
 object](./README.md#the-global-environment), which every program has as
 `intrinsics` without importing it (see below); apart from `iota` and `exit`, it
@@ -36,7 +37,7 @@ standard set itself, as `intrinsics`, the same in every vat, which the `core:`
 sources' own code is evaluated with. It is of no vat, so it has no `iota` to
 make, and no `exit`: a call of either is the error for a method or a getter
 which the object lacks. Its [reference
-page](../../reference/core/intrinsics.md) has an example.
+page](../../../src/flan-system/skeletons/core/intrinsics.flan) has an example.
 
 ## The value
 
@@ -63,25 +64,28 @@ true
 
 ## Methods
 
-Besides [an object's](../../reference/core/base/Object.md), the intrinsics
-object has the methods of the class `Intrinsics`, which its [reference
-page](../../reference/core/base/Intrinsics.md) specifies:
+Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
+the intrinsics object has the methods of the class `Intrinsics`, which its
+[reference page](../../../src/flan-system/skeletons/core/base/Intrinsics.flan)
+specifies:
 
 * One for each binary operator of these sorts: comparison, arithmetic, bitwise,
   coercion, and instance-test. The [comparisons' page](./comparison.md) has what
   the comparison methods do.
 * What the other forms call:
-  [`.interpolate()`](../../reference/core/base/Intrinsics.md#interpolate),
-  [`.pickle()`](../../reference/core/base/Intrinsics.md#pickle),
-  [`.message()`](../../reference/core/base/Intrinsics.md#message),
-  [`.array()`](../../reference/core/base/Intrinsics.md#array-1),
-  [`.emptyArray()`](../../reference/core/base/Intrinsics.md#emptyarray), and
-  [`.record()`](../../reference/core/base/Intrinsics.md#record-1).
+  [`.interpolate()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#interpolate),
+  [`.pickle()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#pickle),
+  [`.message()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#message),
+  [`.array()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#array-1),
+  [`.emptyArray()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#emptyarray),
+  and
+  [`.record()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#record-1).
 * A getter for each of some built-in classes, by the class's name, for the forms
   that parsing generates. A program reaches the classes through
   [`core:base`](./imports.md#core) instead.
-* [`.iota()`](../../reference/core/base/Intrinsics.md#iota) and
-  [`.exit`](../../reference/core/base/Intrinsics.md#exit).
+* [`.iota()`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#iota)
+  and
+  [`.exit`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#exit).
 
 Each argument of a method must be a value. A call with a number of arguments
 which the method does not take is a [runtime

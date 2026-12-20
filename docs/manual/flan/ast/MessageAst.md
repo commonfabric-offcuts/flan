@@ -16,9 +16,9 @@ arguments' values.
 * `args`: the positional arguments, in order.
 * `keywords`: the keyword arguments as pairs, in the order written: each
   keyword, a `symbol`, followed by its expression, as
-  [`.with()`](../../../reference/core/base/Record.md#with) takes its arguments.
-  An even number of elements, with no keyword twice. Not present if the message
-  has none.
+  [`.with()`](../../../../src/flan-system/skeletons/core/base/Record.flan#with)
+  takes its arguments. An even number of elements, with no keyword twice. Not
+  present if the message has none.
 
 Each of `args` is evaluated, then each expression of `keywords`, in order. An
 argument whose expression produces `void` is a runtime error, located at the

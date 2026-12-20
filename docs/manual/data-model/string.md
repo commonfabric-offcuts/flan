@@ -298,7 +298,8 @@ $ flan
 These are the methods of the [class](../runtime/class.md) `String`, which every
 value of type `string` is of; `String` is under `Value`. Besides the [universal
 methods](README.md#universal-methods), a string has the ones which the class's
-[reference page](../../reference/core/base/String.md) specifies.
+[reference page](../../../src/flan-system/skeletons/core/base/String.flan)
+specifies.
 
 A string's elements are its code points, each given as a one-code-point string
 (a lone surrogate counting as one), and indexed from zero counting code points,
@@ -314,9 +315,9 @@ not a one-code-point string, and a sequence that is not a `string`, are errors.
 ## Display width
 
 A string's display width, its
-[`.displayWidth`](../../reference/core/base/String.md#displaywidth), is the
-number of monospace cells the string occupies when written on one line. It is
-measured as the `fvi` manual's [terminal output
+[`.displayWidth`](../../../src/flan-system/skeletons/core/base/String.flan#displaywidth),
+is the number of monospace cells the string occupies when written on one line.
+It is measured as the `fvi` manual's [terminal output
 page](../fvi/fvi-tty.md#the-right-margin) defines columns (grapheme clusters,
 Unicode East Asian Width and emoji data), so that a wide character counts two, a
 combining mark counts none, and an emoji sequence counts two as one cluster.

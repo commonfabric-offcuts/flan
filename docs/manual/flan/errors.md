@@ -806,9 +806,9 @@ unbound variable:
   span :: ?Span }`. A program can catch it where it arises as the program
   runs (from an AST made otherwise than by parsing); one found before the
   program runs is not catchable by the program. One which
-  [`vats.make()`](../../reference/core/base/Vats.md#make) finds in the program
-  it is given is an error of that call, which the making program can catch, with
-  the variable's span in the given program as `span`.
+  [`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make)
+  finds in the program it is given is an error of that call, which the making
+  program can catch, with the variable's span in the given program as `span`.
 
 Four runtime errors are found when a program is prepared, before any of it
 is evaluated: an [import](./imports.md#imports) of what is not there, or a
@@ -837,9 +837,10 @@ Their problems are [`ImportNoSource`](#importnosource),
 [`ImportNoName`](#importnoname),
 [`ImportNoNamespaceName`](#importnonamespacename), and
 [`MutableGuard`](#mutableguard). As with an unbound variable, one which
-[`vats.make()`](../../reference/core/base/Vats.md#make) finds in the program it
-is given is an error of that call, which the making program can catch, with the
-import's (or the reference's) span in the given program as `span`.
+[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make)
+finds in the program it is given is an error of that call, which the making
+program can catch, with the import's (or the reference's) span in the given
+program as `span`.
 
 An AST made otherwise than by parsing (see [Flan AST types](./ast/README.md)) may
 hold an assignment the parser would reject, which fails when it is
@@ -915,28 +916,25 @@ Some objects' methods raise several of these, as follows:
   `RewindableInputStream`; got a value of class `<class>`. ``, or
   [`StreamNotRewindable`](#streamnotrewindable) for a plain `InputStream`;
   for the keyword argument `split` of
-  [`string.reader`](../../reference/core/base/StringFormat.md#reader),
-  besides the runtime's `` Method `.reader()` takes no keyword argument
-  `<key>`. `` (or `.readToEnd()`) for one it does not take (`format` included,
-  since the format is the one whose method is called, and `split` for any format
-  but `string`),
+  [`string.reader`](../../../src/flan-system/skeletons/core/base/StringFormat.flan#reader),
+  besides the runtime's
+  `` Method `.reader()` takes no keyword argument `<key>`. `` (or
+  `.readToEnd()`) for one it does not take (`format` included, since the format
+  is the one whose method is called, and `split` for any format but `string`),
   `` Keyword argument `<key>` must be <expected>; got a value of class
-  `<class>`. `` and
-  `` Unknown read split: `<name>`. ``;
-  and for a read which the stream's source of bytes fails, as a host's
-  input does with an I/O error, `` Cannot read from `<stream>`: <problem>. ``
-  (or <code>Cannot read from an input stream: <i>problem</i>.</code> for a
-  stream with no name), where _problem_ is what the source said: for a host's
-  input, the error's code alone, such as `EIO` (the POSIX name of the error), so
-  that the message is the same wherever the tool runs. Each is located at the
-  method call. Input
-  which `.readToEnd()` or a reader's `.read()` cannot read in its format is the
-  format's syntax error,
-  located in the input as a whole and named by the stream's name, as
-  `stdin:2:5:` (see [mixing reads](../runtime/streams.md#mixing-reads)).
-  Each runtime error here has a problem, listed under [the problems of
-  options and I/O](#the-problems-of-options-and-io); a syntax error does not
-  yet.
+  `<class>`. `` and `` Unknown read split: `<name>`. ``; and for a read which
+  the stream's source of bytes fails, as a host's input does with an I/O error,
+  `` Cannot read from `<stream>`: <problem>. `` (or <code>Cannot read from an
+  input stream: <i>problem</i>.</code> for a stream with no name), where
+  _problem_ is what the source said: for a host's input, the error's code alone,
+  such as `EIO` (the POSIX name of the error), so that the message is the same
+  wherever the tool runs. Each is located at the method call. Input which
+  `.readToEnd()` or a reader's `.read()` cannot read in its format is the
+  format's syntax error, located in the input as a whole and named by the
+  stream's name, as `stdin:2:5:` (see [mixing
+  reads](../runtime/streams.md#mixing-reads)). Each runtime error here has a
+  problem, listed under [the problems of options and
+  I/O](#the-problems-of-options-and-io); a syntax error does not yet.
 * The messages of a [data format](../runtime/data-formats.md)'s `parse`:
   for a first argument which is neither a `string` nor a `blob`,
   `` Argument 1 of `.parse()` must be a `String` or a `Blob`; got a value of
@@ -1531,8 +1529,9 @@ span :: ?Span }`.
 An [import](./imports.md#imports) of a name its source does not bind, found when
 the program is prepared, before any of it is evaluated. _name_ is the source's
 binding's name, as the import writes it before any renaming. _span_, present
-where [`vats.make()`](../../reference/core/base/Vats.md#make) raises it, is the
-import's span in the program the vat is made of.
+where
+[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make)
+raises it, is the import's span in the program the vat is made of.
 
 #### ImportNoNamespaceName
 
@@ -1544,8 +1543,8 @@ name :: Symbol, source :: String, span :: ?Span }`.
 A reference to a namespace [import](./imports.md#imports)'s binding of a name
 its source does not bind, found when the program is prepared, before any of it
 is evaluated. Located at the first such reference. _span_, present where
-[`vats.make()`](../../reference/core/base/Vats.md#make) raises it, is that
-reference's span in the program the vat is made of.
+[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make)
+raises it, is that reference's span in the program the vat is made of.
 
 #### ImportNoSource
 
@@ -1556,7 +1555,8 @@ Problem: `core.problem.ImportNoSource@1 { source :: String, span :: ?Span }`.
 An [import](./imports.md#imports) from a source which the context the program is
 prepared in does not offer (see [import sources](../runtime/imports.md)): one no
 context has, or one this one leaves out, such as `sys:` in a user program.
-_span_, present where [`vats.make()`](../../reference/core/base/Vats.md#make)
+_span_, present where
+[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make)
 raises it, is the import's span in the program the vat is made of.
 
 #### IndexNotInt
@@ -1637,9 +1637,9 @@ Problem: `core.problem.MarkReleased@1 {}`.
 
 * `Cannot rewind to a released mark.`
 
-[`.rewind()`](../../reference/core/base/StreamMark.md#rewind) on a
-[`StreamMark`](../runtime/streams.md#streammark) that has already been released
-or invalidated by rewinding to an earlier mark.
+[`.rewind()`](../../../src/flan-system/skeletons/core/base/StreamMark.flan#rewind)
+on a [`StreamMark`](../runtime/streams.md#streammark) that has already been
+released or invalidated by rewinding to an earlier mark.
 
 #### MethodNotOverridable
 
@@ -1680,8 +1680,8 @@ A [guard](./guards.md#names-in-a-guard) whose name refers to a mutable
 block, at the top level, or as a class's instance or static variable). Found
 when the program is prepared, before any of it is evaluated. Located at the
 guard name. _span_, present where
-[`vats.make()`](../../reference/core/base/Vats.md#make) raises it, is that
-reference's span in the program the vat is made of.
+[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make)
+raises it, is that reference's span in the program the vat is made of.
 
 #### NegativeExponent
 
@@ -2009,17 +2009,17 @@ expected :: [...Symbol], className :: Symbol }`.
 
 A part of a construct whose result is of a class it does not take. A call whose
 message is made as it runs, and the [method
-`message`](../../reference/core/base/Intrinsics.md#message), report positional
-arguments which are not an `array` as `Arguments`, and keyword arguments which
-are not a `record` as `Keyword arguments`, at that expression (or the call); and
-an application of a message reports a message which is not a `message` as
-`Message to apply`, at the message: `[1](*1)` reports `` Message to apply must
-be a `Message`; got a value of class `Int`. `` (A spread is not such a part: an
-argument spread, an array or record literal's spread, and a keyword spread
-convert a value of another class with the intrinsics object's `infix as` first,
-so `f(...1)`, `[...1]`, and `{ ...1 }` report the conversion's error, ``Cannot
-convert a value of class `Int` to class `Array`.`` or ``…to class `Record`.``,
-at the spread's expression; see [spreads and
+`message`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#message),
+report positional arguments which are not an `array` as `Arguments`, and keyword
+arguments which are not a `record` as `Keyword arguments`, at that expression
+(or the call); and an application of a message reports a message which is not a
+`message` as `Message to apply`, at the message: `[1](*1)` reports `` Message to
+apply must be a `Message`; got a value of class `Int`. `` (A spread is not such
+a part: an argument spread, an array or record literal's spread, and a keyword
+spread convert a value of another class with the intrinsics object's `infix as`
+first, so `f(...1)`, `[...1]`, and `{ ...1 }` report the conversion's error,
+``Cannot convert a value of class `Int` to class `Array`.`` or ``…to class
+`Record`.``, at the spread's expression; see [spreads and
 `as`](./operators.md#spreads-and-as). Called directly, `concat` and `overlay`
 convert nothing: `[1].concat(2)` reports `` Argument 1 of `.concat()` must be an
 `Array`; got a value of class `Int`. `` at the argument. An array or record
@@ -2027,17 +2027,18 @@ literal's computed keys and hole counts are arguments of the methods the literal
 desugars to, whose own messages report them: `{ (1): 1 }` reports `` Argument 1
 of `.record()` must be a `Symbol` or a `String`; got a value of class `Int`. ``,
 at the argument.) The [method
-`pickle`](../../reference/core/base/Intrinsics.md#pickle) reports a tag which is
-not a `symbol` the same way, as `Pickle tag`, at the call: `#(1)(2)` reports ``
-Pickle tag must be a `Symbol`; got a value of class `Int`. `` So does the
-[method `message`](../../reference/core/base/Intrinsics.md#message) a name which
-is not a `symbol`, as `Message name`: `#.(1)()` reports `` Message name must be
-a `Symbol`; got a value of class `Int`. `` An [`if`](./blocks.md#if)'s test
-which produces a value other than a `boolean` reports `If test`, at the test:
-`if (1) { => 2 }` reports `` If test must be a `Boolean`; got a value of class
-`Int`. `` A [vat](../runtime/vats.md)'s `init()` reports a grant which is not a
-`record`, where its program takes it through the names it uses free, as `The
-vat's grant`, at the call.
+`pickle`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#pickle)
+reports a tag which is not a `symbol` the same way, as `Pickle tag`, at the
+call: `#(1)(2)` reports `` Pickle tag must be a `Symbol`; got a value of class
+`Int`. `` So does the [method
+`message`](../../../src/flan-system/skeletons/core/base/Intrinsics.flan#message)
+a name which is not a `symbol`, as `Message name`: `#.(1)()` reports `` Message
+name must be a `Symbol`; got a value of class `Int`. `` An
+[`if`](./blocks.md#if)'s test which produces a value other than a `boolean`
+reports `If test`, at the test: `if (1) { => 2 }` reports `` If test must be a
+`Boolean`; got a value of class `Int`. `` A [vat](../runtime/vats.md)'s `init()`
+reports a grant which is not a `record`, where its program takes it through the
+names it uses free, as `The vat's grant`, at the call.
 
 #### PrintFormatUnknown
 
@@ -2130,12 +2131,12 @@ Problem: `core.problem.StreamClosed@1 { objectName :: ?Symbol, kind :: Symbol
 * `Cannot read from an input stream: it is closed.`
 
 A read of an input stream, a rewind of one to a
-[`StreamMark`](../../reference/core/base/StreamMark.md#rewind), or a print or
-write to an output stream, where the stream is
-[closed](../../reference/core/base/OutputStream.md#close): by the program, or by
-the evaluating context, as a tool closes stdin once it has read it itself (see
-[input streams](../runtime/streams.md#input-streams)). Located at the method
-call.
+[`StreamMark`](../../../src/flan-system/skeletons/core/base/StreamMark.flan#rewind),
+or a print or write to an output stream, where the stream is
+[closed](../../../src/flan-system/skeletons/core/base/OutputStream.flan#close):
+by the program, or by the evaluating context, as a tool closes stdin once it has
+read it itself (see [input streams](../runtime/streams.md#input-streams)).
+Located at the method call.
 
 #### StreamNotRewindable
 
@@ -2416,8 +2417,8 @@ such as `import { json } from core:dataFormats` ``; for `globals`, ``; use
 `intrinsics.exit` ``. (A name the vat grants, such as `stdout`, is never unbound
 in a program which takes its grant through its free names: see
 [vats](../runtime/vats.md).) _span_, present where
-[`vats.make()`](../../reference/core/base/Vats.md#make) raises it, is the
-variable's span in the program the vat is made of.
+[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make)
+raises it, is the variable's span in the program the vat is made of.
 
 #### UnpairedSurrogateNotPrintable
 
@@ -2575,8 +2576,8 @@ run](#errors-which-end-the-run)), as do a program's own syntax and AST
 errors, and the errors found when a program is prepared (an unbound variable
 `fvi` finds first, an import of what is not there), which arise before it
 runs. Those found in a program a vat is made of are errors of the
-[`vats.make()`](../../reference/core/base/Vats.md#make) call, which the making
-program can catch.
+[`vats.make()`](../../../src/flan-system/skeletons/core/base/Vats.flan#make)
+call, which the making program can catch.
 
 A problem's name for why something failed, and the direction for errors no
 `catch` in a vat can catch (below), follow E's broken references: in E, a

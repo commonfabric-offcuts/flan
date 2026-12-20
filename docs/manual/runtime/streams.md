@@ -29,12 +29,13 @@ a stream it gives none for is not bound. A stream a
 
 ## Methods
 
-Besides [an object's](../../reference/core/base/Object.md), an output stream has
-the methods which the class's [reference
-page](../../reference/core/base/OutputStream.md) specifies: `.printStr()` and
-`.writeBytes()`, `.close()`, and the getters `.isTerminal` and `.columns`. Every
-method but the getters produces [`void`](../flan/evaluation.md#producing-void):
-a call of one is for what it does.
+Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
+an output stream has the methods which the class's [reference
+page](../../../src/flan-system/skeletons/core/base/OutputStream.flan) specifies:
+`.printStr()` and `.writeBytes()`, `.close()`, and the getters `.isTerminal` and
+`.columns`. Every method but the getters produces
+[`void`](../flan/evaluation.md#producing-void): a call of one is for what it
+does.
 
 The getters are facts about where the output goes, which the evaluating context
 gives the stream; they are readable whether or not the stream is closed. In
@@ -65,8 +66,8 @@ $ flan
 ## The style of a printed string
 
 The keyword argument of
-[`.printStr()`](../../reference/core/base/OutputStream.md#printstr), which it may
-be given or not, is:
+[`.printStr()`](../../../src/flan-system/skeletons/core/base/OutputStream.flan#printstr),
+which it may be given or not, is:
 
 * `style :: ?Record`: the style. Without it, the output is plain.
 
@@ -122,14 +123,14 @@ A stream may be closed by the evaluating context as well as by the program:
 a tool which reads stdin itself, as `flan` reads a program given as `-` and
 `fvi` reads its input values, closes it once that reading is done, for the
 program too. Reading a closed stream is an error, not the end of the input (see
-[`.close()`](../../reference/core/base/InputStream.md#close)).
+[`.close()`](../../../src/flan-system/skeletons/core/base/InputStream.flan#close)).
 
 ### Methods
 
-Besides [an object's](../../reference/core/base/Object.md), an input stream has
-the methods which the class's [reference
-page](../../reference/core/base/InputStream.md) specifies: reads of bytes,
-`.close()`, and `.isTerminal`. It has no `.columns`.
+Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
+an input stream has the methods which the class's [reference
+page](../../../src/flan-system/skeletons/core/base/InputStream.flan) specifies:
+reads of bytes, `.close()`, and `.isTerminal`. It has no `.columns`.
 
 The stream knows no format: a program reads a value from it with a
 [data format](./data-formats.md)'s `readToEnd`, which takes the stream as an
@@ -236,7 +237,8 @@ Three things to keep in mind when wrapping a stream:
 Besides everything [`InputStream`](#input-streams) has, a rewindable input
 stream has `.mark()`, which places a [`StreamMark`](#streammark), and
 `.location`, which the class's [reference
-page](../../reference/core/base/RewindableInputStream.md) specifies.
+page](../../../src/flan-system/skeletons/core/base/RewindableInputStream.flan)
+specifies.
 
 ### Crossing between vats
 
@@ -259,7 +261,7 @@ to the vat that created it:
 
 A `StreamMark` (in [`core:base`](./imports.md#core), directly under `Object`,
 not constructable with `new`) is a handle returned by
-[`.mark()`](../../reference/core/base/RewindableInputStream.md#mark).
+[`.mark()`](../../../src/flan-system/skeletons/core/base/RewindableInputStream.flan#mark).
 
 Within the limit a mark is given, `maxBytes: n`, byte reads (`readByte()`,
 `readBytes()`) are exact: all _n_ bytes may be read, and reading past _n_ when
@@ -279,9 +281,10 @@ unspecified until you rewind or release.
 
 #### Methods
 
-Besides [an object's](../../reference/core/base/Object.md), a mark has
-`.rewind()`, `.release()`, and `.isLive`, which the class's [reference
-page](../../reference/core/base/StreamMark.md) specifies.
+Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
+a mark has `.rewind()`, `.release()`, and `.isLive`, which the class's
+[reference page](../../../src/flan-system/skeletons/core/base/StreamMark.flan)
+specifies.
 
 A program which tries one format and then another rewinds between them, and
 releases the mark however the trying ends:

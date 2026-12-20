@@ -36,10 +36,11 @@ true
 
 ## Methods
 
-Besides [an object's](../../reference/core/base/Object.md), a breaker has one
-method, `.break()`, which ends the evaluation of its `block`. The class's
-[reference page](../../reference/core/base/Breaker.md) specifies it. That of the
-[exit breaker](#the-exit-breaker) is different, and is below.
+Besides [an object's](../../../src/flan-system/skeletons/core/base/Object.flan),
+a breaker has one method, `.break()`, which ends the evaluation of its `block`.
+The class's [reference
+page](../../../src/flan-system/skeletons/core/base/Breaker.flan) specifies it.
+That of the [exit breaker](#the-exit-breaker) is different, and is below.
 
 ## The exit breaker
 

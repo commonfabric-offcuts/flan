@@ -294,9 +294,9 @@ expression operator is what may follow an expression to go on with it.
   method decides what it accepts): `it.hash(@fid1)`, `it.hash(it[@algorithm])`,
   `it.hash(...it[@args])`. Which methods a value has is a matter of its
   [class](../runtime/class.md), whose page in the
-  [reference](../../reference/core/base.md) specifies them, and a method the
-  receiver's class does not have is a runtime error. A trailing comma in the
-  argument list is a syntax error.
+  [reference](../../../src/flan-system/skeletons/core/base.flan) specifies them,
+  and a method the receiver's class does not have is a runtime error. A trailing
+  comma in the argument list is a syntax error.
 * `.name` is a **getter call**, which calls the receiver's **getter**, the
   method `get name`: it retrieves a named property of the receiver itself, such
   as its length or its class, as the getter of that name yields it. A getter
