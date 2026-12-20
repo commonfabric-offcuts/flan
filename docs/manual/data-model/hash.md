@@ -49,8 +49,9 @@ and the payload may be empty: `#base64[fid1:]` is a hash of no bytes.
   (``Cannot use the hash tag `<tag>` in FVAL1: it is not a valid tag.``), as
   for a [`pickle`](pickle.md).
 * Whitespace and comments may come between the `[` and the tag, and between
-  the tag and the `:`, as between a [`record`](record.md)'s key and its `:`:
-  `#base64[fid1:AQID]` and `#base64 [ fid1 : AQID ]` are the same.
+  the tag and the `:`, as between a
+  [`record`](../../../src/flan-system/skeletons/core/base/Record.flan)'s key and
+  its `:`: `#base64[fid1:AQID]` and `#base64 [ fid1 : AQID ]` are the same.
 * What comes first inside the brackets tells a hash from a `blob`: a quoted
   tag, or a run of characters that a `:` follows (after any whitespace and
   comments), is a tag. Hex and base64 digits can also be the characters of a

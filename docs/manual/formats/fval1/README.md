@@ -322,9 +322,10 @@ Where each group's productions and rules are defined:
   telling a hash from a `blob`.
 * [`quant`](../../data-model/quant.md#fval1-syntax): the word `quant`, the
   unit, and the one number.
-* [`array`](../../data-model/array.md#fval1-syntax): elements and holes.
-* [`record`](../../data-model/record.md#fval1-syntax): keys, quoting, and
-  duplicates.
+* [`array`](../../../../src/flan-system/skeletons/core/base/Array.flan#fval1-syntax):
+  elements and holes.
+* [`record`](../../../../src/flan-system/skeletons/core/base/Record.flan#fval1-syntax):
+  keys, quoting, and duplicates.
 * [`pickle`](../../data-model/pickle.md#fval1-syntax): the tag and the
   payload.
 * [`message`](../../data-model/message.md#fval1-syntax): the `#.`, the name,

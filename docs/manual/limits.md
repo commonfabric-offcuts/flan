@@ -36,7 +36,7 @@ and points to where it is defined or where it comes from.
   [Tags](./data-model/README.md#tags).
 * An unquoted record key is in the tag syntax, under its limits, or is a minimal
   whole number of up to 1024 digits, a symbol's limit. Defined in:
-  [`record`](./data-model/record.md#fval1-syntax).
+  [`record`](../../src/flan-system/skeletons/core/base/Record.flan#fval1-syntax).
 * FVAL1 and FVJ1 carry a pickle only with a type tag, and a hash only with a
   tag in the tag syntax. Defined in: [Tags in
   interchange](./data-model/README.md#tags-in-interchange).
@@ -55,7 +55,8 @@ within a symbol's limit of 1024 code points (below).
   would round to zero, is a syntax error. Defined in:
   [`float`](../../src/flan-system/skeletons/core/base/Float.flan#fval1-syntax).
 * A hole run <code>hole &#42; <i>N</i></code> has _N_ of at least 1, with no
-  maximum. Defined in: [`array`](./data-model/array.md#fval1-syntax).
+  maximum. Defined in:
+  [`array`](../../src/flan-system/skeletons/core/base/Array.flan#fval1-syntax).
 * A JSON number too large in magnitude for a double is a syntax error, and one
   too small rounds to zero. Defined in: [JSON
   reading](./formats/json.md#reading).
@@ -115,7 +116,7 @@ within a symbol's limit of 1024 code points (below).
   [Values](./data-model/README.md#values).
 * A record has at most one property per key, and a record literal, JSON object,
   or FVJ1 object naming a key twice is a syntax error. Defined in:
-  [`record`](./data-model/record.md#fval1-syntax).
+  [`record`](../../src/flan-system/skeletons/core/base/Record.flan#fval1-syntax).
 * An FVJ1 implementation states the sizes it guarantees, each at or above a
   floor: arrays of 2^24 elements, records of 2^14 members, strings and byte
   sequences of 2^24, symbol keys and record keys of 2^10 code points, depth of

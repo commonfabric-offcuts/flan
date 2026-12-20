@@ -47,9 +47,10 @@ Two values are **equal** when they are of the same type and have the same
 content. Any two values can be compared, and the answer is never an error.
 What "the same content" means for each type:
 
-* [`array`](array.md) -- The same length, and at each index either both have
-  a hole, or both have an element and the two elements are equal. A hole is
-  equal to no element, `undefined` and `null` included.
+* [`array`](../../../src/flan-system/skeletons/core/base/Array.flan) -- The same
+  length, and at each index either both have a hole, or both have an element and
+  the two elements are equal. A hole is equal to no element, `undefined` and
+  `null` included.
 * [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan) -- The same
   bytes, in the same order.
 * [`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan) -- The
@@ -70,8 +71,9 @@ What "the same content" means for each type:
 * [`quant`](quant.md) -- Equal units, and equal values. The values are equal
   as an `int` or a `float` is, so a `quant` with an `int` value is not equal
   to one with a `float` value.
-* [`record`](record.md) -- The same keys, and under each key, equal values.
-  Properties have no order, so the order they were written in has no bearing.
+* [`record`](../../../src/flan-system/skeletons/core/base/Record.flan) -- The
+  same keys, and under each key, equal values. Properties have no order, so the
+  order they were written in has no bearing.
 * [`string`](../../../src/flan-system/skeletons/core/base/String.flan) -- The
   same code points, in the same order. Nothing is normalized: a letter with an
   accent is not equal to the same letter followed by a combining accent. An
@@ -122,9 +124,10 @@ after `undefined`.
 
 Two values of one type are in the order the type defines:
 
-* [`array`](array.md) -- By the first index at which the two differ: a hole
-  is before any element, and two elements are in their own order. An array
-  which is the beginning of another is before it.
+* [`array`](../../../src/flan-system/skeletons/core/base/Array.flan) -- By the
+  first index at which the two differ: a hole is before any element, and two
+  elements are in their own order. An array which is the beginning of another is
+  before it.
 * [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan) -- By the
   first byte at which the two differ, the lesser byte first. A `blob` which is
   the beginning of another is before it.
@@ -144,12 +147,12 @@ Two values of one type are in the order the type defines:
 * [`quant`](quant.md) -- By unit, and for two of one unit, by value. The
   values are in the order of any two values, so of two `quant`s of one unit,
   one with a `float` value is before one with an `int` value.
-* [`record`](record.md) -- By the first property at which the two differ,
-  taking each record's properties in the order of their keys (as symbols
-  are ordered, by name): if the two keys differ, the record with the key
-  which is before the other's is before the other, and if the keys are the
-  same, the two values are in their own order. A record whose properties are the first ones of another is before
-  it.
+* [`record`](../../../src/flan-system/skeletons/core/base/Record.flan) -- By the
+  first property at which the two differ, taking each record's properties in the
+  order of their keys (as symbols are ordered, by name): if the two keys differ,
+  the record with the key which is before the other's is before the other, and
+  if the keys are the same, the two values are in their own order. A record
+  whose properties are the first ones of another is before it.
 * [`string`](../../../src/flan-system/skeletons/core/base/String.flan) -- By the
   first code point at which the two differ, the lesser code point first, an
   unpaired surrogate being a code point like any other. A string which is the
@@ -204,15 +207,17 @@ For two values of one type, the intra-type comparisons are the comparisons
 for any two values, parts and all, but for two types, `float` and `quant`.
 So they differ from those comparisons only at the top: what is compared
 must be of one type, and two `float`s or two `quant`s are compared their
-own way. The parts of an [`array`](array.md), a [`record`](record.md), a
+own way. The parts of an
+[`array`](../../../src/flan-system/skeletons/core/base/Array.flan), a
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan), a
 [`pickle`](pickle.md), or a [`message`](message.md) are compared as
-[equality](#equality) and the [order](#order) compare them, a `float` among them included, so that two
-arrays of different lengths, two records of different keys, and two
-pickles of different tags are compared, not an error: `[1, 2]` is not
-equal to `[1, 2, 3]`, and is before it. Two
-[`object`](../runtime/object.md)s are of one type whatever their classes,
-and are compared by identity, and ordered by class and sequence number, as
-[the order](#order) has them.
+[equality](#equality) and the [order](#order) compare them, a `float` among them
+included, so that two arrays of different lengths, two records of different
+keys, and two pickles of different tags are compared, not an error: `[1, 2]` is
+not equal to `[1, 2, 3]`, and is before it. Two
+[`object`](../runtime/object.md)s are of one type whatever their classes, and
+are compared by identity, and ordered by class and sequence number, as [the
+order](#order) has them.
 
 The two types compared their own way:
 
@@ -249,7 +254,8 @@ and
 
 ## Types
 
-* [`array`](array.md) -- `[1, "x", null]`
+* [`array`](../../../src/flan-system/skeletons/core/base/Array.flan) --
+  `[1, "x", null]`
 * [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan) --
   `#0x[01ab9927 5678]`
 * [`boolean`](../../../src/flan-system/skeletons/core/base/Boolean.flan) --
@@ -262,7 +268,8 @@ and
 * [`null`](../../../src/flan-system/skeletons/core/base/Null.flan) -- `null`
 * [`pickle`](pickle.md) -- `#MyType@123 { x: 876 }`
 * [`quant`](quant.md) -- `#quant[durationNsec: 123123456]`
-* [`record`](record.md) -- `{ key: "value", otherKey: ["other", "value"] }`
+* [`record`](../../../src/flan-system/skeletons/core/base/Record.flan) --
+  `{ key: "value", otherKey: ["other", "value"] }`
 * [`string`](../../../src/flan-system/skeletons/core/base/String.flan) --
   `"I am stringy!"`
 * [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan) --
@@ -397,7 +404,8 @@ component ::= identifier
   identifier are not. The same limits bound each unquoted form built from
   components: Flan's broader unquoted tags, unquoted
   [symbols](../../../src/flan-system/skeletons/core/base/Symbol.flan) (with a
-  version or without), and unquoted [record keys](record.md).
+  version or without), and unquoted [record
+  keys](../../../src/flan-system/skeletons/core/base/Record.flan).
 * Text past a limit is outside the syntax, like any other text that does not
   fit it: a syntax error where it is read unquoted, and written quoted where
   a quoted form exists, as for a long symbol or record key. FVAL1 cannot
@@ -417,10 +425,11 @@ A tag's text is the string of the
 getter call `.tag` yields, and a symbol whose string is a tag is written
 unquoted: `@Donut@2`, `@fid1`.
 
-The tag syntax is also the unquoted syntax of a [record key](record.md), along
-with minimal whole numbers: `{ Tag@1: 1, com.example.Thing@2: 2, a: 3 }`. The
-key is the tag's text, as a string, and its place is a tag's place, so an
-unquoted key is one token like any other tag.
+The tag syntax is also the unquoted syntax of a [record
+key](../../../src/flan-system/skeletons/core/base/Record.flan), along with
+minimal whole numbers: `{ Tag@1: 1, com.example.Thing@2: 2, a: 3 }`. The key is
+the tag's text, as a string, and its place is a tag's place, so an unquoted key
+is one token like any other tag.
 
 ### Tags in interchange
 
@@ -713,4 +722,5 @@ possibilities, not commitments.
   [section
   5](../../../archive/labs/docs/specs/space-model-formal-spec/2-hash-byte-format.md#5-object-key-sorting):
   object keys in the order of their UTF-8 bytes, which is the code point order
-  of a [`record`](record.md)'s keys in the [order](#order).
+  of a [`record`](../../../src/flan-system/skeletons/core/base/Record.flan)'s
+  keys in the [order](#order).

@@ -41,11 +41,10 @@ is a symbol whose string is the tag's text, and [`.hash()`](./Any.flan#hash)
 names its algorithm with a symbol. A tag is written in its own syntax after a
 pickle's `#` and before a hash's `:`, never as a symbol literal there.
 
-A [`record`](../../../../../docs/manual/data-model/record.md)'s keys are symbols
-too. A key is written as its name, in a record's own key syntax
-(`{ a: 1, "x y": 2 }`), never as a symbol literal, so a quoted key looks like a
-string but is the symbol of that name. Like any symbol, a key is at most 1024
-code points.
+A [`record`](./Record.flan)'s keys are symbols too. A key is written as its
+name, in a record's own key syntax (`{ a: 1, "x y": 2 }`), never as a symbol
+literal, so a quoted key looks like a string but is the symbol of that name.
+Like any symbol, a key is at most 1024 code points.
 
 ## FVAL1 syntax
 

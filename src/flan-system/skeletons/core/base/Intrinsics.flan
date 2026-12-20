@@ -64,8 +64,7 @@ export final class Intrinsics extends Object {
 
   ---
   Makes an [`array`](./Array.flan) of the arguments, in order. An [array
-  literal](../../../../../docs/manual/data-model/array.md#flan-syntax) such as
-  `[x, y]` calls this.
+  literal](./Array.flan#flan-syntax) such as `[x, y]` calls this.
 
   ```console
   $ flan

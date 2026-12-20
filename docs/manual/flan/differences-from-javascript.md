@@ -116,20 +116,22 @@ expression (`r["a"]`, `{ ("a"): 1 }`), for familiarity.
 
 Defined in:
 [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan),
-[`record`](../data-model/record.md).
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan).
 
 ### A record's keys have no order
 
 A JavaScript object keeps its properties in an order: integer-like keys
 first, ascending, then the others in the order they were added. A
-Flan [`record`](../data-model/record.md)'s properties have no order: two
-records with the same properties are equal, whatever order they were
-written in, and each format writes the properties sorted by key.
+Flan [`record`](../../../src/flan-system/skeletons/core/base/Record.flan)'s
+properties have no order: two records with the same properties are equal,
+whatever order they were written in, and each format writes the properties
+sorted by key.
 
 Why: values are data, so a value is its content and nothing else, and the
 text of a record is fully determined by its content.
 
-Defined in: [`record`](../data-model/record.md#overview-and-semantics).
+Defined in:
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan#overview-and-semantics).
 
 ### `undefined` and `null` are ordinary values
 
@@ -152,17 +154,19 @@ Defined in:
 ### Holes in arrays are written `hole`
 
 A JavaScript array may be sparse, and reading one of its holes gives
-`undefined`. A Flan [array](../data-model/array.md) may have holes too,
-written `hole` (`[1, hole, 3]`, `[hole * 5]`), and a hole is no value:
-reading one produces [`void`](#absence-void). A record literal's entry
-which removes a key is written `delete` (`{ ...r, a: delete }`).
+`undefined`. A Flan
+[array](../../../src/flan-system/skeletons/core/base/Array.flan) may have holes
+too, written `hole` (`[1, hole, 3]`, `[hole * 5]`), and a hole is no value:
+reading one produces [`void`](#absence-void). A record literal's entry which
+removes a key is written `delete` (`{ ...r, a: delete }`).
 
 Why: a hole is something a reader can see in a value, and so has a
 written form of its own, as it has in FVAL1 and FVJ1; and removing a key is
 an act, not a value, so it is written as one, apart from `void`.
 
-Defined in: [`array`](../data-model/array.md#fval1-syntax),
-[`record`](../data-model/record.md#flan-syntax).
+Defined in:
+[`array`](../../../src/flan-system/skeletons/core/base/Array.flan#fval1-syntax),
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax).
 
 ### Typed data is a pickle
 
@@ -576,7 +580,8 @@ error which says to write `:a`.
 Why: one shorthand, the same for a record entry and a keyword argument,
 whose `:` shows what it stands for.
 
-Defined in: [`record`](../data-model/record.md#flan-syntax),
+Defined in:
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax),
 [Keyword arguments](./functions.md#keyword-arguments).
 
 ### A record's properties are reached with brackets

@@ -39,9 +39,10 @@ below):
   by `:==:` (keeping the first). One unique value gives an exact guard; two or
   more give a union of exact guards, which flattens when passed to `union()`.
 * `arrayOf(element :: Any, name: name :: ?Symbol | String, span: span :: ?Span)
-  :: Guard`: a guard that accepts an [`array`](../data-model/array.md) with no
-  holes whose elements are all accepted by `element`, tested in index order.
-  `element` must be a guard.
+  ::
+  Guard`: a guard that accepts an [`array`](../../../src/flan-system/skeletons/core/base/Array.flan)
+  with no holes whose elements are all accepted by
+  `element`, tested in index order. `element` must be a guard.
 * `from(predicate :: Callable, name: name :: ?Symbol | String, span: span ::
   ?Span) :: Guard`: a guard that wraps a [callable](./function.md#callables)
   returning a `Boolean`. `.accepts(item)` calls `predicate(item)` and requires a
@@ -172,9 +173,10 @@ true
 
 ## The value
 
-`core:guards` is a [`record`](../data-model/record.md), the same in every vat,
-whose values are [functions](./function.md), built-in objects shared by every
-vat: `exact`, `union`, `oneOf`, `arrayOf`, and `from`.
+`core:guards` is a
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan), the same
+in every vat, whose values are [functions](./function.md), built-in objects
+shared by every vat: `exact`, `union`, `oneOf`, `arrayOf`, and `from`.
 
 ## Errors
 

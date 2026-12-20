@@ -70,18 +70,19 @@ chapter specifies them. The additions:
 * **`delete` entries.** In a record literal, the reserved word `delete` may
   stand in place of a property's value, `{ a: 1, a: delete }`, meaning that
   the record has no property with that key, as the
-  [`record`](../data-model/record.md#flan-syntax) page describes. A record
-  literal with one is a computed value too. In FVAL1, `delete` there is a
-  syntax error.
+  [`record`](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
+  page describes. A record literal with one is a computed value too. In FVAL1,
+  `delete` there is a syntax error.
 * **Spread entries.** In an array or record literal, `...` and an expression
   may stand among the elements or the entries: `[...it, 1]`,
   `{ ...it, a: 1 }`. A spread entry places the elements of an array, or
   the properties of a record, where it stands, as the
-  [`array`](../data-model/array.md#flan-syntax) and
-  [`record`](../data-model/record.md#flan-syntax) pages describe, and a
-  literal with one is a computed value too. Among a method call's or a call's
-  arguments, the elements of an array may be spread the same way:
-  `it.f(...args)`. A spread of a value of another class converts it first,
+  [`array`](../../../src/flan-system/skeletons/core/base/Array.flan#flan-syntax)
+  and
+  [`record`](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
+  pages describe, and a literal with one is a computed value too. Among a method
+  call's or a call's arguments, the elements of an array may be spread the same
+  way: `it.f(...args)`. A spread of a value of another class converts it first,
   by [`as`](./operators.md#spreads-and-as). In FVAL1, `...` is a syntax error.
 * **The `void` wrangler.** `a ?? b` is what `a` produces, or what `b`
   produces if `a` [produces `void`](./evaluation.md#producing-void):

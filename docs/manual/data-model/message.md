@@ -9,9 +9,12 @@ and the arguments to call it with, as data. It has three parts:
 * The **name**, a
   [`symbol`](../../../src/flan-system/skeletons/core/base/Symbol.flan), any
   symbol, which names the method.
-* The **positional arguments**, an [`array`](array.md) with no holes, in order.
-* The **keyword arguments**, a [`record`](record.md), each of whose keys is a
-  keyword, with its value.
+* The **positional arguments**, an
+  [`array`](../../../src/flan-system/skeletons/core/base/Array.flan) with no
+  holes, in order.
+* The **keyword arguments**, a
+  [`record`](../../../src/flan-system/skeletons/core/base/Record.flan), each of
+  whose keys is a keyword, with its value.
 
 The two kinds of argument are kept apart, as a call keeps them (see [keyword
 arguments](../flan/functions.md#keyword-arguments)): a message holds what a

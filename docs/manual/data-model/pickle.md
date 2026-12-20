@@ -84,10 +84,12 @@ formPayload ::= "(" value ")" | array | record
 
 A pickle is a `#`, the tag, and the payload. The payload is a value in
 parentheses, <code>#Tag@1(<i>payload</i>)</code>, which works for any payload;
-or, when it is an [`array`](array.md) or a [`record`](record.md), the array or
-record itself, written right after the tag with its own brackets: `#Tag@1 [1,
-2]` and `#Tag@1 { x: 1 }` are the same values as `#Tag@1([1, 2])` and
-`#Tag@1({ x: 1 })`.
+or, when it is an
+[`array`](../../../src/flan-system/skeletons/core/base/Array.flan) or a
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan), the array
+or record itself, written right after the tag with its own brackets:
+`#Tag@1 [1, 2]` and `#Tag@1 { x: 1 }` are the same values as `#Tag@1([1, 2])`
+and `#Tag@1({ x: 1 })`.
 
 * The tag is a [type tag](README.md#tags),
   <code>(<i>prefix</i>.)&#42;<i>name</i>@<i>version</i></code>, written

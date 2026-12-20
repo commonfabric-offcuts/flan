@@ -7,10 +7,11 @@ problem by its tag and then reads the payload's fields, and branches on
 `instanceof Record` and the like. Two forms would fit Flan's syntax:
 
 * **Destructuring**, with record and array patterns which mirror the
-  [record shorthand](../data-model/record.md#flan-syntax) and its `?`, in
-  declarations (`const { :program, ?prelude } = opts`, `const [first,
-  second] = pair`), and in `catch`, where a pattern would also choose
-  which errors are caught (`catch (#core.problem.Exited@1 { :status })`).
+  [record
+  shorthand](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
+  and its `?`, in declarations (`const { :program, ?prelude } = opts`,
+  `const [first, second] = pair`), and in `catch`, where a pattern would also
+  choose which errors are caught (`catch (#core.problem.Exited@1 { :status })`).
 * **A `match` expression**, choosing among cases by pattern: literals,
   symbols, a pickle's tag with patterns for its payload
   (`#core.problem.UnboundVariable@1 { :reference }`), a class, as

@@ -23,7 +23,7 @@ to no other value.
 Note that `undefined` is a value in its own right. In particular, a record
 property whose value is `undefined` is still a property (it counts toward
 `.size`, and is written on output), and an array element whose value is
-`undefined` is not a [hole](../../../../../docs/manual/data-model/array.md).
+`undefined` is not a [hole](./Array.flan).
 
 ## FVAL1 syntax
 

@@ -14,12 +14,13 @@ Evaluation
   the elements or properties of each spread entry's result in that entry's
   place. Each position takes values of
   its own kind, which the page of the type it belongs to gives under "Flan
-  syntax": an [array](../data-model/array.md#flan-syntax)'s elements, hole
-  counts, and spread entries, a
-  [record](../data-model/record.md#flan-syntax)'s keys and values (including
-  what a repeated key, a `delete` entry, and a spread entry mean), a
-  [pickle](../data-model/pickle.md#flan-syntax)'s tag and payload, and a
-  [hash](../data-model/hash.md#flan-syntax)'s tag.
+  syntax": an
+  [array](../../../src/flan-system/skeletons/core/base/Array.flan#flan-syntax)'s
+  elements, hole counts, and spread entries, a
+  [record](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)'s
+  keys and values (including what a repeated key, a `delete` entry, and a spread
+  entry mean), a [pickle](../data-model/pickle.md#flan-syntax)'s tag and
+  payload, and a [hash](../data-model/hash.md#flan-syntax)'s tag.
 * An expression followed by a getter call, a method call, a bracket form, or a
   call evaluates the expression first, and the form applies to its result,
   the receiver. So a chain is applied left to right: `it[1][@x][2]` gets
@@ -54,15 +55,16 @@ Evaluation
   no bracket form or cannot be called, or the wrong number of arguments.
   With an argument spread or an optional argument among them, the arguments
   together are one array, made as the
-  [array literal](../data-model/array.md#flan-syntax) of the same items would
-  be (an optional argument being the spread of an array of its value, or of
-  none), which is checked to be an array with no holes once all of
-  it is evaluated (see [Flan AST types](./ast/CallAst.md#calls-whose-message-is-made-as-they-run)). Keyword
+  [array
+  literal](../../../src/flan-system/skeletons/core/base/Array.flan#flan-syntax)
+  of the same items would be (an optional argument being the spread of an array
+  of its value, or of none), which is checked to be an array with no holes once
+  all of it is evaluated (see [Flan AST
+  types](./ast/CallAst.md#calls-whose-message-is-made-as-they-run)). Keyword
   arguments are evaluated after all the positional ones, left to right as
-  written, and together make a record, as the record literal of the same
-  entries would (an optional keyword argument being an optional entry, and
-  a keyword spread a spread), whose entries are the keyword arguments the
-  method gets.
+  written, and together make a record, as the record literal of the same entries
+  would (an optional keyword argument being an optional entry, and a keyword
+  spread a spread), whose entries are the keyword arguments the method gets.
 * A method call applies the method to the receiver with its arguments and
   yields a value, and so does each of the other forms, being a method call.
   The [reference](../../../src/flan-system/skeletons/core/base.flan) specifies
@@ -86,11 +88,12 @@ Evaluation
 `void` is the absence of a value, and is never stored: no variable, array,
 record, or other value holds it. An array's hole and a record entry which
 removes a key have forms of their own,
-[`hole`](../data-model/array.md#fval1-syntax) and
-[`delete`](../data-model/record.md#flan-syntax), and neither is `void`. Since it
-is never stored, a `void` cannot later be mistaken for a value, unlike
-JavaScript's `undefined`, which both means "no value here" and is a value which
-can be stored (see [differences from
+[`hole`](../../../src/flan-system/skeletons/core/base/Array.flan#fval1-syntax)
+and
+[`delete`](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax),
+and neither is `void`. Since it is never stored, a `void` cannot later be
+mistaken for a value, unlike JavaScript's `undefined`, which both means "no
+value here" and is a value which can be stored (see [differences from
 JavaScript](./differences-from-javascript.md#void-is-not-a-value)).
 
 A method, and so a call of a function, may **produce `void`**, that is, no value

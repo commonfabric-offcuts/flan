@@ -429,8 +429,10 @@ Each of these is located at the start of the offending token.
   record included, is the one reported. (A Flan record literal with an
   expression or a `delete` entry in it may repeat a key, the later
   winning;
-  see the [`record`](../data-model/record.md#flan-syntax) page.) JSON and FVJ1
-  objects have the same message, [below](#json-syntax-errors).
+  see the
+  [`record`](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
+  page.) JSON and FVJ1 objects have the same message,
+  [below](#json-syntax-errors).
 * ``Invalid tag: `<word>`.`` -- An unquoted pickle or hash tag, or `quant`
   unit (for a pickle or a unit, a word or number token; for a hash, the
   first run inside the brackets, which a `:` follows) whose name is not a

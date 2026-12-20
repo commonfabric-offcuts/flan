@@ -44,11 +44,12 @@ environment's variables as [`env`](./args.md).
 
 ## The value
 
-`core:tty` is a [`record`](../data-model/record.md): `defaultPalettes`, and the
-three functions, each of which has an entry on the source's [reference
-page](../../../src/flan-system/core/tty.flan). `defaultPalettes` and `modeOf`
-are built in, and the same in every vat, `modeOf` a [built-in
-object](./README.md#identity-bearing-objects) shared by every vat.
+`core:tty` is a
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan):
+`defaultPalettes`, and the three functions, each of which has an entry on the
+source's [reference page](../../../src/flan-system/core/tty.flan).
+`defaultPalettes` and `modeOf` are built in, and the same in every vat, `modeOf`
+a [built-in object](./README.md#identity-bearing-objects) shared by every vat.
 `resolvePalette` and `overlayPalette` are [written in
 Flan](./imports.md#sources-written-in-flan), and are each vat's own, made the
 first time a program of the vat imports `core:tty`.

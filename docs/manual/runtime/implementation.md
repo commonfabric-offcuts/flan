@@ -98,9 +98,10 @@ page](../../../src/flan-system/skeletons/core/implementation.flan).
 
 ## The value
 
-`core:implementation` is a [`record`](../data-model/record.md), the same in
-every vat, of two records, `build` and `limits` (which holds a third,
-`fvj1`). A program given on a command
-line has it as the namespace `implementation` (see [the command-line
+`core:implementation` is a
+[`record`](../../../src/flan-system/skeletons/core/base/Record.flan), the same
+in every vat, of two records, `build` and `limits` (which holds a third,
+`fvj1`). A program given on a command line has it as the namespace
+`implementation` (see [the command-line
 prelude](./imports.md#the-command-line-prelude)), so a one-liner writes
 `implementation.limits[@intBits]`.

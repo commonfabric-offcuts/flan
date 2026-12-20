@@ -35,10 +35,11 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   empty [block](./blocks.md#blocks), as `{ void }` is), so where a value is
   required, it is the usual error for an expression which produces `void`.
   `hole` and `delete` are syntax of the literals only: an array
-  [hole](../data-model/array.md#fval1-syntax), and a record's
-  [`delete` entry](../data-model/record.md#flan-syntax), which removes a
-  key; anywhere else either is a syntax error. A word which is not an
-  identifier (`Tag@1`, `a@b`) is a syntax error.
+  [hole](../../../src/flan-system/skeletons/core/base/Array.flan#fval1-syntax),
+  and a record's [`delete`
+  entry](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax),
+  which removes a key; anywhere else either is a syntax error. A word which is
+  not an identifier (`Tag@1`, `a@b`) is a syntax error.
 
   A variable is also written <code>#ident("<i>name</i>")</code>: the word
   `ident` directly after a `#`, then one string in parentheses, whose content is
@@ -194,13 +195,13 @@ backticks below are those of the [grammar](./grammar.md#grammar).
   as for an optional argument (with the same rules for the operand). So
   `[a, ?b, c]` has two elements or three, and `{ a: 1, b: ?x }` has the
   key `b` only where `x` has a value; `{ :?x }`, the shorthand, is
-  `{ x: ?x }` (see [record](../data-model/record.md#flan-syntax)). An
-  omitted element leaves no hole (the
-  elements after it moving up), and an omitted entry removes nothing (an
-  earlier entry or spread's property of the same key stays). A `?` marks no
-  key, nor a spread (`{ ?a: 1 }` and `[...?x]` are syntax errors), and at
-  the start of an expression, `[?x]` is an array literal with one optional
-  element.
+  `{ x: ?x }` (see
+  [record](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)).
+  An omitted element leaves no hole (the elements after it moving up), and an
+  omitted entry removes nothing (an earlier entry or spread's property of the
+  same key stays). A `?` marks no key, nor a spread (`{ ?a: 1 }` and `[...?x]`
+  are syntax errors), and at the start of an expression, `[?x]` is an array
+  literal with one optional element.
 * An array literal may end with **indexed entries**, after its elements,
   spreads, and runs of holes (if any), each an index, `:`, and a value,
   which set the element at that index of the array the rest of the literal
@@ -321,7 +322,7 @@ expression operator is what may follow an expression to go on with it.
   default (`it[@name] ?? "anonymous"`), and anywhere a value is required, the
   `void` is the error it is there.
 * `[start..end]` and `[start..!end]` are the **slice forms**: on an
-  [array](../data-model/array.md), a
+  [array](../../../src/flan-system/skeletons/core/base/Array.flan), a
   [string](../../../src/flan-system/skeletons/core/base/String.flan), or a
   [`blob`](../../../src/flan-system/skeletons/core/base/Blob.flan), each yields
   a value of the receiver's type holding its elements (code points, bytes) from
@@ -569,8 +570,8 @@ errors](./errors.md#syntax-errors) for how syntax errors are reported.
   -- A record literal's entry which is a name alone, an identifier which is
   not a reserved word followed by a `,` or the `}` (`{ a }`, `{ x: 1, a }`),
   a reserved form; the [shorthand
-  entry](../data-model/record.md#flan-syntax) for `a: a` is `:a`. Located at
-  the name.
+  entry](../../../src/flan-system/skeletons/core/base/Record.flan#flan-syntax)
+  for `a: a` is `:a`. Located at the name.
 * ``Cannot use a spread in a bracket form; write it in a method call,
   `."op []"(...)`.`` -- A `...` at the start of a
   bracket form's key (`it[...k]`), where an
