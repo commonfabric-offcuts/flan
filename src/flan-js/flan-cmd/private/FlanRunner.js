@@ -12,6 +12,7 @@ import { StandardImports, Vat, VatMaker } from '@this/flan-exec';
 import { FlanParser } from '@this/flan-parse';
 import { FabricFileSystem, FabricVats } from '@this/std-core';
 import { PrintFormat, TextPrintSink, ValuePrinter } from '@this/std-print';
+import { MessageText } from '@this/text-syntax';
 
 /** @typedef {import('@this/data-model').BaseFabricValue} BaseFabricValue */
 /** @typedef {import('@this/std-print').PrintTextStyle} PrintTextStyle */
@@ -301,7 +302,7 @@ failed as it ran; 2 for a usage error.`;
 
         case '--eval': {
           if (value !== null) {
-            tool.usageError(io, `\`${name}\` takes no value.`);
+            tool.usageError(io, `\`${MessageText.contentOf(name)}\` takes no value.`);
           }
 
           evaluate = true;
@@ -320,7 +321,7 @@ failed as it ran; 2 for a usage error.`;
         }
 
         default: {
-          tool.usageError(io, `Unknown option: ${arg}`);
+          tool.usageError(io, `Unknown option: ${MessageText.contentOf(arg)}`);
         }
       }
     }
