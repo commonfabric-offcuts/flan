@@ -655,6 +655,13 @@ The corollary governs `.gitignore`: it holds only `/out/`, `/.worktrees`, and
 means something is writing into the source tree where it should not; fix the
 writer rather than adding to the ignore list.
 
+Build output is never committed, whether under `out/` or where a build or a
+tool writes when run outside the dev scripts (a `node_modules/`, Cargo's
+`target/`, and the like): `scripts/dev-lint` fails if a tracked file is in
+any such place (see "Linting" below). Of those places, only `out/` is in
+`.gitignore`, so whatever lands in another shows as untracked in `git status`,
+to be removed and its writer fixed, rather than left unseen.
+
 ## Checking a change
 
 Before opening a pull request, run the checks that bear on the change, enough
@@ -985,10 +992,37 @@ made from, each a script in `src/tester/lint/`:
 The last check is that each conformance case's files are in their places (see
 "Tidying the cases' files" below).
 
-`--js`, `--rust`, or `--docs` runs just that part. `--fix` applies ESLint's
-automatic fixes, runs `rustfmt`, and tidies the conformance cases' files. See
-the coding guidelines under `docs/development/coding-guidelines/` for what the
-rules mean.
+Build output, checked first whichever parts run: no tracked file is build
+output (see "Philosophy" above), as one listing of the tracked files
+(`git ls-files`) shows. Build output is a file in one of these places,
+relative to the top of the project:
+
+* `out/`: the build directory.
+* A `node_modules/`, anywhere: what `npm` installs beside a `package.json` it
+  is run next to. The project's own installs are under `out/`.
+* A `target/` beside a `Cargo.toml`: Cargo's output, where Cargo runs without
+  the project's `.cargo/config.toml`, which sends it to `out/rust-target` (see
+  "Building" below).
+* In a Tree-sitter grammar's directory (one with a `tree-sitter.json`): what
+  `tree-sitter generate` writes there (`src/parser.c`, `src/grammar.json`,
+  `src/node-types.json`, and `src/tree_sitter/`), and the library
+  `tree-sitter build` writes there (`*.dylib`, `*.so`, `*.dll`, or `*.wasm`).
+  The grammars' own scripts write them under `out/` (see "Checking the editor
+  grammars" above).
+* `src/editors/zed/grammars/`: the compiled grammars Zed writes into a
+  directory installed as a dev extension. The extension is staged under `out/`
+  instead (see `src/editors/zed/README.md`).
+
+It names each such place that holds a tracked file, a directory once with the
+number of its tracked files, and says what to do: untrack it
+(`git rm -r --cached`), delete it unless it is under `out/`, and have whatever
+wrote it write under `out/` instead.
+
+`--js`, `--rust`, or `--docs` runs just that part, after the check of build
+output. `--fix` applies ESLint's automatic fixes, runs `rustfmt`, and tidies
+the conformance cases' files; it untracks no build output. See the coding
+guidelines under `docs/development/coding-guidelines/` for what the rules
+mean.
 
 ### Command examples
 
