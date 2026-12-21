@@ -50,7 +50,7 @@ pub fn parse_series_bytes(bytes: &[u8], path: Option<&str>) -> Result<Vec<Value>
 /// unexpected tokens.
 pub fn parse_hex_form_broad_with(
     lexer: &mut Lexer<'_>,
-    fallback: &mut dyn FnMut(&mut Lexer<'_>, usize) -> Result<Token, SyntaxError>,
+    fallback: &mut dyn FnMut(&mut Lexer<'_>, usize, bool) -> Result<Token, SyntaxError>,
 ) -> Result<Value, SyntaxError> {
     Parser::new(lexer, false).parse_hex_form_rest_with(fallback)
 }
@@ -59,7 +59,7 @@ pub fn parse_hex_form_broad_with(
 /// and a custom fallback tokenizer for reporting unexpected tokens.
 pub fn parse_base64_form_broad_with(
     lexer: &mut Lexer<'_>,
-    fallback: &mut dyn FnMut(&mut Lexer<'_>, usize) -> Result<Token, SyntaxError>,
+    fallback: &mut dyn FnMut(&mut Lexer<'_>, usize, bool) -> Result<Token, SyntaxError>,
 ) -> Result<Value, SyntaxError> {
     Parser::new(lexer, false).parse_digits_form_rest_with(false, fallback)
 }
@@ -677,7 +677,7 @@ impl<'b, 'a> Parser<'b, 'a> {
 
     fn parse_hex_form_rest_with(
         &mut self,
-        fallback: &mut dyn FnMut(&mut Lexer<'_>, usize) -> Result<Token, SyntaxError>,
+        fallback: &mut dyn FnMut(&mut Lexer<'_>, usize, bool) -> Result<Token, SyntaxError>,
     ) -> Result<Value, SyntaxError> {
         if !self.lexer.starts_with("0x") || self.lexer.peek_byte_at(2).is_some_and(is_word_byte) {
             let pos = self.lexer.pos();
@@ -695,10 +695,9 @@ impl<'b, 'a> Parser<'b, 'a> {
     fn parse_digits_form_rest_with(
         &mut self,
         is_hex: bool,
-        fallback: &mut dyn FnMut(&mut Lexer<'_>, usize) -> Result<Token, SyntaxError>,
+        fallback: &mut dyn FnMut(&mut Lexer<'_>, usize, bool) -> Result<Token, SyntaxError>,
     ) -> Result<Value, SyntaxError> {
-        self.lexer.set_after_tag_open(false);
-        self.expect_punctuation_with(b'[', fallback)?;
+        self.expect_punctuation(b'[', None)?;
         let lead = if is_hex {
             self.lexer.next_hex_lead_with(fallback)?
         } else {
@@ -716,7 +715,7 @@ impl<'b, 'a> Parser<'b, 'a> {
             }
             TokenKind::String(_) => {
                 tag = Some(self.tag_from(&lead, TagKind::Hash)?);
-                self.expect_punctuation_with(b':', fallback)?;
+                self.expect_punctuation_with(b':', true, fallback)?;
             }
             _ => {
                 if !lead.is_punctuation(b']') {
@@ -746,11 +745,12 @@ impl<'b, 'a> Parser<'b, 'a> {
     fn expect_punctuation_with(
         &mut self,
         ch: u8,
-        fallback: &mut dyn FnMut(&mut Lexer<'_>, usize) -> Result<Token, SyntaxError>,
+        after_operand: bool,
+        fallback: &mut dyn FnMut(&mut Lexer<'_>, usize, bool) -> Result<Token, SyntaxError>,
     ) -> Result<Token, SyntaxError> {
         self.lexer.skip_whitespace()?;
         let start = self.lexer.pos();
-        let tok = fallback(self.lexer, start)?;
+        let tok = fallback(self.lexer, start, after_operand)?;
         if tok.is_punctuation(ch) {
             Ok(tok)
         } else {
@@ -762,7 +762,7 @@ impl<'b, 'a> Parser<'b, 'a> {
     fn parse_hex_digits_with(
         &mut self,
         mut lead: Option<Token>,
-        fallback: &mut dyn FnMut(&mut Lexer<'_>, usize) -> Result<Token, SyntaxError>,
+        fallback: &mut dyn FnMut(&mut Lexer<'_>, usize, bool) -> Result<Token, SyntaxError>,
     ) -> Result<Vec<u8>, SyntaxError> {
         let mut digits = String::new();
         let mut first_pos: Option<usize> = None;
@@ -804,7 +804,7 @@ impl<'b, 'a> Parser<'b, 'a> {
     fn parse_base64_digits_with(
         &mut self,
         mut lead: Option<Token>,
-        fallback: &mut dyn FnMut(&mut Lexer<'_>, usize) -> Result<Token, SyntaxError>,
+        fallback: &mut dyn FnMut(&mut Lexer<'_>, usize, bool) -> Result<Token, SyntaxError>,
     ) -> Result<Vec<u8>, SyntaxError> {
         let mut digits = String::new();
         let mut first_pos: Option<usize> = None;
@@ -1543,5 +1543,18 @@ mod tests {
             stringify_debug(&p2, Layout::Compact).unwrap(),
             "#com.example.Draft(1)"
         );
+    }
+
+    #[test]
+    fn digits_form_reads_dotted_run_before_clearing_tag_open() {
+        for (input, expected) in [
+            ("#base64 a.b", "Unexpected token `a.b`; expected `[`."),
+            ("#0x a.b", "Unexpected token `a.b`; expected `[`."),
+            ("#base64 a.b@1", "Unexpected token `a.b@1`; expected `[`."),
+            ("#0x Aa.b: [", "Unexpected token `Aa.b`; expected `[`."),
+        ] {
+            let err = parse_value(input, None).unwrap_err();
+            assert_eq!(err.message, expected, "input: {input}");
+        }
     }
 }

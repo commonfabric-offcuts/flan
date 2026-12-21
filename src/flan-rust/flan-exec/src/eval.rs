@@ -1207,11 +1207,7 @@ impl<'a> EvalCtx<'_> {
                 args,
                 span,
             } => {
-                let use_desc = if method_name.is_some() {
-                    "the receiver of a method call"
-                } else {
-                    "the receiver of a call"
-                };
+                let use_desc = receiver_use_desc(method_name);
                 let recv = require_val(val, use_desc, span)?;
                 if args.is_empty() {
                     return self.finish_call(recv, method_name, &[], &[], span);
@@ -1250,11 +1246,7 @@ impl<'a> EvalCtx<'_> {
                         arg_spans.push(cur_span.clone());
                     }
                 } else {
-                    let arg_use = if method_name.is_some() {
-                        "a method argument"
-                    } else {
-                        "a call argument"
-                    };
+                    let arg_use = arg_use_desc(method_name);
                     let v = require_val(val, arg_use, cur_span)?;
                     evaluated.push(v);
                     arg_spans.push(cur_span.clone());
@@ -1821,6 +1813,25 @@ impl<'a> EvalCtx<'_> {
         let rec = RuntimeValue::from_record_map(map)
             .map_err(|e| EvalError::Runtime(e.with_span(span.clone())))?;
         Ok(EvalAction::Value(Some(rec)))
+    }
+}
+
+fn receiver_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
+    match method_name.and_then(|n| n.as_str()) {
+        None | Some("op ()") => "the receiver of a call",
+        Some("op []") => "the receiver of a bracket form",
+        Some("op [..]" | "op [..!]") => "the receiver of a slice form",
+        Some(name) if name.starts_with("get ") => "the receiver of a getter call",
+        _ => "the receiver of a method call",
+    }
+}
+
+fn arg_use_desc(method_name: Option<&Wtf8String>) -> &'static str {
+    match method_name.and_then(|n| n.as_str()) {
+        None | Some("op ()") => "a call argument",
+        Some("op []") => "a bracket key",
+        Some("op [..]" | "op [..!]") => "a slice bound",
+        _ => "a method argument",
     }
 }
 
@@ -2531,5 +2542,84 @@ mod tests {
             res.unwrap_err(),
             "e:1:27-34: Array too long: more than 4294967295 elements."
         );
+    }
+
+    #[test]
+    fn review_verify_191_fixes_and_float_pow() {
+        let eval_err = |src: &str| {
+            let out = SharedBuf::default();
+            let err = SharedBuf::default();
+            let mut session = Session::with_streams(
+                Box::new(out),
+                false,
+                None,
+                Box::new(err),
+                false,
+                None,
+            );
+            session
+                .eval(src, Some("e"), ParseMode::Eval)
+                .unwrap_err()
+                .format_with_source(Some(src), Some("e"))
+        };
+
+        // Item 2: multi-line string inside runtime container is indented 4 spaces.
+        let out = SharedBuf::default();
+        let err = SharedBuf::default();
+        let mut session = Session::with_streams(
+            Box::new(out),
+            false,
+            None,
+            Box::new(err),
+            false,
+            None,
+        );
+        let val = session
+            .eval("[stdout, \"a\\nb\"]", Some("e"), ParseMode::Eval)
+            .unwrap()
+            .unwrap();
+        let stdout_compact = stringify_runtime_debug(
+            &session
+                .eval("stdout", Some("e"), ParseMode::Eval)
+                .unwrap()
+                .unwrap(),
+            Layout::Compact,
+        )
+        .unwrap();
+        let debug = stringify_runtime_debug(&val, Layout::Indented).unwrap();
+        assert_eq!(
+            debug,
+            format!("[\n  {stdout_compact},\n  \"\"\"\n    a\n    b\n    -\"\"\"\n]")
+        );
+
+        // Item 4: void-use messages derive form from method name.
+        assert!(
+            eval_err("(\"a\"[5]).\"op []\"(1)")
+                .ends_with("Cannot use an expression which produces `void` as the receiver of a bracket form.")
+        );
+        assert!(
+            eval_err("(\"a\"[5]).\"get length\"()")
+                .ends_with("Cannot use an expression which produces `void` as the receiver of a getter call.")
+        );
+        assert!(
+            eval_err("(\"a\"[5]).\"op [..]\"(0, 1)")
+                .ends_with("Cannot use an expression which produces `void` as the receiver of a slice form.")
+        );
+        assert!(
+            eval_err("(\"a\"[5]).\"op ()\"(1)")
+                .ends_with("Cannot use an expression which produces `void` as the receiver of a call.")
+        );
+        assert!(
+            eval_err("\"abc\".\"op []\"(\"a\"[5])")
+                .ends_with("Cannot use an expression which produces `void` as a bracket key.")
+        );
+        assert!(
+            eval_err("\"abc\".\"op [..]\"(\"a\"[5], 1)")
+                .ends_with("Cannot use an expression which produces `void` as a slice bound.")
+        );
+
+        // #201: correctly rounded Float ** Float (CORE-MATH cr_pow).
+        let (pow_debug, _) = eval_debug("1988580363009869.0 ** 0.3125", ParseMode::Eval);
+        assert_eq!(pow_debug.as_deref(), Some("60366.32440738044"));
     }
 }
