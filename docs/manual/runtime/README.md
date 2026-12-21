@@ -111,13 +111,6 @@ replay gives a vat its input again, from a log. The input is:
 * In an [interactive session](../flan-cmd/README.md#interactive-session), each
   entry, as it is typed.
 
-What a vat observes of another vat is one of two things. A child reified
-entirely within the observing vat, a hermetic inner child, as each vat which
-[`vats`](./vats.md) makes is, is part of what the observing vat runs, the
-child's run and its failure included. What a vat learns of a vat on the other
-side of a link between vats, that vat's failure included, is input, which a
-replay gives it again.
-
 An implementation which complies departs from the specification in one way
 alone: by failing. An **engine failure** is a failure of what runs the
 program, not of the program: the engine running out of stack, or failing
@@ -135,8 +128,28 @@ run](../flan/errors.md#errors-which-end-the-run)). Without that rule, a
 program could catch the failure and go on, and its behavior could turn on
 where one implementation's limits fall.
 
+What a vat observes of another vat's failure is one of three things:
+
+* A child run entirely inside its maker, as each vat which
+  [`vats`](./vats.md) makes is, fails because of how its maker runs it. With
+  the maker's engine working to the specification, the child's failure follows
+  from that deterministically, and the maker may observe it as it observes any
+  other result of code which it chooses to run.
+* Where running such a child makes the maker itself fail, as by its own stack
+  overflowing, the failure is the maker's, which it cannot catch, and the child
+  goes with it.
+* A child which the system runs for its maker, or a vat on the other side of a
+  link between vats, fails apart from the vat which observes it, and what that
+  vat learns of the failure is input. It may infer from it something of the
+  engine which ran the other vat, such as its limits, which does not affect its
+  own replay.
+
 These are gaps in the specification, which it has yet to close:
 
+* A child which `vats` makes ends where the engine fails, as when its stack
+  runs out, and its maker sees that end (see [errors](./vats.md#errors)):
+  where that happens is not fixed by the specification, as the first case
+  above requires.
 * The exact [sequence numbers](./iota.md#sequence-numbers) of `iota`s are not
   specified, but code can observe them: by `.sequence`, in the [`debug`
   form](../formats/debug.md#identity-bearing-objects), and in a [`flan`

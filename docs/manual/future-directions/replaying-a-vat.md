@@ -39,8 +39,9 @@ separate from its parent: it is a hermetic inner child, part of what its parent
 runs (see [determinism](../runtime/README.md#determinism)). It [ends when its
 parent does](../runtime/vats.md#ending), and likewise, restoring the parent
 restores the child. So what passes between them is not input, and the log has
-only what crosses the boundary around them all. What a vat learns across a link
-to a vat on the other side of it is input, and so is in the log.
+only what crosses the boundary around them all. What a vat learns of a vat which
+the system runs for it, or of one on the other side of a link between vats, is
+input, and so is in the log.
 
 Open:
 
