@@ -25,7 +25,7 @@ use flan::{
     fval1, parse_value, stringify_runtime_debug, write_runtime_debug,
 };
 
-use crate::editor::{LineEditor, PromptRead, read_cooked_prompt_line};
+use crate::editor::{LineEditor, PromptInput, PromptRead, TimedRead, read_cooked_prompt_line};
 use crate::streams::{PartialLineFlag, READER_GONE_STATUS, StandardStreams, WRITE_FAILED_STATUS};
 use crate::usage::{SESSION_HELP, SIGINT_HINT, VERSION, usage_text};
 
@@ -412,14 +412,19 @@ struct PendingReader<'a, R: Read, P: FnMut() -> Vec<u8>> {
     inner: &'a mut R,
     pending: VecDeque<u8>,
     take_pending: P,
+    /// When `true`, `read_byte_timeout` waits on real `stdin` (`fd = 0`) using
+    /// `terminal::wait_stdin_readable` so late OSC 11 / DA1 replies enforce
+    /// the 25 ms inter-byte limit.
+    timed_stdin: bool,
 }
 
 impl<'a, R: Read, P: FnMut() -> Vec<u8>> PendingReader<'a, R, P> {
-    fn new(inner: &'a mut R, take_pending: P) -> Self {
+    fn new(inner: &'a mut R, take_pending: P, timed_stdin: bool) -> Self {
         Self {
             inner,
             pending: VecDeque::new(),
             take_pending,
+            timed_stdin,
         }
     }
 
@@ -427,6 +432,38 @@ impl<'a, R: Read, P: FnMut() -> Vec<u8>> PendingReader<'a, R, P> {
         let extra = (self.take_pending)();
         if !extra.is_empty() {
             self.pending.extend(extra);
+        }
+    }
+}
+
+impl<R: Read, P: FnMut() -> Vec<u8>> PromptInput for PendingReader<'_, R, P> {
+    fn read_byte(&mut self) -> io::Result<Option<u8>> {
+        self.pull_pending();
+        if let Some(b) = self.pending.pop_front() {
+            return Ok(Some(b));
+        }
+        let mut b = [0u8; 1];
+        loop {
+            match self.inner.read(&mut b) {
+                Ok(0) => return Ok(None),
+                Ok(_) => return Ok(Some(b[0])),
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => continue,
+                Err(e) => return Err(e),
+            }
+        }
+    }
+
+    fn read_byte_timeout(&mut self, timeout: std::time::Duration) -> io::Result<TimedRead> {
+        self.pull_pending();
+        if let Some(b) = self.pending.pop_front() {
+            return Ok(TimedRead::Byte(b));
+        }
+        if self.timed_stdin && !terminal::wait_stdin_readable(timeout) {
+            return Ok(TimedRead::Timeout);
+        }
+        match self.read_byte()? {
+            Some(b) => Ok(TimedRead::Byte(b)),
+            None => Ok(TimedRead::Eof),
         }
     }
 }
@@ -496,7 +533,7 @@ fn run_session<R: Read, Q: FnMut() -> Option<Rgb>, F: FnMut() -> bool, P: FnMut(
         }
     }
 
-    let mut pending_stdin = PendingReader::new(stdin, take_pending);
+    let mut pending_stdin = PendingReader::new(stdin, take_pending, use_termios && both_tty);
     let mut entry_num = 0usize;
     let mut saw_sigint = false;
     let mut raw_buf = Vec::new();
@@ -867,7 +904,7 @@ fn main() -> ExitCode {
                 raw_argv,
                 env_map,
             );
-            let mut stdin = io::stdin();
+            let mut stdin = terminal::RawStdin;
             run_session(
                 &mut stdin,
                 &streams,
