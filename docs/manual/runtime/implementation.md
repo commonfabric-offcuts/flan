@@ -21,7 +21,9 @@ of itself, as values a program can read. Its bindings, as a record's shape:
 ```
 
 * `build`: this build's `name` (`"flan-js"`, for the JavaScript
-  implementation) and its `version` (the version of the build's packages).
+  implementation) and its `version`, which names the
+  [release](./README.md#determinism) of the runtime which the build is of (the
+  version of the build's packages).
 * `limits`: the implementation's [limits](../limits.md):
   * `arrayLength`: the most elements an array holds, holes counted (see
     [arrays and integers](../limits.md#arrays-and-integers)).

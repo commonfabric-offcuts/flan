@@ -9,11 +9,12 @@ Two things about a vat make this possible. Everything which reaches it from
 outside, and every effect it has there, goes through a capability it was
 [granted](../runtime/imports.md#the-grant), or is a call into it. And what it
 does between those depends on nothing else, and is the same in every
-implementation which complies (see
+implementation which complies, of the release which the vat ran on (see
 [determinism](../runtime/README.md#determinism)). So a log of what crosses the
 vat's boundary, each call in and out and each result, is enough to run the vat
-again, on the implementation which made the log or on any other which complies:
-each call out gets its result from the log, and the world is not touched.
+again on that release, by the implementation which made the log or by any other
+which complies: each call out gets its result from the log, and the world is not
+touched.
 
 It is of interest for:
 
@@ -34,14 +35,16 @@ vat "can roll back to its last checkpoint, be reincarnated, and proceed from
 there" ([_Event Loop
 Concurrency_](http://www.erights.org/elib/concurrency/event-loop.html)).
 
-Decided so far: a vat and the children run entirely inside it are replayed as
-one. Such a child is not separate from its parent: it is part of what its
-parent runs (see [determinism](../runtime/README.md#determinism)). It [ends
-when its parent does](../runtime/vats.md#ending), and likewise, restoring the
-parent restores the child. So what passes between them is not input, and the
-log has only what crosses the boundary around them all. What a vat learns of a
-child which the system runs for it, or of a vat on the other side of a link
-between vats, is input, and so is in the log.
+Decided so far: a log names the release which the vat ran on, and a replay is
+of that release, since another may specify other behavior. And a vat and the
+children run entirely inside it are replayed as one. Such a child is not
+separate from its parent: it is part of what its parent runs (see
+[determinism](../runtime/README.md#determinism)). It [ends when its parent
+does](../runtime/vats.md#ending), and likewise, restoring the parent restores
+the child. So what passes between them is not input, and the log has only what
+crosses the boundary around them all. What a vat learns of a child which the
+system runs for it, or of a vat on the other side of a link between vats, is
+input, and so is in the log.
 
 Open:
 
