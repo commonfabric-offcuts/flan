@@ -274,7 +274,14 @@ mod tests {
         let err = TtyOptions::from_value(&rec).unwrap_err();
         assert_eq!(
             err,
-            "The tty option `paletteOverrides` must be a palette record or a per-mode record: Unknown span kind: `bad\\u{1b,9b}Key`."
+            "The tty option `paletteOverrides` must be a palette record or a per-mode record: Unknown span kind: `bad\\e\\u{9b}Key`."
+        );
+
+        let rec = parse_value("{ paletteOverrides: { \"a\\nb\": {} } }", None).unwrap();
+        let err = TtyOptions::from_value(&rec).unwrap_err();
+        assert_eq!(
+            err,
+            "The tty option `paletteOverrides` must be a palette record or a per-mode record: Unknown span kind: `a\\nb`."
         );
 
         let rec = parse_value(
@@ -285,7 +292,7 @@ mod tests {
         let err = TtyOptions::from_value(&rec).unwrap_err();
         assert_eq!(
             err,
-            "The tty option `paletteOverrides` must be a palette record or a per-mode record: Invalid color: `\"\\u{1b,9b,d800}x\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits)."
+            "The tty option `paletteOverrides` must be a palette record or a per-mode record: Invalid color: `\"\\e\\u{9b,d800}x\"` is not a standard color name, an `xterm<N>` index, or an RGB value (`#` and three or six hex digits)."
         );
 
         let rec = parse_value(
